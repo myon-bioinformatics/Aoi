@@ -21,7 +21,7 @@
 
 from __future__ import annotations
 
-import argparse, asyncio, base64, copy, datetime as dt, email.message, fnmatch, gzip, hashlib, io, json, math, os, re, subprocess, sys, tarfile, tempfile, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request, zlib
+import argparse, asyncio, base64, datetime as dt, email.message, fnmatch, gzip, hashlib, io, json, math, re, subprocess, sys, tarfile, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from types import SimpleNamespace

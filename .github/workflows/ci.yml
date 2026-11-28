@@ -19,7 +19,7 @@ jobs:
   resolve-vendor:
     name: Resolve Aoi and BlueProbe
     needs: changes
-    if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule'
+    if: github.event_name != 'pull_request' && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -30,7 +30,7 @@ jobs:
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
+        run: &resolve_dependencies |
           set -euo pipefail
           strict=0
           if [[ "${GITHUB_EVENT_NAME}" == "schedule" ]]; then
@@ -116,7 +116,10 @@ jobs:
           resolve_repo blueprobe myon-bioinformatics/BlueProbe "${BLUEPROBE_REF:-}"
 
   test:
-    if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule'
+    if: >-
+      !cancelled() && needs.changes.result == 'success' &&
+      (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') &&
+      (github.event_name == 'pull_request' || needs.resolve-vendor.result == 'success')
     needs: [changes, resolve-vendor]
     name: ${{ matrix.backend == 'pure' && 'pytest numpy_min NUMPY_MIN_PURE forced' || 'pytest' }} (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
@@ -132,6 +135,13 @@ jobs:
         # PURE 強制 lane。push は 3.14 だけ、schedule は 3.11 と 3.15 も、PR では走らせない
         include: ${{ fromJSON(github.event_name == 'schedule' && '[{"python":"3.11","backend":"pure"},{"python":"3.14","backend":"pure"},{"python":"3.15","backend":"pure"}]' || (github.event_name == 'push' && '[{"python":"3.14","backend":"pure"}]' || '[]')) }}
     steps:
+      # PRs have a single test lane. Resolve both SHAs here to avoid a runner handoff.
+      - name: Resolve latest main for the PR
+        if: github.event_name == 'pull_request'
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: *resolve_dependencies
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -149,19 +159,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Aoi
-          ref: ${{ needs.resolve-vendor.outputs.aoi_sha }}
+          ref: ${{ steps.resolve.outputs.aoi_sha || needs.resolve-vendor.outputs.aoi_sha }}
           path: .test-deps/aoi
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/BlueProbe
-          ref: ${{ needs.resolve-vendor.outputs.blueprobe_sha }}
+          ref: ${{ steps.resolve.outputs.blueprobe_sha || needs.resolve-vendor.outputs.blueprobe_sha }}
           path: .test-deps/blueprobe
           persist-credentials: false
       - name: Verify resolved checkouts
         env:
-          AOI_SHA: ${{ needs.resolve-vendor.outputs.aoi_sha }}
-          BLUEPROBE_SHA: ${{ needs.resolve-vendor.outputs.blueprobe_sha }}
+          AOI_SHA: ${{ steps.resolve.outputs.aoi_sha || needs.resolve-vendor.outputs.aoi_sha }}
+          BLUEPROBE_SHA: ${{ steps.resolve.outputs.blueprobe_sha || needs.resolve-vendor.outputs.blueprobe_sha }}
         run: |
           set -euo pipefail
           strict=0

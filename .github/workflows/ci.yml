@@ -318,6 +318,13 @@ jobs:
         run: |
           python -S aoi.py nagoyaction doctor cycles/c001-chunichi/pipeline.toml
           python -S aoi.py nagoyaction run cycles/c001-chunichi/pipeline.toml --dry-run
+      - name: Compare the NagoyAction pipeline plan with Python 3.15
+        if: matrix.python == '3.15'
+        run: |
+          pipeline=cycles/c001-chunichi/pipeline.toml
+          python -S aoi.py nagoyaction show "$pipeline" --json > "$RUNNER_TEMP/pipeline-3.15.json"
+          uv run --no-project --python 3.12 python -S aoi.py nagoyaction show "$pipeline" --json > "$RUNNER_TEMP/pipeline-3.12.json"
+          diff -u "$RUNNER_TEMP/pipeline-3.15.json" "$RUNNER_TEMP/pipeline-3.12.json"
 
   lab-integration:
     name: Offline lab integration (Python 3.15)

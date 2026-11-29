@@ -472,7 +472,7 @@ def load_items(results: Path) -> tuple[list[dict], dict[str, bool]]:
         path = Path(results) / name
         present[name] = path.is_file()
         if present[name]:
-            out += [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+            out.extend(read_jsonl(path))
     if not any(present.values()):
         raise FileNotFoundError(f"結果が読めない: {results}")
     return out, present
@@ -481,14 +481,8 @@ def load_items(results: Path) -> tuple[list[dict], dict[str, bool]]:
 def forms_text(results: Path, ident: str | None = None) -> str:
     """🧾 四つの形の 2×2 と条件の論理記号（文字だけ）。ident は P1 / E25 など、省略すると読み込んだ順に全部。"""
     items, present = load_items(results)
-    if ident:
-        needed = "sets.jsonl" if ident.startswith("E") else "propositions.jsonl" if ident.startswith("P") else None
-        if needed and not present.get(needed):
-            raise FileNotFoundError(f"結果が読めない: {needed}")
-        items = [item for item in items if item.get("id") == ident]
-        if not items:
-            raise ValueError(f"{ident} は判定済みの結果にない")
-    return "\n\n".join(render_item(item) for item in items)
+    chosen = select_items(items, present, [ident] if ident else None)
+    return "\n\n".join(render_item(item) for item in chosen)
 
 
 def forms_main(argv=None) -> int:

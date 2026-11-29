@@ -95,7 +95,7 @@ def test_vendor_dispatch_verifies_lock_on_resolved_parent_main():
 def test_ci_requires_node_for_node_entry_parity():
     # The test job must set up Python, then Node, before running its pytest suite (NODE is required in every CI job).
     job = fleet.workflow_job(ROOT, "test", setup="astral-sh/setup-uv@",
-                             inputs=('python-version: "${{ matrix.python }}"', "activate-environment: true"))
+                             inputs=('python-version: "${{ matrix.python == \'3.x\' && \'3\' || matrix.python }}"', "activate-environment: true"))
     assert "actions/setup-node@" in job
     assert "node-version: '26'" in job
     assert "Require supported Node in parity CI" in job

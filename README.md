@@ -82,7 +82,7 @@ blueprobe names page.html
 
 The generated tool is `blueprobe.py` alone, so every tool in the table above is included and there are no third-party runtime dependencies. Rebuild after changing `blueprobe.py`. NPB sources (`npb/`) and QueRyu (`cache_core.py`) are not packaged and must be supplied separately for operations that need them.
 
-Uses Python 3.11+ and [uv](https://docs.astral.sh/uv/). There are no runtime dependencies (`pyproject.toml`). `selectolax` is only for cross-checking during development, comparing the standard library's HTML tree with Lexbor's results.
+Uses Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). There are no runtime dependencies (`pyproject.toml`). `selectolax` is only for cross-checking during development, comparing the standard library's HTML tree with Lexbor's results.
 
 ```bash
 git clone https://github.com/myon-bioinformatics/BlueProbe.git
@@ -142,7 +142,7 @@ unknown : what matched no category; keep the source text → suspect a notation 
 PYTHONPATH=<Aoi root>/queryu uv run pytest -q
 ```
 
-Cache integration tests use QueRyu (`Aoi/queryu`). CI (`.github/workflows/ci.yml`, Python 3.15; older versions get the 3.12 SHA comparison only) resolves Aoi's main at run time, checks it out to `.test-deps/aoi`, and leaves the resolved SHA in the job summary. The ref can be overridden with `aoi_ref` in `workflow_dispatch`.
+Cache integration tests use QueRyu (`Aoi/queryu`). CI (`.github/workflows/ci.yml`, the newest Python 3.x; older versions get the 3.12 SHA comparison only) resolves Aoi's main at run time, checks it out to `.test-deps/aoi`, and leaves the resolved SHA in the job summary. The ref can be overridden with `aoi_ref` in `workflow_dispatch`.
 Add `queryu` to `PYTHONPATH`. The optional lab integration tests are in "Reproducing offline integration tests with a snapshot of past patterns" later on.
 
 ## Relationship with Aoi
@@ -294,7 +294,7 @@ CI's `Offline lab integration (Python 3.15)` fetches lab's merge commit
 It adds `src` to `PYTHONPATH` at test time, and a pre-check verifies the SHA and the import origins of
 `html_snapshot`, `css_inspect`, and `source_access`. Import origins are
 also checked inside the actual tests. No single-file copies, automatic lab installation, or fetching at run time.
-The normal test job and the lab integration both run on Python 3.15 only.
+The normal test job and the lab integration both run on the newest Python 3.x only.
 
 Run at this repository's root (in Aoi, at Aoi's root, prefixing test paths with `blueprobe/`) (the clone is preparation before testing, not network access during extraction).
 

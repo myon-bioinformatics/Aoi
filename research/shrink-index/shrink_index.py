@@ -35,6 +35,7 @@ import csv
 import math
 import random
 import sys
+from itertools import pairwise
 
 DEFAULT_CSV = 'research/shrink-index/countrymaam_observed_vertical.csv'
 MIN_POINTS = 5   # 仮置きを除く観測総量の年がこれより少ないと判断を保留する（先に宣言。結果を見て変えない）
@@ -145,7 +146,7 @@ def level(q):
 def rates(q):
     """[(年i, 年j, 年あたり変化)]。q がわかる隣り合う2点だけを結ぶ（間の年は作らない）。log1p でゼロを避ける。"""
     ys = sorted(q)
-    return [(a, b, (math.log1p(q[b]) - math.log1p(q[a])) / (b - a)) for a, b in zip(ys, ys[1:])]
+    return [(a, b, (math.log1p(q[b]) - math.log1p(q[a])) / (b - a)) for a, b in pairwise(ys)]
 
 
 def margin(x, x_d):

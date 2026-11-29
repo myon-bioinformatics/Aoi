@@ -11,6 +11,7 @@ import random
 import re
 import secrets
 import sys
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -1128,7 +1129,7 @@ def test_staple_scale_result_follows_the_written_predictions_and_the_md_is_what_
     u, sc = res["staple"]["tolerance_unchanged"], res["staple"]["tolerance_scaled"]
     assert list(u) == list(sc) == ["1e-08", "1e-07", "1e-06", "1e-05", "0.0001", "0.001", "0.01", "1"]
     changed = [u[k]["forms_changed"] for k in u]
-    assert all(a >= b for a, b in zip(changed, changed[1:]))                          # (a') 倍率を大きくしていくと、増えない
+    assert all(a >= b for a, b in pairwise(changed))                          # (a') 倍率を大きくしていくと、増えない
     assert all(u[k]["forms_changed"] == 0 for k in ("0.001", "0.01", "1"))              # (a') 1e-3 以上では 0
     assert (u["1e-06"]["forms_changed"], u["1e-06"]["boundary"]) == (1056, 381)         # (a') 第 3 回と同じ
     for k, v in sc.items():                                                             # (b') 許容に倍率の2乗をかけると、どの倍率でも動かない
@@ -2463,7 +2464,7 @@ def test_the_registered_predictions_hold_in_the_results(k):
     j, d = result(k), grid_of(k)
     rows = [j["scales"][f"{v:g}"] for v in REGISTERED_5]                                               # 大きい順
     cnt = [r["forms_changed"] for r in rows]
-    assert all(a <= b for a, b in zip(cnt, cnt[1:]))                                                    # (a)
+    assert all(a <= b for a, b in pairwise(cnt))                                                    # (a)
     assert all(bracket(v, d)[0] <= r["forms_changed"] <= bracket(v, d)[1] for v, r in zip(REGISTERED_5, rows))          # (b)
     if k == "monthly":
         assert all(r["forms_changed"] == 0 for v, r in zip(REGISTERED_5, rows) if v >= 1e-5)           # (c)
@@ -2572,7 +2573,7 @@ def test_bisect_refuses_when_the_two_ends_are_the_same_form():
 def test_grid_is_geometric_from_lo_to_the_top_and_counts_the_points():
     g = wc.grid(7e-4)
     assert len(g) == wc.GRID_POINTS and g[0] == 7e-4 and math.isclose(g[-1], wc.EPS_TOP)
-    ratios = [b / a for a, b in zip(g, g[1:])]
+    ratios = [b / a for a, b in pairwise(g)]
     assert all(math.isclose(r, ratios[0]) for r in ratios) and ratios[0] > 1
 
 

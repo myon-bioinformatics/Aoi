@@ -167,7 +167,7 @@ jobs:
 
   failure-identity:
     needs: [resolve-vendor, test]
-    if: always() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule')
+    if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule') }}
     permissions:
       contents: read
       actions: read

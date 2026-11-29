@@ -510,30 +510,31 @@ def test_every_proposition_table_matches_the_file():
     assert shown(original["hold"]) in first
     assert shown(original["n"] - original["hold"]) in first
     assert shown(original["rate"]) in first
-    for item in items:
-        assert f'id="{item["id"]}"' in page
-        assert f'href="#{item["id"]}"' in page
-        assert registration_status(item) in page
+    sections = page.split('<h2 id="')[1:]
+    for item, section in zip(items, sections, strict=True):
+        assert section.startswith(f'{item["id"]}">')
+        assert f'href="#{item["id"]}"' in first
+        assert registration_status(item) in section
         if isinstance(item.get("statement"), str):
-            assert shown(item["statement"]) in page
+            assert shown(item["statement"]) in section
         for key in ("P∧Q", "P∧¬Q", "¬P∧Q", "¬P∧¬Q"):
-            assert shown(format_contingency_cell(item, key)) in page
+            assert shown(format_contingency_cell(item, key)) in section
         for form in item["forms"]:
-            assert _form_cell(form) in page
+            assert _form_cell(form) in section
             if "rate" in form:
-                assert "rate=" + json.dumps(form["rate"], ensure_ascii=False) in page
+                assert "rate=" + json.dumps(form["rate"], ensure_ascii=False) in section
             for card in form.get("counterexamples") or []:
                 if not isinstance(card, dict):
                     continue
-                assert shown(card["unit"]) in page
-                assert shown(card["question"]) in page
-                assert shown(card["values"]) in page
-                assert shown(card["context"]) in page
+                assert shown(card["unit"]) in section
+                assert shown(card["question"]) in section
+                assert shown(card["values"]) in section
+                assert shown(card["context"]) in section
                 if "surprise" in card:
-                    assert shown(card["surprise"]) in page
+                    assert shown(card["surprise"]) in section
         for card in item.get("excluded_counterexamples") or []:
             if isinstance(card, dict):
-                assert shown(card["unit"]) in page
+                assert shown(card["unit"]) in section
 
 
 def test_sources_do_not_import_banned_plot_libraries():
@@ -654,3 +655,37 @@ def test_series_and_matrix_keep_order_gaps_and_caller_data():
         series_figure([1], [2], mode="bars")
     from dragowing.dragowing import figure_svg
     assert figure_svg(line).startswith(b"<svg") and figure_svg(figure).startswith(b"<svg")
+
+
+def test_graph_figure_draws_nodes_and_edges_in_2d_and_3d():
+    """🕸️ 同じ節点・辺・量から 2D（scatter）と 3D（scatter3d）。辺は None で区切った線、量は色（heat_color）とホバー。"""
+    from dragowing.dragowing import figure_svg, graph_figure, heat_color
+    nodes, edges, values = ["urn:x:A", "B", "<C>"], [("urn:x:A", "B"), ("B", "<C>")], [3, 0.5, 0]
+    flat, deep = graph_figure(nodes, edges, values, title="🧠"), graph_figure(nodes, edges, values, dims=3)
+    assert [t["type"] for t in flat["data"]] == ["scatter", "scatter"]
+    assert [t["type"] for t in deep["data"]] == ["scatter3d", "scatter3d"] and "z" in deep["data"][1]
+    assert flat["data"][0]["x"].count(None) == 2 and len(deep["data"][0]["z"]) == 6
+    assert flat["data"][1]["text"][2] == "&lt;C&gt;" and flat["data"][1]["customdata"] == [3.0, 0.5, 0.0]
+    assert flat["data"][1]["marker"]["color"] == [heat_color(v, 0, 3) for v in values] == deep["data"][1]["marker"]["color"]
+    assert all(abs(x * x + y * y + z * z - 1) < 1e-12 for x, y, z in zip(*(deep["data"][1][a] for a in "xyz")))
+    placed = graph_figure(["a", "b"], [("a", "b")], positions={"a": (0, 0), "b": (2, 1)})
+    assert placed["data"][1]["x"] == [0.0, 2.0] and placed["data"][1]["customdata"] == [1.0, 1.0]
+    assert figure_svg(flat).startswith(b"<svg")
+    for args, kw in (((["a", "a"], []), {}), ((["a"], [("a", "z")]), {}), ((["a"], [], [float("inf")]), {}),
+                     ((["a"], []), {"dims": 4}), ((["a"], []), {"positions": {"a": (1, 2, 3)}})):
+        with pytest.raises(ValueError):
+            graph_figure(*args, **kw)
+
+
+@pytest.mark.parametrize("dims", [2, 3])
+def test_graph_arrow_follows_ordered_endpoints(dims):
+    from dragowing.dragowing import graph_figure
+
+    positions = {"a": (0,) * dims, "b": (1,) * dims}
+    for src, dst in (("a", "b"), ("b", "a")):
+        line = graph_figure(positions, [(src, dst)], dims=dims, positions=positions, directed=True)["data"][0]
+        for axis in "xyz"[:dims]:
+            start, end, gap, _, tip, _, after = line[axis]
+            assert gap is None and after is None
+            assert tip == pytest.approx(start + .78 * (end - start))
+            assert (start, end) == (positions[src][0], positions[dst][0])

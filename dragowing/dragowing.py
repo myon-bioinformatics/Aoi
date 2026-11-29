@@ -12,7 +12,7 @@
 α（このファイルの外）: ``overlap.py`` は重なりの native の経路（numpy・polars と PythDRagoras の
 rule_search、dev グループ）。``__main__.py`` は ``python -m dragowing`` の入口。
 Python からも Node（py_launch）からも、関数の名前で呼べる（main・count_elements・load_overlap・
-heatmap_figure・write_ffss・render_report など）。
+heatmap_figure・graph_figure・write_ffss・render_report など）。
 """
 from __future__ import annotations
 
@@ -1803,6 +1803,67 @@ def structure_figure(graph):
     scene = {axis + "axis": {"title": {"text": axis.upper() + " (Å)"}} for axis in "xyz"}
     title = f"モデル {escape(str(graph['model']))} · {len(atoms)} 原子 · 接触候補 {len(contacts)}/{graph['contact_count']}"
     return {"data": traces, "layout": {"title": {"text": title}, "scene": {**scene, "aspectmode": "data"}, "height": 570}}
+
+
+def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False):
+    """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
+
+    nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
+    positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。"""
+    nodes = [str(n) for n in nodes]
+    index = {n: i for i, n in enumerate(nodes)}
+    if not nodes or len(index) != len(nodes) or dims not in (2, 3):
+        raise ValueError("unique nodes and dims 2 or 3 required")
+    values = [1.0] * len(nodes) if values is None else [float(v) for v in values]
+    if len(values) != len(nodes) or not all(math.isfinite(v) for v in values):
+        raise ValueError("one finite value per node")
+    if positions is None:
+        n, golden = len(nodes), math.pi * (3 - math.sqrt(5))
+        if dims == 2:
+            points = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i in range(n)]
+        else:
+            points = [(math.sqrt(1 - z * z) * math.cos(golden * i), math.sqrt(1 - z * z) * math.sin(golden * i), z)
+                      for i, z in ((i, 1 - (2 * i + 1) / n) for i in range(n))]
+    else:
+        points = [tuple(float(c) for c in positions[n]) for n in nodes]
+        if any(len(p) != dims or not all(math.isfinite(c) for c in p) for p in points):
+            raise ValueError(f"{dims} finite coordinates per node")
+    axes = "xyz"[:dims]
+    lines = {axis: [] for axis in axes}
+    for a, b in edges:
+        if str(a) not in index or str(b) not in index:
+            raise ValueError("edge to an unknown node")
+        for k, axis in enumerate(axes):
+            lines[axis].extend((points[index[str(a)]][k], points[index[str(b)]][k], None))
+        if directed:
+            start, end = points[index[str(a)]], points[index[str(b)]]
+            delta = [y - x for x, y in zip(start, end)]
+            # Make a perpendicular in the plane containing the largest component.
+            major = max(range(dims), key=lambda k: abs(delta[k]))
+            other = (major + 1) % dims
+            side = [0.] * dims
+            side[major], side[other] = -delta[other], delta[major]
+            for k, axis in enumerate(axes):
+                tip = start[k] + .78 * delta[k]
+                base = tip - .12 * delta[k]
+                lines[axis].extend((base + .06 * side[k], tip, base - .06 * side[k], None))
+    kind = "scatter" if dims == 2 else "scatter3d"
+    labels = [escape(n) for n in nodes]
+    colors = [heat_color(v, min(values), max(values)) for v in values]   # 🎨 色は書いて渡す（SVG の plotly_min でも同じ）
+    traces = [dict(type=kind, mode="lines", name="辺", hoverinfo="skip", line=dict(color="#7794a0", width=2), **lines),
+              dict(type=kind, mode="markers+text", name="節点", text=labels, textposition="top center",
+                   customdata=values, hovertemplate="%{text}<br>%{customdata:.6g}<extra></extra>",
+                   marker=dict(color=colors, size=16, line=dict(color="#3c66ae", width=1)),
+                   **{axis: [p[k] for p in points] for k, axis in enumerate(axes)})]
+    hidden = {"visible": False}
+    layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
+    if dims == 2:
+        layout.update(xaxis=hidden, yaxis={**hidden, "scaleanchor": "x"})
+    else:
+        layout["scene"] = {"xaxis": hidden, "yaxis": hidden, "zaxis": hidden, "aspectmode": "data"}
+    spec = {"data": traces, "layout": layout}
+    json.dumps(spec, allow_nan=False)
+    return spec
 
 
 def figure_block(spec: dict, div_id: str) -> str:

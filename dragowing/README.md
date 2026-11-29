@@ -237,3 +237,12 @@ python -S dragowing.py --structure-graph model.json --embed > model.html
 ```
 
 `-` で標準入力からも読み込めます。各点は元素別の原子、線は SSIS が抽出した残基間の接触候補です。点にカーソルを置くと鎖・残基・原子名と座標（Å）、線では候補の種類と距離が読めます。`--embed` は生成時に Plotly.js を取得して HTML に含めます。
+
+## 🕸️ 節点と辺（2D / 3D）
+
+`graph_figure(nodes, edges, values, dims=2|3)` は分野を問わない節点と辺の図（Plotly の `scatter` / `scatter3d`）。FFSS の槽と管、ONTO の概念と関係を同じ形で描きます。量は色（`heat_color`）とホバー、位置は省くと 2D は円周・3D は球面。2D は `figure_svg` で SVG にもなります。
+
+```python
+from dragowing import graph_figure
+graph_figure(["A", "B", "C"], [("A", "B"), ("A", "C")], [3, 0, 0], dims=3)
+```

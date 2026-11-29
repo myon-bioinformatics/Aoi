@@ -258,7 +258,7 @@ jobs:
   failure-identity:
     needs: [changes, test]
     if: >-
-      always() &&
+      !cancelled() &&
       (needs.changes.outputs.product_changed == 'true' ||
        github.event_name == 'schedule')
     permissions:

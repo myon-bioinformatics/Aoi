@@ -1805,10 +1805,10 @@ def structure_figure(graph):
     return {"data": traces, "layout": {"title": {"text": title}, "scene": {**scene, "aspectmode": "data"}, "height": 570}}
 
 
-def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None):
+def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
-    nodes は名前の列、edges は (名前, 名前) の列（向きは描かない）、values は節点ごとの量（色・ホバー）。
+    nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
     positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。"""
     nodes = [str(n) for n in nodes]
     index = {n: i for i, n in enumerate(nodes)}
@@ -1835,6 +1835,18 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None)
             raise ValueError("edge to an unknown node")
         for k, axis in enumerate(axes):
             lines[axis].extend((points[index[str(a)]][k], points[index[str(b)]][k], None))
+        if directed:
+            start, end = points[index[str(a)]], points[index[str(b)]]
+            delta = [y - x for x, y in zip(start, end)]
+            # Make a perpendicular in the plane containing the largest component.
+            major = max(range(dims), key=lambda k: abs(delta[k]))
+            other = (major + 1) % dims
+            side = [0.] * dims
+            side[major], side[other] = -delta[other], delta[major]
+            for k, axis in enumerate(axes):
+                tip = start[k] + .78 * delta[k]
+                base = tip - .12 * delta[k]
+                lines[axis].extend((base + .06 * side[k], tip, base - .06 * side[k], None))
     kind = "scatter" if dims == 2 else "scatter3d"
     labels = [escape(n) for n in nodes]
     colors = [heat_color(v, min(values), max(values)) for v in values]   # 🎨 色は書いて渡す（SVG の plotly_min でも同じ）

@@ -675,3 +675,17 @@ def test_graph_figure_draws_nodes_and_edges_in_2d_and_3d():
                      ((["a"], []), {"dims": 4}), ((["a"], []), {"positions": {"a": (1, 2, 3)}})):
         with pytest.raises(ValueError):
             graph_figure(*args, **kw)
+
+
+@pytest.mark.parametrize("dims", [2, 3])
+def test_graph_arrow_follows_ordered_endpoints(dims):
+    from dragowing.dragowing import graph_figure
+
+    positions = {"a": (0,) * dims, "b": (1,) * dims}
+    for src, dst in (("a", "b"), ("b", "a")):
+        line = graph_figure(positions, [(src, dst)], dims=dims, positions=positions, directed=True)["data"][0]
+        for axis in "xyz"[:dims]:
+            start, end, gap, _, tip, _, after = line[axis]
+            assert gap is None and after is None
+            assert tip == pytest.approx(start + .78 * (end - start))
+            assert (start, end) == (positions[src][0], positions[dst][0])

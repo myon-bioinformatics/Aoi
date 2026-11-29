@@ -415,7 +415,7 @@ jobs:
 
   failure-identity:
     needs: [changes, test, lab-integration]
-    if: always() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch')
+    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch') }}
     permissions:
       contents: read
       actions: read

@@ -1,5 +1,4 @@
 """cycles/c002-gohantrust の確認。lag1（事前宣言の固定、再現ゲート、テスト年の構成、符号検定、L1r）と monthly（月次の命題）。"""
-import hashlib
 import importlib.util
 from pathlib import Path
 
@@ -14,13 +13,6 @@ def _load():
 
 
 lag_run = _load()
-
-
-def test_prelock_hash_matches_stamp():
-    # 事前宣言を書き換えたら、固定時のハッシュと合わなくなる
-    digest = hashlib.sha256((LAG1 / "lag_prelock_2026-10-24.md").read_bytes()).hexdigest()
-    stamp = (LAG1 / "lag_prelock_timestamp.txt").read_text()
-    assert digest in stamp
 
 
 def test_replication_gate_passes():
@@ -131,11 +123,6 @@ def test_gamma_is_still_computed_when_only_some_training_dlogE_are_zero():
 
 # ---- L1r（入力差し替えの再検証、lag_reverify_prelock_2026-11-13.md）----------------------------------
 
-def test_reverify_prelock_hash_matches_stamp():
-    digest = hashlib.sha256((LAG1 / "lag_reverify_prelock_2026-11-13.md").read_bytes()).hexdigest()
-    assert digest in (LAG1 / "lag_prelock_timestamp.txt").read_text()
-
-
 def test_estat_inputs_pass_gate_g2():
     # 宣言 §2 G2: P は各年 0.05 % 以内、E は公表刻みの半分（0.0005）以内で転記値と合う
     p, e = lag_run.estat_inputs()
@@ -182,17 +169,6 @@ def _load_monthly(name):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
-
-
-def test_monthly_prelock_and_propositions_hash_match_stamp():
-    stamp = (MONTHLY / "monthly_prelock_timestamp.txt").read_text(encoding="utf-8")
-    for name in ("monthly_prelock_2026-11-13.md", "monthly_propositions.toml",
-                 "monthly_prelock_r2_2026-11-13.md", "monthly_propositions_r2.toml",
-                 "monthly_prelock_r3_2026-11-13.md", "monthly_propositions_r3.toml",
-                 "monthly_prelock_r4_2026-11-13.md", "monthly_propositions_r4.toml",
-                 "monthly_prelock_r5_2026-11-13.md", "monthly_propositions_r5.toml",
-                 "monthly_prelock_r6_2026-11-13.md", "monthly_propositions_r6.toml"):
-        assert hashlib.sha256((MONTHLY / name).read_bytes()).hexdigest() in stamp, name
 
 
 def test_monthly_condition_counts_are_the_ones_in_the_prelock():

@@ -151,8 +151,8 @@ The copy inside Aoi and the standalone repository can drift between syncs; the r
 🔁 Re-record (`$PLOTLY` = a directory holding `plotly-3.6.0.min.js`, e.g. from `npm pack plotly.js-dist-min@3.6.0`):
 
 ```sh
-python ../BrowserTestKit/tools/evidence_gif.py docs/evidence/browser.gif --serve . \
-  --map "https://cdn.plot.ly=$PLOTLY" --plan docs/evidence/browser.json
+uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gif docs/evidence/browser.gif --serve . \
+  --map "https://cdn.plot.ly=$PLOTLY" --force   # 🧾 plan: browser.json
 ```
 
 ## Tests

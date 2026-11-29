@@ -69,7 +69,7 @@ sakanalytics 0.5 --lo 0 --hi 1
 sakanalytics 0 --lo 0 --eps -1  # invalid epsilon: exit 2
 ```
 
-The rest of the repository needs Python 3.11+ and [uv](https://docs.astral.sh/uv/). 📦 There are no runtime dependencies: `sakanalytics.py` is standard library only. 🧮 polars is in the `dev` group, for the internal analyses in `npb/` and `core/`. ortools is optional; exact solving (`npb/season_exact.py`) runs only when `npb/season-requirements.txt` is installed.
+The rest of the repository needs Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). 📦 There are no runtime dependencies: `sakanalytics.py` is standard library only. 🧮 polars is in the `dev` group, for the internal analyses in `npb/` and `core/`. ortools is optional; exact solving (`npb/season_exact.py`) runs only when `npb/season-requirements.txt` is installed.
 
 ```bash
 git clone https://github.com/myon-bioinformatics/SakAnalytics.git
@@ -173,7 +173,7 @@ AOI_ROOT=$PWD/.test-deps/aoi uv run --locked pytest -q --junitxml=reports/junit.
   - PythDRagoras's `propositions`: `core/proposition_seed_audit.py` and `npb/synthetic_rule_discovery.py` (its directory comes from Aoi's `aoi.py`: `conftest.py` appends `aoi.environment()`'s import paths after this repository; SakAnalytics names no sibling directory).
   - `tests/test_no_sibling_imports.py` confirms that no other Aoi sibling subprojects or `scripts/` are used (`propositions` is the known exception).
 
-CI (`.github/workflows/ci.yml`) does the same on Python 3.15 (older versions get the 3.12 SHA comparison only). The default ref is `refs/heads/main`, overridable via `aoi_ref` in `workflow_dispatch`. The resolved SHA is left in the job summary. pytest is `uv run pytest`.
+CI (`.github/workflows/ci.yml`) does the same on the newest Python 3.x (older versions get the 3.12 SHA comparison only). The default ref is `refs/heads/main`, overridable via `aoi_ref` in `workflow_dispatch`. The resolved SHA is left in the job summary. pytest is `uv run pytest`.
 
 In parallel, it resolves the parent [myon-bioinformatics](https://github.com/myon-bioinformatics/myon-bioinformatics)'s main with `git ls-remote` and the repository id, leaves that SHA in the summary, and then runs `pilot/vendor_dispatch.py` in verification mode against this repository's `vendor.lock.json` (without `--record`). Node is 24+, and that job's Python is 3.11+. Skipped rows are only reported; a mismatch with a recorded digest fails. This repository vendors no files from other repositories, so `files` in `vendor.lock.json` is empty.
 

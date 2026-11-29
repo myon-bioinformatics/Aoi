@@ -19,6 +19,7 @@ import math
 import sys
 import urllib.request
 from pathlib import Path
+from runpy import run_path
 
 COLS = ["country", "date", "year", "variable", "value", "unit", "source", "note", "estimated_value"]
 
@@ -42,8 +43,11 @@ WEATHER_VARS = {"precipitation": ("physical:precipitation", "mm"), "temp_max": (
                 "temp_min": ("physical:temp_min", "degC"), "wind": ("physical:wind_speed", "m/s")}
 
 
+_github_links = run_path(str(Path(__file__).resolve().parents[2] / "vendor" / "cli_args.py"))["github_links"]   # 🔗 リンクは cli_args で組む
+
+
 def raw_url(pin: dict) -> str:
-    return f"https://raw.githubusercontent.com/{pin['repo']}/{pin['commit']}/{pin['path']}"
+    return _github_links(pin["repo"], ref=pin["commit"], path=pin["path"])["raw"]
 
 
 def source_text(pin: dict) -> str:

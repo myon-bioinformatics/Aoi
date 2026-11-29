@@ -135,7 +135,7 @@ def test_vendor_lock_check_stays_on_python_s():
 def test_vendor_dispatch_verifies_the_lock_without_record():
     text = (WORKFLOWS / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert "python -m pytest" not in text
-    assert 'uv run --locked --python "${{ matrix.python }}" pytest' in text
+    assert """uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest""" in text
     job = fleet.workflow_job(WORKFLOWS, "vendor-dispatch")
     assert "needs: changes" in job
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in job

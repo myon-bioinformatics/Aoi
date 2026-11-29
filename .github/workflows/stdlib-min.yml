@@ -1,12 +1,16 @@
 name: stdlib_min experiments
 
 # 標準ライブラリだけの代わり（*_min.py）の実験をまとめたもの。各ジョブの名前は前のワークフローのまま。
-# 重い linalg 系があるため PR では走らせない。push（main、対象パス）と毎日の schedule で回す。
-# 形は QueRyu #75 の pure レーンと同じ。
+# 現役の backend 契約と棚卸しだけ毎日検証する。重い比較実験は対象パスの main push と手動実行。
+# PR では backend 契約だけ検証する。比較実験は削除せず、再現できる状態を保つ。
 on:
   push:
     branches: [main]
     paths:
+      - pyproject.toml
+      - uv.lock
+      - conftest.py
+      - queryu/conftest.py
       - scripts/stdlib_min.py
       - tests/test_survey_third_party.py
       - docs/drafts/stdlib-replacement-feasibility.md
@@ -42,6 +46,23 @@ on:
       - pythdragoras/core/propositions.py
       - pkgmin/**
       - tests/test_pkgmin_surface.py
+  pull_request:
+    paths:
+      - .github/workflows/stdlib-min.yml
+      - pyproject.toml
+      - uv.lock
+      - conftest.py
+      - queryu/conftest.py
+      - scripts/shrink_module.py
+      - shrink/**
+      - tests/test_numpy_min.py
+      - queryu/ask/**
+      - queryu/vendor/**
+      - queryu/vendor.lock.json
+      - queryu/tests/test_queryu_numpy_min.py
+      - dragowing/overlap.py
+      - pythdragoras/core/rule_search.py
+  workflow_dispatch:
   schedule:
     - cron: "17 19 * * *" # 毎日 04:17 JST
 
@@ -50,12 +71,14 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # ---- Stdlib feasibility survey（旧 .github/workflows/stdlib-feasibility-survey.yml）
   # 実験の棚卸し。第三者がどこで使われているかを数え、import を塞いだ・スタブにした・包んだ
   # 実行で AST が見ない属性を記録する。既存のワークフローには触れない。<pkg>_min は作らない。
   survey-and-trace:
+    if: github.event_name != 'pull_request'
     name: Recount imports and re-trace surfaces
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -84,6 +107,7 @@ jobs:
   # パッケージの無い環境で研究コードを動かす。coverage は fetch_module の pure wheel。
   # 既存のワークフローには触れない。1ジョブ。
   without-packages:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     name: Real code without selectolax, httpx, and pip coverage
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -177,14 +201,24 @@ jobs:
                   continue
               raise SystemExit(f"lib{name}.so.3 が読めてしまう")
           PY
-      - run: uv sync --locked --python "$(command -v python3)"
+      # Use the existing lock without re-resolving its unrelated Git dependency.
+      # The normal project CI still checks lock freshness. These tests import the checkout,
+      # and NumPy itself is needed as the oracle; the Pages helper is not.
+      - name: Install locked test environment without the Pages helper
+        run: |
+          uv sync --frozen --no-install-project --no-install-package pysaiyanweboo --python "$(command -v python3)"
+          .venv/bin/python - <<'PY'
+          import importlib.util
+          assert importlib.util.find_spec("pysaiyanweboo") is None
+          import numpy, pytest
+          PY
       - name: numpy_min backend decomposition-v2 checks
         shell: bash
         # BLAS / LAPACK の xerbla は引数の誤りで exit(0) するので、終了コードだけでは落ちたことが分からない。
         # pytest の最後の集計行が出ていること、"illegal value" が出ていないことも確かめる
         run: |
           set -o pipefail
-          uv run --locked --python "$(command -v python3)" pytest -q -rsP -p no:cacheprovider \
+          .venv/bin/python -m pytest -q -rsP -p no:cacheprovider \
             tests/test_numpy_min.py \
             queryu/tests/test_queryu_numpy_min.py 2>&1 | tee pytest.log
           grep -Eq '^[0-9]+ passed' pytest.log || grep -Eq '^=+ [0-9]+ passed' pytest.log
@@ -196,6 +230,7 @@ jobs:
   # shrink/numpy_min.py（pure-Python）を生成する。本物の numpy と比べたあと、numpy を入れない環境で
   # 同じ実コードを numpy_min で動かし、結果が一致することを1回の実行で確かめる。既存のワークフローには触れない。
   overlap-reference:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     name: Equivalence with real numpy
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -227,6 +262,7 @@ jobs:
           if-no-files-found: error
 
   overlap-without-numpy:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     name: Real code on numpy_min (numpy not installed)
     needs: overlap-reference
     runs-on: ubuntu-latest
@@ -265,6 +301,7 @@ jobs:
   # c001 は通常の pytest には入れない。同梱 mini の実際の backend は比較証跡に記録する。
   # NumPy 未導入と native LAPACK 不在は別条件。stdlib/LAPACK の契約検査は numpy-min-backends.yml。
   linalg-reference:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     name: Equivalence with real numpy
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -298,6 +335,7 @@ jobs:
           if-no-files-found: error
 
   linalg-without-numpy:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     name: Real c001 paths on shipped suggest mini and experimental linalg mini
     needs: linalg-reference
     runs-on: ubuntu-latest
@@ -343,6 +381,7 @@ jobs:
   # polars_min と numpy_min で同じ実コードを動かし、バイト単位で比べる。
   # 既存のワークフローと本番の依存には触れない。
   without-polars-or-numpy:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     name: load_overlap on Python ${{ matrix.python }} (real, then neither installed)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -392,6 +431,7 @@ jobs:
   # with those packages uninstalled and the stdlib stand-ins injected. The outputs
   # are compared in this run. Existing workflows are not edited.
   surface:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     name: Used surface, then the real paths without the packages
     runs-on: ubuntu-latest
     timeout-minutes: 20

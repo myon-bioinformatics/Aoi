@@ -142,7 +142,7 @@ unknown : what matched no category; keep the source text → suspect a notation 
 PYTHONPATH=<Aoi root>/queryu uv run pytest -q
 ```
 
-Cache integration tests use QueRyu (`Aoi/queryu`). CI (`.github/workflows/ci.yml`, Python 3.11–3.15) resolves Aoi's main at run time, checks it out to `.test-deps/aoi`, and leaves the resolved SHA in the job summary. The ref can be overridden with `aoi_ref` in `workflow_dispatch`.
+Cache integration tests use QueRyu (`Aoi/queryu`). CI (`.github/workflows/ci.yml`, Python 3.15; older versions get the 3.12 SHA comparison only) resolves Aoi's main at run time, checks it out to `.test-deps/aoi`, and leaves the resolved SHA in the job summary. The ref can be overridden with `aoi_ref` in `workflow_dispatch`.
 Add `queryu` to `PYTHONPATH`. The optional lab integration tests are in "Reproducing offline integration tests with a snapshot of past patterns" later on.
 
 ## Relationship with Aoi
@@ -294,8 +294,7 @@ CI's `Offline lab integration (Python 3.15)` fetches lab's merge commit
 It adds `src` to `PYTHONPATH` at test time, and a pre-check verifies the SHA and the import origins of
 `html_snapshot`, `css_inspect`, and `source_access`. Import origins are
 also checked inside the actual tests. No single-file copies, automatic lab installation, or fetching at run time.
-The normal Python 3.11–3.15 test matrix stays without lab, and integration tests run only on 3.15.
-This does not mean lab integration was verified on all Python versions.
+The normal test job and the lab integration both run on Python 3.15 only.
 
 Run at this repository's root (in Aoi, at Aoi's root, prefixing test paths with `blueprobe/`) (the clone is preparation before testing, not network access during extraction).
 

@@ -19,6 +19,7 @@ import math
 import sys
 from collections import Counter
 from contextlib import contextmanager
+from itertools import pairwise
 from pathlib import Path
 
 
@@ -348,7 +349,7 @@ def grid(lo: float, top: float = EPS_TOP, points: int = GRID_POINTS) -> list[flo
 
 
 def changes_along(forms: list) -> int:
-    return sum(1 for a, b in zip(forms, forms[1:]) if a != b)
+    return sum(1 for a, b in pairwise(forms) if a != b)
 
 
 def analyse_window(sa, mod, ys: list[float], spec: dict) -> dict:

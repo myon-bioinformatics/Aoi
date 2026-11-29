@@ -6,6 +6,7 @@
 import csv
 import math
 import sys
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -82,7 +83,7 @@ def test_danger_is_half_at_the_level_smooth_and_decreasing():
     assert si.danger(60.0, 60.0) == pytest.approx(0.5)
     xs = [0, 10, 30, 60, 100, 300, 1000]
     ds = [si.danger(x, 60.0) for x in xs]
-    assert all(a > b for a, b in zip(ds, ds[1:]))
+    assert all(a > b for a, b in pairwise(ds))
     assert abs(si.danger(100.0 + 1e-6, 60.0) - si.danger(100.0, 60.0)) < 1e-6
 
 

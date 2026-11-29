@@ -10,6 +10,9 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  UV_PYTHON_PREFERENCE: only-managed  # "3.x" = the newest managed Python, never the runner's own
+
 jobs:
   resolve-vendor:
     runs-on: ubuntu-latest
@@ -119,13 +122,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.15"]
+        python: ["3.x"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "latest"
-          python-version: "${{ matrix.python }}"
+          python-version: "${{ matrix.python == '3.x' && '3' || matrix.python }}"
           activate-environment: true
           enable-cache: true
           # Pull requests restore the cache and never write it; only main saves it.
@@ -147,10 +150,10 @@ jobs:
           persist-credentials: false
       - run: test "$(git -C .test-deps/lab rev-parse HEAD)" = "$LAB_SHA"
       - run: python -m compileall -q -x '\.test-deps' .
-      - run: uv sync --locked --python "${{ matrix.python }}"
+      - run: uv sync --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}"
       - run: |
           eval "$(python3 .test-deps/aoi/aoi.py)"  # QueRyu（queryu/・core/）の場所は Aoi の aoi.py が決める
-          PYTHONPATH="$PYTHONPATH:$AOI_LAB_SOURCE_ROOT" uv run --locked --python "${{ matrix.python }}" pytest -q --require-blueprobe-lab-integration --junitxml=reports/junit.xml
+          PYTHONPATH="$PYTHONPATH:$AOI_LAB_SOURCE_ROOT" uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest -q --require-blueprobe-lab-integration --junitxml=reports/junit.xml
         env:
           AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab/src
       - name: Preserve JUnit report
@@ -170,7 +173,7 @@ jobs:
       actions: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
-      expected-reports: '["junit-py3.15/junit.xml"]'
+      expected-reports: '["junit-py3.x/junit.xml"]'
       artifact-pattern: junit-*
       output-artifact: failure-identity
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+from runpy import run_path
 import subprocess
 import sys
 import tomllib
@@ -337,19 +338,14 @@ def shared_tools_lock_problems(root: Path, lock: dict | None = None) -> list[str
     return found
 
 
+_shared_ls_remote = run_path(str(ROOT / "vendor" / "cli_args.py"))["ls_remote"]
+
+
 def _ls_remote(repository: str) -> str:
-    url = f"https://github.com/{repository}.git"
-    out = subprocess.run(
-        ["git", "ls-remote", url, "refs/heads/main"],
-        capture_output=True, text=True, timeout=120, env=_git_env(), stdin=subprocess.DEVNULL,
-    )
-    if out.returncode:
-        raise RuntimeError(f"git ls-remote {repository} failed: {out.stderr.strip()[:200]}")
-    for line in out.stdout.splitlines():
-        sha, ref = line.split()
-        if ref == "refs/heads/main" and SHARED_TOOLS_LOCK_HEX40.fullmatch(sha):
-            return sha
-    raise RuntimeError(f"git ls-remote {repository} に refs/heads/main がない")
+    sha = _shared_ls_remote(repository, "refs/heads/main", timeout=120)
+    if sha is None or not SHARED_TOOLS_LOCK_HEX40.fullmatch(sha):
+        raise RuntimeError(f"git ls-remote {repository} に refs/heads/main がないか、取得できません")
+    return sha
 
 
 def _repository_id(repository: str) -> tuple[int, str]:

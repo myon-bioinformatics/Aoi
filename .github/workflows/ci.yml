@@ -312,6 +312,7 @@ jobs:
           import json
           import os
           from pathlib import Path
+          import subprocess
           import tomllib
 
           import pytest
@@ -330,6 +331,18 @@ jobs:
                   selected = list(dict.fromkeys(targets[suite] for suite in suites))
                   if "tests" in selected:
                       selected = [path for path in selected if not path.startswith("tests/")]
+                      contracts = (
+                          "tests/test_ci_status_label.py",
+                          "tests/test_vendor_tools.py",
+                          "tests/test_workflows.py",
+                      )
+                      diff = subprocess.run(
+                          ["git", "diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"],
+                          capture_output=True,
+                      )
+                      changed = set(diff.stdout.rstrip(b"\0").split(b"\0"))
+                      if diff.returncode == 0 and changed <= {os.fsencode(path) for path in contracts}:
+                          selected = list(contracts)
                   if not all(Path(path).exists() for path in selected):
                       selected = []
           print(f"pytest targets: {selected or 'full suite'}", flush=True)
@@ -349,6 +362,13 @@ jobs:
         run: |
           python -S aoi.py nagoyaction doctor cycles/c001-chunichi/pipeline.toml
           python -S aoi.py nagoyaction run cycles/c001-chunichi/pipeline.toml --dry-run
+      - name: Compare the NagoyAction pipeline plan with Python 3.15
+        if: needs.changes.outputs.run_all != 'false'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
+        with:
+          candidate-versions: '3.11 3.12 3.13 3.14'
+          case: >-
+            {"script":"aoi.py","args":["nagoyaction","show","cycles/c001-chunichi/pipeline.toml","--json"]}
       - name: Check out the shared Python comparison tool
         if: needs.changes.outputs.run_all != 'false' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'unitcalc')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -378,7 +398,6 @@ jobs:
               "$1" --reference "$reference" "${candidates[@]}"
           }
           if [[ "$RUN_ALL" != false ]]; then
-            compare '{"script":"aoi.py","args":["nagoyaction","show","cycles/c001-chunichi/pipeline.toml","--json"]}'
             compare '{"script":"aoi.py","args":["pythdragoras","metrics","8","3","2","7"]}'
             compare '{"script":"aoi.py","args":["sakanalytics","describe","2","4","8","10"]}'
           fi

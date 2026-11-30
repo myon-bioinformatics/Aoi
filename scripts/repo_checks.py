@@ -37,7 +37,7 @@ ACTION_USES_DOC = """Aoi の GitHub Actions uses を親リポジトリの書き�
   そのリリースの 40 桁 commit SHA と `# vX.Y.Z`（2026-10-31 myon さんの判断で統一）。
   例: checkout v7.0.1、setup-python v7.1.0、setup-node v7.1.0。
 - 同じリポジトリの reusable workflow は相対パス。
-- 他リポジトリの reusable workflow は 40 桁 SHA、または子の follow-main による @main。
+- 他リポジトリの reusable workflow と承認済みの親の composite action は 40 桁 SHA または @main。
 - 更新は Dependabot の github-actions（毎月、Asia/Tokyo、PR は 5 件まで）。
   action の uses を書き換える autofix workflow は無い。
 - 親の parent_pin_check は action のタグと SHA を見ない。親リポジトリ自身の
@@ -62,6 +62,7 @@ SETUP_SHA = (
     "astral-sh/setup-uv",
 )
 PARENT_PREFIX = "myon-bioinformatics/myon-bioinformatics/"
+PARENT_COMPOSITE_ACTIONS = {".github/actions/compare-python-results"}
 
 
 class HashCheckError(RuntimeError):
@@ -126,6 +127,10 @@ def _style_problem(raw: str, comment: str) -> str | None:
     action, rev = raw.rsplit("@", 1)
     if action.startswith(PARENT_PREFIX):
         entry = action[len(PARENT_PREFIX) :]
+        if entry in PARENT_COMPOSITE_ACTIONS:
+            if ACTION_USES_HEX40.fullmatch(rev) or rev == "main":
+                return None
+            return "親の共通 action は 40 桁 SHA または @main"
         if (
             entry.startswith(".github/workflows/")
             and entry.endswith((".yml", ".yaml"))

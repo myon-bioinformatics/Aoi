@@ -113,6 +113,17 @@ def test_parent_style_refs_pass(tmp_path):
     assert uses.style_problems(tmp_path) == []
 
 
+def test_only_reviewed_parent_composite_actions_use_main_or_sha(tmp_path):
+    action = "myon-bioinformatics/myon-bioinformatics/.github/actions/"
+    _write(tmp_path, f"steps:\n  - uses: {action}compare-python-results@main\n"
+           f"  - uses: {action}compare-python-results@{SHA}\n")
+    assert uses.style_problems(tmp_path) == []
+
+    _write(tmp_path, f"steps:\n  - uses: {action}compare-python-results@v1\n"
+           f"  - uses: {action}unknown-action@main\n")
+    assert len(uses.style_problems(tmp_path)) == 2
+
+
 def test_hash_mismatch_warns_on_pull_request_and_fails_when_strict(tmp_path, capsys):
     _write(tmp_path, f"steps:\n  - uses: actions/setup-python@{SHA} # v7.0.0\n")
 

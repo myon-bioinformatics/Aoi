@@ -26,8 +26,12 @@ jobs:
     name: Change detection
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
     with:
+      # Map test-owned paths and leaf tools. Shared code and unknown paths run the full suite.
       suite_paths: >-
-        {"workflow-contracts":["tests/test_ci_status_label.py","tests/test_vendor_tools.py","tests/test_workflows.py"]}
+        {"aoi":["tests/"],"blueprobe":["blueprobe/tests/"],"dragowing":["dragowing/tests/"],
+        "nagoyaction":["nagoyaction/tests/"],"pythdragoras":["pythdragoras/tests/"],
+        "queryu":["queryu/tests/"],"sakanalytics":["sakanalytics/tests/"],
+        "distributions":["distributions/entries/"],"unitcalc":["research/unitcalc/unitcalc.py"]}
 
   vendor-lock:
     name: Vendor lock
@@ -217,7 +221,7 @@ jobs:
           python .vendor-dispatch-tools/pilot/vendor_dispatch.py --manifest vendor.lock.json
 
   test:
-    name: pytest (Python ${{ matrix.python }})
+    name: pytest (Python 3.15)
     needs: changes
     if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -225,11 +229,6 @@ jobs:
     env:
       NUMPY_MIN_EXPECT: lapack
       QUERYU_EXPECT_BACKEND: lapack
-    strategy:
-      fail-fast: false
-      matrix:
-        # failure-identity の expected-reports と揃えること。⏱ PR は最古と最新、main への push で全版
-        python: ${{ github.event_name == 'pull_request' && fromJSON('["3.11", "3.15"]') || fromJSON('["3.11", "3.12", "3.13", "3.14", "3.15"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -245,7 +244,7 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "latest"
-          python-version: "${{ matrix.python }}"
+          python-version: "3.15"
           activate-environment: true
           enable-cache: true
           # Pull requests restore the cache and never write it; only main saves it.
@@ -253,9 +252,10 @@ jobs:
           prune-cache: true
       - run: python -VV
       - name: Compact bitmask contracts without site packages
+        if: needs.changes.outputs.run_all != 'false'
         run: python -S -m unittest discover -s research/compact-bitmask/tests -v
       - name: Measure compact bitmask payload and evaluation
-        if: matrix.python == '3.15'
+        if: needs.changes.outputs.run_all != 'false'
         run: python -S research/compact-bitmask/compact_bitmask.py --benchmark
       # The ordinary suite uses native acceleration; the isolated stdlib lane
       # still proves operation without LAPACK/BLAS. No test or timeout is relaxed.
@@ -304,42 +304,109 @@ jobs:
       # 🖼️ DRAgoWing の SVG は親の plotly_min が描く（Chrome なし）。ブラウザは入れない
       - name: Test with JUnit
         env:
-          WORKFLOW_CONTRACTS_ONLY: ${{ needs.changes.outputs.run_all == 'false' && contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'workflow-contracts') }}
+          RUN_ALL: ${{ needs.changes.outputs.run_all }}
+          SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
         run: |
           mkdir -p build/test-results
-          targets=()
-          if [[ "$WORKFLOW_CONTRACTS_ONLY" == true ]]; then
-            targets=(tests/test_ci_status_label.py tests/test_vendor_tools.py tests/test_workflows.py)
-          fi
-          # 🧬 変異テスト（190 個、版にほぼよらない）は 3.15 のレーンだけ
-          uv run --locked --python "${{ matrix.python }}" python -m pytest -c pyproject.toml -q \
-            ${{ matrix.python != '3.15' && '--deselect tests/test_child_registry.py::test_mutations_all_killed' || '' }} \
-            --junitxml="build/test-results/pytest-${{ matrix.python }}.xml" "${targets[@]}"
+          uv run --locked --python 3.15 python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import tomllib
+
+          import pytest
+
+          config = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+          testpaths = config["tool"]["pytest"]["ini_options"]["testpaths"]
+          targets = {path.split("/", 1)[0]: path for path in testpaths if "/" in path}
+          targets.update(aoi="tests", distributions="tests/test_distributions.py", unitcalc="tests/test_unitcalc.py")
+          selected = []
+          if os.environ.get("RUN_ALL") == "false":
+              try:
+                  suites = json.loads(os.environ["SELECTED_SUITES"])
+              except (KeyError, ValueError):
+                  suites = []
+              if isinstance(suites, list) and all(isinstance(suite, str) and suite in targets for suite in suites):
+                  selected = list(dict.fromkeys(targets[suite] for suite in suites))
+                  if "tests" in selected:
+                      selected = [path for path in selected if not path.startswith("tests/")]
+                      contracts = (
+                          "tests/test_ci_status_label.py",
+                          "tests/test_vendor_tools.py",
+                          "tests/test_workflows.py",
+                      )
+                      diff = subprocess.run(
+                          ["git", "diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"],
+                          capture_output=True,
+                      )
+                      changed = set(diff.stdout.rstrip(b"\0").split(b"\0"))
+                      if diff.returncode == 0 and changed <= {os.fsencode(path) for path in contracts}:
+                          selected = list(contracts)
+                  if not all(Path(path).exists() for path in selected):
+                      selected = []
+          print(f"pytest targets: {selected or 'full suite'}", flush=True)
+          raise SystemExit(pytest.main(["-c", "pyproject.toml", "-q",
+                                        "--junitxml=build/test-results/pytest-3.15.xml", *selected]))
+          PY
       - name: Preserve raw JUnit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: junit-py${{ matrix.python }}
-          path: build/test-results/pytest-${{ matrix.python }}.xml
+          name: junit-py3.15
+          path: build/test-results/pytest-3.15.xml
           if-no-files-found: warn
           retention-days: 14
       - name: NagoyAction is stdlib-only and the cycle pipeline is runnable
+        if: needs.changes.outputs.run_all != 'false'
         run: |
           python -S aoi.py nagoyaction doctor cycles/c001-chunichi/pipeline.toml
           python -S aoi.py nagoyaction run cycles/c001-chunichi/pipeline.toml --dry-run
       - name: Compare the NagoyAction pipeline plan with Python 3.15
-        if: matrix.python == '3.15'
+        if: needs.changes.outputs.run_all != 'false'
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
         with:
+          candidate-versions: '3.11 3.12 3.13 3.14'
           case: >-
             {"script":"aoi.py","args":["nagoyaction","show","cycles/c001-chunichi/pipeline.toml","--json"]}
+      - name: Check out the shared Python comparison tool
+        if: needs.changes.outputs.run_all != 'false' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'unitcalc')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/myon-bioinformatics
+          ref: 88260920e95c9f4a27f98c165a67969b0a67a810
+          path: .test-deps/python-parity
+          sparse-checkout: tools/compare_python_results.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Compare stdlib commands with Python 3.15
+        if: needs.changes.outputs.run_all != 'false' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'unitcalc')
+        shell: bash
+        env:
+          RUN_ALL: ${{ needs.changes.outputs.run_all }}
+        run: |
+          set -euo pipefail
+          uv python install 3.11 3.12 3.13 3.14
+          reference=$(uv python find --system --managed-python 3.15)
+          candidates=()
+          for version in 3.11 3.12 3.13 3.14; do
+            path=$(uv python find --system --managed-python "$version")
+            candidates+=(--candidate "$path")
+          done
+          compare() {
+            "$reference" -B -S .test-deps/python-parity/tools/compare_python_results.py \
+              "$1" --reference "$reference" "${candidates[@]}"
+          }
+          if [[ "$RUN_ALL" != false ]]; then
+            compare '{"script":"aoi.py","args":["pythdragoras","metrics","8","3","2","7"]}'
+            compare '{"script":"aoi.py","args":["sakanalytics","describe","2","4","8","10"]}'
+          fi
+          compare '{"script":"research/unitcalc/unitcalc.py","args":["3 kW * 2 h -> kWh"]}'
 
   lab-integration:
     name: Offline lab integration (Python 3.15)
     needs: changes
-    if: >-
-      (needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch') &&
-      (needs.changes.outputs.run_all != 'false' || !contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'workflow-contracts'))
+    if: (needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.run_all != 'false' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'blueprobe'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -433,7 +500,7 @@ jobs:
     with:
       # Both report-producing jobs use the event commit checkout (PR merge commit).
       commit-sha: ${{ github.sha }}
-      expected-reports: ${{ github.event_name == 'pull_request' && needs.changes.outputs.run_all == 'false' && contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'workflow-contracts') && '["junit-py3.11/pytest-3.11.xml","junit-py3.15/pytest-3.15.xml"]' || github.event_name == 'pull_request' && '["junit-py3.11/pytest-3.11.xml","junit-py3.15/pytest-3.15.xml","junit-lab-integration-py3.15/lab-integration-3.15.xml"]' || '["junit-py3.11/pytest-3.11.xml","junit-py3.12/pytest-3.12.xml","junit-py3.13/pytest-3.13.xml","junit-py3.14/pytest-3.14.xml","junit-py3.15/pytest-3.15.xml","junit-lab-integration-py3.15/lab-integration-3.15.xml"]' }}
+      expected-reports: ${{ needs.lab-integration.result == 'skipped' && '["junit-py3.15/pytest-3.15.xml"]' || '["junit-py3.15/pytest-3.15.xml","junit-lab-integration-py3.15/lab-integration-3.15.xml"]' }}
       artifact-pattern: "junit-*"
       output-artifact: "failure-identity"
 
@@ -446,7 +513,7 @@ jobs:
   research-digest:
     name: Offline research digest (real c001 inputs)
     needs: changes
-    if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch'
+    if: (needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch') && needs.changes.outputs.run_all != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

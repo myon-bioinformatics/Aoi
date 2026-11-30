@@ -349,6 +349,52 @@ def _unpack_frames(raw, nchannels, sampwidth):
     return samples
 
 
+
+_WAVE_FORMAT_PCM = 1
+_WAVE_FORMAT_EXTENSIBLE = 0xFFFE
+_KSDATAFORMAT_SUBTYPE_PCM = bytes.fromhex("0100000000001000800000aa00389b71")
+
+
+def _require_integer_pcm(path):
+    """Raise ValueError unless the fmt chunk is uncompressed integer PCM."""
+    import os
+    import struct
+    with open(os.fspath(path), "rb") as handle:
+        def read_exact(count):
+            data = handle.read(count)
+            if len(data) != count:
+                raise ValueError("unsupported or invalid WAV: unexpected end of file")
+            return data
+        if read_exact(4) != b"RIFF":
+            raise ValueError("unsupported or invalid WAV: file does not start with RIFF id")
+        read_exact(4)
+        if read_exact(4) != b"WAVE":
+            raise ValueError("unsupported or invalid WAV: not a WAVE file")
+        payload = None
+        while True:
+            header = handle.read(8)
+            if len(header) < 8:
+                break
+            name, size = struct.unpack("<4sI", header)
+            data = handle.read(size)
+            if len(data) < size:
+                raise ValueError("unsupported or invalid WAV: unexpected end of file")
+            if size % 2:
+                handle.read(1)
+            if name == b"fmt ":
+                payload = data
+                break
+    if payload is None or len(payload) < 16:
+        raise ValueError("unsupported or invalid WAV: fmt chunk missing or too short")
+    format_tag = struct.unpack_from("<H", payload, 0)[0]
+    if format_tag == _WAVE_FORMAT_PCM:
+        return
+    if format_tag == _WAVE_FORMAT_EXTENSIBLE and len(payload) >= 40:
+        if payload[24:40] == _KSDATAFORMAT_SUBTYPE_PCM:
+            return
+    raise ValueError("only uncompressed PCM WAV is supported")
+
+
 def read_wav(path):
     """Read a PCM WAV file as ``{rate, sampwidth, channels, samples}``.
 
@@ -358,6 +404,7 @@ def read_wav(path):
     """
     import os
     import wave
+    _require_integer_pcm(path)
     try:
         with wave.open(os.fspath(path), "rb") as handle:
             sampwidth = handle.getsampwidth()

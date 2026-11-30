@@ -1,18 +1,20 @@
 name: Pages
 
-# Publishes the usage guide: docs/pages/guide.page.json (a web-ui-page/1 spec, data only). The parent's reusable
+# Publishes the usage guide: docs/guide.page.json (a pswb-page/1 spec, data only; its 🧩 機能一覧 reads aoi.py). The parent's reusable
 # workflow renders it with the PySaiyanWeBoo commit pinned there — no HTML, CSS or JS lives in this repository.
 # Pull requests build the page (an invalid spec fails there); only main deploys.
 on:
   push:
     branches: [main]
     paths:
-      - "docs/pages/guide.page.json"
+      - "docs/guide.page.json"
+      - "aoi.py"
       - "docs/evidence/browser.gif"
       - ".github/workflows/pages.yml"
   pull_request:
     paths:
-      - "docs/pages/guide.page.json"
+      - "docs/guide.page.json"
+      - "aoi.py"
       - "docs/evidence/browser.gif"
       - ".github/workflows/pages.yml"
 
@@ -26,6 +28,6 @@ jobs:
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-pages-static.yml@main
     with:
       artifact_path: _site
-      guide_page: docs/pages/guide.page.json
+      guide_page: docs/guide.page.json
       guide_assets: docs/evidence/browser.gif=demos/browser.gif   # 🎞 the guide's GIF tab
       guide_brand: Aoi   # ♻️ icon and favicon from CaChereCyCle (Aoi.icon / Aoi.favicon)

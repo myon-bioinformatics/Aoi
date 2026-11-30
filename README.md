@@ -248,7 +248,8 @@ CI runs the LAPACK and forced-stdlib checks on Python 3.15. PRs limited to
 mapped cache tests or emoji inputs run the affected tests. Shared code and
 unmapped changes, pushes to `main`, and scheduled runs use the full suite.
 The parity workflow compares emoji lookup and an offline cache snapshot
-on Python 3.11–3.14 against Python 3.15 by SHA-256.
+on Python 3.11–3.14 against Python 3.15 by SHA-256. Development and the main
+suite follow the newest Python 3.x, which is also the recommended version.
 
 For only the existing offline cache and local HTTP tests, the optional
 [`cache-test` profile](docs/nano-cache-tests.md) avoids installing NumPy.

@@ -6,6 +6,7 @@
   📊 describe            件数・和・平均・中央値・最小・最大・母標準偏差
   ⚖️ compare / boundary  2 組の比較と、境界の判定（CLI）
   📈 scale               非負の列を対数または線形に換算（log_scale / linear_scale / adjust_narrow / round_score）
+  🔊 wav / level         PCM WAV の読み書きと音量（read_wav / write_wav / mix_mono / normalize / peak_amplitude / rms_amplitude / peak_dbfs / rms_dbfs）
 
   python sakanalytics.py describe 1 2 3
   python sakanalytics.py compare --before 1 2 --after 2 3
@@ -259,6 +260,333 @@ def adjust_narrow(score, count, *, below=3, factor=0.75):
     if 0 < count < below:
         return score * factor
     return score
+
+
+def _pcm_scale(sampwidth):
+    return 1 << (8 * sampwidth - 1)
+
+
+def _require_samples(samples):
+    """Return ``(channels, nframes)``. Each channel is a list of finite floats."""
+    if isinstance(samples, (str, bytes)) or not hasattr(samples, "__iter__"):
+        raise ValueError("samples must be a nonempty sequence of channels")
+    channels = []
+    nframes = None
+    for channel in samples:
+        if isinstance(channel, (str, bytes)) or not hasattr(channel, "__iter__"):
+            raise ValueError("each channel must be a sequence of finite numbers")
+        frames = []
+        for value in channel:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError("sample values must be finite numbers")
+            frames.append(float(value))
+        if nframes is None:
+            nframes = len(frames)
+        elif len(frames) != nframes:
+            raise ValueError("all channels must have the same number of frames")
+        channels.append(frames)
+    if not channels:
+        raise ValueError("samples must contain at least one channel")
+    return channels, nframes
+
+
+def _quantize(value, sampwidth):
+    scale = _pcm_scale(sampwidth)
+    integer = round(value * scale)
+    if integer == scale:
+        integer = scale - 1
+    return integer
+
+
+def _pack_frames(channels, sampwidth):
+    import struct
+    nchannels = len(channels)
+    nframes = len(channels[0])
+    raw = bytearray(nframes * nchannels * sampwidth)
+    offset = 0
+    for index in range(nframes):
+        for channel in channels:
+            integer = _quantize(channel[index], sampwidth)
+            if sampwidth == 1:
+                raw[offset] = integer + 128
+                offset += 1
+            elif sampwidth == 2:
+                struct.pack_into("<h", raw, offset, integer)
+                offset += 2
+            elif sampwidth == 3:
+                unsigned = integer & 0xFFFFFF
+                raw[offset] = unsigned & 0xFF
+                raw[offset + 1] = (unsigned >> 8) & 0xFF
+                raw[offset + 2] = (unsigned >> 16) & 0xFF
+                offset += 3
+            else:
+                struct.pack_into("<i", raw, offset, integer)
+                offset += 4
+    return bytes(raw)
+
+
+def _unpack_frames(raw, nchannels, sampwidth):
+    import struct
+    scale = _pcm_scale(sampwidth)
+    nframes = len(raw) // (nchannels * sampwidth)
+    samples = [[] for _ in range(nchannels)]
+    offset = 0
+    for _ in range(nframes):
+        for channel in range(nchannels):
+            if sampwidth == 1:
+                integer = raw[offset] - 128
+                offset += 1
+            elif sampwidth == 2:
+                integer = struct.unpack_from("<h", raw, offset)[0]
+                offset += 2
+            elif sampwidth == 3:
+                unsigned = raw[offset] | (raw[offset + 1] << 8) | (raw[offset + 2] << 16)
+                integer = unsigned - 0x1000000 if unsigned >= 0x800000 else unsigned
+                offset += 3
+            else:
+                integer = struct.unpack_from("<i", raw, offset)[0]
+                offset += 4
+            samples[channel].append(integer / scale)
+    return samples
+
+
+
+_WAVE_FORMAT_PCM = 1
+_WAVE_FORMAT_EXTENSIBLE = 0xFFFE
+_KSDATAFORMAT_SUBTYPE_PCM = bytes.fromhex("0100000000001000800000aa00389b71")
+_PCM_BITS = (8, 16, 24, 32)
+
+
+def _available_bytes(handle):
+    """Remaining bytes in ``handle``, or ``None`` if the length is unknown."""
+    import os
+    try:
+        here = handle.tell()
+        handle.seek(0, os.SEEK_END)
+        end = handle.tell()
+        handle.seek(here, os.SEEK_SET)
+    except OSError:
+        return None
+    return max(0, end - here)
+
+
+def _read_stepped(handle, count):
+    """Read ``count`` bytes in small steps. Does not request ``count`` up front."""
+    chunks = []
+    left = count
+    while left:
+        piece = handle.read(min(left, 65536))
+        if not piece:
+            raise ValueError("unsupported or invalid WAV: unexpected end of file")
+        chunks.append(piece)
+        left -= len(piece)
+    if len(chunks) == 1:
+        return chunks[0]
+    return b"".join(chunks)
+
+
+def _skip_stepped(handle, count):
+    left = count
+    while left:
+        piece = handle.read(min(left, 65536))
+        if not piece:
+            raise ValueError("unsupported or invalid WAV: unexpected end of file")
+        left -= len(piece)
+
+
+def _parse_pcm_wav(handle):
+    """Parse uncompressed integer PCM from an open binary handle."""
+    import os
+    import struct
+
+    def read_exact(count):
+        data = handle.read(count)
+        if len(data) != count:
+            raise ValueError("unsupported or invalid WAV: unexpected end of file")
+        return data
+    if read_exact(4) != b"RIFF":
+        raise ValueError("unsupported or invalid WAV: file does not start with RIFF id")
+    riff_size = struct.unpack("<I", read_exact(4))[0]
+    if riff_size < 4:
+        raise ValueError("unsupported or invalid WAV: not a WAVE file")
+    if read_exact(4) != b"WAVE":
+        raise ValueError("unsupported or invalid WAV: not a WAVE file")
+    remaining = riff_size - 4
+    known = _available_bytes(handle)
+    seekable = known is not None
+    if seekable:
+        remaining = min(remaining, known)
+
+    def read_limited(count):
+        nonlocal remaining
+        if count > remaining:
+            raise ValueError("unsupported or invalid WAV: unexpected end of file")
+        if seekable:
+            data = handle.read(count) if count else b""
+            if len(data) != count:
+                raise ValueError("unsupported or invalid WAV: unexpected end of file")
+        else:
+            data = _read_stepped(handle, count)
+        remaining -= count
+        return data
+
+    def skip_limited(count):
+        nonlocal remaining
+        if count > remaining:
+            raise ValueError("unsupported or invalid WAV: unexpected end of file")
+        if count:
+            if seekable:
+                handle.seek(count, os.SEEK_CUR)
+            else:
+                _skip_stepped(handle, count)
+        remaining -= count
+
+    fmt_payload = None
+    raw = None
+    while remaining >= 8:
+        name, size = struct.unpack("<4sI", read_limited(8))
+        if name == b"fmt " and fmt_payload is None:
+            fmt_payload = read_limited(size)
+        elif name == b"data" and raw is None:
+            raw = read_limited(size)
+        else:
+            skip_limited(size)
+        # wave (and some writers) omit the pad on a final odd-sized chunk.
+        if size % 2 and remaining >= 1:
+            skip_limited(1)
+        if fmt_payload is not None and raw is not None:
+            break
+    if fmt_payload is None or len(fmt_payload) < 16:
+        raise ValueError("unsupported or invalid WAV: fmt chunk missing or too short")
+    if raw is None:
+        raise ValueError("unsupported or invalid WAV: data chunk missing")
+    format_tag, nchannels, rate, _avg, _align, bits = struct.unpack_from("<HHIIHH", fmt_payload, 0)
+    if format_tag == _WAVE_FORMAT_EXTENSIBLE and len(fmt_payload) >= 40:
+        if fmt_payload[24:40] != _KSDATAFORMAT_SUBTYPE_PCM:
+            raise ValueError("only uncompressed PCM WAV is supported")
+        valid_bits = struct.unpack_from("<H", fmt_payload, 18)[0]
+        if valid_bits != 0 and valid_bits != bits:
+            raise ValueError("wValidBitsPerSample must be 0 or equal to the container width")
+    elif format_tag != _WAVE_FORMAT_PCM:
+        raise ValueError("only uncompressed PCM WAV is supported")
+    if bits not in _PCM_BITS:
+        raise ValueError("PCM bit depth must be 8, 16, 24 or 32, got " + repr(bits))
+    if nchannels < 1:
+        raise ValueError("WAV must have at least one channel")
+    if rate < 1:
+        raise ValueError("rate must be a positive integer")
+    sampwidth = bits // 8
+    frame_size = sampwidth * nchannels
+    if len(raw) % frame_size:
+        raise ValueError("WAV frame data length does not match header")
+    samples = _unpack_frames(raw, nchannels, sampwidth)
+    return {"rate": rate, "sampwidth": sampwidth, "channels": nchannels, "samples": samples}
+
+
+def _read_pcm_wav(path):
+    """Read uncompressed integer PCM (including EXTENSIBLE PCM) without wave."""
+    import os
+    with open(os.fspath(path), "rb") as handle:
+        return _parse_pcm_wav(handle)
+
+
+
+def read_wav(path):
+    """Read a PCM WAV file as ``{rate, sampwidth, channels, samples}``.
+
+    ``samples`` is channel × frame, with values in ``[-1, 1]``. Only
+    uncompressed integer PCM of 8, 16, 24 or 32 bits is accepted (8-bit
+    unsigned, others signed little-endian), including WAVE_FORMAT_EXTENSIBLE
+    whose subtype is integer PCM. ``wBitsPerSample`` must be 8, 16, 24 or 32.
+    For EXTENSIBLE, ``wValidBitsPerSample`` must be 0 or equal to that width.
+    Any other encoding or bit depth raises ValueError.
+    """
+    return _read_pcm_wav(path)
+
+
+def write_wav(path, samples, *, rate, sampwidth=2):
+    """Write ``samples`` (channel × frame, values in ``[-1, 1]``) as PCM WAV.
+
+    ``sampwidth`` is the byte width (1, 2, 3 or 4). Values outside ``[-1, 1]``,
+    a non-finite value, or channels of unequal length raise ValueError.
+    ``1.0`` is stored as the maximum positive PCM value for that width.
+    """
+    import os
+    import wave
+    if isinstance(sampwidth, bool) or not isinstance(sampwidth, int) or sampwidth not in (1, 2, 3, 4):
+        raise ValueError("sampwidth must be 1, 2, 3 or 4")
+    if isinstance(rate, bool) or not isinstance(rate, int) or rate < 1:
+        raise ValueError("rate must be a positive integer")
+    channels, _nframes = _require_samples(samples)
+    for channel in channels:
+        for value in channel:
+            if value < -1.0 or value > 1.0:
+                raise ValueError("sample values must be finite and inside [-1, 1]")
+    raw = _pack_frames(channels, sampwidth)
+    with wave.open(os.fspath(path), "wb") as handle:
+        handle.setnchannels(len(channels))
+        handle.setsampwidth(sampwidth)
+        handle.setframerate(rate)
+        handle.writeframes(raw)
+
+
+def mix_mono(samples):
+    """Average every channel into one. The result is ``[[frame, ...]]``."""
+    channels, nframes = _require_samples(samples)
+    if len(channels) == 1:
+        return [channels[0][:]]
+    count = len(channels)
+    return [[sum(channel[index] for channel in channels) / count for index in range(nframes)]]
+
+
+def normalize(samples, *, peak=1.0):
+    """Scale so the peak amplitude becomes ``peak``. Silence is returned unchanged."""
+    if isinstance(peak, bool) or not isinstance(peak, (int, float)) or not math.isfinite(peak) or peak <= 0:
+        raise ValueError("peak must be a finite number greater than 0")
+    channels, _nframes = _require_samples(samples)
+    current = peak_amplitude(channels)
+    if current == 0:
+        return [channel[:] for channel in channels]
+    gain = peak / current
+    return [[value * gain for value in channel] for channel in channels]
+
+
+def peak_amplitude(samples):
+    """Maximum absolute sample across every channel and frame. Empty is 0.0."""
+    channels, nframes = _require_samples(samples)
+    if nframes == 0:
+        return 0.0
+    return max(abs(value) for channel in channels for value in channel)
+
+
+def rms_amplitude(samples):
+    """Root-mean-square over every channel and frame. Empty is 0.0."""
+    channels, nframes = _require_samples(samples)
+    if nframes == 0:
+        return 0.0
+    total = 0.0
+    count = 0
+    for channel in channels:
+        for value in channel:
+            total += value * value
+            count += 1
+    return math.sqrt(total / count)
+
+
+def peak_dbfs(samples):
+    """Peak level in dBFS (``20 * log10``). Silence returns ``None``, not ``-inf``."""
+    peak = peak_amplitude(samples)
+    if peak == 0:
+        return None
+    return 20 * math.log10(peak)
+
+
+def rms_dbfs(samples):
+    """RMS level in dBFS (``20 * log10``). Silence returns ``None``, not ``-inf``."""
+    rms = rms_amplitude(samples)
+    if rms == 0:
+        return None
+    return 20 * math.log10(rms)
 
 
 def main(argv=None):

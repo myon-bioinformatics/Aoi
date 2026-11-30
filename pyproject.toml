@@ -18,6 +18,12 @@ dev = [
     # 🌡️ dragowing/tests/test_heatmap_page.py が scripts/build_heatmap_page.py 経由で使う（子の pages グループと同じ）
     "pysaiyanweboo",
 ]
+# Only the numerical oracle and runner needed by the two numpy_min backend lanes.
+min-backend = [
+    "numpy>=2.4; python_version < '3.12'",
+    "numpy>=2.5.2; python_version >= '3.12'",
+    "pytest>=8",
+]
 runtime = [
     "polars>=2",
     "httpx>=0.28",

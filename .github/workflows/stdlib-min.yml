@@ -201,15 +201,14 @@ jobs:
                   continue
               raise SystemExit(f"lib{name}.so.3 が読めてしまう")
           PY
-      # Use the existing lock without re-resolving its unrelated Git dependency.
-      # The normal project CI still checks lock freshness. These tests import the checkout,
-      # and NumPy itself is needed as the oracle; the Pages helper is not.
-      - name: Install locked test environment without the Pages helper
+      # NumPy is the numerical oracle. The rest of the project and its Git-backed Pages helper are not needed.
+      - name: Install only the locked backend test group
         run: |
-          uv sync --frozen --no-install-project --no-install-package pysaiyanweboo --python "$(command -v python3)"
+          uv sync --frozen --only-group min-backend --python "$(command -v python3)"
           .venv/bin/python - <<'PY'
           import importlib.util
-          assert importlib.util.find_spec("pysaiyanweboo") is None
+          for name in ("pysaiyanweboo", "polars", "httpx", "coverage", "selectolax", "editables"):
+              assert importlib.util.find_spec(name) is None, name
           import numpy, pytest
           PY
       - name: numpy_min backend decomposition-v2 checks

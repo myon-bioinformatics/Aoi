@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 fleet = load_vendored("queryu_fleet_check", "vendor/fleet_check.py")
 
 PARENT_WORKFLOW_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
-PARENT_PAGES_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
+PARENT_PAGES_PIN = "8867fe766009993abec6fae4aebdf4928621e308"
 PARENT_CI_ACTION_PIN = "88260920e95c9f4a27f98c165a67969b0a67a810"
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",
             "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",

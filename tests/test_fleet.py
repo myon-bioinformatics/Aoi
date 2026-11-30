@@ -26,7 +26,7 @@ fleet = load_vendored("queryu_fleet_check", "vendor/fleet_check.py")
 
 PARENT_WORKFLOW_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
 PARENT_PAGES_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
-PARENT_PARITY_PIN = "3436156b038bbd611d3f21332a7273b470968e87"
+PARENT_CI_ACTION_PIN = "88260920e95c9f4a27f98c165a67969b0a67a810"
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",
             "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
             "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846"}
@@ -54,8 +54,8 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert (pages, PARENT_PAGES_PIN, None) in fleet.check_actions(ROOT, workflow="pages.yml")
     pins = fleet.parent_refs(ROOT)
     pins.remove(PARENT_PAGES_PIN)
-    assert pins.count(PARENT_PARITY_PIN) == 1, pins
-    pins.remove(PARENT_PARITY_PIN)
+    assert pins.count(PARENT_CI_ACTION_PIN) == 3, pins
+    pins = [pin for pin in pins if pin != PARENT_CI_ACTION_PIN]
     assert set(pins) == {PARENT_WORKFLOW_PIN}, pins
 
 

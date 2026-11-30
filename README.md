@@ -168,7 +168,7 @@ python -S scripts/check_child_heads.py --fail-on-diff   # child repositories vs.
 python -S scripts/repo_checks.py shared_tools_lock  # shared tools (stdlib-shrink, py_launch.cjs, uv_tool_build.py) vs. shared-tools.lock.json
 ```
 
-CI (`.github/workflows/ci.yml`) runs pytest on Python 3.11–3.15; the Links workflow runs the link check on every change, including docs-only changes.
+CI (`.github/workflows/ci.yml`) runs pytest on Python 3.15. Pull requests with explicitly mapped changes run the relevant suites. Shared changes, unmapped paths, pushes to main, and manual runs use the full suite. Full runs compare four stdlib command results from Python 3.11–3.14 against the same checkout's Python 3.15 results using temporary files and SHA-256. The Links workflow runs the link check on every change, including docs-only changes.
 The pytest jobs install Node 26, so the shared launcher's regression tests (`tests/test_vendor_tools.py`) run there. After a launcher update merges into Aoi's main, children pin that actual Aoi merge commit, not the root repository or an unmerged Aoi branch.
 
 ## License

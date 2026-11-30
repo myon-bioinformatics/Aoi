@@ -392,6 +392,9 @@ def test_junit_identity_labels_the_event_commit_checked_out_by_both_producers():
     collector = jobs['failure-identity']
     assert 'needs: [changes, test, lab-integration]' in collector
     assert re.findall(r'^      commit-sha: (.+)$', collector, re.MULTILINE) == ['${{ github.sha }}']
+    assert 'junit-py3.15/pytest-3.15.xml' in collector
+    assert 'needs.lab-integration.result' in collector
+    assert not re.search(r'junit-py3\.1[1-4]/', collector)
     for producer in ('test', 'lab-integration'):
         # These are current-repository checkouts; lab-integration's later
         # checkout of a pinned external fixture must not determine the SHA.
@@ -399,6 +402,19 @@ def test_junit_identity_labels_the_event_commit_checked_out_by_both_producers():
                              jobs[producer], re.MULTILINE)
         assert checkout is not None
         assert not re.search(r'^          (?:ref|repository|path):', checkout[1], re.MULTILINE)
+
+
+def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
+    job = _job('test')
+    assert 'name: pytest (Python 3.15)' in job
+    assert 'python-version: "3.15"' in job
+    assert 'matrix.python' not in job
+    assert 'needs.changes.outputs.run_all' in job
+    assert 'needs.changes.outputs.selected_suites' in job
+    assert '--junitxml=build/test-results/pytest-3.15.xml' in job
+    assert 'sparse-checkout: tools/compare_python_results.py' in job
+    assert 'uv python install 3.11 3.12 3.13 3.14' in job
+    assert 'candidates+=(--candidate "$path")' in job
 
 
 def test_holdout_job_provisions_node_before_parity_tests():

@@ -48,9 +48,11 @@ def _quantize(samples, sampwidth):
     return quantized
 
 
-def _extensible_wav_bytes(*, pcm=True, bits=16, data=b"\x00\x00"):
+def _extensible_wav_bytes(*, pcm=True, bits=16, valid_bits=None, data=b"\x00\x00"):
+    if valid_bits is None:
+        valid_bits = bits
     subtype = bytes.fromhex("0100000000001000800000aa00389b71" if pcm else "0300000000001000800000aa00389b71")
-    extra = struct.pack("<HHL", 22, bits, 0) + subtype
+    extra = struct.pack("<HHL", 22, valid_bits, 0) + subtype
     return _pcm_wav_bytes(fmt=0xFFFE, bits=bits, data=data, fmt_extra=extra)
 
 
@@ -59,11 +61,13 @@ def _pcm_wav_bytes(*, fmt=1, channels=1, rate=RATE, bits=16, data=b"\x00\x00", f
     byterate = (rate * blockalign) if rate > 0 else 0
     fmt_core = struct.pack("<HHIIHH", fmt, channels, rate, byterate, blockalign, bits) + fmt_extra
     declared = len(data) if data_size is None else data_size
-    riff_size = 4 + (8 + len(fmt_core)) + (8 + declared)
+    fmt_pad = b"\x00" if len(fmt_core) % 2 else b""
+    data_pad = b"\x00" if data_size is None and declared % 2 else b""
+    riff_size = 4 + (8 + len(fmt_core) + len(fmt_pad)) + (8 + declared + len(data_pad))
     return (
         b"RIFF" + struct.pack("<I", riff_size) + b"WAVE"
-        + b"fmt " + struct.pack("<I", len(fmt_core)) + fmt_core
-        + b"data" + struct.pack("<I", declared) + data
+        + b"fmt " + struct.pack("<I", len(fmt_core)) + fmt_core + fmt_pad
+        + b"data" + struct.pack("<I", declared) + data + data_pad
     )
 
 
@@ -298,6 +302,30 @@ class AudioIoTests(unittest.TestCase):
             "empty.wav": b"",
             "text.wav": b"hello",
             "not-riff.wav": b"XXXXXXXXXXXX",
+            "tiny-riff.wav": b"RIFF" + struct.pack("<I", 3) + b"WAV",
+            "fmt-14.wav": (
+                b"RIFF" + struct.pack("<I", 4 + 8 + 14) + b"WAVE"
+                + b"fmt " + struct.pack("<I", 14) + b"\x00" * 14
+            ),
+            "no-data.wav": (
+                b"RIFF" + struct.pack("<I", 4 + 8 + 16) + b"WAVE"
+                + b"fmt " + struct.pack("<I", 16)
+                + struct.pack("<HHIIHH", 1, 1, RATE, RATE * 2, 2, 16)
+            ),
+            "fmt-oversize.wav": (
+                b"RIFF" + struct.pack("<I", 4 + 8 + 4) + b"WAVE"
+                + b"fmt " + struct.pack("<I", 16) + b"\x00\x00\x00\x00"
+            ),
+            "bits12.wav": _pcm_wav_bytes(bits=12, data=b"\x00\x00"),
+            "bits20.wav": _pcm_wav_bytes(bits=20, data=b"\x00\x00\x00"),
+            "extensible-valid-20.wav": _extensible_wav_bytes(pcm=True, bits=24, valid_bits=20, data=b"\x00\x00\x00"),
+            "partial-frame.wav": _pcm_wav_bytes(bits=16, data=b"\x00\x00\x00"),
+            "missing-pad.wav": (
+                b"RIFF" + struct.pack("<I", 4 + 8 + 16 + 8 + 1) + b"WAVE"
+                + b"fmt " + struct.pack("<I", 16)
+                + struct.pack("<HHIIHH", 1, 1, RATE, RATE * 2, 2, 16)
+                + b"JUNK" + struct.pack("<I", 1) + b"x"
+            ),
         }
         for name, blob in cases.items():
             path = self._path(name)
@@ -311,6 +339,48 @@ class AudioIoTests(unittest.TestCase):
         path.write_bytes(_extensible_wav_bytes(pcm=True, bits=16, data=bytes([0x00, 0x80])))
         data = sakanalytics.read_wav(path)
         self.assertEqual(data["sampwidth"], 2)
+        self.assertEqual(data["samples"], [[-1.0]])
+
+    def test_read_accepts_extensible_pcm_valid_bits_zero(self):
+        path = self._path("extensible-valid-0.wav")
+        path.write_bytes(_extensible_wav_bytes(pcm=True, bits=16, valid_bits=0, data=bytes([0x00, 0x80])))
+        data = sakanalytics.read_wav(path)
+        self.assertEqual(data["sampwidth"], 2)
+        self.assertEqual(data["samples"], [[-1.0]])
+
+    def test_read_rejects_non_container_bit_depth(self):
+        for name, blob in (
+            ("bits12.wav", _pcm_wav_bytes(bits=12, data=b"\x00\x00")),
+            ("bits20.wav", _pcm_wav_bytes(bits=20, data=b"\x00\x00\x00")),
+        ):
+            path = self._path(name)
+            path.write_bytes(blob)
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    sakanalytics.read_wav(path)
+
+    def test_read_rejects_extensible_valid_bits_mismatch(self):
+        path = self._path("extensible-valid-20.wav")
+        path.write_bytes(_extensible_wav_bytes(pcm=True, bits=24, valid_bits=20, data=b"\x00\x00\x00"))
+        with self.assertRaises(ValueError):
+            sakanalytics.read_wav(path)
+
+    def test_read_accepts_odd_length_8bit_data(self):
+        path = self._path("odd8.wav")
+        path.write_bytes(_pcm_wav_bytes(bits=8, data=b"\x00"))
+        data = sakanalytics.read_wav(path)
+        self.assertEqual(data["sampwidth"], 1)
+        self.assertEqual(data["samples"], [[-1.0]])
+
+    def test_read_accepts_data_chunk_before_fmt(self):
+        body = _pcm_wav_bytes(bits=16, data=bytes([0x00, 0x80]))
+        # body layout: RIFF(12) + fmt(8+16) + data(...)
+        fmt = body[12:12 + 8 + 16]
+        data_chunk = body[12 + 8 + 16:]
+        swapped = body[:12] + data_chunk + fmt
+        path = self._path("data-first.wav")
+        path.write_bytes(swapped)
+        data = sakanalytics.read_wav(path)
         self.assertEqual(data["samples"], [[-1.0]])
 
     def test_read_accepts_odd_sized_chunk_before_fmt(self):

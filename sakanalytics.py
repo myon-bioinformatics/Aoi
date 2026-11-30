@@ -6,6 +6,7 @@
   📊 describe            件数・和・平均・中央値・最小・最大・母標準偏差
   ⚖️ compare / boundary  2 組の比較と、境界の判定（CLI）
   📈 scale               非負の列を対数または線形に換算（log_scale / linear_scale / adjust_narrow / round_score）
+  🔊 wav / level         PCM WAV の読み書きと音量（read_wav / write_wav / mix_mono / normalize / peak_amplitude / rms_amplitude / peak_dbfs / rms_dbfs）
 
   python sakanalytics.py describe 1 2 3
   python sakanalytics.py compare --before 1 2 --after 2 3
@@ -353,10 +354,11 @@ def _unpack_frames(raw, nchannels, sampwidth):
 _WAVE_FORMAT_PCM = 1
 _WAVE_FORMAT_EXTENSIBLE = 0xFFFE
 _KSDATAFORMAT_SUBTYPE_PCM = bytes.fromhex("0100000000001000800000aa00389b71")
+_PCM_BITS = (8, 16, 24, 32)
 
 
-def _require_integer_pcm(path):
-    """Raise ValueError unless the fmt chunk is uncompressed integer PCM."""
+def _read_pcm_wav(path):
+    """Read uncompressed integer PCM (including EXTENSIBLE PCM) without wave."""
     import os
     import struct
     with open(os.fspath(path), "rb") as handle:
@@ -367,62 +369,73 @@ def _require_integer_pcm(path):
             return data
         if read_exact(4) != b"RIFF":
             raise ValueError("unsupported or invalid WAV: file does not start with RIFF id")
-        read_exact(4)
+        riff_size = struct.unpack("<I", read_exact(4))[0]
+        if riff_size < 4:
+            raise ValueError("unsupported or invalid WAV: not a WAVE file")
         if read_exact(4) != b"WAVE":
             raise ValueError("unsupported or invalid WAV: not a WAVE file")
-        payload = None
-        while True:
-            header = handle.read(8)
-            if len(header) < 8:
-                break
-            name, size = struct.unpack("<4sI", header)
-            data = handle.read(size)
-            if len(data) < size:
+        remaining = riff_size - 4
+
+        def read_limited(count):
+            nonlocal remaining
+            if count > remaining:
                 raise ValueError("unsupported or invalid WAV: unexpected end of file")
-            if size % 2:
-                handle.read(1)
-            if name == b"fmt ":
-                payload = data
+            data = read_exact(count)
+            remaining -= count
+            return data
+
+        fmt_payload = None
+        raw = None
+        while remaining >= 8:
+            name, size = struct.unpack("<4sI", read_limited(8))
+            payload = read_limited(size)
+            # wave (and some writers) omit the pad on a final odd-sized chunk.
+            if size % 2 and remaining >= 1:
+                read_limited(1)
+            if name == b"fmt " and fmt_payload is None:
+                fmt_payload = payload
+            elif name == b"data" and raw is None:
+                raw = payload
+            if fmt_payload is not None and raw is not None:
                 break
-    if payload is None or len(payload) < 16:
+    if fmt_payload is None or len(fmt_payload) < 16:
         raise ValueError("unsupported or invalid WAV: fmt chunk missing or too short")
-    format_tag = struct.unpack_from("<H", payload, 0)[0]
-    if format_tag == _WAVE_FORMAT_PCM:
-        return
-    if format_tag == _WAVE_FORMAT_EXTENSIBLE and len(payload) >= 40:
-        if payload[24:40] == _KSDATAFORMAT_SUBTYPE_PCM:
-            return
-    raise ValueError("only uncompressed PCM WAV is supported")
+    if raw is None:
+        raise ValueError("unsupported or invalid WAV: data chunk missing")
+    format_tag, nchannels, rate, _avg, _align, bits = struct.unpack_from("<HHIIHH", fmt_payload, 0)
+    if format_tag == _WAVE_FORMAT_EXTENSIBLE and len(fmt_payload) >= 40:
+        if fmt_payload[24:40] != _KSDATAFORMAT_SUBTYPE_PCM:
+            raise ValueError("only uncompressed PCM WAV is supported")
+        valid_bits = struct.unpack_from("<H", fmt_payload, 18)[0]
+        if valid_bits != 0 and valid_bits != bits:
+            raise ValueError("wValidBitsPerSample must be 0 or equal to the container width")
+    elif format_tag != _WAVE_FORMAT_PCM:
+        raise ValueError("only uncompressed PCM WAV is supported")
+    if bits not in _PCM_BITS:
+        raise ValueError("PCM bit depth must be 8, 16, 24 or 32, got " + repr(bits))
+    if nchannels < 1:
+        raise ValueError("WAV must have at least one channel")
+    if rate < 1:
+        raise ValueError("rate must be a positive integer")
+    sampwidth = bits // 8
+    frame_size = sampwidth * nchannels
+    if len(raw) % frame_size:
+        raise ValueError("WAV frame data length does not match header")
+    samples = _unpack_frames(raw, nchannels, sampwidth)
+    return {"rate": rate, "sampwidth": sampwidth, "channels": nchannels, "samples": samples}
 
 
 def read_wav(path):
     """Read a PCM WAV file as ``{rate, sampwidth, channels, samples}``.
 
     ``samples`` is channel × frame, with values in ``[-1, 1]``. Only
-    uncompressed PCM of 8, 16, 24 or 32 bits is accepted (8-bit unsigned,
-    others signed little-endian). Any other encoding raises ValueError.
+    uncompressed integer PCM of 8, 16, 24 or 32 bits is accepted (8-bit
+    unsigned, others signed little-endian), including WAVE_FORMAT_EXTENSIBLE
+    whose subtype is integer PCM. ``wBitsPerSample`` must be 8, 16, 24 or 32.
+    For EXTENSIBLE, ``wValidBitsPerSample`` must be 0 or equal to that width.
+    Any other encoding or bit depth raises ValueError.
     """
-    import os
-    import wave
-    _require_integer_pcm(path)
-    try:
-        with wave.open(os.fspath(path), "rb") as handle:
-            sampwidth = handle.getsampwidth()
-            nchannels = handle.getnchannels()
-            rate = handle.getframerate()
-            nframes = handle.getnframes()
-            raw = handle.readframes(nframes)
-    except (wave.Error, EOFError) as exc:
-        raise ValueError("unsupported or invalid WAV: " + str(exc)) from exc
-    if sampwidth not in (1, 2, 3, 4):
-        raise ValueError("sampwidth must be 1, 2, 3 or 4 bytes, got " + repr(sampwidth))
-    if rate < 1:
-        raise ValueError("rate must be a positive integer")
-    frame_size = sampwidth * nchannels
-    if len(raw) != nframes * frame_size:
-        raise ValueError("WAV frame data length does not match header")
-    samples = _unpack_frames(raw, nchannels, sampwidth)
-    return {"rate": rate, "sampwidth": sampwidth, "channels": nchannels, "samples": samples}
+    return _read_pcm_wav(path)
 
 
 def write_wav(path, samples, *, rate, sampwidth=2):

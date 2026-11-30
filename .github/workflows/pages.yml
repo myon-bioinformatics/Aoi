@@ -1,7 +1,7 @@
 name: Pages
 
-# Publishes the usage guide: docs/guide.page.json (a web-ui-page/1 spec, data only). The parent's reusable
-# workflow renders it with the PySaiyanWeBoo commit pinned there — no HTML, CSS or JS lives in this repository.
+# Publishes the usage guide: docs/guide.page.json (a pswb-page/1 spec, data only). The parent's reusable
+# workflow renders it with the shared PySaiyanWeBoo renderer — no HTML, CSS or JS lives in this repository.
 # Pull requests build the page (an invalid spec fails there); only main deploys.
 on:
   push:
@@ -31,7 +31,7 @@ permissions:
 
 jobs:
   pages:
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-pages-static.yml@27dedd9651efc816fa88d8922adb5f242725df69
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-pages-static.yml@8867fe766009993abec6fae4aebdf4928621e308
     with:
       artifact_path: _site
       guide_page: docs/guide.page.json

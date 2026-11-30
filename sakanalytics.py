@@ -8,12 +8,17 @@
   📈 scale               非負の列を対数または線形に換算（log_scale / linear_scale / adjust_narrow / round_score）
   🔊 wav / level         PCM WAV の読み書きと音量（read_wav / write_wav / mix_mono / normalize / peak_amplitude / rms_amplitude / peak_dbfs / rms_dbfs）
   📡 spectrum / filter   スペクトルとフィルタ（fft / magnitude_spectrum / stft / dominant_frequency / lowpass / highpass / bandpass）
+  🤫 silence             無音の検出と切り出し（detect_silence / trim_silence）
 
   python sakanalytics.py describe 1 2 3
   python sakanalytics.py compare --before 1 2 --after 2 3
   python sakanalytics.py boundary 0 --lo 0 --eps 1e-6
   python sakanalytics.py scale 1 10 --anchor 10
   python sakanalytics.py scale --linear --factor 0.97 3 4
+  python sakanalytics.py wav-info tone.wav
+  python sakanalytics.py levels tone.wav
+  python sakanalytics.py spectrum tone.wav
+  python sakanalytics.py silence tone.wav
 
 ε as a symbol: one place that detects a value sitting exactly on a boundary and, only when asked, lifts it by ε.
 
@@ -905,12 +910,115 @@ def bandpass(samples, *, rate, cutoff, q=1.0):
     return _apply_biquad(samples, _rbj_biquad_coeffs("bandpass", rate, cutoff, q))
 
 
+
+def _require_threshold_dbfs(threshold):
+    if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or not math.isfinite(threshold):
+        raise ValueError("threshold must be a finite number")
+    return float(threshold)
+
+
+def _require_min_duration(min_duration):
+    if isinstance(min_duration, bool) or not isinstance(min_duration, (int, float)) or not math.isfinite(min_duration) or min_duration < 0:
+        raise ValueError("min_duration must be a finite number greater than or equal to 0")
+    return float(min_duration)
+
+
+def _silent_frames(channels, nframes, threshold):
+    """True where ``peak_dbfs`` of that one frame is ``None`` or below ``threshold``."""
+    silent = []
+    for index in range(nframes):
+        peak = 0.0
+        for channel in channels:
+            value = abs(channel[index])
+            if value > peak:
+                peak = value
+        if peak == 0.0:
+            silent.append(True)
+        else:
+            silent.append(20 * math.log10(peak) < threshold)
+    return silent
+
+
+def _silence_intervals(silent, min_frames):
+    intervals = []
+    start = None
+    for index, is_silent in enumerate(silent):
+        if is_silent:
+            if start is None:
+                start = index
+        elif start is not None:
+            if index - start >= min_frames:
+                intervals.append({"start": start, "end": index})
+            start = None
+    if start is not None and len(silent) - start >= min_frames:
+        intervals.append({"start": start, "end": len(silent)})
+    return intervals
+
+
+def _min_silence_frames(rate, min_duration):
+    return math.ceil(min_duration * rate)
+
+
+def detect_silence(samples, *, rate, threshold=-40.0, min_duration=0.1):
+    """Detect silent intervals in ``samples`` (channel × frame, values in ``[-1, 1]``).
+
+    A frame is silent when ``peak_dbfs`` of that one frame (all channels) is
+    ``None`` (complete silence) or strictly below ``threshold``. ``threshold``
+    is in dBFS, using the same ``20 * log10`` scale as :func:`peak_dbfs`.
+
+    Each interval is a half-open range of frames ``[start, end)``.
+    ``min_duration`` is the shortest silence that is kept, in seconds: an
+    interval is kept when ``(end - start) / rate >= min_duration``. A
+    ``min_duration`` of 0 keeps every run of at least one silent frame.
+
+    Returns a list of ``{"start": int, "end": int}``. A recording with 0
+    frames, or silence shorter than ``min_duration``, returns an empty list.
+    Complete silence that is long enough returns one interval covering the
+    whole recording.
+    """
+    rate = _require_rate(rate)
+    threshold = _require_threshold_dbfs(threshold)
+    min_duration = _require_min_duration(min_duration)
+    channels, nframes = _require_samples(samples)
+    if nframes == 0:
+        return []
+    return _silence_intervals(_silent_frames(channels, nframes, threshold), _min_silence_frames(rate, min_duration))
+
+
+def _trim_span(nframes, intervals):
+    start = 0
+    end = nframes
+    if intervals and intervals[0]["start"] == 0:
+        start = intervals[0]["end"]
+    if intervals and intervals[-1]["end"] == nframes and intervals[-1]["start"] >= start:
+        end = intervals[-1]["start"]
+    return start, end
+
+
+def trim_silence(samples, *, rate, threshold=-40.0, min_duration=0.1):
+    """Remove leading and trailing silence of at least ``min_duration`` seconds.
+
+    Uses the same rules as :func:`detect_silence`. Silence in the middle is
+    kept. The result has the same number of channels. If the whole recording
+    is silent, or the input has 0 frames, each channel is an empty list.
+    """
+    rate = _require_rate(rate)
+    threshold = _require_threshold_dbfs(threshold)
+    min_duration = _require_min_duration(min_duration)
+    channels, nframes = _require_samples(samples)
+    if nframes == 0:
+        return [channel[:] for channel in channels]
+    intervals = _silence_intervals(_silent_frames(channels, nframes, threshold), _min_silence_frames(rate, min_duration))
+    start, end = _trim_span(nframes, intervals)
+    return [channel[start:end] for channel in channels]
+
+
 def main(argv=None):
     import argparse
     import json
     import sys
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] not in ("describe", "compare", "boundary", "scale", "-h", "--help"):
+    if argv and argv[0] not in ("describe", "compare", "boundary", "scale", "wav-info", "levels", "spectrum", "silence", "-h", "--help"):
         argv.insert(0, "boundary")
     class NumericArgumentParser(argparse.ArgumentParser):
         def _parse_optional(self, token):
@@ -961,6 +1069,17 @@ def main(argv=None):
     scaler.add_argument("--floor", type=_none_or_finite, help="final score for a zero value")
     scaler.add_argument("--linear", action="store_true", help="use linear_scale instead of log_scale")
     scaler.add_argument("--factor", type=float, help="linear factor (requires --linear; default 1)")
+    wav_info = sub.add_parser("wav-info", help="🔊 rate, width, channels, frames and duration of a PCM WAV")
+    wav_info.add_argument("path", help="path to a PCM WAV file")
+    levels = sub.add_parser("levels", help="🔊 peak and RMS amplitude and dBFS of a PCM WAV")
+    levels.add_argument("path", help="path to a PCM WAV file")
+    spectrum = sub.add_parser("spectrum", help="📡 dominant frequency and a short average spectrum of a PCM WAV")
+    spectrum.add_argument("path", help="path to a PCM WAV file")
+    spectrum.add_argument("--stft", action="store_true", help="include the full STFT (large JSON)")
+    silence = sub.add_parser("silence", help="🤫 silent intervals and a trim summary of a PCM WAV")
+    silence.add_argument("path", help="path to a PCM WAV file")
+    silence.add_argument("--threshold", type=float, default=-40.0, help="silence threshold in dBFS (default -40)")
+    silence.add_argument("--min-duration", dest="min_duration", type=float, default=0.1, help="shortest silence in seconds (default 0.1)")
     args = parser.parse_args(argv)
     try:
         if args.command == "describe":
@@ -1016,6 +1135,77 @@ def main(argv=None):
                 anchor = args.anchor if hasattr(args, "anchor") else None
                 scores = log_scale(values, anchor=anchor, top=top, floor=args.floor, round_to=round_to, base=base)
                 result = {"mode": "log", "scores": scores}
+        elif args.command == "wav-info":
+            wav = read_wav(args.path)
+            nframes = len(wav["samples"][0])
+            result = {
+                "rate": wav["rate"],
+                "sampwidth": wav["sampwidth"],
+                "channels": wav["channels"],
+                "frames": nframes,
+                "duration": nframes / wav["rate"],
+            }
+        elif args.command == "levels":
+            wav = read_wav(args.path)
+            samples = wav["samples"]
+            result = {
+                "peak_amplitude": peak_amplitude(samples),
+                "rms_amplitude": rms_amplitude(samples),
+                "peak_dbfs": peak_dbfs(samples),
+                "rms_dbfs": rms_dbfs(samples),
+            }
+        elif args.command == "spectrum":
+            wav = read_wav(args.path)
+            samples = wav["samples"]
+            rate = wav["rate"]
+            nframes = len(samples[0])
+            overview = stft(mix_mono(samples), rate=rate)
+            frames = overview["magnitude"][0]
+            if not frames:
+                mean_magnitude = []
+            else:
+                bins = len(frames[0])
+                count = len(frames)
+                mean_magnitude = [sum(frame[index] for frame in frames) / count for index in range(bins)]
+            result = {
+                "rate": rate,
+                "frames": nframes,
+                "channels": wav["channels"],
+                "dominant_frequency": dominant_frequency(samples, rate=rate),
+                "n_fft": overview["n_fft"],
+                "hop": overview["hop"],
+                "window": overview["window"],
+                "frequency": overview["frequency"],
+                "mean_magnitude": mean_magnitude,
+            }
+            if args.stft:
+                result["stft"] = stft(samples, rate=rate)
+        elif args.command == "silence":
+            wav = read_wav(args.path)
+            samples = wav["samples"]
+            rate = wav["rate"]
+            nframes = len(samples[0])
+            intervals = detect_silence(samples, rate=rate, threshold=args.threshold, min_duration=args.min_duration)
+            start, end = _trim_span(nframes, intervals)
+            result = {
+                "threshold": _require_threshold_dbfs(args.threshold),
+                "min_duration": _require_min_duration(args.min_duration),
+                "intervals": [
+                    {
+                        "start": item["start"],
+                        "end": item["end"],
+                        "start_sec": item["start"] / rate,
+                        "end_sec": item["end"] / rate,
+                    }
+                    for item in intervals
+                ],
+                "trimmed": {
+                    "start": start,
+                    "end": end,
+                    "frames": end - start,
+                    "duration": (end - start) / rate,
+                },
+            }
         else:
             if not math.isfinite(args.value) or any(x is not None and not math.isfinite(x) for x in (args.lo, args.hi)):
                 parser.error("value and bounds must be finite")

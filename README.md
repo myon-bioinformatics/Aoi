@@ -71,7 +71,7 @@ A newly started forge must pass its health check before startup reports success.
 
 CI's `real-local-forge` job downloads and checksum-verifies Gitea 1.27.3, starts it on localhost in temporary state, and exercises repository creation, push, issue, and pull request operations. The test has no dependency on a real GitHub account or a persistent user configuration. Forgejo remains covered by the fake-server tests only.
 
-No installation needed. It runs on the Python 3.11+ standard library alone.
+No installation needed. It runs on the Python 3.11+ standard library alone (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x).
 
 ```bash
 python nagoyaction.py doctor <pipeline.toml>            # pre-run check
@@ -201,7 +201,7 @@ git -C ../Aoi add -A nagoyaction
 cd ../Aoi && uv run --locked pytest -q -c pyproject.toml nagoyaction/tests
 ```
 
-CI does the same on Python 3.11–3.15. Python is provisioned with `astral-sh/setup-uv` (not `actions/setup-python`); fixed lanes run on 3.15, the matrix keeps the compatibility range.
+CI does the same on the newest Python (older versions get the 3.12 SHA comparison only). Python is provisioned with `astral-sh/setup-uv` (not `actions/setup-python`); fixed lanes run on 3.15.
 
 The existing real/minimal Polars comparison job uses a [smaller locked environment](docs/polars-min-ci-environment.md), while retaining the real baseline and byte-comparison gates. The full matrix above is unchanged.
 

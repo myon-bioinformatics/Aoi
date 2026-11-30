@@ -357,47 +357,105 @@ _KSDATAFORMAT_SUBTYPE_PCM = bytes.fromhex("0100000000001000800000aa00389b71")
 _PCM_BITS = (8, 16, 24, 32)
 
 
-def _read_pcm_wav(path):
-    """Read uncompressed integer PCM (including EXTENSIBLE PCM) without wave."""
+def _available_bytes(handle):
+    """Remaining bytes in ``handle``, or ``None`` if the length is unknown."""
+    import os
+    try:
+        here = handle.tell()
+        handle.seek(0, os.SEEK_END)
+        end = handle.tell()
+        handle.seek(here, os.SEEK_SET)
+    except OSError:
+        return None
+    return max(0, end - here)
+
+
+def _read_stepped(handle, count):
+    """Read ``count`` bytes in small steps. Does not request ``count`` up front."""
+    chunks = []
+    left = count
+    while left:
+        piece = handle.read(min(left, 65536))
+        if not piece:
+            raise ValueError("unsupported or invalid WAV: unexpected end of file")
+        chunks.append(piece)
+        left -= len(piece)
+    if len(chunks) == 1:
+        return chunks[0]
+    return b"".join(chunks)
+
+
+def _skip_stepped(handle, count):
+    left = count
+    while left:
+        piece = handle.read(min(left, 65536))
+        if not piece:
+            raise ValueError("unsupported or invalid WAV: unexpected end of file")
+        left -= len(piece)
+
+
+def _parse_pcm_wav(handle):
+    """Parse uncompressed integer PCM from an open binary handle."""
     import os
     import struct
-    with open(os.fspath(path), "rb") as handle:
-        def read_exact(count):
-            data = handle.read(count)
+
+    def read_exact(count):
+        data = handle.read(count)
+        if len(data) != count:
+            raise ValueError("unsupported or invalid WAV: unexpected end of file")
+        return data
+    if read_exact(4) != b"RIFF":
+        raise ValueError("unsupported or invalid WAV: file does not start with RIFF id")
+    riff_size = struct.unpack("<I", read_exact(4))[0]
+    if riff_size < 4:
+        raise ValueError("unsupported or invalid WAV: not a WAVE file")
+    if read_exact(4) != b"WAVE":
+        raise ValueError("unsupported or invalid WAV: not a WAVE file")
+    remaining = riff_size - 4
+    known = _available_bytes(handle)
+    seekable = known is not None
+    if seekable:
+        remaining = min(remaining, known)
+
+    def read_limited(count):
+        nonlocal remaining
+        if count > remaining:
+            raise ValueError("unsupported or invalid WAV: unexpected end of file")
+        if seekable:
+            data = handle.read(count) if count else b""
             if len(data) != count:
                 raise ValueError("unsupported or invalid WAV: unexpected end of file")
-            return data
-        if read_exact(4) != b"RIFF":
-            raise ValueError("unsupported or invalid WAV: file does not start with RIFF id")
-        riff_size = struct.unpack("<I", read_exact(4))[0]
-        if riff_size < 4:
-            raise ValueError("unsupported or invalid WAV: not a WAVE file")
-        if read_exact(4) != b"WAVE":
-            raise ValueError("unsupported or invalid WAV: not a WAVE file")
-        remaining = riff_size - 4
+        else:
+            data = _read_stepped(handle, count)
+        remaining -= count
+        return data
 
-        def read_limited(count):
-            nonlocal remaining
-            if count > remaining:
-                raise ValueError("unsupported or invalid WAV: unexpected end of file")
-            data = read_exact(count)
-            remaining -= count
-            return data
+    def skip_limited(count):
+        nonlocal remaining
+        if count > remaining:
+            raise ValueError("unsupported or invalid WAV: unexpected end of file")
+        if count:
+            if seekable:
+                handle.seek(count, os.SEEK_CUR)
+            else:
+                _skip_stepped(handle, count)
+        remaining -= count
 
-        fmt_payload = None
-        raw = None
-        while remaining >= 8:
-            name, size = struct.unpack("<4sI", read_limited(8))
-            payload = read_limited(size)
-            # wave (and some writers) omit the pad on a final odd-sized chunk.
-            if size % 2 and remaining >= 1:
-                read_limited(1)
-            if name == b"fmt " and fmt_payload is None:
-                fmt_payload = payload
-            elif name == b"data" and raw is None:
-                raw = payload
-            if fmt_payload is not None and raw is not None:
-                break
+    fmt_payload = None
+    raw = None
+    while remaining >= 8:
+        name, size = struct.unpack("<4sI", read_limited(8))
+        if name == b"fmt " and fmt_payload is None:
+            fmt_payload = read_limited(size)
+        elif name == b"data" and raw is None:
+            raw = read_limited(size)
+        else:
+            skip_limited(size)
+        # wave (and some writers) omit the pad on a final odd-sized chunk.
+        if size % 2 and remaining >= 1:
+            skip_limited(1)
+        if fmt_payload is not None and raw is not None:
+            break
     if fmt_payload is None or len(fmt_payload) < 16:
         raise ValueError("unsupported or invalid WAV: fmt chunk missing or too short")
     if raw is None:
@@ -423,6 +481,14 @@ def _read_pcm_wav(path):
         raise ValueError("WAV frame data length does not match header")
     samples = _unpack_frames(raw, nchannels, sampwidth)
     return {"rate": rate, "sampwidth": sampwidth, "channels": nchannels, "samples": samples}
+
+
+def _read_pcm_wav(path):
+    """Read uncompressed integer PCM (including EXTENSIBLE PCM) without wave."""
+    import os
+    with open(os.fspath(path), "rb") as handle:
+        return _parse_pcm_wav(handle)
+
 
 
 def read_wav(path):

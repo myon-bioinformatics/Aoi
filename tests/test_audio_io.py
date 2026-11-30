@@ -4,7 +4,7 @@
 """
 from __future__ import annotations
 
-import math, struct, sys, tempfile, unittest
+import io, math, struct, sys, tempfile, tracemalloc, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,6 +69,29 @@ def _pcm_wav_bytes(*, fmt=1, channels=1, rate=RATE, bits=16, data=b"\x00\x00", f
         + b"fmt " + struct.pack("<I", len(fmt_core)) + fmt_core + fmt_pad
         + b"data" + struct.pack("<I", declared) + data + data_pad
     )
+
+
+class _NonSeekable:
+    def __init__(self, data):
+        self._buf = io.BytesIO(data)
+
+    def read(self, n=-1):
+        return self._buf.read(n)
+
+    def tell(self):
+        raise OSError("not seekable")
+
+    def seek(self, *args, **kwargs):
+        raise OSError("not seekable")
+
+
+def _huge_declared_wav(chunk, size, *, with_fmt=False):
+    parts = [b"RIFF", struct.pack("<I", 0xFFFFFFFF), b"WAVE"]
+    if with_fmt:
+        fmt = struct.pack("<HHIIHH", 1, 1, RATE, RATE * 2, 2, 16)
+        parts.append(b"fmt " + struct.pack("<I", 16) + fmt)
+    parts.append(chunk + struct.pack("<I", size))
+    return b"".join(parts)
 
 
 def _wav_data_payload(path):
@@ -392,6 +415,130 @@ class AudioIoTests(unittest.TestCase):
         path.write_bytes(body[:4] + struct.pack("<I", size) + body[8:12] + junk + body[12:])
         data = sakanalytics.read_wav(path)
         self.assertEqual(data["samples"], [[-1.0]])
+
+    def test_available_bytes_is_none_when_unseekable(self):
+        self.assertIsNone(sakanalytics._available_bytes(_NonSeekable(b"xxxx")))
+
+    def test_read_rejects_huge_declared_sizes_without_large_allocation(self):
+        cases = {
+            "huge-junk.wav": _huge_declared_wav(b"JUNK", 0xFFFFFFF0),
+            "huge-data.wav": _huge_declared_wav(b"data", 0x7FFFFFFF, with_fmt=True),
+            "huge-fmt.wav": _huge_declared_wav(b"fmt ", 0x7FFFFFFF),
+            "huge-junk-after-fmt.wav": _huge_declared_wav(b"JUNK", 0xFFFFFFF0, with_fmt=True),
+        }
+        peaks = {}
+        for name, blob in cases.items():
+            self.assertLess(len(blob), 64)
+            path = self._path(name)
+            path.write_bytes(blob)
+            tracemalloc.start()
+            try:
+                with self.assertRaises(ValueError):
+                    sakanalytics.read_wav(path)
+                _current, peak = tracemalloc.get_traced_memory()
+            finally:
+                tracemalloc.stop()
+            peaks[name] = peak
+            with self.subTest(name=name):
+                self.assertLess(peak, 1024 * 1024)
+        # Keep the measured peaks on the test object for the report.
+        self.__class__.huge_size_peaks = peaks
+
+    def test_parse_rejects_huge_declared_sizes_on_nonseekable(self):
+        blob = _huge_declared_wav(b"JUNK", 0xFFFFFFF0, with_fmt=True)
+        tracemalloc.start()
+        try:
+            with self.assertRaises(ValueError):
+                sakanalytics._parse_pcm_wav(_NonSeekable(blob))
+            _current, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertLess(peak, 1024 * 1024)
+        self.__class__.nonseekable_huge_peak = peak
+
+    def test_parse_accepts_valid_wav_on_nonseekable(self):
+        body = _pcm_wav_bytes(bits=16, data=bytes([0x00, 0x80]))
+        # Empty JUNK (size 0) plus a 1-byte JUNK with pad, both before fmt.
+        junk = b"JUNK" + struct.pack("<I", 0) + b"JUNK" + struct.pack("<I", 1) + b"x\x00"
+        size = int.from_bytes(body[4:8], "little") + len(junk)
+        blob = body[:4] + struct.pack("<I", size) + body[8:12] + junk + body[12:]
+        data = sakanalytics._parse_pcm_wav(_NonSeekable(blob))
+        self.assertEqual(data["samples"], [[-1.0]])
+
+    def test_parse_steps_over_large_payloads_when_unseekable(self):
+        frames = 40000
+        samples = [[0.0] * frames]
+        path = self._path("long.wav")
+        sakanalytics.write_wav(path, samples, rate=RATE, sampwidth=2)
+        blob = path.read_bytes()
+        self.assertGreater(len(blob), 65536)
+        junk_size = 70000
+        junk = b"JUNK" + struct.pack("<I", junk_size) + b"\x00" * junk_size
+        size = int.from_bytes(blob[4:8], "little") + len(junk)
+        blob = blob[:4] + struct.pack("<I", size) + blob[8:12] + junk + blob[12:]
+        data = sakanalytics._parse_pcm_wav(_NonSeekable(blob))
+        self.assertEqual(data["sampwidth"], 2)
+        self.assertEqual(len(data["samples"][0]), frames)
+        self.assertEqual(data["samples"][0][0], 0.0)
+
+    def test_read_accepts_empty_junk_chunk(self):
+        body = _pcm_wav_bytes(bits=16, data=bytes([0x00, 0x80]))
+        junk = b"JUNK" + struct.pack("<I", 0)
+        size = int.from_bytes(body[4:8], "little") + len(junk)
+        blob = body[:4] + struct.pack("<I", size) + body[8:12] + junk + body[12:]
+        path = self._path("empty-junk.wav")
+        path.write_bytes(blob)
+        self.assertEqual(sakanalytics.read_wav(path)["samples"], [[-1.0]])
+
+    def test_parse_accepts_zero_frames_on_nonseekable(self):
+        body = _pcm_wav_bytes(bits=16, data=b"")
+        data = sakanalytics._parse_pcm_wav(_NonSeekable(body))
+        self.assertEqual(data["samples"], [[]])
+
+    def test_parse_rejects_truncated_payload_on_nonseekable(self):
+        fmt = struct.pack("<HHIIHH", 1, 1, RATE, RATE * 2, 2, 16)
+        head = b"RIFF" + struct.pack("<I", 0x1000) + b"WAVE"
+        fmt_chunk = b"fmt " + struct.pack("<I", 16) + fmt
+        short_data = head + fmt_chunk + b"data" + struct.pack("<I", 16) + b"xxxx"
+        with self.assertRaises(ValueError):
+            sakanalytics._parse_pcm_wav(_NonSeekable(short_data))
+        short_junk = head + fmt_chunk + b"JUNK" + struct.pack("<I", 16)
+        with self.assertRaises(ValueError):
+            sakanalytics._parse_pcm_wav(_NonSeekable(short_junk))
+
+    def test_parse_rejects_short_read_when_length_is_overreported(self):
+        fmt = struct.pack("<HHIIHH", 1, 1, RATE, RATE * 2, 2, 16)
+        blob = (
+            b"RIFF" + struct.pack("<I", 0x1000) + b"WAVE"
+            + b"fmt " + struct.pack("<I", 16) + fmt
+            + b"data" + struct.pack("<I", 100) + b"xxxx"
+        )
+
+        class Inflated:
+            def __init__(self, data, extra):
+                self._buf = io.BytesIO(data)
+                self._end = len(data) + extra
+                self._at_fake_end = False
+
+            def read(self, n=-1):
+                self._at_fake_end = False
+                return self._buf.read(n)
+
+            def tell(self):
+                if self._at_fake_end:
+                    return self._end
+                return self._buf.tell()
+
+            def seek(self, off, whence=0):
+                if whence == 2:
+                    self._at_fake_end = True
+                    return self._end + off
+                self._at_fake_end = False
+                self._buf.seek(off, whence)
+                return self._buf.tell()
+
+        with self.assertRaises(ValueError):
+            sakanalytics._parse_pcm_wav(Inflated(blob, extra=0x1000))
 
     def test_missing_file_is_file_not_found(self):
         with self.assertRaises(FileNotFoundError):

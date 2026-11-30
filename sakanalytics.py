@@ -7,6 +7,7 @@
   ⚖️ compare / boundary  2 組の比較と、境界の判定（CLI）
   📈 scale               非負の列を対数または線形に換算（log_scale / linear_scale / adjust_narrow / round_score）
   🔊 wav / level         PCM WAV の読み書きと音量（read_wav / write_wav / mix_mono / normalize / peak_amplitude / rms_amplitude / peak_dbfs / rms_dbfs）
+  📡 spectrum / filter   スペクトルとフィルタ（fft / magnitude_spectrum / stft / dominant_frequency / lowpass / highpass / bandpass）
 
   python sakanalytics.py describe 1 2 3
   python sakanalytics.py compare --before 1 2 --after 2 3
@@ -587,6 +588,321 @@ def rms_dbfs(samples):
     if rms == 0:
         return None
     return 20 * math.log10(rms)
+
+
+
+def _is_power_of_two(length):
+    return length >= 1 and length & (length - 1) == 0
+
+
+def _require_real_sequence(values, name="values"):
+    """A single-channel sequence of finite real numbers (not channel × frame)."""
+    if isinstance(values, (str, bytes)) or not hasattr(values, "__iter__"):
+        raise ValueError(name + " must be a sequence of finite numbers")
+    items = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(name + " must contain finite numbers")
+        items.append(float(value))
+    return items
+
+
+def _require_rate(rate):
+    if isinstance(rate, bool) or not isinstance(rate, int) or rate < 1:
+        raise ValueError("rate must be a positive integer")
+    return rate
+
+
+def _require_cutoff(cutoff, rate, name="cutoff"):
+    if isinstance(cutoff, bool) or not isinstance(cutoff, (int, float)) or not math.isfinite(cutoff):
+        raise ValueError(name + " must be a finite number")
+    nyquist = rate / 2.0
+    if cutoff <= 0 or cutoff >= nyquist:
+        raise ValueError(name + " must be greater than 0 and less than the Nyquist frequency (" + format(nyquist, "g") + " Hz)")
+    return float(cutoff)
+
+
+def _require_q(q):
+    if isinstance(q, bool) or not isinstance(q, (int, float)) or not math.isfinite(q) or q <= 0:
+        raise ValueError("q must be a finite number greater than 0")
+    return float(q)
+
+
+def _bit_reverse(index, bits):
+    reversed_index = 0
+    for _ in range(bits):
+        reversed_index = (reversed_index << 1) | (index & 1)
+        index >>= 1
+    return reversed_index
+
+
+def _fft_parts(real, imag):
+    """In-place-style radix-2 Cooley–Tukey on parallel real/imag lists. Length is a power of 2."""
+    length = len(real)
+    bits = length.bit_length() - 1
+    out_real = [0.0] * length
+    out_imag = [0.0] * length
+    for index in range(length):
+        reversed_index = _bit_reverse(index, bits)
+        out_real[reversed_index] = real[index]
+        out_imag[reversed_index] = imag[index]
+    size = 2
+    while size <= length:
+        half = size // 2
+        angle_step = -2.0 * math.pi / size
+        for start in range(0, length, size):
+            for k in range(half):
+                angle = angle_step * k
+                wr = math.cos(angle)
+                wi = math.sin(angle)
+                odd_index = start + k + half
+                even_index = start + k
+                odd_real = out_real[odd_index]
+                odd_imag = out_imag[odd_index]
+                tr = wr * odd_real - wi * odd_imag
+                ti = wr * odd_imag + wi * odd_real
+                even_real = out_real[even_index]
+                even_imag = out_imag[even_index]
+                out_real[even_index] = even_real + tr
+                out_imag[even_index] = even_imag + ti
+                out_real[odd_index] = even_real - tr
+                out_imag[odd_index] = even_imag - ti
+        size *= 2
+    for value in out_real:
+        if not math.isfinite(value):
+            raise ValueError("fft result must be finite")
+    for value in out_imag:
+        if not math.isfinite(value):
+            raise ValueError("fft result must be finite")
+    return out_real, out_imag
+
+
+def _one_sided_magnitudes(bins):
+    length = len(bins)
+    half = length // 2 + 1
+    magnitudes = []
+    for real, imag in bins[:half]:
+        magnitude = math.hypot(real, imag)
+        if not math.isfinite(magnitude):
+            raise ValueError("spectrum magnitude must be finite")
+        magnitudes.append(magnitude)
+    return magnitudes
+
+
+def fft(values):
+    """Forward DFT via radix-2 Cooley–Tukey.
+
+    ``values`` is a single-channel sequence of finite real numbers, not the
+    channel × frame layout. Its length must be a power of 2 (1, 2, 4, …).
+    Other lengths, including 0, raise ValueError; this function does not
+    zero-pad.
+
+    Returns a list of ``[real, imag]`` bins (unnormalized, DC at index 0,
+    Nyquist at ``N/2`` when ``N`` is even). The result is conjugate-symmetric.
+    Every number is finite and safe for ``json.dumps(..., allow_nan=False)``.
+    """
+    items = _require_real_sequence(values)
+    length = len(items)
+    if not _is_power_of_two(length):
+        raise ValueError("fft length must be a power of 2")
+    imag = [0.0] * length
+    real, imag = _fft_parts(items, imag)
+    return [[re, im] for re, im in zip(real, imag)]
+
+
+def magnitude_spectrum(samples):
+    """One-sided magnitude spectrum of each channel.
+
+    ``samples`` is channel × frame (finite values; they need not lie in
+    ``[-1, 1]``). The frame count ``N`` must be a power of 2, as required by
+    :func:`fft`. This function does not zero-pad.
+
+    Returns a list of magnitude lists, one per channel. Each list has length
+    ``N // 2 + 1`` and holds ``|X[k]|`` for ``k = 0..N/2`` (DC through Nyquist).
+    Values are finite and nonnegative.
+    """
+    channels, nframes = _require_samples(samples)
+    if not _is_power_of_two(nframes):
+        raise ValueError("magnitude_spectrum length must be a power of 2")
+    return [_one_sided_magnitudes(fft(channel)) for channel in channels]
+
+
+def _hann_periodic(length):
+    return [0.5 - 0.5 * math.cos(2.0 * math.pi * index / length) for index in range(length)]
+
+
+def stft(samples, *, rate, n_fft=256, hop=None, window="hann"):
+    """Short-time Fourier transform. Returns data only (no drawing).
+
+    ``samples`` is channel × frame. Each hop is windowed with a periodic
+    Hann window of length ``n_fft`` (a power of 2, at least 2), then
+    transformed with :func:`fft`. A partial tail is zero-padded to ``n_fft``.
+    ``hop`` defaults to ``max(1, n_fft // 4)`` and must be a positive integer.
+    ``window`` must be ``"hann"``.
+
+    Returns a dict with ``rate``, ``n_fft``, ``hop``, ``window``,
+    ``frequency`` (Hz for bins ``0..n_fft/2``), ``time`` (seconds at each
+    frame start), and ``magnitude`` (channel × frame × bin). An empty
+    recording (0 frames) yields empty ``time`` and empty per-channel frame
+    lists. Every number is finite and safe for ``json.dumps(..., allow_nan=False)``.
+    """
+    rate = _require_rate(rate)
+    if isinstance(n_fft, bool) or not isinstance(n_fft, int) or not _is_power_of_two(n_fft) or n_fft < 2:
+        raise ValueError("n_fft must be a power of 2 and at least 2")
+    if hop is None:
+        hop = max(1, n_fft // 4)
+    elif isinstance(hop, bool) or not isinstance(hop, int) or hop < 1:
+        raise ValueError("hop must be a positive integer")
+    if window != "hann":
+        raise ValueError("window must be 'hann'")
+    channels, nframes = _require_samples(samples)
+    taper = _hann_periodic(n_fft)
+    frequencies = [index * rate / n_fft for index in range(n_fft // 2 + 1)]
+    if nframes == 0:
+        times = []
+        magnitudes = [[] for _ in channels]
+    else:
+        starts = list(range(0, nframes, hop))
+        times = [start / rate for start in starts]
+        magnitudes = []
+        for channel in channels:
+            frames = []
+            for start in starts:
+                chunk = channel[start:start + n_fft]
+                if len(chunk) < n_fft:
+                    chunk = chunk + [0.0] * (n_fft - len(chunk))
+                windowed = [value * weight for value, weight in zip(chunk, taper)]
+                frames.append(_one_sided_magnitudes(fft(windowed)))
+            magnitudes.append(frames)
+    return {
+        "rate": rate,
+        "n_fft": n_fft,
+        "hop": hop,
+        "window": window,
+        "frequency": frequencies,
+        "time": times,
+        "magnitude": magnitudes,
+    }
+
+
+def dominant_frequency(samples, *, rate):
+    """Frequency in Hz of the largest one-sided magnitude bin, after mixing to mono.
+
+    ``samples`` is channel × frame. Channels are averaged with :func:`mix_mono`.
+    If the frame count is not a power of 2, the mono signal is zero-padded to
+    the next power of 2. Exact silence (no frames, or every sample 0) returns
+    ``None``, not ``0``. A nonzero constant (DC) returns ``0.0``. The search
+    covers bins ``0..N/2`` inclusive; a tie takes the lowest frequency. The
+    result is a finite float or ``None``, safe for ``json.dumps(..., allow_nan=False)``.
+    """
+    rate = _require_rate(rate)
+    mono, nframes = _require_samples(mix_mono(samples))
+    channel = mono[0]
+    if nframes == 0 or all(value == 0 for value in channel):
+        return None
+    length = nframes
+    if not _is_power_of_two(length):
+        length = 1 << (length - 1).bit_length()
+        channel = channel + [0.0] * (length - nframes)
+    magnitudes = _one_sided_magnitudes(fft(channel))
+    peak_index = 0
+    peak = magnitudes[0]
+    for index, magnitude in enumerate(magnitudes):
+        if magnitude > peak:
+            peak = magnitude
+            peak_index = index
+    return peak_index * rate / length
+
+
+def _rbj_biquad_coeffs(kind, rate, cutoff, q):
+    """RBJ Audio EQ Cookbook biquad, returned as ``(b0, b1, b2, a1, a2)`` already divided by ``a0``.
+
+    ``kind`` is ``"lowpass"``, ``"highpass"``, or ``"bandpass"``. Bandpass uses
+    the constant-0 dB peak-gain form.
+    """
+    rate = _require_rate(rate)
+    cutoff = _require_cutoff(cutoff, rate)
+    q = _require_q(q)
+    w0 = 2.0 * math.pi * cutoff / rate
+    cos_w0 = math.cos(w0)
+    sin_w0 = math.sin(w0)
+    alpha = sin_w0 / (2.0 * q)
+    if kind == "lowpass":
+        b0 = (1.0 - cos_w0) / 2.0
+        b1 = 1.0 - cos_w0
+        b2 = (1.0 - cos_w0) / 2.0
+    elif kind == "highpass":
+        b0 = (1.0 + cos_w0) / 2.0
+        b1 = -(1.0 + cos_w0)
+        b2 = (1.0 + cos_w0) / 2.0
+    else:
+        b0 = alpha
+        b1 = 0.0
+        b2 = -alpha
+    a0 = 1.0 + alpha
+    a1 = -2.0 * cos_w0
+    a2 = 1.0 - alpha
+    coeffs = (b0, b1, b2, a0, a1, a2)
+    if not all(math.isfinite(value) for value in coeffs):
+        raise ValueError("filter coefficients must be finite")
+    return b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0
+
+
+def _apply_biquad(samples, coeffs):
+    b0, b1, b2, a1, a2 = coeffs
+    channels, _nframes = _require_samples(samples)
+    output = []
+    for channel in channels:
+        y = []
+        x1 = 0.0
+        x2 = 0.0
+        y1 = 0.0
+        y2 = 0.0
+        for x0 in channel:
+            value = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+            if not math.isfinite(value):
+                raise ValueError("filter output must be finite")
+            y.append(value)
+            x2, x1 = x1, x0
+            y2, y1 = y1, value
+        output.append(y)
+    return output
+
+
+def lowpass(samples, *, rate, cutoff, q=1 / math.sqrt(2)):
+    """RBJ biquad low-pass. ``samples`` is channel × frame.
+
+    ``cutoff`` is in Hz and must satisfy ``0 < cutoff < rate/2``. ``q`` must
+    be a finite number greater than 0 (default ``1/sqrt(2)``, one Butterworth
+    section). Each channel is filtered independently from rest initial
+    conditions. The result has the same layout; values stay finite but may
+    leave ``[-1, 1]``.
+    """
+    return _apply_biquad(samples, _rbj_biquad_coeffs("lowpass", rate, cutoff, q))
+
+
+def highpass(samples, *, rate, cutoff, q=1 / math.sqrt(2)):
+    """RBJ biquad high-pass. ``samples`` is channel × frame.
+
+    ``cutoff`` is in Hz and must satisfy ``0 < cutoff < rate/2``. ``q`` must
+    be a finite number greater than 0 (default ``1/sqrt(2)``, one Butterworth
+    section). Each channel is filtered independently from rest initial
+    conditions. The result has the same layout; values stay finite but may
+    leave ``[-1, 1]``.
+    """
+    return _apply_biquad(samples, _rbj_biquad_coeffs("highpass", rate, cutoff, q))
+
+
+def bandpass(samples, *, rate, cutoff, q=1.0):
+    """RBJ biquad band-pass with constant 0 dB peak gain. ``samples`` is channel × frame.
+
+    ``cutoff`` is the center frequency in Hz and must satisfy
+    ``0 < cutoff < rate/2``. ``q`` must be a finite number greater than 0
+    (default 1). Each channel is filtered independently from rest initial
+    conditions. The result has the same layout; values stay finite but may
+    leave ``[-1, 1]``.
+    """
+    return _apply_biquad(samples, _rbj_biquad_coeffs("bandpass", rate, cutoff, q))
 
 
 def main(argv=None):

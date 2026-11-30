@@ -414,6 +414,16 @@
         },
         {
           "file": "pyproject.toml",
+          "kind": "group:min-backend",
+          "name": "numpy"
+        },
+        {
+          "file": "pyproject.toml",
+          "kind": "group:min-backend",
+          "name": "numpy"
+        },
+        {
+          "file": "pyproject.toml",
           "kind": "group:runtime",
           "name": "numpy"
         },
@@ -974,6 +984,11 @@
         {
           "file": "pyproject.toml",
           "kind": "group:dev",
+          "name": "pytest"
+        },
+        {
+          "file": "pyproject.toml",
+          "kind": "group:min-backend",
           "name": "pytest"
         },
         {

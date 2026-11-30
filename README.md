@@ -73,7 +73,7 @@ Topics: observation and analysis, research support, data organization
 ## Getting Started
 
 Requirements: Python 3.11 or newer (`.python-version` pins 3.14 for local work) and [uv](https://docs.astral.sh/uv/).
-✅ 3.11–3.14 tested in CI / 🧪 built and tested up to the newest 3.x (3.15 today) / ⭐ recommended: the newest 3.x.
+✅ Representative stdlib command output checked on Python 3.11–3.14 by SHA-256 comparison / 🧪 implementation and main pytest suite: the newest 3.x (3.15 today) / ⭐ recommended: the newest 3.x.
 
 ```bash
 git clone https://github.com/myon-bioinformatics/Aoi.git

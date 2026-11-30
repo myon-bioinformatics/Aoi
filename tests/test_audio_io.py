@@ -1,0 +1,309 @@
+"""WAV I/O and level helpers in sakanalytics.py (stdlib only; collected by pytest too).
+
+    python3 -S -m unittest tests/test_audio_io.py
+"""
+from __future__ import annotations
+
+import math, struct, sys, tempfile, unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # sakanalytics.py はリポジトリ根（python -S -m unittest でも読める）
+import sakanalytics  # noqa: E402
+
+
+SAMPWIDTHS = (1, 2, 3, 4)
+RATE = 8000
+
+
+def _sine(nframes, *, rate=RATE, freq=250, amp=0.5, channels=1):
+    out = []
+    for _ in range(channels):
+        out.append([amp * math.sin(2 * math.pi * freq * index / rate) for index in range(nframes)])
+    return out
+
+
+def _impulse(nframes, *, at=0, amp=1.0, channels=1):
+    out = [[0.0] * nframes for _ in range(channels)]
+    for channel in out:
+        channel[at] = amp
+    return out
+
+
+def _silence(nframes, *, channels=1):
+    return [[0.0] * nframes for _ in range(channels)]
+
+
+def _quantize(samples, sampwidth):
+    scale = 1 << (8 * sampwidth - 1)
+    quantized = []
+    for channel in samples:
+        frames = []
+        for value in channel:
+            integer = round(value * scale)
+            if integer == scale:
+                integer = scale - 1
+            frames.append(integer / scale)
+        quantized.append(frames)
+    return quantized
+
+
+def _pcm_wav_bytes(*, fmt=1, channels=1, rate=RATE, bits=16, data=b"\x00\x00", fmt_extra=b"", data_size=None):
+    blockalign = max((bits + 7) // 8, 1) * max(channels, 0)
+    byterate = (rate * blockalign) if rate > 0 else 0
+    fmt_core = struct.pack("<HHIIHH", fmt, channels, rate, byterate, blockalign, bits) + fmt_extra
+    declared = len(data) if data_size is None else data_size
+    riff_size = 4 + (8 + len(fmt_core)) + (8 + declared)
+    return (
+        b"RIFF" + struct.pack("<I", riff_size) + b"WAVE"
+        + b"fmt " + struct.pack("<I", len(fmt_core)) + fmt_core
+        + b"data" + struct.pack("<I", declared) + data
+    )
+
+
+def _wav_data_payload(path):
+    blob = Path(path).read_bytes()
+    offset = 12
+    while offset + 8 <= len(blob):
+        name = blob[offset:offset + 4]
+        size = int.from_bytes(blob[offset + 4:offset + 8], "little")
+        start = offset + 8
+        if name == b"data":
+            return blob[start:start + size]
+        offset = start + size + (size % 2)
+    raise AssertionError("data chunk not found")
+
+
+class AudioIoTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _path(self, name="t.wav"):
+        return self.dir / name
+
+    def _roundtrip(self, samples, *, sampwidth, rate=RATE, name="t.wav"):
+        path = self._path(name)
+        sakanalytics.write_wav(path, samples, rate=rate, sampwidth=sampwidth)
+        data = sakanalytics.read_wav(path)
+        self.assertEqual(data["rate"], rate)
+        self.assertEqual(data["sampwidth"], sampwidth)
+        self.assertEqual(data["channels"], len(samples))
+        expected = _quantize(samples, sampwidth)
+        self.assertEqual(len(data["samples"]), len(expected))
+        for got, want in zip(data["samples"], expected):
+            self.assertEqual(len(got), len(want))
+            for left, right in zip(got, want):
+                self.assertEqual(left, right)
+        return data
+
+    def test_roundtrip_sine_silence_impulse_all_widths(self):
+        sine = _sine(64)
+        silence = _silence(64)
+        impulse = _impulse(64, at=3, amp=1.0)
+        for sampwidth in SAMPWIDTHS:
+            with self.subTest(sampwidth=sampwidth, kind="sine"):
+                self._roundtrip(sine, sampwidth=sampwidth, name=f"sine-{sampwidth}.wav")
+            with self.subTest(sampwidth=sampwidth, kind="silence"):
+                data = self._roundtrip(silence, sampwidth=sampwidth, name=f"silence-{sampwidth}.wav")
+                self.assertEqual(data["samples"], silence)
+            with self.subTest(sampwidth=sampwidth, kind="impulse"):
+                self._roundtrip(impulse, sampwidth=sampwidth, name=f"impulse-{sampwidth}.wav")
+
+    def test_roundtrip_stereo_all_widths(self):
+        samples = [[0.5, -1.0, 0.0, 1.0], [-0.25, 0.0, 0.5, -0.5]]
+        for sampwidth in SAMPWIDTHS:
+            with self.subTest(sampwidth=sampwidth):
+                self._roundtrip(samples, sampwidth=sampwidth, name=f"stereo-{sampwidth}.wav")
+
+    def test_write_full_scale_maps_to_pcm_max(self):
+        samples = [[-1.0, 0.0, 1.0]]
+        expected = {
+            1: bytes([0, 128, 255]),
+            2: bytes([0x00, 0x80, 0x00, 0x00, 0xFF, 0x7F]),
+            3: bytes([0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0x7F]),
+            4: bytes([0x00, 0x00, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x7F]),
+        }
+        for sampwidth in SAMPWIDTHS:
+            with self.subTest(sampwidth=sampwidth):
+                path = self._path(f"full-{sampwidth}.wav")
+                sakanalytics.write_wav(path, samples, rate=RATE, sampwidth=sampwidth)
+                self.assertEqual(_wav_data_payload(path), expected[sampwidth])
+                data = sakanalytics.read_wav(path)
+                scale = 1 << (8 * sampwidth - 1)
+                self.assertEqual(data["samples"][0][0], -1.0)
+                self.assertEqual(data["samples"][0][1], 0.0)
+                self.assertEqual(data["samples"][0][2], (scale - 1) / scale)
+
+    def test_default_sampwidth_is_16bit(self):
+        path = self._path()
+        sakanalytics.write_wav(path, [[0.0, -1.0]], rate=RATE)
+        data = sakanalytics.read_wav(path)
+        self.assertEqual(data["sampwidth"], 2)
+        self.assertEqual(data["samples"], [[0.0, -1.0]])
+
+    def test_zero_frames_roundtrip(self):
+        path = self._path()
+        sakanalytics.write_wav(path, [[], []], rate=RATE, sampwidth=2)
+        data = sakanalytics.read_wav(path)
+        self.assertEqual(data["channels"], 2)
+        self.assertEqual(data["samples"], [[], []])
+        self.assertEqual(sakanalytics.peak_amplitude(data["samples"]), 0.0)
+        self.assertEqual(sakanalytics.rms_amplitude(data["samples"]), 0.0)
+        self.assertIsNone(sakanalytics.peak_dbfs(data["samples"]))
+        self.assertIsNone(sakanalytics.rms_dbfs(data["samples"]))
+        self.assertEqual(sakanalytics.normalize(data["samples"]), [[], []])
+        self.assertEqual(sakanalytics.mix_mono(data["samples"]), [[]])
+
+    def test_mix_mono_stereo_and_three_channels(self):
+        stereo = [[1.0, 0.0, -1.0], [1.0, 1.0, 1.0]]
+        self.assertEqual(sakanalytics.mix_mono(stereo), [[1.0, 0.5, 0.0]])
+        triple = [[1.0, 0.0], [0.0, 1.0], [0.5, 0.5]]
+        mixed = sakanalytics.mix_mono(triple)
+        self.assertEqual(len(mixed), 1)
+        self.assertEqual(mixed[0][0], (1.0 + 0.0 + 0.5) / 3)
+        self.assertEqual(mixed[0][1], (0.0 + 1.0 + 0.5) / 3)
+
+    def test_mix_mono_one_channel_is_a_copy(self):
+        source = [[0.5, -0.25]]
+        mixed = sakanalytics.mix_mono(source)
+        self.assertEqual(mixed, source)
+        source[0][0] = 0.0
+        self.assertEqual(mixed[0][0], 0.5)
+
+    def test_normalize_scales_to_peak_and_leaves_silence(self):
+        scaled = sakanalytics.normalize([[0.5, -0.25], [0.1, 0.0]], peak=1.0)
+        self.assertEqual(scaled, [[1.0, -0.5], [0.2, 0.0]])
+        half = sakanalytics.normalize([[1.0, -0.5]], peak=0.5)
+        self.assertEqual(half, [[0.5, -0.25]])
+        silence = [[0.0, 0.0], [0.0, 0.0]]
+        out = sakanalytics.normalize(silence, peak=0.8)
+        self.assertEqual(out, silence)
+        silence[0][0] = 1.0
+        self.assertEqual(out[0][0], 0.0)
+
+    def test_normalize_rejects_bad_peak(self):
+        samples = [[0.5]]
+        for peak in (0, -1, 0.0, True, False, float("inf"), float("nan"), "1"):
+            with self.subTest(peak=peak):
+                with self.assertRaises(ValueError):
+                    sakanalytics.normalize(samples, peak=peak)
+
+    def test_peak_and_rms_use_all_channels(self):
+        samples = [[-0.5, 0.25], [0.75, -1.0]]
+        self.assertEqual(sakanalytics.peak_amplitude(samples), 1.0)
+        # mean of squares = (0.25 + 0.0625 + 0.5625 + 1.0) / 4 = 1.875 / 4
+        self.assertEqual(sakanalytics.rms_amplitude(samples), math.sqrt(1.875 / 4))
+        self.assertEqual(sakanalytics.peak_dbfs(samples), 20 * math.log10(1.0))
+        self.assertEqual(sakanalytics.rms_dbfs(samples), 20 * math.log10(math.sqrt(1.875 / 4)))
+        half = [[0.5, -0.5]]
+        self.assertEqual(sakanalytics.peak_dbfs(half), 20 * math.log10(0.5))
+        self.assertEqual(sakanalytics.rms_dbfs(half), 20 * math.log10(0.5))
+
+    def test_silence_dbfs_is_none(self):
+        silence = [[0.0, 0.0]]
+        self.assertEqual(sakanalytics.peak_amplitude(silence), 0.0)
+        self.assertEqual(sakanalytics.rms_amplitude(silence), 0.0)
+        self.assertIsNone(sakanalytics.peak_dbfs(silence))
+        self.assertIsNone(sakanalytics.rms_dbfs(silence))
+        empty = [[]]
+        self.assertEqual(sakanalytics.peak_amplitude(empty), 0.0)
+        self.assertEqual(sakanalytics.rms_amplitude(empty), 0.0)
+        self.assertIsNone(sakanalytics.peak_dbfs(empty))
+        self.assertIsNone(sakanalytics.rms_dbfs(empty))
+
+    def test_impulse_levels(self):
+        impulse = _impulse(4, at=1, amp=1.0)
+        self.assertEqual(sakanalytics.peak_amplitude(impulse), 1.0)
+        self.assertEqual(sakanalytics.rms_amplitude(impulse), math.sqrt(1.0 / 4))
+        self.assertEqual(sakanalytics.peak_dbfs(impulse), 0.0)
+        self.assertEqual(sakanalytics.rms_dbfs(impulse), 20 * math.log10(math.sqrt(1.0 / 4)))
+
+    def test_write_rejects_values_outside_unit_range(self):
+        path = self._path()
+        with self.assertRaises(ValueError):
+            sakanalytics.write_wav(path, [[1.0000000000000002]], rate=RATE)
+        with self.assertRaises(ValueError):
+            sakanalytics.write_wav(path, [[-1.01]], rate=RATE)
+        self.assertFalse(path.exists())
+
+    def test_write_rejects_bad_rate_and_sampwidth(self):
+        samples = [[0.0]]
+        path = self._path()
+        for rate in (0, -1, 44100.0, True, False, "8000"):
+            with self.subTest(rate=rate):
+                with self.assertRaises(ValueError):
+                    sakanalytics.write_wav(path, samples, rate=rate)
+        for sampwidth in (0, 5, -1, 1.0, True, False, None):
+            with self.subTest(sampwidth=sampwidth):
+                with self.assertRaises(ValueError):
+                    sakanalytics.write_wav(path, samples, rate=RATE, sampwidth=sampwidth)
+
+    def test_samples_structure_errors(self):
+        path = self._path()
+        cases = (
+            [],
+            "mono",
+            b"xx",
+            0,
+            None,
+            [0.5],
+            ["abc"],
+            [[0.0], [0.0, 1.0]],
+            [[float("nan")]],
+            [[float("inf")]],
+            [[float("-inf")]],
+            [[True]],
+            [[False]],
+        )
+        for samples in cases:
+            with self.subTest(samples=samples):
+                with self.assertRaises(ValueError):
+                    sakanalytics.peak_amplitude(samples)
+                with self.assertRaises(ValueError):
+                    sakanalytics.write_wav(path, samples, rate=RATE)
+
+    def test_integers_in_range_are_accepted(self):
+        data = self._roundtrip([[-1, 0, 1]], sampwidth=2, name="ints.wav")
+        self.assertEqual(data["samples"][0][0], -1.0)
+        self.assertEqual(data["samples"][0][1], 0.0)
+        self.assertEqual(data["samples"][0][2], 32767 / 32768)
+
+    def test_read_rejects_non_pcm_and_invalid_headers(self):
+        cases = {
+            "ieee.wav": _pcm_wav_bytes(fmt=3, bits=32, data=b"\x00\x00\x00\x00"),
+            "alaw.wav": _pcm_wav_bytes(fmt=6, bits=8, data=b"\x00"),
+            "bits40.wav": _pcm_wav_bytes(bits=40, data=b"\x00\x00\x00\x00\x00"),
+            "bits0.wav": _pcm_wav_bytes(bits=0, data=b"\x00"),
+            "channels0.wav": _pcm_wav_bytes(channels=0, data=b""),
+            "rate0.wav": _pcm_wav_bytes(rate=0, data=b"\x00\x00"),
+            "truncated.wav": _pcm_wav_bytes(data=b"\x00\x00", data_size=8),
+            "empty.wav": b"",
+            "text.wav": b"hello",
+            "not-riff.wav": b"XXXXXXXXXXXX",
+        }
+        for name, blob in cases.items():
+            path = self._path(name)
+            path.write_bytes(blob)
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    sakanalytics.read_wav(path)
+
+    def test_missing_file_is_file_not_found(self):
+        with self.assertRaises(FileNotFoundError):
+            sakanalytics.read_wav(self._path("missing.wav"))
+
+    def test_stereo_mixdown_after_roundtrip(self):
+        samples = [[1.0, 0.0, -0.5], [0.0, 1.0, -0.5]]
+        data = self._roundtrip(samples, sampwidth=2, name="mix.wav")
+        mixed = sakanalytics.mix_mono(data["samples"])
+        expected = [[(left + right) / 2 for left, right in zip(data["samples"][0], data["samples"][1])]]
+        self.assertEqual(mixed, expected)
+        self.assertEqual(expected[0][2], -0.5)
+
+
+if __name__ == "__main__":
+    unittest.main()

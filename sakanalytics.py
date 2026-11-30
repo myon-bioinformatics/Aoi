@@ -261,6 +261,208 @@ def adjust_narrow(score, count, *, below=3, factor=0.75):
     return score
 
 
+def _pcm_scale(sampwidth):
+    return 1 << (8 * sampwidth - 1)
+
+
+def _require_samples(samples):
+    """Return ``(channels, nframes)``. Each channel is a list of finite floats."""
+    if isinstance(samples, (str, bytes)) or not hasattr(samples, "__iter__"):
+        raise ValueError("samples must be a nonempty sequence of channels")
+    channels = []
+    nframes = None
+    for channel in samples:
+        if isinstance(channel, (str, bytes)) or not hasattr(channel, "__iter__"):
+            raise ValueError("each channel must be a sequence of finite numbers")
+        frames = []
+        for value in channel:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError("sample values must be finite numbers")
+            frames.append(float(value))
+        if nframes is None:
+            nframes = len(frames)
+        elif len(frames) != nframes:
+            raise ValueError("all channels must have the same number of frames")
+        channels.append(frames)
+    if not channels:
+        raise ValueError("samples must contain at least one channel")
+    return channels, nframes
+
+
+def _quantize(value, sampwidth):
+    scale = _pcm_scale(sampwidth)
+    integer = round(value * scale)
+    if integer == scale:
+        integer = scale - 1
+    return integer
+
+
+def _pack_frames(channels, sampwidth):
+    import struct
+    nchannels = len(channels)
+    nframes = len(channels[0])
+    raw = bytearray(nframes * nchannels * sampwidth)
+    offset = 0
+    for index in range(nframes):
+        for channel in channels:
+            integer = _quantize(channel[index], sampwidth)
+            if sampwidth == 1:
+                raw[offset] = integer + 128
+                offset += 1
+            elif sampwidth == 2:
+                struct.pack_into("<h", raw, offset, integer)
+                offset += 2
+            elif sampwidth == 3:
+                unsigned = integer & 0xFFFFFF
+                raw[offset] = unsigned & 0xFF
+                raw[offset + 1] = (unsigned >> 8) & 0xFF
+                raw[offset + 2] = (unsigned >> 16) & 0xFF
+                offset += 3
+            else:
+                struct.pack_into("<i", raw, offset, integer)
+                offset += 4
+    return bytes(raw)
+
+
+def _unpack_frames(raw, nchannels, sampwidth):
+    import struct
+    scale = _pcm_scale(sampwidth)
+    nframes = len(raw) // (nchannels * sampwidth)
+    samples = [[] for _ in range(nchannels)]
+    offset = 0
+    for _ in range(nframes):
+        for channel in range(nchannels):
+            if sampwidth == 1:
+                integer = raw[offset] - 128
+                offset += 1
+            elif sampwidth == 2:
+                integer = struct.unpack_from("<h", raw, offset)[0]
+                offset += 2
+            elif sampwidth == 3:
+                unsigned = raw[offset] | (raw[offset + 1] << 8) | (raw[offset + 2] << 16)
+                integer = unsigned - 0x1000000 if unsigned >= 0x800000 else unsigned
+                offset += 3
+            else:
+                integer = struct.unpack_from("<i", raw, offset)[0]
+                offset += 4
+            samples[channel].append(integer / scale)
+    return samples
+
+
+def read_wav(path):
+    """Read a PCM WAV file as ``{rate, sampwidth, channels, samples}``.
+
+    ``samples`` is channel × frame, with values in ``[-1, 1]``. Only
+    uncompressed PCM of 8, 16, 24 or 32 bits is accepted (8-bit unsigned,
+    others signed little-endian). Any other encoding raises ValueError.
+    """
+    import os
+    import wave
+    try:
+        with wave.open(os.fspath(path), "rb") as handle:
+            sampwidth = handle.getsampwidth()
+            nchannels = handle.getnchannels()
+            rate = handle.getframerate()
+            nframes = handle.getnframes()
+            raw = handle.readframes(nframes)
+    except (wave.Error, EOFError) as exc:
+        raise ValueError("unsupported or invalid WAV: " + str(exc)) from exc
+    if sampwidth not in (1, 2, 3, 4):
+        raise ValueError("sampwidth must be 1, 2, 3 or 4 bytes, got " + repr(sampwidth))
+    if rate < 1:
+        raise ValueError("rate must be a positive integer")
+    frame_size = sampwidth * nchannels
+    if len(raw) != nframes * frame_size:
+        raise ValueError("WAV frame data length does not match header")
+    samples = _unpack_frames(raw, nchannels, sampwidth)
+    return {"rate": rate, "sampwidth": sampwidth, "channels": nchannels, "samples": samples}
+
+
+def write_wav(path, samples, *, rate, sampwidth=2):
+    """Write ``samples`` (channel × frame, values in ``[-1, 1]``) as PCM WAV.
+
+    ``sampwidth`` is the byte width (1, 2, 3 or 4). Values outside ``[-1, 1]``,
+    a non-finite value, or channels of unequal length raise ValueError.
+    ``1.0`` is stored as the maximum positive PCM value for that width.
+    """
+    import os
+    import wave
+    if isinstance(sampwidth, bool) or not isinstance(sampwidth, int) or sampwidth not in (1, 2, 3, 4):
+        raise ValueError("sampwidth must be 1, 2, 3 or 4")
+    if isinstance(rate, bool) or not isinstance(rate, int) or rate < 1:
+        raise ValueError("rate must be a positive integer")
+    channels, _nframes = _require_samples(samples)
+    for channel in channels:
+        for value in channel:
+            if value < -1.0 or value > 1.0:
+                raise ValueError("sample values must be finite and inside [-1, 1]")
+    raw = _pack_frames(channels, sampwidth)
+    with wave.open(os.fspath(path), "wb") as handle:
+        handle.setnchannels(len(channels))
+        handle.setsampwidth(sampwidth)
+        handle.setframerate(rate)
+        handle.writeframes(raw)
+
+
+def mix_mono(samples):
+    """Average every channel into one. The result is ``[[frame, ...]]``."""
+    channels, nframes = _require_samples(samples)
+    if len(channels) == 1:
+        return [channels[0][:]]
+    count = len(channels)
+    return [[sum(channel[index] for channel in channels) / count for index in range(nframes)]]
+
+
+def normalize(samples, *, peak=1.0):
+    """Scale so the peak amplitude becomes ``peak``. Silence is returned unchanged."""
+    if isinstance(peak, bool) or not isinstance(peak, (int, float)) or not math.isfinite(peak) or peak <= 0:
+        raise ValueError("peak must be a finite number greater than 0")
+    channels, _nframes = _require_samples(samples)
+    current = peak_amplitude(channels)
+    if current == 0:
+        return [channel[:] for channel in channels]
+    gain = peak / current
+    return [[value * gain for value in channel] for channel in channels]
+
+
+def peak_amplitude(samples):
+    """Maximum absolute sample across every channel and frame. Empty is 0.0."""
+    channels, nframes = _require_samples(samples)
+    if nframes == 0:
+        return 0.0
+    return max(abs(value) for channel in channels for value in channel)
+
+
+def rms_amplitude(samples):
+    """Root-mean-square over every channel and frame. Empty is 0.0."""
+    channels, nframes = _require_samples(samples)
+    if nframes == 0:
+        return 0.0
+    total = 0.0
+    count = 0
+    for channel in channels:
+        for value in channel:
+            total += value * value
+            count += 1
+    return math.sqrt(total / count)
+
+
+def peak_dbfs(samples):
+    """Peak level in dBFS (``20 * log10``). Silence returns ``None``, not ``-inf``."""
+    peak = peak_amplitude(samples)
+    if peak == 0:
+        return None
+    return 20 * math.log10(peak)
+
+
+def rms_dbfs(samples):
+    """RMS level in dBFS (``20 * log10``). Silence returns ``None``, not ``-inf``."""
+    rms = rms_amplitude(samples)
+    if rms == 0:
+        return None
+    return 20 * math.log10(rms)
+
+
 def main(argv=None):
     import argparse
     import json

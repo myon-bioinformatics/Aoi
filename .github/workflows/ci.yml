@@ -25,6 +25,9 @@ jobs:
   changes:
     name: Change detection
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
+    with:
+      suite_paths: >-
+        {"workflow-contracts":["tests/test_ci_status_label.py","tests/test_vendor_tools.py","tests/test_workflows.py"]}
 
   vendor-lock:
     name: Vendor lock
@@ -300,12 +303,18 @@ jobs:
         run: python -m compileall -q aoi_paths.py blueprobe queryu sakanalytics pythdragoras nagoyaction dragowing
       # 🖼️ DRAgoWing の SVG は親の plotly_min が描く（Chrome なし）。ブラウザは入れない
       - name: Test with JUnit
+        env:
+          WORKFLOW_CONTRACTS_ONLY: ${{ needs.changes.outputs.run_all == 'false' && contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'workflow-contracts') }}
         run: |
           mkdir -p build/test-results
+          targets=()
+          if [[ "$WORKFLOW_CONTRACTS_ONLY" == true ]]; then
+            targets=(tests/test_ci_status_label.py tests/test_vendor_tools.py tests/test_workflows.py)
+          fi
           # 🧬 変異テスト（190 個、版にほぼよらない）は 3.15 のレーンだけ
           uv run --locked --python "${{ matrix.python }}" python -m pytest -c pyproject.toml -q \
             ${{ matrix.python != '3.15' && '--deselect tests/test_child_registry.py::test_mutations_all_killed' || '' }} \
-            --junitxml="build/test-results/pytest-${{ matrix.python }}.xml"
+            --junitxml="build/test-results/pytest-${{ matrix.python }}.xml" "${targets[@]}"
       - name: Preserve raw JUnit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -320,16 +329,17 @@ jobs:
           python -S aoi.py nagoyaction run cycles/c001-chunichi/pipeline.toml --dry-run
       - name: Compare the NagoyAction pipeline plan with Python 3.15
         if: matrix.python == '3.15'
-        run: |
-          pipeline=cycles/c001-chunichi/pipeline.toml
-          python -S aoi.py nagoyaction show "$pipeline" --json > "$RUNNER_TEMP/pipeline-3.15.json"
-          uv run --no-project --python 3.12 python -S aoi.py nagoyaction show "$pipeline" --json > "$RUNNER_TEMP/pipeline-3.12.json"
-          diff -u "$RUNNER_TEMP/pipeline-3.15.json" "$RUNNER_TEMP/pipeline-3.12.json"
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
+        with:
+          case: >-
+            {"script":"aoi.py","args":["nagoyaction","show","cycles/c001-chunichi/pipeline.toml","--json"]}
 
   lab-integration:
     name: Offline lab integration (Python 3.15)
     needs: changes
-    if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch'
+    if: >-
+      (needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch') &&
+      (needs.changes.outputs.run_all != 'false' || !contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'workflow-contracts'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -423,7 +433,7 @@ jobs:
     with:
       # Both report-producing jobs use the event commit checkout (PR merge commit).
       commit-sha: ${{ github.sha }}
-      expected-reports: ${{ github.event_name == 'pull_request' && '["junit-py3.11/pytest-3.11.xml","junit-py3.15/pytest-3.15.xml","junit-lab-integration-py3.15/lab-integration-3.15.xml"]' || '["junit-py3.11/pytest-3.11.xml","junit-py3.12/pytest-3.12.xml","junit-py3.13/pytest-3.13.xml","junit-py3.14/pytest-3.14.xml","junit-py3.15/pytest-3.15.xml","junit-lab-integration-py3.15/lab-integration-3.15.xml"]' }}
+      expected-reports: ${{ github.event_name == 'pull_request' && needs.changes.outputs.run_all == 'false' && contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'workflow-contracts') && '["junit-py3.11/pytest-3.11.xml","junit-py3.15/pytest-3.15.xml"]' || github.event_name == 'pull_request' && '["junit-py3.11/pytest-3.11.xml","junit-py3.15/pytest-3.15.xml","junit-lab-integration-py3.15/lab-integration-3.15.xml"]' || '["junit-py3.11/pytest-3.11.xml","junit-py3.12/pytest-3.12.xml","junit-py3.13/pytest-3.13.xml","junit-py3.14/pytest-3.14.xml","junit-py3.15/pytest-3.15.xml","junit-lab-integration-py3.15/lab-integration-3.15.xml"]' }}
       artifact-pattern: "junit-*"
       output-artifact: "failure-identity"
 

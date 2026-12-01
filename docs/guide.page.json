@@ -19,7 +19,7 @@
       "id": "guide",
       "tabs": [
         {
-          "label": "🚀 使い方",
+          "label": "🧩 機能一覧",
           "blocks": [
             {
               "type": "section",
@@ -37,7 +37,7 @@
             },
             {
               "type": "section",
-              "title": "▶️ よく使うコマンド",
+              "title": "▶️ 実行",
               "blocks": [
                 {
                   "type": "card",

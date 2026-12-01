@@ -31,6 +31,7 @@ on:
       - scripts/shrink_module.py
       - shrink/numpy_min.py
       - tests/test_numpy_min.py
+      - tests/test_numpy_min_startup.py
       - tests/test_numpy_linalg_min.py
       - shrink/**
       - dragowing/overlap.py
@@ -56,6 +57,7 @@ on:
       - scripts/shrink_module.py
       - shrink/**
       - tests/test_numpy_min.py
+      - tests/test_numpy_min_startup.py
       - queryu/ask/**
       - queryu/vendor/**
       - queryu/vendor.lock.json
@@ -223,6 +225,25 @@ jobs:
           grep -Eq '^[0-9]+ passed' pytest.log || grep -Eq '^=+ [0-9]+ passed' pytest.log
           if grep -Eq ' failed| error' pytest.log; then exit 1; fi
           if grep -qi 'illegal value' pytest.log; then exit 1; fi
+
+  macos-numpy-min-startup:
+    if: github.event_name != 'schedule'
+    name: numpy_min stdlib startup (macOS, Python ${{ matrix.python }})
+    runs-on: macos-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.15"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "latest"
+      - name: Check startup without site-packages
+        run: uv run --no-project --managed-python --python "${{ matrix.python }}" python -S -m unittest discover -s tests -p test_numpy_min_startup.py -v
 
   # ---- Shrink module experiment（旧 .github/workflows/shrink-module-experiment.yml）
   # 実験: scripts/shrink_module.py が ast で DRAgoWing の load_overlap から numpy の使用を集め、

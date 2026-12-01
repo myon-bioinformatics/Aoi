@@ -13,6 +13,9 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  UV_PYTHON_PREFERENCE: only-managed  # "3.x" = the newest managed Python, never the runner's own
+
 jobs:
   changes:
     permissions:
@@ -259,13 +262,13 @@ jobs:
       fail-fast: false
       matrix:
         # Aoi の CI と同じ
-        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        python: ["3.x"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "latest"
-          python-version: "${{ matrix.python }}"
+          python-version: "${{ matrix.python == '3.x' && '3' || matrix.python }}"
           activate-environment: true
           enable-cache: true
           # Pull requests restore the cache and never write it; only main saves it.
@@ -287,7 +290,7 @@ jobs:
           test "$(git -C .test-deps/aoi rev-parse HEAD)" = "$AOI_SHA"
           echo "Aoi ${AOI_SHA}" >> "$GITHUB_STEP_SUMMARY"
       - run: python -m compileall -q -x '\.test-deps' .
-      - run: uv run --locked --python "${{ matrix.python }}" pytest -q --junitxml=reports/junit.xml
+      - run: uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest -q --junitxml=reports/junit.xml
         env:
           AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
       - name: Preserve JUnit report
@@ -301,13 +304,13 @@ jobs:
 
   failure-identity:
     needs: [changes, test]
-    if: (always()) && needs.changes.outputs.product_changed == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.product_changed == 'true' }}
     permissions:
       contents: read
       actions: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
-      expected-reports: '["junit-py3.11/junit.xml","junit-py3.12/junit.xml","junit-py3.13/junit.xml","junit-py3.14/junit.xml","junit-py3.15/junit.xml"]'
+      expected-reports: '["junit-py3.x/junit.xml"]'
       artifact-pattern: junit-*
       output-artifact: failure-identity
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}

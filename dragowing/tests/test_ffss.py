@@ -36,7 +36,8 @@ RECORDS = ROOT / "tests" / "ffss_records.jsonl"
 def test_fixture_receipt_and_pinned_renderer():
     receipt = json.loads(SOURCE.read_text())
     rows = read_jsonl(RECORDS)
-    assert hashlib.sha256(RECORDS.read_bytes()).hexdigest() == receipt["sha256"]
+    with RECORDS.open("rb") as source:
+        assert hashlib.file_digest(source, "sha256").hexdigest() == receipt["sha256"]
     assert len(rows) == receipt["rows"]
     assert sorted([list(k) for k in read_ffss(RECORDS)]) == receipt["selected_runs"]
     lock = json.loads((ROOT / "vendor.lock.json").read_text())
@@ -59,34 +60,44 @@ def test_every_ffss_numeric_series_matches_records():
         assert trace["link"]["value"] == [r["value"] for r in rows]
         assert trace["link"]["source"] == [names.index(r["source"]) for r in rows]
         assert trace["link"]["target"] == [names.index(r["target"]) for r in rows]
-    for trace, key in zip(figs["F03_losses"]["data"], ("energy:coal", "energy:lng")):
+    for trace, key in zip(figs["F03_losses"]["data"], ("energy:coal", "energy:lng"), strict=True):
         rows = records[("E31", key)]
         assert trace["y"] == [100.0, *(-r["value"] for r in rows if r["target_group"] == "loss"),
                               next(r["value"] for r in rows if r["target"] == "送電端")]
     tq = records[("E31", "tq")]
-    for trace, stream in zip(figs["F04_pinch-tq"]["data"], ("gas", "water")):
+    for trace, stream in zip(figs["F04_pinch-tq"]["data"], ("gas", "water"), strict=True):
         assert trace["x"] == [r["q_mw"] for r in tq if r["stream"] == stream]
         assert trace["y"] == [r["t_c"] for r in tq if r["stream"] == stream]
-    for shape, row in zip(figs["F04_pinch-tq"]["layout"]["shapes"], (r for r in tq if r["stream"] == "pinch")):
+    pinch_rows = (r for r in tq if r["stream"] == "pinch")
+    for shape, row in zip(figs["F04_pinch-tq"]["layout"]["shapes"], pinch_rows, strict=True):
         assert (shape["x0"], shape["y0"], shape["y1"]) == (row["q_mw"], row["t_c"], row["t_gas_c"])
     balance = records[("E32", "balance")]
     curve = [r for r in balance if r["kind"] == "curve"]
-    for trace, field in zip(figs["F05_balance-point"]["data"], ("max_kw", "load_jis_kw", "load_iso_kw")):
+    *curves, catalog_trace = figs["F05_balance-point"]["data"]
+    catalog = [r for r in balance if r["kind"] == "catalog"]
+    assert catalog_trace["x"] == [r["t_out"] for r in catalog]
+    assert catalog_trace["y"] == [r["max_kw"] for r in catalog]
+    for trace, field in zip(curves, ("max_kw", "load_jis_kw", "load_iso_kw"), strict=True):
         assert trace["x"] == [r["t_out"] for r in curve]
         assert trace["y"] == [r[field] for r in curve]
     assert figs["F05_balance-point"]["layout"]["shapes"][0]["x0"] == next(
         r["t_out"] for r in balance if r["kind"] == "balance" and not r["iso"])
-    for trace, phase in zip(figs["F06_startup"]["data"], ("steps", "warmup", "ramp")):
-        rows = [next(r for r in records[("E31", "startup")] if (r["plant"], r["start"], r["phase"]) == (p, s, phase))
-                for p in ("lng", "coal") for s in ("cold", "hot")]
+    startup = figs["F06_startup"]["data"]
+    plants = [(plant, start) for plant in ("lng", "coal") for start in ("cold", "hot")]
+    phases = {(r["plant"], r["start"], r["phase"]): r for r in records[("E31", "startup")]}
+    for trace, phase in zip(startup[:3], ("steps", "warmup", "ramp"), strict=True):
+        rows = [phases[plant, start, phase] for plant, start in plants]
         assert trace["base"] == [r["from_min"] for r in rows]
         assert trace["x"] == [r["to_min"] - r["from_min"] for r in rows]
+    for trace, (plant, start) in zip(startup[3:], plants, strict=True):
+        steps = phases[plant, start, "steps"]
+        assert trace["x"] == [steps["agora_lo_min"], steps["agora_hi_min"]]
     sensitivity = records[("E31", "sensitivity")]
     spans = [[r for r in sensitivity if r["assumption"] == name] for name in dict.fromkeys(r["assumption"] for r in sensitivity)]
     spans.sort(key=lambda rows: max(r["metric"] for r in rows) - min(r["metric"] for r in rows))
     bar, marker = figs["F07_sensitivity"]["data"]
     assert bar["base"] == [min(r["metric"] for r in rows if not r["use"]) for rows in spans]
-    assert bar["x"] == [max(r["metric"] for r in rows if not r["use"]) - a for rows, a in zip(spans, bar["base"])]
+    assert bar["x"] == [max(r["metric"] for r in rows if not r["use"]) - a for rows, a in zip(spans, bar["base"], strict=True)]
     assert marker["x"] == [next(r["metric"] for r in rows if r["use"]) for rows in spans]
     heat = figs["F08_rate-window"]["data"][0]
     grid = {(r["tau_h"], r["rate_k_min"]): r["metric"] for r in records[("E31", "rate-window")]}
@@ -167,8 +178,7 @@ def test_fixture_matches_ffss_actual_cli_output(tmp_path):
                         "--jsonl", str(output)], check=True, capture_output=True, timeout=120)
         rows.extend(r for r in read_jsonl(output) if (r["id"], r["run"]) in selected)
     expected = read_jsonl(RECORDS)
-    assert len(rows) == len(expected)
-    for actual, saved in zip(rows, expected):
+    for actual, saved in zip(rows, expected, strict=True):
         assert actual.keys() == saved.keys()
         for field, value in saved.items():
             if isinstance(value, float):

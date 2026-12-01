@@ -169,7 +169,20 @@ class GenericLittleBitTest(unittest.TestCase):
             project = config["project"]
             self.assertEqual((project["dependencies"], project["scripts"]), ([], {"pythdragoras": "pythdragoras:main"}))
             self.assertEqual(project["requires-python"], ">=3.11")
-            self.assertEqual(config["tool"]["setuptools"]["py-modules"], ["pythdragoras"])
+            self.assertEqual(config["tool"]["setuptools"]["py-modules"], ["pythdragoras", "gradient_optimization"])
+
+            optimizer = Path(temp) / "gradient_optimization.py"
+            shutil.copy2(ROOT / optimizer.name, optimizer)
+            run = subprocess.run(
+                [sys.executable, "-I", "-S", "-c",
+                 "from runpy import run_path; import sys; "
+                 "solve = run_path(sys.argv[1])['minimize_gradient']; "
+                 "result = solve(lambda x: (x[0] ** 2, [2 * x[0]]), [1], step_size=0.5); "
+                 "assert result['converged'] and result['coordinates'] == [0.0]",
+                 str(optimizer)],
+                capture_output=True, text=True, cwd=temp,
+            )
+            self.assertEqual(run.returncode, 0, run.stderr)
 
 
 def test_generic_metrics_are_the_canonical_definitions():

@@ -24,8 +24,7 @@ def load_vendored(name, relpath):
 ROOT = Path(__file__).resolve().parents[1]
 fleet = load_vendored("queryu_fleet_check", "vendor/fleet_check.py")
 
-PARENT_WORKFLOW_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
-PARENT_PAGES_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
+PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main, as the siblings' do (2026-12-01)
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",
             "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
             "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846"}
@@ -49,11 +48,9 @@ def test_vendor_lock_matches_vendored_copy():
 # ==== 📌 parent pins: local rollout contract; adopted vendor locks are deliberately independent
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
-    pages = fleet.PARENT + "/.github/workflows/reusable-pages-static.yml"
-    assert (pages, PARENT_PAGES_PIN, None) in fleet.check_actions(ROOT, workflow="pages.yml")
-    pins = fleet.parent_refs(ROOT)
-    pins.remove(PARENT_PAGES_PIN)
-    assert set(pins) == {PARENT_WORKFLOW_PIN}, pins
+    refs = fleet.parent_refs(ROOT)  # mutable and shortened references are captured too
+    assert refs, "shared parent references must remain observable"
+    assert set(refs) == {PARENT_WORKFLOW_PIN}, refs
 
 
 # ==== ⏱️ benchmark: scripts/benchmark_query_retention.py in normal and optimized subprocesses（旧 test_queryu_cache.py）

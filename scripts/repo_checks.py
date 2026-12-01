@@ -62,7 +62,7 @@ SETUP_SHA = (
     "astral-sh/setup-uv",
 )
 PARENT_PREFIX = "myon-bioinformatics/myon-bioinformatics/"
-PARENT_COMPOSITE_ACTIONS = {".github/actions/compare-python-results"}
+PARENT_COMPOSITE_ACTIONS = {".github/actions/classify-changes", ".github/actions/compare-python-results"}
 
 
 class HashCheckError(RuntimeError):

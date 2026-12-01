@@ -794,7 +794,7 @@
       "import_sites": 1
     },
     "pytest": {
-      "attribute_uses": 1364,
+      "attribute_uses": 1365,
       "attributes": {
         "ExitCode.OK": 3,
         "ExitCode.TESTS_FAILED": 3,
@@ -803,7 +803,7 @@
         "UsageError": 11,
         "approx": 402,
         "fail": 33,
-        "fixture": 52,
+        "fixture": 53,
         "hookimpl": 3,
         "importorskip": 13,
         "mark.parametrize": 302,
@@ -852,11 +852,11 @@
           "import_sites": 10
         },
         "dragowing": {
-          "attribute_uses": 73,
+          "attribute_uses": 74,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
-            "fixture": 6,
+            "fixture": 7,
             "importorskip": 1,
             "mark.parametrize": 23,
             "mark.skipif": 1,
@@ -963,11 +963,6 @@
       "declared": [
         {
           "file": "blueprobe/pyproject.toml",
-          "kind": "group:dev",
-          "name": "pytest"
-        },
-        {
-          "file": "blueprobe/pyproject.toml",
           "kind": "group:observation-test",
           "name": "pytest"
         },
@@ -994,11 +989,6 @@
         {
           "file": "queryu/pyproject.toml",
           "kind": "group:cache-test",
-          "name": "pytest"
-        },
-        {
-          "file": "queryu/pyproject.toml",
-          "kind": "group:dev",
           "name": "pytest"
         },
         {
@@ -1459,6 +1449,7 @@
     {
       "attributes": {
         "approx": 1,
+        "fixture": 1,
         "mark.parametrize": 1,
         "raises": 6
       },

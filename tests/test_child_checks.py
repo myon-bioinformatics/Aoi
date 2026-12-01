@@ -17,7 +17,7 @@ import child_checks  # noqa: E402
 PIN = "main"
 PIN_CHILDREN = {
     "blueprobe": PIN,
-    "queryu": "27dedd9651efc816fa88d8922adb5f242725df69",
+    "queryu": PIN,
     "sakanalytics": PIN,
     "pythdragoras": PIN,
     "nagoyaction": "main",  # 🔁 synced to NagoyAction main, whose parent refs follow main

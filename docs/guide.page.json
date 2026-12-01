@@ -23,6 +23,26 @@
           "blocks": [
             {
               "type": "section",
+              "title": "📥 取得",
+              "blocks": [
+                {
+                  "type": "output",
+                  "text": "git clone https://github.com/myon-bioinformatics/DRAgoWing.git\ncd DRAgoWing"
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "title": "▶️ 実行",
+              "blocks": [
+                {
+                  "type": "output",
+                  "text": "python -S dragowing.py --help"
+                }
+              ]
+            },
+            {
+              "type": "section",
               "title": "🧭 ブラウザで開く",
               "blocks": [
                 {

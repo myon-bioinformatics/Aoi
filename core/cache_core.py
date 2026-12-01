@@ -108,11 +108,7 @@ class Cache:
         if type(content) is not bytes:
             raise TypeError("binary content must be bytes")
         if (not isinstance(media_type, str) or
-                re.fullmatch(r"[A-Za-z0-9!#    def put(self, key: str, url: str, group: str, status: int, content: bytes, headers) -> dict:
-        digest = hashlib.sha256(content).hexdigest()
-        file = f"blobs/{digest}.html.gz"^_.+-]+/[A-Za-z0-9!#    def put(self, key: str, url: str, group: str, status: int, content: bytes, headers) -> dict:
-        digest = hashlib.sha256(content).hexdigest()
-        file = f"blobs/{digest}.html.gz"^_.+-]+", media_type) is None):
+                re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", media_type) is None):
             raise ValueError("media_type must be a concrete MIME type without parameters")
         return self.put(key, url, group, status, content, headers, media_type=media_type)
 

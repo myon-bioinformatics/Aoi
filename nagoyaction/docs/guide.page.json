@@ -1,5 +1,5 @@
 {
-  "schema": "web-ui-page/1",
+  "schema": "pswb-page/1",
   "title": "nagoyaction 利用ガイド",
   "theme": "modern",
   "description": "研究のパイプラインを TOML に 1 度書き、ローカルでも GitHub Actions でも同じコマンドで回す入口。",
@@ -19,7 +19,7 @@
       "id": "guide",
       "tabs": [
         {
-          "label": "🚀 使い方",
+          "label": "🧩 機能一覧",
           "blocks": [
             {
               "type": "section",
@@ -37,7 +37,7 @@
             },
             {
               "type": "section",
-              "title": "▶️ よく使うコマンド",
+              "title": "▶️ 実行",
               "blocks": [
                 {
                   "type": "card",

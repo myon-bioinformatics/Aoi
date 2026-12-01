@@ -18,7 +18,7 @@ initial coordinates, not de novo sequence folding or a validated force field.
 by OnTautoLogy evidence inspection), with step receipts and stop-on-failure.
 **QueRyu** is intentionally optional for offline fixed-input experiments;
 external structure acquisition/caching is a separate future step.
-[Usage and numerical/scientific limits](docs/ssis-vacuum-relaxation.md) ·
+[Usage and numerical/scientific limits](cycles/c004-vacuum/ssis-vacuum-relaxation.md) ·
 [NagoyAction vacuum pipeline](cycles/c004-vacuum/README.md).
 
 ## Running the child projects from Aoi

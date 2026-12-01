@@ -12,4 +12,4 @@ dependencies = []
 "pythdragoras" = "pythdragoras:main"
 
 [tool.setuptools]
-py-modules = ["pythdragoras"]
+py-modules = ["pythdragoras", "gradient_optimization"]

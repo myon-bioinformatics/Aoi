@@ -2,6 +2,24 @@
 
 📘 [利用ガイド / Usage guide](https://myon-bioinformatics.github.io/Aoi/) (GitHub Pages)
 
+## Experimental SSIS vacuum relaxation and 3D visualization
+
+An **opt-in** `scripts/ssis_vacuum_relax.py` adapter uses PythDRagoras's
+stdlib-only `minimize_gradient()` from the synced subtree and accepts
+an explicit SSIS checkout and existing PDB/mmCIF coordinates with a complete
+force-field JSON. Chemical forces remain in SSIS; Aoi records energy/position
+changes, and the optional `--html` output delegates to **DRAgoWing** for
+Plotly.js 3D rendering. No new dependencies or local chemistry duplicate.
+
+This is only an experimental single-point-force-based **relaxation** from known
+initial coordinates, not de novo sequence folding or a validated force field.
+**NagoyAction** owns the executable two-step TOML pipeline (relaxation followed
+by OnTautoLogy evidence inspection), with step receipts and stop-on-failure.
+**QueRyu** is intentionally optional for offline fixed-input experiments;
+external structure acquisition/caching is a separate future step.
+[Usage and numerical/scientific limits](cycles/c004-vacuum/ssis-vacuum-relaxation.md) ·
+[NagoyAction vacuum pipeline](cycles/c004-vacuum/README.md).
+
 ## Running the child projects from Aoi
 
 Each child's file named after the project (`blueprobe/blueprobe.py`, `queryu/queryu.py`, …) is a generic single file and does not look for its siblings. `aoi.py` runs it from any working directory and passes `AOI_ROOT`, the cycle name, and only the sibling directories that child imports. Those directories are appended after the caller's `PYTHONPATH`, so an externally supplied BlueProbe stays ahead of Aoi's. Aoi's root is not placed on `PYTHONPATH`.

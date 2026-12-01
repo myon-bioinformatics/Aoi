@@ -1,0 +1,43 @@
+name = "ssis-vacuum-proof-of-concept"
+root = "../.."
+
+# The calculation and evidence checks are offline. The sibling SSIS and
+# OnTautoLogy checkouts are explicit, never fetched by this pipeline.
+[requires]
+python = "3.12"
+
+[vars]
+ssis_root = "../SciSeqInfSuites"
+onto_root = "../OnTautoLogy"
+structure = "cycles/c004-vacuum/fixtures/two-points.pdb"
+parameters = "cycles/c004-vacuum/fixtures/two-points-forcefield.json"
+model = "1"
+max_steps = "250"
+step_size = "0.005"
+gradient_tolerance = "1e-5"
+frame_stride = "10"
+report = "cycles/c004-vacuum/relaxation.json"
+html = "cycles/c004-vacuum/relaxation.html"
+evidence = "cycles/c004-vacuum/evidence.json"
+
+[[step]]
+name = "relax"
+run = [
+  "python", "-S", "scripts/ssis_vacuum_relax.py",
+  "--ssis-root", "{ssis_root}", "--structure", "{structure}",
+  "--format", "pdb", "--parameters", "{parameters}",
+  "--model", "{model}", "--max-steps", "{max_steps}",
+  "--step-size", "{step_size}", "--gradient-tolerance", "{gradient_tolerance}",
+  "--frame-stride", "{frame_stride}", "--output", "{report}", "--html", "{html}",
+]
+network = false
+outputs = ["cycles/c004-vacuum/relaxation.json", "cycles/c004-vacuum/relaxation.html"]
+
+[[step]]
+name = "evidence"
+run = [
+  "python", "-S", "scripts/ssis_vacuum_evidence.py",
+  "--onto-root", "{onto_root}", "--input", "{report}", "--output", "{evidence}",
+]
+network = false
+outputs = ["cycles/c004-vacuum/evidence.json"]

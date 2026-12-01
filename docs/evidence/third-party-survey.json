@@ -794,23 +794,23 @@
       "import_sites": 1
     },
     "pytest": {
-      "attribute_uses": 1365,
+      "attribute_uses": 1383,
       "attributes": {
         "ExitCode.OK": 3,
         "ExitCode.TESTS_FAILED": 3,
         "Module": 1,
         "StashKey": 2,
         "UsageError": 11,
-        "approx": 402,
+        "approx": 411,
         "fail": 33,
         "fixture": 53,
         "hookimpl": 3,
         "importorskip": 13,
-        "mark.parametrize": 302,
+        "mark.parametrize": 304,
         "mark.skipif": 9,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 511,
+        "raises": 518,
         "skip": 12,
         "warns": 3,
         "xfail": 1
@@ -944,20 +944,20 @@
           "import_sites": 1
         },
         "tests": {
-          "attribute_uses": 393,
+          "attribute_uses": 411,
           "attributes": {
-            "approx": 104,
+            "approx": 113,
             "fail": 8,
             "fixture": 16,
             "importorskip": 1,
-            "mark.parametrize": 102,
+            "mark.parametrize": 104,
             "mark.skipif": 3,
-            "raises": 154,
+            "raises": 161,
             "skip": 5
           },
           "dynamic_import_sites": 0,
-          "files": 22,
-          "import_sites": 24
+          "files": 23,
+          "import_sites": 25
         }
       },
       "declared": [
@@ -999,8 +999,8 @@
       ],
       "distinct_attributes": 18,
       "dynamic_import_sites": 1,
-      "files": 95,
-      "import_sites": 98
+      "files": 96,
+      "import_sites": 99
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -3075,6 +3075,18 @@
       },
       "dynamic_lines": [],
       "file": "tests/test_epsilon_generality.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "tests"
+    },
+    {
+      "attributes": {
+        "approx": 9,
+        "mark.parametrize": 2,
+        "raises": 7
+      },
+      "dynamic_lines": [],
+      "file": "tests/test_food_nutrition_graph.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "tests"

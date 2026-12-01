@@ -23,6 +23,7 @@ class Atom:
 
 
 def harmonic_ssis(structure, parameters, *, model=None):
+    model = model if model is not None else structure["atoms"][0].model
     atoms = [a for a in structure["atoms"] if a.model == model]
     x = atoms[0].x / 10  # coordinates are in Angstrom; equilibrium is 0.3 nm
     extension = x - 0.3

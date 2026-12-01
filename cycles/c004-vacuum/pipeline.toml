@@ -7,7 +7,7 @@ root = "../.."
 python = "3.12"
 
 [vars]
-ssis_root = "../search_seq_including_spaces"
+ssis_root = "../SciSeqInfSuites"
 onto_root = "../OnTautoLogy"
 structure = "cycles/c004-vacuum/fixtures/two-points.pdb"
 parameters = "cycles/c004-vacuum/fixtures/two-points-forcefield.json"

@@ -13,16 +13,15 @@ This adapter joins the **already separate** responsibilities:
 This is a **geometry-relaxation proof of concept**, not de novo sequence folding,
 molecular dynamics, quantum chemistry or a validated protein force field.
 
-## Run with the existing SSIS PR checkout
+## Run with SciSeqInfSuites
 
 ~~~sh
 # Example directory layout: both clones share the same parent.
 git clone https://github.com/myon-bioinformatics/Aoi.git
-git clone https://github.com/myon-bioinformatics/search_seq_including_spaces.git
-git -C search_seq_including_spaces checkout rename/sciseqinfsuites
+git clone --branch main https://github.com/myon-bioinformatics/SciSeqInfSuites.git
 cd Aoi
 python -S scripts/ssis_vacuum_relax.py \
-  --ssis-root ../search_seq_including_spaces \
+  --ssis-root ../SciSeqInfSuites \
   --structure ../molecule.pdb --format pdb \
   --parameters ../forcefield.json \
   --model 1 --max-steps 100 --step-size 0.005 \

@@ -1,7 +1,7 @@
 """Optional bridge: SSIS vacuum energies -> PythDRagoras optimizer -> DRAgoWing-ready frames.
 
 SSIS checkout is an explicit input, never an Aoi runtime dependency.
-Run: python -S scripts/ssis_vacuum_relax.py --ssis-root ../search_seq_including_spaces
+Run: python -S scripts/ssis_vacuum_relax.py --ssis-root ../SciSeqInfSuites
      --structure molecule.pdb --format pdb --parameters forcefield.json
 """
 import argparse

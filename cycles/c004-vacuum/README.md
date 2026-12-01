@@ -5,19 +5,18 @@ of adding a second runner to Aoi. The pipeline invokes a chemistry-specific
 SSIS evaluator via Aoi's thin adapter, then the OnTautoLogy validator
 using a separate, explicitly selected checkout.
 
-Requirements: Python >=3.12, this Aoi PR, sibling SSIS PR #127 and
-OnTautoLogy PR #95 checkouts. **No package installation, network fetch
+Requirements: Python >=3.12 and local checkouts of Aoi, SciSeqInfSuites
+and OnTautoLogy that contain the C004 implementation. **No package installation, network fetch
 or new runtime dependency is performed by this experiment.**
 
 ## Reproduce
 
-Run from the Aoi repository root. Clone or checkout the SSIS and
-OnTautoLogy sibling repositories beforehand:
+Run from the Aoi repository root. If the sibling checkouts are not already
+available, clone their main branches before starting the offline experiment:
 
 ~~~sh
-# Local branch names in the collaborating repositories
-git -C ../search_seq_including_spaces checkout rename/sciseqinfsuites
-git -C ../OnTautoLogy checkout feat/ssis-vacuum-evidence
+git clone --branch main https://github.com/myon-bioinformatics/SciSeqInfSuites.git ../SciSeqInfSuites
+git clone --branch main https://github.com/myon-bioinformatics/OnTautoLogy.git ../OnTautoLogy
 
 python -S nagoyaction/nagoyaction.py show cycles/c004-vacuum/pipeline.toml
 python -S nagoyaction/nagoyaction.py doctor cycles/c004-vacuum/pipeline.toml

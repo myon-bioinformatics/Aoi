@@ -51,6 +51,7 @@ This repository was split out from the [Aoi](https://github.com/myon-bioinformat
 | 🧮 `metrics` / `classification_metrics` | TP / FP / FN / TN diagnostics (the same definition as `core/propositions.py`; a test keeps them identical) |
 | 🎲 `binom_tail`, `run_tail`, `markov_run_tail` | How unusual a count or a run is |
 | ✂️ `apply_exclusions(rows, exclude, key="season")` | Exclusions need a reason; returns what was removed and why (plain rows or a polars frame) |
+| 📉 `minimize_gradient(objective, initial)` | Bounded gradient minimization and an accepted-step trace; standard library only |
 | 🧱 `littlebit` / `reconstruct` | LittleBit: low rank × sign binarization × scales by alternating least squares |
 | 📏 `overlap_bounds`, 🔝 `mcc_upper`, 🔢 `to_bits` / `or_counts` | Approximate row overlaps with a Cauchy–Schwarz error width, an MCC upper bound for count intervals, popcount counting |
 
@@ -60,6 +61,17 @@ echo '[[1,0,1],[0,1,1],[1,1,0]]' | python pythdragoras.py littlebit --rank 2
 uv tool install . && pythdragoras 16 0 56 72
 # Or: uv tool install git+https://github.com/myon-bioinformatics/PythDRagoras.git
 ```
+
+For numerical minimization, supply a callable that returns a scalar objective value and its analytic gradient. The optimizer accepts an initial coordinate vector and returns a status, final coordinates, and the accepted-step trace. A plateau or a stalled line search is not convergence.
+
+```python
+from pythdragoras import minimize_gradient
+
+result = minimize_gradient(lambda x: ((x[0] - 2)**2, (2 * (x[0] - 2),)), [0], step_size=0.5)
+assert result['converged'] and result['coordinates'] == [2.0]
+```
+
+The result retains the existing `aoi-gradient-minimization/1` wire format.
 
 The LittleBit here is pure Python (one-sided Jacobi SVD) for matrices up to a few hundred rows and columns. `core/littlebit_prune.py` is the numpy version used inside the analysis; tests check that both give the same approximation. Errors exit 2 (`pythdragoras -1 0 0 0`: counts must be nonnegative integers).
 

@@ -1,0 +1,418 @@
+{
+  "chicken_100g": {
+    "target": {
+      "id": "mext:11288",
+      "code": "11288",
+      "name": "＜鳥肉類＞　にわとり　［若どり・主品目］　むね　皮なし　焼き",
+      "group_code": "11",
+      "group_name": "肉類",
+      "amount_g": 100.0,
+      "nutrients": {
+        "ENERC_KCAL": 177.0,
+        "PROT-": 38.8,
+        "FAT-": 3.3,
+        "CHOCDF-": 0.1,
+        "FIB-": 0.0,
+        "NACL_EQ": 0.2
+      },
+      "flags": []
+    },
+    "results": [
+      {
+        "id": "mext:10056",
+        "code": "10056",
+        "name": "＜魚類＞　（いわし類）　しらす干し　半乾燥品",
+        "group_code": "10",
+        "group_name": "魚介類",
+        "amount_g": 100.0,
+        "nutrients": {
+          "ENERC_KCAL": 187.0,
+          "PROT-": 40.5,
+          "FAT-": 3.5,
+          "CHOCDF-": 0.5,
+          "FIB-": 0.0,
+          "NACL_EQ": 6.6
+        },
+        "flags": [],
+        "rank": 1,
+        "distance": 0.09944345126754213,
+        "delta": {
+          "ENERC_KCAL": 10.0,
+          "PROT-": 1.7,
+          "FAT-": 0.2,
+          "CHOCDF-": 0.4,
+          "FIB-": 0.0,
+          "NACL_EQ": 6.4
+        }
+      },
+      {
+        "id": "mext:10090",
+        "code": "10090",
+        "name": "＜魚類＞　（かつお類）　加工品　なまり節",
+        "group_code": "10",
+        "group_name": "魚介類",
+        "amount_g": 100.0,
+        "nutrients": {
+          "ENERC_KCAL": 162.0,
+          "PROT-": 38.0,
+          "FAT-": 1.1,
+          "CHOCDF-": 0.5,
+          "FIB-": 0.0,
+          "NACL_EQ": 0.2
+        },
+        "flags": [],
+        "rank": 2,
+        "distance": 0.13924438947404663,
+        "delta": {
+          "ENERC_KCAL": -15.0,
+          "PROT-": -0.8,
+          "FAT-": -2.2,
+          "CHOCDF-": 0.4,
+          "FIB-": 0.0,
+          "NACL_EQ": 0.0
+        }
+      },
+      {
+        "id": "mext:11298",
+        "code": "11298",
+        "name": "＜鳥肉類＞　にわとり　［若どり・副品目］　ささみ　ソテー",
+        "group_code": "11",
+        "group_name": "肉類",
+        "amount_g": 100.0,
+        "nutrients": {
+          "ENERC_KCAL": 186.0,
+          "PROT-": 36.1,
+          "FAT-": 5.4,
+          "CHOCDF-": 0.1,
+          "FIB-": 0.0,
+          "NACL_EQ": 0.2
+        },
+        "flags": [],
+        "rank": 3,
+        "distance": 0.1768473918382738,
+        "delta": {
+          "ENERC_KCAL": 9.0,
+          "PROT-": -2.7,
+          "FAT-": 2.1,
+          "CHOCDF-": 0.0,
+          "FIB-": 0.0,
+          "NACL_EQ": 0.0
+        }
+      }
+    ],
+    "excluded_count": 1,
+    "filtered_count": 0,
+    "eligible_count": 2536,
+    "method": {
+      "id": "pfc-weighted-rms/1",
+      "mode": "100g",
+      "nutrient_order": [
+        "ENERC_KCAL",
+        "PROT-",
+        "FAT-",
+        "CHOCDF-"
+      ],
+      "weights": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "scales": [
+        100.0,
+        10.0,
+        10.0,
+        25.0
+      ],
+      "trace_policy": "midpoint",
+      "source_sha256": "0d5a77077dd6cd91cbc2e6e317b8b218a38728c409eed452f1c10635a0d3099c",
+      "k": 3,
+      "target_grams": 100.0,
+      "group": null
+    }
+  },
+  "rice_equal_calories": {
+    "target": {
+      "id": "mext:01088",
+      "code": "01088",
+      "name": "こめ　［水稲めし］　精白米　うるち米",
+      "group_code": "01",
+      "group_name": "穀類",
+      "amount_g": 150.0,
+      "nutrients": {
+        "ENERC_KCAL": 234.0,
+        "PROT-": 3.75,
+        "FAT-": 0.45,
+        "CHOCDF-": 55.65,
+        "FIB-": 2.25,
+        "NACL_EQ": 0.0
+      },
+      "flags": []
+    },
+    "results": [
+      {
+        "id": "mext:15039",
+        "code": "15039",
+        "name": "＜和生菓子・和半生菓子類＞　ようかん　水ようかん",
+        "group_code": "15",
+        "group_name": "菓子類",
+        "amount_g": 139.28571428571428,
+        "nutrients": {
+          "ENERC_KCAL": 234.0,
+          "PROT-": 3.621428571,
+          "FAT-": 0.278571429,
+          "CHOCDF-": 55.575,
+          "FIB-": 3.064285714,
+          "NACL_EQ": 0.139285714
+        },
+        "flags": [
+          "PROT-: source estimate: (2.6)",
+          "FAT-: source estimate: (0.2)",
+          "CHOCDF-: source estimate: (39.9)"
+        ],
+        "rank": 1,
+        "distance": 0.005338652434827644,
+        "delta": {
+          "ENERC_KCAL": 0.0,
+          "PROT-": -0.128571429,
+          "FAT-": -0.171428571,
+          "CHOCDF-": -0.075,
+          "FIB-": 0.814285714,
+          "NACL_EQ": 0.139285714
+        }
+      },
+      {
+        "id": "mext:15153",
+        "code": "15153",
+        "name": "＜和生菓子・和半生菓子類＞　桜もち　関西風　つぶしあん入り",
+        "group_code": "15",
+        "group_name": "菓子類",
+        "amount_g": 118.78172588832487,
+        "nutrients": {
+          "ENERC_KCAL": 234.0,
+          "PROT-": 3.563451777,
+          "FAT-": 0.356345178,
+          "CHOCDF-": 55.233502538,
+          "FIB-": 1.544162437,
+          "NACL_EQ": 0.118781726
+        },
+        "flags": [
+          "PROT-: source estimate: (3.0)",
+          "FAT-: source estimate: (0.3)",
+          "CHOCDF-: source estimate: (46.5)"
+        ],
+        "rank": 2,
+        "distance": 0.006589455685834637,
+        "delta": {
+          "ENERC_KCAL": 0.0,
+          "PROT-": -0.186548223,
+          "FAT-": -0.093654822,
+          "CHOCDF-": -0.416497462,
+          "FIB-": -0.705837563,
+          "NACL_EQ": 0.118781726
+        }
+      },
+      {
+        "id": "mext:01110",
+        "code": "01110",
+        "name": "こめ　［うるち米製品］　アルファ化米　一般用",
+        "group_code": "01",
+        "group_name": "穀類",
+        "amount_g": 65.36312849162012,
+        "nutrients": {
+          "ENERC_KCAL": 234.0,
+          "PROT-": 3.921787709,
+          "FAT-": 0.653631285,
+          "CHOCDF-": 55.427932961,
+          "FIB-": 0.784357542,
+          "NACL_EQ": 0.0
+        },
+        "flags": [],
+        "rank": 3,
+        "distance": 0.006929006311567198,
+        "delta": {
+          "ENERC_KCAL": 0.0,
+          "PROT-": 0.171787709,
+          "FAT-": 0.203631285,
+          "CHOCDF-": -0.222067039,
+          "FIB-": -1.465642458,
+          "NACL_EQ": 0.0
+        }
+      }
+    ],
+    "excluded_count": 12,
+    "filtered_count": 0,
+    "eligible_count": 2525,
+    "method": {
+      "id": "pfc-weighted-rms/1",
+      "mode": "100kcal",
+      "nutrient_order": [
+        "ENERC_KCAL",
+        "PROT-",
+        "FAT-",
+        "CHOCDF-"
+      ],
+      "weights": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "scales": [
+        100.0,
+        10.0,
+        10.0,
+        25.0
+      ],
+      "trace_policy": "midpoint",
+      "source_sha256": "0d5a77077dd6cd91cbc2e6e317b8b218a38728c409eed452f1c10635a0d3099c",
+      "k": 3,
+      "target_grams": 150.0,
+      "group": null
+    }
+  },
+  "hamburger_prepared_foods": {
+    "target": {
+      "id": "mext:18050",
+      "code": "18050",
+      "name": "洋風料理　ハンバーグステーキ類　合いびきハンバーグ",
+      "group_code": "18",
+      "group_name": "調理済み流通食品類",
+      "amount_g": 100.0,
+      "nutrients": {
+        "ENERC_KCAL": 197.0,
+        "PROT-": 13.4,
+        "FAT-": 12.2,
+        "CHOCDF-": 10.0,
+        "FIB-": 1.1,
+        "NACL_EQ": 0.9
+      },
+      "flags": [
+        "PROT-: source estimate: (13.4)",
+        "FAT-: source estimate: (12.2)",
+        "CHOCDF-: source estimate: (10.0)"
+      ]
+    },
+    "results": [
+      {
+        "id": "mext:18051",
+        "code": "18051",
+        "name": "洋風料理　ハンバーグステーキ類　チキンハンバーグ",
+        "group_code": "18",
+        "group_name": "調理済み流通食品類",
+        "amount_g": 100.0,
+        "nutrients": {
+          "ENERC_KCAL": 171.0,
+          "PROT-": 12.6,
+          "FAT-": 10.2,
+          "CHOCDF-": 8.5,
+          "FIB-": 1.0,
+          "NACL_EQ": 1.2
+        },
+        "flags": [
+          "PROT-: source estimate: (12.6)",
+          "FAT-: source estimate: (10.2)",
+          "CHOCDF-: source estimate: (8.5)"
+        ],
+        "rank": 1,
+        "distance": 0.17146428199482247,
+        "delta": {
+          "ENERC_KCAL": -26.0,
+          "PROT-": -0.8,
+          "FAT-": -2.0,
+          "CHOCDF-": -1.5,
+          "FIB-": -0.1,
+          "NACL_EQ": 0.3
+        }
+      },
+      {
+        "id": "mext:18015",
+        "code": "18015",
+        "name": "洋風料理　素揚げ類　ミートボール",
+        "group_code": "18",
+        "group_name": "調理済み流通食品類",
+        "amount_g": 100.0,
+        "nutrients": {
+          "ENERC_KCAL": 199.0,
+          "PROT-": 10.2,
+          "FAT-": 12.5,
+          "CHOCDF-": 13.4,
+          "FIB-": 1.3,
+          "NACL_EQ": 1.2
+        },
+        "flags": [
+          "PROT-: source estimate: (10.2)",
+          "FAT-: source estimate: (12.5)",
+          "CHOCDF-: source estimate: (13.4)"
+        ],
+        "rank": 2,
+        "distance": 0.17478272225823702,
+        "delta": {
+          "ENERC_KCAL": 2.0,
+          "PROT-": -3.2,
+          "FAT-": 0.3,
+          "CHOCDF-": 3.4,
+          "FIB-": 0.2,
+          "NACL_EQ": 0.3
+        }
+      },
+      {
+        "id": "mext:18054",
+        "code": "18054",
+        "name": "和風料理　その他　とりから揚げ",
+        "group_code": "18",
+        "group_name": "調理済み流通食品類",
+        "amount_g": 100.0,
+        "nutrients": {
+          "ENERC_KCAL": 204.0,
+          "PROT-": 15.6,
+          "FAT-": 10.1,
+          "CHOCDF-": 16.1,
+          "FIB-": 1.7,
+          "NACL_EQ": 1.8
+        },
+        "flags": [],
+        "rank": 3,
+        "distance": 0.19807574308834486,
+        "delta": {
+          "ENERC_KCAL": 7.0,
+          "PROT-": 2.2,
+          "FAT-": -2.1,
+          "CHOCDF-": 6.1,
+          "FIB-": 0.6,
+          "NACL_EQ": 0.9
+        }
+      }
+    ],
+    "excluded_count": 0,
+    "filtered_count": 2483,
+    "eligible_count": 54,
+    "method": {
+      "id": "pfc-weighted-rms/1",
+      "mode": "100g",
+      "nutrient_order": [
+        "ENERC_KCAL",
+        "PROT-",
+        "FAT-",
+        "CHOCDF-"
+      ],
+      "weights": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "scales": [
+        100.0,
+        10.0,
+        10.0,
+        25.0
+      ],
+      "trace_policy": "midpoint",
+      "source_sha256": "0d5a77077dd6cd91cbc2e6e317b8b218a38728c409eed452f1c10635a0d3099c",
+      "k": 3,
+      "target_grams": 100.0,
+      "group": "18"
+    }
+  }
+}

@@ -121,6 +121,13 @@ python aoi.py nagoyaction run    cycles/c001-chunichi/pipeline.toml --dry-run  #
 | [`aoi_paths.py`](aoi_paths.py), [`aoi_npb.py`](aoi_npb.py) | Parent-owned paths and NPB settings passed to the child APIs; see [NPB commands](cycles/c001-chunichi/npb-configuration.md) |
 | [`annual_scope.py`](annual_scope.py) | NPB-specific: copies only the primary years from an annual cache and keeps history as reference |
 
+### 食品栄養ナレッジグラフ
+
+[research/food-nutrition-graph](research/food-nutrition-graph/README.md) は、文部科学省の食品成分値を使い、
+食材・調理後の食品・そう菜をカロリーとP/F/Cで比較する。保存済みの2,538食品をオフラインで検索し、
+100gまたは同じカロリーで近い候補と必要量を返す。出典・原表記を保ったONTO形式のグラフと
+Neo4j用Cypherを出力できる。Python標準ライブラリだけで動く。
+
 ## Child Repositories
 
 Each subproject lives in Aoi as a directory and is also published as a standalone repository. Changes move between the two with `git subtree` (history is shared; see [docs/child-repositories.md](docs/child-repositories.md)). Each child README links back here and to its siblings.

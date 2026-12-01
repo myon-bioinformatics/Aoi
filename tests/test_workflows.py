@@ -264,7 +264,7 @@ def test_vendor_dispatch_verifies_lock_without_recording():
     at = chr(64)
     assert f"actions/checkout{at}3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in job
     assert "actions/setup-python" not in job
-    assert f"astral-sh/setup-uv{at}68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3" in job
+    assert f"astral-sh/setup-uv{at}1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0" in job
     assert 'python-version: "3.15"' in job
     assert "activate-environment: true" in job
     assert "git ls-remote" in job

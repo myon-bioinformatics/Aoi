@@ -67,6 +67,23 @@ result = knowledgegraph.numeric_search(
 )
 ```
 
+## 📦 汎用バイト列の取得・格納（PDB/mmCIFなど）
+
+**QueRyuが取得・原本保存・SHA-256照合・取得履歴を担当**します。
+新しい `PoliteFetcher.get_bytes()` と `Cache.put_bytes()` は、既存の
+キャッシュ優先・条件付きGET・オフライン復元を再利用し、UTF-8への
+暗黙変換を行いません。
+
+```sh
+python -S queryu.py blob https://files.rcsb.org/download/1CRN.cif --key pdb:1CRN:cif --group rcsb --cache .cache/queryu --out input.cif --media-type chemical/x-cif
+```
+
+分子構造の解析はSSIS、実験実行はNagoyActionに委譲します。
+**CCCC（CaChereCyCle）は任意の公開用資産ストア**であり、
+HTTPの取得・来歴管理を置き換えません。公開可能な小さな資産だけを
+明示的に移すため、QueRyuからCCCCへの実行時依存は増やしていません。
+[バイナリ取得・保存契約とテスト](docs/binary-acquisition.md)。
+
 ## Overview
 
 Handles fetching and building observation datasets. It keeps the load on sources low and always records when, from where, and with which code each page was fetched.

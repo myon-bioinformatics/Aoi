@@ -1,4 +1,4 @@
-"""Optional bridge: SSIS vacuum energies -> Aoi optimizer -> DRAgoWing-ready frames.
+"""Optional bridge: SSIS vacuum energies -> PythDRagoras optimizer -> DRAgoWing-ready frames.
 
 SSIS checkout is an explicit input, never an Aoi runtime dependency.
 Run: python -S scripts/ssis_vacuum_relax.py --ssis-root ../search_seq_including_spaces
@@ -6,16 +6,27 @@ Run: python -S scripts/ssis_vacuum_relax.py --ssis-root ../search_seq_including_
 """
 import argparse
 from dataclasses import replace
+from functools import lru_cache
 import json
 import math
 from pathlib import Path
+import runpy
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from aoi_optimization import minimize_gradient
+
+@lru_cache(maxsize=1)
+def _optimizer():
+    """Load the standalone PythDRagoras from Aoi's verified subtree.
+
+    The absolute source avoids confusing Aoi's namespace with an installed
+    pythdragoras package and works for the offline python -S entry point.
+    """
+    source = ROOT / "pythdragoras" / "gradient_optimization.py"
+    return runpy.run_path(str(source))["minimize_gradient"]
 
 
 def relax_structure(structure, params, evaluate, *, model=None, max_steps=100,
@@ -51,8 +62,8 @@ def relax_structure(structure, params, evaluate, *, model=None, max_steps=100,
             raise ValueError("SSIS force vectors do not match selected coordinates")
         return report["energy_kj_mol"]["total"], [-component for row in force for component in row]
 
-    result = minimize_gradient(objective, initial_positions, max_steps=max_steps,
-                               step_size=step_size, gradient_tolerance=gradient_tolerance)
+    result = _optimizer()(objective, initial_positions, max_steps=max_steps,
+                          step_size=step_size, gradient_tolerance=gradient_tolerance)
     final_report = evaluate(structure_at(result["coordinates"]), params, model=selected_model)
     frames = []
     for point in result["trace"]:

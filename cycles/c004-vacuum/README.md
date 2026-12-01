@@ -45,9 +45,9 @@ disables NagoyAction steps declared network=true (none here).
   verification, with an appropriate PDB/mmCIF bytes contract. Its current
   HTML snapshot schema must not be passed off as a molecule parser.
 - **SSIS** provides the force field energy/force; no chemistry logic resides in Aoi.
-- **PythDRagoras** is the intended long-term owner of the generic
-  `aoi_optimization.py` numerical minimizer; the temporary implementation
-  is Aoi-root-local until that migration has its own verified tests.
+- **PythDRagoras** owns `minimize_gradient()`. The Aoi adapter uses the
+  existing PythDRagoras subtree; there is no separate implementation,
+  package installation or runtime checkout.
 - **NagoyAction** executes the TOML sequence, stops on a failing step and
   records its own JSONL receipt.
 - **OnTautoLogy** checks the saved model and source/parameter evidence.

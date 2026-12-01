@@ -4,9 +4,8 @@
 
 ## Experimental SSIS vacuum relaxation and 3D visualization
 
-The generic stdlib-only `aoi_optimization.py` minimizes any differentiable
-objective supplied as an energy and gradient, using safeguarded Armijo
-backtracking. An **opt-in** `scripts/ssis_vacuum_relax.py` adapter accepts
+An **opt-in** `scripts/ssis_vacuum_relax.py` adapter uses PythDRagoras's
+stdlib-only `minimize_gradient()` from the synced subtree and accepts
 an explicit SSIS checkout and existing PDB/mmCIF coordinates with a complete
 force-field JSON. Chemical forces remain in SSIS; Aoi records energy/position
 changes, and the optional `--html` output delegates to **DRAgoWing** for

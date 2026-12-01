@@ -1,8 +1,7 @@
 """Numerical independent oracles; neither chemistry nor external packages."""
-import math
 import unittest
 
-from aoi_optimization import minimize_gradient
+from gradient_optimization import minimize_gradient
 
 
 class GradientMinimizationTests(unittest.TestCase):
@@ -63,6 +62,16 @@ class GradientMinimizationTests(unittest.TestCase):
         for case in cases:
             with self.subTest(case=case), self.assertRaises(ValueError):
                 case()
+
+    def test_versioned_result_and_stalled_search(self):
+        point = minimize_gradient(lambda x: (1, [1]), [0], max_backtracks=3)
+        self.assertEqual(point['schema'], 'aoi-gradient-minimization/1')
+        self.assertEqual(point['method'], 'normalized-steepest-descent-armijo')
+        self.assertEqual(point['status'], 'line-search-stalled')
+        self.assertFalse(point['converged'])
+        self.assertEqual(point['accepted_steps'], 0)
+        self.assertEqual(point['coordinates'], [0.0])
+        self.assertEqual(len(point['trace']), 1)
 
     def test_determinism_and_stationary_point(self):
         f = lambda x: (sum(v*v for v in x), [2*v for v in x])

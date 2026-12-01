@@ -5,7 +5,8 @@ This adapter joins the **already separate** responsibilities:
 | Component | Responsibility |
 |---|---|
 | SSIS / SciSeqInfSuites | PDB/mmCIF, explicit charges and force field, vacuum energy and analytic forces |
-| Aoi `aoi_optimization.py` | General numerical gradient descent, backtracking, trace and convergence criteria |
+| PythDRagoras `minimize_gradient()` | General numerical gradient descent, backtracking, trace and convergence criteria (from the synced subtree) |
+| Aoi | Optional adapter and trajectory/evidence assembly |
 | OnTautoLogy | Separate interpretation/provenance review; not a force-field solver |
 | DRAgoWing `graph_figure` | Actual 3D Plotly.js output (no new Python visualization dependency) |
 
@@ -64,8 +65,8 @@ for atomic coordinates or force-field parameters.
 ## Testing
 
 ~~~sh
-python -S -m unittest tests.test_optimization
-uv run --locked pytest tests/test_optimization.py tests/test_ssis_vacuum_relax.py -q
+PYTHONPATH=pythdragoras python -S -m unittest discover -s pythdragoras/tests -p test_optimization.py
+uv run --locked pytest pythdragoras/tests/test_optimization.py tests/test_ssis_vacuum_relax.py tests/test_ssis_vacuum_pipeline.py -q
 ~~~
 
 Tests verify an analytic quadratic, finite-difference-compatible

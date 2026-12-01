@@ -1,6 +1,5 @@
 """Mock only the SSIS evaluator, not the generic optimizer."""
 import json
-import math
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -8,9 +7,22 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ssis_vacuum_relax import relax_structure, render_html
+from scripts.ssis_vacuum_relax import _optimizer, relax_structure, render_html
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_offline_adapter_uses_the_canonical_pythdragoras_subtree():
+    result = subprocess.run(
+        [sys.executable, "-S", "-c",
+         "from scripts.ssis_vacuum_relax import _optimizer; "
+         "f = _optimizer(); "
+         "r = f(lambda x: (x[0] ** 2, [2 * x[0]]), [0]); "
+         "assert r['converged']; print(f.__code__.co_filename)"],
+        capture_output=True, text=True, cwd=ROOT, check=True,
+    )
+    assert Path(result.stdout.strip()).resolve() == ROOT / "pythdragoras" / "gradient_optimization.py"
+    assert _optimizer() is _optimizer()
 
 
 @dataclass(frozen=True)

@@ -1,13 +1,9 @@
-"""Bounded, dependency-free gradient descent with Armijo backtracking.
+"""Bounded standard-library gradient minimization with Armijo backtracking."""
 
-This module owns numerical optimization only: no chemistry, force-field
-constants, plotting, data acquisition or domain-level validity claims.
-The objective returns (energy, gradient), both in caller-defined units.
-"""
 import math
 
 
-def _scalar(value, name, *, positive=False, nonnegative=False):
+def _gradient_scalar(value, name, *, positive=False, nonnegative=False):
     if type(value) not in (float, int) or not math.isfinite(value):
         raise ValueError(f"{name} must be a finite number")
     if positive and value <= 0 or nonnegative and value < 0:
@@ -15,7 +11,7 @@ def _scalar(value, name, *, positive=False, nonnegative=False):
     return float(value)
 
 
-def _integer(value, name, lower, upper):
+def _gradient_integer(value, name, lower, upper):
     if type(value) is not int or not lower <= value <= upper:
         raise ValueError(f"{name} must be an integer in [{lower}, {upper}]")
     return value
@@ -32,18 +28,18 @@ def minimize_gradient(objective, initial, *, max_steps=100, step_size=0.01,
     trace includes accepted positions, never rejected candidates.
     A small energy change alone is classified as plateau, not convergence.
     """
-    _integer(max_steps, "max_steps", 1, 1000)
-    _integer(max_backtracks, "max_backtracks", 1, 60)
-    _scalar(step_size, "step_size", positive=True)
-    _scalar(gradient_tolerance, "gradient_tolerance", positive=True)
-    _scalar(energy_tolerance, "energy_tolerance", nonnegative=True)
-    _scalar(armijo, "armijo", positive=True)
+    _gradient_integer(max_steps, "max_steps", 1, 1000)
+    _gradient_integer(max_backtracks, "max_backtracks", 1, 60)
+    _gradient_scalar(step_size, "step_size", positive=True)
+    _gradient_scalar(gradient_tolerance, "gradient_tolerance", positive=True)
+    _gradient_scalar(energy_tolerance, "energy_tolerance", nonnegative=True)
+    _gradient_scalar(armijo, "armijo", positive=True)
     if armijo >= 1:
         raise ValueError("armijo must be less than one")
     if not callable(objective):
         raise TypeError("objective must be callable")
     try:
-        x = [_scalar(value, "initial coordinate") for value in initial]
+        x = [_gradient_scalar(value, "initial coordinate") for value in initial]
     except TypeError as error:
         raise ValueError("initial must be a sequence of finite coordinates") from error
     if not 1 <= len(x) <= 768:
@@ -51,11 +47,11 @@ def minimize_gradient(objective, initial, *, max_steps=100, step_size=0.01,
 
     def evaluate(coordinates):
         value, gradient = objective(tuple(coordinates))
-        energy = _scalar(value, "energy")
+        energy = _gradient_scalar(value, "energy")
         if isinstance(gradient, (str, bytes)):
             raise ValueError("gradient must be a numeric vector")
         try:
-            g = [_scalar(part, "gradient component") for part in gradient]
+            g = [_gradient_scalar(part, "gradient component") for part in gradient]
         except TypeError as error:
             raise ValueError("gradient must be iterable") from error
         if len(g) != len(x):
@@ -109,7 +105,7 @@ def minimize_gradient(objective, initial, *, max_steps=100, step_size=0.01,
         if max(abs(g) for g in gradient) <= gradient_tolerance:
             reason = "gradient-converged"
     return {
-        "schema": "aoi-gradient-minimization/1",
+        "schema": "aoi-gradient-minimization/1",  # Stable result format for callers.
         "status": reason,
         "converged": reason == "gradient-converged",
         "accepted_steps": len(history) - 1,

@@ -15,7 +15,7 @@
     },
     {
       "path": "scripts/shrink_module.py",
-      "sha256": "624ee0f037ffb3d1d967f1334901cbd402e8880a5a07f7c960bf882cf4c70d4f",
+      "sha256": "679ebca90863ef9de0498b399242f5d1bad4b0d534dae4a32838ce4812a6df15",
       "source": "myon-bioinformatics/Aoi",
       "consumers": [
         "myon-bioinformatics/NagoyAction"
@@ -37,7 +37,7 @@
     },
     {
       "path": "shrink/numpy_min.py",
-      "sha256": "66eae6440c534cc144b68f57cb1a9a9be6d60a09b31a5a2ea1bc9661d5b09dcb",
+      "sha256": "1d9de0841868b240509402051fac015409d4109b579b73d5f35a3cb13f14c14f",
       "source": "myon-bioinformatics/Aoi",
       "consumers": [
         "myon-bioinformatics/DRAgoWing",

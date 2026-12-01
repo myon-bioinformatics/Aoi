@@ -84,6 +84,16 @@ def relax_structure(structure, params, evaluate, *, model=None, max_steps=100,
     }
 
 
+def render_html(report):
+    """Delegate 3D plotting entirely to existing DRAgoWing."""
+    from dragowing.dragowing import figure_block, graph_figure, standalone
+    view = report["final"]["visualization"]
+    spec = graph_figure(view["nodes"], view["edges"], view["values"], dims=3,
+                        positions=view["positions"], title="Vacuum relaxed coordinates")
+    return standalone("SSIS / Aoi vacuum relaxation",
+                      figure_block(spec, "vacuum-coordinates"), plotly=True, embed=False)
+
+
 def _bounded_text(path, limit):
     with open(path, encoding="utf-8") as handle:
         text = handle.read(limit+1)
@@ -104,6 +114,7 @@ def main(argv=None):
     parser.add_argument("--gradient-tolerance", type=float, default=1e-5, help="kJ/(mol nm)")
     parser.add_argument("--frame-stride", type=int, default=10)
     parser.add_argument("--output", type=Path, help="exclusive output JSON path; default stdout")
+    parser.add_argument("--html", type=Path, help="optional DRAgoWing Plotly 3D HTML output (exclusive)")
     args = parser.parse_args(argv)
     try:
         ssis_root = args.ssis_root.resolve(strict=True)
@@ -127,11 +138,17 @@ def main(argv=None):
                                  gradient_tolerance=args.gradient_tolerance,
                                  frame_stride=args.frame_stride)
         body = json.dumps(result, ensure_ascii=False, sort_keys=True, allow_nan=False) + "\n"
+        if args.html and args.output and args.html.resolve() == args.output.resolve():
+            raise ValueError("--html and --output must use different files")
+        html_body = render_html(result) if args.html else None
         if args.output:
             with open(args.output, "x", encoding="utf-8") as handle:
                 handle.write(body)
         else:
             sys.stdout.write(body)
+        if args.html:
+            with open(args.html, "x", encoding="utf-8") as handle:
+                handle.write(html_body)
     except (ValueError, OSError, ImportError) as error:
         parser.exit(2, f"{parser.prog}: error: {error}\n")
     return 0

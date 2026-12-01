@@ -1,0 +1,18 @@
+{
+  "schema": "vacuum-forcefield/1",
+  "sites": [
+    {
+      "atom_id": "1",
+      "charge_e": 0.05,
+      "sigma_nm": 0.3,
+      "epsilon_kj_mol": 0.2
+    },
+    {
+      "atom_id": "2",
+      "charge_e": -0.05,
+      "sigma_nm": 0.3,
+      "epsilon_kj_mol": 0.2
+    }
+  ],
+  "bonds": []
+}

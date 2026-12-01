@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ssis_vacuum_relax import relax_structure
+from scripts.ssis_vacuum_relax import relax_structure, render_html
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -80,3 +80,13 @@ def test_cli_missing_checkout_fails_without_creating_output(tmp_path):
     assert proc.returncode == 2
     assert "checkout" in proc.stderr
     assert not output.exists()
+
+
+def test_3d_uses_existing_dragowing_renderer():
+    structure = {"source_sha256": "fixture", "atoms": [Atom("1", "1", 3, 0, 0)]}
+    result = relax_structure(structure, {}, harmonic_ssis)
+    html = render_html(result)
+    assert "scatter3d" in html
+    assert "vacuum-coordinates" in html
+    assert "plotly.js" in html
+    assert "<html" in html

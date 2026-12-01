@@ -19,22 +19,6 @@
       "id": "guide",
       "tabs": [
         {
-          "label": "🎞 GIF デモ",
-          "blocks": [
-            {
-              "type": "card",
-              "title": "🧪 ブラウザテスト",
-              "blocks": [
-                {
-                  "type": "image",
-                  "src": "./demos/browser.gif",
-                  "alt": "ブラウザテストを実際の Chromium で動かした様子"
-                }
-              ]
-            }
-          ]
-        },
-        {
           "label": "🧩 機能一覧",
           "blocks": [
             {
@@ -44,6 +28,20 @@
                 {
                   "type": "output",
                   "text": "git clone https://github.com/myon-bioinformatics/Aoi.git\ncd Aoi\nuv sync --locked\nuv run --locked pytest -q"
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "title": "▶️ 実行",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "🔁 研究サイクルを回します。"
+                },
+                {
+                  "type": "output",
+                  "text": "$ uv run --locked python nagoyaction/nagoyaction.py doctor cycles/c001-chunichi/pipeline.toml\n$ uv run --locked python nagoyaction/nagoyaction.py run    cycles/c001-chunichi/pipeline.toml --dry-run"
                 }
               ]
             },
@@ -176,14 +174,20 @@
                   ]
                 }
               ]
-            },
+            }
+          ]
+        },
+        {
+          "label": "🎞 GIF デモ",
+          "blocks": [
             {
-              "type": "section",
-              "title": "🔁 研究サイクルを回す",
+              "type": "card",
+              "title": "🧪 ブラウザテスト",
               "blocks": [
                 {
-                  "type": "output",
-                  "text": "$ uv run --locked python nagoyaction/nagoyaction.py doctor cycles/c001-chunichi/pipeline.toml\n$ uv run --locked python nagoyaction/nagoyaction.py run    cycles/c001-chunichi/pipeline.toml --dry-run"
+                  "type": "image",
+                  "src": "./demos/browser.gif",
+                  "alt": "ブラウザテストを実際の Chromium で動かした様子"
                 }
               ]
             }

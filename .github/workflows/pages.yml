@@ -1,6 +1,6 @@
 name: Pages
 
-# Publishes the usage guide: docs/pages/guide.page.json (a web-ui-page/1 spec, data only). The parent's reusable
+# Publishes the usage guide: docs/pages/guide.page.json (a pswb-page/1 spec, data only, under docs/pages/: docs/ itself holds only master files; its 🧩 機能一覧 reads aoi.py). The parent's reusable
 # workflow renders it with the PySaiyanWeBoo commit pinned there — no HTML, CSS or JS lives in this repository.
 # Pull requests build the page (an invalid spec fails there); only main deploys.
 on:
@@ -8,13 +8,17 @@ on:
     branches: [main]
     paths:
       - "docs/pages/guide.page.json"
+      - "aoi.py"
       - "docs/evidence/browser.gif"
       - ".github/workflows/pages.yml"
   pull_request:
     paths:
       - "docs/pages/guide.page.json"
+      - "aoi.py"
       - "docs/evidence/browser.gif"
       - ".github/workflows/pages.yml"
+  schedule:
+    - cron: "10 18 * * 1"   # 🔁 weekly: the guide follows PySaiyanWeBoo@main and the code its 🧩 機能一覧 reads
 
 permissions:
   contents: read

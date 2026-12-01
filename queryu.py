@@ -1242,19 +1242,60 @@ def _post_main(argv=None) -> int:
     return 0
 
 
+def _blob_main(argv=None):
+    """Small CLI around PoliteFetcher.get_bytes; no MIME guessing as HTML."""
+    ap = argparse.ArgumentParser(prog="queryu blob",
+                                 description="Fetch/cache original HTTPS bytes and export verified content")
+    ap.add_argument("url", help="explicit HTTPS source (PDB/mmCIF or any other binary/text resource)")
+    ap.add_argument("--key", required=True, help="stable cache key for this source")
+    ap.add_argument("--group", default="raw", help="logical acquisition group")
+    ap.add_argument("--cache", type=Path, required=True, help="QueRyu cache directory")
+    ap.add_argument("--out", type=Path, required=True, help="output path; must not exist")
+    ap.add_argument("--media-type", help="optional declared MIME; otherwise use response header")
+    ap.add_argument("--max-bytes", type=int, default=8*1024*1024)
+    ap.add_argument("--wait", type=wait_seconds, default=3.0)
+    ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--live", action="store_true", help="conditional HTTP revalidation")
+    args = ap.parse_args(argv)
+    try:
+        if args.out.exists() or args.out.is_symlink():
+            raise FileExistsError("output already exists: "+str(args.out))
+        if not args.key or not args.group:
+            raise ValueError("cache key and group must be nonempty")
+        cache = Cache(args.cache)
+        fetcher = PoliteFetcher(cache, wait=args.wait, offline=args.offline)
+        content = fetcher.get_bytes(args.key, args.url, args.group, live=args.live,
+                                    max_bytes=args.max_bytes, media_type=args.media_type)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        with args.out.open("xb") as handle:
+            handle.write(content)
+        latest = cache.latest()[args.key]
+        print(json.dumps({"schema": "queryu-blob/1", "key": args.key, "source_url": args.url,
+                          "sha256": latest["sha256"], "bytes": latest["bytes"],
+                          "media_type": latest["media_type"], "cache_manifest": str(cache.manifest),
+                          "output": str(args.out), "network_requests": fetcher.requests},
+                         sort_keys=True, ensure_ascii=False))
+    except (ValueError, OfflineMiss, HTTPStatusError, CacheIntegrityError,
+            OSError, urllib.error.URLError) as error:
+        print(f"queryu blob: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
 # ──── tools: python queryu.py <tool> … / queryu.<tool>.…(…) ──────────────────────────────
 share = SimpleNamespace(query=_share_query, export_bundle=export_bundle, import_bundle=import_bundle, iter_snapshots=iter_snapshots, aiter_snapshots=aiter_snapshots, fetch_many=fetch_many, verify_cache=verify_cache, main=_share_main)
 emoji = SimpleNamespace(identity=emoji_identity, npm_tarball=npm_tarball, emoji_records=emoji_records, name_for=name_for, load_names=load_names, accumulate=accumulate, main=_emoji_main)
 post = SimpleNamespace(process=_post_process, pattern_for_html=pattern_for_html, sort_text=sort_text, filter_text=filter_text, sort_table=sort_table, filter_table=filter_table, parse_filter=parse_filter, main=_post_main)
+blob = SimpleNamespace(fetch=PoliteFetcher.get_bytes, main=_blob_main)
 
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # share / emoji / post
+    if isinstance(tool, SimpleNamespace):  # share / emoji / post / blob
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="📥 取得元からページを集め、観測データセットを作る",
-                                 epilog="🧰 tools: 🗃️ share · 😀 emoji · 🧹 post（python queryu.py <tool> --help）")
+                                 epilog="🧰 tools: 🗃️ share · 📦 blob · 😀 emoji · 🧹 post（python queryu.py <tool> --help）")
     ap.add_argument("--source", required=True, help="取得元の名前。html_source は BlueProbe 組み込み、ほかは <name>.py のモジュール")
     ap.add_argument("--years", required=True, help="例: 2012-2025")
     ap.add_argument("--cache", type=Path, default=None,

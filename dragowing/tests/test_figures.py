@@ -35,32 +35,21 @@ ROOT = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
 RESULTS = aoi_paths.default_cycle_outputs(ROOT)
 # 並び順は呼び出し側（Aoi）の設定。ここではテスト用に同じ並びを渡す
 TEAM_ORDER = ("d", "g", "s", "db", "t", "c", "h", "f", "b", "e", "l", "m")
-_MODULE_PARENT = None
 
 
-def _dragowing_module_run(sibling_env, extra_env=None):
-    """cwd and env so `python -m dragowing` loads this tree.
-
-    Inside Aoi, ROOT/dragowing is this directory, so cwd stays ROOT.
-    Standalone, cwd is the parent of a directory named dragowing (the checkout
-    when it has that name, otherwise a symlink to this repo).
-    """
+@pytest.fixture(scope="module")
+def module_cwd():
+    """Parent from which `python -m dragowing` runs this checkout."""
     pkg = Path(__file__).resolve().parents[1]
-    env = dict(sibling_env)
-    if extra_env:
-        env.update(extra_env)
     if (ROOT / "dragowing").resolve() == pkg:
-        return {"cwd": ROOT, "env": env}
-    global _MODULE_PARENT
-    if pkg.name == "dragowing":
-        parent = pkg.parent
+        yield ROOT
+    elif pkg.name == "dragowing":
+        yield pkg.parent
     else:
-        if _MODULE_PARENT is None:
-            parent = Path(tempfile.mkdtemp(prefix="dragowing-mod-"))
+        with tempfile.TemporaryDirectory(prefix="dragowing-mod-") as directory:
+            parent = Path(directory)
             (parent / "dragowing").symlink_to(pkg, target_is_directory=True)
-            _MODULE_PARENT = parent
-        parent = _MODULE_PARENT
-    return {"cwd": parent, "env": env}
+            yield parent
 
 
 OPS = {
@@ -299,7 +288,7 @@ def test_counterexample_table_copies_values_context_and_question():
     assert "Plotly.newPlot" not in page
 
 
-def test_cli_writes_standalone_html_and_svg_without_chrome(tmp_path, monkeypatch, sibling_env):
+def test_cli_writes_standalone_html_and_svg_without_chrome(tmp_path, monkeypatch, sibling_env, module_cwd):
     results = tmp_path / "results"
     results.mkdir()
     dump_jsonl(
@@ -347,7 +336,7 @@ def test_cli_writes_standalone_html_and_svg_without_chrome(tmp_path, monkeypatch
     assert fetch_plotly_js()[:80] not in embedded_props
     proc = run_command(
         Command([sys.executable, "-m", "dragowing", str(results), "--out", str(tmp_path / "mod"), "--id", "P9"]),
-        **_dragowing_module_run(sibling_env),
+        cwd=module_cwd, env=sibling_env,
     )
     assert proc.returncode == 0, proc.stderr
     assert (tmp_path / "mod" / "index.html").is_file()
@@ -358,7 +347,7 @@ def test_cli_writes_standalone_html_and_svg_without_chrome(tmp_path, monkeypatch
     assert (tmp_path / "x.svg").read_text(encoding="utf-8").startswith("<svg")
     drawn = run_command(
         Command([sys.executable, "-m", "dragowing", str(results), "--out", str(tmp_path / "svg"), "--svg"]),
-        **_dragowing_module_run(sibling_env, {"CHROME": str(tmp_path / "missing-chrome"), "PATH": ""}),
+        cwd=module_cwd, env=sibling_env | {"CHROME": str(tmp_path / "missing-chrome"), "PATH": ""},
     )
     assert drawn.returncode == 0, drawn.stderr
     assert (tmp_path / "svg" / "index.html").is_file()
@@ -367,7 +356,7 @@ def test_cli_writes_standalone_html_and_svg_without_chrome(tmp_path, monkeypatch
     assert not (tmp_path / "svg" / "png").exists()
 
 
-def test_cli_refuses_a_missing_expression_file_and_a_text_column(tmp_path, sibling_env):
+def test_cli_refuses_a_missing_expression_file_and_a_text_column(tmp_path, sibling_env, module_cwd):
     results = tmp_path / "results"
     results.mkdir()
     dump_jsonl(results / "season.jsonl", [season_row()])
@@ -375,14 +364,14 @@ def test_cli_refuses_a_missing_expression_file_and_a_text_column(tmp_path, sibli
     assert main([str(results), "--out", str(tmp_path / "o"), "--id", "E25"]) == 1
     proc = run_command(
         Command([sys.executable, "-m", "dragowing", str(results), "--out", str(tmp_path / "o2"), "--id", "E25"]),
-        **_dragowing_module_run(sibling_env),
+        cwd=module_cwd, env=sibling_env,
     )
     assert proc.returncode == 1
     assert "結果が読めない" in proc.stderr
     assert "結果にない" not in proc.stderr
     proc = run_command(
         Command([sys.executable, "-m", "dragowing", str(results), "--out", str(tmp_path / "o3"), "--column", "team_name"]),
-        **_dragowing_module_run(sibling_env),
+        cwd=module_cwd, env=sibling_env,
     )
     assert proc.returncode == 1
     assert "数値ではない" in proc.stderr

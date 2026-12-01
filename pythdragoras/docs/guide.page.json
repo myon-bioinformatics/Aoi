@@ -1,5 +1,5 @@
 {
-  "schema": "web-ui-page/1",
+  "schema": "pswb-page/1",
   "title": "PythDRagoras 利用ガイド",
   "theme": "modern",
   "description": "説明を「A ならば B」の命題として書き、反例と異議を並べて検証するツール。答えを出すより、説明の足りない所を見つけるのが目的です。",
@@ -137,16 +137,6 @@
                   }
                 }
               ]
-            }
-          ]
-        },
-        {
-          "label": "🎞 GIF デモ",
-          "blocks": [
-            {
-              "type": "text",
-              "text": "🎞 まだ GIF はありません。ブラウザテストや実行の様子を GIF にしたら、ここに並びます。",
-              "muted": true
             }
           ]
         }

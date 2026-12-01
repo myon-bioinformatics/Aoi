@@ -63,7 +63,7 @@ uv tool install . && pythdragoras 16 0 56 72
 
 The LittleBit here is pure Python (one-sided Jacobi SVD) for matrices up to a few hundred rows and columns. `core/littlebit_prune.py` is the numpy version used inside the analysis; tests check that both give the same approximation. Errors exit 2 (`pythdragoras -1 0 0 0`: counts must be nonnegative integers).
 
-The season analysis and the rest of the repository need Python 3.11+ and [uv](https://docs.astral.sh/uv/); 📦 there are no runtime dependencies (`pythdragoras.py` is standard library only); 🧮 polars and numpy for `core/` and `npb/` are not in `pyproject.toml` (it is only the uv-tool project for `pythdragoras.py`: one command `pythdragoras`, no dependency groups, no `uv.lock`); pass them with `uv run --with` as below, or use Aoi's `runtime` group (ortools is not used).
+The season analysis and the rest of the repository need Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/); 📦 there are no runtime dependencies (`pythdragoras.py` is standard library only); 🧮 polars and numpy for `core/` and `npb/` are not in `pyproject.toml` (it is only the uv-tool project for `pythdragoras.py`: one command `pythdragoras`, no dependency groups, no `uv.lock`); pass them with `uv run --with` as below, or use Aoi's `runtime` group (ortools is not used).
 
 ```bash
 git clone https://github.com/myon-bioinformatics/PythDRagoras.git

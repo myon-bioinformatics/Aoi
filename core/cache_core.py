@@ -79,7 +79,9 @@ class Cache:
         return self.body_bytes(entry).decode("utf-8", errors="strict")
 
     def snapshot(self, entry: dict) -> dict:
-        """Export verified evidence, without guessing missing acquisition metadata."""
+        """Export verified HTML evidence only; bytes use body_bytes() and the receipt."""
+        if entry.get("format") == "binary":
+            raise CacheIntegrityError("binary assets have no HTML snapshot; use body_bytes")
         provenance = copy.deepcopy(entry)
         content = self.body_bytes(provenance)
         html = content.decode("utf-8", errors="strict")
@@ -96,9 +98,24 @@ class Cache:
         with self.manifest.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
-    def put(self, key: str, url: str, group: str, status: int, content: bytes, headers) -> dict:
+    def put_bytes(self, key: str, url: str, group: str, status: int,
+                  content: bytes, headers, *, media_type: str = "application/octet-stream") -> dict:
+        """Store arbitrary raw bytes in the existing verified content-addressed cache.
+
+        The *.bin.gz namespace differs from legacy *.html.gz. Never decode or
+        normalize the original payload, and keep every acquisition receipt.
+        """
+        if type(content) is not bytes:
+            raise TypeError("binary content must be bytes")
+        if (not isinstance(media_type, str) or
+                re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", media_type) is None):
+            raise ValueError("media_type must be a concrete MIME type without parameters")
+        return self.put(key, url, group, status, content, headers, media_type=media_type)
+
+    def put(self, key: str, url: str, group: str, status: int, content: bytes,
+            headers, *, media_type: str | None = None) -> dict:
         digest = hashlib.sha256(content).hexdigest()
-        file = f"blobs/{digest}.html.gz"
+        file = f"blobs/{digest}.{'bin' if media_type is not None else 'html'}.gz"
         self.root.mkdir(parents=True, exist_ok=True)
         path = self._body_path(file)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -127,6 +144,9 @@ class Cache:
             "last_modified": headers.get("last-modified"), "etag": headers.get("etag"),
             "code_version": self._version(),
         }
+        if media_type is not None:
+            entry["format"] = "binary"
+            entry["media_type"] = media_type
         self.record(entry)
         return entry
 

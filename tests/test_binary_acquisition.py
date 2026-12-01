@@ -112,7 +112,7 @@ class BinaryCacheTests(unittest.TestCase):
                 f.get_bytes("atom", SOURCE, "molecule", max_bytes=max_bytes)
         with self.assertRaises(ValueError):
             f.get_bytes("atom", SOURCE, "molecule", media_type="text/plain; charset=utf-8")
-        with self.assertRaises(ValueError):
+        with self.assertRaises(TypeError):
             self.cache.put_bytes("x", SOURCE, "molecule", 200, "unicode", {})
         self.assertFalse(self.cache.manifest.exists())
 

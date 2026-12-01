@@ -31,7 +31,7 @@ permissions:
 
 jobs:
   pages:
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-pages-static.yml@8867fe766009993abec6fae4aebdf4928621e308
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-pages-static.yml@main
     with:
       artifact_path: _site
       guide_page: docs/guide.page.json

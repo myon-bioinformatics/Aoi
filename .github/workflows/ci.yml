@@ -27,7 +27,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: classify
-        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/classify-changes@88260920e95c9f4a27f98c165a67969b0a67a810
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/classify-changes@main
         with:
           suite_paths: '{"cache":["tests/test_queryu_cache.py"],"emoji":["emoji_names.json","tests/test_queryu_emoji.py"]}'
 
@@ -306,7 +306,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@27dedd9651efc816fa88d8922adb5f242725df69
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
       expected-reports: ${{ github.event_name == 'pull_request' && '["junit-py3.15/junit.xml"]' || '["junit-py3.15/junit.xml","junit-pure-py3.15/junit.xml"]' }}
       artifact-pattern: junit-*
@@ -318,4 +318,4 @@ jobs:
     if: needs.changes.outputs.workflow_changed == 'true'
     permissions:
       contents: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@27dedd9651efc816fa88d8922adb5f242725df69
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main

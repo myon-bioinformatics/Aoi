@@ -33,6 +33,20 @@
             },
             {
               "type": "section",
+              "title": "▶️ 実行",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "🔁 研究サイクルを回します。"
+                },
+                {
+                  "type": "output",
+                  "text": "$ uv run --locked python nagoyaction/nagoyaction.py doctor cycles/c001-chunichi/pipeline.toml\n$ uv run --locked python nagoyaction/nagoyaction.py run    cycles/c001-chunichi/pipeline.toml --dry-run"
+                }
+              ]
+            },
+            {
+              "type": "section",
               "title": "🧩 子プロジェクト",
               "blocks": [
                 {
@@ -158,16 +172,6 @@
                       ]
                     }
                   ]
-                }
-              ]
-            },
-            {
-              "type": "section",
-              "title": "🔁 研究サイクルを回す",
-              "blocks": [
-                {
-                  "type": "output",
-                  "text": "$ uv run --locked python nagoyaction/nagoyaction.py doctor cycles/c001-chunichi/pipeline.toml\n$ uv run --locked python nagoyaction/nagoyaction.py run    cycles/c001-chunichi/pipeline.toml --dry-run"
                 }
               ]
             }

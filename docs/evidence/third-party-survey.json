@@ -133,6 +133,30 @@
       "files": 1,
       "import_sites": 2
     },
+    "knowledgegraph": {
+      "attribute_uses": 2,
+      "attributes": {
+        "search": 1,
+        "vector_index": 1
+      },
+      "by_tree": {
+        "queryu": {
+          "attribute_uses": 2,
+          "attributes": {
+            "search": 1,
+            "vector_index": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 2,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 1
+    },
     "mcp_toolcall_lab": {
       "attribute_uses": 2,
       "attributes": {
@@ -156,6 +180,24 @@
       "dynamic_import_sites": 0,
       "files": 1,
       "import_sites": 2
+    },
+    "neo4j": {
+      "attribute_uses": 0,
+      "attributes": {},
+      "by_tree": {
+        "queryu": {
+          "attribute_uses": 0,
+          "attributes": {},
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 0,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 1
     },
     "network": {
       "attribute_uses": 3,
@@ -2402,6 +2444,17 @@
     },
     {
       "attributes": {
+        "search": 1,
+        "vector_index": 1
+      },
+      "dynamic_lines": [],
+      "file": "queryu/ask/suggest.py",
+      "import_sites": 1,
+      "package": "knowledgegraph",
+      "tree": "queryu"
+    },
+    {
+      "attributes": {
         "ExitCode.OK": 1,
         "ExitCode.TESTS_FAILED": 1,
         "UsageError": 4,
@@ -2411,6 +2464,14 @@
       "file": "queryu/conftest.py",
       "import_sites": 1,
       "package": "pytest",
+      "tree": "queryu"
+    },
+    {
+      "attributes": {},
+      "dynamic_lines": [],
+      "file": "queryu/graph_query.py",
+      "import_sites": 1,
+      "package": "neo4j",
       "tree": "queryu"
     },
     {

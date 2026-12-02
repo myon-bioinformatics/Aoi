@@ -14,10 +14,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_reusable_files_are_isolated_and_interoperate(tmp_path):
     # 📄 束ねずに元のファイルをそのまま写す（docs/distributions.md の表と同じ一覧）
-    for rel in ('blueprobe/blueprobe.py', 'dragowing/dragowing.py', 'queryu/queryulib/cache_core.py',
+    for rel in ('blueprobe/blueprobe.py', 'dragowing/dragowing.py', 
                 'pythdragoras/core/registration_audit.py', *(f'distributions/entries/{n}.py' for n in (
                     'period_comparison', 'neighbor_comparison', 'score_math', 'sakanalytics_api', 'pythdragoras_api'))):
         shutil.copyfile(ROOT / rel, tmp_path / Path(rel).name)
+    package = tmp_path / 'queryulib'
+    package.mkdir()
+    for name in ('__init__.py', 'cache_core.py'):
+        shutil.copyfile(ROOT / 'queryu/queryulib' / name, package / name)
     code = r'''
 import sys
 sys.path.insert(0, '.')

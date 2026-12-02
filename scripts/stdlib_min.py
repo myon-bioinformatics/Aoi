@@ -1344,8 +1344,8 @@ def load_overlap() -> None:
 
 def suggest_index() -> None:
     """Production QueRyu Index uses private shipped mini; installed NumPy stays untouched."""
-    sys.path[:0] = [str(ROOT / "queryu" / "ask")]
-    from suggest import Index
+    sys.path[:0] = [str(ROOT / "queryu")]
+    from queryulib.suggest import Index
 
     docs = [
         ("P1", "得点順位が低い球団は失点順位も低いか"),
@@ -1669,8 +1669,8 @@ def trace_third_party(argv=None) -> int:
 LINALG_FEASIBILITY_SKIP = {".venv", ".git", ".test-deps", "node_modules", "__pycache__"}
 
 ENTRIES = [
-    "queryu/ask/suggest.py:Index",
-    "queryu/ask/suggest.py:suggest",
+    "queryu/queryulib/suggest.py:Index",
+    "queryu/queryulib/suggest.py:suggest",
     "pythdragoras/core/littlebit_prune.py:littlebit",
     "pythdragoras/core/littlebit_prune.py:overlap_bounds",
     "pythdragoras/core/littlebit_prune.py:search_guaranteed",
@@ -1955,10 +1955,10 @@ def _absent_child() -> int:
     proxy.__file__ = "<absent numpy>"
     proxy.__package__ = "numpy"
     sys.modules["numpy"] = proxy
-    for folder in (ROOT, ROOT / "pythdragoras", ROOT / "pythdragoras" / "core", ROOT / "queryu", ROOT / "queryu" / "ask"):
+    for folder in (ROOT, ROOT / "pythdragoras", ROOT / "pythdragoras" / "core", ROOT / "queryu"):
         sys.path.insert(0, str(folder))
     try:
-        import suggest
+        from queryulib import suggest
         suggest.Index([("P1", "得失点差がプラスなら上位半分である")], dim=4)
     except AttributeError:
         traceback.print_exc()
@@ -2106,7 +2106,7 @@ def linalg_collect(scope: str, which: str) -> dict:
     import numpy as np
     import littlebit_prune as lp
     import rule_search as rs
-    import suggest
+    from queryulib import suggest
 
     if which not in {"real", "min"}:
         raise ValueError(f"unknown arm: {which}")
@@ -2229,7 +2229,7 @@ def _prepare(which: str, allow_installed: bool) -> None:
         spec.loader.exec_module(mod)
         if not str(mod.__file__).endswith("numpy_linalg_min.py"):
             raise SystemExit(f"スタンドインではない: {mod.__file__}")
-    for folder in (ROOT, ROOT / "pythdragoras", ROOT / "pythdragoras" / "core", ROOT / "queryu", ROOT / "queryu" / "ask"):
+    for folder in (ROOT, ROOT / "pythdragoras", ROOT / "pythdragoras" / "core", ROOT / "queryu"):
         entry = str(folder)
         if entry not in sys.path:
             sys.path.insert(0, entry)

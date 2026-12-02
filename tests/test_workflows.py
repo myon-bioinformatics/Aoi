@@ -210,7 +210,7 @@ def test_subactions_resolve_one_repository_tag(tmp_path):
 
 
 def test_resolve_aoi_root_from_subproject_anchor():
-    anchor = Path(__file__).resolve().parent.parent / "queryu" / "ask" / "ask.py"
+    anchor = Path(__file__).resolve().parent.parent / "queryu" / "queryulib" / "ask.py"
     root = aoi_paths.resolve_aoi_root(anchor=anchor)
     assert (root / "cycles" / aoi_paths.DEFAULT_CYCLE).is_dir()
 

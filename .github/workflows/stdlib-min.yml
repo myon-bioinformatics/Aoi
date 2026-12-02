@@ -24,7 +24,7 @@ on:
       - queryu/queryu.py
       - scripts/check_child_heads.py
       - scripts/fetch_module.py
-      - queryu/ask/suggest.py
+      - queryu/queryulib/suggest.py
       - queryu/vendor/aoi/shrink/numpy_min.py
       - queryu/vendor.lock.json
       - queryu/tests/test_queryu_numpy_min.py
@@ -58,7 +58,7 @@ on:
       - shrink/**
       - tests/test_numpy_min.py
       - tests/test_numpy_min_startup.py
-      - queryu/ask/**
+      - queryu/queryulib/**
       - queryu/vendor/**
       - queryu/vendor.lock.json
       - queryu/tests/test_queryu_numpy_min.py

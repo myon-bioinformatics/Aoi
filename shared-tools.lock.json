@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "vendor/aoi/scripts/shrink_module.py",
-      "sha256": "679ebca90863ef9de0498b399242f5d1bad4b0d534dae4a32838ce4812a6df15",
+      "sha256": "64916c49a6204e8e56c0d89c9b552b93a0bb761b5a56489c8cf1612ff68c4f17",
       "source": "myon-bioinformatics/Aoi"
     },
     {
@@ -13,7 +13,7 @@
     },
     {
       "path": "vendor/aoi/shrink/polars_min.py",
-      "sha256": "ccb23fbfe013d22c59436acbd0c8ad27a5bb64bd30df1f5c22f0956c1d416149",
+      "sha256": "3b5214eacb88063dd4da67a40888281037ac71be6678d86530b317ca5bad1bb3",
       "source": "myon-bioinformatics/Aoi"
     }
   ]

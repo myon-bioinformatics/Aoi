@@ -152,9 +152,7 @@ class _Cache:
         if type(content) is not bytes:
             raise TypeError("binary content must be bytes")
         if (not isinstance(media_type, str) or
-                re.fullmatch(r"[A-Za-z0-9!#from queryulib.cache_core import Cache as _Cache, CacheIntegrityError
-from queryulib.tar_archive import pack as archive_pack, list_entries as archive_list, get as archive_get, main as _archive_main^_.+-]+/[A-Za-z0-9!#from queryulib.cache_core import Cache as _Cache, CacheIntegrityError
-from queryulib.tar_archive import pack as archive_pack, list_entries as archive_list, get as archive_get, main as _archive_main^_.+-]+", media_type) is None):
+                re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", media_type) is None):
             raise ValueError("media_type must be a concrete MIME type without parameters")
         return self.put(key, url, group, status, content, headers, media_type=media_type)
 

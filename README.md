@@ -300,6 +300,25 @@ python queryu.py archive get data.tar genome.fasta --out genome.fasta --max-byte
   `verify` accepts the same filters as query. The exit code is 0 if everything matches, 1 if there is even one mismatch,
   and 3 if there are no targets (with a note on stderr so a mistaken filter is noticed).
 
+## Ephemeral compressed cache (Python API)
+
+Use `temporary_compressed()` when data is produced or acquired during a calculation and does not need a persistent cache receipt. Write bytes as they arrive, or use `shutil.copyfileobj()` with a bounded buffer. No cache directory or manifest is created. Small compressed streams remain in RAM; the default 8 MiB spool threshold spills larger streams to a temporary file. Set `spool_limit=0` for disk-backed storage from the start; `max_bytes` optionally caps the original uncompressed size. Both the compressed store and the verified restore close automatically even on exceptions.
+
+```python
+from queryu import temporary_compressed, archive
+
+with temporary_compressed(max_bytes=1 << 30) as data:
+    for _ in range(1000):
+        data.write(b'ACGT\n')
+    print(data.size, data.compressed_size, data.sha256)
+    with data.restore() as raw:
+        first_line = raw.readline()
+    # Optional: existing CCCC API (requires the pinned vendor file).
+    spell = data.spell(4096)
+```
+
+`restore()` stages and verifies the complete original byte stream (SHA-256, byte count, complete zlib stream, no trailing data) before returning a seekable stream, and may be called repeatedly. Reading metadata or calling `restore()` or `spell()` seals the writer. Use sequentially; do not write after sealing. `archive.temporary(source)` reuses the regular tar member writer and compresses the tar as it is written; use `payload.restore()` with `tarfile.open(fileobj=raw, mode='r:')`. No intermediate uncompressed archive is created during packing. The restore is itself spooled, not kept entirely in RAM. CCCC's existing byte API still materializes the compressed input and spell text; no streaming spell codec or new dependency is added. These are ephemeral workspaces, not persistent acquisition receipts or a new archive format.
+
 ## Tests
 
 Cycle data (`cycles/`), blueprobe fixtures, and `nagoyaction/inbox` stay in Aoi. Tests check out the latest main of Aoi and BlueProbe and pass them in. CI resolves main's SHA with `git ls-remote` at run time and writes the resolved SHA to the job summary. To reproduce an old run, specify the ref in workflow_dispatch.

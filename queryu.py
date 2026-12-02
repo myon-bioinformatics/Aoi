@@ -53,7 +53,7 @@ if __name__ == "__main__":
 # Canonical source: offline verified cache and ordinary tar are part of queryu.py.
 # CCCC's vendored cacherecycle.py remains an independently pinned spell codec.
 import copy, stat, tempfile
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 
 class CacheIntegrityError(ValueError):
     """A cached body cannot be verified against its recorded acquisition."""
@@ -194,6 +194,129 @@ class _Cache:
         self.record(entry)
         return entry
 
+_TEMP_CHUNK = 64 << 10
+
+
+def _temporary_stream(spool_limit, directory):
+    if spool_limit == 0:
+        return tempfile.TemporaryFile(mode="w+b", dir=directory)
+    return tempfile.SpooledTemporaryFile(max_size=spool_limit, mode="w+b", dir=directory)
+
+
+class _TemporaryCompressed:
+    """A context-owned zlib stream; seal before reading, verify before exposing bytes."""
+
+    def __init__(self, stream, spool_limit, directory, max_bytes, level):
+        self._stream = stream
+        self._spool_limit, self._directory = spool_limit, directory
+        self._max_bytes = max_bytes
+        self._encoder = zlib.compressobj(level)
+        self._hash = hashlib.sha256()
+        self._size = 0
+        self._sealed = self._failed = False
+
+    def _check(self):
+        if self._stream.closed or self._failed:
+            raise ValueError("temporary compressed cache is closed or failed")
+
+    def write(self, data):
+        self._check()
+        if self._sealed:
+            raise ValueError("temporary compressed cache is sealed")
+        view = memoryview(data).cast("B")
+        if self._max_bytes is not None and self._size + len(view) > self._max_bytes:
+            self._failed = True
+            raise ValueError("temporary cache exceeds max_bytes")
+        try:
+            for offset in range(0, len(view), _TEMP_CHUNK):
+                chunk = view[offset:offset + _TEMP_CHUNK]
+                self._stream.write(self._encoder.compress(chunk))
+                self._hash.update(chunk)
+            self._size += len(view)
+        except BaseException:
+            self._failed = True
+            raise
+        return len(view)
+
+    def _seal(self):
+        self._check()
+        if not self._sealed:
+            try:
+                self._stream.write(self._encoder.flush())
+                self._compressed_size = self._stream.tell()
+                self._encoder = None
+                self._sealed = True
+            except BaseException:
+                self._failed = True
+                raise
+
+    @property
+    def size(self):
+        self._seal()
+        return self._size
+
+    @property
+    def sha256(self):
+        self._seal()
+        return self._hash.hexdigest()
+
+    @property
+    def compressed_size(self):
+        self._seal()
+        return self._compressed_size
+
+    @contextmanager
+    def restore(self):
+        """Yield a seekable verified stream; no bytes are exposed on corruption."""
+        self._seal()
+        self._stream.seek(0)
+        decoder = zlib.decompressobj()
+        digest = hashlib.sha256()
+        size = 0
+        with _temporary_stream(self._spool_limit, self._directory) as restored:
+            try:
+                while block := self._stream.read(_TEMP_CHUNK):
+                    while block:
+                        if decoder.eof:
+                            raise CacheIntegrityError("temporary cache has trailing data")
+                        data = decoder.decompress(block, min(_TEMP_CHUNK, self._size - size + 1))
+                        size += len(data)
+                        if size > self._size or decoder.unused_data:
+                            raise CacheIntegrityError("temporary cache exceeds size or has trailing data")
+                        digest.update(data)
+                        restored.write(data)
+                        block = decoder.unconsumed_tail
+            except zlib.error as exc:
+                raise CacheIntegrityError("invalid temporary compressed cache") from exc
+            if not decoder.eof or size != self._size or digest.digest() != self._hash.digest():
+                raise CacheIntegrityError("temporary cache is truncated or does not match its SHA-256")
+            restored.seek(0)
+            yield restored
+
+    def spell(self, kinds=4096):
+        """Use CCCC's byte-oriented API; only this opt-in path materializes compressed bytes."""
+        self._seal()
+        self._stream.seek(0)
+        return _spell().spell(self._stream.read(), kinds)
+
+
+@contextmanager
+def temporary_compressed(*, spool_limit=8 << 20, max_bytes=None, level=6, directory=None):
+    """Write bytes as they arrive; keep small streams in RAM, spill larger ones to disk.
+
+    spool_limit=0 always uses a disk-backed TemporaryFile. Both the compressed
+    stream and each verified restore are closed on exit (including exceptions).
+    Accessing metadata, restore() or spell() seals the writer; no further writes.
+    Sequential use only; CCCC spell conversion still needs the compressed bytes.
+    """
+    if type(spool_limit) is not int or spool_limit < 0:
+        raise ValueError("spool_limit must be a nonnegative integer")
+    if max_bytes is not None and (type(max_bytes) is not int or max_bytes < 0):
+        raise ValueError("max_bytes must be a nonnegative integer or None")
+    with _temporary_stream(spool_limit, directory) as stream:
+        yield _TemporaryCompressed(stream, spool_limit, directory, max_bytes, level)
+
+
 _CHUNK = 1024 * 1024
 
 
@@ -235,6 +358,26 @@ def _source_files(source: Path):
         raise CacheIntegrityError(f"archive source must be a file or directory: {source}")
 
 
+def _add_tar_files(archive, source):
+    total = count = 0
+    for name, source_path in _source_files(source):
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(source_path, flags)
+        with os.fdopen(fd, "rb") as handle:
+            before = os.fstat(handle.fileno())
+            if not stat.S_ISREG(before.st_mode):
+                raise CacheIntegrityError(f"archive input is not regular: {source_path}")
+            info = tarfile.TarInfo(name)
+            info.size, info.mtime, info.mode = before.st_size, 0, 0o644
+            archive.addfile(info, handle)
+            after = os.fstat(handle.fileno())
+            if (after.st_size != before.st_size or after.st_mtime_ns != before.st_mtime_ns):
+                raise CacheIntegrityError(f"archive input changed during packing: {source_path}")
+            total += info.size
+            count += 1
+    return total, count
+
+
 def pack(source: Path, out: Path) -> dict:
     """Write a portable, uncompressed tar with bounded in-memory file buffers.
 
@@ -253,21 +396,7 @@ def pack(source: Path, out: Path) -> dict:
     try:
         with tarfile.open(partial, mode="x") as archive:
             created = True
-            for name, source_path in _source_files(source):
-                flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
-                fd = os.open(source_path, flags)
-                with os.fdopen(fd, "rb") as handle:
-                    before = os.fstat(handle.fileno())
-                    if not stat.S_ISREG(before.st_mode):
-                        raise CacheIntegrityError(f"archive input is not regular: {source_path}")
-                    info = tarfile.TarInfo(name)
-                    info.size, info.mtime, info.mode = before.st_size, 0, 0o644
-                    archive.addfile(info, handle)
-                    after = os.fstat(handle.fileno())
-                    if (after.st_size != before.st_size or after.st_mtime_ns != before.st_mtime_ns):
-                        raise CacheIntegrityError(f"archive input changed during packing: {source_path}")
-                    total += info.size
-                    count += 1
+            total, count = _add_tar_files(archive, source)
         with partial.open("rb") as handle:
             digest = hashlib.file_digest(handle, "sha256").hexdigest()
         os.link(partial, out)
@@ -276,6 +405,20 @@ def pack(source: Path, out: Path) -> dict:
             partial.unlink(missing_ok=True)
     return {"schema": "queryu-archive/1", "path": str(out), "files": count,
             "bytes": total, "sha256": digest}
+
+
+@contextmanager
+def temporary_tar(source: Path, *, spool_limit=8 << 20, max_bytes=None, level=6, directory=None):
+    """Stream an ordinary tar directly into a temporary compressed cache."""
+    source = Path(source)
+    if source.is_dir() and Path(directory or tempfile.gettempdir()).resolve().is_relative_to(source.resolve()):
+        raise ValueError("temporary directory must not be inside archive source")
+    with temporary_compressed(spool_limit=spool_limit, max_bytes=max_bytes,
+                              level=level, directory=directory) as payload:
+        with tarfile.open(fileobj=payload, mode="w|") as archive:
+            _add_tar_files(archive, source)
+        payload._seal()
+        yield payload
 
 
 def _scan(path: Path, *, selected: str | None = None,
@@ -873,8 +1016,8 @@ def _bundle_created_at() -> str:
 def export_bundle(cache: _Cache, entries: list[dict], path: Path, *, spell: int | None = None) -> dict:
     """Export verified blobs as queryu-bundle/1, without replacing an existing path.
 
-    A plain tar is written directly to disk; only the opt-in spell representation
-    needs the complete tar in memory for CCCC's existing spell() API.
+    A plain tar is written directly to disk. Spell exports stream tar bytes into
+    temporary DEFLATE storage; CCCC only receives the compressed bytes.
     The returned sha256 always identifies the tar, not its spell encoding.
     """
     path = Path(path)
@@ -912,15 +1055,14 @@ def export_bundle(cache: _Cache, entries: list[dict], path: Path, *, spell: int 
             with temporary.open("rb") as stream:
                 digest = hashlib.file_digest(stream, "sha256").hexdigest()
         else:
-            packed = io.BytesIO()
-            with tarfile.open(fileobj=packed, mode="w") as archive:
-                add_members(archive)
-            tar = packed.getvalue()
-            text = _spell().spell(zlib.compress(tar, 9), spell) + "\n"
+            with temporary_compressed(level=9, directory=path.parent) as payload:
+                with tarfile.open(fileobj=payload, mode="w|") as archive:
+                    add_members(archive)
+                digest = payload.sha256
+                text = payload.spell(spell) + "\n"
             with temporary.open("xb") as stream:
                 created = True
                 stream.write(text.encode("utf-8"))
-            digest = hashlib.sha256(tar).hexdigest()
         # Like Cache.put(), publish without overwriting a racing export.
         os.link(temporary, path)
     finally:
@@ -1700,7 +1842,7 @@ share = SimpleNamespace(query=_share_query, export_bundle=export_bundle, import_
 emoji = SimpleNamespace(identity=emoji_identity, npm_tarball=npm_tarball, emoji_records=emoji_records, name_for=name_for, load_names=load_names, accumulate=accumulate, main=_emoji_main)
 post = SimpleNamespace(process=_post_process, pattern_for_html=pattern_for_html, sort_text=sort_text, filter_text=filter_text, sort_table=sort_table, filter_table=filter_table, parse_filter=parse_filter, main=_post_main)
 blob = SimpleNamespace(fetch=PoliteFetcher.get_bytes, main=_blob_main)
-archive = SimpleNamespace(pack=archive_pack, list=archive_list, get=archive_get, main=_archive_main)
+archive = SimpleNamespace(pack=archive_pack, list=archive_list, get=archive_get, temporary=temporary_tar, main=_archive_main)
 
 
 def main(argv=None) -> int:

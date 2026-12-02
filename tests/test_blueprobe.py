@@ -255,7 +255,7 @@ class UrlStandaloneTest(unittest.TestCase):
             shutil.copy2(_queryu_source(queryu), root / "queryu.py")
             cache, url = root / "cache", f"http://127.0.0.1:{server.server_port}/"
             result = _cli_args.run_cli(root / "blueprobe.py", url, "--cache", str(cache),
-                                       python_options=("-S",), timeout=10)
+                                       python_options=("-S",), timeout=10, env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")})
             self.assertEqual(result.returncode, 0, result.stderr)
             entry = json.loads((cache / "manifest.jsonl").read_text())
             self.assertEqual(entry["url"], url)
@@ -278,7 +278,7 @@ class UrlStandaloneTest(unittest.TestCase):
             with local_http_server() as server:
                 url = f"http://127.0.0.1:{server.server_port}/"
                 result = _cli_args.run_cli(root / 'blueprobe.py', url, '--cache', str(cache),
-                                           python_options=('-S',), timeout=10)
+                                           python_options=('-S',), timeout=10, env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")})
                 self.assertEqual(result.returncode, 0, result.stderr)
             store = module.Cache(cache)
             entry = store.latest()[url]

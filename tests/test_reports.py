@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 import aoi_paths
-from dragowing.dragowing import render_report
+from dragowing import render_report
 from reports.build_reports import build, revision
 
 ROOT=aoi_paths.resolve_aoi_root(anchor=Path(__file__))

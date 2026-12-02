@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 import pytest
-from dragowing.dragowing import range_screen_figure
+from dragowing import range_screen_figure
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = {

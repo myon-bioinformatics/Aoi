@@ -59,7 +59,7 @@ jobs:
       - name: Resolve referenced repositories
         id: resolve
         env:
-          AOI_REF_INPUT: ""
+          AOI_REF_INPUT: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 99 && '10bbc14e7618b2d3823cbf1581cfc07beac39bc6' || '' }}
           GITHUB_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
@@ -148,7 +148,7 @@ jobs:
       matrix:
         # Aoi の CI と同じ。failure-identity の expected-reports と揃えること
         # ⏱ PRs run the newest Python only; push and schedule run all five
-        python: ${{ github.event_name == 'pull_request' && fromJSON('["3.15"]') || fromJSON('["3.15"]') }}
+        python: ["3.12", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -310,7 +310,7 @@ jobs:
       actions: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
-      expected-reports: ${{ github.event_name == 'pull_request' && '["junit-py3.15/junit.xml"]' || '["junit-py3.15/junit.xml"]' }}
+      expected-reports: '["junit-py3.12/junit.xml","junit-py3.15/junit.xml"]'
       artifact-pattern: junit-*
       output-artifact: failure-identity
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -364,7 +364,7 @@ jobs:
       - name: Run local CI
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          AOI_REF_INPUT: ""
+          AOI_REF_INPUT: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 99 && '10bbc14e7618b2d3823cbf1581cfc07beac39bc6' || '' }}
         run: |
           set -euo pipefail
           seed="${{ github.run_id }}"

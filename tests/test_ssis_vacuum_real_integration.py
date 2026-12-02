@@ -21,7 +21,7 @@ PDB = CYCLE / "fixtures" / "two-points.pdb"
 FORCEFIELD = CYCLE / "fixtures" / "two-points-forcefield.json"
 
 # Immutable source snapshots for the real integration, not moving main refs.
-SSIS_COMMIT = "ef07868bd68292f66090af1bed861f0c86b1ae9c"
+SSIS_COMMIT = "75bd249a4a2dcfc14c6ea9393bbb74d2691e6b00"
 ONTO_COMMIT = "e3acb660559dff9f61defc168001c10e74520753"
 @unittest.skipUnless(os.environ.get("AOI_C004_REAL_INTEGRATION") == "1",
                      "real SSIS/OnTautoLogy checkouts are supplied by the pinned CI lane")

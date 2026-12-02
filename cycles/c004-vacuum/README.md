@@ -24,9 +24,15 @@ python -S nagoyaction/nagoyaction.py run cycles/c004-vacuum/pipeline.toml \
   --offline --receipt cycles/c004-vacuum/receipt.jsonl
 ~~~
 
-The sample is **two carbon-labelled toy sites** with explicit small
-opposite charges and Lennard-Jones parameters, not a valid protein.
-Coordinates are provided, not predicted. Run outputs are ignored by Git.
+The default sample is **two carbon-labelled toy sites** with explicit
+small opposite charges and Lennard-Jones parameters, not a valid protein.
+The additional `angular-four-points.pdb` and
+`angular-four-points-forcefield.json` regression fixtures exercise SSIS
+harmonic angle, multi-harmonic proper torsion and improper forces in an
+offline NagoyAction → OnTautoLogy run. These are synthetic test parameters,
+not chemically calibrated protein parameters. Aoi never computes
+angular forces itself. Coordinates are supplied, not predicted.
+Run outputs are ignored by Git.
 
 To run a different initial coordinate set and force field, override
 the TOML variables using `-v structure=...`,

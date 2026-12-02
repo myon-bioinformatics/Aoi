@@ -4,9 +4,9 @@ This adapter joins the **already separate** responsibilities:
 
 | Component | Responsibility |
 |---|---|
-| SSIS / SciSeqInfSuites | PDB/mmCIF, explicit charges and force field, vacuum energy and analytic forces |
+| SSIS / SciSeqInfSuites | PDB/mmCIF, explicit charges and force field, vacuum energy/forces, coordinate units and optimizer-facing objective |
 | PythDRagoras `minimize_gradient()` | General numerical gradient descent, backtracking, trace and convergence criteria (from the synced subtree) |
-| Aoi | Optional adapter and trajectory/evidence assembly |
+| Aoi | Optional composition of the SSIS problem and PythDRagoras optimizer; trajectory/evidence assembly |
 | OnTautoLogy | Separate interpretation/provenance review; not a force-field solver |
 | DRAgoWing `graph_figure` | Actual 3D Plotly.js output (no new Python visualization dependency) |
 
@@ -31,12 +31,15 @@ python -S scripts/ssis_vacuum_relax.py \
 
 The SSIS checkout is **explicit**, required only for this optional bridge.
 No SSIS copy, package install, new Python dependency or chemistry code is
-included in Aoi. Python 3.12+ is suitable; SSIS remains stdlib-only.
+included in Aoi. The new prepared-problem API must be available in the explicit
+SSIS checkout (the C004 CI lane pins its SHA). Python 3.12+ is suitable;
+SSIS remains stdlib-only.
 
-Aoi coordinates are optimized in nm; SSIS structure parser and DRAgoWing
-display coordinates are Angstrom. SSIS force vectors are kJ/(mol nm),
-and their *negatives* are Aoi's energy gradients. This conversion is
-tested using a harmonic reference problem. The input PDB/mmCIF atomic
+SSIS `prepare_vacuum()` supplies the PythDRagoras objective with flat
+coordinates in nm and gradients in kJ/(mol nm). SSIS structure input and
+DRAgoWing display remain in Angstrom; force-sign conversions are no
+longer implemented by Aoi. SSIS tests verify the finite-difference
+gradient, while Aoi tests only orchestrate a quadratic optimizer stub. The input PDB/mmCIF atomic
 coordinates and complete `vacuum-forcefield/1` parameter JSON are
 required. In particular, a FASTA protein sequence cannot be substituted
 for atomic coordinates or force-field parameters.
@@ -68,9 +71,11 @@ PYTHONPATH=pythdragoras python -S -m unittest discover -s pythdragoras/tests -p 
 uv run --locked pytest pythdragoras/tests/test_optimization.py tests/test_ssis_vacuum_relax.py tests/test_ssis_vacuum_pipeline.py -q
 ~~~
 
-Tests verify an analytic quadratic, finite-difference-compatible
-force/gradient sign, deterministic trace, line-search rejection,
-fail-closed input, untouched other models and real DRAgoWing Plotly output.
+Aoi tests verify an analytic quadratic orchestration stub, deterministic trace,
+line-search rejection, and real DRAgoWing Plotly output. SSIS alone tests
+finite-difference-compatible force/gradient signs, malformed inputs and
+selected-model isolation; the pinned C004 CI lane tests real cross-repository
+behavior and force-field evidence.
 
 ### Scientific limitations and next checks
 

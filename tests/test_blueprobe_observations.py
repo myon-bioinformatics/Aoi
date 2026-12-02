@@ -20,7 +20,6 @@ import random
 import subprocess
 import sys
 import unittest
-import warnings
 from pathlib import Path
 from unittest.mock import patch
 
@@ -51,8 +50,7 @@ except ImportError:  # `python -S` (no site-packages): only the unittest.TestCas
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # `python -S -m unittest discover -s tests`
 import blueprobe  # noqa: E402
 from blueprobe import (
-    QueRyuCacheSource, SNAPSHOT_SCHEMA, SnapshotSupplier, emoji as eo, headings as ho, inspect_cache,
-    inspect_queryu_cache, inspect_snapshots, names, names as an, new_report, source_inventory, web,
+    QueRyuCacheSource, SNAPSHOT_SCHEMA, SnapshotSupplier, emoji as eo, headings as ho, inspect_queryu_cache, inspect_snapshots, names, names as an, new_report, source_inventory, web,
 )
 
 
@@ -473,14 +471,11 @@ class FakeCache:
         return MemorySupplier(SNAPSHOT_PAGES).snapshot(entry)
 
 
-def test_queryu_adapter_and_deprecated_alias_agree():
+def test_queryu_adapter_uses_canonical_supplier_contract():
     assert isinstance(QueRyuCacheSource(FakeCache()), SnapshotSupplier)
-    new = inspect_queryu_cache(Html(), FakeCache())
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        old = inspect_cache(Html(), FakeCache())
-    assert old == new
-    assert any(issubclass(w.category, DeprecationWarning) for w in caught)
+    expected = inspect_snapshots(Html(), MemorySupplier(SNAPSHOT_PAGES))
+    assert inspect_queryu_cache(Html(), FakeCache()) == expected
+    assert not hasattr(blueprobe, "inspect_cache")
 
 
 # ──── web ─────────────────────────────────────────────────────────

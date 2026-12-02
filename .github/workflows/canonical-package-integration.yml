@@ -24,6 +24,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: canonical-package-integration-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   canonical:
     runs-on: ubuntu-24.04

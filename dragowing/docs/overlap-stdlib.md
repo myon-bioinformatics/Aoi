@@ -8,7 +8,7 @@ Unspecified means `native` for `load_overlap`, and an unknown backend is an erro
 
 ```python
 from pathlib import Path
-from dragowing.overlap import default_conditions, load_overlap, read_jsonl  # native が既定（dragowing.dragowing.load_overlap は stdlib が既定）
+from draglib.overlap import default_conditions, load_overlap, read_jsonl  # native が既定（dragowing.dragowing.load_overlap は stdlib が既定）
 
 results = Path("cycles/c001-chunichi/outputs")
 conditions = default_conditions(read_jsonl(results / "propositions.jsonl"),

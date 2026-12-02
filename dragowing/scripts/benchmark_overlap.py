@@ -17,11 +17,13 @@ def worker(args):
     tracemalloc.start()
     started = time.perf_counter()
     root = Path(__file__).resolve().parents[1]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
     pkg = types.ModuleType('dragowing')
     pkg.__path__ = [str(root)]
     pkg.__spec__ = importlib.machinery.ModuleSpec('dragowing', loader=None, is_package=True)
     sys.modules['dragowing'] = pkg
-    from dragowing.overlap import default_conditions, load_overlap
+    from draglib.overlap import default_conditions, load_overlap
     from dragowing.dragowing import read_jsonl
 
     rows = read_jsonl(args.results / 'season.jsonl')

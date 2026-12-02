@@ -45,4 +45,6 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m 'Refresh inventory for the merged NagoyAction tree'
           fi
+          test -z "$(git status --porcelain)"
+          # Normal fast-forward push only: never overwrite a concurrent branch update.
           git push origin HEAD:refs/heads/fix/canonical-package-integration

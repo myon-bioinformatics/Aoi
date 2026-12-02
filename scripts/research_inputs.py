@@ -225,7 +225,7 @@ def saved_inputs(argv=None):
 # ==== provenance（旧 audit_recovery_provenance.py）
 
 HOLDOUT_REF = '50f508d44b1d13ce820dcdd3d5bd9ab837503512'
-EXPERIMENT_REF = 'db15d3a33af701a1317871b80c63340cfcb33786'
+EXPERIMENT_REF = 'bcad62202dd25f7e34e6d12b77ab0c8a4044b6c1'  # 🔁 re-recorded 2026-12-02 with SakAnalytics main's sources (myon approved)
 OUT = 'cycles/c001-chunichi/outputs/exploratory'
 
 
@@ -287,14 +287,17 @@ def audit(root=ROOT, read_history=historical_bytes):
                 raise ValueError(f'{path}: frozen input/artifact changed')
     checked = len(manifest['source_sha256'])
     for folder, artifact, source, field in (
-        ('league-laboratory', 'results.json', 'league_laboratory.py', 'inputs.analysis_sha256'),
-        ('proposition-evaluation', 'seed-evaluation.json', 'proposition_seed_audit.py', 'analysis_sha256'),
+        ('league-laboratory', 'results.json', 'npb/league_laboratory.py', 'inputs.analysis_sha256'),
+        ('proposition-evaluation', 'seed-evaluation.json', 'core/proposition_seed_audit.py', 'analysis_sha256'),
     ):
         rel = f'{OUT}/{folder}/{artifact}'
         data = (root / rel).read_bytes()
         if data != read_history(root, EXPERIMENT_REF, rel):
             raise ValueError(f'{rel}: frozen experiment bytes differ from pinned history')
-        sidecar = json.loads((root / OUT / folder / 'source-divergence.json').read_text())
+        # A sidecar exists only while the source has moved on from the frozen bytes (one row).
+        sidecar_path = root / OUT / folder / 'source-divergence.json'
+        sidecar = (json.loads(sidecar_path.read_text()) if sidecar_path.exists()
+                   else {'schema': 'aoi-source-divergence/1', 'artifact': artifact, 'source_divergence': []})
         if sidecar['schema'] != 'aoi-source-divergence/1' or sidecar['artifact'] != artifact:
             raise ValueError(f'{rel}: incorrect sidecar identity')
         rows = sidecar['source_divergence']
@@ -302,7 +305,7 @@ def audit(root=ROOT, read_history=historical_bytes):
         # The row names the file where it is now (the child's own test reads it the same way);
         # source_relocations maps the path in EXPERIMENT_REF to it.
         current = relocations(root, sidecar, {path}).get(path, path)
-        if len(rows) != 1 or rows[0]['path'] != current or rows[0]['field'] != field:
+        if len(rows) > 1 or any(row['path'] != current or row['field'] != field for row in rows):
             raise ValueError(f'{rel}: incorrect divergence coverage')
         recorded = json.loads(data)
         for key in field.split('.'):

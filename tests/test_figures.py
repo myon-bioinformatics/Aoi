@@ -10,7 +10,7 @@ from dragowing.dragowing import A_COLOR, B_COLOR, FONT, heatmap_figure, trajecto
 from dragowing.dragowing import FORM_LABEL, _cell, _form_cell, contingency, format_contingency_cell
 from dragowing.dragowing import embed_json, figure_block, heatmap_note, overlap_md, proposition_section, propositions_body, render_md, spec_from, standalone
 from dragowing.dragowing import PLOTLY_JS_CDN, fetch_plotly_js, reset_plotly_js_cache
-from dragowing.overlap import default_conditions, load_overlap
+from draglib.overlap import default_conditions, load_overlap
 from dragowing.dragowing import read_jsonl
 from ask import registration_status
 

@@ -50,8 +50,10 @@ def _sources():
 
 def _local_modules():
     names = {p.stem for p in ROOT.glob("*.py")} | {p.stem for p in (ROOT / "tests").glob("*.py")}
-    # このリポジトリ自体がパッケージ dragowing（__init__.py は置かない）。reports/ は同梱。
+    # このリポジトリ自体がパッケージ dragowing（__init__.py は置かない）。draglib/・reports/ は同梱。
     names.add("dragowing")
+    if (ROOT / "draglib").is_dir():
+        names.add("draglib")
     if (ROOT / "reports").is_dir():
         names.add("reports")
     return names

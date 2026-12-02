@@ -703,10 +703,6 @@ def test_parent_reusable_workflow_uses_are_one_full_sha():
     assert set(pins) == {PARENT_WORKFLOW_PIN}, pins
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 def _assert_aoi_repair_handoff(collector):
     """Check setup-only and JUnit-producing jobs reach the existing parent."""
     expected = ('changes', 'vendor-lock', 'vendor-dispatch', 'test',
@@ -746,3 +742,7 @@ def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
         assert broken != collector
         with unittest.TestCase().assertRaises(AssertionError):
             _assert_aoi_repair_handoff(broken)
+
+
+if __name__ == "__main__":
+    unittest.main()

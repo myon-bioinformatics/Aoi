@@ -254,6 +254,11 @@ the extraction side (BlueProbe, etc.), other checkouts, or other people.
     or non-regular-file member, it fails without writing anything.
   - Existing blobs and lines with the same (key, sha256, fetched_at) are not added.
   - Imported lines keep their original provenance and carry `imported_from` (the bundle's SHA-256).
+  - 📜 `spell=64|128|4096` (`--spell`): the same tar, deflated, as text (ふっかつのじゅもん: 64 hiragana, 128 kana + A–Z,
+    4096 with kanji), to paste where only text goes. A small bundle's 10 KiB tar (mostly padding) is about 440 kanji.
+    It is CaChereCyCle's `spell`, vendored (`vendor/cacherecycle.py`, `vendor.lock.json`); the bundle's SHA-256 is
+    the tar's either way, and a spell that does not read back fails without writing anything. A kanji is 3 UTF-8 bytes:
+    fewer characters, not fewer bytes.
 - `iter_snapshots(cache, rows)` / `aiter_snapshots(cache, rows, concurrency=4)`:
   supplies `html-snapshot/1` as a sync generator or an async iterator. The async version
   does verification and decompression in threads and keeps the input order.
@@ -270,6 +275,8 @@ the extraction side (BlueProbe, etc.), other checkouts, or other people.
 python queryu.py share --cache data/cache query --group npb_calendar --since 2026-01-01
 python queryu.py share --cache data/cache export --key 'npb_calendar:2024_*' --out share.tar
 python queryu.py share --cache other/cache import share.tar
+python queryu.py share --cache data/cache export --key 'npb_calendar:2024_*' --out share.spell --spell 4096   # 📜
+python queryu.py share --cache other/cache import share.spell --spell 4096
 python queryu.py share --cache data/cache verify --group npb_calendar
 ```
 

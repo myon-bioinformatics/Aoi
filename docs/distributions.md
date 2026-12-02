@@ -5,7 +5,7 @@ Aoi がサブプロジェクトの小さな再利用APIを管理する。どれ�
 | プロジェクト | 写すファイル | 提供範囲 |
 |---|---|---|
 | 🔵 BlueProbe | `blueprobe/blueprobe.py` | 観測・正規化・検証済みsnapshotの解析、ほか BlueProbe の全部 |
-| 🔎 QueRyu | `queryu/core/cache_core.py` | Cache・本文検証・html-snapshot/1。取得・問いの索引は含めない |
+| 🔎 QueRyu | `queryu/queryulib/cache_core.py` | Cache・本文検証・html-snapshot/1。取得・問いの索引は含めない |
 | 🐟 SakAnalytics | `distributions/entries/sakanalytics_api.py`・`period_comparison.py`・`neighbor_comparison.py` | 列を明示した年次・期間比較、記述的な近傍比較 |
 | 🐉 DRAgoWing | `dragowing/dragowing.py` | 汎用系列・行列の図仕様、HTMLレポート・JSONL、ほか DRAgoWing の全部。描画時のPlotly.jsはブラウザ側の依存 |
 | 📐 PythDRagoras | `distributions/entries/pythdragoras_api.py`・`score_math.py`・`period_comparison.py` と `pythdragoras/core/registration_audit.py` | 汎用数値スコアの閾値走査、標本曲線、来歴ラベルの検証 |

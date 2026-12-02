@@ -1,4 +1,4 @@
-"""🧭 近い候補の保持（core/neighbors.py）。ベンチマークの -O ガードは tests/test_fleet.py（親の fleet_check.run_main）。
+"""🧭 近い候補の保持（sakalib/neighbors.py）。ベンチマークの -O ガードは tests/test_fleet.py（親の fleet_check.run_main）。
 
 標準ライブラリだけ（docs/neighbor-retention.md）:
 
@@ -8,8 +8,8 @@ import sys, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'core'))  # neighbors.py は core/（python -S -m unittest でも読める）
-import neighbors  # noqa: E402
+sys.path.insert(0, str(ROOT))  # sakalib/neighbors.py（python -S -m unittest でも読める）
+from sakalib import neighbors  # noqa: E402
 
 
 class NeighborRetentionTests(unittest.TestCase):

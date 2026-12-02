@@ -61,8 +61,8 @@ def merge(total: dict, part: dict, key: str = "key") -> dict:
 
 
 def load_source(name: str):
-    """取得元を名前で読み込む。html_source はこのファイルの HtmlSource、ほかは <name>.py。"""
-    if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+    """取得元を名前で読み込む。html_source はこのファイルの HtmlSource、ほかはモジュール名（例: probelib.<name>）。"""
+    if not re.fullmatch(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*", name):
         raise ValueError(f"invalid source name: {name!r}")
     return HtmlSource() if name == "html_source" else importlib.import_module(name)
 

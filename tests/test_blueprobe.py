@@ -21,8 +21,8 @@ from unittest.mock import Mock
 import pytest
 
 import blueprobe
-import npb_calendar
 from blueprobe import inspect, load_source, mask_digits, normalize, to_markdown
+from probelib import npb_calendar
 
 
 def load_vendored(name, relpath):
@@ -53,10 +53,14 @@ def test_normalize_is_idempotent():
         assert normalize(normalize(s)) == normalize(s)
 
 
-@pytest.mark.parametrize("name", ["", "../x", "Npb", "a-b", "a b"])
+@pytest.mark.parametrize("name", ["", "../x", "Npb", "a-b", "a b", ".a", "a.", "a..b", "probelib.Npb"])
 def test_load_source_rejects_odd_names(name):
     with pytest.raises(ValueError):
         load_source(name)
+
+
+def test_load_source_accepts_dotted_module_names():
+    assert load_source("probelib.npb_calendar") is npb_calendar
 
 
 def test_mask_digits():

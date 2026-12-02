@@ -3,7 +3,7 @@
 import pytest
 
 from blueprobe import HtmlTree
-from npb_team_batting import _header, check, group, pages, parse
+from probelib.npb_team_batting import _header, check, group, pages, parse
 
 URL = "https://npb.jp/bis/2024/stats/tmb_c.html"
 HEAD = ["チーム", "打率", "試合", "打席", "打数", "得点", "安打", "二塁打", "三塁打", "本塁打", "塁打", "打点", "盗塁",

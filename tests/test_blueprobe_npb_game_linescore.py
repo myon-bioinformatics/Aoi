@@ -2,7 +2,7 @@
 
 import json
 
-from npb_game_linescore import check, group, pages, parse
+from probelib.npb_game_linescore import check, group, pages, parse
 
 URL = "https://npb.jp/bis/2024/games/s2024040201097.html"
 

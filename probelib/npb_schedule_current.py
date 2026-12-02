@@ -35,7 +35,7 @@ import re
 from collections import Counter; from urllib.parse import urljoin, urlsplit
 
 from blueprobe import HtmlTree, new_report, normalize
-from npb_calendar import DASH, LEAGUE, MONTHS   # 12球団（LEAGUE のキー）・月・ダッシュは日程（npb_calendar）と同じ
+from probelib.npb_calendar import DASH, LEAGUE, MONTHS   # 12球団（LEAGUE のキー）・月・ダッシュは日程（npb_calendar）と同じ
 
 NAME = "npb_schedule_current"
 URL = "https://npb.jp/games/{year}/schedule_{month:02d}_detail.html"

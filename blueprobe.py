@@ -979,11 +979,11 @@ def _observe_url(url: str, cache: Path | None = None, out: Path | None = None) -
         return 127
     if cache is not None:
         try:
-            from queryulib.cache_core import Cache
+            from queryu import Cache
         except ModuleNotFoundError as error:
-            if error.name not in {"queryulib", "queryulib.cache_core"}:
+            if error.name != "queryu":
                 raise
-            print("--cache requires QueRyu queryulib/cache_core.py: run from Aoi (python aoi.py blueprobe …; aoi.py puts queryu/ "
+            print("--cache requires QueRyu queryu.py: run from Aoi (python aoi.py blueprobe …; aoi.py puts queryu/ "
                   "on the path) or put the QueRyu checkout on PYTHONPATH", file=sys.stderr)
             return 2
     with tempfile.TemporaryDirectory(prefix="blueprobe-") as tmp:
@@ -1016,7 +1016,7 @@ def _observe_url(url: str, cache: Path | None = None, out: Path | None = None) -
         rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         try:
             if cache is not None:
-                # Cache integrity and provenance are owned by QueRyu's standalone cache component.
+                # Cache integrity and provenance are owned by QueRyu's canonical queryu.py.
                 Cache(cache).put(url, url, "url", 200, raw, {})
             if out is not None:
                 out.parent.mkdir(parents=True, exist_ok=True)

@@ -88,6 +88,20 @@ python dragowing.py RESULTS --forms --id P1   # 🧾 four-forms 2×2 as text (do
 - The native overlap path (`draglib/overlap.py`) uses `propositions` and `rule_search` from [PythDRagoras](https://github.com/myon-bioinformatics/PythDRagoras), and the four-forms table uses `queryulib.ask` (registration status) from [QueRyu](https://github.com/myon-bioinformatics/QueRyu). DRAgoWing does not look for them: the caller puts them on the import path, and in Aoi that is `aoi.py` (`python aoi.py dragowing/__main__.py RESULTS`, `import aoi`, or `eval "$(python aoi.py)"` for one shell). When one is missing, the error names `aoi.py`.
 - This directory is the contents of the `dragowing` package, so run `python -m dragowing` from a parent where the directory appears as `dragowing` (see the example under "Tests"), or run the file directly: `python aoi.py dragowing/__main__.py RESULTS` inside Aoi, or `eval "$(python /path/to/Aoi/aoi.py)"` and then `python /path/to/dragowing/__main__.py RESULTS` for a standalone checkout (`__main__.py` registers its directory as the `dragowing` package). `python aoi.py -m dragowing` is not the report: Aoi's import path includes this directory, so `dragowing` there is `dragowing.py`.
 
+### 汎用の棒グラフ：数値ラベルの接頭・接尾
+
+```python
+from dragowing import bar_figure, figure_svg
+
+spec = bar_figure(["UTF-8", "o200k", "cl100k", "Qwen3"],
+                  [35, 40, 35, 42], value_suffix="/90")
+# 数値データは [35, 40, 35, 42] のまま。
+# 表示だけ 35/90, 40/90, 35/90, 42/90。
+svg = figure_svg(spec)
+```
+
+`value_prefix="¥"`、`value_suffix=" MiB"`、`value_format=",.2f"`、`orientation="h"` も指定できます。文字列は棒のラベルと Plotly の hover に使い、数値軸・元データは変換しません。既存の Plotly.js と固定済み plotly_min SVG が同じ trace.text を利用します。
+
 ## Making only the overlap computation lightweight
 
 `load_overlap(path, conds, backend="stdlib")` selects a limited path that does not load NumPy or Polars.

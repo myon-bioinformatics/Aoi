@@ -1292,6 +1292,49 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
     return spec
 
 
+def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
+               value_prefix="", value_suffix="", value_format=None, orientation="v") -> dict:
+    """Generic bar chart with display-only numeric prefixes/suffixes.
+
+    Plotly HTML and the existing stdlib SVG renderer both consume trace.text.
+    The numeric axis retains the original values (not formatted strings).
+    value_format is an optional Python numeric format, e.g. ",.2f".
+    """
+    labels, values = list(labels), list(values)
+    if len(labels) != len(values):
+        raise ValueError("aligned labels and values required")
+    if orientation not in ("v", "h"):
+        raise ValueError("orientation must be v or h")
+    if not isinstance(value_prefix, str) or not isinstance(value_suffix, str):
+        raise TypeError("value_prefix and value_suffix must be strings")
+    if value_format is not None and not isinstance(value_format, str):
+        raise TypeError("value_format must be a string or None")
+    if any(type(v) not in (int, float) or (type(v) is float and not math.isfinite(v))
+           for v in values):
+        raise ValueError("bar values must be finite numbers")
+    if any(not isinstance(label, str) for label in labels):
+        raise TypeError("bar labels must be strings")
+    if len(set(labels)) != len(labels):
+        raise ValueError("bar labels must be unique")
+    text = [escape(value_prefix + (str(v) if value_format is None else format(v, value_format))
+                   + value_suffix) for v in values]
+    horizontal = orientation == "h"
+    trace = {"type": "bar", "orientation": orientation,
+             "x": deepcopy(values if horizontal else labels),
+             "y": deepcopy(labels if horizontal else values),
+             "name": name, "text": text, "textposition": "outside",
+             "cliponaxis": False, "hovertemplate": "%{text}<extra></extra>"}
+    layout = _base_layout(title={"text": title},
+                          margin={"l": 80, "r": 100, "t": 88, "b": 60},
+                          xaxis={"title": {"text": x_title},
+                                 "type": "linear" if horizontal else "category"},
+                          yaxis={"title": {"text": y_title},
+                                 "type": "category" if horizontal else "linear"})
+    spec = {"data": [trace], "layout": layout}
+    json.dumps(spec, allow_nan=False)
+    return spec
+
+
 def matrix_figure(x, y, z, *, title="", x_title="", y_title="") -> dict:
     """🟦 分野を問わない行列の図（ヒートマップ）。ラベルの順と欠けを残し、呼び出し側のデータは写す。旧 Aoi の plot_specs。"""
     x, y, z = list(x), list(y), [list(row) for row in z]

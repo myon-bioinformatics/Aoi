@@ -16,7 +16,7 @@ heatmap_figure・graph_figure・write_ffss・render_report など）。
 """
 from __future__ import annotations
 
-import argparse, html, http.client, importlib, importlib.util, json, math, operator, re, sys, tempfile
+import argparse, base64, html, http.client, importlib, importlib.util, json, math, operator, re, sys, tempfile
 import urllib.error, urllib.request
 from collections import Counter, deque
 from copy import deepcopy
@@ -2054,6 +2054,113 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     spec = {"data": traces, "layout": layout}
     json.dumps(spec, allow_nan=False)
     return spec
+
+
+_FIGURE_FENCE_MAX = 256 * 1024
+
+
+def figure_fence_spec(source: str) -> dict:
+    """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
+
+    The caller registers this adapter explicitly with Markdown. It accepts only
+    bar, series, matrix and graph constructor arguments; the normal constructors
+    still own their geometry and numeric/shape checks. No files, network, code
+    evaluation, or arbitrary method names are accepted from the document.
+    """
+    if not isinstance(source, str):
+        raise ValueError("figure fence must be JSON text")
+    try:
+        if len(source.encode("utf-8")) > _FIGURE_FENCE_MAX:
+            raise ValueError("figure fence exceeds 256 KiB")
+    except UnicodeError as exc:
+        raise ValueError("invalid UTF-8 figure fence") from exc
+
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError(f"duplicate figure JSON key: {key}")
+            result[key] = value
+        return result
+
+    def invalid_number(value):
+        raise ValueError(f"invalid figure number: {value}")
+
+    try:
+        record = json.loads(source, object_pairs_hook=pairs, parse_constant=invalid_number)
+    except (RecursionError, json.JSONDecodeError) as exc:
+        raise ValueError("invalid figure JSON") from exc
+    builders = {"bar": bar_figure, "series": series_figure,
+                "matrix": matrix_figure, "graph": graph_figure}
+    if (not isinstance(record, dict) or set(record) != {"kind", "args"}
+            or not isinstance(record["kind"], str) or record["kind"] not in builders
+            or not isinstance(record["args"], dict)):
+        raise ValueError("figure fence requires a supported kind and args object")
+
+    def check(value, depth=0):
+        if depth > 7:
+            raise ValueError("figure JSON nesting exceeds limit")
+        if isinstance(value, dict):
+            for k, v in value.items():
+                check(k, depth + 1)
+                check(v, depth + 1)
+        elif isinstance(value, list):
+            if len(value) > 10000:
+                raise ValueError("figure array exceeds 10000 entries")
+            for item in value:
+                check(item, depth + 1)
+        elif isinstance(value, str):
+            if len(value) > 2048 or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in value):
+                raise ValueError("invalid figure text")
+        elif type(value) in (int, float):
+            try:
+                finite = math.isfinite(value)
+            except OverflowError:
+                finite = False
+            if not finite:
+                raise ValueError("figure number must be finite")
+        elif value is not None and type(value) is not bool:
+            raise ValueError("invalid figure JSON value")
+
+    args = record["args"]
+    check(args)
+    # Display-only formatting must not let a short format string allocate
+    # an arbitrarily large label (e.g. 999999999f).
+    fmt = args.get("value_format")
+    if fmt is not None and (not isinstance(fmt, str)
+                            or not re.fullmatch(r",?(?:\.(?:[0-9]|1[0-2]))?[fFeEgGd%]?", fmt)):
+        raise ValueError("figure fence value_format supports grouping and precision 0..12 only")
+    try:
+        return builders[record["kind"]](**args)
+    except (TypeError, KeyError, OverflowError, IndexError) as exc:
+        raise ValueError("invalid figure constructor arguments") from exc
+
+
+def figure_markdown(kind: str, **args) -> str:
+    """Portable dragowing-figure fence using the same constructor arguments."""
+    source = json.dumps({"kind": kind, "args": args}, ensure_ascii=False,
+                        indent=2, allow_nan=False)
+    figure_fence_spec(source)
+    for char in ("\u0085", "\u2028", "\u2029"):
+        source = source.replace(char, "\\u%04x" % ord(char))
+    return "\x60\x60\x60dragowing-figure\n" + source + "\n\x60\x60\x60\n"
+
+
+def figure_fence_html(source: str) -> str:
+    """Render a 2D fence through the existing pinned SVG renderer, without JS.
+
+    SVG is embedded as an image (no temporary asset, no active SVG document).
+    A 3D graph requires an explicit interactive host: use figure_fence_spec and
+    its existing Plotly renderer, never silently flatten it to 2D.
+    """
+    spec = figure_fence_spec(source)
+    if any(trace.get("type") == "scatter3d" for trace in spec["data"]):
+        raise ValueError("3D figures require an explicit Plotly host")
+    svg = figure_svg(spec)
+    data = base64.b64encode(svg).decode("ascii")
+    return ('<figure class="dragowing-figure"><img alt="DRAgoWing figure" '
+            'style="max-width:100%;height:auto" src="data:image/svg+xml;base64,'
+            + data + '"></figure>')
 
 
 def figure_block(spec: dict, div_id: str) -> str:

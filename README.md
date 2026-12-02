@@ -287,6 +287,27 @@ svg = figure_svg(spec)
 指定し、表示上の近さ・中心性を責務の証明と混同しません。ONTOが扱う
 グラフ構造・関係の意味は描画側で変更しません。
 
+### Rich Markdown: 既存の図を文書に渡す
+
+```python
+from dragowing import figure_markdown, figure_fence_html
+from markdown import markdown_to_html
+
+source = figure_markdown("bar", labels=["改善前", "改善後"],
+                         values=[12.8, 3.2], orientation="h",
+                         value_suffix=" 秒")
+html = markdown_to_html(source, fence_renderers={"dragowing-figure": figure_fence_html})
+```
+
+`dragowing-figure` は `{"kind": "...", "args": {...}}` のJSONフェンスです。
+対応する既存の構築関数は `bar_figure`、`series_figure`、`matrix_figure`、
+`graph_figure`。図の配置・数値・単位・欠損値の扱いは従来のAPIが正本です。
+静止2Dは既存の固定済みplotly_minによるSVGを画像として埋め込むため、
+ブラウザJavaScriptや別ファイルは不要。3Dは静止2Dに偽装せず、
+`figure_fence_spec(body)` の結果をホストが既存のPlotly表示関数に渡します。
+Markdownは描画関数を明示登録するだけで、DRAgoWingを自動importしません。
+このフェンスは生のPlotly JSONや任意の関数を実行する入口ではありません。
+
 ## Responsibility-first placement
 
 `dragowing.py` owns generic renderable figure/HTML output and remains the

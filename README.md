@@ -262,6 +262,31 @@ graph_figure(["A", "B", "C"], [("A", "B"), ("A", "C")], [3, 0, 0], dims=3)
 ```
 
 
+### 枢軸・枝分かれ配置（spine）
+
+```python
+from dragowing import graph_figure, figure_svg
+nodes = ["core", "render", "domain-a", "domain-b", "report"]
+edges = [("core", "domain-a"), ("core", "domain-b"), ("render", "report")]
+spec = graph_figure(nodes, edges, spine=["core", "render"],
+                    labels="spine", directed=True, dims=2)
+svg = figure_svg(spec)
+```
+
+`spine` は呼び出し側が指定する枢軸の順序です。枝は既存の辺を無向として
+見た最短距離で配置するだけで、責務や依存の向きを推論しません。
+同距離なら枢軸の指定順、未接続の節点は別の領域へ配置。元の有向辺・
+交差リンク・循環は維持し、軸をつなぐ架空の辺は追加しません。
+`dims=3` も同じ関係を立体表示できます。`labels="spine"` では密な枝の
+常時ラベルを省略し、HTMLのホバーではすべての節点名が読めます。
+`graph_spine_positions()` は座標だけが必要な場合の共通入口です。
+
+リポジトリ横断では親の [fleet records](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/fleet-records.md)
+が既存の関係・来歴・検証状態を所有します。既存の `fleet.jsonld` から必要な
+観測範囲を選び、その節点・辺を渡してください。RFPの枢軸は利用目的に応じて
+指定し、表示上の近さ・中心性を責務の証明と混同しません。ONTOが扱う
+グラフ構造・関係の意味は描画側で変更しません。
+
 ## Responsibility-first placement
 
 `dragowing.py` owns generic renderable figure/HTML output and remains the

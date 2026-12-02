@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import argparse, html, http.client, importlib, importlib.util, json, math, operator, re, sys, tempfile
 import urllib.error, urllib.request
-from collections import Counter
+from collections import Counter, deque
 from copy import deepcopy
 from functools import lru_cache
 from html import escape
@@ -1921,11 +1921,73 @@ def structure_figure(graph):
     return {"data": traces, "layout": {"title": {"text": title}, "scene": {**scene, "aspectmode": "data"}, "height": 570}}
 
 
-def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False):
+def graph_spine_positions(nodes, edges, spine, *, dims=2):
+    """Place explicit axis nodes and their branches; never infer semantic ownership.
+
+    A multi-source breadth-first walk on undirected adjacency assigns nearby
+    nodes to a spine anchor for geometry only. Equal distances use the supplied
+    spine order; neighbors are sorted for repeatable positions. Original edge
+    directions, cross-links, cycles and disconnected nodes remain intact in
+    graph_figure. An ordered spine is not an assertion that its nodes are linked.
+    """
+    nodes = [str(n) for n in nodes]
+    spine = [str(n) for n in spine]
+    if not nodes or len(set(nodes)) != len(nodes) or dims not in (2, 3):
+        raise ValueError("unique nodes and dims 2 or 3 required")
+    adjacent = {n: set() for n in nodes}
+    if not spine or len(set(spine)) != len(spine) or not set(spine) <= adjacent.keys():
+        raise ValueError("spine must contain distinct existing nodes in axis order")
+    for a, b in edges:
+        a, b = str(a), str(b)
+        if a not in adjacent or b not in adjacent:
+            raise ValueError("edge to an unknown node")
+        adjacent[a].add(b)
+        adjacent[b].add(a)
+    # All anchors start at distance zero; an anchor is never reassigned.
+    placed = {n: (n, 0, None) for n in spine}
+    queue = deque(spine)
+    while queue:
+        node = queue.popleft()
+        anchor, depth, branch = placed[node]
+        for neighbor in sorted(adjacent[node]):
+            if neighbor not in placed:
+                placed[neighbor] = (anchor, depth + 1, neighbor if depth == 0 else branch)
+                queue.append(neighbor)
+    groups = {n: [] for n in spine}
+    for node, (anchor, depth, branch) in placed.items():
+        if depth:
+            groups[anchor].append((branch, depth, node))
+    points = {}
+    cursor = 0.
+    golden = math.pi * (3 - math.sqrt(5))
+    for anchor, group in groups.items():
+        group.sort()
+        branches = {b: i for i, b in enumerate(sorted({b for b, _, _ in group}))}
+        mid = cursor - len(group) / 2
+        points[anchor] = (0., mid) if dims == 2 else (0., mid, 0.)
+        for i, (branch, depth, node) in enumerate(group):
+            y = cursor - i - .5
+            j = branches[branch]
+            if dims == 2:
+                points[node] = ((1 if j % 2 == 0 else -1) * float(depth), y)
+            else:
+                angle = j * golden
+                points[node] = (depth * math.cos(angle), y, depth * math.sin(angle))
+        cursor -= len(group) + 2
+    # A disconnected component has no axis association. Reserve separate rows;
+    # never invent a dependency on an anchor to make the picture look connected.
+    for i, node in enumerate(sorted(adjacent.keys() - placed.keys())):
+        points[node] = (2., cursor - i) if dims == 2 else (2., cursor - i, 0.)
+    return {n: points[n] for n in nodes}
+
+
+def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
+                 spine=None, labels="all"):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
-    positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。"""
+    positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。
+    spine は明示した枢軸の順序。labels="spine" は軸以外の常時ラベルを省略するが、ホバーには全節点名を残す。"""
     nodes = [str(n) for n in nodes]
     index = {n: i for i, n in enumerate(nodes)}
     if not nodes or len(index) != len(nodes) or dims not in (2, 3):
@@ -1933,6 +1995,14 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     values = [1.0] * len(nodes) if values is None else [float(v) for v in values]
     if len(values) != len(nodes) or not all(math.isfinite(v) for v in values):
         raise ValueError("one finite value per node")
+    if labels not in ("all", "spine", "none") or labels == "spine" and spine is None:
+        raise ValueError("labels must be all, none, or spine with a spine")
+    if spine is not None:
+        if positions is not None:
+            raise ValueError("positions and spine are mutually exclusive")
+        spine = [str(n) for n in spine]
+        edges = list(edges)
+        positions = graph_spine_positions(nodes, edges, spine, dims=dims)
     if positions is None:
         n, golden = len(nodes), math.pi * (3 - math.sqrt(5))
         if dims == 2:
@@ -1964,13 +2034,17 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                 base = tip - .12 * delta[k]
                 lines[axis].extend((base + .06 * side[k], tip, base - .06 * side[k], None))
     kind = "scatter" if dims == 2 else "scatter3d"
-    labels = [escape(n) for n in nodes]
+    node_names = [escape(n) for n in nodes]
+    shown = set(nodes if labels == "all" else spine if labels == "spine" else ())
+    display_labels = [name if node in shown else "" for node, name in zip(nodes, node_names)]
     colors = [heat_color(v, min(values), max(values)) for v in values]   # 🎨 色は書いて渡す（SVG の plotly_min でも同じ）
     traces = [dict(type=kind, mode="lines", name="辺", hoverinfo="skip", line=dict(color="#7794a0", width=2), **lines),
-              dict(type=kind, mode="markers+text", name="節点", text=labels, textposition="top center",
+              dict(type=kind, mode="markers+text", name="節点", text=display_labels, textposition="top center",
                    customdata=values, hovertemplate="%{text}<br>%{customdata:.6g}<extra></extra>",
                    marker=dict(color=colors, size=16, line=dict(color="#3c66ae", width=1)),
                    **{axis: [p[k] for p in points] for k, axis in enumerate(axes)})]
+    if labels != "all":
+        traces[1].update(hovertext=node_names, hovertemplate="%{hovertext}<br>%{customdata:.6g}<extra></extra>")
     hidden = {"visible": False}
     layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
     if dims == 2:

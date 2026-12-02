@@ -24,9 +24,10 @@ from pathlib import Path
 
 import polars as pl
 
-# 汎用の計算はトップの pythdragoras.py、命題などは core/。直接実行しても読めるように足す
+# 汎用の計算はトップの pythdragoras.py、命題などは pythlib/。直接実行しても読めるように足す
 _TOP = Path(__file__).resolve().parents[1]
-sys.path[1:1] = [p for p in (str(_TOP), str(_TOP / "core")) if p not in sys.path]
+if str(_TOP) not in sys.path:
+    sys.path.insert(1, str(_TOP))
 
 from pythdragoras import apply_exclusions, binom_tail, markov_run_tail, run_tail  # noqa: E402,F401  （ここからも呼べる）
 
@@ -329,9 +330,9 @@ def summary_markdown(focus: str | None, exclusions: list[dict], cum: pl.DataFram
 def main(argv=None) -> int:
     import hashlib
 
-    from propositions import (DataError, PropositionError, check_claims, evaluate, judge, label, ledger_summary,
-                              confirm_units, load, render, render_claims, render_confirmation, render_index,
-                              update_ledger, attach_seed_evaluation)
+    from pythlib.propositions import (DataError, PropositionError, check_claims, evaluate, judge, label, ledger_summary,
+                                      confirm_units, load, render, render_claims, render_confirmation, render_index,
+                                      update_ledger, attach_seed_evaluation)
 
     ap = argparse.ArgumentParser(description="シーズン表から残差・順位の偏り・命題を検証する")
     ap.add_argument("--season", type=Path, required=True)
@@ -389,7 +390,7 @@ def main(argv=None) -> int:
             if confirm and (missing := sorted(set(confirm.get("detail", [])) - {p["id"] for p in props})):
                 raise PropositionError(f"[confirm] の detail に、命題にない id がある: {', '.join(missing)}")
             meta = {"sha256": sha, "code_version": _code_version(), "file": str(args.propositions)}
-            meta["evaluation_axes_code_sha256"] = hashlib.sha256((_TOP / "core" / "propositions.py").read_bytes()).hexdigest()
+            meta["evaluation_axes_code_sha256"] = hashlib.sha256((_TOP / "pythlib" / "propositions.py").read_bytes()).hexdigest()
             meta["seed_evaluation_sha256"] = (hashlib.sha256(args.seed_evaluation.read_bytes()).hexdigest()
                                                if args.seed_evaluation and args.seed_evaluation.exists() else None)
             results = [{**evaluate(p, included, excluded, focus), "meta": meta} for p in props]
@@ -426,7 +427,7 @@ def main(argv=None) -> int:
         md += "\n## 命題の判定\n\n" + "\n".join(
             f"- {r['id']} {r['statement']}: **exit {r['judgement']['code']} {label(r['judgement']['code'])}** "
             "（" + " / ".join(f"{_FORM.get(f['form'], f['form'])} {_VERD[f['verdict']]}" for f in r["forms"]) + "）"
-            for r in results) + "\n\n詳細は objections.md。終了コードは `python pythdragoras/core/propositions.py judge` で確かめられる。\n"
+            for r in results) + "\n\n詳細は objections.md。終了コードは `python pythdragoras/pythlib/propositions.py judge` で確かめられる。\n"
     if args.claims:
         with args.claims.open("rb") as f:
             claims = check_claims(tomllib.load(f).get("claim", []), full)

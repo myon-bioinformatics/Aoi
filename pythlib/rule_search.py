@@ -33,7 +33,12 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from propositions import OPS, PropositionError, _cond, text
+if __package__ in (None, ""):
+    _top = str(Path(__file__).resolve().parents[1])
+    if _top not in sys.path:
+        sys.path.insert(0, _top)
+
+from pythlib.propositions import OPS, PropositionError, _cond, text
 
 # 交わりの数は単位数そのもの以下。float64 の仮数で厳密なのは 2^53 未満。
 # MCC の分母は (tp+fp)(tp+fn)(tn+fp)(tn+fn) で、各因子は単位数以下。n^4 が 2^53 未満なら積も厳密。
@@ -290,7 +295,7 @@ def search(df: pl.DataFrame, target: list[dict], candidates: list[dict], max_ter
         if need > _MATRIX_BYTES:
             raise PropositionError(
                 f"littlebit の見積りメモリ {need} bytes が上限 {_MATRIX_BYTES} bytes を超える（候補を減らすか prune なし）")
-        from littlebit_prune import search_guaranteed
+        from pythlib.littlebit_prune import search_guaranteed
         return search_guaranteed(df, target, candidates, max_terms, max_conds, top, rank=rank, stages=stages)
     use_matrix = _bitmatrix_exact(max_terms, df.height)
     if backend == "bitmatrix" and not use_matrix:
@@ -350,5 +355,4 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
     raise SystemExit(main())

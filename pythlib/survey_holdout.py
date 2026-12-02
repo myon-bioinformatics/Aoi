@@ -12,10 +12,12 @@ import argparse, gzip, hashlib, json, platform, random, sys
 from dataclasses import asdict
 from pathlib import Path
 
-if __package__:
-    from . import littlebit_jev_3way_survey as survey
-else:
-    import littlebit_jev_3way_survey as survey
+if __package__ in (None, ""):
+    _top = str(Path(__file__).resolve().parents[1])
+    if _top not in sys.path:
+        sys.path.insert(0, _top)
+
+from pythlib import littlebit_jev_3way_survey as survey
 
 __all__ = ["generate_case", "evaluate", "markdown_report", "main"]
 

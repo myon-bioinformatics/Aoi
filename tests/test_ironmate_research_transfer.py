@@ -1,21 +1,21 @@
-"""Regression tests for stdlib research modules transferred from Ironmate into PythDRagoras/core."""
+"""Regression tests for stdlib research modules transferred from Ironmate into PythDRagoras/pythlib."""
 from __future__ import annotations
 
 from fractions import Fraction
 import io
 import unittest
 
-import adaptive_fingerprint
-import bit_representation
-import boundary_synthesis
-import boundary_twins
-import instance_scene
-import littlebit_jev_3way_survey as survey3
-import littlebit_jev_5way_survey as survey5
-import observable_choice
-import robust_observation
-import stream_phase_report
-import survey_holdout
+from pythlib import adaptive_fingerprint
+from pythlib import bit_representation
+from pythlib import boundary_synthesis
+from pythlib import boundary_twins
+from pythlib import instance_scene
+from pythlib import littlebit_jev_3way_survey as survey3
+from pythlib import littlebit_jev_5way_survey as survey5
+from pythlib import observable_choice
+from pythlib import robust_observation
+from pythlib import stream_phase_report
+from pythlib import survey_holdout
 
 
 class TransferredResearchModulesTests(unittest.TestCase):

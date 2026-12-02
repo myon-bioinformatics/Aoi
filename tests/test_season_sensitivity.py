@@ -3,7 +3,7 @@ import json, math, random, subprocess, sys
 from copy import deepcopy; from pathlib import Path
 
 import pytest
-from season_sensitivity import analyze, counts_metrics, prepare, shape, threshold_curve
+from pythlib.season_sensitivity import analyze, counts_metrics, prepare, shape, threshold_curve
 
 
 def load_vendored(name, relpath):
@@ -156,14 +156,14 @@ thresholds=[-1.0,0.0,1.0]
 baseline_weight=1.0
 baseline_threshold=0.0
 ''', encoding='utf-8')
-    baseline = run_cli(Path(__file__).parents[1]/'npb'/'season_sensitivity.py', '--season',str(source),'--config',str(cfg),'--out',str(out),'--markdown',str(md),python_options=('-S',))
+    baseline = run_cli(Path(__file__).parents[1]/'pythlib'/'season_sensitivity.py', '--season',str(source),'--config',str(cfg),'--out',str(out),'--markdown',str(md),python_options=('-S',))
     assert baseline.returncode == 0, baseline.stderr
     result = json.loads(out.read_text())
     assert result['sources'][0]['sha256']
     assert '中日の指標値' in md.read_text()
     # Keep machine-readable stdout clean in both mixed-output directions.
     if Path('/dev/stdout').exists():
-        command = [sys.executable, '-S', str(Path(__file__).parents[1]/'npb'/'season_sensitivity.py'),
+        command = [sys.executable, '-S', str(Path(__file__).parents[1]/'pythlib'/'season_sensitivity.py'),
                    '--season', str(source), '--config', str(cfg)]
         mixed_md = run_command(Command(command + ['--out', str(out), '--markdown', '/dev/stdout']))
         assert mixed_md.returncode == 0, mixed_md.stderr
@@ -186,7 +186,7 @@ baseline_threshold=0.0
         assert out.resolve().as_uri() in regular.stdout
         assert md.resolve().as_uri() in regular.stdout
     # --out・--markdown が無ければ Markdown を標準出力に
-    shown_result = run_cli(Path(__file__).parents[1]/'npb'/'season_sensitivity.py', '--season',str(source),'--config',str(cfg),python_options=('-S',))
+    shown_result = run_cli(Path(__file__).parents[1]/'pythlib'/'season_sensitivity.py', '--season',str(source),'--config',str(cfg),python_options=('-S',))
     assert shown_result.returncode == 0, shown_result.stderr
     shown = shown_result.stdout
     assert shown == md.read_text(encoding='utf-8')

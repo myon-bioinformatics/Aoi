@@ -46,11 +46,16 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-import littlebit_prune
-import registration_audit
-import rule_search
-from propositions import PropositionError, text
-from rule_search import rule_text, search
+if __package__ in (None, ""):
+    _top = str(Path(__file__).resolve().parents[1])
+    if _top not in sys.path:
+        sys.path.insert(0, _top)
+
+from pythlib import littlebit_prune
+from pythlib import registration_audit
+from pythlib import rule_search
+from pythlib.propositions import PropositionError, text
+from pythlib.rule_search import rule_text, search
 
 # littlebit() の既定。呼び出す側と記録を同じ数にする。
 ALS_ITERS = 6
@@ -623,5 +628,4 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
     raise SystemExit(main())

@@ -4,7 +4,7 @@ Node entries through the vendored py_launch.cjs, launcher contract.
 共通の検査（lock のバイトと出どころ・親の参照・action のピン・ジョブの中身・Node と Python の一致・ランチャーの契約）は
 親の fleet_check に任せ、ここにはこのリポジトリの期待値（ピン・ツール・ケース・文言）だけを残す。
 
-Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- <core|npb>/<tool>.py ARGS` (no per-tool wrapper).
+Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- pythlib/<tool>.py ARGS` (no per-tool wrapper).
 """
 from __future__ import annotations
 import sys
@@ -37,11 +37,11 @@ ACCEPTED = {
     "vendor/py_launch.cjs",
     "vendor/fleet_check.py",
 }  # 🔁 locked destinations; they follow main
-# Node 入口: ツール名 -> 本体（トップにはメインだけ。ツールは core/ と npb/ にいる）。環境変数は <TOOL>_PYTHON
+# Node 入口: ツール名 -> 本体（トップにはメインだけ。ツールは pythlib/ にいる）。環境変数は <TOOL>_PYTHON
 SCRIPTS = {
-    "littlebit_survey": "core/littlebit_survey.py",
-    "score_sensitivity": "npb/score_sensitivity.py",
-    "season_sensitivity": "npb/season_sensitivity.py",
+    "littlebit_survey": "pythlib/littlebit_survey.py",
+    "score_sensitivity": "pythlib/score_sensitivity.py",
+    "season_sensitivity": "pythlib/season_sensitivity.py",
 }
 CASES = [{"id": "help", "args": ["--help"], "rc": 0}, {"id": "bogus", "args": ["--bogus"], "rc": 2}]
 NODE = fleet.node(ci_jobs=None)

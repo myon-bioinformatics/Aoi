@@ -1,7 +1,7 @@
 """Numerical independent oracles; neither chemistry nor external packages."""
 import unittest
 
-from gradient_optimization import minimize_gradient
+from pythlib.gradient_optimization import minimize_gradient
 
 
 class GradientMinimizationTests(unittest.TestCase):

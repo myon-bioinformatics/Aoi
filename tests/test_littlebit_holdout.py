@@ -6,11 +6,11 @@ import numpy as np
 import polars as pl
 import pytest
 
-import littlebit_approx as la
-import littlebit_holdout as lh
-import littlebit_prune
-from propositions import PropositionError
-import rule_search as rs
+from pythlib import littlebit_approx as la
+from pythlib import littlebit_holdout as lh
+from pythlib import littlebit_prune
+from pythlib.propositions import PropositionError
+from pythlib import rule_search as rs
 
 
 @pytest.fixture

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-import littlebit_survey as ls
+from pythlib import littlebit_survey as ls
 
 
 def load_vendored(name, relpath):

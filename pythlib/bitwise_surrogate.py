@@ -420,7 +420,7 @@ def condition_key(cond):
 
 
 def condition_names(conditions):
-    from propositions import text
+    from pythlib.propositions import text
 
     return [text([cond]) for cond in conditions]
 
@@ -470,7 +470,7 @@ def pack_feature_rows(df, conditions):
     One polars select. A null cell sets the null mask and does not set the
     feature bit. A true cell sets the feature bit.
     """
-    from propositions import _cond
+    from pythlib.propositions import _cond
 
     names = condition_names(conditions)
     height = df.height
@@ -666,7 +666,7 @@ def counts(flags, target_flags):
 
 def polars_antecedent_flags(df, groups):
     """Existing proposition antecedent, as True / False / None per row."""
-    from propositions import _antecedent
+    from pythlib.propositions import _antecedent
 
     if groups == [[]]:
         return [True] * df.height
@@ -711,7 +711,7 @@ def benchmark_rule_checks(df, rules, conditions, target, search_kwargs=None, min
     Equality is exact on the flags. Nothing here is a pass threshold for a
     claimed microsecond or a claimed fidelity.
     """
-    import rule_search
+    from pythlib import rule_search
 
     group_lists = [rule["if_any"] for rule in rules]
     compiled = [compile_search_rule(groups, conditions) for groups in group_lists]
@@ -810,6 +810,9 @@ def load_search_frame(root):
 
     import polars as pl
 
+    repo_top = str(Path(__file__).resolve().parents[1])
+    if repo_top not in sys.path:
+        sys.path.append(repo_top)
     root = Path(root).expanduser().resolve()
     root_text = str(root)
     if root_text not in sys.path:
@@ -853,7 +856,7 @@ def main(argv=None):
     parser.add_argument("--audit", action="store_true",
                         help="print how the returned rules relate (exclusive / implies / overlap) and what the rows show")
     args = parser.parse_args(argv)
-    import rule_search
+    from pythlib import rule_search
 
     loaded = load_search_frame(args.aoi_root)
     rules = rule_search.search(
@@ -906,5 +909,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     raise SystemExit(main())

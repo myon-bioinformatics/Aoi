@@ -13,9 +13,9 @@ import numpy as np
 import polars as pl
 import pytest
 
-import propositions as pr
-import rule_search as rs
-from rule_search import main, rule_text, search
+from pythlib import propositions as pr
+from pythlib import rule_search as rs
+from pythlib.rule_search import main, rule_text, search
 
 import aoi_paths
 

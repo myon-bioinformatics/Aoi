@@ -4,7 +4,7 @@ from copy import deepcopy; from pathlib import Path
 
 import polars as pl
 import pytest
-import propositions as pr
+from pythlib import propositions as pr
 
 import aoi_paths
 
@@ -139,7 +139,7 @@ def test_saved_seed_registry_matches_every_registered_definition():
 
 
 def test_cli_attaches_diagnostics_to_all_propositions(tmp_path, capsys):
-    from season import main
+    from pythlib.season import main
     assert main(['--season',str(CYCLE/'outputs/season.jsonl'),'--config',str(CYCLE/'analysis.toml'),
                  '--propositions',str(CYCLE/'propositions.toml'),'--seed-evaluation',
                  str(CYCLE/'outputs/exploratory/proposition-evaluation/seed-evaluation.json'),

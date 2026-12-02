@@ -33,8 +33,8 @@ Topics: mathematics, visualization, education support
 PythDRagoras is a tool that writes explanations as "if A then B" propositions and always verifies them with counterexamples and objections laid out side by side. Its aim is less to produce answers than to find where explanations fall short.
 
 - **Propositions and "objection" (異議あり)**: judged in four forms: the original proposition, contrapositive, converse, and inverse. Judgement criteria are declared before seeing results, and if there is even one counterexample, counterexamples are listed even when the verdict is "supported" ("Propositions and "objection"" below).
-- **Condition search**: exhaustively searches combinations of candidate conditions and ranks them by how well they predict the target state (`core/rule_search.py`).
-- **Sensitivity analysis**: examines changes when metrics, weights, and boundaries, or per-game runs scored and allowed, are varied (`npb/season_sensitivity.py`, `npb/score_sensitivity.py`).
+- **Condition search**: exhaustively searches combinations of candidate conditions and ranks them by how well they predict the target state (`pythlib/rule_search.py`).
+- **Sensitivity analysis**: examines changes when metrics, weights, and boundaries, or per-game runs scored and allowed, are varied (`pythlib/season_sensitivity.py`, `pythlib/score_sensitivity.py`).
 - Exclusions require a reason, and what was excluded and why is kept in the results. External assertions are registered as claims, not observations.
 
 The philosophy is in Aoi's [docs/PythDRagoras.md](https://github.com/myon-bioinformatics/Aoi/blob/main/docs/PythDRagoras.md), and the proposition spec in [docs/propositions.md](https://github.com/myon-bioinformatics/Aoi/blob/main/docs/propositions.md).
@@ -48,7 +48,7 @@ This repository was split out from the [Aoi](https://github.com/myon-bioinformat
 
 | | |
 |---|---|
-| 🧮 `metrics` / `classification_metrics` | TP / FP / FN / TN diagnostics (the same definition as `core/propositions.py`; a test keeps them identical) |
+| 🧮 `metrics` / `classification_metrics` | TP / FP / FN / TN diagnostics (the same definition as `pythlib/propositions.py`; a test keeps them identical) |
 | 🎲 `binom_tail`, `run_tail`, `markov_run_tail` | How unusual a count or a run is |
 | ✂️ `apply_exclusions(rows, exclude, key="season")` | Exclusions need a reason; returns what was removed and why (plain rows or a polars frame) |
 | 🧱 `littlebit` / `reconstruct` | LittleBit: low rank × sign binarization × scales by alternating least squares |
@@ -61,10 +61,10 @@ uv tool install . && pythdragoras 16 0 56 72
 # Or: uv tool install git+https://github.com/myon-bioinformatics/PythDRagoras.git
 ```
 
-The separate `gradient_optimization.py` module is also installable and usable on its own, with only the standard library. For numerical minimization, supply a callable that returns a scalar objective value and its analytic gradient. The optimizer accepts an initial coordinate vector and returns a status, final coordinates, and the accepted-step trace. A plateau or a stalled line search is not convergence.
+The separate `pythlib/gradient_optimization.py` module is also usable on its own, with only the standard library. For numerical minimization, supply a callable that returns a scalar objective value and its analytic gradient. The optimizer accepts an initial coordinate vector and returns a status, final coordinates, and the accepted-step trace. A plateau or a stalled line search is not convergence.
 
 ```python
-from gradient_optimization import minimize_gradient
+from pythlib.gradient_optimization import minimize_gradient
 
 result = minimize_gradient(lambda x: ((x[0] - 2)**2, (2 * (x[0] - 2),)), [0], step_size=0.5)
 assert result['converged'] and result['coordinates'] == [2.0]
@@ -72,39 +72,39 @@ assert result['converged'] and result['coordinates'] == [2.0]
 
 The result retains the existing `aoi-gradient-minimization/1` wire format.
 
-The LittleBit here is pure Python (one-sided Jacobi SVD) for matrices up to a few hundred rows and columns. `core/littlebit_prune.py` is the numpy version used inside the analysis; tests check that both give the same approximation. Errors exit 2 (`pythdragoras -1 0 0 0`: counts must be nonnegative integers).
+The LittleBit here is pure Python (one-sided Jacobi SVD) for matrices up to a few hundred rows and columns. `pythlib/littlebit_prune.py` is the numpy version used inside the analysis; tests check that both give the same approximation. Errors exit 2 (`pythdragoras -1 0 0 0`: counts must be nonnegative integers).
 
-The season analysis and the rest of the repository need Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/); 📦 there are no runtime dependencies (`pythdragoras.py` is standard library only); 🧮 polars and numpy for `core/` and `npb/` are not in `pyproject.toml` (it packages the standalone modules: one command `pythdragoras`, no dependency groups, no `uv.lock`); pass them with `uv run --with` as below, or use Aoi's `runtime` group (ortools is not used).
+The season analysis and the rest of the repository need Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/); 📦 there are no runtime dependencies (`pythdragoras.py` is standard library only); 🧮 polars and numpy for `pythlib/` are not in `pyproject.toml` (it packages `pythdragoras` and `pythlib` with no dependency groups and no runtime dependencies); pass them with `uv run --with` as below, or use Aoi's `runtime` group (ortools is not used).
 
 ```bash
 git clone https://github.com/myon-bioinformatics/PythDRagoras.git
 cd PythDRagoras
-uv run --with polars --with numpy python npb/season.py --help
+uv run --with polars --with numpy python pythlib/season.py --help
 ```
 
 Analysis inputs (cycle data `cycles/`, etc.) live in Aoi. Paths are resolved and passed in by the caller (Aoi's `aoi_paths.py`). The littlebit CLIs take `--cycle-dir`, or `--root` / `AOI_ROOT` and `AOI_RESEARCH_CYCLE`, and do not search for the layout. Actual command examples are in "Detailed spec and research usage" later on.
 
 ## Layout
 
-Layout: the standalone modules `pythdragoras.py` and `gradient_optimization.py` sit at the top beside `conftest.py`. General-purpose modules are in `core/`, NPB / season-specific analysis in `npb/`, helpers in `scripts/`. Modules still import each other by plain name (`import propositions`): the tests put `.`, `core` and `npb` on the path (Aoi's pytest `pythonpath`, `pythdragoras`, `pythdragoras/core`, `pythdragoras/npb`), `npb/season.py` adds the top and `core/` itself, and inside Aoi the path is set by Aoi (`aoi.py`).
+Layout: the standalone single-file module `pythdragoras.py` sits at the top beside `conftest.py`. All sub-feature modules (`gradient_optimization.py`, general-purpose modules, and NPB / season-specific analysis) live in the `pythlib/` package, and helpers live in `scripts/`. Modules import siblings via `pythlib` (`from pythlib import ...`), and scripts under `pythlib/` add the repository root to `sys.path` when run directly; inside Aoi, `"pythdragoras"` is on pytest's `pythonpath`.
 
 | File | Contents |
 |---|---|
 | `pythdragoras.py` | Generic single file, standard library only (see above) |
-| `gradient_optimization.py` | Standalone gradient minimization library, standard library only |
-| `npb/season.py` | CLI that verifies residuals, rank bias, and propositions from the season table (`cumulative_test`, `rank_test`, `summary_markdown`; re-exports the generic `apply_exclusions` and tails) |
-| `core/propositions.py` | Propositions, counterexamples, objections (spec in [docs/propositions.md](https://github.com/myon-bioinformatics/Aoi/blob/main/docs/propositions.md)) |
-| `core/sets.py` | Names the conditions of registered propositions as sets, and judges ∩, ∪, ¬ expressions as propositions |
-| `core/rule_search.py` | Exhaustively searches combinations of conditions ("or" of "and" groups) |
-| `npb/season_sensitivity.py` | Sensitivity search varying annual-stat metrics, weights, and boundaries (standard library only) |
-| `npb/score_sensitivity.py` | Sensitivity analysis varying per-game runs on one axis only (incremental updates) |
-| `core/littlebit_approx.py`, `core/littlebit_prune.py`, `core/littlebit_holdout.py` | Search that turns latent patterns of a candidate 0/1 matrix into candidate conditions, and its verification (experimental) |
-| `core/littlebit_survey.py` | Image region and centroid estimation without multiplication or floating point (experimental, single file) |
-| `core/bitwise_surrogate.py` | Bitmask evaluator for candidate rules (`evaluate_fast`). Packs the conditions once and rechecks `rule_search` results and proposition antecedents with the same truth values (nulls stay undetermined). From a false-positive row it proposes a forbidden (NOT) condition as the next proposition to test; it never changes a verdict. `rule_relation` / `audit_rules` (`--audit`) say whether two rules are exclusive, contained in each other, or only overlap, and what the rows show. The dropped repair and the measurements are in [docs/bitwise-surrogate-repair.md](docs/bitwise-surrogate-repair.md) |
-| `core/registration_audit.py` | Audits provenance labels (pre-registered or posthoc) |
-| `core/next_seeds.py` | Lays out judgements of the original proposition and its converse and shows seeds for next propositions (not a judgement) |
+| `pythlib/gradient_optimization.py` | Standalone gradient minimization library, standard library only |
+| `pythlib/season.py` | CLI that verifies residuals, rank bias, and propositions from the season table (`cumulative_test`, `rank_test`, `summary_markdown`; re-exports the generic `apply_exclusions` and tails) |
+| `pythlib/propositions.py` | Propositions, counterexamples, objections (spec in [docs/propositions.md](https://github.com/myon-bioinformatics/Aoi/blob/main/docs/propositions.md)) |
+| `pythlib/sets.py` | Names the conditions of registered propositions as sets, and judges ∩, ∪, ¬ expressions as propositions |
+| `pythlib/rule_search.py` | Exhaustively searches combinations of conditions ("or" of "and" groups) |
+| `pythlib/season_sensitivity.py` | Sensitivity search varying annual-stat metrics, weights, and boundaries (standard library only) |
+| `pythlib/score_sensitivity.py` | Sensitivity analysis varying per-game runs on one axis only (incremental updates) |
+| `pythlib/littlebit_approx.py`, `pythlib/littlebit_prune.py`, `pythlib/littlebit_holdout.py` | Search that turns latent patterns of a candidate 0/1 matrix into candidate conditions, and its verification (experimental) |
+| `pythlib/littlebit_survey.py` | Image region and centroid estimation without multiplication or floating point (experimental, single file) |
+| `pythlib/bitwise_surrogate.py` | Bitmask evaluator for candidate rules (`evaluate_fast`). Packs the conditions once and rechecks `rule_search` results and proposition antecedents with the same truth values (nulls stay undetermined). From a false-positive row it proposes a forbidden (NOT) condition as the next proposition to test; it never changes a verdict. `rule_relation` / `audit_rules` (`--audit`) say whether two rules are exclusive, contained in each other, or only overlap, and what the rows show. The dropped repair and the measurements are in [docs/bitwise-surrogate-repair.md](docs/bitwise-surrogate-repair.md) |
+| `pythlib/registration_audit.py` | Audits provenance labels (pre-registered or posthoc) |
+| `pythlib/next_seeds.py` | Lays out judgements of the original proposition and its converse and shows seeds for next propositions (not a judgement) |
 
-Main functions in `npb/season.py` and others:
+Main functions in `pythlib/season.py` and others:
 
 | Function | Contents |
 |---|---|
@@ -112,8 +112,8 @@ Main functions in `npb/season.py` and others:
 | `cumulative_test` | Turns the cumulative deviation from expected winning percentage into a z value (both fixed and variable exponent) |
 | `rank_test` | How unusual a bias toward low ranks is. Shows comparisons with the null hypothesis (each season independent and uniform) and with all teams' actual records side by side |
 | `summary_markdown` | Verification record. Does not write causes. Lists the status of competing hypotheses |
-| `core/propositions.py` | Propositions, counterexamples, objections (spec in [docs/propositions.md](https://github.com/myon-bioinformatics/Aoi/blob/main/docs/propositions.md)) |
-| `core/littlebit_approx.py` | Turns latent patterns of a candidate 0/1 matrix into candidate conditions (search; judgement is `core/rule_search.py`) |
+| `pythlib/propositions.py` | Propositions, counterexamples, objections (spec in [docs/propositions.md](https://github.com/myon-bioinformatics/Aoi/blob/main/docs/propositions.md)) |
+| `pythlib/littlebit_approx.py` | Turns latent patterns of a candidate 0/1 matrix into candidate conditions (search; judgement is `pythlib/rule_search.py`) |
 
 ## Tests
 
@@ -132,14 +132,14 @@ git -C .test-deps/aoi add -A pythdragoras
 (cd .test-deps/aoi && uv run --locked pytest -q -c pyproject.toml pythdragoras/tests)
 ```
 
-The root `pyproject.toml` packages `pythdragoras.py` directly for `uv tool install .`; no builder copy is needed. Tests run in Aoi's environment (pytest, polars, numpy from Aoi's `uv.lock`) with this tree in place of Aoi's `pythdragoras/`. CI (`.github/workflows/ci.yml`) does the same on Python 3.11–3.15. An empty `AOI_REF` resolves `refs/heads/main`. The resolved SHA is left in the job summary.
+The root `pyproject.toml` packages `pythdragoras.py` and `pythlib/` directly for `uv tool install .`; no builder copy is needed. Tests run in Aoi's environment (pytest, polars, numpy from Aoi's `uv.lock`) with this tree in place of Aoi's `pythdragoras/`. CI (`.github/workflows/ci.yml`) does the same on Python 3.11–3.15. An empty `AOI_REF` resolves `refs/heads/main`. The resolved SHA is left in the job summary.
 
 The optional `audit-test` environment ([record](docs/nano-audit-tests.md)) ended when the root `pyproject.toml` became the tool project; the record stays as the 2026-11-04 measurement.
 
 - Tests receive Aoi only through `AOI_ROOT` (the one env var CI sets). `conftest.py` appends the import paths Aoi's `aoi.py` gives (`aoi.environment()`, Aoi's pytest `pythonpath`) after this repository, so SakAnalytics imports by name; PythDRagoras names no sibling directory and `PYTHONPATH` is not set. Tests ask Aoi's `aoi_paths.py` for data locations. No `aoi_paths.py` is kept in this repository.
 - If `AOI_ROOT` doesn't point to Aoi, pytest stops at the start and gives the reason.
-- 🗂️ Test files: mostly one per module (`tests/test_<module>.py`; `test_standalone_examples.py` = the single file `pythdragoras.py`, `test_pythdragoras.py` = `npb/season.py`), plus 🌐 `tests/test_fleet.py` for cross-repository contracts (vendor lock, parent pins, CI setup, Node entries, launcher contract), which calls the parent's shared checks `vendor/fleet_check.py` (pinned in `vendor.lock.json`).
-- There are no runtime dependencies; polars and numpy (for `core/` and `npb/`) come from Aoi's `uv.lock` when tests run (ortools is not used).
+- 🗂️ Test files: mostly one per module (`tests/test_<module>.py`; `test_standalone_examples.py` = the single file `pythdragoras.py`, `test_pythdragoras.py` = `pythlib/season.py`), plus 🌐 `tests/test_fleet.py` for cross-repository contracts (vendor lock, parent pins, CI setup, Node entries, launcher contract), which calls the parent's shared checks `vendor/fleet_check.py` (pinned in `vendor.lock.json`).
+- There are no runtime dependencies; polars and numpy (for `pythlib/`) come from Aoi's `uv.lock` when tests run (ortools is not used).
 - In addition, tests use Aoi at `AOI_ROOT`.
   - SakAnalytics: `tests/test_propositions.py:195` (`sakanalytics`, put on the path by `conftest.py`).
   - Aoi's `scripts/`: `tests/test_c001_replay_compare.py:7` (`compare_c001_replay`) and `tests/test_c001_exploratory_candidates.py:14` (`check_c001_exploratory_candidates.py`).
@@ -153,7 +153,7 @@ This README is the same file as Aoi's `pythdragoras/README.md`. Links to documen
 
 ### Cycle paths
 
-`aoi_paths.py` lives in only one place, Aoi's top level (not in this repository). `core/littlebit_approx.py` and `core/littlebit_holdout.py` do not guess the layout. The cycle folder is passed with `--cycle-dir`. When omitted, use `--root` or the `AOI_ROOT` environment variable plus the `AOI_RESEARCH_CYCLE` environment variable (`<root>/cycles/<name>`).
+`aoi_paths.py` lives in only one place, Aoi's top level (not in this repository). `pythlib/littlebit_approx.py` and `pythlib/littlebit_holdout.py` do not guess the layout. The cycle folder is passed with `--cycle-dir`. When omitted, use `--root` or the `AOI_ROOT` environment variable plus the `AOI_RESEARCH_CYCLE` environment variable (`<root>/cycles/<name>`).
 
 The SHA-256 of these 2 files is pinned in Aoi's `cycles/c001-chunichi/outputs/exploratory/littlebit-holdout/holdout.provenance.json`. The child's CI reads `source_sha256` and `source_divergence` from the checked-out Aoi as-is. On pull requests a source byte difference is only a warning; on push to main and on schedule it fails. It also fails when the flag is missing. The evidence's `evidence_sha256`, inputs, and `holdout.json` / `holdout.md` are not changed.
 
@@ -231,7 +231,7 @@ External assertions (articles, reports, other AIs) are registered as claims, not
 
 ## Turning latent patterns into candidate conditions
 
-`core/littlebit_approx.py` turns human-written candidate condition masks into a unit × condition 0/1 matrix and decomposes it with the LittleBit formula (`littlebit_prune.littlebit`). Each latent axis becomes one condition, "does this unit follow the pattern", and is passed to `search`. Counting of holds and counterexamples remains `search`'s bit operations. The target column is not passed to the factors. Added conditions carry `source=littlebit-approx`, rank, seed, the original conditions and weights, and `posthoc=true`. The registration category follows `registration_audit.classify`, and this construction is posthoc.
+`pythlib/littlebit_approx.py` turns human-written candidate condition masks into a unit × condition 0/1 matrix and decomposes it with the LittleBit formula (`littlebit_prune.littlebit`). Each latent axis becomes one condition, "does this unit follow the pattern", and is passed to `search`. Counting of holds and counterexamples remains `search`'s bit operations. The target column is not passed to the factors. Added conditions carry `source=littlebit-approx`, rank, seed, the original conditions and weights, and `posthoc=true`. The registration category follows `registration_audit.classify`, and this construction is posthoc.
 
 The procedure and the rules for dropped axes and residual clues are in [docs/littlebit-approx.md](docs/littlebit-approx.md). The c001 rankings are under `cycles/c001-chunichi/outputs/exploratory/littlebit-approx/`. Confirmation records are in `confirmation.md`.
 
@@ -239,20 +239,20 @@ The null hypothesis treats each season as independent, so it ignores team streng
 For that reason a comparison with all teams over the same period (an empirical baseline) is always shown alongside.
 
 ```bash
-uv run python pythdragoras/npb/season.py --season cycles/c001-chunichi/outputs/season.jsonl \
+uv run python pythdragoras/pythlib/season.py --season cycles/c001-chunichi/outputs/season.jsonl \
   --config cycles/c001-chunichi/analysis.toml --hypotheses cycles/c001-chunichi/hypotheses.toml \
   --propositions cycles/c001-chunichi/propositions.toml --claims cycles/c001-chunichi/claims.toml \
   --outdir cycles/c001-chunichi/outputs
 ```
 
-## Incremental search starting from seasons (npb/season_sensitivity.py)
+## Incremental search starting from seasons (pythlib/season_sensitivity.py)
 
 First vary the annual-stat metrics, weights, and boundaries, and examine changes and stability.
 Once promising candidates or years where the explanation breaks are visible, move on to the per-game level in the next section.
 This CLI runs on the standard library alone and does not need SciPy.
 
 ```bash
-python -S pythdragoras/npb/season_sensitivity.py \
+python -S pythdragoras/pythlib/season_sensitivity.py \
   --season cycles/c001-chunichi/outputs/season.jsonl \
   --additional-season cycles/c001-chunichi/references/season-2026-central-summary.jsonl \
   --config cycles/c001-chunichi/season_sensitivity.toml \
@@ -279,7 +279,7 @@ and the per-year table in [the measured results](https://github.com/myon-bioinfo
 2026 is a retrospective match that includes known results, not fully blind.
 After 2026 is merged into the regular season table, the auxiliary input is removed.
 
-## Next stage: changing per-game runs (npb/score_sensitivity.py)
+## Next stage: changing per-game runs (pythlib/score_sensitivity.py)
 
 Borrowing NNUE's idea of "update only what changed", it subtracts a game's contribution and adds the new one.
 No neural net or trained weights are used. The target is the same raw game records as SakAnalytics.
@@ -287,7 +287,7 @@ RF, RA, W, L, and T are updated incrementally and only derived values are re-eva
 The whole search is proportional to target games × steps × 2 axes.
 
 ```bash
-uv run python pythdragoras/npb/score_sensitivity.py \
+uv run python pythdragoras/pythlib/score_sensitivity.py \
   --games data/observations/npb_calendar/games.jsonl \
   --config cycles/c001-chunichi/analysis.toml \
   --max-step 3 --out cycles/c001-chunichi/outputs/score_sensitivity.json
@@ -322,7 +322,7 @@ The input range is exactly the raw records the user prepared. Season completenes
 Verification: for 80 random games, **each edit point** of both RF/RA axes and 4 steps is checked against an independent full recomputation.
 Ties, 0 runs allowed, team orientation, duplicate/invalid raw records, exclusions, selection leakage from verification years, and the CLI are also tested.
 
-## LittleBit 3-way survey (experimental, `core/littlebit_survey.py`)
+## LittleBit 3-way survey (experimental, `pythlib/littlebit_survey.py`)
 
 An experiment measuring how well image regions and centroids can be estimated without multiplication or floating point. It is a single standard-library-only file and does not change existing processing such as `pythdragoras.py`.
 
@@ -332,7 +332,7 @@ An experiment measuring how well image regions and centroids can be estimated wi
 - **Core promise**: Way1–3 core functions (`CORE_FUNCTIONS`) use no `*`, `/`, `**`, or floating point. Indices are built by adding row offsets. Tests check the AST. Ratios become decimals only for display (`--report`). Random seeds are fixed.
 
 ```bash
-python core/littlebit_survey.py --report
+python pythlib/littlebit_survey.py --report
 ```
 
 ### Pass lines and their basis
@@ -355,9 +355,9 @@ Measured on 6 kinds of 64x64 synthetic images. Tests use fixed seeds (11–16), 
 
 ## Node entry (Node 26+)
 
-- `node vendor/py_launch.cjs --env-var LITTLEBIT_SURVEY_PYTHON -- core/littlebit_survey.py <args>`
-- `node vendor/py_launch.cjs --env-var SEASON_SENSITIVITY_PYTHON -- npb/season_sensitivity.py <args>`
-- `node vendor/py_launch.cjs --env-var SCORE_SENSITIVITY_PYTHON -- npb/score_sensitivity.py <args>`
+- `node vendor/py_launch.cjs --env-var LITTLEBIT_SURVEY_PYTHON -- pythlib/littlebit_survey.py <args>`
+- `node vendor/py_launch.cjs --env-var SEASON_SENSITIVITY_PYTHON -- pythlib/season_sensitivity.py <args>`
+- `node vendor/py_launch.cjs --env-var SCORE_SENSITIVITY_PYTHON -- pythlib/score_sensitivity.py <args>`
 
 There are no per-tool `.cjs` wrappers: each command calls the vendored shared launcher `vendor/py_launch.cjs` (pinned in `vendor.lock.json`) directly, and `--env-var` names the interpreter override. A Node older than 26 exits 2.
 Arguments, stdin/stdout/stderr and the exit code are passed through unchanged; Python runs with `-S`, including interpreter discovery.

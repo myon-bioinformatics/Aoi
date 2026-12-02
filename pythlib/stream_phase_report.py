@@ -8,10 +8,13 @@ from __future__ import annotations
 import argparse, csv, html, json, re
 from collections import deque; from pathlib import Path
 
-try:
-    from .littlebit_jev_5way_survey import CalibratedTernaryPatch, FiveWaySurveyEngine
-except ImportError:
-    from littlebit_jev_5way_survey import CalibratedTernaryPatch, FiveWaySurveyEngine
+if __package__ in (None, ""):
+    import sys
+    _top = str(Path(__file__).resolve().parents[1])
+    if _top not in sys.path:
+        sys.path.insert(0, _top)
+
+from pythlib.littlebit_jev_5way_survey import CalibratedTernaryPatch, FiveWaySurveyEngine
 
 
 def image_patches(buffer, width, height, channels=1):
@@ -197,10 +200,7 @@ def main(argv=None):
                 parser.error('--columns required with --csv')
             engine = None
             if args.observable_spec:
-                try:
-                    from .observable_choice import ObservableChoice, Prototype
-                except ImportError:
-                    from observable_choice import ObservableChoice, Prototype
+                from pythlib.observable_choice import ObservableChoice, Prototype
                 spec = json.loads(args.observable_spec.read_text(encoding='utf-8'))
                 engine = ObservableChoice([Prototype(c['name'], c.get('must_and', 0),
                                           c.get('forbid_not', 0), tuple(c.get('or_masks', [])))

@@ -1054,7 +1054,8 @@
       "attributes": {
         "structure_tools.parse_structure": 3,
         "structured_readers.strict_json": 2,
-        "vacuum_model.vacuum_evaluate": 3
+        "vacuum_model.vacuum_evaluate": 1,
+        "vacuum_problem.prepare_vacuum": 2
       },
       "by_tree": {
         "scripts": {
@@ -1062,7 +1063,7 @@
           "attributes": {
             "structure_tools.parse_structure": 2,
             "structured_readers.strict_json": 1,
-            "vacuum_model.vacuum_evaluate": 2
+            "vacuum_problem.prepare_vacuum": 2
           },
           "dynamic_import_sites": 0,
           "files": 1,
@@ -1081,7 +1082,7 @@
         }
       },
       "declared": [],
-      "distinct_attributes": 3,
+      "distinct_attributes": 4,
       "dynamic_import_sites": 0,
       "files": 2,
       "import_sites": 6
@@ -2919,7 +2920,7 @@
       "attributes": {
         "structure_tools.parse_structure": 2,
         "structured_readers.strict_json": 1,
-        "vacuum_model.vacuum_evaluate": 2
+        "vacuum_problem.prepare_vacuum": 2
       },
       "dynamic_lines": [],
       "file": "scripts/ssis_vacuum_relax.py",

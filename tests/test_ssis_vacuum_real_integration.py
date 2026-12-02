@@ -24,37 +24,6 @@ FORCEFIELD = CYCLE / "fixtures" / "two-points-forcefield.json"
 # Immutable source snapshots for the real integration, not moving main refs.
 SSIS_COMMIT = "0bf49dfa725a78d42cd249e64ddaec0f6359ad12"
 ONTO_COMMIT = "e3acb660559dff9f61defc168001c10e74520753"
-K_COULOMB = 138.935458  # kJ mol^-1 nm e^-2, independent analytic oracle
-
-
-def analytic_pair(distance_nm, sites):
-    """Closed-form energy and dE/dr for the two *unbonded* fixture sites."""
-    left, right = sites
-    charge_product = left["charge_e"] * right["charge_e"]
-    epsilon = math.sqrt(left["epsilon_kj_mol"] * right["epsilon_kj_mol"])
-    sigma = (left["sigma_nm"] + right["sigma_nm"]) / 2
-    sr6 = (sigma / distance_nm) ** 6
-    sr12 = sr6 * sr6
-    coulomb = K_COULOMB * charge_product / distance_nm
-    lj = 4 * epsilon * (sr12 - sr6)
-    derivative = (-K_COULOMB * charge_product / distance_nm**2
-                  + 24 * epsilon * (sr6 - 2 * sr12) / distance_nm)
-    return coulomb, lj, derivative
-
-
-def equilibrium_nm(sites):
-    """Analytic force-balance reference; not a second relaxation runner."""
-    low, high = 0.30, 0.40
-    assert analytic_pair(low, sites)[2] < 0 < analytic_pair(high, sites)[2]
-    for _ in range(60):
-        middle = (low + high) / 2
-        if analytic_pair(middle, sites)[2] > 0:
-            high = middle
-        else:
-            low = middle
-    return (low + high) / 2
-
-
 @unittest.skipUnless(os.environ.get("AOI_C004_REAL_INTEGRATION") == "1",
                      "real SSIS/OnTautoLogy checkouts are supplied by the pinned CI lane")
 class C004RealVacuumPipeline(unittest.TestCase):
@@ -77,6 +46,10 @@ class C004RealVacuumPipeline(unittest.TestCase):
         from seqlib.structured_readers import strict_json
         from seqlib.structure_tools import parse_structure
         from seqlib.vacuum_model import vacuum_evaluate
+        from seqlib.vacuum_reference import isolated_pair_reference, bracketed_pair_minimum
+        # Static methods: accessing test methods must not bind the test instance.
+        cls.pair_reference = staticmethod(isolated_pair_reference)
+        cls.pair_minimum = staticmethod(bracketed_pair_minimum)
         cls.structure = parse_structure(PDB.read_text(encoding="utf-8"), format="pdb")
         cls.params = strict_json(FORCEFIELD.read_text(encoding="utf-8"))
         cls.single_point = vacuum_evaluate(cls.structure, cls.params, model="1")
@@ -122,7 +95,10 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.assertEqual(measured["visualization"]["coordinate_unit"], "angstrom")
         self.assertEqual(measured["visualization"]["nodes"], ["a0", "a1"])
         self.assertEqual(measured["visualization"]["positions"]["a1"], [10.0, 0.0, 0.0])
-        c, lj, derivative = analytic_pair(1.0, self.params["sites"])
+        reference = self.pair_reference(1.0, self.params["sites"])
+        c = reference["energy_kj_mol"]["coulomb"]
+        lj = reference["energy_kj_mol"]["lennard_jones"]
+        derivative = reference["denergy_dr_kj_mol_nm"]
         energy = measured["energy_kj_mol"]
         self.assertAlmostEqual(energy["bond"], 0.0, places=12)
         self.assertAlmostEqual(energy["coulomb"], c, places=11)
@@ -207,15 +183,20 @@ class C004RealVacuumPipeline(unittest.TestCase):
                 self.assertEqual(right[1:], [0.0, 0.0])
                 self.assertAlmostEqual((left[0] + right[0]) / 2, midpoint, places=10)
                 self.assertGreater(right[0], left[0])
-                c, lj, derivative = analytic_pair((right[0] - left[0]) / 10, sites)
-                self.assertAlmostEqual(frame["energy_kj_mol"], c + lj, places=10)
-                self.assertAlmostEqual(frame["max_abs_gradient_kj_mol_nm"], abs(derivative), places=10)
+                reference = self.pair_reference((right[0] - left[0]) / 10, sites)
+                self.assertAlmostEqual(
+                    frame["energy_kj_mol"], reference["energy_kj_mol"]["total"], places=10
+                )
+                self.assertAlmostEqual(
+                    frame["max_abs_gradient_kj_mol_nm"],
+                    abs(reference["denergy_dr_kj_mol_nm"]), places=10
+                )
 
         final = report["final"]
         self.assertEqual(final["atom_count"], 2)
         coords = final["visualization"]["positions"]
         self.assertEqual(coords, frames[-1]["positions_angstrom"])
-        half_distance_angstrom = 5 * equilibrium_nm(sites)
+        half_distance_angstrom = 5 * self.pair_minimum(sites, 0.30, 0.40)
         for key, sign in (("a0", -1), ("a1", 1)):
             self.assertAlmostEqual(coords[key][0], midpoint + sign * half_distance_angstrom, delta=2e-6)
         tolerance = float(self.recipe["vars"]["gradient_tolerance"])
@@ -223,7 +204,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
         forces = final["forces_kj_mol_nm"]
         self.assertEqual(len(forces), 2)
         separation = (coords["a1"][0] - coords["a0"][0]) / 10
-        derivative = analytic_pair(separation, sites)[2]
+        derivative = self.pair_reference(separation, sites)["denergy_dr_kj_mol_nm"]
         for force, expected in zip(forces, (derivative, -derivative), strict=True):
             self.assertAlmostEqual(force[0], expected, places=10)
             self.assertEqual(force[1:], [0.0, 0.0])

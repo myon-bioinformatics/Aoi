@@ -36,6 +36,24 @@
       "destination": "vendor/cli_args-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/CaChereCyCle",
+      "ref": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde",
+      "commit": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde",
+      "source": "cacherecycle.py",
+      "destination": "vendor/cacherecycle.py",
+      "blob_sha": "6cdf587e73c3e57262ecd8beffee0a6c075e7494",
+      "sha256": "66860c8c86bcabb545be976d9641542766777276e1a0812649ba63b9a612f2aa"
+    },
+    {
+      "repository": "myon-bioinformatics/CaChereCyCle",
+      "ref": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde",
+      "commit": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde",
+      "source": "LICENSE",
+      "destination": "vendor/CaChereCyCle-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

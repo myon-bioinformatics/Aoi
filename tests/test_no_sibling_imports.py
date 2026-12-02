@@ -5,7 +5,7 @@
 既知の例外は KNOWN_EXCEPTIONS に (ファイル, 対象) で書く。
 例外が使われなくなったら、このテストが落ちるので消す。Aoi の dragowing/ でも同じ結果になる。
 """
-import ast, sys
+import ast, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -109,3 +109,20 @@ def test_benchmark_exception_is_limited_to_the_local_helper():
     ):
         uses = {(rel, use) for use in _uses(ast.parse(code))}
         assert uses and not uses.intersection(KNOWN_EXCEPTIONS)
+
+
+def test_stdlib_entry_does_not_eagerly_import_native_overlap(tmp_path):
+    """The generic renderer must not import optional scientific engines on entry."""
+    code = (
+        "import sys\n"
+        f"sys.path.insert(0, {str(ROOT)!r})\n"
+        "import dragowing\n"
+        "assert callable(dragowing.render_report)\n"
+        "assert not any(name == 'draglib' or name.startswith('draglib.') for name in sys.modules)\n"
+        "assert 'polars' not in sys.modules and 'numpy' not in sys.modules\n"
+        "print('native overlap stays opt-in')\n"
+    )
+    proc = subprocess.run([sys.executable, "-I", "-S", "-c", code],
+                          cwd=tmp_path, text=True, capture_output=True, timeout=20, check=False)
+    assert proc.returncode == 0, proc.stderr
+    assert "native overlap stays opt-in" in proc.stdout

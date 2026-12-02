@@ -1,6 +1,4 @@
 """Verify actual cross-repository package imports without site packages or aliases."""
-import os
-import subprocess
 import sys
 import tempfile
 import tomllib
@@ -8,14 +6,22 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "vendor"))
+from cli_args import Command, build_env, run_command  # noqa: E402
 
 
 class CanonicalPackages(unittest.TestCase):
     def run_python(self, *args, cwd=ROOT):
-        env = {k: v for k, v in os.environ.items()
-               if k not in ("PYTHONPATH", "PYTHONHOME", "AOI_ROOT", "AOI_RESEARCH_CYCLE")}
-        result = subprocess.run([sys.executable, "-I", "-S", *args], cwd=cwd,
-                                env=env, text=True, capture_output=True, timeout=60)
+        # Only Aoi's isolation policy and assertion belong here; cli_args owns execution.
+        env = build_env()
+        for key in ("PYTHONPATH", "PYTHONHOME", "AOI_ROOT", "AOI_RESEARCH_CYCLE"):
+            env.pop(key, None)
+        command = Command((sys.executable, "-I", "-S", *args))
+        result = run_command(command, cwd=cwd, env=env, timeout=60,
+                             max_output_bytes=1_000_000)
+        self.assertTrue(result.executed)
+        self.assertFalse(result.timed_out, result.stdout + result.stderr)
+        self.assertFalse(result.output_limited, result.stdout + result.stderr)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout
 

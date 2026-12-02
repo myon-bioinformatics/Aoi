@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 import queryu
-from cache_core import CacheIntegrityError
+from queryulib.cache_core import CacheIntegrityError
 
 
 def test_archive_binary_round_trip_is_streamed(tmp_path):
@@ -181,7 +181,7 @@ def test_archive_rejects_bad_inputs_and_cleans_partial(tmp_path, monkeypatch):
     assert not tar.exists() and not (tmp_path / "archive.tar.partial").exists()
     link.unlink()
 
-    import tar_archive
+    from queryulib import tar_archive
     def broken_link(source, dest):
         Path(dest).write_bytes(b"other writer")
         raise FileExistsError(dest)
@@ -210,7 +210,7 @@ def test_archive_output_limits_and_missing_names(tmp_path):
 
 
 def test_archive_standalone_single_file_is_really_self_contained(tmp_path):
-    """The builder inlines tar_archive, so isolated -I runs need no core checkout."""
+    """The builder inlines tar_archive, so isolated -I runs need no queryulib checkout."""
     root = Path(__file__).resolve().parents[1]
     standalone = tmp_path / "queryu.py"
     built = subprocess.run([sys.executable, str(root / "scripts/build_single_file.py"), str(standalone)],

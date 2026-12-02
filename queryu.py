@@ -10,7 +10,7 @@
   📦 python queryu.py archive pack|list|get                    汎用tarの作成・一覧・部分取得
   😀 python queryu.py emoji --lookup TEXT [--names FILE] …          絵文字の名前（npm の Unicode データ）
   🧹 python queryu.py post -i EXTRACTED.json [--sort …] [--filter …]  抽出結果の並べ替え・絞り込み
-キャッシュの最小 API（Cache・CacheIntegrityError）は core/cache_core.py（Aoi の配布物と BlueProbe も使う）。
+キャッシュの最小 API（Cache・CacheIntegrityError）は queryulib/cache_core.py（Aoi の配布物と BlueProbe も使う）。
 
 来歴（manifest.jsonl の1行）:
   key, url, group, status, file, sha256, bytes, fetched_at, last_modified, etag, code_version
@@ -50,11 +50,8 @@ if __name__ == "__main__":
     here = Path(__file__).resolve().parent
     sys.path.insert(0, str(here))
 
-_CORE = str(Path(__file__).resolve().parent / "core")  # このプロジェクトの core/cache_core.py（後ろに足すので上書きしない）
-if _CORE not in sys.path:
-    sys.path.append(_CORE)
-from cache_core import Cache as _Cache, CacheIntegrityError
-from tar_archive import pack as archive_pack, list_entries as archive_list, get as archive_get, main as _archive_main
+from queryulib.cache_core import Cache as _Cache, CacheIntegrityError
+from queryulib.tar_archive import pack as archive_pack, list_entries as archive_list, get as archive_get, main as _archive_main
 
 
 class Cache(_Cache):
@@ -1042,9 +1039,9 @@ def _requested_pattern(key: str) -> dict[str, Any]:
         if not isinstance(key, str) or not key.strip().lower().startswith("npb_"):
             raise
         try:
-            from npb_patterns import get_pattern as research_pattern
+            from probelib.npb_patterns import get_pattern as research_pattern
         except ModuleNotFoundError as exc:
-            if exc.name != "npb_patterns":
+            if exc.name not in {"probelib", "probelib.npb_patterns"}:
                 raise
             raise original_error from None
         from copy import deepcopy

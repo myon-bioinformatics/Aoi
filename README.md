@@ -35,7 +35,7 @@ Topics: datasets, fetch support, Cypher, SPARQL, automation
 RDFの語彙・主語述語目的語・型付きリテラルの解釈はONTOの `ontology.py` が担当する。
 汎用の期待リンクの欠落検査は [親の `tools/mottainai.py`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/tools/mottainai.py) に集約した。
 
-`graph_query.py` は、既存のNeo4j/ArcadeDB用パラメータ付きCypherを生成し、明示された接続先で実行できる。
+`queryulib/graph_query.py` は、既存のNeo4j/ArcadeDB用パラメータ付きCypherを生成し、明示された接続先で実行できる。
 読み書きする値はRDFのN3字句文字列のままで、正規化・推論は行わない。保存先のスコープをクエリ文字列へ埋め込まず、
 `$scope` と `$rows` をバインドする。SPARQL SELECTの評価も `sparql_select(graph, query)` で委譲できる。
 標準ライブラリのみでCypherを**生成**でき、Neo4jへの接続には既存のオプション依存 `neo4j`、
@@ -43,13 +43,13 @@ SPARQLにはRDFを渡す呼び出し側の `rdflib` が必要。新しい常時�
 
 ```sh
 # 生成のみ：ネットワーク無し
-python -S graph_query.py read example
-printf '%s\n' '[{"subject":"<urn:s>","predicate":"<urn:p>","object":"<urn:o>"}]' | python -S graph_query.py write example --rows -
+python -S queryulib/graph_query.py read example
+printf '%s\n' '[{"subject":"<urn:s>","predicate":"<urn:p>","object":"<urn:o>"}]' | python -S queryulib/graph_query.py write example --rows -
 python -S -m unittest discover -s tests -p 'test_graph_query.py'
 ```
 
 ```python
-import graph_query
+from queryulib import graph_query
 statement, parameters = graph_query.cypher('scope', rows=None)
 # graph_query.execute('neo4j', 'scope')  # 明示設定したDBに接続
 # graph_query.sparql_select(rdf_graph, 'SELECT ?s WHERE { ?s ?p ?o }')
@@ -79,7 +79,7 @@ Handles fetching and building observation datasets. It keeps the load on sources
 - **Cache and provenance**: saves fetched pages and appends one provenance line per fetch (URL, time, SHA-256, ETag, code version). 304s and 404s are also kept as "checked" records.
 - **Care for sources**: cache first, conditional GETs, serial requests, and a default 3-second interval. `--plan` estimates counts and waiting time without fetching.
 - **Observation datasets**: builds one-record-per-line JSONL and a manifest from a source's pages (a [BlueProbe](https://github.com/myon-bioinformatics/BlueProbe) source).
-- **Queries** (`ask/`): turns Japanese questions into a fixed type and answers from results PythDRagoras has already judged ([docs/ask.md](docs/ask.md)).
+- **Queries** (`queryulib/ask.py`): turns Japanese questions into a fixed type and answers from results PythDRagoras has already judged ([docs/ask.md](docs/ask.md)).
 
 This repository was split out from the [Aoi](https://github.com/myon-bioinformatics/Aoi) subproject [`queryu/`](https://github.com/myon-bioinformatics/Aoi/tree/main/queryu) (see "Relationship with Aoi" below).
 
@@ -87,7 +87,7 @@ This repository was split out from the [Aoi](https://github.com/myon-bioinformat
 
 ### Single-file entry (experimental)
 
-`python scripts/build_single_file.py dist-single/queryu.py` generates a `queryu.py` containing the canonical `core/cache_core.py` classes. The generated file supports `--help` and the offline cache API without a checkout. To execute dataset commands, place `blueprobe.py` and the required source module alongside it; for example, `npb_calendar.py` (BlueProbe's `npb/`) is needed for `--source npb_calendar`. `share`, `emoji` and `post` are already inside it. The default freeze-list path is beside the generated file. Building the entry does not install a uv tool or include source modules. Regenerate it when either input changes.
+`python scripts/build_single_file.py dist-single/queryu.py` generates a `queryu.py` containing the canonical `queryulib/cache_core.py` classes. The generated file supports `--help` and the offline cache API without a checkout. To execute dataset commands, place `blueprobe.py` and the required source module alongside it; for example, `npb_calendar.py` (BlueProbe's `npb/`) is needed for `--source npb_calendar`. `share`, `emoji` and `post` are already inside it. The default freeze-list path is beside the generated file. Building the entry does not install a uv tool or include source modules. Regenerate it when either input changes.
 
 ```bash
 python scripts/build_single_file.py dist-single/queryu.py
@@ -103,7 +103,7 @@ python dist-single/queryu.py --source your_source --years 2024 \
 
 Replace `your_source` with the name of an available source module. The command reports cache counts and missing pages; it does not fetch or create a dataset. Without BlueProbe the command exits 2 with a placement hint. Actual extraction and fetching need the corresponding source component and, when building a dataset, `--out`.
 
-Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). There are no runtime dependencies: `ask/suggest.py` uses `vendor/aoi/shrink/numpy_min.py`, vendored from Aoi and pinned in `vendor.lock.json` (it uses the system LAPACK/BLAS through ctypes when present and falls back to the standard library). numpy is a dev dependency, used only to compare results in tests.
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). There are no runtime dependencies: `queryulib/suggest.py` uses `vendor/aoi/shrink/numpy_min.py`, vendored from Aoi and pinned in `vendor.lock.json` (it uses the system LAPACK/BLAS through ctypes when present and falls back to the standard library). numpy is a dev dependency, used only to compare results in tests.
 Extraction (`blueprobe`, `npb_calendar`, `npb_team_annual`) checks out [BlueProbe](https://github.com/myon-bioinformatics/BlueProbe) and passes it on `PYTHONPATH`. Aoi's `blueprobe/` is not used. QueRyu never looks for a sibling directory itself; inside Aoi, `python aoi.py queryu …` (or `import aoi`) puts Aoi's `blueprobe/` on the path.
 
 ```bash
@@ -119,23 +119,22 @@ The main arguments of `queryu.py` are `--source`, `--years`, `--cache`, `--out`,
 - `--cache` is optional. Without it, fetched pages are used for that run only and nothing is written (`--offline` needs `--cache`). The cache location is the caller's choice (Aoi's pipeline passes `data/raw/<source>`).
 - `--month-key` takes a template that needs no shell quotes, such as `YYYY_MM` (YYYY = 4-digit year, MM = 2-digit month), or a regex with named `year` / `month` groups.
 
-`ask/ask.py` takes the question as plain words, with no quotes, in any order with the options. Without a question it reads one question per line from standard input (a pipe or a FIFO) and answers them in order (`--json`: one JSON object per line). `--query -` reads the Query JSON from standard input.
+`queryulib/ask.py` takes the question as plain words, with no quotes, in any order with the options. Without a question it reads one question per line from standard input (a pipe or a FIFO) and answers them in order (`--json`: one JSON object per line). `--query -` reads the Query JSON from standard input.
 
 ```bash
-python ask/ask.py P1 の判例は？ --results out
-mkfifo q && python ask/ask.py --results out --format json < q &   # then: echo "P1 の判例は？" > q
+python queryulib/ask.py P1 の判例は？ --results out
+mkfifo q && python queryulib/ask.py --results out --format json < q &   # then: echo "P1 の判例は？" > q
 ``` An example of building a dataset is under "Datasets" below.
 
 ## Layout
 
 | File | Contents |
 |---|---|
-| `queryu.py` | The single file (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 😀 `emoji` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python) |
-| `core/cache_core.py` | Standard-library-only offline cache/snapshot API ("Stdlib cache distribution" below). `queryu.py` adds its own `core/` to the end of the path |
+| `queryu.py` | The main entry point (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 📦 `archive` · 📦 `blob` · 😀 `emoji` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python) |
+| `queryulib/` | Sub-feature modules: `cache_core.py` (stdlib-only offline cache/snapshot API, "Stdlib cache distribution" below), `tar_archive.py` (plain tar streaming), `graph_query.py` (Cypher / SPARQL), `ask.py` (queries), `suggest.py` (proposition ID candidates for confirmation), `bank.py` (list of registered questions) |
 | `frozen_seasons.json` | Manual freeze list of seasons that are not rechecked |
-| `ask/` | Queries (`ask.py`), proposition ID candidates for confirmation (`suggest.py`), list of registered questions (`bank.py`) |
 | `docs/ask.md` | Query spec |
-| `tests/` | pytest, one file per purpose: `test_queryu.py` (📥 fetch, `--plan`, freeze, single file) · `test_queryu_cache.py` (🗃️ cache, `share`, urllib) · `test_queryu_ask.py` (`ask/`) · `test_queryu_emoji.py` (😀) · `test_queryu_post.py` (🧹) · `test_queryu_numpy_min.py` (vendored numpy_min vs NumPy) · `test_fleet.py` (🌐 shared checks through `vendor/fleet_check.py`: 🔒 lock, 📌 parent pins, ⏱️ benchmark guard, 🧾 CI receipts) · layout guards |
+| `tests/` | pytest, one file per purpose: `test_queryu.py` (📥 fetch, `--plan`, freeze, single file) · `test_queryu_cache.py` (🗃️ cache, `share`, urllib) · `test_queryu_ask.py` (`queryulib/ask.py`, `suggest.py`) · `test_queryu_emoji.py` (😀) · `test_queryu_post.py` (🧹) · `test_queryu_numpy_min.py` (vendored numpy_min vs NumPy) · `test_fleet.py` (🌐 shared checks through `vendor/fleet_check.py`: 🔒 lock, 📌 parent pins, ⏱️ benchmark guard, 🧾 CI receipts) · layout guards |
 
 ## Care for sources
 
@@ -226,13 +225,13 @@ execution attestation.
 
 ## Stdlib cache distribution
 
-`core/cache_core.py` is the minimal offline API (`Cache`, `CacheIntegrityError`). It
+`queryulib/cache_core.py` is the minimal offline API (`Cache`, `CacheIntegrityError`). It
 verifies the original body bytes and exports `html-snapshot/1`, without BlueProbe,
 NumPy, HTTP clients, Aoi files or an implicit source checkout. Unknown code
 provenance remains `None`; callers may pass `source_version` explicitly. The full
 `queryu.Cache` subclasses this core and retains its existing Git/timestamp hooks.
 
-`core/cache_core.py` is one self-contained file: copy it alone to use the min API
+`queryulib/cache_core.py` is one self-contained file: copy it alone to use the min API
 (Aoi does so; nothing is bundled). The min API is the cache/snapshot subset, not the
 full planner or question index. Acquisition uses the existing synchronous urllib
 client; no asynchronous support is claimed by the min API. Whole-tree subtree synchronization remains the
@@ -240,7 +239,7 @@ Aoi/QueRyu development relationship. MIT notices are kept in `LICENSE`.
 
 ## Querying, handing over, and concurrently fetching the cache (`queryu.py share`)
 
-A stdlib-only module on top of `cache_core.Cache`. It hands fetched bodies, without refetching, to
+A stdlib-only module on top of `queryulib.cache_core.Cache`. It hands fetched bodies, without refetching, to
 the extraction side (BlueProbe, etc.), other checkouts, or other people.
 
 - `query(cache, key=, url=, group=, status=, since=, until=, history=)`:

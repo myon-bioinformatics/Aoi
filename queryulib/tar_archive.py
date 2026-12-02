@@ -17,7 +17,10 @@ import tempfile
 from contextlib import nullcontext
 from pathlib import Path
 
-from cache_core import CacheIntegrityError
+if __package__:
+    from .cache_core import CacheIntegrityError
+else:
+    from cache_core import CacheIntegrityError
 
 __all__ = ["pack", "list_entries", "get", "main"]
 _CHUNK = 1024 * 1024

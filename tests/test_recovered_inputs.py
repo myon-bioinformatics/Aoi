@@ -341,13 +341,14 @@ def test_recovered_renderers_import_without_pytest_paths(tmp_path, command):
     assert '--output' in result.stdout
 
 
-def test_research_loop_and_dragowing_package_coexist_in_clean_process():
+def test_research_loop_and_dragowing_module_coexist_in_clean_process():
     code = '''
 import research_loop.feedback
-import dragowing.dragowing
-import dragowing.draglib.overlap
-from dragowing.dragowing import render_report
+import dragowing
+from draglib import overlap
+from dragowing import render_report
 assert callable(render_report)
+assert overlap._dragowing is dragowing
 '''
     result = run(['-c', code], ROOT)
     assert result.returncode == 0, result.stderr

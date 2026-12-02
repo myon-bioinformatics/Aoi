@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import aoi_paths  # noqa: E402
 import repo_checks as uses  # noqa: E402
 import repo_checks as lock  # noqa: E402
-from dragowing.dragowing import FONT  # noqa: E402
+from dragowing import FONT  # noqa: E402
 
 
 # ==== workflows（旧 test_workflows.py）
@@ -494,7 +494,7 @@ class ChildEntriesThroughAoiTest(unittest.TestCase):
         code = (
             "import sys\n"
             "first = sys.path[0]\n"
-            "import aoi, blueprobe, propositions, dragowing.draglib.overlap\n"
+            "import aoi, blueprobe, propositions; from draglib import overlap\n"
             "import dragowing\n"
             "print(sys.path[0] == first, blueprobe.__file__)\n"
             "print(int(bool(getattr(dragowing, '__path__', None))))\n"
@@ -504,7 +504,7 @@ class ChildEntriesThroughAoiTest(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
         same_first, blueprobe_file = run.stdout.splitlines()[0].split()
         self.assertEqual((same_first, Path(blueprobe_file)), ("True", WORKFLOWS_ROOT / "blueprobe" / "blueprobe.py"))
-        self.assertEqual(run.stdout.splitlines()[1:], ["1", "0"])
+        self.assertEqual(run.stdout.splitlines()[1:], ["0", "1"])
 
     def test_caller_pythonpath_beats_the_sibling_directory(self):
         with tempfile.TemporaryDirectory() as temp:

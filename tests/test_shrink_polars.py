@@ -250,9 +250,9 @@ def inject(name, filename):
     spec.loader.exec_module(module)
 inject("numpy", "shrink/numpy_min.py")
 inject("polars", "shrink/polars_min.py")
-sys.path[:0] = [str(ROOT), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
-from dragowing.draglib.overlap import default_conditions, load_overlap
-from dragowing.dragowing import read_jsonl
+sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
+from draglib.overlap import default_conditions, load_overlap
+from dragowing import read_jsonl
 season = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
 rows = read_jsonl(season)
 result = load_overlap(season, default_conditions(read_jsonl(ROOT / "cycles/c001-chunichi/outputs/propositions.jsonl"), rows))

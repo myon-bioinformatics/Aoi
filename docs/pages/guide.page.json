@@ -140,7 +140,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "$ uv run --locked python aoi.py dragowing/__main__.py --help"
+                      "text": "$ uv run --locked python aoi.py dragowing/dragowing.py --help"
                     },
                     {
                       "type": "links",

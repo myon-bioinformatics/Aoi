@@ -437,6 +437,7 @@ def test_checksum_and_actionlint_cache(tmp_path, monkeypatch):
     assert argv[:3] == ["go", "run", "github.com/rhysd/actionlint/cmd/actionlint@v9.9.9"]
     assert "@latest" not in " ".join(argv)
     assert "-shellcheck=" in argv
+    assert argv[3:5] == ["-ignore", r'label "ubuntu-26\.04(-arm)?" is unknown']   # 🏷️ the 26.04 runners, as the parent
     assert localci.actionlint_argv(record.binary, ["ci.yml"], "/usr/bin/shellcheck")[-3:] == ["-shellcheck", "/usr/bin/shellcheck", "ci.yml"]
 
 
@@ -728,7 +729,7 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
         repo, ref = item["repo"], item["ref"]
         assert localci.SHA_RE.fullmatch(ref.lower()) or (ref == "main" and repo.startswith("myon-bioinformatics/")), item
     assert "actions/setup-python" not in text
-    assert "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0" in text
+    assert "astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1" in text
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in text
     assert "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2" in text
     assert "actions/checkout@v7" not in text
@@ -738,7 +739,7 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     assert checkout and set(checkout) == {"3d3c42e5aac5ba805825da76410c181273ba90b1"}
     assert not [item for item in uses if item["repo"] == "actions/setup-python"]
     uv = [item["ref"] for item in uses if item["repo"] == "astral-sh/setup-uv"]
-    assert set(uv) == {"1db35dd8eee11c5894872e0b383ae6c406cf738d"}
+    assert set(uv) == {"2a39bcff78b189a5800d31cfcf0205c7a3e8381e"}
     upload = [item["ref"] for item in uses if item["repo"] == "actions/upload-artifact"]
     assert upload == ["cf430e030ddbb5b0abf93d22962f4752f3646cd9"] * 2
 

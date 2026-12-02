@@ -86,7 +86,7 @@ python nagoyaction.py run    <pipeline.toml> --dry-run  # only show what would b
 
 A pipeline TOML has `name`, `root`, `[requires]` (Python version, tools), and `[[step]]` (`name`, argument array `run`, `network`, `outputs`). Examples are `pipelines/research.toml` and `pipelines/inbox.toml`.
 
-Steps inherit the runner's environment. NagoyAction never puts other projects on the import path itself: inside Aoi, start it with `python aoi.py nagoyaction run <pipeline.toml>` so that steps such as `queryu/queryu.py` and `inbox/inbox.py` find QueRyu, BlueProbe, SakAnalytics and Aoi's `aoi_npb` by name (`aoi.py` passes Aoi's pytest `pythonpath`). The same goes for `python aoi.py nagoyaction/npb/annual_history_report.py …`.
+Steps inherit the runner's environment. NagoyAction never puts other projects on the import path itself: inside Aoi, start it with `python aoi.py nagoyaction run <pipeline.toml>` so that steps such as `queryu/queryu.py` and `nagoyalib/inbox.py` find QueRyu, BlueProbe, SakAnalytics and Aoi's `aoi_npb` by name (`aoi.py` passes Aoi's pytest `pythonpath`). The same goes for `python aoi.py nagoyaction/nagoyalib/annual_history_report.py …`.
 
 GitHub Actions workflows only call this command (e.g. `.github/workflows/cycle-c001.yml`).
 Org-wide reusable workflows (actionlint, etc.) come from `myon-bioinformatics/myon-bioinformatics`.
@@ -97,15 +97,15 @@ To bring in shared modules from other repositories, use that repository's `vendo
 | File | Contents |
 |---|---|
 | `nagoyaction.py` | 📄 The single file (stdlib only). Pipelines: `doctor` / `show` / `run`. 🔗 `linkcheck` ("Link checking" below). 🧪 `localci` and 🔍 `actionlint` ("Local CI" below; also the pytest plugin `-p nagoyaction`). 🏠 `hub` (local Gitea / Forgejo). 🚦 `publication-gate` and 🪪 `ghi-execution` (`PUBLICATION.md`). Each former module is one section (`# …（旧 localci.py）` etc.), and every section stays callable by name from Python (`nagoyaction.localci_main([...])`, `nagoyaction.hub("status")`, `nagoyaction.decide(...)`) |
-| `npb/research_digest.py`, `docs/research-digest.md` | 📚 Index of research records (R*.md) and proposition judgements (no network or LLM needed). The only polars user |
-| `npb/annual_history_report.py` | 📅 Lists annual audit results and synthetic model verification results side by side, kept separate (reads SakAnalytics' `npb/` through `aoi.py`) |
+| `nagoyalib/research_digest.py`, `docs/research-digest.md` | 📚 Index of research records (R*.md) and proposition judgements (no network or LLM needed). The only polars user |
+| `nagoyalib/annual_history_report.py` | 📅 Lists annual audit results and synthetic model verification results side by side, kept separate (reads SakAnalytics' `npb/` through `aoi.py`) |
 | `pipelines/` | Pipeline definitions (`research.toml`, `inbox.toml`) |
-| `inbox/inbox.py`, `docs/inbox.md` | Question intake |
-| `containers/` | Local LLM container (not connected. "Local LLM container" below) |
+| `nagoyalib/inbox.py`, `nagoyalib/worker.py`, `docs/inbox.md`, `docs/worker.md` | Question intake and opt-in offline research worker |
+| `nagoyalib/llama.py`, `containers/llama.compose.yml` | Local LLM container (not connected. "Local LLM container" below) |
 | `scripts/` | CI and measurement helpers (`check_vendor_aoi.py`, `collect_with_polars_min.py`, `real_forge_smoke.py`, `benchmark_link_case_index.py`) |
 | `tests/` | pytest, one file per section or module (run inside Aoi. "Tests" below); stand-ins such as `fake_forgejo.py` in `tests/fixtures/` |
 
-Aoi calls these by path: `links.yml` → `nagoyaction.py linkcheck`, `ci.yml` and `cycles/c001-chunichi/pipeline.toml` → `npb/research_digest.py`, `c001-replay-audit.yml` → `nagoyaction.py ghi-execution`, and `scripts/c001_publication_policy.py` imports `nagoyaction` for the gate. Aoi's pytest `pythonpath` has `nagoyaction`, `nagoyaction/inbox` and `nagoyaction/npb`.
+Aoi calls these by path: `links.yml` → `nagoyaction.py linkcheck`, `ci.yml` and `cycles/c001-chunichi/pipeline.toml` → `nagoyalib/research_digest.py`, `c001-replay-audit.yml` → `nagoyaction.py ghi-execution`, and `scripts/c001_publication_policy.py` imports `nagoyaction` for the gate. Aoi's pytest `pythonpath` has `nagoyaction`, which exposes `nagoyalib`.
 
 ## Local CI (`nagoyaction.py localci`)
 
@@ -182,9 +182,9 @@ Files you forgot to `git add` exist locally but not on GitHub, so they fail too.
 
 ## Local LLM container (not connected)
 
-`containers/llama.py` and `containers/llama.compose.yml` restore `NagoyAction/containers/`, which was removed in #48.
+`nagoyalib/llama.py` and `containers/llama.compose.yml` restore the local LLM helper and compose definition (originally `NagoyAction/containers/`, removed in #48).
 They use the official llama.cpp server image (digest-pinned) and a model verified by SHA-256, listening only on 127.0.0.1.
-They are not called from the current `pipelines/inbox.toml` or `inbox/inbox.py` (local LLM integration was left out of the first rollout to main).
+They are not called from the current `pipelines/inbox.toml` or `nagoyalib/inbox.py` (local LLM integration was left out of the first rollout to main).
 Tests are in `tests/test_llama_container.py` (no network).
 
 ## Tests

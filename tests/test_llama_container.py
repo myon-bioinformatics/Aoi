@@ -1,19 +1,16 @@
-"""nagoyaction/containers/llama.py（#48 で消えた NagoyAction/containers/llama.py を復元）。ネットワークは使わない。"""
-import hashlib, importlib.util, io
-from pathlib import Path
+"""nagoyaction/nagoyalib/llama.py（#48 で消えた NagoyAction/containers/llama.py を復元）。ネットワークは使わない。"""
+import hashlib, io
 
 import pytest
 
-PATH = Path(__file__).resolve().parents[1] / "containers/llama.py"
+from nagoyalib import llama
+
 IMAGE = "ghcr.io/ggml-org/llama.cpp:server@sha256:" + "a" * 64
 
 
 def load(tmp_path, monkeypatch):
-    spec = importlib.util.spec_from_file_location("aoi_llama", PATH)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    monkeypatch.setattr(module, "MODEL", tmp_path / ".models/model.gguf")
-    return module
+    monkeypatch.setattr(llama, "MODEL", tmp_path / ".models/model.gguf")
+    return llama
 
 
 @pytest.mark.parametrize("image", ["", "ghcr.io/ggml-org/llama.cpp:server", "docker.io/other/llama.cpp@sha256:" + "a" * 64])

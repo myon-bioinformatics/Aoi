@@ -20,9 +20,10 @@ Execution code is checked out from the default branch (main). Results are checke
 
 The intake fingerprint includes only the following code that exists on main, plus the results JSONL actually read.
 
-- `queryu/ask/ask.py`
-- `queryu/ask/bank.py`
-- `nagoyaction/inbox/inbox.py`
+- `queryu/queryulib/ask.py`
+- `queryu/queryulib/bank.py`
+- `queryu/queryulib/suggest.py`
+- `nagoyaction/nagoyalib/inbox.py`
 - `outputs/sets.jsonl` (if present)
 - `outputs/propositions.jsonl` (if present)
 

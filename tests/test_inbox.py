@@ -3,16 +3,16 @@
 The answer-cache section at the end: known answers and the intake cache share one key, the
 registration label matches on every reply path, and a cached answer never crosses snapshot identity.
 """
-import copy, json, urllib.error
+import copy, hashlib, json, urllib.error
 from pathlib import Path
 
 import pytest
 
-import bank
-import inbox
-from ask import Query, answer, answer_results, main, parse, registration_status, validate_query
-from bank import cache_key, key_material, lookup, prepare, snapshot_id
-from inbox import (
+from queryulib import bank
+from nagoyalib import inbox
+from queryulib.ask import Query, answer, answer_results, main, parse, registration_status, validate_query
+from queryulib.bank import cache_key, key_material, lookup, prepare, snapshot_id
+from nagoyalib.inbox import (
     GitHub,
     State,
     allowed_actor,
@@ -124,11 +124,37 @@ def cycle(tmp_path):
 def test_snapshot_uses_real_main_layout(cycle):
     root = Path(__file__).resolve().parents[2]
     got = snapshot(root, cycle)
-    assert "queryu/ask/ask.py" in got
-    assert "queryu/ask/bank.py" in got
-    assert "nagoyaction/inbox/inbox.py" in got
+    assert "queryu/queryulib/ask.py" in got
+    assert "queryu/queryulib/bank.py" in got
+    assert "queryu/queryulib/suggest.py" in got
+    assert "aoi_npb.py" in got
+    for rel in ("queryu/queryulib/ask.py", "queryu/queryulib/bank.py",
+                "queryu/queryulib/suggest.py", "nagoyaction/nagoyalib/inbox.py", "aoi_npb.py"):
+        assert got[rel] == hashlib.sha256((root / rel).read_bytes()).hexdigest()
+    assert got["results/outputs/sets.jsonl"] == hashlib.sha256((cycle / "outputs/sets.jsonl").read_bytes()).hexdigest()
+    assert not any(key.startswith("queryu/ask/") for key in got)
+    assert "nagoyaction/nagoyalib/inbox.py" in got
     assert "results/outputs/sets.jsonl" in got
     assert all("PythDRagoras" not in key and "DRAgoWing" not in key for key in got)
+
+
+def test_snapshot_requires_canonical_code_and_tracks_changes(cycle, tmp_path):
+    source = Path(__file__).resolve().parents[2]
+    root = tmp_path / "trusted-code"
+    paths = ("queryu/queryulib/ask.py", "queryu/queryulib/bank.py",
+             "queryu/queryulib/suggest.py", "nagoyaction/nagoyalib/inbox.py", "aoi_npb.py")
+    for rel in paths:
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((source / rel).read_bytes())
+    original = snapshot(root, cycle)
+    changed = root / paths[2]
+    changed.write_bytes(changed.read_bytes() + b"\n# fingerprint regression\n")
+    updated = snapshot(root, cycle)
+    assert {key for key in original if original[key] != updated[key]} == {paths[2]}
+    changed.unlink()
+    with pytest.raises(FileNotFoundError):
+        snapshot(root, cycle)
 
 
 def test_snapshot_requires_readable_result(cycle):
@@ -295,7 +321,7 @@ def test_reply_failure_does_not_block_later_intake(cycle, tmp_path, monkeypatch)
 
 
 def test_one_comment_exception_does_not_block_later_comment(cycle, tmp_path, monkeypatch):
-    import inbox
+    from nagoyalib import inbox
 
     comments = [
         {
@@ -359,7 +385,7 @@ def test_status_is_question_only(tmp_path):
 def test_untrusted_commands_are_ignored_before_work_and_reply(
     cycle, tmp_path, monkeypatch, body
 ):
-    import inbox
+    from nagoyalib import inbox
 
     monkeypatch.setenv("AOI_INBOX_ALLOWED_ACTORS", "[]")
 
@@ -409,7 +435,7 @@ def test_allowed_actor_handles_owner_members_and_explicit_bots(
 
 
 def test_registration_status_is_conservative_and_rendered():
-    from ask import registration_status, render
+    from queryulib.ask import registration_status, render
 
     posthoc = item()
     posthoc["posthoc"] = True
@@ -435,7 +461,7 @@ def test_registration_status_is_conservative_and_rendered():
 def test_git_never_waits_for_a_credential_prompt(monkeypatch, tmp_path):
     """fetch-guard: fetch/push/ls-remote run without a credential or SSH prompt, within 60 s."""
     import subprocess as sp
-    import inbox as inbox_module
+    from nagoyalib import inbox as inbox_module
     for name in ("GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE", "GIT_SSH_COMMAND"):
         monkeypatch.delenv(name, raising=False)
     seen = {}

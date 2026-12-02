@@ -7,5 +7,5 @@ python = "3.11"
 # Install locked dependencies separately. This pipeline never syncs or fetches.
 [[step]]
 name = "explore"
-run = ["python", "nagoyaction/inbox/inbox.py", "worker", "--seconds", "60", "--max-steps", "20"]
+run = ["python", "aoi.py", "-m", "nagoyalib.inbox", "worker", "--seconds", "60", "--max-steps", "20"]
 network = false

@@ -16,9 +16,7 @@ def load_vendored(name, relpath):
 
 
 SOURCE = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("research_worker", SOURCE / "inbox/worker.py")
-w = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(w)
+from nagoyalib import worker as w
 _cli_args = load_vendored("nagoyaction_cli_args", "vendor/cli_args.py")
 AOI = Path(os.environ.get("AOI_WORKER_TEST_ROOT", SOURCE.parent))
 
@@ -184,9 +182,14 @@ def test_paths_and_offline_capabilities(research, tmp_path, enabled):
 
 
 def test_inbox_cli_worker_dispatch_needs_no_reader_dependencies(tmp_path):
-    result = _cli_args.run_cli(SOURCE / "inbox/inbox.py", "worker", "--seconds", "1",
-                               env=_cli_args.build_env({"AOI_RESEARCH_ENABLED": "0"}), timeout=10)
+    env = _cli_args.build_env({"AOI_RESEARCH_ENABLED": "0"})
+    for key in ("PYTHONPATH", "PYTHONHOME", "PYTHONSAFEPATH", "AOI_ROOT"):
+        env.pop(key, None)
+    command = _cli_args.Command((sys.executable, "-S", "-m", "nagoyalib.inbox",
+                                 "worker", "--seconds", "1"))
+    result = _cli_args.run_command(command, cwd=SOURCE, env=env, timeout=10)
     assert result.returncode == 1 and "worker disabled" in result.stderr
+    assert "Traceback" not in result.stderr
 
 
 def test_normalized_state_path_cannot_escape_containment(research, tmp_path, enabled):
@@ -197,7 +200,7 @@ def test_normalized_state_path_cannot_escape_containment(research, tmp_path, ena
 
 def test_cli_watchdog_also_bounds_snapshot(research, tmp_path, enabled):
     engine = tmp_path / "slow-worker.py"
-    text = (SOURCE / "inbox/worker.py").read_text()
+    text = (SOURCE / "nagoyalib/worker.py").read_text()
     engine.write_text(text.replace('def snapshot(root, cycle, seed):',
                                    'def snapshot(root, cycle, seed):\n    time.sleep(30)'))
     started = time.monotonic()
@@ -212,7 +215,7 @@ def test_cli_watchdog_also_bounds_snapshot(research, tmp_path, enabled):
 def test_cli_signals_do_not_orphan_worker(research, tmp_path, enabled, sig):
     marker = tmp_path / "pid"
     engine = tmp_path / "slow-worker.py"
-    text = (SOURCE / "inbox/worker.py").read_text()
+    text = (SOURCE / "nagoyalib/worker.py").read_text()
     engine.write_text(text.replace('def snapshot(root, cycle, seed):',
         f'def snapshot(root, cycle, seed):\n    Path({str(marker)!r}).write_text(str(os.getpid()))\n    time.sleep(30)'))
     with subprocess.Popen([sys.executable, str(engine), "worker", "--root", str(research),
@@ -232,7 +235,7 @@ def test_cli_signals_do_not_orphan_worker(research, tmp_path, enabled, sig):
 
 @pytest.mark.parametrize("mode", ["_step", "_run"])
 def test_internal_entry_points_also_require_opt_in(mode):
-    result = _cli_args.run_cli(SOURCE / "inbox/worker.py", mode,
+    result = _cli_args.run_cli(SOURCE / "nagoyalib/worker.py", mode,
                                env=_cli_args.build_env({"AOI_RESEARCH_ENABLED": "0"}), timeout=5)
     assert result.returncode == 1 and "worker disabled" in result.stderr
 

@@ -1050,11 +1050,11 @@
       "import_sites": 2
     },
     "seqlib": {
-      "attribute_uses": 5,
+      "attribute_uses": 8,
       "attributes": {
-        "structure_tools.parse_structure": 2,
-        "structured_readers.strict_json": 1,
-        "vacuum_model.vacuum_evaluate": 2
+        "structure_tools.parse_structure": 3,
+        "structured_readers.strict_json": 2,
+        "vacuum_model.vacuum_evaluate": 3
       },
       "by_tree": {
         "scripts": {
@@ -1067,13 +1067,24 @@
           "dynamic_import_sites": 0,
           "files": 1,
           "import_sites": 3
+        },
+        "tests": {
+          "attribute_uses": 3,
+          "attributes": {
+            "structure_tools.parse_structure": 1,
+            "structured_readers.strict_json": 1,
+            "vacuum_model.vacuum_evaluate": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 3
         }
       },
       "declared": [],
       "distinct_attributes": 3,
       "dynamic_import_sites": 0,
-      "files": 1,
-      "import_sites": 3
+      "files": 2,
+      "import_sites": 6
     }
   },
   "schema": 1,
@@ -3206,6 +3217,18 @@
       "file": "tests/test_ssis_vacuum_pipeline.py",
       "import_sites": 1,
       "package": "pytest",
+      "tree": "tests"
+    },
+    {
+      "attributes": {
+        "structure_tools.parse_structure": 1,
+        "structured_readers.strict_json": 1,
+        "vacuum_model.vacuum_evaluate": 1
+      },
+      "dynamic_lines": [],
+      "file": "tests/test_ssis_vacuum_real_integration.py",
+      "import_sites": 3,
+      "package": "seqlib",
       "tree": "tests"
     },
     {

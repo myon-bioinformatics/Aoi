@@ -2,7 +2,6 @@
 # リポジトリ ID は同一性の確認で、コミット SHA のピンではない。
 name: CI
 on:
-  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -13,21 +12,26 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-jobs:
-  changes:
-    permissions:
-      contents: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
+env:
+  UV_PYTHON_PREFERENCE: only-managed  # "3.x" = the newest managed Python, never the runner's own
 
+jobs:
   resolve-vendor:
-    needs: changes
-    if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      product_changed: ${{ steps.paths.outputs.product_changed }}
+      workflow_changed: ${{ steps.paths.outputs.workflow_changed }}
       sha: ${{ steps.aoi.outputs.sha }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/classify-changes@main
       - name: Resolve Aoi commit
+        if: steps.paths.outputs.product_changed == 'true' || github.event_name == 'schedule'
         id: aoi
         env:
           AOI_URL: https://github.com/myon-bioinformatics/Aoi
@@ -80,8 +84,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   test:
-    if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule'
-    needs: [changes, resolve-vendor]
+    if: needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule'
+    needs: resolve-vendor
     name: pytest (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -89,18 +93,18 @@ jobs:
       fail-fast: false
       matrix:
         # Aoi の CI と同じ
-        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        python: ["3.x"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
       - name: Require supported Node in parity CI
         run: node -e "if (+process.versions.node.split('.')[0] < 26) process.exit(1)"
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
-          python-version: "${{ matrix.python }}"
+          python-version: "${{ matrix.python == '3.x' && '3' || matrix.python }}"
           activate-environment: true
           enable-cache: true
           # Pull requests restore the cache and never write it; only main saves it.
@@ -113,7 +117,7 @@ jobs:
           path: .test-deps/aoi
           persist-credentials: false
       - run: python -m compileall -q -x '\.test-deps' .
-      - run: uv run --locked --python "${{ matrix.python }}" pytest -q --junitxml=reports/junit.xml
+      - run: uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest -q --junitxml=reports/junit.xml
         env:
           AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
           # pull_request だけ警告。push（main）・schedule・未設定は失敗。
@@ -128,21 +132,21 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [changes, test]
-    if: always() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule')
+    needs: [resolve-vendor, test]
+    if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule') }}
     permissions:
       contents: read
       actions: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
-      expected-reports: '["junit-py3.11/junit.xml","junit-py3.12/junit.xml","junit-py3.13/junit.xml","junit-py3.14/junit.xml","junit-py3.15/junit.xml"]'
+      expected-reports: '["junit-py3.x/junit.xml"]'
       artifact-pattern: junit-*
       output-artifact: failure-identity
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
 
   actionlint:
-    needs: changes
-    if: needs.changes.outputs.workflow_changed == 'true'
+    needs: resolve-vendor
+    if: ${{ !cancelled() && (needs.resolve-vendor.outputs.workflow_changed == 'true') }}
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
@@ -152,18 +156,18 @@ jobs:
   # pilot/vendor_dispatch.py は vendor.lock.json を検証する。記録フラグは付けない。
   vendor-dispatch:
     name: Vendor dispatch
-    needs: changes
-    if: needs.changes.outputs.product_changed == 'true' || needs.changes.outputs.workflow_changed == 'true' || github.event_name == 'schedule'
+    needs: resolve-vendor
+    if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || needs.resolve-vendor.outputs.workflow_changed == 'true' || github.event_name == 'schedule') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
           python-version: "3.15"
@@ -288,7 +292,7 @@ jobs:
 
   # 🔁 own sources follow main: on schedule / manual run, take main of own repositories and push to main
   follow-main:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule'
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-follow-main.yml@main
     permissions:
       contents: write

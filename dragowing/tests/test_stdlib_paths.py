@@ -40,7 +40,7 @@ def _runner_module():
 @pytest.mark.parametrize("previous", [None, "0", "1"])
 def test_min_numpy_never_probes_or_loads_native_libraries(monkeypatch, previous):
     runner = _runner_module()
-    for name in ("rule_search", "draglib.overlap", "dragowing.draglib.overlap", "numpy"):
+    for name in ("rule_search", "draglib.overlap", "numpy"):
         monkeypatch.delitem(sys.modules, name, raising=False)
     if previous is None:
         monkeypatch.delenv("NUMPY_MIN_PURE", raising=False)
@@ -63,7 +63,7 @@ def test_min_numpy_never_probes_or_loads_native_libraries(monkeypatch, previous)
 @pytest.mark.parametrize("previous", [None, "0", "1"])
 def test_min_numpy_restores_environment_if_import_fails(monkeypatch, previous):
     runner = _runner_module()
-    for name in ("rule_search", "draglib.overlap", "dragowing.draglib.overlap"):
+    for name in ("rule_search", "draglib.overlap"):
         monkeypatch.delitem(sys.modules, name, raising=False)
     if previous is None:
         monkeypatch.delenv("NUMPY_MIN_PURE", raising=False)

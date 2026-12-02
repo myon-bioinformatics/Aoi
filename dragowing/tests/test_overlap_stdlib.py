@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from draglib.overlap import B_COND, default_conditions, load_overlap, parse_cond
-from dragowing.dragowing import read_jsonl
+from dragowing import read_jsonl
 
 REPO = Path(__file__).resolve().parents[1]
 OPS = ('<', '<=', '>', '>=', '==', '!=')
@@ -145,11 +145,10 @@ def test_explicit_selection_preserves_installed_modules(tmp_path):
 def test_stdlib_in_fresh_process_with_all_third_party_imports_blocked(tmp_path, aoi_root):
     # Use an isolated -S interpreter; block the entire library + engine import graph.
     code = '''
-import importlib.abc, importlib.machinery, json, sys, types
+import importlib.abc, json, sys
 from pathlib import Path
 root, data = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-pkg = types.ModuleType('dragowing'); pkg.__path__ = [str(root)]; sys.modules['dragowing'] = pkg
 blocked = {'numpy', 'polars', 'propositions', 'rule_search'}
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
@@ -157,8 +156,8 @@ class Block(importlib.abc.MetaPathFinder):
             raise AssertionError('unexpected import: ' + fullname)
 sys.meta_path.insert(0, Block())
 from draglib.overlap import default_conditions, finalize_conditions, load_overlap, parse_cond
-from dragowing.dragowing import read_jsonl
-from dragowing.dragowing import build_parser
+from dragowing import read_jsonl
+from dragowing import build_parser
 before = list(sys.path)
 rows = read_jsonl(data / 'season.jsonl')
 conds = default_conditions(read_jsonl(data / 'propositions.jsonl'), rows)
@@ -196,7 +195,7 @@ def test_unicode_surrogates_are_outside_supported_domain(tmp_path, target):
 
 
 def test_cli_stdlib_writes_same_html(tmp_path, aoi_root):
-    import dragowing.dragowing as cli
+    import dragowing as cli
     data = aoi_root / 'cycles/c001-chunichi/outputs'
     native, light = tmp_path / 'native', tmp_path / 'stdlib'
     assert cli.main([str(data), '--out', str(light), '--id', 'P1']) == 0
@@ -211,17 +210,17 @@ def test_cli_stdlib_writes_same_html(tmp_path, aoi_root):
 
 def test_cli_never_imports_numpy_or_polars(tmp_path, aoi_root, sibling_env):
     code = '''
-import importlib.abc, sys, types
+import importlib.abc, sys
 from pathlib import Path
 root, data, out = map(Path, sys.argv[1:])
-pkg = types.ModuleType('dragowing'); pkg.__path__ = [str(root)]; sys.modules['dragowing'] = pkg
+sys.path.insert(0, str(root))
 blocked = {'numpy', 'polars', 'propositions', 'rule_search'}
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
         if fullname.split('.')[0] in blocked:
             raise AssertionError('unexpected import: ' + fullname)
 sys.meta_path.insert(0, Block())
-from dragowing.dragowing import main
+from dragowing import main
 assert main([str(data), '--out', str(out)]) == 0
 '''
     proc = subprocess.run([sys.executable, '-c', code, str(REPO), str(aoi_root / 'cycles/c001-chunichi/outputs'), str(tmp_path)],
@@ -231,7 +230,7 @@ assert main([str(data), '--out', str(out)]) == 0
 
 
 def test_cli_without_out_writes_a_new_temp_dir_and_prints_links(tmp_path, monkeypatch, capsys, aoi_root):
-    from dragowing.dragowing import main
+    from dragowing import main
     monkeypatch.setattr(tempfile, 'tempdir', str(tmp_path))
     assert main([str(aoi_root / 'cycles/c001-chunichi/outputs'), '--id', 'P1']) == 0
     [out] = tmp_path.glob('dragowing-*')
@@ -248,7 +247,7 @@ def test_cli_without_out_writes_a_new_temp_dir_and_prints_links(tmp_path, monkey
     (["--results", "data", "--overlap-backend", "native"], "native"),
 ])
 def test_cli_compatible_spellings_dispatch_backend(args, expected, monkeypatch):
-    import dragowing.dragowing as cli
+    import dragowing as cli
     class ReachedBackend(Exception):
         pass
     monkeypatch.setattr(cli, "load_items", lambda path: ([], []))
@@ -266,7 +265,7 @@ def test_cli_compatible_spellings_dispatch_backend(args, expected, monkeypatch):
 
 @pytest.mark.parametrize("args", [[], ["data", "--results", "other"]])
 def test_cli_rejects_missing_or_ambiguous_results(args):
-    from dragowing.dragowing import main
+    from dragowing import main
     with pytest.raises(SystemExit) as exc:
         main(args)
     assert exc.value.code == 2

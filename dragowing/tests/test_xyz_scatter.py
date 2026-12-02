@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from dragowing.dragowing import xyz_figure
+from dragowing import xyz_figure
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -101,11 +101,11 @@ def test_aoi_subtree_cli(tmp_path, aoi_root):
         shutil.copyfile(aoi_root / name, tmp_path / name)
     subtree = tmp_path / "dragowing"
     subtree.mkdir()
-    for name in ("__main__.py", "dragowing.py"):
+    for name in ("dragowing.py",):
         shutil.copyfile(REPO / name, subtree / name)
 
     result = run_cli(
-        ["aoi.py", "dragowing/__main__.py"], "--csv", "-",
+        ["aoi.py", "dragowing/dragowing.py"], "--csv", "-",
         cwd=tmp_path, stdin="x,y,z\n4,5,6\n",
     )
     trace = read_figure(result)["data"][0]

@@ -1,18 +1,12 @@
 """Independent row-index partition checks, including repeated display identities."""
 from collections import Counter
-import importlib
 import itertools
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-import dragowing
-
-# The single-file stdlib entry point and pytest's package use the same runtime.
-drawing = (dragowing if hasattr(dragowing, 'load_overlap')
-           else importlib.import_module('dragowing.dragowing'))
-
+import dragowing as drawing
 
 def repeated_label_row(**values):
     return dict(team='repeated', team_name='Repeated label', season=2000,

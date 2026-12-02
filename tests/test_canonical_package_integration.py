@@ -11,6 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CanonicalPackages(unittest.TestCase):
+    def test_ci_targets_current_ubuntu_and_python_boundaries(self):
+        workflow = (ROOT / ".github/workflows/canonical-package-integration.yml").read_text(encoding="utf-8")
+        self.assertIn("runs-on: ubuntu-26.04", workflow)
+        self.assertNotIn("ubuntu-24.04", workflow)
+        self.assertIn("python: ['3.12', '3.15']", workflow)
+
     def run_python(self, *args, cwd=ROOT):
         env = {k: v for k, v in os.environ.items()
                if k not in ("PYTHONPATH", "PYTHONHOME", "AOI_ROOT", "AOI_RESEARCH_CYCLE")}

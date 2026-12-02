@@ -62,7 +62,7 @@ class LiveLauncherTests(unittest.TestCase):
                 "    'argv': sys.argv,\n"
                 "    'root': os.environ['AOI_ROOT'],\n"
                 "    'cycle': os.environ['AOI_RESEARCH_CYCLE'],\n"
-                "    'env_caller': str(sys.argv[0]) and os.environ['PYTHONPATH'].split(os.pathsep)[0],\n"
+                "    'env_caller': os.environ['PYTHONPATH'].split(os.pathsep)[0],\n"
                 "    'path_caller': os.environ['PYTHONPATH'].split(os.pathsep)[0] in sys.path,\n"
                 "    'isolated': sys.flags.isolated,\n"
                 "    'ignore_environment': sys.flags.ignore_environment,\n"

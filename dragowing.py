@@ -10,15 +10,15 @@
 （vendor/markdown）。PNG は書かない（スクショは browser-test-kit の持ち物）。
 
 α（このファイルの外）: ``draglib/overlap.py`` は重なりの native の経路（numpy・polars と PythDRagoras の
-rule_search、dev グループ）。``__main__.py`` は ``python -m dragowing`` の入口。
+rule_search、dev グループ）。``python -m dragowing`` もこの単一ファイルを実行する。
 Python からも Node（py_launch）からも、関数の名前で呼べる（main・count_elements・load_overlap・
 heatmap_figure・graph_figure・write_ffss・render_report など）。
 """
 from __future__ import annotations
 
-import argparse, html, http.client, importlib, importlib.util, json, math, operator, re, sys, tempfile, types
+import argparse, base64, html, http.client, importlib, importlib.util, json, math, operator, re, sys, tempfile
 import urllib.error, urllib.request
-from collections import Counter
+from collections import Counter, deque
 from copy import deepcopy
 from functools import lru_cache
 from html import escape
@@ -50,18 +50,6 @@ def count_elements(html: str, tag_names: tuple[str, ...] | None = None) -> dict[
     parser.feed(html)
     parser.close()
     return parser.counts
-
-
-def _alpha(name: str):
-    """α の同じディレクトリのモジュール（draglib/overlap.py）。パッケージの中ならその一員として、単独なら仮のパッケージで読む。"""
-    if __package__:
-        return importlib.import_module(f"{__package__}.{name}")
-    package = "_dragowing_alpha"
-    if package not in sys.modules:
-        module = types.ModuleType(package)
-        module.__path__ = [str(Path(__file__).resolve().parent)]
-        sys.modules[package] = module
-    return importlib.import_module(f"{package}.{name}")
 
 
 # ====================================================================================================
@@ -226,7 +214,7 @@ FORM_ORDER = ("original", "converse", "inverse", "contrapositive")
 def _sibling(module: str, project: str):
     """native backend が使う Aoi の兄弟を import する。
 
-    場所は呼び出し側が入れる（Aoi の aoi.py: ``python aoi.py dragowing/__main__.py``、``import aoi``、
+    場所は呼び出し側が入れる（Aoi の aoi.py: ``python aoi.py dragowing/dragowing.py``、``import aoi``、
     ``eval "$(python aoi.py)"``）。DRAgoWing は自分では探さない。
     """
     try:
@@ -235,7 +223,7 @@ def _sibling(module: str, project: str):
         if error.name != module:
             raise
         raise ModuleNotFoundError(
-            f"{module}（{project}）が見つからない。Aoi の aoi.py から動かす: python aoi.py dragowing/__main__.py RESULTS"
+            f"{module}（{project}）が見つからない。Aoi の aoi.py から動かす: python aoi.py dragowing/dragowing.py RESULTS"
             f'（単独の checkout では先に eval "$(python <Aoi>/aoi.py)"）', name=module) from None
 
 
@@ -732,7 +720,8 @@ def load_overlap(path: Path, conds: list[dict], *, backend: str = "stdlib") -> d
     ``draglib.overlap.load_overlap`` は今までどおり native が既定。
     """
     if backend == "native":
-        return _alpha("draglib.overlap").load_overlap(path, conds, backend="native")
+        from draglib.overlap import load_overlap as native_overlap
+        return native_overlap(path, conds, backend="native")
     if backend != "stdlib":
         raise ValueError(f"overlap backend は native か stdlib: {backend}")
     path = Path(path)
@@ -1288,6 +1277,49 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
             "layout": {"template": {}, "font": {"family": FONT}, "title": {"text": title},
                        "xaxis": {"title": {"text": x_title}},
                        "yaxis": {"title": {"text": y_title}}}}
+    json.dumps(spec, allow_nan=False)
+    return spec
+
+
+def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
+               value_prefix="", value_suffix="", value_format=None, orientation="v") -> dict:
+    """Generic bar chart with display-only numeric prefixes/suffixes.
+
+    Plotly HTML and the existing stdlib SVG renderer both consume trace.text.
+    The numeric axis retains the original values (not formatted strings).
+    value_format is an optional Python numeric format, e.g. ",.2f".
+    """
+    labels, values = list(labels), list(values)
+    if len(labels) != len(values):
+        raise ValueError("aligned labels and values required")
+    if orientation not in ("v", "h"):
+        raise ValueError("orientation must be v or h")
+    if not isinstance(value_prefix, str) or not isinstance(value_suffix, str):
+        raise TypeError("value_prefix and value_suffix must be strings")
+    if value_format is not None and not isinstance(value_format, str):
+        raise TypeError("value_format must be a string or None")
+    if any(type(v) not in (int, float) or (type(v) is float and not math.isfinite(v))
+           for v in values):
+        raise ValueError("bar values must be finite numbers")
+    if any(not isinstance(label, str) for label in labels):
+        raise TypeError("bar labels must be strings")
+    if len(set(labels)) != len(labels):
+        raise ValueError("bar labels must be unique")
+    text = [escape(value_prefix + (str(v) if value_format is None else format(v, value_format))
+                   + value_suffix) for v in values]
+    horizontal = orientation == "h"
+    trace = {"type": "bar", "orientation": orientation,
+             "x": deepcopy(values if horizontal else labels),
+             "y": deepcopy(labels if horizontal else values),
+             "name": name, "text": text, "textposition": "outside",
+             "cliponaxis": False, "hovertemplate": "%{text}<extra></extra>"}
+    layout = _base_layout(title={"text": title},
+                          margin={"l": 80, "r": 100, "t": 88, "b": 60},
+                          xaxis={"title": {"text": x_title},
+                                 "type": "linear" if horizontal else "category"},
+                          yaxis={"title": {"text": y_title},
+                                 "type": "category" if horizontal else "linear"})
+    spec = {"data": [trace], "layout": layout}
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -1889,11 +1921,73 @@ def structure_figure(graph):
     return {"data": traces, "layout": {"title": {"text": title}, "scene": {**scene, "aspectmode": "data"}, "height": 570}}
 
 
-def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False):
+def graph_spine_positions(nodes, edges, spine, *, dims=2):
+    """Place explicit axis nodes and their branches; never infer semantic ownership.
+
+    A multi-source breadth-first walk on undirected adjacency assigns nearby
+    nodes to a spine anchor for geometry only. Equal distances use the supplied
+    spine order; neighbors are sorted for repeatable positions. Original edge
+    directions, cross-links, cycles and disconnected nodes remain intact in
+    graph_figure. An ordered spine is not an assertion that its nodes are linked.
+    """
+    nodes = [str(n) for n in nodes]
+    spine = [str(n) for n in spine]
+    if not nodes or len(set(nodes)) != len(nodes) or dims not in (2, 3):
+        raise ValueError("unique nodes and dims 2 or 3 required")
+    adjacent = {n: set() for n in nodes}
+    if not spine or len(set(spine)) != len(spine) or not set(spine) <= adjacent.keys():
+        raise ValueError("spine must contain distinct existing nodes in axis order")
+    for a, b in edges:
+        a, b = str(a), str(b)
+        if a not in adjacent or b not in adjacent:
+            raise ValueError("edge to an unknown node")
+        adjacent[a].add(b)
+        adjacent[b].add(a)
+    # All anchors start at distance zero; an anchor is never reassigned.
+    placed = {n: (n, 0, None) for n in spine}
+    queue = deque(spine)
+    while queue:
+        node = queue.popleft()
+        anchor, depth, branch = placed[node]
+        for neighbor in sorted(adjacent[node]):
+            if neighbor not in placed:
+                placed[neighbor] = (anchor, depth + 1, neighbor if depth == 0 else branch)
+                queue.append(neighbor)
+    groups = {n: [] for n in spine}
+    for node, (anchor, depth, branch) in placed.items():
+        if depth:
+            groups[anchor].append((branch, depth, node))
+    points = {}
+    cursor = 0.
+    golden = math.pi * (3 - math.sqrt(5))
+    for anchor, group in groups.items():
+        group.sort()
+        branches = {b: i for i, b in enumerate(sorted({b for b, _, _ in group}))}
+        mid = cursor - len(group) / 2
+        points[anchor] = (0., mid) if dims == 2 else (0., mid, 0.)
+        for i, (branch, depth, node) in enumerate(group):
+            y = cursor - i - .5
+            j = branches[branch]
+            if dims == 2:
+                points[node] = ((1 if j % 2 == 0 else -1) * float(depth), y)
+            else:
+                angle = j * golden
+                points[node] = (depth * math.cos(angle), y, depth * math.sin(angle))
+        cursor -= len(group) + 2
+    # A disconnected component has no axis association. Reserve separate rows;
+    # never invent a dependency on an anchor to make the picture look connected.
+    for i, node in enumerate(sorted(adjacent.keys() - placed.keys())):
+        points[node] = (2., cursor - i) if dims == 2 else (2., cursor - i, 0.)
+    return {n: points[n] for n in nodes}
+
+
+def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
+                 spine=None, labels="all"):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
-    positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。"""
+    positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。
+    spine は明示した枢軸の順序。labels="spine" は軸以外の常時ラベルを省略するが、ホバーには全節点名を残す。"""
     nodes = [str(n) for n in nodes]
     index = {n: i for i, n in enumerate(nodes)}
     if not nodes or len(index) != len(nodes) or dims not in (2, 3):
@@ -1901,6 +1995,14 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     values = [1.0] * len(nodes) if values is None else [float(v) for v in values]
     if len(values) != len(nodes) or not all(math.isfinite(v) for v in values):
         raise ValueError("one finite value per node")
+    if labels not in ("all", "spine", "none") or labels == "spine" and spine is None:
+        raise ValueError("labels must be all, none, or spine with a spine")
+    if spine is not None:
+        if positions is not None:
+            raise ValueError("positions and spine are mutually exclusive")
+        spine = [str(n) for n in spine]
+        edges = list(edges)
+        positions = graph_spine_positions(nodes, edges, spine, dims=dims)
     if positions is None:
         n, golden = len(nodes), math.pi * (3 - math.sqrt(5))
         if dims == 2:
@@ -1932,13 +2034,17 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                 base = tip - .12 * delta[k]
                 lines[axis].extend((base + .06 * side[k], tip, base - .06 * side[k], None))
     kind = "scatter" if dims == 2 else "scatter3d"
-    labels = [escape(n) for n in nodes]
+    node_names = [escape(n) for n in nodes]
+    shown = set(nodes if labels == "all" else spine if labels == "spine" else ())
+    display_labels = [name if node in shown else "" for node, name in zip(nodes, node_names)]
     colors = [heat_color(v, min(values), max(values)) for v in values]   # 🎨 色は書いて渡す（SVG の plotly_min でも同じ）
     traces = [dict(type=kind, mode="lines", name="辺", hoverinfo="skip", line=dict(color="#7794a0", width=2), **lines),
-              dict(type=kind, mode="markers+text", name="節点", text=labels, textposition="top center",
+              dict(type=kind, mode="markers+text", name="節点", text=display_labels, textposition="top center",
                    customdata=values, hovertemplate="%{text}<br>%{customdata:.6g}<extra></extra>",
                    marker=dict(color=colors, size=16, line=dict(color="#3c66ae", width=1)),
                    **{axis: [p[k] for p in points] for k, axis in enumerate(axes)})]
+    if labels != "all":
+        traces[1].update(hovertext=node_names, hovertemplate="%{hovertext}<br>%{customdata:.6g}<extra></extra>")
     hidden = {"visible": False}
     layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
     if dims == 2:
@@ -1948,6 +2054,113 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     spec = {"data": traces, "layout": layout}
     json.dumps(spec, allow_nan=False)
     return spec
+
+
+_FIGURE_FENCE_MAX = 256 * 1024
+
+
+def figure_fence_spec(source: str) -> dict:
+    """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
+
+    The caller registers this adapter explicitly with Markdown. It accepts only
+    bar, series, matrix and graph constructor arguments; the normal constructors
+    still own their geometry and numeric/shape checks. No files, network, code
+    evaluation, or arbitrary method names are accepted from the document.
+    """
+    if not isinstance(source, str):
+        raise ValueError("figure fence must be JSON text")
+    try:
+        if len(source.encode("utf-8")) > _FIGURE_FENCE_MAX:
+            raise ValueError("figure fence exceeds 256 KiB")
+    except UnicodeError as exc:
+        raise ValueError("invalid UTF-8 figure fence") from exc
+
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError(f"duplicate figure JSON key: {key}")
+            result[key] = value
+        return result
+
+    def invalid_number(value):
+        raise ValueError(f"invalid figure number: {value}")
+
+    try:
+        record = json.loads(source, object_pairs_hook=pairs, parse_constant=invalid_number)
+    except (RecursionError, json.JSONDecodeError) as exc:
+        raise ValueError("invalid figure JSON") from exc
+    builders = {"bar": bar_figure, "series": series_figure,
+                "matrix": matrix_figure, "graph": graph_figure}
+    if (not isinstance(record, dict) or set(record) != {"kind", "args"}
+            or not isinstance(record["kind"], str) or record["kind"] not in builders
+            or not isinstance(record["args"], dict)):
+        raise ValueError("figure fence requires a supported kind and args object")
+
+    def check(value, depth=0):
+        if depth > 7:
+            raise ValueError("figure JSON nesting exceeds limit")
+        if isinstance(value, dict):
+            for k, v in value.items():
+                check(k, depth + 1)
+                check(v, depth + 1)
+        elif isinstance(value, list):
+            if len(value) > 10000:
+                raise ValueError("figure array exceeds 10000 entries")
+            for item in value:
+                check(item, depth + 1)
+        elif isinstance(value, str):
+            if len(value) > 2048 or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in value):
+                raise ValueError("invalid figure text")
+        elif type(value) in (int, float):
+            try:
+                finite = math.isfinite(value)
+            except OverflowError:
+                finite = False
+            if not finite:
+                raise ValueError("figure number must be finite")
+        elif value is not None and type(value) is not bool:
+            raise ValueError("invalid figure JSON value")
+
+    args = record["args"]
+    check(args)
+    # Display-only formatting must not let a short format string allocate
+    # an arbitrarily large label (e.g. 999999999f).
+    fmt = args.get("value_format")
+    if fmt is not None and (not isinstance(fmt, str)
+                            or not re.fullmatch(r",?(?:\.(?:[0-9]|1[0-2]))?[fFeEgGd%]?", fmt)):
+        raise ValueError("figure fence value_format supports grouping and precision 0..12 only")
+    try:
+        return builders[record["kind"]](**args)
+    except (TypeError, KeyError, OverflowError, IndexError) as exc:
+        raise ValueError("invalid figure constructor arguments") from exc
+
+
+def figure_markdown(kind: str, **args) -> str:
+    """Portable dragowing-figure fence using the same constructor arguments."""
+    source = json.dumps({"kind": kind, "args": args}, ensure_ascii=False,
+                        indent=2, allow_nan=False)
+    figure_fence_spec(source)
+    for char in ("\u0085", "\u2028", "\u2029"):
+        source = source.replace(char, "\\u%04x" % ord(char))
+    return "\x60\x60\x60dragowing-figure\n" + source + "\n\x60\x60\x60\n"
+
+
+def figure_fence_html(source: str) -> str:
+    """Render a 2D fence through the existing pinned SVG renderer, without JS.
+
+    SVG is embedded as an image (no temporary asset, no active SVG document).
+    A 3D graph requires an explicit interactive host: use figure_fence_spec and
+    its existing Plotly renderer, never silently flatten it to 2D.
+    """
+    spec = figure_fence_spec(source)
+    if any(trace.get("type") == "scatter3d" for trace in spec["data"]):
+        raise ValueError("3D figures require an explicit Plotly host")
+    svg = figure_svg(spec)
+    data = base64.b64encode(svg).decode("ascii")
+    return ('<figure class="dragowing-figure"><img alt="DRAgoWing figure" '
+            'style="max-width:100%;height:auto" src="data:image/svg+xml;base64,'
+            + data + '"></figure>')
 
 
 def figure_block(spec: dict, div_id: str) -> str:

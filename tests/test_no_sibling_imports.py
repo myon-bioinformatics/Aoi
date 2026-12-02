@@ -1,7 +1,7 @@
 """DRAgoWing は Aoi の兄弟サブプロジェクト（pythdragoras など）と Aoi の scripts/ を import しない。
 
 使ってよいのは、標準ライブラリ、pyproject の dev の依存（polars / numpy）と pytest、このリポジトリの
-モジュール（このディレクトリ自体がパッケージ dragowing）だけ。
+モジュール（checkout root の dragowing.py と draglib）だけ。
 既知の例外は KNOWN_EXCEPTIONS に (ファイル, 対象) で書く。
 例外が使われなくなったら、このテストが落ちるので消す。Aoi の dragowing/ でも同じ結果になる。
 """
@@ -34,7 +34,6 @@ KNOWN_EXCEPTIONS = {
     # テストのデータの場所は AOI_ROOT の Aoi の aoi_paths に聞く（conftest.py が AOI_ROOT を sys.path に足す）
     ("tests/test_figures.py", "import:aoi_paths"),
     ("tests/test_forms.py", "import:aoi_paths"),
-    ("tests/test_reports.py", "import:aoi_paths"),
     # 実験の入口。本番のモジュールは Aoi の scripts/ を import しない。
     ("tests/test_stdlib_paths.py", "path:scripts"),
 }
@@ -50,7 +49,7 @@ def _sources():
 
 def _local_modules():
     names = {p.stem for p in ROOT.glob("*.py")} | {p.stem for p in (ROOT / "tests").glob("*.py")}
-    # このリポジトリ自体がパッケージ dragowing（__init__.py は置かない）。draglib/・reports/ は同梱。
+    # dragowing.py と draglib/・reports/ は同梱。
     names.add("dragowing")
     if (ROOT / "draglib").is_dir():
         names.add("draglib")
@@ -126,3 +125,19 @@ def test_stdlib_entry_does_not_eagerly_import_native_overlap(tmp_path):
                           cwd=tmp_path, text=True, capture_output=True, timeout=20, check=False)
     assert proc.returncode == 0, proc.stderr
     assert "native overlap stays opt-in" in proc.stdout
+
+
+def test_canonical_dragowing_import_has_no_synthetic_package(tmp_path):
+    code = (
+        "import sys; import dragowing; from draglib import overlap; "
+        "assert dragowing.__name__ == 'dragowing'; "
+        "assert not hasattr(dragowing, '__path__'); "
+        "assert overlap._dragowing is dragowing; "
+        "assert 'dragowing.dragowing' not in sys.modules; "
+        "assert '_dragowing_alpha' not in sys.modules"
+    )
+    import os
+    env = {**os.environ, "PYTHONPATH": str(ROOT)}
+    proc = subprocess.run([sys.executable, "-S", "-c", code], cwd=tmp_path,
+                          env=env, capture_output=True, text=True, timeout=20)
+    assert proc.returncode == 0, proc.stderr

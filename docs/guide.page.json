@@ -109,6 +109,20 @@
                   ]
                 }
               ]
+            },
+            {
+              "type": "section",
+              "title": "🧩 Markdownへのグラフ出力",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "bar / series / matrix / graph の既存構築関数を dragowing-figure JSONフェンスから使えます。2Dは既存SVG、3Dは明示したPlotlyホストへ。データや図の仕様をMarkdown側で再構築しません。"
+                },
+                {
+                  "type": "output",
+                  "text": "from dragowing import figure_markdown, figure_fence_html\nfrom markdown import markdown_to_html\nsource = figure_markdown(\"bar\", labels=[\"前\",\"後\"], values=[12.8,3.2], value_suffix=\" 秒\", orientation=\"h\")\nhtml = markdown_to_html(source, fence_renderers={\"dragowing-figure\": figure_fence_html})"
+                }
+              ]
             }
           ]
         },

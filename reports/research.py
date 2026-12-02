@@ -1,7 +1,7 @@
 """Render saved research manifests without rerunning the evaluator."""
 import json
 from pathlib import Path
-from dragowing.dragowing import render_report
+from dragowing import render_report
 
 
 def build(state: Path):

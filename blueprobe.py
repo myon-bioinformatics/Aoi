@@ -109,13 +109,6 @@ def inspect_queryu_cache(source, cache, entries=None, records_out=None) -> list[
     return inspect_snapshots(source, QueRyuCacheSource(cache), entries, records_out)
 
 
-def inspect_cache(source, cache, entries=None, records_out=None) -> list[dict]:
-    """非推奨: inspect_queryu_cache の旧名。Aoi/QueRyu 側の互換のために残す（契約 v1 の間は削除しない）。"""
-    import warnings
-    warnings.warn("inspect_cache is deprecated; use inspect_queryu_cache", DeprecationWarning, stacklevel=2)
-    return inspect_queryu_cache(source, cache, entries, records_out)
-
-
 def _inspect(parser, pages, records_out):
     groups: dict[str, dict] = {}
     for key, url, group, html in pages:

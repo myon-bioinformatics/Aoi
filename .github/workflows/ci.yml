@@ -448,6 +448,7 @@ jobs:
         run: |
           set -euo pipefail
           python -VV
+          python -S -m unittest discover -s tests -p 'test_package_reorg.py' -v
           python -S -m unittest discover -s tests -p 'test_ssis_vacuum_real_integration.py' -v
 
   lab-integration:

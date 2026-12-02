@@ -5,7 +5,7 @@ for general source files, including PDB/mmCIF. The format-specific parsing and
 scientific meaning remain in SSIS. For research execution use NagoyAction;
 for graph/evidence interpretation use OnTautoLogy.
 
-The existing `queryulib.cache_core.Cache` already provided SHA256-verified,
+The existing `queryu.Cache` already provided SHA256-verified,
 immutable compressed storage of original bytes. This change makes the
 **generic-byte** contract explicit: `Cache.put_bytes`,
 `PoliteFetcher.get_bytes` and a `queryu.py blob` CLI.

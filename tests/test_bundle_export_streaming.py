@@ -16,7 +16,7 @@ except ImportError:  # python -S unittest discovery only imports this module
     pytest = None
 
 import queryu
-from queryulib.cache_core import Cache, CacheIntegrityError
+from queryu import _Cache as Cache, CacheIntegrityError
 from queryu import share as cs
 
 

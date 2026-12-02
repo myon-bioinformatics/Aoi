@@ -32,4 +32,4 @@ jobs:
         with:
           candidate-versions: "3.11 3.12 3.13 3.14"
           case: >-
-            {"script":"-c","args":["import json\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\nfrom queryulib.cache_core import Cache\n\nwith TemporaryDirectory() as work:\n    cache = Cache(Path(work))\n    entry = cache.put(\"page\", \"https://example.invalid/page\", \"fixture\", 200, b\"<p>offline</p>\", {})\n    snapshot = cache.snapshot(entry)\n    print(json.dumps({\"body\": snapshot[\"html\"], \"sha256\": snapshot[\"response_sha256\"],\n                      \"size\": entry[\"bytes\"]}, sort_keys=True))"]}
+            {"script":"-c","args":["import json\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\nfrom queryu import Cache\n\nwith TemporaryDirectory() as work:\n    cache = Cache(Path(work))\n    entry = cache.put(\"page\", \"https://example.invalid/page\", \"fixture\", 200, b\"<p>offline</p>\", {})\n    snapshot = cache.snapshot(entry)\n    print(json.dumps({\"body\": snapshot[\"html\"], \"sha256\": snapshot[\"response_sha256\"],\n                      \"size\": entry[\"bytes\"]}, sort_keys=True))"]}

@@ -74,8 +74,14 @@ uv run --locked pytest pythdragoras/tests/test_optimization.py tests/test_ssis_v
 Aoi tests verify an analytic quadratic orchestration stub, deterministic trace,
 line-search rejection, and real DRAgoWing Plotly output. SSIS alone tests
 finite-difference-compatible force/gradient signs, malformed inputs and
-selected-model isolation; the pinned C004 CI lane tests real cross-repository
-behavior and force-field evidence.
+selected-model isolation. C004's two-atom Coulomb/LJ analytic reference and
+explicit force-balance bracket are now provided by SSIS
+`seqlib.vacuum_reference.isolated_pair_reference()` and
+`bracketed_pair_minimum()`. Aoi **does not keep its own constants or pair
+equations**; the pinned C004 CI lane compares SSIS's production Cartesian
+forces against its independently derived radial reference and checks the
+real cross-repository evidence. The bracket helper is not a replacement
+for PythDRagoras's general optimizer.
 
 ### Scientific limitations and next checks
 

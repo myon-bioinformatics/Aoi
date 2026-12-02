@@ -126,7 +126,7 @@ def test_snapshot_extraction_failure_preserves_envelope():
 
 def test_verified_cache_real_lab_snapshot_replay(tmp_path, lab_source_access):
     import hashlib
-    import npb_calendar
+    from probelib import npb_calendar
     from pathlib import Path
     from blueprobe import inspect_cache
     from queryu import Cache
@@ -236,7 +236,7 @@ def test_pattern_cli_replays_real_saved_html(tmp_path, monkeypatch, capsys, lab_
 
     monkeypatch.setattr(lab_source_access, 'extract_snapshot', observe)
     if pattern.startswith('npb_'):
-        from npb_patterns import DOM_PATTERNS
+        from probelib.npb_patterns import DOM_PATTERNS
         monkeypatch.setitem(blueprobe.DOM_PATTERNS, pattern, DOM_PATTERNS[pattern])
     args = ['--source', 'html_source', '--pattern', pattern, '--cache', str(tmp_path), '--strict']
     for _ in range(2):

@@ -3,7 +3,7 @@ from hashlib import sha256; from pathlib import Path; from unittest.mock import 
 import pytest
 
 from blueprobe import HtmlSource
-from npb_calendar import compare_calendar
+from probelib.npb_calendar import compare_calendar
 
 
 pytestmark = pytest.mark.usefixtures('no_network')  # conftest.py: no socket for any test here

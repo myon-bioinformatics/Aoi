@@ -6,7 +6,7 @@
 
 同じファイルの道具（標準ライブラリのみ。Python からは queryu.<tool>.…(…)）:
   📥 python queryu.py --source NAME --years Y [--cache DIR] …     取得と観測データセット
-  🗃️ python queryu.py share --cache DIR query|export|verify|import  キャッシュの検索・共有・照合
+  🗃️ python queryu.py share --cache DIR query|export|verify|import  キャッシュの検索・共有・照合（--spell でじゅもんにも）
   😀 python queryu.py emoji --lookup TEXT [--names FILE] …          絵文字の名前（npm の Unicode データ）
   🧹 python queryu.py post -i EXTRACTED.json [--sort …] [--filter …]  抽出結果の並べ替え・絞り込み
 キャッシュの最小 API（Cache・CacheIntegrityError）は core/cache_core.py（Aoi の配布物と BlueProbe も使う）。
@@ -21,7 +21,7 @@
 
 from __future__ import annotations
 
-import argparse, asyncio, base64, datetime as dt, email.message, fnmatch, gzip, hashlib, io, json, math, re, subprocess, sys, tarfile, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import argparse, asyncio, base64, datetime as dt, email.message, fnmatch, gzip, hashlib, importlib.util, io, json, math, re, subprocess, sys, tarfile, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from types import SimpleNamespace
@@ -437,7 +437,9 @@ def format_plan(plan: dict) -> str:
 # - ``export_bundle`` / ``import_bundle``: hand verified bodies and their manifest
 #   rows to another checkout or person as one ``.tar`` (``queryu-bundle/1``), so
 #   they extract without fetching again. Import re-verifies every body and never
-#   overwrites an existing blob or row.
+#   overwrites an existing blob or row. 📜 ``spell=64|128|4096`` writes or reads the
+#   same tar as text (ふっかつのじゅもん, CaChereCyCle's spell, vendored): to paste
+#   it where only text goes. The bundle's SHA-256 is the tar's either way.
 # - ``iter_snapshots`` / ``aiter_snapshots``: supply ``html-snapshot/1`` records to an
 #   extractor (BlueProbe) synchronously or from asyncio, in query order.
 # - ``fetch_many``: polite acquisition across several hosts at once: one request at
@@ -501,11 +503,23 @@ def _share_query(cache: _Cache, *, key: str | None = None, url: str | None = Non
     return [row for _, row in sorted(latest.values(), key=lambda item: item[0])]
 
 
-def export_bundle(cache: _Cache, entries: list[dict], path: Path) -> dict:
+def _spell():
+    """📜 CaChereCyCle's spell / unspell (vendor/cacherecycle.py, locked in vendor.lock.json), read only when asked."""
+    name = "queryu_cacherecycle"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().with_name("vendor") / "cacherecycle.py")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[name]
+
+
+def export_bundle(cache: _Cache, entries: list[dict], path: Path, *, spell: int | None = None) -> dict:
     """Write verified bodies and their rows to a new ``.tar`` (never overwrites ``path``).
 
     Each body is checked against its row before it is packed; a corrupt cache
-    fails here rather than being handed on.
+    fails here rather than being handed on. 📜 ``spell`` (64, 128 or 4096): the
+    same tar as a spell (text, lines of 5 7 5) instead; ``sha256`` stays the tar's.
     """
     path = Path(path)
     if path.exists() or path.is_symlink():
@@ -519,27 +533,39 @@ def export_bundle(cache: _Cache, entries: list[dict], path: Path) -> dict:
     header = json.dumps({"schema": BUNDLE_SCHEMA, "entries": len(rows), "blobs": len(files),
                          "created_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
                          "source_version": cache.source_version}, ensure_ascii=False).encode("utf-8")
-    temporary = path.with_name(path.name + ".partial")
-    with tarfile.open(temporary, "x") as archive:
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w") as archive:
         for name, data in (("bundle.json", header), ("manifest.jsonl", manifest),
                            *sorted((f"blobs/{Path(f).name}", c) for f, c in files.items())):
             info = tarfile.TarInfo(name)
             info.size, info.mtime, info.mode = len(data), 0, 0o644
             archive.addfile(info, io.BytesIO(data))
+    tar = packed.getvalue()
+    body = tar if spell is None else (_spell().spell(tar, spell) + "\n").encode("utf-8")
+    temporary = path.with_name(path.name + ".partial")
+    with open(temporary, "xb") as stream:
+        stream.write(body)
     temporary.rename(path)
-    return {"schema": BUNDLE_SCHEMA, "path": str(path), "entries": len(rows), "blobs": len(files),
-            "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+    out = {"schema": BUNDLE_SCHEMA, "path": str(path), "entries": len(rows), "blobs": len(files),
+           "sha256": hashlib.sha256(tar).hexdigest()}
+    return out if spell is None else out | {"spell": spell, "characters": sum(not c.isspace() for c in body.decode("utf-8"))}
 
 
-def import_bundle(cache: _Cache, path: Path) -> dict:
+def import_bundle(cache: _Cache, path: Path, *, spell: int | None = None) -> dict:
     """Add a bundle's bodies and rows to ``cache``; returns added / already_present counts.
 
     Every body is re-verified against its row (sha256 and length) before
     anything is written. Blobs are published without overwriting; a row whose
     key, sha256 and fetched_at are already present is skipped. Imported rows get
     ``imported_from`` (the bundle's SHA-256) and keep their original provenance.
+    📜 ``spell`` (64, 128 or 4096): ``path`` holds the bundle as a spell.
     """
     raw = Path(path).read_bytes()
+    if spell is not None:
+        try:
+            raw = _spell().unspell(raw.decode("utf-8"), spell)
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise CacheIntegrityError(f"not a bundle's spell of {spell}: {exc}") from exc
     digest = hashlib.sha256(raw).hexdigest()
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
         members = {m.name: m for m in archive.getmembers()}
@@ -706,11 +732,15 @@ def _share_main(argv=None) -> int:
         command.add_argument("--history", action="store_true", help="🕰️ every row, not only the latest per key")
         if name == "export":
             command.add_argument("--out", required=True, type=Path, help="📦 bundle file to write")
-    sub.add_parser("import", help="📥 add one bundle to the cache").add_argument("bundle", type=Path, help="📦 bundle from export")
+            command.add_argument("--spell", type=int, choices=(64, 128, 4096),
+                                 help="📜 write it as a spell (text: 64 hiragana · 128 kana · 4096 kanji)")
+    command = sub.add_parser("import", help="📥 add one bundle to the cache")
+    command.add_argument("bundle", type=Path, help="📦 bundle from export")
+    command.add_argument("--spell", type=int, choices=(64, 128, 4096), help="📜 the bundle is a spell of these characters")
     args = parser.parse_args(argv)
     cache = _Cache(args.cache)
     if args.command == "import":
-        print(json.dumps(import_bundle(cache, args.bundle), ensure_ascii=False))
+        print(json.dumps(import_bundle(cache, args.bundle, spell=args.spell), ensure_ascii=False))
         return 0
     # query is an inspection path: it also lists rows without a body (304, 5xx, errors);
     # export packs bodies, so it keeps the 200/404 rows only;
@@ -732,7 +762,7 @@ def _share_main(argv=None) -> int:
                   file=sys.stderr)
             return 3
         return 1 if result["corrupted"] > 0 else 0
-    print(json.dumps(export_bundle(cache, rows, args.out), ensure_ascii=False))
+    print(json.dumps(export_bundle(cache, rows, args.out, spell=args.spell), ensure_ascii=False))
     return 0
 
 

@@ -1,0 +1,233 @@
+"""Real, pinned cross-repository C004 regression; no mock runner or new dependencies.
+
+The ordinary Aoi pytest suite keeps its mock-runner contract. This suite is
+activated only by the explicit two-checkout CI lane, so lack of external
+checkouts can never be misreported as a successful end-to-end experiment.
+"""
+import copy
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from nagoyaction import nagoyaction as nagoya
+
+ROOT = Path(__file__).resolve().parents[1]
+CYCLE = ROOT / "cycles" / "c004-vacuum"
+PDB = CYCLE / "fixtures" / "two-points.pdb"
+FORCEFIELD = CYCLE / "fixtures" / "two-points-forcefield.json"
+
+# Immutable source snapshots for the real integration, not moving main refs.
+SSIS_COMMIT = "9e96c6d0bc931abd6512ad8f6c32422d8042d078"
+ONTO_COMMIT = "e3acb660559dff9f61defc168001c10e74520753"
+K_COULOMB = 138.935458  # kJ mol^-1 nm e^-2, independent analytic oracle
+
+
+def analytic_pair(distance_nm, sites):
+    """Closed-form energy and dE/dr for the two *unbonded* fixture sites."""
+    left, right = sites
+    charge_product = left["charge_e"] * right["charge_e"]
+    epsilon = math.sqrt(left["epsilon_kj_mol"] * right["epsilon_kj_mol"])
+    sigma = (left["sigma_nm"] + right["sigma_nm"]) / 2
+    sr6 = (sigma / distance_nm) ** 6
+    sr12 = sr6 * sr6
+    coulomb = K_COULOMB * charge_product / distance_nm
+    lj = 4 * epsilon * (sr12 - sr6)
+    derivative = (-K_COULOMB * charge_product / distance_nm**2
+                  + 24 * epsilon * (sr6 - 2 * sr12) / distance_nm)
+    return coulomb, lj, derivative
+
+
+def equilibrium_nm(sites):
+    """Analytic force-balance reference; not a second relaxation runner."""
+    low, high = 0.30, 0.40
+    assert analytic_pair(low, sites)[2] < 0 < analytic_pair(high, sites)[2]
+    for _ in range(60):
+        middle = (low + high) / 2
+        if analytic_pair(middle, sites)[2] > 0:
+            high = middle
+        else:
+            low = middle
+    return (low + high) / 2
+
+
+@unittest.skipUnless(os.environ.get("AOI_C004_REAL_INTEGRATION") == "1",
+                     "real SSIS/OnTautoLogy checkouts are supplied by the pinned CI lane")
+class C004RealVacuumPipeline(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ssis_root = Path(os.environ["AOI_C004_SSIS_ROOT"]).resolve(strict=True)
+        cls.onto_root = Path(os.environ["AOI_C004_ONTO_ROOT"]).resolve(strict=True)
+        for root, expected in ((cls.ssis_root, SSIS_COMMIT),
+                               (cls.onto_root, ONTO_COMMIT)):
+            sha = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                                 capture_output=True, text=True, check=True).stdout.strip()
+            if sha != expected:
+                raise AssertionError(f"external checkout does not match pinned SHA: {root}: {sha}")
+        # Actual SSIS imports; the scripts also verify their import origin.
+        sys.path.insert(0, str(cls.ssis_root))
+        from seqlib.structured_readers import strict_json
+        from seqlib.structure_tools import parse_structure
+        from seqlib.vacuum_model import vacuum_evaluate
+        cls.structure = parse_structure(PDB.read_text(encoding="utf-8"), format="pdb")
+        cls.params = strict_json(FORCEFIELD.read_text(encoding="utf-8"))
+        cls.single_point = vacuum_evaluate(cls.structure, cls.params, model="1")
+
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(self.scratch.cleanup)
+        self.outdir = Path(self.scratch.name)
+        self.recipe = nagoya.load(CYCLE / "pipeline.toml")
+
+    def overrides(self, **extra):
+        overrides = {
+            "ssis_root": str(self.ssis_root),
+            "onto_root": str(self.onto_root),
+            "report": str(self.outdir / "relax.json"),
+            "html": str(self.outdir / "relax.html"),
+            "evidence": str(self.outdir / "evidence.json"),
+        }
+        overrides.update({k: str(v) for k, v in extra.items()})
+        return overrides
+
+    def run_steps(self, *, only=None, **overrides):
+        records = []
+        receipt = self.outdir / "receipt.jsonl"
+        status = nagoya.run(self.recipe, offline=True, only=only, quiet=True,
+                            var_overrides=self.overrides(**overrides),
+                            receipt=receipt, records=records)
+        recorded = [json.loads(line) for line in receipt.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(recorded, records)
+        return status, records
+
+    def test_real_ssis_forcefield_matches_closed_form(self):
+        measured = self.single_point
+        self.assertEqual(measured["atom_count"], 2)
+        self.assertEqual(measured["nonbonded_pair_count"], 1)
+        self.assertEqual(measured["excluded_pair_count"], 0)
+        self.assertEqual(measured["model"], "1")
+        self.assertEqual(measured["source_sha256"], hashlib.sha256(PDB.read_bytes()).hexdigest())
+        parameter_bytes = json.dumps(self.params, sort_keys=True, allow_nan=False,
+                                     separators=(",", ":")).encode()
+        self.assertEqual(measured["parameters_sha256"],
+                         hashlib.sha256(parameter_bytes).hexdigest())
+        self.assertEqual(measured["visualization"]["coordinate_unit"], "angstrom")
+        self.assertEqual(measured["visualization"]["nodes"], ["a0", "a1"])
+        self.assertEqual(measured["visualization"]["positions"]["a1"], [10.0, 0.0, 0.0])
+        c, lj, derivative = analytic_pair(1.0, self.params["sites"])
+        energy = measured["energy_kj_mol"]
+        self.assertAlmostEqual(energy["bond"], 0.0, places=12)
+        self.assertAlmostEqual(energy["coulomb"], c, places=11)
+        self.assertAlmostEqual(energy["lennard_jones"], lj, places=11)
+        self.assertAlmostEqual(energy["total"], c + lj, places=11)
+        forces = measured["forces_kj_mol_nm"]
+        self.assertAlmostEqual(forces[0][0], derivative, places=11)
+        self.assertAlmostEqual(forces[1][0], -derivative, places=11)
+        self.assertEqual([v for row in forces for v in row[1:]], [0.0] * 4)
+
+    def test_actual_nagoyaction_ssis_pythdragoras_dragowing_onto(self):
+        status, records = self.run_steps()
+        self.assertEqual(status, 0)
+        self.assertEqual([r["step"] for r in records], ["relax", "evidence"])
+        self.assertEqual([r["returncode"] for r in records], [0, 0])
+        self.assertTrue(all("skipped" not in r for r in records))
+        report = json.loads((self.outdir / "relax.json").read_text(encoding="utf-8"))
+        evidence = json.loads((self.outdir / "evidence.json").read_text(encoding="utf-8"))
+        html = (self.outdir / "relax.html").read_text(encoding="utf-8")
+        self.assertEqual(report["algorithm"], "normalized-steepest-descent-armijo")
+        self.assertEqual(report["model"], "1")
+        self.assertEqual(report["source_sha256"], self.single_point["source_sha256"])
+        self.assertEqual(report["parameters_sha256"], self.single_point["parameters_sha256"])
+        self.assertAlmostEqual(report["initial_energy_kj_mol"],
+                               self.single_point["energy_kj_mol"]["total"], places=11)
+        self.assertGreater(report["accepted_steps"], 0)
+        self.assertLess(report["final_energy_kj_mol"], report["initial_energy_kj_mol"])
+        self.assertEqual(report["converged"], report["status"] == "gradient-converged")
+        self.assertEqual(report["trajectory"][0]["step"], 0)
+        self.assertEqual(report["trajectory"][-1]["step"], report["accepted_steps"])
+        self.assertTrue(all(b["energy_kj_mol"] <= a["energy_kj_mol"] + 1e-10
+                            for a, b in zip(report["trajectory"], report["trajectory"][1:])))
+        coords = report["final"]["visualization"]["positions"]
+        separation = math.dist(coords["a0"], coords["a1"]) / 10
+        self.assertAlmostEqual(separation, equilibrium_nm(self.params["sites"]), delta=0.002)
+        c, lj, derivative = analytic_pair(separation, self.params["sites"])
+        self.assertAlmostEqual(report["final_energy_kj_mol"], c + lj, delta=1e-6)
+        self.assertAlmostEqual(report["final"]["forces_kj_mol_nm"][0][0],
+                               derivative, delta=1e-3)
+        self.assertEqual(report["final"]["atom_count"], 2)
+        self.assertEqual(set(coords), {"a0", "a1"})
+        self.assertIn("scatter3d", html)
+        self.assertIn("vacuum-coordinates", html)
+        self.assertIn("plotly.js", html)
+        self.assertEqual(evidence["schema"], "vacuum-evidence-graph/1")
+        digest = hashlib.sha256(json.dumps(report, sort_keys=True, ensure_ascii=False,
+                                            separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+        self.assertEqual(evidence["source_report_sha256"], digest)
+        nodes = evidence["graph"]["nodes"]
+        self.assertEqual({n["type"] for n in nodes},
+                         {"InputStructure", "ForceFieldParameters", "OptimizationRun", "CoordinateFrame"})
+        self.assertEqual(sum(n["type"] == "CoordinateFrame" for n in nodes),
+                         len(report["trajectory"]))
+        self.assertEqual(sum(e["relation"] == "hasFrame" for e in evidence["graph"]["edges"]),
+                         len(report["trajectory"]))
+        self.assertIn("force/energy recomputation", evidence["not_checked"])
+
+    def test_bad_pdb_or_forcefield_stops_before_evidence(self):
+        source = PDB.read_text(encoding="utf-8")
+        lines = source.splitlines(keepends=True)
+        # Exact overlap of two parsed sites: SSIS must refuse singular pair forces.
+        lines[1] = lines[1][:30] + "   0.000" + lines[1][38:]
+        bad_pdb = self.outdir / "overlap.pdb"
+        bad_pdb.write_text("".join(lines), encoding="utf-8")
+        invalid_parameters = copy.deepcopy(self.params)
+        invalid_parameters["sites"][1]["atom_id"] = "wrong"
+        bad_json = self.outdir / "bad-forcefield.json"
+        bad_json.write_text(json.dumps(invalid_parameters), encoding="utf-8")
+        for changed in ({"structure": bad_pdb}, {"parameters": bad_json}):
+            with self.subTest(changed=changed):
+                # Remove output/receipt from the previous case, if any.
+                for name in ("relax.json", "relax.html", "evidence.json", "receipt.jsonl"):
+                    (self.outdir / name).unlink(missing_ok=True)
+                status, records = self.run_steps(**changed)
+                self.assertNotEqual(status, 0)
+                self.assertEqual([r["step"] for r in records], ["relax"])
+                self.assertNotEqual(records[0]["returncode"], 0)
+                self.assertFalse((self.outdir / "relax.json").exists())
+                self.assertFalse((self.outdir / "evidence.json").exists())
+
+    def test_tampered_receipts_are_rejected_by_real_ontautology(self):
+        status, _ = self.run_steps(only=["relax"])
+        self.assertEqual(status, 0)
+        valid = json.loads((self.outdir / "relax.json").read_text(encoding="utf-8"))
+        cases = {}
+        case = copy.deepcopy(valid)
+        case["parameters_sha256"] = "0" * 64
+        cases["wrong parameter digest"] = json.dumps(case)
+        case = copy.deepcopy(valid)
+        case["trajectory"][-1]["positions_angstrom"]["a1"][0] += 1.0
+        cases["stale final frame"] = json.dumps(case)
+        case = copy.deepcopy(valid)
+        case["trajectory"][-1]["energy_kj_mol"] = float("nan")
+        cases["nonfinite frame"] = json.dumps(case)
+        cases["duplicate JSON key"] = json.dumps(valid).replace(
+            '"schema":', '"schema": "tampered", "schema":', 1)
+        for index, (label, body) in enumerate(cases.items()):
+            with self.subTest(case=label):
+                corrupt = self.outdir / f"invalid-{index}.json"
+                rejected = self.outdir / f"rejected-{index}.json"
+                receipt = self.outdir / "receipt.jsonl"
+                receipt.unlink(missing_ok=True)
+                corrupt.write_text(body, encoding="utf-8")
+                status, records = self.run_steps(only=["evidence"], report=corrupt, evidence=rejected)
+                self.assertNotEqual(status, 0)
+                self.assertEqual([r["step"] for r in records], ["evidence"])
+                self.assertFalse(rejected.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

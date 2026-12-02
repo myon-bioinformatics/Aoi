@@ -365,7 +365,7 @@ def test_gram_preserves_strictly_positive_small_component(monkeypatch, shape, sm
 # scripts/shrink_module.py と、生成した shrink/numpy_min.py の同値性（本物の numpy と比べる）。
 
 
-ENTRY = "dragowing/overlap.py:load_overlap"
+ENTRY = "dragowing/draglib/overlap.py:load_overlap"
 ENTRIES = [ENTRY, "queryu/queryulib/suggest.py:suggest"]
 
 

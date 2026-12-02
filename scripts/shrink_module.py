@@ -11,8 +11,8 @@
   使う名前から ast で依存をたどり、必要なトップレベルの定義だけを切り出す。表にない名前があれば失敗して名前を出す。
 
     python scripts/shrink_module.py survey numpy
-    python scripts/shrink_module.py analyze numpy dragowing/overlap.py:load_overlap
-    python scripts/shrink_module.py generate numpy dragowing/overlap.py:load_overlap queryu/queryulib/suggest.py:suggest \\
+    python scripts/shrink_module.py analyze numpy dragowing/draglib/overlap.py:load_overlap
+    python scripts/shrink_module.py generate numpy dragowing/draglib/overlap.py:load_overlap queryu/queryulib/suggest.py:suggest \\
         --out shrink/numpy_min.py [--check]
 
 制限: 配列のメソッドや演算子（``a.sum()``、``~a``、``a[i, j]``）は型がわからないので ast では拾えない。

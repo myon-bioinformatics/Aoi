@@ -174,22 +174,22 @@ def test_aoi_entry_appends_only_the_siblings_a_child_needs(tmp_path):
 
 
 def test_import_aoi_does_not_shadow_the_dragowing_package():
-    """Putting dragowing/ on sys.path makes dragowing.py win and hides dragowing.overlap (α)."""
+    """Putting dragowing/ on sys.path makes dragowing.py win and hides dragowing.draglib.overlap (α)."""
     root = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
     code = (
         "import sys\n"
         "first = sys.path[0]\n"
-        "import aoi, dragowing.overlap\n"
+        "import aoi, dragowing.draglib.overlap\n"
         "import dragowing\n"
         "assert sys.path[0] == first, sys.path[0]\n"
         "assert getattr(dragowing, '__path__', None), getattr(dragowing, '__file__', None)\n"
         f"assert {str(root / 'dragowing')!r} not in sys.path\n"
-        "print(dragowing.overlap.__file__)\n"
+        "print(dragowing.draglib.overlap.__file__)\n"
     )
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "AOI_ROOT", "PYTHONSAFEPATH")}
     run = subprocess.run([sys.executable, "-c", code], cwd=root, env=env, capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
-    assert run.stdout.strip() == str(root / "dragowing" / "overlap.py")
+    assert run.stdout.strip() == str(root / "dragowing" / "draglib" / "overlap.py")
 
 
 def test_dragowing_script_path_and_name_run_the_same_main(tmp_path):

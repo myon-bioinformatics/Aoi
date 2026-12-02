@@ -1330,7 +1330,7 @@ def trace_surface(argv: list[str] | None = None) -> int:
 def load_overlap() -> None:
     """DRAgoWing load_overlap on the c001 season file."""
     sys.path[:0] = [str(ROOT), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
-    from dragowing.overlap import default_conditions, load_overlap as overlap
+    from dragowing.draglib.overlap import default_conditions, load_overlap as overlap
     from dragowing.dragowing import read_jsonl
 
     season = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
@@ -2467,7 +2467,7 @@ def overlap(argv=None) -> int:
             raise SystemExit("numpy が入っている。--numpy min は numpy なしの環境で動かす")
         inject("numpy", ROOT / "shrink" / "numpy_min.py")
     sys.path[:0] = [str(ROOT), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
-    from dragowing.overlap import default_conditions, load_overlap
+    from dragowing.draglib.overlap import default_conditions, load_overlap
     from dragowing.dragowing import read_jsonl
 
     import numpy
@@ -2504,7 +2504,7 @@ def overlap_stdlib(argv=None) -> int:
         inject("numpy", ROOT / "shrink" / "numpy_min.py")
         inject("polars", ROOT / "shrink" / "polars_min.py")
     sys.path[:0] = [str(ROOT), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
-    from dragowing.overlap import default_conditions, load_overlap
+    from dragowing.draglib.overlap import default_conditions, load_overlap
     from dragowing.dragowing import read_jsonl
 
     import numpy

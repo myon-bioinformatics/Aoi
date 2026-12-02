@@ -16,7 +16,7 @@ NagoyAction names ``.`` because ``nagoyalib/annual_history_report.py`` imports `
 ``nagoyalib/inbox.py`` imports ``aoi_npb`` (single files at Aoi's root). Its other entries are
 the sibling directories those modules and its tests import.
 ``dragowing/`` is not one of the directories: ``dragowing.py`` would win ``import dragowing``
-and hide ``dragowing.overlap`` (the native α). pytest's ``pythonpath`` is a different list and is not copied.
+and hide ``dragowing.draglib.overlap`` (the native α). pytest's ``pythonpath`` is a different list and is not copied.
 ``python aoi.py -m dragowing`` keeps the cwd entry, as ``python -m`` does, and does not add
 Aoi's root: from an Aoi checkout it runs the package report, and from another directory the
 module is not on ``sys.path``. ``dragowing/__main__.py`` does not depend on the cwd.

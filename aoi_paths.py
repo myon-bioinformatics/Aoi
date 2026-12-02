@@ -20,9 +20,9 @@ DEFAULT_CYCLE = "c001-chunichi"
 def keep_dragowing_as_package() -> None:
     """Keep ``import dragowing`` as the package under Aoi.
 
-    DRAgoWing is the single file ``dragowing/dragowing.py`` plus ``overlap.py`` (α).
+    DRAgoWing is the single file ``dragowing/dragowing.py`` plus ``draglib/overlap.py`` (α).
     pytest's pythonpath includes ``dragowing/``, so the default import would load that
-    file and hide ``dragowing.overlap`` and ``dragowing.dragowing``. A child test still
+    file and hide ``dragowing.draglib.overlap`` and ``dragowing.dragowing``. A child test still
     runs as ``python -m unittest`` with ``dragowing`` as the file, so the path entry stays.
     Call this before any ``import dragowing`` (including pytest ``-p`` plugins).
     """

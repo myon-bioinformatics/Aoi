@@ -345,7 +345,7 @@ def test_research_loop_and_dragowing_package_coexist_in_clean_process():
     code = '''
 import research_loop.feedback
 import dragowing.dragowing
-import dragowing.overlap
+import dragowing.draglib.overlap
 from dragowing.dragowing import render_report
 assert callable(render_report)
 '''

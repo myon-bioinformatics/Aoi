@@ -4,14 +4,14 @@ from pathlib import Path; from unittest.mock import MagicMock, patch
 
 import pytest
 
-from dragowing.dragowing import main, write_svg
-import dragowing.dragowing as research_report
-from dragowing.dragowing import A_COLOR, B_COLOR, FONT, heatmap_figure, trajectory_figure
-from dragowing.dragowing import FORM_LABEL, _cell, _form_cell, contingency, format_contingency_cell
-from dragowing.dragowing import embed_json, figure_block, heatmap_note, overlap_md, proposition_section, propositions_body, render_md, spec_from, standalone
-from dragowing.dragowing import PLOTLY_JS_CDN, fetch_plotly_js, reset_plotly_js_cache
+from dragowing import main, write_svg
+import dragowing as research_report
+from dragowing import A_COLOR, B_COLOR, FONT, heatmap_figure, trajectory_figure
+from dragowing import FORM_LABEL, _cell, _form_cell, contingency, format_contingency_cell
+from dragowing import embed_json, figure_block, heatmap_note, overlap_md, proposition_section, propositions_body, render_md, spec_from, standalone
+from dragowing import PLOTLY_JS_CDN, fetch_plotly_js, reset_plotly_js_cache
 from draglib.overlap import default_conditions, load_overlap
-from dragowing.dragowing import read_jsonl
+from dragowing import read_jsonl
 from queryulib.ask import registration_status
 
 
@@ -565,7 +565,7 @@ def test_figure_script_keeps_ids_inside_a_javascript_string():
 
 
 def test_svg_is_drawn_by_plotly_min_and_png_is_gone(tmp_path):
-    import dragowing.dragowing as cli
+    import dragowing as cli
     spec = heatmap_figure([season_row()], "wins_vs_pythag")
     cli.write_svg(spec, tmp_path / "deep" / "x.svg")
     text = (tmp_path / "deep" / "x.svg").read_text(encoding="utf-8")
@@ -582,7 +582,7 @@ def test_heatmap_team_order_is_an_argument_and_defaults_to_code_order():
 
 
 def test_team_order_option_rejects_duplicates():
-    from dragowing.dragowing import team_order
+    from dragowing import team_order
     assert team_order("d, g ,") == ("d", "g")
     import pytest
     with pytest.raises(ValueError):
@@ -624,7 +624,7 @@ def test_report_pages_use_the_font():
 # ==== 📈 分野を問わない系列・行列（旧 Aoi の distributions/entries/plot_specs.py）
 
 def test_series_and_matrix_keep_order_gaps_and_caller_data():
-    from dragowing.dragowing import matrix_figure, series_figure
+    from dragowing import matrix_figure, series_figure
     data = [[1, None], [3, 4]]
     figure = matrix_figure(["beta", "alpha"], ["sensor-2", "sensor-1"], data)
     assert figure["data"][0]["z"] == data
@@ -642,13 +642,13 @@ def test_series_and_matrix_keep_order_gaps_and_caller_data():
         series_figure([1, 2], [3])
     with pytest.raises(ValueError):
         series_figure([1], [2], mode="bars")
-    from dragowing.dragowing import figure_svg
+    from dragowing import figure_svg
     assert figure_svg(line).startswith(b"<svg") and figure_svg(figure).startswith(b"<svg")
 
 
 def test_graph_figure_draws_nodes_and_edges_in_2d_and_3d():
     """🕸️ 同じ節点・辺・量から 2D（scatter）と 3D（scatter3d）。辺は None で区切った線、量は色（heat_color）とホバー。"""
-    from dragowing.dragowing import figure_svg, graph_figure, heat_color
+    from dragowing import figure_svg, graph_figure, heat_color
     nodes, edges, values = ["urn:x:A", "B", "<C>"], [("urn:x:A", "B"), ("B", "<C>")], [3, 0.5, 0]
     flat, deep = graph_figure(nodes, edges, values, title="🧠"), graph_figure(nodes, edges, values, dims=3)
     assert [t["type"] for t in flat["data"]] == ["scatter", "scatter"]
@@ -668,7 +668,7 @@ def test_graph_figure_draws_nodes_and_edges_in_2d_and_3d():
 
 @pytest.mark.parametrize("dims", [2, 3])
 def test_graph_arrow_follows_ordered_endpoints(dims):
-    from dragowing.dragowing import graph_figure
+    from dragowing import graph_figure
 
     positions = {"a": (0,) * dims, "b": (1,) * dims}
     for src, dst in (("a", "b"), ("b", "a")):

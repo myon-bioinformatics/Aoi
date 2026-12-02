@@ -232,7 +232,6 @@ Support for all CSS syntax and Python execution on Pages are not guaranteed.
 
 The supplier is replaceable (the contract is [docs/contract/v1/snapshot.md](docs/contract/v1/snapshot.md)).
 Any supplier uses `inspect_snapshots(source, supplier)`; QueRyu uses `inspect_queryu_cache`.
-The old name `inspect_cache` is kept for compatibility (deprecated).
 
 `inspect_queryu_cache(source, cache, entries=None, records_out=None)` reads QueRyu's verified
 bodies. By default it uses the latest rows; specifying `entries` uses rows from the selected fetch points.

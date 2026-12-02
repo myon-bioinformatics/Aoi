@@ -110,6 +110,16 @@ jobs:
           test "$status" -eq 1
           python -S "$tool" "${after[@]}" "${names[@]}" "${embedded[@]}" --brief
 
+          # Stale DRAgoWing subtree conftest may still inject a synthetic
+          # package during pytest collection. Do not silently accept it.
+          # Sync merged DRAgoWing #120 with the existing non-squash subtree
+          # mechanism; never hand-edit the adopted child files.
+          legacy_status=0
+          python -S "$tool" --root dragowing/conftest.py \
+            --root conftest.py --root aoi_paths.py \
+            --search 'keep_dragowing_as_package|_register_dragowing_package' --regex --brief || legacy_status=$?
+          test "$legacy_status" -eq 1
+
           # Existing xprobe text search complements AST references in live TOML.
           # Do not search historical results or vendor copies as active callers.
           pattern='queryu/(ask|core)(/|")|blueprobe/npb(/|")|nagoyaction/(inbox|npb)(/|")|dragowing/overlap\.py|"npb_(calendar|team_annual|team_batting|team_fielding|game_linescore|schedule_current)"'

@@ -26,6 +26,7 @@ from tempfile import TemporaryDirectory
 root = Path(sys.argv[1]).resolve()
 sys.path[:0] = [str(root / d) for d in ("queryu", "blueprobe", "nagoyaction", ".")]
 import aoi, blueprobe
+import dragowing.draglib.overlap as overlap
 from queryulib import ask, bank, suggest, cache_core
 from probelib import npb_calendar, npb_team_annual
 from nagoyalib import inbox
@@ -33,7 +34,8 @@ for mod, rel in ((ask, "queryu/queryulib/ask.py"), (bank, "queryu/queryulib/bank
                  (suggest, "queryu/queryulib/suggest.py"), (cache_core, "queryu/queryulib/cache_core.py"),
                  (npb_calendar, "blueprobe/probelib/npb_calendar.py"),
                  (npb_team_annual, "blueprobe/probelib/npb_team_annual.py"),
-                 (inbox, "nagoyaction/nagoyalib/inbox.py")):
+                 (inbox, "nagoyaction/nagoyalib/inbox.py"),
+                 (overlap, "dragowing/draglib/overlap.py")):
     assert Path(mod.__file__).resolve() == root / rel, mod.__file__
 assert inbox.answer_results is ask.answer_results
 assert inbox.cache_key is bank.cache_key
@@ -41,6 +43,7 @@ assert blueprobe.load_source("probelib.npb_calendar") is npb_calendar
 for name in ("ask", "bank", "suggest", "cache_core", "npb_calendar", "inbox"):
     assert name not in sys.modules, name
     assert importlib.util.find_spec(name) is None, name
+assert importlib.util.find_spec("dragowing.overlap") is None
 for paths in aoi.SIBLINGS.values():
     assert not set(paths) & {"queryu/ask", "queryu/core", "blueprobe/npb", "nagoyaction/inbox", "nagoyaction/npb"}
 with TemporaryDirectory() as directory:
@@ -72,6 +75,8 @@ with TemporaryDirectory() as directory:
                             "--offline", "--plan", cwd=work)
 
     def test_pipeline(self):
-        pipeline = "cycles/c001-chunichi/pipeline.toml"
-        self.run_python(str(ROOT / "aoi.py"), "nagoyaction", "doctor", pipeline)
-        self.run_python(str(ROOT / "aoi.py"), "nagoyaction", "run", pipeline, "--dry-run")
+        for pipeline in ("cycles/c001-chunichi/pipeline.toml",
+                         "cycles/c001-chunichi/from-cycle-001/pipeline.toml"):
+            with self.subTest(pipeline=pipeline):
+                self.run_python(str(ROOT / "aoi.py"), "nagoyaction", "doctor", pipeline)
+                self.run_python(str(ROOT / "aoi.py"), "nagoyaction", "run", pipeline, "--dry-run")

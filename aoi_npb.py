@@ -113,8 +113,8 @@ def main(argv=None) -> int:
         command, *forwarded = argv
         if command == "calendar":
             return subprocess.run([
-                sys.executable, str(ROOT / "queryu/queryu.py"),
-                "--source", "npb_calendar", "--month-key", CALENDAR_MONTH_KEY, *forwarded,
+                sys.executable, str(ROOT / "aoi.py"), "queryu",
+                "--source", "probelib.npb_calendar", "--month-key", CALENDAR_MONTH_KEY, *forwarded,
             ], check=False).returncode
         if command == "draw":
             env = dict(os.environ)

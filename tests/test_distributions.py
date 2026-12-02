@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_reusable_files_are_isolated_and_interoperate(tmp_path):
     # 📄 束ねずに元のファイルをそのまま写す（docs/distributions.md の表と同じ一覧）
-    for rel in ('blueprobe/blueprobe.py', 'dragowing/dragowing.py', 'queryu/core/cache_core.py',
+    for rel in ('blueprobe/blueprobe.py', 'dragowing/dragowing.py', 'queryu/queryulib/cache_core.py',
                 'pythdragoras/core/registration_audit.py', *(f'distributions/entries/{n}.py' for n in (
                     'period_comparison', 'neighbor_comparison', 'score_math', 'sakanalytics_api', 'pythdragoras_api'))):
         shutil.copyfile(ROOT / rel, tmp_path / Path(rel).name)
@@ -22,7 +22,7 @@ def test_reusable_files_are_isolated_and_interoperate(tmp_path):
 import sys
 sys.path.insert(0, '.')
 import blueprobe as blue
-import cache_core as query
+from queryulib import cache_core as query
 import sakanalytics_api as saka
 import dragowing as draw
 import pythdragoras_api as pyth

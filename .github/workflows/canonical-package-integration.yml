@@ -1,0 +1,63 @@
+name: Canonical package integration (pinned candidates)
+on:
+  push:
+    branches: [fix/canonical-package-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  canonical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.15']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/QueRyu
+          ref: a1b9f353592986d93cb24352f6d4a6b9fd8695a8
+          path: .test-deps/queryu
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/BlueProbe
+          ref: 252fe815a66d564c46e4d2759d5d38e7f1f3ebfa
+          path: .test-deps/blueprobe
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/NagoyAction
+          ref: 4c1c6cabb278e6bd69192090da8768130f987e30
+          path: .test-deps/nagoyaction
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: latest
+          python-version: ${{ matrix.python }}
+          activate-environment: true
+          enable-cache: false
+      - name: Overlay exact candidate trees for testing only
+        run: |
+          set -euo pipefail
+          overlay() {
+            local prefix="$1" sha="$2" source=".test-deps/$1"
+            test "$(git -C "$source" rev-parse HEAD)" = "$sha"
+            rm -rf "$prefix"
+            mkdir "$prefix"
+            git -C "$source" archive HEAD | tar -x -C "$prefix"
+            git add -A "$prefix"
+            test "$(git write-tree --prefix="$prefix/")" = "$(git -C "$source" rev-parse 'HEAD^{tree}')"
+            echo "- $prefix: $sha" >> "$GITHUB_STEP_SUMMARY"
+          }
+          overlay queryu a1b9f353592986d93cb24352f6d4a6b9fd8695a8
+          overlay blueprobe 252fe815a66d564c46e4d2759d5d38e7f1f3ebfa
+          overlay nagoyaction 4c1c6cabb278e6bd69192090da8768130f987e30
+      - name: Run real cross-repository regression without site packages
+        run: |
+          python --version
+          python -S -m unittest discover -s tests -p test_canonical_package_integration.py -v

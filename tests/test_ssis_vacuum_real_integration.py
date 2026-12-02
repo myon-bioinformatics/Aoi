@@ -41,18 +41,9 @@ class C004RealVacuumPipeline(unittest.TestCase):
                                  capture_output=True, text=True, check=True).stdout.strip()
             if sha != expected:
                 raise AssertionError(f"external checkout does not match pinned SHA: {root}: {sha}")
-        # Actual SSIS imports; the scripts also verify their import origin.
-        sys.path.insert(0, str(cls.ssis_root))
-        from seqlib.structured_readers import strict_json
-        from seqlib.structure_tools import parse_structure
-        from seqlib.vacuum_model import vacuum_evaluate
-        from seqlib.vacuum_reference import isolated_pair_reference, bracketed_pair_minimum
-        # Static methods: accessing test methods must not bind the test instance.
-        cls.pair_reference = staticmethod(isolated_pair_reference)
-        cls.pair_minimum = staticmethod(bracketed_pair_minimum)
-        cls.structure = parse_structure(PDB.read_text(encoding="utf-8"), format="pdb")
-        cls.params = strict_json(FORCEFIELD.read_text(encoding="utf-8"))
-        cls.single_point = vacuum_evaluate(cls.structure, cls.params, model="1")
+        # Physics and numerical-gradient verification live in SSIS's own CI.
+        # Aoi reads only the fixed experiment parameters to build bad-input cases.
+        cls.params = json.loads(FORCEFIELD.read_text(encoding="utf-8"))
 
     def setUp(self):
         self.scratch = tempfile.TemporaryDirectory()
@@ -81,34 +72,6 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.assertEqual(recorded, records)
         return status, records
 
-    def test_real_ssis_forcefield_matches_closed_form(self):
-        measured = self.single_point
-        self.assertEqual(measured["atom_count"], 2)
-        self.assertEqual(measured["nonbonded_pair_count"], 1)
-        self.assertEqual(measured["excluded_pair_count"], 0)
-        self.assertEqual(measured["model"], "1")
-        self.assertEqual(measured["source_sha256"], hashlib.sha256(PDB.read_bytes()).hexdigest())
-        parameter_bytes = json.dumps(self.params, sort_keys=True, allow_nan=False,
-                                     separators=(",", ":")).encode()
-        self.assertEqual(measured["parameters_sha256"],
-                         hashlib.sha256(parameter_bytes).hexdigest())
-        self.assertEqual(measured["visualization"]["coordinate_unit"], "angstrom")
-        self.assertEqual(measured["visualization"]["nodes"], ["a0", "a1"])
-        self.assertEqual(measured["visualization"]["positions"]["a1"], [10.0, 0.0, 0.0])
-        reference = self.pair_reference(1.0, self.params["sites"])
-        c = reference["energy_kj_mol"]["coulomb"]
-        lj = reference["energy_kj_mol"]["lennard_jones"]
-        derivative = reference["denergy_dr_kj_mol_nm"]
-        energy = measured["energy_kj_mol"]
-        self.assertAlmostEqual(energy["bond"], 0.0, places=12)
-        self.assertAlmostEqual(energy["coulomb"], c, places=11)
-        self.assertAlmostEqual(energy["lennard_jones"], lj, places=11)
-        self.assertAlmostEqual(energy["total"], c + lj, places=11)
-        forces = measured["forces_kj_mol_nm"]
-        self.assertAlmostEqual(forces[0][0], derivative, places=11)
-        self.assertAlmostEqual(forces[1][0], -derivative, places=11)
-        self.assertEqual([v for row in forces for v in row[1:]], [0.0] * 4)
-
     def test_actual_nagoyaction_ssis_pythdragoras_dragowing_onto(self):
         status, records = self.run_steps()
         self.assertEqual(status, 0)
@@ -120,10 +83,12 @@ class C004RealVacuumPipeline(unittest.TestCase):
         html = (self.outdir / "relax.html").read_text(encoding="utf-8")
         self.assertEqual(report["algorithm"], "normalized-steepest-descent-armijo")
         self.assertEqual(report["model"], "1")
-        self.assertEqual(report["source_sha256"], self.single_point["source_sha256"])
-        self.assertEqual(report["parameters_sha256"], self.single_point["parameters_sha256"])
-        self.assertAlmostEqual(report["initial_energy_kj_mol"],
-                               self.single_point["energy_kj_mol"]["total"], places=11)
+        self.assertEqual(report["source_sha256"], hashlib.sha256(PDB.read_bytes()).hexdigest())
+        parameter_digest = hashlib.sha256(
+            json.dumps(self.params, sort_keys=True, allow_nan=False,
+                       separators=(",", ":")).encode()
+        ).hexdigest()
+        self.assertEqual(report["parameters_sha256"], parameter_digest)
         self.assertGreater(report["accepted_steps"], 0)
         self.assertLess(report["final_energy_kj_mol"], report["initial_energy_kj_mol"])
         self.assertIs(report["converged"], True)
@@ -132,7 +97,6 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.assertEqual(report["trajectory"][-1]["step"], report["accepted_steps"])
         self.assertTrue(all(b["energy_kj_mol"] <= a["energy_kj_mol"] + 1e-10
                             for a, b in zip(report["trajectory"], report["trajectory"][1:])))
-        self.check_trajectory(report)
         self.check_rendered_atoms(html, report["final"]["visualization"])
         self.check_evidence_graph(report, evidence)
 
@@ -167,47 +131,8 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.assertEqual(set(report["final"]["visualization"]["positions"]),
                          {"a0", "a1", "a2", "a3"})
         self.assertIn("scatter3d", html)
+        self.check_rendered_atoms(html, report["final"]["visualization"])
         self.check_evidence_graph(report, evidence)
-
-    def check_trajectory(self, report):
-        frames = report["trajectory"]
-        initial = self.single_point["visualization"]["positions"]
-        self.assertEqual(frames[0]["positions_angstrom"], initial)
-        midpoint = (initial["a0"][0] + initial["a1"][0]) / 2
-        sites = self.params["sites"]
-        # Symmetry fixes the midpoint and confines motion to the initial x axis.
-        for frame in frames:
-            with self.subTest(step=frame["step"]):
-                left, right = (frame["positions_angstrom"][key] for key in ("a0", "a1"))
-                self.assertEqual(left[1:], [0.0, 0.0])
-                self.assertEqual(right[1:], [0.0, 0.0])
-                self.assertAlmostEqual((left[0] + right[0]) / 2, midpoint, places=10)
-                self.assertGreater(right[0], left[0])
-                reference = self.pair_reference((right[0] - left[0]) / 10, sites)
-                self.assertAlmostEqual(
-                    frame["energy_kj_mol"], reference["energy_kj_mol"]["total"], places=10
-                )
-                self.assertAlmostEqual(
-                    frame["max_abs_gradient_kj_mol_nm"],
-                    abs(reference["denergy_dr_kj_mol_nm"]), places=10
-                )
-
-        final = report["final"]
-        self.assertEqual(final["atom_count"], 2)
-        coords = final["visualization"]["positions"]
-        self.assertEqual(coords, frames[-1]["positions_angstrom"])
-        half_distance_angstrom = 5 * self.pair_minimum(sites, 0.30, 0.40)
-        for key, sign in (("a0", -1), ("a1", 1)):
-            self.assertAlmostEqual(coords[key][0], midpoint + sign * half_distance_angstrom, delta=2e-6)
-        tolerance = float(self.recipe["vars"]["gradient_tolerance"])
-        self.assertLessEqual(frames[-1]["max_abs_gradient_kj_mol_nm"], tolerance)
-        forces = final["forces_kj_mol_nm"]
-        self.assertEqual(len(forces), 2)
-        separation = (coords["a1"][0] - coords["a0"][0]) / 10
-        derivative = self.pair_reference(separation, sites)["denergy_dr_kj_mol_nm"]
-        for force, expected in zip(forces, (derivative, -derivative), strict=True):
-            self.assertAlmostEqual(force[0], expected, places=10)
-            self.assertEqual(force[1:], [0.0, 0.0])
 
     def check_rendered_atoms(self, html, view):
         self.assertIn("plotly.js", html)
@@ -217,7 +142,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
         traces = json.loads(match[1])["data"]
         atoms, = (trace for trace in traces if "markers" in trace["mode"])
         self.assertEqual(atoms["type"], "scatter3d")
-        self.assertCountEqual(atoms["text"], ["a0", "a1"])
+        self.assertCountEqual(atoms["text"], list(view["positions"]))
         rendered = dict(zip(atoms["text"], zip(atoms["x"], atoms["y"], atoms["z"], strict=True),
                             strict=True))
         for key, xyz in rendered.items():

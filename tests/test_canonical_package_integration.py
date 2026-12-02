@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -57,6 +58,12 @@ with TemporaryDirectory() as directory:
                 "nagoyaction/nagoyalib/inbox.py", "aoi_npb.py"):
         assert snapshot[rel] == hashlib.sha256((root / rel).read_bytes()).hexdigest()
     assert snapshot["results/outputs/sets.jsonl"] == hashlib.sha256(data).hexdigest()
+    changed_data = data + b"\n"
+    (out / "sets.jsonl").write_bytes(changed_data)
+    changed = inbox.snapshot(root, cycle)
+    assert changed.keys() == snapshot.keys()
+    assert {key for key in snapshot if snapshot[key] != changed[key]} == {"results/outputs/sets.jsonl"}
+    assert changed["results/outputs/sets.jsonl"] == hashlib.sha256(changed_data).hexdigest()
     (out / "sets.jsonl").unlink()
     try:
         inbox.snapshot(root, cycle)
@@ -67,14 +74,30 @@ with TemporaryDirectory() as directory:
 ''', str(ROOT))
 
     def test_launcher_from_clean_directory(self):
+        for owner, old in (("queryu", "ask"), ("queryu", "core"), ("blueprobe", "npb"),
+                           ("nagoyaction", "inbox"), ("nagoyaction", "npb")):
+            self.assertFalse((ROOT / owner / old).exists(), f"obsolete path {owner}/{old}")
         with tempfile.TemporaryDirectory() as work:
             self.assertIn("intake", self.run_python(str(ROOT / "aoi.py"), "-m", "nagoyalib.inbox", "--help", cwd=work))
             self.assertIn("worker", self.run_python(str(ROOT / "aoi.py"), "-m", "nagoyalib.inbox", "worker", "--help", cwd=work))
-            self.run_python(str(ROOT / "aoi.py"), "queryu", "--source", "probelib.npb_calendar",
-                            "--years", "2024", "--cache", str(Path(work) / "cache"),
-                            "--offline", "--plan", cwd=work)
+            for module in ("probelib.npb_calendar", "probelib.npb_team_batting"):
+                with self.subTest(module=module):
+                    self.run_python(str(ROOT / "aoi.py"), "queryu", "--source", module,
+                                    "--years", "2024", "--cache", str(Path(work) / "cache"),
+                                    "--offline", "--plan", cwd=work)
 
     def test_pipeline(self):
+        with (ROOT / "cycles/c001-chunichi/pipeline.toml").open("rb") as stream:
+            steps = {step["name"]: step["run"] for step in tomllib.load(stream)["step"]}
+        for name, module in (("inspect", "probelib.npb_calendar"),
+                             ("fetch_batting", "probelib.npb_team_batting"),
+                             ("observe_batting", "probelib.npb_team_batting"),
+                             ("inspect_batting", "probelib.npb_team_batting")):
+            self.assertEqual(steps[name][steps[name].index("--source") + 1], module)
+        self.assertEqual(steps["digest"][3:6], ["aoi.py", "-m", "nagoyalib.research_digest"])
+        with (ROOT / "nagoyaction/pipelines/inbox.toml").open("rb") as stream:
+            self.assertEqual(tomllib.load(stream)["step"][0]["run"],
+                             ["python", "aoi.py", "-m", "nagoyalib.inbox", "intake"])
         for pipeline in ("cycles/c001-chunichi/pipeline.toml",
                          "cycles/c001-chunichi/from-cycle-001/pipeline.toml"):
             with self.subTest(pipeline=pipeline):

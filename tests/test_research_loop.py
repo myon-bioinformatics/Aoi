@@ -209,7 +209,7 @@ def test_inbox_schedule_and_intake_pipeline_are_preserved():
     assert len(pipeline["step"]) == 1
     assert pipeline["step"][0]["name"] == "intake"
     assert pipeline["step"][0]["run"] == [
-        "python", "nagoyaction/inbox/inbox.py", "intake"
+        "python", "aoi.py", "-m", "nagoyalib.inbox", "intake"
     ]
 
 
@@ -217,7 +217,7 @@ def test_research_cli_requires_explicit_enablement():
     import os
     for enabled in ("", "0"):
         completed = run_cli(
-            ROOT / "nagoyaction/inbox/inbox.py", "worker", "--seconds", "1",
+            ROOT / "aoi.py", "-m", "nagoyalib.inbox", "worker", "--seconds", "1",
             cwd=ROOT, timeout=10,
             env={**os.environ, "AOI_RESEARCH_ENABLED": enabled, "AOI_INBOX_ISSUE": "1"},
         )

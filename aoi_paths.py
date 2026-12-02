@@ -139,11 +139,11 @@ def ask_main(argv: list[str], *, root: Path | None = None) -> int:
             print(str(error), file=sys.stderr)
             return 1
         results = None
-    for path in (root, root / "queryu" / "ask"):
+    for path in (root, root / "queryu"):
         if str(path) not in sys.path:
             sys.path.insert(0, str(path))
     import aoi_npb
-    import ask
+    from queryulib import ask
 
     ask.set_teams(aoi_npb.TEAMS)
     defaults = ["--cycle-dir", str(resolve_cycle_path(root, cycle))]

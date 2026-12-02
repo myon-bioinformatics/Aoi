@@ -60,7 +60,7 @@ def primary_cache(source: Path, destination: Path):
 
 def verify_observations(cache_root, observations):
     """Replay saved official bytes; no live requests and no cache mutations."""
-    import npb_team_annual as source
+    from probelib import npb_team_annual as source
     cache=Cache(cache_root)
     entries=[json.loads(s) for s in cache.manifest.read_text(encoding='utf-8').splitlines() if s.strip()]
     latest=primary_entries(entries)

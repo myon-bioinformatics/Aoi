@@ -240,7 +240,7 @@ def _sibling(module: str, project: str):
 
 
 def registration_status(item: dict) -> str:
-    """Render recorded provenance using QueRyu registration semantics, without importing ask."""
+    """Render recorded provenance using QueRyu registration semantics, without importing queryulib.ask."""
     if item.get("posthoc") is True:
         return "事後構成"
     if item.get("preregistered") is True or item.get("preregistered_at") or item.get("preregistration"):

@@ -12,7 +12,7 @@ from dragowing.dragowing import embed_json, figure_block, heatmap_note, overlap_
 from dragowing.dragowing import PLOTLY_JS_CDN, fetch_plotly_js, reset_plotly_js_cache
 from draglib.overlap import default_conditions, load_overlap
 from dragowing.dragowing import read_jsonl
-from ask import registration_status
+from queryulib.ask import registration_status
 
 
 def load_vendored(name, relpath):

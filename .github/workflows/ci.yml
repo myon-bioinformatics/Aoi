@@ -259,25 +259,25 @@ jobs:
         run: python -S research/compact-bitmask/compact_bitmask.py --benchmark
       # The ordinary suite uses native acceleration; the isolated stdlib lane
       # still proves operation without LAPACK/BLAS. No test or timeout is relaxed.
-      - name: Install pinned native runtime for the full suite (Ubuntu 24.04)
+      - name: Install pinned native runtime for the full suite (Ubuntu 26.04)
         shell: bash
         run: |
           set -euo pipefail
           . /etc/os-release
-          [[ "$ID" == ubuntu && "$VERSION_ID" == 24.04 && "$(dpkg --print-architecture)" == amd64 ]]
-          # Ubuntu noble-updates runtime packages, not development headers.
-          # https://packages.ubuntu.com/eu/noble-updates/liblapack3
+          [[ "$ID" == ubuntu && "$VERSION_ID" == 26.04 && "$(dpkg --print-architecture)" == amd64 ]]
+          # Ubuntu resolute runtime packages, not development headers.
+          # https://packages.ubuntu.com/resolute/liblapack3
           # https://packages.ubuntu.com/libblas3
           sudo apt-get update -q
           apt-cache policy liblapack3 libblas3 libgfortran5
           sudo apt-get install --simulate --no-install-recommends --no-remove \
-            liblapack3=3.12.0-3build1.1 libblas3=3.12.0-3build1.1
+            liblapack3=3.12.1-7ubuntu1 libblas3=3.12.1-7ubuntu1
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends --no-remove \
-            liblapack3=3.12.0-3build1.1 libblas3=3.12.0-3build1.1
+            liblapack3=3.12.1-7ubuntu1 libblas3=3.12.1-7ubuntu1
           dpkg-query -W liblapack3 libblas3 libgfortran5
           for name in lapack blas; do
             package="lib${name}3"
-            [[ "$(dpkg-query -W -f='${Version}' "$package")" == 3.12.0-3build1.1 ]]
+            [[ "$(dpkg-query -W -f='${Version}' "$package")" == 3.12.1-7ubuntu1 ]]
             mapfile -t paths < <(dpkg-query -L "$package" | grep "/lib${name}\.so\.3$")
             [[ "${#paths[@]}" == 1 && -f "${paths[0]}" ]]
             printf 'NUMPY_MIN_%s=%s\n' "${name^^}" "${paths[0]}" >> "$GITHUB_ENV"

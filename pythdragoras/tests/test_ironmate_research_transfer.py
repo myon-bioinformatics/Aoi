@@ -1,0 +1,128 @@
+"""Regression tests for stdlib research modules transferred from Ironmate into PythDRagoras/core."""
+from __future__ import annotations
+
+from fractions import Fraction
+import io
+import unittest
+
+import adaptive_fingerprint
+import bit_representation
+import boundary_synthesis
+import boundary_twins
+import instance_scene
+import littlebit_jev_3way_survey as survey3
+import littlebit_jev_5way_survey as survey5
+import observable_choice
+import robust_observation
+import stream_phase_report
+import survey_holdout
+
+
+class TransferredResearchModulesTests(unittest.TestCase):
+    def test_adaptive_fingerprint_lazy_gate_and_tie_escalation(self):
+        def forbidden():
+            self.fail("fine encoder called on easy negative")
+
+        easy = adaptive_fingerprint.adaptive_match(0, (1 << 64) - 1, forbidden)
+        self.assertFalse(easy["escalated"])
+
+        a, b = 1, 1 << 32
+        escalated = adaptive_fingerprint.adaptive_match(
+            adaptive_fingerprint.reduce256(a),
+            adaptive_fingerprint.reduce256(b),
+            lambda: (a, b),
+        )
+        self.assertTrue(escalated["escalated"])
+        self.assertEqual(escalated["coarse"]["distance"], 0)
+        self.assertEqual(escalated["fine"]["distance"], 2)
+
+    def test_bit_representation_lossless_roundtrips(self):
+        for value in (-1025, -1, 0, 1, 42, 65537):
+            sign, digits = bit_representation.integer_to_digits(value, 16)
+            self.assertEqual(bit_representation.digits_to_integer(sign, digits, 16), value)
+            trits = bit_representation.integer_to_balanced_ternary(value)
+            self.assertEqual(bit_representation.balanced_ternary_to_integer(trits), value)
+
+        fp = (1 << 63) + 0x12345678
+        raw = bit_representation.fingerprint64_to_bytes(fp)
+        self.assertEqual(bit_representation.fingerprint64_from_bytes(raw), fp)
+
+        num_rep, den_rep = bit_representation.rational_to_digits(7, 12, 10)
+        self.assertEqual(bit_representation.rational_from_digits(num_rep, den_rep, 10), Fraction(7, 12))
+
+    def test_boundary_twins_and_synthesis(self):
+        self.assertTrue(boundary_twins.evaluate_rule(0b011, must_and=0b011, forbid_not=0b100))
+        self.assertFalse(boundary_twins.evaluate_rule(0b111, must_and=0b011, forbid_not=0b100))
+
+        audit = boundary_twins.audit_boundary_twins(
+            0b011,
+            mutable_mask=0b111,
+            predicate=lambda b: boundary_twins.evaluate_rule(b, must_and=0b011, forbid_not=0b100),
+        )
+        self.assertTrue(audit["label"])
+        self.assertEqual(len(audit["pairs"]), 3)
+        self.assertTrue(audit["complete_within_mutable_mask"])
+
+        synth = boundary_synthesis.synthesize_boundary_twins(
+            mutable_mask=0b111, must_and=0b011, forbid_not=0b100
+        )
+        self.assertTrue(synth["complete_sensitive_bits"])
+        self.assertEqual(len(synth["pairs"]), 3)
+        for pair in synth["pairs"]:
+            self.assertTrue(boundary_twins.evaluate_rule(pair["positive"], must_and=0b011, forbid_not=0b100))
+            self.assertFalse(boundary_twins.evaluate_rule(pair["negative"], must_and=0b011, forbid_not=0b100))
+
+    def test_observable_choice_robust_observation_and_instance_scene(self):
+        protos = [
+            observable_choice.Prototype("alpha", must=0b0011, forbid=0b1100),
+            observable_choice.Prototype("beta", must=0b1100, forbid=0b0011),
+        ]
+        choice = observable_choice.ObservableChoice(protos, width=4)
+        self.assertEqual(
+            [c["name"] for c in choice.query(0b0011, 0b1111)["candidates"]],
+            ["alpha"],
+        )
+        self.assertEqual(
+            [c["name"] for c in choice.query(0b1100, 0b1111)["candidates"]],
+            ["beta"],
+        )
+
+        robust = robust_observation.BoundedErrorChoice(protos, width=4)
+        res = robust.query(0b0011, 0b1111, errors=0)
+        self.assertEqual(res["status"], "unique")
+        self.assertEqual(res["candidates"][0]["name"], "alpha")
+
+        pred = robust_observation.temporal_prediction(
+            0b0011, 0b1111, 0b0001, 0b1111, width=2, height=2
+        )
+        self.assertEqual(pred["board"], 0b0011)
+
+        comps = instance_scene.components(0b1001, width=2, height=2)
+        self.assertEqual(len(comps), 2)
+        scene = instance_scene.quorum_scene(protos, 0b0011, 0b1111, width=4, errors=0)
+        self.assertEqual([c["name"] for c in scene["candidates"]], ["alpha"])
+        self.assertEqual(scene["residual"], 0)
+
+    def test_three_way_five_way_holdout_and_stream_phase_report(self):
+        # 3-way FWHT add-only deterministic spectrum (DC = sum/2 for bit-shifted stages)
+        self.assertEqual(survey3.fwht8_add_only([1, 2, 3, 4, 5, 6, 7, 8]), [18, -2, -4, 0, -8, 0, 0, 0])
+        self.assertEqual(survey5.fwht8_add_only([1, 2, 3, 4, 5, 6, 7, 8]), [18, -2, -4, 0, -8, 0, 0, 0])
+
+        case = survey_holdout.generate_case(
+            survey_holdout.SEEDS[0],
+            survey_holdout.REFERENCE_SHAPE,
+            survey_holdout.REFERENCE_SIGNAL,
+            0,
+        )
+        self.assertEqual(len(case), 2)
+
+        csv_text = io.StringIO("id,a,b\nr1,1.00,2.00\nr2,3.00,4.00\n")
+        rows = list(stream_phase_report.csv_spins(csv_text, "id", ["a", "b"]))
+        self.assertEqual(len(rows), 2)
+        pgm = b"P5\n2 2\n255\n" + bytes([10, 20, 30, 40])
+        view, w, h = stream_phase_report.pgm_view(pgm)
+        self.assertEqual((w, h, bytes(view)), (2, 2, bytes([10, 20, 30, 40])))
+
+
+if __name__ == "__main__":
+    unittest.main()

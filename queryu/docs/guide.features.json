@@ -1,7 +1,7 @@
 [
   {"source": "queryu.py", "cli": [[], ["share"], ["emoji"], ["post"]], "namespaces": true},
-  {"source": "ask/ask.py", "cli": [[]]},
-  {"source": "ask/suggest.py", "cli": [[]]},
-  {"source": "ask/bank.py"},
-  {"source": "core/cache_core.py"}
+  {"source": "queryulib/ask.py", "cli": [[]]},
+  {"source": "queryulib/suggest.py", "cli": [[]]},
+  {"source": "queryulib/bank.py"},
+  {"source": "queryulib/cache_core.py"}
 ]

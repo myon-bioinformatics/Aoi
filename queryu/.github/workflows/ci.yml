@@ -143,7 +143,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.15"]
+        python: ["3.12", "3.15"]
         backend: [lapack]
         # Keep the forced-stdlib check on push and schedule.
         include: ${{ github.event_name == 'pull_request' && fromJSON('[]') || fromJSON('[{"python":"3.15","backend":"pure"}]') }}
@@ -180,6 +180,12 @@ jobs:
           repository: myon-bioinformatics/BlueProbe
           ref: ${{ steps.resolve.outputs.blueprobe_sha || needs.resolve-vendor.outputs.blueprobe_sha }}
           path: .test-deps/blueprobe
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/NagoyAction
+          ref: 4c1c6cabb278e6bd69192090da8768130f987e30
+          path: .test-deps/nagoyaction
           persist-credentials: false
       - name: Verify resolved checkouts
         env:
@@ -230,14 +236,12 @@ jobs:
             echo "- ${file}: ${digest}" >> "$GITHUB_STEP_SUMMARY"
           }
           check_npb_source() {
-            local dir="$1" name="$2" rel="$2"
-            if ! git -C "$dir" cat-file -e "HEAD:${rel}" 2>/dev/null; then
-              rel="npb/${name}"
-            fi
-            check_source "$dir" "$rel"
+            local dir="$1" name="$2"
+            check_source "$dir" "probelib/${name}"
           }
           test -d .test-deps/aoi/cycles
-          test -d .test-deps/aoi/nagoyaction/inbox
+          require_head .test-deps/nagoyaction "4c1c6cabb278e6bd69192090da8768130f987e30"
+          check_source .test-deps/nagoyaction nagoyalib/inbox.py
           require_head .test-deps/aoi "$AOI_SHA"
           require_head .test-deps/blueprobe "$BLUEPROBE_SHA"
           {
@@ -290,7 +294,8 @@ jobs:
           # vendor した numpy_min と最新 Aoi main のずれ: main への push と schedule では失敗、それ以外は xfail
           QUERYU_STRICT_DRIFT: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && '1' || '' }}
           AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
-          PYTHONPATH: ${{ github.workspace }}/.test-deps/blueprobe:${{ github.workspace }}/.test-deps/blueprobe/npb
+          NAGOYA_ROOT: ${{ github.workspace }}/.test-deps/nagoyaction
+          PYTHONPATH: ${{ github.workspace }}/.test-deps/blueprobe
       - name: Preserve JUnit report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -308,7 +313,7 @@ jobs:
       actions: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
-      expected-reports: ${{ github.event_name == 'pull_request' && '["junit-py3.15/junit.xml"]' || '["junit-py3.15/junit.xml","junit-pure-py3.15/junit.xml"]' }}
+      expected-reports: ${{ github.event_name == 'pull_request' && '["junit-py3.12/junit.xml","junit-py3.15/junit.xml"]' || '["junit-py3.12/junit.xml","junit-py3.15/junit.xml","junit-pure-py3.15/junit.xml"]' }}
       artifact-pattern: junit-*
       output-artifact: failure-identity
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}

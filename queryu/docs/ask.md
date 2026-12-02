@@ -1,4 +1,4 @@
-# Queries (`queryu/ask/ask.py`)
+# Queries (`queryulib/ask.py`)
 
 Turns a Japanese question (「E25 に阪神 2015 以外の判例はある？」, "Does E25 have counterexamples other than Hanshin 2015?") into a fixed type (`Query`) and answers it from results PythDRagoras has already judged (`propositions.jsonl`, `sets.jsonl`). It never goes to the network. It uses no model and no API key.
 
@@ -30,11 +30,11 @@ Role: separate **reading** (question → Query) from **answering** (Query → ju
 ## Usage
 
 ```
-python queryu/ask/ask.py "判例がただ1つの式は？"
-python queryu/ask/ask.py "P96 の対偶の判例" --json
-python queryu/ask/ask.py --query '{"ask": "has_counterexample", "target": "E26"}'
-python queryu/ask/ask.py --schema
-python queryu/ask/ask.py "中日が判例の命題" --results <results-folder> --teams <teams.json> --log <log.jsonl>
+python queryulib/ask.py "判例がただ1つの式は？"
+python queryulib/ask.py "P96 の対偶の判例" --json
+python queryulib/ask.py --query '{"ask": "has_counterexample", "target": "E26"}'
+python queryulib/ask.py --schema
+python queryulib/ask.py "中日が判例の命題" --results <results-folder> --teams <teams.json> --log <log.jsonl>
 ```
 
 Run questions that include 「式」 (formula) in a results directory that has `sets.jsonl`. Passing only main's `outputs` gives `結果が読めない` (results unreadable), because that file is not there.
@@ -81,7 +81,7 @@ The counterexample count is `n - hold`. `undetermined` is counted outside `n`, s
 
 Comment intake and search operations are in [NagoyAction](https://github.com/myon-bioinformatics/NagoyAction/blob/main/docs/inbox.md).
 
-## Presenting candidates (`queryu/ask/suggest.py`)
+## Presenting candidates (`queryulib/suggest.py`)
 
 For questions without an ID, it lists up to 5 registered proposition/formula sentences that are close. It reduces character 1–3-gram TF-IDF with SVD, and can optionally use an index compressed to signs and per-dimension scales.
 
@@ -103,7 +103,7 @@ When there are unread words, or the specified ID is not among the readable resul
 
 ### Observation
 
-- Candidates come from `queryu/ask/suggest.py` similarity. An ID written in the question is excluded, not to repeat that ID but to rank IDs close to the rest of the sentence.
+- Candidates come from `queryulib/suggest.py` similarity. An ID written in the question is excluded, not to repeat that ID but to rank IDs close to the rest of the sentence.
 - The similarity threshold is `suggest_threshold` in `cycles/<cycle>/ask.toml`, or the number passed with `--suggest-threshold`.
 - c001's `ask.toml` does not have this key.
 

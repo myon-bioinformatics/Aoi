@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 import aoi_paths
-import npb_calendar
+from probelib import npb_calendar
 import queryu
 from queryu import (Cache, HandlerClient, HTTPStatusError, OfflineMiss, PoliteFetcher, Response, UrllibClient,
                     acquisition_plan, build, format_plan, live_groups, load_frozen, main, save_frozen,
@@ -120,7 +120,7 @@ def test_cli_offline_end_to_end(tmp_path, capsys):
         if key != "2024_04":
             Cache(tmp_path / "cache").put(key, url, group, 404, b"", {})
     out = tmp_path / "obs" / "games.jsonl"
-    assert main(["--source", "npb_calendar", "--years", "2024", "--cache", str(tmp_path / "cache"),
+    assert main(["--source", "probelib.npb_calendar", "--years", "2024", "--cache", str(tmp_path / "cache"),
                  "--out", str(out), "--offline"]) == 0
     text = capsys.readouterr().out
     assert "2024: records=4 cancelled=1 non_regular=1 unknown=0" in text and "HTTP requests: 0" in text
@@ -188,7 +188,7 @@ def test_plan_counts_cache_conditional_and_new_without_a_client(tmp_path, monkey
     assert text.split("解釈:")[0].count("条件付きGET: 2") == 1
     assert "待ち時間の見積もり: 6 秒" in text.split("解釈:")[1]
     frozen = tmp_path / "frozen.json"
-    assert main(["--source", "npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(tmp_path / "cache"),
+    assert main(["--source", "probelib.npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(tmp_path / "cache"),
                  "--plan", "--today", "2026-05-01", "--frozen", str(frozen), "--wait", "3",
                  "--freeze", "2026"]) == 0
     shown = capsys.readouterr().out
@@ -211,7 +211,7 @@ def test_freeze_is_manual_and_a_frozen_season_is_not_rechecked(tmp_path, monkeyp
     mock_client(monkeypatch, handler)
     frozen = tmp_path / "frozen.json"
     out = tmp_path / "games.jsonl"
-    args = ["--source", "npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(tmp_path / "cache"),
+    args = ["--source", "probelib.npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(tmp_path / "cache"),
             "--out", str(out), "--wait", "0", "--today", "2026-10-16", "--frozen", str(frozen),
             "--freeze", "2026"]
     assert main(args) == 0
@@ -234,7 +234,7 @@ def test_unfrozen_current_season_is_rechecked(tmp_path, monkeypatch):
     mock_client(monkeypatch, handler)
     frozen = tmp_path / "frozen.json"
     out = tmp_path / "games.jsonl"
-    args = ["--source", "npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(tmp_path / "cache"),
+    args = ["--source", "probelib.npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(tmp_path / "cache"),
             "--out", str(out), "--wait", "0", "--today", "2026-04-02", "--frozen", str(frozen)]
     assert main(args) == 0
     assert len(calls) == 2  # 3月と4月
@@ -259,7 +259,7 @@ def test_without_cache_pages_stay_in_memory_and_nothing_is_written(tmp_path, mon
     mock_client(monkeypatch, handler)
     monkeypatch.chdir(tmp_path)
     out = tmp_path / "games.jsonl"
-    common = ["--source", "npb_calendar", "--month-key", "YYYY_MM", "--years", "2026", "--today", "2026-04-02",
+    common = ["--source", "probelib.npb_calendar", "--month-key", "YYYY_MM", "--years", "2026", "--today", "2026-04-02",
               "--frozen", str(tmp_path / "frozen.json")]
     assert main([*common, "--plan"]) == 0
     assert "新規: 2" in capsys.readouterr().out  # キャッシュなしなら全部が新規
@@ -286,7 +286,7 @@ def test_invalid_freeze_never_changes_state(tmp_path, year, plan):
     frozen = tmp_path / "frozen.json"
     frozen.write_text('{"seasons": [2025]}\n')
     before = frozen.read_bytes()
-    argv = ["--source", "npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(tmp_path / "cache"),
+    argv = ["--source", "probelib.npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(tmp_path / "cache"),
             "--frozen", str(frozen), "--freeze", str(year), "--out", str(tmp_path / "games.jsonl"), "--offline"]
     if plan:
         argv.append("--plan")
@@ -315,7 +315,7 @@ def test_save_frozen_accepts_both_contract_endpoints(tmp_path):
 def test_missing_output_does_not_persist_freeze(tmp_path):
     frozen = tmp_path / "frozen.json"
     with pytest.raises(SystemExit) as error:
-        main(["--source", "npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(tmp_path / "cache"),
+        main(["--source", "probelib.npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(tmp_path / "cache"),
               "--frozen", str(frozen), "--freeze", "2026"])
     assert error.value.code == 2
     assert not frozen.exists()
@@ -324,7 +324,7 @@ def test_missing_output_does_not_persist_freeze(tmp_path):
 def test_reversed_year_range_does_not_persist_freeze(tmp_path):
     frozen = tmp_path / "frozen.json"
     with pytest.raises(SystemExit) as error:
-        main(["--source", "npb_calendar", "--month-key", MONTH_KEY, "--years", "2027-2026", "--cache", str(tmp_path / "cache"),
+        main(["--source", "probelib.npb_calendar", "--month-key", MONTH_KEY, "--years", "2027-2026", "--cache", str(tmp_path / "cache"),
               "--frozen", str(frozen), "--freeze", "2026", "--out", str(tmp_path / "games.jsonl"), "--offline"])
     assert error.value.code == 2
     assert not frozen.exists()
@@ -334,7 +334,7 @@ def test_reversed_year_range_does_not_persist_freeze(tmp_path):
 def test_invalid_wait_rejected_before_plan_or_state_write(tmp_path, wait):
     frozen = tmp_path / "frozen.json"
     with pytest.raises(SystemExit) as error:
-        main(["--source", "npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(tmp_path / "cache"),
+        main(["--source", "probelib.npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(tmp_path / "cache"),
               "--frozen", str(frozen), "--freeze", "2026", "--wait", wait, "--plan"])
     assert error.value.code == 2
     assert not frozen.exists()
@@ -386,7 +386,7 @@ def test_offline_plan_has_no_http_or_sleep_and_reports_missing(tmp_path, monkeyp
     cache = Cache(tmp_path / "cache")
     cache.put("2026_03", "https://example.test/march", "2026", 200, b"cached", {"etag": '"v1"'})
     monkeypatch.setattr(queryu, "UrllibClient", lambda **kw: pytest.fail("offline plan created a client"))
-    assert main(["--source", "npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(cache.root),
+    assert main(["--source", "probelib.npb_calendar", "--month-key", MONTH_KEY, "--years", "2026", "--cache", str(cache.root),
                  "--frozen", str(tmp_path / "frozen.json"), "--today", "2026-04-01", "--offline", "--plan"]) == 0
     output = capsys.readouterr().out
     assert "キャッシュ済み（再確認しない）: 1" in output
@@ -434,14 +434,14 @@ def test_single_file_missing_blueprobe_is_explained(tmp_path):
 
 def test_single_file_offline_plan_with_blueprobe(tmp_path):
     import blueprobe
-    import npb_calendar
+    from probelib import npb_calendar
     output = tmp_path / "queryu.py"
     built = run_cli(ROOT / "scripts/build_single_file.py", str(output))
     assert built.returncode == 0, built.stderr
-    for module in (blueprobe, npb_calendar):
-        source = Path(module.__file__)
-        shutil.copy2(source, tmp_path / source.name)
-    result = subprocess.run([sys.executable, "-I", str(output), "--source", "npb_calendar", "--years", "2024",
+    source = Path(blueprobe.__file__)
+    shutil.copy2(source, tmp_path / source.name)
+    shutil.copytree(source.parent / "probelib", tmp_path / "probelib")
+    result = subprocess.run([sys.executable, "-I", str(output), "--source", "probelib.npb_calendar", "--years", "2024",
                              "--cache", str(tmp_path / "cache"), "--plan", "--offline"], cwd=tmp_path,
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

@@ -4,16 +4,16 @@ This records the migration in [QueRyu #97](https://github.com/myon-bioinformatic
 
 ## Verified current boundary
 
-- [`graph_query.py`](../graph_query.py) keeps explicit Cypher and SPARQL query construction and execution in QueRyu. General graph building, slicing, masking, perturbation, display, and numeric vector indexing are owned by [ONTO's knowledgegraph.py](https://github.com/myon-bioinformatics/ONTO/blob/main/knowledgegraph.py). The generic expected-link audit is owned by [the parent repository's mottainai.py](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/tools/mottainai.py).
+- [`queryulib/graph_query.py`](../queryulib/graph_query.py) keeps explicit Cypher and SPARQL query construction and execution in QueRyu. General graph building, slicing, masking, perturbation, display, and numeric vector indexing are owned by [ONTO's knowledgegraph.py](https://github.com/myon-bioinformatics/ONTO/blob/main/knowledgegraph.py). The generic expected-link audit is owned by [the parent repository's mottainai.py](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/tools/mottainai.py).
 - [Binary acquisition](binary-acquisition.md) and the existing HTML snapshot contract retain QueRyu's polite HTTP transport, original bytes, SHA-256 verification, versioned acquisition history, and offline replay. CaChereCyCle's separately selected published assets must not replace raw acquisition receipts.
 
 ## Remaining transfers
 
 | Surface | Transfer boundary | Removal gate |
 | --- | --- | --- |
-| [Deterministic query and answer](../ask/ask.py) | Move the domain grammar and projection of pre-judged evidence to the domain owner. This is not a model or MCP client. | Migrate [Aoi feedback](https://github.com/myon-bioinformatics/Aoi/blob/main/research_loop/feedback.py), [NagoyAction's inbox](https://github.com/myon-bioinformatics/Aoi/blob/main/nagoyaction/inbox/inbox.py), and DRAgoWing callers/fixtures first. Verify parsed forms, unread spans, answer output, unknown queries, and freshness-manifest code paths from pinned inputs. |
-| [Suggestion index](../ask/suggest.py) | Reuse ONTO's generic vector operations only to the extent they match the existing retrieval contract. Keep domain labels and thresholds with the caller. | Compare float and binary modes on the saved Aoi holdouts: ordered top-k, explicit-ID selection, below/above-threshold cases, empty/no-token queries, index bytes, build time, and query time. ONTO's lexical index is not a drop-in replacement for centered SVD or its packed-sign rankings. |
-| [Acquisition cache](../core/cache_core.py) and [answer bank](../ask/bank.py) | Separate generic verified-storage primitives from QueRyu's HTTP and capture provenance; move the cycle/result/code fingerprint with deterministic answers. | Run BlueProbe's v1 HTML-snapshot consumer and [the standalone entry build](../scripts/build_single_file.py), including SHA mismatch rejection, 304 history, offline replay, snapshot identity and stale-bank rejection. Do not send private source data to the public asset store. |
+| [Deterministic query and answer](../queryulib/ask.py) | Move the domain grammar and projection of pre-judged evidence to the domain owner. This is not a model or MCP client. | Migrate [Aoi feedback](https://github.com/myon-bioinformatics/Aoi/blob/main/research_loop/feedback.py), [NagoyAction's inbox](https://github.com/myon-bioinformatics/Aoi/blob/main/nagoyaction/inbox/inbox.py), and DRAgoWing callers/fixtures first. Verify parsed forms, unread spans, answer output, unknown queries, and freshness-manifest code paths from pinned inputs. |
+| [Suggestion index](../queryulib/suggest.py) | Reuse ONTO's generic vector operations only to the extent they match the existing retrieval contract. Keep domain labels and thresholds with the caller. | Compare float and binary modes on the saved Aoi holdouts: ordered top-k, explicit-ID selection, below/above-threshold cases, empty/no-token queries, index bytes, build time, and query time. ONTO's lexical index is not a drop-in replacement for centered SVD or its packed-sign rankings. |
+| [Acquisition cache](../queryulib/cache_core.py) and [answer bank](../queryulib/bank.py) | Separate generic verified-storage primitives from QueRyu's HTTP and capture provenance; move the cycle/result/code fingerprint with deterministic answers. | Run BlueProbe's v1 HTML-snapshot consumer and [the standalone entry build](../scripts/build_single_file.py), including SHA mismatch rejection, 304 history, offline replay, snapshot identity and stale-bank rejection. Do not send private source data to the public asset store. |
 | [Emoji names](../emoji_names.json) | Make CaChereCyCle the owner of the selected shared table only after its source provenance and license are retained. | Verify a digest-pinned `queryu.emoji-names/1` table can be used offline by [xprobe](https://github.com/myon-bioinformatics/xprobe/blob/main/xprobe.py), its BrowserTestKit snapshot, and QueRyu's standalone consumer. No required network access at import and no duplicate producer. |
 
 Use a recipient change first, then pinned consumer changes and parity evidence, then remove the old authoritative implementation. Aoi's subtree and vendor/source checks must continue to pass. Reuse existing CI and avoid introducing runtime dependencies solely for the transition.
@@ -33,11 +33,11 @@ There are 23 plain paraphrases, but the expected IDs for 9 do not exist in this 
 To reproduce the ranking counts with the listed checkouts, from QueRyu:
 
 ```sh
-PYTHONPATH="ask:../ONTO" python -B - <<'PY'
+PYTHONPATH=".:../ONTO" python -B - <<'PY'
 import json
 from pathlib import Path
 import knowledgegraph as kg
-import suggest
+from queryulib import suggest
 
 docs = suggest.load_docs(Path("../Aoi/cycles/c001-chunichi/outputs"))
 cases = [json.loads(line) for line in
@@ -127,7 +127,7 @@ The CI job checks source SHAs, preserves JSON as an artifact, and fails if any
 previously found Top-5 ID is lost, the SVD reference is not matched, or explicit
 ID / empty-probe invariants break.
 
-**#97 gate:** leave `ask/suggest.py` and its float/binary SVD intact. First
+**#97 gate:** leave `queryulib/suggest.py` and its float/binary SVD intact. First
 obtain Python CI evidence, exercise actual Aoi/standalone consumers and
 threshold/no-answer behavior on separate holdouts, then decide whether a
 lexical mode can be adopted. No E25 special cases, new libraries, or additional
@@ -136,14 +136,14 @@ retrieval engine are justified.
 ## Opt-in candidate on the fixed c001 corpus
 
 QueRyu can now request ONTO's existing `vector_index` and `search` via
-`ask/suggest.py --mode lexical`. The caller uses character bigrams and
+`queryulib/suggest.py --mode lexical`. The caller uses character bigrams and
 `keep=128`. The index can be supplied to `suggest(..., mode="lexical", index=index)`
 for repeated queries. The normal entry point still uses SVD float. To inspect
 the candidates with the pinned ONTO checkout, use the following command from QueRyu.
 The deliberately high threshold keeps lexical suggestions unconfirmed for this inspection.
 
 ```sh
-PYTHONPATH=.test-deps/onto-retention python -S ask/suggest.py \
+PYTHONPATH=.test-deps/onto-retention python -S queryulib/suggest.py \
   '真ん中のます目か線の近くで、その年の高さに点の差で届かず点の差より負けた式の判例' \
   --mode lexical --threshold 1.1 --results .test-deps/aoi-retention/cycles/c001-chunichi/outputs
 ```

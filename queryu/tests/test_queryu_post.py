@@ -31,7 +31,7 @@ def test_module_calls_blueprobe_without_a_local_pattern_table():
         if isinstance(node, ast.Import):
             assert all(alias.name == "blueprobe" or "." not in alias.name for alias in node.names)
     assert set(imported["blueprobe"]) == {"detect_pattern", "get_pattern"}  # 遅延 import
-    assert all("." not in module for module in imported)
+    assert {module for module in imported if "." in module} == {"probelib.npb_patterns"}
     assert "dom_patterns" not in SOURCE
     assert "load_source" not in SOURCE
     assert "DOM_PATTERNS" not in SOURCE
@@ -214,7 +214,7 @@ def test_generic_lookup_does_not_import_optional_research(monkeypatch):
     import builtins
     original = builtins.__import__
     def guarded(name, *args, **kwargs):
-        if name == "npb_patterns":
+        if name == "probelib.npb_patterns":
             raise AssertionError("generic path must not import optional research")
         return original(name, *args, **kwargs)
     monkeypatch.setattr(builtins, "__import__", guarded)
@@ -223,7 +223,7 @@ def test_generic_lookup_does_not_import_optional_research(monkeypatch):
 
 
 
-@pytest.mark.parametrize('missing', ['npb_patterns', 'nested_dependency'])
+@pytest.mark.parametrize('missing', ['probelib', 'probelib.npb_patterns', 'nested_dependency'])
 def test_optional_import_preserves_original_or_nested_error(monkeypatch, missing):
     import builtins
     original = ValueError('original unknown key')
@@ -232,12 +232,12 @@ def test_optional_import_preserves_original_or_nested_error(monkeypatch, missing
         raise original
     real_import = builtins.__import__
     def importing(name, *args, **kwargs):
-        if name == 'npb_patterns':
+        if name == 'probelib.npb_patterns':
             raise failure
         return real_import(name, *args, **kwargs)
     monkeypatch.setattr(blueprobe, 'get_pattern', lookup)
     monkeypatch.setattr(builtins, '__import__', importing)
-    expected = original if missing == 'npb_patterns' else failure
+    expected = original if missing in {'probelib', 'probelib.npb_patterns'} else failure
     with pytest.raises(type(expected)) as caught:
         pattern_postprocess._requested_pattern('npb_missing')
     assert caught.value is expected

@@ -97,7 +97,7 @@ def receipt_script():
     return '\n'.join(line[10:] for line in job[start:end].splitlines())
 
 
-@pytest.mark.parametrize('layout', ['', 'npb/'])
+@pytest.mark.parametrize('layout', ['probelib/', '', 'npb/'])
 @pytest.mark.parametrize('damage', ['none', 'missing', 'changed'])
 def test_source_receipts(tmp_path, layout, damage):
     repo = tmp_path / 'repo'
@@ -126,8 +126,8 @@ check_npb_source "$1" npb_team_annual.py
 '''
     result = subprocess.run(['bash', '-c', shell, 'receipt', str(repo)],
                             env={**os.environ, 'GITHUB_STEP_SUMMARY': str(summary)}, capture_output=True, text=True)
-    assert (result.returncode == 0) == (damage == 'none'), result.stderr
-    if damage == 'none':
+    assert (result.returncode == 0) == (damage == 'none' and layout == 'probelib/'), result.stderr
+    if damage == 'none' and layout == 'probelib/':
         for name in files:
             path = repo / name
             assert f'{path}: {hashlib.sha256(path.read_bytes()).hexdigest()}' in summary.read_text()
@@ -146,8 +146,8 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
     def test_queryu_imports_only_the_standard_library_its_core_and_blueprobe(self):
         root = fleet.repo_root(__file__)
-        fleet.check_imports(root, "core/cache_core.py")
-        fleet.check_imports(root, "queryu.py", allow=("blueprobe", "npb_patterns"), paths=("core",))
+        fleet.check_imports(root, "queryulib/cache_core.py")
+        fleet.check_imports(root, "queryu.py", allow=("blueprobe", "probelib"))
 
     def test_no_top_level_vendor_package_imports(self):
         assert fleet.check_no_vendor_package_imports(ROOT) == []

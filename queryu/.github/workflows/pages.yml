@@ -12,8 +12,7 @@ on:
       - "docs/brand/**"
       - ".github/workflows/pages.yml"
       - "queryu.py"
-      - "ask/*.py"
-      - "core/cache_core.py"
+      - "queryulib/*.py"
   pull_request:
     paths:
       - "docs/guide.page.json"
@@ -21,8 +20,7 @@ on:
       - "docs/brand/**"
       - ".github/workflows/pages.yml"
       - "queryu.py"
-      - "ask/*.py"
-      - "core/cache_core.py"
+      - "queryulib/*.py"
 
 permissions:
   contents: read

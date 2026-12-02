@@ -620,11 +620,15 @@ def test_bundle_as_a_spell_round_trips_with_the_same_identity(tmp_path, capsys):
         got = cs.import_bundle(other, path, spell=kinds)
         assert got["added"] == 2 and got["bundle_sha256"] == tar["sha256"]
         assert [s["html"] for s in cs.iter_snapshots(other, cs.query(other))] == ["", "<p>v2</p>"]
-    assert len((tmp_path / "share-4096.spell").read_text(encoding="utf-8")) < len((tmp_path / "share-64.spell").read_text(encoding="utf-8")) / 1.9
+    four, sixty = ((tmp_path / f"share-{k}.spell").read_text(encoding="utf-8") for k in (4096, 64))
+    assert len(four) < len(sixty) / 1.9 and len(four) < 1024        # 🗜️ deflated first: the 10 KiB tar is a few hundred kanji
     with pytest.raises(CacheIntegrityError, match="spell of 128"):
         cs.import_bundle(CoreCache(tmp_path / "wrong"), tmp_path / "share-4096.spell", spell=128)
     with pytest.raises(CacheIntegrityError, match="spell of 4096"):
         cs.import_bundle(CoreCache(tmp_path / "tar"), tmp_path / "share.tar", spell=4096)
+    (tmp_path / "plain.spell").write_text(queryu._spell().spell(b"not deflated", 4096), encoding="utf-8")
+    with pytest.raises(CacheIntegrityError, match="spell of 4096"):
+        cs.import_bundle(CoreCache(tmp_path / "plain"), tmp_path / "plain.spell", spell=4096)
     assert cs.main(["--cache", str(cache.root), "export", "--key", "*", "--out", str(tmp_path / "b.spell"), "--spell", "4096"]) == 0
     assert json.loads(capsys.readouterr().out)["spell"] == 4096
     assert cs.main(["--cache", str(tmp_path / "copy"), "import", str(tmp_path / "b.spell"), "--spell", "4096"]) == 0

@@ -21,7 +21,7 @@
 
 from __future__ import annotations
 
-import argparse, asyncio, base64, datetime as dt, email.message, fnmatch, gzip, hashlib, importlib.util, io, json, math, re, subprocess, sys, tarfile, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import argparse, asyncio, base64, datetime as dt, email.message, fnmatch, gzip, hashlib, importlib.util, io, json, math, re, subprocess, sys, tarfile, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request, zlib
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from types import SimpleNamespace
@@ -438,8 +438,8 @@ def format_plan(plan: dict) -> str:
 #   rows to another checkout or person as one ``.tar`` (``queryu-bundle/1``), so
 #   they extract without fetching again. Import re-verifies every body and never
 #   overwrites an existing blob or row. 📜 ``spell=64|128|4096`` writes or reads the
-#   same tar as text (ふっかつのじゅもん, CaChereCyCle's spell, vendored): to paste
-#   it where only text goes. The bundle's SHA-256 is the tar's either way.
+#   same tar, deflated, as text (ふっかつのじゅもん, CaChereCyCle's spell, vendored):
+#   to paste it where only text goes. The bundle's SHA-256 is the tar's either way.
 # - ``iter_snapshots`` / ``aiter_snapshots``: supply ``html-snapshot/1`` records to an
 #   extractor (BlueProbe) synchronously or from asyncio, in query order.
 # - ``fetch_many``: polite acquisition across several hosts at once: one request at
@@ -519,7 +519,8 @@ def export_bundle(cache: _Cache, entries: list[dict], path: Path, *, spell: int 
 
     Each body is checked against its row before it is packed; a corrupt cache
     fails here rather than being handed on. 📜 ``spell`` (64, 128 or 4096): the
-    same tar as a spell (text, lines of 5 7 5) instead; ``sha256`` stays the tar's.
+    same tar, deflated (its padding and headers shrink to a tenth or less), as a
+    spell (text, lines of 5 7 5) instead; ``sha256`` stays the tar's.
     """
     path = Path(path)
     if path.exists() or path.is_symlink():
@@ -541,7 +542,7 @@ def export_bundle(cache: _Cache, entries: list[dict], path: Path, *, spell: int 
             info.size, info.mtime, info.mode = len(data), 0, 0o644
             archive.addfile(info, io.BytesIO(data))
     tar = packed.getvalue()
-    body = tar if spell is None else (_spell().spell(tar, spell) + "\n").encode("utf-8")
+    body = tar if spell is None else (_spell().spell(zlib.compress(tar, 9), spell) + "\n").encode("utf-8")
     temporary = path.with_name(path.name + ".partial")
     with open(temporary, "xb") as stream:
         stream.write(body)
@@ -563,8 +564,11 @@ def import_bundle(cache: _Cache, path: Path, *, spell: int | None = None) -> dic
     raw = Path(path).read_bytes()
     if spell is not None:
         try:
-            raw = _spell().unspell(raw.decode("utf-8"), spell)
-        except (UnicodeDecodeError, ValueError) as exc:
+            inflate = zlib.decompressobj()
+            raw = inflate.decompress(_spell().unspell(raw.decode("utf-8"), spell), 1 << 30)
+            if not inflate.eof or inflate.unconsumed_tail or inflate.unused_data:
+                raise ValueError("truncated, over 1 GiB or with trailing data")
+        except (UnicodeDecodeError, ValueError, zlib.error) as exc:
             raise CacheIntegrityError(f"not a bundle's spell of {spell}: {exc}") from exc
     digest = hashlib.sha256(raw).hexdigest()
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:

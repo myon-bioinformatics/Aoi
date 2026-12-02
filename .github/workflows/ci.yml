@@ -537,6 +537,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # Forward setup-only job failures even when no producer JUnit could be uploaded.
   failure-identity:
     needs: [changes, vendor-lock, vendor-dispatch, test, vacuum-real-integration, lab-integration]
     if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch' || contains(needs.*.result, 'failure')) }}

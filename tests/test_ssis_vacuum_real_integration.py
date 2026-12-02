@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -149,34 +150,99 @@ class C004RealVacuumPipeline(unittest.TestCase):
                                self.single_point["energy_kj_mol"]["total"], places=11)
         self.assertGreater(report["accepted_steps"], 0)
         self.assertLess(report["final_energy_kj_mol"], report["initial_energy_kj_mol"])
-        self.assertEqual(report["converged"], report["status"] == "gradient-converged")
+        self.assertIs(report["converged"], True)
+        self.assertEqual(report["status"], "gradient-converged")
         self.assertEqual(report["trajectory"][0]["step"], 0)
         self.assertEqual(report["trajectory"][-1]["step"], report["accepted_steps"])
         self.assertTrue(all(b["energy_kj_mol"] <= a["energy_kj_mol"] + 1e-10
                             for a, b in zip(report["trajectory"], report["trajectory"][1:])))
-        coords = report["final"]["visualization"]["positions"]
-        separation = math.dist(coords["a0"], coords["a1"]) / 10
-        self.assertAlmostEqual(separation, equilibrium_nm(self.params["sites"]), delta=0.002)
-        c, lj, derivative = analytic_pair(separation, self.params["sites"])
-        self.assertAlmostEqual(report["final_energy_kj_mol"], c + lj, delta=1e-6)
-        self.assertAlmostEqual(report["final"]["forces_kj_mol_nm"][0][0],
-                               derivative, delta=1e-3)
-        self.assertEqual(report["final"]["atom_count"], 2)
-        self.assertEqual(set(coords), {"a0", "a1"})
-        self.assertIn("scatter3d", html)
-        self.assertIn("vacuum-coordinates", html)
+        self.check_trajectory(report)
+        self.check_rendered_atoms(html, report["final"]["visualization"])
+        self.check_evidence_graph(report, evidence)
+
+    def check_trajectory(self, report):
+        frames = report["trajectory"]
+        initial = self.single_point["visualization"]["positions"]
+        self.assertEqual(frames[0]["positions_angstrom"], initial)
+        midpoint = (initial["a0"][0] + initial["a1"][0]) / 2
+        sites = self.params["sites"]
+        # Symmetry fixes the midpoint and confines motion to the initial x axis.
+        for frame in frames:
+            with self.subTest(step=frame["step"]):
+                left, right = (frame["positions_angstrom"][key] for key in ("a0", "a1"))
+                self.assertEqual(left[1:], [0.0, 0.0])
+                self.assertEqual(right[1:], [0.0, 0.0])
+                self.assertAlmostEqual((left[0] + right[0]) / 2, midpoint, places=10)
+                self.assertGreater(right[0], left[0])
+                c, lj, derivative = analytic_pair((right[0] - left[0]) / 10, sites)
+                self.assertAlmostEqual(frame["energy_kj_mol"], c + lj, places=10)
+                self.assertAlmostEqual(frame["max_abs_gradient_kj_mol_nm"], abs(derivative), places=10)
+
+        final = report["final"]
+        self.assertEqual(final["atom_count"], 2)
+        coords = final["visualization"]["positions"]
+        self.assertEqual(coords, frames[-1]["positions_angstrom"])
+        half_distance_angstrom = 5 * equilibrium_nm(sites)
+        for key, sign in (("a0", -1), ("a1", 1)):
+            self.assertAlmostEqual(coords[key][0], midpoint + sign * half_distance_angstrom, delta=2e-6)
+        tolerance = float(self.recipe["vars"]["gradient_tolerance"])
+        self.assertLessEqual(frames[-1]["max_abs_gradient_kj_mol_nm"], tolerance)
+        forces = final["forces_kj_mol_nm"]
+        self.assertEqual(len(forces), 2)
+        separation = (coords["a1"][0] - coords["a0"][0]) / 10
+        derivative = analytic_pair(separation, sites)[2]
+        for force, expected in zip(forces, (derivative, -derivative), strict=True):
+            self.assertAlmostEqual(force[0], expected, places=10)
+            self.assertEqual(force[1:], [0.0, 0.0])
+
+    def check_rendered_atoms(self, html, view):
         self.assertIn("plotly.js", html)
+        match = re.search(r'<script type="application/json" id="vacuum-coordinates-data">(.*?)</script>',
+                          html, re.DOTALL)
+        self.assertIsNotNone(match, "missing DRAgoWing coordinate data")
+        traces = json.loads(match[1])["data"]
+        atoms, = (trace for trace in traces if "markers" in trace["mode"])
+        self.assertEqual(atoms["type"], "scatter3d")
+        self.assertCountEqual(atoms["text"], ["a0", "a1"])
+        rendered = dict(zip(atoms["text"], zip(atoms["x"], atoms["y"], atoms["z"], strict=True),
+                            strict=True))
+        for key, xyz in rendered.items():
+            self.assertEqual(list(xyz), view["positions"][key])
+
+    def check_evidence_graph(self, report, evidence):
         self.assertEqual(evidence["schema"], "vacuum-evidence-graph/1")
         digest = hashlib.sha256(json.dumps(report, sort_keys=True, ensure_ascii=False,
                                             separators=(",", ":"), allow_nan=False).encode()).hexdigest()
         self.assertEqual(evidence["source_report_sha256"], digest)
-        nodes = evidence["graph"]["nodes"]
-        self.assertEqual({n["type"] for n in nodes},
-                         {"InputStructure", "ForceFieldParameters", "OptimizationRun", "CoordinateFrame"})
-        self.assertEqual(sum(n["type"] == "CoordinateFrame" for n in nodes),
-                         len(report["trajectory"]))
-        self.assertEqual(sum(e["relation"] == "hasFrame" for e in evidence["graph"]["edges"]),
-                         len(report["trajectory"]))
+        graph = evidence["graph"]
+        nodes = {node["id"]: node for node in graph["nodes"]}
+        run = "run:" + digest
+        frames = report["trajectory"]
+        self.assertEqual(len(nodes), len(graph["nodes"]))
+        self.assertEqual(len(nodes), 3 + len(frames))
+        self.assertEqual(nodes[run]["type"], "OptimizationRun")
+        for field in ("status", "converged", "accepted_steps", "model"):
+            self.assertEqual(nodes[run][field], report[field])
+        expected_edges = []
+        for kind, node_type, relation, sha in (
+            ("structure", "InputStructure", "usesStructure", report["source_sha256"]),
+            ("parameters", "ForceFieldParameters", "usesParameters", report["parameters_sha256"]),
+        ):
+            key = f"{kind}:{sha}"
+            self.assertEqual((nodes[key]["type"], nodes[key]["sha256"]), (node_type, sha))
+            expected_edges.append((run, relation, key))
+        previous = None
+        for frame in frames:
+            key = f"{run}:frame:{frame['step']}"
+            self.assertEqual(nodes[key]["type"], "CoordinateFrame")
+            for field in ("step", "energy_kj_mol"):
+                self.assertEqual(nodes[key][field], frame[field])
+            expected_edges.append((run, "hasFrame", key))
+            if previous is not None:
+                expected_edges.append((key, "followsFrame", previous))
+            previous = key
+        self.assertCountEqual([(e["source"], e["relation"], e["target"]) for e in graph["edges"]],
+                              expected_edges)
         self.assertIn("force/energy recomputation", evidence["not_checked"])
 
     def test_bad_pdb_or_forcefield_stops_before_evidence(self):
@@ -207,6 +273,9 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.assertEqual(status, 0)
         valid = json.loads((self.outdir / "relax.json").read_text(encoding="utf-8"))
         cases = {}
+        case = copy.deepcopy(valid)
+        case["converged"] = False
+        cases["inconsistent convergence claim"] = json.dumps(case)
         case = copy.deepcopy(valid)
         case["parameters_sha256"] = "0" * 64
         cases["wrong parameter digest"] = json.dumps(case)

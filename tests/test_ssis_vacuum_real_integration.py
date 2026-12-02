@@ -160,6 +160,39 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.check_rendered_atoms(html, report["final"]["visualization"])
         self.check_evidence_graph(report, evidence)
 
+    def test_real_angular_pipeline_uses_ssis_and_checks_evidence(self):
+        """Aoi orchestrates an angular problem; SSIS owns all derivatives."""
+        angular_pdb = CYCLE / "fixtures" / "angular-four-points.pdb"
+        angular_ff = CYCLE / "fixtures" / "angular-four-points-forcefield.json"
+        status, records = self.run_steps(
+            structure=angular_pdb, parameters=angular_ff,
+            max_steps="80", step_size="0.002", frame_stride="5",
+        )
+        self.assertEqual(status, 0)
+        self.assertEqual([r["step"] for r in records], ["relax", "evidence"])
+        self.assertEqual([r["returncode"] for r in records], [0, 0])
+        report = json.loads((self.outdir / "relax.json").read_text(encoding="utf-8"))
+        evidence = json.loads((self.outdir / "evidence.json").read_text(encoding="utf-8"))
+        html = (self.outdir / "relax.html").read_text(encoding="utf-8")
+        self.assertEqual(report["final"]["atom_count"], 4)
+        self.assertEqual(report["source_sha256"],
+                         hashlib.sha256(angular_pdb.read_bytes()).hexdigest())
+        params = json.loads(angular_ff.read_text(encoding="utf-8"))
+        digest = hashlib.sha256(json.dumps(params, sort_keys=True, allow_nan=False,
+                                           separators=(",", ":")).encode()).hexdigest()
+        self.assertEqual(report["parameters_sha256"], digest)
+        terms = report["final"]["energy_kj_mol"]
+        self.assertIn("angle", terms)
+        self.assertIn("torsion", terms)
+        self.assertIn("improper", terms)
+        self.assertTrue(all(math.isfinite(term) for term in terms.values()))
+        self.assertLessEqual(report["final_energy_kj_mol"],
+                             report["initial_energy_kj_mol"] + 1e-9)
+        self.assertEqual(set(report["final"]["visualization"]["positions"]),
+                         {"a0", "a1", "a2", "a3"})
+        self.assertIn("scatter3d", html)
+        self.check_evidence_graph(report, evidence)
+
     def check_trajectory(self, report):
         frames = report["trajectory"]
         initial = self.single_point["visualization"]["positions"]

@@ -67,12 +67,12 @@ def test_load_source_accepts_dotted_module_names():
 def test_core_import_does_not_activate_npb_subfeatures(tmp_path):
     """Generic observer stays independent until a probelib source is selected."""
     code = (
-        "import sys\\n"
-        f"sys.path.insert(0, {str(Path(__file__).resolve().parents[1])!r})\\n"
-        "import blueprobe\\n"
-        "assert hasattr(blueprobe, 'inspect')\\n"
-        "assert not any(k == 'probelib' or k.startswith('probelib.') for k in sys.modules)\\n"
-        "print('generic observer imported without NPB')\\n"
+        "import sys\n"
+        f"sys.path.insert(0, {str(Path(__file__).resolve().parents[1])!r})\n"
+        "import blueprobe\n"
+        "assert hasattr(blueprobe, 'inspect')\n"
+        "assert not any(k == 'probelib' or k.startswith('probelib.') for k in sys.modules)\n"
+        "print('generic observer imported without NPB')\n"
     )
     run = subprocess.run([sys.executable, "-I", "-S", "-c", code], cwd=tmp_path,
                          capture_output=True, text=True, check=False, timeout=15)

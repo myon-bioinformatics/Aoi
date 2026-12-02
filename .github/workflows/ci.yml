@@ -403,6 +403,53 @@ jobs:
           fi
           compare '{"script":"research/unitcalc/unitcalc.py","args":["3 kW * 2 h -> kWh"]}'
 
+
+  vacuum-real-integration:
+    name: C004 vacuum real integration (Python ${{ matrix.python }})
+    needs: changes
+    if: (needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.run_all != 'false' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'aoi'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.15']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # External scientific implementations are immutable snapshots. Never checkout main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/SciSeqInfSuites
+          ref: 9e96c6d0bc931abd6512ad8f6c32422d8042d078
+          path: .integration/SciSeqInfSuites
+          sparse-checkout: seqlib
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/OnTautoLogy
+          ref: e3acb660559dff9f61defc168001c10e74520753
+          path: .integration/OnTautoLogy
+          sparse-checkout: |
+            examples
+            ontautology_shared
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest
+          python-version: ${{ matrix.python }}
+          activate-environment: true
+      - name: Run real offline C004 with immutable external source checkouts
+        env:
+          AOI_C004_REAL_INTEGRATION: '1'
+          AOI_C004_SSIS_ROOT: ${{ github.workspace }}/.integration/SciSeqInfSuites
+          AOI_C004_ONTO_ROOT: ${{ github.workspace }}/.integration/OnTautoLogy
+        run: |
+          set -euo pipefail
+          python -VV
+          python -S -m unittest discover -s tests -p 'test_ssis_vacuum_real_integration.py' -v
+
   lab-integration:
     name: Offline lab integration (Python 3.15)
     needs: changes

@@ -37,19 +37,17 @@ def test_sources_do_not_reach_siblings_by_relative_path():
 
 def test_blueprobe_modules_come_from_the_expected_checkout(aoi_root):
     import blueprobe
-    import npb_calendar
-    import npb_team_annual
+    from probelib import npb_calendar
+    from probelib import npb_team_annual
     pinned = [Path(p).resolve() for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
     for module in (blueprobe, npb_calendar, npb_team_annual):
         origin = Path(module.__file__).resolve()
         if ROOT == aoi_root / "queryu":
-            expected = aoi_root / "blueprobe" / (module.__name__ + ".py")
-            if module is not blueprobe and not expected.is_file():
-                expected = expected.parent / "npb" / expected.name
+            expected = aoi_root / "blueprobe" / (module.__name__.replace(".", "/") + ".py")
             assert origin == expected.resolve()
         else:
             assert origin.parent != (ROOT.parent / "blueprobe").resolve(), origin
-            assert origin.parent in pinned, (origin, pinned)
+            assert (origin.parent if module is blueprobe else origin.parent.parent) in pinned, (origin, pinned)
 
 
 def test_cli_entry_point_does_not_add_a_sibling(tmp_path, aoi_root):
@@ -118,3 +116,12 @@ def test_no_aoi_layout_files_or_default_cycle():
         text = path.read_text(encoding="utf-8")
         assert "c001-chunichi" not in text, path
         assert "aoi_layout" not in text and "aoi_paths" not in text, path
+
+
+def test_canonical_imports_do_not_register_legacy_names():
+    from queryulib import ask, bank, suggest
+    from nagoyalib import inbox
+    assert inbox.answer_results is ask.answer_results
+    assert inbox.cache_key is bank.cache_key
+    assert all(name not in sys.modules for name in ("ask", "bank", "suggest", "inbox"))
+    assert suggest.__name__ == "queryulib.suggest"

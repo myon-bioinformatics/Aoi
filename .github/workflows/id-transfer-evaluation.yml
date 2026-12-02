@@ -38,6 +38,12 @@ jobs:
           ref: 9fd767ff5cf8a12ad0092c3ea15de4245b0ab812
           path: .test-deps/onto-retention
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/NagoyAction
+          ref: 4c1c6cabb278e6bd69192090da8768130f987e30
+          path: .test-deps/nagoyaction-retention
+          persist-credentials: false
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"

@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 import aoi_paths
-import inbox
-from inbox import ask_question
+from nagoyalib import inbox
+from nagoyalib.inbox import ask_question
 from queryulib import ask, suggest
 from queryulib.ask import Query, answer_results, main, parse, suggestion_for
 

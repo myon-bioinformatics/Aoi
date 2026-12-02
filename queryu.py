@@ -1039,9 +1039,9 @@ def _requested_pattern(key: str) -> dict[str, Any]:
         if not isinstance(key, str) or not key.strip().lower().startswith("npb_"):
             raise
         try:
-            from npb_patterns import get_pattern as research_pattern
+            from probelib.npb_patterns import get_pattern as research_pattern
         except ModuleNotFoundError as exc:
-            if exc.name != "npb_patterns":
+            if exc.name not in {"probelib", "probelib.npb_patterns"}:
                 raise
             raise original_error from None
         from copy import deepcopy

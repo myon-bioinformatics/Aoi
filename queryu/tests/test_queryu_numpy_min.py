@@ -1,4 +1,4 @@
-"""ask/suggest.py が vendor した numpy_min を使い、本物の numpy と同じ結果になることを確かめる。
+"""queryulib/suggest.py が vendor した numpy_min を使い、本物の numpy と同じ結果になることを確かめる。
 
 numpy は dev 依存で、ここで突き合わせるためだけに使う。NUMPY_MIN_PURE=1 で stdlib 経路も確かめる。
 """
@@ -9,10 +9,10 @@ from pathlib import Path
 import math
 import pytest
 
-import suggest
+from queryulib import suggest
 
 ROOT = Path(__file__).resolve().parents[1]
-SUGGEST = ROOT / "ask" / "suggest.py"
+SUGGEST = ROOT / "queryulib" / "suggest.py"
 VENDORED = ROOT / "vendor" / "aoi" / "shrink" / "numpy_min.py"
 
 DOCS = [
@@ -63,7 +63,7 @@ def test_suggest_imports_no_numpy():
 
 
 def test_runtime_does_not_load_numpy():
-    code = "import sys; sys.path[:0] = ['ask']; import suggest; assert 'numpy' not in sys.modules, sorted(sys.modules)"
+    code = "import sys; from queryulib import suggest; assert 'numpy' not in sys.modules, sorted(sys.modules)"
     subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=True)
 
 
@@ -121,7 +121,7 @@ def test_unit_matches_real_numpy():
 def test_stdlib_fallback_matches_lapack():
     """LAPACK/BLAS が無い環境（NUMPY_MIN_PURE=1）でも同じ候補になる。"""
     code = (
-        "import json, sys; sys.path[:0] = ['ask', 'tests']; import suggest, test_queryu_numpy_min as t;"
+        "import json, sys; sys.path[:0] = ['.', 'tests']; from queryulib import suggest; import test_queryu_numpy_min as t;"
         "print(json.dumps([suggest.np.BACKEND, [suggest.Index(t.DOCS, dim=4).query(q, 'float', 8) for q in t.QUESTIONS]]))"
     )
     env = dict(os.environ, NUMPY_MIN_PURE="1")

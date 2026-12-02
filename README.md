@@ -37,7 +37,7 @@ Nothing is saved. `eval "$(python aoi.py)"` prints POSIX `export` lines for the 
 
 ```bash
 python aoi.py dragowing RESULTS
-python aoi.py queryu --source npb_calendar --years 2024 --cache data/raw/npb_calendar --offline --plan
+python aoi.py queryu --source probelib.npb_calendar --years 2024 --cache data/raw/npb_calendar --offline --plan
 python aoi.py sakanalytics/npb/moshimo_box.py --ledger cycles/c001-chunichi/outputs/propositions.jsonl --id P1
 ```
 

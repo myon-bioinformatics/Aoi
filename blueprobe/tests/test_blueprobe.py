@@ -21,8 +21,8 @@ from unittest.mock import Mock
 import pytest
 
 import blueprobe
-import npb_calendar
 from blueprobe import inspect, load_source, mask_digits, normalize, to_markdown
+from probelib import npb_calendar
 
 
 def load_vendored(name, relpath):
@@ -53,10 +53,14 @@ def test_normalize_is_idempotent():
         assert normalize(normalize(s)) == normalize(s)
 
 
-@pytest.mark.parametrize("name", ["", "../x", "Npb", "a-b", "a b"])
+@pytest.mark.parametrize("name", ["", "../x", "Npb", "a-b", "a b", ".a", "a.", "a..b", "probelib.Npb"])
 def test_load_source_rejects_odd_names(name):
     with pytest.raises(ValueError):
         load_source(name)
+
+
+def test_load_source_accepts_dotted_module_names():
+    assert load_source("probelib.npb_calendar") is npb_calendar
 
 
 def test_mask_digits():
@@ -122,7 +126,7 @@ def test_invalid_pattern_is_cli_error_before_cache_access(pattern, message, tmp_
 
 
 @pytest.mark.parametrize('pattern', ['github_readme', 'invalid_pattern_xyz', ''])
-@pytest.mark.parametrize('source', ['npb_calendar', 'does_not_exist'])
+@pytest.mark.parametrize('source', ['probelib.npb_calendar', 'does_not_exist'])
 def test_pattern_rejects_other_sources_before_loading(source, pattern, tmp_path, monkeypatch, capsys):
     load = Mock(side_effect=AssertionError('must validate before source import'))
     monkeypatch.setattr(blueprobe, 'load_source', load)
@@ -157,8 +161,11 @@ _cli_args = load_vendored("blueprobe_cli_args", "vendor/cli_args.py")
 
 
 def _cache_core(queryu):
-    """QueRyu の cache_core.py（core/ にある。前の配置では直下）。"""
-    return next(p for p in (Path(queryu) / "core" / "cache_core.py", Path(queryu) / "cache_core.py") if p.is_file())
+    """Require the canonical package; never search historical paths."""
+    path = Path(queryu) / "queryulib" / "cache_core.py"
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    return path
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -245,7 +252,7 @@ class UrlStandaloneTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, local_http_server() as server:
             root = Path(tmp)
             shutil.copy2(ROOT / "blueprobe.py", root / "blueprobe.py")
-            shutil.copy2(_cache_core(queryu), root / "cache_core.py")
+            shutil.copytree(_cache_core(queryu).parent, root / "queryulib")
             cache, url = root / "cache", f"http://127.0.0.1:{server.server_port}/"
             result = _cli_args.run_cli(root / "blueprobe.py", url, "--cache", str(cache),
                                        python_options=("-I",), timeout=10)
@@ -259,14 +266,12 @@ class UrlStandaloneTest(unittest.TestCase):
         queryu = os.environ.get("QUERYU_ROOT")
         if not queryu:
             self.skipTest("set QUERYU_ROOT to a QueRyu checkout")
-        import importlib.util
-        spec = importlib.util.spec_from_file_location('review_cache_core', _cache_core(queryu))
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        from queryulib import cache_core as module
+        self.assertEqual(Path(module.__file__).resolve(), _cache_core(queryu).resolve())
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             shutil.copy2(ROOT / "blueprobe.py", root / "blueprobe.py")
-            shutil.copy2(_cache_core(queryu), root / "cache_core.py")
+            shutil.copytree(_cache_core(queryu).parent, root / "queryulib")
             cache = root / "cache"
             with local_http_server() as server:
                 url = f"http://127.0.0.1:{server.server_port}/"
@@ -285,3 +290,11 @@ class UrlStandaloneTest(unittest.TestCase):
             (cache / entry['file']).write_bytes(b'broken gzip')
             with self.assertRaises(module.CacheIntegrityError):
                 store.snapshot(entry)
+
+
+def test_old_cache_layout_is_not_a_valid_source(tmp_path):
+    old = tmp_path / "core" / "cache_core.py"
+    old.parent.mkdir()
+    old.write_text("# old layout")
+    with pytest.raises(FileNotFoundError):
+        _cache_core(tmp_path)

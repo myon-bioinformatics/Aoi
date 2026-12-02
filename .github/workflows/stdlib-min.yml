@@ -24,7 +24,7 @@ on:
       - queryu/queryu.py
       - scripts/check_child_heads.py
       - scripts/fetch_module.py
-      - queryu/ask/suggest.py
+      - queryu/queryulib/suggest.py
       - queryu/vendor/aoi/shrink/numpy_min.py
       - queryu/vendor.lock.json
       - queryu/tests/test_queryu_numpy_min.py
@@ -34,7 +34,7 @@ on:
       - tests/test_numpy_min_startup.py
       - tests/test_numpy_linalg_min.py
       - shrink/**
-      - dragowing/overlap.py
+      - dragowing/draglib/overlap.py
       - pythdragoras/core/rule_search.py
       - shrink/numpy_linalg_min.py
       - pythdragoras/core/littlebit_prune.py
@@ -58,11 +58,11 @@ on:
       - shrink/**
       - tests/test_numpy_min.py
       - tests/test_numpy_min_startup.py
-      - queryu/ask/**
+      - queryu/queryulib/**
       - queryu/vendor/**
       - queryu/vendor.lock.json
       - queryu/tests/test_queryu_numpy_min.py
-      - dragowing/overlap.py
+      - dragowing/draglib/overlap.py
       - pythdragoras/core/rule_search.py
   workflow_dispatch:
   schedule:
@@ -272,7 +272,7 @@ jobs:
       - name: Survey and analyze
         run: |
           uv run --locked --python 3.15 python scripts/shrink_module.py survey numpy
-          uv run --locked --python 3.15 python scripts/shrink_module.py analyze numpy dragowing/overlap.py:load_overlap
+          uv run --locked --python 3.15 python scripts/shrink_module.py analyze numpy dragowing/draglib/overlap.py:load_overlap
       - name: load_overlap on c001 with real numpy
         run: uv run --locked --python 3.15 python scripts/stdlib_min.py overlap --numpy real reference.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -425,7 +425,7 @@ jobs:
         run: |
           uv sync --locked --python "${{ matrix.python }}"
           uv run --locked --python "${{ matrix.python }}" pytest -q tests/test_shrink_polars.py
-          uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py generate dragowing/overlap.py:load_overlap pythdragoras/core/propositions.py:_cond --out shrink/polars_min.py --check
+          uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py generate dragowing/draglib/overlap.py:load_overlap pythdragoras/core/propositions.py:_cond --out shrink/polars_min.py --check
           uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py survey
           uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py analyze
           uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py trace

@@ -14,7 +14,7 @@ import aoi_npb
 import aoi_paths
 import pytest
 from annual_scope import primary_cache, PRIMARY_YEARS
-from npb_team_annual import pages
+from probelib.npb_team_annual import pages
 from queryu import Cache
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vendor"))
@@ -85,7 +85,7 @@ def test_npb_child_commands_receive_parent_defaults_and_keep_exit_status(monkeyp
 
     monkeypatch.setattr(aoi_npb.subprocess, "run", run)
     assert aoi_npb.main(["calendar", "--years", "2026", "--plan"]) == 7
-    assert calls[-1][0][2:] == ["--source", "npb_calendar", "--month-key",
+    assert calls[-1][0][2:] == ["queryu", "--source", "probelib.npb_calendar", "--month-key",
                                   aoi_npb.CALENDAR_MONTH_KEY, "--years", "2026", "--plan"]
     assert aoi_npb.main(["draw", "--results", "saved", "--out", "build"]) == 7
     argv, kwargs = calls[-1]
@@ -126,22 +126,14 @@ def test_aoi_entry_appends_only_the_siblings_a_child_needs(tmp_path):
     import shlex
     import aoi
     root = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
-    union = ("queryu", "queryu/core", "blueprobe/npb", "blueprobe", "pythdragoras", "pythdragoras/core", "sakanalytics/npb",
-             "sakanalytics", "queryu/ask")
+    union = ("queryu", "blueprobe", "pythdragoras", "pythdragoras/core", "sakanalytics/npb", "sakanalytics")
     assert aoi.SIBLINGS == {
-        "blueprobe": ("queryu", "queryu/core", "blueprobe/npb"),
-        "queryu": ("blueprobe", "blueprobe/npb"),
+        "blueprobe": ("queryu", "blueprobe"),
+        "queryu": ("blueprobe", "queryu"),
         "sakanalytics": ("pythdragoras", "pythdragoras/core", "sakanalytics/npb"),
         "pythdragoras": ("pythdragoras", "sakanalytics", "sakanalytics/npb"),
-        "dragowing": ("pythdragoras", "pythdragoras/core", "queryu/ask"),
-        "nagoyaction": (
-            "queryu",            # tests/test_annual_history_report.py: from queryu import Cache
-            "queryu/ask",        # inbox/inbox.py: ask, bank
-            "sakanalytics/npb",  # npb/annual_history_report.py: synthetic_league, annual_audit
-            "blueprobe",         # npb_team_annual: from blueprobe import HtmlTree
-            "blueprobe/npb",     # tests/test_annual_history_report.py: import npb_team_annual
-            ".",                 # npb/annual_history_report.py: annual_scope; inbox/inbox.py: aoi_npb
-        ),
+        "dragowing": ("pythdragoras", "pythdragoras/core", "queryu"),
+        "nagoyaction": ("nagoyaction", "queryu", "sakanalytics/npb", "blueprobe", "."),
     }
     assert tuple(dict.fromkeys(rel for name, rels in aoi.SIBLINGS.items() if name != "nagoyaction" for rel in rels)) == union
     assert "dragowing" not in {rel for rels in aoi.SIBLINGS.values() for rel in rels}
@@ -150,7 +142,7 @@ def test_aoi_entry_appends_only_the_siblings_a_child_needs(tmp_path):
     workflow = aoi.environment({"PYTHONPATH": "kept"}, child="nagoyaction")["PYTHONPATH"].split(os.pathsep)
     assert workflow == ["kept", *(str((root / rel).resolve()) for rel in nagoya)]
     env = aoi.environment({"PYTHONPATH": "kept"}, child="queryu")
-    assert env["PYTHONPATH"].split(os.pathsep) == ["kept", str((root / "blueprobe").resolve()), str((root / "blueprobe" / "npb").resolve())]
+    assert env["PYTHONPATH"].split(os.pathsep) == ["kept", str((root / "blueprobe").resolve()), str((root / "queryu").resolve())]
     bare = aoi.environment({"PYTHONPATH": "kept"})
     assert bare["PYTHONPATH"].split(os.pathsep) == ["kept", *(str((root / rel).resolve()) for rel in union)]
     assert str(root) not in bare["PYTHONPATH"].split(os.pathsep)
@@ -164,7 +156,7 @@ def test_aoi_entry_appends_only_the_siblings_a_child_needs(tmp_path):
         aoi.command(["no_such_child"])
     # 子プロセス: 別の作業フォルダから、PYTHONPATH なしで起動しても兄弟（blueprobe）を import できる
     clean = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "AOI_ROOT", "AOI_RESEARCH_CYCLE", "PYTHONSAFEPATH")}
-    run = run_cli(root / "aoi.py", "queryu", "--source", "npb_calendar", "--years", "2024",
+    run = run_cli(root / "aoi.py", "queryu", "--source", "probelib.npb_calendar", "--years", "2024",
                   "--cache", str(tmp_path / "cache"), "--offline", "--plan",
                   cwd=tmp_path, env=clean)
     assert run.returncode == 0, run.stderr
@@ -182,22 +174,22 @@ def test_aoi_entry_appends_only_the_siblings_a_child_needs(tmp_path):
 
 
 def test_import_aoi_does_not_shadow_the_dragowing_package():
-    """Putting dragowing/ on sys.path makes dragowing.py win and hides dragowing.overlap (α)."""
+    """Putting dragowing/ on sys.path makes dragowing.py win and hides dragowing.draglib.overlap (α)."""
     root = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
     code = (
         "import sys\n"
         "first = sys.path[0]\n"
-        "import aoi, dragowing.overlap\n"
+        "import aoi, dragowing.draglib.overlap\n"
         "import dragowing\n"
         "assert sys.path[0] == first, sys.path[0]\n"
         "assert getattr(dragowing, '__path__', None), getattr(dragowing, '__file__', None)\n"
         f"assert {str(root / 'dragowing')!r} not in sys.path\n"
-        "print(dragowing.overlap.__file__)\n"
+        "print(dragowing.draglib.overlap.__file__)\n"
     )
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "AOI_ROOT", "PYTHONSAFEPATH")}
     run = subprocess.run([sys.executable, "-c", code], cwd=root, env=env, capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
-    assert run.stdout.strip() == str(root / "dragowing" / "overlap.py")
+    assert run.stdout.strip() == str(root / "dragowing" / "draglib" / "overlap.py")
 
 
 def test_dragowing_script_path_and_name_run_the_same_main(tmp_path):
@@ -230,11 +222,11 @@ def test_nagoyaction_report_and_inbox_import_through_aoi(tmp_path):
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "AOI_ROOT", "AOI_RESEARCH_CYCLE", "PYTHONSAFEPATH")}
     for flag in (None, "-I", "-S", "-E", "-P"):
         options = () if flag is None else (flag,)
-        report = run_cli(root / "aoi.py", "nagoyaction/npb/annual_history_report.py", "--help",
+        report = run_cli(root / "aoi.py", "-m", "nagoyalib.annual_history_report", "--help",
                          python_options=options, cwd=tmp_path, env=env)
         assert report.returncode == 0, (flag, report.stderr)
         assert "--observations" in report.stdout
-        inbox = run_cli(root / "aoi.py", "nagoyaction/inbox/inbox.py", "--help",
+        inbox = run_cli(root / "aoi.py", "-m", "nagoyalib.inbox", "--help",
                         python_options=options, cwd=tmp_path, env=env)
         assert inbox.returncode == 0, (flag, inbox.stderr)
         assert "intake" in inbox.stdout

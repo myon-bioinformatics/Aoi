@@ -20,9 +20,9 @@ DEFAULT_CYCLE = "c001-chunichi"
 def keep_dragowing_as_package() -> None:
     """Keep ``import dragowing`` as the package under Aoi.
 
-    DRAgoWing is the single file ``dragowing/dragowing.py`` plus ``overlap.py`` (α).
+    DRAgoWing is the single file ``dragowing/dragowing.py`` plus ``draglib/overlap.py`` (α).
     pytest's pythonpath includes ``dragowing/``, so the default import would load that
-    file and hide ``dragowing.overlap`` and ``dragowing.dragowing``. A child test still
+    file and hide ``dragowing.draglib.overlap`` and ``dragowing.dragowing``. A child test still
     runs as ``python -m unittest`` with ``dragowing`` as the file, so the path entry stays.
     Call this before any ``import dragowing`` (including pytest ``-p`` plugins).
     """
@@ -139,11 +139,11 @@ def ask_main(argv: list[str], *, root: Path | None = None) -> int:
             print(str(error), file=sys.stderr)
             return 1
         results = None
-    for path in (root, root / "queryu" / "ask"):
+    for path in (root, root / "queryu"):
         if str(path) not in sys.path:
             sys.path.insert(0, str(path))
     import aoi_npb
-    import ask
+    from queryulib import ask
 
     ask.set_teams(aoi_npb.TEAMS)
     defaults = ["--cycle-dir", str(resolve_cycle_path(root, cycle))]

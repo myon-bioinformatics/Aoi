@@ -28,7 +28,7 @@ SIBLING_CHILDREN = {
     "sakanalytics": dict(third_party={"polars", "pytest", "ortools"}),
     "pythdragoras": dict(third_party={"polars", "numpy", "pytest"}),
     "dragowing": dict(third_party={"polars", "numpy", "pytest"}, aoi_provided=(),
-                      extra_local=("dragowing", "reports")),
+                      extra_local=("dragowing", "draglib", "reports")),
 }
 LIVE_REF = "${{ steps.parent.outputs.sha }}"  # pythdragoras だけが親の main を実行時に解決する
 

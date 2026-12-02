@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from dragowing.overlap import B_COND, default_conditions, load_overlap, parse_cond
+from draglib.overlap import B_COND, default_conditions, load_overlap, parse_cond
 from dragowing.dragowing import read_jsonl
 
 REPO = Path(__file__).resolve().parents[1]
@@ -148,6 +148,7 @@ def test_stdlib_in_fresh_process_with_all_third_party_imports_blocked(tmp_path, 
 import importlib.abc, importlib.machinery, json, sys, types
 from pathlib import Path
 root, data = map(Path, sys.argv[1:])
+sys.path.insert(0, str(root))
 pkg = types.ModuleType('dragowing'); pkg.__path__ = [str(root)]; sys.modules['dragowing'] = pkg
 blocked = {'numpy', 'polars', 'propositions', 'rule_search'}
 class Block(importlib.abc.MetaPathFinder):
@@ -155,7 +156,7 @@ class Block(importlib.abc.MetaPathFinder):
         if fullname.split('.')[0] in blocked:
             raise AssertionError('unexpected import: ' + fullname)
 sys.meta_path.insert(0, Block())
-from dragowing.overlap import default_conditions, finalize_conditions, load_overlap, parse_cond
+from draglib.overlap import default_conditions, finalize_conditions, load_overlap, parse_cond
 from dragowing.dragowing import read_jsonl
 from dragowing.dragowing import build_parser
 before = list(sys.path)
@@ -273,7 +274,7 @@ def test_cli_rejects_missing_or_ambiguous_results(args):
 
 def test_native_without_numpy_polars_says_which_group(tmp_path, monkeypatch):
     """🧮 numpy・polars は dev グループ。無いときは ModuleNotFoundError（名前つき）で、CLI は終了コード 1 と理由を出す。"""
-    from dragowing.overlap import load_overlap
+    from draglib.overlap import load_overlap
     path = tmp_path / "season.jsonl"
     path.write_text("", encoding="utf-8")
     for name in ("numpy", "polars"):

@@ -21,7 +21,7 @@ import re
 from urllib.parse import urlsplit
 
 from blueprobe import HtmlTree, new_report, normalize
-from npb_calendar import LEAGUE, TEAM_NAME, row_cells
+from probelib.npb_calendar import LEAGUE, TEAM_NAME, row_cells
 
 NAME = "npb_team_batting"
 URL = "https://npb.jp/bis/{year}/stats/tmb_{lg}.html"

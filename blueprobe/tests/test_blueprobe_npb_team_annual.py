@@ -2,7 +2,7 @@
 import hashlib, json
 from pathlib import Path
 import pytest
-from npb_team_annual import parse, pages
+from probelib.npb_team_annual import parse, pages
 
 ROOT=Path(__file__).parent/'fixtures/npb_annual'
 

@@ -1,7 +1,7 @@
 """research_loop/: #48 の前の NagoyAction/tests/test_inbox.py から、復元したモジュールに関わるテストを移した。
 
 元のテストのうち、旧 inbox.py（worker の autonomous=True など）に依存するものは、
-今の nagoyaction/inbox/inbox.py がその機能を持たないため移していない（PR 本文の「未接続」を参照）。
+今の nagoyaction/nagoyalib/inbox.py がその機能を持たないため移していない（PR 本文の「未接続」を参照）。
 
 旧 test_research_worker_gate.py もここにまとめた（節の頭に旧ファイルの名前を書いた）。
 """
@@ -209,7 +209,7 @@ def test_inbox_schedule_and_intake_pipeline_are_preserved():
     assert len(pipeline["step"]) == 1
     assert pipeline["step"][0]["name"] == "intake"
     assert pipeline["step"][0]["run"] == [
-        "python", "nagoyaction/inbox/inbox.py", "intake"
+        "python", "aoi.py", "-m", "nagoyalib.inbox", "intake"
     ]
 
 
@@ -217,7 +217,7 @@ def test_research_cli_requires_explicit_enablement():
     import os
     for enabled in ("", "0"):
         completed = run_cli(
-            ROOT / "nagoyaction/inbox/inbox.py", "worker", "--seconds", "1",
+            ROOT / "aoi.py", "-m", "nagoyalib.inbox", "worker", "--seconds", "1",
             cwd=ROOT, timeout=10,
             env={**os.environ, "AOI_RESEARCH_ENABLED": enabled, "AOI_INBOX_ISSUE": "1"},
         )

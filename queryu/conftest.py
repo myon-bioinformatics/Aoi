@@ -1,4 +1,4 @@
-"""QueRyu 単独リポジトリ用。サイクルデータ・blueprobe の fixture・nagoyaction/inbox は Aoi に残す（AOI_ROOT）。
+"""QueRyu 単独リポジトリ用。サイクルデータ・blueprobe の fixture・nagoyaction/nagoyalib は Aoi に残す（AOI_ROOT）。
 
 BlueProbe（抽出）は最新 main の BlueProbe checkout を PYTHONPATH で渡す。Aoi の blueprobe/ は使わない。
 テストでは球団表を tests/fixtures/teams.json から入れる（本番は呼び出し側が ask.set_teams / --teams で渡す）。
@@ -10,7 +10,16 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 # 取り違えると Aoi 側のコピーを黙ってテストしてしまうので、出どころを最後に確かめる
-OWN_MODULES = ("queryu", "ask", "bank", "suggest")
+OWN_MODULES = (
+    "queryu",
+    "queryulib",
+    "queryulib.ask",
+    "queryulib.bank",
+    "queryulib.cache_core",
+    "queryulib.graph_query",
+    "queryulib.suggest",
+    "queryulib.tar_archive",
+)
 
 
 def _root() -> Path:
@@ -38,18 +47,19 @@ def _blueprobe_origin_is_allowed(origin: Path, root: Path, here: Path = HERE) ->
 
 def pytest_configure(config):
     root = _root()
-    if not (root / "cycles").is_dir() or not (root / "nagoyaction" / "inbox").is_dir():
-        raise pytest.UsageError(
-            f"Aoi のデータが見つからない（{root} に cycles/ か nagoyaction/inbox/ がない）。"
-            "Aoi を checkout して AOI_ROOT=<Aoi のルート> を渡す（.github/workflows/ci.yml と同じ）"
-        )
-    # nagoyaction/inbox/inbox.py は Aoi の queryu/ask を sys.path の先頭に足す。
-    # 先に QueRyu 側の ask・bank・suggest を読み込んでおき、Aoi 側のコピーが使われないようにする
-    for name in ("ask", "bank", "suggest"):
-        __import__(name)
-    inbox_dir = str(root / "nagoyaction" / "inbox")
-    if inbox_dir not in sys.path:
-        sys.path.append(inbox_dir)
+    if not (root / "cycles").is_dir():
+        raise pytest.UsageError(f"Aoi cycle data missing: {root}")
+    # In Aoi use the synchronized subtree. Standalone CI supplies an immutable
+    # NagoyAction checkout independently of the Aoi result-data checkout.
+    value = os.environ.get("NAGOYA_ROOT")
+    nagoya = Path(value).resolve() if value else root / "nagoyaction"
+    if not (nagoya / "nagoyalib" / "inbox.py").is_file():
+        raise pytest.UsageError(f"Canonical NagoyAction checkout missing: {nagoya}")
+    if str(nagoya) not in sys.path:
+        sys.path.append(str(nagoya))
+    from nagoyalib import inbox
+    if Path(inbox.__file__).resolve() != (nagoya / "nagoyalib" / "inbox.py").resolve():
+        raise pytest.UsageError(f"NagoyAction origin mismatch: {inbox.__file__}")
     try:
         import blueprobe
     except ImportError as error:
@@ -98,7 +108,7 @@ TEAMS = json.loads((HERE / "tests" / "fixtures" / "teams.json").read_text(encodi
 
 @pytest.fixture(autouse=True)
 def _ask_teams():
-    import ask
+    from queryulib import ask
     before = dict(ask.TEAMS)
     ask.set_teams(TEAMS)
     yield

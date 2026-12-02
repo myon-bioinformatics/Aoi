@@ -317,12 +317,12 @@ def test_recovered_fielding_source_runs_through_real_offline_cli(tmp_path):
                      html.encode(), {})
     out = tmp_path / 'observed.md'
     # BlueProbe は QueRyu も npb/ も自分では足さない。pytest の path を消したまま、aoi.py が pyproject の path を渡す。
-    result = run([ROOT/'aoi.py', 'blueprobe/blueprobe.py', '--source', 'npb_team_fielding',
+    result = run([ROOT/'aoi.py', 'blueprobe/blueprobe.py', '--source', 'probelib.npb_team_fielding',
                   '--cache', cache, '--out', out], tmp_path)
     assert result.returncode == 0, result.stderr
     assert 'npb_team_fielding' in out.read_text() and '要確認' in out.read_text()
     # Incomplete six-team data is visible, and strict mode must reject it.
-    strict = run([ROOT/'aoi.py', 'blueprobe/blueprobe.py', '--source', 'npb_team_fielding',
+    strict = run([ROOT/'aoi.py', 'blueprobe/blueprobe.py', '--source', 'probelib.npb_team_fielding',
                   '--cache', cache, '--strict'], tmp_path)
     assert strict.returncode == 1 and '取りこぼし' in strict.stderr
 
@@ -345,7 +345,7 @@ def test_research_loop_and_dragowing_package_coexist_in_clean_process():
     code = '''
 import research_loop.feedback
 import dragowing.dragowing
-import dragowing.overlap
+import dragowing.draglib.overlap
 from dragowing.dragowing import render_report
 assert callable(render_report)
 '''
@@ -456,7 +456,7 @@ def test_reconciliation_rejects_incomplete_or_conflicting_inputs(mutation):
 
 # Integration always uses the imported owner tree. During development the owner
 # checkout can be selected without patching Aoi's child subtree.
-ENGINE = Path(os.environ.get('AOI_BUNDLE_WORKER', ROOT / 'nagoyaction/inbox/worker.py'))
+ENGINE = Path(os.environ.get('AOI_BUNDLE_WORKER', ROOT / 'nagoyaction/nagoyalib/worker.py'))
 spec = importlib.util.spec_from_file_location('bundle_worker', ENGINE)
 w = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(w)

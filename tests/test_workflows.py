@@ -210,7 +210,7 @@ def test_subactions_resolve_one_repository_tag(tmp_path):
 
 
 def test_resolve_aoi_root_from_subproject_anchor():
-    anchor = Path(__file__).resolve().parent.parent / "queryu" / "ask" / "ask.py"
+    anchor = Path(__file__).resolve().parent.parent / "queryu" / "queryulib" / "ask.py"
     root = aoi_paths.resolve_aoi_root(anchor=anchor)
     assert (root / "cycles" / aoi_paths.DEFAULT_CYCLE).is_dir()
 
@@ -494,7 +494,7 @@ class ChildEntriesThroughAoiTest(unittest.TestCase):
         code = (
             "import sys\n"
             "first = sys.path[0]\n"
-            "import aoi, blueprobe, propositions, dragowing.overlap\n"
+            "import aoi, blueprobe, propositions, dragowing.draglib.overlap\n"
             "import dragowing\n"
             "print(sys.path[0] == first, blueprobe.__file__)\n"
             "print(int(bool(getattr(dragowing, '__path__', None))))\n"

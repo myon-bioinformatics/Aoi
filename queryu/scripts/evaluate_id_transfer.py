@@ -16,8 +16,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "ask"))
-import suggest  # noqa: E402 -- the existing vendored numpy_min backend
+sys.path.insert(0, str(ROOT))
+from queryulib import suggest  # noqa: E402 -- the existing vendored numpy_min backend
 
 AOI_COMMIT = "b57a71cc178dbc145bd0eb81a52c2225ea026b5a"
 ONTO_COMMIT = "9fd767ff5cf8a12ad0092c3ea15de4245b0ab812"

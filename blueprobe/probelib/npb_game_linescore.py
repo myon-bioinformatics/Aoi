@@ -21,7 +21,7 @@ import json, re
 from pathlib import Path; from urllib.parse import urlsplit
 
 from blueprobe import HtmlTree, new_report
-from npb_calendar import GAME_PATH, LEAGUE, TEAM_NAME, row_cells
+from probelib.npb_calendar import GAME_PATH, LEAGUE, TEAM_NAME, row_cells
 
 NAME = "npb_game_linescore"
 GAMES = Path("data/observations/npb_calendar/games.jsonl")   # 日程の観測（パイプラインの root から）

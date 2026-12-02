@@ -36,10 +36,10 @@ BlueProbeの歴史的な表を読む能力や来歴fixtureは保持するが、�
 QueRyuは別年の既存行をマージして保持するため、全履歴の観測ファイルへ上書きして期間を縮めようとしない。
 
 ```bash
-uv run python queryu/queryu.py --source npb_team_annual --years 2013-2026 \
+uv run python aoi.py queryu --source probelib.npb_team_annual --years 2013-2026 \
   --cache data/raw/npb_annual --out data/observations/npb_team_annual/records.jsonl
 # 再実行時は --offline でネットワークなしに復元する。
-uv run python blueprobe/blueprobe.py --source npb_team_annual \
+uv run python aoi.py blueprobe --source probelib.npb_team_annual \
   --cache data/raw/npb_annual --out data/observations/npb_team_annual/observed.md --strict
 python -S aoi_npb.py annual-audit \
   --observations data/observations/npb_team_annual/records.jsonl --years 2013-2026 \
@@ -113,7 +113,7 @@ python -S sakanalytics/synthetic_league.py \
 通常の集約は期間外の実測や不完全な14年組を拒否する。参考側の検証成功は合格の前提にしない。
 
 ```bash
-uv run python aoi.py nagoyaction/npb/annual_history_report.py \
+uv run python aoi.py -m nagoyalib.annual_history_report \
   --observations data/observations/npb_team_annual/records.jsonl \
   --audit data/observations/npb_team_annual/audit.json \
   --baseline cycles/c001-chunichi/outputs/season.jsonl \

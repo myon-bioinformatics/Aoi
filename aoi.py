@@ -1,6 +1,6 @@
 """Aoi entry: decide where things are, then run a child project's Python file (stdlib only).
 
-  python aoi.py queryu --source npb_calendar --years 2024 --cache data/raw/npb_calendar --offline --plan
+  python aoi.py queryu --source probelib.npb_calendar --years 2024 --cache data/raw/npb_calendar --offline --plan
   python aoi.py pythdragoras/season_sensitivity.py --season ... --config ...
   python aoi.py dragowing RESULTS                       # dragowing/dragowing.py: the DRAgoWing report (and --forms, --ffss, PAGE.html)
   python aoi.py dragowing/__main__.py RESULTS           # the same main through the package entry, from any cwd
@@ -12,11 +12,11 @@ A child is a generic single file: it does not look for its siblings. This launch
 ``AOI_ROOT``, ``AOI_RESEARCH_CYCLE``, and only the sibling directories that child imports
 (``SIBLINGS``). Those directories are appended after the caller's ``PYTHONPATH`` (an externally
 supplied BlueProbe stays ahead of Aoi's). Aoi's root and ``.`` are not put on ``PYTHONPATH``.
-NagoyAction names ``.`` because ``npb/annual_history_report.py`` imports ``annual_scope`` and
-``inbox/inbox.py`` imports ``aoi_npb`` (single files at Aoi's root). Its other entries are
+NagoyAction names ``.`` because ``nagoyalib/annual_history_report.py`` imports ``annual_scope`` and
+``nagoyalib/inbox.py`` imports ``aoi_npb`` (single files at Aoi's root). Its other entries are
 the sibling directories those modules and its tests import.
 ``dragowing/`` is not one of the directories: ``dragowing.py`` would win ``import dragowing``
-and hide ``dragowing.overlap`` (the native α). pytest's ``pythonpath`` is a different list and is not copied.
+and hide ``dragowing.draglib.overlap`` (the native α). pytest's ``pythonpath`` is a different list and is not copied.
 ``python aoi.py -m dragowing`` keeps the cwd entry, as ``python -m`` does, and does not add
 Aoi's root: from an Aoi checkout it runs the package report, and from another directory the
 module is not on ``sys.path``. ``dragowing/__main__.py`` does not depend on the cwd.
@@ -69,27 +69,17 @@ if sys.flags.safe_path and str(ROOT) not in sys.path:
 
 import aoi_paths
 
-# Sibling directories each child imports. Not ".", not Aoi's root. A child's own top or subfolder is listed
-# only when its scripts in a subfolder import it (blueprobe/npb, sakanalytics/npb, pythdragoras for core/*.py).
-# "dragowing" is absent on purpose: that directory holds dragowing.py, which would shadow the package.
+# Use checkout roots, not interiors of the canonical packages.
+# Do not add dragowing/: it would hide the dragowing package.
 SIBLINGS: dict[str, tuple[str, ...]] = {
-    "blueprobe": ("queryu", "queryu/core", "blueprobe/npb"),  # --cache: from cache_core import Cache (QueRyu core/); --source npb_* (BlueProbe #53)
-    "queryu": ("blueprobe", "blueprobe/npb"),        # extraction (npb_calendar, npb_team_annual); the caller's BlueProbe stays first
-    "sakanalytics": ("pythdragoras", "pythdragoras/core", "sakanalytics/npb"),  # import propositions (PythDRagoras #46 core/); season metrics (SakAnalytics #45 npb/)
-    "pythdragoras": ("pythdragoras", "sakanalytics", "sakanalytics/npb"),  # core/*.py: from pythdragoras import … (PythDRagoras #46); tests/test_propositions.py: season_table … (SakAnalytics #45 npb/team_season.py)
-    "dragowing": ("pythdragoras", "pythdragoras/core", "queryu/ask"),  # propositions, rule_search (PythDRagoras #46 core/), ask
+    "blueprobe": ("queryu", "blueprobe"),
+    "queryu": ("blueprobe", "queryu"),
+    "sakanalytics": ("pythdragoras", "pythdragoras/core", "sakanalytics/npb"),
+    "pythdragoras": ("pythdragoras", "sakanalytics", "sakanalytics/npb"),
+    "dragowing": ("pythdragoras", "pythdragoras/core", "queryu"),
 }
 _UNION = tuple(dict.fromkeys(rel for name in SIBLINGS for rel in SIBLINGS[name]))
-# Dirs NagoyAction imports by name. queryu.py inserts queryu/core itself. inbox/worker.py inserts
-# research_loop, pythdragoras, and pythdragoras/core before `from exploration import`.
-SIBLINGS["nagoyaction"] = (
-    "queryu",            # tests/test_annual_history_report.py: from queryu import Cache
-    "queryu/ask",        # inbox/inbox.py: ask, bank
-    "sakanalytics/npb",  # npb/annual_history_report.py: synthetic_league, annual_audit
-    "blueprobe",         # npb_team_annual: from blueprobe import HtmlTree
-    "blueprobe/npb",     # tests/test_annual_history_report.py: import npb_team_annual
-    ".",                 # npb/annual_history_report.py: annual_scope; inbox/inbox.py: aoi_npb
-)
+SIBLINGS["nagoyaction"] = ("nagoyaction", "queryu", "sakanalytics/npb", "blueprobe", ".")
 _BARE = object()
 
 # argv: mode, target, AOI_ROOT, AOI_RESEARCH_CYCLE, sibling dirs..., "--", script args...
@@ -211,6 +201,7 @@ def command(argv: list[str]) -> list[str]:
 def _child_key(cmd: list[str]) -> str | None:
     if cmd[1] == "-m":
         name = cmd[2].split(".")[0].lower() if len(cmd) > 2 else ""
+        name = {"queryulib": "queryu", "probelib": "blueprobe", "nagoyalib": "nagoyaction"}.get(name, name)
         return name if name in SIBLINGS else None
     try:
         rel = Path(cmd[1]).resolve().relative_to(ROOT)

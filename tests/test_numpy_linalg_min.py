@@ -40,7 +40,7 @@ def test_numpy_min_is_the_generated_file():
     # numpy_min.py は生成物。load_overlap と suggest の2つの入口から作る（手では直さない）
     text = (ROOT / "shrink" / "numpy_min.py").read_text(encoding="utf-8")
     assert text.startswith("\"\"\"numpy の最小版。scripts/shrink_module.py が生成した。手で直さない。")
-    assert "入口: dragowing/overlap.py:load_overlap, queryu/ask/suggest.py:suggest\n" in text
+    assert "入口: dragowing/draglib/overlap.py:load_overlap, queryu/queryulib/suggest.py:suggest\n" in text
     assert "staticmethod(svd)" in text and "staticmethod(norm)" in text
     assert "def lstsq(" not in text and "def einsum(" not in text
 
@@ -150,7 +150,7 @@ def test_broadcast_add():
 
 def test_ast_reaches_the_heavy_calls_and_not_bitmatrix_svd():
     found = lf.analyze(lf.ENTRIES)
-    suggest = found["queryu/ask/suggest.py:Index"]["uses"]
+    suggest = found["queryu/queryulib/suggest.py:Index"]["uses"]
     assert "linalg.svd" in suggest and "linalg.norm" in suggest
     little = {}
     for key in (
@@ -164,7 +164,7 @@ def test_ast_reaches_the_heavy_calls_and_not_bitmatrix_svd():
     bit = found["pythdragoras/core/rule_search.py:_search_bitmatrix"]["uses"]
     for name in ("linalg.svd", "linalg.lstsq", "linalg.pinv", "einsum"):
         assert name not in bit
-    visited = found["queryu/ask/suggest.py:suggest"]["visited"]
+    visited = found["queryu/queryulib/suggest.py:suggest"]["visited"]
     assert any(item.endswith("Index.__init__") for item in visited)
     assert any(item.endswith("Index.query") for item in visited)
 
@@ -185,7 +185,7 @@ def test_absent_probe_fails_if_queryu_imports_numpy(tmp_path):
     for part in ("scripts", "queryu", "pythdragoras", "vendor"):
         if (ROOT / part).exists():
             shutil.copytree(ROOT / part, work / part)
-    target = work / "queryu" / "ask" / "suggest.py"
+    target = work / "queryu" / "queryulib" / "suggest.py"
     text = target.read_text(encoding="utf-8")
     target.write_text(text.replace("np = _load_numpy_min()", "import numpy as np", 1), encoding="utf-8")
     proc = run_cli(
@@ -306,7 +306,7 @@ def test_ast_keeps_ordinary_numpy_aliases():
 def test_real_collection_rebinds_production_suggest_and_restores_it(monkeypatch):
     harness = _harness()
     harness._prepare("real", allow_installed=True)
-    import suggest
+    from queryulib import suggest
     import littlebit_prune
     original = suggest.np
     assert original is not np
@@ -324,7 +324,7 @@ def test_real_collection_rebinds_production_suggest_and_restores_it(monkeypatch)
 
 
 def test_ast_rejects_decoy_loader_with_supported_names_in_dead_code():
-    tree = ast.parse((ROOT / "queryu" / "ask" / "suggest.py").read_text())
+    tree = ast.parse((ROOT / "queryu" / "queryulib" / "suggest.py").read_text())
     loader = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_load_numpy_min")
     loader.body = [ast.If(test=ast.Constant(False), body=loader.body, orelse=[]),
                    ast.Return(value=ast.Call(func=ast.Name(id="object", ctx=ast.Load()), args=[], keywords=[]))]

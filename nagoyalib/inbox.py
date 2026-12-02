@@ -12,12 +12,15 @@ from dataclasses import asdict; from pathlib import Path
 # Dispatch before importing the question reader. The intake implementation and
 # its configuration remain independent of research enablement.
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "worker":
-    from worker import main as worker_main
+    if __package__:
+        from .worker import main as worker_main
+    else:
+        from worker import main as worker_main
     raise SystemExit(worker_main(sys.argv[1:]))
 
 ROOT = Path(__file__).resolve().parents[2]
 # QueRyu の ask・bank と Aoi の aoi_npb は名前で import する。場所は Aoi の aoi.py が入れる
-# （python aoi.py nagoyaction run …、または python aoi.py nagoyaction/inbox/inbox.py …）
+# （python aoi.py nagoyaction run …、または python aoi.py nagoyaction/nagoyalib/inbox.py …）
 
 from ask import (
     ParsedInput,
@@ -71,7 +74,7 @@ def snapshot(root: Path, cycle: Path) -> dict:
     files = [
         root / "queryu/ask/ask.py",
         root / "queryu/ask/bank.py",
-        root / "nagoyaction/inbox/inbox.py",
+        root / "nagoyaction/nagoyalib/inbox.py",
     ]
     if set_teams is not None:  # 球団表は Aoi の aoi_npb.py から読む
         files.append(root / "aoi_npb.py")

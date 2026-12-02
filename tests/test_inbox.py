@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 
 import bank
-import inbox
+from nagoyalib import inbox
 from ask import Query, answer, answer_results, main, parse, registration_status, validate_query
 from bank import cache_key, key_material, lookup, prepare, snapshot_id
-from inbox import (
+from nagoyalib.inbox import (
     GitHub,
     State,
     allowed_actor,
@@ -126,7 +126,7 @@ def test_snapshot_uses_real_main_layout(cycle):
     got = snapshot(root, cycle)
     assert "queryu/ask/ask.py" in got
     assert "queryu/ask/bank.py" in got
-    assert "nagoyaction/inbox/inbox.py" in got
+    assert "nagoyaction/nagoyalib/inbox.py" in got
     assert "results/outputs/sets.jsonl" in got
     assert all("PythDRagoras" not in key and "DRAgoWing" not in key for key in got)
 
@@ -295,7 +295,7 @@ def test_reply_failure_does_not_block_later_intake(cycle, tmp_path, monkeypatch)
 
 
 def test_one_comment_exception_does_not_block_later_comment(cycle, tmp_path, monkeypatch):
-    import inbox
+    from nagoyalib import inbox
 
     comments = [
         {
@@ -359,7 +359,7 @@ def test_status_is_question_only(tmp_path):
 def test_untrusted_commands_are_ignored_before_work_and_reply(
     cycle, tmp_path, monkeypatch, body
 ):
-    import inbox
+    from nagoyalib import inbox
 
     monkeypatch.setenv("AOI_INBOX_ALLOWED_ACTORS", "[]")
 
@@ -435,7 +435,7 @@ def test_registration_status_is_conservative_and_rendered():
 def test_git_never_waits_for_a_credential_prompt(monkeypatch, tmp_path):
     """fetch-guard: fetch/push/ls-remote run without a credential or SSH prompt, within 60 s."""
     import subprocess as sp
-    import inbox as inbox_module
+    from nagoyalib import inbox as inbox_module
     for name in ("GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE", "GIT_SSH_COMMAND"):
         monkeypatch.delenv(name, raising=False)
     seen = {}

@@ -1,6 +1,6 @@
 """NagoyAction hooks: verified model acquisition and loopback readiness.
 
-Docker lifecycle is declared in pipelines/inbox.toml and llama.compose.yml.
+Docker lifecycle is declared in pipelines/inbox.toml and containers/llama.compose.yml.
 Only administrator configuration supplies image/model locations, never comments.
 """
 import argparse, hashlib, json, os, re, time, urllib.error, urllib.parse, urllib.request

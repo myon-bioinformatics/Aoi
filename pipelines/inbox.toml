@@ -7,5 +7,5 @@ tools = ["git"]
 
 [[step]]
 name = "intake"
-run = ["python", "nagoyaction/inbox/inbox.py", "intake"]
+run = ["python", "nagoyaction/nagoyalib/inbox.py", "intake"]
 network = true

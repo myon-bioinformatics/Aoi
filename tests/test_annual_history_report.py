@@ -2,7 +2,7 @@ import hashlib, json, shutil
 from pathlib import Path
 
 import pytest
-from annual_history_report import audit_files, require_primary_years, summary
+from nagoyalib.annual_history_report import audit_files, require_primary_years, summary
 import npb_team_annual
 from npb_team_annual import pages, parse
 from queryu import Cache

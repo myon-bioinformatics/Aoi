@@ -1,6 +1,6 @@
 # Opt-in offline research worker (first stage)
 
-`inbox/inbox.py worker` dispatches to `inbox/worker.py` **before** importing the
+`nagoyalib/inbox.py worker` dispatches to `nagoyalib/worker.py` **before** importing the
 question reader. `intake`, the inbox state branch, `/ask`, `/explore` and `/stop`
 keep their existing behavior. The worker has no Issue API or publication path.
 It automatically expands registered sets through Aoi's trusted
@@ -17,7 +17,7 @@ uv sync --frozen
 export GITHUB_REPOSITORY=myon-bioinformatics/Aoi
 export AOI_RESEARCH_ACTOR=myon-bioinformatics
 export AOI_RESEARCH_ENABLED=1
-uv run --frozen --offline python nagoyaction/inbox/inbox.py worker \
+uv run --frozen --offline python nagoyaction/nagoyalib/inbox.py worker \
   --cycle c001-chunichi --seed E1 --seconds 30 --max-steps 5
 ```
 

@@ -22,7 +22,7 @@ The intake fingerprint includes only the following code that exists on main, plu
 
 - `queryu/ask/ask.py`
 - `queryu/ask/bank.py`
-- `nagoyaction/inbox/inbox.py`
+- `nagoyaction/nagoyalib/inbox.py`
 - `outputs/sets.jsonl` (if present)
 - `outputs/propositions.jsonl` (if present)
 

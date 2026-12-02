@@ -1734,6 +1734,96 @@ def _js_string(value: str) -> str:
     return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")
 
 
+def range_screen_figure(report: dict) -> dict:
+    """Draw recorded PythDRagoras range-screen decisions; never rejudge them.
+
+    Each active rule has its own row. One-sided bounds show only their actual
+    finite endpoint, not a fabricated finite interval. Open endpoints use an
+    open marker. Candidate status is supplied by the producer.
+    """
+    def label(value):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("range report requires nonempty labels")
+        return escape(value)
+
+    def finite(value):
+        if type(value) not in (float, int) or not math.isfinite(value):
+            raise ValueError("range report requires finite numeric coordinates")
+        return value
+
+    if not isinstance(report, dict) or report.get("status") not in ("ok", "conflict"):
+        raise ValueError("expected range screening report")
+    unit = label(report.get("unit"))
+    rules, candidates, skipped = (report.get(k) for k in ("active", "candidates", "skipped"))
+    if not all(isinstance(rows, list) for rows in (rules, candidates, skipped)):
+        raise ValueError("range report requires active, candidates and skipped lists")
+    data, rows = [], []
+    colors = {"hard": "#2866a8", "typical": "#b07825"}
+    for i, rule in enumerate(rules):
+        key = label(rule["id"])
+        kind = rule["kind"]
+        if kind not in colors:
+            raise ValueError("unknown range rule kind")
+        if label(rule["unit"]) != unit:
+            raise ValueError("active range rule unit mismatch")
+        source = label(rule["source"])
+        lo, hi = rule["lower"], rule["upper"]
+        lc, uc = rule["lower_closed"], rule["upper_closed"]
+        if type(lc) is not bool or type(uc) is not bool or lo is None and hi is None:
+            raise ValueError("invalid range endpoints")
+        if lo is not None:
+            finite(lo)
+        if hi is not None:
+            finite(hi)
+        if lo is not None and hi is not None and (lo > hi or lo == hi and not (lc and uc)):
+            raise ValueError("empty recorded rule")
+        ends = [(value, closed, side) for value, closed, side in
+                ((lo, lc, "lower"), (hi, uc, "upper")) if value is not None]
+        rows.append(f"{key} ({kind})" + (" →" if hi is None else " ←" if lo is None else ""))
+        data.append(dict(type="scatter", mode="lines+markers" if len(ends) == 2 else "markers",
+                         name=key, x=[v for v, _, _ in ends], y=[i]*len(ends),
+                         marker=dict(color=colors[kind], size=10,
+                                     symbol=["circle" if closed else "circle-open" for _, closed, _ in ends]),
+                         line=dict(color=colors[kind], dash="solid" if kind == "hard" else "dash"),
+                         text=[f"{side}; {'closed' if closed else 'open'}; {source}" for _, closed, side in ends],
+                         hovertemplate="%{x}<br>%{text}<extra></extra>", showlegend=False))
+    states = {"rejected": ("x", "#bc4444"), "outside_reference": ("diamond-open", "#b07825"),
+              "not_excluded": ("circle-open", "#2866a8"), "undetermined": ("square-open", "#666666"),
+              "conflict": ("cross-open", "#883a91")}
+    groups = {key: [] for key in states}
+    for candidate in candidates:
+        value = finite(candidate["value"])
+        state = candidate["status"]
+        if state not in groups:
+            raise ValueError("unknown candidate status")
+        hard = candidate["violated_hard"]
+        typical = candidate["outside_typical"]
+        if not isinstance(hard, list) or not isinstance(typical, list):
+            raise ValueError("range candidate requires reason lists")
+        text = ("hard: " + ", ".join(map(label, hard)) + "; typical: " + ", ".join(map(label, typical)))
+        groups[state].append((value, text))
+    rows.append("Candidates (recorded status)")
+    for state, points in groups.items():
+        if not points:
+            continue
+        symbol, color = states[state]
+        data.append(dict(type="scatter", mode="markers", name=state,
+                         x=[v for v, _ in points], y=[len(rules)]*len(points),
+                         text=[t for _, t in points], marker=dict(symbol=symbol, color=color, size=12),
+                         hovertemplate="%{x}<br>%{text}<extra></extra>"))
+    notes = [f"{label(s['id'])}: {label(s['reason'])}" for s in skipped]
+    heading = "Recorded range screening" + (" — conflicting premises" if report["status"] == "conflict" else "")
+    annotations = ([dict(text="Skipped: " + "; ".join(notes), x=0, y=1.03, xref="paper",
+                         yref="paper", showarrow=False, xanchor="left")] if notes else [])
+    return {"data": data, "layout": _base_layout(
+        title={"text": heading}, height=max(320, 155+36*len(rows)),
+        xaxis={"title": {"text": unit}},
+        yaxis={"tickmode": "array", "tickvals": list(range(len(rows))), "ticktext": rows,
+               "autorange": "reversed", "automargin": True, "fixedrange": True},
+        annotations=annotations, legend={"orientation": "h", "y": -0.18},
+    )}
+
+
 def xyz_figure(text, columns=("x", "y", "z"), *, delimiter=",", label=None):
     """Draw arbitrary finite XYZ columns without a dataframe dependency."""
     import csv
@@ -2339,6 +2429,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--z", default="z")
     parser.add_argument("--point-label")
     parser.add_argument("--tsv", action="store_true", help="--csv の区切りをタブにする")
+    parser.add_argument("--range-screen", metavar="JSON", help="記録済み値域・候補判定のHTML。- は標準入力")
     parser.add_argument("--structure-graph", metavar="JSON", help="SSIS原子座標の回転可能な3D HTMLを標準出力へ。- は標準入力")
     parser.add_argument("--heatmap", metavar="JSON", help="行列またはPlotly JSONを編集用シーンとして標準出力に書く。- は標準入力")
     parser.add_argument("results", nargs="?",
@@ -2424,6 +2515,14 @@ def main(argv=None) -> int:
             print(standalone("XYZ", figure_block(figure, "xyz"), plotly=True, embed=args.embed))
         except (ValueError, OSError) as exc:
             parser.exit(1, f"Cannot draw XYZ: {exc}\n")
+        return 0
+    if args.range_screen is not None:
+        try:
+            raw = sys.stdin.read() if args.range_screen == "-" else Path(args.range_screen).read_text(encoding="utf-8")
+            figure = range_screen_figure(json.loads(raw))
+            print(standalone("値域と候補", figure_block(figure, "range-screen"), plotly=True, embed=args.embed))
+        except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
+            parser.exit(1, f"Cannot draw range screening: {exc}\n")
         return 0
     if args.structure_graph is not None:
         try:

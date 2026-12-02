@@ -224,7 +224,8 @@ jobs:
     name: pytest (Python 3.15)
     needs: changes
     if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-26.04
+    # The pinned native BLAS/LAPACK contract below is Ubuntu 24.04 (Noble).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       NUMPY_MIN_EXPECT: lapack

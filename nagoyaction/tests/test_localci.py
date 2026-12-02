@@ -437,6 +437,7 @@ def test_checksum_and_actionlint_cache(tmp_path, monkeypatch):
     assert argv[:3] == ["go", "run", "github.com/rhysd/actionlint/cmd/actionlint@v9.9.9"]
     assert "@latest" not in " ".join(argv)
     assert "-shellcheck=" in argv
+    assert argv[3:5] == ["-ignore", r'label "ubuntu-26\.04(-arm)?" is unknown']   # 🏷️ the 26.04 runners, as the parent
     assert localci.actionlint_argv(record.binary, ["ci.yml"], "/usr/bin/shellcheck")[-3:] == ["-shellcheck", "/usr/bin/shellcheck", "ci.yml"]
 
 

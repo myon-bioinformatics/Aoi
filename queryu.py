@@ -7,6 +7,7 @@
 同じファイルの道具（標準ライブラリのみ。Python からは queryu.<tool>.…(…)）:
   📥 python queryu.py --source NAME --years Y [--cache DIR] …     取得と観測データセット
   🗃️ python queryu.py share --cache DIR query|export|verify|import  キャッシュの検索・共有・照合（--spell でじゅもんにも）
+  📦 python queryu.py archive pack|list|get                    汎用tarの作成・一覧・部分取得
   😀 python queryu.py emoji --lookup TEXT [--names FILE] …          絵文字の名前（npm の Unicode データ）
   🧹 python queryu.py post -i EXTRACTED.json [--sort …] [--filter …]  抽出結果の並べ替え・絞り込み
 キャッシュの最小 API（Cache・CacheIntegrityError）は core/cache_core.py（Aoi の配布物と BlueProbe も使う）。
@@ -21,7 +22,7 @@
 
 from __future__ import annotations
 
-import argparse, asyncio, base64, datetime as dt, email.message, fnmatch, gzip, hashlib, importlib.util, io, json, math, re, subprocess, sys, tarfile, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request, zlib
+import argparse, asyncio, base64, datetime as dt, email.message, fnmatch, gzip, hashlib, importlib.util, io, json, math, os, re, subprocess, sys, tarfile, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request, zlib
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from types import SimpleNamespace
@@ -53,6 +54,7 @@ _CORE = str(Path(__file__).resolve().parent / "core")  # このプロジェク�
 if _CORE not in sys.path:
     sys.path.append(_CORE)
 from cache_core import Cache as _Cache, CacheIntegrityError
+from tar_archive import pack as archive_pack, list_entries as archive_list, get as archive_get, main as _archive_main
 
 
 class Cache(_Cache):
@@ -514,42 +516,70 @@ def _spell():
     return sys.modules[name]
 
 
-def export_bundle(cache: _Cache, entries: list[dict], path: Path, *, spell: int | None = None) -> dict:
-    """Write verified bodies and their rows to a new ``.tar`` (never overwrites ``path``).
+def _bundle_created_at() -> str:
+    """Timestamp for a new export; tests fix it when comparing distinct encodings."""
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
-    Each body is checked against its row before it is packed; a corrupt cache
-    fails here rather than being handed on. 📜 ``spell`` (64, 128 or 4096): the
-    same tar, deflated (its padding and headers shrink to a tenth or less), as a
-    spell (text, lines of 5 7 5) instead; ``sha256`` stays the tar's.
+
+def export_bundle(cache: _Cache, entries: list[dict], path: Path, *, spell: int | None = None) -> dict:
+    """Export verified blobs as queryu-bundle/1, without replacing an existing path.
+
+    A plain tar is written directly to disk; only the opt-in spell representation
+    needs the complete tar in memory for CCCC's existing spell() API.
+    The returned sha256 always identifies the tar, not its spell encoding.
     """
     path = Path(path)
     if path.exists() or path.is_symlink():
         raise FileExistsError(f"bundle already exists: {path}")
     rows, files = [], {}
     for entry in entries:
-        cache.body_bytes(entry)  # verify before handing on
+        cache.body_bytes(entry)  # strict verification before publication, including stored gzip
         rows.append(entry)
-        files[entry["file"]] = cache._body_path(entry["file"]).read_bytes()  # the stored gzip blob
+        files[entry["file"]] = cache._body_path(entry["file"])  # paths, never all gzip bytes
     manifest = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode("utf-8")
     header = json.dumps({"schema": BUNDLE_SCHEMA, "entries": len(rows), "blobs": len(files),
-                         "created_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                         "created_at": _bundle_created_at(),
                          "source_version": cache.source_version}, ensure_ascii=False).encode("utf-8")
-    packed = io.BytesIO()
-    with tarfile.open(fileobj=packed, mode="w") as archive:
-        for name, data in (("bundle.json", header), ("manifest.jsonl", manifest),
-                           *sorted((f"blobs/{Path(f).name}", c) for f, c in files.items())):
+
+    def add_members(archive):
+        for name, data in (("bundle.json", header), ("manifest.jsonl", manifest)):
             info = tarfile.TarInfo(name)
             info.size, info.mtime, info.mode = len(data), 0, 0o644
             archive.addfile(info, io.BytesIO(data))
-    tar = packed.getvalue()
-    body = tar if spell is None else (_spell().spell(zlib.compress(tar, 9), spell) + "\n").encode("utf-8")
+        for name, source in sorted((f"blobs/{Path(f).name}", p) for f, p in files.items()):
+            with source.open("rb") as stream:
+                info = tarfile.TarInfo(name)
+                info.size, info.mtime, info.mode = os.fstat(stream.fileno()).st_size, 0, 0o644
+                archive.addfile(info, stream)
+
     temporary = path.with_name(path.name + ".partial")
-    with open(temporary, "xb") as stream:
-        stream.write(body)
-    temporary.rename(path)
+    created = False
+    try:
+        if spell is None:
+            # tarfile opens the destination exclusively and streams members to disk.
+            with tarfile.open(temporary, mode="x") as archive:
+                created = True
+                add_members(archive)
+            with temporary.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        else:
+            packed = io.BytesIO()
+            with tarfile.open(fileobj=packed, mode="w") as archive:
+                add_members(archive)
+            tar = packed.getvalue()
+            text = _spell().spell(zlib.compress(tar, 9), spell) + "\n"
+            with temporary.open("xb") as stream:
+                created = True
+                stream.write(text.encode("utf-8"))
+            digest = hashlib.sha256(tar).hexdigest()
+        # Like Cache.put(), publish without overwriting a racing export.
+        os.link(temporary, path)
+    finally:
+        if created:
+            temporary.unlink(missing_ok=True)
     out = {"schema": BUNDLE_SCHEMA, "path": str(path), "entries": len(rows), "blobs": len(files),
-           "sha256": hashlib.sha256(tar).hexdigest()}
-    return out if spell is None else out | {"spell": spell, "characters": sum(not c.isspace() for c in body.decode("utf-8"))}
+           "sha256": digest}
+    return out if spell is None else out | {"spell": spell, "characters": sum(not c.isspace() for c in text)}
 
 
 def import_bundle(cache: _Cache, path: Path, *, spell: int | None = None) -> dict:
@@ -1321,15 +1351,16 @@ share = SimpleNamespace(query=_share_query, export_bundle=export_bundle, import_
 emoji = SimpleNamespace(identity=emoji_identity, npm_tarball=npm_tarball, emoji_records=emoji_records, name_for=name_for, load_names=load_names, accumulate=accumulate, main=_emoji_main)
 post = SimpleNamespace(process=_post_process, pattern_for_html=pattern_for_html, sort_text=sort_text, filter_text=filter_text, sort_table=sort_table, filter_table=filter_table, parse_filter=parse_filter, main=_post_main)
 blob = SimpleNamespace(fetch=PoliteFetcher.get_bytes, main=_blob_main)
+archive = SimpleNamespace(pack=archive_pack, list=archive_list, get=archive_get, main=_archive_main)
 
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # share / emoji / post / blob
+    if isinstance(tool, SimpleNamespace):  # share / archive / emoji / post / blob
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="📥 取得元からページを集め、観測データセットを作る",
-                                 epilog="🧰 tools: 🗃️ share · 📦 blob · 😀 emoji · 🧹 post（python queryu.py <tool> --help）")
+                                 epilog="🧰 tools: 🗃️ share · 📦 archive · 📦 blob · 😀 emoji · 🧹 post（python queryu.py <tool> --help）")
     ap.add_argument("--source", required=True, help="取得元の名前。html_source は BlueProbe 組み込み、ほかは <name>.py のモジュール")
     ap.add_argument("--years", required=True, help="例: 2012-2025")
     ap.add_argument("--cache", type=Path, default=None,

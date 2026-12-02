@@ -208,7 +208,7 @@ def load_sets(path: Path, props: list[dict]) -> tuple[dict, list[dict], str]:
 
 def coverage(p: dict, st: pl.DataFrame, focus: str | None) -> dict:
     """焦点の球団の、後件に当たる単位のうち、式に入るもの。"""
-    import propositions as pr
+    from pythlib import propositions as pr
 
     if not focus:
         return {"focus": None, "n": 0, "covered": 0, "missed": []}
@@ -308,7 +308,7 @@ def junit(results: list[dict], meta: dict) -> str:
 def main(argv=None) -> int:
     import argparse
 
-    import propositions as pr
+    from pythlib import propositions as pr
     from pythdragoras import apply_exclusions
 
     ap = argparse.ArgumentParser(description="命題の条件を集合にし、集合の式を命題として判定する（R48）")
@@ -367,6 +367,7 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    here = Path(__file__).resolve().parent
-    sys.path[:0] = [str(here), str(here.parent)]   # pythdragoras/ とリポジトリルート
+    top = str(Path(__file__).resolve().parents[1])
+    if top not in sys.path:
+        sys.path.insert(0, top)
     raise SystemExit(main())

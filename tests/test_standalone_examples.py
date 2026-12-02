@@ -1,7 +1,7 @@
 """汎用版 pythdragoras.py（標準ライブラリだけ・この 1 ファイルで動く）。
 
 - CLI: 1 ファイルだけを写して `python -I` で動かした例と、入力の誤り
-- LittleBit など: numpy 版（core/littlebit_prune.py）と同じ近似、core/propositions.py と同じ定義
+- LittleBit など: numpy 版（pythlib/littlebit_prune.py）と同じ近似、pythlib/propositions.py と同じ定義
 """
 import importlib.util
 import json
@@ -98,13 +98,13 @@ def _random_matrix(rng, m, n):
 
 
 class GenericLittleBitTest(unittest.TestCase):
-    """汎用版（標準ライブラリだけ）の LittleBit。numpy 版（core/littlebit_prune.py）と同じ近似になる。"""
+    """汎用版（標準ライブラリだけ）の LittleBit。numpy 版（pythlib/littlebit_prune.py）と同じ近似になる。"""
 
     def test_reconstruction_matches_the_numpy_version(self):
         import random
         import numpy as np
         import pythdragoras as generic
-        import littlebit_prune
+        from pythlib import littlebit_prune
         rng = random.Random(20261114)
         for m, n, rank, stages in ((7, 5, 2, 2), (5, 9, 3, 1), (12, 6, 2, 3)):
             M = _random_matrix(rng, m, n)
@@ -169,10 +169,11 @@ class GenericLittleBitTest(unittest.TestCase):
             project = config["project"]
             self.assertEqual((project["dependencies"], project["scripts"]), ([], {"pythdragoras": "pythdragoras:main"}))
             self.assertEqual(project["requires-python"], ">=3.11")
-            self.assertEqual(config["tool"]["setuptools"]["py-modules"], ["pythdragoras", "gradient_optimization"])
+            self.assertEqual(config["tool"]["setuptools"]["py-modules"], ["pythdragoras"])
+            self.assertEqual(config["tool"]["setuptools"]["packages"], ["pythlib"])
 
             optimizer = Path(temp) / "gradient_optimization.py"
-            shutil.copy2(ROOT / optimizer.name, optimizer)
+            shutil.copy2(ROOT / "pythlib" / optimizer.name, optimizer)
             run = subprocess.run(
                 [sys.executable, "-I", "-S", "-c",
                  "from runpy import run_path; import sys; "
@@ -193,7 +194,7 @@ def test_generic_metrics_are_the_canonical_definitions():
         source = path.read_text(encoding="utf-8")
         return {n.name: ast.get_source_segment(source, n) for n in ast.parse(source).body if getattr(n, "name", None) in names}
 
-    assert defs(ROOT / "pythdragoras.py") == defs(ROOT / "core" / "propositions.py")
+    assert defs(ROOT / "pythdragoras.py") == defs(ROOT / "pythlib" / "propositions.py")
 
 
 def test_apply_exclusions_on_plain_rows_and_on_a_polars_frame():

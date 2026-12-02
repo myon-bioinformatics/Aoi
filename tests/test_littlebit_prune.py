@@ -6,9 +6,9 @@ import numpy as np
 import polars as pl
 import pytest
 
-import rule_search as rs
-from littlebit_prune import mcc_upper
-from rule_search import search
+from pythlib import rule_search as rs
+from pythlib.littlebit_prune import mcc_upper
+from pythlib.rule_search import search
 
 import aoi_paths
 
@@ -34,7 +34,7 @@ def test_prune_is_off_by_default(monkeypatch):
     def boom(*_a, **_k):
         raise AssertionError("littlebit が既定で呼ばれた")
 
-    monkeypatch.setattr("littlebit_prune.search_guaranteed", boom)
+    monkeypatch.setattr("pythlib.littlebit_prune.search_guaranteed", boom)
     got = search(DF, TARGET, CANDS, top=5)
     assert ranking(got) == ranking(search(DF, TARGET, CANDS, top=5, backend="bitset"))
 
@@ -112,14 +112,14 @@ def test_prune_respects_matrix_memory_cap(monkeypatch):
     def boom(*_a, **_k):
         raise AssertionError("上限を超えたのに littlebit が呼ばれた")
 
-    monkeypatch.setattr("littlebit_prune.search_guaranteed", boom)
+    monkeypatch.setattr("pythlib.littlebit_prune.search_guaranteed", boom)
     monkeypatch.setattr(rs, "_MATRIX_BYTES", 1)
     with pytest.raises(rs.PropositionError, match="見積りメモリ"):
         search(DF, TARGET, CANDS, prune="littlebit")
 
 
 def test_all_ties_bound_retained_result_rows(monkeypatch):
-    import littlebit_prune as lp
+    from pythlib import littlebit_prune as lp
 
     class TrackedRow(dict):
         live = peak = 0

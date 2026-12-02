@@ -19,8 +19,8 @@ import itertools
 
 import numpy as np
 
-from propositions import PropositionError
-from rule_search import _build_terms, _mask, _mask_bits, _masks_to_matrix, _mcc_vec, _record
+from pythlib.propositions import PropositionError
+from pythlib.rule_search import _build_terms, _mask, _mask_bits, _masks_to_matrix, _mcc_vec, _record
 
 
 def littlebit(M: np.ndarray, rank: int, stages: int = 2, als_iters: int = 6):
@@ -149,7 +149,7 @@ def search_guaranteed(df, target, candidates, max_terms: int = 2, max_conds: int
         return []
     if n == 0:
         # 単位が無いと近似も枝刈りも意味がない。厳密計算（全 0 の行）と同じ結果を返す
-        from rule_search import _search_bitset
+        from pythlib.rule_search import _search_bitset
         return _search_bitset(df, target, candidates, max_terms, max_conds, top)
     groups = [g for g, _ in terms]
     T = _masks_to_matrix([m for _, m in terms], n)

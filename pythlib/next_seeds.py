@@ -15,10 +15,16 @@ predicate_code_sha256）に記録されていて、書き換えると記録の�
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
+if __package__ in (None, ""):
+    _top = str(Path(__file__).resolve().parents[1])
+    if _top not in sys.path:
+        sys.path.insert(0, _top)
+
 # 外部の主張の表（render_claims）と表のセル（_cell）は propositions.py のものを使う（写しを持たない）
-from propositions import _cell, label, render_claims
+from pythlib.propositions import _cell, label, render_claims
 
 
 # ---------- 4つの形を並べて読む（次の命題の種） ----------

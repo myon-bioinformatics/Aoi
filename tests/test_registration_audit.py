@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from registration_audit import audit_record, classify, load_exprs, narrative_candidates
+from pythlib.registration_audit import audit_record, classify, load_exprs, narrative_candidates
 
 
 def test_posthoc_false_or_missing_is_unknown():

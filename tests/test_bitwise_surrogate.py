@@ -10,8 +10,8 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-import bitwise_surrogate as bs
-import rule_search
+from pythlib import bitwise_surrogate as bs
+from pythlib import rule_search
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -313,11 +313,11 @@ def test_audit_counts_what_the_rows_show_and_what_no_rule_covers():
 
 def test_module_imports_under_python_s_and_stays_free_of_py310_syntax():
     completed = subprocess.run(
-        [sys.executable, "-S", "-c", "import bitwise_surrogate"],
-        cwd=ROOT / "core", check=False, capture_output=True, text=True,
+        [sys.executable, "-S", "-c", "import pythlib.bitwise_surrogate"],
+        cwd=ROOT, check=False, capture_output=True, text=True,
     )
     assert completed.returncode == 0, completed.stderr
-    source = (ROOT / "core" / "bitwise_surrogate.py").read_text(encoding="utf-8")
+    source = (ROOT / "pythlib" / "bitwise_surrogate.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     assert not any(isinstance(node, ast.Match) for node in ast.walk(tree))
     assert not any(isinstance(node, ast.Attribute) and node.attr == "bit_count" for node in ast.walk(tree))

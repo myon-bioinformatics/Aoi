@@ -1,7 +1,7 @@
 import Std
 
 /-!
-Set semantics of core/bitwise_surrogate.py's AND / NOT / positive-OR fragment.
+Set semantics of pythlib/bitwise_surrogate.py's AND / NOT / positive-OR fragment.
 Features are abstract: the statements hold for every feature type and every
 total assignment, not only the bounded masks exercised by Python tests.
 This is a mathematical model; bit packing and Python execution are checked

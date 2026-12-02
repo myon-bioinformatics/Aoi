@@ -2,7 +2,7 @@ import importlib.util
 import json, random, subprocess, sys
 from pathlib import Path
 import pytest
-from score_sensitivity import analyze, sweep, team_games
+from pythlib.score_sensitivity import analyze, sweep, team_games
 
 
 def load_vendored(name, relpath):
@@ -94,7 +94,7 @@ def test_cli(tmp_path):
     config.write_text('[focus]\nteam="d"\n[teams]\nd={name="中日"}\n',encoding='utf-8')
     out = tmp_path/'out.json'
     md_out = tmp_path/'out.md'
-    scored = run_cli(Path(__file__).parents[1]/'npb'/'score_sensitivity.py','--games',str(source),'--config',str(config),'--out',str(out),'--markdown',str(md_out))
+    scored = run_cli(Path(__file__).parents[1]/'pythlib'/'score_sensitivity.py','--games',str(source),'--config',str(config),'--out',str(out),'--markdown',str(md_out))
     assert scored.returncode == 0, scored.stderr
     assert json.loads(out.read_text())['schema']=='aoi-score-sensitivity/1'
     assert md_out.exists()

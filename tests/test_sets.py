@@ -5,8 +5,8 @@ import unittest
 import polars as pl
 import pytest
 
-import propositions as pr
-import sets as st_
+from pythlib import propositions as pr
+from pythlib import sets as st_
 
 C = lambda col, op, v: {"col": col, "op": op, "value": v}  # noqa: E731
 PROPS = {

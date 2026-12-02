@@ -58,8 +58,8 @@ def _source_divergence(manifest):
 
 def _source_file(source_root, name):
     assert name.startswith(SOURCE_PREFIX), name
-    rel = name[len(SOURCE_PREFIX):]  # 記録のキーは pythdragoras/<name>.py のまま。メイン以外の実体は core/ にいる
-    return next((p for p in (source_root / rel, source_root / "core" / rel) if p.is_file()), source_root / rel)
+    rel = name[len(SOURCE_PREFIX):]  # 記録のキーは pythdragoras/<name>.py のまま。メイン以外の実体は pythlib/ にいる
+    return next((p for p in (source_root / rel, source_root / "pythlib" / rel) if p.is_file()), source_root / rel)
 
 
 _SOURCE_DRIFT = "SHA-256 drift; review provenance, never auto-rebaseline"
@@ -480,7 +480,7 @@ def test_littlebit_drift_calls_live_cli_and_protects_committed_files(tmp_path, e
 def test_littlebit_live_generator_and_dependency_changes_are_detected(tmp_path, monkeypatch, change):
     pl = pytest.importorskip("polars")
     import itertools
-    import littlebit_holdout as lh
+    from pythlib import littlebit_holdout as lh
 
     # A tiny *freshly fitted* cycle tests mutations of real computation, not
     # just hand-edits to a stored report. The c001 evidence is never involved.
@@ -517,7 +517,7 @@ def test_littlebit_live_generator_and_dependency_changes_are_detected(tmp_path, 
 def test_littlebit_committed_holdout_regenerates_from_current_generator(tmp_path, monkeypatch):
     import numpy as np
     import polars as pl
-    import littlebit_holdout as lh
+    from pythlib import littlebit_holdout as lh
 
     root = _REPO_ROOT
     cycle = aoi_paths.resolve_cycle_path(root)
@@ -546,7 +546,7 @@ def test_littlebit_committed_holdout_regenerates_from_current_generator(tmp_path
     diagnostics = {"runtime": runtime, "comparison": "not-completed",
                    "normalization": "none; exact JSON and Markdown bytes",
                    "source_sha256": {SOURCE_PREFIX + p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                                     for p in sorted([*SOURCE_ROOT.glob("*.py"), *SOURCE_ROOT.glob("core/*.py")])}}
+                                     for p in sorted([*SOURCE_ROOT.glob("*.py"), *SOURCE_ROOT.glob("pythlib/*.py")])}}
     try:
         actual = _regenerate(lh, cycle, output)
         assert len(fit_calls) == 1 + len(report["walk_forward"]["folds"]), "every fold must refit, not replay saved models"

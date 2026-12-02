@@ -12,14 +12,20 @@ import itertools
 import json
 from pathlib import Path
 import platform
+import sys
 
 import numpy as np
 import polars as pl
 
-import littlebit_approx as la
-import littlebit_prune
-from propositions import PropositionError
-import rule_search as rs
+if __package__ in (None, ""):
+    _top = str(Path(__file__).resolve().parents[1])
+    if _top not in sys.path:
+        sys.path.insert(0, _top)
+
+from pythlib import littlebit_approx as la
+from pythlib import littlebit_prune
+from pythlib.propositions import PropositionError
+from pythlib import rule_search as rs
 
 METHOD = "littlebit-frozen-projection/1"
 RCOND = 1e-12

@@ -538,8 +538,8 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [changes, test, lab-integration]
-    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch') }}
+    needs: [changes, vendor-lock, vendor-dispatch, test, vacuum-real-integration, lab-integration]
+    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
@@ -547,6 +547,7 @@ jobs:
     with:
       # Both report-producing jobs use the event commit checkout (PR merge commit).
       commit-sha: ${{ github.sha }}
+      producer-failed: ${{ contains(needs.*.result, 'failure') }}
       expected-reports: ${{ needs.lab-integration.result == 'skipped' && '["junit-py3.15/pytest-3.15.xml"]' || '["junit-py3.15/pytest-3.15.xml","junit-lab-integration-py3.15/lab-integration-3.15.xml"]' }}
       artifact-pattern: "junit-*"
       output-artifact: "failure-identity"

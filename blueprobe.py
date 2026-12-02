@@ -979,12 +979,12 @@ def _observe_url(url: str, cache: Path | None = None, out: Path | None = None) -
         return 127
     if cache is not None:
         try:
-            from cache_core import Cache
+            from queryulib.cache_core import Cache
         except ModuleNotFoundError as error:
-            if error.name != "cache_core":
+            if error.name not in {"queryulib", "queryulib.cache_core"}:
                 raise
-            print("--cache requires QueRyu cache_core.py: run from Aoi (python aoi.py blueprobe …; aoi.py puts queryu/ "
-                  "on the path) or put cache_core.py on PYTHONPATH", file=sys.stderr)
+            print("--cache requires QueRyu queryulib/cache_core.py: run from Aoi (python aoi.py blueprobe …; aoi.py puts queryu/ "
+                  "on the path) or put the QueRyu checkout on PYTHONPATH", file=sys.stderr)
             return 2
     with tempfile.TemporaryDirectory(prefix="blueprobe-") as tmp:
         body = Path(tmp) / "body"

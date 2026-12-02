@@ -80,7 +80,7 @@ blueprobe https://openai.com --out observation.json
 blueprobe names page.html
 ```
 
-The generated tool is `blueprobe.py` alone, so every tool in the table above is included and there are no third-party runtime dependencies. Rebuild after changing `blueprobe.py`. NPB sources (`probelib/`) and QueRyu (`cache_core.py`) are not packaged and must be supplied separately for operations that need them.
+The generated tool is `blueprobe.py` alone, so every tool in the table above is included and there are no third-party runtime dependencies. Rebuild after changing `blueprobe.py`. NPB sources (`probelib/`) and QueRyu (`queryulib.cache_core`) are not packaged and must be supplied separately for operations that need them.
 
 Uses Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). There are no runtime dependencies (`pyproject.toml`). `selectolax` is only for cross-checking during development, comparing the standard library's HTML tree with Lexbor's results.
 

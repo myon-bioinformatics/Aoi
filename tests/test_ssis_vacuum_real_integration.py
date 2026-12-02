@@ -22,7 +22,7 @@ PDB = CYCLE / "fixtures" / "two-points.pdb"
 FORCEFIELD = CYCLE / "fixtures" / "two-points-forcefield.json"
 
 # Immutable source snapshots for the real integration, not moving main refs.
-SSIS_COMMIT = "7c2d591f9c57107ffeee0ab37c2da3caecd14295"
+SSIS_COMMIT = "0bf49dfa725a78d42cd249e64ddaec0f6359ad12"
 ONTO_COMMIT = "e3acb660559dff9f61defc168001c10e74520753"
 K_COULOMB = 138.935458  # kJ mol^-1 nm e^-2, independent analytic oracle
 

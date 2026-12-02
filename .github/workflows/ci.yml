@@ -422,7 +422,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/SciSeqInfSuites
-          ref: 0bf49dfa725a78d42cd249e64ddaec0f6359ad12
+          ref: ef07868bd68292f66090af1bed861f0c86b1ae9c
           path: .integration/SciSeqInfSuites
           sparse-checkout: seqlib
           persist-credentials: false

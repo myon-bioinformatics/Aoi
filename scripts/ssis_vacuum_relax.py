@@ -5,10 +5,8 @@ Run: python -S scripts/ssis_vacuum_relax.py --ssis-root ../SciSeqInfSuites
      --structure molecule.pdb --format pdb --parameters forcefield.json
 """
 import argparse
-from dataclasses import replace
 from functools import lru_cache
 import json
-import math
 from pathlib import Path
 import runpy
 import sys
@@ -29,54 +27,25 @@ def _optimizer():
     return runpy.run_path(str(source))["minimize_gradient"]
 
 
-def relax_structure(structure, params, evaluate, *, model=None, max_steps=100,
-                    step_size=0.005, gradient_tolerance=1e-5, frame_stride=10):
-    """Keep chemical calculations in injected SSIS evaluator.
-
-    Coordinates supplied to the optimizer are nm. SSIS reads atom XYZ in
-    Angstrom and returns forces in kJ/(mol nm); gradient = -force.
-    """
+def relax_structure(problem, *, max_steps=100, step_size=0.005,
+                    gradient_tolerance=1e-5, frame_stride=10):
+    """Orchestrate an SSIS problem with PythDRagoras; no chemistry lives here."""
     if type(frame_stride) is not int or not 1 <= frame_stride <= 1000:
         raise ValueError("frame_stride must be an integer in [1,1000]")
-    initial = evaluate(structure, params, model=model)
-    selected_model = initial["model"]
-    atoms = structure["atoms"]
-    indices = [i for i, atom in enumerate(atoms) if atom.model == selected_model]
-    initial_positions = [coordinate / 10
-                         for i in indices
-                         for coordinate in (atoms[i].x, atoms[i].y, atoms[i].z)]
-    if not initial_positions or any(not math.isfinite(v) for v in initial_positions):
-        raise ValueError("selected model has no finite coordinates")
-
-    def structure_at(coords):
-        updated = list(atoms)
-        for offset, i in enumerate(indices):
-            xyz = coords[3*offset:3*offset+3]
-            updated[i] = replace(atoms[i], x=xyz[0]*10, y=xyz[1]*10, z=xyz[2]*10)
-        return {**structure, "atoms": updated}
-
-    def objective(coords):
-        report = evaluate(structure_at(coords), params, model=selected_model)
-        force = report["forces_kj_mol_nm"]
-        if len(force) != len(indices) or any(len(v) != 3 for v in force):
-            raise ValueError("SSIS force vectors do not match selected coordinates")
-        return report["energy_kj_mol"]["total"], [-component for row in force for component in row]
-
-    result = _optimizer()(objective, initial_positions, max_steps=max_steps,
-                          step_size=step_size, gradient_tolerance=gradient_tolerance)
-    final_report = evaluate(structure_at(result["coordinates"]), params, model=selected_model)
+    initial = problem.initial_report
+    selected_model = problem.model
+    result = _optimizer()(problem.objective, problem.initial_coordinates_nm,
+                          max_steps=max_steps, step_size=step_size,
+                          gradient_tolerance=gradient_tolerance)
+    final_report = problem.evaluate_at(result["coordinates"])
     frames = []
     for point in result["trace"]:
         if point["step"] % frame_stride and point["step"] != result["trace"][-1]["step"]:
             continue
-        coords = point["coordinates"]
         frames.append({
             "step": point["step"], "energy_kj_mol": point["energy"],
             "max_abs_gradient_kj_mol_nm": point["max_abs_gradient"],
-            "positions_angstrom": {
-                f"a{k}": [coords[3*k+i]*10 for i in range(3)]
-                for k in range(len(indices))
-            },
+            "positions_angstrom": problem.positions_angstrom(point["coordinates"]),
         })
     return {
         "schema": "aoi-ssis-vacuum-relaxation/1",
@@ -136,16 +105,17 @@ def main(argv=None):
             sys.path.insert(0, str(ssis_root))
         from seqlib.structured_readers import strict_json
         from seqlib.structure_tools import parse_structure
-        from seqlib.vacuum_model import vacuum_evaluate
+        from seqlib.vacuum_problem import prepare_vacuum
         # Prevent silently using unrelated imported modules with the same names.
         if not all(Path(module.__code__.co_filename).resolve().is_relative_to(ssis_root)
-                   for module in (parse_structure, vacuum_evaluate)):
+                   for module in (parse_structure, prepare_vacuum)):
             raise ValueError("loaded SSIS modules do not originate in --ssis-root")
         params = strict_json(_bounded_text(args.parameters, 1024*1024))
         structure = parse_structure(_bounded_text(args.structure, 16*1024*1024),
                                     format=args.format, max_atoms=20000)
-        result = relax_structure(structure, params, vacuum_evaluate, model=args.model,
-                                 max_steps=args.max_steps, step_size=args.step_size,
+        problem = prepare_vacuum(structure, params, model=args.model)
+        result = relax_structure(problem, max_steps=args.max_steps,
+                                 step_size=args.step_size,
                                  gradient_tolerance=args.gradient_tolerance,
                                  frame_stride=args.frame_stride)
         body = json.dumps(result, ensure_ascii=False, sort_keys=True, allow_nan=False) + "\n"

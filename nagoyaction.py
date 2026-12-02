@@ -2091,6 +2091,8 @@ def actionlint_argv(binary: Path | None, files: list[str], shellcheck: str | Non
         cmd = ["go", "run", f"github.com/rhysd/actionlint/cmd/actionlint@{ref}"]
     else:
         raise LocalCIError("actionlint tag was not resolved")
+    # 🏷️ actionlint's runner labels predate ubuntu-26.04 (GA since 2026-09-17): the parent's reusable actionlint ignores it the same way.
+    cmd.extend(["-ignore", r'label "ubuntu-26\.04(-arm)?" is unknown'])
     if shellcheck:
         cmd.extend(["-shellcheck", shellcheck])
     else:

@@ -1,0 +1,74 @@
+"""Plot recorded bounds and candidate decisions without evaluating them again."""
+import copy
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+import pytest
+from dragowing import range_screen_figure
+
+ROOT = Path(__file__).resolve().parents[1]
+REPORT = {
+    "unit": "degC", "status": "ok", "facts": {},
+    "active": [
+        {"id": "lower", "kind": "hard", "unit": "degC", "source": "reference <source>",
+         "lower": -273.15, "upper": None, "lower_closed": True, "upper_closed": True},
+        {"id": "reference", "kind": "typical", "unit": "degC", "source": "illustrative interval",
+         "lower": 10, "upper": 30, "lower_closed": False, "upper_closed": True},
+    ],
+    "skipped": [{"id": "phase", "reason": "missing_assumptions"}],
+    "hard_interval": {"lower": -273.15, "upper": None, "lower_closed": True, "upper_closed": True},
+    "candidates": [
+        {"value": -300, "status": "rejected", "violated_hard": ["lower"], "outside_typical": ["reference"]},
+        {"value": 50, "status": "outside_reference", "violated_hard": [], "outside_typical": ["reference"]},
+        {"value": 20, "status": "not_excluded", "violated_hard": [], "outside_typical": []},
+    ],
+}
+
+
+def test_range_figure_preserves_bounds_status_and_provenance():
+    original = copy.deepcopy(REPORT)
+    fig = range_screen_figure(REPORT)
+    assert REPORT == original
+    lower, typical, *candidates = fig["data"]
+    assert lower["x"] == [-273.15] and lower["mode"] == "markers"
+    assert lower["text"] == ["lower; closed; reference &lt;source&gt;"]
+    assert typical["x"] == [10, 30]
+    assert typical["marker"]["symbol"] == ["circle-open", "circle"]
+    assert typical["line"]["dash"] == "dash"
+    assert {t["name"]: t["x"] for t in candidates} == {
+        "rejected": [-300], "outside_reference": [50], "not_excluded": [20]}
+    assert "missing_assumptions" in fig["layout"]["annotations"][0]["text"]
+    assert fig["layout"]["xaxis"]["title"]["text"] == "degC"
+    json.dumps(fig, allow_nan=False)
+
+
+def test_recorded_decisions_are_not_rejudged():
+    report = copy.deepcopy(REPORT)
+    report["status"] = "conflict"
+    report["candidates"] = [
+        {"value": -300, "status": "conflict", "violated_hard": ["lower"], "outside_typical": []}
+    ]
+    fig = range_screen_figure(report)
+    assert fig["data"][-1]["name"] == "conflict"
+    assert "conflicting premises" in fig["layout"]["title"]["text"]
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), True, "20"])
+def test_invalid_coordinates_rejected(value):
+    report = copy.deepcopy(REPORT)
+    report["candidates"][0]["value"] = value
+    with pytest.raises(ValueError):
+        range_screen_figure(report)
+
+
+def test_standalone_cli_reads_record_from_stdin(tmp_path):
+    result = subprocess.run([sys.executable, "-I", "-S", str(ROOT / "dragowing.py"), "--range-screen", "-"],
+                            input=json.dumps(REPORT), text=True, encoding="utf-8",
+                            capture_output=True, cwd=tmp_path, timeout=20)
+    assert result.returncode == 0, result.stderr
+    match = re.search(r'<script type="application/json" id="range-screen-data">(.*?)</script>', result.stdout, re.S)
+    assert match
+    assert json.loads(match[1]) == range_screen_figure(REPORT)

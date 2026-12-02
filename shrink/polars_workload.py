@@ -5,8 +5,8 @@ from pathlib import Path
 
 
 def run(root: Path) -> dict:
-    from dragowing.draglib.overlap import default_conditions, load_overlap
-    from dragowing.dragowing import read_jsonl
+    from draglib.overlap import default_conditions, load_overlap
+    from dragowing import read_jsonl
 
     season = root / "cycles/c001-chunichi/outputs/season.jsonl"
     props = root / "cycles/c001-chunichi/outputs/propositions.jsonl"

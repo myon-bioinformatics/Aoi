@@ -3,8 +3,7 @@
   python aoi.py queryu --source probelib.npb_calendar --years 2024 --cache data/raw/npb_calendar --offline --plan
   python aoi.py pythdragoras/season_sensitivity.py --season ... --config ...
   python aoi.py dragowing RESULTS                       # dragowing/dragowing.py: the DRAgoWing report (and --forms, --ffss, PAGE.html)
-  python aoi.py dragowing/__main__.py RESULTS           # the same main through the package entry, from any cwd
-  python aoi.py -m dragowing                            # the package, only when Aoi is already on sys.path (cwd)
+  python aoi.py -m dragowing RESULTS                   # the same canonical module, from any cwd
   eval "$(python aoi.py)"   # POSIX sh only. Supported: Ubuntu/POSIX. Windows: not supported yet / untested.
   import aoi                # AOI_ROOT and the sibling dirs, for this process
 
@@ -15,11 +14,7 @@ supplied BlueProbe stays ahead of Aoi's). Aoi's root and ``.`` are not put on ``
 NagoyAction names ``.`` because ``nagoyalib/annual_history_report.py`` imports ``annual_scope`` and
 ``nagoyalib/inbox.py`` imports ``aoi_npb`` (single files at Aoi's root). Its other entries are
 the sibling directories those modules and its tests import.
-``dragowing/`` is not one of the directories: ``dragowing.py`` would win ``import dragowing``
-and hide ``dragowing.draglib.overlap`` (the native α). pytest's ``pythonpath`` is a different list and is not copied.
-``python aoi.py -m dragowing`` keeps the cwd entry, as ``python -m`` does, and does not add
-Aoi's root: from an Aoi checkout it runs the package report, and from another directory the
-module is not on ``sys.path``. ``dragowing/__main__.py`` does not depend on the cwd.
+The DRAgoWing checkout root provides the canonical ``dragowing`` single-file module and ``draglib``.
 
 ``-I`` and ``-E`` do not apply ``PYTHONPATH`` (``-I`` also implies ``-P``, so the script
 directory is omitted). The child is started through a one-shot bootstrap
@@ -70,13 +65,13 @@ if sys.flags.safe_path and str(ROOT) not in sys.path:
 import aoi_paths
 
 # Use checkout roots, not interiors of the canonical packages.
-# Do not add dragowing/: it would hide the dragowing package.
+# DRAgoWing uses its checkout root as the import path.
 SIBLINGS: dict[str, tuple[str, ...]] = {
     "blueprobe": ("queryu", "blueprobe"),
     "queryu": ("blueprobe", "queryu"),
     "sakanalytics": ("pythdragoras", "pythdragoras/core", "sakanalytics/npb"),
     "pythdragoras": ("pythdragoras", "sakanalytics", "sakanalytics/npb"),
-    "dragowing": ("pythdragoras", "pythdragoras/core", "queryu"),
+    "dragowing": ("dragowing", "pythdragoras", "pythdragoras/core", "queryu"),
 }
 _UNION = tuple(dict.fromkeys(rel for name in SIBLINGS for rel in SIBLINGS[name]))
 SIBLINGS["nagoyaction"] = ("nagoyaction", "queryu", "sakanalytics/npb", "blueprobe", ".")
@@ -201,7 +196,7 @@ def command(argv: list[str]) -> list[str]:
 def _child_key(cmd: list[str]) -> str | None:
     if cmd[1] == "-m":
         name = cmd[2].split(".")[0].lower() if len(cmd) > 2 else ""
-        name = {"queryulib": "queryu", "probelib": "blueprobe", "nagoyalib": "nagoyaction"}.get(name, name)
+        name = {"queryulib": "queryu", "probelib": "blueprobe", "nagoyalib": "nagoyaction", "draglib": "dragowing"}.get(name, name)
         return name if name in SIBLINGS else None
     try:
         rel = Path(cmd[1]).resolve().relative_to(ROOT)

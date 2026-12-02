@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for _p in (ROOT, ROOT / "research_loop", ROOT / "sakanalytics", ROOT / "sakanalytics/core", ROOT / "queryu", ROOT / "dragowing/reports"):
+for _p in (ROOT, ROOT / "research_loop", ROOT / "sakanalytics", ROOT / "sakanalytics/core", ROOT / "queryu", ROOT / "dragowing"):
     if str(_p) not in sys.path:
         sys.path.append(str(_p))
 
@@ -15,7 +15,7 @@ from neighbor_checks import check_pairs
 from dragowing_inspect import inspect
 from exploration import atomic_json, digest
 from queryulib.ask import load
-from research import build
+from reports.research import build
 
 
 def prepare_feedback(root, cycle, state):

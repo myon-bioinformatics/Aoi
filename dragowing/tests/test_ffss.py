@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from dragowing.dragowing import ffss_figures
-from dragowing.dragowing import read_ffss, read_jsonl
-from dragowing.dragowing import figure_svg, plotly_min
+from dragowing import ffss_figures
+from dragowing import read_ffss, read_jsonl
+from dragowing import figure_svg, plotly_min
 
 
 def load_vendored(name, relpath):

@@ -10,15 +10,9 @@ dragowing.py のものをそのまま出す（``from draglib.overlap import defa
 """
 from __future__ import annotations
 
-import importlib
 from pathlib import Path
 
-if __package__ and "." in __package__:
-    _dragowing = importlib.import_module(f"{__package__.rpartition('.')[0]}.dragowing")
-else:
-    import dragowing as _dragowing
-    if not hasattr(_dragowing, "load_overlap"):
-        _dragowing = importlib.import_module("dragowing.dragowing")
+import dragowing as _dragowing
 
 B_COND = _dragowing.B_COND
 MAX_SETS = _dragowing.MAX_SETS

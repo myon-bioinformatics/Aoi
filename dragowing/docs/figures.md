@@ -113,7 +113,7 @@ The number of sets, including B, is 2–8 (`draglib.overlap.MAX_SETS`). All 2^n 
 The Python API returns only Plotly JSON (`data` / `layout`), without Python plotly or NumPy. Pass it directly to `Plotly.newPlot(id, spec.data, spec.layout)`.
 
 ```python
-from dragowing.dragowing import figure_block, finalize_conditions, load_overlap, parse_cond, read_jsonl, standalone, venn_figures
+from dragowing import figure_block, finalize_conditions, load_overlap, parse_cond, read_jsonl, standalone, venn_figures
 
 rows = read_jsonl("season.jsonl")
 conds = finalize_conditions([parse_cond(t) for t in ("rd,>,0", "rank_ra,<=,2", "rank_rf,<=,3")], [], rows)  # + B = 4 sets

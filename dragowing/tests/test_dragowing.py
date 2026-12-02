@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from dragowing.dragowing import count_elements
+from dragowing import count_elements
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -55,7 +55,7 @@ FFSS_RECORDS = ROOT / "tests" / "ffss_records.jsonl"
 
 
 def test_ffss_figures_lay_down_the_records():
-    from dragowing.dragowing import FFSS_FIGURES, ffss_figures, read_ffss
+    from dragowing import FFSS_FIGURES, ffss_figures, read_ffss
     records = read_ffss(FFSS_RECORDS)
     figs = ffss_figures(records)
     assert list(figs) == [f"F{n:02d}_{name}" for n, (name, _needs) in enumerate(FFSS_FIGURES, 1)]
@@ -78,7 +78,7 @@ def test_ffss_figures_lay_down_the_records():
 
 def test_ffss_svg_without_chrome_and_html():
     import xml.etree.ElementTree as ET
-    from dragowing.dragowing import main, plotly_min, write_ffss
+    from dragowing import main, plotly_min, write_ffss
     pm = plotly_min()
     with tempfile.TemporaryDirectory() as tmp:
         written = write_ffss(FFSS_RECORDS, Path(tmp) / "a")

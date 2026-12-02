@@ -79,7 +79,7 @@ assert not any(name in sys.modules for name in ['numpy', 'polars', 'httpx', 'sel
 def api(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / 'distributions/entries'))
     import period_comparison, neighbor_comparison, score_math
-    import dragowing.dragowing as plot_specs  # series_figure・matrix_figure は dragowing.py（旧 plot_specs）
+    import dragowing as plot_specs  # series_figure・matrix_figure は dragowing.py（旧 plot_specs）
     return period_comparison, neighbor_comparison, score_math, plot_specs
 
 

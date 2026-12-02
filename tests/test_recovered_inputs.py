@@ -341,13 +341,14 @@ def test_recovered_renderers_import_without_pytest_paths(tmp_path, command):
     assert '--output' in result.stdout
 
 
-def test_research_loop_and_dragowing_package_coexist_in_clean_process():
+def test_research_loop_and_dragowing_module_coexist_in_clean_process():
     code = '''
 import research_loop.feedback
-import dragowing.dragowing
-import dragowing.draglib.overlap
-from dragowing.dragowing import render_report
+import dragowing
+from draglib import overlap
+from dragowing import render_report
 assert callable(render_report)
+assert overlap._dragowing is dragowing
 '''
     result = run(['-c', code], ROOT)
     assert result.returncode == 0, result.stderr
@@ -607,3 +608,26 @@ def test_real_cli_rejects_bad_bundle_without_checkpoint(selected, tmp_path, corr
         env=env, timeout=35)
     assert result.returncode == 1 and ("hash mismatch" in result.stderr or "P9999" in result.stderr)
     assert not (state / "checkpoint.json").exists()
+
+
+def test_real_aggregate_mapping():
+    """Aoi owns the R001 fixture and mapping; DRAgoWing owns generic rendering."""
+    import runpy
+    from dragowing import render_report
+    path=ROOT/'research/gpt-r001-score-allocation/render_score_report.py'
+    build_spec = runpy.run_path(str(path))['build_spec']
+    outputs=path.parent/'outputs'
+    early=json.loads((outputs/'early_scoring.json').read_text())
+    late=json.loads((outputs/'late_reaction.json').read_text())
+    spec=build_spec(early,late)
+    assert len(spec['frames'])==26
+    panels=spec['frames']['2022|7']['panels']
+    assert panels[1]['data'][0]['y'][0]==34/143
+    assert panels[2]['data'][0]['y'][1]==22/75
+    assert panels[2]['data'][1]['y'][1]==117/342
+    assert panels[3]['data'][1]['y']==[12/66,56/267]
+    assert '参考' in spec['frames']['2020|7']['caption']
+    assert panels[0]['data'][0]['y'][7] is None
+    assert render_report(spec)==render_report(spec)
+    early['rows'].append(early['rows'][0])
+    with pytest.raises(ValueError):build_spec(early,late)

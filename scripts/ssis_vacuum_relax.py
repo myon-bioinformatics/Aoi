@@ -66,7 +66,8 @@ def relax_structure(problem, *, max_steps=100, step_size=0.005,
 
 def render_html(report):
     """Delegate 3D plotting entirely to existing DRAgoWing."""
-    from dragowing.dragowing import figure_block, graph_figure, standalone
+    import aoi  # configure the checked-out sibling roots
+    from dragowing import figure_block, graph_figure, standalone
     view = report["final"]["visualization"]
     spec = graph_figure(view["nodes"], view["edges"], view["values"], dims=3,
                         positions=view["positions"], title="Vacuum relaxed coordinates")

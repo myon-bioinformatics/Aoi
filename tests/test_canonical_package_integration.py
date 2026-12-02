@@ -1,6 +1,4 @@
 """Verify actual cross-repository package imports without site packages or aliases."""
-import os
-import subprocess
 import sys
 import tempfile
 import tomllib
@@ -8,6 +6,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "vendor"))
+from cli_args import Command, build_env, run_command  # noqa: E402
 
 
 class CanonicalPackages(unittest.TestCase):
@@ -18,10 +18,16 @@ class CanonicalPackages(unittest.TestCase):
         self.assertIn("python: ['3.12', '3.15']", workflow)
 
     def run_python(self, *args, cwd=ROOT):
-        env = {k: v for k, v in os.environ.items()
-               if k not in ("PYTHONPATH", "PYTHONHOME", "AOI_ROOT", "AOI_RESEARCH_CYCLE")}
-        result = subprocess.run([sys.executable, "-I", "-S", *args], cwd=cwd,
-                                env=env, text=True, capture_output=True, timeout=60)
+        # Only Aoi's isolation policy and assertion belong here; cli_args owns execution.
+        env = build_env()
+        for key in ("PYTHONPATH", "PYTHONHOME", "AOI_ROOT", "AOI_RESEARCH_CYCLE"):
+            env.pop(key, None)
+        command = Command((sys.executable, "-I", "-S", *args))
+        result = run_command(command, cwd=cwd, env=env, timeout=60,
+                             max_output_bytes=1_000_000)
+        self.assertTrue(result.executed)
+        self.assertFalse(result.timed_out, result.stdout + result.stderr)
+        self.assertFalse(result.output_limited, result.stdout + result.stderr)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout
 
@@ -33,7 +39,8 @@ from tempfile import TemporaryDirectory
 root = Path(sys.argv[1]).resolve()
 sys.path[:0] = [str(root / d) for d in ("queryu", "blueprobe", "nagoyaction", ".")]
 import aoi, blueprobe
-import dragowing.draglib.overlap as overlap
+import dragowing
+from draglib import overlap
 from queryulib import ask, bank, suggest, cache_core
 from probelib import npb_calendar, npb_team_annual
 from nagoyalib import inbox
@@ -50,7 +57,10 @@ assert blueprobe.load_source("probelib.npb_calendar") is npb_calendar
 for name in ("ask", "bank", "suggest", "cache_core", "npb_calendar", "inbox"):
     assert name not in sys.modules, name
     assert importlib.util.find_spec(name) is None, name
-assert importlib.util.find_spec("dragowing.overlap") is None
+assert not hasattr(dragowing, "__path__")
+assert overlap._dragowing is dragowing
+for name in ("dragowing.overlap", "dragowing.draglib", "dragowing.dragowing", "_dragowing_alpha"):
+    assert name not in sys.modules, name
 for paths in aoi.SIBLINGS.values():
     assert not set(paths) & {"queryu/ask", "queryu/core", "blueprobe/npb", "nagoyaction/inbox", "nagoyaction/npb"}
 with TemporaryDirectory() as directory:

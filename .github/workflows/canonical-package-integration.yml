@@ -7,6 +7,7 @@ on:
       - 'aoi_paths.py'
       - 'aoi_npb.py'
       - 'annual_scope.py'
+      - 'research_loop/feedback.py'
       - 'pyproject.toml'
       - 'conftest.py'
       - 'queryu/**'
@@ -46,6 +47,91 @@ jobs:
           python-version: ${{ matrix.python }}
           activate-environment: true
           enable-cache: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.python == '3.15'
+        with:
+          repository: myon-bioinformatics/xprobe
+          ref: bf0364f4063138af27764313e3938cc6900242b1
+          path: .test-deps/xprobe-import-audit
+          sparse-checkout: xprobe.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.python == '3.15'
+        with:
+          repository: myon-bioinformatics/Aoi
+          ref: 7169b6241af38f5994077ff415ddea4fd093257b
+          path: .test-deps/aoi-import-baseline
+          sparse-checkout: |
+            /aoi.py
+            /aoi_paths.py
+            /aoi_npb.py
+            /annual_scope.py
+            /conftest.py
+            /research_loop/feedback.py
+            /pyproject.toml
+            /cycles/c001-chunichi/pipeline.toml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Detect retired import names and paths with xprobe
+        if: matrix.python == '3.15'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool=.test-deps/xprobe-import-audit/xprobe.py
+          baseline=.test-deps/aoi-import-baseline
+          test "$(git -C .test-deps/xprobe-import-audit rev-parse HEAD)" = "bf0364f4063138af27764313e3938cc6900242b1"
+          test "$(git -C "$baseline" rev-parse HEAD)" = "7169b6241af38f5994077ff415ddea4fd093257b"
+
+          # Aoi owns the migration names/scope. xprobe owns parsing and discovery.
+          names=(--retired-import ask --retired-import bank --retired-import suggest
+                 --retired-import inbox --retired-import cache_core
+                 --retired-import npb_calendar --retired-import npb_team_annual
+                 --retired-import npb_team_batting --retired-import npb_team_fielding
+                 --retired-import npb_game_linescore --retired-import npb_schedule_current
+                 --retired-import npb_patterns --retired-import dragowing.overlap
+                 --retired-import dragowing.dragowing --retired-import dragowing.draglib)
+          sources=(aoi.py aoi_paths.py aoi_npb.py annual_scope.py conftest.py research_loop/feedback.py)
+          before=()
+          after=()
+          for source in "${sources[@]}"; do
+            before+=(--root "$baseline/$source")
+            after+=(--root "$source")
+          done
+          # The actual Python -c acceptance test is a live consumer, not an
+          # historical fixture. xprobe owns parsing its literal code.
+          # The fixed historical baseline does not contain this newer test.
+          after+=(--root tests/test_canonical_package_integration.py)
+          embedded=(--python-code-call self.run_python)
+
+          # Reproduce the actual pre-migration findings, not a synthetic green-only test.
+          status=0
+          python -S "$tool" "${before[@]}" "${names[@]}" "${embedded[@]}" --brief || status=$?
+          test "$status" -eq 1
+          python -S "$tool" "${after[@]}" "${names[@]}" "${embedded[@]}" --brief
+
+          # Stale DRAgoWing subtree conftest may still inject a synthetic
+          # package during pytest collection. Do not silently accept it.
+          # Sync merged DRAgoWing #120 with the existing non-squash subtree
+          # mechanism; never hand-edit the adopted child files.
+          legacy_status=0
+          python -S "$tool" --root dragowing/conftest.py \
+            --root conftest.py --root aoi_paths.py \
+            --search 'keep_dragowing_as_package|_register_dragowing_package' --regex --brief || legacy_status=$?
+          test "$legacy_status" -eq 1
+
+          # Existing xprobe text search complements AST references in live TOML.
+          # Do not search historical results or vendor copies as active callers.
+          pattern='queryu/(ask|core)(/|")|blueprobe/npb(/|")|nagoyaction/(inbox|npb)(/|")|dragowing/overlap\.py|"npb_(calendar|team_annual|team_batting|team_fielding|game_linescore|schedule_current)"'
+          status=0
+          python -S "$tool" --root "$baseline/pyproject.toml" \
+            --root "$baseline/cycles/c001-chunichi/pipeline.toml" --search "$pattern" --regex --brief || status=$?
+          test "$status" -eq 0
+          status=0
+          python -S "$tool" --root pyproject.toml --root cycles/c001-chunichi/pipeline.toml \
+            --root cycles/c001-chunichi/from-cycle-001/pipeline.toml --root nagoyaction/pipelines/inbox.toml \
+            --search "$pattern" --regex --brief || status=$?
+          test "$status" -eq 1
       - name: Verify the actual checked-out subtrees (no candidate overlays)
         run: |
           python --version

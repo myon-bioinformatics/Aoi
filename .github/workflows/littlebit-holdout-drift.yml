@@ -35,7 +35,7 @@ concurrency:
 jobs:
   provenance:
     name: Provenance and related pytest (Python 3.14.8)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     env:
       # Hash verification always runs. Strict reconstruction is NOT claimed to

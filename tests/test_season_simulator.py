@@ -23,9 +23,9 @@ Command, run_cli, run_command = _cli_args.Command, _cli_args.run_cli, _cli_args.
 requires_solver = pytest.mark.skipif(find_spec('ortools') is None,
     reason='install npb/season-requirements.txt for exact simulator tests')
 
-from season_simulator import (Game, Rules, Snapshot, baseline_probabilities,
+from sakalib.season_simulator import (Game, Rules, Snapshot, baseline_probabilities,
     calendar_games, crossing_events, forecast, magic_events, ranking, snapshot, wilson)
-from season_exact import qualification, solve, title_magic
+from sakalib.season_exact import qualification, solve, title_magic
 def rule(members=('A', 'B', 'C'), central=True, slots=2, previous=None):
     return Rules(tuple(members), tuple(previous or members), central, slots, 'synthetic-v1', 'synthetic')
 
@@ -185,7 +185,7 @@ def test_cli_daily_replay(tmp_path, exact):
             'rules': asdict(r), 'schedule_basis': 'synthetic'}
     src, dest = tmp_path / 'input.json', tmp_path / 'output.json'
     src.write_text(json.dumps(data))
-    script = Path(__file__).resolve().parents[1] / 'npb' / 'season_simulator.py'
+    script = Path(__file__).resolve().parents[1] / 'sakalib' / 'season_simulator.py'
     # The stdlib CLI also runs with all site-packages disabled.
     sim = run_command(Command([sys.executable, *([] if exact else ['-S']), str(script), str(src),
                     '--as-of', '2022-01-01', '--through', '2022-01-04', '--trials', '30',
@@ -222,7 +222,7 @@ def test_remaining_head_to_head_proves_more_than_independent_bounds():
 
 @pytest.mark.parametrize('solver_status,feasible', [('FEASIBLE', True), ('UNKNOWN', None)])
 def test_magic_number_unresolved_is_unknown(monkeypatch, solver_status, feasible):
-    import season_exact
+    from sakalib import season_exact
     games, r = blink_fixture()
     s = snapshot(games, ('A', 'B', 'X'), '2022-01-01', schedule_basis='synthetic')
 
@@ -293,7 +293,7 @@ def test_expected_total_games_validation(tmp_path):
             'rules': asdict(r), 'schedule_basis': 'synthetic'}
     src, dest = tmp_path / 'input.json', tmp_path / 'output.json'
     src.write_text(json.dumps(data))
-    script = Path(__file__).resolve().parents[1] / 'npb' / 'season_simulator.py'
+    script = Path(__file__).resolve().parents[1] / 'sakalib' / 'season_simulator.py'
 
     # Passing incorrect expected total games via CLI fails
     res = run_cli(script, str(src),

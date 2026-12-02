@@ -198,6 +198,7 @@ class AdjustNarrowAndLinearTests(unittest.TestCase):
         for name in ("log_scale", "linear_scale", "adjust_narrow", "round_score"):
             self.assertTrue(callable(getattr(scale, name)))
         self.assertFalse((ROOT / "core" / "log_scale.py").exists())
+        self.assertFalse((ROOT / "sakalib" / "log_scale.py").exists())
 
     def test_round_score_none_and_invalid_step(self):
         self.assertEqual(scale.round_score(12.3, step=None), 12.3)
@@ -292,7 +293,7 @@ class LeagueLaboratoryStandaloneTests(unittest.TestCase):
     def test_help_runs_with_isolated_python_and_without_pythonpath(self):
         env = os.environ.copy()
         env.pop("PYTHONPATH", None)
-        script = ROOT / "npb" / "league_laboratory.py"
+        script = ROOT / "sakalib" / "league_laboratory.py"
         with tempfile.TemporaryDirectory() as cwd:
             result = run_cli(
                 script, "--help",

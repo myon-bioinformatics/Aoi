@@ -16,7 +16,7 @@ def load_vendored(name, relpath):
 
 _cli_args = load_vendored("sakanalytics_cli_args", "vendor/cli_args.py")
 run_cli = _cli_args.run_cli
-from synthetic_league import (InfeasibleScenario,expand,experiment,plan,validate_games,validate_plan,validate_period,calibration_mean,_flow)
+from sakalib.synthetic_league import (InfeasibleScenario,expand,experiment,plan,validate_games,validate_plan,validate_period,calibration_mean,_flow)
 
 
 @pytest.mark.parametrize('profile',['aligned','same_totals','reversed'])
@@ -68,7 +68,7 @@ def test_minimum_pair_counts_and_zero_score_draws_are_valid(profile):
 
 
 def test_season_labels_are_part_of_the_game_witness():
-    from synthetic_league import _season_witness
+    from sakalib.synthetic_league import _season_witness
     p=plan();games=_season_witness(p,2013)
     games[0]['season']=2012
     with pytest.raises(ValueError,match='season'):validate_games(p,games)
@@ -122,7 +122,7 @@ def test_conditional_counts_are_separate_model_checks_not_real_samples():
 def test_cli_without_site_packages(tmp_path):
     out=tmp_path/'synthetic.json'
     witnesses=tmp_path/'witnesses'
-    league = run_cli(Path(__file__).parents[1]/'npb'/'synthetic_league.py','--seeds','1','--out',str(out),'--witness-dir',str(witnesses),python_options=('-S',))
+    league = run_cli(Path(__file__).parents[1]/'sakalib'/'synthetic_league.py','--seeds','1','--out',str(out),'--witness-dir',str(witnesses),python_options=('-S',))
     assert league.returncode == 0, league.stderr
     assert len(json.loads(out.read_text())['cases'])==42
     assert len(json.loads((witnesses/'manifest.json').read_text())['files'])==84

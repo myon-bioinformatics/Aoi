@@ -25,12 +25,16 @@ with a strictly higher MCC, so tied formulas share a rank.
 """
 from __future__ import annotations
 
-import argparse, bisect, itertools, json, math, operator, tomllib
+import argparse, bisect, itertools, json, math, operator, sys, tomllib
 from collections import Counter; from pathlib import Path
 
 import polars as pl
 
-import moshimo_box as mb
+_TOP = str(Path(__file__).resolve().parents[1])
+if _TOP not in sys.path:
+    sys.path.insert(1, _TOP)
+
+from sakalib import moshimo_box as mb
 
 OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge, "==": operator.eq, "!=": operator.ne}
 CELL_MEANING = {"a": "A and B", "b": "A and not B", "c": "not A and B", "d": "not A and not B"}

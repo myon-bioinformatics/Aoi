@@ -10,13 +10,13 @@
 （vendor/markdown）。PNG は書かない（スクショは browser-test-kit の持ち物）。
 
 α（このファイルの外）: ``draglib/overlap.py`` は重なりの native の経路（numpy・polars と PythDRagoras の
-rule_search、dev グループ）。``__main__.py`` は ``python -m dragowing`` の入口。
+rule_search、dev グループ）。``python -m dragowing`` もこの単一ファイルを実行する。
 Python からも Node（py_launch）からも、関数の名前で呼べる（main・count_elements・load_overlap・
 heatmap_figure・graph_figure・write_ffss・render_report など）。
 """
 from __future__ import annotations
 
-import argparse, html, http.client, importlib, importlib.util, json, math, operator, re, sys, tempfile, types
+import argparse, html, http.client, importlib, importlib.util, json, math, operator, re, sys, tempfile
 import urllib.error, urllib.request
 from collections import Counter
 from copy import deepcopy
@@ -50,18 +50,6 @@ def count_elements(html: str, tag_names: tuple[str, ...] | None = None) -> dict[
     parser.feed(html)
     parser.close()
     return parser.counts
-
-
-def _alpha(name: str):
-    """α の同じディレクトリのモジュール（draglib/overlap.py）。パッケージの中ならその一員として、単独なら仮のパッケージで読む。"""
-    if __package__:
-        return importlib.import_module(f"{__package__}.{name}")
-    package = "_dragowing_alpha"
-    if package not in sys.modules:
-        module = types.ModuleType(package)
-        module.__path__ = [str(Path(__file__).resolve().parent)]
-        sys.modules[package] = module
-    return importlib.import_module(f"{package}.{name}")
 
 
 # ====================================================================================================
@@ -226,7 +214,7 @@ FORM_ORDER = ("original", "converse", "inverse", "contrapositive")
 def _sibling(module: str, project: str):
     """native backend が使う Aoi の兄弟を import する。
 
-    場所は呼び出し側が入れる（Aoi の aoi.py: ``python aoi.py dragowing/__main__.py``、``import aoi``、
+    場所は呼び出し側が入れる（Aoi の aoi.py: ``python aoi.py dragowing/dragowing.py``、``import aoi``、
     ``eval "$(python aoi.py)"``）。DRAgoWing は自分では探さない。
     """
     try:
@@ -235,7 +223,7 @@ def _sibling(module: str, project: str):
         if error.name != module:
             raise
         raise ModuleNotFoundError(
-            f"{module}（{project}）が見つからない。Aoi の aoi.py から動かす: python aoi.py dragowing/__main__.py RESULTS"
+            f"{module}（{project}）が見つからない。Aoi の aoi.py から動かす: python aoi.py dragowing/dragowing.py RESULTS"
             f'（単独の checkout では先に eval "$(python <Aoi>/aoi.py)"）', name=module) from None
 
 
@@ -732,7 +720,8 @@ def load_overlap(path: Path, conds: list[dict], *, backend: str = "stdlib") -> d
     ``draglib.overlap.load_overlap`` は今までどおり native が既定。
     """
     if backend == "native":
-        return _alpha("draglib.overlap").load_overlap(path, conds, backend="native")
+        from draglib.overlap import load_overlap as native_overlap
+        return native_overlap(path, conds, backend="native")
     if backend != "stdlib":
         raise ValueError(f"overlap backend は native か stdlib: {backend}")
     path = Path(path)

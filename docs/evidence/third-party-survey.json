@@ -2707,7 +2707,7 @@
     {
       "attributes": {
         "UsageError": 2,
-        "fixture": 1
+        "fixture": 2
       },
       "dynamic_lines": [],
       "file": "sakanalytics/conftest.py",
@@ -2908,7 +2908,7 @@
     },
     {
       "attributes": {
-        "fixture": 2,
+        "fixture": 1,
         "mark.parametrize": 8,
         "raises": 13
       },

@@ -79,7 +79,7 @@ def _vendored(name: str) -> Path:
 
 def _preload_numpy_min():
     """rule_search の `import numpy` が最小版を見るように、先に載せる。"""
-    if "rule_search" in sys.modules or "dragowing.overlap" in sys.modules:
+    if "rule_search" in sys.modules or "draglib.overlap" in sys.modules or "dragowing.draglib.overlap" in sys.modules:
         raise SystemExit("numpy_min を載せる前に overlap か rule_search が import されている")
     # This path is the stdlib substitute, not an opt-in native backend.
     # Called during single-threaded CLI startup, before overlap/rule_search.
@@ -123,8 +123,10 @@ def _results_dir() -> Path:
 def run(deps: str) -> dict:
     numpy = _prepare(deps)
     _register_dragowing(ROOT)
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
     from dragowing.dragowing import render_md
-    from dragowing.overlap import default_conditions, load_overlap
+    from draglib.overlap import default_conditions, load_overlap
     from dragowing.dragowing import read_jsonl
 
     if "rule_search" in sys.modules:

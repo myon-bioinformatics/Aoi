@@ -9,7 +9,7 @@
 ``plotly_min``（vendor/tools/stdlib_min、Chrome なし）が描く。ページの文章は自作の ``markdown.py``
 （vendor/markdown）。PNG は書かない（スクショは browser-test-kit の持ち物）。
 
-α（このファイルの外）: ``overlap.py`` は重なりの native の経路（numpy・polars と PythDRagoras の
+α（このファイルの外）: ``draglib/overlap.py`` は重なりの native の経路（numpy・polars と PythDRagoras の
 rule_search、dev グループ）。``__main__.py`` は ``python -m dragowing`` の入口。
 Python からも Node（py_launch）からも、関数の名前で呼べる（main・count_elements・load_overlap・
 heatmap_figure・graph_figure・write_ffss・render_report など）。
@@ -53,7 +53,7 @@ def count_elements(html: str, tag_names: tuple[str, ...] | None = None) -> dict[
 
 
 def _alpha(name: str):
-    """α の同じディレクトリのモジュール（overlap.py）。パッケージの中ならその一員として、単独なら仮のパッケージで読む。"""
+    """α の同じディレクトリのモジュール（draglib/overlap.py）。パッケージの中ならその一員として、単独なら仮のパッケージで読む。"""
     if __package__:
         return importlib.import_module(f"{__package__}.{name}")
     package = "_dragowing_alpha"
@@ -240,7 +240,7 @@ def _sibling(module: str, project: str):
 
 
 def registration_status(item: dict) -> str:
-    """Render recorded provenance using QueRyu registration semantics, without importing ask."""
+    """Render recorded provenance using QueRyu registration semantics, without importing queryulib.ask."""
     if item.get("posthoc") is True:
         return "事後構成"
     if item.get("preregistered") is True or item.get("preregistered_at") or item.get("preregistration"):
@@ -728,11 +728,11 @@ def _overlap_result(rows: list[dict], labeled: list[dict], bits: list[list[bool]
 def load_overlap(path: Path, conds: list[dict], *, backend: str = "stdlib") -> dict:
     """条件行列と領域の件数。既定は標準ライブラリの経路（限定の入力、docs/overlap-stdlib.md）。
 
-    backend="native" は α の overlap.py（numpy・polars と PythDRagoras の rule_search、dev グループ）に渡す。
-    ``dragowing.overlap.load_overlap`` は今までどおり native が既定。
+    backend="native" は α の draglib/overlap.py（numpy・polars と PythDRagoras の rule_search、dev グループ）に渡す。
+    ``draglib.overlap.load_overlap`` は今までどおり native が既定。
     """
     if backend == "native":
-        return _alpha("overlap").load_overlap(path, conds, backend="native")
+        return _alpha("draglib.overlap").load_overlap(path, conds, backend="native")
     if backend != "stdlib":
         raise ValueError(f"overlap backend は native か stdlib: {backend}")
     path = Path(path)

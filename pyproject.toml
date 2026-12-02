@@ -37,7 +37,7 @@ py-modules = ["dragowing"]
 package = false
 
 [tool.pytest.ini_options]
-# サイクルデータ、PythDRagoras（propositions, rule_search）、QueRyu（ask）は Aoi に残す。AOI_ROOT で Aoi の main を指す（兄弟の場所は Aoi の aoi.py が決め、conftest.py がそれを使う。.github/workflows/ci.yml が実行時に SHA を解決する）
+# サイクルデータ、PythDRagoras（propositions, rule_search）、QueRyu（queryulib.ask）は Aoi に残す。AOI_ROOT で Aoi の main を指す（兄弟の場所は Aoi の aoi.py が決め、conftest.py がそれを使う。.github/workflows/ci.yml が実行時に SHA を解決する）
 pythonpath = ["."]
 testpaths = ["tests"]
 norecursedirs = [".test-deps", "build", "reports"]

@@ -39,4 +39,4 @@ rows = inspect_snapshots(source, supplier)            # any supplier
 rows = inspect_queryu_cache(source, Cache(path))      # QueRyu
 ```
 
-`inspect_cache` is the old name of `inspect_queryu_cache`. It stays during v1 (emitting a DeprecationWarning).
+The canonical QueRyu adapter is `inspect_queryu_cache`; no backwards-compatibility alias is exported.

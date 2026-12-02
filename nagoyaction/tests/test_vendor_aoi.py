@@ -10,7 +10,7 @@ from collections import Counter; from pathlib import Path
 
 import pytest
 
-import research_digest as digest
+from nagoyalib import research_digest as digest
 
 
 def load_vendored(name, relpath):
@@ -61,16 +61,16 @@ def test_lock_lists_only_the_polars_tools_this_tree_uses():
 
 
 def test_collect_ast_uses_dataframe_and_col():
-    used, visited = shrink_module.analyze("polars", ["npb/research_digest.py:collect"], NAGOYA)
+    used, visited = shrink_module.analyze("polars", ["nagoyalib/research_digest.py:collect"], NAGOYA)
     assert used == Counter({"DataFrame": 2, "col": 1})
-    assert "npb/research_digest.py:collect" in visited
+    assert "nagoyalib/research_digest.py:collect" in visited
     survey = shrink_module.survey("polars", NAGOYA)
-    assert survey["npb/research_digest.py"] == Counter({"DataFrame": 2, "col": 1})
+    assert survey["nagoyalib/research_digest.py"] == Counter({"DataFrame": 2, "col": 1})
     production = [
         name for name in survey
         if not name.startswith(("scripts/", "tests/", "vendor/"))
     ]
-    assert production == ["npb/research_digest.py"]
+    assert production == ["nagoyalib/research_digest.py"]
     for name in (
         "DataFrame.explode",
         "DataFrame.filter",

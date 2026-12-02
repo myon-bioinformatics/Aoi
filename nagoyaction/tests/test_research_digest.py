@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-import research_digest as digest
+from nagoyalib import research_digest as digest
 
 
 ROOT = Path(__file__).resolve().parents[2]

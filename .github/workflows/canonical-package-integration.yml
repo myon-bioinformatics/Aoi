@@ -51,7 +51,7 @@ jobs:
         if: matrix.python == '3.15'
         with:
           repository: myon-bioinformatics/xprobe
-          ref: 000731cdea9c5613055b6b03f04c5fc3eafd048d
+          ref: bf0364f4063138af27764313e3938cc6900242b1
           path: .test-deps/xprobe-import-audit
           sparse-checkout: xprobe.py
           sparse-checkout-cone-mode: false
@@ -80,7 +80,7 @@ jobs:
           set -euo pipefail
           tool=.test-deps/xprobe-import-audit/xprobe.py
           baseline=.test-deps/aoi-import-baseline
-          test "$(git -C .test-deps/xprobe-import-audit rev-parse HEAD)" = "000731cdea9c5613055b6b03f04c5fc3eafd048d"
+          test "$(git -C .test-deps/xprobe-import-audit rev-parse HEAD)" = "bf0364f4063138af27764313e3938cc6900242b1"
           test "$(git -C "$baseline" rev-parse HEAD)" = "7169b6241af38f5994077ff415ddea4fd093257b"
 
           # Aoi owns the migration names/scope. xprobe owns parsing and discovery.
@@ -98,12 +98,17 @@ jobs:
             before+=(--root "$baseline/$source")
             after+=(--root "$source")
           done
+          # The actual Python -c acceptance test is a live consumer, not an
+          # historical fixture. xprobe owns parsing its literal code.
+          # The fixed historical baseline does not contain this newer test.
+          after+=(--root tests/test_canonical_package_integration.py)
+          embedded=(--python-code-call self.run_python)
 
           # Reproduce the actual pre-migration findings, not a synthetic green-only test.
           status=0
-          python -S "$tool" "${before[@]}" "${names[@]}" --brief || status=$?
+          python -S "$tool" "${before[@]}" "${names[@]}" "${embedded[@]}" --brief || status=$?
           test "$status" -eq 1
-          python -S "$tool" "${after[@]}" "${names[@]}" --brief
+          python -S "$tool" "${after[@]}" "${names[@]}" "${embedded[@]}" --brief
 
           # Existing xprobe text search complements AST references in live TOML.
           # Do not search historical results or vendor copies as active callers.

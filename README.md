@@ -87,7 +87,7 @@ This repository was split out from the [Aoi](https://github.com/myon-bioinformat
 
 ### Single-file entry (experimental)
 
-`queryu.py` is itself the complete stdlib-only cache and tar CLI; `python scripts/build_single_file.py dist-single/queryu.py` only copies these exact source bytes. The generated file supports `--help` and the offline cache API without a checkout. To execute dataset commands, place `blueprobe.py` and the required source module alongside it; for example, `npb_calendar.py` (BlueProbe's `npb/`) is needed for `--source npb_calendar`. `share`, `emoji` and `post` are already inside it. The default freeze-list path is beside the generated file. Building the entry does not install a uv tool or include source modules. Regenerate it when either input changes.
+`queryu.py` is itself the complete stdlib-only cache and tar CLI; `python scripts/build_single_file.py dist-single/queryu.py` only copies these exact source bytes. The generated file supports `--help` and the offline cache API without a checkout. To execute dataset commands, place `blueprobe.py` and the required source module alongside it; for example, `npb_calendar.py` (BlueProbe's `npb/`) is needed for `--source npb_calendar`. `share` and `post` are included; optional emoji naming lives only in `queryulib/emoji.py` and is unavailable in the isolated single-file copy. The default freeze-list path is beside the generated file. Building the entry does not install a uv tool or include source modules. Regenerate it when either input changes.
 
 ```bash
 python scripts/build_single_file.py dist-single/queryu.py
@@ -130,8 +130,8 @@ mkfifo q && python queryulib/ask.py --results out --format json < q &   # then: 
 
 | File | Contents |
 |---|---|
-| `queryu.py` | The main entry point (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 📦 `archive` · 📦 `blob` · 😀 `emoji` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python) |
-| `queryulib/` | Sub-feature modules: `graph_query.py` (Cypher / SPARQL), `ask.py` (queries), `suggest.py` (proposition ID candidates for confirmation), `bank.py` (list of registered questions) |
+| `queryu.py` | The main entry point (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 📦 `archive` · 📦 `blob` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python). `emoji` is an optional CLI delegation to `queryulib.emoji` |
+| `queryulib/` | Sub-feature modules: `graph_query.py` (Cypher / SPARQL), `ask.py` (queries), `suggest.py` (proposition ID candidates for confirmation), `bank.py` (list of registered questions), `emoji.py` (optional CLDR/npm Unicode names) |
 | `frozen_seasons.json` | Manual freeze list of seasons that are not rechecked |
 | `docs/ask.md` | Query spec |
 | `tests/` | pytest, one file per purpose: `test_queryu.py` (📥 fetch, `--plan`, freeze, single file) · `test_queryu_cache.py` (🗃️ cache, `share`, urllib) · `test_queryu_ask.py` (`queryulib/ask.py`, `suggest.py`) · `test_queryu_emoji.py` (😀) · `test_queryu_post.py` (🧹) · `test_queryu_numpy_min.py` (vendored numpy_min vs NumPy) · `test_fleet.py` (🌐 shared checks through `vendor/fleet_check.py`: 🔒 lock, 📌 parent pins, ⏱️ benchmark guard, 🧾 CI receipts) · layout guards |
@@ -367,13 +367,13 @@ Each subproject of the parent [Aoi](https://github.com/myon-bioinformatics/Aoi) 
 ## Emoji names (Unicode data via npm, and an offline collection)
 
 unicode.org is often unreachable from sandboxes and CI, but the npm registry is reachable.
-`python queryu.py emoji` (standard library only) fetches `unicode-emoji-json`, which is unicode.org's emoji-test.txt (CLDR short names, groups, versions)
+`python -m queryulib.emoji` (also available via `python queryu.py emoji` from a full checkout; stdlib only) fetches `unicode-emoji-json`, which is unicode.org's emoji-test.txt (CLDR short names, groups, versions)
 as JSON, from npm just once, and saves it in QueRyu's `Cache` with provenance.
 
 ```sh
-python queryu.py emoji --cache data/raw/npm --names emoji_names.json --use inventory.json   # fetch (first time only) + collect
-python queryu.py emoji --cache data/raw/npm --offline --lookup "TEXT"                       # look up from the cache only
-python queryu.py emoji --names emoji_names.json --lookup "TEXT"                             # look up from the collected table only (no network or cache needed)
+python -m queryulib.emoji --cache data/raw/npm --names emoji_names.json --use inventory.json   # fetch (first time only) + collect
+python -m queryulib.emoji --cache data/raw/npm --offline --lookup "TEXT"                       # look up from the cache only
+python -m queryulib.emoji --names emoji_names.json --lookup "TEXT"                             # look up from the collected table only (no network or cache needed)
 ```
 
 - The version is fixed as `name@x.y.z` (`latest` is not used). It gets the tarball from the registry's version metadata, confirms it is on the registry host and matches the sha512 `integrity`, and then saves it. `--offline` never goes to the network and stops if not yet fetched
@@ -410,3 +410,11 @@ its root on `PYTHONPATH` (or use Aoi's launcher). This does not register NPB pat
 globally. Key-only and key-plus-HTML inputs retain metadata-only selection; they do
 not claim a matching DOM node. Older BlueProbe versions with these keys built in
 continue to work without the optional module.
+
+
+**Placement note (RFP):** verified acquisition, cache and plain tar remain in the
+canonical copyable `queryu.py`. Emoji package/name lookup is opt-in and stays in
+`queryulib/emoji.py`, even when its use becomes frequent. Its verified tarballs
+still use the same QueRyu cache API. No new runtime dependency, duplicate cache
+or compatibility alias is added. Changing a public boundary requires caller/CI
+verification, not line-count thresholds.

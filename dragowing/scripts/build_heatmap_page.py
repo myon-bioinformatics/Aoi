@@ -50,10 +50,9 @@ a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizi
 }"""
 
 
-# 🧩 PySaiyanWeBoo browser modules and the names the page script takes from each (imagestudio.js sets
-# globalThis.webUiImageStudio itself; scroll.js binds every [data-ui-scroll] on load).
+# 🧩 Named PSWB exports used by this page; scroll.js also binds [data-ui-scroll] on load.
 MODULES = (("ui.js", ("copyText", "bindTheme")), ("scroll.js", ("refreshScroll",)), ("records.js", ("bindDrafts", "downloadText")),
-           ("imagestudio.js", ("heatmapColor",)))
+           ("imagestudio.js", ("heatmapColor", "pngPayload")))
 
 PAGE = r"""<!doctype html>
 <html lang="ja">
@@ -752,7 +751,8 @@ __CORE__
     button.disabled = true;
     try {
       const blob = await renderPNGBlob(svg);
-      lastPngPayload = globalThis.webUiImageStudio.pngPayload(new Uint8Array(await blob.arrayBuffer()));   // 🔡 PySaiyanWeBoo
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      lastPngPayload = ui.pngPayload(bytes);   // 🔡 PySaiyanWeBoo
       updateBase64Text();
       el("b64status").textContent = `PNG ${bytes.length.toLocaleString("en-US")} bytes`;
       el("b64panel").open = true;

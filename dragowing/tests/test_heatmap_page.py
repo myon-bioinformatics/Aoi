@@ -44,7 +44,7 @@ def test_page_uses_pswb_parts(page_html):
     assert '<div id="stats" hidden><div class="ui-grid ui-stats">' in html          # 📊 stat_tiles()
     assert html.count('<script type="module">') == 5                              # ui, scroll, records, imagestudio, the page
     assert "<script>" not in html                                                    # no classic copy of PySaiyanWeBoo
-    assert "globalThis.webUiImageStudio" in html and "pngPayload(" in html          # 🔡 Base64 from imagestudio.js
+    assert "ui.pngPayload(bytes)" in html and "webUiImageStudio" not in html         # 🔡 Named export from imagestudio.js
     assert html.count("function heatmapColor(") == 1
     editor = html.rsplit('<script type="module">', 1)[-1]
     assert "ui.heatmapColor(value, low, high, levels, PALETTE)" in editor

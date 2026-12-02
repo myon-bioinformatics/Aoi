@@ -182,9 +182,14 @@ def test_paths_and_offline_capabilities(research, tmp_path, enabled):
 
 
 def test_inbox_cli_worker_dispatch_needs_no_reader_dependencies(tmp_path):
-    result = _cli_args.run_cli(SOURCE / "nagoyalib/inbox.py", "worker", "--seconds", "1",
-                               env=_cli_args.build_env({"AOI_RESEARCH_ENABLED": "0"}), timeout=10)
+    env = _cli_args.build_env({"AOI_RESEARCH_ENABLED": "0"})
+    for key in ("PYTHONPATH", "PYTHONHOME", "PYTHONSAFEPATH", "AOI_ROOT"):
+        env.pop(key, None)
+    command = _cli_args.Command((sys.executable, "-S", "-m", "nagoyalib.inbox",
+                                 "worker", "--seconds", "1"))
+    result = _cli_args.run_command(command, cwd=SOURCE, env=env, timeout=10)
     assert result.returncode == 1 and "worker disabled" in result.stderr
+    assert "Traceback" not in result.stderr
 
 
 def test_normalized_state_path_cannot_escape_containment(research, tmp_path, enabled):

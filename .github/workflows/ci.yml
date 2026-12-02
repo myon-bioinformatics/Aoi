@@ -144,10 +144,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
-      fail-fast: ${{ github.event_name == 'pull_request' }}
+      fail-fast: false
       matrix:
         # Aoi の CI と同じ。failure-identity の expected-reports と揃えること
-        # ⏱ PRs run the newest Python only; push and schedule run all five
+        # Verify both supported boundary versions independently.
         python: ["3.12", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -2,7 +2,7 @@
 import unittest
 import xml.etree.ElementTree as ET
 
-from dragowing.dragowing import bar_figure, figure_svg
+from dragowing import bar_figure, figure_svg
 
 
 class BarAffixTests(unittest.TestCase):

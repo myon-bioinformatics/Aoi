@@ -6,7 +6,7 @@ stdout だけに記録する。入力ファイルは変更しない。Linux/macO
 """
 from __future__ import annotations
 
-import argparse, hashlib, importlib.machinery, json, platform, statistics, subprocess, sys, time, types
+import argparse, hashlib, json, platform, statistics, subprocess, sys, time
 from pathlib import Path
 
 
@@ -17,12 +17,10 @@ def worker(args):
     tracemalloc.start()
     started = time.perf_counter()
     root = Path(__file__).resolve().parents[1]
-    pkg = types.ModuleType('dragowing')
-    pkg.__path__ = [str(root)]
-    pkg.__spec__ = importlib.machinery.ModuleSpec('dragowing', loader=None, is_package=True)
-    sys.modules['dragowing'] = pkg
-    from dragowing.overlap import default_conditions, load_overlap
-    from dragowing.dragowing import read_jsonl
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from draglib.overlap import default_conditions, load_overlap
+    from dragowing import read_jsonl
 
     rows = read_jsonl(args.results / 'season.jsonl')
     conds = default_conditions(read_jsonl(args.results / 'propositions.jsonl'), rows)

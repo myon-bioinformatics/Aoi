@@ -96,7 +96,7 @@ No circles are drawn. Counts are the integers in the region table. The `unit` in
 B is the display name of the set `upper_half == false`.
 
 
-The number of sets, including B, is 2–8 (`overlap.MAX_SETS`). All 2^n regions remain present in the grid, including zero-count regions.
+The number of sets, including B, is 2–8 (`draglib.overlap.MAX_SETS`). All 2^n regions remain present in the grid, including zero-count regions.
 
 **Grid** (`dragowing.py::grid_figure`, figure ID `overlap_grid`). Each region occupies one cell in a Karnaugh-style grid; there are no area-fitted circles or ellipses.
 
@@ -113,7 +113,7 @@ The number of sets, including B, is 2–8 (`overlap.MAX_SETS`). All 2^n regions 
 The Python API returns only Plotly JSON (`data` / `layout`), without Python plotly or NumPy. Pass it directly to `Plotly.newPlot(id, spec.data, spec.layout)`.
 
 ```python
-from dragowing.dragowing import figure_block, finalize_conditions, load_overlap, parse_cond, read_jsonl, standalone, venn_figures
+from dragowing import figure_block, finalize_conditions, load_overlap, parse_cond, read_jsonl, standalone, venn_figures
 
 rows = read_jsonl("season.jsonl")
 conds = finalize_conditions([parse_cond(t) for t in ("rd,>,0", "rank_ra,<=,2", "rank_rf,<=,3")], [], rows)  # + B = 4 sets

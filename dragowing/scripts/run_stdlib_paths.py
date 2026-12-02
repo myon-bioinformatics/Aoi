@@ -15,28 +15,12 @@ AOI_ROOT は Aoi の checkout（cycles/ があること）。rule_search（PythD
 """
 from __future__ import annotations
 
-import argparse, hashlib, importlib.machinery, importlib.util, json, os, sys, types
+import argparse, hashlib, importlib.util, json, os, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = "| a | b |\n|---|---|\n| 1 | 2 |\n\n```\ncode\n```\n\nText\n{: .provenance}\n"
 PAGES = ("README.md", "docs/figures.md")
-
-
-def _register_dragowing(root: Path) -> None:
-    """このディレクトリをパッケージ dragowing として登録する（conftest と同じ）。"""
-    existing = sys.modules.get("dragowing")
-    if existing is not None:
-        locations = getattr(existing, "__path__", None) or []
-        if any(Path(path).resolve() == root for path in locations):
-            return
-    pkg = types.ModuleType("dragowing")
-    pkg.__path__ = [str(root)]
-    pkg.__package__ = "dragowing"
-    spec = importlib.machinery.ModuleSpec("dragowing", loader=None, is_package=True)
-    spec.submodule_search_locations = pkg.__path__
-    pkg.__spec__ = spec
-    sys.modules["dragowing"] = pkg
 
 
 def _require_absent(names: tuple[str, ...]) -> None:
@@ -79,7 +63,7 @@ def _vendored(name: str) -> Path:
 
 def _preload_numpy_min():
     """rule_search の `import numpy` が最小版を見るように、先に載せる。"""
-    if "rule_search" in sys.modules or "dragowing.overlap" in sys.modules:
+    if "rule_search" in sys.modules or "draglib.overlap" in sys.modules:
         raise SystemExit("numpy_min を載せる前に overlap か rule_search が import されている")
     # This path is the stdlib substitute, not an opt-in native backend.
     # Called during single-threaded CLI startup, before overlap/rule_search.
@@ -122,10 +106,11 @@ def _results_dir() -> Path:
 
 def run(deps: str) -> dict:
     numpy = _prepare(deps)
-    _register_dragowing(ROOT)
-    from dragowing.dragowing import render_md
-    from dragowing.overlap import default_conditions, load_overlap
-    from dragowing.dragowing import read_jsonl
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from dragowing import render_md
+    from draglib.overlap import default_conditions, load_overlap
+    from dragowing import read_jsonl
 
     if "rule_search" in sys.modules:
         raise SystemExit("rule_search が overlap の読み込みで import されている")

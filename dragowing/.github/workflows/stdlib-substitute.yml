@@ -13,7 +13,7 @@ on:
       - scripts/run_stdlib_paths.py
       - tests/test_stdlib_paths.py
       - dragowing.py
-      - overlap.py
+      - "draglib/**"
       - pyproject.toml
       - uv.lock
       - .github/workflows/stdlib-substitute.yml

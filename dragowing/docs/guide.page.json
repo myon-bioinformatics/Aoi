@@ -67,7 +67,7 @@
                 {
                   "type": "card",
                   "title": "📈 レポートを作る",
-                  "text": "season.jsonl と propositions.jsonl のあるディレクトリから HTML（と SVG）を書き出します。",
+                  "text": "season.jsonl と propositions.jsonl のあるディレクトリから HTML（と SVG）を書き出します。 RESULTS_DIR は手元の結果フォルダに置き換えます。生成先のレポートを開き、図の対象が入力の記録と一致するかを確かめます。図が出たことだけで元の判定が正しいとは決まりません。",
                   "blocks": [
                     {
                       "type": "output",
@@ -107,6 +107,20 @@
                       "text": "uv run --only-group pages python scripts/build_heatmap_page.py > heatmap.html"
                     }
                   ]
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "title": "🧩 Markdownへのグラフ出力",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "bar / series / matrix / graph の既存構築関数を dragowing-figure JSONフェンスから使えます。2Dは既存SVG、3Dは明示したPlotlyホストへ。データや図の仕様をMarkdown側で再構築しません。"
+                },
+                {
+                  "type": "output",
+                  "text": "from dragowing import figure_markdown, figure_fence_html\nfrom markdown import markdown_to_html\nsource = figure_markdown(\"bar\", labels=[\"前\",\"後\"], values=[12.8,3.2], value_suffix=\" 秒\", orientation=\"h\")\nhtml = markdown_to_html(source, fence_renderers={\"dragowing-figure\": figure_fence_html})"
                 }
               ]
             }

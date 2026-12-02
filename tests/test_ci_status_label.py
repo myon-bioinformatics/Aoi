@@ -167,6 +167,7 @@ on:
     workflows:
       - 'Action uses'
       - 'c001 saved input verification'
+      - 'Canonical package integration'
       - 'CI'
       - 'DRAgoWing reports'
       - 'Lean verification'

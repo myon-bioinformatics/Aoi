@@ -85,8 +85,22 @@ python dragowing.py RESULTS --forms --id P1   # 🧾 four-forms 2×2 as text (do
 
 - `RESULTS` is a directory containing `season.jsonl` and `propositions.jsonl`. Without `--out`, HTML goes to a new temporary directory. Each written file is printed as a `file://` link with its size (📄), after a 📦 line naming the vendored `markdown.py`. `--id` narrows propositions, and `--column` chooses the numeric column for team × year (default `wins_vs_pythag`).
 - Repeat `--cond` to display 2–8 sets including class B. `--breakdown` selects the breakdown column (default `team`); repeat `--breakdown-keep` to keep values separate from “Other”. See [docs/figures.md](docs/figures.md).
-- The native overlap path (`overlap.py`) uses `propositions` and `rule_search` from [PythDRagoras](https://github.com/myon-bioinformatics/PythDRagoras), and the four-forms table uses `ask` (registration status) from [QueRyu](https://github.com/myon-bioinformatics/QueRyu). DRAgoWing does not look for them: the caller puts them on the import path, and in Aoi that is `aoi.py` (`python aoi.py dragowing/__main__.py RESULTS`, `import aoi`, or `eval "$(python aoi.py)"` for one shell). When one is missing, the error names `aoi.py`.
-- This directory is the contents of the `dragowing` package, so run `python -m dragowing` from a parent where the directory appears as `dragowing` (see the example under "Tests"), or run the file directly: `python aoi.py dragowing/__main__.py RESULTS` inside Aoi, or `eval "$(python /path/to/Aoi/aoi.py)"` and then `python /path/to/dragowing/__main__.py RESULTS` for a standalone checkout (`__main__.py` registers its directory as the `dragowing` package). `python aoi.py -m dragowing` is not the report: Aoi's import path includes this directory, so `dragowing` there is `dragowing.py`.
+- The native overlap path (`draglib/overlap.py`) uses `propositions` and `rule_search` from [PythDRagoras](https://github.com/myon-bioinformatics/PythDRagoras), and the four-forms table uses `queryulib.ask` (registration status) from [QueRyu](https://github.com/myon-bioinformatics/QueRyu). DRAgoWing does not look for them: the caller puts them on the import path, and in Aoi that is `aoi.py` (`python aoi.py dragowing/dragowing.py RESULTS`, `import aoi`, or `eval "$(python aoi.py)"` for one shell). When one is missing, the error names `aoi.py`.
+- Run `python -m dragowing` from the DRAgoWing checkout root, or `python aoi.py dragowing RESULTS` from Aoi. Use the checkout root as the import path, never a synthetic package.
+
+### 汎用の棒グラフ：数値ラベルの接頭・接尾
+
+```python
+from dragowing import bar_figure, figure_svg
+
+spec = bar_figure(["UTF-8", "o200k", "cl100k", "Qwen3"],
+                  [35, 40, 35, 42], value_suffix="/90")
+# 数値データは [35, 40, 35, 42] のまま。
+# 表示だけ 35/90, 40/90, 35/90, 42/90。
+svg = figure_svg(spec)
+```
+
+`value_prefix="¥"`、`value_suffix=" MiB"`、`value_format=",.2f"`、`orientation="h"` も指定できます。文字列は棒のラベルと Plotly の hover に使い、数値軸・元データは変換しません。既存の Plotly.js と固定済み plotly_min SVG が同じ trace.text を利用します。
 
 ## Making only the overlap computation lightweight
 
@@ -104,9 +118,9 @@ Markdown for HTML is still needed.
 | File | Contents |
 |---|---|
 | `dragowing.py` | 🐉 The single file (standard library only). 📈 `RESULTS` → `index.html` / `propositions.html` (and `svg/` with `--svg`), 🧾 `--forms` (four-forms 2×2 as text), 📊 `--ffss RECORDS`, 🔢 `PAGE.html` (element counts). Sections: records, Plotly.js CDN, four forms, overlap (stdlib path), figures (trajectory, team × year, FFSS, SVG via `plotly_min`), Venn grid, HTML (`markdown.py`), research report, CLI. Every function is callable by name (`main`, `load_overlap`, `heatmap_figure`, `render_report`, `write_ffss`, …) |
-| `overlap.py` | α: the native overlap path (NumPy, Polars and PythDRagoras's `rule_search`, the `dev` group). `dragowing.overlap.load_overlap` keeps `native` as its default and re-exports the condition helpers; Aoi's shrink research uses it as its entry (`dragowing/overlap.py:load_overlap`) |
-| `__main__.py` | `python -m dragowing` (the same `main` as `python dragowing.py`) |
-| `conftest.py`, `tests/` | pytest (`conftest.py` registers this directory as the `dragowing` package) |
+| `draglib/` | Sub-feature modules: `draglib/overlap.py` is α, the native overlap path (NumPy, Polars and PythDRagoras's `rule_search`, the `dev` group). `draglib.overlap.load_overlap` keeps `native` as its default and re-exports the condition helpers; Aoi's shrink research uses it as its entry (`dragowing/draglib/overlap.py:load_overlap`) |
+
+| `conftest.py`, `tests/` | pytest with the checkout root on the import path |
 | `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's `plotly_min` and shared contract checks, the Aoi shared tool `numpy_min.py`; locked in `vendor.lock.json` |
 | `scripts/`, `reports/`, `docs/` | Vendor-lock check, benchmarks and the stdlib-substitute experiment; Aoi-side report building; docs |
 
@@ -117,7 +131,7 @@ row index belongs to exactly one Boolean-signature region. Tests compare the
 real stdlib overlap output with an independent row-index partition; rendering
 and scientific interpretation remain separate checks.
 
-Cycle data (outputs in `cycles/`), [PythDRagoras](https://github.com/myon-bioinformatics/PythDRagoras) (`propositions` and `rule_search`), and [QueRyu](https://github.com/myon-bioinformatics/QueRyu) (`ask`) stay in Aoi. They are not copied; Aoi's main is checked out and passed in.
+Cycle data (outputs in `cycles/`), [PythDRagoras](https://github.com/myon-bioinformatics/PythDRagoras) (`propositions` and `rule_search`), and [QueRyu](https://github.com/myon-bioinformatics/QueRyu) (`queryulib.ask`) stay in Aoi. They are not copied; Aoi's main is checked out and passed in.
 
 ```bash
 git clone https://github.com/myon-bioinformatics/Aoi.git .test-deps/aoi
@@ -127,18 +141,18 @@ AOI_ROOT=$PWD/.test-deps/aoi uv run --locked pytest -q --junitxml=reports/junit.
 
 - DRAgoWing does not know Aoi's layout. It takes the results directory and (if needed) `--team-order` explicitly. Tests use `aoi_paths.py` from the Aoi at `AOI_ROOT` to locate data.
 - If `AOI_ROOT` does not point to Aoi (no `cycles/`), pytest stops first and prints the reason.
-- This directory is the contents of the `dragowing` package (no `__init__.py`; `overlap.py` imports `from .dragowing`). Tests use `from dragowing.dragowing import …` (and `dragowing.overlap` for the native path) and `python -m dragowing`. pytest's `pythonpath` is `["."]`, and the top-level `conftest.py` registers this directory as `sys.modules["dragowing"]` (with `__path__` set to this directory) only when `dragowing` cannot yet be imported from the same directory. In Aoi the parent is on pythonpath and the same directory is already `dragowing`, so this registration does nothing.
-- To run the CLI outside pytest, run Aoi's `aoi.py` first (it exports `AOI_ROOT` and the import paths for this shell only), then `__main__.py`. `__main__.py` registers its directory as the `dragowing` package whatever the checkout is named.
+- Tests import the single-file `dragowing` module and `draglib.overlap` directly from this checkout root. No dynamic package registration.
+- To run the CLI outside pytest, run Aoi's `aoi.py` first to configure the sibling paths and then run `python -m dragowing` from this checkout.
 
 ```bash
 eval "$(python .test-deps/aoi/aoi.py)"
-uv run --locked python __main__.py "$AOI_ROOT/cycles/c001-chunichi/outputs"
+uv run --locked python -m dragowing "$AOI_ROOT/cycles/c001-chunichi/outputs"
 ```
 
 - In addition, the tests use the following from the Aoi at `AOI_ROOT`:
   - Output in `cycles/` (`cycles/c001-chunichi/outputs`).
-  - `aoi.py`: `conftest.py` appends the import paths it gives (`aoi.environment()`, the same list as Aoi's pytest `pythonpath`) after this repository, so PythDRagoras's `propositions` / `rule_search` and QueRyu's `ask` import by name. DRAgoWing names neither directory.
-  - `tests/test_no_sibling_imports.py` checks that no other Aoi sibling subprojects or `scripts/` are used (imports of `propositions`, `rule_search` and `ask` in the tests are known exceptions).
+  - `aoi.py`: `conftest.py` appends the import paths it gives (`aoi.environment()`, the same list as Aoi's pytest `pythonpath`) after this repository, so PythDRagoras's `propositions` / `rule_search` and QueRyu's `queryulib.ask` import by name. DRAgoWing names neither directory.
+  - `tests/test_no_sibling_imports.py` checks that no other Aoi sibling subprojects or `scripts/` are used (imports of `propositions`, `rule_search` and `queryulib.ask` in the tests are known exceptions).
 - Test files are named by purpose (`tests/test_<topic>.py`, e.g. `test_figures.py`, `test_venn.py`, `test_forms.py` for those sections of `dragowing.py`; `test_dragowing.py` for the standalone file and FFSS), `tests/test_fleet.py` for the contracts shared across repositories (vendor lock, parent pins, benchmark guards, CI jobs) through `vendor/fleet_check.py`, and `tests/test_vendor_lock.py` for `scripts/check_vendor_lock.py`.
 - `reports/build_reports.py` is an Aoi-side tool (Aoi's DRAgoWing reports workflow checks out `myon-bioinformatics/markdown` and calls it). This repository's CI does not run that workflow.
 - 🖼️ The Python matrix installs no browser: SVG comes from `plotly_min`, and the tests check that the CI job has no Chrome / Chromium step.
@@ -153,7 +167,7 @@ This README starts from the same file as Aoi's `dragowing/README.md`. Links to d
 
 ### Syncing with Aoi
 
-This repository is a subtree of Aoi's `dragowing/`. No files are excluded, and the tree of Aoi's `dragowing/` is the same as this repository's tree. Inside Aoi, `dragowing/.github/` does not run (GitHub reads only the repository's top-level `.github/`), and `dragowing/conftest.py` checks `AOI_ROOT` in Aoi's pytest the same way and does no package registration.
+This repository is a subtree of Aoi's `dragowing/`. No files are excluded, and the tree of Aoi's `dragowing/` is the same as this repository's tree. Inside Aoi, `dragowing/.github/` does not run (GitHub reads only the repository's top-level `.github/`), and `dragowing/conftest.py` checks `AOI_ROOT` in Aoi's pytest the same way without package registration.
 
 - History was split out, preserving history, from `dragowing/` at Aoi `a8dc4997f43236b24a23df56e21f143fa0e233d8` (main) (main `c789da2e30b33144f3110506f90f91ea579b9a6b`; the tree at split time, `70424b5a2768f43633766435cc9552f77c1b2ba7`, is the same as Aoi's `dragowing/`).
 - This history is not connected to Aoi's history, so a join is added to Aoi once. A squash commit with this repository's main commit in `git-subtree-split:` (tree the same as this repository) becomes the second parent of a merge that does not change Aoi's tree. After the join, `git subtree` uses it as the starting point.
@@ -246,3 +260,62 @@ python -S dragowing.py --structure-graph model.json --embed > model.html
 from dragowing import graph_figure
 graph_figure(["A", "B", "C"], [("A", "B"), ("A", "C")], [3, 0, 0], dims=3)
 ```
+
+
+### 枢軸・枝分かれ配置（spine）
+
+```python
+from dragowing import graph_figure, figure_svg
+nodes = ["core", "render", "domain-a", "domain-b", "report"]
+edges = [("core", "domain-a"), ("core", "domain-b"), ("render", "report")]
+spec = graph_figure(nodes, edges, spine=["core", "render"],
+                    labels="spine", directed=True, dims=2)
+svg = figure_svg(spec)
+```
+
+`spine` は呼び出し側が指定する枢軸の順序です。枝は既存の辺を無向として
+見た最短距離で配置するだけで、責務や依存の向きを推論しません。
+同距離なら枢軸の指定順、未接続の節点は別の領域へ配置。元の有向辺・
+交差リンク・循環は維持し、軸をつなぐ架空の辺は追加しません。
+`dims=3` も同じ関係を立体表示できます。`labels="spine"` では密な枝の
+常時ラベルを省略し、HTMLのホバーではすべての節点名が読めます。
+`graph_spine_positions()` は座標だけが必要な場合の共通入口です。
+
+リポジトリ横断では親の [fleet records](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/fleet-records.md)
+が既存の関係・来歴・検証状態を所有します。既存の `fleet.jsonld` から必要な
+観測範囲を選び、その節点・辺を渡してください。RFPの枢軸は利用目的に応じて
+指定し、表示上の近さ・中心性を責務の証明と混同しません。ONTOが扱う
+グラフ構造・関係の意味は描画側で変更しません。
+
+### Rich Markdown: 既存の図を文書に渡す
+
+```python
+from dragowing import figure_markdown, figure_fence_html
+from markdown import markdown_to_html
+
+source = figure_markdown("bar", labels=["改善前", "改善後"],
+                         values=[12.8, 3.2], orientation="h",
+                         value_suffix=" 秒")
+html = markdown_to_html(source, fence_renderers={"dragowing-figure": figure_fence_html})
+```
+
+`dragowing-figure` は `{"kind": "...", "args": {...}}` のJSONフェンスです。
+対応する既存の構築関数は `bar_figure`、`series_figure`、`matrix_figure`、
+`graph_figure`。図の配置・数値・単位・欠損値の扱いは従来のAPIが正本です。
+静止2Dは既存の固定済みplotly_minによるSVGを画像として埋め込むため、
+ブラウザJavaScriptや別ファイルは不要。3Dは静止2Dに偽装せず、
+`figure_fence_spec(body)` の結果をホストが既存のPlotly表示関数に渡します。
+Markdownは描画関数を明示登録するだけで、DRAgoWingを自動importしません。
+このフェンスは生のPlotly JSONや任意の関数を実行する入口ではありません。
+
+## Responsibility-first placement
+
+`dragowing.py` owns generic renderable figure/HTML output and remains the
+copyable stdlib entry. `draglib/overlap.py` is intentionally a **permanent
+specialist** for opt-in native overlap using scientific dependencies; callers
+select it explicitly. Expanding the number of native consumers is not a reason
+to copy its implementation into the standalone renderer, and a long coherent
+renderer is not a reason to split it by line count. The `python -I -S` smoke
+test checks that importing the core does not eagerly activate `draglib`,
+NumPy or Polars. This follows the parent's
+[responsibility-first policy](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md#responsibility-first-module-placement-rfp).

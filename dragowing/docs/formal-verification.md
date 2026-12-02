@@ -61,7 +61,7 @@ specifications. The independent index oracle complements those tests because
 the two backends share `_patterns()` and `_overlap_result()`.
 
 The test file has a specific basename and supports both the standalone module
-and pytest's `dragowing` package. It does not require changes to Aoi's list of
+and pytest's canonical `dragowing` module. It does not require changes to Aoi's list of
 special-case test basenames or to pytest's import mode.
 
 ## Limits

@@ -19,7 +19,7 @@ from cli_args import run_cli  # noqa: E402
 
 
 # ==== suggest（旧 test_numpy_min_suggest.py）
-# 生成した shrink/numpy_min.py を、queryu/ask/suggest.py が使う範囲で本物の numpy と比べる。
+# 生成した shrink/numpy_min.py を、queryu/queryulib/suggest.py が使う範囲で本物の numpy と比べる。
 #
 # Acceptance v2 checks decomposition correctness, not backend-identical scores/rankings.
 # See docs/contracts/numpy-min-acceptance-v2.md. Historical corpus assertions remain in
@@ -365,8 +365,8 @@ def test_gram_preserves_strictly_positive_small_component(monkeypatch, shape, sm
 # scripts/shrink_module.py と、生成した shrink/numpy_min.py の同値性（本物の numpy と比べる）。
 
 
-ENTRY = "dragowing/overlap.py:load_overlap"
-ENTRIES = [ENTRY, "queryu/ask/suggest.py:suggest"]
+ENTRY = "dragowing/draglib/overlap.py:load_overlap"
+ENTRIES = [ENTRY, "queryu/queryulib/suggest.py:suggest"]
 
 
 def _min():
@@ -394,8 +394,8 @@ def test_generate_refuses_unknown_names():
 
 
 def test_analyze_reaches_suggest_index():
-    used, visited = sm.analyze("numpy", ["queryu/ask/suggest.py:suggest"])
-    assert "queryu/ask/suggest.py:Index" in visited
+    used, visited = sm.analyze("numpy", ["queryu/queryulib/suggest.py:suggest"])
+    assert "queryu/queryulib/suggest.py:Index" in visited
     assert {"linalg.svd", "linalg.norm", "argsort", "packbits", "nan_to_num", "divide", "int8", "float32"} <= set(used)
 
 

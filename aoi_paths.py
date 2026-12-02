@@ -7,39 +7,12 @@ ask with the resolved ``--results`` / ``--cycle-dir`` and the NPB team table.
 """
 from __future__ import annotations
 
-import importlib.machinery
 import os
 import re
 import sys
-import types
 from pathlib import Path
 
 DEFAULT_CYCLE = "c001-chunichi"
-
-
-def keep_dragowing_as_package() -> None:
-    """Keep ``import dragowing`` as the package under Aoi.
-
-    DRAgoWing is the single file ``dragowing/dragowing.py`` plus ``overlap.py`` (α).
-    pytest's pythonpath includes ``dragowing/``, so the default import would load that
-    file and hide ``dragowing.overlap`` and ``dragowing.dragowing``. A child test still
-    runs as ``python -m unittest`` with ``dragowing`` as the file, so the path entry stays.
-    Call this before any ``import dragowing`` (including pytest ``-p`` plugins).
-    """
-    root = Path(__file__).resolve().parent / "dragowing"
-    if not root.is_dir():
-        return
-    existing = sys.modules.get("dragowing")
-    if existing is not None and getattr(existing, "__path__", None):
-        return
-    pkg = types.ModuleType("dragowing")
-    pkg.__path__ = [str(root)]
-    pkg.__package__ = "dragowing"
-    spec = importlib.machinery.ModuleSpec("dragowing", loader=None, is_package=True)
-    spec.submodule_search_locations = pkg.__path__
-    pkg.__spec__ = spec
-    sys.modules["dragowing"] = pkg
-
 
 
 def infer_aoi_root(anchor: Path) -> Path:
@@ -139,11 +112,11 @@ def ask_main(argv: list[str], *, root: Path | None = None) -> int:
             print(str(error), file=sys.stderr)
             return 1
         results = None
-    for path in (root, root / "queryu" / "ask"):
+    for path in (root, root / "queryu"):
         if str(path) not in sys.path:
             sys.path.insert(0, str(path))
     import aoi_npb
-    import ask
+    from queryulib import ask
 
     ask.set_teams(aoi_npb.TEAMS)
     defaults = ["--cycle-dir", str(resolve_cycle_path(root, cycle))]

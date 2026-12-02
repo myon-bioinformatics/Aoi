@@ -6,8 +6,8 @@ import polars as pl
 import pytest
 
 import propositions
-from ask import registration_status
-from dragowing.dragowing import contingency, format_contingency_cell, logic_lines, render_forms_table, render_item, render_logic, forms_main as main
+from queryulib.ask import registration_status
+from dragowing import contingency, format_contingency_cell, logic_lines, render_forms_table, render_item, render_logic, forms_main as main
 
 LABELS = ("事後構成", "事前登録", "不明")
 
@@ -126,14 +126,14 @@ def test_real_proposition_table_agrees_with_its_forms():
 
 
 def test_forms_do_not_require_ask(monkeypatch):
-    import dragowing.dragowing as forms
-    monkeypatch.setitem(sys.modules, "ask", None)
+    import dragowing as forms
+    monkeypatch.setitem(sys.modules, "queryulib.ask", None)
     assert forms.registration_status({}) == "不明"
     assert forms.registration_status({"posthoc": True}) == "事後構成"
 
 
 def test_missing_native_sibling_names_aoi_py(monkeypatch):
-    import dragowing.dragowing as forms
+    import dragowing as forms
     monkeypatch.setitem(sys.modules, "rule_search", None)
     with pytest.raises(ModuleNotFoundError, match=r"aoi\.py") as caught:
         forms._sibling("rule_search", "PythDRagoras")
@@ -174,8 +174,8 @@ def test_four_forms_are_a_markdown_table_with_a_separator():
 
 def test_registration_labels_match_queryu():
     # Compare the standalone presentation contract with the authoritative producer.
-    from ask import registration_status as queryu_status
-    from dragowing.dragowing import registration_status
+    from queryulib.ask import registration_status as queryu_status
+    from dragowing import registration_status
     for item in ({}, {"posthoc": False}, {"posthoc": True, "preregistered": True},
                  {"preregistered": True}, {"preregistered_at": "2026-01-01"},
                  {"preregistration": "ref"}, {"posthoc": 1}, {"preregistered": 1}):

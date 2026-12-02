@@ -1,9 +1,9 @@
 {
   "entries": [
-    "dragowing/overlap.py:load_overlap",
+    "dragowing/draglib/overlap.py:load_overlap",
     "pythdragoras/core/propositions.py:_cond"
   ],
   "survey_prefix": "dragowing/",
-  "sys_path": ["", "pythdragoras", "pythdragoras/core"],
+  "sys_path": ["", "dragowing", "pythdragoras", "pythdragoras/core"],
   "workload": "shrink.polars_workload:run"
 }

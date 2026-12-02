@@ -16,7 +16,7 @@ import shrink_module as sm  # noqa: E402
 import shrink_polars as sp  # noqa: E402
 from cli_args import run_cli  # noqa: E402
 
-ENTRY = ["dragowing/overlap.py:load_overlap", "pythdragoras/core/propositions.py:_cond"]
+ENTRY = ["dragowing/draglib/overlap.py:load_overlap", "pythdragoras/core/propositions.py:_cond"]
 SEASON = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
 
 
@@ -32,7 +32,7 @@ def _write(path: Path, rows: list[dict]) -> None:
 
 
 def test_analyze_does_not_follow_imported_cond():
-    used, visited = sm.analyze("polars", ["dragowing/overlap.py:load_overlap"])
+    used, visited = sm.analyze("polars", ["dragowing/draglib/overlap.py:load_overlap"])
     assert "pythdragoras/core/propositions.py:_cond" not in visited
     assert "col" not in used
     assert {"read_ndjson", "DataFrame"} <= set(used)
@@ -118,7 +118,7 @@ def test_dragowing_single_file_does_not_import_polars():
     names = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
     names |= {node.module.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module and not node.level}
     assert not names & {"polars", "numpy"}
-    assert "import polars" in (ROOT / "dragowing" / "overlap.py").read_text(encoding="utf-8")
+    assert "import polars" in (ROOT / "dragowing" / "draglib" / "overlap.py").read_text(encoding="utf-8")
 
 
 def test_absent_discovers_only_the_c001_surface():
@@ -132,9 +132,9 @@ def test_absent_discovers_only_the_c001_surface():
         assert key in out.stdout
     assert "Expr.__and__" not in out.stdout
     assert "succeeded regions=8" in out.stdout
-    lines = (ROOT / "dragowing/overlap.py").read_text(encoding="utf-8").splitlines()
+    lines = (ROOT / "dragowing/draglib/overlap.py").read_text(encoding="utf-8").splitlines()
     read_line = next(i for i, line in enumerate(lines, 1) if "frame = pl.read_ndjson(path)" in line)
-    assert f"dragowing/overlap.py:{read_line}:load_overlap" in out.stdout
+    assert f"dragowing/draglib/overlap.py:{read_line}:load_overlap" in out.stdout
 
 
 def test_trace_names_methods_the_ast_misses():
@@ -250,9 +250,9 @@ def inject(name, filename):
     spec.loader.exec_module(module)
 inject("numpy", "shrink/numpy_min.py")
 inject("polars", "shrink/polars_min.py")
-sys.path[:0] = [str(ROOT), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
-from dragowing.overlap import default_conditions, load_overlap
-from dragowing.dragowing import read_jsonl
+sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
+from draglib.overlap import default_conditions, load_overlap
+from dragowing import read_jsonl
 season = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
 rows = read_jsonl(season)
 result = load_overlap(season, default_conditions(read_jsonl(ROOT / "cycles/c001-chunichi/outputs/propositions.jsonl"), rows))

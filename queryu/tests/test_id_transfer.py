@@ -17,6 +17,8 @@ from scripts import evaluate_id_transfer as evidence
 ROOT = Path(__file__).resolve().parents[1]
 AOI = ROOT / ".test-deps" / "aoi-retention"
 ONTO = ROOT / ".test-deps" / "onto-retention"
+NAGOYA = ROOT / ".test-deps" / "nagoyaction-retention"
+NAGOYA_SHA = "4c1c6cabb278e6bd69192090da8768130f987e30"
 RESULTS = Path(os.environ.get("AOI_ID_TRANSFER_RESULTS", "/__id_transfer_not_configured__"))
 
 
@@ -54,6 +56,9 @@ class FixedSourceRegression(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         evidence.verify_pins(AOI, ONTO)
+        got = subprocess.check_output(['git', '-C', str(NAGOYA), 'rev-parse', 'HEAD'], text=True).strip()
+        if got != NAGOYA_SHA:
+            raise AssertionError(f'NagoyAction checkout {got} != {NAGOYA_SHA}')
         cls.report = evidence.evaluate(AOI, ONTO, results=RESULTS, repeats=1)
 
     def test_full_original_fixture_is_not_reduced_to_e25(self):
@@ -167,7 +172,7 @@ class FixedSourceRegression(unittest.TestCase):
 
     def test_pinned_aoi_inbox_call_keeps_suggestions_out_of_answers(self):
         # Import the real NagoyAction consumer in a clean interpreter.
-        # Its from-ask/from-bank imports bind to current QueRyu modules.
+        # Its canonical package imports bind to current QueRyu modules; Aoi data remains pinned.
         docs, cases = evidence.read_inputs(RESULTS)
         selected = [
             next(c["q"] for c in cases if c["type"] == "explicit" and c["expect"] == "E25"),
@@ -178,11 +183,11 @@ class FixedSourceRegression(unittest.TestCase):
         script = """
 import json, sys
 from pathlib import Path
-aoi, queryu, results = map(Path, sys.argv[1:4])
-sys.path[:0] = [str(aoi / "nagoyaction/inbox"), str(queryu / "ask"), str(aoi)]
-from inbox import ask_question
+aoi, queryu, nagoya, results = map(Path, sys.argv[1:5])
+sys.path[:0] = [str(queryu), str(nagoya), str(aoi)]
+from nagoyalib.inbox import ask_question
 out = []
-for question in sys.argv[4:]:
+for question in sys.argv[5:]:
     response, rendered = ask_question(question, results, suggest_threshold=None)
     out.append({"query": response["query"], "answer": response["result"]["answer"],
                 "unread": response["unread"], "status": response["suggestion_status"],
@@ -191,7 +196,7 @@ print(json.dumps(out, ensure_ascii=False))
 """
         rows = json.loads(subprocess.check_output(
             [sys.executable, "-S", "-c", script,
-             str(AOI), str(ROOT), str(RESULTS), *selected],
+             str(AOI), str(ROOT), str(NAGOYA), str(RESULTS), *selected],
             text=True, timeout=40))
         self.assertEqual(len(rows), len(selected))
         self.assertEqual(rows[0]["query"]["target"], "E25")
@@ -319,11 +324,11 @@ print(json.dumps(out, ensure_ascii=False))
         script = """
 import json, sys
 from pathlib import Path
-aoi, queryu, onto, results = map(Path, sys.argv[1:5])
-sys.path[:0] = [str(aoi / "nagoyaction/inbox"), str(queryu / "ask"), str(aoi), str(onto)]
-import suggest
+aoi, queryu, nagoya, onto, results = map(Path, sys.argv[1:6])
+sys.path[:0] = [str(queryu), str(nagoya), str(aoi), str(onto)]
+from queryulib import suggest
 import knowledgegraph as kg
-from inbox import ask_question
+from nagoyalib.inbox import ask_question
 docs = suggest.load_docs(results)
 lexical_index = kg.vector_index(dict(docs), keep=suggest.LEXICAL_KEEP,
                                 sizes=suggest.LEXICAL_SIZES)
@@ -333,7 +338,7 @@ def lexical_shadow(*args, **kwargs):
     kwargs.pop("index", None)
     return original(*args, mode="lexical", index=lexical_index, **kwargs)
 out = []
-for question in sys.argv[5:]:
+for question in sys.argv[6:]:
     before, before_render = ask_question(question, results, suggest_threshold=None)
     suggest.similar_candidates = lexical_shadow
     try:
@@ -345,7 +350,7 @@ for question in sys.argv[5:]:
 print(json.dumps(out, ensure_ascii=False))
 """
         run = subprocess.check_output(
-            [sys.executable, "-S", "-c", script, str(AOI), str(ROOT),
+            [sys.executable, "-S", "-c", script, str(AOI), str(ROOT), str(NAGOYA),
              str(ONTO), str(RESULTS), *questions], text=True, timeout=90)
         rows = json.loads(run)
         self.assertEqual(len(rows), len(questions))
@@ -400,7 +405,7 @@ print(json.dumps(out, ensure_ascii=False))
         row = self.report["onto"][self.report["gate"]["candidate"]]
         case = next(c for c in row["cases"] if c["type"] == "paraphrase" and c["expect"] == "E25")
         output = subprocess.check_output(
-            [sys.executable, "-S", str(ROOT / "ask/suggest.py"), case["q"], "--mode", "lexical",
+            [sys.executable, "-S", str(ROOT / "queryulib/suggest.py"), case["q"], "--mode", "lexical",
              "--results", str(RESULTS), "--threshold", "1.1"],
             env={**os.environ, "PYTHONPATH": str(ONTO)}, text=True)
         candidates = json.loads(output)["candidates"]

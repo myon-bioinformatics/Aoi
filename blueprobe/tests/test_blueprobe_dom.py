@@ -1,6 +1,6 @@
 """🧩 DOM pattern table, selector grammar and document classification (docs/dom-patterns.md). No network.
 
-- patterns: the generic pattern registry, HtmlTree selectors and the explicit NPB presets (npb_patterns).
+- patterns: the generic pattern registry, HtmlTree selectors and the explicit NPB presets (probelib.npb_patterns).
 - classification: hand-written fixtures for structures the original presets did not cover.
 """
 
@@ -144,7 +144,7 @@ def test_detect_pattern_empty_or_no_match():
 
 
 def test_optional_npb_presets_preserved():
-    import npb_patterns
+    from probelib import npb_patterns
     assert set(npb_patterns.DOM_PATTERNS) == {"npb_calendar", "npb_linescore"}
     for pattern in npb_patterns.DOM_PATTERNS.values():
         source = HtmlSource(selector=pattern["selector"])
@@ -186,7 +186,7 @@ def test_isolated_stdlib_default_and_local_html(tmp_path, args):
 
 
 def test_research_lookup_does_not_mutate_generic_registry():
-    import npb_patterns
+    from probelib import npb_patterns
     before = blueprobe.list_patterns()
     assert npb_patterns.get_pattern("npb_linescore")["selector"] == "table.score_table, .linescore, #linescore"
     metadata = npb_patterns.get_pattern("npb_linescore")

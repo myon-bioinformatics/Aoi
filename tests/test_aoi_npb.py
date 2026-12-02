@@ -14,7 +14,7 @@ import aoi_npb
 import aoi_paths
 import pytest
 from annual_scope import primary_cache, PRIMARY_YEARS
-from npb_team_annual import pages
+from probelib.npb_team_annual import pages
 from queryu import Cache
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vendor"))
@@ -85,7 +85,7 @@ def test_npb_child_commands_receive_parent_defaults_and_keep_exit_status(monkeyp
 
     monkeypatch.setattr(aoi_npb.subprocess, "run", run)
     assert aoi_npb.main(["calendar", "--years", "2026", "--plan"]) == 7
-    assert calls[-1][0][2:] == ["--source", "npb_calendar", "--month-key",
+    assert calls[-1][0][2:] == ["queryu", "--source", "probelib.npb_calendar", "--month-key",
                                   aoi_npb.CALENDAR_MONTH_KEY, "--years", "2026", "--plan"]
     assert aoi_npb.main(["draw", "--results", "saved", "--out", "build"]) == 7
     argv, kwargs = calls[-1]
@@ -126,35 +126,26 @@ def test_aoi_entry_appends_only_the_siblings_a_child_needs(tmp_path):
     import shlex
     import aoi
     root = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
-    union = ("queryu", "queryu/core", "blueprobe/npb", "blueprobe", "pythdragoras", "pythdragoras/core", "sakanalytics/npb",
-             "sakanalytics", "queryu/ask")
+    union = ("queryu", "blueprobe", "pythdragoras", "pythdragoras/core", "sakanalytics/npb", "sakanalytics", "dragowing")
     assert aoi.SIBLINGS == {
-        "blueprobe": ("queryu", "queryu/core", "blueprobe/npb"),
-        "queryu": ("blueprobe", "blueprobe/npb"),
+        "blueprobe": ("queryu", "blueprobe"),
+        "queryu": ("blueprobe", "queryu"),
         "sakanalytics": ("pythdragoras", "pythdragoras/core", "sakanalytics/npb"),
         "pythdragoras": ("pythdragoras", "sakanalytics", "sakanalytics/npb"),
-        "dragowing": ("pythdragoras", "pythdragoras/core", "queryu/ask"),
-        "nagoyaction": (
-            "queryu",            # tests/test_annual_history_report.py: from queryu import Cache
-            "queryu/ask",        # inbox/inbox.py: ask, bank
-            "sakanalytics/npb",  # npb/annual_history_report.py: synthetic_league, annual_audit
-            "blueprobe",         # npb_team_annual: from blueprobe import HtmlTree
-            "blueprobe/npb",     # tests/test_annual_history_report.py: import npb_team_annual
-            ".",                 # npb/annual_history_report.py: annual_scope; inbox/inbox.py: aoi_npb
-        ),
+        "dragowing": ("dragowing", "pythdragoras", "pythdragoras/core", "queryu"),
+        "nagoyaction": ("nagoyaction", "queryu", "sakanalytics/npb", "blueprobe", "."),
     }
     assert tuple(dict.fromkeys(rel for name, rels in aoi.SIBLINGS.items() if name != "nagoyaction" for rel in rels)) == union
-    assert "dragowing" not in {rel for rels in aoi.SIBLINGS.values() for rel in rels}
     assert "." not in {rel for name, rels in aoi.SIBLINGS.items() if name != "nagoyaction" for rel in rels}
     nagoya = aoi.SIBLINGS["nagoyaction"]
     workflow = aoi.environment({"PYTHONPATH": "kept"}, child="nagoyaction")["PYTHONPATH"].split(os.pathsep)
     assert workflow == ["kept", *(str((root / rel).resolve()) for rel in nagoya)]
     env = aoi.environment({"PYTHONPATH": "kept"}, child="queryu")
-    assert env["PYTHONPATH"].split(os.pathsep) == ["kept", str((root / "blueprobe").resolve()), str((root / "blueprobe" / "npb").resolve())]
+    assert env["PYTHONPATH"].split(os.pathsep) == ["kept", str((root / "blueprobe").resolve()), str((root / "queryu").resolve())]
     bare = aoi.environment({"PYTHONPATH": "kept"})
     assert bare["PYTHONPATH"].split(os.pathsep) == ["kept", *(str((root / rel).resolve()) for rel in union)]
     assert str(root) not in bare["PYTHONPATH"].split(os.pathsep)
-    assert str((root / "dragowing").resolve()) not in bare["PYTHONPATH"].split(os.pathsep)
+    assert str((root / "dragowing").resolve()) in bare["PYTHONPATH"].split(os.pathsep)
     assert (env["AOI_ROOT"], env["AOI_RESEARCH_CYCLE"]) == (str(root), aoi_paths.DEFAULT_CYCLE)
     assert "Supported: Ubuntu/POSIX" in aoi.__doc__
     assert "Windows: not supported yet / untested" in aoi.__doc__
@@ -164,11 +155,11 @@ def test_aoi_entry_appends_only_the_siblings_a_child_needs(tmp_path):
         aoi.command(["no_such_child"])
     # 子プロセス: 別の作業フォルダから、PYTHONPATH なしで起動しても兄弟（blueprobe）を import できる
     clean = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "AOI_ROOT", "AOI_RESEARCH_CYCLE", "PYTHONSAFEPATH")}
-    run = run_cli(root / "aoi.py", "queryu", "--source", "npb_calendar", "--years", "2024",
+    run = run_cli(root / "aoi.py", "queryu", "--source", "probelib.npb_calendar", "--years", "2024",
                   "--cache", str(tmp_path / "cache"), "--offline", "--plan",
                   cwd=tmp_path, env=clean)
     assert run.returncode == 0, run.stderr
-    # 引数なし: このシェルだけに効く POSIX の export を出す（保存はしない）。Aoi の根と dragowing/ は入れない
+    # 引数なし: このシェルだけに効く POSIX の export を出す（保存はしない）。Aoi の根は入れない。DRAgoWing の checkout root は入れる
     shown_result = run_cli(root / "aoi.py", env=clean)
     assert shown_result.returncode == 0, shown_result.stderr
     shown = shown_result.stdout
@@ -176,35 +167,36 @@ def test_aoi_entry_appends_only_the_siblings_a_child_needs(tmp_path):
     exported = dict(item.split("=", 1) for item in (shlex.split(line)[1] for line in shown.splitlines()))
     exported_paths = [entry for entry in exported["PYTHONPATH"].split(os.pathsep) if entry]
     assert str(root) not in exported_paths
-    assert str((root / "dragowing").resolve()) not in exported_paths
+    assert str((root / "dragowing").resolve()) in exported_paths
     assert str((root / "blueprobe").resolve()) in exported_paths
     assert str((root / "pythdragoras").resolve()) in exported_paths
 
 
-def test_import_aoi_does_not_shadow_the_dragowing_package():
-    """Putting dragowing/ on sys.path makes dragowing.py win and hides dragowing.overlap (α)."""
+def test_import_aoi_uses_the_canonical_dragowing_module():
+    """The real module and native overlap share one identity; no synthetic package."""
     root = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
     code = (
         "import sys\n"
         "first = sys.path[0]\n"
-        "import aoi, dragowing.overlap\n"
+        "import aoi, dragowing; from draglib import overlap\n"
         "import dragowing\n"
         "assert sys.path[0] == first, sys.path[0]\n"
-        "assert getattr(dragowing, '__path__', None), getattr(dragowing, '__file__', None)\n"
-        f"assert {str(root / 'dragowing')!r} not in sys.path\n"
-        "print(dragowing.overlap.__file__)\n"
+        "assert not hasattr(dragowing, '__path__'); assert overlap._dragowing is dragowing\n"
+        f"assert {str(root / 'dragowing')!r} in sys.path\n"
+        "assert 'dragowing.dragowing' not in sys.modules\n"
+        "print(overlap.__file__)\n"
     )
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "AOI_ROOT", "PYTHONSAFEPATH")}
     run = subprocess.run([sys.executable, "-c", code], cwd=root, env=env, capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
-    assert run.stdout.strip() == str(root / "dragowing" / "overlap.py")
+    assert run.stdout.strip() == str(root / "dragowing" / "draglib" / "overlap.py")
 
 
 def test_dragowing_script_path_and_name_run_the_same_main(tmp_path):
-    """🐉 dragowing.py は 1 ファイルで、__main__.py も同じ main（レポート・--forms・--ffss・要素数）。"""
+    """🐉 dragowing.py は 1 ファイルで、-m も同じ main（レポート・--forms・--ffss・要素数）。"""
     root = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "AOI_ROOT", "AOI_RESEARCH_CYCLE", "PYTHONSAFEPATH")}
-    report = run_cli(root / "aoi.py", "dragowing/__main__.py", "--help", cwd=tmp_path, env=env)
+    report = run_cli(root / "aoi.py", "-m", "dragowing", "--help", cwd=tmp_path, env=env)
     assert report.returncode == 0, report.stderr
     assert "記録された結果を HTML" in report.stdout and "--ffss" in report.stdout
     counter = run_cli(root / "aoi.py", "dragowing", "--help", cwd=tmp_path, env=env)
@@ -230,11 +222,11 @@ def test_nagoyaction_report_and_inbox_import_through_aoi(tmp_path):
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "AOI_ROOT", "AOI_RESEARCH_CYCLE", "PYTHONSAFEPATH")}
     for flag in (None, "-I", "-S", "-E", "-P"):
         options = () if flag is None else (flag,)
-        report = run_cli(root / "aoi.py", "nagoyaction/npb/annual_history_report.py", "--help",
+        report = run_cli(root / "aoi.py", "-m", "nagoyalib.annual_history_report", "--help",
                          python_options=options, cwd=tmp_path, env=env)
         assert report.returncode == 0, (flag, report.stderr)
         assert "--observations" in report.stdout
-        inbox = run_cli(root / "aoi.py", "nagoyaction/inbox/inbox.py", "--help",
+        inbox = run_cli(root / "aoi.py", "-m", "nagoyalib.inbox", "--help",
                         python_options=options, cwd=tmp_path, env=env)
         assert inbox.returncode == 0, (flag, inbox.stderr)
         assert "intake" in inbox.stdout

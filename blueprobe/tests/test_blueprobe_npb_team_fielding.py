@@ -1,6 +1,6 @@
 """チーム守備成績のページ。表の形は WebFetch で確かめた見出しどおり（併殺が2列にまたがる）、数値は架空。"""
 
-from npb_team_fielding import check, pages, parse
+from probelib.npb_team_fielding import check, pages, parse
 
 URL = "https://npb.jp/bis/2018/stats/tmf_c.html"
 HEAD = ["チーム", "守 備 率", "試 合", "守備機会", "刺 殺", "補 殺", "失 策", ("併殺", 2), "捕 逸"]

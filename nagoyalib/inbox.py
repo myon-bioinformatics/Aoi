@@ -12,17 +12,14 @@ from dataclasses import asdict; from pathlib import Path
 # Dispatch before importing the question reader. The intake implementation and
 # its configuration remain independent of research enablement.
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "worker":
-    if __package__:
-        from .worker import main as worker_main
-    else:
-        from worker import main as worker_main
+    from nagoyalib.worker import main as worker_main
     raise SystemExit(worker_main(sys.argv[1:]))
 
 ROOT = Path(__file__).resolve().parents[2]
 # QueRyu の ask・bank と Aoi の aoi_npb は名前で import する。場所は Aoi の aoi.py が入れる
-# （python aoi.py nagoyaction run …、または python aoi.py nagoyaction/nagoyalib/inbox.py …）
+# （python aoi.py nagoyaction run …、または python aoi.py -m nagoyalib.inbox …）
 
-from ask import (
+from queryulib.ask import (
     ParsedInput,
     answer_results,
     parse_input,
@@ -31,22 +28,18 @@ from ask import (
     suggestion_for,
     validate_query,
 )
-from bank import cache_key, lookup, prepare
+from queryulib.bank import cache_key, lookup, prepare
 
-try:  # QueRyu の ask は球団表を持たない。Aoi の NPB 設定（aoi_npb.py）から入れる
-    from ask import set_teams
-except ImportError:  # 球団表を内蔵していた古い ask
-    set_teams = None
-if set_teams is not None:
-    from aoi_npb import TEAMS as _NPB_TEAMS
-    set_teams(_NPB_TEAMS)
+from queryulib.ask import set_teams
+from aoi_npb import TEAMS as _NPB_TEAMS
+
+set_teams(_NPB_TEAMS)
 
 
 def cycle_threshold(cycle, cycle_name):
     """ask.toml は main の cycles/<name>/ を先に、なければ結果の checkout の隣を読む。"""
-    if set_teams is None:
-        return resolve_threshold(ROOT, cycle / "outputs", cycle_name, None)
     return resolve_threshold(cycle / "outputs", None, ROOT / "cycles" / cycle_name)
+
 
 BRANCH_PREFIX = "aoi-research-state"
 SELF = "github-actions[bot]"
@@ -72,12 +65,12 @@ def atomic_json(path: Path, value):
 def snapshot(root: Path, cycle: Path) -> dict:
     """Fingerprint only code that exists on main and result files actually read."""
     files = [
-        root / "queryu/ask/ask.py",
-        root / "queryu/ask/bank.py",
+        root / "queryu/queryulib/ask.py",
+        root / "queryu/queryulib/bank.py",
+        root / "queryu/queryulib/suggest.py",
         root / "nagoyaction/nagoyalib/inbox.py",
     ]
-    if set_teams is not None:  # 球団表は Aoi の aoi_npb.py から読む
-        files.append(root / "aoi_npb.py")
+    files.append(root / "aoi_npb.py")
     results = [
         cycle / "outputs" / name
         for name in ("sets.jsonl", "propositions.jsonl")

@@ -17,7 +17,7 @@ uv sync --frozen
 export GITHUB_REPOSITORY=myon-bioinformatics/Aoi
 export AOI_RESEARCH_ACTOR=myon-bioinformatics
 export AOI_RESEARCH_ENABLED=1
-uv run --frozen --offline python nagoyaction/nagoyalib/inbox.py worker \
+uv run --frozen --offline python aoi.py -m nagoyalib.inbox worker \
   --cycle c001-chunichi --seed E1 --seconds 30 --max-steps 5
 ```
 

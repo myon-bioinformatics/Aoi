@@ -246,3 +246,16 @@ python -S dragowing.py --structure-graph model.json --embed > model.html
 from dragowing import graph_figure
 graph_figure(["A", "B", "C"], [("A", "B"), ("A", "C")], [3, 0, 0], dims=3)
 ```
+
+
+## Responsibility-first placement
+
+`dragowing.py` owns generic renderable figure/HTML output and remains the
+copyable stdlib entry. `draglib/overlap.py` is intentionally a **permanent
+specialist** for opt-in native overlap using scientific dependencies; callers
+select it explicitly. Expanding the number of native consumers is not a reason
+to copy its implementation into the standalone renderer, and a long coherent
+renderer is not a reason to split it by line count. The `python -I -S` smoke
+test checks that importing the core does not eagerly activate `draglib`,
+NumPy or Polars. This follows the parent's
+[responsibility-first policy](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md#responsibility-first-module-placement-rfp).

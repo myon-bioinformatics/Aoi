@@ -300,6 +300,18 @@ python queryu.py archive get data.tar genome.fasta --out genome.fasta --max-byte
   `verify` accepts the same filters as query. The exit code is 0 if everything matches, 1 if there is even one mismatch,
   and 3 if there are no targets (with a note on stderr so a mistaken filter is noticed).
 
+## 圧縮・可逆変換の使い分け
+
+- [QueRyu](https://github.com/myon-bioinformatics/QueRyu): 取得・標準tar・一時DEFLATE圧縮・SHA-256検証
+- [CaChereCyCle (CCCC)](https://github.com/myon-bioinformatics/CaChereCyCle): spell/unspellによる可逆文字符号化・公開資産ストア
+- [TalkCompress](https://github.com/myon-bioinformatics/TalkCompress): 共有文法・変換手順・文字数/UTF-8/実トークン費用の比較
+- [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites): DNA/RNA/タンパク質の配列ビット詰め SQS1
+
+- 通常tarは圧縮形式ではない。archive.pack/list/get は標準tarの作成・一覧・個別抽出。来歴付き queryu-bundle/1 は share export/import。
+- 一時的な計算データは temporary_compressed() で逐次DEFLATE。圧縮側・復元側とも既定8 MiBでRAMからファイルへ退避し、例外時も自動破棄。spool_limit=0 は初めからディスク、max_bytes は原本上限。
+- restore() はSHA-256・長さ・zlib終端・余剰データを検査してから読み出し可能にする。size/sha256/compressed_size/restore/spell の初回アクセスで書き込みを終了する。
+- CCCC spell は圧縮済みバイトを文字列へ変換する。現行CCCC APIは圧縮済みバイトと文字列を全量保持するため、巨大な呪文まで一定メモリではない。永続キャッシュ import_bundle() も全量保持が残る。同一tarバイトなら同じSHAだが created_at の異なるtarは別物。
+
 ## Ephemeral compressed cache (Python API)
 
 Use `temporary_compressed()` when data is produced or acquired during a calculation and does not need a persistent cache receipt. Write bytes as they arrive, or use `shutil.copyfileobj()` with a bounded buffer. No cache directory or manifest is created. Small compressed streams remain in RAM; the default 8 MiB spool threshold spills larger streams to a temporary file. Set `spool_limit=0` for disk-backed storage from the start; `max_bytes` optionally caps the original uncompressed size. Both the compressed store and the verified restore close automatically even on exceptions.

@@ -1,7 +1,42 @@
 [
-  {"source": "queryu.py", "cli": [[], ["share"], ["emoji"], ["post"]], "namespaces": true},
-  {"source": "queryulib/ask.py", "cli": [[]]},
-  {"source": "queryulib/suggest.py", "cli": [[]]},
-  {"source": "queryulib/bank.py"},
-  {"source": "queryu.py"}
+  {
+    "source": "queryu.py",
+    "cli": [
+      [],
+      [
+        "share"
+      ],
+      [
+        "emoji"
+      ],
+      [
+        "post"
+      ],
+      [
+        "archive"
+      ],
+      [
+        "blob"
+      ]
+    ],
+    "namespaces": true
+  },
+  {
+    "source": "queryulib/ask.py",
+    "cli": [
+      []
+    ]
+  },
+  {
+    "source": "queryulib/suggest.py",
+    "cli": [
+      []
+    ]
+  },
+  {
+    "source": "queryulib/bank.py"
+  },
+  {
+    "source": "queryu.py"
+  }
 ]

@@ -6,7 +6,7 @@ import pytest
 
 import queryu
 from queryu import emoji as emoji_data
-from queryulib.cache_core import Cache
+from queryu import _Cache as Cache
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP, HOUSE, WOMAN_TECH, THUMBS = "\U0001F5FA\ufe0f", "\U0001F3E0", "\U0001F469\u200d\U0001F4BB", "\U0001F44D"

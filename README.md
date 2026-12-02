@@ -87,7 +87,7 @@ This repository was split out from the [Aoi](https://github.com/myon-bioinformat
 
 ### Single-file entry (experimental)
 
-`python scripts/build_single_file.py dist-single/queryu.py` generates a `queryu.py` containing the canonical `queryulib/cache_core.py` classes. The generated file supports `--help` and the offline cache API without a checkout. To execute dataset commands, place `blueprobe.py` and the required source module alongside it; for example, `npb_calendar.py` (BlueProbe's `npb/`) is needed for `--source npb_calendar`. `share`, `emoji` and `post` are already inside it. The default freeze-list path is beside the generated file. Building the entry does not install a uv tool or include source modules. Regenerate it when either input changes.
+`queryu.py` is itself the complete stdlib-only cache and tar CLI; `python scripts/build_single_file.py dist-single/queryu.py` only copies these exact source bytes. The generated file supports `--help` and the offline cache API without a checkout. To execute dataset commands, place `blueprobe.py` and the required source module alongside it; for example, `npb_calendar.py` (BlueProbe's `npb/`) is needed for `--source npb_calendar`. `share`, `emoji` and `post` are already inside it. The default freeze-list path is beside the generated file. Building the entry does not install a uv tool or include source modules. Regenerate it when either input changes.
 
 ```bash
 python scripts/build_single_file.py dist-single/queryu.py
@@ -131,7 +131,7 @@ mkfifo q && python queryulib/ask.py --results out --format json < q &   # then: 
 | File | Contents |
 |---|---|
 | `queryu.py` | The main entry point (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 📦 `archive` · 📦 `blob` · 😀 `emoji` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python) |
-| `queryulib/` | Sub-feature modules: `cache_core.py` (stdlib-only offline cache/snapshot API, "Stdlib cache distribution" below), `tar_archive.py` (plain tar streaming), `graph_query.py` (Cypher / SPARQL), `ask.py` (queries), `suggest.py` (proposition ID candidates for confirmation), `bank.py` (list of registered questions) |
+| `queryulib/` | Sub-feature modules: `graph_query.py` (Cypher / SPARQL), `ask.py` (queries), `suggest.py` (proposition ID candidates for confirmation), `bank.py` (list of registered questions) |
 | `frozen_seasons.json` | Manual freeze list of seasons that are not rechecked |
 | `docs/ask.md` | Query spec |
 | `tests/` | pytest, one file per purpose: `test_queryu.py` (📥 fetch, `--plan`, freeze, single file) · `test_queryu_cache.py` (🗃️ cache, `share`, urllib) · `test_queryu_ask.py` (`queryulib/ask.py`, `suggest.py`) · `test_queryu_emoji.py` (😀) · `test_queryu_post.py` (🧹) · `test_queryu_numpy_min.py` (vendored numpy_min vs NumPy) · `test_fleet.py` (🌐 shared checks through `vendor/fleet_check.py`: 🔒 lock, 📌 parent pins, ⏱️ benchmark guard, 🧾 CI receipts) · layout guards |
@@ -225,21 +225,13 @@ execution attestation.
 
 ## Stdlib cache distribution
 
-`queryulib/cache_core.py` is the minimal offline API (`Cache`, `CacheIntegrityError`). It
-verifies the original body bytes and exports `html-snapshot/1`, without BlueProbe,
-NumPy, HTTP clients, Aoi files or an implicit source checkout. Unknown code
-provenance remains `None`; callers may pass `source_version` explicitly. The full
-`queryu.Cache` subclasses this core and retains its existing Git/timestamp hooks.
+`queryu.py` is the single source of truth for `Cache`, `CacheIntegrityError`, SHA-256-verified gzip bodies, `html-snapshot/1`, and streaming plain tar archives. Run or copy the **same `queryu.py` source file** without a generated wrapper or separate `queryu.py`/`queryulib/tar_archive.py`. The standalone cache uses only the standard library; no BlueProbe, NumPy, HTTP client or Aoi checkout is imported to read a snapshot.
 
-`queryulib/cache_core.py` is one self-contained file: copy it alone to use the min API
-(Aoi does so; nothing is bundled). The min API is the cache/snapshot subset, not the
-full planner or question index. Acquisition uses the existing synchronous urllib
-client; no asynchronous support is claimed by the min API. Whole-tree subtree synchronization remains the
-Aoi/QueRyu development relationship. MIT notices are kept in `LICENSE`.
+`Cache` retains its existing optional git-version capture and timestamps. The internal `_Cache` variant retains `source_version=None` when provenance is unknown; no made-up version is inserted. The source tree continues to be imported into Aoi with non-squash subtree history. CaChereCyCle's independently pinned `cacherecycle.py` owns spell/unspell and its store; it is not a replacement for acquisition receipts or verified saved HTML.
 
 ## Querying, handing over, and concurrently fetching the cache (`queryu.py share`)
 
-A stdlib-only module on top of `queryulib.cache_core.Cache`. It hands fetched bodies, without refetching, to
+A stdlib-only module on top of `queryu.Cache`. It hands fetched bodies, without refetching, to
 the extraction side (BlueProbe, etc.), other checkouts, or other people.
 
 - `query(cache, key=, url=, group=, status=, since=, until=, history=)`:

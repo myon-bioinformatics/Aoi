@@ -3,5 +3,5 @@
   {"source": "queryulib/ask.py", "cli": [[]]},
   {"source": "queryulib/suggest.py", "cli": [[]]},
   {"source": "queryulib/bank.py"},
-  {"source": "queryulib/cache_core.py"}
+  {"source": "queryu.py"}
 ]

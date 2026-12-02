@@ -264,7 +264,7 @@ def test_vendor_dispatch_verifies_lock_without_recording():
     at = chr(64)
     assert f"actions/checkout{at}3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in job
     assert "actions/setup-python" not in job
-    assert f"astral-sh/setup-uv{at}1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0" in job
+    assert f"astral-sh/setup-uv{at}2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1" in job
     assert 'python-version: "3.15"' in job
     assert "activate-environment: true" in job
     assert "git ls-remote" in job
@@ -432,7 +432,7 @@ def test_holdout_job_provisions_node_before_parity_tests():
     workflow = (Path(__file__).resolve().parents[1] /
                 '.github/workflows/littlebit-holdout-drift.yml').read_text()
     job = workflow.split('\n  provenance:\n', 1)[1]
-    setup = job.index('uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1')
+    setup = job.index('uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce')
     version = job.index("node-version: '26'", setup)
     guard = job.index('run: node -e "if (+process.versions.node.split(\'.\')[0] < 26) process.exit(1)"', version)
     suite = job.index('uv run --locked --python 3.14.8 pytest')

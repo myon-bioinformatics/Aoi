@@ -6,7 +6,7 @@
 
 同じファイルの道具（標準ライブラリのみ。Python からは queryu.<tool>.…(…)）:
   📥 python queryu.py --source NAME --years Y [--cache DIR] …     取得と観測データセット
-  🗃️ python queryu.py share --cache DIR query|export|verify|import  キャッシュの検索・共有・照合
+  🗃️ python queryu.py share --cache DIR query|export|verify|import  キャッシュの検索・共有・照合（--spell でじゅもんにも）
   😀 python queryu.py emoji --lookup TEXT [--names FILE] …          絵文字の名前（npm の Unicode データ）
   🧹 python queryu.py post -i EXTRACTED.json [--sort …] [--filter …]  抽出結果の並べ替え・絞り込み
 キャッシュの最小 API（Cache・CacheIntegrityError）は core/cache_core.py（Aoi の配布物と BlueProbe も使う）。
@@ -21,7 +21,7 @@
 
 from __future__ import annotations
 
-import argparse, asyncio, base64, datetime as dt, email.message, fnmatch, gzip, hashlib, io, json, math, re, subprocess, sys, tarfile, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import argparse, asyncio, base64, datetime as dt, email.message, fnmatch, gzip, hashlib, importlib.util, io, json, math, re, subprocess, sys, tarfile, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request, zlib
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from types import SimpleNamespace
@@ -114,26 +114,35 @@ class Response:
 
 
 class UrllibClient:
-    """標準ライブラリ（urllib）だけの GET。304・404・5xx も例外にせず ``Response`` で返す。"""
+    """Standard library HTTP GET; optionally limit reading of binary bodies."""
 
     def __init__(self, headers=None, timeout: float = 30, opener=None):
         self.headers, self.timeout = dict(headers or {}), timeout
-        # build_opener() は ProxyHandler（環境変数のプロキシ）と HTTPRedirectHandler を含む
+        # Keep standard environment proxies and redirect handling (legacy contract).
         self.opener = opener or urllib.request.build_opener()
 
-    def get(self, url: str, headers=None) -> Response:
+    def get(self, url: str, headers=None, *, max_bytes: int | None = None) -> Response:
+        if max_bytes is not None and (type(max_bytes) is not int or max_bytes < 1):
+            raise ValueError("max_bytes must be a positive integer")
         request = urllib.request.Request(url, headers={**self.headers, **dict(headers or {})}, method="GET")
+
+        def read_body(handle):
+            raw = handle.read(max_bytes + 1) if max_bytes is not None else handle.read()
+            if max_bytes is not None and len(raw) > max_bytes:
+                raise ValueError(f"HTTP body exceeds max_bytes={max_bytes}")
+            return raw
+
         try:
-            with self.opener.open(request, timeout=self.timeout) as r:
-                return Response(r.status, r.read(), r.headers, url=r.geturl())
+            with self.opener.open(request, timeout=self.timeout) as response:
+                return Response(response.status, read_body(response), response.headers, url=response.geturl())
         except urllib.error.HTTPError as error:
             with error:
-                body = error.read() if error.fp is not None else b""
+                body = read_body(error) if error.fp is not None else b""
             return Response(error.code, body, error.headers, url=url)
 
 
 class HandlerClient:
-    """ネットワークに出ない client。``handler(Request) -> Response`` で応答を作る（テスト・再生用）。"""
+    """Offline test transport; handler(Request) -> Response."""
 
     def __init__(self, handler):
         self.handler = handler
@@ -144,7 +153,7 @@ class HandlerClient:
 
 class PoliteFetcher:
     def __init__(self, cache: Cache | None, wait: float = 3.0, *, offline: bool = False, client=None):
-        """cache が None なら、取ったページはその実行の中だけで使い、どこにも書かない。"""
+        """Cache may be omitted for one-shot HTML/binary fetch (not offline)."""
         if cache is None and offline:
             raise ValueError("オフラインで読むにはキャッシュが要る")
         self.cache, self.wait, self.offline = cache, wait_seconds(wait), offline
@@ -155,17 +164,55 @@ class PoliteFetcher:
     @property
     def client(self):
         if self._client is None:
-            # オフライン実行では作らない。urllib の既定の opener は環境変数のプロキシ設定とリダイレクトに従う
             self._client = UrllibClient(headers={"User-Agent": UA}, timeout=30)
         return self._client
 
     def get(self, key: str, url: str, group: str, *, live: bool = False) -> str:
+        """Legacy HTML API: always return UTF-8 text, preserving existing storage."""
+        return self._get(key, url, group, live=live, binary=False).decode("utf-8")
+
+    def get_bytes(self, key: str, url: str, group: str, *, live: bool = False,
+                  max_bytes: int = 8 * 1024 * 1024, media_type: str | None = None) -> bytes:
+        """Fetch/cache original bytes, with explicit size and provenance bounds.
+
+        Generic acquisition/storage belongs here. CCCC is an optional separate
+        publication store, not the transport or a dependency.
+        """
+        if type(max_bytes) is not int or not 1 <= max_bytes <= 64 * 1024 * 1024:
+            raise ValueError("max_bytes must be in [1,67108864]")
+        if media_type is not None and (not isinstance(media_type, str) or
+                re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", media_type) is None):
+            raise ValueError("media_type must be an unparameterized MIME type")
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+            raise ValueError("get_bytes requires a concrete HTTPS source URL without credentials or fragment")
+        return self._get(key, url, group, live=live, binary=True,
+                         max_bytes=max_bytes, media_type=media_type)
+
+    def _get(self, key, url, group, *, live=False, binary=False,
+             max_bytes=None, media_type=None):
         cached = self._latest.get(key)
+        if cached and binary:
+            if cached.get("url") != url or cached.get("group") != group:
+                raise CacheIntegrityError("binary cache key conflicts with source URL or group")
+            if cached.get("format") != "binary":
+                raise CacheIntegrityError("binary key resolves to an HTML page cache entry")
+            if media_type is not None and cached.get("media_type") != media_type:
+                raise CacheIntegrityError("binary cache MIME disagrees with requested MIME")
+        if cached and not binary and cached.get("format") == "binary":
+            raise CacheIntegrityError("binary cache entry cannot be decoded through the HTML API")
+
+        def saved():
+            raw = self.cache.body_bytes(cached)
+            if binary and len(raw) > max_bytes:
+                raise ValueError(f"cached binary body exceeds max_bytes={max_bytes}")
+            return raw
+
         if cached and not live:
-            return self.cache.body(cached)
+            return saved()
         if self.offline:
             if cached:
-                return self.cache.body(cached)
+                return saved()
             raise OfflineMiss(f"{key} はキャッシュにない（オフライン）")
 
         headers = {}
@@ -176,18 +223,41 @@ class PoliteFetcher:
         if self.requests:
             time.sleep(self.wait)
         self.requests += 1
-        r = self.client.get(url, headers=headers)
-
-        if r.status_code == 304 and cached:
-            self.cache.record({"key": key, "url": url, "group": group, "status": 304,
-                               "fetched_at": now(), "code_version": code_version()})
-            return self.cache.body(cached)
-        if r.status_code not in (200, 404):
-            r.raise_for_status()
-        content = r.content if r.status_code == 200 else b""  # 存在しないページも「空」として覚える
+        client = self.client
+        # Real urllib transport limits reads before materializing the HTTP body;
+        # test transports retain their existing two-argument protocol.
+        if binary and isinstance(client, UrllibClient):
+            response = client.get(url, headers=headers, max_bytes=max_bytes)
+        else:
+            response = client.get(url, headers=headers)
+        if response.status_code == 304:
+            if not cached:
+                raise ValueError("304 without an existing cached resource")
+            if self.cache is not None:
+                receipt = {"key": key, "url": url, "group": group, "status": 304,
+                           "fetched_at": now(), "code_version": code_version()}
+                if binary:
+                    receipt["format"] = "binary"
+                self.cache.record(receipt)
+            return saved()
+        if binary and response.status_code != 200:
+            response.raise_for_status()
+            raise ValueError("unexpected binary HTTP status")
+        if response.status_code not in (200, 404):
+            response.raise_for_status()
+        raw = response.content if response.status_code == 200 else b""
+        if binary and len(raw) > max_bytes:
+            raise ValueError(f"HTTP body exceeds max_bytes={max_bytes}")
         if self.cache is not None:
-            self._latest[key] = self.cache.put(key, url, group, r.status_code, content, r.headers)
-        return content.decode("utf-8")
+            if binary:
+                inferred = (response.headers.get("content-type") or "").split(";", 1)[0].strip()
+                selected_mime = media_type or (inferred if re.fullmatch(
+                    r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", inferred) else "application/octet-stream")
+                self._latest[key] = self.cache.put_bytes(key, url, group, 200, raw,
+                                                          response.headers, media_type=selected_mime)
+            else:
+                self._latest[key] = self.cache.put(key, url, group, response.status_code, raw, response.headers)
+        return raw
 
 
 def build(source, page_list, fetcher: PoliteFetcher, live_groups=()) -> dict:
@@ -367,7 +437,9 @@ def format_plan(plan: dict) -> str:
 # - ``export_bundle`` / ``import_bundle``: hand verified bodies and their manifest
 #   rows to another checkout or person as one ``.tar`` (``queryu-bundle/1``), so
 #   they extract without fetching again. Import re-verifies every body and never
-#   overwrites an existing blob or row.
+#   overwrites an existing blob or row. 📜 ``spell=64|128|4096`` writes or reads the
+#   same tar, deflated, as text (ふっかつのじゅもん, CaChereCyCle's spell, vendored):
+#   to paste it where only text goes. The bundle's SHA-256 is the tar's either way.
 # - ``iter_snapshots`` / ``aiter_snapshots``: supply ``html-snapshot/1`` records to an
 #   extractor (BlueProbe) synchronously or from asyncio, in query order.
 # - ``fetch_many``: polite acquisition across several hosts at once: one request at
@@ -431,11 +503,24 @@ def _share_query(cache: _Cache, *, key: str | None = None, url: str | None = Non
     return [row for _, row in sorted(latest.values(), key=lambda item: item[0])]
 
 
-def export_bundle(cache: _Cache, entries: list[dict], path: Path) -> dict:
+def _spell():
+    """📜 CaChereCyCle's spell / unspell (vendor/cacherecycle.py, locked in vendor.lock.json), read only when asked."""
+    name = "queryu_cacherecycle"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().with_name("vendor") / "cacherecycle.py")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[name]
+
+
+def export_bundle(cache: _Cache, entries: list[dict], path: Path, *, spell: int | None = None) -> dict:
     """Write verified bodies and their rows to a new ``.tar`` (never overwrites ``path``).
 
     Each body is checked against its row before it is packed; a corrupt cache
-    fails here rather than being handed on.
+    fails here rather than being handed on. 📜 ``spell`` (64, 128 or 4096): the
+    same tar, deflated (its padding and headers shrink to a tenth or less), as a
+    spell (text, lines of 5 7 5) instead; ``sha256`` stays the tar's.
     """
     path = Path(path)
     if path.exists() or path.is_symlink():
@@ -449,27 +534,42 @@ def export_bundle(cache: _Cache, entries: list[dict], path: Path) -> dict:
     header = json.dumps({"schema": BUNDLE_SCHEMA, "entries": len(rows), "blobs": len(files),
                          "created_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
                          "source_version": cache.source_version}, ensure_ascii=False).encode("utf-8")
-    temporary = path.with_name(path.name + ".partial")
-    with tarfile.open(temporary, "x") as archive:
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w") as archive:
         for name, data in (("bundle.json", header), ("manifest.jsonl", manifest),
                            *sorted((f"blobs/{Path(f).name}", c) for f, c in files.items())):
             info = tarfile.TarInfo(name)
             info.size, info.mtime, info.mode = len(data), 0, 0o644
             archive.addfile(info, io.BytesIO(data))
+    tar = packed.getvalue()
+    body = tar if spell is None else (_spell().spell(zlib.compress(tar, 9), spell) + "\n").encode("utf-8")
+    temporary = path.with_name(path.name + ".partial")
+    with open(temporary, "xb") as stream:
+        stream.write(body)
     temporary.rename(path)
-    return {"schema": BUNDLE_SCHEMA, "path": str(path), "entries": len(rows), "blobs": len(files),
-            "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+    out = {"schema": BUNDLE_SCHEMA, "path": str(path), "entries": len(rows), "blobs": len(files),
+           "sha256": hashlib.sha256(tar).hexdigest()}
+    return out if spell is None else out | {"spell": spell, "characters": sum(not c.isspace() for c in body.decode("utf-8"))}
 
 
-def import_bundle(cache: _Cache, path: Path) -> dict:
+def import_bundle(cache: _Cache, path: Path, *, spell: int | None = None) -> dict:
     """Add a bundle's bodies and rows to ``cache``; returns added / already_present counts.
 
     Every body is re-verified against its row (sha256 and length) before
     anything is written. Blobs are published without overwriting; a row whose
     key, sha256 and fetched_at are already present is skipped. Imported rows get
     ``imported_from`` (the bundle's SHA-256) and keep their original provenance.
+    📜 ``spell`` (64, 128 or 4096): ``path`` holds the bundle as a spell.
     """
     raw = Path(path).read_bytes()
+    if spell is not None:
+        try:
+            inflate = zlib.decompressobj()
+            raw = inflate.decompress(_spell().unspell(raw.decode("utf-8"), spell), 1 << 30)
+            if not inflate.eof or inflate.unconsumed_tail or inflate.unused_data:
+                raise ValueError("truncated, over 1 GiB or with trailing data")
+        except (UnicodeDecodeError, ValueError, zlib.error) as exc:
+            raise CacheIntegrityError(f"not a bundle's spell of {spell}: {exc}") from exc
     digest = hashlib.sha256(raw).hexdigest()
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
         members = {m.name: m for m in archive.getmembers()}
@@ -636,11 +736,15 @@ def _share_main(argv=None) -> int:
         command.add_argument("--history", action="store_true", help="🕰️ every row, not only the latest per key")
         if name == "export":
             command.add_argument("--out", required=True, type=Path, help="📦 bundle file to write")
-    sub.add_parser("import", help="📥 add one bundle to the cache").add_argument("bundle", type=Path, help="📦 bundle from export")
+            command.add_argument("--spell", type=int, choices=(64, 128, 4096),
+                                 help="📜 write it as a spell (text: 64 hiragana · 128 kana · 4096 kanji)")
+    command = sub.add_parser("import", help="📥 add one bundle to the cache")
+    command.add_argument("bundle", type=Path, help="📦 bundle from export")
+    command.add_argument("--spell", type=int, choices=(64, 128, 4096), help="📜 the bundle is a spell of these characters")
     args = parser.parse_args(argv)
     cache = _Cache(args.cache)
     if args.command == "import":
-        print(json.dumps(import_bundle(cache, args.bundle), ensure_ascii=False))
+        print(json.dumps(import_bundle(cache, args.bundle, spell=args.spell), ensure_ascii=False))
         return 0
     # query is an inspection path: it also lists rows without a body (304, 5xx, errors);
     # export packs bodies, so it keeps the 200/404 rows only;
@@ -662,7 +766,7 @@ def _share_main(argv=None) -> int:
                   file=sys.stderr)
             return 3
         return 1 if result["corrupted"] > 0 else 0
-    print(json.dumps(export_bundle(cache, rows, args.out), ensure_ascii=False))
+    print(json.dumps(export_bundle(cache, rows, args.out, spell=args.spell), ensure_ascii=False))
     return 0
 
 
@@ -1172,19 +1276,60 @@ def _post_main(argv=None) -> int:
     return 0
 
 
+def _blob_main(argv=None):
+    """Small CLI around PoliteFetcher.get_bytes; no MIME guessing as HTML."""
+    ap = argparse.ArgumentParser(prog="queryu blob",
+                                 description="Fetch/cache original HTTPS bytes and export verified content")
+    ap.add_argument("url", help="explicit HTTPS source (PDB/mmCIF or any other binary/text resource)")
+    ap.add_argument("--key", required=True, help="stable cache key for this source")
+    ap.add_argument("--group", default="raw", help="logical acquisition group")
+    ap.add_argument("--cache", type=Path, required=True, help="QueRyu cache directory")
+    ap.add_argument("--out", type=Path, required=True, help="output path; must not exist")
+    ap.add_argument("--media-type", help="optional declared MIME; otherwise use response header")
+    ap.add_argument("--max-bytes", type=int, default=8*1024*1024)
+    ap.add_argument("--wait", type=wait_seconds, default=3.0)
+    ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--live", action="store_true", help="conditional HTTP revalidation")
+    args = ap.parse_args(argv)
+    try:
+        if args.out.exists() or args.out.is_symlink():
+            raise FileExistsError("output already exists: "+str(args.out))
+        if not args.key or not args.group:
+            raise ValueError("cache key and group must be nonempty")
+        cache = Cache(args.cache)
+        fetcher = PoliteFetcher(cache, wait=args.wait, offline=args.offline)
+        content = fetcher.get_bytes(args.key, args.url, args.group, live=args.live,
+                                    max_bytes=args.max_bytes, media_type=args.media_type)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        with args.out.open("xb") as handle:
+            handle.write(content)
+        latest = cache.latest()[args.key]
+        print(json.dumps({"schema": "queryu-blob/1", "key": args.key, "source_url": args.url,
+                          "sha256": latest["sha256"], "bytes": latest["bytes"],
+                          "media_type": latest["media_type"], "cache_manifest": str(cache.manifest),
+                          "output": str(args.out), "network_requests": fetcher.requests},
+                         sort_keys=True, ensure_ascii=False))
+    except (ValueError, OfflineMiss, HTTPStatusError, CacheIntegrityError,
+            OSError, urllib.error.URLError) as error:
+        print(f"queryu blob: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
 # ──── tools: python queryu.py <tool> … / queryu.<tool>.…(…) ──────────────────────────────
 share = SimpleNamespace(query=_share_query, export_bundle=export_bundle, import_bundle=import_bundle, iter_snapshots=iter_snapshots, aiter_snapshots=aiter_snapshots, fetch_many=fetch_many, verify_cache=verify_cache, main=_share_main)
 emoji = SimpleNamespace(identity=emoji_identity, npm_tarball=npm_tarball, emoji_records=emoji_records, name_for=name_for, load_names=load_names, accumulate=accumulate, main=_emoji_main)
 post = SimpleNamespace(process=_post_process, pattern_for_html=pattern_for_html, sort_text=sort_text, filter_text=filter_text, sort_table=sort_table, filter_table=filter_table, parse_filter=parse_filter, main=_post_main)
+blob = SimpleNamespace(fetch=PoliteFetcher.get_bytes, main=_blob_main)
 
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # share / emoji / post
+    if isinstance(tool, SimpleNamespace):  # share / emoji / post / blob
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="📥 取得元からページを集め、観測データセットを作る",
-                                 epilog="🧰 tools: 🗃️ share · 😀 emoji · 🧹 post（python queryu.py <tool> --help）")
+                                 epilog="🧰 tools: 🗃️ share · 📦 blob · 😀 emoji · 🧹 post（python queryu.py <tool> --help）")
     ap.add_argument("--source", required=True, help="取得元の名前。html_source は BlueProbe 組み込み、ほかは <name>.py のモジュール")
     ap.add_argument("--years", required=True, help="例: 2012-2025")
     ap.add_argument("--cache", type=Path, default=None,

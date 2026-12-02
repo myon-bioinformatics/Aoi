@@ -186,7 +186,7 @@ jobs:
           sparse-checkout: pilot/vendor_dispatch.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
           python-version: "3.15"
@@ -224,8 +224,7 @@ jobs:
     name: pytest (Python 3.15)
     needs: changes
     if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch'
-    # The pinned native BLAS/LAPACK contract below is Ubuntu 24.04 (Noble).
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
       NUMPY_MIN_EXPECT: lapack
@@ -237,12 +236,12 @@ jobs:
       - name: Verify recovered evidence against pinned Git history
         run: python scripts/research_inputs.py provenance
       # sakanalytics/ の Node エントリの一致テスト（子の tests）は、GITHUB_ACTIONS 上では Node 26+ がなければ失敗する（子の CI と同じ）
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
       - name: Require supported Node in parity CI
         run: node -e "if (+process.versions.node.split('.')[0] < 26) process.exit(1)"
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
           python-version: "3.15"
@@ -260,25 +259,25 @@ jobs:
         run: python -S research/compact-bitmask/compact_bitmask.py --benchmark
       # The ordinary suite uses native acceleration; the isolated stdlib lane
       # still proves operation without LAPACK/BLAS. No test or timeout is relaxed.
-      - name: Install pinned native runtime for the full suite (Ubuntu 24.04)
+      - name: Install pinned native runtime for the full suite (Ubuntu 26.04)
         shell: bash
         run: |
           set -euo pipefail
           . /etc/os-release
-          [[ "$ID" == ubuntu && "$VERSION_ID" == 24.04 && "$(dpkg --print-architecture)" == amd64 ]]
-          # Ubuntu noble-updates runtime packages, not development headers.
-          # https://packages.ubuntu.com/eu/noble-updates/liblapack3
+          [[ "$ID" == ubuntu && "$VERSION_ID" == 26.04 && "$(dpkg --print-architecture)" == amd64 ]]
+          # Ubuntu resolute runtime packages, not development headers.
+          # https://packages.ubuntu.com/resolute/liblapack3
           # https://packages.ubuntu.com/libblas3
           sudo apt-get update -q
           apt-cache policy liblapack3 libblas3 libgfortran5
           sudo apt-get install --simulate --no-install-recommends --no-remove \
-            liblapack3=3.12.0-3build1.1 libblas3=3.12.0-3build1.1
+            liblapack3=3.12.1-7ubuntu1 libblas3=3.12.1-7ubuntu1
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends --no-remove \
-            liblapack3=3.12.0-3build1.1 libblas3=3.12.0-3build1.1
+            liblapack3=3.12.1-7ubuntu1 libblas3=3.12.1-7ubuntu1
           dpkg-query -W liblapack3 libblas3 libgfortran5
           for name in lapack blas; do
             package="lib${name}3"
-            [[ "$(dpkg-query -W -f='${Version}' "$package")" == 3.12.0-3build1.1 ]]
+            [[ "$(dpkg-query -W -f='${Version}' "$package")" == 3.12.1-7ubuntu1 ]]
             mapfile -t paths < <(dpkg-query -L "$package" | grep "/lib${name}\.so\.3$")
             [[ "${#paths[@]}" == 1 && -f "${paths[0]}" ]]
             printf 'NUMPY_MIN_%s=%s\n' "${name^^}" "${paths[0]}" >> "$GITHUB_ENV"
@@ -436,7 +435,7 @@ jobs:
             examples
             ontautology_shared
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: latest
           python-version: ${{ matrix.python }}
@@ -473,7 +472,7 @@ jobs:
           ref: 6a3fe3aac7e5ae939d2fe2720dfae002d5f0dd90 # 📌 LAB_SHA snapshot (test data), not a dependency
           path: .test-deps/lab
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
           python-version: "3.15"
@@ -566,7 +565,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
           python-version: "3.15"

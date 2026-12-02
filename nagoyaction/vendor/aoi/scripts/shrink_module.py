@@ -167,7 +167,6 @@ import builtins as _b
 import math as _math
 import array as _array
 import ctypes as _ct
-import ctypes.util as _ctu
 import os as _os
 import struct as _struct
 
@@ -180,7 +179,13 @@ def _load_lib(env, name, soname, symbols):
     if _os.environ.get("NUMPY_MIN_PURE"):
         return None
     explicit = _os.environ.get(env)
-    for cand in ([explicit] if explicit else [_ctu.find_library(name), soname]):
+    if explicit:
+        candidates = [explicit]
+    else:
+        from ctypes.util import find_library
+
+        candidates = [find_library(name), soname]
+    for cand in candidates:
         if not cand:
             continue
         try:

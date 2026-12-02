@@ -603,3 +603,33 @@ class QueryRetentionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_bundle_as_a_spell_round_trips_with_the_same_identity(tmp_path, capsys):
+    """📜 export --spell writes the same tar as text (CaChereCyCle's spell, vendored); import --spell reads it back."""
+    cache, _ = filled(tmp_path)
+    picked = cs.query(cache, key="cal:*")
+    tar = cs.export_bundle(cache, picked, tmp_path / "share.tar")
+    for kinds in (64, 128, 4096):
+        path = tmp_path / f"share-{kinds}.spell"
+        out = cs.export_bundle(cache, picked, path, spell=kinds)
+        text = path.read_text(encoding="utf-8")
+        assert out["sha256"] == tar["sha256"] and out["spell"] == kinds and out["characters"] > 0
+        assert set(text) - {" ", "\n"} <= set(queryu._spell().spell_alphabet(kinds))      # 📜 only the spell's characters
+        other = CoreCache(tmp_path / f"other-{kinds}")
+        got = cs.import_bundle(other, path, spell=kinds)
+        assert got["added"] == 2 and got["bundle_sha256"] == tar["sha256"]
+        assert [s["html"] for s in cs.iter_snapshots(other, cs.query(other))] == ["", "<p>v2</p>"]
+    four, sixty = ((tmp_path / f"share-{k}.spell").read_text(encoding="utf-8") for k in (4096, 64))
+    assert len(four) < len(sixty) / 1.9 and len(four) < 1024        # 🗜️ deflated first: the 10 KiB tar is a few hundred kanji
+    with pytest.raises(CacheIntegrityError, match="spell of 128"):
+        cs.import_bundle(CoreCache(tmp_path / "wrong"), tmp_path / "share-4096.spell", spell=128)
+    with pytest.raises(CacheIntegrityError, match="spell of 4096"):
+        cs.import_bundle(CoreCache(tmp_path / "tar"), tmp_path / "share.tar", spell=4096)
+    (tmp_path / "plain.spell").write_text(queryu._spell().spell(b"not deflated", 4096), encoding="utf-8")
+    with pytest.raises(CacheIntegrityError, match="spell of 4096"):
+        cs.import_bundle(CoreCache(tmp_path / "plain"), tmp_path / "plain.spell", spell=4096)
+    assert cs.main(["--cache", str(cache.root), "export", "--key", "*", "--out", str(tmp_path / "b.spell"), "--spell", "4096"]) == 0
+    assert json.loads(capsys.readouterr().out)["spell"] == 4096
+    assert cs.main(["--cache", str(tmp_path / "copy"), "import", str(tmp_path / "b.spell"), "--spell", "4096"]) == 0
+    assert json.loads(capsys.readouterr().out)["added"] == 3

@@ -18,7 +18,7 @@
 
 ## Role in Aoi
 
-**Fetching and observation datasets.**
+**Fetching, caching, provenance and query-language execution.**
 
 | Challenges | Approach | Outcomes & value |
 |---|---|---|
@@ -26,7 +26,51 @@
 | It is unclear when and where data came from | 2. Record provenance for every fetch | A clear fetch history |
 | Large amounts of data are hard to manage | 3. Build observation datasets | Easy comparison and analysis |
 
-Topics: datasets, fetch support, automation
+Topics: datasets, fetch support, Cypher, SPARQL, automation
+
+## グラフのクエリ言語（Cypher / SPARQL）
+
+**QueRyuは問い合わせの生成・発行・取得を担当する。** グラフそのものの構築、部分抽出、回転、マスク、意地悪テスト、可視化は
+[ONTO `knowledgegraph.py`](https://github.com/myon-bioinformatics/ONTO/blob/main/knowledgegraph.py) を正本とする。
+RDFの語彙・主語述語目的語・型付きリテラルの解釈はONTOの `ontology.py` が担当する。
+汎用の期待リンクの欠落検査は [親の `tools/mottainai.py`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/tools/mottainai.py) に集約した。
+
+`graph_query.py` は、既存のNeo4j/ArcadeDB用パラメータ付きCypherを生成し、明示された接続先で実行できる。
+読み書きする値はRDFのN3字句文字列のままで、正規化・推論は行わない。保存先のスコープをクエリ文字列へ埋め込まず、
+`$scope` と `$rows` をバインドする。SPARQL SELECTの評価も `sparql_select(graph, query)` で委譲できる。
+標準ライブラリのみでCypherを**生成**でき、Neo4jへの接続には既存のオプション依存 `neo4j`、
+SPARQLにはRDFを渡す呼び出し側の `rdflib` が必要。新しい常時依存やDBの自動起動はない。
+
+```sh
+# 生成のみ：ネットワーク無し
+python -S graph_query.py read example
+printf '%s\n' '[{"subject":"<urn:s>","predicate":"<urn:p>","object":"<urn:o>"}]' | python -S graph_query.py write example --rows -
+python -S -m unittest discover -s tests -p 'test_graph_query.py'
+```
+
+```python
+import graph_query
+statement, parameters = graph_query.cypher('scope', rows=None)
+# graph_query.execute('neo4j', 'scope')  # 明示設定したDBに接続
+# graph_query.sparql_select(rdf_graph, 'SELECT ?s WHERE { ?s ?p ?o }')
+```
+
+## 📦 汎用バイト列の取得・格納（PDB/mmCIFなど）
+
+**QueRyuが取得・原本保存・SHA-256照合・取得履歴を担当**します。
+新しい `PoliteFetcher.get_bytes()` と `Cache.put_bytes()` は、既存の
+キャッシュ優先・条件付きGET・オフライン復元を再利用し、UTF-8への
+暗黙変換を行いません。
+
+```sh
+python -S queryu.py blob https://files.rcsb.org/download/1CRN.cif --key pdb:1CRN:cif --group rcsb --cache .cache/queryu --out input.cif --media-type chemical/x-cif
+```
+
+分子構造の解析はSSIS、実験実行はNagoyActionに委譲します。
+**CCCC（CaChereCyCle）は任意の公開用資産ストア**であり、
+HTTPの取得・来歴管理を置き換えません。公開可能な小さな資産だけを
+明示的に移すため、QueRyuからCCCCへの実行時依存は増やしていません。
+[バイナリ取得・保存契約とテスト](docs/binary-acquisition.md)。
 
 ## Overview
 
@@ -210,6 +254,11 @@ the extraction side (BlueProbe, etc.), other checkouts, or other people.
     or non-regular-file member, it fails without writing anything.
   - Existing blobs and lines with the same (key, sha256, fetched_at) are not added.
   - Imported lines keep their original provenance and carry `imported_from` (the bundle's SHA-256).
+  - 📜 `spell=64|128|4096` (`--spell`): the same tar, deflated, as text (ふっかつのじゅもん: 64 hiragana, 128 kana + A–Z,
+    4096 with kanji), to paste where only text goes. A small bundle's 10 KiB tar (mostly padding) is about 440 kanji.
+    It is CaChereCyCle's `spell`, vendored (`vendor/cacherecycle.py`, `vendor.lock.json`); the bundle's SHA-256 is
+    the tar's either way, and a spell that does not read back fails without writing anything. A kanji is 3 UTF-8 bytes:
+    fewer characters, not fewer bytes.
 - `iter_snapshots(cache, rows)` / `aiter_snapshots(cache, rows, concurrency=4)`:
   supplies `html-snapshot/1` as a sync generator or an async iterator. The async version
   does verification and decompression in threads and keeps the input order.
@@ -226,6 +275,8 @@ the extraction side (BlueProbe, etc.), other checkouts, or other people.
 python queryu.py share --cache data/cache query --group npb_calendar --since 2026-01-01
 python queryu.py share --cache data/cache export --key 'npb_calendar:2024_*' --out share.tar
 python queryu.py share --cache other/cache import share.tar
+python queryu.py share --cache data/cache export --key 'npb_calendar:2024_*' --out share.spell --spell 4096   # 📜
+python queryu.py share --cache other/cache import share.spell --spell 4096
 python queryu.py share --cache data/cache verify --group npb_calendar
 ```
 

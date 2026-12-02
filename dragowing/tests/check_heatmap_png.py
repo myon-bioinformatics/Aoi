@@ -73,7 +73,7 @@ const done = arguments[0];
   const stops = ["#FEE838", "#BBAE6F", "#7C7B78", "#414D6B", "#00224E"];
   if (JSON.stringify(layer.palette) !== JSON.stringify(stops)) throw Error("scene lost the reversed palette");
   const preview = [...document.querySelectorAll("#view rect[data-cell]")].map(rect => rect.getAttribute("fill"));
-  const restored = [...webUiImageStudio.svg(scene).matchAll(/fill="([^"]+)"><title>/g)].map(match => match[1]);
+  const restored = [...pswbImageStudio.svg(scene).matchAll(/fill="([^"]+)"><title>/g)].map(match => match[1]);
   if (JSON.stringify(preview) !== JSON.stringify(restored)) throw Error("Image Studio colors differ from preview");
 
   document.querySelector("#base64").click();

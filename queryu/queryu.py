@@ -114,26 +114,35 @@ class Response:
 
 
 class UrllibClient:
-    """標準ライブラリ（urllib）だけの GET。304・404・5xx も例外にせず ``Response`` で返す。"""
+    """Standard library HTTP GET; optionally limit reading of binary bodies."""
 
     def __init__(self, headers=None, timeout: float = 30, opener=None):
         self.headers, self.timeout = dict(headers or {}), timeout
-        # build_opener() は ProxyHandler（環境変数のプロキシ）と HTTPRedirectHandler を含む
+        # Keep standard environment proxies and redirect handling (legacy contract).
         self.opener = opener or urllib.request.build_opener()
 
-    def get(self, url: str, headers=None) -> Response:
+    def get(self, url: str, headers=None, *, max_bytes: int | None = None) -> Response:
+        if max_bytes is not None and (type(max_bytes) is not int or max_bytes < 1):
+            raise ValueError("max_bytes must be a positive integer")
         request = urllib.request.Request(url, headers={**self.headers, **dict(headers or {})}, method="GET")
+
+        def read_body(handle):
+            raw = handle.read(max_bytes + 1) if max_bytes is not None else handle.read()
+            if max_bytes is not None and len(raw) > max_bytes:
+                raise ValueError(f"HTTP body exceeds max_bytes={max_bytes}")
+            return raw
+
         try:
-            with self.opener.open(request, timeout=self.timeout) as r:
-                return Response(r.status, r.read(), r.headers, url=r.geturl())
+            with self.opener.open(request, timeout=self.timeout) as response:
+                return Response(response.status, read_body(response), response.headers, url=response.geturl())
         except urllib.error.HTTPError as error:
             with error:
-                body = error.read() if error.fp is not None else b""
+                body = read_body(error) if error.fp is not None else b""
             return Response(error.code, body, error.headers, url=url)
 
 
 class HandlerClient:
-    """ネットワークに出ない client。``handler(Request) -> Response`` で応答を作る（テスト・再生用）。"""
+    """Offline test transport; handler(Request) -> Response."""
 
     def __init__(self, handler):
         self.handler = handler
@@ -144,7 +153,7 @@ class HandlerClient:
 
 class PoliteFetcher:
     def __init__(self, cache: Cache | None, wait: float = 3.0, *, offline: bool = False, client=None):
-        """cache が None なら、取ったページはその実行の中だけで使い、どこにも書かない。"""
+        """Cache may be omitted for one-shot HTML/binary fetch (not offline)."""
         if cache is None and offline:
             raise ValueError("オフラインで読むにはキャッシュが要る")
         self.cache, self.wait, self.offline = cache, wait_seconds(wait), offline
@@ -155,17 +164,55 @@ class PoliteFetcher:
     @property
     def client(self):
         if self._client is None:
-            # オフライン実行では作らない。urllib の既定の opener は環境変数のプロキシ設定とリダイレクトに従う
             self._client = UrllibClient(headers={"User-Agent": UA}, timeout=30)
         return self._client
 
     def get(self, key: str, url: str, group: str, *, live: bool = False) -> str:
+        """Legacy HTML API: always return UTF-8 text, preserving existing storage."""
+        return self._get(key, url, group, live=live, binary=False).decode("utf-8")
+
+    def get_bytes(self, key: str, url: str, group: str, *, live: bool = False,
+                  max_bytes: int = 8 * 1024 * 1024, media_type: str | None = None) -> bytes:
+        """Fetch/cache original bytes, with explicit size and provenance bounds.
+
+        Generic acquisition/storage belongs here. CCCC is an optional separate
+        publication store, not the transport or a dependency.
+        """
+        if type(max_bytes) is not int or not 1 <= max_bytes <= 64 * 1024 * 1024:
+            raise ValueError("max_bytes must be in [1,67108864]")
+        if media_type is not None and (not isinstance(media_type, str) or
+                re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", media_type) is None):
+            raise ValueError("media_type must be an unparameterized MIME type")
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+            raise ValueError("get_bytes requires a concrete HTTPS source URL without credentials or fragment")
+        return self._get(key, url, group, live=live, binary=True,
+                         max_bytes=max_bytes, media_type=media_type)
+
+    def _get(self, key, url, group, *, live=False, binary=False,
+             max_bytes=None, media_type=None):
         cached = self._latest.get(key)
+        if cached and binary:
+            if cached.get("url") != url or cached.get("group") != group:
+                raise CacheIntegrityError("binary cache key conflicts with source URL or group")
+            if cached.get("format") != "binary":
+                raise CacheIntegrityError("binary key resolves to an HTML page cache entry")
+            if media_type is not None and cached.get("media_type") != media_type:
+                raise CacheIntegrityError("binary cache MIME disagrees with requested MIME")
+        if cached and not binary and cached.get("format") == "binary":
+            raise CacheIntegrityError("binary cache entry cannot be decoded through the HTML API")
+
+        def saved():
+            raw = self.cache.body_bytes(cached)
+            if binary and len(raw) > max_bytes:
+                raise ValueError(f"cached binary body exceeds max_bytes={max_bytes}")
+            return raw
+
         if cached and not live:
-            return self.cache.body(cached)
+            return saved()
         if self.offline:
             if cached:
-                return self.cache.body(cached)
+                return saved()
             raise OfflineMiss(f"{key} はキャッシュにない（オフライン）")
 
         headers = {}
@@ -176,18 +223,41 @@ class PoliteFetcher:
         if self.requests:
             time.sleep(self.wait)
         self.requests += 1
-        r = self.client.get(url, headers=headers)
-
-        if r.status_code == 304 and cached:
-            self.cache.record({"key": key, "url": url, "group": group, "status": 304,
-                               "fetched_at": now(), "code_version": code_version()})
-            return self.cache.body(cached)
-        if r.status_code not in (200, 404):
-            r.raise_for_status()
-        content = r.content if r.status_code == 200 else b""  # 存在しないページも「空」として覚える
+        client = self.client
+        # Real urllib transport limits reads before materializing the HTTP body;
+        # test transports retain their existing two-argument protocol.
+        if binary and isinstance(client, UrllibClient):
+            response = client.get(url, headers=headers, max_bytes=max_bytes)
+        else:
+            response = client.get(url, headers=headers)
+        if response.status_code == 304:
+            if not cached:
+                raise ValueError("304 without an existing cached resource")
+            if self.cache is not None:
+                receipt = {"key": key, "url": url, "group": group, "status": 304,
+                           "fetched_at": now(), "code_version": code_version()}
+                if binary:
+                    receipt["format"] = "binary"
+                self.cache.record(receipt)
+            return saved()
+        if binary and response.status_code != 200:
+            response.raise_for_status()
+            raise ValueError("unexpected binary HTTP status")
+        if response.status_code not in (200, 404):
+            response.raise_for_status()
+        raw = response.content if response.status_code == 200 else b""
+        if binary and len(raw) > max_bytes:
+            raise ValueError(f"HTTP body exceeds max_bytes={max_bytes}")
         if self.cache is not None:
-            self._latest[key] = self.cache.put(key, url, group, r.status_code, content, r.headers)
-        return content.decode("utf-8")
+            if binary:
+                inferred = (response.headers.get("content-type") or "").split(";", 1)[0].strip()
+                selected_mime = media_type or (inferred if re.fullmatch(
+                    r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", inferred) else "application/octet-stream")
+                self._latest[key] = self.cache.put_bytes(key, url, group, 200, raw,
+                                                          response.headers, media_type=selected_mime)
+            else:
+                self._latest[key] = self.cache.put(key, url, group, response.status_code, raw, response.headers)
+        return raw
 
 
 def build(source, page_list, fetcher: PoliteFetcher, live_groups=()) -> dict:
@@ -1172,19 +1242,60 @@ def _post_main(argv=None) -> int:
     return 0
 
 
+def _blob_main(argv=None):
+    """Small CLI around PoliteFetcher.get_bytes; no MIME guessing as HTML."""
+    ap = argparse.ArgumentParser(prog="queryu blob",
+                                 description="Fetch/cache original HTTPS bytes and export verified content")
+    ap.add_argument("url", help="explicit HTTPS source (PDB/mmCIF or any other binary/text resource)")
+    ap.add_argument("--key", required=True, help="stable cache key for this source")
+    ap.add_argument("--group", default="raw", help="logical acquisition group")
+    ap.add_argument("--cache", type=Path, required=True, help="QueRyu cache directory")
+    ap.add_argument("--out", type=Path, required=True, help="output path; must not exist")
+    ap.add_argument("--media-type", help="optional declared MIME; otherwise use response header")
+    ap.add_argument("--max-bytes", type=int, default=8*1024*1024)
+    ap.add_argument("--wait", type=wait_seconds, default=3.0)
+    ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--live", action="store_true", help="conditional HTTP revalidation")
+    args = ap.parse_args(argv)
+    try:
+        if args.out.exists() or args.out.is_symlink():
+            raise FileExistsError("output already exists: "+str(args.out))
+        if not args.key or not args.group:
+            raise ValueError("cache key and group must be nonempty")
+        cache = Cache(args.cache)
+        fetcher = PoliteFetcher(cache, wait=args.wait, offline=args.offline)
+        content = fetcher.get_bytes(args.key, args.url, args.group, live=args.live,
+                                    max_bytes=args.max_bytes, media_type=args.media_type)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        with args.out.open("xb") as handle:
+            handle.write(content)
+        latest = cache.latest()[args.key]
+        print(json.dumps({"schema": "queryu-blob/1", "key": args.key, "source_url": args.url,
+                          "sha256": latest["sha256"], "bytes": latest["bytes"],
+                          "media_type": latest["media_type"], "cache_manifest": str(cache.manifest),
+                          "output": str(args.out), "network_requests": fetcher.requests},
+                         sort_keys=True, ensure_ascii=False))
+    except (ValueError, OfflineMiss, HTTPStatusError, CacheIntegrityError,
+            OSError, urllib.error.URLError) as error:
+        print(f"queryu blob: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
 # ──── tools: python queryu.py <tool> … / queryu.<tool>.…(…) ──────────────────────────────
 share = SimpleNamespace(query=_share_query, export_bundle=export_bundle, import_bundle=import_bundle, iter_snapshots=iter_snapshots, aiter_snapshots=aiter_snapshots, fetch_many=fetch_many, verify_cache=verify_cache, main=_share_main)
 emoji = SimpleNamespace(identity=emoji_identity, npm_tarball=npm_tarball, emoji_records=emoji_records, name_for=name_for, load_names=load_names, accumulate=accumulate, main=_emoji_main)
 post = SimpleNamespace(process=_post_process, pattern_for_html=pattern_for_html, sort_text=sort_text, filter_text=filter_text, sort_table=sort_table, filter_table=filter_table, parse_filter=parse_filter, main=_post_main)
+blob = SimpleNamespace(fetch=PoliteFetcher.get_bytes, main=_blob_main)
 
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # share / emoji / post
+    if isinstance(tool, SimpleNamespace):  # share / emoji / post / blob
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="📥 取得元からページを集め、観測データセットを作る",
-                                 epilog="🧰 tools: 🗃️ share · 😀 emoji · 🧹 post（python queryu.py <tool> --help）")
+                                 epilog="🧰 tools: 🗃️ share · 📦 blob · 😀 emoji · 🧹 post（python queryu.py <tool> --help）")
     ap.add_argument("--source", required=True, help="取得元の名前。html_source は BlueProbe 組み込み、ほかは <name>.py のモジュール")
     ap.add_argument("--years", required=True, help="例: 2012-2025")
     ap.add_argument("--cache", type=Path, default=None,

@@ -149,6 +149,38 @@ def _require_nonneg(value, name):
     return value
 
 
+def affine_moments(mean, variance, *, scale=1, offset=0):
+    """Mean, population variance and standard deviation of Y = scale*X + offset.
+
+    Variance is already a squared quantity: the offset cancels and scale is
+    squared. Reject invalid moments instead of silently adjusting them.
+    """
+    mean = _require_finite(mean, "mean")
+    variance = _require_nonneg(variance, "variance")
+    scale = _require_finite(scale, "scale")
+    offset = _require_finite(offset, "offset")
+    new_mean = scale * mean + offset
+    new_variance = (variance * scale) * scale
+    _require_finite(new_mean, "transformed mean")
+    _require_finite(new_variance, "transformed variance")
+    return {"mean": new_mean, "variance": new_variance,
+            "population_stddev": math.sqrt(new_variance)}
+
+
+def population_variance_upper_bound(lo, hi):
+    """Popoviciu bound for any distribution supported on [lo, hi].
+
+    This is not an estimate of the actual variance. Equality is attained
+    when both endpoints have probability 1/2. Not a sample-variance bound.
+    """
+    lo, hi = _require_finite(lo, "lo"), _require_finite(hi, "hi")
+    if lo > hi:
+        raise ValueError("lo must not exceed hi")
+    width = hi - lo
+    half = width / 2 if math.isfinite(width) else hi / 2 - lo / 2
+    return _require_finite(half * half, "variance upper bound")
+
+
 def _numbers(values):
     if isinstance(values, (str, bytes)) or not hasattr(values, "__iter__"):
         raise ValueError("values must be a nonempty iterable of finite nonnegative numbers")

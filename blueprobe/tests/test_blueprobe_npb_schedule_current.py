@@ -1,6 +1,6 @@
 """今季の日程・結果のページ。形は WebFetch で確かめたリンク（/scores/2026/0901/g-db-20/、文字列 "4 - 3"）どおり、数値は架空。"""
 
-from npb_schedule_current import check, group, pages, parse
+from probelib.npb_schedule_current import check, group, pages, parse
 
 URL = "https://npb.jp/games/2026/schedule_09_detail.html"
 H = "https://npb.jp/scores/2026/0901/g-db-20/"

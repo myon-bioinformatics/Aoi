@@ -5,12 +5,14 @@ from pathlib import Path
 
 from selectolax.lexbor import LexborHTMLParser
 
-import npb_calendar
-import npb_game_linescore
-import npb_schedule_current
-import npb_team_annual
-import npb_team_batting
 from blueprobe import DOM_PATTERNS, HtmlTree, detect_pattern
+from probelib import (
+    npb_calendar,
+    npb_game_linescore,
+    npb_schedule_current,
+    npb_team_annual,
+    npb_team_batting,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 LINE_URL = "https://npb.jp/bis/2024/games/s2024040201097.html"

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 
-from npb_team_batting import check, group, parse_team_table  # noqa: F401  （check・group は同じ）
+from probelib.npb_team_batting import check, group, parse_team_table  # noqa: F401  （check・group は同じ）
 
 NAME = "npb_team_fielding"
 URL = "https://npb.jp/bis/{year}/stats/tmf_{lg}.html"

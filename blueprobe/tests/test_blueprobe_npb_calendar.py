@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from blueprobe import merge, new_report
-from npb_calendar import ABBR, parse, read_score
+from probelib.npb_calendar import ABBR, NON_REGULAR_LABELS, parse, read_score
 
 
 # ──── parse ───────────────────────────────────────────────────────
@@ -165,7 +165,7 @@ def test_label_found_through_nested_markup():
     assert r["records"] == [] and r["counts"]["non_regular:CS ファイナルS"] == 1
 
 
-@pytest.mark.parametrize("name", sorted(__import__("npb_calendar").NON_REGULAR_LABELS))
+@pytest.mark.parametrize("name", sorted(NON_REGULAR_LABELS))
 def test_every_known_label_excludes(name):
     r = parse(day(label(name), game("2020111400001", "ソ 2 - 1 ロ")))
     assert r["records"] == [] and r["unknown"] == [] and r["counts"][f"non_regular:{name}"] == 1

@@ -26,15 +26,15 @@ Partial matches like `[itemtype*=...]` aren't available, so schema.org URLs are 
 ## Optional NPB research presets
 
 The generic registry and CLI do not load baseball presets. They are kept in
-[`npb/npb_patterns.py`](../npb/npb_patterns.py) for explicit research use:
+[`probelib/npb_patterns.py`](../probelib/npb_patterns.py) for explicit research use:
 
 | Pattern key (`key`) | Category | Label | CSS selector (`selector`) | Example targets |
 |---|---|---|---|---|
 | `npb_calendar` | `npb_sports` | NPB Schedule Calendar Table | `#calendar, .calendar, table.calendar` | NPB official game calendar tables |
 | `npb_linescore` | `npb_sports` | NPB Game Linescore Table | `table.score_table, .linescore, #linescore` | NPB game line score tables |
 
-With the repository root and `npb/` on the Python module path,
-`npb_patterns.html_source("npb_calendar")` builds an explicit source without
+With the repository root on the Python module path,
+`probelib.npb_patterns.html_source("npb_calendar")` builds an explicit source without
 changing generic classification. The single-file distribution does not include
 the research presets.
 

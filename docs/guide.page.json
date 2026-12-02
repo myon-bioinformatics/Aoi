@@ -67,7 +67,7 @@
                 {
                   "type": "card",
                   "title": "📈 レポートを作る",
-                  "text": "season.jsonl と propositions.jsonl のあるディレクトリから HTML（と SVG）を書き出します。",
+                  "text": "season.jsonl と propositions.jsonl のあるディレクトリから HTML（と SVG）を書き出します。 RESULTS_DIR は手元の結果フォルダに置き換えます。生成先のレポートを開き、図の対象が入力の記録と一致するかを確かめます。図が出たことだけで元の判定が正しいとは決まりません。",
                   "blocks": [
                     {
                       "type": "output",

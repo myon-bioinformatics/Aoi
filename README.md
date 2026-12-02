@@ -263,3 +263,19 @@ lock for the polars shrink tools under `vendor/aoi/`.
 
 The launcher's CLI is `node vendor/py_launch.cjs [--env-var NAME] [--site] [--] SCRIPT.py [ARGS...]`.
 It defaults to `-S`; `--site` explicitly enables site-packages, which this tool does not need.
+
+
+## Responsibility-first placement
+
+`nagoyaction.py` is the canonical, copyable stdlib-only pipeline executor;
+it handles general TOML planning, validation, step execution and receipts
+without activating optional specialized packages. `nagoyalib/` is the
+**permanent specialist home** for Aoi inbox/research workers, NPB digests,
+and local model helpers. Those operations are explicitly invoked from their
+own modules, not imported into the generic pipeline at startup. This
+separation follows the parent's
+[responsibility-first policy](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md#responsibility-first-module-placement-rfp)
+without imposing file-size or call-frequency thresholds.
+
+The core import guard exercises `python -I -S` from an unrelated directory.
+No compatibility alias, new dependency, or vendor SHA relaxation is needed.

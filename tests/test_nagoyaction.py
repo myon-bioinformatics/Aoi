@@ -1,3 +1,22 @@
+
+def test_root_pipeline_does_not_import_optional_nagoyalib(tmp_path):
+    """The canonical stdlib pipeline entry must remain standalone and general."""
+    import subprocess
+    repo = Path(__file__).resolve().parents[1]
+    code = (
+        "import sys\n"
+        f"sys.path.insert(0, {str(repo)!r})\n"
+        "import nagoyaction\n"
+        "assert callable(nagoyaction.main)\n"
+        "assert not any(name == 'nagoyalib' or name.startswith('nagoyalib.') for name in sys.modules)\n"
+        "print('standalone pipeline entry')\n"
+    )
+    result = subprocess.run([sys.executable, "-I", "-S", "-c", code], cwd=tmp_path,
+                            capture_output=True, text=True, timeout=20, check=False)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "standalone pipeline entry"
+
+
 import importlib.util, json, os, sys
 from pathlib import Path
 

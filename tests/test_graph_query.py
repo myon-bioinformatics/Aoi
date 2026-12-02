@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import graph_query as q
+from queryulib import graph_query as q
 
 
 class Queries(unittest.TestCase):
@@ -59,15 +59,16 @@ class Queries(unittest.TestCase):
             q.sparql_select(graph, "")
 
     def test_cli_builds_offline_plan_and_requires_rows(self):
-        plan = subprocess.run([sys.executable, "-S", str(ROOT / "graph_query.py"), "read", "my scope"],
+        script = str(ROOT / "queryulib" / "graph_query.py")
+        plan = subprocess.run([sys.executable, "-S", script, "read", "my scope"],
                               capture_output=True, text=True)
         self.assertEqual(plan.returncode, 0, plan.stderr)
         self.assertEqual(json.loads(plan.stdout)["params"]["scope"], "my scope")
-        invalid = subprocess.run([sys.executable, "-S", str(ROOT / "graph_query.py"), "write", "s"],
+        invalid = subprocess.run([sys.executable, "-S", script, "write", "s"],
                                  capture_output=True, text=True)
         self.assertEqual(invalid.returncode, 2)
         raw = '[{"subject":"<urn:s>","predicate":"<urn:p>","object":"<urn:o>"}]'
-        write = subprocess.run([sys.executable, "-S", str(ROOT / "graph_query.py"),
+        write = subprocess.run([sys.executable, "-S", script,
                                 "write", "s", "--rows", "-"],
                                input=raw, capture_output=True, text=True)
         self.assertEqual(write.returncode, 0, write.stderr)

@@ -1,4 +1,4 @@
-"""❓ 問い合わせ（ask/）: 判定不能の返信に付ける候補 ID、ID 候補の提示（suggest.py）、読めなかった入力の証跡（Issue #30）。
+"""❓ 問い合わせ（queryulib/）: 判定不能の返信に付ける候補 ID、ID 候補の提示（suggest.py）、読めなかった入力の証跡（Issue #30）。
 
 候補は答えではない。suggest.py は ask.py の答えの経路を通さない。
 """
@@ -9,11 +9,10 @@ from pathlib import Path
 import pytest
 
 import aoi_paths
-import ask
 import inbox
-import suggest
-from ask import Query, answer_results, main, parse, suggestion_for
 from inbox import ask_question
+from queryulib import ask, suggest
+from queryulib.ask import Query, answer_results, main, parse, suggestion_for
 
 RESULTS = aoi_paths.default_cycle_outputs(aoi_paths.resolve_aoi_root(anchor=Path(__file__)))  # Aoi の既定のサイクルの結果
 
@@ -515,7 +514,6 @@ def test_machine_decision_does_not_depend_on_human_wording(results, monkeypatch)
 
 
 def test_without_a_team_table_team_names_are_unread():
-    import ask
     ask.set_teams({})
     parsed = ask.parse_input("中日が判例の命題")
     assert parsed.query.about == []

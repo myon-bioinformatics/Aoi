@@ -1,7 +1,7 @@
 """問い合わせ: 日本語の問いを、決まった型（Query）に直し、判定済みの結果から答える（QueRyu/docs/ask.md）。
 
-    python queryu/ask/ask.py "E25 に阪神 2015 以外の判例はある？" --results <結果フォルダ> --teams <球団表.json>
-    python queryu/ask/ask.py --schema          # Query の JSON Schema（llama.cpp や MCP のツールで、型で縛った選択に使う）
+    python queryulib/ask.py "E25 に阪神 2015 以外の判例はある？" --results <結果フォルダ> --teams <球団表.json>
+    python queryulib/ask.py --schema          # Query の JSON Schema（llama.cpp や MCP のツールで、型で縛った選択に使う）
 
 役割の分け方（Jev の「型で縛った選択」の考え方。モデルも API キーも使わない）:
   読み取り : 問い → Query。選べる値は登録済みのもの（命題・式の ID、球団、4つの形、問いの種類）だけ
@@ -409,7 +409,10 @@ def suggestion_for(text: str, results: Path, unread: list[str], res: dict, thres
     if not unread and not unknown_id:
         return {"candidates": [], "line": "", "status": None, "selected": None}
     try:
-        import suggest
+        if __package__:
+            from . import suggest
+        else:
+            import suggest
         docs = suggest.load_docs(results)
         got = suggest.similar_candidates(text, docs, threshold=threshold, k=5)
     except (FileNotFoundError, ValueError):

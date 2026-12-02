@@ -105,13 +105,13 @@ def test_own_module_origin_must_be_this_checkout(tmp_path):
     check = _conftest_guard()._own_module_origin_is_allowed
     root = tmp_path / "aoi"
     here = root / "queryu"
-    assert check("ask", here / "ask" / "ask.py", root, here)
-    assert not check("ask", root / "pythdragoras" / "ask.py", root, here)
+    assert check("queryulib.ask", here / "queryulib" / "ask.py", root, here)
+    assert not check("queryulib.ask", root / "pythdragoras" / "ask.py", root, here)
 
 
 def test_no_aoi_layout_files_or_default_cycle():
     assert not (ROOT / "aoi_paths.py").exists()
-    assert not (ROOT / "ask" / "aoi_layout.py").exists()
+    assert not (ROOT / "queryulib" / "aoi_layout.py").exists()
     for path in SOURCES:
         if path.name == "conftest.py":  # テストの土台は Aoi の場所を AOI_ROOT で受け取る
             continue

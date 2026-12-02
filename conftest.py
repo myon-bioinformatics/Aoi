@@ -10,7 +10,19 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 # 取り違えると Aoi 側のコピーを黙ってテストしてしまうので、出どころを最後に確かめる
-OWN_MODULES = ("queryu", "ask", "bank", "suggest")
+OWN_MODULES = (
+    "queryu",
+    "queryulib",
+    "queryulib.ask",
+    "queryulib.bank",
+    "queryulib.cache_core",
+    "queryulib.graph_query",
+    "queryulib.suggest",
+    "queryulib.tar_archive",
+    "ask",
+    "bank",
+    "suggest",
+)
 
 
 def _root() -> Path:
@@ -43,10 +55,11 @@ def pytest_configure(config):
             f"Aoi のデータが見つからない（{root} に cycles/ か nagoyaction/inbox/ がない）。"
             "Aoi を checkout して AOI_ROOT=<Aoi のルート> を渡す（.github/workflows/ci.yml と同じ）"
         )
-    # nagoyaction/inbox/inbox.py は Aoi の queryu/ask を sys.path の先頭に足す。
-    # 先に QueRyu 側の ask・bank・suggest を読み込んでおき、Aoi 側のコピーが使われないようにする
-    for name in ("ask", "bank", "suggest"):
-        __import__(name)
+    # Aoi の nagoyaction/inbox/inbox.py はトップレベル名 ask・bank で import する。
+    # 先に QueRyu 側の queryulib.ask・bank・suggest を読み込み、Aoi 側のコピーが使われないようにする
+    from queryulib import ask, bank, suggest
+    for name, module in (("ask", ask), ("bank", bank), ("suggest", suggest)):
+        sys.modules.setdefault(name, module)
     inbox_dir = str(root / "nagoyaction" / "inbox")
     if inbox_dir not in sys.path:
         sys.path.append(inbox_dir)
@@ -98,7 +111,7 @@ TEAMS = json.loads((HERE / "tests" / "fixtures" / "teams.json").read_text(encodi
 
 @pytest.fixture(autouse=True)
 def _ask_teams():
-    import ask
+    from queryulib import ask
     before = dict(ask.TEAMS)
     ask.set_teams(TEAMS)
     yield

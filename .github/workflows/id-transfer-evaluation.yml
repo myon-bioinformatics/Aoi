@@ -5,7 +5,7 @@ on:
   pull_request:
     paths:
       - "scripts/evaluate_id_transfer.py"
-      - "ask/suggest.py"
+      - "queryulib/suggest.py"
       - "tests/fixtures/id_suggest_questions.jsonl"
       - "tests/test_id_transfer.py"
       - "docs/responsibility-transfer.md"

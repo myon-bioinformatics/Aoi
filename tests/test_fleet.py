@@ -146,8 +146,8 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
     def test_queryu_imports_only_the_standard_library_its_core_and_blueprobe(self):
         root = fleet.repo_root(__file__)
-        fleet.check_imports(root, "core/cache_core.py")
-        fleet.check_imports(root, "queryu.py", allow=("blueprobe", "npb_patterns"), paths=("core",))
+        fleet.check_imports(root, "queryulib/cache_core.py")
+        fleet.check_imports(root, "queryu.py", allow=("blueprobe", "npb_patterns"))
 
     def test_no_top_level_vendor_package_imports(self):
         assert fleet.check_no_vendor_package_imports(ROOT) == []

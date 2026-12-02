@@ -179,7 +179,7 @@ class FixedSourceRegression(unittest.TestCase):
 import json, sys
 from pathlib import Path
 aoi, queryu, results = map(Path, sys.argv[1:4])
-sys.path[:0] = [str(aoi / "nagoyaction/inbox"), str(queryu / "ask"), str(aoi)]
+sys.path[:0] = [str(aoi / "nagoyaction/inbox"), str(queryu / "queryulib"), str(aoi)]
 from inbox import ask_question
 out = []
 for question in sys.argv[4:]:
@@ -320,7 +320,7 @@ print(json.dumps(out, ensure_ascii=False))
 import json, sys
 from pathlib import Path
 aoi, queryu, onto, results = map(Path, sys.argv[1:5])
-sys.path[:0] = [str(aoi / "nagoyaction/inbox"), str(queryu / "ask"), str(aoi), str(onto)]
+sys.path[:0] = [str(aoi / "nagoyaction/inbox"), str(queryu / "queryulib"), str(aoi), str(onto)]
 import suggest
 import knowledgegraph as kg
 from inbox import ask_question
@@ -400,7 +400,7 @@ print(json.dumps(out, ensure_ascii=False))
         row = self.report["onto"][self.report["gate"]["candidate"]]
         case = next(c for c in row["cases"] if c["type"] == "paraphrase" and c["expect"] == "E25")
         output = subprocess.check_output(
-            [sys.executable, "-S", str(ROOT / "ask/suggest.py"), case["q"], "--mode", "lexical",
+            [sys.executable, "-S", str(ROOT / "queryulib/suggest.py"), case["q"], "--mode", "lexical",
              "--results", str(RESULTS), "--threshold", "1.1"],
             env={**os.environ, "PYTHONPATH": str(ONTO)}, text=True)
         candidates = json.loads(output)["candidates"]

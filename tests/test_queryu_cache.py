@@ -19,9 +19,9 @@ except ImportError:  # python -S（site-packages なし）: 下の unittest.Test
     pytest = _NoPytest()
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))  # python -S -m unittest でもこの checkout の queryu を読む（queryu が core/ を足す）
+sys.path.insert(0, str(ROOT))  # python -S -m unittest でもこの checkout の queryu を読む
 import queryu
-from cache_core import Cache as CoreCache  # share は配布用の最小 Cache（git の版を測らない）で確かめる
+from queryulib.cache_core import Cache as CoreCache  # share は配布用の最小 Cache（git の版を測らない）で確かめる
 from queryu import Cache, CacheIntegrityError, HandlerClient, HTTPStatusError, PoliteFetcher, Response, UrllibClient
 from queryu import share as cs
 
@@ -29,7 +29,7 @@ from queryu import share as cs
 # ──── core: the distributable core works under python -S outside any checkout ─────────────────────────────
 
 def test_cache_core_runs_alone_and_rejects_tampering(tmp_path):
-    source = ROOT / 'core' / 'cache_core.py'
+    source = ROOT / 'queryulib' / 'cache_core.py'
     shutil.copyfile(source, tmp_path / 'cache_core.py')
     code = '''
 from pathlib import Path

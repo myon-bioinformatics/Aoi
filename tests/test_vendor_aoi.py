@@ -158,6 +158,18 @@ def _fixture(tmp_path: Path) -> Path:
     return cycle
 
 
+def test_explicit_min_backend_does_not_replace_real_polars(tmp_path):
+    import polars
+
+    cycle = _fixture(tmp_path)
+    module = run_collect._load_polars_min()
+    assert module.__name__ == "nagoyaction_polars_min"
+    assert run_collect.canonical(*digest.collect(cycle, polars_module=module)) == (
+        run_collect.canonical(*digest.collect(cycle))
+    )
+    assert sys.modules["polars"] is polars
+
+
 def test_fixture_collect_matches_polars_when_polars_is_absent(tmp_path):
     cycle = _fixture(tmp_path)
     out = tmp_path / "min.json"

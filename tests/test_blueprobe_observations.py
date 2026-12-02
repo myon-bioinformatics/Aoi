@@ -50,7 +50,8 @@ except ImportError:  # `python -S` (no site-packages): only the unittest.TestCas
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # `python -S -m unittest discover -s tests`
 import blueprobe  # noqa: E402
 from blueprobe import (
-    QueRyuCacheSource, SNAPSHOT_SCHEMA, SnapshotSupplier, emoji as eo, headings as ho, inspect_queryu_cache, inspect_snapshots, names, names as an, new_report, source_inventory, web,
+    QueRyuCacheSource, SNAPSHOT_SCHEMA, SnapshotSupplier, emoji as eo, headings as ho,
+    inspect_queryu_cache, inspect_snapshots, names, names as an, new_report, source_inventory, web,
 )
 
 

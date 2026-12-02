@@ -401,7 +401,7 @@ def test_junit_identity_labels_the_event_commit_checked_out_by_both_producers():
     jobs = dict(re.findall(r'^  ([a-z][\w-]*):\n(.*?)(?=^  [a-z][\w-]*:\n|\Z)',
                            workflow, flags=re.MULTILINE | re.DOTALL))
     collector = jobs['failure-identity']
-    assert 'needs: [changes, test, lab-integration]' in collector
+    _assert_aoi_repair_handoff(collector)
     assert re.findall(r'^      commit-sha: (.+)$', collector, re.MULTILINE) == ['${{ github.sha }}']
     assert 'junit-py3.15/pytest-3.15.xml' in collector
     assert 'needs.lab-integration.result' in collector
@@ -705,3 +705,44 @@ def test_parent_reusable_workflow_uses_are_one_full_sha():
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _assert_aoi_repair_handoff(collector):
+    """Check setup-only and JUnit-producing jobs reach the existing parent."""
+    expected = ('changes', 'vendor-lock', 'vendor-dispatch', 'test',
+                'vacuum-real-integration', 'lab-integration')
+    assert 'needs: [' + ', '.join(expected) + ']' in collector
+    assert (
+        "if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' "
+        "|| github.event_name == 'workflow_dispatch' || contains(needs.*.result, 'failure')) }}"
+    ) in collector
+    assert re.findall(r'^      producer-failed: (.+)$', collector, re.MULTILINE) == [
+        "${{ contains(needs.*.result, 'failure') }}"
+    ]
+    assert '    permissions:\n      contents: read\n      actions: read\n' in collector
+    assert ('uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/'
+            'reusable-junit-identity.yml@main') in collector
+
+
+def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
+    workflow = (WORKFLOWS_ROOT / '.github/workflows/ci.yml').read_text()
+    collector = workflow.split('  failure-identity:', 1)[1].split('  actionlint:', 1)[0]
+    _assert_aoi_repair_handoff(collector)
+    names = ('changes', 'vendor-lock', 'vendor-dispatch', 'test',
+             'vacuum-real-integration', 'lab-integration')
+    original = 'needs: [' + ', '.join(names) + ']'
+    mutated = [collector.replace(original, 'needs: [' +
+               ', '.join(name for name in names if name != missing) + ']')
+               for missing in names]
+    mutated += [
+        collector.replace(" || contains(needs.*.result, 'failure')", ""),
+        collector.replace("producer-failed: ${{ contains(needs.*.result, 'failure') }}",
+                          "producer-failed: false"),
+        collector.replace("producer-failed: ${{ contains(needs.*.result, 'failure') }}", ""),
+        collector.replace("contents: read\n      actions: read",
+                          "contents: write\n      actions: read"),
+    ]
+    for broken in mutated:
+        assert broken != collector
+        with unittest.TestCase().assertRaises(AssertionError):
+            _assert_aoi_repair_handoff(broken)

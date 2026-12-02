@@ -1,17 +1,14 @@
 name: Canonical subtree synchronization (migration branch only)
-
 on:
   push:
     branches: [fix/canonical-package-integration]
-
 permissions:
   contents: read
-
 jobs:
   synchronize:
-    if: github.event.head_commit.message == 'Prepare one-time canonical subtree synchronization'
+    if: github.event.head_commit.message == 'Finalize NagoyAction merged subtree and regenerate inventory'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -24,60 +21,28 @@ jobs:
           python-version: '3.15'
           activate-environment: true
           enable-cache: false
-      - name: Merge exact child histories without squash
+      - name: Sync merged NagoyAction with exact history
         shell: bash
         run: |
           set -euo pipefail
           test "$GITHUB_REF" = refs/heads/fix/canonical-package-integration
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sha=3d303a1e8b3e24dfa4c03240976ab6562d062eeb
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git config commit.gpgsign false
-          sync() {
-            local prefix="$1" repo="$2" sha="$3"
-            git fetch --no-tags --no-recurse-submodules "https://github.com/myon-bioinformatics/$repo.git" "$sha"
-            test "$(git rev-parse FETCH_HEAD)" = "$sha"
-            git subtree merge --prefix="$prefix" "$sha" -m "Merge $repo $sha into $prefix"
-            git merge-base --is-ancestor "$sha" HEAD
-            test "$(git rev-parse HEAD:$prefix)" = "$(git rev-parse "$sha^{tree}")"
-            printf '%s %s %s\n' "$prefix" "$sha" "$(git rev-parse HEAD:$prefix)" >> "$GITHUB_STEP_SUMMARY"
-          }
-          sync queryu QueRyu 8363a539353b45e0134e44ccbf771d2f494624de
-          sync blueprobe BlueProbe 61d858f0a64ee9928b57c928f5f50f38d81f1e32
-          sync dragowing DRAgoWing 1d88417ac5d8aecd17027932cf2c4d3833d0003c
-          sync nagoyaction NagoyAction 4c1c6cabb278e6bd69192090da8768130f987e30
-          git push origin HEAD:refs/heads/fix/canonical-package-integration
-      - name: Regenerate derived tools with the existing generators
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -S scripts/shrink_module.py generate numpy dragowing/draglib/overlap.py:load_overlap queryu/queryulib/suggest.py:suggest --out shrink/numpy_min.py
-          python -S scripts/shrink_polars.py generate dragowing/draglib/overlap.py:load_overlap pythdragoras/core/propositions.py:_cond --out shrink/polars_min.py
-          python -S scripts/shrink_module.py generate numpy dragowing/draglib/overlap.py:load_overlap queryu/queryulib/suggest.py:suggest --out shrink/numpy_min.py --check
-          python -S scripts/shrink_polars.py generate dragowing/draglib/overlap.py:load_overlap pythdragoras/core/propositions.py:_cond --out shrink/polars_min.py --check
-          python -S - <<'PY'
-          import hashlib, json
-          from pathlib import Path
-          path = Path("shared-tools.lock.json")
-          doc = json.loads(path.read_text())
-          changed = {"scripts/shrink_module.py", "shrink/numpy_min.py", "shrink/numpy_linalg_min.py", "shrink/polars_min.py"}
-          for row in doc["files"]:
-              if row["path"] in changed:
-                  row["sha256"] = hashlib.sha256(Path(row["path"]).read_bytes()).hexdigest()
-          path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
-          PY
-          python -S scripts/repo_checks.py shared_tools_lock
-          uv sync --locked --python 3.15
-          uv run --locked --python 3.15 python scripts/stdlib_min.py survey --json docs/evidence/third-party-survey.json
-          uv run --locked --python 3.15 python scripts/stdlib_min.py trace-surface collect --out docs/evidence/trace-surfaces.json
-          uv run --locked --python 3.15 python scripts/stdlib_min.py survey --check docs/evidence/third-party-survey.json
-          git diff --check
-          git add shrink/numpy_min.py shrink/polars_min.py shared-tools.lock.json docs/evidence/third-party-survey.json docs/evidence/trace-surfaces.json
-          if ! git diff --cached --quiet; then
-            git commit -m 'Regenerate canonical numerical tools and trace evidence'
-            git push origin HEAD:refs/heads/fix/canonical-package-integration
-          fi
-      - name: Verify integrated runtime and strict source identity
-        run: |
-          python -S scripts/check_child_heads.py --offline --fail-on-diff
+          git fetch --no-tags --no-recurse-submodules https://github.com/myon-bioinformatics/NagoyAction.git "$sha"
+          test "$(git rev-parse FETCH_HEAD)" = "$sha"
+          git subtree merge --prefix=nagoyaction "$sha" -m "Merge NagoyAction $sha into nagoyaction"
+          git merge-base --is-ancestor "$sha" HEAD
+          test "$(git rev-parse HEAD:nagoyaction)" = "$(git rev-parse "$sha^{tree}")"
+          python -S scripts/stdlib_min.py survey --json docs/evidence/third-party-survey.json
+          python -S scripts/stdlib_min.py survey --check docs/evidence/third-party-survey.json
+          python -S scripts/check_child_heads.py --fail-on-diff
           python -S -m unittest discover -s tests -p test_canonical_package_integration.py -v
+          git diff --check
+          git add docs/evidence/third-party-survey.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Refresh inventory for the merged NagoyAction tree'
+          fi
+          git push origin HEAD:refs/heads/fix/canonical-package-integration

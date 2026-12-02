@@ -71,17 +71,18 @@ PYTHONPATH=pythdragoras python -S -m unittest discover -s pythdragoras/tests -p 
 uv run --locked pytest pythdragoras/tests/test_optimization.py tests/test_ssis_vacuum_relax.py tests/test_ssis_vacuum_pipeline.py -q
 ~~~
 
-Aoi tests verify an analytic quadratic orchestration stub, deterministic trace,
-line-search rejection, and real DRAgoWing Plotly output. SSIS alone tests
-finite-difference-compatible force/gradient signs, malformed inputs and
-selected-model isolation. C004's two-atom Coulomb/LJ analytic reference and
-explicit force-balance bracket are now provided by SSIS
-`seqlib.vacuum_reference.isolated_pair_reference()` and
-`bracketed_pair_minimum()`. Aoi **does not keep its own constants or pair
-equations**; the pinned C004 CI lane compares SSIS's production Cartesian
-forces against its independently derived radial reference and checks the
-real cross-repository evidence. The bracket helper is not a replacement
-for PythDRagoras's general optimizer.
+Aoi tests verify the PythDRagoras orchestration, DRAgoWing rendering,
+NagoyAction step execution and OnTautoLogy evidence; **no physical
+force-oracle or numerical-gradient implementation remains in Aoi**.
+SSIS owns the two-atom scalar reference and the N-atom radial reference,
+including Coulomb/LJ, harmonic bonds, explicit exclusions and pair scaling.
+SSIS also checks 2–256-atom Cartesian gradients (including angle/torsion/
+improper terms) against central finite differences. All scientific
+tolerances and those negative tests belong to SSIS.
+
+The pinned C004 test proves real offline integration and evidence, not
+a second molecular simulation or independent chemistry reimplementation.
+PythDRagoras continues to own general-purpose numerical minimization.
 
 ### Scientific limitations and next checks
 
@@ -91,6 +92,6 @@ parameters themselves are **not** inferred, calibrated or independently
 validated, and 1–4 nonbonded scaling remains explicit. Do not infer reliable
 protein conformers merely because the optimizer reduces energy. A
 scientific-quality implementation needs validated protonation, parameter
-provenance and independent reference-energy comparisons. The SSIS unit
-suite supplies gradient-vs-numerical-derivative tests; this Aoi pipeline
-checks orchestration and evidence, not chemical plausibility.
+provenance and independent reference-energy comparisons. The SSIS validation API supplies the gradient and multiatom reference
+checks; this Aoi pipeline checks orchestration and evidence, not chemical
+plausibility.

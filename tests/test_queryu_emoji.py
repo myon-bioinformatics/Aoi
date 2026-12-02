@@ -1,11 +1,10 @@
 """emoji_data: npm acquisition with integrity and provenance, offline reuse, accumulated names."""
-import base64, hashlib, io, json, tarfile
+import base64, hashlib, io, json, shutil, subprocess, sys, tarfile
 from pathlib import Path
 
 import pytest
 
-import queryu
-from queryu import emoji as emoji_data
+from queryulib import emoji as emoji_data
 from queryu import _Cache as Cache
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -131,9 +130,9 @@ def test_cli_offline_accumulate_and_lookup(tmp_path, capsys):
 
 def test_sequence_split_for_lookup():
     text = "a \U0001F1EF\U0001F1F5\U0001F1FA\U0001F1F8 #\ufe0f\u20e3 12 \U0001F3F4\u200d\u2620\ufe0f \U0001F3F4\U000E0067\U000E0062\U000E007F"
-    assert queryu._emoji_sequences(text) == ["\U0001F1EF\U0001F1F5", "\U0001F1FA\U0001F1F8", "#\ufe0f\u20e3",
+    assert emoji_data._emoji_sequences(text) == ["\U0001F1EF\U0001F1F5", "\U0001F1FA\U0001F1F8", "#\ufe0f\u20e3",
                                            "\U0001F3F4\u200d\u2620\ufe0f", "\U0001F3F4\U000E0067\U000E0062\U000E007F"]
-    assert queryu._emoji_sequences("\u00a9 2026 \u00ae\ufe0f \u00e9") == ["\u00a9", "\u00ae\ufe0f"]
+    assert emoji_data._emoji_sequences("\u00a9 2026 \u00ae\ufe0f \u00e9") == ["\u00a9", "\u00ae\ufe0f"]
 
 
 def test_committed_table_is_valid_and_sourced():
@@ -141,3 +140,27 @@ def test_committed_table_is_valid_and_sourced():
     assert table["names"] and all("\ufe0f" not in key for key in table["names"])
     assert table["sources"][0]["package"] == "unicode-emoji-json" and len(table["sources"][0]["sha256"]) == 64
     assert table["names"]["\U0001F5FA"] == "world map"
+
+
+def test_canonical_core_is_independent_of_optional_emoji(tmp_path):
+    copied = tmp_path / "queryu.py"
+    shutil.copyfile(ROOT / "queryu.py", copied)
+    help_result = subprocess.run([sys.executable, "-I", "-S", str(copied), "--help"],
+                                 capture_output=True, text=True, timeout=15, check=False)
+    assert help_result.returncode == 0, help_result.stderr
+    result = subprocess.run([sys.executable, "-I", "-S", str(copied), "emoji", "--help"],
+                            capture_output=True, text=True, timeout=15, check=False)
+    assert result.returncode == 2
+    assert "requires queryulib.emoji" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_opt_in_emoji_cli_entrypoint():
+    result = subprocess.run([sys.executable, "-S", "-m", "queryulib.emoji", "--help"],
+                            cwd=ROOT, capture_output=True, text=True, timeout=15, check=False)
+    assert result.returncode == 0, result.stderr
+    assert "--lookup" in result.stdout
+    routed = subprocess.run([sys.executable, "-S", str(ROOT / "queryu.py"), "emoji", "--help"],
+                            cwd=ROOT, capture_output=True, text=True, timeout=15, check=False)
+    assert routed.returncode == 0, routed.stderr
+    assert routed.stdout == result.stdout

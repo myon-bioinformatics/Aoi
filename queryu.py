@@ -8,7 +8,7 @@
   📥 python queryu.py --source NAME --years Y [--cache DIR] …     取得と観測データセット
   🗃️ python queryu.py share --cache DIR query|export|verify|import  キャッシュの検索・共有・照合（--spell でじゅもんにも）
   📦 python queryu.py archive pack|list|get                    汎用tarの作成・一覧・部分取得
-  😀 python queryu.py emoji --lookup TEXT [--names FILE] …          絵文字の名前（npm の Unicode データ）
+  😀 python queryu.py emoji --lookup TEXT [--names FILE] …          絵文字の名前（任意の queryulib.emoji が必要）
   🧹 python queryu.py post -i EXTRACTED.json [--sort …] [--filter …]  抽出結果の並べ替え・絞り込み
 検証付きキャッシュと汎用tar APIもこの queryu.py に含む（stdlib-only、追加ファイルなし）。
 
@@ -1291,226 +1291,6 @@ def _share_main(argv=None) -> int:
     return 0
 
 
-# ──── emoji ───────────────────────────────────────────────────────────────────────────────────────────────
-# Emoji names from Unicode data acquired through npm, cached and accumulated for offline reuse.
-#
-# unicode.org is often unreachable from sandboxes and CI, while the npm registry is
-# not. ``unicode-emoji-json`` republishes unicode.org's emoji-test.txt (CLDR short
-# names, groups, versions) as JSON. This module:
-#
-# 1. acquires that tarball once (registry metadata -> tarball, sha512 integrity
-#    checked) into a QueRyu ``Cache`` with provenance, or reads it back offline;
-# 2. reads names, groups and versions from it (stdlib ``tarfile``/``json``);
-# 3. accumulates the names of emoji actually used into a small committed JSON
-#    (``emoji_names.json``) that keeps working with no network at all, and only
-#    ever grows (entries are added, never dropped).
-#
-# Lookups prefer the accumulated table, then the cached package. A skin-tone or hair
-# variant missing from both is named from its base and components
-# (``thumbs up: medium skin tone``), the CLDR pattern.
-#
-#     python emoji_data.py --cache data/raw/npm --names emoji_names.json --use inventory.json
-#     python emoji_data.py --cache data/raw/npm --offline --lookup TEXT
-#     python emoji_data.py --names emoji_names.json --lookup TEXT        # no cache, no network
-
-_EMOJI_REGISTRY = "https://registry.npmjs.org"
-EMOJI_DEFAULT_PACKAGE = ("unicode-emoji-json", "0.9.0")
-_EMOJI_MAX_BYTES = 20 * 1024 * 1024
-_EMOJI_COMPONENTS = {"\U0001F3FB": "light skin tone", "\U0001F3FC": "medium-light skin tone",
-              "\U0001F3FD": "medium skin tone", "\U0001F3FE": "medium-dark skin tone",
-              "\U0001F3FF": "dark skin tone", "\U0001F9B0": "red hair", "\U0001F9B1": "curly hair",
-              "\U0001F9B3": "white hair", "\U0001F9B2": "bald"}
-_EMOJI_PACKAGE = re.compile(r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*\Z")
-_EMOJI_VERSION = re.compile(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?\Z")
-
-
-def emoji_identity(sequence: str) -> str:
-    """Comparison form without U+FE0F (as xprobe ``emoji_identity`` and route_trail)."""
-    return sequence.replace("\ufe0f", "")
-
-
-def _emoji_get(url: str, opener, limit: int) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": "queryu-emoji-data/1",
-                                                   "Accept": "application/json, application/octet-stream"})
-    with opener(request, timeout=60) as response:
-        data = response.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError(f"{url}: larger than {limit} bytes")
-    return data
-
-
-def npm_tarball(cache: _Cache, package: str = EMOJI_DEFAULT_PACKAGE[0], version: str = EMOJI_DEFAULT_PACKAGE[1], *,
-                offline: bool = False, opener=urllib.request.urlopen) -> tuple[bytes, dict]:
-    """The package tarball and its manifest entry: from the cache, or fetched once.
-
-    The exact version is required (no ``latest``), so a cache key names one
-    immutable tarball. Fetching reads the registry's version metadata, accepts only
-    a tarball on the registry host, and checks the sha512 ``integrity`` before
-    storing. ``offline=True`` never touches the network and raises LookupError
-    when the version was never cached.
-    """
-    if not _EMOJI_PACKAGE.match(package) or not _EMOJI_VERSION.match(version):
-        raise ValueError("package must be an npm name and version an exact x.y.z")
-    key = f"npm:{package}@{version}"
-    entry = cache.latest().get(key)
-    if entry is not None:
-        return cache.body_bytes(entry), entry
-    if offline:
-        raise LookupError(f"{key} is not cached; run once with network access")
-    meta = json.loads(_emoji_get(f"{_EMOJI_REGISTRY}/{urllib.parse.quote(package, safe='@')}/{version}", opener, 4 * 1024 * 1024))
-    dist = meta.get("dist") or {}
-    tarball, integrity = dist.get("tarball"), dist.get("integrity") or ""
-    if urllib.parse.urlsplit(tarball or "").netloc != urllib.parse.urlsplit(_EMOJI_REGISTRY).netloc:
-        raise ValueError(f"{key}: tarball is not on the registry host: {tarball!r}")
-    if not integrity.startswith("sha512-"):
-        raise ValueError(f"{key}: registry metadata has no sha512 integrity")
-    data = _emoji_get(tarball, opener, _EMOJI_MAX_BYTES)
-    if base64.b64encode(hashlib.sha512(data).digest()).decode() != integrity[7:]:
-        raise ValueError(f"{key}: tarball does not match its sha512 integrity")
-    entry = cache.put(key, tarball, "npm", 200, data, {})
-    return data, {**entry, "integrity": integrity}
-
-
-def emoji_records(tarball: bytes) -> dict[str, dict]:
-    """identity -> {emoji, name, group, unicode_version, emoji_version, skin_tone_support}."""
-    with tarfile.open(fileobj=io.BytesIO(tarball), mode="r:gz") as archive:
-        member = archive.getmember("package/data-by-emoji.json")
-        if not member.isfile() or member.size > _EMOJI_MAX_BYTES:
-            raise ValueError("package/data-by-emoji.json is missing or too large")
-        data = json.loads(archive.extractfile(member).read().decode("utf-8"))
-    out = {}
-    for emoji, row in data.items():
-        if not isinstance(row, dict) or not isinstance(row.get("name"), str):
-            raise ValueError(f"unexpected record for {emoji!r}")
-        out[emoji_identity(emoji)] = {"emoji": emoji, "name": row["name"], "group": row.get("group"),
-                                "unicode_version": row.get("unicode_version"),
-                                "emoji_version": row.get("emoji_version"),
-                                "skin_tone_support": bool(row.get("skin_tone_support"))}
-    return out
-
-
-def name_for(sequence: str, names: dict[str, str]) -> str | None:
-    """CLDR-style name from ``names`` (identity -> name); variants named from base + components."""
-    key = emoji_identity(sequence)
-    if key in names:
-        return names[key]
-    parts = [_EMOJI_COMPONENTS[c] for c in key if c in _EMOJI_COMPONENTS]
-    base = "".join(c for c in key if c not in _EMOJI_COMPONENTS).replace("\u200d\u200d", "\u200d").strip("\u200d")
-    if parts and base in names:
-        return names[base] + ": " + ", ".join(dict.fromkeys(parts))
-    return None
-
-
-def load_names(path: Path) -> dict:
-    if not path.exists():
-        return {"schema": "queryu.emoji-names/1", "sources": [], "names": {}}
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if data.get("schema") != "queryu.emoji-names/1" or not isinstance(data.get("names"), dict):
-        raise ValueError(f"{path}: not a queryu.emoji-names/1 table")
-    return data
-
-
-def accumulate(path: Path, identities, records: dict[str, dict], source: dict) -> dict:
-    """Add names for ``identities`` to the committed table; never remove or rename entries.
-
-    Returns ``added``, ``kept`` and ``unknown`` (no name in the package, even via
-    base + components). The file is rewritten sorted, so diffs stay reviewable.
-    """
-    table = load_names(path)
-    names = table["names"]
-    package_names = {key: row["name"] for key, row in records.items()}
-    added, kept, unknown = [], [], []
-    for item in sorted({emoji_identity(i) for i in identities}):
-        if item in names:
-            kept.append(item)
-            continue
-        name = name_for(item, package_names)
-        if name is None:
-            unknown.append(item)
-            continue
-        names[item] = name
-        added.append(item)
-    if added and source not in table["sources"]:
-        table["sources"].append(source)
-    table["names"] = dict(sorted(names.items()))
-    if added or not path.exists():
-        path.write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    return {"added": added, "kept": kept, "unknown": unknown, "total": len(names)}
-
-
-def _emoji_identities_from(path: Path) -> list[str]:
-    """Identities from an xprobe ``--emoji`` inventory (xprobe.emoji-inventory.v1) or a JSON list."""
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if isinstance(data, dict) and data.get("schema") == "xprobe.emoji-inventory.v1":
-        return [row["identity"] for row in data["emoji"]]
-    if isinstance(data, list) and all(isinstance(x, str) for x in data):
-        return data
-    raise ValueError(f"{path}: expected an xprobe emoji inventory or a JSON list of emoji")
-
-
-def _emoji_main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="queryu.py emoji", description="😀 Emoji names from Unicode data acquired through npm, cached and accumulated for offline reuse.")
-    ap.add_argument("--cache", type=Path, help="QueRyu cache directory for npm tarballs")
-    ap.add_argument("--package", default="@".join(EMOJI_DEFAULT_PACKAGE), help="NAME@x.y.z (default: %(default)s)")
-    ap.add_argument("--offline", action="store_true", help="use only the cache; never touch the network")
-    ap.add_argument("--names", type=Path, help="accumulated table (queryu.emoji-names/1) to read and grow")
-    ap.add_argument("--use", type=Path, help="add these emoji to --names: xprobe --emoji JSON or a JSON list")
-    ap.add_argument("--all", action="store_true", help="add every emoji in the package to --names")
-    ap.add_argument("--lookup", metavar="TEXT", help="print a name for each emoji in TEXT")
-    args = ap.parse_args(argv)
-    package, _, version = args.package.rpartition("@")
-    records, source = {}, None
-    try:
-        if args.cache is not None:
-            data, entry = npm_tarball(_Cache(args.cache), package, version, offline=args.offline)
-            records = emoji_records(data)
-            source = {"package": package, "version": version, "url": entry.get("url"),
-                      "sha256": entry["sha256"], "fetched_at": entry.get("fetched_at")}
-        if args.use or args.all:
-            if not args.names or not records:
-                ap.error("--use/--all need --names and --cache")
-            report = accumulate(args.names, list(records) if args.all else _emoji_identities_from(args.use),
-                                records, source)
-            print(f"emoji names: +{len(report['added'])} kept {len(report['kept'])} "
-                  f"unknown {len(report['unknown'])} total {report['total']}")
-            for item in report["unknown"]:
-                print(f"  unknown {item} " + " ".join("U+%04X" % ord(c) for c in item))
-        if args.lookup is not None:
-            names = {k: r["name"] for k, r in records.items()}
-            if args.names:
-                names.update(load_names(args.names)["names"])
-            found = 0
-            for token in _emoji_sequences(args.lookup):
-                name = name_for(token, names)
-                found += name is not None
-                print(f"{token}\t{name or '(unknown)'}")
-            return 0 if found else 1
-    except (LookupError, ValueError, OSError) as error:
-        print(f"emoji_data: {error}", file=sys.stderr)
-        return 2
-    return 0
-
-
-def _emoji_sequences(text: str) -> list[str]:
-    """Rough split for --lookup: runs joined by ZWJ, VS16, modifiers, tags, keycap and flags."""
-    out, current = [], ""
-    glue = {"\u200d", "\ufe0f", "\u20e3"} | set(_EMOJI_COMPONENTS)
-    for ch in text:
-        regional = "\U0001F1E6" <= ch <= "\U0001F1FF"
-        tag = "\U000E0020" <= ch <= "\U000E007F"
-        if current and (ch in glue or tag or current.endswith("\u200d")
-                        or (regional and len(current) == 1 and "\U0001F1E6" <= current <= "\U0001F1FF")):
-            current += ch
-            continue
-        if current:
-            out.append(current)
-        # (c) and (R) are the only Extended_Pictographic code points below U+2000.
-        current = ch if (ord(ch) > 0x2000 or ch in "#*0123456789\u00a9\u00ae") and not ch.isspace() else ""
-    if current:
-        out.append(current)
-    return [s for s in out if not (len(s) == 1 and s in "#*0123456789")]
-
-
 # ──── post ────────────────────────────────────────────────────────────────────────────────────────────────
 # 抽出が終わったあとの加工。
 #
@@ -1839,7 +1619,6 @@ def _blob_main(argv=None):
 
 # ──── tools: python queryu.py <tool> … / queryu.<tool>.…(…) ──────────────────────────────
 share = SimpleNamespace(query=_share_query, export_bundle=export_bundle, import_bundle=import_bundle, iter_snapshots=iter_snapshots, aiter_snapshots=aiter_snapshots, fetch_many=fetch_many, verify_cache=verify_cache, main=_share_main)
-emoji = SimpleNamespace(identity=emoji_identity, npm_tarball=npm_tarball, emoji_records=emoji_records, name_for=name_for, load_names=load_names, accumulate=accumulate, main=_emoji_main)
 post = SimpleNamespace(process=_post_process, pattern_for_html=pattern_for_html, sort_text=sort_text, filter_text=filter_text, sort_table=sort_table, filter_table=filter_table, parse_filter=parse_filter, main=_post_main)
 blob = SimpleNamespace(fetch=PoliteFetcher.get_bytes, main=_blob_main)
 archive = SimpleNamespace(pack=archive_pack, list=archive_list, get=archive_get, temporary=temporary_tar, main=_archive_main)
@@ -1847,11 +1626,23 @@ archive = SimpleNamespace(pack=archive_pack, list=archive_list, get=archive_get,
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["emoji"]:
+        # A deliberately opt-in specialist: no emoji logic or optional package in core.
+        try:
+            from queryulib.emoji import main as emoji_main
+        except ModuleNotFoundError as exc:
+            if exc.name not in {"queryulib", "queryulib.emoji"}:
+                raise
+            print("emoji requires queryulib.emoji from a QueRyu checkout; "
+                  "canonical queryu.py alone provides cache, tar, share and post",
+                  file=sys.stderr)
+            return 2
+        return emoji_main(argv[1:])
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # share / archive / emoji / post / blob
+    if isinstance(tool, SimpleNamespace):  # share / archive / post / blob
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="📥 取得元からページを集め、観測データセットを作る",
-                                 epilog="🧰 tools: 🗃️ share · 📦 archive · 📦 blob · 😀 emoji · 🧹 post（python queryu.py <tool> --help）")
+                                 epilog="🧰 tools: 🗃️ share · 📦 archive · 📦 blob · 🧹 post · 😀 emoji (requires queryulib)（python queryu.py <tool> --help）")
     ap.add_argument("--source", required=True, help="取得元の名前。html_source は BlueProbe 組み込み、ほかは <name>.py のモジュール")
     ap.add_argument("--years", required=True, help="例: 2012-2025")
     ap.add_argument("--cache", type=Path, default=None,

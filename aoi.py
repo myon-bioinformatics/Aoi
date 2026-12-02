@@ -52,7 +52,6 @@ from __future__ import annotations
 
 import os
 import shlex
-import subprocess
 import sys
 from pathlib import Path
 
@@ -63,6 +62,7 @@ if sys.flags.safe_path and str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
 
 import aoi_paths
+from vendor.cli_args import Command, run_command
 
 # Use checkout roots, not interiors of the canonical packages.
 # DRAgoWing uses its checkout root as the import path.
@@ -234,7 +234,11 @@ def main(argv=None) -> int:
             print(f"export {key}={shlex.quote(env[key])}")
         return 0
     cmd, env = launch(argv)
-    return subprocess.run(cmd, env=env, check=False).returncode
+    # cli_args executes the already-resolved bootstrap without a shell or output capture.
+    # No timeout/dry-run is requested; every completed child has a numeric exit status.
+    result = run_command(Command(tuple(cmd)), env=env, capture=False)
+    assert result.returncode is not None
+    return result.returncode
 
 
 if __name__ == "__main__":

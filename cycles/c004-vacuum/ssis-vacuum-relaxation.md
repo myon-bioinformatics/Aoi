@@ -79,10 +79,12 @@ behavior and force-field evidence.
 
 ### Scientific limitations and next checks
 
-The SSIS baseline is *not* yet a complete transferable molecular force
-field: angle, torsion, improper and force-field-specific 1–4 interactions
-are not automatically parameterized or validated. Do not infer reliable
+SSIS now computes explicitly parameterized harmonic angles, periodic proper
+torsions and harmonic impropers with analytic Cartesian forces. The chemical
+parameters themselves are **not** inferred, calibrated or independently
+validated, and 1–4 nonbonded scaling remains explicit. Do not infer reliable
 protein conformers merely because the optimizer reduces energy. A
 scientific-quality implementation needs validated protonation, parameter
-provenance, gradient-vs-numerical derivative tests and independent
-reference-energy comparisons. Only then extend to ensembles / dynamics.
+provenance and independent reference-energy comparisons. The SSIS unit
+suite supplies gradient-vs-numerical-derivative tests; this Aoi pipeline
+checks orchestration and evidence, not chemical plausibility.

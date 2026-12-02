@@ -15,8 +15,6 @@ import sys
 import tempfile
 import unittest
 
-from nagoyaction import nagoyaction as nagoya
-
 ROOT = Path(__file__).resolve().parents[1]
 CYCLE = ROOT / "cycles" / "c004-vacuum"
 PDB = CYCLE / "fixtures" / "two-points.pdb"
@@ -61,6 +59,10 @@ def equilibrium_nm(sites):
 class C004RealVacuumPipeline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # Resolve the dedicated unittest layout only when this lane is enabled.
+        from nagoyaction import nagoyaction as nagoya
+        cls.nagoya = nagoya
+
         cls.ssis_root = Path(os.environ["AOI_C004_SSIS_ROOT"]).resolve(strict=True)
         cls.onto_root = Path(os.environ["AOI_C004_ONTO_ROOT"]).resolve(strict=True)
         for root, expected in ((cls.ssis_root, SSIS_COMMIT),
@@ -82,7 +84,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.scratch = tempfile.TemporaryDirectory()
         self.addCleanup(self.scratch.cleanup)
         self.outdir = Path(self.scratch.name)
-        self.recipe = nagoya.load(CYCLE / "pipeline.toml")
+        self.recipe = self.nagoya.load(CYCLE / "pipeline.toml")
 
     def overrides(self, **extra):
         overrides = {
@@ -98,9 +100,9 @@ class C004RealVacuumPipeline(unittest.TestCase):
     def run_steps(self, *, only=None, **overrides):
         records = []
         receipt = self.outdir / "receipt.jsonl"
-        status = nagoya.run(self.recipe, offline=True, only=only, quiet=True,
-                            var_overrides=self.overrides(**overrides),
-                            receipt=receipt, records=records)
+        status = self.nagoya.run(self.recipe, offline=True, only=only, quiet=True,
+                                var_overrides=self.overrides(**overrides),
+                                receipt=receipt, records=records)
         recorded = [json.loads(line) for line in receipt.read_text(encoding="utf-8").splitlines()]
         self.assertEqual(recorded, records)
         return status, records

@@ -190,6 +190,21 @@ class SpineLayoutTests(unittest.TestCase):
                                          [len(p)-1 for p in paths])
                         self.assertEqual(len(set(drawn)), len(drawn))
 
+    def test_same_direction_parallel_edges_without_reciprocal(self):
+        for dims in (2, 3):
+            positions = {"a": (0.,) * dims, "b": (2.,) * dims}
+            for count in (2, 3):
+                with self.subTest(dims=dims, count=count):
+                    edges = [("a", "b")] * count
+                    spec = graph_figure(positions, edges, dims=dims, positions=positions,
+                                        edge_labels=["same relation"] * count)
+                    routes = self.paths(spec["data"][0], dims)
+                    self.assertEqual(len(routes), count)
+                    self.assertEqual(len({tuple(path) for path in routes}), count)
+                    self.assertTrue(all((p[0], p[-1]) == (positions["a"], positions["b"])
+                                        for p in routes))
+                    self.assertEqual(spec["data"][0]["meta"]["edges"], [["a", "b"]] * count)
+
     def test_single_node_loop_and_coincident_positions(self):
         for dims in (2, 3):
             for nodes, edges in ((["a"], [("a", "a")]),

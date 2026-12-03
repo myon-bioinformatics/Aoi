@@ -48,7 +48,7 @@
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
-      "ref": "a306acd4dd8a9cb70fa7726b5488eee46202bb3e",
+      "ref": "main",
       "commit": "a306acd4dd8a9cb70fa7726b5488eee46202bb3e",
       "source": "tools/stdlib_min/plotly_min.py",
       "destination": "vendor/tools/stdlib_min/plotly_min.py",

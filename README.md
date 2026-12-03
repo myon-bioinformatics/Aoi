@@ -488,11 +488,13 @@ belong to SSIS. No frozen research source is altered.
 The survey writes `*.grid.json` (row-major values 0=neither, 1=truth only,
 2=prediction only, 3=both) with the original comparison palette. These
 values preserve both masks without reading back rendered pixels.
-The scientific benchmark has no rendering dependency. For SVG output, use
-the existing ascii_artist grid renderer from a reviewed explicit checkout:
+The scientific benchmark has no renderer import. Run the numerical producer
+first, then use the existing ascii_artist grid renderer independently from
+a reviewed explicit checkout:
 
 ```sh
-PYTHONPATH=../ascii_artist python -S pythlib/littlebit_jev_3way_survey.py --svg
+python -S pythlib/littlebit_jev_3way_survey.py
+PYTHONPATH=../ascii_artist python -S -c 'import json, pathlib; from ascii_artist import grid_svg; [p.with_suffix("").with_suffix(".svg").write_text(grid_svg(json.loads(p.read_text()), pixel_width=512, pixel_height=512), encoding="utf-8") for p in pathlib.Path("build/three-way-survey").glob("*.grid.json")]'
 ```
 
 The existing survey verification workflow selects the provider revision and

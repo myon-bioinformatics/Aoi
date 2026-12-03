@@ -154,6 +154,29 @@ class ConsumerTests(unittest.TestCase):
         self.save('shared-tools.lock.json', self.shared)
         self.assertEqual(checker.shared_tool_consumers_problems(self.root), [])
 
+class RepositoryAuditWorkflowTests(unittest.TestCase):
+    def test_single_daily_read_only_audit_reuses_setup(self):
+        workflows = Path(__file__).resolve().parents[1] / '.github/workflows'
+        self.assertFalse((workflows / 'action-uses.yml').exists())
+        text = (workflows / 'shared-tools-lock.yml').read_text(encoding='utf-8')
+        self.assertEqual(text.count('uses: actions/checkout@'), 1)
+        self.assertEqual(text.count('uses: astral-sh/setup-uv@'), 1)
+        self.assertEqual(text.count('    - cron:'), 1)
+        self.assertIn('cron: "17 4 * * *"', text)
+        self.assertNotIn('workflow_dispatch:', text)
+        self.assertIn('run: python -S scripts/repo_checks.py shared_tools_lock\n', text)
+        self.assertIn('run: python -S scripts/repo_checks.py shared_tools_lock --resolve-consumers', text)
+        self.assertIn('run: python -S scripts/repo_checks.py shared_tool_consumers --warn', text)
+        self.assertIn('run: python -S scripts/repo_checks.py shared_tool_consumers\n', text)
+        self.assertIn('run: python -S scripts/repo_checks.py action_uses --check-hashes --warn', text)
+        self.assertIn('run: python -S scripts/repo_checks.py action_uses --check-hashes\n', text)
+        self.assertIn("steps.python.outcome == 'success' && github.event_name != 'pull_request'", text)
+        self.assertIn("steps.python.outcome == 'success' && github.event_name == 'pull_request'", text)
+        self.assertIn('permissions:\n  contents: read', text)
+        self.assertIn('reusable-follow-main.yml@main', text)
+        self.assertIn('after: python -S scripts/repo_checks.py shared_tools_lock --refresh-vendored', text)
+        self.assertNotIn("      - 'Action uses'", (workflows / 'ci-status-label.yml').read_text())
+
 
 if __name__ == '__main__':
     unittest.main()

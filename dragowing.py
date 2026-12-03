@@ -1333,13 +1333,17 @@ def _figure_color(color):
 
 
 def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
-                       y_title="", value_suffix="", value_prefix="", value_format=None):
-    """Compare explicit nonnegative parts on a shared axis without normalization.
+                       y_title="", value_suffix="", value_prefix="", value_format=None,
+                       barmode="stack"):
+    """Compare explicit parts on a shared axis without normalization.
 
     Each series has a name, values aligned with labels and an optional literal
-    color. Reuse bar_figure's numeric and category contract and existing Plotly
-    stack layout; no new SVG renderer or inference of totals/status.
+    color. Stack requires nonnegative values; relative stacks positive and
+    negative values separately from zero. Reuse bar_figure and the existing
+    Plotly/plotly_min renderers without inferring totals or status.
     """
+    if barmode not in ("stack", "relative"):
+        raise ValueError("stacked barmode must be stack or relative")
     labels = list(labels)
     if not 1 <= len(labels) <= 100:
         raise ValueError("stacked bar needs 1..100 categories")
@@ -1355,8 +1359,9 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
             raise ValueError("stacked series names must be unique nonempty strings")
         names.add(name)
         if (not isinstance(values, (list, tuple)) or any(
-                type(v) not in (int, float) or v < 0 for v in values)):
-            raise ValueError("stacked series needs nonnegative numeric values")
+                type(v) not in (int, float) or (barmode == "stack" and v < 0)
+                for v in values)):
+            raise ValueError("stacked series needs numeric values (nonnegative for stack)")
         color = _figure_color(item.get("color", SERIES_COLORS[i % len(SERIES_COLORS)]))
         spec = bar_figure(labels, values, title=title, name=escape(name),
                           x_title=x_title, y_title=y_title, orientation=orientation,
@@ -1373,12 +1378,17 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
         traces.append(trace)
     axis = "x" if orientation == "h" else "y"
     try:
-        if any(not math.isfinite(math.fsum(row)) for row in zip(*(t[axis] for t in traces))):
-            raise ValueError("stacked total must be finite")
+        for row in zip(*(t[axis] for t in traces)):
+            # Opposite signs never cancel when stacked from zero.
+            for values in ([v for v in row if v >= 0], [v for v in row if v < 0]):
+                if not math.isfinite(math.fsum(values)):
+                    raise ValueError("stacked total must be finite")
     except OverflowError as exc:
         raise ValueError("stacked total must be finite") from exc
     layout = spec["layout"]
-    layout.update(barmode="stack", showlegend=True)
+    layout.update(barmode=barmode, showlegend=True)
+    if barmode == "relative":
+        layout[axis + "axis"]["zeroline"] = True
     if orientation == "h":
         layout["yaxis"].update(categoryorder="array", categoryarray=labels,
                                autorange="reversed")

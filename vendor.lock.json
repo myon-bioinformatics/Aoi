@@ -49,11 +49,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "5c522cc3f57acb77f665898cf2180df215aa7a23",
+      "commit": "5f13923df5be0b5a45b50827ed7ba2bf14fe0965",
       "source": "tools/stdlib_min/plotly_min.py",
       "destination": "vendor/tools/stdlib_min/plotly_min.py",
-      "blob_sha": "9ee1f06c0125a45a493497cb2ad075c936a7c5ce",
-      "sha256": "6fa2875a275ec7104cc73fa73fbaf78946266736d3bba7b1153e79c5f4fb0bed"
+      "blob_sha": "58c62205e68e4b77024f9af775a62e3de1dde90c",
+      "sha256": "4487b5d8a7cc55b0c27e011cff1793445de9b57d547028a63bea4e9aeb6e6588"
     }
   ]
 }

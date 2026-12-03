@@ -24,6 +24,9 @@ class FigureFenceTests(unittest.TestCase):
                                          spine=["A", "B"], labels="spine", directed=True,
                                          node_labels={"A": "申請", "B": "承認", "C": "確認"},
                                          edge_labels=["requires"])),
+            ("graph", graph_figure, dict(nodes=["a", "b"],
+                                         edges=[["a", "b"], ["a", "b"], ["b", "a"], ["a", "a"]],
+                                         directed=True, edge_labels=["requires", "notifies", "refutes", "retry"])),
         ]
         for kind, build, args in cases:
             with self.subTest(kind=kind):

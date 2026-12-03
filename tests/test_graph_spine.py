@@ -39,9 +39,14 @@ class SpineLayoutTests(unittest.TestCase):
                                 labels="spine", directed=False)
             lines, markers = spec["data"]
             points = graph_spine_positions(self.nodes, self.edges, self.spine, dims=dims)
-            for k, axis in enumerate("xyz"[:dims]):
-                expected = [v for a, b in self.edges for v in (points[a][k], points[b][k], None)]
-                self.assertEqual(lines[axis], expected)
+            paths = self.paths(lines, dims)
+            self.assertEqual(len(paths), len(self.edges))
+            for path, (a, b) in zip(paths, self.edges):
+                self.assertEqual((path[0], path[-1]), (points[a], points[b]))
+                if (b, a) not in self.edges:
+                    self.assertEqual(path, [points[a], points[b]])
+            self.assertNotEqual(paths[1], list(reversed(paths[3])))
+            self.assertEqual(markers["ids"], self.nodes)
             self.assertEqual(markers["text"], ["root1", "root2", "", "", "", "", ""])
             self.assertEqual(markers["hovertext"][-1], "&lt;island&gt;")
             directed = graph_figure(self.nodes, self.edges, dims=dims,
@@ -112,6 +117,134 @@ class SpineLayoutTests(unittest.TestCase):
         labels = {node.text for node in svg.iter("{http://www.w3.org/2000/svg}text")}
         self.assertTrue(set(relations) <= labels)
         self.assertNotIn("無関係", labels)
+
+    @staticmethod
+    def paths(trace, dims):
+        result, path = [], []
+        for point in zip(*(trace[k] for k in "xyz"[:dims])):
+            if point[0] is None:
+                assert all(v is None for v in point)
+                result.append(path)
+                path = []
+            else:
+                path.append(point)
+        assert not path
+        return result
+
+    def test_parallel_reciprocal_and_self_loop_paths(self):
+        import json
+        import math
+        import xml.etree.ElementTree as ET
+        nodes = ["a", "b", "c", "island"]
+        edges = [("a", "b"), ("a", "b"), ("b", "a"), ("a", "a"),
+                 ("a", "a"), ("b", "c"), ("c", "c")]
+        relations = ["requires", "notifies", "refutes", "retry", "audit", "next", "<loop>"]
+        for dims in (2, 3):
+            positions = {n: p[:dims] for n, p in zip(nodes,
+                         [(0., 0., 0.), (4., 0., 2.), (4., 3., 1.), (8., 3., 0.)])}
+            for directed in (False, True):
+                with self.subTest(dims=dims, directed=directed):
+                    kwargs = dict(dims=dims, positions=positions, directed=directed,
+                                  edge_labels=relations, node_labels={n: n for n in nodes})
+                    spec = graph_figure(nodes, iter(edges), **kwargs)
+                    self.assertEqual(spec, graph_figure(nodes, edges, **kwargs))
+                    self.assertEqual(json.loads(json.dumps(spec, allow_nan=False)), spec)
+                    lines, marks, labels = spec["data"]
+                    self.assertEqual(lines["meta"]["edges"], [list(e) for e in edges])
+                    self.assertEqual(marks["ids"], nodes)
+                    self.assertEqual(list(zip(*(marks[k] for k in "xyz"[:dims]))),
+                                     list(positions.values()))
+                    paths = self.paths(lines, dims)
+                    self.assertEqual(len(paths), len(edges) * (2 if directed else 1))
+                    routes = paths[::2] if directed else paths
+                    for path, (a, b) in zip(routes, edges):
+                        self.assertEqual((path[0], path[-1]), (positions[a], positions[b]))
+                        self.assertTrue(all(math.isfinite(v) for p in path for v in p))
+                        if a == b:
+                            self.assertGreater(len(set(path)), 3)
+                    self.assertNotEqual(routes[0], routes[1])
+                    self.assertNotEqual(routes[0], list(reversed(routes[2])))
+                    self.assertNotEqual(routes[1], list(reversed(routes[2])))
+                    self.assertNotEqual(routes[3], routes[4])
+                    self.assertEqual(routes[5], [positions["b"], positions["c"]])
+                    self.assertEqual(len(set(zip(*(labels[k] for k in "xyz"[:dims])))), len(edges))
+                    self.assertEqual(labels["text"], relations[:-1] + ["&lt;loop&gt;"])
+                    if directed:
+                        for route, arrow in zip(routes, paths[1::2]):
+                            self.assertEqual(len(arrow), 3)
+                            self.assertGreater(len(set(arrow)), 2)
+                            base = [(x+y)/2 for x,y in zip(arrow[0], arrow[2])]
+                            delta = [x-y for x,y in zip(arrow[1], base)]
+                            # Closest sampled route point: arrow must point
+                            # in the direction of the local ordered tangent.
+                            j = min(range(1, len(route)), key=lambda k:
+                                    math.dist(route[k], arrow[1]))
+                            tangent = [x-y for x,y in zip(route[j], route[j-1])]
+                            self.assertGreater(sum(a*b for a,b in zip(delta,tangent)), 0)
+                    if dims == 2:
+                        svg = ET.fromstring(figure_svg(spec))
+                        drawn = [p.get("d") for p in svg.iter("{http://www.w3.org/2000/svg}path")
+                                 if p.get("stroke") == "#7794a0"]
+                        self.assertEqual(len(drawn), len(paths))
+                        self.assertEqual([p.count(" L") for p in drawn],
+                                         [len(p)-1 for p in paths])
+                        self.assertEqual(len(set(drawn)), len(drawn))
+
+    def test_same_direction_parallel_edges_without_reciprocal(self):
+        for dims in (2, 3):
+            positions = {"a": (0.,) * dims, "b": (2.,) * dims}
+            for count in (2, 3):
+                with self.subTest(dims=dims, count=count):
+                    edges = [("a", "b")] * count
+                    spec = graph_figure(positions, edges, dims=dims, positions=positions,
+                                        edge_labels=["same relation"] * count)
+                    routes = self.paths(spec["data"][0], dims)
+                    self.assertEqual(len(routes), count)
+                    self.assertEqual(len({tuple(path) for path in routes}), count)
+                    self.assertTrue(all((p[0], p[-1]) == (positions["a"], positions["b"])
+                                        for p in routes))
+                    self.assertEqual(spec["data"][0]["meta"]["edges"], [["a", "b"]] * count)
+
+    def test_single_node_loop_and_coincident_positions(self):
+        for dims in (2, 3):
+            for nodes, edges in ((["a"], [("a", "a")]),
+                                 (["a", "b"], [("a", "b"), ("b", "a"), ("a", "a")])):
+                with self.subTest(dims=dims, nodes=nodes):
+                    positions = {n: (0.,) * dims for n in nodes}
+                    spec = graph_figure(nodes, edges, dims=dims, positions=positions,
+                                        directed=True)
+                    routes = self.paths(spec["data"][0], dims)[::2]
+                    self.assertEqual(len({tuple(p) for p in routes}), len(edges))
+                    self.assertTrue(all(len(set(p)) > 3 for p in routes))
+                    self.assertEqual(spec["data"][1]["ids"], nodes)
+
+    def test_many_to_many_role_aliases_keep_observed_memberships(self):
+        # A compact three-lane consumer fixture, not a claim about live
+        # Portfolio observations. The same repo has separate display roles.
+        nodes = ["source:r", "source:s", "topic:x", "topic:y",
+                 "target:r", "target:t"]
+        positions = dict(zip(nodes, [(-1., .75), (-1., .25), (0., .75),
+                                     (0., .25), (1., .75), (1., .25)]))
+        names = {node: node.split(":")[1] for node in nodes}
+        edges = [("source:r", "topic:x"), ("source:r", "topic:x"),
+                 ("source:r", "topic:y"), ("source:s", "topic:y"),
+                 ("target:r", "topic:x"), ("target:t", "topic:x"),
+                 ("target:t", "topic:y")]
+        spec = graph_figure(nodes, iter(edges), positions=positions,
+                            node_labels=names)
+        lines, marks = spec["data"]
+        routes = self.paths(lines, 2)
+        self.assertEqual(lines["meta"]["edges"], [list(edge) for edge in edges])
+        self.assertEqual(marks["ids"], nodes)
+        self.assertEqual(marks["text"][0], marks["text"][4])
+        self.assertEqual(list(zip(marks["x"], marks["y"])),
+                         list(positions.values()))
+        self.assertEqual([(p[0], p[-1]) for p in routes],
+                         [(positions[a], positions[b]) for a, b in edges])
+        self.assertNotEqual(routes[0], routes[1])
+        self.assertTrue(all(a.startswith(("source:", "target:"))
+                            and b.startswith("topic:") for a, b in edges))
+        self.assertEqual(len(routes), len(edges))
 
     def test_empty_or_invalid_axes_are_rejected(self):
         for spine in ([], ["missing"], ["root1", "root1"]):

@@ -19,6 +19,7 @@ def test_actual_proposition_and_counterexamples():
     data = proposition_diagram_data(result)
     assert result == before
     cards = {n["id"]: n for n in data["nodes"]}
+    assert cards["definition"]["note"] == result["key"]
     assert "反例 1" in cards["form-original"]["note"]
     assert "判定不能 1" in cards["form-original"]["note"]
     for form in result["forms"]:

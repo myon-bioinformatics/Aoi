@@ -1,8 +1,17 @@
 name: Pinned ONTO ID-retention comparison
 
 on:
-  workflow_dispatch:
   pull_request:
+    paths:
+      - "scripts/evaluate_id_transfer.py"
+      - "queryulib/suggest.py"
+      - "tests/fixtures/id_suggest_questions.jsonl"
+      - "tests/test_id_transfer.py"
+      - "docs/responsibility-transfer.md"
+      - ".github/workflows/id-transfer-evaluation.yml"
+
+  push:
+    branches: [main]
     paths:
       - "scripts/evaluate_id_transfer.py"
       - "queryulib/suggest.py"
@@ -65,7 +74,8 @@ jobs:
         run: |
           set -euo pipefail
           python -S scripts/evaluate_id_transfer.py --require-pins --assert-gate \
-            --results "$AOI_ID_TRANSFER_RESULTS" --output reports/id-transfer.json
+            --results "$AOI_ID_TRANSFER_RESULTS" --output reports/id-transfer.json \
+            --transport-inputs reports/transport-inputs
           python -S -m unittest discover -s tests -p 'test_id_transfer.py' -v
           python - <<'PY'
           import json, os
@@ -151,4 +161,41 @@ jobs:
           name: id-transfer-evidence
           path: reports/id-transfer.json
           if-no-files-found: warn
+          retention-days: 14
+
+      - name: Checkout pinned TalkCompress public entry and session modules
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/TalkCompress
+          ref: c58e4ef9e6222933cae082c80f906fcb67d81bab
+          path: .test-deps/talkcompress
+          persist-credentials: false
+          sparse-checkout: |
+            talkcompress.py
+            RulePeerCodec/snapshot_delta.py
+            RulePeerCodec/json_lexicon.py
+            RulePeerCodec/session_cost.py
+            RulePeerCodec/rulebook.py
+            scripts/compare_spell_alphabets.py
+            scripts/snapshot_session.py
+            scripts/tokenizer_compat.py
+            scripts/tense_matrix.py
+          sparse-checkout-cone-mode: false
+      - name: Measure exact retrieval-result session transport
+        timeout-minutes: 2
+        run: >-
+          python -S .test-deps/talkcompress/talkcompress.py session
+          --input reports/transport-inputs/batch-1.json
+          --input reports/transport-inputs/batch-2.json
+          --input reports/transport-inputs/batch-3.json
+          --json-lexicon --tokenizer none
+          --output reports/id-transfer-transport.json
+      - name: Preserve session transport measurements
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: id-transfer-transport
+          path: |
+            reports/id-transfer-transport.json
+            reports/transport-inputs/*.json
+          if-no-files-found: error
           retention-days: 14

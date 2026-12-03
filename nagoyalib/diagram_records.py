@@ -5,6 +5,8 @@ No commands, paths, variables or raw output are included. No execution or
 renderer dependency. Receipts must be from the same caller-verified run/plan.
 """
 
+from hashlib import sha256
+
 
 def pipeline_diagram_data(plan, *, records=None):
     """Use the exact show(..., json_output=True) declaration and step receipts."""
@@ -17,6 +19,8 @@ def pipeline_diagram_data(plan, *, records=None):
     if any(not isinstance(n, str) or not n.strip() for n in names) or len(set(names)) != len(names):
         raise ValueError("step names must be unique")
     by_name = {}
+    # Stable within one pipeline across insertions and changes to declaration order.
+    identities = {name: "step-" + sha256(name.encode("utf-8")).hexdigest() for name in names}
     positions = {name: i for i, name in enumerate(names)}
     last, failed = -1, False
     if records is not None:
@@ -50,10 +54,10 @@ def pipeline_diagram_data(plan, *, records=None):
         status, tone = by_name.get(name, ("宣言のみ" if records is None else "実行証跡なし", "neutral"))
         network = "network" if step["network"] else "local"
         note = f"{network} | 成果物宣言 {len(step['outputs'])} | {status}"
-        nodes.append({"id": f"step-{i}", "label": name, "note": note, "tone": tone,
+        nodes.append({"id": identities[name], "label": name, "note": note, "tone": tone,
                       "step": i})
         if i > 1:
-            edges.append({"source": f"step-{i-1}", "target": f"step-{i}",
+            edges.append({"source": identities[names[i - 2]], "target": identities[name],
                           "label": "宣言順"})
     return {"title": "パイプラインの宣言と証跡", "layout": "cards",
             "appearance": "tinted", "nodes": nodes, "edges": edges,

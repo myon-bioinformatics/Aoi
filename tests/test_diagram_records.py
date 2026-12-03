@@ -31,9 +31,10 @@ class DiagramRecordsTests(unittest.TestCase):
         self.assertEqual(data["nodes"][1]["tone"], "danger")
         self.assertIn("実行証跡なし", data["nodes"][2]["note"])
         self.assertNotIn("private", json.dumps(data))
+        first, second, third = (n["id"] for n in data["nodes"])
         self.assertEqual(data["edges"], [
-            {"source": "step-1", "target": "step-2", "label": "宣言順"},
-            {"source": "step-2", "target": "step-3", "label": "宣言順"}])
+            {"source": first, "target": second, "label": "宣言順"},
+            {"source": second, "target": third, "label": "宣言順"}])
         wrong = copy.deepcopy(records)
         wrong[1]["argv"] = ["other"]
         with self.assertRaises(ValueError):
@@ -49,3 +50,17 @@ class DiagramRecordsTests(unittest.TestCase):
         self.assertEqual(plan["name"], "")
         self.assertIsNone(records[0]["pipeline"])
         self.assertIn("skipped: dry-run", pipeline_diagram_data(plan, records=records)["nodes"][0]["note"])
+
+
+    def test_step_identity_survives_insertion(self):
+        def snapshot(names):
+            p = {"name": "demo", "_root": Path("."),
+                 "step": [{"name": name, "run": ["echo"]} for name in names]}
+            return pipeline_diagram_data(json.loads(show(p, json_output=True)))
+
+        before, after = snapshot(["取得", "検証"]), snapshot(["取得", "準備", "検証"])
+        old = {node["label"]: node["id"] for node in before["nodes"]}
+        new = {node["label"]: node["id"] for node in after["nodes"]}
+        self.assertEqual(old, {name: new[name] for name in old})
+        self.assertEqual(len(set(new.values()) - set(old.values())), 1)
+        self.assertEqual(after["rows"], [[new[name]] for name in ("取得", "準備", "検証")])

@@ -35,10 +35,10 @@ It only measures; it does not exclude or judge good and bad (that is the job of 
 
 Team membership and display names are given explicitly in the analysis settings' `[teams]`. If an undefined team appears, it is an error rather than being silently dropped.
 
-The main columns are listed at the top of `npb/team_season.py`. Rank (`rank`) is a value derived from winning percentage and
+The main columns are listed at the top of `sakalib/team_season.py`. Rank (`rank`) is a value derived from winning percentage and
 does not reproduce the official tie rules, so ties are marked `rank_tie = true`.
 
-There are also the outlook for remaining games, CS probability, and clinch magic numbers (`npb/season_simulator.py`, [docs/season-simulator.md](docs/season-simulator.md)), annual stats auditing (`npb/annual_audit.py`), and synthetic league generation (`npb/synthetic_league.py`).
+There are also the outlook for remaining games, CS probability, and clinch magic numbers (`sakalib/season_simulator.py`, [docs/season-simulator.md](docs/season-simulator.md)), annual stats auditing (`sakalib/annual_audit.py`), and synthetic league generation (`sakalib/synthetic_league.py`).
 
 This repository was split out from the [Aoi](https://github.com/myon-bioinformatics/Aoi) subproject [`sakanalytics/`](https://github.com/myon-bioinformatics/Aoi/tree/main/sakanalytics) (see "Relationship with Aoi" below).
 
@@ -46,17 +46,13 @@ This repository was split out from the [Aoi](https://github.com/myon-bioinformat
 
 ### Generic single file (`sakanalytics.py`)
 
-`sakanalytics.py` is the domain-independent edition: standard library only, and the file runs on its own (copy it anywhere, or `curl` it). It has 📐 `check_eps` / `lift` (ε as a symbol: detect a value exactly on a boundary, lift it only when a caller passes ε), 📊 `describe`, ⚖️ `compare` / `boundary`, 📈 `scale` (`log_scale` / `linear_scale` / `adjust_narrow` / `round_score`), 🔊 PCM WAV I/O and levels, 📡 spectrum and filters, and 🤫 silence detection, with comma-separated and CSV input for the numeric commands. Team × season metrics, simulation and sequence convergence are in `npb/` (below).
+`sakanalytics.py` is the domain-independent edition: standard library only, and the file runs on its own (copy it anywhere, or `curl` it). It has 📐 `check_eps` / `lift` (ε as a symbol: detect a value exactly on a boundary, lift it only when a caller passes ε), 📊 `describe`, ⚖️ `compare` / `boundary`, 📈 `scale` (`log_scale` / `linear_scale` / `adjust_narrow` / `round_score`), with comma-separated and CSV input for the numeric commands. Team × season metrics, simulation and sequence convergence are in `sakalib/` (below).
 
 ```bash
 python sakanalytics.py 0 --lo 0 --eps 0.1             # boundary (the default command)
 python sakanalytics.py describe 1 2 3
 python sakanalytics.py scale 1 10 --anchor 10
 python sakanalytics.py scale --linear --factor 0.97 3 4
-python sakanalytics.py wav-info tone.wav
-python sakanalytics.py levels tone.wav
-python sakanalytics.py spectrum tone.wav
-python sakanalytics.py silence tone.wav
 uv tool install . && sakanalytics 0 --lo 0 --eps 0.1
 # Or: uv tool install git+https://github.com/myon-bioinformatics/SakAnalytics.git
 ```
@@ -73,30 +69,16 @@ sakanalytics 0.5 --lo 0 --hi 1
 sakanalytics 0 --lo 0 --eps -1  # invalid epsilon: exit 2
 ```
 
-PCM WAV (integer 8/16/24/32-bit only), levels, a spectrum and RBJ biquad filters, and silence detection also live in this file (`read_wav` / `write_wav` / `mix_mono` / `normalize` / `peak_amplitude` / `rms_amplitude` / `peak_dbfs` / `rms_dbfs` / `fft` / `magnitude_spectrum` / `stft` / `dominant_frequency` / `lowpass` / `highpass` / `bandpass` / `detect_silence` / `trim_silence`). There is no numpy or `audioop`. Sample values are channel × frame lists in `[-1, 1]`. Peak and RMS dBFS use `20 * log10`; complete silence is `None`, not `-inf`.
+PCM WAV, FFT/STFT, filters and silence detection moved to [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/main/seqlib/signal.py). Use its canonical `python -S -m seqlib.signal` CLI. No legacy alias is provided.
 
-`detect_silence` and `trim_silence` mark a frame as silent when the `peak_dbfs` of that one frame (all channels) is `None` or strictly below `threshold` (default `-40` dBFS, the same scale as `peak_dbfs`). Intervals are half-open frame ranges `[start, end)`. `min_duration` is the shortest silence that is kept, in seconds (default `0.1`). `trim_silence` removes a leading and a trailing interval that meet that length; silence in the middle is kept.
-
-CLI subcommands `wav-info`, `levels`, `spectrum`, and `silence` always print `json.dumps(..., allow_nan=False)` (no `--format` or `--json`). `wav-info` reports `rate`, `sampwidth`, `channels`, `frames`, and `duration` in seconds. `levels` reports peak and RMS amplitude and dBFS. `spectrum` defaults to `dominant_frequency` plus a short time-averaged one-sided spectrum (`n_fft=256`, 129 bins) so a 1-second 44.1 kHz file stays a few kilobytes; pass `--stft` for the full STFT. Uncomputable `dominant_frequency` and silent dBFS values are `null`. `silence` lists the intervals and a trim summary (`trimmed.start` / `end` / `frames` / `duration`).
-
-```bash
-python -c "from sakanalytics import write_wav; write_wav('tone.wav', [[0.0, 0.0, 0.0, 0.5, -0.5, 0.5, 0.0, 0.0]], rate=8)"
-python sakanalytics.py wav-info tone.wav
-# {"rate": 8, "sampwidth": 2, "channels": 1, "frames": 8, "duration": 1.0}
-python sakanalytics.py levels tone.wav
-# {"peak_amplitude": 0.5, "rms_amplitude": 0.30618621784789724, "peak_dbfs": -6.020599913279624, "rms_dbfs": -10.280287236002437}
-python sakanalytics.py silence --min-duration 0.25 tone.wav
-# {"threshold": -40.0, "min_duration": 0.25, "intervals": [{"start": 0, "end": 3, "start_sec": 0.0, "end_sec": 0.375}, {"start": 6, "end": 8, "start_sec": 0.75, "end_sec": 1.0}], "trimmed": {"start": 3, "end": 6, "frames": 3, "duration": 0.375}}
-```
-
-The rest of the repository needs Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). 📦 There are no runtime dependencies: `sakanalytics.py` is standard library only. 🧮 polars is in the `dev` group, for the internal analyses in `npb/` and `core/`. ortools is optional; exact solving (`npb/season_exact.py`) runs only when `npb/season-requirements.txt` is installed.
+The rest of the repository needs Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). 📦 There are no runtime dependencies: `sakanalytics.py` is standard library only. 🧮 polars is in the `dev` group, for the internal analyses in `sakalib/`. ortools is optional; exact solving (`sakalib/season_exact.py`) runs only when `npb/season-requirements.txt` is installed.
 
 ```bash
 git clone https://github.com/myon-bioinformatics/SakAnalytics.git
 cd SakAnalytics
 uv sync
-uv run python npb/team_season.py --help
-uv run python npb/team_season.py --games <games.jsonl> --config <analysis.toml> --out <season.jsonl>
+uv run python sakalib/team_season.py --help
+uv run python sakalib/team_season.py --games <games.jsonl> --config <analysis.toml> --out <season.jsonl>
 ```
 
 The input `--games` is an observation dataset (one game per line: `key, date, home, away, hs, as`, the form [QueRyu](https://github.com/myon-bioinformatics/QueRyu) builds), and `--config` is the analysis settings TOML including `[teams]`. If batting, fielding, or line score observations exist, `--batting`, `--fielding`, and `--linescore` add columns.
@@ -105,19 +87,19 @@ Zero handling: a "vs. the other teams of the league" column is null (not NaN, no
 
 ## Layout
 
-Only the generic single file `sakanalytics.py` (and `conftest.py`) sits at the top. NPB / season-specific modules are in `npb/`, general-purpose ones in `core/`. Modules import each other by plain name: the tests put `.`, `core` and `npb` on the path (`pyproject.toml`), and inside Aoi the path is set by Aoi (`aoi.py`).
+Only the generic single file `sakanalytics.py` (and `conftest.py`) sits at the top. Sub-feature modules live in the `sakalib/` package (`sakalib/*.py`, imported as `sakalib.*`), while non-code NPB season fixtures and optional OR-Tools requirements remain in `npb/`. Tests put `.` on `pythonpath` (`pyproject.toml`), and inside Aoi the path is set by Aoi (`aoi.py`).
 
 | File | Contents |
 |---|---|
-| `sakanalytics.py` | Generic single file, standard library only (see above). Includes 📈 `scale`, 🔊 WAV / levels, 📡 spectrum / filters, 🤫 `detect_silence` / `trim_silence`, and CLI `wav-info` / `levels` / `spectrum` / `silence` |
-| `npb/team_season.py` | CLI. Team × season metrics (main columns listed at the top) |
-| `npb/season_simulator.py`, `npb/season_exact.py` | Outlook for remaining games (standard library) and optional OR-Tools clinch determination ([docs/season-simulator.md](docs/season-simulator.md), [docs/season-simulator-plan.md](docs/season-simulator-plan.md)) |
-| `npb/annual_audit.py` | Auditing annual team tables (integer fields and published digits) |
-| `npb/synthetic_league.py`, `npb/league_laboratory.py` | Synthetic leagues with annual stats fixed first, and experiments on them |
-| `core/neighbors.py` | Descriptive neighbors that don't use results |
-| `core/proposition_seed_audit.py`, `npb/synthetic_rule_discovery.py` | Seed sensitivity of propositions, and tracking on synthetic data only (uses PythDRagoras) |
-| `npb/moshimo_box.py` | Moshimo Box (もしもボックス) for proposition generation: dials for a proposition's converse, inverse and contrapositive rates. The original's rate has no dial; it is read out (optional readout uses PythDRagoras) |
-| `npb/moshimo_pool.py` | Moshimo Pool (もしもプール): every formula a `rule_search` pool contains on its 2x2 table, a census by zero cells, and where the boundary formulas rank against the top-K cut. Stdlib + polars only (no numpy) |
+| `sakanalytics.py` | Generic single file, standard library only (see above). Includes 📈 `scale`, boundary and descriptive statistics |
+| `sakalib/team_season.py` | CLI. Team × season metrics (main columns listed at the top) |
+| `sakalib/season_simulator.py`, `sakalib/season_exact.py` | Outlook for remaining games (standard library) and optional OR-Tools clinch determination ([docs/season-simulator.md](docs/season-simulator.md), [docs/season-simulator-plan.md](docs/season-simulator-plan.md)); sample JSON and optional `season-requirements.txt` remain in `npb/` |
+| `sakalib/annual_audit.py` | Auditing annual team tables (integer fields and published digits) |
+| `sakalib/synthetic_league.py`, `sakalib/league_laboratory.py` | Synthetic leagues with annual stats fixed first, and experiments on them |
+| `sakalib/neighbors.py` | Descriptive neighbors that don't use results |
+| `sakalib/proposition_seed_audit.py`, `sakalib/synthetic_rule_discovery.py` | Seed sensitivity of propositions, and tracking on synthetic data only (uses PythDRagoras) |
+| `sakalib/moshimo_box.py` | Moshimo Box (もしもボックス) for proposition generation: dials for a proposition's converse, inverse and contrapositive rates. The original's rate has no dial; it is read out (optional readout uses PythDRagoras) |
+| `sakalib/moshimo_pool.py` | Moshimo Pool (もしもプール): every formula a `rule_search` pool contains on its 2x2 table, a census by zero cells, and where the boundary formulas rank against the top-K cut. Stdlib + polars only (no numpy) |
 | `tests/` | pytest, one file per module or feature (`test_<module>.py`; `test_sakanalytics.py` is the generic file, `test_neighbor_retention.py` pairs with [docs/neighbor-retention.md](docs/neighbor-retention.md)). `test_fleet.py`: CI pins, vendor lock and dispatch, Node entries, the launcher and the benchmark `-O` guard, through the parent's shared checks (`vendor/fleet_check.py`, pinned in `vendor.lock.json`). `test_no_sibling_imports.py`: the Aoi boundary |
 
 ## Moshimo Box (もしもボックス)
@@ -125,11 +107,11 @@ Only the generic single file `sakanalytics.py` (and `conftest.py`) sits at the t
 A proposition "if A then B" and its converse, inverse and contrapositive all read the same 2x2 table of units. In proposition generation (`pythdragoras/rule_search.py`) a candidate rule is ranked by the Matthews correlation (MCC) of that table, counting its precision (the original's rate) and its recall (the converse's rate). Ranking by the original's own accuracy invites tuning toward it, so the box does the opposite: it never touches the original, turns the other three forms, and reads out what happens to the original's rate and to the ranking score (`mcc`). The box turns **three dials only: converse, inverse, contrapositive**. There is no dial for the original proposition: with the number of units fixed, the three rates fix the table, so the original's rate is a readout, never an input. Its odds are exactly the product of the dials' odds, `logit(original) = logit(converse) + logit(contrapositive) - logit(inverse)`: with the other two dials held, a higher converse or contrapositive raises the original, and a higher inverse lowers it.
 
 ```bash
-uv run python npb/moshimo_box.py --converse 0.6 --inverse 0.7 --contrapositive 0.8 --n 168 --sweep converse=0.3,0.5,0.7,0.9
+uv run python sakalib/moshimo_box.py --converse 0.6 --inverse 0.7 --contrapositive 0.8 --n 168 --sweep converse=0.3,0.5,0.7,0.9
 # read each table back through PythDRagoras' own evaluator (needs PYTHONPATH=<Aoi>/pythdragoras)
-uv run python npb/moshimo_box.py --converse 0.6 --inverse 0.7 --contrapositive 0.8 --n 168 --readout usually
+uv run python sakalib/moshimo_box.py --converse 0.6 --inverse 0.7 --contrapositive 0.8 --n 168 --readout usually
 # start from a real proposition and turn its inverse (path is Aoi's cycles/c001-chunichi/outputs/propositions.jsonl)
-uv run python npb/moshimo_box.py --ledger propositions.jsonl --id P1 --sweep inverse=0.6,0.8,0.9
+uv run python sakalib/moshimo_box.py --ledger propositions.jsonl --id P1 --sweep inverse=0.6,0.8,0.9
 ```
 
 Three ways to use the other forms without touching the original:
@@ -147,10 +129,10 @@ The units are synthetic model checks (no randomness, never NPB observations). A 
 `pythdragoras/rule_search.py` tries every formula the candidate file allows, ranks them by MCC and keeps the top K; only those can be registered as propositions. Everything else never meets the converse, inverse and contrapositive a registered proposition is judged by, and it is where the zero cells are. A zero cell puts two forms on the boundary at once: `a = 0` makes the original and converse 0, `b = 0` makes the original and contrapositive 1 (no counterexample), `c = 0` makes the converse and inverse 1, `d = 0` makes the contrapositive and inverse 0. An empty row or column leaves a form with no unit (`rule_search` scores that table MCC 0.0 without saying so; `silent_zero_mcc` counts them). The Moshimo Box refuses an empty row or column always, and a zero cell unless an ε is given (`--eps`); the pool counts them ahead of time and substitutes nothing.
 
 ```bash
-uv run python npb/moshimo_pool.py --season outputs/season.jsonl --config analysis.toml --candidates rule_candidates.toml --top 20 --list 10 --json pool.json
+uv run python sakalib/moshimo_pool.py --season outputs/season.jsonl --config analysis.toml --candidates rule_candidates.toml --top 20 --list 10 --json pool.json
 ```
 
-It reads the same inputs as `rule_search` (units with the config's `[[exclude]]` applied and empty values in used columns dropped, the same formulas, the same ordering key) and counts with Python integers as bit sets, so numpy is not needed (if a numpy-based step is ever needed in a lean environment, Aoi's `shrink/numpy_min.py` route applies). The census lists, per zero-cell pattern, the number of formulas, the number of different unit sets they pick (logically equivalent formulas pick the same units), the share, how many are in the top K, and which forms sit on the boundary; then the best-ranked boundary formulas with their rank by MCC (ties share a rank). A row without a boundary can be given to the box: `moshimo_box.anchor(row)`.
+It reads the same inputs as `rule_search` (units with the config's `[[exclude]]` applied and empty values in used columns dropped, the same formulas, the same ordering key) and counts with Python integers as bit sets, so numpy is not needed (if a numpy-based step is ever needed in a lean environment, Aoi's `shrink/numpy_min.py` route applies). The census lists, per zero-cell pattern, the number of formulas, the number of different unit sets they pick (logically equivalent formulas pick the same units), the share, how many are in the top K, and which forms sit on the boundary; then the best-ranked boundary formulas with their rank by MCC (ties share a rank). A row without a boundary can be given to the box: `sakalib.moshimo_box.anchor(row)`.
 
 On Aoi's c001 pools the top 20 match `outputs/rules.jsonl` and `outputs/rules_r21.jsonl` exactly (a test checks this when Aoi is present). As of 2026-10-25, with the R11 and R21 candidate files, no boundary formula reaches the top 20 in either: 515 of 9,730 formulas (220 different unit sets) and 22,218 of 1,198,337 (3,207 different unit sets).
 
@@ -160,8 +142,8 @@ On Aoi's c001 pools the top 20 match `outputs/rules.jsonl` and `outputs/rules_r2
 
 | Where | What is detected | What ε does (only when passed) |
 |---|---|---|
-| `npb/team_season.py --wave-eps EPS` (`season_trajectory(..., wave_eps=)`) | the undamped wave, λ = 0 (the fit's boundary rows) | replaces λ = 0 by ε in that row; a `wave_lifted` column says which fits were lifted; `--meta-out` records `epsilon` (the ε and how many fits sit on the boundary) |
-| `npb/moshimo_box.py --ledger … --id … --eps EPS` (`table_of`, `anchor(record, eps)`) | a zero cell of a real proposition's 2x2 table (a rate exactly 0 or 1, its logit infinite) | the cell becomes ε units; the table is then exact (fractional cells: no unit list, no `--readout`); the lifted cells are printed and written to `--json` |
+| `sakalib/team_season.py --wave-eps EPS` (`season_trajectory(..., wave_eps=)`) | the undamped wave, λ = 0 (the fit's boundary rows) | replaces λ = 0 by ε in that row; a `wave_lifted` column says which fits were lifted; `--meta-out` records `epsilon` (the ε and how many fits sit on the boundary) |
+| `sakalib/moshimo_box.py --ledger … --id … --eps EPS` (`table_of`, `anchor(record, eps)`) | a zero cell of a real proposition's 2x2 table (a rate exactly 0 or 1, its logit infinite) | the cell becomes ε units; the table is then exact (fractional cells: no unit list, no `--readout`); the lifted cells are printed and written to `--json` |
 
 What is lifted is a boundary of a parameter or of a table, and only a value that is exactly on it. What is not:
 
@@ -187,10 +169,10 @@ AOI_ROOT=$PWD/.test-deps/aoi uv run --locked pytest -q --junitxml=reports/junit.
 
 - CLIs take paths such as `--cycle-dir` explicitly. Tests receive Aoi only through `AOI_ROOT` and ask Aoi's `aoi_paths.py` for data locations.
 - If `AOI_ROOT` doesn't point to Aoi (no `cycles/`), pytest stops at the start and gives the reason.
-- There are no runtime dependencies; polars (for `npb/` and `core/`) is in the `dev` group. ortools is optional; exact solving runs only when `npb/season-requirements.txt` is installed, and otherwise those tests are skipped.
+- There are no runtime dependencies; polars (for `sakalib/`) is in the `dev` group. ortools is optional; exact solving runs only when `npb/season-requirements.txt` is installed, and otherwise those tests are skipped.
 - In addition, tests use Aoi at `AOI_ROOT`.
   - Cycle data in `cycles/`.
-  - PythDRagoras's `propositions`: `core/proposition_seed_audit.py` and `npb/synthetic_rule_discovery.py` (its directory comes from Aoi's `aoi.py`: `conftest.py` appends `aoi.environment()`'s import paths after this repository; SakAnalytics names no sibling directory).
+  - PythDRagoras's `propositions`: `sakalib/proposition_seed_audit.py` and `sakalib/synthetic_rule_discovery.py` (its directory comes from Aoi's `aoi.py`: `conftest.py` appends `aoi.environment()`'s import paths after this repository; SakAnalytics names no sibling directory).
   - `tests/test_no_sibling_imports.py` confirms that no other Aoi sibling subprojects or `scripts/` are used (`propositions` is the known exception).
 
 CI (`.github/workflows/ci.yml`) does the same on the newest Python 3.x (older versions get the 3.12 SHA comparison only). The default ref is `refs/heads/main`, overridable via `aoi_ref` in `workflow_dispatch`. The resolved SHA is left in the job summary. pytest is `uv run pytest`.
@@ -207,7 +189,7 @@ This README starts from the same file as Aoi's `sakanalytics/README.md`. Links t
 
 `aoi_paths.py` lives in only one place, Aoi's top level (not in this repository). CLIs take `--cycle-dir`, and tests take only `AOI_ROOT`.
 
-`analysis_sha256` of `core/proposition_seed_audit.py` is compared with Aoi's `seed-evaluation.json` and `source-divergence.json`. Tests compare only against the checked-out Aoi copy and its sidecar. A hash that differs from the record is not let through by a local declaration. With `SOURCE_HASH_CHECK=report` (pull_request), mismatches warn and continue; anything else, including unset, fails. Push to main and schedule fail. Generated artifacts have not been regenerated.
+`analysis_sha256` of `sakalib/proposition_seed_audit.py` is compared with Aoi's `seed-evaluation.json` and `source-divergence.json`. Tests compare only against the checked-out Aoi copy and its sidecar. A hash that differs from the record is not let through by a local declaration. With `SOURCE_HASH_CHECK=report` (pull_request), mismatches warn and continue; anything else, including unset, fails. Push to main and schedule fail. Generated artifacts have not been regenerated.
 
 NPB-specific assumptions (number of teams, rounding, and head-to-head columns in annual tables, the CS rules preset `npb_rules()`, and the 2022 verification `season_verify_2022.py`) live in Aoi's `aoi_npb.py` and `scripts/`, and are received here as `AuditRules` and `Rules`.
 
@@ -263,7 +245,7 @@ MIT License ([LICENSE](LICENSE)). Same contents as Aoi's `LICENSE`.
 The following covers usage in Aoi's research cycle (c001: Chunichi and NPB data) and details of the columns built from research. Paths in the command examples (`sakanalytics/…`, `cycles/…`, `data/…`) are locations from Aoi's root.
 
 ```bash
-uv run python sakanalytics/npb/team_season.py --games data/observations/npb_calendar/games.jsonl \
+uv run python sakanalytics/sakalib/team_season.py --games data/observations/npb_calendar/games.jsonl \
   --config cycles/c001-chunichi/analysis.toml --out cycles/c001-chunichi/outputs/season.jsonl
 ```
 
@@ -336,8 +318,8 @@ Every column only "measures" and does not judge good or bad. Which research crea
 
 ## Annual team tables and synthetic leagues
 
-`npb/annual_audit.py` audits official annual stats for integer fields, published digits of rates, common columns between tables, and agreement with existing season tables.
-`npb/synthetic_league.py` fixes the whole league's annual stats first, checks the head-to-head capacity with integer max flow, and then expands into game results.
+`sakalib/annual_audit.py` audits official annual stats for integer fields, published digits of rates, common columns between tables, and agreement with existing season tables.
+`sakalib/synthetic_league.py` fixes the whole league's annual stats first, checks the head-to-head capacity with integer max flow, and then expands into game results.
 The main target is 2013–2026. The default is 14 years of 3 conditions × 1 set each, and it passes if the annual stats and game totals match for all 14 years.
 Covering past years or increasing the number generated is not required. Years before 2013 are kept for reference, separate from regular analysis, calibration, and pass judgement.
 It can build examples with the same runs scored/allowed but different win/loss allocation. Generated examples are not added to measured counts.
@@ -345,12 +327,12 @@ Procedure, generation families, and completion conditions are in [c001's fetch a
 
 ## Experiments on conditional generation, ability budgets, and scoring scales
 
-`npb/league_laboratory.py` runs an experiment that fixes runs scored/allowed and fills in hidden wins/losses, an experiment that allocates ability under the same point budget,
+`sakalib/league_laboratory.py` runs an experiment that fixes runs scored/allowed and fills in hidden wins/losses, an experiment that allocates ability under the same point budget,
 and an experiment that measures the same integer scores in 6 kinds of analysis units. It checks with annual stats first and expands only representative examples into games.
 It keeps ungeneratable examples, pass/fail of recommended conditions, fixed/new FP/FN, and rank changes between scales as material for the next propositions.
 
 ```bash
-python -S sakanalytics/npb/league_laboratory.py
+python -S sakanalytics/sakalib/league_laboratory.py
 ```
 
 Settings are in [league-laboratory.toml](https://github.com/myon-bioinformatics/Aoi/blob/main/cycles/c001-chunichi/league-laboratory.toml),
@@ -364,9 +346,9 @@ Balanced Accuracy / MCC to every proposition and each evaluated form. Zero denom
 Propositions without synthetic input also have seed evaluation fields, `None` when unevaluated. It is not limited to particular re-evaluation candidates.
 
 ```bash
-python aoi.py sakanalytics/core/proposition_seed_audit.py --cycle-dir cycles/c001-chunichi
+python aoi.py sakanalytics/sakalib/proposition_seed_audit.py --cycle-dir cycles/c001-chunichi
 # only when also regenerating the annual-stats evidence under the same conditions:
-python aoi.py sakanalytics/core/proposition_seed_audit.py --cycle-dir cycles/c001-chunichi --generate-plans
+python aoi.py sakanalytics/sakalib/proposition_seed_audit.py --cycle-dir cycles/c001-chunichi --generate-plans
 ```
 
 It uses the existing 3 series of synthetic annual stats, and ability budget seeds 0–9, 2023–2026, all 28 allocations, and decay 0/0.4.
@@ -377,8 +359,8 @@ Synthetic input covers 13 propositions; propositions lacking needed columns or a
 
 ## Node entry (Node 26+)
 
-- `node vendor/py_launch.cjs --env-var SYNTHETIC_LEAGUE_PYTHON -- npb/synthetic_league.py <args>`
-- `node vendor/py_launch.cjs --env-var ANNUAL_AUDIT_PYTHON -- npb/annual_audit.py <args>`
+- `node vendor/py_launch.cjs --env-var SYNTHETIC_LEAGUE_PYTHON -- sakalib/synthetic_league.py <args>`
+- `node vendor/py_launch.cjs --env-var ANNUAL_AUDIT_PYTHON -- sakalib/annual_audit.py <args>`
 
 There are no per-tool `.cjs` wrappers: each command calls the vendored shared launcher `vendor/py_launch.cjs` (pinned in `vendor.lock.json`) directly, and `--env-var` names the interpreter override. A Node older than 26 exits 2.
 Arguments, stdin/stdout/stderr and the exit code are passed through unchanged; Python runs with `-S`, including interpreter discovery.
@@ -398,17 +380,13 @@ python sakanalytics.py describe 45 52 48 61 50
 python sakanalytics.py compare --before 45 52 48 --after 40 44 46
 python sakanalytics.py scale 1 10 --anchor 10
 python sakanalytics.py scale --linear --factor 0.97 3 4
-python sakanalytics.py wav-info tone.wav
-python sakanalytics.py levels tone.wav
-python sakanalytics.py spectrum tone.wav
-python sakanalytics.py silence tone.wav
 ```
 
 最初の例は件数 5、平均 51.2、中央値 50 をJSONで返します。`population_stddev` は母標準偏差です。比較元の平均がゼロなら増減率は `null` と理由で返します。数列の収束判定はこの軽量版にはまだ含まれません。
 
 `uv tool install .`（または `uv tool install git+https://github.com/myon-bioinformatics/SakAnalytics.git`）で登録すると、`sakanalytics --help` から同じ機能を利用できます。Python 3.11 以降で動き、実行時に外部ライブラリは不要です。
 
-同じファイルに、PCM WAV の読み書きと音量（`read_wav` / `write_wav` / `peak_dbfs` / `rms_dbfs` など）、スペクトルとフィルタ（`fft` / `stft` / `dominant_frequency` / `lowpass` / `highpass` / `bandpass`）、無音の検出と切り出し（`detect_silence` / `trim_silence`）もあります。numpy と `audioop` は使いません。dBFS は `20 * log10` で、完全な無音は `-inf` ではなく `null`（関数では `None`）です。無音判定のしきい値は `peak_dbfs` と同じスケールで、既定は -40 dBFS、最短の長さは秒（既定 0.1 秒）、区間の単位はフレーム（半開区間 `[start, end)`）です。CLI の `wav-info` / `levels` / `spectrum` / `silence` はいつも JSON だけを出します。`spectrum` の既定は優占周波数と短い平均スペクトルで、STFT 全体は `--stft` のときだけ付きます。
+PCM WAV・FFT・フィルタ・無音検出は [SciSeqInfSuites の seqlib.signal](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/main/seqlib/signal.py) に移管しました。旧コマンドは残しません。
 
 ### カンマ区切りとCSVの入力
 

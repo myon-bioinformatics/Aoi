@@ -15,10 +15,13 @@ import statistics
 import sys
 import tomllib
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'pythdragoras'))
+_TOP = str(Path(__file__).resolve().parents[1])
+if _TOP not in sys.path:
+    sys.path.insert(1, _TOP)
+
 import polars as pl
 import propositions as pr
-import league_laboratory as lab
+from sakalib import league_laboratory as lab
 
 SCHEMA = 'aoi-proposition-seed-evaluation/1'
 # Fixed design declared by synthetic_p96_provenance.json; never infer coverage

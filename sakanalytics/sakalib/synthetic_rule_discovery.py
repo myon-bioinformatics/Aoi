@@ -1,19 +1,24 @@
 """Optional synthetic-only P96 follow-up. Never writes real ledgers or acceptance.
 
-Run through Aoi (python aoi.py sakanalytics/npb/synthetic_rule_discovery.py ...), which sets the import paths.
+Run through Aoi (python aoi.py sakanalytics/sakalib/synthetic_rule_discovery.py ...), which sets the import paths.
 Features reconstruct the checked game witness, using existing measurement and
 proposition predicates. Candidate selection only reads batch 0 / reversed;
 freeze its JSON registry before evaluating independent seeds and profiles.
 """
 from __future__ import annotations
 
-import argparse, hashlib, json, math, statistics
+import argparse, hashlib, json, math, statistics, sys
 from itertools import combinations; from pathlib import Path
 
 import polars as pl
 from propositions import _antecedent, load
-from team_season import allocation_table, rank_probability, to_team_games
-from synthetic_league import _season_witness, plan, validate_period
+
+_TOP = str(Path(__file__).resolve().parents[1])
+if _TOP not in sys.path:
+    sys.path.insert(1, _TOP)
+
+from sakalib.team_season import allocation_table, rank_probability, to_team_games
+from sakalib.synthetic_league import _season_witness, plan, validate_period
 
 FEATURES = ('rd', 'wins_vs_pythag', 'sim_p_upper', 'alloc_z_strat')
 

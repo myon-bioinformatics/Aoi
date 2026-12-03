@@ -2,8 +2,8 @@
 import json, random, statistics, subprocess, sys, time, tracemalloc, types
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'core'))  # neighbors.py は core/
-import neighbors  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from sakalib import neighbors  # noqa: E402
 
 
 def main():

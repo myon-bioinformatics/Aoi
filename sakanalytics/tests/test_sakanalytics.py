@@ -218,6 +218,6 @@ def test_sakanalytics_imports_only_the_standard_library():
             names.update(alias.name.split(".")[0] for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             names.add(node.module.split(".")[0])
-    assert "polars" not in names and "npb" not in names
+    assert not ({"polars", "sakalib", "npb", "core"} & names)
     assert names <= set(sys.stdlib_module_names)
 

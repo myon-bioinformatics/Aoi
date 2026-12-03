@@ -5,7 +5,7 @@ Node entries through the vendored py_launch.cjs, the launcher contract and the b
 アクションのピン・vendor-dispatch の中身・ベンチマークの -O ガード）は親の vendor/fleet_check.py を呼ぶ。
 ここに残すのは、このリポジトリの期待値（ピン・ツール・ケース・文言）だけ。
 
-Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- npb/<tool>.py ARGS` (no per-tool wrapper).
+Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- sakalib/<tool>.py ARGS` (no per-tool wrapper).
 """
 from __future__ import annotations
 import sys
@@ -43,8 +43,8 @@ ACTION_PINS = {
     "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
     "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
 }
-# Node 入口: ツール名 -> 本体（トップには汎用版だけ。ツールは npb/ にいる）。環境変数は <TOOL>_PYTHON
-TOOLS = {"annual_audit": "npb/annual_audit.py", "synthetic_league": "npb/synthetic_league.py"}
+# Node 入口: ツール名 -> 本体（トップには汎用版だけ。ツールは sakalib/ にいる）。環境変数は <TOOL>_PYTHON
+TOOLS = {"annual_audit": "sakalib/annual_audit.py", "synthetic_league": "sakalib/synthetic_league.py"}
 CASES = [{"id": "help", "args": ["--help"], "rc": 0}, {"id": "bogus", "args": ["--bogus"], "rc": 2}]
 BENCHMARK = "scripts/benchmark_neighbor_retention.py"
 # GitHub Actions の test ジョブでは、Node 26 が無いと fleet.node() が AssertionError で止める（skip にしない）
@@ -92,7 +92,7 @@ def test_ci_requires_node_for_node_entry_parity():
     assert "Require supported Node in parity CI" in job
 
 
-# ==== Node entry: parity with npb/<tool>.py, and the vendored launcher's contract
+# ==== Node entry: parity with sakalib/<tool>.py, and the vendored launcher's contract
 
 @pytest.mark.parametrize("tool", TOOLS)
 def test_no_per_tool_wrapper_and_readme_documents_the_direct_command(tool):
@@ -150,3 +150,13 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
     def test_no_top_level_vendor_package_imports(self):
         assert fleet.check_no_vendor_package_imports(ROOT) == []
+
+
+def test_shared_failure_handoff_declarations():
+    # Repository-specific expectations using the existing shared job reader.
+    job = fleet.workflow_job(ROOT, "failure-identity")
+    assert "    needs: [resolve-vendor, vendor-dispatch, test]" in job
+    assert "    if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}" in job
+    assert "      producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
+    assert "      contents: read" in job
+    assert "      actions: read" in job

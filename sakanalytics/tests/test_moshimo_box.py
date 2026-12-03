@@ -5,7 +5,7 @@ import inspect, json, math, random
 
 import pytest
 
-import moshimo_box as mb
+from sakalib import moshimo_box as mb
 
 
 def load_vendored(name, relpath):

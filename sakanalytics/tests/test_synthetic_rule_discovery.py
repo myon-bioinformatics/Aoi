@@ -3,7 +3,7 @@ from copy import deepcopy
 
 import pytest
 
-from synthetic_rule_discovery import characterize, discover, features, predictions, score
+from sakalib.synthetic_rule_discovery import characterize, discover, features, predictions, score
 
 
 def test_confusion_counts_and_counterexample_identity():

@@ -24,13 +24,10 @@ KNOWN_EXCEPTIONS = {
     ("tests/test_sakanalytics.py", "path:scripts"),
     # このリポジトリの scripts/ のベンチマーク（-O ガードが親の fleet_check.run_main に渡す場所）。Aoi の scripts/ ではない
     ("tests/test_fleet.py", "path:scripts/benchmark_neighbor_retention.py"),
-    ("core/proposition_seed_audit.py", "import:propositions"),
-    ("npb/synthetic_rule_discovery.py", "import:propositions"),
+    ("sakalib/proposition_seed_audit.py", "import:propositions"),
+    ("sakalib/synthetic_rule_discovery.py", "import:propositions"),
     # もしもボックスの --readout / readout() は、同じ表を PythDRagoras の評価で読み戻す（任意。遅延 import）
-    ("npb/moshimo_box.py", "import:propositions"),
-    # proposition_seed_audit は親ディレクトリの pythdragoras/ も探す（古い行。core/ に移ってからは無い場所を指し、
-    # 何もしない）。中身の SHA-256 が Aoi の seed-evaluation の記録と照合されるので、ここでは書き換えない
-    ("core/proposition_seed_audit.py", "path:pythdragoras"),
+    ("sakalib/moshimo_box.py", "import:propositions"),
 }
 
 
@@ -43,7 +40,10 @@ def _sources():
 
 
 def _local_modules():
-    return {p.stem for d in (".", "core", "npb", "tests") for p in (ROOT / d).glob("*.py")}
+    modules = {p.stem for d in (".", "tests") for p in (ROOT / d).glob("*.py")}
+    if (ROOT / "sakalib" / "__init__.py").is_file():
+        modules.add("sakalib")
+    return modules
 
 
 def _uses(tree):

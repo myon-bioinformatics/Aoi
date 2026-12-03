@@ -143,6 +143,28 @@ print(figure_markdown("stacked-bar", labels=["11/27", "11/28", "11/29"],
     ], title="増減の推移", orientation="v", barmode="relative"))
 ```
 
+既存の部品を配置済みの利用側では、ascii_artist の数値行列を正本として
+同じ符号付き数値を DRAgoWing に渡し、PySaiyanWeBoo で表示することもできる。
+次は ascii_artist #143（`7e8d434a719839a12ed61ccfe837d012eb9a20ba`）の
+行列契約を使う例であり、DRAgoWing 自身の依存は増やさない。
+
+```python
+from ascii_artist import make_figure
+from dragowing import stacked_bar_figure
+from pysaiyanweboo import plotly_figure, remote_scripts, render_document
+
+rows = make_figure("grid", matrix=[[9, 31, 72], [-8, -32, -52]])["data"]["matrix"]
+spec = stacked_bar_figure(["11/27", "11/28", "11/29"], [
+    {"name": "増加", "values": rows[0], "color": "#198fe0"},
+    {"name": "減少", "values": rows[1], "color": "#fa1935"},
+], title="増減の推移", orientation="v", barmode="relative")
+print(render_document(trusted_html=plotly_figure(spec),
+                      remote_scripts=remote_scripts("plotly.js")))
+```
+
+行・系列名の対応は呼び出し側が明示し、色は表示情報として扱う。
+静止画像が必要な場合は同じ spec を `figure_svg(spec)` へ渡せばよい。
+
 ```python
 from dragowing import figure_markdown, graph_figure
 

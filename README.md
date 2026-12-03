@@ -102,6 +102,23 @@ svg = figure_svg(spec)
 
 `value_prefix="¥"`、`value_suffix=" MiB"`、`value_format=",.2f"`、`orientation="h"` も指定できます。文字列は棒のラベルと Plotly の hover に使い、数値軸・元データは変換しません。既存の Plotly.js と固定済み plotly_min SVG が同じ trace.text を利用します。
 
+### 🧭 静止した針メーター
+
+`needle_figure(value, lo, hi)` は半円の目盛り・目盛りの数字・針 1 本・数値の表示だけを描く、動きのないメーターです。左端が `lo`、右端が `hi`。Plotly の figure JSON を返し、HTML は plotly.js、SVG は `figure_svg`（固定済み plotly_min、Chrome なし）が同じ JSON から描きます。
+
+```python
+from dragowing import needle_figure, figure_svg
+
+spec = needle_figure(72.5, 0, 100, title="CPU", unit=" %")
+svg = figure_svg(spec)
+```
+
+- `value` が `lo..hi` の外、`lo >= hi`、NaN・inf・bool・数値でない値は `ValueError`。切り詰めも丸めもしません（呼び出し側が直す）。
+- 入力値は針の trace の `meta`（`value`・`min`・`max`）にそのまま残ります。表示は `str(値)`、書式を変えるときだけ `value_format` / `tick_format`（Python の数値書式）。
+- `ticks` を省くと `lo` から `hi` まで 5 つの等間隔（割り切れれば整数）。`ticks=[0, 50, 100]` のように 2〜50 個の増加列も渡せます。
+- 動き・`:hover` に頼る情報はなく、図の中の座標は針の角度から計算した幾何だけです。温度計や波の仕組みはここにありません。
+- `figure_markdown("needle", value=72.5, lo=0, hi=100)` で `dragowing-figure` フェンスからも同じ構築関数を使えます。
+
 ## Making only the overlap computation lightweight
 
 `load_overlap(path, conds, backend="stdlib")` selects a limited path that does not load NumPy or Polars.

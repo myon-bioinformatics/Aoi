@@ -284,5 +284,124 @@ class SavedInputTests(unittest.TestCase):
                     saved.check()
 
 
+class FrozenExperimentProvenanceTests(unittest.TestCase):
+    """Test actual audit() through its historical-reader boundary, without replay."""
+
+    specs = (
+        ('league-laboratory', 'results.json', 'npb/league_laboratory.py', 'inputs.analysis_sha256'),
+        ('proposition-evaluation', 'seed-evaluation.json', 'core/proposition_seed_audit.py', 'analysis_sha256'),
+    )
+    generator = 'sakanalytics/npb/synthetic_league.py'
+    generator_new = 'sakanalytics/sakalib/synthetic_league.py'
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.history = {}
+        self.old_generator = b'original generator\n'
+        self.freeze(saved.EXPERIMENT_REF, self.generator, self.old_generator)
+        holdout = dict(source_reference=saved.HOLDOUT_REF, source_sha256={},
+                       inputs_sha256={}, artifacts_sha256={})
+        self.write(f'{saved.OUT}/littlebit-holdout/holdout.provenance.json',
+                   json.dumps(holdout).encode())
+        for folder, artifact, source, field in self.specs:
+            old = f'sakanalytics/{source}'
+            original = f'# historical {source}\n'.encode()
+            self.freeze(saved.EXPERIMENT_REF, old, original)
+            hashes = dict(analysis_sha256=_sha(original),
+                          generator_sha256=_sha(self.old_generator))
+            report = dict(inputs=hashes) if field.startswith('inputs.') else hashes
+            self.freeze(saved.EXPERIMENT_REF, f'{saved.OUT}/{folder}/{artifact}',
+                        json.dumps(report).encode())
+
+    def write(self, path, data):
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+
+    def freeze(self, ref, path, data):
+        self.history[ref, path] = data
+        self.write(path, data)
+
+    def read_history(self, root, ref, path):
+        self.assertEqual(root, self.root)
+        return self.history[ref, path]
+
+    def audit(self):
+        return saved.audit(self.root, read_history=self.read_history)
+
+    def move_sources(self):
+        self.write(self.generator_new, self.old_generator)
+        (self.root / self.generator).unlink()
+        for folder, artifact, source, field in self.specs:
+            old = f'sakanalytics/{source}'
+            new = f'sakanalytics/sakalib/{Path(source).name}'
+            original = self.history[saved.EXPERIMENT_REF, old]
+            current = original + b'# package import changed\n'
+            self.write(new, current)
+            (self.root / old).unlink()
+            sidecar = dict(schema='aoi-source-divergence/1', artifact=artifact,
+                           source_relocations={old: new, self.generator: self.generator_new},
+                           source_divergence=[dict(
+                               path=new, field=field, evidence_sha256=_sha(original),
+                               current_sha256=_sha(current), artifacts_regenerated=False,
+                               inputs_regenerated=False, reason='Reviewed package import change')])
+            self.write(f'{saved.OUT}/{folder}/source-divergence.json',
+                       json.dumps(sidecar).encode())
+
+    def test_original_and_relocated_sources_verify_without_rewriting_evidence(self):
+        self.assertEqual(self.audit()['verified_sources'], 4)
+        self.move_sources()
+        before = {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()}
+        self.assertEqual(self.audit()['frozen_experiments'], 2)
+        self.assertEqual(self.audit()['verified_sources'], 4)
+        self.assertEqual(before, {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()})
+
+    def test_changed_generator_rejected_after_relocation(self):
+        self.move_sources()
+        self.write(self.generator_new, b'changed generator')
+        with self.assertRaisesRegex(ValueError, 'missing or duplicate divergence'):
+            self.audit()
+
+    def test_historical_generator_mismatch_rejected(self):
+        self.history[saved.EXPERIMENT_REF, self.generator] = b'wrong history'
+        with self.assertRaisesRegex(ValueError, 'recorded hash does not match pinned history'):
+            self.audit()
+
+    def test_missing_generator_relocation_rejected(self):
+        self.move_sources()
+        folder = self.specs[0][0]
+        path = f'{saved.OUT}/{folder}/source-divergence.json'
+        sidecar = json.loads((self.root / path).read_bytes())
+        del sidecar['source_relocations'][self.generator]
+        self.write(path, json.dumps(sidecar).encode())
+        with self.assertRaises(FileNotFoundError):
+            self.audit()
+
+    def test_changed_analysis_after_review_rejected(self):
+        self.move_sources()
+        self.write('sakanalytics/sakalib/league_laboratory.py', b'unreviewed change')
+        with self.assertRaisesRegex(ValueError, 'invalid divergence'):
+            self.audit()
+
+    def test_frozen_artifact_change_rejected_after_relocation(self):
+        self.move_sources()
+        folder, artifact, _, _ = self.specs[0]
+        self.write(f'{saved.OUT}/{folder}/{artifact}', b'{}')
+        with self.assertRaisesRegex(ValueError, 'frozen experiment bytes differ'):
+            self.audit()
+
+    def test_undeclared_analysis_change_rejected(self):
+        self.move_sources()
+        folder = self.specs[0][0]
+        path = f'{saved.OUT}/{folder}/source-divergence.json'
+        sidecar = json.loads((self.root / path).read_bytes())
+        sidecar['source_divergence'] = []
+        self.write(path, json.dumps(sidecar).encode())
+        with self.assertRaisesRegex(ValueError, 'missing or duplicate divergence'):
+            self.audit()
+
+
 if __name__ == "__main__":
     unittest.main()

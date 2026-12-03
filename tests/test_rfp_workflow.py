@@ -69,6 +69,56 @@ class RfpContract(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(na._rfp_inline_run(command))
 
+    def test_reusable_executable_inputs_are_not_an_rfp_bypass(self):
+        for filename, key in (("reusable-follow-main.yml", "check"),
+                              ("reusable-follow-main.yml", "after"),
+                              ("reusable-pages-static.yml", "build"),
+                              ("reusable-stdlib-runtime.yml", "commands")):
+            for uses in ("./.github/workflows/" + filename,
+                         "myon-bioinformatics/myon-bioinformatics/.github/workflows/" + filename + "@main",
+                         "myon-bioinformatics/myon-bioinformatics/.github/workflows/" + filename + "@" + "a" * 40):
+                with self.subTest(uses=uses, key=key):
+                    doc = workflow()
+                    job = {"uses": uses, "with": {key: "python -S tool.py --input file.json"}}
+                    doc["jobs"]["shared"] = job
+                    self.assertEqual(codes(doc), set())
+                    for bad in ("python -c 'print(1)'", "for x in a b; do echo $x; done",
+                                "curl a | tar xf -"):
+                        job["with"][key] = bad
+                        findings = na.rfp_workflow_findings(doc, "ci.yml")
+                        self.assertEqual([(x["code"], x["location"]) for x in findings],
+                                         [("imperative-input", "shared.with." + key)])
+                    job["with"][key] = "${{ inputs.command }}"
+                    self.assertEqual(codes(doc), {"unverified"})
+                    job["with"][key] = ""
+                    self.assertEqual(codes(doc), set())
+
+    def test_stdlib_runtime_command_sequence_and_data_inputs(self):
+        doc = workflow()
+        doc["jobs"]["runtime"] = {
+            "uses": "./.github/workflows/reusable-stdlib-runtime.yml",
+            "with": {"commands": "python -S one.py\npython -S two.py",
+                     "python-versions": '["3.12","3.15"]'},
+        }
+        self.assertEqual(codes(doc), set())
+        doc["jobs"]["runtime"]["with"]["commands"] += "\npython -c 'print(1)'"
+        self.assertEqual(codes(doc), {"imperative-input"})
+        doc["jobs"]["runtime"]["with"]["commands"] = "python -S one.py\n${{ inputs.command }}"
+        self.assertEqual(codes(doc), {"imperative-input"})
+        # A coincidentally named data input on a different workflow is not shell.
+        doc["jobs"]["runtime"]["uses"] = "example/other/.github/workflows/reusable-stdlib-runtime.yml@main"
+        self.assertEqual(codes(doc), set())
+
+    def test_github_script_is_embedded_implementation(self):
+        doc = workflow()
+        doc["jobs"]["test"]["steps"].append({
+            "uses": "actions/github-script@" + "a" * 40,
+            "with": {"script": "await github.rest.repos.get(context.repo)"},
+        })
+        findings = na.rfp_workflow_findings(doc, "ci.yml")
+        self.assertEqual([(x["code"], x["location"]) for x in findings],
+                         [("imperative-input", "test.steps[3].with.script")])
+
     def test_missing_producer_and_failure_gate(self):
         doc = workflow()
         collector = doc["jobs"]["failure-identity"]
@@ -165,6 +215,12 @@ class RfpContract(unittest.TestCase):
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertEqual(json.loads(result.stdout)["findings"][0]["code"], "imperative-run")
+            path.write_text("name: CI\non: push\njobs:\n  shared:\n"
+                            "    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-follow-main.yml@main\n"
+                            "    with:\n      check: |\n        python -c 'print(1)'\n", encoding="utf-8")
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertEqual(json.loads(result.stdout)["findings"][0]["location"], "shared.with.check")
             path.write_text("jobs: [\n", encoding="utf-8")
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)

@@ -209,6 +209,6 @@ def test_stdlib_substitution_reuses_primary_ci_without_duplicate_aoi_resolution(
     assert "uv sync --locked --no-install-package pysaiyanweboo --no-install-package numpy --python 3.15" in job
     assert ".venv/bin/python -c 'import numpy' && exit 1" in job
     assert ".venv/bin/python -c 'import polars'" in job
-    assert job.index("scripts/run_stdlib_paths.py --deps real reference.json") < job.index("scripts/run_stdlib_paths.py --deps min minimal.json") < job.index("cmp reference.json minimal.json")
+    assert job.index(".venv/bin/python scripts/run_stdlib_paths.py --deps real reference.json") < job.index(".venv/bin/python scripts/run_stdlib_paths.py --deps min minimal.json") < job.index("cmp reference.json minimal.json")
     assert job.index("cmp reference.json minimal.json") < job.index("Preserve JUnit report")
     assert "if: always()" in job[job.index("Preserve JUnit report"):]

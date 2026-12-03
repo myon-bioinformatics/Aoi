@@ -19,6 +19,7 @@ LittleBit は発想と計算手法だけを借りる（公式実装の踏襲で�
 from __future__ import annotations
 
 import math
+import operator
 from functools import lru_cache
 
 _EPS = math.ulp(1.0)
@@ -94,6 +95,47 @@ def _range_number(value):
     if type(value) is int or type(value) is float and math.isfinite(value):
         return value
     raise DataError("range values must be finite integers or floats")
+
+
+COMPARISON_OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt,
+                  ">=": operator.ge, "==": operator.eq, "!=": operator.ne}
+
+
+def compare_condition(facts, condition):
+    """Evaluate one declared {col, op, value} condition against scalar facts.
+
+    Return True or False for a known, comparable observation, None for an
+    absent or null observation. Invalid condition definitions or incompatible
+    observed values raise instead of turning bad input into a false result.
+    Numbers are compared without conversion/rounding; bool is not a number.
+    Strings use Python's exact ordering, and booleans allow equality only.
+    This evaluates a predicate, not a logical formula or a scientific proof.
+    """
+    if not isinstance(facts, dict):
+        raise DataError("facts must be an object")
+    if (not isinstance(condition, dict) or set(condition) != {"col", "op", "value"}
+            or not isinstance(condition["col"], str) or not condition["col"].strip()
+            or not isinstance(condition["op"], str) or condition["op"] not in COMPARISON_OPS):
+        raise PropositionError("condition must be {col, op, value} with a supported comparison")
+    col, op, target = condition["col"], condition["op"], condition["value"]
+
+    def kind(value):
+        if type(value) is bool:
+            return "bool"
+        if type(value) is str:
+            return "string"
+        _range_number(value)
+        return "number"
+
+    expected = kind(target)
+    if expected == "bool" and op not in ("==", "!="):
+        raise PropositionError("Boolean conditions allow only equality and inequality")
+    actual = facts.get(col)
+    if actual is None:
+        return None
+    if kind(actual) != expected:
+        raise DataError("observed value and condition value have incompatible types")
+    return COMPARISON_OPS[op](actual, target)
 
 
 def range_screen(candidates, rules, *, unit: str, facts=None) -> dict:

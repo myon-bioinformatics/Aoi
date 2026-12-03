@@ -2239,6 +2239,41 @@ def graph_spine_positions(nodes, edges, spine, *, dims=2):
     return {n: points[n] for n in nodes}
 
 
+def graph_lane_positions(lanes, *, x_coordinates=None):
+    """Place ordered groups in separate columns, without inferring any edges.
+
+    Each lane is an ordered sequence of unique node IDs (empty lanes retain
+    their x coordinate). Default columns are numbered from zero; explicit
+    finite distinct x coordinates support centered or unequal spacing. Each
+    lane is independently centered in the unit y interval, top to bottom.
+    Returned positions are ordinary graph_figure input, not source geometry.
+    """
+    if not isinstance(lanes, (list, tuple)) or not lanes:
+        raise ValueError("one or more ordered lanes required")
+    if x_coordinates is None:
+        x_coordinates = range(len(lanes))
+    xs = list(x_coordinates)
+    if (len(xs) != len(lanes) or any(type(x) not in (int, float) for x in xs)):
+        raise ValueError("one finite x coordinate per lane")
+    try:
+        xs = [float(x) for x in xs]
+    except OverflowError as exc:
+        raise ValueError("lane coordinate must be finite") from exc
+    if not all(math.isfinite(x) for x in xs) or len(set(xs)) != len(xs):
+        raise ValueError("lane coordinates must be finite and distinct")
+    positions = {}
+    for x, lane in zip(xs, lanes):
+        if not isinstance(lane, (list, tuple)):
+            raise ValueError("each lane must be an ordered sequence")
+        for i, node in enumerate(lane):
+            if not isinstance(node, str) or not node or node in positions:
+                raise ValueError("lane node IDs must be nonempty and globally unique")
+            positions[node] = (x, 1. - (i + .5) / len(lane))
+    if not positions:
+        raise ValueError("at least one lane node required")
+    return positions
+
+
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None):

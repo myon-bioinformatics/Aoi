@@ -425,3 +425,25 @@ plotly_min の静的2D SVGに投影しません。SSIS の PDB 3KMD を使った
 ### Shared color range for matrix comparisons
 
 Use `matrix_figure(x, y, rows, color_range=[low, high])` on each array with the same finite increasing interval. Existing Plotly/plotly_min render the common five-stop palette. `matrix_colors(rows, color_range=[low, high])` returns same-shaped literal #RRGGBB colors using existing `heat_color`; pass these to ascii_artist's explicit cell-color rows rather than recomputing the scale. Out-of-range or nonfinite values are rejected; matrix_figure retains existing `None` gaps. Row values are not quantized. Browser and SVG interpolation may differ in channel rounding; no pixel parity claim. The default matrix figure without color_range is unchanged.
+
+
+### Ordered lanes for graph views
+
+`graph_lane_positions(lanes, x_coordinates=None)` is the shared placement
+transform for explicit columns of nodes, including source/topic/target or
+workflow/job/run/evidence views. Lane order and member order are supplied
+by the consumer; empty lanes reserve space. The transform does not infer
+relations, modify IDs, or change source coordinates.
+
+```python
+from dragowing import graph_lane_positions, graph_figure
+
+positions = graph_lane_positions([["source:a"], ["topic:x"], ["target:a"]],
+                                 x_coordinates=[-1, 0, 1])
+spec = graph_figure(list(positions), [("source:a", "topic:x")],
+                    positions=positions)
+```
+
+A node may be represented by explicitly distinct display-role IDs; the
+consumer retains the canonical identity and relation provenance. Use the
+same graph_figure and SVG/Plotly output paths instead of a lane renderer.

@@ -479,7 +479,9 @@ class ChildEntriesThroughAoiTest(unittest.TestCase):
                     self.assertEqual(got, expect)
                     # Aoi 直下は NagoyAction にだけ渡す（annual_scope と aoi_npb が根のファイル）
                     self.assertEqual(str(root.resolve()) in got, name == "nagoyaction")
-                    self.assertNotIn(str((root / "dragowing").resolve()), got)
+                    dragowing_root = root / "dragowing"
+                    self.assertEqual(str(dragowing_root.resolve()) in got, name == "dragowing")
+                    self.assertNotIn(str((dragowing_root / "draglib").resolve()), got)
                     self.assertEqual(seen["path0"], str((root / name).resolve()))
 
     def test_missing_child_has_actionable_error(self):

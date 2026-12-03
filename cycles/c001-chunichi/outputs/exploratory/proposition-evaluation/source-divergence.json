@@ -1,0 +1,19 @@
+{
+  "schema": "aoi-source-divergence/1",
+  "artifact": "seed-evaluation.json",
+  "source_relocations": {
+    "sakanalytics/core/proposition_seed_audit.py": "sakanalytics/sakalib/proposition_seed_audit.py",
+    "sakanalytics/npb/synthetic_league.py": "sakanalytics/sakalib/synthetic_league.py"
+  },
+  "source_divergence": [
+    {
+      "path": "sakanalytics/sakalib/proposition_seed_audit.py",
+      "field": "analysis_sha256",
+      "evidence_sha256": "c265de65216a42e6241025eb1f2d218ca24ee3531ca1b81a857c6237bf86ac2a",
+      "current_sha256": "3a8357561021735c550f65335146dec8556ee4f3faac398d731c01ea76137153",
+      "artifacts_regenerated": false,
+      "inputs_regenerated": false,
+      "reason": "SakAnalytics package relocation: the analysis resolves its package root and imports league_laboratory from sakalib. Verified the original frozen source hash and the canonical current source hash; generator bytes and results are unchanged."
+    }
+  ]
+}

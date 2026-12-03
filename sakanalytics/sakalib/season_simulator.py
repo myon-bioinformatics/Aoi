@@ -1,7 +1,7 @@
 """Regular-season forecasts; no network access and no results after the cutoff."""
 from __future__ import annotations
 
-import argparse, hashlib, json, math, platform, random
+import argparse, hashlib, json, math, platform, random, sys
 from dataclasses import asdict, dataclass; from datetime import date, timedelta; from fractions import Fraction; from pathlib import Path
 
 
@@ -333,7 +333,10 @@ def main(argv=None):
             try:
                 from .season_exact import qualification, title_magic
             except ImportError:
-                from season_exact import qualification, title_magic
+                _top = str(Path(__file__).resolve().parents[1])
+                if _top not in sys.path:
+                    sys.path.insert(1, _top)
+                from sakalib.season_exact import qualification, title_magic
             row['qualification'] = {t: qualification(s, rules, t, seconds=args.solver_seconds)
                                     for t in rules.members}
             row['magic'] = title_magic(s, rules, seconds=args.solver_seconds)

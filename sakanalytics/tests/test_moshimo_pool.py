@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-import moshimo_box as mb
-import moshimo_pool as mp
+from sakalib import moshimo_box as mb
+from sakalib import moshimo_pool as mp
 
 pl = pytest.importorskip("polars")
 

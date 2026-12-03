@@ -10,7 +10,7 @@ from collections import Counter, defaultdict; from copy import deepcopy; from pa
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # sakanalytics.py はリポジトリ根
 from sakanalytics import linear_scale, log_scale  # noqa: E402
-import synthetic_league as sl
+from sakalib import synthetic_league as sl  # noqa: E402
 
 VIEWS = ("raw", "linear_097", "log1p", "sqrt", "capped4", "relative")
 SCHEMA = "aoi-league-laboratory/1"

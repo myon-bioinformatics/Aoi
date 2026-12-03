@@ -57,13 +57,13 @@ from __future__ import annotations
 import argparse, json, math, sys
 from pathlib import Path
 
-import synthetic_league as sl
 # 汎用の計算（ε の境界判定）はトップの sakanalytics.py。直接実行しても読めるように足す
 _TOP = str(Path(__file__).resolve().parents[1])
 if _TOP not in sys.path:
     sys.path.insert(1, _TOP)
 
 from sakanalytics import check_eps, lift
+from sakalib import synthetic_league as sl
 
 DIALS = ("converse", "inverse", "contrapositive")
 FORMS = ("original", "contrapositive", "converse", "inverse")

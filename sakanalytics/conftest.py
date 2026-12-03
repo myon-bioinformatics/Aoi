@@ -65,6 +65,6 @@ def aoi_root() -> Path:
 @pytest.fixture(scope="session")
 def primary_period():
     """Shared 14-year input. Tests that corrupt a witness work on a deep copy."""
-    from synthetic_league import period_experiment
+    from sakalib.synthetic_league import period_experiment
 
     return period_experiment()

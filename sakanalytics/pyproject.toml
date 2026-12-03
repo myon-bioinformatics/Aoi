@@ -7,7 +7,7 @@ name = "sakanalytics"
 version = "0.1.0"
 description = "数字は語る。だが、まだ語りきっていないことがある（Aoi の sakanalytics/ から独立）"
 requires-python = ">=3.11"
-# 📦 実行時の依存は無い（sakanalytics.py は標準ライブラリだけ）。polars は npb/・core/ の内部解析用で dev グループ。
+# 📦 実行時の依存は無い（sakanalytics.py は標準ライブラリだけ）。polars は sakalib/ の内部解析用で dev グループ。
 dependencies = []
 
 # 🧰 uv tool: `uv tool install .` で sakanalytics.py 1 ファイルがそのまま `sakanalytics` コマンドになる（ビルダーの写しは要らない）
@@ -26,6 +26,6 @@ package = false
 
 [tool.pytest.ini_options]
 # サイクルデータと PythDRagoras（propositions）は Aoi に残す。AOI_ROOT だけで Aoi の main を指す（.github/workflows/ci.yml）
-pythonpath = [".", "core", "npb"]
+pythonpath = ["."]
 testpaths = ["tests"]
 norecursedirs = [".test-deps", ".parent-dispatch", "build", "reports"]

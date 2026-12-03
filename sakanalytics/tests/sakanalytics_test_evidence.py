@@ -12,9 +12,17 @@ CYCLE = aoi_paths.resolve_cycle_path(ROOT)
 
 
 def aoi_copy(rel):
-    """Aoi の中の実体。Aoi が取り込んだ後は sakanalytics/<フォルダ>/、取り込む前は sakanalytics/ 直下。"""
-    moved = ROOT / 'sakanalytics' / rel
-    return moved if moved.is_file() else ROOT / 'sakanalytics' / Path(rel).name
+    """Aoi の中の実体。Aoi が取り込んだ後は sakanalytics/<フォルダ>/、取り込む前は旧配置（core/・npb/・直下）。"""
+    name = Path(rel).name
+    for cand in (
+        ROOT / 'sakanalytics' / rel,
+        ROOT / 'sakanalytics' / 'core' / name,
+        ROOT / 'sakanalytics' / 'npb' / name,
+        ROOT / 'sakanalytics' / name,
+    ):
+        if cand.is_file():
+            return cand
+    return ROOT / 'sakanalytics' / rel
 
 
 def verify_source_sha(out, artifact, field, recorded, source, *, report_only=False):

@@ -23,6 +23,8 @@ python -S scripts/check_child_heads.py --fail-on-diff
 
 同期した commit は `child-heads.json` に残らないので、`sha` を更新する PR はない。subtree の同期そのものは従来どおり PR で行い、自動マージはしない。
 
+2026-12-03: SakAnalytics main `a4f9d17ae5cce38e297abd54b29b47d7769b8c64` の全 58 ファイルを取り込み、`sakanalytics/` の Git tree を `bc7868a9869e6cba011321cc103b9db34101d87d` と完全一致させた。Git 接続の DNS 制約により GitHub API で blob と tree を同一 SHA で再構築したスナップショット上書きであり、子コミットを第2親にする非 squash merge は API が拒否したため実施していない。正規の `check_child_heads.py` は tree の一致から同期済み SHA を導く。分析の移動・import 変更を記録する来歴 sidecar を追加し、凍結結果・入力・generator bytes は変更しない。
+
 ### 子の検査の本体 `scripts/child_checks.py`（shared-tools.lock）
 
 6つの子が conftest.py と tests に同じ中身で持っている検査（AOI_ROOT の解決と import 経路、親ワークフローの pin、兄弟・scripts/ への参照禁止、Node 入口と Python の一致）の本体は Aoi の `scripts/child_checks.py` が原本で、`shared-tools.lock.json` で `vendor/aoi/scripts/child_checks.py` として子に配る（numpy_min・py_launch.cjs と同じ契約。標準ライブラリだけ、pytest を import しない）。子に残すのは子ごとに違う値（PIN、第三者依存、既知の例外、Node の入口名）と、本体を呼ぶ数行だけ。採用前に `tests/test_child_checks.py` が各 prefix で子の現在の検査と同じ答えになることを確かめる。採用した子は lock の `consumers` に足す。

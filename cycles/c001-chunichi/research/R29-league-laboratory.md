@@ -13,7 +13,7 @@
 
 ## 固定した実験の入口
 
-- 計算: [league_laboratory.py](../../../sakanalytics/npb/league_laboratory.py)。Python 3.11以上、標準ライブラリのみ。
+- 計算: [league_laboratory.py](https://github.com/myon-bioinformatics/Aoi/blob/bcad62202dd25f7e34e6d12b77ab0c8a4044b6c1/sakanalytics/npb/league_laboratory.py)。Python 3.11以上、標準ライブラリのみ。
 - 設定: [league-laboratory.toml](../league-laboratory.toml)。主対象は2013〜2026年の14年間。
 - [全比較表](../outputs/exploratory/league-laboratory/report.md) / [設定・固定候補・集約結果](../outputs/exploratory/league-laboratory/results.json)。
 - 全年成績・試合証跡を既存synthetic_leagueの整数最大流とvalidate_gamesで検証する。

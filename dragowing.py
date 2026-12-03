@@ -20,6 +20,7 @@ import argparse, base64, html, http.client, importlib, importlib.util, json, mat
 import urllib.error, urllib.request
 from collections import Counter, deque
 from copy import deepcopy
+from fractions import Fraction
 from functools import lru_cache
 from html import escape
 from html.parser import HTMLParser
@@ -1324,6 +1325,88 @@ def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
     return spec
 
 
+def needle_figure(value, lo, hi, *, title="", unit="", ticks=None,
+                  value_format=None, tick_format=None) -> dict:
+    """🧭 静止した針メーター: 半円の目盛り・目盛りの数字・針 1 本・数値の表示。
+
+    左端が lo、右端が hi。value は [lo, hi] の外なら ValueError（丸めず・黙って切り詰めず、
+    呼び出し側に直させる。bar_figure / range_screen_figure と同じく入力を検証して拒否する）。
+    lo・hi・value・ticks は有限の int / float だけ（bool・NaN・inf は拒否）、lo < hi。
+    値は trace.meta に入力のまま残す。表示の文字は value_format / tick_format（Python の数値書式）が
+    あればそれ、なければ str(値)。ticks を省くと lo から hi まで 5 つの等間隔
+    （割り切れるときは int、そうでなければ最も近い float）。
+    描くのは bar_figure と同じ plotly の figure JSON で、図形の座標だけが針の角度から計算した幾何。
+    HTML の plotly.js も、固定済み plotly_min の SVG（figure_svg）も同じ JSON を読む。
+    動き・ホバーに頼る情報は無い（hoverinfo は skip）。
+    """
+    def number(name, v):
+        if type(v) not in (int, float) or not math.isfinite(v):
+            raise ValueError(f"needle {name} must be a finite number")
+        return v
+
+    lo, hi, value = number("min", lo), number("max", hi), number("value", value)
+    if not lo < hi:
+        raise ValueError("needle min must be less than max")
+    if not lo <= value <= hi:
+        raise ValueError("needle value must be within min..max")
+    for name, text in (("title", title), ("unit", unit)):
+        if not isinstance(text, str):
+            raise TypeError(f"needle {name} must be a string")
+    for name, fmt in (("value_format", value_format), ("tick_format", tick_format)):
+        if fmt is not None and not isinstance(fmt, str):
+            raise TypeError(f"needle {name} must be a string or None")
+    if ticks is None:
+        a, b = Fraction(lo), Fraction(hi)
+        ticks = [(lambda f: int(f) if f.denominator == 1 else float(f))(a + (b - a) * i / 4)
+                 for i in range(5)]
+    else:
+        ticks = [number("tick", t) for t in ticks]
+        if not 2 <= len(ticks) <= 50:
+            raise ValueError("needle ticks must have 2..50 entries")
+        if any(not lo <= t <= hi for t in ticks) or any(a >= b for a, b in zip(ticks, ticks[1:])):
+            raise ValueError("needle ticks must increase within min..max")
+
+    def shown(v, fmt):
+        return str(v) if fmt is None else format(v, fmt)
+
+    def at(v, radius):
+        """v の位置（左端 = 180°、右端 = 0°）を半径 radius の点にする。"""
+        angle = math.pi * (1 - (v - lo) / (hi - lo))
+        return radius * math.cos(angle), radius * math.sin(angle)
+
+    ink, needle = "#1a1a1a", "#b3261e"   # 白地とのコントラストは 4.5 以上
+    arc = [at(lo + (hi - lo) * i / 120, 1.0) for i in range(121)]
+    tip, hub = at(value, 0.8), (0.0, 0.0)
+    skip = dict(hoverinfo="skip", showlegend=False)
+    data = [
+        dict(type="scatter", mode="lines", x=[x for x, _ in arc], y=[y for _, y in arc],
+             line=dict(color="#555555", width=3), **skip),
+        dict(type="scatter", mode="lines", x=[hub[0], tip[0]], y=[hub[1], tip[1]],
+             line=dict(color=needle, width=4), name="needle",
+             meta=dict(value=value, min=lo, max=hi), **skip),
+        dict(type="scatter", mode="markers", x=[hub[0]], y=[hub[1]],
+             marker=dict(color=needle, size=14), **skip),
+    ]
+    shapes = [dict(type="line", xref="x", yref="y", x0=at(t, 0.9)[0], y0=at(t, 0.9)[1],
+                   x1=at(t, 1.0)[0], y1=at(t, 1.0)[1], line=dict(color="#555555", width=2))
+              for t in ticks]
+    note = dict(xref="x", yref="y", showarrow=False, xanchor="center", yanchor="middle")
+    annotations = [dict(note, x=at(t, 1.14)[0], y=at(t, 1.14)[1], text=escape(shown(t, tick_format)),
+                        font=dict(size=13, color=ink)) for t in ticks]
+    annotations.append(dict(note, x=0, y=-0.22, font=dict(size=24, color=ink),
+                            text="<b>" + escape(shown(value, value_format) + unit) + "</b>"))
+    hidden = dict(visible=False, showgrid=False, zeroline=False, tickvals=[], fixedrange=True)
+    layout = _base_layout(
+        title={"text": title}, width=400, height=280,
+        margin=dict(l=24, r=24, t=56 if title else 16, b=16),
+        xaxis=dict(hidden, range=[-1.35, 1.35]),
+        yaxis=dict(hidden, range=[-0.4, 1.25], scaleanchor="x", scaleratio=1),
+        shapes=shapes, annotations=annotations, showlegend=False)
+    spec = {"data": data, "layout": layout}
+    json.dumps(spec, allow_nan=False)
+    return spec
+
+
 def matrix_figure(x, y, z, *, title="", x_title="", y_title="") -> dict:
     """🟦 分野を問わない行列の図（ヒートマップ）。ラベルの順と欠けを残し、呼び出し側のデータは写す。旧 Aoi の plot_specs。"""
     x, y, z = list(x), list(y), [list(row) for row in z]
@@ -2131,7 +2214,7 @@ def figure_fence_spec(source: str) -> dict:
     """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
 
     The caller registers this adapter explicitly with Markdown. It accepts only
-    bar, series, matrix and graph constructor arguments; the normal constructors
+    bar, series, needle, matrix and graph constructor arguments; the normal constructors
     still own their geometry and numeric/shape checks. No files, network, code
     evaluation, or arbitrary method names are accepted from the document.
     """
@@ -2158,7 +2241,7 @@ def figure_fence_spec(source: str) -> dict:
         record = json.loads(source, object_pairs_hook=pairs, parse_constant=invalid_number)
     except (RecursionError, json.JSONDecodeError) as exc:
         raise ValueError("invalid figure JSON") from exc
-    builders = {"bar": bar_figure, "series": series_figure,
+    builders = {"bar": bar_figure, "series": series_figure, "needle": needle_figure,
                 "matrix": matrix_figure, "graph": graph_figure}
     if (not isinstance(record, dict) or set(record) != {"kind", "args"}
             or not isinstance(record["kind"], str) or record["kind"] not in builders
@@ -2194,10 +2277,11 @@ def figure_fence_spec(source: str) -> dict:
     check(args)
     # Display-only formatting must not let a short format string allocate
     # an arbitrarily large label (e.g. 999999999f).
-    fmt = args.get("value_format")
-    if fmt is not None and (not isinstance(fmt, str)
-                            or not re.fullmatch(r",?(?:\.(?:[0-9]|1[0-2]))?[fFeEgGd%]?", fmt)):
-        raise ValueError("figure fence value_format supports grouping and precision 0..12 only")
+    for key in ("value_format", "tick_format"):
+        fmt = args.get(key)
+        if fmt is not None and (not isinstance(fmt, str)
+                                or not re.fullmatch(r",?(?:\.(?:[0-9]|1[0-2]))?[fFeEgGd%]?", fmt)):
+            raise ValueError(f"figure fence {key} supports grouping and precision 0..12 only")
     try:
         return builders[record["kind"]](**args)
     except (TypeError, KeyError, OverflowError, IndexError) as exc:

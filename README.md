@@ -113,6 +113,16 @@ Checks workflows and tests locally without waiting for GitHub Actions to finish.
 
 `nagoyaction actionlint` runs only actionlint and the `uses:` pin checks on the current directory's `.github/workflows` (`--root` to choose another): no SHA resolution, no pytest, no Aoi checkout. It reports every failure in one pass, and `--strict` makes stale SHA pins fail. The actionlint binary and its record stay in `~/.cache/nagoyaction/localci`, so linting another repository writes nothing into it.
 
+### Declarative CI / RFP inspection
+
+`nagoyaction actionlint --rfp --root <checkout> --xprobe-source <reviewed-xprobe.py>` runs the offline policy inspection using xprobe's existing YAML reader (Node 26 and the locked `tests/js` reader environment from xprobe). `--paths-file FILE` optionally selects newline-separated paths relative to the checkout; omit it to inspect all `.github/workflows/*.yml` and `.yaml` files. No workflow code is executed. The JSON result (`nagoyaction-rfp-workflow/1`) contains finding codes, paths and job/step locations. Exit 1 means findings or unavailable evidence; a missing parser or an empty selection is never a pass. Default `actionlint` and `--strict` retain their existing syntax and pin behavior; run those checks as well.
+
+This initial check detects known primary CI naming variants, embedded scripts and compound shell commands outside a conservative direct-command subset, missing `producer-failed`, unsafe/unknown collector gates, non-read-only collector permissions, missing transitive dependencies and statically named JUnit producers. It does not prove semantic ownership, evaluate arbitrary GitHub expressions, infer all matrix-generated artifact names, verify pins, or replace actionlint. The direct-command subset accepts line continuations and an exact `set -euo pipefail` bootstrap; unusual commands require review and simplification. Only repositories actually invoking this check have mechanical RFP enforcement. The policy is in the [parent RFP](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md#mandatory-declarative-ci-rfp). Do not install parser dependencies in production just to use unrelated NagoyAction functions.
+
+```sh
+NODE_PATH=../xprobe/tests/js/node_modules python -S nagoyaction.py actionlint --rfp --root . --xprobe-source ../xprobe/xprobe.py
+```
+
 actionlint itself is a Go program, but Go is not needed: localci downloads the prebuilt release binary and verifies its checksum. Where that is not possible (a closed network, a blocked or rate-limited GitHub API), `nagoyaction actionlint` works best effort instead of stopping:
 
 | What it can reach | actionlint | `uses:` pins |

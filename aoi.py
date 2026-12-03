@@ -54,6 +54,7 @@ import os
 import shlex
 import sys
 from pathlib import Path
+from runpy import run_path
 
 ROOT = Path(__file__).resolve().parent
 # -I / -P omit the script directory. aoi_paths.py sits next to this file; the child does not
@@ -62,7 +63,6 @@ if sys.flags.safe_path and str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
 
 import aoi_paths
-from vendor.cli_args import Command, run_command
 
 # Use checkout roots, not interiors of the canonical packages.
 # DRAgoWing uses its checkout root as the import path.
@@ -225,6 +225,12 @@ def launch(argv: list[str]) -> tuple[list[str], dict[str, str]]:
     return launched, env
 
 
+def _cli_runner():
+    """Load this checkout's locked command runner without importing a global vendor package."""
+    return run_path(str(Path(__file__).resolve().parent / "vendor" / "cli_args.py"),
+                    run_name="_aoi_cli_args")
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
@@ -236,7 +242,8 @@ def main(argv=None) -> int:
     cmd, env = launch(argv)
     # cli_args executes the already-resolved bootstrap without a shell or output capture.
     # No timeout/dry-run is requested; every completed child has a numeric exit status.
-    result = run_command(Command(tuple(cmd)), env=env, capture=False)
+    runner = _cli_runner()
+    result = runner["run_command"](runner["Command"](tuple(cmd)), env=env, capture=False)
     assert result.returncode is not None
     return result.returncode
 

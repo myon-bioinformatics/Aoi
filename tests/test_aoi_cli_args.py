@@ -12,13 +12,14 @@ import unittest
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import aoi
-from vendor.cli_args import Command, CommandResult, run_cli
 
 
 ROOT = Path(__file__).resolve().parents[1]
+CLI = aoi._cli_runner()
+Command, CommandResult, run_cli = (CLI[name] for name in ("Command", "CommandResult", "run_cli"))
 
 
 class LiveLauncherTests(unittest.TestCase):
@@ -26,19 +27,17 @@ class LiveLauncherTests(unittest.TestCase):
         argv = [sys.executable, "-I", "-S", "-c", "print('ok')"]
         env = {"AOI_ROOT": "/fixture", "AOI_RESEARCH_CYCLE": "test-cycle"}
         expected = Command(tuple(argv))
+        execute = Mock(return_value=CommandResult(expected.argv, 17, "", "", True))
         with (
             patch.object(aoi, "launch", return_value=(argv, env)) as launch,
-            patch.object(
-                aoi, "run_command",
-                return_value=CommandResult(expected.argv, 17, "", "", True),
-            ) as execute,
+            patch.object(aoi, "_cli_runner", return_value={**CLI, "run_command": execute}),
         ):
             self.assertEqual(aoi.main(["queryu", "--help"]), 17)
         launch.assert_called_once_with(["queryu", "--help"])
         execute.assert_called_once_with(expected, env=env, capture=False)
 
-    def test_no_target_keeps_posix_exports_without_running_a_child(self):
-        with patch.object(aoi, "run_command", side_effect=AssertionError("unexpected execution")):
+    def test_no_target_keeps_posix_exports_without_loading_the_runner(self):
+        with patch.object(aoi, "_cli_runner", side_effect=AssertionError("unexpected runner load")):
             stdout = StringIO()
             with redirect_stdout(stdout):
                 self.assertEqual(aoi.main([]), 0)

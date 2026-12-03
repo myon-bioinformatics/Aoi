@@ -3,12 +3,12 @@
   "files": [
     {
       "repository": "myon-bioinformatics/Aoi",
-      "ref": "4e45c3a7cbfdc1bfbd2b109f9e2a79a8b22f530e",
-      "commit": "4e45c3a7cbfdc1bfbd2b109f9e2a79a8b22f530e",
+      "ref": "829e99836cef71a669f7cdacec6d002d07da4c4d",
+      "commit": "829e99836cef71a669f7cdacec6d002d07da4c4d",
       "source": "shrink/numpy_min.py",
       "destination": "vendor/aoi/shrink/numpy_min.py",
-      "blob_sha": "fcb7c499711e37d38ad3a4a81da74d94938d8e4c",
-      "sha256": "1d9de0841868b240509402051fac015409d4109b579b73d5f35a3cb13f14c14f"
+      "blob_sha": "c616bb6bf81eff2697ae98bba9de6d197163f69b",
+      "sha256": "b132123dac83da717df126c32ab556b80d16a744cf0e26db52f97cb849e71cf5"
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",

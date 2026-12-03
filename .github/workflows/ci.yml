@@ -10,10 +10,26 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-env:
-  UV_PYTHON_PREFERENCE: only-managed  # "3.x" = the newest managed Python, never the runner's own
 
 jobs:
+  python-result-parity:
+    name: Python result parity
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare Python 3.15 and 3.12 results
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
+        with:
+          candidate-versions: "3.12"
+          case: >-
+            {"script":"blueprobe.py","args":["names","tests/cases/pages/github-io-html-import.json","--json"]}
+
   resolve-vendor:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -21,6 +37,8 @@ jobs:
       product_changed: ${{ steps.paths.outputs.product_changed }}
       workflow_changed: ${{ steps.paths.outputs.workflow_changed }}
       sha: ${{ steps.resolve.outputs.sha }}
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,6 +131,7 @@ jobs:
     needs: resolve-vendor
     runs-on: ubuntu-latest
     env:
+      UV_PYTHON_PREFERENCE: only-managed
       # LAB_SHA: past-pattern snapshot of mcp-toolcall-lab used as verification test data.
       # Fetched by SHA. The checkout must match this snapshot on every event.
       # A floating source-hash comparison is report-only on pull_request and

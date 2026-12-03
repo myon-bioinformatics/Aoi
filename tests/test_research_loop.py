@@ -135,7 +135,7 @@ def test_neighbor_feedback_html_roundtrip_and_restart(cycle, tmp_path):
     from autonomous import next_request
     from dragowing_inspect import inspect
     from feedback import observe_report, prepare_feedback
-    from neighbors import discover
+    from sakalib.neighbors import discover
     rows = [
         {'team': 'd', 'season': 2021, 'league': 'C', 'upper_half': False, 'rf_adv': -1., 'ra_adv': 1., 'vs_lower_wpct': .5},
         {'team': 't', 'season': 2021, 'league': 'C', 'upper_half': True, 'rf_adv': -.9, 'ra_adv': .9, 'vs_lower_wpct': .51},

@@ -6,11 +6,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for _p in (ROOT, ROOT / "research_loop", ROOT / "sakanalytics", ROOT / "sakanalytics/core", ROOT / "queryu", ROOT / "dragowing"):
+for _p in (ROOT, ROOT / "research_loop", ROOT / "sakanalytics", ROOT / "queryu", ROOT / "dragowing"):
     if str(_p) not in sys.path:
         sys.path.append(str(_p))
 
-from neighbors import discover
+from sakalib.neighbors import discover
 from neighbor_checks import check_pairs
 from dragowing_inspect import inspect
 from exploration import atomic_json, digest
@@ -20,7 +20,7 @@ from reports.research import build
 
 def prepare_feedback(root, cycle, state):
     files = [cycle / 'outputs/season.jsonl', cycle / 'outputs/sets.jsonl', cycle / 'outputs/propositions.jsonl',
-             cycle / 'analysis.toml', Path(__file__), root / 'sakanalytics/core/neighbors.py',
+             cycle / 'analysis.toml', Path(__file__), root / 'sakanalytics/sakalib/neighbors.py',
              root / 'research_loop/neighbor_checks.py']
     identity = digest({str(p.relative_to(root)) if p.is_relative_to(root) else p.name: hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None for p in files})
     path = state / 'feedback/observations.json'

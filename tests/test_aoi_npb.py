@@ -126,14 +126,14 @@ def test_aoi_entry_appends_only_the_siblings_a_child_needs(tmp_path):
     import shlex
     import aoi
     root = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
-    union = ("queryu", "blueprobe", "pythdragoras", "pythdragoras/core", "sakanalytics/npb", "sakanalytics", "dragowing")
+    union = ("queryu", "blueprobe", "pythdragoras", "pythdragoras/core", "sakanalytics", "sakanalytics/sakalib", "dragowing")
     assert aoi.SIBLINGS == {
         "blueprobe": ("queryu", "blueprobe"),
         "queryu": ("blueprobe", "queryu"),
-        "sakanalytics": ("pythdragoras", "pythdragoras/core", "sakanalytics/npb"),
-        "pythdragoras": ("pythdragoras", "sakanalytics", "sakanalytics/npb"),
+        "sakanalytics": ("pythdragoras", "pythdragoras/core", "sakanalytics", "sakanalytics/sakalib"),
+        "pythdragoras": ("pythdragoras", "sakanalytics", "sakanalytics/sakalib"),
         "dragowing": ("dragowing", "pythdragoras", "pythdragoras/core", "queryu"),
-        "nagoyaction": ("nagoyaction", "queryu", "sakanalytics/npb", "blueprobe", "."),
+        "nagoyaction": ("nagoyaction", "queryu", "sakanalytics", "sakanalytics/sakalib", "blueprobe", "."),
     }
     assert tuple(dict.fromkeys(rel for name, rels in aoi.SIBLINGS.items() if name != "nagoyaction" for rel in rels)) == union
     assert "." not in {rel for name, rels in aoi.SIBLINGS.items() if name != "nagoyaction" for rel in rels}

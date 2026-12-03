@@ -57,7 +57,7 @@ run = ["uv", "run", "python", "aoi.py", "blueprobe", "--source", "probelib.npb_t
 # 4. 測る
 [[step]]
 name = "measure"
-run = ["uv", "run", "python", "sakanalytics/sakanalytics.py", "--games", "{games}", "--config", "{config}",
+run = ["uv", "run", "python", "sakanalytics/sakalib/team_season.py", "--games", "{games}", "--config", "{config}",
        "--out", "{out}/season.jsonl", "--innings", "cycles/c001-chunichi/references/pr3-inning-team-year-metrics.csv.gz",
        "--batting", "data/observations/npb_team_batting/teams.jsonl",
        "--sensitivity-out", "{out}/trajectory_sensitivity_units.jsonl"]

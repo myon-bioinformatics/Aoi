@@ -69,12 +69,12 @@ import aoi_paths
 SIBLINGS: dict[str, tuple[str, ...]] = {
     "blueprobe": ("queryu", "blueprobe"),
     "queryu": ("blueprobe", "queryu"),
-    "sakanalytics": ("pythdragoras", "pythdragoras/core", "sakanalytics/npb"),
-    "pythdragoras": ("pythdragoras", "sakanalytics", "sakanalytics/npb"),
+    "sakanalytics": ("pythdragoras", "pythdragoras/core", "sakanalytics", "sakanalytics/sakalib"),
+    "pythdragoras": ("pythdragoras", "sakanalytics", "sakanalytics/sakalib"),
     "dragowing": ("dragowing", "pythdragoras", "pythdragoras/core", "queryu"),
 }
 _UNION = tuple(dict.fromkeys(rel for name in SIBLINGS for rel in SIBLINGS[name]))
-SIBLINGS["nagoyaction"] = ("nagoyaction", "queryu", "sakanalytics/npb", "blueprobe", ".")
+SIBLINGS["nagoyaction"] = ("nagoyaction", "queryu", "sakanalytics", "sakanalytics/sakalib", "blueprobe", ".")
 _BARE = object()
 
 # argv: mode, target, AOI_ROOT, AOI_RESEARCH_CYCLE, sibling dirs..., "--", script args...
@@ -196,7 +196,7 @@ def command(argv: list[str]) -> list[str]:
 def _child_key(cmd: list[str]) -> str | None:
     if cmd[1] == "-m":
         name = cmd[2].split(".")[0].lower() if len(cmd) > 2 else ""
-        name = {"queryulib": "queryu", "probelib": "blueprobe", "nagoyalib": "nagoyaction", "draglib": "dragowing"}.get(name, name)
+        name = {"queryulib": "queryu", "probelib": "blueprobe", "nagoyalib": "nagoyaction", "draglib": "dragowing", "sakalib": "sakanalytics"}.get(name, name)
         return name if name in SIBLINGS else None
     try:
         rel = Path(cmd[1]).resolve().relative_to(ROOT)

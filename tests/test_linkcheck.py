@@ -132,18 +132,9 @@ def _remote_rows(*paths):
 
 
 def _check_with_tree(rows, runner, *, repo_name="o/r", ref="a" * 40, cache_scope=None):
-    ghi = _link_provider("gh_identity")
-    assert ghi is not None and _link_provider("queryu") is not None
-
-    def handler(method, endpoint, **kwargs):
-        assert method == "GET" and kwargs["transport"] == "gh"
-        result = runner(["gh", "api", endpoint])
-        if result.returncode:
-            raise ghi.Error("test_transport")
-        return json.loads(result.stdout)
-
-    with ghi.request_stub(handler):
-        lc.check_remote(rows, repo_name, ref, runner=runner, cache_scope=cache_scope)
+    assert _link_provider("gh_identity") is not None
+    assert _link_provider("queryu") is not None
+    lc.check_remote(rows, repo_name, ref, runner=runner, cache_scope=cache_scope)
 
 
 def test_remote_pinned_tree_checks_many_paths_in_two_requests():
@@ -213,6 +204,21 @@ def test_remote_cache_corruption_requires_new_observation():
         _check_with_tree(rows, runner, cache_scope=scope)
         assert len(calls) == 4
         assert [r["remote"] for r in rows] == ["ok", "ok", "broken"]
+
+
+def test_partial_tree_with_denied_contents_is_unverified():
+    runner, calls = _tree_runner(truncated=True)
+
+    def denied(argv, **kwargs):
+        if "/contents/" in argv[2]:
+            return subprocess.CompletedProcess(argv, 1, "", "HTTP 403")
+        return runner(argv, **kwargs)
+
+    rows = _remote_rows("docs", "b.md", "missing.md")
+    with lc.remote_tree_cache() as scope:
+        _check_with_tree(rows, denied, cache_scope=scope)
+        assert all(r["status"] == "ok" and r["remote"] == "unverified" for r in rows)
+        assert not scope.receipts
 
 
 def test_remote_mutable_ref_does_not_acquire_tree():

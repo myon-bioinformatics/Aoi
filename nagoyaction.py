@@ -545,7 +545,7 @@ def _complete_link_tree(doc, repo, ref):
             and doc.get("complete") is True and doc.get("truncated") is False)
 
 
-def _remote_tree_index(repo: str, ref: str, cache_scope=None) -> tuple[set[str], set[str]] | None:
+def _remote_tree_index(repo: str, ref: str, runner, cache_scope=None) -> tuple[set[str], set[str]] | None:
     """Use the canonical full-tree API; unavailable evidence is not absence."""
     if not re.fullmatch(r"[0-9a-fA-F]{40}", ref):
         return None
@@ -555,6 +555,13 @@ def _remote_tree_index(repo: str, ref: str, cache_scope=None) -> tuple[set[str],
     if ghi is None or queryu is None:
         return None
     source = f"github:gh:{repo}@{ref}:gh-identity-tree/1:full"
+    # A caller-provided runner is a different observation scope. Keep the
+    # callable alive to avoid reusing an id after its object is collected.
+    if cache_scope is not None:
+        old_runner = getattr(cache_scope, "runner", runner)
+        if old_runner is not runner:
+            raise ValueError("remote tree cache requires one runner/authorization scope")
+        cache_scope.runner = runner
     key = "NagoyAction.tree-" + hashlib.sha256(source.encode()).hexdigest()
     cccc = _link_provider("cacherecycle") if cache_scope is not None else None
     store = cache_scope.directory / "store.jsonl" if cccc is not None else None
@@ -573,7 +580,21 @@ def _remote_tree_index(repo: str, ref: str, cache_scope=None) -> tuple[set[str],
                 pass
             cache_scope.receipts.pop(key, None)
         try:
-            doc = ghi.tree(repo, ref, depth=None, bulk=True, transport="gh")
+            if runner is subprocess.run:
+                doc = ghi.tree(repo, ref, depth=None, bulk=True, transport="gh")
+            else:
+                # Preserve the original injected-runner contract for offline
+                # tests/custom transport. All Git validation remains in GHI.
+                def request(method, endpoint, **kwargs):
+                    if method != "GET":
+                        raise ghi.Error("unexpected_tree_method")
+                    out = runner(["gh", "api", endpoint], capture_output=True,
+                                 text=True, check=False, timeout=kwargs["timeout"])
+                    if out.returncode:
+                        raise ghi.Error("tree_transport_unavailable")
+                    return json.loads(out.stdout)
+                with ghi.request_stub(request):
+                    doc = ghi.tree(repo, ref, depth=None, bulk=True, transport="gh")
         except (ghi.Error, OSError, subprocess.SubprocessError, ValueError) as exc:
             return {"state": "unavailable", "reason": type(exc).__name__, "source": source}
         if not _complete_link_tree(doc, repo, ref):
@@ -609,7 +630,7 @@ def check_remote(results: list[dict], repo: str, ref: str, runner=subprocess.run
     cache: dict[str, tuple[str, str]] = {}
     eligible = [r for r in results if r["kind"] == "relative"
                 and r.get("status") != "broken" and r.get("path")]
-    index = _remote_tree_index(repo, ref, cache_scope) if len({r["path"] for r in eligible}) > 2 else None
+    index = _remote_tree_index(repo, ref, runner, cache_scope) if len({r["path"] for r in eligible}) > 2 else None
     for r in eligible:
         path = r["path"]
         if path not in cache:

@@ -1,7 +1,7 @@
 """Orthogonal coordinate frames reuse the canonical SVD, not a second solver."""
 import math
 import unittest
-from pythdragoras import approximate_coordinates, restore_coordinate_frame
+from pythlib.coordinate_frames import approximate_coordinates, restore_coordinate_frame
 
 
 def restore(frame):

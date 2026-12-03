@@ -417,7 +417,7 @@ Grid coefficients are integer indices, rounded to nearest with ties to even.
 Step, origin and measured max/RMS/per-point distances use the caller's unit.
 
 ```python
-from pythdragoras import approximate_coordinates, restore_coordinate_frame
+from pythlib.coordinate_frames import approximate_coordinates, restore_coordinate_frame
 
 frame = approximate_coordinates([[1.24, -2.26, 0.04]], step=0.1)
 preview = restore_coordinate_frame(frame["origin"], frame["basis"],

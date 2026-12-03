@@ -25,7 +25,7 @@ PIN_CHILDREN = {
 }
 # 子の tests/test_no_sibling_imports.py の定数（採用後は子にこれだけが残る）
 SIBLING_CHILDREN = {
-    "sakanalytics": dict(third_party={"polars", "pytest", "ortools"}),
+    "sakanalytics": dict(third_party={"polars", "pytest", "ortools"}, extra_local=("sakalib",)),
     "pythdragoras": dict(third_party={"polars", "numpy", "pytest"}),
     "dragowing": dict(third_party={"polars", "numpy", "pytest"}, aoi_provided=(),
                       extra_local=("dragowing", "draglib", "reports")),

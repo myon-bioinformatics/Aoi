@@ -144,9 +144,8 @@ def trial_cli(argv=None) -> int:
 
     sys.path.insert(0, str(args.repo / "sakanalytics"))
 
-    sys.path.insert(0, str(args.repo / "sakanalytics" / "npb"))  # SakAnalytics #45: シーズンの関数は npb/team_season.py
     import polars as pl  # noqa: F401
-    import team_season as sa  # SakAnalytics #45: シーズンの関数は npb/team_season.py
+    from sakalib import team_season as sa
 
     cfg = tomllib.loads(args.config.read_text(encoding="utf-8"))
     traj = cfg.get("trajectory") or {}
@@ -457,8 +456,7 @@ def sensitivity_cli(argv=None) -> int:
 
     sys.path.insert(0, str(args.repo / "sakanalytics"))
 
-    sys.path.insert(0, str(args.repo / "sakanalytics" / "npb"))  # SakAnalytics #45: シーズンの関数は npb/team_season.py
-    import team_season as sa  # SakAnalytics #45: シーズンの関数は npb/team_season.py
+    from sakalib import team_season as sa
 
     cfg = tomllib.loads(args.config.read_text(encoding="utf-8"))
     traj = cfg.get("trajectory") or {}
@@ -665,7 +663,7 @@ LEVELS = (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 0.7, 2.3)
 
 
 def load_sa(root: Path = ROOT):
-    spec = importlib.util.spec_from_file_location("sakanalytics_flat", root / "sakanalytics" / "npb" / "team_season.py")  # SakAnalytics #45
+    spec = importlib.util.spec_from_file_location("sakanalytics_flat", root / "sakanalytics" / "sakalib" / "team_season.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)

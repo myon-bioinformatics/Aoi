@@ -40,7 +40,7 @@ EX_USAGE = 64
 EX_DATAERR = 65
 EX_NOINPUT = 66
 
-from season_simulator import Game, Snapshot  # noqa: E402
+from sakalib.season_simulator import Game, Snapshot  # noqa: E402
 
 
 # ==== analyze（旧 analyze.py）
@@ -2180,8 +2180,8 @@ def preclinch_dates_main(argv=None):
         ds=sorted(b['date'] for b in bounds)
         r=dict(year=year,kind='B_class' if inside else 'top3_no_CS',earliest=ds[0],latest=ds[1],exact=ds[0]==ds[1],bounds=bounds)
         if not r['exact'] and year==2016:
-            from season_simulator import Rules
-            from season_exact import solve
+            from sakalib.season_simulator import Rules
+            from sakalib.season_exact import solve
             rules=Rules(PRECLINCH_DATES_CL,('s','g','t','c','d','db'),True,3,'NPB-2016-CL',
                         'https://npb.jp/games/2016/info_cscl.html',False)
             previous=max(date(g['url']) for g in gs if date(g['url'])<ds[0])

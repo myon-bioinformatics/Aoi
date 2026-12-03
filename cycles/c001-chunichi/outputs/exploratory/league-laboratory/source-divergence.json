@@ -1,0 +1,19 @@
+{
+  "schema": "aoi-source-divergence/1",
+  "artifact": "results.json",
+  "source_relocations": {
+    "sakanalytics/npb/league_laboratory.py": "sakanalytics/sakalib/league_laboratory.py",
+    "sakanalytics/npb/synthetic_league.py": "sakanalytics/sakalib/synthetic_league.py"
+  },
+  "source_divergence": [
+    {
+      "path": "sakanalytics/sakalib/league_laboratory.py",
+      "field": "inputs.analysis_sha256",
+      "evidence_sha256": "98167cc34ae0b3a0c4027522a6f64516d9ab7dddfb4f9bc7ff5ea0cbf9447b73",
+      "current_sha256": "97bb2d96d44abe21ec1a343703d720bf4917c0eaf73aa59914e55eaf3e8f448a",
+      "artifacts_regenerated": false,
+      "inputs_regenerated": false,
+      "reason": "SakAnalytics package relocation: the analysis now imports synthetic_league from sakalib instead of the flat import. Verified the original frozen source hash and the canonical current source hash; generator bytes and results are unchanged."
+    }
+  ]
+}

@@ -334,3 +334,25 @@ without imposing file-size or call-frequency thresholds.
 
 The core import guard exercises `python -I -S` from an unrelated directory.
 No compatibility alias, new dependency, or vendor SHA relaxation is needed.
+
+## パイプライン宣言と実行証跡の構造図
+
+`nagoyalib.diagram_records.pipeline_diagram_data(plan, records=None)`
+は `show(..., json_output=True)` の JSON からカード図用データを作る。
+同一実行として呼出側が検証した `run(..., records=...)` の記録または
+受領 JSONL を任意で渡せる。図は宣言順と観測された終了コードを区別し、
+記録のないステップを成功・失敗・未実行と断定しない。
+
+```python
+import json
+from nagoyaction import load, show
+from nagoyalib.diagram_records import pipeline_diagram_data
+from ascii_artist import make_figure, figure_markdown
+
+plan = json.loads(show(load("pipelines/research.toml"), json_output=True))
+source = figure_markdown(make_figure("diagram", **pipeline_diagram_data(plan)))
+```
+
+呼出側が固定SHAの ascii_artist を用意する。図生成は実行・取得をせず、
+引数・変数・パス・ログを表示しない（ステップ名自体は公開可否を確認）。
+図の上限は64手順。超過時は呼出側で明示的に分割する。

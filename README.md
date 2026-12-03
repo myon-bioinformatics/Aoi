@@ -384,3 +384,24 @@ python pythdragoras.py pythagorean --for 80 --against 60
 JSONの `accuracy` は 0.85、`precision` は約 0.889、`recall` は 0.8、`f1` は約 0.842 です。ベイズの `posterior` は約 0.154、期待勝率は 0.64 です。定義できない値は `null` と理由で返します。ピタゴラス期待値の指数は `--exponent` で指定でき、省略時は 2 です。
 
 `uv tool install .`（または `uv tool install git+https://github.com/myon-bioinformatics/PythDRagoras.git`）で登録すると、`pythdragoras --help` から同じ機能を利用できます。Python 3.11 以降で動き、実行時に外部ライブラリは不要です。
+
+## 命題の評価記録を構造図にする
+
+`pythlib.diagram_records.proposition_diagram_data(result)` は既存の
+`pythlib.propositions.evaluate()` の結果をカード図のデータへ変換する。
+元の命題・対偶・逆・裏・任意の hold-out、明示的な評価省略、
+反例数、判定不能数と総合判定をそのまま利用する。判定をやり直さず、
+支持された統計命題に反例が残る場合も両方を表示する。
+
+```python
+from pythlib.diagram_records import proposition_diagram_data
+from ascii_artist import make_figure, figure_markdown
+
+# result = evaluate(...) で得た既存の評価結果
+source = figure_markdown(make_figure("diagram", **proposition_diagram_data(result)))
+```
+
+ascii_artist は呼出側がレビュー済み固定SHAで用意する。描画依存は
+PythDRagoras に追加しない。命題の文・IDを公開できるかは呼出側が確認し、
+図の文字数・レイアウト制約は既存の ascii_artist validator に委譲する。
+反例の個別値や実データは出さない。

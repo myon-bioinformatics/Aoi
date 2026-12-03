@@ -72,6 +72,44 @@ HTTPの取得・来歴管理を置き換えません。公開可能な小さな�
 明示的に移すため、QueRyuからCCCCへの実行時依存は増やしていません。
 [バイナリ取得・保存契約とテスト](docs/binary-acquisition.md)。
 
+## 📬 仕事・結果の永続キュー
+
+`queryulib/task_queue.py` provides a standalone, stdlib-only SQLite queue
+for local task descriptors, priority/FIFO, claim leases, result receipts
+and attempt history. QueRyu can use it independently; NagoyAction can
+consume the same contract as an optional execution coordinator. No mandatory
+cross-import or duplicate queue store. Native in-memory queues remain suitable
+for short-lived work. The root `queryu.py` single-file contract is unchanged.
+
+```python
+from queryulib.task_queue import TaskQueue
+
+queue = TaskQueue("work.db")
+queue.enqueue("task-1", {"source": "verified-input-reference"}, priority=2)
+for item in queue.claim("worker-1", lease_seconds=300):
+    # The application (or NagoyAction) executes and verifies the task.
+    # Record the actual outcome, never infer success from byte acquisition.
+    # queue.finish(item["task_id"], item["token"], state="succeeded", result=receipt)
+    pass
+```
+
+Use a dedicated local SQLite file, not a shared network filesystem or public
+artifact. Each operation uses a short transaction and independent connection.
+A live lease token fences stale workers; renew explicitly before expiry.
+`recover_expired()` marks interrupted attempts without retrying; inspect
+side effects, stop/verify the former worker and explicitly call
+`retry(..., expected_attempt=N)` only when replay is safe. Failure and
+interruption retain prior attempts. A lease is not process liveness or
+exactly-once side-effect execution. A wall-clock jump can affect leases.
+No arbitrary code/pickle, automatic retry, scheduling daemon, queue deletion,
+network persistence or cross-host transport. JSON descriptors/receipts are
+bounded to 1 MiB each; keep larger verified bytes in the existing Cache.
+Protect the database and tokens using local filesystem permissions.
+
+Run the offline tests with
+`python -S -m unittest discover -s tests -p test_task_queue.py -v`.
+See the parent RFP for hosted GitHub Actions vs local queue boundaries.
+
 ## Overview
 
 Handles fetching and building observation datasets. It keeps the load on sources low and always records when, from where, and with which code each page was fetched.

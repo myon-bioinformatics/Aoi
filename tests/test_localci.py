@@ -718,6 +718,14 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     assert "nagoyaction/shrink/" not in polars
     assert "test_polars_min.py" not in polars
     assert 'python nagoyaction.py localci run --repeat 10 --seed "${seed}" --strict' in text
+    local_job = _workflow_job(text, "local-ci")
+    assert "RUN_FULL_LOCALCI: ${{ github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true' }}" in local_job
+    assert 'if [[ "$RUN_FULL_LOCALCI" == "true" ]]; then' in local_job
+    assert 'python nagoyaction.py localci run --skip-pytest --seed "${seed}" --strict' in local_job
+    assert "AOI_REF_INPUT:" not in text
+    assert 'python-version: "3.11"' not in text
+    parity = (ROOT / ".github/workflows/python-result-parity.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch:" not in parity
     assert "github.run_id" in text
     assert "timeout-minutes: 40" in text
     assert "--self-tests" not in text
@@ -729,7 +737,7 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
         repo, ref = item["repo"], item["ref"]
         assert localci.SHA_RE.fullmatch(ref.lower()) or (ref == "main" and repo.startswith("myon-bioinformatics/")), item
     assert "actions/setup-python" not in text
-    assert "astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1" in text
+    assert "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2" in text
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in text
     assert "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2" in text
     assert "actions/checkout@v7" not in text
@@ -739,7 +747,7 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     assert checkout and set(checkout) == {"3d3c42e5aac5ba805825da76410c181273ba90b1"}
     assert not [item for item in uses if item["repo"] == "actions/setup-python"]
     uv = [item["ref"] for item in uses if item["repo"] == "astral-sh/setup-uv"]
-    assert set(uv) == {"2a39bcff78b189a5800d31cfcf0205c7a3e8381e"}
+    assert set(uv) == {"36300bab3f61b84e19f32b6bd26b7897f3c7e951"}
     upload = [item["ref"] for item in uses if item["repo"] == "actions/upload-artifact"]
     assert upload == ["cf430e030ddbb5b0abf93d22962f4752f3646cd9"] * 2
 

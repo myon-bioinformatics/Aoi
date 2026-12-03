@@ -344,13 +344,14 @@ jobs:
         run: cmp "$GITHUB_WORKSPACE/reference.json" "$GITHUB_WORKSPACE/minimal.json"
 
   failure-identity:
-    needs: [changes, test]
-    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') }}
+    needs: [rfp-contract, real-local-forge, changes, resolve-vendor, vendor-aoi, test, polars-min, actionlint, local-ci]
+    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
+      producer-failed: ${{ contains(needs.*.result, 'failure') }}
       expected-reports: '["junit-py3.12/junit.xml","junit-py3.15/junit.xml"]'
       artifact-pattern: junit-*
       output-artifact: failure-identity

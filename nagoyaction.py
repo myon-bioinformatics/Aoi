@@ -1935,7 +1935,8 @@ def _rfp_gate(value):
     Other expressions need review rather than a guessed boolean evaluation.
     """
     expr = _rfp_expression(value)
-    if expr == "!cancelled()":
+    if expr in {"!cancelled()", "!cancelled()&&" + _RFP_FAILURE,
+                "!cancelled()&&(" + _RFP_FAILURE + ")"}:
         return True
     prefix = "!cancelled()&&("
     suffix = "||" + _RFP_FAILURE + ")"
@@ -2039,7 +2040,10 @@ def rfp_workflow_findings(document, path):
                 finding("imperative-run", location,
                         "use a canonical CLI, declared env/conditions or NagoyAction pipeline")
         uses = job.get("uses", "")
-        if not isinstance(uses, str) or not uses.startswith(_RFP_COLLECTOR):
+        if not isinstance(uses, str) or not (
+            uses.startswith(_RFP_COLLECTOR)
+            or uses == "./.github/workflows/reusable-junit-identity.yml"
+        ):
             continue
         inputs = job.get("with", {})
         if not isinstance(inputs, dict):

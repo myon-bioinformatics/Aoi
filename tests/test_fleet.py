@@ -69,7 +69,9 @@ def test_no_vendor_dispatch_job_remains():
     assert "--record" not in text
     assert "vendor_sync.py" not in text
     assert "python -S" not in text
-    assert "uv run --locked --python" in text
+    assert "uv sync" not in text
+    assert "matrix.python == '3.x'" not in text
+    assert 'uv run --locked --python "${{ matrix.python }}" pytest' in text
     assert "pytest" in text
     assert "actions/setup-python" not in text
 

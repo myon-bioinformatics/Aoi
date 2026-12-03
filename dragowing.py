@@ -1325,6 +1325,68 @@ def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
     return spec
 
 
+def _figure_color(color):
+    """A finite, literal display color usable by Plotly and plotly_min."""
+    if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        raise ValueError("figure color must be #RRGGBB")
+    return color.lower()
+
+
+def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
+                       y_title="", value_suffix="", value_prefix="", value_format=None):
+    """Compare explicit nonnegative parts on a shared axis without normalization.
+
+    Each series has a name, values aligned with labels and an optional literal
+    color. Reuse bar_figure's numeric and category contract and existing Plotly
+    stack layout; no new SVG renderer or inference of totals/status.
+    """
+    labels = list(labels)
+    if not 1 <= len(labels) <= 100:
+        raise ValueError("stacked bar needs 1..100 categories")
+    if not isinstance(series, (list, tuple)) or not 1 <= len(series) <= 16:
+        raise ValueError("stacked bar needs 1..16 series")
+    traces, names = [], set()
+    for i, item in enumerate(series):
+        if (not isinstance(item, dict) or set(item) - {"name", "values", "color"}
+                or not {"name", "values"} <= set(item)):
+            raise ValueError("stacked series requires name and values")
+        name, values = item["name"], item["values"]
+        if not isinstance(name, str) or not name.strip() or name in names:
+            raise ValueError("stacked series names must be unique nonempty strings")
+        names.add(name)
+        if (not isinstance(values, (list, tuple)) or any(
+                type(v) not in (int, float) or v < 0 for v in values)):
+            raise ValueError("stacked series needs nonnegative numeric values")
+        color = _figure_color(item.get("color", SERIES_COLORS[i % len(SERIES_COLORS)]))
+        spec = bar_figure(labels, values, title=title, name=escape(name),
+                          x_title=x_title, y_title=y_title, orientation=orientation,
+                          value_suffix=value_suffix, value_prefix=value_prefix,
+                          value_format=value_format)
+        trace = spec["data"][0]
+        # The static renderer places text at the end of each bar; on stacked
+        # traces those labels can overlap. Preserve the formatted values in
+        # hover/customdata and let the caller supply a text/metric summary.
+        trace["customdata"] = trace.pop("text")
+        trace.pop("textposition")
+        trace["hovertemplate"] = "%{customdata}<extra>%{fullData.name}</extra>"
+        trace["marker"] = {"color": color}
+        traces.append(trace)
+    axis = "x" if orientation == "h" else "y"
+    try:
+        if any(not math.isfinite(math.fsum(row)) for row in zip(*(t[axis] for t in traces))):
+            raise ValueError("stacked total must be finite")
+    except OverflowError as exc:
+        raise ValueError("stacked total must be finite") from exc
+    layout = spec["layout"]
+    layout.update(barmode="stack", showlegend=True)
+    if orientation == "h":
+        layout["yaxis"].update(categoryorder="array", categoryarray=labels,
+                               autorange="reversed")
+    result = {"data": traces, "layout": layout}
+    json.dumps(result, allow_nan=False)
+    return result
+
+
 def needle_figure(value, lo, hi, *, title="", unit="", ticks=None,
                   value_format=None, tick_format=None) -> dict:
     """🧭 静止した針メーター: 半円の目盛り・目盛りの数字・針 1 本・数値の表示。
@@ -2065,13 +2127,16 @@ def graph_spine_positions(nodes, edges, spine, *, dims=2):
 
 
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
-                 spine=None, labels="all", node_labels=None, edge_labels=None):
+                 spine=None, labels="all", node_labels=None, edge_labels=None,
+                 node_colors=None, edge_colors=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
     positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。
     spine は明示した枢軸の順序。labels="spine" は軸以外の常時ラベルを省略するが、ホバーには全節点名を残す。
     node_labels は ID から表示名への対応、edge_labels は入力辺と同順の関係名。表示だけを変え、関係・方向は推論しない。
+    Optional node_colors and edge_colors are explicit #RRGGBB lists in input order;
+    colored edge traces retain original indices and the existing sampled routes.
     Parallel/reciprocal edges occupy distinct sampled curves; self-edges use closed loops.
     Node IDs, input edge order and coordinates are retained; only drawing geometry changes."""
     nodes = [str(n) for n in nodes]
@@ -2089,6 +2154,16 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         if (not isinstance(edge_labels, (list, tuple)) or len(edge_labels) != len(edges)
                 or any(not isinstance(v, str) or not v.strip() for v in edge_labels)):
             raise ValueError("edge_labels needs one nonempty string per edge")
+    def colors_for(colors, count, name):
+        if colors is None:
+            return None
+        if not isinstance(colors, (list, tuple)) or len(colors) != count:
+            raise ValueError(f"{name} needs one color per input item")
+        return [_figure_color(color) for color in colors]
+    node_colors = colors_for(node_colors, len(nodes), "node_colors")
+    edge_colors = colors_for(edge_colors, len(edges), "edge_colors")
+    if edge_colors is not None and len(set(edge_colors)) > 16:
+        raise ValueError("at most 16 distinct edge colors")
     values = [1.0] * len(nodes) if values is None else [float(v) for v in values]
     if len(values) != len(nodes) or not all(math.isfinite(v) for v in values):
         raise ValueError("one finite value per node")
@@ -2112,7 +2187,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         if any(len(p) != dims or not all(math.isfinite(c) for c in p) for p in points):
             raise ValueError(f"{dims} finite coordinates per node")
     axes = "xyz"[:dims]
-    lines = {axis: [] for axis in axes}
+    line_groups = {None: {axis: [] for axis in axes}} if edge_colors is None or not edges else {}
+    line_indices = {color: [] for color in line_groups}
     relation_points, relation_hover = [], []
     counts = Counter(edges)
     seen, coincident = Counter(), Counter()
@@ -2125,7 +2201,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         side[major], side[other] = -delta[other], delta[major]
         return side
 
-    def append_path(path):
+    def append_path(path, lines):
         for k, axis in enumerate(axes):
             lines[axis].extend(p[k] for p in path)
             lines[axis].append(None)
@@ -2133,6 +2209,12 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     span = max(max(p[k] for p in points) - min(p[k] for p in points)
                for k in range(dims)) or 1.
     for i, (a, b) in enumerate(edges):
+        color = None if edge_colors is None else edge_colors[i]
+        if color not in line_groups:
+            line_groups[color] = {axis: [] for axis in axes}
+            line_indices[color] = []
+        lines = line_groups[color]
+        line_indices[color].append(i)
         key = (a, b)
         seen[key] += 1
         start, end = points[index[a]], points[index[b]]
@@ -2164,7 +2246,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                             for d, n in zip(delta, side))
             arrow_scale = math.hypot(*delta)
             label = point(.5 if lane else .25 + .2 * seen[key] / (counts[key] + 1))
-        append_path(path)
+        append_path(path, lines)
         if directed:
             # The arrow follows the curve tangent, rather than the chord.
             tip = point(.75 if start == end else .78)
@@ -2173,7 +2255,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             side = normal(vector)
             base = tuple(x - .12 * d for x, d in zip(tip, vector))
             append_path([tuple(x + .06 * n for x, n in zip(base, side)), tip,
-                         tuple(x - .06 * n for x, n in zip(base, side))])
+                         tuple(x - .06 * n for x, n in zip(base, side))], lines)
         if edge_labels is not None:
             relation_points.append(label)
             relation_hover.append(escape(f"{a} → {b}: {edge_labels[i]}"))
@@ -2181,16 +2263,25 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     node_names = [escape(n if node_labels is None else node_labels[n]) for n in nodes]
     shown = set(nodes if labels == "all" else spine if labels == "spine" else ())
     display_labels = [name if node in shown else "" for node, name in zip(nodes, node_names)]
-    colors = [heat_color(v, min(values), max(values)) for v in values]   # 🎨 色は書いて渡す（SVG の plotly_min でも同じ）
-    traces = [dict(type=kind, mode="lines", name="辺", hoverinfo="skip", connectgaps=False,
-                   meta={"edges": [list(edge) for edge in edges]}, line=dict(color="#7794a0", width=2), **lines),
-              dict(type=kind, mode="markers+text", name="節点", ids=nodes, text=display_labels, textposition="top center",
-                   customdata=values, hovertemplate="%{text}<br>%{customdata:.6g}<extra></extra>",
-                   marker=dict(color=colors, size=16, line=dict(color="#3c66ae", width=1)),
-                   **{axis: [p[k] for p in points] for k, axis in enumerate(axes)})]
+    colors = (node_colors if node_colors is not None else
+              [heat_color(v, min(values), max(values)) for v in values])
+    traces = []
+    for color, lines in line_groups.items():
+        indices = line_indices[color]
+        meta = {"edges": [list(edges[i]) for i in indices]}
+        if edge_colors is not None:
+            meta["edge_indices"] = indices
+        traces.append(dict(type=kind, mode="lines", name="辺", hoverinfo="skip", connectgaps=False,
+                           meta=meta, line=dict(color=color or "#7794a0", width=2), **lines))
+    marker_trace = dict(type=kind, mode="markers+text", name="節点", ids=nodes,
+                        text=display_labels, textposition="top center", customdata=values,
+                        hovertemplate="%{text}<br>%{customdata:.6g}<extra></extra>",
+                        marker=dict(color=colors, size=16, line=dict(color="#3c66ae", width=1)),
+                        **{axis: [p[k] for p in points] for k, axis in enumerate(axes)})
+    traces.append(marker_trace)
     if labels != "all" or node_labels is not None:
         hover = node_names if node_labels is None else [escape(f"{node_labels[n]} ({n})") for n in nodes]
-        traces[1].update(hovertext=hover, hovertemplate="%{hovertext}<br>%{customdata:.6g}<extra></extra>")
+        marker_trace.update(hovertext=hover, hovertemplate="%{hovertext}<br>%{customdata:.6g}<extra></extra>")
     if edge_labels is not None:
         traces.append(dict(type=kind, mode="text", name="関係",
                            text=[escape(v) for v in edge_labels], textposition="top center",
@@ -2214,7 +2305,7 @@ def figure_fence_spec(source: str) -> dict:
     """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
 
     The caller registers this adapter explicitly with Markdown. It accepts only
-    bar, series, needle, matrix and graph constructor arguments; the normal constructors
+    bar, stacked-bar, series, needle, matrix and graph constructor arguments; the normal constructors
     still own their geometry and numeric/shape checks. No files, network, code
     evaluation, or arbitrary method names are accepted from the document.
     """
@@ -2241,7 +2332,8 @@ def figure_fence_spec(source: str) -> dict:
         record = json.loads(source, object_pairs_hook=pairs, parse_constant=invalid_number)
     except (RecursionError, json.JSONDecodeError) as exc:
         raise ValueError("invalid figure JSON") from exc
-    builders = {"bar": bar_figure, "series": series_figure, "needle": needle_figure,
+    builders = {"bar": bar_figure, "stacked-bar": stacked_bar_figure,
+                "series": series_figure, "needle": needle_figure,
                 "matrix": matrix_figure, "graph": graph_figure}
     if (not isinstance(record, dict) or set(record) != {"kind", "args"}
             or not isinstance(record["kind"], str) or record["kind"] not in builders

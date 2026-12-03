@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 
 from dragowing import (bar_figure, figure_fence_html, figure_fence_spec,
                        figure_markdown, figure_svg, graph_figure,
-                       matrix_figure, series_figure)
+                       matrix_figure, series_figure, stacked_bar_figure)
 
 
 class FigureFenceTests(unittest.TestCase):
@@ -18,12 +18,20 @@ class FigureFenceTests(unittest.TestCase):
         cases = [
             ("bar", bar_figure, dict(labels=["改善前", "改善後"], values=[12.8, 3.2],
                                      orientation="h", value_suffix=" 秒")),
+            ("stacked-bar", stacked_bar_figure, dict(labels=["前回", "今回"], series=[
+                {"name": "継承", "values": [100, 85], "color": "#27865e"},
+                {"name": "間接", "values": [0, 10], "color": "#b87c2d"},
+                {"name": "直接", "values": [0, 5], "color": "#c44747"},
+            ], value_suffix=" 件")),
             ("series", series_figure, dict(x=[0, 1, 2], y=[0, None, 2])),
             ("matrix", matrix_figure, dict(x=["A", "B"], y=["X"], z=[[1, 2]])),
             ("graph", graph_figure, dict(nodes=["A", "B", "C"], edges=[["A", "C"]],
                                          spine=["A", "B"], labels="spine", directed=True,
                                          node_labels={"A": "申請", "B": "承認", "C": "確認"},
                                          edge_labels=["requires"])),
+            ("graph", graph_figure, dict(nodes=["a", "b"], edges=[["a", "b"], ["b", "a"]],
+                                         node_colors=["#64748b", "#16a34a"],
+                                         edge_colors=["#64748b", "#16a34a"], directed=True)),
             ("graph", graph_figure, dict(nodes=["a", "b"],
                                          edges=[["a", "b"], ["a", "b"], ["b", "a"], ["a", "a"]],
                                          directed=True, edge_labels=["requires", "notifies", "refutes", "retry"])),
@@ -39,6 +47,27 @@ class FigureFenceTests(unittest.TestCase):
                 self.assertEqual(svg, figure_svg(spec))
                 self.assertTrue(ET.fromstring(svg).tag.endswith("svg"))
                 self.assertNotIn("<script", rendered)
+
+    def test_stacked_bar_preserves_values_and_svg_colors(self):
+        series = [{"name": "継承", "values": [100, 85], "color": "#27865e"},
+                  {"name": "間接", "values": [0, 10], "color": "#b87c2d"},
+                  {"name": "直接", "values": [0, 5], "color": "#c44747"}]
+        for orientation, axis in (("h", "x"), ("v", "y")):
+            spec = stacked_bar_figure(["前回", "今回"], series, orientation=orientation)
+            self.assertEqual(spec["layout"]["barmode"], "stack")
+            self.assertEqual([t[axis] for t in spec["data"]], [s["values"] for s in series])
+            self.assertEqual([sum(row) for row in zip(*(t[axis] for t in spec["data"]))], [100, 100])
+            svg = ET.fromstring(figure_svg(spec))
+            fills = {n.get("fill") for n in svg.iter("{http://www.w3.org/2000/svg}rect")}
+            self.assertTrue({s["color"] for s in series} <= fills)
+        for invalid in ([], [{"name": "x", "values": [-1, 2]}],
+                        [{"name": "x", "values": [True, 2]}],
+                        [{"name": "x", "values": [1]}],
+                        [{"name": "x", "values": [1, 2], "color": "url(evil)"}],
+                        [{"name": "x", "values": [1, 2]}] * 2,
+                        [{"name": "x", "values": [float("inf"), 2]}]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                stacked_bar_figure(["a", "b"], invalid)
 
     def test_3d_requires_explicit_host(self):
         args = dict(nodes=["A", "B"], edges=[["A", "B"]], spine=["A"], dims=3)

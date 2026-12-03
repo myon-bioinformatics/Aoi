@@ -190,6 +190,46 @@ class SpineLayoutTests(unittest.TestCase):
                                          [len(p)-1 for p in paths])
                         self.assertEqual(len(set(drawn)), len(drawn))
 
+    def test_explicit_colors_group_routes_without_changing_geometry_or_identity(self):
+        import xml.etree.ElementTree as ET
+        nodes = ["a", "b", "c"]
+        edges = [("a", "b"), ("a", "b"), ("b", "a"), ("b", "b"), ("b", "c")]
+        edge_colors = ["#64748b", "#16a34a", "#64748b", "#16a34a", "#16a34a"]
+        node_colors = ["#64748b", "#64748b", "#16a34a"]
+        for dims in (2, 3):
+            for directed in (False, True):
+                kwargs = dict(dims=dims, directed=directed, edge_labels=["r"] * len(edges),
+                              values=[2, 3, 4], node_labels={n: n for n in nodes})
+                plain = graph_figure(nodes, edges, **kwargs)
+                spec = graph_figure(nodes, iter(edges), node_colors=node_colors,
+                                    edge_colors=edge_colors, **kwargs)
+                routes = self.paths(plain["data"][0], dims)
+                n = 2 if directed else 1
+                seen = []
+                for trace in spec["data"][:2]:
+                    indices = trace["meta"]["edge_indices"]
+                    self.assertEqual(trace["meta"]["edges"], [list(edges[i]) for i in indices])
+                    self.assertEqual(self.paths(trace, dims),
+                                     [path for i in indices for path in routes[n*i:n*i+n]])
+                    self.assertTrue(all(edge_colors[i] == trace["line"]["color"] for i in indices))
+                    seen.extend(indices)
+                self.assertCountEqual(seen, range(len(edges)))
+                self.assertEqual(spec["data"][2]["ids"], nodes)
+                self.assertEqual(spec["data"][2]["marker"]["color"], node_colors)
+                self.assertEqual(spec["data"][2]["customdata"], plain["data"][1]["customdata"])
+                self.assertEqual(spec["data"][3], plain["data"][2])
+                if dims == 2:
+                    svg = ET.fromstring(figure_svg(spec))
+                    strokes = [p.get("stroke") for p in svg.iter("{http://www.w3.org/2000/svg}path")]
+                    self.assertEqual(strokes.count("#64748b"), 2*n)
+                    self.assertEqual(strokes.count("#16a34a"), 3*n)
+        for kwargs in ({"node_colors": ["#64748b"]},
+                       {"edge_colors": ["#64748b"] * 4},
+                       {"edge_colors": ["url(evil)"] * len(edges)},
+                       {"node_colors": [None] * len(nodes)}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                graph_figure(nodes, edges, **kwargs)
+
     def test_same_direction_parallel_edges_without_reciprocal(self):
         for dims in (2, 3):
             positions = {"a": (0.,) * dims, "b": (2.,) * dims}

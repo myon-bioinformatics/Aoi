@@ -119,6 +119,37 @@ svg = figure_svg(spec)
 - 動き・`:hover` に頼る情報はなく、図の中の座標は針の角度から計算した幾何だけです。温度計や波の仕組みはここにありません。
 - `figure_markdown("needle", value=72.5, lo=0, hi=100)` で `dragowing-figure` フェンスからも同じ構築関数を使えます。
 
+## 差分・内訳を比較する静的な図
+
+`stacked_bar_figure(labels, series)` は明示された非負の値を、同じ軸の
+積み上げ棒にする。値を100%へ正規化せず、元の数値を残す。100カテゴリ・16系列
+まで、系列名は一意、色は任意の `#RRGGBB`。0は0のまま。数値カード・凡例の
+詳細な説明はホストが組み合わせる。SVGの積み上げは既存plotly_minを使う。
+図中の重複ラベルを避け、書式化した値はPlotlyのホバーに残す。
+
+```python
+from dragowing import figure_markdown, graph_figure
+
+# 仮想例。実行件数や削減時間の実測ではない。
+print(figure_markdown("stacked-bar", labels=["前回", "今回"], series=[
+    {"name": "継承", "values": [100, 85], "color": "#27865e"},
+    {"name": "間接", "values": [0, 10], "color": "#b87c2d"},
+    {"name": "直接", "values": [0, 5], "color": "#c44747"},
+], value_suffix=" 件"))
+
+# 呼び出し側で特定済みの追加節点・追加辺を明示する。
+spec = graph_figure(["A", "B", "C"], [("A", "B"), ("B", "C")],
+    positions={"A": (0, 1), "B": (0, 0), "C": (1, 0)},
+    node_colors=["#64748b", "#64748b", "#16a34a"],
+    edge_colors=["#64748b", "#16a34a"])
+```
+
+graphの色リストは入力順に対応し、明示時は辺を色ごとにまとめる（最大16色）。
+各線traceのmetaには元の辺と `edge_indices` が残り、節点ID・座標・関係ラベル・
+並列辺や自己ループの既存の経路は変えない。色指定なしの出力は従来どおり。
+グラフ差分の抽出、証跡判定、更新や圧縮はこのAPIの責務ではない。
+構造カードはascii_artist、全体組立は既存MarkdownフェンスとPSWBの責務。
+
 ## Making only the overlap computation lightweight
 
 `load_overlap(path, conds, backend="stdlib")` selects a limited path that does not load NumPy or Polars.

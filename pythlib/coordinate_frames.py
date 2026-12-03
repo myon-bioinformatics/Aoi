@@ -1,7 +1,7 @@
 """Orthonormal coordinate frames; the existing SVD remains in pythdragoras."""
 import math
 
-from pythdragoras import svd
+from pythdragoras import littlebit, reconstruct, svd
 
 
 def _coordinate_scalar(value):
@@ -129,3 +129,100 @@ def approximate_coordinates(points, *, step, basis="identity", rank=None, origin
             "coefficients": coefficients,
             "error": {"max_distance": maximum, "rms_distance": rms,
                       "point_distances": errors}}
+
+
+def _point3(point):
+    if not isinstance(point, (tuple, list)) or len(point) != 3:
+        raise ValueError("expected a three-dimensional point")
+    return [_coordinate_scalar(v) for v in point]
+
+
+def _difference(a, b):
+    return [_coordinate_scalar(x-y) for x,y in zip(a,b)]
+
+
+def _unit3(vector):
+    length = math.hypot(*vector)
+    if not math.isfinite(length) or length == 0:
+        raise ValueError("degenerate local frame direction")
+    return [v/length for v in vector]
+
+
+def _cross3(a, b):
+    return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2],
+            a[0]*b[1]-a[1]*b[0]]
+
+
+def local_frame_3d(a, b, c):
+    """Right-handed local frame at c, x along b->c, y in the a,b,c plane.
+
+    The basis rows are unit vectors in world coordinates. Collinear or
+    coincident reference points cannot define a unique frame and are rejected.
+    """
+    a,b,c = map(_point3,(a,b,c))
+    x = _unit3(_difference(c,b))
+    reference = _unit3(_difference(a,b))
+    normal = _cross3(x,reference)
+    if math.hypot(*normal) <= 1e-12:
+        raise ValueError("collinear local frame references")
+    z = _unit3(normal)
+    y = _unit3(_cross3(z,x))
+    return {"origin":c,"basis":[x,y,z]}
+
+
+def place_internal_point(a, b, c, *, distance, angle_deg, torsion_deg):
+    """Place d from a,b,c and explicit distance, angle b-c-d, torsion.
+
+    Torsion is the signed rotation from the projected b->a vector about
+    b->c towards the projected c->d vector. Positive rotation follows the
+    right-handed frame. Angles are degrees; distances keep the caller's unit.
+    """
+    frame = local_frame_3d(a,b,c)
+    distance,angle_deg,torsion_deg = map(_coordinate_scalar,(distance,angle_deg,torsion_deg))
+    if distance <= 0 or not 0 < angle_deg < 180 or not -360 <= torsion_deg <= 360:
+        raise ValueError("invalid internal coordinate parameters")
+    angle,torsion = map(math.radians,(angle_deg,torsion_deg))
+    local = [-distance*math.cos(angle),
+             distance*math.sin(angle)*math.cos(torsion),
+             distance*math.sin(angle)*math.sin(torsion)]
+    return [_coordinate_scalar(math.fsum([frame["origin"][j]] +
+                             [v*u[j] for v,u in zip(local,frame["basis"])]))
+            for j in range(3)]
+
+
+def littlebit_coordinate_preview(points, *, rank, stages=2, als_iters=6,
+                                  max_error=None):
+    """Explicit LittleBit candidate; reuse the existing approximation kernel.
+
+    Compare reconstructed world coordinates in linear space, not an N-by-N
+    overlap matrix. Does not select a rank, claim compression, or mutate input.
+    """
+    points = _coordinate_rows(points)
+    dims = len(points[0])
+    if dims not in (2,3) or len(points)>10000:
+        raise ValueError("LittleBit preview requires 1..10000 2D/3D points")
+    if (type(rank) is not int or not 1 <= rank <= min(dims,len(points))
+            or type(stages) is not int or not 1 <= stages <= 8
+            or type(als_iters) is not int or not 0 <= als_iters <= 20):
+        raise ValueError("invalid LittleBit preview parameters")
+    if max_error is not None:
+        max_error = _coordinate_scalar(max_error)
+        if max_error < 0:
+            raise ValueError("max_error must be nonnegative")
+    origin = [math.fsum(row[j]/len(points) for row in points) for j in range(dims)]
+    centered = [_difference(row,origin) for row in points]
+    scale = max(abs(v) for row in centered for v in row) or 1.
+    normalized = [[v/scale for v in row] for row in centered]
+    parts = littlebit(normalized,rank=rank,stages=stages,als_iters=als_iters)
+    restored = reconstruct(parts,len(points),dims)
+    positions = [[_coordinate_scalar(o+scale*v) for o,v in zip(origin,row)]
+                 for row in restored]
+    distances = [_coordinate_scalar(math.dist(a,b)) for a,b in zip(points,positions)]
+    maximum = max(distances)
+    rms = maximum*math.sqrt(math.fsum((v/maximum)**2 for v in distances)/len(distances)) if maximum else 0.
+    if max_error is not None and maximum > max_error:
+        raise ValueError("LittleBit preview exceeds requested max error")
+    return {"schema":"littlebit-coordinate-preview/1","origin":origin,"scale":scale,
+            "rank":rank,"stages":stages,"als_iters":als_iters,"parts":parts,
+            "positions":positions,"max_allowed_error":max_error,
+            "error":{"max_distance":maximum,"rms_distance":rms,"point_distances":distances}}

@@ -1,7 +1,7 @@
 """問い合わせ: 日本語の問いを、決まった型（Query）に直し、判定済みの結果から答える（QueRyu/docs/ask.md）。
 
-    python queryulib/ask.py "E25 に阪神 2015 以外の判例はある？" --results <結果フォルダ> --teams <球団表.json>
-    python queryulib/ask.py --schema          # Query の JSON Schema（llama.cpp や MCP のツールで、型で縛った選択に使う）
+    python queryu.py ask "E25 に阪神 2015 以外の判例はある？" --results <結果フォルダ> --teams <球団表.json>
+    python queryu.py ask --schema          # Query の JSON Schema（llama.cpp や MCP のツールで、型で縛った選択に使う）
 
 役割の分け方（Jev の「型で縛った選択」の考え方。モデルも API キーも使わない）:
   読み取り : 問い → Query。選べる値は登録済みのもの（命題・式の ID、球団、4つの形、問いの種類）だけ
@@ -578,7 +578,3 @@ def _answer(text: str, parsed, results: Path, threshold, args, *, stream: bool =
     print(json.dumps(payload, ensure_ascii=False, indent=None if stream else 2) if args.format == "json"
           else render(text, q, unread, res, hinted["line"]), flush=stream)
     return 1 if res.get("error") else 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

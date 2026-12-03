@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import evaluate_id_transfer as evidence
+from _cli import run_cli
 
 ROOT = Path(__file__).resolve().parents[1]
 AOI = ROOT / ".test-deps" / "aoi-retention"
@@ -443,11 +444,12 @@ print(json.dumps(out, ensure_ascii=False))
     def test_lexical_cli_builds_the_candidate_index(self):
         row = self.report["onto"][self.report["gate"]["candidate"]]
         case = next(c for c in row["cases"] if c["type"] == "paraphrase" and c["expect"] == "E25")
-        output = subprocess.check_output(
-            [sys.executable, "-S", str(ROOT / "queryulib/suggest.py"), case["q"], "--mode", "lexical",
-             "--results", str(RESULTS), "--threshold", "1.1"],
-            env={**os.environ, "PYTHONPATH": str(ONTO)}, text=True)
-        candidates = json.loads(output)["candidates"]
+        output = run_cli(ROOT / "queryu.py", "suggest", case["q"], "--mode", "lexical",
+                         "--results", RESULTS, "--threshold", "1.1",
+                         python_options=("-S",), cwd=ROOT,
+                         env={**os.environ, "PYTHONPATH": str(ONTO)}, timeout=90)
+        self.assertEqual(output.returncode, 0, output.stderr)
+        candidates = json.loads(output.stdout)["candidates"]
         self.assertEqual([[c["id"], c["similarity"]] for c in candidates],
                          [list(item) for item in case["top5"]])
 

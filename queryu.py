@@ -10,6 +10,7 @@
   📦 python queryu.py archive pack|list|get                    汎用tarの作成・一覧・部分取得
   😀 python queryu.py emoji --lookup TEXT [--names FILE] …          絵文字の名前（任意の queryulib.emoji が必要）
   🧹 python queryu.py post -i EXTRACTED.json [--sort …] [--filter …]  抽出結果の並べ替え・絞り込み
+  python queryu.py ask|suggest|graph-query ...                 専門機能（queryulib を必要時に読む）
 検証付きキャッシュと汎用tar APIもこの queryu.py に含む（stdlib-only、追加ファイルなし）。
 
 来歴（manifest.jsonl の1行）:
@@ -514,7 +515,7 @@ def get(archive: Path, member: str, out: Path, *, max_bytes: int = 1 << 30,
     return {"schema": "queryu-archive-member/1", "path": str(out), **result}
 
 
-def main(argv=None) -> int:
+def _archive_main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="queryu.py archive", description="📦 Stream plain tar pack/list/get")
     commands = parser.add_subparsers(dest="command", required=True)
     cp = commands.add_parser("pack", help="pack a file/directory as plain tar")
@@ -546,7 +547,7 @@ def main(argv=None) -> int:
         return 2
     return 0
 
-archive_pack, archive_list, archive_get, _archive_main = pack, list_entries, get, main
+archive_pack, archive_list, archive_get = pack, list_entries, get
 
 
 class Cache(_Cache):
@@ -1694,23 +1695,27 @@ archive = SimpleNamespace(pack=archive_pack, list=archive_list, get=archive_get,
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv[:1] == ["emoji"]:
-        # A deliberately opt-in specialist: no emoji logic or optional package in core.
+    specialist = {"ask": "ask", "suggest": "suggest",
+                  "graph-query": "graph_query", "emoji": "emoji"}.get(argv[0]) if argv else None
+    if specialist:
+        # Opt-in modules keep their own operations and arguments; only queryu.py starts them.
+        module = f"queryulib.{specialist}"
         try:
-            from queryulib.emoji import main as emoji_main
+            from importlib import import_module
+            handler = import_module(module).main
         except ModuleNotFoundError as exc:
-            if exc.name not in {"queryulib", "queryulib.emoji"}:
+            if exc.name not in {"queryulib", module}:
                 raise
-            print("emoji requires queryulib.emoji from a QueRyu checkout; "
+            print(f"{argv[0]} requires {module} from a QueRyu checkout; "
                   "canonical queryu.py alone provides cache, tar, share and post",
                   file=sys.stderr)
             return 2
-        return emoji_main(argv[1:])
-    tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # share / archive / post / blob
+        return handler(argv[1:])
+    tool = {"share": share, "archive": archive, "post": post, "blob": blob}.get(argv[0]) if argv else None
+    if tool is not None:
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="📥 取得元からページを集め、観測データセットを作る",
-                                 epilog="🧰 tools: 🗃️ share · 📦 archive · 📦 blob · 🧹 post · 😀 emoji (requires queryulib)（python queryu.py <tool> --help）")
+                                 epilog="🧰 tools: 🗃️ share · 📦 archive · 📦 blob · 🧹 post · 😀 emoji · ask · suggest · graph-query (require queryulib)（python queryu.py <tool> --help）")
     ap.add_argument("--source", required=True, help="取得元の名前。html_source は BlueProbe 組み込み、ほかは <name>.py のモジュール")
     ap.add_argument("--years", required=True, help="例: 2012-2025")
     ap.add_argument("--cache", type=Path, default=None,

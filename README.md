@@ -43,8 +43,8 @@ SPARQLにはRDFを渡す呼び出し側の `rdflib` が必要。新しい常時�
 
 ```sh
 # 生成のみ：ネットワーク無し
-python -S queryulib/graph_query.py read example
-printf '%s\n' '[{"subject":"<urn:s>","predicate":"<urn:p>","object":"<urn:o>"}]' | python -S queryulib/graph_query.py write example --rows -
+python -S queryu.py graph-query read example
+printf '%s\n' '[{"subject":"<urn:s>","predicate":"<urn:p>","object":"<urn:o>"}]' | python -S queryu.py graph-query write example --rows -
 python -S -m unittest discover -s tests -p 'test_graph_query.py'
 ```
 
@@ -160,15 +160,15 @@ The main arguments of `queryu.py` are `--source`, `--years`, `--cache`, `--out`,
 `queryulib/ask.py` takes the question as plain words, with no quotes, in any order with the options. Without a question it reads one question per line from standard input (a pipe or a FIFO) and answers them in order (`--json`: one JSON object per line). `--query -` reads the Query JSON from standard input.
 
 ```bash
-python queryulib/ask.py P1 の判例は？ --results out
-mkfifo q && python queryulib/ask.py --results out --format json < q &   # then: echo "P1 の判例は？" > q
+python queryu.py ask P1 の判例は？ --results out
+mkfifo q && python queryu.py ask --results out --format json < q &   # then: echo "P1 の判例は？" > q
 ``` An example of building a dataset is under "Datasets" below.
 
 ## Layout
 
 | File | Contents |
 |---|---|
-| `queryu.py` | The main entry point (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 📦 `archive` · 📦 `blob` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python). `emoji` is an optional CLI delegation to `queryulib.emoji` |
+| `queryu.py` | The main entry point (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 📦 `archive` · 📦 `blob` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python). `ask`, `suggest`, `graph-query` and `emoji` delegate lazily to specialists in a full checkout; this is the sole CLI entry |
 | `queryulib/` | Sub-feature modules: `graph_query.py` (Cypher / SPARQL), `ask.py` (queries), `suggest.py` (proposition ID candidates for confirmation), `bank.py` (list of registered questions), `emoji.py` (optional CLDR/npm Unicode names) |
 | `frozen_seasons.json` | Manual freeze list of seasons that are not rechecked |
 | `docs/ask.md` | Query spec |
@@ -432,13 +432,13 @@ Each subproject of the parent [Aoi](https://github.com/myon-bioinformatics/Aoi) 
 ## Emoji names (Unicode data via npm, and an offline collection)
 
 unicode.org is often unreachable from sandboxes and CI, but the npm registry is reachable.
-`python -m queryulib.emoji` (also available via `python queryu.py emoji` from a full checkout; stdlib only) fetches `unicode-emoji-json`, which is unicode.org's emoji-test.txt (CLDR short names, groups, versions)
+`python queryu.py emoji` (from a full checkout; stdlib only) fetches `unicode-emoji-json`, which is unicode.org's emoji-test.txt (CLDR short names, groups, versions)
 as JSON, from npm just once, and saves it in QueRyu's `Cache` with provenance.
 
 ```sh
-python -m queryulib.emoji --cache data/raw/npm --names emoji_names.json --use inventory.json   # fetch (first time only) + collect
-python -m queryulib.emoji --cache data/raw/npm --offline --lookup "TEXT"                       # look up from the cache only
-python -m queryulib.emoji --names emoji_names.json --lookup "TEXT"                             # look up from the collected table only (no network or cache needed)
+python queryu.py emoji --cache data/raw/npm --names emoji_names.json --use inventory.json   # fetch (first time only) + collect
+python queryu.py emoji --cache data/raw/npm --offline --lookup "TEXT"                       # look up from the cache only
+python queryu.py emoji --names emoji_names.json --lookup "TEXT"                             # look up from the collected table only (no network or cache needed)
 ```
 
 - The version is fixed as `name@x.y.z` (`latest` is not used). It gets the tarball from the registry's version metadata, confirms it is on the registry host and matches the sha512 `integrity`, and then saves it. `--offline` never goes to the network and stops if not yet fetched

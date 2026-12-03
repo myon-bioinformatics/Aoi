@@ -512,22 +512,76 @@ def _link_parents(f: str):
         p = posixpath.dirname(p)
 
 
+def _remote_tree_index(repo: str, ref: str, runner) -> tuple[set[str], set[str]] | None:
+    """Complete tree of a pinned commit, or no usable fast-path evidence.
+
+    Use the same gh transport as the per-path checker. A mutable ref keeps the
+    original Contents path; an incomplete or invalid response never proves
+    absence. Symlinks and gitlinks retain Contents endpoint semantics.
+    """
+    if not re.fullmatch(r"[0-9a-fA-F]{40}", ref):
+        return None
+
+    def read(endpoint):
+        out = runner(["gh", "api", endpoint], capture_output=True, text=True,
+                     check=False, timeout=30)
+        if out.returncode:
+            return None
+        return json.loads(out.stdout)
+
+    try:
+        commit = read(f"repos/{repo}/commits/{ref}")
+        if not isinstance(commit, dict) or commit.get("sha") != ref.lower():
+            return None
+        sha = commit["commit"]["tree"]["sha"]
+        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+            return None
+        doc = read(f"repos/{repo}/git/trees/{sha}?recursive=1")
+        if (not isinstance(doc, dict) or doc.get("sha") != sha
+                or doc.get("truncated") is not False or not isinstance(doc.get("tree"), list)):
+            return None
+        regular, special, seen = set(), set(), set()
+        modes = {"100644": "blob", "100755": "blob", "040000": "tree",
+                 "120000": "blob", "160000": "commit"}
+        for entry in doc["tree"]:
+            path, mode = entry["path"], entry["mode"]
+            if (not isinstance(path, str) or not path or path in seen
+                    or "\0" in path or any(p in ("", ".", "..") for p in path.split("/"))
+                    or modes.get(mode) != entry.get("type") or mode not in modes
+                    or not isinstance(entry.get("sha"), str)
+                    or not re.fullmatch(r"[0-9a-f]{40}", entry["sha"])):
+                return None
+            seen.add(path)
+            (special if mode in ("120000", "160000") else regular).add(path)
+        directories = {e["path"] for e in doc["tree"] if e["mode"] == "040000"}
+        if any(parent not in directories for path in seen for parent in _link_parents(path)):
+            return None
+        return regular, special
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
 def check_remote(results: list[dict], repo: str, ref: str, runner=subprocess.run) -> None:
-    """push 後のブランチに、相対リンクの参照先が実在するかを gh api で確かめる。"""
+    """Verify relative links against a complete pinned tree when possible."""
     cache: dict[str, tuple[str, str]] = {}
-    for r in results:
-        if r["kind"] != "relative" or r.get("status") == "broken" or not r.get("path"):
-            continue
+    eligible = [r for r in results if r["kind"] == "relative"
+                and r.get("status") != "broken" and r.get("path")]
+    index = _remote_tree_index(repo, ref, runner) if len({r["path"] for r in eligible}) > 2 else None
+    for r in eligible:
         path = r["path"]
         if path not in cache:
-            out = runner(["gh", "api", f"repos/{repo}/contents/{path}?ref={ref}", "--silent"],
-                         capture_output=True, text=True, check=False)
-            if out.returncode == 0:
-                cache[path] = ("ok", "")
-            elif "404" in (out.stderr or ""):
-                cache[path] = ("broken", f"GitHub の {ref} に存在しない（404）")
+            if index is not None and not any(p in index[1] for p in (path, *_link_parents(path))):
+                cache[path] = (("ok", "") if path in index[0] else
+                               ("broken", f"GitHub の {ref} に存在しない（tree）"))
             else:
-                cache[path] = ("unverified", "gh api で確認できなかった")
+                out = runner(["gh", "api", f"repos/{repo}/contents/{path}?ref={ref}", "--silent"],
+                             capture_output=True, text=True, check=False)
+                if out.returncode == 0:
+                    cache[path] = ("ok", "")
+                elif "404" in (out.stderr or ""):
+                    cache[path] = ("broken", f"GitHub の {ref} に存在しない（404）")
+                else:
+                    cache[path] = ("unverified", "gh api で確認できなかった")
         status, reason = cache[path]
         r["remote"] = status
         if status == "broken":

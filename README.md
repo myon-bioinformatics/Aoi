@@ -74,6 +74,33 @@ assert result['converged'] and result['coordinates'] == [2.0]
 
 The result retains the existing `aoi-gradient-minimization/1` wire format.
 
+
+
+### Unit bases and matrix approximations
+
+`matrix_approximation(matrix, rank=..., max_abs_error=...)` uses the existing
+single-file `svd()` and returns a bounded (1..64 per axis) typed factor record
+with shape, U, singular values and Vt plus the **observed** maximum absolute
+reconstruction error and an explicit acceptance flag. `restore_matrix_factors`
+reuses the existing matrix multiplication; it validates shape, finite values
+and both bases. Zero matrices retain their dimensions with no factors.
+
+~~~python
+from pythlib.matrix_factors import matrix_approximation, restore_matrix_factors
+source = [[1, 2], [2, 4]]
+trial = matrix_approximation(source, rank=1, max_abs_error=1e-10)
+preview = restore_matrix_factors(trial["factors"]) if trial["accepted"] else source
+~~~
+
+The adapter lives in `pythlib/matrix_factors.py`; the historically frozen single-file solver and its Aoi evidence hashes remain unchanged. The original remains authoritative. SVD truncation is not lossless compression,
+and a measured error is not a general certified bound. Discrete grid categories
+or exact scientific/CI evidence must not be changed by this optional projection.
+Do not assume factors occupy fewer bytes for small or high-rank matrices:
+compare actual serialized costs. LittleBit's separate sign/scale approximation
+remains available through `littlebit` / `reconstruct`. ascii_artist owns grid
+structure and drawing; TalkCompress and CCCC own reversible numeric packets and
+verified byte storage. No sibling import or rendering here.
+
 The LittleBit here is pure Python (one-sided Jacobi SVD) for matrices up to a few hundred rows and columns. `pythlib/littlebit_prune.py` is the numpy version used inside the analysis; tests check that both give the same approximation. Errors exit 2 (`pythdragoras -1 0 0 0`: counts must be nonnegative integers).
 
 The season analysis and the rest of the repository need Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/); 📦 there are no runtime dependencies (`pythdragoras.py` is standard library only); 🧮 polars and numpy for `pythlib/` are not in `pyproject.toml` (it packages `pythdragoras` and `pythlib` with no dependency groups and no runtime dependencies); pass them with `uv run --with` as below, or use Aoi's `runtime` group (ortools is not used).

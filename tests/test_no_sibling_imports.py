@@ -31,6 +31,12 @@ KNOWN_EXCEPTIONS = {
     ("tests/test_standalone_examples.py", "path:scripts"),
     # Aoi の scripts/check_c001_exploratory_candidates.py を importlib で読む
     ("tests/test_c001_exploratory_candidates.py", "path:scripts/check_c001_exploratory_candidates.py"),
+    # このリポジトリ自身の scripts/ci_checks.py（CI ワークフロー契約と verify-3way-survey の遅延 ascii_artist 利用）
+    ("scripts/ci_checks.py", "import:ascii_artist"),
+    ("tests/test_fleet.py", "path:scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent --output-name sha"),
+    ("tests/test_fleet.py", "path:scripts/ci_checks.py verify-vendor-dispatch --parent-dir .parent-driver --manifest vendor.lock.json"),
+    ("tests/test_littlebit_holdout_drift.py", "path:scripts/ci_checks.py"),
+    ("tests/test_littlebit_holdout_drift.py", "path:scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --ref-env AOI_REF --heading Aoi --env-var AOI_SHA"),
 }
 
 

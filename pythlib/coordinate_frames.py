@@ -226,3 +226,25 @@ def littlebit_coordinate_preview(points, *, rank, stages=2, als_iters=6,
             "rank":rank,"stages":stages,"als_iters":als_iters,"parts":parts,
             "positions":positions,"max_allowed_error":max_error,
             "error":{"max_distance":maximum,"rms_distance":rms,"point_distances":distances}}
+
+def transfer_local_points(points, *, source_anchors, target_anchors):
+    """Rigidly transfer 3D points between two right-handed three-point frames.
+
+    Each anchor triple is ordered (a,b,c) as in local_frame_3d. The origin
+    c is mapped exactly; unlike a fit, this does not rescale or deform
+    templates to force the other anchor distances or angles to agree.
+    """
+    if (not isinstance(source_anchors,(list,tuple)) or len(source_anchors)!=3
+            or not isinstance(target_anchors,(list,tuple)) or len(target_anchors)!=3):
+        raise ValueError("three source and target anchors required")
+    source=local_frame_3d(*source_anchors)
+    target=local_frame_3d(*target_anchors)
+    result=[]
+    for point in _coordinate_rows(points,3):
+        delta=_difference(point,source["origin"])
+        local=[math.fsum(v*w for v,w in zip(delta,axis)) for axis in source["basis"]]
+        mapped=[_coordinate_scalar(math.fsum([target["origin"][j]]+
+                                  [v*u[j] for v,u in zip(local,target["basis"])]))
+                for j in range(3)]
+        result.append(mapped)
+    return result

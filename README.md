@@ -474,3 +474,10 @@ and measures actual world-coordinate error without creating all pairwise
 inner products. It is an explicitly lossy candidate, not a physical
 calculation or demonstrated compact transport. No frozen LittleBit source
 or evidence is changed.
+
+`transfer_local_points(points, source_anchors=(a,b,c), target_anchors=(a,b,c))`
+reuses the right-handed frames to rigidly transfer a local point template.
+The origin maps to the target origin, interpoint distances and handedness
+are preserved, and no fitting, scaling or deformation is inferred when
+other anchor distances differ. Molecular topology and residual acceptance
+belong to SSIS. No frozen research source is altered.

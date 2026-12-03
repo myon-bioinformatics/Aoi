@@ -2030,10 +2030,12 @@ def xyz_figure(text, columns=("x", "y", "z"), *, delimiter=",", label=None):
     return {"data": [trace], "layout": {"scene": {**scene, "aspectmode": "data"}, "height": 570}}
 
 
-def structure_figure(graph):
-    """Display measured XYZ coordinates and the contact candidates supplied by SSIS."""
+def structure_figure(graph, *, group_by="element", backbone_paths=None):
+    """Display measured XYZ and supplied contact/guide paths; never infer bonds."""
     if graph.get("schema") != "structure-graph/1" or graph.get("unit") != "angstrom":
         raise ValueError("expected structure-graph/1 in angstrom")
+    if group_by not in ("element", "chain"):
+        raise ValueError("group_by must be element or chain")
     atom_nodes = [n for n in graph["nodes"] if n["type"] == "Atom"]
     atoms = {n["id"]: n for n in atom_nodes}
     if len(atoms) != len(atom_nodes):
@@ -2053,17 +2055,74 @@ def structure_figure(graph):
         traces.append(dict(type="scatter3d", mode="lines", name="接触候補", **lines,
                            line=dict(color="#7794a0", width=3), text=hover, hovertemplate="%{text}<extra></extra>"))
     colors = {"C": "#626d7c", "N": "#3c66ae", "O": "#c84d52", "P": "#a0539f", "S": "#b98b16"}
-    for element in sorted({a["element"] for a in atoms.values()}):
-        group = [a for a in atoms.values() if a["element"] == element]
-        labels = [escape(" ".join(str(a[k]) for k in ("chain", "residue", "residue_id", "name", "altloc")).strip())
-                  for a in group]
-        traces.append(dict(type="scatter3d", mode="markers", name=escape(element), text=labels,
-                           marker=dict(size=4, color=colors.get(element, "#408878")),
-                           hovertemplate="%{text}<br>(%{x}, %{y}, %{z}) Å<extra></extra>",
-                           **{axis: [a[axis] for a in group] for axis in "xyz"}))
+    palette = ("#365eaa", "#8a4eaa", "#438366", "#ca7840", "#d03483",
+               "#0998b2", "#81732a", "#825744", "#667a8e", "#a6444c")
+    chain_colors = {chain: palette[i % len(palette)] for i, chain in
+                    enumerate(sorted({a["chain"] for a in atom_nodes}))}
+
+    def label(atom):
+        return escape(" ".join(str(atom[k]) for k in
+                               ("chain", "residue", "residue_id", "name", "altloc")).strip())
+
+    if backbone_paths is not None:
+        if not isinstance(backbone_paths, (list, tuple)):
+            raise ValueError("backbone_paths must be an ordered path list")
+        groups = {}
+        used = set()
+        for path in backbone_paths:
+            if (not isinstance(path, dict) or set(path) != {"chain", "kind", "atom_ids"}
+                    or not isinstance(path["chain"], str)
+                    or path["kind"] not in ("protein", "dna", "rna")
+                    or not isinstance(path["atom_ids"], (list, tuple)) or not path["atom_ids"]):
+                raise ValueError("invalid backbone path")
+            chain, kind = path["chain"], path["kind"]
+            ids = path["atom_ids"]
+            if any(not isinstance(i, str) or i not in atoms for i in ids):
+                raise ValueError("unknown backbone atom ID")
+            marker = "CA" if kind == "protein" else "C4'"
+            for i in ids:
+                if i in used or atoms[i]["chain"] != chain or atoms[i]["name"] != marker:
+                    raise ValueError("invalid or repeated backbone atom")
+                used.add(i)
+            groups.setdefault((chain, kind), []).append(ids)
+        for (chain, kind), paths in groups.items():
+            coords = {axis: [] for axis in "xyz"}
+            hover, identities = [], []
+            for ids in paths:
+                for i in ids:
+                    for axis in "xyz":
+                        coords[axis].append(atoms[i][axis])
+                    hover.append(label(atoms[i]))
+                    identities.append(i)
+                for axis in "xyz":
+                    coords[axis].append(None)
+                hover.append("")
+                identities.append(None)
+            traces.append(dict(type="scatter3d", mode="lines+markers",
+                               name=escape(f"{chain or '_'} · {kind} guide"),
+                               legendgroup=escape(chain), text=hover, customdata=identities,
+                               meta={"chain": chain, "kind": kind, "atom_paths": [list(p) for p in paths]},
+                               hovertemplate="%{text}<br>(%{x}, %{y}, %{z}) Å<extra></extra>",
+                               line=dict(color=chain_colors[chain], width=6),
+                               marker=dict(color=chain_colors[chain], size=2), **coords))
+    for key in sorted({a[group_by] for a in atom_nodes}):
+        group = [a for a in atom_nodes if a[group_by] == key]
+        trace = dict(type="scatter3d", mode="markers",
+                     name=escape(key if group_by == "element" else f"{key or '_'} · atoms"),
+                     text=[label(a) for a in group], ids=[a["id"] for a in group],
+                     marker=dict(size=4, color=(colors.get(key, "#408878") if group_by == "element"
+                                                else chain_colors[key])),
+                     hovertemplate="%{text}<br>(%{x}, %{y}, %{z}) Å<extra></extra>",
+                     **{axis: [a[axis] for a in group] for axis in "xyz"})
+        if group_by == "chain":
+            trace.update(legendgroup=escape(key), meta={"chain": key})
+        traces.append(trace)
     scene = {axis + "axis": {"title": {"text": axis.upper() + " (Å)"}} for axis in "xyz"}
     title = f"モデル {escape(str(graph['model']))} · {len(atoms)} 原子 · 接触候補 {len(contacts)}/{graph['contact_count']}"
-    return {"data": traces, "layout": {"title": {"text": title}, "scene": {**scene, "aspectmode": "data"}, "height": 570}}
+    layout = {"title": {"text": title}, "scene": {**scene, "aspectmode": "data"}, "height": 570}
+    if group_by == "chain":
+        layout["legend"] = {"groupclick": "toggleitem"}
+    return {"data": traces, "layout": layout}
 
 
 def graph_spine_positions(nodes, edges, spine, *, dims=2):

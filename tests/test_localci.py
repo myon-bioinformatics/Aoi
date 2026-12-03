@@ -724,8 +724,12 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     assert 'python nagoyaction.py localci run --skip-pytest --seed "${seed}" --strict' in local_job
     assert "AOI_REF_INPUT:" not in text
     assert 'python-version: "3.11"' not in text
-    parity = (ROOT / ".github/workflows/python-result-parity.yml").read_text(encoding="utf-8")
-    assert "workflow_dispatch:" not in parity
+    assert not (ROOT / ".github/workflows/python-result-parity.yml").exists()
+    parity = _workflow_job(text, "python-result-parity")
+    assert "github.event_name == 'pull_request' || github.event_name == 'push'" in parity
+    assert '"script":"nagoyaction.py","args":["linkcheck","--json"]' in parity
+    assert "compare-python-results@main" in parity
+    assert "workflow_dispatch:" not in text
     assert "github.run_id" in text
     assert "timeout-minutes: 40" in text
     assert "--self-tests" not in text

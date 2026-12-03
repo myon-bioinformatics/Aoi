@@ -977,7 +977,7 @@ def test_full_suite_checks_out_the_resolved_sha(tmp_path, monkeypatch):
     assert got.sha == sha
     assert cwd == tmp_path / ".localci" / "aoi"
     assert prefix[:4] == ["uv", "run", "--locked", "--python"]
-    assert "3.11" in prefix
+    assert prefix[4:7] == ["3.12", "pytest", "-c"]
     assert "nagoyaction/tests" not in prefix
     assert any(check.id == "pytest:nagoyaction/tests/test_x.py::test_y" for check in checks)
     assert any("workflow" in item for item in limits)

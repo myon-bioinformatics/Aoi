@@ -2579,7 +2579,7 @@ def _read_input_log(path: Path) -> list[dict]:
     return found
 
 
-AOI_PYTEST_PREFIX = ["uv", "run", "--locked", "--python", "3.11", "pytest", "-c", "pyproject.toml"]
+AOI_PYTEST_PREFIX = ["uv", "run", "--locked", "--python", "3.12", "pytest", "-c", "pyproject.toml"]
 
 
 def _git(runner, argv: list[str], *, cwd: Path, timeout: int, text: bool = True):

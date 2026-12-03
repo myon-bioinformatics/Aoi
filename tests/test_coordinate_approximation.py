@@ -92,3 +92,20 @@ class CoordinateFrameTests(unittest.TestCase):
             littlebit_coordinate_preview(points,rank=0)
         with self.assertRaisesRegex(ValueError,"max error"):
             littlebit_coordinate_preview([[0.,0.],[1.,0.],[0.,1.]],rank=1,stages=1,max_error=0.)
+
+    def test_rigid_template_transfer_preserves_distances_and_handedness(self):
+        from pythlib.coordinate_frames import transfer_local_points
+        source=[[0.,1.,0.],[0.,0.,0.],[1.,0.,0.]]
+        target=[[2.,3.,5.],[3.,3.,5.],[3.,4.,5.]]
+        points=source+[[1.,0.,2.],[2.,3.,4.]]
+        moved=transfer_local_points(points,source_anchors=source,target_anchors=target)
+        for x,y in zip(moved[:3],target):
+            self.assertLess(math.dist(x,y),1e-12)
+        self.assertLess(math.dist(moved[3],[3.,4.,7.]),1e-12)
+        for i in range(len(points)):
+            for j in range(i):
+                self.assertAlmostEqual(math.dist(points[i],points[j]),math.dist(moved[i],moved[j]))
+        for i,j in zip(transfer_local_points(moved,source_anchors=target,target_anchors=source),points):
+            self.assertLess(math.dist(i,j),1e-12)
+        with self.assertRaises(ValueError):
+            transfer_local_points(points,source_anchors=source,target_anchors=[[0.,0.,0.]]*3)

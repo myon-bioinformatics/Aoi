@@ -1902,6 +1902,241 @@ def workflow_files(root: Path) -> list[Path]:
     return sorted(directory.glob("*.yml")) + sorted(directory.glob("*.yaml"))
 
 
+
+# RFP checks operate on xprobe's real YAML mapping, never on a second YAML parser.
+_RFP_COLLECTOR = "myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@"
+_RFP_FAILURE = "contains(needs.*.result,'failure')"
+_RFP_EXPR = re.compile(r"\$\{\{.*?\}\}", re.S)
+
+
+def _rfp_expression(value):
+    if not isinstance(value, str):
+        return ""
+    value = value.strip()
+    if value.startswith("${{") and value.endswith("}}"):
+        value = value[3:-2]
+    return re.sub(r"\s+", "", value)
+
+
+def _rfp_needs(job):
+    value = job.get("needs", [])
+    if isinstance(value, str):
+        return {value}
+    if isinstance(value, list):
+        return {item for item in value if isinstance(item, str)}
+    return set()
+
+
+def _rfp_gate(value):
+    """Recognize the supported failure-safe, cancellation-aware gate forms.
+
+    Other expressions need review rather than a guessed boolean evaluation.
+    """
+    expr = _rfp_expression(value)
+    if expr == "!cancelled()":
+        return True
+    prefix = "!cancelled()&&("
+    suffix = "||" + _RFP_FAILURE + ")"
+    if not (expr.startswith(prefix) and expr.endswith(suffix)):
+        return False
+    # The failure disjunct must be at the outer group's level, not nested
+    # inside a condition or quoted string. GitHub still checks expression syntax.
+    middle = expr[len(prefix):-len(suffix)]
+    depth = 0
+    quote = False
+    for char in middle:
+        if char == "'":
+            quote = not quote
+        elif not quote:
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth < 0:
+                    return False
+    return bool(middle) and depth == 0 and not quote
+
+
+def _rfp_inline_run(run):
+    """Conservative direct-command subset, not a shell interpreter."""
+    import shlex
+
+    if not isinstance(run, str):
+        return True
+    # Expressions are data placeholders, not literal shell punctuation.
+    # Expression injection/syntax is still checked by actionlint and review.
+    command = _RFP_EXPR.sub("EXPRESSION", run)
+    command = re.sub(r"\\\r?\n", " ", command)
+    lines = [line.strip() for line in command.splitlines()
+             if line.strip() and not line.lstrip().startswith("#")]
+    # Exact platform bootstrap only; no arbitrary prologue or exception.
+    if lines[:1] == ["set -euo pipefail"]:
+        lines = lines[1:]
+    if len(lines) != 1:
+        return True
+    line = lines[0]
+    if "$(" in line or chr(96) in line:
+        return True
+    try:
+        lexer = shlex.shlex(line, posix=False, punctuation_chars=";&|<>")
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return True
+    if not tokens or any(re.fullmatch(r"[;&|<>]+", token) for token in tokens):
+        return True
+    if tokens[0] in {"if", "for", "while", "until", "case", "function", "eval",
+                     "source", ".", "set", "export", "trap", "read", "cd"}:
+        return True
+    if re.match(r"^[A-Za-z_]\w*=", tokens[0]):
+        return True  # use step env, not a shell assignment
+    for index, token in enumerate(tokens[:-1]):
+        executable = token.strip("'\"").replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if re.fullmatch(r"python(?:\d+(?:\.\d+)*)?(?:\.exe)?|(?:node|deno|bun|bash|sh|zsh|pwsh|powershell|ruby|perl)(?:\.exe)?", executable):
+            for flag in tokens[index + 1:]:
+                if flag in {"-c", "-e", "-p", "-Command", "-EncodedCommand",
+                            "--eval", "--print", "--command"} or flag.startswith(("--eval=", "--command=")):
+                    return True
+                if flag in {"-m", "--module", "--"} or not flag.startswith("-"):
+                    break
+                if re.fullmatch(r"-[A-Za-z]*[ce]", flag):
+                    return True
+    return False
+
+
+def rfp_workflow_findings(document, path):
+    """Return policy findings for a parsed GitHub Actions workflow.
+
+    Artifact names with expressions and arbitrary gate expressions are not
+    evaluated. Review still owns semantic relevance and provider identity.
+    """
+    rows = []
+
+    def finding(code, location, detail):
+        rows.append({"code": code, "path": str(path), "location": location,
+                     "detail": detail})
+
+    if not isinstance(document, dict) or not isinstance(document.get("jobs"), dict):
+        finding("unverified", "jobs", "expected a workflow jobs mapping")
+        return rows
+    jobs = document["jobs"]
+    for name, job in jobs.items():
+        if not isinstance(job, dict):
+            finding("unverified", str(name), "expected a job mapping")
+            continue
+        steps = job.get("steps", [])
+        if not isinstance(steps, list):
+            finding("unverified", str(name), "expected a steps list")
+            continue
+        for index, step in enumerate(steps, 1):
+            location = f"{name}.steps[{index}]"
+            if not isinstance(step, dict):
+                finding("unverified", location, "expected a step mapping")
+                continue
+            if "run" in step and _rfp_inline_run(step["run"]):
+                finding("imperative-run", location,
+                        "use a canonical CLI, declared env/conditions or NagoyAction pipeline")
+        uses = job.get("uses", "")
+        if not isinstance(uses, str) or not uses.startswith(_RFP_COLLECTOR):
+            continue
+        inputs = job.get("with", {})
+        if not isinstance(inputs, dict):
+            inputs = {}
+        if _rfp_expression(inputs.get("producer-failed")) != _RFP_FAILURE:
+            finding("producer-failed", str(name), "declare " + _RFP_FAILURE)
+        if not _rfp_gate(job.get("if")):
+            finding("failure-gate", str(name),
+                    "use !cancelled() or an outer failure disjunct; review other gates")
+        permissions = job.get("permissions", {})
+        if not isinstance(permissions, dict) or permissions.get("contents") != "read" or permissions.get("actions") != "read" or any(v != "read" for v in permissions.values()):
+            finding("collector-permissions", str(name), "declare read-only contents/actions")
+        direct = _rfp_needs(job)
+        required = set()
+        pending = list(direct)
+        seen = {name}
+        while pending:
+            ancestor = pending.pop()
+            if ancestor in seen:
+                continue
+            seen.add(ancestor)
+            producer = jobs.get(ancestor)
+            if not isinstance(producer, dict):
+                finding("unverified", str(name), "unknown needs job: " + ancestor)
+                continue
+            parents = _rfp_needs(producer)
+            required.update(parents)
+            pending.extend(parents - seen)
+        # Also identify report-producing jobs when the expected artifact name
+        # is statically visible. Dynamic matrix paths require human review.
+        expected = inputs.get("expected-reports", "")
+        if isinstance(expected, str):
+            artifacts = set(re.findall(r'"([A-Za-z0-9_.-]+)/[^"]+\.xml"', expected))
+            for producer_name, producer in jobs.items():
+                if not isinstance(producer, dict) or not isinstance(producer.get("steps", []), list):
+                    continue
+                for step in producer.get("steps", []):
+                    if not isinstance(step, dict) or not str(step.get("uses", "")).startswith("actions/upload-artifact@"):
+                        continue
+                    options = step.get("with", {})
+                    artifact = options.get("name") if isinstance(options, dict) else None
+                    if isinstance(artifact, str) and artifact in artifacts:
+                        required.add(producer_name)
+        for missing in sorted(required - direct - {name}):
+            finding("producer-needs", str(name), "include upstream producer " + missing)
+    return rows
+
+
+def rfp_workflow_check(root, *, load_yaml, paths=None):
+    """Inspect actual YAML; no execution, downloads, checkout or repair."""
+    root = Path(root).resolve()
+    files = workflow_files(root) if paths is None else [root / path for path in paths]
+    rows = []
+    for path in sorted(set(files)):
+        try:
+            rel = path.resolve().relative_to(root)
+            if path.suffix not in {".yml", ".yaml"} or not path.is_file():
+                raise ValueError("not a workflow file")
+            document = load_yaml(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError, RuntimeError) as exc:
+            rows.append({"code": "unverified", "path": str(path), "location": "",
+                         "detail": type(exc).__name__ + ": workflow could not be inspected"})
+            continue
+        if rel.parent == Path(".github/workflows") and (
+                rel.name.lower() in {"ci.yml", "ci.yaml"} and rel.name != "ci.yml"
+                or rel.name.lower() in {"python-tests.yml", "python-tests.yaml"}
+                and not (root / ".github/workflows/ci.yml").is_file()):
+            rows.append({"code": "primary-ci-name", "path": rel.as_posix(),
+                         "location": "", "detail": "use ci.yml for the primary CI"})
+        rows.extend(rfp_workflow_findings(document, rel.as_posix()))
+    return rows
+
+
+def _rfp_cli(root, args):
+    if args.xprobe_source is None:
+        raise LocalCIError("--rfp requires --xprobe-source pointing to reviewed xprobe.py")
+    source = args.xprobe_source.resolve()
+    try:
+        spec = importlib.util.spec_from_file_location("_nagoyaction_rfp_xprobe", source)
+        if spec is None or spec.loader is None:
+            raise ValueError("invalid xprobe source")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        loader = module.load_yaml
+        paths = args.paths_file.read_text(encoding="utf-8").splitlines() if args.paths_file else None
+        if paths is not None:
+            paths = [path for path in paths if path.strip()]
+        files = workflow_files(root) if paths is None else paths
+        if not files:
+            raise LocalCIError("no workflows selected; RFP not verified")
+        findings = rfp_workflow_check(root, load_yaml=loader, paths=paths)
+    except (OSError, ValueError, AttributeError, ImportError) as exc:
+        raise LocalCIError("RFP inspection unavailable: " + type(exc).__name__) from exc
+    print(json.dumps({"schema": "nagoyaction-rfp-workflow/1",
+                      "checked": len(files), "ok": not findings,
+                      "findings": findings}, ensure_ascii=False, indent=2))
+    return 1 if findings else 0
+
+
 def workflow_uses(root: Path) -> list[dict]:
     rows = []
     for path in workflow_files(root):
@@ -2801,6 +3036,9 @@ def _localci_parser(prog: str | None = None) -> argparse.ArgumentParser:
     lint = sub.add_parser("lint", prog=prog, help="🔍 actionlint と uses: のピン検査だけ（SHA 解決・pytest・Aoi checkout なし）")
     lint.add_argument("--strict", action="store_true",
                       help="古い SHA ピンと、検査できなかったもの（actionlint を取得できない、GitHub に届かない）を失敗にする。setup 以外の actions/* の vN は許す")
+    lint.add_argument("--rfp", action="store_true", help="offline declarative CI policy inspection only")
+    lint.add_argument("--xprobe-source", type=Path, default=None, help="reviewed xprobe.py for YAML loading")
+    lint.add_argument("--paths-file", type=Path, default=None, help="newline-separated workflow paths for --rfp")
     lint.add_argument("--seed", type=int, default=None, help="入力の差し替えを再現する")
     lint.add_argument("--root", type=Path, default=None, help="検査するリポジトリ。既定は今いるディレクトリ")
     lint.add_argument("--env-file", type=Path, default=None, help="actionlint の記録の書き先。既定はユーザーキャッシュ（~/.cache/nagoyaction/localci）")
@@ -2846,6 +3084,10 @@ def localci_main(argv: list[str] | None = None, prog: str | None = None) -> int:
         if args.cmd == "resolve":
             return run_resolve(root, aoi_ref=args.aoi_ref, env_file=args.env_file, github_output=args.github_output)
         if args.cmd == "lint":
+            if args.rfp:
+                return _rfp_cli(root, args)
+            if args.xprobe_source is not None or args.paths_file is not None:
+                raise LocalCIError("--xprobe-source/--paths-file require --rfp")
             cache = lint_cache()
             return run_local(root, repeat=1, seed=args.seed, keep_going=True, strict=args.strict, pytest_paths=None,
                              skip_pytest=True, env_file=args.env_file or cache / "refs.env", kinds=LINT_KINDS, cache=cache,

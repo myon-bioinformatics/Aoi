@@ -421,3 +421,7 @@ SSIS structure-graph/1 と SSIS が選んだ順序付き原子 ID のガイド�
 不連続区間は Plotly の null 区切りのまま保持し、結合・二次構造・塩基対を推論しません。
 `group_by="element"` は従来の元素別表示です。3D は既存の Plotly HTML を使用し、
 plotly_min の静的2D SVGに投影しません。SSIS の PDB 3KMD を使った例を参照してください。
+
+### Shared color range for matrix comparisons
+
+Use `matrix_figure(x, y, rows, color_range=[low, high])` on each array with the same finite increasing interval. Existing Plotly/plotly_min render the common five-stop palette. `matrix_colors(rows, color_range=[low, high])` returns same-shaped literal #RRGGBB colors using existing `heat_color`; pass these to ascii_artist's explicit cell-color rows rather than recomputing the scale. Out-of-range or nonfinite values are rejected; matrix_figure retains existing `None` gaps. Row values are not quantized. Browser and SVG interpolation may differ in channel rounding; no pixel parity claim. The default matrix figure without color_range is unchanged.

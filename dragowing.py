@@ -1469,7 +1469,51 @@ def needle_figure(value, lo, hi, *, title="", unit="", ticks=None,
     return spec
 
 
-def matrix_figure(x, y, z, *, title="", x_title="", y_title="") -> dict:
+def _matrix_color_range(color_range):
+    if type(color_range) not in (list, tuple) or len(color_range) != 2:
+        raise ValueError("color_range needs two finite bounds")
+    low, high = color_range
+    try:
+        valid = (all(type(v) in (int, float) and math.isfinite(v) for v in (low, high))
+                 and low < high and math.isfinite(high-low))
+    except OverflowError:
+        valid = False
+    if not valid:
+        raise ValueError("color_range requires an increasing finite interval")
+    return low, high
+
+
+def _matrix_color_value(value, low, high):
+    try:
+        valid = type(value) in (int, float) and math.isfinite(value) and low <= value <= high
+    except OverflowError:
+        valid = False
+    if not valid:
+        raise ValueError("matrix value outside shared color range")
+
+
+def matrix_colors(matrix, *, color_range):
+    """Explicit color rows for static grids, using the existing heat_color.
+
+    No normalization of the source matrix, domain inference or rounding.
+    The caller can share one declared range across source and approximation.
+    """
+    low, high = _matrix_color_range(color_range)
+    if (type(matrix) is not list or not 1 <= len(matrix) <= 64
+            or type(matrix[0]) is not list or not 1 <= len(matrix[0]) <= 64):
+        raise ValueError("matrix colors require 1..64 rows and columns")
+    width = len(matrix[0])
+    result = []
+    for row in matrix:
+        if type(row) is not list or len(row) != width:
+            raise ValueError("matrix colors require rectangular rows")
+        for value in row:
+            _matrix_color_value(value, low, high)
+        result.append([heat_color(value, low, high) for value in row])
+    return result
+
+
+def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None) -> dict:
     """🟦 分野を問わない行列の図（ヒートマップ）。ラベルの順と欠けを残し、呼び出し側のデータは写す。旧 Aoi の plot_specs。"""
     x, y, z = list(x), list(y), [list(row) for row in z]
     if len(z) != len(y) or any(len(row) != len(x) for row in z):
@@ -1480,6 +1524,16 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="") -> dict:
                        "xaxis": {"type": "category", "title": {"text": x_title}},
                        "yaxis": {"type": "category", "categoryorder": "array",
                                  "categoryarray": deepcopy(y), "title": {"text": y_title}}}}
+    if color_range is not None:
+        low, high = _matrix_color_range(color_range)
+        for row in z:
+            for value in row:
+                if value is not None:
+                    _matrix_color_value(value, low, high)
+        # Existing Plotly / plotly_min handle the color axis. Use the same
+        # five stops as heat_color; exact raster colors may round differently.
+        spec["data"][0].update(zmin=low, zmax=high, zauto=False,
+                               colorscale=[[i/(len(PALETTE)-1), c] for i,c in enumerate(PALETTE)])
     json.dumps(spec, allow_nan=False)
     return spec
 

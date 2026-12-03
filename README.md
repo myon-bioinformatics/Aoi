@@ -86,13 +86,13 @@ reuses the existing matrix multiplication; it validates shape, finite values
 and both bases. Zero matrices retain their dimensions with no factors.
 
 ~~~python
-from pythdragoras import matrix_approximation, restore_matrix_factors
+from pythlib.matrix_factors import matrix_approximation, restore_matrix_factors
 source = [[1, 2], [2, 4]]
 trial = matrix_approximation(source, rank=1, max_abs_error=1e-10)
 preview = restore_matrix_factors(trial["factors"]) if trial["accepted"] else source
 ~~~
 
-The original remains authoritative. SVD truncation is not lossless compression,
+The adapter lives in `pythlib/matrix_factors.py`; the historically frozen single-file solver and its Aoi evidence hashes remain unchanged. The original remains authoritative. SVD truncation is not lossless compression,
 and a measured error is not a general certified bound. Discrete grid categories
 or exact scientific/CI evidence must not be changed by this optional projection.
 Do not assume factors occupy fewer bytes for small or high-rank matrices:

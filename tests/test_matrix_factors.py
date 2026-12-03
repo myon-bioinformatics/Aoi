@@ -4,7 +4,7 @@ import json
 import math
 import unittest
 
-from pythdragoras import matrix_approximation, restore_matrix_factors
+from pythlib.matrix_factors import matrix_approximation, restore_matrix_factors
 
 
 class MatrixFactorsTests(unittest.TestCase):

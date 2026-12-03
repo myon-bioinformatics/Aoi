@@ -127,6 +127,22 @@ svg = figure_svg(spec)
 詳細な説明はホストが組み合わせる。SVGの積み上げは既存plotly_minを使う。
 図中の重複ラベルを避け、書式化した値はPlotlyのホバーに残す。
 
+`barmode="relative"` を明示すると、正と負の値をそれぞれゼロから別々に
+積み上げる（縦・横の両方）。値の符号を反転・相殺・正規化せず、ゼロは
+ゼロのまま。既存の Plotly と plotly_min、および `stacked-bar` フェンスを
+そのまま利用できる。正負を別々に合計して有限性を確認する。
+
+```python
+from dragowing import figure_markdown
+
+# 説明用の架空データ。増加・減少の実数値は呼び出し側から渡す。
+print(figure_markdown("stacked-bar", labels=["11/27", "11/28", "11/29"],
+    series=[
+        {"name": "増加", "values": [9, 31, 72], "color": "#198fe0"},
+        {"name": "減少", "values": [-8, -32, -52], "color": "#fa1935"},
+    ], title="増減の推移", orientation="v", barmode="relative"))
+```
+
 ```python
 from dragowing import figure_markdown, graph_figure
 

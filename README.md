@@ -481,3 +481,22 @@ The origin maps to the target origin, interpoint distances and handedness
 are preserved, and no fitting, scaling or deformation is inferred when
 other anchor distances differ. Molecular topology and residual acceptance
 belong to SSIS. No frozen research source is altered.
+
+
+### LittleBit three-way comparison data
+
+The survey writes `*.grid.json` (row-major values 0=neither, 1=truth only,
+2=prediction only, 3=both) with the original comparison palette. These
+values preserve both masks without reading back rendered pixels.
+The scientific benchmark has no renderer import. Run the numerical producer
+first, then use the existing ascii_artist grid renderer independently from
+a reviewed explicit checkout:
+
+```sh
+python -S pythlib/littlebit_jev_3way_survey.py
+PYTHONPATH=../ascii_artist python -S -c 'import json, pathlib; from ascii_artist import grid_svg; [p.with_suffix("").with_suffix(".svg").write_text(grid_svg(json.loads(p.read_text()), pixel_width=512, pixel_height=512), encoding="utf-8") for p in pathlib.Path("build/three-way-survey").glob("*.grid.json")]'
+```
+
+The existing survey verification workflow selects the provider revision and
+keeps the SVG outputs together with the comparison JSON and raw benchmark
+records. No separate drawing implementation or new workflow is needed.

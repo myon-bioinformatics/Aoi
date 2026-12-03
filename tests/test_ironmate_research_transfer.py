@@ -19,6 +19,22 @@ from pythlib import survey_holdout
 
 
 class TransferredResearchModulesTests(unittest.TestCase):
+    def test_comparison_grid_preserves_both_masks(self):
+        grid = survey3.comparison_grid(2, 2, {0, 3}, {1, 3})
+        self.assertEqual(grid["matrix"], [[1, 2], [0, 3]])
+        flat = [v for row in grid["matrix"] for v in row]
+        self.assertEqual({i for i, v in enumerate(flat) if v & 1}, {0, 3})
+        self.assertEqual({i for i, v in enumerate(flat) if v & 2}, {1, 3})
+        self.assertEqual([v["color"] for v in grid["items"]],
+                         ["#eeeeee", "#e6ae24", "#d44848", "#169b62"])
+        large = survey3.comparison_grid(128, 128, {16383}, {0})
+        self.assertEqual(large["matrix"][0][0], 2)
+        self.assertEqual(large["matrix"][-1][-1], 1)
+        for width, height, truth in ((0, 2, set()), (129, 1, set()), (2, 2, {4}),
+                                     (2, 2, {-1}), (2, 2, {True})):
+            with self.assertRaises(ValueError):
+                survey3.comparison_grid(width, height, truth, set())
+
     def test_adaptive_fingerprint_lazy_gate_and_tie_escalation(self):
         def forbidden():
             self.fail("fine encoder called on easy negative")

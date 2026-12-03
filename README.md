@@ -319,3 +319,22 @@ renderer is not a reason to split it by line count. The `python -I -S` smoke
 test checks that importing the core does not eagerly activate `draglib`,
 NumPy or Polars. This follows the parent's
 [responsibility-first policy](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md#responsibility-first-module-placement-rfp).
+
+
+### 関係グラフの表示名と辺ラベル
+
+`graph_figure` の `node_labels` は節点ID→表示名、`edge_labels` は入力辺の順番に対応する関係名です。既存のSVG/PlotlyとMarkdownフェンスを使います。
+ONTOの `build_graph` / `slice_graph` から節点ID、名前、辺の向き、関係名を渡せます。例えば：
+
+```python
+nodes = [n["id"] for n in graph["nodes"]]
+edges = [(e["source"], e["target"]) for e in graph["edges"]]
+names = {n["id"]: n.get("name", n["id"]) for n in graph["nodes"]}
+relations = [e["relation"] for e in graph["edges"]]
+spec = graph_figure(nodes, edges, node_labels=names, edge_labels=relations, directed=True)
+```
+
+同じ表示名でもIDは別のまま。循環をDAGに変換せず、関係名から実行条件や意味を推論しません。
+並列辺は線を共有します（ラベルの位置をずらす）。自己辺のループ弧は未描画です。
+ONTOの実装を固定SHA/BlobでCIに用意して、実際の切り出しと循環検査後のグラフをSVGで検証します。
+DRAgoWingはONTOを実行時にimportせず、意味・推論・問い合わせは元の担当に残します。

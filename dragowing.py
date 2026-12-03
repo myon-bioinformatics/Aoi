@@ -3017,65 +3017,6 @@ def heatmap_scene(source):
                         'levels': 0, 'labels': True}], 'source': source}
 
 
-HEATMAP_MATRIX_JS = r"""  function matrix(source) {
-    let t;
-    if (Array.isArray(source)) t = { z: source };
-    else if (Array.isArray(source?.data)) {
-      const traces = source.data.filter((t) => t?.type === "heatmap");
-      if (traces.length !== 1) fail("heatmapトレースは1つにしてください");
-      t = traces[0];
-    } else t = source;
-    const z = t?.z,
-      cols = z?.[0]?.length;
-    if (
-      !Array.isArray(z) ||
-      !cols ||
-      z.length * cols > 4096 ||
-      z.some((r) => !Array.isArray(r) || r.length !== cols)
-    )
-      fail("1〜4096セルの長方形の数値行列が必要です");
-    const values = z.flat().filter((v) => v !== null);
-    if (
-      values.some(
-        (v) =>
-          !Number.isFinite(v) ||
-          (Number.isInteger(v) && !Number.isSafeInteger(v)),
-      )
-    )
-      fail("有限の数値またはnullを指定してください（巨大な整数は非対応）");
-    const low = t.zmin ?? (values.length ? Math.min(...values) : 0),
-      high = t.zmax ?? (values.length ? Math.max(...values) : 1);
-    if (
-      [low, high].some(
-        (v) =>
-          !Number.isFinite(v) ||
-          (Number.isInteger(v) && !Number.isSafeInteger(v)),
-      )
-    )
-      fail("色の範囲には有限の安全な数値を指定してください");
-    heatColor(low, low, high);
-    const xlabels = t.x ?? Array.from({ length: cols }, (_, i) => i),
-      ylabels = t.y ?? Array.from({ length: z.length }, (_, i) => i);
-    if (
-      !Array.isArray(xlabels) ||
-      !Array.isArray(ylabels) ||
-      xlabels.length !== cols ||
-      ylabels.length !== z.length
-    )
-      fail("軸ラベルの数が一致しません");
-    return {
-      z: clone(z),
-      xlabels: clone(xlabels),
-      ylabels: clone(ylabels),
-      low,
-      high,
-      levels: 0,
-      labels: true,
-    };
-  }
-"""
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="📈 記録された結果を HTML（と SVG）にする。判定はやり直さない。"

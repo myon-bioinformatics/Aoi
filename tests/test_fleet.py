@@ -74,6 +74,14 @@ def test_no_vendor_dispatch_job_remains():
     assert 'uv run --locked --python "${{ matrix.python }}" pytest' in text
     assert "pytest" in text
     assert "actions/setup-python" not in text
+    job = fleet.workflow_job(ROOT, "test")
+    assert "--require-blueprobe-lab-integration" in job
+    assert "AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab/src" in job
+    assert "QUERYU_ROOT: ${{ github.workspace }}/.test-deps/queryu" in job
+    assert "AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi" in job
+    collector = fleet.workflow_job(ROOT, "failure-identity")
+    assert "needs: [resolve-vendor, test, actionlint, python-result-parity]" in collector
+    assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
 
 
 def test_actions_use_reviewed_full_shas_and_version_comments():

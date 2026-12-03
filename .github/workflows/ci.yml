@@ -103,6 +103,8 @@ jobs:
         run: uv run --locked --python "${{ matrix.python }}" pytest -q --require-blueprobe-lab-integration --junitxml=reports/junit.xml
         env:
           AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
+          AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab/src
+          QUERYU_ROOT: ${{ github.workspace }}/.test-deps/queryu
           PYTHONPATH: ${{ github.workspace }}/.test-deps/queryu:${{ github.workspace }}/.test-deps/lab/src
       - name: Preserve JUnit report
         if: always()
@@ -114,7 +116,7 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [resolve-vendor, test, actionlint]
+    needs: [resolve-vendor, test, actionlint, python-result-parity]
     if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read

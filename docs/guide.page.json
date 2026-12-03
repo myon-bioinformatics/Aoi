@@ -116,7 +116,7 @@
               "blocks": [
                 {
                   "type": "text",
-                  "text": "bar / series / matrix / graph の既存構築関数を dragowing-figure JSONフェンスから使えます。2Dは既存SVG、3Dは明示したPlotlyホストへ。データや図の仕様をMarkdown側で再構築しません。"
+                  "text": "bar / series / needle / matrix / graph の既存構築関数を dragowing-figure JSONフェンスから使えます。2Dは既存SVG、3Dは明示したPlotlyホストへ。データや図の仕様をMarkdown側で再構築しません。"
                 },
                 {
                   "type": "output",

@@ -40,3 +40,12 @@ class DiagramRecordsTests(unittest.TestCase):
             pipeline_diagram_data(plan, records=wrong)
         with self.assertRaises(ValueError):
             pipeline_diagram_data(plan, records=list(reversed(records)))
+
+    def test_unnamed_plan_and_dry_run(self):
+        p = {"_root": Path("."), "step": [{"name": "x", "run": ["x"]}]}
+        plan = json.loads(show(p, json_output=True))
+        records = []
+        self.assertEqual(run(p, dry_run=True, quiet=True, records=records), 0)
+        self.assertEqual(plan["name"], "")
+        self.assertIsNone(records[0]["pipeline"])
+        self.assertIn("skipped: dry-run", pipeline_diagram_data(plan, records=records)["nodes"][0]["note"])

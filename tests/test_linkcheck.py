@@ -96,6 +96,68 @@ def test_remote_check_does_not_fail_on_auth_errors(tmp_path):
     assert res[0]["status"] == "ok" and res[0]["remote"] == "unverified"
 
 
+def _tree_runner(*, truncated=False, bad_identity=False, bad_entry=False, fail=False):
+    calls = []
+    commit_sha, tree_sha = "a" * 40, "b" * 40
+    entries = [
+        {"path": "docs", "mode": "040000", "type": "tree", "sha": "c" * 40},
+        {"path": "docs/a.md", "mode": "100644", "type": "blob", "sha": "d" * 40},
+        {"path": "b.md", "mode": "100644", "type": "blob", "sha": "e" * 40},
+        {"path": "symlink", "mode": "120000", "type": "blob", "sha": "f" * 40},
+    ]
+    if bad_entry:
+        entries.append(dict(entries[0]))
+
+    def runner(argv, **kw):
+        endpoint = argv[2]
+        calls.append(endpoint)
+        if "/commits/" in endpoint:
+            result = {"sha": commit_sha, "commit": {"tree": {"sha": tree_sha}}}
+        elif "/git/trees/" in endpoint:
+            if fail:
+                return subprocess.CompletedProcess(argv, 1, "", "HTTP 403")
+            result = {"sha": "0" * 40 if bad_identity else tree_sha,
+                      "truncated": truncated, "tree": entries}
+        else:
+            rc = 1 if "/contents/missing.md" in endpoint else 0
+            return subprocess.CompletedProcess(argv, rc, "", "HTTP 404" if rc else "")
+        return subprocess.CompletedProcess(argv, 0, json.dumps(result), "")
+    return runner, calls
+
+
+def _remote_rows(*paths):
+    return [{"file": "README.md", "target": p, "kind": "relative",
+             "path": p, "status": "ok"} for p in paths]
+
+
+def test_remote_pinned_tree_checks_many_paths_in_two_requests():
+    runner, calls = _tree_runner()
+    rows = _remote_rows("docs", "docs/a.md", "b.md", "missing.md", "Docs/a.md", "b.md")
+    lc.check_remote(rows, "o/r", "a" * 40, runner=runner)
+    assert [r["remote"] for r in rows] == ["ok", "ok", "ok", "broken", "broken", "ok"]
+    assert calls == ["repos/o/r/commits/" + "a" * 40,
+                     "repos/o/r/git/trees/" + "b" * 40 + "?recursive=1"]
+
+
+@pytest.mark.parametrize("fault", ["truncated", "bad_identity", "bad_entry", "fail"])
+def test_remote_incomplete_tree_uses_original_contents_check(fault):
+    runner, calls = _tree_runner(**{fault: True})
+    rows = _remote_rows("docs", "b.md", "missing.md", "b.md")
+    lc.check_remote(rows, "o/r", "a" * 40, runner=runner)
+    assert [r["remote"] for r in rows] == ["ok", "ok", "broken", "ok"]
+    assert len(calls) == 5
+    assert sum("/contents/" in c for c in calls) == 3
+
+
+def test_remote_tree_special_path_keeps_contents_semantics():
+    runner, calls = _tree_runner()
+    rows = _remote_rows("docs", "b.md", "symlink", "symlink/child")
+    lc.check_remote(rows, "o/r", "a" * 40, runner=runner)
+    assert [r["remote"] for r in rows] == ["ok"] * 4
+    assert len(calls) == 4
+    assert all("/contents/symlink" in c for c in calls[2:])
+
+
 def test_external_only_404_and_410_fail():
     res = [{"kind": "external", "target": f"https://x/{c}"} for c in (200, 404, 410, 403)] + \
           [{"kind": "external", "target": "https://down"}]

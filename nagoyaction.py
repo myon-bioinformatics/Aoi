@@ -2320,9 +2320,18 @@ def _rfp_cli(root, args):
         findings = rfp_workflow_check(root, load_yaml=loader, paths=paths)
     except (OSError, ValueError, AttributeError, ImportError) as exc:
         raise LocalCIError("RFP inspection unavailable: " + type(exc).__name__) from exc
-    print(json.dumps({"schema": "nagoyaction-rfp-workflow/1",
-                      "checked": len(files), "ok": not findings,
-                      "findings": findings}, ensure_ascii=False, indent=2))
+    report = json.dumps({"schema": "nagoyaction-rfp-workflow/1",
+                         "checked": len(files), "ok": not findings,
+                         "findings": findings}, ensure_ascii=False, indent=2) + "\n"
+    # Emit exactly the same evidence to the original stdout and an optional
+    # exclusive byte-preserving artifact; never rerun the inspection.
+    sys.stdout.write(report)
+    if args.rfp_report is not None:
+        try:
+            with args.rfp_report.open("xb") as stream:
+                stream.write(report.encode("utf-8"))
+        except OSError as exc:
+            raise LocalCIError("RFP report could not be saved: " + type(exc).__name__) from exc
     return 1 if findings else 0
 
 
@@ -3228,6 +3237,7 @@ def _localci_parser(prog: str | None = None) -> argparse.ArgumentParser:
     lint.add_argument("--rfp", action="store_true", help="offline declarative CI policy inspection only")
     lint.add_argument("--xprobe-source", type=Path, default=None, help="reviewed xprobe.py for YAML loading")
     lint.add_argument("--paths-file", type=Path, default=None, help="newline-separated workflow paths for --rfp")
+    lint.add_argument("--rfp-report", type=Path, default=None, help="save exact RFP JSON evidence to a new file (never overwrite)")
     lint.add_argument("--seed", type=int, default=None, help="入力の差し替えを再現する")
     lint.add_argument("--root", type=Path, default=None, help="検査するリポジトリ。既定は今いるディレクトリ")
     lint.add_argument("--env-file", type=Path, default=None, help="actionlint の記録の書き先。既定はユーザーキャッシュ（~/.cache/nagoyaction/localci）")
@@ -3275,8 +3285,8 @@ def localci_main(argv: list[str] | None = None, prog: str | None = None) -> int:
         if args.cmd == "lint":
             if args.rfp:
                 return _rfp_cli(root, args)
-            if args.xprobe_source is not None or args.paths_file is not None:
-                raise LocalCIError("--xprobe-source/--paths-file require --rfp")
+            if args.xprobe_source is not None or args.paths_file is not None or args.rfp_report is not None:
+                raise LocalCIError("--xprobe-source/--paths-file/--rfp-report require --rfp")
             cache = lint_cache()
             return run_local(root, repeat=1, seed=args.seed, keep_going=True, strict=args.strict, pytest_paths=None,
                              skip_pytest=True, env_file=args.env_file or cache / "refs.env", kinds=LINT_KINDS, cache=cache,

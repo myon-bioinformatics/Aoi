@@ -12,8 +12,6 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-env:
-  UV_PYTHON_PREFERENCE: only-managed  # "3.x" = the newest managed Python, never the runner's own
 
 jobs:
   python-result-parity:
@@ -41,6 +39,8 @@ jobs:
       product_changed: ${{ steps.paths.outputs.product_changed }}
       workflow_changed: ${{ steps.paths.outputs.workflow_changed }}
       sha: ${{ steps.aoi.outputs.sha }}
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -112,6 +112,8 @@ jobs:
       matrix:
         # Aoi の CI と同じ
         python: ["3.x"]
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -179,6 +181,8 @@ jobs:
     if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || needs.resolve-vendor.outputs.workflow_changed == 'true' || github.event_name == 'schedule') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -182,6 +182,45 @@ class RfpContract(unittest.TestCase):
                 raise RuntimeError("backend unavailable")
             self.assertEqual(na.rfp_workflow_check(root, load_yaml=unavailable)[0]["code"], "unverified")
 
+    def test_rfp_report_exact_stdout_status_and_exclusive_write(self):
+        # A deterministic JSON/YAML reader double exercises the real CLI,
+        # not a replacement RFP policy. The real xprobe path below repeats it.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wf = root / ".github/workflows"
+            wf.mkdir(parents=True)
+            path = wf / "ci.yml"
+            reader = root / "reader.py"
+            reader.write_text("import json\nload_yaml = json.loads\n", encoding="utf-8")
+            report = root / "rfp.json"
+            cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "actionlint", "--rfp",
+                   "--root", tmp, "--xprobe-source", str(reader), "--rfp-report", str(report)]
+            for expected in (0, 1):
+                doc = workflow()
+                if expected:
+                    doc["jobs"]["test"]["steps"].append({"run": "for x in a b; do echo $x; done"})
+                path.write_text(json.dumps(doc), encoding="utf-8")
+                result = subprocess.run(cmd, capture_output=True, timeout=30)
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertEqual(report.read_bytes(), result.stdout)
+                self.assertEqual(json.loads(result.stdout)["ok"], expected == 0)
+                raw = report.read_bytes()
+                again = subprocess.run(cmd, capture_output=True, timeout=30)
+                self.assertNotEqual(again.returncode, 0)
+                self.assertIn(b"could not be saved", again.stderr)
+                self.assertEqual(report.read_bytes(), raw)
+                report.unlink()
+            missing = subprocess.run(cmd[:-2] + ["--rfp-report", str(root / "missing" / "report")],
+                                     capture_output=True, timeout=30)
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertFalse((root / "missing").exists())
+            bad = subprocess.run([sys.executable, "-S", str(Path(na.__file__).resolve()),
+                                  "actionlint", "--rfp-report", str(report)],
+                                 capture_output=True, timeout=30)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn(b"require --rfp", bad.stderr)
+            self.assertFalse(report.exists())
+
     def test_real_xprobe_cli(self):
         # The dedicated CI lane supplies xprobe and its existing locked Node
         # readers; the usual stdlib/self-test run does not install extra tools.
@@ -224,6 +263,11 @@ class RfpContract(unittest.TestCase):
             path.write_text("jobs: [\n", encoding="utf-8")
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertEqual(json.loads(result.stdout)["findings"][0]["code"], "unverified")
+            report = Path(tmp) / "rfp.json"
+            result = subprocess.run(cmd + ["--rfp-report", str(report)], capture_output=True, timeout=60)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertEqual(report.read_bytes(), result.stdout)
             self.assertEqual(json.loads(result.stdout)["findings"][0]["code"], "unverified")
 
 

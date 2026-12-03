@@ -1989,7 +1989,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。
     spine は明示した枢軸の順序。labels="spine" は軸以外の常時ラベルを省略するが、ホバーには全節点名を残す。
     node_labels は ID から表示名への対応、edge_labels は入力辺と同順の関係名。表示だけを変え、関係・方向は推論しない。
-    Parallel edges share geometry; labels are placed separately along the line. Self-edges retain their label/identity, but are not drawn as loop arcs."""
+    Parallel/reciprocal edges occupy distinct sampled curves; self-edges use closed loops.
+    Node IDs, input edge order and coordinates are retained; only drawing geometry changes."""
     nodes = [str(n) for n in nodes]
     index = {n: i for i, n in enumerate(nodes)}
     if not nodes or len(index) != len(nodes) or dims not in (2, 3):
@@ -1998,8 +1999,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         if (not isinstance(node_labels, dict) or set(node_labels) != set(nodes)
                 or any(not isinstance(v, str) or not v.strip() for v in node_labels.values())):
             raise ValueError("node_labels needs one nonempty string per node ID")
+    edges = [(str(a), str(b)) for a, b in edges]
+    if any(a not in index or b not in index for a, b in edges):
+        raise ValueError("edge to an unknown node")
     if edge_labels is not None:
-        edges = list(edges)
         if (not isinstance(edge_labels, (list, tuple)) or len(edge_labels) != len(edges)
                 or any(not isinstance(v, str) or not v.strip() for v in edge_labels)):
             raise ValueError("edge_labels needs one nonempty string per edge")
@@ -2028,42 +2031,77 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     axes = "xyz"[:dims]
     lines = {axis: [] for axis in axes}
     relation_points, relation_hover = [], []
-    if edge_labels is not None:
-        counts = Counter((str(a), str(b)) for a, b in edges)
-        seen = Counter()
-    for a, b in edges:
-        if str(a) not in index or str(b) not in index:
-            raise ValueError("edge to an unknown node")
-        if edge_labels is not None:
-            key = (str(a), str(b))
-            seen[key] += 1
-            # Keep reciprocal directions on different halves. Do not move nodes
-            # or fabricate any extra edges to separate parallel labels.
-            fraction = .25 + .2 * seen[key] / (counts[key] + 1)
-            first, last = points[index[key[0]]], points[index[key[1]]]
-            relation_points.append(tuple(x + fraction * (y - x) for x, y in zip(first, last)))
-            relation_hover.append(escape(f"{key[0]} → {key[1]}: {edge_labels[len(relation_points) - 1]}"))
+    counts = Counter(edges)
+    seen, coincident = Counter(), Counter()
+    # A local normal follows the ordered edge. Opposite directions therefore
+    # occupy opposite sides without changing node positions or edge order.
+    def normal(delta):
+        major = max(range(dims), key=lambda k: abs(delta[k]))
+        other = (major + 1) % dims
+        side = [0.] * dims
+        side[major], side[other] = -delta[other], delta[major]
+        return side
+
+    def append_path(path):
         for k, axis in enumerate(axes):
-            lines[axis].extend((points[index[str(a)]][k], points[index[str(b)]][k], None))
+            lines[axis].extend(p[k] for p in path)
+            lines[axis].append(None)
+
+    span = max(max(p[k] for p in points) - min(p[k] for p in points)
+               for k in range(dims)) or 1.
+    for i, (a, b) in enumerate(edges):
+        key = (a, b)
+        seen[key] += 1
+        start, end = points[index[a]], points[index[b]]
+        delta = [y - x for x, y in zip(start, end)]
+        if start == end:
+            # Closed sampled circles, including distinct IDs with coincident
+            # explicit positions. Nested radii distinguish each occurrence.
+            coincident[start] += 1
+            radius = .14 * span * (1 + .6 * (coincident[start] - 1))
+            direction = -1 if a > b else 1
+            def point(t):
+                angle = direction * math.tau * t
+                return (start[0] + radius * (1 - math.cos(angle)),
+                        start[1] + radius * math.sin(angle), *start[2:])
+            path = [start] + [point(j / 24) for j in range(1, 24)] + [end]
+            tangent = tuple(x - y for x, y in zip(point(.76), point(.74)))
+            arrow_scale = 2 * radius
+            label = point(.5)
+        else:
+            reverse = counts[b, a]
+            lane = seen[key] if reverse else seen[key] - (counts[key] + 1) / 2
+            side = normal(delta)
+            def point(t):
+                return tuple(x + t * d + .22 * lane * 4 * t * (1 - t) * n
+                             for x, d, n in zip(start, delta, side))
+            path = ([start, end] if not lane else
+                    [start] + [point(j / 16) for j in range(1, 16)] + [end])
+            tangent = tuple(d + .88 * lane * (1 - 2 * .78) * n
+                            for d, n in zip(delta, side))
+            arrow_scale = math.hypot(*delta)
+            label = point(.5 if lane else .25 + .2 * seen[key] / (counts[key] + 1))
+        append_path(path)
         if directed:
-            start, end = points[index[str(a)]], points[index[str(b)]]
-            delta = [y - x for x, y in zip(start, end)]
-            # Make a perpendicular in the plane containing the largest component.
-            major = max(range(dims), key=lambda k: abs(delta[k]))
-            other = (major + 1) % dims
-            side = [0.] * dims
-            side[major], side[other] = -delta[other], delta[major]
-            for k, axis in enumerate(axes):
-                tip = start[k] + .78 * delta[k]
-                base = tip - .12 * delta[k]
-                lines[axis].extend((base + .06 * side[k], tip, base - .06 * side[k], None))
+            # The arrow follows the curve tangent, rather than the chord.
+            tip = point(.75 if start == end else .78)
+            length = math.hypot(*tangent)
+            vector = tuple(v * (arrow_scale / length) for v in tangent)
+            side = normal(vector)
+            base = tuple(x - .12 * d for x, d in zip(tip, vector))
+            append_path([tuple(x + .06 * n for x, n in zip(base, side)), tip,
+                         tuple(x - .06 * n for x, n in zip(base, side))])
+        if edge_labels is not None:
+            relation_points.append(label)
+            relation_hover.append(escape(f"{a} → {b}: {edge_labels[i]}"))
     kind = "scatter" if dims == 2 else "scatter3d"
     node_names = [escape(n if node_labels is None else node_labels[n]) for n in nodes]
     shown = set(nodes if labels == "all" else spine if labels == "spine" else ())
     display_labels = [name if node in shown else "" for node, name in zip(nodes, node_names)]
     colors = [heat_color(v, min(values), max(values)) for v in values]   # 🎨 色は書いて渡す（SVG の plotly_min でも同じ）
-    traces = [dict(type=kind, mode="lines", name="辺", hoverinfo="skip", line=dict(color="#7794a0", width=2), **lines),
-              dict(type=kind, mode="markers+text", name="節点", text=display_labels, textposition="top center",
+    traces = [dict(type=kind, mode="lines", name="辺", hoverinfo="skip", connectgaps=False,
+                   meta={"edges": [list(edge) for edge in edges]}, line=dict(color="#7794a0", width=2), **lines),
+              dict(type=kind, mode="markers+text", name="節点", ids=nodes, text=display_labels, textposition="top center",
                    customdata=values, hovertemplate="%{text}<br>%{customdata:.6g}<extra></extra>",
                    marker=dict(color=colors, size=16, line=dict(color="#3c66ae", width=1)),
                    **{axis: [p[k] for p in points] for k, axis in enumerate(axes)})]

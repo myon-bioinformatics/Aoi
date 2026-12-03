@@ -5,10 +5,10 @@ name: Pages
 # docs/guide.page.json (🎞 GIF demo / 🧩 features) with the parent's reusable workflow.
 on:
   pull_request:
-    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', '.github/workflows/heatmap-pages.yml']
+    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'vendor/tools/stdlib_min/plotly_min.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', '.github/workflows/heatmap-pages.yml']
   push:
     branches: [main]
-    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', '.github/workflows/heatmap-pages.yml']
+    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'vendor/tools/stdlib_min/plotly_min.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', '.github/workflows/heatmap-pages.yml']
 
 permissions:
   contents: read
@@ -41,6 +41,39 @@ jobs:
           grep -F '2行 × 3列' "$RUNNER_TEMP/heatmap-dom.html"
           grep -F 'download="scene.json"' "$RUNNER_TEMP/heatmap-dom.html"
           python -S tests/check_heatmap_png.py site/heatmap/index.html
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/BrowserTestKit
+          ref: 5252ae7752f44f5d6f8dda42db290a6d269d4594
+          path: .test-deps/browser-test-kit
+          sparse-checkout: tools/btk.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Verify graph SVG and Markdown fence in Chrome
+        run: |
+          set -euo pipefail
+          test "$(git -C .test-deps/browser-test-kit rev-parse HEAD)" = "5252ae7752f44f5d6f8dda42db290a6d269d4594"
+          mkdir -p "$RUNNER_TEMP/graph-evidence"
+          PYTHONPATH=. python -S tests/graph_browser_fixture.py "$RUNNER_TEMP/graph-evidence/fixture.html"
+          for profile in desktop mobile; do
+            size=960,720
+            if [[ "$profile" == mobile ]]; then size=390,844; fi
+            google-chrome --headless --no-sandbox --disable-gpu --window-size="$size" --virtual-time-budget=3000 --dump-dom "file://$RUNNER_TEMP/graph-evidence/fixture.html" > "$RUNNER_TEMP/graph-evidence/$profile.html"
+            grep -F 'data-graph-result="pass"' "$RUNNER_TEMP/graph-evidence/$profile.html"
+            google-chrome --headless --no-sandbox --disable-gpu --window-size="$size" --virtual-time-budget=3000 --screenshot="$RUNNER_TEMP/graph-evidence/graph-$profile.png" "file://$RUNNER_TEMP/graph-evidence/fixture.html"
+          done
+          btk=.test-deps/browser-test-kit/tools/btk.py
+          python -S "$btk" check-png "$RUNNER_TEMP/graph-evidence/graph-desktop.png" "$RUNNER_TEMP/graph-evidence/graph-mobile.png"
+          python -S "$btk" write-capture-evidence "$RUNNER_TEMP/graph-evidence" --project graph --captures graph-desktop.png,graph-mobile.png --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --stage complete
+          python -S "$btk" check-capture-evidence "$RUNNER_TEMP/graph-evidence" --expect graph --captures graph-desktop.png,graph-mobile.png --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
+      - name: Preserve graph browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: graph-browser-evidence
+          path: ${{ runner.temp }}/graph-evidence
+          if-no-files-found: warn
+          retention-days: 14
   guide:
     permissions:
       contents: read

@@ -92,6 +92,12 @@ trial = matrix_approximation(source, rank=1, max_abs_error=1e-10)
 preview = restore_matrix_factors(trial["factors"]) if trial["accepted"] else source
 ~~~
 
+`identity_matrix(n)` and `unit_vector(n, i)` generate exact standard bases.
+`matrix_approximation_view(source, trial)` checks the stored factor record and
+recomputes its measured error against the supplied source before exposing both
+arrays and the acceptance flag. It is renderer-neutral, and never silently
+replaces the source. These APIs remain bounded to 64 dimensions.
+
 The adapter lives in `pythlib/matrix_factors.py`; the historically frozen single-file solver and its Aoi evidence hashes remain unchanged. The original remains authoritative. SVD truncation is not lossless compression,
 and a measured error is not a general certified bound. Discrete grid categories
 or exact scientific/CI evidence must not be changed by this optional projection.

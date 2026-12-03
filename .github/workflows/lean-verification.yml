@@ -16,7 +16,6 @@ on:
       - "draglib/**"
       - "tests/test_formal_overlap_partition.py"
       - ".github/workflows/lean-verification.yml"
-  workflow_dispatch:
 
 permissions:
   contents: read

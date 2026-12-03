@@ -760,20 +760,20 @@ def _run_registry_tests_in_repo(repo_root: Path, *, stop_on_kill: bool = False) 
     return proc.returncode
 
 
-@pytest.mark.parametrize("rc", [0, 1, 2, 3, 4, 5])
-def test_registry_runner_stops_only_mutants_and_preserves_exit_codes(tmp_path, monkeypatch, rc):
-    calls = []
-    def run(argv, **kwargs):
-        calls.append((argv, kwargs))
-        return subprocess.CompletedProcess(argv, rc, "", "")
-    monkeypatch.setattr(subprocess, "run", run)
-    assert _run_registry_tests_in_repo(tmp_path) == rc
-    assert _run_registry_tests_in_repo(tmp_path, stop_on_kill=True) == rc
-    control, mutant = calls
-    assert mutant[0] == control[0] + ["--maxfail=1"]
-    assert mutant[1] == control[1]
-    assert "-k" in control[0] and _COVERAGE_TEST_FILTER in control[0]
-    assert control[1]["env"]["PYTHONDONTWRITEBYTECODE"] == "1"
+def test_registry_runner_stops_only_mutants_and_preserves_exit_codes(tmp_path, monkeypatch):
+    for rc in range(6):
+        calls = []
+        def run(argv, **kwargs):
+            calls.append((argv, kwargs))
+            return subprocess.CompletedProcess(argv, rc, "", "")
+        monkeypatch.setattr(subprocess, "run", run)
+        assert _run_registry_tests_in_repo(tmp_path) == rc
+        assert _run_registry_tests_in_repo(tmp_path, stop_on_kill=True) == rc
+        control, mutant = calls
+        assert mutant[0] == control[0] + ["--maxfail=1"]
+        assert mutant[1] == control[1]
+        assert "-k" in control[0] and _COVERAGE_TEST_FILTER in control[0]
+        assert control[1]["env"]["PYTHONDONTWRITEBYTECODE"] == "1"
 
 
 def _run_registry_tests_with_source(tmp_path: Path, source: str) -> int:

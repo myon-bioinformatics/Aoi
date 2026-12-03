@@ -46,17 +46,13 @@ This repository was split out from the [Aoi](https://github.com/myon-bioinformat
 
 ### Generic single file (`sakanalytics.py`)
 
-`sakanalytics.py` is the domain-independent edition: standard library only, and the file runs on its own (copy it anywhere, or `curl` it). It has 📐 `check_eps` / `lift` (ε as a symbol: detect a value exactly on a boundary, lift it only when a caller passes ε), 📊 `describe`, ⚖️ `compare` / `boundary`, 📈 `scale` (`log_scale` / `linear_scale` / `adjust_narrow` / `round_score`), 🔊 PCM WAV I/O and levels, 📡 spectrum and filters, and 🤫 silence detection, with comma-separated and CSV input for the numeric commands. Team × season metrics, simulation and sequence convergence are in `sakalib/` (below).
+`sakanalytics.py` is the domain-independent edition: standard library only, and the file runs on its own (copy it anywhere, or `curl` it). It has 📐 `check_eps` / `lift` (ε as a symbol: detect a value exactly on a boundary, lift it only when a caller passes ε), 📊 `describe`, ⚖️ `compare` / `boundary`, 📈 `scale` (`log_scale` / `linear_scale` / `adjust_narrow` / `round_score`), with comma-separated and CSV input for the numeric commands. Team × season metrics, simulation and sequence convergence are in `sakalib/` (below).
 
 ```bash
 python sakanalytics.py 0 --lo 0 --eps 0.1             # boundary (the default command)
 python sakanalytics.py describe 1 2 3
 python sakanalytics.py scale 1 10 --anchor 10
 python sakanalytics.py scale --linear --factor 0.97 3 4
-python sakanalytics.py wav-info tone.wav
-python sakanalytics.py levels tone.wav
-python sakanalytics.py spectrum tone.wav
-python sakanalytics.py silence tone.wav
 uv tool install . && sakanalytics 0 --lo 0 --eps 0.1
 # Or: uv tool install git+https://github.com/myon-bioinformatics/SakAnalytics.git
 ```
@@ -73,21 +69,7 @@ sakanalytics 0.5 --lo 0 --hi 1
 sakanalytics 0 --lo 0 --eps -1  # invalid epsilon: exit 2
 ```
 
-PCM WAV (integer 8/16/24/32-bit only), levels, a spectrum and RBJ biquad filters, and silence detection also live in this file (`read_wav` / `write_wav` / `mix_mono` / `normalize` / `peak_amplitude` / `rms_amplitude` / `peak_dbfs` / `rms_dbfs` / `fft` / `magnitude_spectrum` / `stft` / `dominant_frequency` / `lowpass` / `highpass` / `bandpass` / `detect_silence` / `trim_silence`). There is no numpy or `audioop`. Sample values are channel × frame lists in `[-1, 1]`. Peak and RMS dBFS use `20 * log10`; complete silence is `None`, not `-inf`.
-
-`detect_silence` and `trim_silence` mark a frame as silent when the `peak_dbfs` of that one frame (all channels) is `None` or strictly below `threshold` (default `-40` dBFS, the same scale as `peak_dbfs`). Intervals are half-open frame ranges `[start, end)`. `min_duration` is the shortest silence that is kept, in seconds (default `0.1`). `trim_silence` removes a leading and a trailing interval that meet that length; silence in the middle is kept.
-
-CLI subcommands `wav-info`, `levels`, `spectrum`, and `silence` always print `json.dumps(..., allow_nan=False)` (no `--format` or `--json`). `wav-info` reports `rate`, `sampwidth`, `channels`, `frames`, and `duration` in seconds. `levels` reports peak and RMS amplitude and dBFS. `spectrum` defaults to `dominant_frequency` plus a short time-averaged one-sided spectrum (`n_fft=256`, 129 bins) so a 1-second 44.1 kHz file stays a few kilobytes; pass `--stft` for the full STFT. Uncomputable `dominant_frequency` and silent dBFS values are `null`. `silence` lists the intervals and a trim summary (`trimmed.start` / `end` / `frames` / `duration`).
-
-```bash
-python -c "from sakanalytics import write_wav; write_wav('tone.wav', [[0.0, 0.0, 0.0, 0.5, -0.5, 0.5, 0.0, 0.0]], rate=8)"
-python sakanalytics.py wav-info tone.wav
-# {"rate": 8, "sampwidth": 2, "channels": 1, "frames": 8, "duration": 1.0}
-python sakanalytics.py levels tone.wav
-# {"peak_amplitude": 0.5, "rms_amplitude": 0.30618621784789724, "peak_dbfs": -6.020599913279624, "rms_dbfs": -10.280287236002437}
-python sakanalytics.py silence --min-duration 0.25 tone.wav
-# {"threshold": -40.0, "min_duration": 0.25, "intervals": [{"start": 0, "end": 3, "start_sec": 0.0, "end_sec": 0.375}, {"start": 6, "end": 8, "start_sec": 0.75, "end_sec": 1.0}], "trimmed": {"start": 3, "end": 6, "frames": 3, "duration": 0.375}}
-```
+PCM WAV, FFT/STFT, filters and silence detection moved to [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/main/seqlib/signal.py). Use its canonical `python -S -m seqlib.signal` CLI. No legacy alias is provided.
 
 The rest of the repository needs Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). 📦 There are no runtime dependencies: `sakanalytics.py` is standard library only. 🧮 polars is in the `dev` group, for the internal analyses in `sakalib/`. ortools is optional; exact solving (`sakalib/season_exact.py`) runs only when `npb/season-requirements.txt` is installed.
 
@@ -109,7 +91,7 @@ Only the generic single file `sakanalytics.py` (and `conftest.py`) sits at the t
 
 | File | Contents |
 |---|---|
-| `sakanalytics.py` | Generic single file, standard library only (see above). Includes 📈 `scale`, 🔊 WAV / levels, 📡 spectrum / filters, 🤫 `detect_silence` / `trim_silence`, and CLI `wav-info` / `levels` / `spectrum` / `silence` |
+| `sakanalytics.py` | Generic single file, standard library only (see above). Includes 📈 `scale`, boundary and descriptive statistics |
 | `sakalib/team_season.py` | CLI. Team × season metrics (main columns listed at the top) |
 | `sakalib/season_simulator.py`, `sakalib/season_exact.py` | Outlook for remaining games (standard library) and optional OR-Tools clinch determination ([docs/season-simulator.md](docs/season-simulator.md), [docs/season-simulator-plan.md](docs/season-simulator-plan.md)); sample JSON and optional `season-requirements.txt` remain in `npb/` |
 | `sakalib/annual_audit.py` | Auditing annual team tables (integer fields and published digits) |
@@ -398,17 +380,13 @@ python sakanalytics.py describe 45 52 48 61 50
 python sakanalytics.py compare --before 45 52 48 --after 40 44 46
 python sakanalytics.py scale 1 10 --anchor 10
 python sakanalytics.py scale --linear --factor 0.97 3 4
-python sakanalytics.py wav-info tone.wav
-python sakanalytics.py levels tone.wav
-python sakanalytics.py spectrum tone.wav
-python sakanalytics.py silence tone.wav
 ```
 
 最初の例は件数 5、平均 51.2、中央値 50 をJSONで返します。`population_stddev` は母標準偏差です。比較元の平均がゼロなら増減率は `null` と理由で返します。数列の収束判定はこの軽量版にはまだ含まれません。
 
 `uv tool install .`（または `uv tool install git+https://github.com/myon-bioinformatics/SakAnalytics.git`）で登録すると、`sakanalytics --help` から同じ機能を利用できます。Python 3.11 以降で動き、実行時に外部ライブラリは不要です。
 
-同じファイルに、PCM WAV の読み書きと音量（`read_wav` / `write_wav` / `peak_dbfs` / `rms_dbfs` など）、スペクトルとフィルタ（`fft` / `stft` / `dominant_frequency` / `lowpass` / `highpass` / `bandpass`）、無音の検出と切り出し（`detect_silence` / `trim_silence`）もあります。numpy と `audioop` は使いません。dBFS は `20 * log10` で、完全な無音は `-inf` ではなく `null`（関数では `None`）です。無音判定のしきい値は `peak_dbfs` と同じスケールで、既定は -40 dBFS、最短の長さは秒（既定 0.1 秒）、区間の単位はフレーム（半開区間 `[start, end)`）です。CLI の `wav-info` / `levels` / `spectrum` / `silence` はいつも JSON だけを出します。`spectrum` の既定は優占周波数と短い平均スペクトルで、STFT 全体は `--stft` のときだけ付きます。
+PCM WAV・FFT・フィルタ・無音検出は [SciSeqInfSuites の seqlib.signal](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/main/seqlib/signal.py) に移管しました。旧コマンドは残しません。
 
 ### カンマ区切りとCSVの入力
 

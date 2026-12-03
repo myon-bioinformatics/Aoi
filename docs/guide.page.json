@@ -70,50 +70,6 @@
                       "text": "$ uv tool install git+https://github.com/myon-bioinformatics/SakAnalytics.git\n$ sakanalytics 0 --lo 0"
                     }
                   ]
-                },
-                {
-                  "type": "card",
-                  "title": "🔊 WAV の情報",
-                  "text": "整数 PCM WAV の標本化周波数、量子化幅、チャネル数、フレーム数、長さ（秒）を出します。",
-                  "blocks": [
-                    {
-                      "type": "output",
-                      "text": "$ python -c \"from sakanalytics import write_wav; write_wav('tone.wav', [[0.0, 0.0, 0.0, 0.5, -0.5, 0.5, 0.0, 0.0]], rate=8)\"\n$ python sakanalytics.py wav-info tone.wav\n{\"rate\": 8, \"sampwidth\": 2, \"channels\": 1, \"frames\": 8, \"duration\": 1.0}"
-                    }
-                  ]
-                },
-                {
-                  "type": "card",
-                  "title": "🔊 音量レベル",
-                  "text": "ピークと RMS の振幅と dBFS（20 * log10）を出します。完全な無音の dBFS は null です。",
-                  "blocks": [
-                    {
-                      "type": "output",
-                      "text": "$ python sakanalytics.py levels tone.wav\n{\"peak_amplitude\": 0.5, \"rms_amplitude\": 0.30618621784789724, \"peak_dbfs\": -6.020599913279624, \"rms_dbfs\": -10.280287236002437}"
-                    }
-                  ]
-                },
-                {
-                  "type": "card",
-                  "title": "📡 スペクトル",
-                  "text": "既定は優占周波数（dominant_frequency）と、短い時間平均スペクトル（n_fft=256、129 ビン）です。STFT 全体は --stft のときだけ付きます。求まらない周波数は null です。",
-                  "blocks": [
-                    {
-                      "type": "output",
-                      "text": "$ python sakanalytics.py spectrum tone.wav\n{\"rate\": 8, \"frames\": 8, \"channels\": 1, \"dominant_frequency\": 4.0, \"n_fft\": 256, \"hop\": 64, \"window\": \"hann\", \"frequency\": [0.0, 0.03125, …, 4.0], \"mean_magnitude\": […]}"
-                    }
-                  ]
-                },
-                {
-                  "type": "card",
-                  "title": "🤫 無音の検出",
-                  "text": "しきい値は peak_dbfs と同じ dBFS（既定 -40）です。区間はフレームの半開区間 [start, end) で、最短の長さは秒（既定 0.1、下の例は 0.25）です。trimmed は先頭と末尾の無音を除いた範囲です。",
-                  "blocks": [
-                    {
-                      "type": "output",
-                      "text": "$ python sakanalytics.py silence --min-duration 0.25 tone.wav\n{\"threshold\": -40.0, \"min_duration\": 0.25, \"intervals\": [{\"start\": 0, \"end\": 3, \"start_sec\": 0.0, \"end_sec\": 0.375}, {\"start\": 6, \"end\": 8, \"start_sec\": 0.75, \"end_sec\": 1.0}], \"trimmed\": {\"start\": 3, \"end\": 6, \"frames\": 3, \"duration\": 0.375}}"
-                    }
-                  ]
                 }
               ]
             }

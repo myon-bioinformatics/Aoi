@@ -601,6 +601,103 @@ class QueryRetentionTests(unittest.TestCase):
             self.assertEqual(cs.query(None,with_body=False)[-1]['status'],500)
 
 
+
+class RequiredObservationAcquisition(unittest.TestCase):
+    @staticmethod
+    def observed(value, source="fixture://observation"):
+        return {"state": "observed", "value": value, "source": source}
+
+    @staticmethod
+    def unavailable(reason="not_collected"):
+        return {"state": "unavailable", "source": "fixture://observation", "reason": reason}
+
+    def test_selector_is_rechecked_after_each_observation(self):
+        calls = []
+
+        def select(records):
+            # Caller-defined policy, not a second rule engine in QueRyu.
+            if records.get("expected", {}).get("value") is False:
+                return []
+            return ["expected", "run-history", "run-history"]
+
+        def fetch(key):
+            calls.append(key)
+            return self.observed(False)
+
+        result = queryu.acquire_required(select, fetch)
+        self.assertEqual(calls, ["expected"])
+        self.assertEqual(result["attempted"], calls)
+        self.assertEqual(result["stop"], "selection_empty")
+        self.assertIs(result["observations"]["expected"]["value"], False)
+        self.assertNotIn("run-history", result["observations"])
+
+    def test_unavailable_is_not_false_and_is_not_retried(self):
+        calls = []
+
+        def fetch(key):
+            calls.append(key)
+            return self.unavailable("permission_denied") if key == "history" else self.observed(0)
+
+        result = queryu.acquire_required(lambda _: ["history", "history", "count"], fetch)
+        self.assertEqual(calls, ["history", "count"])
+        self.assertEqual(result["unresolved"], ["history"])
+        self.assertEqual(result["unattempted"], [])
+        self.assertEqual(result["stop"], "no_new_keys")
+        self.assertNotIn("value", result["observations"]["history"])
+        self.assertEqual(result["observations"]["count"]["value"], 0)
+
+    def test_budget_and_observation_scope(self):
+        initial = {"expected": self.observed(True)}
+        result = queryu.acquire_required(lambda _: ["expected", "history", "proof"],
+                                         lambda key: self.observed([key]),
+                                         observations=initial, max_requests=1)
+        self.assertEqual(result["attempted"], ["history"])
+        self.assertEqual(result["unattempted"], ["proof"])
+        self.assertEqual(result["stop"], "budget")
+        self.assertEqual(initial, {"expected": self.observed(True)})
+        # A selector cannot mutate the acquisition record through nested values.
+        def mutate(records):
+            records["history"]["value"].append("bad")
+            return []
+        again = queryu.acquire_required(mutate, lambda _: self.fail("unexpected fetch"),
+                                        observations=result["observations"])
+        self.assertEqual(again["observations"]["history"]["value"], ["history"])
+
+    def test_actual_verified_cache_reuse_and_corruption(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            cache = Cache(Path(folder))
+            row = cache.put_bytes("facts:history", "https://example.invalid/history", "facts",
+                                  200, b'{"count":0}', {}, media_type="application/json")
+
+            def fetch(key):
+                rows = cs.query(cache, key=key)
+                self.assertEqual(len(rows), 1)
+                entry = rows[0]
+                raw = cache.body_bytes(entry)
+                return self.observed(json.loads(raw)["count"], "sha256:" + entry["sha256"])
+
+            result = queryu.acquire_required(lambda _: ["facts:history"], fetch)
+            self.assertEqual(result["observations"]["facts:history"],
+                             self.observed(0, "sha256:" + row["sha256"]))
+            (cache.root / row["file"]).write_bytes(b"corrupt")
+            with self.assertRaises(CacheIntegrityError):
+                queryu.acquire_required(lambda _: ["facts:history"], fetch)
+
+    def test_invalid_callback_contract_and_error_propagation(self):
+        for bad in ({"state": "observed", "source": "fixture"}, self.unavailable() | {"value": False},
+                    {"state": "unavailable", "source": "fixture"}, self.observed(True, "")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                queryu.acquire_required(lambda _: ["x"], lambda _: bad)
+        for bad in ("x", {"x"}, [""], [0]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                queryu.acquire_required(lambda _: bad, lambda _: self.observed(True))
+        with self.assertRaises(ValueError):
+            queryu.acquire_required(lambda _: ["x"], lambda _: self.observed(True), max_requests=True)
+        with self.assertRaises(OSError):
+            queryu.acquire_required(lambda _: ["x"], lambda _: (_ for _ in ()).throw(OSError("transport")))
+
+
 if __name__ == "__main__":
     unittest.main()
 

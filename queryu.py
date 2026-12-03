@@ -870,6 +870,74 @@ def split_future_months(pages, today: dt.date, month_key: str | re.Pattern | Non
     return kept, future
 
 
+def acquire_required(select, fetch, *, observations=None, max_requests=32):
+    """Acquire only the fact keys still requested by a caller's selection policy.
+
+    select(observations) returns an ordered list/tuple of required keys.
+    fetch(key) returns {"state": "observed", "value": ..., "source": ...}
+    or {"state": "unavailable", "reason": ..., "source": ...}. The caller
+    supplies the evidence locator, identity/freshness checks and transport;
+    this function does not infer truth, prove absence or persist a new cache.
+
+    Re-select after each acquisition. An unavailable key is not fetched twice
+    in one observation scope; it remains unavailable rather than false.
+    A selection that returns no keys is not proof of successful validation.
+    Unexpected callback/integrity errors propagate instead of being hidden.
+    Use a fresh scope for changed input identities or explicit retry.
+    """
+    if not callable(select) or not callable(fetch):
+        raise TypeError("select and fetch must be callable")
+    if type(max_requests) is not int or max_requests < 0:
+        raise ValueError("max_requests must be a nonnegative integer")
+    if observations is None:
+        observations = {}
+    if not isinstance(observations, dict):
+        raise ValueError("observations must be an object")
+
+    def key_ok(key):
+        return isinstance(key, str) and bool(key.strip())
+
+    def record_ok(record):
+        if (not isinstance(record, dict) or not key_ok(record.get("source"))
+                or record.get("state") not in ("observed", "unavailable")):
+            raise ValueError("an observation needs a state and source")
+        if record["state"] == "observed":
+            if "value" not in record or "reason" in record:
+                raise ValueError("an observed fact needs a value and no unavailable reason")
+        elif "value" in record or not key_ok(record.get("reason")):
+            raise ValueError("an unavailable fact needs a reason and no value")
+
+    records = copy.deepcopy(observations)
+    for key, record in records.items():
+        if not key_ok(key):
+            raise ValueError("observation keys must be nonempty strings")
+        record_ok(record)
+    attempted = []
+    while True:
+        required = select(copy.deepcopy(records))
+        if not isinstance(required, (list, tuple)) or not all(key_ok(key) for key in required):
+            raise ValueError("select must return an ordered list of nonempty fact keys")
+        required = list(dict.fromkeys(required))
+        unresolved = [key for key in required
+                      if key not in records or records[key]["state"] != "observed"]
+        pending = [key for key in required if key not in records]
+        if not required:
+            stop = "selection_empty"
+        elif not pending:
+            stop = "no_new_keys"
+        elif len(attempted) >= max_requests:
+            stop = "budget"
+        else:
+            key = pending[0]
+            record = fetch(key)
+            record_ok(record)
+            records[key] = copy.deepcopy(record)
+            attempted.append(key)
+            continue
+        return {"observations": records, "attempted": attempted, "requested": required,
+                "unresolved": unresolved, "unattempted": pending, "stop": stop}
+
+
 def acquisition_plan(pages, cache: Cache | None, *, live: set[str], wait: float, today: dt.date,
                      frozen: set[int], future, offline: bool = False) -> dict:
     """キャッシュの来歴だけで、取得の内訳を数える。ネットワークには出ない。キャッシュなしなら全部が新規。"""

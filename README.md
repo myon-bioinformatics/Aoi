@@ -363,6 +363,21 @@ It is registered in Aoi's [`child-heads.json`](https://github.com/myon-bioinform
 - Syncing with Aoi: Aoi does `git subtree add` once to connect the histories, and after that syncs via subtree. No vendor lock is used between Aoi and QueRyu (that Aoi's `queryu/aoi_paths.py` is the same blob as the top-level `aoi_paths.py` is checked on the Aoi side)
 - This README starts from the same contents as Aoi's `queryu/README.md`. Links to documents inside Aoi are written as GitHub URLs so they open from either place
 
+## Conditional acquisition of observations
+
+`queryu.acquire_required(select, fetch, observations=None, max_requests=32)`
+is a stdlib-only Python API for selecting and retrieving just the observations
+needed by a consumer. The caller's selector returns ordered keys and runs
+again after each observation. The source adapter returns an observed value
+and source identity, or an unavailable reason and source identity (no value).
+Keys are attempted at most once per scope. The return distinguishes an empty
+selection, exhausted budget, and no new keys; an empty result is not evidence
+that a remote record is absent. Cache/source verification remains with the
+existing `Cache`, `PoliteFetcher` and provider-specific adapters.
+The API does not implement logic, GitHub authentication, a workflow engine,
+or a second persistent store; use the canonical proposition evaluator to
+choose the requested keys. Reuse records only within a verified input scope.
+
 ## Related subprojects
 
 Each subproject of the parent [Aoi](https://github.com/myon-bioinformatics/Aoi) is its own repository. They are listed with their location in Aoi (subtree). The list and registration details are in Aoi's [docs/child-repositories.md](https://github.com/myon-bioinformatics/Aoi/blob/main/docs/child-repositories.md).

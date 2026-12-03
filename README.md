@@ -412,3 +412,12 @@ spec = graph_figure(nodes, edges, node_labels=names, edge_labels=relations, dire
 Portfolioの [N対N概念地図（#349）](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/349) のように提供側・概念・利用側の表示IDと座標を指定する場合も、全ての描画対象の辺を一度に渡せば同じ描画機構を使えます。表示用の別名を元のIDへ置き換えたり、同一概念を共有する提供元と利用先を直接結んだりしません。現行地図は役割ごとの色と観測のstatement IDを持つ個別の `series_figure` を使うため、描画機構の切り替えにはそのメタデータを保持したアダプタの更新と固定SHAの更新が必要です。
 ONTOの実装を固定SHA/BlobでCIに用意して、実際の切り出しと循環検査後のグラフをSVGで検証します。
 DRAgoWingはONTOを実行時にimportせず、意味・推論・問い合わせは元の担当に残します。
+
+### DNA・タンパク質の実測主鎖ガイド（3D）
+
+`structure_figure(graph, group_by="chain", backbone_paths=paths)` は、既存の
+SSIS structure-graph/1 と SSIS が選んだ順序付き原子 ID のガイドを表示します。
+全ての点は元の Å 座標で、チェーンごとに色と凡例を分けます。
+不連続区間は Plotly の null 区切りのまま保持し、結合・二次構造・塩基対を推論しません。
+`group_by="element"` は従来の元素別表示です。3D は既存の Plotly HTML を使用し、
+plotly_min の静的2D SVGに投影しません。SSIS の PDB 3KMD を使った例を参照してください。

@@ -65,94 +65,16 @@ jobs:
       aoi_sha: ${{ steps.resolve.outputs.aoi_sha }}
       blueprobe_sha: ${{ steps.resolve.outputs.blueprobe_sha }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: /scripts/ci_checks.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Resolve latest main
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
-        run: &resolve_dependencies |
-          set -euo pipefail
-          strict=0
-          if [[ "${GITHUB_EVENT_NAME}" == "schedule" ]]; then
-            strict=1
-          elif [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == "refs/heads/main" ]]; then
-            strict=1
-          fi
-          provenance_fail() {
-            local msg="$1"
-            if [[ "$strict" == "1" ]]; then
-              echo "::error::${msg}"
-              echo "ERROR: ${msg}" >> "$GITHUB_STEP_SUMMARY"
-              exit 1
-            fi
-            echo "::warning::${msg}"
-            echo "WARNING: ${msg}" >> "$GITHUB_STEP_SUMMARY"
-          }
-          page_repository_id() {
-            local repo="$1" html_file
-            html_file="$(mktemp)"
-            curl -fsSL -A "QueRyu-CI" "https://github.com/${repo}" -o "$html_file" || true
-            python3 -c 'import re,sys; html=open(sys.argv[1], encoding="utf-8", errors="replace").read(); m=re.search(r"octolytics-dimension-repository_id.{0,40}content=.([0-9]+)", html); print(m.group(1) if m else "")' "$html_file"
-            rm -f "$html_file"
-          }
-          resolve_sha() {
-            local repo="$1" override="$2" line sha count
-            if [[ -n "$override" ]]; then
-              if [[ "$override" =~ ^[0-9a-f]{40}$ ]]; then
-                printf '%s\n' "$override"
-                return 0
-              fi
-              if [[ "$override" =~ ^refs/[A-Za-z0-9._/-]+$ ]]; then
-                line="$(git ls-remote "https://github.com/${repo}" "$override")"
-              elif [[ "$override" =~ ^[A-Za-z0-9._/-]+$ ]]; then
-                line="$(git ls-remote "https://github.com/${repo}" "refs/heads/${override}")"
-              else
-                echo "ref override for ${repo} is not a full commit or a simple ref" >&2
-                exit 1
-              fi
-            else
-              line="$(git ls-remote "https://github.com/${repo}" refs/heads/main)"
-            fi
-            count="$(printf '%s\n' "$line" | sed '/^$/d' | wc -l | tr -d ' ')"
-            if [[ "$count" != "1" ]]; then
-              echo "expected one ref from ${repo}, got ${count}" >&2
-              exit 1
-            fi
-            sha="${line%%[[:space:]]*}"
-            if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-              echo "could not resolve ${repo}" >&2
-              exit 1
-            fi
-            printf '%s\n' "$sha"
-          }
-          {
-            echo "## Dependency resolution"
-            if [[ "$strict" == "1" ]]; then
-              echo "Source provenance mode: strict"
-            else
-              echo "Source provenance mode: report-only"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-          resolve_repo() {
-            local key="$1" repo="$2" override="$3" api_id page_id sha
-            api_id="$(gh api "repos/${repo}" --jq .id)"
-            if [[ ! "$api_id" =~ ^[0-9]+$ ]]; then
-              echo "repository id missing for ${repo}" >&2
-              exit 1
-            fi
-            page_id="$(page_repository_id "$repo")"
-            if [[ -z "$page_id" || "$page_id" != "$api_id" ]]; then
-              provenance_fail "${repo} repository id mismatch (api ${api_id}, public page ${page_id:-missing})"
-            fi
-            sha="$(resolve_sha "$repo" "$override")"
-            echo "${key}_sha=${sha}" >> "$GITHUB_OUTPUT"
-            {
-              echo "### ${repo}"
-              echo "- repository id: ${api_id}"
-              echo "- resolved sha: ${sha}"
-            } >> "$GITHUB_STEP_SUMMARY"
-          }
-          resolve_repo aoi myon-bioinformatics/Aoi "${AOI_REF:-}"
-          resolve_repo blueprobe myon-bioinformatics/BlueProbe "${BLUEPROBE_REF:-}"
+        run: python3 scripts/ci_checks.py resolve-deps
 
   test:
     if: >-
@@ -172,16 +94,16 @@ jobs:
         # Keep the forced-stdlib check on push and schedule.
         include: ${{ github.event_name == 'pull_request' && fromJSON('[]') || fromJSON('[{"python":"3.15","backend":"pure"}]') }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # PRs have a single test lane. Resolve both SHAs here to avoid a runner handoff.
       - name: Resolve latest main for the PR
         if: github.event_name == 'pull_request'
         id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
-        run: *resolve_dependencies
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+        run: python3 scripts/ci_checks.py resolve-deps
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
@@ -215,100 +137,23 @@ jobs:
         env:
           AOI_SHA: ${{ steps.resolve.outputs.aoi_sha || needs.resolve-vendor.outputs.aoi_sha }}
           BLUEPROBE_SHA: ${{ steps.resolve.outputs.blueprobe_sha || needs.resolve-vendor.outputs.blueprobe_sha }}
-        run: |
-          set -euo pipefail
-          strict=0
-          if [[ "${GITHUB_EVENT_NAME}" == "schedule" ]]; then
-            strict=1
-          elif [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == "refs/heads/main" ]]; then
-            strict=1
-          fi
-          provenance_fail() {
-            local msg="$1"
-            if [[ "$strict" == "1" ]]; then
-              echo "::error::${msg}"
-              echo "ERROR: ${msg}" >> "$GITHUB_STEP_SUMMARY"
-              exit 1
-            fi
-            echo "::warning::${msg}"
-            echo "WARNING: ${msg}" >> "$GITHUB_STEP_SUMMARY"
-          }
-          require_head() {
-            local dir="$1" expected="$2" got
-            got="$(git -C "$dir" rev-parse HEAD)"
-            if [[ "$got" != "$expected" ]]; then
-              echo "::error::${dir} checkout ${got} does not match resolved ${expected}"
-              exit 1
-            fi
-          }
-          check_source() {
-            local dir="$1" rel="$2" file tmp digest
-            file="${dir}/${rel}"
-            if [[ ! -f "$file" ]]; then
-              echo "::error::missing ${file} at the resolved commit"
-              exit 1
-            fi
-            tmp="$(mktemp)"
-            git -C "$dir" cat-file blob "HEAD:${rel}" > "$tmp"
-            if ! cmp -s "$tmp" "$file"; then
-              rm -f "$tmp"
-              provenance_fail "${file} bytes differ from the resolved commit"
-            else
-              rm -f "$tmp"
-            fi
-            digest="$(python3 -c 'import hashlib,pathlib,sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())' "$file")"
-            echo "- ${file}: ${digest}" >> "$GITHUB_STEP_SUMMARY"
-          }
-          check_npb_source() {
-            local dir="$1" name="$2"
-            check_source "$dir" "probelib/${name}"
-          }
-          test -d .test-deps/aoi/cycles
-          require_head .test-deps/nagoyaction "4c1c6cabb278e6bd69192090da8768130f987e30"
-          check_source .test-deps/nagoyaction nagoyalib/inbox.py
-          require_head .test-deps/aoi "$AOI_SHA"
-          require_head .test-deps/blueprobe "$BLUEPROBE_SHA"
-          {
-            echo "## Source hashes"
-            echo "- Aoi: ${AOI_SHA}"
-            echo "- BlueProbe: ${BLUEPROBE_SHA}"
-          } >> "$GITHUB_STEP_SUMMARY"
-          check_source .test-deps/blueprobe blueprobe.py
-          check_npb_source .test-deps/blueprobe npb_calendar.py
-          check_npb_source .test-deps/blueprobe npb_team_annual.py
+        run: python3 -S scripts/ci_checks.py verify-checkouts
+      - name: Checkout canonical CaChereCyCle nano_apt
+        if: matrix.backend == 'lapack'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/CaChereCyCle
+          ref: main
+          path: .nano-apt
+          sparse-checkout: /ci/nano_apt.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Install LAPACK/BLAS for numpy_min
         if: matrix.backend == 'lapack'
-        # 17 s per lane: `apt-get update` was 6 s of it, the 3 MB download under 1 s.
-        # The runner image's lists already name these release-pocket packages, so try
-        # without `update` first and fall back to it only if that install fails.
-        # needrestart only reported deferred service restarts here, so it is suspended.
-        env:
-          NEEDRESTART_SUSPEND: "1"
-        run: |
-          set -euo pipefail
-          install() { sudo --preserve-env=NEEDRESTART_SUSPEND apt-get install -y -q liblapack3 libblas3; }
-          install || { sudo apt-get update -q && install; }
+        run: sudo python3 -S .nano-apt/ci/nano_apt.py --list ci/apt-lapack.txt --install --strict
       - run: python -m compileall -q -x '\.test-deps' .
       - name: Run affected pytest targets or the full suite
-        shell: bash
-        run: |
-          targets=()
-          cache=tests/test_queryu_cache.py
-          emoji=tests/test_queryu_emoji.py
-          if [[ "$RUN_ALL" == false ]]; then
-            case "$SELECTED_SUITES" in
-              '["cache"]') targets=("$cache") ;;
-              '["emoji"]') targets=("$emoji") ;;
-              '["cache","emoji"]') targets=("$cache" "$emoji") ;;
-            esac
-            for target in "${targets[@]}"; do
-              if [[ ! -f "$target" ]]; then
-                targets=()
-                break
-              fi
-            done
-          fi
-          uv run --locked ${{ matrix.backend == 'pure' && github.event_name == 'push' && '--only-group cache-test' || '' }} --python "${{ matrix.python }}" pytest -q --junitxml=reports/junit.xml "${targets[@]}"
+        run: python -S scripts/ci_checks.py run-tests --python "${{ matrix.python }}" --backend "${{ matrix.backend }}" --junitxml reports/junit.xml
         env:
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
@@ -330,7 +175,7 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [changes, resolve-vendor, test, python-result-parity]
+    needs: [changes, resolve-vendor, test, actionlint, python-result-parity]
     if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
@@ -349,3 +194,5 @@ jobs:
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
+    with:
+      enforce-rfp: true

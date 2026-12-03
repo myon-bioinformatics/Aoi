@@ -37,6 +37,8 @@ jobs:
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
+    with:
+      suite_paths: '{"ordinary":["tests/","docs/","scripts/","vendor/","formal/","reports/","README.md","LICENSE","conftest.py","draglib/","dragowing.py","pyproject.toml","uv.lock","vendor.lock.json",".github/"],"stdlib-substitute":["vendor/aoi/shrink/numpy_min.py","vendor.lock.json","vendor/markdown/markdown.py","scripts/run_stdlib_paths.py","tests/test_stdlib_paths.py","dragowing.py","draglib/","pyproject.toml","uv.lock",".github/workflows/ci.yml",".github/workflows/stdlib-substitute.yml"]}'
 
   resolve-vendor:
     # vendor-lock also uses Aoi on docs-only PRs, so resolve it alongside change detection.
@@ -279,7 +281,7 @@ jobs:
     needs: [changes, resolve-vendor]
     name: pytest (Python ${{ matrix.python }})
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -341,6 +343,36 @@ jobs:
           AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
           PYTHONPATH: ${{ github.workspace }}/.test-deps/queryu
           DRAGOWING_ONTO_ROOT: ${{ github.workspace }}/.test-deps/onto-graph
+      - name: Real packages, then record render_md and load_overlap
+        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
+        env:
+          AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
+        run: |
+          set -euo pipefail
+          uv sync --locked --no-install-package pysaiyanweboo --python 3.15
+          uv run --no-sync pytest -q tests/test_vendor_lock.py tests/test_stdlib_paths.py
+          eval "$(.venv/bin/python .test-deps/aoi/aoi.py)"  # Aoi の aoi.py が兄弟（rule_search）の場所を入れる
+          .venv/bin/python scripts/run_stdlib_paths.py --deps real reference.json
+      - name: Drop numpy; keep polars
+        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
+        # 🧮 polars・numpy は dev グループにある。dev は残し、numpy だけを外す
+        run: uv sync --locked --no-install-package pysaiyanweboo --no-install-package numpy --python 3.15
+      - name: numpy is not installed
+        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          .venv/bin/python -c 'import numpy' && exit 1
+          .venv/bin/python -c 'import polars'
+      - name: render_md and load_overlap on numpy_min
+        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
+        run: |
+          set -euo pipefail
+          eval "$(.venv/bin/python .test-deps/aoi/aoi.py)"  # Aoi の aoi.py が兄弟（rule_search）の場所を入れる
+          .venv/bin/python scripts/run_stdlib_paths.py --deps min minimal.json
+      - name: Byte-identical to the real numpy result
+        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
+        run: cmp reference.json minimal.json
       - name: Preserve JUnit report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -351,7 +383,7 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [changes, resolve-vendor, vendor-lock, vendor-dispatch, test]
+    needs: [changes, resolve-vendor, vendor-lock, vendor-dispatch, test, actionlint, python-result-parity]
     if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
@@ -366,7 +398,7 @@ jobs:
 
   actionlint:
     needs: changes
-    if: needs.changes.outputs.workflow_changed == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main

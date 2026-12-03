@@ -83,6 +83,10 @@ def _manifest_for_own_sources(manifest, source_root):
         for name in SOURCE_PATHS if name != SOURCE_PREFIX + "pythdragoras.py"
     }
     assert candidate["source_relocations"] == expected_moves
+    # The root entry is deliberately not relocated. A same-byte copy under
+    # pythlib must not satisfy the reviewed root placement by fallback.
+    assert (source_root / "pythdragoras.py").is_file(), "missing candidate root source"
+    assert not (source_root / "pythlib" / "pythdragoras.py").exists(), "shadowed candidate root source"
     for name in expected_moves:
         rel = name[len(SOURCE_PREFIX):]
         assert not (source_root / rel).exists(), f"{name}: shadowed candidate source"
@@ -303,7 +307,8 @@ def test_reviewed_candidate_never_relaxes_frozen_evidence(reviewed_candidate, gr
 
 
 @pytest.mark.parametrize("change", ["missing_digest", "wrong_digest", "duplicate_row",
-                                    "wrong_relocation", "input_override", "shadow"])
+                                    "wrong_relocation", "input_override", "shadow",
+                                    "missing_root", "shadow_root", "missing_relocated"])
 def test_reviewed_candidate_rejects_invalid_record_or_source_layout(reviewed_candidate, change):
     _, manifest, source_root = reviewed_candidate
     candidate = manifest["candidate_source_snapshot"]
@@ -318,6 +323,12 @@ def test_reviewed_candidate_rejects_invalid_record_or_source_layout(reviewed_can
         candidate["source_relocations"][name] = name
     elif change == "input_override":
         candidate["inputs_sha256"] = {}
+    elif change == "missing_root":
+        (source_root / "pythdragoras.py").rename(source_root / "pythlib" / "pythdragoras.py")
+    elif change == "shadow_root":
+        (source_root / "pythlib" / "pythdragoras.py").write_bytes((source_root / "pythdragoras.py").read_bytes())
+    elif change == "missing_relocated":
+        (source_root / "pythlib" / name[len(SOURCE_PREFIX):]).rename(source_root / name[len(SOURCE_PREFIX):])
     else:
         (source_root / name[len(SOURCE_PREFIX):]).write_bytes(b"shadow")
     with pytest.raises(AssertionError):

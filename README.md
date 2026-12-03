@@ -457,3 +457,14 @@ coordinates, atom IDs and units. TalkCompress encodes numeric rows, CCCC
 stores/verifies bytes, and DRAgoWing/ascii_artist render the supplied points
 and error reports. No automatic tolerance, rank reduction, or claimed
 compression gain. Full rank preserves dimensions but still quantizes.
+
+`local_frame_3d(a,b,c)` constructs a right-handed local basis from three
+noncollinear points. `place_internal_point(a,b,c,distance=...,angle_deg=...,
+torsion_deg=...)` applies explicit internal coordinates to that frame. This
+is generic 3D geometry: SSIS supplies peptide or other molecular parameters.
+`littlebit_coordinate_preview(points,rank=...,stages=...,max_error=...)`
+uses the existing LittleBit/reconstruct functions on centered/scaled points
+and measures actual world-coordinate error without creating all pairwise
+inner products. It is an explicitly lossy candidate, not a physical
+calculation or demonstrated compact transport. No frozen LittleBit source
+or evidence is changed.

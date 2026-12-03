@@ -58,3 +58,37 @@ class CoordinateFrameTests(unittest.TestCase):
             restore_coordinate_frame([0.,0.], [[1.,1.]], [[1]], step=1)
         with self.assertRaises(ValueError):
             restore_coordinate_frame([0.,0.], [[1.,0.]], [[1.5]], step=1)
+
+    def test_local_frame_and_internal_coordinates(self):
+        from pythlib.coordinate_frames import local_frame_3d, place_internal_point
+        a,b,c = [0.,1.,0.],[0.,0.,0.],[1.,0.,0.]
+        self.assertEqual(local_frame_3d(a,b,c),{"origin":c,"basis":[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]]})
+        d=place_internal_point(a,b,c,distance=2.,angle_deg=90.,torsion_deg=90.)
+        self.assertLess(math.dist(d,[1.,0.,2.]),1e-12)
+        for angle in (60.,109.5,120.):
+            for torsion in (-180.,-60.,0.,60.,180.):
+                d=place_internal_point(a,b,c,distance=1.5,angle_deg=angle,torsion_deg=torsion)
+                self.assertAlmostEqual(math.dist(d,c),1.5)
+                v=[x-y for x,y in zip(d,c)]
+                self.assertAlmostEqual(math.degrees(math.acos(-v[0]/1.5)),angle)
+                self.assertAlmostEqual(math.cos(math.radians(torsion)),v[1]/math.hypot(*v[1:]))
+                self.assertAlmostEqual(math.sin(math.radians(torsion)),v[2]/math.hypot(*v[1:]))
+        with self.assertRaises(ValueError):
+            local_frame_3d([2.,0.,0.],b,c)
+        with self.assertRaises(ValueError):
+            place_internal_point(a,b,c,distance=0.,angle_deg=90.,torsion_deg=0.)
+
+    def test_littlebit_coordinate_candidate_and_error_gate(self):
+        from pythlib.coordinate_frames import littlebit_coordinate_preview
+        points=[[0.,0.,0.],[1.,2.,3.],[-1.,-2.,-3.],[2.,4.,6.]]
+        original=[row[:] for row in points]
+        result=littlebit_coordinate_preview(points,rank=1,stages=2)
+        distances=[math.dist(a,b) for a,b in zip(points,result["positions"])]
+        self.assertEqual(result["error"]["point_distances"],distances)
+        self.assertEqual(result["error"]["max_distance"],max(distances))
+        self.assertEqual(points,original)
+        self.assertEqual(littlebit_coordinate_preview([[1.,2.,3.]],rank=1)["positions"],[[1.,2.,3.]])
+        with self.assertRaises(ValueError):
+            littlebit_coordinate_preview(points,rank=0)
+        with self.assertRaisesRegex(ValueError,"max error"):
+            littlebit_coordinate_preview([[0.,0.],[1.,0.],[0.,1.]],rank=1,stages=1,max_error=0.)

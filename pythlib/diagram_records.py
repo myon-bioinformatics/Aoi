@@ -15,7 +15,9 @@ def proposition_diagram_data(result):
     verdict_tones = {"Supported": "success", "Rejected": "danger",
                      "Refined": "warning", "Inconclusive": "neutral"}
     root = {"id": "proposition", "label": result["id"], "note": result["statement"]}
-    nodes, edges, row = [root], [], []
+    definition = {"id": "definition", "label": "条件式（正規化済み）", "note": result["key"]}
+    nodes, edges, row = [root, definition], [{"source": "proposition", "target": "definition",
+                                             "label": "定義"}], []
     records = [(f["form"], f) for f in forms]
     if result.get("held_out") is not None:
         records.append(("held_out", result["held_out"]))
@@ -63,5 +65,5 @@ def proposition_diagram_data(result):
     return {"title": "命題の評価記録", "layout": "cards", "appearance": "tinted",
             "caption": "記録された評価形・判定のみ。因果関係や新たな判定を推論しない。",
             "nodes": nodes, "edges": edges,
-            "rows": [["proposition"], *[row[i:i+4] for i in range(0, len(row), 4)],
+            "rows": [["proposition"], ["definition"], *[row[i:i+4] for i in range(0, len(row), 4)],
                      ["judgement"]]}

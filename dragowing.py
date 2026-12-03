@@ -1982,16 +1982,27 @@ def graph_spine_positions(nodes, edges, spine, *, dims=2):
 
 
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
-                 spine=None, labels="all"):
+                 spine=None, labels="all", node_labels=None, edge_labels=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
     positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。
-    spine は明示した枢軸の順序。labels="spine" は軸以外の常時ラベルを省略するが、ホバーには全節点名を残す。"""
+    spine は明示した枢軸の順序。labels="spine" は軸以外の常時ラベルを省略するが、ホバーには全節点名を残す。
+    node_labels は ID から表示名への対応、edge_labels は入力辺と同順の関係名。表示だけを変え、関係・方向は推論しない。
+    Parallel edges share geometry; labels are placed separately along the line. Self-edges retain their label/identity, but are not drawn as loop arcs."""
     nodes = [str(n) for n in nodes]
     index = {n: i for i, n in enumerate(nodes)}
     if not nodes or len(index) != len(nodes) or dims not in (2, 3):
         raise ValueError("unique nodes and dims 2 or 3 required")
+    if node_labels is not None:
+        if (not isinstance(node_labels, dict) or set(node_labels) != set(nodes)
+                or any(not isinstance(v, str) or not v.strip() for v in node_labels.values())):
+            raise ValueError("node_labels needs one nonempty string per node ID")
+    if edge_labels is not None:
+        edges = list(edges)
+        if (not isinstance(edge_labels, (list, tuple)) or len(edge_labels) != len(edges)
+                or any(not isinstance(v, str) or not v.strip() for v in edge_labels)):
+            raise ValueError("edge_labels needs one nonempty string per edge")
     values = [1.0] * len(nodes) if values is None else [float(v) for v in values]
     if len(values) != len(nodes) or not all(math.isfinite(v) for v in values):
         raise ValueError("one finite value per node")
@@ -2016,9 +2027,22 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             raise ValueError(f"{dims} finite coordinates per node")
     axes = "xyz"[:dims]
     lines = {axis: [] for axis in axes}
+    relation_points, relation_hover = [], []
+    if edge_labels is not None:
+        counts = Counter((str(a), str(b)) for a, b in edges)
+        seen = Counter()
     for a, b in edges:
         if str(a) not in index or str(b) not in index:
             raise ValueError("edge to an unknown node")
+        if edge_labels is not None:
+            key = (str(a), str(b))
+            seen[key] += 1
+            # Keep reciprocal directions on different halves. Do not move nodes
+            # or fabricate any extra edges to separate parallel labels.
+            fraction = .25 + .2 * seen[key] / (counts[key] + 1)
+            first, last = points[index[key[0]]], points[index[key[1]]]
+            relation_points.append(tuple(x + fraction * (y - x) for x, y in zip(first, last)))
+            relation_hover.append(escape(f"{key[0]} → {key[1]}: {edge_labels[len(relation_points) - 1]}"))
         for k, axis in enumerate(axes):
             lines[axis].extend((points[index[str(a)]][k], points[index[str(b)]][k], None))
         if directed:
@@ -2034,7 +2058,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                 base = tip - .12 * delta[k]
                 lines[axis].extend((base + .06 * side[k], tip, base - .06 * side[k], None))
     kind = "scatter" if dims == 2 else "scatter3d"
-    node_names = [escape(n) for n in nodes]
+    node_names = [escape(n if node_labels is None else node_labels[n]) for n in nodes]
     shown = set(nodes if labels == "all" else spine if labels == "spine" else ())
     display_labels = [name if node in shown else "" for node, name in zip(nodes, node_names)]
     colors = [heat_color(v, min(values), max(values)) for v in values]   # 🎨 色は書いて渡す（SVG の plotly_min でも同じ）
@@ -2043,8 +2067,14 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                    customdata=values, hovertemplate="%{text}<br>%{customdata:.6g}<extra></extra>",
                    marker=dict(color=colors, size=16, line=dict(color="#3c66ae", width=1)),
                    **{axis: [p[k] for p in points] for k, axis in enumerate(axes)})]
-    if labels != "all":
-        traces[1].update(hovertext=node_names, hovertemplate="%{hovertext}<br>%{customdata:.6g}<extra></extra>")
+    if labels != "all" or node_labels is not None:
+        hover = node_names if node_labels is None else [escape(f"{node_labels[n]} ({n})") for n in nodes]
+        traces[1].update(hovertext=hover, hovertemplate="%{hovertext}<br>%{customdata:.6g}<extra></extra>")
+    if edge_labels is not None:
+        traces.append(dict(type=kind, mode="text", name="関係",
+                           text=[escape(v) for v in edge_labels], textposition="top center",
+                           hovertext=relation_hover, hovertemplate="%{hovertext}<extra></extra>",
+                           **{axis: [p[k] for p in relation_points] for k, axis in enumerate(axes)}))
     hidden = {"visible": False}
     layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
     if dims == 2:

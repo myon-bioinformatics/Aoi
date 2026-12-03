@@ -50,6 +50,69 @@ class SpineLayoutTests(unittest.TestCase):
         flat = graph_figure(self.nodes, self.edges, spine=self.spine, labels="spine")
         self.assertTrue(figure_svg(flat).startswith(b"<svg"))
 
+    def test_explicit_relation_labels_keep_ids_and_edges(self):
+        import xml.etree.ElementTree as ET
+        nodes = ["a", "b", "c"]
+        edges = [("a", "b"), ("a", "b"), ("b", "a"), ("b", "c"), ("c", "a")]
+        relations = ["requires", "notifies", "refutes", "supports", "<script>"]
+        names = {"a": "同じ表示名", "b": "同じ表示名", "c": "根拠"}
+        for dims in (2, 3):
+            with self.subTest(dims=dims):
+                plain = graph_figure(nodes, edges, dims=dims, directed=True)
+                spec = graph_figure(nodes, iter(edges), dims=dims, directed=True,
+                                    node_labels=names, edge_labels=relations)
+                self.assertEqual(plain["data"][0], spec["data"][0])
+                self.assertEqual(spec["data"][1]["text"], ["同じ表示名", "同じ表示名", "根拠"])
+                self.assertEqual(spec["data"][1]["hovertext"], ["同じ表示名 (a)", "同じ表示名 (b)", "根拠 (c)"])
+                labels = spec["data"][2]
+                self.assertEqual(labels["text"], relations[:-1] + ["&lt;script&gt;"])
+                self.assertEqual(len(set(zip(*(labels[k] for k in "xyz"[:dims])))), len(edges))
+                self.assertIn("b → a: refutes", labels["hovertext"])
+                if dims == 2:
+                    svg = ET.fromstring(figure_svg(spec))
+                    text = {node.text for node in svg.iter("{http://www.w3.org/2000/svg}text")}
+                    self.assertTrue(set(relations) <= text, text)
+                    self.assertFalse(list(svg.iter("{http://www.w3.org/2000/svg}script")))
+        for kwargs in ({"node_labels": {"a": "x"}}, {"node_labels": {**names, "c": ""}},
+                       {"edge_labels": ["missing"]}, {"edge_labels": [1] * len(edges)}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                graph_figure(nodes, edges, **kwargs)
+
+    def test_actual_onto_graph_can_be_sliced_and_drawn_without_reinterpretation(self):
+        import importlib.util
+        import os
+        from pathlib import Path
+        import xml.etree.ElementTree as ET
+        value = os.environ.get("DRAGOWING_ONTO_ROOT")
+        if not value:
+            self.skipTest("explicit pinned ONTO test source not staged")
+        root = Path(value)
+        path = root / "knowledgegraph.py"
+        spec = importlib.util.spec_from_file_location("knowledgegraph", path)
+        kg = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(kg)
+        self.assertEqual(Path(kg.__file__).resolve(), path.resolve())
+        graph = kg.build_graph(
+            [{"id": "a", "name": "申込"}, {"id": "b", "name": "審査"},
+             {"id": "c", "name": "差戻し"}, {"id": "d", "name": "無関係"}],
+            [{"source": "a", "target": "b", "relation": "precedes"},
+             {"source": "b", "target": "c", "relation": "returns"},
+             {"source": "c", "target": "a", "relation": "retry"}])
+        selected = kg.slice_graph(graph, "a", depth=2)
+        self.assertTrue(kg.relation_cycles(selected["edges"]))
+        nodes = [n["id"] for n in selected["nodes"]]
+        edges = [(e["source"], e["target"]) for e in selected["edges"]]
+        relations = [e["relation"] for e in selected["edges"]]
+        names = {n["id"]: n["name"] for n in selected["nodes"]}
+        spec = graph_figure(nodes, edges, node_labels=names, edge_labels=relations,
+                            directed=True, spine=["a"])
+        self.assertEqual(spec["data"][2]["text"], relations)
+        self.assertEqual(spec["data"][0], graph_figure(nodes, edges, directed=True, spine=["a"])["data"][0])
+        svg = ET.fromstring(figure_svg(spec))
+        labels = {node.text for node in svg.iter("{http://www.w3.org/2000/svg}text")}
+        self.assertTrue(set(relations) <= labels)
+        self.assertNotIn("無関係", labels)
+
     def test_empty_or_invalid_axes_are_rejected(self):
         for spine in ([], ["missing"], ["root1", "root1"]):
             with self.subTest(spine=spine), self.assertRaises(ValueError):

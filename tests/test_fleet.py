@@ -150,3 +150,13 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
     def test_no_top_level_vendor_package_imports(self):
         assert fleet.check_no_vendor_package_imports(ROOT) == []
+
+
+def test_shared_failure_handoff_declarations():
+    # Repository-specific expectations using the existing shared job reader.
+    job = fleet.workflow_job(ROOT, "failure-identity")
+    assert "    needs: [resolve-vendor, vendor-dispatch, test]" in job
+    assert "    if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}" in job
+    assert "      producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
+    assert "      contents: read" in job
+    assert "      actions: read" in job

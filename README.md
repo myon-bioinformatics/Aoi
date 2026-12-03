@@ -46,6 +46,47 @@ A repository split out from the [Aoi](https://github.com/myon-bioinformatics/Aoi
 
 ## Installation and usage
 
+### Bounded local parallel work (Python 3.15+)
+
+`nagoyalib/parallel.py` is the canonical stdlib-only optional source file for
+reviewed independent workloads. It is not imported by the copyable root
+`nagoyaction.py` or included in the single-module CLI wheel. Use it from a
+checkout or distribute the one specialist file via the parent's existing
+verified vendor mechanism after integration. The root's supported runtime
+contract is unchanged.
+
+```python
+from nagoyalib.parallel import parallel_map, dependency_batches
+
+results = parallel_map(abs, [-3, 1, -5], mode="interpreter", workers=4,
+                       buffersize=8)
+layers = dependency_batches({"collect": [], "verify": ["collect"]})
+```
+
+- Choose thread for reviewed independent I/O, interpreter for compatible
+  serializable CPU work, process (spawn) for process isolation. No inferred
+  dependency, automatic backend switch or retry. Native GitHub Actions
+  remains responsible for its own matrices and `needs`.
+- `worker_budget` uses the requested cap and CPU-mode process CPU count;
+  optionally pass fresh `yourself.resource_facts()` for usable CPUs/quota,
+  and an explicit reserved memory budget plus measured per-worker estimate.
+  This is a planning cap, not a cgroup memory guarantee.
+- `parallel_map` bounds in-flight native submissions, retains input order and
+  propagates errors. It returns a list, so final output memory is not bounded.
+  Timeout uses the executor's map-wide deadline; active threads cannot be
+  forcibly stopped. Process-only `on_error="terminate"` or `"kill"` attempts
+  worker shutdown and is opt-in; descendant cleanup is not guaranteed.
+  Process recycling is opt-in. Callables and data must be compatible with the
+  chosen backend; child processes need an importable main module.
+- Keep domain execution, cli_args command execution, xprobe result checking,
+  source identities, cache and Err-o-RoadRunner failure handoff with their
+  owners. For simple tasks use stdlib directly; use this API when shared
+  resource/cleanup/ordering policy matters. Do not silently replace ordered
+  pipelines with parallel runs. Compare serial results and failures first.
+- Existing CI tests the runtime boundary on 3.12 and the actual native modes
+  on 3.15. No third-party runtime dependency or new workflow is added.
+
+
 ### Local forge (migration in progress)
 
 The 🏠 hub section of `nagoyaction.py` (formerly `local_forge.py`) provides the local Gitea/Forgejo management functions extracted from OneLaunchNumerousModules. It uses the existing `OLNM_HOME` and `DIAL_FILE` locations so that a local forge can be found during migration. It is standard library only and invoked as `nagoyaction hub …`; it does not implement GitHub Actions runners.

@@ -51,6 +51,8 @@ jobs:
           RFP_XPROBE_SOURCE: ${{ github.workspace }}/.test-deps/xprobe/xprobe.py
           NODE_PATH: ${{ github.workspace }}/.test-deps/xprobe/tests/js/node_modules
         run: python -S -m unittest discover -s tests -p test_rfp_workflow.py -v
+      - name: Verify bounded parallel execution and runtime boundary
+        run: python -S -m unittest discover -s tests -p test_parallel.py -v
 
   real-local-forge:
     name: Real local forge (Gitea)

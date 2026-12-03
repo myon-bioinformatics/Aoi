@@ -147,7 +147,7 @@ jobs:
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
-          python-version: "${{ matrix.python == '3.x' && '3' || matrix.python }}"
+          python-version: "${{ matrix.python }}"
           activate-environment: true
           enable-cache: true
           # Pull requests restore the cache and never write it; only main saves it.
@@ -179,10 +179,9 @@ jobs:
           test "$(git -C .test-deps/queryu rev-parse HEAD)" = "38109f1890a9c44d0510de0394f9a2a0488044aa"
           git -C .test-deps/queryu show HEAD:queryu.py | cmp - .test-deps/queryu/queryu.py
       - run: python -m compileall -q -x '\.test-deps' .
-      - run: uv sync --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}"
       - run: |
           export AOI_ROOT="$GITHUB_WORKSPACE/.test-deps/aoi"
-          PYTHONPATH="$QUERYU_ROOT:$AOI_LAB_SOURCE_ROOT" uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest -q --require-blueprobe-lab-integration --junitxml=reports/junit.xml
+          PYTHONPATH="$QUERYU_ROOT:$AOI_LAB_SOURCE_ROOT" uv run --locked --python "${{ matrix.python }}" pytest -q --require-blueprobe-lab-integration --junitxml=reports/junit.xml
         env:
           QUERYU_ROOT: ${{ github.workspace }}/.test-deps/queryu
           AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab/src

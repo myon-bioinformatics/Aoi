@@ -22,13 +22,20 @@ def pipeline_diagram_data(plan, *, records=None):
     if records is not None:
         for record in records:
             name = record["step"]
-            if (record.get("pipeline") != plan["name"] or name not in positions or
+            recorded_name = record["pipeline"]
+            # show() uses an empty name for an unnamed plan; run() records None.
+            same_plan = (recorded_name == plan["name"] or
+                         recorded_name is None and plan["name"] == "")
+            if (not same_plan or name not in positions or
                     positions[name] <= last or failed):
                 raise ValueError("receipt does not match an ordered single-run plan")
             if record.get("argv") != steps[positions[name]]["expanded_run"]:
                 raise ValueError("receipt command differs from declared command")
             if record.get("skipped") is True and "returncode" not in record:
-                status, tone = "skipped: " + record["reason"], "neutral"
+                reason = record["reason"]
+                if reason not in ("offline: network step", "dry-run"):
+                    raise ValueError("unknown skip reason")
+                status, tone = "skipped: " + reason, "neutral"
             elif "skipped" not in record and type(record.get("returncode")) is int:
                 rc = record["returncode"]
                 failed = rc != 0

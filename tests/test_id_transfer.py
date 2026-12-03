@@ -8,6 +8,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -47,6 +48,44 @@ class ReportContract(unittest.TestCase):
     def test_repetitions_must_be_positive(self):
         with self.assertRaises(ValueError):
             evidence.evaluate(AOI, ONTO, results=RESULTS, repeats=0)
+
+    def test_transport_batches_cover_every_case_once_without_modification(self):
+        rows = [{"q": f"質問{i}", "expect": f"P{i}", "top5": [[f"P{i}", 0.5]]}
+                for i in range(35)]
+        report = {"schema": "queryu-id-transfer-evidence/1",
+                  "input": {"questions": 35, "aoi": evidence.AOI_COMMIT,
+                            "onto": evidence.ONTO_COMMIT},
+                  "gate": {"candidate": "selected"},
+                  "onto": {"selected": {"cases": rows},
+                           "other": {"cases": []}}}
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder) / "transport"
+            evidence.write_transport_inputs(report, dest)
+            batches = [json.loads((dest / f"batch-{i}.json").read_bytes())
+                       for i in range(1, 4)]
+            self.assertEqual([len(row["cases"]) for row in batches], [12, 12, 11])
+            self.assertEqual([row["first_case"] for row in batches], [1, 13, 25])
+            self.assertEqual([case for batch in batches for case in batch["cases"]], rows)
+            self.assertTrue(all(row["input"] == report["input"] and
+                                row["candidate"] == "selected" for row in batches))
+            with self.assertRaises(FileExistsError):
+                evidence.write_transport_inputs(report, dest)
+            report["input"]["questions"] = 34
+            with self.assertRaises(ValueError):
+                evidence.write_transport_inputs(report, Path(folder) / "invalid")
+            self.assertFalse((Path(folder) / "invalid").exists())
+
+    def test_existing_workflow_invokes_the_pinned_public_session_cli(self):
+        workflow = (ROOT / ".github/workflows/id-transfer-evaluation.yml").read_text(encoding="utf-8")
+        self.assertIn("ref: c58e4ef9e6222933cae082c80f906fcb67d81bab", workflow)
+        self.assertIn("talkcompress.py session", workflow)
+        self.assertIn("--transport-inputs reports/transport-inputs", workflow)
+        self.assertIn("--json-lexicon --tokenizer none", workflow)
+        self.assertIn("name: id-transfer-evidence", workflow)
+        self.assertIn("name: id-transfer-transport", workflow)
+        for i in range(1, 4):
+            self.assertIn(f"--input reports/transport-inputs/batch-{i}.json", workflow)
+        self.assertNotIn("workflow_dispatch:", workflow)
 
 
 @unittest.skipUnless((ONTO / "knowledgegraph.py").is_file() and

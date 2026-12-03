@@ -304,14 +304,27 @@ def audit(root=ROOT, read_history=historical_bytes):
         path = f'sakanalytics/{source}'
         # The row names the file where it is now (the child's own test reads it the same way);
         # source_relocations maps the path in EXPERIMENT_REF to it.
-        current = relocations(root, sidecar, {path}).get(path, path)
+        # The shared generator also has a frozen digest in each artifact. Its
+        # relocation is allowed, but changed generator bytes are not: the
+        # SakAnalytics replay tests require an exact generator match.
+        generator = 'sakanalytics/npb/synthetic_league.py'
+        moved = relocations(root, sidecar, {path, generator})
+        current = moved.get(path, path)
+        current_generator = moved.get(generator, generator)
+        if current == current_generator:
+            raise ValueError(f'{rel}: analysis and generator resolve to the same source')
         if len(rows) > 1 or any(row['path'] != current or row['field'] != field for row in rows):
             raise ValueError(f'{rel}: incorrect divergence coverage')
-        recorded = json.loads(data)
+        report = json.loads(data)
+        recorded = report
         for key in field.split('.'):
             recorded = recorded[key]
         verify_source(root, current, recorded, rows, read_history(root, EXPERIMENT_REF, path))
-        checked += 1
+        generator_sha = (report['inputs']['generator_sha256'] if field.startswith('inputs.')
+                         else report['generator_sha256'])
+        verify_source(root, current_generator, generator_sha, [],
+                      read_history(root, EXPERIMENT_REF, generator))
+        checked += 2
     return {'verified_sources': checked, 'frozen_experiments': 2,
             'holdout_reference': HOLDOUT_REF, 'experiment_reference': EXPERIMENT_REF}
 

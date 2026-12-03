@@ -36,6 +36,8 @@ jobs:
           activate-environment: true
       - name: Test saved-input failures and offline replay (stdlib only)
         run: python -S -m unittest discover -s tests -p test_research_inputs.py -v
+      - name: Verify frozen experiment provenance on Python 3.12
+        run: uv run --no-project --python 3.12 python -S -m unittest discover -s tests -p test_research_inputs.py -k FrozenExperimentProvenanceTests -v
       - name: Verify preserved inputs and replay saved 2026 observations
         shell: bash
         run: |

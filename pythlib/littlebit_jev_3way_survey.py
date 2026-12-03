@@ -574,14 +574,10 @@ def main(argv=None):
     parser.add_argument("--height", type=int, default=32)
     parser.add_argument("--output", type=Path, default=Path("build/three-way-survey"))
     parser.add_argument("--large-raster", action="store_true", help="also measure a synthetic 4000x3000 pixel raster")
-    parser.add_argument("--svg", action="store_true",
-                        help="render comparison grids with ascii_artist from an explicit provider checkout")
     args = parser.parse_args(argv)
     if not (1 <= args.trials <= 1000 and 1 <= args.train_trials <= 100
             and 16 <= args.width <= 128 and 16 <= args.height <= 128):
         parser.error("trials 1..1000, train-trials 1..100, dimensions 16..128 required")
-    if args.svg:
-        from ascii_artist import grid_svg
     config, search = tune(args.train_trials, args.width, args.height)
     seeds = (20261018, 20261019)
     report = {"schema": "ironmate-three-way-survey/1", "runtime": f"{sys.version.split()[0]} {platform.platform()} {platform.machine()}",
@@ -609,9 +605,6 @@ def main(argv=None):
         grid = comparison_grid(args.width, args.height, truth, prediction)
         (args.output / f"{scenario}.grid.json").write_text(
             json.dumps(grid, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
-        if args.svg:
-            (args.output / f"{scenario}.svg").write_text(
-                grid_svg(grid, pixel_width=512, pixel_height=512), encoding="utf-8")
     print(text)
     return 0
 

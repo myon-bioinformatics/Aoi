@@ -700,28 +700,29 @@ def _workflow_job(text: str, name: str) -> str:
 
 def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    helper = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     resolve = _workflow_job(text, "resolve-vendor")
     assert "python nagoyaction.py localci resolve --github-output" in resolve
     assert "sha: ${{ steps.resolve.outputs.sha }}" in resolve
     assert "AOI_REPOSITORY_ID" not in resolve
     assert "AOI_REPOSITORY_ID" in _workflow_job(text, "vendor-aoi")
     polars = _workflow_job(text, "polars-min")
-    assert 'test "$(git -C .test-deps/aoi rev-parse HEAD)" = "$AOI_SHA"' in polars
+    assert "scripts/ci_checks.py check-aoi-checkout --aoi .test-deps/aoi --expected-sha" in polars
     assert "needs.resolve-vendor.outputs.sha" in polars
-    assert "nagoyaction/vendor/aoi/shrink/polars_min.py" in polars
-    assert "nagoyaction/vendor/aoi/scripts/shrink_module.py" in polars
-    assert "nagoyaction/vendor/aoi/scripts/shrink_polars.py" in polars
-    assert "nagoyaction/scripts/collect_with_polars_min.py" in polars
-    assert "nagoyaction/tests/test_vendor_aoi.py" in polars
+    assert "scripts/ci_checks.py polars-real --aoi .test-deps/aoi --out reference.json" in polars
+    assert "nagoyaction/vendor/aoi/shrink/polars_min.py" in helper
+    assert "nagoyaction/vendor/aoi/scripts/shrink_module.py" in helper
+    assert "nagoyaction/vendor/aoi/scripts/shrink_polars.py" in helper
+    assert "nagoyaction/scripts/collect_with_polars_min.py" in helper
+    assert "nagoyaction/tests/test_vendor_aoi.py" in helper
     assert "nagoyaction/scripts/shrink_polars.py" not in polars
     assert "nagoyaction/scripts/shrink_module.py" not in polars
     assert "nagoyaction/shrink/" not in polars
     assert "test_polars_min.py" not in polars
-    assert 'python nagoyaction.py localci run --repeat 10 --seed "${seed}" --strict' in text
+    assert 'python nagoyaction.py localci run --repeat 10 --seed "${{ github.run_id }}" --strict' in text
     local_job = _workflow_job(text, "local-ci")
-    assert "RUN_FULL_LOCALCI: ${{ github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true' }}" in local_job
-    assert 'if [[ "$RUN_FULL_LOCALCI" == "true" ]]; then' in local_job
-    assert 'python nagoyaction.py localci run --skip-pytest --seed "${seed}" --strict' in local_job
+    assert "if: github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true'" in local_job
+    assert 'python nagoyaction.py localci run --skip-pytest --seed "${{ github.run_id }}" --strict' in local_job
     assert "AOI_REF_INPUT:" not in text
     assert 'python-version: "3.11"' not in text
     assert not (ROOT / ".github/workflows/python-result-parity.yml").exists()
@@ -759,17 +760,17 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
 
 def test_polars_comparison_keeps_real_oracle_without_unused_dependencies():
     text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    helper = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     job = _workflow_job(text, "polars-min")
     real_phase = job.split("      - name: Remove project and dependency groups", 1)[0]
+    assert "scripts/ci_checks.py polars-real --aoi .test-deps/aoi --out reference.json" in real_phase
     for package in ("numpy", "httpx", "coverage", "selectolax", "markdown"):
-        assert f"--no-install-package {package}" in real_phase
-    assert "--no-install-package polars" not in real_phase
-    assert "uv sync --locked --python 3.15" in real_phase
-    # Neither command may silently reinstall the full default groups.
-    assert "uv run --locked --no-sync --python 3.15 pytest -q -c pyproject.toml nagoyaction/tests/test_vendor_aoi.py" in real_phase
-    assert 'uv run --locked --no-sync --python 3.15 python nagoyaction/scripts/collect_with_polars_min.py --deps real "$GITHUB_WORKSPACE/reference.json"' in real_phase
+        assert f'"--no-install-package", "{package}"' in helper
+    assert '"--no-install-package", "polars"' not in helper
+    assert '"uv", "sync", "--locked", "--python", "3.15"' in helper
+    assert '"uv", "run", "--locked", "--no-sync", "--python", "3.15"' in helper
     assert "uv sync --locked --no-default-groups --no-install-project --python 3.15" in job
-    assert "if .venv/bin/python -c 'import polars'; then" in job
+    assert "scripts/ci_checks.py assert-unimportable --python .test-deps/aoi/.venv/bin/python --module polars" in job
     assert '.venv/bin/python nagoyaction/scripts/collect_with_polars_min.py --deps min "$GITHUB_WORKSPACE/minimal.json"' in job
     assert 'cmp "$GITHUB_WORKSPACE/reference.json" "$GITHUB_WORKSPACE/minimal.json"' in job
     # Only the existing comparison lane is narrowed; the full matrix stays full.
@@ -1314,10 +1315,12 @@ def test_localci_profile_does_not_become_repository_default():
     assert project["project"]["dependencies"] == []
     assert project["project"]["scripts"] == {"nagoyaction": "nagoyaction:main"}
     workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    helper = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
     for job in ("resolve-vendor", "vendor-aoi", "test", "polars-min"):
         assert "tools/localci-env" not in _workflow_job(workflow, job)
     local_job = _workflow_job(workflow, "local-ci")
-    assert "uv sync --project tools/localci-env --locked" in local_job
+    assert "scripts/ci_checks.py verify-localci-budgets" in local_job
+    assert '"uv", "sync", "--project", "tools/localci-env", "--locked"' in helper
     assert "timeout-minutes: 4" in local_job
     assert "localci-budget-faults.xml" in local_job
     assert "python nagoyaction.py localci run --repeat 10 --seed" in workflow

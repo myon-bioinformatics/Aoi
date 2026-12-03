@@ -122,9 +122,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
-        run: |
-          set -euo pipefail
-          python nagoyaction.py localci resolve --github-output
+        run: python nagoyaction.py localci resolve --github-output
 
   # vendor/aoi のバイトを、解決した Aoi の原本と shared-tools.lock.json に照合する。
   # pull request では不一致を警告にし、main への push と schedule では失敗にする。
@@ -154,47 +152,10 @@ jobs:
           persist-credentials: false
       - name: Compare vendored tools to the resolved Aoi tree
         env:
-          EXPECTED_SHA: ${{ needs.resolve-vendor.outputs.sha }}
           EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
           AOI_REPOSITORY_ID: "1402862784"
-        run: |
-          set -euo pipefail
-          uv --version
-          if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "resolved Aoi SHA missing" >&2
-            exit 1
-          fi
-          actual=$(git -C .test-deps/aoi rev-parse HEAD)
-          strict=0
-          if [[ "$EVENT_NAME" == "schedule" ]]; then
-            strict=1
-          elif [[ "$EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
-            strict=1
-          fi
-          if [[ "$strict" == "1" ]]; then
-            mode="strict"
-          else
-            mode="report-only"
-          fi
-          {
-            echo "## Aoi source"
-            echo "Resolved \`$EXPECTED_SHA\`."
-            echo "Repository id \`$AOI_REPOSITORY_ID\`."
-            echo "Vendor hash check: $mode."
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$actual" != "$EXPECTED_SHA" ]]; then
-            echo "Aoi checkout $actual does not match resolved $EXPECTED_SHA" >&2
-            if [[ "$strict" == "1" ]]; then
-              exit 1
-            fi
-            echo "::warning::Aoi checkout does not match the resolved source commit (report-only for this event)"
-          fi
-          if [[ "$strict" == "1" ]]; then
-            python -S scripts/check_vendor_aoi.py --aoi .test-deps/aoi
-          else
-            python -S scripts/check_vendor_aoi.py --aoi .test-deps/aoi --warn
-          fi
+        run: python -S scripts/ci_checks.py verify-vendor-aoi --aoi .test-deps/aoi --expected-sha "${{ needs.resolve-vendor.outputs.sha }}" --repo-id 1402862784
 
   test:
     if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule'
@@ -215,13 +176,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
-      - name: Require supported Node in parity CI
-        run: |
-          node_major=$(node -p "process.versions.node.split('.')[0]")
-          if [[ "$node_major" -lt 26 ]]; then
-            echo "node ${node_major} is older than 26" >&2
-            exit 1
-          fi
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
@@ -239,37 +193,11 @@ jobs:
           persist-credentials: false
       - name: Source checkout provenance
         env:
-          EXPECTED_SHA: ${{ needs.resolve-vendor.outputs.sha }}
           EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
-        run: |
-          set -euo pipefail
-          if [[ ! "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "resolved Aoi SHA missing" >&2
-            exit 1
-          fi
-          actual=$(git -C .test-deps/aoi rev-parse HEAD)
-          strict=0
-          if [[ "$EVENT_NAME" == "schedule" ]]; then
-            strict=1
-          elif [[ "$EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
-            strict=1
-          fi
-          if [[ "$actual" != "$EXPECTED_SHA" ]]; then
-            echo "Aoi checkout $actual does not match resolved $EXPECTED_SHA" >&2
-            if [[ "$strict" == "1" ]]; then
-              exit 1
-            fi
-            echo "::warning::Aoi checkout does not match the resolved source commit (report-only for this event)"
-          fi
+        run: python -S scripts/ci_checks.py check-aoi-checkout --aoi .test-deps/aoi --expected-sha "${{ needs.resolve-vendor.outputs.sha }}"
       - name: Replace Aoi nagoyaction/ with this repository's tree
-        run: |
-          rm -rf .test-deps/aoi/nagoyaction
-          mkdir .test-deps/aoi/nagoyaction
-          git archive HEAD | tar -x -C .test-deps/aoi/nagoyaction
-          # リンク確認のテストは git に登録したファイルで照合するので、置き換えた tree を index に載せる
-          git -C .test-deps/aoi add -A nagoyaction
-          test "$(git -C .test-deps/aoi write-tree --prefix=nagoyaction/)" = "$(git rev-parse 'HEAD^{tree}')"
+        run: python -S scripts/ci_checks.py overlay-aoi --aoi .test-deps/aoi
       - run: python -m compileall -q -x '\.test-deps' .
       - name: Test with JUnit
         working-directory: .test-deps/aoi
@@ -282,11 +210,12 @@ jobs:
           path: reports/junit.xml
           if-no-files-found: error
           retention-days: 14
-      - name: NagoyAction is stdlib-only and the cycle pipeline is runnable
+      - name: Verify NagoyAction doctor (stdlib-only)
         working-directory: .test-deps/aoi
-        run: |
-          python -S nagoyaction/nagoyaction.py doctor cycles/c001-chunichi/pipeline.toml
-          python -S nagoyaction/nagoyaction.py run cycles/c001-chunichi/pipeline.toml --dry-run
+        run: python -S nagoyaction/nagoyaction.py doctor cycles/c001-chunichi/pipeline.toml
+      - name: Verify NagoyAction cycle dry-run (stdlib-only)
+        working-directory: .test-deps/aoi
+        run: python -S nagoyaction/nagoyaction.py run cycles/c001-chunichi/pipeline.toml --dry-run
 
   # 1 ジョブの中で、本物の polars で research_digest.collect のバイト列を取り、
   # polars と polars-runtime-32 を外してから vendor/aoi/shrink/polars_min.py で同じ collect を動かし、cmp する。
@@ -316,45 +245,16 @@ jobs:
           path: .test-deps/aoi
           persist-credentials: false
       - name: Verify checkout matches resolved SHA
-        env:
-          AOI_SHA: ${{ needs.resolve-vendor.outputs.sha }}
-        run: |
-          set -euo pipefail
-          if [[ ! "$AOI_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "resolved Aoi SHA missing" >&2
-            exit 1
-          fi
-          test "$(git -C .test-deps/aoi rev-parse HEAD)" = "$AOI_SHA"
+        run: python3 -S scripts/ci_checks.py check-aoi-checkout --aoi .test-deps/aoi --expected-sha "${{ needs.resolve-vendor.outputs.sha }}" --strict
       - name: Replace Aoi nagoyaction/ with this repository's tree
-        run: |
-          rm -rf .test-deps/aoi/nagoyaction
-          mkdir .test-deps/aoi/nagoyaction
-          git archive HEAD | tar -x -C .test-deps/aoi/nagoyaction
-          git -C .test-deps/aoi add -A nagoyaction
-          test "$(git -C .test-deps/aoi write-tree --prefix=nagoyaction/)" = "$(git rev-parse 'HEAD^{tree}')"
+        run: python3 -S scripts/ci_checks.py overlay-aoi --aoi .test-deps/aoi
       - name: Vendored polars_min equivalence, then record real collect
-        working-directory: .test-deps/aoi
-        run: |
-          # Keep Aoi's lock and pytest plugins, but omit five unused direct packages.
-          uv sync --locked --python 3.15 \
-            --no-install-package numpy --no-install-package httpx \
-            --no-install-package coverage --no-install-package selectolax \
-            --no-install-package markdown
-          test -f nagoyaction/vendor/aoi/shrink/polars_min.py
-          test -f nagoyaction/vendor/aoi/scripts/shrink_module.py
-          test -f nagoyaction/vendor/aoi/scripts/shrink_polars.py
-          uv run --locked --no-sync --python 3.15 pytest -q -c pyproject.toml nagoyaction/tests/test_vendor_aoi.py
-          uv run --locked --no-sync --python 3.15 python nagoyaction/scripts/collect_with_polars_min.py --deps real "$GITHUB_WORKSPACE/reference.json"
+        run: python3 -S scripts/ci_checks.py polars-real --aoi .test-deps/aoi --out reference.json
       - name: Remove project and dependency groups for the stdlib-only collect
         working-directory: .test-deps/aoi
         run: uv sync --locked --no-default-groups --no-install-project --python 3.15
       - name: polars is not installed
-        working-directory: .test-deps/aoi
-        run: |
-          if .venv/bin/python -c 'import polars'; then
-            echo "polars is still importable" >&2
-            exit 1
-          fi
+        run: python3 -S scripts/ci_checks.py assert-unimportable --python .test-deps/aoi/.venv/bin/python --module polars
       - name: Same collect on vendored polars_min
         working-directory: .test-deps/aoi
         run: .venv/bin/python nagoyaction/scripts/collect_with_polars_min.py --deps min "$GITHUB_WORKSPACE/minimal.json"
@@ -381,6 +281,8 @@ jobs:
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
+    with:
+      enforce-rfp: true
 
   local-ci:
     needs: changes
@@ -404,14 +306,7 @@ jobs:
           prune-cache: true
       - name: Verify same-seed local CI budgets
         timeout-minutes: 4
-        run: |
-          set -eu
-          SECONDS=0
-          uv sync --project tools/localci-env --locked --python 3.12
-          export LOCALCI_PROBE_PREP_SECONDS="$SECONDS"
-          export UV_OFFLINE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
-          uv run --project tools/localci-env --locked --no-sync python -m pytest -q tests/test_localci.py -k 'budget_probe or test_timeout_preserves' --junitxml="$RUNNER_TEMP/localci-budget-faults.xml"
-          uv run --project tools/localci-env --locked --no-sync python scripts/localci_budget_probe.py "$RUNNER_TEMP/localci-budget.json"
+        run: python scripts/ci_checks.py verify-localci-budgets --faults-junit "${{ runner.temp }}/localci-budget-faults.xml" --budget-json "${{ runner.temp }}/localci-budget.json"
       - name: Preserve local CI budget evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -421,21 +316,18 @@ jobs:
             ${{ runner.temp }}/localci-budget.json
             ${{ runner.temp }}/localci-budget-faults.xml
           if-no-files-found: warn
-      - name: Run local CI
+      - name: Run full local CI
+        # Matrix already runs the complete suite on product changes; retain the seeded
+        # integration lane on schedule or when the product matrix is not selected.
+        if: github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          # Matrix already runs the complete suite on product changes; retain the seeded
-          # integration lane on schedule or when the product matrix is not selected.
-          RUN_FULL_LOCALCI: ${{ github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true' }}
-        run: |
-          set -euo pipefail
-          seed="${{ github.run_id }}"
-          echo "localci seed=${seed}"
-          if [[ "$RUN_FULL_LOCALCI" == "true" ]]; then
-            python nagoyaction.py localci run --repeat 10 --seed "${seed}" --strict
-          else
-            python nagoyaction.py localci run --skip-pytest --seed "${seed}" --strict
-          fi
+        run: python nagoyaction.py localci run --repeat 10 --seed "${{ github.run_id }}" --strict
+      - name: Run local CI (skip pytest)
+        if: github.event_name != 'schedule' && needs.changes.outputs.product_changed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python nagoyaction.py localci run --skip-pytest --seed "${{ github.run_id }}" --strict
 
   # 🔁 own sources follow main: on schedule / manual run, take main of own repositories and push to main
   follow-main:
@@ -445,9 +337,4 @@ jobs:
       contents: write
     with:
       node-version: "26"
-      check: |
-        git clone -q --depth 1 https://github.com/myon-bioinformatics/Aoi .test-deps/aoi
-        rm -rf .test-deps/aoi/nagoyaction && mkdir .test-deps/aoi/nagoyaction
-        git ls-files -z | xargs -0 cp --parents -t .test-deps/aoi/nagoyaction
-        git -C .test-deps/aoi add -A nagoyaction
-        cd .test-deps/aoi && uv run --locked pytest -q -c pyproject.toml nagoyaction/tests
+      check: python3 -S scripts/ci_checks.py follow-main-check

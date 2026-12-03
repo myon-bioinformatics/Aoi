@@ -6,6 +6,7 @@ import pytest
 
 from queryulib import emoji as emoji_data
 from queryu import _Cache as Cache
+from test_queryu import run_cli
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP, HOUSE, WOMAN_TECH, THUMBS = "\U0001F5FA\ufe0f", "\U0001F3E0", "\U0001F469\u200d\U0001F4BB", "\U0001F44D"
@@ -155,12 +156,28 @@ def test_canonical_core_is_independent_of_optional_emoji(tmp_path):
     assert "Traceback" not in result.stderr
 
 
-def test_opt_in_emoji_cli_entrypoint():
-    result = subprocess.run([sys.executable, "-S", "-m", "queryulib.emoji", "--help"],
-                            cwd=ROOT, capture_output=True, text=True, timeout=15, check=False)
-    assert result.returncode == 0, result.stderr
-    assert "--lookup" in result.stdout
-    routed = subprocess.run([sys.executable, "-S", str(ROOT / "queryu.py"), "emoji", "--help"],
-                            cwd=ROOT, capture_output=True, text=True, timeout=15, check=False)
-    assert routed.returncode == 0, routed.stderr
-    assert routed.stdout == result.stdout
+def test_specialists_are_routed_from_single_public_entry():
+    import ast
+
+    for command, module in (("emoji", "emoji"), ("ask", "ask"),
+                            ("suggest", "suggest"), ("graph-query", "graph_query")):
+        result = run_cli(ROOT / "queryu.py", command, "--help",
+                         cwd=ROOT, python_options=("-S",), timeout=15)
+        assert result.returncode == 0, result.stderr
+        assert "usage:" in result.stdout
+        old = ROOT / "queryulib" / (module + ".py")
+        parsed = ast.parse(old.read_text(encoding="utf-8"))
+        assert not any(isinstance(n, ast.If) and "__main__" in ast.unparse(n.test)
+                       for n in parsed.body), module
+
+    answer = run_cli(ROOT / "queryu.py", "ask", "--schema", cwd=ROOT,
+                     python_options=("-S",), timeout=15)
+    assert answer.returncode == 0, answer.stderr
+    assert "ask" in json.loads(answer.stdout)["properties"]
+    rejected = run_cli(ROOT / "queryu.py", "suggest", "query", cwd=ROOT,
+                       python_options=("-S",), timeout=15)
+    assert rejected.returncode == 2
+    lookup = run_cli(ROOT / "queryu.py", "emoji", "--names", ROOT / "emoji_names.json",
+                     "--lookup", MAP, cwd=ROOT, python_options=("-S",), timeout=15)
+    assert lookup.returncode == 0, lookup.stderr
+    assert "world map" in lookup.stdout

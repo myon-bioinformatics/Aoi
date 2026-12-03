@@ -444,7 +444,7 @@ print(json.dumps(out, ensure_ascii=False))
         row = self.report["onto"][self.report["gate"]["candidate"]]
         case = next(c for c in row["cases"] if c["type"] == "paraphrase" and c["expect"] == "E25")
         output = subprocess.check_output(
-            [sys.executable, "-S", str(ROOT / "queryulib/suggest.py"), case["q"], "--mode", "lexical",
+            [sys.executable, "-S", str(ROOT / "queryu.py"), "suggest", case["q"], "--mode", "lexical",
              "--results", str(RESULTS), "--threshold", "1.1"],
             env={**os.environ, "PYTHONPATH": str(ONTO)}, text=True)
         candidates = json.loads(output)["candidates"]

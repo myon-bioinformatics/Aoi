@@ -2,7 +2,6 @@
 import contextlib
 import io
 import json
-import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -12,6 +11,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from queryulib import graph_query as q
+from test_queryu import run_cli
 
 
 class Queries(unittest.TestCase):
@@ -59,18 +59,15 @@ class Queries(unittest.TestCase):
             q.sparql_select(graph, "")
 
     def test_cli_builds_offline_plan_and_requires_rows(self):
-        script = str(ROOT / "queryulib" / "graph_query.py")
-        plan = subprocess.run([sys.executable, "-S", script, "read", "my scope"],
-                              capture_output=True, text=True)
+        script = ROOT / "queryu.py"
+        plan = run_cli(script, "graph-query", "read", "my scope", python_options=("-S",), cwd=ROOT)
         self.assertEqual(plan.returncode, 0, plan.stderr)
         self.assertEqual(json.loads(plan.stdout)["params"]["scope"], "my scope")
-        invalid = subprocess.run([sys.executable, "-S", script, "write", "s"],
-                                 capture_output=True, text=True)
+        invalid = run_cli(script, "graph-query", "write", "s", python_options=("-S",), cwd=ROOT)
         self.assertEqual(invalid.returncode, 2)
         raw = '[{"subject":"<urn:s>","predicate":"<urn:p>","object":"<urn:o>"}]'
-        write = subprocess.run([sys.executable, "-S", script,
-                                "write", "s", "--rows", "-"],
-                               input=raw, capture_output=True, text=True)
+        write = run_cli(script, "graph-query", "write", "s", "--rows", "-",
+                        python_options=("-S",), cwd=ROOT, stdin=raw)
         self.assertEqual(write.returncode, 0, write.stderr)
         self.assertEqual(len(json.loads(write.stdout)["params"]["rows"]), 1)
 

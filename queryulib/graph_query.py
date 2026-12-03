@@ -109,7 +109,3 @@ def main(argv=None):
         parser.error(str(exc))
     print(json.dumps({"language": "opencypher", "command": statement, "params": params}, ensure_ascii=False))
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

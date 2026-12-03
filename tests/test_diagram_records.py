@@ -53,3 +53,17 @@ class DiagramRecordsTests(unittest.TestCase):
             self.assertEqual(len(limited["nodes"]), 2)
             with self.assertRaises(ValueError):
                 queue_history_diagram_data(status, list(reversed(history)))
+
+
+    def test_fact_identity_survives_reordering(self):
+        def snapshot(keys):
+            result = acquire_required(lambda _: keys, lambda _: {"state": "observed", "value": 1, "source": "fixture"},
+                                      max_requests=len(keys))
+            return acquisition_diagram_data(result)
+
+        before, after = snapshot(["一", "二", "三"]), snapshot(["三", "二", "一"])
+        ids = {node["label"]: node["id"] for node in before["nodes"]}
+        self.assertEqual(ids, {node["label"]: node["id"] for node in after["nodes"]})
+        order = [(edge["source"], edge["target"]) for edge in after["edges"]
+                 if edge["label"] == "取得順"]
+        self.assertEqual(order, [("scope", ids["三"]), (ids["三"], ids["二"]), (ids["二"], ids["一"])])

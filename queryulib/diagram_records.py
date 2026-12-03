@@ -6,6 +6,8 @@ payloads, result bodies, workers and lease tokens are intentionally omitted;
 callers must also ensure task IDs / fact keys are safe for display.
 """
 
+from hashlib import sha256
+
 
 def acquisition_diagram_data(report):
     """Project actual acquire_required() output, without replaying selection."""
@@ -24,10 +26,11 @@ def acquisition_diagram_data(report):
     nodes = [{"id": "scope", "label": "取得範囲"}]
     edges, rows = [], [["scope"]]
     previous = "scope"
-    for i, key in enumerate(keys, 1):
+    for key in keys:
         if not isinstance(key, str) or not key.strip():
             raise ValueError("invalid fact key")
-        identity = f"fact-{i}"
+        # The same fact keeps its identity when observation order changes.
+        identity = "fact-" + sha256(key.encode("utf-8")).hexdigest()
         record = observations.get(key)
         state = "unattempted" if record is None else record["state"]
         tones = {"observed": "success", "unavailable": "warning", "unattempted": "neutral"}

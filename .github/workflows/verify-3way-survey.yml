@@ -50,15 +50,16 @@ jobs:
           persist-credentials: false
       # Regression tests/JUnit remain in the existing Python test workflow.
       - name: Run paired held-out CPU benchmark
+        run: python -S pythlib/littlebit_jev_3way_survey.py --trials 40 --train-trials 4 --large-raster
+      - name: Render and verify shared comparison grids
         env:
           PYTHONPATH: ${{ github.workspace }}/.test-deps/ascii_artist
-        run: python -S pythlib/littlebit_jev_3way_survey.py --trials 40 --train-trials 4 --large-raster --svg
-      - name: Verify shared grid output preserves all classifications
         run: |
           python -S - <<'PY'
           import json
           from pathlib import Path
           import xml.etree.ElementTree as ET
+          from ascii_artist import grid_svg
           folder = Path("build/three-way-survey")
           paths = sorted(folder.glob("*.grid.json"))
           assert paths, "missing comparison grids"
@@ -66,7 +67,9 @@ jobs:
               data = json.loads(path.read_text())
               matrix = data["matrix"]
               colors = {str(p["value"]): p["color"] for p in data["items"]}
-              root = ET.parse(folder / path.name.replace(".grid.json", ".svg")).getroot()
+              output = folder / path.name.replace(".grid.json", ".svg")
+              output.write_text(grid_svg(data, pixel_width=512, pixel_height=512), encoding="utf-8")
+              root = ET.parse(output).getroot()
               rects = list(root.iter("{http://www.w3.org/2000/svg}rect"))
               assert len(rects) == sum(map(len, matrix))
               for rect, (y, x, v) in zip(rects, ((y, x, v) for y, row in enumerate(matrix)

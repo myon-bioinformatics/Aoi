@@ -1,7 +1,7 @@
 """Scalar condition evaluation for observation-driven decisions."""
 import itertools
 import unittest
-from pythdragoras import compare_condition, DataError, PropositionError
+from pythlib.conditions import COMPARISON_OPS, ConditionError, compare_condition
 
 
 def condition(op, value, col="elapsed"):
@@ -40,7 +40,7 @@ class FactComparisons(unittest.TestCase):
                             ({}, condition("eval", 1)),
                             ({}, condition("==", 1, "")),
                             ([], condition("==", 1))):
-            with self.subTest(facts=facts, rule=rule), self.assertRaises(PropositionError):
+            with self.subTest(facts=facts, rule=rule), self.assertRaises(ConditionError):
                 compare_condition(facts, rule)
 
     def test_polars_comparison_table_matches_scalar_core(self):
@@ -49,7 +49,8 @@ class FactComparisons(unittest.TestCase):
             import polars as pl
         except ImportError:
             self.skipTest("Polars parity runs in the analysis environment")
-        from pythlib.propositions import _cond
+        from pythlib.propositions import OPS, _cond
+        self.assertEqual(COMPARISON_OPS, OPS)
         rows = [None, -1, 0, 1, 2]
         frame = pl.DataFrame({"elapsed": rows})
         for op, threshold in itertools.product(("<", "<=", ">", ">=", "==", "!="), (0, 1)):

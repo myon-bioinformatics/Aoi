@@ -218,6 +218,34 @@ class SpineLayoutTests(unittest.TestCase):
                     self.assertTrue(all(len(set(p)) > 3 for p in routes))
                     self.assertEqual(spec["data"][1]["ids"], nodes)
 
+    def test_many_to_many_role_aliases_keep_observed_memberships(self):
+        # A compact three-lane consumer fixture, not a claim about live
+        # Portfolio observations. The same repo has separate display roles.
+        nodes = ["source:r", "source:s", "topic:x", "topic:y",
+                 "target:r", "target:t"]
+        positions = dict(zip(nodes, [(-1., .75), (-1., .25), (0., .75),
+                                     (0., .25), (1., .75), (1., .25)]))
+        names = {node: node.split(":")[1] for node in nodes}
+        edges = [("source:r", "topic:x"), ("source:r", "topic:x"),
+                 ("source:r", "topic:y"), ("source:s", "topic:y"),
+                 ("target:r", "topic:x"), ("target:t", "topic:x"),
+                 ("target:t", "topic:y")]
+        spec = graph_figure(nodes, iter(edges), positions=positions,
+                            node_labels=names)
+        lines, marks = spec["data"]
+        routes = self.paths(lines, 2)
+        self.assertEqual(lines["meta"]["edges"], [list(edge) for edge in edges])
+        self.assertEqual(marks["ids"], nodes)
+        self.assertEqual(marks["text"][0], marks["text"][4])
+        self.assertEqual(list(zip(marks["x"], marks["y"])),
+                         list(positions.values()))
+        self.assertEqual([(p[0], p[-1]) for p in routes],
+                         [(positions[a], positions[b]) for a, b in edges])
+        self.assertNotEqual(routes[0], routes[1])
+        self.assertTrue(all(a.startswith(("source:", "target:"))
+                            and b.startswith("topic:") for a, b in edges))
+        self.assertEqual(len(routes), len(edges))
+
     def test_empty_or_invalid_axes_are_rejected(self):
         for spine in ([], ["missing"], ["root1", "root1"]):
             with self.subTest(spine=spine), self.assertRaises(ValueError):

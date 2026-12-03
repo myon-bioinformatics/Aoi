@@ -13,10 +13,26 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-env:
-  UV_PYTHON_PREFERENCE: only-managed  # "3.x" = the newest managed Python, never the runner's own
 
 jobs:
+  python-result-parity:
+    name: Python result parity
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare Python 3.15 and 3.12 results
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
+        with:
+          candidate-versions: "3.12"
+          case: >-
+            {"script":"pythdragoras.py","args":["metrics","--tp","80","--fp","10","--fn","20","--tn","90"]}
+
   changes:
     permissions:
       contents: read
@@ -30,6 +46,7 @@ jobs:
     name: pytest (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     env:
+      UV_PYTHON_PREFERENCE: only-managed
       # Reviewed source candidates are recorded in Aoi; PR and main use the same strict gate.
       HOLDOUT_SOURCE_PROVENANCE: strict
     timeout-minutes: 10
@@ -155,6 +172,8 @@ jobs:
   # Parent main is resolved at runtime. Reusable workflow pins stay on the rollout commit.
   # Verify mode checks recorded digests. Skip rows are reported by the driver and do not fail the job.
   vendor-dispatch:
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
     name: Vendor dispatch
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -256,7 +275,7 @@ jobs:
           python .parent-driver/pilot/vendor_dispatch.py --manifest vendor.lock.json
 
   failure-identity:
-    needs: [changes, test, vendor-dispatch, actionlint]
+    needs: [changes, test, vendor-dispatch, actionlint, python-result-parity]
     if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read

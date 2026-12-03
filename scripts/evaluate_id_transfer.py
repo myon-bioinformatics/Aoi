@@ -409,6 +409,32 @@ def evaluate(aoi_root: Path, onto_root: Path, *, results: Path, repeats: int = 3
     }
 
 
+def write_transport_inputs(report: dict, directory: Path) -> None:
+    """Export all evaluated candidate results in three ordered batches.
+
+    These are consecutive result messages in fixture order, not historical
+    revisions or independent quality tests. No reranking, compression or
+    tokenizer implementation belongs in this producer.
+    """
+    if report.get("schema") != "queryu-id-transfer-evidence/1":
+        raise ValueError("unexpected retrieval evidence schema")
+    candidate = report["gate"]["candidate"]
+    rows = report["onto"][candidate]["cases"]
+    if len(rows) != 35 or report["input"]["questions"] != len(rows):
+        raise ValueError("expected all 35 frozen retrieval cases")
+    directory.mkdir(parents=True, exist_ok=False)
+    for number, (start, end) in enumerate(((0, 12), (12, 24), (24, 35)), 1):
+        message = {
+            "schema": "queryu-retrieval-result-batch/1",
+            "candidate": candidate,
+            "input": report["input"],
+            "first_case": start + 1,
+            "cases": rows[start:end],
+        }
+        body = json.dumps(message, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        (directory / f"batch-{number}.json").write_bytes(body.encode("utf-8"))
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--aoi-root", type=Path, default=ROOT / ".test-deps/aoi-retention")
@@ -418,6 +444,8 @@ def main(argv=None) -> int:
     parser.add_argument("--require-pins", action="store_true")
     parser.add_argument("--assert-gate", action="store_true")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--transport-inputs", type=Path,
+                        help="export the already measured result batches for TalkCompress")
     args = parser.parse_args(argv)
     if args.require_pins:
         verify_pins(args.aoi_root, args.onto_root)
@@ -430,6 +458,8 @@ def main(argv=None) -> int:
         print(body)
     if args.assert_gate and not report["gate"]["pass"]:
         return 1
+    if args.transport_inputs is not None:
+        write_transport_inputs(report, args.transport_inputs)
     return 0
 
 

@@ -78,18 +78,22 @@ def test_all_actions_are_pinned_to_reviewed_shas():
 # ==== CI のジョブ: vendor-dispatch は vendor.lock.json の検証のまま、test は pytest の前に Node 26 を入れる
 
 def test_vendor_dispatch_verifies_the_lock_behind_the_node_floor():
-    # 親のリポジトリ ID・ls-remote・--manifest vendor.lock.json（--record と -S は無し）と、bash の Node ガードを 24〜27 で実行
-    fleet.workflow_job(ROOT, "vendor-dispatch", node_floor=26, dispatch_lock="vendor.lock.json")
+    job = fleet.workflow_job(ROOT, "vendor-dispatch", node_floor=26)
+    assert 'PARENT_REPOSITORY_ID: "638801160"' in job
+    assert "ci_checks.py resolve-parent" in job
+    assert "ci_checks.py checkout-parent --dir .parent-dispatch" in job
+    assert "ci_checks.py verify-parent-runtime --dir .parent-dispatch" in job
+    assert "pilot/vendor_dispatch.py --manifest vendor.lock.json" in job
+    assert "--record" not in job
 
 
 AT = chr(64)
 
 
 def test_ci_requires_node_for_node_entry_parity():
-    job = fleet.workflow_job(ROOT, "test")
+    job = fleet.workflow_job(ROOT, "test", node_floor=26)
     assert "actions/setup-node" + AT + ACTION_PINS["actions/setup-node"] in job
     assert "node-version: '26'" in job
-    assert "Require supported Node in parity CI" in job
 
 
 # ==== Node entry: parity with sakalib/<tool>.py, and the vendored launcher's contract

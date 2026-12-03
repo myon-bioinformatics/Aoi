@@ -22,6 +22,8 @@ KNOWN_EXCEPTIONS = {
     # 兄弟の import 経路は AOI_ROOT の Aoi の aoi.py（environment()）に聞く
     ("conftest.py", "import:aoi"),
     ("tests/test_sakanalytics.py", "path:scripts"),
+    # このリポジトリの scripts/ci_checks.py。Aoi の scripts/ ではない
+    ("tests/test_proposition_seed_audit.py", "path:scripts"),
     # このリポジトリの scripts/ のベンチマーク（-O ガードが親の fleet_check.run_main に渡す場所）。Aoi の scripts/ ではない
     ("tests/test_fleet.py", "path:scripts/benchmark_neighbor_retention.py"),
     ("sakalib/proposition_seed_audit.py", "import:propositions"),

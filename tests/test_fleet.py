@@ -152,10 +152,20 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         assert fleet.check_no_vendor_package_imports(ROOT) == []
 
 
+def test_parity_has_only_the_automatic_ci_entry():
+    assert not (ROOT / ".github/workflows/python-result-parity.yml").exists()
+    parity = fleet.workflow_job(ROOT, "python-result-parity")
+    assert "github.event_name == 'pull_request' || github.event_name == 'push'" in parity
+    assert parity.count('candidate-versions: "3.12"') == 2
+    assert parity.count("compare-python-results@main") == 2
+    assert "Compare emoji lookup against Python 3.15" in parity
+    assert "Compare offline cache snapshots against Python 3.15" in parity
+
+
 def test_shared_failure_handoff_declarations():
     # Repository-specific expectations using the existing shared job reader.
     job = fleet.workflow_job(ROOT, "failure-identity")
-    assert "    needs: [changes, resolve-vendor, test]" in job
+    assert "    needs: [changes, resolve-vendor, test, python-result-parity]" in job
     assert "    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}" in job
     assert "      producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
     assert "      contents: read" in job

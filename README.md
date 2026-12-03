@@ -483,3 +483,27 @@ canonical copyable `queryu.py`. Emoji package/name lookup is opt-in and stays in
 still use the same QueRyu cache API. No new runtime dependency, duplicate cache
 or compatibility alias is added. Changing a public boundary requires caller/CI
 verification, not line-count thresholds.
+
+## 取得とキュー履歴の構造図
+
+`queryulib.diagram_records.acquisition_diagram_data(report)` は
+`acquire_required()` が返す観測結果・試行順・未試行・停止理由を図にする。
+停止は検証成功を意味せず、取得順は依存・真偽を示さない。
+`queue_history_diagram_data(status, history)` は TaskQueue の既存
+`status()` / `history()` の観測を図にする（同時点のスナップショットや
+未観測の履歴は保証しない）。
+
+```python
+from queryulib.diagram_records import acquisition_diagram_data, queue_history_diagram_data
+from ascii_artist import make_figure, figure_markdown
+
+# report = acquire_required(...) で得た既存の記録
+source = figure_markdown(make_figure("diagram", **acquisition_diagram_data(report)))
+# queue は既存 TaskQueue、task_id は公開可能な ID
+history = queue_history_diagram_data(queue.status(task_id), queue.history(task_id))
+```
+
+描画は呼出側が固定SHAで用意する ascii_artist に委譲する。値・取得先・
+キューペイロード・結果・ワーカー・リーストークンは表示しない。
+キー・ID自体の公開可否は呼出側の責任。最大62事実キー・62観測履歴を
+超える場合は明示的に分割し、欠落や再試行を推測しない。

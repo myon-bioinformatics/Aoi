@@ -95,3 +95,50 @@ def matrix_approximation(matrix, *, rank, max_abs_error):
         raise ValueError("matrix approximation error is nonfinite")
     return {"factors": record, "requested_rank": rank, "max_abs_error": error,
             "error_budget": budget, "accepted": error <= budget}
+
+def identity_matrix(size):
+    """Exact square identity in the existing bounded matrix domain."""
+    _factor_shape([size, size])
+    return [[int(i == j) for j in range(size)] for i in range(size)]
+
+
+def unit_vector(size, index):
+    """One exact standard basis vector (zero-based index)."""
+    _factor_shape([1, size])
+    if type(index) is not int or not 0 <= index < size:
+        raise ValueError("unit vector index outside dimension")
+    return [int(i == index) for i in range(size)]
+
+
+def matrix_approximation_view(matrix, trial):
+    """Validate a stored trial against its source and return neutral numeric rows.
+
+    Display consumers may use the approximation even when over budget, but
+    must retain accepted=False. No automatic substitution or quantization.
+    """
+    if (type(trial) is not dict or set(trial) != {
+            "factors", "requested_rank", "max_abs_error", "error_budget", "accepted"}):
+        raise ValueError("invalid matrix approximation trial")
+    approx = restore_matrix_factors(trial["factors"])
+    m, n = trial["factors"]["shape"]
+    if (type(matrix) is not list or len(matrix) != m
+            or any(type(row) is not list or len(row) != n for row in matrix)):
+        raise ValueError("source and approximation shape mismatch")
+    source = [[_factor_number(v) for v in row] for row in matrix]
+    rank = trial["requested_rank"]
+    if (type(rank) is not int or not 1 <= rank <= min(m, n)
+            or len(trial["factors"]["s"]) > rank):
+        raise ValueError("invalid requested rank")
+    budget = _factor_number(trial["error_budget"])
+    recorded = _factor_number(trial["max_abs_error"])
+    error = max(abs(a-b) for row, restored in zip(source, approx)
+                for a, b in zip(row, restored))
+    if not math.isfinite(error) or budget < 0 or recorded < 0:
+        raise ValueError("invalid approximation error")
+    accepted = error <= budget
+    if error != recorded or type(trial["accepted"]) is not bool or trial["accepted"] != accepted:
+        raise ValueError("approximation metadata does not match source")
+    return {"shape": [m, n], "source": source, "approximation": approx,
+            "rank": len(trial["factors"]["s"]), "requested_rank": rank,
+            "max_abs_error": error, "error_budget": budget, "accepted": accepted}
+

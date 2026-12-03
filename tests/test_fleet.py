@@ -144,7 +144,9 @@ def test_vendor_dispatch_verifies_the_lock_without_record():
     assert SETUP_UV in job
     assert 'node-version: "26"' in job
     assert 'python-version: "3.15"' in job
-    assert "git ls-remote https://github.com/myon-bioinformatics/myon-bioinformatics refs/heads/main" in job
+    assert "python scripts/ci_checks.py resolve-parent" in job
+    assert "python scripts/ci_checks.py checkout-parent --dir .test-deps/parent" in job
+    assert "python scripts/ci_checks.py verify-parent-runtime --dir .test-deps/parent" in job
     assert 'PARENT_REPOSITORY_ID: "638801160"' in job
     assert "python -S" not in job
     assert "python .test-deps/parent/pilot/vendor_dispatch.py --manifest vendor.lock.json" in job
@@ -188,6 +190,8 @@ def test_shared_failure_handoff_declarations():
     assert "      producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
     assert "      contents: read" in job
     assert "      actions: read" in job
+    lint = fleet.workflow_job(ROOT, "actionlint")
+    assert "enforce-rfp: true" in lint
 
 def test_stdlib_substitution_reuses_primary_ci_without_duplicate_aoi_resolution():
     assert not (ROOT / ".github/workflows/stdlib-substitute.yml").exists()
@@ -202,13 +206,11 @@ def test_stdlib_substitution_reuses_primary_ci_without_duplicate_aoi_resolution(
     job = fleet.workflow_job(ROOT, "test")
     assert job.count("repository: myon-bioinformatics/Aoi") == 1
     assert job.count("uses: " + SETUP_UV) == 1
-    assert job.count("test \"$(git -C .test-deps/aoi rev-parse HEAD)\" = \"$AOI_SHA\"") == 1
     assert job.count("matrix.python == '3.15' && (needs.changes.outputs.run_all") == 5
-    assert "uv run --no-sync pytest -q tests/test_vendor_lock.py tests/test_stdlib_paths.py" in job
-    assert "uv sync --locked --no-install-package pysaiyanweboo --python 3.15" in job
+    assert "python -S scripts/ci_checks.py stdlib-real --aoi .test-deps/aoi --out reference.json" in job
     assert "uv sync --locked --no-install-package pysaiyanweboo --no-install-package numpy --python 3.15" in job
-    assert ".venv/bin/python -c 'import numpy' && exit 1" in job
-    assert ".venv/bin/python -c 'import polars'" in job
-    assert job.index(".venv/bin/python scripts/run_stdlib_paths.py --deps real reference.json") < job.index(".venv/bin/python scripts/run_stdlib_paths.py --deps min minimal.json") < job.index("cmp reference.json minimal.json")
+    assert "python -S scripts/ci_checks.py stdlib-verify-imports" in job
+    assert "python -S scripts/ci_checks.py stdlib-min --aoi .test-deps/aoi --out minimal.json --reference reference.json" in job
+    assert job.index("stdlib-real") < job.index("stdlib-min") < job.index("cmp reference.json minimal.json")
     assert job.index("cmp reference.json minimal.json") < job.index("Preserve JUnit report")
     assert "if: always()" in job[job.index("Preserve JUnit report"):]

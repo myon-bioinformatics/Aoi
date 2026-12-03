@@ -1333,13 +1333,17 @@ def _figure_color(color):
 
 
 def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
-                       y_title="", value_suffix="", value_prefix="", value_format=None):
-    """Compare explicit nonnegative parts on a shared axis without normalization.
+                       y_title="", value_suffix="", value_prefix="", value_format=None,
+                       barmode="stack"):
+    """Compare explicit parts on a shared axis without normalization.
 
     Each series has a name, values aligned with labels and an optional literal
-    color. Reuse bar_figure's numeric and category contract and existing Plotly
-    stack layout; no new SVG renderer or inference of totals/status.
+    color. Stack requires nonnegative values; relative stacks positive and
+    negative values separately from zero. Reuse bar_figure and the existing
+    Plotly/plotly_min renderers without inferring totals or status.
     """
+    if barmode not in ("stack", "relative"):
+        raise ValueError("stacked barmode must be stack or relative")
     labels = list(labels)
     if not 1 <= len(labels) <= 100:
         raise ValueError("stacked bar needs 1..100 categories")
@@ -1355,8 +1359,9 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
             raise ValueError("stacked series names must be unique nonempty strings")
         names.add(name)
         if (not isinstance(values, (list, tuple)) or any(
-                type(v) not in (int, float) or v < 0 for v in values)):
-            raise ValueError("stacked series needs nonnegative numeric values")
+                type(v) not in (int, float) or (barmode == "stack" and v < 0)
+                for v in values)):
+            raise ValueError("stacked series needs numeric values (nonnegative for stack)")
         color = _figure_color(item.get("color", SERIES_COLORS[i % len(SERIES_COLORS)]))
         spec = bar_figure(labels, values, title=title, name=escape(name),
                           x_title=x_title, y_title=y_title, orientation=orientation,
@@ -1373,12 +1378,17 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
         traces.append(trace)
     axis = "x" if orientation == "h" else "y"
     try:
-        if any(not math.isfinite(math.fsum(row)) for row in zip(*(t[axis] for t in traces))):
-            raise ValueError("stacked total must be finite")
+        for row in zip(*(t[axis] for t in traces)):
+            # Opposite signs never cancel when stacked from zero.
+            for values in ([v for v in row if v >= 0], [v for v in row if v < 0]):
+                if not math.isfinite(math.fsum(values)):
+                    raise ValueError("stacked total must be finite")
     except OverflowError as exc:
         raise ValueError("stacked total must be finite") from exc
     layout = spec["layout"]
-    layout.update(barmode="stack", showlegend=True)
+    layout.update(barmode=barmode, showlegend=True)
+    if barmode == "relative":
+        layout[axis + "axis"]["zeroline"] = True
     if orientation == "h":
         layout["yaxis"].update(categoryorder="array", categoryarray=labels,
                                autorange="reversed")
@@ -1469,7 +1479,51 @@ def needle_figure(value, lo, hi, *, title="", unit="", ticks=None,
     return spec
 
 
-def matrix_figure(x, y, z, *, title="", x_title="", y_title="") -> dict:
+def _matrix_color_range(color_range):
+    if type(color_range) not in (list, tuple) or len(color_range) != 2:
+        raise ValueError("color_range needs two finite bounds")
+    low, high = color_range
+    try:
+        valid = (all(type(v) in (int, float) and math.isfinite(v) for v in (low, high))
+                 and low < high and math.isfinite(high-low))
+    except OverflowError:
+        valid = False
+    if not valid:
+        raise ValueError("color_range requires an increasing finite interval")
+    return low, high
+
+
+def _matrix_color_value(value, low, high):
+    try:
+        valid = type(value) in (int, float) and math.isfinite(value) and low <= value <= high
+    except OverflowError:
+        valid = False
+    if not valid:
+        raise ValueError("matrix value outside shared color range")
+
+
+def matrix_colors(matrix, *, color_range):
+    """Explicit color rows for static grids, using the existing heat_color.
+
+    No normalization of the source matrix, domain inference or rounding.
+    The caller can share one declared range across source and approximation.
+    """
+    low, high = _matrix_color_range(color_range)
+    if (type(matrix) is not list or not 1 <= len(matrix) <= 64
+            or type(matrix[0]) is not list or not 1 <= len(matrix[0]) <= 64):
+        raise ValueError("matrix colors require 1..64 rows and columns")
+    width = len(matrix[0])
+    result = []
+    for row in matrix:
+        if type(row) is not list or len(row) != width:
+            raise ValueError("matrix colors require rectangular rows")
+        for value in row:
+            _matrix_color_value(value, low, high)
+        result.append([heat_color(value, low, high) for value in row])
+    return result
+
+
+def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None) -> dict:
     """🟦 分野を問わない行列の図（ヒートマップ）。ラベルの順と欠けを残し、呼び出し側のデータは写す。旧 Aoi の plot_specs。"""
     x, y, z = list(x), list(y), [list(row) for row in z]
     if len(z) != len(y) or any(len(row) != len(x) for row in z):
@@ -1480,6 +1534,16 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="") -> dict:
                        "xaxis": {"type": "category", "title": {"text": x_title}},
                        "yaxis": {"type": "category", "categoryorder": "array",
                                  "categoryarray": deepcopy(y), "title": {"text": y_title}}}}
+    if color_range is not None:
+        low, high = _matrix_color_range(color_range)
+        for row in z:
+            for value in row:
+                if value is not None:
+                    _matrix_color_value(value, low, high)
+        # Existing Plotly / plotly_min handle the color axis. Use the same
+        # five stops as heat_color; exact raster colors may round differently.
+        spec["data"][0].update(zmin=low, zmax=high, zauto=False,
+                               colorscale=[[i/(len(PALETTE)-1), c] for i,c in enumerate(PALETTE)])
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -2030,10 +2094,12 @@ def xyz_figure(text, columns=("x", "y", "z"), *, delimiter=",", label=None):
     return {"data": [trace], "layout": {"scene": {**scene, "aspectmode": "data"}, "height": 570}}
 
 
-def structure_figure(graph):
-    """Display measured XYZ coordinates and the contact candidates supplied by SSIS."""
+def structure_figure(graph, *, group_by="element", backbone_paths=None):
+    """Display measured XYZ and supplied contact/guide paths; never infer bonds."""
     if graph.get("schema") != "structure-graph/1" or graph.get("unit") != "angstrom":
         raise ValueError("expected structure-graph/1 in angstrom")
+    if group_by not in ("element", "chain"):
+        raise ValueError("group_by must be element or chain")
     atom_nodes = [n for n in graph["nodes"] if n["type"] == "Atom"]
     atoms = {n["id"]: n for n in atom_nodes}
     if len(atoms) != len(atom_nodes):
@@ -2053,17 +2119,74 @@ def structure_figure(graph):
         traces.append(dict(type="scatter3d", mode="lines", name="接触候補", **lines,
                            line=dict(color="#7794a0", width=3), text=hover, hovertemplate="%{text}<extra></extra>"))
     colors = {"C": "#626d7c", "N": "#3c66ae", "O": "#c84d52", "P": "#a0539f", "S": "#b98b16"}
-    for element in sorted({a["element"] for a in atoms.values()}):
-        group = [a for a in atoms.values() if a["element"] == element]
-        labels = [escape(" ".join(str(a[k]) for k in ("chain", "residue", "residue_id", "name", "altloc")).strip())
-                  for a in group]
-        traces.append(dict(type="scatter3d", mode="markers", name=escape(element), text=labels,
-                           marker=dict(size=4, color=colors.get(element, "#408878")),
-                           hovertemplate="%{text}<br>(%{x}, %{y}, %{z}) Å<extra></extra>",
-                           **{axis: [a[axis] for a in group] for axis in "xyz"}))
+    palette = ("#365eaa", "#8a4eaa", "#438366", "#ca7840", "#d03483",
+               "#0998b2", "#81732a", "#825744", "#667a8e", "#a6444c")
+    chain_colors = {chain: palette[i % len(palette)] for i, chain in
+                    enumerate(sorted({a["chain"] for a in atom_nodes}))}
+
+    def label(atom):
+        return escape(" ".join(str(atom[k]) for k in
+                               ("chain", "residue", "residue_id", "name", "altloc")).strip())
+
+    if backbone_paths is not None:
+        if not isinstance(backbone_paths, (list, tuple)):
+            raise ValueError("backbone_paths must be an ordered path list")
+        groups = {}
+        used = set()
+        for path in backbone_paths:
+            if (not isinstance(path, dict) or set(path) != {"chain", "kind", "atom_ids"}
+                    or not isinstance(path["chain"], str)
+                    or path["kind"] not in ("protein", "dna", "rna")
+                    or not isinstance(path["atom_ids"], (list, tuple)) or not path["atom_ids"]):
+                raise ValueError("invalid backbone path")
+            chain, kind = path["chain"], path["kind"]
+            ids = path["atom_ids"]
+            if any(not isinstance(i, str) or i not in atoms for i in ids):
+                raise ValueError("unknown backbone atom ID")
+            marker = "CA" if kind == "protein" else "C4'"
+            for i in ids:
+                if i in used or atoms[i]["chain"] != chain or atoms[i]["name"] != marker:
+                    raise ValueError("invalid or repeated backbone atom")
+                used.add(i)
+            groups.setdefault((chain, kind), []).append(ids)
+        for (chain, kind), paths in groups.items():
+            coords = {axis: [] for axis in "xyz"}
+            hover, identities = [], []
+            for ids in paths:
+                for i in ids:
+                    for axis in "xyz":
+                        coords[axis].append(atoms[i][axis])
+                    hover.append(label(atoms[i]))
+                    identities.append(i)
+                for axis in "xyz":
+                    coords[axis].append(None)
+                hover.append("")
+                identities.append(None)
+            traces.append(dict(type="scatter3d", mode="lines+markers",
+                               name=escape(f"{chain or '_'} · {kind} guide"),
+                               legendgroup=escape(chain), text=hover, customdata=identities,
+                               meta={"chain": chain, "kind": kind, "atom_paths": [list(p) for p in paths]},
+                               hovertemplate="%{text}<br>(%{x}, %{y}, %{z}) Å<extra></extra>",
+                               line=dict(color=chain_colors[chain], width=6),
+                               marker=dict(color=chain_colors[chain], size=2), **coords))
+    for key in sorted({a[group_by] for a in atom_nodes}):
+        group = [a for a in atom_nodes if a[group_by] == key]
+        trace = dict(type="scatter3d", mode="markers",
+                     name=escape(key if group_by == "element" else f"{key or '_'} · atoms"),
+                     text=[label(a) for a in group], ids=[a["id"] for a in group],
+                     marker=dict(size=4, color=(colors.get(key, "#408878") if group_by == "element"
+                                                else chain_colors[key])),
+                     hovertemplate="%{text}<br>(%{x}, %{y}, %{z}) Å<extra></extra>",
+                     **{axis: [a[axis] for a in group] for axis in "xyz"})
+        if group_by == "chain":
+            trace.update(legendgroup=escape(key), meta={"chain": key})
+        traces.append(trace)
     scene = {axis + "axis": {"title": {"text": axis.upper() + " (Å)"}} for axis in "xyz"}
     title = f"モデル {escape(str(graph['model']))} · {len(atoms)} 原子 · 接触候補 {len(contacts)}/{graph['contact_count']}"
-    return {"data": traces, "layout": {"title": {"text": title}, "scene": {**scene, "aspectmode": "data"}, "height": 570}}
+    layout = {"title": {"text": title}, "scene": {**scene, "aspectmode": "data"}, "height": 570}
+    if group_by == "chain":
+        layout["legend"] = {"groupclick": "toggleitem"}
+    return {"data": traces, "layout": layout}
 
 
 def graph_spine_positions(nodes, edges, spine, *, dims=2):
@@ -2124,6 +2247,41 @@ def graph_spine_positions(nodes, edges, spine, *, dims=2):
     for i, node in enumerate(sorted(adjacent.keys() - placed.keys())):
         points[node] = (2., cursor - i) if dims == 2 else (2., cursor - i, 0.)
     return {n: points[n] for n in nodes}
+
+
+def graph_lane_positions(lanes, *, x_coordinates=None):
+    """Place ordered groups in separate columns, without inferring any edges.
+
+    Each lane is an ordered sequence of unique node IDs (empty lanes retain
+    their x coordinate). Default columns are numbered from zero; explicit
+    finite distinct x coordinates support centered or unequal spacing. Each
+    lane is independently centered in the unit y interval, top to bottom.
+    Returned positions are ordinary graph_figure input, not source geometry.
+    """
+    if not isinstance(lanes, (list, tuple)) or not lanes:
+        raise ValueError("one or more ordered lanes required")
+    if x_coordinates is None:
+        x_coordinates = range(len(lanes))
+    xs = list(x_coordinates)
+    if (len(xs) != len(lanes) or any(type(x) not in (int, float) for x in xs)):
+        raise ValueError("one finite x coordinate per lane")
+    try:
+        xs = [float(x) for x in xs]
+    except OverflowError as exc:
+        raise ValueError("lane coordinate must be finite") from exc
+    if not all(math.isfinite(x) for x in xs) or len(set(xs)) != len(xs):
+        raise ValueError("lane coordinates must be finite and distinct")
+    positions = {}
+    for x, lane in zip(xs, lanes):
+        if not isinstance(lane, (list, tuple)):
+            raise ValueError("each lane must be an ordered sequence")
+        for i, node in enumerate(lane):
+            if not isinstance(node, str) or not node or node in positions:
+                raise ValueError("lane node IDs must be nonempty and globally unique")
+            positions[node] = (x, 1. - (i + .5) / len(lane))
+    if not positions:
+        raise ValueError("at least one lane node required")
+    return positions
 
 
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
@@ -2298,6 +2456,48 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     return spec
 
 
+
+def grid_height_figure(matrix, *, title="", connect=False):
+    """Project row-major values as (column, row, value) in the existing 3D graph.
+
+    No image, inferred voxel occupancy, interpolation, or approximate rounding.
+    Optional edges are only the explicit rectangular grid's adjacency.
+    """
+    if type(connect) is not bool:
+        raise ValueError("connect must be boolean")
+    if (type(matrix) is not list or not 1 <= len(matrix) <= 64
+            or type(matrix[0]) is not list or not 1 <= len(matrix[0]) <= 64):
+        raise ValueError("grid needs 1..64 rows and columns")
+    h, w = len(matrix), len(matrix[0])
+    nodes, edges, values, positions = [], [], [], {}
+    for y, row in enumerate(matrix):
+        if type(row) is not list or len(row) != w:
+            raise ValueError("grid must be rectangular")
+        for x, value in enumerate(row):
+            if (type(value) not in (int, float)
+                    or type(value) is int and abs(value) > 2**53 - 1
+                    or not math.isfinite(value)):
+                raise ValueError("grid needs finite portable numeric values")
+            node = f"{y}:{x}"
+            nodes.append(node)
+            values.append(value)
+            positions[node] = (x, y, value)
+            if connect:
+                if x:
+                    edges.append((f"{y}:{x-1}", node))
+                if y:
+                    edges.append((f"{y-1}:{x}", node))
+    if not math.isfinite(max(values) - min(values)):
+        raise ValueError("grid value range exceeds finite display scale")
+    spec = graph_figure(nodes, edges, values, dims=3, title=title,
+                        positions=positions, labels="none")
+    scene = spec["layout"]["scene"]
+    scene.update(xaxis={"title": {"text": "Column"}},
+                 yaxis={"title": {"text": "Row"}, "autorange": "reversed"},
+                 zaxis={"title": {"text": "Value"}})
+    return spec
+
+
 _FIGURE_FENCE_MAX = 256 * 1024
 
 
@@ -2305,7 +2505,7 @@ def figure_fence_spec(source: str) -> dict:
     """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
 
     The caller registers this adapter explicitly with Markdown. It accepts only
-    bar, stacked-bar, series, needle, matrix and graph constructor arguments; the normal constructors
+    bar, stacked-bar, series, needle, matrix, graph and grid-height constructor arguments; the normal constructors
     still own their geometry and numeric/shape checks. No files, network, code
     evaluation, or arbitrary method names are accepted from the document.
     """
@@ -2334,7 +2534,8 @@ def figure_fence_spec(source: str) -> dict:
         raise ValueError("invalid figure JSON") from exc
     builders = {"bar": bar_figure, "stacked-bar": stacked_bar_figure,
                 "series": series_figure, "needle": needle_figure,
-                "matrix": matrix_figure, "graph": graph_figure}
+                "matrix": matrix_figure, "graph": graph_figure,
+                "grid-height": grid_height_figure}
     if (not isinstance(record, dict) or set(record) != {"kind", "args"}
             or not isinstance(record["kind"], str) or record["kind"] not in builders
             or not isinstance(record["args"], dict)):

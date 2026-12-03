@@ -1,6 +1,6 @@
 """Axis/branch geometry without changing graph topology or source semantics."""
 import unittest
-from dragowing import graph_figure, graph_spine_positions, figure_svg
+from dragowing import graph_figure, graph_spine_positions, graph_lane_positions, figure_svg
 
 
 class SpineLayoutTests(unittest.TestCase):
@@ -10,6 +10,33 @@ class SpineLayoutTests(unittest.TestCase):
                       ("right", "root1"), ("leaf", "right"), ("root2", "cross"),
                       ("root1", "cross")]
         self.spine = ["root1", "root2"]
+
+    def test_explicit_lane_coordinates_are_reusable_without_edges(self):
+        import json
+        lanes = [["source:a", "source:b"], [], ["topic:a"], ["target:a"]]
+        positions = graph_lane_positions(lanes, x_coordinates=[-1, 0, 1, 3])
+        self.assertEqual(positions, {"source:a": (-1., .75), "source:b": (-1., .25),
+                                    "topic:a": (1., .5), "target:a": (3., .5)})
+        self.assertEqual(graph_lane_positions([["a"], [], ["b"]]),
+                         {"a": (0., .5), "b": (2., .5)})
+        edges = [("source:a", "topic:a"), ("target:a", "topic:a"),
+                 ("source:a", "topic:a")]
+        spec = graph_figure(list(positions), edges, positions=positions,
+                            edge_colors=["#abcdef", "#abcdef", "#112233"])
+        self.assertEqual(json.loads(json.dumps(spec, allow_nan=False)), spec)
+        marks = next(t for t in spec["data"] if t.get("ids"))
+        self.assertEqual(marks["ids"], list(positions))
+        self.assertEqual(list(zip(marks["x"], marks["y"])), list(positions.values()))
+        indexed = {i: tuple(e) for t in spec["data"] if t.get("mode") == "lines"
+                   for i, e in zip(t["meta"]["edge_indices"], t["meta"]["edges"])}
+        self.assertEqual([indexed[i] for i in range(len(edges))], edges)
+        self.assertTrue(figure_svg(spec).startswith(b"<svg"))
+        for lanes, xs in (([], None), ([[]], None), ([["a"], ["a"]], None),
+                          ([["a"], ["b"]], [0, 0]), ([["a"]], [float("inf")]),
+                          ([["a"]], [True]), ([["a"]], []), (["a"], None),
+                          ([[1]], None), ([[""]], None)):
+            with self.subTest(lanes=lanes, xs=xs), self.assertRaises(ValueError):
+                graph_lane_positions(lanes, x_coordinates=xs)
 
     def test_deterministic_geometry(self):
         for dims in (2, 3):

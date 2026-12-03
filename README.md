@@ -127,6 +127,44 @@ svg = figure_svg(spec)
 詳細な説明はホストが組み合わせる。SVGの積み上げは既存plotly_minを使う。
 図中の重複ラベルを避け、書式化した値はPlotlyのホバーに残す。
 
+`barmode="relative"` を明示すると、正と負の値をそれぞれゼロから別々に
+積み上げる（縦・横の両方）。値の符号を反転・相殺・正規化せず、ゼロは
+ゼロのまま。既存の Plotly と plotly_min、および `stacked-bar` フェンスを
+そのまま利用できる。正負を別々に合計して有限性を確認する。
+
+```python
+from dragowing import figure_markdown
+
+# 説明用の架空データ。増加・減少の実数値は呼び出し側から渡す。
+print(figure_markdown("stacked-bar", labels=["11/27", "11/28", "11/29"],
+    series=[
+        {"name": "増加", "values": [9, 31, 72], "color": "#198fe0"},
+        {"name": "減少", "values": [-8, -32, -52], "color": "#fa1935"},
+    ], title="増減の推移", orientation="v", barmode="relative"))
+```
+
+既存の部品を配置済みの利用側では、ascii_artist の数値行列を正本として
+同じ符号付き数値を DRAgoWing に渡し、PySaiyanWeBoo で表示することもできる。
+次は ascii_artist #143（`7e8d434a719839a12ed61ccfe837d012eb9a20ba`）の
+行列契約を使う例であり、DRAgoWing 自身の依存は増やさない。
+
+```python
+from ascii_artist import make_figure
+from dragowing import stacked_bar_figure
+from pysaiyanweboo import plotly_figure, remote_scripts, render_document
+
+rows = make_figure("grid", matrix=[[9, 31, 72], [-8, -32, -52]])["data"]["matrix"]
+spec = stacked_bar_figure(["11/27", "11/28", "11/29"], [
+    {"name": "増加", "values": rows[0], "color": "#198fe0"},
+    {"name": "減少", "values": rows[1], "color": "#fa1935"},
+], title="増減の推移", orientation="v", barmode="relative")
+print(render_document(trusted_html=plotly_figure(spec),
+                      remote_scripts=remote_scripts("plotly.js")))
+```
+
+行・系列名の対応は呼び出し側が明示し、色は表示情報として扱う。
+静止画像が必要な場合は同じ spec を `figure_svg(spec)` へ渡せばよい。
+
 ```python
 from dragowing import figure_markdown, graph_figure
 
@@ -356,6 +394,30 @@ html = markdown_to_html(source, fence_renderers={"dragowing-figure": figure_fenc
 Markdownは描画関数を明示登録するだけで、DRAgoWingを自動importしません。
 このフェンスは生のPlotly JSONや任意の関数を実行する入口ではありません。
 
+
+
+### Numeric grids as 3D heights
+
+`grid_height_figure(matrix, title="", connect=False)` consumes a row-major
+matrix directly, including zero and negative values. Every cell is a point
+(column, row, value); optional `connect=True` adds only orthogonal grid edges.
+This uses the existing `graph_figure` / Plotly 3D path. It is not a voxel
+solid, raster reconstruction or numerical approximation.
+
+The same rows from ascii_artist's grid figure can go to the existing 2D
+`matrix_figure` or to this 3D projection. PythDRagoras owns optional
+approximation and error acceptance; no sibling imports or duplicate solvers.
+
+~~~python
+from dragowing import grid_height_figure, figure_markdown
+rows = [[0, 1, 2], [3, 0, 1]]
+spec = grid_height_figure(rows, connect=True)
+source = figure_markdown("grid-height", matrix=rows, connect=True)
+~~~
+
+The fence can be decoded to a figure spec by the existing 3D host path; the
+static HTML fence renderer continues to reject 3D instead of rasterizing it.
+
 ## Responsibility-first placement
 
 `dragowing.py` owns generic renderable figure/HTML output and remains the
@@ -388,3 +450,38 @@ spec = graph_figure(nodes, edges, node_labels=names, edge_labels=relations, dire
 Portfolioの [N対N概念地図（#349）](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/349) のように提供側・概念・利用側の表示IDと座標を指定する場合も、全ての描画対象の辺を一度に渡せば同じ描画機構を使えます。表示用の別名を元のIDへ置き換えたり、同一概念を共有する提供元と利用先を直接結んだりしません。現行地図は役割ごとの色と観測のstatement IDを持つ個別の `series_figure` を使うため、描画機構の切り替えにはそのメタデータを保持したアダプタの更新と固定SHAの更新が必要です。
 ONTOの実装を固定SHA/BlobでCIに用意して、実際の切り出しと循環検査後のグラフをSVGで検証します。
 DRAgoWingはONTOを実行時にimportせず、意味・推論・問い合わせは元の担当に残します。
+
+### DNA・タンパク質の実測主鎖ガイド（3D）
+
+`structure_figure(graph, group_by="chain", backbone_paths=paths)` は、既存の
+SSIS structure-graph/1 と SSIS が選んだ順序付き原子 ID のガイドを表示します。
+全ての点は元の Å 座標で、チェーンごとに色と凡例を分けます。
+不連続区間は Plotly の null 区切りのまま保持し、結合・二次構造・塩基対を推論しません。
+`group_by="element"` は従来の元素別表示です。3D は既存の Plotly HTML を使用し、
+plotly_min の静的2D SVGに投影しません。SSIS の PDB 3KMD を使った例を参照してください。
+
+### Shared color range for matrix comparisons
+
+Use `matrix_figure(x, y, rows, color_range=[low, high])` on each array with the same finite increasing interval. Existing Plotly/plotly_min render the common five-stop palette. `matrix_colors(rows, color_range=[low, high])` returns same-shaped literal #RRGGBB colors using existing `heat_color`; pass these to ascii_artist's explicit cell-color rows rather than recomputing the scale. Out-of-range or nonfinite values are rejected; matrix_figure retains existing `None` gaps. Row values are not quantized. Browser and SVG interpolation may differ in channel rounding; no pixel parity claim. The default matrix figure without color_range is unchanged.
+
+
+### Ordered lanes for graph views
+
+`graph_lane_positions(lanes, x_coordinates=None)` is the shared placement
+transform for explicit columns of nodes, including source/topic/target or
+workflow/job/run/evidence views. Lane order and member order are supplied
+by the consumer; empty lanes reserve space. The transform does not infer
+relations, modify IDs, or change source coordinates.
+
+```python
+from dragowing import graph_lane_positions, graph_figure
+
+positions = graph_lane_positions([["source:a"], ["topic:x"], ["target:a"]],
+                                 x_coordinates=[-1, 0, 1])
+spec = graph_figure(list(positions), [("source:a", "topic:x")],
+                    positions=positions)
+```
+
+A node may be represented by explicitly distinct display-role IDs; the
+consumer retains the canonical identity and relation provenance. Use the
+same graph_figure and SVG/Plotly output paths instead of a lane renderer.

@@ -183,8 +183,32 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 def test_shared_failure_handoff_declarations():
     # Repository-specific expectations using the existing shared job reader.
     job = fleet.workflow_job(ROOT, "failure-identity")
-    assert "    needs: [changes, resolve-vendor, vendor-lock, vendor-dispatch, test]" in job
+    assert "    needs: [changes, resolve-vendor, vendor-lock, vendor-dispatch, test, actionlint, python-result-parity]" in job
     assert "    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}" in job
     assert "      producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
     assert "      contents: read" in job
     assert "      actions: read" in job
+
+def test_stdlib_substitution_reuses_primary_ci_without_duplicate_aoi_resolution():
+    assert not (ROOT / ".github/workflows/stdlib-substitute.yml").exists()
+    changes = fleet.workflow_job(ROOT, "changes")
+    assert "suite_paths:" in changes
+    assert '"stdlib-substitute":' in changes
+    assert '"vendor/aoi/shrink/numpy_min.py"' in changes
+    assert '"scripts/run_stdlib_paths.py"' in changes
+    assert '"tests/test_stdlib_paths.py"' in changes
+    assert '"draglib/"' in changes
+    assert '".github/workflows/ci.yml"' in changes
+    job = fleet.workflow_job(ROOT, "test")
+    assert job.count("repository: myon-bioinformatics/Aoi") == 1
+    assert job.count("uses: " + SETUP_UV) == 1
+    assert job.count("test \"$(git -C .test-deps/aoi rev-parse HEAD)\" = \"$AOI_SHA\"") == 1
+    assert job.count("matrix.python == '3.15' && (needs.changes.outputs.run_all") == 5
+    assert "uv run --no-sync pytest -q tests/test_vendor_lock.py tests/test_stdlib_paths.py" in job
+    assert "uv sync --locked --no-install-package pysaiyanweboo --python 3.15" in job
+    assert "uv sync --locked --no-install-package pysaiyanweboo --no-install-package numpy --python 3.15" in job
+    assert ".venv/bin/python -c 'import numpy' && exit 1" in job
+    assert ".venv/bin/python -c 'import polars'" in job
+    assert job.index(".venv/bin/python scripts/run_stdlib_paths.py --deps real reference.json") < job.index(".venv/bin/python scripts/run_stdlib_paths.py --deps min minimal.json") < job.index("cmp reference.json minimal.json")
+    assert job.index("cmp reference.json minimal.json") < job.index("Preserve JUnit report")
+    assert "if: always()" in job[job.index("Preserve JUnit report"):]

@@ -65,7 +65,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
-          python-version: "3.11"
+          python-version: "3.12"
           activate-environment: true
       - name: Install verified Gitea and exercise repository, issue, and PR
         run: python -S scripts/real_forge_smoke.py
@@ -93,7 +93,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
-          python-version: "3.11"
+          python-version: "3.12"
           activate-environment: true
           enable-cache: true
           # Pull requests restore the cache and never write it; only main saves it.
@@ -102,7 +102,6 @@ jobs:
       - name: Resolve referenced repositories
         id: resolve
         env:
-          AOI_REF_INPUT: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 99 && '10bbc14e7618b2d3823cbf1581cfc07beac39bc6' || '' }}
           GITHUB_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
@@ -408,12 +407,18 @@ jobs:
       - name: Run local CI
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          AOI_REF_INPUT: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 99 && '10bbc14e7618b2d3823cbf1581cfc07beac39bc6' || '' }}
+          # Matrix already runs the complete suite on product changes; retain the seeded
+          # integration lane on schedule or when the product matrix is not selected.
+          RUN_FULL_LOCALCI: ${{ github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true' }}
         run: |
           set -euo pipefail
           seed="${{ github.run_id }}"
           echo "localci seed=${seed}"
-          python nagoyaction.py localci run --repeat 10 --seed "${seed}" --strict
+          if [[ "$RUN_FULL_LOCALCI" == "true" ]]; then
+            python nagoyaction.py localci run --repeat 10 --seed "${seed}" --strict
+          else
+            python nagoyaction.py localci run --skip-pytest --seed "${seed}" --strict
+          fi
 
   # 🔁 own sources follow main: on schedule / manual run, take main of own repositories and push to main
   follow-main:

@@ -718,6 +718,14 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     assert "nagoyaction/shrink/" not in polars
     assert "test_polars_min.py" not in polars
     assert 'python nagoyaction.py localci run --repeat 10 --seed "${seed}" --strict' in text
+    local_job = _workflow_job(text, "local-ci")
+    assert "RUN_FULL_LOCALCI: ${{ github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true' }}" in local_job
+    assert 'if [[ "$RUN_FULL_LOCALCI" == "true" ]]; then' in local_job
+    assert 'python nagoyaction.py localci run --skip-pytest --seed "${seed}" --strict' in local_job
+    assert "AOI_REF_INPUT:" not in text
+    assert 'python-version: "3.11"' not in text
+    parity = (ROOT / ".github/workflows/python-result-parity.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch:" not in parity
     assert "github.run_id" in text
     assert "timeout-minutes: 40" in text
     assert "--self-tests" not in text

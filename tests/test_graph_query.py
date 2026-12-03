@@ -11,7 +11,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from queryulib import graph_query as q
-from test_queryu import run_cli
+from _cli import run_cli
 
 
 class Queries(unittest.TestCase):

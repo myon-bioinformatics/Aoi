@@ -78,6 +78,37 @@ class RfpContract(unittest.TestCase):
         collector["permissions"]["actions"] = "write"
         self.assertEqual(codes(doc), {"producer-failed", "failure-gate", "producer-needs", "collector-permissions"})
 
+    def test_local_reusable_collector_is_not_a_policy_bypass(self):
+        doc = workflow()
+        collector = doc["jobs"]["failure-identity"]
+        collector["uses"] = "./.github/workflows/reusable-junit-identity.yml"
+        self.assertEqual(codes(doc), set())
+        del collector["with"]["producer-failed"]
+        collector["needs"] = ["test"]
+        collector["permissions"]["actions"] = "write"
+        collector["if"] = "${{ !cancelled() && needs.changes.outputs.product_changed == 'true' }}"
+        self.assertEqual(codes(doc), {"producer-failed", "failure-gate", "producer-needs", "collector-permissions"})
+
+    def test_failure_only_gate_with_exact_producer_condition(self):
+        for uses in (na._RFP_COLLECTOR + "main", "./.github/workflows/reusable-junit-identity.yml"):
+            for gate in (
+                "${{ !cancelled() && contains(needs.*.result, 'failure') }}",
+                "${{ !cancelled() && (contains(needs.*.result, 'failure')) }}",
+            ):
+                with self.subTest(uses=uses, gate=gate):
+                    doc = workflow()
+                    collector = doc["jobs"]["failure-identity"]
+                    collector.update(uses=uses, **{"if": gate})
+                    self.assertEqual(codes(doc), set())
+                    collector["if"] = gate.replace("contains", "!contains")
+                    self.assertIn("failure-gate", codes(doc))
+        for gate in (
+            "${{ contains(needs.*.result, 'failure') }}",
+            "${{ !cancelled() && contains(needs.*.result, 'success') }}",
+            "${{ !cancelled() && contains(needs.*.result, 'failure') && false }}",
+        ):
+            self.assertFalse(na._rfp_gate(gate))
+
     def test_suppression_and_static_artifact_producer(self):
         doc = workflow()
         collector = doc["jobs"]["failure-identity"]
@@ -119,6 +150,17 @@ class RfpContract(unittest.TestCase):
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertTrue(json.loads(result.stdout)["ok"])
+            local = workflow()
+            local["jobs"]["failure-identity"]["uses"] = "./.github/workflows/reusable-junit-identity.yml"
+            local["jobs"]["failure-identity"]["if"] = "${{ !cancelled() && contains(needs.*.result, 'failure') }}"
+            path.write_text(json.dumps(local), encoding="utf-8")
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            del local["jobs"]["failure-identity"]["with"]["producer-failed"]
+            path.write_text(json.dumps(local), encoding="utf-8")
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn("producer-failed", {row["code"] for row in json.loads(result.stdout)["findings"]})
             path.write_text("name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          python -c 'print(1)'\n          echo done\n", encoding="utf-8")
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)

@@ -356,6 +356,30 @@ html = markdown_to_html(source, fence_renderers={"dragowing-figure": figure_fenc
 Markdownは描画関数を明示登録するだけで、DRAgoWingを自動importしません。
 このフェンスは生のPlotly JSONや任意の関数を実行する入口ではありません。
 
+
+
+### Numeric grids as 3D heights
+
+`grid_height_figure(matrix, title="", connect=False)` consumes a row-major
+matrix directly, including zero and negative values. Every cell is a point
+(column, row, value); optional `connect=True` adds only orthogonal grid edges.
+This uses the existing `graph_figure` / Plotly 3D path. It is not a voxel
+solid, raster reconstruction or numerical approximation.
+
+The same rows from ascii_artist's grid figure can go to the existing 2D
+`matrix_figure` or to this 3D projection. PythDRagoras owns optional
+approximation and error acceptance; no sibling imports or duplicate solvers.
+
+~~~python
+from dragowing import grid_height_figure, figure_markdown
+rows = [[0, 1, 2], [3, 0, 1]]
+spec = grid_height_figure(rows, connect=True)
+source = figure_markdown("grid-height", matrix=rows, connect=True)
+~~~
+
+The fence can be decoded to a figure spec by the existing 3D host path; the
+static HTML fence renderer continues to reject 3D instead of rasterizing it.
+
 ## Responsibility-first placement
 
 `dragowing.py` owns generic renderable figure/HTML output and remains the

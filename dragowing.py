@@ -2298,6 +2298,48 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     return spec
 
 
+
+def grid_height_figure(matrix, *, title="", connect=False):
+    """Project row-major values as (column, row, value) in the existing 3D graph.
+
+    No image, inferred voxel occupancy, interpolation, or approximate rounding.
+    Optional edges are only the explicit rectangular grid's adjacency.
+    """
+    if type(connect) is not bool:
+        raise ValueError("connect must be boolean")
+    if (type(matrix) is not list or not 1 <= len(matrix) <= 64
+            or type(matrix[0]) is not list or not 1 <= len(matrix[0]) <= 64):
+        raise ValueError("grid needs 1..64 rows and columns")
+    h, w = len(matrix), len(matrix[0])
+    nodes, edges, values, positions = [], [], [], {}
+    for y, row in enumerate(matrix):
+        if type(row) is not list or len(row) != w:
+            raise ValueError("grid must be rectangular")
+        for x, value in enumerate(row):
+            if (type(value) not in (int, float)
+                    or type(value) is int and abs(value) > 2**53 - 1
+                    or not math.isfinite(value)):
+                raise ValueError("grid needs finite portable numeric values")
+            node = f"{y}:{x}"
+            nodes.append(node)
+            values.append(value)
+            positions[node] = (x, y, value)
+            if connect:
+                if x:
+                    edges.append((f"{y}:{x-1}", node))
+                if y:
+                    edges.append((f"{y-1}:{x}", node))
+    if not math.isfinite(max(values) - min(values)):
+        raise ValueError("grid value range exceeds finite display scale")
+    spec = graph_figure(nodes, edges, values, dims=3, title=title,
+                        positions=positions, labels="none")
+    scene = spec["layout"]["scene"]
+    scene.update(xaxis={"title": {"text": "Column"}},
+                 yaxis={"title": {"text": "Row"}, "autorange": "reversed"},
+                 zaxis={"title": {"text": "Value"}})
+    return spec
+
+
 _FIGURE_FENCE_MAX = 256 * 1024
 
 
@@ -2305,7 +2347,7 @@ def figure_fence_spec(source: str) -> dict:
     """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
 
     The caller registers this adapter explicitly with Markdown. It accepts only
-    bar, stacked-bar, series, needle, matrix and graph constructor arguments; the normal constructors
+    bar, stacked-bar, series, needle, matrix, graph and grid-height constructor arguments; the normal constructors
     still own their geometry and numeric/shape checks. No files, network, code
     evaluation, or arbitrary method names are accepted from the document.
     """
@@ -2334,7 +2376,8 @@ def figure_fence_spec(source: str) -> dict:
         raise ValueError("invalid figure JSON") from exc
     builders = {"bar": bar_figure, "stacked-bar": stacked_bar_figure,
                 "series": series_figure, "needle": needle_figure,
-                "matrix": matrix_figure, "graph": graph_figure}
+                "matrix": matrix_figure, "graph": graph_figure,
+                "grid-height": grid_height_figure}
     if (not isinstance(record, dict) or set(record) != {"kind", "args"}
             or not isinstance(record["kind"], str) or record["kind"] not in builders
             or not isinstance(record["args"], dict)):

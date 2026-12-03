@@ -432,3 +432,28 @@ ascii_artist は呼出側がレビュー済み固定SHAで用意する。描画�
 PythDRagoras に追加しない。命題の文・IDを公開できるかは呼出側が確認し、
 図の文字数・レイアウト制約は既存の ascii_artist validator に委譲する。
 反例の個別値や実データは出さない。
+
+### Coordinate frames: identity by default, optional SVD approximation
+
+`approximate_coordinates(points, step=..., basis="identity", rank=None, origin=None)`
+returns a bounded 2D/3D local grid representation. Default basis is the
+identity matrix, default rank is the full coordinate dimension and default
+origin is zero. An explicit `basis="svd"` reuses the existing Jacobi SVD
+for centered orthonormal axes; an explicitly smaller rank discards axes.
+Grid coefficients are integer indices, rounded to nearest with ties to even.
+Step, origin and measured max/RMS/per-point distances use the caller's unit.
+
+```python
+from pythlib.coordinate_frames import approximate_coordinates, restore_coordinate_frame
+
+frame = approximate_coordinates([[1.24, -2.26, 0.04]], step=0.1)
+preview = restore_coordinate_frame(frame["origin"], frame["basis"],
+                                   frame["coefficients"], step=frame["step"])
+```
+
+This is a lossy **preview** or candidate representation, not a lossless codec,
+physical solver, or evidence of a correct fold. SSIS retains original
+coordinates, atom IDs and units. TalkCompress encodes numeric rows, CCCC
+stores/verifies bytes, and DRAgoWing/ascii_artist render the supplied points
+and error reports. No automatic tolerance, rank reduction, or claimed
+compression gain. Full rank preserves dimensions but still quantizes.

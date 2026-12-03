@@ -20,6 +20,8 @@
 
 **Propositions, proofs and coordinate decomposition.**
 
+The standalone stdlib `pythlib.conditions` module exposes `compare_condition(facts, {"col": "elapsed", "op": ">=", "value": 3600})`. It returns `True`, `False`, or `None` (missing/null observation), rejects invalid or incompatible data, and is checked against the six native comparisons in the existing Polars proposition adapter. Boolean and numeric values are not coerced. Logical formula evaluation and acquisition remain with their respective owners; no new runtime dependency.
+
 | Challenges | Approach | Outcomes & value |
 |---|---|---|
 | Explanations are often ambiguous | 1. State propositions and draw diagrams | Understanding through figures and text |

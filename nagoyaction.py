@@ -1915,7 +1915,9 @@ def _rfp_expression(value):
     value = value.strip()
     if value.startswith("${{") and value.endswith("}}"):
         value = value[3:-2]
-    return re.sub(r"\s+", "", value)
+    # Ignore expression formatting, never change a quoted string's contents.
+    return "".join(part if part.startswith("'") else re.sub(r"\s+", "", part)
+                   for part in re.split(r"('(?:[^']|'')*')", value))
 
 
 def _rfp_needs(job):

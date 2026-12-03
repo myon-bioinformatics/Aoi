@@ -478,15 +478,28 @@ def injection_control(config, width=8, height=8):
             "coherent_9_patch_injected_detected": len(cluster["normal_set"])}
 
 
-def render_svg(path, width, height, truth, prediction):
-    """Exact colored grid comparison (no ASCII art needed)."""
-    cells = []
-    for idx in sorted(truth | prediction):
-        color = "#169b62" if idx in truth & prediction else ("#d44848" if idx in prediction else "#e6ae24")
-        cells.append(f'<rect x="{idx % width}" y="{idx // width}" width="1" height="1" fill="{color}"/>')
-    path.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
-                    'width="512" height="512" shape-rendering="crispEdges">'
-                    f'<rect width="{width}" height="{height}" fill="#eee"/>' + "".join(cells) + '</svg>', encoding="utf-8")
+def comparison_grid(width, height, truth, prediction):
+    """Exact row-major classification of the two masks; no rendering here.
+
+    Bit 0 is ground truth, bit 1 is prediction. A consumer can recover
+    both masks from the matrix and render it with the explicit palette.
+    """
+    if (type(width) is not int or type(height) is not int
+            or not 1 <= width <= 128 or not 1 <= height <= 128):
+        raise ValueError("comparison grid dimensions must be in 1..128")
+    truth, prediction = set(truth), set(prediction)
+    if any(type(i) is not int or not 0 <= i < width * height
+           for i in truth | prediction):
+        raise ValueError("mask index outside comparison grid")
+    return {"matrix": [[int(i in truth) | (int(i in prediction) << 1)
+                        for i in range(y * width, (y + 1) * width)]
+                       for y in range(height)],
+            "items": [
+                {"value": 0, "char": " ", "color": "#eeeeee", "label": "Neither"},
+                {"value": 1, "char": "-", "color": "#e6ae24", "label": "Miss"},
+                {"value": 2, "char": "+", "color": "#d44848", "label": "False positive"},
+                {"value": 3, "char": "#", "color": "#169b62", "label": "Match"},
+            ]}
 
 
 def raster_benchmark(config, width=4000, height=3000):
@@ -561,10 +574,14 @@ def main(argv=None):
     parser.add_argument("--height", type=int, default=32)
     parser.add_argument("--output", type=Path, default=Path("build/three-way-survey"))
     parser.add_argument("--large-raster", action="store_true", help="also measure a synthetic 4000x3000 pixel raster")
+    parser.add_argument("--svg", action="store_true",
+                        help="render comparison grids with ascii_artist from an explicit provider checkout")
     args = parser.parse_args(argv)
     if not (1 <= args.trials <= 1000 and 1 <= args.train_trials <= 100
             and 16 <= args.width <= 128 and 16 <= args.height <= 128):
         parser.error("trials 1..1000, train-trials 1..100, dimensions 16..128 required")
+    if args.svg:
+        from ascii_artist import grid_svg
     config, search = tune(args.train_trials, args.width, args.height)
     seeds = (20261018, 20261019)
     report = {"schema": "ironmate-three-way-survey/1", "runtime": f"{sys.version.split()[0]} {platform.platform()} {platform.machine()}",
@@ -589,7 +606,12 @@ def main(argv=None):
         profiles, truth = generate_test_scenario(args.width, args.height, scenario,
                                                random.Random(scenario_seed(seeds[0], scenario, 0)))
         prediction = ThreeWaySurveyEngine(encode_profiles(profiles, config), args.width, args.height).execute_survey(config)["normal_set"]
-        render_svg(args.output / f"{scenario}.svg", args.width, args.height, truth, prediction)
+        grid = comparison_grid(args.width, args.height, truth, prediction)
+        (args.output / f"{scenario}.grid.json").write_text(
+            json.dumps(grid, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
+        if args.svg:
+            (args.output / f"{scenario}.svg").write_text(
+                grid_svg(grid, pixel_width=512, pixel_height=512), encoding="utf-8")
     print(text)
     return 0
 

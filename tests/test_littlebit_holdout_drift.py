@@ -1,9 +1,10 @@
 """Exact live-generator replay, separate from the frozen-model replay tests.
 
-The source/input/artifact SHA guard is fail-closed. Source-hash drift against
-Aoi's holdout.provenance.json warns instead of failing only when
-HOLDOUT_SOURCE_PROVENANCE is report (pull requests). Unset, strict, and any
-other value keep the failure. Input and artifact hashes always fail closed.
+The source/input/artifact SHA guard is fail-closed. Aoi may record a reviewed
+candidate source subset for the independent pythlib tree before subtree
+integration. Original Aoi and historical hashes remain intact. CI including
+pull requests is strict; explicit local report mode warns on source drift
+only. Input and artifact hashes always fail closed.
 Strict regeneration is opt-in: the original record lacks its BLAS/CPU
 configuration and its frozen coefficients are not bitwise portable. No test
 updates the committed evidence. No scientific value, model coefficient, unit
@@ -54,6 +55,49 @@ def _source_divergence(manifest):
         assert row["evidence_sha256"] != row["current_sha256"]
         by_path[path] = row
     return by_path
+
+
+def _manifest_for_own_sources(manifest, source_root):
+    """Choose one complete source snapshot, never a per-file fallback.
+
+    Only the reviewed source divergence rows are selected. Historical hashes,
+    input hashes and artifact hashes cannot be overridden. The commit and tree
+    identify the reviewed revision; the guard checks its seven source bytes,
+    not unrelated files in a later checkout.
+    """
+    candidate = manifest.get("candidate_source_snapshot")
+    if candidate is None or not (source_root / "pythlib").is_dir():
+        return manifest
+    assert set(candidate) == {
+        "repository", "commit_sha", "tree_sha", "source_sha256",
+        "source_relocations", "source_divergence", "note",
+    }, "invalid candidate source snapshot fields"
+    assert candidate["repository"] == "myon-bioinformatics/PythDRagoras"
+    for key in ("commit_sha", "tree_sha"):
+        value = candidate[key]
+        assert isinstance(value, str) and len(value) == 40
+        assert all(c in "0123456789abcdef" for c in value)
+    assert isinstance(candidate["note"], str) and candidate["note"].strip()
+    expected_moves = {
+        name: SOURCE_PREFIX + "pythlib/" + name[len(SOURCE_PREFIX):]
+        for name in SOURCE_PATHS if name != SOURCE_PREFIX + "pythdragoras.py"
+    }
+    assert candidate["source_relocations"] == expected_moves
+    for name in expected_moves:
+        rel = name[len(SOURCE_PREFIX):]
+        assert not (source_root / rel).exists(), f"{name}: shadowed candidate source"
+        assert (source_root / "pythlib" / rel).is_file(), f"{name}: missing candidate source"
+    selected = dict(manifest, source_divergence=candidate["source_divergence"])
+    expected = dict(manifest["source_sha256"])
+    assert set(expected) == set(SOURCE_PATHS)
+    for name, row in _source_divergence(selected).items():
+        assert row["evidence_sha256"] == expected[name]
+        expected[name] = row["current_sha256"]
+    assert candidate["source_sha256"] == expected, "incomplete or inconsistent candidate digest set"
+    for value in expected.values():
+        assert isinstance(value, str) and len(value) == 64
+        assert all(c in "0123456789abcdef" for c in value)
+    return selected
 
 
 def _source_file(source_root, name):
@@ -124,7 +168,8 @@ def _verify_provenance(root, manifest, source_root=None, report_source_drift=Fal
 def test_littlebit_committed_provenance_matches_current_sources_and_untouched_evidence():
     root = _REPO_ROOT
     manifest = json.loads((root / PROVENANCE_PATH).read_text(encoding="utf-8"))
-    _verify_provenance(root, manifest, SOURCE_ROOT, report_source_drift=_source_hash_report_only())
+    selected = _manifest_for_own_sources(manifest, SOURCE_ROOT)
+    _verify_provenance(root, selected, SOURCE_ROOT, report_source_drift=_source_hash_report_only())
     report = json.loads((root / EVIDENCE_PATH / "holdout.json").read_text(encoding="utf-8"))
     assert manifest["historical_runtime"] == report["runtime"]
     assert {f"{CYCLE_PATH}/{name}": digest for name, digest in report["inputs_sha256"].items()} == manifest["inputs_sha256"]
@@ -144,6 +189,7 @@ def test_littlebit_sources_are_this_repositorys_own_files():
 def test_littlebit_change_to_own_source_is_detected_even_if_aoi_copy_is_unchanged(tmp_path):
     root = _REPO_ROOT
     manifest = json.loads((root / PROVENANCE_PATH).read_text(encoding="utf-8"))
+    manifest = _manifest_for_own_sources(manifest, SOURCE_ROOT)
     own = tmp_path / "own"
     own.mkdir()
     for name in SOURCE_PATHS:
@@ -181,6 +227,101 @@ def provenance_tree(tmp_path):
             path.write_bytes(content)
             manifest[group][name] = hashlib.sha256(content).hexdigest()
     return tmp_path, manifest
+
+
+@pytest.fixture
+def reviewed_candidate(provenance_tree, tmp_path):
+    root, manifest = provenance_tree
+    source_root = tmp_path / "candidate"
+    (source_root / "pythlib").mkdir(parents=True)
+    moves = {}
+    for name in SOURCE_PATHS:
+        rel = name[len(SOURCE_PREFIX):]
+        path = source_root / rel
+        if rel != "pythdragoras.py":
+            path = source_root / "pythlib" / rel
+            moves[name] = SOURCE_PREFIX + "pythlib/" + rel
+        path.write_bytes((root / name).read_bytes())
+    name = SOURCE_PATHS[0]
+    changed = _source_file(source_root, name)
+    changed.write_bytes(changed.read_bytes() + b"reviewed import change\n")
+    current = dict(manifest["source_sha256"])
+    current[name] = hashlib.sha256(changed.read_bytes()).hexdigest()
+    manifest["candidate_source_snapshot"] = {
+        "repository": "myon-bioinformatics/PythDRagoras",
+        "commit_sha": "a" * 40,
+        "tree_sha": "b" * 40,
+        "source_sha256": current,
+        "source_relocations": moves,
+        "source_divergence": [{
+            "path": name,
+            "evidence_sha256": manifest["source_sha256"][name],
+            "current_sha256": current[name],
+            "artifacts_regenerated": False,
+            "inputs_regenerated": False,
+            "reason": "synthetic reviewed source change",
+        }],
+        "note": "synthetic source snapshot, not research evidence",
+    }
+    return root, manifest, source_root
+
+
+def test_reviewed_candidate_preserves_frozen_manifest_and_checks_complete_snapshot(reviewed_candidate):
+    root, manifest, source_root = reviewed_candidate
+    original = deepcopy(manifest)
+    selected = _manifest_for_own_sources(manifest, source_root)
+    _verify_provenance(root, selected, source_root)
+    _verify_provenance(root, _manifest_for_own_sources(manifest, root / SOURCE_PREFIX))
+    assert manifest == original
+    for group in ("source_sha256", "inputs_sha256", "artifacts_sha256"):
+        assert selected[group] == original[group]
+
+
+def test_reviewed_candidate_rejects_mixed_sources_and_unreviewed_change(reviewed_candidate):
+    root, manifest, source_root = reviewed_candidate
+    selected = _manifest_for_own_sources(manifest, source_root)
+    name = SOURCE_PATHS[0]
+    path = _source_file(source_root, name)
+    path.write_bytes((root / name).read_bytes())
+    with pytest.raises(AssertionError, match="SHA-256 drift"):
+        _verify_provenance(root, selected, source_root)
+    path.write_bytes((root / name).read_bytes() + b"reviewed import change\n")
+    path = _source_file(source_root, SOURCE_PATHS[1])
+    path.write_bytes(path.read_bytes() + b"unreviewed\n")
+    with pytest.raises(AssertionError, match="SHA-256 drift"):
+        _verify_provenance(root, selected, source_root)
+
+
+@pytest.mark.parametrize("group", ["inputs_sha256", "artifacts_sha256"])
+def test_reviewed_candidate_never_relaxes_frozen_evidence(reviewed_candidate, group):
+    root, manifest, source_root = reviewed_candidate
+    selected = _manifest_for_own_sources(manifest, source_root)
+    target = root / next(iter(manifest[group]))
+    target.write_bytes(target.read_bytes() + b"changed\n")
+    with pytest.raises(AssertionError, match="SHA-256 drift"):
+        _verify_provenance(root, selected, source_root)
+
+
+@pytest.mark.parametrize("change", ["missing_digest", "wrong_digest", "duplicate_row",
+                                    "wrong_relocation", "input_override", "shadow"])
+def test_reviewed_candidate_rejects_invalid_record_or_source_layout(reviewed_candidate, change):
+    _, manifest, source_root = reviewed_candidate
+    candidate = manifest["candidate_source_snapshot"]
+    name = SOURCE_PATHS[0]
+    if change == "missing_digest":
+        del candidate["source_sha256"][name]
+    elif change == "wrong_digest":
+        candidate["source_sha256"][name] = "f" * 64
+    elif change == "duplicate_row":
+        candidate["source_divergence"].append(deepcopy(candidate["source_divergence"][0]))
+    elif change == "wrong_relocation":
+        candidate["source_relocations"][name] = name
+    elif change == "input_override":
+        candidate["inputs_sha256"] = {}
+    else:
+        (source_root / name[len(SOURCE_PREFIX):]).write_bytes(b"shadow")
+    with pytest.raises(AssertionError):
+        _manifest_for_own_sources(manifest, source_root)
 
 
 def test_littlebit_provenance_accepts_complete_identical_snapshot(provenance_tree):
@@ -319,7 +460,8 @@ def test_ci_resolves_aoi_main_without_hard_pinning_its_sha():
     assert "AOI_REF" in workflow
     assert "workflow_dispatch:" not in workflow
     assert "schedule:" in workflow
-    assert "HOLDOUT_SOURCE_PROVENANCE" in workflow
+    assert "HOLDOUT_SOURCE_PROVENANCE: strict" in workflow
+    assert "&& 'report'" not in workflow
     assert "actions/setup-python" not in workflow
     assert "astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1" in workflow
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in workflow

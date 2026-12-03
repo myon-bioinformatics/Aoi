@@ -30,8 +30,8 @@ jobs:
     name: pytest (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     env:
-      # pull_request だけ source-hash を警告にする。未設定・それ以外はテスト側が失敗にする。
-      HOLDOUT_SOURCE_PROVENANCE: ${{ github.event_name == 'pull_request' && 'report' || 'strict' }}
+      # Reviewed source candidates are recorded in Aoi; PR and main use the same strict gate.
+      HOLDOUT_SOURCE_PROVENANCE: strict
     timeout-minutes: 10
     strategy:
       fail-fast: false

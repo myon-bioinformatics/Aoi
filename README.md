@@ -127,6 +127,44 @@ svg = figure_svg(spec)
 詳細な説明はホストが組み合わせる。SVGの積み上げは既存plotly_minを使う。
 図中の重複ラベルを避け、書式化した値はPlotlyのホバーに残す。
 
+`barmode="relative"` を明示すると、正と負の値をそれぞれゼロから別々に
+積み上げる（縦・横の両方）。値の符号を反転・相殺・正規化せず、ゼロは
+ゼロのまま。既存の Plotly と plotly_min、および `stacked-bar` フェンスを
+そのまま利用できる。正負を別々に合計して有限性を確認する。
+
+```python
+from dragowing import figure_markdown
+
+# 説明用の架空データ。増加・減少の実数値は呼び出し側から渡す。
+print(figure_markdown("stacked-bar", labels=["11/27", "11/28", "11/29"],
+    series=[
+        {"name": "増加", "values": [9, 31, 72], "color": "#198fe0"},
+        {"name": "減少", "values": [-8, -32, -52], "color": "#fa1935"},
+    ], title="増減の推移", orientation="v", barmode="relative"))
+```
+
+既存の部品を配置済みの利用側では、ascii_artist の数値行列を正本として
+同じ符号付き数値を DRAgoWing に渡し、PySaiyanWeBoo で表示することもできる。
+次は ascii_artist #143（`7e8d434a719839a12ed61ccfe837d012eb9a20ba`）の
+行列契約を使う例であり、DRAgoWing 自身の依存は増やさない。
+
+```python
+from ascii_artist import make_figure
+from dragowing import stacked_bar_figure
+from pysaiyanweboo import plotly_figure, remote_scripts, render_document
+
+rows = make_figure("grid", matrix=[[9, 31, 72], [-8, -32, -52]])["data"]["matrix"]
+spec = stacked_bar_figure(["11/27", "11/28", "11/29"], [
+    {"name": "増加", "values": rows[0], "color": "#198fe0"},
+    {"name": "減少", "values": rows[1], "color": "#fa1935"},
+], title="増減の推移", orientation="v", barmode="relative")
+print(render_document(trusted_html=plotly_figure(spec),
+                      remote_scripts=remote_scripts("plotly.js")))
+```
+
+行・系列名の対応は呼び出し側が明示し、色は表示情報として扱う。
+静止画像が必要な場合は同じ spec を `figure_svg(spec)` へ渡せばよい。
+
 ```python
 from dragowing import figure_markdown, graph_figure
 

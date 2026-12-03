@@ -69,6 +69,65 @@ class FigureFenceTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 stacked_bar_figure(["a", "b"], invalid)
 
+    def test_relative_bar_preserves_sign_and_geometry(self):
+        # Illustrative values; not a transcription of actual follow counts.
+        series = [
+            {"name": "positive A", "values": [12, 0], "color": "#198fe0"},
+            {"name": "negative A", "values": [-8, 0], "color": "#fa1935"},
+            {"name": "positive B", "values": [4, 0], "color": "#27865e"},
+            {"name": "negative B", "values": [-3, 0], "color": "#b87c2d"},
+        ]
+        for orientation, axis, length in (("v", "y", "height"), ("h", "x", "width")):
+            with self.subTest(orientation=orientation):
+                args = dict(labels=["A", "B"], series=series,
+                            orientation=orientation, barmode="relative")
+                spec = stacked_bar_figure(**args)
+                self.assertEqual(spec["layout"]["barmode"], "relative")
+                self.assertTrue(spec["layout"][axis + "axis"]["zeroline"])
+                self.assertEqual([t[axis] for t in spec["data"]],
+                                 [s["values"] for s in series])
+                body = self.body("stacked-bar", args)
+                self.assertEqual(figure_fence_spec(body), spec)
+                rendered = figure_fence_html(body)
+                data = re.search(r'data:image/svg\+xml;base64,([^"]+)"', rendered).group(1)
+                self.assertEqual(base64.b64decode(data, validate=True), figure_svg(spec))
+                # Exclude legend swatches to check the actual bar geometry.
+                spec["layout"]["showlegend"] = False
+                svg = ET.fromstring(figure_svg(spec))
+                bars = []
+                for item in series:
+                    rects = [n for n in svg.iter("{http://www.w3.org/2000/svg}rect")
+                             if n.get("fill") == item["color"]]
+                    self.assertEqual(len(rects), 1)  # zero values do not make rectangles
+                    start = float(rects[0].get(axis))
+                    bars.append((start, start + float(rects[0].get(length))))
+                pos, neg, pos_outer, neg_outer = bars
+                if orientation == "v":
+                    self.assertAlmostEqual(pos[1], neg[0], delta=0.05)
+                    self.assertAlmostEqual(pos_outer[1], pos[0], delta=0.05)
+                    self.assertAlmostEqual(neg_outer[0], neg[1], delta=0.05)
+                else:
+                    self.assertAlmostEqual(pos[0], neg[1], delta=0.05)
+                    self.assertAlmostEqual(pos_outer[0], pos[1], delta=0.05)
+                    self.assertAlmostEqual(neg_outer[1], neg[0], delta=0.05)
+                self.assertAlmostEqual((pos[1] - pos[0]) / (neg[1] - neg[0]),
+                                       12 / 8, delta=0.01)
+
+    def test_relative_bar_rejects_invalid_and_same_sign_overflow(self):
+        for invalid in (True, float("nan"), float("inf"), -float("inf")):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                stacked_bar_figure(["A"], [{"name": "a", "values": [invalid]}],
+                                   barmode="relative")
+        for sign in (1, -1):
+            with self.subTest(sign=sign), self.assertRaises(ValueError):
+                stacked_bar_figure(["A"], [
+                    {"name": "a", "values": [sign * 1e308]},
+                    {"name": "b", "values": [-sign * 1e308]},
+                    {"name": "c", "values": [sign * 1e308]},
+                ], barmode="relative")
+        with self.assertRaises(ValueError):
+            stacked_bar_figure(["A"], [{"name": "a", "values": [1]}], barmode="overlay")
+
     def test_3d_requires_explicit_host(self):
         args = dict(nodes=["A", "B"], edges=[["A", "B"]], spine=["A"], dims=3)
         body = self.body("graph", args)

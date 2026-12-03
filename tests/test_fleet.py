@@ -52,11 +52,23 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
         "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
         "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
+        "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),
+        "vendor/gh_identity-LICENSE": ("myon-bioinformatics/gh_identity", "LICENSE"),
+        "vendor/queryu.py": ("myon-bioinformatics/QueRyu", "queryu.py"),
+        "vendor/QueRyu-LICENSE": ("myon-bioinformatics/QueRyu", "LICENSE"),
+        "vendor/cacherecycle.py": ("myon-bioinformatics/CaChereCyCle", "cacherecycle.py"),
+        "vendor/CaChereCyCle-LICENSE": ("myon-bioinformatics/CaChereCyCle", "LICENSE"),
     }
     rows = fleet.check_lock(ROOT, sources=sources)
     assert set(rows) == set(sources)  # no row from any other repository either
     launcher = rows["vendor/py_launch.cjs"]["commit"]
     assert rows["vendor/aoi-LICENSE"]["commit"] == launcher
+    for source, license_path in (
+        ("vendor/gh_identity.py", "vendor/gh_identity-LICENSE"),
+        ("vendor/queryu.py", "vendor/QueRyu-LICENSE"),
+        ("vendor/cacherecycle.py", "vendor/CaChereCyCle-LICENSE"),
+    ):
+        assert rows[source]["commit"] == rows[license_path]["commit"]
     assert (ROOT / "vendor/aoi-LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
     assert not (ROOT / "vendor/uv_tool_build.py").exists()  # 📦 the root pyproject.toml is the uv tool (uv tool install .)
 

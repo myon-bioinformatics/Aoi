@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer; from pathli
 import pytest
 
 from nagoyaction import linkcheck as lc
+from nagoyaction import _link_provider
 
 
 def load_vendored(name, relpath):
@@ -130,10 +131,16 @@ def _remote_rows(*paths):
              "path": p, "status": "ok"} for p in paths]
 
 
+def _check_with_tree(rows, runner, *, repo_name="o/r", ref="a" * 40, cache_scope=None):
+    assert _link_provider("gh_identity") is not None
+    assert _link_provider("queryu") is not None
+    lc.check_remote(rows, repo_name, ref, runner=runner, cache_scope=cache_scope)
+
+
 def test_remote_pinned_tree_checks_many_paths_in_two_requests():
     runner, calls = _tree_runner()
     rows = _remote_rows("docs", "docs/a.md", "b.md", "missing.md", "Docs/a.md", "b.md")
-    lc.check_remote(rows, "o/r", "a" * 40, runner=runner)
+    _check_with_tree(rows, runner)
     assert [r["remote"] for r in rows] == ["ok", "ok", "ok", "broken", "broken", "ok"]
     assert calls == ["repos/o/r/commits/" + "a" * 40,
                      "repos/o/r/git/trees/" + "b" * 40 + "?recursive=1"]
@@ -143,7 +150,7 @@ def test_remote_pinned_tree_checks_many_paths_in_two_requests():
 def test_remote_incomplete_tree_uses_original_contents_check(fault):
     runner, calls = _tree_runner(**{fault: True})
     rows = _remote_rows("docs", "b.md", "missing.md", "b.md")
-    lc.check_remote(rows, "o/r", "a" * 40, runner=runner)
+    _check_with_tree(rows, runner)
     assert [r["remote"] for r in rows] == ["ok", "ok", "broken", "ok"]
     assert len(calls) == 5
     assert sum("/contents/" in c for c in calls) == 3
@@ -152,10 +159,75 @@ def test_remote_incomplete_tree_uses_original_contents_check(fault):
 def test_remote_tree_special_path_keeps_contents_semantics():
     runner, calls = _tree_runner()
     rows = _remote_rows("docs", "b.md", "symlink", "symlink/child")
-    lc.check_remote(rows, "o/r", "a" * 40, runner=runner)
+    _check_with_tree(rows, runner)
     assert [r["remote"] for r in rows] == ["ok"] * 4
     assert len(calls) == 4
     assert all("/contents/symlink" in c for c in calls[2:])
+
+
+def test_remote_cache_reuses_only_complete_tree_in_explicit_scope():
+    runner, calls = _tree_runner()
+    with lc.remote_tree_cache() as scope:
+        for _ in range(2):
+            rows = _remote_rows("docs", "b.md", "missing.md")
+            _check_with_tree(rows, runner, cache_scope=scope)
+            assert [r["remote"] for r in rows] == ["ok", "ok", "broken"]
+        assert len(calls) == 2 and len(scope.receipts) == 1
+        _check_with_tree(_remote_rows("docs", "b.md", "missing.md"), runner,
+                         repo_name="o/other", cache_scope=scope)
+        assert len(calls) == 4
+        _check_with_tree(_remote_rows("docs", "b.md", "missing.md"), runner,
+                         ref="9" * 40, cache_scope=scope)
+        assert sum("/contents/" in c for c in calls) == 3
+
+
+@pytest.mark.parametrize("fault", ["truncated", "fail", "bad_identity", "bad_entry"])
+def test_remote_cache_never_stores_incomplete_or_unavailable_tree(fault):
+    runner, calls = _tree_runner(**{fault: True})
+    with lc.remote_tree_cache() as scope:
+        for _ in range(2):
+            _check_with_tree(_remote_rows("docs", "b.md", "missing.md"), runner, cache_scope=scope)
+            assert not scope.receipts
+        assert len(calls) == 10
+
+
+def test_remote_cache_corruption_requires_new_observation():
+    runner, calls = _tree_runner()
+    with lc.remote_tree_cache() as scope:
+        _check_with_tree(_remote_rows("docs", "b.md", "missing.md"), runner, cache_scope=scope)
+        cccc = _link_provider("cacherecycle")
+        key = next(iter(scope.receipts))
+        bad = scope.directory / "bad.json"
+        bad.write_text("{}", encoding="utf-8")
+        cccc.put(bad, key, store=scope.directory / "store.jsonl", mime="application/json")
+        rows = _remote_rows("docs", "b.md", "missing.md")
+        _check_with_tree(rows, runner, cache_scope=scope)
+        assert len(calls) == 4
+        assert [r["remote"] for r in rows] == ["ok", "ok", "broken"]
+
+
+def test_partial_tree_with_denied_contents_is_unverified():
+    runner, calls = _tree_runner(truncated=True)
+
+    def denied(argv, **kwargs):
+        if "/contents/" in argv[2]:
+            return subprocess.CompletedProcess(argv, 1, "", "HTTP 403")
+        return runner(argv, **kwargs)
+
+    rows = _remote_rows("docs", "b.md", "missing.md")
+    with lc.remote_tree_cache() as scope:
+        _check_with_tree(rows, denied, cache_scope=scope)
+        assert all(r["status"] == "ok" and r["remote"] == "unverified" for r in rows)
+        assert not scope.receipts
+
+
+def test_remote_mutable_ref_does_not_acquire_tree():
+    runner, calls = _tree_runner()
+    with lc.remote_tree_cache() as scope:
+        _check_with_tree(_remote_rows("docs", "b.md", "missing.md"), runner,
+                         ref="main", cache_scope=scope)
+        assert len(calls) == 3 and all("/contents/" in c for c in calls)
+        assert not scope.receipts
 
 
 def test_external_only_404_and_410_fail():

@@ -56,8 +56,11 @@ def junit_cases(xml):
 def unsharded_oracle(prefix, env, work):
     xml = work / "unsharded.xml"
     with (work / "unsharded.log").open("w") as stream:
-        subprocess.run([*prefix, f"--junitxml={xml}", "tests/test_linkcheck.py"],
-                       env=env, stdout=stream, stderr=subprocess.STDOUT, timeout=40, check=True)
+        proc = subprocess.run([*prefix, f"--junitxml={xml}", "tests/test_linkcheck.py"],
+                              env=env, stdout=stream, stderr=subprocess.STDOUT, timeout=40, check=False)
+    if proc.returncode:
+        raise RuntimeError(f"unsharded linkcheck failed ({proc.returncode}): "
+                           f"{(work / 'unsharded.log').read_text()[-1500:]}")
     return junit_cases(xml)
 
 

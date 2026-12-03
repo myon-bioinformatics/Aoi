@@ -512,61 +512,125 @@ def _link_parents(f: str):
         p = posixpath.dirname(p)
 
 
-def _remote_tree_index(repo: str, ref: str, runner) -> tuple[set[str], set[str]] | None:
-    """Complete tree of a pinned commit, or no usable fast-path evidence.
+def _link_provider(name):
+    """Load an enrolled local stdlib provider only when needed."""
+    path = Path(__file__).resolve().parent / "vendor" / (name + ".py")
+    if not path.is_file():
+        return None
+    key = "_nagoyaction_link_" + name
+    if key not in sys.modules:
+        spec = importlib.util.spec_from_file_location(key, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[key] = module
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            sys.modules.pop(key, None)
+            raise
+    return sys.modules[key]
 
-    Use the same gh transport as the per-path checker. A mutable ref keeps the
-    original Contents path; an incomplete or invalid response never proves
-    absence. Symlinks and gitlinks retain Contents endpoint semantics.
-    """
+
+@contextlib.contextmanager
+def remote_tree_cache():
+    """Private temporary CCCC cache; one process and authorization scope only."""
+    with tempfile.TemporaryDirectory(prefix="nagoya-link-tree-") as directory:
+        yield SimpleNamespace(directory=Path(directory), receipts={})
+
+
+def _complete_link_tree(doc, repo, ref):
+    return (isinstance(doc, dict) and doc.get("schema") == "gh-identity-tree/1"
+            and doc.get("repository") == repo and doc.get("ref") == ref
+            and doc.get("commit_sha") == ref and doc.get("depth") is None
+            and doc.get("exclude_dirs") == [] and doc.get("exclude_files") == []
+            and doc.get("complete") is True and doc.get("truncated") is False)
+
+
+def _remote_tree_index(repo: str, ref: str, runner, cache_scope=None) -> tuple[set[str], set[str]] | None:
+    """Use the canonical full-tree API; unavailable evidence is not absence."""
     if not re.fullmatch(r"[0-9a-fA-F]{40}", ref):
         return None
-
-    def read(endpoint):
-        out = runner(["gh", "api", endpoint], capture_output=True, text=True,
-                     check=False, timeout=30)
-        if out.returncode:
-            return None
-        return json.loads(out.stdout)
-
-    try:
-        commit = read(f"repos/{repo}/commits/{ref}")
-        if not isinstance(commit, dict) or commit.get("sha") != ref.lower():
-            return None
-        sha = commit["commit"]["tree"]["sha"]
-        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
-            return None
-        doc = read(f"repos/{repo}/git/trees/{sha}?recursive=1")
-        if (not isinstance(doc, dict) or doc.get("sha") != sha
-                or doc.get("truncated") is not False or not isinstance(doc.get("tree"), list)):
-            return None
-        regular, special, seen = set(), set(), set()
-        modes = {"100644": "blob", "100755": "blob", "040000": "tree",
-                 "120000": "blob", "160000": "commit"}
-        for entry in doc["tree"]:
-            path, mode = entry["path"], entry["mode"]
-            if (not isinstance(path, str) or not path or path in seen
-                    or "\0" in path or any(p in ("", ".", "..") for p in path.split("/"))
-                    or modes.get(mode) != entry.get("type") or mode not in modes
-                    or not isinstance(entry.get("sha"), str)
-                    or not re.fullmatch(r"[0-9a-f]{40}", entry["sha"])):
-                return None
-            seen.add(path)
-            (special if mode in ("120000", "160000") else regular).add(path)
-        directories = {e["path"] for e in doc["tree"] if e["mode"] == "040000"}
-        if any(parent not in directories for path in seen for parent in _link_parents(path)):
-            return None
-        return regular, special
-    except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, AttributeError):
+    ref = ref.lower()
+    ghi = _link_provider("gh_identity")
+    queryu = _link_provider("queryu")
+    if ghi is None or queryu is None:
         return None
+    source = f"github:gh:{repo}@{ref}:gh-identity-tree/1:full"
+    # A caller-provided runner is a different observation scope. Keep the
+    # callable alive to avoid reusing an id after its object is collected.
+    if cache_scope is not None:
+        old_runner = getattr(cache_scope, "runner", runner)
+        if old_runner is not runner:
+            raise ValueError("remote tree cache requires one runner/authorization scope")
+        cache_scope.runner = runner
+    key = "NagoyAction.tree-" + hashlib.sha256(source.encode()).hexdigest()
+    cccc = _link_provider("cacherecycle") if cache_scope is not None else None
+    store = cache_scope.directory / "store.jsonl" if cccc is not None else None
+    receipt = cache_scope.receipts.get(key) if cccc is not None else None
+
+    def fetch(_key):
+        if receipt is not None:
+            try:
+                raw = cccc.get(key, store=store)
+                cccc.verify_stream(io.BytesIO(raw), sha256=receipt["sha256"],
+                                   size=receipt["bytes"], max_bytes=16 * 1024 * 1024)
+                doc = json.loads(raw)
+                if _complete_link_tree(doc, repo, ref):
+                    return {"state": "observed", "value": doc, "source": source}
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+            cache_scope.receipts.pop(key, None)
+        try:
+            if runner is subprocess.run:
+                doc = ghi.tree(repo, ref, depth=None, bulk=True, transport="gh")
+            else:
+                # Preserve the original injected-runner contract for offline
+                # tests/custom transport. All Git validation remains in GHI.
+                def request(method, endpoint, **kwargs):
+                    if method != "GET":
+                        raise ghi.Error("unexpected_tree_method")
+                    out = runner(["gh", "api", endpoint], capture_output=True,
+                                 text=True, check=False, timeout=kwargs["timeout"])
+                    if out.returncode:
+                        raise ghi.Error("tree_transport_unavailable")
+                    return json.loads(out.stdout)
+                with ghi.request_stub(request):
+                    doc = ghi.tree(repo, ref, depth=None, bulk=True, transport="gh")
+        except (ghi.Error, OSError, subprocess.SubprocessError, ValueError) as exc:
+            return {"state": "unavailable", "reason": type(exc).__name__, "source": source}
+        if not _complete_link_tree(doc, repo, ref):
+            return {"state": "unavailable", "reason": "incomplete_tree", "source": source}
+        if cccc is not None:
+            raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            try:
+                stage = cache_scope.directory / "tree.json"
+                stage.write_bytes(raw)
+                try:
+                    cache_scope.receipts[key] = cccc.put(
+                        stage, key, mime="application/json", store=store,
+                        max_bytes=16 * 1024 * 1024)
+                finally:
+                    stage.unlink(missing_ok=True)
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        return {"state": "observed", "value": doc, "source": source}
+
+    acquired = queryu.acquire_required(
+        lambda observed: [key] if key not in observed else [], fetch, max_requests=1)
+    record = acquired["observations"].get(key, {})
+    if record.get("state") != "observed":
+        return None
+    regular, special = set(), set()
+    for entry in record["value"]["entries"]:
+        (special if entry["kind"] in ("symlink", "submodule") else regular).add(entry["path"])
+    return regular, special
 
 
-def check_remote(results: list[dict], repo: str, ref: str, runner=subprocess.run) -> None:
+def check_remote(results: list[dict], repo: str, ref: str, runner=subprocess.run, *, cache_scope=None) -> None:
     """Verify relative links against a complete pinned tree when possible."""
     cache: dict[str, tuple[str, str]] = {}
     eligible = [r for r in results if r["kind"] == "relative"
                 and r.get("status") != "broken" and r.get("path")]
-    index = _remote_tree_index(repo, ref, runner) if len({r["path"] for r in eligible}) > 2 else None
+    index = _remote_tree_index(repo, ref, runner, cache_scope) if len({r["path"] for r in eligible}) > 2 else None
     for r in eligible:
         path = r["path"]
         if path not in cache:
@@ -2515,7 +2579,7 @@ def _read_input_log(path: Path) -> list[dict]:
     return found
 
 
-AOI_PYTEST_PREFIX = ["uv", "run", "--locked", "--python", "3.11", "pytest", "-c", "pyproject.toml"]
+AOI_PYTEST_PREFIX = ["uv", "run", "--locked", "--python", "3.12", "pytest", "-c", "pyproject.toml"]
 
 
 def _git(runner, argv: list[str], *, cwd: Path, timeout: int, text: bool = True):
@@ -3598,7 +3662,7 @@ def hub(*argv: str) -> int:
     return local_forge_main(list(argv), prog="nagoyaction hub")
 
 
-linkcheck = SimpleNamespace(links_in=links_in, classify=_link_classify, resolve=_link_resolve, tracked_files=tracked_files, check_local=check_local, check_remote=check_remote, check_external=check_external, summarize=_link_summarize, unverified_count=_link_unverified_count, exit_code=_link_exit_code, LinkcheckError=LinkcheckError, main=_linkcheck_main)  # Python: nagoyaction.linkcheck.check_local(...)
+linkcheck = SimpleNamespace(links_in=links_in, classify=_link_classify, resolve=_link_resolve, tracked_files=tracked_files, check_local=check_local, check_remote=check_remote, remote_tree_cache=remote_tree_cache, check_external=check_external, summarize=_link_summarize, unverified_count=_link_unverified_count, exit_code=_link_exit_code, LinkcheckError=LinkcheckError, main=_linkcheck_main)  # Python: nagoyaction.linkcheck.check_local(...)
 DELEGATES = {"actionlint": actionlint, "hub": hub, "linkcheck": lambda *argv: _linkcheck_main(list(argv)),
              "localci": lambda *argv: localci_main(list(argv), prog="nagoyaction localci"),
              "publication-gate": lambda *argv: publication_gate_main(list(argv)),

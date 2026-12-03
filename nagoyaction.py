@@ -2007,6 +2007,53 @@ def _rfp_inline_run(run):
     return False
 
 
+# These existing parent contracts accept executable shell inputs rather than
+# data. Keep their names explicit; arbitrary with-values (JSON, paths, etc.)
+# are not shell programs and must not be inspected as such.
+_RFP_COMMAND_INPUTS = {
+    "reusable-follow-main.yml": ("after", "check"),
+    "reusable-stdlib-runtime.yml": ("commands",),
+    "reusable-pages-static.yml": ("build",),
+}
+
+
+def _rfp_command_inputs(uses):
+    if not isinstance(uses, str):
+        return ()
+    prefix = "myon-bioinformatics/myon-bioinformatics/.github/workflows/"
+    local = "./.github/workflows/"
+    if uses.startswith(prefix):
+        filename, sep, ref = uses[len(prefix):].partition("@")
+        if not sep or not ref:
+            return ()
+    elif uses.startswith(local):
+        filename = uses[len(local):]
+    else:
+        return ()
+    return _RFP_COMMAND_INPUTS.get(filename, ())
+
+
+def _rfp_command_input(value, *, sequence=False):
+    """Check declared commands without evaluating GitHub expressions or shell."""
+    if isinstance(value, str) and not value.strip():
+        return None  # optional disabled hook
+    if not isinstance(value, str) or _RFP_EXPR.fullmatch(value.strip()):
+        return "unverified"  # opaque executable input is not a verified command
+    if sequence:
+        # stdlib-runtime declares an ordered list of shell command lines.
+        # Allow each direct invocation, not shell control flow or inline code.
+        value = re.sub(r"\\\r?\n", " ", value)
+        commands = [line for line in value.splitlines()
+                    if line.strip() and not line.lstrip().startswith("#")]
+        if not commands:
+            return "unverified"
+        if all(not _RFP_EXPR.fullmatch(line.strip()) and not _rfp_inline_run(line)
+               for line in commands):
+            return None
+        return "imperative-input"
+    return "imperative-input" if _rfp_inline_run(value) else None
+
+
 def rfp_workflow_findings(document, path):
     """Return policy findings for a parsed GitHub Actions workflow.
 
@@ -2039,7 +2086,25 @@ def rfp_workflow_findings(document, path):
             if "run" in step and _rfp_inline_run(step["run"]):
                 finding("imperative-run", location,
                         "use a canonical CLI, declared env/conditions or NagoyAction pipeline")
+            step_uses = step.get("uses", "")
+            if isinstance(step_uses, str) and step_uses.startswith("actions/github-script@"):
+                options = step.get("with", {})
+                script = options.get("script") if isinstance(options, dict) else None
+                if script is not None and script != "":
+                    finding("imperative-input", location + ".with.script",
+                            "invoke the canonical checked-in CLI instead of embedded JavaScript")
         uses = job.get("uses", "")
+        options = job.get("with", {})
+        for key in _rfp_command_inputs(uses):
+            if not isinstance(options, dict):
+                finding("unverified", str(name) + ".with",
+                        "expected a mapping of reusable workflow inputs")
+                break
+            if key in options:
+                code = _rfp_command_input(options[key], sequence=key == "commands")
+                if code:
+                    finding(code, str(name) + ".with." + key,
+                            "declare direct canonical commands; do not embed a shell program")
         if not isinstance(uses, str) or not (
             uses.startswith(_RFP_COLLECTOR)
             or uses == "./.github/workflows/reusable-junit-identity.yml"

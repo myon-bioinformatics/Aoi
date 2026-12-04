@@ -19,9 +19,9 @@ KNOWN_EXCEPTIONS = {
     # The benchmark regressions load this repository's own scripts helpers.
     ("tests/test_fleet.py", "path:scripts/benchmark_overlap.py"),
     ("tests/test_fleet.py", "path:scripts/benchmark_record_selection.py"),
-    # 🌡️ ヒートマップページは vendor/ の PySaiyanWeBoo で組み、そのテストは -S で scripts/ のページを組む。
-    # PySaiyanWeBoo の PIL は、画像を書くときだけ使う任意の import（ページでは使わない）。
+    # The locked pages dependency is used only by the heatmap builder and its direct regression.
     ("scripts/build_heatmap_page.py", "import:pysaiyanweboo"),
+    ("tests/test_heatmap_page.py", "import:pysaiyanweboo"),
     ("tests/test_heatmap_page.py", "path:scripts/build_heatmap_page.py"),
     # The declarative CI entry point (scripts/ci_checks.py) runs this repository's own scripts helpers.
     ("scripts/ci_checks.py", "path:scripts/build_heatmap_page.py"),

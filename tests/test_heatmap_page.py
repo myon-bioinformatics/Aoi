@@ -1,8 +1,6 @@
-"""🌡️ The heatmap page (scripts/build_heatmap_page.py) is built from the vendored PySaiyanWeBoo under ``python -S``."""
+"""Heatmap page and back navigation from the locked PySaiyanWeBoo pages dependency."""
 import json
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest

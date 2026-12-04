@@ -12,8 +12,7 @@ import os
 import re
 import shutil
 import sys
-import tarfile
-import tempfile
+from runpy import run_path
 import time
 from pathlib import Path
 
@@ -90,60 +89,10 @@ def _cmd_check_aoi_checkout(args: argparse.Namespace) -> int:
     return 0
 
 
-def _overlay_tree_into_aoi(aoi_dir: Path, *, verify_head_tree: bool) -> None:
-    cli_args = _load_cli_args()
-    target = aoi_dir / "nagoyaction"
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True, exist_ok=True)
-    if verify_head_tree:
-        with tempfile.TemporaryDirectory() as tmp:
-            archive_path = Path(tmp) / "head.tar"
-            arc = cli_args.run_command(
-                cli_args.Command(["git", "archive", "--format=tar", "--output", str(archive_path), "HEAD"]),
-                cwd=ROOT,
-                capture=False,
-            )
-            if arc.returncode != 0:
-                raise SystemExit(int(arc.returncode or 1))
-            with tarfile.open(archive_path, "r:") as tf:
-                tf.extractall(target, filter="data")
-    else:
-        ls_res = cli_args.run_command(cli_args.Command(["git", "ls-files", "-z"]), cwd=ROOT, capture=True)
-        if ls_res.returncode != 0:
-            raise SystemExit(int(ls_res.returncode or 1))
-        for rel in (ls_res.stdout or "").split("\0"):
-            if not rel:
-                continue
-            src = ROOT / rel
-            dst = target / rel
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
-
-    add_res = cli_args.run_command(
-        cli_args.Command(["git", "-C", str(aoi_dir), "add", "-A", "nagoyaction"]),
-        cwd=ROOT,
-        capture=False,
-    )
-    if add_res.returncode != 0:
-        raise SystemExit(int(add_res.returncode or 1))
-    if verify_head_tree:
-        wt = cli_args.run_command(
-            cli_args.Command(["git", "-C", str(aoi_dir), "write-tree", "--prefix=nagoyaction/"]),
-            cwd=ROOT,
-            capture=True,
-        )
-        ht = cli_args.run_command(
-            cli_args.Command(["git", "rev-parse", "HEAD^{tree}"]),
-            cwd=ROOT,
-            capture=True,
-        )
-        if wt.returncode != 0 or ht.returncode != 0 or (wt.stdout or "").strip() != (ht.stdout or "").strip():
-            raise SystemExit("overlaid nagoyaction/ tree does not match HEAD^{tree}")
-
-
 def _cmd_overlay_aoi(args: argparse.Namespace) -> int:
-    _overlay_tree_into_aoi((ROOT / args.aoi).resolve(), verify_head_tree=True)
+    run_path(str(ROOT / "vendor/gh_identity.py"))["overlay_checkout"](
+        ROOT, (ROOT / args.aoi).resolve(), "nagoyaction", write=True,
+    )
     return 0
 
 
@@ -276,7 +225,9 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
     )
     if clone_res.returncode != 0:
         return int(clone_res.returncode or 1)
-    _overlay_tree_into_aoi(aoi_dir, verify_head_tree=False)
+    run_path(str(ROOT / "vendor/gh_identity.py"))["overlay_checkout"](
+        ROOT, aoi_dir, "nagoyaction", committed=False, write=True,
+    )
     test_res = cli_args.run_command(
         cli_args.Command(["uv", "run", "--locked", "pytest", "-q", "-c", "pyproject.toml", "nagoyaction/tests"]),
         cwd=aoi_dir,

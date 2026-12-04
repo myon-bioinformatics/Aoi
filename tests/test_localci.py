@@ -925,7 +925,9 @@ def test_overlay_matches_the_committed_tree_only(tmp_path):
     aoi = tmp_path / "aoi"
     aoi.mkdir()
     _git(["git", "init", "-b", "main"], aoi)
-    localci.overlay_nagoyaction(aoi, repo)
+    result = localci._link_provider("gh_identity").overlay_checkout(repo, aoi, "nagoyaction", write=True)
+    assert result["committed_tree_verified"] is True
+    assert result["source_tree_sha"] == result["staged_tree_sha"]
     assert (aoi / "nagoyaction" / "hello.txt").read_text(encoding="utf-8") == "hi\n"
     assert not (aoi / "nagoyaction" / "secret.txt").exists()
 
@@ -970,9 +972,10 @@ def test_full_suite_checks_out_the_resolved_sha(tmp_path, monkeypatch):
         dest.mkdir(parents=True)
         return dest
 
-    def overlay(aoi, root, runner):
-        del root, runner
+    def overlay(root, aoi, prefix, *, write):
+        assert root == tmp_path
         assert aoi == tmp_path / ".localci" / "aoi"
+        assert prefix == "nagoyaction" and write is True
 
     def collect(aoi, runner):
         del runner
@@ -981,7 +984,9 @@ def test_full_suite_checks_out_the_resolved_sha(tmp_path, monkeypatch):
 
     monkeypatch.setattr(localci, "resolve_source", resolve_source)
     monkeypatch.setattr(localci, "checkout_aoi", checkout)
-    monkeypatch.setattr(localci, "overlay_nagoyaction", overlay)
+    from types import SimpleNamespace
+    provider = SimpleNamespace(overlay_checkout=overlay, GitInspectionError=RuntimeError)
+    monkeypatch.setattr(localci, "_link_provider", lambda name: provider if name == "gh_identity" else None)
     monkeypatch.setattr(localci, "collect_aoi_tests", collect)
     checks, limits, cwd, prefix, got = localci.prepare_pytest(
         tmp_path, pytest_paths=None, skip_pytest=False, self_tests=False,

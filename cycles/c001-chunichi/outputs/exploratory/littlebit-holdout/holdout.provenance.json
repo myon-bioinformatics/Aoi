@@ -100,14 +100,14 @@
   "source_relocation_note": "2026-11-15: PythDRagoras main f6c0fb72 (#46, pulled into Aoi by subtree merge) moved these files to pythdragoras/core/ without changing their bytes. source_sha256 keys stay the paths in source_reference; the bytes at the new paths are verified the same way. holdout.json and holdout.md were not regenerated.",
   "candidate_source_snapshot": {
     "repository": "myon-bioinformatics/PythDRagoras",
-    "commit_sha": "5dda3a96dc4053210504665f596b9a09411553ef",
-    "tree_sha": "116fc70b86424cd9f2c9acd3199bff831cc32326",
+    "commit_sha": "7b79e84672bf9898f8ca22351abdbef064b889ff",
+    "tree_sha": "64842d928b3c1ec119529bd7095fd5c8e6c2878d",
     "source_sha256": {
       "pythdragoras/littlebit_approx.py": "1bbf9c09f97e131c527693493c63912b57bbba38fff8dd0a8cfec8dc04959319",
       "pythdragoras/littlebit_holdout.py": "ef888f9ee84b70c0a38b88610546c10e5a8e677e05fbd6779fdd59559be57065",
       "pythdragoras/littlebit_prune.py": "8dcd3603dc75300e757de706cfefa32b1e75accce6e3a2cb0dda74814b05d63b",
-      "pythdragoras/propositions.py": "6a2f9115e7f285d0cea88a0c004366da1d30b42d3fec154d397bec396a819849",
-      "pythdragoras/pythdragoras.py": "e4aa1076bad918896374cbe4e37fc79b2031be436ad31e4156a16f236ed6b592",
+      "pythdragoras/propositions.py": "49d01ba1e509362273edef35cd102b8ef20d4885da185b83cd2aa14b09b80212",
+      "pythdragoras/pythdragoras.py": "6cef5746ea441ddcffa7ad51d031fd7ff3d5ad45a2f72d0bf13653c487ab1aec",
       "pythdragoras/registration_audit.py": "4b69cded14220a232888f403c5e593f4fcfd9800579367dcead8a82b35a3e569",
       "pythdragoras/rule_search.py": "0acc51681a80288783cb7ae1282d005f3d774beeba0d76946926d1a7c74f1692"
     },
@@ -147,18 +147,18 @@
       {
         "path": "pythdragoras/propositions.py",
         "evidence_sha256": "7222a63014d7dca091757d6eab65f38dfb2345e67b9d5415e4e415f830973189",
-        "current_sha256": "6a2f9115e7f285d0cea88a0c004366da1d30b42d3fec154d397bec396a819849",
+        "current_sha256": "49d01ba1e509362273edef35cd102b8ef20d4885da185b83cd2aa14b09b80212",
         "artifacts_regenerated": false,
         "inputs_regenerated": false,
-        "reason": "Commit 3a7592d added uniform proposition diagnostics (metrics and seed_sensitivity) after the holdout evidence was frozen. holdout.json and holdout.md stay at their evidence hashes. This is not a regenerated baseline."
+        "reason": "Commit 3a7592d added uniform proposition diagnostics (metrics and seed_sensitivity) after the holdout evidence was frozen. holdout.json and holdout.md stay at their evidence hashes. This is not a regenerated baseline. 2026-12-04: reviewed 7b79e84672bf9898f8ca22351abdbef064b889ff (Wilson score interval delegated to the canonical standard-library calculator; original 12-place rounding and endpoint policy retained). Previous candidate SHA-256 6a2f9115e7f285d0cea88a0c004366da1d30b42d3fec154d397bec396a819849. PythDRagoras run 47312375463 reported 597 passed and two strict provenance failures; no historical inputs or artifacts were regenerated. This records current source divergence, not scientific reproduction."
       },
       {
         "path": "pythdragoras/pythdragoras.py",
         "evidence_sha256": "9b1bd96469a009ab207efa3ac6f6affdd3a12dbfe00b34c1c67147351607cd7b",
-        "current_sha256": "e4aa1076bad918896374cbe4e37fc79b2031be436ad31e4156a16f236ed6b592",
+        "current_sha256": "6cef5746ea441ddcffa7ad51d031fd7ff3d5ad45a2f72d0bf13653c487ab1aec",
         "artifacts_regenerated": false,
         "inputs_regenerated": false,
-        "reason": "The same diagnostics commit added an optional --seed-evaluation path. The LittleBit holdout CLI does not use it, and the frozen artifacts were not rewritten. On 2026-11-15 PythDRagoras main f6c0fb72741ff7c2c9a448326485788df70cb9de (#37 to #46, pulled into Aoi by subtree merge) made pythdragoras.py the generic stdlib single file; the season and proposition code moved to core/ and npb/ (#46). Previous current 75cc9260fdce559e74bf671d3450b22d9745bbb1abbb1c70055e63574c093d72 was the file before that change. myon reviewed and approved re-recording the current SHA-256 on 2026-11-15. holdout.json and holdout.md stay at their evidence hashes and were not regenerated. This is not a regenerated baseline. On 2026-11-23 PythDRagoras #60 re-applied #57: help strings for nine argparse arguments in pythdragoras.py (no argument, default, or behaviour changed; #59 had reverted #57 because of this hash). Previous current e9070752956a1902ae95595cdbc5cfd4652c8e43c3ac302060b2e33a8cda324c was the file before that change. myon reviewed and approved re-recording the current SHA-256 on 2026-11-23. holdout.json and holdout.md stay at their evidence hashes and were not regenerated. This is not a regenerated baseline. e225f17270f8a18779de98f3d7b326987a3047f5 and 0839d62a62badd535604358ff3410c6badaf4fd8: additive sigmoid, softmax, softmax_top_bounds and range_screen helpers. Removing exactly the added block gives the previous Aoi blob 8979a80c260941bf2c20f8087b361c6bfb164446; existing functions are byte-identical."
+        "reason": "The same diagnostics commit added an optional --seed-evaluation path. The LittleBit holdout CLI does not use it, and the frozen artifacts were not rewritten. On 2026-11-15 PythDRagoras main f6c0fb72741ff7c2c9a448326485788df70cb9de (#37 to #46, pulled into Aoi by subtree merge) made pythdragoras.py the generic stdlib single file; the season and proposition code moved to core/ and npb/ (#46). Previous current 75cc9260fdce559e74bf671d3450b22d9745bbb1abbb1c70055e63574c093d72 was the file before that change. myon reviewed and approved re-recording the current SHA-256 on 2026-11-15. holdout.json and holdout.md stay at their evidence hashes and were not regenerated. This is not a regenerated baseline. On 2026-11-23 PythDRagoras #60 re-applied #57: help strings for nine argparse arguments in pythdragoras.py (no argument, default, or behaviour changed; #59 had reverted #57 because of this hash). Previous current e9070752956a1902ae95595cdbc5cfd4652c8e43c3ac302060b2e33a8cda324c was the file before that change. myon reviewed and approved re-recording the current SHA-256 on 2026-11-23. holdout.json and holdout.md stay at their evidence hashes and were not regenerated. This is not a regenerated baseline. e225f17270f8a18779de98f3d7b326987a3047f5 and 0839d62a62badd535604358ff3410c6badaf4fd8: additive sigmoid, softmax, softmax_top_bounds and range_screen helpers. Removing exactly the added block gives the previous Aoi blob 8979a80c260941bf2c20f8087b361c6bfb164446; existing functions are byte-identical. 2026-12-04: reviewed 7b79e84672bf9898f8ca22351abdbef064b889ff (additive standard-library Wilson score interval; existing calculator functions unchanged). Previous candidate SHA-256 e4aa1076bad918896374cbe4e37fc79b2031be436ad31e4156a16f236ed6b592. PythDRagoras run 47312375463 reported 597 passed and two strict provenance failures; no historical inputs or artifacts were regenerated. This records current source divergence, not scientific reproduction."
       },
       {
         "path": "pythdragoras/rule_search.py",
@@ -169,6 +169,6 @@
         "reason": "6d2c1824a1e59315db7abc31067029ceaaea0ac1: pythlib package-qualified imports, direct-script import-root setup and lazy prune import; rule scoring and search computation unchanged."
       }
     ],
-    "note": "Reviewed source subset for the independent PythDRagoras checkout used by its existing CI overlay. Seven exact source digests, not an attestation of the entire checkout or of bitwise scientific regeneration. All original source, input and artifact hashes and the current Aoi source_divergence remain unchanged. After a real non-squash subtree synchronization and Aoi caller migration, promote these reviewed divergence/relocation records in the same PR and remove this candidate field; re-review if any bytes differ."
+    "note": "Reviewed source subset for the independent PythDRagoras checkout used by its existing CI overlay. Seven exact source digests, not an attestation of the entire checkout or of bitwise scientific regeneration. All original source, input and artifact hashes and the current Aoi source_divergence remain unchanged. After a real non-squash subtree synchronization and Aoi caller migration, promote these reviewed divergence/relocation records in the same PR and remove this candidate field; re-review if any bytes differ. 2026-12-04: Wilson interval extraction reviewed as a two-file source divergence; historical source/input/artifact hashes and Aoi source_divergence are unchanged."
   }
 }

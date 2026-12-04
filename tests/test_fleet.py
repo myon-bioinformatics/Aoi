@@ -36,6 +36,8 @@ ACCEPTED = {
     "vendor/cli_args.py",
     "vendor/py_launch.cjs",
     "vendor/fleet_check.py",
+    "vendor/gh_identity.py",
+    "vendor/gh_identity-LICENSE",
 }  # 🔁 locked destinations; they follow main
 # Node 入口: ツール名 -> 本体（トップにはメインだけ。ツールは pythlib/ にいる）。環境変数は <TOOL>_PYTHON
 SCRIPTS = {
@@ -60,6 +62,8 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
         "vendor/py_launch.cjs": ("myon-bioinformatics/Aoi", "vendor/py_launch.cjs"),
         "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
+        "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),
+        "vendor/gh_identity-LICENSE": ("myon-bioinformatics/gh_identity", "LICENSE"),
     }
     rows = fleet.check_lock(ROOT, sources=sources)
     assert set(rows) == set(sources)
@@ -196,3 +200,17 @@ def test_ci_ref_resolution_rejects_ambiguous_wrong_and_failed_results(monkeypatc
     monkeypatch.setattr(cli, "run_command", lambda *a, **k: SimpleNamespace(returncode=0, stdout=f"{sha}\t{ref}\n", stderr=""))
     assert helper._cmd_resolve_repo(args) == 0
     assert output.read_text(encoding="utf-8") == f"sha={sha}\n"
+
+
+def test_ci_overlay_uses_canonical_gh_identity(monkeypatch, tmp_path):
+    from argparse import Namespace
+    helper = load_vendored("pythdragoras_ci_overlay_test", "scripts/ci_checks.py")
+    calls = []
+    def overlay(source, destination, prefix, *, write):
+        calls.append((source, destination, prefix, write))
+    def load(path):
+        assert Path(path) == ROOT / "vendor/gh_identity.py"
+        return {"overlay_checkout": overlay}
+    monkeypatch.setattr(helper, "run_path", load)
+    assert helper._cmd_overlay_aoi(Namespace(aoi=str(tmp_path))) == 0
+    assert calls == [(ROOT, tmp_path.resolve(), "pythdragoras", True)]

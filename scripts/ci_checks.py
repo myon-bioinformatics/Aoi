@@ -13,8 +13,7 @@ import os
 import re
 import shutil
 import sys
-import tarfile
-import tempfile
+from runpy import run_path
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -129,59 +128,10 @@ def _cmd_resolve_repo(args: argparse.Namespace) -> int:
     return 0
 
 
-def _overlay_tree(aoi_dir: Path, *, verify_head_tree: bool) -> None:
-    cli_args = _load_cli_args()
-    target = aoi_dir / "pythdragoras"
-    if target.exists():
-        shutil.rmtree(target)
-    target.mkdir(parents=True, exist_ok=True)
-    if verify_head_tree:
-        with tempfile.TemporaryDirectory() as tmp:
-            tar_path = Path(tmp) / "head.tar"
-            arc = cli_args.run_command(
-                cli_args.Command(["git", "archive", "--format=tar", "--output", str(tar_path), "HEAD"]),
-                cwd=ROOT,
-                capture=False,
-            )
-            if arc.returncode != 0:
-                raise SystemExit(int(arc.returncode or 1))
-            with tarfile.open(tar_path, "r:") as tf:
-                tf.extractall(target, filter="data")
-    else:
-        ls_res = cli_args.run_command(cli_args.Command(["git", "ls-files", "-z"]), cwd=ROOT, capture=True)
-        if ls_res.returncode != 0:
-            raise SystemExit(int(ls_res.returncode or 1))
-        for rel in (ls_res.stdout or "").split("\0"):
-            if not rel:
-                continue
-            dst = target / rel
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / rel, dst)
-
-    add_res = cli_args.run_command(
-        cli_args.Command(["git", "-C", str(aoi_dir), "add", "-A", "pythdragoras"]),
-        cwd=ROOT,
-        capture=False,
-    )
-    if add_res.returncode != 0:
-        raise SystemExit(int(add_res.returncode or 1))
-    if verify_head_tree:
-        wt = cli_args.run_command(
-            cli_args.Command(["git", "-C", str(aoi_dir), "write-tree", "--prefix=pythdragoras/"]),
-            cwd=ROOT,
-            capture=True,
-        )
-        ht = cli_args.run_command(
-            cli_args.Command(["git", "rev-parse", "HEAD^{tree}"]),
-            cwd=ROOT,
-            capture=True,
-        )
-        if wt.returncode != 0 or ht.returncode != 0 or (wt.stdout or "").strip() != (ht.stdout or "").strip():
-            raise SystemExit("overlaid pythdragoras/ tree does not match HEAD^{tree}")
-
-
 def _cmd_overlay_aoi(args: argparse.Namespace) -> int:
-    _overlay_tree((ROOT / args.aoi).resolve(), verify_head_tree=True)
+    run_path(str(ROOT / "vendor/gh_identity.py"))["overlay_checkout"](
+        ROOT, (ROOT / args.aoi).resolve(), "pythdragoras", write=True,
+    )
     return 0
 
 
@@ -238,7 +188,9 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
     )
     if clone_res.returncode != 0:
         return int(clone_res.returncode or 1)
-    _overlay_tree(aoi_dir, verify_head_tree=False)
+    run_path(str(ROOT / "vendor/gh_identity.py"))["overlay_checkout"](
+        ROOT, aoi_dir, "pythdragoras", committed=False, write=True,
+    )
     test_res = cli_args.run_command(
         cli_args.Command(["uv", "run", "--locked", "pytest", "-q", "-c", "pyproject.toml", "pythdragoras/tests"]),
         cwd=aoi_dir,

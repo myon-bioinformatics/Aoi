@@ -88,8 +88,12 @@ def test_every_action_is_pinned_to_its_reviewed_commit():
 # ==== CI setup: interpreter prepared before the first python/uv command, Node 26 guard, verify-only vendor dispatch
 
 def test_vendor_dispatch_verifies_lock_on_resolved_parent_main():
-    fleet.workflow_job(ROOT, "vendor-dispatch", node_floor=26, dispatch_lock="vendor.lock.json",
-                       setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"', "activate-environment: true"))
+    job = fleet.workflow_job(ROOT, "vendor-dispatch",
+                             setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"', "activate-environment: true"))
+    assert "actions/setup-node@" in job
+    assert 'node-version: "26"' in job
+    assert "scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent --output-name sha" in job
+    assert "scripts/ci_checks.py verify-vendor-dispatch --parent-dir .parent-driver --manifest vendor.lock.json" in job
 
 
 def test_ci_requires_node_for_node_entry_parity():
@@ -98,7 +102,8 @@ def test_ci_requires_node_for_node_entry_parity():
                              inputs=('python-version: "${{ matrix.python == \'3.x\' && \'3\' || matrix.python }}"', "activate-environment: true"))
     assert "actions/setup-node@" in job
     assert "node-version: '26'" in job
-    assert "Require supported Node in parity CI" in job
+    assert "Require supported Node in parity CI" not in job
+    assert "enforce-rfp: true" in fleet.workflow_job(ROOT, "actionlint")
 
 
 # ==== Node entry: parity with each tool's .py, and the launcher contract under each tool's <TOOL>_PYTHON

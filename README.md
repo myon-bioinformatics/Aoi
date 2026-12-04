@@ -413,3 +413,32 @@ that implements the option (xprobe #112). Declared paths and known Python NAME
 references are changed only in the temporary copy; stale dynamic strings remain
 detectable. This is lexical mutation, not scope-aware refactoring. A provider
 without the requested capability fails rather than silently skipping it.
+
+
+#### Deletion mutation acceptance
+
+Use the same `relocation` command and the accepted xprobe deletion provider
+(xprobe #113, `ec6b2019ddc62bf65ac8b0e949625e8a21e85d3e`). Declare an identity layout; all files exist
+in the baseline, and only the candidate omits the listed files:
+
+```toml
+entry = "check.py"
+cwd = "workspace"
+delete_files = ["legacy.py"]
+
+[files]
+"check.py" = "check.py"
+"canonical.py" = "canonical.py"
+"legacy.py" = "legacy.py"
+```
+
+For a separate definition-deletion trial, omit `delete_files` and declare
+`[python_deletions]` with e.g. `"canonical.py" = ["old_function"]`. The
+entry and explicit `@file:` argument bindings must survive the trial. The
+xprobe provider validates and stages the deletion and compares the observed
+bytes. `deletion_failed` or `output_changed` exits 1, and a failed baseline
+is inconclusive, not a detected dependency. The original checkout is never
+edited. Use one removal per trial to attribute a dependency. Real subprocess
+regressions in the existing RFP CI lane exercise stale file requirements and
+dynamic function references, then the migrated canonical callers. These are
+small synthetic fixtures modeled on Aoi/QueRyu, not a full Aoi replay.

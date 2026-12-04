@@ -106,3 +106,26 @@ def test_declared_rename_plan_passes_to_canonical_probe():
                                  probe=probe, command=None, run_bytes=None, build_env=None)
     assert seen == [plan]
     assert report["rename_rules"] == 3
+
+
+def test_declared_deletion_plan_delegates_to_xprobe():
+    plan = {"entry": "check.py", "files": {"check.py": "check.py",
+                                         "old.py": "old.py", "provider.py": "provider.py"},
+            "delete_files": ["old.py"], "python_deletions": {"provider.py": ["old_fn"]}}
+    seen = []
+
+    def probe(root, files, *, observe, delete_files, python_deletions):
+        seen.append((delete_files, python_deletions))
+        assert files == plan["files"]
+        return {"schema": "xprobe-deletion/1", "status": "deletion_failed"}
+
+    report = na.relocation_check(".", plan, probe=probe, command=None, run_bytes=None, build_env=None)
+    assert seen == [(["old.py"], {"provider.py": ["old_fn"]})]
+    assert report["status"] == "deletion_failed"
+
+
+@pytest.mark.parametrize("removed", [["scripts/tool.py"], ["data.txt"], "data.txt"])
+def test_deletion_cannot_remove_explicit_command_bindings(removed):
+    with pytest.raises(ValueError, match="deletion must retain|delete_files must be an array"):
+        na.relocation_check(".", {**manifest(), "delete_files": removed}, probe=None,
+                            command=None, run_bytes=None, build_env=None)

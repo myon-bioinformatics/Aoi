@@ -271,5 +271,62 @@ class RfpContract(unittest.TestCase):
             self.assertEqual(json.loads(result.stdout)["findings"][0]["code"], "unverified")
 
 
+    def test_real_deletion_mutation_cli(self):
+        # Existing RFP CI supplies the accepted xprobe checkout and its
+        # locked cli_args provider. No alternate staging or process engine.
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real deletion provider is exercised by the RFP CI lane")
+        xp = Path(source).resolve()
+        cli = xp.parent / "vendor/cli_args.py"
+        self.assertTrue(cli.is_file())
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            originals = {
+                "canonical.py": "def calculate(): return 42\n",
+                "legacy.py": "from canonical import calculate\n",
+                "provider.py": "def load_vendored(): return 42\ndef _load_numpy_min(): return load_vendored()\n",
+            }
+            for name, content in originals.items():
+                (root / name).write_text(content, encoding="utf-8")
+            config = root / "probe.toml"
+            cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
+                   str(config), "--root", tmp, "--xprobe-source", str(xp), "--cli-args-source", str(cli)]
+            entry = root / "check.py"
+            cases = [
+                ('delete_files = ["legacy.py"]\n', "",
+                 "from pathlib import Path\nfrom canonical import calculate\n"
+                 "assert Path('legacy.py').is_file()\nprint(calculate())\n",
+                 "from canonical import calculate\nprint(calculate())\n"),
+                ("", '\n[python_deletions]\n"provider.py" = ["_load_numpy_min"]\n',
+                 "import provider\nprint(getattr(provider, '_load_numpy_min')())\n",
+                 "import provider\nprint(provider.load_vendored())\n"),
+            ]
+            for option, tail, stale, migrated in cases:
+                config.write_text(
+                    'entry = "check.py"\ncwd = "workspace"\n' + option +
+                    '[files]\n"check.py" = "check.py"\n"canonical.py" = "canonical.py"\n'
+                    '"legacy.py" = "legacy.py"\n"provider.py" = "provider.py"\n' + tail,
+                    encoding="utf-8")
+                with self.subTest(option=option, tail=tail):
+                    for script, expected, code in ((stale, "deletion_failed", 1), (migrated, "pass", 0)):
+                        entry.write_text(script, encoding="utf-8")
+                        result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+                        self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                        report = json.loads(result.stdout)
+                        self.assertEqual(report["schema"], "xprobe-deletion/1")
+                        self.assertEqual(report["status"], expected)
+                        self.assertEqual(len(report["observations"]), 2)
+                        self.assertEqual(report["observations"][0]["returncode"], 0)
+                        if code:
+                            self.assertEqual(report["observations"][1]["returncode"], 1)
+                            self.assertIsNone(report["candidate_sha256"])
+                        else:
+                            self.assertEqual(report["baseline_sha256"], report["candidate_sha256"])
+                        self.assertEqual(entry.read_text(encoding="utf-8"), script)
+                        for name, content in originals.items():
+                            self.assertEqual((root / name).read_text(encoding="utf-8"), content)
+
+
 if __name__ == "__main__":
     unittest.main()

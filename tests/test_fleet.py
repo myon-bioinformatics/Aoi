@@ -20,13 +20,6 @@ fleet = load_vendored("dragowing_fleet_check", "vendor/fleet_check.py")
 
 WORKFLOWS = fleet.repo_root(__file__)  # 単独では ROOT。Aoi の中では、ワークフローを持つ一番近い親
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
-ACCEPTED = {"vendor/fleet_check.py",
-            # 📊 親の stdlib_min の plotly_min（静止の図の SVG を Chrome なしで描く）
-            "vendor/tools/stdlib_min/plotly_min.py",
-            # 📝 自作の markdown.py（ページの文章。Python-Markdown の代わり）
-            "vendor/markdown/markdown.py",
-            "vendor/cli_args/cli_args.py",
-            "vendor/cli_args/LICENSE"}  # 🔁 locked destinations; they follow main
 # destination -> (repository, source)。Aoi の写しは vendor/aoi/<source>。使わない shrink_module.py・polars_min.py などは置かない
 SOURCES = {"vendor/aoi/shrink/numpy_min.py": ("myon-bioinformatics/Aoi", "shrink/numpy_min.py")}
 SOURCES["vendor/fleet_check.py"] = (fleet.PARENT, "fleet_check.py")
@@ -234,7 +227,7 @@ def test_ci_queryu_verification_preserves_git_blob_bytes(monkeypatch, tmp_path):
     module = run_path(str(ROOT / "scripts/ci_checks.py"))
     provider = module["cli_args"]
     verify = module["cmd_verify_queryu_source"]
-    repo = tmp_path / "queryu"
+    repo = tmp_path / "source-checkout"
     repo.mkdir()
 
     def git(*args):

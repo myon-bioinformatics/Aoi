@@ -51,7 +51,7 @@ If unsupported words or conditions remain, it also exits 1 and asks for clarific
 ### Evidence for uninterpreted input (Issue #30)
 
 `parse_input()` separates the NFKC and whitespace normalization used for reading from the stored original text.
-The existing `(Query, unread)` contract of `parse()` is kept.
+Use the returned `ParsedInput.query`, `status`, `diagnostics` and `unread_spans` directly. The candidate selection accepts the already parsed `Query`; it does not parse the question again.
 The CLI JSON, the `--log` JSONL, and intake receipts carry the same evidence.
 
 | Field | Meaning |
@@ -60,7 +60,7 @@ The CLI JSON, the `--log` JSONL, and intake receipts carry the same evidence.
 | `unread_spans` | `start`, `end`, and `raw_text` of uninterpreted ranges. 0-based, end-exclusive, in Python Unicode code points. `raw_text[start:end]` always equals the range's original text. Not UTF-8 bytes or UTF-16 offsets |
 | `parse_status` | Machine value `parsed` / `undetermined`. `parsed` means the syntax was read, not a research judgment of holding |
 | `parse_diagnostics` | A stable `code` and a human-readable `explanation`. The explanation text is not used for machine decisions |
-| `unread` | Human-readable display kept for compatibility. Not the source of truth for original text or spans |
+| `unread` | Human-readable diagnostic display. Not the source of truth for original text or spans |
 
 Q5 `P121 は 2026 年で確かめられた？` ("Was P121 confirmed in 2026?") is `parse_status=undetermined`.
 `unread_spans` holds `{start: 7, end: 20, raw_text: "2026 年で確かめられた"}`.

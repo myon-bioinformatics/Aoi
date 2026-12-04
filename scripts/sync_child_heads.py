@@ -1,0 +1,140 @@
+"""Prepare registered Aoi subtrees for the existing scheduled follow-main gate.
+
+Only local, non-squash Git merges are made; this adapter never pushes.
+The common gate owns vendor synchronization, final checks and publication.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from check_child_heads import URL_TEMPLATE, _git, _reject_legacy_vendor_consumers, validate_heads
+from repo_checks import _repository_id
+
+
+SCHEMA = "aoi-subtree-sync/1"
+
+
+def registry(root: Path) -> dict:
+    _reject_legacy_vendor_consumers(root)
+    heads = validate_heads(json.loads((root / "child-heads.json").read_text(encoding="utf-8")))
+    if heads["ref"] != "main":
+        raise ValueError("automatic subtree sync requires main")
+    prefixes = set()
+    for name, entry in heads["heads"].items():
+        prefix = entry["optional"]["subtree_prefix"]
+        # Aoi's registered children are distinct top-level directories.
+        if (not name.startswith("myon-bioinformatics/")
+                or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_-]*", prefix)
+                or prefix in prefixes or (root / prefix).is_symlink()):
+            raise ValueError("invalid automatic subtree registry")
+        prefixes.add(prefix)
+    return heads
+
+
+def prepare(root: Path, heads: dict, report: dict, *,
+            identify=_repository_id, url_template=URL_TEMPLATE) -> None:
+    if _git("rev-parse", "--is-shallow-repository", cwd=root).strip() != "false":
+        raise ValueError("subtree synchronization requires complete Git history")
+    if _git("status", "--porcelain=v1", "--untracked-files=all", cwd=root).strip():
+        raise ValueError("subtree synchronization requires a clean checkout")
+    report["source_sha"] = _git("rev-parse", "HEAD", cwd=root).strip()
+    for name, entry in sorted(heads["heads"].items()):
+        prefix = entry["optional"]["subtree_prefix"]
+        row = {"repository": name, "prefix": prefix, "repository_id": entry["repository_id"],
+               "status": "unverified"}
+        report["children"].append(row)
+        repo_id, full_name = identify(name, require_public_active=True)
+        if repo_id != entry["repository_id"] or full_name.casefold() != name.casefold():
+            raise ValueError("repository identity mismatch: " + name)
+        url = url_template.format(repository=name)
+        _git("fetch", "-q", "--no-tags", "--no-recurse-submodules", url, "refs/heads/main",
+             cwd=root, timeout=600)
+        tip = _git("rev-parse", "FETCH_HEAD^{commit}", cwd=root).strip()
+        target = _git("rev-parse", tip + "^{tree}", cwd=root).strip()
+        row.update(commit_sha=tip, tree_sha=target)
+        before = _git("rev-parse", "HEAD", cwd=root).strip()
+        original = _git("rev-parse", before + ":" + prefix, cwd=root).strip()
+        row["previous_tree_sha"] = original
+        if original != target:
+            historical = _git("log", "--first-parent", "--format=%T", tip, cwd=root).splitlines()
+            if original not in historical:
+                raise ValueError("unreconciled Aoi subtree change: " + name)
+        if _git("merge-base", before, tip, cwd=root).strip() == tip:
+            if original != target:
+                raise ValueError("reachable child commit does not match prefix: " + name)
+            row["status"] = "unchanged"
+        else:
+            _git("-c", "user.name=github-actions[bot]", "-c",
+                 "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+                 "subtree", "merge", "--prefix=" + prefix,
+                 "-m", "Sync " + prefix + " at " + tip, tip, cwd=root, timeout=600)
+            merged = _git("rev-parse", "HEAD", cwd=root).strip()
+            if _git("show", "-s", "--format=%P", merged, cwd=root).split() != [before, tip]:
+                raise ValueError("non-squash merge parents not preserved: " + name)
+            changed = _git("diff", "--no-renames", "--name-only", "-z", before, merged, cwd=root)
+            if any(not path.startswith(prefix + "/") for path in changed.split("\0") if path):
+                raise ValueError("subtree merge changed outside prefix: " + name)
+            row.update(status="merged", merge_sha=merged)
+        if _git("rev-parse", "HEAD:" + prefix, cwd=root).strip() != target:
+            raise ValueError("subtree tree mismatch: " + name)
+    report["prepared_sha"] = _git("rev-parse", "HEAD", cwd=root).strip()
+    report["status"] = "ready"
+
+
+def verify(root: Path, heads: dict, report: dict) -> None:
+    if report.get("schema") != SCHEMA or report.get("status") != "ready":
+        raise ValueError("subtree preparation was not complete")
+    rows = report["children"]
+    if len(rows) != len(heads["heads"]) or {row["repository"] for row in rows} != set(heads["heads"]):
+        raise ValueError("incomplete subtree preparation evidence")
+    prepared = report["prepared_sha"]
+    if not re.fullmatch(r"[0-9a-f]{40}", prepared):
+        raise ValueError("invalid prepared commit")
+    if _git("merge-base", "HEAD", prepared, cwd=root).strip() != prepared:
+        raise ValueError("final candidate lost prepared history")
+    for row in rows:
+        entry = heads["heads"][row["repository"]]
+        prefix = entry["optional"]["subtree_prefix"]
+        if (row["status"] not in ("merged", "unchanged") or row["prefix"] != prefix
+                or row["repository_id"] != entry["repository_id"]):
+            raise ValueError("invalid subtree preparation row")
+        tip, tree = row["commit_sha"], row["tree_sha"]
+        if not all(re.fullmatch(r"[0-9a-f]{40}", value) for value in (tip, tree)):
+            raise ValueError("invalid child SHA")
+        if (_git("rev-parse", tip + "^{tree}", cwd=root).strip() != tree
+                or _git("rev-parse", "HEAD:" + prefix, cwd=root).strip() != tree
+                or _git("merge-base", "HEAD", tip, cwd=root).strip() != tip):
+            raise ValueError("final candidate lost child tree or history: " + prefix)
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--verify", type=Path)
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+    report = {"schema": SCHEMA, "status": "failed", "children": []}
+    try:
+        heads = registry(root)
+        if args.verify:
+            verify(root, heads, json.loads(args.verify.read_text(encoding="utf-8")))
+        else:
+            prepare(root, heads, report)
+            verify(root, heads, report)
+        return 0
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError, KeyError, TypeError) as error:
+        report.update(status="failed", error=str(error))
+        print("subtree sync: " + str(error), file=sys.stderr)
+        return 1
+    finally:
+        if not args.verify:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

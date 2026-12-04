@@ -1,0 +1,115 @@
+"""Local, offline regression for scheduled non-squash subtree preparation."""
+import copy
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import sync_child_heads as sync
+from check_child_heads import _git
+
+NAME = "myon-bioinformatics/fixture"
+
+
+def git(root, *args):
+    return _git(*args, cwd=root).strip()
+
+
+def commit(root, path, text):
+    (root / path).write_text(text, encoding="utf-8")
+    git(root, "add", "--", path)
+    git(root, "commit", "-qm", path)
+    return git(root, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repositories(tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
+    child, parent = tmp_path / "child", tmp_path / "parent"
+    for root in (child, parent):
+        root.mkdir()
+        git(root, "init", "-q", "--initial-branch=main")
+        git(root, "config", "user.name", "Test")
+        git(root, "config", "user.email", "test@example.invalid")
+    initial = commit(child, "child.txt", "old")
+    commit(parent, "root.txt", "root")
+    heads = {"schema": "child-heads/1", "ref": "main", "heads": {
+        NAME: {"repository_id": 7, "optional": {"subtree_prefix": "sub"}}}}
+    commit(parent, "child-heads.json", json.dumps(heads))
+    git(parent, "subtree", "add", "--prefix=sub", child.as_uri(), "refs/heads/main")
+    assert git(parent, "rev-parse", "HEAD^2") == initial
+    tip = commit(child, "child.txt", "new")
+    return parent, child, tip
+
+
+def prepare(parent, child, *, identify=lambda name, **kw: (7, name)):
+    report = {"schema": sync.SCHEMA, "status": "failed", "children": []}
+    sync.prepare(parent, sync.registry(parent), report, identify=identify,
+                 url_template=child.as_uri())
+    return report
+
+
+def test_merge_and_vendor_candidate_are_exact_and_second_parent_survives(repositories):
+    parent, child, tip = repositories
+    before = git(parent, "rev-parse", "HEAD")
+    report = prepare(parent, child)
+    assert report["status"] == "ready"
+    assert report["children"][0]["status"] == "merged"
+    assert git(parent, "show", "-s", "--format=%P", "HEAD").split() == [before, tip]
+    assert git(parent, "rev-parse", "HEAD:sub") == git(child, "rev-parse", "HEAD^{tree}")
+    commit(parent, "vendor.txt", "ordinary vendor sync")
+    sync.verify(parent, sync.registry(parent), report)
+    after = git(parent, "rev-parse", "HEAD")
+    again = prepare(parent, child)
+    assert again["children"][0]["status"] == "unchanged"
+    assert git(parent, "rev-parse", "HEAD") == after
+    commit(parent, "sub/child.txt", "unexpected mutation")
+    with pytest.raises(ValueError, match="lost child tree"):
+        sync.verify(parent, sync.registry(parent), report)
+
+
+def test_divergence_is_not_overwritten(repositories):
+    parent, child, _ = repositories
+    head = commit(parent, "sub/child.txt", "Aoi-only change")
+    with pytest.raises(ValueError, match="unreconciled"):
+        prepare(parent, child)
+    assert git(parent, "rev-parse", "HEAD") == head
+    assert (parent / "sub/child.txt").read_text() == "Aoi-only change"
+
+
+def test_wrong_repository_and_dirty_checkout_block(repositories):
+    parent, child, _ = repositories
+    head = git(parent, "rev-parse", "HEAD")
+    with pytest.raises(ValueError, match="identity mismatch"):
+        prepare(parent, child, identify=lambda name, **kw: (9, name))
+    assert git(parent, "rev-parse", "HEAD") == head
+    (parent / "untracked").write_text("x")
+    with pytest.raises(ValueError, match="clean checkout"):
+        prepare(parent, child)
+
+
+def test_incomplete_or_forged_evidence_blocks(repositories):
+    parent, child, _ = repositories
+    report = prepare(parent, child)
+    missing = copy.deepcopy(report)
+    missing["children"] = []
+    with pytest.raises(ValueError, match="incomplete"):
+        sync.verify(parent, sync.registry(parent), missing)
+    forged = copy.deepcopy(report)
+    forged["children"][0]["tree_sha"] = "a" * 40
+    with pytest.raises(ValueError, match="lost child tree"):
+        sync.verify(parent, sync.registry(parent), forged)
+
+
+def test_schedule_uses_one_existing_follow_main_and_handoff():
+    workflow = (ROOT / ".github/workflows/shared-tools-lock.yml").read_text()
+    assert workflow.count("reusable-follow-main.yml@main") == 1
+    assert "before: python -S scripts/sync_child_heads.py" in workflow
+    assert '--verify "$RUNNER_TEMP/follow-main-before.json"' in workflow
+    assert '--junitxml="$RUNNER_TEMP/follow-main-junit.xml"' in workflow
+    assert "needs: [follow-main]" in workflow
+    assert "producer-failed:" in workflow
+    assert "workflow_dispatch:" not in workflow

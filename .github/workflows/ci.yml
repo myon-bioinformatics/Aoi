@@ -159,8 +159,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python -S scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent
-      - name: Checkout parent at resolved main
-        run: python -S scripts/ci_checks.py checkout-parent --repo myon-bioinformatics/myon-bioinformatics --sha "${{ steps.parent.outputs.sha }}" --dest .parent-dispatch
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/myon-bioinformatics
+          ref: ${{ steps.parent.outputs.sha }}
+          path: .parent-dispatch
+          persist-credentials: false
+          sparse-checkout: pilot
       - name: Verify vendor lock
         run: python scripts/ci_checks.py verify-vendor-dispatch --parent-dir .parent-dispatch --manifest vendor.lock.json --expected-parent-sha "${{ steps.parent.outputs.sha }}"
 

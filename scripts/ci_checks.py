@@ -1,23 +1,22 @@
 """Declarative CI helper commands for SakAnalytics workflows.
 
-Resolves external repository heads with GitHub repository-ID verification,
-runs vendor-dispatch lock verification with summary reporting, and executes
+Uses gh_identity for verified external repository refs,
+invokes the parent vendor-dispatch verifier, and executes
 the follow-main test check with a fresh Aoi checkout.
 """
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
 import shutil
 import sys
-import urllib.request
+from runpy import run_path
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
-REF_RE = re.compile(r"^refs/[A-Za-z0-9._/-]+$")
+SHA_CI_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 
 
 if __name__ == "__main__" and not __package__:
@@ -32,34 +31,34 @@ def _git_env() -> dict[str, str]:
     return env
 
 
-def _verify_repo_identity(repo: str, expected_id: int) -> None:
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "User-Agent": "sakanalytics-ci",
-    }
-    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    req = urllib.request.Request(f"https://api.github.com/repos/{repo}", headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        meta = json.loads(resp.read().decode("utf-8"))
-    if meta.get("id") != expected_id or meta.get("full_name") != repo:
-        raise SystemExit(f"{repo} repository identity mismatch: got {meta.get('id')} {meta.get('full_name')}")
-
-
 def _cmd_resolve_repo(args: argparse.Namespace) -> int:
-    cli_args = load_cli_args()
-    _verify_repo_identity(args.repo, args.repo_id)
-
+    ghi = run_path(str(ROOT / "vendor/gh_identity.py"))
     ref = args.ref
-    if SHA_RE.fullmatch(ref):
-        sha = ref
-    elif REF_RE.fullmatch(ref):
-        sha = cli_args.ls_remote(args.repo, ref)
-        if sha is None or not SHA_RE.fullmatch(sha):
-            raise SystemExit(f"Could not resolve an exact commit SHA for {args.repo} {ref}")
-    else:
-        raise SystemExit(f"ref must be refs/... or a 40-character SHA: {ref}")
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]*", ref) or ".." in ref:
+        raise SystemExit("expected a branch or full commit SHA")
+    try:
+        identity = ghi["repo_identity"](args.repo, expected_id=args.repo_id, expected_branch="main")
+        if SHA_CI_RE.fullmatch(ref):
+            sha = ghi["resolve_ref"](args.repo, ref.lower())["sha"]
+            if sha != ref.lower():
+                raise SystemExit("resolved commit SHA differs from requested SHA")
+        else:
+            if ref.startswith("refs/") and not ref.startswith("refs/heads/"):
+                raise SystemExit("only branch refs and full commit SHAs are accepted")
+            branch = ref.removeprefix("refs/heads/")
+            if not branch or any(part in ("", ".", "..") for part in branch.split("/")):
+                raise SystemExit("invalid branch")
+            if branch == "main":
+                sha = identity["head"]
+            else:
+                resolved = ghi["branch_ref"](args.repo, branch)
+                if resolved["exists"] is not True:
+                    raise SystemExit(f"branch not found: {branch}")
+                sha = resolved["sha"]
+    except (ghi["Error"], ValueError) as exc:
+        raise SystemExit(f"repository/ref verification failed: {exc}") from exc
+    if not isinstance(sha, str) or not SHA_RE.fullmatch(sha):
+        raise SystemExit(f"invalid resolved SHA for {args.repo} {ref}")
 
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
@@ -82,8 +81,8 @@ def _cmd_resolve_repo(args: argparse.Namespace) -> int:
 
 def _cmd_verify_vendor_dispatch(args: argparse.Namespace) -> int:
     cli_args = load_cli_args()
-    if sys.version_info < (3, 11):
-        raise SystemExit(f"Python >= 3.11 required, got {sys.version_info[:3]}")
+    if sys.version_info < (3, 12):
+        raise SystemExit(f"Python >= 3.12 required, got {sys.version_info[:3]}")
 
     node_res = cli_args.run_command(
         cli_args.Command(["node", "-p", "process.versions.node.split('.')[0]"]),
@@ -100,58 +99,28 @@ def _cmd_verify_vendor_dispatch(args: argparse.Namespace) -> int:
         raise SystemExit("uv is not on PATH")
 
     parent_dir = (ROOT / args.parent_dir).resolve()
-    if args.expected_parent_sha:
-        head_res = cli_args.run_command(
-            cli_args.Command(["git", "-C", str(parent_dir), "rev-parse", "HEAD"]),
-            cwd=ROOT,
-            env=_git_env(),
-            capture=True,
-        )
-        actual_sha = (head_res.stdout or "").strip()
-        if head_res.returncode != 0 or actual_sha != args.expected_parent_sha:
-            raise SystemExit(f"fetched parent SHA mismatch: {actual_sha!r} != {args.expected_parent_sha!r}")
+    head_res = cli_args.run_command(
+        cli_args.Command(["git", "-C", str(parent_dir), "rev-parse", "HEAD"]),
+        cwd=ROOT,
+        env=_git_env(),
+        capture=True,
+    )
+    actual_sha = (head_res.stdout or "").strip()
+    if head_res.returncode != 0 or actual_sha != args.expected_parent_sha:
+        raise SystemExit(f"fetched parent SHA mismatch: {actual_sha!r} != {args.expected_parent_sha!r}")
 
     dispatch_script = parent_dir / "pilot/vendor_dispatch.py"
     if not dispatch_script.is_file():
         raise SystemExit(f"missing {dispatch_script}")
 
-    print(f"parent_sha={args.expected_parent_sha or 'unspecified'}")
     dispatch_res = cli_args.run_command(
         cli_args.Command([
             sys.executable, str(dispatch_script),
             "--manifest", str((ROOT / args.manifest).resolve()),
         ]),
         cwd=ROOT,
-        capture=True,
+        capture=False,
     )
-    if dispatch_res.stdout:
-        sys.stdout.write(dispatch_res.stdout)
-    if dispatch_res.stderr:
-        sys.stderr.write(dispatch_res.stderr)
-
-    report = json.loads(dispatch_res.stdout or "{}")
-    entries = report.get("entries", [])
-    skips = [row for row in entries if row.get("action") == "skip"]
-    errors = [row for row in entries if row.get("action") == "error"]
-    print(f"skip_count={len(skips)}")
-    for row in skips:
-        print(f"skip\t{row['repository']}\t{row['source']}\t{row['reason']}")
-    print(f"error_count={len(errors)}")
-    for row in errors:
-        print(f"error\t{row['repository']}\t{row['source']}\t{row['reason']}")
-
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary_path:
-        lines = ["", "### Vendor dispatch skips", ""]
-        if skips:
-            for row in skips:
-                lines.append(f"- {row['repository']} {row['source']}: {row['reason']}")
-        else:
-            lines.append("- none")
-        lines.extend(["", f"error_count={len(errors)}"])
-        with open(summary_path, "a", encoding="utf-8") as handle:
-            handle.write("\n".join(lines) + "\n")
-
     return int(dispatch_res.returncode if dispatch_res.returncode is not None else 1)
 
 
@@ -180,52 +149,16 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
     return int(test_res.returncode if test_res.returncode is not None else 1)
 
 
-def _cmd_checkout_parent(args: argparse.Namespace) -> int:
-    cli_args = load_cli_args()
-    if not SHA_RE.fullmatch(args.sha):
-        raise SystemExit(f"expected 40-char parent SHA, got: {args.sha!r}")
-    dest = (ROOT / args.dest).resolve()
-    if dest.exists():
-        raise SystemExit(f"unexpected parent checkout at {dest}")
-    env = _git_env()
-    for argv in (
-        ["git", "init", "-q", str(dest)],
-        ["git", "-C", str(dest), "remote", "add", "origin", f"https://github.com/{args.repo}"],
-        ["git", "-C", str(dest), "fetch", "--depth", "1", "origin", args.sha],
-        ["git", "-C", str(dest), "checkout", "-q", "FETCH_HEAD"],
-    ):
-        res = cli_args.run_command(cli_args.Command(argv), cwd=ROOT, env=env, capture=False)
-        if res.returncode != 0:
-            return int(res.returncode or 1)
-    head = cli_args.run_command(
-        cli_args.Command(["git", "-C", str(dest), "log", "-1", "--format=%H"]),
-        cwd=ROOT,
-        env=env,
-        capture=True,
-    )
-    if head.returncode != 0 or (head.stdout or "").strip() != args.sha:
-        raise SystemExit(f"fetched parent SHA mismatch: {(head.stdout or '').strip()!r} != {args.sha!r}")
-    if not (dest / "pilot/vendor_dispatch.py").is_file():
-        raise SystemExit(f"missing pilot/vendor_dispatch.py in {dest}")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Declarative CI helpers for SakAnalytics")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_resolve = sub.add_parser("resolve-repo", help="Verify repo ID and resolve ref via git ls-remote")
+    p_resolve = sub.add_parser("resolve-repo", help="Verify repository identity and resolve branch or exact commit through gh_identity")
     p_resolve.add_argument("--repo", required=True, help="owner/repo")
     p_resolve.add_argument("--repo-id", required=True, type=int, help="Expected GitHub repository ID")
-    p_resolve.add_argument("--ref", default="refs/heads/main", help="Git ref or 40-char commit SHA")
+    p_resolve.add_argument("--ref", default="refs/heads/main", help="Branch ref or 40-char commit SHA")
     p_resolve.add_argument("--heading", required=True, help="Markdown heading for GITHUB_STEP_SUMMARY")
     p_resolve.set_defaults(func=_cmd_resolve_repo)
-
-    p_checkout = sub.add_parser("checkout-parent", help="Shallow-checkout parent repository at verified commit SHA")
-    p_checkout.add_argument("--repo", default="myon-bioinformatics/myon-bioinformatics", help="owner/repo")
-    p_checkout.add_argument("--sha", required=True, help="Verified 40-char commit SHA")
-    p_checkout.add_argument("--dest", default=".parent-dispatch", help="Destination checkout directory")
-    p_checkout.set_defaults(func=_cmd_checkout_parent)
 
     p_dispatch = sub.add_parser("verify-vendor-dispatch", help="Verify vendor.lock.json via parent vendor_dispatch.py")
     p_dispatch.add_argument("--parent-dir", default=".parent-dispatch", help="Checked-out parent repository path")

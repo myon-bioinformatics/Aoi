@@ -22,13 +22,15 @@ from sakalib import load_cli_args
 
 ROOT = Path(__file__).resolve().parents[1]
 # Aoi は子をまとめて 1 回の pytest で動かす。トップの vendor パッケージは子どうしでぶつかるので、場所から固有の名前で読む
-fleet = load_cli_args().load_vendored("sakanalytics_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
+fleet = load_cli_args().load_vendored("sakanalytics_fleet_check", ROOT / "vendor/fleet_check.py")
 
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
 ACCEPTED = {
     "vendor/cli_args.py",
     "vendor/py_launch.cjs",
     "vendor/fleet_check.py",
+    "vendor/gh_identity.py",
+    "vendor/gh_identity-LICENSE",
 }  # 🔁 locked destinations; they follow main
 ACTION_PINS = {
     "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",
@@ -52,13 +54,20 @@ def _env_var(tool: str) -> str:
 # ==== vendor lock と親のピン: local rollout contract; adopted vendor locks are deliberately independent
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
-    rows = fleet.check_lock(ROOT)
+    rows = fleet.check_lock(ROOT, sources={
+        "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),
+        "vendor/gh_identity-LICENSE": ("myon-bioinformatics/gh_identity", "LICENSE"),
+    })
+    assert set(rows) == ACCEPTED
     launcher = rows["vendor/py_launch.cjs"]
     assert (launcher["repository"], launcher["source"]) == ("myon-bioinformatics/Aoi", "vendor/py_launch.cjs")
 
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
-    assert set(fleet.parent_refs(ROOT)) == {PARENT_WORKFLOW_PIN}
+    refs = fleet.parent_refs(ROOT)
+    live = "${{ steps.parent.outputs.sha }}"
+    assert refs.count(live) == 1
+    assert {ref for ref in refs if ref != live} == {PARENT_WORKFLOW_PIN}
 
 
 # ==== action pins: 親の reusable workflow は 40 桁 SHA、ほかは SHA と版のコメント（ここの表と一字一句同じ）
@@ -75,7 +84,10 @@ def test_vendor_dispatch_verifies_the_lock_behind_the_node_floor():
     assert "actions/setup-node" + AT + ACTION_PINS["actions/setup-node"] in job
     assert 'node-version: "26"' in job
     assert "scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent" in job
-    assert "scripts/ci_checks.py checkout-parent --repo myon-bioinformatics/myon-bioinformatics" in job
+    assert "repository: myon-bioinformatics/myon-bioinformatics" in job
+    assert "ref: ${{ steps.parent.outputs.sha }}" in job
+    assert "sparse-checkout: pilot" in job
+    assert "checkout-parent" not in job
     assert "scripts/ci_checks.py verify-vendor-dispatch --parent-dir .parent-dispatch --manifest vendor.lock.json" in job
 
 
@@ -167,26 +179,49 @@ def test_vendor_provider_is_shared_by_ci_and_tests():
     assert helper.load_cli_args() is provider
 
 
-def test_ci_ref_resolution_rejects_ambiguous_wrong_and_failed_results(monkeypatch, tmp_path):
+def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch, tmp_path):
     from argparse import Namespace
-    from types import SimpleNamespace
-    helper = load_cli_args().load_vendored("sakanalytics_ci_helper_test", Path(__file__).resolve().parents[1] / "scripts/ci_checks.py")
-    cli = helper.load_cli_args()
-    monkeypatch.setattr(helper, "_verify_repo_identity", lambda *_: None)
+
+    helper = load_cli_args().load_vendored("sakanalytics_ci_helper_test", ROOT / "scripts/ci_checks.py")
+    sha = "a" * 40
+    calls = []
+
+    class IdentityError(Exception):
+        pass
+
+    def identity(repo, *, expected_id, expected_branch):
+        calls.append((repo, expected_id, expected_branch))
+        return {"head": sha}
+
+    def reject(*args, **kwargs):
+        raise IdentityError("repository_identity_mismatch")
+
+    ghi = {
+        "repo_identity": identity,
+        "Error": IdentityError,
+        "branch_ref": lambda repo, branch: {"exists": False, "sha": None},
+        "resolve_ref": lambda repo, ref: {"sha": sha},
+    }
+    def load(path):
+        assert Path(path) == ROOT / "vendor/gh_identity.py"
+        return ghi
+    monkeypatch.setattr(helper, "run_path", load)
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
-    ref, sha = "refs/heads/main", "a" * 40
-    args = Namespace(repo="myon-bioinformatics/Aoi", repo_id=1402862784, ref=ref, heading="Aoi")
-    for remote in (f"{sha}\trefs/heads/other\n", f"{sha}\t{ref}\n{sha}\t{ref}\n", ""):
-        monkeypatch.setattr(cli, "run_command", lambda *a, **k: SimpleNamespace(returncode=0, stdout=remote, stderr=""))
+    args = Namespace(repo="myon-bioinformatics/Aoi", repo_id=1402862784,
+                     ref="refs/heads/main", heading="Aoi")
+    for bad in ("refs/tags/example", "../other", "-option", "topic", "b" * 40):
+        args.ref = bad
         with pytest.raises(SystemExit):
             helper._cmd_resolve_repo(args)
         assert not output.exists()
-    monkeypatch.setattr(cli, "run_command", lambda *a, **k: SimpleNamespace(returncode=None, stdout="", stderr=""))
+    args.ref = "refs/heads/main"
+    ghi["repo_identity"] = reject
     with pytest.raises(SystemExit):
         helper._cmd_resolve_repo(args)
     assert not output.exists()
-    monkeypatch.setattr(cli, "run_command", lambda *a, **k: SimpleNamespace(returncode=0, stdout=f"{sha}\t{ref}\n", stderr=""))
+    ghi["repo_identity"] = identity
     assert helper._cmd_resolve_repo(args) == 0
+    assert calls[-1] == ("myon-bioinformatics/Aoi", 1402862784, "main")
     assert output.read_text(encoding="utf-8") == f"sha={sha}\n"

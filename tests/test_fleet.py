@@ -79,12 +79,11 @@ def test_all_actions_are_pinned_to_reviewed_shas():
 
 def test_vendor_dispatch_verifies_the_lock_behind_the_node_floor():
     job = fleet.workflow_job(ROOT, "vendor-dispatch", node_floor=26)
-    assert 'PARENT_REPOSITORY_ID: "638801160"' in job
-    assert "ci_checks.py resolve-parent" in job
-    assert "ci_checks.py checkout-parent --dir .parent-dispatch" in job
-    assert "ci_checks.py verify-parent-runtime --dir .parent-dispatch" in job
-    assert "pilot/vendor_dispatch.py --manifest vendor.lock.json" in job
-    assert "--record" not in job
+    assert "actions/setup-node" + AT + ACTION_PINS["actions/setup-node"] in job
+    assert 'node-version: "26"' in job
+    assert "scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent" in job
+    assert "scripts/ci_checks.py checkout-parent --repo myon-bioinformatics/myon-bioinformatics" in job
+    assert "scripts/ci_checks.py verify-vendor-dispatch --parent-dir .parent-dispatch --manifest vendor.lock.json" in job
 
 
 AT = chr(64)
@@ -94,6 +93,9 @@ def test_ci_requires_node_for_node_entry_parity():
     job = fleet.workflow_job(ROOT, "test", node_floor=26)
     assert "actions/setup-node" + AT + ACTION_PINS["actions/setup-node"] in job
     assert "node-version: '26'" in job
+    assert "Require supported Node in parity CI" not in job
+    lint = fleet.workflow_job(ROOT, "actionlint")
+    assert "enforce-rfp: true" in lint
 
 
 # ==== Node entry: parity with sakalib/<tool>.py, and the vendored launcher's contract
@@ -159,8 +161,31 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 def test_shared_failure_handoff_declarations():
     # Repository-specific expectations using the existing shared job reader.
     job = fleet.workflow_job(ROOT, "failure-identity")
-    assert "    needs: [resolve-vendor, vendor-dispatch, test]" in job
+    assert "    needs: [resolve-vendor, vendor-dispatch, test, actionlint, python-result-parity]" in job
     assert "    if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}" in job
     assert "      producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
     assert "      contents: read" in job
     assert "      actions: read" in job
+
+def test_ci_ref_resolution_rejects_ambiguous_wrong_and_failed_results(monkeypatch, tmp_path):
+    from argparse import Namespace
+    from types import SimpleNamespace
+    helper = load_vendored("sakanalytics_ci_helper_test", "scripts/ci_checks.py")
+    cli = helper._load_cli_args()
+    monkeypatch.setattr(helper, "_verify_repo_identity", lambda *_: None)
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    ref, sha = "refs/heads/main", "a" * 40
+    args = Namespace(repo="myon-bioinformatics/Aoi", repo_id=1402862784, ref=ref, heading="Aoi")
+    for remote in (f"{sha}\trefs/heads/other\n", f"{sha}\t{ref}\n{sha}\t{ref}\n", ""):
+        monkeypatch.setattr(cli, "run_command", lambda *a, **k: SimpleNamespace(returncode=0, stdout=remote, stderr=""))
+        with pytest.raises(SystemExit):
+            helper._cmd_resolve_repo(args)
+        assert not output.exists()
+    monkeypatch.setattr(cli, "run_command", lambda *a, **k: SimpleNamespace(returncode=None, stdout="", stderr=""))
+    assert helper._cmd_resolve_repo(args) != 0
+    assert not output.exists()
+    monkeypatch.setattr(cli, "run_command", lambda *a, **k: SimpleNamespace(returncode=0, stdout=f"{sha}\t{ref}\n", stderr=""))
+    assert helper._cmd_resolve_repo(args) == 0
+    assert output.read_text(encoding="utf-8") == f"sha={sha}\n"

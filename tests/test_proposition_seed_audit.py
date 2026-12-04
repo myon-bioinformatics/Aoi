@@ -67,15 +67,12 @@ def test_source_hash_check_accepts_recorded_divergence_and_quiet_match(tmp_path,
 def test_ci_resolves_aoi_at_runtime_and_sets_source_hash_mode():
     root = Path(__file__).resolve().parents[1]
     text = (root / '.github/workflows/ci.yml').read_text(encoding='utf-8')
-    helper = (root / 'scripts' / 'ci_checks.py').read_text(encoding='utf-8')
+    helper = (root / 'scripts/ci_checks.py').read_text(encoding='utf-8')
     assert 'AOI_SHA' not in text
     assert 'e43f7d2087f3928e3e55908b03ae2554879990e1' not in text
-    assert 'ci_checks.py resolve-aoi' in text
-    assert 'git' in helper and 'ls-remote' in helper
-    assert 'myon-bioinformatics/Aoi' in text
-    assert 'myon-bioinformatics/Aoi' in helper
-    assert 'refs/heads/main' in text
-    assert '1402862784' in text
+    assert 'scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --heading Aoi' in text
+    assert '"git", "ls-remote"' in helper
+    assert 'https://github.com/' in helper
     assert 'SOURCE_HASH_CHECK' in text
     assert "github.event_name == 'pull_request' && 'report' || 'strict'" in text
     assert 'schedule:' in text

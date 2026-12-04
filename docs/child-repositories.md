@@ -25,16 +25,21 @@ python -S scripts/check_child_heads.py --fail-on-diff
 
 ### 自動同期（2026-12-04）
 
-既存の Shared tool lock の schedule（04:17 UTC、13:17 JST）で、登録済みの6子を
+既存の Shared tool lock の schedule（毎時17分、全監査は04:17 UTC / 13:17 JST）で、登録済みの6子を
 `scripts/sync_child_heads.py` が取得し、GitHub repository ID と公開・非アーカイブ・main を確認する。
 取得した完全 SHA の native `git subtree merge`（squash なし）を用い、子の第一親履歴にない
-Aoi 固有の変更は上書きしない。第2親と prefix の tree を検証してから、親の既存 vendor 同期を行う。
+Aoi 固有の変更は上書きしない。過去の byte-identical snapshot に起因する競合に限り、
+第一親履歴の一致 commit が親の祖先にないこと、実際の MERGE_HEAD、第2親、競合と変更の範囲を確認し、
+正規 prefix の tree を Git の index に復元して実行中の native merge を完了する。
+不明な競合や prefix 外の変更は停止する。第2親と prefix の tree を検証してから、親の既存 vendor 同期を行う。
 `follow-main-before.json` の完全な取得 SHA・tree と最終候補を照合し、既存の共有ツール検査・pytest が
 成功した場合だけ親の共通 follow-main gate が main に fast-forward push する。
 同時更新・不一致・テスト失敗では push せず、既存の定期実行と失敗証跡へ委ねる。
 凍結研究結果・来歴を自動で書き換えず、Aoi から子の main への逆方向 push は行わない。
-手動同期は新規経路として追加しない。例外的な履歴修復や Aoi 側の移行が必要な場合は
-既存 PR で検証する。
+手動同期は新規経路として追加しない。同期関連の同一リポジトリ内 PR は、既存の読み取り専用監査で
+変更された範囲を判別し、使い捨て checkout で実際の非 squash merge と照合を試す。
+その JSON を `subtree-preview` 成果物として保存する（公開・push はしない）。
+例外的な履歴修復や Aoi 側の移行が必要な場合は既存 PR で検証する。
 
 2026-12-03: SakAnalytics main `a4f9d17ae5cce38e297abd54b29b47d7769b8c64` の全 58 ファイルを取り込み、`sakanalytics/` の Git tree を `bc7868a9869e6cba011321cc103b9db34101d87d` と完全一致させた。Git 接続の DNS 制約により GitHub API で blob と tree を同一 SHA で再構築したスナップショット上書きであり、子コミットを第2親にする非 squash merge は API が拒否したため実施していない。正規の `check_child_heads.py` は tree の一致から同期済み SHA を導く。分析の移動・import 変更を記録する来歴 sidecar を追加し、凍結結果・入力・generator bytes は変更しない。
 

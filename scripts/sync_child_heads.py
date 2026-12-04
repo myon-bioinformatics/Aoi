@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -17,6 +18,35 @@ from repo_checks import _repository_id
 
 
 SCHEMA = "aoi-subtree-sync/1"
+PREVIEW_PATHS = (
+    ".github/workflows/shared-tools-lock.yml", "child-heads.json",
+    "scripts/sync_child_heads.py", "scripts/check_child_heads.py",
+    "scripts/repo_checks.py", "tests/test_sync_child_heads.py",
+)
+
+
+def preview_requested(root: Path) -> bool:
+    """Inspect the PR merge's exact first-parent diff without fetching child trees."""
+    return bool(_git("diff", "--name-only", "-z", "HEAD^1", "HEAD", "--",
+                     *PREVIEW_PATHS, cwd=root))
+
+
+def prepare_preview(root: Path, heads: dict, report: dict) -> None:
+    """The existing read-only audit can exercise the real local sync on a PR."""
+    if not preview_requested(root):
+        report["status"] = "not_requested"
+        return
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write("attempted=true\n")
+    source = _git("rev-parse", "HEAD", cwd=root).strip()
+    if _git("rev-parse", "--is-shallow-repository", cwd=root).strip() == "true":
+        _git("fetch", "-q", "--unshallow", "--no-tags", "--no-recurse-submodules",
+             "origin", source, cwd=root, timeout=600)
+    if _git("rev-parse", "HEAD", cwd=root).strip() != source:
+        raise ValueError("preview checkout identity changed")
+    prepare(root, heads, report)
+    verify(root, heads, report)
 
 
 def registry(root: Path) -> dict:
@@ -34,6 +64,58 @@ def registry(root: Path) -> dict:
             raise ValueError("invalid automatic subtree registry")
         prefixes.add(prefix)
     return heads
+
+
+def matching_commit(root: Path, tip: str, tree: str, original: str) -> str | None:
+    if original == tree:
+        return tip
+    history = _git("log", "--first-parent", "--format=%H %T", tip, cwd=root)
+    return next((sha for sha, sha_tree in (line.split() for line in history.splitlines())
+                 if sha_tree == original), None)
+
+
+def merge_git(root: Path, *args: str) -> str:
+    return _git("-c", "user.name=github-actions[bot]", "-c",
+                "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+                *args, cwd=root, timeout=600)
+
+
+def resolve_snapshot_conflict(root: Path, before: str, tip: str, prefix: str,
+                              baseline: str, row: dict) -> bool:
+    """Finish an actual non-squash merge only for an exact historical snapshot."""
+    try:
+        merge_head = _git("rev-parse", "--verify", "MERGE_HEAD", cwd=root).strip()
+    except RuntimeError:
+        return False
+    if merge_head != tip or _git("rev-parse", "HEAD", cwd=root).strip() != before:
+        return False
+    conflicts = _git("diff", "--name-only", "--diff-filter=U", "-z", cwd=root)
+    row["conflicting_paths"] = sorted(path for path in conflicts.split("\0") if path)
+    if not row["conflicting_paths"]:
+        return False
+    # A matching baseline not present in the parent ancestry is a byte-identical
+    # snapshot, not an independent Aoi edit. Normal merge conflicts stay blocked.
+    if _git("merge-base", before, baseline, cwd=root).strip() == baseline:
+        return False
+    changed = (
+        _git("diff", "--cached", "--no-renames", "--name-only", "-z", before, cwd=root)
+        + _git("diff", "--no-renames", "--name-only", "-z", cwd=root)
+        + _git("ls-files", "--others", "--exclude-standard", "-z", cwd=root)
+    )
+    if any(not path.startswith(prefix + "/")
+           for path in [*row["conflicting_paths"], *changed.split("\0")] if path):
+        return False
+    # Git already owns the merge state and MERGE_HEAD. Replace only that proven
+    # prefix in the index/worktree and finish the native merge; never synthesize
+    # a two-parent commit or rewrite a ref.
+    _git("rm", "-rf", "--ignore-unmatch", "--", prefix, cwd=root)
+    _git("read-tree", "-u", "--prefix=" + prefix + "/", tip + "^{tree}", cwd=root)
+    staged = _git("write-tree", cwd=root).strip()
+    if _git("rev-parse", staged + ":" + prefix, cwd=root).strip() != row["tree_sha"]:
+        raise ValueError("resolved subtree tree mismatch: " + prefix)
+    merge_git(root, "commit", "--no-edit")
+    row["conflict_resolution"] = "exact_historical_snapshot"
+    return True
 
 
 def prepare(root: Path, heads: dict, report: dict, *,
@@ -60,19 +142,21 @@ def prepare(root: Path, heads: dict, report: dict, *,
         before = _git("rev-parse", "HEAD", cwd=root).strip()
         original = _git("rev-parse", before + ":" + prefix, cwd=root).strip()
         row["previous_tree_sha"] = original
-        if original != target:
-            historical = _git("log", "--first-parent", "--format=%T", tip, cwd=root).splitlines()
-            if original not in historical:
-                raise ValueError("unreconciled Aoi subtree change: " + name)
+        baseline = matching_commit(root, tip, target, original)
+        if baseline is None:
+            raise ValueError("unreconciled Aoi subtree change: " + name)
+        row["baseline_commit_sha"] = baseline
         if _git("merge-base", before, tip, cwd=root).strip() == tip:
             if original != target:
                 raise ValueError("reachable child commit does not match prefix: " + name)
             row["status"] = "unchanged"
         else:
-            _git("-c", "user.name=github-actions[bot]", "-c",
-                 "user.email=41898282+github-actions[bot]@users.noreply.github.com",
-                 "subtree", "merge", "--prefix=" + prefix,
-                 "-m", "Sync " + prefix + " at " + tip, tip, cwd=root, timeout=600)
+            try:
+                merge_git(root, "subtree", "merge", "--prefix=" + prefix,
+                          "-m", "Sync " + prefix + " at " + tip, tip)
+            except RuntimeError:
+                if not resolve_snapshot_conflict(root, before, tip, prefix, baseline, row):
+                    raise
             merged = _git("rev-parse", "HEAD", cwd=root).strip()
             if _git("show", "-s", "--format=%P", merged, cwd=root).split() != [before, tip]:
                 raise ValueError("non-squash merge parents not preserved: " + name)
@@ -112,6 +196,15 @@ def verify(root: Path, heads: dict, report: dict) -> None:
             raise ValueError("final candidate lost child tree or history: " + prefix)
         if _git("rev-parse", previous + ":" + prefix, cwd=root).strip() != row["previous_tree_sha"]:
             raise ValueError("previous subtree tree mismatch: " + prefix)
+        if matching_commit(root, tip, tree, row["previous_tree_sha"]) != row["baseline_commit_sha"]:
+            raise ValueError("invalid historical subtree baseline: " + prefix)
+        if row.get("conflict_resolution") is not None:
+            if (row["status"] != "merged" or row["conflict_resolution"] != "exact_historical_snapshot"
+                    or not row.get("conflicting_paths")
+                    or any(not path.startswith(prefix + "/") for path in row["conflicting_paths"])
+                    or _git("merge-base", previous, row["baseline_commit_sha"], cwd=root).strip()
+                    == row["baseline_commit_sha"]):
+                raise ValueError("invalid snapshot resolution evidence: " + prefix)
         if row["status"] == "merged":
             merged = row["merge_sha"]
             if (not re.fullmatch(r"[0-9a-f]{40}", merged)
@@ -130,7 +223,9 @@ def verify(root: Path, heads: dict, report: dict) -> None:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--verify", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify", type=Path)
+    mode.add_argument("--preview", action="store_true")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     report = {"schema": SCHEMA, "status": "failed", "children": []}
@@ -138,6 +233,8 @@ def main(argv=None) -> int:
         heads = registry(root)
         if args.verify:
             verify(root, heads, json.loads(args.verify.read_text(encoding="utf-8")))
+        elif args.preview:
+            prepare_preview(root, heads, report)
         else:
             prepare(root, heads, report)
             verify(root, heads, report)

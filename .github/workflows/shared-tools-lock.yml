@@ -8,25 +8,28 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 4 * * *"
+    - cron: "17 4 * * *"  # Daily audit and synchronization.
+    - cron: "17 0-3,5-23 * * *"  # Other hours: synchronization only.
 
 permissions:
   contents: read
 
 concurrency:
   group: shared-tools-lock-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lock:
+    if: github.event_name != 'schedule' || github.event.schedule == '17 4 * * *'
     name: Shared tool hashes and action pins
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: checkout
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && '2' || '1' }}
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         id: python
         with:
@@ -63,6 +66,23 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python -S scripts/repo_checks.py action_uses --check-hashes
+
+      # Inspect the actual six-child merge only on a related same-repository PR.
+      # The read-only token and disposable checkout cannot publish this candidate.
+      - name: Preview registered subtree merges
+        id: subtree-preview
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -S scripts/sync_child_heads.py --preview > "$RUNNER_TEMP/follow-main-preview.json"
+      - name: Preserve actual subtree preview evidence
+        if: ${{ !cancelled() && (steps.subtree-preview.outcome == 'failure' || steps.subtree-preview.outputs.attempted == 'true') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: subtree-preview-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/follow-main-preview.json
+          if-no-files-found: error
+          retention-days: 14
 
   # 🔁 Scheduled child subtree + vendor sync; only the shared verified gate may push.
   follow-main:

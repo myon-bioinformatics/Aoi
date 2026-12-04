@@ -474,20 +474,6 @@ def forms_text(results: Path, ident: str | None = None) -> str:
     return "\n\n".join(render_item(item) for item in chosen)
 
 
-def forms_main(argv=None) -> int:
-    """``python dragowing.py RESULTS --forms [--id P1]`` と同じ。旧 ``python dragowing/forms.py --results … --id …``。"""
-    parser = argparse.ArgumentParser(description="四つの形の 2×2 と条件の論理記号を出す")
-    parser.add_argument("--results", type=Path, required=True, help="propositions.jsonl・sets.jsonl のあるディレクトリ")
-    parser.add_argument("--id", help="この ID だけ。省略すると読み込んだ順")
-    args = parser.parse_args(argv)
-    try:
-        print(forms_text(args.results, args.id))
-    except (FileNotFoundError, ValueError) as exc:
-        print(str(exc), file=sys.stderr)
-        return 1
-    return 0
-
-
 # ====================================================================================================
 # 🔀 重なりの行評価（標準ライブラリの経路）（旧 _overlap_stdlib.py）
 # load_overlap 専用の行評価。numpy/polars の代用品や import の差し替えではない。
@@ -3033,9 +3019,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--heatmap", metavar="JSON", help="行列またはPlotly JSONを編集用シーンとして標準出力に書く。- は標準入力")
     parser.add_argument("results", nargs="?",
                         help="📂 season.jsonl と propositions.jsonl があるディレクトリ。🔢 HTML ファイルか - なら要素を数える（省略は標準入力）")
-    parser.add_argument("--results", dest="legacy_results", type=Path, help="RESULTS の旧形式（互換用）")
-    parser.add_argument("--overlap-backend", choices=("stdlib", "native"), default=None,
-                        help="既定は RESULTS なら stdlib、旧 --results なら native（NumPy/Polars が必要）")
+    parser.add_argument("--overlap-backend", choices=("stdlib", "native"), default="stdlib",
+                        help="既定は stdlib。native は NumPy/Polars が必要")
     parser.add_argument("--out", type=Path,
                         help="出力ディレクトリ。省略時は新しい一時ディレクトリ（--ffss は build/ffss）")
     parser.add_argument("--id", action="append", dest="ids", help="この命題だけ。繰り返せる。省略すると全部")
@@ -3148,7 +3133,7 @@ def main(argv=None) -> int:
         return 0
     counting = args.results == "-" or (
         args.results is not None and Path(args.results).suffix.lower() in (".html", ".htm", ".xhtml")
-    ) or (args.results is None and args.legacy_results is None and bool(args.tag))
+    ) or (args.results is None and bool(args.tag))
     if counting:
         try:
             html_text = sys.stdin.read() if args.results in (None, "-") else Path(args.results).read_text(encoding="utf-8")
@@ -3156,15 +3141,9 @@ def main(argv=None) -> int:
             parser.exit(1, f"Cannot read HTML: {exc}\n")
         print(json.dumps(count_elements(html_text, tuple(tag.lower() for tag in args.tag)), ensure_ascii=False, sort_keys=True))
         return 0
-    if args.results is not None and args.legacy_results is not None:
-        parser.error("RESULTS と --results は同時に指定できません")
-    if args.results is None and args.legacy_results is None:
-        parser.error("RESULTS または --results が必要です（🔢 HTML を数えるなら PAGE.html か -、📊 FFSS は --ffss）")
-    if args.legacy_results is not None and args.overlap_backend is None:
-        args.overlap_backend = "native"
-    args.results = Path(args.results) if args.results is not None else args.legacy_results
-    if args.overlap_backend is None:
-        args.overlap_backend = "stdlib"
+    if args.results is None:
+        parser.error("RESULTS が必要です（🔢 HTML を数えるなら PAGE.html か -、📊 FFSS は --ffss）")
+    args.results = Path(args.results)
     try:
         if args.forms:
             if args.ids and len(args.ids) > 1:

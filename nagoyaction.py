@@ -3700,6 +3700,119 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
             "observations": observations}
 
 
+def relocation_suite(root, manifest, *, planner, probe, command, run_bytes, build_env):
+    """Compose declared coordinated factors; delegate planning and observations to xprobe."""
+    base_keys = {"files", "entry", "args", "stdin", "cwd", "timeout",
+                 "compare_stderr", "environment"}
+    suite_keys = {"factors", "seed", "max_order", "combination_count"}
+    if not isinstance(manifest, dict) or set(manifest) - base_keys - suite_keys:
+        raise ValueError("unknown relocation suite keys")
+    base = {k: v for k, v in manifest.items() if k in base_keys}
+    files, factors = base.get("files"), manifest.get("factors")
+    if (not isinstance(files, dict) or not files
+            or any(name != target for name, target in files.items())):
+        raise ValueError("suite requires a declared identity layout")
+    if not isinstance(factors, dict) or not factors:
+        raise ValueError("suite requires nonempty declared factors")
+    count = manifest.get("combination_count", 32)
+    if type(count) is not int or not 0 <= count <= 64:
+        raise ValueError("suite combination_count must be in 0..64")
+    keys = {"files", "python_renames", "python_rename_scopes",
+            "candidate_cwd", "candidate_environment"}
+    for patch in factors.values():
+        if not isinstance(patch, dict) or not patch or set(patch) - keys:
+            raise ValueError("invalid factor declaration")
+        moves, renames, scopes = (patch.get(key, {}) for key in
+                                  ("files", "python_renames", "python_rename_scopes"))
+        if not all(isinstance(v, dict) for v in (moves, renames, scopes)):
+            raise ValueError("expected mapping for file and name changes")
+        if any(k not in files or k == v for k, v in moves.items()):
+            raise ValueError("factor moves must change declared files")
+        if any(k not in files or not isinstance(v, dict) or not v
+               for k, v in renames.items()):
+            raise ValueError("factor renames must name declared files and bindings")
+        if not scopes.keys() <= renames.keys():
+            raise ValueError("factor scopes must select its own rename files")
+        if "candidate_cwd" in patch and patch["candidate_cwd"] == base.get("cwd", "empty"):
+            raise ValueError("factor cwd is unchanged")
+        if ("candidate_environment" in patch
+                and patch["candidate_environment"] == base.get("environment", {})):
+            raise ValueError("factor environment is unchanged")
+        if not (moves or renames or "candidate_cwd" in patch or "candidate_environment" in patch):
+            raise ValueError("factor makes no change")
+
+    plan = planner(list(factors), seed=manifest.get("seed", 0),
+                   max_order=manifest.get("max_order", 2), combination_count=count)
+    # Compose every selected plan before any observer runs. A factor owns an
+    # explicit edit; overlapping assignments are errors, not last-write-wins.
+    prepared = []
+    for case in plan["cases"]:
+        candidate = {**base, "files": dict(files)}
+        moves, renames, scopes, settings = {}, {}, {}, {}
+        for name in case["factors"]:
+            patch = factors[name]
+            for path, target in patch.get("files", {}).items():
+                if path in moves:
+                    raise ValueError("overlapping factor file moves")
+                moves[path] = target
+            for path, bindings in patch.get("python_renames", {}).items():
+                scope = patch.get("python_rename_scopes", {}).get(path)
+                if path in renames and scopes.get(path) != scope:
+                    raise ValueError("incompatible factor rename scopes")
+                row = renames.setdefault(path, {})
+                if row.keys() & bindings.keys():
+                    raise ValueError("overlapping factor name changes")
+                row.update(bindings)
+                scopes[path] = scope
+            for key in ("candidate_cwd", "candidate_environment"):
+                if key in patch:
+                    if key in settings:
+                        raise ValueError("overlapping factor execution conditions")
+                    settings[key] = patch[key]
+        candidate["files"].update(moves)
+        candidate.update(settings)
+        if renames:
+            candidate["python_renames"] = renames
+        explicit_scopes = {k: v for k, v in scopes.items() if v is not None}
+        if explicit_scopes:
+            candidate["python_rename_scopes"] = explicit_scopes
+        prepared.append((case, candidate))
+
+    results = []
+    for case, candidate in prepared:
+        report = relocation_check(root, candidate, probe=probe, command=command,
+                                  run_bytes=run_bytes, build_env=build_env)
+        status = report["status"]
+        if status == "pass":
+            observed = report.get("mutation_plan", {})
+            expected_paths = sum(name != target for name, target in candidate["files"].items())
+            expected_contents = len(candidate.get("python_renames", {}))
+            conditions = report.get("execution_condition_plan", {})
+            cwd_changed = "candidate_cwd" in candidate
+            environment_changed = "candidate_environment" in candidate
+            if (report.get("candidate_attempted") is not True
+                    or observed.get("relative_paths_changed") != expected_paths
+                    or observed.get("contents_changed") != expected_contents
+                    or conditions.get("cwd_mode_changed") is not cwd_changed
+                    or type(conditions.get("environment_keys_changed")) is not int
+                    or (conditions["environment_keys_changed"] > 0) != environment_changed):
+                status = "insufficient_mutation"
+        results.append({"id": case["id"], "factors": case["factors"],
+                        "status": status, "report": report})
+        if status == "baseline_failed":
+            break
+    complete = (plan["all_candidates_selected"] is True and bool(results)
+                and len(results) == plan["selected_count"]
+                and all(row["status"] not in ("baseline_failed", "insufficient_mutation")
+                        for row in results))
+    status = ("baseline_failed" if any(r["status"] == "baseline_failed" for r in results)
+              else "failed" if any(r["status"] not in ("pass", "insufficient_mutation") for r in results)
+              else "incomplete" if not complete else "pass")
+    return {"schema": "nagoyaction-relocation-suite/1", "status": status,
+            "passed": status == "pass", "complete": complete, "plan": plan,
+            "executed_count": len(results), "results": results}
+
+
 def relocation_main(argv=None):
     """Read one explicit manifest; no auto-discovery or implicit vendor fallback."""
     import runpy
@@ -3715,9 +3828,13 @@ def relocation_main(argv=None):
             manifest = tomllib.load(stream)
         xp = runpy.run_path(str(args.xprobe_source.resolve(strict=True)))
         cli = runpy.run_path(str(args.cli_args_source.resolve(strict=True)))
-        report = relocation_check(args.root, manifest, probe=xp["relocation_probe"],
-                                  command=cli["Command"], run_bytes=cli["run_command_bytes"],
-                                  build_env=cli["build_env"])
+        providers = {"probe": xp["relocation_probe"], "command": cli["Command"],
+                     "run_bytes": cli["run_command_bytes"], "build_env": cli["build_env"]}
+        if "factors" in manifest:
+            report = relocation_suite(args.root, manifest,
+                                      planner=xp["relocation_factor_cases"], **providers)
+        else:
+            report = relocation_check(args.root, manifest, **providers)
     except (OSError, ValueError, TypeError, KeyError, ImportError, RuntimeError) as exc:
         print(json.dumps({"schema": "nagoyaction-relocation-error/1",
                           "error_type": type(exc).__name__}), file=sys.stderr)

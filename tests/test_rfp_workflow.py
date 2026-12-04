@@ -328,6 +328,57 @@ class RfpContract(unittest.TestCase):
                             self.assertEqual((root / name).read_text(encoding="utf-8"), content)
 
 
+    def test_real_declared_stderr_observation_cli(self):
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real stream comparison is exercised by the RFP CI lane")
+        xp = Path(source).resolve()
+        cli = xp.parent / "vendor/cli_args.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entry = root / "tool.py"
+            config = root / "probe.toml"
+            cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
+                   str(config), "--root", tmp, "--xprobe-source", str(xp),
+                   "--cli-args-source", str(cli)]
+            cases = [
+                # Same stdout and exit code; a hidden dependency affects stderr.
+                (False, "import sys, pathlib\nprint('ok')\n"
+                        "print(pathlib.Path(__file__).name, file=sys.stderr)\n", "pass", 0),
+                (True, "import sys, pathlib\nprint('ok')\n"
+                       "print(pathlib.Path(__file__).name, file=sys.stderr)\n", "output_changed", 1),
+                # Equal concatenated bytes but different stream boundaries.
+                (True, "import sys, pathlib\n"
+                       "old = pathlib.Path(__file__).name == 'tool.py'\n"
+                       "sys.stdout.write('ab' if old else 'a')\n"
+                       "sys.stderr.write('c' if old else 'bc')\n", "output_changed", 1),
+                (True, "import sys\nprint('ok')\nprint('fixed', file=sys.stderr)\n", "pass", 0),
+            ]
+            for compare, script, status, code in cases:
+                with self.subTest(compare=compare, status=status, script=script):
+                    entry.write_text(script, encoding="utf-8")
+                    config.write_text(
+                        'entry = "tool.py"\ncompare_stderr = ' + str(compare).lower()
+                        + '\n[files]\n"tool.py" = "moved.py"\n', encoding="utf-8")
+                    result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+                    self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                    report = json.loads(result.stdout)
+                    self.assertEqual(report["status"], status)
+                    self.assertEqual(report["observation_contract"], "stdout+stderr" if compare else "stdout")
+                    self.assertEqual([row["returncode"] for row in report["observations"]], [0, 0])
+                    if status == "output_changed":
+                        self.assertNotEqual(report["baseline_sha256"], report["relocated_sha256"])
+                    else:
+                        self.assertEqual(report["baseline_sha256"], report["relocated_sha256"])
+                    self.assertEqual(entry.read_text(encoding="utf-8"), script)
+            config.write_text(
+                'entry = "tool.py"\ncompare_stderr = "true"\n[files]\n"tool.py" = "moved.py"\n',
+                encoding="utf-8")
+            invalid = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+            self.assertEqual(invalid.returncode, 2, invalid.stdout + invalid.stderr)
+            self.assertIn("nagoyaction-relocation-error/1", invalid.stderr)
+
+
     def test_real_scoped_name_mutation_cli(self):
         source = os.environ.get("RFP_XPROBE_SOURCE")
         if not source:

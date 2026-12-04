@@ -23,7 +23,7 @@ from cli_args import run_cli  # noqa: E402
 #
 # Acceptance v2 checks decomposition correctness, not backend-identical scores/rankings.
 # See docs/contracts/numpy-min-acceptance-v2.md. Historical corpus assertions remain in
-# scripts/legacy_numpy_min_parity.py; they are not silently marked passed.
+# the fixed archive linked in the contract; they are not silently marked passed.
 
 
 np = pytest.importorskip("numpy")

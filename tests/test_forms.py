@@ -7,7 +7,7 @@ import pytest
 
 import propositions
 from queryulib.ask import registration_status
-from dragowing import contingency, format_contingency_cell, logic_lines, render_forms_table, render_item, render_logic, forms_main as main
+from dragowing import contingency, format_contingency_cell, logic_lines, render_forms_table, render_item, render_logic, main
 
 LABELS = ("事後構成", "事前登録", "不明")
 
@@ -104,11 +104,11 @@ def test_cli_renders_one_id_and_refuses_a_missing_expression_file(tmp_path, caps
     results = tmp_path / "out"
     results.mkdir()
     (results / "propositions.jsonl").write_text(json.dumps(item(posthoc=True), ensure_ascii=False) + "\n", encoding="utf-8")
-    assert main(["--results", str(results), "--id", "P1"]) == 0
+    assert main([str(results), "--forms", "--id", "P1"]) == 0
     out = capsys.readouterr().out
     assert "［事後構成］ P1" in out
     assert "もしかして" not in out
-    assert main(["--results", str(results), "--id", "E25"]) == 1
+    assert main([str(results), "--forms", "--id", "E25"]) == 1
     err = capsys.readouterr().err
     assert "結果が読めない" in err
     assert "結果にない" not in err

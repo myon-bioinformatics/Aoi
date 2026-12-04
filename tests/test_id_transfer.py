@@ -13,7 +13,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from scripts import ci_checks
 from scripts import evaluate_id_transfer as evidence
+from _cli import run_cli
 
 ROOT = Path(__file__).resolve().parents[1]
 AOI = ROOT / ".test-deps" / "aoi-retention"
@@ -79,13 +81,29 @@ class ReportContract(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/id-transfer-evaluation.yml").read_text(encoding="utf-8")
         self.assertIn("ref: c58e4ef9e6222933cae082c80f906fcb67d81bab", workflow)
         self.assertIn("talkcompress.py session", workflow)
-        self.assertIn("--transport-inputs reports/transport-inputs", workflow)
+        self.assertIn("run: python -S scripts/ci_checks.py id-transfer-eval", workflow)
+        self.assertEqual(workflow.count('- "scripts/ci_checks.py"'), 2)
+        self.assertEqual(workflow.count('- "ci/apt-lapack.txt"'), 2)
         self.assertIn("--json-lexicon --tokenizer none", workflow)
         self.assertIn("name: id-transfer-evidence", workflow)
         self.assertIn("name: id-transfer-transport", workflow)
         for i in range(1, 4):
             self.assertIn(f"--input reports/transport-inputs/batch-{i}.json", workflow)
         self.assertNotIn("workflow_dispatch:", workflow)
+
+    def test_delegated_evaluation_passes_pins_gate_and_transport_to_cli(self):
+        results = "/pinned/aoi/results"
+        stop = subprocess.CalledProcessError(1, "evaluate_id_transfer")
+        with patch.dict(os.environ, {"AOI_ID_TRANSFER_RESULTS": results}), \
+                patch.object(ci_checks.subprocess, "run", side_effect=stop) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                ci_checks.cmd_id_transfer_eval(ROOT)
+        run.assert_called_once_with([
+            sys.executable, "-S", str(ROOT / "scripts/evaluate_id_transfer.py"),
+            "--require-pins", "--assert-gate", "--results", results,
+            "--output", "reports/id-transfer.json",
+            "--transport-inputs", "reports/transport-inputs",
+        ], cwd=ROOT, check=True)
 
 
 @unittest.skipUnless((ONTO / "knowledgegraph.py").is_file() and
@@ -443,11 +461,12 @@ print(json.dumps(out, ensure_ascii=False))
     def test_lexical_cli_builds_the_candidate_index(self):
         row = self.report["onto"][self.report["gate"]["candidate"]]
         case = next(c for c in row["cases"] if c["type"] == "paraphrase" and c["expect"] == "E25")
-        output = subprocess.check_output(
-            [sys.executable, "-S", str(ROOT / "queryulib/suggest.py"), case["q"], "--mode", "lexical",
-             "--results", str(RESULTS), "--threshold", "1.1"],
-            env={**os.environ, "PYTHONPATH": str(ONTO)}, text=True)
-        candidates = json.loads(output)["candidates"]
+        output = run_cli(ROOT / "queryu.py", "suggest", case["q"], "--mode", "lexical",
+                         "--results", RESULTS, "--threshold", "1.1",
+                         python_options=("-S",), cwd=ROOT,
+                         env={**os.environ, "PYTHONPATH": str(ONTO)}, timeout=90)
+        self.assertEqual(output.returncode, 0, output.stderr)
+        candidates = json.loads(output.stdout)["candidates"]
         self.assertEqual([[c["id"], c["similarity"]] for c in candidates],
                          [list(item) for item in case["top5"]])
 

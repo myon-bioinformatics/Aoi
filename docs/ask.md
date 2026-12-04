@@ -30,11 +30,11 @@ Role: separate **reading** (question → Query) from **answering** (Query → ju
 ## Usage
 
 ```
-python queryulib/ask.py "判例がただ1つの式は？"
-python queryulib/ask.py "P96 の対偶の判例" --json
-python queryulib/ask.py --query '{"ask": "has_counterexample", "target": "E26"}'
-python queryulib/ask.py --schema
-python queryulib/ask.py "中日が判例の命題" --results <results-folder> --teams <teams.json> --log <log.jsonl>
+python queryu.py ask "判例がただ1つの式は？"
+python queryu.py ask "P96 の対偶の判例" --json
+python queryu.py ask --query '{"ask": "has_counterexample", "target": "E26"}'
+python queryu.py ask --schema
+python queryu.py ask "中日が判例の命題" --results <results-folder> --teams <teams.json> --log <log.jsonl>
 ```
 
 Run questions that include 「式」 (formula) in a results directory that has `sets.jsonl`. Passing only main's `outputs` gives `結果が読めない` (results unreadable), because that file is not there.

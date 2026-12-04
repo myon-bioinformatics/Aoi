@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "scripts/evaluate_id_transfer.py"
+      - "scripts/ci_checks.py"
+      - "ci/apt-lapack.txt"
       - "queryulib/suggest.py"
       - "tests/fixtures/id_suggest_questions.jsonl"
       - "tests/test_id_transfer.py"
@@ -14,6 +16,8 @@ on:
     branches: [main]
     paths:
       - "scripts/evaluate_id_transfer.py"
+      - "scripts/ci_checks.py"
+      - "ci/apt-lapack.txt"
       - "queryulib/suggest.py"
       - "tests/fixtures/id_suggest_questions.jsonl"
       - "tests/test_id_transfer.py"

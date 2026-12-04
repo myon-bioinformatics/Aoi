@@ -288,7 +288,3 @@ def main(argv=None) -> int:
         return 1
     print(json.dumps(got, ensure_ascii=False, indent=2))
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

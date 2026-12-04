@@ -1,8 +1,8 @@
 """Optional Unicode/CLDR emoji-name acquisition and lookup for QueRyu.
 
 This is a specialized feature, not part of the canonical standalone queryu.py.
-No compatibility aliases: use "from queryulib import emoji" for Python or
-"python -m queryulib.emoji" for the explicit CLI. QueRyu owns the verified cache.
+Use "from queryulib import emoji" for Python or "python queryu.py emoji"
+for the sole CLI route. QueRyu owns the verified cache.
 """
 from __future__ import annotations
 
@@ -238,8 +238,3 @@ def _emoji_sequences(text: str) -> list[str]:
     if current:
         out.append(current)
     return [s for s in out if not (len(s) == 1 and s in "#*0123456789")]
-
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

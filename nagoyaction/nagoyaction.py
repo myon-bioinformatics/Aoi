@@ -3599,7 +3599,8 @@ linkcheck = SimpleNamespace(links_in=links_in, classify=_link_classify, resolve=
 def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     """Run a declared Python entry before and after a layout or deletion mutation."""
     allowed = {"files", "entry", "args", "stdin", "cwd", "timeout", "python_renames",
-               "delete_files", "python_deletions", "python_rename_scopes"}
+               "delete_files", "python_deletions", "python_rename_scopes", "compare_stderr",
+               "candidate_cwd"}
     if not isinstance(manifest, dict) or set(manifest) - allowed:
         raise ValueError("unknown relocation manifest keys")
     files, entry = manifest.get("files"), manifest.get("entry")
@@ -3617,20 +3618,31 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
         raise ValueError("deletion must retain the entry and explicitly bound argument files")
     stdin = manifest.get("stdin", "")
     cwd_mode = manifest.get("cwd", "empty")
+    candidate_cwd = manifest.get("candidate_cwd", cwd_mode)
     timeout = manifest.get("timeout", 30)
-    if not isinstance(stdin, str) or cwd_mode not in ("empty", "workspace", "entry"):
+    if (not isinstance(stdin, str) or cwd_mode not in ("empty", "workspace", "entry")
+            or candidate_cwd not in ("empty", "workspace", "entry")):
         raise ValueError("invalid stdin or cwd")
+    if candidate_cwd != cwd_mode and ("delete_files" in manifest or "python_deletions" in manifest):
+        raise ValueError("deletion requires an unchanged cwd mode")
     if type(timeout) is not int or not 1 <= timeout <= 600:
         raise ValueError("timeout must be an integer from 1 to 600")
+    compare_stderr = manifest.get("compare_stderr", False)
+    if type(compare_stderr) is not bool:
+        raise ValueError("compare_stderr must be boolean")
     observations = []
+    # xprobe calls the observer once for the baseline, then once for the
+    # candidate (unless the baseline fails). Do not infer phase from paths.
+    cwd_modes = iter((cwd_mode, candidate_cwd))
 
     def observe(workspace, placements):
+        mode = next(cwd_modes)
         argv = [sys.executable, "-E", "-s", "-S", str(placements[entry])]
         argv.extend(str(placements[arg[6:]]) if arg.startswith("@file:") else arg for arg in args)
         with tempfile.TemporaryDirectory(prefix="run-", dir=workspace) as directory:
             private = Path(directory)
             cwd = {"empty": private, "workspace": workspace,
-                   "entry": placements[entry].parent}[cwd_mode]
+                   "entry": placements[entry].parent}[mode]
             env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
             env.update({key: str(private) for key in
                         ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
@@ -3639,18 +3651,25 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
                                    stdin=stdin.encode("utf-8"), timeout=timeout,
                                    max_output_bytes=1024 * 1024)
             except (OSError, subprocess.SubprocessError) as exc:
-                observations.append({"error_type": type(exc).__name__,
+                observations.append({"cwd": mode, "error_type": type(exc).__name__,
                                      "returncode": getattr(exc, "returncode", None)})
                 raise
-            observations.append({"returncode": result.returncode,
+            observations.append({"cwd": mode, "returncode": result.returncode,
+                                 "stdout_sha256": hashlib.sha256(result.stdout).hexdigest(),
                                  "stderr_sha256": hashlib.sha256(result.stderr).hexdigest()})
+            if compare_stderr:
+                # Frame the two streams to distinguish e.g. (ab, c) from (a, bc).
+                # xprobe remains the sole owner of the observation comparison.
+                return len(result.stdout).to_bytes(8, "big") + result.stdout + result.stderr
             return result.stdout
 
     options = {key: manifest[key] for key in ("python_renames", "delete_files", "python_deletions",
                                             "python_rename_scopes")
                if key in manifest}
     report = probe(root, files, observe=observe, **options)
-    return {**report, "observations": observations}
+    return {**report, "observation_contract": "stdout+stderr" if compare_stderr else "stdout",
+            "cwd_contract": {"baseline": cwd_mode, "candidate": candidate_cwd},
+            "observations": observations}
 
 
 def relocation_main(argv=None):

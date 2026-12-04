@@ -328,6 +328,117 @@ class RfpContract(unittest.TestCase):
                             self.assertEqual((root / name).read_text(encoding="utf-8"), content)
 
 
+    def test_real_candidate_cwd_mutation_cli(self):
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real cwd mutation is exercised by the RFP CI lane")
+        xp = Path(source).resolve()
+        cli = xp.parent / "vendor/cli_args.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entry = root / "tools" / "check.py"
+            entry.parent.mkdir()
+            data = entry.parent / "input.txt"
+            data.write_text("42", encoding="utf-8")
+            config = root / "probe.toml"
+            cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
+                   str(config), "--root", tmp, "--xprobe-source", str(xp),
+                   "--cli-args-source", str(cli)]
+            relative = "from pathlib import Path\nprint(Path('input.txt').read_text())\n"
+            explicit = "import sys\nfrom pathlib import Path\nprint(Path(sys.argv[1]).read_text())\n"
+            silent = "from pathlib import Path\nprint(Path('input.txt').exists())\n"
+            cases = [
+                ("entry", "empty", relative, "relocated_failed", 1, [0, 1]),
+                ("entry", "workspace", relative, "relocated_failed", 1, [0, 1]),
+                ("entry", "empty", explicit, "pass", 0, [0, 0]),
+                ("entry", "workspace", silent, "output_changed", 1, [0, 0]),
+                ("empty", "entry", relative, "baseline_failed", 1, [1]),
+                ("entry", "entry", relative, "pass", 0, [0, 0]),
+            ]
+            layout = '[files]\n"tools/check.py" = "tools/check.py"\n"tools/input.txt" = "tools/input.txt"\n'
+            for baseline, candidate, script, status, exit_code, codes in cases:
+                with self.subTest(baseline=baseline, candidate=candidate, status=status):
+                    entry.write_text(script, encoding="utf-8")
+                    args = 'args = ["@file:tools/input.txt"]\n' if script == explicit else ""
+                    config.write_text(
+                        f'entry = "tools/check.py"\ncwd = "{baseline}"\n'
+                        f'candidate_cwd = "{candidate}"\n' + args + layout, encoding="utf-8")
+                    result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+                    self.assertEqual(result.returncode, exit_code, result.stdout + result.stderr)
+                    report = json.loads(result.stdout)
+                    self.assertEqual(report["status"], status)
+                    self.assertEqual(report["cwd_contract"], {"baseline": baseline, "candidate": candidate})
+                    self.assertEqual([row["returncode"] for row in report["observations"]], codes)
+                    self.assertEqual([row["cwd"] for row in report["observations"]],
+                                     [baseline, candidate][:len(codes)])
+                    self.assertEqual(entry.read_text(encoding="utf-8"), script)
+                    self.assertEqual(data.read_text(encoding="utf-8"), "42")
+            # Default applies the same declared mode to both executions.
+            config.write_text('entry = "tools/check.py"\ncwd = "entry"\n' + layout, encoding="utf-8")
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads(result.stdout)["cwd_contract"],
+                             {"baseline": "entry", "candidate": "entry"})
+            for invalid in ('candidate_cwd = "unknown"\n', 'candidate_cwd = true\n',
+                            'candidate_cwd = "empty"\ndelete_files = ["tools/input.txt"]\n'):
+                config.write_text('entry = "tools/check.py"\ncwd = "entry"\n' + invalid + layout,
+                                  encoding="utf-8")
+                result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn("nagoyaction-relocation-error/1", result.stderr)
+
+
+    def test_real_declared_stderr_observation_cli(self):
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real stream comparison is exercised by the RFP CI lane")
+        xp = Path(source).resolve()
+        cli = xp.parent / "vendor/cli_args.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entry = root / "tool.py"
+            config = root / "probe.toml"
+            cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
+                   str(config), "--root", tmp, "--xprobe-source", str(xp),
+                   "--cli-args-source", str(cli)]
+            cases = [
+                # Same stdout and exit code; a hidden dependency affects stderr.
+                (False, "import sys, pathlib\nprint('ok')\n"
+                        "print(pathlib.Path(__file__).name, file=sys.stderr)\n", "pass", 0),
+                (True, "import sys, pathlib\nprint('ok')\n"
+                       "print(pathlib.Path(__file__).name, file=sys.stderr)\n", "output_changed", 1),
+                # Equal concatenated bytes but different stream boundaries.
+                (True, "import sys, pathlib\n"
+                       "old = pathlib.Path(__file__).name == 'tool.py'\n"
+                       "sys.stdout.write('ab' if old else 'a')\n"
+                       "sys.stderr.write('c' if old else 'bc')\n", "output_changed", 1),
+                (True, "import sys\nprint('ok')\nprint('fixed', file=sys.stderr)\n", "pass", 0),
+            ]
+            for compare, script, status, code in cases:
+                with self.subTest(compare=compare, status=status, script=script):
+                    entry.write_text(script, encoding="utf-8")
+                    config.write_text(
+                        'entry = "tool.py"\ncompare_stderr = ' + str(compare).lower()
+                        + '\n[files]\n"tool.py" = "moved.py"\n', encoding="utf-8")
+                    result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+                    self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                    report = json.loads(result.stdout)
+                    self.assertEqual(report["status"], status)
+                    self.assertEqual(report["observation_contract"], "stdout+stderr" if compare else "stdout")
+                    self.assertEqual([row["returncode"] for row in report["observations"]], [0, 0])
+                    if status == "output_changed":
+                        self.assertNotEqual(report["baseline_sha256"], report["relocated_sha256"])
+                    else:
+                        self.assertEqual(report["baseline_sha256"], report["relocated_sha256"])
+                    self.assertEqual(entry.read_text(encoding="utf-8"), script)
+            config.write_text(
+                'entry = "tool.py"\ncompare_stderr = "true"\n[files]\n"tool.py" = "moved.py"\n',
+                encoding="utf-8")
+            invalid = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+            self.assertEqual(invalid.returncode, 2, invalid.stdout + invalid.stderr)
+            self.assertIn("nagoyaction-relocation-error/1", invalid.stderr)
+
+
     def test_real_scoped_name_mutation_cli(self):
         source = os.environ.get("RFP_XPROBE_SOURCE")
         if not source:

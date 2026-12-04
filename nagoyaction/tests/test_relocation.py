@@ -52,6 +52,8 @@ def test_declared_observer_uses_real_subprocess_and_no_ambient_env(tmp_path, mon
                                  run_bytes=run_bytes, build_env=build_env)
     assert outputs == [b"datainput", b"datainput"]
     assert [row["returncode"] for row in result["observations"]] == [0, 0]
+    assert [row["cwd"] for row in result["observations"]] == ["empty", "empty"]
+    assert result["cwd_contract"] == {"baseline": "empty", "candidate": "empty"}
 
 
 @pytest.mark.parametrize("overrides", [
@@ -79,7 +81,9 @@ def test_failed_child_keeps_exit_code_without_raw_output(tmp_path):
 
     report = na.relocation_check(tmp_path, manifest(), probe=probe, command=tuple,
                                  run_bytes=run_bytes, build_env=lambda env, **_: env)
-    assert report["observations"] == [{"error_type": "CalledProcessError", "returncode": 7}]
+    assert report["cwd_contract"] == {"baseline": "empty", "candidate": "empty"}
+    assert report["observations"] == [{"cwd": "empty", "error_type": "CalledProcessError",
+                                       "returncode": 7}]
     assert "private text" not in str(report)
 
 

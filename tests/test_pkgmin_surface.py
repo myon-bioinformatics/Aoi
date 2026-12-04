@@ -167,14 +167,14 @@ def test_standins_are_stdlib_and_cover_only_the_empty_surface():
         assert not imported & {"requests", "tqdm", "Bio", "biopython"}
 
 
-def test_workflow_absence_check_is_a_conditional_not_a_bare_negation():
-    text = WORKFLOW.read_text(encoding="utf-8")
-    assert "if .venv/bin/python -c 'import requests' >/dev/null 2>&1; then" in text
-    assert "if .venv/bin/python -c 'import tqdm' >/dev/null 2>&1; then" in text
-    assert "if .venv/bin/python -c 'import Bio' >/dev/null 2>&1; then" in text
-    for line in text.splitlines():
-        stripped = line.strip()
-        assert not stripped.startswith("!"), stripped
+def test_workflow_absence_check_uses_the_declared_cli():
+    assert ".venv/bin/python scripts/ci_checks.py require-absent requests tqdm Bio" in WORKFLOW.read_text(encoding="utf-8")
+    command = "scripts/ci_checks.py"
+    absent = run_cli(command, "require-absent", "aoi_pkgmin_absence_probe_nonexistent", cwd=ROOT)
+    assert absent.returncode == 0, absent.stderr
+    present = run_cli(command, "require-absent", "sys", cwd=ROOT)
+    assert present.returncode != 0
+    assert "unexpected installed module: sys" in present.stderr
 
 
 def test_real_entry_points_work_and_are_not_the_used_surface():

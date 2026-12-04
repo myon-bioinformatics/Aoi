@@ -33,11 +33,11 @@ or Jacobi implementation without validation.
 ## Backend differences and preserved failures
 
 The historical v1 c001 comparison is preserved, with its assertions and latest
-owner thresholds unchanged, in `scripts/legacy_numpy_min_parity.py` (source
-snapshot `0284b2198077d9b8c04b3cffde1b36b8e75961b6`). It is deliberately outside
-the ordinary test suite. Explicit manual invocation still enforces that old
-contract and can fail. It is **not** xfailed, skipped, or silently made green.
-Running it is a new corpus measurement and requires separate authorization.
+owner thresholds unchanged, in the [fixed archived script](https://github.com/myon-bioinformatics/Aoi/blob/db1eba3f26a126703d3336784834edb7f962e817/scripts/legacy_numpy_min_parity.py) (original
+assertions from `0284b2198077d9b8c04b3cffde1b36b8e75961b6`). The current tree no
+longer carries that script; see [the verified CCCC restoration receipt](../stdlib-min-policy.md).
+The old comparison can fail, and is **not** silently made green. Reproduction
+requires the historical source tree and separate measurement authorization.
 
 Earlier failed thresholds and actual failures are recorded in
 [`evidence/numpy-min-parity-history.json`](../evidence/numpy-min-parity-history.json).

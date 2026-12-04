@@ -87,9 +87,10 @@ def test_npb_child_commands_receive_parent_defaults_and_keep_exit_status(monkeyp
     assert aoi_npb.main(["calendar", "--years", "2026", "--plan"]) == 7
     assert calls[-1][0][2:] == ["queryu", "--source", "probelib.npb_calendar", "--month-key",
                                   aoi_npb.CALENDAR_MONTH_KEY, "--years", "2026", "--plan"]
-    assert aoi_npb.main(["draw", "--results", "saved", "--out", "build"]) == 7
+    assert aoi_npb.main(["draw", "saved", "--out", "build"]) == 7
     argv, kwargs = calls[-1]
     assert argv[1:5] == ["-m", "dragowing", "--team-order", ",".join(aoi_npb.TEAM_ORDER)]
+    assert argv[5:] == ["saved", "--out", "build"]
     assert kwargs["env"]["PYTHONPATH"].split(os.pathsep)[0] == str(aoi_npb.ROOT)
     assert aoi_npb.main(["annual-audit", "--years", "2026-2026"]) == 7
     assert not Path(calls[-1][0][3]).exists()  # temporary rules removed after the child exits

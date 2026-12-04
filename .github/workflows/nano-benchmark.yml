@@ -32,9 +32,11 @@ jobs:
       - name: Compare independent locked environments with fresh caches
         run: python scripts/nano/benchmark.py --output "$RUNNER_TEMP/nano-comparison"
       - name: Independent oracle in the full development environment
-        run: "$RUNNER_TEMP/nano-comparison/development/venv/bin/python" -m unittest discover -s tests -p test_nano_benchmark.py
+        run: >-
+          "$RUNNER_TEMP/nano-comparison/development/venv/bin/python" -m unittest discover -s tests -p test_nano_benchmark.py
       - name: Existing research tests in the full development environment
-        run: "$RUNNER_TEMP/nano-comparison/development/venv/bin/python" -m pytest -x -q pythdragoras/tests/test_pythdragoras.py
+        run: >-
+          "$RUNNER_TEMP/nano-comparison/development/venv/bin/python" -m pytest -x -q pythdragoras/tests/test_pythdragoras.py
 
       - name: Upload measurements and failure evidence
         if: always()

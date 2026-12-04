@@ -38,7 +38,7 @@ jobs:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
     with:
-      suite_paths: '{"ordinary":["tests/","docs/","scripts/","vendor/","formal/","reports/","README.md","LICENSE","conftest.py","draglib/","dragowing.py","pyproject.toml","uv.lock","vendor.lock.json",".github/"],"stdlib-substitute":["vendor/aoi/shrink/numpy_min.py","vendor.lock.json","vendor/markdown/markdown.py","scripts/run_stdlib_paths.py","tests/test_stdlib_paths.py","dragowing.py","draglib/","pyproject.toml","uv.lock",".github/workflows/ci.yml",".github/workflows/stdlib-substitute.yml"]}'
+      suite_paths: '{"ordinary":["tests/","docs/","scripts/","vendor/","formal/","reports/","README.md","LICENSE","conftest.py","draglib/","dragowing.py","pyproject.toml","uv.lock","vendor.lock.json",".github/"],"stdlib-substitute":["vendor/aoi/shrink/numpy_min.py","vendor.lock.json","vendor/markdown/markdown.py","scripts/run_stdlib_paths.py","tests/test_stdlib_paths.py","dragowing.py","draglib/","pyproject.toml","uv.lock",".github/workflows/ci.yml"]}'
 
   resolve-vendor:
     # vendor-lock also uses Aoi on docs-only PRs, so resolve it alongside change detection.

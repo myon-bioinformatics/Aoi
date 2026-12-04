@@ -6,7 +6,6 @@
 - standalone: 1 ファイルだけを一時ディレクトリに写し、python -I で CLI（describe / compare / boundary / scale）を動かす
 - uv tool: ルートの pyproject.toml で、この 1 ファイルがそのまま uv tool になる（`uv tool install .`、ビルダーの写しは要らない）
 """
-import importlib.util
 import json
 import math
 import shutil
@@ -21,18 +20,11 @@ import pytest
 import sakanalytics as ep
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from sakalib import load_cli_args
 
 
 ROOT = Path(__file__).resolve().parents[1]
-_cli_args = load_vendored("sakanalytics_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 
 
 # ==== epsilon（旧 test_epsilon.py）

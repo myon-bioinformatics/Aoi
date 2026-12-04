@@ -11,25 +11,18 @@ from __future__ import annotations
 import sys
 import unittest
 
-import importlib.util, json
+import json
 from pathlib import Path
 
 import pytest
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from sakalib import load_cli_args
 
 
 ROOT = Path(__file__).resolve().parents[1]
 # Aoi は子をまとめて 1 回の pytest で動かす。トップの vendor パッケージは子どうしでぶつかるので、場所から固有の名前で読む
-fleet = load_vendored("sakanalytics_fleet_check", "vendor/fleet_check.py")
+fleet = load_cli_args().load_vendored("sakanalytics_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
 
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
 ACCEPTED = {
@@ -167,11 +160,18 @@ def test_shared_failure_handoff_declarations():
     assert "      contents: read" in job
     assert "      actions: read" in job
 
+def test_vendor_provider_is_shared_by_ci_and_tests():
+    provider = load_cli_args()
+    assert provider.load_vendored("sakanalytics_fleet_check", ROOT / "vendor/fleet_check.py") is fleet
+    helper = provider.load_vendored("sakanalytics_ci_helper_test", ROOT / "scripts/ci_checks.py")
+    assert helper.load_cli_args() is provider
+
+
 def test_ci_ref_resolution_rejects_ambiguous_wrong_and_failed_results(monkeypatch, tmp_path):
     from argparse import Namespace
     from types import SimpleNamespace
-    helper = load_vendored("sakanalytics_ci_helper_test", "scripts/ci_checks.py")
-    cli = helper._load_cli_args()
+    helper = load_cli_args().load_vendored("sakanalytics_ci_helper_test", Path(__file__).resolve().parents[1] / "scripts/ci_checks.py")
+    cli = helper.load_cli_args()
     monkeypatch.setattr(helper, "_verify_repo_identity", lambda *_: None)
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))

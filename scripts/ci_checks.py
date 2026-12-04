@@ -7,7 +7,6 @@ the follow-main test check with a fresh Aoi checkout.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import os
 import re
@@ -21,14 +20,9 @@ SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 REF_RE = re.compile(r"^refs/[A-Za-z0-9._/-]+$")
 
 
-def _load_cli_args():
-    name = "sakanalytics_ci_checks_cli_args"
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, ROOT / "vendor/cli_args.py")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(ROOT))
+from sakalib import load_cli_args
 
 
 def _git_env() -> dict[str, str]:
@@ -54,7 +48,7 @@ def _verify_repo_identity(repo: str, expected_id: int) -> None:
 
 
 def _cmd_resolve_repo(args: argparse.Namespace) -> int:
-    cli_args = _load_cli_args()
+    cli_args = load_cli_args()
     _verify_repo_identity(args.repo, args.repo_id)
 
     ref = args.ref
@@ -87,7 +81,7 @@ def _cmd_resolve_repo(args: argparse.Namespace) -> int:
 
 
 def _cmd_verify_vendor_dispatch(args: argparse.Namespace) -> int:
-    cli_args = _load_cli_args()
+    cli_args = load_cli_args()
     if sys.version_info < (3, 11):
         raise SystemExit(f"Python >= 3.11 required, got {sys.version_info[:3]}")
 
@@ -162,7 +156,7 @@ def _cmd_verify_vendor_dispatch(args: argparse.Namespace) -> int:
 
 
 def _cmd_follow_main_check(args: argparse.Namespace) -> int:
-    cli_args = _load_cli_args()
+    cli_args = load_cli_args()
     aoi_dir = (ROOT / args.aoi_dir).resolve()
     if aoi_dir.exists():
         shutil.rmtree(aoi_dir)
@@ -187,7 +181,7 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
 
 
 def _cmd_checkout_parent(args: argparse.Namespace) -> int:
-    cli_args = _load_cli_args()
+    cli_args = load_cli_args()
     if not SHA_RE.fullmatch(args.sha):
         raise SystemExit(f"expected 40-char parent SHA, got: {args.sha!r}")
     dest = (ROOT / args.dest).resolve()

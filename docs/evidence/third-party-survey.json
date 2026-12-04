@@ -824,7 +824,7 @@
       "import_sites": 1
     },
     "pytest": {
-      "attribute_uses": 1428,
+      "attribute_uses": 1427,
       "attributes": {
         "ExitCode.OK": 3,
         "ExitCode.TESTS_FAILED": 3,
@@ -835,7 +835,7 @@
         "fail": 33,
         "fixture": 54,
         "hookimpl": 3,
-        "importorskip": 13,
+        "importorskip": 12,
         "mark.parametrize": 311,
         "mark.skipif": 9,
         "mark.usefixtures": 2,
@@ -964,15 +964,6 @@
           "files": 13,
           "import_sites": 13
         },
-        "scripts": {
-          "attribute_uses": 1,
-          "attributes": {
-            "importorskip": 1
-          },
-          "dynamic_import_sites": 0,
-          "files": 1,
-          "import_sites": 1
-        },
         "tests": {
           "attribute_uses": 421,
           "attributes": {
@@ -1029,8 +1020,8 @@
       ],
       "distinct_attributes": 18,
       "dynamic_import_sites": 1,
-      "files": 103,
-      "import_sites": 106
+      "files": 102,
+      "import_sites": 105
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -2976,16 +2967,6 @@
       "import_sites": 1,
       "package": "pytest",
       "tree": "sakanalytics"
-    },
-    {
-      "attributes": {
-        "importorskip": 1
-      },
-      "dynamic_lines": [],
-      "file": "scripts/legacy_numpy_min_parity.py",
-      "import_sites": 1,
-      "package": "pytest",
-      "tree": "scripts"
     },
     {
       "attributes": {

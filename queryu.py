@@ -1066,15 +1066,30 @@ def _share_query(cache: _Cache, *, key: str | None = None, url: str | None = Non
     return [row for _, row in sorted(latest.values(), key=lambda item: item[0])]
 
 
+def load_vendored(name, relpath):
+    """Bind the repository root; delegate trusted source loading to cli_args."""
+    root = Path(__file__).resolve().parent
+    key = "queryu_cli_args"
+    source = (root / "vendor/cli_args.py").resolve(strict=True)
+    if key not in sys.modules:
+        spec = importlib.util.spec_from_file_location(key, source)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[key] = module
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            sys.modules.pop(key, None)
+            raise
+    provider = sys.modules[key]
+    if Path(provider.__file__).resolve() != source:
+        raise ImportError("cli_args already loaded from a different source")
+    return provider.load_vendored(name, root / relpath)
+
+
+
 def _spell():
     """📜 CaChereCyCle's spell / unspell (vendor/cacherecycle.py, locked in vendor.lock.json), read only when asked."""
-    name = "queryu_cacherecycle"
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().with_name("vendor") / "cacherecycle.py")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+    return load_vendored("queryu_cacherecycle", "vendor/cacherecycle.py")
 
 
 def _bundle_created_at() -> str:

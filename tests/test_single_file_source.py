@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, '.')
 import queryu
 assert 'queryulib' not in sys.modules
+assert 'queryu_cli_args' not in sys.modules
 cache = queryu.Cache(Path('verified'))
 row = cache.put('k','https://example.invalid/k','group',200,b'original',{})
 assert cache.body_bytes(row) == b'original'
@@ -38,3 +39,29 @@ else:
     proc = subprocess.run([sys.executable, "-I", "-S", "-c", program], cwd=tmp_path,
                           text=True, capture_output=True, timeout=30, check=False)
     assert proc.returncode == 0, proc.stderr
+
+
+def test_optional_sources_share_canonical_loader(monkeypatch):
+    import runpy
+    from unittest.mock import patch
+    from types import ModuleType
+    import pytest
+
+    import queryu
+    from queryulib import suggest
+
+    provider = queryu.load_vendored("queryu_cli_args", "vendor/cli_args.py")
+    with patch.object(provider, "load_vendored", wraps=provider.load_vendored) as delegate:
+        codec = queryu._spell()
+        assert codec is queryu._spell()
+        namespace = runpy.run_path(str(ROOT / "queryulib/suggest.py"))
+        assert namespace["np"] is suggest.np
+        assert [call.args for call in delegate.call_args_list] == [
+            ("queryu_cacherecycle", ROOT / "vendor/cacherecycle.py"),
+            ("queryu_cacherecycle", ROOT / "vendor/cacherecycle.py"),
+            ("queryu_numpy_min", ROOT / "vendor/aoi/shrink/numpy_min.py"),
+        ]
+    # A preloaded foreign name must fail closed rather than return that module.
+    monkeypatch.setitem(sys.modules, "queryu_cacherecycle", ModuleType("queryu_cacherecycle"))
+    with pytest.raises(ImportError, match="another source"):
+        queryu._spell()

@@ -4,6 +4,7 @@
 
   🧮 classification_metrics(tp, fp, fn, tn)  混同行列の指標（core/propositions.py と同じ定義）
   🎲 binom_tail / run_tail / markov_run_tail  回数・連続の珍しさ
+  📏 wilson_interval(k, n)                  二項比率の Wilson 信頼区間
   ✂️ apply_exclusions(rows, exclude, key)     理由つきの除外。何を・なぜ除いたかを返す
   🧱 littlebit(M, rank, stages)               低ランク × 符号の二値化 × スケール（交互最小二乗）
   📏 overlap_bounds(X, rank, stages)          行どうしの内積の近似と、Cauchy–Schwarz で示せる誤差幅
@@ -184,6 +185,33 @@ def range_screen(candidates, rules, *, unit: str, facts=None) -> dict:
             "hard_interval": None if not hard or conflict else
             {"lower": lower, "upper": upper, "lower_closed": lc, "upper_closed": uc},
             "candidates": rows}
+
+
+def wilson_interval(k: int, n: int, z: float = 1.959963984540054, *,
+                    digits: int | None = None) -> tuple[float, float]:
+    """Wilson score interval for binomial counts; no observations give [0, 1].
+
+    With digits=None return the unrounded bounds. An explicit precision
+    rounds the bounds and fixes the exact zero/all-success endpoints for
+    threshold comparisons.
+    """
+    if type(k) is not int or type(n) is not int or not 0 <= k <= n:
+        raise ValueError("counts must be integers with 0 <= k <= n")
+    if isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or z <= 0:
+        raise ValueError("z must be positive and finite")
+    if digits is not None and (type(digits) is not int or digits < 0):
+        raise ValueError("digits must be a nonnegative integer or None")
+    if n == 0:
+        return (0.0, 1.0)
+    p, z2 = k / n, z * z
+    denominator = 1 + z2 / n
+    center = (p + z2 / (2 * n)) / denominator
+    half = z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / denominator
+    lo, hi = max(0.0, center - half), min(1.0, center + half)
+    if digits is not None:
+        lo = 0.0 if k == 0 else round(lo, digits)
+        hi = 1.0 if k == n else round(hi, digits)
+    return (lo, hi)
 
 
 def binom_tail(n: int, k: int, p: float) -> float:

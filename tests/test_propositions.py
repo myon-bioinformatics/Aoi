@@ -7,6 +7,7 @@ import polars as pl
 import pytest
 
 from pythlib import propositions as pr
+from pythdragoras import wilson_interval
 
 
 def table(rows):
@@ -49,10 +50,10 @@ def test_load_returns_sha_and_rejects_duplicate_ids(tmp_path):
 # ---------- 統計 ----------
 
 def test_wilson_known_values():
-    assert pr.wilson(0, 0) == (0.0, 1.0)
-    lo, hi = pr.wilson(5, 10)
+    assert wilson_interval(0, 0, digits=12) == (0.0, 1.0)
+    lo, hi = wilson_interval(5, 10, digits=12)
     assert lo == pytest.approx(0.2366, abs=1e-4) and hi == pytest.approx(0.7634, abs=1e-4)
-    assert pr.wilson(10, 10)[1] == 1.0 and pr.wilson(0, 10)[0] == 0.0
+    assert wilson_interval(10, 10, digits=12)[1] == 1.0 and wilson_interval(0, 10, digits=12)[0] == 0.0
 
 
 @pytest.mark.parametrize("a,b,c,d", [(3, 1, 1, 3), (5, 0, 0, 5), (0, 4, 4, 0), (2, 3, 4, 1), (0, 0, 3, 3), (6, 2, 3, 9)])

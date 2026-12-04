@@ -3634,11 +3634,89 @@ def hub(*argv: str) -> int:
 
 
 linkcheck = SimpleNamespace(links_in=links_in, classify=_link_classify, resolve=_link_resolve, tracked_files=tracked_files, check_local=check_local, check_remote=check_remote, remote_tree_cache=remote_tree_cache, check_external=check_external, summarize=_link_summarize, unverified_count=_link_unverified_count, exit_code=_link_exit_code, LinkcheckError=LinkcheckError, main=_linkcheck_main)  # Python: nagoyaction.linkcheck.check_local(...)
+
+def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
+    """Run a declared Python entry at both layouts using canonical vendor APIs."""
+    allowed = {"files", "entry", "args", "stdin", "cwd", "timeout", "python_renames"}
+    if not isinstance(manifest, dict) or set(manifest) - allowed:
+        raise ValueError("unknown relocation manifest keys")
+    files, entry = manifest.get("files"), manifest.get("entry")
+    if not isinstance(files, dict) or not isinstance(entry, str) or entry not in files:
+        raise ValueError("entry must name a declared source file")
+    args = manifest.get("args", [])
+    if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
+        raise ValueError("args must be a string array")
+    if any(arg.startswith("@file:") and arg[6:] not in files for arg in args):
+        raise ValueError("undeclared @file argument")
+    stdin = manifest.get("stdin", "")
+    cwd_mode = manifest.get("cwd", "empty")
+    timeout = manifest.get("timeout", 30)
+    if not isinstance(stdin, str) or cwd_mode not in ("empty", "workspace", "entry"):
+        raise ValueError("invalid stdin or cwd")
+    if type(timeout) is not int or not 1 <= timeout <= 600:
+        raise ValueError("timeout must be an integer from 1 to 600")
+    observations = []
+
+    def observe(workspace, placements):
+        argv = [sys.executable, "-E", "-s", "-S", str(placements[entry])]
+        argv.extend(str(placements[arg[6:]]) if arg.startswith("@file:") else arg for arg in args)
+        with tempfile.TemporaryDirectory(prefix="run-", dir=workspace) as directory:
+            private = Path(directory)
+            cwd = {"empty": private, "workspace": workspace,
+                   "entry": placements[entry].parent}[cwd_mode]
+            env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+            env.update({key: str(private) for key in
+                        ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+            try:
+                result = run_bytes(command(tuple(argv)), cwd=cwd, env=build_env(env, inherit=False),
+                                   stdin=stdin.encode("utf-8"), timeout=timeout,
+                                   max_output_bytes=1024 * 1024)
+            except (OSError, subprocess.SubprocessError) as exc:
+                observations.append({"error_type": type(exc).__name__,
+                                     "returncode": getattr(exc, "returncode", None)})
+                raise
+            observations.append({"returncode": result.returncode,
+                                 "stderr_sha256": hashlib.sha256(result.stderr).hexdigest()})
+            return result.stdout
+
+    options = {"python_renames": manifest["python_renames"]} if "python_renames" in manifest else {}
+    report = probe(root, files, observe=observe, **options)
+    return {**report, "observations": observations}
+
+
+def relocation_main(argv=None):
+    """Read one explicit manifest; no auto-discovery or implicit vendor fallback."""
+    import runpy
+
+    parser = argparse.ArgumentParser(prog="nagoyaction relocation")
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--xprobe-source", type=Path, required=True)
+    parser.add_argument("--cli-args-source", type=Path, required=True)
+    args = parser.parse_args(argv)
+    try:
+        with args.manifest.open("rb") as stream:
+            manifest = tomllib.load(stream)
+        xp = runpy.run_path(str(args.xprobe_source.resolve(strict=True)))
+        cli = runpy.run_path(str(args.cli_args_source.resolve(strict=True)))
+        report = relocation_check(args.root, manifest, probe=xp["relocation_probe"],
+                                  command=cli["Command"], run_bytes=cli["run_command_bytes"],
+                                  build_env=cli["build_env"])
+    except (OSError, ValueError, TypeError, KeyError, ImportError, RuntimeError) as exc:
+        print(json.dumps({"schema": "nagoyaction-relocation-error/1",
+                          "error_type": type(exc).__name__}), file=sys.stderr)
+        return 2
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if report["status"] == "pass" else 1
+
+
 DELEGATES = {"actionlint": actionlint, "hub": hub, "linkcheck": lambda *argv: _linkcheck_main(list(argv)),
              "localci": lambda *argv: localci_main(list(argv), prog="nagoyaction localci"),
              "publication-gate": lambda *argv: publication_gate_main(list(argv)),
-             "ghi-execution": lambda *argv: ghi_execution_main(list(argv))}
+             "ghi-execution": lambda *argv: ghi_execution_main(list(argv)),
+             "relocation": lambda *argv: relocation_main(list(argv))}
 DELEGATES_HELP = {
+    "relocation": "Check a declared Python entry after relocation (explicit xprobe and cli_args sources)",
     "actionlint": "🔍 actionlint と uses: のピン検査（--strict / --all で localci run 全体）",
     "hub": "🏠 ローカル GitHub（Gitea / Forgejo）の操作（例: hub status / hub dial mirror）",
     "linkcheck": "🔗 Markdown のリンク・画像の参照先を確かめる（このファイルの中。--remote / --external / --json）",

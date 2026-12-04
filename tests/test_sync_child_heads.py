@@ -98,10 +98,15 @@ def test_incomplete_or_forged_evidence_blocks(repositories):
     missing["children"] = []
     with pytest.raises(ValueError, match="incomplete"):
         sync.verify(parent, sync.registry(parent), missing)
-    forged = copy.deepcopy(report)
-    forged["children"][0]["tree_sha"] = "a" * 40
-    with pytest.raises(ValueError, match="lost child tree"):
-        sync.verify(parent, sync.registry(parent), forged)
+    for field, value, message in (
+        ("tree_sha", "a" * 40, "lost child tree"),
+        ("merge_sha", report["source_sha"], "invalid recorded non-squash merge"),
+        ("previous_tree_sha", "a" * 40, "previous subtree tree mismatch"),
+    ):
+        forged = copy.deepcopy(report)
+        forged["children"][0][field] = value
+        with pytest.raises(ValueError, match=message):
+            sync.verify(parent, sync.registry(parent), forged)
 
 
 def test_schedule_uses_one_existing_follow_main_and_handoff():

@@ -90,11 +90,11 @@ def verify(root: Path, heads: dict, report: dict) -> None:
     if report.get("schema") != SCHEMA or report.get("status") != "ready":
         raise ValueError("subtree preparation was not complete")
     rows = report["children"]
-    if len(rows) != len(heads["heads"]) or {row["repository"] for row in rows} != set(heads["heads"]):
-        raise ValueError("incomplete subtree preparation evidence")
-    prepared = report["prepared_sha"]
-    if not re.fullmatch(r"[0-9a-f]{40}", prepared):
-        raise ValueError("invalid prepared commit")
+    if [row["repository"] for row in rows] != sorted(heads["heads"]):
+        raise ValueError("incomplete or unordered subtree preparation evidence")
+    prepared, previous = report["prepared_sha"], report["source_sha"]
+    if not all(re.fullmatch(r"[0-9a-f]{40}", value) for value in (prepared, previous)):
+        raise ValueError("invalid prepared or source commit")
     if _git("merge-base", "HEAD", prepared, cwd=root).strip() != prepared:
         raise ValueError("final candidate lost prepared history")
     for row in rows:
@@ -110,6 +110,21 @@ def verify(root: Path, heads: dict, report: dict) -> None:
                 or _git("rev-parse", "HEAD:" + prefix, cwd=root).strip() != tree
                 or _git("merge-base", "HEAD", tip, cwd=root).strip() != tip):
             raise ValueError("final candidate lost child tree or history: " + prefix)
+        if _git("rev-parse", previous + ":" + prefix, cwd=root).strip() != row["previous_tree_sha"]:
+            raise ValueError("previous subtree tree mismatch: " + prefix)
+        if row["status"] == "merged":
+            merged = row["merge_sha"]
+            if (not re.fullmatch(r"[0-9a-f]{40}", merged)
+                    or _git("show", "-s", "--format=%P", merged, cwd=root).split() != [previous, tip]
+                    or _git("rev-parse", merged + ":" + prefix, cwd=root).strip() != tree):
+                raise ValueError("invalid recorded non-squash merge: " + prefix)
+            previous = merged
+        elif (row.get("merge_sha") is not None
+              or row["previous_tree_sha"] != tree
+              or _git("merge-base", previous, tip, cwd=root).strip() != tip):
+            raise ValueError("invalid unchanged subtree evidence: " + prefix)
+    if previous != prepared:
+        raise ValueError("subtree merge chain does not reach prepared commit")
 
 
 def main(argv=None) -> int:

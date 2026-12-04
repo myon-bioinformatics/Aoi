@@ -19,8 +19,8 @@ fleet = load_vendored("queryu_fleet_check", "vendor/fleet_check.py")
 
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main, as the siblings' do (2026-12-01)
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",
-            "vendor/cli_args.py": "66fe7314b8a4f4069ccafa48f6ec442aee934ae5",
-            "vendor/cli_args-LICENSE": "66fe7314b8a4f4069ccafa48f6ec442aee934ae5",
+            "vendor/cli_args.py": "dcf92b0bc82cab0b595251edbfe7870526e314ef",
+            "vendor/cli_args-LICENSE": "dcf92b0bc82cab0b595251edbfe7870526e314ef",
             "vendor/cacherecycle.py": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde",        # 📜 CaChereCyCle #37 (spell)
             "vendor/CaChereCyCle-LICENSE": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde"}
 SOURCES = {  # destination -> (repository, source)
@@ -175,6 +175,13 @@ def test_shared_failure_handoff_declarations():
     assert "sudo apt-get" not in test_job
     assert ".nano-apt/ci/nano_apt.py --list ci/apt-lapack.txt --install --strict" in test_job
     assert (ROOT / "ci/apt-lapack.txt").is_file()
+
+def test_resolver_sparse_checkout_includes_locked_cli_provider():
+    job = fleet.workflow_job(ROOT, "resolve-vendor")
+    assert "          sparse-checkout: |\n            /scripts/ci_checks.py\n            /vendor/cli_args.py\n" in job
+    assert "run: python3 scripts/ci_checks.py resolve-deps" in job
+    assert (ROOT / "vendor/cli_args.py").is_file()
+
 
 def test_ci_ref_resolution_and_observed_pytest_status_use_cli_args(monkeypatch, tmp_path):
     from runpy import run_path

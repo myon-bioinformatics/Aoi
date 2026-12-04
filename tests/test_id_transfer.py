@@ -95,15 +95,15 @@ class ReportContract(unittest.TestCase):
         results = "/pinned/aoi/results"
         stop = subprocess.CalledProcessError(1, "evaluate_id_transfer")
         with patch.dict(os.environ, {"AOI_ID_TRANSFER_RESULTS": results}), \
-                patch.object(ci_checks.subprocess, "run", side_effect=stop) as run:
+                patch.object(ci_checks, "run_command", side_effect=stop) as run:
             with self.assertRaises(subprocess.CalledProcessError):
                 ci_checks.cmd_id_transfer_eval(ROOT)
-        run.assert_called_once_with([
+        run.assert_called_once_with(ci_checks.Command([
             sys.executable, "-S", str(ROOT / "scripts/evaluate_id_transfer.py"),
             "--require-pins", "--assert-gate", "--results", results,
             "--output", "reports/id-transfer.json",
             "--transport-inputs", "reports/transport-inputs",
-        ], cwd=ROOT, check=True)
+        ]), cwd=ROOT, check=True, capture=False)
 
 
 @unittest.skipUnless((ONTO / "knowledgegraph.py").is_file() and

@@ -67,7 +67,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: /scripts/ci_checks.py
+          sparse-checkout: |
+            /scripts/ci_checks.py
+            /vendor/cli_args.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve latest main

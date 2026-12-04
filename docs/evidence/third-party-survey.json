@@ -866,7 +866,7 @@
       "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1478,
+      "attribute_uses": 1479,
       "attributes": {
         "ExitCode.OK": 3,
         "ExitCode.TESTS_FAILED": 3,
@@ -882,7 +882,7 @@
         "mark.skipif": 9,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 582,
+        "raises": 583,
         "skip": 13,
         "warns": 3,
         "xfail": 1
@@ -1007,7 +1007,7 @@
           "import_sites": 13
         },
         "tests": {
-          "attribute_uses": 417,
+          "attribute_uses": 418,
           "attributes": {
             "approx": 113,
             "fail": 8,
@@ -1015,7 +1015,7 @@
             "importorskip": 1,
             "mark.parametrize": 103,
             "mark.skipif": 3,
-            "raises": 166,
+            "raises": 167,
             "skip": 5
           },
           "dynamic_import_sites": 0,
@@ -3414,7 +3414,7 @@
     {
       "attributes": {
         "mark.parametrize": 1,
-        "raises": 1
+        "raises": 2
       },
       "dynamic_lines": [],
       "file": "tests/test_ssis_vacuum_relax.py",

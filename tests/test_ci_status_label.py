@@ -165,7 +165,6 @@ on:
     - cron: '23 */6 * * *'
   workflow_run:
     workflows:
-      - 'Action uses'
       - 'c001 saved input verification'
       - 'Canonical package integration'
       - 'CI'

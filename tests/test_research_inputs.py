@@ -369,7 +369,8 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         old = 'pythdragoras/propositions.py'
         new = 'pythdragoras/pythlib/propositions.py'
         original = b'original proposition engine'
-        current = original + b'\n# canonical package import'
+        # The two frozen experiments reference the same current predicate file.
+        current = self.predicate_original
         self.freeze(saved.HOLDOUT_REF, old, original)
         self.write(new, current)
         (self.root / old).unlink()

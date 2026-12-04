@@ -581,7 +581,7 @@ def test_check_does_not_mutate_inputs(tmp_path):
 
 _COVERAGE_TEST_FILTER = (
     "not test_mutations_all_killed and not test_check_child_heads_line_and_branch_coverage "
-    "and not test_mutants_change_exactly_one_ast_site and not test_mutation_kind_labels_match_sites"
+    "and not test_mutation_kind_labels_match_sites"
 )
 
 _COPY_IGNORE = shutil.ignore_patterns(".venv", "__pycache__", "actionlint")
@@ -710,14 +710,13 @@ def _ast_dump(source: str) -> str:
     return ast.dump(ast.parse(source), annotate_fields=True, include_attributes=False)
 
 
-def _enumerate_mutants(source: str) -> tuple[list[tuple[str, str, int]], int]:
-    tree = ast.parse(source)
-    kinds = _collect_mutation_sites(tree)
+def _enumerate_mutants(source: str, kinds: list[str]) -> tuple[list[tuple[str, str, int]], int]:
     base_dump = _ast_dump(source)
     mutants: list[tuple[str, str, int]] = []
     equivalent = 0
     for index, kind in enumerate(kinds):
-        mutant, _applied = _mutate_single_site(source, index)
+        mutant, applied = _mutate_single_site(source, index)
+        assert applied == 1, (kind, applied, index)
         if _ast_dump(mutant) == base_dump:
             equivalent += 1
             continue
@@ -731,15 +730,6 @@ def _materialize_mutant_repo(tmp_path: Path, mutant_source: str) -> Path:
     script = repo / "scripts" / "check_child_heads.py"
     script.write_text(mutant_source, encoding="utf-8")
     return repo
-
-
-def _run_mutant(base: Path, mutant_source: str) -> int:
-    """Copy, run the registry tests, and remove the copy afterwards (also on failure).
-    Keeping one full copy of the repository per mutant fills the disk."""
-    try:
-        return _run_registry_tests_in_repo(_materialize_mutant_repo(base, mutant_source))
-    finally:
-        shutil.rmtree(base, ignore_errors=True)
 
 
 def _run_registry_tests_in_repo(repo_root: Path, *, stop_on_kill: bool = False) -> int:
@@ -790,6 +780,8 @@ def test_registry_runner_removes_each_case_copy(tmp_path, monkeypatch):
     (source_repo / "scripts" / "check_child_heads.py").write_text("original", encoding="utf-8")
     (source_repo / "research").mkdir()
     (source_repo / "research" / "sentinel.txt").write_text("preserved", encoding="utf-8")
+    (source_repo / ".venv").mkdir()
+    (source_repo / ".venv" / "junk").write_text("j", encoding="utf-8")
     staging = tmp_path / "staging"
     staging.mkdir()
     monkeypatch.setattr(sys.modules[__name__], "ROOT", source_repo)
@@ -800,6 +792,7 @@ def test_registry_runner_removes_each_case_copy(tmp_path, monkeypatch):
         copies.append(repo)
         assert (repo / "scripts" / "check_child_heads.py").read_text(encoding="utf-8") == "mutant"
         assert (repo / "research" / "sentinel.txt").read_text(encoding="utf-8") == "preserved"
+        assert not (repo / ".venv").exists()
         if outcome == "raise":
             raise RuntimeError("subprocess failed")
         return outcome
@@ -894,30 +887,28 @@ def test_check_child_heads_line_and_branch_coverage(tmp_path):
     assert report["partial_branches"] == 0
 
 
-def test_mutants_change_exactly_one_ast_site():
-    source = SCRIPT.read_text(encoding="utf-8")
-    tree = ast.parse(source)
-    for index, kind in enumerate(_collect_mutation_sites(tree)):
-        _mutant, applied = _mutate_single_site(source, index)
-        assert applied == 1, (kind, applied, index)
-
-
-def test_mutation_kind_labels_match_sites():
+@pytest.fixture(scope="module")
+def mutation_catalog():
+    # Both tests consume exactly the same source and single-site mutation set.
     source = SCRIPT.read_text(encoding="utf-8")
     kinds = _collect_mutation_sites(ast.parse(source))
-    mutants, _equivalent = _enumerate_mutants(source)
+    mutants, equivalent = _enumerate_mutants(source, kinds)
+    return source, kinds, mutants, equivalent
+
+
+def test_mutation_kind_labels_match_sites(mutation_catalog):
+    _source, kinds, mutants, _equivalent = mutation_catalog
     for name, _mutant, index in mutants:
         kind, suffix = name.rsplit("-", 1)
         assert int(suffix) == index
         assert kind == kinds[index], (name, kinds[index], index)
 
 
-def test_mutations_all_killed(tmp_path):
-    source = SCRIPT.read_text(encoding="utf-8")
+def test_mutations_all_killed(tmp_path, mutation_catalog):
+    source, kinds, mutants, equivalent = mutation_catalog
     control_rc = _run_registry_tests_with_source(tmp_path, source)
     assert control_rc == 0, "unmutated copy must pass the mutation test suite"
-    mutants, equivalent = _enumerate_mutants(source)
-    site_count = len(_collect_mutation_sites(ast.parse(source)))
+    site_count = len(kinds)
     generated = len(mutants)
     assert generated + equivalent == site_count
     assert mutants, "no mutants generated"
@@ -947,34 +938,6 @@ def test_mutations_all_killed(tmp_path):
             pytest.fail(f"mutant {name}: pytest exit code {rc}\n")
     assert killed == generated
     assert not survived, f"survived ({len(survived)}): {survived}"
-
-
-def test_mutant_copy_is_removed_after_its_run_even_when_the_run_fails(tmp_path, monkeypatch):
-    mini = tmp_path / "mini"
-    (mini / "scripts").mkdir(parents=True)
-    (mini / "scripts" / "check_child_heads.py").write_text("x = 1\n", encoding="utf-8")
-    (mini / ".venv").mkdir()
-    (mini / ".venv" / "junk").write_text("j", encoding="utf-8")
-    module = sys.modules[__name__]
-    monkeypatch.setattr(module, "ROOT", mini)
-    seen = []
-
-    def fake_run(repo_root, fail=[False]):
-        seen.append(repo_root)
-        assert (repo_root / "scripts" / "check_child_heads.py").read_text(encoding="utf-8") == "y = 2\n"
-        assert not (repo_root / ".venv").exists()
-        if fail[0]:
-            raise RuntimeError("boom")
-        return 1
-
-    monkeypatch.setattr(module, "_run_registry_tests_in_repo", fake_run)
-    assert module._run_mutant(tmp_path / "ok", "y = 2\n") == 1
-    assert not (tmp_path / "ok").exists()
-    fake_run.__defaults__[0][0] = True
-    with pytest.raises(RuntimeError, match="boom"):
-        module._run_mutant(tmp_path / "bad", "y = 2\n")
-    assert not (tmp_path / "bad").exists() and len(seen) == 2
-    assert (mini / "scripts" / "check_child_heads.py").read_text(encoding="utf-8") == "x = 1\n"   # 元は触らない
 
 
 def test_git_runs_non_interactively(monkeypatch):

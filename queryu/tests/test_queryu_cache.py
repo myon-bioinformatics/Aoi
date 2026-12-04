@@ -21,19 +21,19 @@ except ImportError:  # python -S（site-packages なし）: 下の unittest.Test
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # python -S -m unittest でもこの checkout の queryu を読む
 import queryu
-from queryulib.cache_core import Cache as CoreCache  # share は配布用の最小 Cache（git の版を測らない）で確かめる
+from queryu import _Cache as CoreCache  # standalone source's minimal cache; no implicit Git provenance
 from queryu import Cache, CacheIntegrityError, HandlerClient, HTTPStatusError, PoliteFetcher, Response, UrllibClient
 from queryu import share as cs
 
 
-# ──── core: the distributable core works under python -S outside any checkout ─────────────────────────────
+# ──── core: canonical queryu.py works under python -S outside any checkout ─────────────────────────────
 
 def test_cache_core_runs_alone_and_rejects_tampering(tmp_path):
-    source = ROOT / 'queryulib' / 'cache_core.py'
-    shutil.copyfile(source, tmp_path / 'cache_core.py')
+    source = ROOT / 'queryu.py'
+    shutil.copyfile(source, tmp_path / 'queryu.py')
     code = '''
 from pathlib import Path
-from cache_core import Cache, CacheIntegrityError
+from queryu import Cache, CacheIntegrityError
 c = Cache(Path('cache'))
 e = c.put('k', 'https://example.invalid/k', 'g', 200, b'<p>raw</p>', {})
 assert e['code_version'] is None
@@ -537,6 +537,54 @@ def test_bundle_rejects_unsafe_members(tmp_path):
         cs.import_bundle(CoreCache(tmp_path / "t"), linked)
 
 
+@pytest.mark.parametrize("name, message", [
+    ("bundle.json", "duplicate"),
+    ("blobs/../escape", "unsafe"),
+    ("blobs/./alias", "unsafe"),
+    ("C:/windows", "unsafe"),
+    ("blobs\\windows", "unsafe"),
+    ("./alias", "noncanonical"),
+    ("unexpected.txt", "unsafe"),
+])
+def test_bundle_validates_its_own_canonical_member_namespace(tmp_path, name, message):
+    cache, _ = filled(tmp_path)
+    good = tmp_path / "good.tar"
+    cs.export_bundle(cache, cs.query(cache, group="team"), good)
+    bad = tmp_path / "bad.tar"
+    with tarfile.open(good, "r:") as source, tarfile.open(bad, "x") as output:
+        for member in source:
+            output.addfile(member, source.extractfile(member))
+        extra = tarfile.TarInfo(name)
+        extra.size = 1
+        output.addfile(extra, io.BytesIO(b"x"))
+    target = CoreCache(tmp_path / "target")
+    with pytest.raises(CacheIntegrityError, match=message):
+        cs.import_bundle(target, bad)
+    assert not target.root.exists()
+
+
+def test_bundle_and_local_cache_share_strict_body_validation(tmp_path):
+    cache = CoreCache(tmp_path / "cache")
+    row = cache.put("one", "https://example.invalid/one", "g", 200, b"x", {})
+    invalid = dict(row, bytes=True)  # bool is not an integer byte count
+    with pytest.raises(CacheIntegrityError, match="nonnegative integer"):
+        cache.body_bytes(invalid)
+    good = tmp_path / "good.tar"
+    cs.export_bundle(cache, [row], good)
+    bad = tmp_path / "bad.tar"
+    with tarfile.open(good, "r:") as source, tarfile.open(bad, "x") as output:
+        for member in source:
+            data = source.extractfile(member).read()
+            if member.name == "manifest.jsonl":
+                data = (json.dumps(invalid) + "\n").encode("utf-8")
+                member.size = len(data)
+            output.addfile(member, io.BytesIO(data))
+    target = CoreCache(tmp_path / "target")
+    with pytest.raises(CacheIntegrityError, match="nonnegative integer"):
+        cs.import_bundle(target, bad)
+    assert not target.root.exists()
+
+
 def test_cli_query_export_import(tmp_path, capsys):
     cache, _ = filled(tmp_path)
     assert cs.main(["--cache", str(cache.root), "query", "--group", "cal", "--status", "200"]) == 0
@@ -601,6 +649,103 @@ class QueryRetentionTests(unittest.TestCase):
             self.assertEqual(cs.query(None,with_body=False)[-1]['status'],500)
 
 
+
+class RequiredObservationAcquisition(unittest.TestCase):
+    @staticmethod
+    def observed(value, source="fixture://observation"):
+        return {"state": "observed", "value": value, "source": source}
+
+    @staticmethod
+    def unavailable(reason="not_collected"):
+        return {"state": "unavailable", "source": "fixture://observation", "reason": reason}
+
+    def test_selector_is_rechecked_after_each_observation(self):
+        calls = []
+
+        def select(records):
+            # Caller-defined policy, not a second rule engine in QueRyu.
+            if records.get("expected", {}).get("value") is False:
+                return []
+            return ["expected", "run-history", "run-history"]
+
+        def fetch(key):
+            calls.append(key)
+            return self.observed(False)
+
+        result = queryu.acquire_required(select, fetch)
+        self.assertEqual(calls, ["expected"])
+        self.assertEqual(result["attempted"], calls)
+        self.assertEqual(result["stop"], "selection_empty")
+        self.assertIs(result["observations"]["expected"]["value"], False)
+        self.assertNotIn("run-history", result["observations"])
+
+    def test_unavailable_is_not_false_and_is_not_retried(self):
+        calls = []
+
+        def fetch(key):
+            calls.append(key)
+            return self.unavailable("permission_denied") if key == "history" else self.observed(0)
+
+        result = queryu.acquire_required(lambda _: ["history", "history", "count"], fetch)
+        self.assertEqual(calls, ["history", "count"])
+        self.assertEqual(result["unresolved"], ["history"])
+        self.assertEqual(result["unattempted"], [])
+        self.assertEqual(result["stop"], "no_new_keys")
+        self.assertNotIn("value", result["observations"]["history"])
+        self.assertEqual(result["observations"]["count"]["value"], 0)
+
+    def test_budget_and_observation_scope(self):
+        initial = {"expected": self.observed(True)}
+        result = queryu.acquire_required(lambda _: ["expected", "history", "proof"],
+                                         lambda key: self.observed([key]),
+                                         observations=initial, max_requests=1)
+        self.assertEqual(result["attempted"], ["history"])
+        self.assertEqual(result["unattempted"], ["proof"])
+        self.assertEqual(result["stop"], "budget")
+        self.assertEqual(initial, {"expected": self.observed(True)})
+        # A selector cannot mutate the acquisition record through nested values.
+        def mutate(records):
+            records["history"]["value"].append("bad")
+            return []
+        again = queryu.acquire_required(mutate, lambda _: self.fail("unexpected fetch"),
+                                        observations=result["observations"])
+        self.assertEqual(again["observations"]["history"]["value"], ["history"])
+
+    def test_actual_verified_cache_reuse_and_corruption(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            cache = Cache(Path(folder))
+            row = cache.put_bytes("facts:history", "https://example.invalid/history", "facts",
+                                  200, b'{"count":0}', {}, media_type="application/json")
+
+            def fetch(key):
+                rows = cs.query(cache, key=key)
+                self.assertEqual(len(rows), 1)
+                entry = rows[0]
+                raw = cache.body_bytes(entry)
+                return self.observed(json.loads(raw)["count"], "sha256:" + entry["sha256"])
+
+            result = queryu.acquire_required(lambda _: ["facts:history"], fetch)
+            self.assertEqual(result["observations"]["facts:history"],
+                             self.observed(0, "sha256:" + row["sha256"]))
+            (cache.root / row["file"]).write_bytes(b"corrupt")
+            with self.assertRaises(CacheIntegrityError):
+                queryu.acquire_required(lambda _: ["facts:history"], fetch)
+
+    def test_invalid_callback_contract_and_error_propagation(self):
+        for bad in ({"state": "observed", "source": "fixture"}, self.unavailable() | {"value": False},
+                    {"state": "unavailable", "source": "fixture"}, self.observed(True, "")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                queryu.acquire_required(lambda _: ["x"], lambda _: bad)
+        for bad in ("x", {"x"}, [""], [0]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                queryu.acquire_required(lambda _: bad, lambda _: self.observed(True))
+        with self.assertRaises(ValueError):
+            queryu.acquire_required(lambda _: ["x"], lambda _: self.observed(True), max_requests=True)
+        with self.assertRaises(OSError):
+            queryu.acquire_required(lambda _: ["x"], lambda _: (_ for _ in ()).throw(OSError("transport")))
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -616,7 +761,7 @@ def test_bundle_as_a_spell_round_trips_with_the_same_identity(tmp_path, capsys, 
         out = cs.export_bundle(cache, picked, path, spell=kinds)
         text = path.read_text(encoding="utf-8")
         assert out["sha256"] == tar["sha256"] and out["spell"] == kinds and out["characters"] > 0
-        assert set(text) - {" ", "\n"} <= set(queryu._spell().spell_alphabet(kinds))      # 📜 only the spell's characters
+        assert set(text) - {" ", "\n"} <= set(queryu._cccc().spell_alphabet(kinds))      # 📜 only the spell's characters
         other = CoreCache(tmp_path / f"other-{kinds}")
         got = cs.import_bundle(other, path, spell=kinds)
         assert got["added"] == 2 and got["bundle_sha256"] == tar["sha256"]
@@ -627,7 +772,7 @@ def test_bundle_as_a_spell_round_trips_with_the_same_identity(tmp_path, capsys, 
         cs.import_bundle(CoreCache(tmp_path / "wrong"), tmp_path / "share-4096.spell", spell=128)
     with pytest.raises(CacheIntegrityError, match="spell of 4096"):
         cs.import_bundle(CoreCache(tmp_path / "tar"), tmp_path / "share.tar", spell=4096)
-    (tmp_path / "plain.spell").write_text(queryu._spell().spell(b"not deflated", 4096), encoding="utf-8")
+    (tmp_path / "plain.spell").write_text(queryu._cccc().spell(b"not deflated", 4096), encoding="utf-8")
     with pytest.raises(CacheIntegrityError, match="spell of 4096"):
         cs.import_bundle(CoreCache(tmp_path / "plain"), tmp_path / "plain.spell", spell=4096)
     assert cs.main(["--cache", str(cache.root), "export", "--key", "*", "--out", str(tmp_path / "b.spell"), "--spell", "4096"]) == 0

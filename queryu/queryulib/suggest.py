@@ -1,6 +1,6 @@
 """自然言語の問いから、確認用の命題・式 ID を最大5件出す。
 
-答えは出さない。ask.answer も ask.parse も呼ばない。類似度が閾値未満なら status は「判定不能」で、
+答えは出さない。ask.answer も ask.parse_input も呼ばない。類似度が閾値未満なら status は「判定不能」で、
 候補を答えとして確定しない。閾値は呼び出し側が渡す。試作で範囲外の問いに合わせた値は、ここには置かない。
 
 既定では文書の文字 1〜3-gram の TF-IDF を SVD で落とす。mode="binary" は符号と次元スケールで圧縮した索引。
@@ -9,24 +9,14 @@ mode="lexical" は ONTO の checkout を PYTHONPATH に置いたときに使え�
 
 from __future__ import annotations
 
-import argparse, importlib.util, json, re, sys, unicodedata
+import argparse, json, re, sys, unicodedata
 from pathlib import Path
 
 
-def _load_numpy_min():
-    """vendor/aoi の numpy_min を読む。numpy 本体は import しない（lock は vendor.lock.json）。"""
-    name = "queryu_numpy_min"
-    if name in sys.modules:
-        return sys.modules[name]
-    path = Path(__file__).resolve().parents[1] / "vendor" / "aoi" / "shrink" / "numpy_min.py"
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
+from queryu import load_vendored
 
 
-np = _load_numpy_min()
+np = load_vendored("queryu_numpy_min", "vendor/aoi/shrink/numpy_min.py")
 
 # 試作（手書き 35 問、2026-10-12）の観測。このモジュールの既定値にはしない。
 # 範囲外 7 問の最高類似度のすぐ上に閾値を置くと、範囲外は 7/7 が判定不能になった。
@@ -288,7 +278,3 @@ def main(argv=None) -> int:
         return 1
     print(json.dumps(got, ensure_ascii=False, indent=2))
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

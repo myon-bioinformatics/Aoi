@@ -43,8 +43,8 @@ SPARQLにはRDFを渡す呼び出し側の `rdflib` が必要。新しい常時�
 
 ```sh
 # 生成のみ：ネットワーク無し
-python -S queryulib/graph_query.py read example
-printf '%s\n' '[{"subject":"<urn:s>","predicate":"<urn:p>","object":"<urn:o>"}]' | python -S queryulib/graph_query.py write example --rows -
+python -S queryu.py graph-query read example
+printf '%s\n' '[{"subject":"<urn:s>","predicate":"<urn:p>","object":"<urn:o>"}]' | python -S queryu.py graph-query write example --rows -
 python -S -m unittest discover -s tests -p 'test_graph_query.py'
 ```
 
@@ -72,6 +72,44 @@ HTTPの取得・来歴管理を置き換えません。公開可能な小さな�
 明示的に移すため、QueRyuからCCCCへの実行時依存は増やしていません。
 [バイナリ取得・保存契約とテスト](docs/binary-acquisition.md)。
 
+## 📬 仕事・結果の永続キュー
+
+`queryulib/task_queue.py` provides a standalone, stdlib-only SQLite queue
+for local task descriptors, priority/FIFO, claim leases, result receipts
+and attempt history. QueRyu can use it independently; NagoyAction can
+consume the same contract as an optional execution coordinator. No mandatory
+cross-import or duplicate queue store. Native in-memory queues remain suitable
+for short-lived work. The root `queryu.py` single-file contract is unchanged.
+
+```python
+from queryulib.task_queue import TaskQueue
+
+queue = TaskQueue("work.db")
+queue.enqueue("task-1", {"source": "verified-input-reference"}, priority=2)
+for item in queue.claim("worker-1", lease_seconds=300):
+    # The application (or NagoyAction) executes and verifies the task.
+    # Record the actual outcome, never infer success from byte acquisition.
+    # queue.finish(item["task_id"], item["token"], state="succeeded", result=receipt)
+    pass
+```
+
+Use a dedicated local SQLite file, not a shared network filesystem or public
+artifact. Each operation uses a short transaction and independent connection.
+A live lease token fences stale workers; renew explicitly before expiry.
+`recover_expired()` marks interrupted attempts without retrying; inspect
+side effects, stop/verify the former worker and explicitly call
+`retry(..., expected_attempt=N)` only when replay is safe. Failure and
+interruption retain prior attempts. A lease is not process liveness or
+exactly-once side-effect execution. A wall-clock jump can affect leases.
+No arbitrary code/pickle, automatic retry, scheduling daemon, queue deletion,
+network persistence or cross-host transport. JSON descriptors/receipts are
+bounded to 1 MiB each; keep larger verified bytes in the existing Cache.
+Protect the database and tokens using local filesystem permissions.
+
+Run the offline tests with
+`python -S -m unittest discover -s tests -p test_task_queue.py -v`.
+See the parent RFP for hosted GitHub Actions vs local queue boundaries.
+
 ## Overview
 
 Handles fetching and building observation datasets. It keeps the load on sources low and always records when, from where, and with which code each page was fetched.
@@ -87,17 +125,16 @@ This repository was split out from the [Aoi](https://github.com/myon-bioinformat
 
 ### Single-file entry (experimental)
 
-`python scripts/build_single_file.py dist-single/queryu.py` generates a `queryu.py` containing the canonical `queryulib/cache_core.py` classes. The generated file supports `--help` and the offline cache API without a checkout. To execute dataset commands, place `blueprobe.py` and the required source module alongside it; for example, `npb_calendar.py` (BlueProbe's `npb/`) is needed for `--source npb_calendar`. `share`, `emoji` and `post` are already inside it. The default freeze-list path is beside the generated file. Building the entry does not install a uv tool or include source modules. Regenerate it when either input changes.
+`queryu.py` is itself the complete stdlib-only acquisition cache and bundle CLI. Copy or download this exact source file; there is no generation step. It supports `--help` and the offline cache API without a checkout. To execute dataset commands, place `blueprobe.py` and the required source module alongside it; for example, `npb_calendar.py` (BlueProbe's `npb/`) is needed for `--source npb_calendar`. `share` and `post` are included; optional emoji naming lives only in `queryulib/emoji.py` and is unavailable in the isolated single-file copy. The default freeze-list path is beside the source file. A standalone copy does not install a uv tool or include source modules; update it by copying a reviewed source revision. The opt-in spell codec uses the checkout's locked `vendor/cacherecycle.py` and `vendor/cli_args.py`; ordinary cache and plain bundle operations need neither.
 
 ```bash
-python scripts/build_single_file.py dist-single/queryu.py
-python dist-single/queryu.py --help
+python -S queryu.py --help
 ```
 
-To inspect a source without fetching, place `blueprobe.py` and your source module beside the generated file, then use:
+To inspect a source without fetching, place `blueprobe.py` and your source module beside `queryu.py`, then use:
 
 ```bash
-python dist-single/queryu.py --source your_source --years 2024 \
+python -S queryu.py --source your_source --years 2024 \
   --cache ./cache --plan --offline
 ```
 
@@ -122,16 +159,16 @@ The main arguments of `queryu.py` are `--source`, `--years`, `--cache`, `--out`,
 `queryulib/ask.py` takes the question as plain words, with no quotes, in any order with the options. Without a question it reads one question per line from standard input (a pipe or a FIFO) and answers them in order (`--json`: one JSON object per line). `--query -` reads the Query JSON from standard input.
 
 ```bash
-python queryulib/ask.py P1 の判例は？ --results out
-mkfifo q && python queryulib/ask.py --results out --format json < q &   # then: echo "P1 の判例は？" > q
+python queryu.py ask P1 の判例は？ --results out
+mkfifo q && python queryu.py ask --results out --format json < q &   # then: echo "P1 の判例は？" > q
 ``` An example of building a dataset is under "Datasets" below.
 
 ## Layout
 
 | File | Contents |
 |---|---|
-| `queryu.py` | The main entry point (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 📦 `archive` · 📦 `blob` · 😀 `emoji` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python) |
-| `queryulib/` | Sub-feature modules: `cache_core.py` (stdlib-only offline cache/snapshot API, "Stdlib cache distribution" below), `tar_archive.py` (plain tar streaming), `graph_query.py` (Cypher / SPARQL), `ask.py` (queries), `suggest.py` (proposition ID candidates for confirmation), `bank.py` (list of registered questions) |
+| `queryu.py` | The main entry point (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 📦 `blob` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python). `ask`, `suggest`, `graph-query` and `emoji` delegate lazily to specialists in a full checkout; this is the sole CLI entry |
+| `queryulib/` | Sub-feature modules: `graph_query.py` (Cypher / SPARQL), `ask.py` (queries), `suggest.py` (proposition ID candidates for confirmation), `bank.py` (list of registered questions), `emoji.py` (optional CLDR/npm Unicode names) |
 | `frozen_seasons.json` | Manual freeze list of seasons that are not rechecked |
 | `docs/ask.md` | Query spec |
 | `tests/` | pytest, one file per purpose: `test_queryu.py` (📥 fetch, `--plan`, freeze, single file) · `test_queryu_cache.py` (🗃️ cache, `share`, urllib) · `test_queryu_ask.py` (`queryulib/ask.py`, `suggest.py`) · `test_queryu_emoji.py` (😀) · `test_queryu_post.py` (🧹) · `test_queryu_numpy_min.py` (vendored numpy_min vs NumPy) · `test_fleet.py` (🌐 shared checks through `vendor/fleet_check.py`: 🔒 lock, 📌 parent pins, ⏱️ benchmark guard, 🧾 CI receipts) · layout guards |
@@ -225,21 +262,13 @@ execution attestation.
 
 ## Stdlib cache distribution
 
-`queryulib/cache_core.py` is the minimal offline API (`Cache`, `CacheIntegrityError`). It
-verifies the original body bytes and exports `html-snapshot/1`, without BlueProbe,
-NumPy, HTTP clients, Aoi files or an implicit source checkout. Unknown code
-provenance remains `None`; callers may pass `source_version` explicitly. The full
-`queryu.Cache` subclasses this core and retains its existing Git/timestamp hooks.
+`queryu.py` is the single source of truth for `Cache`, `CacheIntegrityError`, SHA-256-verified gzip bodies, `html-snapshot/1`, and acquisition bundles. Run or copy the **same `queryu.py` source file** without a generated wrapper. The standalone cache uses only the standard library; no BlueProbe, NumPy, HTTP client or Aoi checkout is imported to read a snapshot.
 
-`queryulib/cache_core.py` is one self-contained file: copy it alone to use the min API
-(Aoi does so; nothing is bundled). The min API is the cache/snapshot subset, not the
-full planner or question index. Acquisition uses the existing synchronous urllib
-client; no asynchronous support is claimed by the min API. Whole-tree subtree synchronization remains the
-Aoi/QueRyu development relationship. MIT notices are kept in `LICENSE`.
+`Cache` retains its existing optional git-version capture and timestamps. The internal `_Cache` variant retains `source_version=None` when provenance is unknown; no made-up version is inserted. The source tree continues to be imported into Aoi with non-squash subtree history. CaChereCyCle's independently pinned `cacherecycle.py` owns spell/unspell and its store; it is not a replacement for acquisition receipts or verified saved HTML.
 
 ## Querying, handing over, and concurrently fetching the cache (`queryu.py share`)
 
-A stdlib-only module on top of `queryulib.cache_core.Cache`. It hands fetched bodies, without refetching, to
+A stdlib-only module on top of `queryu.Cache`. It hands fetched bodies, without refetching, to
 the extraction side (BlueProbe, etc.), other checkouts, or other people.
 
 - `query(cache, key=, url=, group=, status=, since=, until=, history=)`:
@@ -258,27 +287,7 @@ the extraction side (BlueProbe, etc.), other checkouts, or other people.
     It is CaChereCyCle's `spell`, vendored (`vendor/cacherecycle.py`, `vendor.lock.json`); the bundle's SHA-256 is
     the tar's either way, and a spell that does not read back fails without writing anything. A kanji is 3 UTF-8 bytes:
     fewer characters, not fewer bytes.
-- 📦 **Generic tar**: queryu.archive.pack(source, out), queryu.archive.list(tar),
-  queryu.archive.get(tar, member, out, max_bytes=, sha256=, archive_sha256=).
-  These are separate from cache-specific queryu-bundle/1. No additional archive
-  format or dependency is introduced; ordinary tar files remain interoperable.
-  - pack streams ordinary file bodies to disk; no whole-archive BytesIO.
-    A directory's contents use relative paths; empty directories are omitted.
-    Symlinks, special files and paths outside the source are rejected.
-  - list reads and hashes every regular member; get scans the whole archive but
-    stages and publishes only the requested file. Unsafe paths, links, duplicate
-    names, invalid/truncated members and existing destinations are rejected.
-    Output is not published before complete validation.
-  - Tar headers have checksums, but tar bodies do not have cryptographic
-    checksums. Supply a previously trusted --sha256 or --archive-sha256 to get
-    when protection against same-size content tampering is required.
-  - get defaults to a 1 GiB member extraction limit; increase --max-bytes
-    explicitly for larger sequences. The archive scan still reads all members
-    in bounded chunks.
-  - Python examples:
-    queryu.archive.pack(Path("data"), Path("data.tar"));
-    queryu.archive.list(Path("data.tar"));
-    queryu.archive.get(Path("data.tar"), "genome.fasta", Path("genome.fasta")).
+- Generic archive and ephemeral compression are owned by [CaChereCyCle](https://github.com/myon-bioinformatics/CaChereCyCle): use its `archive_pack`, `archive_list`, `archive_get`, `temporary_compressed` and `temporary_tar`. QueRyu owns only acquisition receipts and `queryu-bundle/1`.
 - `iter_snapshots(cache, rows)` / `aiter_snapshots(cache, rows, concurrency=4)`:
   supplies `html-snapshot/1` as a sync generator or an async iterator. The async version
   does verification and decompression in threads and keeps the input order.
@@ -298,15 +307,46 @@ python queryu.py share --cache other/cache import share.tar
 python queryu.py share --cache data/cache export --key 'npb_calendar:2024_*' --out share.spell --spell 4096   # 📜
 python queryu.py share --cache other/cache import share.spell --spell 4096
 python queryu.py share --cache data/cache verify --group npb_calendar
-python queryu.py archive pack data/ --out data.tar
-python queryu.py archive list data.tar
-python queryu.py archive get data.tar genome.fasta --out genome.fasta --max-bytes 1073741824
+python cacherecycle.py archive pack data/ --out data.tar
+python cacherecycle.py archive list data.tar
+python cacherecycle.py archive get data.tar genome.fasta --out genome.fasta --max-bytes 1073741824
 ```
 
 - `verify_cache(cache, entries=None)` / `verify`: for lines with a body (the full history by default), checks the gzip body against
   the recorded sha256 and byte count, and outputs `{"total", "verified", "corrupted", "errors"}` as JSON.
   `verify` accepts the same filters as query. The exit code is 0 if everything matches, 1 if there is even one mismatch,
   and 3 if there are no targets (with a note on stderr so a mistaken filter is noticed).
+
+## 圧縮・可逆変換の使い分け
+
+- [QueRyu](https://github.com/myon-bioinformatics/QueRyu): 取得・来歴・取得済み本文のSHA-256検証
+- [CaChereCyCle (CCCC)](https://github.com/myon-bioinformatics/CaChereCyCle): 標準tar・一時DEFLATE・spell/unspell・公開資産ストア
+- [TalkCompress](https://github.com/myon-bioinformatics/TalkCompress): 共有文法・変換手順・文字数/UTF-8/実トークン費用の比較
+- [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites): DNA/RNA/タンパク質の配列ビット詰め SQS1
+
+- 通常tarは圧縮形式ではない。CCCCの archive_pack/list/get は標準tarの作成・一覧・個別抽出。来歴付き queryu-bundle/1 は share export/import。
+- 一時的な計算データは temporary_compressed() で逐次DEFLATE。圧縮側・復元側とも既定8 MiBでRAMからファイルへ退避し、例外時も自動破棄。spool_limit=0 は初めからディスク、max_bytes は原本上限。
+- restore() はSHA-256・長さ・zlib終端・余剰データを検査してから読み出し可能にする。size/sha256/compressed_size/restore/spell の初回アクセスで書き込みを終了する。
+- CCCC spell は圧縮済みバイトを文字列へ変換する。現行CCCC APIは圧縮済みバイトと文字列を全量保持するため、巨大な呪文まで一定メモリではない。永続キャッシュ import_bundle() も全量保持が残る。同一tarバイトなら同じSHAだが created_at の異なるtarは別物。
+
+## Ephemeral compressed cache (Python API)
+
+Use CCCC's `temporary_compressed()` when data is produced or acquired during a calculation and does not need a persistent cache receipt. Write bytes as they arrive, or use `shutil.copyfileobj()` with a bounded buffer. No cache directory or manifest is created. Small compressed streams remain in RAM; the default 8 MiB spool threshold spills larger streams to a temporary file. Set `spool_limit=0` for disk-backed storage from the start; `max_bytes` optionally caps the original uncompressed size. Both the compressed store and the verified restore close automatically even on exceptions.
+
+```python
+from cacherecycle import temporary_compressed, temporary_tar
+
+with temporary_compressed(max_bytes=1 << 30) as data:
+    for _ in range(1000):
+        data.write(b'ACGT\n')
+    print(data.size, data.compressed_size, data.sha256)
+    with data.restore() as raw:
+        first_line = raw.readline()
+    # CCCC's byte-oriented spell API.
+    spell = data.spell(4096)
+```
+
+`restore()` stages and verifies the complete original byte stream (SHA-256, byte count, complete zlib stream, no trailing data) before returning a seekable stream, and may be called repeatedly. Reading metadata or calling `restore()` or `spell()` seals the writer. Use sequentially; do not write after sealing. `temporary_tar(source)` reuses the regular tar member writer and compresses the tar as it is written; use `payload.restore()` with `tarfile.open(fileobj=raw, mode='r:')`. No intermediate uncompressed archive is created during packing. The restore is itself spooled, not kept entirely in RAM. CCCC's existing byte API still materializes the compressed input and spell text; no streaming spell codec or new dependency is added. These are ephemeral workspaces, not persistent acquisition receipts or a new archive format.
 
 ## Tests
 
@@ -340,6 +380,21 @@ It is registered in Aoi's [`child-heads.json`](https://github.com/myon-bioinform
 - Syncing with Aoi: Aoi does `git subtree add` once to connect the histories, and after that syncs via subtree. No vendor lock is used between Aoi and QueRyu (that Aoi's `queryu/aoi_paths.py` is the same blob as the top-level `aoi_paths.py` is checked on the Aoi side)
 - This README starts from the same contents as Aoi's `queryu/README.md`. Links to documents inside Aoi are written as GitHub URLs so they open from either place
 
+## Conditional acquisition of observations
+
+`queryu.acquire_required(select, fetch, observations=None, max_requests=32)`
+is a stdlib-only Python API for selecting and retrieving just the observations
+needed by a consumer. The caller's selector returns ordered keys and runs
+again after each observation. The source adapter returns an observed value
+and source identity, or an unavailable reason and source identity (no value).
+Keys are attempted at most once per scope. The return distinguishes an empty
+selection, exhausted budget, and no new keys; an empty result is not evidence
+that a remote record is absent. Cache/source verification remains with the
+existing `Cache`, `PoliteFetcher` and provider-specific adapters.
+The API does not implement logic, GitHub authentication, a workflow engine,
+or a second persistent store; use the canonical proposition evaluator to
+choose the requested keys. Reuse records only within a verified input scope.
+
 ## Related subprojects
 
 Each subproject of the parent [Aoi](https://github.com/myon-bioinformatics/Aoi) is its own repository. They are listed with their location in Aoi (subtree). The list and registration details are in Aoi's [docs/child-repositories.md](https://github.com/myon-bioinformatics/Aoi/blob/main/docs/child-repositories.md).
@@ -356,7 +411,7 @@ Each subproject of the parent [Aoi](https://github.com/myon-bioinformatics/Aoi) 
 ## Emoji names (Unicode data via npm, and an offline collection)
 
 unicode.org is often unreachable from sandboxes and CI, but the npm registry is reachable.
-`python queryu.py emoji` (standard library only) fetches `unicode-emoji-json`, which is unicode.org's emoji-test.txt (CLDR short names, groups, versions)
+`python queryu.py emoji` (from a full checkout; stdlib only) fetches `unicode-emoji-json`, which is unicode.org's emoji-test.txt (CLDR short names, groups, versions)
 as JSON, from npm just once, and saves it in QueRyu's `Cache` with provenance.
 
 ```sh
@@ -367,7 +422,7 @@ python queryu.py emoji --names emoji_names.json --lookup "TEXT"                 
 
 - The version is fixed as `name@x.y.z` (`latest` is not used). It gets the tarball from the registry's version metadata, confirms it is on the registry host and matches the sha512 `integrity`, and then saves it. `--offline` never goes to the network and stops if not yet fetched
 - `emoji_names.json` (`queryu.emoji-names/1`) is a committed table collecting the names of emoji actually used. Passing xprobe `--emoji` JSON (`xprobe.emoji-inventory.v1`) or an array of emoji to `--use` adds only what is missing. Existing entries are never removed or rewritten (hand-corrected names stay). The source (package, version, tarball SHA-256, fetch time) is kept in `sources`
-- Keys are the form without U+FE0F (same as xprobe `emoji_identity` and BrowserTestKit `tools/route_trail.py`). If a variant with skin-tone or hair components is not in the table, it becomes the base emoji's name plus the component names (`thumbs up: medium skin tone`)
+- Keys are the form without U+FE0F (same as xprobe `emoji_identity` and BrowserTestKit `btklib/route_trail.py`). If a variant with skin-tone or hair components is not in the table, it becomes the base emoji's name plus the component names (`thumbs up: medium skin tone`)
 - The initial table was built from 287 kinds that appear in existing files of Flutter, BrowserTestKit (then browser-test-kit), PySaiyanWeBoo (then web-ui), markdown, gh_identity, the parent, BlueProbe, Aoi, and others (xprobe's tally of 5,934 files). The 1 item without a name (♭ U+266D, a symbol, not an emoji) was not added
 - Saved body file names follow the existing `Cache.put` rule (`blobs/<sha256>.html.gz`). The contents are the tarball bytes, verified the same way as other saved bodies
 
@@ -399,3 +454,35 @@ its root on `PYTHONPATH` (or use Aoi's launcher). This does not register NPB pat
 globally. Key-only and key-plus-HTML inputs retain metadata-only selection; they do
 not claim a matching DOM node. Older BlueProbe versions with these keys built in
 continue to work without the optional module.
+
+
+**Placement note (RFP):** verified acquisition, cache and plain tar remain in the
+canonical copyable `queryu.py`. Emoji package/name lookup is opt-in and stays in
+`queryulib/emoji.py`, even when its use becomes frequent. Its verified tarballs
+still use the same QueRyu cache API. No new runtime dependency, duplicate cache
+or compatibility alias is added. Changing a public boundary requires caller/CI
+verification, not line-count thresholds.
+
+## 取得とキュー履歴の構造図
+
+`queryulib.diagram_records.acquisition_diagram_data(report)` は
+`acquire_required()` が返す観測結果・試行順・未試行・停止理由を図にする。
+停止は検証成功を意味せず、取得順は依存・真偽を示さない。
+`queue_history_diagram_data(status, history)` は TaskQueue の既存
+`status()` / `history()` の観測を図にする（同時点のスナップショットや
+未観測の履歴は保証しない）。
+
+```python
+from queryulib.diagram_records import acquisition_diagram_data, queue_history_diagram_data
+from ascii_artist import make_figure, figure_markdown
+
+# report = acquire_required(...) で得た既存の記録
+source = figure_markdown(make_figure("diagram", **acquisition_diagram_data(report)))
+# queue は既存 TaskQueue、task_id は公開可能な ID
+history = queue_history_diagram_data(queue.status(task_id), queue.history(task_id))
+```
+
+描画は呼出側が固定SHAで用意する ascii_artist に委譲する。値・取得先・
+キューペイロード・結果・ワーカー・リーストークンは表示しない。
+キー・ID自体の公開可否は呼出側の責任。最大62事実キー・62観測履歴を
+超える場合は明示的に分割し、欠落や再試行を推測しない。

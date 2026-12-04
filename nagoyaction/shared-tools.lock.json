@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "vendor/aoi/scripts/shrink_module.py",
-      "sha256": "64916c49a6204e8e56c0d89c9b552b93a0bb761b5a56489c8cf1612ff68c4f17",
+      "sha256": "d6a9983a997ca80d4e021aa6be5eb90bf48c21165c2af9f74d8979117136c00c",
       "source": "myon-bioinformatics/Aoi"
     },
     {

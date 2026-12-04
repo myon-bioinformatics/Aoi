@@ -1730,33 +1730,25 @@ def _parse(path: Path) -> ast.Module:
     return tree
 
 
-def _vendored_numpy_loader(tree: ast.Module) -> bool:
-    """Recognize the supported explicit vendor loader, not arbitrary _load_numpy* names.
+# QueRyu's canonical binding of the shipped numpy substitute (queryulib/suggest.py).
+_NUMPY_MIN_VENDORED = ("queryu_numpy_min", "vendor/aoi/shrink/numpy_min.py")
 
-    This is static reachability classification, not runtime provenance validation.
+
+def _vendored_numpy_binding(node: ast.AST, tree: ast.Module) -> bool:
+    """Recognize ``np = load_vendored("queryu_numpy_min", "vendor/aoi/shrink/numpy_min.py")``.
+
+    Only that exact top-level call, with ``load_vendored`` imported from ``queryu`` at top level,
+    counts; loader names, other paths and calls in nested or dead code do not. This is static
+    reachability classification, not runtime provenance validation.
     """
-    loader = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_load_numpy_min"), None)
-    if loader is None:
+    if not (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
+            and isinstance(node.value.func, ast.Name) and node.value.func.id == "load_vendored"
+            and not node.value.keywords
+            and [a.value if isinstance(a, ast.Constant) else None for a in node.value.args] == list(_NUMPY_MIN_VENDORED)):
         return False
-    # Deliberately support this one loader contract, not arbitrary dynamic Python.
-    # Exact statement structure rejects decoy constants/calls in dead branches.
-    expected = ast.parse("""
-name = "queryu_numpy_min"
-if name in sys.modules:
-    return sys.modules[name]
-path = Path(__file__).resolve().parents[1] / "vendor" / "aoi" / "shrink" / "numpy_min.py"
-spec = importlib.util.spec_from_file_location(name, path)
-module = importlib.util.module_from_spec(spec)
-sys.modules[name] = module
-spec.loader.exec_module(module)
-return module
-""").body
-    body = loader.body
-    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
-        body = body[1:]  # The loader's explanatory docstring does not affect binding.
-    return ([ast.dump(n) for n in body] == [ast.dump(n) for n in expected]
-            and not loader.args.args and not loader.args.kwonlyargs
-            and loader.args.vararg is None and loader.args.kwarg is None)
+    return any(isinstance(n, ast.ImportFrom) and n.module == "queryu" and n.level == 0
+               and any(alias.name == "load_vendored" and alias.asname is None for alias in n.names)
+               for n in tree.body)
 
 
 class _Module:
@@ -1791,15 +1783,8 @@ class _Module:
                     if stem == "numpy":
                         attr = alias.name if node.module == "numpy" else f"{node.module.split('.', 1)[1]}.{alias.name}"
                         self.numpy_names[local] = attr
-            elif (
-                isinstance(node, ast.Assign)
-                and isinstance(node.value, ast.Call)
-                and isinstance(node.value.func, ast.Name)
-                and node.value.func.id == "_load_numpy_min"
-                and not node.value.args and not node.value.keywords
-                and _vendored_numpy_loader(tree)
-            ):
-                # 同梱の numpy 代替を読み込む `np = _load_numpy_min()` も numpy として扱う。
+            elif _vendored_numpy_binding(node, tree):
+                # 同梱の numpy 代替を正本の load_vendored で読む束縛も numpy として扱う。
                 for target in node.targets:
                     if isinstance(target, ast.Name):
                         self.numpy_aliases.add(target.id)

@@ -103,8 +103,29 @@ def test_own_module_origin_must_be_this_checkout(tmp_path):
     check = _conftest_guard()._own_module_origin_is_allowed
     root = tmp_path / "aoi"
     here = root / "queryu"
-    assert check("queryulib.ask", here / "queryulib" / "ask.py", root, here)
-    assert not check("queryulib.ask", root / "pythdragoras" / "ask.py", root, here)
+    assert check(here / "queryulib" / "ask.py", here)
+    assert not check(root / "pythdragoras" / "ask.py", here)
+
+
+def test_origin_guard_covers_new_modules_without_a_fixed_name_list(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    guard = _conftest_guard()
+    modules = {"queryu": SimpleNamespace(__file__=str(ROOT / "queryu.py")),
+               "queryulib.emoji": SimpleNamespace(__file__=str(ROOT / "queryulib/emoji.py")),
+               "other_package": SimpleNamespace(__file__=str(tmp_path / "other.py"))}
+    monkeypatch.setattr(guard, "sys", SimpleNamespace(modules=modules))
+    def unexpected_aoi_lookup():
+        pytest.fail("QueRyu's own origin guard must not resolve AOI_ROOT")
+
+    monkeypatch.setattr(guard, "_root", unexpected_aoi_lookup)
+    session = SimpleNamespace(exitstatus=pytest.ExitCode.OK, config=SimpleNamespace(
+        pluginmanager=SimpleNamespace(get_plugin=lambda name: None)))
+    guard.pytest_sessionfinish(session, pytest.ExitCode.OK)
+    assert session.exitstatus == pytest.ExitCode.OK
+    modules["queryulib.future_feature"] = SimpleNamespace(__file__=str(tmp_path / "foreign.py"))
+    guard.pytest_sessionfinish(session, pytest.ExitCode.OK)
+    assert session.exitstatus == pytest.ExitCode.TESTS_FAILED
 
 
 def test_no_aoi_layout_files_or_default_cycle():
@@ -125,3 +146,15 @@ def test_canonical_imports_do_not_register_legacy_names():
     assert inbox.cache_key is bank.cache_key
     assert all(name not in sys.modules for name in ("ask", "bank", "suggest", "inbox"))
     assert suggest.__name__ == "queryulib.suggest"
+
+def test_query_modules_have_no_flat_import_fallback():
+    root = Path(__file__).resolve().parents[1]
+    for name in ("ask.py", "bank.py"):
+        tree = ast.parse((root / "queryulib" / name).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.level == 0:
+                assert node.module not in {"ask", "bank", "suggest"}
+            elif isinstance(node, ast.Import):
+                assert all(alias.name not in {"ask", "bank", "suggest"} for alias in node.names)
+            elif isinstance(node, ast.If):
+                assert "__package__" not in ast.unparse(node.test)

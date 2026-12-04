@@ -866,24 +866,24 @@
       "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1479,
+      "attribute_uses": 1484,
       "attributes": {
-        "ExitCode.OK": 3,
-        "ExitCode.TESTS_FAILED": 3,
+        "ExitCode.OK": 7,
+        "ExitCode.TESTS_FAILED": 4,
         "Module": 1,
         "StashKey": 2,
         "UsageError": 13,
         "approx": 422,
-        "fail": 33,
+        "fail": 36,
         "fixture": 56,
         "hookimpl": 3,
         "importorskip": 12,
-        "mark.parametrize": 319,
+        "mark.parametrize": 320,
         "mark.skipif": 9,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 583,
-        "skip": 13,
+        "raises": 580,
+        "skip": 12,
         "warns": 3,
         "xfail": 1
       },
@@ -939,18 +939,18 @@
           "import_sites": 14
         },
         "nagoyaction": {
-          "attribute_uses": 103,
+          "attribute_uses": 111,
           "attributes": {
-            "fail": 7,
+            "fail": 9,
             "fixture": 7,
-            "mark.parametrize": 24,
+            "mark.parametrize": 26,
             "mark.skipif": 1,
-            "raises": 63,
+            "raises": 67,
             "skip": 1
           },
           "dynamic_import_sites": 0,
-          "files": 10,
-          "import_sites": 10
+          "files": 11,
+          "import_sites": 11
         },
         "pythdragoras": {
           "attribute_uses": 210,
@@ -971,17 +971,17 @@
           "import_sites": 21
         },
         "queryu": {
-          "attribute_uses": 129,
+          "attribute_uses": 126,
           "attributes": {
-            "ExitCode.OK": 1,
-            "ExitCode.TESTS_FAILED": 1,
+            "ExitCode.OK": 5,
+            "ExitCode.TESTS_FAILED": 2,
             "UsageError": 6,
             "approx": 6,
-            "fail": 8,
+            "fail": 9,
             "fixture": 4,
-            "mark.parametrize": 27,
-            "raises": 72,
-            "skip": 3,
+            "mark.parametrize": 26,
+            "raises": 65,
+            "skip": 2,
             "xfail": 1
           },
           "dynamic_import_sites": 1,
@@ -1062,8 +1062,8 @@
       ],
       "distinct_attributes": 18,
       "dynamic_import_sites": 1,
-      "files": 105,
-      "import_sites": 109
+      "files": 106,
+      "import_sites": 110
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -1738,7 +1738,8 @@
     {
       "attributes": {
         "mark.parametrize": 1,
-        "mark.skipif": 1
+        "mark.skipif": 1,
+        "raises": 2
       },
       "dynamic_lines": [],
       "file": "nagoyaction/tests/test_fleet.py",
@@ -1782,10 +1783,10 @@
     },
     {
       "attributes": {
-        "fail": 6,
+        "fail": 7,
         "fixture": 1,
         "mark.parametrize": 7,
-        "raises": 19
+        "raises": 17
       },
       "dynamic_lines": [],
       "file": "nagoyaction/tests/test_localci.py",
@@ -1800,6 +1801,18 @@
       },
       "dynamic_lines": [],
       "file": "nagoyaction/tests/test_nagoyaction.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "nagoyaction"
+    },
+    {
+      "attributes": {
+        "fail": 1,
+        "mark.parametrize": 2,
+        "raises": 4
+      },
+      "dynamic_lines": [],
+      "file": "nagoyaction/tests/test_relocation.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "nagoyaction"
@@ -2590,7 +2603,8 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 2
+        "mark.parametrize": 2,
+        "raises": 1
       },
       "dynamic_lines": [],
       "file": "queryu/tests/test_fleet.py",
@@ -2599,7 +2613,11 @@
       "tree": "queryu"
     },
     {
-      "attributes": {},
+      "attributes": {
+        "ExitCode.OK": 4,
+        "ExitCode.TESTS_FAILED": 1,
+        "fail": 1
+      },
       "dynamic_lines": [],
       "file": "queryu/tests/test_no_sibling_imports.py",
       "import_sites": 1,
@@ -2622,10 +2640,11 @@
       "attributes": {
         "fail": 1,
         "fixture": 1,
-        "mark.parametrize": 6
+        "mark.parametrize": 6,
+        "raises": 1
       },
       "dynamic_lines": [
-        521
+        535
       ],
       "file": "queryu/tests/test_queryu_ask.py",
       "import_sites": 1,
@@ -2636,8 +2655,8 @@
       "attributes": {
         "fail": 1,
         "fixture": 1,
-        "mark.parametrize": 4,
-        "raises": 26
+        "mark.parametrize": 5,
+        "raises": 29
       },
       "dynamic_lines": [],
       "file": "queryu/tests/test_queryu_cache.py",
@@ -2696,12 +2715,10 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 2,
-        "raises": 13,
-        "skip": 1
+        "raises": 1
       },
       "dynamic_lines": [],
-      "file": "queryu/tests/test_tar_archive.py",
+      "file": "queryu/tests/test_single_file_source.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "queryu"

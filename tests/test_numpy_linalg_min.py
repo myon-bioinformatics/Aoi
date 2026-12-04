@@ -329,10 +329,15 @@ def test_real_collection_rebinds_production_suggest_and_restores_it(monkeypatch)
     assert littlebit_prune.np is np
 
 
-def test_ast_rejects_decoy_loader_with_supported_names_in_dead_code():
-    tree = ast.parse((ROOT / "queryu" / "queryulib" / "suggest.py").read_text())
-    loader = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_load_numpy_min")
-    loader.body = [ast.If(test=ast.Constant(False), body=loader.body, orelse=[]),
-                   ast.Return(value=ast.Call(func=ast.Name(id="object", ctx=ast.Load()), args=[], keywords=[]))]
-    assert not lf._vendored_numpy_loader(tree)
+def test_ast_recognizes_only_the_canonical_vendored_binding():
+    source = (ROOT / "queryu" / "queryulib" / "suggest.py").read_text()
+    tree = ast.parse(source)
+    binding = next(n for n in tree.body if lf._vendored_numpy_binding(n, tree))
+    assert lf._Module(Path("suggest.py"), tree).numpy_aliases == {"np"}
+    # The same call in dead code, with another path, or without the queryu import is not numpy.
+    tree.body[tree.body.index(binding)] = ast.If(test=ast.Constant(False), body=[binding], orelse=[])
     assert not lf._Module(Path("decoy.py"), tree).numpy_aliases
+    other = source.replace('"vendor/aoi/shrink/numpy_min.py"', '"vendor/other/numpy_min.py"')
+    assert not lf._Module(Path("decoy.py"), ast.parse(other)).numpy_aliases
+    unimported = source.replace("from queryu import load_vendored", "load_vendored = None")
+    assert not lf._Module(Path("decoy.py"), ast.parse(unimported)).numpy_aliases

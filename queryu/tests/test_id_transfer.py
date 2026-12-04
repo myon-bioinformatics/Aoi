@@ -8,11 +8,14 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from scripts import ci_checks
 from scripts import evaluate_id_transfer as evidence
+from _cli import run_cli
 
 ROOT = Path(__file__).resolve().parents[1]
 AOI = ROOT / ".test-deps" / "aoi-retention"
@@ -47,6 +50,60 @@ class ReportContract(unittest.TestCase):
     def test_repetitions_must_be_positive(self):
         with self.assertRaises(ValueError):
             evidence.evaluate(AOI, ONTO, results=RESULTS, repeats=0)
+
+    def test_transport_batches_cover_every_case_once_without_modification(self):
+        rows = [{"q": f"質問{i}", "expect": f"P{i}", "top5": [[f"P{i}", 0.5]]}
+                for i in range(35)]
+        report = {"schema": "queryu-id-transfer-evidence/1",
+                  "input": {"questions": 35, "aoi": evidence.AOI_COMMIT,
+                            "onto": evidence.ONTO_COMMIT},
+                  "gate": {"candidate": "selected"},
+                  "onto": {"selected": {"cases": rows},
+                           "other": {"cases": []}}}
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder) / "transport"
+            evidence.write_transport_inputs(report, dest)
+            batches = [json.loads((dest / f"batch-{i}.json").read_bytes())
+                       for i in range(1, 4)]
+            self.assertEqual([len(row["cases"]) for row in batches], [12, 12, 11])
+            self.assertEqual([row["first_case"] for row in batches], [1, 13, 25])
+            self.assertEqual([case for batch in batches for case in batch["cases"]], rows)
+            self.assertTrue(all(row["input"] == report["input"] and
+                                row["candidate"] == "selected" for row in batches))
+            with self.assertRaises(FileExistsError):
+                evidence.write_transport_inputs(report, dest)
+            report["input"]["questions"] = 34
+            with self.assertRaises(ValueError):
+                evidence.write_transport_inputs(report, Path(folder) / "invalid")
+            self.assertFalse((Path(folder) / "invalid").exists())
+
+    def test_existing_workflow_invokes_the_pinned_public_session_cli(self):
+        workflow = (ROOT / ".github/workflows/id-transfer-evaluation.yml").read_text(encoding="utf-8")
+        self.assertIn("ref: c58e4ef9e6222933cae082c80f906fcb67d81bab", workflow)
+        self.assertIn("talkcompress.py session", workflow)
+        self.assertIn("run: python -S scripts/ci_checks.py id-transfer-eval", workflow)
+        self.assertEqual(workflow.count('- "scripts/ci_checks.py"'), 2)
+        self.assertEqual(workflow.count('- "ci/apt-lapack.txt"'), 2)
+        self.assertIn("--json-lexicon --tokenizer none", workflow)
+        self.assertIn("name: id-transfer-evidence", workflow)
+        self.assertIn("name: id-transfer-transport", workflow)
+        for i in range(1, 4):
+            self.assertIn(f"--input reports/transport-inputs/batch-{i}.json", workflow)
+        self.assertNotIn("workflow_dispatch:", workflow)
+
+    def test_delegated_evaluation_passes_pins_gate_and_transport_to_cli(self):
+        results = "/pinned/aoi/results"
+        stop = subprocess.CalledProcessError(1, "evaluate_id_transfer")
+        with patch.dict(os.environ, {"AOI_ID_TRANSFER_RESULTS": results}), \
+                patch.object(ci_checks, "run_command", side_effect=stop) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                ci_checks.cmd_id_transfer_eval(ROOT)
+        run.assert_called_once_with(ci_checks.Command([
+            sys.executable, "-S", str(ROOT / "scripts/evaluate_id_transfer.py"),
+            "--require-pins", "--assert-gate", "--results", results,
+            "--output", "reports/id-transfer.json",
+            "--transport-inputs", "reports/transport-inputs",
+        ]), cwd=ROOT, check=True, capture=False)
 
 
 @unittest.skipUnless((ONTO / "knowledgegraph.py").is_file() and
@@ -404,11 +461,12 @@ print(json.dumps(out, ensure_ascii=False))
     def test_lexical_cli_builds_the_candidate_index(self):
         row = self.report["onto"][self.report["gate"]["candidate"]]
         case = next(c for c in row["cases"] if c["type"] == "paraphrase" and c["expect"] == "E25")
-        output = subprocess.check_output(
-            [sys.executable, "-S", str(ROOT / "queryulib/suggest.py"), case["q"], "--mode", "lexical",
-             "--results", str(RESULTS), "--threshold", "1.1"],
-            env={**os.environ, "PYTHONPATH": str(ONTO)}, text=True)
-        candidates = json.loads(output)["candidates"]
+        output = run_cli(ROOT / "queryu.py", "suggest", case["q"], "--mode", "lexical",
+                         "--results", RESULTS, "--threshold", "1.1",
+                         python_options=("-S",), cwd=ROOT,
+                         env={**os.environ, "PYTHONPATH": str(ONTO)}, timeout=90)
+        self.assertEqual(output.returncode, 0, output.stderr)
+        candidates = json.loads(output.stdout)["candidates"]
         self.assertEqual([[c["id"], c["similarity"]] for c in candidates],
                          [list(item) for item in case["top5"]])
 

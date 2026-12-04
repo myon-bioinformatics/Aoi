@@ -11,7 +11,6 @@ import os
 import re
 import shutil
 import sys
-from runpy import run_path
 import time
 from pathlib import Path
 
@@ -23,6 +22,8 @@ if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(ROOT))
 from nagoyalib import load_cli_args
 
+ghi = load_cli_args().load_vendored("nagoyaction_ci_gh_identity", ROOT / "vendor/gh_identity.py")
+
 
 def _is_strict(force_strict: bool = False) -> bool:
     if force_strict:
@@ -33,17 +34,12 @@ def _is_strict(force_strict: bool = False) -> bool:
 
 
 def _verify_aoi_sha(aoi_dir: Path, expected_sha: str, *, strict: bool, summary_repo_id: str | None = None) -> None:
-    cli_args = load_cli_args()
     if not SHA_RE.fullmatch(expected_sha):
         raise SystemExit("resolved Aoi SHA missing")
-    res = cli_args.run_command(
-        cli_args.Command(["git", "-C", str(aoi_dir), "rev-parse", "HEAD"]),
-        cwd=ROOT,
-        capture=True,
-    )
-    actual = (res.stdout or "").strip()
-    if res.returncode != 0:
-        raise SystemExit(f"failed to read Aoi HEAD: {res.stderr}")
+    try:
+        actual = ghi.checkout_sha(aoi_dir)
+    except (ghi.GitInspectionError, OSError, ValueError) as exc:
+        raise SystemExit(f"failed to read Aoi HEAD: {exc}") from exc
     mode = "strict" if strict else "report-only"
     if summary_repo_id is not None:
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -74,7 +70,7 @@ def _cmd_verify_vendor_aoi(args: argparse.Namespace) -> int:
     if not strict:
         argv.append("--warn")
     res = cli_args.run_command(cli_args.Command(argv), cwd=ROOT, capture=False)
-    return int(res.returncode or 0)
+    return res.returncode if res.returncode is not None else 1
 
 
 def _cmd_check_aoi_checkout(args: argparse.Namespace) -> int:
@@ -84,7 +80,7 @@ def _cmd_check_aoi_checkout(args: argparse.Namespace) -> int:
 
 
 def _cmd_overlay_aoi(args: argparse.Namespace) -> int:
-    run_path(str(ROOT / "vendor/gh_identity.py"))["overlay_checkout"](
+    ghi.overlay_checkout(
         ROOT, (ROOT / args.aoi).resolve(), "nagoyaction", write=True,
     )
     return 0
@@ -140,7 +136,7 @@ def _cmd_polars_real(args: argparse.Namespace) -> int:
         cwd=aoi_dir,
         capture=False,
     )
-    return int(collect_res.returncode or 0)
+    return collect_res.returncode if collect_res.returncode is not None else 1
 
 
 def _cmd_assert_unimportable(args: argparse.Namespace) -> int:
@@ -203,7 +199,7 @@ def _cmd_verify_localci_budgets(args: argparse.Namespace) -> int:
         env=env,
         capture=False,
     )
-    return int(probe_res.returncode or 0)
+    return probe_res.returncode if probe_res.returncode is not None else 1
 
 
 def _cmd_follow_main_check(args: argparse.Namespace) -> int:
@@ -219,7 +215,7 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
     )
     if clone_res.returncode != 0:
         return int(clone_res.returncode or 1)
-    run_path(str(ROOT / "vendor/gh_identity.py"))["overlay_checkout"](
+    ghi.overlay_checkout(
         ROOT, aoi_dir, "nagoyaction", committed=False, write=True,
     )
     test_res = cli_args.run_command(
@@ -227,7 +223,7 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
         cwd=aoi_dir,
         capture=False,
     )
-    return int(test_res.returncode or 0)
+    return test_res.returncode if test_res.returncode is not None else 1
 
 
 def main(argv: list[str] | None = None) -> int:

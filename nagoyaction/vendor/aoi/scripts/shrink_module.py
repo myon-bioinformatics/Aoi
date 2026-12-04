@@ -51,13 +51,21 @@ def _aliases(tree: ast.AST, pkg: str) -> tuple[set[str], dict[str, str]]:
             isinstance(node, ast.Assign)
             and isinstance(node.value, ast.Call)
             and isinstance(node.value.func, ast.Name)
-            and node.value.func.id == f"_load_{pkg}_min"
+            and (node.value.func.id == f"_load_{pkg}_min" or _vendored_min_call(node.value, pkg))
         ):
-            # 同梱の最小版を読む `np = _load_numpy_min()` も pkg の別名として扱う。
+            # 同梱の最小版を読む `np = _load_numpy_min()` と、正本の
+            # `np = load_vendored("…", "vendor/aoi/shrink/numpy_min.py")` も pkg の別名として扱う。
             for t in node.targets:
                 if isinstance(t, ast.Name):
                     mods.add(t.id)
     return mods, names
+
+
+def _vendored_min_call(call: ast.Call, pkg: str) -> bool:
+    """``load_vendored(<名前>, "…/<pkg>_min.py")``（cli_args / queryu の正本の読み込み）か。"""
+    return (call.func.id == "load_vendored" and len(call.args) == 2 and not call.keywords
+            and all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in call.args)
+            and call.args[1].value.endswith(f"/{pkg}_min.py"))
 
 
 def _attr_chain(node: ast.AST) -> list[str] | None:

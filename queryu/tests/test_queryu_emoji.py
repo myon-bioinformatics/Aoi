@@ -1,12 +1,12 @@
 """emoji_data: npm acquisition with integrity and provenance, offline reuse, accumulated names."""
-import base64, hashlib, io, json, tarfile
+import base64, hashlib, io, json, shutil, subprocess, sys, tarfile
 from pathlib import Path
 
 import pytest
 
-import queryu
-from queryu import emoji as emoji_data
-from queryulib.cache_core import Cache
+from queryulib import emoji as emoji_data
+from queryu import _Cache as Cache
+from _cli import run_cli
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP, HOUSE, WOMAN_TECH, THUMBS = "\U0001F5FA\ufe0f", "\U0001F3E0", "\U0001F469\u200d\U0001F4BB", "\U0001F44D"
@@ -131,9 +131,9 @@ def test_cli_offline_accumulate_and_lookup(tmp_path, capsys):
 
 def test_sequence_split_for_lookup():
     text = "a \U0001F1EF\U0001F1F5\U0001F1FA\U0001F1F8 #\ufe0f\u20e3 12 \U0001F3F4\u200d\u2620\ufe0f \U0001F3F4\U000E0067\U000E0062\U000E007F"
-    assert queryu._emoji_sequences(text) == ["\U0001F1EF\U0001F1F5", "\U0001F1FA\U0001F1F8", "#\ufe0f\u20e3",
+    assert emoji_data._emoji_sequences(text) == ["\U0001F1EF\U0001F1F5", "\U0001F1FA\U0001F1F8", "#\ufe0f\u20e3",
                                            "\U0001F3F4\u200d\u2620\ufe0f", "\U0001F3F4\U000E0067\U000E0062\U000E007F"]
-    assert queryu._emoji_sequences("\u00a9 2026 \u00ae\ufe0f \u00e9") == ["\u00a9", "\u00ae\ufe0f"]
+    assert emoji_data._emoji_sequences("\u00a9 2026 \u00ae\ufe0f \u00e9") == ["\u00a9", "\u00ae\ufe0f"]
 
 
 def test_committed_table_is_valid_and_sourced():
@@ -141,3 +141,43 @@ def test_committed_table_is_valid_and_sourced():
     assert table["names"] and all("\ufe0f" not in key for key in table["names"])
     assert table["sources"][0]["package"] == "unicode-emoji-json" and len(table["sources"][0]["sha256"]) == 64
     assert table["names"]["\U0001F5FA"] == "world map"
+
+
+def test_canonical_core_is_independent_of_optional_emoji(tmp_path):
+    copied = tmp_path / "queryu.py"
+    shutil.copyfile(ROOT / "queryu.py", copied)
+    help_result = subprocess.run([sys.executable, "-I", "-S", str(copied), "--help"],
+                                 capture_output=True, text=True, timeout=15, check=False)
+    assert help_result.returncode == 0, help_result.stderr
+    result = subprocess.run([sys.executable, "-I", "-S", str(copied), "emoji", "--help"],
+                            capture_output=True, text=True, timeout=15, check=False)
+    assert result.returncode == 2
+    assert "requires queryulib.emoji" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_specialists_are_routed_from_single_public_entry():
+    import ast
+
+    for command, module in (("emoji", "emoji"), ("ask", "ask"),
+                            ("suggest", "suggest"), ("graph-query", "graph_query")):
+        result = run_cli(ROOT / "queryu.py", command, "--help",
+                         cwd=ROOT, python_options=("-S",), timeout=15)
+        assert result.returncode == 0, result.stderr
+        assert "usage:" in result.stdout
+        old = ROOT / "queryulib" / (module + ".py")
+        parsed = ast.parse(old.read_text(encoding="utf-8"))
+        assert not any(isinstance(n, ast.If) and "__main__" in ast.unparse(n.test)
+                       for n in parsed.body), module
+
+    answer = run_cli(ROOT / "queryu.py", "ask", "--schema", cwd=ROOT,
+                     python_options=("-S",), timeout=15)
+    assert answer.returncode == 0, answer.stderr
+    assert "ask" in json.loads(answer.stdout)["properties"]
+    rejected = run_cli(ROOT / "queryu.py", "suggest", "query", cwd=ROOT,
+                       python_options=("-S",), timeout=15)
+    assert rejected.returncode == 2
+    lookup = run_cli(ROOT / "queryu.py", "emoji", "--names", ROOT / "emoji_names.json",
+                     "--lookup", MAP, cwd=ROOT, python_options=("-S",), timeout=15)
+    assert lookup.returncode == 0, lookup.stderr
+    assert "world map" in lookup.stdout

@@ -7,10 +7,10 @@
 同じファイルの道具（標準ライブラリのみ。Python からは queryu.<tool>.…(…)）:
   📥 python queryu.py --source NAME --years Y [--cache DIR] …     取得と観測データセット
   🗃️ python queryu.py share --cache DIR query|export|verify|import  キャッシュの検索・共有・照合（--spell でじゅもんにも）
-  📦 python queryu.py archive pack|list|get                    汎用tarの作成・一覧・部分取得
-  😀 python queryu.py emoji --lookup TEXT [--names FILE] …          絵文字の名前（npm の Unicode データ）
+  😀 python queryu.py emoji --lookup TEXT [--names FILE] …          絵文字の名前（任意の queryulib.emoji が必要）
   🧹 python queryu.py post -i EXTRACTED.json [--sort …] [--filter …]  抽出結果の並べ替え・絞り込み
-キャッシュの最小 API（Cache・CacheIntegrityError）は queryulib/cache_core.py（Aoi の配布物と BlueProbe も使う）。
+  python queryu.py ask|suggest|graph-query ...                 専門機能（queryulib を必要時に読む）
+検証付き取得キャッシュと来歴付きbundleは queryu.py に含む。汎用tar・一時圧縮は CaChereCyCle が担当する。
 
 来歴（manifest.jsonl の1行）:
   key, url, group, status, file, sha256, bytes, fetched_at, last_modified, etag, code_version
@@ -50,8 +50,171 @@ if __name__ == "__main__":
     here = Path(__file__).resolve().parent
     sys.path.insert(0, str(here))
 
-from queryulib.cache_core import Cache as _Cache, CacheIntegrityError
-from queryulib.tar_archive import pack as archive_pack, list_entries as archive_list, get as archive_get, main as _archive_main
+# Canonical acquisition cache and bundle metadata; CCCC owns generic byte storage.
+import copy, tempfile
+
+class CacheIntegrityError(ValueError):
+    """A cached body cannot be verified against its recorded acquisition."""
+
+
+def _verified_gzip_body(entry: dict, read_blob) -> bytes:
+    """Verify one recorded gzip body, independent of its storage or transport."""
+    digest = entry.get("sha256")
+    size = entry.get("bytes")
+    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        raise CacheIntegrityError("cache entry requires sha256 as 64 lowercase hexadecimal characters")
+    if type(size) is not int or size < 0:
+        raise CacheIntegrityError("cache entry requires bytes as a nonnegative integer")
+    try:
+        content = gzip.decompress(read_blob())
+    except (OSError, EOFError, zlib.error) as exc:
+        raise CacheIntegrityError(f"cannot read cached gzip body: {entry.get('file')!r}") from exc
+    if len(content) != size:
+        raise CacheIntegrityError(f"cache body bytes mismatch: recorded {size}, found {len(content)}")
+    if hashlib.sha256(content).hexdigest() != digest:
+        raise CacheIntegrityError("cache body sha256 mismatch")
+    return content
+
+
+class _Cache:
+    def __init__(self, root: Path, *, source_version: str | None = None):
+        self.source_version = source_version
+        self.root = Path(root)
+        self.manifest = self.root / "manifest.jsonl"
+
+    def _version(self) -> str | None:
+        return self.source_version
+
+    def _now(self) -> str:
+        return dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+
+    def latest(self) -> dict[str, dict]:
+        """ページごとの最新の来歴。本文を持つ取得（200/404）だけを対象にする。"""
+        out = {}
+        if self.manifest.exists():
+            for line in self.manifest.read_text(encoding="utf-8").splitlines():
+                e = json.loads(line)
+                if e["status"] in (200, 404):
+                    out[e["key"]] = e
+        return out
+
+    def _body_path(self, file: str) -> Path:
+        """Resolve only relative paths that stay inside this cache root."""
+        if not isinstance(file, str) or not file or "\\" in file or "\x00" in file:
+            raise CacheIntegrityError("cache file must be a safe relative path")
+        relative = Path(file)
+        if relative.is_absolute() or ".." in relative.parts or ":" in file:
+            raise CacheIntegrityError("cache file must be a safe relative path")
+        try:
+            root = self.root.resolve()
+            path = (root / relative).resolve()
+            path.relative_to(root)
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise CacheIntegrityError("cache file escapes the cache root or cannot be resolved") from exc
+        if path == root:
+            raise CacheIntegrityError("cache file must name a body inside the cache root")
+        # Preserve the final directory entry for no-overwrite publication: a
+        # dangling symlink must count as an existing (invalid) blob, not be repaired.
+        return root / relative
+
+    def body_bytes(self, entry: dict) -> bytes:
+        """Verify recorded metadata against decompressed bytes before decoding."""
+        return _verified_gzip_body(entry, lambda: self._body_path(entry.get("file")).read_bytes())
+
+    def body(self, entry: dict) -> str:
+        return self.body_bytes(entry).decode("utf-8", errors="strict")
+
+    def snapshot(self, entry: dict) -> dict:
+        """Export verified HTML evidence only; bytes use body_bytes() and the receipt."""
+        if entry.get("format") == "binary":
+            raise CacheIntegrityError("binary assets have no HTML snapshot; use body_bytes")
+        provenance = copy.deepcopy(entry)
+        content = self.body_bytes(provenance)
+        html = content.decode("utf-8", errors="strict")
+        return {
+            "schema": "html-snapshot/1", "html": html,
+            "url": provenance.get("url"), "fetched_at": provenance.get("fetched_at"),
+            "response_sha256": hashlib.sha256(content).hexdigest(),
+            "content_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
+            "encoding": "utf-8", "cache_entry": provenance,
+        }
+
+    def record(self, entry: dict) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        with self.manifest.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+    def put_bytes(self, key: str, url: str, group: str, status: int,
+                  content: bytes, headers, *, media_type: str = "application/octet-stream") -> dict:
+        """Store arbitrary raw bytes in the existing verified content-addressed cache.
+
+        The *.bin.gz namespace differs from legacy *.html.gz. Never decode or
+        normalize the original payload, and keep every acquisition receipt.
+        """
+        if type(content) is not bytes:
+            raise TypeError("binary content must be bytes")
+        if (not isinstance(media_type, str) or
+                re.fullmatch(r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", media_type) is None):
+            raise ValueError("media_type must be a concrete MIME type without parameters")
+        return self.put(key, url, group, status, content, headers, media_type=media_type)
+
+    def put(self, key: str, url: str, group: str, status: int, content: bytes,
+            headers, *, media_type: str | None = None) -> dict:
+        digest = hashlib.sha256(content).hexdigest()
+        file = f"blobs/{digest}.{'bin' if media_type is not None else 'html'}.gz"
+        self.root.mkdir(parents=True, exist_ok=True)
+        path = self._body_path(file)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # Publish a fully written gzip atomically, never replacing an existing blob.
+        # If another acquisition wins the race, verify its bytes instead of repairing it.
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".blob-", delete=False) as f:
+                temporary = Path(f.name)
+                f.write(gzip.compress(content, mtime=0))
+                f.flush()
+                os.fsync(f.fileno())
+            try:
+                os.link(temporary, path)
+            except FileExistsError:
+                pass
+            verified = self.body_bytes({"file": file, "sha256": digest, "bytes": len(content)})
+            if verified != content:
+                raise CacheIntegrityError("cache blob content differs despite matching hash and length")
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+        entry = {
+            "key": key, "url": url, "group": group, "status": status, "file": file,
+            "sha256": digest, "bytes": len(content), "fetched_at": self._now(),
+            "last_modified": headers.get("last-modified"), "etag": headers.get("etag"),
+            "code_version": self._version(),
+        }
+        if media_type is not None:
+            entry["format"] = "binary"
+            entry["media_type"] = media_type
+        self.record(entry)
+        return entry
+
+def _bundle_members(archive):
+    """Accept only canonical queryu-bundle/1 metadata and blob members."""
+    members = {}
+    for member in archive:
+        name = member.name
+        if name.startswith("./"):
+            raise CacheIntegrityError(f"noncanonical bundle member name: {name}")
+        if name not in {"bundle.json", "manifest.jsonl"}:
+            if (not re.fullmatch(r"blobs/[^/\\:\x00]+", name)
+                    or name.rsplit("/", 1)[-1] in {".", ".."}):
+                raise CacheIntegrityError(f"unsafe bundle member name: {name!r}")
+        if name in members:
+            raise CacheIntegrityError(f"duplicate tar member: {name}")
+        if not member.isfile():
+            raise CacheIntegrityError(f"non-regular tar member: {name}")
+        if member.size < 0:
+            raise CacheIntegrityError(f"invalid tar member size: {name}")
+        members[name] = member
+    return members
 
 
 class Cache(_Cache):
@@ -375,6 +538,74 @@ def split_future_months(pages, today: dt.date, month_key: str | re.Pattern | Non
     return kept, future
 
 
+def acquire_required(select, fetch, *, observations=None, max_requests=32):
+    """Acquire only the fact keys still requested by a caller's selection policy.
+
+    select(observations) returns an ordered list/tuple of required keys.
+    fetch(key) returns {"state": "observed", "value": ..., "source": ...}
+    or {"state": "unavailable", "reason": ..., "source": ...}. The caller
+    supplies the evidence locator, identity/freshness checks and transport;
+    this function does not infer truth, prove absence or persist a new cache.
+
+    Re-select after each acquisition. An unavailable key is not fetched twice
+    in one observation scope; it remains unavailable rather than false.
+    A selection that returns no keys is not proof of successful validation.
+    Unexpected callback/integrity errors propagate instead of being hidden.
+    Use a fresh scope for changed input identities or explicit retry.
+    """
+    if not callable(select) or not callable(fetch):
+        raise TypeError("select and fetch must be callable")
+    if type(max_requests) is not int or max_requests < 0:
+        raise ValueError("max_requests must be a nonnegative integer")
+    if observations is None:
+        observations = {}
+    if not isinstance(observations, dict):
+        raise ValueError("observations must be an object")
+
+    def key_ok(key):
+        return isinstance(key, str) and bool(key.strip())
+
+    def record_ok(record):
+        if (not isinstance(record, dict) or not key_ok(record.get("source"))
+                or record.get("state") not in ("observed", "unavailable")):
+            raise ValueError("an observation needs a state and source")
+        if record["state"] == "observed":
+            if "value" not in record or "reason" in record:
+                raise ValueError("an observed fact needs a value and no unavailable reason")
+        elif "value" in record or not key_ok(record.get("reason")):
+            raise ValueError("an unavailable fact needs a reason and no value")
+
+    records = copy.deepcopy(observations)
+    for key, record in records.items():
+        if not key_ok(key):
+            raise ValueError("observation keys must be nonempty strings")
+        record_ok(record)
+    attempted = []
+    while True:
+        required = select(copy.deepcopy(records))
+        if not isinstance(required, (list, tuple)) or not all(key_ok(key) for key in required):
+            raise ValueError("select must return an ordered list of nonempty fact keys")
+        required = list(dict.fromkeys(required))
+        unresolved = [key for key in required
+                      if key not in records or records[key]["state"] != "observed"]
+        pending = [key for key in required if key not in records]
+        if not required:
+            stop = "selection_empty"
+        elif not pending:
+            stop = "no_new_keys"
+        elif len(attempted) >= max_requests:
+            stop = "budget"
+        else:
+            key = pending[0]
+            record = fetch(key)
+            record_ok(record)
+            records[key] = copy.deepcopy(record)
+            attempted.append(key)
+            continue
+        return {"observations": records, "attempted": attempted, "requested": required,
+                "unresolved": unresolved, "unattempted": pending, "stop": stop}
+
+
 def acquisition_plan(pages, cache: Cache | None, *, live: set[str], wait: float, today: dt.date,
                      frozen: set[int], future, offline: bool = False) -> dict:
     """キャッシュの来歴だけで、取得の内訳を数える。ネットワークには出ない。キャッシュなしなら全部が新規。"""
@@ -502,15 +733,30 @@ def _share_query(cache: _Cache, *, key: str | None = None, url: str | None = Non
     return [row for _, row in sorted(latest.values(), key=lambda item: item[0])]
 
 
-def _spell():
-    """📜 CaChereCyCle's spell / unspell (vendor/cacherecycle.py, locked in vendor.lock.json), read only when asked."""
-    name = "queryu_cacherecycle"
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().with_name("vendor") / "cacherecycle.py")
+def load_vendored(name, relpath):
+    """Bind the repository root; delegate trusted source loading to cli_args."""
+    root = Path(__file__).resolve().parent
+    key = "queryu_cli_args"
+    source = (root / "vendor/cli_args.py").resolve(strict=True)
+    if key not in sys.modules:
+        spec = importlib.util.spec_from_file_location(key, source)
         module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+        sys.modules[key] = module
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            sys.modules.pop(key, None)
+            raise
+    provider = sys.modules[key]
+    if Path(provider.__file__).resolve() != source:
+        raise ImportError("cli_args already loaded from a different source")
+    return provider.load_vendored(name, root / relpath)
+
+
+
+def _cccc():
+    """Load the locked byte-storage provider only for opt-in spell bundles."""
+    return load_vendored("queryu_cacherecycle", "vendor/cacherecycle.py")
 
 
 def _bundle_created_at() -> str:
@@ -521,8 +767,8 @@ def _bundle_created_at() -> str:
 def export_bundle(cache: _Cache, entries: list[dict], path: Path, *, spell: int | None = None) -> dict:
     """Export verified blobs as queryu-bundle/1, without replacing an existing path.
 
-    A plain tar is written directly to disk; only the opt-in spell representation
-    needs the complete tar in memory for CCCC's existing spell() API.
+    A plain tar is written directly to disk. Spell exports stream tar bytes into
+    temporary DEFLATE storage; CCCC only receives the compressed bytes.
     The returned sha256 always identifies the tar, not its spell encoding.
     """
     path = Path(path)
@@ -560,15 +806,14 @@ def export_bundle(cache: _Cache, entries: list[dict], path: Path, *, spell: int 
             with temporary.open("rb") as stream:
                 digest = hashlib.file_digest(stream, "sha256").hexdigest()
         else:
-            packed = io.BytesIO()
-            with tarfile.open(fileobj=packed, mode="w") as archive:
-                add_members(archive)
-            tar = packed.getvalue()
-            text = _spell().spell(zlib.compress(tar, 9), spell) + "\n"
+            with _cccc().temporary_compressed(level=9, directory=path.parent) as payload:
+                with tarfile.open(fileobj=payload, mode="w|") as archive:
+                    add_members(archive)
+                digest = payload.sha256
+                text = payload.spell(spell) + "\n"
             with temporary.open("xb") as stream:
                 created = True
                 stream.write(text.encode("utf-8"))
-            digest = hashlib.sha256(tar).hexdigest()
         # Like Cache.put(), publish without overwriting a racing export.
         os.link(temporary, path)
     finally:
@@ -592,16 +837,16 @@ def import_bundle(cache: _Cache, path: Path, *, spell: int | None = None) -> dic
     if spell is not None:
         try:
             inflate = zlib.decompressobj()
-            raw = inflate.decompress(_spell().unspell(raw.decode("utf-8"), spell), 1 << 30)
+            raw = inflate.decompress(_cccc().unspell(raw.decode("utf-8"), spell), 1 << 30)
             if not inflate.eof or inflate.unconsumed_tail or inflate.unused_data:
                 raise ValueError("truncated, over 1 GiB or with trailing data")
         except (UnicodeDecodeError, ValueError, zlib.error) as exc:
             raise CacheIntegrityError(f"not a bundle's spell of {spell}: {exc}") from exc
     digest = hashlib.sha256(raw).hexdigest()
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
-        members = {m.name: m for m in archive.getmembers()}
-        if any(not m.isfile() or m.name.startswith("/") or ".." in Path(m.name).parts for m in members.values()):
-            raise CacheIntegrityError("bundle members must be plain relative files")
+        members = _bundle_members(archive)
+        if not {"bundle.json", "manifest.jsonl"} <= members.keys():
+            raise CacheIntegrityError("bundle is missing required metadata")
         header = json.loads(archive.extractfile(members["bundle.json"]).read())
         if header.get("schema") != BUNDLE_SCHEMA:
             raise CacheIntegrityError("not a queryu-bundle/1")
@@ -609,16 +854,14 @@ def import_bundle(cache: _Cache, path: Path, *, spell: int | None = None) -> dic
                 .decode("utf-8").splitlines() if line.strip()]
         bodies = {}
         for row in rows:
-            name = f"blobs/{Path(row['file']).name}"
+            if not isinstance(row, dict):
+                raise CacheIntegrityError("bundle manifest row must be an object")
+            target = cache._body_path(row.get("file"))
+            name = f"blobs/{target.name}"
             if name not in members:
                 raise CacheIntegrityError(f"bundle is missing {name}")
             blob = archive.extractfile(members[name]).read()
-            try:
-                content = gzip.decompress(blob)
-            except (OSError, EOFError) as exc:
-                raise CacheIntegrityError(f"bundle blob is not gzip: {name}") from exc
-            if len(content) != row.get("bytes") or hashlib.sha256(content).hexdigest() != row.get("sha256"):
-                raise CacheIntegrityError(f"bundle body does not match its row: {row.get('key')!r}")
+            _verified_gzip_body(row, lambda: blob)
             bodies[row["file"]] = blob
     seen = {(r.get("key"), r.get("sha256"), r.get("fetched_at")) for r in _share_rows(cache)}
     added = present = 0
@@ -795,226 +1038,6 @@ def _share_main(argv=None) -> int:
         return 1 if result["corrupted"] > 0 else 0
     print(json.dumps(export_bundle(cache, rows, args.out, spell=args.spell), ensure_ascii=False))
     return 0
-
-
-# ──── emoji ───────────────────────────────────────────────────────────────────────────────────────────────
-# Emoji names from Unicode data acquired through npm, cached and accumulated for offline reuse.
-#
-# unicode.org is often unreachable from sandboxes and CI, while the npm registry is
-# not. ``unicode-emoji-json`` republishes unicode.org's emoji-test.txt (CLDR short
-# names, groups, versions) as JSON. This module:
-#
-# 1. acquires that tarball once (registry metadata -> tarball, sha512 integrity
-#    checked) into a QueRyu ``Cache`` with provenance, or reads it back offline;
-# 2. reads names, groups and versions from it (stdlib ``tarfile``/``json``);
-# 3. accumulates the names of emoji actually used into a small committed JSON
-#    (``emoji_names.json``) that keeps working with no network at all, and only
-#    ever grows (entries are added, never dropped).
-#
-# Lookups prefer the accumulated table, then the cached package. A skin-tone or hair
-# variant missing from both is named from its base and components
-# (``thumbs up: medium skin tone``), the CLDR pattern.
-#
-#     python emoji_data.py --cache data/raw/npm --names emoji_names.json --use inventory.json
-#     python emoji_data.py --cache data/raw/npm --offline --lookup TEXT
-#     python emoji_data.py --names emoji_names.json --lookup TEXT        # no cache, no network
-
-_EMOJI_REGISTRY = "https://registry.npmjs.org"
-EMOJI_DEFAULT_PACKAGE = ("unicode-emoji-json", "0.9.0")
-_EMOJI_MAX_BYTES = 20 * 1024 * 1024
-_EMOJI_COMPONENTS = {"\U0001F3FB": "light skin tone", "\U0001F3FC": "medium-light skin tone",
-              "\U0001F3FD": "medium skin tone", "\U0001F3FE": "medium-dark skin tone",
-              "\U0001F3FF": "dark skin tone", "\U0001F9B0": "red hair", "\U0001F9B1": "curly hair",
-              "\U0001F9B3": "white hair", "\U0001F9B2": "bald"}
-_EMOJI_PACKAGE = re.compile(r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*\Z")
-_EMOJI_VERSION = re.compile(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?\Z")
-
-
-def emoji_identity(sequence: str) -> str:
-    """Comparison form without U+FE0F (as xprobe ``emoji_identity`` and route_trail)."""
-    return sequence.replace("\ufe0f", "")
-
-
-def _emoji_get(url: str, opener, limit: int) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": "queryu-emoji-data/1",
-                                                   "Accept": "application/json, application/octet-stream"})
-    with opener(request, timeout=60) as response:
-        data = response.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError(f"{url}: larger than {limit} bytes")
-    return data
-
-
-def npm_tarball(cache: _Cache, package: str = EMOJI_DEFAULT_PACKAGE[0], version: str = EMOJI_DEFAULT_PACKAGE[1], *,
-                offline: bool = False, opener=urllib.request.urlopen) -> tuple[bytes, dict]:
-    """The package tarball and its manifest entry: from the cache, or fetched once.
-
-    The exact version is required (no ``latest``), so a cache key names one
-    immutable tarball. Fetching reads the registry's version metadata, accepts only
-    a tarball on the registry host, and checks the sha512 ``integrity`` before
-    storing. ``offline=True`` never touches the network and raises LookupError
-    when the version was never cached.
-    """
-    if not _EMOJI_PACKAGE.match(package) or not _EMOJI_VERSION.match(version):
-        raise ValueError("package must be an npm name and version an exact x.y.z")
-    key = f"npm:{package}@{version}"
-    entry = cache.latest().get(key)
-    if entry is not None:
-        return cache.body_bytes(entry), entry
-    if offline:
-        raise LookupError(f"{key} is not cached; run once with network access")
-    meta = json.loads(_emoji_get(f"{_EMOJI_REGISTRY}/{urllib.parse.quote(package, safe='@')}/{version}", opener, 4 * 1024 * 1024))
-    dist = meta.get("dist") or {}
-    tarball, integrity = dist.get("tarball"), dist.get("integrity") or ""
-    if urllib.parse.urlsplit(tarball or "").netloc != urllib.parse.urlsplit(_EMOJI_REGISTRY).netloc:
-        raise ValueError(f"{key}: tarball is not on the registry host: {tarball!r}")
-    if not integrity.startswith("sha512-"):
-        raise ValueError(f"{key}: registry metadata has no sha512 integrity")
-    data = _emoji_get(tarball, opener, _EMOJI_MAX_BYTES)
-    if base64.b64encode(hashlib.sha512(data).digest()).decode() != integrity[7:]:
-        raise ValueError(f"{key}: tarball does not match its sha512 integrity")
-    entry = cache.put(key, tarball, "npm", 200, data, {})
-    return data, {**entry, "integrity": integrity}
-
-
-def emoji_records(tarball: bytes) -> dict[str, dict]:
-    """identity -> {emoji, name, group, unicode_version, emoji_version, skin_tone_support}."""
-    with tarfile.open(fileobj=io.BytesIO(tarball), mode="r:gz") as archive:
-        member = archive.getmember("package/data-by-emoji.json")
-        if not member.isfile() or member.size > _EMOJI_MAX_BYTES:
-            raise ValueError("package/data-by-emoji.json is missing or too large")
-        data = json.loads(archive.extractfile(member).read().decode("utf-8"))
-    out = {}
-    for emoji, row in data.items():
-        if not isinstance(row, dict) or not isinstance(row.get("name"), str):
-            raise ValueError(f"unexpected record for {emoji!r}")
-        out[emoji_identity(emoji)] = {"emoji": emoji, "name": row["name"], "group": row.get("group"),
-                                "unicode_version": row.get("unicode_version"),
-                                "emoji_version": row.get("emoji_version"),
-                                "skin_tone_support": bool(row.get("skin_tone_support"))}
-    return out
-
-
-def name_for(sequence: str, names: dict[str, str]) -> str | None:
-    """CLDR-style name from ``names`` (identity -> name); variants named from base + components."""
-    key = emoji_identity(sequence)
-    if key in names:
-        return names[key]
-    parts = [_EMOJI_COMPONENTS[c] for c in key if c in _EMOJI_COMPONENTS]
-    base = "".join(c for c in key if c not in _EMOJI_COMPONENTS).replace("\u200d\u200d", "\u200d").strip("\u200d")
-    if parts and base in names:
-        return names[base] + ": " + ", ".join(dict.fromkeys(parts))
-    return None
-
-
-def load_names(path: Path) -> dict:
-    if not path.exists():
-        return {"schema": "queryu.emoji-names/1", "sources": [], "names": {}}
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if data.get("schema") != "queryu.emoji-names/1" or not isinstance(data.get("names"), dict):
-        raise ValueError(f"{path}: not a queryu.emoji-names/1 table")
-    return data
-
-
-def accumulate(path: Path, identities, records: dict[str, dict], source: dict) -> dict:
-    """Add names for ``identities`` to the committed table; never remove or rename entries.
-
-    Returns ``added``, ``kept`` and ``unknown`` (no name in the package, even via
-    base + components). The file is rewritten sorted, so diffs stay reviewable.
-    """
-    table = load_names(path)
-    names = table["names"]
-    package_names = {key: row["name"] for key, row in records.items()}
-    added, kept, unknown = [], [], []
-    for item in sorted({emoji_identity(i) for i in identities}):
-        if item in names:
-            kept.append(item)
-            continue
-        name = name_for(item, package_names)
-        if name is None:
-            unknown.append(item)
-            continue
-        names[item] = name
-        added.append(item)
-    if added and source not in table["sources"]:
-        table["sources"].append(source)
-    table["names"] = dict(sorted(names.items()))
-    if added or not path.exists():
-        path.write_text(json.dumps(table, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    return {"added": added, "kept": kept, "unknown": unknown, "total": len(names)}
-
-
-def _emoji_identities_from(path: Path) -> list[str]:
-    """Identities from an xprobe ``--emoji`` inventory (xprobe.emoji-inventory.v1) or a JSON list."""
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if isinstance(data, dict) and data.get("schema") == "xprobe.emoji-inventory.v1":
-        return [row["identity"] for row in data["emoji"]]
-    if isinstance(data, list) and all(isinstance(x, str) for x in data):
-        return data
-    raise ValueError(f"{path}: expected an xprobe emoji inventory or a JSON list of emoji")
-
-
-def _emoji_main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="queryu.py emoji", description="😀 Emoji names from Unicode data acquired through npm, cached and accumulated for offline reuse.")
-    ap.add_argument("--cache", type=Path, help="QueRyu cache directory for npm tarballs")
-    ap.add_argument("--package", default="@".join(EMOJI_DEFAULT_PACKAGE), help="NAME@x.y.z (default: %(default)s)")
-    ap.add_argument("--offline", action="store_true", help="use only the cache; never touch the network")
-    ap.add_argument("--names", type=Path, help="accumulated table (queryu.emoji-names/1) to read and grow")
-    ap.add_argument("--use", type=Path, help="add these emoji to --names: xprobe --emoji JSON or a JSON list")
-    ap.add_argument("--all", action="store_true", help="add every emoji in the package to --names")
-    ap.add_argument("--lookup", metavar="TEXT", help="print a name for each emoji in TEXT")
-    args = ap.parse_args(argv)
-    package, _, version = args.package.rpartition("@")
-    records, source = {}, None
-    try:
-        if args.cache is not None:
-            data, entry = npm_tarball(_Cache(args.cache), package, version, offline=args.offline)
-            records = emoji_records(data)
-            source = {"package": package, "version": version, "url": entry.get("url"),
-                      "sha256": entry["sha256"], "fetched_at": entry.get("fetched_at")}
-        if args.use or args.all:
-            if not args.names or not records:
-                ap.error("--use/--all need --names and --cache")
-            report = accumulate(args.names, list(records) if args.all else _emoji_identities_from(args.use),
-                                records, source)
-            print(f"emoji names: +{len(report['added'])} kept {len(report['kept'])} "
-                  f"unknown {len(report['unknown'])} total {report['total']}")
-            for item in report["unknown"]:
-                print(f"  unknown {item} " + " ".join("U+%04X" % ord(c) for c in item))
-        if args.lookup is not None:
-            names = {k: r["name"] for k, r in records.items()}
-            if args.names:
-                names.update(load_names(args.names)["names"])
-            found = 0
-            for token in _emoji_sequences(args.lookup):
-                name = name_for(token, names)
-                found += name is not None
-                print(f"{token}\t{name or '(unknown)'}")
-            return 0 if found else 1
-    except (LookupError, ValueError, OSError) as error:
-        print(f"emoji_data: {error}", file=sys.stderr)
-        return 2
-    return 0
-
-
-def _emoji_sequences(text: str) -> list[str]:
-    """Rough split for --lookup: runs joined by ZWJ, VS16, modifiers, tags, keycap and flags."""
-    out, current = [], ""
-    glue = {"\u200d", "\ufe0f", "\u20e3"} | set(_EMOJI_COMPONENTS)
-    for ch in text:
-        regional = "\U0001F1E6" <= ch <= "\U0001F1FF"
-        tag = "\U000E0020" <= ch <= "\U000E007F"
-        if current and (ch in glue or tag or current.endswith("\u200d")
-                        or (regional and len(current) == 1 and "\U0001F1E6" <= current <= "\U0001F1FF")):
-            current += ch
-            continue
-        if current:
-            out.append(current)
-        # (c) and (R) are the only Extended_Pictographic code points below U+2000.
-        current = ch if (ord(ch) > 0x2000 or ch in "#*0123456789\u00a9\u00ae") and not ch.isspace() else ""
-    if current:
-        out.append(current)
-    return [s for s in out if not (len(s) == 1 and s in "#*0123456789")]
 
 
 # ──── post ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1345,19 +1368,33 @@ def _blob_main(argv=None):
 
 # ──── tools: python queryu.py <tool> … / queryu.<tool>.…(…) ──────────────────────────────
 share = SimpleNamespace(query=_share_query, export_bundle=export_bundle, import_bundle=import_bundle, iter_snapshots=iter_snapshots, aiter_snapshots=aiter_snapshots, fetch_many=fetch_many, verify_cache=verify_cache, main=_share_main)
-emoji = SimpleNamespace(identity=emoji_identity, npm_tarball=npm_tarball, emoji_records=emoji_records, name_for=name_for, load_names=load_names, accumulate=accumulate, main=_emoji_main)
 post = SimpleNamespace(process=_post_process, pattern_for_html=pattern_for_html, sort_text=sort_text, filter_text=filter_text, sort_table=sort_table, filter_table=filter_table, parse_filter=parse_filter, main=_post_main)
 blob = SimpleNamespace(fetch=PoliteFetcher.get_bytes, main=_blob_main)
-archive = SimpleNamespace(pack=archive_pack, list=archive_list, get=archive_get, main=_archive_main)
 
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # share / archive / emoji / post / blob
+    specialist = {"ask": "ask", "suggest": "suggest",
+                  "graph-query": "graph_query", "emoji": "emoji"}.get(argv[0]) if argv else None
+    if specialist:
+        # Opt-in modules keep their own operations and arguments; only queryu.py starts them.
+        module = f"queryulib.{specialist}"
+        try:
+            from importlib import import_module
+            handler = import_module(module).main
+        except ModuleNotFoundError as exc:
+            if exc.name not in {"queryulib", module}:
+                raise
+            print(f"{argv[0]} requires {module} from a QueRyu checkout; "
+                  "canonical queryu.py alone provides acquisition cache, plain share bundles and post",
+                  file=sys.stderr)
+            return 2
+        return handler(argv[1:])
+    tool = {"share": share, "post": post, "blob": blob}.get(argv[0]) if argv else None
+    if tool is not None:
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="📥 取得元からページを集め、観測データセットを作る",
-                                 epilog="🧰 tools: 🗃️ share · 📦 archive · 📦 blob · 😀 emoji · 🧹 post（python queryu.py <tool> --help）")
+                                 epilog="🧰 tools: 🗃️ share · 📦 blob · 🧹 post · 😀 emoji · ask · suggest · graph-query (require queryulib)（python queryu.py <tool> --help）")
     ap.add_argument("--source", required=True, help="取得元の名前。html_source は BlueProbe 組み込み、ほかは <name>.py のモジュール")
     ap.add_argument("--years", required=True, help="例: 2012-2025")
     ap.add_argument("--cache", type=Path, default=None,

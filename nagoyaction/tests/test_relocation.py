@@ -1,0 +1,157 @@
+"""NagoyAction delegates relocation staging and process execution to providers."""
+import subprocess
+
+import pytest
+
+import nagoyaction as na
+
+
+def manifest():
+    return {"entry": "scripts/tool.py",
+            "files": {"scripts/tool.py": "talklib/tool.py", "data.txt": "assets/data.txt"},
+            "args": ["@file:data.txt", "literal"], "stdin": "input"}
+
+
+def test_declared_observer_uses_real_subprocess_and_no_ambient_env(tmp_path, monkeypatch):
+    monkeypatch.setenv("PYTHONPATH", "ambient")
+    monkeypatch.setenv("PROBE_SENTINEL", "ambient")
+    source = (
+        "import os, pathlib, sys\n"
+        "assert 'PROBE_SENTINEL' not in os.environ\n"
+        "assert 'PYTHONPATH' not in os.environ\n"
+        "assert not list(pathlib.Path.cwd().iterdir())\n"
+        "assert sys.argv[2] == 'literal'\n"
+        "sys.stdout.buffer.write(pathlib.Path(sys.argv[1]).read_bytes() + sys.stdin.buffer.read())\n"
+    )
+    outputs = []
+
+    def probe(root, files, *, observe):
+        # Test double for xprobe; real provider integration requires its accepted SHA.
+        for index, layout in enumerate(({name: name for name in files}, files)):
+            workspace = root / str(index)
+            placements = {}
+            for name, dest in layout.items():
+                path = workspace / dest
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(source if name.endswith(".py") else "data", encoding="utf-8")
+                placements[name] = path
+            outputs.append(observe(workspace, placements))
+        return {"status": "pass"}
+
+    def run_bytes(argv, *, cwd, env, stdin, timeout, max_output_bytes):
+        assert max_output_bytes == 1024 * 1024
+        assert timeout == 30
+        return subprocess.run(argv, cwd=cwd, env=env, input=stdin, timeout=timeout,
+                              capture_output=True, check=True)
+
+    def build_env(env, *, inherit):
+        assert not inherit
+        return env
+
+    result = na.relocation_check(tmp_path, manifest(), probe=probe, command=tuple,
+                                 run_bytes=run_bytes, build_env=build_env)
+    assert outputs == [b"datainput", b"datainput"]
+    assert [row["returncode"] for row in result["observations"]] == [0, 0]
+
+
+@pytest.mark.parametrize("overrides", [
+    {"extra": True}, {"entry": "unknown"}, {"args": ["@file:unknown"]},
+    {"args": "text"}, {"stdin": 4}, {"cwd": "ambient"}, {"timeout": 0},
+])
+def test_invalid_manifest(overrides):
+    with pytest.raises(ValueError):
+        na.relocation_check(".", {**manifest(), **overrides}, probe=None,
+                            command=None, run_bytes=None, build_env=None)
+
+
+def test_failed_child_keeps_exit_code_without_raw_output(tmp_path):
+    workspace = tmp_path / "stage"
+    workspace.mkdir()
+
+    def probe(root, files, *, observe):
+        with pytest.raises(subprocess.CalledProcessError):
+            observe(workspace, {"scripts/tool.py": workspace / "tool.py",
+                                "data.txt": workspace / "data.txt"})
+        return {"status": "baseline_failed"}
+
+    def run_bytes(*args, **kwargs):
+        raise subprocess.CalledProcessError(7, args, stderr=b"private text")
+
+    report = na.relocation_check(tmp_path, manifest(), probe=probe, command=tuple,
+                                 run_bytes=run_bytes, build_env=lambda env, **_: env)
+    assert report["observations"] == [{"error_type": "CalledProcessError", "returncode": 7}]
+    assert "private text" not in str(report)
+
+
+def test_missing_provider_is_not_a_pass(tmp_path, capsys):
+    config = tmp_path / "relocation.toml"
+    config.write_text('entry = "tool.py"\n[files]\n"tool.py" = "other/tool.py"\n', encoding="utf-8")
+    assert na.main(["relocation", str(config), "--root", str(tmp_path),
+                    "--xprobe-source", str(tmp_path / "missing.py"),
+                    "--cli-args-source", str(tmp_path / "missing.py")]) == 2
+    assert "nagoyaction-relocation-error/1" in capsys.readouterr().err
+
+
+def test_declared_rename_plan_passes_to_canonical_probe():
+    plan = {"scripts/tool.py": {"calculate": "probe_fn", "Worker": "ProbeClass",
+                               "instance": "probe_obj"}}
+    seen = []
+
+    def probe(root, files, *, observe, python_renames):
+        seen.append(python_renames)
+        assert files == manifest()["files"]
+        return {"status": "pass", "renamed_files": 1, "rename_rules": 3}
+
+    report = na.relocation_check(".", {**manifest(), "python_renames": plan},
+                                 probe=probe, command=None, run_bytes=None, build_env=None)
+    assert seen == [plan]
+    assert report["rename_rules"] == 3
+
+
+def test_declared_deletion_plan_delegates_to_xprobe():
+    plan = {"entry": "check.py", "files": {"check.py": "check.py",
+                                         "old.py": "old.py", "provider.py": "provider.py"},
+            "delete_files": ["old.py"], "python_deletions": {"provider.py": ["old_fn"]}}
+    seen = []
+
+    def probe(root, files, *, observe, delete_files, python_deletions):
+        seen.append((delete_files, python_deletions))
+        assert files == plan["files"]
+        return {"schema": "xprobe-deletion/1", "status": "deletion_failed"}
+
+    report = na.relocation_check(".", plan, probe=probe, command=None, run_bytes=None, build_env=None)
+    assert seen == [(["old.py"], {"provider.py": ["old_fn"]})]
+    assert report["status"] == "deletion_failed"
+
+
+@pytest.mark.parametrize("removed", [["scripts/tool.py"], ["data.txt"], "data.txt"])
+def test_deletion_cannot_remove_explicit_command_bindings(removed):
+    with pytest.raises(ValueError, match="deletion must retain|delete_files must be an array"):
+        na.relocation_check(".", {**manifest(), "delete_files": removed}, probe=None,
+                            command=None, run_bytes=None, build_env=None)
+
+
+def test_declared_scope_plan_delegates_to_xprobe():
+    names = {"scripts/tool.py": {"value": "probe_local"}}
+    scopes = {"scripts/tool.py": "calculate"}
+
+    def probe(root, files, *, observe, python_renames, python_rename_scopes):
+        assert python_renames == names
+        assert python_rename_scopes == scopes
+        return {"status": "pass", "rename_scopes": python_rename_scopes}
+
+    report = na.relocation_check(".", {**manifest(), "python_renames": names,
+                                        "python_rename_scopes": scopes},
+                                 probe=probe, command=None, run_bytes=None, build_env=None)
+    assert report["rename_scopes"] == scopes
+
+
+def test_missing_scoped_capability_never_silently_passes():
+    def old_probe(root, files, *, observe, python_renames):
+        pytest.fail("scope option was silently removed")
+
+    with pytest.raises(TypeError):
+        na.relocation_check(".", {**manifest(),
+                                    "python_renames": {"scripts/tool.py": {"value": "probe"}},
+                                    "python_rename_scopes": {"scripts/tool.py": "calculate"}},
+                            probe=old_probe, command=None, run_bytes=None, build_env=None)

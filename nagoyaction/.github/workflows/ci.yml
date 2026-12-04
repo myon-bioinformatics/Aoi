@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/xprobe
-          ref: e1f2601e3bfd0abce3f22a26f2facf7ed06aa364
+          ref: 984e42d3680a1ec27a23a2363500bfe331be7e04
           path: .test-deps/xprobe
           persist-credentials: false
           sparse-checkout: |
@@ -147,17 +147,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Aoi
-          # Temporary #332 candidate supplies the regenerated shared tool; restore resolved main after sync.
-          ref: 74a2b5d49f93072f67610966fcd21a0bdb067955
+          ref: ${{ needs.resolve-vendor.outputs.sha }}
           path: .test-deps/aoi
           persist-credentials: false
       - name: Compare vendored tools to the resolved Aoi tree
         env:
-          EXPECTED_SHA: 74a2b5d49f93072f67610966fcd21a0bdb067955
+          EXPECTED_SHA: ${{ needs.resolve-vendor.outputs.sha }}
           EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
           AOI_REPOSITORY_ID: "1402862784"
-        run: python -S scripts/ci_checks.py verify-vendor-aoi --aoi .test-deps/aoi --expected-sha 74a2b5d49f93072f67610966fcd21a0bdb067955 --repo-id 1402862784
+        run: python -S scripts/ci_checks.py verify-vendor-aoi --aoi .test-deps/aoi --expected-sha "${{ needs.resolve-vendor.outputs.sha }}" --repo-id 1402862784
 
   test:
     if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule'
@@ -190,16 +189,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Aoi
-          # Temporary immutable integration checkout for Aoi #332/#336; restore resolved main after coordinated sync.
-          ref: 084e009d5b7b089b316e0aee531486a0f935bc8c
+          ref: ${{ needs.resolve-vendor.outputs.sha }}
           path: .test-deps/aoi
           persist-credentials: false
       - name: Source checkout provenance
         env:
-          EXPECTED_SHA: 084e009d5b7b089b316e0aee531486a0f935bc8c
+          EXPECTED_SHA: ${{ needs.resolve-vendor.outputs.sha }}
           EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
-        run: python -S scripts/ci_checks.py check-aoi-checkout --aoi .test-deps/aoi --expected-sha 084e009d5b7b089b316e0aee531486a0f935bc8c
+        run: python -S scripts/ci_checks.py check-aoi-checkout --aoi .test-deps/aoi --expected-sha "${{ needs.resolve-vendor.outputs.sha }}"
       - name: Replace Aoi nagoyaction/ with this repository's tree
         run: python -S scripts/ci_checks.py overlay-aoi --aoi .test-deps/aoi
       - run: python -m compileall -q -x '\.test-deps' .

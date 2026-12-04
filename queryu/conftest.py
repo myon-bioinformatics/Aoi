@@ -9,17 +9,6 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-# 取り違えると Aoi 側のコピーを黙ってテストしてしまうので、出どころを最後に確かめる
-OWN_MODULES = (
-    "queryu",
-    "queryulib",
-    "queryulib.ask",
-    "queryulib.bank",
-    "queryulib.cache_core",
-    "queryulib.graph_query",
-    "queryulib.suggest",
-    "queryulib.tar_archive",
-)
 
 
 def _root() -> Path:
@@ -76,17 +65,18 @@ def pytest_report_header(config):
     return [f"AOI_ROOT={_root()}", f"blueprobe={Path(blueprobe.__file__).resolve()}"]
 
 
-def _own_module_origin_is_allowed(name: str, origin: Path, root: Path, here: Path = HERE) -> bool:
+def _own_module_origin_is_allowed(origin: Path, here: Path = HERE) -> bool:
     """QueRyu modules must come from this checkout."""
     return here.resolve() in origin.resolve().parents
 
 
 def pytest_sessionfinish(session, exitstatus):
     wrong = {}
-    for name in OWN_MODULES:
-        module = sys.modules.get(name)
+    for name, module in tuple(sys.modules.items()):
+        if name != "queryu" and name != "queryulib" and not name.startswith("queryulib."):
+            continue
         origin = getattr(module, "__file__", None)
-        if origin is not None and not _own_module_origin_is_allowed(name, Path(origin), _root()):
+        if origin is not None and not _own_module_origin_is_allowed(Path(origin)):
             wrong[name] = origin
     if wrong:
         if exitstatus == pytest.ExitCode.OK:

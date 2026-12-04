@@ -1716,62 +1716,6 @@ def git_env(base: dict | None = None) -> dict:
     return env
 
 
-def parse_ls_remote(listing: str, ref: str) -> str | None:
-    want = ref
-    for line in listing.splitlines():
-        parts = line.split()
-        if len(parts) >= 2 and parts[1] == want and SHA_RE.fullmatch(parts[0].lower()):
-            return parts[0].lower()
-    return None
-
-
-def ls_remote(repo: str, ref: str, runner=subprocess.run) -> str:
-    url = f"https://github.com/{repo}"
-    try:
-        out = runner(
-            ["git", "ls-remote", url, ref],
-            capture_output=True, text=True, check=False, timeout=60, env=git_env(),
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise LocalCIError(f"git ls-remote failed for {repo} {ref}: {exc}") from exc
-    if out.returncode != 0:
-        detail = (out.stderr or out.stdout or "").strip()
-        raise LocalCIError(f"git ls-remote failed for {repo} {ref}: {detail}")
-    peeled = parse_ls_remote(out.stdout or "", ref + "^{}")
-    direct = parse_ls_remote(out.stdout or "", ref)
-    sha = peeled or direct
-    if sha is None:
-        raise LocalCIError(f"could not resolve {repo} {ref}")
-    return sha
-
-
-def verify_repository(repo: str, expected_id: int | None, data: dict) -> int:
-    full = str(data.get("full_name", "")).lower()
-    if full != repo.lower():
-        raise LocalCIError(f"{repo}: repository id mismatch")
-    got = data.get("id")
-    if expected_id is not None and got != expected_id:
-        raise LocalCIError(f"{repo}: repository id mismatch")
-    if data.get("visibility") not in (None, "public") or data.get("private") is True:
-        raise LocalCIError(f"{repo}: repository is not public")
-    if type(got) is not int:
-        raise LocalCIError(f"{repo}: repository id missing")
-    return got
-
-
-def resolve_ref(repo: str, ref_input: str, runner=subprocess.run) -> tuple[str, str]:
-    """ref を SHA にする。40 桁の SHA はそのまま使う。戻り値は (sha, how)。"""
-    text = ref_input.strip()
-    if re.fullmatch(r"[0-9a-fA-F]{40}", text):
-        return text.lower(), "commit"
-    if re.fullmatch(r"refs/heads/[A-Za-z0-9._/-]+", text):
-        return ls_remote(repo, text, runner), text
-    if re.fullmatch(r"[A-Za-z0-9._/-]+", text):
-        ref = "refs/heads/" + text
-        return ls_remote(repo, ref, runner), ref
-    raise LocalCIError("invalid aoi_ref")
-
-
 def sources_for(root: Path) -> list[Source]:
     found = list(SOURCES)
     seen = {s.repo.lower() for s in found}
@@ -1795,25 +1739,33 @@ def sources_for(root: Path) -> list[Source]:
     return found
 
 
-def resolve_source(source: Source, ref_input: str = "", *, token: str = "",
-                   runner=subprocess.run, opener=urllib.request.urlopen) -> Resolved:
-    data = github_json(f"https://api.github.com/repos/{source.repo}", token, opener)
-    repository_id = verify_repository(source.repo, source.repository_id, data)
-    if ref_input.strip():
-        sha, how = resolve_ref(source.repo, ref_input, runner)
-    else:
-        how = "refs/heads/main"
-        sha = ls_remote(source.repo, how, runner)
-    return Resolved(source, sha, how, repository_id)
+def resolve_source(source: Source, ref_input: str = "") -> Resolved:
+    """Resolve canonical public repository identity and exact branch or commit."""
+    ghi = _link_provider("gh_identity")
+    if ghi is None:
+        raise LocalCIError("canonical gh_identity.py is not present")
+    ref = ref_input.strip() or "main"
+    try:
+        with ghi.operation(timeout=60):
+            repository_id = source.repository_id
+            if repository_id is None:
+                # A newly enrolled source has no recorded ID yet. Obtain it
+                # through GHI, then require the same ID in strict verification.
+                repository_id = ghi.repository(source.repo, timeout=60)["id"]
+            result = ghi.verified_repo_ref(source.repo, ref, expected_id=repository_id,
+                                           expected_branch="main", timeout=60)
+    except ghi.Error as exc:
+        error = Unreachable if exc.code in ("transport_error", "operation_timeout", "server_error") else LocalCIError
+        raise error(f"{source.repo}: {exc.code}") from exc
+    except ValueError as exc:
+        raise LocalCIError(f"{source.repo}: {exc}") from exc
+    how = "commit" if result["ref"] == result["sha"] else result["ref"]
+    return Resolved(source, result["sha"], how, result["repository_id"])
 
 
-def resolve_sources(root: Path, aoi_ref: str = "", *, token: str = "",
-                    runner=subprocess.run, opener=urllib.request.urlopen) -> list[Resolved]:
-    resolved = []
-    for source in sources_for(root):
-        override = aoi_ref if source.key == "aoi" else ""
-        resolved.append(resolve_source(source, override, token=token, runner=runner, opener=opener))
-    return resolved
+def resolve_sources(root: Path, aoi_ref: str = "") -> list[Resolved]:
+    return [resolve_source(source, aoi_ref if source.key == "aoi" else "")
+            for source in sources_for(root)]
 
 
 def provenance_mode(event_name: str, github_ref: str) -> str:
@@ -1824,7 +1776,7 @@ def provenance_mode(event_name: str, github_ref: str) -> str:
     return "report-only"
 
 
-_ENV_HEADER = "# localci resolved refs. source: git ls-remote + repository id check"
+_ENV_HEADER = "# localci resolved refs. source: gh_identity verified_repo_ref"
 _ENV_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -1987,29 +1939,19 @@ def format_step_summary(resolved: list[Resolved], mode: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def latest_release(repo: str, *, token: str = "", opener=urllib.request.urlopen,
-                   runner=subprocess.run) -> tuple[str, str] | None:
-    url = f"https://api.github.com/repos/{repo}/releases/latest"
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "nagoyaction-localci"}
-    if token:
-        headers["Authorization"] = "Bearer " + token
-    req = urllib.request.Request(url, headers=headers)
+def latest_release(repo: str) -> tuple[str, str] | None:
+    """Adapt the canonical release commit evidence to the pin policy."""
+    ghi = _link_provider("gh_identity")
+    if ghi is None:
+        raise LocalCIError("canonical gh_identity.py is not present")
     try:
-        with opener(req, timeout=60) as resp:
-            data = json.load(resp)
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return None
-        raise LocalCIError(f"GitHub API {exc.code} for {url}") from exc
-    except json.JSONDecodeError as exc:
-        raise LocalCIError(f"GitHub API failed for {url}: {exc}") from exc
-    except (urllib.error.URLError, TimeoutError) as exc:
-        raise Unreachable(f"GitHub API failed for {url}: {exc}") from exc
-    tag = str(data.get("tag_name", ""))
-    if not tag:
-        return None
-    sha = ls_remote(repo, "refs/tags/" + tag, runner)
-    return tag, sha
+        release = ghi.latest_release_commit(repo, timeout=60)
+    except ghi.Error as exc:
+        error = Unreachable if exc.code in ("transport_error", "operation_timeout", "server_error") else LocalCIError
+        raise error(f"{repo}: {exc.code}") from exc
+    except ValueError as exc:
+        raise LocalCIError(f"{repo}: {exc}") from exc
+    return None if release is None else (release["tag"], release["sha"])
 
 
 def workflow_files(root: Path) -> list[Path]:
@@ -2787,7 +2729,7 @@ def full_suite(pytest_paths: list[str] | None, skip_pytest: bool, self_tests: bo
 
 
 def prepare_pytest(root: Path, *, pytest_paths: list[str] | None, skip_pytest: bool, self_tests: bool,
-                   aoi_ref: str, token: str, runner, opener, emit) -> tuple[list[Check], list[str], Path, list[str], Resolved | None]:
+                   aoi_ref: str, runner, emit) -> tuple[list[Check], list[str], Path, list[str], Resolved | None]:
     """検査一覧、pytest の cwd、コマンド前置、checkout 済みの Aoi 解決結果を返す。"""
     if not full_suite(pytest_paths, skip_pytest, self_tests):
         paths = pytest_paths
@@ -2797,7 +2739,7 @@ def prepare_pytest(root: Path, *, pytest_paths: list[str] | None, skip_pytest: b
         return checks, limits, root, [sys.executable, "-m", "pytest"], None
     source = next(item for item in SOURCES if item.key == "aoi")
     ref = aoi_ref or os.environ.get("AOI_REF_INPUT", "")
-    resolved = resolve_source(source, ref, token=token, runner=runner, opener=opener)
+    resolved = resolve_source(source, ref)
     emit(f"Aoi {resolved.sha} from {resolved.how} (repository id {resolved.repository_id})")
     aoi = checkout_aoi(root, resolved, runner=runner)
     ghi = _link_provider("gh_identity")
@@ -2901,13 +2843,13 @@ class Session:
             ref = ""
             if source.key == "aoi":
                 ref = self.aoi_ref or os.environ.get("AOI_REF_INPUT", "")
-            item = resolve_source(source, ref, token=self.token, runner=self.runner, opener=self.opener)
+            item = resolve_source(source, ref)
         self.resolved[source.repo] = item
         return Outcome("pass", f"{item.sha} from {item.how} (repository id {item.repository_id})", [])
 
     def _release(self, repo: str) -> tuple[str, str] | None:
         if repo not in self.releases:
-            self.releases[repo] = latest_release(repo, token=self.token, opener=self.opener, runner=self.runner)
+            self.releases[repo] = latest_release(repo)
         return self.releases[repo]
 
     def _latest(self, repo: str) -> tuple[tuple[str, str] | None, str]:
@@ -3111,7 +3053,7 @@ def run_local(root: Path, *, repeat: int, seed: int | None, keep_going: bool, st
     emit(f"localci seed={master}")
     checks, limits, pytest_cwd, pytest_prefix, aoi_resolved = prepare_pytest(
         root, pytest_paths=pytest_paths, skip_pytest=skip_pytest, self_tests=self_tests,
-        aoi_ref=aoi_ref, token=token, runner=runner, opener=opener, emit=emit,
+        aoi_ref=aoi_ref, runner=runner, emit=emit,
     )
     if kinds is not None:
         checks = [check for check in checks if check.kind in kinds]
@@ -3185,12 +3127,10 @@ def run_local(root: Path, *, repeat: int, seed: int | None, keep_going: bool, st
 
 
 def run_resolve(root: Path, *, aoi_ref: str, env_file: Path | None, github_output: bool,
-                token: str | None = None, runner=subprocess.run, opener=urllib.request.urlopen,
                 emit=_emit_print) -> int:
-    token = github_token() if token is None else token
     if not aoi_ref:
         aoi_ref = os.environ.get("AOI_REF_INPUT", "")
-    resolved = resolve_sources(root, aoi_ref, token=token, runner=runner, opener=opener)
+    resolved = resolve_sources(root, aoi_ref)
     path = env_file or (root / ".localci" / "refs.env")
     write_env_file(path, resolved)
     text = format_env(resolved).rstrip()
@@ -3655,11 +3595,97 @@ def hub(*argv: str) -> int:
 
 
 linkcheck = SimpleNamespace(links_in=links_in, classify=_link_classify, resolve=_link_resolve, tracked_files=tracked_files, check_local=check_local, check_remote=check_remote, remote_tree_cache=remote_tree_cache, check_external=check_external, summarize=_link_summarize, unverified_count=_link_unverified_count, exit_code=_link_exit_code, LinkcheckError=LinkcheckError, main=_linkcheck_main)  # Python: nagoyaction.linkcheck.check_local(...)
+
+def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
+    """Run a declared Python entry before and after a layout or deletion mutation."""
+    allowed = {"files", "entry", "args", "stdin", "cwd", "timeout", "python_renames",
+               "delete_files", "python_deletions", "python_rename_scopes"}
+    if not isinstance(manifest, dict) or set(manifest) - allowed:
+        raise ValueError("unknown relocation manifest keys")
+    files, entry = manifest.get("files"), manifest.get("entry")
+    if not isinstance(files, dict) or not isinstance(entry, str) or entry not in files:
+        raise ValueError("entry must name a declared source file")
+    args = manifest.get("args", [])
+    if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
+        raise ValueError("args must be a string array")
+    if any(arg.startswith("@file:") and arg[6:] not in files for arg in args):
+        raise ValueError("undeclared @file argument")
+    deleted = manifest.get("delete_files", [])
+    if not isinstance(deleted, list):
+        raise ValueError("delete_files must be an array")
+    if entry in deleted or any(arg.startswith("@file:") and arg[6:] in deleted for arg in args):
+        raise ValueError("deletion must retain the entry and explicitly bound argument files")
+    stdin = manifest.get("stdin", "")
+    cwd_mode = manifest.get("cwd", "empty")
+    timeout = manifest.get("timeout", 30)
+    if not isinstance(stdin, str) or cwd_mode not in ("empty", "workspace", "entry"):
+        raise ValueError("invalid stdin or cwd")
+    if type(timeout) is not int or not 1 <= timeout <= 600:
+        raise ValueError("timeout must be an integer from 1 to 600")
+    observations = []
+
+    def observe(workspace, placements):
+        argv = [sys.executable, "-E", "-s", "-S", str(placements[entry])]
+        argv.extend(str(placements[arg[6:]]) if arg.startswith("@file:") else arg for arg in args)
+        with tempfile.TemporaryDirectory(prefix="run-", dir=workspace) as directory:
+            private = Path(directory)
+            cwd = {"empty": private, "workspace": workspace,
+                   "entry": placements[entry].parent}[cwd_mode]
+            env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+            env.update({key: str(private) for key in
+                        ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+            try:
+                result = run_bytes(command(tuple(argv)), cwd=cwd, env=build_env(env, inherit=False),
+                                   stdin=stdin.encode("utf-8"), timeout=timeout,
+                                   max_output_bytes=1024 * 1024)
+            except (OSError, subprocess.SubprocessError) as exc:
+                observations.append({"error_type": type(exc).__name__,
+                                     "returncode": getattr(exc, "returncode", None)})
+                raise
+            observations.append({"returncode": result.returncode,
+                                 "stderr_sha256": hashlib.sha256(result.stderr).hexdigest()})
+            return result.stdout
+
+    options = {key: manifest[key] for key in ("python_renames", "delete_files", "python_deletions",
+                                            "python_rename_scopes")
+               if key in manifest}
+    report = probe(root, files, observe=observe, **options)
+    return {**report, "observations": observations}
+
+
+def relocation_main(argv=None):
+    """Read one explicit manifest; no auto-discovery or implicit vendor fallback."""
+    import runpy
+
+    parser = argparse.ArgumentParser(prog="nagoyaction relocation")
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--xprobe-source", type=Path, required=True)
+    parser.add_argument("--cli-args-source", type=Path, required=True)
+    args = parser.parse_args(argv)
+    try:
+        with args.manifest.open("rb") as stream:
+            manifest = tomllib.load(stream)
+        xp = runpy.run_path(str(args.xprobe_source.resolve(strict=True)))
+        cli = runpy.run_path(str(args.cli_args_source.resolve(strict=True)))
+        report = relocation_check(args.root, manifest, probe=xp["relocation_probe"],
+                                  command=cli["Command"], run_bytes=cli["run_command_bytes"],
+                                  build_env=cli["build_env"])
+    except (OSError, ValueError, TypeError, KeyError, ImportError, RuntimeError) as exc:
+        print(json.dumps({"schema": "nagoyaction-relocation-error/1",
+                          "error_type": type(exc).__name__}), file=sys.stderr)
+        return 2
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if report["status"] == "pass" else 1
+
+
 DELEGATES = {"actionlint": actionlint, "hub": hub, "linkcheck": lambda *argv: _linkcheck_main(list(argv)),
              "localci": lambda *argv: localci_main(list(argv), prog="nagoyaction localci"),
              "publication-gate": lambda *argv: publication_gate_main(list(argv)),
-             "ghi-execution": lambda *argv: ghi_execution_main(list(argv))}
+             "ghi-execution": lambda *argv: ghi_execution_main(list(argv)),
+             "relocation": lambda *argv: relocation_main(list(argv))}
 DELEGATES_HELP = {
+    "relocation": "Check a declared Python entry after relocation or deletion (explicit xprobe and cli_args sources)",
     "actionlint": "🔍 actionlint と uses: のピン検査（--strict / --all で localci run 全体）",
     "hub": "🏠 ローカル GitHub（Gitea / Forgejo）の操作（例: hub status / hub dial mirror）",
     "linkcheck": "🔗 Markdown のリンク・画像の参照先を確かめる（このファイルの中。--remote / --external / --json）",

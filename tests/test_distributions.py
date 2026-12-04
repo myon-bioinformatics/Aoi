@@ -22,15 +22,13 @@ def test_reusable_files_are_isolated_and_interoperate(tmp_path):
     pyth_package.mkdir()
     for name in ('__init__.py', 'registration_audit.py'):
         shutil.copyfile(ROOT / 'pythdragoras/pythlib' / name, pyth_package / name)
-    package = tmp_path / 'queryulib'
-    package.mkdir()
-    for name in ('__init__.py', 'cache_core.py'):
-        shutil.copyfile(ROOT / 'queryu/queryulib' / name, package / name)
+    # QueRyu's verified cache is its single root file (queryulib/cache_core.py was retired)
+    shutil.copyfile(ROOT / 'queryu/queryu.py', tmp_path / 'queryu.py')
     code = r'''
 import sys
 sys.path.insert(0, '.')
 import blueprobe as blue
-from queryulib import cache_core as query
+import queryu as query
 import sakanalytics_api as saka
 import dragowing as draw
 import pythdragoras_api as pyth

@@ -358,3 +358,111 @@ source = figure_markdown(make_figure("diagram", **pipeline_diagram_data(plan)))
 呼出側が固定SHAの ascii_artist を用意する。図生成は実行・取得をせず、
 引数・変数・パス・ログを表示しない（ステップ名自体は公開可否を確認）。
 図の上限は64手順。超過時は呼出側で明示的に分割する。
+
+### Relocation acceptance checks (RFP)
+
+```toml
+entry = "scripts/tool.py"
+args = ["@file:fixtures/input.txt"]
+cwd = "empty"
+timeout = 30
+[files]
+"scripts/tool.py" = "talklib/tool.py"
+"fixtures/input.txt" = "assets/input.txt"
+```
+
+```sh
+python -S nagoyaction.py relocation relocation.toml --root . --xprobe-source /reviewed/xprobe.py --cli-args-source /reviewed/cli_args.py
+```
+
+The manifest names every staged file and selects the original name of the Python
+entry. Each `@file:` argument resolves to the corresponding staged file.
+Use explicitly reviewed, SHA-pinned provider sources containing
+`xprobe.relocation_probe` and `cli_args.run_command_bytes` / `Command` /
+`build_env`; older provider copies fail rather than silently falling back.
+The observer uses -E -s -S, a fresh private HOME/TMP, a minimal environment,
+a bounded checked byte capture, explicit cwd (empty/workspace/entry),
+and identical stdin/arguments. Exact stdout bytes are the comparison
+contract; timing and absolute paths must not be part of that output.
+Exit 0 means pass; exit 1 means non-pass (including baseline failure); exit 2
+means invalid or unavailable setup. The report keeps digests and exit codes,
+not raw process output. The runner is for trusted code, not a security sandbox.
+This initial integration targets Python file entry points, not every build
+tool or all forms of environment isolation. Validate a checkout's normal
+acceptance tests separately, then stage the declared subset.
+
+#### Coordinated name mutations
+
+The same TOML relocation manifest may include explicit Python name changes:
+
+```toml
+entry = "scripts/tool.py"
+
+[files]
+"scripts/tool.py" = "talklib/probe_entry.py"
+
+[python_renames."scripts/tool.py"]
+calculate = "probe_fn"
+Worker = "ProbeClass"
+instance = "probe_obj"
+```
+
+This delegates to xprobe's relocation probe with `python_renames`; it does
+not implement another lexical rewrite engine. Use an accepted xprobe revision
+that implements the option (xprobe #112). Declared paths and known Python NAME
+references are changed only in the temporary copy; stale dynamic strings remain
+detectable. This is lexical mutation, not scope-aware refactoring. A provider
+without the requested capability fails rather than silently skipping it.
+
+
+#### Deletion mutation acceptance
+
+Use the same `relocation` command and the accepted xprobe deletion provider
+(xprobe #113, `ec6b2019ddc62bf65ac8b0e949625e8a21e85d3e`). Declare an identity layout; all files exist
+in the baseline, and only the candidate omits the listed files:
+
+```toml
+entry = "check.py"
+cwd = "workspace"
+delete_files = ["legacy.py"]
+
+[files]
+"check.py" = "check.py"
+"canonical.py" = "canonical.py"
+"legacy.py" = "legacy.py"
+```
+
+For a separate definition-deletion trial, omit `delete_files` and declare
+`[python_deletions]` with e.g. `"canonical.py" = ["old_function"]`. The
+entry and explicit `@file:` argument bindings must survive the trial. The
+xprobe provider validates and stages the deletion and compares the observed
+bytes. `deletion_failed` or `output_changed` exits 1, and a failed baseline
+is inconclusive, not a detected dependency. The original checkout is never
+edited. Use one removal per trial to attribute a dependency. Real subprocess
+regressions in the existing RFP CI lane exercise stale file requirements and
+dynamic function references, then the migrated canonical callers. These are
+small synthetic fixtures modeled on Aoi/QueRyu, not a full Aoi replay.
+
+#### Scope-selected local-name mutation
+
+Use the accepted xprobe #114 provider (`984e42d3680a1ec27a23a2363500bfe331be7e04`) in the existing relocation command.
+The `python_rename_scopes` table selects the unique top-level function in each listed file.
+
+```toml
+entry = "tool.py"
+[files]
+"tool.py" = "moved.py"
+[python_renames."tool.py"]
+value = "probe_local"
+[python_rename_scopes]
+"tool.py" = "calculate"
+```
+
+NagoyAction only forwards the declaration; xprobe validates lexical bindings and
+performs the mutation. Only ordinary assigned locals of the selected function
+are supported. Parameters, nested scopes, ambiguous bindings and unsupported
+constructs reject the plan rather than silently proceeding. A stale dynamic
+lookup in the selected scope can fail while same-spelled variables elsewhere
+remain untouched. The existing real-provider CI lane tests Python 3.12/3.15,
+positive and negative cases, invalid scopes, and source immutability.
+A result covers only the declared manifest and observer.

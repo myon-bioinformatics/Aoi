@@ -133,11 +133,12 @@ def test_explicit_selection_preserves_installed_modules(tmp_path):
     import polars
     path = write(tmp_path / 's.jsonl', [row(1, x=1)])
     load_overlap(path, [B_COND])
-    rule_search = sys.modules["rule_search"]
-    before = {name: sys.modules[name] for name in ('numpy', 'polars', 'propositions', 'rule_search')}
+    rule_search = sys.modules["pythlib.rule_search"]
+    before = {name: sys.modules[name] for name in ('numpy', 'polars', 'pythlib', 'pythlib.propositions', 'pythlib.rule_search')}
     assert_parity(path, [B_COND])
     assert all(sys.modules[name] is module for name, module in before.items())
     assert rule_search.np is numpy and rule_search.pl is polars
+    assert 'rule_search' not in sys.modules and 'propositions' not in sys.modules
     with pytest.raises(ValueError, match='backend'):
         load_overlap(path, [], backend='auto')
 
@@ -149,7 +150,7 @@ import importlib.abc, json, sys
 from pathlib import Path
 root, data = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-blocked = {'numpy', 'polars', 'propositions', 'rule_search'}
+blocked = {'numpy', 'polars', 'pythlib', 'propositions', 'rule_search'}
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
         if fullname.split('.')[0] in blocked:
@@ -211,7 +212,7 @@ import importlib.abc, sys
 from pathlib import Path
 root, data, out = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-blocked = {'numpy', 'polars', 'propositions', 'rule_search'}
+blocked = {'numpy', 'polars', 'pythlib', 'propositions', 'rule_search'}
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
         if fullname.split('.')[0] in blocked:

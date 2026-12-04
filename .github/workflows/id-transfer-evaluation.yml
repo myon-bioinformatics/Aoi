@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "scripts/evaluate_id_transfer.py"
+      - "scripts/ci_checks.py"
+      - "ci/apt-lapack.txt"
       - "queryulib/suggest.py"
       - "tests/fixtures/id_suggest_questions.jsonl"
       - "tests/test_id_transfer.py"
@@ -14,6 +16,8 @@ on:
     branches: [main]
     paths:
       - "scripts/evaluate_id_transfer.py"
+      - "scripts/ci_checks.py"
+      - "ci/apt-lapack.txt"
       - "queryulib/suggest.py"
       - "tests/fixtures/id_suggest_questions.jsonl"
       - "tests/test_id_transfer.py"
@@ -60,100 +64,22 @@ jobs:
           activate-environment: true
           enable-cache: true
           save-cache: false
+      - name: Checkout canonical CaChereCyCle nano_apt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/CaChereCyCle
+          ref: main
+          path: .nano-apt
+          sparse-checkout: /ci/nano_apt.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       # Same system LAPACK libraries as the existing QueRyu SVD lane; no pip dependencies.
-      - name: Ensure LAPACK is present
-        env:
-          NEEDRESTART_SUSPEND: "1"
-        run: |
-          set -euo pipefail
-          install() { sudo --preserve-env=NEEDRESTART_SUSPEND apt-get install -y -q liblapack3 libblas3; }
-          install || { sudo apt-get update -q && install; }
+      - name: Ensure LAPACK is present via CCCC nano_apt
+        run: sudo python3 -S .nano-apt/ci/nano_apt.py --list ci/apt-lapack.txt --install --strict
       - name: Compare pinned Aoi / ONTO with the existing QueRyu SVD
         env:
           AOI_ID_TRANSFER_RESULTS: ${{ github.workspace }}/.test-deps/aoi-retention/cycles/c001-chunichi/outputs
-        run: |
-          set -euo pipefail
-          python -S scripts/evaluate_id_transfer.py --require-pins --assert-gate \
-            --results "$AOI_ID_TRANSFER_RESULTS" --output reports/id-transfer.json \
-            --transport-inputs reports/transport-inputs
-          python -S -m unittest discover -s tests -p 'test_id_transfer.py' -v
-          python - <<'PY'
-          import json, os
-          from pathlib import Path
-          result = json.loads(Path("reports/id-transfer.json").read_text())
-          print("REPORT_METRICS_START")
-          for name, row in (("SVD float", result["legacy_svd"]["float"]),
-                            ("SVD binary", result["legacy_svd"]["binary"]),
-                            ("ONTO keep=48", result["onto"]["keep=48,sizes=2,3"]),
-                            (result["gate"]["candidate"], result["onto"][result["gate"]["candidate"]])):
-              print(json.dumps({"mode": name, **{
-                  k: row.get(k) for k in ("top1", "top5", "build_seconds", "query_median_ms",
-                                         "index_utf8_json_bytes", "complete_payload_estimate",
-                                         "unknown_nonempty", "unknown_total", "empty_probe",
-                                         "unmatched_probe", "rare_ascii_probe")
-              }}, ensure_ascii=False))
-          print("gate", result["gate"])
-          cross = result["cross_domain_negative"]
-          ablation = result["missing_target_ablation"]
-          print("negative_probes", json.dumps({
-              "cross_domain_docs": cross["docs"],
-              "cross_domain_questions": cross["questions"],
-              "cross_domain_nonempty": cross["nonempty"],
-              "cross_domain_highest_score_max": cross["highest_score_max"],
-              "cross_domain_highest_score_median": cross["highest_score_median"],
-              "cross_domain_build_seconds": cross["build_seconds"],
-              "cross_domain_query_median_ms": cross["query_median_ms"],
-              "cross_domain_index_utf8_json_bytes": cross["index_utf8_json_bytes"],
-              "removed_target_nonempty": ablation["nonempty"],
-              "removed_target_total": ablation["total"]
-          }, ensure_ascii=False))
-          c003 = result["c003_probe"]
-          print("C003_FROZEN_QUESTIONS_START")
-          for name, metrics in c003["modes"].items():
-              print(json.dumps({
-                  "mode": name, "positives": metrics["positives"], "negatives": metrics["negatives"],
-                  "top1": metrics["top1"], "top5": metrics["top5"],
-                  "negative_nonempty": metrics["negative_nonempty"],
-                  "build_seconds": metrics["build_seconds"],
-                  "query_seconds_total": metrics["query_seconds_total"],
-                  "index_utf8_json_bytes": metrics.get("index_utf8_json_bytes"),
-                  "cutoff_diagnostics": metrics["cutoff_diagnostics_not_calibration"],
-              }, ensure_ascii=False))
-          print("C003_FROZEN_MISSES")
-          for name, mode in c003["modes"].items():
-              print(json.dumps({"mode": name, "missed_top5_ids": mode["missed_top5_ids"],
-                                "full_ranks": mode["positive_target_full_ranks"]}, ensure_ascii=False))
-          print("C003_LEXICAL_FEATURE_DIAGNOSES")
-          for row in c003["modes"]["onto_lexical"]["feature_diagnostics_not_a_tuning_signal"]:
-              if row["reason"] != "top5_hit":
-                  print(json.dumps({"id": row["expected"], "reason": row["reason"],
-                                    "full_rank": row["full_rank"],
-                                    "shared_gram_count": row["shared_gram_count"]},
-                                   ensure_ascii=False))
-          print("C003_FROZEN_QUESTIONS_END")
-          print("REPORT_METRICS_END")
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
-              out.write("## Pinned ONTO retrieval evaluation\n\n")
-              out.write("| Mode | Top-1/14 | Top-5/14 | Build (s) | Query median (ms) | Total bytes |\n")
-              out.write("| --- | ---: | ---: | ---: | ---: | ---: |\n")
-              for label, row in (("SVD float", result["legacy_svd"]["float"]),
-                                 ("SVD binary", result["legacy_svd"]["binary"]),
-                                 ("ONTO keep=48", result["onto"]["keep=48,sizes=2,3"]),
-                                 (result["gate"]["candidate"], result["onto"][result["gate"]["candidate"]])):
-                  size = row.get("index_utf8_json_bytes", row.get("complete_payload_estimate", {}).get("raw_arrays_plus_metadata_bytes"))
-                  out.write(f'| {label} | {row["top1"]} | {row["top5"]} | {row["build_seconds"]} | {row["query_median_ms"]} | {size} |\n')
-              out.write("\nSVD bytes: raw arrays + UTF-8 metadata estimate; ONTO bytes: compact UTF-8 JSON. Not identical formats.\n")
-              out.write(f'\nGate: {result["gate"]["pass"]}; existing SVD retained.\n')
-              out.write(f'\nCross-domain c003 O-only corpus: {cross["docs"]} docs; {cross["nonempty"]}/{cross["questions"]} raw lexical queries returned candidates.\n')
-              out.write(f'\nMissing-target c001 ablation: {ablation["nonempty"]}/{ablation["total"]} queries returned candidates after target removal.\n')
-              out.write('\nNeither probe is an independent labeled question holdout; no lexical threshold is learned.\n')
-              out.write("\n#### Frozen c003 source-derived questions (18 positive / 9 out-of-scope)\n")
-              out.write("\n| Mode | Top-1 | Top-5 | Negatives with candidates |\n")
-              out.write("| --- | ---: | ---: | ---: |\n")
-              for name, row in c003["modes"].items():
-                  out.write(f'| {name} | {row["top1"]}/18 | {row["top5"]}/18 | {row["negative_nonempty"]}/9 |\n')
-              out.write("\nThese questions were authored from visible statements, not blind human judgments. No score threshold was adopted.\n")
-          PY
+        run: python -S scripts/ci_checks.py id-transfer-eval
       - name: Preserve comparison evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

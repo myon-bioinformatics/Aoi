@@ -90,16 +90,14 @@ class BenchmarkValidationTests(unittest.TestCase):
 
 # ==== 🧾 CI receipts（旧 test_ci_blueprobe_sources.py）: select the pinned layout without relaxing byte identity
 
-def receipt_script():
-    job = fleet.workflow_job(ROOT, "test")
-    start = job.index('          check_source() {')
-    end = job.index('          test -d .test-deps/aoi/cycles', start)
-    return '\n'.join(line[10:] for line in job[start:end].splitlines())
-
 
 @pytest.mark.parametrize('layout', ['probelib/', '', 'npb/'])
 @pytest.mark.parametrize('damage', ['none', 'missing', 'changed'])
-def test_source_receipts(tmp_path, layout, damage):
+def test_source_receipts(tmp_path, layout, damage, monkeypatch):
+    import sys
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    import ci_checks
+
     repo = tmp_path / 'repo'
     repo.mkdir()
     subprocess.run(['git', 'init', '-q', str(repo)], check=True)
@@ -117,17 +115,16 @@ def test_source_receipts(tmp_path, layout, damage):
     elif damage == 'changed':
         target.write_text('# not the pinned blob\n')
     summary = tmp_path / 'summary'
-    shell = '''set -euo pipefail
-provenance_fail() { echo "$1" >&2; exit 1; }
-''' + receipt_script() + '''
-check_source "$1" blueprobe.py
-check_npb_source "$1" npb_calendar.py
-check_npb_source "$1" npb_team_annual.py
-'''
-    result = subprocess.run(['bash', '-c', shell, 'receipt', str(repo)],
-                            env={**os.environ, 'GITHUB_STEP_SUMMARY': str(summary)}, capture_output=True, text=True)
-    assert (result.returncode == 0) == (damage == 'none' and layout == 'probelib/'), result.stderr
-    if damage == 'none' and layout == 'probelib/':
+    monkeypatch.setenv('GITHUB_STEP_SUMMARY', str(summary))
+    try:
+        ci_checks.check_source(repo, 'blueprobe.py', strict=True)
+        ci_checks.check_npb_source(repo, 'npb_calendar.py', strict=True)
+        ci_checks.check_npb_source(repo, 'npb_team_annual.py', strict=True)
+        ok = True
+    except SystemExit:
+        ok = False
+    assert ok == (damage == 'none' and layout == 'probelib/')
+    if ok:
         for name in files:
             path = repo / name
             assert f'{path}: {hashlib.sha256(path.read_bytes()).hexdigest()}' in summary.read_text()
@@ -165,8 +162,14 @@ def test_parity_has_only_the_automatic_ci_entry():
 def test_shared_failure_handoff_declarations():
     # Repository-specific expectations using the existing shared job reader.
     job = fleet.workflow_job(ROOT, "failure-identity")
-    assert "    needs: [changes, resolve-vendor, test, python-result-parity]" in job
+    assert "    needs: [changes, resolve-vendor, test, actionlint, python-result-parity]" in job
     assert "    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}" in job
     assert "      producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
     assert "      contents: read" in job
     assert "      actions: read" in job
+    lint = fleet.workflow_job(ROOT, "actionlint")
+    assert "enforce-rfp: true" in lint
+    test_job = fleet.workflow_job(ROOT, "test")
+    assert "sudo apt-get" not in test_job
+    assert ".nano-apt/ci/nano_apt.py --list ci/apt-lapack.txt --install --strict" in test_job
+    assert (ROOT / "ci/apt-lapack.txt").is_file()

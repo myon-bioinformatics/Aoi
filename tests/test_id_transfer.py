@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from scripts import ci_checks
 from scripts import evaluate_id_transfer as evidence
 from _cli import run_cli
 
@@ -80,13 +81,29 @@ class ReportContract(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/id-transfer-evaluation.yml").read_text(encoding="utf-8")
         self.assertIn("ref: c58e4ef9e6222933cae082c80f906fcb67d81bab", workflow)
         self.assertIn("talkcompress.py session", workflow)
-        self.assertIn("--transport-inputs reports/transport-inputs", workflow)
+        self.assertIn("run: python -S scripts/ci_checks.py id-transfer-eval", workflow)
+        self.assertEqual(workflow.count('- "scripts/ci_checks.py"'), 2)
+        self.assertEqual(workflow.count('- "ci/apt-lapack.txt"'), 2)
         self.assertIn("--json-lexicon --tokenizer none", workflow)
         self.assertIn("name: id-transfer-evidence", workflow)
         self.assertIn("name: id-transfer-transport", workflow)
         for i in range(1, 4):
             self.assertIn(f"--input reports/transport-inputs/batch-{i}.json", workflow)
         self.assertNotIn("workflow_dispatch:", workflow)
+
+    def test_delegated_evaluation_passes_pins_gate_and_transport_to_cli(self):
+        results = "/pinned/aoi/results"
+        stop = subprocess.CalledProcessError(1, "evaluate_id_transfer")
+        with patch.dict(os.environ, {"AOI_ID_TRANSFER_RESULTS": results}), \
+                patch.object(ci_checks.subprocess, "run", side_effect=stop) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                ci_checks.cmd_id_transfer_eval(ROOT)
+        run.assert_called_once_with([
+            sys.executable, "-S", str(ROOT / "scripts/evaluate_id_transfer.py"),
+            "--require-pins", "--assert-gate", "--results", results,
+            "--output", "reports/id-transfer.json",
+            "--transport-inputs", "reports/transport-inputs",
+        ], cwd=ROOT, check=True)
 
 
 @unittest.skipUnless((ONTO / "knowledgegraph.py").is_file() and

@@ -3599,7 +3599,7 @@ linkcheck = SimpleNamespace(links_in=links_in, classify=_link_classify, resolve=
 def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     """Run a declared Python entry before and after a layout or deletion mutation."""
     allowed = {"files", "entry", "args", "stdin", "cwd", "timeout", "python_renames",
-               "delete_files", "python_deletions", "python_rename_scopes"}
+               "delete_files", "python_deletions", "python_rename_scopes", "compare_stderr"}
     if not isinstance(manifest, dict) or set(manifest) - allowed:
         raise ValueError("unknown relocation manifest keys")
     files, entry = manifest.get("files"), manifest.get("entry")
@@ -3622,6 +3622,9 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
         raise ValueError("invalid stdin or cwd")
     if type(timeout) is not int or not 1 <= timeout <= 600:
         raise ValueError("timeout must be an integer from 1 to 600")
+    compare_stderr = manifest.get("compare_stderr", False)
+    if type(compare_stderr) is not bool:
+        raise ValueError("compare_stderr must be boolean")
     observations = []
 
     def observe(workspace, placements):
@@ -3643,14 +3646,20 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
                                      "returncode": getattr(exc, "returncode", None)})
                 raise
             observations.append({"returncode": result.returncode,
+                                 "stdout_sha256": hashlib.sha256(result.stdout).hexdigest(),
                                  "stderr_sha256": hashlib.sha256(result.stderr).hexdigest()})
+            if compare_stderr:
+                # Frame the two streams to distinguish e.g. (ab, c) from (a, bc).
+                # xprobe remains the sole owner of the observation comparison.
+                return len(result.stdout).to_bytes(8, "big") + result.stdout + result.stderr
             return result.stdout
 
     options = {key: manifest[key] for key in ("python_renames", "delete_files", "python_deletions",
                                             "python_rename_scopes")
                if key in manifest}
     report = probe(root, files, observe=observe, **options)
-    return {**report, "observations": observations}
+    return {**report, "observation_contract": "stdout+stderr" if compare_stderr else "stdout",
+            "observations": observations}
 
 
 def relocation_main(argv=None):

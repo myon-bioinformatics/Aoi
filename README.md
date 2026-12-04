@@ -382,8 +382,14 @@ Use explicitly reviewed, SHA-pinned provider sources containing
 `build_env`; older provider copies fail rather than silently falling back.
 The observer uses -E -s -S, a fresh private HOME/TMP, a minimal environment,
 a bounded checked byte capture, explicit cwd (empty/workspace/entry),
-and identical stdin/arguments. Exact stdout bytes are the comparison
-contract; timing and absolute paths must not be part of that output.
+and identical stdin/arguments. Exact stdout bytes are the default comparison
+contract. Set `compare_stderr = true` at the top level of the TOML manifest
+when stderr is also a deterministic part of the declared contract. The
+observer frames stdout and stderr separately (an eight-byte big-endian stdout
+length, followed by stdout and stderr) before delegating comparison to xprobe.
+The report states `observation_contract` and includes separate stream digests;
+raw output is never included. Timing and absolute paths must not be part of
+compared output. A stdout-only pass does not certify unchanged diagnostics.
 Exit 0 means pass; exit 1 means non-pass (including baseline failure); exit 2
 means invalid or unavailable setup. The report keeps digests and exit codes,
 not raw process output. The runner is for trusted code, not a security sandbox.

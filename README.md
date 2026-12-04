@@ -495,3 +495,20 @@ lookup in the selected scope can fail while same-spelled variables elsewhere
 remain untouched. The existing real-provider CI lane tests Python 3.12/3.15,
 positive and negative cases, invalid scopes, and source immutability.
 A result covers only the declared manifest and observer.
+
+### Verified single-output checkpoint replay
+
+`nagoyalib.checkpoint.restore_checkpoint` restores an explicitly declared local
+step's single direct output into a caller-owned private replay workspace using
+CCCC's `BinaryCache.restore_verified`. Supply the successful baseline receipt
+and independent expected cache key, digest and size from that baseline. It
+refuses missing or altered bytes, pre-existing output paths and failed receipts.
+Use the existing `run(..., start=...)` for the subsequent steps, and pass its
+actual receipts and the restoration receipt/ID to
+`pipeline_execution_conformance` with the pinned ONTO `Graph` and
+`execution_conformance` providers. Diagram and execution reports use the same
+`pipeline_step_ids`. A successful suffix with missing/unverified prerequisites
+is not a complete pass. The caller verifies identical inputs, run identity and
+that the output captures all required state; this is not an automatic production
+resume, a sandbox, or evidence about unobserved side effects. The existing RFP
+CI runs the actual cold/warm/fault regression with the pinned sources.

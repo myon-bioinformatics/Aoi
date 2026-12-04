@@ -8,8 +8,9 @@ renderer dependency. Receipts must be from the same caller-verified run/plan.
 from hashlib import sha256
 
 
-def pipeline_diagram_data(plan, *, records=None):
-    """Use the exact show(..., json_output=True) declaration and step receipts."""
+def pipeline_step_ids(plan):
+    """Stable step IDs within one caller-verified pipeline."""
+
     if plan.get("schema") != "nagoyaction-pipeline/1":
         raise ValueError("expected nagoyaction-pipeline/1")
     steps = plan["steps"]
@@ -18,9 +19,15 @@ def pipeline_diagram_data(plan, *, records=None):
     names = [s["name"] for s in steps]
     if any(not isinstance(n, str) or not n.strip() for n in names) or len(set(names)) != len(names):
         raise ValueError("step names must be unique")
+    return {name: "step-" + sha256(name.encode("utf-8")).hexdigest() for name in names}
+
+
+def pipeline_diagram_data(plan, *, records=None):
+    """Use the exact show(..., json_output=True) declaration and step receipts."""
+    identities = pipeline_step_ids(plan)
+    steps = plan["steps"]
+    names = list(identities)
     by_name = {}
-    # Stable within one pipeline across insertions and changes to declaration order.
-    identities = {name: "step-" + sha256(name.encode("utf-8")).hexdigest() for name in names}
     positions = {name: i for i, name in enumerate(names)}
     last, failed = -1, False
     if records is not None:

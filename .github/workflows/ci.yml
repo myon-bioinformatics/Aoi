@@ -43,13 +43,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/xprobe
-          ref: a086db9ac4b5a0a57db66c0b6fbf190caa007308
+          ref: c6f3e11f5020e9da34e39e222b8c24c80eca7d55
           path: .test-deps/xprobe
           persist-credentials: false
           sparse-checkout: |
             /xprobe.py
             /vendor/
             /tests/js/
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: 4374127692f37a7d89275fe7b30c6ddd5445dd68
+          path: .test-deps/onto
+          persist-credentials: false
+          sparse-checkout: /ontolib/typed_graph.py
           sparse-checkout-cone-mode: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -66,6 +74,7 @@ jobs:
       - name: Verify real RFP workflow contract
         env:
           RFP_XPROBE_SOURCE: ${{ github.workspace }}/.test-deps/xprobe/xprobe.py
+          RFP_ONTO_SOURCE: ${{ github.workspace }}/.test-deps/onto/ontolib/typed_graph.py
           NODE_PATH: ${{ github.workspace }}/.test-deps/xprobe/tests/js/node_modules
         run: python -S -m unittest discover -s tests -p test_rfp_workflow.py -v
       - name: Verify bounded parallel execution and runtime boundary

@@ -12,7 +12,7 @@ import aoi_paths
 from nagoyalib import inbox
 from nagoyalib.inbox import ask_question
 from queryulib import ask, suggest
-from queryulib.ask import Query, answer_results, main, parse, suggestion_for
+from queryulib.ask import Query, answer_results, main, parse_input, suggestion_for
 
 RESULTS = aoi_paths.default_cycle_outputs(aoi_paths.resolve_aoi_root(anchor=Path(__file__)))  # Aoi の既定のサイクルの結果
 
@@ -100,7 +100,8 @@ def test_missing_sets_is_unreadable_and_has_no_candidates(tmp_path, capsys):
     assert res["answer"] == "判定不能"
     assert res["error"] == "結果が読めない: sets.jsonl"
     assert "結果にない" not in res["error"]
-    hinted = suggestion_for("E25 の判例は？", results, [], res, threshold=0.0)
+    hinted = suggestion_for("E25 の判例は？", results, [], res, threshold=0.0,
+                            query=parse_input("E25 の判例は？").query)
     assert hinted["line"] == "" and hinted["candidates"] == []
     assert main(["E25 の判例は？", "--results", str(results), "--json"]) == 1
     payload = json.loads(capsys.readouterr().out)
@@ -140,7 +141,9 @@ def test_threshold_comes_from_cycle_config_and_missing_means_unconfirmed(tmp_pat
     results = tmp_path / "out"
     _write(results, [_prop(i, t) for i, t in ASK_DOCS])
     (results / "sets.jsonl").write_text("", encoding="utf-8")
-    hinted = suggestion_for("雨の日だけ教えて", results, ["未対応の語・条件: 雨日だけ教えて"], {"answer": "判定不能", "error": "x", "rows": []}, None)
+    parsed = parse_input("雨の日だけ教えて")
+    hinted = suggestion_for(parsed.raw_text, results, parsed.unread,
+                            {"answer": "判定不能", "error": "x", "rows": []}, None, query=parsed.query)
     assert hinted["status"] == "判定不能"
     assert hinted["selected"] is None
     assert hinted["line"].endswith("（候補。答えではない）")
@@ -227,10 +230,10 @@ def test_suggest_does_not_call_ask(monkeypatch):
         raise AssertionError("ask の答えの経路を呼んだ")
 
     # 読み取りは、候補モジュールを import しても ID を補完しない
-    q, _unread = ask.parse("得失点差がプラスのチームはAクラスになる、という命題の判例は？")
+    q = parse_input("得失点差がプラスのチームはAクラスになる、という命題の判例は？").query
     assert q.target is None
     monkeypatch.setattr(ask, "answer", fail)
-    monkeypatch.setattr(ask, "parse", fail)
+    monkeypatch.setattr(ask, "parse_input", fail)
     monkeypatch.setattr(ask, "main", fail)
     got = suggest.suggest("得失点差がプラスなら上位か", SUGGEST_DOCS, threshold=0.0, dim=4, k=5)
     assert got["selected"] is None and got["candidates"]
@@ -407,8 +410,8 @@ def test_unknown_conditions_cannot_disappear_into_answerable_query(results, caps
 ])
 def test_existing_queries_keep_the_same_parse(results, text, expected, blocked):
     if not text.startswith("{"):
-        query, unread = parse(text)
-        assert query == expected and bool(unread) is blocked
+        parsed = parse_input(text)
+        assert parsed.query == expected and (parsed.status == "undetermined") is blocked
     got, _ = ask_question(text, results)
     assert got["query"] == asdict(expected)
     if blocked:
@@ -434,7 +437,18 @@ def test_raw_spans_refer_to_original_unicode_not_normalized_offsets(text, fragme
     assert fragment in [span.raw_text for span in parsed.unread_spans]
     for span in parsed.unread_spans:
         assert text[span.start:span.end] == span.raw_text
-    assert parse(text) == (parsed.query, parsed.unread)
+    assert parsed.metadata()["parse_status"] == parsed.status
+
+
+def test_suggestions_require_already_parsed_query(tmp_path, monkeypatch):
+    parsed = parse_input("E25 の判例は？")
+    def fail(*args, **kwargs):
+        raise AssertionError("must not parse a second time")
+    monkeypatch.setattr(ask, "parse_input", fail)
+    with pytest.raises(TypeError, match="query"):
+        suggestion_for(parsed.raw_text, tmp_path, parsed.unread, {}, None)
+    assert suggestion_for(parsed.raw_text, tmp_path, parsed.unread, {}, None,
+                          query=parsed.query)["candidates"] == []
 
 
 def test_disconnected_unread_spans_do_not_include_consumed_id_or_vocabulary():

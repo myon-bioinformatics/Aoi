@@ -177,28 +177,49 @@ class SharedFailureHandoffTests(unittest.TestCase):
         self.assertIn("actions: read", job)
         self.assertNotIn(": write", job)
 
-def test_ci_ref_resolution_rejects_ambiguous_wrong_and_failed_results(monkeypatch, tmp_path):
+def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch, tmp_path):
     from argparse import Namespace
-    from types import SimpleNamespace
+    from runpy import run_path
     helper = load_vendored("pythdragoras_ci_helper_test", "scripts/ci_checks.py")
-    cli = helper._load_cli_args()
-    monkeypatch.setattr(helper, "_verify_repo_identity", lambda *_: None)
+    ghi = run_path(str(ROOT / "vendor/gh_identity.py"))
+    calls = []
+    sha = "a" * 40
+    def identity(repo, *, expected_id, expected_branch):
+        calls.append((repo, expected_id, expected_branch))
+        return {"head": sha}
+    ghi["repo_identity"] = identity
+    monkeypatch.setattr(helper, "run_path", lambda path: ghi)
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
-    ref, sha = "refs/heads/main", "a" * 40
-    args = Namespace(repo="myon-bioinformatics/Aoi", repo_id=1402862784, ref=ref,
-                     heading="Aoi", ref_env="", env_var="", output_name="sha")
-    for remote in (f"{sha}\trefs/heads/other\n", f"{sha}\t{ref}\n{sha}\t{ref}\n", ""):
-        monkeypatch.setattr(cli, "run_command", lambda *a, **k: SimpleNamespace(returncode=0, stdout=remote, stderr=""))
+    args = Namespace(repo="myon-bioinformatics/Aoi", repo_id=1402862784,
+                     ref="refs/heads/main", heading="Aoi", ref_env="",
+                     env_var="", output_name="sha")
+    def reject(*args, **kwargs):
+        raise ghi["Error"]("repository_identity_mismatch")
+    for bad in ("refs/tags/example", "../other", "-option"):
+        args.ref = bad
         with pytest.raises(SystemExit):
             helper._cmd_resolve_repo(args)
         assert not output.exists()
-    monkeypatch.setattr(cli, "run_command", lambda *a, **k: SimpleNamespace(returncode=None, stdout="", stderr=""))
-    assert helper._cmd_resolve_repo(args) != 0
+    args.ref = "refs/heads/main"
+    ghi["repo_identity"] = reject
+    with pytest.raises(SystemExit):
+        helper._cmd_resolve_repo(args)
     assert not output.exists()
-    monkeypatch.setattr(cli, "run_command", lambda *a, **k: SimpleNamespace(returncode=0, stdout=f"{sha}\t{ref}\n", stderr=""))
+    ghi["repo_identity"] = identity
+    args.ref = "topic"
+    ghi["branch_ref"] = lambda repo, branch: {"exists": False, "sha": None}
+    with pytest.raises(SystemExit):
+        helper._cmd_resolve_repo(args)
+    args.ref = "B" * 40
+    ghi["resolve_ref"] = lambda repo, ref: {"sha": sha}
+    with pytest.raises(SystemExit, match="differs"):
+        helper._cmd_resolve_repo(args)
+    assert not output.exists()
+    args.ref = "refs/heads/main"
     assert helper._cmd_resolve_repo(args) == 0
+    assert calls[-1] == ("myon-bioinformatics/Aoi", 1402862784, "main")
     assert output.read_text(encoding="utf-8") == f"sha={sha}\n"
 
 

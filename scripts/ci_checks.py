@@ -14,7 +14,6 @@ import re
 import shutil
 import sys
 from runpy import run_path
-import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -40,67 +39,36 @@ def _git_env() -> dict[str, str]:
     return env
 
 
-def _verify_repo_identity(repo: str, expected_id: int) -> None:
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "User-Agent": "pythdragoras-ci",
-        "X-GitHub-Api-Version": "2022-11-28",
-    }
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    req = urllib.request.Request(f"https://api.github.com/repos/{repo}", headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        meta = json.loads(resp.read().decode("utf-8"))
-    if type(meta.get("id")) is not int or meta["id"] != expected_id:
-        raise SystemExit(f"{repo} repository id mismatch")
-    if meta.get("full_name") != repo:
-        raise SystemExit(f"{repo} repository name mismatch")
-
-
 def _cmd_resolve_repo(args: argparse.Namespace) -> int:
-    cli_args = _load_cli_args()
-    _verify_repo_identity(args.repo, args.repo_id)
-
-    requested = (os.environ.get(args.ref_env, "") if args.ref_env else "") or args.ref
-    if any(ch in requested for ch in (" ", "\t", "\n")) or requested.startswith("-"):
-        raise SystemExit(f"{args.repo} ref must be a branch name, refs/..., or a 40-hex commit")
-    if not requested:
-        ref = "refs/heads/main"
-    elif requested.startswith("refs/"):
-        ref = requested
-    elif SHA_CI_RE.fullmatch(requested):
-        ref = ""
-    else:
-        ref = f"refs/heads/{requested}"
-
-    url = f"https://github.com/{args.repo}"
-    if ref:
-        res = cli_args.run_command(
-            cli_args.Command(["git", "ls-remote", "--", url, ref]),
-            cwd=ROOT,
-            env=_git_env(),
-            capture=True,
-            timeout=60,
-        )
-        if res.returncode != 0:
-            if res.stderr:
-                sys.stderr.write(res.stderr)
-            return int(res.returncode or 1)
-        lines = (res.stdout or "").splitlines()
-        if len(lines) != 1:
-            raise SystemExit(f"Could not resolve a single ref for {args.repo} {ref}")
-        parts = lines[0].split("\t")
-        if len(parts) != 2 or parts[1] != ref:
-            raise SystemExit(f"Resolved ref does not match {ref}")
-        sha = parts[0]
-        label = ref
-    else:
-        sha = requested.lower()
-        label = "commit"
-
-    if not SHA_RE.fullmatch(sha):
-        raise SystemExit(f"Could not resolve {url} {label}")
+    ghi = run_path(str(ROOT / "vendor/gh_identity.py"))
+    requested = (os.environ.get(args.ref_env, "") if args.ref_env else "") or args.ref or "refs/heads/main"
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]*", requested) or ".." in requested:
+        raise SystemExit("expected a branch or full commit SHA")
+    try:
+        identity = ghi["repo_identity"](args.repo, expected_id=args.repo_id, expected_branch="main")
+        if SHA_CI_RE.fullmatch(requested):
+            sha = ghi["resolve_ref"](args.repo, requested.lower())["sha"]
+            if sha != requested.lower():
+                raise SystemExit("resolved commit SHA differs from requested SHA")
+            label = "commit"
+        else:
+            if requested.startswith("refs/") and not requested.startswith("refs/heads/"):
+                raise SystemExit("only branch refs and full commit SHAs are accepted")
+            branch = requested.removeprefix("refs/heads/")
+            if not branch or any(part in ("", ".", "..") for part in branch.split("/")):
+                raise SystemExit("invalid branch")
+            label = "refs/heads/" + branch
+            if branch == "main":
+                sha = identity["head"]
+            else:
+                resolved = ghi["branch_ref"](args.repo, branch)
+                if resolved["exists"] is not True:
+                    raise SystemExit(f"branch not found: {label}")
+                sha = resolved["sha"]
+    except (ghi["Error"], ValueError) as exc:
+        raise SystemExit(f"repository/ref verification failed: {exc}") from exc
+    if not isinstance(sha, str) or not SHA_RE.fullmatch(sha):
+        raise SystemExit(f"invalid resolved SHA for {args.repo} {label}")
 
     if args.env_var:
         env_path = os.environ.get("GITHUB_ENV")
@@ -249,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Declarative CI helpers for PythDRagoras")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_resolve = sub.add_parser("resolve-repo", help="Verify repo ID and resolve ref via git ls-remote")
+    p_resolve = sub.add_parser("resolve-repo", help="Verify repository identity and resolve branch or exact commit through gh_identity")
     p_resolve.add_argument("--repo", required=True)
     p_resolve.add_argument("--repo-id", required=True, type=int)
     p_resolve.add_argument("--ref", default="refs/heads/main")

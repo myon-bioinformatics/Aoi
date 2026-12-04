@@ -1,21 +1,13 @@
 import sys
 from pathlib import Path
-import importlib.util
 from copy import deepcopy; from functools import partial
 import pytest
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from sakalib import load_cli_args
 
 
-_cli_args = load_vendored("sakanalytics_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 run_cli = _cli_args.run_cli
 from sakalib.annual_audit import audit as generic_audit
 # NPB の前提はテスト用にここで渡す（本番は Aoi の aoi_npb.py の ANNUAL_AUDIT_RULES）

@@ -846,7 +846,7 @@
       "import_sites": 1
     },
     "pytest": {
-      "attribute_uses": 1465,
+      "attribute_uses": 1466,
       "attributes": {
         "ExitCode.OK": 3,
         "ExitCode.TESTS_FAILED": 3,
@@ -862,7 +862,7 @@
         "mark.skipif": 9,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 570,
+        "raises": 571,
         "skip": 13,
         "warns": 3,
         "xfail": 1
@@ -969,7 +969,7 @@
           "import_sites": 11
         },
         "sakanalytics": {
-          "attribute_uses": 441,
+          "attribute_uses": 442,
           "attributes": {
             "UsageError": 2,
             "approx": 252,
@@ -978,7 +978,7 @@
             "mark.parametrize": 64,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 109,
+            "raises": 110,
             "skip": 1,
             "warns": 1
           },
@@ -2922,7 +2922,8 @@
     {
       "attributes": {
         "mark.parametrize": 4,
-        "mark.skipif": 1
+        "mark.skipif": 1,
+        "raises": 1
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_fleet.py",

@@ -4,7 +4,6 @@
 """
 from __future__ import annotations
 
-import importlib.util
 import io, json, math, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
@@ -13,17 +12,10 @@ sys.path.insert(0, str(ROOT))  # sakanalytics.py はリポジトリ根（python 
 import sakanalytics as scale  # noqa: E402
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from sakalib import load_cli_args
 
 
-_cli_args = load_vendored("sakanalytics_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 run_cli = _cli_args.run_cli  # noqa: E402
 
 

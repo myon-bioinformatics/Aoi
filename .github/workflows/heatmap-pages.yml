@@ -37,9 +37,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/BrowserTestKit
-          ref: 5252ae7752f44f5d6f8dda42db290a6d269d4594
+          ref: e787027a0a8e5dc952ec99184b1ee0b1ed923653
           path: .test-deps/browser-test-kit
-          sparse-checkout: tools/btk.py
+          sparse-checkout: /btk.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Verify graph SVG and Markdown fence in Chrome

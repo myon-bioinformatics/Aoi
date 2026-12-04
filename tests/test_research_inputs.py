@@ -300,6 +300,7 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         self.root = Path(directory.name)
         self.history = {}
         self.old_generator = b'original generator\n'
+        self.old_predicate = b'original predicates\n'
         self.freeze(saved.EXPERIMENT_REF, self.generator, self.old_generator)
         holdout = dict(source_reference=saved.HOLDOUT_REF, source_sha256={},
                        inputs_sha256={}, artifacts_sha256={})
@@ -311,6 +312,9 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
             self.freeze(saved.EXPERIMENT_REF, old, original)
             hashes = dict(analysis_sha256=_sha(original),
                           generator_sha256=_sha(self.old_generator))
+            if artifact == 'seed-evaluation.json':
+                self.freeze(saved.EXPERIMENT_REF, saved.PREDICATE, self.old_predicate)
+                hashes['predicate_code_sha256'] = _sha(self.old_predicate)
             report = dict(inputs=hashes) if field.startswith('inputs.') else hashes
             self.freeze(saved.EXPERIMENT_REF, f'{saved.OUT}/{folder}/{artifact}',
                         json.dumps(report).encode())
@@ -351,11 +355,11 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
                        json.dumps(sidecar).encode())
 
     def test_original_and_relocated_sources_verify_without_rewriting_evidence(self):
-        self.assertEqual(self.audit()['verified_sources'], 4)
+        self.assertEqual(self.audit()['verified_sources'], 5)
         self.move_sources()
         before = {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()}
         self.assertEqual(self.audit()['frozen_experiments'], 2)
-        self.assertEqual(self.audit()['verified_sources'], 4)
+        self.assertEqual(self.audit()['verified_sources'], 5)
         self.assertEqual(before, {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()})
 
     def test_holdout_pythlib_relocation_preserves_frozen_history(self):
@@ -377,7 +381,7 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
                             inputs_regenerated=False, reason='reviewed package import')])
         self.write(f'{saved.OUT}/littlebit-holdout/holdout.provenance.json',
                    json.dumps(manifest).encode())
-        self.assertEqual(self.audit()['verified_sources'], 5)
+        self.assertEqual(self.audit()['verified_sources'], 6)
         self.assertEqual((self.root / artifact).read_bytes(), b'frozen result')
         self.write(new, b'changed without review')
         with self.assertRaisesRegex(ValueError, 'invalid divergence'):
@@ -429,6 +433,36 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         sidecar['source_divergence'] = []
         self.write(path, json.dumps(sidecar).encode())
         with self.assertRaisesRegex(ValueError, 'missing or duplicate divergence'):
+            self.audit()
+
+    def _move_predicate(self, *, explained):
+        self.move_sources()
+        new = 'pythdragoras/pythlib/propositions.py'
+        current = self.old_predicate + b'# reviewed extraction\n'
+        self.write(new, current)
+        (self.root / saved.PREDICATE).unlink()
+        path = f'{saved.OUT}/proposition-evaluation/source-divergence.json'
+        sidecar = json.loads((self.root / path).read_bytes())
+        sidecar['source_relocations'][saved.PREDICATE] = new
+        if explained:
+            sidecar['source_divergence'].append(dict(
+                path=new, field='predicate_code_sha256', evidence_sha256=_sha(self.old_predicate),
+                current_sha256=_sha(current), artifacts_regenerated=False,
+                inputs_regenerated=False, reason='Reviewed predicate extraction'))
+        self.write(path, json.dumps(sidecar).encode())
+
+    def test_predicate_drift_verifies_with_its_own_row(self):
+        self._move_predicate(explained=True)
+        self.assertEqual(self.audit()['verified_sources'], 5)
+
+    def test_unexplained_predicate_drift_rejected(self):
+        self._move_predicate(explained=False)
+        with self.assertRaisesRegex(ValueError, 'missing or duplicate divergence'):
+            self.audit()
+
+    def test_predicate_history_mismatch_rejected(self):
+        self.history[saved.EXPERIMENT_REF, saved.PREDICATE] = b'wrong history'
+        with self.assertRaisesRegex(ValueError, 'recorded hash does not match pinned history'):
             self.audit()
 
 

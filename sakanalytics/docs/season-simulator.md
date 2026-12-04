@@ -144,3 +144,7 @@ The CLI is also verified from a working directory outside the repository, and th
 Confirming other years' rules, schedule snapshots from the time, probability calibration split by year, examples of thresholds re-emerging, and further comparison with newspapers' magic number notation.
 (The option to check against a specified scheduled total, `--expected-total-games` / `expected_total_games`, is implemented.)
 These are recorded separately from operational verification of the shared engine. Calculations for new research propositions come after a research plan.
+
+## Wilson interval ownership
+
+The Monte Carlo confidence bounds use the locked, standard-library-only [PythDRagoras `wilson_interval`](https://github.com/myon-bioinformatics/PythDRagoras/blob/7b79e84672bf9898f8ca22351abdbef064b889ff/pythdragoras.py). SakAnalytics retains the unrounded interval and its JSON list representation; the seasonal simulation and uncertainty interpretation remain here. No second statistical calculator or compatibility alias is maintained.

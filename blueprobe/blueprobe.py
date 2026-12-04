@@ -109,13 +109,6 @@ def inspect_queryu_cache(source, cache, entries=None, records_out=None) -> list[
     return inspect_snapshots(source, QueRyuCacheSource(cache), entries, records_out)
 
 
-def inspect_cache(source, cache, entries=None, records_out=None) -> list[dict]:
-    """非推奨: inspect_queryu_cache の旧名。Aoi/QueRyu 側の互換のために残す（契約 v1 の間は削除しない）。"""
-    import warnings
-    warnings.warn("inspect_cache is deprecated; use inspect_queryu_cache", DeprecationWarning, stacklevel=2)
-    return inspect_queryu_cache(source, cache, entries, records_out)
-
-
 def _inspect(parser, pages, records_out):
     groups: dict[str, dict] = {}
     for key, url, group, html in pages:
@@ -979,11 +972,11 @@ def _observe_url(url: str, cache: Path | None = None, out: Path | None = None) -
         return 127
     if cache is not None:
         try:
-            from queryulib.cache_core import Cache
+            from queryu import Cache
         except ModuleNotFoundError as error:
-            if error.name not in {"queryulib", "queryulib.cache_core"}:
+            if error.name != "queryu":
                 raise
-            print("--cache requires QueRyu queryulib/cache_core.py: run from Aoi (python aoi.py blueprobe …; aoi.py puts queryu/ "
+            print("--cache requires QueRyu queryu.py: run from Aoi (python aoi.py blueprobe …; aoi.py puts queryu/ "
                   "on the path) or put the QueRyu checkout on PYTHONPATH", file=sys.stderr)
             return 2
     with tempfile.TemporaryDirectory(prefix="blueprobe-") as tmp:
@@ -1016,7 +1009,7 @@ def _observe_url(url: str, cache: Path | None = None, out: Path | None = None) -
         rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         try:
             if cache is not None:
-                # Cache integrity and provenance are owned by QueRyu's standalone cache component.
+                # Cache integrity and provenance are owned by QueRyu's canonical queryu.py.
                 Cache(cache).put(url, url, "url", 200, raw, {})
             if out is not None:
                 out.parent.mkdir(parents=True, exist_ok=True)

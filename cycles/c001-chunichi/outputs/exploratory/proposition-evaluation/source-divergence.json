@@ -3,7 +3,8 @@
   "artifact": "seed-evaluation.json",
   "source_relocations": {
     "sakanalytics/core/proposition_seed_audit.py": "sakanalytics/sakalib/proposition_seed_audit.py",
-    "sakanalytics/npb/synthetic_league.py": "sakanalytics/sakalib/synthetic_league.py"
+    "sakanalytics/npb/synthetic_league.py": "sakanalytics/sakalib/synthetic_league.py",
+    "pythdragoras/core/propositions.py": "pythdragoras/pythlib/propositions.py"
   },
   "source_divergence": [
     {
@@ -14,6 +15,15 @@
       "artifacts_regenerated": false,
       "inputs_regenerated": false,
       "reason": "SakAnalytics package relocation: the analysis resolves its package root and imports league_laboratory from sakalib. Verified the original frozen source hash and the canonical current source hash; generator bytes and results are unchanged. #332 candidate changes only import propositions as pr to from pythlib import propositions as pr. Verified previous current source SHA-256, one-line diff, unchanged generator blob and frozen analysis hash. No regeneration."
+    },
+    {
+      "path": "pythdragoras/pythlib/propositions.py",
+      "field": "predicate_code_sha256",
+      "evidence_sha256": "6a2f9115e7f285d0cea88a0c004366da1d30b42d3fec154d397bec396a819849",
+      "current_sha256": "49d01ba1e509362273edef35cd102b8ef20d4885da185b83cd2aa14b09b80212",
+      "artifacts_regenerated": false,
+      "inputs_regenerated": false,
+      "reason": "PythDRagoras moved propositions.py from core/ to pythlib/ (Aoi #332/#336) and delegated the Wilson score interval to the canonical standard-library calculator (reviewed 7b79e84, recorded in littlebit-holdout/holdout.provenance.json). The SakAnalytics replay of all 2,240 plans reproduces every other field of seed-evaluation.json exactly; only this code digest differs. Not regenerated."
     }
   ]
 }

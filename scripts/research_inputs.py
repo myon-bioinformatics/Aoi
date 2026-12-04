@@ -227,6 +227,8 @@ def saved_inputs(argv=None):
 HOLDOUT_REF = '50f508d44b1d13ce820dcdd3d5bd9ab837503512'
 EXPERIMENT_REF = 'bcad62202dd25f7e34e6d12b77ab0c8a4044b6c1'  # 🔁 re-recorded 2026-12-02 with SakAnalytics main's sources (myon approved)
 OUT = 'cycles/c001-chunichi/outputs/exploratory'
+# seed-evaluation.json also records the PythDRagoras predicate code it ran (path at EXPERIMENT_REF).
+PREDICATE = 'pythdragoras/core/propositions.py'
 
 
 def historical_bytes(root, ref, path):
@@ -308,18 +310,30 @@ def audit(root=ROOT, read_history=historical_bytes):
         # relocation is allowed, but changed generator bytes are not: the
         # SakAnalytics replay tests require an exact generator match.
         generator = 'sakanalytics/npb/synthetic_league.py'
-        moved = relocations(root, sidecar, {path, generator})
+        predicate = PREDICATE if artifact == 'seed-evaluation.json' else None
+        moved = relocations(root, sidecar, {path, generator} | ({predicate} if predicate else set()))
         current = moved.get(path, path)
         current_generator = moved.get(generator, generator)
         if current == current_generator:
             raise ValueError(f'{rel}: analysis and generator resolve to the same source')
-        if len(rows) > 1 or any(row['path'] != current or row['field'] != field for row in rows):
+        # One row may explain the analysis; seed-evaluation.json may add one for its predicate code.
+        analysis_rows = [row for row in rows if row['field'] == field]
+        predicate_rows = [row for row in rows if predicate and row['field'] == 'predicate_code_sha256']
+        current_predicate = moved.get(predicate, predicate)
+        if (len(analysis_rows) > 1 or len(predicate_rows) > 1
+                or len(analysis_rows) + len(predicate_rows) != len(rows)
+                or any(row['path'] != current for row in analysis_rows)
+                or any(row['path'] != current_predicate for row in predicate_rows)):
             raise ValueError(f'{rel}: incorrect divergence coverage')
         report = json.loads(data)
         recorded = report
         for key in field.split('.'):
             recorded = recorded[key]
-        verify_source(root, current, recorded, rows, read_history(root, EXPERIMENT_REF, path))
+        verify_source(root, current, recorded, analysis_rows, read_history(root, EXPERIMENT_REF, path))
+        if predicate:
+            verify_source(root, current_predicate, report['predicate_code_sha256'], predicate_rows,
+                          read_history(root, EXPERIMENT_REF, predicate))
+            checked += 1
         generator_sha = (report['inputs']['generator_sha256'] if field.startswith('inputs.')
                          else report['generator_sha256'])
         verify_source(root, current_generator, generator_sha, [],

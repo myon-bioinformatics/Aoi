@@ -72,7 +72,7 @@ def test_optional_real_lab_extractor_reuses_all_calendar_rows(lab_html_snapshot)
 
 def test_cache_snapshot_uses_separate_injected_validator(tmp_path):
     pytest.importorskip("queryu")
-    from blueprobe import inspect_cache
+    from blueprobe import inspect_queryu_cache
     from queryu import Cache
 
     cache = Cache(tmp_path)
@@ -88,7 +88,7 @@ def test_cache_snapshot_uses_separate_injected_validator(tmp_path):
                         extractor=Mock(side_effect=AssertionError('raw bypass')),
                         include_css=True, stylesheets={})
     records = []
-    rows = inspect_cache(source, cache, [entry], records)
+    rows = inspect_queryu_cache(source, cache, [entry], records)
     extractor.assert_called_once_with(snapshot, selector='main', include_css=True, stylesheets={})
     assert rows[0]['records'] == 1
     assert records[0]['raw'] == snapshot['html']
@@ -100,7 +100,7 @@ def test_cache_snapshot_uses_separate_injected_validator(tmp_path):
 def test_cache_tamper_stops_before_extractor_and_never_refetches(tmp_path):
     pytest.importorskip("queryu")
     import gzip
-    from blueprobe import inspect_cache
+    from blueprobe import inspect_queryu_cache
     from queryu import Cache, CacheIntegrityError
 
     cache = Cache(tmp_path)
@@ -108,7 +108,7 @@ def test_cache_tamper_stops_before_extractor_and_never_refetches(tmp_path):
     (tmp_path / entry['file']).write_bytes(gzip.compress(b'modified'))
     extractor = Mock()
     with pytest.raises(CacheIntegrityError):
-        inspect_cache(HtmlSource(snapshot_extractor=extractor), cache)
+        inspect_queryu_cache(HtmlSource(snapshot_extractor=extractor), cache)
     extractor.assert_not_called()
 
 
@@ -128,7 +128,7 @@ def test_verified_cache_real_lab_snapshot_replay(tmp_path, lab_source_access):
     import hashlib
     from probelib import npb_calendar
     from pathlib import Path
-    from blueprobe import inspect_cache
+    from blueprobe import inspect_queryu_cache
     from queryu import Cache
 
     raw = (Path(__file__).parent / 'fixtures' / 'npb_calendar_sample.html').read_bytes()
@@ -143,7 +143,7 @@ def test_verified_cache_real_lab_snapshot_replay(tmp_path, lab_source_access):
     observations = []
     for _ in range(2):
         records = []
-        rows = inspect_cache(source, cache, [first], records)
+        rows = inspect_queryu_cache(source, cache, [first], records)
         assert rows[0]['unknown'] == 0
         assert records[0]['snapshot']['fetched_at'] == first['fetched_at']
         assert records[0]['cache_entry'] == first
@@ -153,7 +153,7 @@ def test_verified_cache_real_lab_snapshot_replay(tmp_path, lab_source_access):
     assert observations[0] == observations[1]
     assert cache.body(second) == '<main>changed</main>'
     semantic_records = []
-    inspect_cache(npb_calendar, cache, [first], semantic_records)
+    inspect_queryu_cache(npb_calendar, cache, [first], semantic_records)
     assert semantic_records == npb_calendar.parse(snapshot['html'], first['url'])['records']
     assert len(semantic_records) == 4
     invalid = {**snapshot, 'content_sha256': '0' * 64}
@@ -197,13 +197,13 @@ def test_blueprobe_cache_cli_uses_verified_snapshots(tmp_path, monkeypatch, caps
 
 def test_empty_404_cache_is_counted_without_parsing(tmp_path):
     pytest.importorskip("queryu")
-    from blueprobe import inspect_cache
+    from blueprobe import inspect_queryu_cache
     from queryu import Cache
 
     cache = Cache(tmp_path)
     cache.put('absent', 'https://example.test/absent', 'g', 404, b'', {})
     source = HtmlSource(snapshot_extractor=Mock(side_effect=AssertionError('empty page')))
-    rows = inspect_cache(source, cache)
+    rows = inspect_queryu_cache(source, cache)
     assert rows[0]['empty_pages'] == 1
     assert rows[0]['pages'] == rows[0]['records'] == rows[0]['unknown'] == 0
     source.snapshot_extractor.assert_not_called()

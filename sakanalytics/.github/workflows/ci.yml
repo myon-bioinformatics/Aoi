@@ -52,10 +52,8 @@ jobs:
         if: steps.paths.outputs.product_changed == 'true' || github.event_name == 'schedule'
         id: aoi
         env:
-          AOI_REPOSITORY_ID: "1402862784"
-          AOI_REF: refs/heads/main
           GH_TOKEN: ${{ github.token }}
-        run: python3 -S scripts/ci_checks.py resolve-aoi
+        run: python3 -S scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --heading Aoi
 
   test:
     if: needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule'
@@ -107,7 +105,7 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [resolve-vendor, vendor-dispatch, test]
+    needs: [resolve-vendor, vendor-dispatch, test, actionlint, python-result-parity, follow-main]
     if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
@@ -159,20 +157,17 @@ jobs:
       - name: Resolve parent main
         id: parent
         env:
-          PARENT_REPOSITORY_ID: "638801160"
-          PARENT_REF: refs/heads/main
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/ci_checks.py resolve-parent
-      - name: Checkout parent at resolved main
-        env:
-          PARENT_SHA: ${{ steps.parent.outputs.sha }}
-        run: python scripts/ci_checks.py checkout-parent --dir .parent-dispatch
-      - name: Verify parent runtime
-        env:
-          PARENT_SHA: ${{ steps.parent.outputs.sha }}
-        run: python scripts/ci_checks.py verify-parent-runtime --dir .parent-dispatch
+        run: python -S scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/myon-bioinformatics
+          ref: ${{ steps.parent.outputs.sha }}
+          path: .parent-dispatch
+          persist-credentials: false
+          sparse-checkout: pilot
       - name: Verify vendor lock
-        run: python .parent-dispatch/pilot/vendor_dispatch.py --manifest vendor.lock.json
+        run: python .parent-dispatch/pilot/vendor_dispatch.py --manifest vendor.lock.json --verify-ci-lock "${{ steps.parent.outputs.sha }}"
 
   # 🔁 own sources follow main: on schedule / manual run, take main of own repositories and push to main
   follow-main:

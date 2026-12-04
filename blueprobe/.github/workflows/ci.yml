@@ -10,10 +10,26 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-env:
-  UV_PYTHON_PREFERENCE: only-managed  # "3.x" = the newest managed Python, never the runner's own
 
 jobs:
+  python-result-parity:
+    name: Python result parity
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare Python 3.15 and 3.12 results
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
+        with:
+          candidate-versions: "3.12"
+          case: >-
+            {"script":"blueprobe.py","args":["names","tests/cases/pages/github-io-html-import.json","--json"]}
+
   resolve-vendor:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -21,6 +37,8 @@ jobs:
       product_changed: ${{ steps.paths.outputs.product_changed }}
       workflow_changed: ${{ steps.paths.outputs.workflow_changed }}
       sha: ${{ steps.resolve.outputs.sha }}
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,91 +46,29 @@ jobs:
           persist-credentials: false
       - id: paths
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/classify-changes@main
+      - name: Check out reviewed gh_identity resolver
+        if: steps.paths.outputs.product_changed == 'true' || github.event_name == 'schedule'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/gh_identity
+          ref: bc31ba5598c5e7e3ad14be29d2f47bdbd5f72841
+          path: .test-deps/gh-identity
+          sparse-checkout: gh_identity.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Resolve Aoi ref
         if: steps.paths.outputs.product_changed == 'true' || github.event_name == 'schedule'
         id: resolve
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import os
-          import re
-          import subprocess
-          import sys
-          import urllib.request
-
-          REMOTE = "https://github.com/myon-bioinformatics/Aoi"
-          EXPECTED_ID = "1402862784"
-          EXPECTED_NWO = "myon-bioinformatics/Aoi"
-          SHA = re.compile(r"[0-9a-f]{40}")
-
-          def fail(message):
-              print(message, file=sys.stderr)
-              raise SystemExit(1)
-
-          request = urllib.request.Request(REMOTE, headers={"User-Agent": "blueprobe-ci"})
-          with urllib.request.urlopen(request, timeout=60) as response:
-              html = response.read().decode("utf-8", "replace")
-          id_match = re.search(
-              r'<meta name="octolytics-dimension-repository_id" content="(\d+)"',
-              html,
-          )
-          nwo_match = re.search(
-              r'<meta name="octolytics-dimension-repository_nwo" content="([^"]+)"',
-              html,
-          )
-          if id_match is None or nwo_match is None:
-              fail("missing repository identity on the public Aoi page")
-          if nwo_match.group(1) != EXPECTED_NWO or id_match.group(1) != EXPECTED_ID:
-              fail("Aoi repository id or name mismatch")
-
-          override = os.environ.get("AOI_REF_INPUT", "").strip()
-          if override == "":
-              label = "refs/heads/main"
-              listed = subprocess.run(
-                  ["git", "ls-remote", REMOTE, "refs/heads/main"],
-                  check=True,
-                  capture_output=True,
-                  text=True,
-                  timeout=60,
-              ).stdout.splitlines()
-          elif SHA.fullmatch(override):
-              label = override
-              listed = None
-              sha = override
-          else:
-              label = override if override.startswith("refs/") else "refs/heads/" + override
-              listed = subprocess.run(
-                  ["git", "ls-remote", REMOTE, label],
-                  check=True,
-                  capture_output=True,
-                  text=True,
-                  timeout=60,
-              ).stdout.splitlines()
-
-          if listed is not None:
-              rows = [line.split() for line in listed if line.strip()]
-              if len(rows) != 1 or not SHA.fullmatch(rows[0][0]):
-                  fail("could not resolve a single Aoi SHA for " + label)
-              sha = rows[0][0]
-
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
-              handle.write("sha=" + sha + "\n")
-          summary = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary:
-              with open(summary, "a", encoding="utf-8") as handle:
-                  handle.write("## Aoi checkout\n\n")
-                  handle.write(
-                      "Repository id `" + EXPECTED_ID + "` matched `" + EXPECTED_NWO + "`.\n\n"
-                  )
-                  handle.write("Resolved `" + label + "` to `" + sha + "`.\n")
-          print(sha)
-          PY
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_checks.py resolve-aoi --gh-identity .test-deps/gh-identity/gh_identity.py
 
   test:
     if: needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule'
     needs: resolve-vendor
     runs-on: ubuntu-latest
     env:
+      UV_PYTHON_PREFERENCE: only-managed
       # LAB_SHA: past-pattern snapshot of mcp-toolcall-lab used as verification test data.
       # Fetched by SHA. The checkout must match this snapshot on every event.
       # A floating source-hash comparison is report-only on pull_request and
@@ -128,7 +84,7 @@ jobs:
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
-          python-version: "${{ matrix.python == '3.x' && '3' || matrix.python }}"
+          python-version: "${{ matrix.python }}"
           activate-environment: true
           enable-cache: true
           # Pull requests restore the cache and never write it; only main saves it.
@@ -140,33 +96,28 @@ jobs:
           ref: ${{ needs.resolve-vendor.outputs.sha }}
           path: .test-deps/aoi
           persist-credentials: false
-      - name: Confirm resolved Aoi checkout
-        run: test "$(git -C .test-deps/aoi rev-parse HEAD)" = "${{ needs.resolve-vendor.outputs.sha }}"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/mcp-toolcall-lab
           ref: ${{ env.LAB_SHA }}
           path: .test-deps/lab
           persist-credentials: false
-      - run: test "$(git -C .test-deps/lab rev-parse HEAD)" = "$LAB_SHA"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/QueRyu
-          ref: a1b9f353592986d93cb24352f6d4a6b9fd8695a8
+          ref: 38109f1890a9c44d0510de0394f9a2a0488044aa
           path: .test-deps/queryu
           persist-credentials: false
-      - name: Verify canonical QueRyu source
-        run: |
-          test "$(git -C .test-deps/queryu rev-parse HEAD)" = "a1b9f353592986d93cb24352f6d4a6b9fd8695a8"
-          git -C .test-deps/queryu show HEAD:queryulib/cache_core.py | cmp - .test-deps/queryu/queryulib/cache_core.py
+      - name: Verify dependency checkouts and canonical QueRyu source
+        run: python scripts/ci_checks.py verify-checkouts --aoi-sha "${{ needs.resolve-vendor.outputs.sha }}" --lab-sha "$LAB_SHA"
       - run: python -m compileall -q -x '\.test-deps' .
-      - run: uv sync --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}"
-      - run: |
-          export AOI_ROOT="$GITHUB_WORKSPACE/.test-deps/aoi"
-          PYTHONPATH="$QUERYU_ROOT:$AOI_LAB_SOURCE_ROOT" uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest -q --require-blueprobe-lab-integration --junitxml=reports/junit.xml
+      - name: Run test suite with JUnit XML
+        run: uv run --locked --python "${{ matrix.python }}" pytest -q --require-blueprobe-lab-integration --junitxml=reports/junit.xml
         env:
-          QUERYU_ROOT: ${{ github.workspace }}/.test-deps/queryu
+          AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
           AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab/src
+          QUERYU_ROOT: ${{ github.workspace }}/.test-deps/queryu
+          PYTHONPATH: ${{ github.workspace }}/.test-deps/queryu:${{ github.workspace }}/.test-deps/lab/src
       - name: Preserve JUnit report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -177,8 +128,8 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [resolve-vendor, test]
-    if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule') }}
+    needs: [resolve-vendor, test, actionlint, python-result-parity, follow-main]
+    if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
@@ -187,6 +138,7 @@ jobs:
       expected-reports: '["junit-py3.12/junit.xml","junit-py3.15/junit.xml"]'
       artifact-pattern: junit-*
       output-artifact: failure-identity
+      producer-failed: ${{ contains(needs.*.result, 'failure') }}
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
 
   actionlint:
@@ -195,6 +147,8 @@ jobs:
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
+    with:
+      enforce-rfp: true
 
   # 🔁 own sources follow main: on schedule / manual run, take main of own repositories and push to main
   follow-main:
@@ -204,5 +158,4 @@ jobs:
       contents: write
     with:
       node-version: "26"
-      check: |
-        uv run --locked pytest -q
+      check: uv run --locked pytest -q

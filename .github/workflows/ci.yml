@@ -46,10 +46,22 @@ jobs:
           persist-credentials: false
       - id: paths
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/classify-changes@main
+      - name: Check out reviewed gh_identity resolver
+        if: steps.paths.outputs.product_changed == 'true' || github.event_name == 'schedule'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/gh_identity
+          ref: bc31ba5598c5e7e3ad14be29d2f47bdbd5f72841
+          path: .test-deps/gh-identity
+          sparse-checkout: gh_identity.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Resolve Aoi ref
         if: steps.paths.outputs.product_changed == 'true' || github.event_name == 'schedule'
         id: resolve
-        run: python3 scripts/ci_checks.py resolve-aoi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_checks.py resolve-aoi --gh-identity .test-deps/gh-identity/gh_identity.py
 
   test:
     if: needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule'

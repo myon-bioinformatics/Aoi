@@ -1,8 +1,12 @@
 """Regression tests for stdlib research modules transferred from Ironmate into PythDRagoras/pythlib."""
 from __future__ import annotations
 
+from contextlib import redirect_stdout
 from fractions import Fraction
 import io
+import json
+from pathlib import Path
+import tempfile
 import unittest
 
 from pythlib import adaptive_fingerprint
@@ -15,6 +19,7 @@ from pythlib import littlebit_jev_5way_survey as survey5
 from pythlib import observable_choice
 from pythlib import robust_observation
 from pythlib import stream_phase_report
+from pythlib.diagram_records import ladder_diagram_data
 from pythlib import survey_holdout
 
 
@@ -138,6 +143,50 @@ class TransferredResearchModulesTests(unittest.TestCase):
         pgm = b"P5\n2 2\n255\n" + bytes([10, 20, 30, 40])
         view, w, h = stream_phase_report.pgm_view(pgm)
         self.assertEqual((w, h, bytes(view)), (2, 2, bytes([10, 20, 30, 40])))
+
+
+class LadderDiagramTests(unittest.TestCase):
+    def test_verified_path_retains_state_and_transition_records(self):
+        def choose(board):
+            return 'winner <&`>' if board & 1 else "other"
+
+        result = stream_phase_report.shortest_ladder(
+            2, 'winner <&`>', choose, 2, valid=lambda board: board != 3)
+        self.assertEqual(result, {"status": "found", "path": [2, 0, 1], "distance": 2})
+        data = ladder_diagram_data(result["path"], choose, {0: "High", 1: "Low"})
+        self.assertEqual(data["layout"], "cards")
+        self.assertEqual([node["note"] for node in data["nodes"]], ["0x2", "0x0", "0x1"])
+        self.assertEqual(data["nodes"][-1]["label"], 'winner <&`>')
+        self.assertEqual(data["edges"], [
+            {"source": "state-0", "target": "state-1", "label": "-Low"},
+            {"source": "state-1", "target": "state-2", "label": "+High"},
+        ])
+        self.assertEqual(data["rows"], [["state-0"], ["state-1"], ["state-2"]])
+        self.assertEqual(result["path"], [2, 0, 1])
+        for path in ([], [0, 3], [0, 1, 0], [-1], [True]):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                ladder_diagram_data(path, choose, {})
+
+    def test_csv_cli_emits_json_records_not_parallel_markdown_renderers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            csv = Path(directory) / "rows.csv"
+            spec = Path(directory) / "classes.json"
+            csv.write_text("id,x\nlow,0\nhigh,4\n", encoding="utf-8")
+            spec.write_text(json.dumps({"target": "high", "classes": [
+                {"name": "high", "must_and": 1}, {"name": "other"}
+            ]}), encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                stream_phase_report.main(["--csv", str(csv), "--id-col", "id",
+                                          "--columns", "x", "--ladder-spec", str(spec)])
+            rows = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(rows[0]["id"], "low")
+        self.assertEqual(rows[1]["path"], [2, 0, 1])
+        self.assertEqual([edge["label"] for edge in rows[1]["diagram"]["edges"]], ["-x_Low", "+x_High"])
+        self.assertEqual(rows[2]["id"], "high")
+        self.assertEqual(rows[3]["path"], [1])
+        self.assertEqual(rows[3]["diagram"]["edges"], [])
 
 
 if __name__ == "__main__":

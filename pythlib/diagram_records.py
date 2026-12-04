@@ -1,4 +1,4 @@
-"""Project existing proposition evaluation records to ascii_artist card data.
+"""Project proposition evaluation and bit-ladder records to ascii_artist card data.
 
 Pass the returned dictionary to ascii_artist.make_figure("diagram", **data).
 No calculation, proposition evaluation, renderer or optional import here.
@@ -67,3 +67,33 @@ def proposition_diagram_data(result):
             "nodes": nodes, "edges": edges,
             "rows": [["proposition"], ["definition"], *[row[i:i+4] for i in range(0, len(row), 4)],
                      ["judgement"]]}
+
+
+def ladder_diagram_data(path, choose, names):
+    """Project a verified one-bit path into the existing card-diagram contract.
+
+    This describes model states and transitions, not real-world causality.
+    Rendering, label validation and escaping belong to ascii_artist.
+    """
+    if not isinstance(path, (list, tuple)) or not path:
+        raise ValueError("nonempty ladder path required")
+    if any(type(board) is not int or board < 0 for board in path):
+        raise ValueError("ladder states must be nonnegative integers")
+    if len(set(path)) != len(path):
+        raise ValueError("ladder path must not repeat states")
+    nodes, edges = [], []
+    for index, board in enumerate(path):
+        identity = f"state-{index}"
+        nodes.append({"id": identity, "label": str(choose(board)),
+                      "note": f"{board:#x}", "step": index + 1})
+        if index:
+            delta = board ^ path[index - 1]
+            if delta.bit_count() != 1:
+                raise ValueError("ladder edges must flip exactly one bit")
+            bit = delta.bit_length() - 1
+            action = ("+" if board & delta else "-") + str(names.get(bit, f"bit_{bit}"))
+            edges.append({"source": f"state-{index - 1}", "target": identity,
+                          "label": action})
+    return {"title": "Verified one-bit ladder", "layout": "cards",
+            "caption": "Model counterfactual states; not a causal intervention.",
+            "nodes": nodes, "edges": edges, "rows": [[node["id"]] for node in nodes]}

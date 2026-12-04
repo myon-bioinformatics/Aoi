@@ -439,6 +439,13 @@ PythDRagoras に追加しない。命題の文・IDを公開できるかは呼�
 図の文字数・レイアウト制約は既存の ascii_artist validator に委譲する。
 反例の個別値や実データは出さない。
 
+ビット状態の遷移も同じ図データ契約を使う。
+`python -S -m pythlib.stream_phase_report --csv rows.csv --id-col id --columns x --ladder-spec classes.json`
+は JSON Lines を出力する。発見した経路の結果には `diagram` が含まれ、
+`make_figure("diagram", **record["diagram"])` へ直接渡せる。
+旧Mermaid・ASCIIの独自描画は廃止。BFS・状態値・遷移の検証は維持し、
+描画と文字のエスケープは ascii_artist の既存処理が担当する。
+
 ### Coordinate frames: identity by default, optional SVD approximation
 
 `approximate_coordinates(points, step=..., basis="identity", rank=None, origin=None)`

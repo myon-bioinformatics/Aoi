@@ -92,7 +92,9 @@ def test_vendor_dispatch_verifies_the_lock_behind_the_node_floor():
     assert "ref: ${{ steps.parent.outputs.sha }}" in job
     assert "sparse-checkout: pilot" in job
     assert "checkout-parent" not in job
-    assert "scripts/ci_checks.py verify-vendor-dispatch --parent-dir .parent-dispatch --manifest vendor.lock.json" in job
+    assert 'python .parent-dispatch/pilot/vendor_dispatch.py --manifest vendor.lock.json --verify-ci-lock "${{ steps.parent.outputs.sha }}"' in job
+    assert "--record" not in job
+    assert "verify-vendor-dispatch" not in job
 
 
 AT = chr(64)

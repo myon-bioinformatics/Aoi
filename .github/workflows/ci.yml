@@ -167,7 +167,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: pilot
       - name: Verify vendor lock
-        run: python scripts/ci_checks.py verify-vendor-dispatch --parent-dir .parent-dispatch --manifest vendor.lock.json --expected-parent-sha "${{ steps.parent.outputs.sha }}"
+        run: python .parent-dispatch/pilot/vendor_dispatch.py --manifest vendor.lock.json --verify-ci-lock "${{ steps.parent.outputs.sha }}"
 
   # 🔁 own sources follow main: on schedule / manual run, take main of own repositories and push to main
   follow-main:

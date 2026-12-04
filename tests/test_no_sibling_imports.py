@@ -27,7 +27,6 @@ KNOWN_EXCEPTIONS = {
     ("tests/test_fleet.py", "path:scripts/benchmark_neighbor_retention.py"),
     # このリポジトリ自身の scripts/ci_checks.py（CI ワークフロー契約テスト）。Aoi の scripts/ ではない
     ("tests/test_fleet.py", "path:scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent"),
-    ("tests/test_fleet.py", "path:scripts/ci_checks.py verify-vendor-dispatch --parent-dir .parent-dispatch --manifest vendor.lock.json"),
     ("tests/test_proposition_seed_audit.py", "path:scripts/ci_checks.py"),
     ("tests/test_proposition_seed_audit.py", "path:scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --heading Aoi"),
     ("sakalib/proposition_seed_audit.py", "import:pythlib"),

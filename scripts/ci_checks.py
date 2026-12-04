@@ -1,8 +1,7 @@
 """Declarative CI helper commands for SakAnalytics workflows.
 
 Uses gh_identity for verified external repository refs,
-invokes the parent vendor-dispatch verifier, and executes
-the follow-main test check with a fresh Aoi checkout.
+and executes the follow-main test check with a fresh Aoi checkout.
 """
 from __future__ import annotations
 
@@ -58,51 +57,6 @@ def _cmd_resolve_repo(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_verify_vendor_dispatch(args: argparse.Namespace) -> int:
-    cli_args = load_cli_args()
-    if sys.version_info < (3, 12):
-        raise SystemExit(f"Python >= 3.12 required, got {sys.version_info[:3]}")
-
-    node_res = cli_args.run_command(
-        cli_args.Command(["node", "-p", "process.versions.node.split('.')[0]"]),
-        cwd=ROOT,
-        capture=True,
-    )
-    if node_res.returncode != 0:
-        raise SystemExit("node is unavailable")
-    node_major = int((node_res.stdout or "0").strip())
-    if node_major < 26:
-        raise SystemExit(f"node {node_major} is older than 26")
-
-    if shutil.which("uv") is None:
-        raise SystemExit("uv is not on PATH")
-
-    parent_dir = (ROOT / args.parent_dir).resolve()
-    head_res = cli_args.run_command(
-        cli_args.Command(["git", "-C", str(parent_dir), "rev-parse", "HEAD"]),
-        cwd=ROOT,
-        env=_git_env(),
-        capture=True,
-    )
-    actual_sha = (head_res.stdout or "").strip()
-    if head_res.returncode != 0 or actual_sha != args.expected_parent_sha:
-        raise SystemExit(f"fetched parent SHA mismatch: {actual_sha!r} != {args.expected_parent_sha!r}")
-
-    dispatch_script = parent_dir / "pilot/vendor_dispatch.py"
-    if not dispatch_script.is_file():
-        raise SystemExit(f"missing {dispatch_script}")
-
-    dispatch_res = cli_args.run_command(
-        cli_args.Command([
-            sys.executable, str(dispatch_script),
-            "--manifest", str((ROOT / args.manifest).resolve()),
-        ]),
-        cwd=ROOT,
-        capture=False,
-    )
-    return int(dispatch_res.returncode if dispatch_res.returncode is not None else 1)
-
-
 def _cmd_follow_main_check(args: argparse.Namespace) -> int:
     cli_args = load_cli_args()
     aoi_dir = (ROOT / args.aoi_dir).resolve()
@@ -138,12 +92,6 @@ def main(argv: list[str] | None = None) -> int:
     p_resolve.add_argument("--ref", default="refs/heads/main", help="Branch ref or 40-char commit SHA")
     p_resolve.add_argument("--heading", required=True, help="Markdown heading for GITHUB_STEP_SUMMARY")
     p_resolve.set_defaults(func=_cmd_resolve_repo)
-
-    p_dispatch = sub.add_parser("verify-vendor-dispatch", help="Verify vendor.lock.json via parent vendor_dispatch.py")
-    p_dispatch.add_argument("--parent-dir", default=".parent-dispatch", help="Checked-out parent repository path")
-    p_dispatch.add_argument("--manifest", default="vendor.lock.json", help="Vendor manifest path")
-    p_dispatch.add_argument("--expected-parent-sha", required=True, help="Expected parent commit SHA")
-    p_dispatch.set_defaults(func=_cmd_verify_vendor_dispatch)
 
     p_follow = sub.add_parser("follow-main-check", help="Clone Aoi shallow and run locked pytest")
     p_follow.add_argument("--aoi-dir", default=".test-deps/aoi", help="Destination path for Aoi clone")

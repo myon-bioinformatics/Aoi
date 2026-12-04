@@ -1,25 +1,18 @@
 """🌐 Fleet contracts through the parent's shared checks (vendor/fleet_check.py):
-🔒 vendor lock · 📌 parent pins · ⏱️ benchmark guards (-S / -O) · 🧾 CI jobs (vendor-lock, vendor-dispatch, no browser).
+🔒 vendor lock · 📌 parent pins · ⏱️ current overlap benchmark and preserved selection evidence · 🧾 CI jobs.
 
 検査の本体は親の fleet_check.py。ここに残すのは DRAgoWing の期待値（pin・ケース・文言）だけ。
 Aoi は子を subtree で持ち、全部の子のテストを1回の pytest で動かす。最上位の `vendor` パッケージは子どうしで
 ぶつかるので、fleet_check はファイルの場所から固有の名前で読み込む。
 """
 import sys
-import importlib.util, tempfile, unittest
+import tempfile, unittest
 from pathlib import Path
 
 import pytest
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from draglib import load_vendored
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,13 +20,6 @@ fleet = load_vendored("dragowing_fleet_check", "vendor/fleet_check.py")
 
 WORKFLOWS = fleet.repo_root(__file__)  # 単独では ROOT。Aoi の中では、ワークフローを持つ一番近い親
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
-ACCEPTED = {"vendor/fleet_check.py",
-            # 📊 親の stdlib_min の plotly_min（静止の図の SVG を Chrome なしで描く）
-            "vendor/tools/stdlib_min/plotly_min.py",
-            # 📝 自作の markdown.py（ページの文章。Python-Markdown の代わり）
-            "vendor/markdown/markdown.py",
-            "vendor/cli_args/cli_args.py",
-            "vendor/cli_args/LICENSE"}  # 🔁 locked destinations; they follow main
 # destination -> (repository, source)。Aoi の写しは vendor/aoi/<source>。使わない shrink_module.py・polars_min.py などは置かない
 SOURCES = {"vendor/aoi/shrink/numpy_min.py": ("myon-bioinformatics/Aoi", "shrink/numpy_min.py")}
 SOURCES["vendor/fleet_check.py"] = (fleet.PARENT, "fleet_check.py")
@@ -41,6 +27,8 @@ SOURCES["vendor/tools/stdlib_min/plotly_min.py"] = (fleet.PARENT, "tools/stdlib_
 SOURCES["vendor/markdown/markdown.py"] = ("myon-bioinformatics/markdown", "markdown.py")
 SOURCES["vendor/cli_args/cli_args.py"] = ("myon-bioinformatics/cli_args", "cli_args.py")
 SOURCES["vendor/cli_args/LICENSE"] = ("myon-bioinformatics/cli_args", "LICENSE")
+SOURCES["vendor/gh_identity/gh_identity.py"] = ("myon-bioinformatics/gh_identity", "gh_identity.py")
+SOURCES["vendor/gh_identity/LICENSE"] = ("myon-bioinformatics/gh_identity", "LICENSE")
 # 🌡️ the heatmap page (scripts/build_heatmap_page.py) builds its sheet, controls and browser modules from it under python -S
 SETUP_NODE = "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0"
 SETUP_UV = "astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1"
@@ -88,16 +76,20 @@ sys.argv = [sys.argv[1], '--results', {tmp!r}, '--repeats', '1']
 """
 
 
-class OptimizedBenchmarkTests(unittest.TestCase):
-    """旧 test_benchmark_optimization_guard.py（scripts/benchmark_record_selection.py）。"""
+def test_historical_record_selection_receipt_is_frozen():
+    """Historical peak/timing samples stay observable; only current behavior is tested."""
+    import json
 
-    def test_mismatch_stops_without_success_json(self):
-        patch = ("g['subprocess'].check_output = lambda *a, **kw: b'def select_items(*a, **kw): return [1]'\n"
-                 "g['records'].select_items = lambda *a, **kw: []\n")
-        result = fleet.run_main(ROOT, "scripts/benchmark_record_selection.py", patch, optimized=True)
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertIn('selection mismatch', result.stderr)
-        self.assertEqual(result.stdout, '')
+    data = json.loads((ROOT / "docs/record-selection-measurement.json").read_text(encoding="utf-8"))
+    assert data["baseline_sha"] == "7aade656bd427254ad4e567c04739cce1c9a3bc8"
+    assert data["rows"] == 10000
+    assert [item["ids"] for item in data["results"]] == [1, 2, 100]
+    for result in data["results"]:
+        for name in ("baseline", "indexed"):
+            assert len(result["samples_ns"][name]) == 7
+            assert all(type(value) is int and value >= 0 for value in result["samples_ns"][name])
+            assert result["median_ns"][name] > 0
+            assert result["one_run_peak_bytes"][name] >= 0
 
 
 class BenchmarkValidationTests(unittest.TestCase):
@@ -144,7 +136,9 @@ def test_vendor_dispatch_verifies_the_lock_without_record():
     assert SETUP_UV in job
     assert 'node-version: "26"' in job
     assert 'python-version: "3.15"' in job
-    assert "git ls-remote https://github.com/myon-bioinformatics/myon-bioinformatics refs/heads/main" in job
+    assert "python scripts/ci_checks.py resolve-parent" in job
+    assert "python scripts/ci_checks.py checkout-parent --dir .test-deps/parent" in job
+    assert "python scripts/ci_checks.py verify-parent-runtime --dir .test-deps/parent" in job
     assert 'PARENT_REPOSITORY_ID: "638801160"' in job
     assert "python -S" not in job
     assert "python .test-deps/parent/pilot/vendor_dispatch.py --manifest vendor.lock.json" in job
@@ -183,11 +177,13 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 def test_shared_failure_handoff_declarations():
     # Repository-specific expectations using the existing shared job reader.
     job = fleet.workflow_job(ROOT, "failure-identity")
-    assert "    needs: [changes, resolve-vendor, vendor-lock, vendor-dispatch, test, actionlint, python-result-parity]" in job
+    assert "    needs: [changes, resolve-vendor, vendor-lock, vendor-dispatch, test, actionlint, python-result-parity, follow-main]" in job
     assert "    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}" in job
     assert "      producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
     assert "      contents: read" in job
     assert "      actions: read" in job
+    lint = fleet.workflow_job(ROOT, "actionlint")
+    assert "enforce-rfp: true" in lint
 
 def test_stdlib_substitution_reuses_primary_ci_without_duplicate_aoi_resolution():
     assert not (ROOT / ".github/workflows/stdlib-substitute.yml").exists()
@@ -202,13 +198,158 @@ def test_stdlib_substitution_reuses_primary_ci_without_duplicate_aoi_resolution(
     job = fleet.workflow_job(ROOT, "test")
     assert job.count("repository: myon-bioinformatics/Aoi") == 1
     assert job.count("uses: " + SETUP_UV) == 1
-    assert job.count("test \"$(git -C .test-deps/aoi rev-parse HEAD)\" = \"$AOI_SHA\"") == 1
     assert job.count("matrix.python == '3.15' && (needs.changes.outputs.run_all") == 5
-    assert "uv run --no-sync pytest -q tests/test_vendor_lock.py tests/test_stdlib_paths.py" in job
-    assert "uv sync --locked --no-install-package pysaiyanweboo --python 3.15" in job
+    assert "python -S scripts/ci_checks.py stdlib-real --aoi .test-deps/aoi --out reference.json" in job
     assert "uv sync --locked --no-install-package pysaiyanweboo --no-install-package numpy --python 3.15" in job
-    assert ".venv/bin/python -c 'import numpy' && exit 1" in job
-    assert ".venv/bin/python -c 'import polars'" in job
-    assert job.index(".venv/bin/python scripts/run_stdlib_paths.py --deps real reference.json") < job.index(".venv/bin/python scripts/run_stdlib_paths.py --deps min minimal.json") < job.index("cmp reference.json minimal.json")
+    assert "python -S scripts/ci_checks.py stdlib-verify-imports" in job
+    assert "python -S scripts/ci_checks.py stdlib-min --aoi .test-deps/aoi --out minimal.json --reference reference.json" in job
+    assert job.index("stdlib-real") < job.index("stdlib-min") < job.index("cmp reference.json minimal.json")
     assert job.index("cmp reference.json minimal.json") < job.index("Preserve JUnit report")
     assert "if: always()" in job[job.index("Preserve JUnit report"):]
+
+
+def test_ci_command_uses_canonical_cli_args():
+    import runpy
+    import subprocess
+
+    module = runpy.run_path(str(ROOT / "scripts/ci_checks.py"))
+    shared = module["cli_args"]
+    assert shared is load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")
+    assert "_run_checked" not in module
+    result = shared.run_command(shared.Command([sys.executable, "-c", "import sys; print(sys.stdin.read().strip())"]),
+                                stdin="exact\n", check=True)
+    assert result.stdout.strip() == "exact"
+    with pytest.raises(subprocess.CalledProcessError) as failure:
+        shared.run_command(shared.Command([sys.executable, "-c", "raise SystemExit(7)"]), check=True)
+    assert failure.value.returncode == 7
+
+
+def test_ci_queryu_verification_preserves_git_blob_bytes(monkeypatch, tmp_path):
+    from runpy import run_path
+    import subprocess
+
+    module = run_path(str(ROOT / "scripts/ci_checks.py"))
+    provider = module["cli_args"]
+    verify = module["cmd_verify_queryu_source"]
+    repo = tmp_path / "source-checkout"
+    repo.mkdir()
+
+    def git(*args):
+        return provider.run_command(
+            provider.Command(["git", "-C", str(repo), *args]), check=True,
+        ).stdout.strip()
+
+    git("init", "-q")
+    git("config", "core.autocrlf", "false")
+    git("config", "core.safecrlf", "false")
+    git("config", "user.name", "Fixture")
+    git("config", "user.email", "fixture@example.invalid")
+    git("config", "commit.gpgsign", "false")
+    source = repo / "queryulib/ask.py"
+    source.parent.mkdir()
+    data = b"\xff\x00line\r\n"
+    source.write_bytes(data)
+    git("add", "--", "queryulib/ask.py")
+    git("commit", "-q", "-m", "binary fixture")
+    pin = git("rev-parse", "HEAD")
+    monkeypatch.setitem(verify.__globals__, "QUERYU_PIN", pin)
+    real = provider.run_command_bytes
+    calls = []
+
+    def read(command, **kwargs):
+        calls.append(command.argv)
+        result = real(command, **kwargs)
+        assert result.stdout == data
+        return result
+
+    monkeypatch.setattr(provider, "run_command_bytes", read)
+    assert verify(queryu_dir=repo) == 0
+    assert calls == [("git", "-C", str(repo), "show", "HEAD:queryulib/ask.py")]
+    source.write_bytes(b"\xff\x00line\n")
+    with pytest.raises(SystemExit, match="differs from pinned blob"):
+        verify(queryu_dir=repo)
+    with pytest.raises(subprocess.CalledProcessError):
+        real(provider.Command(["git", "-C", str(repo), "show", "HEAD:missing.py"]))
+    calls.clear()
+    monkeypatch.setitem(verify.__globals__, "QUERYU_PIN", "b" * 40)
+    with pytest.raises(SystemExit, match="QueRyu HEAD"):
+        verify(queryu_dir=repo)
+    assert calls == []
+
+
+def test_ci_identity_uses_canonical_provider(monkeypatch, tmp_path):
+    import runpy
+
+    module = runpy.run_path(str(ROOT / "scripts/ci_checks.py"))
+    identity = load_vendored("dragowing_gh_identity", "vendor/gh_identity/gh_identity.py")
+    assert "_github_repo_metadata" not in module and "_resolve_git_sha" not in module
+    output = tmp_path / "outputs"
+    summary = tmp_path / "summary"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    calls = []
+    def resolve(repo, ref, **kwargs):
+        calls.append((repo, ref, kwargs))
+        return {"sha": "a" * 40, "ref": "refs/heads/main"}
+    monkeypatch.setattr(identity, "verified_repo_ref", resolve)
+    assert module["cmd_resolve_aoi"](ref="main", repo_id=1402862784) == 0
+    assert module["cmd_resolve_parent"](repo_id=638801160) == 0
+    assert calls == [
+        ("myon-bioinformatics/Aoi", "main", {"expected_id": 1402862784, "expected_branch": "main"}),
+        ("myon-bioinformatics/myon-bioinformatics", "refs/heads/main", {"expected_id": 638801160, "expected_branch": "main"}),
+    ]
+    assert output.read_text() == ("sha=" + "a" * 40 + "\n") * 2
+    assert "repository_id: 1402862784" in summary.read_text()
+    def reject(*args, **kwargs):
+        raise identity.Error("identity_mismatch")
+    monkeypatch.setattr(identity, "verified_repo_ref", reject)
+    with pytest.raises(SystemExit, match="identity_mismatch"):
+        module["cmd_resolve_aoi"](ref="main", repo_id=1402862784)
+    assert output.read_text() == ("sha=" + "a" * 40 + "\n") * 2
+
+
+def test_resolve_vendor_sparse_checkout_includes_canonical_runner():
+    job = fleet.workflow_job(WORKFLOWS, "resolve-vendor")
+    for path in ("/scripts/ci_checks.py", "/draglib/__init__.py",
+                 "/vendor/cli_args/cli_args.py", "/vendor/gh_identity/gh_identity.py"):
+        assert path in job
+    assert "sparse-checkout-cone-mode: false" in job
+    assert "python3 scripts/ci_checks.py resolve-aoi" in job
+
+
+def test_vendor_loader_delegates_exact_source_and_failure_cleanup(tmp_path, monkeypatch):
+    provider = load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")
+    name = "dragowing_cli_args_loader_regression"
+    monkeypatch.delitem(sys.modules, name, raising=False)
+    first = tmp_path / "first.py"
+    second = tmp_path / "second.py"
+    first.write_text("VALUE = 7\n", encoding="utf-8")
+    second.write_text("raise RuntimeError('broken')\n", encoding="utf-8")
+    try:
+        module = load_vendored(name, first)
+        assert module is provider.load_vendored(name, first)
+        assert module.VALUE == 7
+        with pytest.raises(ImportError, match="another source"):
+            load_vendored(name, second)
+        sys.modules.pop(name)
+        with pytest.raises(RuntimeError, match="broken"):
+            load_vendored(name, second)
+        assert name not in sys.modules
+    finally:
+        sys.modules.pop(name, None)
+
+def test_ci_checkout_uses_provider_checked_execution(monkeypatch, tmp_path):
+    from runpy import run_path
+    from types import SimpleNamespace
+
+    module = run_path(str(ROOT / "scripts/ci_checks.py"))
+    shared = module["cli_args"]
+    calls = []
+    expected = "a" * 40
+    def observe(command, **kwargs):
+        calls.append((command.argv, kwargs))
+        return SimpleNamespace(stdout=expected + "\n", returncode=0)
+    monkeypatch.setattr(shared, "run_command", observe)
+    assert module["cmd_verify_aoi"](aoi_dir=tmp_path, expected_sha=expected, summary_heading="fixture") == 0
+    assert calls[0] == (("git", "-C", str(tmp_path), "rev-parse", "HEAD"), {"check": True, "capture": True})
+    assert calls[1] == (("uv", "--version"), {"check": True, "capture": False})

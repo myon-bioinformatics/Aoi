@@ -4,20 +4,20 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "a3381dc5ffb39778fd94abe58e4e9b2dedb33a19",
+      "commit": "61022ba4a4215fcdb5b22f36551f10b88ca15121",
       "source": "fleet_check.py",
       "destination": "vendor/fleet_check.py",
-      "blob_sha": "6360d4ac31eae2409f2187b4901da19b7af41964",
-      "sha256": "51068bfa8b738cd8a5749c6bc1aea673fa102ee0587e5f54fd0a405e2f76e065"
+      "blob_sha": "543575ac75a825a8bacf6f2f88e3b9bdc70e5940",
+      "sha256": "993ad2ed1b8cf51619ecd1fad0cc8bcb8b4880859502375cf48e2d6c297cb955"
     },
     {
       "repository": "myon-bioinformatics/cli_args",
       "ref": "main",
-      "commit": "3490b9c696bb515994474ea0de31b59c40cb47ff",
+      "commit": "ffe38fc0d8d1214b5e92becb703f36b1b2acf32f",
       "source": "cli_args.py",
       "destination": "vendor/cli_args.py",
-      "blob_sha": "cbc029507cb38d60820ca44a97bd28d36fe19a7f",
-      "sha256": "5fd937a2bddcf76142aa7a1dac8049eeedd4977219b9cd1073eab2f11c0cd0ac"
+      "blob_sha": "e34ecad8730bd812fa4653fbd96d734db61d27e0",
+      "sha256": "fa08e730ec9d7c6566dfafb6798aa6fb9edb8ef70f910d37b36fddebbc488172"
     }
   ]
 }

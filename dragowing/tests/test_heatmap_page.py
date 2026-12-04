@@ -1,21 +1,11 @@
-"""🌡️ The heatmap page (scripts/build_heatmap_page.py) is built from the vendored PySaiyanWeBoo under ``python -S``."""
-import importlib.util
+"""Heatmap page and back navigation from the locked PySaiyanWeBoo pages dependency."""
 import json
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from draglib import load_vendored
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,11 +19,6 @@ def page_html() -> str:
     page = run_cli(ROOT / "scripts/build_heatmap_page.py", cwd=ROOT)
     assert page.returncode == 0, page.stderr
     return page.stdout
-
-
-def _pswb():
-    """The pinned PySaiyanWeBoo the page is built from (📦 the pages group)."""
-    return importlib.import_module("pysaiyanweboo")
 
 
 def test_page_uses_pswb_parts(page_html):
@@ -72,6 +57,6 @@ def test_pswb_is_pinned_by_commit_and_not_vendored():
 
 
 def test_built_page_accepts_portfolio_back_nav(page_html):
-    ui = _pswb()
+    import pysaiyanweboo as ui
     with_nav = ui.add_back_nav(page_html, [{"label": "← 🧰 Tools", "href": "../../index.html#tools"}], test_id="portfolio-back")
     assert '<main class="ui-page"><nav class="ui-back"' in with_nav and 'data-testid="portfolio-back"' in with_nav

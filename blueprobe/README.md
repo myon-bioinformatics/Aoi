@@ -80,7 +80,7 @@ blueprobe https://openai.com --out observation.json
 blueprobe names page.html
 ```
 
-The generated tool is `blueprobe.py` alone, so every tool in the table above is included and there are no third-party runtime dependencies. Rebuild after changing `blueprobe.py`. NPB sources (`probelib/`) and QueRyu (`queryulib.cache_core`) are not packaged and must be supplied separately for operations that need them.
+The installed tool uses the canonical `blueprobe.py` source and has no third-party runtime dependencies. NPB sources (`probelib/`) and QueRyu's canonical `queryu.py` (`Cache`) must be supplied separately for operations that need them.
 
 Uses Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). There are no runtime dependencies (`pyproject.toml`). `selectolax` is only for cross-checking during development, comparing the standard library's HTML tree with Lexbor's results.
 
@@ -185,7 +185,7 @@ Each subproject of the parent [Aoi](https://github.com/myon-bioinformatics/Aoi) 
 | Repository | Where to look | Contents |
 |---|---|---|
 | [mcp-toolcall-lab](https://github.com/myon-bioinformatics/mcp-toolcall-lab) | `src/mcp_toolcall_lab/adapters/html_snapshot.py`, `css_inspect.py`, `source_access.py`, `docs/source-access.md` | Offline extraction of saved HTML, CSS inspection, source access (a snapshot of past patterns fetched by SHA, connected optionally) |
-| [BrowserTestKit](https://github.com/myon-bioinformatics/BrowserTestKit) | `tools/page_text.py`, `examples/capture_browser_dom.py`, `docs/dom-capture.md`, `fixtures/page_text/` | Page body text extraction and browser DOM capture |
+| [BrowserTestKit](https://github.com/myon-bioinformatics/BrowserTestKit) | `btklib/page_text.py`, `examples/capture_browser_dom.py`, `docs/dom-capture.md`, `fixtures/page_text/` | Page body text extraction and browser DOM capture |
 | [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) | `docs/local-dom-lab.md`, `tools/dom_lab.py`, `tests/integration/test_gradio_dom.py` | Local DOM lab and DOM evidence |
 | [flutter_navigation_basic](https://github.com/myon-bioinformatics/flutter_navigation_basic) | `e2e/tests/*.spec.ts` | DOM observation of Flutter Web screens (Playwright) |
 
@@ -232,7 +232,6 @@ Support for all CSS syntax and Python execution on Pages are not guaranteed.
 
 The supplier is replaceable (the contract is [docs/contract/v1/snapshot.md](docs/contract/v1/snapshot.md)).
 Any supplier uses `inspect_snapshots(source, supplier)`; QueRyu uses `inspect_queryu_cache`.
-The old name `inspect_cache` is kept for compatibility (deprecated).
 
 `inspect_queryu_cache(source, cache, entries=None, records_out=None)` reads QueRyu's verified
 bodies. By default it uses the latest rows; specifying `entries` uses rows from the selected fetch points.
@@ -480,3 +479,18 @@ These are proposed stages; this PR implements only the offline adapter in step 1
 `blueprobe.py` contains no NPB presets or automatic NPB path setup. Existing NPB source/data and historical observations remain in the repository. For optional NPB sources use `python blueprobe.py --source probelib.npb_calendar ...` with the repository root on the import path; QueRyu must also be available for cache operations. The preserved NPB DOM presets are available explicitly through `probelib.npb_patterns.get_pattern(key)` or `probelib.npb_patterns.html_source(key)`. These helpers never change the generic registry. They are not copied into the generic tool distribution.
 
 Research and internal analysis stay outside the root entry: baseball-specific sources and comparisons in `probelib/`, benchmarks and observation experiments in `scripts/`, and historical evidence in `docs/`. The root `conftest.py` is pytest configuration, not a distributed module. Local-file classification and observation require neither curl nor sibling modules; fetching a URL uses the existing optional curl subprocess.
+
+
+## Responsibility-first module placement
+
+The canonical `blueprobe.py` owns generic, source-independent observation and
+HTML inspection. `probelib/` is the permanent home for optional NPB page
+parsers and research presets: those modules load only after an explicit
+`--source probelib.<name>` (or an explicit Python import). Even widespread use
+of one NPB parser does not make its logic generic. A verified stored body comes
+from QueRyu's `queryu.Cache`, not a duplicate BlueProbe cache; importing
+BlueProbe's generic module requires neither QueRyu nor `probelib`.
+
+Placement is based on the owner's responsibility and invocation contract, **not**
+file length or call count; see the parent's
+[responsibility-first policy](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md#responsibility-first-module-placement-rfp).

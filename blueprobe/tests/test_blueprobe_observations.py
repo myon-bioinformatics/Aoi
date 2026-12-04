@@ -20,24 +20,15 @@ import random
 import subprocess
 import sys
 import unittest
-import warnings
 from pathlib import Path
 from unittest.mock import patch
 
-import importlib.util
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from probelib import load_cli_args
 
 
-run_cli = load_vendored("blueprobe_cli_args", "vendor/cli_args.py").run_cli
+run_cli = load_cli_args().run_cli
 
 try:
     import pytest
@@ -51,7 +42,7 @@ except ImportError:  # `python -S` (no site-packages): only the unittest.TestCas
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # `python -S -m unittest discover -s tests`
 import blueprobe  # noqa: E402
 from blueprobe import (
-    QueRyuCacheSource, SNAPSHOT_SCHEMA, SnapshotSupplier, emoji as eo, headings as ho, inspect_cache,
+    QueRyuCacheSource, SNAPSHOT_SCHEMA, SnapshotSupplier, emoji as eo, headings as ho,
     inspect_queryu_cache, inspect_snapshots, names, names as an, new_report, source_inventory, web,
 )
 
@@ -473,14 +464,11 @@ class FakeCache:
         return MemorySupplier(SNAPSHOT_PAGES).snapshot(entry)
 
 
-def test_queryu_adapter_and_deprecated_alias_agree():
+def test_queryu_adapter_uses_canonical_supplier_contract():
     assert isinstance(QueRyuCacheSource(FakeCache()), SnapshotSupplier)
-    new = inspect_queryu_cache(Html(), FakeCache())
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        old = inspect_cache(Html(), FakeCache())
-    assert old == new
-    assert any(issubclass(w.category, DeprecationWarning) for w in caught)
+    expected = inspect_snapshots(Html(), MemorySupplier(SNAPSHOT_PAGES))
+    assert inspect_queryu_cache(Html(), FakeCache()) == expected
+    assert not hasattr(blueprobe, "inspect_cache")
 
 
 # ──── web ─────────────────────────────────────────────────────────

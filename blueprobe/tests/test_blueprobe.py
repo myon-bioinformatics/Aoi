@@ -9,6 +9,7 @@ import importlib.util
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -25,14 +26,7 @@ from blueprobe import inspect, load_source, mask_digits, normalize, to_markdown
 from probelib import npb_calendar
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from probelib import load_cli_args
 
 
 # ──── core ────────────────────────────────────────────────────────
@@ -61,6 +55,22 @@ def test_load_source_rejects_odd_names(name):
 
 def test_load_source_accepts_dotted_module_names():
     assert load_source("probelib.npb_calendar") is npb_calendar
+
+
+def test_core_import_does_not_activate_npb_subfeatures(tmp_path):
+    """Generic observer stays independent until a probelib source is selected."""
+    code = (
+        "import sys\n"
+        f"sys.path.insert(0, {str(Path(__file__).resolve().parents[1])!r})\n"
+        "import blueprobe\n"
+        "assert hasattr(blueprobe, 'inspect')\n"
+        "assert not any(k == 'probelib' or k.startswith('probelib.') for k in sys.modules)\n"
+        "print('generic observer imported without NPB')\n"
+    )
+    run = subprocess.run([sys.executable, "-I", "-S", "-c", code], cwd=tmp_path,
+                         capture_output=True, text=True, check=False, timeout=15)
+    assert run.returncode == 0, run.stderr
+    assert "generic observer imported without NPB" in run.stdout
 
 
 def test_mask_digits():
@@ -157,12 +167,12 @@ def test_listing_cannot_silently_ignore_pattern(capsys):
 # ──── url ─────────────────────────────────────────────────────────
 
 ROOT = Path(__file__).resolve().parents[1]
-_cli_args = load_vendored("blueprobe_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 
 
-def _cache_core(queryu):
-    """Require the canonical package; never search historical paths."""
-    path = Path(queryu) / "queryulib" / "cache_core.py"
+def _queryu_source(queryu):
+    """Require the canonical source file; never search historical cache modules."""
+    path = Path(queryu) / "queryu.py"
     if not path.is_file():
         raise FileNotFoundError(path)
     return path
@@ -229,7 +239,7 @@ class UrlStandaloneTest(unittest.TestCase):
             result = _cli_args.run_cli(script, "http://127.0.0.1:1/", "--cache", str(Path(tmp) / "cache"),
                                        python_options=("-I",), timeout=10)
             self.assertEqual(result.returncode, 2)
-            self.assertIn("cache_core.py", result.stderr)
+            self.assertIn("queryu.py", result.stderr)
             self.assertIn("aoi.py", result.stderr)
             self.assertFalse((Path(tmp) / "cache").exists())
 
@@ -252,10 +262,10 @@ class UrlStandaloneTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, local_http_server() as server:
             root = Path(tmp)
             shutil.copy2(ROOT / "blueprobe.py", root / "blueprobe.py")
-            shutil.copytree(_cache_core(queryu).parent, root / "queryulib")
+            shutil.copy2(_queryu_source(queryu), root / "queryu.py")
             cache, url = root / "cache", f"http://127.0.0.1:{server.server_port}/"
             result = _cli_args.run_cli(root / "blueprobe.py", url, "--cache", str(cache),
-                                       python_options=("-I",), timeout=10)
+                                       python_options=("-S",), timeout=10, env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")})
             self.assertEqual(result.returncode, 0, result.stderr)
             entry = json.loads((cache / "manifest.jsonl").read_text())
             self.assertEqual(entry["url"], url)
@@ -266,17 +276,19 @@ class UrlStandaloneTest(unittest.TestCase):
         queryu = os.environ.get("QUERYU_ROOT")
         if not queryu:
             self.skipTest("set QUERYU_ROOT to a QueRyu checkout")
-        from queryulib import cache_core as module
-        self.assertEqual(Path(module.__file__).resolve(), _cache_core(queryu).resolve())
+        spec = importlib.util.spec_from_file_location("verified_queryu", _queryu_source(queryu))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertEqual(Path(module.__file__).resolve(), _queryu_source(queryu).resolve())
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             shutil.copy2(ROOT / "blueprobe.py", root / "blueprobe.py")
-            shutil.copytree(_cache_core(queryu).parent, root / "queryulib")
+            shutil.copy2(_queryu_source(queryu), root / "queryu.py")
             cache = root / "cache"
             with local_http_server() as server:
                 url = f"http://127.0.0.1:{server.server_port}/"
                 result = _cli_args.run_cli(root / 'blueprobe.py', url, '--cache', str(cache),
-                                           python_options=('-I',), timeout=10)
+                                           python_options=('-S',), timeout=10, env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")})
                 self.assertEqual(result.returncode, 0, result.stderr)
             store = module.Cache(cache)
             entry = store.latest()[url]
@@ -293,8 +305,8 @@ class UrlStandaloneTest(unittest.TestCase):
 
 
 def test_old_cache_layout_is_not_a_valid_source(tmp_path):
-    old = tmp_path / "core" / "cache_core.py"
-    old.parent.mkdir()
-    old.write_text("# old layout")
+    for old in (tmp_path / "core/cache_core.py", tmp_path / "queryulib/cache_core.py"):
+        old.parent.mkdir(parents=True, exist_ok=True)
+        old.write_text("# old layout")
     with pytest.raises(FileNotFoundError):
-        _cache_core(tmp_path)
+        _queryu_source(tmp_path)

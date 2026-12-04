@@ -54,10 +54,10 @@ def aoi_root() -> Path:
 
 @pytest.fixture(scope="session")
 def sibling_env() -> dict:
-    """子プロセス用の env。兄弟（queryulib.ask・propositions・rule_search）は、この process で見つかった場所だけを渡す。
+    """子プロセス用の env。兄弟（queryulib.ask・pythlib）は、この process で見つかった場所だけを渡す。
 
     現在の checkout root を最初に渡す。Aoi 側の別コピーを誤って読まない。
     """
     queryu = Path(importlib.util.find_spec("queryulib").origin).resolve().parent.parent
-    dirs = dict.fromkeys([str(_REPO), str(queryu), *(str(Path(importlib.util.find_spec(name).origin).parent) for name in ("propositions", "rule_search"))])
+    dirs = dict.fromkeys([str(_REPO), str(queryu), str(Path(importlib.util.find_spec("pythlib").origin).resolve().parent.parent)])
     return {**os.environ, "PYTHONPATH": os.pathsep.join(dirs)}

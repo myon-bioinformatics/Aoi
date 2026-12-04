@@ -245,7 +245,9 @@ def test_overlap_file_uses_the_numpy_mask_without_filling_nulls(tmp_path):
     ]
     overlap = load_overlap(path, conds)
     import polars as pl
-    import rule_search
+    from pythlib import propositions, rule_search
+    from draglib.overlap import _engines
+    assert _engines() == (rule_search, propositions)
 
     frame = pl.read_ndjson(path)
     matrix = rule_search._masks_to_matrix([rule_search._mask(frame, [cond]) for cond in conds], frame.height)

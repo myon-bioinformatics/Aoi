@@ -5,7 +5,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-import propositions
+from pythlib import propositions
 from queryulib.ask import registration_status
 from dragowing import contingency, format_contingency_cell, logic_lines, render_forms_table, render_item, render_logic, main
 
@@ -134,10 +134,33 @@ def test_forms_do_not_require_ask(monkeypatch):
 
 def test_missing_native_sibling_names_aoi_py(monkeypatch):
     import dragowing as forms
-    monkeypatch.setitem(sys.modules, "rule_search", None)
+    monkeypatch.setitem(sys.modules, "pythlib.rule_search", None)
     with pytest.raises(ModuleNotFoundError, match=r"aoi\.py") as caught:
-        forms._sibling("rule_search", "PythDRagoras")
-    assert caught.value.name == "rule_search"
+        forms._sibling("pythlib.rule_search", "PythDRagoras")
+    assert caught.value.name == "pythlib.rule_search"
+
+
+def test_missing_native_parent_package_names_aoi_py(monkeypatch):
+    import dragowing as forms
+
+    def missing(name):
+        raise ModuleNotFoundError("missing package", name="pythlib")
+
+    monkeypatch.setattr(forms.importlib, "import_module", missing)
+    with pytest.raises(ModuleNotFoundError, match=r"aoi\.py"):
+        forms._sibling("pythlib.rule_search", "PythDRagoras")
+
+
+def test_native_sibling_preserves_transitive_dependency_failure(monkeypatch):
+    import dragowing as forms
+
+    def missing(name):
+        raise ModuleNotFoundError("missing dependency", name="polars")
+
+    monkeypatch.setattr(forms.importlib, "import_module", missing)
+    with pytest.raises(ModuleNotFoundError) as caught:
+        forms._sibling("pythlib.rule_search", "PythDRagoras")
+    assert caught.value.name == "polars"
 
 
 # ==== 表示と既存の評価器の照合（旧 test_forms_review.py）: compare the display against the existing evaluator, without changing its decisions

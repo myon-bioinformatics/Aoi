@@ -221,7 +221,7 @@ def _sibling(module: str, project: str):
     try:
         return importlib.import_module(module)
     except ModuleNotFoundError as error:
-        if error.name != module:
+        if error.name != module and not (error.name and module.startswith(error.name + ".")):
             raise
         raise ModuleNotFoundError(
             f"{module}（{project}）が見つからない。Aoi の aoi.py から動かす: python aoi.py dragowing/dragowing.py RESULTS"

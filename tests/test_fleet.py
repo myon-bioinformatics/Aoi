@@ -176,3 +176,35 @@ class SharedFailureHandoffTests(unittest.TestCase):
             self.assertIn("contents: read", job)
             self.assertIn("actions: read", job)
             self.assertNotIn(": write", job)
+
+
+def test_ci_checkout_and_overlay_use_one_verified_git_provider(tmp_path, monkeypatch):
+    provider = load_cli_args()
+    helper = provider.load_vendored("nagoyaction_ci_helper_test", ROOT / "scripts/ci_checks.py")
+    identity = provider.load_vendored("nagoyaction_ci_gh_identity", ROOT / "vendor/gh_identity.py")
+    assert helper.ghi is identity
+    expected = "a" * 40
+    calls = []
+    monkeypatch.setattr(identity, "checkout_sha", lambda path: calls.append(path) or expected)
+    helper._verify_aoi_sha(tmp_path, expected, strict=True)
+    assert calls == [tmp_path]
+    with pytest.raises(SystemExit):
+        helper._verify_aoi_sha(tmp_path, "b" * 40, strict=True)
+    def missing(path):
+        raise identity.GitInspectionError("unverified checkout")
+    monkeypatch.setattr(identity, "checkout_sha", missing)
+    with pytest.raises(SystemExit, match="failed to read Aoi HEAD"):
+        helper._verify_aoi_sha(tmp_path, expected, strict=False)
+
+
+def test_vendor_check_never_accepts_missing_exit_status(tmp_path, monkeypatch):
+    from argparse import Namespace
+    from types import SimpleNamespace
+    provider = load_cli_args()
+    helper = provider.load_vendored("nagoyaction_ci_helper_test", ROOT / "scripts/ci_checks.py")
+    monkeypatch.setattr(helper, "_verify_aoi_sha", lambda *args, **kwargs: None)
+    statuses = iter((0, None))
+    monkeypatch.setattr(provider, "run_command", lambda *args, **kwargs:
+                        SimpleNamespace(returncode=next(statuses)))
+    assert helper._cmd_verify_vendor_aoi(Namespace(aoi=str(tmp_path),
+        expected_sha="a" * 40, strict=True, repo_id="1402862784")) == 1

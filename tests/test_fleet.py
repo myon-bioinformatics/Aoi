@@ -83,9 +83,12 @@ def test_query_retention_keeps_evidence_without_obsolete_benchmark():
 @pytest.mark.parametrize('layout', ['probelib/', '', 'npb/'])
 @pytest.mark.parametrize('damage', ['none', 'missing', 'changed'])
 def test_source_receipts(tmp_path, layout, damage, monkeypatch):
-    import sys
-    sys.path.insert(0, str(ROOT / 'scripts'))
-    import ci_checks
+    from runpy import run_path
+    from types import SimpleNamespace
+
+    # The parent test suite can already have its own ci_checks in sys.modules.
+    monkeypatch.setitem(sys.modules, "ci_checks", SimpleNamespace())
+    check_source = run_path(str(ROOT / "scripts/ci_checks.py"))["check_source"]
 
     repo = tmp_path / 'repo'
     repo.mkdir()
@@ -106,9 +109,9 @@ def test_source_receipts(tmp_path, layout, damage, monkeypatch):
     summary = tmp_path / 'summary'
     monkeypatch.setenv('GITHUB_STEP_SUMMARY', str(summary))
     try:
-        ci_checks.check_source(repo, 'blueprobe.py', strict=True)
-        ci_checks.check_source(repo, 'probelib/npb_calendar.py', strict=True)
-        ci_checks.check_source(repo, 'probelib/npb_team_annual.py', strict=True)
+        check_source(repo, 'blueprobe.py', strict=True)
+        check_source(repo, 'probelib/npb_calendar.py', strict=True)
+        check_source(repo, 'probelib/npb_team_annual.py', strict=True)
         ok = True
     except SystemExit:
         ok = False

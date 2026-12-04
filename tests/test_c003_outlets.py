@@ -99,35 +99,35 @@ def test_later_rounds_stay_outside_earlier_scopes():
     r9 = [u for u in units if u["pipe"]]
     assert len(r9) == 528 and not any(u["vary"] or u["cross3c"] or u["cross4"] or u["ring"] or u["flow"] for u in r9)
     assert all(u["p_branch"] + u["p_merge"] + u["p_pump"] + u["p_ring"] == 1 for u in r9)
-    units = [u for u in units if not (u["edge3"] or u["edge2"] or u["cross3"] or u["cross3c"] or u["cross4"] or u["vary"]
+    early_units = [u for u in units if not (u["edge3"] or u["edge2"] or u["cross3"] or u["cross3c"] or u["cross4"] or u["vary"]
                                       or u["pipe"] or u["ladder"] or u["olad"] or u["ilad"] or u["pipe2"] or u["coarse2"]
                                       or u["tlad"] or u["pipe3"] or u["rnd"] or u["rnd2"] or u["pipe4"]
                                       or u["eng"] or u["form"] or u["eng2"] or u["oval"])]
-    r17 = [u for u in units_mod.read_units() if u["oval"]]
+    r17 = [u for u in units if u["oval"]]
     assert len(r17) == 108 and not any(u["eng2"] or u["valve_only"] or u["olad"] for u in r17)
     assert len({(u["team"], u["h"], u["steps"]) for u in r17}) == len(r17)
-    r16 = [u for u in units_mod.read_units() if u["eng2"]]
+    r16 = [u for u in units if u["eng2"]]
     assert len(r16) == 96 and not any(u["eng"] or u["form"] for u in r16)
     assert len({(u["team"], u["h"], u["steps"]) for u in r16}) == len(r16)
-    r15 = [u for u in units_mod.read_units() if u["eng"] or u["form"]]
+    r15 = [u for u in units if u["eng"] or u["form"]]
     assert len(r15) == 336 and not any(u["rnd2"] or u["pipe4"] or u["pipe"] or u["ladder"] or u["tlad"] for u in r15)
     assert len({(u["team"], u["h"], u["steps"]) for u in r15}) == len(r15)  # 同じ計算を 2 度数えない
-    r14 = [u for u in units_mod.read_units() if u["rnd2"] or u["pipe4"]]
+    r14 = [u for u in units if u["rnd2"] or u["pipe4"]]
     assert len(r14) == 2040 and not any(u["rnd"] or u["pipe3"] or u["pipe2"] or u["pipe"] or u["tlad"] for u in r14)
     assert len({(u["team"], u["h"], u["steps"]) for u in r14}) == len(r14)  # 同じ計算を 2 度数えない
-    r13 = [u for u in units_mod.read_units() if u["pipe3"] or u["rnd"]]
+    r13 = [u for u in units if u["pipe3"] or u["rnd"]]
     assert len(r13) == 1512 and not any(u["pipe"] or u["pipe2"] or u["tlad"] or u["ladder"] or u["vary"] for u in r13)
     assert len({(u["team"], u["h"], u["steps"]) for u in r13}) == len(r13)  # 同じ計算を 2 度数えない
-    r12 = [u for u in units_mod.read_units() if u["pipe2"] or u["coarse2"] or u["tlad"]]
+    r12 = [u for u in units if u["pipe2"] or u["coarse2"] or u["tlad"]]
     assert len(r12) == 1576 and not any(u["pipe"] or u["p_branch"] or u["p_ring"] or u["ladder"] or u["ilad"] or u["vary"]
                                         for u in r12)
     assert len({(u["team"], u["h"], u["steps"]) for u in r12}) == len(r12)  # 同じ計算を 2 度数えない
-    r11 = [u for u in units_mod.read_units() if u["olad"] or u["ilad"]]
+    r11 = [u for u in units if u["olad"] or u["ilad"]]
     assert len(r11) == 1428 and not any(u["ladder"] or u["valve_only"] or u["independent"] or u["two_stage"] for u in r11)
     assert len({(u["team"], u["h"]) for u in r11}) == len(r11)  # 同じ計算を 2 度数えない
-    r10 = [u for u in units_mod.read_units() if u["ladder"]]
+    r10 = [u for u in units if u["ladder"]]
     assert len(r10) == 264 and not any(u["vary"] or u["pipe"] or u["chain3b"] or u["edge2"] for u in r10)
-    assert (len(units) - len(r2) - len(r3) - len(r4) - len(r5), len(r2), len(r3), len(r4), len(r5)) == (338, 140, 460, 450, 308)
+    assert (len(early_units) - len(r2) - len(r3) - len(r4) - len(r5), len(r2), len(r3), len(r4), len(r5)) == (338, 140, 460, 450, 308)
     assert not any(u["valve_only"] or u["mixed"] or u["pump_only"] or u["has_delay"] for u in r2 + r3 + r4 + r5)
     assert not any(u["gentle"] or u["chain"] for u in r3 + r4 + r5)
     assert not any(u["native"] or u["chain2"] or u["fed"] for u in r4 + r5)

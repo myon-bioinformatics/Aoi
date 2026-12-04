@@ -2111,7 +2111,7 @@ def linalg_collect(scope: str, which: str) -> dict:
     if which not in {"real", "min"}:
         raise ValueError(f"unknown arm: {which}")
     # Validate the production binding before overriding only the reference arm.
-    shipped = suggest._load_numpy_min()
+    shipped = suggest.np
     _identity(shipped, SUGGEST_MIN_FILE)
     selected = np if which == "real" else shipped
     modules = {"suggest": suggest, "littlebit_prune": lp, "rule_search": rs}

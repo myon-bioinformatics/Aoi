@@ -45,8 +45,8 @@ def snapshot(root, cycle, seed):
     files = [cycle / name for name in
              ("analysis.toml", "propositions.toml", "sets.toml", "outputs/season.jsonl")]
     files += [root / "uv.lock", root / "pyproject.toml"]
-    # PythDRagoras #46 以降、sets・propositions などは pythdragoras/core/。無い Aoi（取り込み前）では空。
-    for folder in ("research_loop", "pythdragoras", "pythdragoras/core"):
+    # Include the canonical package in the research source identity.
+    for folder in ("research_loop", "pythdragoras", "pythdragoras/pythlib"):
         files += sorted((root / folder).glob("*.py"))
     result = {}
     for path in files:
@@ -206,7 +206,7 @@ def step(root, cycle):
     # Internal protocol. It never writes a checkpoint; parent remains the sole writer.
     request = json.load(sys.stdin)
     sys.dont_write_bytecode = True
-    sys.path[:0] = [str(root / "research_loop"), str(root / "pythdragoras"), str(root / "pythdragoras" / "core")]
+    sys.path[:0] = [str(root / "research_loop"), str(root / "pythdragoras")]
     sys.addaudithook(_readonly_audit)
     from exploration import Explorer, plan
     selected = request.get("input_bundle")

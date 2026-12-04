@@ -390,7 +390,22 @@ both selected modes in `cwd_contract` and the mode of each attempted child;
 a baseline failure has no candidate observation. Keep deletion trials at
 the same cwd mode to avoid confounding the deletion with a cwd change.
 For a cwd-invariant contract, use explicit `@file:` bindings rather than
-depending on the invoking directory. Exact stdout bytes are the default comparison
+depending on the invoking directory.
+For a synthetic application environment use explicit top-level inline tables:
+`environment = { RFP_PROBE_INPUT = "42" }` and
+`candidate_environment = { RFP_PROBE_MOVED = "42" }`. The candidate table
+replaces, rather than overlays, the baseline table; an omitted table keeps
+the baseline and an explicit empty table removes all declared variables.
+Only `RFP_PROBE_` names followed by 1–64 uppercase ASCII letters, digits or
+underscores are supported (64 entries, 16 KiB total); ambient variables and
+runner-controlled settings are not inherited or overridden. Use synthetic
+values, not credentials. The report's `environment_contract` lists declared
+names only. A name-only trial can expose hard-coded string lookups; combine
+with explicitly coordinated Python NAME mutations to test known references
+while leaving dynamic strings unchanged. A changed environment is not allowed
+with deletion trials. This is not support for arbitrary OS or interpreter
+environment mutation.
+Exact stdout bytes are the default comparison
 contract. Set `compare_stderr = true` at the top level of the TOML manifest
 when stderr is also a deterministic part of the declared contract. The
 observer frames stdout and stderr separately (an eight-byte big-endian stdout

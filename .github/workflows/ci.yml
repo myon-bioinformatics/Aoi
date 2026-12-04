@@ -136,7 +136,7 @@ jobs:
         run: python scripts/ci_checks.py verify-vendor-dispatch --parent-dir .parent-driver --manifest vendor.lock.json --expected-parent-sha "${{ steps.parent.outputs.sha }}"
 
   failure-identity:
-    needs: [changes, test, vendor-dispatch, actionlint, python-result-parity]
+    needs: [changes, test, vendor-dispatch, actionlint, python-result-parity, follow-main]
     if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read

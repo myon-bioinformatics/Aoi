@@ -6,6 +6,7 @@ The common gate owns vendor synchronization, final checks and publication.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -13,11 +14,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from check_child_heads import URL_TEMPLATE, _git, _reject_legacy_vendor_consumers, validate_heads
+from check_child_heads import URL_TEMPLATE, _git, _git_bytes, _reject_legacy_vendor_consumers, validate_heads
 from repo_checks import _repository_id
 
 
 SCHEMA = "aoi-subtree-sync/1"
+HOLDOUT_PROVENANCE = Path("cycles/c001-chunichi/outputs/exploratory/littlebit-holdout/holdout.provenance.json")
 PREVIEW_PATHS = (
     ".github/workflows/shared-tools-lock.yml", "child-heads.json",
     "scripts/sync_child_heads.py", "scripts/check_child_heads.py",
@@ -218,6 +220,59 @@ def verify(root: Path, heads: dict, report: dict) -> None:
             raise ValueError("invalid unchanged subtree evidence: " + prefix)
     if previous != prepared:
         raise ValueError("subtree merge chain does not reach prepared commit")
+
+
+
+def promote_reviewed_holdout_transition(root: Path, report: dict) -> bool:
+    """Apply only an explicitly reviewed source-only transition after native sync.
+
+    Historical input, artifact and source_reference hashes are never rewritten.
+    The existing final strict provenance and subtree checks still run.
+    """
+    path = root / HOLDOUT_PROVENANCE
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    pending = manifest.get("pending_source_transition")
+    if pending is None:
+        return False
+    if (manifest.get("schema") != "littlebit-holdout-provenance/1"
+            or manifest.get("candidate_source_snapshot") is not None
+            or set(pending) != {"repository", "commit_sha", "tree_sha",
+                                "previous_sha256", "current_sha256", "reason"}
+            or pending["repository"] != "myon-bioinformatics/PythDRagoras"
+            or not all(re.fullmatch(r"[0-9a-f]{40}", pending[k]) for k in ("commit_sha", "tree_sha"))
+            or not all(re.fullmatch(r"[0-9a-f]{64}", pending[k]) for k in ("previous_sha256", "current_sha256"))
+            or pending["previous_sha256"] == pending["current_sha256"]
+            or not pending["reason"].strip()):
+        raise ValueError("invalid reviewed holdout transition")
+    if report.get("schema") != SCHEMA or report.get("status") != "ready":
+        raise ValueError("holdout transition requires prepared subtree evidence")
+    rows = [row for row in report["children"] if row["repository"] == pending["repository"]]
+    if (len(rows) != 1 or rows[0]["prefix"] != "pythdragoras"
+            or rows[0]["status"] != "merged"
+            or any(rows[0][k] != pending[k] for k in ("commit_sha", "tree_sha"))
+            or _git("rev-parse", "HEAD:pythdragoras", cwd=root).strip() != pending["tree_sha"]):
+        raise ValueError("holdout transition does not match the reviewed child tree")
+    source = "pythdragoras/pythdragoras.py"
+    entries = [row for row in manifest["source_divergence"] if row["path"] == source]
+    if (len(entries) != 1 or entries[0]["current_sha256"] != pending["previous_sha256"]
+            or entries[0]["evidence_sha256"] != manifest["source_sha256"][source]
+            or entries[0]["artifacts_regenerated"] is not False
+            or entries[0]["inputs_regenerated"] is not False):
+        raise ValueError("holdout transition does not match prior reviewed divergence")
+    previous = report["source_sha"]
+    if not re.fullmatch(r"[0-9a-f]{40}", previous):
+        raise ValueError("invalid prior holdout source commit")
+    old = _git_bytes("show", previous + ":" + source, cwd=root)
+    if (hashlib.sha256(old).hexdigest() != pending["previous_sha256"]
+            or hashlib.sha256((root / source).read_bytes()).hexdigest() != pending["current_sha256"]):
+        raise ValueError("holdout transition source digest mismatch")
+    entries[0]["current_sha256"] = pending["current_sha256"]
+    entries[0]["reason"] += " " + pending["reason"]
+    manifest["source_relocation_note"] += (
+        " Reviewed native sync: " + pending["commit_sha"] + " / tree " + pending["tree_sha"] + ".")
+    del manifest["pending_source_transition"]
+    path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return True
 
 
 def main(argv=None) -> int:

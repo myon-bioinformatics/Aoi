@@ -21,6 +21,8 @@ PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main, as the siblings' d
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",
             "vendor/cli_args.py": "dcf92b0bc82cab0b595251edbfe7870526e314ef",
             "vendor/cli_args-LICENSE": "dcf92b0bc82cab0b595251edbfe7870526e314ef",
+            "vendor/gh_identity.py": "89c69ac90c525dd3adafcaa5e0f9a70cbf24a49e",
+            "vendor/gh_identity-LICENSE": "89c69ac90c525dd3adafcaa5e0f9a70cbf24a49e",
             "vendor/cacherecycle.py": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde",        # 📜 CaChereCyCle #37 (spell)
             "vendor/CaChereCyCle-LICENSE": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde"}
 SOURCES = {  # destination -> (repository, source)
@@ -28,6 +30,8 @@ SOURCES = {  # destination -> (repository, source)
     "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
     "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
     "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
+    "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),
+    "vendor/gh_identity-LICENSE": ("myon-bioinformatics/gh_identity", "LICENSE"),
     "vendor/cacherecycle.py": ("myon-bioinformatics/CaChereCyCle", "cacherecycle.py"),
     "vendor/CaChereCyCle-LICENSE": ("myon-bioinformatics/CaChereCyCle", "LICENSE"),
 }
@@ -176,33 +180,56 @@ def test_shared_failure_handoff_declarations():
     assert ".nano-apt/ci/nano_apt.py --list ci/apt-lapack.txt --install --strict" in test_job
     assert (ROOT / "ci/apt-lapack.txt").is_file()
 
-def test_resolver_sparse_checkout_includes_locked_cli_provider():
+def test_resolver_sparse_checkout_includes_locked_providers():
     job = fleet.workflow_job(ROOT, "resolve-vendor")
-    assert "          sparse-checkout: |\n            /scripts/ci_checks.py\n            /vendor/cli_args.py\n" in job
+    assert "          sparse-checkout: |\n            /scripts/ci_checks.py\n            /vendor/cli_args.py\n            /vendor/gh_identity.py\n" in job
     assert "run: python3 scripts/ci_checks.py resolve-deps" in job
     assert (ROOT / "vendor/cli_args.py").is_file()
+    assert (ROOT / "vendor/gh_identity.py").is_file()
 
 
-def test_ci_ref_resolution_and_observed_pytest_status_use_cli_args(monkeypatch, tmp_path):
+def test_ci_dependency_resolution_uses_verified_identity_and_no_partial_outputs(monkeypatch, tmp_path):
+    from runpy import run_path
+
+    checks = run_path(str(ROOT / "scripts/ci_checks.py"))
+    provider = load_vendored("queryu_gh_identity", "vendor/gh_identity.py")
+    assert "_page_repository_id" not in checks and "_resolve_sha" not in checks
+    out = tmp_path / "output"
+    summary = tmp_path / "summary"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    calls = []
+    def resolve(repo, ref, **kwargs):
+        calls.append((repo, ref, kwargs))
+        return {"repository": repo, "repository_id": kwargs["expected_id"], "sha": "a" * 40}
+    monkeypatch.setattr(provider, "verified_repo_ref", resolve)
+    monkeypatch.setitem(checks["cmd_resolve_deps"].__globals__, "run_path",
+                        lambda path: vars(provider))
+    assert checks["cmd_resolve_deps"](event_name="push", ref="refs/heads/main",
+                                      aoi_ref="", blueprobe_ref="b" * 40) == 0
+    assert calls == [
+        ("myon-bioinformatics/Aoi", "refs/heads/main", {"expected_id": 1402862784, "expected_branch": "main"}),
+        ("myon-bioinformatics/BlueProbe", "b" * 40, {"expected_id": 1418210841, "expected_branch": "main"}),
+    ]
+    assert out.read_text() == "aoi_sha=" + "a" * 40 + "\nblueprobe_sha=" + "a" * 40 + "\n"
+    assert "repository id: 1418210841" in summary.read_text()
+    out.unlink()
+    def reject_second(repo, ref, **kwargs):
+        if repo.endswith("/BlueProbe"):
+            raise provider.Error("repository_identity_mismatch")
+        return resolve(repo, ref, **kwargs)
+    monkeypatch.setattr(provider, "verified_repo_ref", reject_second)
+    with pytest.raises(SystemExit, match="repository_identity_mismatch"):
+        checks["cmd_resolve_deps"](event_name="pull_request", ref="refs/pull/1/merge",
+                                   aoi_ref="", blueprobe_ref="")
+    assert not out.exists()
+
+
+def test_ci_observed_pytest_status_uses_cli_args(monkeypatch, tmp_path):
     from runpy import run_path
     from types import SimpleNamespace
 
     checks = run_path(str(ROOT / "scripts/ci_checks.py"))
-    calls = []
-    def resolve(repo, ref):
-        calls.append((repo, ref))
-        return "a" * 40 if ref == "refs/heads/main" else None
-
-    resolve_sha = checks["_resolve_sha"]
-    monkeypatch.setitem(resolve_sha.__globals__, "ls_remote", resolve)
-    assert resolve_sha("owner/repo", "") == "a" * 40
-    assert resolve_sha("owner/repo", "b" * 40) == "b" * 40
-    with pytest.raises(SystemExit):
-        resolve_sha("owner/repo", "missing")
-    with pytest.raises(SystemExit):
-        resolve_sha("owner/repo", "bad ref")
-    assert calls == [("owner/repo", "refs/heads/main"), ("owner/repo", "refs/heads/missing")]
-
     command_calls = []
     def observe(command, **kwargs):
         command_calls.append((command.argv, kwargs))

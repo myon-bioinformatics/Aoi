@@ -6,17 +6,14 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 from runpy import run_path
 
 ROOT = Path(__file__).resolve().parents[1]
 _cli_args = run_path(str(ROOT / "vendor/cli_args.py"))
-Command, run_command, ls_remote = (_cli_args[key] for key in ("Command", "run_command", "ls_remote"))
-SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+Command, run_command = (_cli_args[key] for key in ("Command", "run_command"))
 NAGOYA_HEAD = "4c1c6cabb278e6bd69192090da8768130f987e30"
 
 
@@ -40,59 +37,29 @@ def _provenance_fail(msg: str, *, strict: bool) -> None:
     _append_summary(f"WARNING: {msg}\n")
 
 
-def _page_repository_id(repo: str) -> str:
-    req = urllib.request.Request(f"https://github.com/{repo}", headers={"User-Agent": "QueRyu-CI"})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            html = resp.read().decode("utf-8", "replace")
-    except OSError:
-        return ""
-    match = re.search(r"octolytics-dimension-repository_id.{0,40}content=.([0-9]+)", html)
-    return match.group(1) if match else ""
-
-
-def _resolve_sha(repo: str, override: str) -> str:
-    if override:
-        if SHA_RE.fullmatch(override):
-            return override
-        if re.fullmatch(r"refs/[A-Za-z0-9._/-]+", override):
-            ref = override
-        elif re.fullmatch(r"[A-Za-z0-9._/-]+", override):
-            ref = f"refs/heads/{override}"
-        else:
-            raise SystemExit(f"ref override for {repo} is not a full commit or a simple ref")
-    else:
-        ref = "refs/heads/main"
-    sha = ls_remote(repo, ref)
-    if sha is None or not SHA_RE.fullmatch(sha):
-        raise SystemExit(f"could not resolve {repo}")
-    return sha
-
-
 def cmd_resolve_deps(*, event_name: str, ref: str, aoi_ref: str, blueprobe_ref: str) -> int:
-    """Resolve and verify Aoi and BlueProbe repository identities and target SHAs."""
+    """Resolve exact refs from the canonical verified public repository identities."""
     strict = _is_strict(event_name, ref)
     mode = "strict" if strict else "report-only"
     _append_summary(f"## Dependency resolution\nSource provenance mode: {mode}\n")
-    gh_out = os.environ.get("GITHUB_OUTPUT", "").strip()
-
-    for key, repo, override in (
-        ("aoi", "myon-bioinformatics/Aoi", aoi_ref),
-        ("blueprobe", "myon-bioinformatics/BlueProbe", blueprobe_ref),
+    ghi = run_path(str(ROOT / "vendor/gh_identity.py"))
+    resolved = []
+    for key, repo, repo_id, override in (
+        ("aoi", "myon-bioinformatics/Aoi", 1402862784, aoi_ref),
+        ("blueprobe", "myon-bioinformatics/BlueProbe", 1418210841, blueprobe_ref),
     ):
-        api_id = run_command(
-            Command(["gh", "api", f"repos/{repo}", "--jq", ".id"]), check=True,
-        ).stdout.strip()
-        if not api_id.isdigit():
-            raise SystemExit(f"repository id missing for {repo}")
-        page_id = _page_repository_id(repo)
-        if not page_id or page_id != api_id:
-            _provenance_fail(f"{repo} repository id mismatch (api {api_id}, public page {page_id or 'missing'})", strict=strict)
-        sha = _resolve_sha(repo, override)
+        try:
+            row = ghi["verified_repo_ref"](repo, override or "refs/heads/main",
+                                          expected_id=repo_id, expected_branch="main")
+        except (ghi["Error"], ValueError) as exc:
+            raise SystemExit(f"repository/ref verification failed for {repo}: {exc}") from exc
+        resolved.append((key, row))
+    gh_out = os.environ.get("GITHUB_OUTPUT", "").strip()
+    for key, row in resolved:
         if gh_out:
             with open(gh_out, "a", encoding="utf-8") as handle:
-                handle.write(f"{key}_sha={sha}\n")
-        _append_summary(f"### {repo}\n- repository id: {api_id}\n- resolved sha: {sha}\n")
+                handle.write(f"{key}_sha={row['sha']}\n")
+        _append_summary(f"### {row['repository']}\n- repository id: {row['repository_id']}\n- resolved sha: {row['sha']}\n")
     return 0
 
 

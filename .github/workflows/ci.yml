@@ -70,6 +70,7 @@ jobs:
           sparse-checkout: |
             /scripts/ci_checks.py
             /vendor/cli_args.py
+            /vendor/gh_identity.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve latest main

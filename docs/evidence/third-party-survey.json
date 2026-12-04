@@ -824,23 +824,23 @@
       "import_sites": 1
     },
     "pytest": {
-      "attribute_uses": 1413,
+      "attribute_uses": 1421,
       "attributes": {
         "ExitCode.OK": 3,
         "ExitCode.TESTS_FAILED": 3,
         "Module": 1,
         "StashKey": 2,
         "UsageError": 13,
-        "approx": 411,
+        "approx": 414,
         "fail": 33,
         "fixture": 53,
         "hookimpl": 3,
         "importorskip": 13,
-        "mark.parametrize": 308,
+        "mark.parametrize": 311,
         "mark.skipif": 9,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 541,
+        "raises": 543,
         "skip": 13,
         "warns": 3,
         "xfail": 1
@@ -947,22 +947,22 @@
           "import_sites": 11
         },
         "sakanalytics": {
-          "attribute_uses": 433,
+          "attribute_uses": 441,
           "attributes": {
             "UsageError": 2,
-            "approx": 249,
+            "approx": 252,
             "fixture": 7,
             "importorskip": 2,
-            "mark.parametrize": 61,
+            "mark.parametrize": 64,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 107,
+            "raises": 109,
             "skip": 1,
             "warns": 1
           },
           "dynamic_import_sites": 0,
-          "files": 12,
-          "import_sites": 12
+          "files": 13,
+          "import_sites": 13
         },
         "scripts": {
           "attribute_uses": 1,
@@ -1029,8 +1029,8 @@
       ],
       "distinct_attributes": 18,
       "dynamic_import_sites": 1,
-      "files": 101,
-      "import_sites": 104
+      "files": 102,
+      "import_sites": 105
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -2722,21 +2722,10 @@
     },
     {
       "attributes": {
-        "DataFrame": 2,
-        "col": 6
-      },
-      "dynamic_lines": [],
-      "file": "sakanalytics/core/proposition_seed_audit.py",
-      "import_sites": 1,
-      "package": "polars",
-      "tree": "sakanalytics"
-    },
-    {
-      "attributes": {
         "DataFrame": 1
       },
       "dynamic_lines": [],
-      "file": "sakanalytics/npb/moshimo_box.py",
+      "file": "sakanalytics/sakalib/moshimo_box.py",
       "import_sites": 1,
       "package": "polars",
       "tree": "sakanalytics"
@@ -2749,7 +2738,18 @@
         "read_ndjson": 1
       },
       "dynamic_lines": [],
-      "file": "sakanalytics/npb/moshimo_pool.py",
+      "file": "sakanalytics/sakalib/moshimo_pool.py",
+      "import_sites": 1,
+      "package": "polars",
+      "tree": "sakanalytics"
+    },
+    {
+      "attributes": {
+        "DataFrame": 2,
+        "col": 6
+      },
+      "dynamic_lines": [],
+      "file": "sakanalytics/sakalib/proposition_seed_audit.py",
       "import_sites": 1,
       "package": "polars",
       "tree": "sakanalytics"
@@ -2759,7 +2759,7 @@
         "__version__": 1
       },
       "dynamic_lines": [],
-      "file": "sakanalytics/npb/season_exact.py",
+      "file": "sakanalytics/sakalib/season_exact.py",
       "import_sites": 2,
       "package": "ortools",
       "tree": "sakanalytics"
@@ -2772,7 +2772,7 @@
         "lit": 1
       },
       "dynamic_lines": [],
-      "file": "sakanalytics/npb/synthetic_rule_discovery.py",
+      "file": "sakanalytics/sakalib/synthetic_rule_discovery.py",
       "import_sites": 1,
       "package": "polars",
       "tree": "sakanalytics"
@@ -2806,9 +2806,21 @@
         "when": 13
       },
       "dynamic_lines": [],
-      "file": "sakanalytics/npb/team_season.py",
+      "file": "sakanalytics/sakalib/team_season.py",
       "import_sites": 1,
       "package": "polars",
+      "tree": "sakanalytics"
+    },
+    {
+      "attributes": {
+        "approx": 3,
+        "mark.parametrize": 3,
+        "raises": 2
+      },
+      "dynamic_lines": [],
+      "file": "sakanalytics/tests/test_affine_moments.py",
+      "import_sites": 1,
+      "package": "pytest",
       "tree": "sakanalytics"
     },
     {

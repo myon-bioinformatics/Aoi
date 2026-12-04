@@ -875,7 +875,7 @@
         "UsageError": 13,
         "approx": 422,
         "fail": 33,
-        "fixture": 55,
+        "fixture": 56,
         "hookimpl": 3,
         "importorskip": 12,
         "mark.parametrize": 319,
@@ -1011,7 +1011,7 @@
           "attributes": {
             "approx": 113,
             "fail": 8,
-            "fixture": 17,
+            "fixture": 18,
             "importorskip": 1,
             "mark.parametrize": 103,
             "mark.skipif": 3,
@@ -3284,9 +3284,9 @@
     {
       "attributes": {
         "fail": 1,
-        "fixture": 1,
+        "fixture": 2,
         "mark.parametrize": 2,
-        "raises": 6
+        "raises": 5
       },
       "dynamic_lines": [],
       "file": "tests/test_child_registry.py",

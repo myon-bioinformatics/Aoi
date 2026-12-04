@@ -204,10 +204,9 @@ def main(argv=None) -> int:
 
     sys.path.insert(0, str(args.repo / "pythdragoras"))
 
-    sys.path.insert(0, str(args.repo / "pythdragoras" / "core"))  # PythDRagoras #46: propositions などは core/
     sys.path.insert(0, str(args.repo / "sakanalytics"))
     import polars as pl
-    import propositions as P
+    from pythlib import propositions as P
     import pythdragoras as PD
     from sakalib import team_season as sa
 

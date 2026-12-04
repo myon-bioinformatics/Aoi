@@ -301,6 +301,11 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         self.history = {}
         self.old_generator = b'original generator\n'
         self.freeze(saved.EXPERIMENT_REF, self.generator, self.old_generator)
+        self.predicate_original = b'original predicate\n'
+        self.predicate_old = 'pythdragoras/core/propositions.py'
+        self.predicate_new = 'pythdragoras/pythlib/propositions.py'
+        self.history[saved.EXPERIMENT_REF, self.predicate_old] = self.predicate_original
+        self.write(self.predicate_new, self.predicate_original)
         holdout = dict(source_reference=saved.HOLDOUT_REF, source_sha256={},
                        inputs_sha256={}, artifacts_sha256={})
         self.write(f'{saved.OUT}/littlebit-holdout/holdout.provenance.json',
@@ -312,6 +317,8 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
             hashes = dict(analysis_sha256=_sha(original),
                           generator_sha256=_sha(self.old_generator))
             report = dict(inputs=hashes) if field.startswith('inputs.') else hashes
+            if folder == 'proposition-evaluation':
+                report['predicate_code_sha256'] = _sha(self.predicate_original)
             self.freeze(saved.EXPERIMENT_REF, f'{saved.OUT}/{folder}/{artifact}',
                         json.dumps(report).encode())
 
@@ -351,12 +358,68 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
                        json.dumps(sidecar).encode())
 
     def test_original_and_relocated_sources_verify_without_rewriting_evidence(self):
-        self.assertEqual(self.audit()['verified_sources'], 4)
+        self.assertEqual(self.audit()['verified_sources'], 5)
         self.move_sources()
         before = {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()}
         self.assertEqual(self.audit()['frozen_experiments'], 2)
-        self.assertEqual(self.audit()['verified_sources'], 4)
+        self.assertEqual(self.audit()['verified_sources'], 5)
         self.assertEqual(before, {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()})
+
+    def test_holdout_pythlib_relocation_preserves_frozen_history(self):
+        old = 'pythdragoras/propositions.py'
+        new = 'pythdragoras/pythlib/propositions.py'
+        original = b'original proposition engine'
+        # The two frozen experiments reference the same current predicate file.
+        current = self.predicate_original
+        self.freeze(saved.HOLDOUT_REF, old, original)
+        self.write(new, current)
+        (self.root / old).unlink()
+        artifact = 'holdout-result.json'
+        self.write(artifact, b'frozen result')
+        manifest = dict(source_reference=saved.HOLDOUT_REF,
+                        source_sha256={old: _sha(original)},
+                        source_relocations={old: new}, inputs_sha256={},
+                        artifacts_sha256={artifact: _sha(b'frozen result')},
+                        source_divergence=[dict(path=old, evidence_sha256=_sha(original),
+                            current_sha256=_sha(current), artifacts_regenerated=False,
+                            inputs_regenerated=False, reason='reviewed package import')])
+        self.write(f'{saved.OUT}/littlebit-holdout/holdout.provenance.json',
+                   json.dumps(manifest).encode())
+        self.assertEqual(self.audit()['verified_sources'], 6)
+        self.assertEqual((self.root / artifact).read_bytes(), b'frozen result')
+        self.write(new, b'changed without review')
+        with self.assertRaisesRegex(ValueError, 'invalid divergence'):
+            self.audit()
+        self.write(new, current)
+        self.write(old, original)
+        with self.assertRaisesRegex(ValueError, 'relocation does not match the tree'):
+            self.audit()
+
+    def test_seed_predicate_divergence_requires_pinned_history_and_exact_coverage(self):
+        folder = self.specs[1][0]
+        path = f'{saved.OUT}/{folder}/source-divergence.json'
+        current = b'canonical predicate using the shared Wilson helper\n'
+        self.write(self.predicate_new, current)
+        with self.assertRaisesRegex(ValueError, 'missing or duplicate divergence'):
+            self.audit()
+        row = dict(path=self.predicate_new, field='predicate_code_sha256',
+                   evidence_sha256=_sha(self.predicate_original), current_sha256=_sha(current),
+                   artifacts_regenerated=False, inputs_regenerated=False, reason='reviewed relocation')
+        sidecar = dict(schema='aoi-source-divergence/1', artifact='seed-evaluation.json',
+                       source_divergence=[row])
+        self.write(path, json.dumps(sidecar).encode())
+        self.assertEqual(self.audit()['verified_sources'], 5)
+        for invalid in (dict(row, field='generator_sha256'), dict(row, path=self.predicate_old)):
+            self.write(path, json.dumps(dict(sidecar, source_divergence=[invalid])).encode())
+            with self.assertRaisesRegex(ValueError, 'incorrect divergence coverage'):
+                self.audit()
+        self.write(path, json.dumps(dict(sidecar, source_divergence=[row, row])).encode())
+        with self.assertRaisesRegex(ValueError, 'incorrect divergence coverage'):
+            self.audit()
+        self.write(path, json.dumps(sidecar).encode())
+        self.history[saved.EXPERIMENT_REF, self.predicate_old] = b'wrong historical source'
+        with self.assertRaisesRegex(ValueError, 'recorded hash does not match pinned history'):
+            self.audit()
 
     def test_changed_generator_rejected_after_relocation(self):
         self.move_sources()

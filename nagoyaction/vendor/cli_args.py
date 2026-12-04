@@ -6,7 +6,7 @@ External tools keep their own option semantics; pass their argv unchanged.
 from __future__ import annotations
 
 import argparse, base64, fnmatch, json, math, os, re, shutil, subprocess, sys, tempfile
-from collections import deque; from collections.abc import Sequence as SequenceABC; from dataclasses import asdict, dataclass, field; from difflib import get_close_matches; from pathlib import Path; from threading import Event, Lock, Thread; from typing import Any, Callable, Iterable, Mapping, Sequence, TextIO
+from collections import deque; from collections.abc import Sequence as SequenceABC; from dataclasses import asdict, dataclass, field; from difflib import get_close_matches; from pathlib import Path; from threading import Event, Lock, RLock, Thread; from typing import Any, Callable, Iterable, Mapping, Sequence, TextIO
 
 
 __version__ = "0.0.0"
@@ -17,11 +17,11 @@ __all__ = [
     "select_keys", "require_when",
     "named_path", "int_range", "positive_seconds", "requested_format", "write_error",
     "EXIT_OK", "EXIT_FAILURE", "EXIT_USAGE", "EXIT_PARTIAL",
-    "Command", "CommandResult", "run_command", "CliResult", "run_cli",
+    "Command", "CommandResult", "run_command", "CliResult", "run_cli", "uv_python_command",
     "render_output", "write_output", "pytest_command", "trim_output",
     "pytest_summary", "build_env", "NodeNotFoundError", "is_node_target",
     "resolve_node", "node_command", "run_node", "node_or_command",
-    "remote_repository", "github_file_urls", "github_links", "ls_remote",
+    "remote_repository", "github_file_urls", "github_links", "ls_remote", "load_vendored",
 ]
 
 # Exit vocabulary shared by the agent-facing CLIs across the repositories
@@ -33,6 +33,48 @@ EXIT_USAGE = 2     # usage error or rejected request (argparse's own code)
 EXIT_PARTIAL = 3   # a partial or pending result was still written (never usage)
 
 OUTPUT_FORMATS = ("text", "json")
+
+
+_VENDOR_LOAD_LOCK = RLock()
+
+
+def load_vendored(name: str, path: str | Path):
+    """Load trusted Python source under one explicit repository-unique name.
+
+    The caller supplies the actual file path, not a module search path. Reuse
+    requires the same resolved path; a conflicting name fails closed. Register
+    before execution (dataclasses and recursive imports need this), and remove
+    failed imports. No sys.path changes, fallback or implicit package alias.
+    This executes trusted code and is not a sandbox. Calls through this module
+    share a lock; separate cli_args copies do not coordinate independent loaders.
+    """
+    from importlib.util import module_from_spec, spec_from_file_location
+
+    if not isinstance(name, str) or not name.isidentifier():
+        raise ValueError("expected a single Python module identifier")
+    source = Path(path).resolve(strict=True)
+    if source.suffix != ".py" or not source.is_file():
+        raise ValueError("expected a Python source file")
+    with _VENDOR_LOAD_LOCK:
+        if name in sys.modules:
+            loaded = sys.modules[name]
+            origin = getattr(loaded, "__file__", None)
+            if not isinstance(origin, (str, os.PathLike)) or Path(origin).resolve() != source:
+                raise ImportError(f"module name already bound to another source: {name}")
+            return loaded
+        spec = spec_from_file_location(name, source)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load Python source: {source}")
+        module = module_from_spec(spec)
+        sys.modules[name] = module
+        try:
+            spec.loader.exec_module(module)
+            if sys.modules.get(name) is not module:
+                raise ImportError(f"module changed its registered identity: {name}")
+        except BaseException:
+            sys.modules.pop(name, None)
+            raise
+        return module
 
 
 @dataclass(frozen=True)
@@ -558,21 +600,40 @@ def run_command(command: Command, *, cwd: str | os.PathLike[str] | None = None,
                 env: Mapping[str, str] | None = None,
                 stdin: str | bytes | None = None,
                 max_output_bytes: int | None = None,
-                encoding: str = "utf-8") -> CommandResult:
-    """Capture text decoded with ``encoding`` (replacement on invalid bytes), never use a shell.
+                encoding: str = "utf-8", capture: bool = True, check: bool = False) -> CommandResult:
+    """Run a command without a shell; capture text by default.
 
-    Nonzero exits are results. Launch failures raise OSError. Timeout returns
-    partial output and no exit code. env, if provided, replaces the environment.
+    Nonzero exits are results unless check=True, which raises standard subprocess
+    exceptions for nonzero exit, timeout or incomplete output. Checked dry runs
+    are invalid. Launch failures raise OSError. Unchecked timeout returns partial
+    output and no exit code. env, if provided, replaces the environment.
     Input accepts text (encoded with ``encoding``) or raw bytes (including NUL
     records). No newline is appended. Output is buffered; streaming, binary
     output and process-tree cleanup are outside this contract. When
     max_output_bytes is set, stdout/stderr share a byte cap and the child is
-    stopped on overflow.
+    stopped on overflow. With capture=False, inherit all three process streams
+    instead (for a live CLI); stdout/stderr in the result are empty, and stdin
+    payloads and output caps are not allowed. Exit and timeout reporting is the same.
     """
+    if type(check) is not bool:
+        raise TypeError("check must be bool")
+    if check and dry_run:
+        raise ValueError("checked execution cannot be a dry run")
     result, _, _ = _run_command_with_bytes(
         command, cwd=cwd, timeout=timeout, dry_run=dry_run, env=env,
-        stdin=stdin, max_output_bytes=max_output_bytes, encoding=encoding,
+        stdin=stdin, max_output_bytes=max_output_bytes, encoding=encoding, capture=capture,
     )
+    if check:
+        if result.timed_out:
+            raise subprocess.TimeoutExpired(result.argv, timeout, output=result.stdout, stderr=result.stderr)
+        if result.output_limited:
+            raise subprocess.SubprocessError("command exceeded the output byte limit")
+        if result.returncode is None:
+            raise subprocess.SubprocessError("command has no observed exit status")
+        if result.returncode != 0:
+            raise subprocess.CalledProcessError(
+                result.returncode, result.argv, output=result.stdout, stderr=result.stderr,
+            )
     return result
 
 
@@ -581,10 +642,14 @@ def _run_command_with_bytes(command: Command, *, cwd: str | os.PathLike[str] | N
                             env: Mapping[str, str] | None = None,
                             stdin: str | bytes | None = None,
                             max_output_bytes: int | None = None,
-                            encoding: str = "utf-8") -> tuple[CommandResult, bytes, bytes]:
+                            encoding: str = "utf-8", capture: bool = True) -> tuple[CommandResult, bytes, bytes]:
     """Like run_command, but also return captured stdout/stderr as raw bytes for the CLI."""
     if type(dry_run) is not bool:
         raise TypeError("dry_run must be bool")
+    if type(capture) is not bool:
+        raise TypeError("capture must be bool")
+    if not capture and (stdin is not None or max_output_bytes is not None):
+        raise ValueError("inherited streams cannot use stdin payload or max_output_bytes")
     if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
         raise ValueError("timeout must be positive and finite")
     if stdin is not None and not isinstance(stdin, (str, bytes)):
@@ -604,7 +669,7 @@ def _run_command_with_bytes(command: Command, *, cwd: str | os.PathLike[str] | N
         )
     try:
         completed = subprocess.run(command.argv, cwd=cwd, timeout=timeout, env=env,
-                                   input=data, capture_output=True, shell=False, check=False)
+                                   input=data, capture_output=capture, shell=False, check=False)
     except subprocess.TimeoutExpired as exc:
         return _command_result_with_bytes(command, None, exc.stdout, exc.stderr, True,
                                           timed_out=True, encoding=encoding)
@@ -716,7 +781,6 @@ class NodeNotFoundError(FileNotFoundError):
     """Raised when Node.js cannot be located or does not meet the minimum version."""
 
 
-_NODE_PROBE_CACHE: dict[str, str] = {}
 _NODE_MIN_MAJOR = 26
 _NODE_VERSION = re.compile(r"(?:^|\s)v?(?P<major>\d+)(?:\.\d+)*", re.IGNORECASE)
 
@@ -733,10 +797,8 @@ def _reject_windows_batch_wrapper(path: str) -> None:
                                 + path)
 
 
-def _probe_node_once(path: str) -> str:
-    cached = _NODE_PROBE_CACHE.get(path)
-    if cached is not None:
-        return cached
+def _probe_node(path: str) -> str:
+    # A path/token is not a runtime identity: PATH or its executable may change.
     _reject_windows_batch_wrapper(path)
     try:
         completed = subprocess.run(
@@ -756,7 +818,6 @@ def _probe_node_once(path: str) -> str:
     if major < _NODE_MIN_MAJOR:
         raise NodeNotFoundError(
             f"cli_args: node version must be {_NODE_MIN_MAJOR} or newer (found {major}): " + path)
-    _NODE_PROBE_CACHE[path] = path
     return path
 
 
@@ -768,7 +829,7 @@ def _node_executable(node: str | os.PathLike[str] | None, *, probe: bool) -> str
         explicit = True
     if explicit:
         path = _token(node)
-        return _probe_node_once(path) if probe else path
+        return _probe_node(path) if probe else path
 
     if not probe:
         env_node = os.environ.get("NODE")
@@ -790,7 +851,7 @@ def _node_executable(node: str | os.PathLike[str] | None, *, probe: bool) -> str
             continue
         seen.add(candidate)
         try:
-            return _probe_node_once(candidate)
+            return _probe_node(candidate)
         except NodeNotFoundError:
             continue
     raise NodeNotFoundError("cli_args: node executable not found")
@@ -842,6 +903,25 @@ def node_or_command(argv: Sequence[str | os.PathLike[str]], *,
         return node_command(tokens[0], *tokens[1:], node=node, node_flags=node_flags,
                             probe=probe)
     return Command(tokens)
+
+
+def uv_python_command(version: str, *args: str | os.PathLike[str],
+                      locked: bool = False, uv: str | os.PathLike[str] = "uv") -> Command:
+    """Build an explicit uv-managed Python invocation, without executing it.
+
+    version is an explicit Python 3 minor (e.g. "3.12"), not a floating selector.
+    By default use no project, suitable for stdlib-only checks with -S.
+    locked=True instead uses the caller's existing project and uv.lock.
+    The external uv command owns interpreter discovery, installation and sync;
+    callers use run_command for execution and check the actual child result.
+    """
+    if not isinstance(version, str) or not re.fullmatch(r"3\.(?:0|[1-9][0-9]*)", version):
+        raise ValueError("expected an explicit Python 3 minor version")
+    if type(locked) is not bool:
+        raise TypeError("locked must be bool")
+    return (Command((_token(uv), "run", "--locked" if locked else "--no-project",
+                     "--managed-python", "--python", version, "--", "python"))
+            .positional(*args))
 
 
 def pytest_command(paths: Sequence[str] = (), *, quiet: bool = False,
@@ -1087,7 +1167,7 @@ def github_links(repository: str, *, ref: str | None = None, path: str | None = 
 
 def ls_remote(repository: str, ref: str = "HEAD", *, timeout: float | None = 60) -> str | None:
     """The commit ``ref`` points at in ``OWNER/NAME`` on GitHub (or a git URL), asked once with no prompt; None when the
-    repository or ref is missing, git is absent, the network fails or it times out."""
+    repository or ref is missing, git is absent, the network fails or it times out. Exact refs (HEAD or a complete\n    refs/... name) must return exactly one valid row for that ref; ambiguity or malformed output fails closed."""
     url = repository if "://" in repository or repository.startswith("git@") else github_links(repository)["repository"]
     if url.startswith("-") or ref.startswith("-"):
         raise ValueError("repository and ref must not start with '-'")
@@ -1098,14 +1178,14 @@ def ls_remote(repository: str, ref: str = "HEAD", *, timeout: float | None = 60)
                              env=env, stdin=b"")
     except OSError:
         return None
-    if result.returncode == 0:
-        for line in result.stdout.splitlines():
-            fields = line.split()
-            if len(fields) != 2 or not re.fullmatch(r"[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?", fields[0]):
-                continue
-            if ref == "HEAD" or (ref.startswith("refs/") and not any(c in ref for c in "*?[")):
-                if fields[1] != ref:
-                    continue
+    if result.returncode != 0:
+        return None
+    exact = ref == "HEAD" or (ref.startswith("refs/") and not any(c in ref for c in "*?["))
+    rows = [line.split() for line in result.stdout.splitlines() if line.strip()]
+    if exact and (len(rows) != 1 or len(rows[0]) != 2 or rows[0][1] != ref):
+        return None
+    for fields in rows:
+        if len(fields) == 2 and re.fullmatch(r"[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?", fields[0]):
             return fields[0]
     return None
 

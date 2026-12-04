@@ -8,7 +8,7 @@ Aoi がサブプロジェクトの小さな再利用APIを管理する。どれ�
 | 🔎 QueRyu | `queryu/queryulib/__init__.py`・`queryu/queryulib/cache_core.py`（`queryulib/` を保つ） | Cache・本文検証・html-snapshot/1。取得・問いの索引は含めない |
 | 🐟 SakAnalytics | `distributions/entries/sakanalytics_api.py`・`period_comparison.py`・`neighbor_comparison.py` | 列を明示した年次・期間比較、記述的な近傍比較 |
 | 🐉 DRAgoWing | `dragowing/dragowing.py` | 汎用系列・行列の図仕様、HTMLレポート・JSONL、ほか DRAgoWing の全部。描画時のPlotly.jsはブラウザ側の依存 |
-| 📐 PythDRagoras | `distributions/entries/pythdragoras_api.py`・`score_math.py`・`period_comparison.py` と `pythdragoras/core/registration_audit.py` | 汎用数値スコアの閾値走査、標本曲線、来歴ラベルの検証 |
+| 📐 PythDRagoras | `distributions/entries/pythdragoras_api.py`・`score_math.py`・`period_comparison.py` と `pythdragoras/pythlib/__init__.py`・`pythdragoras/pythlib/registration_audit.py` | 汎用数値スコアの閾値走査、標本曲線、来歴ラベルの検証 |
 
 どれも Python 3.11 以降で標準ライブラリだけで import できる。QueRyu の Cache は `queryulib/` を維持して配置し、`from queryulib.cache_core import Cache` で読む。他の独立ファイルは同じディレクトリに並べる。各ファイルの公開APIは独立しており、1つのプロセスでも併用できる。ライセンスはリポジトリの `LICENSE`（MIT）で、写す側がファイルと一緒に通知を持つ。Polars/NumPyを使う分析本体は元のAPIとして維持する。全機能の置き換えとは扱わない。QueRyuの取得は現在も同期式である。
 
@@ -27,7 +27,7 @@ NPB・野球の列名、勝敗、順位、CS確率、球団順序は分析本体
 
 ```python
 from sakanalytics_api import compare_periods, discover   # distributions/entries/
-from pythdragoras_api import threshold_curve             # distributions/entries/ と registration_audit.py
+from pythdragoras_api import threshold_curve             # distributions/entries/ と pythlib/（__init__.py・registration_audit.py）
 from dragowing import series_figure   # dragowing/dragowing.py
 
 rows = [dict(sensor="north", year=2024, energy=10),

@@ -284,7 +284,7 @@ def test_known_sources_and_vendor_lock(tmp_path):
         "myon-bioinformatics/markdown": 1374546518,
         "myon-bioinformatics/PySaiyanWeBoo": 1382466695,
     }
-    (tmp_path / "vendor.lock.json").write_text(json.dumps({"files": [
+    (tmp_path / "vendor.lock.json").write_text(json.dumps({"schema": "vendor-lock/1", "files": [
         {"repository": "myon-bioinformatics/markdown"},
         {"repository": "example/new-vendor"},
     ]}), encoding="utf-8")
@@ -292,6 +292,19 @@ def test_known_sources_and_vendor_lock(tmp_path):
     assert repos.count("myon-bioinformatics/markdown") == 1
     extra = next(s for s in localci.sources_for(tmp_path) if s.repo == "example/new-vendor")
     assert extra.repository_id is None
+
+
+@pytest.mark.parametrize("document", [
+    {"schema": "vendor-lock/1", "files": {"old": {"source_repo": "owner/repo"}}},
+    {"files": [{"repository": "owner/repo"}]},
+    {"schema": "vendor-lock/1", "files": [{"source_repo": "owner/repo"}]},
+    {"schema": "vendor-lock/1", "files": [{"repository": "../repo"}]},
+    {"schema": "vendor-lock/1", "files": [None]},
+])
+def test_sources_for_rejects_retired_or_invalid_lock_shapes(tmp_path, document):
+    (tmp_path / "vendor.lock.json").write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(localci.LocalCIError):
+        localci.sources_for(tmp_path)
 
 
 @pytest.mark.parametrize("bad_field,bad_value", [("id", 1), ("full_name", "myon-bioinformatics/web-ui"), ("private", True)])
@@ -331,7 +344,7 @@ def test_resolve_checks_repository_id_and_ref_forms():
 
     source = localci.SOURCES[0]
     direct = localci.resolve_source(source, SHA_A.upper(), opener=opener, runner=runner)
-    assert direct.sha == SHA_A and direct.how == "workflow_dispatch input" and calls == []
+    assert direct.sha == SHA_A and direct.how == "commit" and calls == []
     branched = localci.resolve_source(source, "topic", opener=opener, runner=runner)
     assert branched.sha == SHA_C and branched.how == "refs/heads/topic"
     explicit = localci.resolve_source(source, "refs/heads/feature", opener=opener, runner=runner)
@@ -700,24 +713,37 @@ def _workflow_job(text: str, name: str) -> str:
 
 def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    helper = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     resolve = _workflow_job(text, "resolve-vendor")
     assert "python nagoyaction.py localci resolve --github-output" in resolve
     assert "sha: ${{ steps.resolve.outputs.sha }}" in resolve
     assert "AOI_REPOSITORY_ID" not in resolve
     assert "AOI_REPOSITORY_ID" in _workflow_job(text, "vendor-aoi")
     polars = _workflow_job(text, "polars-min")
-    assert 'test "$(git -C .test-deps/aoi rev-parse HEAD)" = "$AOI_SHA"' in polars
+    assert "scripts/ci_checks.py check-aoi-checkout --aoi .test-deps/aoi --expected-sha" in polars
     assert "needs.resolve-vendor.outputs.sha" in polars
-    assert "nagoyaction/vendor/aoi/shrink/polars_min.py" in polars
-    assert "nagoyaction/vendor/aoi/scripts/shrink_module.py" in polars
-    assert "nagoyaction/vendor/aoi/scripts/shrink_polars.py" in polars
-    assert "nagoyaction/scripts/collect_with_polars_min.py" in polars
-    assert "nagoyaction/tests/test_vendor_aoi.py" in polars
+    assert "scripts/ci_checks.py polars-real --aoi .test-deps/aoi --out reference.json" in polars
+    assert "nagoyaction/vendor/aoi/shrink/polars_min.py" in helper
+    assert "nagoyaction/vendor/aoi/scripts/shrink_module.py" in helper
+    assert "nagoyaction/vendor/aoi/scripts/shrink_polars.py" in helper
+    assert "nagoyaction/scripts/collect_with_polars_min.py" in helper
+    assert "nagoyaction/tests/test_vendor_aoi.py" in helper
     assert "nagoyaction/scripts/shrink_polars.py" not in polars
     assert "nagoyaction/scripts/shrink_module.py" not in polars
     assert "nagoyaction/shrink/" not in polars
     assert "test_polars_min.py" not in polars
-    assert 'python nagoyaction.py localci run --repeat 10 --seed "${seed}" --strict' in text
+    assert 'python nagoyaction.py localci run --repeat 10 --seed "${{ github.run_id }}" --strict' in text
+    local_job = _workflow_job(text, "local-ci")
+    assert "if: github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true'" in local_job
+    assert 'python nagoyaction.py localci run --skip-pytest --seed "${{ github.run_id }}" --strict' in local_job
+    assert "AOI_REF_INPUT:" not in text
+    assert 'python-version: "3.11"' not in text
+    assert not (ROOT / ".github/workflows/python-result-parity.yml").exists()
+    parity = _workflow_job(text, "python-result-parity")
+    assert "github.event_name == 'pull_request' || github.event_name == 'push'" in parity
+    assert '"script":"nagoyaction.py","args":["linkcheck","--json"]' in parity
+    assert "compare-python-results@main" in parity
+    assert "workflow_dispatch:" not in text
     assert "github.run_id" in text
     assert "timeout-minutes: 40" in text
     assert "--self-tests" not in text
@@ -729,7 +755,7 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
         repo, ref = item["repo"], item["ref"]
         assert localci.SHA_RE.fullmatch(ref.lower()) or (ref == "main" and repo.startswith("myon-bioinformatics/")), item
     assert "actions/setup-python" not in text
-    assert "astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1" in text
+    assert "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2" in text
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in text
     assert "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2" in text
     assert "actions/checkout@v7" not in text
@@ -739,7 +765,7 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     assert checkout and set(checkout) == {"3d3c42e5aac5ba805825da76410c181273ba90b1"}
     assert not [item for item in uses if item["repo"] == "actions/setup-python"]
     uv = [item["ref"] for item in uses if item["repo"] == "astral-sh/setup-uv"]
-    assert set(uv) == {"2a39bcff78b189a5800d31cfcf0205c7a3e8381e"}
+    assert set(uv) == {"36300bab3f61b84e19f32b6bd26b7897f3c7e951"}
     upload = [item["ref"] for item in uses if item["repo"] == "actions/upload-artifact"]
     assert upload == ["cf430e030ddbb5b0abf93d22962f4752f3646cd9"] * 2
 
@@ -747,17 +773,17 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
 
 def test_polars_comparison_keeps_real_oracle_without_unused_dependencies():
     text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    helper = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     job = _workflow_job(text, "polars-min")
     real_phase = job.split("      - name: Remove project and dependency groups", 1)[0]
+    assert "scripts/ci_checks.py polars-real --aoi .test-deps/aoi --out reference.json" in real_phase
     for package in ("numpy", "httpx", "coverage", "selectolax", "markdown"):
-        assert f"--no-install-package {package}" in real_phase
-    assert "--no-install-package polars" not in real_phase
-    assert "uv sync --locked --python 3.15" in real_phase
-    # Neither command may silently reinstall the full default groups.
-    assert "uv run --locked --no-sync --python 3.15 pytest -q -c pyproject.toml nagoyaction/tests/test_vendor_aoi.py" in real_phase
-    assert 'uv run --locked --no-sync --python 3.15 python nagoyaction/scripts/collect_with_polars_min.py --deps real "$GITHUB_WORKSPACE/reference.json"' in real_phase
+        assert f'"--no-install-package", "{package}"' in helper
+    assert '"--no-install-package", "polars"' not in helper
+    assert '"uv", "sync", "--locked", "--python", "3.15"' in helper
+    assert '"uv", "run", "--locked", "--no-sync", "--python", "3.15"' in helper
     assert "uv sync --locked --no-default-groups --no-install-project --python 3.15" in job
-    assert "if .venv/bin/python -c 'import polars'; then" in job
+    assert "scripts/ci_checks.py assert-unimportable --python .test-deps/aoi/.venv/bin/python --module polars --cwd .test-deps/aoi" in job
     assert '.venv/bin/python nagoyaction/scripts/collect_with_polars_min.py --deps min "$GITHUB_WORKSPACE/minimal.json"' in job
     assert 'cmp "$GITHUB_WORKSPACE/reference.json" "$GITHUB_WORKSPACE/minimal.json"' in job
     # Only the existing comparison lane is narrowed; the full matrix stays full.
@@ -912,7 +938,9 @@ def test_overlay_matches_the_committed_tree_only(tmp_path):
     aoi = tmp_path / "aoi"
     aoi.mkdir()
     _git(["git", "init", "-b", "main"], aoi)
-    localci.overlay_nagoyaction(aoi, repo)
+    result = localci._link_provider("gh_identity").overlay_checkout(repo, aoi, "nagoyaction", write=True)
+    assert result["committed_tree_verified"] is True
+    assert result["source_tree_sha"] == result["staged_tree_sha"]
     assert (aoi / "nagoyaction" / "hello.txt").read_text(encoding="utf-8") == "hi\n"
     assert not (aoi / "nagoyaction" / "secret.txt").exists()
 
@@ -957,9 +985,10 @@ def test_full_suite_checks_out_the_resolved_sha(tmp_path, monkeypatch):
         dest.mkdir(parents=True)
         return dest
 
-    def overlay(aoi, root, runner):
-        del root, runner
+    def overlay(root, aoi, prefix, *, write):
+        assert root == tmp_path
         assert aoi == tmp_path / ".localci" / "aoi"
+        assert prefix == "nagoyaction" and write is True
 
     def collect(aoi, runner):
         del runner
@@ -968,7 +997,9 @@ def test_full_suite_checks_out_the_resolved_sha(tmp_path, monkeypatch):
 
     monkeypatch.setattr(localci, "resolve_source", resolve_source)
     monkeypatch.setattr(localci, "checkout_aoi", checkout)
-    monkeypatch.setattr(localci, "overlay_nagoyaction", overlay)
+    from types import SimpleNamespace
+    provider = SimpleNamespace(overlay_checkout=overlay, GitInspectionError=RuntimeError)
+    monkeypatch.setattr(localci, "_link_provider", lambda name: provider if name == "gh_identity" else None)
     monkeypatch.setattr(localci, "collect_aoi_tests", collect)
     checks, limits, cwd, prefix, got = localci.prepare_pytest(
         tmp_path, pytest_paths=None, skip_pytest=False, self_tests=False,
@@ -977,7 +1008,7 @@ def test_full_suite_checks_out_the_resolved_sha(tmp_path, monkeypatch):
     assert got.sha == sha
     assert cwd == tmp_path / ".localci" / "aoi"
     assert prefix[:4] == ["uv", "run", "--locked", "--python"]
-    assert "3.11" in prefix
+    assert prefix[4:7] == ["3.12", "pytest", "-c"]
     assert "nagoyaction/tests" not in prefix
     assert any(check.id == "pytest:nagoyaction/tests/test_x.py::test_y" for check in checks)
     assert any("workflow" in item for item in limits)
@@ -1302,10 +1333,12 @@ def test_localci_profile_does_not_become_repository_default():
     assert project["project"]["dependencies"] == []
     assert project["project"]["scripts"] == {"nagoyaction": "nagoyaction:main"}
     workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    helper = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
     for job in ("resolve-vendor", "vendor-aoi", "test", "polars-min"):
         assert "tools/localci-env" not in _workflow_job(workflow, job)
     local_job = _workflow_job(workflow, "local-ci")
-    assert "uv sync --project tools/localci-env --locked" in local_job
+    assert "scripts/ci_checks.py verify-localci-budgets" in local_job
+    assert '"uv", "sync", "--project", "tools/localci-env", "--locked"' in helper
     assert "timeout-minutes: 4" in local_job
     assert "localci-budget-faults.xml" in local_job
     assert "python nagoyaction.py localci run --repeat 10 --seed" in workflow
@@ -1580,3 +1613,32 @@ def test_budget_probe_missing_executable_is_not_a_pass(tmp_path):
                                      prefix=[str(tmp_path / "missing-python")], keep_going=False)
     assert result[check.id].status == "not_run"
     assert "launch failed" in result.batch_error
+
+
+def test_ci_absence_probe_checks_target_environment(tmp_path, monkeypatch):
+    import runpy
+    import venv
+
+    main = runpy.run_path(str(ROOT / "scripts" / "ci_checks.py"))["main"]
+    module = "nagoyaction_ci_absence_probe_fixture"
+    env = tmp_path / "venv"
+    builder = venv.EnvBuilder(with_pip=False, symlinks=os.name != "nt")
+    builder.create(env)
+    context = builder.ensure_directories(env)
+    python = context.env_exe
+    args = ["assert-unimportable", "--python", python, "--module", module,
+            "--cwd", str(tmp_path)]
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    assert main(args) == 0
+    assert main(["assert-unimportable", "--python", python, "--module", "json",
+                 "--cwd", str(tmp_path)]) == 1
+    # A broken installation must not be mistaken for a missing package.
+    site = Path(context.lib_path) if hasattr(context, "lib_path") else (
+        env / "Lib" / "site-packages" if os.name == "nt" else
+        env / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
+    )
+    (site / f"{module}.py").write_text("raise RuntimeError('broken')\n", encoding="utf-8")
+    assert main(args) == 1
+    with pytest.raises(OSError):
+        main(["assert-unimportable", "--python", str(tmp_path / "missing-python"),
+              "--module", module])

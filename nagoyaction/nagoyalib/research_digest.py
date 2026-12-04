@@ -8,9 +8,6 @@ from __future__ import annotations
 import argparse, importlib.util, json, re, sys, tomllib
 from collections import Counter; from datetime import date; from pathlib import Path
 
-import polars as pl
-
-
 _ROOT = Path(__file__).resolve().parents[2]  # Aoi（nagoyaction/nagoyalib/ の 2 つ上）
 _MARKDOWN_PATH = _ROOT / "vendor" / "markdown.py"
 _spec = importlib.util.spec_from_file_location("aoi_vendored_markdown", _MARKDOWN_PATH)
@@ -167,7 +164,11 @@ def _judgements(path: Path) -> dict[str, int]:
     return codes
 
 
-def collect(cycle: Path) -> tuple[list[dict], dict[str, int], set[str]]:
+def collect(cycle: Path, *, polars_module=None) -> tuple[list[dict], dict[str, int], set[str]]:
+    if polars_module is None:
+        import polars as pl
+    else:
+        pl = polars_module
     paths = sorted((cycle / "research").glob("R*.md"),
                    key=lambda p: int(RESEARCH_FILE.fullmatch(p.name).group(1))
                    if RESEARCH_FILE.fullmatch(p.name) else -1)

@@ -1,6 +1,6 @@
 # ビット規則の形式検証
 
-`formal/RuleSoundness.lean` は、`core/bitwise_surrogate.py` の規則の意味と、
+`formal/RuleSoundness.lean` は、`pythlib/bitwise_surrogate.py` の規則の意味と、
 「成立し得ない」「含意する」「同時には成立しない」という判定の根拠を形式化します。
 実行時の依存は増やしません。共通の Python ラッパーと Lean 専用 CI は
 [親リポジトリ](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/27dedd9651efc816fa88d8922adb5f242725df69/lean_verify.py)

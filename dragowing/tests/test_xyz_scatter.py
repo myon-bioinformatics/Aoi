@@ -99,6 +99,9 @@ def test_aoi_subtree_cli(tmp_path, aoi_root):
     # Use Aoi's real launcher with the DRAgoWing files under test.
     for name in ("aoi.py", "aoi_paths.py"):
         shutil.copyfile(aoi_root / name, tmp_path / name)
+    runner = Path("vendor/cli_args.py")
+    (tmp_path / runner).parent.mkdir()
+    shutil.copyfile(aoi_root / runner, tmp_path / runner)
     subtree = tmp_path / "dragowing"
     subtree.mkdir()
     for name in ("dragowing.py",):

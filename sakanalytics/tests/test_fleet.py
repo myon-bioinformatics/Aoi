@@ -1,8 +1,9 @@
 """🌐 Fleet contracts through the parent's shared checks (vendor/fleet_check.py): vendor lock, parent pins, CI jobs,
-Node entries through the vendored py_launch.cjs, the launcher contract and the benchmark -O guard.
+Node entries through the vendored py_launch.cjs and the launcher contract.
+Historical neighbor timings are stored as data, not re-executed from retired Git history.
 
 共通の検査（ロックのバイト列・親のピン・ジョブの本文・Node 26 の解決・Node と Python の一致・ランチャーの契約・
-アクションのピン・vendor-dispatch の中身・ベンチマークの -O ガード）は親の vendor/fleet_check.py を呼ぶ。
+アクションのピン・vendor-dispatch の中身）は親の vendor/fleet_check.py を呼ぶ。
 ここに残すのは、このリポジトリの期待値（ピン・ツール・ケース・文言）だけ。
 
 Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- sakalib/<tool>.py ARGS` (no per-tool wrapper).
@@ -11,31 +12,28 @@ from __future__ import annotations
 import sys
 import unittest
 
-import importlib.util, json
+import json
 from pathlib import Path
 
 import pytest
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from sakalib import load_cli_args
 
 
 ROOT = Path(__file__).resolve().parents[1]
 # Aoi は子をまとめて 1 回の pytest で動かす。トップの vendor パッケージは子どうしでぶつかるので、場所から固有の名前で読む
-fleet = load_vendored("sakanalytics_fleet_check", "vendor/fleet_check.py")
+fleet = load_cli_args().load_vendored("sakanalytics_fleet_check", ROOT / "vendor/fleet_check.py")
 
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
 ACCEPTED = {
     "vendor/cli_args.py",
     "vendor/py_launch.cjs",
     "vendor/fleet_check.py",
+    "vendor/gh_identity.py",
+    "vendor/gh_identity-LICENSE",
+    "vendor/pythdragoras.py",
+    "vendor/PythDRagoras-LICENSE",
 }  # 🔁 locked destinations; they follow main
 ACTION_PINS = {
     "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",
@@ -46,7 +44,6 @@ ACTION_PINS = {
 # Node 入口: ツール名 -> 本体（トップには汎用版だけ。ツールは sakalib/ にいる）。環境変数は <TOOL>_PYTHON
 TOOLS = {"annual_audit": "sakalib/annual_audit.py", "synthetic_league": "sakalib/synthetic_league.py"}
 CASES = [{"id": "help", "args": ["--help"], "rc": 0}, {"id": "bogus", "args": ["--bogus"], "rc": 2}]
-BENCHMARK = "scripts/benchmark_neighbor_retention.py"
 # GitHub Actions の test ジョブでは、Node 26 が無いと fleet.node() が AssertionError で止める（skip にしない）
 NODE = fleet.node()
 needs_node = pytest.mark.skipif(NODE is None, reason="Node 26+ not available (set NODE)")
@@ -59,13 +56,22 @@ def _env_var(tool: str) -> str:
 # ==== vendor lock と親のピン: local rollout contract; adopted vendor locks are deliberately independent
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
-    rows = fleet.check_lock(ROOT)
+    rows = fleet.check_lock(ROOT, sources={
+        "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),
+        "vendor/gh_identity-LICENSE": ("myon-bioinformatics/gh_identity", "LICENSE"),
+        "vendor/pythdragoras.py": ("myon-bioinformatics/PythDRagoras", "pythdragoras.py"),
+        "vendor/PythDRagoras-LICENSE": ("myon-bioinformatics/PythDRagoras", "LICENSE"),
+    })
+    assert set(rows) == ACCEPTED
     launcher = rows["vendor/py_launch.cjs"]
     assert (launcher["repository"], launcher["source"]) == ("myon-bioinformatics/Aoi", "vendor/py_launch.cjs")
 
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
-    assert set(fleet.parent_refs(ROOT)) == {PARENT_WORKFLOW_PIN}
+    refs = fleet.parent_refs(ROOT)
+    live = "${{ steps.parent.outputs.sha }}"
+    assert refs.count(live) == 1
+    assert {ref for ref in refs if ref != live} == {PARENT_WORKFLOW_PIN}
 
 
 # ==== action pins: 親の reusable workflow は 40 桁 SHA、ほかは SHA と版のコメント（ここの表と一字一句同じ）
@@ -78,18 +84,29 @@ def test_all_actions_are_pinned_to_reviewed_shas():
 # ==== CI のジョブ: vendor-dispatch は vendor.lock.json の検証のまま、test は pytest の前に Node 26 を入れる
 
 def test_vendor_dispatch_verifies_the_lock_behind_the_node_floor():
-    # 親のリポジトリ ID・ls-remote・--manifest vendor.lock.json（--record と -S は無し）と、bash の Node ガードを 24〜27 で実行
-    fleet.workflow_job(ROOT, "vendor-dispatch", node_floor=26, dispatch_lock="vendor.lock.json")
+    job = fleet.workflow_job(ROOT, "vendor-dispatch", node_floor=26)
+    assert "actions/setup-node" + AT + ACTION_PINS["actions/setup-node"] in job
+    assert 'node-version: "26"' in job
+    assert "scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent" in job
+    assert "repository: myon-bioinformatics/myon-bioinformatics" in job
+    assert "ref: ${{ steps.parent.outputs.sha }}" in job
+    assert "sparse-checkout: pilot" in job
+    assert "checkout-parent" not in job
+    assert 'python .parent-dispatch/pilot/vendor_dispatch.py --manifest vendor.lock.json --verify-ci-lock "${{ steps.parent.outputs.sha }}"' in job
+    assert "--record" not in job
+    assert "verify-vendor-dispatch" not in job
 
 
 AT = chr(64)
 
 
 def test_ci_requires_node_for_node_entry_parity():
-    job = fleet.workflow_job(ROOT, "test")
+    job = fleet.workflow_job(ROOT, "test", node_floor=26)
     assert "actions/setup-node" + AT + ACTION_PINS["actions/setup-node"] in job
     assert "node-version: '26'" in job
-    assert "Require supported Node in parity CI" in job
+    assert "Require supported Node in parity CI" not in job
+    lint = fleet.workflow_job(ROOT, "actionlint")
+    assert "enforce-rfp: true" in lint
 
 
 # ==== Node entry: parity with sakalib/<tool>.py, and the vendored launcher's contract
@@ -120,15 +137,17 @@ def test_vendored_launcher_keeps_its_contract(tool):
     fleet.launcher_contract(ROOT, _env_var(tool))
 
 
-# ==== -O ガード（旧 test_neighbor_retention.py の BenchmarkGuardTests）: assert を外す -O でも不一致の検査が効く
-
-def test_benchmark_mismatch_exits_under_optimization_without_reporting_success():
-    patch = ("g['subprocess'].check_output = lambda *args, **kwargs: b'def discover(rows): return {\"reference\": True}'\n"
-             "g['neighbors'].discover = lambda rows: {}")
-    result = fleet.run_main(ROOT, BENCHMARK, patch, optimized=True, timeout=30)
-    assert result.returncode != 0, result.stdout
-    assert "report mismatch" in result.stderr
-    assert result.stdout == ""
+# Historical runtime comparisons are frozen evidence, never re-executed old code.
+def test_neighbor_retention_evidence_is_frozen_without_old_benchmark():
+    assert not list(ROOT.rglob("benchmark_neighbor_retention.py"))
+    saved = json.loads((ROOT / "docs/neighbor-retention-measurement.json").read_text(encoding="utf-8"))
+    assert saved["baseline_sha"] == "95cfacd4f8aeb29eda0696a61f503e25a8789fce"
+    assert (saved["seed"], saved["rows"]) == (20261104, 200)
+    assert saved["parity"] == "complete report equality including 30 smaller subsets"
+    assert all(len(saved["samples_ns"][version]) == 3 for version in ("baseline", "current"))
+    assert all(type(value) is int and value > 0 for values in saved["samples_ns"].values()
+               for value in values)
+    assert all(saved["one_run_peak_bytes"][version] > 0 for version in ("baseline", "current"))
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /
@@ -155,8 +174,49 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 def test_shared_failure_handoff_declarations():
     # Repository-specific expectations using the existing shared job reader.
     job = fleet.workflow_job(ROOT, "failure-identity")
-    assert "    needs: [resolve-vendor, vendor-dispatch, test]" in job
+    assert "    needs: [resolve-vendor, vendor-dispatch, test, actionlint, python-result-parity, follow-main]" in job
     assert "    if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}" in job
     assert "      producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
     assert "      contents: read" in job
     assert "      actions: read" in job
+
+def test_vendor_provider_is_shared_by_ci_and_tests():
+    provider = load_cli_args()
+    assert provider.load_vendored("sakanalytics_fleet_check", ROOT / "vendor/fleet_check.py") is fleet
+    helper = provider.load_vendored("sakanalytics_ci_helper_test", ROOT / "scripts/ci_checks.py")
+    assert helper.load_cli_args() is provider
+
+
+def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch, tmp_path):
+    from argparse import Namespace
+
+    helper = load_cli_args().load_vendored("sakanalytics_ci_helper_test", ROOT / "scripts/ci_checks.py")
+    sha = "a" * 40
+    calls = []
+
+    class IdentityError(Exception):
+        pass
+
+    def resolve(repo, ref, *, expected_id, expected_branch):
+        calls.append((repo, ref, expected_id, expected_branch))
+        if ref == "bad":
+            raise IdentityError("repository_identity_mismatch")
+        return {"sha": sha, "ref": ref}
+
+    def load(path):
+        assert Path(path) == ROOT / "vendor/gh_identity.py"
+        return {"verified_repo_ref": resolve, "Error": IdentityError}
+
+    monkeypatch.setattr(helper, "run_path", load)
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    args = Namespace(repo="myon-bioinformatics/Aoi", repo_id=1402862784,
+                     ref="bad", heading="Aoi")
+    with pytest.raises(SystemExit, match="repository_identity_mismatch"):
+        helper._cmd_resolve_repo(args)
+    assert not output.exists()
+    args.ref = "refs/heads/main"
+    assert helper._cmd_resolve_repo(args) == 0
+    assert calls[-1] == ("myon-bioinformatics/Aoi", "refs/heads/main", 1402862784, "main")
+    assert output.read_text(encoding="utf-8") == f"sha={sha}\n"

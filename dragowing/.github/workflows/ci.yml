@@ -13,14 +13,32 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-env:
-  UV_PYTHON_PREFERENCE: only-managed  # "3.x" = the newest managed Python, never the runner's own
 
 jobs:
+  python-result-parity:
+    name: Python result parity
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare Python 3.15 and 3.12 results
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
+        with:
+          candidate-versions: "3.12"
+          case: >-
+            {"script":"dragowing.py","args":["-","--tag","p","--tag","img"],"stdin":"<main><p>One</p><p>Two<img src=\"x\"></p></main>\n"}
+
   changes:
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
+    with:
+      suite_paths: '{"ordinary":["tests/","docs/","scripts/","vendor/","formal/","reports/","README.md","LICENSE","conftest.py","draglib/","dragowing.py","pyproject.toml","uv.lock","vendor.lock.json",".github/"],"stdlib-substitute":["vendor/aoi/shrink/numpy_min.py","vendor.lock.json","vendor/markdown/markdown.py","scripts/run_stdlib_paths.py","tests/test_stdlib_paths.py","dragowing.py","draglib/","pyproject.toml","uv.lock",".github/workflows/ci.yml",".github/workflows/stdlib-substitute.yml"]}'
 
   resolve-vendor:
     # vendor-lock also uses Aoi on docs-only PRs, so resolve it alongside change detection.
@@ -29,6 +47,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       sha: ${{ steps.resolve.outputs.sha }}
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - name: Resolve Aoi ref
         id: resolve
@@ -102,6 +122,8 @@ jobs:
     needs: [changes, resolve-vendor]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -156,6 +178,8 @@ jobs:
     if: always() && needs.changes.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -257,12 +281,14 @@ jobs:
     needs: [changes, resolve-vendor]
     name: pytest (Python ${{ matrix.python }})
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         # Aoi の CI と同じ
         python: ["3.12", "3.15"]
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
@@ -277,12 +303,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Aoi
-          ref: ${{ needs.resolve-vendor.outputs.sha }}
+          # Temporary immutable integration checkout for Aoi #332/#336; restore resolved main after coordinated sync.
+          ref: 084e009d5b7b089b316e0aee531486a0f935bc8c
           path: .test-deps/aoi
           persist-credentials: false
       - name: Record resolved Aoi SHA
         env:
-          AOI_SHA: ${{ needs.resolve-vendor.outputs.sha }}
+          AOI_SHA: 084e009d5b7b089b316e0aee531486a0f935bc8c
         shell: bash
         run: |
           set -euo pipefail
@@ -299,11 +326,54 @@ jobs:
         run: |
           test "$(git -C .test-deps/queryu rev-parse HEAD)" = "8363a539353b45e0134e44ccbf771d2f494624de"
           git -C .test-deps/queryu show HEAD:queryulib/ask.py | cmp - .test-deps/queryu/queryulib/ask.py
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: 408f3905f0177f2cb408c559c9586bedb19af81f
+          path: .test-deps/onto-graph
+          sparse-checkout: knowledgegraph.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Verify pinned ONTO graph source
+        run: |
+          test "$(git -C .test-deps/onto-graph rev-parse HEAD)" = "408f3905f0177f2cb408c559c9586bedb19af81f"
+          test "$(git hash-object --no-filters .test-deps/onto-graph/knowledgegraph.py)" = "4e759d96dbad485c405f0d8f94bc63315f2d11d8"
       - run: python -m compileall -q -x '\.test-deps' .
       - run: uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest -q --junitxml=reports/junit.xml
         env:
           AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
           PYTHONPATH: ${{ github.workspace }}/.test-deps/queryu
+          DRAGOWING_ONTO_ROOT: ${{ github.workspace }}/.test-deps/onto-graph
+      - name: Real packages, then record render_md and load_overlap
+        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
+        env:
+          AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
+        run: |
+          set -euo pipefail
+          uv sync --locked --no-install-package pysaiyanweboo --python 3.15
+          uv run --no-sync pytest -q tests/test_vendor_lock.py tests/test_stdlib_paths.py
+          eval "$(.venv/bin/python .test-deps/aoi/aoi.py)"  # Aoi の aoi.py が兄弟（rule_search）の場所を入れる
+          .venv/bin/python scripts/run_stdlib_paths.py --deps real reference.json
+      - name: Drop numpy; keep polars
+        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
+        # 🧮 polars・numpy は dev グループにある。dev は残し、numpy だけを外す
+        run: uv sync --locked --no-install-package pysaiyanweboo --no-install-package numpy --python 3.15
+      - name: numpy is not installed
+        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          .venv/bin/python -c 'import numpy' && exit 1
+          .venv/bin/python -c 'import polars'
+      - name: render_md and load_overlap on numpy_min
+        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
+        run: |
+          set -euo pipefail
+          eval "$(.venv/bin/python .test-deps/aoi/aoi.py)"  # Aoi の aoi.py が兄弟（rule_search）の場所を入れる
+          .venv/bin/python scripts/run_stdlib_paths.py --deps min minimal.json
+      - name: Byte-identical to the real numpy result
+        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
+        run: cmp reference.json minimal.json
       - name: Preserve JUnit report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -314,13 +384,14 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [changes, test]
-    if: ${{ !cancelled() && needs.changes.outputs.product_changed == 'true' }}
+    needs: [changes, resolve-vendor, vendor-lock, vendor-dispatch, test, actionlint, python-result-parity]
+    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
+      producer-failed: ${{ contains(needs.*.result, 'failure') }}
       expected-reports: '["junit-py3.12/junit.xml","junit-py3.15/junit.xml"]'
       artifact-pattern: junit-*
       output-artifact: failure-identity
@@ -328,7 +399,7 @@ jobs:
 
   actionlint:
     needs: changes
-    if: needs.changes.outputs.workflow_changed == 'true'
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main

@@ -6,7 +6,7 @@
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 221
+      "line": 222
     },
     {
       "file": "nagoyaction/vendor/aoi/scripts/shrink_polars.py",
@@ -25,8 +25,17 @@
       "line": 515
     }
   ],
-  "files_scanned": 358,
+  "files_scanned": 386,
   "packages": {
+    "biopython": {
+      "attributes": {},
+      "declared": [],
+      "import_names": [
+        "Bio",
+        "biopython"
+      ],
+      "import_sites": []
+    },
     "requests": {
       "attributes": {},
       "declared": [],
@@ -40,15 +49,6 @@
       "declared": [],
       "import_names": [
         "tqdm"
-      ],
-      "import_sites": []
-    },
-    "biopython": {
-      "attributes": {},
-      "declared": [],
-      "import_names": [
-        "Bio",
-        "biopython"
       ],
       "import_sites": []
     }

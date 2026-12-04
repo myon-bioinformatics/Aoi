@@ -508,7 +508,7 @@ class ChildEntriesThroughAoiTest(unittest.TestCase):
         code = (
             "import sys\n"
             "first = sys.path[0]\n"
-            "import aoi, blueprobe, propositions; from draglib import overlap\n"
+            "import aoi, blueprobe; from pythlib import propositions; from draglib import overlap\n"
             "import dragowing\n"
             "print(sys.path[0] == first, blueprobe.__file__)\n"
             "print(int(bool(getattr(dragowing, '__path__', None))))\n"
@@ -601,7 +601,6 @@ def test_lock_matches_shared_tool_bytes():
     paths = [entry["path"] for entry in document["files"]]
     assert paths == sorted(paths)
     assert paths == [
-        "scripts/child_checks.py",
         "scripts/fetch_module.py",
         "scripts/shrink_module.py",
         "scripts/shrink_polars.py",

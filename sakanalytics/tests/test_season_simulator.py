@@ -6,17 +6,10 @@ from dataclasses import replace; from importlib.util import find_spec; from iter
 import pytest
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from sakalib import load_cli_args
 
 
-_cli_args = load_vendored("sakanalytics_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 Command, run_cli, run_command = _cli_args.Command, _cli_args.run_cli, _cli_args.run_command
 
 # Only tests that actually invoke the solver require the optional dependency.
@@ -24,7 +17,7 @@ requires_solver = pytest.mark.skipif(find_spec('ortools') is None,
     reason='install npb/season-requirements.txt for exact simulator tests')
 
 from sakalib.season_simulator import (Game, Rules, Snapshot, baseline_probabilities,
-    calendar_games, crossing_events, forecast, magic_events, ranking, snapshot, wilson)
+    calendar_games, crossing_events, forecast, magic_events, ranking, snapshot)
 from sakalib.season_exact import qualification, solve, title_magic
 def rule(members=('A', 'B', 'C'), central=True, slots=2, previous=None):
     return Rules(tuple(members), tuple(previous or members), central, slots, 'synthetic-v1', 'synthetic')
@@ -154,8 +147,9 @@ def test_future_outcomes_do_not_leak_and_mc_conserves_places():
     assert all(sum(v['rank_counts']) == 2000 for v in a['teams'].values())
     deterministic = forecast(s, r, trials=1, probabilities={g.id: (1, 0, 0) for g in s.remaining})
     assert deterministic['teams']['A']['cs'] == 1
-    assert wilson(0, 1000)[1] > 0
-    assert wilson(1000, 1000)[0] < 1
+    for result in deterministic['teams'].values():
+        assert isinstance(result['title_mc95'], list)
+        assert isinstance(result['cs_mc95'], list)
 
 
 def test_thresholds_retain_recovery_and_initial_condition():
@@ -315,3 +309,27 @@ def test_expected_total_games_allows_zero_and_partial_mapping():
     for expected in (0, {"A": 0}):
         assert snapshot([], ("A", "B"), "2022-01-01", schedule_basis="synthetic",
                         expected_total_games=expected).expected_total_games == expected
+
+
+def test_forecast_intervals_use_the_locked_pythdragoras_provider(monkeypatch):
+    from runpy import run_path
+    from sakalib import season_simulator as sim
+
+    root = Path(__file__).resolve().parents[1]
+    interval = run_path(str(root / "vendor/pythdragoras.py"))["wilson_interval"]
+    assert not hasattr(sim, "wilson")
+    assert interval(0, 1000)[1] > 0
+    assert interval(1000, 1000)[0] < 1
+    calls = []
+    def observe(k, n):
+        calls.append((k, n))
+        return interval(k, n)
+    monkeypatch.setattr(sim, "_wilson_interval", observe)
+    games, rules = blink_fixture()
+    s = snapshot(games, ("A", "B", "X"), "2022-01-01", schedule_basis="fixture")
+    result = forecast(s, rules, trials=10, seed=42)
+    assert len(calls) == 2 * len(rules.members)
+    for t in rules.members:
+        row = result["teams"][t]
+        assert row["title_mc95"] == list(interval(row["rank_counts"][0], 10))
+        assert row["cs_mc95"] == list(interval(sum(row["rank_counts"][:rules.cs_slots]), 10))

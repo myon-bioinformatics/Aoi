@@ -4,17 +4,16 @@ on:
   pull_request:
     paths:
       - "formal/**"
-      - "core/bitwise_surrogate.py"
+      - "pythlib/bitwise_surrogate.py"
       - "tests/test_formal_bridge.py"
       - ".github/workflows/lean-verification.yml"
   push:
     branches: [main]
     paths:
       - "formal/**"
-      - "core/bitwise_surrogate.py"
+      - "pythlib/bitwise_surrogate.py"
       - "tests/test_formal_bridge.py"
       - ".github/workflows/lean-verification.yml"
-  workflow_dispatch:
 
 permissions:
   contents: read

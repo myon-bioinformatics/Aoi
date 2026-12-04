@@ -10,7 +10,7 @@ import pytest
 
 from queryulib import bank
 from nagoyalib import inbox
-from queryulib.ask import Query, answer, answer_results, main, parse, registration_status, validate_query
+from queryulib.ask import Query, answer, answer_results, main, parse_input, registration_status, validate_query
 from queryulib.bank import cache_key, key_material, lookup, prepare, snapshot_id
 from nagoyalib.inbox import (
     GitHub,
@@ -80,9 +80,9 @@ def test_query_boundary_rejects_invalid_types(raw):
 
 
 def test_unread_restriction_stops_answer(tmp_path, capsys):
-    assert parse("E1 に雨の日だけの反例はある？")[1]
-    assert parse("E1 の2025年だけの反例はある？")[1]
-    assert parse("成立率95%未満の式")[1]
+    assert parse_input("E1 に雨の日だけの反例はある？").status == "undetermined"
+    assert parse_input("E1 の2025年だけの反例はある？").status == "undetermined"
+    assert parse_input("成立率95%未満の式").status == "undetermined"
     (tmp_path / "sets.jsonl").write_text(json.dumps(item()), encoding="utf-8")
     assert main(["E1 に雨の日だけの反例はある？", "--results", str(tmp_path), "--json"]) == 1
     assert json.loads(capsys.readouterr().out)["answer"] == "判定不能"

@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 
 from dragowing import (bar_figure, figure_fence_html, figure_fence_spec,
                        figure_markdown, figure_svg, graph_figure,
-                       matrix_figure, series_figure)
+                       matrix_figure, series_figure, stacked_bar_figure)
 
 
 class FigureFenceTests(unittest.TestCase):
@@ -18,10 +18,23 @@ class FigureFenceTests(unittest.TestCase):
         cases = [
             ("bar", bar_figure, dict(labels=["改善前", "改善後"], values=[12.8, 3.2],
                                      orientation="h", value_suffix=" 秒")),
+            ("stacked-bar", stacked_bar_figure, dict(labels=["前回", "今回"], series=[
+                {"name": "継承", "values": [100, 85], "color": "#27865e"},
+                {"name": "間接", "values": [0, 10], "color": "#b87c2d"},
+                {"name": "直接", "values": [0, 5], "color": "#c44747"},
+            ], value_suffix=" 件")),
             ("series", series_figure, dict(x=[0, 1, 2], y=[0, None, 2])),
             ("matrix", matrix_figure, dict(x=["A", "B"], y=["X"], z=[[1, 2]])),
             ("graph", graph_figure, dict(nodes=["A", "B", "C"], edges=[["A", "C"]],
-                                         spine=["A", "B"], labels="spine", directed=True)),
+                                         spine=["A", "B"], labels="spine", directed=True,
+                                         node_labels={"A": "申請", "B": "承認", "C": "確認"},
+                                         edge_labels=["requires"])),
+            ("graph", graph_figure, dict(nodes=["a", "b"], edges=[["a", "b"], ["b", "a"]],
+                                         node_colors=["#64748b", "#16a34a"],
+                                         edge_colors=["#64748b", "#16a34a"], directed=True)),
+            ("graph", graph_figure, dict(nodes=["a", "b"],
+                                         edges=[["a", "b"], ["a", "b"], ["b", "a"], ["a", "a"]],
+                                         directed=True, edge_labels=["requires", "notifies", "refutes", "retry"])),
         ]
         for kind, build, args in cases:
             with self.subTest(kind=kind):
@@ -34,6 +47,86 @@ class FigureFenceTests(unittest.TestCase):
                 self.assertEqual(svg, figure_svg(spec))
                 self.assertTrue(ET.fromstring(svg).tag.endswith("svg"))
                 self.assertNotIn("<script", rendered)
+
+    def test_stacked_bar_preserves_values_and_svg_colors(self):
+        series = [{"name": "継承", "values": [100, 85], "color": "#27865e"},
+                  {"name": "間接", "values": [0, 10], "color": "#b87c2d"},
+                  {"name": "直接", "values": [0, 5], "color": "#c44747"}]
+        for orientation, axis in (("h", "x"), ("v", "y")):
+            spec = stacked_bar_figure(["前回", "今回"], series, orientation=orientation)
+            self.assertEqual(spec["layout"]["barmode"], "stack")
+            self.assertEqual([t[axis] for t in spec["data"]], [s["values"] for s in series])
+            self.assertEqual([sum(row) for row in zip(*(t[axis] for t in spec["data"]))], [100, 100])
+            svg = ET.fromstring(figure_svg(spec))
+            fills = {n.get("fill") for n in svg.iter("{http://www.w3.org/2000/svg}rect")}
+            self.assertTrue({s["color"] for s in series} <= fills)
+        for invalid in ([], [{"name": "x", "values": [-1, 2]}],
+                        [{"name": "x", "values": [True, 2]}],
+                        [{"name": "x", "values": [1]}],
+                        [{"name": "x", "values": [1, 2], "color": "url(evil)"}],
+                        [{"name": "x", "values": [1, 2]}] * 2,
+                        [{"name": "x", "values": [float("inf"), 2]}]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                stacked_bar_figure(["a", "b"], invalid)
+
+    def test_relative_bar_preserves_sign_and_geometry(self):
+        # Illustrative values; not a transcription of actual follow counts.
+        series = [
+            {"name": "positive A", "values": [12, 0], "color": "#198fe0"},
+            {"name": "negative A", "values": [-8, 0], "color": "#fa1935"},
+            {"name": "positive B", "values": [4, 0], "color": "#27865e"},
+            {"name": "negative B", "values": [-3, 0], "color": "#b87c2d"},
+        ]
+        for orientation, axis, length in (("v", "y", "height"), ("h", "x", "width")):
+            with self.subTest(orientation=orientation):
+                args = dict(labels=["A", "B"], series=series,
+                            orientation=orientation, barmode="relative")
+                spec = stacked_bar_figure(**args)
+                self.assertEqual(spec["layout"]["barmode"], "relative")
+                self.assertTrue(spec["layout"][axis + "axis"]["zeroline"])
+                self.assertEqual([t[axis] for t in spec["data"]],
+                                 [s["values"] for s in series])
+                body = self.body("stacked-bar", args)
+                self.assertEqual(figure_fence_spec(body), spec)
+                rendered = figure_fence_html(body)
+                data = re.search(r'data:image/svg\+xml;base64,([^"]+)"', rendered).group(1)
+                self.assertEqual(base64.b64decode(data, validate=True), figure_svg(spec))
+                # Exclude legend swatches to check the actual bar geometry.
+                spec["layout"]["showlegend"] = False
+                svg = ET.fromstring(figure_svg(spec))
+                bars = []
+                for item in series:
+                    rects = [n for n in svg.iter("{http://www.w3.org/2000/svg}rect")
+                             if n.get("fill") == item["color"]]
+                    self.assertEqual(len(rects), 1)  # zero values do not make rectangles
+                    start = float(rects[0].get(axis))
+                    bars.append((start, start + float(rects[0].get(length))))
+                pos, neg, pos_outer, neg_outer = bars
+                if orientation == "v":
+                    self.assertAlmostEqual(pos[1], neg[0], delta=0.05)
+                    self.assertAlmostEqual(pos_outer[1], pos[0], delta=0.05)
+                    self.assertAlmostEqual(neg_outer[0], neg[1], delta=0.05)
+                else:
+                    self.assertAlmostEqual(pos[0], neg[1], delta=0.05)
+                    self.assertAlmostEqual(pos_outer[0], pos[1], delta=0.05)
+                    self.assertAlmostEqual(neg_outer[1], neg[0], delta=0.05)
+                self.assertAlmostEqual((pos[1] - pos[0]) / (neg[1] - neg[0]),
+                                       12 / 8, delta=0.01)
+
+    def test_relative_bar_rejects_invalid_and_same_sign_overflow(self):
+        for invalid in (True, float("nan"), float("inf"), -float("inf")):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                stacked_bar_figure(["A"], [{"name": "a", "values": [invalid]}],
+                                   barmode="relative")
+        for sign in (1, -1):
+            with self.subTest(sign=sign), self.assertRaises(ValueError):
+                stacked_bar_figure(["A"], [
+                    {"name": "a", "values": [sign * 1e308]},
+                    {"name": "b", "values": [-sign * 1e308]},
+                    {"name": "c", "values": [sign * 1e308]},
+                ], barmode="relative")
+        with self.assertRaises(ValueError):
+            stacked_bar_figure(["A"], [{"name": "a", "values": [1]}], barmode="overlay")
 
     def test_3d_requires_explicit_host(self):
         args = dict(nodes=["A", "B"], edges=[["A", "B"]], spine=["A"], dims=3)

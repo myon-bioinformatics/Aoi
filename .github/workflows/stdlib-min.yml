@@ -36,16 +36,16 @@ on:
       - tests/test_numpy_linalg_min.py
       - shrink/**
       - dragowing/draglib/overlap.py
-      - pythdragoras/core/rule_search.py
+      - pythdragoras/pythlib/rule_search.py
       - shrink/numpy_linalg_min.py
-      - pythdragoras/core/littlebit_prune.py
-      - pythdragoras/core/littlebit_approx.py
-      - pythdragoras/core/littlebit_holdout.py
+      - pythdragoras/pythlib/littlebit_prune.py
+      - pythdragoras/pythlib/littlebit_approx.py
+      - pythdragoras/pythlib/littlebit_holdout.py
       - scripts/shrink_polars.py
       - shrink/polars_min.py
       - shrink/polars_feasibility.md
       - tests/test_shrink_polars.py
-      - pythdragoras/core/propositions.py
+      - pythdragoras/pythlib/propositions.py
       - pkgmin/**
       - tests/test_pkgmin_surface.py
   pull_request:
@@ -65,7 +65,7 @@ on:
       - queryu/vendor.lock.json
       - queryu/tests/test_queryu_numpy_min.py
       - dragowing/draglib/overlap.py
-      - pythdragoras/core/rule_search.py
+      - pythdragoras/pythlib/rule_search.py
   workflow_dispatch:
   schedule:
     - cron: "17 19 * * *" # 毎日 04:17 JST
@@ -417,7 +417,7 @@ jobs:
       - name: Equivalence against real polars
         run: uv run --locked --python "${{ matrix.python }}" pytest -q tests/test_shrink_polars.py
       - name: Check generated polars_min
-        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py generate dragowing/draglib/overlap.py:load_overlap pythdragoras/core/propositions.py:_cond --out shrink/polars_min.py --check
+        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py generate dragowing/draglib/overlap.py:load_overlap pythdragoras/pythlib/propositions.py:_cond --out shrink/polars_min.py --check
       - name: Polars survey
         run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py survey
       - name: Polars analyze

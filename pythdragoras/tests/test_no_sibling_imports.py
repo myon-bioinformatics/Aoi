@@ -16,6 +16,7 @@ SIBLING_DIRS = ("blueprobe", "queryu", "sakanalytics", "nagoyaction", "dragowing
 # テストのデータの場所だけが読む。littlebit の CLI は --cycle-dir か AOI_ROOT を受け取り、配置は探さない
 AOI_PROVIDED = {"aoi_paths"}
 KNOWN_EXCEPTIONS = {
+    ("tests/test_fleet.py", "path:scripts/ci_checks.py"),
     # 親の fleet_check.check_scripts の既定の glob（このリポジトリ自身の scripts/。Aoi の scripts/ ではない）
     ("vendor/fleet_check.py", "path:scripts/*"),
     # 実データの列名と sakanalytics の出力を突き合わせる
@@ -31,6 +32,11 @@ KNOWN_EXCEPTIONS = {
     ("tests/test_standalone_examples.py", "path:scripts"),
     # Aoi の scripts/check_c001_exploratory_candidates.py を importlib で読む
     ("tests/test_c001_exploratory_candidates.py", "path:scripts/check_c001_exploratory_candidates.py"),
+    # このリポジトリ自身の scripts/ci_checks.py（CI ワークフロー契約と verify-3way-survey の遅延 ascii_artist 利用）
+    ("scripts/ci_checks.py", "import:ascii_artist"),
+    ("tests/test_fleet.py", "path:scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent --output-name sha"),
+    ("tests/test_littlebit_holdout_drift.py", "path:scripts/ci_checks.py"),
+    ("tests/test_littlebit_holdout_drift.py", "path:scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --ref-env AOI_REF --heading Aoi --env-var AOI_SHA"),
 }
 
 
@@ -43,7 +49,7 @@ def _sources():
 
 
 def _local_modules():
-    return {p.stem for d in (".", "core", "npb", "tests") for p in (ROOT / d).glob("*.py")}
+    return {p.stem for d in (".", "tests") for p in (ROOT / d).glob("*.py")} | {"pythlib"}
 
 
 def _uses(tree):
@@ -82,7 +88,7 @@ def test_known_exceptions_are_still_used():
 def test_aoi_layout_shim_is_gone():
     assert not (ROOT / "aoi_layout.py").exists()
     for name in ("littlebit_approx.py", "littlebit_holdout.py"):
-        tree = ast.parse((ROOT / "core" / name).read_text(encoding="utf-8"), filename=name)
+        tree = ast.parse((ROOT / "pythlib" / name).read_text(encoding="utf-8"), filename=name)
         imported = [alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
         imported += [node.module.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module]
         assert "aoi_layout" not in imported

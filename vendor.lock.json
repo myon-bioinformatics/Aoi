@@ -58,11 +58,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "27a8a76907cd048715c1dde483339a393bfad1f1",
+      "commit": "2367e62393b706d3f028a6d24a008c20ec6eb563",
       "source": "tools/stdlib_min/polars_min.py",
       "destination": "shrink/polars_min.py",
-      "blob_sha": "e36528ee95ddfd47240f70d356fbb799e88bc778",
-      "sha256": "3b5214eacb88063dd4da67a40888281037ac71be6678d86530b317ca5bad1bb3"
+      "blob_sha": "78696852ed7ed6f7b305995c5de88126eb65d831",
+      "sha256": "1f40c10bc170cf9eb50ecde2f64f7a7a309124854248a47547a26894e49d30cc"
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",

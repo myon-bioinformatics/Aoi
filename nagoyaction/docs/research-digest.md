@@ -28,7 +28,7 @@ Proposition IDs in `FINDINGS.md` are matched against IDs in the register and res
 
 The pinned Markdown helper is `vendor/markdown.py`, its origin and SHA-256 are in `vendor.lock.json`, and the MIT license is `vendor/markdown-LICENSE`. Dependencies are not implicitly moved to the latest upstream.
 
-The polars surface `collect` uses is covered by Aoi's `shrink/polars_min.py`, placed byte-identical at `vendor/aoi/shrink/polars_min.py`. `research_digest.py` still does `import polars`. In processes without polars, that file is loaded into `sys.modules["polars"]` before import.
+The polars surface `collect` uses is covered by Aoi's `shrink/polars_min.py`, placed byte-identical at `vendor/aoi/shrink/polars_min.py`. `research_digest.collect` imports real Polars by default. The minimal comparison loads the pinned file under its own name and passes the module explicitly; it never registers a substitute under `polars`.
 
 ```bash
 python -S nagoyaction/scripts/collect_with_polars_min.py --deps min /tmp/collect.json

@@ -65,13 +65,16 @@ def test_source_hash_check_accepts_recorded_divergence_and_quiet_match(tmp_path,
 
 
 def test_ci_resolves_aoi_at_runtime_and_sets_source_hash_mode():
-    text = (Path(__file__).resolve().parents[1] / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+    root = Path(__file__).resolve().parents[1]
+    text = (root / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+    helper = (root / 'scripts/ci_checks.py').read_text(encoding='utf-8')
     assert 'AOI_SHA' not in text
     assert 'e43f7d2087f3928e3e55908b03ae2554879990e1' not in text
-    assert 'git ls-remote' in text
-    assert 'https://github.com/myon-bioinformatics/Aoi' in text
-    assert 'refs/heads/main' in text
-    assert '1402862784' in text
+    assert 'scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --heading Aoi' in text
+    assert 'ghi["verified_repo_ref"]' in helper
+    assert 'ghi["repo_identity"]' not in helper
+    assert '"git", "ls-remote"' not in helper
+    assert 'https://github.com/' in helper
     assert 'SOURCE_HASH_CHECK' in text
     assert "github.event_name == 'pull_request' && 'report' || 'strict'" in text
     assert 'schedule:' in text
@@ -93,7 +96,13 @@ def test_replay_seed_registry_from_all_2240_plans():
     replay_generator = Path(__file__).resolve().parents[1] / 'sakalib/synthetic_league.py'
     assert saved['generator_sha256'] == hashlib.sha256(archived_generator.read_bytes()).hexdigest()
     assert actual['generator_sha256'] == hashlib.sha256(replay_generator.read_bytes()).hexdigest()
-    provenance = {'analysis_sha256', 'generator_sha256'}
+    predicate = Path(audit.pr.__file__).resolve()
+    assert actual['predicate_code_sha256'] == hashlib.sha256(predicate.read_bytes()).hexdigest()
+    # A changed predicate source requires a matching Aoi provenance record even
+    # when replay produces identical results. Do not waive this check on PRs.
+    verify_source_sha(OUT, 'seed-evaluation.json', 'predicate_code_sha256',
+                      saved['predicate_code_sha256'], predicate)
+    provenance = {'analysis_sha256', 'generator_sha256', 'predicate_code_sha256'}
     assert {k: v for k, v in actual.items() if k not in provenance} == {
         k: v for k, v in saved.items() if k not in provenance
     }

@@ -17,7 +17,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
+sys.path[:0] = [str(ROOT / "pythdragoras")]
 
 
 def digest(value) -> str:
@@ -71,8 +71,8 @@ def read_state(path: Path) -> dict:
 
 def snapshot(root: Path, cycle: Path) -> dict:
     files = [cycle / "analysis.toml", cycle / "propositions.toml", cycle / "sets.toml", cycle / "outputs/season.jsonl",
-             root / "pythdragoras/pythdragoras.py", root / "pythdragoras/core/sets.py",
-             root / "pythdragoras/core/propositions.py", root / "research_loop/exploration.py"]
+             root / "pythdragoras/pythdragoras.py", root / "pythdragoras/pythlib/sets.py",
+             root / "pythdragoras/pythlib/propositions.py", root / "research_loop/exploration.py"]
     return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
 
 
@@ -90,8 +90,8 @@ def validate_bundle(inputs, props, sets, expressions, cfg, full):
     through schema inference. Validation does not publish research judgements.
     """
     import polars as pl
-    import propositions as pr
-    import sets as st
+    from pythlib import propositions as pr
+    from pythlib import sets as st
 
     contract = inputs["contract"]
     keys = {"propositions", "sets", "expressions", "rows", "units_sha256", "analysis"}
@@ -206,8 +206,8 @@ def plan(text: str, cycle: Path, *, inputs=None) -> dict:
 class Explorer:
     def __init__(self, cycle: Path, spec: dict, *, inputs=None):
         import polars as pl
-        import propositions as pr
-        import sets as st
+        from pythlib import propositions as pr
+        from pythlib import sets as st
         from pythdragoras import apply_exclusions
 
         self.pr, self.st, self.spec = pr, st, spec

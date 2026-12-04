@@ -245,7 +245,9 @@ def test_overlap_file_uses_the_numpy_mask_without_filling_nulls(tmp_path):
     ]
     overlap = load_overlap(path, conds)
     import polars as pl
-    import rule_search
+    from pythlib import propositions, rule_search
+    from draglib.overlap import _engines
+    assert _engines() == (rule_search, propositions)
 
     frame = pl.read_ndjson(path)
     matrix = rule_search._masks_to_matrix([rule_search._mask(frame, [cond]) for cond in conds], frame.height)
@@ -678,3 +680,36 @@ def test_graph_arrow_follows_ordered_endpoints(dims):
             assert gap is None and after is None
             assert tip == pytest.approx(start + .78 * (end - start))
             assert (start, end) == (positions[src][0], positions[dst][0])
+
+
+def test_shared_matrix_color_range_and_cell_projection():
+    from dragowing import (matrix_colors, matrix_figure, heat_color, figure_svg,
+                           figure_markdown, figure_fence_spec)
+    from copy import deepcopy
+    first = [[0, 1], [2, 4]]
+    second = [[0, 1], [2, 3]]
+    before = deepcopy(first)
+    limits = [0, 4]
+    colors = matrix_colors(first, color_range=limits)
+    assert colors == [[heat_color(v, *limits) for v in row] for row in first]
+    assert matrix_colors(second, color_range=limits)[0] == colors[0]
+    for rows in (first, second, [[None, 1], [2, 3]]):
+        args = dict(x=[0,1], y=[0,1], z=rows, color_range=limits)
+        spec = matrix_figure(**args)
+        trace = spec["data"][0]
+        assert (trace["zmin"], trace["zmax"], trace["zauto"]) == (0,4,False)
+        assert trace["z"] == rows and trace["colorscale"][0][1] == heat_color(0,0,4)
+        assert trace["colorscale"][-1][1] == heat_color(4,0,4)
+        body = "\n".join(figure_markdown("matrix", **args).splitlines()[1:-1])
+        assert figure_fence_spec(body) == spec
+        assert figure_svg(spec).startswith(b"<svg")
+    assert first == before
+    for limits in ([1,1], [4,0], [True,4], [-1e308,1e308], [0,3]):
+        with pytest.raises(ValueError):
+            matrix_colors(first, color_range=limits)
+        with pytest.raises(ValueError):
+            matrix_figure([0,1], [0,1], first, color_range=limits)
+    for rows in ([], [[0],[1,2]], [[None]], [[True]], [[float("inf")]]):
+        with pytest.raises(ValueError):
+            matrix_colors(rows, color_range=[0,4])
+

@@ -15,9 +15,13 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_reusable_files_are_isolated_and_interoperate(tmp_path):
     # 📄 束ねずに元のファイルをそのまま写す（docs/distributions.md の表と同じ一覧）
     for rel in ('blueprobe/blueprobe.py', 'dragowing/dragowing.py', 
-                'pythdragoras/core/registration_audit.py', *(f'distributions/entries/{n}.py' for n in (
+                *(f'distributions/entries/{n}.py' for n in (
                     'period_comparison', 'neighbor_comparison', 'score_math', 'sakanalytics_api', 'pythdragoras_api'))):
         shutil.copyfile(ROOT / rel, tmp_path / Path(rel).name)
+    pyth_package = tmp_path / 'pythlib'
+    pyth_package.mkdir()
+    for name in ('__init__.py', 'registration_audit.py'):
+        shutil.copyfile(ROOT / 'pythdragoras/pythlib' / name, pyth_package / name)
     package = tmp_path / 'queryulib'
     package.mkdir()
     for name in ('__init__.py', 'cache_core.py'):
@@ -130,7 +134,7 @@ def test_neighbors_have_explicit_features_groups_gaps_and_stable_ties(api):
 
 def test_threshold_sweep_matches_independent_recounts_and_existing_math(api):
     _, _, score, _ = api
-    spec = importlib.util.spec_from_file_location('_original_season_math', ROOT / 'pythdragoras/npb/season_sensitivity.py')
+    spec = importlib.util.spec_from_file_location('_original_season_math', ROOT / 'pythdragoras/pythlib/season_sensitivity.py')
     original = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(original)
     rng = random.Random(871)

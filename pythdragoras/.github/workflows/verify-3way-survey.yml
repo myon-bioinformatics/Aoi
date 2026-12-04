@@ -3,15 +3,17 @@ name: LittleBit-Jev 3-Way and 5-Way Survey Verification
 on:
   pull_request:
     paths:
-      - "core/littlebit_jev_3way_survey.py"
-      - "core/littlebit_jev_5way_survey.py"
+      - "pythdragoras.py"
+      - "pythlib/littlebit_jev_3way_survey.py"
+      - "pythlib/littlebit_jev_5way_survey.py"
       - "tests/test_ironmate_research_transfer.py"
       - ".github/workflows/verify-3way-survey.yml"
   push:
     branches: [main]
     paths:
-      - "core/littlebit_jev_3way_survey.py"
-      - "core/littlebit_jev_5way_survey.py"
+      - "pythdragoras.py"
+      - "pythlib/littlebit_jev_3way_survey.py"
+      - "pythlib/littlebit_jev_5way_survey.py"
       - "tests/test_ironmate_research_transfer.py"
       - ".github/workflows/verify-3way-survey.yml"
   schedule:
@@ -40,15 +42,25 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
+      # Explicit provider checkout only for research rendering; no installed dependency.
+      - name: Checkout shared grid renderer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ascii_artist
+          ref: dbb0e9e64986e9ca673292c8f3dec7b8db1a7d8b
+          path: .test-deps/ascii_artist
+          persist-credentials: false
       # Regression tests/JUnit remain in the existing Python test workflow.
       - name: Run paired held-out CPU benchmark
-        run: python -S core/littlebit_jev_3way_survey.py --trials 40 --train-trials 4 --large-raster
+        run: python -S pythlib/littlebit_jev_3way_survey.py --trials 40 --train-trials 4 --large-raster
+      - name: Render and verify shared comparison grids
+        env:
+          PYTHONPATH: ${{ github.workspace }}/.test-deps/ascii_artist
+        run: python -S scripts/ci_checks.py render-survey-grids --folder build/three-way-survey
       - name: Run topology, phase-ring and Boolean probe experiments
-        run: python -S core/littlebit_jev_5way_survey.py --trials 25
+        run: python -S pythlib/littlebit_jev_5way_survey.py --trials 25
       - name: Write readable summary
-        run: |
-          cat build/three-way-survey/report.md >> "$GITHUB_STEP_SUMMARY"
-          cat build/five-way-survey/report.md >> "$GITHUB_STEP_SUMMARY"
+        run: python -S scripts/ci_checks.py append-summary build/three-way-survey/report.md build/five-way-survey/report.md
       - name: Preserve raw measurements and colored comparisons
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

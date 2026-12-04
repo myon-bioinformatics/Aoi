@@ -13,14 +13,7 @@ import pytest
 from nagoyalib import research_digest as digest
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from nagoyalib import load_cli_args
 
 
 NAGOYA = Path(__file__).resolve().parents[1]
@@ -42,7 +35,7 @@ shrink_polars = _load("vendored_shrink_polars", NAGOYA / "vendor" / "aoi" / "scr
 run_collect = _load("collect_with_polars_min", RUN)
 
 
-_cli_args = load_vendored("nagoyaction_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 
 
 def test_lock_lists_only_the_polars_tools_this_tree_uses():
@@ -156,6 +149,18 @@ def _fixture(tmp_path: Path) -> Path:
     )
     (cycle / "FINDINGS.md").write_text("# Findings\n\nP52: exit 1\n", encoding="utf-8")
     return cycle
+
+
+def test_explicit_min_backend_does_not_replace_real_polars(tmp_path):
+    import polars
+
+    cycle = _fixture(tmp_path)
+    module = run_collect._load_polars_min()
+    assert module.__name__ == "nagoyaction_polars_min"
+    assert run_collect.canonical(*digest.collect(cycle, polars_module=module)) == (
+        run_collect.canonical(*digest.collect(cycle))
+    )
+    assert sys.modules["polars"] is polars
 
 
 def test_fixture_collect_matches_polars_when_polars_is_absent(tmp_path):

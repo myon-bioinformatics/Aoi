@@ -99,6 +99,23 @@ const done = arguments[0];
     throw Error("horizontal overflow on mobile: " + document.documentElement.scrollWidth + " > " + window.innerWidth);
   }
 
+  // 5. The shared parser sees the selected trace; the scene retains original source.
+  document.querySelector("#transpose").checked = false;
+  document.querySelector("#flip-y").checked = false;
+  document.querySelector("#zmin").value = "";
+  document.querySelector("#zmax").value = "";
+  const original = {data:[null,{type:"scatter",x:[0]}, {type:"heatmap",z:[[1,null,3]],x:["a","b","c"],y:["row"]}]};
+  document.querySelector("#source").value = JSON.stringify(original);
+  document.querySelector("form").requestSubmit();
+  const shared = await (await fetch(document.querySelector('a[download="scene.json"]').href)).json();
+  if (JSON.stringify(shared.source) !== JSON.stringify(original) ||
+      JSON.stringify(shared.layers[0].z) !== "[[1,null,3]]" ||
+      JSON.stringify(shared.layers[0].xlabels) !== '["a","b","c"]') throw Error("shared matrix parser lost data or original source");
+  document.querySelector("#source").value = "[[1,2],[3]]";
+  document.querySelector("form").requestSubmit();
+  if (!document.querySelector("#status").hasAttribute("data-error") ||
+      document.querySelector('a[download="scene.json"]')) throw Error("ragged matrix was accepted");
+
   done("ok");
 })().catch(error => done(String(error)));
 """

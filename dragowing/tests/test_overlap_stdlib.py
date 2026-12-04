@@ -133,11 +133,12 @@ def test_explicit_selection_preserves_installed_modules(tmp_path):
     import polars
     path = write(tmp_path / 's.jsonl', [row(1, x=1)])
     load_overlap(path, [B_COND])
-    rule_search = sys.modules["rule_search"]
-    before = {name: sys.modules[name] for name in ('numpy', 'polars', 'propositions', 'rule_search')}
+    rule_search = sys.modules["pythlib.rule_search"]
+    before = {name: sys.modules[name] for name in ('numpy', 'polars', 'pythlib', 'pythlib.propositions', 'pythlib.rule_search')}
     assert_parity(path, [B_COND])
     assert all(sys.modules[name] is module for name, module in before.items())
     assert rule_search.np is numpy and rule_search.pl is polars
+    assert 'rule_search' not in sys.modules and 'propositions' not in sys.modules
     with pytest.raises(ValueError, match='backend'):
         load_overlap(path, [], backend='auto')
 
@@ -149,7 +150,7 @@ import importlib.abc, json, sys
 from pathlib import Path
 root, data = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-blocked = {'numpy', 'polars', 'propositions', 'rule_search'}
+blocked = {'numpy', 'polars', 'pythlib', 'propositions', 'rule_search'}
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
         if fullname.split('.')[0] in blocked:
@@ -200,11 +201,8 @@ def test_cli_stdlib_writes_same_html(tmp_path, aoi_root):
     native, light = tmp_path / 'native', tmp_path / 'stdlib'
     assert cli.main([str(data), '--out', str(light), '--id', 'P1']) == 0
     assert cli.main([str(data), '--out', str(native), '--id', 'P1', '--overlap-backend', 'native']) == 0
-    legacy = tmp_path / 'legacy'
-    assert cli.main(['--results', str(data), '--out', str(legacy), '--id', 'P1', '--overlap-backend', 'stdlib']) == 0
     for name in ('index.html', 'propositions.html'):
         assert (light / name).read_bytes() == (native / name).read_bytes()
-        assert (legacy / name).read_bytes() == (light / name).read_bytes()
 
 
 
@@ -214,7 +212,7 @@ import importlib.abc, sys
 from pathlib import Path
 root, data, out = map(Path, sys.argv[1:])
 sys.path.insert(0, str(root))
-blocked = {'numpy', 'polars', 'propositions', 'rule_search'}
+blocked = {'numpy', 'polars', 'pythlib', 'propositions', 'rule_search'}
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
         if fullname.split('.')[0] in blocked:
@@ -241,12 +239,10 @@ def test_cli_without_out_writes_a_new_temp_dir_and_prints_links(tmp_path, monkey
 
 @pytest.mark.parametrize("args, expected", [
     (["data"], "stdlib"),
-    (["--results", "data"], "native"),
-    (["--results", "data", "--overlap-backend", "stdlib"], "stdlib"),
+    (["data", "--overlap-backend", "stdlib"], "stdlib"),
     (["data", "--overlap-backend", "native"], "native"),
-    (["--results", "data", "--overlap-backend", "native"], "native"),
 ])
-def test_cli_compatible_spellings_dispatch_backend(args, expected, monkeypatch):
+def test_cli_explicit_backend_dispatch(args, expected, monkeypatch):
     import dragowing as cli
     class ReachedBackend(Exception):
         pass
@@ -263,8 +259,9 @@ def test_cli_compatible_spellings_dispatch_backend(args, expected, monkeypatch):
         cli.main(args)
 
 
-@pytest.mark.parametrize("args", [[], ["data", "--results", "other"]])
-def test_cli_rejects_missing_or_ambiguous_results(args):
+@pytest.mark.parametrize("args", [[], ["--results", "data"], ["data", "--results", "other"],
+                                  ["--results", "data", "--forms"]])
+def test_cli_rejects_missing_or_retired_results_option(args):
     from dragowing import main
     with pytest.raises(SystemExit) as exc:
         main(args)

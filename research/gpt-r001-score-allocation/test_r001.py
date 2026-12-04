@@ -228,7 +228,7 @@ class LossTailTests(unittest.TestCase):
     def test_existing_engine_returns_objection_not_success(self):
         sys.path[:0]=[str(HERE.parents[1]/'PythDRagoras'),str(HERE.parents[1]/'PythDRagoras'/'logic')]
         import polars as pl
-        import propositions as pr
+        from pythlib import propositions as pr
         prop=pr.load(HERE/'tail_propositions.toml')[0][0]
         rows=[dict(season=2000+i,team='d',team_name='d',away_more=True,tail_dominates=False,gap=5,body_gap=3,tail_gap=2) for i in range(12)]
         result=pr.evaluate(prop,pl.DataFrame(rows))

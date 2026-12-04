@@ -18,7 +18,7 @@
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 221
+      "line": 222
     },
     {
       "file": "nagoyaction/vendor/aoi/scripts/shrink_polars.py",
@@ -559,11 +559,11 @@
       "import_sites": 1
     },
     "polars": {
-      "attribute_uses": 1072,
+      "attribute_uses": 1074,
       "attributes": {
         "Boolean": 15,
         "Config.set_tbl_rows": 1,
-        "DataFrame": 273,
+        "DataFrame": 275,
         "Expr": 13,
         "Float32": 1,
         "Float64": 73,
@@ -629,14 +629,14 @@
             "col": 1
           },
           "dynamic_import_sites": 1,
-          "files": 3,
-          "import_sites": 2
+          "files": 4,
+          "import_sites": 3
         },
         "pythdragoras": {
-          "attribute_uses": 227,
+          "attribute_uses": 229,
           "attributes": {
             "Boolean": 2,
-            "DataFrame": 93,
+            "DataFrame": 95,
             "Expr": 6,
             "Float64": 3,
             "Int32": 1,
@@ -654,8 +654,8 @@
             "when": 3
           },
           "dynamic_import_sites": 0,
-          "files": 19,
-          "import_sites": 19
+          "files": 21,
+          "import_sites": 21
         },
         "research": {
           "attribute_uses": 2,
@@ -755,8 +755,8 @@
       ],
       "distinct_attributes": 28,
       "dynamic_import_sites": 1,
-      "files": 45,
-      "import_sites": 50
+      "files": 48,
+      "import_sites": 53
     },
     "pycountry": {
       "attribute_uses": 1,
@@ -824,23 +824,23 @@
       "import_sites": 1
     },
     "pytest": {
-      "attribute_uses": 1421,
+      "attribute_uses": 1454,
       "attributes": {
         "ExitCode.OK": 3,
         "ExitCode.TESTS_FAILED": 3,
         "Module": 1,
         "StashKey": 2,
         "UsageError": 13,
-        "approx": 414,
+        "approx": 422,
         "fail": 33,
-        "fixture": 53,
+        "fixture": 54,
         "hookimpl": 3,
         "importorskip": 13,
-        "mark.parametrize": 311,
+        "mark.parametrize": 320,
         "mark.skipif": 9,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 543,
+        "raises": 558,
         "skip": 13,
         "warns": 3,
         "xfail": 1
@@ -882,7 +882,7 @@
           "import_sites": 10
         },
         "dragowing": {
-          "attribute_uses": 75,
+          "attribute_uses": 80,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -890,18 +890,18 @@
             "importorskip": 1,
             "mark.parametrize": 24,
             "mark.skipif": 1,
-            "raises": 38
+            "raises": 43
           },
           "dynamic_import_sites": 0,
           "files": 13,
           "import_sites": 14
         },
         "nagoyaction": {
-          "attribute_uses": 98,
+          "attribute_uses": 100,
           "attributes": {
             "fail": 7,
             "fixture": 7,
-            "mark.parametrize": 21,
+            "mark.parametrize": 23,
             "mark.skipif": 1,
             "raises": 61,
             "skip": 1
@@ -911,22 +911,22 @@
           "import_sites": 10
         },
         "pythdragoras": {
-          "attribute_uses": 177,
+          "attribute_uses": 203,
           "attributes": {
             "UsageError": 2,
-            "approx": 42,
+            "approx": 50,
             "fail": 2,
-            "fixture": 6,
+            "fixture": 7,
             "importorskip": 1,
-            "mark.parametrize": 39,
+            "mark.parametrize": 46,
             "mark.skipif": 2,
-            "raises": 79,
+            "raises": 89,
             "skip": 2,
             "warns": 2
           },
           "dynamic_import_sites": 0,
-          "files": 18,
-          "import_sites": 18
+          "files": 21,
+          "import_sites": 21
         },
         "queryu": {
           "attribute_uses": 129,
@@ -1029,8 +1029,8 @@
       ],
       "distinct_attributes": 18,
       "dynamic_import_sites": 1,
-      "files": 102,
-      "import_sites": 105
+      "files": 105,
+      "import_sites": 108
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -1507,7 +1507,7 @@
         "approx": 1,
         "fixture": 1,
         "mark.parametrize": 1,
-        "raises": 6
+        "raises": 9
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_figures.py",
@@ -1535,7 +1535,7 @@
     },
     {
       "attributes": {
-        "raises": 1
+        "raises": 3
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_forms.py",
@@ -1716,7 +1716,7 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 1
+        "mark.parametrize": 3
       },
       "dynamic_lines": [],
       "file": "nagoyaction/tests/test_linkcheck.py",
@@ -1772,6 +1772,14 @@
       "tree": "nagoyaction"
     },
     {
+      "attributes": {},
+      "dynamic_lines": [],
+      "file": "nagoyaction/tests/test_vendor_aoi.py",
+      "import_sites": 1,
+      "package": "polars",
+      "tree": "nagoyaction"
+    },
+    {
       "attributes": {
         "mark.parametrize": 1,
         "skip": 1
@@ -1822,7 +1830,7 @@
         "read_ndjson": 1
       },
       "dynamic_lines": [],
-      "file": "pythdragoras/core/bitwise_surrogate.py",
+      "file": "pythdragoras/pythlib/bitwise_surrogate.py",
       "import_sites": 1,
       "package": "polars",
       "tree": "pythdragoras"
@@ -1847,7 +1855,7 @@
         "zeros": 4
       },
       "dynamic_lines": [],
-      "file": "pythdragoras/core/littlebit_approx.py",
+      "file": "pythdragoras/pythlib/littlebit_approx.py",
       "import_sites": 1,
       "package": "numpy",
       "tree": "pythdragoras"
@@ -1859,7 +1867,7 @@
         "read_ndjson": 1
       },
       "dynamic_lines": [],
-      "file": "pythdragoras/core/littlebit_approx.py",
+      "file": "pythdragoras/pythlib/littlebit_approx.py",
       "import_sites": 1,
       "package": "polars",
       "tree": "pythdragoras"
@@ -1874,7 +1882,7 @@
         "ndarray": 4
       },
       "dynamic_lines": [],
-      "file": "pythdragoras/core/littlebit_holdout.py",
+      "file": "pythdragoras/pythlib/littlebit_holdout.py",
       "import_sites": 1,
       "package": "numpy",
       "tree": "pythdragoras"
@@ -1888,7 +1896,7 @@
         "col": 2
       },
       "dynamic_lines": [],
-      "file": "pythdragoras/core/littlebit_holdout.py",
+      "file": "pythdragoras/pythlib/littlebit_holdout.py",
       "import_sites": 1,
       "package": "polars",
       "tree": "pythdragoras"
@@ -1931,7 +1939,7 @@
         "zeros": 2
       },
       "dynamic_lines": [],
-      "file": "pythdragoras/core/littlebit_prune.py",
+      "file": "pythdragoras/pythlib/littlebit_prune.py",
       "import_sites": 1,
       "package": "numpy",
       "tree": "pythdragoras"
@@ -1946,7 +1954,7 @@
         "lit": 3
       },
       "dynamic_lines": [],
-      "file": "pythdragoras/core/propositions.py",
+      "file": "pythdragoras/pythlib/propositions.py",
       "import_sites": 1,
       "package": "polars",
       "tree": "pythdragoras"
@@ -1972,7 +1980,7 @@
         "zeros": 3
       },
       "dynamic_lines": [],
-      "file": "pythdragoras/core/rule_search.py",
+      "file": "pythdragoras/pythlib/rule_search.py",
       "import_sites": 1,
       "package": "numpy",
       "tree": "pythdragoras"
@@ -1983,19 +1991,7 @@
         "read_ndjson": 1
       },
       "dynamic_lines": [],
-      "file": "pythdragoras/core/rule_search.py",
-      "import_sites": 1,
-      "package": "polars",
-      "tree": "pythdragoras"
-    },
-    {
-      "attributes": {
-        "DataFrame": 1,
-        "col": 4,
-        "read_ndjson": 1
-      },
-      "dynamic_lines": [],
-      "file": "pythdragoras/core/sets.py",
+      "file": "pythdragoras/pythlib/rule_search.py",
       "import_sites": 1,
       "package": "polars",
       "tree": "pythdragoras"
@@ -2012,7 +2008,19 @@
         "read_ndjson": 2
       },
       "dynamic_lines": [],
-      "file": "pythdragoras/npb/season.py",
+      "file": "pythdragoras/pythlib/season.py",
+      "import_sites": 1,
+      "package": "polars",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "DataFrame": 1,
+        "col": 4,
+        "read_ndjson": 1
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/pythlib/sets.py",
       "import_sites": 1,
       "package": "polars",
       "tree": "pythdragoras"
@@ -2073,6 +2081,16 @@
       "file": "pythdragoras/tests/test_evaluation_axes.py",
       "import_sites": 1,
       "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "DataFrame": 1
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_fact_comparisons.py",
+      "import_sites": 1,
+      "package": "polars",
       "tree": "pythdragoras"
     },
     {
@@ -2179,11 +2197,11 @@
     },
     {
       "attributes": {
-        "fixture": 2,
+        "fixture": 3,
         "importorskip": 1,
-        "mark.parametrize": 5,
+        "mark.parametrize": 7,
         "mark.skipif": 1,
-        "raises": 17,
+        "raises": 21,
         "warns": 2
       },
       "dynamic_lines": [],
@@ -2262,6 +2280,26 @@
     },
     {
       "attributes": {
+        "DataFrame": 1
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_proposition_diagram_records.py",
+      "import_sites": 1,
+      "package": "polars",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "raises": 1
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_proposition_diagram_records.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
         "DataFrame": 6,
         "Int32": 1,
         "Series": 4,
@@ -2310,6 +2348,17 @@
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_pythdragoras.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "mark.parametrize": 3,
+        "raises": 3
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_range_screen.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "pythdragoras"
@@ -2400,6 +2449,18 @@
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_sets.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "approx": 8,
+        "mark.parametrize": 2,
+        "raises": 2
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_softmax_bounds.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "pythdragoras"

@@ -106,35 +106,35 @@
           "qual": "polars",
           "name": "read_ndjson",
           "file": "dragowing/draglib/overlap.py",
-          "line": 65
+          "line": 59
         },
         {
           "op": "call",
           "qual": "polars.read_ndjson",
           "name": "",
           "file": "dragowing/draglib/overlap.py",
-          "line": 65
+          "line": 59
         },
         {
           "op": "getattr",
           "qual": "polars.read_ndjson()",
           "name": "height",
           "file": "dragowing/draglib/overlap.py",
-          "line": 66
+          "line": 60
         },
         {
           "op": "dunder",
           "qual": "polars.read_ndjson().height",
           "name": "__ne__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 66
+          "line": 60
         },
         {
           "op": "dunder",
           "qual": "polars.read_ndjson().height.__ne__",
           "name": "__bool__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 66
+          "line": 60
         }
       ]
     },
@@ -209,132 +209,132 @@
           "qual": "polars",
           "name": "read_ndjson",
           "file": "dragowing/draglib/overlap.py",
-          "line": 65
+          "line": 59
         },
         {
           "op": "call",
           "qual": "polars.read_ndjson",
           "name": "",
           "file": "dragowing/draglib/overlap.py",
-          "line": 65
+          "line": 59
         },
         {
           "op": "getattr",
           "qual": "polars.read_ndjson()",
           "name": "height",
           "file": "dragowing/draglib/overlap.py",
-          "line": 66
+          "line": 60
         },
         {
           "op": "dunder",
           "qual": "polars.read_ndjson()",
           "name": "__getitem__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 68
+          "line": 62
         },
         {
           "op": "getattr",
           "qual": "polars.read_ndjson().__getitem__",
           "name": "to_list",
           "file": "dragowing/draglib/overlap.py",
-          "line": 68
+          "line": 62
         },
         {
           "op": "call",
           "qual": "polars.read_ndjson().__getitem__.to_list",
           "name": "",
           "file": "dragowing/draglib/overlap.py",
-          "line": 68
+          "line": 62
         },
         {
           "op": "getattr",
           "qual": "polars.read_ndjson()",
           "name": "select",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 49
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 54
         },
         {
           "op": "getattr",
           "qual": "polars.read_ndjson()",
           "name": "columns",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 49
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 54
         },
         {
           "op": "getattr",
           "qual": "polars",
           "name": "col",
-          "file": "pythdragoras/core/propositions.py",
+          "file": "pythdragoras/pythlib/propositions.py",
           "line": 284
         },
         {
           "op": "call",
           "qual": "polars.col",
           "name": "",
-          "file": "pythdragoras/core/propositions.py",
+          "file": "pythdragoras/pythlib/propositions.py",
           "line": 284
         },
         {
           "op": "getattr",
           "qual": "polars",
           "name": "lit",
-          "file": "pythdragoras/core/propositions.py",
+          "file": "pythdragoras/pythlib/propositions.py",
           "line": 284
         },
         {
           "op": "call",
           "qual": "polars.lit",
           "name": "",
-          "file": "pythdragoras/core/propositions.py",
+          "file": "pythdragoras/pythlib/propositions.py",
           "line": 284
         },
         {
           "op": "dunder",
           "qual": "polars.col()",
           "name": "__gt__",
-          "file": "pythdragoras/core/propositions.py",
+          "file": "pythdragoras/pythlib/propositions.py",
           "line": 284
         },
         {
           "op": "call",
           "qual": "polars.read_ndjson().select",
           "name": "",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 49
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 54
         },
         {
           "op": "dunder",
           "qual": "polars.read_ndjson().select()",
           "name": "__getitem__",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 49
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 54
         },
         {
           "op": "getattr",
           "qual": "polars.read_ndjson().select().__getitem__",
           "name": "to_list",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 49
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 54
         },
         {
           "op": "call",
           "qual": "polars.read_ndjson().select().__getitem__.to_list",
           "name": "",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 49
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 54
         },
         {
           "op": "dunder",
           "qual": "polars.col()",
           "name": "__le__",
-          "file": "pythdragoras/core/propositions.py",
+          "file": "pythdragoras/pythlib/propositions.py",
           "line": 284
         },
         {
           "op": "dunder",
           "qual": "polars.col()",
           "name": "__eq__",
-          "file": "pythdragoras/core/propositions.py",
+          "file": "pythdragoras/pythlib/propositions.py",
           "line": 284
         }
       ]
@@ -450,169 +450,169 @@
           "op": "getattr",
           "qual": "numpy",
           "name": "frombuffer",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 122
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 127
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "uint8",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 122
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 127
         },
         {
           "op": "call",
           "qual": "numpy.frombuffer",
           "name": "",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 122
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 127
         },
         {
           "op": "getattr",
           "qual": "numpy.frombuffer()",
           "name": "reshape",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 122
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 127
         },
         {
           "op": "call",
           "qual": "numpy.frombuffer().reshape",
           "name": "",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 122
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 127
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "unpackbits",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 124
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 129
         },
         {
           "op": "call",
           "qual": "numpy.unpackbits",
           "name": "",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 124
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 129
         },
         {
           "op": "dunder",
           "qual": "numpy.unpackbits()",
           "name": "__getitem__",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 124
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 129
         },
         {
           "op": "getattr",
           "qual": "numpy.unpackbits().__getitem__",
           "name": "astype",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 124
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 129
         },
         {
           "op": "call",
           "qual": "numpy.unpackbits().__getitem__.astype",
           "name": "",
-          "file": "pythdragoras/core/rule_search.py",
-          "line": 124
+          "file": "pythdragoras/pythlib/rule_search.py",
+          "line": 129
         },
         {
           "op": "getattr",
           "qual": "numpy.unpackbits().__getitem__.astype()",
           "name": "shape",
           "file": "dragowing/draglib/overlap.py",
-          "line": 74
+          "line": 68
         },
         {
           "op": "dunder",
           "qual": "numpy.unpackbits().__getitem__.astype()",
           "name": "__getitem__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 76
+          "line": 70
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "asarray",
           "file": "dragowing/draglib/overlap.py",
-          "line": 77
+          "line": 71
         },
         {
           "op": "call",
           "qual": "numpy.asarray",
           "name": "",
           "file": "dragowing/draglib/overlap.py",
-          "line": 77
+          "line": 71
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "ones",
           "file": "dragowing/draglib/overlap.py",
-          "line": 80
+          "line": 74
         },
         {
           "op": "call",
           "qual": "numpy.ones",
           "name": "",
           "file": "dragowing/draglib/overlap.py",
-          "line": 80
+          "line": 74
         },
         {
           "op": "dunder",
           "qual": "numpy.asarray()",
           "name": "__getitem__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 82
+          "line": 76
         },
         {
           "op": "dunder",
           "qual": "numpy.asarray().__getitem__",
           "name": "__invert__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 82
+          "line": 76
         },
         {
           "op": "dunder",
           "qual": "numpy.ones()",
           "name": "__and__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 82
+          "line": 76
         },
         {
           "op": "dunder",
           "qual": "numpy.ones().__and__",
           "name": "__and__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 82
+          "line": 76
         },
         {
           "op": "dunder",
           "qual": "numpy.ones().__and__.__and__",
           "name": "__and__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 82
+          "line": 76
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "flatnonzero",
           "file": "dragowing/draglib/overlap.py",
-          "line": 83
+          "line": 77
         },
         {
           "op": "call",
           "qual": "numpy.flatnonzero",
           "name": "",
           "file": "dragowing/draglib/overlap.py",
-          "line": 83
+          "line": 77
         },
         {
           "op": "dunder",
           "qual": "numpy.flatnonzero()",
           "name": "__iter__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 83
+          "line": 77
         }
       ]
     },
@@ -839,357 +839,357 @@
           "op": "getattr",
           "qual": "numpy",
           "name": "float64",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 28
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "linalg",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 31
         },
         {
           "op": "getattr",
           "qual": "numpy.linalg",
           "name": "svd",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 31
         },
         {
           "op": "call",
           "qual": "numpy.linalg.svd",
           "name": "",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 31
         },
         {
           "op": "dunder",
           "qual": "numpy.linalg.svd()",
           "name": "__iter__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 31
         },
         {
           "op": "getattr",
           "qual": "numpy.linalg.svd()[]",
           "name": "shape",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 32
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "sign",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 35
         },
         {
           "op": "dunder",
           "qual": "numpy.linalg.svd()[]",
           "name": "__getitem__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 35
         },
         {
           "op": "call",
           "qual": "numpy.sign",
           "name": "",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 35
         },
         {
           "op": "getattr",
           "qual": "numpy.linalg.svd()[].__getitem__",
           "name": "T",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 35
         },
         {
           "op": "dunder",
           "qual": "numpy.sign()",
           "name": "__eq__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 36
         },
         {
           "op": "dunder",
           "qual": "numpy.sign()",
           "name": "__setitem__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 36
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "abs",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 38
         },
         {
           "op": "call",
           "qual": "numpy.abs",
           "name": "",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 38
         },
         {
           "op": "getattr",
           "qual": "numpy.abs()",
           "name": "mean",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 38
         },
         {
           "op": "call",
           "qual": "numpy.abs().mean",
           "name": "",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 38
         },
         {
           "op": "getattr",
           "qual": "numpy.abs().mean()",
           "name": "mean",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 40
         },
         {
           "op": "call",
           "qual": "numpy.abs().mean().mean",
           "name": "",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 40
         },
         {
           "op": "dunder",
           "qual": "numpy.abs().mean()",
           "name": "__truediv__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 40
         },
         {
           "op": "dunder",
           "qual": "numpy.linalg.svd()[].__getitem__",
           "name": "__mul__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 43
         },
         {
           "op": "dunder",
           "qual": "numpy.linalg.svd()[].__getitem__.__mul__",
           "name": "__mul__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 43
         },
         {
           "op": "getattr",
           "qual": "numpy.abs().mean().__truediv__",
           "name": "mean",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 43
         },
         {
           "op": "call",
           "qual": "numpy.abs().mean().__truediv__.mean",
           "name": "",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 43
         },
         {
           "op": "dunder",
           "qual": "numpy.linalg.svd()[].__getitem__.__mul__.__mul__",
           "name": "__truediv__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 43
         },
         {
           "op": "dunder",
           "qual": "numpy.sign()",
           "name": "__mul__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 45
         },
         {
           "op": "getattr",
           "qual": "numpy.sign()",
           "name": "T",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 45
         },
         {
           "op": "dunder",
           "qual": "numpy.sign().__mul__",
           "name": "__matmul__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 45
         },
         {
           "op": "dunder",
           "qual": "numpy.abs().mean().__truediv__",
           "name": "__getitem__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 46
         },
         {
           "op": "dunder",
           "qual": "numpy.sign().__mul__.__matmul__",
           "name": "__mul__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 46
         },
         {
           "op": "dunder",
           "qual": "numpy.array()",
           "name": "__mul__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 47
         },
         {
           "op": "getattr",
           "qual": "numpy.array().__mul__",
           "name": "sum",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 47
         },
         {
           "op": "call",
           "qual": "numpy.array().__mul__.sum",
           "name": "",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 47
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "maximum",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 47
         },
         {
           "op": "dunder",
           "qual": "numpy.sign().__mul__.__matmul__.__mul__",
           "name": "__mul__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 47
         },
         {
           "op": "getattr",
           "qual": "numpy.sign().__mul__.__matmul__.__mul__.__mul__",
           "name": "sum",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 47
         },
         {
           "op": "call",
           "qual": "numpy.sign().__mul__.__matmul__.__mul__.__mul__.sum",
           "name": "",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 47
         },
         {
           "op": "call",
           "qual": "numpy.maximum",
           "name": "",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 47
         },
         {
           "op": "dunder",
           "qual": "numpy.array().__mul__.sum()",
           "name": "__truediv__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 47
         },
         {
           "op": "dunder",
           "qual": "numpy.array().__mul__.sum().__truediv__",
           "name": "__getitem__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 48
         },
         {
           "op": "dunder",
           "qual": "numpy.array().__mul__.sum().__truediv__.__getitem__",
           "name": "__mul__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 50
         },
         {
           "op": "getattr",
           "qual": "numpy.array().__mul__.sum().__truediv__.__getitem__.__mul__",
           "name": "T",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 51
         },
         {
           "op": "dunder",
           "qual": "numpy.array().__mul__.sum().__truediv__.__getitem__.__mul__.T",
           "name": "__matmul__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 51
         },
         {
           "op": "dunder",
           "qual": "numpy.array().__mul__.sum().__truediv__.__getitem__.__mul__.T.__matmul__",
           "name": "__mul__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 51
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "einsum",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 52
         },
         {
           "op": "call",
           "qual": "numpy.einsum",
           "name": "",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 52
         },
         {
           "op": "getattr",
           "qual": "numpy.linalg",
           "name": "lstsq",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 53
         },
         {
           "op": "call",
           "qual": "numpy.linalg.lstsq",
           "name": "",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 53
         },
         {
           "op": "dunder",
           "qual": "numpy.array().__mul__.sum().__truediv__.__getitem__.__mul__",
           "name": "__mul__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 54
         },
         {
           "op": "getattr",
           "qual": "numpy.sign().__mul__",
           "name": "T",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 56
         },
         {
           "op": "dunder",
           "qual": "numpy.array().__mul__.sum().__truediv__.__getitem__.__mul__.__mul__",
           "name": "__matmul__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 56
         },
         {
           "op": "dunder",
           "qual": "numpy.array()",
           "name": "__sub__",
-          "file": "pythdragoras/core/littlebit_prune.py",
+          "file": "pythdragoras/pythlib/littlebit_prune.py",
           "line": 56
         }
       ]

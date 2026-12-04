@@ -209,12 +209,10 @@ def test_archive_output_limits_and_missing_names(tmp_path):
 
 
 def test_archive_standalone_single_file_is_really_self_contained(tmp_path):
-    """The builder copies the canonical self-contained queryu.py unchanged."""
+    """The canonical source itself is the standalone archive tool."""
     root = Path(__file__).resolve().parents[1]
     standalone = tmp_path / "queryu.py"
-    built = subprocess.run([sys.executable, str(root / "scripts/build_single_file.py"), str(standalone)],
-                           capture_output=True, text=True)
-    assert built.returncode == 0, built.stderr
+    standalone.write_bytes((root / "queryu.py").read_bytes())
     source = tmp_path / "source.txt"
     source.write_bytes(b"one-file archive")
     output = tmp_path / "standalone.tar"

@@ -125,17 +125,16 @@ This repository was split out from the [Aoi](https://github.com/myon-bioinformat
 
 ### Single-file entry (experimental)
 
-`queryu.py` is itself the complete stdlib-only cache and tar CLI; `python scripts/build_single_file.py dist-single/queryu.py` only copies these exact source bytes. The generated file supports `--help` and the offline cache API without a checkout. To execute dataset commands, place `blueprobe.py` and the required source module alongside it; for example, `npb_calendar.py` (BlueProbe's `npb/`) is needed for `--source npb_calendar`. `share` and `post` are included; optional emoji naming lives only in `queryulib/emoji.py` and is unavailable in the isolated single-file copy. The default freeze-list path is beside the generated file. Building the entry does not install a uv tool or include source modules. Regenerate it when either input changes.
+`queryu.py` is itself the complete stdlib-only cache and tar CLI. Copy or download this exact source file; there is no generation step. It supports `--help` and the offline cache API without a checkout. To execute dataset commands, place `blueprobe.py` and the required source module alongside it; for example, `npb_calendar.py` (BlueProbe's `npb/`) is needed for `--source npb_calendar`. `share` and `post` are included; optional emoji naming lives only in `queryulib/emoji.py` and is unavailable in the isolated single-file copy. The default freeze-list path is beside the source file. A standalone copy does not install a uv tool or include source modules; update it by copying a reviewed source revision.
 
 ```bash
-python scripts/build_single_file.py dist-single/queryu.py
-python dist-single/queryu.py --help
+python -S queryu.py --help
 ```
 
-To inspect a source without fetching, place `blueprobe.py` and your source module beside the generated file, then use:
+To inspect a source without fetching, place `blueprobe.py` and your source module beside `queryu.py`, then use:
 
 ```bash
-python dist-single/queryu.py --source your_source --years 2024 \
+python -S queryu.py --source your_source --years 2024 \
   --cache ./cache --plan --offline
 ```
 

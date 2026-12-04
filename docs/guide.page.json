@@ -40,23 +40,12 @@
               "blocks": [
                 {
                   "type": "card",
-                  "title": "📄 単一ファイルを作る",
-                  "text": "配布用の1ファイルを組み立てます。",
-                  "blocks": [
-                    {
-                      "type": "output",
-                      "text": "$ python scripts/build_single_file.py dist-single/queryu.py"
-                    }
-                  ]
-                },
-                {
-                  "type": "card",
                   "title": "❓ ヘルプ",
                   "text": "引数の一覧です。",
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "$ python dist-single/queryu.py --help"
+                      "text": "$ python -S queryu.py --help"
                     }
                   ]
                 },
@@ -67,7 +56,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "$ python dist-single/queryu.py --source your_source --years 2024 \\\n    --cache ./cache --plan --offline"
+                      "text": "$ python -S queryu.py --source your_source --years 2024 \\\n    --cache ./cache --plan --offline"
                     }
                   ]
                 }
@@ -176,21 +165,15 @@
                         "needs": "🌐 ネットワーク"
                       },
                       {
-                        "id": "single",
-                        "title": "📄 単一ファイルを作る",
-                        "command": "python scripts/build_single_file.py dist-single/queryu.py",
-                        "run": true
-                      },
-                      {
                         "id": "help",
                         "title": "❓ ヘルプ",
-                        "command": "python dist-single/queryu.py --help",
+                        "command": "python -S queryu.py --help",
                         "run": true
                       },
                       {
                         "id": "plan",
                         "title": "🗺️ 取得せずに計画を見る",
-                        "command": "python dist-single/queryu.py --source your_source --years 2024 --cache ./cache --plan --offline",
+                        "command": "python -S queryu.py --source your_source --years 2024 --cache ./cache --plan --offline",
                         "needs": "🔭 BlueProbe の checkout（PYTHONPATH）"
                       },
                       {
@@ -215,9 +198,9 @@
                         "needs": "🌐 ネットワーク"
                       },
                       {
-                        "id": "single",
-                        "title": "📄 単一ファイルを作る",
-                        "command": "uv run --no-project python scripts/build_single_file.py dist-single/queryu.py",
+                        "id": "help",
+                        "title": "❓ ヘルプ",
+                        "command": "uv run --no-project python -S queryu.py --help",
                         "run": true
                       }
                     ]

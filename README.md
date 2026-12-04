@@ -442,3 +442,27 @@ edited. Use one removal per trial to attribute a dependency. Real subprocess
 regressions in the existing RFP CI lane exercise stale file requirements and
 dynamic function references, then the migrated canonical callers. These are
 small synthetic fixtures modeled on Aoi/QueRyu, not a full Aoi replay.
+
+#### Scope-selected local-name mutation
+
+Use the accepted xprobe #114 provider (`984e42d3680a1ec27a23a2363500bfe331be7e04`) in the existing relocation command.
+The `python_rename_scopes` table selects the unique top-level function in each listed file.
+
+```toml
+entry = "tool.py"
+[files]
+"tool.py" = "moved.py"
+[python_renames."tool.py"]
+value = "probe_local"
+[python_rename_scopes]
+"tool.py" = "calculate"
+```
+
+NagoyAction only forwards the declaration; xprobe validates lexical bindings and
+performs the mutation. Only ordinary assigned locals of the selected function
+are supported. Parameters, nested scopes, ambiguous bindings and unsupported
+constructs reject the plan rather than silently proceeding. A stale dynamic
+lookup in the selected scope can fail while same-spelled variables elsewhere
+remain untouched. The existing real-provider CI lane tests Python 3.12/3.15,
+positive and negative cases, invalid scopes, and source immutability.
+A result covers only the declared manifest and observer.

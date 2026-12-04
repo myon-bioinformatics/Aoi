@@ -328,5 +328,53 @@ class RfpContract(unittest.TestCase):
                             self.assertEqual((root / name).read_text(encoding="utf-8"), content)
 
 
+    def test_real_scoped_name_mutation_cli(self):
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real scoped mutation is exercised by the RFP CI lane")
+        xp = Path(source).resolve()
+        cli = xp.parent / "vendor/cli_args.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entry = root / "tool.py"
+            config = root / "probe.toml"
+            manifest = (
+                'entry = "tool.py"\n[files]\n"tool.py" = "moved.py"\n'
+                '[python_renames."tool.py"]\nvalue = "probe_local"\n'
+                '[python_rename_scopes]\n"tool.py" = "first"\n'
+            )
+            config.write_text(manifest, encoding="utf-8")
+            cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
+                   str(config), "--root", tmp, "--xprobe-source", str(xp),
+                   "--cli-args-source", str(cli)]
+            clean = (
+                "value = 100\n"
+                "def first():\n    value = 42\n    return value\n"
+                "def second():\n    value = 7\n    return locals()['value']\n"
+                "print(value, first(), second())\n"
+            )
+            hidden = clean.replace("return value", "return locals()['value']", 1)
+            for script, expected, code in ((clean, "pass", 0), (hidden, "relocated_failed", 1)):
+                with self.subTest(expected=expected):
+                    entry.write_text(script, encoding="utf-8")
+                    result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+                    self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                    report = json.loads(result.stdout)
+                    self.assertEqual(report["status"], expected)
+                    self.assertEqual(report["rename_scopes"], {"tool.py": "first"})
+                    self.assertEqual(report["observations"][0]["returncode"], 0)
+                    if code:
+                        self.assertEqual(report["observations"][1]["returncode"], 1)
+                        self.assertIsNone(report["relocated_sha256"])
+                    else:
+                        self.assertEqual(report["baseline_sha256"], report["relocated_sha256"])
+                    self.assertEqual(entry.read_text(encoding="utf-8"), script)
+                    self.assertFalse((root / "moved.py").exists())
+            config.write_text(manifest.replace('"first"', '"missing"'), encoding="utf-8")
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("nagoyaction-relocation-error/1", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

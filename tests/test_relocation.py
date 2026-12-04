@@ -129,3 +129,29 @@ def test_deletion_cannot_remove_explicit_command_bindings(removed):
     with pytest.raises(ValueError, match="deletion must retain|delete_files must be an array"):
         na.relocation_check(".", {**manifest(), "delete_files": removed}, probe=None,
                             command=None, run_bytes=None, build_env=None)
+
+
+def test_declared_scope_plan_delegates_to_xprobe():
+    names = {"scripts/tool.py": {"value": "probe_local"}}
+    scopes = {"scripts/tool.py": "calculate"}
+
+    def probe(root, files, *, observe, python_renames, python_rename_scopes):
+        assert python_renames == names
+        assert python_rename_scopes == scopes
+        return {"status": "pass", "rename_scopes": python_rename_scopes}
+
+    report = na.relocation_check(".", {**manifest(), "python_renames": names,
+                                        "python_rename_scopes": scopes},
+                                 probe=probe, command=None, run_bytes=None, build_env=None)
+    assert report["rename_scopes"] == scopes
+
+
+def test_missing_scoped_capability_never_silently_passes():
+    def old_probe(root, files, *, observe, python_renames):
+        pytest.fail("scope option was silently removed")
+
+    with pytest.raises(TypeError):
+        na.relocation_check(".", {**manifest(),
+                                    "python_renames": {"scripts/tool.py": {"value": "probe"}},
+                                    "python_rename_scopes": {"scripts/tool.py": "calculate"}},
+                            probe=old_probe, command=None, run_bytes=None, build_env=None)

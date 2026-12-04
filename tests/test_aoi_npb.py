@@ -87,9 +87,10 @@ def test_npb_child_commands_receive_parent_defaults_and_keep_exit_status(monkeyp
     assert aoi_npb.main(["calendar", "--years", "2026", "--plan"]) == 7
     assert calls[-1][0][2:] == ["queryu", "--source", "probelib.npb_calendar", "--month-key",
                                   aoi_npb.CALENDAR_MONTH_KEY, "--years", "2026", "--plan"]
-    assert aoi_npb.main(["draw", "--results", "saved", "--out", "build"]) == 7
+    assert aoi_npb.main(["draw", "saved", "--out", "build"]) == 7
     argv, kwargs = calls[-1]
     assert argv[1:5] == ["-m", "dragowing", "--team-order", ",".join(aoi_npb.TEAM_ORDER)]
+    assert argv[5:] == ["saved", "--out", "build"]
     assert kwargs["env"]["PYTHONPATH"].split(os.pathsep)[0] == str(aoi_npb.ROOT)
     assert aoi_npb.main(["annual-audit", "--years", "2026-2026"]) == 7
     assert not Path(calls[-1][0][3]).exists()  # temporary rules removed after the child exits
@@ -126,13 +127,13 @@ def test_aoi_entry_appends_only_the_siblings_a_child_needs(tmp_path):
     import shlex
     import aoi
     root = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
-    union = ("queryu", "blueprobe", "pythdragoras", "pythdragoras/core", "sakanalytics", "sakanalytics/sakalib", "dragowing")
+    union = ("queryu", "blueprobe", "pythdragoras", "sakanalytics", "sakanalytics/sakalib", "dragowing")
     assert aoi.SIBLINGS == {
         "blueprobe": ("queryu", "blueprobe"),
         "queryu": ("blueprobe", "queryu"),
-        "sakanalytics": ("pythdragoras", "pythdragoras/core", "sakanalytics", "sakanalytics/sakalib"),
+        "sakanalytics": ("pythdragoras", "sakanalytics", "sakanalytics/sakalib"),
         "pythdragoras": ("pythdragoras", "sakanalytics", "sakanalytics/sakalib"),
-        "dragowing": ("dragowing", "pythdragoras", "pythdragoras/core", "queryu"),
+        "dragowing": ("dragowing", "pythdragoras", "queryu"),
         "nagoyaction": ("nagoyaction", "queryu", "sakanalytics", "sakanalytics/sakalib", "blueprobe", "."),
     }
     assert tuple(dict.fromkeys(rel for name, rels in aoi.SIBLINGS.items() if name != "nagoyaction" for rel in rels)) == union
@@ -257,3 +258,33 @@ def test_missing_primary_year_is_not_filled_from_reference_years(tmp_path):
     cache = Cache(tmp_path/'reference')
     cache.put('2012_c_std', 'https://npb.jp/2012', '2012', 200, b'<html></html>', {})
     with pytest.raises(ValueError, match='140'):primary_cache(cache.root, tmp_path/'primary')
+
+def test_pythlib_canonical_launcher_and_native_engines(tmp_path):
+    """Real packages, not PYTHONPATH interiors or fabricated aliases."""
+    import aoi
+    root = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
+    assert aoi._child_key([sys.executable, "-m", "pythlib.season_sensitivity"]) == "pythdragoras"
+    assert not {"pythdragoras/core", "pythdragoras/npb", "pythdragoras/pythlib"} & {
+        rel for rels in aoi.SIBLINGS.values() for rel in rels
+    }
+    assert not (root / "pythdragoras/core").exists()
+    assert not (root / "pythdragoras/npb").exists()
+    clean = {k: v for k, v in os.environ.items() if k not in
+             ("PYTHONPATH", "AOI_ROOT", "AOI_RESEARCH_CYCLE", "PYTHONSAFEPATH")}
+    result = subprocess.run([sys.executable, "-I", str(root / "aoi.py"), "-m",
+                             "pythlib.season_sensitivity", "--help"],
+                            cwd=tmp_path, env=clean, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert "usage:" in result.stdout.lower()
+    code = (
+        "import sys; from pathlib import Path; "
+        "sys.path.insert(0, sys.argv[1]); import aoi; "
+        "from pythlib import propositions, rule_search; from draglib import overlap; "
+        "assert overlap._engines() == (rule_search, propositions); "
+        "assert Path(propositions.__file__).resolve() == Path(sys.argv[1]) / 'pythdragoras/pythlib/propositions.py'; "
+        "assert 'propositions' not in sys.modules and 'rule_search' not in sys.modules"
+    )
+    result = subprocess.run([sys.executable, "-I", "-c", code, str(root)],
+                            cwd=tmp_path, env=clean, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+

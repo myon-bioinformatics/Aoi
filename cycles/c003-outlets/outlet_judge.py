@@ -18,13 +18,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "pythdragoras"))
-sys.path.insert(0, str(ROOT / "pythdragoras" / "core"))  # PythDRagoras #46: propositions などは core/
 sys.path.insert(0, str(HERE))
 
 import polars as pl  # noqa: E402
 
 import outlet_units  # noqa: E402
-import propositions as pr  # noqa: E402
+from pythlib import propositions as pr  # noqa: E402
 
 OUT = HERE / "outputs"
 DROP = ("shares", "kind", "split", "method", "first_left", "base", "stages")  # 列にしない（リスト）か、真偽の列に直してあるもの

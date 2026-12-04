@@ -14,7 +14,7 @@ uv run --locked python aoi_npb.py calendar --years 2013-2026 \
   --cache data/raw/npb_calendar --plan
 
 # DRAgoWing: 中日を先頭にしたNPB球団順を渡す。保存済み結果を読むだけ
-uv run --locked python aoi_npb.py draw --results cycles/c001-chunichi/outputs --out build/dragowing
+uv run --locked python aoi_npb.py draw cycles/c001-chunichi/outputs --out build/dragowing
 
 # SakAnalytics: NPBのリーグ数・球団数・率・対戦列の監査規則を渡す
 python -S aoi_npb.py annual-audit \

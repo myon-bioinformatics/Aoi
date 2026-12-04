@@ -358,6 +358,35 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         self.assertEqual(self.audit()['verified_sources'], 4)
         self.assertEqual(before, {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()})
 
+    def test_holdout_pythlib_relocation_preserves_frozen_history(self):
+        old = 'pythdragoras/propositions.py'
+        new = 'pythdragoras/pythlib/propositions.py'
+        original = b'original proposition engine'
+        current = original + b'\n# canonical package import'
+        self.freeze(saved.HOLDOUT_REF, old, original)
+        self.write(new, current)
+        (self.root / old).unlink()
+        artifact = 'holdout-result.json'
+        self.write(artifact, b'frozen result')
+        manifest = dict(source_reference=saved.HOLDOUT_REF,
+                        source_sha256={old: _sha(original)},
+                        source_relocations={old: new}, inputs_sha256={},
+                        artifacts_sha256={artifact: _sha(b'frozen result')},
+                        source_divergence=[dict(path=old, evidence_sha256=_sha(original),
+                            current_sha256=_sha(current), artifacts_regenerated=False,
+                            inputs_regenerated=False, reason='reviewed package import')])
+        self.write(f'{saved.OUT}/littlebit-holdout/holdout.provenance.json',
+                   json.dumps(manifest).encode())
+        self.assertEqual(self.audit()['verified_sources'], 5)
+        self.assertEqual((self.root / artifact).read_bytes(), b'frozen result')
+        self.write(new, b'changed without review')
+        with self.assertRaisesRegex(ValueError, 'invalid divergence'):
+            self.audit()
+        self.write(new, current)
+        self.write(old, original)
+        with self.assertRaisesRegex(ValueError, 'relocation does not match the tree'):
+            self.audit()
+
     def test_changed_generator_rejected_after_relocation(self):
         self.move_sources()
         self.write(self.generator_new, b'changed generator')

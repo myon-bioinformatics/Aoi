@@ -122,9 +122,8 @@ LOW_SCORING = ("K17", "K25", "K26", "K27", "K28", "K29", "K31", "K32", "K40", "K
 
 def load_modules(repo: Path = ROOT):
     sys.path.insert(0, str(repo / "pythdragoras"))
-    sys.path.insert(0, str(repo / "pythdragoras" / "core"))  # PythDRagoras #46: propositions などは core/
     import polars as pl
-    import propositions as P
+    from pythlib import propositions as P
     import pythdragoras as PD
     return pl, P, PD
 

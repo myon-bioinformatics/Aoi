@@ -1329,7 +1329,7 @@ def trace_surface(argv: list[str] | None = None) -> int:
 
 def load_overlap() -> None:
     """DRAgoWing load_overlap on the c001 season file."""
-    sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
+    sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras")]
     from draglib.overlap import default_conditions, load_overlap as overlap
     from dragowing import read_jsonl
 
@@ -1360,9 +1360,9 @@ def suggest_index() -> None:
 
 def littlebit_svd() -> None:
     """PythDRagoras littlebit_prune.littlebit: svd, lstsq, norm."""
-    sys.path[:0] = [str(ROOT), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
+    sys.path[:0] = [str(ROOT), str(ROOT / "pythdragoras")]
     import numpy as np
-    from littlebit_prune import littlebit
+    from pythlib.littlebit_prune import littlebit
 
     matrix = np.array([[(i * 5 + j) / 40 for j in range(5)] for i in range(8)], dtype=float)
     parts = littlebit(matrix, rank=2, stages=1, als_iters=1)
@@ -1671,11 +1671,11 @@ LINALG_FEASIBILITY_SKIP = {".venv", ".git", ".test-deps", "node_modules", "__pyc
 ENTRIES = [
     "queryu/queryulib/suggest.py:Index",
     "queryu/queryulib/suggest.py:suggest",
-    "pythdragoras/core/littlebit_prune.py:littlebit",
-    "pythdragoras/core/littlebit_prune.py:overlap_bounds",
-    "pythdragoras/core/littlebit_prune.py:search_guaranteed",
-    "pythdragoras/core/rule_search.py:_search_bitmatrix",
-    "pythdragoras/core/littlebit_holdout.py:fit",
+    "pythdragoras/pythlib/littlebit_prune.py:littlebit",
+    "pythdragoras/pythlib/littlebit_prune.py:overlap_bounds",
+    "pythdragoras/pythlib/littlebit_prune.py:search_guaranteed",
+    "pythdragoras/pythlib/rule_search.py:_search_bitmatrix",
+    "pythdragoras/pythlib/littlebit_holdout.py:fit",
 ]
 
 REPORT = """\
@@ -1955,7 +1955,7 @@ def _absent_child() -> int:
     proxy.__file__ = "<absent numpy>"
     proxy.__package__ = "numpy"
     sys.modules["numpy"] = proxy
-    for folder in (ROOT, ROOT / "pythdragoras", ROOT / "pythdragoras" / "core", ROOT / "queryu"):
+    for folder in (ROOT, ROOT / "pythdragoras", ROOT / "queryu"):
         sys.path.insert(0, str(folder))
     try:
         from queryulib import suggest
@@ -2104,8 +2104,8 @@ class _Observed:
 
 def linalg_collect(scope: str, which: str) -> dict:
     import numpy as np
-    import littlebit_prune as lp
-    import rule_search as rs
+    from pythlib import littlebit_prune as lp
+    from pythlib import rule_search as rs
     from queryulib import suggest
 
     if which not in {"real", "min"}:
@@ -2229,7 +2229,7 @@ def _prepare(which: str, allow_installed: bool) -> None:
         spec.loader.exec_module(mod)
         if not str(mod.__file__).endswith("numpy_linalg_min.py"):
             raise SystemExit(f"スタンドインではない: {mod.__file__}")
-    for folder in (ROOT, ROOT / "pythdragoras", ROOT / "pythdragoras" / "core", ROOT / "queryu"):
+    for folder in (ROOT, ROOT / "pythdragoras", ROOT / "queryu"):
         entry = str(folder)
         if entry not in sys.path:
             sys.path.insert(0, entry)
@@ -2271,7 +2271,7 @@ def _collect(scope: str, np, lp, rs, suggest) -> dict:
         import tomllib
 
         import aoi_paths
-        import littlebit_approx as la
+        from pythlib import littlebit_approx as la
         from pythdragoras import apply_exclusions
 
         cycle = aoi_paths.resolve_cycle_path(ROOT)
@@ -2466,7 +2466,7 @@ def overlap(argv=None) -> int:
         if importlib.util.find_spec("numpy") is not None:
             raise SystemExit("numpy が入っている。--numpy min は numpy なしの環境で動かす")
         inject("numpy", ROOT / "shrink" / "numpy_min.py")
-    sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
+    sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras")]
     from draglib.overlap import default_conditions, load_overlap
     from dragowing import read_jsonl
 
@@ -2503,7 +2503,7 @@ def overlap_stdlib(argv=None) -> int:
             raise SystemExit(f"{' と '.join(present)} が入っている。--deps min は両方ない環境で動かす")
         inject("numpy", ROOT / "shrink" / "numpy_min.py")
         inject("polars", ROOT / "shrink" / "polars_min.py")
-    sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
+    sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras")]
     from draglib.overlap import default_conditions, load_overlap
     from dragowing import read_jsonl
 

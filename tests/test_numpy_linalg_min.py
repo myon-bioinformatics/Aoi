@@ -154,14 +154,14 @@ def test_ast_reaches_the_heavy_calls_and_not_bitmatrix_svd():
     assert "linalg.svd" in suggest and "linalg.norm" in suggest
     little = {}
     for key in (
-        "pythdragoras/core/littlebit_prune.py:littlebit",
-        "pythdragoras/core/littlebit_prune.py:overlap_bounds",
-        "pythdragoras/core/littlebit_prune.py:search_guaranteed",
+        "pythdragoras/pythlib/littlebit_prune.py:littlebit",
+        "pythdragoras/pythlib/littlebit_prune.py:overlap_bounds",
+        "pythdragoras/pythlib/littlebit_prune.py:search_guaranteed",
     ):
         little.update(found[key]["uses"])
     assert {"linalg.svd", "linalg.lstsq", "einsum"} <= set(little)
-    assert "linalg.pinv" in found["pythdragoras/core/littlebit_holdout.py:fit"]["uses"]
-    bit = found["pythdragoras/core/rule_search.py:_search_bitmatrix"]["uses"]
+    assert "linalg.pinv" in found["pythdragoras/pythlib/littlebit_holdout.py:fit"]["uses"]
+    bit = found["pythdragoras/pythlib/rule_search.py:_search_bitmatrix"]["uses"]
     for name in ("linalg.svd", "linalg.lstsq", "linalg.pinv", "einsum"):
         assert name not in bit
     visited = found["queryu/queryulib/suggest.py:suggest"]["visited"]
@@ -307,7 +307,7 @@ def test_real_collection_rebinds_production_suggest_and_restores_it(monkeypatch)
     harness = _harness()
     harness._prepare("real", allow_installed=True)
     from queryulib import suggest
-    import littlebit_prune
+    from pythlib import littlebit_prune
     original = suggest.np
     assert original is not np
     observed = {}

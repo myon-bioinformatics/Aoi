@@ -296,7 +296,7 @@ def test_help_documents_every_flag_and_exit_codes():
     expected = {
         "doctor": ["pipeline", "--offline", "--json", "nagoyaction-doctor/1", "終了コード:"],
         "show": ["pipeline", "--var", "--json", "nagoyaction-pipeline/1", "KEY=VALUE", "終了コード:"],
-        "run": ["pipeline", "--offline", "--only", "--from", "--until", "--to", "--var",
+        "run": ["pipeline", "--offline", "--only", "--from", "--until", "--var",
                 "--dry-run", "--receipt", "--json", "nagoyaction-run/1", "終了コード:"],
     }
     for cmd, needles in expected.items():

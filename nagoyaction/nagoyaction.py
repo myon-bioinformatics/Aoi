@@ -373,8 +373,8 @@ def _parser() -> JsonArgumentParser:
                    help="この名前の手順だけを、定義の順に実行する")
     r.add_argument("--from", dest="start", metavar="STEP",
                    help="この手順から最後（または --until）まで実行する")
-    r.add_argument("--until", "--to", dest="until", metavar="STEP",
-                   help="この手順まで実行する（この手順を含む）。--to は同じ意味")
+    r.add_argument("--until", dest="until", metavar="STEP",
+                   help="この手順まで実行する（この手順を含む）")
     r.add_argument("-v", "--var", action="append", metavar="KEY=VALUE",
                    help="変数の上書き。繰り返せる。KEY=VALUE。定義の [vars] より優先する")
     r.add_argument("--dry-run", action="store_true",
@@ -1453,7 +1453,7 @@ SOURCES = (
     Source("aoi", "AOI_SHA", "myon-bioinformatics/Aoi", 1402862784),
     Source("myon_bioinformatics", "MYON_BIOINFORMATICS_SHA", "myon-bioinformatics/myon-bioinformatics", 638801160),
     Source("markdown", "MARKDOWN_SHA", "myon-bioinformatics/markdown", 1374546518),
-    Source("web_ui", "WEB_UI_SHA", "myon-bioinformatics/PySaiyanWeBoo", 1382466695),
+    Source("pysaiyanweboo", "PYSAIYANWEBOO_SHA", "myon-bioinformatics/PySaiyanWeBoo", 1382466695),
 )
 
 _OS = {"Linux": "linux", "Darwin": "darwin", "Windows": "windows"}
@@ -3691,6 +3691,12 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
             "cwd_contract": {"baseline": cwd_mode, "candidate": candidate_cwd},
             "environment_contract": {"baseline": sorted(environment),
                                      "candidate": sorted(candidate_environment)},
+            "execution_condition_plan": {
+                "cwd_mode_changed": cwd_mode != candidate_cwd,
+                "environment_keys_changed": sum(
+                    environment.get(key) != candidate_environment.get(key)
+                    for key in environment.keys() | candidate_environment.keys()),
+            },
             "observations": observations}
 
 

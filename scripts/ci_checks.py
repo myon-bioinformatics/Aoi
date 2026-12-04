@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import os
 import re
 import subprocess
@@ -23,18 +22,14 @@ def _fail(message: str) -> None:
     raise SystemExit(1)
 
 
-def _load_gh_identity(path: Path):
-    """Load the reviewed standalone CI tool without changing the import path."""
-    spec = importlib.util.spec_from_file_location("blueprobe_ci_gh_identity", path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(ROOT))
+from probelib import load_cli_args
 
 
 def cmd_resolve_aoi(gh_identity_path: Path) -> int:
     """Resolve Aoi's canonical main through gh_identity's strict identity contract."""
-    ghi = _load_gh_identity(gh_identity_path)
+    ghi = load_cli_args().load_vendored("blueprobe_ci_gh_identity", gh_identity_path)
     identity = ghi.repo_identity(
         AOI_EXPECTED_NWO, expected_id=AOI_EXPECTED_ID,
         expected_branch="main", transport="urllib", timeout=60,

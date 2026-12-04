@@ -5,22 +5,15 @@
 """
 import sys
 import unittest
-import importlib.util, re
+import re
 from pathlib import Path
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from probelib import load_cli_args
 
 
 # Aoi は子を subtree で並べて 1 回の pytest で回すので、`from vendor import …` は子同士でぶつかる。ファイルパスで読む。
-fleet = load_vendored("blueprobe_fleet_check", "vendor/fleet_check.py")
+fleet = load_cli_args().load_vendored("blueprobe_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
 
 ROOT = fleet.repo_root(__file__)
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
@@ -124,14 +117,18 @@ def test_aoi_resolver_reuses_reviewed_gh_identity(monkeypatch, tmp_path):
     from unittest.mock import Mock
     import pytest
 
-    helper = load_vendored("blueprobe_ci_checks_test", "scripts/ci_checks.py")
+    helper = load_cli_args().load_vendored("blueprobe_ci_checks_test", Path(__file__).resolve().parents[1] / "scripts/ci_checks.py")
     output = tmp_path / "output"
     summary = tmp_path / "summary"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     ghi = SimpleNamespace(repo_identity=Mock(return_value={"head": "a" * 40}))
-    monkeypatch.setattr(helper, "_load_gh_identity", lambda path: ghi)
+    provider = load_cli_args()
+    assert helper.load_cli_args() is provider
+    loader = Mock(return_value=ghi)
+    monkeypatch.setattr(provider, "load_vendored", loader)
     assert helper.cmd_resolve_aoi(tmp_path / "gh_identity.py") == 0
+    loader.assert_called_once_with("blueprobe_ci_gh_identity", tmp_path / "gh_identity.py")
     ghi.repo_identity.assert_called_once_with(
         "myon-bioinformatics/Aoi", expected_id=1402862784,
         expected_branch="main", transport="urllib", timeout=60,

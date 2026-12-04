@@ -70,10 +70,6 @@ def http_error(url, code):
     return urllib.error.HTTPError(url, code, "missing", hdrs=None, fp=io.BytesIO(b""))
 
 
-def listing(ref, sha):
-    return f"{sha}\t{ref}\n"
-
-
 def test_shards_cover_each_check_once_and_stay_balanced():
     items = [f"c{i}" for i in range(10)]
     shards = localci.split_shards(items, 3, seed=11)
@@ -225,54 +221,58 @@ def test_pin_check_reports_outdated_unless_strict_and_rejects_a_random_probe():
         "actions/setup-node",
         "astral-sh/setup-uv",
     )
-    opener = Opener({f"https://api.github.com/repos/{repo}/releases/latest": release for repo in repos})
-
-    def runner(argv, **kwargs):
-        assert argv[:2] == ["git", "ls-remote"]
-        assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0"
-        return Proc(stdout=listing("refs/tags/v7.0.1", SHA_B))
-
-    session = localci.Session(ROOT, opener=opener, runner=runner, actionlint=None)
-    old = localci.Check("pin:old", "pin", "actions/checkout@" + SHA_A, ref=SHA_A, repo="actions/checkout")
-    with localci.use_seed(9):
-        outcome = session._pin(old)
-        inputs = localci.take_substitutions()
-    assert outcome.ok and "outdated" in outcome.detail
-    assert inputs[0]["name"] == "sha_probe" and inputs[0]["value"] != "0" * 40
-    session.strict = True
-    assert session._pin(old).status == "fail"
-    current = localci.Check("pin:new", "pin", "actions/checkout@" + SHA_B, ref=SHA_B, repo="actions/checkout")
-    assert session._pin(current).status == "pass"
-    assert "matches v7.0.1" in session._pin(current).detail
-    for repo, ref in (
-        ("actions/checkout", "v7"),
-        ("actions/upload-artifact", "v7"),
-        ("actions/download-artifact", "v8"),
-        ("actions/cache", "v6"),
-    ):
-        major = localci.Check(f"pin:{repo}", "pin", f"{repo}@{ref}", ref=ref, repo=repo)
-        outcome = session._pin(major)
-        assert outcome.status == "pass", outcome.detail
-        assert "moving major" in outcome.detail
-    for repo in ("actions/setup-python", "actions/setup-node", "astral-sh/setup-uv"):
-        tagged = localci.Check(f"pin:{repo}", "pin", f"{repo}@v7", ref="v7", repo=repo)
-        outcome = session._pin(tagged)
-        assert outcome.status == "fail"
-        assert "not a SHA pin" in outcome.detail
-    for ref in ("v10.3.0", ""):
-        movable = localci.Check(f"pin:{ref or 'bare'}", "pin", "actions/checkout@" + ref, ref=ref, repo="actions/checkout")
-        assert session._pin(movable).status == "fail"
-        assert "not a SHA pin" in session._pin(movable).detail
-    session.strict = False
-    assert session._pin(movable).ok
+    ghi = localci._link_provider("gh_identity")
+    routes = {}
+    for repo in repos:
+        prefix = f"repos/{repo}"
+        routes[prefix + "/releases/latest"] = release
+        routes[prefix + "/git/ref/tags/v7.0.1"] = {
+            "ref": "refs/tags/v7.0.1", "object": {"type": "commit", "sha": SHA_B},
+        }
+    session = localci.Session(ROOT, runner=lambda *a, **k: pytest.fail("no git subprocess"), actionlint=None)
+    with ghi.request_stub(routes):
+        old = localci.Check("pin:old", "pin", "actions/checkout@" + SHA_A, ref=SHA_A, repo="actions/checkout")
+        with localci.use_seed(9):
+            outcome = session._pin(old)
+            inputs = localci.take_substitutions()
+        assert outcome.ok and "outdated" in outcome.detail
+        assert inputs[0]["name"] == "sha_probe" and inputs[0]["value"] != "0" * 40
+        session.strict = True
+        assert session._pin(old).status == "fail"
+        current = localci.Check("pin:new", "pin", "actions/checkout@" + SHA_B, ref=SHA_B, repo="actions/checkout")
+        assert session._pin(current).status == "pass"
+        assert "matches v7.0.1" in session._pin(current).detail
+        for repo, ref in (
+            ("actions/checkout", "v7"),
+            ("actions/upload-artifact", "v7"),
+            ("actions/download-artifact", "v8"),
+            ("actions/cache", "v6"),
+        ):
+            major = localci.Check(f"pin:{repo}", "pin", f"{repo}@{ref}", ref=ref, repo=repo)
+            outcome = session._pin(major)
+            assert outcome.status == "pass", outcome.detail
+            assert "moving major" in outcome.detail
+        for repo in ("actions/setup-python", "actions/setup-node", "astral-sh/setup-uv"):
+            tagged = localci.Check(f"pin:{repo}", "pin", f"{repo}@v7", ref="v7", repo=repo)
+            outcome = session._pin(tagged)
+            assert outcome.status == "fail"
+            assert "not a SHA pin" in outcome.detail
+        for ref in ("v10.3.0", ""):
+            movable = localci.Check(f"pin:{ref or 'bare'}", "pin", "actions/checkout@" + ref, ref=ref, repo="actions/checkout")
+            assert session._pin(movable).status == "fail"
+            assert "not a SHA pin" in session._pin(movable).detail
+        session.strict = False
+        assert session._pin(movable).ok
 
 
 def test_pin_without_a_release_is_not_a_strict_failure():
-    url = "https://api.github.com/repos/myon-bioinformatics/myon-bioinformatics/releases/latest"
-    opener = Opener({url: http_error(url, 404)})
-    session = localci.Session(ROOT, opener=opener, runner=lambda *a, **k: (_ for _ in ()).throw(AssertionError("git")), strict=True)
-    check = localci.Check("pin:re", "pin", "org/repo@" + SHA_A, ref=SHA_A, repo="myon-bioinformatics/myon-bioinformatics")
-    outcome = session._pin(check)
+    repo = "myon-bioinformatics/myon-bioinformatics"
+    ghi = localci._link_provider("gh_identity")
+    routes = {f"repos/{repo}": {"id": 638801160, "full_name": repo}}
+    session = localci.Session(ROOT, runner=lambda *a, **k: pytest.fail("no git subprocess"), strict=True)
+    check = localci.Check("pin:re", "pin", "org/repo@" + SHA_A, ref=SHA_A, repo=repo)
+    with ghi.request_stub(routes):
+        outcome = session._pin(check)
     assert outcome.ok and "no release" in outcome.detail
 
 
@@ -375,13 +375,18 @@ def test_discovered_source_requires_canonical_verified_identity():
     assert calls == [repo, repo, f"{repo}/git/ref/heads/main"]
 
 
-def test_ls_remote_prefers_peeled_tag():
-    def runner(argv, **kwargs):
-        del kwargs
-        ref = argv[-1]
-        return Proc(stdout=f"{SHA_A}\t{ref}\n{SHA_B}\t{ref}^{{}}\n")
-
-    assert localci.ls_remote("actions/checkout", "refs/tags/v1", runner=runner) == SHA_B
+def test_latest_release_uses_verified_annotated_commit():
+    ghi = localci._link_provider("gh_identity")
+    prefix = "repos/actions/checkout"
+    routes = {
+        prefix + "/releases/latest": {"tag_name": "v1"},
+        prefix + "/git/ref/tags/v1": {"ref": "refs/tags/v1",
+            "object": {"type": "tag", "sha": SHA_A}},
+        prefix + "/git/tags/" + SHA_A: {"sha": SHA_A,
+            "object": {"type": "commit", "sha": SHA_B}},
+    }
+    with ghi.request_stub(routes):
+        assert localci.latest_release("actions/checkout") == ("v1", SHA_B)
 
 
 def test_env_file_github_output_and_provenance(tmp_path, monkeypatch):
@@ -1232,16 +1237,19 @@ def test_best_effort_unreachable_skips_and_asks_github_only_once(tmp_path, monke
 
 def test_best_effort_http_error_skips_that_repo_only(tmp_path, monkeypatch):
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
-    blocked = "https://api.github.com/repos/x/y/releases/latest"
-    missing = "https://api.github.com/repos/x/z/releases/latest"
-    opener = Opener({blocked: http_error(blocked, 403), missing: http_error(missing, 404)})
-    session = localci.Session(tmp_path, opener=opener, runner=lambda *a, **k: pytest.fail("no git"), best_effort=True, actionlint=None)
-    first = session.execute(localci.Check("p", "pin", "x/y", file="ci.yml", ref="a" * 40, repo="x/y"))
-    again = session.execute(localci.Check("p2", "pin", "x/y", file="ci.yml", ref="a" * 40, repo="x/y"))
-    other = session.execute(localci.Check("q", "pin", "x/z", file="ci.yml", ref="a" * 40, repo="x/z"))
-    assert first.status == again.status == "skip" and "403" in first.detail
-    assert other.status == "pass" and not session.offline  # 応答はあるので、ほかの repo は聞く
-    assert opener.urls.count(blocked) == 1
+    ghi = localci._link_provider("gh_identity")
+    blocked = "repos/x/y/releases/latest"
+    routes = {blocked: ghi.Error("permission_or_rate_limit"),
+              "repos/x/z": {"id": 123, "full_name": "x/z"}}
+    calls = []
+    session = localci.Session(tmp_path, runner=lambda *a, **k: pytest.fail("no git"), best_effort=True, actionlint=None)
+    with ghi.request_stub(routes, calls):
+        first = session.execute(localci.Check("p", "pin", "x/y", file="ci.yml", ref="a" * 40, repo="x/y"))
+        again = session.execute(localci.Check("p2", "pin", "x/y", file="ci.yml", ref="a" * 40, repo="x/y"))
+        other = session.execute(localci.Check("q", "pin", "x/z", file="ci.yml", ref="a" * 40, repo="x/z"))
+    assert first.status == again.status == "skip" and "permission_or_rate_limit" in first.detail
+    assert other.status == "pass" and not session.offline
+    assert calls.count(blocked) == 1
 
 
 def test_best_effort_uses_cached_actionlint_when_latest_is_unknown(tmp_path, monkeypatch):

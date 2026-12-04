@@ -1716,35 +1716,6 @@ def git_env(base: dict | None = None) -> dict:
     return env
 
 
-def parse_ls_remote(listing: str, ref: str) -> str | None:
-    want = ref
-    for line in listing.splitlines():
-        parts = line.split()
-        if len(parts) >= 2 and parts[1] == want and SHA_RE.fullmatch(parts[0].lower()):
-            return parts[0].lower()
-    return None
-
-
-def ls_remote(repo: str, ref: str, runner=subprocess.run) -> str:
-    url = f"https://github.com/{repo}"
-    try:
-        out = runner(
-            ["git", "ls-remote", url, ref],
-            capture_output=True, text=True, check=False, timeout=60, env=git_env(),
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise LocalCIError(f"git ls-remote failed for {repo} {ref}: {exc}") from exc
-    if out.returncode != 0:
-        detail = (out.stderr or out.stdout or "").strip()
-        raise LocalCIError(f"git ls-remote failed for {repo} {ref}: {detail}")
-    peeled = parse_ls_remote(out.stdout or "", ref + "^{}")
-    direct = parse_ls_remote(out.stdout or "", ref)
-    sha = peeled or direct
-    if sha is None:
-        raise LocalCIError(f"could not resolve {repo} {ref}")
-    return sha
-
-
 def sources_for(root: Path) -> list[Source]:
     found = list(SOURCES)
     seen = {s.repo.lower() for s in found}
@@ -1968,29 +1939,19 @@ def format_step_summary(resolved: list[Resolved], mode: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def latest_release(repo: str, *, token: str = "", opener=urllib.request.urlopen,
-                   runner=subprocess.run) -> tuple[str, str] | None:
-    url = f"https://api.github.com/repos/{repo}/releases/latest"
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "nagoyaction-localci"}
-    if token:
-        headers["Authorization"] = "Bearer " + token
-    req = urllib.request.Request(url, headers=headers)
+def latest_release(repo: str) -> tuple[str, str] | None:
+    """Adapt the canonical release commit evidence to the pin policy."""
+    ghi = _link_provider("gh_identity")
+    if ghi is None:
+        raise LocalCIError("canonical gh_identity.py is not present")
     try:
-        with opener(req, timeout=60) as resp:
-            data = json.load(resp)
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return None
-        raise LocalCIError(f"GitHub API {exc.code} for {url}") from exc
-    except json.JSONDecodeError as exc:
-        raise LocalCIError(f"GitHub API failed for {url}: {exc}") from exc
-    except (urllib.error.URLError, TimeoutError) as exc:
-        raise Unreachable(f"GitHub API failed for {url}: {exc}") from exc
-    tag = str(data.get("tag_name", ""))
-    if not tag:
-        return None
-    sha = ls_remote(repo, "refs/tags/" + tag, runner)
-    return tag, sha
+        release = ghi.latest_release_commit(repo, timeout=60)
+    except ghi.Error as exc:
+        error = Unreachable if exc.code in ("transport_error", "operation_timeout", "server_error") else LocalCIError
+        raise error(f"{repo}: {exc.code}") from exc
+    except ValueError as exc:
+        raise LocalCIError(f"{repo}: {exc}") from exc
+    return None if release is None else (release["tag"], release["sha"])
 
 
 def workflow_files(root: Path) -> list[Path]:
@@ -2888,7 +2849,7 @@ class Session:
 
     def _release(self, repo: str) -> tuple[str, str] | None:
         if repo not in self.releases:
-            self.releases[repo] = latest_release(repo, token=self.token, opener=self.opener, runner=self.runner)
+            self.releases[repo] = latest_release(repo)
         return self.releases[repo]
 
     def _latest(self, repo: str) -> tuple[tuple[str, str] | None, str]:

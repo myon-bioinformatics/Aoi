@@ -142,6 +142,8 @@ jobs:
         env:
           PARENT_SHA: ${{ steps.parent.outputs.sha }}
         run: python scripts/ci_checks.py verify-parent-runtime --dir .test-deps/parent
+      - name: Reject obsolete independent result-selection implementations
+        run: python -S .test-deps/parent/scripts/implementation_scan.py --contract .test-deps/parent/docs/implementation-ownership.json --checkout myon-bioinformatics/DRAgoWing=.
       - name: Verify vendor lock
         run: python .test-deps/parent/pilot/vendor_dispatch.py --manifest vendor.lock.json
 
@@ -172,13 +174,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Aoi
-          # Temporary immutable integration checkout for Aoi #332/#336; restore resolved main after coordinated sync.
-          ref: 084e009d5b7b089b316e0aee531486a0f935bc8c
+          ref: ${{ needs.resolve-vendor.outputs.sha }}
           path: .test-deps/aoi
           persist-credentials: false
       - name: Record resolved Aoi SHA
         env:
-          AOI_SHA: 084e009d5b7b089b316e0aee531486a0f935bc8c
+          AOI_SHA: ${{ needs.resolve-vendor.outputs.sha }}
         run: python -S scripts/ci_checks.py verify-aoi --aoi .test-deps/aoi --summary-heading Aoi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

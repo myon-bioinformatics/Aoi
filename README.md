@@ -382,7 +382,15 @@ Use explicitly reviewed, SHA-pinned provider sources containing
 `build_env`; older provider copies fail rather than silently falling back.
 The observer uses -E -s -S, a fresh private HOME/TMP, a minimal environment,
 a bounded checked byte capture, explicit cwd (empty/workspace/entry),
-and identical stdin/arguments. Exact stdout bytes are the default comparison
+and identical stdin/arguments. Set `candidate_cwd` at the top level to change
+only the candidate's cwd mode, e.g. `cwd = "entry"` and `candidate_cwd = "empty"`
+with an identity file mapping to test a hidden relative-resource dependency.
+When omitted, both executions use the declared `cwd` mode. The report records
+both selected modes in `cwd_contract` and the mode of each attempted child;
+a baseline failure has no candidate observation. Keep deletion trials at
+the same cwd mode to avoid confounding the deletion with a cwd change.
+For a cwd-invariant contract, use explicit `@file:` bindings rather than
+depending on the invoking directory. Exact stdout bytes are the default comparison
 contract. Set `compare_stderr = true` at the top level of the TOML manifest
 when stderr is also a deterministic part of the declared contract. The
 observer frames stdout and stderr separately (an eight-byte big-endian stdout

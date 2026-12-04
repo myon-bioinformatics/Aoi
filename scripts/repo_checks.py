@@ -343,7 +343,9 @@ def shared_tools_lock_problems(root: Path, lock: dict | None = None) -> list[str
     return found
 
 
-_shared_ls_remote = run_path(str(ROOT / "vendor" / "cli_args.py"))["ls_remote"]
+_shared_cli_args = run_path(str(ROOT / "vendor" / "cli_args.py"))
+_shared_ls_remote = _shared_cli_args["ls_remote"]
+_shared_resolve_node = _shared_cli_args["resolve_node"]
 
 
 def _ls_remote(repository: str) -> str:

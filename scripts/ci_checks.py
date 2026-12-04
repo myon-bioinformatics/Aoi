@@ -40,14 +40,6 @@ def resolve_parent(expected_id):
     return sha
 
 
-def node_floor():
-    version = subprocess.check_output(["node", "--version"], text=True).strip()
-    match = re.fullmatch(r"v(\d+)\.\d+\.\d+(?:[-+].*)?", version)
-    if not match or int(match[1]) < 26:
-        raise ValueError("Node 26 or newer required")
-    print(version)
-
-
 def child_heads_report():
     result = subprocess.run([sys.executable, "-S", "scripts/check_child_heads.py", "--fail-on-diff"],
                             cwd=ROOT, stdout=subprocess.PIPE, check=False)
@@ -283,7 +275,7 @@ def main(argv=None):
         append(os.environ["GITHUB_OUTPUT"], f"sha={sha}\n")
         append(os.environ["GITHUB_STEP_SUMMARY"], f"## Resolved parent\n{PARENT} {sha}\nrepository_id {expected_id}\n")
     elif args.command == "node-floor":
-        node_floor()
+        print(repo_checks._shared_resolve_node("node"))
     elif args.command == "child-heads-report":
         return child_heads_report()
     elif args.command == "verify-checkout":

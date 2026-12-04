@@ -808,15 +808,17 @@ def test_child_heads_report_keeps_original_command_status_and_json(tmp_path):
         assert ("## Child heads" in summary.read_text(encoding="utf-8")) == (status == 0)
 
 
-def test_ci_node_floor_preserves_version_rejection():
+def test_ci_node_floor_delegates_to_the_locked_resolver():
     import ci_checks
 
-    with patch.object(ci_checks.subprocess, "check_output", return_value="v26.0.0\n"):
-        ci_checks.node_floor()
-    for version in ("v25.9.0", "invalid"):
-        with patch.object(ci_checks.subprocess, "check_output", return_value=version):
-            with unittest.TestCase().assertRaises(ValueError):
-                ci_checks.node_floor()
+    with patch.object(ci_checks.repo_checks, "_shared_resolve_node", return_value="node") as resolve:
+        assert ci_checks.main(["node-floor"]) == 0
+        resolve.assert_called_once_with("node")
+    for version in (b"v25.9.0", b"invalid"):
+        outcome = SimpleNamespace(returncode=0, stdout=version, stderr=b"")
+        with patch.object(ci_checks.subprocess, "run", return_value=outcome):
+            with unittest.TestCase().assertRaises(ci_checks.repo_checks._shared_cli_args["NodeNotFoundError"]):
+                ci_checks.main(["node-floor"])
 
 
 def test_auxiliary_declarative_ci_preserves_absence_log_and_research_target_guards(tmp_path):

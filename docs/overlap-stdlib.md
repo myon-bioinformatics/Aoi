@@ -3,8 +3,8 @@
 `load_overlap(path, conds)` uses NumPy, Polars, and PythDRagoras's
 `rule_search` as before. Only with `load_overlap(path, conds, backend="stdlib")` does it
 return a dict of the same shape using dedicated row evaluation. The CLI (`python -m dragowing`) defaults to it; `--overlap-backend native` explicitly retains the broader native path.
-`--results DIR` and `--overlap-backend stdlib` remain accepted for compatibility. Without an explicit backend, positional `RESULTS` uses stdlib and legacy `--results DIR` retains native. Explicit `--overlap-backend` takes precedence for either spelling.
-Unspecified means `native` for `load_overlap`, and an unknown backend is an error. Unsupported input is never silently sent back to native.
+Use positional `RESULTS` with the unified CLI. Its default backend is stdlib.
+The specialist `draglib.overlap.load_overlap` defaults to native; standalone `dragowing.load_overlap` defaults to stdlib. An unknown backend is an error. Unsupported input is never silently sent back to native.
 
 ```python
 from pathlib import Path

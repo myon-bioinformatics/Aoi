@@ -207,3 +207,32 @@ def test_stdlib_substitution_reuses_primary_ci_without_duplicate_aoi_resolution(
     assert job.index("stdlib-real") < job.index("stdlib-min") < job.index("cmp reference.json minimal.json")
     assert job.index("cmp reference.json minimal.json") < job.index("Preserve JUnit report")
     assert "if: always()" in job[job.index("Preserve JUnit report"):]
+
+
+def test_ci_command_and_ref_resolution_use_canonical_cli_args(monkeypatch):
+    import runpy
+    import subprocess
+
+    module = runpy.run_path(str(ROOT / "scripts/ci_checks.py"))
+    shared = module["cli_args"]
+    assert shared is load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")
+    run = module["_run_checked"]
+    result = run([sys.executable, "-c", "import sys; print(sys.stdin.read().strip())"],
+                 input_text="exact\n", capture=True)
+    assert result.stdout.strip() == "exact"
+    with pytest.raises(subprocess.CalledProcessError) as failure:
+        run([sys.executable, "-c", "raise SystemExit(7)"], capture=True)
+    assert failure.value.returncode == 7
+    calls = []
+    def resolve(repo, ref):
+        calls.append((repo, ref))
+        return "a" * 40 if ref == "refs/heads/main" else None
+    monkeypatch.setattr(shared, "ls_remote", resolve)
+    resolve_sha = module["_resolve_git_sha"]
+    assert resolve_sha("owner/repo", "main") == ("a" * 40, "refs/heads/main")
+    assert resolve_sha("owner/repo", "B" * 40) == ("b" * 40, "commit")
+    with pytest.raises(SystemExit):
+        resolve_sha("owner/repo", "missing")
+    with pytest.raises(SystemExit):
+        resolve_sha("owner/repo", "bad ref")
+    assert calls == [("owner/repo", "refs/heads/main"), ("owner/repo", "refs/heads/missing")]

@@ -23,11 +23,6 @@ def page_html() -> str:
     return page.stdout
 
 
-def _pswb():
-    """The pinned PySaiyanWeBoo the page is built from (📦 the pages group)."""
-    return importlib.import_module("pysaiyanweboo")
-
-
 def test_page_uses_pswb_parts(page_html):
     html = page_html
     assert html.startswith("<!doctype html>")
@@ -64,6 +59,6 @@ def test_pswb_is_pinned_by_commit_and_not_vendored():
 
 
 def test_built_page_accepts_portfolio_back_nav(page_html):
-    ui = _pswb()
+    import pysaiyanweboo as ui
     with_nav = ui.add_back_nav(page_html, [{"label": "← 🧰 Tools", "href": "../../index.html#tools"}], test_id="portfolio-back")
     assert '<main class="ui-page"><nav class="ui-back"' in with_nav and 'data-testid="portfolio-back"' in with_nav

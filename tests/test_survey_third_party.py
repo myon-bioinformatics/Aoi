@@ -70,6 +70,8 @@ def test_survey_counts_aliases_dynamic_imports_and_declared_names(tmp_path):
     import stdlib_min as survey
 
     _project(tmp_path)
+    _write(tmp_path / ".deps" / "hidden.py", "import unwanted")
+    _write(tmp_path / "scripts" / "stdlib_min.py", "import unwanted")
     data = survey.survey_survey(tmp_path)
     assert set(data["packages"]) == {"polars", "markdown"}
     polars = data["packages"]["polars"]
@@ -92,9 +94,21 @@ def test_third_party_trace_counts_outermost_chains(tmp_path, monkeypatch):
     import stdlib_min as survey
 
     monkeypatch.setattr(survey, "ROOT", tmp_path)
-    _write(tmp_path / "app.py", "import httpx as h\nfrom selectolax.lexbor import LexborHTMLParser as P\nh.Client.send\nP()\nother.Client\nh[0].ignored\n")
+    _write(tmp_path / "app.py", "import httpx as h\nfrom selectolax.lexbor import LexborHTMLParser as P\nh.Client.send\nP()\nother.Client\nh[0].ignored\nimport localpkg\n")
+    _write(tmp_path / "localpkg" / "child.py", "x = (")
+    _write(tmp_path / ".venv" / "hidden.py", "import unwanted")
+    calls = []
+    discover = survey.py_files
+
+    def counted(root, skip):
+        calls.append((root, skip))
+        return discover(root, skip)
+
+    monkeypatch.setattr(survey, "py_files", counted)
     found = survey.trace_third_party_survey()
+    assert calls == [(tmp_path, survey.TRACE_THIRD_PARTY_SKIP)]
     assert found["attrs"] == {"httpx": {"Client.send": 1}, "selectolax": {"call P()": 1}}
+    assert set(found["imports"]) == {"httpx", "selectolax"}
 
 
 def test_check_fails_when_the_inventory_is_stale(tmp_path):

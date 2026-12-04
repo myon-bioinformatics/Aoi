@@ -19,8 +19,8 @@ fleet = load_vendored("queryu_fleet_check", "vendor/fleet_check.py")
 
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main, as the siblings' do (2026-12-01)
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",
-            "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
-            "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
+            "vendor/cli_args.py": "66fe7314b8a4f4069ccafa48f6ec442aee934ae5",
+            "vendor/cli_args-LICENSE": "66fe7314b8a4f4069ccafa48f6ec442aee934ae5",
             "vendor/cacherecycle.py": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde",        # 📜 CaChereCyCle #37 (spell)
             "vendor/CaChereCyCle-LICENSE": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde"}
 SOURCES = {  # destination -> (repository, source)
@@ -34,6 +34,15 @@ SOURCES = {  # destination -> (repository, source)
 
 
 # ==== 🔒 vendor lock（旧 test_queryu_numpy_min.py の lock 照合。Aoi の checkout とのずれは test_queryu_numpy_min.py に残した）
+
+def test_vendor_loading_delegates_to_locked_cli_args():
+    from unittest.mock import patch
+
+    provider = load_vendored("queryu_cli_args", "vendor/cli_args.py")
+    with patch.object(provider, "load_vendored", wraps=provider.load_vendored) as delegate:
+        assert load_vendored("queryu_fleet_check", "vendor/fleet_check.py") is fleet
+        delegate.assert_called_once_with("queryu_fleet_check", ROOT / "vendor/fleet_check.py")
+
 
 def test_vendor_lock_matches_vendored_copy():
     rows = fleet.check_lock(ROOT, commits=ACCEPTED)

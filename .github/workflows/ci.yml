@@ -272,6 +272,7 @@ jobs:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       expected-reports: '["junit-py3.12/junit.xml","junit-py3.15/junit.xml"]'
       artifact-pattern: junit-*
+      transport-artifacts: ${{ needs.local-ci.result != 'skipped' && '["localci-budget/localci-budget.json"]' || '[]' }}
       output-artifact: failure-identity
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
 

@@ -1,8 +1,9 @@
 """🌐 Fleet contracts through the parent's shared checks (vendor/fleet_check.py): vendor lock, parent pins, CI jobs,
-Node entries through the vendored py_launch.cjs, the launcher contract and the benchmark -O guard.
+Node entries through the vendored py_launch.cjs and the launcher contract.
+Historical neighbor timings are stored as data, not re-executed from retired Git history.
 
 共通の検査（ロックのバイト列・親のピン・ジョブの本文・Node 26 の解決・Node と Python の一致・ランチャーの契約・
-アクションのピン・vendor-dispatch の中身・ベンチマークの -O ガード）は親の vendor/fleet_check.py を呼ぶ。
+アクションのピン・vendor-dispatch の中身）は親の vendor/fleet_check.py を呼ぶ。
 ここに残すのは、このリポジトリの期待値（ピン・ツール・ケース・文言）だけ。
 
 Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- sakalib/<tool>.py ARGS` (no per-tool wrapper).
@@ -43,7 +44,6 @@ ACTION_PINS = {
 # Node 入口: ツール名 -> 本体（トップには汎用版だけ。ツールは sakalib/ にいる）。環境変数は <TOOL>_PYTHON
 TOOLS = {"annual_audit": "sakalib/annual_audit.py", "synthetic_league": "sakalib/synthetic_league.py"}
 CASES = [{"id": "help", "args": ["--help"], "rc": 0}, {"id": "bogus", "args": ["--bogus"], "rc": 2}]
-BENCHMARK = "scripts/benchmark_neighbor_retention.py"
 # GitHub Actions の test ジョブでは、Node 26 が無いと fleet.node() が AssertionError で止める（skip にしない）
 NODE = fleet.node()
 needs_node = pytest.mark.skipif(NODE is None, reason="Node 26+ not available (set NODE)")
@@ -137,15 +137,17 @@ def test_vendored_launcher_keeps_its_contract(tool):
     fleet.launcher_contract(ROOT, _env_var(tool))
 
 
-# ==== -O ガード（旧 test_neighbor_retention.py の BenchmarkGuardTests）: assert を外す -O でも不一致の検査が効く
-
-def test_benchmark_mismatch_exits_under_optimization_without_reporting_success():
-    patch = ("g['subprocess'].check_output = lambda *args, **kwargs: b'def discover(rows): return {\"reference\": True}'\n"
-             "g['neighbors'].discover = lambda rows: {}")
-    result = fleet.run_main(ROOT, BENCHMARK, patch, optimized=True, timeout=30)
-    assert result.returncode != 0, result.stdout
-    assert "report mismatch" in result.stderr
-    assert result.stdout == ""
+# Historical runtime comparisons are frozen evidence, never re-executed old code.
+def test_neighbor_retention_evidence_is_frozen_without_old_benchmark():
+    assert not list(ROOT.rglob("benchmark_neighbor_retention.py"))
+    saved = json.loads((ROOT / "docs/neighbor-retention-measurement.json").read_text(encoding="utf-8"))
+    assert saved["baseline_sha"] == "95cfacd4f8aeb29eda0696a61f503e25a8789fce"
+    assert (saved["seed"], saved["rows"]) == (20261104, 200)
+    assert saved["parity"] == "complete report equality including 30 smaller subsets"
+    assert all(len(saved["samples_ns"][version]) == 3 for version in ("baseline", "current"))
+    assert all(type(value) is int and value > 0 for values in saved["samples_ns"].values()
+               for value in values)
+    assert all(saved["one_run_peak_bytes"][version] > 0 for version in ("baseline", "current"))
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /

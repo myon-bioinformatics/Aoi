@@ -126,7 +126,7 @@ class ParsedInput:
 
     @property
     def unread(self) -> list[str]:
-        """Compatibility presentation; never used to recover raw text or offsets."""
+        """Human-readable diagnostic text; never used to recover raw text or offsets."""
         return ([d.explanation for d in self.diagnostics if d.code != "unsupported_text"]
                 + [f"未対応の語・条件: {span.raw_text}" for span in self.unread_spans])
 
@@ -316,12 +316,6 @@ def parse_input(text: str) -> ParsedInput:
     return parsed
 
 
-def parse(text: str) -> tuple[Query, list[str]]:
-    """Compatibility API. Structured evidence is available from ``parse_input``."""
-    parsed = parse_input(text)
-    return parsed.query, parsed.unread
-
-
 RESULT_FILES = ("propositions.jsonl", "sets.jsonl")
 
 
@@ -396,13 +390,13 @@ def resolve_threshold(results: Path, override: float | None, cycle_dir: Path | N
 
 
 def suggestion_for(text: str, results: Path, unread: list[str], res: dict, threshold: float | None,
-                   *, query: Query | None = None) -> dict:
+                   *, query: Query) -> dict:
     """Up to five candidate IDs when the reply is 判定不能 because of unread text or an unknown ID.
 
     Candidates are not written into ``answer`` or ``Query.target``.
     """
     error = res.get("error") or ""
-    q = query if query is not None else parse(text)[0]
+    q = query
     if "結果が読めない" in error or any(not (Path(results) / name).is_file() for name in required_files(q)):
         return {"candidates": [], "line": "", "status": None, "selected": None}
     unknown_id = "結果にない" in error and "結果が読めない" not in error

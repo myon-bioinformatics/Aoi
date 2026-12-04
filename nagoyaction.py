@@ -373,8 +373,8 @@ def _parser() -> JsonArgumentParser:
                    help="この名前の手順だけを、定義の順に実行する")
     r.add_argument("--from", dest="start", metavar="STEP",
                    help="この手順から最後（または --until）まで実行する")
-    r.add_argument("--until", "--to", dest="until", metavar="STEP",
-                   help="この手順まで実行する（この手順を含む）。--to は同じ意味")
+    r.add_argument("--until", dest="until", metavar="STEP",
+                   help="この手順まで実行する（この手順を含む）")
     r.add_argument("-v", "--var", action="append", metavar="KEY=VALUE",
                    help="変数の上書き。繰り返せる。KEY=VALUE。定義の [vars] より優先する")
     r.add_argument("--dry-run", action="store_true",

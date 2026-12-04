@@ -254,7 +254,8 @@ def _job(name: str) -> str:
 
 def test_vendor_lock_job_still_runs_parent_sync_under_isolated_python():
     job = _job("vendor-lock")
-    assert "python -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json" in job
+    assert "python3 -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json" in job
+    assert 'verify-checkout --checkout .vendor-sync-tools --sha "$PARENT_SHA"' in job
     assert "vendor_dispatch.py" not in job
     assert "pilot/" not in job
 
@@ -267,9 +268,11 @@ def test_vendor_dispatch_verifies_lock_without_recording():
     assert f"astral-sh/setup-uv{at}2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1" in job
     assert 'python-version: "3.15"' in job
     assert "activate-environment: true" in job
-    assert "git ls-remote" in job
+    assert "scripts/ci_checks.py resolve-parent" in job
     assert 'PARENT_REPOSITORY_ID: "638801160"' in job
-    assert 'echo "sha=${sha}" >> "$GITHUB_OUTPUT"' in job
+    assert 'ref: ${{ steps.parent.outputs.sha }}' in job
+    assert 'verify-checkout --checkout .vendor-dispatch-tools --sha "$PARENT_SHA"' in job
+    assert "scripts/ci_checks.py verify-uv" in job
     assert "sparse-checkout: pilot/vendor_dispatch.py" in job
     command = "python .vendor-dispatch-tools/pilot/vendor_dispatch.py --manifest vendor.lock.json"
     assert command in job
@@ -423,9 +426,15 @@ def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
     assert 'needs.changes.outputs.run_all' in job
     assert 'needs.changes.outputs.selected_suites' in job
     assert '--junitxml=build/test-results/pytest-3.15.xml' in job
-    assert 'sparse-checkout: tools/compare_python_results.py' in job
-    assert 'uv python install 3.11 3.12 3.13 3.14' in job
-    assert 'candidates+=(--candidate "$path")' in job
+    assert 'scripts/ci_checks.py pytest --junitxml=build/test-results/pytest-3.15.xml' in job
+    assert job.count('compare-python-results@main') == 4
+    assert job.count("candidate-versions: '3.11 3.12 3.13 3.14'") == 4
+    assert 'enforce-rfp: true' in _job('actionlint')
+    assert 'node -e' not in job
+    assert 'scripts/ci_checks.py node-floor' in job
+    assert 'apt-get install --simulate --no-install-recommends --no-remove' in job
+    assert 'scripts/ci_checks.py native-paths' in job
+    assert 'scripts/ci_checks.py verify-backend' in job
 
 
 def test_holdout_job_provisions_node_before_parity_tests():
@@ -434,7 +443,7 @@ def test_holdout_job_provisions_node_before_parity_tests():
     job = workflow.split('\n  provenance:\n', 1)[1]
     setup = job.index('uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce')
     version = job.index("node-version: '26'", setup)
-    guard = job.index('run: node -e "if (+process.versions.node.split(\'.\')[0] < 26) process.exit(1)"', version)
+    guard = job.index('run: python -S scripts/ci_checks.py node-floor', version)
     suite = job.index('uv run --locked --python 3.14.8 pytest')
     assert job.count("uses: actions/setup-node@") == 1
     assert setup < version < guard < suite
@@ -710,11 +719,11 @@ def test_parent_reusable_workflow_uses_are_one_full_sha():
 def _assert_aoi_repair_handoff(collector):
     """Check setup-only and JUnit-producing jobs reach the existing parent."""
     expected = ('changes', 'vendor-lock', 'vendor-dispatch', 'test',
-                'vacuum-real-integration', 'lab-integration')
+                'vacuum-real-integration', 'lab-integration', 'actionlint', 'research-digest', 'child-heads')
     assert 'needs: [' + ', '.join(expected) + ']' in collector
     assert (
         "if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' "
-        "|| github.event_name == 'workflow_dispatch' || contains(needs.*.result, 'failure')) }}"
+        "|| contains(needs.*.result, 'failure')) }}"
     ) in collector
     assert re.findall(r'^      producer-failed: (.+)$', collector, re.MULTILINE) == [
         "${{ contains(needs.*.result, 'failure') }}"
@@ -729,7 +738,7 @@ def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
     collector = workflow.split('  failure-identity:', 1)[1].split('  actionlint:', 1)[0]
     _assert_aoi_repair_handoff(collector)
     names = ('changes', 'vendor-lock', 'vendor-dispatch', 'test',
-             'vacuum-real-integration', 'lab-integration')
+             'vacuum-real-integration', 'lab-integration', 'actionlint', 'research-digest', 'child-heads')
     original = 'needs: [' + ', '.join(names) + ']'
     mutated = [collector.replace(original, 'needs: [' +
                ', '.join(name for name in names if name != missing) + ']')
@@ -746,6 +755,99 @@ def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
         assert broken != collector
         with unittest.TestCase().assertRaises(AssertionError):
             _assert_aoi_repair_handoff(broken)
+
+
+def test_declarative_primary_ci_keeps_resolver_and_selected_suite_contract(tmp_path):
+    import ci_checks
+
+    with patch.object(ci_checks.repo_checks, "_shared_ls_remote", return_value=SHA) as resolve:
+        with patch.object(ci_checks.repo_checks, "_repository_id", return_value=(638801160, ci_checks.PARENT)):
+            assert ci_checks.resolve_parent(638801160) == SHA
+            resolve.assert_called_once_with(ci_checks.PARENT, "refs/heads/main", timeout=60)
+    for bad in (None, "invalid", "a" * 39):
+        with patch.object(ci_checks.repo_checks, "_shared_ls_remote", return_value=bad):
+            with unittest.TestCase().assertRaises(ValueError):
+                ci_checks.resolve_parent(638801160)
+    with patch.object(ci_checks.repo_checks, "_shared_ls_remote", return_value=SHA):
+        with patch.object(ci_checks.repo_checks, "_repository_id", return_value=(1, ci_checks.PARENT)):
+            with unittest.TestCase().assertRaises(ValueError):
+                ci_checks.resolve_parent(638801160)
+    workflow = CI.read_text(encoding="utf-8")
+    assert "workflow_dispatch" not in workflow
+    assert "PARENT_REF:" not in workflow
+    assert not re.search(r"^\s+run:\s*\|", workflow, re.MULTILINE)
+
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.pytest.ini_options]\ntestpaths = ["tests", "queryu/tests"]\n', encoding="utf-8")
+    (tmp_path / "queryu/tests").mkdir(parents=True)
+    assert ci_checks.pytest_targets(tmp_path, "false", '["queryu","queryu"]') == ["queryu/tests"]
+    for value in (None, "[]", '["unknown"]', "invalid", '["--collect-only"]'):
+        assert ci_checks.pytest_targets(tmp_path, "false", value) == []
+    with patch.object(ci_checks, "ROOT", tmp_path), patch.dict(os.environ, {"RUN_ALL": "false", "SELECTED_SUITES": '["queryu"]'}):
+        with patch.object(ci_checks.subprocess, "run", return_value=SimpleNamespace(returncode=7)) as run:
+            assert ci_checks.run_pytest(tmp_path / "reports/junit.xml") == 7
+            assert run.call_args.args[0][:3] == [sys.executable, "-m", "pytest"]
+            assert run.call_args.args[0][-1] == "queryu/tests"
+
+
+def test_child_heads_report_keeps_original_command_status_and_json(tmp_path):
+    import ci_checks
+
+    summary = tmp_path / "summary.md"
+    for status in (0, 1, 2):
+        summary.write_text("existing\n", encoding="utf-8")
+        payload = b'{"children": []}\n' if status != 2 else b""
+        stdout = io.BytesIO()
+        with patch.object(ci_checks, "ROOT", tmp_path), patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary)}):
+            with patch.object(ci_checks.sys, "stdout", new=SimpleNamespace(buffer=stdout)):
+                with patch.object(ci_checks.subprocess, "run", return_value=SimpleNamespace(returncode=status, stdout=payload)) as run:
+                    assert ci_checks.child_heads_report() == status
+                    assert run.call_args.args[0] == [sys.executable, "-S", "scripts/check_child_heads.py", "--fail-on-diff"]
+        assert (tmp_path / "build-child-heads.json").read_bytes() == payload == stdout.getvalue()
+        assert ("## Child heads" in summary.read_text(encoding="utf-8")) == (status == 0)
+
+
+def test_ci_node_floor_delegates_to_the_locked_resolver():
+    import ci_checks
+
+    with patch.object(ci_checks.repo_checks, "_shared_resolve_node", return_value="node") as resolve:
+        assert ci_checks.main(["node-floor"]) == 0
+        resolve.assert_called_once_with("node")
+    for version in (b"v25.9.0", b"invalid"):
+        outcome = SimpleNamespace(returncode=0, stdout=version, stderr=b"")
+        with patch.object(ci_checks.subprocess, "run", return_value=outcome):
+            with unittest.TestCase().assertRaises(ci_checks.repo_checks._shared_cli_args["NodeNotFoundError"]):
+                ci_checks.main(["node-floor"])
+
+
+def test_auxiliary_declarative_ci_preserves_absence_log_and_research_target_guards(tmp_path):
+    import ci_checks
+
+    with patch.object(ci_checks.importlib.util, "find_spec", return_value=None):
+        ci_checks.require_absent(["numpy", "polars"])
+    with patch.object(ci_checks.importlib.util, "find_spec", return_value=object()):
+        with unittest.TestCase().assertRaises(ValueError):
+            ci_checks.require_absent(["numpy"])
+    assert ci_checks.inbox_target("c001-chunichi", "refs/heads/main") == ("c001-chunichi", "refs/heads/main")
+    for cycle, ref in (("..", "main"), ("../x", "main"), ("c001", "../bad"), ("c001", "")):
+        with unittest.TestCase().assertRaises(ValueError):
+            ci_checks.inbox_target(cycle, ref)
+
+    log = tmp_path / "pytest.log"
+    for code, data, expected in (
+        (0, b"2 passed in 0.1s\n", 0),
+        (0, b"2 passed in 0.1s\nillegal value\n", 1),
+        (0, b"native exit before pytest summary\n", 1),
+        (3, b"2 passed in 0.1s\n", 3),
+    ):
+        with patch.object(ci_checks.subprocess, "run", return_value=SimpleNamespace(returncode=code, stdout=data)):
+            with patch.object(ci_checks.sys, "stdout", new=SimpleNamespace(buffer=io.BytesIO())):
+                assert ci_checks.backend_tests(log) == expected
+        assert log.read_bytes() == data
+
+    for name in ("stdlib-min.yml", "canonical-package-integration.yml", "c001-saved-inputs.yml", "littlebit-holdout-drift.yml", "nano-benchmark.yml", "season-simulator.yml", "research-inbox.yml", "shared-tools-lock.yml"):
+        workflow = (WORKFLOWS_ROOT / ".github/workflows" / name).read_text()
+        assert not re.search(r"^\s+(?:run|check|after):\s*\|", workflow, re.MULTILINE), name
 
 
 if __name__ == "__main__":

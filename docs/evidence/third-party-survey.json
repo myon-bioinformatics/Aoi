@@ -25,6 +25,10 @@
       "line": 515
     },
     {
+      "file": "scripts/ci_checks.py",
+      "line": 304
+    },
+    {
       "file": "scripts/fetch_module.py",
       "line": 390
     }
@@ -168,9 +172,12 @@
       "import_sites": 1
     },
     "mcp_toolcall_lab": {
-      "attribute_uses": 2,
+      "attribute_uses": 5,
       "attributes": {
+        "adapters.css_inspect": 1,
+        "adapters.html_snapshot": 1,
         "adapters.html_snapshot.extract": 1,
+        "source_access": 1,
         "source_access.extract_snapshot": 1
       },
       "by_tree": {
@@ -183,13 +190,24 @@
           "dynamic_import_sites": 0,
           "files": 1,
           "import_sites": 2
+        },
+        "scripts": {
+          "attribute_uses": 3,
+          "attributes": {
+            "adapters.css_inspect": 1,
+            "adapters.html_snapshot": 1,
+            "source_access": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 2
         }
       },
       "declared": [],
-      "distinct_attributes": 2,
+      "distinct_attributes": 5,
       "dynamic_import_sites": 0,
-      "files": 1,
-      "import_sites": 2
+      "files": 2,
+      "import_sites": 4
     },
     "neo4j": {
       "attribute_uses": 0,
@@ -3076,6 +3094,18 @@
       "import_sites": 1,
       "package": "pytest",
       "tree": "sakanalytics"
+    },
+    {
+      "attributes": {
+        "adapters.css_inspect": 1,
+        "adapters.html_snapshot": 1,
+        "source_access": 1
+      },
+      "dynamic_lines": [],
+      "file": "scripts/ci_checks.py",
+      "import_sites": 2,
+      "package": "mcp_toolcall_lab",
+      "tree": "scripts"
     },
     {
       "attributes": {

@@ -13,6 +13,10 @@
       "line": 515
     },
     {
+      "file": "scripts/ci_checks.py",
+      "line": 304
+    },
+    {
       "file": "scripts/fetch_module.py",
       "line": 390
     },
@@ -21,8 +25,17 @@
       "line": 515
     }
   ],
-  "files_scanned": 380,
+  "files_scanned": 387,
   "packages": {
+    "biopython": {
+      "attributes": {},
+      "declared": [],
+      "import_names": [
+        "Bio",
+        "biopython"
+      ],
+      "import_sites": []
+    },
     "requests": {
       "attributes": {},
       "declared": [],
@@ -36,15 +49,6 @@
       "declared": [],
       "import_names": [
         "tqdm"
-      ],
-      "import_sites": []
-    },
-    "biopython": {
-      "attributes": {},
-      "declared": [],
-      "import_names": [
-        "Bio",
-        "biopython"
       ],
       "import_sites": []
     }

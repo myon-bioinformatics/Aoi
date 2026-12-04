@@ -1,0 +1,328 @@
+"""Aoi's declared primary-CI adapters; use existing repo checks and canonical CLIs."""
+from __future__ import annotations
+
+import argparse
+import ctypes
+import ctypes.util
+import importlib
+import importlib.util
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+
+import repo_checks
+
+ROOT = Path(__file__).resolve().parents[1]
+PARENT = "myon-bioinformatics/myon-bioinformatics"
+SHA = re.compile(r"[0-9a-f]{40}")
+NATIVE_VERSION = "3.12.1-7ubuntu1"
+
+
+def append(path, value):
+    with Path(path).open("a", encoding="utf-8") as stream:
+        stream.write(value)
+
+
+def resolve_parent(expected_id):
+    """Resolve only canonical parent main; verify repository identity and commit."""
+    sha = repo_checks._shared_ls_remote(PARENT, "refs/heads/main", timeout=60)
+    if not isinstance(sha, str) or not SHA.fullmatch(sha):
+        raise ValueError("could not resolve parent main")
+    repository_id, name = repo_checks._repository_id(PARENT, require_public_active=True)
+    if (repository_id, name) != (expected_id, PARENT):
+        raise ValueError("parent repository identity mismatch")
+    return sha
+
+
+def child_heads_report():
+    result = subprocess.run([sys.executable, "-S", "scripts/check_child_heads.py", "--fail-on-diff"],
+                            cwd=ROOT, stdout=subprocess.PIPE, check=False)
+    sys.stdout.buffer.write(result.stdout)
+    (ROOT / "build-child-heads.json").write_bytes(result.stdout)
+    if result.returncode == 0:
+        append(os.environ["GITHUB_STEP_SUMMARY"],
+               "## Child heads\n```json\n" + result.stdout.decode("utf-8") + "```\n")
+    return result.returncode
+
+def checkout_sha(checkout):
+    return subprocess.check_output(
+        ["git", "-C", str(checkout), "rev-parse", "HEAD"], cwd=ROOT, text=True,
+    ).strip()
+
+
+def verify_checkout(checkout, sha):
+    if not SHA.fullmatch(sha) or checkout_sha(checkout) != sha:
+        raise ValueError("tool checkout is not the resolved SHA")
+
+
+def native_platform():
+    release = dict(line.split("=", 1) for line in Path("/etc/os-release").read_text().splitlines()
+                   if "=" in line and not line.startswith("#"))
+    arch = subprocess.check_output(["dpkg", "--print-architecture"], text=True).strip()
+    if (release.get("ID", "").strip('"'), release.get("VERSION_ID", "").strip('"'), arch) != ("ubuntu", "26.04", "amd64"):
+        raise ValueError("expected Ubuntu 26.04 amd64 for the pinned native runtime")
+
+
+def native_paths():
+    for name in ("lapack", "blas"):
+        package = f"lib{name}3"
+        version = subprocess.check_output(["dpkg-query", "-W", "-f=${Version}", package], text=True)
+        paths = [Path(line) for line in subprocess.check_output(["dpkg-query", "-L", package], text=True).splitlines()
+                 if line.endswith(f"/lib{name}.so.3")]
+        if version != NATIVE_VERSION or len(paths) != 1 or not paths[0].is_file():
+            raise ValueError(f"unexpected pinned native library: {package}")
+        append(os.environ["GITHUB_ENV"], f"NUMPY_MIN_{name.upper()}={paths[0]}\n")
+
+
+def verify_backend():
+    sys.path.insert(0, str(ROOT / "queryu"))
+    from queryulib import suggest
+
+    module = suggest.np
+    source = Path(module.__file__).resolve()
+    expected = (ROOT / "queryu/vendor/aoi/shrink/numpy_min.py").resolve()
+    if (source != expected or module.BACKEND != "lapack"
+            or module._lapack._name != os.environ["NUMPY_MIN_LAPACK"]
+            or module._blas._name != os.environ["NUMPY_MIN_BLAS"]):
+        raise ValueError("unexpected shipped mini backend or native library")
+    print(json.dumps({"backend": module.BACKEND, "source": str(source),
+                      "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+                      "lapack": module._lapack._name, "blas": module._blas._name}))
+
+
+def pytest_targets(root, run_all, selected_suites):
+    config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    testpaths = config["tool"]["pytest"]["ini_options"]["testpaths"]
+    targets = {path.split("/", 1)[0]: path for path in testpaths if "/" in path}
+    targets.update(aoi="tests", distributions="tests/test_distributions.py", unitcalc="tests/test_unitcalc.py")
+    if run_all != "false":
+        return []
+    try:
+        suites = json.loads(selected_suites)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(suites, list) or not all(isinstance(suite, str) and suite in targets for suite in suites):
+        return []
+    selected = list(dict.fromkeys(targets[suite] for suite in suites))
+    if "tests" in selected:
+        selected = [path for path in selected if not path.startswith("tests/")]
+        contracts = ("tests/test_ci_status_label.py", "tests/test_vendor_tools.py", "tests/test_workflows.py")
+        diff = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"],
+                              cwd=root, capture_output=True)
+        changed = set(diff.stdout.rstrip(b"\0").split(b"\0"))
+        if diff.returncode == 0 and changed <= {os.fsencode(path) for path in contracts}:
+            selected = list(contracts)
+    return selected if all((root / path).exists() for path in selected) else []
+
+
+def run_pytest(junitxml):
+    selected = pytest_targets(ROOT, os.environ.get("RUN_ALL"), os.environ.get("SELECTED_SUITES"))
+    junitxml.parent.mkdir(parents=True, exist_ok=True)
+    print(f"pytest targets: {selected or 'full suite'}", flush=True)
+    # A module entry (not Python stdin/pytest.main) permits multiprocessing spawn.
+    return subprocess.run([sys.executable, "-m", "pytest", "-c", "pyproject.toml", "-q",
+                           "--junitxml=" + str(junitxml), *selected], cwd=ROOT).returncode
+
+
+def verify_lab():
+    verify_checkout(ROOT / ".test-deps/lab", os.environ["LAB_SHA"])
+    from mcp_toolcall_lab.adapters import css_inspect, html_snapshot
+    from mcp_toolcall_lab import source_access
+
+    root = Path(os.environ["AOI_LAB_SOURCE_ROOT"]).resolve()
+    for module in (html_snapshot, css_inspect, source_access):
+        expected = root.joinpath(*module.__name__.split(".")).with_suffix(".py")
+        if Path(module.__file__).resolve() != expected:
+            raise ValueError(f"unexpected source origin: {module.__file__}")
+        print(module.__name__, module.__file__)
+
+
+
+def require_absent(names):
+    for name in names:
+        if importlib.util.find_spec(name) is not None:
+            raise ValueError(f"unexpected installed module: {name}")
+
+
+def native_absent():
+    for name in ("lapack", "blas"):
+        if ctypes.util.find_library(name) is not None:
+            raise ValueError(f"unexpected native library: {name}")
+        try:
+            ctypes.CDLL(f"lib{name}.so.3")
+        except OSError:
+            continue
+        raise ValueError(f"unexpected loadable lib{name}.so.3")
+
+
+def checked(argv, *, expected=0):
+    result = subprocess.run(argv, cwd=ROOT, check=False)
+    if result.returncode != expected:
+        raise RuntimeError(f"unexpected exit {result.returncode}, expected {expected}: {argv!r}")
+
+
+def backend_tests(log):
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-rsP", "-p", "no:cacheprovider",
+         "tests/test_numpy_min.py", "queryu/tests/test_queryu_numpy_min.py"],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
+    )
+    log.write_bytes(result.stdout)
+    sys.stdout.buffer.write(result.stdout)
+    if result.returncode:
+        return result.returncode
+    # Native xerbla may exit(0) before pytest reports completion.
+    if (not re.search(rb"^(?:=+ )?[0-9]+ passed", result.stdout, re.MULTILINE)
+            or re.search(rb" failed| error|illegal value", result.stdout, re.IGNORECASE)):
+        return 1
+    return 0
+
+
+def audit_imports():
+    tool = ".test-deps/xprobe-import-audit/xprobe.py"
+    baseline = ".test-deps/aoi-import-baseline"
+    verify_checkout(ROOT / ".test-deps/xprobe-import-audit", "bf0364f4063138af27764313e3938cc6900242b1")
+    verify_checkout(ROOT / baseline, "7169b6241af38f5994077ff415ddea4fd093257b")
+    entry = [sys.executable, "-S", tool]
+    names = ("ask", "bank", "suggest", "inbox", "cache_core", "npb_calendar", "npb_team_annual",
+             "npb_team_batting", "npb_team_fielding", "npb_game_linescore", "npb_schedule_current",
+             "npb_patterns", "dragowing.overlap", "dragowing.dragowing", "dragowing.draglib")
+    sources = ("aoi.py", "aoi_paths.py", "aoi_npb.py", "annual_scope.py", "conftest.py", "research_loop/feedback.py")
+    roots = lambda paths: [arg for path in paths for arg in ("--root", path)]
+    flags = [arg for name in names for arg in ("--retired-import", name)]
+    flags += ["--python-code-call", "self.run_python", "--brief"]
+    checked([*entry, *roots(f"{baseline}/{path}" for path in sources), *flags], expected=1)
+    checked([*entry, *roots((*sources, "tests/test_canonical_package_integration.py")), *flags])
+    checked([*entry, *roots(("dragowing/conftest.py", "conftest.py", "aoi_paths.py")),
+             "--search", "keep_dragowing_as_package|_register_dragowing_package", "--regex", "--brief"], expected=1)
+    pattern = r'queryu/(ask|core)(/|")|blueprobe/npb(/|")|nagoyaction/(inbox|npb)(/|")|dragowing/overlap\.py|"npb_(calendar|team_annual|team_batting|team_fielding|game_linescore|schedule_current)"'
+    search = ["--search", pattern, "--regex", "--brief"]
+    checked([*entry, *roots((baseline + "/pyproject.toml", baseline + "/cycles/c001-chunichi/pipeline.toml")), *search])
+    checked([*entry, *roots(("pyproject.toml", "cycles/c001-chunichi/pipeline.toml",
+                            "cycles/c001-chunichi/from-cycle-001/pipeline.toml", "nagoyaction/pipelines/inbox.toml")), *search], expected=1)
+
+
+def inbox_target(cycle, ref):
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", cycle) or cycle in (".", ".."):
+        raise ValueError("invalid research cycle")
+    if not re.fullmatch(r"[A-Za-z0-9._/-]+", ref) or ".." in ref:
+        raise ValueError("invalid results ref")
+    return cycle, ref
+
+
+def inbox_stage(cycle):
+    inbox_target(cycle, "main")
+    source_root = ROOT / ".aoi-results-source"
+    source = source_root / "cycles" / cycle
+    outputs = source / "outputs"
+    if not outputs.is_dir() or not any((outputs / name).is_file() for name in ("propositions.jsonl", "sets.jsonl")):
+        raise ValueError("missing research results")
+    sha = checkout_sha(source_root)
+    if not SHA.fullmatch(sha):
+        raise ValueError("invalid research checkout SHA")
+    destination = ROOT / ".aoi-results" / cycle
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source, destination, symlinks=True, dirs_exist_ok=True)
+    return sha
+
+
+def follow_main_after():
+    checked([sys.executable, "-S", "scripts/repo_checks.py", "shared_tools_lock", "--refresh-vendored"])
+    checked([sys.executable, "-S", "scripts/stdlib_min.py", "survey", "--json", "docs/evidence/third-party-survey.json"])
+    checked([sys.executable, "-S", "pkgmin/survey.py", "--refresh-static", "pkgmin/evidence/used-surface.json"])
+
+
+def follow_main_check():
+    temp = Path(os.environ["RUNNER_TEMP"])
+    checked([sys.executable, "-S", "scripts/sync_child_heads.py", "--verify", str(temp / "follow-main-before.json")])
+    for command in ("shared_tools_lock", "shared_tool_consumers"):
+        checked([sys.executable, "-S", "scripts/repo_checks.py", command])
+    return subprocess.run(
+        ["uv", "run", "--locked", "python", "-m", "pytest", "-c", "pyproject.toml", "-q",
+         "--deselect", "tests/test_child_registry.py::test_mutations_all_killed",
+         "--junitxml=" + str(temp / "follow-main-junit.xml")], cwd=ROOT, check=False,
+    ).returncode
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("resolve-parent", "verify-uv", "native-platform", "native-paths", "verify-backend",
+                 "verify-lab", "cache-size", "native-absent", "sync-backend",
+                 "audit-imports", "inbox-target", "inbox-stage", "follow-main-after", "follow-main-check",
+                 "node-floor", "child-heads-report"):
+        sub.add_parser(name)
+    for name in ("require-absent", "require-importable"):
+        modules = sub.add_parser(name)
+        modules.add_argument("names", nargs="+")
+    backend = sub.add_parser("backend-tests")
+    backend.add_argument("--log", type=Path, required=True)
+    checkout = sub.add_parser("verify-checkout")
+    checkout.add_argument("--checkout", type=Path, required=True)
+    checkout.add_argument("--sha", required=True)
+    tests = sub.add_parser("pytest")
+    tests.add_argument("--junitxml", type=Path, required=True)
+    args = parser.parse_args(argv)
+    if args.command == "resolve-parent":
+        expected_id = int(os.environ["PARENT_REPOSITORY_ID"])
+        sha = resolve_parent(expected_id)
+        append(os.environ["GITHUB_OUTPUT"], f"sha={sha}\n")
+        append(os.environ["GITHUB_STEP_SUMMARY"], f"## Resolved parent\n{PARENT} {sha}\nrepository_id {expected_id}\n")
+    elif args.command == "node-floor":
+        print(repo_checks._shared_resolve_node("node"))
+    elif args.command == "child-heads-report":
+        return child_heads_report()
+    elif args.command == "verify-checkout":
+        verify_checkout(args.checkout, args.sha)
+    elif args.command == "verify-uv":
+        if sys.version_info < (3, 11) or sys.flags.no_site or shutil.which("uv") is None:
+            raise ValueError("uv lane requires Python 3.11+ with site and uv")
+        print("python", ".".join(map(str, sys.version_info[:3])))
+    elif args.command == "native-platform":
+        native_platform()
+    elif args.command == "native-paths":
+        native_paths()
+    elif args.command == "verify-backend":
+        verify_backend()
+    elif args.command == "pytest":
+        return run_pytest(args.junitxml)
+    elif args.command == "verify-lab":
+        verify_lab()
+    elif args.command == "cache-size":
+        cache = subprocess.check_output(["uv", "cache", "dir"], text=True).strip()
+        subprocess.run(["du", "-sk", ".venv", cache], cwd=ROOT, check=True)
+    elif args.command == "require-absent":
+        require_absent(args.names)
+    elif args.command == "require-importable":
+        for name in args.names:
+            importlib.import_module(name)
+    elif args.command == "native-absent":
+        native_absent()
+    elif args.command == "sync-backend":
+        checked(["uv", "sync", "--frozen", "--only-group", "min-backend", "--python", sys.executable])
+    elif args.command == "backend-tests":
+        return backend_tests(args.log)
+    elif args.command == "audit-imports":
+        audit_imports()
+    elif args.command == "inbox-target":
+        cycle, ref = inbox_target(os.environ.get("INPUT_CYCLE") or os.environ.get("DEFAULT_CYCLE", ""),
+                                  os.environ.get("INPUT_REF") or os.environ.get("DEFAULT_REF", ""))
+        append(os.environ["GITHUB_OUTPUT"], f"cycle={cycle}\nref={ref}\n")
+    elif args.command == "inbox-stage":
+        sha = inbox_stage(os.environ["CYCLE"])
+        append(os.environ["GITHUB_OUTPUT"], f"sha={sha}\n")
+    elif args.command == "follow-main-after":
+        follow_main_after()
+    elif args.command == "follow-main-check":
+        return follow_main_check()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

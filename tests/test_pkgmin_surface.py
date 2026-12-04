@@ -59,6 +59,25 @@ def test_committed_surface_matches_the_tree():
         assert dist in {"requests", "tqdm", "biopython"}
 
 
+def test_refresh_static_preserves_traces_and_rejects_changed_package_surface(tmp_path: Path):
+    target = tmp_path / "surface.json"
+    original = survey.scan(tmp_path)
+    original["traces"] = [{"status": 0, "hits": []}]
+    target.write_text(json.dumps(original), encoding="utf-8")
+    source = tmp_path / "consumer.py"
+    source.write_text("import importlib\nimportlib.import_module(name)\n", encoding="utf-8")
+    assert survey.main(["--root", str(tmp_path), "--refresh-static", str(target)]) == 0
+    refreshed = json.loads(target.read_text(encoding="utf-8"))
+    assert refreshed["traces"] == original["traces"]
+    assert refreshed["dynamic_nonliteral"] == [{"file": "consumer.py", "line": 2}]
+    assert refreshed["files_scanned"] == 1
+    before = target.read_bytes()
+    source.write_text("import requests\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="package surface changed"):
+        survey.main(["--root", str(tmp_path), "--refresh-static", str(target)])
+    assert target.read_bytes() == before
+
+
 def test_survey_sees_a_declared_dependency(tmp_path: Path):
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "x"\nversion = "0.1.0"\ndependencies = ["requests>=2"]\n',
@@ -167,14 +186,14 @@ def test_standins_are_stdlib_and_cover_only_the_empty_surface():
         assert not imported & {"requests", "tqdm", "Bio", "biopython"}
 
 
-def test_workflow_absence_check_is_a_conditional_not_a_bare_negation():
-    text = WORKFLOW.read_text(encoding="utf-8")
-    assert "if .venv/bin/python -c 'import requests' >/dev/null 2>&1; then" in text
-    assert "if .venv/bin/python -c 'import tqdm' >/dev/null 2>&1; then" in text
-    assert "if .venv/bin/python -c 'import Bio' >/dev/null 2>&1; then" in text
-    for line in text.splitlines():
-        stripped = line.strip()
-        assert not stripped.startswith("!"), stripped
+def test_workflow_absence_check_uses_the_declared_cli():
+    assert ".venv/bin/python scripts/ci_checks.py require-absent requests tqdm Bio" in WORKFLOW.read_text(encoding="utf-8")
+    command = "scripts/ci_checks.py"
+    absent = run_cli(command, "require-absent", "aoi_pkgmin_absence_probe_nonexistent", cwd=ROOT)
+    assert absent.returncode == 0, absent.stderr
+    present = run_cli(command, "require-absent", "sys", cwd=ROOT)
+    assert present.returncode != 0
+    assert "unexpected installed module: sys" in present.stderr
 
 
 def test_real_entry_points_work_and_are_not_the_used_surface():

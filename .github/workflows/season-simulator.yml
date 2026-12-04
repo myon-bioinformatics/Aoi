@@ -2,9 +2,9 @@ name: Season simulator
 on:
   push:
     branches: [main]
-    paths: ['sakanalytics/sakalib/season*.py', 'sakanalytics/npb/season*', 'sakanalytics/tests/test_season_simulator.py', '.github/workflows/season-simulator.yml']
+    paths: ['sakanalytics/sakalib/season*.py', 'sakanalytics/npb/season*', 'sakanalytics/tests/test_season_simulator.py', 'scripts/ci_checks.py', '.github/workflows/season-simulator.yml']
   pull_request:
-    paths: ['sakanalytics/sakalib/season*.py', 'sakanalytics/npb/season*', 'sakanalytics/tests/test_season_simulator.py', '.github/workflows/season-simulator.yml']
+    paths: ['sakanalytics/sakalib/season*.py', 'sakanalytics/npb/season*', 'sakanalytics/tests/test_season_simulator.py', 'scripts/ci_checks.py', '.github/workflows/season-simulator.yml']
 permissions:
   contents: read
 concurrency:
@@ -13,6 +13,8 @@ concurrency:
 jobs:
   actionlint:
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main # actionlint v1.7.12
+    with:
+      enforce-rfp: true
   test:
     timeout-minutes: 30
     runs-on: ubuntu-latest
@@ -36,7 +38,7 @@ jobs:
           prune-cache: true
       - name: Verify optional solver is absent
         if: matrix.solver == 'stdlib'
-        run: uv run --locked --python "${{ matrix.python }}" python -c "import importlib.util; assert importlib.util.find_spec('ortools') is None"
+        run: uv run --locked --python "${{ matrix.python }}" python scripts/ci_checks.py require-absent ortools
       - name: Test without optional solver
         if: matrix.solver == 'stdlib'
         run: uv run --locked --python "${{ matrix.python }}" pytest -c pyproject.toml sakanalytics/tests/test_season_simulator.py -q

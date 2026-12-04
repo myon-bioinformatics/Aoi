@@ -9,6 +9,7 @@ feasibility harness: the study does not count itself.
 
     python pkgmin/survey.py
     python pkgmin/survey.py --check pkgmin/evidence/used-surface.json
+    python pkgmin/survey.py --refresh-static pkgmin/evidence/used-surface.json
 """
 from __future__ import annotations
 
@@ -229,10 +230,25 @@ def scan(root: Path = ROOT) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", type=Path, help="fail if the package surface disagrees with this JSON")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", type=Path, help="fail if the package surface disagrees with this JSON")
+    mode.add_argument("--refresh-static", type=Path, help="update only the static inventory; retain recorded traces")
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args(argv)
     data = scan(args.root)
+    if args.refresh_static:
+        previous = json.loads(args.refresh_static.read_text(encoding="utf-8"))
+        if previous.get("schema") != data["schema"] or not isinstance(previous.get("traces"), list):
+            raise ValueError("expected an existing recorded surface and trace document")
+        # Do not rebaseline any observed trace, or accept new package usage.
+        if previous.get("packages") != data["packages"]:
+            raise ValueError("package surface changed; review the scientific contract")
+        previous.update(data)
+        args.refresh_static.write_text(
+            json.dumps(previous, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        return 0
     if args.check:
         previous = json.loads(args.check.read_text(encoding="utf-8"))
         fresh = {"dynamic_nonliteral": data["dynamic_nonliteral"], "packages": data["packages"]}

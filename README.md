@@ -185,7 +185,7 @@ Each subproject of the parent [Aoi](https://github.com/myon-bioinformatics/Aoi) 
 | Repository | Where to look | Contents |
 |---|---|---|
 | [mcp-toolcall-lab](https://github.com/myon-bioinformatics/mcp-toolcall-lab) | `src/mcp_toolcall_lab/adapters/html_snapshot.py`, `css_inspect.py`, `source_access.py`, `docs/source-access.md` | Offline extraction of saved HTML, CSS inspection, source access (a snapshot of past patterns fetched by SHA, connected optionally) |
-| [BrowserTestKit](https://github.com/myon-bioinformatics/BrowserTestKit) | `tools/page_text.py`, `examples/capture_browser_dom.py`, `docs/dom-capture.md`, `fixtures/page_text/` | Page body text extraction and browser DOM capture |
+| [BrowserTestKit](https://github.com/myon-bioinformatics/BrowserTestKit) | `btklib/page_text.py`, `examples/capture_browser_dom.py`, `docs/dom-capture.md`, `fixtures/page_text/` | Page body text extraction and browser DOM capture |
 | [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) | `docs/local-dom-lab.md`, `tools/dom_lab.py`, `tests/integration/test_gradio_dom.py` | Local DOM lab and DOM evidence |
 | [flutter_navigation_basic](https://github.com/myon-bioinformatics/flutter_navigation_basic) | `e2e/tests/*.spec.ts` | DOM observation of Flutter Web screens (Playwright) |
 

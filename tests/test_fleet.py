@@ -23,8 +23,8 @@ ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",
             "vendor/cli_args-LICENSE": "ffe38fc0d8d1214b5e92becb703f36b1b2acf32f",
             "vendor/gh_identity.py": "89c69ac90c525dd3adafcaa5e0f9a70cbf24a49e",
             "vendor/gh_identity-LICENSE": "89c69ac90c525dd3adafcaa5e0f9a70cbf24a49e",
-            "vendor/cacherecycle.py": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde",        # 📜 CaChereCyCle #37 (spell)
-            "vendor/CaChereCyCle-LICENSE": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde"}
+            "vendor/cacherecycle.py": "fef40f5bdf613baa831e4c1ffb421be01b43f51e",        # CCCC canonical byte storage
+            "vendor/CaChereCyCle-LICENSE": "fef40f5bdf613baa831e4c1ffb421be01b43f51e"}
 SOURCES = {  # destination -> (repository, source)
     "vendor/aoi/shrink/numpy_min.py": ("myon-bioinformatics/Aoi", "shrink/numpy_min.py"),
     "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),

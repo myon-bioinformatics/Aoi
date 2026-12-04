@@ -544,8 +544,9 @@ def test_bundle_rejects_unsafe_members(tmp_path):
     ("C:/windows", "unsafe"),
     ("blobs\\windows", "unsafe"),
     ("./alias", "noncanonical"),
+    ("unexpected.txt", "unsafe"),
 ])
-def test_bundle_reuses_tar_member_validation(tmp_path, name, message):
+def test_bundle_validates_its_own_canonical_member_namespace(tmp_path, name, message):
     cache, _ = filled(tmp_path)
     good = tmp_path / "good.tar"
     cs.export_bundle(cache, cs.query(cache, group="team"), good)
@@ -760,7 +761,7 @@ def test_bundle_as_a_spell_round_trips_with_the_same_identity(tmp_path, capsys, 
         out = cs.export_bundle(cache, picked, path, spell=kinds)
         text = path.read_text(encoding="utf-8")
         assert out["sha256"] == tar["sha256"] and out["spell"] == kinds and out["characters"] > 0
-        assert set(text) - {" ", "\n"} <= set(queryu._spell().spell_alphabet(kinds))      # 📜 only the spell's characters
+        assert set(text) - {" ", "\n"} <= set(queryu._cccc().spell_alphabet(kinds))      # 📜 only the spell's characters
         other = CoreCache(tmp_path / f"other-{kinds}")
         got = cs.import_bundle(other, path, spell=kinds)
         assert got["added"] == 2 and got["bundle_sha256"] == tar["sha256"]
@@ -771,7 +772,7 @@ def test_bundle_as_a_spell_round_trips_with_the_same_identity(tmp_path, capsys, 
         cs.import_bundle(CoreCache(tmp_path / "wrong"), tmp_path / "share-4096.spell", spell=128)
     with pytest.raises(CacheIntegrityError, match="spell of 4096"):
         cs.import_bundle(CoreCache(tmp_path / "tar"), tmp_path / "share.tar", spell=4096)
-    (tmp_path / "plain.spell").write_text(queryu._spell().spell(b"not deflated", 4096), encoding="utf-8")
+    (tmp_path / "plain.spell").write_text(queryu._cccc().spell(b"not deflated", 4096), encoding="utf-8")
     with pytest.raises(CacheIntegrityError, match="spell of 4096"):
         cs.import_bundle(CoreCache(tmp_path / "plain"), tmp_path / "plain.spell", spell=4096)
     assert cs.main(["--cache", str(cache.root), "export", "--key", "*", "--out", str(tmp_path / "b.spell"), "--spell", "4096"]) == 0

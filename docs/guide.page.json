@@ -75,11 +75,11 @@
                   "rows": [
                     [
                       "QueRyu",
-                      "取得・標準tar・一時DEFLATE圧縮・SHA-256検証"
+                      "取得・来歴・取得済み本文のSHA-256検証"
                     ],
                     [
                       "CaChereCyCle (CCCC)",
-                      "spell/unspellによる可逆文字符号化・公開資産ストア"
+                      "標準tar・一時DEFLATE・spell/unspell・公開資産ストア"
                     ],
                     [
                       "TalkCompress",
@@ -93,11 +93,11 @@
                 },
                 {
                   "type": "text",
-                  "text": "通常tarは圧縮形式ではない。archive.pack/list/get は標準tarの作成・一覧・個別抽出。来歴付き queryu-bundle/1 は share export/import。"
+                  "text": "通常tarは圧縮形式ではない。CCCCの archive_pack/list/get は標準tarの作成・一覧・個別抽出。来歴付き queryu-bundle/1 は share export/import。"
                 },
                 {
                   "type": "text",
-                  "text": "一時的な計算データは temporary_compressed() で逐次DEFLATE。圧縮側・復元側とも既定8 MiBでRAMからファイルへ退避し、例外時も自動破棄。spool_limit=0 は初めからディスク、max_bytes は原本上限。"
+                  "text": "一時的な計算データは CCCC の temporary_compressed() で逐次DEFLATE。圧縮側・復元側とも既定8 MiBでRAMからファイルへ退避し、例外時も自動破棄。spool_limit=0 は初めからディスク、max_bytes は原本上限。"
                 },
                 {
                   "type": "text",
@@ -117,7 +117,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "from queryu import temporary_compressed\nwith temporary_compressed(max_bytes=1 << 30) as cache:\n    for _ in range(1000):\n        cache.write(b'ACGT\\n')\n    print(cache.size, cache.compressed_size, cache.sha256)\n    with cache.restore() as raw:\n        assert raw.read() == b'ACGT\\n' * 1000"
+                      "text": "from cacherecycle import temporary_compressed\nwith temporary_compressed(max_bytes=1 << 30) as cache:\n    for _ in range(1000):\n        cache.write(b'ACGT\\n')\n    print(cache.size, cache.compressed_size, cache.sha256)\n    with cache.restore() as raw:\n        assert raw.read() == b'ACGT\\n' * 1000"
                     }
                   ]
                 },
@@ -127,7 +127,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "from queryu import archive\nimport tarfile\nwith archive.temporary('data/') as cache:\n    with cache.restore() as raw, tarfile.open(fileobj=raw, mode='r:') as tar:\n        print(tar.getnames())"
+                      "text": "from cacherecycle import temporary_tar\nimport tarfile\nwith temporary_tar('data/') as cache:\n    with cache.restore() as raw, tarfile.open(fileobj=raw, mode='r:') as tar:\n        print(tar.getnames())"
                     }
                   ]
                 },
@@ -137,7 +137,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "python queryu.py archive pack data/ --out data.tar\npython queryu.py archive list data.tar\npython queryu.py archive get data.tar genome.fasta --out genome.fasta\npython queryu.py share --cache cache export --key '*' --out share.spell --spell 4096"
+                      "text": "python cacherecycle.py archive pack data/ --out data.tar\npython cacherecycle.py archive list data.tar\npython cacherecycle.py archive get data.tar genome.fasta --out genome.fasta\npython queryu.py share --cache cache export --key '*' --out share.spell --spell 4096"
                     }
                   ]
                 }
@@ -175,12 +175,6 @@
                         "title": "🗺️ 取得せずに計画を見る",
                         "command": "python -S queryu.py --source your_source --years 2024 --cache ./cache --plan --offline",
                         "needs": "🔭 BlueProbe の checkout（PYTHONPATH）"
-                      },
-                      {
-                        "id": "temporary-compression",
-                        "title": "一時圧縮・完全復元・破損拒否",
-                        "command": "python -S -m unittest discover -s tests -p test_temporary_compressed.py",
-                        "run": true
                       }
                     ]
                   }

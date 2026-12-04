@@ -125,7 +125,7 @@ This repository was split out from the [Aoi](https://github.com/myon-bioinformat
 
 ### Single-file entry (experimental)
 
-`queryu.py` is itself the complete stdlib-only cache and tar CLI. Copy or download this exact source file; there is no generation step. It supports `--help` and the offline cache API without a checkout. To execute dataset commands, place `blueprobe.py` and the required source module alongside it; for example, `npb_calendar.py` (BlueProbe's `npb/`) is needed for `--source npb_calendar`. `share` and `post` are included; optional emoji naming lives only in `queryulib/emoji.py` and is unavailable in the isolated single-file copy. The default freeze-list path is beside the source file. A standalone copy does not install a uv tool or include source modules; update it by copying a reviewed source revision. The opt-in spell codec uses the checkout's locked `vendor/cacherecycle.py` and `vendor/cli_args.py`; ordinary cache and tar operations need neither.
+`queryu.py` is itself the complete stdlib-only acquisition cache and bundle CLI. Copy or download this exact source file; there is no generation step. It supports `--help` and the offline cache API without a checkout. To execute dataset commands, place `blueprobe.py` and the required source module alongside it; for example, `npb_calendar.py` (BlueProbe's `npb/`) is needed for `--source npb_calendar`. `share` and `post` are included; optional emoji naming lives only in `queryulib/emoji.py` and is unavailable in the isolated single-file copy. The default freeze-list path is beside the source file. A standalone copy does not install a uv tool or include source modules; update it by copying a reviewed source revision. The opt-in spell codec uses the checkout's locked `vendor/cacherecycle.py` and `vendor/cli_args.py`; ordinary cache and plain bundle operations need neither.
 
 ```bash
 python -S queryu.py --help
@@ -167,7 +167,7 @@ mkfifo q && python queryu.py ask --results out --format json < q &   # then: ech
 
 | File | Contents |
 |---|---|
-| `queryu.py` | The main entry point (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 📦 `archive` · 📦 `blob` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python). `ask`, `suggest`, `graph-query` and `emoji` delegate lazily to specialists in a full checkout; this is the sole CLI entry |
+| `queryu.py` | The main entry point (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 📦 `blob` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python). `ask`, `suggest`, `graph-query` and `emoji` delegate lazily to specialists in a full checkout; this is the sole CLI entry |
 | `queryulib/` | Sub-feature modules: `graph_query.py` (Cypher / SPARQL), `ask.py` (queries), `suggest.py` (proposition ID candidates for confirmation), `bank.py` (list of registered questions), `emoji.py` (optional CLDR/npm Unicode names) |
 | `frozen_seasons.json` | Manual freeze list of seasons that are not rechecked |
 | `docs/ask.md` | Query spec |
@@ -262,7 +262,7 @@ execution attestation.
 
 ## Stdlib cache distribution
 
-`queryu.py` is the single source of truth for `Cache`, `CacheIntegrityError`, SHA-256-verified gzip bodies, `html-snapshot/1`, and streaming plain tar archives. Run or copy the **same `queryu.py` source file** without a generated wrapper or separate `queryu.py`/`queryulib/tar_archive.py`. The standalone cache uses only the standard library; no BlueProbe, NumPy, HTTP client or Aoi checkout is imported to read a snapshot.
+`queryu.py` is the single source of truth for `Cache`, `CacheIntegrityError`, SHA-256-verified gzip bodies, `html-snapshot/1`, and acquisition bundles. Run or copy the **same `queryu.py` source file** without a generated wrapper. The standalone cache uses only the standard library; no BlueProbe, NumPy, HTTP client or Aoi checkout is imported to read a snapshot.
 
 `Cache` retains its existing optional git-version capture and timestamps. The internal `_Cache` variant retains `source_version=None` when provenance is unknown; no made-up version is inserted. The source tree continues to be imported into Aoi with non-squash subtree history. CaChereCyCle's independently pinned `cacherecycle.py` owns spell/unspell and its store; it is not a replacement for acquisition receipts or verified saved HTML.
 
@@ -287,27 +287,7 @@ the extraction side (BlueProbe, etc.), other checkouts, or other people.
     It is CaChereCyCle's `spell`, vendored (`vendor/cacherecycle.py`, `vendor.lock.json`); the bundle's SHA-256 is
     the tar's either way, and a spell that does not read back fails without writing anything. A kanji is 3 UTF-8 bytes:
     fewer characters, not fewer bytes.
-- 📦 **Generic tar**: queryu.archive.pack(source, out), queryu.archive.list(tar),
-  queryu.archive.get(tar, member, out, max_bytes=, sha256=, archive_sha256=).
-  These are separate from cache-specific queryu-bundle/1. No additional archive
-  format or dependency is introduced; ordinary tar files remain interoperable.
-  - pack streams ordinary file bodies to disk; no whole-archive BytesIO.
-    A directory's contents use relative paths; empty directories are omitted.
-    Symlinks, special files and paths outside the source are rejected.
-  - list reads and hashes every regular member; get scans the whole archive but
-    stages and publishes only the requested file. Unsafe paths, links, duplicate
-    names, invalid/truncated members and existing destinations are rejected.
-    Output is not published before complete validation.
-  - Tar headers have checksums, but tar bodies do not have cryptographic
-    checksums. Supply a previously trusted --sha256 or --archive-sha256 to get
-    when protection against same-size content tampering is required.
-  - get defaults to a 1 GiB member extraction limit; increase --max-bytes
-    explicitly for larger sequences. The archive scan still reads all members
-    in bounded chunks.
-  - Python examples:
-    queryu.archive.pack(Path("data"), Path("data.tar"));
-    queryu.archive.list(Path("data.tar"));
-    queryu.archive.get(Path("data.tar"), "genome.fasta", Path("genome.fasta")).
+- Generic archive and ephemeral compression are owned by [CaChereCyCle](https://github.com/myon-bioinformatics/CaChereCyCle): use its `archive_pack`, `archive_list`, `archive_get`, `temporary_compressed` and `temporary_tar`. QueRyu owns only acquisition receipts and `queryu-bundle/1`.
 - `iter_snapshots(cache, rows)` / `aiter_snapshots(cache, rows, concurrency=4)`:
   supplies `html-snapshot/1` as a sync generator or an async iterator. The async version
   does verification and decompression in threads and keeps the input order.
@@ -327,9 +307,9 @@ python queryu.py share --cache other/cache import share.tar
 python queryu.py share --cache data/cache export --key 'npb_calendar:2024_*' --out share.spell --spell 4096   # 📜
 python queryu.py share --cache other/cache import share.spell --spell 4096
 python queryu.py share --cache data/cache verify --group npb_calendar
-python queryu.py archive pack data/ --out data.tar
-python queryu.py archive list data.tar
-python queryu.py archive get data.tar genome.fasta --out genome.fasta --max-bytes 1073741824
+python cacherecycle.py archive pack data/ --out data.tar
+python cacherecycle.py archive list data.tar
+python cacherecycle.py archive get data.tar genome.fasta --out genome.fasta --max-bytes 1073741824
 ```
 
 - `verify_cache(cache, entries=None)` / `verify`: for lines with a body (the full history by default), checks the gzip body against
@@ -339,22 +319,22 @@ python queryu.py archive get data.tar genome.fasta --out genome.fasta --max-byte
 
 ## 圧縮・可逆変換の使い分け
 
-- [QueRyu](https://github.com/myon-bioinformatics/QueRyu): 取得・標準tar・一時DEFLATE圧縮・SHA-256検証
-- [CaChereCyCle (CCCC)](https://github.com/myon-bioinformatics/CaChereCyCle): spell/unspellによる可逆文字符号化・公開資産ストア
+- [QueRyu](https://github.com/myon-bioinformatics/QueRyu): 取得・来歴・取得済み本文のSHA-256検証
+- [CaChereCyCle (CCCC)](https://github.com/myon-bioinformatics/CaChereCyCle): 標準tar・一時DEFLATE・spell/unspell・公開資産ストア
 - [TalkCompress](https://github.com/myon-bioinformatics/TalkCompress): 共有文法・変換手順・文字数/UTF-8/実トークン費用の比較
 - [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites): DNA/RNA/タンパク質の配列ビット詰め SQS1
 
-- 通常tarは圧縮形式ではない。archive.pack/list/get は標準tarの作成・一覧・個別抽出。来歴付き queryu-bundle/1 は share export/import。
+- 通常tarは圧縮形式ではない。CCCCの archive_pack/list/get は標準tarの作成・一覧・個別抽出。来歴付き queryu-bundle/1 は share export/import。
 - 一時的な計算データは temporary_compressed() で逐次DEFLATE。圧縮側・復元側とも既定8 MiBでRAMからファイルへ退避し、例外時も自動破棄。spool_limit=0 は初めからディスク、max_bytes は原本上限。
 - restore() はSHA-256・長さ・zlib終端・余剰データを検査してから読み出し可能にする。size/sha256/compressed_size/restore/spell の初回アクセスで書き込みを終了する。
 - CCCC spell は圧縮済みバイトを文字列へ変換する。現行CCCC APIは圧縮済みバイトと文字列を全量保持するため、巨大な呪文まで一定メモリではない。永続キャッシュ import_bundle() も全量保持が残る。同一tarバイトなら同じSHAだが created_at の異なるtarは別物。
 
 ## Ephemeral compressed cache (Python API)
 
-Use `temporary_compressed()` when data is produced or acquired during a calculation and does not need a persistent cache receipt. Write bytes as they arrive, or use `shutil.copyfileobj()` with a bounded buffer. No cache directory or manifest is created. Small compressed streams remain in RAM; the default 8 MiB spool threshold spills larger streams to a temporary file. Set `spool_limit=0` for disk-backed storage from the start; `max_bytes` optionally caps the original uncompressed size. Both the compressed store and the verified restore close automatically even on exceptions.
+Use CCCC's `temporary_compressed()` when data is produced or acquired during a calculation and does not need a persistent cache receipt. Write bytes as they arrive, or use `shutil.copyfileobj()` with a bounded buffer. No cache directory or manifest is created. Small compressed streams remain in RAM; the default 8 MiB spool threshold spills larger streams to a temporary file. Set `spool_limit=0` for disk-backed storage from the start; `max_bytes` optionally caps the original uncompressed size. Both the compressed store and the verified restore close automatically even on exceptions.
 
 ```python
-from queryu import temporary_compressed, archive
+from cacherecycle import temporary_compressed, temporary_tar
 
 with temporary_compressed(max_bytes=1 << 30) as data:
     for _ in range(1000):
@@ -362,11 +342,11 @@ with temporary_compressed(max_bytes=1 << 30) as data:
     print(data.size, data.compressed_size, data.sha256)
     with data.restore() as raw:
         first_line = raw.readline()
-    # Optional: existing CCCC API (requires the pinned vendor file).
+    # CCCC's byte-oriented spell API.
     spell = data.spell(4096)
 ```
 
-`restore()` stages and verifies the complete original byte stream (SHA-256, byte count, complete zlib stream, no trailing data) before returning a seekable stream, and may be called repeatedly. Reading metadata or calling `restore()` or `spell()` seals the writer. Use sequentially; do not write after sealing. `archive.temporary(source)` reuses the regular tar member writer and compresses the tar as it is written; use `payload.restore()` with `tarfile.open(fileobj=raw, mode='r:')`. No intermediate uncompressed archive is created during packing. The restore is itself spooled, not kept entirely in RAM. CCCC's existing byte API still materializes the compressed input and spell text; no streaming spell codec or new dependency is added. These are ephemeral workspaces, not persistent acquisition receipts or a new archive format.
+`restore()` stages and verifies the complete original byte stream (SHA-256, byte count, complete zlib stream, no trailing data) before returning a seekable stream, and may be called repeatedly. Reading metadata or calling `restore()` or `spell()` seals the writer. Use sequentially; do not write after sealing. `temporary_tar(source)` reuses the regular tar member writer and compresses the tar as it is written; use `payload.restore()` with `tarfile.open(fileobj=raw, mode='r:')`. No intermediate uncompressed archive is created during packing. The restore is itself spooled, not kept entirely in RAM. CCCC's existing byte API still materializes the compressed input and spell text; no streaming spell codec or new dependency is added. These are ephemeral workspaces, not persistent acquisition receipts or a new archive format.
 
 ## Tests
 

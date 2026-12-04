@@ -697,5 +697,74 @@ class RfpContract(unittest.TestCase):
             self.assertFalse(list(replay["_root"].glob(".checkpoint-*")))
 
 
+
+    def test_real_declared_relocation_suite(self):
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real factor suite is exercised by the RFP CI lane")
+        xp = Path(source).resolve()
+        cli = xp.parent / "vendor/cli_args.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            provider = root / "provider.py"
+            entry = root / "caller.py"
+            config = root / "suite.toml"
+            original = "def calculate(): return 42\n"
+            clean = "import provider\nprint(provider.calculate())\n"
+            provider.write_text(original, encoding="utf-8")
+            entry.write_text(clean, encoding="utf-8")
+            manifest = (
+                'entry = "caller.py"\nseed = 42\nmax_order = 3\ncombination_count = 4\n'
+                '[files]\n"provider.py" = "provider.py"\n"caller.py" = "caller.py"\n'
+                '[factors.module.files]\n"provider.py" = "probe_module.py"\n'
+                '[factors.module.python_renames."caller.py"]\nprovider = "probe_module"\n'
+                '[factors.function.python_renames."provider.py"]\ncalculate = "probe_fn"\n'
+                '[factors.function.python_renames."caller.py"]\ncalculate = "probe_fn"\n'
+                '[factors.cwd]\ncandidate_cwd = "workspace"\n')
+            cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
+                   str(config), "--root", tmp, "--xprobe-source", str(xp), "--cli-args-source", str(cli)]
+
+            def invoke(text, code):
+                config.write_text(text, encoding="utf-8")
+                result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                if code == 2:
+                    self.assertIn("nagoyaction-relocation-error/1", result.stderr)
+                    return None
+                return json.loads(result.stdout)
+
+            full = invoke(manifest, 0)
+            self.assertTrue(full["passed"])
+            self.assertTrue(full["complete"])
+            self.assertEqual(full["executed_count"], 7)
+            self.assertTrue(all(row["status"] == "pass" for row in full["results"]))
+            sample = invoke(manifest.replace("combination_count = 4", "combination_count = 1"), 1)
+            self.assertEqual(sample["status"], "incomplete")
+            self.assertEqual(sample["executed_count"], 4)
+            self.assertEqual(sample["plan"]["cases"], full["plan"]["cases"][:4])
+            self.assertFalse(sample["passed"])
+
+            hidden = clean + "print(getattr(provider, 'calculate')())\n"
+            entry.write_text(hidden, encoding="utf-8")
+            stale = invoke(manifest, 1)
+            self.assertTrue(stale["complete"])
+            self.assertEqual(stale["status"], "failed")
+            for row in stale["results"]:
+                expected = "relocated_failed" if "function" in row["factors"] else "pass"
+                self.assertEqual(row["status"], expected, row)
+            self.assertEqual(entry.read_text(encoding="utf-8"), hidden)
+            self.assertEqual(provider.read_text(encoding="utf-8"), original)
+            self.assertFalse((root / "probe_module.py").exists())
+            entry.write_text(clean + "raise RuntimeError('baseline')\n", encoding="utf-8")
+            baseline = invoke(manifest, 1)
+            self.assertEqual(baseline["status"], "baseline_failed")
+            self.assertEqual(baseline["executed_count"], 1)
+            self.assertFalse(baseline["complete"])
+            entry.write_text(clean, encoding="utf-8")
+            invoke(manifest.replace("combination_count = 4", "combination_count = 64")
+                   + '[factors.duplicate.python_renames."caller.py"]\ncalculate = "probe_other"\n', 2)
+            self.assertEqual(entry.read_text(encoding="utf-8"), clean)
+
+
 if __name__ == "__main__":
     unittest.main()

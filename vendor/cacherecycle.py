@@ -22,6 +22,7 @@ import base64
 import binascii
 import difflib
 import hashlib
+import io
 import json
 import mimetypes
 import os
@@ -39,7 +40,7 @@ from pathlib import Path
 from typing import Iterable, Iterator
 
 __all__ = ["put", "get", "entry", "ls", "drop", "derive", "resize", "ico", "sync", "temporary_cache", "spell", "unspell",
-           "spell_alphabet", "IntegrityError", "verify_stream", "DeflateWriter", "inflate_verified",
+           "spell_alphabet", "IntegrityError", "verify_stream", "DeflateWriter", "inflate_verified", "BinaryCache",
            "archive_write", "archive_pack", "archive_list", "archive_get", "main"]
 __version__ = "0.2.0"
 
@@ -586,6 +587,76 @@ def inflate_verified(source, destination, *, size, sha256):
 
 
 _CHUNK = 1024 * 1024
+
+
+
+class BinaryCache:
+    """Local bytes cache keyed by a caller-supplied lowercase SHA-256.
+
+    One atomic file per key; no Base64/JSONL store or network policy. The
+    frame binds the key, original length and content digest to one zlib stream.
+    Corrupt entries are errors rather than cache misses. Callers own lifetime,
+    freshness, authorization and any externally trusted expected digest.
+    """
+
+    _header = struct.Struct(">4s32sQ32s")
+
+    def __init__(self, directory, *, max_bytes=16 * 1024 * 1024):
+        if type(max_bytes) is not int or not 0 < max_bytes <= (1 << 30):
+            raise ValueError("invalid binary cache size limit")
+        self.directory = Path(directory)
+        self.max_bytes = max_bytes
+
+    def _path(self, key):
+        if not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{64}", key):
+            raise ValueError("binary cache key must be lowercase SHA-256")
+        return self.directory / (key + ".ccz")
+
+    def __contains__(self, key):
+        path = self._path(key)
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            return False
+        if not stat.S_ISREG(mode):
+            raise IntegrityError("binary cache entry is not a regular file")
+        return True
+
+    def __getitem__(self, key):
+        path = self._path(key)
+        if key not in self:
+            raise KeyError(key)
+        with path.open("rb") as source:
+            header = source.read(self._header.size)
+            if len(header) != self._header.size:
+                raise IntegrityError("truncated binary cache header")
+            magic, identity, size, digest = self._header.unpack(header)
+            if magic != b"CCZ1" or identity.hex() != key or size > self.max_bytes:
+                raise IntegrityError("invalid binary cache header/key/size")
+            output = io.BytesIO()
+            inflate_verified(source, output, size=size, sha256=digest.hex())
+            return output.getvalue()
+
+    def __setitem__(self, key, data):
+        path = self._path(key)
+        if not isinstance(data, bytes) or len(data) > self.max_bytes:
+            raise ValueError("binary cache requires bounded bytes")
+        if key in self and self[key] == data:
+            return
+        out = io.BytesIO()
+        writer = DeflateWriter(out, max_bytes=self.max_bytes)
+        writer.write(data)
+        receipt = writer.finish()
+        header = self._header.pack(b"CCZ1", bytes.fromhex(key), receipt["bytes"],
+                                   bytes.fromhex(receipt["sha256"]))
+        self.directory.mkdir(parents=True, exist_ok=True)
+        _write_cache(path, header + out.getvalue())
+
+    def __delitem__(self, key):
+        path = self._path(key)
+        if key not in self:
+            raise KeyError(key)
+        path.unlink()
 
 
 def _safe_name(name: str, *, directory: bool = False) -> str:

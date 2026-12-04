@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from check_child_heads import URL_TEMPLATE, _git, _reject_legacy_vendor_consumers, validate_heads
+from check_child_heads import URL_TEMPLATE, _git, _git_bytes, _reject_legacy_vendor_consumers, validate_heads
 from repo_checks import _repository_id
 
 
@@ -262,7 +262,7 @@ def promote_reviewed_holdout_transition(root: Path, report: dict) -> bool:
     previous = report["source_sha"]
     if not re.fullmatch(r"[0-9a-f]{40}", previous):
         raise ValueError("invalid prior holdout source commit")
-    old = subprocess.check_output(["git", "show", previous + ":" + source], cwd=root)
+    old = _git_bytes("show", previous + ":" + source, cwd=root)
     if (hashlib.sha256(old).hexdigest() != pending["previous_sha256"]
             or hashlib.sha256((root / source).read_bytes()).hexdigest() != pending["current_sha256"]):
         raise ValueError("holdout transition source digest mismatch")

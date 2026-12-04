@@ -9,6 +9,7 @@ Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- pythlib/<tool>
 from __future__ import annotations
 import sys
 import unittest
+from types import SimpleNamespace
 
 import json
 from pathlib import Path
@@ -177,6 +178,10 @@ def test_vendor_provider_is_shared_by_ci_and_tests():
     assert provider.load_vendored("pythdragoras_fleet_check", ROOT / "vendor/fleet_check.py") is fleet
     helper = provider.load_vendored("pythdragoras_ci_helper_test", ROOT / "scripts/ci_checks.py")
     assert helper.load_cli_args() is provider
+    assert helper._identity() is provider.load_vendored("pythdragoras_ci_gh_identity", ROOT / "vendor/gh_identity.py")
+    assert helper._identity() is helper._identity()
+    assert "_git_env" not in vars(helper)
+    assert "run_path" not in vars(helper)
 
 
 def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch, tmp_path):
@@ -195,11 +200,12 @@ def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch,
             raise IdentityError("repository_identity_mismatch")
         return {"sha": sha, "ref": ref}
 
-    def load(path):
+    def load(name, path):
+        assert name == "pythdragoras_ci_gh_identity"
         assert Path(path) == ROOT / "vendor/gh_identity.py"
-        return {"verified_repo_ref": resolve, "Error": IdentityError}
+        return SimpleNamespace(verified_repo_ref=resolve, Error=IdentityError)
 
-    monkeypatch.setattr(helper, "run_path", load)
+    monkeypatch.setattr(load_cli_args(), "load_vendored", load)
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
@@ -227,10 +233,11 @@ def test_ci_overlay_uses_canonical_gh_identity(monkeypatch, tmp_path):
     calls = []
     def overlay(source, destination, prefix, *, write):
         calls.append((source, destination, prefix, write))
-    def load(path):
+    def load(name, path):
+        assert name == "pythdragoras_ci_gh_identity"
         assert Path(path) == ROOT / "vendor/gh_identity.py"
-        return {"overlay_checkout": overlay}
-    monkeypatch.setattr(helper, "run_path", load)
+        return SimpleNamespace(overlay_checkout=overlay)
+    monkeypatch.setattr(load_cli_args(), "load_vendored", load)
     assert helper._cmd_overlay_aoi(Namespace(aoi=str(tmp_path))) == 0
     assert calls == [(ROOT, tmp_path.resolve(), "pythdragoras", True)]
 
@@ -242,3 +249,35 @@ def test_declared_canonical_grid_kernel_scan_uses_the_resolved_parent():
     assert "docs/implementation-ownership.json" in job
     assert "--checkout myon-bioinformatics/PythDRagoras=." in job
     assert "python -S .parent-driver/" in job
+
+
+def test_follow_main_clone_uses_shared_environment_and_fails_closed(monkeypatch, tmp_path):
+    from argparse import Namespace
+
+    provider = load_cli_args()
+    helper = provider.load_vendored("pythdragoras_ci_helper_test", ROOT / "scripts/ci_checks.py")
+    monkeypatch.setenv("GIT_TERMINAL_PROMPT", "1")
+    monkeypatch.setenv("GCM_INTERACTIVE", "always")
+    monkeypatch.setenv("FLEET_TEST_ENV", "retained")
+    built = []
+    real_build_env = provider.build_env
+
+    def build(extra):
+        built.append(extra)
+        return real_build_env(extra)
+
+    def run(command, **kwargs):
+        assert command.argv[:2] == ("git", "clone")
+        assert kwargs["env"]["GIT_TERMINAL_PROMPT"] == "0"
+        assert kwargs["env"]["GCM_INTERACTIVE"] == "never"
+        assert kwargs["env"]["FLEET_TEST_ENV"] == "retained"
+        return SimpleNamespace(returncode=17)
+
+    monkeypatch.setattr(provider, "build_env", build)
+    monkeypatch.setattr(provider, "run_command", run)
+    def overlay(*args, **kwargs):
+        pytest.fail("failed clone must not reach overlay")
+
+    monkeypatch.setattr(helper, "_identity", lambda: SimpleNamespace(overlay_checkout=overlay))
+    assert helper._cmd_follow_main_check(Namespace(aoi=str(tmp_path / "aoi"))) == 17
+    assert built == [{"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}]

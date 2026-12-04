@@ -11,7 +11,6 @@ import json
 import os
 import shutil
 import sys
-from runpy import run_path
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -23,21 +22,18 @@ if __name__ == "__main__" and not __package__:
 from pythlib import load_cli_args
 
 
-def _git_env() -> dict[str, str]:
-    env = dict(os.environ)
-    env["GIT_TERMINAL_PROMPT"] = "0"
-    env["GCM_INTERACTIVE"] = "never"
-    return env
+def _identity():
+    return load_cli_args().load_vendored("pythdragoras_ci_gh_identity", ROOT / "vendor/gh_identity.py")
 
 
 def _cmd_resolve_repo(args: argparse.Namespace) -> int:
-    ghi = run_path(str(ROOT / "vendor/gh_identity.py"))
+    ghi = _identity()
     requested = (os.environ.get(args.ref_env, "") if args.ref_env else "") or args.ref or "refs/heads/main"
     try:
-        resolved = ghi["verified_repo_ref"](
+        resolved = ghi.verified_repo_ref(
             args.repo, requested, expected_id=args.repo_id, expected_branch="main",
         )
-    except (ghi["Error"], ValueError) as exc:
+    except (ghi.Error, ValueError) as exc:
         raise SystemExit(f"repository/ref verification failed: {exc}") from exc
     sha = resolved["sha"]
     label = resolved["ref"]
@@ -69,7 +65,7 @@ def _cmd_resolve_repo(args: argparse.Namespace) -> int:
 
 
 def _cmd_overlay_aoi(args: argparse.Namespace) -> int:
-    run_path(str(ROOT / "vendor/gh_identity.py"))["overlay_checkout"](
+    _identity().overlay_checkout(
         ROOT, (ROOT / args.aoi).resolve(), "pythdragoras", write=True,
     )
     return 0
@@ -84,12 +80,12 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
     clone_res = cli_args.run_command(
         cli_args.Command(["git", "clone", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/Aoi", str(aoi_dir)]),
         cwd=ROOT,
-        env=_git_env(),
+        env=cli_args.build_env({"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}),
         capture=False,
     )
     if clone_res.returncode != 0:
         return int(clone_res.returncode or 1)
-    run_path(str(ROOT / "vendor/gh_identity.py"))["overlay_checkout"](
+    _identity().overlay_checkout(
         ROOT, aoi_dir, "pythdragoras", committed=False, write=True,
     )
     test_res = cli_args.run_command(

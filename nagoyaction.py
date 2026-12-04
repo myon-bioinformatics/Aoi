@@ -3599,7 +3599,7 @@ linkcheck = SimpleNamespace(links_in=links_in, classify=_link_classify, resolve=
 def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     """Run a declared Python entry before and after a layout or deletion mutation."""
     allowed = {"files", "entry", "args", "stdin", "cwd", "timeout", "python_renames",
-               "delete_files", "python_deletions"}
+               "delete_files", "python_deletions", "python_rename_scopes"}
     if not isinstance(manifest, dict) or set(manifest) - allowed:
         raise ValueError("unknown relocation manifest keys")
     files, entry = manifest.get("files"), manifest.get("entry")
@@ -3646,7 +3646,8 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
                                  "stderr_sha256": hashlib.sha256(result.stderr).hexdigest()})
             return result.stdout
 
-    options = {key: manifest[key] for key in ("python_renames", "delete_files", "python_deletions")
+    options = {key: manifest[key] for key in ("python_renames", "delete_files", "python_deletions",
+                                            "python_rename_scopes")
                if key in manifest}
     report = probe(root, files, observe=observe, **options)
     return {**report, "observations": observations}

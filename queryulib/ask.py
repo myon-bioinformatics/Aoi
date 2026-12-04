@@ -95,10 +95,6 @@ def _team_pattern(teams) -> str:
 _TEAM = re.compile(_team_pattern(TEAMS))
 
 
-def _norm(text: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", text).split())
-
-
 @dataclass(frozen=True)
 class UnreadSpan:
     """Half-open Python Unicode code-point offsets into the original input."""

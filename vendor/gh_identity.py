@@ -6698,6 +6698,44 @@ def list_owner_repositories(owner, *, kind="auto", include_forks=False, include_
             "truncated_reason": None if complete else "max_pages", "repositories": rows}
 
 
+def verified_repo_ref(repository, ref, *, expected_id, expected_branch="main", transport="auto", timeout=30):
+    """Resolve only an exact branch or full commit of a verified public repository.
+
+    Validate the repository ID, public/non-archived status and default branch
+    before resolving a caller-selected ref. Reject tags, malformed refs,
+    missing branches and a commit response differing from the requested SHA.
+    """
+    if not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]*", ref) or ".." in ref:
+        raise ValueError("expected a branch or full commit SHA")
+    full_commit = re.fullmatch(r"[0-9a-fA-F]{40}", ref) is not None
+    if full_commit:
+        label = ref.lower()
+    else:
+        if ref.startswith("refs/") and not ref.startswith("refs/heads/"):
+            raise ValueError("only branch refs and full commit SHAs are accepted")
+        branch = ref.removeprefix("refs/heads/")
+        if not branch or any(part in ("", ".", "..") for part in branch.split("/")):
+            raise ValueError("invalid branch")
+        label = "refs/heads/" + branch
+    options = {"transport": transport, "timeout": timeout}
+    identity = repo_identity(repository, expected_id=expected_id, expected_branch=expected_branch, **options)
+    if full_commit:
+        sha = resolve_ref(repository, label, **options)["sha"]
+        if sha != label:
+            raise Error("resolved_commit_mismatch")
+    elif branch == expected_branch:
+        sha = identity["head"]
+    else:
+        resolved = branch_ref(repository, branch, **options)
+        if resolved["exists"] is not True:
+            raise Error("branch_not_found")
+        sha = resolved["sha"]
+    if not _is_sha(sha):
+        raise Error("invalid_ref")
+    return {"schema": "gh-identity-verified-ref/1", "repository": identity["repository"],
+            "repository_id": identity["repository_id"], "ref": label, "sha": sha, "write": False}
+
+
 def pr_identity(repository, number, *, transport="auto", timeout=30):
     """PR identity: state, head/base SHAs and refs, merge_commit_sha, repository_id."""
     if type(number) is not int or number < 1:
@@ -7840,7 +7878,7 @@ def _cli_parser():
  x=s.add_parser("enrollment-progress",help="per public consumer: provider file in vendor lock, pin, stale, first-parent (read-only)");x.add_argument("--owner",required=True,help="GitHub user or organization");x.add_argument("--provider",default="myon-bioinformatics/gh_identity",help="repository that provides the file (default: %(default)s)");x.add_argument("--source",default="gh_identity.py",help="file path in --provider (default: %(default)s)");x.add_argument("--repos",help="comma-separated repository names (default: all public ones)");x.add_argument("--heads",help="child-heads/1 JSON whose pins are read instead of default branches");x.add_argument("--include-forks",action="store_true",help="include forked repositories")
  x=s.add_parser("duplicate-files",help="same basename across an owner's repositories, with vendor-lock provenance (read-only)");x.add_argument("--owner",required=True,help="GitHub user or organization");x.add_argument("--repos",help="comma-separated names (default: public, non-archived, non-fork repos owned by --owner)");x.add_argument("--ignore",action="append",default=[],metavar="GLOB",help="additional basename/path patterns to ignore");x.add_argument("--no-default-ignore",action="store_true",help="do not skip the usual shared files (LICENSE, README …)");x.add_argument("--include-forks",action="store_true",help="include forked repositories");x.add_argument("--min-repos",type=int,default=2,help="report a basename found in at least this many repositories (default: %(default)s)");x.add_argument("--heads",help="child-heads.json: scan the recorded commits");x.add_argument("--markdown",action="store_true",help="Markdown summary (for GITHUB_STEP_SUMMARY) instead of JSON");x.add_argument("--top",type=int,default=30,help="groups shown with --markdown")
  x=s.add_parser("pin-audit",help="audit commit pins (workflows, vendor locks, parent-pr.ref.json; optional markdown) with plain git (read-only, no token)");x.add_argument("--root",default=".",help="local clone (default: .)");x.add_argument("--json",action="append",dest="json_globs",metavar="GLOB",help="JSON glob to scan for pins (repeatable; default: the built-in globs)");x.add_argument("--only",action="append",metavar="OWNER",help="audit pins to repositories of this owner only (repeatable)");x.add_argument("--repo",action="append",default=None,metavar="OWNER/REPO",help="only pins of these repositories (repeatable; blank is unset)");x.add_argument("--require-merge-commit",action="store_true",help="first-parent pin must be a merge; unknown parent count is unknown_parents");x.add_argument("--include-markdown",action="store_true",help="also read README.md and docs/**/*.md for SHAs tied to OWNER/REPO");x.add_argument("--remote-base",default="https://github.com/",help="URL prefix that OWNER/REPO is appended to for git (default: %(default)s)");x.add_argument("--git-timeout",type=float,default=300,help="seconds allowed for git (default: %(default)s)");x.add_argument("--text",action="store_true",help="one line per pinned commit")
- x=s.add_parser("repo-identity",help="public repository id, visibility, default branch, head SHA (read-only)");x.add_argument("repository",help="OWNER/REPO");x.add_argument("--expected-id",type=positive);x.add_argument("--expected-branch");x.add_argument("--head-only",action="store_true",help="emit only the strictly verified branch SHA")
+ x=s.add_parser("repo-identity",help="public repository id, visibility, default branch, head SHA (read-only)");x.add_argument("repository",help="OWNER/REPO");x.add_argument("--expected-id",type=positive);x.add_argument("--expected-branch");x.add_argument("--head-only",action="store_true",help="emit only the strictly verified branch SHA");x.add_argument("--github-output",help="append KEY=HEAD to a GitHub Actions output file");x.add_argument("--github-output-key",default="sha",help="output key name for --github-output (default: %(default)s)")
  x=s.add_parser("owner-repositories",help="public repositories of a user or org (read-only; no hard-coded names)");x.add_argument("owner",help="GitHub user or organization");x.add_argument("--kind",choices=("auto","user","org"),default="auto",help="owner type; auto asks the API (default: %(default)s)");x.add_argument("--include-forks",action="store_true",help="include forked repositories");x.add_argument("--include-archived",action="store_true",help="include archived repositories")
  x=s.add_parser("pr-identity",help="PR state, head/base SHAs, merge_commit_sha, repository_id (read-only)");x.add_argument("repository",help="OWNER/REPO");x.add_argument("number",type=int,help="PR number")
  x=s.add_parser("commit-pulls",help="pull requests associated with a commit (read-only)");x.add_argument("repository",help="OWNER/REPO");x.add_argument("sha",help="commit SHA")
@@ -7953,7 +7991,12 @@ def _main(argv=None):
    o=duplicate_files(ns.owner,[x.strip() for x in ns.repos.split(",") if x.strip()] if ns.repos else None,ignore=() if ns.no_default_ignore else DUPLICATE_IGNORE,extra_ignore=ns.ignore,min_repos=ns.min_repos,include_forks=ns.include_forks,heads=load_child_heads(ns.heads) if ns.heads else None,transport=transport)
   elif ns.cmd=="repo-identity":
    if ns.head_only and (ns.expected_id is None or ns.expected_branch is None):raise ValueError("head-only requires expected id and branch")
+   if ns.github_output is not None and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*",ns.github_output_key):
+    raise ValueError("invalid --github-output-key")
    o=repo_identity(ns.repository,expected_id=ns.expected_id,expected_branch=ns.expected_branch,transport=transport)
+   if ns.github_output:
+    with Path(ns.github_output).open("a",encoding="utf-8") as _out:
+     _out.write(f"{ns.github_output_key}={o['head']}\n")
   elif ns.cmd=="owner-repositories":o=list_owner_repositories(ns.owner,kind=ns.kind,include_forks=ns.include_forks,include_archived=ns.include_archived,transport=transport)
   elif ns.cmd=="pr-identity":o=pr_identity(ns.repository,ns.number,transport=transport)
   elif ns.cmd=="commit-pulls":o=commit_pulls(ns.repository,ns.sha,transport=transport)
@@ -8150,7 +8193,7 @@ for _name in ("_gh","_url","request","pages","repository","repositories","reposi
               "issue","content","content_from_hit","issues","search","pull_requests","run_history","workflow_run_discovery","runs","variable","set_variable","post_comment",
               "resolve_ref","tree","source_identity","remote_file","get","checks_for_sha","observe_pr","workflow","workflows","run","jobs","job_log","failed_job_logs","artifacts","artifact_archive","artifact_file",
               "pages_bounded","item_status","vendor_lock_verify_remote","vendor_matrix","owner_repositories","verify_parent_ref",
-               "enrollment_progress","repo_identity","merge_preview","merge_readiness","fleet_checks","fleet_pr","list_owner_repositories","pr_identity","commit_pulls","first_parent_check","commit_classify","repo_name_files"):
+               "enrollment_progress","repo_identity","verified_repo_ref","merge_preview","merge_readiness","fleet_checks","fleet_pr","list_owner_repositories","pr_identity","commit_pulls","first_parent_check","commit_classify","repo_name_files"):
  globals()[_name]=_bounded(globals()[_name])
 # Capture the final bounded function, so injected request replacements are respected.
 _DEFAULT_REQUEST = request

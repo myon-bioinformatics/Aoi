@@ -307,69 +307,81 @@ def test_sources_for_rejects_retired_or_invalid_lock_shapes(tmp_path, document):
         localci.sources_for(tmp_path)
 
 
-@pytest.mark.parametrize("bad_field,bad_value", [("id", 1), ("full_name", "myon-bioinformatics/web-ui"), ("private", True)])
-def test_web_ui_canonical_identity_retains_strict_checks(bad_field, bad_value):
+def _verified_routes(source, *, sha=SHA_C):
+    repo = f"repos/{source.repo}"
+    return {
+        repo: {"id": source.repository_id, "full_name": source.repo, "visibility": "public",
+               "private": False, "archived": False, "default_branch": "main"},
+        f"{repo}/git/ref/heads/main": {"ref": "refs/heads/main", "object": {"type": "commit", "sha": sha}},
+    }
+
+
+@pytest.mark.parametrize("change", [
+    {"id": 1}, {"full_name": "myon-bioinformatics/web-ui"}, {"private": True},
+    {"visibility": "private"}, {"archived": True}, {"default_branch": "develop"},
+])
+def test_web_ui_canonical_identity_retains_strict_checks(change):
     source = next(s for s in localci.SOURCES if s.key == "web_ui")
+    ghi = localci._link_provider("gh_identity")
     assert source.env == "WEB_UI_SHA"
     assert source.repo == "myon-bioinformatics/PySaiyanWeBoo"
-    api = f"https://api.github.com/repos/{source.repo}"
-    data = {"id": 1382466695, "full_name": source.repo, "visibility": "public", "private": False}
+    routes = _verified_routes(source)
+    repo = f"repos/{source.repo}"
     calls = []
-
-    def runner(argv, **kwargs):
-        calls.append(argv)
-        return Proc(stdout=listing(argv[-1], SHA_C))
-
-    resolved = localci.resolve_source(source, opener=Opener({api: data}), runner=runner)
+    with ghi.request_stub(routes, calls):
+        resolved = localci.resolve_source(source)
     assert resolved.sha == SHA_C
-    assert calls == [["git", "ls-remote", f"https://github.com/{source.repo}", "refs/heads/main"]]
     assert localci.env_pairs([resolved]) == [("WEB_UI_SHA", SHA_C), ("WEB_UI_REPOSITORY_ID", "1382466695")]
-    bad = dict(data, **{bad_field: bad_value})
+    assert calls == [repo, f"{repo}/git/ref/heads/main"]
+    routes[repo] = {**routes[repo], **change}
     calls.clear()
-    with pytest.raises(localci.LocalCIError):
-        localci.resolve_source(source, opener=Opener({api: bad}), runner=runner)
-    assert calls == []
+    with ghi.request_stub(routes, calls), pytest.raises(localci.LocalCIError):
+        localci.resolve_source(source)
+    assert calls == [repo]
 
 
 def test_resolve_checks_repository_id_and_ref_forms():
-    repo = "myon-bioinformatics/Aoi"
-    api = f"https://api.github.com/repos/{repo}"
-    opener = Opener({api: {"id": 1402862784, "full_name": "Myon-Bioinformatics/Aoi", "visibility": "public", "private": False}})
-    calls = []
-
-    def runner(argv, **kwargs):
-        calls.append(argv)
-        assert kwargs["env"]["GIT_SSH_COMMAND"].startswith("ssh ")
-        return Proc(stdout=listing(argv[-1], SHA_C))
-
     source = localci.SOURCES[0]
-    direct = localci.resolve_source(source, SHA_A.upper(), opener=opener, runner=runner)
-    assert direct.sha == SHA_A and direct.how == "commit" and calls == []
-    branched = localci.resolve_source(source, "topic", opener=opener, runner=runner)
-    assert branched.sha == SHA_C and branched.how == "refs/heads/topic"
-    explicit = localci.resolve_source(source, "refs/heads/feature", opener=opener, runner=runner)
-    assert explicit.how == "refs/heads/feature"
-    with pytest.raises(localci.LocalCIError, match="invalid aoi_ref"):
-        localci.resolve_ref(repo, "bad ref", runner=runner)
+    ghi = localci._link_provider("gh_identity")
+    repo = f"repos/{source.repo}"
+    routes = _verified_routes(source)
+    routes[f"{repo}/commits/{SHA_A}"] = {"sha": SHA_A}
+    for branch in ("topic", "feature"):
+        routes[f"{repo}/git/ref/heads/{branch}"] = {
+            "ref": f"refs/heads/{branch}", "object": {"type": "commit", "sha": SHA_C},
+        }
+    with ghi.request_stub(routes):
+        direct = localci.resolve_source(source, SHA_A.upper())
+        assert direct.sha == SHA_A and direct.how == "commit"
+        assert localci.resolve_source(source, "topic").how == "refs/heads/topic"
+        assert localci.resolve_source(source, "refs/heads/feature").how == "refs/heads/feature"
+        for bad in ("bad ref", "refs/tags/v1", "a/../b"):
+            with pytest.raises(localci.LocalCIError):
+                localci.resolve_source(source, bad)
+    routes[f"{repo}/commits/{SHA_A}"] = {"sha": SHA_B}
+    with ghi.request_stub(routes), pytest.raises(localci.LocalCIError, match="resolved_commit_mismatch"):
+        localci.resolve_source(source, SHA_A)
 
 
-def test_ls_remote_prefers_peeled_tag_and_rejects_a_mismatch():
+def test_discovered_source_requires_canonical_verified_identity():
+    source = localci.Source("new", "NEW_SHA", "example/new-vendor", None)
+    ghi = localci._link_provider("gh_identity")
+    repo = f"repos/{source.repo}"
+    routes = _verified_routes(localci.Source("new", "NEW_SHA", source.repo, 123))
+    calls = []
+    with ghi.request_stub(routes, calls):
+        item = localci.resolve_source(source)
+    assert item.repository_id == 123 and item.sha == SHA_C
+    assert calls == [repo, repo, f"{repo}/git/ref/heads/main"]
+
+
+def test_ls_remote_prefers_peeled_tag():
     def runner(argv, **kwargs):
         del kwargs
         ref = argv[-1]
         return Proc(stdout=f"{SHA_A}\t{ref}\n{SHA_B}\t{ref}^{{}}\n")
 
     assert localci.ls_remote("actions/checkout", "refs/tags/v1", runner=runner) == SHA_B
-    bad = Opener({"https://api.github.com/repos/myon-bioinformatics/Aoi": {
-        "id": 1, "full_name": "myon-bioinformatics/Aoi", "visibility": "public", "private": False,
-    }})
-    with pytest.raises(localci.LocalCIError, match="repository id mismatch"):
-        localci.resolve_source(localci.SOURCES[0], "", opener=bad, runner=lambda *a, **k: Proc())
-    private = Opener({"https://api.github.com/repos/myon-bioinformatics/Aoi": {
-        "id": 1402862784, "full_name": "myon-bioinformatics/Aoi", "visibility": "private", "private": True,
-    }})
-    with pytest.raises(localci.LocalCIError, match="not public"):
-        localci.resolve_source(localci.SOURCES[0], SHA_A, opener=private, runner=lambda *a, **k: Proc())
 
 
 def test_env_file_github_output_and_provenance(tmp_path, monkeypatch):
@@ -559,7 +571,7 @@ def _write_duplicate_refs(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         "\n".join([
-            "# localci resolved refs. source: git ls-remote + repository id check",
+            "# localci resolved refs. source: gh_identity verified_repo_ref",
             "AOI_SHA=" + ("1" * 40),
             "ACTIONLINT_TAG=v0.0.1",
             "AOI_SHA=" + ("2" * 40),
@@ -567,7 +579,7 @@ def _write_duplicate_refs(path: Path) -> None:
             "ACTIONLINT_TAG=v0.0.2",
             "MYON_BIOINFORMATICS_SHA=" + ("3" * 40),
             f"MYON_BIOINFORMATICS_SHA={SHA_B}",
-            "# localci resolved refs. source: git ls-remote + repository id check",
+            "# localci resolved refs. source: gh_identity verified_repo_ref",
             "NOT_AN_ASSIGNMENT",
             "ACTIONLINT_SHA256=cc",
             "ACTIONLINT_SHA256=dd",
@@ -578,7 +590,7 @@ def _write_duplicate_refs(path: Path) -> None:
 
 def _collapsed_refs() -> str:
     return "\n".join([
-        "# localci resolved refs. source: git ls-remote + repository id check",
+        "# localci resolved refs. source: gh_identity verified_repo_ref",
         f"AOI_SHA={SHA_A}",
         "ACTIONLINT_TAG=v9.9.9",
         f"MYON_BIOINFORMATICS_SHA={SHA_B}",
@@ -960,7 +972,7 @@ def test_self_tests_do_not_fetch_aoi(tmp_path):
 
     checks, _limits, cwd, prefix, resolved = localci.prepare_pytest(
         tmp_path, pytest_paths=None, skip_pytest=False, self_tests=True,
-        aoi_ref="", token="", runner=runner, opener=None, emit=lambda _line: None,
+        aoi_ref="", runner=runner, emit=lambda _line: None,
     )
     assert resolved is None
     assert cwd == tmp_path
@@ -1003,7 +1015,7 @@ def test_full_suite_checks_out_the_resolved_sha(tmp_path, monkeypatch):
     monkeypatch.setattr(localci, "collect_aoi_tests", collect)
     checks, limits, cwd, prefix, got = localci.prepare_pytest(
         tmp_path, pytest_paths=None, skip_pytest=False, self_tests=False,
-        aoi_ref="topic", token="", runner=lambda *args, **kwargs: Proc(), opener=None, emit=lambda _line: None,
+        aoi_ref="topic", runner=lambda *args, **kwargs: Proc(), emit=lambda _line: None,
     )
     assert got.sha == sha
     assert cwd == tmp_path / ".localci" / "aoi"
@@ -1122,27 +1134,6 @@ def test_round_seed_is_applied_per_node(tmp_path):
     assert (tmp_path / "b.txt").read_text(encoding="utf-8") == expected("test_nodes.py::test_b")
     assert (tmp_path / "a.txt").read_text(encoding="utf-8") != (tmp_path / "b.txt").read_text(encoding="utf-8")
 
-
-
-def test_web_ui_source_uses_canonical_name_and_preserves_identity():
-    source = next(s for s in localci.SOURCES if s.key == "web_ui")
-    assert source.env == "WEB_UI_SHA"
-    assert source.repo == "myon-bioinformatics/PySaiyanWeBoo"
-    assert source.repository_id == 1382466695
-    api = f"https://api.github.com/repos/{source.repo}"
-    data = {"id": 1382466695, "full_name": source.repo, "visibility": "public", "private": False}
-    calls = []
-    def runner(argv, **kwargs):
-        calls.append(argv)
-        return Proc(stdout=listing(argv[-1], SHA_C))
-    result = localci.resolve_source(source, opener=Opener({api: data}), runner=runner)
-    assert result.sha == SHA_C and result.repository_id == 1382466695
-    assert any(source.repo in arg for arg in calls[0])
-    for change in ({"id": 1}, {"full_name": "myon-bioinformatics/web-ui"},
-                   {"private": True}, {"visibility": "private"}):
-        with pytest.raises(localci.LocalCIError):
-            localci.resolve_source(source, opener=Opener({api: {**data, **change}}),
-                                   runner=lambda *a, **k: pytest.fail("must reject before git"))
 
 
 def test_lint_runs_only_actionlint_and_pin_checks(tmp_path, monkeypatch):

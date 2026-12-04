@@ -106,6 +106,55 @@ def test_check_fails_when_the_inventory_is_stale(tmp_path):
     json.loads(target.read_text(encoding="utf-8"))
 
 
+
+def test_source_refactor_invalidates_inventory_until_regenerated(tmp_path):
+    """Replay a stale inventory caused by real source moves, deletes and additions."""
+    _project(tmp_path)
+    target = tmp_path / "inventory.json"
+
+    def survey(*args):
+        return run_cli(SURVEY, "survey", "--root", str(tmp_path), *args,
+                       python_options=("-S",), timeout=30)
+
+    def refresh(expected_files):
+        generated = survey("--json", str(target))
+        assert generated.returncode == 0, generated.stderr
+        checked = survey("--check", str(target))
+        assert checked.returncode == 0, checked.stderr
+        data = json.loads(target.read_text(encoding="utf-8"))
+        assert {row["file"] for row in data["sites"] if row["package"] == "polars"} == expected_files
+        assert data["packages"]["polars"]["files"] == len(expected_files)
+
+    def reject_and_refresh(expected_files):
+        stale = target.read_bytes()
+        checked = survey("--check", str(target))
+        assert checked.returncode == 1, checked.stderr
+        assert "is stale" in checked.stderr
+        assert target.read_bytes() == stale, "--check must not repair or overwrite evidence"
+        refresh(expected_files)
+        assert target.read_bytes() != stale
+
+    original = tmp_path / "child/use_pl.py"
+    source = original.read_bytes()
+    refresh({"app.py", "child/use_pl.py"})
+    baseline = target.read_bytes()
+
+    # Same dependency and source bytes, different file name.
+    moved = original.with_name("relocated.py")
+    original.rename(moved)
+    reject_and_refresh({"app.py", "child/relocated.py"})
+    assert moved.read_bytes() == source
+
+    # Refactoring away the old implementation changes the observed inventory.
+    moved.unlink()
+    reject_and_refresh({"app.py"})
+
+    # Reintroduce the same source: the original inventory must be reproducible.
+    original.write_bytes(source)
+    reject_and_refresh({"app.py", "child/use_pl.py"})
+    assert target.read_bytes() == baseline
+
+
 def test_pep701_fstring_quotes_parse_and_keep_import_counts(tmp_path):
     sys.path.insert(0, str(ROOT / "scripts"))
     import stdlib_min as survey

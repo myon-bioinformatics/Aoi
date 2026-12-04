@@ -301,6 +301,24 @@ jobs:
           PY
       - name: Compile (syntax errors must never reach main)
         run: python -m compileall -q aoi_paths.py blueprobe queryu sakanalytics pythdragoras nagoyaction dragowing
+      # Temporary #332 migration evidence extraction; never overwrite checked-in evidence in CI.
+      - name: Generate current-tree migration evidence
+        if: github.event_name == 'pull_request' && github.head_ref == 'sync/canonical-pythlib-332'
+        run: |
+          mkdir -p "$RUNNER_TEMP/aoi-332-generated"
+          uv run --locked --python 3.15 python scripts/stdlib_min.py survey --json "$RUNNER_TEMP/aoi-332-generated/third-party-survey.json"
+          uv run --locked --python 3.15 python scripts/shrink_polars.py generate --out "$RUNNER_TEMP/aoi-332-generated/polars_min.py"
+          uv run --locked --python 3.15 python pkgmin/survey.py > "$RUNNER_TEMP/aoi-332-generated/pkgmin-survey.json"
+          uv run --locked --python 3.15 python pkgmin/trace_used.py collect > "$RUNNER_TEMP/aoi-332-generated/pkgmin-traces.json"
+          uv run --locked --python 3.15 python scripts/stdlib_min.py trace-surface collect --out "$RUNNER_TEMP/aoi-332-generated/trace-surfaces.json"
+      - name: Preserve generated migration evidence
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.head_ref == 'sync/canonical-pythlib-332' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aoi-332-generated-${{ github.sha }}
+          path: ${{ runner.temp }}/aoi-332-generated
+          if-no-files-found: error
+          retention-days: 7
       # 🖼️ DRAgoWing の SVG は親の plotly_min が描く（Chrome なし）。ブラウザは入れない
       - name: Test with JUnit
         env:
@@ -313,9 +331,8 @@ jobs:
           import os
           from pathlib import Path
           import subprocess
+          import sys
           import tomllib
-
-          import pytest
 
           config = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
           testpaths = config["tool"]["pytest"]["ini_options"]["testpaths"]
@@ -346,8 +363,10 @@ jobs:
                   if not all(Path(path).exists() for path in selected):
                       selected = []
           print(f"pytest targets: {selected or 'full suite'}", flush=True)
-          raise SystemExit(pytest.main(["-c", "pyproject.toml", "-q",
-                                        "--junitxml=build/test-results/pytest-3.15.xml", *selected]))
+          # A real module entry point is safe for multiprocessing spawn; stdin is not.
+          raise SystemExit(subprocess.run([sys.executable, "-m", "pytest", "-c", "pyproject.toml", "-q",
+                                            "--junitxml=build/test-results/pytest-3.15.xml", *selected],
+                                           check=False).returncode)
           PY
       - name: Preserve raw JUnit
         if: always()

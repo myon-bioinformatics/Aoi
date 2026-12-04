@@ -73,7 +73,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
 
     def test_actual_nagoyaction_ssis_pythdragoras_dragowing_onto(self):
         status, records = self.run_steps()
-        self.assertEqual(status, 0)
+        self.assertEqual(status, 0, records)
         self.assertEqual([r["step"] for r in records], ["relax", "evidence"])
         self.assertEqual([r["returncode"] for r in records], [0, 0])
         self.assertTrue(all("skipped" not in r for r in records))
@@ -107,7 +107,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
             structure=angular_pdb, parameters=angular_ff,
             max_steps="80", step_size="0.002", frame_stride="5",
         )
-        self.assertEqual(status, 0)
+        self.assertEqual(status, 0, records)
         self.assertEqual([r["step"] for r in records], ["relax", "evidence"])
         self.assertEqual([r["returncode"] for r in records], [0, 0])
         report = json.loads((self.outdir / "relax.json").read_text(encoding="utf-8"))
@@ -207,8 +207,8 @@ class C004RealVacuumPipeline(unittest.TestCase):
                 self.assertFalse((self.outdir / "evidence.json").exists())
 
     def test_tampered_receipts_are_rejected_by_real_ontautology(self):
-        status, _ = self.run_steps(only=["relax"])
-        self.assertEqual(status, 0)
+        status, records = self.run_steps(only=["relax"])
+        self.assertEqual(status, 0, records)
         valid = json.loads((self.outdir / "relax.json").read_text(encoding="utf-8"))
         cases = {}
         case = copy.deepcopy(valid)

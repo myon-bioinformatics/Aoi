@@ -149,12 +149,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Aoi
-          ref: ${{ needs.resolve-vendor.outputs.sha }}
+          # Temporary #332 candidate supplies the regenerated shared tool; restore resolved main after sync.
+          ref: 74a2b5d49f93072f67610966fcd21a0bdb067955
           path: .test-deps/aoi
           persist-credentials: false
       - name: Compare vendored tools to the resolved Aoi tree
         env:
-          EXPECTED_SHA: ${{ needs.resolve-vendor.outputs.sha }}
+          EXPECTED_SHA: 74a2b5d49f93072f67610966fcd21a0bdb067955
           EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
           AOI_REPOSITORY_ID: "1402862784"

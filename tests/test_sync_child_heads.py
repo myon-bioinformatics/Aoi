@@ -109,6 +109,25 @@ def test_incomplete_or_forged_evidence_blocks(repositories):
             sync.verify(parent, sync.registry(parent), forged)
 
 
+def test_preview_is_scoped_to_synchronization_changes(repositories, monkeypatch):
+    parent, _, _ = repositories
+    assert not sync.preview_requested(parent)
+    (parent / "scripts").mkdir()
+    commit(parent, "scripts/sync_child_heads.py", "# sync change")
+    assert sync.preview_requested(parent)
+    observed = []
+    monkeypatch.setattr(sync, "prepare", lambda root, heads, report: observed.append("prepare"))
+    monkeypatch.setattr(sync, "verify", lambda root, heads, report: observed.append("verify"))
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    sync.prepare_preview(parent, sync.registry(parent), {})
+    assert observed == ["prepare", "verify"]
+    commit(parent, "root.txt", "unrelated change")
+    report = {}
+    sync.prepare_preview(parent, sync.registry(parent), report)
+    assert report == {"status": "not_requested"}
+    assert observed == ["prepare", "verify"]
+
+
 def test_schedule_uses_one_existing_follow_main_and_handoff():
     workflow = (ROOT / ".github/workflows/shared-tools-lock.yml").read_text()
     assert workflow.count("reusable-follow-main.yml@main") == 1
@@ -118,3 +137,7 @@ def test_schedule_uses_one_existing_follow_main_and_handoff():
     assert "needs: [follow-main]" in workflow
     assert "producer-failed:" in workflow
     assert "workflow_dispatch:" not in workflow
+    assert 'cron: "17 4 * * *"' in workflow
+    assert 'cron: "17 0-3,5-23 * * *"' in workflow
+    assert "scripts/sync_child_heads.py --preview" in workflow
+    assert "subtree-preview-${{ github.run_attempt }}" in workflow

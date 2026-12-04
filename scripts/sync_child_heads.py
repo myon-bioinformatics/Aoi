@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -17,6 +18,35 @@ from repo_checks import _repository_id
 
 
 SCHEMA = "aoi-subtree-sync/1"
+PREVIEW_PATHS = (
+    ".github/workflows/shared-tools-lock.yml", "child-heads.json",
+    "scripts/sync_child_heads.py", "scripts/check_child_heads.py",
+    "scripts/repo_checks.py", "tests/test_sync_child_heads.py",
+)
+
+
+def preview_requested(root: Path) -> bool:
+    """Inspect the PR merge's exact first-parent diff without fetching child trees."""
+    return bool(_git("diff", "--name-only", "-z", "HEAD^1", "HEAD", "--",
+                     *PREVIEW_PATHS, cwd=root))
+
+
+def prepare_preview(root: Path, heads: dict, report: dict) -> None:
+    """The existing read-only audit can exercise the real local sync on a PR."""
+    if not preview_requested(root):
+        report["status"] = "not_requested"
+        return
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write("attempted=true\n")
+    source = _git("rev-parse", "HEAD", cwd=root).strip()
+    if _git("rev-parse", "--is-shallow-repository", cwd=root).strip() == "true":
+        _git("fetch", "-q", "--unshallow", "--no-tags", "--no-recurse-submodules",
+             "origin", source, cwd=root, timeout=600)
+    if _git("rev-parse", "HEAD", cwd=root).strip() != source:
+        raise ValueError("preview checkout identity changed")
+    prepare(root, heads, report)
+    verify(root, heads, report)
 
 
 def registry(root: Path) -> dict:
@@ -130,7 +160,9 @@ def verify(root: Path, heads: dict, report: dict) -> None:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--verify", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify", type=Path)
+    mode.add_argument("--preview", action="store_true")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     report = {"schema": SCHEMA, "status": "failed", "children": []}
@@ -138,6 +170,8 @@ def main(argv=None) -> int:
         heads = registry(root)
         if args.verify:
             verify(root, heads, json.loads(args.verify.read_text(encoding="utf-8")))
+        elif args.preview:
+            prepare_preview(root, heads, report)
         else:
             prepare(root, heads, report)
             verify(root, heads, report)

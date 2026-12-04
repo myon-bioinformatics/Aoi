@@ -8,7 +8,6 @@ import os
 import re
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,38 +32,17 @@ def _append_file(env_name: str, text: str) -> None:
             handle.write(text)
 
 
-def _github_repo_metadata(repo: str, user_agent: str) -> dict:
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "User-Agent": user_agent,
-    }
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(f"https://api.github.com/repos/{repo}", headers=headers)
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.load(response)
-
-
-def _resolve_git_sha(repo: str, ref: str) -> tuple[str, str]:
-    if not re.fullmatch(r"[0-9a-fA-F]{40}|refs/[A-Za-z0-9._/-]+|[A-Za-z0-9._/-]+", ref):
-        raise SystemExit(f"invalid ref for {repo}")
-    if re.fullmatch(r"[0-9a-fA-F]{40}", ref):
-        return ref.lower(), "commit"
-    full_ref = ref if ref.startswith("refs/") else f"refs/heads/{ref}"
-    sha = cli_args.ls_remote(repo, full_ref)
-    if sha is None or not re.fullmatch(r"[0-9a-f]{40}", sha):
-        raise SystemExit(f"could not resolve {repo} SHA from {full_ref}")
-    return sha, full_ref
+def _verified_ref(repo: str, ref: str, repo_id: int) -> dict:
+    identity = load_vendored("dragowing_gh_identity", "vendor/gh_identity/gh_identity.py")
+    try:
+        return identity.verified_repo_ref(repo, ref, expected_id=repo_id, expected_branch="main")
+    except (identity.Error, ValueError) as exc:
+        raise SystemExit(f"repository/ref verification failed: {exc}") from exc
 
 
 def cmd_resolve_aoi(*, ref: str, repo_id: int) -> int:
-    sha, shown_ref = _resolve_git_sha(AOI_REPO, ref)
-    data = _github_repo_metadata(AOI_REPO, "dragowing-ci")
-    got = data.get("id")
-    name = data.get("full_name")
-    if got != repo_id or name != AOI_REPO:
-        raise SystemExit(f"Aoi repository identity mismatch: id={got} name={name}")
+    resolved = _verified_ref(AOI_REPO, ref, repo_id)
+    sha, shown_ref = resolved["sha"], resolved["ref"]
     _append_file("GITHUB_OUTPUT", f"sha={sha}\n")
     _append_file(
         "GITHUB_STEP_SUMMARY",
@@ -91,12 +69,7 @@ def cmd_verify_aoi(*, aoi_dir: Path, expected_sha: str, summary_heading: str) ->
 
 
 def cmd_resolve_parent(*, repo_id: int) -> int:
-    sha, _ = _resolve_git_sha(PARENT_REPO, "refs/heads/main")
-    data = _github_repo_metadata(PARENT_REPO, "dragowing-ci")
-    got = data.get("id")
-    name = data.get("full_name")
-    if got != repo_id or name != PARENT_REPO:
-        raise SystemExit(f"parent repository identity mismatch: id={got} name={name}")
+    sha = _verified_ref(PARENT_REPO, "refs/heads/main", repo_id)["sha"]
     _append_file("GITHUB_OUTPUT", f"sha={sha}\n")
     _append_file(
         "GITHUB_STEP_SUMMARY",

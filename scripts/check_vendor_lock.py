@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """vendor.lock.json の sha256 を、vendor/ の写しと照合する。
 
-schema は vendor-lock/1。古いエントリは path、sha256、source（myon-bioinformatics/Aoi）。
-driver のエントリは repository、ref、commit、source、destination、blob_sha、sha256。
+schema は vendor-lock/1。各行は repository、ref、commit、source、destination、blob_sha、sha256。
 source は Aoi の中の相対パスで、写しは vendor/aoi/<source> に置く。
 --aoi を渡したときは、その checkout の同じ path のバイトとも比べる。
 親（myon-bioinformatics/myon-bioinformatics）の行は vendor/<source> に置き、バイトだけを照合する（Aoi とは比べない）。
@@ -19,7 +18,6 @@ SOURCE = "myon-bioinformatics/Aoi"
 VENDOR_DIR = Path("vendor") / "aoi"
 HEX64 = re.compile(r"[0-9a-f]{64}")
 HEX40 = re.compile(r"[0-9a-f]{40}")
-ENTRY_KEYS = {"path", "sha256", "source"}
 DRIVER_KEYS = {"repository", "ref", "commit", "source", "destination", "blob_sha", "sha256"}
 
 
@@ -40,26 +38,6 @@ def git_blob_sha(data: bytes) -> str:
     return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
 
 
-def _compare_bytes(root: Path, rel: Path, path: str, sha: str, aoi_root: Path | None) -> list[str]:
-    found: list[str] = []
-    vendored = root / VENDOR_DIR / rel
-    if not vendored.is_file():
-        return [f"{path}: vendor/aoi にファイルがない"]
-    got = hashlib.sha256(vendored.read_bytes()).hexdigest()
-    if got != sha:
-        found.append(f"{path}: sha256 が違う {got} != {sha}")
-    if aoi_root is None:
-        return found
-    upstream = aoi_root / rel
-    if not upstream.is_file():
-        found.append(f"{path}: Aoi にファイルがない")
-        return found
-    upstream_sha = hashlib.sha256(upstream.read_bytes()).hexdigest()
-    if upstream_sha != sha:
-        found.append(f"{path}: Aoi の sha256 が違う {upstream_sha} != {sha}")
-    return found
-
-
 def problems(root: Path, aoi_root: Path | None = None, lock: dict | None = None) -> list[str]:
     """lock と写し（と、渡した Aoi）の不一致。空なら一致。"""
     found: list[str] = []
@@ -73,36 +51,17 @@ def problems(root: Path, aoi_root: Path | None = None, lock: dict | None = None)
     files = lock["files"]
     if not isinstance(files, list) or not files:
         return [f"{LOCK_NAME} の files が空"]
-    paths: list[str] = []
+    paths: list[tuple[str, str]] = []
     for index, entry in enumerate(files):
         where = f"files[{index}]"
-        if not isinstance(entry, dict) or set(entry) not in (ENTRY_KEYS, DRIVER_KEYS):
-            found.append(
-                f"{where} のキーは path, sha256, source"
-                " か repository, ref, commit, source, destination, blob_sha, sha256"
-            )
-            continue
-        if set(entry) == ENTRY_KEYS:
-            rel = _rel_path(entry["path"])
-            if rel is None:
-                found.append(f"{where} の path が相対パスでない")
-                continue
-            path = rel.as_posix()
-            paths.append(path)
-            if entry["source"] != SOURCE:
-                found.append(f"{path}: source は {SOURCE}")
-            sha = entry["sha256"]
-            if not isinstance(sha, str) or not HEX64.fullmatch(sha):
-                found.append(f"{path}: sha256 は 64 桁の hex")
-                continue
-            found.extend(_compare_bytes(root, rel, path, sha, aoi_root))
+        if not isinstance(entry, dict) or set(entry) != DRIVER_KEYS:
+            found.append(f"{where}: vendor-lock/1 の正規キーが必要")
             continue
         rel = _rel_path(entry["source"])
         if rel is None:
             found.append(f"{where} の source が相対パスでない")
             continue
         path = rel.as_posix()
-        paths.append(path)
         repository = entry["repository"]
         from_aoi = repository == SOURCE
         if repository == "myon-bioinformatics/myon-bioinformatics":  # 親の行は vendor/ の直下
@@ -116,6 +75,7 @@ def problems(root: Path, aoi_root: Path | None = None, lock: dict | None = None)
             place = VENDOR_DIR
         destination = entry["destination"]
         expected = (place / rel).as_posix()
+        paths.append((path, expected))
         if destination != expected:
             found.append(f"{path}: destination は {expected}")
         ref = entry["ref"]
@@ -156,8 +116,9 @@ def problems(root: Path, aoi_root: Path | None = None, lock: dict | None = None)
             found.append(f"{path}: Aoi の sha256 が違う {upstream_sha} != {sha}")
     if paths != sorted(paths):
         found.append("files は path の昇順")
-    if len(paths) != len(set(paths)):
-        found.append("path が重複している")
+    destinations = [destination for _, destination in paths]
+    if len(destinations) != len(set(destinations)):
+        found.append("destination が重複している")
     return found
 
 

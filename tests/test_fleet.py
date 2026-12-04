@@ -34,6 +34,8 @@ SOURCES["vendor/tools/stdlib_min/plotly_min.py"] = (fleet.PARENT, "tools/stdlib_
 SOURCES["vendor/markdown/markdown.py"] = ("myon-bioinformatics/markdown", "markdown.py")
 SOURCES["vendor/cli_args/cli_args.py"] = ("myon-bioinformatics/cli_args", "cli_args.py")
 SOURCES["vendor/cli_args/LICENSE"] = ("myon-bioinformatics/cli_args", "LICENSE")
+SOURCES["vendor/gh_identity/gh_identity.py"] = ("myon-bioinformatics/gh_identity", "gh_identity.py")
+SOURCES["vendor/gh_identity/LICENSE"] = ("myon-bioinformatics/gh_identity", "LICENSE")
 # 🌡️ the heatmap page (scripts/build_heatmap_page.py) builds its sheet, controls and browser modules from it under python -S
 SETUP_NODE = "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0"
 SETUP_UV = "astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1"
@@ -209,7 +211,7 @@ def test_stdlib_substitution_reuses_primary_ci_without_duplicate_aoi_resolution(
     assert "if: always()" in job[job.index("Preserve JUnit report"):]
 
 
-def test_ci_command_and_ref_resolution_use_canonical_cli_args(monkeypatch):
+def test_ci_command_uses_canonical_cli_args():
     import runpy
     import subprocess
 
@@ -223,25 +225,43 @@ def test_ci_command_and_ref_resolution_use_canonical_cli_args(monkeypatch):
     with pytest.raises(subprocess.CalledProcessError) as failure:
         shared.run_command(shared.Command([sys.executable, "-c", "raise SystemExit(7)"]), check=True)
     assert failure.value.returncode == 7
+
+
+def test_ci_identity_uses_canonical_provider(monkeypatch, tmp_path):
+    import runpy
+
+    module = runpy.run_path(str(ROOT / "scripts/ci_checks.py"))
+    identity = load_vendored("dragowing_gh_identity", "vendor/gh_identity/gh_identity.py")
+    assert "_github_repo_metadata" not in module and "_resolve_git_sha" not in module
+    output = tmp_path / "outputs"
+    summary = tmp_path / "summary"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     calls = []
-    def resolve(repo, ref):
-        calls.append((repo, ref))
-        return "a" * 40 if ref == "refs/heads/main" else None
-    monkeypatch.setattr(shared, "ls_remote", resolve)
-    resolve_sha = module["_resolve_git_sha"]
-    assert resolve_sha("owner/repo", "main") == ("a" * 40, "refs/heads/main")
-    assert resolve_sha("owner/repo", "B" * 40) == ("b" * 40, "commit")
-    with pytest.raises(SystemExit):
-        resolve_sha("owner/repo", "missing")
-    with pytest.raises(SystemExit):
-        resolve_sha("owner/repo", "bad ref")
-    assert calls == [("owner/repo", "refs/heads/main"), ("owner/repo", "refs/heads/missing")]
+    def resolve(repo, ref, **kwargs):
+        calls.append((repo, ref, kwargs))
+        return {"sha": "a" * 40, "ref": "refs/heads/main"}
+    monkeypatch.setattr(identity, "verified_repo_ref", resolve)
+    assert module["cmd_resolve_aoi"](ref="main", repo_id=1402862784) == 0
+    assert module["cmd_resolve_parent"](repo_id=638801160) == 0
+    assert calls == [
+        ("myon-bioinformatics/Aoi", "main", {"expected_id": 1402862784, "expected_branch": "main"}),
+        ("myon-bioinformatics/myon-bioinformatics", "refs/heads/main", {"expected_id": 638801160, "expected_branch": "main"}),
+    ]
+    assert output.read_text() == ("sha=" + "a" * 40 + "\n") * 2
+    assert "repository_id: 1402862784" in summary.read_text()
+    def reject(*args, **kwargs):
+        raise identity.Error("identity_mismatch")
+    monkeypatch.setattr(identity, "verified_repo_ref", reject)
+    with pytest.raises(SystemExit, match="identity_mismatch"):
+        module["cmd_resolve_aoi"](ref="main", repo_id=1402862784)
+    assert output.read_text() == ("sha=" + "a" * 40 + "\n") * 2
 
 
 def test_resolve_vendor_sparse_checkout_includes_canonical_runner():
     job = fleet.workflow_job(WORKFLOWS, "resolve-vendor")
     for path in ("/scripts/ci_checks.py", "/draglib/__init__.py",
-                 "/vendor/cli_args/cli_args.py"):
+                 "/vendor/cli_args/cli_args.py", "/vendor/gh_identity/gh_identity.py"):
         assert path in job
     assert "sparse-checkout-cone-mode: false" in job
     assert "python3 scripts/ci_checks.py resolve-aoi" in job

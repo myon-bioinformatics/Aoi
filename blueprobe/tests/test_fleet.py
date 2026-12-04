@@ -82,9 +82,32 @@ def test_actions_use_reviewed_full_shas_and_version_comments():
     assert fleet.check_actions(ROOT, ACTION_PINS)  # 全 uses: が 40 桁 SHA + 版コメント、かつレビュー済みの pin
 
 
+def _managed_retired_benchmarks(root):
+    cli = load_cli_args()
+    result = cli.run_command(
+        cli.Command(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "."]),
+        cwd=root, check=True,
+    )
+    return [name for name in result.stdout.split("\0") if Path(name).name == "benchmark_accessible_walk.py"]
+
+
+def test_retired_benchmark_scan_excludes_dependency_checkouts_but_detects_moved_sources(tmp_path):
+    cli = load_cli_args()
+    cli.run_command(cli.Command(["git", "init", "-q"]), cwd=tmp_path, check=True)
+    (tmp_path / ".gitignore").write_text(".test-deps/\n", encoding="utf-8")
+    external = tmp_path / ".test-deps/aoi/blueprobe/scripts/benchmark_accessible_walk.py"
+    external.parent.mkdir(parents=True)
+    external.touch()
+    assert _managed_retired_benchmarks(tmp_path) == []
+    moved = tmp_path / "tools/benchmark_accessible_walk.py"
+    moved.parent.mkdir()
+    moved.touch()
+    assert _managed_retired_benchmarks(tmp_path) == ["tools/benchmark_accessible_walk.py"]
+
+
 # Historical benchmark evidence is data, not an executable alternative walker.
 def test_accessible_walk_evidence_is_retained_without_old_benchmark():
-    assert not list(ROOT.rglob("benchmark_accessible_walk.py"))
+    assert not _managed_retired_benchmarks(ROOT)
     report = json.loads((ROOT / "docs/accessible-walk-measurement.json").read_text(encoding="utf-8"))
     rows = report["records"]
     assert [row["depth"] for row in rows] == [16, 512]

@@ -80,7 +80,7 @@ def test_no_vendor_dispatch_job_remains():
     assert "QUERYU_ROOT: ${{ github.workspace }}/.test-deps/queryu" in job
     assert "AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi" in job
     collector = fleet.workflow_job(ROOT, "failure-identity")
-    assert "needs: [resolve-vendor, test, actionlint, python-result-parity]" in collector
+    assert "needs: [resolve-vendor, test, actionlint, python-result-parity, follow-main]" in collector
     assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
 
 

@@ -1,5 +1,5 @@
 """🌐 Fleet contracts through the parent's shared checks (vendor/fleet_check.py):
-🔒 vendor lock · 📌 parent pins · ⏱️ benchmark guards (-S / -O) · 🧾 CI jobs (vendor-lock, vendor-dispatch, no browser).
+🔒 vendor lock · 📌 parent pins · ⏱️ current overlap benchmark and preserved selection evidence · 🧾 CI jobs.
 
 検査の本体は親の fleet_check.py。ここに残すのは DRAgoWing の期待値（pin・ケース・文言）だけ。
 Aoi は子を subtree で持ち、全部の子のテストを1回の pytest で動かす。最上位の `vendor` パッケージは子どうしで
@@ -76,16 +76,21 @@ sys.argv = [sys.argv[1], '--results', {tmp!r}, '--repeats', '1']
 """
 
 
-class OptimizedBenchmarkTests(unittest.TestCase):
-    """旧 test_benchmark_optimization_guard.py（scripts/benchmark_record_selection.py）。"""
+def test_historical_record_selection_receipt_is_frozen_without_legacy_runner():
+    """Historical peak/timing samples stay observable; only current behavior is tested."""
+    import json
 
-    def test_mismatch_stops_without_success_json(self):
-        patch = ("g['subprocess'].check_output = lambda *a, **kw: b'def select_items(*a, **kw): return [1]'\n"
-                 "g['records'].select_items = lambda *a, **kw: []\n")
-        result = fleet.run_main(ROOT, "scripts/benchmark_record_selection.py", patch, optimized=True)
-        self.assertNotEqual(result.returncode, 0, result.stdout)
-        self.assertIn('selection mismatch', result.stderr)
-        self.assertEqual(result.stdout, '')
+    assert not (ROOT / "scripts/benchmark_record_selection.py").exists()
+    data = json.loads((ROOT / "docs/record-selection-measurement.json").read_text(encoding="utf-8"))
+    assert data["baseline_sha"] == "7aade656bd427254ad4e567c04739cce1c9a3bc8"
+    assert data["rows"] == 10000
+    assert [item["ids"] for item in data["results"]] == [1, 2, 100]
+    for result in data["results"]:
+        for name in ("baseline", "indexed"):
+            assert len(result["samples_ns"][name]) == 7
+            assert all(type(value) is int and value >= 0 for value in result["samples_ns"][name])
+            assert result["median_ns"][name] > 0
+            assert result["one_run_peak_bytes"][name] >= 0
 
 
 class BenchmarkValidationTests(unittest.TestCase):

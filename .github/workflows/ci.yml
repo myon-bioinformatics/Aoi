@@ -133,7 +133,7 @@ jobs:
         with:
           node-version: "26"
       - name: Verify vendor lock
-        run: python scripts/ci_checks.py verify-vendor-dispatch --parent-dir .parent-driver --manifest vendor.lock.json --expected-parent-sha "${{ steps.parent.outputs.sha }}"
+        run: python .parent-driver/pilot/vendor_dispatch.py --manifest vendor.lock.json --verify-ci-lock "${{ steps.parent.outputs.sha }}"
 
   failure-identity:
     needs: [changes, test, vendor-dispatch, actionlint, python-result-parity, follow-main]

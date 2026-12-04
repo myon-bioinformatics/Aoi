@@ -90,7 +90,9 @@ def test_vendor_dispatch_verifies_lock_on_resolved_parent_main():
     assert "actions/setup-node@" in job
     assert 'node-version: "26"' in job
     assert "scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent --output-name sha" in job
-    assert "scripts/ci_checks.py verify-vendor-dispatch --parent-dir .parent-driver --manifest vendor.lock.json" in job
+    assert 'python .parent-driver/pilot/vendor_dispatch.py --manifest vendor.lock.json --verify-ci-lock "${{ steps.parent.outputs.sha }}"' in job
+    assert "--record" not in job
+    assert "verify-vendor-dispatch" not in job
 
 
 def test_ci_requires_node_for_node_entry_parity():

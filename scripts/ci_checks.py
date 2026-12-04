@@ -1,7 +1,7 @@
 """Declarative CI helper commands for PythDRagoras workflows.
 
 Owns repository-ID-verified ref resolution, Aoi pythdragoras/ tree overlay,
-vendor-dispatch verification, follow-main testing, survey grid SVG rendering
+follow-main testing, survey grid SVG rendering
 verification, and step-summary assembly.
 """
 from __future__ import annotations
@@ -73,45 +73,6 @@ def _cmd_overlay_aoi(args: argparse.Namespace) -> int:
         ROOT, (ROOT / args.aoi).resolve(), "pythdragoras", write=True,
     )
     return 0
-
-
-def _cmd_verify_vendor_dispatch(args: argparse.Namespace) -> int:
-    cli_args = load_cli_args()
-    parent_dir = (ROOT / args.parent_dir).resolve()
-    head_res = cli_args.run_command(
-        cli_args.Command(["git", "-C", str(parent_dir), "rev-parse", "HEAD"]),
-        cwd=ROOT,
-        env=_git_env(),
-        capture=True,
-    )
-    if head_res.returncode != 0 or (head_res.stdout or "").strip() != args.expected_parent_sha:
-        raise SystemExit("parent checkout does not match the resolved sha")
-
-    node_res = cli_args.run_command(
-        cli_args.Command(["node", "-p", "process.versions.node.split('.')[0]"]),
-        cwd=ROOT,
-        capture=True,
-    )
-    if node_res.returncode != 0:
-        raise SystemExit("node is unavailable")
-    node_major = int((node_res.stdout or "0").strip())
-    if node_major < 26:
-        raise SystemExit(f"node {node_major} is older than 26")
-
-    if sys.version_info < (3, 12):
-        raise SystemExit("uv lane requires Python 3.12 or newer")
-    if shutil.which("uv") is None:
-        raise SystemExit("uv is not on PATH")
-
-    res = cli_args.run_command(
-        cli_args.Command([
-            sys.executable, str(parent_dir / "pilot/vendor_dispatch.py"),
-            "--manifest", str((ROOT / args.manifest).resolve()),
-        ]),
-        cwd=ROOT,
-        capture=False,
-    )
-    return int(res.returncode if res.returncode is not None else 1)
 
 
 def _cmd_follow_main_check(args: argparse.Namespace) -> int:
@@ -202,12 +163,6 @@ def main(argv: list[str] | None = None) -> int:
     p_ov = sub.add_parser("overlay-aoi", help="Replace Aoi pythdragoras/ with HEAD tree and verify write-tree")
     p_ov.add_argument("--aoi", default=".test-deps/aoi")
     p_ov.set_defaults(func=_cmd_overlay_aoi)
-
-    p_vd = sub.add_parser("verify-vendor-dispatch", help="Verify parent SHA, Node/Python/uv floors, and vendor.lock.json")
-    p_vd.add_argument("--parent-dir", default=".parent-driver")
-    p_vd.add_argument("--manifest", default="vendor.lock.json")
-    p_vd.add_argument("--expected-parent-sha", required=True)
-    p_vd.set_defaults(func=_cmd_verify_vendor_dispatch)
 
     p_fm = sub.add_parser("follow-main-check", help="Clone Aoi shallow, overlay pythdragoras/, and run pytest")
     p_fm.add_argument("--aoi", default=".test-deps/aoi")

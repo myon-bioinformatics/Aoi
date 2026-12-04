@@ -23,7 +23,7 @@ PARENT_REPO_ID = 638801160
 QUERYU_PIN = "8363a539353b45e0134e44ccbf771d2f494624de"
 ONTO_PIN = "408f3905f0177f2cb408c559c9586bedb19af81f"
 ONTO_GRAPH_BLOB = "4e759d96dbad485c405f0d8f94bc63315f2d11d8"
-BTK_PIN = "5252ae7752f44f5d6f8dda42db290a6d269d4594"
+BTK_PIN = "e787027a0a8e5dc952ec99184b1ee0b1ed923653"
 
 
 def _run_checked(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
@@ -294,7 +294,7 @@ def cmd_check_graph_chrome(*, btk_dir: Path) -> int:
              f"--window-size={size}", "--virtual-time-budget=3000",
              f"--screenshot={evidence_dir / f'graph-{profile}.png'}", fixture_url],
         )
-    btk = str(btk_dir / "tools" / "btk.py")
+    btk = str(btk_dir / "btk.py")
     _run_checked([sys.executable, "-S", btk, "check-png",
           str(evidence_dir / "graph-desktop.png"), str(evidence_dir / "graph-mobile.png")])
     sha = os.environ.get("GITHUB_SHA", "")

@@ -73,7 +73,9 @@ jobs:
     with:
       node-version: "26"
       before: python -S scripts/sync_child_heads.py > "$RUNNER_TEMP/follow-main-before.json"
-      after: python -S scripts/repo_checks.py shared_tools_lock --refresh-vendored
+      after: |
+        python -S scripts/repo_checks.py shared_tools_lock --refresh-vendored
+        python -S scripts/stdlib_min.py survey --json docs/evidence/third-party-survey.json
       junit-report: true
       check: |
         python -S scripts/sync_child_heads.py --verify "$RUNNER_TEMP/follow-main-before.json"

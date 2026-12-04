@@ -87,6 +87,16 @@ def test_survey_counts_aliases_dynamic_imports_and_declared_names(tmp_path):
     assert "localmod" not in data["packages"]
 
 
+def test_third_party_trace_counts_outermost_chains(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    monkeypatch.setattr(survey, "ROOT", tmp_path)
+    _write(tmp_path / "app.py", "import httpx as h\nfrom selectolax.lexbor import LexborHTMLParser as P\nh.Client.send\nP()\nother.Client\nh[0].ignored\n")
+    found = survey.trace_third_party_survey()
+    assert found["attrs"] == {"httpx": {"Client.send": 1}, "selectolax": {"call P()": 1}}
+
+
 def test_check_fails_when_the_inventory_is_stale(tmp_path):
     _project(tmp_path)
     target = tmp_path / "inventory.json"

@@ -1548,18 +1548,7 @@ def trace_third_party_survey() -> dict:
                 if isinstance(func.value, ast.Name) and func.value.id == "importlib" and func.attr == "import_module":
                     if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
                         dynamic.append(f"{rel}:{node.lineno} import_module({node.args[0].value!r})")
-        for node in ast.walk(tree):
-            for child in ast.iter_child_nodes(node):
-                child._parent = node  # type: ignore[attr-defined]
-
-        def chain(node):
-            parts = []
-            while isinstance(node, ast.Attribute):
-                parts.append(node.attr)
-                node = node.value
-            if isinstance(node, ast.Name):
-                return [node.id, *reversed(parts)]
-            return None
+        _tag_parents(tree)
 
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in aliases:
@@ -1567,7 +1556,7 @@ def trace_third_party_survey() -> dict:
                 keys = [kw.arg or "**" for kw in node.keywords]
                 attrs[origin][f"call {node.func.id}({', '.join(keys)})"] += 1
             elif isinstance(node, ast.Attribute) and not isinstance(getattr(node, "_parent", None), ast.Attribute):
-                parts = chain(node)
+                parts = _attr_chain(node)
                 if parts and parts[0] in aliases and len(parts) > 1:
                     attrs[aliases[parts[0]]][".".join(parts[1:])] += 1
     return {"imports": {key: imports[key] for key in sorted(imports)},
@@ -1724,9 +1713,7 @@ CANNOT
 
 def _parse(path: Path) -> ast.Module:
     tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
-    for node in ast.walk(tree):
-        for child in ast.iter_child_nodes(node):
-            child._parent = node
+    _tag_parents(tree)
     return tree
 
 

@@ -236,3 +236,12 @@ def test_ci_command_and_ref_resolution_use_canonical_cli_args(monkeypatch):
     with pytest.raises(SystemExit):
         resolve_sha("owner/repo", "bad ref")
     assert calls == [("owner/repo", "refs/heads/main"), ("owner/repo", "refs/heads/missing")]
+
+
+def test_resolve_vendor_sparse_checkout_includes_canonical_runner():
+    job = fleet.workflow_job(WORKFLOWS, "resolve-vendor")
+    for path in ("/scripts/ci_checks.py", "/draglib/__init__.py",
+                 "/vendor/cli_args/cli_args.py"):
+        assert path in job
+    assert "sparse-checkout-cone-mode: false" in job
+    assert "python3 scripts/ci_checks.py resolve-aoi" in job

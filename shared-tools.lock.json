@@ -2,12 +2,6 @@
   "schema": "vendor-lock/1",
   "files": [
     {
-      "path": "scripts/child_checks.py",
-      "sha256": "dcd72048fe75625ee693af78626114e6ffe6cc44b100f5e7cb60b0784f3b80ce",
-      "source": "myon-bioinformatics/Aoi",
-      "consumers": []
-    },
-    {
       "path": "scripts/fetch_module.py",
       "sha256": "0fe92150a293cdb6e9e135d93b7c15cd62796f9296ad52e6e87b32d5bf779d26",
       "source": "myon-bioinformatics/Aoi",

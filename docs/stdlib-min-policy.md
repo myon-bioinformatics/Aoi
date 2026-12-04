@@ -19,7 +19,7 @@
 
 - **対象変更の PR と毎日の定期実行:** NumPy を数値の基準に使い、`numpy_min` の LAPACK / 純 stdlib の両レーンで同じテストを実行する。stdlib レーンの BLAS/LAPACK 不在確認、LAPACK レーンの固定ライブラリー、pytest の件数確認と LAPACK エラー検出を残す。棚卸しは毎日と対象 main push / 手動のみ。
 - **対象パスの main push / 手動実行:** 追加の c001 比較、linalg の基準比較、Polars/NumPy 両方がない環境の比較、他の代替実験を残す。c001 の native と min の overlap は JSON のバイト一致、linalg は既存許容値で判定し、比較ファイルを保持する。通常の PR と日次には追加しない。単一ファイル契約と通常の CI は変更しない。
-- **旧 v1 手順:** [旧スクリプトの固定原本](https://github.com/myon-bioinformatics/Aoi/blob/db1eba3f26a126703d3336784834edb7f962e817/scripts/legacy_numpy_min_parity.py) は既に通常検査対象ではない。アーカイブが同じ bytes を戻せることは検証済みだが、歴史的計算の再実行と v2 の受け入れは同じではない。現行ファイルの削除による節約は計上せず、今回は原本を保持する。
+- **旧 v1 手順:** [旧スクリプトの固定原本](https://github.com/myon-bioinformatics/Aoi/blob/db1eba3f26a126703d3336784834edb7f962e817/scripts/legacy_numpy_min_parity.py) は既に通常検査対象ではない。アーカイブが同じ bytes を戻せることは検証済みだが、歴史的計算の再実行と v2 の受け入れは同じではない。現行ツリーから旧スクリプトを撤去し、固定 Git 原本と CCCC の復元元だけを保持する。
 
 ## 一次証跡と比較の読み方
 

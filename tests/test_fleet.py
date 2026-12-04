@@ -1,11 +1,12 @@
-"""🌐 Fleet contracts through the parent's shared checks (vendor/fleet_check.py): vendor lock, parent pins, benchmark guard.
+"""🌐 Fleet contracts through the parent's shared checks (vendor/fleet_check.py): vendor lock, parent pins, and frozen measurement evidence.
 
-旧 test_blueprobe_parent_workflow_pins.py と旧 test_benchmark_optimization_guard.py をここに集めた。
+旧 test_blueprobe_parent_workflow_pins.py のピン検証をここに集約。
 共通の処理は親の fleet_check.py が持ち、ここには BlueProbe 固有の期待値（pin・メッセージ）だけを置く。
 """
 import sys
 import unittest
 import re
+import json
 from pathlib import Path
 
 
@@ -81,14 +82,20 @@ def test_actions_use_reviewed_full_shas_and_version_comments():
     assert fleet.check_actions(ROOT, ACTION_PINS)  # 全 uses: が 40 桁 SHA + 版コメント、かつレビュー済みの pin
 
 
-# ==== benchmark guard（旧 test_benchmark_optimization_guard.py）: mismatch checks stay active when Python removes assert statements
-
-def test_mismatch_exits_under_optimization_without_reporting_success():
-    result = fleet.run_main(ROOT, "scripts/benchmark_accessible_walk.py",
-                            "g['names']._walk = lambda root: iter(())", optimized=True, timeout=30)
-    assert result.returncode != 0, result.stdout
-    assert "traversal mismatch" in result.stderr
-    assert result.stdout == ""
+# Historical benchmark evidence is data, not an executable alternative walker.
+def test_accessible_walk_evidence_is_retained_without_old_benchmark():
+    assert not list(ROOT.rglob("benchmark_accessible_walk.py"))
+    report = json.loads((ROOT / "docs/accessible-walk-measurement.json").read_text(encoding="utf-8"))
+    rows = report["records"]
+    assert [row["depth"] for row in rows] == [16, 512]
+    for row in rows:
+        assert set(row["samples_ns"]) == {"recursive", "iterative"}
+        assert all(len(samples) == 7 and all(type(value) is int and value >= 0 for value in samples)
+                   for samples in row["samples_ns"].values())
+        assert all(type(row["one_run_peak_bytes"][mode]) is int and
+                   row["one_run_peak_bytes"][mode] > 0 for mode in ("recursive", "iterative"))
+    assert rows[0]["median_ns"]["recursive"] == 3836
+    assert rows[1]["median_ns"]["iterative"] == 117437
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /

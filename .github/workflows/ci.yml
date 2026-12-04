@@ -41,61 +41,16 @@ jobs:
       # Live lock check follows parent main. The parent's vendor-consumers-compat
       # workflow keeps 1eda992 as a past-pattern snapshot of the old tool and
       # registry together. This job is not that snapshot.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Resolve parent main
         id: parent
         env:
           PARENT_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.parent-ref || '' }}
           PARENT_REPOSITORY_ID: "638801160"
           GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          export GIT_TERMINAL_PROMPT=0
-          remote=https://github.com/myon-bioinformatics/myon-bioinformatics.git
-          ref="${PARENT_REF:-main}"
-          ref="${ref#refs/heads/}"
-          if [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then
-            sha="$ref"
-          elif [[ "$ref" =~ ^[A-Za-z0-9._/-]+$ ]]; then
-            sha=$(git ls-remote "$remote" "refs/heads/${ref}" | awk 'NR==1 { print $1 }')
-          else
-            echo "parent ref contains unsupported characters" >&2
-            exit 1
-          fi
-          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "could not resolve parent main" >&2
-            exit 1
-          fi
-          python3 - <<'PY'
-          import json
-          import os
-          import urllib.request
-
-          token = os.environ.get("GITHUB_TOKEN") or ""
-          headers = {
-              "Accept": "application/vnd.github+json",
-              "User-Agent": "aoi-parent-resolve",
-          }
-          if token:
-              headers["Authorization"] = "Bearer " + token
-          request = urllib.request.Request(
-              "https://api.github.com/repos/myon-bioinformatics/myon-bioinformatics",
-              headers=headers,
-          )
-          with urllib.request.urlopen(request, timeout=60) as response:
-              data = json.load(response)
-          expected = int(os.environ["PARENT_REPOSITORY_ID"])
-          got = data.get("id")
-          name = data.get("full_name")
-          if got != expected or name != "myon-bioinformatics/myon-bioinformatics":
-              raise SystemExit("parent repository identity mismatch: id=%s name=%s" % (got, name))
-          PY
-          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
-          {
-            echo '## Resolved parent'
-            echo "myon-bioinformatics/myon-bioinformatics ${sha}"
-            echo "repository_id ${PARENT_REPOSITORY_ID}"
-          } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        run: python3 -S scripts/ci_checks.py resolve-parent
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics
@@ -104,17 +59,12 @@ jobs:
           sparse-checkout: vendor_sync.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Check vendor lock with the resolved parent tool
+      - name: Verify resolved parent checkout
         env:
           PARENT_SHA: ${{ steps.parent.outputs.sha }}
-        run: |
-          set -euo pipefail
-          head=$(git -C .vendor-sync-tools rev-parse HEAD)
-          if [[ "$head" != "$PARENT_SHA" ]]; then
-            echo "parent tool checkout is not the resolved SHA" >&2
-            exit 1
-          fi
-          python -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json
+        run: python3 -S scripts/ci_checks.py verify-checkout --checkout .vendor-sync-tools --sha "$PARENT_SHA"
+      - name: Check vendor lock with the resolved parent tool
+        run: python3 -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json
 
   vendor-dispatch:
     name: Vendor dispatch
@@ -123,61 +73,16 @@ jobs:
     steps:
       # Verify mode follows parent main and does not record. Skips stay skips.
       # A recorded digest that does not match its recorded commit fails the job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Resolve parent main
         id: parent
         env:
           PARENT_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.parent-ref || '' }}
           PARENT_REPOSITORY_ID: "638801160"
           GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          export GIT_TERMINAL_PROMPT=0
-          remote=https://github.com/myon-bioinformatics/myon-bioinformatics.git
-          ref="${PARENT_REF:-main}"
-          ref="${ref#refs/heads/}"
-          if [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then
-            sha="$ref"
-          elif [[ "$ref" =~ ^[A-Za-z0-9._/-]+$ ]]; then
-            sha=$(git ls-remote "$remote" "refs/heads/${ref}" | awk 'NR==1 { print $1 }')
-          else
-            echo "parent ref contains unsupported characters" >&2
-            exit 1
-          fi
-          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "could not resolve parent main" >&2
-            exit 1
-          fi
-          python3 - <<'PY'
-          import json
-          import os
-          import urllib.request
-
-          token = os.environ.get("GITHUB_TOKEN") or ""
-          headers = {
-              "Accept": "application/vnd.github+json",
-              "User-Agent": "aoi-parent-resolve",
-          }
-          if token:
-              headers["Authorization"] = "Bearer " + token
-          request = urllib.request.Request(
-              "https://api.github.com/repos/myon-bioinformatics/myon-bioinformatics",
-              headers=headers,
-          )
-          with urllib.request.urlopen(request, timeout=60) as response:
-              data = json.load(response)
-          expected = int(os.environ["PARENT_REPOSITORY_ID"])
-          got = data.get("id")
-          name = data.get("full_name")
-          if got != expected or name != "myon-bioinformatics/myon-bioinformatics":
-              raise SystemExit("parent repository identity mismatch: id=%s name=%s" % (got, name))
-          PY
-          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
-          {
-            echo '## Resolved parent'
-            echo "myon-bioinformatics/myon-bioinformatics ${sha}"
-            echo "repository_id ${PARENT_REPOSITORY_ID}"
-          } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        run: python3 -S scripts/ci_checks.py resolve-parent
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics
@@ -195,30 +100,16 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
-      - name: Verify vendor lock with the parent dispatch driver
+      - name: Verify resolved parent checkout
         env:
           PARENT_SHA: ${{ steps.parent.outputs.sha }}
-        run: |
-          set -euo pipefail
-          head=$(git -C .vendor-dispatch-tools rev-parse HEAD)
-          if [[ "$head" != "$PARENT_SHA" ]]; then
-            echo "parent tool checkout is not the resolved SHA" >&2
-            exit 1
-          fi
-          python - <<'PY'
-          import shutil
-          import sys
-
-          if sys.version_info < (3, 11):
-              raise SystemExit("uv lane requires Python 3.11 or newer")
-          if sys.flags.no_site:
-              raise SystemExit("uv lane must keep site enabled so the driver can see uv")
-          if shutil.which("uv") is None:
-              raise SystemExit("uv is not on PATH")
-          print("python", ".".join(str(part) for part in sys.version_info[:3]))
-          PY
-          uv --version
-          python .vendor-dispatch-tools/pilot/vendor_dispatch.py --manifest vendor.lock.json
+        run: python -S scripts/ci_checks.py verify-checkout --checkout .vendor-dispatch-tools --sha "$PARENT_SHA"
+      - name: Verify uv lane
+        run: python scripts/ci_checks.py verify-uv
+      - name: Verify uv version
+        run: uv --version
+      - name: Verify vendor lock with the parent dispatch driver
+        run: python .vendor-dispatch-tools/pilot/vendor_dispatch.py --manifest vendor.lock.json
 
   test:
     name: pytest (Python 3.15)
@@ -239,8 +130,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
-      - name: Require supported Node in parity CI
-        run: node -e "if (+process.versions.node.split('.')[0] < 26) process.exit(1)"
+      - name: Report provisioned Node version
+        run: node --version
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
@@ -259,46 +150,24 @@ jobs:
         run: python -S research/compact-bitmask/compact_bitmask.py --benchmark
       # The ordinary suite uses native acceleration; the isolated stdlib lane
       # still proves operation without LAPACK/BLAS. No test or timeout is relaxed.
+      - name: Verify native runtime platform (Ubuntu 26.04 amd64)
+        run: python -S scripts/ci_checks.py native-platform
+      - name: Refresh native package lists
+        run: sudo apt-get update -q
+      - name: Observe native package policy
+        run: apt-cache policy liblapack3 libblas3 libgfortran5
+      - name: Simulate pinned native install without removals
+        run: sudo apt-get install --simulate --no-install-recommends --no-remove liblapack3=3.12.1-7ubuntu1 libblas3=3.12.1-7ubuntu1
       - name: Install pinned native runtime for the full suite (Ubuntu 26.04)
-        shell: bash
-        run: |
-          set -euo pipefail
-          . /etc/os-release
-          [[ "$ID" == ubuntu && "$VERSION_ID" == 26.04 && "$(dpkg --print-architecture)" == amd64 ]]
-          # Ubuntu resolute runtime packages, not development headers.
-          # https://packages.ubuntu.com/resolute/liblapack3
-          # https://packages.ubuntu.com/libblas3
-          sudo apt-get update -q
-          apt-cache policy liblapack3 libblas3 libgfortran5
-          sudo apt-get install --simulate --no-install-recommends --no-remove \
-            liblapack3=3.12.1-7ubuntu1 libblas3=3.12.1-7ubuntu1
-          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends --no-remove \
-            liblapack3=3.12.1-7ubuntu1 libblas3=3.12.1-7ubuntu1
-          dpkg-query -W liblapack3 libblas3 libgfortran5
-          for name in lapack blas; do
-            package="lib${name}3"
-            [[ "$(dpkg-query -W -f='${Version}' "$package")" == 3.12.1-7ubuntu1 ]]
-            mapfile -t paths < <(dpkg-query -L "$package" | grep "/lib${name}\.so\.3$")
-            [[ "${#paths[@]}" == 1 && -f "${paths[0]}" ]]
-            printf 'NUMPY_MIN_%s=%s\n' "${name^^}" "${paths[0]}" >> "$GITHUB_ENV"
-          done
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: sudo --preserve-env=DEBIAN_FRONTEND apt-get install -y -q --no-install-recommends --no-remove liblapack3=3.12.1-7ubuntu1 libblas3=3.12.1-7ubuntu1
+      - name: Observe installed native packages
+        run: dpkg-query -W liblapack3 libblas3 libgfortran5
+      - name: Verify native library versions and paths
+        run: python -S scripts/ci_checks.py native-paths
       - name: Verify and log the actual shipped mini backend before the full suite
-        run: |
-          python -S - <<'PY'
-          import hashlib, json, os, sys
-          from pathlib import Path
-          sys.path.insert(0, str(Path('queryu').resolve()))
-          from queryulib import suggest
-          module = suggest.np
-          source = Path(module.__file__).resolve()
-          assert source == Path('queryu/vendor/aoi/shrink/numpy_min.py').resolve()
-          assert module.BACKEND == 'lapack', module.BACKEND
-          assert module._lapack._name == os.environ['NUMPY_MIN_LAPACK']
-          assert module._blas._name == os.environ['NUMPY_MIN_BLAS']
-          print(json.dumps({'backend': module.BACKEND, 'source': str(source),
-                            'sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
-                            'lapack': module._lapack._name, 'blas': module._blas._name}))
-          PY
+        run: python -S scripts/ci_checks.py verify-backend
       - name: Compile (syntax errors must never reach main)
         run: python -m compileall -q aoi_paths.py blueprobe queryu sakanalytics pythdragoras nagoyaction dragowing
       # 🖼️ DRAgoWing の SVG は親の plotly_min が描く（Chrome なし）。ブラウザは入れない
@@ -306,49 +175,7 @@ jobs:
         env:
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
-        run: |
-          mkdir -p build/test-results
-          uv run --locked --python 3.15 python - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-          import subprocess
-          import tomllib
-
-          import pytest
-
-          config = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
-          testpaths = config["tool"]["pytest"]["ini_options"]["testpaths"]
-          targets = {path.split("/", 1)[0]: path for path in testpaths if "/" in path}
-          targets.update(aoi="tests", distributions="tests/test_distributions.py", unitcalc="tests/test_unitcalc.py")
-          selected = []
-          if os.environ.get("RUN_ALL") == "false":
-              try:
-                  suites = json.loads(os.environ["SELECTED_SUITES"])
-              except (KeyError, ValueError):
-                  suites = []
-              if isinstance(suites, list) and all(isinstance(suite, str) and suite in targets for suite in suites):
-                  selected = list(dict.fromkeys(targets[suite] for suite in suites))
-                  if "tests" in selected:
-                      selected = [path for path in selected if not path.startswith("tests/")]
-                      contracts = (
-                          "tests/test_ci_status_label.py",
-                          "tests/test_vendor_tools.py",
-                          "tests/test_workflows.py",
-                      )
-                      diff = subprocess.run(
-                          ["git", "diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"],
-                          capture_output=True,
-                      )
-                      changed = set(diff.stdout.rstrip(b"\0").split(b"\0"))
-                      if diff.returncode == 0 and changed <= {os.fsencode(path) for path in contracts}:
-                          selected = list(contracts)
-                  if not all(Path(path).exists() for path in selected):
-                      selected = []
-          print(f"pytest targets: {selected or 'full suite'}", flush=True)
-          raise SystemExit(pytest.main(["-c", "pyproject.toml", "-q",
-                                        "--junitxml=build/test-results/pytest-3.15.xml", *selected]))
-          PY
+        run: uv run --locked --python 3.15 python scripts/ci_checks.py pytest --junitxml=build/test-results/pytest-3.15.xml
       - name: Preserve raw JUnit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -359,9 +186,10 @@ jobs:
           retention-days: 14
       - name: NagoyAction is stdlib-only and the cycle pipeline is runnable
         if: needs.changes.outputs.run_all != 'false'
-        run: |
-          python -S aoi.py nagoyaction doctor cycles/c001-chunichi/pipeline.toml
-          python -S aoi.py nagoyaction run cycles/c001-chunichi/pipeline.toml --dry-run
+        run: python -S aoi.py nagoyaction doctor cycles/c001-chunichi/pipeline.toml
+      - name: Verify declared NagoyAction cycle execution plan
+        if: needs.changes.outputs.run_all != 'false'
+        run: python -S aoi.py nagoyaction run cycles/c001-chunichi/pipeline.toml --dry-run
       - name: Compare the NagoyAction pipeline plan with Python 3.15
         if: needs.changes.outputs.run_all != 'false'
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
@@ -369,40 +197,27 @@ jobs:
           candidate-versions: '3.11 3.12 3.13 3.14'
           case: >-
             {"script":"aoi.py","args":["nagoyaction","show","cycles/c001-chunichi/pipeline.toml","--json"]}
-      - name: Check out the shared Python comparison tool
-        if: needs.changes.outputs.run_all != 'false' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'unitcalc')
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compare PythDRagoras metrics with Python 3.15
+        if: needs.changes.outputs.run_all != 'false'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
         with:
-          repository: myon-bioinformatics/myon-bioinformatics
-          ref: 88260920e95c9f4a27f98c165a67969b0a67a810
-          path: .test-deps/python-parity
-          sparse-checkout: tools/compare_python_results.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Compare stdlib commands with Python 3.15
+          candidate-versions: '3.11 3.12 3.13 3.14'
+          case: >-
+            {"script":"aoi.py","args":["pythdragoras","metrics","8","3","2","7"]}
+      - name: Compare SakAnalytics describe with Python 3.15
+        if: needs.changes.outputs.run_all != 'false'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
+        with:
+          candidate-versions: '3.11 3.12 3.13 3.14'
+          case: >-
+            {"script":"aoi.py","args":["sakanalytics","describe","2","4","8","10"]}
+      - name: Compare unitcalc with Python 3.15
         if: needs.changes.outputs.run_all != 'false' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'unitcalc')
-        shell: bash
-        env:
-          RUN_ALL: ${{ needs.changes.outputs.run_all }}
-        run: |
-          set -euo pipefail
-          uv python install 3.11 3.12 3.13 3.14
-          reference=$(uv python find --system --managed-python 3.15)
-          candidates=()
-          for version in 3.11 3.12 3.13 3.14; do
-            path=$(uv python find --system --managed-python "$version")
-            candidates+=(--candidate "$path")
-          done
-          compare() {
-            "$reference" -B -S .test-deps/python-parity/tools/compare_python_results.py \
-              "$1" --reference "$reference" "${candidates[@]}"
-          }
-          if [[ "$RUN_ALL" != false ]]; then
-            compare '{"script":"aoi.py","args":["pythdragoras","metrics","8","3","2","7"]}'
-            compare '{"script":"aoi.py","args":["sakanalytics","describe","2","4","8","10"]}'
-          fi
-          compare '{"script":"research/unitcalc/unitcalc.py","args":["3 kW * 2 h -> kWh"]}'
-
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
+        with:
+          candidate-versions: '3.11 3.12 3.13 3.14'
+          case: >-
+            {"script":"research/unitcalc/unitcalc.py","args":["3 kW * 2 h -> kWh"]}
 
   vacuum-real-integration:
     name: C004 vacuum real integration (Python ${{ matrix.python }})
@@ -440,15 +255,14 @@ jobs:
           version: latest
           python-version: ${{ matrix.python }}
           activate-environment: true
+      - name: Observe C004 Python version
+        run: python -VV
       - name: Run real offline C004 with immutable external source checkouts
         env:
           AOI_C004_REAL_INTEGRATION: '1'
           AOI_C004_SSIS_ROOT: ${{ github.workspace }}/.integration/SciSeqInfSuites
           AOI_C004_ONTO_ROOT: ${{ github.workspace }}/.integration/OnTautoLogy
-        run: |
-          set -euo pipefail
-          python -VV
-          python -S -m unittest discover -s tests -p 'test_ssis_vacuum_real_integration.py' -v
+        run: python -S -m unittest discover -s tests -p 'test_ssis_vacuum_real_integration.py' -v
 
   lab-integration:
     name: Offline lab integration (Python 3.15)
@@ -482,43 +296,29 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
       - name: Verify past-pattern snapshot and all import origins
-        run: |
-          test "$(git -C .test-deps/lab rev-parse HEAD)" = "$LAB_SHA"
-          python - <<'PYCODE'
-          import os
-          from pathlib import Path
-          from mcp_toolcall_lab.adapters import css_inspect, html_snapshot
-          from mcp_toolcall_lab import source_access
-
-          root = Path(os.environ["AOI_LAB_SOURCE_ROOT"]).resolve()
-          for module in (html_snapshot, css_inspect):
-              expected = root / "mcp_toolcall_lab/adapters" / (module.__name__.rsplit(".", 1)[1] + ".py")
-              assert Path(module.__file__).resolve() == expected, module.__file__
-              print(module.__name__, module.__file__)
-          assert Path(source_access.__file__).resolve() == root / "mcp_toolcall_lab/source_access.py"
-          print(source_access.__name__, source_access.__file__)
-          PYCODE
+        run: python scripts/ci_checks.py verify-lab
       # Install once from the full lock, retaining the AnyIO pytest plugin.
       # These omissions belong only to this three-test offline lane.
-      - name: Prepare and verify the locked lab-only environment
-        run: |
-          time uv sync --locked --python 3.15 \
-            --no-install-package certifi --no-install-package h11 \
-            --no-install-package httpcore --no-install-package httpx \
-            --no-install-package numpy \
-            --no-install-package pysaiyanweboo \
-            --no-install-package polars --no-install-package polars-runtime-32
-          python scripts/repo_checks.py lab_nano_environment --output build/test-results/lab-environment.json
-          uv pip check --offline
-          du -sk .venv "$(uv cache dir)"
+      - name: Prepare the locked lab-only environment
+        run: >-
+          uv sync --locked --python 3.15
+          --no-install-package certifi --no-install-package h11
+          --no-install-package httpcore --no-install-package httpx
+          --no-install-package numpy --no-install-package pysaiyanweboo
+          --no-install-package polars --no-install-package polars-runtime-32
+      - name: Verify the locked lab-only environment
+        run: python scripts/repo_checks.py lab_nano_environment --output build/test-results/lab-environment.json
+      - name: Verify dependencies offline
+        run: uv pip check --offline
+      - name: Observe environment and cache sizes
+        run: python -S scripts/ci_checks.py cache-size
       - name: Require real offline extractor tests with JUnit
-        run: |
-          mkdir -p build/test-results
-          uv run --locked --no-sync --python 3.15 pytest -q --require-blueprobe-lab-integration \
-            blueprobe/tests/test_blueprobe_html_source.py::test_optional_real_lab_extractor_reuses_all_calendar_rows \
-            blueprobe/tests/test_blueprobe_html_compare.py::test_real_saved_npb_fixture_coverage_and_css \
-            blueprobe/tests/test_blueprobe_html_source.py::test_verified_cache_real_lab_snapshot_replay \
-            --junitxml=build/test-results/lab-integration-3.15.xml
+        run: >-
+          uv run --locked --no-sync --python 3.15 pytest -q --require-blueprobe-lab-integration
+          blueprobe/tests/test_blueprobe_html_source.py::test_optional_real_lab_extractor_reuses_all_calendar_rows
+          blueprobe/tests/test_blueprobe_html_compare.py::test_real_saved_npb_fixture_coverage_and_css
+          blueprobe/tests/test_blueprobe_html_source.py::test_verified_cache_real_lab_snapshot_replay
+          --junitxml=build/test-results/lab-integration-3.15.xml
       - name: Preserve raw integration JUnit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -539,7 +339,7 @@ jobs:
 
   # Forward setup-only job failures even when no producer JUnit could be uploaded.
   failure-identity:
-    needs: [changes, vendor-lock, vendor-dispatch, test, vacuum-real-integration, lab-integration]
+    needs: [changes, vendor-lock, vendor-dispatch, test, vacuum-real-integration, lab-integration, actionlint, research-digest, child-heads]
     if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'workflow_dispatch' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
@@ -557,6 +357,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.workflow_changed == 'true'
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
+    with:
+      enforce-rfp: true
 
 
   research-digest:
@@ -599,8 +401,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Registry, drift and subtree diff
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -S scripts/check_child_heads.py --fail-on-diff | tee build-child-heads.json
-          { echo '## Child heads'; echo '```json'; cat build-child-heads.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        run: python -S scripts/check_child_heads.py --fail-on-diff --output build-child-heads.json --summary "$GITHUB_STEP_SUMMARY"

@@ -423,9 +423,14 @@ def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
     assert 'needs.changes.outputs.run_all' in job
     assert 'needs.changes.outputs.selected_suites' in job
     assert '--junitxml=build/test-results/pytest-3.15.xml' in job
-    assert 'sparse-checkout: tools/compare_python_results.py' in job
-    assert 'uv python install 3.11 3.12 3.13 3.14' in job
-    assert 'candidates+=(--candidate "$path")' in job
+    assert 'scripts/ci_checks.py pytest --junitxml=build/test-results/pytest-3.15.xml' in job
+    assert job.count('compare-python-results@main') == 4
+    assert job.count("candidate-versions: '3.11 3.12 3.13 3.14'") == 4
+    assert 'enforce-rfp: true' in _job('actionlint')
+    assert 'node -e' not in job
+    assert 'apt-get install --simulate --no-install-recommends --no-remove' in job
+    assert 'scripts/ci_checks.py native-paths' in job
+    assert 'scripts/ci_checks.py verify-backend' in job
 
 
 def test_holdout_job_provisions_node_before_parity_tests():
@@ -708,7 +713,7 @@ def test_parent_reusable_workflow_uses_are_one_full_sha():
 def _assert_aoi_repair_handoff(collector):
     """Check setup-only and JUnit-producing jobs reach the existing parent."""
     expected = ('changes', 'vendor-lock', 'vendor-dispatch', 'test',
-                'vacuum-real-integration', 'lab-integration')
+                'vacuum-real-integration', 'lab-integration', 'actionlint', 'research-digest', 'child-heads')
     assert 'needs: [' + ', '.join(expected) + ']' in collector
     assert (
         "if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' "
@@ -727,7 +732,7 @@ def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
     collector = workflow.split('  failure-identity:', 1)[1].split('  actionlint:', 1)[0]
     _assert_aoi_repair_handoff(collector)
     names = ('changes', 'vendor-lock', 'vendor-dispatch', 'test',
-             'vacuum-real-integration', 'lab-integration')
+             'vacuum-real-integration', 'lab-integration', 'actionlint', 'research-digest', 'child-heads')
     original = 'needs: [' + ', '.join(names) + ']'
     mutated = [collector.replace(original, 'needs: [' +
                ', '.join(name for name in names if name != missing) + ']')
@@ -744,6 +749,32 @@ def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
         assert broken != collector
         with unittest.TestCase().assertRaises(AssertionError):
             _assert_aoi_repair_handoff(broken)
+
+
+def test_declarative_primary_ci_keeps_resolver_and_selected_suite_contract(tmp_path):
+    import ci_checks
+
+    with patch.object(ci_checks.repo_checks, "_shared_ls_remote", return_value=SHA) as resolve:
+        with patch.object(ci_checks.repo_checks, "_repository_id", return_value=(638801160, ci_checks.PARENT)):
+            assert ci_checks.resolve_parent("refs/heads/main", 638801160) == SHA
+            resolve.assert_called_once_with(ci_checks.PARENT, "refs/heads/main", timeout=60)
+            with unittest.TestCase().assertRaises(ValueError):
+                ci_checks.resolve_parent("invalid ref", 638801160)
+    with patch.object(ci_checks.repo_checks, "_repository_id", return_value=(1, ci_checks.PARENT)):
+        with unittest.TestCase().assertRaises(ValueError):
+            ci_checks.resolve_parent(SHA, 638801160)
+
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.pytest.ini_options]\ntestpaths = ["tests", "queryu/tests"]\n', encoding="utf-8")
+    (tmp_path / "queryu/tests").mkdir(parents=True)
+    assert ci_checks.pytest_targets(tmp_path, "false", '["queryu","queryu"]') == ["queryu/tests"]
+    for value in (None, "[]", '["unknown"]', "invalid", '["--collect-only"]'):
+        assert ci_checks.pytest_targets(tmp_path, "false", value) == []
+    with patch.object(ci_checks, "ROOT", tmp_path), patch.dict(os.environ, {"RUN_ALL": "false", "SELECTED_SUITES": '["queryu"]'}):
+        with patch.object(ci_checks.subprocess, "run", return_value=SimpleNamespace(returncode=7)) as run:
+            assert ci_checks.run_pytest(tmp_path / "reports/junit.xml") == 7
+            assert run.call_args.args[0][:3] == [sys.executable, "-m", "pytest"]
+            assert run.call_args.args[0][-1] == "queryu/tests"
 
 
 if __name__ == "__main__":

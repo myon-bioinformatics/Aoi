@@ -183,6 +183,8 @@ def main(argv=None) -> int:
     ap.add_argument("--url-template", default=URL_TEMPLATE, help="子の URL。{repository} を owner/repository にする")
     ap.add_argument("--fail-on-drift", action="store_true")
     ap.add_argument("--fail-on-diff", action="store_true")
+    ap.add_argument("--output", type=Path, help="write the same JSON report to this path")
+    ap.add_argument("--summary", type=Path, help="append the same JSON report to a step summary")
     ap.add_argument("--print-synced", metavar="OWNER/REPO",
                     help="その子の synced_sha（Aoi の prefix と同じ tree の最新コミット）だけを出す")
     args = ap.parse_args(argv)
@@ -202,7 +204,13 @@ def main(argv=None) -> int:
             return 1
         print(row["synced_sha"])
         return 0
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+    sys.stdout.write(payload)
+    if args.output is not None:
+        args.output.write_text(payload, encoding="utf-8")
+    if args.summary is not None:
+        with args.summary.open("a", encoding="utf-8") as stream:
+            stream.write("## Child heads\n```json\n" + payload + "```\n")
     return 1 if failed(report, fail_on_drift=args.fail_on_drift, fail_on_diff=args.fail_on_diff) else 0
 
 

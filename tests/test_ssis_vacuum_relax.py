@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ssis_vacuum_relax import _optimizer, relax_structure, render_html
+from scripts.ssis_vacuum_relax import relax_structure, render_html
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -14,14 +14,17 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_offline_adapter_uses_the_canonical_pythdragoras_subtree():
     result = subprocess.run(
         [sys.executable, "-S", "-c",
-         "from scripts.ssis_vacuum_relax import _optimizer; "
-         "f = _optimizer(); "
-         "r = f(lambda x: (x[0] ** 2, [2 * x[0]]), [0]); "
-         "assert r['converged']; print(f.__code__.co_filename)"],
+         "from types import SimpleNamespace; "
+         "from scripts.ssis_vacuum_relax import relax_structure; "
+         "p = SimpleNamespace(initial_report={}, model='1', "
+         "objective=lambda x: (x[0] ** 2, [2 * x[0]]), initial_coordinates_nm=(0,), "
+         "evaluate_at=lambda x: {}, positions_angstrom=lambda x: {}); "
+         "assert relax_structure(p)['converged']; "
+         "from pythlib.gradient_optimization import minimize_gradient; "
+         "print(minimize_gradient.__code__.co_filename)"],
         capture_output=True, text=True, cwd=ROOT, check=True,
     )
     assert Path(result.stdout.strip()).resolve() == ROOT / "pythdragoras" / "pythlib" / "gradient_optimization.py"
-    assert _optimizer() is _optimizer()
 
 
 class QuadraticProblem:
@@ -64,6 +67,20 @@ def test_relaxation_converges_and_keeps_scientific_results_in_problem():
     assert report["trajectory"][0]["step"] == 0
     assert report["trajectory"][-1]["step"] == report["accepted_steps"]
     assert json.dumps(report, allow_nan=False)
+
+
+def test_adapter_uses_the_loaded_canonical_module_and_rejects_foreign_origin(monkeypatch, tmp_path):
+    from unittest.mock import patch
+    import aoi
+    from pythlib import gradient_optimization
+
+    with patch.object(gradient_optimization, "minimize_gradient",
+                      wraps=gradient_optimization.minimize_gradient) as delegate:
+        assert relax_structure(QuadraticProblem(initial_x=0.3))["converged"]
+        delegate.assert_called_once()
+    monkeypatch.setattr(gradient_optimization, "__file__", str(tmp_path / "gradient_optimization.py"))
+    with pytest.raises(ImportError, match="does not originate"):
+        relax_structure(QuadraticProblem(initial_x=0.3))
 
 
 def test_zero_gradient_is_not_a_false_trajectory():

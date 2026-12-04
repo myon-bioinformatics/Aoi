@@ -11,8 +11,11 @@ import subprocess
 import sys
 import urllib.request
 from pathlib import Path
+from runpy import run_path
 
 ROOT = Path(__file__).resolve().parents[1]
+_cli_args = run_path(str(ROOT / "vendor/cli_args.py"))
+Command, run_command, ls_remote = (_cli_args[key] for key in ("Command", "run_command", "ls_remote"))
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 NAGOYA_HEAD = "4c1c6cabb278e6bd69192090da8768130f987e30"
 
@@ -60,15 +63,8 @@ def _resolve_sha(repo: str, override: str) -> str:
             raise SystemExit(f"ref override for {repo} is not a full commit or a simple ref")
     else:
         ref = "refs/heads/main"
-    listed = subprocess.run(
-        ["git", "ls-remote", f"https://github.com/{repo}", ref],
-        check=True, capture_output=True, text=True,
-    ).stdout
-    lines = [line for line in listed.splitlines() if line.strip()]
-    if len(lines) != 1:
-        raise SystemExit(f"expected one ref from {repo}, got {len(lines)}")
-    sha = lines[0].split()[0]
-    if not SHA_RE.fullmatch(sha):
+    sha = ls_remote(repo, ref)
+    if sha is None or not SHA_RE.fullmatch(sha):
         raise SystemExit(f"could not resolve {repo}")
     return sha
 
@@ -84,9 +80,8 @@ def cmd_resolve_deps(*, event_name: str, ref: str, aoi_ref: str, blueprobe_ref: 
         ("aoi", "myon-bioinformatics/Aoi", aoi_ref),
         ("blueprobe", "myon-bioinformatics/BlueProbe", blueprobe_ref),
     ):
-        api_id = subprocess.run(
-            ["gh", "api", f"repos/{repo}", "--jq", ".id"],
-            check=True, capture_output=True, text=True,
+        api_id = run_command(
+            Command(["gh", "api", f"repos/{repo}", "--jq", ".id"]), check=True,
         ).stdout.strip()
         if not api_id.isdigit():
             raise SystemExit(f"repository id missing for {repo}")
@@ -118,15 +113,9 @@ def check_source(repo_dir: Path, rel: str, *, strict: bool = True) -> None:
     _append_summary(f"- {file_path}: {digest}\n")
 
 
-def check_npb_source(repo_dir: Path, name: str, *, strict: bool = True) -> None:
-    """Verify probelib/<name> source receipt in BlueProbe checkout."""
-    check_source(repo_dir, f"probelib/{name}", strict=strict)
-
-
 def _require_head(repo_dir: Path, expected: str) -> None:
-    got = subprocess.run(
-        ["git", "-C", str(repo_dir), "rev-parse", "HEAD"],
-        check=True, capture_output=True, text=True,
+    got = run_command(
+        Command(["git", "-C", str(repo_dir), "rev-parse", "HEAD"]), check=True,
     ).stdout.strip()
     if got != expected:
         print(f"::error::{repo_dir} checkout {got} does not match resolved {expected}")
@@ -145,8 +134,8 @@ def cmd_verify_checkouts(root: Path, *, event_name: str, ref: str, aoi_sha: str,
     _require_head(deps / "blueprobe", blueprobe_sha)
     _append_summary(f"## Source hashes\n- Aoi: {aoi_sha}\n- BlueProbe: {blueprobe_sha}\n")
     check_source(deps / "blueprobe", "blueprobe.py", strict=strict)
-    check_npb_source(deps / "blueprobe", "npb_calendar.py", strict=strict)
-    check_npb_source(deps / "blueprobe", "npb_team_annual.py", strict=strict)
+    check_source(deps / "blueprobe", "probelib/npb_calendar.py", strict=strict)
+    check_source(deps / "blueprobe", "probelib/npb_team_annual.py", strict=strict)
     return 0
 
 
@@ -174,22 +163,22 @@ def cmd_run_tests(root: Path, *, python_version: str, backend: str, event_name: 
     if backend == "pure" and event_name == "push":
         cmd.extend(["--only-group", "cache-test"])
     cmd.extend(["--python", python_version, "pytest", "-q", f"--junitxml={junitxml}", *targets])
-    return subprocess.run(cmd, cwd=root).returncode
+    return run_command(Command(cmd), cwd=root, capture=False).returncode
 
 
 def cmd_id_transfer_eval(root: Path) -> int:
     """Run pinned ID-transfer evaluation, unit tests, and publish step summary metrics."""
     aoi_results = os.environ["AOI_ID_TRANSFER_RESULTS"]
-    subprocess.run([
+    run_command(Command([
         sys.executable, "-S", str(root / "scripts/evaluate_id_transfer.py"),
         "--require-pins", "--assert-gate",
         "--results", aoi_results,
         "--output", "reports/id-transfer.json",
         "--transport-inputs", "reports/transport-inputs",
-    ], cwd=root, check=True)
-    subprocess.run([
+    ]), cwd=root, check=True, capture=False)
+    run_command(Command([
         sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-p", "test_id_transfer.py", "-v",
-    ], cwd=root, check=True)
+    ]), cwd=root, check=True, capture=False)
     result = json.loads((root / "reports/id-transfer.json").read_text(encoding="utf-8"))
     print("REPORT_METRICS_START")
     for name, row in (("SVD float", result["legacy_svd"]["float"]),

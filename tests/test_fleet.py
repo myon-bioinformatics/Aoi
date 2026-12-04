@@ -120,8 +120,8 @@ def test_source_receipts(tmp_path, layout, damage, monkeypatch):
     monkeypatch.setenv('GITHUB_STEP_SUMMARY', str(summary))
     try:
         ci_checks.check_source(repo, 'blueprobe.py', strict=True)
-        ci_checks.check_npb_source(repo, 'npb_calendar.py', strict=True)
-        ci_checks.check_npb_source(repo, 'npb_team_annual.py', strict=True)
+        ci_checks.check_source(repo, 'probelib/npb_calendar.py', strict=True)
+        ci_checks.check_source(repo, 'probelib/npb_team_annual.py', strict=True)
         ok = True
     except SystemExit:
         ok = False
@@ -175,3 +175,33 @@ def test_shared_failure_handoff_declarations():
     assert "sudo apt-get" not in test_job
     assert ".nano-apt/ci/nano_apt.py --list ci/apt-lapack.txt --install --strict" in test_job
     assert (ROOT / "ci/apt-lapack.txt").is_file()
+
+def test_ci_ref_resolution_and_observed_pytest_status_use_cli_args(monkeypatch, tmp_path):
+    from runpy import run_path
+    from types import SimpleNamespace
+
+    checks = run_path(str(ROOT / "scripts/ci_checks.py"))
+    calls = []
+    def resolve(repo, ref):
+        calls.append((repo, ref))
+        return "a" * 40 if ref == "refs/heads/main" else None
+
+    resolve_sha = checks["_resolve_sha"]
+    monkeypatch.setitem(resolve_sha.__globals__, "ls_remote", resolve)
+    assert resolve_sha("owner/repo", "") == "a" * 40
+    assert resolve_sha("owner/repo", "b" * 40) == "b" * 40
+    with pytest.raises(SystemExit):
+        resolve_sha("owner/repo", "missing")
+    with pytest.raises(SystemExit):
+        resolve_sha("owner/repo", "bad ref")
+    assert calls == [("owner/repo", "refs/heads/main"), ("owner/repo", "refs/heads/missing")]
+
+    command_calls = []
+    def observe(command, **kwargs):
+        command_calls.append((command.argv, kwargs))
+        return SimpleNamespace(returncode=7)
+    monkeypatch.setitem(checks["cmd_run_tests"].__globals__, "run_command", observe)
+    assert checks["cmd_run_tests"](tmp_path, python_version="3.15", backend="pure", event_name="push",
+                                   run_all="true", selected_suites="[]", junitxml="build/report.xml") == 7
+    assert command_calls[0][0][:5] == ("uv", "run", "--locked", "--only-group", "cache-test")
+    assert command_calls[0][1] == {"cwd": tmp_path, "capture": False}

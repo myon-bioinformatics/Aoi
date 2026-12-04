@@ -116,6 +116,15 @@ class BenchmarkValidationTests(unittest.TestCase):
 
 # ==== 🧾 CI jobs（旧 test_vendor_dispatch_ci.py）: parent vendor_dispatch verify job stays beside the existing vendor-lock check
 
+def test_implementation_ownership_scan_uses_verified_parent_checkout():
+    """The RFP gate reuses the same parent checkout as vendor-dispatch."""
+    job = fleet.workflow_job(WORKFLOWS, "vendor-dispatch", "ci.yml")
+    assert "python scripts/ci_checks.py resolve-parent" in job
+    assert "python scripts/ci_checks.py checkout-parent --dir .test-deps/parent" in job
+    assert "--checkout myon-bioinformatics/DRAgoWing=." in job
+    assert "python -S .test-deps/parent/scripts/implementation_scan.py" in job
+
+
 def test_vendor_lock_check_stays_on_python_s():
     job = fleet.workflow_job(WORKFLOWS, "vendor-lock")
     assert "python -S scripts/check_vendor_lock.py --aoi .test-deps/aoi" in job
@@ -140,7 +149,7 @@ def test_vendor_dispatch_verifies_the_lock_without_record():
     assert "python scripts/ci_checks.py checkout-parent --dir .test-deps/parent" in job
     assert "python scripts/ci_checks.py verify-parent-runtime --dir .test-deps/parent" in job
     assert 'PARENT_REPOSITORY_ID: "638801160"' in job
-    assert "python -S" not in job
+    assert "python -S .test-deps/parent/pilot/vendor_dispatch.py" not in job
     assert "python .test-deps/parent/pilot/vendor_dispatch.py --manifest vendor.lock.json" in job
     assert "--record" not in job
     assert "repository: myon-bioinformatics/myon-bioinformatics" not in job

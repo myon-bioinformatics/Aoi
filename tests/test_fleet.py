@@ -208,3 +208,19 @@ def test_vendor_check_never_accepts_missing_exit_status(tmp_path, monkeypatch):
                         SimpleNamespace(returncode=next(statuses)))
     assert helper._cmd_verify_vendor_aoi(Namespace(aoi=str(tmp_path),
         expected_sha="a" * 40, strict=True, repo_id="1402862784")) == 1
+
+
+def test_all_aoi_checkout_jobs_use_the_same_resolved_main_sha():
+    import yaml
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    expected = "${{ needs.resolve-vendor.outputs.sha }}"
+    for name in ("vendor-aoi", "test", "polars-min"):
+        job = workflow["jobs"][name]
+        assert "resolve-vendor" in job["needs"]
+        checkout = next(step for step in job["steps"]
+                        if step.get("with", {}).get("repository") == AOI)
+        assert checkout["with"]["ref"] == expected
+        verification = next(step for step in job["steps"]
+                            if "scripts/ci_checks.py verify-vendor-aoi" in step.get("run", "")
+                            or "scripts/ci_checks.py check-aoi-checkout" in step.get("run", ""))
+        assert f'--expected-sha "{expected}"' in verification["run"]

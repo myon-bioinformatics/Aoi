@@ -21,9 +21,13 @@ def test_pipeline_reuses_nagoyaction_contract_and_stays_offline():
     assert view["schema"] == "nagoyaction-pipeline/1"
     relax, evidence = (step["expanded_run"] for step in view["steps"])
     assert relax[:3] == ["python", "-S", "scripts/ssis_vacuum_relax.py"]
-    assert evidence[:3] == ["python", "-S", "scripts/ssis_vacuum_evidence.py"]
-    assert "--ssis-root" in relax and "--onto-root" in evidence
-    assert "--html" in relax and "--output" in evidence
+    assert evidence == [
+        "python", "-I", "-S", "../OnTautoLogy/examples/ssis_vacuum_evidence.py",
+        recipe["vars"]["report"], "--output", recipe["vars"]["evidence"],
+    ]
+    assert "--ssis-root" in relax
+    assert "--html" in relax
+    assert not (ROOT / "scripts/ssis_vacuum_evidence.py").exists()
     # The runner does not fetch any structures or create an implicit cache.
     assert "queryu" not in " ".join(relax + evidence).lower()
 
@@ -38,10 +42,14 @@ def test_execution_and_failure_handling_delegated_to_nagoyaction(tmp_path):
 
     receipt = tmp_path / "receipt.jsonl"
     rc = nagoyaction.run(recipe, offline=True, receipt=receipt, runner=success,
-                        records=records, quiet=True, var_overrides={"ssis_root": "explicit-checkout"})
+                        records=records, quiet=True, var_overrides={"ssis_root": "explicit-checkout",
+                                                                   "onto_root": "other provider checkout"})
     assert rc == 0
     assert len(commands) == len(records) == 2
     assert commands[0][0][commands[0][0].index("--ssis-root") + 1] == "explicit-checkout"
+    assert commands[1][0][:4] == [
+        "python", "-I", "-S", "other provider checkout/examples/ssis_vacuum_evidence.py",
+    ]
     assert all(cwd == ROOT and check is False for _, cwd, check in commands)
     assert [json.loads(line)["step"] for line in receipt.read_text().splitlines()] == ["relax", "evidence"]
 

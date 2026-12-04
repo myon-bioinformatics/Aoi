@@ -36,8 +36,8 @@ outputs = ["cycles/c004-vacuum/relaxation.json", "cycles/c004-vacuum/relaxation.
 [[step]]
 name = "evidence"
 run = [
-  "python", "-S", "scripts/ssis_vacuum_evidence.py",
-  "--onto-root", "{onto_root}", "--input", "{report}", "--output", "{evidence}",
+  "python", "-I", "-S", "{onto_root}/examples/ssis_vacuum_evidence.py",
+  "{report}", "--output", "{evidence}",
 ]
 network = false
 outputs = ["cycles/c004-vacuum/evidence.json"]

@@ -430,11 +430,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/OnTautoLogy
-          ref: e3acb660559dff9f61defc168001c10e74520753
+          ref: 0d19eea070c459b0cf28e236ab09a209f6549f7e
           path: .integration/OnTautoLogy
           sparse-checkout: |
-            examples
-            ontautology_shared
+            ontautology.py
+            examples/ssis_vacuum_evidence.py
+            ontautology_shared/
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:

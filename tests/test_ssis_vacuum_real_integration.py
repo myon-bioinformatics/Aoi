@@ -22,7 +22,7 @@ FORCEFIELD = CYCLE / "fixtures" / "two-points-forcefield.json"
 
 # Immutable source snapshots for the real integration, not moving main refs.
 SSIS_COMMIT = "75bd249a4a2dcfc14c6ea9393bbb74d2691e6b00"
-ONTO_COMMIT = "e3acb660559dff9f61defc168001c10e74520753"
+ONTO_COMMIT = "0d19eea070c459b0cf28e236ab09a209f6549f7e"
 @unittest.skipUnless(os.environ.get("AOI_C004_REAL_INTEGRATION") == "1",
                      "real SSIS/OnTautoLogy checkouts are supplied by the pinned CI lane")
 class C004RealVacuumPipeline(unittest.TestCase):
@@ -77,6 +77,10 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.assertEqual([r["step"] for r in records], ["relax", "evidence"])
         self.assertEqual([r["returncode"] for r in records], [0, 0])
         self.assertTrue(all("skipped" not in r for r in records))
+        self.assertEqual(records[1]["argv"], [
+            "python", "-I", "-S", str(self.onto_root / "examples/ssis_vacuum_evidence.py"),
+            str(self.outdir / "relax.json"), "--output", str(self.outdir / "evidence.json"),
+        ])
         report = json.loads((self.outdir / "relax.json").read_text(encoding="utf-8"))
         evidence = json.loads((self.outdir / "evidence.json").read_text(encoding="utf-8"))
         html = (self.outdir / "relax.html").read_text(encoding="utf-8")
@@ -225,6 +229,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
         cases["nonfinite frame"] = json.dumps(case)
         cases["duplicate JSON key"] = json.dumps(valid).replace(
             '"schema":', '"schema": "tampered", "schema":', 1)
+        cases["overflow outside known fields"] = json.dumps(valid)[:-1] + ', "extra":1e9999}'
         for index, (label, body) in enumerate(cases.items()):
             with self.subTest(case=label):
                 corrupt = self.outdir / f"invalid-{index}.json"

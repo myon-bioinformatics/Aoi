@@ -50,72 +50,18 @@ jobs:
     env:
       UV_PYTHON_PREFERENCE: only-managed
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: /scripts/ci_checks.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Resolve Aoi ref
         id: resolve
         env:
           AOI_REF_INPUT: 'refs/heads/main'
           AOI_REPOSITORY_ID: "1402862784"
           GITHUB_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          export GIT_TERMINAL_PROMPT=0
-          ref="${AOI_REF_INPUT}"
-          if [[ ! "$ref" =~ ^([0-9a-fA-F]{40}|refs/[A-Za-z0-9._/-]+|[A-Za-z0-9._/-]+)$ ]]; then
-            echo "invalid Aoi ref" >&2
-            exit 1
-          fi
-          if [[ "$ref" =~ ^[0-9a-fA-F]{40}$ ]]; then
-            sha=$(printf '%s' "$ref" | tr '[:upper:]' '[:lower:]')
-            shown_ref="commit"
-          else
-            if [[ "$ref" != refs/* ]]; then
-              ref="refs/heads/${ref}"
-            fi
-            if [[ "$ref" == "refs/heads/main" ]]; then
-              line=$(git ls-remote https://github.com/myon-bioinformatics/Aoi refs/heads/main)
-            else
-              line=$(git ls-remote https://github.com/myon-bioinformatics/Aoi "$ref")
-            fi
-            sha=$(printf '%s\n' "$line" | awk 'NF { print $1; exit }')
-            shown_ref="$ref"
-          fi
-          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "could not resolve Aoi SHA from ${ref}" >&2
-            exit 1
-          fi
-          python3 - <<'PY'
-          import json
-          import os
-          import urllib.request
-
-          token = os.environ.get("GITHUB_TOKEN") or ""
-          headers = {
-              "Accept": "application/vnd.github+json",
-              "User-Agent": "dragowing-ci",
-          }
-          if token:
-              headers["Authorization"] = "Bearer " + token
-          request = urllib.request.Request(
-              "https://api.github.com/repos/myon-bioinformatics/Aoi",
-              headers=headers,
-          )
-          with urllib.request.urlopen(request, timeout=60) as response:
-              data = json.load(response)
-          expected = int(os.environ["AOI_REPOSITORY_ID"])
-          got = data.get("id")
-          name = data.get("full_name")
-          if got != expected or name != "myon-bioinformatics/Aoi":
-              raise SystemExit("Aoi repository identity mismatch: id=%s name=%s" % (got, name))
-          PY
-          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
-          {
-            echo "## Aoi"
-            echo ""
-            echo "- ref: ${shown_ref}"
-            echo "- sha: ${sha}"
-            echo "- repository_id: ${AOI_REPOSITORY_ID}"
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: python3 scripts/ci_checks.py resolve-aoi
 
   vendor-lock:
     name: Vendor lock
@@ -143,34 +89,16 @@ jobs:
           ref: ${{ needs.resolve-vendor.outputs.sha }}
           path: .test-deps/aoi
           persist-credentials: false
-      - name: Compare vendored tools to Aoi
+      - name: Verify Aoi checkout
         env:
           AOI_SHA: ${{ needs.resolve-vendor.outputs.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-          GITHUB_REF: ${{ github.ref }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$AOI_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$(git -C .test-deps/aoi rev-parse HEAD)" = "$AOI_SHA"
-          uv --version
-          {
-            echo "## Vendor lock"
-            echo ""
-            echo "- sha: ${AOI_SHA}"
-            echo "- repository_id: 1402862784"
-          } >> "$GITHUB_STEP_SUMMARY"
-          strict=0
-          if [[ "$EVENT_NAME" == "schedule" ]]; then
-            strict=1
-          elif [[ "$EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
-            strict=1
-          fi
-          if [[ "$strict" == "1" ]]; then
-            python -S scripts/check_vendor_lock.py --aoi .test-deps/aoi
-          else
-            python -S scripts/check_vendor_lock.py --aoi .test-deps/aoi --warn
-          fi
+        run: python -S scripts/ci_checks.py verify-aoi --aoi .test-deps/aoi --summary-heading "Vendor lock"
+      - name: Compare vendored tools to Aoi (strict)
+        if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        run: python -S scripts/check_vendor_lock.py --aoi .test-deps/aoi
+      - name: Compare vendored tools to Aoi (warn)
+        if: github.event_name != 'schedule' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
+        run: python -S scripts/check_vendor_lock.py --aoi .test-deps/aoi --warn
 
   vendor-dispatch:
     name: Vendor dispatch
@@ -201,80 +129,17 @@ jobs:
         env:
           PARENT_REPOSITORY_ID: "638801160"
           GITHUB_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          export GIT_TERMINAL_PROMPT=0
-          line=$(git ls-remote https://github.com/myon-bioinformatics/myon-bioinformatics refs/heads/main)
-          sha=$(printf '%s\n' "$line" | awk 'NF { print $1; exit }')
-          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "could not resolve parent main" >&2
-            exit 1
-          fi
-          python3 - <<'PY'
-          import json
-          import os
-          import urllib.request
-
-          token = os.environ.get("GITHUB_TOKEN") or ""
-          headers = {
-              "Accept": "application/vnd.github+json",
-              "User-Agent": "dragowing-ci",
-          }
-          if token:
-              headers["Authorization"] = "Bearer " + token
-          request = urllib.request.Request(
-              "https://api.github.com/repos/myon-bioinformatics/myon-bioinformatics",
-              headers=headers,
-          )
-          with urllib.request.urlopen(request, timeout=60) as response:
-              data = json.load(response)
-          expected = int(os.environ["PARENT_REPOSITORY_ID"])
-          got = data.get("id")
-          name = data.get("full_name")
-          if got != expected or name != "myon-bioinformatics/myon-bioinformatics":
-              raise SystemExit("parent repository identity mismatch: id=%s name=%s" % (got, name))
-          PY
-          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
-          {
-            echo "## Parent"
-            echo ""
-            echo "- ref: refs/heads/main"
-            echo "- sha: ${sha}"
-            echo "- repository_id: ${PARENT_REPOSITORY_ID}"
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: python scripts/ci_checks.py resolve-parent
       - name: Checkout parent
         env:
           PARENT_SHA: ${{ steps.parent.outputs.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          export GIT_TERMINAL_PROMPT=0
-          [[ "$PARENT_SHA" =~ ^[0-9a-f]{40}$ ]]
-          git init -q .test-deps/parent
-          git -C .test-deps/parent remote add origin https://github.com/myon-bioinformatics/myon-bioinformatics.git
-          git -C .test-deps/parent fetch --depth 1 origin "$PARENT_SHA"
-          git -C .test-deps/parent checkout -q FETCH_HEAD
-          test "$(git -C .test-deps/parent rev-parse HEAD)" = "$PARENT_SHA"
-          test -f .test-deps/parent/pilot/vendor_dispatch.py
-          {
-            echo "## Parent checkout"
-            echo ""
-            echo "- sha: ${PARENT_SHA}"
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Verify vendor lock
+        run: python scripts/ci_checks.py checkout-parent --dir .test-deps/parent
+      - name: Verify parent runtime
         env:
           PARENT_SHA: ${{ steps.parent.outputs.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$PARENT_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$(git -C .test-deps/parent rev-parse HEAD)" = "$PARENT_SHA"
-          uv --version
-          python -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)'
-          node_major=$(node -p "process.versions.node.split('.')[0]")
-          [[ "$node_major" -ge 26 ]]
-          python .test-deps/parent/pilot/vendor_dispatch.py --manifest vendor.lock.json
+        run: python scripts/ci_checks.py verify-parent-runtime --dir .test-deps/parent
+      - name: Verify vendor lock
+        run: python .test-deps/parent/pilot/vendor_dispatch.py --manifest vendor.lock.json
 
   test:
     if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule'
@@ -310,12 +175,7 @@ jobs:
       - name: Record resolved Aoi SHA
         env:
           AOI_SHA: 084e009d5b7b089b316e0aee531486a0f935bc8c
-        shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$AOI_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$(git -C .test-deps/aoi rev-parse HEAD)" = "$AOI_SHA"
-          echo "Aoi ${AOI_SHA}" >> "$GITHUB_STEP_SUMMARY"
+        run: python -S scripts/ci_checks.py verify-aoi --aoi .test-deps/aoi --summary-heading Aoi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/QueRyu
@@ -323,9 +183,7 @@ jobs:
           path: .test-deps/queryu
           persist-credentials: false
       - name: Verify canonical QueRyu source
-        run: |
-          test "$(git -C .test-deps/queryu rev-parse HEAD)" = "8363a539353b45e0134e44ccbf771d2f494624de"
-          git -C .test-deps/queryu show HEAD:queryulib/ask.py | cmp - .test-deps/queryu/queryulib/ask.py
+        run: python -S scripts/ci_checks.py verify-queryu-source --dir .test-deps/queryu
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
@@ -335,9 +193,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Verify pinned ONTO graph source
-        run: |
-          test "$(git -C .test-deps/onto-graph rev-parse HEAD)" = "408f3905f0177f2cb408c559c9586bedb19af81f"
-          test "$(git hash-object --no-filters .test-deps/onto-graph/knowledgegraph.py)" = "4e759d96dbad485c405f0d8f94bc63315f2d11d8"
+        run: python -S scripts/ci_checks.py verify-onto-source --dir .test-deps/onto-graph
       - run: python -m compileall -q -x '\.test-deps' .
       - run: uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest -q --junitxml=reports/junit.xml
         env:
@@ -348,29 +204,17 @@ jobs:
         if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
         env:
           AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
-        run: |
-          set -euo pipefail
-          uv sync --locked --no-install-package pysaiyanweboo --python 3.15
-          uv run --no-sync pytest -q tests/test_vendor_lock.py tests/test_stdlib_paths.py
-          eval "$(.venv/bin/python .test-deps/aoi/aoi.py)"  # Aoi の aoi.py が兄弟（rule_search）の場所を入れる
-          .venv/bin/python scripts/run_stdlib_paths.py --deps real reference.json
+        run: python -S scripts/ci_checks.py stdlib-real --aoi .test-deps/aoi --out reference.json
       - name: Drop numpy; keep polars
         if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
         # 🧮 polars・numpy は dev グループにある。dev は残し、numpy だけを外す
         run: uv sync --locked --no-install-package pysaiyanweboo --no-install-package numpy --python 3.15
       - name: numpy is not installed
         if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          .venv/bin/python -c 'import numpy' && exit 1
-          .venv/bin/python -c 'import polars'
+        run: python -S scripts/ci_checks.py stdlib-verify-imports
       - name: render_md and load_overlap on numpy_min
         if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
-        run: |
-          set -euo pipefail
-          eval "$(.venv/bin/python .test-deps/aoi/aoi.py)"  # Aoi の aoi.py が兄弟（rule_search）の場所を入れる
-          .venv/bin/python scripts/run_stdlib_paths.py --deps min minimal.json
+        run: python -S scripts/ci_checks.py stdlib-min --aoi .test-deps/aoi --out minimal.json --reference reference.json
       - name: Byte-identical to the real numpy result
         if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
         run: cmp reference.json minimal.json
@@ -403,6 +247,8 @@ jobs:
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
+    with:
+      enforce-rfp: true
 
   # 🔁 own sources follow main: on schedule / manual run, take main of own repositories and push to main
   follow-main:
@@ -412,6 +258,4 @@ jobs:
       contents: write
     with:
       node-version: "26"
-      check: |
-        git clone -q --depth 1 https://github.com/myon-bioinformatics/Aoi .test-deps/aoi
-        AOI_ROOT="$PWD/.test-deps/aoi" uv run --locked pytest -q
+      check: python3 scripts/ci_checks.py follow-main-check

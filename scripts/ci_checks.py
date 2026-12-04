@@ -233,6 +233,10 @@ def inbox_stage(cycle):
 
 
 def follow_main_after():
+    from sync_child_heads import promote_reviewed_holdout_transition
+
+    report = Path(os.environ["RUNNER_TEMP"]) / "follow-main-before.json"
+    promote_reviewed_holdout_transition(ROOT, json.loads(report.read_text(encoding="utf-8")))
     checked([sys.executable, "-S", "scripts/repo_checks.py", "shared_tools_lock", "--refresh-vendored"])
     checked([sys.executable, "-S", "scripts/stdlib_min.py", "survey", "--json", "docs/evidence/third-party-survey.json"])
     checked([sys.executable, "-S", "pkgmin/survey.py", "--refresh-static", "pkgmin/evidence/used-surface.json"])

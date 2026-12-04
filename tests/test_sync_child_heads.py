@@ -1,5 +1,6 @@
 """Local, offline regression for scheduled non-squash subtree preparation."""
 import copy
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -161,6 +162,63 @@ def test_preview_is_scoped_to_synchronization_changes(repositories, monkeypatch)
     sync.prepare_preview(parent, sync.registry(parent), report)
     assert report == {"status": "not_requested"}
     assert observed == ["prepare", "verify"]
+
+
+
+@pytest.mark.parametrize("case", ["ok", "wrong_commit", "wrong_tree", "wrong_source", "wrong_previous"])
+def test_reviewed_holdout_transition_changes_only_current_source_record(repositories, case):
+    parent, _, _ = repositories
+    source = "pythdragoras/pythdragoras.py"
+    (parent / source).parent.mkdir()
+    old = commit(parent, source, "old reviewed source")
+    tip = commit(parent, source, "new reviewed source")
+    tree = git(parent, "rev-parse", "HEAD:pythdragoras")
+    digest = lambda value: hashlib.sha256(value.encode()).hexdigest()
+    pending = {"repository": "myon-bioinformatics/PythDRagoras",
+               "commit_sha": tip, "tree_sha": tree,
+               "previous_sha256": digest("old reviewed source"),
+               "current_sha256": digest("new reviewed source"), "reason": "Reviewed fixture."}
+    manifest = {"schema": "littlebit-holdout-provenance/1",
+                "source_reference": "frozen source commit",
+                "source_sha256": {source: digest("historical source")},
+                "inputs_sha256": {"input": "frozen input"},
+                "artifacts_sha256": {"artifact": "frozen artifact"},
+                "source_divergence": [{"path": source,
+                    "evidence_sha256": digest("historical source"),
+                    "current_sha256": pending["previous_sha256"],
+                    "artifacts_regenerated": False, "inputs_regenerated": False,
+                    "reason": "Prior review."}],
+                "source_relocation_note": "Prior tree.",
+                "pending_source_transition": pending}
+    report = {"schema": sync.SCHEMA, "status": "ready", "source_sha": old,
+              "children": [{"repository": pending["repository"], "prefix": "pythdragoras",
+                            "status": "merged", "commit_sha": tip, "tree_sha": tree}]}
+    if case == "wrong_commit":
+        report["children"][0]["commit_sha"] = "a" * 40
+    elif case == "wrong_tree":
+        report["children"][0]["tree_sha"] = "a" * 40
+    elif case == "wrong_source":
+        (parent / source).write_text("unreviewed mutation", encoding="utf-8")
+    elif case == "wrong_previous":
+        report["source_sha"] = tip
+    path = parent / sync.HOLDOUT_PROVENANCE
+    path.parent.mkdir(parents=True)
+    raw = json.dumps(manifest)
+    path.write_text(raw, encoding="utf-8")
+    if case != "ok":
+        with pytest.raises(ValueError, match="holdout transition"):
+            sync.promote_reviewed_holdout_transition(parent, report)
+        assert path.read_text(encoding="utf-8") == raw
+        return
+    assert sync.promote_reviewed_holdout_transition(parent, report)
+    updated = json.loads(path.read_text(encoding="utf-8"))
+    assert "pending_source_transition" not in updated
+    assert updated["source_divergence"][0]["current_sha256"] == pending["current_sha256"]
+    assert updated["source_divergence"][0]["reason"] == "Prior review. Reviewed fixture."
+    for key in ("source_reference", "source_sha256", "inputs_sha256", "artifacts_sha256"):
+        assert updated[key] == manifest[key]
+    assert not sync.promote_reviewed_holdout_transition(parent, report)
+    assert json.loads(path.read_text(encoding="utf-8")) == updated
 
 
 def test_schedule_uses_one_existing_follow_main_and_handoff():

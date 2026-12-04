@@ -76,11 +76,10 @@ sys.argv = [sys.argv[1], '--results', {tmp!r}, '--repeats', '1']
 """
 
 
-def test_historical_record_selection_receipt_is_frozen_without_legacy_runner():
+def test_historical_record_selection_receipt_is_frozen():
     """Historical peak/timing samples stay observable; only current behavior is tested."""
     import json
 
-    assert not (ROOT / "scripts/benchmark_record_selection.py").exists()
     data = json.loads((ROOT / "docs/record-selection-measurement.json").read_text(encoding="utf-8"))
     assert data["baseline_sha"] == "7aade656bd427254ad4e567c04739cce1c9a3bc8"
     assert data["rows"] == 10000

@@ -102,6 +102,7 @@ def test_detector_catches_imports_and_paths():
 
 
 def test_benchmark_exception_is_limited_to_the_local_helper():
+    assert not (ROOT / "scripts/benchmark_record_selection.py").exists()
     local_test = "tests/test_fleet.py"
     assert (local_test, "path:scripts/benchmark_overlap.py") in KNOWN_EXCEPTIONS
     for rel, code in (

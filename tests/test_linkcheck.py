@@ -1,4 +1,4 @@
-import importlib.util, json, os, subprocess, sys, tempfile, threading, unittest, urllib.error
+import json, os, subprocess, sys, tempfile, threading, unittest, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer; from pathlib import Path
 
 import pytest
@@ -7,14 +7,7 @@ from nagoyaction import linkcheck as lc
 from nagoyaction import _link_provider
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from nagoyalib import load_cli_args
 
 
 HERE = Path(__file__).resolve().parents[1]
@@ -253,7 +246,7 @@ def test_repository_links_are_all_valid():
     assert broken == []
 
 
-_cli_args = load_vendored("nagoyaction_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 
 
 def run_linkcheck(args, *, cwd=None, env=None):

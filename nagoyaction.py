@@ -1763,7 +1763,7 @@ def resolve_ref(repo: str, ref_input: str, runner=subprocess.run) -> tuple[str, 
     """ref を SHA にする。40 桁の SHA はそのまま使う。戻り値は (sha, how)。"""
     text = ref_input.strip()
     if re.fullmatch(r"[0-9a-fA-F]{40}", text):
-        return text.lower(), "workflow_dispatch input"
+        return text.lower(), "commit"
     if re.fullmatch(r"refs/heads/[A-Za-z0-9._/-]+", text):
         return ls_remote(repo, text, runner), text
     if re.fullmatch(r"[A-Za-z0-9._/-]+", text):
@@ -1782,14 +1782,13 @@ def sources_for(root: Path) -> list[Source]:
         data = json.loads(lock.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise LocalCIError(f"vendor.lock.json: {exc}") from exc
-    repos: list[str] = []
-    files = data.get("files", [])
-    if isinstance(files, list):
-        repos = [str(item.get("repository", "")) for item in files if isinstance(item, dict)]
-    elif isinstance(files, dict):
-        repos = [str(item.get("source_repo", "")) for item in files.values() if isinstance(item, dict)]
-    for repo in repos:
-        if repo and repo.lower() not in seen:
+    if not isinstance(data, dict) or data.get("schema") != "vendor-lock/1" or not isinstance(data.get("files"), list):
+        raise LocalCIError("expected vendor-lock/1 files list")
+    for item in data["files"]:
+        repo = item.get("repository") if isinstance(item, dict) else None
+        if not isinstance(repo, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or any(part in (".", "..") for part in repo.split("/")):
+            raise LocalCIError("invalid vendor repository identity")
+        if repo.lower() not in seen:
             key = re.sub(r"[^A-Za-z0-9]+", "_", repo).strip("_").upper()
             found.append(Source(key.lower(), key + "_SHA", repo, None))
             seen.add(repo.lower())
@@ -2624,29 +2623,6 @@ def checkout_aoi(root: Path, resolved: Resolved, *, runner=subprocess.run, remot
     return dest
 
 
-def overlay_nagoyaction(aoi: Path, root: Path, *, runner=subprocess.run) -> None:
-    """このリポジトリの commit 済み tree を Aoi の nagoyaction/ に重ね、tree が一致することを確かめる。"""
-    dest = aoi / "nagoyaction"
-    if dest.exists():
-        shutil.rmtree(dest)
-    dest.mkdir(parents=True)
-    out = _git(runner, ["git", "archive", "HEAD"], cwd=root, timeout=120, text=False)
-    blob = out.stdout if isinstance(out.stdout, bytes) else (out.stdout or "").encode()
-    try:
-        with tarfile.open(fileobj=io.BytesIO(blob), mode="r:") as tar:
-            try:
-                tar.extractall(dest, filter="data")
-            except TypeError:
-                tar.extractall(dest)
-    except (tarfile.TarError, OSError) as exc:
-        raise LocalCIError(f"git archive extract failed: {exc}") from exc
-    _git(runner, ["git", "add", "-A", "nagoyaction"], cwd=aoi, timeout=120)
-    tree = _git(runner, ["git", "write-tree", "--prefix=nagoyaction/"], cwd=aoi, timeout=60).stdout.strip()
-    expected = _git(runner, ["git", "rev-parse", "HEAD^{tree}"], cwd=root, timeout=60).stdout.strip()
-    if tree != expected:
-        raise LocalCIError(f"nagoyaction overlay {tree} does not match HEAD^{{tree}} {expected}")
-
-
 def child_pytest_env(cwd: Path) -> dict:
     env = git_env()
     plugin_root = cwd if (cwd / "nagoyaction.py").is_file() else cwd / "nagoyaction"
@@ -2824,7 +2800,13 @@ def prepare_pytest(root: Path, *, pytest_paths: list[str] | None, skip_pytest: b
     resolved = resolve_source(source, ref, token=token, runner=runner, opener=opener)
     emit(f"Aoi {resolved.sha} from {resolved.how} (repository id {resolved.repository_id})")
     aoi = checkout_aoi(root, resolved, runner=runner)
-    overlay_nagoyaction(aoi, root, runner=runner)
+    ghi = _link_provider("gh_identity")
+    if ghi is None:
+        raise LocalCIError("canonical gh_identity.py is not present")
+    try:
+        ghi.overlay_checkout(root, aoi, "nagoyaction", write=True)
+    except (ghi.GitInspectionError, OSError, ValueError, tarfile.TarError) as exc:
+        raise LocalCIError(f"nagoyaction overlay failed: {exc}") from exc
     emit(f"Aoi checkout {aoi} HEAD {resolved.sha}")
     nodeids = collect_aoi_tests(aoi, runner)
     checks, limits = workflow_checks(root)

@@ -43,9 +43,9 @@ Aoi 固有の変更は上書きしない。過去の byte-identical snapshot に
 
 2026-12-03: SakAnalytics main `a4f9d17ae5cce38e297abd54b29b47d7769b8c64` の全 58 ファイルを取り込み、`sakanalytics/` の Git tree を `bc7868a9869e6cba011321cc103b9db34101d87d` と完全一致させた。Git 接続の DNS 制約により GitHub API で blob と tree を同一 SHA で再構築したスナップショット上書きであり、子コミットを第2親にする非 squash merge は API が拒否したため実施していない。正規の `check_child_heads.py` は tree の一致から同期済み SHA を導く。分析の移動・import 変更を記録する来歴 sidecar を追加し、凍結結果・入力・generator bytes は変更しない。
 
-### 子の検査の本体 `scripts/child_checks.py`（shared-tools.lock）
+### 子の共通検査の正規提供元
 
-6つの子が conftest.py と tests に同じ中身で持っている検査（AOI_ROOT の解決と import 経路、親ワークフローの pin、兄弟・scripts/ への参照禁止、Node 入口と Python の一致）の本体は Aoi の `scripts/child_checks.py` が原本で、`shared-tools.lock.json` で `vendor/aoi/scripts/child_checks.py` として子に配る（numpy_min・py_launch.cjs と同じ契約。標準ライブラリだけ、pytest を import しない）。子に残すのは子ごとに違う値（PIN、第三者依存、既知の例外、Node の入口名）と、本体を呼ぶ数行だけ。採用前に `tests/test_child_checks.py` が各 prefix で子の現在の検査と同じ答えになることを確かめる。採用した子は lock の `consumers` に足す。
+2026-12-04: 配布先がない旧 child_checks.py と採用前の比較テストを撤去した。共通の親ワークフロー参照・Node 実行・Python との一致は親リポジトリの fleet_check.py、Aoi の環境・経路解決は aoi.py、子固有の兄弟 import 制約は各子の現行回帰テストが担う。既存の子 subtree・共有ツールの採用済みロック・研究来歴は変更しない。
 
 2026-12-02（パッケージ再編）: QueRyu `8363a539353b45e0134e44ccbf771d2f494624de`、BlueProbe `61d858f0a64ee9928b57c928f5f50f38d81f1e32`、DRAgoWing `1d88417ac5d8aecd17027932cf2c4d3833d0003c`、NagoyAction `3d303a1e8b3e24dfa4c03240976ab6562d062eeb` を非 squash の git subtree merge で取り込む。4 prefix の tree と子の原本を一致させ、古い import 名の登録・内部ディレクトリの PYTHONPATH 追加を廃止。生成器から NumPy・Polars 最小版と調査証跡を再生成し、固定研究入力・過去の結果 SHA は変更しない。
 

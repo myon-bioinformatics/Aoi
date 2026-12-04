@@ -174,7 +174,8 @@ class RepositoryAuditWorkflowTests(unittest.TestCase):
         self.assertIn("steps.python.outcome == 'success' && github.event_name == 'pull_request'", text)
         self.assertIn('permissions:\n  contents: read', text)
         self.assertIn('reusable-follow-main.yml@main', text)
-        self.assertIn('after: python -S scripts/repo_checks.py shared_tools_lock --refresh-vendored', text)
+        self.assertIn('after: |\n        python -S scripts/repo_checks.py shared_tools_lock --refresh-vendored\n', text)
+        self.assertIn('python -S scripts/stdlib_min.py survey --json docs/evidence/third-party-survey.json', text)
         self.assertNotIn("      - 'Action uses'", (workflows / 'ci-status-label.yml').read_text())
 
 

@@ -227,6 +227,59 @@ def test_ci_command_uses_canonical_cli_args():
     assert failure.value.returncode == 7
 
 
+def test_ci_queryu_verification_preserves_git_blob_bytes(monkeypatch, tmp_path):
+    from runpy import run_path
+    import subprocess
+
+    module = run_path(str(ROOT / "scripts/ci_checks.py"))
+    provider = module["cli_args"]
+    verify = module["cmd_verify_queryu_source"]
+    repo = tmp_path / "queryu"
+    repo.mkdir()
+
+    def git(*args):
+        return provider.run_command(
+            provider.Command(["git", "-C", str(repo), *args]), check=True,
+        ).stdout.strip()
+
+    git("init", "-q")
+    git("config", "core.autocrlf", "false")
+    git("config", "core.safecrlf", "false")
+    git("config", "user.name", "Fixture")
+    git("config", "user.email", "fixture@example.invalid")
+    git("config", "commit.gpgsign", "false")
+    source = repo / "queryulib/ask.py"
+    source.parent.mkdir()
+    data = b"\xff\x00line\r\n"
+    source.write_bytes(data)
+    git("add", "--", "queryulib/ask.py")
+    git("commit", "-q", "-m", "binary fixture")
+    pin = git("rev-parse", "HEAD")
+    monkeypatch.setitem(verify.__globals__, "QUERYU_PIN", pin)
+    real = provider.run_command_bytes
+    calls = []
+
+    def read(command, **kwargs):
+        calls.append(command.argv)
+        result = real(command, **kwargs)
+        assert result.stdout == data
+        return result
+
+    monkeypatch.setattr(provider, "run_command_bytes", read)
+    assert verify(queryu_dir=repo) == 0
+    assert calls == [("git", "-C", str(repo), "show", "HEAD:queryulib/ask.py")]
+    source.write_bytes(b"\xff\x00line\n")
+    with pytest.raises(SystemExit, match="differs from pinned blob"):
+        verify(queryu_dir=repo)
+    with pytest.raises(subprocess.CalledProcessError):
+        real(provider.Command(["git", "-C", str(repo), "show", "HEAD:missing.py"]))
+    calls.clear()
+    monkeypatch.setitem(verify.__globals__, "QUERYU_PIN", "b" * 40)
+    with pytest.raises(SystemExit, match="QueRyu HEAD"):
+        verify(queryu_dir=repo)
+    assert calls == []
+
+
 def test_ci_identity_uses_canonical_provider(monkeypatch, tmp_path):
     import runpy
 

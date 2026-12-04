@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -115,9 +114,8 @@ def cmd_verify_queryu_source(*, queryu_dir: Path) -> int:
     got = cli_args.run_command(cli_args.Command(["git", "-C", str(queryu_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
     if got != QUERYU_PIN:
         raise SystemExit(f"QueRyu HEAD {got} != {QUERYU_PIN}")
-    blob = subprocess.run(
-        ["git", "-C", str(queryu_dir), "show", "HEAD:queryulib/ask.py"],
-        capture_output=True, check=True,
+    blob = cli_args.run_command_bytes(
+        cli_args.Command(["git", "-C", str(queryu_dir), "show", "HEAD:queryulib/ask.py"]),
     ).stdout
     disk = (queryu_dir / "queryulib" / "ask.py").read_bytes()
     if blob != disk:

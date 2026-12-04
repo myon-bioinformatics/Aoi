@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -52,28 +51,21 @@ def cmd_resolve_aoi(gh_identity_path: Path) -> int:
     return 0
 
 
-def _git_head(repo_dir: Path) -> str:
-    return subprocess.run(
-        ["git", "-C", str(repo_dir), "rev-parse", "HEAD"],
-        check=True, capture_output=True, text=True,
-    ).stdout.strip()
-
-
 def cmd_verify_checkouts(root: Path, *, aoi_sha: str, lab_sha: str, queryu_sha: str) -> int:
     """Confirm exact HEAD SHAs of Aoi, mcp-toolcall-lab, and canonical QueRyu source."""
     deps = root / ".test-deps"
-    got_aoi = _git_head(deps / "aoi")
+    cli = load_cli_args()
+    got_aoi = cli.run_command(cli.Command(["git", "-C", str(deps / "aoi"), "rev-parse", "HEAD"]), check=True).stdout.strip()
     if got_aoi != aoi_sha:
         _fail(f"Aoi HEAD mismatch: expected {aoi_sha}, got {got_aoi}")
-    got_lab = _git_head(deps / "lab")
+    got_lab = cli.run_command(cli.Command(["git", "-C", str(deps / "lab"), "rev-parse", "HEAD"]), check=True).stdout.strip()
     if got_lab != lab_sha:
         _fail(f"lab HEAD mismatch: expected {lab_sha}, got {got_lab}")
-    got_queryu = _git_head(deps / "queryu")
+    got_queryu = cli.run_command(cli.Command(["git", "-C", str(deps / "queryu"), "rev-parse", "HEAD"]), check=True).stdout.strip()
     if got_queryu != queryu_sha:
         _fail(f"QueRyu HEAD mismatch: expected {queryu_sha}, got {got_queryu}")
-    blob = subprocess.run(
-        ["git", "-C", str(deps / "queryu"), "show", "HEAD:queryu.py"],
-        check=True, capture_output=True,
+    blob = cli.run_command_bytes(
+        cli.Command(["git", "-C", str(deps / "queryu"), "show", "HEAD:queryu.py"]),
     ).stdout
     disk = (deps / "queryu/queryu.py").read_bytes()
     if blob != disk:

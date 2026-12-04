@@ -149,6 +149,44 @@ def test_aoi_resolver_reuses_reviewed_gh_identity(monkeypatch, tmp_path):
     assert not output.exists() and not summary.exists()
 
 
+def test_ci_checkout_verification_preserves_raw_git_bytes(tmp_path, monkeypatch):
+    import pytest
+    import subprocess
+
+    cli = load_cli_args()
+    helper = cli.load_vendored("blueprobe_ci_checks_test", ROOT / "scripts/ci_checks.py")
+    root = tmp_path / "workspace"
+    sha = "a" * 40
+    data = b"\xff\x00line\r\n"
+    source = root / ".test-deps/queryu/queryu.py"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(data)
+    seen = []
+
+    def head(command, **kwargs):
+        assert kwargs["check"] is True
+        assert command.argv[-2:] == ("rev-parse", "HEAD")
+        seen.append(command.argv)
+        return cli.CommandResult(command.argv, 0, sha + "\n", "", True)
+
+    def blob(command, **kwargs):
+        assert command.argv[-2:] == ("show", "HEAD:queryu.py")
+        seen.append(command.argv)
+        return subprocess.CompletedProcess(command.argv, 0, data, b"")
+
+    monkeypatch.setattr(cli, "run_command", head)
+    monkeypatch.setattr(cli, "run_command_bytes", blob)
+    assert helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha, queryu_sha=sha) == 0
+    assert len(seen) == 4
+    source.write_bytes(b"\xfe\x00line\n")
+    with pytest.raises(SystemExit):
+        helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha, queryu_sha=sha)
+    seen.clear()
+    with pytest.raises(SystemExit):
+        helper.cmd_verify_checkouts(root, aoi_sha="b" * 40, lab_sha=sha, queryu_sha=sha)
+    assert len(seen) == 1
+
+
 def test_aoi_resolver_checkout_is_pinned_and_precedes_resolution():
     job = fleet.workflow_job(ROOT, "resolve-vendor")
     assert "repository: myon-bioinformatics/gh_identity" in job

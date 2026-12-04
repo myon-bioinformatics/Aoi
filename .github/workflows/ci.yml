@@ -234,12 +234,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Aoi
-          ref: ${{ needs.resolve-vendor.outputs.sha }}
+          # Temporary immutable integration checkout for Aoi #332/#336; restore resolved main after coordinated sync.
+          ref: 084e009d5b7b089b316e0aee531486a0f935bc8c
           path: .test-deps/aoi
           persist-credentials: false
       - name: Source checkout provenance
         env:
-          EXPECTED_SHA: ${{ needs.resolve-vendor.outputs.sha }}
+          EXPECTED_SHA: 084e009d5b7b089b316e0aee531486a0f935bc8c
           EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
         run: |

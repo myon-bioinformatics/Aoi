@@ -184,7 +184,8 @@ def test_ci_ref_resolution_rejects_ambiguous_wrong_and_failed_results(monkeypatc
             helper._cmd_resolve_repo(args)
         assert not output.exists()
     monkeypatch.setattr(cli, "run_command", lambda *a, **k: SimpleNamespace(returncode=None, stdout="", stderr=""))
-    assert helper._cmd_resolve_repo(args) != 0
+    with pytest.raises(SystemExit):
+        helper._cmd_resolve_repo(args)
     assert not output.exists()
     monkeypatch.setattr(cli, "run_command", lambda *a, **k: SimpleNamespace(returncode=0, stdout=f"{sha}\t{ref}\n", stderr=""))
     assert helper._cmd_resolve_repo(args) == 0

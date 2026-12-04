@@ -61,27 +61,9 @@ def _cmd_resolve_repo(args: argparse.Namespace) -> int:
     if SHA_RE.fullmatch(ref):
         sha = ref
     elif REF_RE.fullmatch(ref):
-        url = f"https://github.com/{args.repo}"
-        res = cli_args.run_command(
-            cli_args.Command(["git", "ls-remote", url, ref]),
-            cwd=ROOT,
-            env=_git_env(),
-            capture=True,
-            timeout=60,
-        )
-        if res.returncode != 0:
-            if res.stderr:
-                sys.stderr.write(res.stderr)
-            return int(res.returncode or 1)
-        lines = [line for line in (res.stdout or "").splitlines() if line.strip()]
-        if len(lines) != 1:
-            raise SystemExit(f"Could not resolve a single ref for {args.repo} {ref}")
-        parts = lines[0].split("\t")
-        if len(parts) != 2 or parts[1] != ref:
-            raise SystemExit(f"Resolved ref does not match {ref}")
-        sha = parts[0]
-        if not SHA_RE.fullmatch(sha):
-            raise SystemExit(f"Resolved ref for {args.repo} is not a commit SHA: {sha}")
+        sha = cli_args.ls_remote(args.repo, ref)
+        if sha is None or not SHA_RE.fullmatch(sha):
+            raise SystemExit(f"Could not resolve an exact commit SHA for {args.repo} {ref}")
     else:
         raise SystemExit(f"ref must be refs/... or a 40-character SHA: {ref}")
 

@@ -284,7 +284,7 @@ def test_known_sources_and_vendor_lock(tmp_path):
         "myon-bioinformatics/markdown": 1374546518,
         "myon-bioinformatics/PySaiyanWeBoo": 1382466695,
     }
-    (tmp_path / "vendor.lock.json").write_text(json.dumps({"files": [
+    (tmp_path / "vendor.lock.json").write_text(json.dumps({"schema": "vendor-lock/1", "files": [
         {"repository": "myon-bioinformatics/markdown"},
         {"repository": "example/new-vendor"},
     ]}), encoding="utf-8")
@@ -292,6 +292,19 @@ def test_known_sources_and_vendor_lock(tmp_path):
     assert repos.count("myon-bioinformatics/markdown") == 1
     extra = next(s for s in localci.sources_for(tmp_path) if s.repo == "example/new-vendor")
     assert extra.repository_id is None
+
+
+@pytest.mark.parametrize("document", [
+    {"schema": "vendor-lock/1", "files": {"old": {"source_repo": "owner/repo"}}},
+    {"files": [{"repository": "owner/repo"}]},
+    {"schema": "vendor-lock/1", "files": [{"source_repo": "owner/repo"}]},
+    {"schema": "vendor-lock/1", "files": [{"repository": "../repo"}]},
+    {"schema": "vendor-lock/1", "files": [None]},
+])
+def test_sources_for_rejects_retired_or_invalid_lock_shapes(tmp_path, document):
+    (tmp_path / "vendor.lock.json").write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(localci.LocalCIError):
+        localci.sources_for(tmp_path)
 
 
 @pytest.mark.parametrize("bad_field,bad_value", [("id", 1), ("full_name", "myon-bioinformatics/web-ui"), ("private", True)])
@@ -331,7 +344,7 @@ def test_resolve_checks_repository_id_and_ref_forms():
 
     source = localci.SOURCES[0]
     direct = localci.resolve_source(source, SHA_A.upper(), opener=opener, runner=runner)
-    assert direct.sha == SHA_A and direct.how == "workflow_dispatch input" and calls == []
+    assert direct.sha == SHA_A and direct.how == "commit" and calls == []
     branched = localci.resolve_source(source, "topic", opener=opener, runner=runner)
     assert branched.sha == SHA_C and branched.how == "refs/heads/topic"
     explicit = localci.resolve_source(source, "refs/heads/feature", opener=opener, runner=runner)

@@ -7,7 +7,6 @@ budget probe execution, and follow-main test checks.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import os
 import re
 import shutil
@@ -20,14 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
-def _load_cli_args():
-    name = "nagoyaction_ci_checks_cli_args"
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, ROOT / "vendor/cli_args.py")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(ROOT))
+from nagoyalib import load_cli_args
 
 
 def _is_strict(force_strict: bool = False) -> bool:
@@ -39,7 +33,7 @@ def _is_strict(force_strict: bool = False) -> bool:
 
 
 def _verify_aoi_sha(aoi_dir: Path, expected_sha: str, *, strict: bool, summary_repo_id: str | None = None) -> None:
-    cli_args = _load_cli_args()
+    cli_args = load_cli_args()
     if not SHA_RE.fullmatch(expected_sha):
         raise SystemExit("resolved Aoi SHA missing")
     res = cli_args.run_command(
@@ -69,7 +63,7 @@ def _verify_aoi_sha(aoi_dir: Path, expected_sha: str, *, strict: bool, summary_r
 
 
 def _cmd_verify_vendor_aoi(args: argparse.Namespace) -> int:
-    cli_args = _load_cli_args()
+    cli_args = load_cli_args()
     uv_res = cli_args.run_command(cli_args.Command(["uv", "--version"]), cwd=ROOT, capture=False)
     if uv_res.returncode != 0:
         return int(uv_res.returncode or 1)
@@ -97,7 +91,7 @@ def _cmd_overlay_aoi(args: argparse.Namespace) -> int:
 
 
 def _cmd_polars_real(args: argparse.Namespace) -> int:
-    cli_args = _load_cli_args()
+    cli_args = load_cli_args()
     aoi_dir = (ROOT / args.aoi).resolve()
     out_path = Path(args.out)
     if not out_path.is_absolute():
@@ -150,7 +144,7 @@ def _cmd_polars_real(args: argparse.Namespace) -> int:
 
 
 def _cmd_assert_unimportable(args: argparse.Namespace) -> int:
-    cli_args = _load_cli_args()
+    cli_args = load_cli_args()
     # A venv's Python can be a symlink; resolving it would bypass pyvenv.cfg.
     py_path = (ROOT / args.python).absolute()
     probe = (
@@ -170,7 +164,7 @@ def _cmd_assert_unimportable(args: argparse.Namespace) -> int:
 
 
 def _cmd_verify_localci_budgets(args: argparse.Namespace) -> int:
-    cli_args = _load_cli_args()
+    cli_args = load_cli_args()
     t0 = time.monotonic()
     sync_res = cli_args.run_command(
         cli_args.Command(["uv", "sync", "--project", "tools/localci-env", "--locked", "--python", "3.12"]),
@@ -213,7 +207,7 @@ def _cmd_verify_localci_budgets(args: argparse.Namespace) -> int:
 
 
 def _cmd_follow_main_check(args: argparse.Namespace) -> int:
-    cli_args = _load_cli_args()
+    cli_args = load_cli_args()
     aoi_dir = (ROOT / args.aoi).resolve()
     if aoi_dir.exists():
         shutil.rmtree(aoi_dir)

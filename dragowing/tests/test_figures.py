@@ -1,5 +1,5 @@
 """図のデータは season.jsonl / propositions.jsonl の値と一致する。丸めない。"""
-import importlib.util, ast, html, json, operator, os, subprocess, sys, tempfile
+import ast, html, json, operator, os, subprocess, sys, tempfile
 from pathlib import Path; from unittest.mock import MagicMock, patch
 
 import pytest
@@ -15,14 +15,7 @@ from dragowing import read_jsonl
 from queryulib.ask import registration_status
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from draglib import load_vendored
 
 
 _cli_args = load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")

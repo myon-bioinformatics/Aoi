@@ -803,8 +803,9 @@
       "import_sites": 2
     },
     "pysaiyanweboo": {
-      "attribute_uses": 7,
+      "attribute_uses": 8,
       "attributes": {
+        "add_back_nav": 1,
         "bundle_css": 1,
         "css_source": 1,
         "js_source": 1,
@@ -814,8 +815,9 @@
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 7,
+          "attribute_uses": 8,
           "attributes": {
+            "add_back_nav": 1,
             "bundle_css": 1,
             "css_source": 1,
             "js_source": 1,
@@ -823,9 +825,9 @@
             "stat_tiles": 1,
             "theme_switch_html": 1
           },
-          "dynamic_import_sites": 1,
+          "dynamic_import_sites": 0,
           "files": 2,
-          "import_sites": 1
+          "import_sites": 2
         }
       },
       "declared": [
@@ -840,13 +842,13 @@
           "name": "pysaiyanweboo"
         }
       ],
-      "distinct_attributes": 6,
-      "dynamic_import_sites": 1,
+      "distinct_attributes": 7,
+      "dynamic_import_sites": 0,
       "files": 2,
-      "import_sites": 1
+      "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1466,
+      "attribute_uses": 1478,
       "attributes": {
         "ExitCode.OK": 3,
         "ExitCode.TESTS_FAILED": 3,
@@ -862,7 +864,7 @@
         "mark.skipif": 9,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 571,
+        "raises": 583,
         "skip": 13,
         "warns": 3,
         "xfail": 1
@@ -885,7 +887,7 @@
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 72,
+          "attribute_uses": 76,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -896,15 +898,15 @@
             "importorskip": 6,
             "mark.parametrize": 31,
             "mark.usefixtures": 2,
-            "raises": 21,
+            "raises": 25,
             "skip": 1
           },
           "dynamic_import_sites": 0,
-          "files": 10,
-          "import_sites": 10
+          "files": 11,
+          "import_sites": 12
         },
         "dragowing": {
-          "attribute_uses": 80,
+          "attribute_uses": 87,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -912,7 +914,7 @@
             "importorskip": 1,
             "mark.parametrize": 24,
             "mark.skipif": 1,
-            "raises": 43
+            "raises": 50
           },
           "dynamic_import_sites": 0,
           "files": 13,
@@ -933,7 +935,7 @@
           "import_sites": 10
         },
         "pythdragoras": {
-          "attribute_uses": 209,
+          "attribute_uses": 210,
           "attributes": {
             "UsageError": 2,
             "approx": 50,
@@ -942,7 +944,7 @@
             "importorskip": 1,
             "mark.parametrize": 46,
             "mark.skipif": 2,
-            "raises": 95,
+            "raises": 96,
             "skip": 2,
             "warns": 2
           },
@@ -1042,8 +1044,8 @@
       ],
       "distinct_attributes": 18,
       "dynamic_import_sites": 1,
-      "files": 104,
-      "import_sites": 107
+      "files": 105,
+      "import_sites": 109
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -1253,6 +1255,16 @@
       "dynamic_lines": [],
       "file": "blueprobe/tests/test_blueprobe_observations.py",
       "import_sites": 1,
+      "package": "pytest",
+      "tree": "blueprobe"
+    },
+    {
+      "attributes": {
+        "raises": 4
+      },
+      "dynamic_lines": [],
+      "file": "blueprobe/tests/test_fleet.py",
+      "import_sites": 2,
       "package": "pytest",
       "tree": "blueprobe"
     },
@@ -1529,7 +1541,9 @@
       "tree": "dragowing"
     },
     {
-      "attributes": {},
+      "attributes": {
+        "raises": 7
+      },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_fleet.py",
       "import_sites": 1,
@@ -1557,12 +1571,12 @@
       "tree": "dragowing"
     },
     {
-      "attributes": {},
-      "dynamic_lines": [
-        36
-      ],
+      "attributes": {
+        "add_back_nav": 1
+      },
+      "dynamic_lines": [],
       "file": "dragowing/tests/test_heatmap_page.py",
-      "import_sites": 0,
+      "import_sites": 1,
       "package": "pysaiyanweboo",
       "tree": "dragowing"
     },
@@ -2273,7 +2287,7 @@
       "attributes": {
         "fixture": 1,
         "mark.parametrize": 2,
-        "raises": 3
+        "raises": 4
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_littlebit_survey.py",

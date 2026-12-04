@@ -9,13 +9,15 @@ are unchanged. `observe` still holds the DOM and node list; this is not streamin
 
 ```sh
 python -S -m unittest discover -s tests -p test_blueprobe_observations.py -v
-python -S scripts/benchmark_accessible_walk.py
+python -m pytest -q tests/test_fleet.py -k accessible_walk_evidence
 ```
 
-Two tests pass: 30 seeded mixed-depth documents yield identical preorder and full
-reports against the original recursive definition; a document deeper than the
-current recursion limit raises RecursionError under that definition and succeeds
-under the new walker, including the public observe result and DOM-index key.
+Existing regression tests use 30 seeded mixed-depth documents to compare preorder
+and full reports against an independent recursive reference **inside the test**.
+The depth-limit negative case continues to verify `RecursionError` for that
+reference and correct results from the canonical iterative `_walk`.
+Those tests remain in `tests/test_blueprobe_observations.py`. The separate
+recursive-vs-iterative **benchmark executable** was retired.
 
 CPython 3.12.14/Linux, parsing excluded, one warmup and seven alternating timings:
 
@@ -29,12 +31,14 @@ Raw evidence is in `accessible-walk-measurement.json`. Small trees may be slight
 slower. These results concern isolated traversal, not full parsing/observation,
 build time or CI duration. No dependencies added.
 
-## Optimized Python guard
+## Current regression and historical evidence
 
-Benchmark parity checks use explicit conditions and `SystemExit`, so they remain
-active under `python -O`. A subprocess regression test injects incorrect results
-and verifies a nonzero exit with a mismatch diagnostic and no success JSON:
+`tests/test_blueprobe_observations.py` owns functional parity and deep-tree
+negative coverage, including the public observation output. No old walker
+is executed in production. `tests/test_fleet.py` verifies that the old
+standalone benchmark file is absent while its JSON evidence is preserved.
 
-```sh
-uv run --locked pytest -q tests/test_fleet.py -k mismatch_exits_under_optimization
-```
+The 2026 benchmark figures above remain historical results, not newly
+measured CI numbers. The benchmark's special `python -O` subprocess guard
+was removed along with that standalone executable. The normal CI test
+suite continues to exercise the canonical iterative implementation.

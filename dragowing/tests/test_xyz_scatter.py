@@ -1,16 +1,16 @@
 import json
 import re
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 from dragowing import xyz_figure
+from draglib import load_vendored
 
 
 REPO = Path(__file__).resolve().parents[1]
+run_cli = load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py").run_cli
 
 
 def test_csv():
@@ -38,18 +38,6 @@ def test_invalid(data):
         xyz_figure(data)
 
 
-def run_cli(entry, *args, cwd, stdin=None):
-    return subprocess.run(
-        [sys.executable, "-I", "-S", *entry, *args],
-        cwd=cwd,
-        input=stdin,
-        capture_output=True,
-        encoding="utf-8",
-        check=False,
-        timeout=20,
-    )
-
-
 def read_figure(result):
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("<!DOCTYPE html>")
@@ -67,10 +55,10 @@ def test_standalone_cli_file(tmp_path, suffix, delimiter, flags):
         encoding="utf-8",
     )
     result = run_cli(
-        [str(REPO / "dragowing.py")],
+        REPO / "dragowing.py",
         "--csv", str(table), "--x", "east", "--y", "north", "--z", "up",
         "--point-label", "name", *flags,
-        cwd=tmp_path,
+        cwd=tmp_path, python_options=("-I", "-S"), timeout=20,
     )
     figure = read_figure(result)
     trace = figure["data"][0]
@@ -81,14 +69,16 @@ def test_standalone_cli_file(tmp_path, suffix, delimiter, flags):
 
 @pytest.mark.parametrize(("stdin", "flags"), [("x,y,z\n1,2,3\n", ()), ("x\ty\tz\n1\t2\t3\n", ("--tsv",))])
 def test_standalone_cli_stdin(tmp_path, stdin, flags):
-    result = run_cli([str(REPO / "dragowing.py")], "--csv", "-", *flags, cwd=tmp_path, stdin=stdin)
+    result = run_cli(REPO / "dragowing.py", "--csv", "-", *flags, cwd=tmp_path,
+                     stdin=stdin, python_options=("-I", "-S"), timeout=20)
     assert read_figure(result)["data"][0]["z"] == [3]
 
 
 @pytest.mark.parametrize("row", ["NaN,2,3", "1,inf,3", "1,2,-inf", "1,2,1e999"])
 def test_cli_rejects_nonfinite_coordinates(tmp_path, row):
     result = run_cli(
-        [str(REPO / "dragowing.py")], "--csv", "-", cwd=tmp_path, stdin=f"x,y,z\n{row}\n",
+        REPO / "dragowing.py", "--csv", "-", cwd=tmp_path, stdin=f"x,y,z\n{row}\n",
+        python_options=("-I", "-S"), timeout=20,
     )
     assert result.returncode == 1
     assert result.stdout == ""
@@ -108,8 +98,8 @@ def test_aoi_subtree_cli(tmp_path, aoi_root):
         shutil.copyfile(REPO / name, subtree / name)
 
     result = run_cli(
-        ["aoi.py", "dragowing/dragowing.py"], "--csv", "-",
-        cwd=tmp_path, stdin="x,y,z\n4,5,6\n",
+        "aoi.py", "dragowing/dragowing.py", "--csv", "-",
+        cwd=tmp_path, stdin="x,y,z\n4,5,6\n", python_options=("-I", "-S"), timeout=20,
     )
     trace = read_figure(result)["data"][0]
     assert (trace["x"], trace["y"], trace["z"]) == ([4], [5], [6])

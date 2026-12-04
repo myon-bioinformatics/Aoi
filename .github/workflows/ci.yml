@@ -199,12 +199,22 @@ jobs:
           persist-credentials: false
       - name: Verify pinned ONTO graph source
         run: python -S scripts/ci_checks.py verify-onto-source --dir .test-deps/onto-graph
+      - name: Stage pinned CCCC distribution inspection
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/CaChereCyCle
+          ref: 6405fdfad3dfe7c402fafa55acc57d179b9bdca5
+          path: .test-deps/cccc
+          sparse-checkout: cccclib/distribution.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - run: python -m compileall -q -x '\.test-deps' .
       - run: uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest -q --junitxml=reports/junit.xml
         env:
           AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
           PYTHONPATH: ${{ github.workspace }}/.test-deps/queryu
           DRAGOWING_ONTO_ROOT: ${{ github.workspace }}/.test-deps/onto-graph
+          DRAGOWING_DISTRIBUTION_AUDIT: ${{ github.workspace }}/.test-deps/cccc/cccclib/distribution.py
       - name: Real packages, then record render_md and load_overlap
         if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
         env:

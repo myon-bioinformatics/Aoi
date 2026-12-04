@@ -1240,12 +1240,20 @@ def ffss_figures(records: dict[tuple[str, str], list[dict]]) -> dict[str, dict]:
 
 # --- 🖼️ 図の JSON → SVG（親の plotly_min、Chrome なし） -----------------------------------------------
 
+def _distribution_source(checkout_path, installed_path):
+    """Resolve the same locked source in a checkout or its wheel package-dir."""
+    root = Path(__file__).resolve().parent
+    source = root / checkout_path
+    return source if source.is_file() else root / installed_path
+
+
 @lru_cache(maxsize=1)
 def plotly_min():
     """vendor/tools/stdlib_min/plotly_min.py（親の stdlib_min を vendor.lock.json で固定）。名前は子どうしでぶつからないように。"""
-    path = Path(__file__).resolve().parent / "vendor" / "tools" / "stdlib_min" / "plotly_min.py"
+    path = _distribution_source("vendor/tools/stdlib_min/plotly_min.py",
+                                "draglib/_plotly_backend/plotly_min.py")
     if not path.is_file():
-        raise FileNotFoundError(f"plotly_min が無い: {path}（DRAgoWing のリポジトリから動かす）")
+        raise FileNotFoundError(f"locked plotly_min.py is missing: {path}")
     spec = importlib.util.spec_from_file_location("dragowing_plotly_min", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -1891,9 +1899,10 @@ def _markdown_library():
 
     名前は子どうしでぶつからないように dragowing_markdown。Python-Markdown（PyPI）は使わない。
     """
-    path = Path(__file__).resolve().parent / "vendor" / "markdown" / "markdown.py"
+    path = _distribution_source("vendor/markdown/markdown.py",
+                                "draglib/_markdown_backend/markdown.py")
     if not path.is_file():
-        raise FileNotFoundError(f"markdown.py が無い: {path}（DRAgoWing のリポジトリから動かす）")
+        raise FileNotFoundError(f"locked markdown.py is missing: {path}")
     spec = importlib.util.spec_from_file_location("dragowing_markdown", path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module  # dataclass が自分のモジュールを引く

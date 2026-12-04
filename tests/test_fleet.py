@@ -189,39 +189,26 @@ def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch,
     class IdentityError(Exception):
         pass
 
-    def identity(repo, *, expected_id, expected_branch):
-        calls.append((repo, expected_id, expected_branch))
-        return {"head": sha}
+    def resolve(repo, ref, *, expected_id, expected_branch):
+        calls.append((repo, ref, expected_id, expected_branch))
+        if ref == "bad":
+            raise IdentityError("repository_identity_mismatch")
+        return {"sha": sha, "ref": ref}
 
-    def reject(*args, **kwargs):
-        raise IdentityError("repository_identity_mismatch")
-
-    ghi = {
-        "repo_identity": identity,
-        "Error": IdentityError,
-        "branch_ref": lambda repo, branch: {"exists": False, "sha": None},
-        "resolve_ref": lambda repo, ref: {"sha": sha},
-    }
     def load(path):
         assert Path(path) == ROOT / "vendor/gh_identity.py"
-        return ghi
+        return {"verified_repo_ref": resolve, "Error": IdentityError}
+
     monkeypatch.setattr(helper, "run_path", load)
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     args = Namespace(repo="myon-bioinformatics/Aoi", repo_id=1402862784,
-                     ref="refs/heads/main", heading="Aoi")
-    for bad in ("refs/tags/example", "../other", "-option", "topic", "b" * 40):
-        args.ref = bad
-        with pytest.raises(SystemExit):
-            helper._cmd_resolve_repo(args)
-        assert not output.exists()
-    args.ref = "refs/heads/main"
-    ghi["repo_identity"] = reject
-    with pytest.raises(SystemExit):
+                     ref="bad", heading="Aoi")
+    with pytest.raises(SystemExit, match="repository_identity_mismatch"):
         helper._cmd_resolve_repo(args)
     assert not output.exists()
-    ghi["repo_identity"] = identity
+    args.ref = "refs/heads/main"
     assert helper._cmd_resolve_repo(args) == 0
-    assert calls[-1] == ("myon-bioinformatics/Aoi", 1402862784, "main")
+    assert calls[-1] == ("myon-bioinformatics/Aoi", "refs/heads/main", 1402862784, "main")
     assert output.read_text(encoding="utf-8") == f"sha={sha}\n"

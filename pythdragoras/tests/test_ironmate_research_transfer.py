@@ -1,24 +1,40 @@
-"""Regression tests for stdlib research modules transferred from Ironmate into PythDRagoras/core."""
+"""Regression tests for stdlib research modules transferred from Ironmate into PythDRagoras/pythlib."""
 from __future__ import annotations
 
 from fractions import Fraction
 import io
 import unittest
 
-import adaptive_fingerprint
-import bit_representation
-import boundary_synthesis
-import boundary_twins
-import instance_scene
-import littlebit_jev_3way_survey as survey3
-import littlebit_jev_5way_survey as survey5
-import observable_choice
-import robust_observation
-import stream_phase_report
-import survey_holdout
+from pythlib import adaptive_fingerprint
+from pythlib import bit_representation
+from pythlib import boundary_synthesis
+from pythlib import boundary_twins
+from pythlib import instance_scene
+from pythlib import littlebit_jev_3way_survey as survey3
+from pythlib import littlebit_jev_5way_survey as survey5
+from pythlib import observable_choice
+from pythlib import robust_observation
+from pythlib import stream_phase_report
+from pythlib import survey_holdout
 
 
 class TransferredResearchModulesTests(unittest.TestCase):
+    def test_comparison_grid_preserves_both_masks(self):
+        grid = survey3.comparison_grid(2, 2, {0, 3}, {1, 3})
+        self.assertEqual(grid["matrix"], [[1, 2], [0, 3]])
+        flat = [v for row in grid["matrix"] for v in row]
+        self.assertEqual({i for i, v in enumerate(flat) if v & 1}, {0, 3})
+        self.assertEqual({i for i, v in enumerate(flat) if v & 2}, {1, 3})
+        self.assertEqual([v["color"] for v in grid["items"]],
+                         ["#eeeeee", "#e6ae24", "#d44848", "#169b62"])
+        large = survey3.comparison_grid(128, 128, {16383}, {0})
+        self.assertEqual(large["matrix"][0][0], 2)
+        self.assertEqual(large["matrix"][-1][-1], 1)
+        for width, height, truth in ((0, 2, set()), (129, 1, set()), (2, 2, {4}),
+                                     (2, 2, {-1}), (2, 2, {True})):
+            with self.assertRaises(ValueError):
+                survey3.comparison_grid(width, height, truth, set())
+
     def test_adaptive_fingerprint_lazy_gate_and_tie_escalation(self):
         def forbidden():
             self.fail("fine encoder called on easy negative")

@@ -32,8 +32,8 @@ _stdlib_overlap = _dragowing.load_overlap
 
 def _engines():
     # PythDRagoras の propositions と rule_search。場所は呼び出し側（Aoi の aoi.py）が入れる
-    propositions = _sibling("propositions", "PythDRagoras")
-    rule_search = _sibling("rule_search", "PythDRagoras")
+    propositions = _sibling("pythlib.propositions", "PythDRagoras")
+    rule_search = _sibling("pythlib.rule_search", "PythDRagoras")
     return rule_search, propositions
 
 

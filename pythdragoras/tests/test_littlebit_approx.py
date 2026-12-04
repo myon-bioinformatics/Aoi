@@ -7,15 +7,15 @@ import numpy as np
 import polars as pl
 import pytest
 
-import littlebit_approx as la
-import littlebit_prune
-import propositions as pr
-import rule_search as rs
-from littlebit_approx import (
+from pythlib import littlebit_approx as la
+from pythlib import littlebit_prune
+from pythlib import propositions as pr
+from pythlib import rule_search as rs
+from pythlib.littlebit_approx import (
     attach_loadings, compare, derive, indicator_matrix, load_cycle, pattern_sign, top_view,
 )
-from registration_audit import audit_record, classify
-from rule_search import search
+from pythlib.registration_audit import audit_record, classify
+from pythlib.rule_search import search
 
 import aoi_paths
 

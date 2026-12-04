@@ -4,7 +4,7 @@ Node entries through the vendored py_launch.cjs, launcher contract.
 共通の検査（lock のバイトと出どころ・親の参照・action のピン・ジョブの中身・Node と Python の一致・ランチャーの契約）は
 親の fleet_check に任せ、ここにはこのリポジトリの期待値（ピン・ツール・ケース・文言）だけを残す。
 
-Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- <core|npb>/<tool>.py ARGS` (no per-tool wrapper).
+Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- pythlib/<tool>.py ARGS` (no per-tool wrapper).
 """
 from __future__ import annotations
 import sys
@@ -37,11 +37,11 @@ ACCEPTED = {
     "vendor/py_launch.cjs",
     "vendor/fleet_check.py",
 }  # 🔁 locked destinations; they follow main
-# Node 入口: ツール名 -> 本体（トップにはメインだけ。ツールは core/ と npb/ にいる）。環境変数は <TOOL>_PYTHON
+# Node 入口: ツール名 -> 本体（トップにはメインだけ。ツールは pythlib/ にいる）。環境変数は <TOOL>_PYTHON
 SCRIPTS = {
-    "littlebit_survey": "core/littlebit_survey.py",
-    "score_sensitivity": "npb/score_sensitivity.py",
-    "season_sensitivity": "npb/season_sensitivity.py",
+    "littlebit_survey": "pythlib/littlebit_survey.py",
+    "score_sensitivity": "pythlib/score_sensitivity.py",
+    "season_sensitivity": "pythlib/season_sensitivity.py",
 }
 CASES = [{"id": "help", "args": ["--help"], "rc": 0}, {"id": "bogus", "args": ["--bogus"], "rc": 2}]
 NODE = fleet.node(ci_jobs=None)
@@ -148,3 +148,22 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
     def test_no_top_level_vendor_package_imports(self):
         assert fleet.check_no_vendor_package_imports(ROOT) == []
+
+
+class SharedFailureHandoffTests(unittest.TestCase):
+    def test_parity_has_only_the_automatic_ci_entry(self):
+        self.assertFalse((ROOT / ".github/workflows/python-result-parity.yml").exists())
+        parity = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
+        self.assertIn("github.event_name == 'pull_request' || github.event_name == 'push'", parity)
+        self.assertIn('candidate-versions: "3.12"', parity)
+        self.assertIn("compare-python-results@main", parity)
+
+    def test_all_ci_prerequisites_reach_parent_collector(self):
+        job = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
+        self.assertIn("needs: [changes, test, vendor-dispatch, actionlint, python-result-parity]", job)
+        self.assertIn("if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}", job)
+        self.assertIn("producer-failed: ${{ contains(needs.*.result, 'failure') }}", job)
+        self.assertIn("reusable-junit-identity.yml@main", job)
+        self.assertIn("contents: read", job)
+        self.assertIn("actions: read", job)
+        self.assertNotIn(": write", job)

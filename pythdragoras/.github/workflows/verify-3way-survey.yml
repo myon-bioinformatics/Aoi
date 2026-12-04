@@ -3,15 +3,15 @@ name: LittleBit-Jev 3-Way and 5-Way Survey Verification
 on:
   pull_request:
     paths:
-      - "core/littlebit_jev_3way_survey.py"
-      - "core/littlebit_jev_5way_survey.py"
+      - "pythlib/littlebit_jev_3way_survey.py"
+      - "pythlib/littlebit_jev_5way_survey.py"
       - "tests/test_ironmate_research_transfer.py"
       - ".github/workflows/verify-3way-survey.yml"
   push:
     branches: [main]
     paths:
-      - "core/littlebit_jev_3way_survey.py"
-      - "core/littlebit_jev_5way_survey.py"
+      - "pythlib/littlebit_jev_3way_survey.py"
+      - "pythlib/littlebit_jev_5way_survey.py"
       - "tests/test_ironmate_research_transfer.py"
       - ".github/workflows/verify-3way-survey.yml"
   schedule:
@@ -40,11 +40,46 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
+      # Explicit provider checkout only for research rendering; no installed dependency.
+      - name: Checkout shared grid renderer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ascii_artist
+          ref: dbb0e9e64986e9ca673292c8f3dec7b8db1a7d8b
+          path: .test-deps/ascii_artist
+          persist-credentials: false
       # Regression tests/JUnit remain in the existing Python test workflow.
       - name: Run paired held-out CPU benchmark
-        run: python -S core/littlebit_jev_3way_survey.py --trials 40 --train-trials 4 --large-raster
+        run: python -S pythlib/littlebit_jev_3way_survey.py --trials 40 --train-trials 4 --large-raster
+      - name: Render and verify shared comparison grids
+        env:
+          PYTHONPATH: ${{ github.workspace }}/.test-deps/ascii_artist
+        run: |
+          python -S - <<'PY'
+          import json
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          from ascii_artist import grid_svg
+          folder = Path("build/three-way-survey")
+          paths = sorted(folder.glob("*.grid.json"))
+          assert paths, "missing comparison grids"
+          for path in paths:
+              data = json.loads(path.read_text())
+              matrix = data["matrix"]
+              colors = {str(p["value"]): p["color"] for p in data["items"]}
+              output = folder / path.name.replace(".grid.json", ".svg")
+              output.write_text(grid_svg(data, pixel_width=512, pixel_height=512), encoding="utf-8")
+              root = ET.parse(output).getroot()
+              rects = list(root.iter("{http://www.w3.org/2000/svg}rect"))
+              assert len(rects) == sum(map(len, matrix))
+              for rect, (y, x, v) in zip(rects, ((y, x, v) for y, row in enumerate(matrix)
+                                                   for x, v in enumerate(row)), strict=True):
+                  assert (rect.get("data-grid-row"), rect.get("data-grid-column"),
+                          rect.get("data-grid-value"), rect.get("fill")) == (
+                              str(y), str(x), str(v), colors[str(v)])
+          PY
       - name: Run topology, phase-ring and Boolean probe experiments
-        run: python -S core/littlebit_jev_5way_survey.py --trials 25
+        run: python -S pythlib/littlebit_jev_5way_survey.py --trials 25
       - name: Write readable summary
         run: |
           cat build/three-way-survey/report.md >> "$GITHUB_STEP_SUMMARY"

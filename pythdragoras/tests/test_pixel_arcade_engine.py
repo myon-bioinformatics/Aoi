@@ -1,9 +1,9 @@
-"""Regression tests for core/pixel_arcade_engine.py transferred from Ironmate."""
+"""Regression tests for pythlib/pixel_arcade_engine.py transferred from Ironmate."""
 from __future__ import annotations
 
 import unittest
 
-import pixel_arcade_engine as pae
+from pythlib import pixel_arcade_engine as pae
 
 
 class PixelArcadeEngineTests(unittest.TestCase):

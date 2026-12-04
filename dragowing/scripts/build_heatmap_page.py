@@ -3,7 +3,7 @@ scripts/build_heatmap_page.py`` writes it to stdout).
 
 Its parts are PySaiyanWeBoo's, the pinned ``pysaiyanweboo`` (📦 the ``pages`` group in pyproject.toml): the stylesheet (``bundle_css``), the theme switch, the stat tiles and the browser modules (ui.js,
 scroll.js, records.js for the drafts, imagestudio.js for PNG Base64 and heatmap colors). Only the heatmap controls,
-axes, and other page-specific behavior live here; matrix parsing is dragowing.py's ``HEATMAP_MATRIX_JS``.
+axes, and other page-specific behavior live here; the browser matrix parser is the existing PSWB imagestudio module.
 """
 import json
 import sys
@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT)]
 import pysaiyanweboo as ui  # noqa: E402  (📦 the pinned PySaiyanWeBoo)
-from dragowing import HEATMAP_MATRIX_JS, PALETTE  # noqa: E402
+from dragowing import PALETTE  # noqa: E402
 
 # 🎨 The heatmap's own rules, after PySaiyanWeBoo's sheet (every theme of the switch, scroll, records).
 HEATMAP_CSS = """@layer components{
@@ -52,7 +52,7 @@ a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizi
 
 # 🧩 Named PSWB exports used by this page; scroll.js also binds [data-ui-scroll] on load.
 MODULES = (("ui.js", ("copyText", "bindTheme")), ("scroll.js", ("refreshScroll",)), ("records.js", ("bindDrafts", "downloadText")),
-           ("imagestudio.js", ("heatmapColor", "pngPayload")))
+           ("imagestudio.js", ("heatmapColor", "pngPayload", "matrix")))
 
 PAGE = r"""<!doctype html>
 <html lang="ja">
@@ -219,7 +219,6 @@ SCRIPT = r"""(() => {
   let PALETTE = [...DEFAULT_PALETTE];
   const clone = structuredClone;
   function fail(message) { throw Error(message); }
-__CORE__
   const ui = globalThis.PySaiyanWeBoo;
   const heatColor = (value, low, high, levels = 0) => ui.heatmapColor(value, low, high, levels, PALETTE);
   ui.bindTheme(document);
@@ -393,7 +392,7 @@ __CORE__
         return { source: traces[chosen], traceCount: traces.length };
       }
       el("trace-wrap").hidden = true;
-      return { source: parsed, traceCount: 1 };
+      return { source: parsed, matrixSource: traces[0], traceCount: 1 };
     }
     el("trace-wrap").hidden = true;
     return { source: parsed, traceCount: 0 };
@@ -798,8 +797,8 @@ __CORE__
     clearOutput();
     try {
       const paletteLabel = applyPalette();
-      const { source } = parseInputSource(el("source").value, el("format").value, Number(el("trace-index").value || 0));
-      let data = matrix(source);
+      const { source, matrixSource = source } = parseInputSource(el("source").value, el("format").value, Number(el("trace-index").value || 0));
+      let data = ui.matrix(matrixSource);
       data = transformData(data, el("transpose").checked, el("flip-y").checked);
 
       const zminRaw = el("zmin").value.trim(), zmaxRaw = el("zmax").value.trim();
@@ -919,7 +918,7 @@ def page() -> str:
                            ("欠測 (null)", "—", "透明セル")))
     modules = "".join(ui.module_script(ui.js_source(name) + (
         f"\nObject.assign(globalThis.PySaiyanWeBoo ??= {{}}, {{ {', '.join(names)} }});\n" if names else "")) for name, names in MODULES)
-    script = SCRIPT.replace("__PALETTE__", json.dumps(PALETTE)).replace("__CORE__", HEATMAP_MATRIX_JS)
+    script = SCRIPT.replace("__PALETTE__", json.dumps(PALETTE))
     return (PAGE.replace("__STYLE_CSS__", css)
             .replace("__THEME_SWITCH__", ui.theme_switch_html(control="select", legend="テーマ"))
             .replace("__STATS__", f'<div id="stats" hidden>{stats}</div>')

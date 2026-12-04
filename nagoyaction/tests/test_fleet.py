@@ -52,11 +52,23 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
         "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
         "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
+        "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),
+        "vendor/gh_identity-LICENSE": ("myon-bioinformatics/gh_identity", "LICENSE"),
+        "vendor/queryu.py": ("myon-bioinformatics/QueRyu", "queryu.py"),
+        "vendor/QueRyu-LICENSE": ("myon-bioinformatics/QueRyu", "LICENSE"),
+        "vendor/cacherecycle.py": ("myon-bioinformatics/CaChereCyCle", "cacherecycle.py"),
+        "vendor/CaChereCyCle-LICENSE": ("myon-bioinformatics/CaChereCyCle", "LICENSE"),
     }
     rows = fleet.check_lock(ROOT, sources=sources)
     assert set(rows) == set(sources)  # no row from any other repository either
     launcher = rows["vendor/py_launch.cjs"]["commit"]
     assert rows["vendor/aoi-LICENSE"]["commit"] == launcher
+    for source, license_path in (
+        ("vendor/gh_identity.py", "vendor/gh_identity-LICENSE"),
+        ("vendor/queryu.py", "vendor/QueRyu-LICENSE"),
+        ("vendor/cacherecycle.py", "vendor/CaChereCyCle-LICENSE"),
+    ):
+        assert rows[source]["commit"] == rows[license_path]["commit"]
     assert (ROOT / "vendor/aoi-LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
     assert not (ROOT / "vendor/uv_tool_build.py").exists()  # 📦 the root pyproject.toml is the uv tool (uv tool install .)
 
@@ -76,7 +88,7 @@ def test_every_action_is_pinned_to_its_reviewed_commit():
         "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
         "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",
         "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
-        "astral-sh/setup-uv": "2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1",
+        "astral-sh/setup-uv": "36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
     }
     assert {action for action, _, version in fleet.check_actions(ROOT, pins=pins) if version} == set(pins)
 
@@ -143,3 +155,16 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
     def test_no_top_level_vendor_package_imports(self):
         assert fleet.check_no_vendor_package_imports(ROOT) == []
+
+
+class SharedFailureHandoffTests(unittest.TestCase):
+    def test_all_ci_prerequisites_reach_parent_collector(self):
+        with self.subTest(collector="failure-identity"):
+            job = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
+            self.assertIn("needs: [rfp-contract, real-local-forge, changes, resolve-vendor, vendor-aoi, test, polars-min, actionlint, local-ci, python-result-parity]", job)
+            self.assertIn("if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}", job)
+            self.assertIn("producer-failed: ${{ contains(needs.*.result, 'failure') }}", job)
+            self.assertIn("reusable-junit-identity.yml@main", job)
+            self.assertIn("contents: read", job)
+            self.assertIn("actions: read", job)
+            self.assertNotIn(": write", job)

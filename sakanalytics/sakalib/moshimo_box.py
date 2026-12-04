@@ -289,7 +289,7 @@ def readout(table: dict, strength: str = "usually") -> dict:
     and the judgement code.
     """
     import polars as pl
-    import propositions as pr
+    from pythlib import propositions as pr
 
     prop = {"id": "MOSHIMO", "statement": "if A then B (synthetic)", "strength": strength,
             "if": [{"col": "A", "op": "==", "value": 1}], "then": [{"col": "B", "op": "==", "value": 1}]}

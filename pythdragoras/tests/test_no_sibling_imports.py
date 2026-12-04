@@ -43,7 +43,7 @@ def _sources():
 
 
 def _local_modules():
-    return {p.stem for d in (".", "core", "npb", "tests") for p in (ROOT / d).glob("*.py")}
+    return {p.stem for d in (".", "tests") for p in (ROOT / d).glob("*.py")} | {"pythlib"}
 
 
 def _uses(tree):
@@ -82,7 +82,7 @@ def test_known_exceptions_are_still_used():
 def test_aoi_layout_shim_is_gone():
     assert not (ROOT / "aoi_layout.py").exists()
     for name in ("littlebit_approx.py", "littlebit_holdout.py"):
-        tree = ast.parse((ROOT / "core" / name).read_text(encoding="utf-8"), filename=name)
+        tree = ast.parse((ROOT / "pythlib" / name).read_text(encoding="utf-8"), filename=name)
         imported = [alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
         imported += [node.module.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module]
         assert "aoi_layout" not in imported

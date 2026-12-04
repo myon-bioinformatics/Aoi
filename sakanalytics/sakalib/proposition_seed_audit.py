@@ -20,7 +20,7 @@ if _TOP not in sys.path:
     sys.path.insert(1, _TOP)
 
 import polars as pl
-import propositions as pr
+from pythlib import propositions as pr
 from sakalib import league_laboratory as lab
 
 SCHEMA = 'aoi-proposition-seed-evaluation/1'

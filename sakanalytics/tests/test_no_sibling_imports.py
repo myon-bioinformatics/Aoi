@@ -24,10 +24,10 @@ KNOWN_EXCEPTIONS = {
     ("tests/test_sakanalytics.py", "path:scripts"),
     # このリポジトリの scripts/ のベンチマーク（-O ガードが親の fleet_check.run_main に渡す場所）。Aoi の scripts/ ではない
     ("tests/test_fleet.py", "path:scripts/benchmark_neighbor_retention.py"),
-    ("sakalib/proposition_seed_audit.py", "import:propositions"),
-    ("sakalib/synthetic_rule_discovery.py", "import:propositions"),
+    ("sakalib/proposition_seed_audit.py", "import:pythlib"),
+    ("sakalib/synthetic_rule_discovery.py", "import:pythlib"),
     # もしもボックスの --readout / readout() は、同じ表を PythDRagoras の評価で読み戻す（任意。遅延 import）
-    ("sakalib/moshimo_box.py", "import:propositions"),
+    ("sakalib/moshimo_box.py", "import:pythlib"),
 }
 
 

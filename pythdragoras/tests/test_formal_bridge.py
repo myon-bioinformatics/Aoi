@@ -11,7 +11,7 @@ from pathlib import Path
 import unittest
 
 
-SOURCE = Path(__file__).resolve().parents[1] / "core" / "bitwise_surrogate.py"
+SOURCE = Path(__file__).resolve().parents[1] / "pythlib" / "bitwise_surrogate.py"
 SPEC = importlib.util.spec_from_file_location("formal_bridge_subject", SOURCE)
 bs = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(bs)

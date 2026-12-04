@@ -20,6 +20,7 @@ import argparse, base64, html, http.client, importlib, importlib.util, json, mat
 import urllib.error, urllib.request
 from collections import Counter, deque
 from copy import deepcopy
+from fractions import Fraction
 from functools import lru_cache
 from html import escape
 from html.parser import HTMLParser
@@ -220,7 +221,7 @@ def _sibling(module: str, project: str):
     try:
         return importlib.import_module(module)
     except ModuleNotFoundError as error:
-        if error.name != module:
+        if error.name != module and not (error.name and module.startswith(error.name + ".")):
             raise
         raise ModuleNotFoundError(
             f"{module}（{project}）が見つからない。Aoi の aoi.py から動かす: python aoi.py dragowing/dragowing.py RESULTS"
@@ -471,20 +472,6 @@ def forms_text(results: Path, ident: str | None = None) -> str:
     items, present = load_items(results)
     chosen = select_items(items, present, [ident] if ident else None)
     return "\n\n".join(render_item(item) for item in chosen)
-
-
-def forms_main(argv=None) -> int:
-    """``python dragowing.py RESULTS --forms [--id P1]`` と同じ。旧 ``python dragowing/forms.py --results … --id …``。"""
-    parser = argparse.ArgumentParser(description="四つの形の 2×2 と条件の論理記号を出す")
-    parser.add_argument("--results", type=Path, required=True, help="propositions.jsonl・sets.jsonl のあるディレクトリ")
-    parser.add_argument("--id", help="この ID だけ。省略すると読み込んだ順")
-    args = parser.parse_args(argv)
-    try:
-        print(forms_text(args.results, args.id))
-    except (FileNotFoundError, ValueError) as exc:
-        print(str(exc), file=sys.stderr)
-        return 1
-    return 0
 
 
 # ====================================================================================================
@@ -1324,7 +1311,205 @@ def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
     return spec
 
 
-def matrix_figure(x, y, z, *, title="", x_title="", y_title="") -> dict:
+def _figure_color(color):
+    """A finite, literal display color usable by Plotly and plotly_min."""
+    if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        raise ValueError("figure color must be #RRGGBB")
+    return color.lower()
+
+
+def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
+                       y_title="", value_suffix="", value_prefix="", value_format=None,
+                       barmode="stack"):
+    """Compare explicit parts on a shared axis without normalization.
+
+    Each series has a name, values aligned with labels and an optional literal
+    color. Stack requires nonnegative values; relative stacks positive and
+    negative values separately from zero. Reuse bar_figure and the existing
+    Plotly/plotly_min renderers without inferring totals or status.
+    """
+    if barmode not in ("stack", "relative"):
+        raise ValueError("stacked barmode must be stack or relative")
+    labels = list(labels)
+    if not 1 <= len(labels) <= 100:
+        raise ValueError("stacked bar needs 1..100 categories")
+    if not isinstance(series, (list, tuple)) or not 1 <= len(series) <= 16:
+        raise ValueError("stacked bar needs 1..16 series")
+    traces, names = [], set()
+    for i, item in enumerate(series):
+        if (not isinstance(item, dict) or set(item) - {"name", "values", "color"}
+                or not {"name", "values"} <= set(item)):
+            raise ValueError("stacked series requires name and values")
+        name, values = item["name"], item["values"]
+        if not isinstance(name, str) or not name.strip() or name in names:
+            raise ValueError("stacked series names must be unique nonempty strings")
+        names.add(name)
+        if (not isinstance(values, (list, tuple)) or any(
+                type(v) not in (int, float) or (barmode == "stack" and v < 0)
+                for v in values)):
+            raise ValueError("stacked series needs numeric values (nonnegative for stack)")
+        color = _figure_color(item.get("color", SERIES_COLORS[i % len(SERIES_COLORS)]))
+        spec = bar_figure(labels, values, title=title, name=escape(name),
+                          x_title=x_title, y_title=y_title, orientation=orientation,
+                          value_suffix=value_suffix, value_prefix=value_prefix,
+                          value_format=value_format)
+        trace = spec["data"][0]
+        # The static renderer places text at the end of each bar; on stacked
+        # traces those labels can overlap. Preserve the formatted values in
+        # hover/customdata and let the caller supply a text/metric summary.
+        trace["customdata"] = trace.pop("text")
+        trace.pop("textposition")
+        trace["hovertemplate"] = "%{customdata}<extra>%{fullData.name}</extra>"
+        trace["marker"] = {"color": color}
+        traces.append(trace)
+    axis = "x" if orientation == "h" else "y"
+    try:
+        for row in zip(*(t[axis] for t in traces)):
+            # Opposite signs never cancel when stacked from zero.
+            for values in ([v for v in row if v >= 0], [v for v in row if v < 0]):
+                if not math.isfinite(math.fsum(values)):
+                    raise ValueError("stacked total must be finite")
+    except OverflowError as exc:
+        raise ValueError("stacked total must be finite") from exc
+    layout = spec["layout"]
+    layout.update(barmode=barmode, showlegend=True)
+    if barmode == "relative":
+        layout[axis + "axis"]["zeroline"] = True
+    if orientation == "h":
+        layout["yaxis"].update(categoryorder="array", categoryarray=labels,
+                               autorange="reversed")
+    result = {"data": traces, "layout": layout}
+    json.dumps(result, allow_nan=False)
+    return result
+
+
+def needle_figure(value, lo, hi, *, title="", unit="", ticks=None,
+                  value_format=None, tick_format=None) -> dict:
+    """🧭 静止した針メーター: 半円の目盛り・目盛りの数字・針 1 本・数値の表示。
+
+    左端が lo、右端が hi。value は [lo, hi] の外なら ValueError（丸めず・黙って切り詰めず、
+    呼び出し側に直させる。bar_figure / range_screen_figure と同じく入力を検証して拒否する）。
+    lo・hi・value・ticks は有限の int / float だけ（bool・NaN・inf は拒否）、lo < hi。
+    値は trace.meta に入力のまま残す。表示の文字は value_format / tick_format（Python の数値書式）が
+    あればそれ、なければ str(値)。ticks を省くと lo から hi まで 5 つの等間隔
+    （割り切れるときは int、そうでなければ最も近い float）。
+    描くのは bar_figure と同じ plotly の figure JSON で、図形の座標だけが針の角度から計算した幾何。
+    HTML の plotly.js も、固定済み plotly_min の SVG（figure_svg）も同じ JSON を読む。
+    動き・ホバーに頼る情報は無い（hoverinfo は skip）。
+    """
+    def number(name, v):
+        if type(v) not in (int, float) or not math.isfinite(v):
+            raise ValueError(f"needle {name} must be a finite number")
+        return v
+
+    lo, hi, value = number("min", lo), number("max", hi), number("value", value)
+    if not lo < hi:
+        raise ValueError("needle min must be less than max")
+    if not lo <= value <= hi:
+        raise ValueError("needle value must be within min..max")
+    for name, text in (("title", title), ("unit", unit)):
+        if not isinstance(text, str):
+            raise TypeError(f"needle {name} must be a string")
+    for name, fmt in (("value_format", value_format), ("tick_format", tick_format)):
+        if fmt is not None and not isinstance(fmt, str):
+            raise TypeError(f"needle {name} must be a string or None")
+    if ticks is None:
+        a, b = Fraction(lo), Fraction(hi)
+        ticks = [(lambda f: int(f) if f.denominator == 1 else float(f))(a + (b - a) * i / 4)
+                 for i in range(5)]
+    else:
+        ticks = [number("tick", t) for t in ticks]
+        if not 2 <= len(ticks) <= 50:
+            raise ValueError("needle ticks must have 2..50 entries")
+        if any(not lo <= t <= hi for t in ticks) or any(a >= b for a, b in zip(ticks, ticks[1:])):
+            raise ValueError("needle ticks must increase within min..max")
+
+    def shown(v, fmt):
+        return str(v) if fmt is None else format(v, fmt)
+
+    def at(v, radius):
+        """v の位置（左端 = 180°、右端 = 0°）を半径 radius の点にする。"""
+        angle = math.pi * (1 - (v - lo) / (hi - lo))
+        return radius * math.cos(angle), radius * math.sin(angle)
+
+    ink, needle = "#1a1a1a", "#b3261e"   # 白地とのコントラストは 4.5 以上
+    arc = [at(lo + (hi - lo) * i / 120, 1.0) for i in range(121)]
+    tip, hub = at(value, 0.8), (0.0, 0.0)
+    skip = dict(hoverinfo="skip", showlegend=False)
+    data = [
+        dict(type="scatter", mode="lines", x=[x for x, _ in arc], y=[y for _, y in arc],
+             line=dict(color="#555555", width=3), **skip),
+        dict(type="scatter", mode="lines", x=[hub[0], tip[0]], y=[hub[1], tip[1]],
+             line=dict(color=needle, width=4), name="needle",
+             meta=dict(value=value, min=lo, max=hi), **skip),
+        dict(type="scatter", mode="markers", x=[hub[0]], y=[hub[1]],
+             marker=dict(color=needle, size=14), **skip),
+    ]
+    shapes = [dict(type="line", xref="x", yref="y", x0=at(t, 0.9)[0], y0=at(t, 0.9)[1],
+                   x1=at(t, 1.0)[0], y1=at(t, 1.0)[1], line=dict(color="#555555", width=2))
+              for t in ticks]
+    note = dict(xref="x", yref="y", showarrow=False, xanchor="center", yanchor="middle")
+    annotations = [dict(note, x=at(t, 1.14)[0], y=at(t, 1.14)[1], text=escape(shown(t, tick_format)),
+                        font=dict(size=13, color=ink)) for t in ticks]
+    annotations.append(dict(note, x=0, y=-0.22, font=dict(size=24, color=ink),
+                            text="<b>" + escape(shown(value, value_format) + unit) + "</b>"))
+    hidden = dict(visible=False, showgrid=False, zeroline=False, tickvals=[], fixedrange=True)
+    layout = _base_layout(
+        title={"text": title}, width=400, height=280,
+        margin=dict(l=24, r=24, t=56 if title else 16, b=16),
+        xaxis=dict(hidden, range=[-1.35, 1.35]),
+        yaxis=dict(hidden, range=[-0.4, 1.25], scaleanchor="x", scaleratio=1),
+        shapes=shapes, annotations=annotations, showlegend=False)
+    spec = {"data": data, "layout": layout}
+    json.dumps(spec, allow_nan=False)
+    return spec
+
+
+def _matrix_color_range(color_range):
+    if type(color_range) not in (list, tuple) or len(color_range) != 2:
+        raise ValueError("color_range needs two finite bounds")
+    low, high = color_range
+    try:
+        valid = (all(type(v) in (int, float) and math.isfinite(v) for v in (low, high))
+                 and low < high and math.isfinite(high-low))
+    except OverflowError:
+        valid = False
+    if not valid:
+        raise ValueError("color_range requires an increasing finite interval")
+    return low, high
+
+
+def _matrix_color_value(value, low, high):
+    try:
+        valid = type(value) in (int, float) and math.isfinite(value) and low <= value <= high
+    except OverflowError:
+        valid = False
+    if not valid:
+        raise ValueError("matrix value outside shared color range")
+
+
+def matrix_colors(matrix, *, color_range):
+    """Explicit color rows for static grids, using the existing heat_color.
+
+    No normalization of the source matrix, domain inference or rounding.
+    The caller can share one declared range across source and approximation.
+    """
+    low, high = _matrix_color_range(color_range)
+    if (type(matrix) is not list or not 1 <= len(matrix) <= 64
+            or type(matrix[0]) is not list or not 1 <= len(matrix[0]) <= 64):
+        raise ValueError("matrix colors require 1..64 rows and columns")
+    width = len(matrix[0])
+    result = []
+    for row in matrix:
+        if type(row) is not list or len(row) != width:
+            raise ValueError("matrix colors require rectangular rows")
+        for value in row:
+            _matrix_color_value(value, low, high)
+        result.append([heat_color(value, low, high) for value in row])
+    return result
+
+
+def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None) -> dict:
     """🟦 分野を問わない行列の図（ヒートマップ）。ラベルの順と欠けを残し、呼び出し側のデータは写す。旧 Aoi の plot_specs。"""
     x, y, z = list(x), list(y), [list(row) for row in z]
     if len(z) != len(y) or any(len(row) != len(x) for row in z):
@@ -1335,6 +1520,16 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="") -> dict:
                        "xaxis": {"type": "category", "title": {"text": x_title}},
                        "yaxis": {"type": "category", "categoryorder": "array",
                                  "categoryarray": deepcopy(y), "title": {"text": y_title}}}}
+    if color_range is not None:
+        low, high = _matrix_color_range(color_range)
+        for row in z:
+            for value in row:
+                if value is not None:
+                    _matrix_color_value(value, low, high)
+        # Existing Plotly / plotly_min handle the color axis. Use the same
+        # five stops as heat_color; exact raster colors may round differently.
+        spec["data"][0].update(zmin=low, zmax=high, zauto=False,
+                               colorscale=[[i/(len(PALETTE)-1), c] for i,c in enumerate(PALETTE)])
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -1885,10 +2080,12 @@ def xyz_figure(text, columns=("x", "y", "z"), *, delimiter=",", label=None):
     return {"data": [trace], "layout": {"scene": {**scene, "aspectmode": "data"}, "height": 570}}
 
 
-def structure_figure(graph):
-    """Display measured XYZ coordinates and the contact candidates supplied by SSIS."""
+def structure_figure(graph, *, group_by="element", backbone_paths=None):
+    """Display measured XYZ and supplied contact/guide paths; never infer bonds."""
     if graph.get("schema") != "structure-graph/1" or graph.get("unit") != "angstrom":
         raise ValueError("expected structure-graph/1 in angstrom")
+    if group_by not in ("element", "chain"):
+        raise ValueError("group_by must be element or chain")
     atom_nodes = [n for n in graph["nodes"] if n["type"] == "Atom"]
     atoms = {n["id"]: n for n in atom_nodes}
     if len(atoms) != len(atom_nodes):
@@ -1908,17 +2105,74 @@ def structure_figure(graph):
         traces.append(dict(type="scatter3d", mode="lines", name="接触候補", **lines,
                            line=dict(color="#7794a0", width=3), text=hover, hovertemplate="%{text}<extra></extra>"))
     colors = {"C": "#626d7c", "N": "#3c66ae", "O": "#c84d52", "P": "#a0539f", "S": "#b98b16"}
-    for element in sorted({a["element"] for a in atoms.values()}):
-        group = [a for a in atoms.values() if a["element"] == element]
-        labels = [escape(" ".join(str(a[k]) for k in ("chain", "residue", "residue_id", "name", "altloc")).strip())
-                  for a in group]
-        traces.append(dict(type="scatter3d", mode="markers", name=escape(element), text=labels,
-                           marker=dict(size=4, color=colors.get(element, "#408878")),
-                           hovertemplate="%{text}<br>(%{x}, %{y}, %{z}) Å<extra></extra>",
-                           **{axis: [a[axis] for a in group] for axis in "xyz"}))
+    palette = ("#365eaa", "#8a4eaa", "#438366", "#ca7840", "#d03483",
+               "#0998b2", "#81732a", "#825744", "#667a8e", "#a6444c")
+    chain_colors = {chain: palette[i % len(palette)] for i, chain in
+                    enumerate(sorted({a["chain"] for a in atom_nodes}))}
+
+    def label(atom):
+        return escape(" ".join(str(atom[k]) for k in
+                               ("chain", "residue", "residue_id", "name", "altloc")).strip())
+
+    if backbone_paths is not None:
+        if not isinstance(backbone_paths, (list, tuple)):
+            raise ValueError("backbone_paths must be an ordered path list")
+        groups = {}
+        used = set()
+        for path in backbone_paths:
+            if (not isinstance(path, dict) or set(path) != {"chain", "kind", "atom_ids"}
+                    or not isinstance(path["chain"], str)
+                    or path["kind"] not in ("protein", "dna", "rna")
+                    or not isinstance(path["atom_ids"], (list, tuple)) or not path["atom_ids"]):
+                raise ValueError("invalid backbone path")
+            chain, kind = path["chain"], path["kind"]
+            ids = path["atom_ids"]
+            if any(not isinstance(i, str) or i not in atoms for i in ids):
+                raise ValueError("unknown backbone atom ID")
+            marker = "CA" if kind == "protein" else "C4'"
+            for i in ids:
+                if i in used or atoms[i]["chain"] != chain or atoms[i]["name"] != marker:
+                    raise ValueError("invalid or repeated backbone atom")
+                used.add(i)
+            groups.setdefault((chain, kind), []).append(ids)
+        for (chain, kind), paths in groups.items():
+            coords = {axis: [] for axis in "xyz"}
+            hover, identities = [], []
+            for ids in paths:
+                for i in ids:
+                    for axis in "xyz":
+                        coords[axis].append(atoms[i][axis])
+                    hover.append(label(atoms[i]))
+                    identities.append(i)
+                for axis in "xyz":
+                    coords[axis].append(None)
+                hover.append("")
+                identities.append(None)
+            traces.append(dict(type="scatter3d", mode="lines+markers",
+                               name=escape(f"{chain or '_'} · {kind} guide"),
+                               legendgroup=escape(chain), text=hover, customdata=identities,
+                               meta={"chain": chain, "kind": kind, "atom_paths": [list(p) for p in paths]},
+                               hovertemplate="%{text}<br>(%{x}, %{y}, %{z}) Å<extra></extra>",
+                               line=dict(color=chain_colors[chain], width=6),
+                               marker=dict(color=chain_colors[chain], size=2), **coords))
+    for key in sorted({a[group_by] for a in atom_nodes}):
+        group = [a for a in atom_nodes if a[group_by] == key]
+        trace = dict(type="scatter3d", mode="markers",
+                     name=escape(key if group_by == "element" else f"{key or '_'} · atoms"),
+                     text=[label(a) for a in group], ids=[a["id"] for a in group],
+                     marker=dict(size=4, color=(colors.get(key, "#408878") if group_by == "element"
+                                                else chain_colors[key])),
+                     hovertemplate="%{text}<br>(%{x}, %{y}, %{z}) Å<extra></extra>",
+                     **{axis: [a[axis] for a in group] for axis in "xyz"})
+        if group_by == "chain":
+            trace.update(legendgroup=escape(key), meta={"chain": key})
+        traces.append(trace)
     scene = {axis + "axis": {"title": {"text": axis.upper() + " (Å)"}} for axis in "xyz"}
     title = f"モデル {escape(str(graph['model']))} · {len(atoms)} 原子 · 接触候補 {len(contacts)}/{graph['contact_count']}"
-    return {"data": traces, "layout": {"title": {"text": title}, "scene": {**scene, "aspectmode": "data"}, "height": 570}}
+    layout = {"title": {"text": title}, "scene": {**scene, "aspectmode": "data"}, "height": 570}
+    if group_by == "chain":
+        layout["legend"] = {"groupclick": "toggleitem"}
+    return {"data": traces, "layout": layout}
 
 
 def graph_spine_positions(nodes, edges, spine, *, dims=2):
@@ -1981,17 +2235,79 @@ def graph_spine_positions(nodes, edges, spine, *, dims=2):
     return {n: points[n] for n in nodes}
 
 
+def graph_lane_positions(lanes, *, x_coordinates=None):
+    """Place ordered groups in separate columns, without inferring any edges.
+
+    Each lane is an ordered sequence of unique node IDs (empty lanes retain
+    their x coordinate). Default columns are numbered from zero; explicit
+    finite distinct x coordinates support centered or unequal spacing. Each
+    lane is independently centered in the unit y interval, top to bottom.
+    Returned positions are ordinary graph_figure input, not source geometry.
+    """
+    if not isinstance(lanes, (list, tuple)) or not lanes:
+        raise ValueError("one or more ordered lanes required")
+    if x_coordinates is None:
+        x_coordinates = range(len(lanes))
+    xs = list(x_coordinates)
+    if (len(xs) != len(lanes) or any(type(x) not in (int, float) for x in xs)):
+        raise ValueError("one finite x coordinate per lane")
+    try:
+        xs = [float(x) for x in xs]
+    except OverflowError as exc:
+        raise ValueError("lane coordinate must be finite") from exc
+    if not all(math.isfinite(x) for x in xs) or len(set(xs)) != len(xs):
+        raise ValueError("lane coordinates must be finite and distinct")
+    positions = {}
+    for x, lane in zip(xs, lanes):
+        if not isinstance(lane, (list, tuple)):
+            raise ValueError("each lane must be an ordered sequence")
+        for i, node in enumerate(lane):
+            if not isinstance(node, str) or not node or node in positions:
+                raise ValueError("lane node IDs must be nonempty and globally unique")
+            positions[node] = (x, 1. - (i + .5) / len(lane))
+    if not positions:
+        raise ValueError("at least one lane node required")
+    return positions
+
+
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
-                 spine=None, labels="all"):
+                 spine=None, labels="all", node_labels=None, edge_labels=None,
+                 node_colors=None, edge_colors=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
     positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。
-    spine は明示した枢軸の順序。labels="spine" は軸以外の常時ラベルを省略するが、ホバーには全節点名を残す。"""
+    spine は明示した枢軸の順序。labels="spine" は軸以外の常時ラベルを省略するが、ホバーには全節点名を残す。
+    node_labels は ID から表示名への対応、edge_labels は入力辺と同順の関係名。表示だけを変え、関係・方向は推論しない。
+    Optional node_colors and edge_colors are explicit #RRGGBB lists in input order;
+    colored edge traces retain original indices and the existing sampled routes.
+    Parallel/reciprocal edges occupy distinct sampled curves; self-edges use closed loops.
+    Node IDs, input edge order and coordinates are retained; only drawing geometry changes."""
     nodes = [str(n) for n in nodes]
     index = {n: i for i, n in enumerate(nodes)}
     if not nodes or len(index) != len(nodes) or dims not in (2, 3):
         raise ValueError("unique nodes and dims 2 or 3 required")
+    if node_labels is not None:
+        if (not isinstance(node_labels, dict) or set(node_labels) != set(nodes)
+                or any(not isinstance(v, str) or not v.strip() for v in node_labels.values())):
+            raise ValueError("node_labels needs one nonempty string per node ID")
+    edges = [(str(a), str(b)) for a, b in edges]
+    if any(a not in index or b not in index for a, b in edges):
+        raise ValueError("edge to an unknown node")
+    if edge_labels is not None:
+        if (not isinstance(edge_labels, (list, tuple)) or len(edge_labels) != len(edges)
+                or any(not isinstance(v, str) or not v.strip() for v in edge_labels)):
+            raise ValueError("edge_labels needs one nonempty string per edge")
+    def colors_for(colors, count, name):
+        if colors is None:
+            return None
+        if not isinstance(colors, (list, tuple)) or len(colors) != count:
+            raise ValueError(f"{name} needs one color per input item")
+        return [_figure_color(color) for color in colors]
+    node_colors = colors_for(node_colors, len(nodes), "node_colors")
+    edge_colors = colors_for(edge_colors, len(edges), "edge_colors")
+    if edge_colors is not None and len(set(edge_colors)) > 16:
+        raise ValueError("at most 16 distinct edge colors")
     values = [1.0] * len(nodes) if values is None else [float(v) for v in values]
     if len(values) != len(nodes) or not all(math.isfinite(v) for v in values):
         raise ValueError("one finite value per node")
@@ -2015,36 +2331,106 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         if any(len(p) != dims or not all(math.isfinite(c) for c in p) for p in points):
             raise ValueError(f"{dims} finite coordinates per node")
     axes = "xyz"[:dims]
-    lines = {axis: [] for axis in axes}
-    for a, b in edges:
-        if str(a) not in index or str(b) not in index:
-            raise ValueError("edge to an unknown node")
+    line_groups = {None: {axis: [] for axis in axes}} if edge_colors is None or not edges else {}
+    line_indices = {color: [] for color in line_groups}
+    relation_points, relation_hover = [], []
+    counts = Counter(edges)
+    seen, coincident = Counter(), Counter()
+    # A local normal follows the ordered edge. Opposite directions therefore
+    # occupy opposite sides without changing node positions or edge order.
+    def normal(delta):
+        major = max(range(dims), key=lambda k: abs(delta[k]))
+        other = (major + 1) % dims
+        side = [0.] * dims
+        side[major], side[other] = -delta[other], delta[major]
+        return side
+
+    def append_path(path, lines):
         for k, axis in enumerate(axes):
-            lines[axis].extend((points[index[str(a)]][k], points[index[str(b)]][k], None))
+            lines[axis].extend(p[k] for p in path)
+            lines[axis].append(None)
+
+    span = max(max(p[k] for p in points) - min(p[k] for p in points)
+               for k in range(dims)) or 1.
+    for i, (a, b) in enumerate(edges):
+        color = None if edge_colors is None else edge_colors[i]
+        if color not in line_groups:
+            line_groups[color] = {axis: [] for axis in axes}
+            line_indices[color] = []
+        lines = line_groups[color]
+        line_indices[color].append(i)
+        key = (a, b)
+        seen[key] += 1
+        start, end = points[index[a]], points[index[b]]
+        delta = [y - x for x, y in zip(start, end)]
+        if start == end:
+            # Closed sampled circles, including distinct IDs with coincident
+            # explicit positions. Nested radii distinguish each occurrence.
+            coincident[start] += 1
+            radius = .14 * span * (1 + .6 * (coincident[start] - 1))
+            direction = -1 if a > b else 1
+            def point(t):
+                angle = direction * math.tau * t
+                return (start[0] + radius * (1 - math.cos(angle)),
+                        start[1] + radius * math.sin(angle), *start[2:])
+            path = [start] + [point(j / 24) for j in range(1, 24)] + [end]
+            tangent = tuple(x - y for x, y in zip(point(.76), point(.74)))
+            arrow_scale = 2 * radius
+            label = point(.5)
+        else:
+            reverse = counts[b, a]
+            lane = seen[key] if reverse else seen[key] - (counts[key] + 1) / 2
+            side = normal(delta)
+            def point(t):
+                return tuple(x + t * d + .22 * lane * 4 * t * (1 - t) * n
+                             for x, d, n in zip(start, delta, side))
+            path = ([start, end] if not lane else
+                    [start] + [point(j / 16) for j in range(1, 16)] + [end])
+            tangent = tuple(d + .88 * lane * (1 - 2 * .78) * n
+                            for d, n in zip(delta, side))
+            arrow_scale = math.hypot(*delta)
+            label = point(.5 if lane else .25 + .2 * seen[key] / (counts[key] + 1))
+        append_path(path, lines)
         if directed:
-            start, end = points[index[str(a)]], points[index[str(b)]]
-            delta = [y - x for x, y in zip(start, end)]
-            # Make a perpendicular in the plane containing the largest component.
-            major = max(range(dims), key=lambda k: abs(delta[k]))
-            other = (major + 1) % dims
-            side = [0.] * dims
-            side[major], side[other] = -delta[other], delta[major]
-            for k, axis in enumerate(axes):
-                tip = start[k] + .78 * delta[k]
-                base = tip - .12 * delta[k]
-                lines[axis].extend((base + .06 * side[k], tip, base - .06 * side[k], None))
+            # The arrow follows the curve tangent, rather than the chord.
+            tip = point(.75 if start == end else .78)
+            length = math.hypot(*tangent)
+            vector = tuple(v * (arrow_scale / length) for v in tangent)
+            side = normal(vector)
+            base = tuple(x - .12 * d for x, d in zip(tip, vector))
+            append_path([tuple(x + .06 * n for x, n in zip(base, side)), tip,
+                         tuple(x - .06 * n for x, n in zip(base, side))], lines)
+        if edge_labels is not None:
+            relation_points.append(label)
+            relation_hover.append(escape(f"{a} → {b}: {edge_labels[i]}"))
     kind = "scatter" if dims == 2 else "scatter3d"
-    node_names = [escape(n) for n in nodes]
+    node_names = [escape(n if node_labels is None else node_labels[n]) for n in nodes]
     shown = set(nodes if labels == "all" else spine if labels == "spine" else ())
     display_labels = [name if node in shown else "" for node, name in zip(nodes, node_names)]
-    colors = [heat_color(v, min(values), max(values)) for v in values]   # 🎨 色は書いて渡す（SVG の plotly_min でも同じ）
-    traces = [dict(type=kind, mode="lines", name="辺", hoverinfo="skip", line=dict(color="#7794a0", width=2), **lines),
-              dict(type=kind, mode="markers+text", name="節点", text=display_labels, textposition="top center",
-                   customdata=values, hovertemplate="%{text}<br>%{customdata:.6g}<extra></extra>",
-                   marker=dict(color=colors, size=16, line=dict(color="#3c66ae", width=1)),
-                   **{axis: [p[k] for p in points] for k, axis in enumerate(axes)})]
-    if labels != "all":
-        traces[1].update(hovertext=node_names, hovertemplate="%{hovertext}<br>%{customdata:.6g}<extra></extra>")
+    colors = (node_colors if node_colors is not None else
+              [heat_color(v, min(values), max(values)) for v in values])
+    traces = []
+    for color, lines in line_groups.items():
+        indices = line_indices[color]
+        meta = {"edges": [list(edges[i]) for i in indices]}
+        if edge_colors is not None:
+            meta["edge_indices"] = indices
+        traces.append(dict(type=kind, mode="lines", name="辺", hoverinfo="skip", connectgaps=False,
+                           meta=meta, line=dict(color=color or "#7794a0", width=2), **lines))
+    marker_trace = dict(type=kind, mode="markers+text", name="節点", ids=nodes,
+                        text=display_labels, textposition="top center", customdata=values,
+                        hovertemplate="%{text}<br>%{customdata:.6g}<extra></extra>",
+                        marker=dict(color=colors, size=16, line=dict(color="#3c66ae", width=1)),
+                        **{axis: [p[k] for p in points] for k, axis in enumerate(axes)})
+    traces.append(marker_trace)
+    if labels != "all" or node_labels is not None:
+        hover = node_names if node_labels is None else [escape(f"{node_labels[n]} ({n})") for n in nodes]
+        marker_trace.update(hovertext=hover, hovertemplate="%{hovertext}<br>%{customdata:.6g}<extra></extra>")
+    if edge_labels is not None:
+        traces.append(dict(type=kind, mode="text", name="関係",
+                           text=[escape(v) for v in edge_labels], textposition="top center",
+                           hovertext=relation_hover, hovertemplate="%{hovertext}<extra></extra>",
+                           **{axis: [p[k] for p in relation_points] for k, axis in enumerate(axes)}))
     hidden = {"visible": False}
     layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
     if dims == 2:
@@ -2056,6 +2442,48 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     return spec
 
 
+
+def grid_height_figure(matrix, *, title="", connect=False):
+    """Project row-major values as (column, row, value) in the existing 3D graph.
+
+    No image, inferred voxel occupancy, interpolation, or approximate rounding.
+    Optional edges are only the explicit rectangular grid's adjacency.
+    """
+    if type(connect) is not bool:
+        raise ValueError("connect must be boolean")
+    if (type(matrix) is not list or not 1 <= len(matrix) <= 64
+            or type(matrix[0]) is not list or not 1 <= len(matrix[0]) <= 64):
+        raise ValueError("grid needs 1..64 rows and columns")
+    h, w = len(matrix), len(matrix[0])
+    nodes, edges, values, positions = [], [], [], {}
+    for y, row in enumerate(matrix):
+        if type(row) is not list or len(row) != w:
+            raise ValueError("grid must be rectangular")
+        for x, value in enumerate(row):
+            if (type(value) not in (int, float)
+                    or type(value) is int and abs(value) > 2**53 - 1
+                    or not math.isfinite(value)):
+                raise ValueError("grid needs finite portable numeric values")
+            node = f"{y}:{x}"
+            nodes.append(node)
+            values.append(value)
+            positions[node] = (x, y, value)
+            if connect:
+                if x:
+                    edges.append((f"{y}:{x-1}", node))
+                if y:
+                    edges.append((f"{y-1}:{x}", node))
+    if not math.isfinite(max(values) - min(values)):
+        raise ValueError("grid value range exceeds finite display scale")
+    spec = graph_figure(nodes, edges, values, dims=3, title=title,
+                        positions=positions, labels="none")
+    scene = spec["layout"]["scene"]
+    scene.update(xaxis={"title": {"text": "Column"}},
+                 yaxis={"title": {"text": "Row"}, "autorange": "reversed"},
+                 zaxis={"title": {"text": "Value"}})
+    return spec
+
+
 _FIGURE_FENCE_MAX = 256 * 1024
 
 
@@ -2063,7 +2491,7 @@ def figure_fence_spec(source: str) -> dict:
     """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
 
     The caller registers this adapter explicitly with Markdown. It accepts only
-    bar, series, matrix and graph constructor arguments; the normal constructors
+    bar, stacked-bar, series, needle, matrix, graph and grid-height constructor arguments; the normal constructors
     still own their geometry and numeric/shape checks. No files, network, code
     evaluation, or arbitrary method names are accepted from the document.
     """
@@ -2090,8 +2518,10 @@ def figure_fence_spec(source: str) -> dict:
         record = json.loads(source, object_pairs_hook=pairs, parse_constant=invalid_number)
     except (RecursionError, json.JSONDecodeError) as exc:
         raise ValueError("invalid figure JSON") from exc
-    builders = {"bar": bar_figure, "series": series_figure,
-                "matrix": matrix_figure, "graph": graph_figure}
+    builders = {"bar": bar_figure, "stacked-bar": stacked_bar_figure,
+                "series": series_figure, "needle": needle_figure,
+                "matrix": matrix_figure, "graph": graph_figure,
+                "grid-height": grid_height_figure}
     if (not isinstance(record, dict) or set(record) != {"kind", "args"}
             or not isinstance(record["kind"], str) or record["kind"] not in builders
             or not isinstance(record["args"], dict)):
@@ -2126,10 +2556,11 @@ def figure_fence_spec(source: str) -> dict:
     check(args)
     # Display-only formatting must not let a short format string allocate
     # an arbitrarily large label (e.g. 999999999f).
-    fmt = args.get("value_format")
-    if fmt is not None and (not isinstance(fmt, str)
-                            or not re.fullmatch(r",?(?:\.(?:[0-9]|1[0-2]))?[fFeEgGd%]?", fmt)):
-        raise ValueError("figure fence value_format supports grouping and precision 0..12 only")
+    for key in ("value_format", "tick_format"):
+        fmt = args.get(key)
+        if fmt is not None and (not isinstance(fmt, str)
+                                or not re.fullmatch(r",?(?:\.(?:[0-9]|1[0-2]))?[fFeEgGd%]?", fmt)):
+            raise ValueError(f"figure fence {key} supports grouping and precision 0..12 only")
     try:
         return builders[record["kind"]](**args)
     except (TypeError, KeyError, OverflowError, IndexError) as exc:
@@ -2572,65 +3003,6 @@ def heatmap_scene(source):
                         'levels': 0, 'labels': True}], 'source': source}
 
 
-HEATMAP_MATRIX_JS = r"""  function matrix(source) {
-    let t;
-    if (Array.isArray(source)) t = { z: source };
-    else if (Array.isArray(source?.data)) {
-      const traces = source.data.filter((t) => t?.type === "heatmap");
-      if (traces.length !== 1) fail("heatmapトレースは1つにしてください");
-      t = traces[0];
-    } else t = source;
-    const z = t?.z,
-      cols = z?.[0]?.length;
-    if (
-      !Array.isArray(z) ||
-      !cols ||
-      z.length * cols > 4096 ||
-      z.some((r) => !Array.isArray(r) || r.length !== cols)
-    )
-      fail("1〜4096セルの長方形の数値行列が必要です");
-    const values = z.flat().filter((v) => v !== null);
-    if (
-      values.some(
-        (v) =>
-          !Number.isFinite(v) ||
-          (Number.isInteger(v) && !Number.isSafeInteger(v)),
-      )
-    )
-      fail("有限の数値またはnullを指定してください（巨大な整数は非対応）");
-    const low = t.zmin ?? (values.length ? Math.min(...values) : 0),
-      high = t.zmax ?? (values.length ? Math.max(...values) : 1);
-    if (
-      [low, high].some(
-        (v) =>
-          !Number.isFinite(v) ||
-          (Number.isInteger(v) && !Number.isSafeInteger(v)),
-      )
-    )
-      fail("色の範囲には有限の安全な数値を指定してください");
-    heatColor(low, low, high);
-    const xlabels = t.x ?? Array.from({ length: cols }, (_, i) => i),
-      ylabels = t.y ?? Array.from({ length: z.length }, (_, i) => i);
-    if (
-      !Array.isArray(xlabels) ||
-      !Array.isArray(ylabels) ||
-      xlabels.length !== cols ||
-      ylabels.length !== z.length
-    )
-      fail("軸ラベルの数が一致しません");
-    return {
-      z: clone(z),
-      xlabels: clone(xlabels),
-      ylabels: clone(ylabels),
-      low,
-      high,
-      levels: 0,
-      labels: true,
-    };
-  }
-"""
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="📈 記録された結果を HTML（と SVG）にする。判定はやり直さない。"
@@ -2647,9 +3019,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--heatmap", metavar="JSON", help="行列またはPlotly JSONを編集用シーンとして標準出力に書く。- は標準入力")
     parser.add_argument("results", nargs="?",
                         help="📂 season.jsonl と propositions.jsonl があるディレクトリ。🔢 HTML ファイルか - なら要素を数える（省略は標準入力）")
-    parser.add_argument("--results", dest="legacy_results", type=Path, help="RESULTS の旧形式（互換用）")
-    parser.add_argument("--overlap-backend", choices=("stdlib", "native"), default=None,
-                        help="既定は RESULTS なら stdlib、旧 --results なら native（NumPy/Polars が必要）")
+    parser.add_argument("--overlap-backend", choices=("stdlib", "native"), default="stdlib",
+                        help="既定は stdlib。native は NumPy/Polars が必要")
     parser.add_argument("--out", type=Path,
                         help="出力ディレクトリ。省略時は新しい一時ディレクトリ（--ffss は build/ffss）")
     parser.add_argument("--id", action="append", dest="ids", help="この命題だけ。繰り返せる。省略すると全部")
@@ -2762,7 +3133,7 @@ def main(argv=None) -> int:
         return 0
     counting = args.results == "-" or (
         args.results is not None and Path(args.results).suffix.lower() in (".html", ".htm", ".xhtml")
-    ) or (args.results is None and args.legacy_results is None and bool(args.tag))
+    ) or (args.results is None and bool(args.tag))
     if counting:
         try:
             html_text = sys.stdin.read() if args.results in (None, "-") else Path(args.results).read_text(encoding="utf-8")
@@ -2770,15 +3141,9 @@ def main(argv=None) -> int:
             parser.exit(1, f"Cannot read HTML: {exc}\n")
         print(json.dumps(count_elements(html_text, tuple(tag.lower() for tag in args.tag)), ensure_ascii=False, sort_keys=True))
         return 0
-    if args.results is not None and args.legacy_results is not None:
-        parser.error("RESULTS と --results は同時に指定できません")
-    if args.results is None and args.legacy_results is None:
-        parser.error("RESULTS または --results が必要です（🔢 HTML を数えるなら PAGE.html か -、📊 FFSS は --ffss）")
-    if args.legacy_results is not None and args.overlap_backend is None:
-        args.overlap_backend = "native"
-    args.results = Path(args.results) if args.results is not None else args.legacy_results
-    if args.overlap_backend is None:
-        args.overlap_backend = "stdlib"
+    if args.results is None:
+        parser.error("RESULTS が必要です（🔢 HTML を数えるなら PAGE.html か -、📊 FFSS は --ffss）")
+    args.results = Path(args.results)
     try:
         if args.forms:
             if args.ids and len(args.ids) > 1:

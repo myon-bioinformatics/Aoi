@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/xprobe
-          ref: 984e42d3680a1ec27a23a2363500bfe331be7e04
+          ref: a086db9ac4b5a0a57db66c0b6fbf190caa007308
           path: .test-deps/xprobe
           persist-credentials: false
           sparse-checkout: |

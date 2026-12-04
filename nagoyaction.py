@@ -3691,6 +3691,12 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
             "cwd_contract": {"baseline": cwd_mode, "candidate": candidate_cwd},
             "environment_contract": {"baseline": sorted(environment),
                                      "candidate": sorted(candidate_environment)},
+            "execution_condition_plan": {
+                "cwd_mode_changed": cwd_mode != candidate_cwd,
+                "environment_keys_changed": sum(
+                    environment.get(key) != candidate_environment.get(key)
+                    for key in environment.keys() | candidate_environment.keys()),
+            },
             "observations": observations}
 
 

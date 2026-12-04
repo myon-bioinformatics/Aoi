@@ -59,6 +59,25 @@ def test_committed_surface_matches_the_tree():
         assert dist in {"requests", "tqdm", "biopython"}
 
 
+def test_refresh_static_preserves_traces_and_rejects_changed_package_surface(tmp_path: Path):
+    target = tmp_path / "surface.json"
+    original = survey.scan(tmp_path)
+    original["traces"] = [{"status": 0, "hits": []}]
+    target.write_text(json.dumps(original), encoding="utf-8")
+    source = tmp_path / "consumer.py"
+    source.write_text("import importlib\nimportlib.import_module(name)\n", encoding="utf-8")
+    assert survey.main(["--root", str(tmp_path), "--refresh-static", str(target)]) == 0
+    refreshed = json.loads(target.read_text(encoding="utf-8"))
+    assert refreshed["traces"] == original["traces"]
+    assert refreshed["dynamic_nonliteral"] == [{"file": "consumer.py", "line": 2}]
+    assert refreshed["files_scanned"] == 1
+    before = target.read_bytes()
+    source.write_text("import requests\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="package surface changed"):
+        survey.main(["--root", str(tmp_path), "--refresh-static", str(target)])
+    assert target.read_bytes() == before
+
+
 def test_survey_sees_a_declared_dependency(tmp_path: Path):
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "x"\nversion = "0.1.0"\ndependencies = ["requests>=2"]\n',

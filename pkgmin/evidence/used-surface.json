@@ -13,6 +13,10 @@
       "line": 515
     },
     {
+      "file": "scripts/ci_checks.py",
+      "line": 312
+    },
+    {
       "file": "scripts/fetch_module.py",
       "line": 390
     },
@@ -21,7 +25,7 @@
       "line": 515
     }
   ],
-  "files_scanned": 355,
+  "files_scanned": 358,
   "packages": {
     "requests": {
       "attributes": {},

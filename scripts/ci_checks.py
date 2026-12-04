@@ -243,6 +243,7 @@ def inbox_stage(cycle):
 def follow_main_after():
     checked([sys.executable, "-S", "scripts/repo_checks.py", "shared_tools_lock", "--refresh-vendored"])
     checked([sys.executable, "-S", "scripts/stdlib_min.py", "survey", "--json", "docs/evidence/third-party-survey.json"])
+    checked([sys.executable, "-S", "pkgmin/survey.py", "--refresh-static", "pkgmin/evidence/used-surface.json"])
 
 
 def follow_main_check():

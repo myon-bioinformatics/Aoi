@@ -233,3 +233,12 @@ def test_ci_overlay_uses_canonical_gh_identity(monkeypatch, tmp_path):
     monkeypatch.setattr(helper, "run_path", load)
     assert helper._cmd_overlay_aoi(Namespace(aoi=str(tmp_path))) == 0
     assert calls == [(ROOT, tmp_path.resolve(), "pythdragoras", True)]
+
+
+def test_declared_canonical_grid_kernel_scan_uses_the_resolved_parent():
+    """Do not add a second standalone scanner or a new workflow to this child."""
+    job = fleet.workflow_job(ROOT, "vendor-dispatch", "ci.yml")
+    assert "implementation_scan.py" in job
+    assert "docs/implementation-ownership.json" in job
+    assert "--checkout myon-bioinformatics/PythDRagoras=." in job
+    assert "python -S .parent-driver/" in job

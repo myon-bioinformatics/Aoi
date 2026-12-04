@@ -3597,8 +3597,9 @@ def hub(*argv: str) -> int:
 linkcheck = SimpleNamespace(links_in=links_in, classify=_link_classify, resolve=_link_resolve, tracked_files=tracked_files, check_local=check_local, check_remote=check_remote, remote_tree_cache=remote_tree_cache, check_external=check_external, summarize=_link_summarize, unverified_count=_link_unverified_count, exit_code=_link_exit_code, LinkcheckError=LinkcheckError, main=_linkcheck_main)  # Python: nagoyaction.linkcheck.check_local(...)
 
 def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
-    """Run a declared Python entry at both layouts using canonical vendor APIs."""
-    allowed = {"files", "entry", "args", "stdin", "cwd", "timeout", "python_renames"}
+    """Run a declared Python entry before and after a layout or deletion mutation."""
+    allowed = {"files", "entry", "args", "stdin", "cwd", "timeout", "python_renames",
+               "delete_files", "python_deletions"}
     if not isinstance(manifest, dict) or set(manifest) - allowed:
         raise ValueError("unknown relocation manifest keys")
     files, entry = manifest.get("files"), manifest.get("entry")
@@ -3609,6 +3610,11 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
         raise ValueError("args must be a string array")
     if any(arg.startswith("@file:") and arg[6:] not in files for arg in args):
         raise ValueError("undeclared @file argument")
+    deleted = manifest.get("delete_files", [])
+    if not isinstance(deleted, list):
+        raise ValueError("delete_files must be an array")
+    if entry in deleted or any(arg.startswith("@file:") and arg[6:] in deleted for arg in args):
+        raise ValueError("deletion must retain the entry and explicitly bound argument files")
     stdin = manifest.get("stdin", "")
     cwd_mode = manifest.get("cwd", "empty")
     timeout = manifest.get("timeout", 30)
@@ -3640,7 +3646,8 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
                                  "stderr_sha256": hashlib.sha256(result.stderr).hexdigest()})
             return result.stdout
 
-    options = {"python_renames": manifest["python_renames"]} if "python_renames" in manifest else {}
+    options = {key: manifest[key] for key in ("python_renames", "delete_files", "python_deletions")
+               if key in manifest}
     report = probe(root, files, observe=observe, **options)
     return {**report, "observations": observations}
 
@@ -3677,7 +3684,7 @@ DELEGATES = {"actionlint": actionlint, "hub": hub, "linkcheck": lambda *argv: _l
              "ghi-execution": lambda *argv: ghi_execution_main(list(argv)),
              "relocation": lambda *argv: relocation_main(list(argv))}
 DELEGATES_HELP = {
-    "relocation": "Check a declared Python entry after relocation (explicit xprobe and cli_args sources)",
+    "relocation": "Check a declared Python entry after relocation or deletion (explicit xprobe and cli_args sources)",
     "actionlint": "🔍 actionlint と uses: のピン検査（--strict / --all で localci run 全体）",
     "hub": "🏠 ローカル GitHub（Gitea / Forgejo）の操作（例: hub status / hub dial mirror）",
     "linkcheck": "🔗 Markdown のリンク・画像の参照先を確かめる（このファイルの中。--remote / --external / --json）",

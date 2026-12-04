@@ -388,6 +388,76 @@ class RfpContract(unittest.TestCase):
                 self.assertIn("nagoyaction-relocation-error/1", result.stderr)
 
 
+    def test_real_declared_environment_mutation_cli(self):
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real environment mutation is exercised by the RFP CI lane")
+        xp = Path(source).resolve()
+        cli = xp.parent / "vendor/cli_args.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entry = root / "tool.py"
+            config = root / "probe.toml"
+            cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
+                   str(config), "--root", tmp, "--xprobe-source", str(xp),
+                   "--cli-args-source", str(cli)]
+            parent = dict(os.environ, RFP_PROBE_AMBIENT="not declared",
+                          RFP_PROBE_INPUT="ambient must not override")
+            old = 'environment = { RFP_PROBE_INPUT = "synthetic-marker" }\n'
+            renamed = 'candidate_environment = { RFP_PROBE_MOVED = "synthetic-marker" }\n'
+            same = 'candidate_environment = { RFP_PROBE_INPUT = "synthetic-marker" }\n'
+            layout = '[files]\n"tool.py" = "tool.py"\n'
+            prefix = "import os\nassert 'RFP_PROBE_AMBIENT' not in os.environ\n"
+            fixed = prefix + "print(os.environ['RFP_PROBE_INPUT'])\n"
+            silent = prefix + "print(os.environ.get('RFP_PROBE_INPUT', 'absent'))\n"
+            coordinated = (prefix + "from enum import Enum\n"
+                           "class Key(Enum):\n    RFP_PROBE_INPUT = 1\n"
+                           "print(os.environ[Key.RFP_PROBE_INPUT.name])\n")
+            stale = coordinated + "print(os.environ['RFP_PROBE_INPUT'])\n"
+            rule = '[python_renames."tool.py"]\nRFP_PROBE_INPUT = "RFP_PROBE_MOVED"\n'
+            cases = [
+                (old, renamed, fixed, "", "relocated_failed", [0, 1]),
+                (old, renamed, silent, "", "output_changed", [0, 0]),
+                (old, same, fixed, "", "pass", [0, 0]),
+                (old, "", fixed, "", "pass", [0, 0]),
+                (old, "candidate_environment = {}\n", fixed, "", "relocated_failed", [0, 1]),
+                ("", same, fixed, "", "baseline_failed", [1]),
+                (old, renamed, coordinated, rule, "pass", [0, 0]),
+                (old, renamed, stale, rule, "relocated_failed", [0, 1]),
+            ]
+            for baseline, candidate, script, rules, status, codes in cases:
+                with self.subTest(status=status, candidate=candidate, rules=rules, script=script):
+                    entry.write_text(script, encoding="utf-8")
+                    config.write_text('entry = "tool.py"\n' + baseline + candidate
+                                      + layout + rules, encoding="utf-8")
+                    result = subprocess.run(cmd, env=parent, capture_output=True,
+                                            text=True, timeout=90)
+                    self.assertEqual(result.returncode, int(status != "pass"),
+                                     result.stdout + result.stderr)
+                    report = json.loads(result.stdout)
+                    self.assertEqual(report["status"], status)
+                    self.assertEqual([row["returncode"] for row in report["observations"]], codes)
+                    expected_base = ["RFP_PROBE_INPUT"] if baseline else []
+                    expected_candidate = (["RFP_PROBE_MOVED"] if candidate == renamed else
+                                          [] if candidate == "candidate_environment = {}\n" else
+                                          ["RFP_PROBE_INPUT"] if candidate == same else expected_base)
+                    self.assertEqual(report["environment_contract"],
+                                     {"baseline": expected_base, "candidate": expected_candidate})
+                    self.assertNotIn("synthetic-marker", result.stdout)
+                    self.assertEqual(entry.read_text(encoding="utf-8"), script)
+            for invalid in ('environment = { HOME = "/tmp" }\n',
+                            'environment = { PYTHONPATH = "unsafe" }\n',
+                            'environment = { RFP_PROBE_INPUT = 1 }\n',
+                            'environment = { RFP_PROBE_INPUT = "\\u0000" }\n',
+                            'candidate_environment = []\n',
+                            old + renamed + 'python_deletions = { "tool.py" = ["old"] }\n'):
+                config.write_text('entry = "tool.py"\n' + invalid + layout, encoding="utf-8")
+                result = subprocess.run(cmd, env=parent, capture_output=True,
+                                        text=True, timeout=90)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn("nagoyaction-relocation-error/1", result.stderr)
+
+
     def test_real_declared_stderr_observation_cli(self):
         source = os.environ.get("RFP_XPROBE_SOURCE")
         if not source:

@@ -3600,7 +3600,7 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     """Run a declared Python entry before and after a layout or deletion mutation."""
     allowed = {"files", "entry", "args", "stdin", "cwd", "timeout", "python_renames",
                "delete_files", "python_deletions", "python_rename_scopes", "compare_stderr",
-               "candidate_cwd"}
+               "candidate_cwd", "environment", "candidate_environment"}
     if not isinstance(manifest, dict) or set(manifest) - allowed:
         raise ValueError("unknown relocation manifest keys")
     files, entry = manifest.get("files"), manifest.get("entry")
@@ -3619,12 +3619,31 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     stdin = manifest.get("stdin", "")
     cwd_mode = manifest.get("cwd", "empty")
     candidate_cwd = manifest.get("candidate_cwd", cwd_mode)
+    # Only synthetic application variables may be supplied by the manifest.
+    # The private HOME/TMP and interpreter/OS settings remain controlled here.
+    def declared_environment(key, default):
+        values = manifest.get(key, default)
+        if (not isinstance(values, dict) or len(values) > 64
+                or any(not isinstance(name, str)
+                       or re.fullmatch(r"RFP_PROBE_[A-Z0-9_]{1,64}", name) is None
+                       or not isinstance(value, str) or "\x00" in value
+                       for name, value in values.items())):
+            raise ValueError("invalid declared probe environment")
+        if sum(len(name) + len(value.encode("utf-8")) + 2
+               for name, value in values.items()) > 16384:
+            raise ValueError("declared probe environment exceeds byte limit")
+        return dict(values)
+
+    environment = declared_environment("environment", {})
+    candidate_environment = declared_environment("candidate_environment", environment)
     timeout = manifest.get("timeout", 30)
     if (not isinstance(stdin, str) or cwd_mode not in ("empty", "workspace", "entry")
             or candidate_cwd not in ("empty", "workspace", "entry")):
         raise ValueError("invalid stdin or cwd")
     if candidate_cwd != cwd_mode and ("delete_files" in manifest or "python_deletions" in manifest):
         raise ValueError("deletion requires an unchanged cwd mode")
+    if candidate_environment != environment and ("delete_files" in manifest or "python_deletions" in manifest):
+        raise ValueError("deletion requires an unchanged declared environment")
     if type(timeout) is not int or not 1 <= timeout <= 600:
         raise ValueError("timeout must be an integer from 1 to 600")
     compare_stderr = manifest.get("compare_stderr", False)
@@ -3633,10 +3652,10 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     observations = []
     # xprobe calls the observer once for the baseline, then once for the
     # candidate (unless the baseline fails). Do not infer phase from paths.
-    cwd_modes = iter((cwd_mode, candidate_cwd))
+    conditions = iter(((cwd_mode, environment), (candidate_cwd, candidate_environment)))
 
     def observe(workspace, placements):
-        mode = next(cwd_modes)
+        mode, declared = next(conditions)
         argv = [sys.executable, "-E", "-s", "-S", str(placements[entry])]
         argv.extend(str(placements[arg[6:]]) if arg.startswith("@file:") else arg for arg in args)
         with tempfile.TemporaryDirectory(prefix="run-", dir=workspace) as directory:
@@ -3646,6 +3665,7 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
             env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
             env.update({key: str(private) for key in
                         ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+            env.update(declared)
             try:
                 result = run_bytes(command(tuple(argv)), cwd=cwd, env=build_env(env, inherit=False),
                                    stdin=stdin.encode("utf-8"), timeout=timeout,
@@ -3669,6 +3689,8 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     report = probe(root, files, observe=observe, **options)
     return {**report, "observation_contract": "stdout+stderr" if compare_stderr else "stdout",
             "cwd_contract": {"baseline": cwd_mode, "candidate": candidate_cwd},
+            "environment_contract": {"baseline": sorted(environment),
+                                     "candidate": sorted(candidate_environment)},
             "observations": observations}
 
 

@@ -105,7 +105,7 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [resolve-vendor, vendor-dispatch, test, actionlint, python-result-parity]
+    needs: [resolve-vendor, vendor-dispatch, test, actionlint, python-result-parity, follow-main]
     if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read

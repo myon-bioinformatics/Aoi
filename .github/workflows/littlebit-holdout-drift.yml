@@ -56,8 +56,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
-      - name: Report provisioned Node version
-        run: node --version
+      - name: Require supported Node in parity CI
+        run: python -S scripts/ci_checks.py node-floor
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"

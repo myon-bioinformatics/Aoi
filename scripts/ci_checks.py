@@ -29,15 +29,9 @@ def append(path, value):
         stream.write(value)
 
 
-def resolve_parent(ref, expected_id):
-    """Reuse the existing repository identity check and vendored cli_args.ls_remote."""
-    ref = (ref or "main").removeprefix("refs/heads/")
-    if SHA.fullmatch(ref):
-        sha = ref
-    elif re.fullmatch(r"[A-Za-z0-9._/-]+", ref):
-        sha = repo_checks._shared_ls_remote(PARENT, "refs/heads/" + ref, timeout=60)
-    else:
-        raise ValueError("parent ref contains unsupported characters")
+def resolve_parent(expected_id):
+    """Resolve only canonical parent main; verify repository identity and commit."""
+    sha = repo_checks._shared_ls_remote(PARENT, "refs/heads/main", timeout=60)
     if not isinstance(sha, str) or not SHA.fullmatch(sha):
         raise ValueError("could not resolve parent main")
     repository_id, name = repo_checks._repository_id(PARENT, require_public_active=True)
@@ -45,6 +39,24 @@ def resolve_parent(ref, expected_id):
         raise ValueError("parent repository identity mismatch")
     return sha
 
+
+def node_floor():
+    version = subprocess.check_output(["node", "--version"], text=True).strip()
+    match = re.fullmatch(r"v(\d+)\.\d+\.\d+(?:[-+].*)?", version)
+    if not match or int(match[1]) < 26:
+        raise ValueError("Node 26 or newer required")
+    print(version)
+
+
+def child_heads_report():
+    result = subprocess.run([sys.executable, "-S", "scripts/check_child_heads.py", "--fail-on-diff"],
+                            cwd=ROOT, stdout=subprocess.PIPE, check=False)
+    sys.stdout.buffer.write(result.stdout)
+    (ROOT / "build-child-heads.json").write_bytes(result.stdout)
+    if result.returncode == 0:
+        append(os.environ["GITHUB_STEP_SUMMARY"],
+               "## Child heads\n```json\n" + result.stdout.decode("utf-8") + "```\n")
+    return result.returncode
 
 def checkout_sha(checkout):
     return subprocess.check_output(
@@ -250,7 +262,8 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("resolve-parent", "verify-uv", "native-platform", "native-paths", "verify-backend",
                  "verify-lab", "cache-size", "native-absent", "sync-backend",
-                 "audit-imports", "inbox-target", "inbox-stage", "follow-main-after", "follow-main-check"):
+                 "audit-imports", "inbox-target", "inbox-stage", "follow-main-after", "follow-main-check",
+                 "node-floor", "child-heads-report"):
         sub.add_parser(name)
     for name in ("require-absent", "require-importable"):
         modules = sub.add_parser(name)
@@ -265,9 +278,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.command == "resolve-parent":
         expected_id = int(os.environ["PARENT_REPOSITORY_ID"])
-        sha = resolve_parent(os.environ.get("PARENT_REF"), expected_id)
+        sha = resolve_parent(expected_id)
         append(os.environ["GITHUB_OUTPUT"], f"sha={sha}\n")
         append(os.environ["GITHUB_STEP_SUMMARY"], f"## Resolved parent\n{PARENT} {sha}\nrepository_id {expected_id}\n")
+    elif args.command == "node-floor":
+        node_floor()
+    elif args.command == "child-heads-report":
+        return child_heads_report()
     elif args.command == "verify-checkout":
         verify_checkout(args.checkout, args.sha)
     elif args.command == "verify-uv":

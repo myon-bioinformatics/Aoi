@@ -6,14 +6,15 @@ import argparse
 import hashlib
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 from runpy import run_path
 
 ROOT = Path(__file__).resolve().parents[1]
 _cli_args = run_path(str(ROOT / "vendor/cli_args.py"))
-Command, run_command = (_cli_args[key] for key in ("Command", "run_command"))
+Command, run_command, run_command_bytes = (
+    _cli_args[key] for key in ("Command", "run_command", "run_command_bytes")
+)
 NAGOYA_HEAD = "4c1c6cabb278e6bd69192090da8768130f987e30"
 
 
@@ -69,9 +70,8 @@ def check_source(repo_dir: Path, rel: str, *, strict: bool = True) -> None:
     if not file_path.is_file():
         print(f"::error::missing {file_path} at the resolved commit")
         raise SystemExit(1)
-    blob = subprocess.run(
-        ["git", "-C", str(repo_dir), "cat-file", "blob", f"HEAD:{rel}"],
-        check=True, capture_output=True,
+    blob = run_command_bytes(
+        Command(["git", "-C", str(repo_dir), "cat-file", "blob", f"HEAD:{rel}"]),
     ).stdout
     disk = file_path.read_bytes()
     if blob != disk:

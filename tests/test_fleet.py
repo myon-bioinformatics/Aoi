@@ -19,8 +19,8 @@ fleet = load_vendored("queryu_fleet_check", "vendor/fleet_check.py")
 
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main, as the siblings' do (2026-12-01)
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",
-            "vendor/cli_args.py": "dcf92b0bc82cab0b595251edbfe7870526e314ef",
-            "vendor/cli_args-LICENSE": "dcf92b0bc82cab0b595251edbfe7870526e314ef",
+            "vendor/cli_args.py": "ffe38fc0d8d1214b5e92becb703f36b1b2acf32f",
+            "vendor/cli_args-LICENSE": "ffe38fc0d8d1214b5e92becb703f36b1b2acf32f",
             "vendor/gh_identity.py": "89c69ac90c525dd3adafcaa5e0f9a70cbf24a49e",
             "vendor/gh_identity-LICENSE": "89c69ac90c525dd3adafcaa5e0f9a70cbf24a49e",
             "vendor/cacherecycle.py": "0419cb935504f2c1ee6d1f05a6f4bd8a05d33bde",        # 📜 CaChereCyCle #37 (spell)
@@ -94,7 +94,7 @@ def test_source_receipts(tmp_path, layout, damage, monkeypatch):
     for name in files:
         path = repo / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text('# pinned ' + name + '\n')
+        path.write_bytes(b'\x00\xff\r\n' + name.encode('utf-8'))
     subprocess.run(['git', '-C', str(repo), 'add', '.'], check=True)
     subprocess.run(['git', '-C', str(repo), '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
                     'commit', '-qm', 'fixture'], check=True)
@@ -117,6 +117,25 @@ def test_source_receipts(tmp_path, layout, damage, monkeypatch):
         for name in files:
             path = repo / name
             assert f'{path}: {hashlib.sha256(path.read_bytes()).hexdigest()}' in summary.read_text()
+
+
+def test_source_receipt_uses_checked_binary_provider(monkeypatch, tmp_path):
+    from runpy import run_path
+    from types import SimpleNamespace
+
+    checks = run_path(str(ROOT / "scripts/ci_checks.py"))
+    payload = b"\x00\xff\r\n"
+    (tmp_path / "source.bin").write_bytes(payload)
+    summary = tmp_path / "summary"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    calls = []
+    def read(command):
+        calls.append(tuple(command.argv))
+        return SimpleNamespace(stdout=payload)
+    monkeypatch.setitem(checks["check_source"].__globals__, "run_command_bytes", read)
+    checks["check_source"](tmp_path, "source.bin")
+    assert calls == [("git", "-C", str(tmp_path), "cat-file", "blob", "HEAD:source.bin")]
+    assert hashlib.sha256(payload).hexdigest() in summary.read_text()
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /

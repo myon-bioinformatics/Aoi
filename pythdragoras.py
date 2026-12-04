@@ -31,6 +31,44 @@ class PropositionError(ValueError):
 class DataError(PropositionError):
     """データの誤り。命題が参照する列がない、など（終了コード 65）。"""
 
+def walsh_hadamard8(values, *, half=False):
+    """Natural-order integer H8; optional floor(H8/2), not orthonormal.
+
+    The exact transform applied twice gives eight times the input. The half
+    form deliberately retains arithmetic right-shift rounding of odd negatives.
+    Neither form mutates its input or uses multiplication/floating point.
+    """
+    if type(half) is not bool or len(values) != 8 or any(type(v) is not int for v in values):
+        raise ValueError("FWHT requires eight integers and a boolean half flag")
+    out = list(values)
+    step = 1
+    while step < 8:
+        for start in range(0, 8, step << 1):
+            for i in range(start, start + step):
+                a, b = out[i], out[i + step]
+                out[i], out[i + step] = a + b, a - b
+        step <<= 1
+    return [v >> 1 for v in out] if half else out
+
+
+def rotate_8bit(value, shift=1):
+    """Rotate the low eight bits left; shifts wrap modulo eight."""
+    value &= 255
+    shift &= 7
+    return ((value << shift) | (value >> (8 - shift))) & 255
+
+
+def ternary_mask_l1(ap, an, bp, bn):
+    """L1 distance for ternary vectors encoded by disjoint nonnegative masks.
+
+    Each positive-to-negative change costs two; vacancy transitions cost one.
+    The caller supplies valid disjoint masks (the survey encoders enforce this).
+    """
+    conflict = ((ap & bn) | (an & bp)).bit_count()
+    vacancy = ((ap | an) ^ (bp | bn)).bit_count()
+    return (conflict << 1) + vacancy
+
+
 def classification_metrics(tp: int, fp: int, fn: int, tn: int) -> dict:
     """Diagnostic classification axes; never change a proposition's verdict."""
     if any(type(v) is not int or v < 0 for v in (tp, fp, fn, tn)):

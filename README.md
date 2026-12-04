@@ -134,7 +134,7 @@ Layout: the standalone single-file module `pythdragoras.py` sits at the top besi
 | `pythlib/season_sensitivity.py` | Sensitivity search varying annual-stat metrics, weights, and boundaries (standard library only) |
 | `pythlib/score_sensitivity.py` | Sensitivity analysis varying per-game runs on one axis only (incremental updates) |
 | `pythlib/littlebit_approx.py`, `pythlib/littlebit_prune.py`, `pythlib/littlebit_holdout.py` | Search that turns latent patterns of a candidate 0/1 matrix into candidate conditions, and its verification (experimental) |
-| `pythlib/littlebit_survey.py` | Image region and centroid estimation without multiplication or floating point (experimental, single file) |
+| `pythlib/littlebit_survey.py` | Image region and centroid estimation using the canonical integer kernels (experimental) |
 | `pythlib/bitwise_surrogate.py` | Bitmask evaluator for candidate rules (`evaluate_fast`). Packs the conditions once and rechecks `rule_search` results and proposition antecedents with the same truth values (nulls stay undetermined). From a false-positive row it proposes a forbidden (NOT) condition as the next proposition to test; it never changes a verdict. `rule_relation` / `audit_rules` (`--audit`) say whether two rules are exclusive, contained in each other, or only overlap, and what the rows show. The dropped repair and the measurements are in [docs/bitwise-surrogate-repair.md](docs/bitwise-surrogate-repair.md) |
 | `pythlib/registration_audit.py` | Audits provenance labels (pre-registered or posthoc) |
 | `pythlib/next_seeds.py` | Lays out judgements of the original proposition and its converse and shows seeds for next propositions (not a judgement) |
@@ -359,12 +359,12 @@ Ties, 0 runs allowed, team orientation, duplicate/invalid raw records, exclusion
 
 ## LittleBit 3-way survey (experimental, `pythlib/littlebit_survey.py`)
 
-An experiment measuring how well image regions and centroids can be estimated without multiplication or floating point. It is a single standard-library-only file and does not change existing processing such as `pythdragoras.py`.
+An experiment measuring how well image regions and centroids can be estimated without multiplication or floating point. All three survey engines share the stdlib-only integer kernels in `pythdragoras.py`: `walsh_hadamard8` (exact H8 or explicit `half=True` for floor(H8/2)), `rotate_8bit`, and `ternary_mask_l1`. The old private transforms are removed. Half scaling is not an orthonormal rotation; the original survey uses exact H8 and the Jev variants use the same half-scaled coefficients as before.
 
 - **Way1**: applies an 8-point FWHT (additions and subtractions only) to rows and columns of 8x8 patches (overlapping, shifted by 4 pixels). It measures the L1 energy of the AC components and turns the difference from the patch mean (DC >> 6) into ternary spins (+1 / 0 / -1, threshold 24). Patches with energy under 512, or with 0 valid spins, are skipped.
 - **Way2**: perturbs valid-spin pixels with 8-bit rotation and brightness inversion, and makes pixels whose patch energy change ΔE (sum of 2) is 64 or more into candidates. Links are made when a same-sign candidate is a right/down neighbor at step 1/2/4. Candidates with fewer than 2 links are dropped as isolated noise.
 - **Way3**: reconstructs regions from Way2's link history alone (without looking at the image). It scans rows and columns, entering the inside at + nodes and leaving at - nodes. Pixels inside on both row and column scans form the region, and the centroid is returned as an integer (numerator, denominator).
-- **Core promise**: Way1–3 core functions (`CORE_FUNCTIONS`) use no `*`, `/`, `**`, or floating point. Indices are built by adding row offsets. Tests check the AST. Ratios become decimals only for display (`--report`). Random seeds are fixed.
+- **Core promise**: Way1–3 core functions (`CORE_FUNCTIONS`) use no `*`, `/`, `**`, or floating point. Indices are built by adding row offsets. Tests check the AST of both the survey core and the shared integer kernels. Ratios become decimals only for display (`--report`). Random seeds are fixed.
 
 ```bash
 python pythlib/littlebit_survey.py --report

@@ -1,6 +1,6 @@
 """LittleBit 3-way survey（実験）: 乗算も浮動小数も使わずに、画像の領域と重心を推定できるかを測る。
 
-標準ライブラリだけの単一ファイル。pythdragoras.py などの既存モジュールには触れない。
+標準ライブラリのみ。汎用整数変換は正規の pythdragoras.py を利用する。
 
   Way1  8 点 FWHT（加算・減算のみ）を 8x8 パッチ（4 画素ずつずらして重ねる）の行と列に
         かけ、AC 成分の L1 エネルギーを測る。パッチ平均（DC >> 6）との差を三値
@@ -22,6 +22,15 @@
 from __future__ import annotations
 
 import argparse, math, random, sys, time
+from pathlib import Path
+
+# The specialized script also runs directly under -I -S via py_launch.
+if __package__ in (None, ""):
+    _root = str(Path(__file__).resolve().parents[1])
+    if _root not in sys.path:
+        sys.path.insert(0, _root)
+
+import pythdragoras as pd
 
 WIDTH = 64
 HEIGHT = 64
@@ -36,35 +45,6 @@ SHIFT = (3, 2)
 
 
 # ---------------------------------------------------------------- core (no `*`, no float)
-
-def fwht8_add_only(values):
-    """8 点 Walsh-Hadamard 変換（自然順）。加算と減算だけ。2 回かけると 8 倍に戻る。"""
-    if len(values) != 8:
-        raise ValueError("fwht8 needs 8 values")
-    a = list(values)
-    h = 1
-    while h < 8:
-        i = 0
-        while i < 8:
-            j = i
-            stop = i + h
-            while j < stop:
-                x = a[j]
-                y = a[j + h]
-                a[j] = x + y
-                a[j + h] = x - y
-                j += 1
-            i = i + h + h
-        h = h + h
-    return a
-
-
-def rotate_8bit(value, shift=1):
-    """8 ビット値の左回転（シフトと論理演算のみ）。"""
-    value = value & 0xFF
-    shift = shift & 7
-    return ((value << shift) | (value >> (8 - shift))) & 0xFF
-
 
 def fairyfuse_ternary_diff(value, reference, threshold):
     """value と reference の差を三値にする: +1（明るい）/ 0 / -1（暗い）。"""
@@ -130,14 +110,14 @@ def patch_energy(rows):
     col_inputs = [zeros(PATCH) for _ in range(PATCH)]
     dc = 0
     for dy in range(PATCH):
-        t = fwht8_add_only(rows[dy])
+        t = pd.walsh_hadamard8(rows[dy])
         dc += t[0]
         for k in range(1, PATCH):
             energy += abs(t[k])
         for dx in range(PATCH):
             col_inputs[dx][dy] = rows[dy][dx]
     for dx in range(PATCH):
-        t = fwht8_add_only(col_inputs[dx])
+        t = pd.walsh_hadamard8(col_inputs[dx])
         for k in range(1, PATCH):
             energy += abs(t[k])
     return energy, dc
@@ -228,7 +208,7 @@ class ThreeWaySurveyEngine:
             dx = x - patch.x0
             dy = y - patch.y0
             value = patch.rows[dy][dx]
-            delta_rot = abs(patch.energy_with(dx, dy, rotate_8bit(value)) - patch.energy)
+            delta_rot = abs(patch.energy_with(dx, dy, pd.rotate_8bit(value)) - patch.energy)
             delta_flip = abs(patch.energy_with(dx, dy, 255 - value) - patch.energy)
             delta = delta_rot + delta_flip
             if delta >= self.delta_e_threshold:
@@ -290,7 +270,7 @@ class ThreeWaySurveyEngine:
                 "iou_shifted": region_iou(shift_region(region, shift[0], shift[1], self.width, self.height), truth)}
 
 
-CORE_FUNCTIONS = ("fwht8_add_only", "rotate_8bit", "fairyfuse_ternary_diff", "row_offsets", "zeros",
+CORE_FUNCTIONS = ("fairyfuse_ternary_diff", "row_offsets", "zeros",
                   "patch_energy", "region_iou", "shift_region", "center_of_mass",
                   "LittleBitTernaryPatch", "ThreeWaySurveyEngine")
 

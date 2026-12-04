@@ -125,9 +125,17 @@ class TransferredResearchModulesTests(unittest.TestCase):
         self.assertEqual(scene["residual"], 0)
 
     def test_three_way_five_way_holdout_and_stream_phase_report(self):
-        # 3-way FWHT add-only deterministic spectrum (DC = sum/2 for bit-shifted stages)
-        self.assertEqual(survey3.fwht8_add_only([1, 2, 3, 4, 5, 6, 7, 8]), [18, -2, -4, 0, -8, 0, 0, 0])
-        self.assertEqual(survey5.fwht8_add_only([1, 2, 3, 4, 5, 6, 7, 8]), [18, -2, -4, 0, -8, 0, 0, 0])
+        # Real consumer descriptors retain the former half-scaled spectrum.
+        values = [1, 2, 3, 4, 5, 6, 7, 8]
+        three = survey3.LittleBitTernaryPatch(values, values)
+        five = survey5.CalibratedTernaryPatch(values, values)
+        self.assertEqual(three.l1_energy, 28)
+        self.assertEqual(five.dc_level, 18)
+        self.assertEqual(five.ac, ([-2, -4, 0, -8, 0, 0, 0],) * 2)
+        self.assertEqual(five.ac_l1, 28)
+        self.assertIs(survey3.pd, survey5.pd)
+        self.assertFalse(hasattr(survey3, "fwht8_add_only"))
+        self.assertFalse(hasattr(survey5, "fwht8_add_only"))
 
         case = survey_holdout.generate_case(
             survey_holdout.SEEDS[0],

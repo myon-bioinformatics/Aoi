@@ -5,20 +5,13 @@ Aoi は子を subtree で持ち、全部の子のテストを1回の pytest で�
 ぶつかるので、fleet_check はファイルの場所から固有の名前で読み込む。
 """
 import sys
-import hashlib, importlib.util, os, subprocess, unittest
+import hashlib, os, subprocess, unittest
 from pathlib import Path
 
 import pytest
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from _cli import load_vendored
 
 
 ROOT = Path(__file__).resolve().parents[1]

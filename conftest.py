@@ -9,17 +9,6 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-# 取り違えると Aoi 側のコピーを黙ってテストしてしまうので、出どころを最後に確かめる
-OWN_MODULES = (
-    "queryu",
-    "queryulib",
-    "queryulib.ask",
-    "queryulib.bank",
-    "queryulib.cache_core",
-    "queryulib.graph_query",
-    "queryulib.suggest",
-    "queryulib.tar_archive",
-)
 
 
 def _root() -> Path:
@@ -83,8 +72,9 @@ def _own_module_origin_is_allowed(name: str, origin: Path, root: Path, here: Pat
 
 def pytest_sessionfinish(session, exitstatus):
     wrong = {}
-    for name in OWN_MODULES:
-        module = sys.modules.get(name)
+    for name, module in tuple(sys.modules.items()):
+        if name != "queryu" and name != "queryulib" and not name.startswith("queryulib."):
+            continue
         origin = getattr(module, "__file__", None)
         if origin is not None and not _own_module_origin_is_allowed(name, Path(origin), _root()):
             wrong[name] = origin

@@ -798,7 +798,7 @@ def test_auxiliary_declarative_ci_preserves_absence_log_and_research_target_guar
         (3, b"2 passed in 0.1s\n", 3),
     ):
         with patch.object(ci_checks.subprocess, "run", return_value=SimpleNamespace(returncode=code, stdout=data)):
-            with patch.object(ci_checks.sys.stdout, "buffer", new=io.BytesIO()):
+            with patch.object(ci_checks.sys, "stdout", new=SimpleNamespace(buffer=io.BytesIO())):
                 assert ci_checks.backend_tests(log) == expected
         assert log.read_bytes() == data
 

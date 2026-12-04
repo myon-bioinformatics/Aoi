@@ -17,6 +17,7 @@ on:
       - 'cycles/c001-chunichi/**/pipeline.toml'
       - 'cycles/c001-chunichi/pipeline.toml'
       - 'tests/test_canonical_package_integration.py'
+      - 'scripts/ci_checks.py'
       - '.github/workflows/canonical-package-integration.yml'
   push:
     branches: [main]

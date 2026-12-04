@@ -2,9 +2,9 @@ name: Season simulator
 on:
   push:
     branches: [main]
-    paths: ['sakanalytics/sakalib/season*.py', 'sakanalytics/npb/season*', 'sakanalytics/tests/test_season_simulator.py', '.github/workflows/season-simulator.yml']
+    paths: ['sakanalytics/sakalib/season*.py', 'sakanalytics/npb/season*', 'sakanalytics/tests/test_season_simulator.py', 'scripts/ci_checks.py', '.github/workflows/season-simulator.yml']
   pull_request:
-    paths: ['sakanalytics/sakalib/season*.py', 'sakanalytics/npb/season*', 'sakanalytics/tests/test_season_simulator.py', '.github/workflows/season-simulator.yml']
+    paths: ['sakanalytics/sakalib/season*.py', 'sakanalytics/npb/season*', 'sakanalytics/tests/test_season_simulator.py', 'scripts/ci_checks.py', '.github/workflows/season-simulator.yml']
 permissions:
   contents: read
 concurrency:

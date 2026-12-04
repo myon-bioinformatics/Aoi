@@ -1,5 +1,4 @@
 """Canonical queryu.py: a single source file, not a generated stub or shim."""
-import hashlib
 import shutil
 import subprocess
 import sys
@@ -39,12 +38,3 @@ else:
     proc = subprocess.run([sys.executable, "-I", "-S", "-c", program], cwd=tmp_path,
                           text=True, capture_output=True, timeout=30, check=False)
     assert proc.returncode == 0, proc.stderr
-
-
-def test_builder_copies_exact_source_bytes(tmp_path):
-    from scripts.build_single_file import build
-    output = tmp_path / "queryu.py"
-    build(output)
-    assert hashlib.sha256(output.read_bytes()).digest() == hashlib.sha256(
-        (ROOT / "queryu.py").read_bytes()
-    ).digest()

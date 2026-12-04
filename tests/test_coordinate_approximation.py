@@ -59,6 +59,24 @@ class CoordinateFrameTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             restore_coordinate_frame([0.,0.], [[1.,0.]], [[1.5]], step=1)
 
+    def test_both_coordinate_previews_use_the_same_error_limit(self):
+        from pythlib.coordinate_frames import littlebit_coordinate_preview
+        points = [[0., 0.], [1., 0.], [0., 1.]]
+        for preview, options in ((approximate_coordinates, {"step": 1., "rank": 1}),
+                                 (littlebit_coordinate_preview, {"rank": 1, "stages": 1})):
+            with self.subTest(preview=preview.__name__):
+                baseline = preview(points, **options)
+                bound = baseline["error"]["max_distance"]
+                self.assertGreater(bound, 0.)
+                self.assertEqual(preview(points, max_error=bound, **options)["error"],
+                                 baseline["error"])
+                with self.assertRaisesRegex(ValueError, "exceeds requested max error"):
+                    preview(points, max_error=math.nextafter(bound, 0.), **options)
+                for invalid in (True, -1., float("inf"), float("nan"), "1", 10**1000):
+                    with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                        preview(points, max_error=invalid, **options)
+        self.assertEqual(points, [[0., 0.], [1., 0.], [0., 1.]])
+
     def test_local_frame_and_internal_coordinates(self):
         from pythlib.coordinate_frames import local_frame_3d, place_internal_point
         a,b,c = [0.,1.,0.],[0.,0.,0.],[1.,0.,0.]

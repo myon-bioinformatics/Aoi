@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import argparse, hashlib, json, math, platform, random, sys
 from dataclasses import asdict, dataclass; from datetime import date, timedelta; from fractions import Fraction; from pathlib import Path
+from runpy import run_path
+
+_wilson_interval = run_path(str(Path(__file__).resolve().parents[1] / 'vendor/pythdragoras.py'))['wilson_interval']
 
 
 @dataclass(frozen=True)
@@ -203,13 +206,6 @@ def baseline_probabilities(s, prior_games=20.0, draw_prior=0.05):
     return result
 
 
-def wilson(k, n, z=1.959963984540054):
-    p, z2 = k / n, z * z
-    center = (p + z2 / (2 * n)) / (1 + z2 / n)
-    half = z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / (1 + z2 / n)
-    return [max(0.0, center - half), min(1.0, center + half)]
-
-
 def forecast(s, rules, *, trials=10000, seed=0, probabilities=None, prior_games=20.0, draw_prior=0.05):
     s.validate()
     if type(trials) is not int or trials < 1:
@@ -243,9 +239,9 @@ def forecast(s, rules, *, trials=10000, seed=0, probabilities=None, prior_games=
     for t, c in counts.items():
         k = sum(c[:rules.cs_slots])
         output[t] = {'rank_counts': c, 'title': c[0] / trials,
-                     'title_mc95': wilson(c[0], trials),
+                     'title_mc95': list(_wilson_interval(c[0], trials)),
                      'cs': k / trials if rules.cs_slots else None,
-                     'cs_mc95': wilson(k, trials) if rules.cs_slots else None}
+                     'cs_mc95': list(_wilson_interval(k, trials)) if rules.cs_slots else None}
     return {'as_of': s.as_of, 'snapshot_sha256': s.fingerprint(), 'rules': asdict(rules),
             'trials': trials, 'seed': seed, 'python': platform.python_version(),
             'model': 'supplied-HAD' if supplied else 'smoothed-WL-log5-pooled-draw-v1',

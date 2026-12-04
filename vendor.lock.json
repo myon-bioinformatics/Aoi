@@ -45,6 +45,24 @@
       "destination": "vendor/gh_identity-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/PythDRagoras",
+      "ref": "main",
+      "commit": "7b79e84672bf9898f8ca22351abdbef064b889ff",
+      "source": "pythdragoras.py",
+      "destination": "vendor/pythdragoras.py",
+      "blob_sha": "93ddc6d3eb17128d8feaf023092335ff355ffb3d",
+      "sha256": "6cef5746ea441ddcffa7ad51d031fd7ff3d5ad45a2f72d0bf13653c487ab1aec"
+    },
+    {
+      "repository": "myon-bioinformatics/PythDRagoras",
+      "ref": "main",
+      "commit": "7b79e84672bf9898f8ca22351abdbef064b889ff",
+      "source": "LICENSE",
+      "destination": "vendor/PythDRagoras-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

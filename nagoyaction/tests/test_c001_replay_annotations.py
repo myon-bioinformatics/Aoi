@@ -5,14 +5,7 @@ import importlib.util, json, sys, tempfile, unittest
 from pathlib import Path
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from nagoyalib import load_cli_args
 
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "annotate_c001_replay.py"
@@ -20,7 +13,7 @@ sys.path.insert(0, str(SCRIPT.parent))  # the script imports its sibling c001_pu
 spec = importlib.util.spec_from_file_location("c001_annotations", SCRIPT)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
-_cli_args = load_vendored("nagoyaction_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 
 
 class AnnotationTests(unittest.TestCase):

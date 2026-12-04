@@ -10,25 +10,18 @@ from __future__ import annotations
 import sys
 import unittest
 
-import importlib.util, json
+import json
 from pathlib import Path
 
 import pytest
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from pythlib import load_cli_args
 
 
 ROOT = Path(__file__).resolve().parents[1]
 # Aoi は子を全部 1 回の pytest で回す。トップの `vendor` パッケージは子どうしでぶつかるので、ファイルから固有の名前で読む
-fleet = load_vendored("pythdragoras_fleet_check", "vendor/fleet_check.py")
+fleet = load_cli_args().load_vendored("pythdragoras_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
 
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
 LIVE_PARENT_REF = "${{ steps.parent.outputs.sha }}"
@@ -177,10 +170,17 @@ class SharedFailureHandoffTests(unittest.TestCase):
         self.assertIn("actions: read", job)
         self.assertNotIn(": write", job)
 
+def test_vendor_provider_is_shared_by_ci_and_tests():
+    provider = load_cli_args()
+    assert provider.load_vendored("pythdragoras_fleet_check", ROOT / "vendor/fleet_check.py") is fleet
+    helper = provider.load_vendored("pythdragoras_ci_helper_test", ROOT / "scripts/ci_checks.py")
+    assert helper.load_cli_args() is provider
+
+
 def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch, tmp_path):
     from argparse import Namespace
     from runpy import run_path
-    helper = load_vendored("pythdragoras_ci_helper_test", "scripts/ci_checks.py")
+    helper = load_cli_args().load_vendored("pythdragoras_ci_helper_test", Path(__file__).resolve().parents[1] / "scripts/ci_checks.py")
     ghi = run_path(str(ROOT / "vendor/gh_identity.py"))
     calls = []
     sha = "a" * 40
@@ -225,7 +225,7 @@ def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch,
 
 def test_ci_overlay_uses_canonical_gh_identity(monkeypatch, tmp_path):
     from argparse import Namespace
-    helper = load_vendored("pythdragoras_ci_overlay_test", "scripts/ci_checks.py")
+    helper = load_cli_args().load_vendored("pythdragoras_ci_overlay_test", Path(__file__).resolve().parents[1] / "scripts/ci_checks.py")
     calls = []
     def overlay(source, destination, prefix, *, write):
         calls.append((source, destination, prefix, write))

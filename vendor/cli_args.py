@@ -6,7 +6,7 @@ External tools keep their own option semantics; pass their argv unchanged.
 from __future__ import annotations
 
 import argparse, base64, fnmatch, json, math, os, re, shutil, subprocess, sys, tempfile
-from collections import deque; from collections.abc import Sequence as SequenceABC; from dataclasses import asdict, dataclass, field; from difflib import get_close_matches; from pathlib import Path; from threading import Event, Lock, Thread; from typing import Any, Callable, Iterable, Mapping, Sequence, TextIO
+from collections import deque; from collections.abc import Sequence as SequenceABC; from dataclasses import asdict, dataclass, field; from difflib import get_close_matches; from pathlib import Path; from threading import Event, Lock, RLock, Thread; from typing import Any, Callable, Iterable, Mapping, Sequence, TextIO
 
 
 __version__ = "0.0.0"
@@ -21,7 +21,7 @@ __all__ = [
     "render_output", "write_output", "pytest_command", "trim_output",
     "pytest_summary", "build_env", "NodeNotFoundError", "is_node_target",
     "resolve_node", "node_command", "run_node", "node_or_command",
-    "remote_repository", "github_file_urls", "github_links", "ls_remote",
+    "remote_repository", "github_file_urls", "github_links", "ls_remote", "load_vendored",
 ]
 
 # Exit vocabulary shared by the agent-facing CLIs across the repositories
@@ -33,6 +33,48 @@ EXIT_USAGE = 2     # usage error or rejected request (argparse's own code)
 EXIT_PARTIAL = 3   # a partial or pending result was still written (never usage)
 
 OUTPUT_FORMATS = ("text", "json")
+
+
+_VENDOR_LOAD_LOCK = RLock()
+
+
+def load_vendored(name: str, path: str | Path):
+    """Load trusted Python source under one explicit repository-unique name.
+
+    The caller supplies the actual file path, not a module search path. Reuse
+    requires the same resolved path; a conflicting name fails closed. Register
+    before execution (dataclasses and recursive imports need this), and remove
+    failed imports. No sys.path changes, fallback or implicit package alias.
+    This executes trusted code and is not a sandbox. Calls through this module
+    share a lock; separate cli_args copies do not coordinate independent loaders.
+    """
+    from importlib.util import module_from_spec, spec_from_file_location
+
+    if not isinstance(name, str) or not name.isidentifier():
+        raise ValueError("expected a single Python module identifier")
+    source = Path(path).resolve(strict=True)
+    if source.suffix != ".py" or not source.is_file():
+        raise ValueError("expected a Python source file")
+    with _VENDOR_LOAD_LOCK:
+        if name in sys.modules:
+            loaded = sys.modules[name]
+            origin = getattr(loaded, "__file__", None)
+            if not isinstance(origin, (str, os.PathLike)) or Path(origin).resolve() != source:
+                raise ImportError(f"module name already bound to another source: {name}")
+            return loaded
+        spec = spec_from_file_location(name, source)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load Python source: {source}")
+        module = module_from_spec(spec)
+        sys.modules[name] = module
+        try:
+            spec.loader.exec_module(module)
+            if sys.modules.get(name) is not module:
+                raise ImportError(f"module changed its registered identity: {name}")
+        except BaseException:
+            sys.modules.pop(name, None)
+            raise
+        return module
 
 
 @dataclass(frozen=True)

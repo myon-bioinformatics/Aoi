@@ -7,7 +7,6 @@ verification, and step-summary assembly.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import os
 import re
@@ -22,14 +21,9 @@ SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 SHA_CI_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 
 
-def _load_cli_args():
-    name = "pythdragoras_ci_checks_cli_args"
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, ROOT / "vendor/cli_args.py")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(ROOT))
+from pythlib import load_cli_args
 
 
 def _git_env() -> dict[str, str]:
@@ -104,7 +98,7 @@ def _cmd_overlay_aoi(args: argparse.Namespace) -> int:
 
 
 def _cmd_verify_vendor_dispatch(args: argparse.Namespace) -> int:
-    cli_args = _load_cli_args()
+    cli_args = load_cli_args()
     parent_dir = (ROOT / args.parent_dir).resolve()
     head_res = cli_args.run_command(
         cli_args.Command(["git", "-C", str(parent_dir), "rev-parse", "HEAD"]),
@@ -143,7 +137,7 @@ def _cmd_verify_vendor_dispatch(args: argparse.Namespace) -> int:
 
 
 def _cmd_follow_main_check(args: argparse.Namespace) -> int:
-    cli_args = _load_cli_args()
+    cli_args = load_cli_args()
     aoi_dir = (ROOT / args.aoi).resolve()
     if aoi_dir.exists():
         shutil.rmtree(aoi_dir)

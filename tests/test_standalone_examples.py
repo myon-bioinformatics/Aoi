@@ -3,7 +3,6 @@
 - CLI: 1 ファイルだけを写して `python -I` で動かした例と、入力の誤り
 - LittleBit など: numpy 版（pythlib/littlebit_prune.py）と同じ近似、pythlib/propositions.py と同じ定義
 """
-import importlib.util
 import json
 import shutil
 import subprocess
@@ -13,18 +12,11 @@ import unittest
 from pathlib import Path
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from pythlib import load_cli_args
 
 
 ROOT = Path(__file__).resolve().parents[1]
-_cli_args = load_vendored("pythdragoras_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 
 
 class StandaloneExamples(unittest.TestCase):

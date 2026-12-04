@@ -9,7 +9,6 @@ import argparse
 import os
 import shutil
 import sys
-from runpy import run_path
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,21 +19,18 @@ if __name__ == "__main__" and not __package__:
 from sakalib import load_cli_args
 
 
-def _git_env() -> dict[str, str]:
-    env = dict(os.environ)
-    env["GIT_TERMINAL_PROMPT"] = "0"
-    env["GCM_INTERACTIVE"] = "never"
-    return env
+def _identity():
+    return load_cli_args().load_vendored("sakanalytics_ci_gh_identity", ROOT / "vendor/gh_identity.py")
 
 
 def _cmd_resolve_repo(args: argparse.Namespace) -> int:
-    ghi = run_path(str(ROOT / "vendor/gh_identity.py"))
+    ghi = _identity()
     ref = args.ref
     try:
-        resolved = ghi["verified_repo_ref"](
+        resolved = ghi.verified_repo_ref(
             args.repo, ref, expected_id=args.repo_id, expected_branch="main",
         )
-    except (ghi["Error"], ValueError) as exc:
+    except (ghi.Error, ValueError) as exc:
         raise SystemExit(f"repository/ref verification failed: {exc}") from exc
     sha = resolved["sha"]
 
@@ -66,13 +62,12 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
     clone_res = cli_args.run_command(
         cli_args.Command(["git", "clone", "-q", "--depth", "1", "https://github.com/myon-bioinformatics/Aoi", str(aoi_dir)]),
         cwd=ROOT,
-        env=_git_env(),
+        env=cli_args.build_env({"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}),
         capture=False,
     )
     if clone_res.returncode != 0:
         return int(clone_res.returncode or 1)
-    env = dict(os.environ)
-    env["AOI_ROOT"] = str(aoi_dir)
+    env = cli_args.build_env({"AOI_ROOT": str(aoi_dir)})
     test_res = cli_args.run_command(
         cli_args.Command(["uv", "run", "--locked", "pytest", "-q"]),
         cwd=ROOT,

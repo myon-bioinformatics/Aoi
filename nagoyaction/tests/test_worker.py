@@ -1,23 +1,16 @@
 """Supervisor safety contracts plus a real Aoi Explorer subprocess round trip."""
-import argparse, importlib.util, json, os, shutil, subprocess, sys, time
+import argparse, json, os, shutil, subprocess, sys, time
 from pathlib import Path
 
 import pytest
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from nagoyalib import load_cli_args
 
 
 SOURCE = Path(__file__).resolve().parents[1]
 from nagoyalib import worker as w
-_cli_args = load_vendored("nagoyaction_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 AOI = Path(os.environ.get("AOI_WORKER_TEST_ROOT", SOURCE.parent))
 
 
@@ -36,11 +29,11 @@ def research(tmp_path):
     root.mkdir()
     for folder in ("research_loop", "pythdragoras"):
         (root / folder).mkdir()
-        names = ["exploration.py"] if folder == "research_loop" else ["pythdragoras.py", "sets.py", "propositions.py"]
+        names = ["exploration.py"] if folder == "research_loop" else ["pythdragoras.py", "__init__.py", "sets.py", "propositions.py"]
         for name in names:
-            # PythDRagoras #46 以降の Aoi では sets・propositions は pythdragoras/core/。同じ場所に写す。
-            moved = AOI / folder / "core" / name
-            source, dest = (moved, root / folder / "core" / name) if moved.is_file() else (AOI / folder / name, root / folder / name)
+            package = folder == "pythdragoras" and name != "pythdragoras.py"
+            rel = Path(folder) / "pythlib" / name if package else Path(folder) / name
+            source, dest = AOI / rel, root / rel
             dest.parent.mkdir(exist_ok=True)
             shutil.copyfile(source, dest)
     for name in ("uv.lock", "pyproject.toml"):
@@ -65,6 +58,18 @@ then=[{col="upper_half",op="==",value=false}]
 def args(root, state, **kw):
     return argparse.Namespace(root=root, cycle="test", seed="all", state_dir=state,
                               seconds=kw.get("seconds", 30), max_steps=kw.get("max_steps", 20))
+
+
+def test_snapshot_includes_canonical_package_bytes(research):
+    cycle = research / "cycles/test"
+    key = "pythdragoras/pythlib/propositions.py"
+    before = w.snapshot(research, cycle, "all")["files"]
+    assert key in before
+    assert not any(name.startswith("pythdragoras/core/") for name in before)
+    path = research / key
+    path.write_bytes(path.read_bytes() + b"\n# source changed\n")
+    after = w.snapshot(research, cycle, "all")["files"]
+    assert {name for name in before if before[name] != after[name]} == {key}
 
 
 def test_disabled_and_actor_gates():

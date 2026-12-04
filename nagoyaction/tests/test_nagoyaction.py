@@ -1,4 +1,23 @@
-import importlib.util, json, os, sys
+
+def test_root_pipeline_does_not_import_optional_nagoyalib(tmp_path):
+    """The canonical stdlib pipeline entry must remain standalone and general."""
+    import subprocess
+    repo = Path(__file__).resolve().parents[1]
+    code = (
+        "import sys\n"
+        f"sys.path.insert(0, {str(repo)!r})\n"
+        "import nagoyaction\n"
+        "assert callable(nagoyaction.main)\n"
+        "assert not any(name == 'nagoyalib' or name.startswith('nagoyalib.') for name in sys.modules)\n"
+        "print('standalone pipeline entry')\n"
+    )
+    result = subprocess.run([sys.executable, "-I", "-S", "-c", code], cwd=tmp_path,
+                            capture_output=True, text=True, timeout=20, check=False)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "standalone pipeline entry"
+
+
+import json, os, sys
 from pathlib import Path
 
 import pytest
@@ -6,14 +25,7 @@ import pytest
 import nagoyaction as na
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from nagoyalib import load_cli_args
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -224,7 +236,7 @@ def test_cli_is_stdlib_only_and_runs_from_another_directory(tmp_path):
 NAGOYA = Path(__file__).resolve().parents[1] / "nagoyaction.py"
 
 
-_cli_args = load_vendored("nagoyaction_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 
 
 def run_nagoyaction(args, *, cwd=None, env=None):

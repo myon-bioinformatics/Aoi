@@ -41,6 +41,9 @@ sys.path[:0] = [str(root / d) for d in ("queryu", "blueprobe", "nagoyaction", ".
 import aoi, blueprobe
 import dragowing
 from draglib import overlap
+from pythlib import registration_audit
+assert Path(registration_audit.__file__).resolve() == root / "pythdragoras/pythlib/registration_audit.py"
+assert importlib.util.find_spec("registration_audit") is None
 from queryulib import ask, bank, suggest, cache_core
 from probelib import npb_calendar, npb_team_annual
 from nagoyalib import inbox
@@ -91,9 +94,11 @@ with TemporaryDirectory() as directory:
 
     def test_launcher_from_clean_directory(self):
         for owner, old in (("queryu", "ask"), ("queryu", "core"), ("blueprobe", "npb"),
-                           ("nagoyaction", "inbox"), ("nagoyaction", "npb")):
+                           ("nagoyaction", "inbox"), ("nagoyaction", "npb"),
+                           ("pythdragoras", "core"), ("pythdragoras", "npb")):
             self.assertFalse((ROOT / owner / old).exists(), f"obsolete path {owner}/{old}")
         with tempfile.TemporaryDirectory() as work:
+            self.assertIn("usage:", self.run_python(str(ROOT / "aoi.py"), "-m", "pythlib.season_sensitivity", "--help", cwd=work).lower())
             self.assertIn("intake", self.run_python(str(ROOT / "aoi.py"), "-m", "nagoyalib.inbox", "--help", cwd=work))
             self.assertIn("worker", self.run_python(str(ROOT / "aoi.py"), "-m", "nagoyalib.inbox", "worker", "--help", cwd=work))
             for module in ("probelib.npb_calendar", "probelib.npb_team_batting"):
@@ -117,5 +122,10 @@ with TemporaryDirectory() as directory:
         for pipeline in ("cycles/c001-chunichi/pipeline.toml",
                          "cycles/c001-chunichi/from-cycle-001/pipeline.toml"):
             with self.subTest(pipeline=pipeline):
+                with (ROOT / pipeline).open("rb") as stream:
+                    by_name = {step["name"]: step["run"] for step in tomllib.load(stream)["step"]}
+                for name, module in (("question", "pythlib.season"), ("search", "pythlib.rule_search"),
+                                     ("search_r21", "pythlib.rule_search"), ("judge", "pythlib.propositions")):
+                    self.assertEqual(by_name[name][3:6], ["aoi.py", "-m", module])
                 self.run_python(str(ROOT / "aoi.py"), "nagoyaction", "doctor", pipeline)
                 self.run_python(str(ROOT / "aoi.py"), "nagoyaction", "run", pipeline, "--dry-run")

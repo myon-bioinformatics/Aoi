@@ -23,7 +23,7 @@ def _optimizer():
     The absolute source avoids confusing Aoi's namespace with an installed
     pythdragoras package and works for the offline python -S entry point.
     """
-    source = ROOT / "pythdragoras" / "gradient_optimization.py"
+    source = ROOT / "pythdragoras" / "pythlib" / "gradient_optimization.py"
     return runpy.run_path(str(source))["minimize_gradient"]
 
 

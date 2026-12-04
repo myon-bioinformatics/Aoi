@@ -17,17 +17,20 @@ SIBLING_DIRS = ("blueprobe", "queryu", "pythdragoras", "nagoyaction", "dragowing
 # 読むのはテストのデータの場所だけ。CLI は --cycle-dir を受け取る。
 AOI_PROVIDED = {"aoi_paths"}
 KNOWN_EXCEPTIONS = {
+    ("tests/test_fleet.py", "path:scripts/ci_checks.py"),
     # 親の fleet_check.check_scripts の既定の glob（このリポジトリ自身の scripts/。Aoi の scripts/ ではない）
     ("vendor/fleet_check.py", "path:scripts/*"),
     # 兄弟の import 経路は AOI_ROOT の Aoi の aoi.py（environment()）に聞く
     ("conftest.py", "import:aoi"),
     ("tests/test_sakanalytics.py", "path:scripts"),
-    # このリポジトリの scripts/ のベンチマーク（-O ガードが親の fleet_check.run_main に渡す場所）。Aoi の scripts/ ではない
-    ("tests/test_fleet.py", "path:scripts/benchmark_neighbor_retention.py"),
-    ("sakalib/proposition_seed_audit.py", "import:propositions"),
-    ("sakalib/synthetic_rule_discovery.py", "import:propositions"),
+    # このリポジトリ自身の scripts/ci_checks.py（CI ワークフロー契約テスト）。Aoi の scripts/ ではない
+    ("tests/test_fleet.py", "path:scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent"),
+    ("tests/test_proposition_seed_audit.py", "path:scripts/ci_checks.py"),
+    ("tests/test_proposition_seed_audit.py", "path:scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --heading Aoi"),
+    ("sakalib/proposition_seed_audit.py", "import:pythlib"),
+    ("sakalib/synthetic_rule_discovery.py", "import:pythlib"),
     # もしもボックスの --readout / readout() は、同じ表を PythDRagoras の評価で読み戻す（任意。遅延 import）
-    ("sakalib/moshimo_box.py", "import:propositions"),
+    ("sakalib/moshimo_box.py", "import:pythlib"),
 }
 
 

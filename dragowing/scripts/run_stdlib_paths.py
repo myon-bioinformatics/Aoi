@@ -63,7 +63,7 @@ def _vendored(name: str) -> Path:
 
 def _preload_numpy_min():
     """rule_search の `import numpy` が最小版を見るように、先に載せる。"""
-    if "rule_search" in sys.modules or "draglib.overlap" in sys.modules:
+    if "pythlib.rule_search" in sys.modules or "draglib.overlap" in sys.modules:
         raise SystemExit("numpy_min を載せる前に overlap か rule_search が import されている")
     # This path is the stdlib substitute, not an opt-in native backend.
     # Called during single-threaded CLI startup, before overlap/rule_search.
@@ -112,7 +112,7 @@ def run(deps: str) -> dict:
     from draglib.overlap import default_conditions, load_overlap
     from dragowing import read_jsonl
 
-    if "rule_search" in sys.modules:
+    if "pythlib.rule_search" in sys.modules:
         raise SystemExit("rule_search が overlap の読み込みで import されている")
     sample = render_md(SAMPLE)
     if "<table>" not in sample or "<pre><code>" not in sample or 'class="provenance"' not in sample:
@@ -123,7 +123,7 @@ def run(deps: str) -> dict:
         if "<h1" not in html:
             raise SystemExit(f"{name} の HTML に見出しが無い")
         pages[name] = html
-    if "rule_search" in sys.modules:
+    if "pythlib.rule_search" in sys.modules:
         raise SystemExit("render_md が rule_search を import した")
 
     results = _results_dir()
@@ -131,7 +131,7 @@ def run(deps: str) -> dict:
     items = read_jsonl(results / "propositions.jsonl")
     conds = default_conditions(items, rows)
     overlap = load_overlap(results / "season.jsonl", conds)
-    if sys.modules["rule_search"].np is not numpy or sys.modules["numpy"] is not numpy:
+    if sys.modules["pythlib.rule_search"].np is not numpy or sys.modules["numpy"] is not numpy:
         raise SystemExit("load_overlap の途中で numpy が入れ替わった")
     return {
         "sample_html": sample,

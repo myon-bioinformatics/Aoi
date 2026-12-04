@@ -5,6 +5,7 @@ on:
       - 'scripts/nano/**'
       - 'tests/test_nano_benchmark.py'
       - 'pythdragoras/pythdragoras.py'
+      - 'pythdragoras/pythlib/season.py'
       - 'pyproject.toml'
       - 'uv.lock'
       - '.github/workflows/nano-benchmark.yml'

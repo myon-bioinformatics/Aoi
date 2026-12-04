@@ -31,7 +31,7 @@ from statistics import mean, median, pvariance
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path[:0] = [str(ROOT / "sakanalytics"), str(ROOT / "sakanalytics" / "npb"), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
+sys.path[:0] = [str(ROOT / "sakanalytics"), str(ROOT / "pythdragoras")]
 
 # 終了コード（sysexits.h の慣習、Issue #30）。同じ中身の補助はここにまとめ、
 # fetch / recheck は analyses 経由でこの定義を使う。
@@ -2006,7 +2006,7 @@ def loss_tail_analyze(args):
 
 def judge(args):
     import polars as pl
-    import propositions as pr
+    from pythlib import propositions as pr
     props, digest=pr.load(args.propositions)
     receipt=json.loads((args.out/'loss_tail_receipt.json').read_text())
     if receipt['table_sha256']!=analyze_sha(args.out/'loss_tail_seasons.csv'):
@@ -2020,7 +2020,7 @@ def judge(args):
     results=[pr.evaluate(p,pl.DataFrame(rows),focus='d') for p in props]
     # Process all propositions sequentially; preserve every judgement. First nonzero is the process exit.
     code=next((r['judgement']['code'] for r in results if r['judgement']['code']),0)
-    (args.out/'loss_tail_judgements.json').write_text(json.dumps(dict(results=results,exit_code=code,proposition_sha256=digest, engine_sha256=analyze_sha(ROOT/'pythdragoras/propositions.py'), table_sha256=receipt['table_sha256']),ensure_ascii=False,indent=2)+'\n')
+    (args.out/'loss_tail_judgements.json').write_text(json.dumps(dict(results=results,exit_code=code,proposition_sha256=digest, engine_sha256=analyze_sha(ROOT/'pythdragoras/pythlib/propositions.py'), table_sha256=receipt['table_sha256']),ensure_ascii=False,indent=2)+'\n')
     for r in results:
         print(json.dumps({'id':r['id'],'judgement':r['judgement']},ensure_ascii=False))
     return code

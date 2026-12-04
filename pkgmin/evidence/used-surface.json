@@ -6,7 +6,7 @@
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 221
+      "line": 222
     },
     {
       "file": "nagoyaction/vendor/aoi/scripts/shrink_polars.py",
@@ -21,7 +21,7 @@
       "line": 515
     }
   ],
-  "files_scanned": 355,
+  "files_scanned": 380,
   "packages": {
     "requests": {
       "attributes": {},

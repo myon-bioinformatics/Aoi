@@ -1,4 +1,4 @@
-"""🧭 近い候補の保持（sakalib/neighbors.py）。ベンチマークの -O ガードは tests/test_fleet.py（親の fleet_check.run_main）。
+"""🧭 近い候補の保持（sakalib/neighbors.py）。旧比較コードを実行しない現行回帰。
 
 標準ライブラリだけ（docs/neighbor-retention.md）:
 

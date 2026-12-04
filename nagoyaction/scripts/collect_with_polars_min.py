@@ -2,8 +2,8 @@
 """Run research_digest.collect and write canonical bytes.
 
 ``--deps real`` requires the installed polars package. ``--deps min`` refuses to
-start when that import succeeds, then loads vendor/aoi/shrink/polars_min.py as
-``sys.modules["polars"]`` before importing research_digest. The two modes write
+start when that import succeeds, then passes the pinned private polars_min
+module explicitly to research_digest.collect. The two modes write
 the same bytes when the vendored surface matches the collect call.
 
 This file is stdlib-only. research_digest still loads Aoi's vendored markdown
@@ -32,22 +32,22 @@ def canonical(notes, codes, catalog) -> bytes:
     return (text + "\n").encode("utf-8")
 
 
-def _real_polars_imports() -> bool:
+def _real_polars():
     try:
-        importlib.import_module("polars")
-    except ModuleNotFoundError:
-        sys.modules.pop("polars", None)
-        return False
-    return True
+        return importlib.import_module("polars")
+    except ModuleNotFoundError as exc:
+        if exc.name != "polars":
+            raise
+        return None
 
 
-def _install_min() -> None:
-    spec = importlib.util.spec_from_file_location("polars", MIN_PATH)
+def _load_polars_min():
+    spec = importlib.util.spec_from_file_location("nagoyaction_polars_min", MIN_PATH)
     if spec is None or spec.loader is None:
         raise SystemExit(f"cannot load {MIN_PATH}")
     module = importlib.util.module_from_spec(spec)
-    sys.modules["polars"] = module
     spec.loader.exec_module(module)
+    return module
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -60,31 +60,28 @@ def main(argv: list[str] | None = None) -> int:
     if not (cycle / "research").is_dir():
         print(f"no research notes under {cycle}", file=sys.stderr)
         return 1
-    installed = _real_polars_imports()
+    backend = _real_polars()
     if args.deps == "real":
-        if not installed:
+        if backend is None:
             print("real collect needs polars installed", file=sys.stderr)
             return 1
-        origin = getattr(sys.modules["polars"], "__file__", "") or ""
-        if origin.endswith("polars_min.py"):
+        if str(backend.__file__).endswith("polars_min.py"):
             print("real collect found polars_min, not polars", file=sys.stderr)
             return 1
     else:
-        if installed:
+        if backend is not None:
             print("min collect refuses to run while import polars succeeds", file=sys.stderr)
             return 1
-        _install_min()
+        backend = _load_polars_min()
+        if Path(backend.__file__).resolve() != MIN_PATH.resolve():
+            print("unexpected polars_min origin", file=sys.stderr)
+            return 1
     sys.path.insert(0, str(NAGOYA))
     from nagoyalib import research_digest
 
-    origin = Path(research_digest.pl.__file__ or "").resolve()
-    if args.deps == "min" and origin != MIN_PATH.resolve():
-        print(f"research_digest loaded {origin}, not {MIN_PATH}", file=sys.stderr)
-        return 1
-    if args.deps == "real" and origin == MIN_PATH.resolve():
-        print("research_digest loaded polars_min in real mode", file=sys.stderr)
-        return 1
-    notes, codes, catalog = research_digest.collect(cycle)
+    notes, codes, catalog = research_digest.collect(cycle, polars_module=backend)
+    if args.deps == "min" and "polars" in sys.modules:
+        raise RuntimeError("minimal collect must not load or register polars")
     data = canonical(notes, codes, catalog)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(data)

@@ -20,7 +20,7 @@ def test_offline_adapter_uses_the_canonical_pythdragoras_subtree():
          "assert r['converged']; print(f.__code__.co_filename)"],
         capture_output=True, text=True, cwd=ROOT, check=True,
     )
-    assert Path(result.stdout.strip()).resolve() == ROOT / "pythdragoras" / "gradient_optimization.py"
+    assert Path(result.stdout.strip()).resolve() == ROOT / "pythdragoras" / "pythlib" / "gradient_optimization.py"
     assert _optimizer() is _optimizer()
 
 

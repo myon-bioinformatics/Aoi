@@ -512,22 +512,140 @@ def _link_parents(f: str):
         p = posixpath.dirname(p)
 
 
-def check_remote(results: list[dict], repo: str, ref: str, runner=subprocess.run) -> None:
-    """push 後のブランチに、相対リンクの参照先が実在するかを gh api で確かめる。"""
+def _link_provider(name):
+    """Load an enrolled local stdlib provider only when needed."""
+    path = Path(__file__).resolve().parent / "vendor" / (name + ".py")
+    if not path.is_file():
+        return None
+    key = "_nagoyaction_link_" + name
+    if key not in sys.modules:
+        spec = importlib.util.spec_from_file_location(key, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[key] = module
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            sys.modules.pop(key, None)
+            raise
+    return sys.modules[key]
+
+
+@contextlib.contextmanager
+def remote_tree_cache():
+    """Private temporary CCCC cache; one process and authorization scope only."""
+    with tempfile.TemporaryDirectory(prefix="nagoya-link-tree-") as directory:
+        yield SimpleNamespace(directory=Path(directory), receipts={})
+
+
+def _complete_link_tree(doc, repo, ref):
+    return (isinstance(doc, dict) and doc.get("schema") == "gh-identity-tree/1"
+            and doc.get("repository") == repo and doc.get("ref") == ref
+            and doc.get("commit_sha") == ref and doc.get("depth") is None
+            and doc.get("exclude_dirs") == [] and doc.get("exclude_files") == []
+            and doc.get("complete") is True and doc.get("truncated") is False)
+
+
+def _remote_tree_index(repo: str, ref: str, runner, cache_scope=None) -> tuple[set[str], set[str]] | None:
+    """Use the canonical full-tree API; unavailable evidence is not absence."""
+    if not re.fullmatch(r"[0-9a-fA-F]{40}", ref):
+        return None
+    ref = ref.lower()
+    ghi = _link_provider("gh_identity")
+    queryu = _link_provider("queryu")
+    if ghi is None or queryu is None:
+        return None
+    source = f"github:gh:{repo}@{ref}:gh-identity-tree/1:full"
+    # A caller-provided runner is a different observation scope. Keep the
+    # callable alive to avoid reusing an id after its object is collected.
+    if cache_scope is not None:
+        old_runner = getattr(cache_scope, "runner", runner)
+        if old_runner is not runner:
+            raise ValueError("remote tree cache requires one runner/authorization scope")
+        cache_scope.runner = runner
+    key = "NagoyAction.tree-" + hashlib.sha256(source.encode()).hexdigest()
+    cccc = _link_provider("cacherecycle") if cache_scope is not None else None
+    store = cache_scope.directory / "store.jsonl" if cccc is not None else None
+    receipt = cache_scope.receipts.get(key) if cccc is not None else None
+
+    def fetch(_key):
+        if receipt is not None:
+            try:
+                raw = cccc.get(key, store=store)
+                cccc.verify_stream(io.BytesIO(raw), sha256=receipt["sha256"],
+                                   size=receipt["bytes"], max_bytes=16 * 1024 * 1024)
+                doc = json.loads(raw)
+                if _complete_link_tree(doc, repo, ref):
+                    return {"state": "observed", "value": doc, "source": source}
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+            cache_scope.receipts.pop(key, None)
+        try:
+            if runner is subprocess.run:
+                doc = ghi.tree(repo, ref, depth=None, bulk=True, transport="gh")
+            else:
+                # Preserve the original injected-runner contract for offline
+                # tests/custom transport. All Git validation remains in GHI.
+                def request(method, endpoint, **kwargs):
+                    if method != "GET":
+                        raise ghi.Error("unexpected_tree_method")
+                    out = runner(["gh", "api", endpoint], capture_output=True,
+                                 text=True, check=False, timeout=kwargs["timeout"])
+                    if out.returncode:
+                        raise ghi.Error("tree_transport_unavailable")
+                    return json.loads(out.stdout)
+                with ghi.request_stub(request):
+                    doc = ghi.tree(repo, ref, depth=None, bulk=True, transport="gh")
+        except (ghi.Error, OSError, subprocess.SubprocessError, ValueError) as exc:
+            return {"state": "unavailable", "reason": type(exc).__name__, "source": source}
+        if not _complete_link_tree(doc, repo, ref):
+            return {"state": "unavailable", "reason": "incomplete_tree", "source": source}
+        if cccc is not None:
+            raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            try:
+                stage = cache_scope.directory / "tree.json"
+                stage.write_bytes(raw)
+                try:
+                    cache_scope.receipts[key] = cccc.put(
+                        stage, key, mime="application/json", store=store,
+                        max_bytes=16 * 1024 * 1024)
+                finally:
+                    stage.unlink(missing_ok=True)
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        return {"state": "observed", "value": doc, "source": source}
+
+    acquired = queryu.acquire_required(
+        lambda observed: [key] if key not in observed else [], fetch, max_requests=1)
+    record = acquired["observations"].get(key, {})
+    if record.get("state") != "observed":
+        return None
+    regular, special = set(), set()
+    for entry in record["value"]["entries"]:
+        (special if entry["kind"] in ("symlink", "submodule") else regular).add(entry["path"])
+    return regular, special
+
+
+def check_remote(results: list[dict], repo: str, ref: str, runner=subprocess.run, *, cache_scope=None) -> None:
+    """Verify relative links against a complete pinned tree when possible."""
     cache: dict[str, tuple[str, str]] = {}
-    for r in results:
-        if r["kind"] != "relative" or r.get("status") == "broken" or not r.get("path"):
-            continue
+    eligible = [r for r in results if r["kind"] == "relative"
+                and r.get("status") != "broken" and r.get("path")]
+    index = _remote_tree_index(repo, ref, runner, cache_scope) if len({r["path"] for r in eligible}) > 2 else None
+    for r in eligible:
         path = r["path"]
         if path not in cache:
-            out = runner(["gh", "api", f"repos/{repo}/contents/{path}?ref={ref}", "--silent"],
-                         capture_output=True, text=True, check=False)
-            if out.returncode == 0:
-                cache[path] = ("ok", "")
-            elif "404" in (out.stderr or ""):
-                cache[path] = ("broken", f"GitHub の {ref} に存在しない（404）")
+            if index is not None and not any(p in index[1] for p in (path, *_link_parents(path))):
+                cache[path] = (("ok", "") if path in index[0] else
+                               ("broken", f"GitHub の {ref} に存在しない（tree）"))
             else:
-                cache[path] = ("unverified", "gh api で確認できなかった")
+                out = runner(["gh", "api", f"repos/{repo}/contents/{path}?ref={ref}", "--silent"],
+                             capture_output=True, text=True, check=False)
+                if out.returncode == 0:
+                    cache[path] = ("ok", "")
+                elif "404" in (out.stderr or ""):
+                    cache[path] = ("broken", f"GitHub の {ref} に存在しない（404）")
+                else:
+                    cache[path] = ("unverified", "gh api で確認できなかった")
         status, reason = cache[path]
         r["remote"] = status
         if status == "broken":
@@ -1645,7 +1763,7 @@ def resolve_ref(repo: str, ref_input: str, runner=subprocess.run) -> tuple[str, 
     """ref を SHA にする。40 桁の SHA はそのまま使う。戻り値は (sha, how)。"""
     text = ref_input.strip()
     if re.fullmatch(r"[0-9a-fA-F]{40}", text):
-        return text.lower(), "workflow_dispatch input"
+        return text.lower(), "commit"
     if re.fullmatch(r"refs/heads/[A-Za-z0-9._/-]+", text):
         return ls_remote(repo, text, runner), text
     if re.fullmatch(r"[A-Za-z0-9._/-]+", text):
@@ -1664,14 +1782,13 @@ def sources_for(root: Path) -> list[Source]:
         data = json.loads(lock.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise LocalCIError(f"vendor.lock.json: {exc}") from exc
-    repos: list[str] = []
-    files = data.get("files", [])
-    if isinstance(files, list):
-        repos = [str(item.get("repository", "")) for item in files if isinstance(item, dict)]
-    elif isinstance(files, dict):
-        repos = [str(item.get("source_repo", "")) for item in files.values() if isinstance(item, dict)]
-    for repo in repos:
-        if repo and repo.lower() not in seen:
+    if not isinstance(data, dict) or data.get("schema") != "vendor-lock/1" or not isinstance(data.get("files"), list):
+        raise LocalCIError("expected vendor-lock/1 files list")
+    for item in data["files"]:
+        repo = item.get("repository") if isinstance(item, dict) else None
+        if not isinstance(repo, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or any(part in (".", "..") for part in repo.split("/")):
+            raise LocalCIError("invalid vendor repository identity")
+        if repo.lower() not in seen:
             key = re.sub(r"[^A-Za-z0-9]+", "_", repo).strip("_").upper()
             found.append(Source(key.lower(), key + "_SHA", repo, None))
             seen.add(repo.lower())
@@ -1900,6 +2017,321 @@ def workflow_files(root: Path) -> list[Path]:
     if not directory.is_dir():
         return []
     return sorted(directory.glob("*.yml")) + sorted(directory.glob("*.yaml"))
+
+
+
+# RFP checks operate on xprobe's real YAML mapping, never on a second YAML parser.
+_RFP_COLLECTOR = "myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@"
+_RFP_FAILURE = "contains(needs.*.result,'failure')"
+_RFP_EXPR = re.compile(r"\$\{\{.*?\}\}", re.S)
+
+
+def _rfp_expression(value):
+    if not isinstance(value, str):
+        return ""
+    value = value.strip()
+    if value.startswith("${{") and value.endswith("}}"):
+        value = value[3:-2]
+    # Ignore expression formatting, never change a quoted string's contents.
+    return "".join(part if part.startswith("'") else re.sub(r"\s+", "", part)
+                   for part in re.split(r"('(?:[^']|'')*')", value))
+
+
+def _rfp_needs(job):
+    value = job.get("needs", [])
+    if isinstance(value, str):
+        return {value}
+    if isinstance(value, list):
+        return {item for item in value if isinstance(item, str)}
+    return set()
+
+
+def _rfp_gate(value):
+    """Recognize the supported failure-safe, cancellation-aware gate forms.
+
+    Other expressions need review rather than a guessed boolean evaluation.
+    """
+    expr = _rfp_expression(value)
+    if expr in {"!cancelled()", "!cancelled()&&" + _RFP_FAILURE,
+                "!cancelled()&&(" + _RFP_FAILURE + ")"}:
+        return True
+    prefix = "!cancelled()&&("
+    suffix = "||" + _RFP_FAILURE + ")"
+    if not (expr.startswith(prefix) and expr.endswith(suffix)):
+        return False
+    # The failure disjunct must be at the outer group's level, not nested
+    # inside a condition or quoted string. GitHub still checks expression syntax.
+    middle = expr[len(prefix):-len(suffix)]
+    depth = 0
+    quote = False
+    for char in middle:
+        if char == "'":
+            quote = not quote
+        elif not quote:
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth < 0:
+                    return False
+    return bool(middle) and depth == 0 and not quote
+
+
+def _rfp_inline_run(run):
+    """Conservative direct-command subset, not a shell interpreter."""
+    import shlex
+
+    if not isinstance(run, str):
+        return True
+    # Expressions are data placeholders, not literal shell punctuation.
+    # Expression injection/syntax is still checked by actionlint and review.
+    command = _RFP_EXPR.sub("EXPRESSION", run)
+    command = re.sub(r"\\\r?\n", " ", command)
+    lines = [line.strip() for line in command.splitlines()
+             if line.strip() and not line.lstrip().startswith("#")]
+    # Exact platform bootstrap only; no arbitrary prologue or exception.
+    if lines[:1] == ["set -euo pipefail"]:
+        lines = lines[1:]
+    if len(lines) != 1:
+        return True
+    line = lines[0]
+    if "$(" in line or chr(96) in line:
+        return True
+    try:
+        lexer = shlex.shlex(line, posix=False, punctuation_chars=";&|<>")
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return True
+    if not tokens or any(re.fullmatch(r"[;&|<>]+", token) for token in tokens):
+        return True
+    if tokens[0] in {"if", "for", "while", "until", "case", "function", "eval",
+                     "source", ".", "set", "export", "trap", "read", "cd"}:
+        return True
+    if re.match(r"^[A-Za-z_]\w*=", tokens[0]):
+        return True  # use step env, not a shell assignment
+    for index, token in enumerate(tokens[:-1]):
+        executable = token.strip("'\"").replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if re.fullmatch(r"python(?:\d+(?:\.\d+)*)?(?:\.exe)?|(?:node|deno|bun|bash|sh|zsh|pwsh|powershell|ruby|perl)(?:\.exe)?", executable):
+            for flag in tokens[index + 1:]:
+                if flag in {"-c", "-e", "-p", "-Command", "-EncodedCommand",
+                            "--eval", "--print", "--command"} or flag.startswith(("--eval=", "--command=")):
+                    return True
+                if flag in {"-m", "--module", "--"} or not flag.startswith("-"):
+                    break
+                if re.fullmatch(r"-[A-Za-z]*[ce]", flag):
+                    return True
+    return False
+
+
+# These existing parent contracts accept executable shell inputs rather than
+# data. Keep their names explicit; arbitrary with-values (JSON, paths, etc.)
+# are not shell programs and must not be inspected as such.
+_RFP_COMMAND_INPUTS = {
+    "reusable-follow-main.yml": ("after", "check"),
+    "reusable-stdlib-runtime.yml": ("commands",),
+    "reusable-pages-static.yml": ("build",),
+}
+
+
+def _rfp_command_inputs(uses):
+    if not isinstance(uses, str):
+        return ()
+    prefix = "myon-bioinformatics/myon-bioinformatics/.github/workflows/"
+    local = "./.github/workflows/"
+    if uses.startswith(prefix):
+        filename, sep, ref = uses[len(prefix):].partition("@")
+        if not sep or not ref:
+            return ()
+    elif uses.startswith(local):
+        filename = uses[len(local):]
+    else:
+        return ()
+    return _RFP_COMMAND_INPUTS.get(filename, ())
+
+
+def _rfp_command_input(value, *, sequence=False):
+    """Check declared commands without evaluating GitHub expressions or shell."""
+    if isinstance(value, str) and not value.strip():
+        return None  # optional disabled hook
+    if not isinstance(value, str) or _RFP_EXPR.fullmatch(value.strip()):
+        return "unverified"  # opaque executable input is not a verified command
+    if sequence:
+        # stdlib-runtime declares an ordered list of shell command lines.
+        # Allow each direct invocation, not shell control flow or inline code.
+        value = re.sub(r"\\\r?\n", " ", value)
+        commands = [line for line in value.splitlines()
+                    if line.strip() and not line.lstrip().startswith("#")]
+        if not commands:
+            return "unverified"
+        if all(not _RFP_EXPR.fullmatch(line.strip()) and not _rfp_inline_run(line)
+               for line in commands):
+            return None
+        return "imperative-input"
+    return "imperative-input" if _rfp_inline_run(value) else None
+
+
+def rfp_workflow_findings(document, path):
+    """Return policy findings for a parsed GitHub Actions workflow.
+
+    Artifact names with expressions and arbitrary gate expressions are not
+    evaluated. Review still owns semantic relevance and provider identity.
+    """
+    rows = []
+
+    def finding(code, location, detail):
+        rows.append({"code": code, "path": str(path), "location": location,
+                     "detail": detail})
+
+    if not isinstance(document, dict) or not isinstance(document.get("jobs"), dict):
+        finding("unverified", "jobs", "expected a workflow jobs mapping")
+        return rows
+    jobs = document["jobs"]
+    for name, job in jobs.items():
+        if not isinstance(job, dict):
+            finding("unverified", str(name), "expected a job mapping")
+            continue
+        steps = job.get("steps", [])
+        if not isinstance(steps, list):
+            finding("unverified", str(name), "expected a steps list")
+            continue
+        for index, step in enumerate(steps, 1):
+            location = f"{name}.steps[{index}]"
+            if not isinstance(step, dict):
+                finding("unverified", location, "expected a step mapping")
+                continue
+            if "run" in step and _rfp_inline_run(step["run"]):
+                finding("imperative-run", location,
+                        "use a canonical CLI, declared env/conditions or NagoyAction pipeline")
+            step_uses = step.get("uses", "")
+            if isinstance(step_uses, str) and step_uses.startswith("actions/github-script@"):
+                options = step.get("with", {})
+                script = options.get("script") if isinstance(options, dict) else None
+                if script is not None and script != "":
+                    finding("imperative-input", location + ".with.script",
+                            "invoke the canonical checked-in CLI instead of embedded JavaScript")
+        uses = job.get("uses", "")
+        options = job.get("with", {})
+        for key in _rfp_command_inputs(uses):
+            if not isinstance(options, dict):
+                finding("unverified", str(name) + ".with",
+                        "expected a mapping of reusable workflow inputs")
+                break
+            if key in options:
+                code = _rfp_command_input(options[key], sequence=key == "commands")
+                if code:
+                    finding(code, str(name) + ".with." + key,
+                            "declare direct canonical commands; do not embed a shell program")
+        if not isinstance(uses, str) or not (
+            uses.startswith(_RFP_COLLECTOR)
+            or uses == "./.github/workflows/reusable-junit-identity.yml"
+        ):
+            continue
+        inputs = job.get("with", {})
+        if not isinstance(inputs, dict):
+            inputs = {}
+        if _rfp_expression(inputs.get("producer-failed")) != _RFP_FAILURE:
+            finding("producer-failed", str(name), "declare " + _RFP_FAILURE)
+        if not _rfp_gate(job.get("if")):
+            finding("failure-gate", str(name),
+                    "use !cancelled() or an outer failure disjunct; review other gates")
+        permissions = job.get("permissions", {})
+        if not isinstance(permissions, dict) or permissions.get("contents") != "read" or permissions.get("actions") != "read" or any(v != "read" for v in permissions.values()):
+            finding("collector-permissions", str(name), "declare read-only contents/actions")
+        direct = _rfp_needs(job)
+        required = set()
+        pending = list(direct)
+        seen = {name}
+        while pending:
+            ancestor = pending.pop()
+            if ancestor in seen:
+                continue
+            seen.add(ancestor)
+            producer = jobs.get(ancestor)
+            if not isinstance(producer, dict):
+                finding("unverified", str(name), "unknown needs job: " + ancestor)
+                continue
+            parents = _rfp_needs(producer)
+            required.update(parents)
+            pending.extend(parents - seen)
+        # Also identify report-producing jobs when the expected artifact name
+        # is statically visible. Dynamic matrix paths require human review.
+        expected = inputs.get("expected-reports", "")
+        if isinstance(expected, str):
+            artifacts = set(re.findall(r'"([A-Za-z0-9_.-]+)/[^"]+\.xml"', expected))
+            for producer_name, producer in jobs.items():
+                if not isinstance(producer, dict) or not isinstance(producer.get("steps", []), list):
+                    continue
+                for step in producer.get("steps", []):
+                    if not isinstance(step, dict) or not str(step.get("uses", "")).startswith("actions/upload-artifact@"):
+                        continue
+                    options = step.get("with", {})
+                    artifact = options.get("name") if isinstance(options, dict) else None
+                    if isinstance(artifact, str) and artifact in artifacts:
+                        required.add(producer_name)
+        for missing in sorted(required - direct - {name}):
+            finding("producer-needs", str(name), "include upstream producer " + missing)
+    return rows
+
+
+def rfp_workflow_check(root, *, load_yaml, paths=None):
+    """Inspect actual YAML; no execution, downloads, checkout or repair."""
+    root = Path(root).resolve()
+    files = workflow_files(root) if paths is None else [root / path for path in paths]
+    rows = []
+    for path in sorted(set(files)):
+        try:
+            rel = path.resolve().relative_to(root)
+            if path.suffix not in {".yml", ".yaml"} or not path.is_file():
+                raise ValueError("not a workflow file")
+            document = load_yaml(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError, RuntimeError) as exc:
+            rows.append({"code": "unverified", "path": str(path), "location": "",
+                         "detail": type(exc).__name__ + ": workflow could not be inspected"})
+            continue
+        if rel.parent == Path(".github/workflows") and (
+                rel.name.lower() in {"ci.yml", "ci.yaml"} and rel.name != "ci.yml"
+                or rel.name.lower() in {"python-tests.yml", "python-tests.yaml"}
+                and not (root / ".github/workflows/ci.yml").is_file()):
+            rows.append({"code": "primary-ci-name", "path": rel.as_posix(),
+                         "location": "", "detail": "use ci.yml for the primary CI"})
+        rows.extend(rfp_workflow_findings(document, rel.as_posix()))
+    return rows
+
+
+def _rfp_cli(root, args):
+    if args.xprobe_source is None:
+        raise LocalCIError("--rfp requires --xprobe-source pointing to reviewed xprobe.py")
+    source = args.xprobe_source.resolve()
+    try:
+        spec = importlib.util.spec_from_file_location("_nagoyaction_rfp_xprobe", source)
+        if spec is None or spec.loader is None:
+            raise ValueError("invalid xprobe source")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        loader = module.load_yaml
+        paths = args.paths_file.read_text(encoding="utf-8").splitlines() if args.paths_file else None
+        if paths is not None:
+            paths = [path for path in paths if path.strip()]
+        files = workflow_files(root) if paths is None else paths
+        if not files:
+            raise LocalCIError("no workflows selected; RFP not verified")
+        findings = rfp_workflow_check(root, load_yaml=loader, paths=paths)
+    except (OSError, ValueError, AttributeError, ImportError) as exc:
+        raise LocalCIError("RFP inspection unavailable: " + type(exc).__name__) from exc
+    report = json.dumps({"schema": "nagoyaction-rfp-workflow/1",
+                         "checked": len(files), "ok": not findings,
+                         "findings": findings}, ensure_ascii=False, indent=2) + "\n"
+    # Emit exactly the same evidence to the original stdout and an optional
+    # exclusive byte-preserving artifact; never rerun the inspection.
+    sys.stdout.write(report)
+    if args.rfp_report is not None:
+        try:
+            with args.rfp_report.open("xb") as stream:
+                stream.write(report.encode("utf-8"))
+        except OSError as exc:
+            raise LocalCIError("RFP report could not be saved: " + type(exc).__name__) from exc
+    return 1 if findings else 0
 
 
 def workflow_uses(root: Path) -> list[dict]:
@@ -2155,7 +2587,7 @@ def _read_input_log(path: Path) -> list[dict]:
     return found
 
 
-AOI_PYTEST_PREFIX = ["uv", "run", "--locked", "--python", "3.11", "pytest", "-c", "pyproject.toml"]
+AOI_PYTEST_PREFIX = ["uv", "run", "--locked", "--python", "3.12", "pytest", "-c", "pyproject.toml"]
 
 
 def _git(runner, argv: list[str], *, cwd: Path, timeout: int, text: bool = True):
@@ -2189,29 +2621,6 @@ def checkout_aoi(root: Path, resolved: Resolved, *, runner=subprocess.run, remot
     if head != resolved.sha:
         raise LocalCIError(f"Aoi checkout {head} does not match resolved {resolved.sha}")
     return dest
-
-
-def overlay_nagoyaction(aoi: Path, root: Path, *, runner=subprocess.run) -> None:
-    """このリポジトリの commit 済み tree を Aoi の nagoyaction/ に重ね、tree が一致することを確かめる。"""
-    dest = aoi / "nagoyaction"
-    if dest.exists():
-        shutil.rmtree(dest)
-    dest.mkdir(parents=True)
-    out = _git(runner, ["git", "archive", "HEAD"], cwd=root, timeout=120, text=False)
-    blob = out.stdout if isinstance(out.stdout, bytes) else (out.stdout or "").encode()
-    try:
-        with tarfile.open(fileobj=io.BytesIO(blob), mode="r:") as tar:
-            try:
-                tar.extractall(dest, filter="data")
-            except TypeError:
-                tar.extractall(dest)
-    except (tarfile.TarError, OSError) as exc:
-        raise LocalCIError(f"git archive extract failed: {exc}") from exc
-    _git(runner, ["git", "add", "-A", "nagoyaction"], cwd=aoi, timeout=120)
-    tree = _git(runner, ["git", "write-tree", "--prefix=nagoyaction/"], cwd=aoi, timeout=60).stdout.strip()
-    expected = _git(runner, ["git", "rev-parse", "HEAD^{tree}"], cwd=root, timeout=60).stdout.strip()
-    if tree != expected:
-        raise LocalCIError(f"nagoyaction overlay {tree} does not match HEAD^{{tree}} {expected}")
 
 
 def child_pytest_env(cwd: Path) -> dict:
@@ -2391,7 +2800,13 @@ def prepare_pytest(root: Path, *, pytest_paths: list[str] | None, skip_pytest: b
     resolved = resolve_source(source, ref, token=token, runner=runner, opener=opener)
     emit(f"Aoi {resolved.sha} from {resolved.how} (repository id {resolved.repository_id})")
     aoi = checkout_aoi(root, resolved, runner=runner)
-    overlay_nagoyaction(aoi, root, runner=runner)
+    ghi = _link_provider("gh_identity")
+    if ghi is None:
+        raise LocalCIError("canonical gh_identity.py is not present")
+    try:
+        ghi.overlay_checkout(root, aoi, "nagoyaction", write=True)
+    except (ghi.GitInspectionError, OSError, ValueError, tarfile.TarError) as exc:
+        raise LocalCIError(f"nagoyaction overlay failed: {exc}") from exc
     emit(f"Aoi checkout {aoi} HEAD {resolved.sha}")
     nodeids = collect_aoi_tests(aoi, runner)
     checks, limits = workflow_checks(root)
@@ -2801,6 +3216,10 @@ def _localci_parser(prog: str | None = None) -> argparse.ArgumentParser:
     lint = sub.add_parser("lint", prog=prog, help="🔍 actionlint と uses: のピン検査だけ（SHA 解決・pytest・Aoi checkout なし）")
     lint.add_argument("--strict", action="store_true",
                       help="古い SHA ピンと、検査できなかったもの（actionlint を取得できない、GitHub に届かない）を失敗にする。setup 以外の actions/* の vN は許す")
+    lint.add_argument("--rfp", action="store_true", help="offline declarative CI policy inspection only")
+    lint.add_argument("--xprobe-source", type=Path, default=None, help="reviewed xprobe.py for YAML loading")
+    lint.add_argument("--paths-file", type=Path, default=None, help="newline-separated workflow paths for --rfp")
+    lint.add_argument("--rfp-report", type=Path, default=None, help="save exact RFP JSON evidence to a new file (never overwrite)")
     lint.add_argument("--seed", type=int, default=None, help="入力の差し替えを再現する")
     lint.add_argument("--root", type=Path, default=None, help="検査するリポジトリ。既定は今いるディレクトリ")
     lint.add_argument("--env-file", type=Path, default=None, help="actionlint の記録の書き先。既定はユーザーキャッシュ（~/.cache/nagoyaction/localci）")
@@ -2846,6 +3265,10 @@ def localci_main(argv: list[str] | None = None, prog: str | None = None) -> int:
         if args.cmd == "resolve":
             return run_resolve(root, aoi_ref=args.aoi_ref, env_file=args.env_file, github_output=args.github_output)
         if args.cmd == "lint":
+            if args.rfp:
+                return _rfp_cli(root, args)
+            if args.xprobe_source is not None or args.paths_file is not None or args.rfp_report is not None:
+                raise LocalCIError("--xprobe-source/--paths-file/--rfp-report require --rfp")
             cache = lint_cache()
             return run_local(root, repeat=1, seed=args.seed, keep_going=True, strict=args.strict, pytest_paths=None,
                              skip_pytest=True, env_file=args.env_file or cache / "refs.env", kinds=LINT_KINDS, cache=cache,
@@ -3231,7 +3654,7 @@ def hub(*argv: str) -> int:
     return local_forge_main(list(argv), prog="nagoyaction hub")
 
 
-linkcheck = SimpleNamespace(links_in=links_in, classify=_link_classify, resolve=_link_resolve, tracked_files=tracked_files, check_local=check_local, check_remote=check_remote, check_external=check_external, summarize=_link_summarize, unverified_count=_link_unverified_count, exit_code=_link_exit_code, LinkcheckError=LinkcheckError, main=_linkcheck_main)  # Python: nagoyaction.linkcheck.check_local(...)
+linkcheck = SimpleNamespace(links_in=links_in, classify=_link_classify, resolve=_link_resolve, tracked_files=tracked_files, check_local=check_local, check_remote=check_remote, remote_tree_cache=remote_tree_cache, check_external=check_external, summarize=_link_summarize, unverified_count=_link_unverified_count, exit_code=_link_exit_code, LinkcheckError=LinkcheckError, main=_linkcheck_main)  # Python: nagoyaction.linkcheck.check_local(...)
 DELEGATES = {"actionlint": actionlint, "hub": hub, "linkcheck": lambda *argv: _linkcheck_main(list(argv)),
              "localci": lambda *argv: localci_main(list(argv), prog="nagoyaction localci"),
              "publication-gate": lambda *argv: publication_gate_main(list(argv)),

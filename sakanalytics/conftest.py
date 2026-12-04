@@ -37,7 +37,7 @@ def _root() -> Path:
     import aoi
     sys.path.extend(p for p in aoi.environment()["PYTHONPATH"].split(os.pathsep) if p and p not in sys.path)
     # CLI のテストは子プロセスで動くので、使う兄弟（PythDRagoras の propositions）の場所は PYTHONPATH にも入れる
-    _export_path(Path(importlib.util.find_spec("propositions").origin).parent)
+    _export_path(Path(importlib.util.find_spec("pythlib").origin).resolve().parent.parent)
     return root
 
 

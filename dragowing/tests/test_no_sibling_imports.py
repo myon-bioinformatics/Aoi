@@ -24,8 +24,8 @@ KNOWN_EXCEPTIONS = {
     ("scripts/build_heatmap_page.py", "import:pysaiyanweboo"),
     ("tests/test_heatmap_page.py", "path:scripts/build_heatmap_page.py"),
     # PythDRagoras の propositions と rule_search、QueRyu の queryulib.ask。場所は Aoi の aoi.py が入れる（conftest.py）
-    ("tests/test_forms.py", "import:propositions"),
-    ("tests/test_figures.py", "import:rule_search"),
+    ("tests/test_forms.py", "import:pythlib"),
+    ("tests/test_figures.py", "import:pythlib"),
     ("tests/test_figures.py", "import:queryulib"),
     ("tests/test_forms.py", "import:queryulib"),
     # 上のテストが import する兄弟の path は、AOI_ROOT の Aoi の aoi.py（environment()）に聞く

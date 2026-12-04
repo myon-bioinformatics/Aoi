@@ -4,31 +4,24 @@ Node entries through the vendored py_launch.cjs, launcher contract.
 共通の検査（lock のバイトと出どころ・親の参照・action のピン・ジョブの中身・Node と Python の一致・ランチャーの契約）は
 親の fleet_check に任せ、ここにはこのリポジトリの期待値（ピン・ツール・ケース・文言）だけを残す。
 
-Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- <core|npb>/<tool>.py ARGS` (no per-tool wrapper).
+Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- pythlib/<tool>.py ARGS` (no per-tool wrapper).
 """
 from __future__ import annotations
 import sys
 import unittest
 
-import importlib.util, json
+import json
 from pathlib import Path
 
 import pytest
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from pythlib import load_cli_args
 
 
 ROOT = Path(__file__).resolve().parents[1]
 # Aoi は子を全部 1 回の pytest で回す。トップの `vendor` パッケージは子どうしでぶつかるので、ファイルから固有の名前で読む
-fleet = load_vendored("pythdragoras_fleet_check", "vendor/fleet_check.py")
+fleet = load_cli_args().load_vendored("pythdragoras_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
 
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
 LIVE_PARENT_REF = "${{ steps.parent.outputs.sha }}"
@@ -36,12 +29,14 @@ ACCEPTED = {
     "vendor/cli_args.py",
     "vendor/py_launch.cjs",
     "vendor/fleet_check.py",
+    "vendor/gh_identity.py",
+    "vendor/gh_identity-LICENSE",
 }  # 🔁 locked destinations; they follow main
-# Node 入口: ツール名 -> 本体（トップにはメインだけ。ツールは core/ と npb/ にいる）。環境変数は <TOOL>_PYTHON
+# Node 入口: ツール名 -> 本体（トップにはメインだけ。ツールは pythlib/ にいる）。環境変数は <TOOL>_PYTHON
 SCRIPTS = {
-    "littlebit_survey": "core/littlebit_survey.py",
-    "score_sensitivity": "npb/score_sensitivity.py",
-    "season_sensitivity": "npb/season_sensitivity.py",
+    "littlebit_survey": "pythlib/littlebit_survey.py",
+    "score_sensitivity": "pythlib/score_sensitivity.py",
+    "season_sensitivity": "pythlib/season_sensitivity.py",
 }
 CASES = [{"id": "help", "args": ["--help"], "rc": 0}, {"id": "bogus", "args": ["--bogus"], "rc": 2}]
 NODE = fleet.node(ci_jobs=None)
@@ -60,6 +55,8 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
         "vendor/py_launch.cjs": ("myon-bioinformatics/Aoi", "vendor/py_launch.cjs"),
         "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
+        "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),
+        "vendor/gh_identity-LICENSE": ("myon-bioinformatics/gh_identity", "LICENSE"),
     }
     rows = fleet.check_lock(ROOT, sources=sources)
     assert set(rows) == set(sources)
@@ -88,17 +85,24 @@ def test_every_action_is_pinned_to_its_reviewed_commit():
 # ==== CI setup: interpreter prepared before the first python/uv command, Node 26 guard, verify-only vendor dispatch
 
 def test_vendor_dispatch_verifies_lock_on_resolved_parent_main():
-    fleet.workflow_job(ROOT, "vendor-dispatch", node_floor=26, dispatch_lock="vendor.lock.json",
-                       setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"', "activate-environment: true"))
+    job = fleet.workflow_job(ROOT, "vendor-dispatch", node_floor=26,
+                             setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"', "activate-environment: true"))
+    assert "actions/setup-node@" in job
+    assert 'node-version: "26"' in job
+    assert "scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent --output-name sha" in job
+    assert 'python .parent-driver/pilot/vendor_dispatch.py --manifest vendor.lock.json --verify-ci-lock "${{ steps.parent.outputs.sha }}"' in job
+    assert "--record" not in job
+    assert "verify-vendor-dispatch" not in job
 
 
 def test_ci_requires_node_for_node_entry_parity():
     # The test job must set up Python, then Node, before running its pytest suite (NODE is required in every CI job).
-    job = fleet.workflow_job(ROOT, "test", setup="astral-sh/setup-uv@",
+    job = fleet.workflow_job(ROOT, "test", node_floor=26, setup="astral-sh/setup-uv@",
                              inputs=('python-version: "${{ matrix.python == \'3.x\' && \'3\' || matrix.python }}"', "activate-environment: true"))
     assert "actions/setup-node@" in job
     assert "node-version: '26'" in job
-    assert "Require supported Node in parity CI" in job
+    assert "Require supported Node in parity CI" not in job
+    assert "enforce-rfp: true" in fleet.workflow_job(ROOT, "actionlint")
 
 
 # ==== Node entry: parity with each tool's .py, and the launcher contract under each tool's <TOOL>_PYTHON
@@ -148,3 +152,84 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
     def test_no_top_level_vendor_package_imports(self):
         assert fleet.check_no_vendor_package_imports(ROOT) == []
+
+
+class SharedFailureHandoffTests(unittest.TestCase):
+    def test_parity_has_only_the_automatic_ci_entry(self):
+        self.assertFalse((ROOT / ".github/workflows/python-result-parity.yml").exists())
+        parity = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
+        self.assertIn("github.event_name == 'pull_request' || github.event_name == 'push'", parity)
+        self.assertIn('candidate-versions: "3.12"', parity)
+        self.assertIn("compare-python-results@main", parity)
+
+    def test_all_ci_prerequisites_reach_parent_collector(self):
+        job = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
+        self.assertIn("needs: [changes, test, vendor-dispatch, actionlint, python-result-parity, follow-main]", job)
+        self.assertIn("if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}", job)
+        self.assertIn("producer-failed: ${{ contains(needs.*.result, 'failure') }}", job)
+        self.assertIn("reusable-junit-identity.yml@main", job)
+        self.assertIn("contents: read", job)
+        self.assertIn("actions: read", job)
+        self.assertNotIn(": write", job)
+
+def test_vendor_provider_is_shared_by_ci_and_tests():
+    provider = load_cli_args()
+    assert provider.load_vendored("pythdragoras_fleet_check", ROOT / "vendor/fleet_check.py") is fleet
+    helper = provider.load_vendored("pythdragoras_ci_helper_test", ROOT / "scripts/ci_checks.py")
+    assert helper.load_cli_args() is provider
+
+
+def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch, tmp_path):
+    from argparse import Namespace
+
+    helper = load_cli_args().load_vendored("pythdragoras_ci_helper_test", ROOT / "scripts/ci_checks.py")
+    sha = "a" * 40
+    calls = []
+
+    class IdentityError(Exception):
+        pass
+
+    def resolve(repo, ref, *, expected_id, expected_branch):
+        calls.append((repo, ref, expected_id, expected_branch))
+        if ref == "bad":
+            raise IdentityError("repository_identity_mismatch")
+        return {"sha": sha, "ref": ref}
+
+    def load(path):
+        assert Path(path) == ROOT / "vendor/gh_identity.py"
+        return {"verified_repo_ref": resolve, "Error": IdentityError}
+
+    monkeypatch.setattr(helper, "run_path", load)
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    args = Namespace(repo="myon-bioinformatics/Aoi", repo_id=1402862784,
+                     ref="bad", heading="Aoi", ref_env="", env_var="", output_name="sha")
+    with pytest.raises(SystemExit, match="repository_identity_mismatch"):
+        helper._cmd_resolve_repo(args)
+    assert not output.exists()
+    args.ref = "refs/heads/main"
+    assert helper._cmd_resolve_repo(args) == 0
+    assert calls[-1] == ("myon-bioinformatics/Aoi", "refs/heads/main", 1402862784, "main")
+    assert output.read_text(encoding="utf-8") == f"sha={sha}\n"
+    env_file = tmp_path / "env"
+    monkeypatch.setenv("GITHUB_ENV", str(env_file))
+    monkeypatch.setenv("AOI_REF", "refs/heads/topic")
+    args.ref_env, args.env_var, args.output_name = "AOI_REF", "AOI_SHA", ""
+    assert helper._cmd_resolve_repo(args) == 0
+    assert calls[-1][1] == "refs/heads/topic"
+    assert env_file.read_text(encoding="utf-8") == f"AOI_SHA={sha}\n"
+
+
+def test_ci_overlay_uses_canonical_gh_identity(monkeypatch, tmp_path):
+    from argparse import Namespace
+    helper = load_cli_args().load_vendored("pythdragoras_ci_overlay_test", Path(__file__).resolve().parents[1] / "scripts/ci_checks.py")
+    calls = []
+    def overlay(source, destination, prefix, *, write):
+        calls.append((source, destination, prefix, write))
+    def load(path):
+        assert Path(path) == ROOT / "vendor/gh_identity.py"
+        return {"overlay_checkout": overlay}
+    monkeypatch.setattr(helper, "run_path", load)
+    assert helper._cmd_overlay_aoi(Namespace(aoi=str(tmp_path))) == 0
+    assert calls == [(ROOT, tmp_path.resolve(), "pythdragoras", True)]

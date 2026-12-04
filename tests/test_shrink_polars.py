@@ -16,7 +16,7 @@ import shrink_module as sm  # noqa: E402
 import shrink_polars as sp  # noqa: E402
 from cli_args import run_cli  # noqa: E402
 
-ENTRY = ["dragowing/draglib/overlap.py:load_overlap", "pythdragoras/core/propositions.py:_cond"]
+ENTRY = ["dragowing/draglib/overlap.py:load_overlap", "pythdragoras/pythlib/propositions.py:_cond"]
 SEASON = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
 
 
@@ -33,11 +33,11 @@ def _write(path: Path, rows: list[dict]) -> None:
 
 def test_analyze_does_not_follow_imported_cond():
     used, visited = sm.analyze("polars", ["dragowing/draglib/overlap.py:load_overlap"])
-    assert "pythdragoras/core/propositions.py:_cond" not in visited
+    assert "pythdragoras/pythlib/propositions.py:_cond" not in visited
     assert "col" not in used
     assert {"read_ndjson", "DataFrame"} <= set(used)
     used, visited = sm.analyze("polars", ENTRY)
-    assert "pythdragoras/core/propositions.py:_cond" in visited
+    assert "pythdragoras/pythlib/propositions.py:_cond" in visited
     assert {"read_ndjson", "DataFrame", "Expr", "col", "lit"} <= set(used)
 
 
@@ -250,7 +250,7 @@ def inject(name, filename):
     spec.loader.exec_module(module)
 inject("numpy", "shrink/numpy_min.py")
 inject("polars", "shrink/polars_min.py")
-sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
+sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras")]
 from draglib.overlap import default_conditions, load_overlap
 from dragowing import read_jsonl
 season = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
@@ -305,11 +305,11 @@ spec = importlib.util.spec_from_file_location("polars", ROOT / "shrink" / "polar
 module = importlib.util.module_from_spec(spec)
 sys.modules["polars"] = module
 spec.loader.exec_module(module)
-sys.path[:0] = [str(ROOT), str(ROOT / "pythdragoras"), str(ROOT / "pythdragoras" / "core")]
+sys.path[:0] = [str(ROOT), str(ROOT / "pythdragoras")]
 import os
 import tempfile
 import polars as pl
-import propositions
+from pythlib import propositions
 fd, name = tempfile.mkstemp(suffix=".ndjson")
 os.close(fd)
 path = Path(name)

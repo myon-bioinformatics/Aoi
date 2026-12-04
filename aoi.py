@@ -1,7 +1,7 @@
 """Aoi entry: decide where things are, then run a child project's Python file (stdlib only).
 
   python aoi.py queryu --source probelib.npb_calendar --years 2024 --cache data/raw/npb_calendar --offline --plan
-  python aoi.py pythdragoras/season_sensitivity.py --season ... --config ...
+  python aoi.py pythdragoras/pythlib/season_sensitivity.py --season ... --config ...
   python aoi.py dragowing RESULTS                       # dragowing/dragowing.py: the DRAgoWing report (and --forms, --ffss, PAGE.html)
   python aoi.py -m dragowing RESULTS                   # the same canonical module, from any cwd
   eval "$(python aoi.py)"   # POSIX sh only. Supported: Ubuntu/POSIX. Windows: not supported yet / untested.
@@ -69,9 +69,9 @@ import aoi_paths
 SIBLINGS: dict[str, tuple[str, ...]] = {
     "blueprobe": ("queryu", "blueprobe"),
     "queryu": ("blueprobe", "queryu"),
-    "sakanalytics": ("pythdragoras", "pythdragoras/core", "sakanalytics", "sakanalytics/sakalib"),
+    "sakanalytics": ("pythdragoras", "sakanalytics", "sakanalytics/sakalib"),
     "pythdragoras": ("pythdragoras", "sakanalytics", "sakanalytics/sakalib"),
-    "dragowing": ("dragowing", "pythdragoras", "pythdragoras/core", "queryu"),
+    "dragowing": ("dragowing", "pythdragoras", "queryu"),
 }
 _UNION = tuple(dict.fromkeys(rel for name in SIBLINGS for rel in SIBLINGS[name]))
 SIBLINGS["nagoyaction"] = ("nagoyaction", "queryu", "sakanalytics", "sakanalytics/sakalib", "blueprobe", ".")
@@ -196,7 +196,7 @@ def command(argv: list[str]) -> list[str]:
 def _child_key(cmd: list[str]) -> str | None:
     if cmd[1] == "-m":
         name = cmd[2].split(".")[0].lower() if len(cmd) > 2 else ""
-        name = {"queryulib": "queryu", "probelib": "blueprobe", "nagoyalib": "nagoyaction", "draglib": "dragowing", "sakalib": "sakanalytics"}.get(name, name)
+        name = {"queryulib": "queryu", "probelib": "blueprobe", "nagoyalib": "nagoyaction", "draglib": "dragowing", "sakalib": "sakanalytics", "pythlib": "pythdragoras"}.get(name, name)
         return name if name in SIBLINGS else None
     try:
         rel = Path(cmd[1]).resolve().relative_to(ROOT)

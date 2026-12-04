@@ -46,6 +46,47 @@ A repository split out from the [Aoi](https://github.com/myon-bioinformatics/Aoi
 
 ## Installation and usage
 
+### Bounded local parallel work (Python 3.15+)
+
+`nagoyalib/parallel.py` is the canonical stdlib-only optional source file for
+reviewed independent workloads. It is not imported by the copyable root
+`nagoyaction.py` or included in the single-module CLI wheel. Use it from a
+checkout or distribute the one specialist file via the parent's existing
+verified vendor mechanism after integration. The root's supported runtime
+contract is unchanged.
+
+```python
+from nagoyalib.parallel import parallel_map, dependency_batches
+
+results = parallel_map(abs, [-3, 1, -5], mode="interpreter", workers=4,
+                       buffersize=8)
+layers = dependency_batches({"collect": [], "verify": ["collect"]})
+```
+
+- Choose thread for reviewed independent I/O, interpreter for compatible
+  serializable CPU work, process (spawn) for process isolation. No inferred
+  dependency, automatic backend switch or retry. Native GitHub Actions
+  remains responsible for its own matrices and `needs`.
+- `worker_budget` uses the requested cap and CPU-mode process CPU count;
+  optionally pass fresh `yourself.resource_facts()` for usable CPUs/quota,
+  and an explicit reserved memory budget plus measured per-worker estimate.
+  This is a planning cap, not a cgroup memory guarantee.
+- `parallel_map` bounds in-flight native submissions, retains input order and
+  propagates errors. It returns a list, so final output memory is not bounded.
+  Timeout uses the executor's map-wide deadline; active threads cannot be
+  forcibly stopped. Process-only `on_error="terminate"` or `"kill"` attempts
+  worker shutdown and is opt-in; descendant cleanup is not guaranteed.
+  Process recycling is opt-in. Callables and data must be compatible with the
+  chosen backend; child processes need an importable main module.
+- Keep domain execution, cli_args command execution, xprobe result checking,
+  source identities, cache and Err-o-RoadRunner failure handoff with their
+  owners. For simple tasks use stdlib directly; use this API when shared
+  resource/cleanup/ordering policy matters. Do not silently replace ordered
+  pipelines with parallel runs. Compare serial results and failures first.
+- Existing CI tests the runtime boundary on 3.12 and the actual native modes
+  on 3.15. No third-party runtime dependency or new workflow is added.
+
+
 ### Local forge (migration in progress)
 
 The 🏠 hub section of `nagoyaction.py` (formerly `local_forge.py`) provides the local Gitea/Forgejo management functions extracted from OneLaunchNumerousModules. It uses the existing `OLNM_HOME` and `DIAL_FILE` locations so that a local forge can be found during migration. It is standard library only and invoked as `nagoyaction hub …`; it does not implement GitHub Actions runners.
@@ -113,6 +154,20 @@ Checks workflows and tests locally without waiting for GitHub Actions to finish.
 
 `nagoyaction actionlint` runs only actionlint and the `uses:` pin checks on the current directory's `.github/workflows` (`--root` to choose another): no SHA resolution, no pytest, no Aoi checkout. It reports every failure in one pass, and `--strict` makes stale SHA pins fail. The actionlint binary and its record stay in `~/.cache/nagoyaction/localci`, so linting another repository writes nothing into it.
 
+### Declarative CI / RFP inspection
+
+GitHub Actions remains the actual hosted CI execution platform: native triggers, job dependencies, matrices, permissions and artifact transport are declared in GitHub workflows. NagoyAction is a peer capability for reusable command/pipeline execution, workflow inspection and local preflight; it is not an Actions runner or a mandatory wrapper around every native step. GitHub-backed checks require GitHub or explicitly verified cached evidence. Offline or unavailable observations must not be mistaken for a verified CI pass. Prefer existing native `uses` and direct canonical provider commands over another execution layer.
+
+Both the shared collector's full repository reference and its same-repository `./.github/workflows/reusable-junit-identity.yml` reference must satisfy the same RFP checks. A collector dedicated to failed producers may use `!cancelled() && contains(needs.*.result, 'failure')`; gates that can suppress a real failure are rejected.
+
+`nagoyaction actionlint --rfp --root <checkout> --xprobe-source <reviewed-xprobe.py>` runs the offline policy inspection using xprobe's existing YAML reader (Node 26 and the locked `tests/js` reader environment from xprobe). `--paths-file FILE` optionally selects newline-separated paths relative to the checkout; omit it to inspect all `.github/workflows/*.yml` and `.yaml` files. No workflow code is executed. The JSON result (`nagoyaction-rfp-workflow/1`) contains finding codes, paths and job/step locations. Exit 1 means findings or unavailable evidence; a missing parser or an empty selection is never a pass. Default `actionlint` and `--strict` retain their existing syntax and pin behavior; run those checks as well.
+
+This initial check detects known primary CI naming variants, embedded scripts and compound shell commands outside a conservative direct-command subset, missing `producer-failed`, unsafe/unknown collector gates, non-read-only collector permissions, missing transitive dependencies and statically named JUnit producers. It does not prove semantic ownership, evaluate arbitrary GitHub expressions, infer all matrix-generated artifact names, verify pins, or replace actionlint. The direct-command subset accepts line continuations and an exact `set -euo pipefail` bootstrap; unusual commands require review and simplification. Only repositories actually invoking this check have mechanical RFP enforcement. The policy is in the [parent RFP](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md#mandatory-declarative-ci-rfp). Do not install parser dependencies in production just to use unrelated NagoyAction functions.
+
+```sh
+NODE_PATH=../xprobe/tests/js/node_modules python -S nagoyaction.py actionlint --rfp --root . --xprobe-source ../xprobe/xprobe.py
+```
+
 actionlint itself is a Go program, but Go is not needed: localci downloads the prebuilt release binary and verifies its checksum. Where that is not possible (a closed network, a blocked or rate-limited GitHub API), `nagoyaction actionlint` works best effort instead of stopping:
 
 | What it can reach | actionlint | `uses:` pins |
@@ -156,6 +211,8 @@ python nagoyaction.py localci run --pytest tests/test_localci.py
 ```
 
 ## Link checking (`nagoyaction.py linkcheck`)
+
+Pinned tree observations reuse gh_identity, QueRyu, and optional private run-scoped CCCC caching. See [same-input timing](docs/remote-link-timing.md).
 
 ```bash
 python nagoyaction/nagoyaction.py linkcheck --help                                 # all flags and exit codes
@@ -263,3 +320,41 @@ lock for the polars shrink tools under `vendor/aoi/`.
 
 The launcher's CLI is `node vendor/py_launch.cjs [--env-var NAME] [--site] [--] SCRIPT.py [ARGS...]`.
 It defaults to `-S`; `--site` explicitly enables site-packages, which this tool does not need.
+
+
+## Responsibility-first placement
+
+`nagoyaction.py` is the canonical, copyable stdlib-only pipeline executor;
+it handles general TOML planning, validation, step execution and receipts
+without activating optional specialized packages. `nagoyalib/` is the
+**permanent specialist home** for Aoi inbox/research workers, NPB digests,
+and local model helpers. Those operations are explicitly invoked from their
+own modules, not imported into the generic pipeline at startup. This
+separation follows the parent's
+[responsibility-first policy](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md#responsibility-first-module-placement-rfp)
+without imposing file-size or call-frequency thresholds.
+
+The core import guard exercises `python -I -S` from an unrelated directory.
+No compatibility alias, new dependency, or vendor SHA relaxation is needed.
+
+## パイプライン宣言と実行証跡の構造図
+
+`nagoyalib.diagram_records.pipeline_diagram_data(plan, records=None)`
+は `show(..., json_output=True)` の JSON からカード図用データを作る。
+同一実行として呼出側が検証した `run(..., records=...)` の記録または
+受領 JSONL を任意で渡せる。図は宣言順と観測された終了コードを区別し、
+記録のないステップを成功・失敗・未実行と断定しない。
+
+```python
+import json
+from nagoyaction import load, show
+from nagoyalib.diagram_records import pipeline_diagram_data
+from ascii_artist import make_figure, figure_markdown
+
+plan = json.loads(show(load("pipelines/research.toml"), json_output=True))
+source = figure_markdown(make_figure("diagram", **pipeline_diagram_data(plan)))
+```
+
+呼出側が固定SHAの ascii_artist を用意する。図生成は実行・取得をせず、
+引数・変数・パス・ログを表示しない（ステップ名自体は公開可否を確認）。
+図の上限は64手順。超過時は呼出側で明示的に分割する。

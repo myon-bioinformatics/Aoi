@@ -46,8 +46,10 @@ def test_page_uses_pswb_parts(page_html):
     assert "<script>" not in html                                                    # no classic copy of PySaiyanWeBoo
     assert "ui.pngPayload(bytes)" in html and "webUiImageStudio" not in html         # 🔡 Named export from imagestudio.js
     assert html.count("function heatmapColor(") == 1
+    assert html.count("function matrix(source)") == 1  # PSWB is the only browser parser
     editor = html.rsplit('<script type="module">', 1)[-1]
     assert "ui.heatmapColor(value, low, high, levels, PALETTE)" in editor
+    assert "ui.matrix(matrixSource)" in editor and "function matrix(" not in editor
     assert "palette: [...PALETTE]" in editor and "function heatColor(" not in editor
     assert "bindDrafts(document" in html and "localStorage" not in html.split('<script type="module">')[-1]   # 📝 records.js
     assert "https://myon-bioinformatics.github.io/tools/#image-studio" in html and "/tools/ironmate/" not in html

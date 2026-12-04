@@ -9,12 +9,15 @@ No dependencies or public API changes.
 
 ```sh
 python -S -m unittest discover -s tests -p test_neighbor_retention.py
-python -S -m scripts.benchmark_neighbor_retention
+python -m pytest -q tests/test_neighbor_retention.py tests/test_fleet.py -k neighbor_retention
 ```
 
-The regression tests exercise ties, exclusions, empty input, limit and unchanged
-input. The benchmark verifies complete report equality against the pinned git
-baseline for a seeded 200-row dataset and 30 smaller subsets.
+The current regression tests exercise ties, exclusions, empty input, limit and
+unchanged input. The previous benchmark compared against an old implementation
+loaded with `exec(git show ...)`; that executable comparison and its dedicated
+subprocess guard have been removed. Historical figures and the claimed 30-subset
+comparison remain in `neighbor-retention-measurement.json` as prior evidence,
+not as results remeasured by current CI.
 
 CPython 3.12.14/Linux, one warmup plus three alternating timing repetitions:
 median 25.401 ms baseline versus 25.819 ms current. Separate single-run traced
@@ -24,14 +27,10 @@ The small timing regression and single memory sample do not establish a general
 speedup; this is a modest temporary-memory improvement. No build-time or CI
 improvement is claimed. Full integration tests remain in CI.
 
-## Optimized Python guard
+## Validation policy
 
-Benchmark parity checks use explicit conditions and `SystemExit`, so they remain
-active under `python -O`. A subprocess regression test injects incorrect results
-and verifies a nonzero exit with a mismatch diagnostic and no success JSON
-(`test_benchmark_mismatch_exits_under_optimization_without_reporting_success` in `tests/test_fleet.py`,
-through the parent's shared `run_main` in `vendor/fleet_check.py`):
-
-```sh
-AOI_ROOT=<Aoi> uv run --locked pytest -q tests/test_fleet.py -k benchmark
-```
+Current `sakalib.neighbors.discover` is checked directly by
+`tests/test_neighbor_retention.py`. `tests/test_fleet.py` checks that the
+historical measurement receipt is preserved while its obsolete executable
+is absent. CPython `-O` does not require a separate re-execution of retired
+implementations; historical parity is not used as a current pass/fail gate.

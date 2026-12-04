@@ -10,10 +10,19 @@
       "path": "sakanalytics/sakalib/proposition_seed_audit.py",
       "field": "analysis_sha256",
       "evidence_sha256": "c265de65216a42e6241025eb1f2d218ca24ee3531ca1b81a857c6237bf86ac2a",
-      "current_sha256": "3a8357561021735c550f65335146dec8556ee4f3faac398d731c01ea76137153",
+      "current_sha256": "ca636ad53e984b4cb81b0e5f8a03b72571018b7655800b38a08afbc27ba9c5ca",
       "artifacts_regenerated": false,
       "inputs_regenerated": false,
-      "reason": "SakAnalytics package relocation: the analysis resolves its package root and imports league_laboratory from sakalib. Verified the original frozen source hash and the canonical current source hash; generator bytes and results are unchanged."
+      "reason": "SakAnalytics package relocation: the analysis resolves its package root and imports league_laboratory from sakalib. Verified the original frozen source hash and the canonical current source hash; generator bytes and results are unchanged. #332 candidate changes only import propositions as pr to from pythlib import propositions as pr. Verified previous current source SHA-256, one-line diff, unchanged generator blob and frozen analysis hash. No regeneration."
+    },
+    {
+      "path": "pythdragoras/pythlib/propositions.py",
+      "field": "predicate_code_sha256",
+      "evidence_sha256": "6a2f9115e7f285d0cea88a0c004366da1d30b42d3fec154d397bec396a819849",
+      "current_sha256": "49d01ba1e509362273edef35cd102b8ef20d4885da185b83cd2aa14b09b80212",
+      "artifacts_regenerated": false,
+      "inputs_regenerated": false,
+      "reason": "PythDRagoras moved propositions to pythlib and delegated the Wilson interval to the canonical helper with the same 12-digit rounding. Historical source and current canonical source hashes were independently checked; the replay of all 2240 plans matched every result field. Frozen artifacts and inputs were not regenerated."
     }
   ]
 }

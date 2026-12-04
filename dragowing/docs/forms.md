@@ -3,7 +3,7 @@
 `python dragowing.py RESULTS --forms` displays one judged row (`propositions.jsonl` or `sets.jsonl`). It never goes to the network. It builds counts from `n` and `hold`, and does not write reasons for holding or not holding.
 
 ```bash
-python dragowing.py cycles/c001-chunichi/outputs --forms --id P1   # forms_main(['--results', …, '--id', 'P1']) from Python
+python dragowing.py cycles/c001-chunichi/outputs --forms --id P1
 ```
 
 ## Observation

@@ -4,6 +4,7 @@
 
   🧮 classification_metrics(tp, fp, fn, tn)  混同行列の指標（core/propositions.py と同じ定義）
   🎲 binom_tail / run_tail / markov_run_tail  回数・連続の珍しさ
+  📏 wilson_interval(k, n)                  二項比率の Wilson 信頼区間
   ✂️ apply_exclusions(rows, exclude, key)     理由つきの除外。何を・なぜ除いたかを返す
   🧱 littlebit(M, rank, stages)               低ランク × 符号の二値化 × スケール（交互最小二乗）
   📏 overlap_bounds(X, rank, stages)          行どうしの内積の近似と、Cauchy–Schwarz で示せる誤差幅
@@ -30,6 +31,44 @@ class PropositionError(ValueError):
 class DataError(PropositionError):
     """データの誤り。命題が参照する列がない、など（終了コード 65）。"""
 
+def walsh_hadamard8(values, *, half=False):
+    """Natural-order integer H8; optional floor(H8/2), not orthonormal.
+
+    The exact transform applied twice gives eight times the input. The half
+    form deliberately retains arithmetic right-shift rounding of odd negatives.
+    Neither form mutates its input or uses multiplication/floating point.
+    """
+    if type(half) is not bool or len(values) != 8 or any(type(v) is not int for v in values):
+        raise ValueError("FWHT requires eight integers and a boolean half flag")
+    out = list(values)
+    step = 1
+    while step < 8:
+        for start in range(0, 8, step << 1):
+            for i in range(start, start + step):
+                a, b = out[i], out[i + step]
+                out[i], out[i + step] = a + b, a - b
+        step <<= 1
+    return [v >> 1 for v in out] if half else out
+
+
+def rotate_8bit(value, shift=1):
+    """Rotate the low eight bits left; shifts wrap modulo eight."""
+    value &= 255
+    shift &= 7
+    return ((value << shift) | (value >> (8 - shift))) & 255
+
+
+def ternary_mask_l1(ap, an, bp, bn):
+    """L1 distance for ternary vectors encoded by disjoint nonnegative masks.
+
+    Each positive-to-negative change costs two; vacancy transitions cost one.
+    The caller supplies valid disjoint masks (the survey encoders enforce this).
+    """
+    conflict = ((ap & bn) | (an & bp)).bit_count()
+    vacancy = ((ap | an) ^ (bp | bn)).bit_count()
+    return (conflict << 1) + vacancy
+
+
 def classification_metrics(tp: int, fp: int, fn: int, tn: int) -> dict:
     """Diagnostic classification axes; never change a proposition's verdict."""
     if any(type(v) is not int or v < 0 for v in (tp, fp, fn, tn)):
@@ -47,6 +86,170 @@ def classification_metrics(tp: int, fp: int, fn: int, tn: int) -> dict:
                    balanced_accuracy="missing_target_class", mcc="constant_prediction_or_target")
     return dict(n=n, tp=tp, fp=fp, fn=fn, tn=tn, **values,
                 none_reasons={key: reasons[key] if value is None else None for key, value in values.items()})
+
+
+def _finite_logit(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise DataError("logits must be finite real numbers")
+    return value
+
+
+def sigmoid(x: float) -> float:
+    """Stable logistic function. Branch on the sign to avoid exp overflow."""
+    x = _finite_logit(x)
+    if x >= 0:
+        return 1 / (1 + math.exp(-x))
+    z = math.exp(x)
+    return z / (1 + z)
+
+
+def softmax(logits) -> list[float]:
+    """Normalize finite logits by subtracting the maximum before exponentiating."""
+    values = [_finite_logit(x) for x in logits]
+    if not values:
+        raise DataError("softmax requires at least one logit")
+    top = max(values)
+    weights = [math.exp(x - top) for x in values]
+    total = math.fsum(weights)
+    return [w / total for w in weights]
+
+
+def softmax_top_bounds(count: int, gap: float) -> tuple[float, float]:
+    """Bounds for the largest softmax probability from n and top-minus-runner-up.
+
+    With d >= 0, 1/(1+(n-1)exp(-d)) <= p_max <= 1/(1+exp(-d)).
+    Both limits coincide for two classes. These are real-arithmetic bounds
+    evaluated in floating point, not certified outward-rounded intervals.
+    """
+    if type(count) is not int or count < 2:
+        raise DataError("count must be an integer >= 2")
+    gap = _finite_logit(gap)
+    if gap < 0:
+        raise DataError("top minus runner-up gap must be nonnegative")
+    return sigmoid(gap - math.log(count - 1)), sigmoid(gap)
+
+
+def _range_number(value):
+    if type(value) is int or type(value) is float and math.isfinite(value):
+        return value
+    raise DataError("range values must be finite integers or floats")
+
+
+def range_screen(candidates, rules, *, unit: str, facts=None) -> dict:
+    """Screen scalar candidates without calculating the target itself.
+
+    Rules are records with id, unit, kind ('hard' or 'typical'), source,
+    optional lower/upper (None is unbounded), lower_closed/upper_closed
+    (default True) and requires (exact string-valued context facts).
+    Only applicable hard rules can reject; typical rules flag candidates.
+    Missing assumptions and unit mismatches are reported, never guessed.
+    Comparisons are of supplied numbers, with no conversion or rounding.
+    """
+    def nonempty(value):
+        return isinstance(value, str) and bool(value.strip())
+
+    def context(value):
+        return isinstance(value, dict) and all(
+            nonempty(k) and nonempty(v) for k, v in value.items())
+
+    facts = {} if facts is None else facts
+    if not nonempty(unit) or not context(facts):
+        raise DataError("range screening needs a unit and string-valued facts")
+    if not isinstance(candidates, (tuple, list)) or not isinstance(rules, (tuple, list)):
+        raise DataError("candidates and rules must be sequences")
+    values = [_range_number(value) for value in candidates]
+    active, skipped, seen = [], [], set()
+    for rule in rules:
+        if not isinstance(rule, dict) or set(rule) - {
+            "id", "unit", "kind", "source", "lower", "upper",
+            "lower_closed", "upper_closed", "requires"
+        }:
+            raise DataError("invalid range rule fields")
+        key = rule.get("id")
+        kind = rule.get("kind")
+        if (not nonempty(key) or key in seen or not nonempty(rule.get("unit"))
+                or kind not in ("hard", "typical") or not nonempty(rule.get("source"))):
+            raise DataError("range rules need distinct ids, unit, kind and source")
+        seen.add(key)
+        lower, upper = rule.get("lower"), rule.get("upper")
+        lc, uc = rule.get("lower_closed", True), rule.get("upper_closed", True)
+        required = rule.get("requires", {})
+        if type(lc) is not bool or type(uc) is not bool or not context(required):
+            raise DataError("invalid range endpoints or assumptions")
+        if lower is None and upper is None:
+            raise DataError("range needs at least one endpoint")
+        if lower is not None:
+            lower = _range_number(lower)
+        if upper is not None:
+            upper = _range_number(upper)
+        if lower is not None and upper is not None and (
+                lower > upper or lower == upper and not (lc and uc)):
+            raise DataError("empty range rule")
+        if rule["unit"] != unit:
+            skipped.append({"id": key, "reason": "unit_mismatch"})
+        elif any(k not in facts for k in required):
+            skipped.append({"id": key, "reason": "missing_assumptions"})
+        elif any(facts[k] != v for k, v in required.items()):
+            skipped.append({"id": key, "reason": "assumption_mismatch"})
+        else:
+            active.append({**rule, "lower": lower, "upper": upper,
+                           "lower_closed": lc, "upper_closed": uc})
+    hard = [r for r in active if r["kind"] == "hard"]
+    typical = [r for r in active if r["kind"] == "typical"]
+    lows = [r["lower"] for r in hard if r["lower"] is not None]
+    highs = [r["upper"] for r in hard if r["upper"] is not None]
+    lower, upper = max(lows, default=None), min(highs, default=None)
+    lc = all(r["lower_closed"] for r in hard if r["lower"] == lower)
+    uc = all(r["upper_closed"] for r in hard if r["upper"] == upper)
+    conflict = lower is not None and upper is not None and (
+        lower > upper or lower == upper and not (lc and uc))
+
+    def outside(value, rule):
+        lo, hi = rule["lower"], rule["upper"]
+        return ((lo is not None and (value < lo or value == lo and not rule["lower_closed"]))
+                or (hi is not None and (value > hi or value == hi and not rule["upper_closed"])))
+
+    rows = []
+    for value in values:
+        violated = [r["id"] for r in hard if outside(value, r)]
+        atypical = [r["id"] for r in typical if outside(value, r)]
+        # Inconsistent premises cannot justify a candidate verdict.
+        status = ("conflict" if conflict else "rejected" if violated else
+                  "outside_reference" if atypical else "not_excluded" if active else "undetermined")
+        rows.append({"value": value, "status": status,
+                     "violated_hard": violated, "outside_typical": atypical})
+    return {"unit": unit, "facts": dict(facts), "active": active, "skipped": skipped,
+            "status": "conflict" if conflict else "ok",
+            "hard_interval": None if not hard or conflict else
+            {"lower": lower, "upper": upper, "lower_closed": lc, "upper_closed": uc},
+            "candidates": rows}
+
+
+def wilson_interval(k: int, n: int, z: float = 1.959963984540054, *,
+                    digits: int | None = None) -> tuple[float, float]:
+    """Wilson score interval for binomial counts; no observations give [0, 1].
+
+    With digits=None return the unrounded bounds. An explicit precision
+    rounds the bounds and fixes the exact zero/all-success endpoints for
+    threshold comparisons.
+    """
+    if type(k) is not int or type(n) is not int or not 0 <= k <= n:
+        raise ValueError("counts must be integers with 0 <= k <= n")
+    if isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or z <= 0:
+        raise ValueError("z must be positive and finite")
+    if digits is not None and (type(digits) is not int or digits < 0):
+        raise ValueError("digits must be a nonnegative integer or None")
+    if n == 0:
+        return (0.0, 1.0)
+    p, z2 = k / n, z * z
+    denominator = 1 + z2 / n
+    center = (p + z2 / (2 * n)) / denominator
+    half = z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / denominator
+    lo, hi = max(0.0, center - half), min(1.0, center + half)
+    if digits is not None:
+        lo = 0.0 if k == 0 else round(lo, digits)
+        hi = 1.0 if k == n else round(hi, digits)
+    return (lo, hi)
 
 
 def binom_tail(n: int, k: int, p: float) -> float:

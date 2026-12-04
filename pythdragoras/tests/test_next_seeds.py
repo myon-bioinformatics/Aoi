@@ -3,8 +3,8 @@
 import pytest
 import polars as pl
 
-import next_seeds as ns
-import propositions as pr
+from pythlib import next_seeds as ns
+from pythlib import propositions as pr
 
 
 def table(rows):

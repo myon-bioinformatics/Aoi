@@ -1,25 +1,18 @@
 """littlebit_survey: 乗算・浮動小数なしのコア、FWHT の往復、シナリオごとの合格線（オフライン）。"""
 
-import importlib.util
 import ast, inspect, random, subprocess, sys
 from pathlib import Path
 
 import pytest
 
-import littlebit_survey as ls
+import pythdragoras as pd
+from pythlib import littlebit_survey as ls
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parents[1] / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from pythlib import load_cli_args
 
 
-_cli_args = load_vendored("pythdragoras_cli_args", "vendor/cli_args.py")
+_cli_args = load_cli_args()
 run_cli = _cli_args.run_cli
 
 # シナリオごとの合格線。seed 1〜30 で測った最小値（README の表）から余裕を取って決めた。
@@ -42,18 +35,48 @@ def test_fwht_twice_returns_original_times_eight():
     rng = random.Random(0)
     for _ in range(50):
         v = [rng.randint(-300, 300) for _ in range(8)]
-        assert ls.fwht8_add_only(ls.fwht8_add_only(v)) == [8 * x for x in v]
-    assert ls.fwht8_add_only([1, 0, 0, 0, 0, 0, 0, 0]) == [1] * 8
+        assert pd.walsh_hadamard8(pd.walsh_hadamard8(v)) == [8 * x for x in v]
+    assert pd.walsh_hadamard8([1, 0, 0, 0, 0, 0, 0, 0]) == [1] * 8
     with pytest.raises(ValueError):
-        ls.fwht8_add_only([1, 2, 3])
+        pd.walsh_hadamard8([1, 2, 3])
+
+
+def test_shared_integer_kernels_against_independent_definitions():
+    from itertools import product
+    rng = random.Random(827)
+    inputs = [[-1, 0, 1, 0, 2, 0, -3, 0]]
+    inputs += [[rng.randrange(-300, 301) for _ in range(8)] for _ in range(64)]
+    for values in inputs:
+        before = list(values)
+        expected = [sum(-v if (i & j).bit_count() & 1 else v
+                        for j, v in enumerate(values)) for i in range(8)]
+        assert pd.walsh_hadamard8(values) == expected
+        assert pd.walsh_hadamard8(values, half=True) == [v // 2 for v in expected]
+        assert values == before
+    for bad in ([0] * 7, [False] * 8, [1.0] * 8):
+        with pytest.raises(ValueError):
+            pd.walsh_hadamard8(bad)
+    with pytest.raises(ValueError):
+        pd.walsh_hadamard8([1] * 8, half=1)
+    for value in range(256):
+        for shift in range(8):
+            bits = format(value, "08b")
+            assert pd.rotate_8bit(value, shift) == int(bits[shift:] + bits[:shift], 2)
+    vectors = list(product((-1, 0, 1), repeat=3))
+    def masks(vector):
+        return tuple(sum(1 << i for i, value in enumerate(vector) if value == sign)
+                     for sign in (1, -1))
+    for a in vectors:
+        for b in vectors:
+            assert pd.ternary_mask_l1(*masks(a), *masks(b)) == sum(abs(x - y) for x, y in zip(a, b))
 
 
 def test_2d_fwht_twice_returns_original_times_64():
     rng = random.Random(1)
     patch = [[rng.randint(0, 255) for _ in range(8)] for _ in range(8)]
     def transform(m):
-        rows = [ls.fwht8_add_only(r) for r in m]
-        cols = [ls.fwht8_add_only([rows[y][x] for y in range(8)]) for x in range(8)]
+        rows = [pd.walsh_hadamard8(r) for r in m]
+        cols = [pd.walsh_hadamard8([rows[y][x] for y in range(8)]) for x in range(8)]
         return [[cols[x][y] for x in range(8)] for y in range(8)]
     assert transform(transform(patch)) == [[64 * v for v in r] for r in patch]
     energy, dc = ls.patch_energy(patch)
@@ -62,21 +85,23 @@ def test_2d_fwht_twice_returns_original_times_64():
 
 
 def test_rotate_and_ternary():
-    assert ls.rotate_8bit(0b1000_0001) == 0b0000_0011
-    assert ls.rotate_8bit(0xFF) == 0xFF
-    assert all(ls.rotate_8bit(ls.rotate_8bit(v, 3), 5) == v for v in range(256))
+    assert pd.rotate_8bit(0b1000_0001) == 0b0000_0011
+    assert pd.rotate_8bit(0xFF) == 0xFF
+    assert all(pd.rotate_8bit(pd.rotate_8bit(v, 3), 5) == v for v in range(256))
     assert [ls.fairyfuse_ternary_diff(v, 100, 24) for v in (130, 124, 100, 76, 70)] == [1, 0, 0, 0, -1]
     assert ls.row_offsets(5, 4) == [0, 5, 10, 15]
 
 
 def _core_nodes():
-    tree = ast.parse(Path(ls.__file__).read_text(encoding="utf-8"))
-    wanted = set(ls.CORE_FUNCTIONS)
     found = {}
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in wanted:
-            found[node.name] = node
-    assert set(found) == wanted
+    for module, names in ((ls, ls.CORE_FUNCTIONS),
+                          (pd, ("walsh_hadamard8", "rotate_8bit", "ternary_mask_l1"))):
+        wanted = set(names)
+        tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+        local = {node.name: node for node in tree.body
+                 if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in wanted}
+        assert set(local) == wanted
+        found.update(local)
     return found
 
 

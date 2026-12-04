@@ -499,7 +499,7 @@ class ChildEntriesThroughAoiTest(unittest.TestCase):
         code = (
             "import sys\n"
             "first = sys.path[0]\n"
-            "import aoi, blueprobe, propositions; from draglib import overlap\n"
+            "import aoi, blueprobe; from pythlib import propositions; from draglib import overlap\n"
             "import dragowing\n"
             "print(sys.path[0] == first, blueprobe.__file__)\n"
             "print(int(bool(getattr(dragowing, '__path__', None))))\n"

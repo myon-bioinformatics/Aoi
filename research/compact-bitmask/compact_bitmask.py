@@ -18,8 +18,8 @@ import statistics
 import sys
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2].joinpath('pythdragoras', 'core')))   # joinpath: the core has no '/'
-from bitwise_surrogate import BitwiseSymbolicSurrogate, iter_bits  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2].joinpath('pythdragoras')))
+from pythlib.bitwise_surrogate import BitwiseSymbolicSurrogate, iter_bits  # noqa: E402
 
 
 def _mask_value(value, name):

@@ -294,7 +294,7 @@ def audit(root=ROOT, read_history=historical_bytes):
         data = (root / rel).read_bytes()
         if data != read_history(root, EXPERIMENT_REF, rel):
             raise ValueError(f'{rel}: frozen experiment bytes differ from pinned history')
-        # A sidecar exists only while the source has moved on from the frozen bytes (one row).
+        # A sidecar exists only while reviewed source bytes differ from the frozen original.
         sidecar_path = root / OUT / folder / 'source-divergence.json'
         sidecar = (json.loads(sidecar_path.read_text()) if sidecar_path.exists()
                    else {'schema': 'aoi-source-divergence/1', 'artifact': artifact, 'source_divergence': []})
@@ -313,7 +313,14 @@ def audit(root=ROOT, read_history=historical_bytes):
         current_generator = moved.get(generator, generator)
         if current == current_generator:
             raise ValueError(f'{rel}: analysis and generator resolve to the same source')
-        if len(rows) > 1 or any(row['path'] != current or row['field'] != field for row in rows):
+        allowed = {(current, field)}
+        predicate_path = 'pythdragoras/pythlib/propositions.py'
+        predicate_field = 'predicate_code_sha256'
+        seed_replay = folder == 'proposition-evaluation'
+        if seed_replay:
+            allowed.add((predicate_path, predicate_field))
+        coverage = [(row['path'], row['field']) for row in rows]
+        if len(coverage) != len(set(coverage)) or set(coverage) - allowed:
             raise ValueError(f'{rel}: incorrect divergence coverage')
         report = json.loads(data)
         recorded = report
@@ -325,6 +332,10 @@ def audit(root=ROOT, read_history=historical_bytes):
         verify_source(root, current_generator, generator_sha, [],
                       read_history(root, EXPERIMENT_REF, generator))
         checked += 2
+        if seed_replay:
+            historical = read_history(root, EXPERIMENT_REF, 'pythdragoras/core/propositions.py')
+            verify_source(root, predicate_path, report[predicate_field], rows, historical)
+            checked += 1
     return {'verified_sources': checked, 'frozen_experiments': 2,
             'holdout_reference': HOLDOUT_REF, 'experiment_reference': EXPERIMENT_REF}
 

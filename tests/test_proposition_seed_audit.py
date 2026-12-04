@@ -96,7 +96,13 @@ def test_replay_seed_registry_from_all_2240_plans():
     replay_generator = Path(__file__).resolve().parents[1] / 'sakalib/synthetic_league.py'
     assert saved['generator_sha256'] == hashlib.sha256(archived_generator.read_bytes()).hexdigest()
     assert actual['generator_sha256'] == hashlib.sha256(replay_generator.read_bytes()).hexdigest()
-    provenance = {'analysis_sha256', 'generator_sha256'}
+    predicate = Path(audit.pr.__file__).resolve()
+    assert actual['predicate_code_sha256'] == hashlib.sha256(predicate.read_bytes()).hexdigest()
+    # A changed predicate source requires a matching Aoi provenance record even
+    # when replay produces identical results. Do not waive this check on PRs.
+    verify_source_sha(OUT, 'seed-evaluation.json', 'predicate_code_sha256',
+                      saved['predicate_code_sha256'], predicate)
+    provenance = {'analysis_sha256', 'generator_sha256', 'predicate_code_sha256'}
     assert {k: v for k, v in actual.items() if k not in provenance} == {
         k: v for k, v in saved.items() if k not in provenance
     }

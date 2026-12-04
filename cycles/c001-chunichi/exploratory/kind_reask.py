@@ -836,7 +836,7 @@ def round_ten(repo: Path, full, tables: tuple, focus, ns: list[dict], more: dict
     """第10弾。A: 境界を動かす（x 回まで・同点の重み θ・線をずらす）。B: 式1 を翌年・得失点差で問い直す。"""
     import random
 
-    import sakanalytics as EPS: epsilon.py の check_eps は sakanalytics.py へ
+    import sakanalytics as EPS  # epsilon.py の check_eps は sakanalytics.py へ
     games, innings, teams = games_with_innings(repo, full)
     rng = random.Random(20261113)
     drawn = [float(f"{rng.uniform(1, 10):.3f}e-{rng.randint(1, 6)}") for _ in range(5)]

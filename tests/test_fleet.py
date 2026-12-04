@@ -216,12 +216,12 @@ def test_ci_command_and_ref_resolution_use_canonical_cli_args(monkeypatch):
     module = runpy.run_path(str(ROOT / "scripts/ci_checks.py"))
     shared = module["cli_args"]
     assert shared is load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")
-    run = module["_run_checked"]
-    result = run([sys.executable, "-c", "import sys; print(sys.stdin.read().strip())"],
-                 input_text="exact\n", capture=True)
+    assert "_run_checked" not in module
+    result = shared.run_command(shared.Command([sys.executable, "-c", "import sys; print(sys.stdin.read().strip())"]),
+                                stdin="exact\n", check=True)
     assert result.stdout.strip() == "exact"
     with pytest.raises(subprocess.CalledProcessError) as failure:
-        run([sys.executable, "-c", "raise SystemExit(7)"], capture=True)
+        shared.run_command(shared.Command([sys.executable, "-c", "raise SystemExit(7)"]), check=True)
     assert failure.value.returncode == 7
     calls = []
     def resolve(repo, ref):
@@ -267,3 +267,19 @@ def test_vendor_loader_delegates_exact_source_and_failure_cleanup(tmp_path, monk
         assert name not in sys.modules
     finally:
         sys.modules.pop(name, None)
+
+def test_ci_checkout_uses_provider_checked_execution(monkeypatch, tmp_path):
+    from runpy import run_path
+    from types import SimpleNamespace
+
+    module = run_path(str(ROOT / "scripts/ci_checks.py"))
+    shared = module["cli_args"]
+    calls = []
+    expected = "a" * 40
+    def observe(command, **kwargs):
+        calls.append((command.argv, kwargs))
+        return SimpleNamespace(stdout=expected + "\n", returncode=0)
+    monkeypatch.setattr(shared, "run_command", observe)
+    assert module["cmd_verify_aoi"](aoi_dir=tmp_path, expected_sha=expected, summary_heading="fixture") == 0
+    assert calls[0] == (("git", "-C", str(tmp_path), "rev-parse", "HEAD"), {"check": True, "capture": True})
+    assert calls[1] == (("uv", "--version"), {"check": True, "capture": False})

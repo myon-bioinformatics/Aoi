@@ -26,21 +26,6 @@ ONTO_GRAPH_BLOB = "4e759d96dbad485c405f0d8f94bc63315f2d11d8"
 BTK_PIN = "e787027a0a8e5dc952ec99184b1ee0b1ed923653"
 
 
-def _run_checked(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
-                 input_text: str | None = None, capture: bool = False):
-    """Apply this CI's fail-on-nonzero policy to the canonical command runner."""
-    result = cli_args.run_command(
-        cli_args.Command(cmd), cwd=cwd, env=cli_args.build_env(env),
-        stdin=input_text, capture=capture,
-    )
-    if result.returncode != 0:
-        raise subprocess.CalledProcessError(
-            result.returncode if result.returncode is not None else 1,
-            cmd, output=result.stdout, stderr=result.stderr,
-        )
-    return result
-
-
 def _append_file(env_name: str, text: str) -> None:
     target = os.environ.get(env_name)
     if target:
@@ -91,10 +76,10 @@ def cmd_resolve_aoi(*, ref: str, repo_id: int) -> int:
 def cmd_verify_aoi(*, aoi_dir: Path, expected_sha: str, summary_heading: str) -> int:
     if not re.fullmatch(r"[0-9a-f]{40}", expected_sha):
         raise SystemExit(f"invalid AOI_SHA: {expected_sha}")
-    got = _run_checked(["git", "-C", str(aoi_dir), "rev-parse", "HEAD"], capture=True).stdout.strip()
+    got = cli_args.run_command(cli_args.Command(["git", "-C", str(aoi_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
     if got != expected_sha:
         raise SystemExit(f"{aoi_dir} HEAD {got} != expected {expected_sha}")
-    _run_checked(["uv", "--version"])
+    cli_args.run_command(cli_args.Command(["uv", "--version"]), check=True, capture=False)
     if summary_heading == "Vendor lock":
         _append_file(
             "GITHUB_STEP_SUMMARY",
@@ -124,11 +109,11 @@ def cmd_checkout_parent(*, parent_dir: Path, expected_sha: str) -> int:
     if not re.fullmatch(r"[0-9a-f]{40}", expected_sha):
         raise SystemExit(f"invalid PARENT_SHA: {expected_sha}")
     env = {"GIT_TERMINAL_PROMPT": "0"}
-    _run_checked(["git", "init", "-q", str(parent_dir)], env=env)
-    _run_checked(["git", "-C", str(parent_dir), "remote", "add", "origin", f"https://github.com/{PARENT_REPO}.git"], env=env)
-    _run_checked(["git", "-C", str(parent_dir), "fetch", "--depth", "1", "origin", expected_sha], env=env)
-    _run_checked(["git", "-C", str(parent_dir), "checkout", "-q", "FETCH_HEAD"], env=env)
-    got = _run_checked(["git", "-C", str(parent_dir), "rev-parse", "HEAD"], capture=True).stdout.strip()
+    cli_args.run_command(cli_args.Command(["git", "init", "-q", str(parent_dir)]), check=True, capture=False, env=cli_args.build_env(env))
+    cli_args.run_command(cli_args.Command(["git", "-C", str(parent_dir), "remote", "add", "origin", f"https://github.com/{PARENT_REPO}.git"]), check=True, capture=False, env=cli_args.build_env(env))
+    cli_args.run_command(cli_args.Command(["git", "-C", str(parent_dir), "fetch", "--depth", "1", "origin", expected_sha]), check=True, capture=False, env=cli_args.build_env(env))
+    cli_args.run_command(cli_args.Command(["git", "-C", str(parent_dir), "checkout", "-q", "FETCH_HEAD"]), check=True, capture=False, env=cli_args.build_env(env))
+    got = cli_args.run_command(cli_args.Command(["git", "-C", str(parent_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
     if got != expected_sha:
         raise SystemExit(f"{parent_dir} HEAD {got} != expected {expected_sha}")
     dispatch = parent_dir / "pilot" / "vendor_dispatch.py"
@@ -141,20 +126,20 @@ def cmd_checkout_parent(*, parent_dir: Path, expected_sha: str) -> int:
 def cmd_verify_parent_runtime(*, parent_dir: Path, expected_sha: str) -> int:
     if not re.fullmatch(r"[0-9a-f]{40}", expected_sha):
         raise SystemExit(f"invalid PARENT_SHA: {expected_sha}")
-    got = _run_checked(["git", "-C", str(parent_dir), "rev-parse", "HEAD"], capture=True).stdout.strip()
+    got = cli_args.run_command(cli_args.Command(["git", "-C", str(parent_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
     if got != expected_sha:
         raise SystemExit(f"{parent_dir} HEAD {got} != expected {expected_sha}")
-    _run_checked(["uv", "--version"])
+    cli_args.run_command(cli_args.Command(["uv", "--version"]), check=True, capture=False)
     if sys.version_info < (3, 11):
         raise SystemExit(f"python >= 3.11 required, got {sys.version_info}")
-    node_ver = _run_checked(["node", "-p", "process.versions.node.split('.')[0]"], capture=True).stdout.strip()
+    node_ver = cli_args.run_command(cli_args.Command(["node", "-p", "process.versions.node.split('.')[0]"]), check=True, capture=True).stdout.strip()
     if not node_ver.isdigit() or int(node_ver) < 26:
         raise SystemExit(f"node >= 26 required, got {node_ver!r}")
     return 0
 
 
 def cmd_verify_queryu_source(*, queryu_dir: Path) -> int:
-    got = _run_checked(["git", "-C", str(queryu_dir), "rev-parse", "HEAD"], capture=True).stdout.strip()
+    got = cli_args.run_command(cli_args.Command(["git", "-C", str(queryu_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
     if got != QUERYU_PIN:
         raise SystemExit(f"QueRyu HEAD {got} != {QUERYU_PIN}")
     blob = subprocess.run(
@@ -168,11 +153,11 @@ def cmd_verify_queryu_source(*, queryu_dir: Path) -> int:
 
 
 def cmd_verify_onto_source(*, onto_dir: Path) -> int:
-    got = _run_checked(["git", "-C", str(onto_dir), "rev-parse", "HEAD"], capture=True).stdout.strip()
+    got = cli_args.run_command(cli_args.Command(["git", "-C", str(onto_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
     if got != ONTO_PIN:
         raise SystemExit(f"ONTO HEAD {got} != {ONTO_PIN}")
-    blob_sha = _run_checked(
-        ["git", "hash-object", "--no-filters", str(onto_dir / "knowledgegraph.py")],
+    blob_sha = cli_args.run_command(
+        cli_args.Command(["git", "hash-object", "--no-filters", str(onto_dir / "knowledgegraph.py")]), check=True,
         capture=True,
     ).stdout.strip()
     if blob_sha != ONTO_GRAPH_BLOB:
@@ -183,7 +168,7 @@ def cmd_verify_onto_source(*, onto_dir: Path) -> int:
 def _aoi_env(aoi_dir: Path) -> dict[str, str]:
     venv_py = ROOT / ".venv" / "bin" / "python"
     py = str(venv_py) if venv_py.exists() else sys.executable
-    exports = _run_checked([py, str(aoi_dir / "aoi.py")], cwd=ROOT, capture=True).stdout
+    exports = cli_args.run_command(cli_args.Command([py, str(aoi_dir / "aoi.py")]), check=True, cwd=ROOT, capture=True).stdout
     extra: dict[str, str] = {}
     for line in exports.splitlines():
         line = line.strip()
@@ -198,10 +183,10 @@ def _aoi_env(aoi_dir: Path) -> dict[str, str]:
 
 def cmd_stdlib_real(*, aoi_dir: Path, out: Path) -> int:
     venv_py = str(ROOT / ".venv" / "bin" / "python")
-    _run_checked(["uv", "sync", "--locked", "--no-install-package", "pysaiyanweboo", "--python", "3.15"], cwd=ROOT)
-    _run_checked(["uv", "run", "--no-sync", "pytest", "-q", "tests/test_vendor_lock.py", "tests/test_stdlib_paths.py"], cwd=ROOT)
+    cli_args.run_command(cli_args.Command(["uv", "sync", "--locked", "--no-install-package", "pysaiyanweboo", "--python", "3.15"]), check=True, capture=False, cwd=ROOT)
+    cli_args.run_command(cli_args.Command(["uv", "run", "--no-sync", "pytest", "-q", "tests/test_vendor_lock.py", "tests/test_stdlib_paths.py"]), check=True, capture=False, cwd=ROOT)
     env = _aoi_env(aoi_dir)
-    _run_checked([venv_py, "scripts/run_stdlib_paths.py", "--deps", "real", str(out)], cwd=ROOT, env=env)
+    cli_args.run_command(cli_args.Command([venv_py, "scripts/run_stdlib_paths.py", "--deps", "real", str(out)]), check=True, capture=False, cwd=ROOT, env=cli_args.build_env(env))
     return 0
 
 
@@ -210,14 +195,14 @@ def cmd_stdlib_verify_imports() -> int:
     has_numpy = cli_args.run_command(cli_args.Command([venv_py, "-c", "import numpy"])).returncode == 0
     if has_numpy:
         raise SystemExit("numpy must not be installed in minimal lane")
-    _run_checked([venv_py, "-c", "import polars"])
+    cli_args.run_command(cli_args.Command([venv_py, "-c", "import polars"]), check=True, capture=False)
     return 0
 
 
 def cmd_stdlib_min(*, aoi_dir: Path, out: Path, reference: Path) -> int:
     venv_py = str(ROOT / ".venv" / "bin" / "python")
     env = _aoi_env(aoi_dir)
-    _run_checked([venv_py, "scripts/run_stdlib_paths.py", "--deps", "min", str(out)], cwd=ROOT, env=env)
+    cli_args.run_command(cli_args.Command([venv_py, "scripts/run_stdlib_paths.py", "--deps", "min", str(out)]), check=True, capture=False, cwd=ROOT, env=cli_args.build_env(env))
     if reference.read_bytes() != out.read_bytes():
         raise SystemExit(f"{out} is not byte-identical to {reference}")
     return 0
@@ -226,22 +211,22 @@ def cmd_stdlib_min(*, aoi_dir: Path, out: Path, reference: Path) -> int:
 def cmd_follow_main_check() -> int:
     aoi_dir = ROOT / ".test-deps" / "aoi"
     if not aoi_dir.exists():
-        _run_checked(["git", "clone", "-q", "--depth", "1", f"https://github.com/{AOI_REPO}", str(aoi_dir)], cwd=ROOT)
-    _run_checked(["uv", "run", "--locked", "pytest", "-q"], cwd=ROOT, env={"AOI_ROOT": str(aoi_dir)})
+        cli_args.run_command(cli_args.Command(["git", "clone", "-q", "--depth", "1", f"https://github.com/{AOI_REPO}", str(aoi_dir)]), check=True, capture=False, cwd=ROOT)
+    cli_args.run_command(cli_args.Command(["uv", "run", "--locked", "pytest", "-q"]), check=True, capture=False, cwd=ROOT, env=cli_args.build_env({"AOI_ROOT": str(aoi_dir)}))
     return 0
 
 
 def cmd_build_heatmap() -> int:
     site_dir = ROOT / "site" / "heatmap"
     site_dir.mkdir(parents=True, exist_ok=True)
-    html = _run_checked(
-        ["uv", "run", "--locked", "--only-group", "pages", "python", "scripts/build_heatmap_page.py"],
+    html = cli_args.run_command(
+        cli_args.Command(["uv", "run", "--locked", "--only-group", "pages", "python", "scripts/build_heatmap_page.py"]), check=True,
         cwd=ROOT, capture=True,
     ).stdout
     (site_dir / "index.html").write_text(html, encoding="utf-8")
-    out = _run_checked(
-        [sys.executable, "-S", "dragowing.py", "--heatmap", "-"],
-        cwd=ROOT, input_text="[[0,null]]\n", capture=True,
+    out = cli_args.run_command(
+        cli_args.Command([sys.executable, "-S", "dragowing.py", "--heatmap", "-"]), check=True,
+        cwd=ROOT, stdin="[[0,null]]\n", capture=True,
     ).stdout
     payload = json.loads(out)
     if payload["layers"][0]["z"] != [[0, None]]:
@@ -254,58 +239,58 @@ def cmd_check_heatmap_chrome() -> int:
     runner_temp.mkdir(parents=True, exist_ok=True)
     dom_path = runner_temp / "heatmap-dom.html"
     index_url = f"file://{(ROOT / 'site' / 'heatmap' / 'index.html').resolve()}"
-    dom = _run_checked(
-        ["google-chrome", "--headless", "--no-sandbox", "--disable-gpu", "--dump-dom", index_url],
+    dom = cli_args.run_command(
+        cli_args.Command(["google-chrome", "--headless", "--no-sandbox", "--disable-gpu", "--dump-dom", index_url]), check=True,
         capture=True,
     ).stdout
     dom_path.write_text(dom, encoding="utf-8")
     for expected in ("2行 × 3列", 'download="scene.json"'):
         if expected not in dom:
             raise SystemExit(f"missing {expected!r} in Chrome heatmap DOM")
-    _run_checked([sys.executable, "-S", "tests/check_heatmap_png.py", "site/heatmap/index.html"], cwd=ROOT)
+    cli_args.run_command(cli_args.Command([sys.executable, "-S", "tests/check_heatmap_png.py", "site/heatmap/index.html"]), check=True, capture=False, cwd=ROOT)
     return 0
 
 
 def cmd_check_graph_chrome(*, btk_dir: Path) -> int:
-    got = _run_checked(["git", "-C", str(btk_dir), "rev-parse", "HEAD"], capture=True).stdout.strip()
+    got = cli_args.run_command(cli_args.Command(["git", "-C", str(btk_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
     if got != BTK_PIN:
         raise SystemExit(f"BrowserTestKit HEAD {got} != {BTK_PIN}")
     runner_temp = Path(os.environ.get("RUNNER_TEMP", str(ROOT / "tmp")))
     evidence_dir = runner_temp / "graph-evidence"
     evidence_dir.mkdir(parents=True, exist_ok=True)
     fixture_html = evidence_dir / "fixture.html"
-    _run_checked(
-        [sys.executable, "-S", "tests/graph_browser_fixture.py", str(fixture_html)],
+    cli_args.run_command(
+        cli_args.Command([sys.executable, "-S", "tests/graph_browser_fixture.py", str(fixture_html)]), check=True, capture=False,
         cwd=ROOT,
-        env={"PYTHONPATH": str(ROOT)},
+        env=cli_args.build_env({"PYTHONPATH": str(ROOT)}),
     )
     fixture_url = f"file://{fixture_html.resolve()}"
     for profile, size in (("desktop", "960,720"), ("mobile", "390,844")):
-        dom = _run_checked(
-            ["google-chrome", "--headless", "--no-sandbox", "--disable-gpu",
-             f"--window-size={size}", "--virtual-time-budget=3000", "--dump-dom", fixture_url],
+        dom = cli_args.run_command(
+            cli_args.Command(["google-chrome", "--headless", "--no-sandbox", "--disable-gpu",
+             f"--window-size={size}", "--virtual-time-budget=3000", "--dump-dom", fixture_url]), check=True,
             capture=True,
         ).stdout
         (evidence_dir / f"{profile}.html").write_text(dom, encoding="utf-8")
         if 'data-graph-result="pass"' not in dom:
             raise SystemExit(f'missing data-graph-result="pass" in {profile} DOM')
-        _run_checked(
-            ["google-chrome", "--headless", "--no-sandbox", "--disable-gpu",
+        cli_args.run_command(
+            cli_args.Command(["google-chrome", "--headless", "--no-sandbox", "--disable-gpu",
              f"--window-size={size}", "--virtual-time-budget=3000",
-             f"--screenshot={evidence_dir / f'graph-{profile}.png'}", fixture_url],
+             f"--screenshot={evidence_dir / f'graph-{profile}.png'}", fixture_url]), check=True, capture=False,
         )
     btk = str(btk_dir / "btk.py")
-    _run_checked([sys.executable, "-S", btk, "check-png",
-          str(evidence_dir / "graph-desktop.png"), str(evidence_dir / "graph-mobile.png")])
+    cli_args.run_command(cli_args.Command([sys.executable, "-S", btk, "check-png",
+          str(evidence_dir / "graph-desktop.png"), str(evidence_dir / "graph-mobile.png")]), check=True, capture=False)
     sha = os.environ.get("GITHUB_SHA", "")
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     run_attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "")
-    _run_checked([sys.executable, "-S", btk, "write-capture-evidence", str(evidence_dir),
+    cli_args.run_command(cli_args.Command([sys.executable, "-S", btk, "write-capture-evidence", str(evidence_dir),
           "--project", "graph", "--captures", "graph-desktop.png,graph-mobile.png",
-          "--sha", sha, "--run-id", run_id, "--run-attempt", run_attempt, "--stage", "complete"])
-    _run_checked([sys.executable, "-S", btk, "check-capture-evidence", str(evidence_dir),
+          "--sha", sha, "--run-id", run_id, "--run-attempt", run_attempt, "--stage", "complete"]), check=True, capture=False)
+    cli_args.run_command(cli_args.Command([sys.executable, "-S", btk, "check-capture-evidence", str(evidence_dir),
           "--expect", "graph", "--captures", "graph-desktop.png,graph-mobile.png",
-          "--sha", sha, "--run-id", run_id, "--run-attempt", run_attempt])
+          "--sha", sha, "--run-id", run_id, "--run-attempt", run_attempt]), check=True, capture=False)
     return 0
 
 

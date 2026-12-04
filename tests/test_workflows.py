@@ -465,6 +465,9 @@ class ChildEntriesThroughAoiTest(unittest.TestCase):
         root.mkdir()
         for name in ("aoi.py", "aoi_paths.py", "pyproject.toml"):
             shutil.copy2(WORKFLOWS_ROOT / name, root / name)
+        runner = Path("vendor/cli_args.py")
+        (root / runner).parent.mkdir()
+        shutil.copy2(WORKFLOWS_ROOT / runner, root / runner)
         return root
 
     def test_forwards_argv_cwd_exit_code_and_the_sibling_paths(self):

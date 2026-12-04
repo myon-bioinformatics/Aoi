@@ -52,9 +52,9 @@ from __future__ import annotations
 
 import os
 import shlex
-import subprocess
 import sys
 from pathlib import Path
+from runpy import run_path
 
 ROOT = Path(__file__).resolve().parent
 # -I / -P omit the script directory. aoi_paths.py sits next to this file; the child does not
@@ -225,6 +225,11 @@ def launch(argv: list[str]) -> tuple[list[str], dict[str, str]]:
     return launched, env
 
 
+def _cli_runner():
+    return run_path(str(Path(__file__).resolve().parent / "vendor" / "cli_args.py"),
+                    run_name="_aoi_cli_args")
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
@@ -234,7 +239,10 @@ def main(argv=None) -> int:
             print(f"export {key}={shlex.quote(env[key])}")
         return 0
     cmd, env = launch(argv)
-    return subprocess.run(cmd, env=env, check=False).returncode
+    runner = _cli_runner()
+    result = runner["run_command"](runner["Command"](tuple(cmd)), env=env, capture=False)
+    assert result.returncode is not None
+    return result.returncode
 
 
 if __name__ == "__main__":

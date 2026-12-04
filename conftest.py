@@ -65,7 +65,7 @@ def pytest_report_header(config):
     return [f"AOI_ROOT={_root()}", f"blueprobe={Path(blueprobe.__file__).resolve()}"]
 
 
-def _own_module_origin_is_allowed(name: str, origin: Path, root: Path, here: Path = HERE) -> bool:
+def _own_module_origin_is_allowed(origin: Path, here: Path = HERE) -> bool:
     """QueRyu modules must come from this checkout."""
     return here.resolve() in origin.resolve().parents
 
@@ -76,7 +76,7 @@ def pytest_sessionfinish(session, exitstatus):
         if name != "queryu" and name != "queryulib" and not name.startswith("queryulib."):
             continue
         origin = getattr(module, "__file__", None)
-        if origin is not None and not _own_module_origin_is_allowed(name, Path(origin), _root()):
+        if origin is not None and not _own_module_origin_is_allowed(Path(origin)):
             wrong[name] = origin
     if wrong:
         if exitstatus == pytest.ExitCode.OK:

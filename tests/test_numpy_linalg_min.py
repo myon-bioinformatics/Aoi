@@ -187,7 +187,13 @@ def test_absent_probe_fails_if_queryu_imports_numpy(tmp_path):
             shutil.copytree(ROOT / part, work / part)
     target = work / "queryu" / "queryulib" / "suggest.py"
     text = target.read_text(encoding="utf-8")
-    target.write_text(text.replace("np = _load_numpy_min()", "import numpy as np", 1), encoding="utf-8")
+    bindings = [node for node in ast.parse(text).body if isinstance(node, ast.Assign)
+                and any(isinstance(name, ast.Name) and name.id == "np" for name in node.targets)]
+    assert len(bindings) == 1, "expected one actual top-level numerical backend binding"
+    binding = bindings[0]
+    lines = text.splitlines(keepends=True)
+    lines[binding.lineno - 1:binding.end_lineno] = ["import numpy as np\n"]
+    target.write_text("".join(lines), encoding="utf-8")
     proc = run_cli(
         work / "scripts" / "stdlib_min.py", "linalg-feasibility", "absent",
         cwd=work,

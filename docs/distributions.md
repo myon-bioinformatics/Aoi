@@ -5,14 +5,14 @@ Aoi がサブプロジェクトの小さな再利用APIを管理する。どれ�
 | プロジェクト | 写すファイル | 提供範囲 |
 |---|---|---|
 | 🔵 BlueProbe | `blueprobe/blueprobe.py` | 観測・正規化・検証済みsnapshotの解析、ほか BlueProbe の全部 |
-| 🔎 QueRyu | `queryu/queryulib/__init__.py`・`queryu/queryulib/cache_core.py`（`queryulib/` を保つ） | Cache・本文検証・html-snapshot/1。取得・問いの索引は含めない |
+| 🔎 QueRyu | 正規公開入口 `queryu/queryu.py` | Cache・本文検証・html-snapshot/1。単一ファイル契約は提供元の `tests/test_single_file_source.py` で検証 |
 | 🐟 SakAnalytics | `distributions/entries/sakanalytics_api.py`・`period_comparison.py`・`neighbor_comparison.py` | 列を明示した年次・期間比較、記述的な近傍比較 |
 | 🐉 DRAgoWing | `dragowing/dragowing.py` | 汎用系列・行列の図仕様、HTMLレポート・JSONL、ほか DRAgoWing の全部。描画時のPlotly.jsはブラウザ側の依存 |
 | 📐 PythDRagoras | `distributions/entries/pythdragoras_api.py`・`score_math.py`・`period_comparison.py` と `pythdragoras/pythlib/__init__.py`・`pythdragoras/pythlib/registration_audit.py` | 汎用数値スコアの閾値走査、標本曲線、来歴ラベルの検証 |
 
-どれも Python 3.11 以降で標準ライブラリだけで import できる。QueRyu の Cache は `queryulib/` を維持して配置し、`from queryulib.cache_core import Cache` で読む。他の独立ファイルは同じディレクトリに並べる。各ファイルの公開APIは独立しており、1つのプロセスでも併用できる。ライセンスはリポジトリの `LICENSE`（MIT）で、写す側がファイルと一緒に通知を持つ。Polars/NumPyを使う分析本体は元のAPIとして維持する。全機能の置き換えとは扱わない。QueRyuの取得は現在も同期式である。
+どれも Python 3.11 以降で標準ライブラリだけで import できる。QueRyu の Cache は `from queryu import Cache` で読む。正規提供元の単一ファイル検証と Aoi の既存 subtree の同期状態は区別する。他の独立ファイルは同じディレクトリに並べる。各ファイルの公開APIは独立しており、1つのプロセスでも併用できる。ライセンスはリポジトリの `LICENSE`（MIT）で、写す側がファイルと一緒に通知を持つ。Polars/NumPyを使う分析本体は元のAPIとして維持する。全機能の置き換えとは扱わない。QueRyuの取得は現在も同期式である。
 
-`tests/test_distributions.py` は表のファイルだけを空のディレクトリへ写し、`python -I -S` で読んで、キャッシュ改ざん拒否・BlueProbe連携・期間比較・近傍・閾値・来歴・HTML生成を実行する。
+`tests/test_distributions.py` は公開入口と必要なソースパッケージを空のディレクトリに配置する相互運用検査（QueRyu は `queryulib/` も配置するため単一ファイル検査とは区別）であり、`python -I -S` で読んで、キャッシュ改ざん拒否・BlueProbe連携・期間比較・近傍・閾値・来歴・HTML生成を実行する。
 
 ## 再利用APIの境界
 
@@ -45,6 +45,6 @@ figure = series_figure([p["threshold"] for p in curve],
 
 開発履歴の同期は全体subtree、他プロジェクトへの小さな配布は上記minAPIであり、それぞれ独立した契約である。subtreeの子を丸ごとvendor lockに重複登録しない。minAPIを別の利用者がvendorするときは、その利用者が写したファイルと通知を固定する。
 
-`child-heads.json` に登録した子は、履歴から導いた同期済みcommitとprefixの完全一致を維持する（shaは書かない）。QueRyuの `queryulib/cache_core.py` は全体subtreeで取り込んだものをそのまま使う。全体subtreeの初回joinでは、QueRyu main `5ce256d77d64b33d4c71c2cbb84fe201f9637567` を `git subtree add` で Aoi の `queryu/` に取り込み、登録SHA・tree・mirrorの一致を確認した。SakAnalyticsとDRAgoWingの公開リポジトリ新規作成も、この登録だけでは実行していない。
+`child-heads.json` に登録した子は、履歴から導いた同期済みcommitとprefixの完全一致を維持する（shaは書かない）。QueRyu の公開入口は全体subtreeで取り込んだものをそのまま使う。全体subtreeの初回joinでは、QueRyu main `5ce256d77d64b33d4c71c2cbb84fe201f9637567` を `git subtree add` で Aoi の `queryu/` に取り込み、登録SHA・tree・mirrorの一致を確認した。SakAnalyticsとDRAgoWingの公開リポジトリ新規作成も、この登録だけでは実行していない。
 
 Aoi → 子の書き込みは親PR #102で比較ref必須になった `gh_ops.py subtree-push` を使う。指定refがない・比較対象を選べない・取得できない・祖先でない場合は止める。検証済みSHAだけを新しいブランチへ空の期待値のlease付きで送り、PRで確認する。既定ブランチへ直接pushしない。joinを含むAoi統合PRはmerge commitで履歴を残す。

@@ -22,19 +22,19 @@ def test_reusable_files_are_isolated_and_interoperate(tmp_path):
     pyth_package.mkdir()
     for name in ('__init__.py', 'registration_audit.py'):
         shutil.copyfile(ROOT / 'pythdragoras/pythlib' / name, pyth_package / name)
-    package = tmp_path / 'queryulib'
-    package.mkdir()
-    for name in ('__init__.py', 'cache_core.py'):
-        shutil.copyfile(ROOT / 'queryu/queryulib' / name, package / name)
+    shutil.copyfile(ROOT / 'queryu/queryu.py', tmp_path / 'queryu.py')
+    shutil.copytree(ROOT / 'queryu/queryulib', tmp_path / 'queryulib',
+                    ignore=shutil.ignore_patterns('__pycache__'))
     code = r'''
 import sys
 sys.path.insert(0, '.')
 import blueprobe as blue
-from queryulib import cache_core as query
+import queryu as query
 import sakanalytics_api as saka
 import dragowing as draw
 import pythdragoras_api as pyth
 from pathlib import Path
+assert Path(query.__file__).resolve() == Path('queryu.py').resolve()
 assert blue.normalize('Ａ\0 B') == 'A� B'
 c = query.Cache(Path('cache'))
 e = c.put('one', 'https://example.invalid/one', 'group', 200, b'<p>raw</p>', {})

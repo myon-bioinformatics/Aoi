@@ -770,7 +770,7 @@ def test_polars_comparison_keeps_real_oracle_without_unused_dependencies():
     assert '"uv", "sync", "--locked", "--python", "3.15"' in helper
     assert '"uv", "run", "--locked", "--no-sync", "--python", "3.15"' in helper
     assert "uv sync --locked --no-default-groups --no-install-project --python 3.15" in job
-    assert "scripts/ci_checks.py assert-unimportable --python .test-deps/aoi/.venv/bin/python --module polars" in job
+    assert "scripts/ci_checks.py assert-unimportable --python .test-deps/aoi/.venv/bin/python --module polars --cwd .test-deps/aoi" in job
     assert '.venv/bin/python nagoyaction/scripts/collect_with_polars_min.py --deps min "$GITHUB_WORKSPACE/minimal.json"' in job
     assert 'cmp "$GITHUB_WORKSPACE/reference.json" "$GITHUB_WORKSPACE/minimal.json"' in job
     # Only the existing comparison lane is narrowed; the full matrix stays full.
@@ -1595,3 +1595,32 @@ def test_budget_probe_missing_executable_is_not_a_pass(tmp_path):
                                      prefix=[str(tmp_path / "missing-python")], keep_going=False)
     assert result[check.id].status == "not_run"
     assert "launch failed" in result.batch_error
+
+
+def test_ci_absence_probe_checks_target_environment(tmp_path, monkeypatch):
+    import runpy
+    import venv
+
+    main = runpy.run_path(str(ROOT / "scripts" / "ci_checks.py"))["main"]
+    module = "nagoyaction_ci_absence_probe_fixture"
+    env = tmp_path / "venv"
+    builder = venv.EnvBuilder(with_pip=False, symlinks=os.name != "nt")
+    builder.create(env)
+    context = builder.ensure_directories(env)
+    python = context.env_exe
+    args = ["assert-unimportable", "--python", python, "--module", module,
+            "--cwd", str(tmp_path)]
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    assert main(args) == 0
+    assert main(["assert-unimportable", "--python", python, "--module", "json",
+                 "--cwd", str(tmp_path)]) == 1
+    # A broken installation must not be mistaken for a missing package.
+    site = Path(context.lib_path) if hasattr(context, "lib_path") else (
+        env / "Lib" / "site-packages" if os.name == "nt" else
+        env / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
+    )
+    (site / f"{module}.py").write_text("raise RuntimeError('broken')\n", encoding="utf-8")
+    assert main(args) == 1
+    with pytest.raises(OSError):
+        main(["assert-unimportable", "--python", str(tmp_path / "missing-python"),
+              "--module", module])

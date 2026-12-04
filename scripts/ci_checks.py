@@ -202,14 +202,20 @@ def _cmd_polars_real(args: argparse.Namespace) -> int:
 
 def _cmd_assert_unimportable(args: argparse.Namespace) -> int:
     cli_args = _load_cli_args()
-    py_path = (ROOT / args.python).resolve()
+    # A venv's Python can be a symlink; resolving it would bypass pyvenv.cfg.
+    py_path = (ROOT / args.python).absolute()
+    probe = (
+        "import importlib.util, sys; "
+        "print('absent' if importlib.util.find_spec(sys.argv[1]) is None else 'present')"
+    )
     res = cli_args.run_command(
-        cli_args.Command([str(py_path), "-c", f"import {args.module}"]),
-        cwd=ROOT,
+        cli_args.Command([str(py_path), "-c", probe, args.module]),
+        cwd=(ROOT / args.cwd).resolve(),
         capture=True,
     )
-    if res.returncode == 0:
-        print(f"{args.module} is still importable", file=sys.stderr)
+    if res.returncode != 0 or (res.stdout or "").strip() != "absent":
+        print(f"Cannot establish absence of {args.module}: {res.stdout!r} {res.stderr!r}",
+              file=sys.stderr)
         return 1
     return 0
 
@@ -308,6 +314,7 @@ def main(argv: list[str] | None = None) -> int:
     p_un = sub.add_parser("assert-unimportable", help="Assert that a Python module cannot be imported")
     p_un.add_argument("--python", required=True)
     p_un.add_argument("--module", required=True)
+    p_un.add_argument("--cwd", default=".")
     p_un.set_defaults(func=_cmd_assert_unimportable)
 
     p_bd = sub.add_parser("verify-localci-budgets", help="Sync localci-env and run same-seed budget probe")

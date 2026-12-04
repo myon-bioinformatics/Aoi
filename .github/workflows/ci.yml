@@ -254,7 +254,7 @@ jobs:
         working-directory: .test-deps/aoi
         run: uv sync --locked --no-default-groups --no-install-project --python 3.15
       - name: polars is not installed
-        run: python3 -S scripts/ci_checks.py assert-unimportable --python .test-deps/aoi/.venv/bin/python --module polars
+        run: python3 -S scripts/ci_checks.py assert-unimportable --python .test-deps/aoi/.venv/bin/python --module polars --cwd .test-deps/aoi
       - name: Same collect on vendored polars_min
         working-directory: .test-deps/aoi
         run: .venv/bin/python nagoyaction/scripts/collect_with_polars_min.py --deps min "$GITHUB_WORKSPACE/minimal.json"

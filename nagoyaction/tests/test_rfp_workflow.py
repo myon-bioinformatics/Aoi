@@ -368,6 +368,15 @@ class RfpContract(unittest.TestCase):
                     report = json.loads(result.stdout)
                     self.assertEqual(report["status"], status)
                     self.assertEqual(report["cwd_contract"], {"baseline": baseline, "candidate": candidate})
+                    self.assertEqual(report["mutation_plan"], {
+                        "workspace_root_changed": True, "relative_paths_changed": 0,
+                        "contents_changed": 0, "files_removed": 0,
+                    })
+                    self.assertEqual(report["execution_condition_plan"], {
+                        "cwd_mode_changed": baseline != candidate,
+                        "environment_keys_changed": 0,
+                    })
+                    self.assertEqual(report["candidate_attempted"], status != "baseline_failed")
                     self.assertEqual([row["returncode"] for row in report["observations"]], codes)
                     self.assertEqual([row["cwd"] for row in report["observations"]],
                                      [baseline, candidate][:len(codes)])
@@ -443,8 +452,34 @@ class RfpContract(unittest.TestCase):
                                           ["RFP_PROBE_INPUT"] if candidate == same else expected_base)
                     self.assertEqual(report["environment_contract"],
                                      {"baseline": expected_base, "candidate": expected_candidate})
+                    self.assertEqual(report["mutation_plan"], {
+                        "workspace_root_changed": True, "relative_paths_changed": 0,
+                        "contents_changed": int(bool(rules)), "files_removed": 0,
+                    })
+                    self.assertEqual(report["execution_condition_plan"], {
+                        "cwd_mode_changed": False,
+                        "environment_keys_changed": len(set(expected_base) ^ set(expected_candidate)),
+                    })
+                    self.assertEqual(report["candidate_attempted"], status != "baseline_failed")
                     self.assertNotIn("synthetic-marker", result.stdout)
                     self.assertEqual(entry.read_text(encoding="utf-8"), script)
+            # A value-only change is effective even when the key names match.
+            entry.write_text(fixed, encoding="utf-8")
+            config.write_text('entry = "tool.py"\n' + old +
+                              'candidate_environment = { RFP_PROBE_INPUT = "other-marker" }\n' +
+                              layout, encoding="utf-8")
+            result = subprocess.run(cmd, env=parent, capture_output=True, text=True, timeout=90)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["status"], "output_changed")
+            self.assertTrue(report["candidate_attempted"])
+            self.assertEqual(report["execution_condition_plan"], {
+                "cwd_mode_changed": False, "environment_keys_changed": 1,
+            })
+            self.assertEqual(report["environment_contract"]["baseline"],
+                             report["environment_contract"]["candidate"])
+            self.assertNotIn("other-marker", result.stdout)
+            self.assertNotIn("synthetic-marker", result.stdout)
             for invalid in ('environment = { HOME = "/tmp" }\n',
                             'environment = { PYTHONPATH = "unsafe" }\n',
                             'environment = { RFP_PROBE_INPUT = 1 }\n',

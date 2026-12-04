@@ -13,7 +13,6 @@ import hashlib
 import json
 import os
 import re
-from runpy import run_path
 import subprocess
 import sys
 import tomllib
@@ -53,6 +52,10 @@ API 自体が失敗したときは --warn でも終了 2。
 """
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from aoi_paths import load_cli_args
+
 ACTION_USES_HEX40 = re.compile(r"^[0-9a-fA-F]{40}$")
 PATCH = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+$")
 USES_LINE = re.compile(r"^[ \t]*(?:-[ \t]*)?uses:[ \t]*(?P<value>\S.*?)\s*$")
@@ -343,13 +346,11 @@ def shared_tools_lock_problems(root: Path, lock: dict | None = None) -> list[str
     return found
 
 
-_shared_cli_args = run_path(str(ROOT / "vendor" / "cli_args.py"))
-_shared_ls_remote = _shared_cli_args["ls_remote"]
-_shared_resolve_node = _shared_cli_args["resolve_node"]
+cli = load_cli_args()
 
 
 def _ls_remote(repository: str) -> str:
-    sha = _shared_ls_remote(repository, "refs/heads/main", timeout=120)
+    sha = cli.ls_remote(repository, "refs/heads/main", timeout=120)
     if sha is None or not SHARED_TOOLS_LOCK_HEX40.fullmatch(sha):
         raise RuntimeError(f"git ls-remote {repository} に refs/heads/main がないか、取得できません")
     return sha

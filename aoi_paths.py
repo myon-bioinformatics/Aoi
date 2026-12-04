@@ -11,8 +11,38 @@ import os
 import re
 import sys
 from pathlib import Path
+from threading import RLock
 
 DEFAULT_CYCLE = "c001-chunichi"
+_CLI_ARGS_LOCK = RLock()
+
+
+def load_cli_args():
+    """Bootstrap Aoi's locked provider once, independently of selected child roots."""
+    from importlib.util import module_from_spec, spec_from_file_location
+
+    source = (Path(__file__).resolve().parent / "vendor/cli_args.py").resolve(strict=True)
+    name = "aoi_cli_args"
+    with _CLI_ARGS_LOCK:
+        if name in sys.modules:
+            provider = sys.modules[name]
+            origin = getattr(provider, "__file__", None)
+            if not isinstance(origin, (str, os.PathLike)) or Path(origin).resolve() != source:
+                raise ImportError("Aoi CLI provider has a different source")
+            return provider
+        spec = spec_from_file_location(name, source)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load Aoi CLI provider: {source}")
+        provider = module_from_spec(spec)
+        sys.modules[name] = provider
+        try:
+            spec.loader.exec_module(provider)
+            if sys.modules.get(name) is not provider:
+                raise ImportError("Aoi CLI provider changed its registered identity")
+        except BaseException:
+            sys.modules.pop(name, None)
+            raise
+        return provider
 
 
 def infer_aoi_root(anchor: Path) -> Path:

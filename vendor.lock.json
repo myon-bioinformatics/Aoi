@@ -112,16 +112,16 @@
     {
       "repository": "myon-bioinformatics/cli_args",
       "ref": "main",
-      "commit": "c31a0e263fd5343ef0470e3ab481b5dd96c1807d",
+      "commit": "1aa2f07d64a7cabaa9b3634fcb5c9e6401b65523",
       "source": "cli_args.py",
       "destination": "vendor/cli_args.py",
-      "blob_sha": "b798316d0d0a6880351f0f423fba89ab8cdc66f2",
-      "sha256": "65ab034112e7b5f4ceb71d2243cbdbe622b92ab7de691a027c3e5fd217cf76e9"
+      "blob_sha": "e34ecad8730bd812fa4653fbd96d734db61d27e0",
+      "sha256": "fa08e730ec9d7c6566dfafb6798aa6fb9edb8ef70f910d37b36fddebbc488172"
     },
     {
       "repository": "myon-bioinformatics/cli_args",
       "ref": "main",
-      "commit": "c31a0e263fd5343ef0470e3ab481b5dd96c1807d",
+      "commit": "1aa2f07d64a7cabaa9b3634fcb5c9e6401b65523",
       "source": "LICENSE",
       "destination": "vendor/cli_args-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",

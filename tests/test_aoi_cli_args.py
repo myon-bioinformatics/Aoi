@@ -10,16 +10,19 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
 from pathlib import Path
+from threading import Event
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import aoi
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CLI = aoi._cli_runner()
-Command, CommandResult, run_cli = (CLI[name] for name in ("Command", "CommandResult", "run_cli"))
+CLI = aoi.aoi_paths.load_cli_args()
+Command, CommandResult, run_cli = CLI.Command, CLI.CommandResult, CLI.run_cli
 
 
 class LiveLauncherTests(unittest.TestCase):
@@ -30,14 +33,14 @@ class LiveLauncherTests(unittest.TestCase):
         execute = Mock(return_value=CommandResult(expected.argv, 17, "", "", True))
         with (
             patch.object(aoi, "launch", return_value=(argv, env)) as launch,
-            patch.object(aoi, "_cli_runner", return_value={**CLI, "run_command": execute}),
+            patch.object(CLI, "run_command", execute),
         ):
             self.assertEqual(aoi.main(["queryu", "--help"]), 17)
         launch.assert_called_once_with(["queryu", "--help"])
         execute.assert_called_once_with(expected, env=env, capture=False)
 
     def test_no_target_keeps_posix_exports_without_loading_the_runner(self):
-        with patch.object(aoi, "_cli_runner", side_effect=AssertionError("unexpected runner load")):
+        with patch.object(aoi.aoi_paths, "load_cli_args", side_effect=AssertionError("unexpected runner load")):
             stdout = StringIO()
             with redirect_stdout(stdout):
                 self.assertEqual(aoi.main([]), 0)
@@ -46,6 +49,15 @@ class LiveLauncherTests(unittest.TestCase):
         self.assertTrue(lines[0].startswith("export AOI_ROOT="))
         self.assertTrue(lines[1].startswith("export AOI_RESEARCH_CYCLE="))
         self.assertTrue(lines[2].startswith("export PYTHONPATH="))
+
+    def test_provider_identity_and_conflicting_module_entries(self):
+        self.assertIs(aoi.aoi_paths.load_cli_args(), CLI)
+        self.assertEqual(Path(CLI.__file__).resolve(), ROOT / "vendor/cli_args.py")
+        for foreign in (None, SimpleNamespace(), SimpleNamespace(__file__=42),
+                        SimpleNamespace(__file__=__file__)):
+            with self.subTest(foreign=foreign), patch.dict(sys.modules, {"aoi_cli_args": foreign}):
+                with self.assertRaises(ImportError):
+                    aoi.aoi_paths.load_cli_args()
 
     def test_real_child_inherits_stdin_stdout_stderr_exit_and_flags(self):
         """Nested cli_args calls expose Aoi's *real* inherited child streams."""
@@ -111,6 +123,52 @@ class LiveLauncherTests(unittest.TestCase):
                     self.assertEqual(bool(info["ignore_environment"]), "-I" in flags or "-E" in flags)
                     self.assertEqual(bool(info["safe_path"]), "-I" in flags or "-P" in flags)
                     self.assertEqual(bool(info["no_site"]), "-S" in flags)
+
+class ProviderBootstrapTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.source = root / "vendor/cli_args.py"
+        self.source.parent.mkdir()
+        self.enterContext(patch.object(aoi.aoi_paths, "__file__", str(root / "aoi_paths.py")))
+        self.enterContext(patch.dict(sys.modules))
+        sys.modules.pop("aoi_cli_args", None)
+
+    def test_failed_import_cleans_identity_and_allows_retry(self):
+        self.source.write_text("raise RuntimeError('provider failed')\n", encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "provider failed"):
+            aoi.aoi_paths.load_cli_args()
+        self.assertNotIn("aoi_cli_args", sys.modules)
+        self.source.write_text("READY = True\n", encoding="utf-8")
+        loaded = aoi.aoi_paths.load_cli_args()
+        self.assertTrue(loaded.READY)
+        self.assertIs(aoi.aoi_paths.load_cli_args(), loaded)
+
+    def test_concurrent_call_waits_for_complete_initialization(self):
+        started, release, second_started = Event(), Event(), Event()
+        sys.modules["_aoi_bootstrap_test_gate"] = SimpleNamespace(started=started, release=release)
+        self.source.write_text(
+            "from _aoi_bootstrap_test_gate import started, release\n"
+            "started.set()\n"
+            "assert release.wait(5), 'bootstrap test timed out'\n"
+            "READY = True\n", encoding="utf-8",
+        )
+
+        def second_call():
+            second_started.set()
+            return aoi.aoi_paths.load_cli_args().READY
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(aoi.aoi_paths.load_cli_args)
+            try:
+                self.assertTrue(started.wait(5))
+                second = pool.submit(second_call)
+                self.assertTrue(second_started.wait(5))
+                with self.assertRaises(TimeoutError):
+                    second.result(timeout=0.1)
+            finally:
+                release.set()
+            self.assertTrue(first.result(timeout=5).READY)
+            self.assertTrue(second.result(timeout=5))
 
 
 if __name__ == "__main__":

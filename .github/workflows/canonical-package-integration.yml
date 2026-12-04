@@ -17,7 +17,13 @@ on:
       - 'cycles/c001-chunichi/**/pipeline.toml'
       - 'cycles/c001-chunichi/pipeline.toml'
       - 'tests/test_canonical_package_integration.py'
+      - 'tests/test_aoi_cli_args.py'
+      - 'tests/test_workflows.py'
       - 'scripts/ci_checks.py'
+      - 'scripts/repo_checks.py'
+      - 'research/epsilon-generality/fetch_physical.py'
+      - 'vendor/cli_args.py'
+      - 'vendor.lock.json'
       - '.github/workflows/canonical-package-integration.yml'
   push:
     branches: [main]
@@ -51,7 +57,7 @@ jobs:
         if: matrix.python == '3.15'
         with:
           repository: myon-bioinformatics/xprobe
-          ref: bf0364f4063138af27764313e3938cc6900242b1
+          ref: fe363c7fed6d1ea11d1f5b652ed526e4822895cc
           path: .test-deps/xprobe-import-audit
           sparse-checkout: xprobe.py
           sparse-checkout-cone-mode: false
@@ -76,9 +82,33 @@ jobs:
       - name: Detect retired import names and paths with xprobe
         if: matrix.python == '3.15'
         run: python -S scripts/ci_checks.py audit-imports
-
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.python == '3.15'
+        with:
+          repository: myon-bioinformatics/Aoi
+          ref: 2065eb221d39b9abf6f87eb49dc05ddc9458e82f
+          path: .test-deps/aoi-loader-baseline
+          sparse-checkout: |
+            /aoi.py
+            /scripts/repo_checks.py
+            /research/epsilon-generality/fetch_physical.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Measure loader detection on actual old and current Aoi sources
+        if: matrix.python == '3.15'
+        run: python -S scripts/ci_checks.py audit-loader-references
+      - name: Preserve measured loader detection
+        if: ${{ !cancelled() && matrix.python == '3.15' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: loader-detection
+          path: build/test-results/loader-detection.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Observe Python version
         run: python --version
+      - name: Verify canonical CLI provider and real child execution
+        run: python -S -m unittest discover -s tests -p test_aoi_cli_args.py -v
       - name: Verify the actual checked-out subtrees (no candidate overlays)
         run: python -S scripts/check_child_heads.py --offline --fail-on-diff
       - name: Verify canonical package integration

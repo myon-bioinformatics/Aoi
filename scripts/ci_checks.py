@@ -31,7 +31,7 @@ def append(path, value):
 
 def resolve_parent(expected_id):
     """Resolve only canonical parent main; verify repository identity and commit."""
-    sha = repo_checks._shared_ls_remote(PARENT, "refs/heads/main", timeout=60)
+    sha = repo_checks.cli.ls_remote(PARENT, "refs/heads/main", timeout=60)
     if not isinstance(sha, str) or not SHA.fullmatch(sha):
         raise ValueError("could not resolve parent main")
     repository_id, name = repo_checks._repository_id(PARENT, require_public_active=True)
@@ -187,7 +187,7 @@ def backend_tests(log):
 def audit_imports():
     tool = ".test-deps/xprobe-import-audit/xprobe.py"
     baseline = ".test-deps/aoi-import-baseline"
-    verify_checkout(ROOT / ".test-deps/xprobe-import-audit", "bf0364f4063138af27764313e3938cc6900242b1")
+    verify_checkout(ROOT / ".test-deps/xprobe-import-audit", "fe363c7fed6d1ea11d1f5b652ed526e4822895cc")
     verify_checkout(ROOT / baseline, "7169b6241af38f5994077ff415ddea4fd093257b")
     entry = [sys.executable, "-S", tool]
     names = ("ask", "bank", "suggest", "inbox", "cache_core", "npb_calendar", "npb_team_annual",
@@ -256,7 +256,7 @@ def main(argv=None):
     for name in ("resolve-parent", "verify-uv", "native-platform", "native-paths", "verify-backend",
                  "verify-lab", "cache-size", "native-absent", "sync-backend",
                  "audit-imports", "inbox-target", "inbox-stage", "follow-main-after", "follow-main-check",
-                 "node-floor", "child-heads-report"):
+                 "node-floor", "child-heads-report", "audit-loader-references"):
         sub.add_parser(name)
     for name in ("require-absent", "require-importable"):
         modules = sub.add_parser(name)
@@ -275,7 +275,7 @@ def main(argv=None):
         append(os.environ["GITHUB_OUTPUT"], f"sha={sha}\n")
         append(os.environ["GITHUB_STEP_SUMMARY"], f"## Resolved parent\n{PARENT} {sha}\nrepository_id {expected_id}\n")
     elif args.command == "node-floor":
-        print(repo_checks._shared_resolve_node("node"))
+        print(repo_checks.cli.resolve_node("node"))
     elif args.command == "child-heads-report":
         return child_heads_report()
     elif args.command == "verify-checkout":
@@ -320,7 +320,93 @@ def main(argv=None):
         follow_main_after()
     elif args.command == "follow-main-check":
         return follow_main_check()
+    elif args.command == "audit-loader-references":
+        audit_loader_references()
     return 0
+
+
+def audit_loader_references():
+    """Replay retired Aoi loaders and reject their direct or import-aliased return."""
+    import ast
+
+    tool = ROOT / ".test-deps/xprobe-import-audit"
+    baseline = ROOT / ".test-deps/aoi-loader-baseline"
+    provider_commit = "fe363c7fed6d1ea11d1f5b652ed526e4822895cc"
+    baseline_commit = "2065eb221d39b9abf6f87eb49dc05ddc9458e82f"
+    verify_checkout(tool, provider_commit)
+    verify_checkout(baseline, baseline_commit)
+    probe = repo_checks.cli.load_vendored("aoi_xprobe_detection", tool / "xprobe.py")
+    sources = ("aoi.py", "scripts/repo_checks.py",
+               "research/epsilon-generality/fetch_physical.py")
+    options = {"names": ("runpy.run_path",), "resolve_imports": True,
+               "argument_patterns": ("cli_args.py", "*/cli_args.py")}
+    imports = ("\nimport runpy\nfrom runpy import run_path\n"
+               "import runpy as _retired_runpy\n"
+               "from runpy import run_path as _retired_run_path\n")
+    spellings = ("run_path", "runpy.run_path", "_retired_run_path", "_retired_runpy.run_path")
+
+    def scan(source):
+        return bool(probe.python_call_references(source, **options))
+
+    cases, manual, mutations, provenance = [], [], [], []
+    for rel in sources:
+        before, after = (baseline / rel).read_bytes(), (ROOT / rel).read_bytes()
+        before_text, after_text = before.decode("utf-8"), after.decode("utf-8")
+        known = probe.python_call_references(before, **options)
+        live = probe.python_call_references(after, **options)
+        replay_id = f"history:{rel}"
+        cases.extend([
+            {"id": replay_id, "kind": "manual_replay", "flagged": bool(known)},
+            {"id": f"clean:{rel}", "kind": "normal", "flagged": bool(live)},
+        ])
+        for spelling in spellings:
+            seeded = after_text + imports + f'\n{spelling}("vendor/cli_args.py")\n'
+            cases.append({"id": f"seed:{rel}:{spelling}", "kind": "seeded",
+                          "flagged": scan(seeded)})
+        # Reinsert the actual retired expressions into each current complete source.
+        old_calls = {(node.lineno, node.col_offset + 1): ast.get_source_segment(before_text, node)
+                     for node in ast.walk(ast.parse(before_text)) if isinstance(node, ast.Call)}
+        expressions = [old_calls.get((row["line"], row["column"])) for row in known]
+        if not expressions or not all(expressions):
+            raise ValueError(f"historical loader expressions unavailable: {rel}")
+        restored = after_text + imports + "\n" + "\n".join(expressions) + "\n"
+        recurrence = probe.python_call_references(restored, **options)
+        cases.append({"id": f"recurrence:{rel}", "kind": "recurrence",
+                      "flagged": bool(recurrence)})
+        manual.append({"id": rel, "prior_scan": "not_run", "regression_id": replay_id})
+        source = after_text + imports + '\napproved_loader("vendor/cli_args.py")\n'
+        mutations.append({"id": rel, "report": probe.probe_reference_mutations(
+            source, replacements=[("approved_loader", name) for name in spellings],
+            check=lambda text: not scan(text), seed=42, count=32)})
+        provenance.append({"path": rel, "before_sha256": hashlib.sha256(before).hexdigest(),
+                           "after_sha256": hashlib.sha256(after).hexdigest(),
+                           "historical_references": known, "live_references": live,
+                           "reintroduced_expressions": expressions, "recurrence_references": recurrence,
+                           "recurrence_sha256": hashlib.sha256(restored.encode("utf-8")).hexdigest()})
+    for name, source in (
+        ("script-entry", 'import runpy; runpy.run_path("worker.py", run_name="__main__")'),
+        ("shadowed-import", 'import runpy\ndef run(runpy):\n    runpy.run_path("vendor/cli_args.py")'),
+    ):
+        cases.append({"id": name, "kind": "normal", "flagged": scan(source)})
+    inventory = probe.discover_call_references(
+        ROOT, **options, exclude_dirs=(".git", ".venv", ".test-deps", "__pycache__", "build", "dist",
+            "node_modules", "vendor", "blueprobe", "queryu", "nagoyaction",
+            "dragowing", "pythdragoras", "sakanalytics"))
+    metrics = probe.detection_metrics(cases, mutation_reports=mutations, manual_findings=manual)
+    evidence = {"schema": "aoi-loader-detection/1", "provider_commit": provider_commit,
+                "baseline_commit": baseline_commit, "commit": checkout_sha(ROOT),
+                "scope": options, "provenance": provenance, "inventory": inventory,
+                "cases": cases, "manual_findings": manual, "mutation_reports": mutations,
+                "evaluation": metrics}
+    output = ROOT / "build/test-results/loader-detection.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(evidence, ensure_ascii=False, sort_keys=True, indent=2)
+                      + "\n", encoding="utf-8")
+    print(json.dumps(metrics, ensure_ascii=True, sort_keys=True))
+    if (not inventory["scanned"]
+            or any(inventory[key] for key in ("errors", "skipped", "truncated", "references"))
+            or not metrics["passed"]):
+        raise ValueError("loader reference detection incomplete or failed")
 
 
 if __name__ == "__main__":

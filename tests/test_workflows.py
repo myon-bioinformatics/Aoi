@@ -4,7 +4,6 @@
 """
 
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -18,15 +17,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vendor"))
-from cli_args import run_cli  # noqa: E402
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import aoi_paths  # noqa: E402
-import repo_checks as uses  # noqa: E402
-import repo_checks as lock  # noqa: E402
+import repo_checks  # noqa: E402
 from dragowing import FONT  # noqa: E402
+
+run_cli = aoi_paths.load_cli_args().run_cli
 
 
 # ==== workflows（旧 test_workflows.py）
@@ -45,24 +42,24 @@ def _write(root: Path, text: str) -> None:
 
 
 def test_live_workflows_match_parent_style():
-    assert uses.style_problems(WORKFLOWS_ROOT) == []
+    assert repo_checks.style_problems(WORKFLOWS_ROOT) == []
 
 
 def test_registered_children_workflows_are_checked(tmp_path):
     heads = {"heads": {"o/child": {"optional": {"subtree_prefix": "sub"}}}}
     (tmp_path / "child-heads.json").write_text(json.dumps(heads), encoding="utf-8")
     _write(tmp_path, f"jobs:\n  a:\n    steps:\n      - uses: actions/checkout@{SHA} # v7.0.1\n")
-    assert uses.style_problems(tmp_path) == []
+    assert repo_checks.style_problems(tmp_path) == []
     child = tmp_path / "sub" / ".github" / "workflows"
     child.mkdir(parents=True)
     (child / "ci.yml").write_text("jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v7\n", encoding="utf-8")
-    problems = uses.style_problems(tmp_path)
+    problems = repo_checks.style_problems(tmp_path)
     assert len(problems) == 1 and problems[0].startswith("sub/.github/workflows/ci.yml:4: ")
 
 
 def test_live_scan_covers_every_registered_child():
     heads = json.loads((WORKFLOWS_ROOT / "child-heads.json").read_text(encoding="utf-8"))["heads"]
-    scanned = {path.relative_to(WORKFLOWS_ROOT).parts[0] for path, *_ in uses._iter_uses(WORKFLOWS_ROOT)}
+    scanned = {path.relative_to(WORKFLOWS_ROOT).parts[0] for path, *_ in repo_checks._iter_uses(WORKFLOWS_ROOT)}
     assert {entry["optional"]["subtree_prefix"] for entry in heads.values()} <= scanned
 
 
@@ -83,7 +80,7 @@ def test_tag_refs_are_rejected_for_all_actions(tmp_path):
             ]
         ),
     )
-    found = uses.style_problems(tmp_path)
+    found = repo_checks.style_problems(tmp_path)
     assert len(found) == 5
     assert all("actions/* と setup は 40 桁 SHA と # vX.Y.Z" in item for item in found)
 
@@ -110,18 +107,18 @@ def test_parent_style_refs_pass(tmp_path):
             ]
         ),
     )
-    assert uses.style_problems(tmp_path) == []
+    assert repo_checks.style_problems(tmp_path) == []
 
 
 def test_only_reviewed_parent_composite_actions_use_main_or_sha(tmp_path):
     action = "myon-bioinformatics/myon-bioinformatics/.github/actions/"
     _write(tmp_path, f"steps:\n  - uses: {action}compare-python-results@main\n"
            f"  - uses: {action}compare-python-results@{SHA}\n")
-    assert uses.style_problems(tmp_path) == []
+    assert repo_checks.style_problems(tmp_path) == []
 
     _write(tmp_path, f"steps:\n  - uses: {action}compare-python-results@v1\n"
            f"  - uses: {action}unknown-action@main\n")
-    assert len(uses.style_problems(tmp_path)) == 2
+    assert len(repo_checks.style_problems(tmp_path)) == 2
 
 
 def test_hash_mismatch_warns_on_pull_request_and_fails_when_strict(tmp_path, capsys):
@@ -132,10 +129,10 @@ def test_hash_mismatch_warns_on_pull_request_and_fails_when_strict(tmp_path, cap
         assert tag == "v7.0.0"
         return OTHER
 
-    assert uses.hash_problems(tmp_path, resolve)[0].endswith(f"commit {OTHER} と違う")
-    assert uses.action_uses(["--root", str(tmp_path), "--check-hashes", "--warn"], resolve=resolve) == 0
+    assert repo_checks.hash_problems(tmp_path, resolve)[0].endswith(f"commit {OTHER} と違う")
+    assert repo_checks.action_uses(["--root", str(tmp_path), "--check-hashes", "--warn"], resolve=resolve) == 0
     assert "::warning::" in capsys.readouterr().err
-    assert uses.action_uses(["--root", str(tmp_path), "--check-hashes"], resolve=resolve) == 1
+    assert repo_checks.action_uses(["--root", str(tmp_path), "--check-hashes"], resolve=resolve) == 1
 
 
 def test_matching_release_hash_passes(tmp_path, capsys):
@@ -156,7 +153,7 @@ def test_matching_release_hash_passes(tmp_path, capsys):
         calls.append((repository, tag))
         return {"actions/setup-python": SHA, "astral-sh/setup-uv": OTHER}[repository]
 
-    assert uses.action_uses(["--root", str(tmp_path), "--check-hashes"], resolve=resolve) == 0
+    assert repo_checks.action_uses(["--root", str(tmp_path), "--check-hashes"], resolve=resolve) == 0
     assert calls == [
         ("actions/setup-python", "v7.0.0"),
         ("astral-sh/setup-uv", "v10.3.0"),
@@ -173,8 +170,8 @@ def test_annotated_tag_resolves_to_inner_commit(monkeypatch):
             return {"object": {"type": "tag", "sha": "b" * 40, "url": "https://example.test/tag"}}
         return {"object": {"type": "commit", "sha": "c" * 40}}
 
-    monkeypatch.setattr(uses, "_github_json", fake)
-    assert uses.github_tag_commit("anthropics/claude-code-action", "v1") == "c" * 40
+    monkeypatch.setattr(repo_checks, "_github_json", fake)
+    assert repo_checks.github_tag_commit("anthropics/claude-code-action", "v1") == "c" * 40
     assert seen[0].endswith("/git/ref/tags/v1")
 
 
@@ -182,10 +179,10 @@ def test_api_failure_exits_two_unless_warn(tmp_path, capsys):
     _write(tmp_path, f"steps:\n  - uses: actions/setup-python@{SHA} # v7.0.0\n")
 
     def resolve(repository, tag):
-        raise uses.HashCheckError("GitHub API HTTP 403 for tags")
+        raise repo_checks.HashCheckError("GitHub API HTTP 403 for tags")
 
-    assert uses.action_uses(["--root", str(tmp_path), "--check-hashes"], resolve=resolve) == 2
-    assert uses.action_uses(["--root", str(tmp_path), "--check-hashes", "--warn"], resolve=resolve) == 0
+    assert repo_checks.action_uses(["--root", str(tmp_path), "--check-hashes"], resolve=resolve) == 2
+    assert repo_checks.action_uses(["--root", str(tmp_path), "--check-hashes", "--warn"], resolve=resolve) == 0
     err = capsys.readouterr().err
     assert "::error::" in err
     assert "::warning::" in err
@@ -193,7 +190,7 @@ def test_api_failure_exits_two_unless_warn(tmp_path, capsys):
 
 def test_short_sha_is_rejected(tmp_path):
     _write(tmp_path, f"steps:\n  - uses: actions/checkout@{SHA[:7]} # v7.0.1\n")
-    found = uses.style_problems(tmp_path)
+    found = repo_checks.style_problems(tmp_path)
     assert len(found) == 1
     assert "40 桁 SHA" in found[0]
 
@@ -205,7 +202,7 @@ def test_subactions_resolve_one_repository_tag(tmp_path):
     def resolve(repository, tag):
         calls.append((repository, tag))
         return SHA
-    assert uses.hash_problems(tmp_path, resolve) == []
+    assert repo_checks.hash_problems(tmp_path, resolve) == []
     assert calls == [("actions/cache", "v6.1.0")]
 
 
@@ -304,61 +301,56 @@ def test_committed_research_reports_use_the_font():
             assert "system-ui" not in text, path
 
 
-SPEC = importlib.util.spec_from_file_location('lab_nano_check', WORKFLOWS_ROOT / 'scripts/repo_checks.py')
-CHECK = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(CHECK)
-
-
 class LabEnvironmentTests(unittest.TestCase):
     def setUp(self):
         self.lock = {'package': [{'name': name, 'version': '1.0'}
-                                for name in CHECK.EXPECTED | CHECK.OMITTED]}
-        self.installed = [(name, '1.0') for name in CHECK.EXPECTED]
+                                for name in repo_checks.EXPECTED | repo_checks.OMITTED]}
+        self.installed = [(name, '1.0') for name in repo_checks.EXPECTED]
 
     def test_matching_locked_environment(self):
-        self.assertTrue(CHECK.inspect_environment(self.lock, self.installed)['valid'])
+        self.assertTrue(repo_checks.inspect_environment(self.lock, self.installed)['valid'])
 
     def test_missing_plugin_fails(self):
-        self.assertFalse(CHECK.inspect_environment(self.lock, [r for r in self.installed if r[0] != 'anyio'])['valid'])
+        self.assertFalse(repo_checks.inspect_environment(self.lock, [r for r in self.installed if r[0] != 'anyio'])['valid'])
 
     def test_newly_added_dependency_fails_even_when_locked(self):
         self.lock['package'].append({'name': 'future-runtime', 'version': '1.0'})
-        self.assertFalse(CHECK.inspect_environment(self.lock, self.installed + [('future-runtime', '1.0')])['valid'])
+        self.assertFalse(repo_checks.inspect_environment(self.lock, self.installed + [('future-runtime', '1.0')])['valid'])
 
     def test_restored_heavy_package_fails(self):
-        self.assertFalse(CHECK.inspect_environment(self.lock, self.installed + [('numpy', '1.0')])['valid'])
+        self.assertFalse(repo_checks.inspect_environment(self.lock, self.installed + [('numpy', '1.0')])['valid'])
 
     def test_unlocked_version_fails(self):
         self.installed = [(n, '2.0' if n == 'pytest' else v) for n, v in self.installed]
-        self.assertFalse(CHECK.inspect_environment(self.lock, self.installed)['valid'])
+        self.assertFalse(repo_checks.inspect_environment(self.lock, self.installed)['valid'])
 
     def test_duplicate_distribution_fails(self):
-        self.assertFalse(CHECK.inspect_environment(self.lock, self.installed + [('pytest', '1.0')])['valid'])
+        self.assertFalse(repo_checks.inspect_environment(self.lock, self.installed + [('pytest', '1.0')])['valid'])
 
     def test_package_name_normalization(self):
         rows = [('PyTest' if n == 'pytest' else n, v) for n, v in self.installed]
-        self.assertTrue(CHECK.inspect_environment(self.lock, rows)['valid'])
+        self.assertTrue(repo_checks.inspect_environment(self.lock, rows)['valid'])
 
     def test_removed_lock_omission_requires_review(self):
         self.lock['package'] = [p for p in self.lock['package'] if p['name'] != 'numpy']
-        self.assertFalse(CHECK.inspect_environment(self.lock, self.installed)['valid'])
+        self.assertFalse(repo_checks.inspect_environment(self.lock, self.installed)['valid'])
 
     def _run_cli(self, platform, python_version):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            lock = root / 'uv.lock'
-            lock.write_text(''.join(
+            lock_path = root / 'uv.lock'
+            lock_path.write_text(''.join(
                 f'[[package]]\nname = "{p["name"]}"\nversion = "{p["version"]}"\n'
                 for p in self.lock['package']))
             output = root / 'evidence' / 'inventory.json'
             distributions = [SimpleNamespace(metadata={'Name': n}, version=v)
                              for n, v in self.installed]
-            with patch.object(CHECK.metadata, 'distributions', return_value=distributions), \
-                 patch.object(CHECK.sys, 'platform', platform), \
-                 patch.object(CHECK.sys, 'version_info', python_version), \
-                 patch.object(CHECK.sys, 'prefix', str(root / 'environment')), \
+            with patch.object(repo_checks.metadata, 'distributions', return_value=distributions), \
+                 patch.object(repo_checks.sys, 'platform', platform), \
+                 patch.object(repo_checks.sys, 'version_info', python_version), \
+                 patch.object(repo_checks.sys, 'prefix', str(root / 'environment')), \
                  contextlib.redirect_stdout(io.StringIO()):
-                status = CHECK.lab_nano_environment(['--lock', str(lock), '--output', str(output)])
+                status = repo_checks.lab_nano_environment(['--lock', str(lock_path), '--output', str(output)])
             return status, json.loads(output.read_text())
 
     def test_cli_writes_success_evidence(self):
@@ -380,8 +372,8 @@ class LabEnvironmentTests(unittest.TestCase):
         text = (WORKFLOWS_ROOT / '.github/workflows/ci.yml').read_text()
         lane = text.split('  lab-integration:', 1)[1].split('  failure-identity:', 1)[0]
         omitted = re.findall(r'--no-install-package ([\w-]+)', lane)
-        self.assertEqual(set(omitted), CHECK.OMITTED)
-        self.assertEqual(len(omitted), len(CHECK.OMITTED))
+        self.assertEqual(set(omitted), repo_checks.OMITTED)
+        self.assertEqual(len(omitted), len(repo_checks.OMITTED))
         self.assertEqual(lane.count('uv sync --locked --python 3.15'), 1)
         self.assertEqual(lane.count('uv run --locked --no-sync --python 3.15 pytest'), 1)
         self.assertNotIn('uv run --locked --python', lane)
@@ -595,8 +587,8 @@ class ChildEntriesThroughAoiTest(unittest.TestCase):
 
 
 def test_lock_matches_shared_tool_bytes():
-    assert lock.shared_tools_lock_problems(WORKFLOWS_ROOT) == []
-    document = lock.load_lock(WORKFLOWS_ROOT)
+    assert repo_checks.shared_tools_lock_problems(WORKFLOWS_ROOT) == []
+    document = repo_checks.load_lock(WORKFLOWS_ROOT)
     assert document["schema"] == "vendor-lock/1"
     paths = [entry["path"] for entry in document["files"]]
     assert paths == sorted(paths)
@@ -613,48 +605,48 @@ def test_lock_matches_shared_tool_bytes():
 
 
 def test_hash_mismatch_is_reported():
-    document = lock.load_lock(WORKFLOWS_ROOT)
+    document = repo_checks.load_lock(WORKFLOWS_ROOT)
     document["files"][0]["sha256"] = "0" * 64
-    found = lock.shared_tools_lock_problems(WORKFLOWS_ROOT, document)
+    found = repo_checks.shared_tools_lock_problems(WORKFLOWS_ROOT, document)
     assert any("sha256 が違う" in item for item in found)
 
 
 def test_warn_exits_zero_when_the_lock_disagrees(capsys):
     document = json.loads((WORKFLOWS_ROOT / "shared-tools.lock.json").read_text(encoding="utf-8"))
     document["files"][0]["sha256"] = "0" * 64
-    original = lock.load_lock
+    original = repo_checks.load_lock
 
     def fake(root):
         return document
 
-    lock.load_lock = fake
+    repo_checks.load_lock = fake
     try:
-        assert lock.shared_tools_lock(["--warn", "--root", str(WORKFLOWS_ROOT)]) == 0
+        assert repo_checks.shared_tools_lock(["--warn", "--root", str(WORKFLOWS_ROOT)]) == 0
     finally:
-        lock.load_lock = original
+        repo_checks.load_lock = original
     assert "sha256 が違う" in capsys.readouterr().err
 
 
 def test_strict_exits_one_when_the_lock_disagrees(capsys):
     document = json.loads((WORKFLOWS_ROOT / "shared-tools.lock.json").read_text(encoding="utf-8"))
     document["schema"] = "other"
-    original = lock.shared_tools_lock_problems
+    original = repo_checks.shared_tools_lock_problems
 
     def fake(root, parsed=None):
         return ["broken"]
 
-    lock.shared_tools_lock_problems = fake
+    repo_checks.shared_tools_lock_problems = fake
     try:
-        assert lock.shared_tools_lock(["--root", str(WORKFLOWS_ROOT)]) == 1
+        assert repo_checks.shared_tools_lock(["--root", str(WORKFLOWS_ROOT)]) == 1
     finally:
-        lock.shared_tools_lock_problems = original
+        repo_checks.shared_tools_lock_problems = original
     assert "broken" in capsys.readouterr().err
     assert document["schema"] == "other"
 
 
 def test_py_launch_is_shared_from_the_vendored_parent_copy():
     """vendor/py_launch.cjs は vendor.lock.json で親から取り込んだバイトを子へ配る。"""
-    shared = {e["path"]: e for e in lock.load_lock(WORKFLOWS_ROOT)["files"]}
+    shared = {e["path"]: e for e in repo_checks.load_lock(WORKFLOWS_ROOT)["files"]}
     vendored = json.loads((WORKFLOWS_ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
     parent = [e for e in vendored if e["destination"] == "vendor/py_launch.cjs"]
     assert len(parent) == 1
@@ -665,24 +657,24 @@ def test_py_launch_is_shared_from_the_vendored_parent_copy():
 
 
 def test_vendor_path_mismatch_is_reported():
-    document = lock.load_lock(WORKFLOWS_ROOT)
+    document = repo_checks.load_lock(WORKFLOWS_ROOT)
     for entry in document["files"]:
         if entry["path"] == "vendor/py_launch.cjs":
             entry["sha256"] = "0" * 64
-    found = lock.shared_tools_lock_problems(WORKFLOWS_ROOT, document)
+    found = repo_checks.shared_tools_lock_problems(WORKFLOWS_ROOT, document)
     assert any(item.startswith("vendor/py_launch.cjs: sha256 が違う") for item in found)
 
 
 def test_consumers_outside_child_heads_or_unsorted_are_reported():
     import copy
-    data = lock.load_lock(lock.ROOT)
+    data = repo_checks.load_lock(repo_checks.ROOT)
     bad = copy.deepcopy(data)
     bad["files"][0]["consumers"] = ["myon-bioinformatics/NotAChild"]
-    assert any("consumers" in p for p in lock.shared_tools_lock_problems(lock.ROOT, bad))
+    assert any("consumers" in p for p in repo_checks.shared_tools_lock_problems(repo_checks.ROOT, bad))
     bad["files"][0]["consumers"] = ["myon-bioinformatics/SakAnalytics", "myon-bioinformatics/DRAgoWing"]
-    assert any("consumers" in p for p in lock.shared_tools_lock_problems(lock.ROOT, bad))
+    assert any("consumers" in p for p in repo_checks.shared_tools_lock_problems(repo_checks.ROOT, bad))
     bad["files"][0]["consumers"] = []
-    assert not any(p.startswith(bad["files"][0]["path"]) for p in lock.shared_tools_lock_problems(lock.ROOT, bad))
+    assert not any(p.startswith(bad["files"][0]["path"]) for p in repo_checks.shared_tools_lock_problems(repo_checks.ROOT, bad))
 
 
 # ==== pins（旧 test_aoi_parent_workflow_pins.py）
@@ -760,15 +752,15 @@ def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
 def test_declarative_primary_ci_keeps_resolver_and_selected_suite_contract(tmp_path):
     import ci_checks
 
-    with patch.object(ci_checks.repo_checks, "_shared_ls_remote", return_value=SHA) as resolve:
+    with patch.object(ci_checks.repo_checks.cli, "ls_remote", return_value=SHA) as resolve:
         with patch.object(ci_checks.repo_checks, "_repository_id", return_value=(638801160, ci_checks.PARENT)):
             assert ci_checks.resolve_parent(638801160) == SHA
             resolve.assert_called_once_with(ci_checks.PARENT, "refs/heads/main", timeout=60)
     for bad in (None, "invalid", "a" * 39):
-        with patch.object(ci_checks.repo_checks, "_shared_ls_remote", return_value=bad):
+        with patch.object(ci_checks.repo_checks.cli, "ls_remote", return_value=bad):
             with unittest.TestCase().assertRaises(ValueError):
                 ci_checks.resolve_parent(638801160)
-    with patch.object(ci_checks.repo_checks, "_shared_ls_remote", return_value=SHA):
+    with patch.object(ci_checks.repo_checks.cli, "ls_remote", return_value=SHA):
         with patch.object(ci_checks.repo_checks, "_repository_id", return_value=(1, ci_checks.PARENT)):
             with unittest.TestCase().assertRaises(ValueError):
                 ci_checks.resolve_parent(638801160)
@@ -810,13 +802,13 @@ def test_child_heads_report_keeps_original_command_status_and_json(tmp_path):
 def test_ci_node_floor_delegates_to_the_locked_resolver():
     import ci_checks
 
-    with patch.object(ci_checks.repo_checks, "_shared_resolve_node", return_value="node") as resolve:
+    with patch.object(ci_checks.repo_checks.cli, "resolve_node", return_value="node") as resolve:
         assert ci_checks.main(["node-floor"]) == 0
         resolve.assert_called_once_with("node")
     for version in (b"v25.9.0", b"invalid"):
         outcome = SimpleNamespace(returncode=0, stdout=version, stderr=b"")
         with patch.object(ci_checks.subprocess, "run", return_value=outcome):
-            with unittest.TestCase().assertRaises(ci_checks.repo_checks._shared_cli_args["NodeNotFoundError"]):
+            with unittest.TestCase().assertRaises(ci_checks.repo_checks.cli.NodeNotFoundError):
                 ci_checks.main(["node-floor"])
 
 

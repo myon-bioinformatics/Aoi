@@ -21,7 +21,6 @@ on:
       - '.github/workflows/canonical-package-integration.yml'
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read

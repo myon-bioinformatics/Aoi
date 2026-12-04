@@ -311,8 +311,7 @@ def main(argv=None):
     elif args.command == "audit-imports":
         audit_imports()
     elif args.command == "inbox-target":
-        cycle, ref = inbox_target(os.environ.get("INPUT_CYCLE") or os.environ.get("DEFAULT_CYCLE", ""),
-                                  os.environ.get("INPUT_REF") or os.environ.get("DEFAULT_REF", ""))
+        cycle, ref = inbox_target(os.environ.get("DEFAULT_CYCLE", ""), os.environ.get("DEFAULT_REF", ""))
         append(os.environ["GITHUB_OUTPUT"], f"cycle={cycle}\nref={ref}\n")
     elif args.command == "inbox-stage":
         sha = inbox_stage(os.environ["CYCLE"])

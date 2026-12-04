@@ -5,16 +5,6 @@ on:
     types: [created]
   schedule:
     - cron: '7,22,37,52 * * * *'
-  workflow_dispatch:
-    inputs:
-      cycle:
-        description: Research cycle name
-        required: false
-        default: ''
-      results_ref:
-        description: Ref containing research results
-        required: false
-        default: ''
 
 permissions:
   contents: write
@@ -47,8 +37,6 @@ jobs:
       - name: Resolve research target
         id: target
         env:
-          INPUT_CYCLE: ${{ inputs.cycle }}
-          INPUT_REF: ${{ inputs.results_ref }}
           DEFAULT_CYCLE: ${{ vars.AOI_RESEARCH_CYCLE }}
           DEFAULT_REF: ${{ vars.AOI_RESULTS_REF }}
         run: python3 -S scripts/ci_checks.py inbox-target

@@ -66,7 +66,6 @@ on:
       - queryu/tests/test_queryu_numpy_min.py
       - dragowing/draglib/overlap.py
       - pythdragoras/pythlib/rule_search.py
-  workflow_dispatch:
   schedule:
     - cron: "17 19 * * *" # 毎日 04:17 JST
 
@@ -111,7 +110,7 @@ jobs:
   # パッケージの無い環境で研究コードを動かす。coverage は fetch_module の pure wheel。
   # 既存のワークフローには触れない。1ジョブ。
   without-packages:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push'
     name: Real code without selectolax, httpx, and pip coverage
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -240,7 +239,7 @@ jobs:
   # shrink/numpy_min.py（pure-Python）を生成する。本物の numpy と比べたあと、numpy を入れない環境で
   # 同じ実コードを numpy_min で動かし、結果が一致することを1回の実行で確かめる。既存のワークフローには触れない。
   overlap-reference:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push'
     name: Equivalence with real numpy
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -273,7 +272,7 @@ jobs:
           if-no-files-found: error
 
   overlap-without-numpy:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push'
     name: Real code on numpy_min (numpy not installed)
     needs: overlap-reference
     runs-on: ubuntu-latest
@@ -312,7 +311,7 @@ jobs:
   # c001 は通常の pytest には入れない。同梱 mini の実際の backend は比較証跡に記録する。
   # NumPy 未導入と native LAPACK 不在は別条件。stdlib/LAPACK の契約検査は numpy-min-backends.yml。
   linalg-reference:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push'
     name: Equivalence with real numpy
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -346,7 +345,7 @@ jobs:
           if-no-files-found: error
 
   linalg-without-numpy:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push'
     name: Real c001 paths on shipped suggest mini and experimental linalg mini
     needs: linalg-reference
     runs-on: ubuntu-latest
@@ -392,7 +391,7 @@ jobs:
   # polars_min と numpy_min で同じ実コードを動かし、バイト単位で比べる。
   # 既存のワークフローと本番の依存には触れない。
   without-polars-or-numpy:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push'
     name: load_overlap on Python ${{ matrix.python }} (real, then neither installed)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -444,7 +443,7 @@ jobs:
   # with those packages uninstalled and the stdlib stand-ins injected. The outputs
   # are compared in this run. Existing workflows are not edited.
   surface:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push'
     name: Used surface, then the real paths without the packages
     runs-on: ubuntu-latest
     timeout-minutes: 20

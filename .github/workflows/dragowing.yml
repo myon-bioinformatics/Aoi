@@ -4,14 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
-    inputs:
-      markdown-ref:
-        description: 'markdown upstream ref (main for latest; past-pattern snapshot SHA for replay)'
-        # past-pattern snapshot of markdown, fetched by SHA for verification test data
-        default: aa5bccfcaf11f17473c7f1ff502509dfa1547660
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -35,7 +27,7 @@ jobs:
         with:
           repository: myon-bioinformatics/markdown
           # past-pattern snapshot of markdown, fetched by SHA for verification test data
-          ref: ${{ inputs.markdown-ref || 'aa5bccfcaf11f17473c7f1ff502509dfa1547660' }}
+          ref: aa5bccfcaf11f17473c7f1ff502509dfa1547660
           path: .deps/markdown
           persist-credentials: false
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1

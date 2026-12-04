@@ -18,12 +18,6 @@ on:
       - 'pyproject.toml'
       - 'uv.lock'
       - '.github/workflows/littlebit-holdout-drift.yml'
-  workflow_dispatch:
-    inputs:
-      strict_regeneration:
-        description: 'Also require bitwise reconstruction (known BLAS-dependent mismatch; never rebaseline)'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -40,7 +34,6 @@ jobs:
     env:
       # Hash verification always runs. Strict reconstruction is NOT claimed to
       # pass: the original evidence did not record its BLAS/CPU configuration.
-      AOI_REGENERATE_LITTLEBIT_HOLDOUT: ${{ github.event_name == 'workflow_dispatch' && inputs.strict_regeneration && '1' || '0' }}
       AOI_HOLDOUT_DRIFT_OUTPUT: build/littlebit-holdout-drift/regenerated
       PYTHONHASHSEED: '0'
       OPENBLAS_CORETYPE: Haswell

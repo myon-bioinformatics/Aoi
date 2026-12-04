@@ -882,7 +882,7 @@
         "mark.skipif": 9,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 584,
+        "raises": 583,
         "skip": 13,
         "warns": 3,
         "xfail": 1
@@ -1015,7 +1015,7 @@
             "importorskip": 1,
             "mark.parametrize": 103,
             "mark.skipif": 3,
-            "raises": 168,
+            "raises": 167,
             "skip": 5
           },
           "dynamic_import_sites": 0,

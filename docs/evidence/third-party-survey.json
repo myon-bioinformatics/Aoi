@@ -30,6 +30,28 @@
     }
   ],
   "packages": {
+    "ascii_artist": {
+      "attribute_uses": 1,
+      "attributes": {
+        "grid_svg": 1
+      },
+      "by_tree": {
+        "pythdragoras": {
+          "attribute_uses": 1,
+          "attributes": {
+            "grid_svg": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 1,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 1
+    },
     "coverage": {
       "attribute_uses": 1,
       "attributes": {
@@ -824,7 +846,7 @@
       "import_sites": 1
     },
     "pytest": {
-      "attribute_uses": 1459,
+      "attribute_uses": 1465,
       "attributes": {
         "ExitCode.OK": 3,
         "ExitCode.TESTS_FAILED": 3,
@@ -840,7 +862,7 @@
         "mark.skipif": 9,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 564,
+        "raises": 570,
         "skip": 13,
         "warns": 3,
         "xfail": 1
@@ -911,7 +933,7 @@
           "import_sites": 10
         },
         "pythdragoras": {
-          "attribute_uses": 203,
+          "attribute_uses": 209,
           "attributes": {
             "UsageError": 2,
             "approx": 50,
@@ -920,7 +942,7 @@
             "importorskip": 1,
             "mark.parametrize": 46,
             "mark.skipif": 2,
-            "raises": 89,
+            "raises": 95,
             "skip": 2,
             "warns": 2
           },
@@ -2018,6 +2040,16 @@
     },
     {
       "attributes": {
+        "grid_svg": 1
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/scripts/ci_checks.py",
+      "import_sites": 1,
+      "package": "ascii_artist",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
         "DataFrame": 5,
         "Int64": 1,
         "col": 2
@@ -2087,7 +2119,8 @@
     {
       "attributes": {
         "mark.parametrize": 2,
-        "mark.skipif": 1
+        "mark.skipif": 1,
+        "raises": 1
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_fleet.py",
@@ -2240,7 +2273,7 @@
       "attributes": {
         "fixture": 1,
         "mark.parametrize": 2,
-        "raises": 1
+        "raises": 3
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_littlebit_survey.py",
@@ -2335,7 +2368,7 @@
       "attributes": {
         "approx": 25,
         "mark.parametrize": 2,
-        "raises": 2
+        "raises": 5
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_pythdragoras.py",

@@ -210,3 +210,28 @@ def test_trajectory_sensitivity_lines_up_each_start_and_group():
     assert got[(20, "season", "注目チームの B クラス")]["settle_median"] == 0.5
     assert got[(10, "decided", "注目チームの B クラス")]["settle_median"] == 0.7
     assert trajectory_sensitivity(st.drop(SENS_COLS[-1]), units, "d") == []
+
+
+def test_wilson_interval_retains_raw_and_threshold_precision():
+    from pythdragoras import wilson_interval
+
+    for n in (1, 10, 1000):
+        for k in (0, n // 2, n):
+            z = 1.959963984540054
+            p, z2 = k / n, z * z
+            center = (p + z2 / (2 * n)) / (1 + z2 / n)
+            half = z * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / (1 + z2 / n)
+            raw = max(0.0, center - half), min(1.0, center + half)
+            assert wilson_interval(k, n) == raw
+            assert wilson_interval(k, n, digits=12) == (
+                0.0 if k == 0 else round(raw[0], 12),
+                1.0 if k == n else round(raw[1], 12),
+            )
+    assert wilson_interval(0, 0) == (0.0, 1.0)
+    for k, n in ((-1, 5), (6, 5), (True, 5), (0, -1)):
+        with pytest.raises(ValueError):
+            wilson_interval(k, n)
+    with pytest.raises(ValueError):
+        wilson_interval(1, 5, z=float("nan"))
+    with pytest.raises(ValueError):
+        wilson_interval(1, 5, digits=-1)

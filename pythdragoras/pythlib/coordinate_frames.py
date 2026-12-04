@@ -72,14 +72,36 @@ def restore_coordinate_frame(origin, basis, coefficients, *, step):
     return points
 
 
-def approximate_coordinates(points, *, step, basis="identity", rank=None, origin=None):
+def _max_error(value):
+    if value is None:
+        return None
+    value = _coordinate_scalar(value)
+    if value < 0:
+        raise ValueError("max_error must be nonnegative")
+    return value
+
+
+def _reconstruction_error(points, restored, max_error):
+    distances = [_coordinate_scalar(math.dist(a, b))
+                 for a, b in zip(points, restored, strict=True)]
+    maximum = max(distances)
+    rms = maximum * math.sqrt(math.fsum((v / maximum)**2 for v in distances) / len(distances)) if maximum else 0.
+    if max_error is not None and maximum > max_error:
+        raise ValueError("coordinate preview exceeds requested max error")
+    return {"max_distance": maximum, "rms_distance": rms, "point_distances": distances}
+
+
+def approximate_coordinates(points, *, step, basis="identity", rank=None, origin=None,
+                            max_error=None):
     """Return a quantized 2D/3D frame and measured reconstruction error.
 
     Default: identity matrix and zero origin. Optionally choose centered SVD
     axes (using the existing solver) and an explicit reduced rank. All grid
     indices round to nearest, ties to even. This is deliberately lossy:
-    the caller must retain authoritative coordinates separately.
+    the caller must retain authoritative coordinates separately. An optional
+    max_error bounds the measured world-space reconstruction distance.
     """
+    max_error = _max_error(max_error)
     points = _coordinate_rows(points)
     dims = len(points[0])
     if dims not in (2, 3) or basis not in ("identity", "svd"):
@@ -121,14 +143,10 @@ def approximate_coordinates(points, *, step, basis="identity", rank=None, origin
             ticks.append(round(coordinate))
         coefficients.append(ticks)
     restored = restore_coordinate_frame(origin, vectors, coefficients, step=step)
-    errors = [_coordinate_scalar(math.dist(a, b)) for a, b in zip(points, restored)]
-    maximum = max(errors)
-    rms = maximum * math.sqrt(math.fsum((v / maximum)**2 for v in errors) / len(errors)) if maximum else 0.
     return {"schema": "coordinate-approximation/1", "basis_kind": basis,
             "origin": origin, "basis": vectors, "rank": rank, "step": step,
             "coefficients": coefficients,
-            "error": {"max_distance": maximum, "rms_distance": rms,
-                      "point_distances": errors}}
+            "error": _reconstruction_error(points, restored, max_error)}
 
 
 def _point3(point):
@@ -205,10 +223,7 @@ def littlebit_coordinate_preview(points, *, rank, stages=2, als_iters=6,
             or type(stages) is not int or not 1 <= stages <= 8
             or type(als_iters) is not int or not 0 <= als_iters <= 20):
         raise ValueError("invalid LittleBit preview parameters")
-    if max_error is not None:
-        max_error = _coordinate_scalar(max_error)
-        if max_error < 0:
-            raise ValueError("max_error must be nonnegative")
+    max_error = _max_error(max_error)
     origin = [math.fsum(row[j]/len(points) for row in points) for j in range(dims)]
     centered = [_difference(row,origin) for row in points]
     scale = max(abs(v) for row in centered for v in row) or 1.
@@ -217,15 +232,10 @@ def littlebit_coordinate_preview(points, *, rank, stages=2, als_iters=6,
     restored = reconstruct(parts,len(points),dims)
     positions = [[_coordinate_scalar(o+scale*v) for o,v in zip(origin,row)]
                  for row in restored]
-    distances = [_coordinate_scalar(math.dist(a,b)) for a,b in zip(points,positions)]
-    maximum = max(distances)
-    rms = maximum*math.sqrt(math.fsum((v/maximum)**2 for v in distances)/len(distances)) if maximum else 0.
-    if max_error is not None and maximum > max_error:
-        raise ValueError("LittleBit preview exceeds requested max error")
     return {"schema":"littlebit-coordinate-preview/1","origin":origin,"scale":scale,
             "rank":rank,"stages":stages,"als_iters":als_iters,"parts":parts,
             "positions":positions,"max_allowed_error":max_error,
-            "error":{"max_distance":maximum,"rms_distance":rms,"point_distances":distances}}
+            "error":_reconstruction_error(points, positions, max_error)}
 
 def transfer_local_points(points, *, source_anchors, target_anchors):
     """Rigidly transfer 3D points between two right-handed three-point frames.

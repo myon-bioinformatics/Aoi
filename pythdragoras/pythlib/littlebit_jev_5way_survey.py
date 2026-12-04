@@ -6,8 +6,16 @@ Integer kernel ends before evaluation(); only reporting/fixtures use floats/*.
 """
 from __future__ import annotations
 
-import argparse, hashlib, json, math, platform, random, time
+import argparse, hashlib, json, math, platform, random, sys, time
 from fractions import Fraction; from pathlib import Path
+
+# The specialized script also runs directly under -I -S via py_launch.
+if __package__ in (None, ""):
+    _root = str(Path(__file__).resolve().parents[1])
+    if _root not in sys.path:
+        sys.path.insert(0, _root)
+
+import pythdragoras as pd
 
 DIRS = ((-1, 0), (1, 0), (0, -1), (0, 1))
 SCENARIOS = ('Dense_Object', 'Thin_Skeleton', 'Hollow_Ring', 'Double_Ring',
@@ -377,28 +385,9 @@ def analyze_venn_and_implication_bitboard(a, b, c, universe):
                 B_without_A=ba, causal_claim=False)
 
 
-def fwht8_add_only(values):
-    if len(values) != 8 or any(type(v) is not int for v in values):
-        raise ValueError('eight integers required')
-    out = list(values)
-    step = 1
-    while step < 8:
-        for start in range(0, 8, step << 1):
-            for i in range(start, start + step):
-                a, b = out[i], out[i + step]
-                out[i], out[i + step] = a + b, a - b
-        step <<= 1
-    return [v >> 1 for v in out]
-
-
-def ternary_diff(ap, an, bp, bn):
-    return ((((ap & bn) | (an & bp)).bit_count() << 1)
-            + ((ap | an) ^ (bp | bn)).bit_count())
-
-
 class CalibratedTernaryPatch:
     def __init__(self, row, col):
-        ru, rv = fwht8_add_only(row), fwht8_add_only(col)
+        ru, rv = pd.walsh_hadamard8(row, half=True), pd.walsh_hadamard8(col, half=True)
         self.dc_level = (ru[0] + rv[0]) >> 1
         self.ac = (ru[1:], rv[1:])
         self.ac_l1 = sum(abs(v) for values in self.ac for v in values)
@@ -425,8 +414,8 @@ def spin_distance(a, b, invert=False, collapse=False):
         ap, an, avp, avn = an, ap, avn, avp
     if collapse:
         ap = an = avp = avn = 0
-    return (ternary_diff(ap, an, b.u_pos, b.u_neg)
-            + ternary_diff(avp, avn, b.v_pos, b.v_neg))
+    return (pd.ternary_mask_l1(ap, an, b.u_pos, b.u_neg)
+            + pd.ternary_mask_l1(avp, avn, b.v_pos, b.v_neg))
 
 
 def reconstruct_fixed_point(history, w, h, anisotropy_x_shift=0):
@@ -531,7 +520,7 @@ class FiveWaySurveyEngine:
             patch = self.patches[idx]
             x, y = idx % self.w, idx // self.w
             resonance = topo = 0
-            rot = ternary_diff(patch.u_pos, patch.u_neg,
+            rot = pd.ternary_mask_l1(patch.u_pos, patch.u_neg,
                                ((patch.u_pos << 1) | (patch.u_pos >> 7)) & 255,
                                ((patch.u_neg << 1) | (patch.u_neg >> 7)) & 255)
             for si in range(4):

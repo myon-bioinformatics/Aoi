@@ -18,6 +18,14 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+# The specialized script also runs directly under -I -S via py_launch.
+if __package__ in (None, ""):
+    _root = str(Path(__file__).resolve().parents[1])
+    if _root not in sys.path:
+        sys.path.insert(0, _root)
+
+import pythdragoras as pd
+
 
 STRIDES = (1, 2, 4)
 DIRS = ((-1, 0), (1, 0), (0, -1), (0, 1))
@@ -27,33 +35,6 @@ SCENARIOS = ("Dense_Object", "Thin_Skeleton", "Hollow_Ring", "Smooth_Gradient",
 BIT_L, BIT_R, BIT_U, BIT_D = 1, 2, 4, 8
 MASK_X_AXIS = BIT_L | BIT_R  # 0b0011 (horizontal / x-axis mask)
 MASK_Y_AXIS = BIT_U | BIT_D  # 0b1100 (vertical / y-axis mask)
-
-
-def fwht8_add_only(values):
-    """H8(x) // 2; integer rounding means this is NOT an orthonormal rotation."""
-    if len(values) != 8:
-        raise ValueError("FWHT requires exactly eight integers")
-    out = list(values)
-    step = 1
-    while step < 8:
-        for start in range(0, 8, step << 1):
-            for i in range(start, start + step):
-                a, b = out[i], out[i + step]
-                out[i], out[i + step] = a + b, a - b
-        step <<= 1
-    return [v >> 1 for v in out]
-
-
-def rotate_8bit(bits, shift):
-    s = shift & 7
-    return ((bits << s) | (bits >> (8 - s))) & 255
-
-
-def fairyfuse_ternary_diff(ap, an, bp, bn):
-    """Exact L1 distance of ternary vectors represented by disjoint masks."""
-    conflict = ((ap & bn) | (an & bp)).bit_count()
-    vacancy = ((ap | an) ^ (bp | bn)).bit_count()
-    return (conflict << 1) + vacancy
 
 
 @dataclass(frozen=True)
@@ -75,7 +56,7 @@ class LittleBitTernaryPatch:
     __slots__ = ("l1_energy", "u_pos", "u_neg", "v_pos", "v_neg", "active_spins")
 
     def __init__(self, row_8, col_8, deadzone_shift=2):
-        ru, rv = fwht8_add_only(row_8), fwht8_add_only(col_8)
+        ru, rv = pd.walsh_hadamard8(row_8, half=True), pd.walsh_hadamard8(col_8, half=True)
         lu, lv = sum(abs(v) for v in ru[1:]), sum(abs(v) for v in rv[1:])
         self.l1_energy = lu + lv
         tu, tv = (lu >> deadzone_shift) + 3, (lv >> deadzone_shift) + 3
@@ -94,8 +75,8 @@ class LittleBitTernaryPatch:
 
 
 def interaction(a, b):
-    return (fairyfuse_ternary_diff(a.u_pos, a.u_neg, b.u_pos, b.u_neg)
-            + fairyfuse_ternary_diff(a.v_pos, a.v_neg, b.v_pos, b.v_neg))
+    return (pd.ternary_mask_l1(a.u_pos, a.u_neg, b.u_pos, b.u_neg)
+            + pd.ternary_mask_l1(a.v_pos, a.v_neg, b.v_pos, b.v_neg))
 
 
 def row_offsets(width, height):
@@ -259,10 +240,10 @@ class ThreeWaySurveyEngine:
         history = {}
         for idx, p in candidates.items():
             x, y = idx % self.w, idx // self.w
-            rotation = (fairyfuse_ternary_diff(p.u_pos, p.u_neg,
-                                             rotate_8bit(p.u_pos, 1), rotate_8bit(p.u_neg, 1))
-                        + fairyfuse_ternary_diff(p.v_pos, p.v_neg,
-                                               rotate_8bit(p.v_pos, 3), rotate_8bit(p.v_neg, 3)))
+            rotation = (pd.ternary_mask_l1(p.u_pos, p.u_neg,
+                                             pd.rotate_8bit(p.u_pos, 1), pd.rotate_8bit(p.u_neg, 1))
+                        + pd.ternary_mask_l1(p.v_pos, p.v_neg,
+                                               pd.rotate_8bit(p.v_pos, 3), pd.rotate_8bit(p.v_neg, 3)))
             resonance = topology = links = 0
             for si, stride in enumerate(STRIDES):
                 if stride not in strides:
@@ -275,8 +256,8 @@ class ThreeWaySurveyEngine:
                     if nb is None:
                         continue
                     original = interaction(p, nb)
-                    inverted = (fairyfuse_ternary_diff(p.u_neg, p.u_pos, nb.u_pos, nb.u_neg)
-                                + fairyfuse_ternary_diff(p.v_neg, p.v_pos, nb.v_pos, nb.v_neg))
+                    inverted = (pd.ternary_mask_l1(p.u_neg, p.u_pos, nb.u_pos, nb.u_neg)
+                                + pd.ternary_mask_l1(p.v_neg, p.v_pos, nb.v_pos, nb.v_neg))
                     collapse = nb.active_spins
                     # Supplied version used collapse/2 without subtracting original.
                     delta = abs(inverted - original)

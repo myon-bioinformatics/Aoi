@@ -23,6 +23,12 @@ from pathlib import Path
 
 import polars as pl
 
+# The canonical stdlib calculator is also available to the direct CLI.
+if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import pythdragoras
+
 STRENGTH = {  # 言葉と基準の対応は固定。データに合わせて調整しない
     "always": ("universal", None),
     "almost_always": ("statistical", 0.90),
@@ -33,7 +39,6 @@ STRENGTH_JA = {"always": "必ず", "almost_always": "ほとんど", "usually": "
 OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge, "==": operator.eq, "!=": operator.ne}
 VERDICT_JA = {"Supported": "支持", "Rejected": "棄却", "Refined": "修正", "Inconclusive": "判断保留"}
 FORM_JA = {"original": "元の命題", "contrapositive": "対偶", "converse": "逆", "inverse": "裏", "held_out": "きっかけ以外"}
-Z95 = 1.959963984540054
 UNIT_COLS = ("season", "team", "team_name")
 
 
@@ -341,19 +346,6 @@ def scope_unknown(st: pl.DataFrame, scope: dict | None) -> int:
 
 # ---------- 統計 ----------
 
-def wilson(k: int, n: int, z: float = Z95) -> tuple[float, float]:
-    if n == 0:
-        return (0.0, 1.0)
-    p = k / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    # 判定は区間の端と基準の比較なので、浮動小数点の誤差を端に残さない
-    lo = 0.0 if k == 0 else round(max(0.0, c - h), 12)
-    hi = 1.0 if k == n else round(min(1.0, c + h), 12)
-    return (lo, hi)
-
-
 def fisher_greater(a: int, b: int, c: int, d: int) -> float:
     """2×2表 [[a, b], [c, d]]（行: X/非X、列: Y/非Y）で、X が Y を起こりやすくするかの片側 p 値。"""
     r1, c1, n = a + b, a + c, a + b + c + d
@@ -517,7 +509,7 @@ def _evaluate(p: dict, st: pl.DataFrame, excluded: pl.DataFrame | None, focus: s
         xs, ys = flags["x"], flags["y"]
         n, k = int(xs.sum()), int((xs & ys).sum())
         c_, d_ = int((~xs & ys).sum()), int((~xs & ~ys).sum())
-        ci = wilson(k, n)
+        ci = pythdragoras.wilson_interval(k, n, digits=12)
         p_val = fisher_greater(k, n - k, c_, d_)
         base = float(ys.mean()) if len(ys) else 0.0
         forms.append({
@@ -540,7 +532,7 @@ def _evaluate(p: dict, st: pl.DataFrame, excluded: pl.DataFrame | None, focus: s
         flags = rest.select(x=a, y=b).drop_nulls()
         n, k = int(flags["x"].sum()), int((flags["x"] & flags["y"]).sum())
         c_, d_ = int((~flags["x"] & flags["y"]).sum()), int((~flags["x"] & ~flags["y"]).sum())
-        ci, p_val = wilson(k, n), fisher_greater(k, n - k, c_, d_)
+        ci, p_val = pythdragoras.wilson_interval(k, n, digits=12), fisher_greater(k, n - k, c_, d_)
         held_out = {"excluded_units": list(p["motivated_by"]), "n": n, "hold": k, "rate": k / n if n else None,
                     "ci": ci, "fisher_p": p_val, "verdict": verdict(kind, threshold, n, k, ci, p_val, min_n, alpha),
                     **sigma_stats(k, n, threshold),

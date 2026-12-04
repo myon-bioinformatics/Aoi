@@ -5,7 +5,7 @@ Pixel buffers are borrowed; patch descriptors and CSV fields allocate. CSV uses
 seekable two-pass calibration. Ladders are model counterfactuals, not causality.
 """
 from __future__ import annotations
-import argparse, csv, html, json, re
+import argparse, csv, json, re
 from collections import deque; from pathlib import Path
 
 if __package__ in (None, ""):
@@ -15,6 +15,7 @@ if __package__ in (None, ""):
         sys.path.insert(0, _top)
 
 from pythlib.littlebit_jev_5way_survey import CalibratedTernaryPatch, FiveWaySurveyEngine
+from pythlib.diagram_records import ladder_diagram_data
 
 
 def image_patches(buffer, width, height, channels=1):
@@ -162,24 +163,6 @@ def shortest_ladder(board, target, choose, bits, max_distance=3, max_states=1000
     return dict(status='not_found_within_bound', path=None)
 
 
-def render_ladder(path, choose, names):
-    """Render verified consecutive one-bit states with escaped user labels."""
-    lines, ascii_lines = ['```mermaid', 'flowchart TD'], ['```text']
-    for i, board in enumerate(path):
-        label = html.escape(str(choose(board)), quote=True).replace('\n', ' ').replace('\r', ' ').replace('`', '&#96;')
-        lines.append(f'    N{i}["{label}: {board:#x}"]')
-        if i:
-            delta = board ^ path[i-1]
-            if delta.bit_count() != 1:
-                raise ValueError('ladder edges must flip exactly one bit')
-            bit = delta.bit_length()-1
-            action = ('+' if board & delta else '-') + str(names.get(bit, f'bit_{bit}'))
-            safe = html.escape(action, quote=True).replace('\n', ' ').replace('\r', ' ').replace('`', '&#96;')
-            lines.append(f'    N{i-1} -->|"{safe}"| N{i}')
-            ascii_lines.append(f'{path[i-1]:#x} -- {action.replace(chr(10), " ").replace(chr(13), " ").replace("`", "")} --> {board:#x}')
-    return '\n'.join(lines + ['```', ''] + ascii_lines + ['```', ''])
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -228,9 +211,9 @@ def main(argv=None):
                             parser.error('ladder requires complete observations')
                         result = shortest_ladder(row['spin_board'], ladder_spec['target'], choose,
                                                  len(args.columns) << 1, valid=valid)
-                        print(json.dumps(result))
                         if result['path'] is not None:
-                            print(render_ladder(result['path'], choose, names))
+                            result['diagram'] = ladder_diagram_data(result['path'], choose, names)
+                        print(json.dumps(result, ensure_ascii=False))
         else:
             buffer = args.image.read_bytes()
             if buffer.startswith(b'P5'):

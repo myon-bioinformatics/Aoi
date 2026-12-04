@@ -210,8 +210,15 @@ def check(root=ROOT):
             'annual_values_matched': 72, 'source_requests': 0}
 
 
-def saved_inputs_main():
-    print(json.dumps(check(), sort_keys=True))
+def saved_inputs_main(output=None, summary=None):
+    payload = json.dumps(check(), sort_keys=True) + "\n"
+    sys.stdout.write(payload)
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(payload, encoding="utf-8")
+    if summary is not None:
+        with summary.open("a", encoding="utf-8") as stream:
+            stream.write(payload)
 
 
 def saved_inputs(argv=None):
@@ -219,7 +226,11 @@ def saved_inputs(argv=None):
 
     No cache restoration, source HTML parsing, or research-model recomputation.
     """
-    saved_inputs_main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--summary", type=Path)
+    args = parser.parse_args(argv or [])
+    saved_inputs_main(args.output, args.summary)
 
 
 # ==== provenance（旧 audit_recovery_provenance.py）

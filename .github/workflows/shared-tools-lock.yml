@@ -74,7 +74,7 @@ jobs:
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python -S scripts/sync_child_heads.py --preview > "$RUNNER_TEMP/follow-main-preview.json"
+        run: python -S scripts/sync_child_heads.py --preview --output "$RUNNER_TEMP/follow-main-preview.json"
       - name: Preserve actual subtree preview evidence
         if: ${{ !cancelled() && (steps.subtree-preview.outcome == 'failure' || steps.subtree-preview.outputs.attempted == 'true') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -92,16 +92,10 @@ jobs:
       contents: write
     with:
       node-version: "26"
-      before: python -S scripts/sync_child_heads.py > "$RUNNER_TEMP/follow-main-before.json"
-      after: |
-        python -S scripts/repo_checks.py shared_tools_lock --refresh-vendored
-        python -S scripts/stdlib_min.py survey --json docs/evidence/third-party-survey.json
+      before: python -S scripts/sync_child_heads.py --output "$RUNNER_TEMP/follow-main-before.json"
+      after: python -S scripts/ci_checks.py follow-main-after
       junit-report: true
-      check: |
-        python -S scripts/sync_child_heads.py --verify "$RUNNER_TEMP/follow-main-before.json"
-        python -S scripts/repo_checks.py shared_tools_lock
-        python -S scripts/repo_checks.py shared_tool_consumers
-        uv run --locked python -m pytest -c pyproject.toml -q --deselect tests/test_child_registry.py::test_mutations_all_killed --junitxml="$RUNNER_TEMP/follow-main-junit.xml"
+      check: python -S scripts/ci_checks.py follow-main-check
 
   failure-identity:
     needs: [follow-main]

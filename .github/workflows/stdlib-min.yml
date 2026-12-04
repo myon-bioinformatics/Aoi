@@ -17,6 +17,7 @@ on:
       - docs/evidence/third-party-survey.json
       - docs/evidence/trace-surfaces.json
       - .github/workflows/stdlib-min.yml
+      - scripts/ci_checks.py
       - mindeps/**
       - tests/test_third_party_min.py
       - research/gpt-r001-score-allocation/fetch.py
@@ -50,6 +51,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/stdlib-min.yml
+      - scripts/ci_checks.py
       - pyproject.toml
       - uv.lock
       - conftest.py
@@ -130,28 +132,31 @@ jobs:
         run: uv run --locked --python 3.15 pytest -q tests/test_third_party_min.py
       - name: AST survey, package-absent tracebacks, fetch_module rejections
         run: uv run --locked --python 3.15 python scripts/stdlib_min.py trace-third-party --resolve
-      - name: Reference results with the real packages
-        run: |
-          uv run --locked --python 3.15 python scripts/stdlib_min.py selectolax --impl real sel-real.json
-          uv run --locked --python 3.15 python scripts/stdlib_min.py httpx --impl real http-real.json
-          uv run --locked --python 3.15 python scripts/stdlib_min.py coverage --impl real cov-real.json
+      - name: Reference selectolax
+        run: uv run --locked --python 3.15 python scripts/stdlib_min.py selectolax --impl real sel-real.json
+      - name: Reference httpx
+        run: uv run --locked --python 3.15 python scripts/stdlib_min.py httpx --impl real http-real.json
+      - name: Reference coverage
+        run: uv run --locked --python 3.15 python scripts/stdlib_min.py coverage --impl real cov-real.json
+
       - name: Empty environment without those packages
         run: uv venv .venv-min --python 3.15
       - name: The packages are not installed there
-        run: |
-          if .venv-min/bin/python -c 'import selectolax'; then echo 'selectolax is installed in the empty environment' >&2; exit 1; fi
-          if .venv-min/bin/python -c 'import httpx'; then echo 'httpx is installed in the empty environment' >&2; exit 1; fi
-          if .venv-min/bin/python -c 'import coverage'; then echo 'coverage is installed in the empty environment' >&2; exit 1; fi
-      - name: Same research code on the replacements
-        run: |
-          .venv-min/bin/python scripts/stdlib_min.py selectolax --impl min sel-min.json
-          .venv-min/bin/python scripts/stdlib_min.py httpx --impl min http-min.json
-          .venv-min/bin/python scripts/stdlib_min.py coverage --impl cdn cov-min.json
-      - name: Byte-identical to the real packages
-        run: |
-          cmp sel-real.json sel-min.json
-          cmp http-real.json http-min.json
-          cmp cov-real.json cov-min.json
+        run: .venv-min/bin/python scripts/ci_checks.py require-absent selectolax httpx coverage
+
+      - name: Selectolax replacement
+        run: .venv-min/bin/python scripts/stdlib_min.py selectolax --impl min sel-min.json
+      - name: HTTPX replacement
+        run: .venv-min/bin/python scripts/stdlib_min.py httpx --impl min http-min.json
+      - name: Coverage replacement
+        run: .venv-min/bin/python scripts/stdlib_min.py coverage --impl cdn cov-min.json
+
+      - name: Compare selectolax bytes
+        run: cmp sel-real.json sel-min.json
+      - name: Compare HTTPX bytes
+        run: cmp http-real.json http-min.json
+      - name: Compare coverage bytes
+        run: cmp cov-real.json cov-min.json
 
   # ---- numpy_min backends（旧 .github/workflows/numpy-min-backends.yml）
   # shrink/numpy_min.py の2つの経路を、公式の最新イメージ python:3.15-slim（Debian 13、3.15.2）で確かめる。
@@ -159,6 +164,7 @@ jobs:
   #   ctypes の sgesdd/dgesdd・cblas_?gemm 経路を decomposition-v2 の演算契約で検査すること
   # - stdlib: 何も入れず、ライブラリが見つからないこと・標準ライブラリだけの経路を同じ演算契約で検査すること
   # 版を上げるとき: `apt-cache policy liblapack3 libblas3 libgfortran5` で新しい版を見て、下の apt-get install の pkg=version を書き換える。
+
   backend:
     name: numpy_min on ${{ matrix.lane }}
     runs-on: ubuntu-latest
@@ -183,48 +189,32 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
-      - name: Install liblapack3 / libblas3 (pinned, minimal)
+      - name: Refresh native package lists
         if: matrix.lane == 'lapack'
-        run: |
-          apt-get update -q
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-            liblapack3=3.12.1-6 libblas3=3.12.1-6 libgfortran5=14.2.0-19
-          dpkg-query -W liblapack3 libblas3 libgfortran5
+        run: apt-get update -q
+      - name: Install pinned native packages
+        if: matrix.lane == 'lapack'
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: apt-get install -y -q --no-install-recommends liblapack3=3.12.1-6 libblas3=3.12.1-6 libgfortran5=14.2.0-19
+      - name: Observe installed native versions
+        if: matrix.lane == 'lapack'
+        run: dpkg-query -W liblapack3 libblas3 libgfortran5
+
       - name: Libraries are absent
         if: matrix.lane == 'stdlib'
-        run: |
-          python3 - <<'PY'
-          import ctypes, ctypes.util
-          for name in ("lapack", "blas"):
-              assert ctypes.util.find_library(name) is None, name
-              try:
-                  ctypes.CDLL(f"lib{name}.so.3")
-              except OSError:
-                  continue
-              raise SystemExit(f"lib{name}.so.3 が読めてしまう")
-          PY
+        run: python3 -S scripts/ci_checks.py native-absent
       # NumPy is the numerical oracle. The rest of the project and its Git-backed Pages helper are not needed.
+
       - name: Install only the locked backend test group
-        run: |
-          uv sync --frozen --only-group min-backend --python "$(command -v python3)"
-          .venv/bin/python - <<'PY'
-          import importlib.util
-          for name in ("pysaiyanweboo", "polars", "httpx", "coverage", "selectolax", "editables"):
-              assert importlib.util.find_spec(name) is None, name
-          import numpy, pytest
-          PY
+        run: python3 -S scripts/ci_checks.py sync-backend
+      - name: Exclude unrelated packages
+        run: .venv/bin/python scripts/ci_checks.py require-absent pysaiyanweboo polars httpx coverage selectolax editables
+      - name: Verify numerical oracle and pytest
+        run: .venv/bin/python scripts/ci_checks.py require-importable numpy pytest
+
       - name: numpy_min backend decomposition-v2 checks
-        shell: bash
-        # BLAS / LAPACK の xerbla は引数の誤りで exit(0) するので、終了コードだけでは落ちたことが分からない。
-        # pytest の最後の集計行が出ていること、"illegal value" が出ていないことも確かめる
-        run: |
-          set -o pipefail
-          .venv/bin/python -m pytest -q -rsP -p no:cacheprovider \
-            tests/test_numpy_min.py \
-            queryu/tests/test_queryu_numpy_min.py 2>&1 | tee pytest.log
-          grep -Eq '^[0-9]+ passed' pytest.log || grep -Eq '^=+ [0-9]+ passed' pytest.log
-          if grep -Eq ' failed| error' pytest.log; then exit 1; fi
-          if grep -qi 'illegal value' pytest.log; then exit 1; fi
+        run: .venv/bin/python scripts/ci_checks.py backend-tests --log pytest.log
 
   macos-numpy-min-startup:
     if: github.event_name != 'schedule'
@@ -269,10 +259,11 @@ jobs:
       - run: uv sync --locked --python 3.15
       - name: numpy_min is current and matches numpy
         run: uv run --locked --python 3.15 pytest -q tests/test_numpy_min.py
-      - name: Survey and analyze
-        run: |
-          uv run --locked --python 3.15 python scripts/shrink_module.py survey numpy
-          uv run --locked --python 3.15 python scripts/shrink_module.py analyze numpy dragowing/draglib/overlap.py:load_overlap
+      - name: Survey NumPy usage
+        run: uv run --locked --python 3.15 python scripts/shrink_module.py survey numpy
+      - name: Analyze NumPy usage
+        run: uv run --locked --python 3.15 python scripts/shrink_module.py analyze numpy dragowing/draglib/overlap.py:load_overlap
+
       - name: load_overlap on c001 with real numpy
         run: uv run --locked --python 3.15 python scripts/stdlib_min.py overlap --numpy real reference.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -306,7 +297,7 @@ jobs:
       - name: Install locked runtime deps except numpy
         run: uv sync --locked --no-dev --no-install-package numpy --python "${{ matrix.python }}"
       - name: numpy is not installed
-        run: "! .venv/bin/python -c 'import numpy'"
+        run: .venv/bin/python scripts/ci_checks.py require-absent numpy
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: overlap-reference
@@ -379,7 +370,7 @@ jobs:
       - name: Install locked runtime deps except numpy
         run: uv sync --locked --no-dev --no-install-package numpy --python "${{ matrix.python }}"
       - name: numpy is not installed
-        run: if .venv/bin/python -c 'import numpy'; then echo 'numpy is installed' >&2; exit 1; fi
+        run: .venv/bin/python scripts/ci_checks.py require-absent numpy
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: linalg-reference
@@ -421,26 +412,28 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
-      - name: Equivalence against real polars, then record the real load_overlap JSON
-        run: |
-          uv sync --locked --python "${{ matrix.python }}"
-          uv run --locked --python "${{ matrix.python }}" pytest -q tests/test_shrink_polars.py
-          uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py generate dragowing/draglib/overlap.py:load_overlap pythdragoras/core/propositions.py:_cond --out shrink/polars_min.py --check
-          uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py survey
-          uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py analyze
-          uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py trace
-          uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py absent
-          uv run --locked --python "${{ matrix.python }}" python scripts/stdlib_min.py overlap-stdlib --deps real reference.json
+      - name: Sync locked reference environment
+        run: uv sync --locked --python "${{ matrix.python }}"
+      - name: Equivalence against real polars
+        run: uv run --locked --python "${{ matrix.python }}" pytest -q tests/test_shrink_polars.py
+      - name: Check generated polars_min
+        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py generate dragowing/draglib/overlap.py:load_overlap pythdragoras/core/propositions.py:_cond --out shrink/polars_min.py --check
+      - name: Polars survey
+        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py survey
+      - name: Polars analyze
+        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py analyze
+      - name: Polars trace
+        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py trace
+      - name: Polars absent
+        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py absent
+      - name: Record real load_overlap JSON
+        run: uv run --locked --python "${{ matrix.python }}" python scripts/stdlib_min.py overlap-stdlib --deps real reference.json
+
       - name: Reinstall locked runtime deps except polars, its runtime, and numpy
         run: uv sync --locked --no-dev --no-install-package numpy --no-install-package polars --no-install-package polars-runtime-32 --python "${{ matrix.python }}"
-      - name: polars and numpy are not installed
-        run: |
-          if .venv/bin/python -c 'import numpy'; then
-            exit 1
-          fi
-          if .venv/bin/python -c 'import polars'; then
-            exit 1
-          fi
+      - name: Polars and NumPy are not installed
+        run: .venv/bin/python scripts/ci_checks.py require-absent numpy polars
+
       - name: Same load_overlap on polars_min and numpy_min
         run: .venv/bin/python scripts/stdlib_min.py overlap-stdlib --deps min minimal.json
       - name: Byte-identical to the real polars and numpy result
@@ -485,21 +478,8 @@ jobs:
       - name: Remove the three packages (sync back to the default groups; uv sync is exact)
         run: uv sync --locked --python 3.15
       - name: The packages are not installed
-        shell: bash
-        run: |
-          set -euo pipefail
-          if .venv/bin/python -c 'import requests' >/dev/null 2>&1; then
-            echo 'requests is installed' >&2
-            exit 1
-          fi
-          if .venv/bin/python -c 'import tqdm' >/dev/null 2>&1; then
-            echo 'tqdm is installed' >&2
-            exit 1
-          fi
-          if .venv/bin/python -c 'import Bio' >/dev/null 2>&1; then
-            echo 'biopython (Bio) is installed' >&2
-            exit 1
-          fi
+        run: .venv/bin/python scripts/ci_checks.py require-absent requests tqdm Bio
+
       - name: Same paths on the stdlib stand-ins
         run: .venv/bin/python pkgmin/run_paths.py --inject min "${{ runner.temp }}/minimal.json"
       - name: Outputs match

@@ -51,14 +51,7 @@ jobs:
           INPUT_REF: ${{ inputs.results_ref }}
           DEFAULT_CYCLE: ${{ vars.AOI_RESEARCH_CYCLE }}
           DEFAULT_REF: ${{ vars.AOI_RESULTS_REF }}
-        run: |
-          cycle="${INPUT_CYCLE:-$DEFAULT_CYCLE}"
-          ref="${INPUT_REF:-$DEFAULT_REF}"
-          test -n "$cycle" && test -n "$ref"
-          [[ "$cycle" =~ ^[A-Za-z0-9._-]+$ ]]
-          [[ "$ref" =~ ^[A-Za-z0-9._/-]+$ ]] && [[ "$ref" != *".."* ]]
-          echo "cycle=$cycle" >> "$GITHUB_OUTPUT"
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+        run: python3 -S scripts/ci_checks.py inbox-target
 
       - name: Checkout results as data only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,13 +65,7 @@ jobs:
         id: results
         env:
           CYCLE: ${{ steps.target.outputs.cycle }}
-        run: |
-          src=".aoi-results-source/cycles/$CYCLE"
-          test -d "$src/outputs"
-          test -f "$src/outputs/propositions.jsonl" -o -f "$src/outputs/sets.jsonl"
-          mkdir -p ".aoi-results/$CYCLE"
-          cp -a "$src/." ".aoi-results/$CYCLE/"
-          echo "sha=$(git -C .aoi-results-source rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: python3 -S scripts/ci_checks.py inbox-stage
 
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:

@@ -226,7 +226,10 @@ def main(argv=None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--verify", type=Path)
     mode.add_argument("--preview", action="store_true")
+    parser.add_argument("--output", type=Path, help="preserve the same preparation or preview JSON")
     args = parser.parse_args(argv)
+    if args.verify and args.output:
+        parser.error("--output is for preparation or preview")
     root = args.root.resolve()
     report = {"schema": SCHEMA, "status": "failed", "children": []}
     try:
@@ -245,7 +248,10 @@ def main(argv=None) -> int:
         return 1
     finally:
         if not args.verify:
-            print(json.dumps(report, ensure_ascii=False, indent=2))
+            payload = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
+            sys.stdout.write(payload)
+            if args.output is not None:
+                args.output.write_text(payload, encoding="utf-8")
 
 
 if __name__ == "__main__":

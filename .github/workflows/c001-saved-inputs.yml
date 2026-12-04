@@ -39,12 +39,7 @@ jobs:
       - name: Verify frozen experiment provenance on Python 3.12
         run: uv run --no-project --python 3.12 python -S -m unittest discover -s tests -p test_research_inputs.py -k FrozenExperimentProvenanceTests -v
       - name: Verify preserved inputs and replay saved 2026 observations
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p build
-          python -S scripts/research_inputs.py saved_inputs | tee build/c001-saved-input-check.json
-          cat build/c001-saved-input-check.json >> "$GITHUB_STEP_SUMMARY"
+        run: python -S scripts/research_inputs.py saved_inputs --output build/c001-saved-input-check.json --summary "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: c001-saved-input-check-${{ github.run_id }}-${{ github.run_attempt }}

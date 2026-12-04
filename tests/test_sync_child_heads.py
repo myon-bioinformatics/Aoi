@@ -167,8 +167,10 @@ def test_schedule_uses_one_existing_follow_main_and_handoff():
     workflow = (ROOT / ".github/workflows/shared-tools-lock.yml").read_text()
     assert workflow.count("reusable-follow-main.yml@main") == 1
     assert "before: python -S scripts/sync_child_heads.py" in workflow
-    assert '--verify "$RUNNER_TEMP/follow-main-before.json"' in workflow
-    assert '--junitxml="$RUNNER_TEMP/follow-main-junit.xml"' in workflow
+    assert 'check: python -S scripts/ci_checks.py follow-main-check' in workflow
+    helper = (ROOT / "scripts/ci_checks.py").read_text()
+    assert '"--verify", str(temp / "follow-main-before.json")' in helper
+    assert '"--junitxml=" + str(temp / "follow-main-junit.xml")' in helper
     assert "needs: [follow-main]" in workflow
     assert "producer-failed:" in workflow
     assert "workflow_dispatch:" not in workflow

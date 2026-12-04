@@ -439,7 +439,7 @@ def test_holdout_job_provisions_node_before_parity_tests():
     job = workflow.split('\n  provenance:\n', 1)[1]
     setup = job.index('uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce')
     version = job.index("node-version: '26'", setup)
-    guard = job.index('run: node -e "if (+process.versions.node.split(\'.\')[0] < 26) process.exit(1)"', version)
+    guard = job.index('run: node --version', version)
     suite = job.index('uv run --locked --python 3.14.8 pytest')
     assert job.count("uses: actions/setup-node@") == 1
     assert setup < version < guard < suite
@@ -775,6 +775,36 @@ def test_declarative_primary_ci_keeps_resolver_and_selected_suite_contract(tmp_p
             assert ci_checks.run_pytest(tmp_path / "reports/junit.xml") == 7
             assert run.call_args.args[0][:3] == [sys.executable, "-m", "pytest"]
             assert run.call_args.args[0][-1] == "queryu/tests"
+
+
+def test_auxiliary_declarative_ci_preserves_absence_log_and_research_target_guards(tmp_path):
+    import ci_checks
+
+    with patch.object(ci_checks.importlib.util, "find_spec", return_value=None):
+        ci_checks.require_absent(["numpy", "polars"])
+    with patch.object(ci_checks.importlib.util, "find_spec", return_value=object()):
+        with unittest.TestCase().assertRaises(ValueError):
+            ci_checks.require_absent(["numpy"])
+    assert ci_checks.inbox_target("c001-chunichi", "refs/heads/main") == ("c001-chunichi", "refs/heads/main")
+    for cycle, ref in (("..", "main"), ("../x", "main"), ("c001", "../bad"), ("c001", "")):
+        with unittest.TestCase().assertRaises(ValueError):
+            ci_checks.inbox_target(cycle, ref)
+
+    log = tmp_path / "pytest.log"
+    for code, data, expected in (
+        (0, b"2 passed in 0.1s\n", 0),
+        (0, b"2 passed in 0.1s\nillegal value\n", 1),
+        (0, b"native exit before pytest summary\n", 1),
+        (3, b"2 passed in 0.1s\n", 3),
+    ):
+        with patch.object(ci_checks.subprocess, "run", return_value=SimpleNamespace(returncode=code, stdout=data)):
+            with patch.object(ci_checks.sys.stdout, "buffer", new=io.BytesIO()):
+                assert ci_checks.backend_tests(log) == expected
+        assert log.read_bytes() == data
+
+    for name in ("stdlib-min.yml", "canonical-package-integration.yml", "c001-saved-inputs.yml", "littlebit-holdout-drift.yml", "nano-benchmark.yml", "season-simulator.yml", "research-inbox.yml", "shared-tools-lock.yml"):
+        workflow = (WORKFLOWS_ROOT / ".github/workflows" / name).read_text()
+        assert not re.search(r"^\s+(?:run|check|after):\s*\|", workflow, re.MULTILINE), name
 
 
 if __name__ == "__main__":

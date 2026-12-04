@@ -17,7 +17,7 @@ __all__ = [
     "select_keys", "require_when",
     "named_path", "int_range", "positive_seconds", "requested_format", "write_error",
     "EXIT_OK", "EXIT_FAILURE", "EXIT_USAGE", "EXIT_PARTIAL",
-    "Command", "CommandResult", "run_command", "CliResult", "run_cli",
+    "Command", "CommandResult", "run_command", "CliResult", "run_cli", "uv_python_command",
     "render_output", "write_output", "pytest_command", "trim_output",
     "pytest_summary", "build_env", "NodeNotFoundError", "is_node_target",
     "resolve_node", "node_command", "run_node", "node_or_command",
@@ -844,6 +844,25 @@ def node_or_command(argv: Sequence[str | os.PathLike[str]], *,
         return node_command(tokens[0], *tokens[1:], node=node, node_flags=node_flags,
                             probe=probe)
     return Command(tokens)
+
+
+def uv_python_command(version: str, *args: str | os.PathLike[str],
+                      locked: bool = False, uv: str | os.PathLike[str] = "uv") -> Command:
+    """Build an explicit uv-managed Python invocation, without executing it.
+
+    version is an explicit Python 3 minor (e.g. "3.12"), not a floating selector.
+    By default use no project, suitable for stdlib-only checks with -S.
+    locked=True instead uses the caller's existing project and uv.lock.
+    The external uv command owns interpreter discovery, installation and sync;
+    callers use run_command for execution and check the actual child result.
+    """
+    if not isinstance(version, str) or not re.fullmatch(r"3\.(?:0|[1-9][0-9]*)", version):
+        raise ValueError("expected an explicit Python 3 minor version")
+    if type(locked) is not bool:
+        raise TypeError("locked must be bool")
+    return (Command((_token(uv), "run", "--locked" if locked else "--no-project",
+                     "--managed-python", "--python", version, "--", "python"))
+            .positional(*args))
 
 
 def pytest_command(paths: Sequence[str] = (), *, quiet: bool = False,

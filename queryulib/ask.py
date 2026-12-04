@@ -403,10 +403,7 @@ def suggestion_for(text: str, results: Path, unread: list[str], res: dict, thres
     if not unread and not unknown_id:
         return {"candidates": [], "line": "", "status": None, "selected": None}
     try:
-        if __package__:
-            from . import suggest
-        else:
-            import suggest
+        from . import suggest
         docs = suggest.load_docs(results)
         got = suggest.similar_candidates(text, docs, threshold=threshold, k=5)
     except (FileNotFoundError, ValueError):

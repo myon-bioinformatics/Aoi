@@ -143,3 +143,15 @@ def test_canonical_imports_do_not_register_legacy_names():
     assert inbox.cache_key is bank.cache_key
     assert all(name not in sys.modules for name in ("ask", "bank", "suggest", "inbox"))
     assert suggest.__name__ == "queryulib.suggest"
+
+def test_query_modules_have_no_flat_import_fallback():
+    root = Path(__file__).resolve().parents[1]
+    for name in ("ask.py", "bank.py"):
+        tree = ast.parse((root / "queryulib" / name).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.level == 0:
+                assert node.module not in {"ask", "bank", "suggest"}
+            elif isinstance(node, ast.Import):
+                assert all(alias.name not in {"ask", "bank", "suggest"} for alias in node.names)
+            elif isinstance(node, ast.If):
+                assert "__package__" not in ast.unparse(node.test)

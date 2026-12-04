@@ -9,10 +9,7 @@ folder named ``known``.
 """
 import hashlib, json
 from dataclasses import asdict; from pathlib import Path
-if __package__:
-    from .ask import ASKS, FORMS, RESULT_FILES, Query, answer, load  # RESULT_FILES: ask と同じ結果ファイル（ハッシュは名前で引く）
-else:
-    from ask import ASKS, FORMS, RESULT_FILES, Query, answer, load  # RESULT_FILES: ask と同じ結果ファイル（ハッシュは名前で引く）
+from .ask import ASKS, FORMS, RESULT_FILES, Query, answer, load
 
 CODE_FILES = ("ask.py", "bank.py")
 

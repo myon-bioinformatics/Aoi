@@ -537,6 +537,53 @@ def test_bundle_rejects_unsafe_members(tmp_path):
         cs.import_bundle(CoreCache(tmp_path / "t"), linked)
 
 
+@pytest.mark.parametrize("name, message", [
+    ("bundle.json", "duplicate"),
+    ("blobs/../escape", "unsafe"),
+    ("blobs/./alias", "unsafe"),
+    ("C:/windows", "unsafe"),
+    ("blobs\\windows", "unsafe"),
+    ("./alias", "noncanonical"),
+])
+def test_bundle_reuses_tar_member_validation(tmp_path, name, message):
+    cache, _ = filled(tmp_path)
+    good = tmp_path / "good.tar"
+    cs.export_bundle(cache, cs.query(cache, group="team"), good)
+    bad = tmp_path / "bad.tar"
+    with tarfile.open(good, "r:") as source, tarfile.open(bad, "x") as output:
+        for member in source:
+            output.addfile(member, source.extractfile(member))
+        extra = tarfile.TarInfo(name)
+        extra.size = 1
+        output.addfile(extra, io.BytesIO(b"x"))
+    target = CoreCache(tmp_path / "target")
+    with pytest.raises(CacheIntegrityError, match=message):
+        cs.import_bundle(target, bad)
+    assert not target.root.exists()
+
+
+def test_bundle_and_local_cache_share_strict_body_validation(tmp_path):
+    cache = CoreCache(tmp_path / "cache")
+    row = cache.put("one", "https://example.invalid/one", "g", 200, b"x", {})
+    invalid = dict(row, bytes=True)  # bool is not an integer byte count
+    with pytest.raises(CacheIntegrityError, match="nonnegative integer"):
+        cache.body_bytes(invalid)
+    good = tmp_path / "good.tar"
+    cs.export_bundle(cache, [row], good)
+    bad = tmp_path / "bad.tar"
+    with tarfile.open(good, "r:") as source, tarfile.open(bad, "x") as output:
+        for member in source:
+            data = source.extractfile(member).read()
+            if member.name == "manifest.jsonl":
+                data = (json.dumps(invalid) + "\n").encode("utf-8")
+                member.size = len(data)
+            output.addfile(member, io.BytesIO(data))
+    target = CoreCache(tmp_path / "target")
+    with pytest.raises(CacheIntegrityError, match="nonnegative integer"):
+        cs.import_bundle(target, bad)
+    assert not target.root.exists()
+
+
 def test_cli_query_export_import(tmp_path, capsys):
     cache, _ = filled(tmp_path)
     assert cs.main(["--cache", str(cache.root), "query", "--group", "cal", "--status", "200"]) == 0

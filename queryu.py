@@ -60,6 +60,25 @@ class CacheIntegrityError(ValueError):
     """A cached body cannot be verified against its recorded acquisition."""
 
 
+def _verified_gzip_body(entry: dict, read_blob) -> bytes:
+    """Verify one recorded gzip body, independent of its storage or transport."""
+    digest = entry.get("sha256")
+    size = entry.get("bytes")
+    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        raise CacheIntegrityError("cache entry requires sha256 as 64 lowercase hexadecimal characters")
+    if type(size) is not int or size < 0:
+        raise CacheIntegrityError("cache entry requires bytes as a nonnegative integer")
+    try:
+        content = gzip.decompress(read_blob())
+    except (OSError, EOFError, zlib.error) as exc:
+        raise CacheIntegrityError(f"cannot read cached gzip body: {entry.get('file')!r}") from exc
+    if len(content) != size:
+        raise CacheIntegrityError(f"cache body bytes mismatch: recorded {size}, found {len(content)}")
+    if hashlib.sha256(content).hexdigest() != digest:
+        raise CacheIntegrityError("cache body sha256 mismatch")
+    return content
+
+
 class _Cache:
     def __init__(self, root: Path, *, source_version: str | None = None):
         self.source_version = source_version
@@ -103,22 +122,7 @@ class _Cache:
 
     def body_bytes(self, entry: dict) -> bytes:
         """Verify recorded metadata against decompressed bytes before decoding."""
-        digest = entry.get("sha256")
-        size = entry.get("bytes")
-        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
-            raise CacheIntegrityError("cache entry requires sha256 as 64 lowercase hexadecimal characters")
-        if type(size) is not int or size < 0:
-            raise CacheIntegrityError("cache entry requires bytes as a nonnegative integer")
-        path = self._body_path(entry.get("file"))
-        try:
-            content = gzip.decompress(path.read_bytes())
-        except (OSError, EOFError, zlib.error) as exc:
-            raise CacheIntegrityError(f"cannot read cached gzip body: {entry.get('file')!r}") from exc
-        if len(content) != size:
-            raise CacheIntegrityError(f"cache body bytes mismatch: recorded {size}, found {len(content)}")
-        if hashlib.sha256(content).hexdigest() != digest:
-            raise CacheIntegrityError("cache body sha256 mismatch")
-        return content
+        return _verified_gzip_body(entry, lambda: self._body_path(entry.get("file")).read_bytes())
 
     def body(self, entry: dict) -> str:
         return self.body_bytes(entry).decode("utf-8", errors="strict")
@@ -422,28 +426,36 @@ def temporary_tar(source: Path, *, spool_limit=8 << 20, max_bytes=None, level=6,
         yield payload
 
 
+def _regular_tar_members(archive, *, allow_directories=True):
+    """Validate member names, types and uniqueness for every tar consumer."""
+    names: set[str] = set()
+    for member in archive:
+        if allow_directories and member.isdir() and member.name in (".", "./"):
+            continue  # conventional archive root
+        name = _safe_name(member.name, directory=member.isdir())
+        if not allow_directories and name != member.name:
+            raise CacheIntegrityError(f"noncanonical bundle member name: {member.name}")
+        if name in names:
+            raise CacheIntegrityError(f"duplicate tar member: {name}")
+        names.add(name)
+        if allow_directories and member.isdir():
+            continue
+        if not member.isfile():
+            raise CacheIntegrityError(f"non-regular tar member: {name}")
+        if member.size < 0:
+            raise CacheIntegrityError(f"invalid tar member size: {name}")
+        yield name, member
+
+
 def _scan(path: Path, *, selected: str | None = None,
           partial: Path | None = None, max_bytes: int = 1 << 30) -> list[dict]:
     """Read and hash all bodies; stage one requested member but never publish it."""
     if type(max_bytes) is not int or max_bytes < 0:
         raise ValueError("max_bytes must be a nonnegative integer")
-    names: set[str] = set()
     records = []
     try:
         with tarfile.open(path, mode="r|") as archive:
-            for member in archive:
-                if member.isdir() and member.name in (".", "./"):
-                    continue  # conventional archive root
-                name = _safe_name(member.name, directory=member.isdir())
-                if name in names:
-                    raise CacheIntegrityError(f"duplicate tar member: {name}")
-                names.add(name)
-                if member.isdir():
-                    continue
-                if not member.isfile():
-                    raise CacheIntegrityError(f"non-regular tar member: {name}")
-                if member.size < 0:
-                    raise CacheIntegrityError(f"invalid tar member size: {name}")
+            for name, member in _regular_tar_members(archive):
                 if name == selected and member.size > max_bytes:
                     raise CacheIntegrityError(f"member exceeds --max-bytes: {name}")
                 source = archive.extractfile(member)
@@ -1177,9 +1189,9 @@ def import_bundle(cache: _Cache, path: Path, *, spell: int | None = None) -> dic
             raise CacheIntegrityError(f"not a bundle's spell of {spell}: {exc}") from exc
     digest = hashlib.sha256(raw).hexdigest()
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
-        members = {m.name: m for m in archive.getmembers()}
-        if any(not m.isfile() or m.name.startswith("/") or ".." in Path(m.name).parts for m in members.values()):
-            raise CacheIntegrityError("bundle members must be plain relative files")
+        members = dict(_regular_tar_members(archive, allow_directories=False))
+        if not {"bundle.json", "manifest.jsonl"} <= members.keys():
+            raise CacheIntegrityError("bundle is missing required metadata")
         header = json.loads(archive.extractfile(members["bundle.json"]).read())
         if header.get("schema") != BUNDLE_SCHEMA:
             raise CacheIntegrityError("not a queryu-bundle/1")
@@ -1187,16 +1199,14 @@ def import_bundle(cache: _Cache, path: Path, *, spell: int | None = None) -> dic
                 .decode("utf-8").splitlines() if line.strip()]
         bodies = {}
         for row in rows:
-            name = f"blobs/{Path(row['file']).name}"
+            if not isinstance(row, dict):
+                raise CacheIntegrityError("bundle manifest row must be an object")
+            target = cache._body_path(row.get("file"))
+            name = f"blobs/{target.name}"
             if name not in members:
                 raise CacheIntegrityError(f"bundle is missing {name}")
             blob = archive.extractfile(members[name]).read()
-            try:
-                content = gzip.decompress(blob)
-            except (OSError, EOFError) as exc:
-                raise CacheIntegrityError(f"bundle blob is not gzip: {name}") from exc
-            if len(content) != row.get("bytes") or hashlib.sha256(content).hexdigest() != row.get("sha256"):
-                raise CacheIntegrityError(f"bundle body does not match its row: {row.get('key')!r}")
+            _verified_gzip_body(row, lambda: blob)
             bodies[row["file"]] = blob
     seen = {(r.get("key"), r.get("sha256"), r.get("fetched_at")) for r in _share_rows(cache)}
     added = present = 0

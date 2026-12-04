@@ -179,48 +179,44 @@ def test_vendor_provider_is_shared_by_ci_and_tests():
 
 def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch, tmp_path):
     from argparse import Namespace
-    from runpy import run_path
-    helper = load_cli_args().load_vendored("pythdragoras_ci_helper_test", Path(__file__).resolve().parents[1] / "scripts/ci_checks.py")
-    ghi = run_path(str(ROOT / "vendor/gh_identity.py"))
-    calls = []
+
+    helper = load_cli_args().load_vendored("pythdragoras_ci_helper_test", ROOT / "scripts/ci_checks.py")
     sha = "a" * 40
-    def identity(repo, *, expected_id, expected_branch):
-        calls.append((repo, expected_id, expected_branch))
-        return {"head": sha}
-    ghi["repo_identity"] = identity
-    monkeypatch.setattr(helper, "run_path", lambda path: ghi)
+    calls = []
+
+    class IdentityError(Exception):
+        pass
+
+    def resolve(repo, ref, *, expected_id, expected_branch):
+        calls.append((repo, ref, expected_id, expected_branch))
+        if ref == "bad":
+            raise IdentityError("repository_identity_mismatch")
+        return {"sha": sha, "ref": ref}
+
+    def load(path):
+        assert Path(path) == ROOT / "vendor/gh_identity.py"
+        return {"verified_repo_ref": resolve, "Error": IdentityError}
+
+    monkeypatch.setattr(helper, "run_path", load)
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     args = Namespace(repo="myon-bioinformatics/Aoi", repo_id=1402862784,
-                     ref="refs/heads/main", heading="Aoi", ref_env="",
-                     env_var="", output_name="sha")
-    def reject(*args, **kwargs):
-        raise ghi["Error"]("repository_identity_mismatch")
-    for bad in ("refs/tags/example", "../other", "-option"):
-        args.ref = bad
-        with pytest.raises(SystemExit):
-            helper._cmd_resolve_repo(args)
-        assert not output.exists()
-    args.ref = "refs/heads/main"
-    ghi["repo_identity"] = reject
-    with pytest.raises(SystemExit):
-        helper._cmd_resolve_repo(args)
-    assert not output.exists()
-    ghi["repo_identity"] = identity
-    args.ref = "topic"
-    ghi["branch_ref"] = lambda repo, branch: {"exists": False, "sha": None}
-    with pytest.raises(SystemExit):
-        helper._cmd_resolve_repo(args)
-    args.ref = "B" * 40
-    ghi["resolve_ref"] = lambda repo, ref: {"sha": sha}
-    with pytest.raises(SystemExit, match="differs"):
+                     ref="bad", heading="Aoi", ref_env="", env_var="", output_name="sha")
+    with pytest.raises(SystemExit, match="repository_identity_mismatch"):
         helper._cmd_resolve_repo(args)
     assert not output.exists()
     args.ref = "refs/heads/main"
     assert helper._cmd_resolve_repo(args) == 0
-    assert calls[-1] == ("myon-bioinformatics/Aoi", 1402862784, "main")
+    assert calls[-1] == ("myon-bioinformatics/Aoi", "refs/heads/main", 1402862784, "main")
     assert output.read_text(encoding="utf-8") == f"sha={sha}\n"
+    env_file = tmp_path / "env"
+    monkeypatch.setenv("GITHUB_ENV", str(env_file))
+    monkeypatch.setenv("AOI_REF", "refs/heads/topic")
+    args.ref_env, args.env_var, args.output_name = "AOI_REF", "AOI_SHA", ""
+    assert helper._cmd_resolve_repo(args) == 0
+    assert calls[-1][1] == "refs/heads/topic"
+    assert env_file.read_text(encoding="utf-8") == f"AOI_SHA={sha}\n"
 
 
 def test_ci_overlay_uses_canonical_gh_identity(monkeypatch, tmp_path):

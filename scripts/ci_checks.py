@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import sys
 from runpy import run_path
@@ -17,8 +16,6 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SHA_RE = re.compile(r"^[0-9a-f]{40}$")
-SHA_CI_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 
 
 if __name__ == "__main__" and not __package__:
@@ -36,33 +33,14 @@ def _git_env() -> dict[str, str]:
 def _cmd_resolve_repo(args: argparse.Namespace) -> int:
     ghi = run_path(str(ROOT / "vendor/gh_identity.py"))
     requested = (os.environ.get(args.ref_env, "") if args.ref_env else "") or args.ref or "refs/heads/main"
-    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]*", requested) or ".." in requested:
-        raise SystemExit("expected a branch or full commit SHA")
     try:
-        identity = ghi["repo_identity"](args.repo, expected_id=args.repo_id, expected_branch="main")
-        if SHA_CI_RE.fullmatch(requested):
-            sha = ghi["resolve_ref"](args.repo, requested.lower())["sha"]
-            if sha != requested.lower():
-                raise SystemExit("resolved commit SHA differs from requested SHA")
-            label = "commit"
-        else:
-            if requested.startswith("refs/") and not requested.startswith("refs/heads/"):
-                raise SystemExit("only branch refs and full commit SHAs are accepted")
-            branch = requested.removeprefix("refs/heads/")
-            if not branch or any(part in ("", ".", "..") for part in branch.split("/")):
-                raise SystemExit("invalid branch")
-            label = "refs/heads/" + branch
-            if branch == "main":
-                sha = identity["head"]
-            else:
-                resolved = ghi["branch_ref"](args.repo, branch)
-                if resolved["exists"] is not True:
-                    raise SystemExit(f"branch not found: {label}")
-                sha = resolved["sha"]
+        resolved = ghi["verified_repo_ref"](
+            args.repo, requested, expected_id=args.repo_id, expected_branch="main",
+        )
     except (ghi["Error"], ValueError) as exc:
         raise SystemExit(f"repository/ref verification failed: {exc}") from exc
-    if not isinstance(sha, str) or not SHA_RE.fullmatch(sha):
-        raise SystemExit(f"invalid resolved SHA for {args.repo} {label}")
+    sha = resolved["sha"]
+    label = resolved["ref"]
 
     if args.env_var:
         env_path = os.environ.get("GITHUB_ENV")
@@ -120,8 +98,8 @@ def _cmd_verify_vendor_dispatch(args: argparse.Namespace) -> int:
     if node_major < 26:
         raise SystemExit(f"node {node_major} is older than 26")
 
-    if sys.version_info < (3, 11):
-        raise SystemExit("uv lane requires Python 3.11 or newer")
+    if sys.version_info < (3, 12):
+        raise SystemExit("uv lane requires Python 3.12 or newer")
     if shutil.which("uv") is None:
         raise SystemExit("uv is not on PATH")
 

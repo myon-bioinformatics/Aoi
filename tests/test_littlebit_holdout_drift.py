@@ -466,8 +466,8 @@ def test_ci_resolves_aoi_main_without_hard_pinning_its_sha():
     readme = (SOURCE_ROOT / "README.md").read_text(encoding="utf-8")
     assert "AOI_SHA:" not in workflow
     assert "scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --ref-env AOI_REF --heading Aoi --env-var AOI_SHA" in workflow
-    assert 'ghi["repo_identity"]' in helper
-    assert 'ghi["branch_ref"]' in helper
+    assert 'ghi["verified_repo_ref"]' in helper
+    assert 'ghi["repo_identity"]' not in helper
     assert '"git", "ls-remote"' not in helper
     assert "https://github.com/" in helper
     assert "GITHUB_STEP_SUMMARY" in helper

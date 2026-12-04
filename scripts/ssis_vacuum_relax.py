@@ -5,10 +5,8 @@ Run: python -S scripts/ssis_vacuum_relax.py --ssis-root ../SciSeqInfSuites
      --structure molecule.pdb --format pdb --parameters forcefield.json
 """
 import argparse
-from functools import lru_cache
 import json
 from pathlib import Path
-import runpy
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,27 +14,24 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
-@lru_cache(maxsize=1)
-def _optimizer():
-    """Load the standalone PythDRagoras from Aoi's verified subtree.
-
-    The absolute source avoids confusing Aoi's namespace with an installed
-    pythdragoras package and works for the offline python -S entry point.
-    """
-    source = ROOT / "pythdragoras" / "pythlib" / "gradient_optimization.py"
-    return runpy.run_path(str(source))["minimize_gradient"]
-
-
 def relax_structure(problem, *, max_steps=100, step_size=0.005,
                     gradient_tolerance=1e-5, frame_stride=10):
     """Orchestrate an SSIS problem with PythDRagoras; no chemistry lives here."""
     if type(frame_stride) is not int or not 1 <= frame_stride <= 1000:
         raise ValueError("frame_stride must be an integer in [1,1000]")
+    import aoi  # activate the existing checkout-root registry
+    from pythlib import gradient_optimization
+
+    # C004 uses the verified local subtree, not a caller's unrelated optimizer.
+    if not Path(gradient_optimization.__file__).resolve().is_relative_to(ROOT / "pythdragoras"):
+        raise ImportError("gradient optimizer does not originate in Aoi's PythDRagoras subtree")
     initial = problem.initial_report
     selected_model = problem.model
-    result = _optimizer()(problem.objective, problem.initial_coordinates_nm,
-                          max_steps=max_steps, step_size=step_size,
-                          gradient_tolerance=gradient_tolerance)
+    result = gradient_optimization.minimize_gradient(
+        problem.objective, problem.initial_coordinates_nm,
+        max_steps=max_steps, step_size=step_size,
+        gradient_tolerance=gradient_tolerance,
+    )
     final_report = problem.evaluate_at(result["coordinates"])
     frames = []
     for point in result["trace"]:

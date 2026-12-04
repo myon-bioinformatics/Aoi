@@ -71,6 +71,40 @@ def test_merge_and_vendor_candidate_are_exact_and_second_parent_survives(reposit
         sync.verify(parent, sync.registry(parent), report)
 
 
+def test_exact_snapshot_conflict_finishes_native_merge(repositories):
+    parent, child, baseline = repositories
+    snapshot = commit(parent, "sub/child.txt", "new")
+    tip = commit(child, "child.txt", "newer")
+    report = prepare(parent, child)
+    row = report["children"][0]
+    assert row["status"] == "merged"
+    assert row["baseline_commit_sha"] == baseline
+    assert row["conflicting_paths"] == ["sub/child.txt"]
+    assert row["conflict_resolution"] == "exact_historical_snapshot"
+    assert git(parent, "show", "-s", "--format=%P", "HEAD").split() == [snapshot, tip]
+    assert git(parent, "rev-parse", "HEAD:sub") == git(child, "rev-parse", "HEAD^{tree}")
+    sync.verify(parent, sync.registry(parent), report)
+
+
+def test_snapshot_resolution_rejects_outside_prefix(repositories):
+    parent, child, baseline = repositories
+    snapshot = commit(parent, "sub/child.txt", "new")
+    tip = commit(child, "child.txt", "newer")
+    git(parent, "fetch", child.as_uri(), "refs/heads/main")
+    try:
+        sync.merge_git(parent, "subtree", "merge", "--prefix=sub", "-m", "sync", tip)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("expected native merge conflict")
+    (parent / "outside.txt").write_text("preserve", encoding="utf-8")
+    row = {"tree_sha": git(child, "rev-parse", "HEAD^{tree}")}
+    assert not sync.resolve_snapshot_conflict(parent, snapshot, tip, "sub", baseline, row)
+    assert git(parent, "rev-parse", "HEAD") == snapshot
+    assert git(parent, "rev-parse", "MERGE_HEAD") == tip
+    assert (parent / "outside.txt").read_text() == "preserve"
+
+
 def test_divergence_is_not_overwritten(repositories):
     parent, child, _ = repositories
     head = commit(parent, "sub/child.txt", "Aoi-only change")
@@ -102,6 +136,7 @@ def test_incomplete_or_forged_evidence_blocks(repositories):
         ("tree_sha", "a" * 40, "lost child tree"),
         ("merge_sha", report["source_sha"], "invalid recorded non-squash merge"),
         ("previous_tree_sha", "a" * 40, "previous subtree tree mismatch"),
+        ("baseline_commit_sha", "a" * 40, "invalid historical subtree baseline"),
     ):
         forged = copy.deepcopy(report)
         forged["children"][0][field] = value

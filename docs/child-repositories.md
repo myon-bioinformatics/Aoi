@@ -28,7 +28,10 @@ python -S scripts/check_child_heads.py --fail-on-diff
 既存の Shared tool lock の schedule（毎時17分、全監査は04:17 UTC / 13:17 JST）で、登録済みの6子を
 `scripts/sync_child_heads.py` が取得し、GitHub repository ID と公開・非アーカイブ・main を確認する。
 取得した完全 SHA の native `git subtree merge`（squash なし）を用い、子の第一親履歴にない
-Aoi 固有の変更は上書きしない。第2親と prefix の tree を検証してから、親の既存 vendor 同期を行う。
+Aoi 固有の変更は上書きしない。過去の byte-identical snapshot に起因する競合に限り、
+第一親履歴の一致 commit が親の祖先にないこと、実際の MERGE_HEAD、第2親、競合と変更の範囲を確認し、
+正規 prefix の tree を Git の index に復元して実行中の native merge を完了する。
+不明な競合や prefix 外の変更は停止する。第2親と prefix の tree を検証してから、親の既存 vendor 同期を行う。
 `follow-main-before.json` の完全な取得 SHA・tree と最終候補を照合し、既存の共有ツール検査・pytest が
 成功した場合だけ親の共通 follow-main gate が main に fast-forward push する。
 同時更新・不一致・テスト失敗では push せず、既存の定期実行と失敗証跡へ委ねる。

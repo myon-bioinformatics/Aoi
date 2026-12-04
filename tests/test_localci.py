@@ -320,10 +320,10 @@ def _verified_routes(source, *, sha=SHA_C):
     {"id": 1}, {"full_name": "myon-bioinformatics/web-ui"}, {"private": True},
     {"visibility": "private"}, {"archived": True}, {"default_branch": "develop"},
 ])
-def test_web_ui_canonical_identity_retains_strict_checks(change):
-    source = next(s for s in localci.SOURCES if s.key == "web_ui")
+def test_pswb_canonical_identity_retains_strict_checks(change):
+    source = next(s for s in localci.SOURCES if s.key == "pysaiyanweboo")
     ghi = localci._link_provider("gh_identity")
-    assert source.env == "WEB_UI_SHA"
+    assert source.env == "PYSAIYANWEBOO_SHA"
     assert source.repo == "myon-bioinformatics/PySaiyanWeBoo"
     routes = _verified_routes(source)
     repo = f"repos/{source.repo}"
@@ -331,7 +331,7 @@ def test_web_ui_canonical_identity_retains_strict_checks(change):
     with ghi.request_stub(routes, calls):
         resolved = localci.resolve_source(source)
     assert resolved.sha == SHA_C
-    assert localci.env_pairs([resolved]) == [("WEB_UI_SHA", SHA_C), ("WEB_UI_REPOSITORY_ID", "1382466695")]
+    assert localci.env_pairs([resolved]) == [("PYSAIYANWEBOO_SHA", SHA_C), ("PYSAIYANWEBOO_REPOSITORY_ID", "1382466695")]
     assert calls == [repo, f"{repo}/git/ref/heads/main"]
     routes[repo] = {**routes[repo], **change}
     calls.clear()

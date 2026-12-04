@@ -101,13 +101,9 @@ def norm(name: str) -> str:
 
 
 def iter_py_files(root: Path):
-    for path in sorted(root.rglob("*.py")):
-        rel = path.relative_to(root)
-        if SKIP_PARTS & set(rel.parts):
-            continue
-        if rel.as_posix() in SKIP_FILES:
-            continue
-        yield path
+    for path in py_files(root, SKIP_PARTS):
+        if path.relative_to(root).as_posix() not in SKIP_FILES:
+            yield path
 
 
 def project_names(root: Path) -> set[str]:
@@ -1506,21 +1502,17 @@ TRACE_THIRD_PARTY_SKIP = {".venv", ".git", ".test-deps", "node_modules", "__pyca
 STDLIB = set(sys.stdlib_module_names) | {"__future__"}
 
 
-def _local_names() -> set[str]:
-    names = set()
-    for path in py_files(ROOT, TRACE_THIRD_PARTY_SKIP):
-        names.add(path.stem)
-        names.update(path.relative_to(ROOT).parts[:-1])
-    return names
-
-
 def trace_third_party_survey() -> dict:
     """第三者の import と、selectolax / httpx の静的な属性参照。"""
-    local = _local_names()
+    paths = list(py_files(ROOT, TRACE_THIRD_PARTY_SKIP))
+    local = set()
+    for path in paths:
+        local.add(path.stem)
+        local.update(path.relative_to(ROOT).parts[:-1])
     imports: dict[str, list[str]] = defaultdict(list)
     attrs = {"selectolax": Counter(), "httpx": Counter()}
     dynamic = []
-    for path in py_files(ROOT, TRACE_THIRD_PARTY_SKIP):
+    for path in paths:
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
         except SyntaxError:

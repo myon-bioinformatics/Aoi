@@ -107,6 +107,24 @@ def test_own_module_origin_must_be_this_checkout(tmp_path):
     assert not check("queryulib.ask", root / "pythdragoras" / "ask.py", root, here)
 
 
+def test_origin_guard_covers_new_modules_without_a_fixed_name_list(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    guard = _conftest_guard()
+    modules = {"queryu": SimpleNamespace(__file__=str(ROOT / "queryu.py")),
+               "queryulib.emoji": SimpleNamespace(__file__=str(ROOT / "queryulib/emoji.py")),
+               "other_package": SimpleNamespace(__file__=str(tmp_path / "other.py"))}
+    monkeypatch.setattr(guard, "sys", SimpleNamespace(modules=modules))
+    monkeypatch.setattr(guard, "_root", lambda: tmp_path)
+    session = SimpleNamespace(exitstatus=pytest.ExitCode.OK, config=SimpleNamespace(
+        pluginmanager=SimpleNamespace(get_plugin=lambda name: None)))
+    guard.pytest_sessionfinish(session, pytest.ExitCode.OK)
+    assert session.exitstatus == pytest.ExitCode.OK
+    modules["queryulib.future_feature"] = SimpleNamespace(__file__=str(tmp_path / "foreign.py"))
+    guard.pytest_sessionfinish(session, pytest.ExitCode.OK)
+    assert session.exitstatus == pytest.ExitCode.TESTS_FAILED
+
+
 def test_no_aoi_layout_files_or_default_cycle():
     assert not (ROOT / "aoi_paths.py").exists()
     assert not (ROOT / "queryulib" / "aoi_layout.py").exists()

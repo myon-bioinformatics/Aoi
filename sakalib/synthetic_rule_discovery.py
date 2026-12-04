@@ -11,7 +11,7 @@ import argparse, hashlib, json, math, statistics, sys
 from itertools import combinations; from pathlib import Path
 
 import polars as pl
-from propositions import _antecedent, load
+from pythlib.propositions import _antecedent, load
 
 _TOP = str(Path(__file__).resolve().parents[1])
 if _TOP not in sys.path:

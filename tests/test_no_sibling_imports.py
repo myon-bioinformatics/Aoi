@@ -103,8 +103,8 @@ def test_own_module_origin_must_be_this_checkout(tmp_path):
     check = _conftest_guard()._own_module_origin_is_allowed
     root = tmp_path / "aoi"
     here = root / "queryu"
-    assert check("queryulib.ask", here / "queryulib" / "ask.py", root, here)
-    assert not check("queryulib.ask", root / "pythdragoras" / "ask.py", root, here)
+    assert check(here / "queryulib" / "ask.py", here)
+    assert not check(root / "pythdragoras" / "ask.py", here)
 
 
 def test_origin_guard_covers_new_modules_without_a_fixed_name_list(monkeypatch, tmp_path):
@@ -115,7 +115,10 @@ def test_origin_guard_covers_new_modules_without_a_fixed_name_list(monkeypatch, 
                "queryulib.emoji": SimpleNamespace(__file__=str(ROOT / "queryulib/emoji.py")),
                "other_package": SimpleNamespace(__file__=str(tmp_path / "other.py"))}
     monkeypatch.setattr(guard, "sys", SimpleNamespace(modules=modules))
-    monkeypatch.setattr(guard, "_root", lambda: tmp_path)
+    def unexpected_aoi_lookup():
+        pytest.fail("QueRyu's own origin guard must not resolve AOI_ROOT")
+
+    monkeypatch.setattr(guard, "_root", unexpected_aoi_lookup)
     session = SimpleNamespace(exitstatus=pytest.ExitCode.OK, config=SimpleNamespace(
         pluginmanager=SimpleNamespace(get_plugin=lambda name: None)))
     guard.pytest_sessionfinish(session, pytest.ExitCode.OK)

@@ -187,7 +187,7 @@ def backend_tests(log):
 def audit_imports():
     tool = ".test-deps/xprobe-import-audit/xprobe.py"
     baseline = ".test-deps/aoi-import-baseline"
-    verify_checkout(ROOT / ".test-deps/xprobe-import-audit", "f5dcde269dc21691b7b75b84f72a7589b6a5dc0e")
+    verify_checkout(ROOT / ".test-deps/xprobe-import-audit", "2d947f2d5e0122a7b5592a1ac28dc452f2065ece")
     verify_checkout(ROOT / baseline, "7169b6241af38f5994077ff415ddea4fd093257b")
     entry = [sys.executable, "-S", tool]
     names = ("ask", "bank", "suggest", "inbox", "cache_core", "npb_calendar", "npb_team_annual",
@@ -329,17 +329,110 @@ def main(argv=None):
     return 0
 
 
+def loader_audit_evaluation(plan, cases, mutations, manual, *, probe, coordinator, statistics):
+    """Apply Aoi's loader-audit policy to independently planned observations."""
+    kinds = ("seeded", "normal", "recurrence", "manual_replay")
+    inventory = {
+        "cases": coordinator.reconcile_evidence_ids(list(plan["cases"]), [row["id"] for row in cases]),
+        "mutation_reports": coordinator.reconcile_evidence_ids(
+            list(plan["mutations"]), [row["id"] for row in mutations]),
+        "manual_findings": coordinator.reconcile_evidence_ids(
+            list(plan["manual_findings"]), [row["id"] for row in manual]),
+    }
+    for kind in kinds:
+        inventory[f"cases:{kind}"] = coordinator.reconcile_evidence_ids(
+            [key for key, value in plan["cases"].items() if value == kind],
+            [row["id"] for row in cases if row["kind"] == kind])
+    if any("flagged" not in row or
+           (row["flagged"] is not None and type(row["flagged"]) is not bool) for row in cases):
+        raise ValueError("loader observations require boolean or unobserved verdicts")
+    by_id = {row["id"]: row for row in cases}
+    flags = {key: (by_id[key]["flagged"] if key in by_id
+                   and key not in inventory["cases"]["duplicates"]
+                   and by_id[key]["kind"] == kind else None)
+             for key, kind in plan["cases"].items()}
+    metrics = {}
+    for name, kind in (("deliberate_detection", "seeded"), ("false_positive", "normal"),
+                       ("recurrence_detection", "recurrence")):
+        values = [flags[key] for key, value in plan["cases"].items() if value == kind]
+        metrics[name] = statistics.observed_proportion(
+            sum(value is True for value in values), sum(value is not None for value in values), len(values))
+
+    reports = {row["id"]: row["report"] for row in mutations}
+    detected = survived = errors = candidates = selected = 0
+    incomplete = []
+    for key, context in plan["mutations"].items():
+        if key not in reports or key in inventory["mutation_reports"]["duplicates"]:
+            incomplete.append(key)
+            continue
+        report = reports[key]
+        # Context belongs to the expected source ID, never to an observed row.
+        probe.verify_reference_mutation_receipt(report, context=context)
+        detected += report["detected"]
+        survived += report["survived"]
+        errors += report["errors"]
+        candidates += report["candidate_total"]
+        selected += report["selected_count"]
+        if (report["baseline"]["accepted"] is not True or report["missing_rules"]
+                or not report["all_candidates_selected"] or report["errors"]):
+            incomplete.append(key)
+    metrics["mutation_detection"] = statistics.observed_proportion(
+        detected, detected + survived, candidates)
+    metrics["mutation_detection"].update(selected=selected, errors=errors,
+                                         unselected=candidates - selected)
+
+    findings = {row["id"]: row for row in manual}
+    pending, wrong_links = [], []
+    prior_misses = not_run = 0
+    for key, replay_id in plan["manual_findings"].items():
+        finding = findings.get(key)
+        if finding is None or key in inventory["manual_findings"]["duplicates"]:
+            pending.append(key)
+            continue
+        if finding.get("prior_scan") not in ("missed", "not_run"):
+            raise ValueError("loader finding requires an explicit prior scan state")
+        prior_misses += finding["prior_scan"] == "missed"
+        not_run += finding["prior_scan"] == "not_run"
+        if finding.get("regression_id") != replay_id:
+            wrong_links.append(key)
+        if finding.get("regression_id") != replay_id or flags[replay_id] is not True:
+            pending.append(key)
+    metrics["manual_discoveries"] = {
+        "count": len(plan["manual_findings"]), "confirmed_prior_misses": prior_misses,
+        "prior_scan_not_run": not_run, "covered": len(plan["manual_findings"]) - len(pending),
+        "pending_regressions": pending,
+    }
+    complete = (all(row["complete"] for row in inventory.values()) and not incomplete
+                and not wrong_links and all(value is not None for value in flags.values())
+                and all(metrics[name]["denominator"] for name in
+                        ("deliberate_detection", "false_positive", "recurrence_detection", "mutation_detection")))
+    passed = (complete and not pending and metrics["false_positive"]["numerator"] == 0
+              and all(metrics[name]["numerator"] == metrics[name]["denominator"] for name in
+                      ("deliberate_detection", "recurrence_detection", "mutation_detection")))
+    return {"schema": "aoi-loader-evaluation/1", "complete": bool(complete), "passed": bool(passed),
+            "metrics": metrics, "evidence_inventory": inventory,
+            "incomplete_mutation_reports": incomplete, "manual_replay_mismatches": wrong_links}
+
+
 def audit_loader_references():
     """Replay retired Aoi loaders and reject their direct or import-aliased return."""
     import ast
+    from copy import deepcopy
 
     tool = ROOT / ".test-deps/xprobe-import-audit"
     baseline = ROOT / ".test-deps/aoi-loader-baseline"
-    provider_commit = "f5dcde269dc21691b7b75b84f72a7589b6a5dc0e"
+    provider_commit = "2d947f2d5e0122a7b5592a1ac28dc452f2065ece"
+    coordinator_commit = "8f69dbcda08aeeac0a889d024389818f369168c8"
     baseline_commit = "2065eb221d39b9abf6f87eb49dc05ddc9458e82f"
     verify_checkout(tool, provider_commit)
     verify_checkout(baseline, baseline_commit)
     probe = repo_checks.cli.load_vendored("aoi_xprobe_detection", tool / "xprobe.py")
+    coordinator_root = ROOT / ".test-deps/nagoyaction-evidence-audit"
+    verify_checkout(coordinator_root, coordinator_commit)
+    coordinator = repo_checks.cli.load_vendored("aoi_loader_evidence_coordinator",
+                                               coordinator_root / "nagoyaction.py")
+    statistics_source = ROOT / "sakanalytics/sakanalytics.py"
+    statistics = repo_checks.cli.load_vendored("aoi_loader_evidence_statistics", statistics_source)
     sources = ("aoi.py", "scripts/repo_checks.py",
                "research/epsilon-generality/fetch_physical.py")
     options = {"names": ("runpy.run_path",), "resolve_imports": True,
@@ -348,13 +441,29 @@ def audit_loader_references():
                "import runpy as _retired_runpy\n"
                "from runpy import run_path as _retired_run_path\n")
     spellings = ("run_path", "runpy.run_path", "_retired_run_path", "_retired_runpy.run_path")
+    normal_sources = (
+        ("script-entry", 'import runpy; runpy.run_path("worker.py", run_name="__main__")'),
+        ("shadowed-import", 'import runpy\ndef run(runpy):\n    runpy.run_path("vendor/cli_args.py")'),
+    )
+    current = {rel: (ROOT / rel).read_bytes() for rel in sources}
+    # Declare the expected campaign before collecting any observations.
+    plan = {"cases": {}, "mutations": {}, "manual_findings": {}}
+    for rel in sources:
+        plan["cases"].update({f"history:{rel}": "manual_replay", f"clean:{rel}": "normal",
+                              f"recurrence:{rel}": "recurrence"})
+        plan["cases"].update({f"seed:{rel}:{name}": "seeded" for name in spellings})
+        plan["manual_findings"][rel] = f"history:{rel}"
+        plan["mutations"][rel] = {
+            "source": current[rel].decode("utf-8") + imports + '\napproved_loader("vendor/cli_args.py")\n',
+            "replacements": [("approved_loader", name) for name in spellings], "seed": 42, "count": 32}
+    plan["cases"].update({name: "normal" for name, _ in normal_sources})
 
     def scan(source):
         return bool(probe.python_call_references(source, **options))
 
     cases, manual, mutations, provenance = [], [], [], []
     for rel in sources:
-        before, after = (baseline / rel).read_bytes(), (ROOT / rel).read_bytes()
+        before, after = (baseline / rel).read_bytes(), current[rel]
         before_text, after_text = before.decode("utf-8"), after.decode("utf-8")
         known = probe.python_call_references(before, **options)
         live = probe.python_call_references(after, **options)
@@ -378,33 +487,75 @@ def audit_loader_references():
         cases.append({"id": f"recurrence:{rel}", "kind": "recurrence",
                       "flagged": bool(recurrence)})
         manual.append({"id": rel, "prior_scan": "not_run", "regression_id": replay_id})
-        source = after_text + imports + '\napproved_loader("vendor/cli_args.py")\n'
-        context = {"source": source,
-                   "replacements": [("approved_loader", name) for name in spellings],
-                   "seed": 42, "count": 32}
-        mutations.append({"id": rel, "context": context,
-                          "report": probe.probe_reference_mutations(
-                              **context, check=lambda text: not scan(text))})
+        mutations.append({"id": rel, "report": probe.probe_reference_mutations(
+            **plan["mutations"][rel], check=lambda text: not scan(text))})
         provenance.append({"path": rel, "before_sha256": hashlib.sha256(before).hexdigest(),
                            "after_sha256": hashlib.sha256(after).hexdigest(),
                            "historical_references": known, "live_references": live,
                            "reintroduced_expressions": expressions, "recurrence_references": recurrence,
                            "recurrence_sha256": hashlib.sha256(restored.encode("utf-8")).hexdigest()})
-    for name, source in (
-        ("script-entry", 'import runpy; runpy.run_path("worker.py", run_name="__main__")'),
-        ("shadowed-import", 'import runpy\ndef run(runpy):\n    runpy.run_path("vendor/cli_args.py")'),
-    ):
+    for name, source in normal_sources:
         cases.append({"id": name, "kind": "normal", "flagged": scan(source)})
     inventory = probe.discover_call_references(
         ROOT, **options, exclude_dirs=(".git", ".venv", ".test-deps", "__pycache__", "build", "dist",
             "node_modules", "vendor", "blueprobe", "queryu", "nagoyaction",
             "dragowing", "pythdragoras", "sakanalytics"))
-    metrics = probe.detection_metrics(cases, mutation_reports=mutations, manual_findings=manual)
+    metrics = loader_audit_evaluation(plan, cases, mutations, manual,
+        probe=probe, coordinator=coordinator, statistics=statistics)
+    # Exercise the actual campaign inventory through its canonical providers.
+    observed = {"cases": cases, "mutations": mutations, "manual": manual}
+    damaged = {name: deepcopy(observed) for name in (
+        "missing-report", "duplicate-report", "unexpected-report", "swapped-reports",
+        "missing-case", "reclassified-case", "missing-finding", "wrong-replay",
+        "pending-replay", "reordered", "surviving-mutations", "execution-errors", "partial-selection")}
+    damaged["missing-report"]["mutations"].pop()
+    damaged["duplicate-report"]["mutations"][1] = deepcopy(mutations[0])
+    damaged["unexpected-report"]["mutations"][0]["id"] = "undeclared-source.py"
+    swapped = damaged["swapped-reports"]["mutations"]
+    swapped[0]["report"], swapped[1]["report"] = swapped[1]["report"], swapped[0]["report"]
+    swapped[0]["context"] = plan["mutations"][sources[1]]
+    swapped[1]["context"] = plan["mutations"][sources[0]]
+    damaged["missing-case"]["cases"].pop()
+    next(row for row in damaged["reclassified-case"]["cases"] if row["kind"] == "seeded")["kind"] = "normal"
+    damaged["missing-finding"]["manual"].pop()
+    damaged["wrong-replay"]["manual"][0]["regression_id"] = manual[1]["regression_id"]
+    damaged["pending-replay"]["cases"][0]["flagged"] = False
+    for rows in damaged["reordered"].values():
+        rows.reverse()
+    context = plan["mutations"][sources[0]]
+    damaged["surviving-mutations"]["mutations"][0]["report"] = probe.probe_reference_mutations(
+        **context, check=lambda _: True)
+    def broken(value):
+        if value != context["source"]:
+            raise RuntimeError("no mutation verdict")
+        return True
+    damaged["execution-errors"]["mutations"][0]["report"] = probe.probe_reference_mutations(
+        **context, check=broken)
+    partial_plan = deepcopy(plan)
+    partial_plan["mutations"][sources[0]]["count"] = 1
+    damaged["partial-selection"]["plan"] = partial_plan
+    damaged["partial-selection"]["mutations"][0]["report"] = probe.probe_reference_mutations(
+        **partial_plan["mutations"][sources[0]], check=lambda text: not scan(text))
+
+    def verdict(observation):
+        result = loader_audit_evaluation(observation.get("plan", plan), observation["cases"],
+            observation["mutations"], observation["manual"],
+            probe=probe, coordinator=coordinator, statistics=statistics)
+        return result["complete"], result["passed"]
+    trials = probe.run_cases(verdict, [
+        {"name": name, "value": rows,
+         **({"raises": ValueError} if name == "swapped-reports" else
+            {"expected": (True, True) if name == "reordered" else
+                         (True, False) if name in ("pending-replay", "surviving-mutations") else (False, False)})}
+        for name, rows in damaged.items()])
     evidence = {"schema": "aoi-loader-detection/1", "provider_commit": provider_commit,
                 "baseline_commit": baseline_commit, "commit": checkout_sha(ROOT),
+                "coordinator_commit": coordinator_commit,
+                "statistics_source": "sakanalytics/sakanalytics.py",
+                "statistics_sha256": hashlib.sha256(statistics_source.read_bytes()).hexdigest(),
                 "scope": options, "provenance": provenance, "inventory": inventory,
                 "cases": cases, "manual_findings": manual, "mutation_reports": mutations,
-                "evaluation": metrics}
+                "plan": plan, "evaluation": metrics, "inventory_regressions": trials}
     output = ROOT / "build/test-results/loader-detection.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(evidence, ensure_ascii=False, sort_keys=True, indent=2)
@@ -412,7 +563,7 @@ def audit_loader_references():
     print(json.dumps(metrics, ensure_ascii=True, sort_keys=True))
     if (not inventory["scanned"]
             or any(inventory[key] for key in ("errors", "skipped", "truncated", "references"))
-            or not metrics["passed"]):
+            or not metrics["passed"] or not trials["passed"]):
         raise ValueError("loader reference detection incomplete or failed")
 
 

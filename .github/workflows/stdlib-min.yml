@@ -98,9 +98,8 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
       - run: uv sync --locked --python 3.15
-      - name: Inventory matches the tree
-        run: uv run --locked --python 3.15 python scripts/stdlib_min.py survey --check docs/evidence/third-party-survey.json
-      - name: Tool tests
+      # test_committed_inventory_matches_the_tree already runs the exact inventory check.
+      - name: Tool tests (including the inventory check)
         run: uv run --locked --python 3.15 pytest -q tests/test_survey_third_party.py
       - name: Fresh absent, stub, and wrap runs match the committed surfaces
         run: uv run --locked --python 3.15 python scripts/stdlib_min.py trace-surface collect --check --out docs/evidence/trace-surfaces.json

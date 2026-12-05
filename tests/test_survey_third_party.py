@@ -223,6 +223,27 @@ def test_committed_inventory_matches_the_tree():
         cwd=ROOT,
     )
     assert proc.returncode == 0, proc.stderr
+    # The general inventory is the single live static scan. The historical
+    # pkgmin study is not regenerated, but unexpected third-party imports
+    # and dependency declarations still fail this existing inventory check.
+    saved = json.loads((ROOT / "docs/evidence/third-party-survey.json").read_text(encoding="utf-8"))
+    retired = {"requests", "tqdm", "bio", "biopython"}
+    assert not retired.intersection(name.lower() for name in saved["packages"])
+    assert not retired.intersection(row["name"].lower() for row in saved["declared_without_imports"])
+
+
+def test_general_inventory_detects_packages_from_retired_surface_study(tmp_path):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    _write(tmp_path / "pyproject.toml", '[project]\nname = "sample"\ndependencies = ["requests>=2", "biopython>=1"]\n')
+    _write(tmp_path / "app.py", 'import requests\nfrom tqdm import tqdm\nfrom Bio.SeqIO import parse\nimport importlib\nimportlib.import_module("biopython")\nrequests.get("url")\n')
+    found = survey.survey_survey(tmp_path)
+    assert {"requests", "tqdm", "Bio", "biopython"} <= found["packages"].keys()
+    assert found["packages"]["requests"]["attributes"]["get"] == 1
+    assert found["packages"]["requests"]["declared"][0]["name"] == "requests"
+    assert found["packages"]["biopython"]["dynamic_import_sites"] == 1
+    assert found["packages"]["biopython"]["declared"][0]["name"] == "biopython"
 
 
 def test_selection_keeps_whole_root_classification(tmp_path):

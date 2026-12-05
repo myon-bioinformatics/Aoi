@@ -20,7 +20,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "vendor"))
-import pkgmin.survey as survey  # noqa: E402
 import pkgmin.trace_used as trace  # noqa: E402
 from cli_args import run_cli  # noqa: E402
 
@@ -44,70 +43,6 @@ def _real(name: str):
     if os.environ.get("PKGMIN_REQUIRE_REAL") == "1":
         return importlib.import_module(name)
     return pytest.importorskip(name)
-
-
-def test_committed_surface_matches_the_tree():
-    fresh = survey.scan(ROOT)
-    saved = json.loads(EVIDENCE.read_text(encoding="utf-8"))
-    assert saved["packages"] == fresh["packages"]
-    assert saved["dynamic_nonliteral"] == fresh["dynamic_nonliteral"]
-    assert fresh["files_scanned"] > 200
-    for dist, info in fresh["packages"].items():
-        assert info["import_sites"] == []
-        assert info["attributes"] == {}
-        assert info["declared"] == []
-        assert dist in {"requests", "tqdm", "biopython"}
-
-
-def test_refresh_static_preserves_traces_and_rejects_changed_package_surface(tmp_path: Path):
-    target = tmp_path / "surface.json"
-    original = survey.scan(tmp_path)
-    original["traces"] = [{"status": 0, "hits": []}]
-    target.write_text(json.dumps(original), encoding="utf-8")
-    source = tmp_path / "consumer.py"
-    source.write_text("import importlib\nimportlib.import_module(name)\n", encoding="utf-8")
-    assert survey.main(["--root", str(tmp_path), "--refresh-static", str(target)]) == 0
-    refreshed = json.loads(target.read_text(encoding="utf-8"))
-    assert refreshed["traces"] == original["traces"]
-    assert refreshed["dynamic_nonliteral"] == [{"file": "consumer.py", "line": 2}]
-    assert refreshed["files_scanned"] == 1
-    before = target.read_bytes()
-    source.write_text("import requests\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="package surface changed"):
-        survey.main(["--root", str(tmp_path), "--refresh-static", str(target)])
-    assert target.read_bytes() == before
-
-
-def test_survey_sees_a_declared_dependency(tmp_path: Path):
-    (tmp_path / "pyproject.toml").write_text(
-        '[project]\nname = "x"\nversion = "0.1.0"\ndependencies = ["requests>=2"]\n',
-        encoding="utf-8",
-    )
-    (tmp_path / "extra-requirements.txt").write_text("biopython>=1.83\n# tqdm>=4\n", encoding="utf-8")
-    found = survey.scan(tmp_path)
-    assert found["packages"]["requests"]["declared"] == [
-        {"file": "pyproject.toml", "kind": "runtime", "name": "requests"}
-    ]
-    assert found["packages"]["biopython"]["declared"] == [
-        {"file": "extra-requirements.txt", "kind": "requirements", "name": "biopython"}
-    ]
-    assert found["packages"]["tqdm"]["declared"] == []
-
-
-def test_survey_sees_a_synthetic_import(tmp_path: Path):
-    (tmp_path / "app.py").write_text(
-        "import requests\n"
-        "from tqdm import tqdm\n"
-        "from Bio.SeqIO import parse\n"
-        "def use(rows):\n"
-        "    return requests.get(rows), tqdm(rows), parse(rows)\n",
-        encoding="utf-8",
-    )
-    found = survey.scan(tmp_path)
-    assert found["packages"]["requests"]["import_sites"][0]["module"] == "requests"
-    assert "get" in found["packages"]["requests"]["attributes"]
-    assert "tqdm" in found["packages"]["tqdm"]["attributes"]
-    assert "SeqIO.parse" in found["packages"]["biopython"]["attributes"]
 
 
 def test_absent_traceback_names_the_import(tmp_path: Path):

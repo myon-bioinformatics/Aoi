@@ -13,6 +13,10 @@
 | `neighbor_checks.py` | `PythDRagoras/logic/neighbor_checks.py` | 測った組に、既存の判定の反例が当たるかを見る（不明は不明のまま） |
 | `dragowing_inspect.py` | `BlueProbe/reports/dragowing_inspect.py` | DRAgoWing の HTML に埋め込んだ観測（`report-data`）だけを読む。HTML を実行せず、URL も取らない |
 
+HTMLの解析は既存のBlueProbe subtreeの `HtmlTree` に任せ、ここでは研究観測の形式検証と前回値との差分だけを扱う。
+終了したChrome出力検査の残骸 `scripts/rendered_output_checks.py` は撤去した。
+現行のSVG・ブラウザ検証は提供元のDRAgoWing・BrowserTestKitを利用し、Aoi側には別のPNGデコーダーやHTMLパーサーを残さない。
+
 `neighbors.py`（近い球団年の組を測る）は測定なので `sakanalytics/neighbors.py` に置いた。
 
 ## オフライン worker 接続（有効化は保留）

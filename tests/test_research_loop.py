@@ -131,6 +131,60 @@ def test_stopped_job_is_not_selected_automatically(cycle, tmp_path):
     assert len(digest({"x": 1})) == 64
 
 
+def test_report_observation_reuses_blueprobe_and_preserves_raw_script_text(monkeypatch):
+    import blueprobe
+    import dragowing_inspect
+
+    assert Path(blueprobe.__file__).resolve() == ROOT / 'blueprobe/blueprobe.py'
+    observed = []
+
+    def observe(html):
+        observed.append(html)
+        return blueprobe.HtmlTree(html)
+
+    monkeypatch.setattr(dragowing_inspect, 'HtmlTree', observe)
+    payload = {'research_observations': {'version': 1, 'input': '日本語 &amp; <tag>',
+               'pairs': [{'units': ['t-2021', 'd-2021'], 'note': 'fetch("https://example.invalid")'}]}}
+    html = ('<!-- <script id="report-data">invalid</script> -->'
+            '<div id="report-data">invalid</div><script src="https://example.invalid"></script>'
+            '<script type="application/json" id="report-data">' + json.dumps(payload) + '</script>')
+    result = dragowing_inspect.inspect(html)
+    assert observed == [html]
+    assert result['input'] == payload['research_observations']['input']
+    assert result['rows']['d-2021|t-2021'] == payload['research_observations']['pairs'][0]
+    assert result['added'] == ['d-2021|t-2021']
+    assert dragowing_inspect.inspect(html, result)['changed'] == []
+
+
+@pytest.mark.parametrize('html', [
+    '<div id="report-data">{}</div>',
+    '<script id="report-data">{}</script><script id="report-data">{}</script>',
+])
+def test_report_observation_rejects_missing_or_duplicate_scripts(html):
+    from dragowing_inspect import inspect
+
+    with pytest.raises(ValueError, match='一意'):
+        inspect(html)
+
+
+def test_report_observation_rejects_invalid_payload_and_duplicate_pairs():
+    from dragowing_inspect import inspect
+
+    for raw, message in [
+        ('not JSON', None),
+        (json.dumps({'research_observations': {'version': 99, 'pairs': []}}), '未知'),
+        (json.dumps({'research_observations': {'version': 1, 'pairs': [{'units': ['d']}]}}), 'ペア'),
+        (json.dumps({'research_observations': {'version': 1, 'pairs': [
+            {'units': ['d', 't']}, {'units': ['t', 'd']} ]}}), '重複'),
+    ]:
+        with pytest.raises(ValueError, match=message):
+            inspect('<script id="report-data">' + raw + '</script>')
+
+
+def test_retired_chrome_output_checker_is_absent():
+    assert not (ROOT / 'scripts/rendered_output_checks.py').exists()
+
+
 def test_neighbor_feedback_html_roundtrip_and_restart(cycle, tmp_path):
     from autonomous import next_request
     from dragowing_inspect import inspect

@@ -1,32 +1,13 @@
 """Read only embedded report observations; never execute HTML or fetch URLs."""
 import json
-from html.parser import HTMLParser
-
-
-class Report(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.active = False
-        self.parts = []
-        self.count = 0
-    def handle_starttag(self, tag, attrs):
-        if tag == 'script' and dict(attrs).get('id') == 'report-data':
-            self.count += 1
-            self.active = True
-    def handle_endtag(self, tag):
-        if tag == 'script':
-            self.active = False
-    def handle_data(self, data):
-        if self.active:
-            self.parts.append(data)
+from blueprobe import HtmlTree
 
 
 def inspect(html, previous=None):
-    parser = Report()
-    parser.feed(html)
-    if parser.count != 1:
+    reports = HtmlTree(html).css('script#report-data')
+    if len(reports) != 1:
         raise ValueError('DRAgoWing report-data が一意に存在しません')
-    raw = json.loads(''.join(parser.parts))
+    raw = json.loads(reports[0].text())
     data = raw.get('research_observations')
     if not isinstance(data, dict) or data.get('version') != 1 or not isinstance(data.get('pairs'), list):
         raise ValueError('未知の研究観測形式。前回値を更新しません')

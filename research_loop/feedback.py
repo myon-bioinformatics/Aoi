@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for _p in (ROOT, ROOT / "research_loop", ROOT / "sakanalytics", ROOT / "queryu", ROOT / "dragowing"):
+for _p in (ROOT, ROOT / "research_loop", ROOT / "sakanalytics", ROOT / "queryu", ROOT / "dragowing", ROOT / "blueprobe"):
     if str(_p) not in sys.path:
         sys.path.append(str(_p))
 

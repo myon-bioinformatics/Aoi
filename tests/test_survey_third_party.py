@@ -111,6 +111,43 @@ def test_third_party_trace_counts_outermost_chains(tmp_path, monkeypatch):
     assert set(found["imports"]) == {"httpx", "selectolax"}
 
 
+def test_python_discovery_prunes_exclusions_and_rejects_incomplete(tmp_path, monkeypatch):
+    import pytest
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    _write(tmp_path / "z.py", "")
+    _write(tmp_path / ".hidden" / "a.py", "")
+    _write(tmp_path / ".venv" / "nested" / "excluded.py", "")
+    assert survey.py_files(tmp_path, {".venv"}) == [
+        tmp_path / ".hidden" / "a.py", tmp_path / "z.py",
+    ]
+
+    from aoi_paths import load_cli_args
+    probe = load_cli_args().load_vendored("aoi_stdlib_xprobe", ROOT / "vendor/xprobe.py")
+    walk = probe.os.walk
+    visited = []
+
+    def checked_walk(*args, **kwargs):
+        for directory, dirs, files in walk(*args, **kwargs):
+            visited.append(Path(directory))
+            yield directory, dirs, files
+
+    monkeypatch.setattr(probe.os, "walk", checked_walk)
+    assert len(survey.py_files(tmp_path, {".venv"})) == 2
+    assert tmp_path in visited and tmp_path / ".hidden" in visited
+    assert not any(".venv" in p.relative_to(tmp_path).parts for p in visited)
+
+    for field, value in (("truncated", True), ("errors", [{"path": "unreadable"}]),
+                         ("skipped", [{"path": "link.py"}])):
+        report = {"files": ["z.py"], "truncated": False, "errors": [], "skipped": []}
+        report[field] = value
+        monkeypatch.setattr(probe, "discover_files", lambda *a, **kw: report)
+        with pytest.raises(ValueError, match="incomplete Python source discovery"):
+            survey.py_files(tmp_path, {".venv"})
+
+
 def test_check_fails_when_the_inventory_is_stale(tmp_path):
     _project(tmp_path)
     target = tmp_path / "inventory.json"

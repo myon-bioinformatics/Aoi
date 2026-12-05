@@ -482,33 +482,58 @@ def test_async_snapshots_keep_order(tmp_path):
         asyncio.run(cs.aiter_snapshots(cache, entries, concurrency=0).__anext__())
 
 
-def test_fetch_many_parallel_hosts_serial_within_host(tmp_path):
+@pytest.mark.parametrize("max_hosts", [4, 1])
+def test_fetch_many_parallel_hosts_serial_within_host(tmp_path, max_hosts):
+    # The single-worker case is the negative control for the same observation.
+    # In the parallel case the two actual requests must rendezvous, not merely
+    # complete within a wall-clock budget. Timeout is only a deadlock watchdog.
     calls, lock = [], threading.Lock()
+    rendezvous = threading.Barrier(2)
+    first_urls = {"https://a.example/1", "https://b.example/1"}
+
+    def mark(url, phase):
+        with lock:
+            calls.append((url, phase, time.monotonic()))
 
     def handler(request):
-        with lock:
-            calls.append((request.url, time.monotonic()))
-        time.sleep(0.05)
-        if request.url.endswith("/fail"):
-            raise OSError("down")
-        if request.url.endswith("/missing"):
-            return Response(404, b"none")
-        if request.url.endswith("/busy"):
-            return Response(503, b"")
-        return Response(200, f"<p>{request.url}</p>".encode(), {"ETag": "x"})
+        url = request.url
+        mark(url, "start")
+        try:
+            if max_hosts > 1 and url in first_urls:
+                rendezvous.wait(timeout=10)
+            if url.endswith("/fail"):
+                raise OSError("down")
+            if url.endswith("/missing"):
+                return Response(404, b"none")
+            if url.endswith("/busy"):
+                return Response(503, b"")
+            return Response(200, f"<p>{url}</p>".encode(), {"ETag": "x"})
+        finally:
+            mark(url, "end")
 
     cache = CoreCache(tmp_path / "cache")
     requests = [("a1", "https://a.example/1", "g"), ("a2", "https://a.example/2", "g"),
                 ("b1", "https://b.example/1", "g"), ("b2", "https://b.example/missing", "g"),
                 ("c1", "https://c.example/busy", "g"), ("d1", "https://d.example/fail", "g")]
-    started = time.monotonic()
-    rows = cs.fetch_many(cache, requests, client=HandlerClient(handler), wait=0.2)
-    elapsed = time.monotonic() - started
+    rows = cs.fetch_many(cache, requests, client=HandlerClient(handler), wait=0.2, max_hosts=max_hosts)
     assert [r["key"] for r in rows] == ["a1", "a2", "b1", "b2", "c1", "d1"]
     assert [r["status"] for r in rows] == [200, 200, 200, 404, 503, None] and rows[-1]["error"] == "OSError"
-    a = [t for u, t in calls if "a.example" in u]
-    assert a[1] - a[0] >= 0.2  # politeness within one host
-    assert elapsed < 0.2 * 2 + 0.05 * 4  # hosts did not wait for each other
+    positions = {(url, phase): i for i, (url, phase, _) in enumerate(calls)}
+    times = {(url, phase): t for url, phase, t in calls}
+    assert len(calls) == len(positions) == 2 * len(requests)
+
+    def overlaps(left, right):
+        return (positions[left, "start"] < positions[right, "end"]
+                and positions[right, "start"] < positions[left, "end"])
+
+    for first, second in (("https://a.example/1", "https://a.example/2"),
+                          ("https://b.example/1", "https://b.example/missing")):
+        assert positions[first, "end"] < positions[second, "start"]
+        assert times[second, "start"] - times[first, "end"] >= 0.2
+    assert overlaps("https://a.example/1", "https://b.example/1") == (max_hosts > 1)
+    if max_hosts == 1:
+        urls = [url for _, url, _ in requests]
+        assert not any(overlaps(left, right) for i, left in enumerate(urls) for right in urls[i + 1:])
     assert rows[0]["etag"] == "x" and len(cs.query(cache)) == 4
     lines = cache.manifest.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 5 and all(json.loads(line) for line in lines)  # one writer at a time

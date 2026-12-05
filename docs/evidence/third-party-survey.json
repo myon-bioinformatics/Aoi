@@ -866,7 +866,7 @@
       "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1496,
+      "attribute_uses": 1500,
       "attributes": {
         "ExitCode.OK": 7,
         "ExitCode.TESTS_FAILED": 4,
@@ -878,11 +878,11 @@
         "fixture": 56,
         "hookimpl": 3,
         "importorskip": 12,
-        "mark.parametrize": 322,
+        "mark.parametrize": 325,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 587,
+        "raises": 588,
         "skip": 12,
         "warns": 3,
         "xfail": 1
@@ -905,7 +905,7 @@
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 78,
+          "attribute_uses": 81,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -914,9 +914,9 @@
             "fixture": 3,
             "hookimpl": 1,
             "importorskip": 6,
-            "mark.parametrize": 31,
+            "mark.parametrize": 33,
             "mark.usefixtures": 2,
-            "raises": 27,
+            "raises": 28,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -971,7 +971,7 @@
           "import_sites": 21
         },
         "queryu": {
-          "attribute_uses": 126,
+          "attribute_uses": 127,
           "attributes": {
             "ExitCode.OK": 5,
             "ExitCode.TESTS_FAILED": 2,
@@ -979,7 +979,7 @@
             "approx": 6,
             "fail": 9,
             "fixture": 4,
-            "mark.parametrize": 26,
+            "mark.parametrize": 27,
             "raises": 65,
             "skip": 2,
             "xfail": 1
@@ -1182,8 +1182,8 @@
     {
       "attributes": {
         "importorskip": 1,
-        "mark.parametrize": 5,
-        "raises": 6
+        "mark.parametrize": 7,
+        "raises": 7
       },
       "dynamic_lines": [],
       "file": "blueprobe/tests/test_blueprobe_dom.py",
@@ -2666,7 +2666,7 @@
       "attributes": {
         "fail": 1,
         "fixture": 1,
-        "mark.parametrize": 5,
+        "mark.parametrize": 6,
         "raises": 29
       },
       "dynamic_lines": [],

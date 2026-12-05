@@ -129,7 +129,7 @@
     },
     {
       "repository": "myon-bioinformatics/xprobe",
-      "ref": "97cc7dd5c9e350328d6e2cd449b400586f15cb85",
+      "ref": "main",
       "commit": "97cc7dd5c9e350328d6e2cd449b400586f15cb85",
       "source": "xprobe.py",
       "destination": "vendor/xprobe.py",
@@ -138,7 +138,7 @@
     },
     {
       "repository": "myon-bioinformatics/xprobe",
-      "ref": "97cc7dd5c9e350328d6e2cd449b400586f15cb85",
+      "ref": "main",
       "commit": "97cc7dd5c9e350328d6e2cd449b400586f15cb85",
       "source": "LICENSE",
       "destination": "vendor/xprobe-LICENSE",

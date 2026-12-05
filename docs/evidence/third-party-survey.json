@@ -866,7 +866,7 @@
       "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1520,
+      "attribute_uses": 1532,
       "attributes": {
         "ExitCode.OK": 7,
         "ExitCode.TESTS_FAILED": 4,
@@ -874,15 +874,15 @@
         "StashKey": 2,
         "UsageError": 13,
         "approx": 422,
-        "fail": 41,
+        "fail": 44,
         "fixture": 56,
         "hookimpl": 3,
         "importorskip": 12,
-        "mark.parametrize": 334,
+        "mark.parametrize": 339,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 596,
+        "raises": 600,
         "skip": 12,
         "warns": 3,
         "xfail": 1
@@ -939,13 +939,13 @@
           "import_sites": 15
         },
         "nagoyaction": {
-          "attribute_uses": 124,
+          "attribute_uses": 133,
           "attributes": {
-            "fail": 13,
+            "fail": 16,
             "fixture": 7,
-            "mark.parametrize": 29,
+            "mark.parametrize": 32,
             "mark.skipif": 1,
-            "raises": 73,
+            "raises": 76,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -989,16 +989,16 @@
           "import_sites": 11
         },
         "sakanalytics": {
-          "attribute_uses": 451,
+          "attribute_uses": 454,
           "attributes": {
             "UsageError": 2,
             "approx": 252,
             "fixture": 7,
             "importorskip": 2,
-            "mark.parametrize": 70,
+            "mark.parametrize": 72,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 113,
+            "raises": 114,
             "skip": 1,
             "warns": 1
           },
@@ -1818,9 +1818,9 @@
     },
     {
       "attributes": {
-        "fail": 3,
-        "mark.parametrize": 4,
-        "raises": 7
+        "fail": 6,
+        "mark.parametrize": 7,
+        "raises": 10
       },
       "dynamic_lines": [],
       "file": "nagoyaction/tests/test_relocation.py",
@@ -3058,8 +3058,8 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 4,
-        "raises": 5
+        "mark.parametrize": 6,
+        "raises": 6
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_sakanalytics.py",

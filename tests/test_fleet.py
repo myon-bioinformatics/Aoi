@@ -187,10 +187,41 @@ def test_shared_failure_handoff_declarations():
 
 def test_resolver_sparse_checkout_includes_locked_providers():
     job = fleet.workflow_job(ROOT, "resolve-vendor")
-    assert "          sparse-checkout: |\n            /scripts/ci_checks.py\n            /vendor/cli_args.py\n            /vendor/gh_identity.py\n" in job
+    assert "          sparse-checkout: |\n            /scripts/ci_checks.py\n            /queryu.py\n            /vendor/cli_args.py\n            /vendor/gh_identity.py\n" in job
     assert "run: python3 scripts/ci_checks.py resolve-deps" in job
     assert (ROOT / "vendor/cli_args.py").is_file()
     assert (ROOT / "vendor/gh_identity.py").is_file()
+
+
+def test_ci_and_tests_share_the_locked_provider_objects():
+    from runpy import run_path
+
+    provider = load_vendored("queryu_cli_args", "vendor/cli_args.py")
+    checks = run_path(str(ROOT / "scripts/ci_checks.py"))
+    assert checks["_cli_args"] is provider
+    assert checks["Command"] is provider.Command
+    assert checks["run_command"] is provider.run_command
+    assert checks["run_command_bytes"] is provider.run_command_bytes
+    assert "run_path" not in checks
+
+
+def test_resolver_entry_runs_from_sparse_relocated_checkout(tmp_path):
+    import shutil
+
+    root = tmp_path / "移設 コード"
+    for name in ("scripts/ci_checks.py", "queryu.py",
+                 "vendor/cli_args.py", "vendor/gh_identity.py"):
+        dest = root / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, dest)
+    cwd = tmp_path / "別 作業"
+    cwd.mkdir()
+    provider = load_vendored("queryu_cli_args", "vendor/cli_args.py")
+    result = provider.run_cli(root / "scripts/ci_checks.py", "resolve-deps", "--help",
+                              python_options=("-E", "-S"), cwd=cwd, timeout=20)
+    assert result.returncode == 0, result.stderr
+    assert "--blueprobe-ref" in result.stdout
+    assert not (root / "queryulib").exists()
 
 
 def test_ci_dependency_resolution_uses_verified_identity_and_no_partial_outputs(monkeypatch, tmp_path):
@@ -208,8 +239,6 @@ def test_ci_dependency_resolution_uses_verified_identity_and_no_partial_outputs(
         calls.append((repo, ref, kwargs))
         return {"repository": repo, "repository_id": kwargs["expected_id"], "sha": "a" * 40}
     monkeypatch.setattr(provider, "verified_repo_ref", resolve)
-    monkeypatch.setitem(checks["cmd_resolve_deps"].__globals__, "run_path",
-                        lambda path: vars(provider))
     assert checks["cmd_resolve_deps"](event_name="push", ref="refs/heads/main",
                                       aoi_ref="", blueprobe_ref="b" * 40) == 0
     assert calls == [

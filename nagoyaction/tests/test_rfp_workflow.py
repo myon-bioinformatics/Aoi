@@ -374,6 +374,7 @@ class RfpContract(unittest.TestCase):
                     })
                     self.assertEqual(report["execution_condition_plan"], {
                         "cwd_mode_changed": baseline != candidate,
+                        "cwd_location_changed": None if status == "baseline_failed" else baseline != candidate,
                         "environment_keys_changed": 0,
                     })
                     self.assertEqual(report["candidate_attempted"], status != "baseline_failed")
@@ -458,6 +459,7 @@ class RfpContract(unittest.TestCase):
                     })
                     self.assertEqual(report["execution_condition_plan"], {
                         "cwd_mode_changed": False,
+                        "cwd_location_changed": None if status == "baseline_failed" else False,
                         "environment_keys_changed": len(set(expected_base) ^ set(expected_candidate)),
                     })
                     self.assertEqual(report["candidate_attempted"], status != "baseline_failed")
@@ -474,7 +476,8 @@ class RfpContract(unittest.TestCase):
             self.assertEqual(report["status"], "output_changed")
             self.assertTrue(report["candidate_attempted"])
             self.assertEqual(report["execution_condition_plan"], {
-                "cwd_mode_changed": False, "environment_keys_changed": 1,
+                "cwd_mode_changed": False, "cwd_location_changed": False,
+                "environment_keys_changed": 1,
             })
             self.assertEqual(report["environment_contract"]["baseline"],
                              report["environment_contract"]["candidate"])
@@ -764,6 +767,61 @@ class RfpContract(unittest.TestCase):
             invoke(manifest.replace("combination_count = 4", "combination_count = 64")
                    + '[factors.duplicate.python_renames."caller.py"]\ncalculate = "probe_other"\n', 2)
             self.assertEqual(entry.read_text(encoding="utf-8"), clean)
+
+
+    def test_real_cwd_factor_requires_distinct_logical_location(self):
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real cwd factor is exercised by the RFP CI lane")
+        xp = Path(source).resolve()
+        cli = xp.parent / "vendor/cli_args.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            script = "print(42)\n"
+            (root / "tool.py").write_text(script, encoding="utf-8")
+            (root / "nested").mkdir()
+            (root / "nested/tool.py").write_text(script, encoding="utf-8")
+            config = root / "suite.toml"
+            cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
+                   str(config), "--root", tmp, "--xprobe-source", str(xp),
+                   "--cli-args-source", str(cli)]
+
+            def invoke(entry, suite, code):
+                declaration = f'entry = "{entry}"\ncwd = "workspace"\n'
+                if not suite:
+                    declaration += 'candidate_cwd = "entry"\n'
+                declaration += f'[files]\n"{entry}" = "{entry}"\n'
+                if suite:
+                    declaration += '[factors.cwd]\ncandidate_cwd = "entry"\n'
+                config.write_text(declaration, encoding="utf-8")
+                result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                return json.loads(result.stdout)
+
+            for suite in (False, True):
+                with self.subTest(suite=suite):
+                    alias = invoke("tool.py", suite, 1)
+                    self.assertEqual(alias["status"], "incomplete" if suite else
+                                     "insufficient_mutation")
+                    if suite:
+                        self.assertFalse(alias["complete"])
+                        self.assertEqual(alias["results"][0]["status"], "insufficient_mutation")
+                        alias = alias["results"][0]["report"]
+                    self.assertEqual(alias["provider_status"], "pass")
+                    self.assertTrue(alias["candidate_attempted"])
+                    self.assertTrue(alias["execution_condition_plan"]["cwd_mode_changed"])
+                    self.assertFalse(alias["execution_condition_plan"]["cwd_location_changed"])
+                    self.assertEqual(alias["baseline_sha256"], alias["relocated_sha256"])
+
+                    distinct = invoke("nested/tool.py", suite, 0)
+                    self.assertEqual(distinct["status"], "pass")
+                    if suite:
+                        self.assertTrue(distinct["complete"])
+                        distinct = distinct["results"][0]["report"]
+                    self.assertTrue(distinct["execution_condition_plan"]["cwd_location_changed"])
+                    self.assertEqual(distinct["baseline_sha256"], distinct["relocated_sha256"])
+            self.assertEqual((root / "tool.py").read_text(encoding="utf-8"), script)
+            self.assertEqual((root / "nested/tool.py").read_text(encoding="utf-8"), script)
 
 
 if __name__ == "__main__":

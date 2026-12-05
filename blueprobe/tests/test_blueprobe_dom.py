@@ -453,3 +453,228 @@ def test_dom_reference_html_attribute_roles_and_reference_lists():
     assert report["references"] == 6
     assert all(row["target_node"] is not None for row in report["records"])
     assert {row["attribute"] for row in report["records"]} == {"list", "form", "popovertarget", "headers"}
+
+
+def test_svg_fragment_reference_observation_and_coordinated_rename(no_network):
+    html = """<svg xmlns="http://www.w3.org/2000/svg">
+    <defs><clipPath id="clip"><rect width="2" height="2"/></clipPath>
+      <mask id="mask"></mask><linearGradient id="paint"></linearGradient>
+      <marker id="arrow"></marker><filter id="blur"></filter><path id="形"/>
+    </defs>
+    <g clip-path="url(#clip)" mask="url('#mask')" filter="URL( #blur )">
+      <use href="#%E5%BD%A2" xlink:href="#ignored"/>
+      <path fill="url(&quot;#paint&quot;)" marker-end="url(#arrow)" stroke="#fff"/>
+      <text><textPath xlink:href="#形">sample</textPath></text>
+    </g></svg>"""
+    baseline = blueprobe.references.observe(html)
+    assert baseline["counts"] == {"resolved": 7}
+    assert baseline["references"] == 7 and baseline["complete"]
+    assert {row["attribute"] for row in baseline["records"]} == {
+        "clip-path", "mask", "filter", "href", "fill", "marker-end", "xlink:href"}
+    assert all(row["target_count"] == 1 for row in baseline["records"])
+    assert [row["target"] for row in baseline["records"]].count("形") == 2
+    renamed = html.replace('id="clip"', 'id="probe_clip"').replace('url(#clip)', 'url(#probe_clip)')
+    assert blueprobe.references.observe(renamed)["counts"] == baseline["counts"]
+    stale = renamed.replace("url(#probe_clip)", "url(#clip)")
+    report = blueprobe.references.observe(stale)
+    assert report["counts"] == {"resolved": 6, "missing": 1}
+    missing, = [row for row in report["records"] if row["status"] == "missing"]
+    assert missing["attribute"] == "clip-path" and missing["target"] == "clip"
+    duplicate = renamed.replace("</defs>", '<clipPath id="probe_clip"></clipPath></defs>')
+    assert blueprobe.references.observe(duplicate)["counts"] == {
+        "duplicate_id": 1, "ambiguous": 1, "resolved": 6}
+
+
+def test_svg_reference_scope_and_unverified_forms(no_network):
+    html = """<svg><defs><path id="p"/></defs>
+      <use href="other.svg#p"/><use href="#"/><use href="#%ZZ"/>
+      <use href="#%FF"/><path fill="url(#p) red"/><path filter="url(var(--f))"/>
+      <path mask="url(#p)" stroke="#abc"/>
+      <a href="#route">Navigation</a>
+      <foreignObject><div fill="url(#ignored)"></div>
+        <svg><use href="#p"/></svg></foreignObject>
+      <g xml:base="other.svg"><use href="#p"/></g>
+      <use xlink:href="#p"/>
+    </svg><div fill="url(#not-svg)"></div>
+    <template><svg><use href="#ignored"/></svg></template>"""
+    report = blueprobe.references.observe(html)
+    assert report["counts"] == {"external_reference": 1, "empty_reference": 1,
+                                 "invalid_reference": 2, "unsupported_reference": 2,
+                                 "resolved": 3, "unverified_base": 1}
+    assert report["references"] == 10 and report["skipped_descendants"] == 2
+    assert report["complete"]
+    assert blueprobe.references.observe('<base href="/else/"><svg><path id="p"/><use href="#p"/></svg>')[
+        "counts"] == {"unverified_base": 1}
+    assert blueprobe.references.observe('<svg><use href="" xlink:href="#p"/><path id="p"/></svg>')[
+        "counts"] == {"empty_reference": 1}
+
+
+def test_svg_reference_cli_strict_and_bounds(tmp_path, capsys):
+    page = tmp_path / "figure.svg"
+    html = '<svg><path id="p"/><use href="#p"/><path clip-path="url(#p)"/></svg>'
+    page.write_text(html, encoding="utf-8")
+    assert blueprobe.main(["references", str(page), "--strict", "--format", "json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["counts"] == {"resolved": 2}
+    assert report["scope"] == "static-light-tree-idrefs-svg-fragments"
+    assert blueprobe.main(["references", str(page), "--strict", "--max-records", "1"]) == 1
+    capsys.readouterr()
+    page.write_text(html.replace('href="#p"', 'href="external.svg#p"'), encoding="utf-8")
+    assert blueprobe.main(["references", str(page), "--strict", "--format", "json"]) == 1
+    assert json.loads(capsys.readouterr().out)["counts"] == {"external_reference": 1, "resolved": 1}
+
+
+def test_dom_structure_move_content_and_retained_equivalence(no_network):
+    before = ('<main id="left"><article id="card"><b>日本語</b></article>'
+              '<p id="old">Gone</p></main><aside id="right"><i id="existing">X</i></aside>')
+    after = ('<main id="left"></main><aside id="right"><article id="card"><b>日本語</b></article>'
+             '<i id="existing">Y</i><article id="copy"><b>日本語</b></article></aside>')
+    report = blueprobe.structure.compare(before, after)
+    rows = {row["id"]: row for row in report["records"]}
+    assert report["schema"] == "blueprobe-dom-structure/1"
+    assert report["complete"] and not report["structure_equal"]
+    assert report["counts"] == {"paired_id": 4, "added": 1, "removed": 1}
+    assert rows["card"]["parent_relation"] == "different"
+    assert rows["card"]["content_changed"] is False
+    assert rows["card"]["position_changed"] is None
+    assert rows["existing"]["parent_relation"] == "same"
+    assert rows["existing"]["position_changed"] is True
+    assert rows["existing"]["content_changed"] is True
+    assert rows["old"]["status"] == "removed"
+    assert rows["copy"]["status"] == "added"
+    assert rows["copy"]["equivalent_before_count"] == 1
+    assert rows["copy"]["retained_equivalent_count"] == 1
+    assert rows["copy"]["unique_retained_equivalent_id"] == "card"
+    assert report["changes"] == {"parent_changed": 1, "position_changed": 1,
+                                  "content_changed": 3, "retained_equivalent_candidate": 1}
+
+
+def test_dom_structure_ambiguity_and_unidentified_parent():
+    before = '<div><p id="a">T</p></div><section id="parent"><p id="b">T</p></section>'
+    after = '<div><p id="a">T</p><p id="a">T</p></div><div><p id="b">T</p></div><p id="c">T</p>'
+    report = blueprobe.structure.compare(before, after)
+    rows = {row["id"]: row for row in report["records"]}
+    assert rows["a"]["status"] == "ambiguous"
+    assert rows["a"]["after_count"] == 2 and rows["a"]["after"] is None
+    assert rows["a"]["parent_relation"] is None and rows["a"]["content_changed"] is None
+    assert rows["b"]["parent_relation"] == "unknown"
+    assert rows["b"]["content_changed"] is False
+    assert rows["c"]["equivalent_before_count"] == 2
+    assert rows["c"]["retained_equivalent_count"] == 1
+    assert rows["c"]["unique_retained_equivalent_id"] == "b"
+    # Equal text with changed descendants or no retained anchor is not a copy event.
+    removed = blueprobe.structure.compare('<p id="a">T</p>', '<p id="c">T</p>')
+    added = next(row for row in removed["records"] if row["status"] == "added")
+    assert added["equivalent_before_count"] == 1 and added["retained_equivalent_count"] == 0
+    assert added["unique_retained_equivalent_id"] is None
+
+
+def test_dom_structure_hashes_lexical_and_deep_markup():
+    old = '<div id="x" class="one">A&amp;B<!-- comment -->C<span id="child">D</span></div>'
+    new = "<div class='one' id='x'>A&#38;BC<span id='child'>D</span></div>"
+    report = blueprobe.structure.compare(old, new)
+    assert not report["source_equal"] and report["structure_equal"]
+    assert all(row["content_changed"] is False for row in report["records"])
+    changed = blueprobe.structure.compare(old, new.replace(">D<", ">E<"))
+    assert not changed["structure_equal"] and changed["changes"]["content_changed"] == 2
+    deep = '<div>' * 1500 + '<p id="x">x</p>' + '</div>' * 1500
+    result = blueprobe.structure.compare(deep, deep)
+    assert result["complete"] and result["structure_equal"]
+    assert result["records"][0]["parent_relation"] == "unknown"
+    assert blueprobe.structure.compare("<p>A</p>", "<p>B</p>")["status"] == "no_anchors"
+    inert = blueprobe.structure.compare('<template><b id="x">A</b></template>', '<template><b id="x">B</b></template>')
+    assert inert["scope"] == "parsed-tree-including-inert-markup"
+    assert inert["records"][0]["content_changed"] is True
+
+
+def test_dom_structure_cli_capture_and_limits(tmp_path, capsys, no_network):
+    before = tmp_path / "before.json"
+    after = tmp_path / "after.html"
+    html = '<div id="parent"><p id="child">A</p></div>'
+    before.write_text(json.dumps({"schema": "btk-browser-dom/1", "html": html,
+                                  "url": "https://example.test/page"}), encoding="utf-8")
+    after.write_text(html.replace(">A<", ">B<"), encoding="utf-8")
+    args = ["structure", str(before), str(after), "--format", "json", "--strict"]
+    assert blueprobe.main(args) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["before"]["url"] == "https://example.test/page"
+    assert not report["structure_equal"] and report["complete"]
+    assert blueprobe.main(args + ["--max-records", "1"]) == 1
+    limited = json.loads(capsys.readouterr().out)
+    assert limited["omitted_records"] == 1 and limited["counts"] == {"paired_id": 2}
+    assert blueprobe.main(args + ["--max-records", "0"]) == 2
+    capsys.readouterr()
+    before.write_text("[]", encoding="utf-8")
+    assert blueprobe.main(args) == 2
+    before.write_text(json.dumps({"schema": "html-snapshot/1", "html": "<p>A</p>"}), encoding="utf-8")
+    after.write_text("<p>B</p>", encoding="utf-8")
+    assert blueprobe.main(args) == 1
+    assert json.loads(capsys.readouterr().out)["status"] == "no_anchors"
+
+
+def test_asset_observation_declared_urls_and_stale_relocation(no_network):
+    url = "https://example.test/deep/index.html"
+    inventory = ["https://example.test/js/app.js?v=1&name=a%20b&literal=%26", "https://example.test/共有 data/p.png",
+                 "https://example.test/deep/worker.mjs", "https://cdn.example.test/theme.css"]
+    html = """<script src="../js/app.js?v=1&amp;name=a b&amp;literal=%26#fragment"></script>
+    <img src="../共有 data/p.png"><script src="worker.mjs"></script>
+    <link rel="stylesheet" href="https://cdn.example.test/theme.css">
+    <a href="page.html">Navigate</a><link rel="canonical" href="/index.html">"""
+    baseline = blueprobe.assets.observe(html, url, declared_urls=inventory)
+    assert baseline["schema"] == "blueprobe-dom-assets/1"
+    assert baseline["counts"] == {"declared": 4}
+    assert baseline["unreferenced_declared_count"] == 0
+    assert baseline["records"][0]["url"] == inventory[0]
+    assert baseline["records"][1]["url"] == "https://example.test/%E5%85%B1%E6%9C%89%20data/p.png"
+    moved = html.replace('src="worker.mjs"', 'src="../deep/worker.mjs"')
+    assert blueprobe.assets.observe(moved, "https://example.test/preview/index.html",
+                                   declared_urls=inventory)["counts"] == baseline["counts"]
+    stale = blueprobe.assets.observe(html, "https://example.test/preview/index.html",
+                                    declared_urls=inventory)
+    assert stale["counts"] == {"declared": 3, "not_declared": 1}
+    row, = [row for row in stale["records"] if row["status"] == "not_declared"]
+    assert row["url"] == "https://example.test/preview/worker.mjs"
+    assert stale["unreferenced_declared_count"] == 1
+
+
+def test_asset_observation_distinguishes_unknown_and_static_scope(no_network):
+    html = """<img src="missing.png" srcset="x.png 1x, y.png 2x"><img src="">
+    <video poster="/poster.png" src="movie.mp4"><source src="/movie.webm"></video>
+    <script src="https://cdn.example.test/app.js"></script>
+    <img src="data:image/png;base64,AA"><img src="bad%ZZ.png">
+    <template><img src="inert.png"></template><iframe src="ignored.html" srcdoc="inline"></iframe>
+    <svg><use href="#local"/><image href="ext.svg#icon" xlink:href="ignored.svg"/></svg>"""
+    report = blueprobe.assets.observe(html, "https://example.test/a/index.html", declared_urls=[])
+    assert report["counts"] == {"not_declared": 5, "unsupported_reference": 3,
+                                 "empty_reference": 1, "external_unverified": 1}
+    assert report["references"] == 10 and report["skipped_descendants"] == 1
+    assert all(row["raw"] != "ignored.svg" for row in report["records"])
+    assert blueprobe.assets.observe('<script src="a.js"></script>', "https://example.test/")[
+        "counts"] == {"unverified_inventory": 1}
+    assert blueprobe.assets.observe('<base href="/other/"><img src="x.png"><img src="https://example.test/x.png">',
+                                   "https://example.test/", declared_urls=["https://example.test/x.png"])[
+        "counts"] == {"unverified_base": 1, "declared": 1}
+
+
+def test_asset_observation_capture_bounds_and_invalid_manifest(tmp_path, capsys, no_network):
+    snapshot = tmp_path / "page.json"
+    manifest = tmp_path / "assets.json"
+    snapshot.write_text(json.dumps({"schema": "btk-browser-dom/1", "url": "https://example.test/",
+                                    "html": '<img src="one.png"><img src="two.png">'}), encoding="utf-8")
+    manifest.write_text(json.dumps(["https://example.test/one.png", "https://example.test/two.png"]),
+                        encoding="utf-8")
+    args = ["assets", str(snapshot), "--manifest", str(manifest), "--strict", "--format", "json"]
+    assert blueprobe.main(args) == 0
+    assert json.loads(capsys.readouterr().out)["counts"] == {"declared": 2}
+    assert blueprobe.main(args + ["--max-records", "1"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["omitted_records"] == 1 and not report["complete"]
+    assert report["counts"] == {"declared": 2}
+    assert blueprobe.main(args + ["--url", "https://other.test/"]) == 2
+    capsys.readouterr()
+    for invalid in ("null", '["https://example.test/a", "https://EXAMPLE.test:443/a"]',
+                    '["file:///tmp/a"]'):
+        manifest.write_text(invalid, encoding="utf-8")
+        assert blueprobe.main(args) == 2
+        capsys.readouterr()
+    assert blueprobe.assets.observe("<p>No asset</p>", "https://example.test/")["status"] == "empty"

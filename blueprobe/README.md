@@ -43,6 +43,8 @@ BlueProbe is an observation and extraction tool that reads fetched web pages (HT
 | 🏷️ | `names PAGE [--format json]` | `blueprobe.names.observe()` |
 | 🧭 | `headings PAGE [--format json]` | `blueprobe.headings.observe()` |
 | 🔗 | `references PAGE [--format json] [--strict]` | `blueprobe.references.observe()` |
+| 🔍 | `structure BEFORE AFTER [--format json] [--strict]` | `blueprobe.structure.compare()` |
+| 🔗 | `assets PAGE --url URL [--manifest FILE] [--strict]` | `blueprobe.assets.observe()` |
 | 😀 | `emoji PAGE [--url URL] [--format json]` | `blueprobe.emoji.observe()` |
 | 🌐 | `web DIR [--source-root DIR]` | `blueprobe.web.observe()` |
 | 🐙 | `github SNAPSHOT REPOSITORY` | `blueprobe.github.observe()` |
@@ -411,6 +413,9 @@ The single-file observer reuses `HtmlTree`, without a browser or network.
 It records duplicate/invalid ID declarations, and resolved, missing, ambiguous,
 empty or malformed explicit references (selected ARIA IDREF attributes,
 HTML label/output `for`, `list`, `form`, table `headers`, `popovertarget`).
+It also observes explicit SVG fragment references in `href` / `xlink:href`
+(on resource/animation elements) and single `url(...)` presentation attributes
+such as `clip-path`, `mask`, `filter`, `fill`, `stroke`, and `marker-end`.
 ID matching preserves case and Unicode; only ASCII whitespace separates lists.
 Node indices are parsed-tree preorder, not source line numbers. Counts include
 omitted observations when the record limit is reached; empty and truncated
@@ -423,9 +428,70 @@ not proof of a browser/runtime error. Input errors exit 2.
 Saved DOM/HTML snapshot JSON is accepted; no acquisition or authenticity is
 inferred. The scope excludes inert/template descendants (including declarative
 shadow trees), counts these omissions separately, and does not evaluate JS,
-CSS, fragment URLs, browser accessibility semantics or target element types.
+CSS, navigation fragments, browser accessibility semantics or target element types.
+SVG local fragments use the shared document ID index (UTF-8 percent decoding,
+`href` takes precedence over `xlink:href`). External URLs, unsupported URL
+expressions (including CSS fallbacks/escapes) and uncertain base resolution are
+recorded separately, not assumed missing or resolved. Strict mode rejects
+these unverified observations. This is a static HTML-parser approximation,
+not XML namespace validation or proof of a rendered resource.
 Use BrowserTestKit for live rendering and interaction. A static missing
 reference may be created dynamically later. No public page is added.
+
+
+## Observe explicit asset URL declarations
+
+```bash
+python blueprobe.py assets page.html --url https://example.test/preview/index.html --manifest assets.json --format json --strict
+```
+
+The manifest is a JSON array of **declared absolute HTTP(S) URLs**, not a
+filesystem listing or HTTP receipt. A saved DOM capture supplies its document
+URL; an explicit conflicting URL is rejected. `assets.observe(html, url,
+declared_urls=None, max_records=5000)` returns `blueprobe-dom-assets/1`.
+The observer reuses the light-tree scope of `references`. It covers selected
+HTML script, stylesheet, image, media, frame and object resource attributes,
+and SVG image/use references outside local fragments. It ignores navigation
+links and does not select responsive sources: `srcset` is explicitly unsupported.
+Relative references with uncertain base resolution remain unverified.
+Unicode/space encoding and query-sensitive URL identity use a conservative
+stdlib URL subset, not a browser's entire URL algorithm.
+
+`declared` means a matching inventory entry, not a fetched resource.
+`not_declared` means a same-origin URL absent from the supplied set, not a
+confirmed missing file; external and absent-inventory observations remain
+unverified. The unreferenced declaration count is only a candidate inventory
+difference, never proof of an unused asset. Strict mode requires a nonempty,
+complete set of declared observations. Input errors exit 2. No network access,
+CSS/JavaScript analysis, computed styles, or filesystem discovery is performed.
+Use the existing BrowserTestKit browser receipts for live resource evidence.
+
+## Compare saved DOM structures
+
+```bash
+python blueprobe.py structure before.html after.html --format json
+python blueprobe.py structure before.json after.json --strict
+```
+
+The stdlib-only `structure.compare(before, after, max_records=5000)` returns
+`blueprobe-dom-structure/1` from the existing HtmlTree. Ordered subtree digests
+retain parsed tags, attribute values, text and children; attribute order, quote
+spelling, entity spelling and comments are not structural distinctions in this
+parser. Source SHA-256 and structural SHA-256 remain separate. Unlike the live
+light-tree ID reference check, this scope includes inert/template markup.
+
+The comparison pairs IDs only when each input contains exactly one valid
+declaration. It records added, removed, paired and ambiguous IDs, content digest
+differences, direct parent anchor changes, and element-position changes under
+the same identified parent. An unidentified parent yields an unknown relation.
+A changed sibling position is not proof that the element itself was reordered.
+The same ID in two snapshots is an observation key, not proof of identity.
+For an added ID, an equivalent prior subtree (only its root ID omitted) and
+retained equivalent anchors are candidates, not inferred copy or rename events.
+No executable patch, historical lineage, HTML5 reconstruction, rendering or
+accessibility claims are made. Reports are bounded and expose omitted records.
+`--strict` fails for empty/truncated/ambiguous or invalid-ID observations,
+not merely because content changed. No new published page is required.
 
 ## Observing heading hierarchy and landmark structure (`blueprobe.py headings`)
 

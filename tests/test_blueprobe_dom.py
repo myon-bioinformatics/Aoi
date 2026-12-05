@@ -637,6 +637,34 @@ def test_asset_observation_declared_urls_and_stale_relocation(no_network):
     assert stale["unreferenced_declared_count"] == 1
 
 
+def test_asset_query_identity_survives_record_cutoff(no_network):
+    # The browser evidence owner removes query values. Do not collapse the
+    # static declaration identities to that projection, even after the prefix.
+    base = "https://example.test/preview/"
+    inventory = [base + "variant.svg?v=1", base + "variant.svg",
+                 base + "variant.svg?v=3"]
+    html = ('<img src="variant.svg?v=2">'
+            '<img src="variant.svg?v=1#first">'
+            '<img src="variant.svg?v=1#second">'
+            '<img src="variant.svg">')
+    full = blueprobe.assets.observe(html, base + "index.html", declared_urls=inventory)
+    limited = blueprobe.assets.observe(html, base + "index.html",
+                                      declared_urls=inventory, max_records=1)
+    assert [(row["url"], row["status"]) for row in full["records"]] == [
+        (base + "variant.svg?v=2", "not_declared"),
+        (base + "variant.svg?v=1", "declared"),
+        (base + "variant.svg?v=1", "declared"),
+        (base + "variant.svg", "declared"),
+    ]
+    assert full["complete"] and not limited["complete"]
+    assert limited["records"] == full["records"][:1]
+    assert limited["omitted_records"] == 3
+    assert limited["counts"] == full["counts"] == {"declared": 3, "not_declared": 1}
+    assert limited["references"] == full["references"] == 4
+    assert limited["declared_count"] == full["declared_count"] == 3
+    assert limited["unreferenced_declared_count"] == full["unreferenced_declared_count"] == 1
+
+
 def test_asset_observation_distinguishes_unknown_and_static_scope(no_network):
     html = """<img src="missing.png" srcset="x.png 1x, y.png 2x"><img src="">
     <video poster="/poster.png" src="movie.mp4"><source src="/movie.webm"></video>

@@ -471,6 +471,15 @@ difference, never proof of an unused asset. Strict mode requires a nonempty,
 complete set of declared observations. Input errors exit 2. No network access,
 CSS/JavaScript analysis, computed styles, or filesystem discovery is performed.
 Use the existing BrowserTestKit browser receipts for live resource evidence.
+[BrowserTestKit's URL evidence privacy contract](https://github.com/myon-bioinformatics/BrowserTestKit/blob/006d4b4cb595af3c8c0b78c2bd5a1e662dd5f9db/docs/rea-observation.md#url-evidence-privacy)
+removes query values from saved network and resource URLs. BlueProbe preserves
+query-sensitive asset identity (and discards fragments); therefore an equal
+redacted path is not sufficient to match a query-bearing declaration to an
+HTTP outcome. BrowserTestKit's `query_omitted` flag describes information loss,
+not exact identity; its absence in earlier receipts is unknown. Neither
+a missing browser observation nor an omitted static record proves a missing
+resource. BlueProbe reports may themselves contain query values and should
+only be shared after the caller reviews their sensitivity.
 
 ## Compare saved DOM structures
 

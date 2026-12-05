@@ -2656,7 +2656,9 @@ def _assets_observe(html: str, url: str, *, declared_urls=None, max_records: int
     counts = Counter()
     bounded = _BoundedObservationRecords(max_records)
     records = bounded.records
-    referenced = set()
+    # Only inventory URLs can contribute to the unreferenced count. Keep
+    # references to those existing strings, not newly resolved URL strings.
+    unreferenced = declared.copy() if declared is not None else None
     for index, node in nodes:
         for attr in _asset_attributes(node, node in svg_nodes):
             if attr not in node.attributes:
@@ -2675,10 +2677,10 @@ def _assets_observe(html: str, url: str, *, declared_urls=None, max_records: int
                         status = "unverified_base"
                     else:
                         absolute = _asset_url(value, page_url)
-                        referenced.add(absolute)
                         if declared is None:
                             status = "unverified_inventory"
                         elif absolute in declared:
+                            unreferenced.discard(absolute)
                             status = "declared"
                         elif urlsplit(absolute)[:2] != origin:
                             status = "external_unverified"
@@ -2699,7 +2701,7 @@ def _assets_observe(html: str, url: str, *, declared_urls=None, max_records: int
             "skipped_descendants": skipped, "references": total,
             "inventory_supplied": declared is not None,
             "declared_count": len(declared) if declared is not None else None,
-            "unreferenced_declared_count": len(declared - referenced) if declared is not None else None,
+            "unreferenced_declared_count": len(unreferenced) if unreferenced is not None else None,
             "counts": dict(counts), "records": records}
 
 

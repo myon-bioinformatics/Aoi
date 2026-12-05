@@ -1,0 +1,34 @@
+{
+  "source": {
+    "repository": "myon-bioinformatics/xprobe",
+    "commit": "97cc7dd5c9e350328d6e2cd449b400586f15cb85",
+    "function": "xprobe.boundary_cases",
+    "kind": "number"
+  },
+  "cases": [
+    {
+      "name": "negative",
+      "value": -1
+    },
+    {
+      "name": "zero",
+      "value": 0
+    },
+    {
+      "name": "positive",
+      "value": 1
+    },
+    {
+      "name": "large",
+      "value": 9223372036854775808
+    },
+    {
+      "name": "none",
+      "value": null
+    },
+    {
+      "name": "wrong_type",
+      "value": "1"
+    }
+  ]
+}

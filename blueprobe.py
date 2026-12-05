@@ -16,6 +16,7 @@
   \U0001f9ed python blueprobe.py headings PAGE   見出し階層とランドマーク
   python blueprobe.py references PAGE   明示的な DOM ID 参照の観測
   python blueprobe.py structure BEFORE AFTER   保存済み DOM の構造差分
+  python blueprobe.py assets PAGE --url URL   明示的な資産 URL の観測
   \U0001f600 python blueprobe.py emoji PAGE      絵文字の位置と表記
   \U0001f310 python blueprobe.py web DIR         保存済み Web 観測とソース一覧
   \U0001f419 python blueprobe.py github SNAPSHOT REPOSITORY   親の監査から Issue・CI の観測
@@ -2182,6 +2183,31 @@ def _svg_reference(node, attr, raw, *, base_uncertain):
     return None, ident
 
 
+def _static_reference_scope(html):
+    """One saved light-tree approximation shared by ID and asset observations."""
+    tree = HtmlTree(html)
+    nodes = []
+    excluded, svg_nodes, xml_base_nodes = set(), set(), set()
+    document_base = False
+    skipped = 0
+    for index, node in enumerate(_walk_elements(tree.root)):
+        if node.parent in excluded:
+            excluded.add(node)
+            skipped += 1
+            continue
+        if node.tag in _REFERENCE_INERT:
+            excluded.add(node)
+        # Only actual SVG subtrees, excluding HTML foreignObject descendants.
+        if node.tag == "svg" or (node.parent in svg_nodes and node.parent.tag != "foreignobject"):
+            svg_nodes.add(node)
+        if "xml:base" in node.attributes or node.parent in xml_base_nodes:
+            xml_base_nodes.add(node)
+        if node.tag == "base" and node not in svg_nodes and "href" in node.attributes:
+            document_base = True
+        nodes.append((index, node))
+    return nodes, svg_nodes, xml_base_nodes, document_base, skipped
+
+
 def _references_observe(html: str, url: str | None = None, *, max_records: int = 5000) -> dict:
     """Observe explicit ID/IDREF attributes in the saved document's light-tree approximation.
 
@@ -2200,16 +2226,11 @@ def _references_observe(html: str, url: str | None = None, *, max_records: int =
     if type(max_records) is not int or not 1 <= max_records <= 100_000:
         raise ValueError("max_records must be an integer in 1..100000")
 
-    tree = HtmlTree(html)
-    nodes = []
-    excluded = set()
-    svg_nodes = set()
-    xml_base_nodes = set()
-    document_base = False
+    nodes, svg_nodes, xml_base_nodes, document_base, skipped = _static_reference_scope(html)
     ids: dict[str, tuple[int, str, int]] = {}
     counts: Counter = Counter()
     records: list[dict] = []
-    skipped = references_seen = omitted = valid_ids = 0
+    references_seen = omitted = valid_ids = 0
 
     def emit(kind, status, index, tag, attr, target, matches=0, target_node=None):
         nonlocal omitted
@@ -2232,21 +2253,7 @@ def _references_observe(html: str, url: str | None = None, *, max_records: int =
         emit("reference", status, index, node.tag, attr, token, count,
              first if count == 1 else None)
 
-    for index, node in enumerate(_walk_elements(tree.root)):
-        if node.parent in excluded:
-            excluded.add(node)
-            skipped += 1
-            continue
-        if node.tag in _REFERENCE_INERT:
-            excluded.add(node)
-        # Only actual SVG subtrees, excluding HTML foreignObject descendants.
-        if node.tag == "svg" or (node.parent in svg_nodes and node.parent.tag != "foreignobject"):
-            svg_nodes.add(node)
-        if "xml:base" in node.attributes or node.parent in xml_base_nodes:
-            xml_base_nodes.add(node)
-        if node.tag == "base" and node not in svg_nodes and "href" in node.attributes:
-            document_base = True
-        nodes.append((index, node))
+    for index, node in nodes:
         if "id" not in node.attributes:
             continue
         ident = node.attributes["id"] or ""
@@ -2533,6 +2540,199 @@ def _structure_main(argv=None) -> int:
     return int(bool(args.strict and failed))
 
 
+
+# ──── explicit asset URL observations ────
+
+_ASSET_ATTRIBUTES = {
+    "script": ("src",), "img": ("src", "srcset"), "source": ("src", "srcset"),
+    "audio": ("src",), "video": ("src", "poster"), "track": ("src",),
+    "iframe": ("src",), "embed": ("src",), "object": ("data",),
+}
+_ASSET_LINK_RELS = frozenset(("stylesheet", "icon", "preload", "modulepreload", "manifest",
+                             "apple-touch-icon", "mask-icon", "prefetch"))
+_ASSET_URL_LIMIT = 8192
+
+
+def _asset_url(value, base=None):
+    """Conservative HTTP(S) URL identity, not a browser/WHATWG URL parser.
+
+    Encode Unicode and spaces, preserve queries and escapes, strip fragments.
+    Reject ambiguous host/path syntax rather than map to an assumed file.
+    """
+    from urllib.parse import quote, urljoin, urlsplit, urlunsplit
+
+    if (not isinstance(value, str) or not value or len(value) > _ASSET_URL_LIMIT
+            or "\\" in value or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
+            or re.search(r"%(?![0-9a-fA-F]{2})", value)):
+        raise ValueError("unsupported URL spelling")
+    parts = urlsplit(urljoin(base, value) if base is not None else value)
+    if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None
+            or parts.password is not None or not parts.hostname.isascii()
+            or not re.fullmatch(r"[A-Za-z0-9.-]+", parts.hostname)
+            or re.search(r"%2e", parts.path, re.IGNORECASE)
+            or any(segment in (".", "..") for segment in parts.path.split("/"))):
+        raise ValueError("expected unambiguous absolute HTTP(S) URL")
+    port = parts.port
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError("invalid URL port")
+    host = parts.hostname.lower()
+    if port is not None and port != (443 if parts.scheme == "https" else 80):
+        host += ":" + str(port)
+    path = quote(parts.path or "/", safe="/:@!structure = SimpleNamespace(compare=_structure_compare'()*+,;=-._~%")
+    query = quote(parts.query, safe="/?:@!structure = SimpleNamespace(compare=_structure_compare'()*+,;=-._~%[]")
+    return urlunsplit((parts.scheme, host, path, query, ""))
+
+
+def _asset_attributes(node, svg):
+    attrs = node.attributes
+    if svg:
+        if node.tag in ("image", "feimage", "use"):
+            for attr in ("href", "xlink:href"):
+                if attr in attrs:
+                    # Same SVG precedence as the ID reference observer.
+                    if (attrs[attr] or "").strip(_ASCII_SPACE).startswith("#"):
+                        return ()  # local fragments belong to references.observe
+                    return (attr,)
+        return ()
+    if node.tag == "link":
+        if _ASSET_LINK_RELS.intersection((attrs.get("rel") or "").lower().split()):
+            return ("href",)
+        return ()
+    if node.tag == "input":
+        return ("src",) if (attrs.get("type") or "").lower() == "image" else ()
+    if node.tag == "iframe" and "srcdoc" in attrs:
+        return ()  # inline content, not an observed external source
+    return _ASSET_ATTRIBUTES.get(node.tag, ())
+
+
+def _assets_observe(html: str, url: str, *, declared_urls=None, max_records: int = 5000) -> dict:
+    """Compare explicit saved asset references against an optional declared URL set.
+
+    An absent declaration is not evidence of a missing file or HTTP failure.
+    No fetch, filesystem probing, CSS/JS parsing, responsive source selection,
+    browser resource-loading or execution claims. Manifest URLs are caller evidence.
+    """
+    from urllib.parse import urlsplit
+
+    if not isinstance(html, str) or len(html.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
+        raise ValueError("HTML must be a string of at most 2 MiB")
+    if type(max_records) is not int or not 1 <= max_records <= 100_000:
+        raise ValueError("max_records must be an integer in 1..100000")
+    page_url = _asset_url(url)
+    origin = urlsplit(page_url)[:2]
+    declared = None
+    if declared_urls is not None:
+        if not isinstance(declared_urls, (list, tuple)) or len(declared_urls) > 100_000:
+            raise ValueError("declared_urls must be a list or tuple of at most 100000 URLs")
+        declared = set()
+        for value in declared_urls:
+            item = _asset_url(value)
+            if item in declared:
+                raise ValueError("duplicate declared URL")
+            declared.add(item)
+
+    nodes, svg_nodes, xml_base_nodes, document_base, skipped = _static_reference_scope(html)
+    counts = Counter()
+    records = []
+    referenced = set()
+    for index, node in nodes:
+        for attr in _asset_attributes(node, node in svg_nodes):
+            if attr not in node.attributes:
+                continue
+            raw = node.attributes[attr] or ""
+            value = raw.strip(_ASCII_SPACE)
+            absolute = None
+            if not value:
+                status = "empty_reference"
+            elif attr == "srcset" or len(value) > _ASSET_URL_LIMIT:
+                status = "unsupported_reference"
+            else:
+                try:
+                    parts = urlsplit(value)
+                    if (document_base or node in xml_base_nodes) and not parts.scheme:
+                        status = "unverified_base"
+                    else:
+                        absolute = _asset_url(value, page_url)
+                        referenced.add(absolute)
+                        if declared is None:
+                            status = "unverified_inventory"
+                        elif absolute in declared:
+                            status = "declared"
+                        elif urlsplit(absolute)[:2] != origin:
+                            status = "external_unverified"
+                        else:
+                            status = "not_declared"
+                except ValueError:
+                    status = "unsupported_reference"
+            counts[status] += 1
+            if len(records) < max_records:
+                records.append({"node": index, "tag": node.tag, "attribute": attr,
+                                "raw": raw[:_ASSET_URL_LIMIT], "raw_truncated": len(raw) > _ASSET_URL_LIMIT,
+                                "url": absolute, "status": status})
+
+    total = sum(counts.values())
+    return {"schema": "blueprobe-dom-assets/1", "scope": "explicit-static-asset-attributes",
+            "url": page_url, "source_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
+            "status": "truncated" if total > len(records) else "observed" if total else "empty",
+            "complete": total == len(records), "omitted_records": total - len(records),
+            "skipped_descendants": skipped, "references": total,
+            "inventory_supplied": declared is not None,
+            "declared_count": len(declared) if declared is not None else None,
+            "unreferenced_declared_count": len(declared - referenced) if declared is not None else None,
+            "counts": dict(counts), "records": records}
+
+
+def _assets_observe_capture(capture: dict, **kwargs) -> dict:
+    if not isinstance(capture, dict):
+        raise ValueError("expected a saved DOM capture object")
+    return _assets_observe(_capture_html(capture), capture.get("url"), **kwargs)
+
+
+def _assets_main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="blueprobe.py assets",
+                                 description="Compare explicit saved asset URLs against a declared inventory")
+    ap.add_argument("path", type=Path)
+    ap.add_argument("--url", help="Absolute HTTP(S) document URL for a saved HTML/SVG file")
+    ap.add_argument("--manifest", type=Path, help="JSON array of declared absolute asset URLs")
+    ap.add_argument("--format", choices=("text", "json"), default="text")
+    ap.add_argument("--max-records", type=int, default=5000)
+    ap.add_argument("--strict", action="store_true", help="Require complete, nonempty and declared asset observations")
+    args = ap.parse_args(argv)
+    try:
+        html, captured_url = _read_saved_dom(args.path)
+        if args.url is not None and captured_url is not None and args.url != captured_url:
+            raise ValueError("explicit URL conflicts with saved capture URL")
+        declared = None
+        if args.manifest is not None:
+            with args.manifest.open("rb") as stream:
+                data = stream.read(_REFERENCE_HTML_LIMIT + 1)
+            if len(data) > _REFERENCE_HTML_LIMIT:
+                raise ValueError("asset inventory exceeds byte limit")
+            declared = json.loads(data.decode("utf-8"))
+            if not isinstance(declared, list):
+                raise ValueError("asset inventory must be a JSON array")
+        report = _assets_observe(html, args.url if args.url is not None else captured_url,
+                                 declared_urls=declared, max_records=args.max_records)
+    except (OSError, ValueError, RecursionError) as error:
+        print(f"assets: {error}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps(report, ensure_ascii=True, indent=1))
+    else:
+        print(f"{report['status']}: references={report['references']} "
+              f"inventory={report['declared_count']} omitted={report['omitted_records']}")
+        for status, count in sorted(report["counts"].items()):
+            print(f"  {status}: {count}")
+        for row in report["records"]:
+            if row["status"] != "declared":
+                print(f"  [{row['status']}] node {row['node']} {row['tag']} "
+                      f"{row['attribute']} {ascii(row['raw'])}")
+    failed = (not report["complete"] or not report["references"] or not report["inventory_supplied"]
+              or any(status != "declared" for status in report["counts"]))
+    return int(bool(args.strict and failed))
+
+
+assets = SimpleNamespace(observe=_assets_observe, observe_capture=_assets_observe_capture, main=_assets_main)
 structure = SimpleNamespace(compare=_structure_compare, main=_structure_main)
 references = SimpleNamespace(observe=_references_observe, observe_capture=_references_observe_capture, main=_references_main)
 emoji = SimpleNamespace(observe=_emoji_observe, observe_snapshot=_emoji_observe_snapshot, summarize=_emoji_summarize, emoji_sequences=emoji_sequences, main=_emoji_main)
@@ -2545,10 +2745,10 @@ github = SimpleNamespace(observe=_github_observe, main=_github_main)
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / emoji / web / github
+    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / emoji / web / github
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="\U0001f50e 取得済みページをオフラインで再解析する",
-                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · \U0001f600 emoji · \U0001f310 web · \U0001f419 github "
+                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · \U0001f600 emoji · \U0001f310 web · \U0001f419 github "
                                         "（python blueprobe.py <tool> --help）")
     ap.add_argument("url", nargs="?", help="HTTP(S) URL to fetch and classify with curl")
     ap.add_argument("--source", help="取得元モジュール名 (例: html_source)")

@@ -73,8 +73,10 @@ def test_ci_resolves_aoi_at_runtime_and_sets_source_hash_mode():
     assert 'scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --heading Aoi' in text
     assert 'ref: ${{ needs.resolve-vendor.outputs.sha }}' in text
     assert '084e009d5b7b089b316e0aee531486a0f935bc8c' not in text
-    assert 'ghi["verified_repo_ref"]' in helper
+    assert "ghi.verified_repo_ref(" in helper
+    assert 'expected_id=args.repo_id, expected_branch="main"' in helper
     assert 'ghi["repo_identity"]' not in helper
+    assert "ghi.repo_identity(" not in helper
     assert '"git", "ls-remote"' not in helper
     assert 'https://github.com/' in helper
     assert 'SOURCE_HASH_CHECK' in text

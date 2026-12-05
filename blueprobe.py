@@ -2303,15 +2303,26 @@ def _references_observe(html: str, url: str | None = None, *, max_records: int =
                         status, token = observed
                         resolve(index, node, attr, token, status)
                 continue
-            tokens = re.findall(r"[^ \t\r\n\f]+", raw) if multi or aria_single else [raw]
-            if not tokens or not raw:
+            if multi or aria_single:
+                # Iterate IDREFs rather than retaining every token, including
+                # those whose observation rows exceed the record budget.
+                tokens = re.finditer(r"[^ \t\r\n\f]+", raw)
+                first = next(tokens, None)
+                if first is None:
+                    resolve(index, node, attr, raw, "empty_reference")
+                elif aria_single and next(tokens, None) is not None:
+                    resolve(index, node, attr, raw, "invalid_reference")
+                else:
+                    resolve(index, node, attr, first.group())
+                    for token in tokens:
+                        resolve(index, node, attr, token.group())
+                continue
+            if not raw:
                 resolve(index, node, attr, raw, "empty_reference")
-                continue
-            if (aria_single and len(tokens) != 1) or (html_single and _ASCII_ID_SPACE.search(raw)):
+            elif html_single and _ASCII_ID_SPACE.search(raw):
                 resolve(index, node, attr, raw, "invalid_reference")
-                continue
-            for token in tokens:
-                resolve(index, node, attr, token)
+            else:
+                resolve(index, node, attr, raw)
 
     return {"schema": "blueprobe-dom-references/1", "url": url,
             "scope": "static-light-tree-idrefs-svg-fragments", "source_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),

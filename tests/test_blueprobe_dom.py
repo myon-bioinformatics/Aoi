@@ -837,3 +837,59 @@ def test_asset_record_limit_xprobe_boundaries(no_network):
         else:
             with pytest.raises(ValueError, match="max_records"):
                 blueprobe.assets.observe(html, url, max_records=case["value"])
+
+
+def test_reference_token_stream_preserves_ascii_and_single_idref_semantics(no_network):
+    html = ('<div id="a"></div><div id="b\u00a0c"></div>'
+            '<div aria-labelledby=" a \t b\u00a0c a "></div>'
+            '<div aria-activedescendant=" a "></div>'
+            '<div aria-activedescendant="a b"></div>'
+            '<div aria-activedescendant=" \t "></div>'
+            '<label for=" a "></label><label for=""></label>'
+            '<div aria-controls=" "></div>')
+    full = blueprobe.references.observe(html)
+    limited = blueprobe.references.observe(html, max_records=1)
+    assert [(row["target"], row["status"]) for row in full["records"]] == [
+        ("a", "resolved"), ("b\u00a0c", "resolved"), ("a", "resolved"),
+        ("a", "resolved"), ("a b", "invalid_reference"),
+        (" \t ", "empty_reference"), (" a ", "invalid_reference"),
+        ("", "empty_reference"), (" ", "empty_reference"),
+    ]
+    assert full["counts"] == limited["counts"] == {
+        "resolved": 4, "invalid_reference": 2, "empty_reference": 3,
+    }
+    assert full["references"] == limited["references"] == 9
+    assert full["complete"] and not limited["complete"]
+    assert limited["omitted_records"] == 8
+    assert limited["records"] == full["records"][:1]
+
+
+def test_reference_many_idrefs_memory_budget(no_network):
+    import gc
+    import tracemalloc
+
+    # Distinct seven-character tokens prevent single-character interning from
+    # masking the old findall list's allocation cost.
+    html = '<div aria-labelledby="' + " ".join(f"r{i:06d}" for i in range(200_000)) + '"></div>'
+    assert len(html.encode("utf-8")) < 2 * 1024 * 1024
+    gc.collect()
+    already_tracing = tracemalloc.is_tracing()
+    if not already_tracing:
+        tracemalloc.start()
+    start, _ = tracemalloc.get_traced_memory()
+    tracemalloc.reset_peak()
+    try:
+        report = blueprobe.references.observe(html, max_records=1)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        if not already_tracing:
+            tracemalloc.stop()
+
+    # Includes parsing, hashing, and the first retained row, not just tokens.
+    assert peak - start < 12 * 1024 * 1024, f"peak allocation increase: {peak - start} bytes"
+    assert report["references"] == 200_000
+    assert report["counts"] == {"missing": 200_000}
+    assert report["omitted_records"] == 199_999
+    assert report["status"] == "truncated" and not report["complete"]
+    row, = report["records"]
+    assert row["target"] == "r000000" and row["status"] == "missing"

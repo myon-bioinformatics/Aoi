@@ -1326,13 +1326,13 @@ def trace_surface(argv: list[str] | None = None) -> int:
 def load_overlap() -> None:
     """DRAgoWing load_overlap on the c001 season file."""
     sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras")]
-    from draglib.overlap import default_conditions, load_overlap as overlap
+    from dragowing import default_conditions, load_overlap as overlap
     from dragowing import read_jsonl
 
     season = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
     props = ROOT / "cycles/c001-chunichi/outputs/propositions.jsonl"
     rows = read_jsonl(season)
-    result = overlap(season, default_conditions(read_jsonl(props), rows))
+    result = overlap(season, default_conditions(read_jsonl(props), rows), backend="native")
     if not result["regions"] or sum(region["count"] for region in result["regions"]) != len(rows):
         raise SystemExit("load_overlap regions do not cover the rows")
     print(f"load_overlap rows={len(rows)} regions={len(result['regions'])}")
@@ -2431,14 +2431,14 @@ def overlap(argv=None) -> int:
             raise SystemExit("numpy が入っている。--numpy min は numpy なしの環境で動かす")
         inject("numpy", ROOT / "shrink" / "numpy_min.py")
     sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras")]
-    from draglib.overlap import default_conditions, load_overlap
+    from dragowing import default_conditions, load_overlap
     from dragowing import read_jsonl
 
     import numpy
 
     rows = read_jsonl(SEASON)
     conds = default_conditions(read_jsonl(PROPS), rows)
-    result = load_overlap(SEASON, conds)
+    result = load_overlap(SEASON, conds, backend="native")
     text = json.dumps(result, ensure_ascii=False, sort_keys=True)
     Path(a.out).write_text(text, encoding="utf-8")
     digest = hashlib.sha256(text.encode()).hexdigest()
@@ -2468,14 +2468,14 @@ def overlap_stdlib(argv=None) -> int:
         inject("numpy", ROOT / "shrink" / "numpy_min.py")
         inject("polars", ROOT / "shrink" / "polars_min.py")
     sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras")]
-    from draglib.overlap import default_conditions, load_overlap
+    from dragowing import default_conditions, load_overlap
     from dragowing import read_jsonl
 
     import numpy
     import polars
 
     rows = read_jsonl(SEASON)
-    result = load_overlap(SEASON, default_conditions(read_jsonl(PROPS), rows))
+    result = load_overlap(SEASON, default_conditions(read_jsonl(PROPS), rows), backend="native")
     text = json.dumps(result, ensure_ascii=False, sort_keys=True)
     Path(args.out).write_text(text, encoding="utf-8")
     digest = hashlib.sha256(text.encode()).hexdigest()

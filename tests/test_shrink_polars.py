@@ -251,11 +251,11 @@ def inject(name, filename):
 inject("numpy", "shrink/numpy_min.py")
 inject("polars", "shrink/polars_min.py")
 sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras")]
-from draglib.overlap import default_conditions, load_overlap
+from dragowing import default_conditions, load_overlap
 from dragowing import read_jsonl
 season = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
 rows = read_jsonl(season)
-result = load_overlap(season, default_conditions(read_jsonl(ROOT / "cycles/c001-chunichi/outputs/propositions.jsonl"), rows))
+result = load_overlap(season, default_conditions(read_jsonl(ROOT / "cycles/c001-chunichi/outputs/propositions.jsonl"), rows), backend="native")
 Path(sys.argv[2]).write_text(json.dumps(result, ensure_ascii=False, sort_keys=True), encoding="utf-8")
 """
     child = subprocess.run([sys.executable, "-c", injected, str(ROOT), str(minimal)], cwd=ROOT, capture_output=True, text=True)

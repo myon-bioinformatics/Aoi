@@ -160,6 +160,12 @@ def test_missing_scoped_capability_never_silently_passes():
                                     "python_rename_scopes": {"scripts/tool.py": "calculate"}},
                             probe=old_probe, command=None, run_bytes=None, build_env=None)
 
+def _fixture_cardinality(n, *, min_order, max_order):
+    # Known small test inputs only; deliberately not a second counting algorithm.
+    assert min_order == 1
+    return {(1, 2): 1, (2, 1): 2, (2, 2): 3}[n, max_order]
+
+
 def test_suite_rejects_overlapping_factor_assignments_before_execution():
     def plan(names, **kwargs):
         return {"cases": [{"id": "a+b", "factors": ["a", "b"]}]}
@@ -172,13 +178,13 @@ def test_suite_rejects_overlapping_factor_assignments_before_execution():
             "entry": "tool.py", "files": {"tool.py": "tool.py"},
             "factors": {"a": {"files": {"tool.py": "a.py"}},
                         "b": {"files": {"tool.py": "b.py"}}}},
-            planner=plan, probe=forbidden, command=None, run_bytes=None, build_env=None)
+            planner=plan, count_candidates=_fixture_cardinality, probe=forbidden, command=None, run_bytes=None, build_env=None)
 
 
 def test_suite_never_passes_missing_effective_mutation_receipt():
     def plan(names, **kwargs):
         return {"cases": [{"id": "a", "factors": ["a"]}],
-                "all_candidates_selected": True, "selected_count": 1}
+                "all_candidates_selected": True, "selected_count": 1, "candidate_total": 1}
 
     def probe(root, files, *, observe):
         return {"status": "pass", "candidate_attempted": True,
@@ -187,7 +193,7 @@ def test_suite_never_passes_missing_effective_mutation_receipt():
     result = na.relocation_suite(".", {
         "entry": "tool.py", "files": {"tool.py": "tool.py"},
         "factors": {"a": {"files": {"tool.py": "moved.py"}}}},
-        planner=plan, probe=probe, command=None, run_bytes=None, build_env=None)
+        planner=plan, count_candidates=_fixture_cardinality, probe=probe, command=None, run_bytes=None, build_env=None)
     assert not result["passed"] and not result["complete"]
     assert result["results"][0]["status"] == "insufficient_mutation"
     assert result["results"][0]["report"]["status"] == "pass"
@@ -234,13 +240,14 @@ def test_relocation_suite_rejects_bad_plan_inventory_before_observation(cases, c
             "entry": "tool.py", "files": {"tool.py": "tool.py"},
             "factors": {"a": {"files": {"tool.py": "a.py"}},
                         "b": {"files": {"tool.py": "b.py"}}}},
-            planner=plan, probe=forbidden, command=None, run_bytes=None, build_env=None)
+            planner=plan, count_candidates=_fixture_cardinality, probe=forbidden, command=None, run_bytes=None, build_env=None)
 
 
 def test_relocation_suite_reports_missing_ids_after_baseline_failure():
     def plan(names, **kwargs):
         return {"cases": [{"id": name, "factors": [name]} for name in names],
-                "selected_count": len(names), "all_candidates_selected": True}
+                "selected_count": len(names), "candidate_total": len(names),
+                "all_candidates_selected": True}
 
     calls = []
 
@@ -249,12 +256,94 @@ def test_relocation_suite_reports_missing_ids_after_baseline_failure():
         return {"status": "baseline_failed"}
 
     result = na.relocation_suite(".", {
-        "entry": "tool.py", "files": {"tool.py": "tool.py"},
+        "entry": "tool.py", "files": {"tool.py": "tool.py"}, "max_order": 1,
         "factors": {"a": {"files": {"tool.py": "a.py"}},
                     "b": {"files": {"tool.py": "b.py"}}}},
-        planner=plan, probe=probe, command=None, run_bytes=None, build_env=None)
+        planner=plan, count_candidates=_fixture_cardinality, probe=probe, command=None, run_bytes=None, build_env=None)
     assert len(calls) == 1
     assert result["status"] == "baseline_failed" and not result["complete"]
     assert result["evidence_inventory"]["missing"] == ["b"]
     assert not result["evidence_inventory"]["complete"]
 
+
+
+@pytest.mark.parametrize("cases", [
+    # A planner can return self-consistent IDs/counts but omit a declared factor.
+    [{"id": "a", "factors": ["a"]}],
+    # A combination does not substitute for either mandatory singleton.
+    [{"id": "a+b", "factors": ["a", "b"]}],
+    [{"id": "a", "factors": ["a"]}, {"id": "b", "factors": ["a"]}],
+    [{"id": "a", "factors": ["a"]}, {"id": "b", "factors": ["b"]},
+     {"id": "alias", "factors": ["a", "b"]}],
+    [{"id": "a", "factors": []}],
+    [{"id": "a", "factors": ["undeclared"]}],
+    [{"id": "a", "factors": ["a", "a"]}],
+    [{"id": "a", "factors": ["a"]}, {"id": "a+b", "factors": ["a", "b"]},
+     {"id": "b", "factors": ["b"]}],
+])
+def test_relocation_suite_rejects_factor_inventory_substitution(cases):
+    def plan(names, **kwargs):
+        return {"cases": cases, "selected_count": len(cases), "all_candidates_selected": True}
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid factor inventory executed an observer")
+
+    with pytest.raises(ValueError, match="plan inventory"):
+        na.relocation_suite(".", {
+            "entry": "tool.py", "files": {"tool.py": "tool.py", "data.txt": "data.txt"},
+            "factors": {"a": {"files": {"tool.py": "a.py"}},
+                        "b": {"files": {"data.txt": "b.txt"}}}},
+            planner=plan, count_candidates=_fixture_cardinality, probe=forbidden, command=None, run_bytes=None, build_env=None)
+
+
+@pytest.mark.parametrize("budget, order, groups, total, complete", [
+    (1, 2, ["a", "b"], 2, True),  # falsely shrink the candidate universe
+    (1, 2, ["a", "b"], 3, False),  # omit a required selected combination
+    (1, 2, ["a", "b", "a+b"], 2, True),  # forged total
+    (1, 2, ["a", "b", "a+b"], 3, False),  # forged completeness
+    (0, 2, ["a", "b", "a+b"], 3, True),  # exceed budget
+    (1, 1, ["a", "b", "a+b"], 3, True),  # exceed declared order
+    (0, 2, ["a", "b"], True, False),  # boolean is not a count
+])
+def test_relocation_suite_rejects_combination_inventory_substitution(
+        budget, order, groups, total, complete):
+    def plan(names, **kwargs):
+        return {"cases": [{"id": ident, "factors": ident.split("+")} for ident in groups],
+                "selected_count": len(groups), "candidate_total": total,
+                "all_candidates_selected": complete}
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid combination inventory executed an observer")
+
+    with pytest.raises(ValueError, match="plan inventory"):
+        na.relocation_suite(".", {
+            "entry": "tool.py", "files": {"tool.py": "tool.py", "data.txt": "data.txt"},
+            "max_order": order, "combination_count": budget,
+            "factors": {"a": {"files": {"tool.py": "a.py"}},
+                        "b": {"files": {"data.txt": "b.txt"}}}},
+            planner=plan, count_candidates=_fixture_cardinality, probe=forbidden, command=None, run_bytes=None, build_env=None)
+
+@pytest.mark.parametrize("supplied", [2, 1, True, None])
+def test_suite_consumes_independent_cardinality_before_observation(supplied):
+    calls = []
+
+    def count_candidates(n, *, min_order, max_order):
+        calls.append((n, min_order, max_order))
+        return supplied
+
+    def plan(names, **kwargs):
+        return {"cases": [{"id": ident, "factors": ident.split("+")}
+                          for ident in ("a", "b", "a+b")],
+                "selected_count": 3, "candidate_total": 3, "all_candidates_selected": True}
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid independent count executed an observer")
+
+    with pytest.raises(ValueError, match="plan inventory"):
+        na.relocation_suite(".", {
+            "entry": "tool.py", "files": {"tool.py": "tool.py", "data.txt": "data.txt"},
+            "factors": {"a": {"files": {"tool.py": "a.py"}},
+                        "b": {"files": {"data.txt": "b.txt"}}}},
+            planner=plan, count_candidates=count_candidates, probe=forbidden,
+            command=None, run_bytes=None, build_env=None)
+    assert calls == [(2, 1, 2)]

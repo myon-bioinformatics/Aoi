@@ -8,6 +8,7 @@ from collections import Counter
 import hashlib
 import json
 import math
+import re
 
 from nagoyaction import reconcile_evidence_ids
 from nagoyalib.parallel import dependency_batches
@@ -155,6 +156,81 @@ def role_test_plan(plan, *, graph_factory):
     ONTO's needs-filtered traversal. Definition identity includes the weights.
     """
     return _compile(plan, graph_factory)[-1]
+
+
+def checkout_scope_report(declared, observed, *, expected_scope, observed_scope):
+    """Reconcile independently resolved checkout identities for one attempt.
+
+    Each row has id, repository, commit_sha and root_tree_sha. The ID denotes
+    a declared checkout role, not a repository name; separate roles may require
+    different commits of the same repository. Observations may have None for
+    unavailable identity fields. The caller uses gh_identity and independent
+    provenance/attempt checks to establish both sides. This checks equality,
+    not authenticity, working-tree cleanliness or native test success.
+    """
+    _identifier(expected_scope)
+    if _identifier(observed_scope) != expected_scope:
+        raise ValueError("checkout attempt scope mismatch")
+    keys = {"id", "repository", "commit_sha", "root_tree_sha"}
+    expected = _rows(declared, keys)
+    if not isinstance(observed, list):
+        raise ValueError("checkout observations must be an explicit list")
+
+    def validate(row, *, nullable):
+        if not isinstance(row, dict) or set(row) != keys:
+            raise ValueError("invalid checkout identity fields")
+        _identifier(row["id"])
+        repository = row["repository"]
+        if repository is not None or not nullable:
+            if (not isinstance(repository, str)
+                    or re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", repository) is None
+                    or repository.split("/")[1] in (".", "..")):
+                raise ValueError("checkout repository must be owner/name")
+        for key in ("commit_sha", "root_tree_sha"):
+            value = row[key]
+            if value is None and nullable:
+                continue
+            if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{40}", value) is None:
+                raise ValueError("checkout identity requires full lowercase GitHub SHA")
+
+    for row in expected.values():
+        validate(row, nullable=False)
+    by_id = {}
+    for row in observed:
+        validate(row, nullable=True)
+        by_id.setdefault(row["id"], []).append(dict(row))
+    inventory = reconcile_evidence_ids(list(expected), [row["id"] for row in observed])
+    checks, verdicts = [], {}
+    for name in sorted(expected):
+        planned = expected[name]
+        received = by_id.get(name, [])
+        fields = {key: None for key in ("repository", "commit_sha", "root_tree_sha")}
+        if len(received) == 1:
+            for key in fields:
+                value = received[0][key]
+                if value is not None:
+                    fields[key] = value == planned[key]
+        if any(value is False for value in fields.values()):
+            verdict, state = False, "mismatch"
+        elif all(value is True for value in fields.values()):
+            verdict, state = True, "matched"
+        else:
+            verdict = None
+            state = "ambiguous" if len(received) > 1 else "unobserved"
+        verdicts[name] = verdict
+        checks.append({"id": name, "state": state, "expected": dict(planned),
+                       "observed": received, "fields": fields, "verdict": verdict})
+    if any(value is False for value in verdicts.values()):
+        all_matched, gate = False, "failed"
+    elif inventory["complete"] and all(value is True for value in verdicts.values()):
+        all_matched, gate = True, "passed"
+    else:
+        all_matched, gate = None, "incomplete"
+    return {"schema": "nagoyaction-checkout-scope-report/1", "scope": expected_scope,
+            "inventory": inventory, "checks": checks, "verdicts": verdicts,
+            "unexpected_observations": [row for name in inventory["unexpected"]
+                                        for row in by_id[name]],
+            "all_matched": all_matched, "gate": gate}
 
 
 def role_test_report(plan, evidence, *, expected_scope, graph_factory,

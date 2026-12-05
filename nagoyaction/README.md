@@ -522,6 +522,25 @@ resume, a sandbox, or evidence about unobserved side effects. Unknown closure
 requires execution, not replay. The existing RFP
 CI runs the actual cold/warm/fault regression with the pinned sources.
 
+### Checkout scope conformance
+
+`nagoyalib.role_tests.checkout_scope_report(declared, observed, expected_scope=..., observed_scope=...)`
+compares independently resolved and observed checkout roles for one candidate
+attempt. A row has `id`, `repository`, `commit_sha` and `root_tree_sha`.
+Multiple roles may intentionally select different commits of the same repository.
+Expected identities must be full, resolved GitHub SHAs; observed unknown fields
+are null. An omitted, duplicate or unexpected role never establishes completeness.
+An unambiguous known mismatch fails; incomplete evidence remains unknown.
+Its three-valued `all_matched` can be supplied as an ordinary condition fact to
+the existing role-test report. Resolve the expected refs independently and observe
+actual checkouts with the locked gh_identity provider; do not infer identities
+from lock filenames or assume two references to one repository must match.
+The caller establishes candidate/run/attempt provenance and actual test evidence.
+The report itself cannot authenticate receipt strings, dirty worktrees or prove
+native test success. No checkout, rerun, publish or permission change occurs.
+The existing role-test CI exercises real local Git/gh_identity, PythDRagoras,
+ONTO, SakAnalytics and xprobe faults, without a separate workflow.
+
 ### Seeded relocation factor suite
 
 The existing `relocation` command accepts an explicit identity layout and
@@ -547,7 +566,10 @@ calculate = "probe_fn"
 candidate_cwd = "workspace"
 ```
 
-Use xprobe #118 or its merged successor with `relocation_factor_cases`.
+Use xprobe #118 or its merged successor with `relocation_factor_cases`, and
+SakAnalytics #113 or its merged successor with `combination_space_size`.
+For a factor suite, pass `--saka-source /reviewed/sakanalytics.py` in addition
+to the explicit xprobe and cli_args sources; a missing provider is an error.
 NagoyAction composes the declared edits and invokes the existing observer for
 each selected case, singles first. Conflicting assignments and no-op factors
 are rejected. At most 64 combinations plus singles are executed per invocation.
@@ -560,8 +582,14 @@ provided.
 `reconcile_evidence_ids(expected_ids, observed_ids)` compares independently
 declared trial IDs and receipt IDs, without evaluating detector verdicts or
 calculating rates. Reordering is valid; duplicates, unknown/missing IDs and
-an empty inventory cannot establish coverage. The relocation suite uses the
-same API to reject duplicate or empty plans before execution and expose
+an empty inventory cannot establish coverage. The relocation suite checks that
+all independently declared factors have a unique single-factor trial before
+combinations, and that trial IDs correspond to their canonical factor lists.
+It checks candidate-space cardinality against the integer returned by
+SakAnalytics for the independently declared factor count and order, and
+applies the caller's selection budget. It does not calculate combinations or
+reimplement xprobe's seeded selection. It uses the same inventory API to
+reject duplicate or empty plans before execution and expose
 `evidence_inventory` including missing IDs after an early stop.
 
 ### Role and proposition test priorities

@@ -3846,8 +3846,8 @@ def reconcile_evidence_ids(expected_ids, observed_ids):
             "complete": bool(expected and not missing and not unexpected and not duplicates)}
 
 
-def relocation_suite(root, manifest, *, planner, probe, command, run_bytes, build_env):
-    """Compose declared coordinated factors; delegate planning and observations to xprobe."""
+def relocation_suite(root, manifest, *, planner, count_candidates, probe, command, run_bytes, build_env):
+    """Delegate candidate cardinality, planning and observations to explicit providers."""
     base_keys = {"files", "entry", "args", "stdin", "cwd", "timeout",
                  "compare_stderr", "environment"}
     suite_keys = {"factors", "seed", "max_order", "combination_count"}
@@ -3861,8 +3861,17 @@ def relocation_suite(root, manifest, *, planner, probe, command, run_bytes, buil
     if not isinstance(factors, dict) or not factors:
         raise ValueError("suite requires nonempty declared factors")
     count = manifest.get("combination_count", 32)
+    max_order = manifest.get("max_order", 2)
     if type(count) is not int or not 0 <= count <= 64:
         raise ValueError("suite combination_count must be in 0..64")
+    if type(max_order) is not int or not 1 <= max_order <= 12 or len(factors) > 12:
+        raise ValueError("invalid relocation plan inventory: factor count or order")
+    # The independent mathematical provider receives only the declaration.
+    # The xprobe planner remains the source of the actual enumerated inventory.
+    expected_total = count_candidates(len(factors), min_order=1, max_order=max_order)
+    if type(expected_total) is not int or expected_total < len(factors):
+        raise ValueError("invalid relocation plan inventory: candidate count provider")
+    expected_selected = min(expected_total, len(factors) + count)
     keys = {"files", "python_renames", "python_rename_scopes",
             "candidate_cwd", "candidate_environment"}
     for patch in factors.values():
@@ -3888,11 +3897,22 @@ def relocation_suite(root, manifest, *, planner, probe, command, run_bytes, buil
             raise ValueError("factor makes no change")
 
     plan = planner(list(factors), seed=manifest.get("seed", 0),
-                   max_order=manifest.get("max_order", 2), combination_count=count)
+                   max_order=max_order, combination_count=count)
     # Compose every selected plan before any observer runs. A factor owns an
     # explicit edit; overlapping assignments are errors, not last-write-wins.
     prepared = []
+    singleton_ids = []
     for case in plan["cases"]:
+        group = case.get("factors") if isinstance(case, dict) else None
+        if (not isinstance(group, list) or not group or len(group) > max_order
+                or any(not isinstance(name, str) or name not in factors for name in group)
+                or group != sorted(set(group))
+                or case.get("id") != "+".join(group)):
+            raise ValueError("invalid relocation plan inventory: factor identity")
+        if len(group) == 1:
+            if len(singleton_ids) != len(prepared):
+                raise ValueError("invalid relocation plan inventory: singles must precede combinations")
+            singleton_ids.append(group[0])
         candidate = {**base, "files": dict(files)}
         moves, renames, scopes, settings = {}, {}, {}, {}
         for name in case["factors"]:
@@ -3927,8 +3947,16 @@ def relocation_suite(root, manifest, *, planner, probe, command, run_bytes, buil
     expected_ids = [case["id"] for case, _ in prepared]
     # Reject invalid/duplicate plan identities before running any observer.
     reconcile_evidence_ids(expected_ids, [])
-    if (type(plan.get("selected_count")) is not int
-            or plan["selected_count"] != len(expected_ids) or not expected_ids):
+    # A self-consistent selection count is not an independent declaration.
+    # Every declared factor must appear as a single trial before combinations.
+    if not reconcile_evidence_ids(list(factors), singleton_ids)["complete"]:
+        raise ValueError("invalid relocation plan inventory: missing single-factor trials")
+    if (type(plan.get("candidate_total")) is not int
+            or plan["candidate_total"] != expected_total
+            or type(plan.get("selected_count")) is not int
+            or plan["selected_count"] != len(expected_ids)
+            or len(expected_ids) != expected_selected
+            or plan.get("all_candidates_selected") is not (expected_selected == expected_total)):
         raise ValueError("invalid selected relocation plan inventory")
 
     results = []
@@ -3976,6 +4004,8 @@ def relocation_main(argv=None):
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--xprobe-source", type=Path, required=True)
     parser.add_argument("--cli-args-source", type=Path, required=True)
+    parser.add_argument("--saka-source", type=Path,
+                        help="reviewed SakAnalytics source; required for factor suites")
     args = parser.parse_args(argv)
     try:
         with args.manifest.open("rb") as stream:
@@ -3985,8 +4015,12 @@ def relocation_main(argv=None):
         providers = {"probe": xp["relocation_probe"], "command": cli["Command"],
                      "run_bytes": cli["run_command_bytes"], "build_env": cli["build_env"]}
         if "factors" in manifest:
+            if args.saka_source is None:
+                raise ValueError("factor suites require --saka-source")
+            statistics = cli["load_vendored"]("_nagoyaction_relocation_statistics", args.saka_source)
             report = relocation_suite(args.root, manifest,
-                                      planner=xp["relocation_factor_cases"], **providers)
+                                      planner=xp["relocation_factor_cases"],
+                                      count_candidates=statistics.combination_space_size, **providers)
         else:
             report = relocation_check(args.root, manifest, **providers)
     except (OSError, ValueError, TypeError, KeyError, ImportError, RuntimeError) as exc:

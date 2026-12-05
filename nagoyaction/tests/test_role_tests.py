@@ -14,11 +14,138 @@ from pathlib import Path
 import sys
 import unittest
 
+import tempfile
+
+import nagoyaction as na
 from nagoyalib import load_cli_args
-from nagoyalib.role_tests import role_test_plan, role_test_report
+from nagoyalib.role_tests import checkout_scope_report, role_test_plan, role_test_report
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "role_tests.json"
+
+
+class CheckoutScopeTests(unittest.TestCase):
+    def setUp(self):
+        self.scope = "candidate/fixture/run-1/attempt-1"
+        self.declared = [
+            {"id": "parity", "repository": "myon-bioinformatics/ONTO",
+             "commit_sha": "a" * 40, "root_tree_sha": "b" * 40},
+            {"id": "graph", "repository": "myon-bioinformatics/ONTO",
+             "commit_sha": "c" * 40, "root_tree_sha": "d" * 40},
+        ]
+
+    def report(self, rows, **kwargs):
+        return checkout_scope_report(
+            self.declared, rows, expected_scope=self.scope,
+            observed_scope=kwargs.get("scope", self.scope))
+
+    def test_distinct_roles_for_one_repository_and_reordered_receipts(self):
+        observed = deepcopy(self.declared)
+        original = deepcopy(observed)
+        report = self.report(observed)
+        self.assertEqual(report, self.report(observed[::-1]))
+        self.assertEqual(report["gate"], "passed")
+        self.assertIs(report["all_matched"], True)
+        self.assertEqual(report["verdicts"], {"graph": True, "parity": True})
+        report["checks"][0]["observed"][0]["commit_sha"] = "e" * 40
+        self.assertEqual(observed, original)
+        self.assertEqual(self.declared, original)
+
+    def test_missing_duplicate_and_unexpected_are_not_success(self):
+        for rows, key in ((self.declared[:1], "missing"),
+                          ([self.declared[0], *self.declared], "duplicates"),
+                          ([*self.declared, dict(self.declared[0], id="other")], "unexpected")):
+            with self.subTest(key=key):
+                report = self.report(rows)
+                self.assertEqual(report["gate"], "incomplete")
+                self.assertIsNone(report["all_matched"])
+                self.assertTrue(report["inventory"][key])
+        partial = [dict(self.declared[0], root_tree_sha=None), self.declared[1]]
+        report = self.report(partial)
+        self.assertIsNone(report["verdicts"]["parity"])
+        self.assertEqual(report["gate"], "incomplete")
+        duplicate = self.report([*self.declared, dict(self.declared[0], commit_sha="e"*40)])
+        self.assertEqual(duplicate["checks"][1]["state"], "ambiguous")
+        self.assertIsNone(duplicate["verdicts"]["parity"])
+
+    def test_known_mismatch_is_not_hidden_by_missing_other_evidence(self):
+        for key, value in (("repository", "myon-bioinformatics/TaxOntOy"),
+                           ("commit_sha", "e"*40), ("root_tree_sha", "e"*40)):
+            with self.subTest(key=key):
+                report = self.report([dict(self.declared[0], **{key: value})])
+                self.assertEqual(report["gate"], "failed")
+                self.assertIs(report["all_matched"], False)
+                self.assertIs(report["verdicts"]["parity"], False)
+                self.assertIsNone(report["verdicts"]["graph"])
+        wrong = [dict(self.declared[0], commit_sha="e"*40, root_tree_sha=None)]
+        self.assertIs(self.report(wrong)["all_matched"], False)
+
+    def test_scope_and_malformed_identities_fail_closed(self):
+        with self.assertRaisesRegex(ValueError, "scope mismatch"):
+            self.report(self.declared, scope=self.scope.replace("attempt-1", "attempt-2"))
+        for rows in (None, [{**self.declared[0], "commit_sha": "main"}],
+                     [{**self.declared[0], "root_tree_sha": "a"*39}],
+                     [{**self.declared[0], "repository": "https://github.com/o/r"}],
+                     [{**self.declared[0], "id": " parity"}],
+                     [{**self.declared[0], "extra": True}]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                self.report(rows)
+        for declared in ([], [self.declared[0], self.declared[0]],
+                         [dict(self.declared[0], commit_sha=None)]):
+            with self.subTest(declared=declared), self.assertRaises(ValueError):
+                checkout_scope_report(declared, [], expected_scope=self.scope,
+                                      observed_scope=self.scope)
+
+    def test_real_gh_identity_observes_local_checkout_roles(self):
+        # Local fixture only: independently record the Git identities when
+        # committing, then observe the actual checkouts using the locked GHI.
+        ghi = na._link_provider("gh_identity")
+        self.assertIsNotNone(ghi)
+        cli = load_cli_args()
+        lock = json.loads((Path(na.__file__).resolve().parent / "vendor.lock.json").read_text())
+        entry = next(row for row in lock["files"] if row["destination"] == "vendor/gh_identity.py")
+        self.assertEqual(ghi.git_blob_sha(Path(ghi.__file__).read_bytes()), entry["blob_sha"])
+
+        def git(root, *args):
+            return cli.run_command(cli.Command(("git", *args)), cwd=root,
+                                   check=True, timeout=10).stdout.strip()
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            graph, parity = root / "graph", root / "parity"
+            graph.mkdir()
+            git(graph, "init", "-q", "--object-format=sha1")
+            (graph / "tracked.py").write_text("value = 1\n", encoding="utf-8")
+            git(graph, "add", "tracked.py")
+            git(graph, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+                "commit", "-qm", "first")
+            old_commit, old_tree = git(graph, "rev-parse", "HEAD"), git(graph, "rev-parse", "HEAD^{tree}")
+            git(root, "clone", "-q", "--no-hardlinks", str(graph), str(parity))
+            (graph / "tracked.py").write_text("value = 2\n", encoding="utf-8")
+            git(graph, "add", "tracked.py")
+            git(graph, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+                "commit", "-qm", "second")
+            new_commit, new_tree = git(graph, "rev-parse", "HEAD"), git(graph, "rev-parse", "HEAD^{tree}")
+            url = "https://github.com/myon-bioinformatics/ONTO.git"
+            git(graph, "remote", "add", "origin", url)
+            git(parity, "remote", "set-url", "origin", url)
+
+            self.declared = [
+                dict(self.declared[0], commit_sha=old_commit, root_tree_sha=old_tree),
+                dict(self.declared[1], commit_sha=new_commit, root_tree_sha=new_tree),
+            ]
+
+            def observe(identity, checkout):
+                scope = ghi.git_scope_identity(checkout, paths=["tracked.py"])
+                return {"id": identity, "repository": ghi.remote_repository(checkout)["full_name"],
+                        "commit_sha": scope["commit_sha"], "root_tree_sha": scope["root_tree_sha"]}
+
+            self.assertNotEqual(old_tree, new_tree)
+            self.assertIs(self.report([observe("parity", parity), observe("graph", graph)])["all_matched"], True)
+            wrong = self.report([observe("parity", graph), observe("graph", graph)])
+            self.assertEqual(wrong["gate"], "failed")
+            self.assertEqual(wrong["checks"][1]["fields"],
+                             {"repository": True, "commit_sha": False, "root_tree_sha": False})
 
 
 class RoleTestsIntegration(unittest.TestCase):
@@ -308,6 +435,49 @@ class RoleTestsIntegration(unittest.TestCase):
         self.assertIs(result["passed"], True)
         self.assertEqual(result["detected"], 1)
         self.assertEqual(result, xprobe.probe_reference_mutations(**context, check=accepts))
+
+    def test_checkout_scope_fact_gates_role_report_with_real_providers(self):
+        rows = [{"id": "parity", "repository": "myon-bioinformatics/ONTO",
+                 "commit_sha": "a"*40, "root_tree_sha": "b"*40}]
+
+        def evaluate(observed, scope=self.scope):
+            check = checkout_scope_report(rows, observed, expected_scope=self.scope,
+                                          observed_scope=scope)
+            evidence = self.evidence()
+            self.observation(evidence, "receipt")["facts"]["complete"] = check["all_matched"]
+            return self.report(evidence)
+
+        self.assertEqual(evaluate(rows)["gate"], "passed")
+        self.assertEqual(evaluate([])["gate"], "incomplete")
+        self.assertEqual(evaluate(rows + rows)["gate"], "incomplete")
+        self.assertEqual(evaluate([dict(rows[0], commit_sha="c"*40)])["gate"], "failed")
+        with self.assertRaisesRegex(ValueError, "scope mismatch"):
+            evaluate(rows, "other-attempt")
+
+    def test_checkout_scope_mutations_with_real_xprobe(self):
+        xprobe = self.optional_provider("RFP_XPROBE_SOURCE", "nagoya_role_tests_checkout_xprobe")
+        expected = [{"id": "parity", "repository": "myon-bioinformatics/ONTO",
+                     "commit_sha": "a"*40, "root_tree_sha": "b"*40}]
+        source = json.dumps({"scope": self.scope, "rows": expected}, sort_keys=True)
+
+        def accepts(text):
+            document = json.loads(text)
+            try:
+                result = checkout_scope_report(expected, document["rows"],
+                    expected_scope=self.scope, observed_scope=document["scope"])
+            except ValueError:
+                return False
+            return result["gate"] == "passed"
+
+        context = {"source": source, "replacements": [
+            ["a"*40, "c"*40], ["b"*40, "d"*40], ["attempt-1", "attempt-2"]],
+            "seed": self.fixture["seed"], "count": 32,
+            "max_bytes": 1_000_000, "max_candidates": 10000}
+        receipt = xprobe.probe_reference_mutations(**context, check=accepts)
+        xprobe.verify_reference_mutation_receipt(receipt, context=context)
+        self.assertEqual(receipt["candidate_total"], 3)
+        self.assertEqual(receipt["detected"], 3)
+        self.assertTrue(receipt["passed"])
 
     def test_real_dragowing_keeps_role_ids_and_relations(self):
         dra = self.optional_provider("RFP_DRA_SOURCE", "nagoya_role_tests_dragowing")

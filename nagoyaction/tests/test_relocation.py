@@ -183,7 +183,8 @@ def test_suite_rejects_overlapping_factor_assignments_before_execution():
 
 def test_suite_never_passes_missing_effective_mutation_receipt():
     def plan(names, **kwargs):
-        return {"cases": [{"id": "a", "factors": ["a"]}],
+        return {"schema": "xprobe-relocation-factors/1", **kwargs,
+                "cases": [{"id": "a", "factors": ["a"]}],
                 "all_candidates_selected": True, "selected_count": 1, "candidate_total": 1}
 
     def probe(root, files, *, observe):
@@ -245,7 +246,8 @@ def test_relocation_suite_rejects_bad_plan_inventory_before_observation(cases, c
 
 def test_relocation_suite_reports_missing_ids_after_baseline_failure():
     def plan(names, **kwargs):
-        return {"cases": [{"id": name, "factors": [name]} for name in names],
+        return {"schema": "xprobe-relocation-factors/1", **kwargs,
+                "cases": [{"id": name, "factors": [name]} for name in names],
                 "selected_count": len(names), "candidate_total": len(names),
                 "all_candidates_selected": True}
 
@@ -347,3 +349,43 @@ def test_suite_consumes_independent_cardinality_before_observation(supplied):
             planner=plan, count_candidates=count_candidates, probe=forbidden,
             command=None, run_bytes=None, build_env=None)
     assert calls == [(2, 1, 2)]
+
+
+@pytest.mark.parametrize("field,value", [
+    ("seed", 42), ("seed", True), ("max_order", 1),
+    ("combination_count", 0), ("combination_count", True),
+    ("schema", "unknown/1"), ("seed", None),
+])
+def test_suite_rejects_plan_from_different_selection_conditions(field, value):
+    def plan(names, **kwargs):
+        # IDs and counts are valid, but the receipt describes another selection.
+        return {"schema": "xprobe-relocation-factors/1", **kwargs,
+                "cases": [{"id": ident, "factors": ident.split("+")}
+                          for ident in ("a", "b", "a+b")],
+                "selected_count": 3, "candidate_total": 3,
+                "all_candidates_selected": True, field: value}
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("unbound selection executed an observer")
+
+    with pytest.raises(ValueError, match="selection conditions"):
+        na.relocation_suite(".", {
+            "entry": "tool.py", "files": {"tool.py": "tool.py", "data.txt": "data.txt"},
+            "seed": 1, "max_order": 2, "combination_count": 1,
+            "factors": {"a": {"files": {"tool.py": "a.py"}},
+                        "b": {"files": {"data.txt": "b.txt"}}}},
+            planner=plan, count_candidates=_fixture_cardinality,
+            probe=forbidden, command=None, run_bytes=None, build_env=None)
+
+
+@pytest.mark.parametrize("seed", [True, 1.0, 2**63, -(2**63)-1, None])
+def test_suite_rejects_invalid_declared_seed_before_provider(seed):
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid seed reached a provider")
+
+    with pytest.raises(ValueError, match="plan inventory: seed"):
+        na.relocation_suite(".", {
+            "entry": "tool.py", "files": {"tool.py": "tool.py"},
+            "seed": seed, "factors": {"a": {"files": {"tool.py": "a.py"}}}},
+            planner=forbidden, count_candidates=forbidden,
+            probe=forbidden, command=None, run_bytes=None, build_env=None)

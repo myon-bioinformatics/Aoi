@@ -365,7 +365,7 @@ def test_gram_preserves_strictly_positive_small_component(monkeypatch, shape, sm
 # scripts/shrink_module.py と、生成した shrink/numpy_min.py の同値性（本物の numpy と比べる）。
 
 
-ENTRY = "dragowing/draglib/overlap.py:load_overlap"
+ENTRY = "dragowing/dragowing.py:load_overlap"
 ENTRIES = [ENTRY, "queryu/queryulib/suggest.py:suggest"]
 
 
@@ -380,6 +380,11 @@ def test_analyze_follows_into_rule_search():
     used, visited = sm.analyze("numpy", [ENTRY])
     assert "pythdragoras/pythlib/rule_search.py:_masks_to_matrix" in visited
     assert {"asarray", "ones", "flatnonzero", "zeros", "frombuffer", "uint8", "unpackbits"} <= set(used)
+
+
+def test_analyze_refuses_missing_entry():
+    with pytest.raises(ValueError, match=":renamed_entry"):
+        sm.analyze("numpy", ["dragowing/dragowing.py:renamed_entry"])
 
 
 def test_generated_file_is_current():

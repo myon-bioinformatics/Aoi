@@ -5,14 +5,14 @@
 
 - survey: ソース全体で ``import <pkg> as X`` / ``from <pkg> import y`` を探し、``X.attr`` の参照をファイルごとに数える。
 - analyze: 入口の関数かクラス（``path.py:func``）から、同じモジュールの関数呼び出しと、``mod.func(...)``
-  （``mod`` がプロジェクトのモジュール名）をたどり、到達した関数の中の ``X.attr`` だけを集める。
+  （``mod`` がプロジェクトのモジュール名）、関数内のローカルソースへの明示的な import をたどる。
 - generate: 集めた名前ごとに、下の実装表から pure-Python の実装を取り出して ``<pkg>_min.py`` を書く。
   numpy は C なので、実装表（NUMPY_IMPLS）は標準ライブラリでの忠実な書き直し。
   使う名前から ast で依存をたどり、必要なトップレベルの定義だけを切り出す。表にない名前があれば失敗して名前を出す。
 
     python scripts/shrink_module.py survey numpy
-    python scripts/shrink_module.py analyze numpy dragowing/draglib/overlap.py:load_overlap
-    python scripts/shrink_module.py generate numpy dragowing/draglib/overlap.py:load_overlap queryu/queryulib/suggest.py:suggest \\
+    python scripts/shrink_module.py analyze numpy dragowing/dragowing.py:load_overlap
+    python scripts/shrink_module.py generate numpy dragowing/dragowing.py:load_overlap queryu/queryulib/suggest.py:suggest \\
         --out shrink/numpy_min.py [--check]
 
 制限: 配列のメソッドや演算子（``a.sum()``、``~a``、``a[i, j]``）は型がわからないので ast では拾えない。
@@ -132,10 +132,35 @@ def analyze(pkg: str, entries: list[str], root: Path = ROOT) -> tuple[Counter, l
         return {n.name: n for n in tree_of(path).body
                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
 
+    def local_imports(path: Path, node: ast.AST) -> dict[str, tuple[Path, str]]:
+        imports = {}
+        for sub in ast.walk(node):
+            if not isinstance(sub, ast.ImportFrom) or sub.level or not sub.module:
+                continue
+            # The nearest source root wins; never import or execute the module.
+            module = Path(*sub.module.split("."))
+            for parent in path.parents:
+                if not parent.is_relative_to(root):
+                    break
+                candidates = (parent / module.with_suffix(".py"), parent / module / "__init__.py")
+                source = next((p.resolve() for p in candidates if p.is_file()), None)
+                if source is None:
+                    continue
+                if source.is_relative_to(root):
+                    for alias in sub.names:
+                        if alias.name != "*":
+                            imports[alias.asname or alias.name] = (source, alias.name)
+                break
+        return imports
+
+    root = root.resolve()
     todo = []
     for e in entries:
         file, func = e.split(":")
-        todo.append(((root / file).resolve(), func))
+        path = (root / file).resolve()
+        if func not in funcs(path):
+            raise ValueError(f"入口の定義が見つからない: {e}")
+        todo.append((path, func))
     seen, used = set(), Counter()
     while todo:
         path, name = todo.pop()
@@ -148,12 +173,15 @@ def analyze(pkg: str, entries: list[str], root: Path = ROOT) -> tuple[Counter, l
         mods, names = _aliases(tree_of(path), pkg)
         used += _uses(fn, mods, names)
         local = funcs(path)
+        imports = local_imports(path, fn)
         for sub in ast.walk(fn):
             if not isinstance(sub, ast.Call):
                 continue
             f = sub.func
             if isinstance(f, ast.Name) and f.id in local:
                 todo.append((path, f.id))
+            elif isinstance(f, ast.Name) and f.id in imports:
+                todo.append(imports[f.id])
             elif isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in index:
                 for cand in index[f.value.id]:
                     if f.attr in funcs(cand):

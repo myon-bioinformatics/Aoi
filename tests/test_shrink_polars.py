@@ -16,7 +16,7 @@ import shrink_module as sm  # noqa: E402
 import shrink_polars as sp  # noqa: E402
 from cli_args import run_cli  # noqa: E402
 
-ENTRY = ["dragowing/draglib/overlap.py:load_overlap", "pythdragoras/pythlib/propositions.py:_cond"]
+ENTRY = ["dragowing/dragowing.py:load_overlap", "pythdragoras/pythlib/propositions.py:_cond"]
 SEASON = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
 
 
@@ -32,7 +32,7 @@ def _write(path: Path, rows: list[dict]) -> None:
 
 
 def test_analyze_does_not_follow_imported_cond():
-    used, visited = sm.analyze("polars", ["dragowing/draglib/overlap.py:load_overlap"])
+    used, visited = sm.analyze("polars", ["dragowing/dragowing.py:load_overlap"])
     assert "pythdragoras/pythlib/propositions.py:_cond" not in visited
     assert "col" not in used
     assert {"read_ndjson", "DataFrame"} <= set(used)
@@ -134,7 +134,8 @@ def test_absent_discovers_only_the_c001_surface():
     assert "succeeded regions=8" in out.stdout
     lines = (ROOT / "dragowing/draglib/overlap.py").read_text(encoding="utf-8").splitlines()
     read_line = next(i for i, line in enumerate(lines, 1) if "frame = pl.read_ndjson(path)" in line)
-    assert f"dragowing/draglib/overlap.py:{read_line}:load_overlap" in out.stdout
+    assert f"dragowing/draglib/overlap.py:{read_line}:" in out.stdout
+    assert ":load_overlap <- dragowing/draglib/overlap.py:" in out.stdout
 
 
 def test_trace_names_methods_the_ast_misses():

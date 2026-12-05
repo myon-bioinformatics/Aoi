@@ -79,7 +79,20 @@ class ReportContract(unittest.TestCase):
 
     def test_existing_workflow_invokes_the_pinned_public_session_cli(self):
         workflow = (ROOT / ".github/workflows/id-transfer-evaluation.yml").read_text(encoding="utf-8")
-        self.assertIn("ref: c58e4ef9e6222933cae082c80f906fcb67d81bab", workflow)
+        self.assertIn("ref: 47feb1e0279a7eb759d74badc8be85559d01b19d", workflow)
+        # The provider's existing sparse relocation regression uses this exact set.
+        checkout = workflow.split("repository: myon-bioinformatics/TalkCompress", 1)[1]
+        sparse = checkout.split("sparse-checkout: |", 1)[1].split("sparse-checkout-cone-mode:", 1)[0]
+        self.assertEqual(sparse.split(), [
+            "talkcompress.py",
+            "RulePeerCodec/snapshot_delta.py",
+            "RulePeerCodec/json_lexicon.py",
+            "RulePeerCodec/session_cost.py",
+            "RulePeerCodec/rulebook.py",
+            "talklib/compare_spell_alphabets.py",
+            "talklib/snapshot_session.py",
+            "talklib/tokenizer.py",
+        ])
         self.assertIn("talkcompress.py session", workflow)
         self.assertIn("run: python -S scripts/ci_checks.py id-transfer-eval", workflow)
         self.assertEqual(workflow.count('- "scripts/ci_checks.py"'), 2)

@@ -8,13 +8,18 @@ import json
 import os
 import sys
 from pathlib import Path
-from runpy import run_path
-
 ROOT = Path(__file__).resolve().parents[1]
-_cli_args = run_path(str(ROOT / "vendor/cli_args.py"))
-Command, run_command, run_command_bytes = (
-    _cli_args[key] for key in ("Command", "run_command", "run_command_bytes")
-)
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import queryu
+
+if Path(queryu.__file__).resolve() != ROOT / "queryu.py":
+    raise ImportError("QueRyu CI requires queryu.py from its own checkout")
+_cli_args = queryu.load_vendored("queryu_cli_args", "vendor/cli_args.py")
+Command = _cli_args.Command
+run_command = _cli_args.run_command
+run_command_bytes = _cli_args.run_command_bytes
 NAGOYA_HEAD = "4c1c6cabb278e6bd69192090da8768130f987e30"
 
 
@@ -43,16 +48,16 @@ def cmd_resolve_deps(*, event_name: str, ref: str, aoi_ref: str, blueprobe_ref: 
     strict = _is_strict(event_name, ref)
     mode = "strict" if strict else "report-only"
     _append_summary(f"## Dependency resolution\nSource provenance mode: {mode}\n")
-    ghi = run_path(str(ROOT / "vendor/gh_identity.py"))
+    ghi = queryu.load_vendored("queryu_gh_identity", "vendor/gh_identity.py")
     resolved = []
     for key, repo, repo_id, override in (
         ("aoi", "myon-bioinformatics/Aoi", 1402862784, aoi_ref),
         ("blueprobe", "myon-bioinformatics/BlueProbe", 1418210841, blueprobe_ref),
     ):
         try:
-            row = ghi["verified_repo_ref"](repo, override or "refs/heads/main",
+            row = ghi.verified_repo_ref(repo, override or "refs/heads/main",
                                           expected_id=repo_id, expected_branch="main")
-        except (ghi["Error"], ValueError) as exc:
+        except (ghi.Error, ValueError) as exc:
             raise SystemExit(f"repository/ref verification failed for {repo}: {exc}") from exc
         resolved.append((key, row))
     gh_out = os.environ.get("GITHUB_OUTPUT", "").strip()

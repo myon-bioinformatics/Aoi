@@ -93,7 +93,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: c58e4ef9e6222933cae082c80f906fcb67d81bab
+          ref: 47feb1e0279a7eb759d74badc8be85559d01b19d
           path: .test-deps/talkcompress
           persist-credentials: false
           sparse-checkout: |
@@ -102,10 +102,9 @@ jobs:
             RulePeerCodec/json_lexicon.py
             RulePeerCodec/session_cost.py
             RulePeerCodec/rulebook.py
-            scripts/compare_spell_alphabets.py
-            scripts/snapshot_session.py
-            scripts/tokenizer_compat.py
-            scripts/tense_matrix.py
+            talklib/compare_spell_alphabets.py
+            talklib/snapshot_session.py
+            talklib/tokenizer.py
           sparse-checkout-cone-mode: false
       - name: Measure exact retrieval-result session transport
         timeout-minutes: 2

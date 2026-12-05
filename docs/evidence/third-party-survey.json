@@ -866,7 +866,7 @@
       "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1493,
+      "attribute_uses": 1496,
       "attributes": {
         "ExitCode.OK": 7,
         "ExitCode.TESTS_FAILED": 4,
@@ -878,11 +878,11 @@
         "fixture": 56,
         "hookimpl": 3,
         "importorskip": 12,
-        "mark.parametrize": 321,
+        "mark.parametrize": 322,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 585,
+        "raises": 587,
         "skip": 12,
         "warns": 3,
         "xfail": 1
@@ -1007,15 +1007,15 @@
           "import_sites": 13
         },
         "tests": {
-          "attribute_uses": 421,
+          "attribute_uses": 424,
           "attributes": {
             "approx": 113,
             "fail": 8,
             "fixture": 18,
             "importorskip": 1,
-            "mark.parametrize": 104,
+            "mark.parametrize": 105,
             "mark.skipif": 3,
-            "raises": 169,
+            "raises": 171,
             "skip": 5
           },
           "dynamic_import_sites": 0,
@@ -3400,7 +3400,8 @@
     {
       "attributes": {
         "fixture": 1,
-        "raises": 4
+        "mark.parametrize": 1,
+        "raises": 6
       },
       "dynamic_lines": [],
       "file": "tests/test_research_loop.py",

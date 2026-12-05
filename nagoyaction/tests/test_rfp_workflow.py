@@ -592,5 +592,179 @@ class RfpContract(unittest.TestCase):
             self.assertIn("nagoyaction-relocation-error/1", result.stderr)
 
 
+
+    def test_real_checkpoint_replay_rejects_unverified_skip(self):
+        # The existing RFP lane supplies canonical ONTO and cli_args checkouts.
+        # Normal pytest runs without those explicit sources do not claim coverage.
+        import runpy
+        from hashlib import sha256
+        from nagoyalib.checkpoint import pipeline_execution_conformance, restore_checkpoint
+        from nagoyalib.diagram_records import pipeline_diagram_data, pipeline_step_ids
+
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real checkpoint replay is exercised by the RFP CI lane")
+        onto_source = os.environ.get("RFP_ONTO_SOURCE")
+        self.assertTrue(onto_source, "missing pinned ONTO source")
+        onto = runpy.run_path(onto_source)
+        cli = runpy.run_path(str(Path(source).resolve().parent / "vendor/cli_args.py"))
+        cccc = na._link_provider("cacherecycle")
+        self.assertIsNotNone(cccc)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            original = (
+                "from pathlib import Path\nimport sys\n"
+                "if sys.argv[1] == 'build':\n"
+                "    Path('state.bin').write_bytes(b'checkpoint')\n"
+                "else:\n"
+                "    Path('result.bin').write_bytes(Path('state.bin').read_bytes() + b'!')\n"
+            ).encode()
+            def setup(name):
+                workspace = root / name
+                workspace.mkdir()
+                (workspace / "tool.py").write_bytes(original)
+                return {"name": "checkpoint-demo", "_root": workspace, "step": [
+                    {"name": "build", "run": [sys.executable, "-E", "-s", "-S", "tool.py", "build"],
+                     "outputs": ["state.bin"]},
+                    {"name": "finish", "run": [sys.executable, "-E", "-s", "-S", "tool.py", "finish"],
+                     "outputs": ["result.bin"]}]}
+            seen = []
+            def runner(argv, *, cwd, check):
+                seen.append((cwd.name, argv[-1]))
+                env = {k: os.environ[k] for k in ("SYSTEMROOT", "WINDIR") if k in os.environ}
+                env.update({k: str(cwd) for k in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+                return cli["run_command_bytes"](
+                    cli["Command"](tuple(argv)), cwd=cwd, env=cli["build_env"](env, inherit=False),
+                    stdin=b"", timeout=10, max_output_bytes=4096)
+            def verify(plan, records, verified=()):
+                return pipeline_execution_conformance(
+                    plan, records, graph_factory=onto["Graph"],
+                    compare=onto["execution_conformance"], verified_restorations=verified)
+
+            base = setup("baseline")
+            baseline = []
+            self.assertEqual(na.run(base, quiet=True, records=baseline, runner=runner), 0)
+            base_plan = json.loads(na.show(base, json_output=True))
+            self.assertTrue(verify(base_plan, baseline)["passed"])
+            ids = pipeline_step_ids(base_plan)
+            self.assertEqual(list(ids.values()),
+                             [node["id"] for node in pipeline_diagram_data(base_plan)["nodes"]])
+            data = (base["_root"] / "state.bin").read_bytes()
+            expected = {"key": sha256(b"fixture-checkpoint").hexdigest(),
+                        "sha256": sha256(data).hexdigest(), "size": len(data)}
+            cache = cccc.BinaryCache(root / "cache", max_bytes=4096)
+            replay = setup("replay")
+            plan = json.loads(na.show(replay, json_output=True))
+            with self.assertRaises(KeyError):
+                restore_checkpoint(plan, baseline[0], cache=cache, expected=expected)
+            self.assertFalse((replay["_root"] / "state.bin").exists())
+            cache[expected["key"]] = b"X" * len(data)
+            with self.assertRaises(cccc.IntegrityError):
+                restore_checkpoint(plan, baseline[0], cache=cache, expected=expected)
+            self.assertFalse((replay["_root"] / "state.bin").exists())
+            cache[expected["key"]] = data
+            restored, verified = restore_checkpoint(plan, baseline[0], cache=cache, expected=expected)
+            self.assertEqual(verified, ids["build"])
+            with self.assertRaises(FileExistsError):
+                restore_checkpoint(plan, baseline[0], cache=cache, expected=expected)
+            suffix = []
+            self.assertEqual(na.run(replay, start="finish", quiet=True, runner=runner, records=suffix), 0)
+            self.assertEqual((replay["_root"] / "result.bin").read_bytes(),
+                             (base["_root"] / "result.bin").read_bytes())
+            self.assertEqual(seen, [("baseline", "build"), ("baseline", "finish"), ("replay", "finish")])
+            report = verify(plan, [restored, *suffix], [verified])
+            self.assertTrue(report["passed"], report)
+            self.assertEqual(report["observations"], [
+                {"id": ids["build"], "status": "restored"},
+                {"id": ids["finish"], "status": "completed"}])
+            # Even a successful suffix with identical output cannot prove the skipped prerequisite.
+            incomplete = verify(plan, suffix)
+            self.assertFalse(incomplete["passed"])
+            self.assertEqual(incomplete["missing_ids"], [ids["build"]])
+            self.assertIn("prerequisites_unsatisfied", [f["kind"] for f in incomplete["findings"]])
+            forged = verify(plan, [restored, *suffix])
+            self.assertFalse(forged["passed"])
+            self.assertIn("unverified_restoration", [f["kind"] for f in forged["findings"]])
+            wrong = {**baseline[0], "argv": ["other"]}
+            with self.assertRaisesRegex(ValueError, "command differs"):
+                verify(plan, [wrong, *suffix])
+            failed = {**baseline[0], "returncode": 7}
+            with self.assertRaisesRegex(ValueError, "successful baseline"):
+                restore_checkpoint(plan, failed, cache=cache, expected=expected)
+            self.assertEqual((base["_root"] / "tool.py").read_bytes(), original)
+            self.assertEqual((replay["_root"] / "tool.py").read_bytes(), original)
+            self.assertEqual((base["_root"] / "state.bin").read_bytes(), data)
+            self.assertFalse(list(replay["_root"].glob(".checkpoint-*")))
+
+
+
+    def test_real_declared_relocation_suite(self):
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real factor suite is exercised by the RFP CI lane")
+        xp = Path(source).resolve()
+        cli = xp.parent / "vendor/cli_args.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            provider = root / "provider.py"
+            entry = root / "caller.py"
+            config = root / "suite.toml"
+            original = "def calculate(): return 42\n"
+            clean = "import provider\nprint(provider.calculate())\n"
+            provider.write_text(original, encoding="utf-8")
+            entry.write_text(clean, encoding="utf-8")
+            manifest = (
+                'entry = "caller.py"\nseed = 42\nmax_order = 3\ncombination_count = 4\n'
+                '[files]\n"provider.py" = "provider.py"\n"caller.py" = "caller.py"\n'
+                '[factors.module.files]\n"provider.py" = "probe_module.py"\n'
+                '[factors.module.python_renames."caller.py"]\nprovider = "probe_module"\n'
+                '[factors.function.python_renames."provider.py"]\ncalculate = "probe_fn"\n'
+                '[factors.function.python_renames."caller.py"]\ncalculate = "probe_fn"\n'
+                '[factors.cwd]\ncandidate_cwd = "workspace"\n')
+            cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
+                   str(config), "--root", tmp, "--xprobe-source", str(xp), "--cli-args-source", str(cli)]
+
+            def invoke(text, code):
+                config.write_text(text, encoding="utf-8")
+                result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                if code == 2:
+                    self.assertIn("nagoyaction-relocation-error/1", result.stderr)
+                    return None
+                return json.loads(result.stdout)
+
+            full = invoke(manifest, 0)
+            self.assertTrue(full["passed"])
+            self.assertTrue(full["complete"])
+            self.assertEqual(full["executed_count"], 7)
+            self.assertTrue(all(row["status"] == "pass" for row in full["results"]))
+            sample = invoke(manifest.replace("combination_count = 4", "combination_count = 1"), 1)
+            self.assertEqual(sample["status"], "incomplete")
+            self.assertEqual(sample["executed_count"], 4)
+            self.assertEqual(sample["plan"]["cases"], full["plan"]["cases"][:4])
+            self.assertFalse(sample["passed"])
+
+            hidden = clean + "print(getattr(provider, 'calculate')())\n"
+            entry.write_text(hidden, encoding="utf-8")
+            stale = invoke(manifest, 1)
+            self.assertTrue(stale["complete"])
+            self.assertEqual(stale["status"], "failed")
+            for row in stale["results"]:
+                expected = "relocated_failed" if "function" in row["factors"] else "pass"
+                self.assertEqual(row["status"], expected, row)
+            self.assertEqual(entry.read_text(encoding="utf-8"), hidden)
+            self.assertEqual(provider.read_text(encoding="utf-8"), original)
+            self.assertFalse((root / "probe_module.py").exists())
+            entry.write_text(clean + "raise RuntimeError('baseline')\n", encoding="utf-8")
+            baseline = invoke(manifest, 1)
+            self.assertEqual(baseline["status"], "baseline_failed")
+            self.assertEqual(baseline["executed_count"], 1)
+            self.assertFalse(baseline["complete"])
+            entry.write_text(clean, encoding="utf-8")
+            invoke(manifest.replace("combination_count = 4", "combination_count = 64")
+                   + '[factors.duplicate.python_renames."caller.py"]\ncalculate = "probe_other"\n', 2)
+            self.assertEqual(entry.read_text(encoding="utf-8"), clean)
+
+
 if __name__ == "__main__":
     unittest.main()

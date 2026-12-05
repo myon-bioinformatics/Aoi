@@ -159,3 +159,36 @@ def test_missing_scoped_capability_never_silently_passes():
                                     "python_renames": {"scripts/tool.py": {"value": "probe"}},
                                     "python_rename_scopes": {"scripts/tool.py": "calculate"}},
                             probe=old_probe, command=None, run_bytes=None, build_env=None)
+
+def test_suite_rejects_overlapping_factor_assignments_before_execution():
+    def plan(names, **kwargs):
+        return {"cases": [{"id": "a+b", "factors": ["a", "b"]}]}
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid combination executed an observer")
+
+    with pytest.raises(ValueError, match="overlapping factor"):
+        na.relocation_suite(".", {
+            "entry": "tool.py", "files": {"tool.py": "tool.py"},
+            "factors": {"a": {"files": {"tool.py": "a.py"}},
+                        "b": {"files": {"tool.py": "b.py"}}}},
+            planner=plan, probe=forbidden, command=None, run_bytes=None, build_env=None)
+
+
+def test_suite_never_passes_missing_effective_mutation_receipt():
+    def plan(names, **kwargs):
+        return {"cases": [{"id": "a", "factors": ["a"]}],
+                "all_candidates_selected": True, "selected_count": 1}
+
+    def probe(root, files, *, observe):
+        return {"status": "pass", "candidate_attempted": True,
+                "mutation_plan": {"relative_paths_changed": 0, "contents_changed": 0}}
+
+    result = na.relocation_suite(".", {
+        "entry": "tool.py", "files": {"tool.py": "tool.py"},
+        "factors": {"a": {"files": {"tool.py": "moved.py"}}}},
+        planner=plan, probe=probe, command=None, run_bytes=None, build_env=None)
+    assert not result["passed"] and not result["complete"]
+    assert result["results"][0]["status"] == "insufficient_mutation"
+    assert result["results"][0]["report"]["status"] == "pass"
+

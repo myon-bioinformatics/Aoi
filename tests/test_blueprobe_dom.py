@@ -678,3 +678,39 @@ def test_asset_observation_capture_bounds_and_invalid_manifest(tmp_path, capsys,
         assert blueprobe.main(args) == 2
         capsys.readouterr()
     assert blueprobe.assets.observe("<p>No asset</p>", "https://example.test/")["status"] == "empty"
+
+
+def test_structure_record_byte_budget_repeated_parent_id(tmp_path, capsys, no_network):
+    # A small saved page can amplify a long parent ID into every anchor row.
+    parent = "p" * 10000
+    html = f'<section id="{parent}">' + "".join(
+        f'<div id="child{i:03d}"></div>' for i in range(300)
+    ) + "</section>"
+    report = blueprobe.structure.compare(html, html)
+    records = report["records"]
+    size = len(json.dumps(records, ensure_ascii=True, separators=(",", ":")))
+    assert 0 < len(records) < 301
+    assert size <= 4 * 1024 * 1024
+    assert report["counts"] == {"paired_id": 301}
+    assert report["status"] == "truncated" and not report["complete"]
+    assert report["omitted_records"] == 301 - len(records)
+    assert report["structure_equal"]
+    assert records == blueprobe.structure.compare(html, html, max_records=len(records))["records"]
+    page = tmp_path / "page.html"
+    page.write_text(html, encoding="utf-8")
+    assert blueprobe.main(["structure", str(page), str(page), "--strict"]) == 1
+    capsys.readouterr()
+
+
+def test_static_observers_share_record_byte_budget(monkeypatch, no_network):
+    monkeypatch.setattr(blueprobe, "_OBSERVATION_RECORD_BYTE_LIMIT", 500)
+    html = '<div id="target"></div>' + '<label aria-labelledby="target"></label>' * 10
+    references = blueprobe.references.observe(html)
+    assets = blueprobe.assets.observe('<img src="a.png">' * 10, "https://example.test/",
+                                      declared_urls=["https://example.test/a.png"])
+    for report, status in ((references, "resolved"), (assets, "declared")):
+        assert report["counts"] == {status: 10}
+        assert 0 < len(report["records"]) < 10
+        assert len(json.dumps(report["records"], ensure_ascii=True, separators=(",", ":"))) <= 500
+        assert report["omitted_records"] == 10 - len(report["records"])
+        assert report["status"] == "truncated" and not report["complete"]

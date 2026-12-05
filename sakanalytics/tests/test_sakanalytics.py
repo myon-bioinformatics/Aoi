@@ -28,6 +28,39 @@ _cli_args = load_cli_args()
 
 
 
+# ==== exact unordered subset cardinality
+
+def test_combination_space_size_matches_independent_enumeration():
+    from itertools import combinations
+
+    for n in range(8):
+        for lo in range(n + 2):
+            for hi in range(lo, n + 2):
+                expected = sum(1 for k in range(lo, hi + 1)
+                               for _ in combinations(range(n), k))
+                assert ep.combination_space_size(n, min_order=lo, max_order=hi) == expected
+
+
+@pytest.mark.parametrize(("n", "lo", "hi", "expected"), [
+    (0, 0, 0, 1), (0, 1, 2, 0), (4, 1, 2, 10),
+    (4, 2, 2, 6), (12, 1, 12, 4095), (12, 1, 2, 78),
+    (4, 5, 10, 0), (4, 0, 20, 16),
+    (100, 1, 100, 2**100 - 1),
+])
+def test_combination_space_size_exact(n, lo, hi, expected):
+    assert ep.combination_space_size(n, min_order=lo, max_order=hi) == expected
+
+
+@pytest.mark.parametrize(("n", "lo", "hi"), [
+    (-1, 1, 2), (4, -1, 2), (4, 0, -1), (4, 2, 1),
+    (True, 0, 2), (4, False, 2), (4, 0, True),
+    (4.0, 0, 2), (4, 0.0, 2), (4, 0, 2.0),
+])
+def test_combination_space_size_rejects_invalid_arguments(n, lo, hi):
+    with pytest.raises(ValueError):
+        ep.combination_space_size(n, min_order=lo, max_order=hi)
+
+
 # ==== observed proportion (domain-independent counts)
 
 @pytest.mark.parametrize(("counts", "rate", "inconclusive"), [

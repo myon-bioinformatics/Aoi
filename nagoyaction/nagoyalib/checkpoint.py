@@ -1,6 +1,9 @@
 """Explicit checkpoint replay evidence; not an automatic production resume policy."""
 from pathlib import Path
+import copy
 import os
+import re
+import stat
 import tempfile
 
 from nagoyalib.diagram_records import pipeline_step_ids
@@ -56,12 +59,69 @@ def pipeline_execution_conformance(plan, records, *, graph_factory, compare,
             "observations": observations}
 
 
-def restore_checkpoint(plan, baseline_record, *, cache, expected):
+def checkpoint_input_identity(plan, name, *, ghi, paths, runtime_sha256,
+                              contract_sha256, max_input_bytes=64 * 1024 * 1024):
+    """Observe explicit regular Git files and a caller-verified replay contract.
+
+    GHI owns committed object identity and blob hashing. This is limited to
+    the first local step; later-step prerequisite state is not established.
+    The trusted caller independently verifies the full dependency closure,
+    runtime and contract digests and captures this evidence at execution.
+    """
+    ids = pipeline_step_ids(plan)
+    if name != next(iter(ids)) or plan["steps"][0]["network"]:
+        raise ValueError("checkpoint identity requires the first local step")
+    if any(not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None
+           for value in (runtime_sha256, contract_sha256)):
+        raise ValueError("checkpoint requires runtime and contract digests")
+    if type(max_input_bytes) is not int or max_input_bytes < 1:
+        raise ValueError("invalid checkpoint input byte budget")
+    root = Path(plan["root"]).resolve(strict=True)
+    scope = ghi.git_scope_identity(root, paths=paths)
+    if scope.get("schema") != "git-scope/1":
+        raise ValueError("unexpected Git scope schema")
+    remaining = max_input_bytes
+    for entry in scope["entries"]:
+        if (entry["mode"] not in ("100644", "100755") or entry["kind"] != "blob"
+                or re.fullmatch(r"[0-9a-f]{40}", entry["oid"]) is None):
+            raise ValueError("checkpoint requires explicit regular SHA-1 Git files")
+        path = root
+        for part in entry["path"].split("/"):
+            path /= part
+            if path.is_symlink():
+                raise ValueError("symlink in checkpoint input path")
+        info = path.stat()
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("checkpoint input is not a regular file")
+        mode = "100755" if info.st_mode & stat.S_IXUSR else "100644"
+        if mode != entry["mode"]:
+            raise ValueError("checkpoint worktree mode differs from committed input")
+        if info.st_size > remaining:
+            raise ValueError("checkpoint input byte budget exceeded")
+        with path.open("rb") as stream:
+            data = stream.read(remaining + 1)
+        if len(data) > remaining:
+            raise ValueError("checkpoint input byte budget exceeded")
+        remaining -= len(data)
+        if ghi.git_blob_sha(data) != entry["oid"]:
+            raise ValueError("checkpoint worktree bytes differ from committed input")
+    return {"schema": "nagoyaction-checkpoint-input/1",
+            "commit_sha": scope["commit_sha"], "root_tree_sha": scope["root_tree_sha"],
+            "identity": {"step": name, "scope_sha256": scope["scope_sha256"],
+                         "entries": copy.deepcopy(scope["entries"]),
+                         "plan": copy.deepcopy({k: v for k, v in plan.items() if k != "root"}),
+                         "runtime_sha256": runtime_sha256, "contract_sha256": contract_sha256}}
+
+
+def restore_checkpoint(plan, baseline_record, *, cache, expected, baseline_identity,
+                       ghi, paths, runtime_sha256, contract_sha256):
     """Restore one declared local output into a trusted private replay directory.
 
     Only a caller-verified successful baseline receipt and an independently
-    recorded key/digest/size may be used. The caller must verify identical
-    inputs/plan and declare that the output contains the entire required state.
+    recorded key/digest/size may be used. The caller must independently capture
+    baseline_identity at baseline execution and verify run provenance, full
+    dependency closure, runtime/contract digests and complete output state.
+    Re-observe current committed inputs and actual bytes before any restore.
     No network steps, undeclared outputs, overwrite, or implicit fallback.
     Return the restoration receipt and its shared step ID after publication.
     """
@@ -88,6 +148,17 @@ def restore_checkpoint(plan, baseline_record, *, cache, expected):
     target = workspace / output
     if os.path.lexists(target):
         raise FileExistsError(target)
+    if (not isinstance(baseline_identity, dict)
+            or baseline_identity.get("schema") != "nagoyaction-checkpoint-input/1"
+            or any(not isinstance(baseline_identity.get(key), str)
+                   or re.fullmatch(r"[0-9a-f]{40}", baseline_identity[key]) is None
+                   for key in ("commit_sha", "root_tree_sha"))):
+        raise ValueError("checkpoint requires independent baseline input evidence")
+    current = checkpoint_input_identity(plan, name, ghi=ghi, paths=paths,
+                                        runtime_sha256=runtime_sha256,
+                                        contract_sha256=contract_sha256)
+    if baseline_identity.get("identity") != current["identity"]:
+        raise ValueError("checkpoint input identity differs from baseline")
     data = cache.restore_verified(expected["key"], sha256=expected["sha256"],
                                   size=expected["size"])
     # All bytes are verified before publication. Exclusive link refuses races
@@ -98,5 +169,8 @@ def restore_checkpoint(plan, baseline_record, *, cache, expected):
         os.link(staged, target)
     return ({"pipeline": baseline_record["pipeline"], "step": name,
              "argv": list(baseline_record["argv"]), "restored": True,
-             "checkpoint_sha256": expected["sha256"], "checkpoint_size": expected["size"]},
+             "checkpoint_sha256": expected["sha256"], "checkpoint_size": expected["size"],
+             "baseline_commit_sha": baseline_identity["commit_sha"],
+             "replay_commit_sha": current["commit_sha"],
+             "scope_sha256": current["identity"]["scope_sha256"]},
             ids[name])

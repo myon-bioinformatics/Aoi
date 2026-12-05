@@ -601,7 +601,7 @@ class RfpContract(unittest.TestCase):
         # Normal pytest runs without those explicit sources do not claim coverage.
         import runpy
         from hashlib import sha256
-        from nagoyalib.checkpoint import pipeline_execution_conformance, restore_checkpoint
+        from nagoyalib.checkpoint import checkpoint_input_identity, pipeline_execution_conformance, restore_checkpoint
         from nagoyalib.diagram_records import pipeline_diagram_data, pipeline_step_ids
 
         source = os.environ.get("RFP_XPROBE_SOURCE")
@@ -612,7 +612,9 @@ class RfpContract(unittest.TestCase):
         onto = runpy.run_path(onto_source)
         cli = runpy.run_path(str(Path(source).resolve().parent / "vendor/cli_args.py"))
         cccc = na._link_provider("cacherecycle")
+        ghi = na._link_provider("gh_identity")
         self.assertIsNotNone(cccc)
+        self.assertIsNotNone(ghi)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             original = (
@@ -622,10 +624,21 @@ class RfpContract(unittest.TestCase):
                 "else:\n"
                 "    Path('result.bin').write_bytes(Path('state.bin').read_bytes() + b'!')\n"
             ).encode()
+            def git(workspace, *args):
+                return subprocess.run(["git", "-C", str(workspace), *args],
+                                      check=True, capture_output=True, text=True).stdout.strip()
+
+            def commit(workspace, message):
+                git(workspace, "add", ".")
+                git(workspace, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                    "commit", "-qm", message)
+
             def setup(name):
                 workspace = root / name
                 workspace.mkdir()
+                git(workspace, "init", "-q", "--object-format=sha1")
                 (workspace / "tool.py").write_bytes(original)
+                commit(workspace, "initial " + name)
                 return {"name": "checkpoint-demo", "_root": workspace, "step": [
                     {"name": "build", "run": [sys.executable, "-E", "-s", "-S", "tool.py", "build"],
                      "outputs": ["state.bin"]},
@@ -646,8 +659,16 @@ class RfpContract(unittest.TestCase):
 
             base = setup("baseline")
             baseline = []
-            self.assertEqual(na.run(base, quiet=True, records=baseline, runner=runner), 0)
             base_plan = json.loads(na.show(base, json_output=True))
+            # The caller owns this private fixture's one-file closure and fixed
+            # isolated runner. This is not a production environment fingerprint.
+            inputs = {"ghi": ghi, "paths": ["tool.py"],
+                      "runtime_sha256": sha256(Path(sys.executable).read_bytes()).hexdigest(),
+                      "contract_sha256": sha256(b"offline fixture; isolated runner v1").hexdigest()}
+            baseline_identity = checkpoint_input_identity(base_plan, "build", **inputs)
+            self.assertEqual(na.run(base, quiet=True, records=baseline, runner=runner), 0)
+            self.assertEqual(checkpoint_input_identity(base_plan, "build", **inputs),
+                             baseline_identity)
             self.assertTrue(verify(base_plan, baseline)["passed"])
             ids = pipeline_step_ids(base_plan)
             self.assertEqual(list(ids.values()),
@@ -657,19 +678,65 @@ class RfpContract(unittest.TestCase):
                         "sha256": sha256(data).hexdigest(), "size": len(data)}
             cache = cccc.BinaryCache(root / "cache", max_bytes=4096)
             replay = setup("replay")
+            workspace = replay["_root"]
+            (workspace / "unrelated.txt").write_text("changed outside declared scope")
+            commit(workspace, "unrelated change")
             plan = json.loads(na.show(replay, json_output=True))
+            observed = checkpoint_input_identity(plan, "build", **inputs)
+            self.assertNotEqual(observed["commit_sha"], baseline_identity["commit_sha"])
+            self.assertEqual(observed["identity"], baseline_identity["identity"])
+
+            def restore(record=baseline[0], **overrides):
+                options = {**inputs, "baseline_identity": baseline_identity, **overrides}
+                return restore_checkpoint(plan, record, cache=cache, expected=expected, **options)
+
             with self.assertRaises(KeyError):
-                restore_checkpoint(plan, baseline[0], cache=cache, expected=expected)
+                restore()
             self.assertFalse((replay["_root"] / "state.bin").exists())
             cache[expected["key"]] = b"X" * len(data)
             with self.assertRaises(cccc.IntegrityError):
-                restore_checkpoint(plan, baseline[0], cache=cache, expected=expected)
-            self.assertFalse((replay["_root"] / "state.bin").exists())
+                restore()
+            self.assertFalse((workspace / "state.bin").exists())
             cache[expected["key"]] = data
-            restored, verified = restore_checkpoint(plan, baseline[0], cache=cache, expected=expected)
+            for change in ({"runtime_sha256": "a" * 64}, {"contract_sha256": "b" * 64},
+                           {"baseline_identity": None}, {"paths": ["unrelated.txt"]}):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    restore(**change)
+                self.assertFalse((workspace / "state.bin").exists())
+            tool = workspace / "tool.py"
+            tool.write_bytes(original + b"# changed worktree\n")
+            with self.assertRaisesRegex(ValueError, "worktree bytes"):
+                restore()
+            self.assertFalse((workspace / "state.bin").exists())
+            commit(workspace, "changed input")
+            with self.assertRaisesRegex(ValueError, "input identity differs"):
+                restore()
+            self.assertFalse((workspace / "state.bin").exists())
+            tool.write_bytes(original)
+            commit(workspace, "restore input")
+            if os.name != "nt":
+                mode = tool.stat().st_mode
+                tool.chmod(mode | 0o100)
+                with self.assertRaisesRegex(ValueError, "worktree mode"):
+                    restore()
+                tool.chmod(mode)
+            tool.unlink()
+            if os.name != "nt":
+                tool.symlink_to(base["_root"] / "tool.py")
+                with self.assertRaisesRegex(ValueError, "symlink"):
+                    restore()
+                tool.unlink()
+            with self.assertRaises(FileNotFoundError):
+                restore()
+            tool.write_bytes(original)
+            self.assertFalse((workspace / "state.bin").exists())
+            restored, verified = restore()
             self.assertEqual(verified, ids["build"])
+            self.assertEqual(restored["baseline_commit_sha"], baseline_identity["commit_sha"])
+            self.assertEqual(restored["replay_commit_sha"], git(workspace, "rev-parse", "HEAD"))
+            self.assertEqual(restored["scope_sha256"], baseline_identity["identity"]["scope_sha256"])
             with self.assertRaises(FileExistsError):
-                restore_checkpoint(plan, baseline[0], cache=cache, expected=expected)
+                restore()
             suffix = []
             self.assertEqual(na.run(replay, start="finish", quiet=True, runner=runner, records=suffix), 0)
             self.assertEqual((replay["_root"] / "result.bin").read_bytes(),
@@ -693,7 +760,7 @@ class RfpContract(unittest.TestCase):
                 verify(plan, [wrong, *suffix])
             failed = {**baseline[0], "returncode": 7}
             with self.assertRaisesRegex(ValueError, "successful baseline"):
-                restore_checkpoint(plan, failed, cache=cache, expected=expected)
+                restore(failed)
             self.assertEqual((base["_root"] / "tool.py").read_bytes(), original)
             self.assertEqual((replay["_root"] / "tool.py").read_bytes(), original)
             self.assertEqual((base["_root"] / "state.bin").read_bytes(), data)

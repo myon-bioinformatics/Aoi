@@ -383,3 +383,118 @@ run = %s
     assert text_usage.returncode == 2
     assert "nagoyaction-error" not in text_usage.stderr
     assert "pipeline" in text_usage.stderr
+
+# Fail-collect: explicit graph, real process exits, append-only boundaries.
+def _collect_plan(tmp_path):
+    steps = [
+        ("first", [], "raise SystemExit(7)"),
+        ("dependent", ["first"], "raise SystemExit(99)"),
+        ("independent", [], "raise SystemExit(9)"),
+        ("later", [], "pass"),
+        ("transitive", ["dependent"], "raise SystemExit(99)"),
+    ]
+    text = 'name = "collect"\nfailure_policy = "collect"\n'
+    for name, needs, code in steps:
+        text += "\n[[step]]\n" + 'name = ' + json.dumps(name) + "\n"
+        text += "needs = " + json.dumps(needs) + "\ntimeout_seconds = 5\n"
+        text += "run = " + json.dumps([sys.executable, "-c", code]) + "\n"
+    return na.load(write(tmp_path, text))
+
+
+def test_collect_retains_multiple_errors_and_blocks_only_dependents(tmp_path):
+    p = _collect_plan(tmp_path)
+    receipt = tmp_path / "receipt.jsonl"
+    records = []
+    assert na.run(p, receipt=receipt, records=records) == 7
+    assert [r["status"] for r in records] == ["failed", "blocked", "failed", "completed", "blocked"]
+    assert records[1]["blocked_by"] == ["first"]
+    assert records[4]["blocked_by"] == ["dependent"]
+    assert [r["effective_exit_code"] for r in records if r["status"] == "failed"] == [7, 9]
+    saved = [json.loads(line) for line in receipt.read_text().splitlines()]
+    assert len({r["run_id"] for r in saved}) == 1
+    assert [r["step"] for r in saved if r["status"] == "started"] == ["first", "independent", "later"]
+    assert [r for r in saved if r["status"] != "started"] == records
+    # Repeating a run cannot erase the first failure.
+    assert na.run(p, receipt=receipt) == 7
+    repeated = [json.loads(line) for line in receipt.read_text().splitlines()]
+    assert repeated[:len(saved)] == saved
+    assert len({r["run_id"] for r in repeated}) == 2
+
+
+def test_collect_timeout_is_a_recorded_failure_and_unproven_termination_blocks(tmp_path):
+    import subprocess
+    p = _collect_plan(tmp_path)
+    records, calls = [], []
+    def runner(argv, **kw):
+        calls.append(kw["timeout"])
+        raise subprocess.TimeoutExpired(argv, kw["timeout"])
+    assert na.run(p, receipt=tmp_path / "r.jsonl", runner=runner, records=records) == 124
+    assert calls == [5]
+    assert records[0]["failure_kind"] == "timeout"
+    assert "returncode" not in records[0]
+    assert records[0]["effective_exit_code"] == 124
+    assert all(r["status"] == "blocked" for r in records[1:])
+    assert all("first" in r["blocked_by"] for r in records[1:])
+
+
+def test_collect_records_launch_error_and_continues_independent(tmp_path):
+    p = _collect_plan(tmp_path)
+    calls = []
+    def runner(argv, **kw):
+        calls.append(argv)
+        if len(calls) == 1:
+            raise FileNotFoundError("missing")
+        return Done(0)
+    records = []
+    assert na.run(p, receipt=tmp_path / "r.jsonl", runner=runner, records=records) == 127
+    assert records[0]["failure_kind"] == "launch_error"
+    assert records[0]["exception_type"] == "FileNotFoundError"
+    assert records[2]["status"] == records[3]["status"] == "completed"
+
+
+@pytest.mark.parametrize("change", [
+    {"needs": ["later"]}, {"needs": ["first", "first"]}, {"needs": None},
+    {"timeout_seconds": 0}, {"timeout_seconds": True}, {"timeout_seconds": None},
+])
+def test_collect_rejects_unknown_or_invalid_dependencies_before_execution(tmp_path, change):
+    p = _collect_plan(tmp_path)
+    p["step"][1].update(change)
+    with pytest.raises(na.PipelineError):
+        na.run(p, receipt=tmp_path / "r.jsonl", runner=lambda *a, **kw: pytest.fail("ran"))
+
+
+def test_collect_requires_receipt_full_plan_and_explicit_projection(tmp_path):
+    p = _collect_plan(tmp_path)
+    for options in ({}, {"receipt": tmp_path / "r.jsonl", "start": "later"},
+                    {"receipt": tmp_path / "r.jsonl", "offline": True},
+                    {"receipt": tmp_path / "r.jsonl", "quiet": True}):
+        with pytest.raises(na.PipelineError):
+            na.run(p, runner=lambda *a, **kw: pytest.fail("ran"), **options)
+    plan = json.loads(na.show(p, json_output=True))
+    assert plan["failure_policy"] == "collect"
+    assert plan["steps"][1]["needs"] == ["first"]
+    assert plan["steps"][0]["timeout_seconds"] == 5
+    from nagoyalib.diagram_records import pipeline_step_ids
+    with pytest.raises(ValueError, match="serial"):
+        pipeline_step_ids(plan)
+
+def test_collect_real_timeout_and_unobserved_process_control(tmp_path):
+    import subprocess
+    p = _collect_plan(tmp_path)
+    p["step"][0]["run"] = [sys.executable, "-c", "import time; time.sleep(30)"]
+    p["step"][0]["timeout_seconds"] = 1
+    records = []
+    receipt = tmp_path / "real-timeout.jsonl"
+    assert na.run(p, receipt=receipt, records=records) == 124
+    saved = [json.loads(line) for line in receipt.read_text().splitlines()]
+    assert saved[0]["status"] == "started"
+    assert saved[1]["failure_kind"] == "timeout"
+    assert saved[1]["elapsed_ms"] >= 0
+    assert all(r["status"] == "blocked" for r in records[1:])
+
+    def failed_runner(*args, **kwargs):
+        raise subprocess.SubprocessError("wait could not establish termination")
+    records.clear()
+    assert na.run(p, receipt=receipt, runner=failed_runner, records=records) == 125
+    assert records[0]["failure_kind"] == "process_control_error"
+    assert all(r["status"] == "blocked" for r in records[1:])

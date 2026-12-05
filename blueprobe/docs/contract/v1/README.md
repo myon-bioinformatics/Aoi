@@ -3,7 +3,7 @@
 Status: **stable** (first release 1.0.0)
 
 The compatibility surface between BlueProbe and its users (Aoi's QueRyu and SakAnalytics, and each repository).
-How it is decided follows [web-ui contract/v1](https://github.com/myon-bioinformatics/web-ui/tree/main/contract/v1).
+How it is decided follows [PySaiyanWeBoo contract/v1](https://github.com/myon-bioinformatics/PySaiyanWeBoo/tree/main/contract/v1).
 
 ## Stability promise
 

@@ -134,6 +134,20 @@ def describe(values):
 
 
 
+def combination_space_size(n: int, *, min_order: int = 1, max_order: int) -> int:
+    """Count unordered subsets of distinct items within inclusive size bounds.
+
+    Counts are exact integers; orders above n contribute zero. No enumeration,
+    trial selection, weights, budget policy or acceptance verdict is performed.
+    An empty subset is counted only if min_order is zero.
+    """
+    if any(type(value) is not int or value < 0 for value in (n, min_order, max_order)):
+        raise ValueError("combination sizes must be nonnegative integers")
+    if min_order > max_order:
+        raise ValueError("min_order must not exceed max_order")
+    return sum(math.comb(n, order) for order in range(min_order, min(n, max_order) + 1))
+
+
 def observed_proportion(numerator: int, denominator: int, total: int) -> dict:
     """Summarize a counted proportion without treating unobserved units as failures.
 

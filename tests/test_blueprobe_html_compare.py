@@ -86,3 +86,87 @@ def test_real_saved_npb_fixture_coverage_and_css(lab_html_snapshot):
     drift = compare_calendar(html, url, selector='#changed', extractor=module.extract)
     assert not drift['coverage']['complete_for_adopted_games']
     assert len(drift['coverage']['missing_adopted_urls']) == 4
+
+
+def test_real_saved_stylesheet_relocation_and_stale_references(lab_html_snapshot, tmp_path, record_property):
+    """Separate static URL coverage from selector matching; never fetch or compute CSS."""
+    import json
+    import posixpath
+    from urllib.parse import quote
+
+    fixtures = Path(__file__).parent / 'fixtures'
+    html_path = fixtures / 'npb_calendar_sample.html'
+    css_path = fixtures / 'npb_calendar_sample.css'
+    original_html, original_css = html_path.read_bytes(), css_path.read_bytes()
+    html = original_html.decode('utf-8')
+    css = original_css.decode('utf-8')
+    assert html.count('class="calendar"') == 1
+    assert css.count('.calendar ') == 2
+    origin = 'https://npb.jp/'
+    initial_page = 'bis/2024/calendar/index_04.html'
+    initial_asset = 'bis/2024/assets/calendar.css'
+    moved_page = 'preview/deep/日本語/index.html'
+    moved_asset = 'resources/共有 css/renamed.css'
+    # Explicit domain cases, not an independent general mutation engine.
+    cases = (
+        ('baseline', initial_page, initial_asset, False, False, False),
+        ('page', moved_page, initial_asset, False, False, False),
+        ('asset', initial_page, moved_asset, False, False, False),
+        ('class', initial_page, initial_asset, True, False, False),
+        ('combined', moved_page, moved_asset, True, False, False),
+        ('stale-url', moved_page, moved_asset, True, True, False),
+        ('stale-selector', moved_page, moved_asset, True, False, True),
+    )
+    receipt = []
+    baseline = None
+    for name, page_name, asset_name, rename, stale_url, stale_selector in cases:
+        page_url = origin + quote(page_name)
+        asset_url = origin + quote(asset_name)
+        href = quote(posixpath.relpath(asset_name, posixpath.dirname(page_name)))
+        if stale_url:
+            href = '../assets/calendar.css'
+        saved_html = html.replace('class="calendar"', 'class="probe-calendar"', 1) if rename else html
+        saved_css = css.replace('.calendar ', '.probe-calendar ') if rename and not stale_selector else css
+        saved_html = f'<link rel="stylesheet" href="{href}">' + saved_html
+
+        root = tmp_path / name
+        for path, content in ((page_name, saved_html), (asset_name, saved_css)):
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding='utf-8')
+        assert {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()} == {
+            page_name, asset_name}
+        stylesheets = {asset_url: (root / asset_name).read_text(encoding='utf-8')}
+        source = HtmlSource(extractor=lab_html_snapshot.extract, include_css=True, stylesheets=stylesheets)
+        report = source.parse((root / page_name).read_text(encoding='utf-8'), page_url)
+        assert not report['unknown'] and not report['counts'], (name, report)
+        record, = report['records']
+        assert record['raw'] == saved_html and record['url'] == page_url
+        derived = record['derived']
+        observed = derived['css']
+        assert observed['computed_styles'] is False
+        assert observed['unloaded_imports'] == ['@import url("https://example.test/not-loaded.css")']
+        supplied, = observed['sources']
+        assert supplied['kind'] == 'supplied' and supplied['url'] == asset_url
+        assert supplied['inspection']['content_sha256'] == sha256(saved_css.encode('utf-8')).hexdigest()
+        expected_ref = origin + 'preview/deep/assets/calendar.css' if stale_url else asset_url
+        assert derived['stylesheets'] == observed['stylesheet_references'] == [expected_ref]
+        assert observed['unloaded_stylesheets'] == ([expected_ref] if stale_url else [])
+        matches = observed['selector_matches']
+        prefix = '.probe-calendar' if rename and not stale_selector else '.calendar'
+        assert [m['selector'] for m in matches] == [prefix + ' a', prefix + ' td > a']
+        assert all(m['status'] == ('unmatched' if stale_selector else 'matched') for m in matches)
+        assert [m['matched'] for m in matches] == [0 if stale_selector else len(derived['links'])] * 2
+        assert len(derived['links']) > 0
+        # The actual saved game links are absolute or origin-relative, so their
+        # identities and the extracted text remain unchanged in every layout.
+        content_observation = (derived['text'], derived['links'])
+        if name == 'baseline':
+            baseline = content_observation
+        else:
+            assert content_observation == baseline
+        receipt.append({'case': name, 'stylesheet_reference': expected_ref, 'supplied': asset_url,
+                        'unloaded_stylesheets': observed['unloaded_stylesheets'],
+                        'selector_matches': matches, 'computed_styles': False})
+    record_property('saved_stylesheet_relocation', json.dumps(receipt, ensure_ascii=True, sort_keys=True))
+    assert html_path.read_bytes() == original_html and css_path.read_bytes() == original_css

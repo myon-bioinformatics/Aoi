@@ -2,7 +2,6 @@
 
 ネットワークは使わない。子はローカルの bare リポジトリ（file://）。
 """
-import ast
 import concurrent.futures
 import copy
 import json
@@ -581,148 +580,10 @@ def test_check_does_not_mutate_inputs(tmp_path):
 
 _COVERAGE_TEST_FILTER = (
     "not test_mutations_all_killed and not test_check_child_heads_line_and_branch_coverage "
-    "and not test_mutation_kind_labels_match_sites and not test_xprobe_catalog_migration_parity"
+    "and not test_mutation_kind_labels_match_sites"
 )
 
 _COPY_IGNORE = shutil.ignore_patterns(".venv", "__pycache__", "actionlint")
-
-_COMPARE_FLIPS = {
-    ast.Eq: ast.NotEq,
-    ast.NotEq: ast.Eq,
-    ast.In: ast.NotIn,
-    ast.NotIn: ast.In,
-    ast.Is: ast.IsNot,
-    ast.IsNot: ast.Is,
-}
-
-
-def _is_module_docstring(node: ast.Constant, module: ast.Module) -> bool:
-    if not module.body:
-        return False
-    first = module.body[0]
-    return isinstance(first, ast.Expr) and first.value is node
-
-
-def _compare_not_eligible(node: ast.Compare) -> bool:
-    if len(node.ops) != 1 or type(node.ops[0]) not in _COMPARE_FLIPS:
-        return False
-    for part in ast.walk(node):
-        if isinstance(part, ast.Constant) and part.value == "__main__":
-            return False
-    return True
-
-
-def _collect_mutation_sites(tree: ast.AST) -> list[str]:
-    sites: list[str] = []
-    assert isinstance(tree, ast.Module)
-
-    class _Collect(ast.NodeVisitor):
-        def visit_Compare(self, node: ast.Compare):
-            self.generic_visit(node)
-            if _compare_not_eligible(node):
-                sites.append("compare")
-
-        def visit_UnaryOp(self, node: ast.UnaryOp):
-            self.generic_visit(node)
-            if isinstance(node.op, ast.Not):
-                for part in ast.walk(node):
-                    if isinstance(part, ast.Constant) and part.value == "__main__":
-                        return
-                sites.append("not")
-
-        def visit_Constant(self, node: ast.Constant):
-            self.generic_visit(node)
-            if isinstance(node.value, str) and node.value != "__main__":
-                if not _is_module_docstring(node, tree):
-                    sites.append("constant")
-
-        def visit_Return(self, node: ast.Return):
-            self.generic_visit(node)
-            if isinstance(node.value, ast.Constant) and isinstance(node.value.value, int):
-                sites.append("return")
-
-    _Collect().visit(tree)
-    return sites
-
-
-def _mutate_single_site(source: str, site_index: int) -> tuple[str, int]:
-    parsed = ast.parse(source)
-    mutations = 0
-    ordinal = 0
-
-    class _Mutate(ast.NodeTransformer):
-        def visit_Compare(self, node: ast.Compare):
-            nonlocal mutations, ordinal
-            node = self.generic_visit(node)
-            if _compare_not_eligible(node):
-                if ordinal == site_index:
-                    mutations += 1
-                    ordinal += 1
-                    flip = _COMPARE_FLIPS[type(node.ops[0])]
-                    return ast.Compare(left=node.left, ops=[flip()], comparators=node.comparators)
-                ordinal += 1
-            return node
-
-        def visit_UnaryOp(self, node: ast.UnaryOp):
-            nonlocal mutations, ordinal
-            node = self.generic_visit(node)
-            if isinstance(node.op, ast.Not):
-                for part in ast.walk(node):
-                    if isinstance(part, ast.Constant) and part.value == "__main__":
-                        return node
-                if ordinal == site_index:
-                    mutations += 1
-                    ordinal += 1
-                    return node.operand
-                ordinal += 1
-            return node
-
-        def visit_Constant(self, node: ast.Constant):
-            nonlocal mutations, ordinal
-            if isinstance(node.value, str) and node.value != "__main__":
-                if not _is_module_docstring(node, parsed):
-                    if ordinal == site_index:
-                        mutations += 1
-                        ordinal += 1
-                        tail = "X" if node.value[-1] != "X" else "Y"
-                        return ast.Constant(value=node.value[:-1] + tail)
-                    ordinal += 1
-            return node
-
-        def visit_Return(self, node: ast.Return):
-            nonlocal mutations, ordinal
-            node = self.generic_visit(node)
-            if isinstance(node.value, ast.Constant) and isinstance(node.value.value, int):
-                if ordinal == site_index:
-                    mutations += 1
-                    ordinal += 1
-                    return ast.Return(value=ast.Constant(value=node.value.value + 1))
-                ordinal += 1
-            return node
-
-    tree = _Mutate().visit(parsed)
-    assert mutations == 1
-    ast.fix_missing_locations(tree)
-    return ast.unparse(tree) + "\n", mutations
-
-
-def _ast_dump(source: str) -> str:
-    return ast.dump(ast.parse(source), annotate_fields=True, include_attributes=False)
-
-
-def _enumerate_mutants(source: str, kinds: list[str]) -> tuple[list[tuple[str, str, int]], int]:
-    base_dump = _ast_dump(source)
-    mutants: list[tuple[str, str, int]] = []
-    equivalent = 0
-    for index, kind in enumerate(kinds):
-        mutant, applied = _mutate_single_site(source, index)
-        assert applied == 1, (kind, applied, index)
-        if _ast_dump(mutant) == base_dump:
-            equivalent += 1
-            continue
-        mutants.append((f"{kind}-{index}", mutant, index))
-    return mutants, equivalent
-
 
 def _materialize_mutant_repo(tmp_path: Path, mutant_source: str) -> Path:
     repo = tmp_path / "aoi"
@@ -889,21 +750,12 @@ def test_check_child_heads_line_and_branch_coverage(tmp_path):
 
 @pytest.fixture(scope="module")
 def mutation_catalog():
-    # Both tests consume exactly the same source and single-site mutation set.
+    # The provider owns generation; Aoi owns the full registry execution contract.
     source = SCRIPT.read_text(encoding="utf-8")
-    kinds = _collect_mutation_sites(ast.parse(source))
-    mutants, equivalent = _enumerate_mutants(source, kinds)
-    return source, kinds, mutants, equivalent
-
-
-def test_xprobe_catalog_migration_parity(mutation_catalog):
-    """Temporary migration gate: prove the exact old and canonical catalogues agree."""
-    source, kinds, mutants, equivalent = mutation_catalog
     xp = load_vendored("aoi_registry_xprobe", ROOT / "vendor/xprobe.py")
     result = xp.python_ast_mutation_catalog(source)
-    assert result["kinds"] == kinds
-    assert result["equivalent"] == equivalent
-    assert [(row["name"], row["source"], row["index"]) for row in result["mutants"]] == mutants
+    mutants = [(row["name"], row["source"], row["index"]) for row in result["mutants"]]
+    return source, result["kinds"], mutants, result["equivalent"]
 
 
 def test_mutation_kind_labels_match_sites(mutation_catalog):

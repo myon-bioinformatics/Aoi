@@ -310,6 +310,7 @@ jobs:
           uv run --locked --no-sync --python 3.15 pytest -q --require-blueprobe-lab-integration
           blueprobe/tests/test_blueprobe_html_source.py::test_optional_real_lab_extractor_reuses_all_calendar_rows
           blueprobe/tests/test_blueprobe_html_compare.py::test_real_saved_npb_fixture_coverage_and_css
+          blueprobe/tests/test_blueprobe_html_compare.py::test_real_saved_stylesheet_relocation_and_stale_references
           blueprobe/tests/test_blueprobe_html_source.py::test_verified_cache_real_lab_snapshot_replay
           --junitxml=build/test-results/lab-integration-3.15.xml
       - name: Preserve raw integration JUnit

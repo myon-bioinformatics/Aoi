@@ -2,7 +2,6 @@
 import hashlib
 import json
 import os
-import runpy
 import sys
 import zipfile
 from pathlib import Path
@@ -14,8 +13,8 @@ from draglib import load_vendored
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT = os.environ.get("DRAGOWING_DISTRIBUTION_AUDIT")
-PIN = "6405fdfad3dfe7c402fafa55acc57d179b9bdca5"
-BLOB = "983baaa0ae71eef42edaff0d509b816603eacfc5"
+PIN = "db6044fbabd2d83337bfdf2e71ab700a2edc62f9"
+BLOB = "d6288f9fe880a3ab9a43fd3d8fec563f91fd86a1"
 
 
 @pytest.mark.skipif(not AUDIT, reason="explicit pinned CCCC source not staged")
@@ -30,7 +29,7 @@ def test_built_distribution_outside_checkout(tmp_path):
     assert run("git", "-C", provider.parents[1], "rev-parse", "HEAD").strip() == PIN
     raw = provider.read_bytes()
     assert hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest() == BLOB
-    audit = runpy.run_path(str(provider))["audit_distribution"]
+    audit = cli.load_vendored("dragowing_cccc_distribution", provider).audit_distribution
     dist = tmp_path / "dist"
     run("uv", "build", "--python", sys.executable, "--out-dir", dist, cwd=ROOT)
     wheel, = dist.glob("*.whl")

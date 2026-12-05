@@ -203,7 +203,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/CaChereCyCle
-          ref: 6405fdfad3dfe7c402fafa55acc57d179b9bdca5
+          ref: db6044fbabd2d83337bfdf2e71ab700a2edc62f9
           path: .test-deps/cccc
           sparse-checkout: cccclib/distribution.py
           sparse-checkout-cone-mode: false

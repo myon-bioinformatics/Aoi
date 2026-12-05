@@ -20,6 +20,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import aoi_paths  # noqa: E402
+import ci_checks  # noqa: E402
 import repo_checks  # noqa: E402
 from dragowing import FONT  # noqa: E402
 
@@ -424,9 +425,30 @@ def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
     assert 'enforce-rfp: true' in _job('actionlint')
     assert 'node -e' not in job
     assert 'scripts/ci_checks.py node-floor' in job
-    assert 'apt-get install --simulate --no-install-recommends --no-remove' in job
-    assert 'scripts/ci_checks.py native-paths' in job
-    assert 'scripts/ci_checks.py verify-backend' in job
+    assert 'apt-get' not in job
+    checkout = job.split('      - name: Check out canonical apt installer\n', 1)[1].split('      - name:', 1)[0]
+    assert 'repository: myon-bioinformatics/CaChereCyCle' in checkout
+    assert 'sparse-checkout: ci/nano_apt.py' in checkout
+    assert 'persist-credentials: false' in checkout
+    revision = re.search(r'^          ref: ([0-9a-f]{40})$', checkout, re.MULTILINE)[1]
+    provider = 'sudo -n /usr/bin/python3 -S .ci-tools/nano-apt/ci/nano_apt.py'
+    ordered = [
+        'scripts/ci_checks.py native-platform',
+        f'verify-checkout --checkout .ci-tools/nano-apt --sha {revision}',
+        provider, 'scripts/ci_checks.py native-paths',
+        'scripts/ci_checks.py verify-backend', 'scripts/ci_checks.py pytest',
+    ]
+    positions = [job.index(command) for command in ordered]
+    assert positions == sorted(positions)
+    assert '--list ci/apt-native.txt --install --strict --no-remove' in job
+    pins = [line for line in (WORKFLOWS_ROOT / 'ci/apt-native.txt').read_text().splitlines()
+            if line and not line.startswith('#')]
+    assert sorted(pins) == [f'libblas3={ci_checks.NATIVE_VERSION}', f'liblapack3={ci_checks.NATIVE_VERSION}']
+    assert '--receipt "$RUNNER_TEMP/aoi-native-packages.json"' in job
+    receipt = job.split('      - name: Preserve native package receipt\n', 1)[1].split('      - name:', 1)[0]
+    assert 'if: always()' in receipt
+    assert 'name: native-runtime-py3.15' in receipt
+    assert 'path: ${{ runner.temp }}/aoi-native-packages.json' in receipt
 
 
 def test_holdout_job_provisions_node_before_parity_tests():

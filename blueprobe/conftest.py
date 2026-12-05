@@ -8,6 +8,7 @@ import pytest
 LAB_INTEGRATION_NODE_IDS = {
     'tests/test_blueprobe_html_source.py::test_optional_real_lab_extractor_reuses_all_calendar_rows',
     'tests/test_blueprobe_html_compare.py::test_real_saved_npb_fixture_coverage_and_css',
+    'tests/test_blueprobe_html_compare.py::test_real_saved_stylesheet_relocation_and_stale_references',
     'tests/test_blueprobe_html_source.py::test_verified_cache_real_lab_snapshot_replay',
 }
 _LAB_REPORTS = pytest.StashKey[dict[str, dict[str, str]]]()

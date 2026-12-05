@@ -563,3 +563,75 @@ calculating rates. Reordering is valid; duplicates, unknown/missing IDs and
 an empty inventory cannot establish coverage. The relocation suite uses the
 same API to reject duplicate or empty plans before execution and expose
 `evidence_inventory` including missing IDs after an early stop.
+
+### Role and proposition test priorities
+
+`nagoyalib.role_tests.role_test_plan(plan, graph_factory=Graph)` accepts a
+`nagoyaction-role-tests/1` declaration. Roles bind to canonical function IDs,
+propositions constrain one or more roles, and each test declares its checked
+propositions, scalar conditions, `needs` and priority factors. These are
+many-to-many bindings; a filename is not the identity or importance of a role.
+The existing verified source mechanism resolves each function binding. A
+declared binding alone does not establish an observed runtime call.
+
+The [synthetic fixture](tests/fixtures/role_tests.json) is the complete input
+contract. `priority_weights` are explicit policy coefficients; `factors` are
+caller-normalized values in `[0, 1]` or `null`. Impact, coupling, detection gaps,
+change exposure and measured critical-path contribution can be separate axes.
+Unknown factors retain a lower/upper score interval. Priority is required
+tests (including their prerequisite closure), then descending upper and lower
+scores, then stable test ID, **within each dependency-ready layer**. Every
+declared test remains in the plan. This API does not execute, omit tests, infer
+concurrency safety, calculate a temporal critical path or change Actions
+`needs`. Only the explicit `needs` relation forms the execution DAG.
+
+`role_test_report(plan, evidence, expected_scope=..., graph_factory=Graph,
+execution_conformance=..., compare_condition=..., weighted_proportion=...,
+density=...)` composes the actual specialist APIs:
+
+- ONTO `Graph` and `execution_conformance` own typed relations, prerequisite
+  traversal and completion order checks.
+- PythDRagoras `compare_condition` evaluates each declared scalar condition.
+  All declared checks for one proposition must establish it; this aggregation
+  is not an arbitrary logical formula evaluator or a formal proof.
+- SakAnalytics `weighted_observed_proportion` and `observed_density` own
+  proportions, coverage, weighted mass and density, with explicit denominators.
+- xprobe supplies controlled mutations; DRAgoWing consumes the graph without
+  inventing dependency strength; TalkCompress preserves the exact report bytes.
+
+The evidence envelope names the declaration SHA-256 and one independent
+attempt `scope`. The caller establishes real repository/source/run/attempt,
+input and runtime identity through its existing provenance checks. Matching
+labels and hashes do not independently authenticate that evidence. Receipt
+IDs are reconciled before dictionaries are used. Duplicate prerequisites
+invalidate their descendants' accepted evidence, while independent branches
+remain available. `accepted_test_ids` is the effective set after reconciliation;
+the original ONTO conformance result remains visible for diagnosis.
+
+Reports retain raw observation status counts separately from unique proposition
+counts. Missing, blocked, skipped, cancelled, timed-out and restored records
+keep their distinct status. Only explicit independently verified restoration
+IDs can satisfy cached execution evidence. Repeating a test or assigning the
+same proposition to several roles does not multiply the proposition population.
+The reported coverage is conclusive **proposition** coverage, not testcase
+execution coverage. Density is unique propositions per declared role, not
+tests per second or code coverage. A counterexample can decide a proposition
+even while another check remains unknown; its inventory deficit is retained.
+
+The required gate uses every required proposition even at weight zero.
+Optional deficits stay in the report. `needs` requires the prerequisite test's
+verified execution success, not every optional proposition checked there;
+declare a proposition required when it must gate acceptance. Empty required
+scope, missing required checks and invalid IDs cannot certify success. The
+returned gate is an observation for the caller's existing final check, not an
+automatic change to repository protection or publication policy.
+
+The existing RFP CI matrix tests these contracts with pinned providers on
+Python 3.12 and 3.15, including semantic graph rendering and byte-exact JSON
+transport. The role suite runs once per version with pytest's native JUnit,
+published as `junit-role-py<version>/role-tests.xml` through the existing
+failure collector. Once the staged Python environment is ready, independent
+parallel/role contracts still run after another RFP check fails; the original
+failure is retained. Fixtures are synthetic and do not measure real CI speedup, browser
+appearance or tokenizer savings. No additional workflow, public page, runtime
+dependency or compatibility import is introduced.

@@ -1,0 +1,51 @@
+{
+  "kind": "synthetic",
+  "scope": "synthetic/role-tests/run-1/attempt-1",
+  "seed": 41,
+  "plan": {
+    "schema": "nagoyaction-role-tests/1",
+    "roles": [
+      {"id": "observe", "functions": ["observer.py:read", "fixtures.py:source"]},
+      {"id": "judge", "functions": ["judge.py:verify"]}
+    ],
+    "propositions": [
+      {"id": "receipt_complete", "roles": ["observe", "judge"], "required": true, "weight": 2},
+      {"id": "contract_holds", "roles": ["judge"], "required": true, "weight": 3},
+      {"id": "optional_visual", "roles": ["judge"], "required": false, "weight": 1}
+    ],
+    "tests": [
+      {
+        "id": "setup", "checks": [], "needs": [],
+        "factors": {"impact": 0.1, "critical_path": 1, "evidence_gap": 0}
+      },
+      {
+        "id": "independent", "needs": [],
+        "checks": [{"proposition": "receipt_complete", "condition": {"col": "independent_ok", "op": "==", "value": true}}],
+        "factors": {"impact": 0.6, "critical_path": 0, "evidence_gap": 0}
+      },
+      {
+        "id": "receipt", "needs": ["setup"],
+        "checks": [{"proposition": "receipt_complete", "condition": {"col": "complete", "op": "==", "value": true}}],
+        "factors": {"impact": 1, "critical_path": 0.5, "evidence_gap": null}
+      },
+      {
+        "id": "optional", "needs": ["setup"],
+        "checks": [{"proposition": "optional_visual", "condition": {"col": "visible", "op": "==", "value": true}}],
+        "factors": {"impact": 1, "critical_path": 1, "evidence_gap": 1}
+      },
+      {
+        "id": "join", "needs": ["receipt", "independent"],
+        "checks": [{"proposition": "contract_holds", "condition": {"col": "accepted", "op": "==", "value": true}}],
+        "factors": {"impact": 1, "critical_path": 1, "evidence_gap": 0}
+      }
+    ],
+    "priority_weights": {"impact": 3, "critical_path": 2, "evidence_gap": 1}
+  },
+  "observations": [
+    {"id": "setup", "status": "passed", "facts": {}},
+    {"id": "independent", "status": "passed", "facts": {"independent_ok": true}},
+    {"id": "receipt", "status": "passed", "facts": {"complete": true}},
+    {"id": "optional", "status": "passed", "facts": {"visible": true}},
+    {"id": "join", "status": "passed", "facts": {"accepted": true}}
+  ]
+}

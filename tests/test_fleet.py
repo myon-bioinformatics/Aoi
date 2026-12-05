@@ -176,6 +176,18 @@ class SharedFailureHandoffTests(unittest.TestCase):
             self.assertIn("contents: read", job)
             self.assertIn("actions: read", job)
             self.assertNotIn(": write", job)
+            for version in ("3.12", "3.15"):
+                self.assertIn(f"junit-role-py{version}/role-tests.xml", job)
+
+    def test_role_contract_runs_once_with_native_evidence_after_independent_failure(self):
+        job = fleet.workflow_job(ROOT, "rfp-contract", "ci.yml")
+        self.assertEqual(job.count("tests/test_role_tests.py --junitxml=reports/role-tests.xml"), 1)
+        self.assertNotIn("-p test_role_tests.py", job)
+        self.assertIn("id: rfp_python", job)
+        self.assertIn("if: ${{ !cancelled() && steps.rfp_python.outcome == 'success' }}", job)
+        self.assertIn("path: reports/role-tests.xml", job)
+        self.assertIn("name: junit-role-py${{ matrix.python }}", job)
+        self.assertNotIn("continue-on-error: true", job)
 
 
 def test_ci_checkout_and_overlay_use_one_verified_git_provider(tmp_path, monkeypatch):

@@ -42,6 +42,7 @@ BlueProbe is an observation and extraction tool that reads fetched web pages (HT
 | 🔎 | `URL` · `--classify HTML` · `--source NAME --cache DIR` | `classify_document()`, `inspect()` |
 | 🏷️ | `names PAGE [--format json]` | `blueprobe.names.observe()` |
 | 🧭 | `headings PAGE [--format json]` | `blueprobe.headings.observe()` |
+| 🔗 | `references PAGE [--format json] [--strict]` | `blueprobe.references.observe()` |
 | 😀 | `emoji PAGE [--url URL] [--format json]` | `blueprobe.emoji.observe()` |
 | 🌐 | `web DIR [--source-root DIR]` | `blueprobe.web.observe()` |
 | 🐙 | `github SNAPSHOT REPOSITORY` | `blueprobe.github.observe()` |
@@ -397,6 +398,34 @@ Name computation is an **approximation** of W3C accname (`ACCNAME_APPROXIMATION_
 rendered in Chromium, and captured with BrowserTestKit's `capture()` (`btk-browser-dom/1`).
 Provenance (repository, commit, path, public URL, blocked external requests) is in each JSON's `provenance`. They are renders from commits rather than the public sites themselves,
 so the same thing can be reproduced in environments that can't reach `*.github.io`. The check results are 49 matches, 6 CSS-derived differences, 0 mismatches (pinned in tests).
+
+
+## Explicit DOM ID references in saved HTML
+
+```bash
+python blueprobe.py references page.html --format json
+python blueprobe.py references capture.json --strict
+```
+
+The single-file observer reuses `HtmlTree`, without a browser or network.
+It records duplicate/invalid ID declarations, and resolved, missing, ambiguous,
+empty or malformed explicit references (selected ARIA IDREF attributes,
+HTML label/output `for`, `list`, `form`, table `headers`, `popovertarget`).
+ID matching preserves case and Unicode; only ASCII whitespace separates lists.
+Node indices are parsed-tree preorder, not source line numbers. Counts include
+omitted observations when the record limit is reached; empty and truncated
+reports are distinct. `--strict` requires at least one reference, complete
+output and no static anomalies; exit 1 means the declared check did not pass,
+not proof of a browser/runtime error. Input errors exit 2.
+
+`references.observe(html, url=None, max_records=5000)` and
+`references.observe_capture(capture)` return `blueprobe-dom-references/1`.
+Saved DOM/HTML snapshot JSON is accepted; no acquisition or authenticity is
+inferred. The scope excludes inert/template descendants (including declarative
+shadow trees), counts these omissions separately, and does not evaluate JS,
+CSS, fragment URLs, browser accessibility semantics or target element types.
+Use BrowserTestKit for live rendering and interaction. A static missing
+reference may be created dynamically later. No public page is added.
 
 ## Observing heading hierarchy and landmark structure (`blueprobe.py headings`)
 

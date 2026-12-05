@@ -351,3 +351,105 @@ def test_new_selectors_match_lexbor(html):
         for part in blueprobe.DOM_PATTERNS[key]["selector"].split(","):
             part = part.strip()
             assert len(tree.css(part)) == len(lex.css(part)), (key, part)
+
+
+def test_dom_reference_observations_distinguish_missing_ambiguous_and_invalid(no_network):
+    html = """<span id="label">Name</span><div id="dup"></div><p id="dup"></p>
+    <span id="日本語"></span><span id="a\u00a0b"></span><div id="bad id"></div>
+    <label for="field">Field</label><input id="field" aria-labelledby="label\t日本語 a\u00a0b"
+        aria-describedby="absent dup" aria-activedescendant="label dup" list="missing-list">
+    <output for="field absent"></output><button aria-controls=""></button>
+    <label for=" field ">Bad</label><div aria-owns="LABEL"></div>"""
+    report = blueprobe.references.observe(html)
+    assert report["schema"] == "blueprobe-dom-references/1"
+    assert report["complete"] and report["references"] == 13
+    assert report["counts"] == {"invalid_id": 1, "duplicate_id": 1, "resolved": 5,
+                                 "missing": 4, "ambiguous": 1, "invalid_reference": 2,
+                                 "empty_reference": 1}
+    duplicate, = [row for row in report["records"] if row["status"] == "duplicate_id"]
+    assert duplicate["target"] == "dup" and duplicate["target_count"] == 2
+    ambiguous, = [row for row in report["records"] if row["status"] == "ambiguous"]
+    assert ambiguous["target_node"] is None and ambiguous["target_count"] == 2
+    assert any(row["target"] == "a\u00a0b" and row["status"] == "resolved" for row in report["records"])
+
+
+def test_dom_reference_name_mutation_and_inert_scope(no_network):
+    baseline = '<label for="field">Label</label><input id="field"><button aria-controls="panel">Go</button><div id="panel"></div>'
+    renamed = baseline.replace('field', 'probe_field').replace('panel', 'probe_panel')
+    assert blueprobe.references.observe(baseline)["counts"] == {"resolved": 2}
+    assert blueprobe.references.observe(renamed)["counts"] == {"resolved": 2}
+    stale = renamed.replace('aria-controls="probe_panel"', 'aria-controls="panel"')
+    report = blueprobe.references.observe(stale + '<template shadowrootmode="open"><div id="panel"></div><input id="probe_field"></template>')
+    assert report["counts"] == {"resolved": 1, "missing": 1}
+    assert report["skipped_descendants"] == 2
+    assert report["distinct_ids"] == 2
+    assert report["records"][-1]["target"] == "panel"
+
+
+def test_dom_reference_report_bounds_and_deep_tree():
+    html = '<div>' * 1500 + '<span id="label"></span><button aria-labelledby="label missing label"></button>' + '</div>' * 1500
+    report = blueprobe.references.observe(html, max_records=1)
+    assert report["status"] == "truncated" and not report["complete"]
+    assert report["omitted_records"] == 2 and len(report["records"]) == 1
+    assert report["counts"] == {"resolved": 2, "missing": 1}
+    assert report["references"] == 3
+    assert blueprobe.references.observe("<div id='only'></div>")["status"] == "empty"
+    for limit in (0, True, -1, 100001):
+        with pytest.raises(ValueError, match="max_records"):
+            blueprobe.references.observe(html, max_records=limit)
+    with pytest.raises(ValueError, match="2 MiB"):
+        blueprobe.references.observe("x" * (2 * 1024 * 1024 + 1))
+
+
+def test_dom_reference_cli_strict_capture_and_empty(tmp_path, capsys, no_network):
+    page = tmp_path / "page.html"
+    capture = tmp_path / "page.json"
+    html = '<input id="field"><label for="field">Name</label>'
+    page.write_text(html, encoding="utf-8")
+    capture.write_text(json.dumps({"schema": "btk-browser-dom/1", "html": html,
+                                   "url": "https://example.test/page"}), encoding="utf-8")
+    assert blueprobe.main(["references", str(capture), "--format", "json", "--strict"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["url"] == "https://example.test/page" and result["counts"] == {"resolved": 1}
+    assert blueprobe.main(["references", str(page), "--strict"]) == 0
+    capsys.readouterr()
+    for changed in ('<label for="missing">x</label>', '<div id="only"></div>',
+                    html + '<div id="field"></div>'):
+        page.write_text(changed, encoding="utf-8")
+        assert blueprobe.main(["references", str(page), "--strict"]) == 1
+        capsys.readouterr()
+    page.write_text(html + '<button aria-controls="field"></button>', encoding="utf-8")
+    assert blueprobe.main(["references", str(page), "--max-records", "1", "--strict"]) == 1
+    capsys.readouterr()
+    capture.write_text("[]", encoding="utf-8")
+    assert blueprobe.main(["references", str(capture)]) == 2
+
+
+def test_dom_reference_cli_runs_without_optional_packages(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    entry = tmp_path / "blueprobe.py"
+    entry.write_bytes(Path(blueprobe.__file__).read_bytes())
+    page = tmp_path / "page.html"
+    page.write_text('<button aria-controls="panel"></button><div id="panel"></div>', encoding="utf-8")
+    result = subprocess.run([sys.executable, "-I", "-S", str(entry), "references", str(page),
+                             "--format", "json", "--strict"], cwd=tmp_path, capture_output=True,
+                            text=True, timeout=15)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["counts"] == {"resolved": 1}
+
+
+def test_dom_reference_html_attribute_roles_and_reference_lists():
+    html = """<form id="f"></form><datalist id="choices"></datalist><div id="popup"></div>
+    <input list="choices" form="f"><button form="f" popovertarget="popup"></button>
+    <table><tr><th id="h1">H1</th><th id="h2">H2</th></tr>
+    <tr><td headers="h1 h2">Value</td></tr></table>
+    <div for="ignored" list="ignored" form="ignored" headers="ignored"></div>
+    <a href="#route">Router</a><script>document.getElementById('dynamic')</script>"""
+    report = blueprobe.references.observe(html)
+    assert report["counts"] == {"resolved": 6}
+    assert report["references"] == 6
+    assert all(row["target_node"] is not None for row in report["records"])
+    assert {row["attribute"] for row in report["records"]} == {"list", "form", "popovertarget", "headers"}

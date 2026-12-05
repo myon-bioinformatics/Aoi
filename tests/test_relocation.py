@@ -192,3 +192,69 @@ def test_suite_never_passes_missing_effective_mutation_receipt():
     assert result["results"][0]["status"] == "insufficient_mutation"
     assert result["results"][0]["report"]["status"] == "pass"
 
+def test_evidence_inventory_allows_reordering_but_not_omissions_or_duplicate_receipts():
+    exact = na.reconcile_evidence_ids(["alpha", "beta"], ["beta", "alpha"])
+    assert exact == {"expected_count": 2, "observed_count": 2, "missing": [],
+                     "unexpected": [], "duplicates": [], "complete": True}
+    # Even a matching row count is insufficient.
+    duplicate = na.reconcile_evidence_ids(["alpha", "beta"], ["alpha", "alpha"])
+    assert duplicate["missing"] == ["beta"]
+    assert duplicate["duplicates"] == ["alpha"]
+    assert not duplicate["complete"]
+    replaced = na.reconcile_evidence_ids(["alpha", "beta"], ["alpha", "gamma"])
+    assert replaced["missing"] == ["beta"]
+    assert replaced["unexpected"] == ["gamma"]
+    assert not replaced["complete"]
+    assert not na.reconcile_evidence_ids([], [])["complete"]
+
+
+@pytest.mark.parametrize("planned,observed", [
+    (["a", "a"], []), ("a", ["a"]), ([""], []), (["a"], [None]),
+    (["a"], {"a"}), (["a"], [" "]),
+])
+def test_evidence_inventory_rejects_invalid_declarations_and_ids(planned, observed):
+    with pytest.raises(ValueError):
+        na.reconcile_evidence_ids(planned, observed)
+
+
+@pytest.mark.parametrize("cases,count", [
+    ([{"id": "a", "factors": ["a"]}, {"id": "a", "factors": ["b"]}], 2),
+    ([{"id": "a", "factors": ["a"]}], 2),
+    ([], 0),
+])
+def test_relocation_suite_rejects_bad_plan_inventory_before_observation(cases, count):
+    def plan(names, **kwargs):
+        return {"cases": cases, "selected_count": count, "all_candidates_selected": True}
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid plan executed an observer")
+
+    with pytest.raises(ValueError, match="evidence ID|plan inventory"):
+        na.relocation_suite(".", {
+            "entry": "tool.py", "files": {"tool.py": "tool.py"},
+            "factors": {"a": {"files": {"tool.py": "a.py"}},
+                        "b": {"files": {"tool.py": "b.py"}}}},
+            planner=plan, probe=forbidden, command=None, run_bytes=None, build_env=None)
+
+
+def test_relocation_suite_reports_missing_ids_after_baseline_failure():
+    def plan(names, **kwargs):
+        return {"cases": [{"id": name, "factors": [name]} for name in names],
+                "selected_count": len(names), "all_candidates_selected": True}
+
+    calls = []
+
+    def probe(root, files, *, observe):
+        calls.append(files)
+        return {"status": "baseline_failed"}
+
+    result = na.relocation_suite(".", {
+        "entry": "tool.py", "files": {"tool.py": "tool.py"},
+        "factors": {"a": {"files": {"tool.py": "a.py"}},
+                    "b": {"files": {"tool.py": "b.py"}}}},
+        planner=plan, probe=probe, command=None, run_bytes=None, build_env=None)
+    assert len(calls) == 1
+    assert result["status"] == "baseline_failed" and not result["complete"]
+    assert result["evidence_inventory"]["missing"] == ["b"]
+    assert not result["evidence_inventory"]["complete"]
+

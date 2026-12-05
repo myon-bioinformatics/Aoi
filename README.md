@@ -547,3 +547,10 @@ are not passes; a baseline failure stops the remaining trials. The raw
 provider reports, seed and case selection remain visible. Deletion stays a
 separate trial; arbitrary inferred edits or production sandboxing are not
 provided.
+
+`reconcile_evidence_ids(expected_ids, observed_ids)` compares independently
+declared trial IDs and receipt IDs, without evaluating detector verdicts or
+calculating rates. Reordering is valid; duplicates, unknown/missing IDs and
+an empty inventory cannot establish coverage. The relocation suite uses the
+same API to reject duplicate or empty plans before execution and expose
+`evidence_inventory` including missing IDs after an early stop.

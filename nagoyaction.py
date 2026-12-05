@@ -3714,6 +3714,36 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
             "observations": observations}
 
 
+def reconcile_evidence_ids(expected_ids, observed_ids):
+    """Match independently declared trial IDs to received IDs, ignoring order.
+
+    A declaration must be unique; an observed duplicate, missing or unexpected
+    ID makes coverage incomplete. An empty declaration is not coverage.
+    This checks inventory only, not execution authenticity or verdicts.
+    """
+    def validate(ids):
+        if not isinstance(ids, (list, tuple)):
+            raise ValueError("evidence IDs must be an explicit sequence")
+        if any(not isinstance(ident, str) or not ident.strip() for ident in ids):
+            raise ValueError("invalid evidence ID")
+
+    validate(expected_ids)
+    validate(observed_ids)
+    expected = set(expected_ids)
+    if len(expected) != len(expected_ids):
+        raise ValueError("duplicate planned evidence ID")
+    seen, duplicates = set(), set()
+    for ident in observed_ids:
+        if ident in seen:
+            duplicates.add(ident)
+        seen.add(ident)
+    missing = sorted(expected - seen)
+    unexpected = sorted(seen - expected)
+    return {"expected_count": len(expected), "observed_count": len(observed_ids),
+            "missing": missing, "unexpected": unexpected, "duplicates": sorted(duplicates),
+            "complete": bool(expected and not missing and not unexpected and not duplicates)}
+
+
 def relocation_suite(root, manifest, *, planner, probe, command, run_bytes, build_env):
     """Compose declared coordinated factors; delegate planning and observations to xprobe."""
     base_keys = {"files", "entry", "args", "stdin", "cwd", "timeout",
@@ -3792,6 +3822,13 @@ def relocation_suite(root, manifest, *, planner, probe, command, run_bytes, buil
             candidate["python_rename_scopes"] = explicit_scopes
         prepared.append((case, candidate))
 
+    expected_ids = [case["id"] for case, _ in prepared]
+    # Reject invalid/duplicate plan identities before running any observer.
+    reconcile_evidence_ids(expected_ids, [])
+    if (type(plan.get("selected_count")) is not int
+            or plan["selected_count"] != len(expected_ids) or not expected_ids):
+        raise ValueError("invalid selected relocation plan inventory")
+
     results = []
     for case, candidate in prepared:
         report = relocation_check(root, candidate, probe=probe, command=command,
@@ -3815,8 +3852,8 @@ def relocation_suite(root, manifest, *, planner, probe, command, run_bytes, buil
                         "status": status, "report": report})
         if status == "baseline_failed":
             break
-    complete = (plan["all_candidates_selected"] is True and bool(results)
-                and len(results) == plan["selected_count"]
+    inventory = reconcile_evidence_ids(expected_ids, [row["id"] for row in results])
+    complete = (plan["all_candidates_selected"] is True and inventory["complete"]
                 and all(row["status"] not in ("baseline_failed", "insufficient_mutation")
                         for row in results))
     status = ("baseline_failed" if any(r["status"] == "baseline_failed" for r in results)
@@ -3824,7 +3861,8 @@ def relocation_suite(root, manifest, *, planner, probe, command, run_bytes, buil
               else "incomplete" if not complete else "pass")
     return {"schema": "nagoyaction-relocation-suite/1", "status": status,
             "passed": status == "pass", "complete": complete, "plan": plan,
-            "executed_count": len(results), "results": results}
+            "executed_count": len(results), "evidence_inventory": inventory,
+            "results": results}
 
 
 def relocation_main(argv=None):

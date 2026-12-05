@@ -866,7 +866,7 @@
       "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1500,
+      "attribute_uses": 1503,
       "attributes": {
         "ExitCode.OK": 7,
         "ExitCode.TESTS_FAILED": 4,
@@ -878,11 +878,11 @@
         "fixture": 56,
         "hookimpl": 3,
         "importorskip": 12,
-        "mark.parametrize": 325,
+        "mark.parametrize": 327,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 588,
+        "raises": 589,
         "skip": 12,
         "warns": 3,
         "xfail": 1
@@ -989,16 +989,16 @@
           "import_sites": 11
         },
         "sakanalytics": {
-          "attribute_uses": 442,
+          "attribute_uses": 445,
           "attributes": {
             "UsageError": 2,
             "approx": 252,
             "fixture": 7,
             "importorskip": 2,
-            "mark.parametrize": 64,
+            "mark.parametrize": 66,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 110,
+            "raises": 111,
             "skip": 1,
             "warns": 1
           },
@@ -3046,8 +3046,8 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 2,
-        "raises": 4
+        "mark.parametrize": 4,
+        "raises": 5
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_sakanalytics.py",

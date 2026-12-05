@@ -109,7 +109,7 @@ def run(deps: str) -> dict:
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     from dragowing import render_md
-    from draglib.overlap import default_conditions, load_overlap
+    from dragowing import default_conditions, load_overlap
     from dragowing import read_jsonl
 
     if "pythlib.rule_search" in sys.modules:
@@ -130,7 +130,7 @@ def run(deps: str) -> dict:
     rows = read_jsonl(results / "season.jsonl")
     items = read_jsonl(results / "propositions.jsonl")
     conds = default_conditions(items, rows)
-    overlap = load_overlap(results / "season.jsonl", conds)
+    overlap = load_overlap(results / "season.jsonl", conds, backend="native")
     if sys.modules["pythlib.rule_search"].np is not numpy or sys.modules["numpy"] is not numpy:
         raise SystemExit("load_overlap の途中で numpy が入れ替わった")
     return {

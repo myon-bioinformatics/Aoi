@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 # SVG は親の plotly_min（vendor/tools/stdlib_min）。matplotlib・Python-Markdown は入れない。
 dependencies = []
 
-# 🧰 uv tool: `uv tool install .` で dragowing.py 1 ファイルがそのまま `dragowing` コマンドになる（ビルダーの写しは要らない）
+# 🧰 uv tool: install the entry, specialists and locked stdlib rendering sources; no builder copy.
 [project.scripts]
 dragowing = "dragowing:main"
 
@@ -31,9 +31,19 @@ dev = [
 
 [tool.setuptools]
 py-modules = ["dragowing"]
+packages = ["draglib", "draglib._plotly_backend", "draglib._markdown_backend", "draglib._cli_backend"]
+include-package-data = false
+
+[tool.setuptools.package-dir]
+"draglib._plotly_backend" = "vendor/tools/stdlib_min"
+"draglib._markdown_backend" = "vendor/markdown"
+"draglib._cli_backend" = "vendor/cli_args"
+
+[tool.setuptools.package-data]
+"draglib._cli_backend" = ["LICENSE"]
 
 [tool.uv]
-# uv run / uv sync ではこのリポジトリを入れない（テストはパスで読む）。uv tool install . は上の setuptools で 1 ファイルを入れる
+# uv run / uv sync uses the checkout; uv tool install builds the explicit distribution above.
 package = false
 
 [tool.pytest.ini_options]

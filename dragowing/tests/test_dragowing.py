@@ -27,13 +27,15 @@ class StandaloneTest(unittest.TestCase):
             self.assertEqual(missing.returncode, 1)
             self.assertIn("Cannot read HTML", missing.stderr)
 
-    def test_generated_tool_project_has_single_module(self):
-        # 🧰 ルートの pyproject がそのまま uv tool（uv tool install .）。入るのは dragowing.py 1 ファイルだけ（PythDRagoras #54 に倣う）
+    def test_tool_project_declares_runtime_distribution(self):
+        # Root CLI and opt-in specialists, without checkout-only reports.
         import tomllib
         data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertEqual(data["project"]["scripts"], {"dragowing": "dragowing:main"})
         self.assertEqual((data["project"]["dependencies"], data["project"]["requires-python"]), ([], ">=3.11"))
         self.assertEqual(data["tool"]["setuptools"]["py-modules"], ["dragowing"])
+        self.assertIn("draglib", data["tool"]["setuptools"]["packages"])
+        self.assertFalse(data["tool"]["setuptools"]["include-package-data"])
         self.assertFalse((ROOT / "vendor/uv_tool_build.py").exists())
 
 

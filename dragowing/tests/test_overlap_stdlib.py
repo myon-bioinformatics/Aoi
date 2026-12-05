@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from draglib.overlap import B_COND, default_conditions, load_overlap, parse_cond
+from dragowing import B_COND, default_conditions, load_overlap, parse_cond
 from dragowing import read_jsonl
 
 REPO = Path(__file__).resolve().parents[1]
@@ -26,7 +26,7 @@ def payload(result):
 
 
 def assert_parity(path, conds):
-    native = load_overlap(path, conds)
+    native = load_overlap(path, conds, backend='native')
     light = load_overlap(path, conds, backend='stdlib')
     assert payload(light) == payload(native)
     assert payload(load_overlap(path, conds, backend='stdlib')) == payload(light)
@@ -132,7 +132,7 @@ def test_explicit_selection_preserves_installed_modules(tmp_path):
     import numpy
     import polars
     path = write(tmp_path / 's.jsonl', [row(1, x=1)])
-    load_overlap(path, [B_COND])
+    load_overlap(path, [B_COND], backend='native')
     rule_search = sys.modules["pythlib.rule_search"]
     before = {name: sys.modules[name] for name in ('numpy', 'polars', 'pythlib', 'pythlib.propositions', 'pythlib.rule_search')}
     assert_parity(path, [B_COND])
@@ -156,7 +156,7 @@ class Block(importlib.abc.MetaPathFinder):
         if fullname.split('.')[0] in blocked:
             raise AssertionError('unexpected import: ' + fullname)
 sys.meta_path.insert(0, Block())
-from draglib.overlap import default_conditions, finalize_conditions, load_overlap, parse_cond
+from dragowing import default_conditions, finalize_conditions, load_overlap, parse_cond
 from dragowing import read_jsonl
 from dragowing import build_parser
 before = list(sys.path)
@@ -175,7 +175,7 @@ print(json.dumps(result, ensure_ascii=False, sort_keys=True))
                env={**os.environ, 'PYTHONHASHSEED': seed}, capture_output=True, text=True, check=True).stdout
                for seed in ('1', '6789')]
     assert outputs[0] == outputs[1]
-    expected = load_overlap(data / 'season.jsonl', default_conditions(read_jsonl(data / 'propositions.jsonl'), read_jsonl(data / 'season.jsonl')))
+    expected = load_overlap(data / 'season.jsonl', default_conditions(read_jsonl(data / 'propositions.jsonl'), read_jsonl(data / 'season.jsonl')), backend='native')
     assert outputs[0].rstrip('\n') == payload(expected)
 
 
@@ -270,7 +270,7 @@ def test_cli_rejects_missing_or_retired_results_option(args):
 
 def test_native_without_numpy_polars_says_which_group(tmp_path, monkeypatch):
     """🧮 numpy・polars は dev グループ。無いときは ModuleNotFoundError（名前つき）で、CLI は終了コード 1 と理由を出す。"""
-    from draglib.overlap import load_overlap
+    from dragowing import load_overlap
     path = tmp_path / "season.jsonl"
     path.write_text("", encoding="utf-8")
     for name in ("numpy", "polars"):
@@ -278,3 +278,10 @@ def test_native_without_numpy_polars_says_which_group(tmp_path, monkeypatch):
     with pytest.raises(ModuleNotFoundError, match="dev") as caught:
         load_overlap(path, [{"col": "rd", "op": ">", "value": 0}], backend="native")
     assert caught.value.name in {"numpy", "polars"}
+
+
+def test_native_module_does_not_export_duplicate_public_api():
+    from draglib import overlap
+    for name in ("B_COND", "MAX_SETS", "OPS", "default_conditions", "finalize_conditions",
+                 "is_b", "label_of", "parse_cond", "read_jsonl", "load_overlap"):
+        assert not hasattr(overlap, name), name

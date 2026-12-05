@@ -1,0 +1,6 @@
+# Keep the source files needed to rebuild the wheel, not case-specific records.
+include LICENSE vendor.lock.json
+prune tests
+prune docs
+prune reports
+prune examples

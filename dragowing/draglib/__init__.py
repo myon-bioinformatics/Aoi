@@ -10,7 +10,11 @@ _ROOT = Path(__file__).resolve().parents[1]
 def load_vendored(name, relpath):
     """Bind the repository root; delegate trusted source loading to cli_args."""
     key = "dragowing_cli_args"
-    source = (_ROOT / "vendor/cli_args/cli_args.py").resolve(strict=True)
+    # Checkout and wheel paths are distribution locations, not drawing dependencies.
+    source = _ROOT / "vendor/cli_args/cli_args.py"
+    if not source.is_file():
+        source = Path(__file__).resolve().parent / "_cli_backend/cli_args.py"
+    source = source.resolve(strict=True)
     # Only bootstrap the loader provider itself. All other imports use its API.
     if key not in sys.modules:
         spec = importlib.util.spec_from_file_location(key, source)

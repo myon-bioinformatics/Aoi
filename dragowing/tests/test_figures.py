@@ -10,7 +10,7 @@ from dragowing import A_COLOR, B_COLOR, FONT, heatmap_figure, trajectory_figure
 from dragowing import FORM_LABEL, _cell, _form_cell, contingency, format_contingency_cell
 from dragowing import embed_json, figure_block, heatmap_note, overlap_md, proposition_section, propositions_body, render_md, spec_from, standalone
 from dragowing import PLOTLY_JS_CDN, fetch_plotly_js, reset_plotly_js_cache
-from draglib.overlap import default_conditions, load_overlap
+from dragowing import default_conditions, load_overlap
 from dragowing import read_jsonl
 from queryulib.ask import registration_status
 
@@ -236,7 +236,7 @@ def test_overlap_file_uses_the_numpy_mask_without_filling_nulls(tmp_path):
         {"col": "rank_pythag", "op": "<=", "value": 3},
         {"col": "upper_half", "op": "==", "value": False},
     ]
-    overlap = load_overlap(path, conds)
+    overlap = load_overlap(path, conds, backend="native")
     import polars as pl
     from pythlib import propositions, rule_search
     from draglib.overlap import _engines
@@ -427,7 +427,7 @@ def test_real_records_are_copied_into_the_figures():
         {"col": "rank_pythag", "op": "<=", "value": 3},
         {"col": "upper_half", "op": "==", "value": False},
     ]
-    overlap = load_overlap(RESULTS / "season.jsonl", conds)
+    overlap = load_overlap(RESULTS / "season.jsonl", conds, backend="native")
     assert sum(region["count"] for region in overlap["regions"]) == 168
     for unit in overlap["units"]:
         row = rows[unit["index"]]

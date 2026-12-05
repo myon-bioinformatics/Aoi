@@ -96,7 +96,7 @@ No circles are drawn. Counts are the integers in the region table. The `unit` in
 B is the display name of the set `upper_half == false`.
 
 
-The number of sets, including B, is 2–8 (`draglib.overlap.MAX_SETS`). All 2^n regions remain present in the grid, including zero-count regions.
+The number of sets, including B, is 2–8 (`dragowing.MAX_SETS`). All 2^n regions remain present in the grid, including zero-count regions.
 
 **Grid** (`dragowing.py::grid_figure`, figure ID `overlap_grid`). Each region occupies one cell in a Karnaugh-style grid; there are no area-fitted circles or ellipses.
 

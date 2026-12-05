@@ -15,6 +15,7 @@
   \U0001f3f7️ python blueprobe.py names PAGE      操作要素・画像の名前（accname の近似）
   \U0001f9ed python blueprobe.py headings PAGE   見出し階層とランドマーク
   python blueprobe.py references PAGE   明示的な DOM ID 参照の観測
+  python blueprobe.py structure BEFORE AFTER   保存済み DOM の構造差分
   \U0001f600 python blueprobe.py emoji PAGE      絵文字の位置と表記
   \U0001f310 python blueprobe.py web DIR         保存済み Web 観測とソース一覧
   \U0001f419 python blueprobe.py github SNAPSHOT REPOSITORY   親の監査から Issue・CI の観測
@@ -2298,6 +2299,23 @@ def _references_observe_capture(capture: dict, **kwargs) -> dict:
     return _references_observe(_capture_html(capture), capture.get("url"), **kwargs)
 
 
+def _read_saved_dom(path: Path) -> tuple[str, str | None]:
+    """Read bounded saved HTML/SVG or a supported DOM capture; never fetch."""
+    capture = path.suffix.lower() == ".json"
+    limit = _REFERENCE_CAPTURE_LIMIT if capture else _REFERENCE_HTML_LIMIT
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("saved input exceeds byte limit")
+    text = data.decode("utf-8")
+    if not capture:
+        return text, None
+    snapshot = json.loads(text)
+    if not isinstance(snapshot, dict):
+        raise ValueError("expected a saved DOM capture object")
+    return _capture_html(snapshot), snapshot.get("url")
+
+
 def _references_main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="blueprobe.py references", description="Observe explicit saved DOM ID references offline")
     ap.add_argument("path", type=Path, help="HTML/SVG or btk-browser-dom/1 / html-snapshot/1 JSON")
@@ -2306,15 +2324,8 @@ def _references_main(argv=None) -> int:
     ap.add_argument("--strict", action="store_true", help="Require nonempty, complete and resolved static ID references with no ID anomalies")
     args = ap.parse_args(argv)
     try:
-        capture = args.path.suffix.lower() == ".json"
-        limit = _REFERENCE_CAPTURE_LIMIT if capture else _REFERENCE_HTML_LIMIT
-        with args.path.open("rb") as stream:
-            data = stream.read(limit + 1)
-        if len(data) > limit:
-            raise ValueError("saved input exceeds byte limit")
-        text = data.decode("utf-8")
-        report = (_references_observe_capture(json.loads(text), max_records=args.max_records) if capture
-                  else _references_observe(text, max_records=args.max_records))
+        html, url = _read_saved_dom(args.path)
+        report = _references_observe(html, url, max_records=args.max_records)
     except (OSError, ValueError, RecursionError) as error:
         print(f"references: {error}", file=sys.stderr)
         return 2
@@ -2334,6 +2345,195 @@ def _references_main(argv=None) -> int:
     return int(args.strict and failed)
 
 
+
+# ──── saved DOM structure comparison ────
+
+def _structure_snapshot(html, url):
+    if not isinstance(html, str) or len(html.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
+        raise ValueError("HTML must be a string of at most 2 MiB")
+    if url is not None and not isinstance(url, str):
+        raise ValueError("url must be a string or None")
+    root = HtmlTree(html).root
+    nodes = [root, *_walk_elements(root)]
+    if len(nodes) > 100_001:
+        raise ValueError("parsed document exceeds 100000 element limit")
+    counts = Counter()
+    invalid_ids = 0
+    for node in nodes:
+        if "id" in node.attributes:
+            ident = node.attributes["id"] or ""
+            if not ident or _ASCII_ID_SPACE.search(ident):
+                invalid_ids += 1
+            else:
+                counts[ident] += 1
+    digests = {}
+    positions = {}
+    # Bottom-up: one digest per subtree, not a serialized copy of every subtree.
+    # Adjacent parsed text is coalesced; attribute order is not structural.
+    for node in reversed(nodes):
+        children = []
+        text = []
+        position = 0
+        for child in node.children:
+            if isinstance(child, _TextNode):
+                text.append(child.data)
+                continue
+            if text:
+                children.append(("text", "".join(text)))
+                text.clear()
+            children.append(("element", digests[child]))
+            positions[child] = position
+            position += 1
+        if text:
+            children.append(("text", "".join(text)))
+
+        def fingerprint(attributes):
+            payload = json.dumps([node.tag, sorted(attributes.items()), children],
+                                 ensure_ascii=True, separators=(",", ":"))
+            return hashlib.sha256(payload.encode("ascii")).hexdigest()
+
+        digests[node] = fingerprint(node.attributes)
+        ident = node.attributes.get("id")
+        if ident and counts[ident] == 1:
+            # Only the root ID is omitted. Descendant IDs, references, attributes,
+            # ordered text and children stay exact; this is not a rename engine.
+            neutral = {key: value for key, value in node.attributes.items() if key != "id"}
+            positions[(node, "neutral")] = fingerprint(neutral)
+
+    anchors = {}
+    for index, node in enumerate(nodes[1:]):
+        ident = node.attributes.get("id")
+        if not ident or counts[ident] != 1:
+            continue
+        parent = node.parent
+        parent_id = parent.attributes.get("id")
+        if parent is root:
+            parent_key = {"kind": "document"}
+        elif parent_id and counts[parent_id] == 1:
+            parent_key = {"kind": "id", "id": parent_id, "tag": parent.tag}
+        else:
+            parent_key = {"kind": "unidentified", "tag": parent.tag}
+        anchors[ident] = {"node": index, "tag": node.tag, "parent": parent_key,
+                          "element_position": positions[node], "subtree_sha256": digests[node],
+                          "root_id_neutral_sha256": positions[(node, "neutral")]}
+    summary = {"url": url, "source_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
+               "structure_sha256": digests[root], "elements": len(nodes) - 1,
+               "distinct_valid_ids": len(counts), "invalid_ids": invalid_ids,
+               "duplicate_ids": sum(count > 1 for count in counts.values())}
+    return summary, counts, anchors
+
+
+def _structure_compare(before: str, after: str, *, before_url=None, after_url=None,
+                       max_records: int = 5000) -> dict:
+    """Compare saved parsed trees by explicit unique IDs, not historical node identity.
+
+    Includes inert/template markup: this is structural source evidence, not a
+    live light-DOM ID namespace. Parent/position changes are observations only.
+    Equivalent subtrees with different root IDs are copy/rename candidates,
+    never inferred transfer events or executable edits.
+    """
+    if type(max_records) is not int or not 1 <= max_records <= 100_000:
+        raise ValueError("max_records must be an integer in 1..100000")
+    old, old_counts, old_anchors = _structure_snapshot(before, before_url)
+    new, new_counts, new_anchors = _structure_snapshot(after, after_url)
+    equivalent = Counter()
+    retained = Counter()
+    retained_id = {}
+    for ident, anchor in old_anchors.items():
+        digest = anchor["root_id_neutral_sha256"]
+        equivalent[digest] += 1
+        if ident in new_anchors and new_anchors[ident]["root_id_neutral_sha256"] == digest:
+            retained[digest] += 1
+            retained_id[digest] = ident
+
+    counts = Counter()
+    changes = Counter()
+    records = []
+    for ident in sorted(old_counts.keys() | new_counts.keys()):
+        a, b = old_counts[ident], new_counts[ident]
+        left, right = old_anchors.get(ident), new_anchors.get(ident)
+        row = {"id": ident, "before_count": a, "after_count": b, "before": left, "after": right,
+               "parent_relation": None, "position_changed": None, "content_changed": None,
+               "equivalent_before_count": None, "retained_equivalent_count": None,
+               "unique_retained_equivalent_id": None}
+        if a > 1 or b > 1:
+            row["status"] = "ambiguous"
+        elif not a:
+            row["status"] = "added"
+            digest = right["root_id_neutral_sha256"]
+            row["equivalent_before_count"] = equivalent[digest]
+            row["retained_equivalent_count"] = retained[digest]
+            if retained[digest] == 1:
+                row["unique_retained_equivalent_id"] = retained_id[digest]
+            if retained[digest]:
+                changes["retained_equivalent_candidate"] += 1
+        elif not b:
+            row["status"] = "removed"
+        else:
+            row["status"] = "paired_id"
+            left_parent, right_parent = left["parent"], right["parent"]
+            relation = ("unknown" if "unidentified" in (left_parent["kind"], right_parent["kind"])
+                        else "same" if left_parent == right_parent else "different")
+            row["parent_relation"] = relation
+            row["content_changed"] = left["subtree_sha256"] != right["subtree_sha256"]
+            if row["content_changed"]:
+                changes["content_changed"] += 1
+            if relation == "different":
+                changes["parent_changed"] += 1
+            elif relation == "same":
+                row["position_changed"] = left["element_position"] != right["element_position"]
+                if row["position_changed"]:
+                    changes["position_changed"] += 1
+            else:
+                changes["parent_unknown"] += 1
+        counts[row["status"]] += 1
+        if len(records) < max_records:
+            records.append(row)
+
+    total = sum(counts.values())
+    return {"schema": "blueprobe-dom-structure/1", "scope": "parsed-tree-including-inert-markup",
+            "before": old, "after": new,
+            "source_equal": old["source_sha256"] == new["source_sha256"],
+            "structure_equal": old["structure_sha256"] == new["structure_sha256"],
+            "status": "truncated" if total > len(records) else "observed" if total else "no_anchors",
+            "complete": total == len(records), "omitted_records": total - len(records),
+            "counts": dict(counts), "changes": dict(changes), "records": records}
+
+
+def _structure_main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="blueprobe.py structure",
+                                 description="Compare saved DOM trees by explicit IDs, offline")
+    ap.add_argument("before", type=Path)
+    ap.add_argument("after", type=Path)
+    ap.add_argument("--format", choices=("text", "json"), default="text")
+    ap.add_argument("--max-records", type=int, default=5000)
+    ap.add_argument("--strict", action="store_true",
+                    help="Require complete, nonempty, unambiguous anchor observations (not unchanged content)")
+    args = ap.parse_args(argv)
+    try:
+        before, before_url = _read_saved_dom(args.before)
+        after, after_url = _read_saved_dom(args.after)
+        report = _structure_compare(before, after, before_url=before_url, after_url=after_url,
+                                    max_records=args.max_records)
+    except (OSError, ValueError, RecursionError) as error:
+        print(f"structure: {error}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps(report, ensure_ascii=True, indent=1))
+    else:
+        print(f"{report['status']}: source_equal={report['source_equal']} "
+              f"structure_equal={report['structure_equal']} omitted={report['omitted_records']}")
+        print(f"  counts: {report['counts']}")
+        print(f"  changes: {report['changes']}")
+        for row in report["records"]:
+            print(f"  {ascii(row['id'])}: {row['status']} parent={row['parent_relation']} "
+                  f"position_changed={row['position_changed']} content_changed={row['content_changed']}")
+    failed = (not report["complete"] or not report["records"] or report["counts"].get("ambiguous")
+              or report["before"]["invalid_ids"] or report["after"]["invalid_ids"])
+    return int(bool(args.strict and failed))
+
+
+structure = SimpleNamespace(compare=_structure_compare, main=_structure_main)
 references = SimpleNamespace(observe=_references_observe, observe_capture=_references_observe_capture, main=_references_main)
 emoji = SimpleNamespace(observe=_emoji_observe, observe_snapshot=_emoji_observe_snapshot, summarize=_emoji_summarize, emoji_sequences=emoji_sequences, main=_emoji_main)
 names = SimpleNamespace(observe=_names_observe, observe_capture=_names_observe_capture, summarize=_names_summarize, parse_aria_snapshot=parse_aria_snapshot, compare_aria_snapshot=compare_aria_snapshot, main=_names_main)
@@ -2345,10 +2545,10 @@ github = SimpleNamespace(observe=_github_observe, main=_github_main)
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # names / headings / references / emoji / web / github
+    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / emoji / web / github
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="\U0001f50e 取得済みページをオフラインで再解析する",
-                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · \U0001f600 emoji · \U0001f310 web · \U0001f419 github "
+                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · \U0001f600 emoji · \U0001f310 web · \U0001f419 github "
                                         "（python blueprobe.py <tool> --help）")
     ap.add_argument("url", nargs="?", help="HTTP(S) URL to fetch and classify with curl")
     ap.add_argument("--source", help="取得元モジュール名 (例: html_source)")

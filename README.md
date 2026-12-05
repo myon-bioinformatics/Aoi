@@ -43,6 +43,7 @@ BlueProbe is an observation and extraction tool that reads fetched web pages (HT
 | 🏷️ | `names PAGE [--format json]` | `blueprobe.names.observe()` |
 | 🧭 | `headings PAGE [--format json]` | `blueprobe.headings.observe()` |
 | 🔗 | `references PAGE [--format json] [--strict]` | `blueprobe.references.observe()` |
+| 🔍 | `structure BEFORE AFTER [--format json] [--strict]` | `blueprobe.structure.compare()` |
 | 😀 | `emoji PAGE [--url URL] [--format json]` | `blueprobe.emoji.observe()` |
 | 🌐 | `web DIR [--source-root DIR]` | `blueprobe.web.observe()` |
 | 🐙 | `github SNAPSHOT REPOSITORY` | `blueprobe.github.observe()` |
@@ -435,6 +436,33 @@ these unverified observations. This is a static HTML-parser approximation,
 not XML namespace validation or proof of a rendered resource.
 Use BrowserTestKit for live rendering and interaction. A static missing
 reference may be created dynamically later. No public page is added.
+
+## Compare saved DOM structures
+
+```bash
+python blueprobe.py structure before.html after.html --format json
+python blueprobe.py structure before.json after.json --strict
+```
+
+The stdlib-only `structure.compare(before, after, max_records=5000)` returns
+`blueprobe-dom-structure/1` from the existing HtmlTree. Ordered subtree digests
+retain parsed tags, attribute values, text and children; attribute order, quote
+spelling, entity spelling and comments are not structural distinctions in this
+parser. Source SHA-256 and structural SHA-256 remain separate. Unlike the live
+light-tree ID reference check, this scope includes inert/template markup.
+
+The comparison pairs IDs only when each input contains exactly one valid
+declaration. It records added, removed, paired and ambiguous IDs, content digest
+differences, direct parent anchor changes, and element-position changes under
+the same identified parent. An unidentified parent yields an unknown relation.
+A changed sibling position is not proof that the element itself was reordered.
+The same ID in two snapshots is an observation key, not proof of identity.
+For an added ID, an equivalent prior subtree (only its root ID omitted) and
+retained equivalent anchors are candidates, not inferred copy or rename events.
+No executable patch, historical lineage, HTML5 reconstruction, rendering or
+accessibility claims are made. Reports are bounded and expose omitted records.
+`--strict` fails for empty/truncated/ambiguous or invalid-ID observations,
+not merely because content changed. No new published page is required.
 
 ## Observing heading hierarchy and landmark structure (`blueprobe.py headings`)
 

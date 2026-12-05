@@ -866,7 +866,7 @@
       "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1486,
+      "attribute_uses": 1491,
       "attributes": {
         "ExitCode.OK": 7,
         "ExitCode.TESTS_FAILED": 4,
@@ -874,15 +874,15 @@
         "StashKey": 2,
         "UsageError": 13,
         "approx": 422,
-        "fail": 36,
+        "fail": 38,
         "fixture": 56,
         "hookimpl": 3,
         "importorskip": 12,
         "mark.parametrize": 321,
-        "mark.skipif": 9,
+        "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 581,
+        "raises": 583,
         "skip": 12,
         "warns": 3,
         "xfail": 1
@@ -924,28 +924,28 @@
           "import_sites": 12
         },
         "dragowing": {
-          "attribute_uses": 87,
+          "attribute_uses": 88,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
             "fixture": 7,
             "importorskip": 1,
             "mark.parametrize": 24,
-            "mark.skipif": 1,
+            "mark.skipif": 2,
             "raises": 50
           },
           "dynamic_import_sites": 0,
-          "files": 13,
-          "import_sites": 14
+          "files": 14,
+          "import_sites": 15
         },
         "nagoyaction": {
-          "attribute_uses": 111,
+          "attribute_uses": 113,
           "attributes": {
-            "fail": 9,
+            "fail": 10,
             "fixture": 7,
             "mark.parametrize": 26,
             "mark.skipif": 1,
-            "raises": 67,
+            "raises": 68,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -953,11 +953,11 @@
           "import_sites": 11
         },
         "pythdragoras": {
-          "attribute_uses": 210,
+          "attribute_uses": 211,
           "attributes": {
             "UsageError": 2,
             "approx": 50,
-            "fail": 2,
+            "fail": 3,
             "fixture": 7,
             "importorskip": 1,
             "mark.parametrize": 46,
@@ -1007,7 +1007,7 @@
           "import_sites": 13
         },
         "tests": {
-          "attribute_uses": 420,
+          "attribute_uses": 421,
           "attributes": {
             "approx": 113,
             "fail": 8,
@@ -1015,7 +1015,7 @@
             "importorskip": 1,
             "mark.parametrize": 104,
             "mark.skipif": 3,
-            "raises": 168,
+            "raises": 169,
             "skip": 5
           },
           "dynamic_import_sites": 0,
@@ -1062,8 +1062,8 @@
       ],
       "distinct_attributes": 18,
       "dynamic_import_sites": 1,
-      "files": 106,
-      "import_sites": 110
+      "files": 107,
+      "import_sites": 111
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -1524,6 +1524,16 @@
     },
     {
       "attributes": {
+        "mark.skipif": 1
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/test_distribution.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
         "importorskip": 1,
         "mark.parametrize": 2,
         "mark.skipif": 1,
@@ -1807,9 +1817,9 @@
     },
     {
       "attributes": {
-        "fail": 1,
+        "fail": 2,
         "mark.parametrize": 2,
-        "raises": 4
+        "raises": 5
       },
       "dynamic_lines": [],
       "file": "nagoyaction/tests/test_relocation.py",
@@ -2163,6 +2173,7 @@
     },
     {
       "attributes": {
+        "fail": 1,
         "mark.parametrize": 2,
         "mark.skipif": 1,
         "raises": 1
@@ -3354,7 +3365,7 @@
         "fixture": 1,
         "importorskip": 1,
         "mark.parametrize": 15,
-        "raises": 3,
+        "raises": 4,
         "skip": 2
       },
       "dynamic_lines": [],

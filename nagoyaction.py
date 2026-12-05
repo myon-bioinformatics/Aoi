@@ -37,6 +37,12 @@ GitHub Actions のワークフローは `python nagoyaction/nagoyaction.py run <
   run = ["uv", "run", "python", "queryu/queryu.py", "--years", "{years}"]
   network = true                       # 外部にアクセスする手順
   outputs = ["data/observations/x.jsonl"]
+
+failure_policy = "collect" は明示的な依存関係と工程別時間予算を要求する。
+全 step に needs（先行 step 名の配列）と timeout_seconds（1..3600）を宣言し、
+run --receipt PATH のテキストモードで全工程を実行する。非ゼロ終了でも
+独立工程は続行し、依存工程は保留する。タイムアウト・シグナルで子孫停止を
+証明できない場合は後続工程を保留する。失敗の終了コードは消さない。
 """
 
 from __future__ import annotations
@@ -67,9 +73,33 @@ def load(path: Path) -> dict:
     for s in steps:
         if not isinstance(s.get("run"), list) or not all(isinstance(a, str) for a in s["run"]):
             raise PipelineError(f"{s['name']}: run は文字列の配列（シェルは使わない）")
+    _collect_dependencies(p)
     p["_path"] = Path(path).resolve()
     p["_root"] = (p["_path"].parent / p.get("root", ".")).resolve()
     return p
+
+
+def _collect_dependencies(p: dict):
+    """The explicit collect policy never guesses independence from file names."""
+    policy = p.get("failure_policy", "stop")
+    if policy not in ("stop", "collect"):
+        raise PipelineError("unknown failure_policy")
+    if policy == "stop":
+        if any("needs" in step or "timeout_seconds" in step for step in p["step"]):
+            raise PipelineError("needs and timeout_seconds require failure_policy=collect")
+        return None
+    dependencies = {}
+    for step in p["step"]:
+        name = step["name"]
+        needs = step.get("needs")
+        timeout = step.get("timeout_seconds")
+        if (not isinstance(needs, list) or any(not isinstance(dep, str) for dep in needs)
+                or len(set(needs)) != len(needs) or any(dep not in dependencies for dep in needs)):
+            raise PipelineError(f"{name}: declare unique earlier needs, including [] for independent steps")
+        if type(timeout) is not int or not 1 <= timeout <= 3600:
+            raise PipelineError(f"{name}: timeout_seconds must be an integer in [1, 3600]")
+        dependencies[name] = tuple(needs)
+    return dependencies
 
 
 def _version(tool: str) -> str:
@@ -147,23 +177,85 @@ def run(p: dict, *, offline=False, only=None, start=None, until=None, var_overri
     vars_ = {k: str(v) for k, v in p.get("vars", {}).items()}
     if var_overrides:
         vars_.update(var_overrides)
-    for s in _select(p["step"], only, start, until):
-        argv = _expand(s["run"], vars_)
+    dependencies = _collect_dependencies(p)
+    if dependencies is not None and (offline or only is not None or start is not None or until is not None):
+        raise PipelineError("collect requires a full run with explicit dependency evidence")
+    if dependencies is not None and (receipt is None or quiet):
+        raise PipelineError("collect requires --receipt and text mode (child logs remain streamed)")
+    selected = _select(p["step"], only, start, until)
+    # Validate all command expansions before the first side effect in collect mode.
+    commands = [_expand(s["run"], vars_) for s in selected] if dependencies is not None else None
+    outcomes = {}
+    run_id = secrets.token_hex(16) if dependencies is not None else None
+    first_failure = 0
+    unsafe_boundary = None
+    for index, s in enumerate(selected):
+        argv = commands[index] if commands is not None else _expand(s["run"], vars_)
         entry = {"pipeline": p.get("name"), "step": s["name"], "argv": argv,
                  "started": dt.datetime.now(dt.UTC).isoformat(timespec="seconds")}
-        if offline and s.get("network"):
+        if dependencies is not None:
+            entry.update(run_id=run_id, sequence=index + 1, needs=list(dependencies[s["name"]]),
+                         timeout_seconds=s["timeout_seconds"], failure_policy="collect")
+        blocked = ([name for name in dependencies[s["name"]] if outcomes.get(name) != "completed"]
+                   if dependencies is not None else [])
+        if dependencies is not None and unsafe_boundary is not None:
+            blocked = list(dict.fromkeys([*blocked, unsafe_boundary]))
+        if dependencies is not None and blocked and not dry_run:
+            entry.update(skipped=True, reason="blocked: prerequisite or process termination unverified",
+                         status="blocked", blocked_by=blocked)
+            outcomes[s["name"]] = "blocked"
+            if not quiet:
+                print(f"[blocked] {s['name']}: {', '.join(blocked)}")
+        elif offline and s.get("network"):
             entry.update(skipped=True, reason="offline: network step")
             if not quiet:
                 print(f"[skip] {s['name']}（オフライン。取得済みの成果物を使う）")
         elif dry_run:
             entry.update(skipped=True, reason="dry-run")
+            if dependencies is not None:
+                entry["status"] = "not_run"
             if not quiet:
                 print(f"[dry-run] {s['name']}: {' '.join(argv)}")
         else:
             if not quiet:
                 print(f"[run] {s['name']}: {' '.join(argv)}", flush=True)
-            rc = runner(argv, cwd=p["_root"], check=False).returncode
-            entry.update(returncode=rc, ended=dt.datetime.now(dt.UTC).isoformat(timespec="seconds"))
+            if dependencies is None:
+                rc = runner(argv, cwd=p["_root"], check=False).returncode
+                entry.update(returncode=rc, ended=dt.datetime.now(dt.UTC).isoformat(timespec="seconds"))
+            else:
+                # Preserve a start record before entering the child process.
+                # An abrupt runner shutdown leaves a visible unmatched boundary.
+                started = time.monotonic()
+                _append(receipt, {**entry, "status": "started"})
+                try:
+                    rc = runner(argv, cwd=p["_root"], check=False,
+                                timeout=s["timeout_seconds"]).returncode
+                    entry["returncode"] = rc
+                    if rc < 0:
+                        entry["failure_kind"] = "signal"
+                        unsafe_boundary = s["name"]
+                except subprocess.TimeoutExpired:
+                    rc = 124
+                    entry["failure_kind"] = "timeout"
+                    # subprocess.run guarantees a direct-child wait, not that
+                    # every descendant terminated. Do not launch more commands.
+                    unsafe_boundary = s["name"]
+                except (FileNotFoundError, PermissionError) as error:
+                    rc = 127 if isinstance(error, FileNotFoundError) else 126
+                    entry.update(failure_kind="launch_error", exception_type=type(error).__name__)
+                except (OSError, subprocess.SubprocessError) as error:
+                    # An arbitrary process-control error does not establish
+                    # that the child or its descendants have stopped.
+                    rc = 125
+                    unsafe_boundary = s["name"]
+                    entry.update(failure_kind="process_control_error", exception_type=type(error).__name__)
+                entry.update(status="completed" if rc == 0 else "failed",
+                             effective_exit_code=rc,
+                             elapsed_ms=int((time.monotonic() - started) * 1000),
+                             ended=dt.datetime.now(dt.UTC).isoformat(timespec="seconds"))
+                if rc and "failure_kind" not in entry:
+                    entry["failure_kind"] = "nonzero_exit"
+                outcomes[s["name"]] = entry["status"]
             if records is not None:
                 records.append(entry)
             if receipt:
@@ -171,13 +263,15 @@ def run(p: dict, *, offline=False, only=None, start=None, until=None, var_overri
             if rc != 0:
                 if not quiet:
                     print(f"[fail] {s['name']} (exit {rc})", file=sys.stderr)
-                return rc
+                if dependencies is None:
+                    return rc
+                first_failure = first_failure or rc
             continue
         if records is not None:
             records.append(entry)
         if receipt:
             _append(receipt, entry)
-    return 0
+    return first_failure
 
 
 def _append(path: Path, entry: dict) -> None:
@@ -192,6 +286,7 @@ def show(p: dict, *, var_overrides=None, json_output: bool = False) -> str:
     if var_overrides:
         vars_.update(var_overrides)
     req = p.get("requires", {})
+    dependencies = _collect_dependencies(p)
     steps_data = []
     for s in p.get("step", []):
         expanded = _expand(s["run"], vars_)
@@ -202,6 +297,9 @@ def show(p: dict, *, var_overrides=None, json_output: bool = False) -> str:
             "expanded_run": expanded,
             "outputs": s.get("outputs", []),
         })
+        if dependencies is not None:
+            steps_data[-1].update(needs=list(dependencies[s["name"]]),
+                                  timeout_seconds=s["timeout_seconds"])
 
     data = {
         "schema": "nagoyaction-pipeline/1",
@@ -216,6 +314,8 @@ def show(p: dict, *, var_overrides=None, json_output: bool = False) -> str:
         "steps": steps_data,
     }
 
+    if dependencies is not None:
+        data["failure_policy"] = "collect"
     if json_output:
         return json.dumps(data, ensure_ascii=False, indent=2)
 
@@ -243,6 +343,8 @@ def show(p: dict, *, var_overrides=None, json_output: bool = False) -> str:
         lines.append(f"     command: {cmd_str}")
         if s["outputs"]:
             lines.append(f"     outputs: {', '.join(s['outputs'])}")
+        if dependencies is not None:
+            lines.append(f"     needs: {s['needs']} | timeout: {s['timeout_seconds']}s")
 
     return "\n".join(lines)
 
@@ -380,7 +482,7 @@ def _parser() -> JsonArgumentParser:
     r.add_argument("--dry-run", action="store_true",
                    help="展開したコマンドを表示するだけで、手順は実行しない")
     r.add_argument("--receipt", type=Path,
-                   help="受領記録（JSONL）の追記先。親ディレクトリは作る。1行が1手順")
+                   help="受領記録（JSONL）の追記先。collect では必須、開始と終了を別々に追記")
     _add_json_flag(r, "人間向けの行を出さず、stdout に schema nagoyaction-run/1 を書く。"
                       " doctor が止めたときは、その代わりに nagoyaction-doctor/1 を1つだけ書く。"
                       " 手順が失敗したときは、その終了コードと stderr の nagoyaction-error/1（error.code=step）。")

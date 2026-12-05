@@ -13,6 +13,8 @@ def pipeline_step_ids(plan):
 
     if plan.get("schema") != "nagoyaction-pipeline/1":
         raise ValueError("expected nagoyaction-pipeline/1")
+    if plan.get("failure_policy") == "collect":
+        raise ValueError("serial diagram/checkpoint projection cannot verify collect dependencies")
     steps = plan["steps"]
     if not isinstance(steps, list) or not 1 <= len(steps) <= 64:
         raise ValueError("diagram supports 1..64 declared steps; partition explicitly")

@@ -362,3 +362,23 @@ def test_ci_checkout_uses_provider_checked_execution(monkeypatch, tmp_path):
     assert module["cmd_verify_aoi"](aoi_dir=tmp_path, expected_sha=expected, summary_heading="fixture") == 0
     assert calls[0] == (("git", "-C", str(tmp_path), "rev-parse", "HEAD"), {"check": True, "capture": True})
     assert calls[1] == (("uv", "--version"), {"check": True, "capture": False})
+
+
+def test_sparse_resolve_bootstrap_needs_no_drawing_module(tmp_path):
+    """Stage the exact sparse checkout paths, without any drawing module."""
+    import shutil
+    for name in ("scripts/ci_checks.py", "draglib/__init__.py",
+                 "vendor/cli_args/cli_args.py", "vendor/gh_identity/gh_identity.py"):
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, target)
+    cli = load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")
+    result = cli.run_command(
+        cli.Command([sys.executable, "-I", "-S", "-c",
+                     "import runpy,sys; g=runpy.run_path(sys.argv[1]); "
+                     "assert 'dragowing' not in sys.modules; "
+                     "assert callable(g['cmd_resolve_aoi'])",
+                     str(tmp_path / "scripts/ci_checks.py")]),
+        cwd=tmp_path, check=True,
+    )
+    assert result.returncode == 0

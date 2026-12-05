@@ -610,3 +610,71 @@ def test_dom_structure_cli_capture_and_limits(tmp_path, capsys, no_network):
     after.write_text("<p>B</p>", encoding="utf-8")
     assert blueprobe.main(args) == 1
     assert json.loads(capsys.readouterr().out)["status"] == "no_anchors"
+
+
+def test_asset_observation_declared_urls_and_stale_relocation(no_network):
+    url = "https://example.test/deep/index.html"
+    inventory = ["https://example.test/js/app.js?v=1&name=a%20b&literal=%26", "https://example.test/共有 data/p.png",
+                 "https://example.test/deep/worker.mjs", "https://cdn.example.test/theme.css"]
+    html = """<script src="../js/app.js?v=1&amp;name=a b&amp;literal=%26#fragment"></script>
+    <img src="../共有 data/p.png"><script src="worker.mjs"></script>
+    <link rel="stylesheet" href="https://cdn.example.test/theme.css">
+    <a href="page.html">Navigate</a><link rel="canonical" href="/index.html">"""
+    baseline = blueprobe.assets.observe(html, url, declared_urls=inventory)
+    assert baseline["schema"] == "blueprobe-dom-assets/1"
+    assert baseline["counts"] == {"declared": 4}
+    assert baseline["unreferenced_declared_count"] == 0
+    assert baseline["records"][0]["url"] == inventory[0]
+    assert baseline["records"][1]["url"] == "https://example.test/%E5%85%B1%E6%9C%89%20data/p.png"
+    moved = html.replace('src="worker.mjs"', 'src="../deep/worker.mjs"')
+    assert blueprobe.assets.observe(moved, "https://example.test/preview/index.html",
+                                   declared_urls=inventory)["counts"] == baseline["counts"]
+    stale = blueprobe.assets.observe(html, "https://example.test/preview/index.html",
+                                    declared_urls=inventory)
+    assert stale["counts"] == {"declared": 3, "not_declared": 1}
+    row, = [row for row in stale["records"] if row["status"] == "not_declared"]
+    assert row["url"] == "https://example.test/preview/worker.mjs"
+    assert stale["unreferenced_declared_count"] == 1
+
+
+def test_asset_observation_distinguishes_unknown_and_static_scope(no_network):
+    html = """<img src="missing.png" srcset="x.png 1x, y.png 2x"><img src="">
+    <video poster="/poster.png" src="movie.mp4"><source src="/movie.webm"></video>
+    <script src="https://cdn.example.test/app.js"></script>
+    <img src="data:image/png;base64,AA"><img src="bad%ZZ.png">
+    <template><img src="inert.png"></template><iframe src="ignored.html" srcdoc="inline"></iframe>
+    <svg><use href="#local"/><image href="ext.svg#icon" xlink:href="ignored.svg"/></svg>"""
+    report = blueprobe.assets.observe(html, "https://example.test/a/index.html", declared_urls=[])
+    assert report["counts"] == {"not_declared": 5, "unsupported_reference": 3,
+                                 "empty_reference": 1, "external_unverified": 1}
+    assert report["references"] == 10 and report["skipped_descendants"] == 1
+    assert all(row["raw"] != "ignored.svg" for row in report["records"])
+    assert blueprobe.assets.observe('<script src="a.js"></script>', "https://example.test/")[
+        "counts"] == {"unverified_inventory": 1}
+    assert blueprobe.assets.observe('<base href="/other/"><img src="x.png"><img src="https://example.test/x.png">',
+                                   "https://example.test/", declared_urls=["https://example.test/x.png"])[
+        "counts"] == {"unverified_base": 1, "declared": 1}
+
+
+def test_asset_observation_capture_bounds_and_invalid_manifest(tmp_path, capsys, no_network):
+    snapshot = tmp_path / "page.json"
+    manifest = tmp_path / "assets.json"
+    snapshot.write_text(json.dumps({"schema": "btk-browser-dom/1", "url": "https://example.test/",
+                                    "html": '<img src="one.png"><img src="two.png">'}), encoding="utf-8")
+    manifest.write_text(json.dumps(["https://example.test/one.png", "https://example.test/two.png"]),
+                        encoding="utf-8")
+    args = ["assets", str(snapshot), "--manifest", str(manifest), "--strict", "--format", "json"]
+    assert blueprobe.main(args) == 0
+    assert json.loads(capsys.readouterr().out)["counts"] == {"declared": 2}
+    assert blueprobe.main(args + ["--max-records", "1"]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["omitted_records"] == 1 and not report["complete"]
+    assert report["counts"] == {"declared": 2}
+    assert blueprobe.main(args + ["--url", "https://other.test/"]) == 2
+    capsys.readouterr()
+    for invalid in ("null", '["https://example.test/a", "https://EXAMPLE.test:443/a"]',
+                    '["file:///tmp/a"]'):
+        manifest.write_text(invalid, encoding="utf-8")
+        assert blueprobe.main(args) == 2
+        capsys.readouterr()
+    assert blueprobe.assets.observe("<p>No asset</p>", "https://example.test/")["status"] == "empty"

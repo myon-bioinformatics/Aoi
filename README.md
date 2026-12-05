@@ -44,6 +44,7 @@ BlueProbe is an observation and extraction tool that reads fetched web pages (HT
 | 🧭 | `headings PAGE [--format json]` | `blueprobe.headings.observe()` |
 | 🔗 | `references PAGE [--format json] [--strict]` | `blueprobe.references.observe()` |
 | 🔍 | `structure BEFORE AFTER [--format json] [--strict]` | `blueprobe.structure.compare()` |
+| 🔗 | `assets PAGE --url URL [--manifest FILE] [--strict]` | `blueprobe.assets.observe()` |
 | 😀 | `emoji PAGE [--url URL] [--format json]` | `blueprobe.emoji.observe()` |
 | 🌐 | `web DIR [--source-root DIR]` | `blueprobe.web.observe()` |
 | 🐙 | `github SNAPSHOT REPOSITORY` | `blueprobe.github.observe()` |
@@ -436,6 +437,34 @@ these unverified observations. This is a static HTML-parser approximation,
 not XML namespace validation or proof of a rendered resource.
 Use BrowserTestKit for live rendering and interaction. A static missing
 reference may be created dynamically later. No public page is added.
+
+
+## Observe explicit asset URL declarations
+
+```bash
+python blueprobe.py assets page.html --url https://example.test/preview/index.html --manifest assets.json --format json --strict
+```
+
+The manifest is a JSON array of **declared absolute HTTP(S) URLs**, not a
+filesystem listing or HTTP receipt. A saved DOM capture supplies its document
+URL; an explicit conflicting URL is rejected. `assets.observe(html, url,
+declared_urls=None, max_records=5000)` returns `blueprobe-dom-assets/1`.
+The observer reuses the light-tree scope of `references`. It covers selected
+HTML script, stylesheet, image, media, frame and object resource attributes,
+and SVG image/use references outside local fragments. It ignores navigation
+links and does not select responsive sources: `srcset` is explicitly unsupported.
+Relative references with uncertain base resolution remain unverified.
+Unicode/space encoding and query-sensitive URL identity use a conservative
+stdlib URL subset, not a browser's entire URL algorithm.
+
+`declared` means a matching inventory entry, not a fetched resource.
+`not_declared` means a same-origin URL absent from the supplied set, not a
+confirmed missing file; external and absent-inventory observations remain
+unverified. The unreferenced declaration count is only a candidate inventory
+difference, never proof of an unused asset. Strict mode requires a nonempty,
+complete set of declared observations. Input errors exit 2. No network access,
+CSS/JavaScript analysis, computed styles, or filesystem discovery is performed.
+Use the existing BrowserTestKit browser receipts for live resource evidence.
 
 ## Compare saved DOM structures
 

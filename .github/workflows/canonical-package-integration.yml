@@ -55,16 +55,14 @@ jobs:
           activate-environment: true
           enable-cache: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: matrix.python == '3.15'
         with:
           repository: myon-bioinformatics/xprobe
-          ref: 2d947f2d5e0122a7b5592a1ac28dc452f2065ece
+          ref: 8ce48e0bc651fa0e877150f061ed6f05e1264f3a
           path: .test-deps/xprobe-import-audit
           sparse-checkout: xprobe.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: matrix.python == '3.15'
         with:
           repository: myon-bioinformatics/NagoyAction
           ref: 8f69dbcda08aeeac0a889d024389818f369168c8
@@ -93,7 +91,6 @@ jobs:
         if: matrix.python == '3.15'
         run: python -S scripts/ci_checks.py audit-imports
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: matrix.python == '3.15'
         with:
           repository: myon-bioinformatics/Aoi
           ref: 2065eb221d39b9abf6f87eb49dc05ddc9458e82f
@@ -105,13 +102,12 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Measure loader detection on actual old and current Aoi sources
-        if: matrix.python == '3.15'
         run: python -S scripts/ci_checks.py audit-loader-references
       - name: Preserve measured loader detection
-        if: ${{ !cancelled() && matrix.python == '3.15' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: loader-detection
+          name: loader-detection-${{ matrix.python }}
           path: build/test-results/loader-detection.json
           if-no-files-found: error
           retention-days: 14

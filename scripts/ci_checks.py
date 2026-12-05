@@ -187,7 +187,7 @@ def backend_tests(log):
 def audit_imports():
     tool = ".test-deps/xprobe-import-audit/xprobe.py"
     baseline = ".test-deps/aoi-import-baseline"
-    verify_checkout(ROOT / ".test-deps/xprobe-import-audit", "2d947f2d5e0122a7b5592a1ac28dc452f2065ece")
+    verify_checkout(ROOT / ".test-deps/xprobe-import-audit", "8ce48e0bc651fa0e877150f061ed6f05e1264f3a")
     verify_checkout(ROOT / baseline, "7169b6241af38f5994077ff415ddea4fd093257b")
     entry = [sys.executable, "-S", tool]
     names = ("ask", "bank", "suggest", "inbox", "cache_core", "npb_calendar", "npb_team_annual",
@@ -431,7 +431,7 @@ def audit_loader_references():
 
     tool = ROOT / ".test-deps/xprobe-import-audit"
     baseline = ROOT / ".test-deps/aoi-loader-baseline"
-    provider_commit = "2d947f2d5e0122a7b5592a1ac28dc452f2065ece"
+    provider_commit = "8ce48e0bc651fa0e877150f061ed6f05e1264f3a"
     coordinator_commit = "8f69dbcda08aeeac0a889d024389818f369168c8"
     baseline_commit = "2065eb221d39b9abf6f87eb49dc05ddc9458e82f"
     verify_checkout(tool, provider_commit)
@@ -517,6 +517,7 @@ def audit_loader_references():
     damaged = {name: deepcopy(observed) for name in (
         "missing-report", "missing-all-reports", "duplicate-report", "unexpected-report", "swapped-reports",
         "missing-case", "reclassified-case", "missing-finding", "wrong-replay",
+        "changed-plan-count", "forged-plan-digest",
         "pending-replay", "reordered", "surviving-mutations", "execution-errors", "partial-selection")}
     damaged["missing-report"]["mutations"].pop()
     damaged["missing-all-reports"]["mutations"].clear()
@@ -534,6 +535,12 @@ def audit_loader_references():
     for rows in damaged["reordered"].values():
         rows.reverse()
     context = plan["mutations"][sources[0]]
+    # Every candidate was already selected: raising the declared count leaves
+    # the observed rows unchanged, but must invalidate the receipt.
+    changed_plan = deepcopy(plan)
+    changed_plan["mutations"][sources[0]]["count"] += 1
+    damaged["changed-plan-count"]["plan"] = changed_plan
+    damaged["forged-plan-digest"]["mutations"][0]["report"]["plan_sha256"] = "0" * 64
     damaged["surviving-mutations"]["mutations"][0]["report"] = probe.probe_reference_mutations(
         **context, check=lambda _: True)
     def broken(value):
@@ -555,7 +562,7 @@ def audit_loader_references():
         return result["complete"], result["passed"]
     trials = probe.run_cases(verdict, [
         {"name": name, "value": rows,
-         **({"raises": ValueError} if name == "swapped-reports" else
+         **({"raises": ValueError} if name in ("swapped-reports", "changed-plan-count", "forged-plan-digest") else
             {"expected": (True, True) if name == "reordered" else
                          (True, False) if name in ("pending-replay", "surviving-mutations") else (False, False)})}
         for name, rows in damaged.items()])

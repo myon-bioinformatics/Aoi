@@ -4,6 +4,7 @@
 
   📐 check_eps / lift   値がちょうど境界にあるかを見つけ、頼まれたときだけ ε だけ持ち上げる（下の説明）
   📊 describe            件数・和・平均・中央値・最小・最大・母標準偏差
+  observed_proportion    分子・観測済み分母・総数から率と未観測数を返す
   ⚖️ compare / boundary  2 組の比較と、境界の判定（CLI）
   📈 scale               非負の列を対数または線形に換算（log_scale / linear_scale / adjust_narrow / round_score）
   Signal processing now lives in SciSeqInfSuites (seqlib.signal).
@@ -128,6 +129,23 @@ def describe(values):
             "median": statistics.median(values), "min": min(values), "max": max(values),
             "population_stddev": statistics.pstdev(values)}
 
+
+
+
+def observed_proportion(numerator: int, denominator: int, total: int) -> dict:
+    """Summarize a counted proportion without treating unobserved units as failures.
+
+    Require exact integer counts, 0 <= numerator <= denominator <= total.
+    The rate is undefined (None) when no units were observed. No threshold or
+    completeness policy is chosen here; the caller owns the interpretation.
+    """
+    if any(type(value) is not int for value in (numerator, denominator, total)):
+        raise ValueError("proportion counts must be integers")
+    if not 0 <= numerator <= denominator <= total:
+        raise ValueError("require 0 <= numerator <= denominator <= total")
+    return {"numerator": numerator, "denominator": denominator, "total": total,
+            "inconclusive": total - denominator,
+            "rate": numerator / denominator if denominator else None}
 
 
 def _require_finite(value, name):

@@ -13,6 +13,7 @@ on:
       - 'queryu/**'
       - 'blueprobe/**'
       - 'nagoyaction/**'
+      - 'sakanalytics/**'
       - 'dragowing/**'
       - 'cycles/c001-chunichi/**/pipeline.toml'
       - 'cycles/c001-chunichi/pipeline.toml'
@@ -57,9 +58,18 @@ jobs:
         if: matrix.python == '3.15'
         with:
           repository: myon-bioinformatics/xprobe
-          ref: f5dcde269dc21691b7b75b84f72a7589b6a5dc0e
+          ref: 2d947f2d5e0122a7b5592a1ac28dc452f2065ece
           path: .test-deps/xprobe-import-audit
           sparse-checkout: xprobe.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.python == '3.15'
+        with:
+          repository: myon-bioinformatics/NagoyAction
+          ref: 8f69dbcda08aeeac0a889d024389818f369168c8
+          path: .test-deps/nagoyaction-evidence-audit
+          sparse-checkout: nagoyaction.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

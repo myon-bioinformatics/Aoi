@@ -48,6 +48,34 @@ This repository was split out from the [Aoi](https://github.com/myon-bioinformat
 
 `sakanalytics.py` is the domain-independent edition: standard library only, and the file runs on its own (copy it anywhere, or `curl` it). It has 📐 `check_eps` / `lift` (ε as a symbol: detect a value exactly on a boundary, lift it only when a caller passes ε), 📊 `describe`, ⚖️ `compare` / `boundary`, 📈 `scale` (`log_scale` / `linear_scale` / `adjust_narrow` / `round_score`), with comma-separated and CSV input for the numeric commands. `observed_proportion(numerator, denominator, total)` returns the observed fraction, exact counts and inconclusive count; a zero observed denominator returns `None`. It does not decide pass/fail or reinterpret unobserved units as failures. Team × season metrics, simulation and sequence convergence are in `sakalib/` (below).
 
+`weighted_observed_proportion(weights, observations)` extends this counting to a
+declared population: `weights` maps stable unit IDs to finite nonnegative
+numbers; `observations` maps those IDs to `True`, `False` or `None`. Missing IDs
+and `None` remain inconclusive. An observation with an undeclared ID is an
+error. Callers validate evidence and resolve retries or duplicate records
+before creating these mappings; this function cannot recover duplicate keys
+that a mapping already discarded.
+
+The result reports `counts` (the existing `observed_proportion` contract),
+`weighted` (successful, conclusive, total and inconclusive weight, plus the
+successful/conclusive rate), `count_coverage` and `weight_coverage` (conclusive
+units divided by the entire declared population). A single success with 99
+units of unobserved weight can therefore have a weighted success rate of 1
+and weight coverage of 0.01. Zero-weight units still count; empty or zero-weight
+denominators produce `None`, never a substituted success. Weight sums and
+ratios are floating-point values, while unit counts remain exact integers.
+The caller owns role/proposition identity, weight selection and any acceptance
+or scheduling policy; a high observed rate alone is no completeness claim.
+
+`observed_density(count, exposure)` reports a nonnegative integer count per
+finite nonnegative exposure, such as unique propositions per role or unique
+detections per measured second. A density can exceed 1. The result keeps
+`count`, `exposure`, `rate` and `none_reason`; unknown exposure (`None`) and
+zero exposure yield a `None` rate with distinct reasons (`exposure_unknown`
+and `zero_exposure`). Zero count with positive exposure has rate 0. Callers
+specify units and observation windows and deduplicate before counting. An
+unmeasured duration must not be replaced with zero or another timing estimate.
+
 ```bash
 python sakanalytics.py 0 --lo 0 --eps 0.1             # boundary (the default command)
 python sakanalytics.py describe 1 2 3

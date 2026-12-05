@@ -5,6 +5,8 @@
   📐 check_eps / lift   値がちょうど境界にあるかを見つけ、頼まれたときだけ ε だけ持ち上げる（下の説明）
   📊 describe            件数・和・平均・中央値・最小・最大・母標準偏差
   observed_proportion    分子・観測済み分母・総数から率と未観測数を返す
+  weighted_observed_proportion  明示した母集団の重み・観測から件数と重みの率・網羅率を返す
+  observed_density       非負件数を観測量で割る（1を超える密度、未観測とゼロの区別）
   ⚖️ compare / boundary  2 組の比較と、境界の判定（CLI）
   📈 scale               非負の列を対数または線形に換算（log_scale / linear_scale / adjust_narrow / round_score）
   Signal processing now lives in SciSeqInfSuites (seqlib.signal).
@@ -146,6 +148,82 @@ def observed_proportion(numerator: int, denominator: int, total: int) -> dict:
     return {"numerator": numerator, "denominator": denominator, "total": total,
             "inconclusive": total - denominator,
             "rate": numerator / denominator if denominator else None}
+
+
+def weighted_observed_proportion(weights, observations) -> dict:
+    """Count a declared population and its observed outcomes, with given weights.
+
+    Both inputs are mappings with nonempty string IDs. ``weights`` declares
+    every unit and its finite nonnegative weight; ``observations`` supplies
+    True/False for conclusive outcomes and None (or an absent ID) for unknowns.
+    The caller resolves retries, duplicate records, domain states and weights
+    before passing mappings: constructing a mapping already loses duplicate
+    keys. Observations outside the declared population are rejected.
+
+    ``rate`` divides successful units by conclusive units; ``*_coverage``
+    divides conclusive units by the entire population. Counts and weights are
+    reported separately. Zero weights still count, and zero denominators stay
+    None. No threshold, pass/fail policy, evidence validation or CI scheduling
+    is chosen here. Weight sums and ratios use floating-point arithmetic.
+    """
+    from collections.abc import Mapping
+
+    for name, mapping in (("weights", weights), ("observations", observations)):
+        if not isinstance(mapping, Mapping):
+            raise ValueError(name + " must be a mapping")
+        if any(not isinstance(key, str) or not key.strip() for key in mapping):
+            raise ValueError(name + " IDs must be nonempty strings")
+    if observations.keys() - weights.keys():
+        raise ValueError("observations contain undeclared IDs")
+    if any(value is not None and type(value) is not bool for value in observations.values()):
+        raise ValueError("observations must be True, False or None")
+
+    try:
+        declared = {key: _require_nonneg(value, "weight") for key, value in weights.items()}
+        successful = [key for key, value in observations.items() if value is True]
+        conclusive = [key for key, value in observations.items() if value is not None]
+        unknown = [key for key in declared if observations.get(key) is None]
+        numerator = math.fsum(declared[key] for key in successful)
+        denominator = math.fsum(declared[key] for key in conclusive)
+        total = math.fsum(declared.values())
+        # Subtraction can erase a small unknown mass next to large known mass.
+        inconclusive = math.fsum(declared[key] for key in unknown)
+    except OverflowError:
+        raise ValueError("weights and their sums must be finite") from None
+    counts = observed_proportion(len(successful), len(conclusive), len(declared))
+    return {
+        "counts": counts,
+        "weighted": {"numerator": numerator, "denominator": denominator,
+                     "total": total, "inconclusive": inconclusive,
+                     "rate": numerator / denominator if denominator else None},
+        "count_coverage": len(conclusive) / len(declared) if declared else None,
+        "weight_coverage": denominator / total if total else None,
+    }
+
+
+def observed_density(count: int, exposure: int | float | None) -> dict:
+    """Return count per supplied exposure; this density may exceed one.
+
+    The caller owns units, time window, population identity and deduplication.
+    None exposure is unobserved, zero exposure has no defined density. Neither
+    becomes a zero rate; zero count with positive exposure does. No minimum
+    exposure or pseudocount is invented. Finite computed densities are required.
+    """
+    if type(count) is not int or count < 0:
+        raise ValueError("density count must be a nonnegative integer")
+    reason = "exposure_unknown" if exposure is None else None
+    rate = None
+    if exposure is not None:
+        try:
+            exposure = _require_nonneg(exposure, "exposure")
+            if exposure == 0:
+                reason = "zero_exposure"
+            else:
+                rate = _require_finite(count / exposure, "density")
+        except OverflowError:
+            raise ValueError("exposure and density must be finite") from None
+    return {"count": count, "exposure": exposure, "rate": rate,
+            "none_reason": reason}
 
 
 def _require_finite(value, name):

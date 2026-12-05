@@ -212,33 +212,39 @@ def test_min_refuses_when_numpy_is_installed(tmp_path):
     assert "numpy が入っている" in proc.stderr
 
 
+@pytest.fixture(scope="module")
+def real_fixture_bytes(tmp_path_factory):
+    # Same source, scope, interpreter and real NumPy backend for both mini lanes.
+    real = tmp_path_factory.mktemp("linalg-real") / "real.json"
+    first = run_cli(
+        ROOT / "scripts" / "stdlib_min.py", "linalg", "--numpy", "real",
+        "--scope", "fixture", str(real), cwd=ROOT,
+    )
+    assert first.returncode == 0, first.stderr
+    return real.read_bytes()
+
+
 @pytest.fixture(scope="module", params=["auto", "stdlib"])
-def fixture_payloads(tmp_path_factory, request):
+def fixture_payloads(tmp_path_factory, request, real_fixture_bytes):
     tmp_path = tmp_path_factory.mktemp("linalg-" + request.param)
     script = str(ROOT / "scripts" / "stdlib_min.py")
     real = tmp_path / "real.json"
     got = tmp_path / "got.json"
-    first = run_cli(
-        script, "linalg", "--numpy", "real", "--scope", "fixture", str(real),
-        cwd=ROOT,
-    )
-    assert first.returncode == 0, first.stderr
+    real.write_bytes(real_fixture_bytes)
     second = run_cli(
         script, "linalg", "--numpy", "min", "--allow-installed", "--scope", "fixture", str(got),
         cwd=ROOT,
         env={**os.environ, "NUMPY_MIN_PURE": "1" if request.param == "stdlib" else ""},
     )
     assert second.returncode == 0, second.stderr
-    assert second.stdout.strip().endswith("numpy_linalg_min.py") or "numpy_linalg_min.py" in second.stdout
+    assert "numpy_linalg_min.py" in second.stdout
     compared = run_cli(
         script, "linalg", "--compare", str(real), str(got),
         cwd=ROOT,
     )
     assert compared.returncode == 0, compared.stdout + compared.stderr
-
-
-
-    return json.loads(real.read_text()), json.loads(got.read_text())
+    assert real.read_bytes() == real_fixture_bytes
+    return json.loads(real_fixture_bytes), json.loads(got.read_text())
 
 
 def _harness():

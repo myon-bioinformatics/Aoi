@@ -327,14 +327,13 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
       - run: uv sync --locked --python 3.15
+      # The suite also executes the real NumPy-absent probe and its injected negative control.
       - name: Stand-in matches numpy on small cases and the fixture path
         run: uv run --locked --python 3.15 pytest -q tests/test_numpy_linalg_min.py
       - name: AST reachability
         run: uv run --locked --python 3.15 python scripts/stdlib_min.py linalg-feasibility ast
       - name: Trace real numpy call shapes on c001
         run: uv run --locked --python 3.15 python scripts/stdlib_min.py linalg-feasibility trace --scope c001
-      - name: Production QueRyu works without importing numpy
-        run: uv run --locked --python 3.15 python scripts/stdlib_min.py linalg-feasibility absent
       - name: c001 paths with real numpy
         run: uv run --locked --python 3.15 python scripts/stdlib_min.py linalg --numpy real --scope c001 reference.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

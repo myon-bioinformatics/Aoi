@@ -502,15 +502,24 @@ A result covers only the declared manifest and observer.
 step's single direct output into a caller-owned private replay workspace using
 CCCC's `BinaryCache.restore_verified`. Supply the successful baseline receipt
 and independent expected cache key, digest and size from that baseline. It
-refuses missing or altered bytes, pre-existing output paths and failed receipts.
+also requires baseline input evidence from `checkpoint_input_identity`, explicit
+committed input files, independently established runtime/contract SHA-256 values,
+and the enrolled GHI provider. Re-observe current Git object identity and actual
+file bytes/modes; a different enclosing commit is allowed only when the explicit
+scope and complete declaration/runtime/contract match. First local step only;
+directory, symlink, gitlink, missing and oversized inputs are not eligible.
+Refuses missing or altered cached bytes, pre-existing output paths and failed receipts.
 Use the existing `run(..., start=...)` for the subsequent steps, and pass its
 actual receipts and the restoration receipt/ID to
 `pipeline_execution_conformance` with the pinned ONTO `Graph` and
 `execution_conformance` providers. Diagram and execution reports use the same
 `pipeline_step_ids`. A successful suffix with missing/unverified prerequisites
-is not a complete pass. The caller verifies identical inputs, run identity and
-that the output captures all required state; this is not an automatic production
-resume, a sandbox, or evidence about unobserved side effects. The existing RFP
+is not a complete pass. The caller establishes full dependency closure,
+captures baseline evidence at execution, verifies run provenance and that the
+output captures all required state. Runtime/contract digests must describe
+actual independently verified conditions. This is not an automatic production
+resume, a sandbox, or evidence about unobserved side effects. Unknown closure
+requires execution, not replay. The existing RFP
 CI runs the actual cold/warm/fault regression with the pinned sources.
 
 ### Seeded relocation factor suite

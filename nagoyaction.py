@@ -3862,6 +3862,9 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
         raise ValueError("suite requires nonempty declared factors")
     count = manifest.get("combination_count", 32)
     max_order = manifest.get("max_order", 2)
+    seed = manifest.get("seed", 0)
+    if type(seed) is not int or not -(2**63) <= seed < 2**63:
+        raise ValueError("invalid relocation plan inventory: seed")
     if type(count) is not int or not 0 <= count <= 64:
         raise ValueError("suite combination_count must be in 0..64")
     if type(max_order) is not int or not 1 <= max_order <= 12 or len(factors) > 12:
@@ -3896,8 +3899,10 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
         if not (moves or renames or "candidate_cwd" in patch or "candidate_environment" in patch):
             raise ValueError("factor makes no change")
 
-    plan = planner(list(factors), seed=manifest.get("seed", 0),
+    plan = planner(list(factors), seed=seed,
                    max_order=max_order, combination_count=count)
+    if not isinstance(plan, dict) or not isinstance(plan.get("cases"), list):
+        raise ValueError("invalid relocation plan inventory: cases")
     # Compose every selected plan before any observer runs. A factor owns an
     # explicit edit; overlapping assignments are errors, not last-write-wins.
     prepared = []
@@ -3958,6 +3963,14 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
             or len(expected_ids) != expected_selected
             or plan.get("all_candidates_selected") is not (expected_selected == expected_total)):
         raise ValueError("invalid selected relocation plan inventory")
+    # The reported selection must be bound to the independently declared
+    # conditions, not just to a self-consistent set of trial IDs. xprobe
+    # owns the actual seeded selection; no second planner is used here.
+    if (plan.get("schema") != "xprobe-relocation-factors/1"
+            or any(type(plan.get(key)) is not int or plan[key] != value
+                   for key, value in (("seed", seed), ("max_order", max_order),
+                                      ("combination_count", count)))):
+        raise ValueError("invalid relocation plan inventory: selection conditions")
 
     results = []
     for case, candidate in prepared:

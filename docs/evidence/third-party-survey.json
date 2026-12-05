@@ -14,7 +14,7 @@
   "dynamic_nonliteral": [
     {
       "file": "blueprobe/blueprobe.py",
-      "line": 67
+      "line": 68
     },
     {
       "file": "dragowing/dragowing.py",
@@ -866,7 +866,7 @@
       "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1491,
+      "attribute_uses": 1493,
       "attributes": {
         "ExitCode.OK": 7,
         "ExitCode.TESTS_FAILED": 4,
@@ -882,7 +882,7 @@
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 583,
+        "raises": 585,
         "skip": 12,
         "warns": 3,
         "xfail": 1
@@ -905,7 +905,7 @@
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 76,
+          "attribute_uses": 78,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -916,7 +916,7 @@
             "importorskip": 6,
             "mark.parametrize": 31,
             "mark.usefixtures": 2,
-            "raises": 25,
+            "raises": 27,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1183,7 +1183,7 @@
       "attributes": {
         "importorskip": 1,
         "mark.parametrize": 5,
-        "raises": 4
+        "raises": 6
       },
       "dynamic_lines": [],
       "file": "blueprobe/tests/test_blueprobe_dom.py",

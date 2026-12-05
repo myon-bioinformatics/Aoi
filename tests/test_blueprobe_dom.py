@@ -614,9 +614,9 @@ def test_dom_structure_cli_capture_and_limits(tmp_path, capsys, no_network):
 
 def test_asset_observation_declared_urls_and_stale_relocation(no_network):
     url = "https://example.test/deep/index.html"
-    inventory = ["https://example.test/js/app.js?v=1", "https://example.test/共有 data/p.png",
+    inventory = ["https://example.test/js/app.js?v=1&name=a%20b&literal=%26", "https://example.test/共有 data/p.png",
                  "https://example.test/deep/worker.mjs", "https://cdn.example.test/theme.css"]
-    html = """<script src="../js/app.js?v=1#fragment"></script>
+    html = """<script src="../js/app.js?v=1&amp;name=a b&amp;literal=%26#fragment"></script>
     <img src="../共有 data/p.png"><script src="worker.mjs"></script>
     <link rel="stylesheet" href="https://cdn.example.test/theme.css">
     <a href="page.html">Navigate</a><link rel="canonical" href="/index.html">"""
@@ -624,6 +624,7 @@ def test_asset_observation_declared_urls_and_stale_relocation(no_network):
     assert baseline["schema"] == "blueprobe-dom-assets/1"
     assert baseline["counts"] == {"declared": 4}
     assert baseline["unreferenced_declared_count"] == 0
+    assert baseline["records"][0]["url"] == inventory[0]
     assert baseline["records"][1]["url"] == "https://example.test/%E5%85%B1%E6%9C%89%20data/p.png"
     moved = html.replace('src="worker.mjs"', 'src="../deep/worker.mjs"')
     assert blueprobe.assets.observe(moved, "https://example.test/preview/index.html",

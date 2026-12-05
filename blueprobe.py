@@ -2578,8 +2578,8 @@ def _asset_url(value, base=None):
     host = parts.hostname.lower()
     if port is not None and port != (443 if parts.scheme == "https" else 80):
         host += ":" + str(port)
-    path = quote(parts.path or "/", safe="/:@!structure = SimpleNamespace(compare=_structure_compare'()*+,;=-._~%")
-    query = quote(parts.query, safe="/?:@!structure = SimpleNamespace(compare=_structure_compare'()*+,;=-._~%[]")
+    path = quote(parts.path or "/", safe="/:@!$&'()*+,;=-._~%")
+    query = quote(parts.query, safe="/?:@!$&'()*+,;=-._~%[]")
     return urlunsplit((parts.scheme, host, path, query, ""))
 
 

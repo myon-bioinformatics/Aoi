@@ -16,7 +16,7 @@ import shrink_module as sm  # noqa: E402
 import shrink_polars as sp  # noqa: E402
 from cli_args import run_cli  # noqa: E402
 
-ENTRY = ["dragowing/draglib/overlap.py:load_overlap", "pythdragoras/pythlib/propositions.py:_cond"]
+ENTRY = ["dragowing/dragowing.py:load_overlap", "pythdragoras/pythlib/propositions.py:_cond"]
 SEASON = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
 
 
@@ -32,7 +32,7 @@ def _write(path: Path, rows: list[dict]) -> None:
 
 
 def test_analyze_does_not_follow_imported_cond():
-    used, visited = sm.analyze("polars", ["dragowing/draglib/overlap.py:load_overlap"])
+    used, visited = sm.analyze("polars", ["dragowing/dragowing.py:load_overlap"])
     assert "pythdragoras/pythlib/propositions.py:_cond" not in visited
     assert "col" not in used
     assert {"read_ndjson", "DataFrame"} <= set(used)
@@ -134,7 +134,12 @@ def test_absent_discovers_only_the_c001_surface():
     assert "succeeded regions=8" in out.stdout
     lines = (ROOT / "dragowing/draglib/overlap.py").read_text(encoding="utf-8").splitlines()
     read_line = next(i for i, line in enumerate(lines, 1) if "frame = pl.read_ndjson(path)" in line)
-    assert f"dragowing/draglib/overlap.py:{read_line}:load_overlap" in out.stdout
+    # Compare the trace against the function that actually owns this call.
+    import ast
+    tree = ast.parse("\n".join(lines))
+    owner = next(node.name for node in tree.body if isinstance(node, ast.FunctionDef)
+                 and node.lineno <= read_line <= node.end_lineno)
+    assert f"dragowing/draglib/overlap.py:{read_line}:{owner}" in out.stdout
 
 
 def test_trace_names_methods_the_ast_misses():

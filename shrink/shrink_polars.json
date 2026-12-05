@@ -1,6 +1,6 @@
 {
   "entries": [
-    "dragowing/draglib/overlap.py:load_overlap",
+    "dragowing/dragowing.py:load_overlap",
     "pythdragoras/pythlib/propositions.py:_cond"
   ],
   "survey_prefix": "dragowing/",

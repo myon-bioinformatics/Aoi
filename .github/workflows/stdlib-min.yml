@@ -261,7 +261,7 @@ jobs:
       - name: Survey NumPy usage
         run: uv run --locked --python 3.15 python scripts/shrink_module.py survey numpy
       - name: Analyze NumPy usage
-        run: uv run --locked --python 3.15 python scripts/shrink_module.py analyze numpy dragowing/draglib/overlap.py:load_overlap
+        run: uv run --locked --python 3.15 python scripts/shrink_module.py analyze numpy dragowing/dragowing.py:load_overlap
 
       - name: load_overlap on c001 with real numpy
         run: uv run --locked --python 3.15 python scripts/stdlib_min.py overlap --numpy real reference.json
@@ -416,7 +416,7 @@ jobs:
       - name: Equivalence against real polars
         run: uv run --locked --python "${{ matrix.python }}" pytest -q tests/test_shrink_polars.py
       - name: Check generated polars_min
-        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py generate dragowing/draglib/overlap.py:load_overlap pythdragoras/pythlib/propositions.py:_cond --out shrink/polars_min.py --check
+        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py generate dragowing/dragowing.py:load_overlap pythdragoras/pythlib/propositions.py:_cond --out shrink/polars_min.py --check
       - name: Polars survey
         run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py survey
       - name: Polars analyze

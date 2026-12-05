@@ -40,7 +40,7 @@ def test_numpy_min_is_the_generated_file():
     # numpy_min.py は生成物。load_overlap と suggest の2つの入口から作る（手では直さない）
     text = (ROOT / "shrink" / "numpy_min.py").read_text(encoding="utf-8")
     assert text.startswith("\"\"\"numpy の最小版。scripts/shrink_module.py が生成した。手で直さない。")
-    assert "入口: dragowing/draglib/overlap.py:load_overlap, queryu/queryulib/suggest.py:suggest\n" in text
+    assert "入口: dragowing/dragowing.py:load_overlap, queryu/queryulib/suggest.py:suggest\n" in text
     assert "staticmethod(svd)" in text and "staticmethod(norm)" in text
     assert "def lstsq(" not in text and "def einsum(" not in text
 

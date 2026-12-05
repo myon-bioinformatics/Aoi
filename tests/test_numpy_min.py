@@ -365,7 +365,7 @@ def test_gram_preserves_strictly_positive_small_component(monkeypatch, shape, sm
 # scripts/shrink_module.py と、生成した shrink/numpy_min.py の同値性（本物の numpy と比べる）。
 
 
-ENTRY = "dragowing/draglib/overlap.py:load_overlap"
+ENTRY = "dragowing/dragowing.py:load_overlap"
 ENTRIES = [ENTRY, "queryu/queryulib/suggest.py:suggest"]
 
 
@@ -380,6 +380,26 @@ def test_analyze_follows_into_rule_search():
     used, visited = sm.analyze("numpy", [ENTRY])
     assert "pythdragoras/pythlib/rule_search.py:_masks_to_matrix" in visited
     assert {"asarray", "ones", "flatnonzero", "zeros", "frombuffer", "uint8", "unpackbits"} <= set(used)
+
+
+def test_analysis_follows_renamed_lazy_provider_and_rejects_stale_entry(tmp_path):
+    package = tmp_path / "tool"
+    package.mkdir()
+    entry = package / "public.py"
+    for module, symbol in (("worker", "calculate"), ("renamed", "renamed_calculation")):
+        (package / f"{module}.py").write_text(
+            f"import numpy as np\ndef {symbol}():\n    return np.ones(2)\n",
+            encoding="utf-8",
+        )
+        entry.write_text(
+            f"def public():\n    from {module} import {symbol} as execute\n    return execute()\n",
+            encoding="utf-8",
+        )
+        used, visited = sm.analyze("numpy", ["tool/public.py:public"], tmp_path)
+        assert set(used) == {"ones"}
+        assert set(visited) == {"tool/public.py:public", f"tool/{module}.py:{symbol}"}
+    with pytest.raises(ValueError, match="analysis entry not found"):
+        sm.analyze("numpy", ["tool/public.py:removed"], tmp_path)
 
 
 def test_generated_file_is_current():

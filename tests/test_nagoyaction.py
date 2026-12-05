@@ -477,3 +477,24 @@ def test_collect_requires_receipt_full_plan_and_explicit_projection(tmp_path):
     from nagoyalib.diagram_records import pipeline_step_ids
     with pytest.raises(ValueError, match="serial"):
         pipeline_step_ids(plan)
+
+def test_collect_real_timeout_and_unobserved_process_control(tmp_path):
+    import subprocess
+    p = _collect_plan(tmp_path)
+    p["step"][0]["run"] = [sys.executable, "-c", "import time; time.sleep(30)"]
+    p["step"][0]["timeout_seconds"] = 1
+    records = []
+    receipt = tmp_path / "real-timeout.jsonl"
+    assert na.run(p, receipt=receipt, records=records) == 124
+    saved = [json.loads(line) for line in receipt.read_text().splitlines()]
+    assert saved[0]["status"] == "started"
+    assert saved[1]["failure_kind"] == "timeout"
+    assert saved[1]["elapsed_ms"] >= 0
+    assert all(r["status"] == "blocked" for r in records[1:])
+
+    def failed_runner(*args, **kwargs):
+        raise subprocess.SubprocessError("wait could not establish termination")
+    records.clear()
+    assert na.run(p, receipt=receipt, runner=failed_runner, records=records) == 125
+    assert records[0]["failure_kind"] == "process_control_error"
+    assert all(r["status"] == "blocked" for r in records[1:])

@@ -240,9 +240,15 @@ def run(p: dict, *, offline=False, only=None, start=None, until=None, var_overri
                     # subprocess.run guarantees a direct-child wait, not that
                     # every descendant terminated. Do not launch more commands.
                     unsafe_boundary = s["name"]
-                except OSError as error:
+                except (FileNotFoundError, PermissionError) as error:
                     rc = 127 if isinstance(error, FileNotFoundError) else 126
                     entry.update(failure_kind="launch_error", exception_type=type(error).__name__)
+                except (OSError, subprocess.SubprocessError) as error:
+                    # An arbitrary process-control error does not establish
+                    # that the child or its descendants have stopped.
+                    rc = 125
+                    unsafe_boundary = s["name"]
+                    entry.update(failure_kind="process_control_error", exception_type=type(error).__name__)
                 entry.update(status="completed" if rc == 0 else "failed",
                              effective_exit_code=rc,
                              elapsed_ms=int((time.monotonic() - started) * 1000),

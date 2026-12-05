@@ -187,7 +187,7 @@ def backend_tests(log):
 def audit_imports():
     tool = ".test-deps/xprobe-import-audit/xprobe.py"
     baseline = ".test-deps/aoi-import-baseline"
-    verify_checkout(ROOT / ".test-deps/xprobe-import-audit", "fe363c7fed6d1ea11d1f5b652ed526e4822895cc")
+    verify_checkout(ROOT / ".test-deps/xprobe-import-audit", "f5dcde269dc21691b7b75b84f72a7589b6a5dc0e")
     verify_checkout(ROOT / baseline, "7169b6241af38f5994077ff415ddea4fd093257b")
     entry = [sys.executable, "-S", tool]
     names = ("ask", "bank", "suggest", "inbox", "cache_core", "npb_calendar", "npb_team_annual",
@@ -335,7 +335,7 @@ def audit_loader_references():
 
     tool = ROOT / ".test-deps/xprobe-import-audit"
     baseline = ROOT / ".test-deps/aoi-loader-baseline"
-    provider_commit = "fe363c7fed6d1ea11d1f5b652ed526e4822895cc"
+    provider_commit = "f5dcde269dc21691b7b75b84f72a7589b6a5dc0e"
     baseline_commit = "2065eb221d39b9abf6f87eb49dc05ddc9458e82f"
     verify_checkout(tool, provider_commit)
     verify_checkout(baseline, baseline_commit)
@@ -379,9 +379,12 @@ def audit_loader_references():
                       "flagged": bool(recurrence)})
         manual.append({"id": rel, "prior_scan": "not_run", "regression_id": replay_id})
         source = after_text + imports + '\napproved_loader("vendor/cli_args.py")\n'
-        mutations.append({"id": rel, "report": probe.probe_reference_mutations(
-            source, replacements=[("approved_loader", name) for name in spellings],
-            check=lambda text: not scan(text), seed=42, count=32)})
+        context = {"source": source,
+                   "replacements": [("approved_loader", name) for name in spellings],
+                   "seed": 42, "count": 32}
+        mutations.append({"id": rel, "context": context,
+                          "report": probe.probe_reference_mutations(
+                              **context, check=lambda text: not scan(text))})
         provenance.append({"path": rel, "before_sha256": hashlib.sha256(before).hexdigest(),
                            "after_sha256": hashlib.sha256(after).hexdigest(),
                            "historical_references": known, "live_references": live,

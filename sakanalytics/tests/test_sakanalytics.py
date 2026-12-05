@@ -27,6 +27,36 @@ ROOT = Path(__file__).resolve().parents[1]
 _cli_args = load_cli_args()
 
 
+
+# ==== observed proportion (domain-independent counts)
+
+@pytest.mark.parametrize(("counts", "rate", "inconclusive"), [
+    ((7, 7, 7), 1.0, 0),
+    ((1, 2, 7), 0.5, 5),
+    ((0, 7, 7), 0.0, 0),
+    ((1, 1, 7), 1.0, 6),
+    ((0, 0, 7), None, 7),
+    ((0, 0, 0), None, 0),
+])
+def test_observed_proportion(counts, rate, inconclusive):
+    numerator, denominator, total = counts
+    assert ep.observed_proportion(*counts) == {
+        "numerator": numerator, "denominator": denominator, "total": total,
+        "inconclusive": inconclusive, "rate": rate,
+    }
+
+
+@pytest.mark.parametrize("counts", [
+    (-1, 1, 1), (2, 1, 2), (1, 2, 1), (0, -1, 1), (0, 0, -1),
+    (True, 1, 1), (0, False, 1), (0, 0, True),
+    (1.0, 1, 1), (0, 1.0, 1), (0, 0, 1.0), (0, None, 1),
+    ("1", 1, 1),
+])
+def test_observed_proportion_rejects_invalid_counts(counts):
+    with pytest.raises(ValueError):
+        ep.observed_proportion(*counts)
+
+
 # ==== epsilon（旧 test_epsilon.py）
 
 @pytest.mark.parametrize("bad", [0, 0.0, -1e-9, float("nan"), float("inf"), True, False, "1e-6", [1e-6]])

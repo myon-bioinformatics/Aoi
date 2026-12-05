@@ -85,10 +85,6 @@ def _check_dial(name: str, value) -> float:
     return float(value)
 
 
-def _odds(p: float) -> float:
-    return p / (1 - p)
-
-
 def _logit(p: float) -> float:
     return math.log(p) - math.log1p(-p)
 

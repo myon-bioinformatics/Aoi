@@ -359,7 +359,7 @@ def loader_audit_evaluation(plan, cases, mutations, manual, *, probe, coordinato
             sum(value is True for value in values), sum(value is not None for value in values), len(values))
 
     reports = {row["id"]: row["report"] for row in mutations}
-    detected = survived = errors = candidates = selected = 0
+    detected = survived = errors = candidates = selected = verified_reports = 0
     incomplete = []
     for key, context in plan["mutations"].items():
         if key not in reports or key in inventory["mutation_reports"]["duplicates"]:
@@ -368,6 +368,7 @@ def loader_audit_evaluation(plan, cases, mutations, manual, *, probe, coordinato
         report = reports[key]
         # Context belongs to the expected source ID, never to an observed row.
         probe.verify_reference_mutation_receipt(report, context=context)
+        verified_reports += 1
         detected += report["detected"]
         survived += report["survived"]
         errors += report["errors"]
@@ -376,10 +377,18 @@ def loader_audit_evaluation(plan, cases, mutations, manual, *, probe, coordinato
         if (report["baseline"]["accepted"] is not True or report["missing_rules"]
                 or not report["all_candidates_selected"] or report["errors"]):
             incomplete.append(key)
-    metrics["mutation_detection"] = statistics.observed_proportion(
-        detected, detected + survived, candidates)
-    metrics["mutation_detection"].update(selected=selected, errors=errors,
-                                         unselected=candidates - selected)
+    # A missing receipt cannot supply a candidate total. Do not present a
+    # received-only rate as a campaign rate or invent the missing counts.
+    mutation_stats = statistics.observed_proportion(detected, detected + survived, candidates)
+    planned_reports = len(plan["mutations"])
+    metrics["mutation_detection"] = {
+        "observed": mutation_stats,
+        "campaign_rate": (mutation_stats["rate"]
+                          if inventory["mutation_reports"]["complete"] and not incomplete else None),
+        "report_coverage": statistics.observed_proportion(
+            verified_reports, planned_reports, planned_reports),
+        "selected": selected, "errors": errors, "unselected": candidates - selected,
+    }
 
     findings = {row["id"]: row for row in manual}
     pending, wrong_links = [], []
@@ -404,12 +413,14 @@ def loader_audit_evaluation(plan, cases, mutations, manual, *, probe, coordinato
     }
     complete = (all(row["complete"] for row in inventory.values()) and not incomplete
                 and not wrong_links and all(value is not None for value in flags.values())
+                and mutation_stats["denominator"]
                 and all(metrics[name]["denominator"] for name in
-                        ("deliberate_detection", "false_positive", "recurrence_detection", "mutation_detection")))
+                        ("deliberate_detection", "false_positive", "recurrence_detection")))
     passed = (complete and not pending and metrics["false_positive"]["numerator"] == 0
+              and mutation_stats["numerator"] == mutation_stats["denominator"]
               and all(metrics[name]["numerator"] == metrics[name]["denominator"] for name in
-                      ("deliberate_detection", "recurrence_detection", "mutation_detection")))
-    return {"schema": "aoi-loader-evaluation/1", "complete": bool(complete), "passed": bool(passed),
+                      ("deliberate_detection", "recurrence_detection")))
+    return {"schema": "aoi-loader-evaluation/2", "complete": bool(complete), "passed": bool(passed),
             "metrics": metrics, "evidence_inventory": inventory,
             "incomplete_mutation_reports": incomplete, "manual_replay_mismatches": wrong_links}
 
@@ -505,10 +516,11 @@ def audit_loader_references():
     # Exercise the actual campaign inventory through its canonical providers.
     observed = {"cases": cases, "mutations": mutations, "manual": manual}
     damaged = {name: deepcopy(observed) for name in (
-        "missing-report", "duplicate-report", "unexpected-report", "swapped-reports",
+        "missing-report", "missing-all-reports", "duplicate-report", "unexpected-report", "swapped-reports",
         "missing-case", "reclassified-case", "missing-finding", "wrong-replay",
         "pending-replay", "reordered", "surviving-mutations", "execution-errors", "partial-selection")}
     damaged["missing-report"]["mutations"].pop()
+    damaged["missing-all-reports"]["mutations"].clear()
     damaged["duplicate-report"]["mutations"][1] = deepcopy(mutations[0])
     damaged["unexpected-report"]["mutations"][0]["id"] = "undeclared-source.py"
     swapped = damaged["swapped-reports"]["mutations"]
@@ -548,6 +560,29 @@ def audit_loader_references():
             {"expected": (True, True) if name == "reordered" else
                          (True, False) if name in ("pending-replay", "surviving-mutations") else (False, False)})}
         for name, rows in damaged.items()])
+
+    def rate_verdict(observation):
+        result = loader_audit_evaluation(observation.get("plan", plan), observation["cases"],
+            observation["mutations"], observation["manual"],
+            probe=probe, coordinator=coordinator, statistics=statistics)
+        metric = result["metrics"]["mutation_detection"]
+        coverage = metric["report_coverage"]
+        return (metric["campaign_rate"], metric["observed"]["rate"],
+                coverage["numerator"], coverage["total"])
+
+    # Test the numeric representation on the same actual source-bound receipts
+    # as the verdict regressions; even 100% observed is not full coverage.
+    rate_trials = probe.run_cases(rate_verdict, [
+        {"name": name, "value": damaged[name], "expected": expected}
+        for name, expected in (
+            ("reordered", (1.0, 1.0, 3, 3)),
+            ("missing-report", (None, 1.0, 2, 3)),
+            ("missing-all-reports", (None, None, 0, 3)),
+            ("duplicate-report", (None, 1.0, 1, 3)),
+            ("unexpected-report", (None, 1.0, 2, 3)),
+            ("execution-errors", (None, 1.0, 3, 3)),
+            ("partial-selection", (None, 1.0, 3, 3)),
+        )])
     evidence = {"schema": "aoi-loader-detection/1", "provider_commit": provider_commit,
                 "baseline_commit": baseline_commit, "commit": checkout_sha(ROOT),
                 "coordinator_commit": coordinator_commit,
@@ -555,7 +590,8 @@ def audit_loader_references():
                 "statistics_sha256": hashlib.sha256(statistics_source.read_bytes()).hexdigest(),
                 "scope": options, "provenance": provenance, "inventory": inventory,
                 "cases": cases, "manual_findings": manual, "mutation_reports": mutations,
-                "plan": plan, "evaluation": metrics, "inventory_regressions": trials}
+                "plan": plan, "evaluation": metrics, "inventory_regressions": trials,
+                "mutation_rate_regressions": rate_trials}
     output = ROOT / "build/test-results/loader-detection.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(evidence, ensure_ascii=False, sort_keys=True, indent=2)
@@ -563,7 +599,7 @@ def audit_loader_references():
     print(json.dumps(metrics, ensure_ascii=True, sort_keys=True))
     if (not inventory["scanned"]
             or any(inventory[key] for key in ("errors", "skipped", "truncated", "references"))
-            or not metrics["passed"] or not trials["passed"]):
+            or not metrics["passed"] or not trials["passed"] or not rate_trials["passed"]):
         raise ValueError("loader reference detection incomplete or failed")
 
 

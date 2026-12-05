@@ -439,6 +439,12 @@ Use BrowserTestKit for live rendering and interaction. A static missing
 reference may be created dynamically later. No public page is added.
 
 
+The saved-DOM `references`, `structure` and `assets` observers retain a deterministic
+prefix of records, bounded by `max_records` and a shared 4 MiB compact ASCII JSON
+array budget (including brackets and separators). Counts still cover the entire
+observation; omitted rows make the report incomplete and fail strict mode.
+This budget covers the records array, not the entire pretty-printed report.
+
 ## Observe explicit asset URL declarations
 
 ```bash

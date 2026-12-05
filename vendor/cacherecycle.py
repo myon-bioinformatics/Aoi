@@ -35,13 +35,14 @@ import tempfile
 import tarfile
 import unicodedata
 import zlib
+import zipfile
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Iterable, Iterator
 
 __all__ = ["put", "get", "entry", "ls", "drop", "derive", "resize", "ico", "sync", "temporary_cache", "spell", "unspell",
            "spell_alphabet", "IntegrityError", "verify_stream", "DeflateWriter", "inflate_verified", "BinaryCache",
-           "archive_write", "archive_pack", "archive_list", "archive_get", "main"]
+           "archive_write", "archive_pack", "archive_list", "archive_get", "verify_zip_archive", "main"]
 __version__ = "0.2.0"
 
 STORE = Path(__file__).with_name("store.jsonl")
@@ -944,6 +945,73 @@ def archive_get(archive: Path, member: str, out: Path, *, max_bytes: int = 1 << 
     finally:
         partial.unlink(missing_ok=True)
     return {"schema": "cccc-archive-member/1", "path": str(out), **result}
+
+
+def verify_zip_archive(archive: Path, *, sha256: str, size: int,
+                       max_archive_bytes: int = 64 << 20, max_members: int = 4096,
+                       max_member_bytes: int = 64 << 20, max_total_bytes: int = 256 << 20) -> dict:
+    """Verify a stable ZIP against independently supplied identity and inventory its files.
+
+    Read-only: no extraction, network, or publication. Hash the archive and
+    stream each regular member once (including ZIP CRC checks). Reject unsafe
+    names, duplicates, special files and over-limit archives. Directory records
+    count towards max_members but are not returned as files. Callers compare
+    the member inventory against their own expected evidence.
+    """
+    _expected(sha256, size)
+    if sha256 is None or size is None:
+        raise ValueError("expected archive SHA-256 and size are required")
+    for limit in (max_archive_bytes, max_members, max_member_bytes, max_total_bytes):
+        if type(limit) is not int or limit < 0:
+            raise ValueError("ZIP limits must be nonnegative integers")
+    with Path(archive).open("rb") as source:
+        identity = verify_stream(source, sha256=sha256, size=size,
+                                 max_bytes=max_archive_bytes)
+        source.seek(0)
+        try:
+            with zipfile.ZipFile(source) as package:
+                infos = package.infolist()
+                if len(infos) > max_members:
+                    raise IntegrityError("ZIP member count exceeds limit")
+                names, files, selected = set(), set(), []
+                total = 0
+                for info in infos:
+                    directory = info.is_dir()
+                    name = _safe_name(info.orig_filename, directory=directory)
+                    if info.orig_filename != name + ("/" if directory else ""):
+                        raise IntegrityError("noncanonical ZIP member name")
+                    if name in names:
+                        raise IntegrityError("duplicate ZIP member")
+                    names.add(name)
+                    mode = stat.S_IFMT(info.external_attr >> 16) if info.create_system == 3 else 0
+                    if mode not in (0, stat.S_IFDIR if directory else stat.S_IFREG):
+                        raise IntegrityError("non-regular ZIP member")
+                    if info.flag_bits & 1:
+                        raise IntegrityError("encrypted ZIP member")
+                    if directory:
+                        if info.file_size != 0:
+                            raise IntegrityError("ZIP directory has a body")
+                        continue
+                    files.add(name)
+                    total += info.file_size
+                    if info.file_size > max_member_bytes or total > max_total_bytes:
+                        raise IntegrityError("ZIP uncompressed size exceeds limit")
+                    selected.append((name, info))
+                for name in names:
+                    parts = name.split("/")
+                    if any("/".join(parts[:i]) in files for i in range(1, len(parts))):
+                        raise IntegrityError("ZIP file/directory conflict")
+                records = []
+                for name, info in selected:
+                    with package.open(info) as member:
+                        measured = verify_stream(member, size=info.file_size,
+                                                 max_bytes=max_member_bytes)
+                    records.append({"name": name, **measured})
+        except (zipfile.BadZipFile, NotImplementedError, RuntimeError, zlib.error, EOFError) as exc:
+            raise IntegrityError("invalid ZIP archive") from exc
+    return {"schema": "cccc-zip-verification/1", **identity,
+            "member_count": len(records), "uncompressed_bytes": total,
+            "members": sorted(records, key=lambda row: row["name"])}
 
 
 def _line(meta: dict[str, object], icon: str) -> str:

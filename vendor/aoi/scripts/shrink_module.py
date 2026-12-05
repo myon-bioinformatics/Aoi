@@ -5,14 +5,14 @@
 
 - survey: ソース全体で ``import <pkg> as X`` / ``from <pkg> import y`` を探し、``X.attr`` の参照をファイルごとに数える。
 - analyze: 入口の関数かクラス（``path.py:func``）から、同じモジュールの関数呼び出しと、``mod.func(...)``
-  （``mod`` がプロジェクトのモジュール名）をたどり、到達した関数の中の ``X.attr`` だけを集める。
+  （``mod`` がプロジェクトのモジュール名）と関数内の明示的な from import 呼び出しをたどり、到達した関数の中の ``X.attr`` だけを集める。
 - generate: 集めた名前ごとに、下の実装表から pure-Python の実装を取り出して ``<pkg>_min.py`` を書く。
   numpy は C なので、実装表（NUMPY_IMPLS）は標準ライブラリでの忠実な書き直し。
   使う名前から ast で依存をたどり、必要なトップレベルの定義だけを切り出す。表にない名前があれば失敗して名前を出す。
 
     python scripts/shrink_module.py survey numpy
-    python scripts/shrink_module.py analyze numpy dragowing/draglib/overlap.py:load_overlap
-    python scripts/shrink_module.py generate numpy dragowing/draglib/overlap.py:load_overlap queryu/queryulib/suggest.py:suggest \\
+    python scripts/shrink_module.py analyze numpy dragowing/dragowing.py:load_overlap
+    python scripts/shrink_module.py generate numpy dragowing/dragowing.py:load_overlap queryu/queryulib/suggest.py:suggest \\
         --out shrink/numpy_min.py [--check]
 
 制限: 配列のメソッドや演算子（``a.sum()``、``~a``、``a[i, j]``）は型がわからないので ast では拾えない。
@@ -120,6 +120,7 @@ def _module_index(root: Path) -> dict[str, list[Path]]:
 
 def analyze(pkg: str, entries: list[str], root: Path = ROOT) -> tuple[Counter, list[str]]:
     """入口から到達する関数で使う属性と、たどった関数の一覧。"""
+    root = root.resolve()
     index = _module_index(root)
     trees: dict[Path, ast.Module] = {}
 
@@ -132,10 +133,35 @@ def analyze(pkg: str, entries: list[str], root: Path = ROOT) -> tuple[Counter, l
         return {n.name: n for n in tree_of(path).body
                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
 
+    def local_imports(path: Path, fn: ast.AST):
+        """Resolve explicit function-local imports against the caller's source tree."""
+        bindings = {}
+        for node in ast.walk(fn):
+            if not isinstance(node, ast.ImportFrom) or node.level or not node.module:
+                continue
+            for directory in (path.parent, *path.parent.parents):
+                if not directory.is_relative_to(root):
+                    break
+                candidate = directory.joinpath(*node.module.split(".")).with_suffix(".py")
+                if not candidate.is_file():
+                    continue
+                candidate = candidate.resolve()
+                if not candidate.is_relative_to(root):
+                    raise ValueError(f"import source outside analysis root: {candidate}")
+                definitions = funcs(candidate)
+                for alias in node.names:
+                    if alias.name in definitions:
+                        bindings.setdefault(alias.asname or alias.name, set()).add((candidate, alias.name))
+                break
+        return bindings
+
     todo = []
     for e in entries:
-        file, func = e.split(":")
-        todo.append(((root / file).resolve(), func))
+        file, sep, func = e.partition(":")
+        path = (root / file).resolve()
+        if not sep or not path.is_relative_to(root) or not path.is_file() or func not in funcs(path):
+            raise ValueError(f"analysis entry not found: {e}")
+        todo.append((path, func))
     seen, used = set(), Counter()
     while todo:
         path, name = todo.pop()
@@ -148,11 +174,14 @@ def analyze(pkg: str, entries: list[str], root: Path = ROOT) -> tuple[Counter, l
         mods, names = _aliases(tree_of(path), pkg)
         used += _uses(fn, mods, names)
         local = funcs(path)
+        imported = local_imports(path, fn)
         for sub in ast.walk(fn):
             if not isinstance(sub, ast.Call):
                 continue
             f = sub.func
-            if isinstance(f, ast.Name) and f.id in local:
+            if isinstance(f, ast.Name) and f.id in imported:
+                todo.extend(sorted(imported[f.id]))
+            elif isinstance(f, ast.Name) and f.id in local:
                 todo.append((path, f.id))
             elif isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in index:
                 for cand in index[f.value.id]:

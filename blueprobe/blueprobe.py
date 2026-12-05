@@ -2117,6 +2117,28 @@ def _github_main(argv=None):
 
 _REFERENCE_HTML_LIMIT = 2 * 1024 * 1024
 _REFERENCE_CAPTURE_LIMIT = 8 * 1024 * 1024
+_OBSERVATION_RECORD_BYTE_LIMIT = 4 * 1024 * 1024
+
+
+class _BoundedObservationRecords:
+    """Keep a deterministic prefix under count and compact JSON array byte limits."""
+
+    def __init__(self, max_records):
+        self.records = []
+        self.max_records = max_records
+        self.remaining = _OBSERVATION_RECORD_BYTE_LIMIT - 2  # array brackets
+        self.full = False
+
+    def add(self, row):
+        if self.full or len(self.records) >= self.max_records:
+            return False
+        size = len(json.dumps(row, ensure_ascii=True, separators=(",", ":"))) + bool(self.records)
+        if size > self.remaining:
+            self.full = True
+            return False
+        self.records.append(row)
+        self.remaining -= size
+        return True
 _REFERENCE_LIST_ARIA = frozenset(("aria-labelledby", "aria-describedby", "aria-controls",
                                   "aria-owns", "aria-flowto", "aria-details"))
 _REFERENCE_SINGLE_ARIA = frozenset(("aria-activedescendant", "aria-errormessage"))
@@ -2229,18 +2251,17 @@ def _references_observe(html: str, url: str | None = None, *, max_records: int =
     nodes, svg_nodes, xml_base_nodes, document_base, skipped = _static_reference_scope(html)
     ids: dict[str, tuple[int, str, int]] = {}
     counts: Counter = Counter()
-    records: list[dict] = []
+    bounded = _BoundedObservationRecords(max_records)
+    records = bounded.records
     references_seen = omitted = valid_ids = 0
 
     def emit(kind, status, index, tag, attr, target, matches=0, target_node=None):
         nonlocal omitted
         counts[status] += 1
-        if len(records) == max_records:
+        if not bounded.add({"kind": kind, "status": status, "node": index, "tag": tag,
+                            "attribute": attr, "target": target, "target_count": matches,
+                            "target_node": target_node}):
             omitted += 1
-            return
-        records.append({"kind": kind, "status": status, "node": index, "tag": tag,
-                        "attribute": attr, "target": target, "target_count": matches,
-                        "target_node": target_node})
 
     def resolve(index, node, attr, token, status=None):
         nonlocal references_seen
@@ -2455,7 +2476,8 @@ def _structure_compare(before: str, after: str, *, before_url=None, after_url=No
 
     counts = Counter()
     changes = Counter()
-    records = []
+    bounded = _BoundedObservationRecords(max_records)
+    records = bounded.records
     for ident in sorted(old_counts.keys() | new_counts.keys()):
         a, b = old_counts[ident], new_counts[ident]
         left, right = old_anchors.get(ident), new_anchors.get(ident)
@@ -2494,8 +2516,7 @@ def _structure_compare(before: str, after: str, *, before_url=None, after_url=No
             else:
                 changes["parent_unknown"] += 1
         counts[row["status"]] += 1
-        if len(records) < max_records:
-            records.append(row)
+        bounded.add(row)
 
     total = sum(counts.values())
     return {"schema": "blueprobe-dom-structure/1", "scope": "parsed-tree-including-inert-markup",
@@ -2633,8 +2654,11 @@ def _assets_observe(html: str, url: str, *, declared_urls=None, max_records: int
 
     nodes, svg_nodes, xml_base_nodes, document_base, skipped = _static_reference_scope(html)
     counts = Counter()
-    records = []
-    referenced = set()
+    bounded = _BoundedObservationRecords(max_records)
+    records = bounded.records
+    # Only inventory URLs can contribute to the unreferenced count. Keep
+    # references to those existing strings, not newly resolved URL strings.
+    unreferenced = declared.copy() if declared is not None else None
     for index, node in nodes:
         for attr in _asset_attributes(node, node in svg_nodes):
             if attr not in node.attributes:
@@ -2653,10 +2677,10 @@ def _assets_observe(html: str, url: str, *, declared_urls=None, max_records: int
                         status = "unverified_base"
                     else:
                         absolute = _asset_url(value, page_url)
-                        referenced.add(absolute)
                         if declared is None:
                             status = "unverified_inventory"
                         elif absolute in declared:
+                            unreferenced.discard(absolute)
                             status = "declared"
                         elif urlsplit(absolute)[:2] != origin:
                             status = "external_unverified"
@@ -2665,10 +2689,9 @@ def _assets_observe(html: str, url: str, *, declared_urls=None, max_records: int
                 except ValueError:
                     status = "unsupported_reference"
             counts[status] += 1
-            if len(records) < max_records:
-                records.append({"node": index, "tag": node.tag, "attribute": attr,
-                                "raw": raw[:_ASSET_URL_LIMIT], "raw_truncated": len(raw) > _ASSET_URL_LIMIT,
-                                "url": absolute, "status": status})
+            bounded.add({"node": index, "tag": node.tag, "attribute": attr,
+                         "raw": raw[:_ASSET_URL_LIMIT], "raw_truncated": len(raw) > _ASSET_URL_LIMIT,
+                         "url": absolute, "status": status})
 
     total = sum(counts.values())
     return {"schema": "blueprobe-dom-assets/1", "scope": "explicit-static-asset-attributes",
@@ -2678,7 +2701,7 @@ def _assets_observe(html: str, url: str, *, declared_urls=None, max_records: int
             "skipped_descendants": skipped, "references": total,
             "inventory_supplied": declared is not None,
             "declared_count": len(declared) if declared is not None else None,
-            "unreferenced_declared_count": len(declared - referenced) if declared is not None else None,
+            "unreferenced_declared_count": len(unreferenced) if unreferenced is not None else None,
             "counts": dict(counts), "records": records}
 
 

@@ -566,7 +566,10 @@ calculate = "probe_fn"
 candidate_cwd = "workspace"
 ```
 
-Use xprobe #118 or its merged successor with `relocation_factor_cases`.
+Use xprobe #118 or its merged successor with `relocation_factor_cases`, and
+SakAnalytics #113 or its merged successor with `combination_space_size`.
+For a factor suite, pass `--saka-source /reviewed/sakanalytics.py` in addition
+to the explicit xprobe and cli_args sources; a missing provider is an error.
 NagoyAction composes the declared edits and invokes the existing observer for
 each selected case, singles first. Conflicting assignments and no-op factors
 are rejected. At most 64 combinations plus singles are executed per invocation.
@@ -579,8 +582,14 @@ provided.
 `reconcile_evidence_ids(expected_ids, observed_ids)` compares independently
 declared trial IDs and receipt IDs, without evaluating detector verdicts or
 calculating rates. Reordering is valid; duplicates, unknown/missing IDs and
-an empty inventory cannot establish coverage. The relocation suite uses the
-same API to reject duplicate or empty plans before execution and expose
+an empty inventory cannot establish coverage. The relocation suite checks that
+all independently declared factors have a unique single-factor trial before
+combinations, and that trial IDs correspond to their canonical factor lists.
+It checks candidate-space cardinality against the integer returned by
+SakAnalytics for the independently declared factor count and order, and
+applies the caller's selection budget. It does not calculate combinations or
+reimplement xprobe's seeded selection. It uses the same inventory API to
+reject duplicate or empty plans before execution and expose
 `evidence_inventory` including missing IDs after an early stop.
 
 ### Role and proposition test priorities

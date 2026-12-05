@@ -774,6 +774,8 @@ class RfpContract(unittest.TestCase):
             self.skipTest("real factor suite is exercised by the RFP CI lane")
         xp = Path(source).resolve()
         cli = xp.parent / "vendor/cli_args.py"
+        saka = os.environ.get("RFP_SAKA_SOURCE")
+        self.assertTrue(saka, "missing pinned SakAnalytics source")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             provider = root / "provider.py"
@@ -792,7 +794,7 @@ class RfpContract(unittest.TestCase):
                 '[factors.function.python_renames."caller.py"]\ncalculate = "probe_fn"\n'
                 '[factors.cwd]\ncandidate_cwd = "workspace"\n')
             cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
-                   str(config), "--root", tmp, "--xprobe-source", str(xp), "--cli-args-source", str(cli)]
+                   str(config), "--root", tmp, "--xprobe-source", str(xp), "--cli-args-source", str(cli), "--saka-source", saka]
 
             def invoke(text, code):
                 config.write_text(text, encoding="utf-8")
@@ -803,14 +805,20 @@ class RfpContract(unittest.TestCase):
                     return None
                 return json.loads(result.stdout)
 
+            config.write_text(manifest, encoding="utf-8")
+            missing = subprocess.run(cmd[:-2], capture_output=True, text=True, timeout=90)
+            self.assertEqual(missing.returncode, 2, missing.stdout + missing.stderr)
+            self.assertIn("nagoyaction-relocation-error/1", missing.stderr)
             full = invoke(manifest, 0)
             self.assertTrue(full["passed"])
             self.assertTrue(full["complete"])
             self.assertEqual(full["executed_count"], 7)
+            self.assertEqual(full["plan"]["candidate_total"], 7)
             self.assertTrue(all(row["status"] == "pass" for row in full["results"]))
             sample = invoke(manifest.replace("combination_count = 4", "combination_count = 1"), 1)
             self.assertEqual(sample["status"], "incomplete")
             self.assertEqual(sample["executed_count"], 4)
+            self.assertEqual(sample["plan"]["candidate_total"], 7)
             self.assertEqual(sample["plan"]["cases"], full["plan"]["cases"][:4])
             self.assertFalse(sample["passed"])
 
@@ -842,6 +850,8 @@ class RfpContract(unittest.TestCase):
             self.skipTest("real cwd factor is exercised by the RFP CI lane")
         xp = Path(source).resolve()
         cli = xp.parent / "vendor/cli_args.py"
+        saka = os.environ.get("RFP_SAKA_SOURCE")
+        self.assertTrue(saka, "missing pinned SakAnalytics source")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             script = "print(42)\n"
@@ -851,7 +861,7 @@ class RfpContract(unittest.TestCase):
             config = root / "suite.toml"
             cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
                    str(config), "--root", tmp, "--xprobe-source", str(xp),
-                   "--cli-args-source", str(cli)]
+                   "--cli-args-source", str(cli), "--saka-source", saka]
 
             def invoke(entry, suite, code):
                 declaration = f'entry = "{entry}"\ncwd = "workspace"\n'

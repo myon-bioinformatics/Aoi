@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/SakAnalytics
-          ref: 6d2a4975cc087eb332a22e0574c2618cc1520387
+          ref: 750f9f5cfa3fcc357b1f1cf5b169aaf6010b1f05
           path: .test-deps/saka
           persist-credentials: false
           sparse-checkout: /sakanalytics.py
@@ -110,6 +110,7 @@ jobs:
         env:
           RFP_XPROBE_SOURCE: ${{ github.workspace }}/.test-deps/xprobe/xprobe.py
           RFP_ONTO_SOURCE: ${{ github.workspace }}/.test-deps/onto/ontolib/typed_graph.py
+          RFP_SAKA_SOURCE: ${{ github.workspace }}/.test-deps/saka/sakanalytics.py
           NODE_PATH: ${{ github.workspace }}/.test-deps/xprobe/tests/js/node_modules
         run: python -S -m unittest discover -s tests -p test_rfp_workflow.py -v
       - name: Verify bounded parallel execution and runtime boundary

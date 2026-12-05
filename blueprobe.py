@@ -14,6 +14,7 @@
   \U0001f50e python blueprobe.py URL | --classify HTML | --source NAME --cache DIR   ページの構造
   \U0001f3f7️ python blueprobe.py names PAGE      操作要素・画像の名前（accname の近似）
   \U0001f9ed python blueprobe.py headings PAGE   見出し階層とランドマーク
+  python blueprobe.py references PAGE   明示的な DOM ID 参照の観測
   \U0001f600 python blueprobe.py emoji PAGE      絵文字の位置と表記
   \U0001f310 python blueprobe.py web DIR         保存済み Web 観測とソース一覧
   \U0001f419 python blueprobe.py github SNAPSHOT REPOSITORY   親の監査から Issue・CI の観測
@@ -321,10 +322,17 @@ class HtmlTree:
 
 
 def _walk_elements(node: _Element) -> Iterator[_Element]:
-    for child in node.children:
+    # Preserve preorder without a Python recursion frame per DOM ancestor.
+    stack = [iter(node.children)]
+    while stack:
+        try:
+            child = next(stack[-1])
+        except StopIteration:
+            stack.pop()
+            continue
         if isinstance(child, _Element):
             yield child
-            yield from _walk_elements(child)
+            stack.append(iter(child.children))
 
 
 def _parse_selector(selector: str) -> tuple[list[tuple], list[str]]:
@@ -2102,6 +2110,157 @@ def _github_main(argv=None):
 
 
 # ──── tools: python blueprobe.py <tool> … / blueprobe.<tool>.observe(…) ──────────────────────────────
+
+# ──── explicit DOM ID references ────
+
+_REFERENCE_HTML_LIMIT = 2 * 1024 * 1024
+_REFERENCE_CAPTURE_LIMIT = 8 * 1024 * 1024
+_REFERENCE_LIST_ARIA = frozenset(("aria-labelledby", "aria-describedby", "aria-controls",
+                                  "aria-owns", "aria-flowto", "aria-details"))
+_REFERENCE_SINGLE_ARIA = frozenset(("aria-activedescendant", "aria-errormessage"))
+_REFERENCE_SINGLE_HTML = {
+    "for": frozenset(("label",)),
+    "list": frozenset(("input",)),
+    "form": frozenset(("button", "fieldset", "input", "object", "output", "select", "textarea")),
+    "popovertarget": frozenset(("button", "input")),
+}
+_REFERENCE_LIST_HTML = {"for": frozenset(("output",)), "headers": frozenset(("td", "th"))}
+_REFERENCE_INERT = frozenset(("template", "noscript", "iframe", "noembed", "noframes",
+                              "textarea", "title", "xmp", "plaintext"))
+_ASCII_ID_SPACE = re.compile(r"[ \t\r\n\f]")
+
+
+def _references_observe(html: str, url: str | None = None, *, max_records: int = 5000) -> dict:
+    """Observe explicit ID/IDREF attributes in the saved document's light-tree approximation.
+
+    No network, JS evaluation, CSS matching or target-type/accessibility validation.
+    IDs are case-sensitive and not Unicode-normalized. Inert/template descendants
+    are counted but not used to resolve document IDs. No fragment URL, shadow-root
+    or dynamic reference inference. Node indices are zero-based parsed DOM preorder.
+    A complete report is complete only for this declared static observation scope.
+    """
+    if not isinstance(html, str) or len(html.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
+        raise ValueError("HTML must be a string of at most 2 MiB")
+    if url is not None and not isinstance(url, str):
+        raise ValueError("url must be a string or None")
+    if type(max_records) is not int or not 1 <= max_records <= 100_000:
+        raise ValueError("max_records must be an integer in 1..100000")
+
+    tree = HtmlTree(html)
+    nodes = []
+    excluded = set()
+    ids: dict[str, tuple[int, str, int]] = {}
+    counts: Counter = Counter()
+    records: list[dict] = []
+    skipped = references_seen = omitted = valid_ids = 0
+
+    def emit(kind, status, index, tag, attr, target, matches=0, target_node=None):
+        nonlocal omitted
+        counts[status] += 1
+        if len(records) == max_records:
+            omitted += 1
+            return
+        records.append({"kind": kind, "status": status, "node": index, "tag": tag,
+                        "attribute": attr, "target": target, "target_count": matches,
+                        "target_node": target_node})
+
+    for index, node in enumerate(_walk_elements(tree.root)):
+        if node.parent in excluded:
+            excluded.add(node)
+            skipped += 1
+            continue
+        if node.tag in _REFERENCE_INERT:
+            excluded.add(node)
+        nodes.append((index, node))
+        if "id" not in node.attributes:
+            continue
+        ident = node.attributes["id"] or ""
+        if not ident or _ASCII_ID_SPACE.search(ident):
+            emit("id", "invalid_id", index, node.tag, "id", ident)
+            continue
+        valid_ids += 1
+        first, tag, count = ids.get(ident, (index, node.tag, 0))
+        ids[ident] = (first, tag, count + 1)
+
+    for ident, (index, tag, count) in ids.items():
+        if count > 1:
+            emit("id", "duplicate_id", index, tag, "id", ident, count)
+
+    for index, node in nodes:
+        for attr, value in node.attributes.items():
+            multi = attr in _REFERENCE_LIST_ARIA or node.tag in _REFERENCE_LIST_HTML.get(attr, ())
+            aria_single = attr in _REFERENCE_SINGLE_ARIA
+            html_single = node.tag in _REFERENCE_SINGLE_HTML.get(attr, ())
+            if not (multi or aria_single or html_single):
+                continue
+            raw = value or ""
+            tokens = re.findall(r"[^ \t\r\n\f]+", raw) if multi or aria_single else [raw]
+            if not tokens or not raw:
+                references_seen += 1
+                emit("reference", "empty_reference", index, node.tag, attr, raw)
+                continue
+            if (aria_single and len(tokens) != 1) or (html_single and _ASCII_ID_SPACE.search(raw)):
+                references_seen += 1
+                emit("reference", "invalid_reference", index, node.tag, attr, raw)
+                continue
+            for token in tokens:
+                references_seen += 1
+                first, _, count = ids.get(token, (None, "", 0))
+                status = "resolved" if count == 1 else "ambiguous" if count else "missing"
+                emit("reference", status, index, node.tag, attr, token, count,
+                     first if count == 1 else None)
+
+    return {"schema": "blueprobe-dom-references/1", "url": url,
+            "scope": "static-light-tree-idrefs", "source_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
+            "status": "truncated" if omitted else "observed" if records else "empty",
+            "complete": omitted == 0, "omitted_records": omitted, "skipped_descendants": skipped,
+            "id_declarations": valid_ids, "distinct_ids": len(ids), "references": references_seen,
+            "counts": dict(counts), "records": records}
+
+
+def _references_observe_capture(capture: dict, **kwargs) -> dict:
+    if not isinstance(capture, dict):
+        raise ValueError("expected a saved DOM capture object")
+    return _references_observe(_capture_html(capture), capture.get("url"), **kwargs)
+
+
+def _references_main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="blueprobe.py references", description="Observe explicit saved DOM ID references offline")
+    ap.add_argument("path", type=Path, help="HTML or btk-browser-dom/1 / html-snapshot/1 JSON")
+    ap.add_argument("--format", choices=("text", "json"), default="text")
+    ap.add_argument("--max-records", type=int, default=5000)
+    ap.add_argument("--strict", action="store_true", help="Require nonempty, complete and resolved static ID references with no ID anomalies")
+    args = ap.parse_args(argv)
+    try:
+        capture = args.path.suffix.lower() == ".json"
+        limit = _REFERENCE_CAPTURE_LIMIT if capture else _REFERENCE_HTML_LIMIT
+        with args.path.open("rb") as stream:
+            data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("saved input exceeds byte limit")
+        text = data.decode("utf-8")
+        report = (_references_observe_capture(json.loads(text), max_records=args.max_records) if capture
+                  else _references_observe(text, max_records=args.max_records))
+    except (OSError, ValueError, RecursionError) as error:
+        print(f"references: {error}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps(report, ensure_ascii=True, indent=1))
+    else:
+        print(f"{report['status']}: IDs {report['id_declarations']}, references {report['references']}, "
+              f"omitted {report['omitted_records']}, skipped descendants {report['skipped_descendants']}")
+        for status, count in sorted(report["counts"].items()):
+            print(f"  {status}: {count}")
+        for row in report["records"]:
+            if row["status"] != "resolved":
+                print(f"  [{row['status']}] node {row['node']} {row['tag']} {row['attribute']} "
+                      f"{ascii(row['target'])} ({row['target_count']} targets)")
+    failed = (not report["complete"] or report["references"] == 0
+              or any(status != "resolved" for status in report["counts"]))
+    return int(args.strict and failed)
+
+
+references = SimpleNamespace(observe=_references_observe, observe_capture=_references_observe_capture, main=_references_main)
 emoji = SimpleNamespace(observe=_emoji_observe, observe_snapshot=_emoji_observe_snapshot, summarize=_emoji_summarize, emoji_sequences=emoji_sequences, main=_emoji_main)
 names = SimpleNamespace(observe=_names_observe, observe_capture=_names_observe_capture, summarize=_names_summarize, parse_aria_snapshot=parse_aria_snapshot, compare_aria_snapshot=compare_aria_snapshot, main=_names_main)
 headings = SimpleNamespace(observe=_headings_observe, observe_capture=_headings_observe_capture, summarize=_headings_summarize, main=_headings_main)
@@ -2112,10 +2271,10 @@ github = SimpleNamespace(observe=_github_observe, main=_github_main)
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # names / headings / emoji / web / github
+    if isinstance(tool, SimpleNamespace):  # names / headings / references / emoji / web / github
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="\U0001f50e 取得済みページをオフラインで再解析する",
-                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · \U0001f600 emoji · \U0001f310 web · \U0001f419 github "
+                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · \U0001f600 emoji · \U0001f310 web · \U0001f419 github "
                                         "（python blueprobe.py <tool> --help）")
     ap.add_argument("url", nargs="?", help="HTTP(S) URL to fetch and classify with curl")
     ap.add_argument("--source", help="取得元モジュール名 (例: html_source)")

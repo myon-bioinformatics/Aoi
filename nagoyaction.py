@@ -3650,6 +3650,7 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     if type(compare_stderr) is not bool:
         raise ValueError("compare_stderr must be boolean")
     observations = []
+    cwd_locations = []
     # xprobe calls the observer once for the baseline, then once for the
     # candidate (unless the baseline fails). Do not infer phase from paths.
     conditions = iter(((cwd_mode, environment), (candidate_cwd, candidate_environment)))
@@ -3662,6 +3663,10 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
             private = Path(directory)
             cwd = {"empty": private, "workspace": workspace,
                    "entry": placements[entry].parent}[mode]
+            # Compare logical locations, not the distinct temporary root names.
+            # The private empty directory is a separate role, irrespective of its random name.
+            cwd_locations.append(("private",) if mode == "empty" else
+                                 ("declared", cwd.relative_to(workspace).as_posix()))
             env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
             env.update({key: str(private) for key in
                         ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
@@ -3687,12 +3692,21 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
                                             "python_rename_scopes")
                if key in manifest}
     report = probe(root, files, observe=observe, **options)
-    return {**report, "observation_contract": "stdout+stderr" if compare_stderr else "stdout",
+    cwd_location_changed = (cwd_locations[0] != cwd_locations[1]
+                            if len(cwd_locations) == 2 else None)
+    status = report["status"]
+    # A root-level entry makes workspace and entry modes aliases. A changed
+    # mode alone is not evidence that the requested cwd factor was exercised.
+    if status == "pass" and cwd_mode != candidate_cwd and cwd_location_changed is not True:
+        status = "insufficient_mutation"
+    return {**report, "status": status, "provider_status": report["status"],
+            "observation_contract": "stdout+stderr" if compare_stderr else "stdout",
             "cwd_contract": {"baseline": cwd_mode, "candidate": candidate_cwd},
             "environment_contract": {"baseline": sorted(environment),
                                      "candidate": sorted(candidate_environment)},
             "execution_condition_plan": {
                 "cwd_mode_changed": cwd_mode != candidate_cwd,
+                "cwd_location_changed": cwd_location_changed,
                 "environment_keys_changed": sum(
                     environment.get(key) != candidate_environment.get(key)
                     for key in environment.keys() | candidate_environment.keys()),

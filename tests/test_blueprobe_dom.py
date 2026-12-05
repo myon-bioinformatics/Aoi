@@ -522,3 +522,91 @@ def test_svg_reference_cli_strict_and_bounds(tmp_path, capsys):
     page.write_text(html.replace('href="#p"', 'href="external.svg#p"'), encoding="utf-8")
     assert blueprobe.main(["references", str(page), "--strict", "--format", "json"]) == 1
     assert json.loads(capsys.readouterr().out)["counts"] == {"external_reference": 1, "resolved": 1}
+
+
+def test_dom_structure_move_content_and_retained_equivalence(no_network):
+    before = ('<main id="left"><article id="card"><b>日本語</b></article>'
+              '<p id="old">Gone</p></main><aside id="right"><i id="existing">X</i></aside>')
+    after = ('<main id="left"></main><aside id="right"><article id="card"><b>日本語</b></article>'
+             '<i id="existing">Y</i><article id="copy"><b>日本語</b></article></aside>')
+    report = blueprobe.structure.compare(before, after)
+    rows = {row["id"]: row for row in report["records"]}
+    assert report["schema"] == "blueprobe-dom-structure/1"
+    assert report["complete"] and not report["structure_equal"]
+    assert report["counts"] == {"paired_id": 4, "added": 1, "removed": 1}
+    assert rows["card"]["parent_relation"] == "different"
+    assert rows["card"]["content_changed"] is False
+    assert rows["card"]["position_changed"] is None
+    assert rows["existing"]["parent_relation"] == "same"
+    assert rows["existing"]["position_changed"] is True
+    assert rows["existing"]["content_changed"] is True
+    assert rows["old"]["status"] == "removed"
+    assert rows["copy"]["status"] == "added"
+    assert rows["copy"]["equivalent_before_count"] == 1
+    assert rows["copy"]["retained_equivalent_count"] == 1
+    assert rows["copy"]["unique_retained_equivalent_id"] == "card"
+    assert report["changes"] == {"parent_changed": 1, "position_changed": 1,
+                                  "content_changed": 3, "retained_equivalent_candidate": 1}
+
+
+def test_dom_structure_ambiguity_and_unidentified_parent():
+    before = '<div><p id="a">T</p></div><section id="parent"><p id="b">T</p></section>'
+    after = '<div><p id="a">T</p><p id="a">T</p></div><div><p id="b">T</p></div><p id="c">T</p>'
+    report = blueprobe.structure.compare(before, after)
+    rows = {row["id"]: row for row in report["records"]}
+    assert rows["a"]["status"] == "ambiguous"
+    assert rows["a"]["after_count"] == 2 and rows["a"]["after"] is None
+    assert rows["a"]["parent_relation"] is None and rows["a"]["content_changed"] is None
+    assert rows["b"]["parent_relation"] == "unknown"
+    assert rows["b"]["content_changed"] is False
+    assert rows["c"]["equivalent_before_count"] == 2
+    assert rows["c"]["retained_equivalent_count"] == 1
+    assert rows["c"]["unique_retained_equivalent_id"] == "b"
+    # Equal text with changed descendants or no retained anchor is not a copy event.
+    removed = blueprobe.structure.compare('<p id="a">T</p>', '<p id="c">T</p>')
+    added = next(row for row in removed["records"] if row["status"] == "added")
+    assert added["equivalent_before_count"] == 1 and added["retained_equivalent_count"] == 0
+    assert added["unique_retained_equivalent_id"] is None
+
+
+def test_dom_structure_hashes_lexical_and_deep_markup():
+    old = '<div id="x" class="one">A&amp;B<!-- comment -->C<span id="child">D</span></div>'
+    new = "<div class='one' id='x'>A&#38;BC<span id='child'>D</span></div>"
+    report = blueprobe.structure.compare(old, new)
+    assert not report["source_equal"] and report["structure_equal"]
+    assert all(row["content_changed"] is False for row in report["records"])
+    changed = blueprobe.structure.compare(old, new.replace(">D<", ">E<"))
+    assert not changed["structure_equal"] and changed["changes"]["content_changed"] == 2
+    deep = '<div>' * 1500 + '<p id="x">x</p>' + '</div>' * 1500
+    result = blueprobe.structure.compare(deep, deep)
+    assert result["complete"] and result["structure_equal"]
+    assert result["records"][0]["parent_relation"] == "unknown"
+    assert blueprobe.structure.compare("<p>A</p>", "<p>B</p>")["status"] == "no_anchors"
+    inert = blueprobe.structure.compare('<template><b id="x">A</b></template>', '<template><b id="x">B</b></template>')
+    assert inert["scope"] == "parsed-tree-including-inert-markup"
+    assert inert["records"][0]["content_changed"] is True
+
+
+def test_dom_structure_cli_capture_and_limits(tmp_path, capsys, no_network):
+    before = tmp_path / "before.json"
+    after = tmp_path / "after.html"
+    html = '<div id="parent"><p id="child">A</p></div>'
+    before.write_text(json.dumps({"schema": "btk-browser-dom/1", "html": html,
+                                  "url": "https://example.test/page"}), encoding="utf-8")
+    after.write_text(html.replace(">A<", ">B<"), encoding="utf-8")
+    args = ["structure", str(before), str(after), "--format", "json", "--strict"]
+    assert blueprobe.main(args) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["before"]["url"] == "https://example.test/page"
+    assert not report["structure_equal"] and report["complete"]
+    assert blueprobe.main(args + ["--max-records", "1"]) == 1
+    limited = json.loads(capsys.readouterr().out)
+    assert limited["omitted_records"] == 1 and limited["counts"] == {"paired_id": 2}
+    assert blueprobe.main(args + ["--max-records", "0"]) == 2
+    capsys.readouterr()
+    before.write_text("[]", encoding="utf-8")
+    assert blueprobe.main(args) == 2
+    before.write_text(json.dumps({"schema": "html-snapshot/1", "html": "<p>A</p>"}), encoding="utf-8")
+    after.write_text("<p>B</p>", encoding="utf-8")
+    assert blueprobe.main(args) == 1
+    assert json.loads(capsys.readouterr().out)["status"] == "no_anchors"

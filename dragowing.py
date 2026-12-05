@@ -704,11 +704,11 @@ def load_overlap(path: Path, conds: list[dict], *, backend: str = "stdlib") -> d
     """条件行列と領域の件数。既定は標準ライブラリの経路（限定の入力、docs/overlap-stdlib.md）。
 
     backend="native" は α の draglib/overlap.py（numpy・polars と PythDRagoras の rule_search、dev グループ）に渡す。
-    ``draglib.overlap.load_overlap`` は今までどおり native が既定。
+    公開入口はこの関数のみ。native の実装は内部モジュールに置く。
     """
     if backend == "native":
-        from draglib.overlap import load_overlap as native_overlap
-        return native_overlap(path, conds, backend="native")
+        from draglib.overlap import _load_native_overlap
+        return _load_native_overlap(path, conds)
     if backend != "stdlib":
         raise ValueError(f"overlap backend は native か stdlib: {backend}")
     path = Path(path)

@@ -1,14 +1,10 @@
 # Explicit lightweight path for load_overlap
 
-`load_overlap(path, conds)` uses NumPy, Polars, and PythDRagoras's
-`rule_search` as before. Only with `load_overlap(path, conds, backend="stdlib")` does it
-return a dict of the same shape using dedicated row evaluation. The CLI (`python -m dragowing`) defaults to it; `--overlap-backend native` explicitly retains the broader native path.
-Use positional `RESULTS` with the unified CLI. Its default backend is stdlib.
-The specialist `draglib.overlap.load_overlap` defaults to native; standalone `dragowing.load_overlap` defaults to stdlib. An unknown backend is an error. Unsupported input is never silently sent back to native.
+`dragowing.load_overlap(path, conds)` defaults to the standard-library backend. The explicit `backend="native"` selects NumPy, Polars, and PythDRagoras's `rule_search`. The CLI uses the same dispatch (`--overlap-backend native`). Unknown backends are rejected; unsupported input is never silently sent back to native.
 
 ```python
 from pathlib import Path
-from draglib.overlap import default_conditions, load_overlap, read_jsonl  # native が既定（dragowing.load_overlap は stdlib が既定）
+from dragowing import default_conditions, load_overlap, read_jsonl
 
 results = Path("cycles/c001-chunichi/outputs")
 conditions = default_conditions(read_jsonl(results / "propositions.jsonl"),
@@ -44,7 +40,7 @@ range of input native can handle. For unsupported cases, choose `--overlap-backe
 
 Output keys and value types are shared, and no backend marker is added. To check JSON determinism,
 use `json.dumps(result, ensure_ascii=False, sort_keys=True, allow_nan=False)`.
-The existing API's positional arguments are unchanged and the added argument is keyword-only. Normal pipeline settings are unchanged too.
+The backend argument is keyword-only; select the native backend explicitly where required.
 
 ## Migration decision from the experiment
 

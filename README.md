@@ -194,7 +194,7 @@ graphの色リストは入力順に対応し、明示時は辺を色ごとにま
 The CLI uses it by default, so its supported scalar inputs need only the standard library.
 Use `--overlap-backend native` explicitly for the broader native input domain (NumPy/Polars required).
 Use positional `RESULTS` with the unified CLI; the default backend is stdlib.
-The specialist `draglib.overlap.load_overlap` defaults to native; the standalone `dragowing.load_overlap` defaults to stdlib.
+The sole public Python entry is `dragowing.load_overlap`; its default is stdlib, and `backend="native"` explicitly selects the broader backend.
 Supported input, limitations, and comparison measurements are in [docs/overlap-stdlib.md](docs/overlap-stdlib.md).
 Markdown for HTML is still needed.
 
@@ -203,7 +203,7 @@ Markdown for HTML is still needed.
 | File | Contents |
 |---|---|
 | `dragowing.py` | 🐉 The single file (standard library only). 📈 `RESULTS` → `index.html` / `propositions.html` (and `svg/` with `--svg`), 🧾 `--forms` (four-forms 2×2 as text), 📊 `--ffss RECORDS`, 🔢 `PAGE.html` (element counts). Sections: records, Plotly.js CDN, four forms, overlap (stdlib path), figures (trajectory, team × year, FFSS, SVG via `plotly_min`), Venn grid, HTML (`markdown.py`), research report, CLI. Every function is callable by name (`main`, `load_overlap`, `heatmap_figure`, `render_report`, `write_ffss`, …) |
-| `draglib/` | Sub-feature modules: `draglib/overlap.py` is α, the native overlap path (NumPy, Polars and PythDRagoras's `rule_search`, the `dev` group). `draglib.overlap.load_overlap` keeps `native` as its default and re-exports the condition helpers; Aoi's shrink research uses it as its entry (`dragowing/draglib/overlap.py:load_overlap`) |
+| `draglib/` | Sub-feature modules: `draglib/overlap.py` is α, the native overlap path (NumPy, Polars and PythDRagoras's `rule_search`, the `dev` group). It is internal; Aoi's shrink research explicitly selects `backend="native"` through `dragowing.load_overlap`. |
 
 | `conftest.py`, `tests/` | pytest with the checkout root on the import path |
 | `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's `plotly_min` and shared contract checks, the Aoi shared tool `numpy_min.py`; locked in `vendor.lock.json` |

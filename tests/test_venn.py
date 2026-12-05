@@ -8,7 +8,7 @@ import pytest
 
 from dragowing import main
 from dragowing import embed_json, figure_block, spec_from, standalone
-from draglib.overlap import B_COND, MAX_SETS, finalize_conditions, load_overlap
+from dragowing import B_COND, MAX_SETS, finalize_conditions, load_overlap
 from dragowing import BY_KEYS, MAX_SERIES, breakdown_figure, grid_figure, karnaugh, venn_figures
 
 

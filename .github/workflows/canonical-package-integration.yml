@@ -57,7 +57,7 @@ jobs:
         if: matrix.python == '3.15'
         with:
           repository: myon-bioinformatics/xprobe
-          ref: fe363c7fed6d1ea11d1f5b652ed526e4822895cc
+          ref: f5dcde269dc21691b7b75b84f72a7589b6a5dc0e
           path: .test-deps/xprobe-import-audit
           sparse-checkout: xprobe.py
           sparse-checkout-cone-mode: false

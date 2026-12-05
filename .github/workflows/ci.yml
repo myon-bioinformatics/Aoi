@@ -69,6 +69,7 @@ jobs:
         with:
           sparse-checkout: |
             /scripts/ci_checks.py
+            /queryu.py
             /vendor/cli_args.py
             /vendor/gh_identity.py
           sparse-checkout-cone-mode: false

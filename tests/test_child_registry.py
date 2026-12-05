@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "vendor"))
 
 
 import check_child_heads as cch  # noqa: E402
-from cli_args import run_cli  # noqa: E402
+from cli_args import load_vendored, run_cli  # noqa: E402
 
 SHA = "a" * 40
 NAME = "o/child"
@@ -581,7 +581,7 @@ def test_check_does_not_mutate_inputs(tmp_path):
 
 _COVERAGE_TEST_FILTER = (
     "not test_mutations_all_killed and not test_check_child_heads_line_and_branch_coverage "
-    "and not test_mutation_kind_labels_match_sites"
+    "and not test_mutation_kind_labels_match_sites and not test_xprobe_catalog_migration_parity"
 )
 
 _COPY_IGNORE = shutil.ignore_patterns(".venv", "__pycache__", "actionlint")
@@ -894,6 +894,16 @@ def mutation_catalog():
     kinds = _collect_mutation_sites(ast.parse(source))
     mutants, equivalent = _enumerate_mutants(source, kinds)
     return source, kinds, mutants, equivalent
+
+
+def test_xprobe_catalog_migration_parity(mutation_catalog):
+    """Temporary migration gate: prove the exact old and canonical catalogues agree."""
+    source, kinds, mutants, equivalent = mutation_catalog
+    xp = load_vendored("aoi_registry_xprobe", ROOT / "vendor/xprobe.py")
+    result = xp.python_ast_mutation_catalog(source)
+    assert result["kinds"] == kinds
+    assert result["equivalent"] == equivalent
+    assert [(row["name"], row["source"], row["index"]) for row in result["mutants"]] == mutants
 
 
 def test_mutation_kind_labels_match_sites(mutation_catalog):

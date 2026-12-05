@@ -866,7 +866,7 @@
       "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1514,
+      "attribute_uses": 1520,
       "attributes": {
         "ExitCode.OK": 7,
         "ExitCode.TESTS_FAILED": 4,
@@ -878,11 +878,11 @@
         "fixture": 56,
         "hookimpl": 3,
         "importorskip": 12,
-        "mark.parametrize": 330,
+        "mark.parametrize": 334,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 594,
+        "raises": 596,
         "skip": 12,
         "warns": 3,
         "xfail": 1
@@ -989,22 +989,22 @@
           "import_sites": 11
         },
         "sakanalytics": {
-          "attribute_uses": 445,
+          "attribute_uses": 451,
           "attributes": {
             "UsageError": 2,
             "approx": 252,
             "fixture": 7,
             "importorskip": 2,
-            "mark.parametrize": 66,
+            "mark.parametrize": 70,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 111,
+            "raises": 113,
             "skip": 1,
             "warns": 1
           },
           "dynamic_import_sites": 0,
-          "files": 13,
-          "import_sites": 13
+          "files": 15,
+          "import_sites": 15
         },
         "tests": {
           "attribute_uses": 424,
@@ -1062,8 +1062,8 @@
       ],
       "distinct_attributes": 18,
       "dynamic_import_sites": 1,
-      "files": 107,
-      "import_sites": 111
+      "files": 109,
+      "import_sites": 113
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -3034,6 +3034,17 @@
     },
     {
       "attributes": {
+        "mark.parametrize": 2,
+        "raises": 1
+      },
+      "dynamic_lines": [],
+      "file": "sakanalytics/tests/test_observed_density.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "sakanalytics"
+    },
+    {
+      "attributes": {
         "fixture": 1,
         "mark.parametrize": 5,
         "raises": 8,
@@ -3120,6 +3131,17 @@
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_team_season.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "sakanalytics"
+    },
+    {
+      "attributes": {
+        "mark.parametrize": 2,
+        "raises": 1
+      },
+      "dynamic_lines": [],
+      "file": "sakanalytics/tests/test_weighted_proportion.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "sakanalytics"

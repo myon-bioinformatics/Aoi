@@ -36,10 +36,20 @@ from pathlib import Path
 
 
 def py_files(root: Path, skip: set[str]):
-    """root の下の .py を名前順に並べる（skip の名前を部分に含むパスは除く）。"""
-    for path in sorted(root.rglob("*.py")):
-        if not skip & set(path.relative_to(root).parts):
-            yield path
+    """Use the pinned xprobe scanner; incomplete discovery cannot certify a survey."""
+    checkout = Path(__file__).resolve().parents[1]
+    if str(checkout) not in sys.path:
+        sys.path.insert(0, str(checkout))
+    from aoi_paths import load_cli_args
+
+    probe = load_cli_args().load_vendored("aoi_stdlib_xprobe", checkout / "vendor/xprobe.py")
+    report = probe.discover_files(root, include=("*.py",), exclude_dirs=sorted(skip),
+                                  include_hidden=True, max_files=100_000)
+    if report["truncated"] or report["errors"] or report["skipped"]:
+        raise ValueError("incomplete Python source discovery: "
+                         f"errors={len(report['errors'])}, skipped={len(report['skipped'])}, "
+                         f"truncated={report['truncated']}")
+    return sorted(root / path for path in report["files"])
 
 
 def inject(name: str, filename: Path) -> None:

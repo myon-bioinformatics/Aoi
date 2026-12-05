@@ -1,5 +1,13 @@
 # requests, tqdm, biopython: the used surface is empty
 
+The separate static survey is retired: its measured surface was empty, and
+the general Aoi third-party inventory already covers third-party imports and
+declarations. The original [survey implementation at 926e912f](https://github.com/myon-bioinformatics/Aoi/blob/926e912f9d28567ffa489288195a52b749005f75/pkgmin/survey.py)
+and the recorded `evidence/used-surface.json` retain the historical experiment.
+Its static fields are no longer refreshed or asserted against the moving
+tree. The dynamic experiment and enrolled stand-ins remain pending
+coordinated removal of their parent vendor registrations.
+
 Draft PR #93's description lists `requests`, `tqdm`, and `biopython` as class (b): shrink the used surface to a stdlib module. The inventory that PR actually measured (`docs/evidence/third-party-survey.json` on that branch) does not contain them. They are not declared in any `pyproject.toml` or requirements file, and no file in Aoi or the six child subtrees imports them.
 
 This change measures that again, with an AST walk plus the same three dynamic modes as `scripts/stdlib_min.py trace-surface` (absent, stub, wrap). It does not edit `shrink/` or `scripts/`. Those directories are already touched by open PRs #91, #92, #93, and #94.

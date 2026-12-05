@@ -239,7 +239,6 @@ def follow_main_after():
     promote_reviewed_holdout_transition(ROOT, json.loads(report.read_text(encoding="utf-8")))
     checked([sys.executable, "-S", "scripts/repo_checks.py", "shared_tools_lock", "--refresh-vendored"])
     checked([sys.executable, "-S", "scripts/stdlib_min.py", "survey", "--json", "docs/evidence/third-party-survey.json"])
-    checked([sys.executable, "-S", "pkgmin/survey.py", "--refresh-static", "pkgmin/evidence/used-surface.json"])
 
 
 def follow_main_check():

@@ -714,3 +714,98 @@ def test_static_observers_share_record_byte_budget(monkeypatch, no_network):
         assert len(json.dumps(report["records"], ensure_ascii=True, separators=(",", ":"))) <= 500
         assert report["omitted_records"] == 10 - len(report["records"])
         assert report["status"] == "truncated" and not report["complete"]
+
+
+@pytest.mark.parametrize("inventory_kind,max_records", [
+    ("absent", 1), ("empty", 1), ("late_match", 5000),
+])
+def test_asset_observation_long_base_memory_budget(inventory_kind, max_records, no_network):
+    import gc
+    import tracemalloc
+    from urllib.parse import clear_cache
+
+    # A small HTML source and long shared base amplify each resolved URL.
+    # The last declared match lies beyond the output prefix.
+    base = "https://example.test/" + "p" * 7900 + "/"
+    html = "".join(f'<img src="{index:04d}.png">' for index in range(5000))
+    assert len(html.encode("utf-8")) == 100_000
+    inventory = {"absent": None, "empty": [],
+                 "late_match": [base + "4999.png", base + "unused.png"]}[inventory_kind]
+
+    gc.collect()
+    clear_cache()
+    already_tracing = tracemalloc.is_tracing()
+    if not already_tracing:
+        tracemalloc.start()
+    start, _ = tracemalloc.get_traced_memory()
+    tracemalloc.reset_peak()
+    try:
+        report = blueprobe.assets.observe(html, base + "index.html",
+                                          declared_urls=inventory, max_records=max_records)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        if not already_tracing:
+            tracemalloc.stop()
+        clear_cache()
+
+    # Generous headroom for Python versions and the parser/URL cache/4 MiB
+    # record prefix; the former all-references set alone held ~40 MB.
+    assert peak - start < 24 * 1024 * 1024, f"peak allocation increase: {peak - start} bytes"
+    expected = {"absent": {"unverified_inventory": 5000},
+                "empty": {"not_declared": 5000},
+                "late_match": {"not_declared": 4999, "declared": 1}}[inventory_kind]
+    assert report["counts"] == expected
+    assert report["references"] == 5000
+    assert report["inventory_supplied"] == (inventory is not None)
+    assert report["declared_count"] == (None if inventory is None else len(inventory))
+    assert report["unreferenced_declared_count"] == {"absent": None, "empty": 0, "late_match": 1}[inventory_kind]
+    assert report["status"] == "truncated" and not report["complete"]
+    assert report["omitted_records"] == 5000 - len(report["records"])
+    assert report["records"][0]["url"] == base + "0000.png"
+    if max_records == 1:
+        assert len(report["records"]) == 1
+    else:
+        assert 1 < len(report["records"]) < 5000
+        assert len(json.dumps(report["records"], ensure_ascii=True, separators=(",", ":"))) <= 4 * 1024 * 1024
+
+
+@pytest.mark.parametrize("cutoff", ["count", "bytes"])
+def test_asset_observation_inventory_after_cutoff(cutoff, monkeypatch, no_network):
+    html = ('<img src="unknown.png"><img src="late.png"><img src="late.png#repeat">'
+            '<img src="https://cdn.example.test/late.png"><img src="bad%ZZ.png"><img src="">')
+    url = "https://example.test/deep/index.html"
+    inventory = ["https://EXAMPLE.test:443/deep/late.png", "https://cdn.example.test/late.png",
+                 "https://example.test/unused.png"]
+    full = blueprobe.assets.observe(html, url, declared_urls=inventory)
+    if cutoff == "bytes":
+        monkeypatch.setattr(blueprobe, "_OBSERVATION_RECORD_BYTE_LIMIT", 200)
+    report = blueprobe.assets.observe(html, url, declared_urls=inventory,
+                                      max_records=1 if cutoff == "count" else 5000)
+    assert full["complete"] and full["references"] == 6
+    assert report["records"] == full["records"][:1]
+    assert report["counts"] == full["counts"] == {"not_declared": 1, "declared": 3,
+                                                  "unsupported_reference": 1, "empty_reference": 1}
+    assert report["declared_count"] == full["declared_count"] == 3
+    assert report["unreferenced_declared_count"] == full["unreferenced_declared_count"] == 1
+    assert report["references"] == 6 and report["omitted_records"] == 5
+    assert report["status"] == "truncated" and not report["complete"]
+
+
+def test_asset_record_limit_xprobe_boundaries(no_network):
+    from pathlib import Path
+
+    # Generated from xprobe.boundary_cases("number"), pinned source in JSON.
+    fixture = json.loads((Path(__file__).parent / "cases" / "asset_record_limits.json").read_text(encoding="utf-8"))
+    cases = fixture["cases"] + [{"name": "upper", "value": 100_000},
+                               {"name": "above_upper", "value": 100_001},
+                               {"name": "bool", "value": True}]
+    for case in cases:
+        html = '<img src="a.png"><img src="b.png">'
+        url = "https://example.test/"
+        if case["name"] in ("positive", "upper"):
+            report = blueprobe.assets.observe(html, url, max_records=case["value"])
+            assert report["references"] == 2
+            assert report["omitted_records"] == (1 if case["name"] == "positive" else 0)
+        else:
+            with pytest.raises(ValueError, match="max_records"):
+                blueprobe.assets.observe(html, url, max_records=case["value"])

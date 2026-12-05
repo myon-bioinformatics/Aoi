@@ -58,11 +58,11 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "93f8ba1ae49d6164a83f2839e4cf354198e860bf",
+      "commit": "7d496a66132eefc095b43729c20a23dbca555871",
       "source": "shrink/numpy_min.py",
       "destination": "vendor/aoi/shrink/numpy_min.py",
-      "blob_sha": "c616bb6bf81eff2697ae98bba9de6d197163f69b",
-      "sha256": "b132123dac83da717df126c32ab556b80d16a744cf0e26db52f97cb849e71cf5"
+      "blob_sha": "31e8a929c626c0b276c6b1d44fcdb7cc8269c62a",
+      "sha256": "1478a0bd2271c3be4eb27f7c43421c41062d2cf83426f5f9a2a61b74c34542f3"
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",

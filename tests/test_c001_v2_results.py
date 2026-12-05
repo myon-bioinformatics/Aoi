@@ -8,9 +8,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "nagoyaction"))
 import c001_publication_policy as policy
-import nagoyaction as gate  # 旧 publication_gate.py
+import nagoyaction as na
 import publish_c001_v2_results as publisher
-import nagoyaction as adapter  # 旧 ghi_execution.py
 
 
 from nagoyalib import load_cli_args
@@ -31,7 +30,7 @@ class PublicationTests(unittest.TestCase):
         self.identity = {"schema": "nagoyaction-execution/1", "mode": "github_actions", "observer": "gh_identity",
                          "repository": "owner/repo", "run_id": 123, "run_attempt": 2, "workflow_id": 42,
                          "head_sha": "a"*40, "harness_sha": "a"*40, "research_sha": "b"*40,
-                         "ghi_sha": adapter.GHI_COMMIT, "workflow_path": ".github/workflows/replay.yml"}
+                         "ghi_sha": na.GHI_COMMIT, "workflow_path": ".github/workflows/replay.yml"}
         self.write("execution-identity.json", self.identity)
         for name in policy.DEFINITIONS:
             p = self.root / "definitions" / name
@@ -49,7 +48,7 @@ class PublicationTests(unittest.TestCase):
             self.rows(f"{side}/trajectory_sensitivity_units.jsonl", [{"season": 2019, "team": "d", "x": 1}])
         manifest = {"mode": "saved_annual_input_replay", "raw_source_replayed": False,
                     "initialization_status": "complete", "harness_sha": "a"*40, "research_sha": "b"*40,
-                    "inputs": {name: gate.digest(self.root / ("v1" if name in policy.FROZEN else "definitions") / name)
+                    "inputs": {name: na.digest(self.root / ("v1" if name in policy.FROZEN else "definitions") / name)
                                for name in policy.FROZEN + policy.DEFINITIONS}}
         self.write("input-manifest.json", manifest)
         self.rows("annual-recalculated.jsonl", [{"season": 2019, "team": "d", "rd": 0}])
@@ -65,14 +64,14 @@ class PublicationTests(unittest.TestCase):
             self.reseal(name)
 
     def write(self, name, value):
-        gate.write_json(self.root / name, value)
+        na.write_json(self.root / name, value)
 
     def rows(self, name, values):
         p = self.root / name; p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("".join(json.dumps(v, ensure_ascii=False, allow_nan=False) + "\n" for v in values), encoding="utf-8")
 
     def load(self, name):
-        return gate.read_json(self.root / name)
+        return na.read_json(self.root / name)
 
     def annotations(self):
         for filename, _, _ in policy.KINDS:
@@ -81,13 +80,13 @@ class PublicationTests(unittest.TestCase):
                 items.append({"id": row["id"], "data": row, "verification": {
                     "verification_status": "replayed", "value_origin": "V2", "equivalent": "V2",
                     "verification_scope": "downstream_replay_on_V1_inputs", "source_validation": "skipped"},
-                    "source_sha256": gate.digest(self.root / "v2" / filename)})
+                    "source_sha256": na.digest(self.root / "v2" / filename)})
             self.rows(f"v2/annotated/{filename}", items)
 
     def reseal(self, stage, code=0):
         # Test-only construction of producer evidence, not a production retry API.
         (self.root / f"stage-evidence/{stage}.json").unlink(missing_ok=True)
-        gate.seal(self.root, stage, policy.STAGES[stage], code, env={})
+        na.seal(self.root, stage, policy.STAGES[stage], code, env={})
 
     def result_rows(self):
         return publisher.read_rows(self.root / "v2/results/results.jsonl")
@@ -252,7 +251,7 @@ class PublicationTests(unittest.TestCase):
     def test_strict_json_rejects_duplicates_and_nonfinite(self):
         for text in ('{"a":1,"a":2}', '{"a":NaN}', '{"a":1e999}'):
             with self.subTest(text=text), self.assertRaises(ValueError):
-                gate.loads(text)
+                na.loads(text)
 
     def test_symlink_and_traversal_are_rejected(self):
         target = self.root / "v2/propositions.jsonl"
@@ -260,17 +259,17 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "symlink"):
             publisher.publish(self.root)
         with self.assertRaises(ValueError):
-            gate.safe_path(self.root, "../outside")
+            na.safe_path(self.root, "../outside")
 
     def test_empty_checks_are_never_green(self):
         with self.assertRaises(ValueError):
-            gate.decide({}, {})
+            na.decide({}, {})
 
     def test_original_evidence_bytes_remain_unchanged(self):
         paths = [p for p in self.root.rglob("*") if p.is_file()]
-        before = {p: gate.digest(p) for p in paths}
+        before = {p: na.digest(p) for p in paths}
         publisher.publish(self.root)
-        self.assertEqual(before, {p: gate.digest(p) for p in paths})
+        self.assertEqual(before, {p: na.digest(p) for p in paths})
 
     def test_real_python_S_publisher_exit_on_success_and_failure(self):
         script = ROOT / "scripts/publish_c001_v2_results.py"
@@ -303,7 +302,7 @@ class GHIAdapterTests(unittest.TestCase):
         self.g.request.return_value = self.api
 
     def test_uses_GHI_readonly_and_actual_separate_checkouts(self):
-        result = adapter.observe(self.g, Path("harness"), Path("research"), self.env)
+        result = na.observe(self.g, Path("harness"), Path("research"), self.env)
         self.assertEqual(result["research_sha"], "b"*40)
         self.g.request.assert_called_once_with("GET", "repos/owner/repo/actions/runs/123/attempts/2", transport="auto", timeout=30)
         self.assertEqual(self.g.local_identity.call_args_list, [mock.call(cwd="harness", env={}), mock.call(cwd="research", env={})])
@@ -311,18 +310,18 @@ class GHIAdapterTests(unittest.TestCase):
     def test_GHI_wrong_attempt_rejected(self):
         self.api["run_attempt"] = 1
         with self.assertRaisesRegex(ValueError, "observation"):
-            adapter.observe(self.g, Path("h"), Path("r"), self.env)
+            na.observe(self.g, Path("h"), Path("r"), self.env)
 
     def test_GHI_permission_error_does_not_fall_back_to_success(self):
         self.g.request.side_effect = RuntimeError("permission_denied")
         with self.assertRaises(RuntimeError):
-            adapter.observe(self.g, Path("h"), Path("r"), self.env)
+            na.observe(self.g, Path("h"), Path("r"), self.env)
 
     def test_GHI_PIN_is_checked_before_import(self):
         with tempfile.TemporaryDirectory() as directory:
             Path(directory, "gh_identity.py").write_text("raise RuntimeError('must not import')")
             with self.assertRaisesRegex(ValueError, "source blob"):
-                adapter.load_ghi(directory)
+                na.load_ghi(directory)
 
 
 if __name__ == "__main__":

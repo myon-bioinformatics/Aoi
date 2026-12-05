@@ -148,8 +148,22 @@ def test_broadcast_add():
     assert got.tolist() == ref.tolist()
 
 
-def test_ast_reaches_the_heavy_calls_and_not_bitmatrix_svd():
-    found = lf.analyze(lf.ENTRIES)
+def test_ast_reaches_the_heavy_calls_and_not_bitmatrix_svd(monkeypatch, capsys):
+    reports = []
+    render = lf._print_ast
+
+    def record(found):
+        reports.append(found)
+        render(found)
+
+    monkeypatch.setattr(lf, "_print_ast", record)
+    monkeypatch.setattr(sys, "argv", sys.argv[:])
+    assert lf.main(["linalg-feasibility", "ast"]) == 0
+    found, = reports  # one actual scan through the public CLI dispatcher
+    report = capsys.readouterr().out
+    assert "## queryu/queryulib/suggest.py:Index" in report
+    assert "numpy.linalg.svd" in report and "visited:" in report
+    print(report, end="")  # retained by pytest -rP in the experiment job
     suggest = found["queryu/queryulib/suggest.py:Index"]["uses"]
     assert "linalg.svd" in suggest and "linalg.norm" in suggest
     little = {}

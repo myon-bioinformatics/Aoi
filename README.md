@@ -522,6 +522,25 @@ resume, a sandbox, or evidence about unobserved side effects. Unknown closure
 requires execution, not replay. The existing RFP
 CI runs the actual cold/warm/fault regression with the pinned sources.
 
+### Checkout scope conformance
+
+`nagoyalib.role_tests.checkout_scope_report(declared, observed, expected_scope=..., observed_scope=...)`
+compares independently resolved and observed checkout roles for one candidate
+attempt. A row has `id`, `repository`, `commit_sha` and `root_tree_sha`.
+Multiple roles may intentionally select different commits of the same repository.
+Expected identities must be full, resolved GitHub SHAs; observed unknown fields
+are null. An omitted, duplicate or unexpected role never establishes completeness.
+An unambiguous known mismatch fails; incomplete evidence remains unknown.
+Its three-valued `all_matched` can be supplied as an ordinary condition fact to
+the existing role-test report. Resolve the expected refs independently and observe
+actual checkouts with the locked gh_identity provider; do not infer identities
+from lock filenames or assume two references to one repository must match.
+The caller establishes candidate/run/attempt provenance and actual test evidence.
+The report itself cannot authenticate receipt strings, dirty worktrees or prove
+native test success. No checkout, rerun, publish or permission change occurs.
+The existing role-test CI exercises real local Git/gh_identity, PythDRagoras,
+ONTO, SakAnalytics and xprobe faults, without a separate workflow.
+
 ### Seeded relocation factor suite
 
 The existing `relocation` command accepts an explicit identity layout and

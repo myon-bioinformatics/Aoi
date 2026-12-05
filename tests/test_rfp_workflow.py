@@ -374,6 +374,7 @@ class RfpContract(unittest.TestCase):
                     })
                     self.assertEqual(report["execution_condition_plan"], {
                         "cwd_mode_changed": baseline != candidate,
+                        "cwd_location_changed": None if status == "baseline_failed" else baseline != candidate,
                         "environment_keys_changed": 0,
                     })
                     self.assertEqual(report["candidate_attempted"], status != "baseline_failed")
@@ -458,6 +459,7 @@ class RfpContract(unittest.TestCase):
                     })
                     self.assertEqual(report["execution_condition_plan"], {
                         "cwd_mode_changed": False,
+                        "cwd_location_changed": None if status == "baseline_failed" else False,
                         "environment_keys_changed": len(set(expected_base) ^ set(expected_candidate)),
                     })
                     self.assertEqual(report["candidate_attempted"], status != "baseline_failed")
@@ -474,7 +476,8 @@ class RfpContract(unittest.TestCase):
             self.assertEqual(report["status"], "output_changed")
             self.assertTrue(report["candidate_attempted"])
             self.assertEqual(report["execution_condition_plan"], {
-                "cwd_mode_changed": False, "environment_keys_changed": 1,
+                "cwd_mode_changed": False, "cwd_location_changed": False,
+                "environment_keys_changed": 1,
             })
             self.assertEqual(report["environment_contract"]["baseline"],
                              report["environment_contract"]["candidate"])

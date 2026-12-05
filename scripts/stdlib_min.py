@@ -35,7 +35,7 @@ from pathlib import Path
 # ==== 共通
 
 
-def py_files(root: Path, skip: set[str]):
+def survey_files(root: Path, skip: set[str], *, include=("*.py",)):
     """Use the pinned xprobe scanner; incomplete discovery cannot certify a survey."""
     checkout = Path(__file__).resolve().parents[1]
     if str(checkout) not in sys.path:
@@ -43,10 +43,10 @@ def py_files(root: Path, skip: set[str]):
     from aoi_paths import load_cli_args
 
     probe = load_cli_args().load_vendored("aoi_stdlib_xprobe", checkout / "vendor/xprobe.py")
-    report = probe.discover_files(root, include=("*.py",), exclude_dirs=sorted(skip),
+    report = probe.discover_files(root, include=include, exclude_dirs=sorted(skip),
                                   include_hidden=True, max_files=100_000)
     if report["truncated"] or report["errors"] or report["skipped"]:
-        raise ValueError("incomplete Python source discovery: "
+        raise ValueError("incomplete survey file discovery: "
                          f"errors={len(report['errors'])}, skipped={len(report['skipped'])}, "
                          f"truncated={report['truncated']}")
     return sorted(root / path for path in report["files"])
@@ -111,7 +111,7 @@ def norm(name: str) -> str:
 
 
 def iter_py_files(root: Path):
-    for path in py_files(root, SKIP_PARTS):
+    for path in survey_files(root, SKIP_PARTS):
         if path.relative_to(root).as_posix() not in SKIP_FILES:
             yield path
 
@@ -151,10 +151,9 @@ def declared_dependencies(root: Path) -> dict[str, list[dict]]:
     def add(name: str, file: str, kind: str) -> None:
         found.setdefault(norm(name), []).append({"file": file, "kind": kind, "name": name})
 
-    for path in sorted(root.rglob("pyproject.toml")):
+    paths = survey_files(root, SKIP_PARTS, include=("pyproject.toml", "*requirements*.txt"))
+    for path in (p for p in paths if p.name == "pyproject.toml"):
         rel = path.relative_to(root)
-        if SKIP_PARTS & set(rel.parts):
-            continue
         try:
             data = tomllib.loads(path.read_text(encoding="utf-8"))
         except tomllib.TOMLDecodeError:
@@ -172,10 +171,8 @@ def declared_dependencies(root: Path) -> dict[str, list[dict]]:
             for spec in specs or []:
                 for name in _dep_list(spec):
                     add(name, rel_s, f"optional:{group}")
-    for path in sorted(root.rglob("*requirements*.txt")):
+    for path in (p for p in paths if fnmatchcase(p.name, "*requirements*.txt")):
         rel = path.relative_to(root)
-        if SKIP_PARTS & set(rel.parts):
-            continue
         for name in _dep_list(path.read_text(encoding="utf-8")):
             add(name, rel.as_posix(), "requirements")
     return found
@@ -1514,7 +1511,7 @@ STDLIB = set(sys.stdlib_module_names) | {"__future__"}
 
 def trace_third_party_survey() -> dict:
     """第三者の import と、selectolax / httpx の静的な属性参照。"""
-    paths = list(py_files(ROOT, TRACE_THIRD_PARTY_SKIP))
+    paths = list(survey_files(ROOT, TRACE_THIRD_PARTY_SKIP))
     local = set()
     for path in paths:
         local.add(path.stem)
@@ -1781,7 +1778,7 @@ class _Module:
 
 def _index(root: Path) -> dict[str, list[_Module]]:
     found: dict[str, list[_Module]] = {}
-    for path in py_files(root, LINALG_FEASIBILITY_SKIP):
+    for path in survey_files(root, LINALG_FEASIBILITY_SKIP):
         try:
             module = _Module(path, _parse(path))
         except SyntaxError:

@@ -98,13 +98,13 @@ def test_third_party_trace_counts_outermost_chains(tmp_path, monkeypatch):
     _write(tmp_path / "localpkg" / "child.py", "x = (")
     _write(tmp_path / ".venv" / "hidden.py", "import unwanted")
     calls = []
-    discover = survey.py_files
+    discover = survey.survey_files
 
     def counted(root, skip):
         calls.append((root, skip))
         return discover(root, skip)
 
-    monkeypatch.setattr(survey, "py_files", counted)
+    monkeypatch.setattr(survey, "survey_files", counted)
     found = survey.trace_third_party_survey()
     assert calls == [(tmp_path, survey.TRACE_THIRD_PARTY_SKIP)]
     assert found["attrs"] == {"httpx": {"Client.send": 1}, "selectolax": {"call P()": 1}}
@@ -120,7 +120,7 @@ def test_python_discovery_prunes_exclusions_and_rejects_incomplete(tmp_path, mon
     _write(tmp_path / "z.py", "")
     _write(tmp_path / ".hidden" / "a.py", "")
     _write(tmp_path / ".venv" / "nested" / "excluded.py", "")
-    assert survey.py_files(tmp_path, {".venv"}) == [
+    assert survey.survey_files(tmp_path, {".venv"}) == [
         tmp_path / ".hidden" / "a.py", tmp_path / "z.py",
     ]
 
@@ -135,7 +135,7 @@ def test_python_discovery_prunes_exclusions_and_rejects_incomplete(tmp_path, mon
             yield directory, dirs, files
 
     monkeypatch.setattr(probe.os, "walk", checked_walk)
-    assert len(survey.py_files(tmp_path, {".venv"})) == 2
+    assert len(survey.survey_files(tmp_path, {".venv"})) == 2
     assert tmp_path in visited and tmp_path / ".hidden" in visited
     assert not any(".venv" in p.relative_to(tmp_path).parts for p in visited)
 
@@ -144,8 +144,34 @@ def test_python_discovery_prunes_exclusions_and_rejects_incomplete(tmp_path, mon
         report = {"files": ["z.py"], "truncated": False, "errors": [], "skipped": []}
         report[field] = value
         monkeypatch.setattr(probe, "discover_files", lambda *a, **kw: report)
-        with pytest.raises(ValueError, match="incomplete Python source discovery"):
-            survey.py_files(tmp_path, {".venv"})
+        with pytest.raises(ValueError, match="incomplete survey file discovery"):
+            survey.survey_files(tmp_path, {".venv"})
+
+
+def test_dependency_discovery_once_preserves_basename_and_order(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    _write(tmp_path / "z" / "pyproject.toml", '[project]\ndependencies = ["Demo>=1"]')
+    _write(tmp_path / "a" / "dev-requirements.txt", "demo>=2\n")
+    _write(tmp_path / ".hidden" / "requirements.txt", "hidden-pkg\n")
+    _write(tmp_path / ".venv" / "requirements.txt", "excluded\n")
+    _write(tmp_path / "requirements" / "notes.txt", "not-a-declaration\n")
+    calls = []
+    discover = survey.survey_files
+
+    def counted(root, skip, **kwargs):
+        calls.append(kwargs["include"])
+        return discover(root, skip, **kwargs)
+
+    monkeypatch.setattr(survey, "survey_files", counted)
+    found = survey.declared_dependencies(tmp_path)
+    assert calls == [("pyproject.toml", "*requirements*.txt")]
+    assert set(found) == {"demo", "hidden_pkg"}
+    assert found["demo"] == [
+        {"file": "z/pyproject.toml", "kind": "runtime", "name": "Demo"},
+        {"file": "a/dev-requirements.txt", "kind": "requirements", "name": "demo"},
+    ]
 
 
 def test_check_fails_when_the_inventory_is_stale(tmp_path):

@@ -411,6 +411,9 @@ The single-file observer reuses `HtmlTree`, without a browser or network.
 It records duplicate/invalid ID declarations, and resolved, missing, ambiguous,
 empty or malformed explicit references (selected ARIA IDREF attributes,
 HTML label/output `for`, `list`, `form`, table `headers`, `popovertarget`).
+It also observes explicit SVG fragment references in `href` / `xlink:href`
+(on resource/animation elements) and single `url(...)` presentation attributes
+such as `clip-path`, `mask`, `filter`, `fill`, `stroke`, and `marker-end`.
 ID matching preserves case and Unicode; only ASCII whitespace separates lists.
 Node indices are parsed-tree preorder, not source line numbers. Counts include
 omitted observations when the record limit is reached; empty and truncated
@@ -423,7 +426,13 @@ not proof of a browser/runtime error. Input errors exit 2.
 Saved DOM/HTML snapshot JSON is accepted; no acquisition or authenticity is
 inferred. The scope excludes inert/template descendants (including declarative
 shadow trees), counts these omissions separately, and does not evaluate JS,
-CSS, fragment URLs, browser accessibility semantics or target element types.
+CSS, navigation fragments, browser accessibility semantics or target element types.
+SVG local fragments use the shared document ID index (UTF-8 percent decoding,
+`href` takes precedence over `xlink:href`). External URLs, unsupported URL
+expressions (including CSS fallbacks/escapes) and uncertain base resolution are
+recorded separately, not assumed missing or resolved. Strict mode rejects
+these unverified observations. This is a static HTML-parser approximation,
+not XML namespace validation or proof of a rendered resource.
 Use BrowserTestKit for live rendering and interaction. A static missing
 reference may be created dynamically later. No public page is added.
 

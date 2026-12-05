@@ -453,3 +453,72 @@ def test_dom_reference_html_attribute_roles_and_reference_lists():
     assert report["references"] == 6
     assert all(row["target_node"] is not None for row in report["records"])
     assert {row["attribute"] for row in report["records"]} == {"list", "form", "popovertarget", "headers"}
+
+
+def test_svg_fragment_reference_observation_and_coordinated_rename(no_network):
+    html = """<svg xmlns="http://www.w3.org/2000/svg">
+    <defs><clipPath id="clip"><rect width="2" height="2"/></clipPath>
+      <mask id="mask"></mask><linearGradient id="paint"></linearGradient>
+      <marker id="arrow"></marker><filter id="blur"></filter><path id="形"/>
+    </defs>
+    <g clip-path="url(#clip)" mask="url('#mask')" filter="URL( #blur )">
+      <use href="#%E5%BD%A2" xlink:href="#ignored"/>
+      <path fill="url(&quot;#paint&quot;)" marker-end="url(#arrow)" stroke="#fff"/>
+      <text><textPath xlink:href="#形">sample</textPath></text>
+    </g></svg>"""
+    baseline = blueprobe.references.observe(html)
+    assert baseline["counts"] == {"resolved": 7}
+    assert baseline["references"] == 7 and baseline["complete"]
+    assert {row["attribute"] for row in baseline["records"]} == {
+        "clip-path", "mask", "filter", "href", "fill", "marker-end", "xlink:href"}
+    assert all(row["target_count"] == 1 for row in baseline["records"])
+    assert [row["target"] for row in baseline["records"]].count("形") == 2
+    renamed = html.replace('id="clip"', 'id="probe_clip"').replace('url(#clip)', 'url(#probe_clip)')
+    assert blueprobe.references.observe(renamed)["counts"] == baseline["counts"]
+    stale = renamed.replace("url(#probe_clip)", "url(#clip)")
+    report = blueprobe.references.observe(stale)
+    assert report["counts"] == {"resolved": 6, "missing": 1}
+    missing, = [row for row in report["records"] if row["status"] == "missing"]
+    assert missing["attribute"] == "clip-path" and missing["target"] == "clip"
+    duplicate = renamed.replace("</defs>", '<clipPath id="probe_clip"></clipPath></defs>')
+    assert blueprobe.references.observe(duplicate)["counts"] == {
+        "duplicate_id": 1, "ambiguous": 1, "resolved": 6}
+
+
+def test_svg_reference_scope_and_unverified_forms(no_network):
+    html = """<svg><defs><path id="p"/></defs>
+      <use href="other.svg#p"/><use href="#"/><use href="#%ZZ"/>
+      <use href="#%FF"/><path fill="url(#p) red"/><path filter="url(var(--f))"/>
+      <path mask="url(#p)" stroke="#abc"/>
+      <a href="#route">Navigation</a>
+      <foreignObject><div fill="url(#ignored)"></div>
+        <svg><use href="#p"/></svg></foreignObject>
+      <g xml:base="other.svg"><use href="#p"/></g>
+      <use xlink:href="#p"/>
+    </svg><div fill="url(#not-svg)"></div>
+    <template><svg><use href="#ignored"/></svg></template>"""
+    report = blueprobe.references.observe(html)
+    assert report["counts"] == {"external_reference": 1, "empty_reference": 1,
+                                 "invalid_reference": 2, "unsupported_reference": 2,
+                                 "resolved": 3, "unverified_base": 1}
+    assert report["references"] == 10 and report["skipped_descendants"] == 2
+    assert report["complete"]
+    assert blueprobe.references.observe('<base href="/else/"><svg><path id="p"/><use href="#p"/></svg>')[
+        "counts"] == {"unverified_base": 1}
+    assert blueprobe.references.observe('<svg><use href="" xlink:href="#p"/><path id="p"/></svg>')[
+        "counts"] == {"empty_reference": 1}
+
+
+def test_svg_reference_cli_strict_and_bounds(tmp_path, capsys):
+    page = tmp_path / "figure.svg"
+    html = '<svg><path id="p"/><use href="#p"/><path clip-path="url(#p)"/></svg>'
+    page.write_text(html, encoding="utf-8")
+    assert blueprobe.main(["references", str(page), "--strict", "--format", "json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["counts"] == {"resolved": 2}
+    assert report["scope"] == "static-light-tree-idrefs-svg-fragments"
+    assert blueprobe.main(["references", str(page), "--strict", "--max-records", "1"]) == 1
+    capsys.readouterr()
+    page.write_text(html.replace('href="#p"', 'href="external.svg#p"'), encoding="utf-8")
+    assert blueprobe.main(["references", str(page), "--strict", "--format", "json"]) == 1
+    assert json.loads(capsys.readouterr().out)["counts"] == {"external_reference": 1, "resolved": 1}

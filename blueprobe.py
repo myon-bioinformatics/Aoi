@@ -2129,14 +2129,67 @@ _REFERENCE_INERT = frozenset(("template", "noscript", "iframe", "noembed", "nofr
                               "textarea", "title", "xmp", "plaintext"))
 _ASCII_ID_SPACE = re.compile(r"[ \t\r\n\f]")
 
+# Explicit local fragment IRIs, not a general CSS parser or URL fetcher.
+_SVG_HREF_TAGS = frozenset(("use", "textpath", "mpath", "lineargradient", "radialgradient",
+                            "pattern", "filter", "feimage", "image", "animate", "animatemotion",
+                            "animatetransform", "set"))
+_SVG_IRI_ATTRIBUTES = frozenset(("clip-path", "mask", "filter", "fill", "stroke",
+                                 "marker", "marker-start", "marker-mid", "marker-end", "cursor"))
+_SVG_URL_START = re.compile(r"url\(", re.IGNORECASE)
+_SVG_URL = re.compile(r"""url\([ \t\r\n\f]*(?:"([^"]*)"|'([^']*)'|([^'"() \t\r\n\f]*))[ \t\r\n\f]*\)""",
+                      re.IGNORECASE)
+_ASCII_SPACE = " \t\r\n\f"
+
+
+def _svg_reference(node, attr, raw, *, base_uncertain):
+    """Return (status, target) for an explicit SVG IRI, or None for unrelated values.
+
+    A None status means the decoded fragment can use the shared document ID index.
+    Do not guess CSS escapes, multiple URLs, fallback expressions or base resolution.
+    """
+    from urllib.parse import unquote
+
+    value = raw.strip(_ASCII_SPACE)
+    if attr in ("href", "xlink:href") and node.tag in _SVG_HREF_TAGS:
+        if attr == "xlink:href" and "href" in node.attributes:
+            return None  # SVG 2: href takes precedence, even if empty
+    elif attr in _SVG_IRI_ATTRIBUTES and _SVG_URL_START.search(value):
+        match = _SVG_URL.fullmatch(value)
+        if match is None:
+            return "unsupported_reference", raw
+        value = next(group for group in match.groups() if group is not None)
+    else:
+        return None
+
+    if not value or value == "#":
+        return "empty_reference", value
+    if "\\" in value or any(ord(ch) < 32 for ch in value):
+        return "unsupported_reference", raw
+    if not value.startswith("#"):
+        return "external_reference", value
+    if base_uncertain:
+        return "unverified_base", value
+    fragment = value[1:]
+    if re.search(r"%(?![0-9a-fA-F]{2})", fragment):
+        return "invalid_reference", value
+    try:
+        ident = unquote(fragment, encoding="utf-8", errors="strict")
+    except UnicodeError:
+        return "invalid_reference", value
+    if not ident or _ASCII_ID_SPACE.search(ident):
+        return "invalid_reference", value
+    return None, ident
+
 
 def _references_observe(html: str, url: str | None = None, *, max_records: int = 5000) -> dict:
     """Observe explicit ID/IDREF attributes in the saved document's light-tree approximation.
 
     No network, JS evaluation, CSS matching or target-type/accessibility validation.
     IDs are case-sensitive and not Unicode-normalized. Inert/template descendants
-    are counted but not used to resolve document IDs. No fragment URL, shadow-root
-    or dynamic reference inference. Node indices are zero-based parsed DOM preorder.
+    are counted but not used to resolve document IDs. Selected SVG href and url()
+    attributes use the same index; external/unsupported IRIs and uncertain base
+    resolution remain unverified. No navigation fragment, shadow-root or dynamic
+    reference inference. Node indices are zero-based parsed DOM preorder.
     A complete report is complete only for this declared static observation scope.
     """
     if not isinstance(html, str) or len(html.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
@@ -2149,6 +2202,9 @@ def _references_observe(html: str, url: str | None = None, *, max_records: int =
     tree = HtmlTree(html)
     nodes = []
     excluded = set()
+    svg_nodes = set()
+    xml_base_nodes = set()
+    document_base = False
     ids: dict[str, tuple[int, str, int]] = {}
     counts: Counter = Counter()
     records: list[dict] = []
@@ -2164,6 +2220,17 @@ def _references_observe(html: str, url: str | None = None, *, max_records: int =
                         "attribute": attr, "target": target, "target_count": matches,
                         "target_node": target_node})
 
+    def resolve(index, node, attr, token, status=None):
+        nonlocal references_seen
+        references_seen += 1
+        if status is not None:
+            emit("reference", status, index, node.tag, attr, token)
+            return
+        first, _, count = ids.get(token, (None, "", 0))
+        status = "resolved" if count == 1 else "ambiguous" if count else "missing"
+        emit("reference", status, index, node.tag, attr, token, count,
+             first if count == 1 else None)
+
     for index, node in enumerate(_walk_elements(tree.root)):
         if node.parent in excluded:
             excluded.add(node)
@@ -2171,6 +2238,13 @@ def _references_observe(html: str, url: str | None = None, *, max_records: int =
             continue
         if node.tag in _REFERENCE_INERT:
             excluded.add(node)
+        # Only actual SVG subtrees, excluding HTML foreignObject descendants.
+        if node.tag == "svg" or (node.parent in svg_nodes and node.parent.tag != "foreignobject"):
+            svg_nodes.add(node)
+        if "xml:base" in node.attributes or node.parent in xml_base_nodes:
+            xml_base_nodes.add(node)
+        if node.tag == "base" and node not in svg_nodes and "href" in node.attributes:
+            document_base = True
         nodes.append((index, node))
         if "id" not in node.attributes:
             continue
@@ -2191,27 +2265,27 @@ def _references_observe(html: str, url: str | None = None, *, max_records: int =
             multi = attr in _REFERENCE_LIST_ARIA or node.tag in _REFERENCE_LIST_HTML.get(attr, ())
             aria_single = attr in _REFERENCE_SINGLE_ARIA
             html_single = node.tag in _REFERENCE_SINGLE_HTML.get(attr, ())
-            if not (multi or aria_single or html_single):
-                continue
             raw = value or ""
+            if not (multi or aria_single or html_single):
+                if node in svg_nodes:
+                    observed = _svg_reference(node, attr, raw,
+                                              base_uncertain=document_base or node in xml_base_nodes)
+                    if observed is not None:
+                        status, token = observed
+                        resolve(index, node, attr, token, status)
+                continue
             tokens = re.findall(r"[^ \t\r\n\f]+", raw) if multi or aria_single else [raw]
             if not tokens or not raw:
-                references_seen += 1
-                emit("reference", "empty_reference", index, node.tag, attr, raw)
+                resolve(index, node, attr, raw, "empty_reference")
                 continue
             if (aria_single and len(tokens) != 1) or (html_single and _ASCII_ID_SPACE.search(raw)):
-                references_seen += 1
-                emit("reference", "invalid_reference", index, node.tag, attr, raw)
+                resolve(index, node, attr, raw, "invalid_reference")
                 continue
             for token in tokens:
-                references_seen += 1
-                first, _, count = ids.get(token, (None, "", 0))
-                status = "resolved" if count == 1 else "ambiguous" if count else "missing"
-                emit("reference", status, index, node.tag, attr, token, count,
-                     first if count == 1 else None)
+                resolve(index, node, attr, token)
 
     return {"schema": "blueprobe-dom-references/1", "url": url,
-            "scope": "static-light-tree-idrefs", "source_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
+            "scope": "static-light-tree-idrefs-svg-fragments", "source_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
             "status": "truncated" if omitted else "observed" if records else "empty",
             "complete": omitted == 0, "omitted_records": omitted, "skipped_descendants": skipped,
             "id_declarations": valid_ids, "distinct_ids": len(ids), "references": references_seen,
@@ -2226,7 +2300,7 @@ def _references_observe_capture(capture: dict, **kwargs) -> dict:
 
 def _references_main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="blueprobe.py references", description="Observe explicit saved DOM ID references offline")
-    ap.add_argument("path", type=Path, help="HTML or btk-browser-dom/1 / html-snapshot/1 JSON")
+    ap.add_argument("path", type=Path, help="HTML/SVG or btk-browser-dom/1 / html-snapshot/1 JSON")
     ap.add_argument("--format", choices=("text", "json"), default="text")
     ap.add_argument("--max-records", type=int, default=5000)
     ap.add_argument("--strict", action="store_true", help="Require nonempty, complete and resolved static ID references with no ID anomalies")

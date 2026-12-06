@@ -80,6 +80,12 @@ class FormalOverlapPartitionTests(unittest.TestCase):
                                      [tuple(signature[index] for index in order)
                                       for signature in signatures])
 
+    def test_width_limit_rejects_before_loading_a_backend_or_input(self):
+        conditions = [{'col': 'flag', 'op': '==', 'value': True}] * (drawing.MAX_SETS + 1)
+        for backend in ('stdlib', 'native'):
+            with self.subTest(backend=backend), self.assertRaisesRegex(ValueError, '0 through 8'):
+                drawing.load_overlap(Path('unread.jsonl'), conditions, backend=backend)
+
 
 if __name__ == '__main__':
     unittest.main()

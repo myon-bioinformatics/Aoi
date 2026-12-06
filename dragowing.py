@@ -583,7 +583,7 @@ OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge,
 
 
 B_COND = {"col": "upper_half", "op": "==", "value": False}
-# 領域は 2^n 個。8 個で 256 領域（格子 16×16）が、図で読める上限。計算はもっと多くても動く。
+# 領域は 2^n 個。8 個で 256 領域（格子 16×16）。提供元の有限分割もこの範囲に制限する。
 MAX_SETS = 8
 
 
@@ -660,16 +660,22 @@ def finalize_conditions(user: list[dict] | None, items: list[dict], rows: list[d
     return chosen
 
 
-def _patterns(n_sets: int):
-    for bits in range(2**n_sets):
-        yield tuple(bool(bits & (1 << i)) for i in range(n_sets))
-
-
 def _overlap_region(pattern: tuple, labeled: list[dict], indexes: list[int]) -> dict:
     name = "外" if not any(pattern) else " ∧ ".join(
         labeled[i]["label"] if on else f"¬({labeled[i]['label']})" for i, on in enumerate(pattern)
     )
     return {"name": name, "bits": list(pattern), "count": len(indexes), "unit_index": indexes}
+
+
+def _overlap_regions(labeled: list[dict], bits: list[list[bool]], row_count: int) -> list[dict]:
+    """Attach drawing labels to the canonical finite row-index partition."""
+    from draglib import load_vendored
+    provider = load_vendored("dragowing_finite_partition", _distribution_source(
+        "vendor/pythdragoras/pythlib/finite_partition.py",
+        "draglib/_partition_backend/pythlib/finite_partition.py"))
+    signatures = (tuple(column[index] for column in bits) for index in range(row_count))
+    return [_overlap_region(pattern, labeled, indices) for pattern, indices in
+            provider.partition_signatures(signatures, width=len(labeled))]
 
 
 def _overlap_result(rows: list[dict], labeled: list[dict], bits: list[list[bool]], regions: list[dict]) -> dict:
@@ -704,7 +710,10 @@ def load_overlap(path: Path, conds: list[dict], *, backend: str = "stdlib") -> d
 
     backend="native" は α の draglib/overlap.py（numpy・polars と PythDRagoras の rule_search、dev グループ）に渡す。
     公開入口はこの関数のみ。native の実装は内部モジュールに置く。
+    領域分割は両経路とも同梱した PythDRagoras の有限分割（条件数 0〜8）を使う。
     """
+    if len(conds) > MAX_SETS:
+        raise ValueError(f"overlap supports 0 through {MAX_SETS} conditions")
     if backend == "native":
         from draglib.overlap import _load_native_overlap
         return _load_native_overlap(path, conds)
@@ -714,10 +723,7 @@ def load_overlap(path: Path, conds: list[dict], *, backend: str = "stdlib") -> d
     labeled = [{**cond, "label": label_of(cond)} for cond in conds]
     rows = read_rows(path)
     bits = condition_bits(rows, labeled)
-    regions = [
-        _overlap_region(pattern, labeled, [j for j in range(len(rows)) if all(bits[i][j] == on for i, on in enumerate(pattern))])
-        for pattern in _patterns(len(labeled))
-    ]
+    regions = _overlap_regions(labeled, bits, len(rows))
     return _overlap_result(rows, labeled, bits, regions)
 
 

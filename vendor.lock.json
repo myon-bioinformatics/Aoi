@@ -20,6 +20,15 @@
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     },
     {
+      "repository": "myon-bioinformatics/PythDRagoras",
+      "ref": "main",
+      "commit": "b539697a61639293e1dba2f5633139a4a1f41785",
+      "source": "LICENSE",
+      "destination": "vendor/pythdragoras/LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
       "repository": "myon-bioinformatics/cli_args",
       "ref": "main",
       "commit": "9f1c212dc96282f78bfe13336f9443398820aff4",
@@ -54,6 +63,15 @@
       "destination": "vendor/markdown/markdown.py",
       "blob_sha": "c0a182e6ac69d440c6b61d387efa2afe5d87a424",
       "sha256": "65015809d5d346fc153134176312c7052db1d4e41bb128d9f818a24edbd5ecc6"
+    },
+    {
+      "repository": "myon-bioinformatics/PythDRagoras",
+      "ref": "main",
+      "commit": "b539697a61639293e1dba2f5633139a4a1f41785",
+      "source": "pythlib/finite_partition.py",
+      "destination": "vendor/pythdragoras/pythlib/finite_partition.py",
+      "blob_sha": "540d845af8eeae66ab6c4fb5c0efaa5d6b6d9b5a",
+      "sha256": "cf8d377b35ca1873b157369d08f74ae954092014c6bfffb1a98f36d36d12507c"
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",

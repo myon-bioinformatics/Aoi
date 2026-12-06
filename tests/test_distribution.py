@@ -34,6 +34,8 @@ def test_built_distribution_outside_checkout(tmp_path):
         "vendor/markdown/markdown.py": "draglib/_markdown_backend/markdown.py",
         "vendor/cli_args/cli_args.py": "draglib/_cli_backend/cli_args.py",
         "vendor/cli_args/LICENSE": "draglib/_cli_backend/LICENSE",
+        "vendor/pythdragoras/pythlib/finite_partition.py": "draglib/_partition_backend/pythlib/finite_partition.py",
+        "vendor/pythdragoras/LICENSE": "draglib/_partition_backend/LICENSE",
     }
     required = ["dragowing.py", "draglib/__init__.py", "draglib/overlap.py"]
     for artifact, paths in (
@@ -51,7 +53,7 @@ def test_built_distribution_outside_checkout(tmp_path):
     target = tmp_path / "installed"
     run("uv", "pip", "install", "--python", sys.executable, "--target", target, "--no-deps", wheel)
     code = """
-import hashlib, json, sys
+import hashlib, json, sys, tempfile
 from pathlib import Path
 target = Path(sys.argv[1])
 sys.path.insert(0, str(target))
@@ -62,6 +64,13 @@ for module in (dw, overlap, dw.plotly_min(), dw._markdown_library()):
 svg = dw.figure_svg(dw.bar_figure(["A"], [2]))
 html = dw.render_md("# Distribution")
 assert b"<svg" in svg and "Distribution" in html
+with tempfile.TemporaryDirectory() as directory:
+    source = Path(directory) / "rows.jsonl"
+    source.write_text(json.dumps(dict(team="A", team_name="A", season=2000,
+                                    league="fixture", upper_half=False)) + "\\n")
+    overlap_result = dw.load_overlap(source, [])
+    assert overlap_result["regions"] == [dict(name="外", bits=[], count=1, unit_index=[0])]
+    assert Path(sys.modules["dragowing_finite_partition"].__file__).resolve().is_relative_to(target)
 print(json.dumps([hashlib.sha256(svg).hexdigest(), html], ensure_ascii=False))
 """
     actual = json.loads(run(sys.executable, "-I", "-S", "-c", code, target))

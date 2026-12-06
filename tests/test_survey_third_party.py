@@ -250,14 +250,7 @@ def test_pep701_fstring_quotes_parse_and_keep_import_counts(tmp_path):
     same_line = (
         "print(f\"（{', '.join(f'{r['team']}-{r['season']}' for r in big if r['upper_half'])}）\")\n"
     )
-    relaxed_nested = survey.relax_fstring_quotes(nested)
-    relaxed_line = survey.relax_fstring_quotes(same_line)
-    untouched = survey.relax_fstring_quotes("label = f\"{r['team']}\"\n")
-    assert relaxed_nested == "shown = f'''{row['team']}-{row['season']}'''\n"
-    assert "f'''{r['team']}-{r['season']}'''" in relaxed_line
-    assert "r['upper_half']" in relaxed_line
-    assert untouched == "label = f\"{r['team']}\"\n"
-    for source in (relaxed_nested, relaxed_line, untouched):
+    for source in (nested, same_line):
         survey.ast.parse(source)
 
     _write(tmp_path / "pyproject.toml", """
@@ -276,8 +269,10 @@ def test_pep701_fstring_quotes_parse_and_keep_import_counts(tmp_path):
     data = survey.survey_survey(tmp_path)
     assert data["unparsed"] == []
     assert data["packages"]["polars"]["attributes"] == {"col": 1}
-    tree = survey.parse_source(nested, "nested.py")
-    assert isinstance(tree, survey.ast.AST)
+    _write(tmp_path / "broken.py", "shown = f'{row['team']}' }\n")
+    invalid = survey.survey_survey(tmp_path)
+    assert invalid["unparsed"] == ["broken.py"]
+    assert invalid["packages"]["polars"]["attributes"] == {"col": 1}
 
 
 def test_committed_inventory_matches_the_tree():

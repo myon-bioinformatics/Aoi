@@ -46,12 +46,12 @@ jobs:
           persist-credentials: false
       - id: paths
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/classify-changes@main
-      - name: Check out reviewed gh_identity resolver
+      - name: Check out gh_identity resolver
         if: steps.paths.outputs.product_changed == 'true' || github.event_name == 'schedule'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/gh_identity
-          ref: bc31ba5598c5e7e3ad14be29d2f47bdbd5f72841
+          ref: main
           path: .test-deps/gh-identity
           sparse-checkout: gh_identity.py
           sparse-checkout-cone-mode: false
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/QueRyu
-          ref: 38109f1890a9c44d0510de0394f9a2a0488044aa
+          ref: main
           path: .test-deps/queryu
           persist-credentials: false
       - name: Verify dependency checkouts and canonical QueRyu source

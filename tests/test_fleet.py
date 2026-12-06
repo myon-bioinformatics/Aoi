@@ -22,7 +22,7 @@ ACCEPTED = {
     "vendor/cli_args.py",
     "vendor/fleet_check.py",
     "vendor/xprobe.py",
-}  # Locked destinations; xprobe is pinned to its canonical commit.
+}  # Locked destinations; own sources follow main.
 ACTION_PINS = {
     "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",
     "astral-sh/setup-uv": "36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
@@ -44,7 +44,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     assert (row["repository"], row["source"]) == (fleet.PARENT, "fleet_check.py")
     row = rows["vendor/xprobe.py"]
     assert (row["repository"], row["source"]) == ("myon-bioinformatics/xprobe", "xprobe.py")
-    assert row["ref"] == row["commit"]
+    assert row["ref"] == "main"  # 🔁 own sources follow main
 
 
 # ==== parent pins: local rollout contract; adopted vendor locks are deliberately independent
@@ -221,10 +221,10 @@ def test_ci_checkout_verification_preserves_raw_git_bytes(tmp_path, monkeypatch)
     assert len(seen) == 1
 
 
-def test_aoi_resolver_checkout_is_pinned_and_precedes_resolution():
+def test_aoi_resolver_checkout_follows_main_and_precedes_resolution():
     job = fleet.workflow_job(ROOT, "resolve-vendor")
     assert "repository: myon-bioinformatics/gh_identity" in job
-    assert "ref: bc31ba5598c5e7e3ad14be29d2f47bdbd5f72841" in job
+    assert "repository: myon-bioinformatics/gh_identity\n          ref: main" in job
     assert "GH_TOKEN: ${{ github.token }}" in job
-    assert job.index("Check out reviewed gh_identity resolver") < job.index("Resolve Aoi ref")
+    assert job.index("Check out gh_identity resolver") < job.index("Resolve Aoi ref")
     assert "resolve-aoi --gh-identity .test-deps/gh-identity/gh_identity.py" in job

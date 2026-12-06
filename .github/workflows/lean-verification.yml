@@ -5,14 +5,18 @@ on:
     paths:
       - "formal/**"
       - "pythlib/bitwise_surrogate.py"
+      - "pythlib/finite_partition.py"
       - "tests/test_formal_bridge.py"
+      - "tests/test_finite_partition.py"
       - ".github/workflows/lean-verification.yml"
   push:
     branches: [main]
     paths:
       - "formal/**"
       - "pythlib/bitwise_surrogate.py"
+      - "pythlib/finite_partition.py"
       - "tests/test_formal_bridge.py"
+      - "tests/test_finite_partition.py"
       - ".github/workflows/lean-verification.yml"
 
 permissions:
@@ -36,3 +40,11 @@ jobs:
         PythDRagoras.reported_implication_sound
         PythDRagoras.combined_rule_iff
         PythDRagoras.exclusive_sound
+  finite-partition:
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-lean-verify.yml@main
+    with:
+      project-directory: formal
+      proof: FinitePartition.lean
+      theorems: |
+        PythDRagoras.FinitePartition.region_contains_exact_signature
+        PythDRagoras.FinitePartition.every_row_once

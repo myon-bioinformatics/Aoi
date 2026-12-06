@@ -22,6 +22,8 @@
 
 The standalone stdlib `pythlib.conditions` module exposes `compare_condition(facts, {"col": "elapsed", "op": ">=", "value": 3600})`. It returns `True`, `False`, or `None` (missing/null observation), rejects invalid or incompatible data, and is checked against the six native comparisons in the existing Polars proposition adapter. Boolean and numeric values are not coerced. Logical formula evaluation and acquisition remain with their respective owners; no new runtime dependency.
 
+`pythlib.finite_partition.partition_signatures(signatures, width=...)` partitions supplied Boolean signatures into ordered row-index regions. It preserves repeated observations and empty regions, supports widths 0–8 without dependencies, and has an independent truth-table oracle plus a Lean membership/uniqueness model. See [finite partition verification](docs/formal-verification.md#finite-boolean-signature-partitions).
+
 | Challenges | Approach | Outcomes & value |
 |---|---|---|
 | Explanations are often ambiguous | 1. State propositions and draw diagrams | Understanding through figures and text |

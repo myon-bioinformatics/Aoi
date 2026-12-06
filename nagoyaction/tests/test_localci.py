@@ -1641,3 +1641,227 @@ def test_ci_absence_probe_checks_target_environment(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         main(["assert-unimportable", "--python", str(tmp_path / "missing-python"),
               "--module", module])
+
+
+# ═══ 🧷 uses の書き方（nagoyaction uses、旧 親 check_action_uses.py）══════════════════════════════════════
+
+USES_SHA = "5fda3b95a4ea91299a34e894583c3862153e4b97"
+USES_OTHER = "1c37ad07a6a961277cf70c0d37d6f313000f5884"
+
+
+def _uses_write(root: Path, text: str) -> None:
+    path = root / ".github" / "workflows" / "ci.yml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_uses_tag_refs_are_rejected_for_all_actions(tmp_path):
+    _uses_write(
+        tmp_path,
+        "\n".join(
+            [
+                "jobs:",
+                "  a:",
+                "    steps:",
+                f"      - uses: actions/checkout@{USES_SHA}",
+                "      - uses: actions/setup-python@v7",
+                "      - uses: astral-sh/setup-uv@v10.3.0",
+                "      - uses: actions/upload-artifact@v7.0.2",
+                "      - uses: actions/checkout@v7 # movable",
+                "",
+            ]
+        ),
+    )
+    found = na.uses_problems(tmp_path)
+    assert len(found) == 5
+    assert all("action は 40 桁 SHA と # vX.Y.Z" in item for item in found)
+
+
+def test_parent_style_refs_pass(tmp_path):
+    _uses_write(
+        tmp_path,
+        "\n".join(
+            [
+                "jobs:",
+                "  call:",
+                "    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@"
+                + USES_SHA
+                + " # actionlint v1.7.12",
+                "  local:",
+                "    steps:",
+                f"      - uses: actions/checkout@{USES_OTHER} # v7.0.1",
+                f"      - uses: actions/cache/restore@{USES_SHA} # v6.1.0",
+                f"      - uses: actions/setup-python@{USES_SHA} # v7.0.0",
+                f"      - uses: astral-sh/setup-uv@{USES_OTHER} # v10.3.0",
+                "      - uses: ./.github/actions/local",
+                "      - uses: docker://alpine:3",
+                "  follow:",
+                "    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main",
+                "  own:",
+                "    steps:",
+                "      - uses: myon-bioinformatics/some-action@main",
+                "      - uses: myon-bioinformatics/myon-bioinformatics/.github/actions/classify-changes@main",
+                "",
+            ]
+        ),
+    )
+    assert na.uses_problems(tmp_path) == []
+
+
+def test_only_own_repositories_may_follow_main(tmp_path):
+    # 🔁 @main is for the owner's own repositories; everyone else stays pinned
+    _uses_write(tmp_path, "steps:\n  - uses: actions/checkout@main\n  - uses: myon-bioinformatics/x@dev\n")
+    found = na.uses_problems(tmp_path)
+    assert len(found) == 2 and all("40 桁 SHA" in item for item in found)
+
+
+def test_hash_mismatch_warns_on_pull_request_and_fails_when_strict(tmp_path, capsys):
+    _uses_write(tmp_path, f"steps:\n  - uses: actions/setup-python@{USES_SHA} # v7.0.0\n")
+
+    def resolve(repository, tag):
+        assert repository == "actions/setup-python"
+        assert tag == "v7.0.0"
+        return USES_OTHER
+
+    assert na.uses_hash_problems(tmp_path, resolve=resolve)[0].endswith(f"commit {USES_OTHER} と違う")
+    assert na.uses("--root", str(tmp_path), "--check-hashes", "--warn", resolve=resolve) == 0
+    assert "::warning::" in capsys.readouterr().err
+    assert na.uses("--root", str(tmp_path), "--check-hashes", resolve=resolve) == 1
+
+
+def test_matching_release_hash_passes(tmp_path, capsys):
+    _uses_write(
+        tmp_path,
+        "\n".join(
+            [
+                f"      - uses: actions/setup-python@{USES_SHA} # v7.0.0",
+                f"      - uses: actions/setup-python@{USES_SHA} # v7.0.0",
+                f"      - uses: astral-sh/setup-uv@{USES_OTHER} # v10.3.0",
+                "",
+            ]
+        ),
+    )
+    calls = []
+
+    def resolve(repository, tag):
+        calls.append((repository, tag))
+        return {"actions/setup-python": USES_SHA, "astral-sh/setup-uv": USES_OTHER}[repository]
+
+    assert na.uses("--root", str(tmp_path), "--check-hashes", resolve=resolve) == 0
+    assert calls == [
+        ("actions/setup-python", "v7.0.0"),
+        ("astral-sh/setup-uv", "v10.3.0"),
+    ]
+    assert "action uses ok" in capsys.readouterr().out
+
+
+def test_api_failure_exits_two_even_when_warn(tmp_path, capsys):
+    _uses_write(tmp_path, f"steps:\n  - uses: actions/setup-python@{USES_SHA} # v7.0.0\n")
+
+    def resolve(repository, tag):
+        raise na.UsesHashError("GitHub API HTTP 403 for tags")
+
+    assert na.uses("--root", str(tmp_path), "--check-hashes", resolve=resolve) == 2
+    assert na.uses("--root", str(tmp_path), "--check-hashes", "--warn", resolve=resolve) == 2
+    err = capsys.readouterr().err
+    assert "::error::" in err
+    assert err.count("::error::") == 2
+
+
+def test_short_sha_is_rejected(tmp_path):
+    _uses_write(tmp_path, f"steps:\n  - uses: actions/checkout@{USES_SHA[:7]} # v7.0.1\n")
+    found = na.uses_problems(tmp_path)
+    assert len(found) == 1
+    assert "40 桁 SHA" in found[0]
+
+
+def test_third_party_tag_is_rejected(tmp_path):
+    _uses_write(tmp_path, "steps:\n  - uses: anthropics/claude-code-action@v1\n")
+    assert len(na.uses_problems(tmp_path)) == 1
+
+
+def test_third_party_sha_needs_version_comment(tmp_path):
+    _uses_write(tmp_path, f"steps:\n  - uses: example/action@{USES_SHA}\n")
+    assert len(na.uses_problems(tmp_path)) == 1
+
+
+@pytest.mark.parametrize("key", ["uses", "'uses'", '"uses"', "uses "])
+def test_quoted_block_keys_cannot_hide_tag_refs(tmp_path, key):
+    _uses_write(tmp_path, f"steps:\n  - {key}: actions/checkout@v7\n")
+    assert len(na.uses_problems(tmp_path)) == 1
+    _uses_write(tmp_path, f"steps:\n  - {key}: actions/checkout@{USES_SHA} # v7.0.1\n")
+    assert na.uses_problems(tmp_path) == []
+
+
+@pytest.mark.parametrize("key", ["uses", "'uses'", '"uses"'])
+def test_flow_mapping_is_explicitly_rejected(tmp_path, key):
+    _uses_write(tmp_path, f"steps:\n  - {{{key}: actions/checkout@v7}}\n")
+    found = na.uses_problems(tmp_path)
+    assert len(found) == 1 and "flow mapping" in found[0]
+    assert na.uses("--root", str(tmp_path)) == 1
+
+
+@pytest.mark.parametrize("value", ["", ">-", "|"])
+def test_empty_or_multiline_uses_is_not_silently_approved(tmp_path, value):
+    _uses_write(tmp_path, f"steps:\n  - uses: {value}\n      actions/checkout@v7\n")
+    assert len(na.uses_problems(tmp_path)) == 1
+
+
+def test_run_block_scalar_text_is_not_an_action(tmp_path):
+    _uses_write(tmp_path, "steps:\n  - run: |\n      echo '{uses: example/action@v1}'\n"
+                    "      uses: example/documentation@v1\n"
+                    "  - uses: actions/checkout@v7\n")
+    found = na.uses_problems(tmp_path)
+    assert len(found) == 1 and "checkout@v7" in found[0]
+
+
+@pytest.mark.parametrize("header", ["name: |", "name: >-", "run: |"])
+def test_sequence_scalar_does_not_hide_sibling_uses(tmp_path, header):
+    _uses_write(tmp_path, f"steps:\n  - {header}\n      example\n"
+                    "    uses: actions/checkout@v7\n")
+    found = na.uses_problems(tmp_path)
+    assert len(found) == 1 and "checkout@v7" in found[0]
+
+
+@pytest.mark.parametrize("text", [
+    '  - name: "example {uses: example/action@v1}"\n',
+    "  - name: 'example {uses: example/action@v1}'\n",
+    "  - name: example {uses: example/action@v1}\n",
+    "  - name: example # {uses: example/action@v1}\n",
+    '  - {name: "example {uses: example/action@v1}", run: echo ok}\n',
+    "  - {name: example, run: echo ok} # {uses: example/action@v1}\n",
+])
+def test_flow_looking_scalar_or_comment_is_not_an_action(tmp_path, text):
+    _uses_write(tmp_path, "steps:\n" + text)
+    assert na.uses_problems(tmp_path) == []
+
+
+def test_subactions_resolve_one_repository_tag(tmp_path):
+    _uses_write(tmp_path, f"steps:\n  - uses: actions/cache/restore@{USES_SHA} # v6.1.0\n"
+                    f"  - uses: actions/cache/save@{USES_SHA} # v6.1.0\n")
+    calls = []
+    def resolve(repository, tag):
+        calls.append((repository, tag))
+        return USES_SHA
+    assert na.uses_hash_problems(tmp_path, resolve=resolve) == []
+    assert calls == [("actions/cache", "v6.1.0")]
+
+
+def test_uses_nested_checks_subtree_children(tmp_path):
+    child = tmp_path / "child" / ".github" / "workflows"
+    child.mkdir(parents=True)
+    (child / "ci.yml").write_text("steps:\n  - uses: actions/checkout@v7\n", encoding="utf-8")
+    assert na.uses_problems(tmp_path) == []
+    found = na.uses_problems(tmp_path, nested=True)
+    assert len(found) == 1 and found[0].startswith("child/.github/workflows/ci.yml:2:")
+    assert na.uses("--root", str(tmp_path), "--nested") == 1
+
+
+def test_uses_tag_resolution_goes_through_gh_identity(monkeypatch):
+    calls = []
+    fake = type("G", (), {"Error": RuntimeError, "tag_commit": staticmethod(lambda repo, tag, timeout: calls.append((repo, tag)) or "a" * 40)})
+    monkeypatch.setattr(na, "_link_provider", lambda name: fake if name == "gh_identity" else None)
+    assert na._uses_tag_commit("actions/cache", "v6.1.0") == "a" * 40 and calls == [("actions/cache", "v6.1.0")]
+    monkeypatch.setattr(na, "_link_provider", lambda name: None)
+    with pytest.raises(na.UsesHashError):
+        na._uses_tag_commit("actions/cache", "v6.1.0")

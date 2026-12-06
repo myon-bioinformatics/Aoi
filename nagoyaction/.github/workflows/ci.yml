@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/xprobe
-          ref: 8ce48e0bc651fa0e877150f061ed6f05e1264f3a
+          ref: main
           path: .test-deps/xprobe
           persist-credentials: false
           sparse-checkout: |
@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 38d622f905dff2489e38c976fa5cb809b47c5d0b
+          ref: main
           path: .test-deps/onto
           persist-credentials: false
           sparse-checkout: /ontolib/typed_graph.py
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/PythDRagoras
-          ref: 97ecc8fed11dd89bdd64e2073c6aae93509b4010
+          ref: main
           path: .test-deps/pyth
           persist-credentials: false
           sparse-checkout: /pythlib/conditions.py
@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/SakAnalytics
-          ref: 750f9f5cfa3fcc357b1f1cf5b169aaf6010b1f05
+          ref: main
           path: .test-deps/saka
           persist-credentials: false
           sparse-checkout: /sakanalytics.py
@@ -78,7 +78,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: 2627fa105f381fe67750a8dc22e841928c3c29fd
+          ref: main
           path: .test-deps/dra
           persist-credentials: false
           sparse-checkout: /dragowing.py
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: 146d04d86066740ce62e507d5edfb082ee382249
+          ref: main
           path: .test-deps/talk
           persist-credentials: false
           sparse-checkout: |

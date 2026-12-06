@@ -3677,6 +3677,212 @@ def ghi_execution_main(argv=None):
     return 0
 
 # ====================================================================================================
+# 🧷 uses: の書き方（旧 親 scripts/check_action_uses.py・Aoi scripts/repo_checks.py action_uses）
+#
+#   nagoyaction uses [--root DIR] [--nested] [--check-hashes] [--warn]
+#
+# - 外部の action（actions/*、astral-sh/setup-uv、サードパーティを含むすべて）は 40 桁 commit SHA と行末の `# vX.Y.Z`。
+# - 同じリポジトリの action / reusable workflow は ./、docker:// はそのまま。
+# - 親 myon-bioinformatics/myon-bioinformatics の reusable workflow は .github/workflows/*.yml@40桁SHA か @main。
+# - 🔁 自作の myon-bioinformatics/* は @main で最新を追ってよい（2026-11-28）。
+# - --check-hashes: コメントのタグが指す commit（gh_identity.tag_commit）と SHA が一致するか。--warn は不一致を警告にする。
+#   タグを解決できないときは --warn でも終了 2。
+# 標準ライブラリの行走査で、uses は block mapping（キーの単純な引用を含む）に限る。flow mapping は拒否、
+# run 等の block scalar の中身は action として扱わない。対象は .github/workflows/*.yml|yaml と templates/*.workflow.yml、
+# --nested のときは一段下（subtree の子）の同じ場所も見る。
+# ====================================================================================================
+
+_UP_HEX40 = re.compile(r"^[0-9a-fA-F]{40}$")
+_UP_PATCH = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+$")
+_UP_KEY = r"(?:uses|'uses'|\"uses\")"
+_UP_LINE = re.compile(r"^[ \t]*(?:-[ \t]*)?" + _UP_KEY + r"[ \t]*:[ \t]*(?P<value>.*?)\s*$")
+_UP_FLOW = re.compile(r"[,{][ \t]*" + _UP_KEY + r"[ \t]*:")
+_UP_BLOCK_SCALAR = re.compile(r":[ \t]*[>|][0-9+-]*[ \t]*(?:#.*)?$")
+_UP_UNSUPPORTED_FLOW = "<unsupported flow mapping uses>"
+_UP_PARENT = "myon-bioinformatics/myon-bioinformatics/"
+
+
+class UsesHashError(RuntimeError):
+    """コメントのタグを commit に解決できなかった。"""
+
+
+def _uses_split(value: str) -> tuple[str, str]:
+    text = value.strip()
+    if text[:1] in {"'", '"'}:
+        end = text.find(text[0], 1)
+        if end == -1:
+            return text, ""
+        raw, rest = text[1:end].strip(), text[end + 1:].strip()
+        return (raw, rest[1:].strip()) if rest.startswith("#") else (raw, "")
+    if " #" in text:
+        raw, comment = text.split(" #", 1)
+        return raw.strip(), comment.strip()
+    return text, ""
+
+
+def _uses_has_flow(line: str) -> bool:
+    """Find flow-mapping uses keys, ignoring quoted scalar contents and YAML comments."""
+    start = line.lstrip().removeprefix("-").lstrip()
+    if not start.startswith(("{", "[")):
+        _, separator, value = start.partition(":")
+        if not separator or not value.lstrip().startswith(("{", "[")):
+            return False
+    masked, index = [], 0
+    while index < len(line):
+        char = line[index]
+        if char == "#" and (index == 0 or line[index - 1].isspace()):
+            break
+        if char not in {"'", '"'}:
+            masked.append(char)
+            index += 1
+            continue
+        begin = index
+        index += 1
+        while index < len(line):
+            if char == '"' and line[index] == "\\":
+                index += 2
+                continue
+            if line[index] == char:
+                if char == "'" and line[index:index + 2] == "''":
+                    index += 2
+                    continue
+                index += 1
+                break
+            index += 1
+        quoted = line[begin:index]
+        is_key = quoted in {"'uses'", '"uses"'} and line[index:].lstrip().startswith(":")
+        masked.append(quoted if is_key else " " * len(quoted))
+    return _UP_FLOW.search("".join(masked)) is not None
+
+
+def uses_files(root: Path, *, nested: bool = False) -> list[Path]:
+    """📂 検査する workflow と子に配るテンプレート。nested は一段下の子（subtree）も含める。"""
+    bases = [root] + (sorted(p for p in root.iterdir() if p.is_dir() and (p / ".github" / "workflows").is_dir()) if nested else [])
+    paths: list[Path] = []
+    for base in bases:
+        workflows = base / ".github" / "workflows"
+        paths += sorted(workflows.glob("*.yml")) + sorted(workflows.glob("*.yaml")) + sorted((base / "templates").glob("*.workflow.yml"))
+    return paths
+
+
+def uses_lines(root: Path, *, nested: bool = False):
+    """(path, lineno, raw, comment) for every block-mapping uses; flow mappings yield a sentinel raw."""
+    for path in uses_files(root, nested=nested):
+        scalar_indent = None
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            indent = len(line) - len(line.lstrip())
+            if scalar_indent is not None:
+                if not line.strip() or indent > scalar_indent:
+                    continue
+                scalar_indent = None
+            if line.lstrip().startswith("#"):
+                continue
+            if _UP_BLOCK_SCALAR.search(line) and _UP_LINE.match(line) is None:
+                # Sibling keys of a sequence item align with the key after '- ', not with the dash.
+                scalar_indent = re.match(r"^[ \t]*(?:-[ \t]+)?", line).end()
+                continue
+            if _uses_has_flow(line):
+                yield path, lineno, _UP_UNSUPPORTED_FLOW, ""
+                continue
+            match = _UP_LINE.match(line)
+            if match is not None:
+                yield (path, lineno, *_uses_split(match.group("value")))
+
+
+def _uses_needs_sha(action: str) -> bool:
+    return not action.startswith(("./", "docker://", _UP_PARENT))
+
+
+def uses_style_problem(raw: str, comment: str) -> str | None:
+    """One uses value against the pin policy; None when it conforms."""
+    if raw == _UP_UNSUPPORTED_FLOW:
+        return "uses の flow mapping は未対応。block mapping で記述してください"
+    if raw.startswith(("./", "docker://")):
+        return None
+    if "@" not in raw:
+        return "ref が無い"
+    action, rev = raw.rsplit("@", 1)
+    following = rev == "main" and action.startswith("myon-bioinformatics/")
+    if action.startswith(_UP_PARENT):
+        entry = action[len(_UP_PARENT):]
+        if following and re.fullmatch(r"\.github/actions/[A-Za-z0-9_-]+", entry):
+            return None
+        if entry.startswith(".github/workflows/") and entry.endswith((".yml", ".yaml")) and (_UP_HEX40.fullmatch(rev) or following):
+            return None
+        return "親の reusable workflow は .github/workflows/*.yml@40桁SHA か @main"
+    if following or not _uses_needs_sha(action):
+        return None
+    if not _UP_HEX40.fullmatch(rev) or not _UP_PATCH.fullmatch(comment):
+        return "action は 40 桁 SHA と # vX.Y.Z"
+    return None
+
+
+def uses_problems(root: Path, *, nested: bool = False) -> list[str]:
+    """🧷 `path:line: problem (raw)` for every uses that breaks the pin policy."""
+    return [f"{path.relative_to(root).as_posix()}:{lineno}: {problem} ({raw})"
+            for path, lineno, raw, comment in uses_lines(root, nested=nested)
+            if (problem := uses_style_problem(raw, comment))]
+
+
+def _uses_tag_commit(repository: str, tag: str) -> str:
+    ghi = _link_provider("gh_identity")
+    if ghi is None:
+        raise UsesHashError("canonical gh_identity.py is not present")
+    try:
+        return ghi.tag_commit(repository, tag, timeout=60)
+    except (ghi.Error, ValueError) as exc:
+        raise UsesHashError(f"{repository}@{tag}: {getattr(exc, 'code', exc)}") from exc
+
+
+def uses_hash_problems(root: Path, *, nested: bool = False, resolve=_uses_tag_commit) -> list[str]:
+    """🔐 SHA pins whose `# vX.Y.Z` tag names another commit (sub-actions share their repository's tag)."""
+    found: list[str] = []
+    resolved: dict[tuple[str, str], str] = {}
+    for path, lineno, raw, comment in uses_lines(root, nested=nested):
+        if "@" not in raw:
+            continue
+        action, rev = raw.rsplit("@", 1)
+        if not _uses_needs_sha(action) or not _UP_HEX40.fullmatch(rev) or not _UP_PATCH.fullmatch(comment):
+            continue
+        key = ("/".join(action.split("/")[:2]), comment)
+        if key not in resolved:
+            resolved[key] = resolve(*key).lower()
+        if resolved[key] != rev.lower():
+            found.append(f"{path.relative_to(root).as_posix()}:{lineno}: {action}@{rev} は {comment} の commit {resolved[key]} と違う")
+    return found
+
+
+def uses(*argv: str, resolve=_uses_tag_commit) -> int:
+    """🧷 Pin-policy check of `uses:`. Same as `nagoyaction uses ...`: uses("--root", ".", "--check-hashes")."""
+    parser = argparse.ArgumentParser(prog="nagoyaction uses", description="🧷 uses: を 40 桁 SHA と # vX.Y.Z（自作は @main）の方針と照合する")
+    parser.add_argument("--root", type=Path, default=Path.cwd(), help="📁 検査するリポジトリ（既定: 今いるディレクトリ）")
+    parser.add_argument("--nested", action="store_true", help="🪆 一段下の子（subtree）の workflow も見る")
+    parser.add_argument("--check-hashes", action="store_true", help="🔐 SHA がコメントのタグの commit と一致するか照合する")
+    parser.add_argument("--warn", action="store_true", help="⚠️ 不一致を警告にして終了 0（タグを解決できないときは 2）")
+    args = parser.parse_args(list(argv))
+    root = args.root.resolve()
+    found = uses_problems(root, nested=args.nested)
+    error = None
+    if args.check_hashes:
+        try:
+            found += uses_hash_problems(root, nested=args.nested, resolve=resolve)
+        except UsesHashError as exc:
+            error = exc
+    for item in found:
+        print(f"::warning::{item}" if args.warn else item, file=sys.stderr)
+    if error is not None:
+        print(f"::error::{error}", file=sys.stderr)
+        return 2
+    if not found:
+        print("✅ action uses ok")
+        return 0
+    if args.warn:
+        print("⚠️ action uses の不一致は警告", file=sys.stderr)
+        return 0
+    return 1
+
+
+# ====================================================================================================
 # 🧭 入口（サブコマンドを各節の *_main に渡す）
 # ====================================================================================================
 
@@ -4044,7 +4250,7 @@ def relocation_main(argv=None):
     return 0 if report["status"] == "pass" else 1
 
 
-DELEGATES = {"actionlint": actionlint, "hub": hub, "linkcheck": lambda *argv: _linkcheck_main(list(argv)),
+DELEGATES = {"actionlint": actionlint, "uses": uses, "hub": hub, "linkcheck": lambda *argv: _linkcheck_main(list(argv)),
              "localci": lambda *argv: localci_main(list(argv), prog="nagoyaction localci"),
              "publication-gate": lambda *argv: publication_gate_main(list(argv)),
              "ghi-execution": lambda *argv: ghi_execution_main(list(argv)),
@@ -4052,6 +4258,7 @@ DELEGATES = {"actionlint": actionlint, "hub": hub, "linkcheck": lambda *argv: _l
 DELEGATES_HELP = {
     "relocation": "Check a declared Python entry after relocation or deletion (explicit xprobe and cli_args sources)",
     "actionlint": "🔍 actionlint と uses: のピン検査（--strict / --all で localci run 全体）",
+    "uses": "🧷 uses: の書き方（40 桁 SHA と # vX.Y.Z、自作は @main）と --check-hashes でタグの commit 照合",
     "hub": "🏠 ローカル GitHub（Gitea / Forgejo）の操作（例: hub status / hub dial mirror）",
     "linkcheck": "🔗 Markdown のリンク・画像の参照先を確かめる（このファイルの中。--remote / --external / --json）",
     "localci": "🧪 ワークフローとテストを手元で検査する（lint / run / resolve。CI の resolve・local-ci ジョブも使う）",

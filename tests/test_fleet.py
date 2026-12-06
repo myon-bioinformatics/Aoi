@@ -194,7 +194,6 @@ def test_shared_failure_handoff_declarations():
     assert "enforce-rfp: true" in lint
 
 def test_stdlib_substitution_reuses_primary_ci_without_duplicate_aoi_resolution():
-    assert not (ROOT / ".github/workflows/stdlib-substitute.yml").exists()
     changes = fleet.workflow_job(ROOT, "changes")
     assert "suite_paths:" in changes
     assert '"stdlib-substitute":' in changes

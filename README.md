@@ -436,7 +436,7 @@ Documentation:
 
 ### BlueProbe
 
-![BlueProbe](docs/images/blueprobe.webp)
+![BlueProbe](blueprobe/docs/images/blueprobe.webp)
 
 *イメージ図（構想を共有するための図。実際のデータ・HTML構造ではない）*
 

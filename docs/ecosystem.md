@@ -82,9 +82,9 @@ The ecosystem preserves these distinctions.
 
 # BlueProbe
 
-![BlueProbe concept: Source, Observe, Discover, Preserve, Report, Evidence; unknown structures remain visible](images/blueprobe.webp)
+![BlueProbe concept: Source, Observe, Discover, Preserve, Report, Evidence; unknown structures remain visible](../blueprobe/docs/images/blueprobe.webp)
 
-*構想図。図中の試合データと HTML は説明用であり、実際の観測結果ではありません。[画像を開く](images/blueprobe.webp)。*
+*構想図。図中の試合データと HTML は説明用であり、実際の観測結果ではありません。[画像を開く](../blueprobe/docs/images/blueprobe.webp)。*
 
 ## Purpose
 

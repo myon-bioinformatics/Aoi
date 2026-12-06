@@ -851,23 +851,23 @@
       "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1548,
+      "attribute_uses": 1558,
       "attributes": {
         "ExitCode.OK": 7,
         "ExitCode.TESTS_FAILED": 4,
         "Module": 1,
         "StashKey": 2,
         "UsageError": 13,
-        "approx": 422,
+        "approx": 428,
         "fail": 46,
         "fixture": 57,
         "hookimpl": 3,
         "importorskip": 12,
-        "mark.parametrize": 347,
+        "mark.parametrize": 349,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 605,
+        "raises": 607,
         "skip": 12,
         "warns": 3,
         "xfail": 1
@@ -890,7 +890,7 @@
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 82,
+          "attribute_uses": 83,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -899,7 +899,7 @@
             "fixture": 4,
             "hookimpl": 1,
             "importorskip": 6,
-            "mark.parametrize": 33,
+            "mark.parametrize": 34,
             "mark.usefixtures": 2,
             "raises": 28,
             "skip": 1
@@ -974,16 +974,16 @@
           "import_sites": 11
         },
         "sakanalytics": {
-          "attribute_uses": 456,
+          "attribute_uses": 465,
           "attributes": {
             "UsageError": 2,
-            "approx": 252,
+            "approx": 258,
             "fixture": 7,
             "importorskip": 2,
-            "mark.parametrize": 73,
+            "mark.parametrize": 74,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 115,
+            "raises": 117,
             "skip": 1,
             "warns": 1
           },
@@ -1168,7 +1168,7 @@
       "attributes": {
         "fixture": 1,
         "importorskip": 1,
-        "mark.parametrize": 7,
+        "mark.parametrize": 8,
         "raises": 7
       },
       "dynamic_lines": [],
@@ -3044,8 +3044,9 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 7,
-        "raises": 7
+        "approx": 6,
+        "mark.parametrize": 8,
+        "raises": 9
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_sakanalytics.py",

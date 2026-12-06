@@ -177,10 +177,12 @@ def declared_dependencies(root: Path) -> dict[str, list[dict]]:
     return found
 
 
-def _tag_parents(tree: ast.AST) -> None:
+def _walk_with_parents(tree: ast.AST):
+    """Yield breadth-first nodes while tagging parents for later resolution."""
     for node in ast.walk(tree):
         for child in ast.iter_child_nodes(node):
             child._parent = node  # type: ignore[attr-defined]
+        yield node
 
 
 def _attr_chain(node: ast.AST) -> list[str] | None:
@@ -203,7 +205,7 @@ def _import_inventory(tree: ast.AST) -> tuple[dict[str, tuple[str, str]], dict[s
     names: dict[str, tuple[str, str]] = {}
     tops: Counter = Counter()
     dynamic: dict[str, list[int]] = defaultdict(list)
-    for node in ast.walk(tree):
+    for node in _walk_with_parents(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 top = alias.name.split(".", 1)[0]
@@ -292,7 +294,6 @@ def survey_survey(root: Path = ROOT, *, matches=(), excludes=()) -> dict:
         except SyntaxError:
             unparsed.append(rel)
             continue
-        _tag_parents(tree)
         modules, names, imports, dynamic = _import_inventory(tree)
         uses = survey__uses(tree, modules, names)
         for line in dynamic.pop("*", []):
@@ -1296,7 +1297,7 @@ def trace_third_party_survey() -> dict:
             continue
         rel = str(path.relative_to(ROOT))
         aliases = {}
-        for node in ast.walk(tree):
+        for node in _walk_with_parents(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     top = alias.name.split(".", 1)[0]
@@ -1317,8 +1318,6 @@ def trace_third_party_survey() -> dict:
                 if isinstance(func.value, ast.Name) and func.value.id == "importlib" and func.attr == "import_module":
                     if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
                         dynamic.append(f"{rel}:{node.lineno} import_module({node.args[0].value!r})")
-        _tag_parents(tree)
-
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in aliases:
                 origin = aliases[node.func.id]
@@ -1482,7 +1481,8 @@ CANNOT
 
 def _parse(path: Path) -> ast.Module:
     tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
-    _tag_parents(tree)
+    for _ in _walk_with_parents(tree):
+        pass
     return tree
 
 

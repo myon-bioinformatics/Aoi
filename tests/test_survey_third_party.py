@@ -114,6 +114,10 @@ def test_import_inventory_static_and_dynamic_in_one_walk(monkeypatch):
         "__import__('last')\n"
         "__import__('numpy.random')\n"
         "__import__(unknown)\n"
+        "la.solve(a, b)\n"
+        "decompose(a)\n"
+        "late.Client.send\n"
+        "import httpx as late\n"
     )
     walk = survey.ast.walk
     calls = []
@@ -126,12 +130,18 @@ def test_import_inventory_static_and_dynamic_in_one_walk(monkeypatch):
     modules, names, counts, dynamic = survey._import_inventory(tree)
     assert calls == [tree]
     assert modules == {"la": ("numpy", "linalg"), "numpy": ("numpy", ""),
-                       "pl": ("polars", "")}
+                       "pl": ("polars", ""), "late": ("httpx", "")}
     assert names == {"decompose": ("numpy", "linalg.svd"),
                      "norm": ("numpy", "linalg.norm")}
-    assert counts == {"numpy": 4, "polars": 1}
+    assert counts == {"numpy": 4, "polars": 1, "httpx": 1}
     assert dynamic == {"numpy": [7, 17], "polars": [8], "*": [9, 10, 18],
                        "last": [16], "nested": [15]}
+    assert tree.body[-2].value.value._parent is tree.body[-2].value
+    assert survey.survey__uses(tree, modules, names) == {
+        "numpy": {"linalg.solve": 1, "linalg.svd": 1},
+        "httpx": {"Client.send": 1},
+    }
+    assert calls == [tree, tree]
 
 
 def test_third_party_trace_counts_outermost_chains(tmp_path, monkeypatch):
@@ -150,8 +160,17 @@ def test_third_party_trace_counts_outermost_chains(tmp_path, monkeypatch):
         return discover(root, skip)
 
     monkeypatch.setattr(survey, "survey_files", counted)
+    walks = []
+    walk = survey.ast.walk
+
+    def counted_walk(tree):
+        walks.append(tree)
+        return walk(tree)
+
+    monkeypatch.setattr(survey.ast, "walk", counted_walk)
     found = survey.trace_third_party_survey()
     assert calls == [(tmp_path, survey.TRACE_THIRD_PARTY_SKIP)]
+    assert len(walks) == 2 and walks[0] is walks[1]
     assert found["attrs"] == {"httpx": {"Client.send": 1}, "selectolax": {"call P()": 1}}
     assert set(found["imports"]) == {"httpx", "selectolax"}
 

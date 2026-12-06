@@ -21,7 +21,7 @@ from scripts import research_inputs as saved
 from scripts.research_inputs import validate_member_path, validated_zip
 
 
-# ==== inputs（旧 test_research_inputs.py）
+# ==== inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -252,7 +252,7 @@ _PACK = (Path(__file__).resolve().parents[1] / 'research' / 'staple-price-survey
 EvidenceTests = runpy.run_path(str(_PACK / 'test_subscription_engel_shares.py'))['EvidenceTests']
 
 
-# ==== saved（旧 test_c001_saved_inputs.py）
+# ==== saved
 
 class SavedInputTests(unittest.TestCase):
     def test_saved_inputs_replay_without_network(self):

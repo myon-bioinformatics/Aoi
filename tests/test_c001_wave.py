@@ -1,4 +1,4 @@
-"""c001 探索の wave_* の検査（旧 5 本をまとめた。節の頭に旧ファイルの名前を書いた）。
+"""c001 探索の wave_* の検査。
 """
 
 import importlib.util
@@ -16,8 +16,8 @@ import pytest  # noqa: E402
 from sakalib import team_season as sa  # noqa: E402
 
 
-# ==== trial（旧 test_c001_wave_eps_trial.py）
-# cycles/c001-chunichi/exploratory/wave_eps.py の trial（旧 wave_eps_trial.py）の確認。減衰 0 を ε に差し替える変換が、元の当てはめと整合するか。
+# ==== trial
+# cycles/c001-chunichi/exploratory/wave_eps.py の trialの確認。減衰 0 を ε に差し替える変換が、元の当てはめと整合するか。
 #
 # 合成の線（SYNTHETIC）を使う。実データではなく、変換の性質（ε = 0 で元と同一、ε → 0 で連続、落ち着く位置が 1/ε に比例）を確かめるだけで、結論には使わない。
 
@@ -91,8 +91,8 @@ def test_gate_refuses_a_new_season_that_already_has_committed_rows_or_has_no_uni
     assert g["pass"] is False and g["new_seasons_without_units"] == [2027]
 
 
-# ==== sensitivity（旧 test_c001_wave_eps_sensitivity.py）
-# cycles/c001-chunichi/exploratory/wave_eps.py の sensitivity（旧 wave_eps_sensitivity.py）の確認。
+# ==== sensitivity
+# cycles/c001-chunichi/exploratory/wave_eps.py の sensitivityの確認。
 #
 # 合成の試合（SYNTHETIC: 2 球団のリーグで、g が前半に負け続け後半に勝ち続ける線）を使う。実データではなく、読みの計算（境界の数え方、
 # ε を振ったときの動き、線を動かしたときの入れ替わり、関門）が約束どおりに動くかを確かめるだけで、結論には使わない。
@@ -279,8 +279,8 @@ def test_cli_still_stops_when_the_named_new_season_has_committed_rows_or_the_sea
     assert sens.sensitivity_cli(_argv(tmp_path, committed) + ["--new-seasons", "2027"]) == 2
 
 
-# ==== settle（旧 test_c001_wave_eps_settle_coefficients.py）
-# cycles/c001-chunichi/exploratory/wave_eps.py の settle_coefficients（旧 wave_eps_settle_coefficients.py）の確認。
+# ==== settle
+# cycles/c001-chunichi/exploratory/wave_eps.py の settle_coefficientsの確認。
 #
 # SYNTHETIC: 落ち着く位置が（係数 / ε）に小さな定数を足した形になるように作った行（実データではない）で、
 # ε = a × 10^-n の書き方、「係数 × 10^n」の係数が ε を替えても動かないこと（a を替えれば 1/a 倍になること）、
@@ -565,7 +565,7 @@ def test_cli_builds_both_texts_before_writing_either_output(tmp_path, monkeypatc
     assert [p.read_text(encoding="utf-8") for p in outputs] == ["unchanged\n", "unchanged\n"]
 
 
-# ==== tie_noise（旧 test_c001_wave_tie_noise.py）
+# ==== tie_noise
 # cycles/c001-chunichi/exploratory/wave_tie_noise.py の確認。
 #
 # 合成の線と合成の試合（SYNTHETIC: 2 球団のリーグ）を使う。実データではなく、float64 の再実装が今の wave_fit と一致すること、longdouble で選ぶ版が
@@ -908,7 +908,7 @@ def test_the_readme_numbers_are_the_json_numbers():
     assert "2018-l、2024-h" in md and "`wave_rmse` 1 単位（2018-l）" in md
 
 
-# ==== flat（旧 test_c001_wave_flat_by_python.py）
+# ==== flat
 # 一定の線に当てはめる式が Python のバージョンで変わるかの確認（cycles/c001-chunichi/exploratory/wave_eps.py flat）。
 
 

@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/xprobe
-          ref: 8ce48e0bc651fa0e877150f061ed6f05e1264f3a
+          ref: 8ce48e0bc651fa0e877150f061ed6f05e1264f3a  # 📌 import-audit provider asserted in scripts/ci_checks.py
           path: .test-deps/xprobe-import-audit
           sparse-checkout: xprobe.py
           sparse-checkout-cone-mode: false
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/NagoyAction
-          ref: 8f69dbcda08aeeac0a889d024389818f369168c8
+          ref: 8f69dbcda08aeeac0a889d024389818f369168c8  # 📌 loader-evidence coordinator asserted in scripts/ci_checks.py
           path: .test-deps/nagoyaction-evidence-audit
           sparse-checkout: nagoyaction.py
           sparse-checkout-cone-mode: false
@@ -74,7 +74,7 @@ jobs:
         if: matrix.python == '3.15'
         with:
           repository: myon-bioinformatics/Aoi
-          ref: 7169b6241af38f5994077ff415ddea4fd093257b
+          ref: 7169b6241af38f5994077ff415ddea4fd093257b  # 📌 historical import baseline
           path: .test-deps/aoi-import-baseline
           sparse-checkout: |
             /aoi.py
@@ -93,7 +93,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Aoi
-          ref: 2065eb221d39b9abf6f87eb49dc05ddc9458e82f
+          ref: 2065eb221d39b9abf6f87eb49dc05ddc9458e82f  # 📌 historical loader baseline
           path: .test-deps/aoi-loader-baseline
           sparse-checkout: |
             /aoi.py

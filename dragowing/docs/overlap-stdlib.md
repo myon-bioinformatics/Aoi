@@ -2,6 +2,8 @@
 
 `dragowing.load_overlap(path, conds)` defaults to the standard-library backend. The explicit `backend="native"` selects NumPy, Polars, and PythDRagoras's `rule_search`. The CLI uses the same dispatch (`--overlap-backend native`). Unknown backends are rejected; unsupported input is never silently sent back to native.
 
+Both backends partition their Boolean signatures through the exact vendored PythDRagoras `finite_partition.py`. The low-level API accepts 0–8 conditions; larger widths are rejected before either backend or input file is opened. The figure contract remains 2–8 conditions. Native/stdlib condition evaluation remains unchanged. Region enumeration includes empty regions and preserves source-row indices and their order. The repository and installed wheel include the dependency-free provider and its license.
+
 ```python
 from pathlib import Path
 from dragowing import default_conditions, load_overlap, read_jsonl

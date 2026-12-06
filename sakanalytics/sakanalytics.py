@@ -12,7 +12,7 @@
   observed_density       非負件数を観測量で割る（1を超える密度、未観測とゼロの区別）
   ⚖️ compare / boundary  2 組の比較と、境界の判定（CLI）
   📈 scale               非負の列を対数または線形に換算（log_scale / linear_scale / adjust_narrow / round_score）
-  Signal processing now lives in SciSeqInfSuites (seqlib.signal).
+  Signal processing now lives in SciSeqInfSuites (ssislib.signal).
 
   python sakanalytics.py describe 1 2 3
   python sakanalytics.py compare --before 1 2 --after 2 3

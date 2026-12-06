@@ -735,7 +735,6 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     assert "python nagoyaction.py localci resolve --github-output" in resolve
     assert "sha: ${{ steps.resolve.outputs.sha }}" in resolve
     assert "AOI_REPOSITORY_ID" not in resolve
-    assert "AOI_REPOSITORY_ID" in _workflow_job(text, "vendor-aoi")
     polars = _workflow_job(text, "polars-min")
     assert "scripts/ci_checks.py check-aoi-checkout --aoi .test-deps/aoi --expected-sha" in polars
     assert "needs.resolve-vendor.outputs.sha" in polars
@@ -763,7 +762,7 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     assert "timeout-minutes: 40" in text
     assert "--self-tests" not in text
     assert "--pytest tests/test_localci.py" not in text
-    pinned = "".join(_workflow_job(text, name) for name in ("resolve-vendor", "vendor-aoi", "test", "polars-min", "local-ci"))
+    pinned = "".join(_workflow_job(text, name) for name in ("resolve-vendor", "test", "polars-min", "local-ci"))
     uses = na.parse_uses(text)
     assert uses
     for item in uses:
@@ -1331,7 +1330,7 @@ def test_localci_profile_does_not_become_repository_default():
     assert project["project"]["scripts"] == {"nagoyaction": "nagoyaction:main"}
     workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     helper = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
-    for job in ("resolve-vendor", "vendor-aoi", "test", "polars-min"):
+    for job in ("resolve-vendor", "test", "polars-min"):
         assert "tools/localci-env" not in _workflow_job(workflow, job)
     local_job = _workflow_job(workflow, "local-ci")
     assert "scripts/ci_checks.py verify-localci-budgets" in local_job

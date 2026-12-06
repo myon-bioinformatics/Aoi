@@ -86,7 +86,7 @@ def verify_backend():
 
     module = suggest.np
     source = Path(module.__file__).resolve()
-    expected = (ROOT / "queryu/vendor/aoi/shrink/numpy_min.py").resolve()
+    expected = (ROOT / "queryu/vendor/numpy_min.py").resolve()
     if (source != expected or module.BACKEND != "lapack"
             or module._lapack._name != os.environ["NUMPY_MIN_LAPACK"]
             or module._blas._name != os.environ["NUMPY_MIN_BLAS"]):
@@ -237,15 +237,12 @@ def follow_main_after():
 
     report = Path(os.environ["RUNNER_TEMP"]) / "follow-main-before.json"
     promote_reviewed_holdout_transition(ROOT, json.loads(report.read_text(encoding="utf-8")))
-    checked([sys.executable, "-S", "scripts/repo_checks.py", "shared_tools_lock", "--refresh-vendored"])
     checked([sys.executable, "-S", "scripts/stdlib_min.py", "survey", "--json", "docs/evidence/third-party-survey.json"])
 
 
 def follow_main_check():
     temp = Path(os.environ["RUNNER_TEMP"])
     checked([sys.executable, "-S", "scripts/sync_child_heads.py", "--verify", str(temp / "follow-main-before.json")])
-    for command in ("shared_tools_lock", "shared_tool_consumers"):
-        checked([sys.executable, "-S", "scripts/repo_checks.py", command])
     return subprocess.run(
         ["uv", "run", "--locked", "python", "-m", "pytest", "-c", "pyproject.toml", "-q",
          "--deselect", "tests/test_child_registry.py::test_mutations_all_killed",

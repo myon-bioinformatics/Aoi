@@ -1,6 +1,6 @@
 """Aoi の fetch_module 試験。ファイル名は test_fetch_module.py にしない。
 
-Ironmate から移したときの写し（旧 test_shared_fetch_module_extended.py）は、ここの検査と変数の名前しか違わなかった
+Ironmate から移したときの写しは、ここの検査と変数の名前しか違わなかった
 ので消した。違いは test_only_https の確かめ（エラーの文に https が入ること）だけで、それはここに入れた。
 
 DRAgoWing の subtree が同じ basename を持ち、pytest の既定の import mode は衝突で収集を止める。

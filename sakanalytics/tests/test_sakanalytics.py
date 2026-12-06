@@ -90,7 +90,7 @@ def test_observed_proportion_rejects_invalid_counts(counts):
         ep.observed_proportion(*counts)
 
 
-# ==== epsilon（旧 test_epsilon.py）
+# ==== epsilon
 
 @pytest.mark.parametrize("bad", [0, 0.0, -1e-9, float("nan"), float("inf"), True, False, "1e-6", [1e-6]])
 def test_eps_must_be_none_or_a_positive_finite_number(bad):
@@ -148,7 +148,7 @@ def test_the_lifted_value_is_strictly_inside_and_moves_with_eps():
         assert hit and 0 < v < 1 and math.isclose(v, eps)
 
 
-# ==== standalone（旧 test_standalone_examples.py と test_standalone_boundary.py の StandaloneBoundaryTest）
+# ==== standalone
 
 class StandaloneExamples(unittest.TestCase):
     def setUp(self):
@@ -251,7 +251,7 @@ class StandaloneExamples(unittest.TestCase):
         self.assertIn("nonnegative", bad.stderr)
 
 
-# ==== uv tool（旧 test_standalone_boundary.py の SharedUvToolBuildTest。PythDRagoras #54 に倣い、ルートの pyproject がそのまま uv tool）
+# ==== uv tool
 
 class SharedUvToolBuildTest(unittest.TestCase):
     def test_the_generic_file_is_the_uv_tool(self):

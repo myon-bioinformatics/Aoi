@@ -178,8 +178,6 @@ on:
       - 'Shared tool lock'
       - 'stdlib_min experiments'
     types: [completed]
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review]
 permissions:
   contents: read
   checks: read
@@ -192,8 +190,7 @@ concurrency:
 jobs:
   label:
     if: >-
-      (github.event_name == 'pull_request_target' ||
-       github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       (github.event_name != 'workflow_run' ||
        contains(fromJSON('["failure","timed_out","action_required","startup_failure"]'), github.event.workflow_run.conclusion))
     runs-on: ubuntu-latest

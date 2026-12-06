@@ -103,7 +103,7 @@ sakanalytics 0.5 --lo 0 --hi 1
 sakanalytics 0 --lo 0 --eps -1  # invalid epsilon: exit 2
 ```
 
-PCM WAV, FFT/STFT, filters and silence detection moved to [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/main/seqlib/signal.py). Use its canonical `python -S -m seqlib.signal` CLI. No legacy alias is provided.
+PCM WAV, FFT/STFT, filters and silence detection moved to [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/main/ssislib/signal.py). Use its canonical `python -S -m ssislib.signal` CLI. No legacy alias is provided.
 
 The rest of the repository needs Python 3.12+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). 📦 There are no runtime dependencies: `sakanalytics.py` is standard library only. 🧮 polars is in the `dev` group, for the internal analyses in `sakalib/`. ortools is optional; exact solving (`sakalib/season_exact.py`) runs only when `npb/season-requirements.txt` is installed.
 
@@ -420,7 +420,7 @@ python sakanalytics.py scale --linear --factor 0.97 3 4
 
 `uv tool install .`（または `uv tool install git+https://github.com/myon-bioinformatics/SakAnalytics.git`）で登録すると、`sakanalytics --help` から同じ機能を利用できます。Python 3.12 以降で動き、実行時に外部ライブラリは不要です。
 
-PCM WAV・FFT・フィルタ・無音検出は [SciSeqInfSuites の seqlib.signal](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/main/seqlib/signal.py) に移管しました。旧コマンドは残しません。
+PCM WAV・FFT・フィルタ・無音検出は [SciSeqInfSuites の ssislib.signal](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/main/ssislib/signal.py) に移管しました。旧コマンドは残しません。
 
 ### カンマ区切りとCSVの入力
 

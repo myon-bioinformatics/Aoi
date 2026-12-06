@@ -85,3 +85,64 @@ python -S ../myon-bioinformatics/lean_verify.py \
 マスクでの共通割当が存在しても、実際の列値からその割当を作れるとは限りません。
 従来どおり `overlap` の witness と実測行の存在を区別し、形式検証の成功から
 実データでの支持・因果関係・未知の入力への精度を結論しません。
+
+## Finite Boolean-signature partitions
+
+`pythlib.finite_partition.partition_signatures(signatures, width=...)` owns
+the finite partition previously computed in DRAgoWing's overlap renderer.
+The input is an iterable of Boolean signatures. The output is a list of
+`(pattern, row_indices)` pairs; each pattern is a tuple and each index list
+follows input order. Equal signatures remain separate observations.
+
+```python
+from pythlib.finite_partition import partition_signatures
+
+partition_signatures([(True, False), (False, True), (True, False)], width=2)
+# [((False, False), []), ((True, False), [0, 2]),
+#  ((False, True), [1]), ((True, True), [])]
+```
+
+The first Boolean is the least significant bit, preserving DRAgoWing's
+existing region order. Width must be an exact integer from 0 through 8,
+the existing overlap display bound; the complete result has at most 256
+regions. Empty inputs still return all empty regions. With width zero,
+all empty signatures belong to the sole `()` region. Integer 0/1, nulls,
+wrong-length signatures and invalid widths are rejected without coercion.
+Outer and inner iterators are consumed once. The implementation buckets
+rows in one pass and then enumerates patterns; no measured speedup is claimed.
+
+`formal/FinitePartition.lean` transfers the existing DRAgoWing model from
+[`3319699235dc526d4aba072208e6c3a4bf9899b0`](https://github.com/myon-bioinformatics/DRAgoWing/blob/3319699235dc526d4aba072208e6c3a4bf9899b0/formal/OverlapPartition.lean)
+to namespace `PythDRagoras.FinitePartition`:
+
+| Audited theorem | Guarantee |
+| --- | --- |
+| `region_contains_exact_signature` | Region membership is exactly equality with its Boolean signature code. |
+| `every_row_once` | Every original index occurs exactly once across all regions. |
+
+The model uses arbitrary finite row/condition counts. Python deliberately
+supports the bounded widths above. `tests/test_finite_partition.py` supplies
+all Cartesian truth vectors for every supported width, repeats and reorders
+them, checks independent expected index lists, and covers dependent conditions,
+empty regions, column permutations, iterators and malformed inputs. A frequency
+table requires every original row index once; a total-count check alone could
+hide a duplicated index and a missing one.
+
+```sh
+python -S -m unittest discover -s tests -p test_finite_partition.py -v
+python -S ../myon-bioinformatics/lean_verify.py \
+  --cwd formal --required --json-output build/finite-partition-verification.json \
+  --theorem PythDRagoras.FinitePartition.region_contains_exact_signature \
+  --theorem PythDRagoras.FinitePartition.every_row_once \
+  FinitePartition.lean
+```
+
+The existing Lean workflow audits this model beside `RuleSoundness.lean`;
+normal execution remains standard-library-only. Connecting the mathematical
+signature codes to Python's Boolean tuples and bucket algorithm remains a
+tested assumption, not a formal verification of all Python executions.
+PythDRagoras owns the generic partition and theorem. DRAgoWing retains
+record/schema adapters, condition backend semantics, region labels, rendering
+and its independent consumer connection tests. Partitioning supplied truth
+values makes no scientific or statistical judgment, and adds no SakAnalytics
+data-analysis dependency.

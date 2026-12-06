@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 
-# ==== streak（旧 test_c001_streak_unknown.py）
+# ==== streak
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPLORATORY = ROOT / "cycles" / "c001-chunichi" / "exploratory"
@@ -316,7 +316,7 @@ def test_forms_are_shown_in_the_fixed_order_even_after_the_json_sorts_its_keys()
     assert su.forms_in_order(forms) == ["original", "contrapositive", "converse", "inverse", "held_out"]
 
 
-# ==== prelock（旧 test_c001_streak_unknown_prelock.py）
+# ==== prelock
 # cycles/c001-chunichi/exploratory/streak_unknown_results の事前宣言の固定を確かめる。
 
 

@@ -3,10 +3,10 @@
     python -S scripts/research_inputs.py <処理> [その処理の引数]
 
 処理:
-  saved_inputs  c001 の保存した年次の入力と、2026年の合計の作り直し（旧 check_c001_saved_inputs.py）
-  season_2026   保存した 2026年の公式戦の観測の突き合わせ。--check なら書かずに比べる（旧 reconcile_season_2026.py）
-  provenance    回収した証跡を、変えられない git の履歴と照合する（旧 audit_recovery_provenance.py）
-  food_share    食費の割合のスナップショットの検査（旧 check_food_share_data.py）
+  saved_inputs  c001 の保存した年次の入力と、2026年の合計の作り直し
+  season_2026   保存した 2026年の公式戦の観測の突き合わせ。--check なら書かずに比べる
+  provenance    回収した証跡を、変えられない git の履歴と照合する
+  food_share    食費の割合のスナップショットの検査
 部品: 回収した入力の ZIP の中身の検査（validate_member_path・validated_zip。旧 recovered_zip.py）。
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 
-# ==== season_2026（旧 reconcile_season_2026.py）
+# ==== season_2026
 
 SEASON_2026_DOC = """Offline reconciliation of the preserved 2026 regular-season observations.
 
@@ -182,7 +182,7 @@ def season_2026(argv=None):
     season_2026_main(argv)
 
 
-# ==== saved_inputs（旧 check_c001_saved_inputs.py）
+# ==== saved_inputs
 
 def verify_payload(path, expected):
     payload = path.read_bytes()
@@ -233,7 +233,7 @@ def saved_inputs(argv=None):
     saved_inputs_main(args.output, args.summary)
 
 
-# ==== provenance（旧 audit_recovery_provenance.py）
+# ==== provenance
 
 HOLDOUT_REF = '50f508d44b1d13ce820dcdd3d5bd9ab837503512'
 EXPERIMENT_REF = 'bcad62202dd25f7e34e6d12b77ab0c8a4044b6c1'  # 🔁 re-recorded 2026-12-02 with SakAnalytics main's sources (myon approved)
@@ -360,7 +360,7 @@ def provenance(argv=None):
     print(json.dumps(audit(), sort_keys=True))
 
 
-# ==== food_share（旧 check_food_share_data.py）
+# ==== food_share
 
 BASE = Path(__file__).resolve().parents[1] / 'research/staple-price-survey'
 
@@ -452,7 +452,7 @@ def food_share(argv=None):
     print('Food-share classification, preservation, gzip and coverage: OK')
 
 
-# ==== recovered_zip（旧 recovered_zip.py）
+# ==== recovered_zip
 
 _DEVICES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {
     prefix + digit for prefix in ("COM", "LPT") for digit in "123456789¹²³"

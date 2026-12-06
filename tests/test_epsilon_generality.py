@@ -1,4 +1,4 @@
-"""research/epsilon-generality の検査（旧 9 本をまとめた。節の頭に旧ファイルの名前を書いた）。
+"""research/epsilon-generality の検査。
 """
 
 import csv
@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 
-# ==== base（旧 test_epsilon_generality.py）
+# ==== base
 # research/epsilon-generality/eps_generality.py の確認。
 #
 # SYNTHETIC: 小さな合成の入力（実データではない）で、窓の作り方・正規化・基準の判定（境界の値ちょうどを含む）・
@@ -510,8 +510,8 @@ def test_compute_counts_five_field_identities_not_reporting_groups(tmp_path, mon
             assert sorted(series)[window["si"]] == window["key"]
 
 
-# ==== ladder（旧 test_epsilon_generality_ladder.py）
-# research/epsilon-generality/eps_posthoc.py（旧 posthoc_eps_ladder.py）の確認。
+# ==== ladder
+# research/epsilon-generality/eps_posthoc.pyの確認。
 #
 # SYNTHETIC: 組み立てた行で、基準を超えた単位・ε の波が消えた単位の数え方、動いた単位の書き出し、梯子が定義域（0 < ε ≤ 1/100）に収まること、
 # 小さな合成の入力での書き出し（同じ入力なら同じバイト）を確かめる。結論には使わない。
@@ -615,7 +615,7 @@ def test_ladder_readme_points_to_the_script():
     assert "eps_posthoc.py eps_ladder" in text and "tests/test_epsilon_generality.py" in text
 
 
-# ==== physical（旧 test_epsilon_generality_physical.py）
+# ==== physical
 # research/epsilon-generality/ の物理量の回（eps_generality.py の --profile、fetch_physical.py）の確認。
 #
 # SYNTHETIC: 小さな合成の入力（実データではない）で、日次の刻み・プロファイル・値の単位の報告・変換・固定したハッシュの確認・
@@ -1178,8 +1178,8 @@ def test_readme_physical_section_states_the_pinned_inputs_the_scales_and_the_pro
     assert physical_gen.CRIT["c1_eps3"] == 0.98 and physical_gen.MIN_UNITS == 20                               # 第 1 回と同じ値のまま
 
 
-# ==== posthoc（旧 test_epsilon_generality_posthoc.py）
-# research/epsilon-generality/eps_posthoc.py（旧 posthoc_boundary_forms.py）の確認。
+# ==== posthoc
+# research/epsilon-generality/eps_posthoc.pyの確認。
 #
 # SYNTHETIC: 小さな合成の入力で、周期が変わった単位の数え方・単式の誤差の2乗和・除いたときの係数のずれ・書き出しを確かめる。
 # 野球の周期の数だけ、リポジトリに保存済みの行（wave_eps_rows_1e-06.jsonl）と照らす。結論には使わない。
@@ -1406,7 +1406,7 @@ def test_render_without_changes_says_none_in_both_sections(tmp_path):
     assert posthoc_ph.boundary_forms_render(res).count("なし。") == 2
 
 
-# ==== random（旧 test_epsilon_generality_random.py）
+# ==== random
 # research/epsilon-generality/eps_generality.py の「乱数の ε と倍率」の確認。
 #
 # SYNTHETIC: 合成の入力で、乱数の選び方（A×10^-N の形・範囲・種で決まること）、基準値のつなぎ方、乱数の ε を足したときの判定と書き出しを確かめる。
@@ -1749,8 +1749,8 @@ def test_readme_states_the_random_ranges_and_the_threshold_rule():
     assert (random_gen.A_MIN, random_gen.A_MAX, random_gen.N_MIN, random_gen.N_CAP, random_gen.E_CAP, random_gen.EPS_LIMIT, random_gen.P_STOP) == (100, 999, 3, 307, 150, 1e-2, 1 / 6)
 
 
-# ==== range（旧 test_epsilon_generality_range.py）
-# research/epsilon-generality/eps_posthoc.py（旧 eps_range_profile.py）の確認。
+# ==== range
+# research/epsilon-generality/eps_posthoc.pyの確認。
 #
 # SYNTHETIC: 組み立てた行で、収まった単位・消えた単位・始まりで落ち着く単位の数え方、足し合わせ、すべてが収まる最大の ε、乱数の選び方の重み、
 # 小さな合成の入力での書き出し（同じ入力なら同じバイト）を確かめる。結論には使わない。
@@ -2057,7 +2057,7 @@ def test_main_refuses_a_bad_range_before_doing_anything(tmp_path, flags):
     assert e.value.code == 2 and not (tmp_path / "x").exists()
 
 
-# ==== region（旧 test_epsilon_generality_region.py）
+# ==== region
 # eps_generality.py の範囲指定（--eps-range / --scale-range MODE LO HI）の確認。
 #
 # SYNTHETIC: 範囲に入る (A, 指数) の組、選ばれる確率、選んだ値、書き出し、README の説明を確かめる。結論には使わない。
@@ -2345,7 +2345,7 @@ def test_fourth_round_results_record_the_registered_values_and_range_and_match_t
     assert f"| {mode} | 主食価格 |" in text and "全基準を満たした回はないので、「矛盾する材料はなかった」とは書きません" in text
 
 
-# ==== scaleband（旧 test_epsilon_generality_scaleband.py）
+# ==== scaleband
 # research/epsilon-generality/README.md の「倍率を帯から選ぶ確認（第 5 回）」の事前登録の確認。
 #
 # SYNTHETIC: 登録した倍率が種と規則から出ること、予想に書いた数が事後の格子の JSON と合うこと、実行の書式が README と同じであること、
@@ -2522,8 +2522,8 @@ def test_the_only_criterion_not_met_is_the_known_hand_set_epsilon_c2_in_the_stap
     assert "主食価格の 12 か月の窓の C2（決め打ちの ε=1e-3、第 1 回から同じ）の 1 件だけ" in md
 
 
-# ==== window（旧 test_epsilon_generality_window_crossing.py）
-# research/epsilon-generality/eps_posthoc.py の window_crossing（旧 posthoc_window_crossing.py）の確認。
+# ==== window
+# research/epsilon-generality/eps_posthoc.py の window_crossingの確認。
 #
 # SYNTHETIC: 組み立てた関数・小さな合成の系列で、二分・60 点の並び・許容の差し替えと戻し・窓の取り出し・誤差の2乗和・書き出しが
 # 約束どおりに動くことを確かめる。実データの結果（予想に当たったか）はここでは確かめない（結論には使わない）。

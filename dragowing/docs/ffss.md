@@ -38,7 +38,6 @@ F08 の色は `zmax=3` で飽和するが、`z` の値は切り捨てない。se
 ## 検証の実行条件
 
 ```bash
-python scripts/check_vendor_lock.py
 AOI_ROOT=/path/to/Aoi FFSS_ROOT=/path/to/FFSS python -m pytest -q tests/test_ffss.py tests/test_dragowing.py
 ```
 

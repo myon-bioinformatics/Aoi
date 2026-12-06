@@ -1,7 +1,9 @@
 import Std
 
 /-!
-The finite row-index partition constructed by `dragowing.load_overlap`.
+The finite row-index partition used by `pythlib.finite_partition`.
+Migrated from DRAgoWing at 3319699235dc526d4aba072208e6c3a4bf9899b0.
+The mathematical model characterizes membership; it does not execute Python.
 
 Each row has one Boolean signature, represented by its code below `2^sets`.
 Every code is enumerated, and each region filters the original row indices.
@@ -9,7 +11,7 @@ Indices distinguish repeated rows and repeated display labels. Condition
 evaluation, Python's bit-code conversion, and Plotly rendering are not proved.
 -/
 
-namespace DRAgoWing
+namespace PythDRagoras.FinitePartition
 
 variable {rows sets : Nat}
 
@@ -55,4 +57,4 @@ theorem every_row_once (signature : Fin rows → Signature sets) (row : Fin rows
   rw [partition, partition_count]
   exact (List.nodup_finRange (2 ^ sets)).count_of_mem (List.mem_finRange (signature row))
 
-end DRAgoWing
+end PythDRagoras.FinitePartition

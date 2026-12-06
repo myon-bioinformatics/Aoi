@@ -77,9 +77,9 @@ class ReportContract(unittest.TestCase):
                 evidence.write_transport_inputs(report, Path(folder) / "invalid")
             self.assertFalse((Path(folder) / "invalid").exists())
 
-    def test_existing_workflow_invokes_the_pinned_public_session_cli(self):
+    def test_existing_workflow_invokes_the_public_session_cli(self):
         workflow = (ROOT / ".github/workflows/id-transfer-evaluation.yml").read_text(encoding="utf-8")
-        self.assertIn("ref: 47feb1e0279a7eb759d74badc8be85559d01b19d", workflow)
+        self.assertIn("repository: myon-bioinformatics/TalkCompress\n          ref: main", workflow)
         # The provider's existing sparse relocation regression uses this exact set.
         checkout = workflow.split("repository: myon-bioinformatics/TalkCompress", 1)[1]
         sparse = checkout.split("sparse-checkout: |", 1)[1].split("sparse-checkout-cone-mode:", 1)[0]

@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ascii_artist
-          ref: dbb0e9e64986e9ca673292c8f3dec7b8db1a7d8b
+          ref: main
           path: .test-deps/ascii_artist
           persist-credentials: false
       # Regression tests/JUnit remain in the existing Python test workflow.

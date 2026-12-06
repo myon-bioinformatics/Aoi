@@ -1,4 +1,4 @@
-"""復元した入力と入口の検査（旧 5 本をまとめた。節の頭に旧ファイルの名前を書いた）。
+"""復元した入力と入口の検査。
 
 標準ライブラリだけで走らせる検査（python -S -m unittest）は test_research_inputs.py に置き、こちらは pytest で走らせる。
 """
@@ -25,7 +25,7 @@ from scripts import research_inputs as season
 from scripts.research_inputs import relocations, validate_member_path, validated_zip, verify_source
 
 
-# ==== zip（旧 test_recovered_zip.py）
+# ==== zip
 # Malformed archives stay in memory; validation never extracts their members.
 
 
@@ -247,7 +247,7 @@ def test_helper_imports_without_site_packages():
     assert result.returncode == 0, result.stderr
 
 
-# ==== provenance（旧 test_recovery_provenance.py）
+# ==== provenance
 # A self-consistent hash rewrite must still fail against independent history.
 
 
@@ -298,7 +298,7 @@ def test_provenance_relocation_checks_bytes_at_new_path(tmp_path):
         relocations(tmp_path, record, {'source.py'})
 
 
-# ==== entrypoints（旧 test_recovery_entrypoints.py）
+# ==== entrypoints
 # Recovered entry points must work without pytest's injected import paths.
 
 
@@ -354,7 +354,7 @@ assert overlap._dragowing is dragowing
     assert result.returncode == 0, result.stderr
 
 
-# ==== season（旧 test_season_2026.py）
+# ==== season
 # Offline completeness/provenance checks; not an independent live NPB replay.
 
 
@@ -451,7 +451,7 @@ def test_reconciliation_rejects_incomplete_or_conflicting_inputs(mutation):
         season.reconcile(original, updates, annual)
 
 
-# ==== bundle（旧 test_research_input_bundle.py）
+# ==== bundle
 # Real c001 bundle contracts: no acquisition, publication, or live activation.
 
 

@@ -134,7 +134,6 @@ python aoi.py nagoyaction run    cycles/c001-chunichi/pipeline.toml --dry-run  #
 | [`pkgmin/`](pkgmin/LIMITS.md) | Historical empty used-surface experiment (dedicated static survey retired); remaining dynamic comparison and enrolled stand-ins |
 | [`distributions/`](distributions/) | Small stdlib cores for the reusable min APIs, copied as files (no bundling); see [docs/distributions.md](docs/distributions.md) |
 | [`vendor/`](vendor/), [`vendor.lock.json`](vendor.lock.json) | Pinned single-file copies from other repositories, verified by hash. `vendor/py_launch.cjs` is the canonical copy of the parent repository's Node launcher (Node >= 26), and `vendor/uv_tool_build.py` the parent's single-file stdlib → uv tool builder; Aoi's children vendor both from Aoi |
-| [`shared-tools.lock.json`](shared-tools.lock.json) | Stdlib-shrink tools, `vendor/py_launch.cjs` and `vendor/uv_tool_build.py` that Aoi distributes to its subtree children, verified by hash (no child takes `uv_tool_build.py` any more: each child's root `pyproject.toml` is its uv tool) |
 | [`docs/`](docs/) | Philosophy, principles, method and specifications |
 | [`tests/`](tests/) | Repository-level tests (each subproject keeps its own `tests/`) |
 | [`child-heads.json`](child-heads.json) | Registered child repositories (ID and subtree prefix; the synced commit is derived from the child's history); see [docs/child-repositories.md](docs/child-repositories.md) |
@@ -193,7 +192,6 @@ Lean runs in a separate CI lane; ordinary execution and tests do not require it.
 uv run --locked pytest -q                         # tests/ and every subproject's tests/ (pyproject.toml testpaths); tests/test_vendor_tools.py drives py_launch.cjs on Node >= 26
 python -S nagoyaction/nagoyaction.py linkcheck     # Markdown links and images (tracked files, exact case)
 python -S scripts/check_child_heads.py --fail-on-diff   # child repositories vs. their directories in Aoi
-python -S scripts/repo_checks.py shared_tools_lock  # shared tools (stdlib-shrink, py_launch.cjs, uv_tool_build.py) vs. shared-tools.lock.json
 ```
 
 CI (`.github/workflows/ci.yml`) runs pytest on Python 3.15. Pull requests with explicitly mapped changes run the relevant suites. Shared changes, unmapped paths, pushes to main, and manual runs use the full suite. Full runs compare four stdlib command results from Python 3.12–3.14 against the same checkout's Python 3.15 results using temporary files and SHA-256. The Links workflow runs the link check on every change, including docs-only changes.

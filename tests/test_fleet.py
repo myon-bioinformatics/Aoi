@@ -21,7 +21,7 @@ PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main, as the siblings' d
 ACCEPTED = {"vendor/xprobe.py": "c65c8770e2aaf2726d1fe13324f176e1aa211488",
             "vendor/xprobe-LICENSE": "c65c8770e2aaf2726d1fe13324f176e1aa211488",
             "vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",
-            "vendor/cli_args.py": "ffe38fc0d8d1214b5e92becb703f36b1b2acf32f",
+            "vendor/cli_args.py": "3a51e08b47e2eee2d6b83727de580b1d1adfbcfd",
             "vendor/cli_args-LICENSE": "ffe38fc0d8d1214b5e92becb703f36b1b2acf32f",
             "vendor/gh_identity.py": "89c69ac90c525dd3adafcaa5e0f9a70cbf24a49e",
             "vendor/gh_identity-LICENSE": "89c69ac90c525dd3adafcaa5e0f9a70cbf24a49e",

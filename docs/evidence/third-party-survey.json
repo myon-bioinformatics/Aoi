@@ -478,11 +478,6 @@
           "name": "numpy"
         },
         {
-          "file": "dragowing/pyproject.toml",
-          "kind": "group:dev",
-          "name": "numpy"
-        },
-        {
           "file": "pyproject.toml",
           "kind": "group:min-backend",
           "name": "numpy"

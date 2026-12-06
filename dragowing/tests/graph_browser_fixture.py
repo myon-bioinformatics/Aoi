@@ -5,7 +5,7 @@ from dragowing import figure_markdown, figure_fence_html, figure_svg, graph_figu
 
 args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["a", "b"], ["b", "a"],
             ["a", "a"], ["a", "a"], ["b", "c"]], positions={"a": [0, 0], "b": [3, 0], "c": [3, 2]},
-            node_labels={"a": "申請", "b": "審査", "c": "根拠"}, directed=True,
+            node_labels={"a": "申請状態ABC123長い日本語ラベル", "b": "審査", "c": "根拠"}, directed=True,
             edge_labels=["requires", "notifies", "refutes", "retry", "audit", "next"])
 body = "\n".join(figure_markdown("graph", **args).splitlines()[1:-1])
 svg = figure_svg(graph_figure(**args)).decode("utf-8")
@@ -20,7 +20,7 @@ window.addEventListener('load', () => {
   const labels = [...document.querySelectorAll('#svg text')].map(e => e.textContent);
   const img = document.querySelector('#fence img');
   const ok = paths.length === 12 && new Set(paths.map(p => p.getAttribute('d'))).size === 12
-    && ['requires','notifies','refutes','retry','audit','next'].every(l => labels.includes(l))
+    && ['申請状態ABC123長い日本語ラベル','審査','根拠','requires','notifies','refutes','retry','audit','next'].every(l => labels.includes(l))
     && img && img.complete && img.naturalWidth > 0
     && document.documentElement.scrollWidth <= innerWidth;
   document.body.dataset.graphResult = ok ? 'pass' : 'fail';

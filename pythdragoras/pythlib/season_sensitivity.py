@@ -1,6 +1,6 @@
 """Season-first exploration: custom linear indices, parameter slices and year blocks.
 
-Pure Python 3.11+. No learned model, causal intervention, or significance verdict.
+Pure Python 3.12+. No learned model, causal intervention, or significance verdict.
 A score is x + weight*y; score >= threshold predicts the configured Boolean outcome.
 Only threshold crossings update the confusion counts. Weights and rules are explicit.
 """

@@ -8,7 +8,7 @@ This experiment's output is a set of patch coordinates; it does not generate smo
 
 ## Running
 
-Runs on Python 3.10+ with only the standard library. No I/O at import time.
+Runs on Python 3.12+ with only the standard library. No I/O at import time.
 
 ```sh
 python -S pythlib/littlebit_jev_3way_survey.py --trials 40 --train-trials 4 --large-raster

@@ -1,6 +1,6 @@
 """Sparse, reversible pixel experiments and opt-in lossy 2x probe downsampling.
 
-Stdlib only, Python 3.11+. Palette indices are categorical, not brightness values.
+Stdlib only, Python 3.12+. Palette indices are categorical, not brightness values.
 Integer bit operations scale with the mask's machine-word length, not O(1).
 """
 from __future__ import annotations

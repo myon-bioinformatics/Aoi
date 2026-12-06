@@ -109,7 +109,7 @@ verified byte storage. No sibling import or rendering here.
 
 The LittleBit here is pure Python (one-sided Jacobi SVD) for matrices up to a few hundred rows and columns. `pythlib/littlebit_prune.py` is the numpy version used inside the analysis; tests check that both give the same approximation. Errors exit 2 (`pythdragoras -1 0 0 0`: counts must be nonnegative integers).
 
-The season analysis and the rest of the repository need Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/); 📦 there are no runtime dependencies (`pythdragoras.py` is standard library only); 🧮 polars and numpy for `pythlib/` are not in `pyproject.toml` (it packages `pythdragoras` and `pythlib` with no dependency groups and no runtime dependencies); pass them with `uv run --with` as below, or use Aoi's `runtime` group (ortools is not used).
+The season analysis and the rest of the repository need Python 3.12+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/); 📦 there are no runtime dependencies (`pythdragoras.py` is standard library only); 🧮 polars and numpy for `pythlib/` are not in `pyproject.toml` (it packages `pythdragoras` and `pythlib` with no dependency groups and no runtime dependencies); pass them with `uv run --with` as below, or use Aoi's `runtime` group (ortools is not used).
 
 ```bash
 git clone https://github.com/myon-bioinformatics/PythDRagoras.git
@@ -168,7 +168,7 @@ git -C .test-deps/aoi add -A pythdragoras
 (cd .test-deps/aoi && uv run --locked pytest -q -c pyproject.toml pythdragoras/tests)
 ```
 
-The root `pyproject.toml` packages `pythdragoras.py` and `pythlib/` directly for `uv tool install .`; no builder copy is needed. Tests run in Aoi's environment (pytest, polars, numpy from Aoi's `uv.lock`) with this tree in place of Aoi's `pythdragoras/`. CI (`.github/workflows/ci.yml`) does the same on Python 3.11–3.15. An empty `AOI_REF` resolves `refs/heads/main`. The resolved SHA is left in the job summary.
+The root `pyproject.toml` packages `pythdragoras.py` and `pythlib/` directly for `uv tool install .`; no builder copy is needed. Tests run in Aoi's environment (pytest, polars, numpy from Aoi's `uv.lock`) with this tree in place of Aoi's `pythdragoras/`. CI (`.github/workflows/ci.yml`) does the same on Python 3.12–3.15. An empty `AOI_REF` resolves `refs/heads/main`. The resolved SHA is left in the job summary.
 
 The optional `audit-test` environment ([record](docs/nano-audit-tests.md)) ended when the root `pyproject.toml` became the tool project; the record stays as the 2026-11-04 measurement.
 
@@ -408,7 +408,7 @@ Regression tests cover every thin entry with acknowledged repeated signals, text
 
 ### 単一ファイル版の利用例
 
-Python 3.11 以上で、`pythdragoras.py` だけをコピーして実行できます。
+Python 3.12 以上で、`pythdragoras.py` だけをコピーして実行できます。
 
 ```sh
 python pythdragoras.py metrics --tp 80 --fp 10 --fn 20 --tn 90
@@ -419,7 +419,7 @@ python pythdragoras.py pythagorean --for 80 --against 60
 
 JSONの `accuracy` は 0.85、`precision` は約 0.889、`recall` は 0.8、`f1` は約 0.842 です。ベイズの `posterior` は約 0.154、期待勝率は 0.64 です。定義できない値は `null` と理由で返します。ピタゴラス期待値の指数は `--exponent` で指定でき、省略時は 2 です。
 
-`uv tool install .`（または `uv tool install git+https://github.com/myon-bioinformatics/PythDRagoras.git`）で登録すると、`pythdragoras --help` から同じ機能を利用できます。Python 3.11 以降で動き、実行時に外部ライブラリは不要です。
+`uv tool install .`（または `uv tool install git+https://github.com/myon-bioinformatics/PythDRagoras.git`）で登録すると、`pythdragoras --help` から同じ機能を利用できます。Python 3.12 以降で動き、実行時に外部ライブラリは不要です。
 
 ## 命題の評価記録を構造図にする
 

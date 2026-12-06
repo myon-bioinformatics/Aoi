@@ -10,7 +10,7 @@
       "type": "badges",
       "items": [
         "⚖️ 命題・反例・異議",
-        "🐍 Python 3.11+"
+        "🐍 Python 3.12+"
       ]
     },
     {
@@ -26,7 +26,7 @@
               "blocks": [
                 {
                   "type": "text",
-                  "text": "Python 3.11+ と git が必要です。以下の例はリポジトリ全体を取得して実行します。"
+                  "text": "Python 3.12+ と git が必要です。以下の例はリポジトリ全体を取得して実行します。"
                 },
                 {
                   "type": "output",

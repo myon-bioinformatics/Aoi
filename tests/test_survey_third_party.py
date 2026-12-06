@@ -89,6 +89,35 @@ def test_survey_counts_aliases_dynamic_imports_and_declared_names(tmp_path):
     assert "localmod" not in data["packages"]
 
 
+def test_import_inventory_counts_and_aliases_in_one_walk(monkeypatch):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    tree = survey.ast.parse(
+        "import numpy.linalg as la, numpy\n"
+        "from numpy.linalg import svd as decompose, norm\n"
+        "from numpy import *\n"
+        "from .numpy import ignored\n"
+        "from . import ignored_too\n"
+        "import polars as pl\n"
+    )
+    walk = survey.ast.walk
+    calls = []
+
+    def counted(node):
+        calls.append(node)
+        return walk(node)
+
+    monkeypatch.setattr(survey.ast, "walk", counted)
+    modules, names, counts = survey._import_inventory(tree)
+    assert calls == [tree]
+    assert modules == {"la": ("numpy", "linalg"), "numpy": ("numpy", ""),
+                       "pl": ("polars", "")}
+    assert names == {"decompose": ("numpy", "linalg.svd"),
+                     "norm": ("numpy", "linalg.norm")}
+    assert counts == {"numpy": 4, "polars": 1}
+
+
 def test_third_party_trace_counts_outermost_chains(tmp_path, monkeypatch):
     sys.path.insert(0, str(ROOT / "scripts"))
     import stdlib_min as survey

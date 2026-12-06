@@ -53,13 +53,7 @@ def cmd_verify_aoi(*, aoi_dir: Path, expected_sha: str, summary_heading: str) ->
     if got != expected_sha:
         raise SystemExit(f"{aoi_dir} HEAD {got} != expected {expected_sha}")
     cli_args.run_command(cli_args.Command(["uv", "--version"]), check=True, capture=False)
-    if summary_heading == "Vendor lock":
-        _append_file(
-            "GITHUB_STEP_SUMMARY",
-            f"## Vendor lock\n\n- sha: {expected_sha}\n- repository_id: {AOI_REPO_ID}\n",
-        )
-    else:
-        _append_file("GITHUB_STEP_SUMMARY", f"Aoi {expected_sha}\n")
+    _append_file("GITHUB_STEP_SUMMARY", f"Aoi {expected_sha}\n")
     return 0
 
 
@@ -135,7 +129,7 @@ def _aoi_env(aoi_dir: Path) -> dict[str, str]:
 def cmd_stdlib_real(*, aoi_dir: Path, out: Path) -> int:
     venv_py = str(ROOT / ".venv" / "bin" / "python")
     cli_args.run_command(cli_args.Command(["uv", "sync", "--locked", "--no-install-package", "pysaiyanweboo", "--python", "3.15"]), check=True, capture=False, cwd=ROOT)
-    cli_args.run_command(cli_args.Command(["uv", "run", "--no-sync", "pytest", "-q", "tests/test_vendor_lock.py", "tests/test_stdlib_paths.py"]), check=True, capture=False, cwd=ROOT)
+    cli_args.run_command(cli_args.Command(["uv", "run", "--no-sync", "pytest", "-q", "tests/test_stdlib_paths.py"]), check=True, capture=False, cwd=ROOT)
     env = _aoi_env(aoi_dir)
     cli_args.run_command(cli_args.Command([venv_py, "scripts/run_stdlib_paths.py", "--deps", "real", str(out)]), check=True, capture=False, cwd=ROOT, env=cli_args.build_env(env))
     return 0

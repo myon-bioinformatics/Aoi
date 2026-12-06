@@ -1,5 +1,4 @@
 # Aoi の checkout は実行時に main の SHA を解決する。
-# vendor/aoi は共有ツールの写しで、vendor-lock ジョブが同じ SHA と照合する。
 # vendor-dispatch は親 main の pilot/vendor_dispatch.py で vendor.lock.json を検証する。--record は付けない。
 name: CI
 on:
@@ -38,10 +37,9 @@ jobs:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
     with:
-      suite_paths: '{"ordinary":["tests/","docs/","scripts/","vendor/","formal/","reports/","README.md","LICENSE","conftest.py","draglib/","dragowing.py","pyproject.toml","uv.lock","vendor.lock.json",".github/"],"stdlib-substitute":["vendor/aoi/shrink/numpy_min.py","vendor.lock.json","vendor/markdown/markdown.py","scripts/run_stdlib_paths.py","tests/test_stdlib_paths.py","dragowing.py","draglib/","pyproject.toml","uv.lock",".github/workflows/ci.yml"]}'
+      suite_paths: '{"ordinary":["tests/","docs/","scripts/","vendor/","formal/","reports/","README.md","LICENSE","conftest.py","draglib/","dragowing.py","pyproject.toml","uv.lock","vendor.lock.json",".github/"],"stdlib-substitute":["vendor/tools/stdlib_min/numpy_min.py","vendor.lock.json","vendor/markdown/markdown.py","scripts/run_stdlib_paths.py","tests/test_stdlib_paths.py","dragowing.py","draglib/","pyproject.toml","uv.lock",".github/workflows/ci.yml"]}'
 
   resolve-vendor:
-    # vendor-lock also uses Aoi on docs-only PRs, so resolve it alongside change detection.
     name: Resolve Aoi
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -66,43 +64,6 @@ jobs:
           AOI_REPOSITORY_ID: "1402862784"
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/ci_checks.py resolve-aoi
-
-  vendor-lock:
-    name: Vendor lock
-    needs: [changes, resolve-vendor]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      UV_PYTHON_PREFERENCE: only-managed
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "latest"
-          python-version: "3.15"
-          activate-environment: true
-          enable-cache: true
-          # Pull requests restore the cache and never write it; only main saves it.
-          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          prune-cache: true
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/Aoi
-          ref: ${{ needs.resolve-vendor.outputs.sha }}
-          path: .test-deps/aoi
-          persist-credentials: false
-      - name: Verify Aoi checkout
-        env:
-          AOI_SHA: ${{ needs.resolve-vendor.outputs.sha }}
-        run: python -S scripts/ci_checks.py verify-aoi --aoi .test-deps/aoi --summary-heading "Vendor lock"
-      - name: Compare vendored tools to Aoi (strict)
-        if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-        run: python -S scripts/check_vendor_lock.py --aoi .test-deps/aoi
-      - name: Compare vendored tools to Aoi (warn)
-        if: github.event_name != 'schedule' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
-        run: python -S scripts/check_vendor_lock.py --aoi .test-deps/aoi --warn
 
   vendor-dispatch:
     name: Vendor dispatch
@@ -241,7 +202,7 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [changes, resolve-vendor, vendor-lock, vendor-dispatch, test, actionlint, python-result-parity, follow-main]
+    needs: [changes, resolve-vendor, vendor-dispatch, test, actionlint, python-result-parity, follow-main]
     if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read

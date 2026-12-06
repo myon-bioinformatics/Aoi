@@ -2,10 +2,10 @@
   "schema": "vendor-lock/1",
   "files": [
     {
-      "repository": "myon-bioinformatics/Aoi",
+      "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "1c3ed688be0290fec6764b1812966c2d7d9d95a8",
-      "source": "vendor/py_launch.cjs",
+      "commit": "4e9b0eaa056d30a99dedb381fcf0a1b66cd1a79c",
+      "source": "py_launch.cjs",
       "destination": "vendor/py_launch.cjs",
       "blob_sha": "28cb9335886aba665592ad249d720956e4072a28",
       "sha256": "871fddf6af631d307d07f195ec49618c4db5cd78d54b60ccfbe563ad96283021"

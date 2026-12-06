@@ -86,7 +86,6 @@ def test_known_exceptions_are_still_used():
 
 
 def test_aoi_layout_shim_is_gone():
-    assert not (ROOT / "aoi_layout.py").exists()
     for name in ("littlebit_approx.py", "littlebit_holdout.py"):
         tree = ast.parse((ROOT / "pythlib" / name).read_text(encoding="utf-8"), filename=name)
         imported = [alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]

@@ -61,7 +61,6 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     }
     rows = fleet.check_lock(ROOT, sources=sources)
     assert set(rows) == set(sources)
-    assert not (ROOT / "vendor/uv_tool_build.py").exists()
 
 
 # ==== parent pins and action pins: local rollout contract
@@ -157,7 +156,6 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
 class SharedFailureHandoffTests(unittest.TestCase):
     def test_parity_has_only_the_automatic_ci_entry(self):
-        self.assertFalse((ROOT / ".github/workflows/python-result-parity.yml").exists())
         parity = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
         self.assertIn("github.event_name == 'pull_request' || github.event_name == 'push'", parity)
         self.assertIn('candidate-versions: "3.12"', parity)

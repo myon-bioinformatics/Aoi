@@ -279,7 +279,7 @@ def test_fixture_code_paths_match_numpy(fixture_payloads):
         assert r["identity"]["sha256"] != m["identity"]["sha256"]
         for op in operations:
             assert r["calls"][op] > 0 and m["calls"][op] > 0
-    assert mini["backend_evidence"]["consumers"]["suggest"]["identity"]["file"].endswith("queryu/vendor/numpy_min.py")
+    assert mini["backend_evidence"]["consumers"]["suggest"]["identity"]["file"].endswith("queryu/vendor/aoi/shrink/numpy_min.py")
 
 
 @pytest.mark.parametrize("damage", ["same-real", "same-min", "missing", "missing-consumer", "zero-call", "missing-call", "bool-call", "fake-kind", "fake-hash", "fake-module", "fake-mini-module", "fake-mini-version", "wrong-suggest"])
@@ -357,7 +357,10 @@ def test_ast_recognizes_only_the_canonical_vendored_binding():
     # The same call in dead code, with another path, or without the queryu import is not numpy.
     tree.body[tree.body.index(binding)] = ast.If(test=ast.Constant(False), body=[binding], orelse=[])
     assert not lf._Module(Path("decoy.py"), tree).numpy_aliases
-    other = source.replace('"vendor/numpy_min.py"', '"vendor/other/numpy_min.py"')
+    other = source.replace('"vendor/aoi/shrink/numpy_min.py"', '"vendor/other/numpy_min.py"')
     assert not lf._Module(Path("decoy.py"), ast.parse(other)).numpy_aliases
+    legacy = source.replace('"vendor/aoi/shrink/numpy_min.py"', '"vendor/numpy_min.py"')
+    assert legacy != source
+    assert not lf._Module(Path("decoy.py"), ast.parse(legacy)).numpy_aliases
     unimported = source.replace("from queryu import load_vendored", "load_vendored = None")
     assert not lf._Module(Path("decoy.py"), ast.parse(unimported)).numpy_aliases

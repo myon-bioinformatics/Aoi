@@ -172,6 +172,8 @@ def test_isolated_stdlib_default_and_local_html(tmp_path, args):
     from pathlib import Path
     entry = tmp_path / "blueprobe.py"
     entry.write_bytes(Path(blueprobe.__file__).read_bytes())
+    (tmp_path / "vendor").mkdir()   # the emoji grammar comes from the vendored xprobe beside the entry
+    (tmp_path / "vendor/xprobe.py").write_bytes((Path(blueprobe.__file__).parent / "vendor/xprobe.py").read_bytes())
     (tmp_path / "page.html").write_text('<main><h1>Title</h1><button>Go</button><p>😀</p></main>', encoding="utf-8")
     # A sibling optional component must not be imported by generic local commands.
     (tmp_path / "cache_core.py").write_text("raise AssertionError('unexpected optional import')\n")

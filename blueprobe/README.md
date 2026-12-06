@@ -32,7 +32,7 @@ Topics: web crawling, information gathering, research support
 
 BlueProbe is an observation and extraction tool that reads fetched web pages (HTML/CSS/DOM) and records **what is there**. It does not judge wins, losses, or causes.
 
-- Everything independent of the source lives in the single file `blueprobe.py` (standard library only): notation normalization, the report contract, offline reparsing that reads only the cache, the generic `html_source`, and the observation tools below.
+- Everything independent of the source lives in `blueprobe.py` (standard library only; the emoji grammar is the vendored `vendor/xprobe.py`): notation normalization, the report contract, offline reparsing that reads only the cache, the generic `html_source`, and the observation tools below.
 - How to read each NPB source is in `probelib/` (`probelib/<name>.py`); writing `pages()` and `parse()` is enough to use it (see "Adding a source" below).
 - It returns not only what was accepted, but also counts of what wasn't, and the source text that matched no category (`unknown`).
 - Reparsing does not access the network. Fetching is handled by [QueRyu](https://github.com/myon-bioinformatics/QueRyu); BlueProbe reads its saved bodies.
@@ -588,7 +588,7 @@ These are proposed stages; this PR implements only the offline adapter in step 1
 
 `blueprobe.py` contains no NPB presets or automatic NPB path setup. Existing NPB source/data and historical observations remain in the repository. For optional NPB sources use `python blueprobe.py --source probelib.npb_calendar ...` with the repository root on the import path; QueRyu must also be available for cache operations. The preserved NPB DOM presets are available explicitly through `probelib.npb_patterns.get_pattern(key)` or `probelib.npb_patterns.html_source(key)`. These helpers never change the generic registry. They are not copied into the generic tool distribution.
 
-Research and internal analysis stay outside the root entry: baseball-specific sources and comparisons in `probelib/`, benchmarks and observation experiments in `scripts/`, and historical evidence in `docs/`. The root `conftest.py` is pytest configuration, not a distributed module. Local-file classification and observation require neither curl nor sibling modules; fetching a URL uses the existing optional curl subprocess.
+Research and internal analysis stay outside the root entry: baseball-specific sources and comparisons in `probelib/`, benchmarks and observation experiments in `scripts/`, and historical evidence in `docs/`. The root `conftest.py` is pytest configuration, not a distributed module. Local-file classification and observation require neither curl nor sibling modules (only `vendor/xprobe.py`, for emoji); fetching a URL uses the existing optional curl subprocess.
 
 
 ## Responsibility-first module placement

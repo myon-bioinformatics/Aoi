@@ -18,7 +18,7 @@
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 222
+      "line": 221
     },
     {
       "file": "nagoyaction/vendor/aoi/scripts/shrink_polars.py",
@@ -851,7 +851,7 @@
       "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1545,
+      "attribute_uses": 1548,
       "attributes": {
         "ExitCode.OK": 7,
         "ExitCode.TESTS_FAILED": 4,
@@ -863,11 +863,11 @@
         "fixture": 57,
         "hookimpl": 3,
         "importorskip": 12,
-        "mark.parametrize": 346,
+        "mark.parametrize": 347,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 603,
+        "raises": 605,
         "skip": 12,
         "warns": 3,
         "xfail": 1
@@ -909,7 +909,7 @@
           "import_sites": 12
         },
         "dragowing": {
-          "attribute_uses": 88,
+          "attribute_uses": 89,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -917,11 +917,11 @@
             "importorskip": 1,
             "mark.parametrize": 24,
             "mark.skipif": 2,
-            "raises": 50
+            "raises": 51
           },
           "dynamic_import_sites": 0,
           "files": 14,
-          "import_sites": 15
+          "import_sites": 16
         },
         "nagoyaction": {
           "attribute_uses": 145,
@@ -974,16 +974,16 @@
           "import_sites": 11
         },
         "sakanalytics": {
-          "attribute_uses": 454,
+          "attribute_uses": 456,
           "attributes": {
             "UsageError": 2,
             "approx": 252,
             "fixture": 7,
             "importorskip": 2,
-            "mark.parametrize": 72,
+            "mark.parametrize": 73,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 114,
+            "raises": 115,
             "skip": 1,
             "warns": 1
           },
@@ -1048,7 +1048,7 @@
       "distinct_attributes": 18,
       "dynamic_import_sites": 1,
       "files": 109,
-      "import_sites": 113
+      "import_sites": 114
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -1546,11 +1546,11 @@
         "approx": 1,
         "fixture": 1,
         "mark.parametrize": 1,
-        "raises": 9
+        "raises": 10
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_figures.py",
-      "import_sites": 2,
+      "import_sites": 3,
       "package": "pytest",
       "tree": "dragowing"
     },
@@ -3044,8 +3044,8 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 6,
-        "raises": 6
+        "mark.parametrize": 7,
+        "raises": 7
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_sakanalytics.py",

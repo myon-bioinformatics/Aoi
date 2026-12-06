@@ -268,7 +268,9 @@ def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
     assert 'repository: myon-bioinformatics/CaChereCyCle' in checkout
     assert 'sparse-checkout: ci/nano_apt.py' in checkout
     assert 'persist-credentials: false' in checkout
-    revision = re.search(r'^          ref: ([0-9a-f]{40})$', checkout, re.MULTILINE)[1]
+    pinned_ref = re.search(r'^          ref: ([0-9a-f]{40})(?:[ \t]+#[^\n]*)?[ \t]*$', checkout, re.MULTILINE)
+    assert pinned_ref is not None, 'native installer checkout must use a full commit SHA'
+    revision = pinned_ref[1]
     provider = 'sudo -n /usr/bin/python3 -S .ci-tools/nano-apt/ci/nano_apt.py'
     ordered = [
         'scripts/ci_checks.py native-platform',

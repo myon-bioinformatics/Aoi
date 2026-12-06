@@ -4,10 +4,7 @@ from __future__ import annotations
 from collections import Counter
 import math
 
-try:
-    from .season_simulator import ranking
-except ImportError:
-    from sakalib.season_simulator import ranking
+from sakalib.season_simulator import ranking
 
 
 def solve(s, rules, target, *, top_k=1, inside=True, force_wins=None,

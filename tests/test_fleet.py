@@ -35,7 +35,7 @@ def _workflow_text():
     return (ROOT / ".github/workflows" / "ci.yml").read_text(encoding="utf-8")
 
 
-# ==== vendor lock: 親の fleet_check（旧 test_no_vendor_lock_is_kept は「lock が無いこと」を見ていた。uv tool はルートの pyproject）
+# ==== vendor lock: 親の fleet_check
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     rows = fleet.check_lock(ROOT)

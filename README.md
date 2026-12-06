@@ -40,7 +40,7 @@ For projects whose data can't leave the machine, just run the same definition lo
 - Flag descriptions and exit codes are in `python nagoyaction.py --help` and each `--help` of `doctor` / `show` / `run`. `--format json` works before or after the subcommand
 - `localci`: checks workflows and tests locally without waiting for GitHub Actions to finish ("Local CI" below)
 - Steps run as argument arrays, not through a shell
-- Standard library only (Python 3.11+). Copy this one file to use it in other repositories
+- Standard library only (Python 3.12+). Copy this one file to use it in other repositories
 
 A repository split out from the [Aoi](https://github.com/myon-bioinformatics/Aoi) subproject [`nagoyaction/`](https://github.com/myon-bioinformatics/Aoi/tree/main/nagoyaction) (see "Relationship with Aoi" below).
 
@@ -112,7 +112,7 @@ A newly started forge must pass its health check before startup reports success.
 
 CI's `real-local-forge` job downloads and checksum-verifies Gitea 1.27.3, starts it on localhost in temporary state, and exercises repository creation, push, issue, and pull request operations. The test has no dependency on a real GitHub account or a persistent user configuration. Forgejo remains covered by the fake-server tests only.
 
-No installation needed. It runs on the Python 3.11+ standard library alone (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x).
+No installation needed. It runs on the Python 3.12+ standard library alone (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x).
 
 ```bash
 python nagoyaction.py doctor <pipeline.toml>            # pre-run check

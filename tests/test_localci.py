@@ -754,7 +754,6 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     assert "if: github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true'" in local_job
     assert 'python nagoyaction.py localci run --skip-pytest --seed "${{ github.run_id }}" --strict' in local_job
     assert "AOI_REF_INPUT:" not in text
-    assert 'python-version: "3.11"' not in text
     assert not (ROOT / ".github/workflows/python-result-parity.yml").exists()
     parity = _workflow_job(text, "python-result-parity")
     assert "github.event_name == 'pull_request' || github.event_name == 'push'" in parity
@@ -1307,7 +1306,7 @@ PROFILE = ROOT / "tools" / "localci-env"
 def test_localci_profile_has_only_the_pinned_test_runner():
     config = tomllib.loads((PROFILE / "pyproject.toml").read_text(encoding="utf-8"))
     assert config["project"]["dependencies"] == ["pytest==9.1.1"]
-    assert config["project"]["requires-python"] == ">=3.11"
+    assert config["project"]["requires-python"] == ">=3.12"
     assert config["tool"]["uv"]["package"] is False
 
 

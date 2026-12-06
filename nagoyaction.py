@@ -21,13 +21,13 @@ GitHub Actions のワークフローは `python nagoyaction/nagoyaction.py run <
   その他  run が、失敗した手順自身の終了コードを返す。手順が 2 で終わったときと
           定義の誤り（2）は、stderr の error.code（step か pipeline / usage / toml / io）で区別する
 
-標準ライブラリだけで書く（Python 3.11+、tomllib）。1ファイルをコピーすれば他のリポジトリでも使える。
+標準ライブラリだけで書く（Python 3.12+、tomllib）。1ファイルをコピーすれば他のリポジトリでも使える。
 
 パイプライン定義:
   name = "..."
   root = "../.."                       # 手順を実行するディレクトリ（定義ファイルからの相対）
   [requires]
-  python = "3.11"
+  python = "3.12"
   tools = ["git", "uv"]                # 必須
   optional = ["gh"]                    # なくても実行できる（警告のみ）
   [vars]
@@ -114,7 +114,7 @@ def doctor(p: dict, *, offline: bool = False, which=shutil.which) -> list[dict]:
     """確認結果の一覧。level は ok / warn / fail。"""
     req = p.get("requires", {})
     checks = []
-    need = tuple(int(x) for x in str(req.get("python", "3.11")).split("."))
+    need = tuple(int(x) for x in str(req.get("python", "3.12")).split("."))
     have = sys.version_info[: len(need)]
     checks.append({"check": "python", "level": "ok" if have >= need else "fail",
                    "detail": f"{sys.version.split()[0]} (requires >= {'.'.join(map(str, need))})"})
@@ -306,7 +306,7 @@ def show(p: dict, *, var_overrides=None, json_output: bool = False) -> str:
         "name": p.get("name", ""),
         "root": str(p["_root"]),
         "requires": {
-            "python": req.get("python", "3.11"),
+            "python": req.get("python", "3.12"),
             "tools": req.get("tools", []),
             "optional": req.get("optional", []),
         },
@@ -1521,7 +1521,7 @@ def local_forge_main(argv=None, prog: str = "nagoyaction hub"):
 # `.localci/refs.env` は追記しない。キーごとに1行へ原子的に書き換え、同じキーは
 # 後の値を残し、並びはファイルに最初に出た順を保つ。
 #
-# 標準ライブラリだけ（Python 3.11+）。
+# 標準ライブラリだけ（Python 3.12+）。
 # ====================================================================================================
 
 class LocalCIError(Exception):

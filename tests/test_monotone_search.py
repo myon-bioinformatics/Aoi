@@ -58,3 +58,16 @@ class MonotoneSearchTests(unittest.TestCase):
             def failing(_):
                 raise RuntimeError("predicate failed")
             bisect_boundary(failing, 0, 1)
+
+    def test_overflow_midpoints_at_zero_and_positive_budgets(self):
+        for lo, hi in ((1e308, 1.7e308), (-1.7e308, -1e308)):
+            midpoint = lo * 0.5 + hi * 0.5
+            self.assertEqual(bisect_boundary(lambda _: self.fail("called"), lo, hi, 0), midpoint)
+            seen = []
+            def below(x):
+                self.assertTrue(math.isfinite(x))
+                self.assertTrue(lo <= x <= hi)
+                seen.append(x)
+                return x < midpoint
+            self.assertAlmostEqual(bisect_boundary(below, lo, hi) / midpoint, 1)
+            self.assertTrue(seen)

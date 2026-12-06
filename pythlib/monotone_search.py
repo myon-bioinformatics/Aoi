@@ -19,11 +19,6 @@ def _endpoint(value):
     return value
 
 
-def _midpoint(lo, hi):
-    total = lo + hi
-    return total * 0.5 if math.isfinite(total) else lo * 0.5 + hi * 0.5
-
-
 def bisect_boundary(below, lo, hi, steps=200):
     """Return a midpoint after at most steps predicate evaluations.
 
@@ -40,11 +35,18 @@ def bisect_boundary(below, lo, hi, steps=200):
     if lo > hi or type(steps) is not int or steps < 0:
         raise ValueError("ordered bounds and a nonnegative integer budget required")
     for _ in range(steps):
-        mid = _midpoint(lo, hi)
-        if mid == lo or mid == hi:
-            return mid
+        mid = 0.5 * (lo + hi)
+        if not lo < mid < hi:
+            if mid == lo or mid == hi:
+                return mid
+            # Finite endpoints can yield an infinite sum. Only that rare
+            # path needs the split calculation, not each ordinary step.
+            mid = lo * 0.5 + hi * 0.5
+            if mid == lo or mid == hi:
+                return mid
         if below(mid):
             lo = mid
         else:
             hi = mid
-    return _midpoint(lo, hi)
+    mid = 0.5 * (lo + hi)
+    return mid if lo <= mid <= hi else lo * 0.5 + hi * 0.5

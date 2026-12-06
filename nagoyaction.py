@@ -921,9 +921,9 @@ def dial_label(level: int) -> str:
     return f"{DIALS[level]} ({level})"
 
 def read_dial(default: int = 3) -> int:
-    """Current dial (0..3); unset = 3 (plain online box)."""
+    """Current dial (0..3); unset or unreadable = 3 (plain online box)."""
     try:
-        return int(DIAL_FILE.read_text().strip())
+        return dial_level(DIAL_FILE.read_text().strip())
     except (OSError, ValueError):
         return default
 

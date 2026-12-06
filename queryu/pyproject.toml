@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "再現できる取得が、確かな理解をつくる。取得と観測データセットの作成（Aoi の queryu/ から独立）"
 requires-python = ">=3.12"
 # 抽出は最新 main の BlueProbe checkout を PYTHONPATH で渡す。実行時の依存はない（stdlib だけ）。
-# queryulib/suggest.py は Aoi から vendor した vendor/aoi/shrink/numpy_min.py を使う（vendor.lock.json）。
+# queryulib/suggest.py は親リポジトリの tools/stdlib_min から vendor した vendor/numpy_min.py を使う（vendor.lock.json）。
 dependencies = []
 
 [dependency-groups]

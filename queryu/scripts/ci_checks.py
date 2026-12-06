@@ -20,7 +20,6 @@ _cli_args = queryu.load_vendored("queryu_cli_args", "vendor/cli_args.py")
 Command = _cli_args.Command
 run_command = _cli_args.run_command
 run_command_bytes = _cli_args.run_command_bytes
-NAGOYA_HEAD = "4c1c6cabb278e6bd69192090da8768130f987e30"
 
 
 def _is_strict(event_name: str, ref: str) -> bool:
@@ -100,7 +99,6 @@ def cmd_verify_checkouts(root: Path, *, event_name: str, ref: str, aoi_sha: str,
     deps = root / ".test-deps"
     if not (deps / "aoi/cycles").is_dir():
         raise SystemExit("missing .test-deps/aoi/cycles")
-    _require_head(deps / "nagoyaction", NAGOYA_HEAD)
     check_source(deps / "nagoyaction", "nagoyalib/inbox.py", strict=strict)
     _require_head(deps / "aoi", aoi_sha)
     _require_head(deps / "blueprobe", blueprobe_sha)

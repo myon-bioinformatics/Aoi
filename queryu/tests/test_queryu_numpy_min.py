@@ -3,7 +3,7 @@
 numpy は dev 依存で、ここで突き合わせるためだけに使う。NUMPY_MIN_PURE=1 で stdlib 経路も確かめる。
 """
 
-import ast, hashlib, importlib.util, json, os, subprocess, sys
+import ast, importlib.util, json, os, subprocess, sys
 from pathlib import Path
 
 import math
@@ -13,7 +13,7 @@ from queryulib import suggest
 
 ROOT = Path(__file__).resolve().parents[1]
 SUGGEST = ROOT / "queryulib" / "suggest.py"
-VENDORED = ROOT / "vendor" / "aoi" / "shrink" / "numpy_min.py"
+VENDORED = ROOT / "vendor" / "numpy_min.py"
 
 DOCS = [
     ("P46", "中日は得点が5位以下の年に走者ひとりあたりの得点が他より少ないという命題"),
@@ -172,17 +172,3 @@ def test_backend_matches_ci_lane():
         pytest.skip("QUERYU_EXPECT_BACKEND が無い（ローカル実行）")
     assert suggest.np.BACKEND == expected
 
-
-def test_vendored_copy_matches_aoi_checkout():
-    # lock と置いたバイトの照合は tests/test_fleet.py（fleet.check_lock）。ここは Aoi の checkout とのずれだけ
-    aoi = os.environ.get("AOI_ROOT")
-    if aoi and (Path(aoi) / "shrink/numpy_min.py").is_file():
-        # Aoi の checkout（CI では最新 main）とずれたら知らせる。更新は lock ごと PR で行う
-        upstream = hashlib.sha256((Path(aoi) / "shrink/numpy_min.py").read_bytes()).hexdigest()
-        vendored = hashlib.sha256(VENDORED.read_bytes()).hexdigest()
-        if upstream != vendored:
-            msg = (f"Aoi の numpy_min.py が vendor 時から変わった（{upstream} != {vendored}）。"
-                   "vendor/aoi と vendor.lock.json を PR で更新する")
-            if os.environ.get("QUERYU_STRICT_DRIFT") == "1":
-                pytest.fail(msg)  # main への push と schedule
-            pytest.xfail(msg)  # PR などでは報告だけ

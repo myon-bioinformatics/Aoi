@@ -35,13 +35,14 @@ import tempfile
 import tarfile
 import unicodedata
 import zlib
+import zipfile
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Iterable, Iterator
 
 __all__ = ["put", "get", "entry", "ls", "drop", "derive", "resize", "ico", "sync", "temporary_cache", "spell", "unspell",
-           "spell_alphabet", "IntegrityError", "verify_stream", "DeflateWriter", "inflate_verified", "BinaryCache",
-           "archive_write", "archive_pack", "archive_list", "archive_get", "main"]
+           "spell_alphabet", "IntegrityError", "verify_stream", "DeflateWriter", "inflate_verified", "BinaryCache", "measure_binary_cache",
+           "archive_write", "archive_pack", "archive_list", "archive_get", "verify_zip_archive", "main"]
 __version__ = "0.2.0"
 
 STORE = Path(__file__).with_name("store.jsonl")
@@ -703,6 +704,22 @@ class BinaryCache:
         return True
 
     def __getitem__(self, key):
+        return self._read(key)
+
+    def restore_verified(self, key, *, sha256, size):
+        """Return cached bytes only when they match independent expected evidence.
+
+        The caller must obtain the expected digest and length from the
+        completed checkpoint, not from the cache frame. Missing entries
+        raise KeyError; inconsistent or corrupt entries raise IntegrityError.
+        No cache entry is repaired, replaced or silently accepted here.
+        """
+        _expected(sha256, size)
+        if sha256 is None or size is None:
+            raise ValueError("expected checkpoint size and sha256 are required")
+        return self._read(key, expected_sha256=sha256, expected_size=size)
+
+    def _read(self, key, *, expected_sha256=None, expected_size=None):
         path = self._path(key)
         if key not in self:
             raise KeyError(key)
@@ -713,6 +730,10 @@ class BinaryCache:
             magic, identity, size, digest = self._header.unpack(header)
             if magic != b"CCZ1" or identity.hex() != key or size > self.max_bytes:
                 raise IntegrityError("invalid binary cache header/key/size")
+            if expected_size is not None and size != expected_size:
+                raise IntegrityError("checkpoint size differs from expected evidence")
+            if expected_sha256 is not None and digest.hex() != expected_sha256:
+                raise IntegrityError("checkpoint sha256 differs from expected evidence")
             output = io.BytesIO()
             inflate_verified(source, output, size=size, sha256=digest.hex())
             return output.getvalue()
@@ -737,6 +758,52 @@ class BinaryCache:
         if key not in self:
             raise KeyError(key)
         path.unlink()
+
+
+def measure_binary_cache(parts, *, receipt=b"", max_bytes=16 * 1024 * 1024):
+    """Measure one verified, content-addressed CCZ candidate in private staging.
+
+    parts maps logical role names to bytes. The caller owns the receipt's
+    format and meaning, external digests, and selection policy. Logical
+    input bytes (including duplicates and receipt) are bounded by max_bytes.
+    Physical file lengths count identical content only once, plus the raw
+    receipt. No persistence or repair of caller-owned storage takes place.
+    """
+    if type(max_bytes) is not int or not 0 < max_bytes <= (1 << 30):
+        raise ValueError("invalid candidate size limit")
+    if type(parts) is not dict or not parts or type(receipt) is not bytes:
+        raise ValueError("expected nonempty named byte parts and byte receipt")
+    if len(parts) > 4096:
+        raise ValueError("too many candidate parts")
+    logical_bytes = len(receipt)
+    for role, data in parts.items():
+        if type(role) is not str or not role or type(data) is not bytes:
+            raise ValueError("expected nonempty role and bytes")
+        logical_bytes += len(data)
+        if logical_bytes > max_bytes:
+            raise ValueError("candidate input exceeds max_bytes")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        cache = BinaryCache(root, max_bytes=max_bytes)
+        records = {}
+        files = {}
+        for role, data in parts.items():
+            digest = hashlib.sha256(data).hexdigest()
+            if digest not in files:
+                cache[digest] = data
+                files[digest] = (root / (digest + ".ccz")).stat().st_size
+            if cache.restore_verified(digest, sha256=digest, size=len(data)) != data:
+                raise IntegrityError("candidate part roundtrip mismatch")
+            records[role] = {"sha256": digest, "bytes": len(data), "ccz_bytes": files[digest]}
+        receipt_path = root / "receipt"
+        receipt_path.write_bytes(receipt)
+        if receipt_path.read_bytes() != receipt:
+            raise IntegrityError("candidate receipt roundtrip mismatch")
+        receipt_bytes = receipt_path.stat().st_size
+        ccz_bytes = sum(files.values())
+    return {"parts": records, "logical_bytes": logical_bytes,
+            "unique_files": len(files), "ccz_bytes": ccz_bytes,
+            "receipt_bytes": receipt_bytes, "total_bytes": ccz_bytes + receipt_bytes}
 
 
 def _safe_name(name: str, *, directory: bool = False) -> str:
@@ -924,6 +991,73 @@ def archive_get(archive: Path, member: str, out: Path, *, max_bytes: int = 1 << 
     finally:
         partial.unlink(missing_ok=True)
     return {"schema": "cccc-archive-member/1", "path": str(out), **result}
+
+
+def verify_zip_archive(archive: Path, *, sha256: str, size: int,
+                       max_archive_bytes: int = 64 << 20, max_members: int = 4096,
+                       max_member_bytes: int = 64 << 20, max_total_bytes: int = 256 << 20) -> dict:
+    """Verify a stable ZIP against independently supplied identity and inventory its files.
+
+    Read-only: no extraction, network, or publication. Hash the archive and
+    stream each regular member once (including ZIP CRC checks). Reject unsafe
+    names, duplicates, special files and over-limit archives. Directory records
+    count towards max_members but are not returned as files. Callers compare
+    the member inventory against their own expected evidence.
+    """
+    _expected(sha256, size)
+    if sha256 is None or size is None:
+        raise ValueError("expected archive SHA-256 and size are required")
+    for limit in (max_archive_bytes, max_members, max_member_bytes, max_total_bytes):
+        if type(limit) is not int or limit < 0:
+            raise ValueError("ZIP limits must be nonnegative integers")
+    with Path(archive).open("rb") as source:
+        identity = verify_stream(source, sha256=sha256, size=size,
+                                 max_bytes=max_archive_bytes)
+        source.seek(0)
+        try:
+            with zipfile.ZipFile(source) as package:
+                infos = package.infolist()
+                if len(infos) > max_members:
+                    raise IntegrityError("ZIP member count exceeds limit")
+                names, files, selected = set(), set(), []
+                total = 0
+                for info in infos:
+                    directory = info.is_dir()
+                    name = _safe_name(info.orig_filename, directory=directory)
+                    if info.orig_filename != name + ("/" if directory else ""):
+                        raise IntegrityError("noncanonical ZIP member name")
+                    if name in names:
+                        raise IntegrityError("duplicate ZIP member")
+                    names.add(name)
+                    mode = stat.S_IFMT(info.external_attr >> 16) if info.create_system == 3 else 0
+                    if mode not in (0, stat.S_IFDIR if directory else stat.S_IFREG):
+                        raise IntegrityError("non-regular ZIP member")
+                    if info.flag_bits & 1:
+                        raise IntegrityError("encrypted ZIP member")
+                    if directory:
+                        if info.file_size != 0:
+                            raise IntegrityError("ZIP directory has a body")
+                        continue
+                    files.add(name)
+                    total += info.file_size
+                    if info.file_size > max_member_bytes or total > max_total_bytes:
+                        raise IntegrityError("ZIP uncompressed size exceeds limit")
+                    selected.append((name, info))
+                for name in names:
+                    parts = name.split("/")
+                    if any("/".join(parts[:i]) in files for i in range(1, len(parts))):
+                        raise IntegrityError("ZIP file/directory conflict")
+                records = []
+                for name, info in selected:
+                    with package.open(info) as member:
+                        measured = verify_stream(member, size=info.file_size,
+                                                 max_bytes=max_member_bytes)
+                    records.append({"name": name, **measured})
+        except (zipfile.BadZipFile, NotImplementedError, RuntimeError, zlib.error, EOFError) as exc:
+            raise IntegrityError("invalid ZIP archive") from exc
+    return {"schema": "cccc-zip-verification/1", **identity,
+            "member_count": len(records), "uncompressed_bytes": total,
+            "members": sorted(records, key=lambda row: row["name"])}
 
 
 def _line(meta: dict[str, object], icon: str) -> str:

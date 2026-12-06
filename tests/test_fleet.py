@@ -65,7 +65,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     })
     assert set(rows) == ACCEPTED
     launcher = rows["vendor/py_launch.cjs"]
-    assert (launcher["repository"], launcher["source"]) == ("myon-bioinformatics/Aoi", "vendor/py_launch.cjs")
+    assert (launcher["repository"], launcher["source"]) == (fleet.PARENT, "py_launch.cjs")
 
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():

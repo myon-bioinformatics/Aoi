@@ -124,6 +124,9 @@ class LiveLauncherTests(unittest.TestCase):
                     self.assertEqual(bool(info["safe_path"]), "-I" in flags or "-P" in flags)
                     self.assertEqual(bool(info["no_site"]), "-S" in flags)
 
+PROVIDER = (ROOT / "vendor/cli_args.py").read_text(encoding="utf-8")  # the bootstrap needs cli_args' own load_vendored
+
+
 class ProviderBootstrapTests(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -138,7 +141,7 @@ class ProviderBootstrapTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "provider failed"):
             aoi.aoi_paths.load_cli_args()
         self.assertNotIn("aoi_cli_args", sys.modules)
-        self.source.write_text("READY = True\n", encoding="utf-8")
+        self.source.write_text(PROVIDER + "READY = True\n", encoding="utf-8")
         loaded = aoi.aoi_paths.load_cli_args()
         self.assertTrue(loaded.READY)
         self.assertIs(aoi.aoi_paths.load_cli_args(), loaded)
@@ -146,12 +149,11 @@ class ProviderBootstrapTests(unittest.TestCase):
     def test_concurrent_call_waits_for_complete_initialization(self):
         started, release, second_started = Event(), Event(), Event()
         sys.modules["_aoi_bootstrap_test_gate"] = SimpleNamespace(started=started, release=release)
-        self.source.write_text(
-            "from _aoi_bootstrap_test_gate import started, release\n"
-            "started.set()\n"
-            "assert release.wait(5), 'bootstrap test timed out'\n"
-            "READY = True\n", encoding="utf-8",
-        )
+        gate = ("from _aoi_bootstrap_test_gate import started, release\n"
+                "started.set()\n"
+                "assert release.wait(5), 'bootstrap test timed out'\n")
+        future = "from __future__ import annotations\n"
+        self.source.write_text(PROVIDER.replace(future, future + gate, 1) + "READY = True\n", encoding="utf-8")
 
         def second_call():
             second_started.set()

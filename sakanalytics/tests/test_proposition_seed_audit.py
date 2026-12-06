@@ -83,7 +83,7 @@ def test_ci_resolves_aoi_at_runtime_and_sets_source_hash_mode():
     assert "github.event_name == 'pull_request' && 'report' || 'strict'" in text
     assert 'schedule:' in text
     assert 'actions/setup-python' not in text
-    assert 'astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1' in text
+    assert 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2' in text
     assert 'rev-parse' not in text
 
 

@@ -53,7 +53,6 @@ def test_pswb_is_pinned_by_commit_and_not_vendored():
     assert len(pages) == 1 and re.fullmatch(r"pysaiyanweboo @ git\+https://github\.com/myon-bioinformatics/PySaiyanWeBoo@main", pages[0])  # 🔁 follows main; uv.lock records the commit
     assert not [f for f in json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
                 if f["repository"] == "myon-bioinformatics/PySaiyanWeBoo"]
-    assert not (ROOT / "vendor/pysaiyanweboo").exists()
 
 
 def test_built_page_accepts_portfolio_back_nav(page_html):

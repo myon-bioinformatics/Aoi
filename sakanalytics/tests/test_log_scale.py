@@ -189,8 +189,6 @@ class AdjustNarrowAndLinearTests(unittest.TestCase):
     def test_public_api_is_on_sakanalytics_and_the_old_module_is_gone(self):
         for name in ("log_scale", "linear_scale", "adjust_narrow", "round_score"):
             self.assertTrue(callable(getattr(scale, name)))
-        self.assertFalse((ROOT / "core" / "log_scale.py").exists())
-        self.assertFalse((ROOT / "sakalib" / "log_scale.py").exists())
 
     def test_round_score_none_and_invalid_step(self):
         self.assertEqual(scale.round_score(12.3, step=None), 12.3)

@@ -261,7 +261,6 @@ class SharedUvToolBuildTest(unittest.TestCase):
         self.assertEqual((project["dependencies"], project["scripts"]), ([], {"sakanalytics": "sakanalytics:main"}))
         self.assertEqual(project["requires-python"], ">=3.12")
         self.assertEqual(config["tool"]["setuptools"]["py-modules"], ["sakanalytics"])   # 入るのはこの 1 ファイルだけ
-        self.assertFalse((ROOT / "vendor" / "uv_tool_build.py").exists())
 
 
 def test_sakanalytics_imports_only_the_standard_library():

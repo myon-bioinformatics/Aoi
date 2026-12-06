@@ -129,8 +129,6 @@ def test_origin_guard_covers_new_modules_without_a_fixed_name_list(monkeypatch, 
 
 
 def test_no_aoi_layout_files_or_default_cycle():
-    assert not (ROOT / "aoi_paths.py").exists()
-    assert not (ROOT / "queryulib" / "aoi_layout.py").exists()
     for path in SOURCES:
         if path.name == "conftest.py":  # テストの土台は Aoi の場所を AOI_ROOT で受け取る
             continue

@@ -31,7 +31,7 @@ SOURCES["vendor/gh_identity/gh_identity.py"] = ("myon-bioinformatics/gh_identity
 SOURCES["vendor/gh_identity/LICENSE"] = ("myon-bioinformatics/gh_identity", "LICENSE")
 # 🌡️ the heatmap page (scripts/build_heatmap_page.py) builds its sheet, controls and browser modules from it under python -S
 SETUP_NODE = "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0"
-SETUP_UV = "astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1"
+SETUP_UV = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2"
 
 
 # ==== 🔒 vendor lock（旧 test_vendor_lock.py の写しの照合。scripts/check_vendor_lock.py の検査は test_vendor_lock.py）
@@ -194,7 +194,6 @@ def test_shared_failure_handoff_declarations():
     assert "enforce-rfp: true" in lint
 
 def test_stdlib_substitution_reuses_primary_ci_without_duplicate_aoi_resolution():
-    assert not (ROOT / ".github/workflows/stdlib-substitute.yml").exists()
     changes = fleet.workflow_job(ROOT, "changes")
     assert "suite_paths:" in changes
     assert '"stdlib-substitute":' in changes

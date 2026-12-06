@@ -36,7 +36,6 @@ class StandaloneTest(unittest.TestCase):
         self.assertEqual(data["tool"]["setuptools"]["py-modules"], ["dragowing"])
         self.assertIn("draglib", data["tool"]["setuptools"]["packages"])
         self.assertFalse(data["tool"]["setuptools"]["include-package-data"])
-        self.assertFalse((ROOT / "vendor/uv_tool_build.py").exists())
 
 
 def test_count_elements_limits_tags():

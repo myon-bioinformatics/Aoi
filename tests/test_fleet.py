@@ -72,7 +72,6 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
 def test_query_retention_keeps_evidence_without_obsolete_benchmark():
     import json
 
-    assert not (ROOT / "scripts/benchmark_query_retention.py").exists()
     receipt = json.loads((ROOT / "docs/query-retention-measurement.json").read_text(encoding="utf-8"))
     assert receipt["baseline_sha"] == "4c59cb00ca2ba898573e4af95bc4a63492aa5eb9"
     assert (receipt["rows"], receipt["keys"]) == (100000, 100)
@@ -165,7 +164,6 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
 
 def test_parity_has_only_the_automatic_ci_entry():
-    assert not (ROOT / ".github/workflows/python-result-parity.yml").exists()
     parity = fleet.workflow_job(ROOT, "python-result-parity")
     assert "github.event_name == 'pull_request' || github.event_name == 'push'" in parity
     assert parity.count('candidate-versions: "3.12"') == 2

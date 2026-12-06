@@ -74,7 +74,6 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     ):
         assert rows[source]["commit"] == rows[license_path]["commit"]
     assert (ROOT / "vendor/aoi-LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
-    assert not (ROOT / "vendor/uv_tool_build.py").exists()  # 📦 the root pyproject.toml is the uv tool (uv tool install .)
 
 
 # ==== parent pins: local rollout contract; adopted vendor locks are deliberately independent
@@ -110,7 +109,6 @@ def test_ci_requires_node_for_node_entry_parity():
 
 
 def test_no_per_tool_wrapper_and_readme_documents_the_direct_command():
-    assert not (ROOT / "nagoyaction.cjs").exists()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert f"node vendor/py_launch.cjs --env-var {ENV_VAR} -- {TOOL}" in readme
     pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))

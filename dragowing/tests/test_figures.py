@@ -9,7 +9,7 @@ import dragowing as research_report
 from dragowing import A_COLOR, B_COLOR, FONT, heatmap_figure, trajectory_figure
 from dragowing import FORM_LABEL, _cell, _form_cell, contingency, format_contingency_cell
 from dragowing import embed_json, figure_block, heatmap_note, overlap_md, proposition_section, propositions_body, render_md, spec_from, standalone
-from dragowing import PLOTLY_JS_CDN, fetch_plotly_js, reset_plotly_js_cache
+from dragowing import PLOTLY_JS_URL, fetch_plotly_js, reset_plotly_js_cache
 from dragowing import default_conditions, load_overlap
 from dragowing import read_jsonl
 from queryulib.ask import registration_status
@@ -296,7 +296,7 @@ def test_cli_writes_standalone_html_and_svg_without_chrome(tmp_path, monkeypatch
     index = (out / "index.html").read_text(encoding="utf-8")
     props = (out / "propositions.html").read_text(encoding="utf-8")
     assert not (out / "plotly.min.js").exists()
-    assert f'src="{PLOTLY_JS_CDN}"' in index
+    assert f'src="{PLOTLY_JS_URL}"' in index
     assert "integrity=" not in index
     head = index.split("</head>", 1)[0]
     assert head.count("<script") == 2
@@ -324,7 +324,7 @@ def test_cli_writes_standalone_html_and_svg_without_chrome(tmp_path, monkeypatch
         assert main([str(results), "--out", str(embedded), "--id", "P9", "--embed"]) == 0
     alone = (embedded / "index.html").read_text(encoding="utf-8")
     assert "src=\"plotly.min.js\"" not in alone
-    assert PLOTLY_JS_CDN not in alone
+    assert PLOTLY_JS_URL not in alone
     assert fetch_plotly_js()[:80] in alone
     assert not (embedded / "plotly.min.js").exists()
     embedded_props = (embedded / "propositions.html").read_text(encoding="utf-8")
@@ -459,7 +459,7 @@ def test_cli_on_the_recorded_cycle_writes_standalone_html(tmp_path):
     assert main([str(RESULTS), "--out", str(out), "--id", "P1"]) == 0
     index = (out / "index.html").read_text(encoding="utf-8")
     props = (out / "propositions.html").read_text(encoding="utf-8")
-    assert f'src="{PLOTLY_JS_CDN}"' in index
+    assert f'src="{PLOTLY_JS_URL}"' in index
     assert "integrity=" not in index
     assert not (out / "plotly.min.js").exists()
     assert index.count("Plotly.newPlot") == 4
@@ -706,3 +706,40 @@ def test_shared_matrix_color_range_and_cell_projection():
         with pytest.raises(ValueError):
             matrix_colors(rows, color_range=[0,4])
 
+
+
+
+def test_editable_heatmap_scene_preserves_source_and_detaches_layer():
+    from copy import deepcopy
+    from dragowing import heatmap_scene
+
+    source = {"data": [{"type": "heatmap", "z": [[-2.123456789012345, None], [0, 2]],
+                        "x": ["列A", "列B"], "y": ["行1", "行2"], "zmin": -4, "zmax": 8}],
+              "layout": {"title": {"text": "original"}}}
+    original = deepcopy(source)
+    scene = heatmap_scene(source)
+    layer = scene["layers"][0]
+    assert scene["schema"] == "ironmate-image-studio/1"
+    assert scene["source"] is source
+    assert (layer["z"], layer["xlabels"], layer["ylabels"], layer["low"], layer["high"]) == (
+        source["data"][0]["z"], ["列A", "列B"], ["行1", "行2"], -4, 8)
+    layer["z"][0][0] = 100
+    layer["xlabels"][0] = "edited"
+    layer["ylabels"][0] = "edited"
+    assert source == original
+    assert heatmap_scene(source)["layers"][0]["z"] == original["data"][0]["z"]
+
+
+def test_editable_heatmap_scene_defaults_and_rejects_invalid_input():
+    import pytest
+    from dragowing import heatmap_scene
+
+    for source in ([[None, None]], {"z": [[None, None]], "x": None, "y": None}):
+        layer = heatmap_scene(source)["layers"][0]
+        assert (layer["xlabels"], layer["ylabels"], layer["low"], layer["high"]) == ([0, 1], [0], 0, 1)
+        assert layer["z"] == [[None, None]]
+    for bad in ([[True]], [[float("inf")]], [[2 ** 53]], [[1e100]], [[2 ** 1024]],
+                [[1], [1, 2]], [], {"data": []}, {"z": [[1]], "x": []},
+                {"z": [[1]], "zmin": 2, "zmax": 1}):
+        with pytest.raises(ValueError):
+            heatmap_scene(bad)

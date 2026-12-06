@@ -18,7 +18,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from queryu import _Cache
+from queryu import _Cache, load_vendored
+
+XPROBE = load_vendored("queryu_xprobe", "vendor/xprobe.py")   # owns the emoji grammar and identity form
 
 # ──── emoji ───────────────────────────────────────────────────────────────────────────────────────────────
 # Emoji names from Unicode data acquired through npm, cached and accumulated for offline reuse.
@@ -51,11 +53,6 @@ _EMOJI_COMPONENTS = {"\U0001F3FB": "light skin tone", "\U0001F3FC": "medium-ligh
               "\U0001F9B3": "white hair", "\U0001F9B2": "bald"}
 _EMOJI_PACKAGE = re.compile(r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*\Z")
 _EMOJI_VERSION = re.compile(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?\Z")
-
-
-def emoji_identity(sequence: str) -> str:
-    """Comparison form without U+FE0F (as xprobe ``emoji_identity`` and route_trail)."""
-    return sequence.replace("\ufe0f", "")
 
 
 def _emoji_get(url: str, opener, limit: int) -> bytes:
@@ -111,7 +108,7 @@ def emoji_records(tarball: bytes) -> dict[str, dict]:
     for emoji, row in data.items():
         if not isinstance(row, dict) or not isinstance(row.get("name"), str):
             raise ValueError(f"unexpected record for {emoji!r}")
-        out[emoji_identity(emoji)] = {"emoji": emoji, "name": row["name"], "group": row.get("group"),
+        out[XPROBE.emoji_identity(emoji)] = {"emoji": emoji, "name": row["name"], "group": row.get("group"),
                                 "unicode_version": row.get("unicode_version"),
                                 "emoji_version": row.get("emoji_version"),
                                 "skin_tone_support": bool(row.get("skin_tone_support"))}
@@ -120,7 +117,7 @@ def emoji_records(tarball: bytes) -> dict[str, dict]:
 
 def name_for(sequence: str, names: dict[str, str]) -> str | None:
     """CLDR-style name from ``names`` (identity -> name); variants named from base + components."""
-    key = emoji_identity(sequence)
+    key = XPROBE.emoji_identity(sequence)
     if key in names:
         return names[key]
     parts = [_EMOJI_COMPONENTS[c] for c in key if c in _EMOJI_COMPONENTS]
@@ -149,7 +146,7 @@ def accumulate(path: Path, identities, records: dict[str, dict], source: dict) -
     names = table["names"]
     package_names = {key: row["name"] for key, row in records.items()}
     added, kept, unknown = [], [], []
-    for item in sorted({emoji_identity(i) for i in identities}):
+    for item in sorted({XPROBE.emoji_identity(i) for i in identities}):
         if item in names:
             kept.append(item)
             continue
@@ -209,7 +206,7 @@ def main(argv=None) -> int:
             if args.names:
                 names.update(load_names(args.names)["names"])
             found = 0
-            for token in _emoji_sequences(args.lookup):
+            for token in (row["emoji"] for row in XPROBE.emoji_sequences(args.lookup)):
                 name = name_for(token, names)
                 found += name is not None
                 print(f"{token}\t{name or '(unknown)'}")
@@ -218,23 +215,3 @@ def main(argv=None) -> int:
         print(f"emoji_data: {error}", file=sys.stderr)
         return 2
     return 0
-
-
-def _emoji_sequences(text: str) -> list[str]:
-    """Rough split for --lookup: runs joined by ZWJ, VS16, modifiers, tags, keycap and flags."""
-    out, current = [], ""
-    glue = {"\u200d", "\ufe0f", "\u20e3"} | set(_EMOJI_COMPONENTS)
-    for ch in text:
-        regional = "\U0001F1E6" <= ch <= "\U0001F1FF"
-        tag = "\U000E0020" <= ch <= "\U000E007F"
-        if current and (ch in glue or tag or current.endswith("\u200d")
-                        or (regional and len(current) == 1 and "\U0001F1E6" <= current <= "\U0001F1FF")):
-            current += ch
-            continue
-        if current:
-            out.append(current)
-        # (c) and (R) are the only Extended_Pictographic code points below U+2000.
-        current = ch if (ord(ch) > 0x2000 or ch in "#*0123456789\u00a9\u00ae") and not ch.isspace() else ""
-    if current:
-        out.append(current)
-    return [s for s in out if not (len(s) == 1 and s in "#*0123456789")]

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "blueprobe"
 version = "0.1.0"
 description = "まず見に行く。解釈はあとで。HTML/CSS/DOM の構造を観測して抽出する。"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = []
 
 # 🧰 uv tool: `uv tool install .` で blueprobe.py 1 ファイルがそのまま `blueprobe` コマンドになる（ビルダーの写しは要らない）

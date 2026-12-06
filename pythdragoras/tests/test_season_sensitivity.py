@@ -2,7 +2,7 @@ import json, math, random, subprocess, sys
 from copy import deepcopy; from pathlib import Path
 
 import pytest
-from pythlib.season_sensitivity import analyze, counts_metrics, prepare, shape, threshold_curve
+from pythlib.season_sensitivity import analyze, counts_metrics, prepare, shape, surface, threshold_curve
 
 
 from pythlib import load_cli_args
@@ -42,6 +42,35 @@ def test_incremental_threshold_counts_match_full_scan_with_ties_and_negative_val
         tp, fp, fn, tn = expected
         d = math.sqrt((tp+fp)*(tp+fn)*(tn+fp)*(tn+fn))
         assert point['mcc'] == ((tp*tn-fp*fn)/d if d else None)
+
+
+def test_surface_reads_outcomes_once_and_keeps_each_weight_threshold():
+    class ObservedRow(dict):
+        outcome_reads = 0
+
+        def __getitem__(self, key):
+            if key == 'upper_half':
+                self.outcome_reads += 1
+            return super().__getitem__(key)
+
+    data = rows()
+    spec = config()['index'][0]
+    observed = [ObservedRow(r) for r in data]
+    result = surface(observed, spec, 'upper_half')
+    expected = []
+    for weight in spec['weights']:
+        scores = [r['x'] + weight * r['y'] for r in data]
+        outcomes = [r['upper_half'] for r in data]
+        for point in threshold_curve(scores, outcomes, spec['thresholds']):
+            counts = full_counts(scores, outcomes, point['threshold'])
+            assert tuple(point[key] for key in ('tp', 'fp', 'fn', 'tn')) == counts
+            expected.append(dict(point, weight=weight))
+    assert result == expected
+    assert [r.outcome_reads for r in observed] == [1] * len(data)
+    assert surface([{}], dict(spec, weights=[]), 'upper_half') == []
+    observed[0]['upper_half'] = 1
+    with pytest.raises(ValueError, match='Boolean outcomes'):
+        surface(observed, spec, 'upper_half')
 
 
 def test_finite_differences_extrema_and_integral_have_known_values():

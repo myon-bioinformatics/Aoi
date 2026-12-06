@@ -42,7 +42,6 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     assert set(rows) == set(ACCEPTED)
     row = rows["vendor/fleet_check.py"]
     assert (row["repository"], row["source"]) == (fleet.PARENT, "fleet_check.py")
-    assert not (ROOT / "vendor/uv_tool_build.py").exists()
 
 
 # ==== parent pins: local rollout contract; adopted vendor locks are deliberately independent

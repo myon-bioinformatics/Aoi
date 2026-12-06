@@ -85,7 +85,7 @@ blueprobe names page.html
 
 The installed tool uses the canonical `blueprobe.py` source and has no third-party runtime dependencies. NPB sources (`probelib/`) and QueRyu's canonical `queryu.py` (`Cache`) must be supplied separately for operations that need them.
 
-Uses Python 3.11+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). There are no runtime dependencies (`pyproject.toml`). `selectolax` is only for cross-checking during development, comparing the standard library's HTML tree with Lexbor's results.
+Uses Python 3.12+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). There are no runtime dependencies (`pyproject.toml`). `selectolax` is only for cross-checking during development, comparing the standard library's HTML tree with Lexbor's results.
 
 ```bash
 git clone https://github.com/myon-bioinformatics/BlueProbe.git

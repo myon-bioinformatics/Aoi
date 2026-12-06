@@ -228,7 +228,7 @@ class UrlStandaloneTest(unittest.TestCase):
         config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         project = config["project"]
         self.assertEqual((project["dependencies"], project["scripts"]), ([], {"blueprobe": "blueprobe:main"}))
-        self.assertEqual((project["requires-python"], config["tool"]["setuptools"]["py-modules"]), (">=3.11", ["blueprobe"]))
+        self.assertEqual((project["requires-python"], config["tool"]["setuptools"]["py-modules"]), (">=3.12", ["blueprobe"]))
 
     def test_cache_requires_component_before_network(self):
         with tempfile.TemporaryDirectory() as tmp:

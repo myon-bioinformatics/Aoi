@@ -18,6 +18,15 @@
       "destination": "vendor/cli_args.py",
       "blob_sha": "12b87b1aca489616d5c97e67862f66816b0f2a81",
       "sha256": "b6e0426aede9add92fce43287cda6ca933eb6177a297dca37e4a85ad0f26af23"
+    },
+    {
+      "repository": "myon-bioinformatics/xprobe",
+      "ref": "main",
+      "commit": "c65c8770e2aaf2726d1fe13324f176e1aa211488",
+      "source": "xprobe.py",
+      "destination": "vendor/xprobe.py",
+      "blob_sha": "2c6887988da89030ed94430ae0fd976696e198d3",
+      "sha256": "2e344e8c92a5211a1fd9090a047ad342d4487192d18ae6ee90beb539e78b703a"
     }
   ]
 }

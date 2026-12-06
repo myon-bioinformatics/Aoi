@@ -21,6 +21,7 @@ PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
 ACCEPTED = {
     "vendor/cli_args.py",
     "vendor/fleet_check.py",
+    "vendor/xprobe.py",
 }  # 🔁 locked destinations; they follow main
 ACTION_PINS = {
     "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",

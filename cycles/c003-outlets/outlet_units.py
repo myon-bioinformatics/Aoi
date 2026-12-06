@@ -1886,8 +1886,8 @@ def read_units(path: Path = UNITS) -> list[dict]:
 
 def check(path: Path = UNITS) -> int:
     """エンジンの残りを、素の漸化式で出し直した残りと比べる。違えば 65（データの誤り）。"""
-    worst, bad = 0.0, []
-    for u in read_units(path):
+    worst, bad, count = 0.0, [], 0
+    for count, u in enumerate(read_units(path), 1):
         again = _err(recurrence_left(u, u["steps"], u["dt"]), exact_left(u, u["t"]))
         gap = abs(again - u["err"] + (u.get("round_part") or 0.0))  # rnd は丸めのずれ（測った値）を引いてから比べる
         worst = max(worst, gap)
@@ -1895,7 +1895,7 @@ def check(path: Path = UNITS) -> int:
             bad.append((u["team_name"], u["err"], again))
     for name, err, again in bad:
         print(f"[65] {name}: エンジン {err:.6g} / 検算 {again:.6g}")
-    print(f"検算: {len(read_units(path))} 単位、err の差の最大 {worst:.3g}（許す差 {TOL_CHECK}）")
+    print(f"検算: {count} 単位、err の差の最大 {worst:.3g}（許す差 {TOL_CHECK}）")
     return 65 if bad else 0
 
 

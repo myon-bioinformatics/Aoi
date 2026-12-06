@@ -1,5 +1,7 @@
 """🐙 `python blueprobe.py github`: repository observations from a saved parent-audit/1 snapshot, offline."""
 
+from datetime import datetime
+
 from blueprobe import github as obs
 
 
@@ -74,6 +76,28 @@ def test_cli_exit_for_failed_collection_and_missing_metadata(tmp_path, capsys):
         assert json.loads(capsys.readouterr().out)['report']['unknown']
     path.write_text(json.dumps(data), encoding='utf-8')
     assert obs.main([str(path), 'alpha']) == 0
+
+
+def test_end_of_day_snapshot_keeps_records_and_reports_invalid_time(tmp_path, capsys):
+    import json
+
+    path = tmp_path / "audit.json"
+    for stamp in ("2026-11-00T24:00:00Z", "2026-11-01T00:00:00Z"):
+        data = dict(snapshot(), generated_at=stamp)
+        path.write_text(json.dumps(data), encoding="utf-8")
+        # The CPython day-zero fix changes acceptance without changing the report contract.
+        try:
+            datetime.fromisoformat(stamp)
+        except ValueError:
+            exit_code = 2
+            unknown = [{"key": "alpha", "reason": "snapshot observation time unavailable or invalid"}]
+        else:
+            exit_code, unknown = 0, []
+        assert obs.main([str(path), "alpha"]) == exit_code
+        result = json.loads(capsys.readouterr().out)
+        assert result["generated_at"] == stamp
+        assert result["report"]["unknown"] == unknown
+        assert [item["raw"] for item in result["report"]["records"]] == data["records"][:2]
 
 
 def test_real_parent_snapshot_parity_when_supplied():

@@ -473,13 +473,14 @@ def vendor_staging(root, tool=".vendor-sync-tools/vendor_stage.py", timeout=60) 
 
 
 def python_floor(root, job="runtime", workflow="runtime-compatibility.yml") -> tuple:
-    """``(floor, versions)``: the supported Python floor and the stdlib runtime job's version list.
+    """``(floor, versions)``: the supported Python floor and a CI job's version list.
 
     ``[project] requires-python`` of ``pyproject.toml`` is ``>=FLOOR`` and equals
     the ``requires-python`` of ``uv.lock``; the job's matrix ``python`` (or
     ``python-version``) list never goes below that floor, every ``include`` row
-    names a listed version, and the job runs ``python -S -m unittest`` without
-    ``continue-on-error``. ``"3.x"`` is the newest 3.x. The list may start above
+    names a listed version, and the job has no ``continue-on-error``.
+    Test-runner and stdlib-isolation checks belong to the consumer, not this
+    version policy. ``"3.x"`` is the newest 3.x. The list may start above
     the floor (tests follow the newest version; older ones are confirmed by the
     ``python-result-parity`` SHA comparison). The matrix itself stays the child's expectation.
     """
@@ -496,7 +497,7 @@ def python_floor(root, job="runtime", workflow="runtime-compatibility.yml") -> t
     assert versions and min(map(rank, versions)) >= rank(project[2]), f"{where}: matrix {versions} goes below the floor {project[2]}"
     extra = set(re.findall(r"(?m)^\s+python(?:-version)?:\s*['\"]?(\d+\.(?:\d+|x))['\"]?\s*$", body)) - set(versions)
     assert not extra, f"{where}: include rows outside the matrix list: {sorted(extra)}"
-    assert "python -S -m unittest" in body and "continue-on-error" not in body, f"{where}: needs python -S -m unittest, fail closed"
+    assert "continue-on-error" not in body, f"{where}: must fail closed without continue-on-error"
     return project[2], versions
 
 
@@ -766,12 +767,14 @@ def launcher_contract(root, env_var="FLEET_PYTHON", timeout=60, *, observe_proce
             return
         for ignored, last in (("SIGINT", "SIGTERM"), ("SIGTERM", "SIGINT")):
             tool.write_text(f"import os, signal, sys, threading, time\n"
-                            f"signal.signal(signal.{ignored}, lambda *_: print('ACK', flush=True))\n"
+                            # READY may be read before its write returns; use no buffered stream in the handler.
+                            "stdout_fd = sys.stdout.fileno()\n"
+                            f"signal.signal(signal.{ignored}, lambda *_: os.write(stdout_fd, b'ACK\\n'))\n"
                             f"signal.signal(signal.{last}, signal.SIG_DFL)\n"
                             # The fixture owns its own exit on EOF, including orphaned-launcher mutations.
                             "def release():\n    sys.stdin.buffer.read()\n    os._exit(0)\n"
                             "threading.Thread(target=release, daemon=True).start()\n"
-                            "print('READY', flush=True)\nwhile True: time.sleep(0.05)\n", encoding="utf-8")
+                            "os.write(stdout_fd, b'READY\\n')\nwhile True: time.sleep(0.05)\n", encoding="utf-8")
             for fmt, repeats in (("", 0), ("", 2), ("json", 0), ("json", 2)):
                 _launcher_signal_case(argv, env, ignored, last, fmt, repeats,
                                       observe_process=observe_process)

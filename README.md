@@ -137,7 +137,7 @@ To bring in shared modules from other repositories, use that repository's `vendo
 
 | File | Contents |
 |---|---|
-| `nagoyaction.py` | 📄 The single file (stdlib only). Pipelines: `doctor` / `show` / `run`. 🔗 `linkcheck` ("Link checking" below). 🧪 `localci` and 🔍 `actionlint` ("Local CI" below; also the pytest plugin `-p nagoyaction`). 🏠 `hub` (local Gitea / Forgejo). 🚦 `publication-gate` and 🪪 `ghi-execution` (`PUBLICATION.md`). Each former module is one section (`# …（旧 localci.py）` etc.), and every section stays callable by name from Python (`nagoyaction.localci_main([...])`, `nagoyaction.hub("status")`, `nagoyaction.decide(...)`) |
+| `nagoyaction.py` | 📄 The single file (stdlib only). Pipelines: `doctor` / `show` / `run`. 🔗 `linkcheck` ("Link checking" below). 🧪 `localci` and 🔍 `actionlint` ("Local CI" below; also the pytest plugin `-p nagoyaction`). 🧷 `uses` (pin policy of `uses:`, below). 🏠 `hub` (local Gitea / Forgejo). 🚦 `publication-gate` and 🪪 `ghi-execution` (`PUBLICATION.md`). Each former module is one section (`# …（旧 localci.py）` etc.), and every section stays callable by name from Python (`nagoyaction.localci_main([...])`, `nagoyaction.hub("status")`, `nagoyaction.decide(...)`) |
 | `nagoyalib/research_digest.py`, `docs/research-digest.md` | 📚 Index of research records (R*.md) and proposition judgements (no network or LLM needed). The only polars user |
 | `nagoyalib/annual_history_report.py` | 📅 Lists annual audit results and synthetic model verification results side by side, kept separate (reads SakAnalytics' `npb/` through `aoi.py`) |
 | `pipelines/` | Pipeline definitions (`research.toml`, `inbox.toml`) |
@@ -159,6 +159,12 @@ Checks workflows and tests locally without waiting for GitHub Actions to finish.
 GitHub Actions remains the actual hosted CI execution platform: native triggers, job dependencies, matrices, permissions and artifact transport are declared in GitHub workflows. NagoyAction is a peer capability for reusable command/pipeline execution, workflow inspection and local preflight; it is not an Actions runner or a mandatory wrapper around every native step. GitHub-backed checks require GitHub or explicitly verified cached evidence. Offline or unavailable observations must not be mistaken for a verified CI pass. Prefer existing native `uses` and direct canonical provider commands over another execution layer.
 
 Both the shared collector's full repository reference and its same-repository `./.github/workflows/reusable-junit-identity.yml` reference must satisfy the same RFP checks. A collector dedicated to failed producers may use `!cancelled() && contains(needs.*.result, 'failure')`; gates that can suppress a real failure are rejected.
+
+🧷 `nagoyaction uses` checks how `uses:` is written, the fleet policy: external actions are a 40-hex commit SHA with a trailing `# vX.Y.Z`; `./` and `docker://` stay as they are; the parent's reusable workflows are `.github/workflows/*.yml@<SHA>` or `@main`; the owner's own `myon-bioinformatics/*` may follow `@main`. `--check-hashes` also resolves each `# vX.Y.Z` through gh_identity's `tag_commit` and fails on a different SHA (`--warn` turns mismatches into warnings; an unresolvable tag still exits 2). `--nested` adds the subtree children one level down (Aoi). It scans `.github/workflows/*.yml|yaml` and `templates/*.workflow.yml` line by line, rejects flow-mapping `uses`, and ignores block-scalar text. Python: `nagoyaction.uses("--root", ".", "--check-hashes")`, `nagoyaction.uses_problems(Path("."))`.
+
+```sh
+python -S nagoyaction.py uses --root . --check-hashes
+```
 
 `nagoyaction actionlint --rfp --root <checkout> --xprobe-source <reviewed-xprobe.py>` runs the offline policy inspection using xprobe's existing YAML reader (Node 26 and the locked `tests/js` reader environment from xprobe). `--paths-file FILE` optionally selects newline-separated paths relative to the checkout; omit it to inspect all `.github/workflows/*.yml` and `.yaml` files. No workflow code is executed. The JSON result (`nagoyaction-rfp-workflow/1`) contains finding codes, paths and job/step locations. Exit 1 means findings or unavailable evidence; a missing parser or an empty selection is never a pass. Default `actionlint` and `--strict` retain their existing syntax and pin behavior; run those checks as well.
 

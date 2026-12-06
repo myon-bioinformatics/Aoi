@@ -65,7 +65,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     })
     assert set(rows) == ACCEPTED
     launcher = rows["vendor/py_launch.cjs"]
-    assert (launcher["repository"], launcher["source"]) == ("myon-bioinformatics/Aoi", "vendor/py_launch.cjs")
+    assert (launcher["repository"], launcher["source"]) == (fleet.PARENT, "py_launch.cjs")
 
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
@@ -208,7 +208,9 @@ def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch,
             raise IdentityError("repository_identity_mismatch")
         return {"sha": sha, "ref": ref}
 
-    def load(name, path):
+    def load(name, path, bootstrap=load_cli_args().load_vendored):
+        if name == "sakanalytics_cli_args":
+            return bootstrap(name, path)
         assert name == "sakanalytics_ci_gh_identity"
         assert Path(path) == ROOT / "vendor/gh_identity.py"
         return SimpleNamespace(verified_repo_ref=resolve, Error=IdentityError)

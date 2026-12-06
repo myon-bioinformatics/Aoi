@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[1]
 AOI_EXPECTED_ID = 1402862784
 AOI_EXPECTED_NWO = "myon-bioinformatics/Aoi"
 LAB_EXPECTED_SHA = "81b1150d633d5c6aaedc893c951c8f584ba877e3"
-QUERYU_EXPECTED_SHA = "38109f1890a9c44d0510de0394f9a2a0488044aa"
 SHA_RE = re.compile(r"[0-9a-f]{40}")
 
 
@@ -51,8 +50,8 @@ def cmd_resolve_aoi(gh_identity_path: Path) -> int:
     return 0
 
 
-def cmd_verify_checkouts(root: Path, *, aoi_sha: str, lab_sha: str, queryu_sha: str) -> int:
-    """Confirm exact HEAD SHAs of Aoi, mcp-toolcall-lab, and canonical QueRyu source."""
+def cmd_verify_checkouts(root: Path, *, aoi_sha: str, lab_sha: str) -> int:
+    """Confirm exact HEAD SHAs of Aoi and mcp-toolcall-lab, and a clean QueRyu (main) source."""
     deps = root / ".test-deps"
     cli = load_cli_args()
     got_aoi = cli.run_command(cli.Command(["git", "-C", str(deps / "aoi"), "rev-parse", "HEAD"]), check=True).stdout.strip()
@@ -61,9 +60,6 @@ def cmd_verify_checkouts(root: Path, *, aoi_sha: str, lab_sha: str, queryu_sha: 
     got_lab = cli.run_command(cli.Command(["git", "-C", str(deps / "lab"), "rev-parse", "HEAD"]), check=True).stdout.strip()
     if got_lab != lab_sha:
         _fail(f"lab HEAD mismatch: expected {lab_sha}, got {got_lab}")
-    got_queryu = cli.run_command(cli.Command(["git", "-C", str(deps / "queryu"), "rev-parse", "HEAD"]), check=True).stdout.strip()
-    if got_queryu != queryu_sha:
-        _fail(f"QueRyu HEAD mismatch: expected {queryu_sha}, got {got_queryu}")
     blob = cli.run_command_bytes(
         cli.Command(["git", "-C", str(deps / "queryu"), "show", "HEAD:queryu.py"]),
     ).stdout
@@ -81,12 +77,11 @@ def main(argv: list[str] | None = None) -> int:
     verify = sub.add_parser("verify-checkouts", help="Verify exact Aoi, lab, and QueRyu checkouts.")
     verify.add_argument("--aoi-sha", required=True, help="Expected Aoi commit SHA.")
     verify.add_argument("--lab-sha", default=LAB_EXPECTED_SHA, help="Expected mcp-toolcall-lab commit SHA.")
-    verify.add_argument("--queryu-sha", default=QUERYU_EXPECTED_SHA, help="Expected QueRyu commit SHA.")
     args = parser.parse_args(argv)
     if args.command == "resolve-aoi":
         return cmd_resolve_aoi(args.gh_identity)
     if args.command == "verify-checkouts":
-        return cmd_verify_checkouts(ROOT, aoi_sha=args.aoi_sha, lab_sha=args.lab_sha, queryu_sha=args.queryu_sha)
+        return cmd_verify_checkouts(ROOT, aoi_sha=args.aoi_sha, lab_sha=args.lab_sha)
     raise SystemExit(2)
 
 

@@ -34,8 +34,10 @@ Audited run IDs:
 | workflow_run only | 0 | completion wake-up; misses failures already present on reopened PR, event chain limits |
 | Selected hybrid | 4 + event starts | completion or PR wake-up normally; fallback nominal 0–6 h + platform delay |
 
-Use completed workflow_run (including reruns) and opened/reopened/synchronize/
-ready_for_review pull_request_target as wake-ups. Always checkout the default
+Use completed workflow_run (including reruns) as the only event wake-up.
+The pull_request_target wake-up was removed on 2026-12-06: every such run since
+2026-12-04 ended in startup_failure, and PR CI completions already arrive via
+workflow_run. Always checkout the default
 branch; never execute PR code, consume run artifacts, or trust event conclusions
 as authorization. All open PRs are rescanned, so empty fork association arrays
 do not drop a PR. Existing double latest-head observations, Actions app/suite/run/
@@ -46,7 +48,7 @@ Exclude the high-frequency question-inbox workflow from this subscription to
 avoid replacing empty polling with empty inbox wake-ups. Its file is unchanged.
 Any relevant failure from that workflow, deep workflow chains, suppressed PR
 events, or missed/delayed API visibility is still covered by the full six-hour
-scan and manual dispatch. This preserves eventual coverage, but exceptional
+scan. This preserves eventual coverage, but exceptional
 fallback-only detection is slower than the old nominal 15 minutes.
 No finite upper latency bound is claimed for GitHub schedules.
 

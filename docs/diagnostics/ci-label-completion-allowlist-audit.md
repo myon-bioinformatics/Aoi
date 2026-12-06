@@ -21,7 +21,7 @@ The table lists event types, not a claim that every upstream run concerns a PR.
 | c001 offline replay audit | workflow_dispatch, push | allowed |
 | cache keepalive | schedule, workflow_dispatch | allowed |
 | CDN module experiment | pull_request, workflow_dispatch | allowed |
-| CI failure label (add only) | schedule, workflow_run, pull_request_target, workflow_dispatch | excluded |
+| CI failure label (add only) | schedule, workflow_run | excluded |
 | CI | push, pull_request, workflow_dispatch | allowed |
 | cycle c001 (chunichi) | push, workflow_dispatch | allowed |
 | DRAgoWing reports | push, pull_request, workflow_dispatch | allowed |

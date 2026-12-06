@@ -60,7 +60,7 @@ def inject(name: str, filename: Path) -> None:
     spec.loader.exec_module(module)
 
 
-# ==== survey（旧 survey_third_party.py）
+# ==== survey
 
 SURVEY_DOC = """Count third-party imports across Aoi and its child subtrees.
 
@@ -456,7 +456,7 @@ def survey(argv: list[str] | None = None) -> int:
     return 0
 
 
-# ==== trace-surface（旧 trace_surface.py）
+# ==== trace-surface
 
 TRACE_SURFACE_DOC = """Run a command with a third-party import blocked, stubbed, or wrapped.
 
@@ -1099,7 +1099,7 @@ def trace_surface(argv: list[str] | None = None) -> int:
     return 0
 
 
-# ==== trace-drivers（旧 trace_drivers.py）
+# ==== trace-drivers
 
 def load_overlap() -> None:
     """DRAgoWing load_overlap on the c001 season file."""
@@ -1268,7 +1268,7 @@ def drivers(argv: list[str] | None = None) -> int:
     return 0
 
 
-# ==== trace-third-party（旧 trace_third_party.py）
+# ==== trace-third-party
 
 TRACE_THIRD_PARTY_DOC = """selectolax / httpx / そのほかの第三者 import を ast と「パッケージが無い」実行で見る（実験）。
 
@@ -1421,7 +1421,7 @@ def trace_third_party(argv=None) -> int:
     return 0
 
 
-# ==== linalg-feasibility（旧 linalg_feasibility.py）
+# ==== linalg-feasibility
 
 LINALG_FEASIBILITY_SKIP = {".venv", ".git", ".test-deps", "node_modules", "__pycache__"}
 
@@ -1487,11 +1487,11 @@ def _parse(path: Path) -> ast.Module:
 
 
 # QueRyu's canonical binding of the shipped numpy substitute (queryulib/suggest.py).
-_NUMPY_MIN_VENDORED = ("queryu_numpy_min", "vendor/aoi/shrink/numpy_min.py")
+_NUMPY_MIN_VENDORED = ("queryu_numpy_min", "vendor/numpy_min.py")
 
 
 def _vendored_numpy_binding(node: ast.AST, tree: ast.Module) -> bool:
-    """Recognize ``np = load_vendored("queryu_numpy_min", "vendor/aoi/shrink/numpy_min.py")``.
+    """Recognize ``np = load_vendored("queryu_numpy_min", "vendor/numpy_min.py")``.
 
     Only that exact top-level call, with ``load_vendored`` imported from ``queryu`` at top level,
     counts; loader names, other paths and calls in nested or dead code do not. This is static
@@ -1743,7 +1743,7 @@ def _trace(scope: str) -> int:
     import numpy as np
     log: list[dict] = []
     _wrap(np, log)
-    _prepare("real", allow_installed=True)        # linalg（旧 run_linalg.py）は同じファイルにある
+    _prepare("real", allow_installed=True)        # linalgは同じファイルにある
     payload = linalg_collect(scope, "real")
     print(json.dumps({"scope": scope, "calls": log, "seconds": payload["meta"]["seconds"], "backend_evidence": payload["backend_evidence"]}, ensure_ascii=False))
     names = {row["fn"] for row in log}
@@ -1793,10 +1793,10 @@ def linalg_feasibility(argv=None) -> int:
     return _trace(args.scope)
 
 
-# ==== linalg（旧 run_linalg.py）
+# ==== linalg
 
 MIN_FILE = ROOT / "shrink" / "numpy_linalg_min.py"
-SUGGEST_MIN_FILE = ROOT / "queryu" / "vendor" / "aoi" / "shrink" / "numpy_min.py"
+SUGGEST_MIN_FILE = ROOT / "queryu" / "vendor" / "numpy_min.py"
 EVIDENCE_SCHEMA = "linalg-consumers/1"
 REQUIRED_CALLS = {
     "suggest": ("linalg.svd", "linalg.norm"),
@@ -2185,7 +2185,7 @@ def linalg(argv=None) -> int:
     return 0
 
 
-# ==== overlap（旧 run_overlap.py）
+# ==== overlap
 
 SEASON = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
 PROPS = ROOT / "cycles/c001-chunichi/outputs/propositions.jsonl"
@@ -2223,7 +2223,7 @@ def overlap(argv=None) -> int:
     return 0
 
 
-# ==== overlap-stdlib（旧 run_overlap_stdlib.py）
+# ==== overlap-stdlib
 
 def overlap_stdlib(argv=None) -> int:
     """DRAgoWing の load_overlap を c001 の実データで動かし、結果の JSON と sha256 を出す（実験）。
@@ -2263,7 +2263,7 @@ def overlap_stdlib(argv=None) -> int:
     return 0
 
 
-# ==== selectolax（旧 run_selectolax.py）
+# ==== selectolax
 
 SELECTOLAX_DOC = """selectolax を使う研究コードを、本物か selectolax_min で走らせて JSON を書く（実験）。
 
@@ -2437,7 +2437,7 @@ def run_selectolax(argv=None) -> int:
     return 0
 
 
-# ==== httpx（旧 run_httpx.py）
+# ==== httpx
 
 HTTPX_DOC = """research/gpt-r001-score-allocation/fetch.py（collect・verify・inning_pilot）と同じ httpx.Client で PoliteFetcher を動かす（実験）。
 
@@ -2566,7 +2566,7 @@ def run_httpx(argv=None) -> int:
     return 0
 
 
-# ==== coverage（旧 run_coverage.py）
+# ==== coverage
 
 COVERAGE_DOC = """check_child_heads.validate_heads を coverage で測る（実験）。
 

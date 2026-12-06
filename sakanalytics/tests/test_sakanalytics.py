@@ -90,7 +90,7 @@ def test_observed_proportion_rejects_invalid_counts(counts):
         ep.observed_proportion(*counts)
 
 
-# ==== epsilon（旧 test_epsilon.py）
+# ==== epsilon
 
 @pytest.mark.parametrize("bad", [0, 0.0, -1e-9, float("nan"), float("inf"), True, False, "1e-6", [1e-6]])
 def test_eps_must_be_none_or_a_positive_finite_number(bad):
@@ -148,7 +148,7 @@ def test_the_lifted_value_is_strictly_inside_and_moves_with_eps():
         assert hit and 0 < v < 1 and math.isclose(v, eps)
 
 
-# ==== standalone（旧 test_standalone_examples.py と test_standalone_boundary.py の StandaloneBoundaryTest）
+# ==== standalone
 
 class StandaloneExamples(unittest.TestCase):
     def setUp(self):
@@ -251,7 +251,7 @@ class StandaloneExamples(unittest.TestCase):
         self.assertIn("nonnegative", bad.stderr)
 
 
-# ==== uv tool（旧 test_standalone_boundary.py の SharedUvToolBuildTest。PythDRagoras #54 に倣い、ルートの pyproject がそのまま uv tool）
+# ==== uv tool
 
 class SharedUvToolBuildTest(unittest.TestCase):
     def test_the_generic_file_is_the_uv_tool(self):
@@ -341,3 +341,64 @@ def test_paired_sample_summary_nearest_rank_small_samples_and_signed_values():
 def test_paired_sample_summary_rejects_invalid_observations(pairs):
     with pytest.raises(ValueError):
         ep.paired_sample_summary(pairs)
+
+# ==== condition-specific frequencies and magnitude balance
+
+def test_conditional_observed_proportion_preserves_unknown_membership_and_outcomes():
+    rows = [(str(i), True, v) for i, v in enumerate([True]*54+[False]*4+[None]*2)]
+    rows += [("outside", False, True), ("unknown", None, False)]
+    result = ep.conditional_observed_proportion(rows)
+    assert result["total"] == 62
+    assert result["unknown_condition"] == 1
+    assert result["cells"]["unknown"] == {"true": 0, "false": 1, "unknown": 0}
+    assert result["given_true"] == {
+        "numerator": 54, "denominator": 58, "total": 60, "inconclusive": 2,
+        "rate": 54/58, "bounds": {"lower": 54/60, "upper": 56/60}}
+    assert result["given_false"]["rate"] == 1
+    empty = ep.conditional_observed_proportion([("x", None, True)])
+    assert empty["given_true"]["rate"] is None
+    assert empty["given_true"]["bounds"] == {"lower": None, "upper": None}
+    missing = ep.conditional_observed_proportion([("x", True, None)])
+    assert missing["given_true"]["rate"] is None
+    assert missing["given_true"]["bounds"] == {"lower": 0, "upper": 1}
+
+
+@pytest.mark.parametrize("rows", [
+    [("a", True, True), ("a", False, None)], [("", True, False)],
+    [(" ", True, True)], [("a", 1, False)], [("a", True, 0)],
+    [("a", True, "unknown")], [("a", True)], [(0, True, True)],
+])
+def test_conditional_observed_proportion_rejects_invalid_rows(rows):
+    with pytest.raises(ValueError):
+        ep.conditional_observed_proportion(rows)
+
+
+def test_frequency_and_magnitude_can_disagree():
+    pairs = [(str(i), 10, value) for i, value in enumerate([5]*18+[20,90])]
+    summary = ep.paired_sample_summary(pairs)
+    assert summary["difference_mass"] == {"positive": 90, "negative": 90}
+    assert summary["directions"]["less"]["rate"] == .9
+    assert ep.pythagorean_balance(90, 90, exponent=2) == .5
+    assert ep.paired_sample_summary([("x", None, 10)])["difference_mass"] is None
+    assert ep.paired_sample_summary([("x", 10, 10)])["difference_mass"] == {"positive": 0, "negative": 0}
+    assert ep.pythagorean_balance(0, 0, exponent=2) is None
+
+
+def test_pythagorean_balance_boundaries_scale_and_symmetry():
+    assert ep.pythagorean_balance(3, 4, exponent=2) == pytest.approx(9/25)
+    assert ep.pythagorean_balance(4, 3, exponent=2) == pytest.approx(16/25)
+    assert ep.pythagorean_balance(3e300, 4e300, exponent=2) == pytest.approx(9/25)
+    assert ep.pythagorean_balance(3e-300, 4e-300, exponent=2) == pytest.approx(9/25)
+    # The unpowered ratio underflows, but with a fractional exponent
+    # the score must remain away from either endpoint.
+    assert ep.pythagorean_balance(1e-300, 1e300, exponent=.001) == pytest.approx(1/(1+10**.6))
+    assert ep.pythagorean_balance(1e300, 1e-300, exponent=.001) == pytest.approx(1/(1+10**-.6))
+    assert ep.pythagorean_balance(10, 0, exponent=2) == 1
+    assert ep.pythagorean_balance(0, 10, exponent=2) == 0
+    assert ep.pythagorean_balance(5, 5, exponent=1.83) == .5
+    for a, b, exponent in [(-1, 2, 2), (2, -1, 2), (True, 1, 2),
+                           (1, 2, 0), (1, 2, -1), (1, 2, True),
+                           (float("nan"), 2, 2), (1, float("inf"), 2),
+                           (1, 2, float("inf"))]:
+        with pytest.raises(ValueError):
+            ep.pythagorean_balance(a, b, exponent=exponent)

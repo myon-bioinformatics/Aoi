@@ -52,7 +52,10 @@ def test_ci_and_tests_share_the_locked_cli_args_provider():
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     sources = {
         "vendor/aoi-LICENSE": (AOI, "LICENSE"),
-        "vendor/py_launch.cjs": (AOI, "vendor/py_launch.cjs"),
+        "vendor/aoi/scripts/shrink_module.py": (AOI, "scripts/shrink_module.py"),
+        "vendor/aoi/scripts/shrink_polars.py": (AOI, "scripts/shrink_polars.py"),
+        "vendor/aoi/shrink/polars_min.py": (fleet.PARENT, "tools/stdlib_min/polars_min.py"),
+        "vendor/py_launch.cjs": (fleet.PARENT, "py_launch.cjs"),
         "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
         "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
         "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
@@ -65,8 +68,6 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     }
     rows = fleet.check_lock(ROOT, sources=sources)
     assert set(rows) == set(sources)  # no row from any other repository either
-    launcher = rows["vendor/py_launch.cjs"]["commit"]
-    assert rows["vendor/aoi-LICENSE"]["commit"] == launcher
     for source, license_path in (
         ("vendor/gh_identity.py", "vendor/gh_identity-LICENSE"),
         ("vendor/queryu.py", "vendor/QueRyu-LICENSE"),
@@ -167,7 +168,7 @@ class SharedFailureHandoffTests(unittest.TestCase):
     def test_all_ci_prerequisites_reach_parent_collector(self):
         with self.subTest(collector="failure-identity"):
             job = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
-            self.assertIn("needs: [rfp-contract, real-local-forge, changes, resolve-vendor, vendor-aoi, test, polars-min, actionlint, local-ci, python-result-parity]", job)
+            self.assertIn("needs: [rfp-contract, real-local-forge, changes, resolve-vendor, test, polars-min, actionlint, local-ci, python-result-parity]", job)
             self.assertIn("if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}", job)
             self.assertIn("producer-failed: ${{ contains(needs.*.result, 'failure') }}", job)
             self.assertIn("reusable-junit-identity.yml@main", job)
@@ -207,27 +208,14 @@ def test_ci_checkout_and_overlay_use_one_verified_git_provider(tmp_path, monkeyp
         helper._verify_aoi_sha(tmp_path, expected, strict=False)
 
 
-def test_vendor_check_never_accepts_missing_exit_status(tmp_path, monkeypatch):
-    from argparse import Namespace
-    from types import SimpleNamespace
-    provider = load_cli_args()
-    helper = provider.load_vendored("nagoyaction_ci_helper_test", ROOT / "scripts/ci_checks.py")
-    monkeypatch.setattr(helper, "_verify_aoi_sha", lambda *args, **kwargs: None)
-    statuses = iter((0, None))
-    monkeypatch.setattr(provider, "run_command", lambda *args, **kwargs:
-                        SimpleNamespace(returncode=next(statuses)))
-    assert helper._cmd_verify_vendor_aoi(Namespace(aoi=str(tmp_path),
-        expected_sha="a" * 40, strict=True, repo_id="1402862784")) == 1
-
 
 def test_all_aoi_checkout_jobs_use_the_same_resolved_main_sha():
     expected = "${{ needs.resolve-vendor.outputs.sha }}"
-    for name in ("vendor-aoi", "test", "polars-min"):
+    for name in ("test", "polars-min"):
         job = fleet.workflow_job(ROOT, name, "ci.yml")
         assert "resolve-vendor" in job.split("steps:", 1)[0]
         assert f"repository: {AOI}\n          ref: {expected}" in job
         checks = [line for line in job.splitlines()
-                  if "scripts/ci_checks.py verify-vendor-aoi" in line
-                  or "scripts/ci_checks.py check-aoi-checkout" in line]
+                  if "scripts/ci_checks.py check-aoi-checkout" in line]
         assert len(checks) == 1
         assert f'--expected-sha "{expected}"' in checks[0]

@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vendor"))
 from cli_args import run_cli  # noqa: E402
 
 
-# ==== npb（旧 test_aoi_npb.py）
+# ==== npb
 
 def test_npb_rules_presets_live_in_aoi():
     with pytest.raises(ValueError):
@@ -233,7 +233,7 @@ def test_nagoyaction_report_and_inbox_import_through_aoi(tmp_path):
         assert "intake" in inbox.stdout
 
 
-# ==== scope（旧 test_annual_scope.py）
+# ==== scope
 
 def test_only_primary_cache_is_copied_and_reference_input_is_unchanged(tmp_path):
     cache = Cache(tmp_path/'reference')

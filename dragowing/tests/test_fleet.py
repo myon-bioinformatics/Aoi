@@ -20,8 +20,8 @@ fleet = load_vendored("dragowing_fleet_check", "vendor/fleet_check.py")
 
 WORKFLOWS = fleet.repo_root(__file__)  # 単独では ROOT。Aoi の中では、ワークフローを持つ一番近い親
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
-# destination -> (repository, source)。Aoi の写しは vendor/aoi/<source>。使わない shrink_module.py・polars_min.py などは置かない
-SOURCES = {"vendor/aoi/shrink/numpy_min.py": ("myon-bioinformatics/Aoi", "shrink/numpy_min.py")}
+# destination -> (repository, source)
+SOURCES = {"vendor/tools/stdlib_min/numpy_min.py": (fleet.PARENT, "tools/stdlib_min/numpy_min.py")}
 SOURCES["vendor/fleet_check.py"] = (fleet.PARENT, "fleet_check.py")
 SOURCES["vendor/tools/stdlib_min/plotly_min.py"] = (fleet.PARENT, "tools/stdlib_min/plotly_min.py")
 SOURCES["vendor/markdown/markdown.py"] = ("myon-bioinformatics/markdown", "markdown.py")
@@ -29,12 +29,14 @@ SOURCES["vendor/cli_args/cli_args.py"] = ("myon-bioinformatics/cli_args", "cli_a
 SOURCES["vendor/cli_args/LICENSE"] = ("myon-bioinformatics/cli_args", "LICENSE")
 SOURCES["vendor/gh_identity/gh_identity.py"] = ("myon-bioinformatics/gh_identity", "gh_identity.py")
 SOURCES["vendor/gh_identity/LICENSE"] = ("myon-bioinformatics/gh_identity", "LICENSE")
+SOURCES["vendor/pythdragoras/pythlib/finite_partition.py"] = ("myon-bioinformatics/PythDRagoras", "pythlib/finite_partition.py")
+SOURCES["vendor/pythdragoras/LICENSE"] = ("myon-bioinformatics/PythDRagoras", "LICENSE")
 # 🌡️ the heatmap page (scripts/build_heatmap_page.py) builds its sheet, controls and browser modules from it under python -S
 SETUP_NODE = "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0"
 SETUP_UV = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2"
 
 
-# ==== 🔒 vendor lock（旧 test_vendor_lock.py の写しの照合。scripts/check_vendor_lock.py の検査は test_vendor_lock.py）
+# ==== 🔒 vendor lock
 
 def test_vendor_lock_matches_vendored_copy():
     rows = fleet.check_lock(ROOT)
@@ -43,7 +45,7 @@ def test_vendor_lock_matches_vendored_copy():
         assert set(row) == {"repository", "ref", "commit", "source", "destination", "blob_sha", "sha256"}
 
 
-# ==== 📌 parent pins（旧 test_dragowing_parent_workflow_pins.py）: local rollout contract; adopted vendor locks are deliberately independent
+# ==== 📌 parent pins: local rollout contract; adopted vendor locks are deliberately independent
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
     pins = fleet.parent_refs(WORKFLOWS)
@@ -113,7 +115,7 @@ class BenchmarkValidationTests(unittest.TestCase):
                             self.assertTrue(result.stdout.startswith('{'))
 
 
-# ==== 🧾 CI jobs（旧 test_vendor_dispatch_ci.py）: parent vendor_dispatch verify job stays beside the existing vendor-lock check
+# ==== 🧾 CI jobs: parent vendor_dispatch verify job
 
 def test_implementation_ownership_scan_uses_verified_parent_checkout():
     """The RFP gate reuses the same parent checkout as vendor-dispatch."""
@@ -122,14 +124,6 @@ def test_implementation_ownership_scan_uses_verified_parent_checkout():
     assert "python scripts/ci_checks.py checkout-parent --dir .test-deps/parent" in job
     assert "--checkout myon-bioinformatics/DRAgoWing=." in job
     assert "python -S .test-deps/parent/scripts/implementation_scan.py" in job
-
-
-def test_vendor_lock_check_stays_on_python_s():
-    job = fleet.workflow_job(WORKFLOWS, "vendor-lock")
-    assert "python -S scripts/check_vendor_lock.py --aoi .test-deps/aoi" in job
-    assert "python -S scripts/check_vendor_lock.py --aoi .test-deps/aoi --warn" in job
-    assert "vendor_dispatch.py" not in job
-    assert "--record" not in job
 
 
 def test_vendor_dispatch_verifies_the_lock_without_record():
@@ -185,7 +179,7 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 def test_shared_failure_handoff_declarations():
     # Repository-specific expectations using the existing shared job reader.
     job = fleet.workflow_job(ROOT, "failure-identity")
-    assert "    needs: [changes, resolve-vendor, vendor-lock, vendor-dispatch, test, actionlint, python-result-parity, follow-main]" in job
+    assert "    needs: [changes, resolve-vendor, vendor-dispatch, test, actionlint, python-result-parity, follow-main]" in job
     assert "    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}" in job
     assert "      producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
     assert "      contents: read" in job
@@ -197,7 +191,7 @@ def test_stdlib_substitution_reuses_primary_ci_without_duplicate_aoi_resolution(
     changes = fleet.workflow_job(ROOT, "changes")
     assert "suite_paths:" in changes
     assert '"stdlib-substitute":' in changes
-    assert '"vendor/aoi/shrink/numpy_min.py"' in changes
+    assert '"vendor/tools/stdlib_min/numpy_min.py"' in changes
     assert '"scripts/run_stdlib_paths.py"' in changes
     assert '"tests/test_stdlib_paths.py"' in changes
     assert '"draglib/"' in changes
@@ -258,8 +252,6 @@ def test_ci_queryu_verification_preserves_git_blob_bytes(monkeypatch, tmp_path):
     source.write_bytes(data)
     git("add", "--", "queryulib/ask.py")
     git("commit", "-q", "-m", "binary fixture")
-    pin = git("rev-parse", "HEAD")
-    monkeypatch.setitem(verify.__globals__, "QUERYU_PIN", pin)
     real = provider.run_command_bytes
     calls = []
 
@@ -273,15 +265,10 @@ def test_ci_queryu_verification_preserves_git_blob_bytes(monkeypatch, tmp_path):
     assert verify(queryu_dir=repo) == 0
     assert calls == [("git", "-C", str(repo), "show", "HEAD:queryulib/ask.py")]
     source.write_bytes(b"\xff\x00line\n")
-    with pytest.raises(SystemExit, match="differs from pinned blob"):
+    with pytest.raises(SystemExit, match="differs from the checked-out blob"):
         verify(queryu_dir=repo)
     with pytest.raises(subprocess.CalledProcessError):
         real(provider.Command(["git", "-C", str(repo), "show", "HEAD:missing.py"]))
-    calls.clear()
-    monkeypatch.setitem(verify.__globals__, "QUERYU_PIN", "b" * 40)
-    with pytest.raises(SystemExit, match="QueRyu HEAD"):
-        verify(queryu_dir=repo)
-    assert calls == []
 
 
 def test_ci_identity_uses_canonical_provider(monkeypatch, tmp_path):

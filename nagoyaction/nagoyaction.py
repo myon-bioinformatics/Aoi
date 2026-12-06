@@ -893,7 +893,7 @@ def _linkcheck_main(argv=None) -> int:
 
 
 # ====================================================================================================
-# 🏠 hub: ローカル Gitea / Forgejo（nagoyaction hub …）（旧 local_forge.py）
+# 🏠 hub: ローカル Gitea / Forgejo（nagoyaction hub …）
 # Local Gitea/Forgejo control, extracted from OneLaunchNumerousModules.
 # ====================================================================================================
 
@@ -1486,7 +1486,7 @@ def local_forge_main(argv=None, prog: str = "nagoyaction hub"):
 
 
 # ====================================================================================================
-# 🧪 localci: ワークフローとテストを手元で検査する（nagoyaction localci … / actionlint）（旧 localci.py）
+# 🧪 localci: ワークフローとテストを手元で検査する（nagoyaction localci … / actionlint）
 # ローカル CI。GitHub Actions を待たずに、ワークフローとテストを手元で検査する。
 #
 #   python nagoyaction.py localci run --repeat 10
@@ -3326,7 +3326,7 @@ def localci_main(argv: list[str] | None = None, prog: str | None = None) -> int:
 
 
 # ====================================================================================================
-# 🎲 pytest プラグイン: 1 ラウンドのシャードと seed つきの差し替え（pytest -p nagoyaction）（旧 localci_pytest.py）
+# 🎲 pytest プラグイン: 1 ラウンドのシャードと seed つきの差し替え（pytest -p nagoyaction）
 # pytest plugin: shard one round, and seeded input substitution.
 #
 #   pytest -p nagoyaction --localci-repeat 10 --localci-round 3 --localci-seed 7
@@ -3429,7 +3429,7 @@ def pytest_runtest_teardown(item, nextitem):
 
 
 # ====================================================================================================
-# 🚦 publication-gate: 公開前の証拠の検査と記録（オフライン）（旧 publication_gate.py）
+# 🚦 publication-gate: 公開前の証拠の検査と記録（オフライン）
 # Offline publication gate and same-execution evidence recorder (stdlib only).
 #
 # Identity observation belongs to the GHI adapter; research rules belong to the
@@ -3605,7 +3605,7 @@ def publication_gate_main(argv=None):
 
 
 # ====================================================================================================
-# 🪪 ghi-execution: GHI で Actions の実行と checkout を結びつける（読むだけ）（旧 ghi_execution.py）
+# 🪪 ghi-execution: GHI で Actions の実行と checkout を結びつける（読むだけ）
 # Read-only GHI adapter: bind this Actions attempt and both actual checkouts.
 #
 # GHI is loaded from a pinned separate checkout, not copied or reimplemented.
@@ -3677,7 +3677,7 @@ def ghi_execution_main(argv=None):
     return 0
 
 # ====================================================================================================
-# 🧷 uses: の書き方（旧 親 scripts/check_action_uses.py・Aoi scripts/repo_checks.py action_uses）
+# 🧷 uses: の書き方
 #
 #   nagoyaction uses [--root DIR] [--nested] [--check-hashes] [--warn]
 #

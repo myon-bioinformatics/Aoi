@@ -152,7 +152,7 @@ To bring in shared modules from other repositories, use that repository's `vendo
 | `pipelines/` | Pipeline definitions (`research.toml`, `inbox.toml`) |
 | `nagoyalib/inbox.py`, `nagoyalib/worker.py`, `docs/inbox.md`, `docs/worker.md` | Question intake and opt-in offline research worker |
 | `nagoyalib/llama.py`, `containers/llama.compose.yml` | Local LLM container (not connected. "Local LLM container" below) |
-| `scripts/` | CI and measurement helpers (`check_vendor_aoi.py`, `collect_with_polars_min.py`, `real_forge_smoke.py`, `benchmark_link_case_index.py`) |
+| `scripts/` | CI and measurement helpers (`collect_with_polars_min.py`, `real_forge_smoke.py`, `benchmark_link_case_index.py`) |
 | `tests/` | pytest, one file per section or module (run inside Aoi. "Tests" below); stand-ins such as `fake_forgejo.py` in `tests/fixtures/` |
 
 Aoi calls these by path: `links.yml` → `nagoyaction.py linkcheck`, `ci.yml` and `cycles/c001-chunichi/pipeline.toml` → `nagoyalib/research_digest.py`, `c001-replay-audit.yml` → `nagoyaction.py ghi-execution`, and `scripts/c001_publication_policy.py` imports `nagoyaction` for the gate. Aoi's pytest `pythonpath` has `nagoyaction`, which exposes `nagoyalib`.
@@ -284,7 +284,7 @@ The first 49 commits are `nagoyaction/` from Aoi `0a1751a60ac64708d679f22950aa2b
 It is registered in Aoi's [`child-heads.json`](https://github.com/myon-bioinformatics/Aoi/blob/main/child-heads.json) (the full procedure is in Aoi's [docs/child-repositories.md](https://github.com/myon-bioinformatics/Aoi/blob/main/docs/child-repositories.md)).
 
 - `min.py` is not kept here (Aoi provides it)
-- Syncing with Aoi: Aoi does `git subtree add` once to connect the histories, and after that syncs via subtree. `vendor-consumers.json` is not used for subtree matching. Only the stdlib-shrink tools NagoyAction uses (`scripts/shrink_module.py`, `scripts/shrink_polars.py`, `shrink/polars_min.py`) are placed byte-identical in `vendor/aoi/` and pinned in `shared-tools.lock.json` (`vendor-lock/1` path, sha256, source). numpy and `fetch_module` are not used here
+- Syncing with Aoi: Aoi does `git subtree add` once to connect the histories, and after that syncs via subtree. `vendor-consumers.json` is not used for subtree matching. The stdlib-shrink tools NagoyAction uses sit under `vendor/aoi/` in Aoi's layout and are rows of `vendor.lock.json` like every other copy: `scripts/shrink_module.py` and `scripts/shrink_polars.py` from Aoi, `shrink/polars_min.py` from the parent's `tools/stdlib_min/`. numpy and `fetch_module` are not used here.
 - `nagoyaction/…` and `cycles/…` in this README's command examples refer to locations seen from Aoi's root (links to documents inside Aoi are written as GitHub URLs)
 
 ## Related subprojects
@@ -321,17 +321,14 @@ python nagoyaction/nagoyaction.py run    cycles/c001-chunichi/pipeline.toml --dr
 ## Node entry (Node 26+)
 
 `node vendor/py_launch.cjs --env-var NAGOYACTION_PYTHON -- nagoyaction.py <args>` runs `nagoyaction.py`
-through the vendored shared launcher `vendor/py_launch.cjs` (there is no per-tool `.cjs` wrapper), taken byte-identical from Aoi's `vendor/py_launch.cjs` (parent → Aoi → NagoyAction; no generation is skipped) together with Aoi's `LICENSE` as `vendor/aoi-LICENSE`, both pinned to one Aoi main merge commit in `vendor.lock.json`. The parent's shared contract checks `vendor/fleet_check.py` (called by `tests/test_fleet.py`) come straight from `myon-bioinformatics/myon-bioinformatics` and are pinned in the same lock. Arguments, stdin/stdout/stderr and the
+through the vendored shared launcher `vendor/py_launch.cjs` (there is no per-tool `.cjs` wrapper), taken byte-identical from the parent's `py_launch.cjs` and locked in `vendor.lock.json` (Aoi's `LICENSE` is kept as `vendor/aoi-LICENSE` for the Aoi shrink scripts). The parent's shared contract checks `vendor/fleet_check.py` (called by `tests/test_fleet.py`) come straight from `myon-bioinformatics/myon-bioinformatics` and are pinned in the same lock. Arguments, stdin/stdout/stderr and the
 exit code are passed through unchanged; Python runs with `-S`, including interpreter discovery.
 `NAGOYACTION_PYTHON` picks the interpreter (via `--env-var`). The launcher forwards repeated SIGINT/SIGTERM
 until the Python child exits. Launcher failures (no Python 3.9+, spawn error, signal) exit 2, as does a Node older than 26;
 set `PY_LAUNCH_ERROR_FORMAT=json` for a structured launcher error on stderr (independent of
 the tool's `--format json` flag).
 
-The launcher and license are pinned to Aoi's accepting main merge commit
-[`827387a`](https://github.com/myon-bioinformatics/Aoi/commit/9e0147a17695ce63fa73daf75d8195a4f49095bb),
-not to the root repository or an unmerged PR head. `shared-tools.lock.json` remains the separate
-lock for the polars shrink tools under `vendor/aoi/`.
+Own sources follow main (`ref: "main"`); `commit` records the bytes placed.
 
 The launcher's CLI is `node vendor/py_launch.cjs [--env-var NAME] [--site] [--] SCRIPT.py [ARGS...]`.
 It defaults to `-S`; `--site` explicitly enables site-packages, which this tool does not need.

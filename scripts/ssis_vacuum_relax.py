@@ -80,7 +80,7 @@ def _bounded_text(path, limit):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Relax existing SSIS vacuum coordinates using Aoi")
-    parser.add_argument("--ssis-root", type=Path, required=True, help="checkout containing seqlib/vacuum_model.py")
+    parser.add_argument("--ssis-root", type=Path, required=True, help="checkout containing ssislib/vacuum_model.py")
     parser.add_argument("--structure", type=Path, required=True)
     parser.add_argument("--format", choices=("cif", "pdb"), default="cif")
     parser.add_argument("--parameters", type=Path, required=True)
@@ -94,14 +94,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         ssis_root = args.ssis_root.resolve(strict=True)
-        required = (ssis_root / "seqlib" / "vacuum_model.py", ssis_root / "seqlib" / "structure_tools.py")
+        required = (ssis_root / "ssislib" / "vacuum_model.py", ssis_root / "ssislib" / "structure_tools.py")
         if not all(path.is_file() for path in required):
             raise ValueError("--ssis-root must contain an SSIS checkout with vacuum_model.py")
         if str(ssis_root) not in sys.path:
             sys.path.insert(0, str(ssis_root))
-        from seqlib.structured_readers import strict_json
-        from seqlib.structure_tools import parse_structure
-        from seqlib.vacuum_problem import prepare_vacuum
+        from ssislib.structured_readers import strict_json
+        from ssislib.structure_tools import parse_structure
+        from ssislib.vacuum_problem import prepare_vacuum
         # Prevent silently using unrelated imported modules with the same names.
         if not all(Path(module.__code__.co_filename).resolve().is_relative_to(ssis_root)
                    for module in (parse_structure, prepare_vacuum)):

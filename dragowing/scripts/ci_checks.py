@@ -18,10 +18,6 @@ AOI_REPO = "myon-bioinformatics/Aoi"
 AOI_REPO_ID = 1402862784
 PARENT_REPO = "myon-bioinformatics/myon-bioinformatics"
 PARENT_REPO_ID = 638801160
-QUERYU_PIN = "8363a539353b45e0134e44ccbf771d2f494624de"
-ONTO_PIN = "408f3905f0177f2cb408c559c9586bedb19af81f"
-ONTO_GRAPH_BLOB = "4e759d96dbad485c405f0d8f94bc63315f2d11d8"
-BTK_PIN = "e787027a0a8e5dc952ec99184b1ee0b1ed923653"
 
 
 def _append_file(env_name: str, text: str) -> None:
@@ -57,13 +53,7 @@ def cmd_verify_aoi(*, aoi_dir: Path, expected_sha: str, summary_heading: str) ->
     if got != expected_sha:
         raise SystemExit(f"{aoi_dir} HEAD {got} != expected {expected_sha}")
     cli_args.run_command(cli_args.Command(["uv", "--version"]), check=True, capture=False)
-    if summary_heading == "Vendor lock":
-        _append_file(
-            "GITHUB_STEP_SUMMARY",
-            f"## Vendor lock\n\n- sha: {expected_sha}\n- repository_id: {AOI_REPO_ID}\n",
-        )
-    else:
-        _append_file("GITHUB_STEP_SUMMARY", f"Aoi {expected_sha}\n")
+    _append_file("GITHUB_STEP_SUMMARY", f"Aoi {expected_sha}\n")
     return 0
 
 
@@ -111,28 +101,12 @@ def cmd_verify_parent_runtime(*, parent_dir: Path, expected_sha: str) -> int:
 
 
 def cmd_verify_queryu_source(*, queryu_dir: Path) -> int:
-    got = cli_args.run_command(cli_args.Command(["git", "-C", str(queryu_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
-    if got != QUERYU_PIN:
-        raise SystemExit(f"QueRyu HEAD {got} != {QUERYU_PIN}")
     blob = cli_args.run_command_bytes(
         cli_args.Command(["git", "-C", str(queryu_dir), "show", "HEAD:queryulib/ask.py"]),
     ).stdout
     disk = (queryu_dir / "queryulib" / "ask.py").read_bytes()
     if blob != disk:
-        raise SystemExit("queryulib/ask.py differs from pinned blob")
-    return 0
-
-
-def cmd_verify_onto_source(*, onto_dir: Path) -> int:
-    got = cli_args.run_command(cli_args.Command(["git", "-C", str(onto_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
-    if got != ONTO_PIN:
-        raise SystemExit(f"ONTO HEAD {got} != {ONTO_PIN}")
-    blob_sha = cli_args.run_command(
-        cli_args.Command(["git", "hash-object", "--no-filters", str(onto_dir / "knowledgegraph.py")]), check=True,
-        capture=True,
-    ).stdout.strip()
-    if blob_sha != ONTO_GRAPH_BLOB:
-        raise SystemExit(f"knowledgegraph.py blob {blob_sha} != {ONTO_GRAPH_BLOB}")
+        raise SystemExit("queryulib/ask.py differs from the checked-out blob")
     return 0
 
 
@@ -155,7 +129,7 @@ def _aoi_env(aoi_dir: Path) -> dict[str, str]:
 def cmd_stdlib_real(*, aoi_dir: Path, out: Path) -> int:
     venv_py = str(ROOT / ".venv" / "bin" / "python")
     cli_args.run_command(cli_args.Command(["uv", "sync", "--locked", "--no-install-package", "pysaiyanweboo", "--python", "3.15"]), check=True, capture=False, cwd=ROOT)
-    cli_args.run_command(cli_args.Command(["uv", "run", "--no-sync", "pytest", "-q", "tests/test_vendor_lock.py", "tests/test_stdlib_paths.py"]), check=True, capture=False, cwd=ROOT)
+    cli_args.run_command(cli_args.Command(["uv", "run", "--no-sync", "pytest", "-q", "tests/test_stdlib_paths.py"]), check=True, capture=False, cwd=ROOT)
     env = _aoi_env(aoi_dir)
     cli_args.run_command(cli_args.Command([venv_py, "scripts/run_stdlib_paths.py", "--deps", "real", str(out)]), check=True, capture=False, cwd=ROOT, env=cli_args.build_env(env))
     return 0
@@ -223,9 +197,6 @@ def cmd_check_heatmap_chrome() -> int:
 
 
 def cmd_check_graph_chrome(*, btk_dir: Path) -> int:
-    got = cli_args.run_command(cli_args.Command(["git", "-C", str(btk_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
-    if got != BTK_PIN:
-        raise SystemExit(f"BrowserTestKit HEAD {got} != {BTK_PIN}")
     runner_temp = Path(os.environ.get("RUNNER_TEMP", str(ROOT / "tmp")))
     evidence_dir = runner_temp / "graph-evidence"
     evidence_dir.mkdir(parents=True, exist_ok=True)
@@ -292,8 +263,6 @@ def main(argv: list[str] | None = None) -> int:
     vq = sub.add_parser("verify-queryu-source", help="Verify pinned QueRyu source blob.")
     vq.add_argument("--dir", type=Path, default=Path(".test-deps/queryu"), help="QueRyu checkout directory.")
 
-    vo = sub.add_parser("verify-onto-source", help="Verify pinned ONTO knowledgegraph blob.")
-    vo.add_argument("--dir", type=Path, default=Path(".test-deps/onto-graph"), help="ONTO checkout directory.")
 
     sr = sub.add_parser("stdlib-real", help="Run stdlib comparison tests with real packages.")
     sr.add_argument("--aoi", type=Path, default=Path(".test-deps/aoi"), help="Aoi checkout directory.")
@@ -326,8 +295,6 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_verify_parent_runtime(parent_dir=args.dir, expected_sha=args.expected)
     if args.command == "verify-queryu-source":
         return cmd_verify_queryu_source(queryu_dir=args.dir)
-    if args.command == "verify-onto-source":
-        return cmd_verify_onto_source(onto_dir=args.dir)
     if args.command == "stdlib-real":
         return cmd_stdlib_real(aoi_dir=args.aoi, out=args.out)
     if args.command == "stdlib-verify-imports":

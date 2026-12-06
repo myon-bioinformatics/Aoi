@@ -21,7 +21,7 @@ from exploration import atomic_json, Explorer, plan, read_state, save_state, sna
 from cli_args import run_cli  # noqa: E402
 
 
-# ==== loop（旧 test_research_loop.py）
+# ==== loop
 
 def item(n=2, hold=1, unknown=0, listed=("t-2015",)):
     return {"id": "E1", "forms": [{"form": "original", "n": n, "hold": hold, "undetermined": unknown,
@@ -229,7 +229,7 @@ def test_neighbor_feedback_html_roundtrip_and_restart(cycle, tmp_path):
         inspect('<script src="https://example.invalid"></script>')
 
 
-# ==== gate（旧 test_research_worker_gate.py）
+# ==== gate
 # Keep Actions activation deferred while NagoyAction's offline worker is reviewed.
 #
 # No live Actions entry point is restored before exact-head CI, independent review

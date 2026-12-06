@@ -27,7 +27,7 @@ jobs:
         with:
           repository: myon-bioinformatics/markdown
           # past-pattern snapshot of markdown, fetched by SHA for verification test data
-          ref: aa5bccfcaf11f17473c7f1ff502509dfa1547660
+          ref: main
           path: .deps/markdown
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

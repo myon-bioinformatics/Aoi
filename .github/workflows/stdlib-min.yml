@@ -26,7 +26,7 @@ on:
       - scripts/check_child_heads.py
       - scripts/fetch_module.py
       - queryu/queryulib/suggest.py
-      - queryu/vendor/aoi/shrink/numpy_min.py
+      - queryu/vendor/numpy_min.py
       - queryu/vendor.lock.json
       - queryu/tests/test_queryu_numpy_min.py
       - scripts/shrink_module.py

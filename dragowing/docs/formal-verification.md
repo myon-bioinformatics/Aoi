@@ -1,104 +1,86 @@
 # Formal verification of overlap partitions
 
-`formal/OverlapPartition.lean` models the row-index partition constructed by
-`dragowing.py::load_overlap()`. It verifies bookkeeping before visualization.
-Normal execution remains standard-library-only; the fixed Lean toolchain is
-used in a separate verification lane, without Mathlib. The runner and
-named-theorem axiom audit come from the
-[parent's `lean_verify.py`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/lean_verify.py).
+DRAgoWing consumes the standalone PythDRagoras finite partition instead of
+owning another grouping algorithm or mathematical proof. The exact source and
+license are vendored in `vendor/pythdragoras/`; `vendor.lock.json` records the
+provider commit, Git blob SHA and SHA-256, with source ref `main`.
+The source is also included in the wheel and source distribution.
 
-## Model and guarantees
+## Mathematical provider
 
-For `rows` observations and `sets` conditions, each row has one signature in
-`Fin (2 ^ sets)`: the code for its Boolean condition vector. The model enumerates
-every signature and filters the original row-index list for each region.
-Row indices, rather than display labels or complete row values, identify
-observations. Identical records therefore remain distinct observations.
+The integrated provider is [PythDRagoras #124](https://github.com/myon-bioinformatics/PythDRagoras/pull/124),
+commit `b539697a61639293e1dba2f5633139a4a1f41785`. Its
+[`pythlib/finite_partition.py`](https://github.com/myon-bioinformatics/PythDRagoras/blob/b539697a61639293e1dba2f5633139a4a1f41785/pythlib/finite_partition.py)
+accepts supplied Boolean signatures and returns `(pattern, row_indices)` pairs.
+Both `load_overlap(..., backend="stdlib")` and the native adapter delegate the
+partition to this source. DRAgoWing adds region labels and record fields.
 
-| Audited theorem, in namespace `DRAgoWing` | Guarantee | Python connection |
-| --- | --- | --- |
-| `region_contains_exact_signature` | An index belongs to a region exactly when its signature equals that region's signature | The `all(bits[i][j] == on ...)` filter inside `load_overlap()` |
-| `every_row_once` | Every original index occurs exactly once across the concatenation of all regions | `_patterns()`, each region's `unit_index`, and `_overlap_result()` |
+The first condition remains the least significant signature bit. All regions,
+including empty ones, are emitted in the original order; repeated rows and
+repeated display labels remain distinct source indices. The low-level API
+accepts widths 0 through 8, matching the existing figure maximum and bounding
+the complete partition at 256 regions. The grid still requires 2–8 conditions.
+Larger widths fail before input reading or native backend loading.
 
-The theorem concerns arbitrary finite row counts and condition counts. There
-are no fabricated indices because each region filters `List.finRange rows`.
-Each index's multiplicity is one, so a missing row cannot be hidden by a
-duplicated row elsewhere. The runtime's total-count check is a useful final
-consistency check, but does not by itself establish this stronger property.
-`_overlap_result()` is not being promoted to a validator for arbitrary
-caller-supplied region structures.
+The transferred [Lean model](https://github.com/myon-bioinformatics/PythDRagoras/blob/b539697a61639293e1dba2f5633139a4a1f41785/formal/FinitePartition.lean)
+uses arbitrary finite row and condition counts:
 
-The mapping from Python's Boolean tuples to finite codes, and the comparison
-semantics that produce those tuples, are connection assumptions rather than
-Lean proofs of the Python evaluator. The model does not depend on record names,
-team identities, numerical coordinates, or the significance of a condition.
+| Audited theorem in `PythDRagoras.FinitePartition` | Guarantee |
+| --- | --- |
+| `region_contains_exact_signature` | An index belongs to a region exactly when its signature equals that region's signature. |
+| `every_row_once` | Every original index occurs exactly once across the concatenation of all regions. |
 
-## Independent connection tests
+The provider's existing Lean workflow audits both declarations with the fixed
+Lean toolchain and the parent's shared verifier. This consumer's duplicate
+proof and Lean workflow were removed after provider CI and both theorem audits
+succeeded. Missing Lean means unverified in the required provider lane; proof
+failure, `sorryAx` and unexpected axiom dependencies fail that lane.
+
+## Independent consumer connection tests
 
 `tests/test_formal_overlap_partition.py` calls the actual stdlib `load_overlap()`
-on temporary JSONL files. Fixtures supply the expected truth vectors directly;
+on temporary JSONL files. Fixtures supply expected truth vectors directly;
 the oracle uses Cartesian Boolean products and a dictionary of row-index
-lists. Neither overlap backend nor `condition_bits()` computes the expected
-partition.
+lists. Neither backend, `condition_bits()`, nor the partition provider computes
+the expected partition.
 
 The tests enumerate every Boolean pattern for condition counts 0 through 8,
 reverse input order, and repeat exact records. All display unit labels are the
-same, so a label-based join or deduplication would fail. They compare each
-region's ordered index list, each row's signature, region enumeration, and a
-frequency table requiring every original index to occur once.
+same, so label-based joining or deduplication would fail. They compare region
+order, each ordered index list, each row's signature, and a frequency table
+requiring every original index once. Equal total counts alone could hide a
+missing row and a repeated row.
 
-A second fixture combines duplicate conditions, complementary conditions,
+The second fixture combines duplicate conditions, complementary conditions,
 null and missing cells, and an always-false null comparison. Three condition
-orders verify that unreachable regions remain empty and that permutations
-change signature positions without losing observations. There are two unittest
-methods with 12 subcases.
+orders verify unreachable empty regions and column permutations. A separate
+boundary check rejects width 9 before either backend or input is opened.
+The provider also checks empty input, one-shot iterators, Boolean type and
+shape validation with an independent oracle.
 
-The low-level overlap API accepts zero or one condition; the grid display
-requires 2 through 8. Testing the low-level boundary does not change that display
-contract. Existing `tests/test_overlap_stdlib.py` still checks native/stdlib
-parity and scalar/schema boundaries; `tests/test_venn.py` checks the figure
-specifications. The independent index oracle complements those tests because
-the two backends share `_patterns()` and `_overlap_result()`.
-
-The test file has a specific basename and supports both the standalone module
-and pytest's canonical `dragowing` module. It does not require changes to Aoi's list of
-special-case test basenames or to pytest's import mode.
-
-## Limits
-
-Applying the model to Python requires well-shaped Boolean signatures and
-correspondence between `_patterns()` and the model's complete finite
-enumeration. Input parsing, null semantics, floating-point comparisons, schema
-inference, and unsupported-input rejection remain Python responsibilities.
-Their supported range is documented in
-[the stdlib overlap guide](overlap-stdlib.md).
-
-The proof does not verify the whole Python program, native dependencies,
-Plotly, browser rendering, color or layout choices, image appearance, or the
-scientific correctness of the conditions. `structure_figure()` and its XYZ
-coordinate rendering are outside this model. DRAgoWing continues to display
-recorded results; the partition proof adds no scientific judgment.
-
-## Run
-
-The connection tests need no third-party libraries or Lean:
+Existing `tests/test_overlap_stdlib.py` checks native/stdlib parity and scalar
+schema boundaries; `tests/test_venn.py` checks figure specifications.
+Both backends now share the partition provider, so parity alone cannot validate
+partition correctness. The independent consumer oracle remains necessary.
+`tests/test_distribution.py` exercises the provider from the installed wheel
+outside the source checkout and verifies exact packaged source bytes.
 
 ```sh
 python -S -m unittest discover -s tests -p test_formal_overlap_partition.py -v
 ```
 
-With the parent repository checked out alongside this repository as
-`myon-bioinformatics`, run the shared verifier:
+## Limits and responsibilities
 
-```sh
-python -S ../myon-bioinformatics/lean_verify.py \
-  --cwd formal --required --json-output build/lean-verification.json \
-  --theorem DRAgoWing.region_contains_exact_signature \
-  --theorem DRAgoWing.every_row_once \
-  OverlapPartition.lean
-```
+The mathematical model describes exact signature membership. The connection
+between Boolean tuples, bit codes and Python's one-pass bucket algorithm is
+tested; it is not a proof of all Python executions. Parsing, null semantics,
+native schema boundaries and unsupported-input rejection remain in their
+existing consumer adapters. In particular, the three-valued PythDRagoras
+`compare_condition()` is not substituted for DRAgoWing's documented false-on-null
+native-parity contract.
 
-The dedicated CI lane uses the parent workflow at a fixed commit. Missing Lean
-means **unverified** and fails the required lane. Proof failure, warnings,
-`sorryAx`, and unexpected axiom dependencies also fail. Normal Python execution
-and its tests do not require Lean.
+No statistical analysis, scientific truth or empirical validity follows from a
+complete finite partition. PythDRagoras owns the generic operation and proof;
+DRAgoWing owns labels and rendering. Plotly, browser appearance, XYZ coordinate
+rendering and scientific interpretation are outside the model. The runtime
+remains standard-library-only and imports no SakAnalytics analysis modules.

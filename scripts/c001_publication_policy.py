@@ -6,7 +6,7 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nagoyaction"))
-import nagoyaction as gate  # 🚦 publication-gate の節（旧 publication_gate.py）
+import nagoyaction as gate  # 🚦 publication-gate の節
 
 # 終了コード（sysexits.h の慣習、Issue #30）。c001 の scripts 群ではここを定義元とし、
 # publish / run_c001_replay_stage / annotate はこの値を import して使う。

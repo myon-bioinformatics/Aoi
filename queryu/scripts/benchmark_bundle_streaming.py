@@ -69,12 +69,13 @@ def check_round_trip(source, rows, archive, destination, *, spell=None, expected
     outcome = cs.import_bundle(restored, archive, spell=spell)
     assert outcome["added"] == len(rows), outcome
     assert outcome["already_present"] == 0, outcome
-    assert sorted((row["key"], row["sha256"], row["bytes"]) for row in cs.query(restored)) == sorted(
+    restored_rows = cs.query(restored)
+    assert sorted((row["key"], row["sha256"], row["bytes"]) for row in restored_rows) == sorted(
         (row["key"], row["sha256"], row["bytes"]) for row in rows
     )
+    restored_by_key = {row["key"]: row for row in restored_rows}
     for row in rows:
-        actual = next(r for r in cs.query(restored) if r["key"] == row["key"])
-        assert restored.body_bytes(actual) == source.body_bytes(row)
+        assert restored.body_bytes(restored_by_key[row["key"]]) == source.body_bytes(row)
     assert outcome["bundle_sha256"] == expected_sha256
     if spell is None:
         assert measure_digest(archive) == expected_sha256

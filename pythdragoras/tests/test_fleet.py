@@ -54,7 +54,7 @@ def _env_var(tool: str) -> str:
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     sources = {
         "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
-        "vendor/py_launch.cjs": ("myon-bioinformatics/Aoi", "vendor/py_launch.cjs"),
+        "vendor/py_launch.cjs": (fleet.PARENT, "py_launch.cjs"),
         "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
         "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),
         "vendor/gh_identity-LICENSE": ("myon-bioinformatics/gh_identity", "LICENSE"),
@@ -198,7 +198,9 @@ def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch,
             raise IdentityError("repository_identity_mismatch")
         return {"sha": sha, "ref": ref}
 
-    def load(name, path):
+    def load(name, path, bootstrap=load_cli_args().load_vendored):
+        if name == "pythdragoras_cli_args":
+            return bootstrap(name, path)
         assert name == "pythdragoras_ci_gh_identity"
         assert Path(path) == ROOT / "vendor/gh_identity.py"
         return SimpleNamespace(verified_repo_ref=resolve, Error=IdentityError)
@@ -231,7 +233,9 @@ def test_ci_overlay_uses_canonical_gh_identity(monkeypatch, tmp_path):
     calls = []
     def overlay(source, destination, prefix, *, write):
         calls.append((source, destination, prefix, write))
-    def load(name, path):
+    def load(name, path, bootstrap=load_cli_args().load_vendored):
+        if name == "pythdragoras_cli_args":
+            return bootstrap(name, path)
         assert name == "pythdragoras_ci_gh_identity"
         assert Path(path) == ROOT / "vendor/gh_identity.py"
         return SimpleNamespace(overlay_checkout=overlay)

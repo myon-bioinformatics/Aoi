@@ -22,7 +22,7 @@ ACCEPTED = {
     "vendor/cli_args.py",
     "vendor/fleet_check.py",
     "vendor/xprobe.py",
-}  # 🔁 locked destinations; they follow main
+}  # Locked destinations; own sources follow main.
 ACTION_PINS = {
     "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",
     "astral-sh/setup-uv": "36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
@@ -35,13 +35,16 @@ def _workflow_text():
     return (ROOT / ".github/workflows" / "ci.yml").read_text(encoding="utf-8")
 
 
-# ==== vendor lock: 親の fleet_check（旧 test_no_vendor_lock_is_kept は「lock が無いこと」を見ていた。uv tool はルートの pyproject）
+# ==== vendor lock: 親の fleet_check
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     rows = fleet.check_lock(ROOT)
     assert set(rows) == set(ACCEPTED)
     row = rows["vendor/fleet_check.py"]
     assert (row["repository"], row["source"]) == (fleet.PARENT, "fleet_check.py")
+    row = rows["vendor/xprobe.py"]
+    assert (row["repository"], row["source"]) == ("myon-bioinformatics/xprobe", "xprobe.py")
+    assert row["ref"] == "main"  # 🔁 own sources follow main
 
 
 # ==== parent pins: local rollout contract; adopted vendor locks are deliberately independent
@@ -155,10 +158,11 @@ def test_aoi_resolver_reuses_reviewed_gh_identity(monkeypatch, tmp_path):
     ghi = SimpleNamespace(repo_identity=Mock(return_value={"head": "a" * 40}))
     provider = load_cli_args()
     assert helper.load_cli_args() is provider
-    loader = Mock(return_value=ghi)
+    bootstrap = provider.load_vendored
+    loader = Mock(side_effect=lambda name, path: bootstrap(name, path) if name == "blueprobe_cli_args" else ghi)
     monkeypatch.setattr(provider, "load_vendored", loader)
     assert helper.cmd_resolve_aoi(tmp_path / "gh_identity.py") == 0
-    loader.assert_called_once_with("blueprobe_ci_gh_identity", tmp_path / "gh_identity.py")
+    loader.assert_called_with("blueprobe_ci_gh_identity", tmp_path / "gh_identity.py")
     ghi.repo_identity.assert_called_once_with(
         "myon-bioinformatics/Aoi", expected_id=1402862784,
         expected_branch="main", transport="urllib", timeout=60,
@@ -206,21 +210,21 @@ def test_ci_checkout_verification_preserves_raw_git_bytes(tmp_path, monkeypatch)
 
     monkeypatch.setattr(cli, "run_command", head)
     monkeypatch.setattr(cli, "run_command_bytes", blob)
-    assert helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha, queryu_sha=sha) == 0
-    assert len(seen) == 4
+    assert helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha) == 0
+    assert len(seen) == 3
     source.write_bytes(b"\xfe\x00line\n")
     with pytest.raises(SystemExit):
-        helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha, queryu_sha=sha)
+        helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha)
     seen.clear()
     with pytest.raises(SystemExit):
-        helper.cmd_verify_checkouts(root, aoi_sha="b" * 40, lab_sha=sha, queryu_sha=sha)
+        helper.cmd_verify_checkouts(root, aoi_sha="b" * 40, lab_sha=sha)
     assert len(seen) == 1
 
 
-def test_aoi_resolver_checkout_is_pinned_and_precedes_resolution():
+def test_aoi_resolver_checkout_follows_main_and_precedes_resolution():
     job = fleet.workflow_job(ROOT, "resolve-vendor")
     assert "repository: myon-bioinformatics/gh_identity" in job
-    assert "ref: bc31ba5598c5e7e3ad14be29d2f47bdbd5f72841" in job
+    assert "repository: myon-bioinformatics/gh_identity\n          ref: main" in job
     assert "GH_TOKEN: ${{ github.token }}" in job
-    assert job.index("Check out reviewed gh_identity resolver") < job.index("Resolve Aoi ref")
+    assert job.index("Check out gh_identity resolver") < job.index("Resolve Aoi ref")
     assert "resolve-aoi --gh-identity .test-deps/gh-identity/gh_identity.py" in job

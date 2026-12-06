@@ -54,7 +54,7 @@ def _env_var(tool: str) -> str:
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     sources = {
         "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
-        "vendor/py_launch.cjs": ("myon-bioinformatics/Aoi", "vendor/py_launch.cjs"),
+        "vendor/py_launch.cjs": (fleet.PARENT, "py_launch.cjs"),
         "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
         "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),
         "vendor/gh_identity-LICENSE": ("myon-bioinformatics/gh_identity", "LICENSE"),

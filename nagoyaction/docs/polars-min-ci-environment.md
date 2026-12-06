@@ -3,7 +3,7 @@
 The `polars-min` job in `.github/workflows/ci.yml` still runs the same real-Polars
 reference, the six existing vendor tests, the installed-Polars absence check,
 the vendored-minimal collect, and the final byte comparison. It does not replace
-the real baseline with a stub or reduce the ordinary Python 3.11–3.15 test matrix.
+the real baseline with a stub or reduce the ordinary Python 3.12–3.15 test matrix.
 
 Only this job's environment setup changes:
 

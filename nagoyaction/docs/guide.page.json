@@ -11,7 +11,7 @@
       "items": [
         "📄 単一ファイル",
         "🧰 標準ライブラリのみ",
-        "🐍 Python 3.11+"
+        "🐍 Python 3.12+"
       ]
     },
     {
@@ -27,7 +27,7 @@
               "blocks": [
                 {
                   "type": "text",
-                  "text": "Python 3.11 以上と git が必要です。inbox の例はリポジトリ全体を取得して実行します。"
+                  "text": "Python 3.12 以上と git が必要です。inbox の例はリポジトリ全体を取得して実行します。"
                 },
                 {
                   "type": "output",
@@ -150,7 +150,7 @@
               "blocks": [
                 {
                   "type": "text",
-                  "text": "Python 3.11+ と curl があれば、スクリプトだけでヘルプを確認できます。上の inbox の例には別ファイルの pipelines/inbox.toml が必要です。全コマンドと引数は「機能全一覧」を参照してください。"
+                  "text": "Python 3.12+ と curl があれば、スクリプトだけでヘルプを確認できます。上の inbox の例には別ファイルの pipelines/inbox.toml が必要です。全コマンドと引数は「機能全一覧」を参照してください。"
                 },
                 {
                   "type": "output",
@@ -214,7 +214,7 @@
                 },
                 {
                   "label": "⚡ uv",
-                  "intro": "uv で Python 3.11 以上を選んで実行します。",
+                  "intro": "uv で Python 3.12 以上を選んで実行します。",
                   "runbook": {
                     "key": "nagoyaction/uv",
                     "steps": [

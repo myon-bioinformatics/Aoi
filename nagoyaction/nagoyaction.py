@@ -21,13 +21,13 @@ GitHub Actions のワークフローは `python nagoyaction/nagoyaction.py run <
   その他  run が、失敗した手順自身の終了コードを返す。手順が 2 で終わったときと
           定義の誤り（2）は、stderr の error.code（step か pipeline / usage / toml / io）で区別する
 
-標準ライブラリだけで書く（Python 3.11+、tomllib）。1ファイルをコピーすれば他のリポジトリでも使える。
+標準ライブラリだけで書く（Python 3.12+、tomllib）。1ファイルをコピーすれば他のリポジトリでも使える。
 
 パイプライン定義:
   name = "..."
   root = "../.."                       # 手順を実行するディレクトリ（定義ファイルからの相対）
   [requires]
-  python = "3.11"
+  python = "3.12"
   tools = ["git", "uv"]                # 必須
   optional = ["gh"]                    # なくても実行できる（警告のみ）
   [vars]
@@ -114,7 +114,7 @@ def doctor(p: dict, *, offline: bool = False, which=shutil.which) -> list[dict]:
     """確認結果の一覧。level は ok / warn / fail。"""
     req = p.get("requires", {})
     checks = []
-    need = tuple(int(x) for x in str(req.get("python", "3.11")).split("."))
+    need = tuple(int(x) for x in str(req.get("python", "3.12")).split("."))
     have = sys.version_info[: len(need)]
     checks.append({"check": "python", "level": "ok" if have >= need else "fail",
                    "detail": f"{sys.version.split()[0]} (requires >= {'.'.join(map(str, need))})"})
@@ -306,7 +306,7 @@ def show(p: dict, *, var_overrides=None, json_output: bool = False) -> str:
         "name": p.get("name", ""),
         "root": str(p["_root"]),
         "requires": {
-            "python": req.get("python", "3.11"),
+            "python": req.get("python", "3.12"),
             "tools": req.get("tools", []),
             "optional": req.get("optional", []),
         },
@@ -1521,7 +1521,7 @@ def local_forge_main(argv=None, prog: str = "nagoyaction hub"):
 # `.localci/refs.env` は追記しない。キーごとに1行へ原子的に書き換え、同じキーは
 # 後の値を残し、並びはファイルに最初に出た順を保つ。
 #
-# 標準ライブラリだけ（Python 3.11+）。
+# 標準ライブラリだけ（Python 3.12+）。
 # ====================================================================================================
 
 class LocalCIError(Exception):
@@ -3819,8 +3819,12 @@ def uses_style_problem(raw: str, comment: str) -> str | None:
 
 def uses_problems(root: Path, *, nested: bool = False) -> list[str]:
     """🧷 `path:line: problem (raw)` for every uses that breaks the pin policy."""
+    return _uses_style_problems(root, uses_lines(root, nested=nested))
+
+
+def _uses_style_problems(root, rows):
     return [f"{path.relative_to(root).as_posix()}:{lineno}: {problem} ({raw})"
-            for path, lineno, raw, comment in uses_lines(root, nested=nested)
+            for path, lineno, raw, comment in rows
             if (problem := uses_style_problem(raw, comment))]
 
 
@@ -3836,9 +3840,13 @@ def _uses_tag_commit(repository: str, tag: str) -> str:
 
 def uses_hash_problems(root: Path, *, nested: bool = False, resolve=_uses_tag_commit) -> list[str]:
     """🔐 SHA pins whose `# vX.Y.Z` tag names another commit (sub-actions share their repository's tag)."""
+    return _uses_hash_problems(root, uses_lines(root, nested=nested), resolve)
+
+
+def _uses_hash_problems(root, rows, resolve):
     found: list[str] = []
     resolved: dict[tuple[str, str], str] = {}
-    for path, lineno, raw, comment in uses_lines(root, nested=nested):
+    for path, lineno, raw, comment in rows:
         if "@" not in raw:
             continue
         action, rev = raw.rsplit("@", 1)
@@ -3861,11 +3869,14 @@ def uses(*argv: str, resolve=_uses_tag_commit) -> int:
     parser.add_argument("--warn", action="store_true", help="⚠️ 不一致を警告にして終了 0（タグを解決できないときは 2）")
     args = parser.parse_args(list(argv))
     root = args.root.resolve()
-    found = uses_problems(root, nested=args.nested)
+    rows = uses_lines(root, nested=args.nested)
+    if args.check_hashes:
+        rows = list(rows)  # Both checks use the same parsed snapshot.
+    found = _uses_style_problems(root, rows)
     error = None
     if args.check_hashes:
         try:
-            found += uses_hash_problems(root, nested=args.nested, resolve=resolve)
+            found += _uses_hash_problems(root, rows, resolve)
         except UsesHashError as exc:
             error = exc
     for item in found:

@@ -49,11 +49,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "c13f5cf95effba987816734a6a53937cee03340b",
+      "commit": "3e216e5121849d25eb4aa1358e2c3099ca351ebc",
       "source": "tools/stdlib_min/numpy_linalg_min.py",
       "destination": "shrink/numpy_linalg_min.py",
-      "blob_sha": "8ae5dce2803f99f07f212e61fb4a2dc033261752",
-      "sha256": "b89f046536a379dfc2ea1b35320ce1d341626ce48e88598a742d9b4627b4418e"
+      "blob_sha": "cd460f472401a6815a156511585d83e46c866dce",
+      "sha256": "c5bf3970508202d957bb49883d12781bbf988d648e466c430fdfa82a38245987"
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",

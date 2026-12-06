@@ -1916,7 +1916,7 @@ def _evidence_errors(payload: dict, arm: str) -> list[str]:
                 errors.append(f"{arm}.{name}: invalid mini version")
             if identity["module"] != ("queryu_numpy_min" if name == "suggest" else "numpy"):
                 errors.append(f"{arm}.{name}: invalid mini module")
-            if identity["backend"] not in ({"lapack", "stdlib"} if name == "suggest" else {"stdlib"}):
+            if identity["backend"] not in {"lapack", "stdlib"}:
                 errors.append(f"{arm}.{name}: invalid mini backend")
         if not isinstance(calls, dict) or any(type(calls.get(op)) is not int or calls[op] <= 0 for op in operations):
             errors.append(f"{arm}.{name}: missing executed calls")

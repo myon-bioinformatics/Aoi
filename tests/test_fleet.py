@@ -71,7 +71,7 @@ def test_query_retention_keeps_evidence_without_obsolete_benchmark():
                for samples in receipt["peak_bytes"].values())
 
 
-# ==== 🧾 CI receipts（旧 test_ci_blueprobe_sources.py）: select the pinned layout without relaxing byte identity
+# ==== 🧾 CI receipts: select the pinned layout without relaxing byte identity
 
 
 @pytest.mark.parametrize('layout', ['probelib/', '', 'npb/'])

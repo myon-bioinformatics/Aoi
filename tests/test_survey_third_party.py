@@ -89,6 +89,47 @@ def test_survey_counts_aliases_dynamic_imports_and_declared_names(tmp_path):
     assert "localmod" not in data["packages"]
 
 
+def test_import_inventory_static_and_dynamic_in_one_walk(monkeypatch):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    tree = survey.ast.parse(
+        "import numpy.linalg as la, numpy\n"
+        "from numpy.linalg import svd as decompose, norm\n"
+        "from numpy import *\n"
+        "from .numpy import ignored\n"
+        "from . import ignored_too\n"
+        "import polars as pl\n"
+        "__import__('numpy.linalg')\n"
+        "importlib.import_module('polars.io')\n"
+        "importlib.import_module(module_name)\n"
+        "__import__('')\n"
+        "__import__()\n"
+        "importlib.import_module(name='ignored')\n"
+        "other_call('ignored')\n"
+        "if enabled:\n"
+        "    __import__('nested')\n"
+        "__import__('last')\n"
+    )
+    walk = survey.ast.walk
+    calls = []
+
+    def counted(node):
+        calls.append(node)
+        return walk(node)
+
+    monkeypatch.setattr(survey.ast, "walk", counted)
+    modules, names, counts, dynamic = survey._import_inventory(tree)
+    assert calls == [tree]
+    assert modules == {"la": ("numpy", "linalg"), "numpy": ("numpy", ""),
+                       "pl": ("polars", "")}
+    assert names == {"decompose": ("numpy", "linalg.svd"),
+                     "norm": ("numpy", "linalg.norm")}
+    assert counts == {"numpy": 4, "polars": 1}
+    assert dynamic == [("numpy", 7), ("polars", 8), ("*", 9), ("*", 10),
+                       ("last", 16), ("nested", 15)]
+
+
 def test_third_party_trace_counts_outermost_chains(tmp_path, monkeypatch):
     sys.path.insert(0, str(ROOT / "scripts"))
     import stdlib_min as survey

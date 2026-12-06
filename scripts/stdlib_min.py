@@ -193,18 +193,21 @@ def _attr_chain(node: ast.AST) -> list[str] | None:
     return None
 
 
-def _aliases(tree: ast.AST) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
-    """Local name -> (top-level package, attribute prefix).
+def _import_inventory(tree: ast.AST) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]], Counter, list[tuple[str, int]]]:
+    """Collect static and dynamic import observations in one walk.
 
     ``import numpy.linalg as la`` maps ``la`` to ``("numpy", "linalg")``.
     ``from numpy.linalg import svd`` maps ``svd`` to ``("numpy", "linalg.svd")``.
     """
     modules: dict[str, tuple[str, str]] = {}
     names: dict[str, tuple[str, str]] = {}
+    tops: Counter = Counter()
+    dynamic: list[tuple[str, int]] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 top = alias.name.split(".", 1)[0]
+                tops[top] += 1
                 rest = alias.name[len(top) + 1:]
                 if alias.asname:
                     modules[alias.asname] = (top, rest)
@@ -212,32 +215,26 @@ def _aliases(tree: ast.AST) -> tuple[dict[str, tuple[str, str]], dict[str, tuple
                     modules[top] = (top, "")
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             top = node.module.split(".", 1)[0]
+            tops[top] += 1
             rest = node.module[len(top) + 1:]
             for alias in node.names:
                 if alias.name == "*":
                     continue
                 full = f"{rest}.{alias.name}" if rest else alias.name
                 names[alias.asname or alias.name] = (top, full)
-    return modules, names
-
-
-def _dynamic_imports(tree: ast.AST) -> list[tuple[str, int]]:
-    found = []
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call) or not node.args:
-            continue
-        func = node.func
-        is_dynamic = (isinstance(func, ast.Name) and func.id == "__import__") or (
-            isinstance(func, ast.Attribute) and func.attr == "import_module"
-        )
-        if not is_dynamic:
-            continue
-        arg = node.args[0]
-        if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and arg.value:
-            found.append((arg.value.split(".", 1)[0], node.lineno))
-        else:
-            found.append(("*", node.lineno))
-    return found
+        elif isinstance(node, ast.Call) and node.args:
+            func = node.func
+            is_dynamic = (isinstance(func, ast.Name) and func.id == "__import__") or (
+                isinstance(func, ast.Attribute) and func.attr == "import_module"
+            )
+            if not is_dynamic:
+                continue
+            arg = node.args[0]
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and arg.value:
+                dynamic.append((arg.value.split(".", 1)[0], node.lineno))
+            else:
+                dynamic.append(("*", node.lineno))
+    return modules, names, tops, dynamic
 
 
 def survey__uses(tree: ast.AST, modules: dict[str, tuple[str, str]], names: dict[str, tuple[str, str]]) -> dict[str, Counter]:
@@ -257,17 +254,6 @@ def survey__uses(tree: ast.AST, modules: dict[str, tuple[str, str]], names: dict
             top, full = names[node.id]
             found.setdefault(top, Counter())[full] += 1
     return found
-
-
-def _import_tops(tree: ast.AST) -> Counter:
-    tops: Counter = Counter()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                tops[alias.name.split(".", 1)[0]] += 1
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            tops[node.module.split(".", 1)[0]] += 1
-    return tops
 
 
 def tree_of(rel: Path) -> str:
@@ -307,10 +293,8 @@ def survey_survey(root: Path = ROOT, *, matches=(), excludes=()) -> dict:
             unparsed.append(rel)
             continue
         _tag_parents(tree)
-        modules, names = _aliases(tree)
+        modules, names, imports, dynamic = _import_inventory(tree)
         uses = survey__uses(tree, modules, names)
-        imports = _import_tops(tree)
-        dynamic = _dynamic_imports(tree)
         for name, line in dynamic:
             if name == "*":
                 nonliteral.append({"file": rel, "line": line})

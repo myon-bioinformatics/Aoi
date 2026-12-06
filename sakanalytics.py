@@ -298,11 +298,22 @@ def pythagorean_balance(favorable, adverse, *, exponent):
         raise ValueError("exponent must be positive")
     if favorable == adverse == 0:
         return None
-    if favorable >= adverse:
-        ratio = (adverse/favorable)**exponent
-        return 1/(1+ratio)
-    ratio = (favorable/adverse)**exponent
-    return ratio/(1+ratio)
+    if favorable == 0:
+        return 0.0
+    if adverse == 0:
+        return 1.0
+    smaller, larger = min(favorable, adverse), max(favorable, adverse)
+    ratio = smaller / larger
+    # A tiny ratio may underflow before exponentiation even when its power
+    # is representable. Close magnitudes need log1p to preserve their gap.
+    if ratio >= 0.5:
+        log_ratio = math.log1p((smaller - larger) / larger)
+    elif ratio < 2**-1022:
+        log_ratio = math.log(smaller) - math.log(larger)
+    else:
+        log_ratio = math.log(ratio)
+    power = math.exp(exponent * log_ratio)
+    return 1/(1+power) if favorable >= adverse else power/(1+power)
 
 
 def weighted_observed_proportion(weights, observations) -> dict:

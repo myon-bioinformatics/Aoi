@@ -389,6 +389,10 @@ def test_pythagorean_balance_boundaries_scale_and_symmetry():
     assert ep.pythagorean_balance(4, 3, exponent=2) == pytest.approx(16/25)
     assert ep.pythagorean_balance(3e300, 4e300, exponent=2) == pytest.approx(9/25)
     assert ep.pythagorean_balance(3e-300, 4e-300, exponent=2) == pytest.approx(9/25)
+    # The unpowered ratio underflows, but with a fractional exponent
+    # the score must remain away from either endpoint.
+    assert ep.pythagorean_balance(1e-300, 1e300, exponent=.001) == pytest.approx(1/(1+10**.6))
+    assert ep.pythagorean_balance(1e300, 1e-300, exponent=.001) == pytest.approx(1/(1+10**-.6))
     assert ep.pythagorean_balance(10, 0, exponent=2) == 1
     assert ep.pythagorean_balance(0, 10, exponent=2) == 0
     assert ep.pythagorean_balance(5, 5, exponent=1.83) == .5

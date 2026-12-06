@@ -9,7 +9,7 @@ new data acquisition and arbitrary research tasks are not connected.
 
 ## Explicit enablement
 
-POSIX (Linux/macOS) and Python 3.11+ are required. Install Aoi's locked dependencies
+POSIX (Linux/macOS) and Python 3.12+ are required. Install Aoi's locked dependencies
 first, then run from the trusted Aoi checkout (NagoyAction lives at `nagoyaction/`):
 
 ```bash

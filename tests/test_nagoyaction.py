@@ -41,7 +41,7 @@ def write(tmp_path, text):
 BASIC = """
 name = "t"
 [requires]
-python = "3.11"
+python = "3.12"
 tools = ["git"]
 optional = ["gh"]
 [vars]
@@ -101,7 +101,7 @@ def test_doctor_offline_needs_outputs_of_network_steps(tmp_path):
 
 
 def test_doctor_python_version_gate(tmp_path):
-    p = na.load(write(tmp_path, BASIC.replace('python = "3.11"', 'python = "99.0"')))
+    p = na.load(write(tmp_path, BASIC.replace('python = "3.12"', 'python = "99.0"')))
     assert na.doctor(p, which=lambda t: "/x")[0]["level"] == "fail"
 
 
@@ -263,7 +263,7 @@ def write_pipeline(directory: Path, text: str) -> Path:
 OK_PIPELINE = """
 name = "t"
 [requires]
-python = "3.11"
+python = "3.12"
 tools = ["git"]
 [[step]]
 name = "local"
@@ -331,7 +331,7 @@ def test_cli_json_doctor_show_run_and_errors(tmp_path):
     missing_tool = write_pipeline(tmp_path / "badtool", """
 name = "t"
 [requires]
-python = "3.11"
+python = "3.12"
 tools = ["nagoyaction-missing-tool"]
 [[step]]
 name = "local"
@@ -348,7 +348,7 @@ run = ["python", "-c", "print(1)"]
     step = write_pipeline(tmp_path / "step", """
 name = "t"
 [requires]
-python = "3.11"
+python = "3.12"
 [[step]]
 name = "fail"
 run = %s

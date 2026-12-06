@@ -125,7 +125,7 @@ _TOP = str(Path(__file__).resolve().parents[1])
 if _TOP not in sys.path:
     sys.path.insert(1, _TOP)
 
-from sakanalytics import check_eps, lift
+from sakanalytics import check_eps, lift, pythagorean_balance
 
 K_FIXED = 1.83
 PYTHAGENPAT_EXP = 0.287
@@ -521,7 +521,7 @@ def _pythag_gap(rf: list[int], ra: list[int]) -> float | None:
     r, a = sum(rf), sum(ra)
     if r == 0 or a == 0 or w + l_ == 0:
         return None
-    return w - (w + l_) / (1 + (a / r) ** K_FIXED)
+    return w - (w + l_) * pythagorean_balance(r, a, exponent=K_FIXED)
 
 
 def boundary_features(tg: pl.DataFrame, st: pl.DataFrame) -> pl.DataFrame:
@@ -1356,7 +1356,7 @@ def log5(p: float, q: float) -> float:
 def _pythag_wpct(rf: int, ra: int) -> float | None:
     if rf <= 0 and ra <= 0:
         return None
-    return 1 / (1 + (ra / rf) ** K_FIXED) if rf > 0 else 0.0
+    return pythagorean_balance(rf, ra, exponent=K_FIXED)
 
 
 def _pair34_diff(out: pl.DataFrame, cols: list[str]) -> pl.DataFrame:

@@ -2970,8 +2970,9 @@ def heat_color(value, low, high, levels=0):
 def heatmap_scene(source):
     """Import a numeric matrix or ONE Plotly heatmap trace; row zero is at top.
 
-    This imports data, not Plotly layout/axis rendering. Keep source metadata so
-    the scene is an editable composition, never a replacement research result.
+    This imports data, not Plotly layout/axis rendering. Keep source metadata
+    unchanged and detach editable values/labels, so editing the scene cannot
+    modify the source research result. Null axes use positional labels.
     """
     if isinstance(source, list):
         trace = {'z': source}
@@ -3001,14 +3002,16 @@ def heatmap_scene(source):
     if not safe(low) or not safe(high):
         raise ValueError('finite JavaScript-safe color range required')
     heat_color(low, low, high)
-    x, y = trace.get('x', list(range(len(z[0])))), trace.get('y', list(range(len(z))))
+    x, y = trace.get('x'), trace.get('y')
+    x = list(range(len(z[0]))) if x is None else x
+    y = list(range(len(z))) if y is None else y
     if not isinstance(x, list) or not isinstance(y, list) or len(x) != len(z[0]) or len(y) != len(z):
         raise ValueError('axis label counts do not match matrix')
     return {'schema': 'ironmate-image-studio/1', 'width': 1280, 'height': 720, 'background': '#FFFFFF',
             'layers': [{'id': 'heatmap', 'kind': 'heatmap', 'name': 'Heatmap', 'x': 80, 'y': 90,
                         'w': 1120, 'h': 520, 'rotation': 0, 'opacity': 1,
-                        'z': z, 'xlabels': x, 'ylabels': y, 'low': low, 'high': high,
-                        'levels': 0, 'labels': True}], 'source': source}
+                        'z': deepcopy(z), 'xlabels': deepcopy(x), 'ylabels': deepcopy(y),
+                        'low': low, 'high': high, 'levels': 0, 'labels': True}], 'source': source}
 
 
 def build_parser() -> argparse.ArgumentParser:

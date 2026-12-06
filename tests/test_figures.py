@@ -706,3 +706,40 @@ def test_shared_matrix_color_range_and_cell_projection():
         with pytest.raises(ValueError):
             matrix_colors(rows, color_range=[0,4])
 
+
+
+
+def test_editable_heatmap_scene_preserves_source_and_detaches_layer():
+    from copy import deepcopy
+    from dragowing import heatmap_scene
+
+    source = {"data": [{"type": "heatmap", "z": [[-2.123456789012345, None], [0, 2]],
+                        "x": ["列A", "列B"], "y": ["行1", "行2"], "zmin": -4, "zmax": 8}],
+              "layout": {"title": {"text": "original"}}}
+    original = deepcopy(source)
+    scene = heatmap_scene(source)
+    layer = scene["layers"][0]
+    assert scene["schema"] == "ironmate-image-studio/1"
+    assert scene["source"] is source
+    assert (layer["z"], layer["xlabels"], layer["ylabels"], layer["low"], layer["high"]) == (
+        source["data"][0]["z"], ["列A", "列B"], ["行1", "行2"], -4, 8)
+    layer["z"][0][0] = 100
+    layer["xlabels"][0] = "edited"
+    layer["ylabels"][0] = "edited"
+    assert source == original
+    assert heatmap_scene(source)["layers"][0]["z"] == original["data"][0]["z"]
+
+
+def test_editable_heatmap_scene_defaults_and_rejects_invalid_input():
+    import pytest
+    from dragowing import heatmap_scene
+
+    for source in ([[None, None]], {"z": [[None, None]], "x": None, "y": None}):
+        layer = heatmap_scene(source)["layers"][0]
+        assert (layer["xlabels"], layer["ylabels"], layer["low"], layer["high"]) == ([0, 1], [0], 0, 1)
+        assert layer["z"] == [[None, None]]
+    for bad in ([[True]], [[float("inf")]], [[2 ** 53]], [[1e100]], [[2 ** 1024]],
+                [[1], [1, 2]], [], {"data": []}, {"z": [[1]], "x": []},
+                {"z": [[1]], "zmin": 2, "zmax": 1}):
+        with pytest.raises(ValueError):
+            heatmap_scene(bad)

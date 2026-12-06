@@ -2,9 +2,8 @@
 
     python -S scripts/repo_checks.py <処理> [その処理の引数]
 
-処理: shared_tools_lock（shared-tools.lock.json の sha256 と共有ツールのバイト）、
-shared_tool_consumers（子が使う共有ツールの写しと各子のロック）、lab_nano_environment（オフラインのラボの依存の集合）。
-旧 check_<処理>.py の 1 本が 1 つのサブコマンド。説明と引数は各関数の説明（旧ファイルの冒頭）にある。
+処理: lab_nano_environment（オフラインのラボの依存の集合）。
+共有ツールの写しの照合は vendor.lock.json（親の vendor_sync / fleet_check）が受け持つ。
 uses の書き方は NagoyAction（python -S nagoyaction/nagoyaction.py uses --root . --nested）が見る。
 """
 from __future__ import annotations
@@ -14,7 +13,6 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 import tomllib
 import urllib.error
@@ -28,21 +26,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from aoi_paths import load_cli_args
 
+cli = load_cli_args()
 
-# ==== shared_tools_lock（旧 check_shared_tools_lock.py）
 
-SHARED_TOOLS_LOCK_DOC = """shared-tools.lock.json の sha256 を、Aoi に置いた共有ツールのバイトと照合する。
-
-schema は vendor-lock/1。各エントリは path、sha256、source（Aoi）、実際に使っている子（consumers、空も可）。
-子の main の SHA は lock に書かない。--resolve-consumers のときだけ git ls-remote で
-取り、child-heads.json の repository_id と GitHub の id を照合して、SHA を出す。
-"""
-LOCK_NAME = "shared-tools.lock.json"
-SOURCE = "myon-bioinformatics/Aoi"
-HEX64 = re.compile(r"[0-9a-f]{64}")
-SHARED_TOOLS_LOCK_HEX40 = re.compile(r"[0-9a-f]{40}")
-ENTRY_KEYS = {"path", "sha256", "source", "consumers"}
-
+# ==== git と GitHub repository id（check_child_heads・sync_child_heads が使う）
 
 def _git_env() -> dict:
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
@@ -50,76 +37,9 @@ def _git_env() -> dict:
     return env
 
 
-def load_lock(root: Path) -> dict:
-    return json.loads((root / LOCK_NAME).read_text(encoding="utf-8"))
-
-
-def shared_tools_lock_problems(root: Path, lock: dict | None = None) -> list[str]:
-    """lock とファイルの不一致。空なら一致。"""
-    found: list[str] = []
-    if lock is None:
-        try:
-            lock = load_lock(root)
-        except (OSError, json.JSONDecodeError) as exc:
-            return [f"{LOCK_NAME} を読めない: {exc}"]
-    if not isinstance(lock, dict) or lock.get("schema") != "vendor-lock/1" or set(lock) != {"schema", "files"}:
-        return [f"{LOCK_NAME} は vendor-lock/1 の schema と files だけ"]
-    files = lock["files"]
-    if not isinstance(files, list) or not files:
-        return [f"{LOCK_NAME} の files が空"]
-    heads_path = root / "child-heads.json"
-    try:
-        heads = json.loads(heads_path.read_text(encoding="utf-8"))["heads"]
-    except (OSError, json.JSONDecodeError, KeyError) as exc:
-        return [f"child-heads.json を読めない: {exc}"]
-    paths = []
-    for index, entry in enumerate(files):
-        where = f"files[{index}]"
-        if not isinstance(entry, dict) or set(entry) != ENTRY_KEYS:
-            found.append(f"{where} のキーは path, sha256, source, consumers")
-            continue
-        path = entry["path"]
-        if not isinstance(path, str) or not path or path.startswith("/") or ".." in path.split("/"):
-            found.append(f"{where} の path が相対パスでない")
-            continue
-        paths.append(path)
-        if entry["source"] != SOURCE:
-            found.append(f"{path}: source は {SOURCE}")
-        consumers = entry["consumers"]
-        if (not isinstance(consumers, list) or len(set(consumers)) != len(consumers)
-                or not set(consumers) <= set(heads) or consumers != sorted(consumers)):
-            found.append(f"{path}: consumers は child-heads.json の子から重複なしで昇順")
-        sha = entry["sha256"]
-        if not isinstance(sha, str) or not HEX64.fullmatch(sha):
-            found.append(f"{path}: sha256 は 64 桁の hex")
-            continue
-        file = root / path
-        if not file.is_file():
-            found.append(f"{path}: ファイルがない")
-            continue
-        got = hashlib.sha256(file.read_bytes()).hexdigest()
-        if got != sha:
-            found.append(f"{path}: sha256 が違う {got} != {sha}")
-    if paths != sorted(paths):
-        found.append("files は path の昇順")
-    if len(paths) != len(set(paths)):
-        found.append("path が重複している")
-    return found
-
-
-cli = load_cli_args()
-
-
-def _ls_remote(repository: str) -> str:
-    sha = cli.ls_remote(repository, "refs/heads/main", timeout=120)
-    if sha is None or not SHARED_TOOLS_LOCK_HEX40.fullmatch(sha):
-        raise RuntimeError(f"git ls-remote {repository} に refs/heads/main がないか、取得できません")
-    return sha
-
-
 def _repository_id(repository: str, *, require_public_active: bool = False) -> tuple[int, str]:
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "aoi-shared-tools"}
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "aoi-repo-checks"}
     if token:
         headers["Authorization"] = "Bearer " + token
     req = urllib.request.Request(f"https://api.github.com/repos/{repository}", headers=headers)
@@ -129,203 +49,6 @@ def _repository_id(repository: str, *, require_public_active: bool = False) -> t
                                   or data.get("archived") is not False or data.get("default_branch") != "main"):
         raise ValueError("repository is not a public active main repository")
     return int(data["id"]), str(data.get("full_name", ""))
-
-
-def resolve_consumers(root: Path) -> str:
-    """子の最新 main を解決し、repository id を照合して Markdown を返す。"""
-    lock = load_lock(root)
-    heads = json.loads((root / "child-heads.json").read_text(encoding="utf-8"))["heads"]
-    consumers = sorted({name for entry in lock["files"] for name in entry["consumers"]})
-    checkout = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True, env=_git_env(),
-    ).stdout.strip()
-    lines = ["## Shared tool consumers", "", f"Aoi checkout `{checkout}`", ""]
-    for name in consumers:
-        expected = heads[name]["repository_id"]
-        live_id, full_name = _repository_id(name)
-        if live_id != expected or full_name.lower() != name.lower():
-            raise SystemExit(f"repository id mismatch: {name} live={live_id} {full_name} expected={expected}")
-        sha = _ls_remote(name)
-        lines.append(f"- `{name}` `{sha}` (repository id `{expected}`)")
-    lines.append("")
-    return "\n".join(lines)
-
-
-def refresh_vendored(root: Path) -> int:
-    """🔁 Copy each vendored file's sha256 from vendor.lock.json (rows follow main) into shared-tools.lock.json."""
-    vendored = {row["destination"]: row["sha256"]
-                for row in json.loads((root / "vendor.lock.json").read_text(encoding="utf-8"))["files"]}
-    lock = load_lock(root)
-    moved = 0
-    for entry in lock["files"]:
-        sha = vendored.get(entry.get("path"))
-        if sha and entry["sha256"] != sha:
-            entry["sha256"], moved = sha, moved + 1
-    if moved:
-        (root / LOCK_NAME).write_text(json.dumps(lock, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return moved
-
-
-def shared_tools_lock(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=SHARED_TOOLS_LOCK_DOC.splitlines()[0])
-    parser.add_argument("--root", type=Path, default=ROOT)
-    parser.add_argument("--warn", action="store_true", help="不一致を警告にして終了コード 0")
-    parser.add_argument("--resolve-consumers", action="store_true", help="子の main を ls-remote で解決する")
-    parser.add_argument("--refresh-vendored", action="store_true",
-                        help="🔁 vendor.lock.json の写し（main を追う行）の sha256 をこの lock へ写す")
-    args = parser.parse_args(argv)
-    root = args.root.resolve()
-    if args.resolve_consumers:
-        print(resolve_consumers(root))
-        return 0
-    if args.refresh_vendored:
-        print(f"{LOCK_NAME}: {refresh_vendored(root)} 件を vendor.lock.json に合わせた")
-        return 0
-    found = shared_tools_lock_problems(root)
-    if not found:
-        print(f"{LOCK_NAME} ok")
-        return 0
-    stream = sys.stderr
-    for item in found:
-        if args.warn:
-            print(f"::warning::{item}", file=stream)
-        else:
-            print(item, file=stream)
-    if args.warn:
-        print(f"{LOCK_NAME} の不一致は pull request では警告", file=stream)
-        return 0
-    return 1
-
-
-# ==== shared_tool_consumers（旧 check_shared_tool_consumers.py）
-
-SHARED_TOOL_CONSUMERS_DOC = """Offline consumer inventory and integrity check, respecting each child's lock.
-
-A child's recorded hash can legitimately differ from Aoi's current source.
-This checks bytes against the child's own lock, not against today's Aoi.
-Commit provenance and subtree equality remain separate checks.
-"""
-
-
-def relative(value):
-    return (isinstance(value, str) and bool(value) and not value.startswith('/')
-            and all(p not in ('', '.', '..') for p in value.split('/')))
-
-
-def inside(root, value):
-    return relative(value) and (root / value).resolve().is_relative_to(root.resolve())
-
-
-def has_symlink(root, value):
-    path = root
-    for part in value.split('/'):
-        path = path / part
-        if path.is_symlink():
-            return True
-    return False
-
-
-def shared_tool_consumers_problems(root: Path) -> list[str]:
-    # Invalid local metadata must remain an ordinary diagnostic, including --warn.
-    try:
-        return _problems(root)
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError) as exc:
-        return [f'invalid shared-tool metadata: {exc}']
-
-
-def _problems(root: Path) -> list[str]:
-    heads = json.loads((root / 'child-heads.json').read_text())['heads']
-    if not isinstance(heads, dict):
-        return ['child-heads.json: heads must be an object']
-    for repo, head in heads.items():
-        if not isinstance(head, dict) or not isinstance(head.get('optional'), dict):
-            return [f'child-heads.json: {repo}: expected head and optional objects']
-    found = shared_tools_lock_problems(root)
-    if found:
-        return found
-    shared = {e['path']: e for e in json.loads((root / 'shared-tools.lock.json').read_text())['files']}
-    heads = json.loads((root / 'child-heads.json').read_text())['heads']
-    actual = {path: set() for path in shared}
-    for repo, head in heads.items():
-        prefix = head.get('optional', {}).get('subtree_prefix')
-        if not inside(root, prefix) or has_symlink(root, prefix):
-            found.append(f'{repo}: invalid subtree_prefix')
-            continue
-        child = root / prefix
-        registered = set()
-        for filename in ('vendor.lock.json', 'shared-tools.lock.json'):
-            lockfile = child / filename
-            if not lockfile.exists() and not lockfile.is_symlink():
-                continue
-            if not inside(child, filename) or has_symlink(child, filename):
-                found.append(f'{prefix}/{filename}: lock resolves outside child or is a symlink')
-                continue
-            try:
-                document = json.loads(lockfile.read_text())
-                if not isinstance(document, dict) or document.get('schema') != 'vendor-lock/1' or not isinstance(document.get('files'), list):
-                    raise ValueError('expected vendor-lock/1 files')
-                for entry in document['files']:
-                    if not isinstance(entry, dict):
-                        raise ValueError('entry must be an object')
-                    if filename == 'vendor.lock.json':
-                        if entry.get('repository') != SOURCE:
-                            continue
-                        source, destination = entry.get('source'), entry.get('destination')
-                    else:
-                        if entry.get('source') != SOURCE:
-                            continue
-                        destination = entry.get('path')
-                        if not isinstance(destination, str) or not destination.startswith('vendor/aoi/'):
-                            raise ValueError('shared destination must be under vendor/aoi/')
-                        source = destination[len('vendor/aoi/'):]
-                    if not relative(source) or not inside(child, destination):
-                        raise ValueError('unsafe source/destination')
-                    # A provenance lock can also register LICENSE or other assets.
-                    # Account for them in the directory inventory, without inventing
-                    # a shared-tool consumer declaration for a non-tool source.
-                    if source in shared:
-                        actual[source].add(repo)
-                    elif filename == 'shared-tools.lock.json':
-                        found.append(f'{prefix}/{destination}: source absent from shared tools: {source}')
-                    if destination in registered:
-                        found.append(f'{prefix}/{destination}: duplicate child lock destination')
-                    registered.add(destination)
-                    sha = entry.get('sha256')
-                    file = child / destination
-                    if not isinstance(sha, str) or not HEX64.fullmatch(sha):
-                        found.append(f'{prefix}/{destination}: invalid child sha256')
-                    elif has_symlink(child, destination):
-                        found.append(f'{prefix}/{destination}: symlink child copy')
-                    elif not file.is_file():
-                        found.append(f'{prefix}/{destination}: missing child copy')
-                    elif hashlib.sha256(file.read_bytes()).hexdigest() != sha:
-                        found.append(f'{prefix}/{destination}: child lock sha256 mismatch')
-            except (OSError, ValueError, TypeError) as exc:
-                found.append(f'{prefix}/{filename}: {exc}')
-        for file in (child / 'vendor/aoi').rglob('*'):
-            if (file.is_file() or file.is_symlink()) and '__pycache__' not in file.parts and file.suffix != '.pyc':
-                destination = file.relative_to(child).as_posix()
-                if destination not in registered:
-                    found.append(f'{prefix}/{destination}: copy missing from child shared-tool locks')
-    for path, entry in shared.items():
-        for repo in sorted(actual[path] - set(entry['consumers'])):
-            found.append(f'{path}: missing consumer {repo}')
-        for repo in sorted(set(entry['consumers']) - actual[path]):
-            found.append(f'{path}: consumer without locked copy {repo}')
-    return found
-
-
-def shared_tool_consumers(argv=None):
-    parser = argparse.ArgumentParser(description=SHARED_TOOL_CONSUMERS_DOC)
-    parser.add_argument('--root', type=Path, default=ROOT)
-    parser.add_argument('--warn', action='store_true')
-    args = parser.parse_args(argv)
-    errors = shared_tool_consumers_problems(args.root.resolve())
-    for error in errors:
-        print(('::warning::' if args.warn else '') + error, file=sys.stderr)
-    if not errors:
-        print('shared tool consumers ok')
-    return int(bool(errors) and not args.warn)
 
 
 # ==== lab_nano_environment（旧 check_lab_nano_environment.py）
@@ -403,8 +126,6 @@ def lab_nano_environment(argv=None) -> int:
 
 # ==== 入口
 COMMANDS = {
-    "shared_tools_lock": shared_tools_lock,
-    "shared_tool_consumers": shared_tool_consumers,
     "lab_nano_environment": lab_nano_environment,
 }
 

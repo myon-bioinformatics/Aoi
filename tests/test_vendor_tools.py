@@ -4,7 +4,7 @@
 - 🚀 vendor/py_launch.cjs: Node から Python を安全に探して起動すること（site の抑止・シグナルの転送・CLI）。
   Node 26+ で JS の短い断片を実行し、判定は Python 側で行う（GitHub Actions では Node 26+ がなければ失敗）
 
-バイトの一致は tests/test_vendor_lock.py と scripts/repo_checks.py shared_tools_lock が見る。
+バイトの一致は tests/test_vendor_lock.py（vendor.lock.json）が見る。
 """
 from __future__ import annotations
 

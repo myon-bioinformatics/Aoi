@@ -703,6 +703,37 @@ class RfpContract(unittest.TestCase):
                 with self.subTest(change=change), self.assertRaises(ValueError):
                     restore(**change)
                 self.assertFalse((workspace / "state.bin").exists())
+            # Identical committed bytes and cache contents are insufficient if
+            # the declared execution plan changes. Use real expanded plans, not
+            # hand-crafted receipt fields, and do not execute the altered plan.
+            changed_output = copy.deepcopy(replay)
+            changed_output["step"][0]["outputs"] = ["other-state.bin"]
+            changed_suffix = copy.deepcopy(replay)
+            changed_suffix["step"][1]["run"][-1] = "different-finish"
+            for changed in (changed_output, changed_suffix):
+                changed_plan = json.loads(na.show(changed, json_output=True))
+                self.assertNotEqual(changed_plan, plan)
+                with self.subTest(plan=changed_plan), self.assertRaisesRegex(
+                        ValueError, "input identity differs"):
+                    restore_checkpoint(changed_plan, baseline[0], cache=cache,
+                                       expected=expected, baseline_identity=baseline_identity,
+                                       **inputs)
+                self.assertFalse((workspace / "state.bin").exists())
+                self.assertFalse((workspace / "other-state.bin").exists())
+                self.assertFalse(list(workspace.glob(".checkpoint-*")))
+                self.assertEqual(cache.restore_verified(expected["key"],
+                                 sha256=expected["sha256"], size=expected["size"]), data)
+
+            # A pre-existing identical file is not evidence of a verified
+            # restoration and must never be overwritten or accepted as one.
+            target = workspace / "state.bin"
+            target.write_bytes(data)
+            with self.assertRaises(FileExistsError):
+                restore()
+            self.assertEqual(target.read_bytes(), data)
+            target.unlink()
+            self.assertFalse(list(workspace.glob(".checkpoint-*")))
+
             tool = workspace / "tool.py"
             tool.write_bytes(original + b"# changed worktree\n")
             with self.assertRaisesRegex(ValueError, "worktree bytes"):

@@ -111,25 +111,10 @@ def cmd_verify_checkouts(root: Path, *, event_name: str, ref: str, aoi_sha: str,
     return 0
 
 
-def select_targets(root: Path, run_all: str, selected_suites: str) -> list[str]:
-    """Resolve safe pytest suite targets from classify-changes outputs."""
-    if run_all != "false":
-        return []
-    suite_map = {
-        '["cache"]': ["tests/test_queryu_cache.py"],
-        '["emoji"]': ["tests/test_queryu_emoji.py"],
-        '["cache","emoji"]': ["tests/test_queryu_cache.py", "tests/test_queryu_emoji.py"],
-    }
-    targets = suite_map.get(selected_suites, [])
-    if targets and all((root / t).is_file() for t in targets):
-        return targets
-    return []
-
-
 def cmd_run_tests(root: Path, *, python_version: str, backend: str, event_name: str,
                   run_all: str, selected_suites: str, junitxml: str) -> int:
     """Execute selected or full pytest targets under the requested locked uv group/python."""
-    targets = select_targets(root, run_all, selected_suites)
+    targets = _cli_args.suite_paths(root, run_all, selected_suites, "tests/test_queryu_{}.py")
     (root / junitxml).parent.mkdir(parents=True, exist_ok=True)
     cmd = ["uv", "run", "--locked"]
     if backend == "pure" and event_name == "push":

@@ -1487,11 +1487,11 @@ def _parse(path: Path) -> ast.Module:
 
 
 # QueRyu's canonical binding of the shipped numpy substitute (queryulib/suggest.py).
-_NUMPY_MIN_VENDORED = ("queryu_numpy_min", "vendor/numpy_min.py")
+_NUMPY_MIN_VENDORED = ("queryu_numpy_min", "vendor/aoi/shrink/numpy_min.py")
 
 
 def _vendored_numpy_binding(node: ast.AST, tree: ast.Module) -> bool:
-    """Recognize ``np = load_vendored("queryu_numpy_min", "vendor/numpy_min.py")``.
+    """Recognize ``np = load_vendored("queryu_numpy_min", "vendor/aoi/shrink/numpy_min.py")``.
 
     Only that exact top-level call, with ``load_vendored`` imported from ``queryu`` at top level,
     counts; loader names, other paths and calls in nested or dead code do not. This is static
@@ -1796,7 +1796,7 @@ def linalg_feasibility(argv=None) -> int:
 # ==== linalg
 
 MIN_FILE = ROOT / "shrink" / "numpy_linalg_min.py"
-SUGGEST_MIN_FILE = ROOT / "queryu" / "vendor" / "numpy_min.py"
+SUGGEST_MIN_FILE = ROOT / "queryu" / "vendor" / "aoi" / "shrink" / "numpy_min.py"
 EVIDENCE_SCHEMA = "linalg-consumers/1"
 REQUIRED_CALLS = {
     "suggest": ("linalg.svd", "linalg.norm"),

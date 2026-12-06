@@ -1796,7 +1796,7 @@ def linalg_feasibility(argv=None) -> int:
 # ==== linalg
 
 MIN_FILE = ROOT / "shrink" / "numpy_linalg_min.py"
-SUGGEST_MIN_FILE = ROOT / "queryu" / "vendor" / "aoi" / "shrink" / "numpy_min.py"
+SUGGEST_MIN_FILE = ROOT / "queryu" / "vendor" / "numpy_min.py"
 EVIDENCE_SCHEMA = "linalg-consumers/1"
 REQUIRED_CALLS = {
     "suggest": ("linalg.svd", "linalg.norm"),

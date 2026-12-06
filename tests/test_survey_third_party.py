@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vendor"))
 from cli_args import run_cli  # noqa: E402
 
 
-# ==== survey（旧 test_survey_third_party.py）
+# ==== survey
 
 ROOT = Path(__file__).resolve().parents[1]
 SURVEY = ROOT / "scripts" / "stdlib_min.py"
@@ -417,7 +417,7 @@ def test_list_ignores_directories_with_python_suffix(tmp_path, capsys):
     assert survey.survey(['--root', str(tmp_path), '--match', '*.py', '--list']) == 2
 
 
-# ==== trace（旧 test_trace_surface.py）
+# ==== trace
 # Offline checks for `scripts/stdlib_min.py trace-surface`, using a tiny stand-in package.
 
 

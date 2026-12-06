@@ -27,7 +27,7 @@ from dragowing import FONT  # noqa: E402
 run_cli = aoi_paths.load_cli_args().run_cli
 
 
-# ==== workflows（旧 test_workflows.py）
+# ==== workflows
 
 WORKFLOWS_ROOT = Path(__file__).resolve().parents[1]
 
@@ -448,7 +448,7 @@ class ChildEntriesThroughAoiTest(unittest.TestCase):
                         self.assertLess(seen["path"].index(str(sentinel)), seen["path"].index(sibling))
 
 
-# ==== pins（旧 test_aoi_parent_workflow_pins.py）
+# ==== pins
 # Local rollout contract; adopted vendor locks are deliberately independent.
 
 

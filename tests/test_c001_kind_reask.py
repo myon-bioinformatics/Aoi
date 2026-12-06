@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 
-# ==== kind（旧 test_c001_kind_reask.py）
+# ==== kind
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPLORATORY = ROOT / "cycles" / "c001-chunichi" / "exploratory"
@@ -577,7 +577,7 @@ def test_main_writes_both_files_and_returns_zero(tmp_path, monkeypatch):
     assert (tmp_path / "kind_reask.md").stat().st_size > 0
 
 
-# ==== prelock（旧 test_c001_kind_reask_prelock.py）
+# ==== prelock
 # cycles/c001-chunichi/exploratory/kind_reask_results の事前宣言と命題の固定を確かめる。
 
 

@@ -51,7 +51,7 @@ def _repository_id(repository: str, *, require_public_active: bool = False) -> t
     return int(data["id"]), str(data.get("full_name", ""))
 
 
-# ==== lab_nano_environment（旧 check_lab_nano_environment.py）
+# ==== lab_nano_environment
 
 LAB_NANO_ENVIRONMENT_DOC = """Fail closed when the offline lab lane's installed dependency set drifts.
 

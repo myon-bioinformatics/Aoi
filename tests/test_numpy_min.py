@@ -1,4 +1,4 @@
-"""numpy_min（shrink/numpy_min.py）と、それを作る scripts/shrink_module.py の検査（旧 3 本をまとめた。節の頭に旧ファイルの名前を書いた）。
+"""numpy_min（shrink/numpy_min.py）と、それを作る scripts/shrink_module.py の検査。
 """
 
 import importlib.util
@@ -18,7 +18,7 @@ import shrink_module as sm  # noqa: E402
 from cli_args import run_cli  # noqa: E402
 
 
-# ==== suggest（旧 test_numpy_min_suggest.py）
+# ==== suggest
 # 生成した shrink/numpy_min.py を、queryu/queryulib/suggest.py が使う範囲で本物の numpy と比べる。
 #
 # Acceptance v2 checks decomposition correctness, not backend-identical scores/rankings.
@@ -332,7 +332,7 @@ def test_v2_binary_rotation_counterexample_is_retained():
     assert not np.allclose(score(z, query), score(z @ rotation, query @ rotation))
 
 
-# ==== gram（旧 test_numpy_min_gram_fallback.py）
+# ==== gram
 # Tiny public-path regressions; no corpus or performance measurement.
 
 
@@ -361,7 +361,7 @@ def test_gram_preserves_strictly_positive_small_component(monkeypatch, shape, sm
     np.testing.assert_allclose(U @ np.diag(S) @ Vt, a, rtol=1e-12, atol=0)
 
 
-# ==== shrink（旧 test_shrink_module.py）
+# ==== shrink
 # scripts/shrink_module.py と、生成した shrink/numpy_min.py の同値性（本物の numpy と比べる）。
 
 

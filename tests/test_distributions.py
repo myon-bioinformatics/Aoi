@@ -75,13 +75,13 @@ assert not any(name in sys.modules for name in ['numpy', 'polars', 'httpx', 'sel
     assert out.returncode == 0, out.stderr
 
 
-# ---- Domain-neutral examples and independent numerical references for min APIs.（旧 tests/test_distribution_kernels.py）
+# ---- Domain-neutral examples and independent numerical references for min APIs.
 
 @pytest.fixture
 def api(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / 'distributions/entries'))
     import period_comparison, neighbor_comparison, score_math
-    import dragowing as plot_specs  # series_figure・matrix_figure は dragowing.py（旧 plot_specs）
+    import dragowing as plot_specs  # series_figure・matrix_figure は dragowing.py
     return period_comparison, neighbor_comparison, score_math, plot_specs
 
 

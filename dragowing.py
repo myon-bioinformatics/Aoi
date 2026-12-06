@@ -54,7 +54,7 @@ def count_elements(html: str, tag_names: tuple[str, ...] | None = None) -> dict[
 
 
 # ====================================================================================================
-# 📒 記録（結果ディレクトリの JSONL を記録の順のまま読む）（旧 records.py）
+# 📒 記録（結果ディレクトリの JSONL を記録の順のまま読む）
 # 結果ディレクトリの JSONL を、記録の順のまま読む。
 # ====================================================================================================
 
@@ -103,7 +103,7 @@ def read_ffss(path) -> dict[tuple[str, str], list[dict]]:
 
 
 # ====================================================================================================
-# 🌐 Plotly.js（jsDelivr の CDN、埋め込み用の取得）（旧 plotly_cdn.py）
+# 🌐 Plotly.js（jsDelivr の CDN、埋め込み用の取得）
 # Plotly.js for DRAgoWing HTML (jsDelivr, no SRI/hash pin).
 #
 # Figure JSON/initialization remains DRAgoWing-owned. web-ui alignment is tracked
@@ -199,7 +199,7 @@ def plotly_script_tags(*, embed: bool) -> str:
 
 
 # ====================================================================================================
-# 🧾 四つの形の 2×2 と条件の論理記号（旧 forms.py）
+# 🧾 四つの形の 2×2 と条件の論理記号
 # 四つの形の 2×2 と、条件の論理記号。
 #
 # 数は propositions.jsonl / sets.jsonl の forms[].n と forms[].hold だけから数える。
@@ -474,7 +474,7 @@ def forms_text(results: Path, ident: str | None = None) -> str:
 
 
 # ====================================================================================================
-# 🔀 重なりの行評価（標準ライブラリの経路）（旧 _overlap_stdlib.py）
+# 🔀 重なりの行評価（標準ライブラリの経路）
 # load_overlap 専用の行評価。numpy/polars の代用品や import の差し替えではない。
 #
 # Polars read_ndjson の先頭100行の型推論で結果が変わらない、同型のスカラー列だけ。
@@ -572,7 +572,7 @@ def condition_bits(rows: list[dict], conds: list[dict]) -> list[list[bool]]:
 
 
 # ====================================================================================================
-# 🔀 条件集合と B クラスの重なり（旧 overlap.py）
+# 🔀 条件集合と B クラスの重なり
 # 条件集合と B クラスの重なり。マスクは rule_search のビット行列。
 #
 # 空の比較（JSON の null）は真に数えない。rule_search._mask と同じである。
@@ -728,7 +728,7 @@ def load_overlap(path: Path, conds: list[dict], *, backend: str = "stdlib") -> d
 
 
 # ====================================================================================================
-# 📈 図の JSON（軌跡・球団×年）、📊 FFSS の図、🖼️ SVG（plotly_min）（旧 figures.py）
+# 📈 図の JSON（軌跡・球団×年）、📊 FFSS の図、🖼️ SVG（plotly_min）
 # 記録された値の Plotly 図 JSON（data / layout）。あてはめ、平滑化、階級への丸めはしない。
 # ====================================================================================================
 
@@ -1579,7 +1579,7 @@ def write_ffss(records_path, out_dir, *, svg: bool = True) -> list[Path]:
 
 
 # ====================================================================================================
-# ⭕ 2〜8 個の条件の重なりの格子と内訳（旧 venn.py）
+# ⭕ 2〜8 個の条件の重なりの格子と内訳
 # 条件の重なり（load_overlap の結果）の図。マスの格子と、領域ごとの内訳の積み上げ棒。
 #
 # n 個の集合の 2^n 領域を 1 つずつ置く。空の領域も 0 のまま格子に置く。円は描かない。面積は件数と無関係。
@@ -1839,7 +1839,7 @@ def venn_figures(overlap: dict, by: str = "team", keep: tuple = ()) -> dict[str,
 
 
 # ====================================================================================================
-# 📄 HTML（Markdown は自作の markdown.py）（旧 htmlout.py）
+# 📄 HTML（Markdown は自作の markdown.py）
 # HTML。文章と表は Markdown から作る。Plotly は index.html の図（軌跡、球団×年、条件の重なり）だけ。
 # ====================================================================================================
 
@@ -2881,7 +2881,7 @@ def index_body(
 
 
 # ====================================================================================================
-# 📝 研究レポート（集計の Plotly の図）（旧 research_report.py）
+# 📝 研究レポート（集計の Plotly の図）
 # DRAgoWing: render aggregate Plotly figures, without doing research statistics.
 #
 # render_report。使う側: reports/research.py、Aoi の research/gpt-r001-score-allocation/render_*.py、
@@ -2933,7 +2933,7 @@ draw();
 
 
 # ====================================================================================================
-# 🖥️ レポートを書く（python -m dragowing RESULTS）（旧 cli.py）
+# 🖥️ レポートを書く（python -m dragowing RESULTS）
 # python -m dragowing RESULTS
 #
 # HTML を --out（省略時は新しい一時ディレクトリ）に書き、書いたものをリンクで1行ずつ表示する。

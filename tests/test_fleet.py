@@ -45,7 +45,7 @@ def test_vendor_lock_matches_vendored_copy():
         assert set(row) == {"repository", "ref", "commit", "source", "destination", "blob_sha", "sha256"}
 
 
-# ==== 📌 parent pins（旧 test_dragowing_parent_workflow_pins.py）: local rollout contract; adopted vendor locks are deliberately independent
+# ==== 📌 parent pins: local rollout contract; adopted vendor locks are deliberately independent
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
     pins = fleet.parent_refs(WORKFLOWS)

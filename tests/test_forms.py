@@ -163,7 +163,7 @@ def test_native_sibling_preserves_transitive_dependency_failure(monkeypatch):
     assert caught.value.name == "polars"
 
 
-# ==== 表示と既存の評価器の照合（旧 test_forms_review.py）: compare the display against the existing evaluator, without changing its decisions
+# ==== 表示と既存の評価器の照合: compare the display against the existing evaluator, without changing its decisions
 
 def test_every_small_two_by_two_table_round_trips_through_official_evaluator():
     definition = {"id": "P1", "statement": "display probe", "strength": "always", "min_n": 1,

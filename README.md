@@ -46,7 +46,7 @@ A repository split out from the [Aoi](https://github.com/myon-bioinformatics/Aoi
 
 ## Installation and usage
 
-### Bounded local parallel work (Python 3.15+)
+### Bounded local dependency execution (Python 3.12+) and parallel map (3.15+)
 
 `nagoyalib/parallel.py` is the canonical stdlib-only optional source file for
 reviewed independent workloads. It is not imported by the copyable root
@@ -63,6 +63,15 @@ results = parallel_map(abs, [-3, 1, -5], mode="interpreter", workers=4,
 layers = dependency_batches({"collect": [], "verify": ["collect"]})
 ```
 
+- `execute_dependencies(dependencies, run, accepts=..., on_blocked=...,
+  on_error=..., workers=...)` (Python 3.12+) uses the same declared DAG validation
+  as `dependency_batches`. It submits at most the requested number of jobs,
+  releases successors after their actual prerequisites complete successfully,
+  and propagates blocked prerequisites without running their descendants.
+  The consumer retains result, hold and error evidence semantics; callbacks
+  must not hide failure. This thread-only local API does not infer resource
+  independence, impose timeouts, kill descendants or replace hosted scheduling.
+  Use completion events rather than fixed sleeps or barriers between layers.
 - Choose thread for reviewed independent I/O, interpreter for compatible
   serializable CPU work, process (spawn) for process isolation. No inferred
   dependency, automatic backend switch or retry. Native GitHub Actions

@@ -9,6 +9,8 @@ import json
 import pytest
 
 import blueprobe
+from pathlib import Path
+from probelib import load_cli_args
 from blueprobe import HtmlSource, HtmlTree, classify_document, detect_pattern
 
 
@@ -744,12 +746,20 @@ def test_static_observers_share_record_byte_budget(monkeypatch, no_network):
         assert report["status"] == "truncated" and not report["complete"]
 
 
-@pytest.mark.parametrize("inventory_kind,max_records", [
-    ("absent", 1), ("empty", 1), ("late_match", 5000),
+@pytest.fixture(scope="module")
+def resource_probe():
+    source = Path(__file__).resolve().parents[1] / "vendor/xprobe.py"
+    return load_cli_args().load_vendored("blueprobe_test_xprobe", source).resource_probe
+
+
+@pytest.mark.parametrize("inventory_kind,max_records,retain_urls", [
+    ("absent", 1, False), ("empty", 1, False), ("late_match", 5000, False),
+    ("absent", 1, True),
 ])
-def test_asset_observation_long_base_memory_budget(inventory_kind, max_records, no_network):
+def test_asset_observation_long_base_memory_budget(
+    inventory_kind, max_records, retain_urls, no_network, monkeypatch, resource_probe
+):
     import gc
-    import tracemalloc
     from urllib.parse import clear_cache
 
     # A small HTML source and long shared base amplify each resolved URL.
@@ -760,42 +770,56 @@ def test_asset_observation_long_base_memory_budget(inventory_kind, max_records, 
     inventory = {"absent": None, "empty": [],
                  "late_match": [base + "4999.png", base + "unused.png"]}[inventory_kind]
 
+    retained = []
+    if retain_urls:
+        resolve = blueprobe._asset_url
+
+        def retain_resolved(value, base=None):
+            absolute = resolve(value, base)
+            if base is not None:
+                retained.append(absolute)
+            return absolute
+
+        monkeypatch.setattr(blueprobe, "_asset_url", retain_resolved)
+
+    def check(report):
+        expected = {"absent": {"unverified_inventory": 5000},
+                    "empty": {"not_declared": 5000},
+                    "late_match": {"not_declared": 4999, "declared": 1}}[inventory_kind]
+        assert report["counts"] == expected
+        assert report["references"] == 5000
+        assert report["inventory_supplied"] == (inventory is not None)
+        assert report["declared_count"] == (None if inventory is None else len(inventory))
+        assert report["unreferenced_declared_count"] == {"absent": None, "empty": 0, "late_match": 1}[inventory_kind]
+        assert report["status"] == "truncated" and not report["complete"]
+        assert report["omitted_records"] == 5000 - len(report["records"])
+        assert report["records"][0]["url"] == base + "0000.png"
+        if max_records == 1:
+            assert len(report["records"]) == 1
+        else:
+            assert 1 < len(report["records"]) < 5000
+            assert len(json.dumps(report["records"], ensure_ascii=True, separators=(",", ":"))) <= 4 * 1024 * 1024
+
+        return True
+
     gc.collect()
     clear_cache()
-    already_tracing = tracemalloc.is_tracing()
-    if not already_tracing:
-        tracemalloc.start()
-    start, _ = tracemalloc.get_traced_memory()
-    tracemalloc.reset_peak()
     try:
-        report = blueprobe.assets.observe(html, base + "index.html",
-                                          declared_urls=inventory, max_records=max_records)
-        _, peak = tracemalloc.get_traced_memory()
+        receipt = resource_probe(
+            lambda: blueprobe.assets.observe(html, base + "index.html",
+                                             declared_urls=inventory, max_records=max_records),
+            check=check,
+            input_bytes=len(html.encode("utf-8")) + len((base + "index.html").encode("utf-8"))
+            + sum(len(url.encode("utf-8")) for url in (inventory or ())),
+            max_peak_bytes=24 * 1024 * 1024 - 1,
+        )
     finally:
-        if not already_tracing:
-            tracemalloc.stop()
         clear_cache()
-
-    # Generous headroom for Python versions and the parser/URL cache/4 MiB
-    # record prefix; the former all-references set alone held ~40 MB.
-    assert peak - start < 24 * 1024 * 1024, f"peak allocation increase: {peak - start} bytes"
-    expected = {"absent": {"unverified_inventory": 5000},
-                "empty": {"not_declared": 5000},
-                "late_match": {"not_declared": 4999, "declared": 1}}[inventory_kind]
-    assert report["counts"] == expected
-    assert report["references"] == 5000
-    assert report["inventory_supplied"] == (inventory is not None)
-    assert report["declared_count"] == (None if inventory is None else len(inventory))
-    assert report["unreferenced_declared_count"] == {"absent": None, "empty": 0, "late_match": 1}[inventory_kind]
-    assert report["status"] == "truncated" and not report["complete"]
-    assert report["omitted_records"] == 5000 - len(report["records"])
-    assert report["records"][0]["url"] == base + "0000.png"
-    if max_records == 1:
-        assert len(report["records"]) == 1
-    else:
-        assert 1 < len(report["records"]) < 5000
-        assert len(json.dumps(report["records"], ensure_ascii=True, separators=(",", ":"))) <= 4 * 1024 * 1024
-
+    assert receipt["semantic_passed"], receipt
+    assert receipt["budget_passed"] is not retain_urls, receipt
+    assert receipt["passed"] is not retain_urls, receipt
+    if retain_urls:
+        assert len(retained) == 5000
 
 @pytest.mark.parametrize("cutoff", ["count", "bytes"])
 def test_asset_observation_inventory_after_cutoff(cutoff, monkeypatch, no_network):
@@ -864,32 +888,28 @@ def test_reference_token_stream_preserves_ascii_and_single_idref_semantics(no_ne
     assert limited["records"] == full["records"][:1]
 
 
-def test_reference_many_idrefs_memory_budget(no_network):
+def test_reference_many_idrefs_memory_budget(no_network, resource_probe):
     import gc
-    import tracemalloc
 
     # Distinct seven-character tokens prevent single-character interning from
     # masking the old findall list's allocation cost.
     html = '<div aria-labelledby="' + " ".join(f"r{i:06d}" for i in range(200_000)) + '"></div>'
     assert len(html.encode("utf-8")) < 2 * 1024 * 1024
-    gc.collect()
-    already_tracing = tracemalloc.is_tracing()
-    if not already_tracing:
-        tracemalloc.start()
-    start, _ = tracemalloc.get_traced_memory()
-    tracemalloc.reset_peak()
-    try:
-        report = blueprobe.references.observe(html, max_records=1)
-        _, peak = tracemalloc.get_traced_memory()
-    finally:
-        if not already_tracing:
-            tracemalloc.stop()
+    def check(report):
+        assert report["references"] == 200_000
+        assert report["counts"] == {"missing": 200_000}
+        assert report["omitted_records"] == 199_999
+        assert report["status"] == "truncated" and not report["complete"]
+        row, = report["records"]
+        assert row["target"] == "r000000" and row["status"] == "missing"
+        return True
 
+    gc.collect()
     # Includes parsing, hashing, and the first retained row, not just tokens.
-    assert peak - start < 12 * 1024 * 1024, f"peak allocation increase: {peak - start} bytes"
-    assert report["references"] == 200_000
-    assert report["counts"] == {"missing": 200_000}
-    assert report["omitted_records"] == 199_999
-    assert report["status"] == "truncated" and not report["complete"]
-    row, = report["records"]
-    assert row["target"] == "r000000" and row["status"] == "missing"
+    receipt = resource_probe(
+        lambda: blueprobe.references.observe(html, max_records=1),
+        check=check,
+        input_bytes=len(html.encode("utf-8")),
+        max_peak_bytes=12 * 1024 * 1024 - 1,
+    )
+    assert receipt["passed"], receipt

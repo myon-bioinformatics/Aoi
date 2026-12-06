@@ -101,7 +101,7 @@ def test_vendor_dispatch_verifies_lock_without_recording():
     at = chr(64)
     assert f"actions/checkout{at}3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in job
     assert "actions/setup-python" not in job
-    assert f"astral-sh/setup-uv{at}2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1" in job
+    assert f"astral-sh/setup-uv{at}36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2" in job
     assert 'python-version: "3.15"' in job
     assert "activate-environment: true" in job
     assert "scripts/ci_checks.py resolve-parent" in job

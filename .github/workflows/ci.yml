@@ -82,7 +82,7 @@ jobs:
           sparse-checkout: pilot/vendor_dispatch.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
           python-version: "3.15"
@@ -123,7 +123,7 @@ jobs:
           node-version: '26'
       - name: Require supported Node in parity CI
         run: python -S scripts/ci_checks.py node-floor
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
           python-version: "3.15"
@@ -266,7 +266,7 @@ jobs:
             ontautology_shared/
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: latest
           python-version: ${{ matrix.python }}
@@ -302,7 +302,7 @@ jobs:
           ref: 6a3fe3aac7e5ae939d2fe2720dfae002d5f0dd90 # 📌 LAB_SHA snapshot (test data), not a dependency
           path: .test-deps/lab
           persist-credentials: false
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
           python-version: "3.15"
@@ -386,7 +386,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
           python-version: "3.15"

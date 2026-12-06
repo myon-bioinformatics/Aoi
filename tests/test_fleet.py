@@ -158,10 +158,11 @@ def test_aoi_resolver_reuses_reviewed_gh_identity(monkeypatch, tmp_path):
     ghi = SimpleNamespace(repo_identity=Mock(return_value={"head": "a" * 40}))
     provider = load_cli_args()
     assert helper.load_cli_args() is provider
-    loader = Mock(return_value=ghi)
+    bootstrap = provider.load_vendored
+    loader = Mock(side_effect=lambda name, path: bootstrap(name, path) if name == "blueprobe_cli_args" else ghi)
     monkeypatch.setattr(provider, "load_vendored", loader)
     assert helper.cmd_resolve_aoi(tmp_path / "gh_identity.py") == 0
-    loader.assert_called_once_with("blueprobe_ci_gh_identity", tmp_path / "gh_identity.py")
+    loader.assert_called_with("blueprobe_ci_gh_identity", tmp_path / "gh_identity.py")
     ghi.repo_identity.assert_called_once_with(
         "myon-bioinformatics/Aoi", expected_id=1402862784,
         expected_branch="main", transport="urllib", timeout=60,

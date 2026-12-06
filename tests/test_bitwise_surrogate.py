@@ -311,7 +311,7 @@ def test_audit_counts_what_the_rows_show_and_what_no_rule_covers():
     assert general["relation"] == "a_implies_b"  # term by term: equivalence of a general OR is not searched for
 
 
-def test_module_imports_under_python_s_and_stays_free_of_py310_syntax():
+def test_module_imports_under_python_s_with_stdlib_only():
     completed = subprocess.run(
         [sys.executable, "-S", "-c", "import pythlib.bitwise_surrogate"],
         cwd=ROOT, check=False, capture_output=True, text=True,
@@ -319,8 +319,6 @@ def test_module_imports_under_python_s_and_stays_free_of_py310_syntax():
     assert completed.returncode == 0, completed.stderr
     source = (ROOT / "pythlib" / "bitwise_surrogate.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
-    assert not any(isinstance(node, ast.Match) for node in ast.walk(tree))
-    assert not any(isinstance(node, ast.Attribute) and node.attr == "bit_count" for node in ast.walk(tree))
     top_level = []
     for node in tree.body:
         if isinstance(node, ast.Import):

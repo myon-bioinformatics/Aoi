@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Experimental ternary structure survey, not pixel restoration or model XAI.
 
-Standard library only, Python 3.10+. The integer kernel (FWHT, encoding,
+Standard library only, Python 3.12+. The integer kernel (FWHT, encoding,
 interaction, survey and blind reconstruction) contains no multiplication.
 Raster addressing, synthetic data and metrics are outside that claim.
 """

@@ -160,7 +160,7 @@ class GenericLittleBitTest(unittest.TestCase):
             config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
             project = config["project"]
             self.assertEqual((project["dependencies"], project["scripts"]), ([], {"pythdragoras": "pythdragoras:main"}))
-            self.assertEqual(project["requires-python"], ">=3.11")
+            self.assertEqual(project["requires-python"], ">=3.12")
             self.assertEqual(config["tool"]["setuptools"]["py-modules"], ["pythdragoras"])
             self.assertEqual(config["tool"]["setuptools"]["packages"], ["pythlib"])
 

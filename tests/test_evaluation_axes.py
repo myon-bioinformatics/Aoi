@@ -117,7 +117,7 @@ def test_all_114_existing_verdicts_and_counterexamples_unchanged():
                 if key=='metrics':
                     continue
                 # Float summation changed in Python 3.12. Keep the verdict,
-                # integer counts and counterexamples exact across 3.11–3.15.
+                # integer counts and counterexamples exact across 3.12–3.15.
                 if isinstance(value,float) or key=='ci':
                     assert value==pytest.approx(b[key],rel=1e-12,abs=1e-12)
                 else:

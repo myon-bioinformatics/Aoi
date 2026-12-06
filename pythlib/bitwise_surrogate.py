@@ -41,8 +41,7 @@ finding to read, not a conflict to patch.
 The false-negative edit that relaxed a lost AND bit into an OR clause was
 removed. Measured reasons are in ``docs/bitwise-surrogate-repair.md``.
 
-Importing this module needs only the standard library and stays valid on
-Python 3.9 (no ``match``, no ``int.bit_count``). Polars and the
+Importing this module needs only the standard library. Polars and the
 proposition helpers are imported inside the functions that read a frame.
 """
 

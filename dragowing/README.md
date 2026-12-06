@@ -195,6 +195,7 @@ The CLI uses it by default, so its supported scalar inputs need only the standar
 Use `--overlap-backend native` explicitly for the broader native input domain (NumPy/Polars required).
 Use positional `RESULTS` with the unified CLI; the default backend is stdlib.
 The sole public Python entry is `dragowing.load_overlap`; its default is stdlib, and `backend="native"` explicitly selects the broader backend.
+Both backends use the vendored PythDRagoras finite-signature partition (0–8 conditions); source row indices, empty regions and region order are preserved. This needs the repository or installed wheel, with no added runtime package.
 Supported input, limitations, and comparison measurements are in [docs/overlap-stdlib.md](docs/overlap-stdlib.md).
 Markdown for HTML is still needed.
 
@@ -206,15 +207,16 @@ Markdown for HTML is still needed.
 | `draglib/` | Sub-feature modules: `draglib/overlap.py` is α, the native overlap path (NumPy, Polars and PythDRagoras's `rule_search`, the `dev` group). It is internal; Aoi's shrink research explicitly selects `backend="native"` through `dragowing.load_overlap`. |
 
 | `conftest.py`, `tests/` | pytest with the checkout root on the import path |
-| `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's `plotly_min` and shared contract checks, the Aoi shared tool `numpy_min.py`; locked in `vendor.lock.json` |
+| `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's `plotly_min`, `numpy_min` and shared contract checks, and PythDRagoras's standalone `finite_partition.py`; locked in `vendor.lock.json` |
 | `scripts/`, `reports/`, `docs/` | Vendor-lock check, benchmarks and the stdlib-substitute experiment; Aoi-side report building; docs |
 
 ## Tests
 
-[Formal overlap checks](docs/formal-verification.md) prove that every original
-row index belongs to exactly one Boolean-signature region. Tests compare the
-real stdlib overlap output with an independent row-index partition; rendering
-and scientific interpretation remain separate checks.
+[Formal overlap checks](docs/formal-verification.md) connect this consumer to
+PythDRagoras's finite partition model, which proves that every original row index
+belongs to exactly one signature region. DRAgoWing retains independent tests of
+the actual stdlib output; the mathematical proof and algorithm have one provider.
+Rendering and scientific interpretation remain separate checks.
 
 Cycle data (outputs in `cycles/`), [PythDRagoras](https://github.com/myon-bioinformatics/PythDRagoras) (`propositions` and `rule_search`), and [QueRyu](https://github.com/myon-bioinformatics/QueRyu) (`queryulib.ask`) stay in Aoi. They are not copied; Aoi's main is checked out and passed in.
 
@@ -238,11 +240,11 @@ uv run --locked python -m dragowing "$AOI_ROOT/cycles/c001-chunichi/outputs"
   - Output in `cycles/` (`cycles/c001-chunichi/outputs`).
   - `aoi.py`: `conftest.py` appends the import paths it gives (`aoi.environment()`, the same list as Aoi's pytest `pythonpath`) after this repository, so PythDRagoras's `propositions` / `rule_search` and QueRyu's `queryulib.ask` import by name. DRAgoWing names neither directory.
   - `tests/test_no_sibling_imports.py` checks that no other Aoi sibling subprojects or `scripts/` are used (imports of `propositions`, `rule_search` and `queryulib.ask` in the tests are known exceptions).
-- Test files are named by purpose (`tests/test_<topic>.py`, e.g. `test_figures.py`, `test_venn.py`, `test_forms.py` for those sections of `dragowing.py`; `test_dragowing.py` for the standalone file and FFSS), `tests/test_fleet.py` for the contracts shared across repositories (vendor lock, parent pins, benchmark guards, CI jobs) through `vendor/fleet_check.py`, and `tests/test_vendor_lock.py` for `scripts/check_vendor_lock.py`.
+- Test files are named by purpose (`tests/test_<topic>.py`, e.g. `test_figures.py`, `test_venn.py`, `test_forms.py` for those sections of `dragowing.py`; `test_dragowing.py` for the standalone file and FFSS), `tests/test_fleet.py` for the contracts shared across repositories (vendor lock, parent pins, benchmark guards, CI jobs) through `vendor/fleet_check.py`.
 - `reports/build_reports.py` is an Aoi-side tool (Aoi's DRAgoWing reports workflow checks out `myon-bioinformatics/markdown` and calls it). This repository's CI does not run that workflow.
 - 🖼️ The Python matrix installs no browser: SVG comes from `plotly_min`, and the tests check that the CI job has no Chrome / Chromium step.
 
-CI (`.github/workflows/ci.yml`) runs pytest on Python 3.12–3.15. Python is provisioned with `astral-sh/setup-uv`; the fixed lanes (`vendor-lock`, `vendor-dispatch`) run on 3.15 and the matrix keeps the compatibility range. `vendor.lock.json` (`vendor-lock/1`) records repository, ref, commit, source, destination, blob_sha, and sha256, and the copies are in `vendor/aoi/`. CI resolves Aoi's main with `git ls-remote` (overridable with `workflow_dispatch`'s `aoi-ref`), checks repository id `1402862784`, and then compares the copies. A mismatch is a warning on pull requests and a failure on pushes to main and on schedule. In parallel, it resolves the main of the parent myon-bioinformatics/myon-bioinformatics with `git ls-remote` (repository id `638801160`) and verifies that SHA's `pilot/vendor_dispatch.py` against `vendor.lock.json`. `--record` is not passed. Skips are recorded, and it fails if the recorded commit's digest differs.
+CI (`.github/workflows/ci.yml`) runs pytest on Python 3.12–3.15. Python is provisioned with `astral-sh/setup-uv`; the fixed `vendor-dispatch` lane runs on 3.15 and the matrix keeps the compatibility range. `vendor.lock.json` (`vendor-lock/1`) records repository, ref, commit, source, destination, blob_sha, and sha256, and `vendor_sync follow-main` keeps the copies on each owner's main. CI resolves Aoi's main with `git ls-remote` and checks repository id `1402862784` for the Aoi test checkout. It also resolves the main of the parent myon-bioinformatics/myon-bioinformatics with `git ls-remote` (repository id `638801160`) and verifies that SHA's `pilot/vendor_dispatch.py` against `vendor.lock.json`. `--record` is not passed. Skips are recorded, and it fails if the recorded commit's digest differs.
 
 ## Relationship with Aoi
 

@@ -584,7 +584,7 @@ def test_team_order_option_rejects_duplicates():
         team_order("d,d")
 
 
-# ==== 文字（旧 test_font.py）: メイリオを先頭にして、図・ページ・研究用レポートで揃える
+# ==== 文字: メイリオを先頭にして、図・ページ・研究用レポートで揃える
 # dragowing.py の FONT が基準。研究レポートのテンプレートと reports/build_reports.py（単独で配布・実行）は
 # 同じ文字列を書いているので、ここで一致を確かめる。
 
@@ -616,7 +616,7 @@ def test_report_pages_use_the_font():
     assert f"font-family:{TIGHT}" in out and "system-ui" not in out
 
 
-# ==== 📈 分野を問わない系列・行列（旧 Aoi の distributions/entries/plot_specs.py）
+# ==== 📈 分野を問わない系列・行列
 
 def test_series_and_matrix_keep_order_gaps_and_caller_data():
     from dragowing import matrix_figure, series_figure

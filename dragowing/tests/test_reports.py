@@ -8,7 +8,7 @@ from dragowing import render_report
 from reports.build_reports import build, revision
 
 
-# ==== 📄 reports/build_reports.py（旧 test_build_reports.py）
+# ==== 📄 reports/build_reports.py
 
 def commit(root, message):
     subprocess.run(['git','-C',str(root),'add','.'],check=True,capture_output=True)
@@ -83,7 +83,7 @@ def test_nonempty_output_rejected(repos):
     assert (out/'keep').read_text()=='keep'
 
 
-# ==== 📊 research_report.py（旧 test_research_report.py）
+# ==== 📊 research_report.py
 
 def test_script_and_title_escaping():
     spec={'title':'</script><script>alert(1)</script>','default':'x','frames':{'x':{}},'note':'<>&'}

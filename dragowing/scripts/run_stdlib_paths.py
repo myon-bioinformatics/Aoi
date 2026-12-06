@@ -5,7 +5,7 @@
     python scripts/run_stdlib_paths.py --deps min  minimal.json
 
 --deps real は pip/uv で入った numpy を使う。
---deps min は numpy が入っていないときだけ動く。vendor/aoi の numpy_min.py を sys.modules['numpy'] に、
+--deps min は numpy が入っていないときだけ動く。親の tools/stdlib_min から写した numpy_min.py（vendor/tools/stdlib_min）を sys.modules['numpy'] に、
 overlap も兄弟の rule_search も import するより前に置く。polars はそのまま使う。
 render_md はどちらも自作の markdown.py（vendor/markdown）なので、標準ライブラリだけで同じものになる。
 
@@ -39,27 +39,16 @@ def _load_py(name: str, path: Path):
     return module
 
 
-def _entry_rel(entry: dict) -> str:
-    """写しの相対パス。古い lock は path、driver の lock は source。"""
-    if isinstance(entry.get("path"), str):
-        return entry["path"]
-    source = entry.get("source")
-    if isinstance(source, str):
-        return source
-    raise SystemExit("vendor.lock.json の path がない")
-
-
 def _vendored(name: str) -> Path:
-    """vendor.lock.json の path を vendor/aoi の下で開く。"""
+    """vendor.lock.json の destination（name で一つに決まる写し）を開く。"""
     document = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))
-    matches = [_entry_rel(entry) for entry in document["files"] if Path(_entry_rel(entry)).name == name]
+    matches = [entry["destination"] for entry in document["files"] if Path(entry["destination"]).name == name]
     if len(matches) != 1:
         raise SystemExit(f"vendor.lock.json に {name} が一つない")
     rel = Path(matches[0])
     if rel.is_absolute() or ".." in rel.parts:
-        raise SystemExit(f"vendor.lock.json の path が相対パスでない: {matches[0]}")
-    return ROOT / "vendor" / "aoi" / rel
-
+        raise SystemExit(f"vendor.lock.json の destination が相対パスでない: {matches[0]}")
+    return ROOT / rel
 
 def _preload_numpy_min():
     """rule_search の `import numpy` が最小版を見るように、先に載せる。"""

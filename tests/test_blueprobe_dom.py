@@ -187,7 +187,7 @@ def test_isolated_stdlib_default_and_local_html(args, entry_name):
             '<main><h1>Title</h1><button>Go</button><p>😀</p></main>', encoding="utf-8")
         # The intentionally undeclared optional component must not be imported.
         (entry.parent / "cache_core.py").write_text(
-            "raise AssertionError('unexpected optional import')\\n", encoding="utf-8")
+            "raise AssertionError('unexpected optional import')\n", encoding="utf-8")
         env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
         env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
         env["PATH"] = ""
@@ -213,6 +213,7 @@ def test_isolated_stdlib_default_and_local_html(args, entry_name):
     assert report["baseline_sha256"] == report["relocated_sha256"], report
     assert report["mutation_plan"]["relative_paths_changed"] == (2 if "/" in entry_name else 1), report
     assert before == {name: (root / name).read_bytes() for name in files}
+
 
 def test_research_lookup_does_not_mutate_generic_registry():
     from probelib import npb_patterns

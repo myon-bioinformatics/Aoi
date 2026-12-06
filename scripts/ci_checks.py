@@ -86,7 +86,7 @@ def verify_backend():
 
     module = suggest.np
     source = Path(module.__file__).resolve()
-    expected = (ROOT / "queryu/vendor/aoi/shrink/numpy_min.py").resolve()
+    expected = (ROOT / "queryu/vendor/numpy_min.py").resolve()
     if (source != expected or module.BACKEND != "lapack"
             or module._lapack._name != os.environ["NUMPY_MIN_LAPACK"]
             or module._blas._name != os.environ["NUMPY_MIN_BLAS"]):

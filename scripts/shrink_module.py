@@ -54,7 +54,7 @@ def _aliases(tree: ast.AST, pkg: str) -> tuple[set[str], dict[str, str]]:
             and (node.value.func.id == f"_load_{pkg}_min" or _vendored_min_call(node.value, pkg))
         ):
             # 同梱の最小版を読む `np = _load_numpy_min()` と、正本の
-            # `np = load_vendored("…", "vendor/aoi/shrink/numpy_min.py")` も pkg の別名として扱う。
+            # `np = load_vendored("…", "vendor/numpy_min.py")` も pkg の別名として扱う。
             for t in node.targets:
                 if isinstance(t, ast.Name):
                     mods.add(t.id)

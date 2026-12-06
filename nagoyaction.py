@@ -969,7 +969,7 @@ FLAVORS = {
 VERIFIED = {"gitea": "1.27.3"}  # ✅ end-to-end checked with olnm; used when the "latest" lookup is blocked but downloads are not
 GH_LABELS = {"bug": "d73a4a", "enhancement": "a2eeef", "documentation": "0075ca", "question": "d876e3", "help wanted": "008672", "good first issue": "7057ff", "wontfix": "ffffff", "duplicate": "cfd3d7"}
 APP_INI = """\
-APP_NAME = olnm hub
+APP_NAME = NagoyAction hub
 RUN_MODE = prod
 WORK_PATH = {home}
 [server]
@@ -1020,7 +1020,7 @@ def _open(req: urllib.request.Request | str, timeout: int):
 
 
 def _fetch(url: str, dest: Path | None = None, timeout: int = 120) -> bytes:
-    with _open(urllib.request.Request(url, headers={"User-Agent": "olnm"}), timeout) as r:
+    with _open(urllib.request.Request(url, headers={"User-Agent": "nagoyaction"}), timeout) as r:
         data = r.read()
     if dest:
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -1072,7 +1072,7 @@ def _latest_version(flavor: str = "gitea") -> str:
     for url in FLAVORS[flavor]["latest"]:
         try:
             if url.startswith("https://github.com/"):  # release page redirects to /tag/vX.Y.Z
-                with _open(urllib.request.Request(url, headers={"User-Agent": "olnm"}), 20) as r:
+                with _open(urllib.request.Request(url, headers={"User-Agent": "nagoyaction"}), 20) as r:
                     return r.geturl().rsplit("/v", 1)[1]
             return json.loads(_fetch(url, timeout=20))["tag_name"].lstrip("v")
         except (urllib.error.URLError, KeyError, IndexError, json.JSONDecodeError, TimeoutError):
@@ -1144,7 +1144,7 @@ def hub_init(port: int = 3000, user: str = "admin", password: str | None = None,
     pw = password or secrets.token_urlsafe(16)
     out = _forge("admin", "user", "create", "--admin", "--username", user, "--password", pw, "--email", email, "--must-change-password=false", check=False)
     created = "already exists" not in out.lower()
-    tok = _forge("admin", "user", "generate-access-token", "--username", user, "--token-name", f"olnm-{int(time.time())}", "--scopes", "all", "--raw")
+    tok = _forge("admin", "user", "generate-access-token", "--username", user, "--token-name", f"nagoyaction-{int(time.time())}", "--scopes", "all", "--raw")
     st.update(port=port, user=user, token=tok.strip().splitlines()[-1])
     if created:
         st["password"] = pw
@@ -1164,7 +1164,7 @@ def hub_up() -> int:
         print(f"🏠 already up pid={pid}")
         return pid
     if os.geteuid() == 0:
-        print("⚠️  running as root: Gitea / Forgejo refuse to serve as root → run olnm as a normal user")
+        print("⚠️  running as root: Gitea / Forgejo refuse to serve as root → run as a normal user")
     LOG.mkdir(parents=True, exist_ok=True)
     with (LOG / "web.out").open("a") as output:
         p = subprocess.Popen([str(BIN), "--config", str(INI), "web"], stdout=output,

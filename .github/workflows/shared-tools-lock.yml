@@ -60,12 +60,12 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.python.outcome == 'success' && github.event_name == 'pull_request' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python -S scripts/repo_checks.py action_uses --check-hashes --warn
+        run: python -S nagoyaction/nagoyaction.py uses --root . --nested --check-hashes --warn
       - name: Enforce action release hashes on main and schedule
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.python.outcome == 'success' && github.event_name != 'pull_request' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python -S scripts/repo_checks.py action_uses --check-hashes
+        run: python -S nagoyaction/nagoyaction.py uses --root . --nested --check-hashes
 
       # Inspect the actual six-child merge only on a related same-repository PR.
       # The read-only token and disposable checkout cannot publish this candidate.

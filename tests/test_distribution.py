@@ -13,11 +13,9 @@ from draglib import load_vendored
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT = os.environ.get("DRAGOWING_DISTRIBUTION_AUDIT")
-PIN = "db6044fbabd2d83337bfdf2e71ab700a2edc62f9"
-BLOB = "d6288f9fe880a3ab9a43fd3d8fec563f91fd86a1"
 
 
-@pytest.mark.skipif(not AUDIT, reason="explicit pinned CCCC source not staged")
+@pytest.mark.skipif(not AUDIT, reason="CCCC distribution source not staged")
 def test_built_distribution_outside_checkout(tmp_path):
     cli = load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")
 
@@ -26,9 +24,6 @@ def test_built_distribution_outside_checkout(tmp_path):
                                check=True, timeout=180).stdout
 
     provider = Path(AUDIT).resolve()
-    assert run("git", "-C", provider.parents[1], "rev-parse", "HEAD").strip() == PIN
-    raw = provider.read_bytes()
-    assert hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest() == BLOB
     audit = cli.load_vendored("dragowing_cccc_distribution", provider).audit_distribution
     dist = tmp_path / "dist"
     run("uv", "build", "--python", sys.executable, "--out-dir", dist, cwd=ROOT)

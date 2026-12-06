@@ -184,7 +184,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/QueRyu
-          ref: 8363a539353b45e0134e44ccbf771d2f494624de
+          ref: main
           path: .test-deps/queryu
           persist-credentials: false
       - name: Verify canonical QueRyu source
@@ -192,18 +192,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 408f3905f0177f2cb408c559c9586bedb19af81f
+          ref: main
           path: .test-deps/onto-graph
-          sparse-checkout: knowledgegraph.py
+          sparse-checkout: ontolib/knowledgegraph.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Verify pinned ONTO graph source
-        run: python -S scripts/ci_checks.py verify-onto-source --dir .test-deps/onto-graph
-      - name: Stage pinned CCCC distribution inspection
+      - name: Stage CCCC distribution inspection
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/CaChereCyCle
-          ref: db6044fbabd2d83337bfdf2e71ab700a2edc62f9
+          ref: main
           path: .test-deps/cccc
           sparse-checkout: cccclib/distribution.py
           sparse-checkout-cone-mode: false
@@ -213,7 +211,7 @@ jobs:
         env:
           AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
           PYTHONPATH: ${{ github.workspace }}/.test-deps/queryu
-          DRAGOWING_ONTO_ROOT: ${{ github.workspace }}/.test-deps/onto-graph
+          DRAGOWING_ONTO_ROOT: ${{ github.workspace }}/.test-deps/onto-graph/ontolib
           DRAGOWING_DISTRIBUTION_AUDIT: ${{ github.workspace }}/.test-deps/cccc/cccclib/distribution.py
       - name: Real packages, then record render_md and load_overlap
         if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}

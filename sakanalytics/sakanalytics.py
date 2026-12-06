@@ -4,6 +4,7 @@
 
   📐 check_eps / lift   値がちょうど境界にあるかを見つけ、頼まれたときだけ ε だけ持ち上げる（下の説明）
   📊 describe            件数・和・平均・中央値・最小・最大・母標準偏差
+  paired_sample_summary  対応のある観測・差分・分位点・方向別件数・未観測を集計
   observed_proportion    分子・観測済み分母・総数から率と未観測数を返す
   weighted_observed_proportion  明示した母集団の重み・観測から件数と重みの率・網羅率を返す
   observed_density       非負件数を観測量で割る（1を超える密度、未観測とゼロの区別）
@@ -132,6 +133,68 @@ def describe(values):
             "population_stddev": statistics.pstdev(values)}
 
 
+
+
+def paired_sample_summary(pairs):
+    """Describe matched observations without imputing missing measurements.
+
+    Each pair is (nonempty unique sample_id, baseline, candidate). Values
+    are finite numbers in the same unit, or None for an unobserved side.
+    The caller establishes comparable conditions and assigns sample IDs.
+    Percentiles are empirical nearest-rank order statistics (no interpolation).
+    Direction counts describe candidate minus baseline, not pass/fail.
+    """
+    baseline, candidate, delta = [], [], []
+    missing = {"baseline": [], "candidate": [], "both": []}
+    seen = set()
+    less = equal = greater = 0
+    for pair in pairs:
+        if not isinstance(pair, (tuple, list)) or len(pair) != 3:
+            raise ValueError("expected (sample_id, baseline, candidate)")
+        sample_id, before, after = pair
+        if type(sample_id) is not str or not sample_id.strip() or sample_id in seen:
+            raise ValueError("sample IDs must be nonempty and unique")
+        seen.add(sample_id)
+        for value in (before, after):
+            if value is not None:
+                _require_finite(value, "observation")
+        if before is None or after is None:
+            side = "both" if before is None and after is None else (
+                "baseline" if before is None else "candidate")
+            missing[side].append(sample_id)
+            continue
+        difference = _require_finite(after - before, "paired difference")
+        baseline.append(before)
+        candidate.append(after)
+        delta.append(difference)
+        less += after < before
+        equal += after == before
+        greater += after > before
+
+    def summarize(values):
+        if not values:
+            return None
+        result = describe(values)
+        ordered = sorted(values)
+        n = len(ordered)
+        percentiles = {str(p): ordered[(p*n+99)//100-1]
+                       for p in (25, 50, 75, 95, 99)}
+        result["nearest_rank_percentiles"] = percentiles
+        result["iqr"] = _require_finite(percentiles["75"] - percentiles["25"], "IQR")
+        for name, value in result.items():
+            if name != "nearest_rank_percentiles":
+                _require_finite(value, name)
+        return result
+
+    total, matched = len(seen), len(delta)
+    return {"total_pairs": total, "matched_pairs": matched,
+            "missing": missing,
+            "coverage": observed_proportion(matched, total, total),
+            "baseline": summarize(baseline), "candidate": summarize(candidate),
+            "difference": summarize(delta),
+            "directions": {name: observed_proportion(count, matched, total)
+                           for name, count in (("less", less), ("equal", equal),
+                                               ("greater", greater))}}
 
 
 def combination_space_size(n: int, *, min_order: int = 1, max_order: int) -> int:

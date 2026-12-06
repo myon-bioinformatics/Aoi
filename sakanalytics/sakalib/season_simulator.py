@@ -326,13 +326,10 @@ def main(argv=None):
             parser.exit(2, f'error: {exc}\n')
         row = forecast(s, rules, trials=args.trials, seed=args.seed)
         if args.exact:
-            try:
-                from .season_exact import qualification, title_magic
-            except ImportError:
-                _top = str(Path(__file__).resolve().parents[1])
-                if _top not in sys.path:
-                    sys.path.insert(1, _top)
-                from sakalib.season_exact import qualification, title_magic
+            _top = str(Path(__file__).resolve().parents[1])  # also when run as a script
+            if _top not in sys.path:
+                sys.path.insert(1, _top)
+            from sakalib.season_exact import qualification, title_magic
             row['qualification'] = {t: qualification(s, rules, t, seconds=args.solver_seconds)
                                     for t in rules.members}
             row['magic'] = title_magic(s, rules, seconds=args.solver_seconds)

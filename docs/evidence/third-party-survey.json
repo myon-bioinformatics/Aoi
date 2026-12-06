@@ -1097,7 +1097,7 @@
       "files": 2,
       "import_sites": 2
     },
-    "seqlib": {
+    "ssislib": {
       "attribute_uses": 5,
       "attributes": {
         "structure_tools.parse_structure": 2,
@@ -3165,7 +3165,7 @@
       "dynamic_lines": [],
       "file": "scripts/ssis_vacuum_relax.py",
       "import_sites": 3,
-      "package": "seqlib",
+      "package": "ssislib",
       "tree": "scripts"
     },
     {

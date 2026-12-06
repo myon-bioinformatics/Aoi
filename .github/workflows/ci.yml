@@ -251,9 +251,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/SciSeqInfSuites
-          ref: 75bd249a4a2dcfc14c6ea9393bbb74d2691e6b00  # 📌 SSIS_COMMIT in tests/test_ssis_vacuum_real_integration.py
+          ref: 9c62c773021081e010cd8fe1c8301431d7dc2667  # 📌 SSIS_COMMIT in tests/test_ssis_vacuum_real_integration.py
           path: .integration/SciSeqInfSuites
-          sparse-checkout: seqlib
+          sparse-checkout: ssislib
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

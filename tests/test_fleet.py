@@ -22,7 +22,7 @@ ACCEPTED = {
     "vendor/cli_args.py",
     "vendor/fleet_check.py",
     "vendor/xprobe.py",
-}  # 🔁 locked destinations; they follow main
+}  # Locked destinations; xprobe is pinned to its canonical commit.
 ACTION_PINS = {
     "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",
     "astral-sh/setup-uv": "36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
@@ -42,6 +42,9 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     assert set(rows) == set(ACCEPTED)
     row = rows["vendor/fleet_check.py"]
     assert (row["repository"], row["source"]) == (fleet.PARENT, "fleet_check.py")
+    row = rows["vendor/xprobe.py"]
+    assert (row["repository"], row["source"]) == ("myon-bioinformatics/xprobe", "xprobe.py")
+    assert row["ref"] == row["commit"]
 
 
 # ==== parent pins: local rollout contract; adopted vendor locks are deliberately independent

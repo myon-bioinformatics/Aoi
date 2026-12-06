@@ -167,27 +167,52 @@ def test_isolated_generic_cli_has_no_npb(tmp_path):
 
 
 @pytest.mark.parametrize("args", [[], ["--classify", "page.html"], ["names", "page.html", "--json"], ["headings", "page.html", "--json"], ["emoji", "page.html", "--json"]])
-def test_isolated_stdlib_default_and_local_html(tmp_path, args):
-    import json, os, subprocess, sys
-    from pathlib import Path
-    entry = tmp_path / "blueprobe.py"
-    entry.write_bytes(Path(blueprobe.__file__).read_bytes())
-    (tmp_path / "vendor").mkdir()   # the emoji grammar comes from the vendored xprobe beside the entry
-    (tmp_path / "vendor/xprobe.py").write_bytes((Path(blueprobe.__file__).parent / "vendor/xprobe.py").read_bytes())
-    (tmp_path / "page.html").write_text('<main><h1>Title</h1><button>Go</button><p>😀</p></main>', encoding="utf-8")
-    # A sibling optional component must not be imported by generic local commands.
-    (tmp_path / "cache_core.py").write_text("raise AssertionError('unexpected optional import')\n")
-    # Empty PATH proves these commands do not need curl or sibling executables.
-    result = subprocess.run([sys.executable, "-I", "-S", str(entry), *args], cwd=tmp_path,
-                            env={**os.environ, "PATH": "", "PYTHONPATH": ""}, capture_output=True, text=True)
-    if not args:
-        assert result.returncode == 2
-        assert "--source and --cache are required" in result.stderr
-        assert "Traceback" not in result.stderr
-    else:
-        assert result.returncode == 0, result.stderr
-        assert isinstance(json.loads(result.stdout), (dict, list))
+@pytest.mark.parametrize("entry_name", ["probe.py", "nested/probe.py"])
+def test_isolated_stdlib_default_and_local_html(args, entry_name):
+    import os
+    import sys
 
+    root = Path(blueprobe.__file__).resolve().parent
+    cli = load_cli_args()
+    xp = blueprobe._xprobe()
+    vendor_name = (Path(entry_name).parent / "vendor/xprobe.py").as_posix()
+    files = {"blueprobe.py": entry_name, "vendor/xprobe.py": vendor_name}
+    before = {name: (root / name).read_bytes() for name in files}
+
+    def observe(workspace, placements):
+        entry = placements["blueprobe.py"]
+        cwd = workspace / "empty"
+        cwd.mkdir()
+        (cwd / "page.html").write_text(
+            '<main><h1>Title</h1><button>Go</button><p>😀</p></main>', encoding="utf-8")
+        # The intentionally undeclared optional component must not be imported.
+        (entry.parent / "cache_core.py").write_text(
+            "raise AssertionError('unexpected optional import')\\n", encoding="utf-8")
+        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        env["PATH"] = ""
+        result = cli.run_command_bytes(
+            cli.Command((sys.executable, "-I", "-S", "-B", "-X", "utf8", str(entry), *args)),
+            cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
+            timeout=15, max_output_bytes=128 * 1024, allowed_codes=(0,) if args else (2,))
+        if not args:
+            assert b"--source and --cache are required" in result.stderr
+            assert b"Traceback" not in result.stderr
+            # The executable basename is intentionally changed, so compare the
+            # stable diagnostic contract rather than the usage banner.
+            return b"--source and --cache are required"
+        data = json.loads(result.stdout)
+        assert isinstance(data, (dict, list)) and data
+        if args[0] == "emoji":
+            assert data["records"] and data["summary"], data
+        return result.stdout
+
+    report = xp.relocation_probe(root, files, observe=observe)
+    assert report["status"] == "pass", report
+    assert report["candidate_attempted"] is True, report
+    assert report["baseline_sha256"] == report["relocated_sha256"], report
+    assert report["mutation_plan"]["relative_paths_changed"] == (2 if "/" in entry_name else 1), report
+    assert before == {name: (root / name).read_bytes() for name in files}
 
 def test_research_lookup_does_not_mutate_generic_registry():
     from probelib import npb_patterns

@@ -1729,7 +1729,7 @@ def test_hash_mismatch_warns_on_pull_request_and_fails_when_strict(tmp_path, cap
     assert na.uses("--root", str(tmp_path), "--check-hashes", resolve=resolve) == 1
 
 
-def test_matching_release_hash_passes(tmp_path, capsys):
+def test_matching_release_hash_passes(tmp_path, capsys, monkeypatch):
     _uses_write(
         tmp_path,
         "\n".join(
@@ -1742,6 +1742,14 @@ def test_matching_release_hash_passes(tmp_path, capsys):
         ),
     )
     calls = []
+    scans = []
+    original = na.uses_lines
+
+    def scan(root, *, nested=False):
+        scans.append((root, nested))
+        yield from original(root, nested=nested)
+
+    monkeypatch.setattr(na, "uses_lines", scan)
 
     def resolve(repository, tag):
         calls.append((repository, tag))
@@ -1752,6 +1760,7 @@ def test_matching_release_hash_passes(tmp_path, capsys):
         ("actions/setup-python", "v7.0.0"),
         ("astral-sh/setup-uv", "v10.3.0"),
     ]
+    assert scans == [(tmp_path.resolve(), False)]
     assert "action uses ok" in capsys.readouterr().out
 
 

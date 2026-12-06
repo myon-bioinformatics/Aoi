@@ -5,7 +5,7 @@ This is the implementation of the [pre-implementation plan](season-simulator-pla
 
 ## Quick start
 
-Python 3.11–3.14. Probability calculation alone runs on the standard library.
+Python 3.12–3.14. Probability calculation alone runs on the standard library.
 Mathematical clinch determination uses OR-Tools.
 
 ```sh
@@ -135,7 +135,7 @@ python scripts/season_verify_2022.py data/observations/npb_calendar/games.jsonl 
 The source data for the connection verification is the 2022 portion of the existing inning input (SHA-256 `0e98d6ce001eaca565378814a551d8b694e66dff7f4ef856d4e636e39bb87beb`) aggregated into final scores.
 If row order or extra columns of the observations differ on rerun, the file fingerprint changes. `canonical_games_sha256` and per-date fingerprints allow separate comparison of the games and snapshots used.
 The dedicated CI runs on synthetic input only, and does not fetch or publish raw data.
-On each of Python 3.11–3.14, it runs separately with and without OR-Tools.
+On each of Python 3.12–3.14, it runs separately with and without OR-Tools.
 When it is not installed, only tests that use the solver are skipped; tests for standings, probabilities, thresholds, input, the CLI, and undetermined states run.
 The CLI is also verified from a working directory outside the repository, and the probability-only path disables external packages with `python -S`.
 

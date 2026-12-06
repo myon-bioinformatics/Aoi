@@ -259,7 +259,7 @@ class SharedUvToolBuildTest(unittest.TestCase):
         config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         project = config["project"]
         self.assertEqual((project["dependencies"], project["scripts"]), ([], {"sakanalytics": "sakanalytics:main"}))
-        self.assertEqual(project["requires-python"], ">=3.11")
+        self.assertEqual(project["requires-python"], ">=3.12")
         self.assertEqual(config["tool"]["setuptools"]["py-modules"], ["sakanalytics"])   # 入るのはこの 1 ファイルだけ
         self.assertFalse((ROOT / "vendor" / "uv_tool_build.py").exists())
 

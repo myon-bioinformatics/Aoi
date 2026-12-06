@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "sakanalytics"
 version = "0.1.0"
 description = "数字は語る。だが、まだ語りきっていないことがある（Aoi の sakanalytics/ から独立）"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 # 📦 実行時の依存は無い（sakanalytics.py は標準ライブラリだけ）。polars は sakalib/ の内部解析用で dev グループ。
 dependencies = []
 

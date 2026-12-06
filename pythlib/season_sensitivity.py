@@ -57,7 +57,8 @@ def threshold_curve(scores, outcomes, thresholds):
     if len(scores) != len(outcomes) or not all(finite(s) for s in scores) or not all(type(y) is bool for y in outcomes):
         raise ValueError('finite scores and aligned Boolean outcomes required')
     ordered = sorted(zip(scores, outcomes))
-    tp, fp, fn, tn = sum(outcomes), len(outcomes)-sum(outcomes), 0, 0
+    tp = sum(outcomes)
+    fp, fn, tn = len(outcomes)-tp, 0, 0
     result, cursor = [], 0
     for threshold in thresholds:
         changed = 0
@@ -127,10 +128,12 @@ def evaluate(rows, spec, weight, threshold, outcome):
 
 
 def surface(rows, spec, outcome):
-    result = []
+    result, outcomes = [], None
     for weight in spec['weights']:
         scores = [r[spec['x']]+weight*r[spec['y']] for r in rows]
-        points = threshold_curve(scores, [r[outcome] for r in rows], spec['thresholds'])
+        if outcomes is None:
+            outcomes = [r[outcome] for r in rows]
+        points = threshold_curve(scores, outcomes, spec['thresholds'])
         for point in points:
             point['weight'] = weight
         result.extend(points)
@@ -181,8 +184,9 @@ def analyze(rows, config):
         raise ValueError('rank ties need an explicit outcome policy before exploration')
     results = []
     for spec in specs:
-        missing = [r for r in scoped if not all(finite(r.get(c)) for c in (spec['x'], spec['y']))]
-        available = [r for r in scoped if r not in missing]
+        missing, available = [], []
+        for r in scoped:
+            (available if all(finite(r.get(c)) for c in (spec['x'], spec['y'])) else missing).append(r)
         train = [r for r in available if r['season'] not in holdout]
         test = [r for r in available if r['season'] in holdout]
         points = surface(train, spec, outcome)

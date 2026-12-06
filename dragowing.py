@@ -163,7 +163,6 @@ def _plotly_initializer(div_id: str, spec_expression: str, config_expression: st
     )
 # END DRAgoWing Plotly runtime
 
-PLOTLY_JS_CDN = PLOTLY_JS_URL
 _PLOTLY_JS_CACHE: bytes | None = None
 
 
@@ -195,7 +194,7 @@ def plotly_script_tags(*, embed: bool) -> str:
         return config + _classic_script(fetch_plotly_js())
     return (
         config
-        + '<script src="%s" crossorigin="anonymous"></script>' % escape(PLOTLY_JS_CDN, quote=True)
+        + '<script src="%s" crossorigin="anonymous"></script>' % escape(PLOTLY_JS_URL, quote=True)
     )
 
 

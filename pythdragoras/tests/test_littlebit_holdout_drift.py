@@ -479,7 +479,7 @@ def test_ci_resolves_aoi_main_without_hard_pinning_its_sha():
     assert "HOLDOUT_SOURCE_PROVENANCE: strict" in workflow
     assert "&& 'report'" not in workflow
     assert "actions/setup-python" not in workflow
-    assert "astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1" in workflow
+    assert "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2" in workflow
     assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1" in workflow
     assert "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2" in workflow
     assert "git rev-parse HEAD" not in workflow

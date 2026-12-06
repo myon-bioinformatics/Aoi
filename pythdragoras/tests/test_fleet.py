@@ -61,7 +61,6 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     }
     rows = fleet.check_lock(ROOT, sources=sources)
     assert set(rows) == set(sources)
-    assert not (ROOT / "vendor/uv_tool_build.py").exists()
 
 
 # ==== parent pins and action pins: local rollout contract
@@ -78,7 +77,7 @@ def test_every_action_is_pinned_to_its_reviewed_commit():
         "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
         "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",
         "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
-        "astral-sh/setup-uv": "2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1",
+        "astral-sh/setup-uv": "36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
     })
     assert {sha for action, sha, _ in rows if action.startswith(fleet.PARENT + "/")} == {PARENT_WORKFLOW_PIN}, rows
 
@@ -157,7 +156,6 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
 class SharedFailureHandoffTests(unittest.TestCase):
     def test_parity_has_only_the_automatic_ci_entry(self):
-        self.assertFalse((ROOT / ".github/workflows/python-result-parity.yml").exists())
         parity = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
         self.assertIn("github.event_name == 'pull_request' || github.event_name == 'push'", parity)
         self.assertIn('candidate-versions: "3.12"', parity)

@@ -208,7 +208,9 @@ def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch,
             raise IdentityError("repository_identity_mismatch")
         return {"sha": sha, "ref": ref}
 
-    def load(name, path):
+    def load(name, path, bootstrap=load_cli_args().load_vendored):
+        if name == "sakanalytics_cli_args":
+            return bootstrap(name, path)
         assert name == "sakanalytics_ci_gh_identity"
         assert Path(path) == ROOT / "vendor/gh_identity.py"
         return SimpleNamespace(verified_repo_ref=resolve, Error=IdentityError)

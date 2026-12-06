@@ -275,3 +275,69 @@ def test_sakanalytics_imports_only_the_standard_library():
     assert not ({"polars", "sakalib", "npb", "core"} & names)
     assert names <= set(sys.stdlib_module_names)
 
+# ==== matched measurements: tails, changes, and missing observations
+
+def test_paired_sample_summary_equal_means_hide_tail_regression():
+    pairs = [(str(i), 10, value) for i, value in enumerate([5]*18+[20,90])]
+    report = ep.paired_sample_summary(iter(pairs))
+    assert report["total_pairs"] == report["matched_pairs"] == 20
+    assert report["baseline"]["mean"] == report["candidate"]["mean"] == 10
+    assert report["difference"]["mean"] == 0
+    assert report["candidate"]["median"] == 5
+    assert report["candidate"]["nearest_rank_percentiles"]["95"] == 20
+    assert report["candidate"]["nearest_rank_percentiles"]["99"] == 90
+    assert report["candidate"]["max"] == 90
+    assert report["difference"]["nearest_rank_percentiles"]["95"] == 10
+    assert report["directions"]["less"]["numerator"] == 18
+    assert report["directions"]["greater"]["numerator"] == 2
+    assert report["directions"]["equal"]["numerator"] == 0
+
+
+def test_paired_sample_summary_missing_pairs_are_not_zero_or_failure():
+    report = ep.paired_sample_summary([
+        ("a", 1, 1), ("b", None, 2), ("c", 3, None), ("d", None, None),
+        ("e", 0, 2),
+    ])
+    assert report["total_pairs"] == 5
+    assert report["matched_pairs"] == 2
+    assert report["missing"] == {"baseline": ["b"], "candidate": ["c"], "both": ["d"]}
+    assert report["coverage"]["rate"] == 2/5
+    assert report["baseline"]["mean"] == .5
+    assert report["candidate"]["mean"] == 1.5
+    assert report["difference"]["mean"] == 1
+    assert report["directions"]["equal"] == {
+        "numerator": 1, "denominator": 2, "total": 5,
+        "inconclusive": 3, "rate": .5,
+    }
+    for pairs in ([], [("a", None, None)], [("a", 1, None)]):
+        absent = ep.paired_sample_summary(pairs)
+        assert absent["matched_pairs"] == 0
+        assert absent["baseline"] is None
+        assert absent["candidate"] is None
+        assert absent["difference"] is None
+        assert all(x["rate"] is None for x in absent["directions"].values())
+
+
+def test_paired_sample_summary_nearest_rank_small_samples_and_signed_values():
+    one = ep.paired_sample_summary([("a", 2, -1)])
+    assert set(one["difference"]["nearest_rank_percentiles"].values()) == {-3}
+    assert one["difference"]["iqr"] == 0
+    report = ep.paired_sample_summary([
+        (str(i), 0, v) for i, v in enumerate([-4, -2, 2, 4])
+    ])
+    assert report["difference"]["median"] == 0
+    assert report["difference"]["nearest_rank_percentiles"] == {
+        "25": -4, "50": -2, "75": 2, "95": 4, "99": 4,
+    }
+    assert report["difference"]["iqr"] == 6
+
+
+@pytest.mark.parametrize("pairs", [
+    [("a", 1, 2), ("a", None, 2)], [("", 1, 2)], [(" ", 1, 2)],
+    [(1, 1, 2)], [("a", 1)], [("a", True, None)], [("a", None, False)],
+    [("a", float("nan"), None)], [("a", None, float("inf"))],
+    [("a", 1, "2")], [("a", -1e308, 1e308)],
+])
+def test_paired_sample_summary_rejects_invalid_observations(pairs):
+    with pytest.raises(ValueError):
+        ep.paired_sample_summary(pairs)

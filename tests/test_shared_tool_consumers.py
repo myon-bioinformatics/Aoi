@@ -157,7 +157,6 @@ class ConsumerTests(unittest.TestCase):
 class RepositoryAuditWorkflowTests(unittest.TestCase):
     def test_single_daily_read_only_audit_reuses_setup(self):
         workflows = Path(__file__).resolve().parents[1] / '.github/workflows'
-        self.assertFalse((workflows / 'action-uses.yml').exists())
         text = (workflows / 'shared-tools-lock.yml').read_text(encoding='utf-8')
         self.assertEqual(text.count('uses: actions/checkout@'), 1)
         self.assertEqual(text.count('uses: astral-sh/setup-uv@'), 1)

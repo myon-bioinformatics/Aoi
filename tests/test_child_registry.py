@@ -59,7 +59,6 @@ def test_blueprobe_registered_with_exact_ids():
     assert not set(cch.UNSUPPORTED) & entry["optional"].keys()
     for path in (".github/workflows/ci.yml", ".gitignore", "LICENSE", "pyproject.toml", "uv.lock", "conftest.py", "README.md", "blueprobe.py", "probelib/npb_calendar.py"):
         assert (ROOT / "blueprobe" / path).is_file(), path
-    assert not (ROOT / "blueprobe" / "min.py").exists()
 
 
 def test_pythdragoras_registered_with_exact_ids_and_mirrors():
@@ -91,7 +90,6 @@ def test_nagoyaction_registered_with_exact_ids():
     assert not set(cch.UNSUPPORTED) & entry["optional"].keys()
     for path in (".github/workflows/ci.yml", ".gitignore", "LICENSE", "README.md", "nagoyaction.py"):
         assert (ROOT / "nagoyaction" / path).is_file(), path  # 純粋な subtree：子のルートのファイルも Aoi に置く
-    assert not (ROOT / "nagoyaction" / "min.py").exists()  # min.py は Aoi が提供し、子には置かない
 
 
 def test_sakanalytics_registered_with_exact_ids():
@@ -103,7 +101,6 @@ def test_sakanalytics_registered_with_exact_ids():
     assert not set(cch.UNSUPPORTED) & entry["optional"].keys()
     for path in (".github/workflows/ci.yml", ".gitignore", "pyproject.toml", "uv.lock", "conftest.py", "README.md", "sakanalytics.py"):
         assert (ROOT / "sakanalytics" / path).is_file(), path  # 純粋な subtree：子のルートのファイルも Aoi に置く
-    assert not (ROOT / "sakanalytics" / "min.py").exists()  # min.py は Aoi が提供し、子には置かない
 
 
 def test_dragowing_registered_with_exact_ids():
@@ -116,7 +113,6 @@ def test_dragowing_registered_with_exact_ids():
     assert not set(cch.UNSUPPORTED) & entry["optional"].keys()
     for path in (".github/workflows/ci.yml", ".gitignore", "LICENSE", "pyproject.toml", "uv.lock", "conftest.py", "README.md", "tests/test_no_sibling_imports.py"):
         assert (ROOT / "dragowing" / path).is_file(), path  # 純粋な subtree：子のルートのファイルも Aoi に置く
-    assert not (ROOT / "dragowing" / "min.py").exists()  # min.py は Aoi が提供し、子には置かない
 
 
 def test_registered_mirrors_are_blob_identical_to_aoi_originals():

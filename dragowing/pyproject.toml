@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "dragowing"
 version = "0.1.0"
 description = "記録を、判定をやり直さずに置く（Aoi の dragowing/ から独立）"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 # 📦 実行時の依存は無い（標準ライブラリだけ）。ページの文章は自作の markdown.py（vendor/markdown）、
 # SVG は親の plotly_min（vendor/tools/stdlib_min）。matplotlib・Python-Markdown は入れない。
 dependencies = []
@@ -25,8 +25,7 @@ dev = [
     # 既定の stdlib の経路では使わないので、実行時の依存ではなくテスト用に置く。
     "polars>=2.0.0",
     # 2.5 系の最新は Python 3.12 以上。3.11 では配布物の Requires-Python により 2.4.6 が選ばれる。
-    "numpy>=2.4.6",
-    "numpy>=2.5.4; python_version >= '3.12'",
+    "numpy>=2.5.4",
 ]
 
 [tool.setuptools]

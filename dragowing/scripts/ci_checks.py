@@ -102,8 +102,8 @@ def cmd_verify_parent_runtime(*, parent_dir: Path, expected_sha: str) -> int:
     if got != expected_sha:
         raise SystemExit(f"{parent_dir} HEAD {got} != expected {expected_sha}")
     cli_args.run_command(cli_args.Command(["uv", "--version"]), check=True, capture=False)
-    if sys.version_info < (3, 11):
-        raise SystemExit(f"python >= 3.11 required, got {sys.version_info}")
+    if sys.version_info < (3, 12):
+        raise SystemExit(f"python >=3.12 required, got {sys.version_info}")
     node_ver = cli_args.run_command(cli_args.Command(["node", "-p", "process.versions.node.split('.')[0]"]), check=True, capture=True).stdout.strip()
     if not node_ver.isdigit() or int(node_ver) < 26:
         raise SystemExit(f"node >= 26 required, got {node_ver!r}")

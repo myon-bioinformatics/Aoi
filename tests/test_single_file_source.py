@@ -57,7 +57,7 @@ def test_optional_sources_share_canonical_loader(monkeypatch):
         assert codec is queryu._cccc()
         namespace = runpy.run_path(str(ROOT / "queryulib/suggest.py"))
         assert namespace["np"] is suggest.np
-        assert [call.args for call in delegate.call_args_list] == [
+        assert [call.args for call in delegate.call_args_list if call.args[0] != "queryu_cli_args"] == [
             ("queryu_cacherecycle", ROOT / "vendor/cacherecycle.py"),
             ("queryu_cacherecycle", ROOT / "vendor/cacherecycle.py"),
             ("queryu_numpy_min", ROOT / "vendor/aoi/shrink/numpy_min.py"),

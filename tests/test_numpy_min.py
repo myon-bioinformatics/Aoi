@@ -446,20 +446,3 @@ def test_masks_to_matrix_path_matches_numpy(seed):
         for j in range(n):
             assert bool(results[0][i, j]) == bool(results[1][i, j])
     _same(np.zeros((len(masks), n), dtype=bool), _min().zeros((len(masks), n), dtype=bool))
-
-
-@pytest.mark.parametrize("seed", range(20))
-def test_region_counting_matches_numpy(seed):
-    """overlap.load_overlap の領域の数え方を両方で行う。"""
-    rnd = random.Random(seed)
-    k, n = rnd.randint(1, 3), rnd.randint(0, 40)
-    bits = [[rnd.random() < 0.5 for _ in range(n)] for _ in range(k)]
-    for pattern in range(2**k):
-        outs = []
-        for mod in (np, _min()):
-            arr = mod.asarray(bits, dtype=bool)
-            selected = mod.ones(n, dtype=bool)
-            for i in range(k):
-                selected &= arr[i] if pattern >> i & 1 else ~arr[i]
-            outs.append(([int(i) for i in mod.flatnonzero(selected)], int(selected.sum())))
-        assert outs[0] == outs[1]

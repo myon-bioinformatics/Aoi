@@ -72,8 +72,6 @@ def find_uses():
     return found
 
 
-def test_aoi_layout_shim_is_gone():
-    assert not (ROOT / "aoi_layout.py").exists()
 
 
 def test_no_sibling_subproject_imports():

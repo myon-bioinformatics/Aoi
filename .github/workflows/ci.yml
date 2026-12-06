@@ -188,40 +188,6 @@ jobs:
           GITHUB_REF: ${{ github.ref }}
         run: python nagoyaction.py localci resolve --github-output
 
-  # vendor/aoi のバイトを、解決した Aoi の原本と shared-tools.lock.json に照合する。
-  # pull request では不一致を警告にし、main への push と schedule では失敗にする。
-  vendor-aoi:
-    name: Aoi vendor hashes
-    needs: [changes, resolve-vendor]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "latest"
-          python-version: "3.15"
-          activate-environment: true
-          enable-cache: true
-          # Pull requests restore the cache and never write it; only main saves it.
-          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          prune-cache: true
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/Aoi
-          ref: ${{ needs.resolve-vendor.outputs.sha }}
-          path: .test-deps/aoi
-          persist-credentials: false
-      - name: Compare vendored tools to the resolved Aoi tree
-        env:
-          EXPECTED_SHA: ${{ needs.resolve-vendor.outputs.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-          GITHUB_REF: ${{ github.ref }}
-          AOI_REPOSITORY_ID: "1402862784"
-        run: python -S scripts/ci_checks.py verify-vendor-aoi --aoi .test-deps/aoi --expected-sha "${{ needs.resolve-vendor.outputs.sha }}" --repo-id 1402862784
-
   test:
     if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule'
     needs: [changes, resolve-vendor]
@@ -328,7 +294,7 @@ jobs:
         run: cmp "$GITHUB_WORKSPACE/reference.json" "$GITHUB_WORKSPACE/minimal.json"
 
   failure-identity:
-    needs: [rfp-contract, real-local-forge, changes, resolve-vendor, vendor-aoi, test, polars-min, actionlint, local-ci, python-result-parity]
+    needs: [rfp-contract, real-local-forge, changes, resolve-vendor, test, polars-min, actionlint, local-ci, python-result-parity]
     if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read

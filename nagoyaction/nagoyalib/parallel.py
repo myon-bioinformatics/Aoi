@@ -1,4 +1,4 @@
-"""Bounded, explicitly selected local parallel work (Python 3.15+).
+"""Bounded local dependency execution (Python 3.12+) and parallel map (3.15+).
 
 Standalone stdlib-only specialist; copy this file alone using the reviewed
 vendor mechanism. No GitHub runner, command execution, cache or diagnosis.
@@ -6,6 +6,7 @@ vendor mechanism. No GitHub runner, command execution, cache or diagnosis.
 from __future__ import annotations
 
 import concurrent.futures as futures
+from collections import deque
 from collections.abc import Mapping
 from graphlib import TopologicalSorter
 import math
@@ -122,6 +123,27 @@ def parallel_map(fn, items, *, mode, workers=4, buffersize=None, timeout=None,
         return result
 
 
+def _dependency_graph(dependencies):
+    if not isinstance(dependencies, Mapping):
+        raise ValueError("dependencies must be a mapping")
+    graph = {}
+    for key, values in dependencies.items():
+        if not isinstance(key, str) or not key:
+            raise ValueError("invalid task identity")
+        if isinstance(values, (str, bytes)):
+            raise ValueError("dependencies must be an iterable of task IDs")
+        try:
+            needs = tuple(values)
+        except TypeError as error:
+            raise ValueError("dependencies must be an iterable of task IDs") from error
+        if any(not isinstance(dep, str) or dep not in dependencies for dep in needs):
+            raise ValueError(f"unknown prerequisite for {key}")
+        graph[key] = tuple(dict.fromkeys(needs))
+    sorter = TopologicalSorter(graph)
+    sorter.prepare()
+    return graph, sorter
+
+
 def dependency_batches(dependencies):
     """Return deterministic ready layers for an explicitly declared DAG.
 
@@ -129,25 +151,60 @@ def dependency_batches(dependencies):
     errors, never synthesized nodes. Native GitHub needs remains authoritative.
     A caller may execute a layer only after its prerequisites really succeed.
     """
-    if not isinstance(dependencies, Mapping):
-        raise ValueError("dependencies must be a mapping")
-    order = {}
-    graph = {}
-    for index, (key, values) in enumerate(dependencies.items()):
-        if not isinstance(key, str) or not key:
-            raise ValueError("invalid task identity")
-        if isinstance(values, (str, bytes)):
-            raise ValueError("dependencies must be an iterable of task IDs")
-        order[key] = index
-        graph[key] = tuple(dict.fromkeys(values))
-    for key, needs in graph.items():
-        if any(not isinstance(dep, str) or dep not in order for dep in needs):
-            raise ValueError(f"unknown prerequisite for {key}")
-    sorter = TopologicalSorter(graph)
-    sorter.prepare()
+    graph, sorter = _dependency_graph(dependencies)
+    order = {key: i for i, key in enumerate(graph)}
     layers = []
     while sorter.is_active():
         ready = sorted(sorter.get_ready(), key=order.__getitem__)
         layers.append(ready)
         sorter.done(*ready)
     return layers
+
+
+def execute_dependencies(dependencies, run, *, accepts, on_blocked, on_error, workers=4):
+    """Run a declared DAG of independent thread-safe jobs without layer barriers.
+
+    run(id) returns a caller-owned result. accepts(result) must return a bool;
+    on_blocked(id, {prerequisite: result}) and on_error(id, exception) return
+    explicit caller-owned failure evidence. Blocked and exceptional jobs never
+    satisfy dependencies, irrespective of their evidence. Callbacks other than
+    run execute on the coordinating thread; their exceptions propagate. No
+    retry, resource guessing, timeout or forced cancellation; callers own those
+    contracts. Outstanding submissions are bounded by workers, and an unrelated
+    active job does not delay a newly ready job when a slot is available.
+    Results are returned in declaration order, not completion order.
+    """
+    workers = _positive_int(workers, "workers")
+    if not all(callable(fn) for fn in (run, accepts, on_blocked, on_error)):
+        raise TypeError("execution and evidence callbacks must be callable")
+    graph, sorter = _dependency_graph(dependencies)
+    ready, running, results, accepted = deque(), {}, {}, set()
+    with futures.ThreadPoolExecutor(max_workers=workers, thread_name_prefix="nagoya-dag") as pool:
+        while sorter.is_active():
+            ready.extend(sorter.get_ready())
+            while ready and len(running) < workers:
+                key = ready.popleft()
+                blockers = {dep: results[dep] for dep in graph[key] if dep not in accepted}
+                if blockers:
+                    results[key] = on_blocked(key, blockers)
+                    sorter.done(key)
+                else:
+                    running[pool.submit(run, key)] = key
+            if not running:
+                continue
+            finished, _ = futures.wait(running, return_when=futures.FIRST_COMPLETED)
+            for future in finished:
+                key = running.pop(future)
+                try:
+                    value = future.result()
+                except Exception as error:
+                    value = on_error(key, error)
+                else:
+                    success = accepts(value)
+                    if type(success) is not bool:
+                        raise TypeError("accepts must return bool")
+                    if success:
+                        accepted.add(key)
+                results[key] = value
+                sorter.done(key)
+    return {key: results[key] for key in graph}

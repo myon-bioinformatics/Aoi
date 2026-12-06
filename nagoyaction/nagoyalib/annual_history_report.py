@@ -8,16 +8,11 @@ import synthetic_league
 from synthetic_league import PRIMARY_YEARS, validate_period, calibration_mean
 from annual_audit import audit_files as _audit_files
 from annual_scope import verify_observations
-try:
-    from aoi_npb import ANNUAL_AUDIT_RULES
-except ImportError:  # NPB の前提を内蔵していた古い annual_audit
-    ANNUAL_AUDIT_RULES = None
+from aoi_npb import ANNUAL_AUDIT_RULES
 
 
 def audit_files(observations, expected_years, baseline=None):
     """annual_audit.audit_files with the NPB annual-table assumptions from Aoi."""
-    if ANNUAL_AUDIT_RULES is None:
-        return _audit_files(observations, expected_years, baseline)
     return _audit_files(observations, expected_years, baseline, ANNUAL_AUDIT_RULES)
 
 

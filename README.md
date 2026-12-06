@@ -195,6 +195,7 @@ The CLI uses it by default, so its supported scalar inputs need only the standar
 Use `--overlap-backend native` explicitly for the broader native input domain (NumPy/Polars required).
 Use positional `RESULTS` with the unified CLI; the default backend is stdlib.
 The sole public Python entry is `dragowing.load_overlap`; its default is stdlib, and `backend="native"` explicitly selects the broader backend.
+Both backends use the vendored PythDRagoras finite-signature partition (0–8 conditions); source row indices, empty regions and region order are preserved. This needs the repository or installed wheel, with no added runtime package.
 Supported input, limitations, and comparison measurements are in [docs/overlap-stdlib.md](docs/overlap-stdlib.md).
 Markdown for HTML is still needed.
 
@@ -206,15 +207,16 @@ Markdown for HTML is still needed.
 | `draglib/` | Sub-feature modules: `draglib/overlap.py` is α, the native overlap path (NumPy, Polars and PythDRagoras's `rule_search`, the `dev` group). It is internal; Aoi's shrink research explicitly selects `backend="native"` through `dragowing.load_overlap`. |
 
 | `conftest.py`, `tests/` | pytest with the checkout root on the import path |
-| `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's `plotly_min`, `numpy_min` and shared contract checks; locked in `vendor.lock.json` |
+| `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's `plotly_min`, `numpy_min` and shared contract checks, and PythDRagoras's standalone `finite_partition.py`; locked in `vendor.lock.json` |
 | `scripts/`, `reports/`, `docs/` | Vendor-lock check, benchmarks and the stdlib-substitute experiment; Aoi-side report building; docs |
 
 ## Tests
 
-[Formal overlap checks](docs/formal-verification.md) prove that every original
-row index belongs to exactly one Boolean-signature region. Tests compare the
-real stdlib overlap output with an independent row-index partition; rendering
-and scientific interpretation remain separate checks.
+[Formal overlap checks](docs/formal-verification.md) connect this consumer to
+PythDRagoras's finite partition model, which proves that every original row index
+belongs to exactly one signature region. DRAgoWing retains independent tests of
+the actual stdlib output; the mathematical proof and algorithm have one provider.
+Rendering and scientific interpretation remain separate checks.
 
 Cycle data (outputs in `cycles/`), [PythDRagoras](https://github.com/myon-bioinformatics/PythDRagoras) (`propositions` and `rule_search`), and [QueRyu](https://github.com/myon-bioinformatics/QueRyu) (`queryulib.ask`) stay in Aoi. They are not copied; Aoi's main is checked out and passed in.
 

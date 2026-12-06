@@ -25,7 +25,7 @@ def _load_native_overlap(path: Path, conds: list[dict]) -> dict:
     path = Path(path)
     labeled = [{**cond, "label": _dragowing.label_of(cond)} for cond in conds]
     try:
-        import numpy as np
+        import numpy
         import polars as pl
     except ImportError as exc:
         # 🧮 native は PythDRagoras の rule_search 用。numpy・polars は dev グループにある
@@ -47,11 +47,5 @@ def _load_native_overlap(path: Path, conds: list[dict]) -> dict:
     if matrix.shape != (len(labeled), len(rows)):
         raise ValueError("ビット行列の形が条件数と行数に合わない")
     bits = [[bool(matrix[i, j]) for j in range(len(rows))] for i in range(len(labeled))]
-    arr = np.asarray(bits, dtype=bool)
-    regions = []
-    for pattern in _dragowing._patterns(len(labeled)):
-        selected = np.ones(len(rows), dtype=bool)
-        for i, on in enumerate(pattern):
-            selected &= arr[i] if on else ~arr[i]
-        regions.append(_dragowing._overlap_region(pattern, labeled, [int(i) for i in np.flatnonzero(selected)]))
+    regions = _dragowing._overlap_regions(labeled, bits, len(rows))
     return _dragowing._overlap_result(rows, labeled, bits, regions)

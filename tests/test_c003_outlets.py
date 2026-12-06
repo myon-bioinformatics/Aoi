@@ -171,9 +171,35 @@ def test_units_match_provenance():
     assert len(units_mod.read_units()) == prov["units"] == len(units_mod.plan(prov["h_extra"]))
 
 
-def test_units_agree_with_plain_recurrence():
+def test_units_agree_with_plain_recurrence(monkeypatch, capsys):
     # エンジンを使わない素の漸化式で err を出し直す。違えば 65
+    read = units_mod.read_units
+    counts = []
+
+    def observe(path):
+        rows = read(path)
+        counts.append(len(rows))
+        return rows
+
+    monkeypatch.setattr(units_mod, "read_units", observe)
     assert units_mod.check() == 0
+    assert len(counts) == 1 and counts[0] > 0
+    assert f"検算: {counts[0]} 単位" in capsys.readouterr().out
+
+
+def test_recurrence_check_counts_examined_rows_and_rejects_corruption(tmp_path, capsys):
+    # Copy only one real unit; never alter the committed research inputs.
+    with (C003 / "units.jsonl").open(encoding="utf-8") as source:
+        unit = json.loads(next(source))
+    target = tmp_path / "units.jsonl"
+    unit["err"] += 1.0
+    target.write_text(json.dumps(unit) + "\n", encoding="utf-8")
+    assert units_mod.check(target) == 65
+    out = capsys.readouterr().out
+    assert "[65]" in out and "検算: 1 単位" in out
+    target.write_text("", encoding="utf-8")
+    assert units_mod.check(target) == 0
+    assert "検算: 0 単位" in capsys.readouterr().out
 
 
 def test_no_unit_is_undetermined_inside_its_scope():

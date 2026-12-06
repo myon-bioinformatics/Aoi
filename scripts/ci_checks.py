@@ -207,7 +207,7 @@ def cmd_check_graph_chrome(*, btk_dir: Path) -> int:
         env=cli_args.build_env({"PYTHONPATH": str(ROOT)}),
     )
     fixture_url = f"file://{fixture_html.resolve()}"
-    for profile, size in (("desktop", "960,720"), ("mobile", "390,844")):
+    for profile, size in (("desktop", "1280,720"), ("mobile", "320,844")):
         dom = cli_args.run_command(
             cli_args.Command(["google-chrome", "--headless", "--no-sandbox", "--disable-gpu",
              f"--window-size={size}", "--virtual-time-budget=3000", "--dump-dom", fixture_url]), check=True,

@@ -193,8 +193,8 @@ def _attr_chain(node: ast.AST) -> list[str] | None:
     return None
 
 
-def _import_inventory(tree: ast.AST) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]], Counter, list[tuple[str, int]]]:
-    """Collect static and dynamic import observations in one walk.
+def _import_inventory(tree: ast.AST) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]], Counter, dict[str, list[int]]]:
+    """Collect static and package-grouped dynamic import observations in one walk.
 
     ``import numpy.linalg as la`` maps ``la`` to ``("numpy", "linalg")``.
     ``from numpy.linalg import svd`` maps ``svd`` to ``("numpy", "linalg.svd")``.
@@ -202,7 +202,7 @@ def _import_inventory(tree: ast.AST) -> tuple[dict[str, tuple[str, str]], dict[s
     modules: dict[str, tuple[str, str]] = {}
     names: dict[str, tuple[str, str]] = {}
     tops: Counter = Counter()
-    dynamic: list[tuple[str, int]] = []
+    dynamic: dict[str, list[int]] = defaultdict(list)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -231,9 +231,9 @@ def _import_inventory(tree: ast.AST) -> tuple[dict[str, tuple[str, str]], dict[s
                 continue
             arg = node.args[0]
             if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and arg.value:
-                dynamic.append((arg.value.split(".", 1)[0], node.lineno))
+                dynamic[arg.value.split(".", 1)[0]].append(node.lineno)
             else:
-                dynamic.append(("*", node.lineno))
+                dynamic["*"].append(node.lineno)
     return modules, names, tops, dynamic
 
 
@@ -295,10 +295,9 @@ def survey_survey(root: Path = ROOT, *, matches=(), excludes=()) -> dict:
         _tag_parents(tree)
         modules, names, imports, dynamic = _import_inventory(tree)
         uses = survey__uses(tree, modules, names)
-        for name, line in dynamic:
-            if name == "*":
-                nonliteral.append({"file": rel, "line": line})
-        tops = set(imports) | set(uses) | {name for name, _ in dynamic if name != "*"}
+        for line in dynamic.pop("*", []):
+            nonliteral.append({"file": rel, "line": line})
+        tops = set(imports) | set(uses) | dynamic.keys()
         for top in sorted(tops):
             kind = "stdlib" if top in stdlib else (
                 "third_party" if norm(top) in declared_norms or top not in stems else "local"
@@ -306,13 +305,12 @@ def survey_survey(root: Path = ROOT, *, matches=(), excludes=()) -> dict:
             if kind != "third_party":
                 continue
             attrs = uses.get(top, Counter())
-            dyn = [line for name, line in dynamic if name == top]
             sites.append({
                 "file": rel,
                 "tree": tree_of(Path(rel)),
                 "package": top,
                 "import_sites": imports.get(top, 0),
-                "dynamic_lines": dyn,
+                "dynamic_lines": dynamic.get(top, []),
                 "attributes": dict(sorted(attrs.items())),
             })
     result = {

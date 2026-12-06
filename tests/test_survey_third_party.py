@@ -72,6 +72,7 @@ def test_survey_counts_aliases_dynamic_imports_and_declared_names(tmp_path):
     _project(tmp_path)
     _write(tmp_path / ".deps" / "hidden.py", "import unwanted")
     _write(tmp_path / "scripts" / "stdlib_min.py", "import unwanted")
+    _write(tmp_path / "odd.py", "import importlib\nimportlib.import_module(module_name)\n__import__('markdown.extra')\n__import__(unknown)\n__import__('markdown')\n")
     data = survey.survey_survey(tmp_path)
     assert set(data["packages"]) == {"polars", "markdown"}
     polars = data["packages"]["polars"]
@@ -80,12 +81,13 @@ def test_survey_counts_aliases_dynamic_imports_and_declared_names(tmp_path):
     assert polars["attributes"] == {"col": 1, "read_ndjson": 1}
     assert polars["by_tree"]["child"]["attributes"] == {"read_ndjson": 1}
     assert polars["by_tree"]["aoi"]["attributes"] == {"col": 1}
-    assert data["packages"]["markdown"]["dynamic_import_sites"] == 1
+    assert data["packages"]["markdown"]["dynamic_import_sites"] == 3
+    assert [row["dynamic_lines"] for row in data["sites"] if row["package"] == "markdown"] == [[2], [3, 5]]
     # ``markdown = import_module("markdown"); markdown.markdown`` is not an import alias.
     assert data["packages"]["markdown"]["attributes"] == {}
     assert data["packages"]["markdown"]["declared"][0]["name"] == "Markdown"
     assert any(row["name"] == "pytest" for row in data["declared_without_imports"])
-    assert [row["file"] for row in data["dynamic_nonliteral"]] == ["odd.py"]
+    assert data["dynamic_nonliteral"] == [{"file": "odd.py", "line": 2}, {"file": "odd.py", "line": 4}]
     assert "localmod" not in data["packages"]
 
 
@@ -110,6 +112,8 @@ def test_import_inventory_static_and_dynamic_in_one_walk(monkeypatch):
         "if enabled:\n"
         "    __import__('nested')\n"
         "__import__('last')\n"
+        "__import__('numpy.random')\n"
+        "__import__(unknown)\n"
     )
     walk = survey.ast.walk
     calls = []
@@ -126,8 +130,8 @@ def test_import_inventory_static_and_dynamic_in_one_walk(monkeypatch):
     assert names == {"decompose": ("numpy", "linalg.svd"),
                      "norm": ("numpy", "linalg.norm")}
     assert counts == {"numpy": 4, "polars": 1}
-    assert dynamic == [("numpy", 7), ("polars", 8), ("*", 9), ("*", 10),
-                       ("last", 16), ("nested", 15)]
+    assert dynamic == {"numpy": [7, 17], "polars": [8], "*": [9, 10, 18],
+                       "last": [16], "nested": [15]}
 
 
 def test_third_party_trace_counts_outermost_chains(tmp_path, monkeypatch):

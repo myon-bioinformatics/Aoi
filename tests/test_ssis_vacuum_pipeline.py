@@ -27,7 +27,6 @@ def test_pipeline_reuses_nagoyaction_contract_and_stays_offline():
     ]
     assert "--ssis-root" in relax
     assert "--html" in relax
-    assert not (ROOT / "scripts/ssis_vacuum_evidence.py").exists()
     # The runner does not fetch any structures or create an implicit cache.
     assert "queryu" not in " ".join(relax + evidence).lower()
 

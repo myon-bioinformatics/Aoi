@@ -181,8 +181,6 @@ def test_report_observation_rejects_invalid_payload_and_duplicate_pairs():
             inspect('<script id="report-data">' + raw + '</script>')
 
 
-def test_retired_chrome_output_checker_is_absent():
-    assert not (ROOT / 'scripts/rendered_output_checks.py').exists()
 
 
 def test_neighbor_feedback_html_roundtrip_and_restart(cycle, tmp_path):

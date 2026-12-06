@@ -32,7 +32,7 @@ class StandaloneTest(unittest.TestCase):
         import tomllib
         data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertEqual(data["project"]["scripts"], {"dragowing": "dragowing:main"})
-        self.assertEqual((data["project"]["dependencies"], data["project"]["requires-python"]), ([], ">=3.11"))
+        self.assertEqual((data["project"]["dependencies"], data["project"]["requires-python"]), ([], ">=3.12"))
         self.assertEqual(data["tool"]["setuptools"]["py-modules"], ["dragowing"])
         self.assertIn("draglib", data["tool"]["setuptools"]["packages"])
         self.assertFalse(data["tool"]["setuptools"]["include-package-data"])

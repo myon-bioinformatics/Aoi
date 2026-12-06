@@ -5,6 +5,8 @@
   📐 check_eps / lift   値がちょうど境界にあるかを見つけ、頼まれたときだけ ε だけ持ち上げる（下の説明）
   📊 describe            件数・和・平均・中央値・最小・最大・母標準偏差
   paired_sample_summary  対応のある観測・差分・分位点・方向別件数・未観測を集計
+  conditional_observed_proportion  条件別の観測率・欠測・範囲
+  pythagorean_balance    明示指数による非負量の比率（確率と同一視しない）
   observed_proportion    分子・観測済み分母・総数から率と未観測数を返す
   weighted_observed_proportion  明示した母集団の重み・観測から件数と重みの率・網羅率を返す
   observed_density       非負件数を観測量で割る（1を超える密度、未観測とゼロの区別）
@@ -142,7 +144,8 @@ def paired_sample_summary(pairs):
     are finite numbers in the same unit, or None for an unobserved side.
     The caller establishes comparable conditions and assigns sample IDs.
     Percentiles are empirical nearest-rank order statistics (no interpolation).
-    Direction counts describe candidate minus baseline, not pass/fail.
+    Direction counts and difference_mass describe candidate minus baseline,
+    not pass/fail. Negative mass is a nonnegative magnitude.
     """
     baseline, candidate, delta = [], [], []
     missing = {"baseline": [], "candidate": [], "both": []}
@@ -187,7 +190,20 @@ def paired_sample_summary(pairs):
         return result
 
     total, matched = len(seen), len(delta)
+
+    def magnitude(values):
+        values = list(values)
+        try:
+            value = sum(values) if all(type(v) is int for v in values) else math.fsum(values)
+            return _require_finite(value, "difference magnitude")
+        except OverflowError as error:
+            raise ValueError("difference magnitude must be finite") from error
+
+    mass = ({"positive": magnitude(v for v in delta if v > 0),
+             "negative": magnitude(-v for v in delta if v < 0)}
+            if matched else None)
     return {"total_pairs": total, "matched_pairs": matched,
+            "difference_mass": mass,
             "missing": missing,
             "coverage": observed_proportion(matched, total, total),
             "baseline": summarize(baseline), "candidate": summarize(candidate),
@@ -225,6 +241,68 @@ def observed_proportion(numerator: int, denominator: int, total: int) -> dict:
     return {"numerator": numerator, "denominator": denominator, "total": total,
             "inconclusive": total - denominator,
             "rate": numerator / denominator if denominator else None}
+
+
+def conditional_observed_proportion(observations):
+    """Empirical outcome proportions stratified by an explicitly observed condition.
+
+    Each row is (unique sample_id, condition, outcome). The latter two
+    are True, False or None. Unknown condition membership is not assigned
+    to either known stratum. For each known stratum report the observed
+    rate and finite-sample bounds if missing outcomes could be either
+    True or False. These are identification bounds, not confidence
+    intervals or predictions for new observations.
+    """
+    labels = {True: "true", False: "false", None: "unknown"}
+    cells = {label: dict.fromkeys(labels.values(), 0) for label in labels.values()}
+    seen = set()
+    for row in observations:
+        if not isinstance(row, (tuple, list)) or len(row) != 3:
+            raise ValueError("expected (sample_id, condition, outcome)")
+        sample_id, condition, outcome = row
+        if type(sample_id) is not str or not sample_id.strip() or sample_id in seen:
+            raise ValueError("sample IDs must be nonempty and unique")
+        if any(value is not None and type(value) is not bool for value in (condition, outcome)):
+            raise ValueError("condition and outcome must be True, False or None")
+        seen.add(sample_id)
+        cells[labels[condition]][labels[outcome]] += 1
+
+    def summarize(counts):
+        total = sum(counts.values())
+        result = observed_proportion(counts["true"], counts["true"]+counts["false"], total)
+        result["bounds"] = {"lower": counts["true"]/total if total else None,
+                            "upper": (counts["true"]+counts["unknown"])/total if total else None}
+        return result
+
+    return {"total": len(seen), "cells": cells,
+            "given_true": summarize(cells["true"]),
+            "given_false": summarize(cells["false"]),
+            "unknown_condition": sum(cells["unknown"].values())}
+
+
+def pythagorean_balance(favorable, adverse, *, exponent):
+    """Power-ratio balance of two nonnegative magnitudes in the same unit.
+
+    The exponent is explicitly supplied by the caller. Scaling by the
+    larger magnitude avoids overflow in the individual powers. Both zero
+    is undefined (None), not an invented neutral probability.
+    This is a descriptive score unless a domain model has been calibrated.
+    """
+    try:
+        favorable = _require_nonneg(favorable, "favorable")
+        adverse = _require_nonneg(adverse, "adverse")
+        exponent = _require_nonneg(exponent, "exponent")
+    except OverflowError as error:
+        raise ValueError("balance inputs must be finite") from error
+    if exponent == 0:
+        raise ValueError("exponent must be positive")
+    if favorable == adverse == 0:
+        return None
+    if favorable >= adverse:
+        ratio = (adverse/favorable)**exponent
+        return 1/(1+ratio)
+    ratio = (favorable/adverse)**exponent
+    return ratio/(1+ratio)
 
 
 def weighted_observed_proportion(weights, observations) -> dict:

@@ -42,19 +42,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Aoi
-          ref: b57a71cc178dbc145bd0eb81a52c2225ea026b5a
+          ref: b57a71cc178dbc145bd0eb81a52c2225ea026b5a  # 📌 AOI_COMMIT evaluation input
           path: .test-deps/aoi-retention
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 9fd767ff5cf8a12ad0092c3ea15de4245b0ab812
+          ref: 9fd767ff5cf8a12ad0092c3ea15de4245b0ab812  # 📌 ONTO_COMMIT evaluation input
           path: .test-deps/onto-retention
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/NagoyAction
-          ref: 4c1c6cabb278e6bd69192090da8768130f987e30
+          ref: 4c1c6cabb278e6bd69192090da8768130f987e30  # 📌 NAGOYA_SHA retention input
           path: .test-deps/nagoyaction-retention
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -93,7 +93,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: 47feb1e0279a7eb759d74badc8be85559d01b19d
+          ref: main
           path: .test-deps/talkcompress
           persist-credentials: false
           sparse-checkout: |

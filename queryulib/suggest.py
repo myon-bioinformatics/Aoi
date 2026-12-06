@@ -16,7 +16,7 @@ from pathlib import Path
 from queryu import load_vendored
 
 
-np = load_vendored("queryu_numpy_min", "vendor/aoi/shrink/numpy_min.py")
+np = load_vendored("queryu_numpy_min", "vendor/numpy_min.py")
 
 # 試作（手書き 35 問、2026-10-12）の観測。このモジュールの既定値にはしない。
 # 範囲外 7 問の最高類似度のすぐ上に閾値を置くと、範囲外は 7/7 が判定不能になった。

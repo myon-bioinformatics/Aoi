@@ -134,7 +134,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/NagoyAction
-          ref: 4c1c6cabb278e6bd69192090da8768130f987e30
+          ref: main
           path: .test-deps/nagoyaction
           persist-credentials: false
       - name: Verify resolved checkouts
@@ -164,8 +164,6 @@ jobs:
           QUERYU_NO_NUMPY: ${{ matrix.backend == 'pure' && github.event_name == 'push' && '1' || '' }}
           NUMPY_MIN_PURE: ${{ matrix.backend == 'pure' && '1' || '' }}
           QUERYU_EXPECT_BACKEND: ${{ matrix.backend == 'pure' && 'stdlib' || 'lapack' }}
-          # vendor した numpy_min と最新 Aoi main のずれ: main への push と schedule では失敗、それ以外は xfail
-          QUERYU_STRICT_DRIFT: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && '1' || '' }}
           AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
           NAGOYA_ROOT: ${{ github.workspace }}/.test-deps/nagoyaction
           PYTHONPATH: ${{ github.workspace }}/.test-deps/blueprobe

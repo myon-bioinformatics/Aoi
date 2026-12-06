@@ -284,8 +284,8 @@ def main(argv=None):
     elif args.command == "verify-checkout":
         verify_checkout(args.checkout, args.sha)
     elif args.command == "verify-uv":
-        if sys.version_info < (3, 11) or sys.flags.no_site or shutil.which("uv") is None:
-            raise ValueError("uv lane requires Python 3.11+ with site and uv")
+        if sys.version_info < (3, 12) or sys.flags.no_site or shutil.which("uv") is None:
+            raise ValueError("uv lane requires Python 3.12+ with site and uv")
         print("python", ".".join(map(str, sys.version_info[:3])))
     elif args.command == "native-platform":
         native_platform()

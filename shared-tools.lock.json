@@ -58,7 +58,7 @@
     },
     {
       "path": "vendor/uv_tool_build.py",
-      "sha256": "e9151e8a4d465167d5666962eee2b23db8910356f7a3cf6870e708db62da4afc",
+      "sha256": "ff013f901ddc808d0900c6348db776cf8638241f2f7a2ba59e376ea9b490dbcb",
       "source": "myon-bioinformatics/Aoi",
       "consumers": []
     }

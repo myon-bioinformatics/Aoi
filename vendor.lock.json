@@ -31,11 +31,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "5d04edb616fa42973b766315f01f65af734403cf",
+      "commit": "e96d8a2b8c069871d880c79b0693fdba3a5c9f99",
       "source": "tools/uv_tool_build.py",
       "destination": "vendor/uv_tool_build.py",
-      "blob_sha": "f81a75c254e85c20e9b643bfdffe96b424f1a725",
-      "sha256": "e9151e8a4d465167d5666962eee2b23db8910356f7a3cf6870e708db62da4afc"
+      "blob_sha": "94b9c4cb6515a427a7e4cdc49713cd9d5dce6b89",
+      "sha256": "ff013f901ddc808d0900c6348db776cf8638241f2f7a2ba59e376ea9b490dbcb"
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",

@@ -259,7 +259,7 @@ def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
     assert '--junitxml=build/test-results/pytest-3.15.xml' in job
     assert 'scripts/ci_checks.py pytest --junitxml=build/test-results/pytest-3.15.xml' in job
     assert job.count('compare-python-results@main') == 4
-    assert job.count("candidate-versions: '3.11 3.12 3.13 3.14'") == 4
+    assert job.count("candidate-versions: '3.12 3.13 3.14'") == 4
     assert 'enforce-rfp: true' in _job('actionlint')
     assert 'node -e' not in job
     assert 'scripts/ci_checks.py node-floor' in job

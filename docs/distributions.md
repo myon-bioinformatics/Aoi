@@ -10,7 +10,7 @@ Aoi がサブプロジェクトの小さな再利用APIを管理する。どれ�
 | 🐉 DRAgoWing | `dragowing/dragowing.py` | 汎用系列・行列の図仕様、HTMLレポート・JSONL、ほか DRAgoWing の全部。描画時のPlotly.jsはブラウザ側の依存 |
 | 📐 PythDRagoras | `distributions/entries/pythdragoras_api.py`・`score_math.py`・`period_comparison.py` と `pythdragoras/pythlib/__init__.py`・`pythdragoras/pythlib/registration_audit.py` | 汎用数値スコアの閾値走査、標本曲線、来歴ラベルの検証 |
 
-どれも Python 3.11 以降で標準ライブラリだけで import できる。QueRyu の Cache は `queryu.py` 1ファイルに入っており、`import queryu` の `queryu.Cache` で読む。他の独立ファイルは同じディレクトリに並べる。各ファイルの公開APIは独立しており、1つのプロセスでも併用できる。ライセンスはリポジトリの `LICENSE`（MIT）で、写す側がファイルと一緒に通知を持つ。Polars/NumPyを使う分析本体は元のAPIとして維持する。全機能の置き換えとは扱わない。QueRyuの取得は現在も同期式である。
+どれも Python 3.12 以降で標準ライブラリだけで import できる。QueRyu の Cache は `queryu.py` 1ファイルに入っており、`import queryu` の `queryu.Cache` で読む。他の独立ファイルは同じディレクトリに並べる。各ファイルの公開APIは独立しており、1つのプロセスでも併用できる。ライセンスはリポジトリの `LICENSE`（MIT）で、写す側がファイルと一緒に通知を持つ。Polars/NumPyを使う分析本体は元のAPIとして維持する。全機能の置き換えとは扱わない。QueRyuの取得は現在も同期式である。
 
 `tests/test_distributions.py` は表のファイルだけを空のディレクトリへ写し、`python -I -S` で読んで、キャッシュ改ざん拒否・BlueProbe連携・期間比較・近傍・閾値・来歴・HTML生成を実行する。
 

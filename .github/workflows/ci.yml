@@ -208,28 +208,28 @@ jobs:
         if: needs.changes.outputs.run_all != 'false'
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
         with:
-          candidate-versions: '3.11 3.12 3.13 3.14'
+          candidate-versions: '3.12 3.13 3.14'
           case: >-
             {"script":"aoi.py","args":["nagoyaction","show","cycles/c001-chunichi/pipeline.toml","--json"]}
       - name: Compare PythDRagoras metrics with Python 3.15
         if: needs.changes.outputs.run_all != 'false'
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
         with:
-          candidate-versions: '3.11 3.12 3.13 3.14'
+          candidate-versions: '3.12 3.13 3.14'
           case: >-
             {"script":"aoi.py","args":["pythdragoras","metrics","8","3","2","7"]}
       - name: Compare SakAnalytics describe with Python 3.15
         if: needs.changes.outputs.run_all != 'false'
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
         with:
-          candidate-versions: '3.11 3.12 3.13 3.14'
+          candidate-versions: '3.12 3.13 3.14'
           case: >-
             {"script":"aoi.py","args":["sakanalytics","describe","2","4","8","10"]}
       - name: Compare unitcalc with Python 3.15
         if: needs.changes.outputs.run_all != 'false' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'unitcalc')
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
         with:
-          candidate-versions: '3.11 3.12 3.13 3.14'
+          candidate-versions: '3.12 3.13 3.14'
           case: >-
             {"script":"research/unitcalc/unitcalc.py","args":["3 kW * 2 h -> kWh"]}
 

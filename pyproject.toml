@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "aoi"
 version = "0.1.0"
 description = "Observe. Measure. Question."
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 # git から入るのは標準ライブラリの共有モジュールだけ。研究用ライブラリは下のグループ。
 
 [dependency-groups]
@@ -20,16 +20,13 @@ dev = [
 ]
 # Only the numerical oracle and runner needed by the two numpy_min backend lanes.
 min-backend = [
-    "numpy>=2.4; python_version < '3.12'",
-    "numpy>=2.5.2; python_version >= '3.12'",
+    "numpy>=2.5.2",
     "pytest>=8",
 ]
 runtime = [
     "polars>=2",
     "httpx>=0.28",
-    # 2.4 系は Python 3.11–3.14、2.5.2 以降は 3.12–3.15（3.15 の wheel は 2.5.2 から）。
-    "numpy>=2.4; python_version < '3.12'",
-    "numpy>=2.5.2; python_version >= '3.12'",
+    "numpy>=2.5.2",
     # 図はブラウザの plotly.js と、SVG は親の plotly_min（dragowing/vendor）。Python plotly は置かない。
     # matplotlib / seaborn / statsmodels も置かない。ページの文章は自作の markdown.py（dragowing/vendor/markdown）。
 ]

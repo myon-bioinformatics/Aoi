@@ -58,21 +58,6 @@ def _verify_aoi_sha(aoi_dir: Path, expected_sha: str, *, strict: bool, summary_r
         print("::warning::Aoi checkout does not match the resolved source commit (report-only for this event)")
 
 
-def _cmd_verify_vendor_aoi(args: argparse.Namespace) -> int:
-    cli_args = load_cli_args()
-    uv_res = cli_args.run_command(cli_args.Command(["uv", "--version"]), cwd=ROOT, capture=False)
-    if uv_res.returncode != 0:
-        return int(uv_res.returncode or 1)
-    aoi_dir = (ROOT / args.aoi).resolve()
-    strict = _is_strict(args.strict)
-    _verify_aoi_sha(aoi_dir, args.expected_sha, strict=strict, summary_repo_id=args.repo_id)
-    argv = [sys.executable, "-S", str(ROOT / "scripts/check_vendor_aoi.py"), "--aoi", str(aoi_dir)]
-    if not strict:
-        argv.append("--warn")
-    res = cli_args.run_command(cli_args.Command(argv), cwd=ROOT, capture=False)
-    return res.returncode if res.returncode is not None else 1
-
-
 def _cmd_check_aoi_checkout(args: argparse.Namespace) -> int:
     aoi_dir = (ROOT / args.aoi).resolve()
     _verify_aoi_sha(aoi_dir, args.expected_sha, strict=_is_strict(args.strict))
@@ -229,13 +214,6 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Declarative CI helpers for NagoyAction")
     sub = parser.add_subparsers(dest="command", required=True)
-
-    p_va = sub.add_parser("verify-vendor-aoi", help="Verify Aoi checkout SHA and vendored Aoi hashes")
-    p_va.add_argument("--aoi", default=".test-deps/aoi")
-    p_va.add_argument("--expected-sha", required=True)
-    p_va.add_argument("--repo-id", default="1402862784")
-    p_va.add_argument("--strict", action="store_true")
-    p_va.set_defaults(func=_cmd_verify_vendor_aoi)
 
     p_ca = sub.add_parser("check-aoi-checkout", help="Verify Aoi checkout HEAD matches resolved SHA")
     p_ca.add_argument("--aoi", default=".test-deps/aoi")

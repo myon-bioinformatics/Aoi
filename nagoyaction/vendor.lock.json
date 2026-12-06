@@ -4,7 +4,7 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "1c3ed688be0290fec6764b1812966c2d7d9d95a8",
+      "commit": "adf9f34f5be20c5487312ae2f202fae99d3c1596",
       "source": "LICENSE",
       "destination": "vendor/aoi-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -13,8 +13,35 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "1c3ed688be0290fec6764b1812966c2d7d9d95a8",
-      "source": "vendor/py_launch.cjs",
+      "commit": "adf9f34f5be20c5487312ae2f202fae99d3c1596",
+      "source": "scripts/shrink_module.py",
+      "destination": "vendor/aoi/scripts/shrink_module.py",
+      "blob_sha": "44f4c740601400b2ce3cb6c48864afbafc0e3033",
+      "sha256": "61e67a8fc05ff9ca04a2f2a9449221af264a62a48376bc4e7cc95b1403d23ecb"
+    },
+    {
+      "repository": "myon-bioinformatics/Aoi",
+      "ref": "main",
+      "commit": "adf9f34f5be20c5487312ae2f202fae99d3c1596",
+      "source": "scripts/shrink_polars.py",
+      "destination": "vendor/aoi/scripts/shrink_polars.py",
+      "blob_sha": "834ea1de9877da6a2cbcc975f4909c0f8ac8af7f",
+      "sha256": "f2bc5fb606a1d4239e68dfe0abd296e5bbbd56a3b5f8883a958afb23265c71af"
+    },
+    {
+      "repository": "myon-bioinformatics/myon-bioinformatics",
+      "ref": "main",
+      "commit": "4e9b0eaa056d30a99dedb381fcf0a1b66cd1a79c",
+      "source": "tools/stdlib_min/polars_min.py",
+      "destination": "vendor/aoi/shrink/polars_min.py",
+      "blob_sha": "a98e8641573f851920eccadc901178e9f17faac1",
+      "sha256": "10e231c98ebe832b83670ca856e46337fca696f2a83424a238add7f843900fcc"
+    },
+    {
+      "repository": "myon-bioinformatics/myon-bioinformatics",
+      "ref": "main",
+      "commit": "4e9b0eaa056d30a99dedb381fcf0a1b66cd1a79c",
+      "source": "py_launch.cjs",
       "destination": "vendor/py_launch.cjs",
       "blob_sha": "28cb9335886aba665592ad249d720956e4072a28",
       "sha256": "871fddf6af631d307d07f195ec49618c4db5cd78d54b60ccfbe563ad96283021"

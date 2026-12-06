@@ -213,6 +213,45 @@ class RoleTestsIntegration(unittest.TestCase):
         self.assertEqual(result["density"]["satisfied_propositions_per_role"]["rate"], 1.5)
         self.assertEqual(result["density"]["unit"], "unique_propositions/declared_role")
 
+    def test_one_observation_keeps_independent_proposition_verdicts(self):
+        self.plan["propositions"].append({
+            "id": "receipt_fresh", "roles": ["observe"], "required": True, "weight": 0})
+        receipt = next(row for row in self.plan["tests"] if row["id"] == "receipt")
+        receipt["checks"].append({
+            "proposition": "receipt_fresh",
+            "condition": {"col": "fresh", "op": "==", "value": True}})
+        for fresh, expected, gate in ((True, True, "passed"),
+                                      (False, False, "failed"),
+                                      (None, None, "incomplete")):
+            with self.subTest(fresh=fresh):
+                evidence = self.evidence()
+                record = self.observation(evidence, "receipt")
+                if fresh is not None:
+                    record["facts"]["fresh"] = fresh
+                report = self.report(evidence)
+                self.assertEqual(len(evidence["observations"]), 5)
+                self.assertEqual(sum(row["id"] == "receipt" for row in evidence["observations"]), 1)
+                self.assertEqual(report["gate"], gate)
+                self.assertIs(report["propositions"]["receipt_complete"], True)
+                self.assertIs(report["propositions"]["receipt_fresh"], expected)
+                self.assertEqual(
+                    [(row["proposition"], row["verdict"]) for row in report["evaluations"]
+                     if row["test"] == "receipt"],
+                    [("receipt_complete", True), ("receipt_fresh", expected)])
+        for duplicate in (False, True):
+            with self.subTest(duplicate=duplicate):
+                evidence = self.evidence()
+                record = self.observation(evidence, "receipt")
+                record["facts"]["fresh"] = True
+                if duplicate:
+                    evidence["observations"].append(deepcopy(record))
+                else:
+                    record["status"] = "failed"
+                report = self.report(evidence)
+                self.assertNotEqual(report["gate"], "passed")
+                self.assertIsNone(report["propositions"]["receipt_complete"])
+                self.assertIsNone(report["propositions"]["receipt_fresh"])
+
     def test_ready_layers_keep_required_prerequisites_before_high_weight_optional(self):
         result = self.projected()
         self.assertEqual(result["ready_layers"], [

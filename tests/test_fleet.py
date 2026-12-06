@@ -210,14 +210,14 @@ def test_ci_checkout_verification_preserves_raw_git_bytes(tmp_path, monkeypatch)
 
     monkeypatch.setattr(cli, "run_command", head)
     monkeypatch.setattr(cli, "run_command_bytes", blob)
-    assert helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha, queryu_sha=sha) == 0
-    assert len(seen) == 4
+    assert helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha) == 0
+    assert len(seen) == 3
     source.write_bytes(b"\xfe\x00line\n")
     with pytest.raises(SystemExit):
-        helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha, queryu_sha=sha)
+        helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha)
     seen.clear()
     with pytest.raises(SystemExit):
-        helper.cmd_verify_checkouts(root, aoi_sha="b" * 40, lab_sha=sha, queryu_sha=sha)
+        helper.cmd_verify_checkouts(root, aoi_sha="b" * 40, lab_sha=sha)
     assert len(seen) == 1
 
 

@@ -3819,8 +3819,12 @@ def uses_style_problem(raw: str, comment: str) -> str | None:
 
 def uses_problems(root: Path, *, nested: bool = False) -> list[str]:
     """🧷 `path:line: problem (raw)` for every uses that breaks the pin policy."""
+    return _uses_style_problems(root, uses_lines(root, nested=nested))
+
+
+def _uses_style_problems(root, rows):
     return [f"{path.relative_to(root).as_posix()}:{lineno}: {problem} ({raw})"
-            for path, lineno, raw, comment in uses_lines(root, nested=nested)
+            for path, lineno, raw, comment in rows
             if (problem := uses_style_problem(raw, comment))]
 
 
@@ -3836,9 +3840,13 @@ def _uses_tag_commit(repository: str, tag: str) -> str:
 
 def uses_hash_problems(root: Path, *, nested: bool = False, resolve=_uses_tag_commit) -> list[str]:
     """🔐 SHA pins whose `# vX.Y.Z` tag names another commit (sub-actions share their repository's tag)."""
+    return _uses_hash_problems(root, uses_lines(root, nested=nested), resolve)
+
+
+def _uses_hash_problems(root, rows, resolve):
     found: list[str] = []
     resolved: dict[tuple[str, str], str] = {}
-    for path, lineno, raw, comment in uses_lines(root, nested=nested):
+    for path, lineno, raw, comment in rows:
         if "@" not in raw:
             continue
         action, rev = raw.rsplit("@", 1)
@@ -3861,11 +3869,14 @@ def uses(*argv: str, resolve=_uses_tag_commit) -> int:
     parser.add_argument("--warn", action="store_true", help="⚠️ 不一致を警告にして終了 0（タグを解決できないときは 2）")
     args = parser.parse_args(list(argv))
     root = args.root.resolve()
-    found = uses_problems(root, nested=args.nested)
+    rows = uses_lines(root, nested=args.nested)
+    if args.check_hashes:
+        rows = list(rows)  # Both checks use the same parsed snapshot.
+    found = _uses_style_problems(root, rows)
     error = None
     if args.check_hashes:
         try:
-            found += uses_hash_problems(root, nested=args.nested, resolve=resolve)
+            found += _uses_hash_problems(root, rows, resolve)
         except UsesHashError as exc:
             error = exc
     for item in found:

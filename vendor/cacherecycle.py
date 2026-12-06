@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Iterable, Iterator
 
 __all__ = ["put", "get", "entry", "ls", "drop", "derive", "resize", "ico", "sync", "temporary_cache", "spell", "unspell",
-           "spell_alphabet", "IntegrityError", "verify_stream", "DeflateWriter", "inflate_verified", "BinaryCache",
+           "spell_alphabet", "IntegrityError", "verify_stream", "DeflateWriter", "inflate_verified", "BinaryCache", "measure_binary_cache",
            "archive_write", "archive_pack", "archive_list", "archive_get", "verify_zip_archive", "main"]
 __version__ = "0.2.0"
 
@@ -758,6 +758,52 @@ class BinaryCache:
         if key not in self:
             raise KeyError(key)
         path.unlink()
+
+
+def measure_binary_cache(parts, *, receipt=b"", max_bytes=16 * 1024 * 1024):
+    """Measure one verified, content-addressed CCZ candidate in private staging.
+
+    parts maps logical role names to bytes. The caller owns the receipt's
+    format and meaning, external digests, and selection policy. Logical
+    input bytes (including duplicates and receipt) are bounded by max_bytes.
+    Physical file lengths count identical content only once, plus the raw
+    receipt. No persistence or repair of caller-owned storage takes place.
+    """
+    if type(max_bytes) is not int or not 0 < max_bytes <= (1 << 30):
+        raise ValueError("invalid candidate size limit")
+    if type(parts) is not dict or not parts or type(receipt) is not bytes:
+        raise ValueError("expected nonempty named byte parts and byte receipt")
+    if len(parts) > 4096:
+        raise ValueError("too many candidate parts")
+    logical_bytes = len(receipt)
+    for role, data in parts.items():
+        if type(role) is not str or not role or type(data) is not bytes:
+            raise ValueError("expected nonempty role and bytes")
+        logical_bytes += len(data)
+        if logical_bytes > max_bytes:
+            raise ValueError("candidate input exceeds max_bytes")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        cache = BinaryCache(root, max_bytes=max_bytes)
+        records = {}
+        files = {}
+        for role, data in parts.items():
+            digest = hashlib.sha256(data).hexdigest()
+            if digest not in files:
+                cache[digest] = data
+                files[digest] = (root / (digest + ".ccz")).stat().st_size
+            if cache.restore_verified(digest, sha256=digest, size=len(data)) != data:
+                raise IntegrityError("candidate part roundtrip mismatch")
+            records[role] = {"sha256": digest, "bytes": len(data), "ccz_bytes": files[digest]}
+        receipt_path = root / "receipt"
+        receipt_path.write_bytes(receipt)
+        if receipt_path.read_bytes() != receipt:
+            raise IntegrityError("candidate receipt roundtrip mismatch")
+        receipt_bytes = receipt_path.stat().st_size
+        ccz_bytes = sum(files.values())
+    return {"parts": records, "logical_bytes": logical_bytes,
+            "unique_files": len(files), "ccz_bytes": ccz_bytes,
+            "receipt_bytes": receipt_bytes, "total_bytes": ccz_bytes + receipt_bytes}
 
 
 def _safe_name(name: str, *, directory: bool = False) -> str:

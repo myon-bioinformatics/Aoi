@@ -1362,61 +1362,32 @@ _INPUT_ROLES = {"button": "button", "submit": "button", "reset": "button", "imag
 _NAME_FROM_CONTENT = {"disclosure", "button", "link", "tab", "menuitem", "checkbox", "radio", "switch", "option", "treeitem"}
 
 
-class _Node:
-    __slots__ = ("tag", "attrs", "children", "parent")
+class _Tree(_HtmlBuilder):
+    """The HtmlTree builder without script/style/template/noscript content; valueless attributes read as ""."""
 
-    def __init__(self, tag, attrs, parent):
-        self.tag, self.attrs, self.children, self.parent = tag, attrs, [], parent
-
-
-class _Tree(HTMLParser):
     def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.root = _Node("#root", {}, None)
-        self.current, self.skip = self.root, 0
+        super().__init__()
+        self.skip = 0
 
     def handle_starttag(self, tag, attrs):
         if self.skip or tag in _NAMES_SKIP:
             self.skip += tag in _NAMES_SKIP
             return
-        node = _Node(tag, {k: (v or "") for k, v in attrs}, self.current)
-        self.current.children.append(node)
-        if tag not in _VOID:
-            self.current = node
+        super().handle_starttag(tag, [(k, v or "") for k, v in attrs])
 
     def handle_startendtag(self, tag, attrs):
         if not self.skip:
-            self.current.children.append(_Node(tag, {k: (v or "") for k, v in attrs}, self.current))
+            super().handle_startendtag(tag, [(k, v or "") for k, v in attrs])
 
     def handle_endtag(self, tag):
-        if tag in _NAMES_SKIP and self.skip:
-            self.skip -= 1
-            return
         if self.skip:
+            self.skip -= tag in _NAMES_SKIP
             return
-        node = self.current
-        while node is not self.root and node.tag != tag:
-            node = node.parent
-        if node is not self.root:
-            self.current = node.parent
+        super().handle_endtag(tag)
 
     def handle_data(self, data):
         if not self.skip:
-            self.current.children.append(data)
-
-
-def _walk(node):
-    # Preserve DOM preorder without one Python generator frame per ancestor.
-    stack = [iter(node.children)]
-    while stack:
-        try:
-            child = next(stack[-1])
-        except StopIteration:
-            stack.pop()
-            continue
-        if isinstance(child, _Node):
-            yield child
-            stack.append(iter(child.children))
+            super().handle_data(data)
 
 
 def _flat(text):
@@ -1424,21 +1395,21 @@ def _flat(text):
 
 
 def _hidden(node):
-    return "hidden" in node.attrs or node.attrs.get("aria-hidden") == "true"
+    return "hidden" in node.attributes or node.attributes.get("aria-hidden") == "true"
 
 
 def _text(node, ids, depth=0):
     """Name from content: text, img alt, nested aria-label; hidden subtrees skipped."""
     parts = []
     for child in node.children:
-        if isinstance(child, str):
-            parts.append(child)
+        if isinstance(child, _TextNode):
+            parts.append(child.data)
         elif not _hidden(child) and depth < 30:
-            label = child.attrs.get("aria-label", "").strip()
+            label = child.attributes.get("aria-label", "").strip()
             if label:
                 parts.append(" " + label + " ")
             elif child.tag == "img":
-                parts.append(" " + child.attrs.get("alt", "") + " ")
+                parts.append(" " + child.attributes.get("alt", "") + " ")
             elif child.tag in ("br",):
                 parts.append(" ")
             else:
@@ -1447,26 +1418,26 @@ def _text(node, ids, depth=0):
 
 
 def _role(node):
-    explicit = node.attrs.get("role", "").split()
+    explicit = node.attributes.get("role", "").split()
     if explicit and explicit[0] in _ROLES:
         return explicit[0]
     tag = node.tag
-    if tag == "a" and "href" in node.attrs:
+    if tag == "a" and "href" in node.attributes:
         return "link"
     if tag == "button":
         return "button"
     if tag == "summary":
         return "disclosure"  # Chromium: DisclosureTriangle; not a "button" in aria snapshots
     if tag == "img":
-        return "img" if node.attrs.get("alt", None) != "" else None
+        return "img" if node.attributes.get("alt", None) != "" else None
     if tag == "select":
-        return "listbox" if "multiple" in node.attrs or node.attrs.get("size", "1") not in ("", "0", "1") else "combobox"
+        return "listbox" if "multiple" in node.attributes or node.attributes.get("size", "1") not in ("", "0", "1") else "combobox"
     if tag == "option":
         return "option"
     if tag == "textarea":
         return "textbox"
     if tag == "input":
-        kind = node.attrs.get("type", "text").lower()
+        kind = node.attributes.get("type", "text").lower()
         if kind == "hidden":
             return None
         return _INPUT_ROLES.get(kind, "textbox")
@@ -1474,7 +1445,7 @@ def _role(node):
 
 
 def _name(node, role, ids, labels):
-    attrs = node.attrs
+    attrs = node.attributes
     if attrs.get("aria-labelledby"):
         parts = [_text(ids[i], ids) for i in attrs["aria-labelledby"].split() if i in ids]
         if any(parts):
@@ -1487,7 +1458,7 @@ def _name(node, role, ids, labels):
         label = labels.get(attrs.get("id")) if attrs.get("id") else None
         wrapper = node.parent
         while label is None and wrapper is not None:
-            if isinstance(wrapper, _Node) and wrapper.tag == "label":
+            if isinstance(wrapper, _Element) and wrapper.tag == "label":
                 label = wrapper
             wrapper = wrapper.parent
         if label is not None and _text(label, ids):
@@ -1507,9 +1478,9 @@ def _name(node, role, ids, labels):
 
 def _path(node):
     parts = []
-    while node is not None and node.tag != "#root" and len(parts) < 4:
-        ident = ("#" + node.attrs["id"]) if node.attrs.get("id") else (
-            "." + node.attrs["class"].split()[0] if node.attrs.get("class", "").split() else "")
+    while node is not None and node.tag != "#document" and len(parts) < 4:
+        ident = ("#" + node.attributes["id"]) if node.attributes.get("id") else (
+            "." + node.attributes["class"].split()[0] if node.attributes.get("class", "").split() else "")
         parts.append(node.tag + ident)
         node = node.parent
     return " > ".join(reversed(parts))
@@ -1539,9 +1510,9 @@ def _names_observe(html: str, url: str | None = None) -> dict:
     tree = _Tree()
     tree.feed(html)
     tree.close()
-    nodes = list(_walk(tree.root))
-    ids = {n.attrs["id"]: n for n in nodes if n.attrs.get("id")}
-    labels = {n.attrs["for"]: n for n in nodes if n.tag == "label" and n.attrs.get("for")}
+    nodes = list(_walk_elements(tree.root))
+    ids = {n.attributes["id"]: n for n in nodes if n.attributes.get("id")}
+    labels = {n.attributes["for"]: n for n in nodes if n.tag == "label" and n.attributes.get("for")}
     report = new_report()
     for index, node in enumerate(nodes):
         role = _role(node)
@@ -1552,11 +1523,11 @@ def _names_observe(html: str, url: str | None = None) -> dict:
         name, source = _name(node, role, ids, labels)
         hidden = aria_hidden = False
         cursor = node
-        while cursor is not None and cursor.tag != "#root":
-            hidden = hidden or "hidden" in cursor.attrs or (
-                cursor is not node and cursor.tag == "details" and "open" not in cursor.attrs
+        while cursor is not None and cursor.tag != "#document":
+            hidden = hidden or "hidden" in cursor.attributes or (
+                cursor is not node and cursor.tag == "details" and "open" not in cursor.attributes
                 and not (node.tag == "summary" and node.parent is cursor))
-            aria_hidden = aria_hidden or cursor.attrs.get("aria-hidden") == "true"
+            aria_hidden = aria_hidden or cursor.attributes.get("aria-hidden") == "true"
             cursor = cursor.parent
         flags = []
         if not name:
@@ -1565,12 +1536,12 @@ def _names_observe(html: str, url: str | None = None) -> dict:
             flags.append("emoji_only_name")
         if aria_hidden and not hidden and role != "img":
             flags.append("aria_hidden_control")
-        if node.tag == "img" and "alt" not in node.attrs:
+        if node.tag == "img" and "alt" not in node.attributes:
             flags.append("image_without_alt")
         if source == "placeholder":
             flags.append("placeholder_only")
         record = {"key": f"{url or ''}#{index}", "url": url, "role": role, "name": name, "name_source": source,
-                  "element": _path(node), "href": node.attrs.get("href") if role == "link" else None,
+                  "element": _path(node), "href": node.attributes.get("href") if role == "link" else None,
                   "emoji": emoji_sequences(name), "hidden": hidden or aria_hidden, "flags": flags}
         report["records"].append(record)
         for flag in flags:
@@ -1696,7 +1667,7 @@ _SECTIONING_TAGS = {"article", "aside", "main", "nav", "section"}
 
 def _is_inside_sectioning(node):
     cursor = node.parent
-    while cursor is not None and cursor.tag != "#root":
+    while cursor is not None and cursor.tag != "#document":
         if cursor.tag in _SECTIONING_TAGS:
             return True
         cursor = cursor.parent
@@ -1704,7 +1675,7 @@ def _is_inside_sectioning(node):
 
 
 def _landmark_role(node, ids):
-    explicit = node.attrs.get("role", "").split()
+    explicit = node.attributes.get("role", "").split()
     if explicit and explicit[0] in _LANDMARK_ROLES:
         return explicit[0]
     tag = node.tag
@@ -1727,7 +1698,7 @@ def _heading_level(node):
     """A valid aria-level (integer >= 1) wins. A missing, non-integer, zero or negative
     aria-level falls back to the HTML level (h1-h6), or to ARIA's default 2 for role=heading."""
     fallback = _HEADINGS.get(node.tag, 2)
-    raw = node.attrs.get("aria-level", "").strip()
+    raw = node.attributes.get("aria-level", "").strip()
     if not raw:
         return fallback
     try:
@@ -1744,7 +1715,7 @@ def _landmark_label(node, ids):
 
 def _find_enclosing_landmark(node, ids):
     cursor = node.parent
-    while cursor is not None and cursor.tag != "#root":
+    while cursor is not None and cursor.tag != "#document":
         role = _landmark_role(cursor, ids)
         if role is not None:
             label = _landmark_label(cursor, ids)
@@ -1769,8 +1740,8 @@ def _headings_observe(html: str, url: str | None = None) -> dict:
     tree = _Tree()
     tree.feed(html)
     tree.close()
-    nodes = list(_walk(tree.root))
-    ids = {n.attrs["id"]: n for n in nodes if n.attrs.get("id")}
+    nodes = list(_walk_elements(tree.root))
+    ids = {n.attributes["id"]: n for n in nodes if n.attributes.get("id")}
     report = new_report()
 
     last_visible_level = 0
@@ -1780,11 +1751,11 @@ def _headings_observe(html: str, url: str | None = None) -> dict:
     for index, node in enumerate(nodes):
         hidden = aria_hidden = False
         cursor = node
-        while cursor is not None and cursor.tag != "#root":
-            hidden = hidden or "hidden" in cursor.attrs or (
-                cursor is not node and cursor.tag == "details" and "open" not in cursor.attrs
+        while cursor is not None and cursor.tag != "#document":
+            hidden = hidden or "hidden" in cursor.attributes or (
+                cursor is not node and cursor.tag == "details" and "open" not in cursor.attributes
                 and not (node.tag == "summary" and node.parent is cursor))
-            aria_hidden = aria_hidden or cursor.attrs.get("aria-hidden") == "true"
+            aria_hidden = aria_hidden or cursor.attributes.get("aria-hidden") == "true"
             cursor = cursor.parent
         is_hidden = hidden or aria_hidden
 
@@ -1805,7 +1776,7 @@ def _headings_observe(html: str, url: str | None = None) -> dict:
                 report["counts"][flag] += 1
 
         # Check if node is a heading
-        if node.tag in _HEADINGS or node.attrs.get("role") == "heading":
+        if node.tag in _HEADINGS or node.attributes.get("role") == "heading":
             level = _heading_level(node)
             text = _text(node, ids)
             enclosing = _find_enclosing_landmark(node, ids)

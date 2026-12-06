@@ -587,7 +587,7 @@ def test_documented_directory_cli_with_source_root(tmp_path):
 
 def recursive(node):
     for child in node.children:
-        if isinstance(child, blueprobe._Node):
+        if isinstance(child, blueprobe._Element):
             yield child
             yield from recursive(child)
 
@@ -602,9 +602,9 @@ class WalkTests(unittest.TestCase):
             html += '<label for="input">label</label><input id="input"><a href="a">same</a><a href="b">same</a>'
             tree = blueprobe._Tree()
             tree.feed(html)
-            self.assertEqual(list(blueprobe._walk(tree.root)), list(recursive(tree.root)))
+            self.assertEqual(list(blueprobe._walk_elements(tree.root)), list(recursive(tree.root)))
             got = names.observe(html)
-            with patch.object(blueprobe, '_walk', recursive):
+            with patch.object(blueprobe, '_walk_elements', recursive):
                 expected = names.observe(html)
             self.assertEqual(got, expected)
 
@@ -613,7 +613,7 @@ class WalkTests(unittest.TestCase):
         html = '<div>' * depth + '<button aria-label="go">go</button>' + '</div>' * depth
         tree = blueprobe._Tree()
         tree.feed(html)
-        self.assertEqual(len(list(blueprobe._walk(tree.root))), depth + 1)
+        self.assertEqual(len(list(blueprobe._walk_elements(tree.root))), depth + 1)
         with self.assertRaises(RecursionError):
             list(recursive(tree.root))
         report = names.observe(html)

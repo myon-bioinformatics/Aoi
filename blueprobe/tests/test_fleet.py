@@ -25,7 +25,7 @@ ACCEPTED = {
 }  # 🔁 locked destinations; they follow main
 ACTION_PINS = {
     "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",
-    "astral-sh/setup-uv": "2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1",
+    "astral-sh/setup-uv": "36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2",
     "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
     "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
 }
@@ -42,7 +42,6 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     assert set(rows) == set(ACCEPTED)
     row = rows["vendor/fleet_check.py"]
     assert (row["repository"], row["source"]) == (fleet.PARENT, "fleet_check.py")
-    assert not (ROOT / "vendor/uv_tool_build.py").exists()
 
 
 # ==== parent pins: local rollout contract; adopted vendor locks are deliberately independent

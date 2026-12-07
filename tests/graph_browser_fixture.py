@@ -35,12 +35,11 @@ TITLE_SIZE = 3 * GRID
 
 
 def fixture(dark, render_width):
-    spec = graph_figure(**args)
+    spec = graph_figure(**args, margin=dict(l=80, r=80, t=96, b=80))
     # Use the canonical renderer's layout width, rather than shrinking a desktop
     # image to fit a narrow panel. Text retains its native CSS pixel size.
     assert render_width > 0 and render_width % GRID == 0
-    spec["layout"].update(width=render_width, height=RENDER_HEIGHT,
-                          margin=dict(l=80, r=80, t=96, b=80))
+    spec["layout"].update(width=render_width, height=RENDER_HEIGHT)
     spec["layout"]["font"]["size"] = LABEL_SIZE
     spec["layout"]["title"]["font"] = dict(size=TITLE_SIZE)
     if dark:

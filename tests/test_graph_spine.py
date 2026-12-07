@@ -38,6 +38,35 @@ class SpineLayoutTests(unittest.TestCase):
             with self.subTest(lanes=lanes, xs=xs), self.assertRaises(ValueError):
                 graph_lane_positions(lanes, x_coordinates=xs)
 
+    def test_graph_margin_is_layout_only_and_round_trips_through_the_fence(self):
+        import xml.etree.ElementTree as ET
+        from dragowing import figure_markdown, figure_fence_spec
+
+        args = dict(nodes=["a", "b"], edges=[["a", "b"]], positions={"a": [0, 0], "b": [1, 1]})
+        plain = graph_figure(**args)
+        self.assertNotIn("margin", plain["layout"])
+        margin = {"l": 32, "r": 24, "t": 64, "b": 16}
+        spec = graph_figure(**args, margin=margin)
+        self.assertEqual(spec["data"], plain["data"])
+        self.assertEqual(spec["layout"], {**plain["layout"], "margin": margin})
+        fence = figure_markdown("graph", **args, margin=margin)
+        self.assertEqual(figure_fence_spec("\n".join(fence.splitlines()[1:-1])), spec)
+        margin["l"] = 48
+        self.assertEqual(spec["layout"]["margin"]["l"], 32)
+        self.assertEqual(graph_figure(**args, margin={"l": 13})["layout"]["margin"], {"l": 13})
+        self.assertEqual(graph_figure(["a"], [], dims=3, margin={"t": 24})["layout"]["margin"], {"t": 24})
+        spec["layout"].update(width=320, height=512)
+        root = ET.fromstring(figure_svg(spec))
+        plot = root.findall("{http://www.w3.org/2000/svg}rect")[1]
+        self.assertEqual(tuple(float(plot.attrib[k]) for k in ("x", "y", "width", "height")),
+                         (32, 64, 264, 432))
+
+    def test_graph_margin_rejects_invalid_declarations(self):
+        for margin in ([], 8, {"left": 8}, {"l": -1}, {"r": True}, {"b": 1.5},
+                       {"t": float("inf")}, {"l": 2**53}, {"l": "8"}):
+            with self.subTest(margin=margin), self.assertRaises(ValueError):
+                graph_figure(["a"], [], margin=margin)
+
     def test_deterministic_geometry(self):
         for dims in (2, 3):
             with self.subTest(dims=dims):

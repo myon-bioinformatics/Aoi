@@ -178,8 +178,8 @@ def _attr_chain(node: ast.AST) -> list[str] | None:
     return None
 
 
-def _import_inventory(tree: ast.AST) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]], Counter, dict[str, list[int]]]:
-    """Collect static and package-grouped dynamic import observations in one walk.
+def _import_inventory(tree: ast.AST) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]], Counter, dict[str, list[int]], list[ast.Attribute | ast.Name]]:
+    """Collect imports, dynamic observations and unresolved use sites in one walk.
 
     ``import numpy.linalg as la`` maps ``la`` to ``("numpy", "linalg")``.
     ``from numpy.linalg import svd`` maps ``svd`` to ``("numpy", "linalg.svd")``.
@@ -188,6 +188,7 @@ def _import_inventory(tree: ast.AST) -> tuple[dict[str, tuple[str, str]], dict[s
     names: dict[str, tuple[str, str]] = {}
     tops: Counter = Counter()
     dynamic: dict[str, list[int]] = defaultdict(list)
+    references: list[ast.Attribute | ast.Name] = []
     for node in _walk_with_parents(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -219,20 +220,23 @@ def _import_inventory(tree: ast.AST) -> tuple[dict[str, tuple[str, str]], dict[s
                 dynamic[arg.value.split(".", 1)[0]].append(node.lineno)
             else:
                 dynamic["*"].append(node.lineno)
-    return modules, names, tops, dynamic
+        elif isinstance(node, (ast.Attribute, ast.Name)) and not isinstance(getattr(node, "_parent", None), ast.Attribute):
+            references.append(node)
+    return modules, names, tops, dynamic, references
 
 
-def survey__uses(tree: ast.AST, modules: dict[str, tuple[str, str]], names: dict[str, tuple[str, str]]) -> dict[str, Counter]:
+def survey__uses(references: list[ast.Attribute | ast.Name], modules: dict[str, tuple[str, str]], names: dict[str, tuple[str, str]]) -> dict[str, Counter]:
+    # Resolve only after the full import pass, including aliases declared later.
     found: dict[str, Counter] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Attribute) and not isinstance(getattr(node, "_parent", None), ast.Attribute):
+    for node in references:
+        if isinstance(node, ast.Attribute):
             chain = _attr_chain(node)
             if not chain or chain[0] not in modules or len(chain) < 2:
                 continue
             top, prefix = modules[chain[0]]
             attrs = ".".join(part for part in (prefix, *chain[1:]) if part)
             found.setdefault(top, Counter())[attrs] += 1
-        elif isinstance(node, ast.Name) and node.id in names and not isinstance(getattr(node, "_parent", None), ast.Attribute):
+        elif node.id in names:
             # ``from pkg import name`` counts when ``name`` is used, not when it is only stored.
             if isinstance(getattr(node, "_parent", None), ast.alias):
                 continue
@@ -283,8 +287,8 @@ def survey_survey(root: Path = ROOT, *, matches=(), excludes=()) -> dict:
         except SyntaxError:
             unparsed.append(rel)
             continue
-        modules, names, imports, dynamic = _import_inventory(tree)
-        uses = survey__uses(tree, modules, names)
+        modules, names, imports, dynamic, references = _import_inventory(tree)
+        uses = survey__uses(references, modules, names)
         for line in dynamic.pop("*", []):
             nonliteral.append({"file": rel, "line": line})
         tops = set(imports) | set(uses) | dynamic.keys()

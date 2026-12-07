@@ -1,18 +1,13 @@
-"""Declarative CI entry points for BlueProbe Aoi ref resolution and dependency checkout verification."""
+"""Declarative CI entry point for BlueProbe dependency checkout verification (gh_identity repo-identity resolves Aoi)."""
 
 from __future__ import annotations
 
 import argparse
-import os
-import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-AOI_EXPECTED_ID = 1402862784
-AOI_EXPECTED_NWO = "myon-bioinformatics/Aoi"
-LAB_EXPECTED_SHA = "81b1150d633d5c6aaedc893c951c8f584ba877e3"
-SHA_RE = re.compile(r"[0-9a-f]{40}")
+LAB_EXPECTED_SHA = "c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91"
 
 
 def _fail(message: str) -> None:
@@ -23,31 +18,6 @@ def _fail(message: str) -> None:
 if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(ROOT))
 from probelib import load_cli_args
-
-
-def cmd_resolve_aoi(gh_identity_path: Path) -> int:
-    """Resolve Aoi's canonical main through gh_identity's strict identity contract."""
-    ghi = load_cli_args().load_vendored("blueprobe_ci_gh_identity", gh_identity_path)
-    identity = ghi.repo_identity(
-        AOI_EXPECTED_NWO, expected_id=AOI_EXPECTED_ID,
-        expected_branch="main", transport="urllib", timeout=60,
-    )
-    sha = identity["head"]
-    if not isinstance(sha, str) or not SHA_RE.fullmatch(sha):
-        _fail("could not resolve a single Aoi SHA for refs/heads/main")
-
-    github_output = os.environ.get("GITHUB_OUTPUT", "").strip()
-    if github_output:
-        with open(github_output, "a", encoding="utf-8") as handle:
-            handle.write("sha=" + sha + "\n")
-    summary = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
-    if summary:
-        with open(summary, "a", encoding="utf-8") as handle:
-            handle.write("## Aoi checkout\n\n")
-            handle.write(f"Repository id `{AOI_EXPECTED_ID}` matched `{AOI_EXPECTED_NWO}`.\n\n")
-            handle.write(f"Resolved `refs/heads/main` to `{sha}`.\n")
-    print(sha)
-    return 0
 
 
 def cmd_verify_checkouts(root: Path, *, aoi_sha: str, lab_sha: str) -> int:
@@ -72,14 +42,10 @@ def cmd_verify_checkouts(root: Path, *, aoi_sha: str, lab_sha: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    resolve = sub.add_parser("resolve-aoi", help="Resolve and verify Aoi main with gh_identity.")
-    resolve.add_argument("--gh-identity", type=Path, required=True, help="Path to reviewed gh_identity.py.")
     verify = sub.add_parser("verify-checkouts", help="Verify exact Aoi, lab, and QueRyu checkouts.")
     verify.add_argument("--aoi-sha", required=True, help="Expected Aoi commit SHA.")
     verify.add_argument("--lab-sha", default=LAB_EXPECTED_SHA, help="Expected MAKIMONO commit SHA.")
     args = parser.parse_args(argv)
-    if args.command == "resolve-aoi":
-        return cmd_resolve_aoi(args.gh_identity)
     if args.command == "verify-checkouts":
         return cmd_verify_checkouts(ROOT, aoi_sha=args.aoi_sha, lab_sha=args.lab_sha)
     raise SystemExit(2)

@@ -29,7 +29,7 @@ observations, but does not launch Chromium or prove current browser equivalence.
 
 For parser changes, use the unchanged default `uv sync --locked` environment,
 including real selectolax/Lexbor, and the full existing test suite. Full integration
-also requires the Aoi and historical lab source checkouts described in CI. The
+also requires the source checkouts described in CI. The
 new group does not change CI, its required-integration guard, conftest, runtime
 source, default dev dependencies, or any existing test. Do not present these
 49 tests as the full suite. Explicitly collecting `test_blueprobe_html_parity.py`
@@ -125,8 +125,11 @@ plugin. The harness's own receipt plugin is loaded identically for all samples.
 The harness was retained after the recorded run, with failure recording and
 receipt-equality enforcement hardened; no successful sample was rerun.
 
-To reproduce the full-suite check at the same external source revisions (these
-are test inputs, not new vendor pins), in a fresh checkout:
+To reproduce the historical full-suite check, use a fresh BlueProbe checkout at
+`c4137406f93c30b01f2720977f9923ab9b8813d4`, the `source_sha` recorded in
+`nano-observation-tests.json`, with the external source revisions below. These
+commands belong to that historical checkout. For the current MAKIMONO integration,
+use the [current integration instructions](../README.md#reproducing-offline-integration-with-makimono).
 
 ```sh
 mkdir -p .test-deps

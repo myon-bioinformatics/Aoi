@@ -1,5 +1,5 @@
 """Optional cross-repository integration with an explicit fail-closed mode, and the shared no-network guard."""
-import os, socket, sys
+import os, socket
 from importlib import import_module; from pathlib import Path; from unittest.mock import Mock
 
 import pytest
@@ -35,22 +35,9 @@ def no_network(monkeypatch):
     monkeypatch.setattr(socket, 'getaddrinfo', blocked)
 
 
-_SNAPSHOT_SUFFIXES = ('', '.adapters', '.adapters.html_snapshot', '.adapters.css_inspect', '.source_access')
-
-
-def _expose_snapshot_as_makimono(monkeypatch):
-    """The pinned lab snapshot predates the rename to MAKIMONO and imports as ``mcp_toolcall_lab``.
-
-    blueprobe.py's optional default extractor imports ``makimono``; for the length of one test the snapshot
-    modules also answer to those names. Nothing is added to the snapshot and no installed package is involved.
-    """
-    for suffix in _SNAPSHOT_SUFFIXES:
-        monkeypatch.setitem(sys.modules, 'makimono' + suffix, import_module('mcp_toolcall_lab' + suffix))
-
-
 @pytest.fixture
-def lab_html_snapshot(pytestconfig, no_network, monkeypatch):
-    module_name = 'mcp_toolcall_lab.adapters.html_snapshot'
+def lab_html_snapshot(pytestconfig, no_network):
+    module_name = 'makimono.adapters.html_snapshot'
     if pytestconfig.getoption('--require-blueprobe-lab-integration'):
         source_root = os.environ.get('AOI_LAB_SOURCE_ROOT')
         if not source_root:
@@ -58,26 +45,23 @@ def lab_html_snapshot(pytestconfig, no_network, monkeypatch):
         modules = {}
         try:
             for name in ('html_snapshot', 'css_inspect'):
-                modules[name] = import_module(f'mcp_toolcall_lab.adapters.{name}')
+                modules[name] = import_module(f'makimono.adapters.{name}')
         except ImportError as exc:
             pytest.fail(f'--require-blueprobe-lab-integration requires the lab extractors: {exc}', pytrace=False)
         for name, module in modules.items():
-            expected = (Path(source_root) / 'mcp_toolcall_lab' / 'adapters' / f'{name}.py').resolve()
+            expected = (Path(source_root) / 'makimono' / 'adapters' / f'{name}.py').resolve()
             origin = getattr(module, '__file__', None)
             if origin is None or Path(origin).resolve() != expected:
                 pytest.fail(f'{module.__name__} imported from {origin}; expected {expected}', pytrace=False)
-        _expose_snapshot_as_makimono(monkeypatch)
         return modules['html_snapshot']
-    module = pytest.importorskip(module_name, reason='optional cross-repository integration')
-    _expose_snapshot_as_makimono(monkeypatch)
-    return module
+    return pytest.importorskip(module_name, reason='optional cross-repository integration')
 
 
 @pytest.fixture
 def lab_source_access(pytestconfig, lab_html_snapshot):
-    module = import_module('mcp_toolcall_lab.source_access')
+    module = import_module('makimono.source_access')
     if pytestconfig.getoption('--require-blueprobe-lab-integration'):
-        expected = (Path(os.environ['AOI_LAB_SOURCE_ROOT']) / 'mcp_toolcall_lab' / 'source_access.py').resolve()
+        expected = (Path(os.environ['AOI_LAB_SOURCE_ROOT']) / 'makimono' / 'source_access.py').resolve()
         origin = getattr(module, '__file__', None)
         if origin is None or Path(origin).resolve() != expected:
             pytest.fail(f'{module.__name__} imported from {origin}; expected {expected}', pytrace=False)

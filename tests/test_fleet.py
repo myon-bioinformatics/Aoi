@@ -181,9 +181,9 @@ def test_shared_failure_handoff_declarations():
 def test_resolver_sparse_checkout_reads_only_gh_identity():
     job = fleet.workflow_job(ROOT, "resolve-vendor")
     assert "          sparse-checkout: |\n            /vendor/gh_identity.py\n" in job
-    for repo, repo_id, key in (("Aoi", 1402862784, "aoi_sha"), ("BlueProbe", 1418210841, "blueprobe_sha")):
-        assert (f"python3 -S vendor/gh_identity.py repo-identity myon-bioinformatics/{repo} --expected-id {repo_id} "
-                f'--expected-branch main --head-only --github-output "$GITHUB_OUTPUT" --github-output-key {key}') in job
+    for repo, repo_id in (("Aoi", 1402862784), ("BlueProbe", 1418210841)):
+        assert (f"run: python3 -S vendor/gh_identity.py repo-identity myon-bioinformatics/{repo} --expected-id {repo_id} "
+                f'--expected-branch main --head-only --github-output "$GITHUB_OUTPUT"\n') in job
     assert "resolve-deps" not in (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert (ROOT / "vendor/gh_identity.py").is_file()
 

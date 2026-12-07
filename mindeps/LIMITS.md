@@ -86,7 +86,7 @@ Dev-only. `fetch_module` rejects pytest 9.1.1 because it depends on `iniconfig`,
 
 ### MAKIMONO (formerly mcp-toolcall-lab)
 
-BlueProbe's optional default extractor imports the lab package (`makimono`; `mcp_toolcall_lab` before the rename, which the pinned snapshot still uses). It is not on PyPI under either name (the `mcp_toolcall_lab` project JSON 404s). CI checks out a pinned git SHA. `fetch_module` does not apply.
+BlueProbe's optional default extractor imports the lab package `makimono` (MAKIMONO). It is not on PyPI. CI checks out a pinned git SHA. `fetch_module` does not apply.
 
 ### DRAgoWing
 

@@ -132,8 +132,8 @@ def run_pytest(junitxml):
 
 def verify_lab():
     verify_checkout(ROOT / ".test-deps/lab", os.environ["LAB_SHA"])
-    from mcp_toolcall_lab.adapters import css_inspect, html_snapshot
-    from mcp_toolcall_lab import source_access
+    from makimono.adapters import css_inspect, html_snapshot
+    from makimono import source_access
 
     root = Path(os.environ["AOI_LAB_SOURCE_ROOT"]).resolve()
     for module in (html_snapshot, css_inspect, source_access):

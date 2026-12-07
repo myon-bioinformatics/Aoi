@@ -287,9 +287,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # LAB_SHA: past-pattern snapshot of MAKIMONO used as verification test data.
-      # The snapshot predates the rename: its package is still `mcp_toolcall_lab` (same repository).
-      LAB_SHA: 6a3fe3aac7e5ae939d2fe2720dfae002d5f0dd90
+      # LAB_SHA: the MAKIMONO revision BlueProbe's lab integration verifies (blueprobe/.github/workflows/ci.yml).
+      LAB_SHA: c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91
       AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab/src
       PYTHONPATH: ${{ github.workspace }}/queryu:${{ github.workspace }}/.test-deps/lab/src
     steps:
@@ -299,8 +298,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          # LAB_SHA: past-pattern snapshot of MAKIMONO used as verification test data
-          ref: 6a3fe3aac7e5ae939d2fe2720dfae002d5f0dd90 # 📌 LAB_SHA snapshot (test data), not a dependency
+          ref: c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91 # 📌 LAB_SHA (BlueProbe's MAKIMONO pin), test-only, not a dependency
           path: .test-deps/lab
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -312,7 +310,7 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
-      - name: Verify past-pattern snapshot and all import origins
+      - name: Verify the MAKIMONO checkout and all import origins
         run: python scripts/ci_checks.py verify-lab
       # Install once from the full lock, retaining the AnyIO pytest plugin.
       # These omissions belong only to this three-test offline lane.

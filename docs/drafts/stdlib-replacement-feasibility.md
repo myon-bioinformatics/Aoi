@@ -49,7 +49,7 @@ python scripts/stdlib_min.py trace-surface collect --check --out docs/evidence/t
 | pandas | 1 | 1 | 1 (`read_json`) | 1 | rejected: numpy, python-dateutil, … | **(c)** |
 | coverage | 1 | 1 | 1 (`Coverage`) | 1 | a pure wheel exists (7.16.2) | test tool, not a target |
 | DRAgoWing | 1 | 1 | 1 | 1 | not a PyPI distribution | stale import of the pre-subtree package name |
-| mcp_toolcall_lab | 1 | 2 | 2 | 2 | not a PyPI distribution | optional lab checkout, env-gated |
+| makimono | 1 | 2 | 2 | 2 | not a PyPI distribution | optional lab checkout, env-gated |
 
 No declared dependency is completely unimported. Nine `import_module` / `__import__` calls take a non-literal argument (f-strings); they are listed in the inventory and are not extra packages.
 
@@ -143,7 +143,7 @@ pytest is the test runner (83 files). coverage is imported once, in `tests/test_
 
 `research/gpt-r001-score-allocation/render_score_report.py matched_comeback` does `from DRAgoWing.dragowing import render_report`. That is the package name from before the subtree move. The module is `dragowing.research_report`. It is not on PyPI.
 
-`blueprobe/html_source.py` imports `mcp_toolcall_lab` inside a function, gated by an environment variable and a checkout path. It is an optional lab, not a dependency of the runtime parser.
+`blueprobe/html_source.py` imports `makimono` inside a function, gated by an environment variable and a checkout path. It is an optional lab, not a dependency of the runtime parser.
 
 ## DRAgoWing on the standard library
 

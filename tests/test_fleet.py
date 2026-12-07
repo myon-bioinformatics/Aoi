@@ -178,11 +178,13 @@ def test_shared_failure_handoff_declarations():
     assert ".nano-apt/ci/nano_apt.py --list ci/apt-lapack.txt --install --strict" in test_job
     assert (ROOT / "ci/apt-lapack.txt").is_file()
 
-def test_resolver_sparse_checkout_includes_locked_providers():
+def test_resolver_sparse_checkout_reads_only_gh_identity():
     job = fleet.workflow_job(ROOT, "resolve-vendor")
-    assert "          sparse-checkout: |\n            /scripts/ci_checks.py\n            /queryu.py\n            /vendor/cli_args.py\n            /vendor/gh_identity.py\n" in job
-    assert "run: python3 scripts/ci_checks.py resolve-deps" in job
-    assert (ROOT / "vendor/cli_args.py").is_file()
+    assert "          sparse-checkout: |\n            /vendor/gh_identity.py\n" in job
+    for repo, repo_id, key in (("Aoi", 1402862784, "aoi_sha"), ("BlueProbe", 1418210841, "blueprobe_sha")):
+        assert (f"python3 -S vendor/gh_identity.py repo-identity myon-bioinformatics/{repo} --expected-id {repo_id} "
+                f'--expected-branch main --head-only --github-output "$GITHUB_OUTPUT" --github-output-key {key}') in job
+    assert "resolve-deps" not in (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert (ROOT / "vendor/gh_identity.py").is_file()
 
 
@@ -196,60 +198,6 @@ def test_ci_and_tests_share_the_locked_provider_objects():
     assert checks["run_command"] is provider.run_command
     assert checks["run_command_bytes"] is provider.run_command_bytes
     assert "run_path" not in checks
-
-
-def test_resolver_entry_runs_from_sparse_relocated_checkout(tmp_path):
-    import shutil
-
-    root = tmp_path / "移設 コード"
-    for name in ("scripts/ci_checks.py", "queryu.py",
-                 "vendor/cli_args.py", "vendor/gh_identity.py"):
-        dest = root / name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / name, dest)
-    cwd = tmp_path / "別 作業"
-    cwd.mkdir()
-    provider = load_vendored("queryu_cli_args", "vendor/cli_args.py")
-    result = provider.run_cli(root / "scripts/ci_checks.py", "resolve-deps", "--help",
-                              python_options=("-E", "-S"), cwd=cwd, timeout=20)
-    assert result.returncode == 0, result.stderr
-    assert "--blueprobe-ref" in result.stdout
-    assert not (root / "queryulib").exists()
-
-
-def test_ci_dependency_resolution_uses_verified_identity_and_no_partial_outputs(monkeypatch, tmp_path):
-    from runpy import run_path
-
-    checks = run_path(str(ROOT / "scripts/ci_checks.py"))
-    provider = load_vendored("queryu_gh_identity", "vendor/gh_identity.py")
-    assert "_page_repository_id" not in checks and "_resolve_sha" not in checks
-    out = tmp_path / "output"
-    summary = tmp_path / "summary"
-    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    calls = []
-    def resolve(repo, ref, **kwargs):
-        calls.append((repo, ref, kwargs))
-        return {"repository": repo, "repository_id": kwargs["expected_id"], "sha": "a" * 40}
-    monkeypatch.setattr(provider, "verified_repo_ref", resolve)
-    assert checks["cmd_resolve_deps"](event_name="push", ref="refs/heads/main",
-                                      aoi_ref="", blueprobe_ref="b" * 40) == 0
-    assert calls == [
-        ("myon-bioinformatics/Aoi", "refs/heads/main", {"expected_id": 1402862784, "expected_branch": "main"}),
-        ("myon-bioinformatics/BlueProbe", "b" * 40, {"expected_id": 1418210841, "expected_branch": "main"}),
-    ]
-    assert out.read_text() == "aoi_sha=" + "a" * 40 + "\nblueprobe_sha=" + "a" * 40 + "\n"
-    assert "repository id: 1418210841" in summary.read_text()
-    out.unlink()
-    def reject_second(repo, ref, **kwargs):
-        if repo.endswith("/BlueProbe"):
-            raise provider.Error("repository_identity_mismatch")
-        return resolve(repo, ref, **kwargs)
-    monkeypatch.setattr(provider, "verified_repo_ref", reject_second)
-    with pytest.raises(SystemExit, match="repository_identity_mismatch"):
-        checks["cmd_resolve_deps"](event_name="pull_request", ref="refs/pull/1/merge",
-                                   aoi_ref="", blueprobe_ref="")
-    assert not out.exists()
 
 
 def test_ci_observed_pytest_status_uses_cli_args(monkeypatch, tmp_path):

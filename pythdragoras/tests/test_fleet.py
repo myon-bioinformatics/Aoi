@@ -89,7 +89,7 @@ def test_vendor_dispatch_verifies_lock_on_resolved_parent_main():
                              setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"', "activate-environment: true"))
     assert "actions/setup-node@" in job
     assert 'node-version: "26"' in job
-    assert "scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent --output-name sha" in job
+    assert 'python -S vendor/gh_identity.py repo-identity myon-bioinformatics/myon-bioinformatics --expected-id 638801160 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"' in job
     assert 'python .parent-driver/pilot/vendor_dispatch.py --manifest vendor.lock.json --verify-ci-lock "${{ steps.parent.outputs.sha }}"' in job
     assert "--record" not in job
     assert "verify-vendor-dispatch" not in job
@@ -180,51 +180,6 @@ def test_vendor_provider_is_shared_by_ci_and_tests():
     assert helper._identity() is helper._identity()
     assert "_git_env" not in vars(helper)
     assert "run_path" not in vars(helper)
-
-
-def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch, tmp_path):
-    from argparse import Namespace
-
-    helper = load_cli_args().load_vendored("pythdragoras_ci_helper_test", ROOT / "scripts/ci_checks.py")
-    sha = "a" * 40
-    calls = []
-
-    class IdentityError(Exception):
-        pass
-
-    def resolve(repo, ref, *, expected_id, expected_branch):
-        calls.append((repo, ref, expected_id, expected_branch))
-        if ref == "bad":
-            raise IdentityError("repository_identity_mismatch")
-        return {"sha": sha, "ref": ref}
-
-    def load(name, path, bootstrap=load_cli_args().load_vendored):
-        if name == "pythdragoras_cli_args":
-            return bootstrap(name, path)
-        assert name == "pythdragoras_ci_gh_identity"
-        assert Path(path) == ROOT / "vendor/gh_identity.py"
-        return SimpleNamespace(verified_repo_ref=resolve, Error=IdentityError)
-
-    monkeypatch.setattr(load_cli_args(), "load_vendored", load)
-    output = tmp_path / "output"
-    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
-    args = Namespace(repo="myon-bioinformatics/Aoi", repo_id=1402862784,
-                     ref="bad", heading="Aoi", ref_env="", env_var="", output_name="sha")
-    with pytest.raises(SystemExit, match="repository_identity_mismatch"):
-        helper._cmd_resolve_repo(args)
-    assert not output.exists()
-    args.ref = "refs/heads/main"
-    assert helper._cmd_resolve_repo(args) == 0
-    assert calls[-1] == ("myon-bioinformatics/Aoi", "refs/heads/main", 1402862784, "main")
-    assert output.read_text(encoding="utf-8") == f"sha={sha}\n"
-    env_file = tmp_path / "env"
-    monkeypatch.setenv("GITHUB_ENV", str(env_file))
-    monkeypatch.setenv("AOI_REF", "refs/heads/topic")
-    args.ref_env, args.env_var, args.output_name = "AOI_REF", "AOI_SHA", ""
-    assert helper._cmd_resolve_repo(args) == 0
-    assert calls[-1][1] == "refs/heads/topic"
-    assert env_file.read_text(encoding="utf-8") == f"AOI_SHA={sha}\n"
 
 
 def test_ci_overlay_uses_canonical_gh_identity(monkeypatch, tmp_path):

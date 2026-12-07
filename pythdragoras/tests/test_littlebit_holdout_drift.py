@@ -462,18 +462,13 @@ def test_report_only_reviewed_source_divergence_still_warns_on_further_drift(pro
 
 def test_ci_resolves_aoi_main_without_hard_pinning_its_sha():
     workflow = (SOURCE_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    helper = (SOURCE_ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
     readme = (SOURCE_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "AOI_SHA:" not in workflow
-    assert "scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --ref-env AOI_REF --heading Aoi --env-var AOI_SHA" in workflow
-    assert "ghi.verified_repo_ref(" in helper
-    assert 'expected_id=args.repo_id, expected_branch="main"' in helper
-    assert 'ghi["repo_identity"]' not in helper
-    assert "ghi.repo_identity(" not in helper
-    assert '"git", "ls-remote"' not in helper
-    assert "https://github.com/" in helper
-    assert "GITHUB_STEP_SUMMARY" in helper
-    assert "AOI_REF" in workflow
+    assert "AOI_SHA" not in workflow
+    # gh_identity's strict repo-identity resolves Aoi's main (id and default branch verified) into a step output.
+    assert ('python -S vendor/gh_identity.py repo-identity myon-bioinformatics/Aoi --expected-id 1402862784 '
+            '--expected-branch main --head-only --github-output "$GITHUB_OUTPUT"') in workflow
+    assert "ref: ${{ steps.aoi.outputs.sha }}" in workflow
+    assert "resolve-repo" not in workflow
     assert "workflow_dispatch:" not in workflow
     assert "schedule:" in workflow
     assert "HOLDOUT_SOURCE_PROVENANCE: strict" in workflow

@@ -291,11 +291,10 @@ Reparsing the same source text any number of times makes no new GETs. Normal NPB
 ### Reproducing offline integration with MAKIMONO
 
 CI's `test` job runs the full suite on Python 3.12 and 3.15 with
-`--require-blueprobe-lab-integration`. It checks out MAKIMONO at
-`c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91` into `.test-deps/lab` and adds
-its `src` directory to `PYTHONPATH`. The checkout check verifies that fixed SHA;
-the fixtures verify the actual import origins of `html_snapshot`, `css_inspect`,
-and `source_access`. All imports use the canonical `makimono` package directly.
+`--require-blueprobe-lab-integration`. It checks out MAKIMONO at main
+into `.test-deps/lab` and adds its `src` directory to `PYTHONPATH`. The checkout
+check prints the observed MAKIMONO commit; the fixtures verify the actual import
+origins of `html_snapshot`, `css_inspect`, and `source_access`. All imports use the canonical `makimono` package directly.
 
 MAKIMONO owns HTML/CSS extraction and snapshot validation. BlueProbe supplies
 saved inputs, invokes those APIs, and checks observations. QueRyu supplies verified
@@ -305,9 +304,7 @@ Run from this repository's root. Checkouts are prepared before the offline tests
 
 ```bash
 mkdir -p .test-deps
-git clone https://github.com/myon-bioinformatics/MAKIMONO.git .test-deps/lab
-git -C .test-deps/lab checkout --detach c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91
-test "$(git -C .test-deps/lab rev-parse HEAD)" = c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91
+git clone --branch main https://github.com/myon-bioinformatics/MAKIMONO.git .test-deps/lab
 git clone --branch main https://github.com/myon-bioinformatics/QueRyu.git .test-deps/queryu
 export AOI_LAB_SOURCE_ROOT="$PWD/.test-deps/lab/src"
 export PYTHONPATH="$PWD/.test-deps/queryu:$AOI_LAB_SOURCE_ROOT"

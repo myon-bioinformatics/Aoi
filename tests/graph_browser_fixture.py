@@ -1,9 +1,12 @@
 """Temporary graph browser fixture: both existing SVG and Markdown-fence paths."""
+import base64
+from itertools import product
 import json
 from pathlib import Path
 import sys
 
 from btk import find_browser
+from btklib.element_overlay import render_svg_overlay
 from btklib.platform_adapter import evaluate_layout_checkpoint, layout_checkpoint
 from btklib.svg_text import evaluate_svg_text, observe_svg_text
 from playwright.sync_api import sync_playwright
@@ -31,10 +34,11 @@ PANEL_MIN_WIDTH = 48 * GRID
 RENDER_HEIGHT = 64 * GRID
 LABEL_SIZE = 2 * GRID
 TITLE_SIZE = 3 * GRID
+MARGIN = dict(l=128, r=48, t=96, b=80)
 
 
-def fixture(dark, render_width):
-    spec = graph_figure(**args, margin=dict(l=128, r=48, t=96, b=80))
+def graph_svg(dark, render_width, margin, *, clipped=False):
+    spec = graph_figure(**args, margin=margin)
     # Use the canonical renderer's layout width, rather than shrinking a desktop
     # image to fit a narrow panel. Text retains its native CSS pixel size.
     assert render_width > 0 and render_width % GRID == 0
@@ -47,7 +51,15 @@ def fixture(dark, render_width):
     spec["layout"].update(paper_bgcolor=background, plot_bgcolor=background)
     if dark:
         spec["layout"]["font"]["color"] = "#f6f8fa"
-    svg = figure_svg(spec).decode("utf-8")
+    if clipped:
+        for trace in spec["data"]:
+            if trace.get("cliponaxis") is False:
+                trace["cliponaxis"] = True
+    return figure_svg(spec)
+
+
+def fixture(dark, render_width):
+    svg = graph_svg(dark, render_width, MARGIN).decode("utf-8")
     # The fence is an unchanged light-mode image; only inline SVG is theme-tested.
     return """<!doctype html><html lang="ja"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -188,6 +200,175 @@ def observe(page, report):
         and report["layout_permissive"]["ok"])
 
 
+
+def review_html(reports):
+    """CI-only presentation; preview SVGs are not measured observations."""
+    import pysaiyanweboo as ui
+
+    def image(svg):
+        return "data:image/svg+xml;base64," + base64.b64encode(svg).decode("ascii")
+
+    # A bounded preview: each side has two adjacent 8px settings. Python renders
+    # all 16 combinations through the same graph_figure/figure_svg, not JS geometry.
+    variants = {",".join(map(str, values)): image(graph_svg(False, 304, dict(zip(MARGIN, values))))
+                for values in product(*(tuple(v + n * GRID for n in range(2)) for v in MARGIN.values()))}
+    initial = ",".join(map(str, MARGIN.values()))
+    before = image(graph_svg(False, 304, MARGIN, clipped=True))
+    after = variants[initial]
+    controls = "".join(
+        f'<label for="margin-{key}">{label} '
+        f'<output id="value-{key}">{value}px</output></label>'
+        f'<input id="margin-{key}" type="range" min="{value}" max="{value + GRID}" '
+        f'step="{GRID}" value="{value}" data-margin="{key}">'
+        for (key, value), label in zip(MARGIN.items(), ("左", "右", "上", "下")))
+    payload = json.dumps(variants, separators=(",", ":")).replace("<", "\\u003c")
+    preview = ui.card(title="余白設定", trusted_html=(
+        '<p>8px刻み・各辺2候補の生成プレビュー（未計測）。任意の余白はPython APIへ。</p>'
+        f'<img id="margin-preview" src="{after}" alt="余白設定のグラフ">'
+        f'<div class="review-ranges">{controls}</div>'
+        '<pre id="margin-config"></pre><button class="ui-button" id="copy-config" type="button">設定をコピー</button>'
+        '<span id="copy-status" role="status"></span>'
+        f'<script id="margin-variants" type="application/json">{payload}</script>'))
+    comparison = ui.card(title="クリッピング比較（同一入力・生成SVG）", trusted_html=(
+        '<div class="ui-grid">' +
+        ui.card(title="軸クリップあり", trusted_html=f'<img src="{before}" alt="ラベルの軸クリップあり">') +
+        ui.card(title="文字・マーカーのみ軸クリップなし", trusted_html=f'<img src="{after}" alt="ラベルを余白に描画">') +
+        '</div><p>辺の軸クリップは両方とも維持。過去の実測画像ではありません。</p>'))
+    cards, rows = [], []
+    for name, report in reports.items():
+        width, height = report["width"], report["height"]
+        heading = f'{width} × {height} / {"ダーク" if report["dark"] else "ライト"}'
+        overlaps = report["layout"]["overlaps"]
+        strict = "合格" if report["readability_qualified"] else "不合格"
+        allowed = ("合格" if strict == "合格" else "許容") if report["readability_qualified_allow_overlap"] else "不合格"
+        # Use actual intersection witnesses, without recomputing their geometry.
+        marks = [{**box, "name": f"重なり {i}"} for i, box in enumerate(overlaps, 1)]
+        overlays = [image(render_svg_overlay(marks, {
+            "viewport": {"width": width, "height": height}, "color": color,
+            "fill_opacity": .18}).encode("utf-8")) for color in ("#c43c36", "#267a55")]
+        cards.append(ui.card(title=heading, trusted_html=(
+            f'<div class="review-shot"><img src="graph-{name}.png" alt="実ブラウザ撮影">'
+            f'<img class="review-mark" data-strict-src="{overlays[0]}" data-allow-src="{overlays[1]}" '
+            f'src="{overlays[0]}" alt="観測された重なり領域"></div>'
+            f'<p>重なり検出 <strong data-overlap-count>{len(overlaps)}</strong> 組</p>'
+            f'<p>判定 <strong data-strict="{strict}" data-allow="{allowed}" '
+            f'class="{"ui-pass" if strict == "合格" else "ui-fail"}">{strict}</strong></p>'
+            f'<p><a href="{name}-observations.json">観測JSON</a> · <a href="graph-{name}.png">原画像</a></p>')))
+        rows.append([heading, report["title"]["items"][0]["font_css_px"],
+                     min(row["font_css_px"] for row in report["labels"]["items"]),
+                     min(row["contrast_ratio"] for row in report["labels"]["items"]),
+                     len(overlaps), strict, allowed])
+    evidence = ui.card(title="実ブラウザの検査結果", trusted_html=(
+        ui.checkbox("ラベルの重なりを許容する", id="review-policy") +
+        '<p>設定切替は保存済み判定の表示だけを変更します。プレビューは別条件であり未計測です。</p>'
+        '<div class="ui-grid">' + "".join(cards) + '</div>' +
+        ui.table(["画面・テーマ", "タイトルpx", "ラベル最小px", "最小コントラスト",
+                  "重なり組数", "禁止", "許容"], rows)))
+    script = ui.js_source("ui.js") + r"""
+(() => {
+  const byId = id => document.getElementById(id);
+  const sliders = [...document.querySelectorAll("[data-margin]")];
+  const variants = JSON.parse(byId("margin-variants").textContent);
+  const policy = byId("review-policy");
+  function update() {
+    const margin = Object.fromEntries(sliders.map(input => [input.dataset.margin, input.valueAsNumber]));
+    sliders.forEach(input => byId("value-" + input.dataset.margin).textContent = input.value + "px");
+    byId("margin-preview").src = variants[Object.values(margin).join(",")];
+    byId("margin-config").textContent = JSON.stringify({margin, allow_overlap: policy.checked}, null, 2);
+    document.querySelectorAll("[data-strict][data-allow]").forEach(node => {
+      node.textContent = policy.checked ? node.dataset.allow : node.dataset.strict;
+      node.className = node.textContent === "不合格" ? "ui-fail" : "ui-pass";
+    });
+    document.querySelectorAll(".review-mark").forEach(node => {
+      node.src = policy.checked ? node.dataset.allowSrc : node.dataset.strictSrc;
+    });
+  }
+  sliders.forEach(input => input.addEventListener("input", update));
+  policy.addEventListener("change", update);
+  byId("copy-config").addEventListener("click", async () => {
+    try {
+      await copyText(byId("margin-config").textContent);
+      byId("copy-status").textContent = "コピーしました";
+    } catch {
+      byId("copy-status").textContent = "コピーできませんでした";
+    }
+  });
+  update();
+})();
+"""
+    css = ui.core_css("github-like") + """
+.review img{display:block;max-width:100%;height:auto}
+.review .ui-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
+.review-ranges{display:grid;gap:8px}
+.review-ranges input{width:100%;min-width:0;margin:0}
+.review-ranges output{float:right}
+.review-shot{position:relative}
+.review-shot .review-mark{position:absolute;inset:0;width:100%;pointer-events:none}
+.review pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.review .ui-table{font-size:14px}
+"""
+    return ui.render_document(title="グラフ視認性の検証", theme="github-like", css=css,
+                              trusted_html='<main class="ui-page ui-elements review">' +
+                              comparison + preview + evidence + '</main>' + ui.module_script(script)), variants
+
+
+def check_review(browser, directory):
+    """Exercise native controls and the existing clipboard helper in real Chrome."""
+    names = ("mobile", "desktop", "mobile-dark", "desktop-dark")
+    raw = {name: (directory / f"{name}-observations.json").read_bytes() for name in names}
+    reports = {name: json.loads(data) for name, data in raw.items()}
+    html, variants = review_html(reports)
+    path = directory / "review.html"
+    path.write_text(html, encoding="utf-8")
+    checks = []
+    for width, height in ((320, 848), (1280, 720)):
+        page = browser.new_page(viewport={"width": width, "height": height})
+        page.set_default_timeout(10000)
+        # Only the host clipboard is substituted; the actual UI and PSWB copy
+        # handler execute in the browser. No permission prompt or OS side effect.
+        page.add_init_script("""Object.defineProperty(navigator,'clipboard',{configurable:true,
+            value:{writeText:async text=>{window.reviewCopied=text}}})""")
+        try:
+            page.goto(path.resolve().as_uri(), wait_until="load")
+            page.locator("#margin-config").wait_for()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            before = page.locator("[data-overlap-count]").all_text_contents()
+            assert before == [str(len(report["layout"]["overlaps"])) for report in reports.values()]
+            outcomes = page.locator("[data-strict][data-allow]")
+            strict = outcomes.all_text_contents()
+            assert strict == ["合格" if r["readability_qualified"] else "不合格" for r in reports.values()]
+            page.locator("#review-policy").check()
+            expected = [("合格" if r["readability_qualified"] else "許容")
+                        if r["readability_qualified_allow_overlap"] else "不合格" for r in reports.values()]
+            assert outcomes.all_text_contents() == expected
+            assert page.locator("[data-overlap-count]").all_text_contents() == before
+            assert all(x == y for x, y in page.locator(".review-mark").evaluate_all(
+                "nodes => nodes.map(e => [e.getAttribute('src'), e.dataset.allowSrc])"))
+            for values in product(*(tuple(v + n * GRID for n in range(2)) for v in MARGIN.values())):
+                margin = dict(zip(MARGIN, values))
+                for key, value in margin.items():
+                    page.locator(f"#margin-{key}").press("Home" if value == MARGIN[key] else "End")
+                    assert page.locator(f"#value-{key}").text_content() == f"{value}px"
+                config = json.loads(page.locator("#margin-config").text_content())
+                assert config == {"margin": margin, "allow_overlap": True}
+                assert page.locator("#margin-preview").get_attribute("src") == variants[",".join(map(str, values))]
+            page.locator("#copy-config").click()
+            page.wait_for_function("typeof window.reviewCopied === 'string'")
+            assert json.loads(page.evaluate("window.reviewCopied")) == config
+            page.locator("#review-policy").uncheck()
+            assert outcomes.all_text_contents() == strict
+            assert page.locator("[data-overlap-count]").all_text_contents() == before
+            assert all(x == y for x, y in page.locator(".review-mark").evaluate_all(
+                "nodes => nodes.map(e => [e.getAttribute('src'), e.dataset.strictSrc])"))
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            checks.append({"width": width, "height": height, "margin_combinations": len(variants),
+                           "policy_toggle": "pass", "copy_with_stubbed_host": "pass"})
+        finally:
+            page.close()
+    assert all((directory / f"{name}-observations.json").read_bytes() == data for name, data in raw.items())
+    (directory / "review-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
+
+
 def capture(directory):
     with sync_playwright() as pw:
         found = find_browser("chromium", pw.chromium.executable_path)
@@ -222,6 +403,7 @@ def capture(directory):
                         (directory / f"{name}-observations.json").write_text(
                             json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                         page.close()
+            check_review(browser, directory)
         finally:
             browser.close()
 

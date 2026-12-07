@@ -36,10 +36,13 @@ def _py_files(root: Path):
             yield p
 
 
-def _aliases(tree: ast.AST, pkg: str) -> tuple[set[str], dict[str, str]]:
-    """モジュールの別名（np など）と、from import した名前 -> 属性名。"""
+def _inspect(path: Path, pkg: str) -> tuple[ast.Module, set[str], dict[str, str]]:
+    """Parse once, attaching parents and collecting package aliases in one walk."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
     mods, names = set(), {}
     for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            child._parent = node  # 連鎖の途中の Attribute を二重に数えない
         if isinstance(node, ast.Import):
             for a in node.names:
                 if a.name == pkg:
@@ -58,7 +61,7 @@ def _aliases(tree: ast.AST, pkg: str) -> tuple[set[str], dict[str, str]]:
             for t in node.targets:
                 if isinstance(t, ast.Name):
                     mods.add(t.id)
-    return mods, names
+    return tree, mods, names
 
 
 def _vendored_min_call(call: ast.Call, pkg: str) -> bool:
@@ -90,22 +93,13 @@ def _uses(node: ast.AST, mods: set[str], names: dict[str, str]) -> Counter:
     return found
 
 
-def _parse(path: Path) -> ast.Module:
-    tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
-    for node in ast.walk(tree):
-        for child in ast.iter_child_nodes(node):
-            child._parent = node  # 連鎖の途中の Attribute を二重に数えない
-    return tree
-
-
 def survey(pkg: str, root: Path = ROOT) -> dict[str, Counter]:
     out = {}
     for p in _py_files(root):
         try:
-            tree = _parse(p)
+            tree, mods, names = _inspect(p, pkg)
         except SyntaxError:
             continue
-        mods, names = _aliases(tree, pkg)
         if mods or names:
             out[str(p.relative_to(root))] = _uses(tree, mods, names)
     return out
@@ -122,16 +116,18 @@ def analyze(pkg: str, entries: list[str], root: Path = ROOT) -> tuple[Counter, l
     """入口から到達する関数で使う属性と、たどった関数の一覧。"""
     root = root.resolve()
     index = _module_index(root)
-    trees: dict[Path, ast.Module] = {}
+    modules: dict[Path, tuple[dict[str, ast.AST], set[str], dict[str, str]]] = {}
 
-    def tree_of(path: Path) -> ast.Module:
-        if path not in trees:
-            trees[path] = _parse(path)
-        return trees[path]
+    def module_of(path: Path):
+        if path not in modules:
+            tree, mods, names = _inspect(path, pkg)
+            definitions = {n.name: n for n in tree.body
+                           if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+            modules[path] = definitions, mods, names
+        return modules[path]
 
-    def funcs(path: Path) -> dict[str, ast.FunctionDef]:
-        return {n.name: n for n in tree_of(path).body
-                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+    def funcs(path: Path) -> dict[str, ast.AST]:
+        return module_of(path)[0]
 
     def local_imports(path: Path, fn: ast.AST):
         """Resolve explicit function-local imports against the caller's source tree."""
@@ -168,12 +164,11 @@ def analyze(pkg: str, entries: list[str], root: Path = ROOT) -> tuple[Counter, l
         if (path, name) in seen:
             continue
         seen.add((path, name))
-        fn = funcs(path).get(name)
+        local, mods, names = module_of(path)
+        fn = local.get(name)
         if fn is None:
             continue
-        mods, names = _aliases(tree_of(path), pkg)
         used += _uses(fn, mods, names)
-        local = funcs(path)
         imported = local_imports(path, fn)
         for sub in ast.walk(fn):
             if not isinstance(sub, ast.Call):

@@ -5,7 +5,7 @@ on:
     paths:
       - "scripts/evaluate_id_transfer.py"
       - "scripts/ci_checks.py"
-      - "ci/apt-lapack.txt"
+      - "uv.lock"
       - "queryulib/suggest.py"
       - "tests/fixtures/id_suggest_questions.jsonl"
       - "tests/test_id_transfer.py"
@@ -17,7 +17,7 @@ on:
     paths:
       - "scripts/evaluate_id_transfer.py"
       - "scripts/ci_checks.py"
-      - "ci/apt-lapack.txt"
+      - "uv.lock"
       - "queryulib/suggest.py"
       - "tests/fixtures/id_suggest_questions.jsonl"
       - "tests/test_id_transfer.py"
@@ -64,18 +64,6 @@ jobs:
           activate-environment: true
           enable-cache: true
           save-cache: false
-      - name: Checkout canonical CaChereCyCle nano_apt
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/CaChereCyCle
-          ref: main
-          path: .nano-apt
-          sparse-checkout: /ci/nano_apt.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      # Same system LAPACK libraries as the existing QueRyu SVD lane; no pip dependencies.
-      - name: Ensure LAPACK is present via CCCC nano_apt
-        run: sudo python3 -S .nano-apt/ci/nano_apt.py --list ci/apt-lapack.txt --install --strict
       - name: Compare pinned Aoi / ONTO with the existing QueRyu SVD
         env:
           AOI_ID_TRANSFER_RESULTS: ${{ github.workspace }}/.test-deps/aoi-retention/cycles/c001-chunichi/outputs

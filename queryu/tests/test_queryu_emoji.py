@@ -170,6 +170,11 @@ def test_specialists_are_routed_from_single_public_entry():
     rejected = run_cli(ROOT / "queryu.py", "suggest", "query", cwd=ROOT,
                        python_options=("-S",), timeout=15)
     assert rejected.returncode == 2
+    # Without numpy only the SVD index fails, and it says which group to install.
+    index = subprocess.run([sys.executable, "-S", "-c",
+                            "import sys; sys.path.insert(0, '.'); from queryulib import suggest; suggest.Index([('P1', 'x')])"],
+                           cwd=ROOT, capture_output=True, text=True, timeout=15)
+    assert index.returncode != 0 and "uv sync --group suggest" in index.stderr
     lookup = run_cli(ROOT / "queryu.py", "emoji", "--names", ROOT / "emoji_names.json",
                      "--lookup", MAP, cwd=ROOT, python_options=("-S",), timeout=15)
     assert lookup.returncode == 0, lookup.stderr

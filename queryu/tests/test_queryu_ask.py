@@ -332,7 +332,7 @@ def test_ties_are_ordered_by_document_order():
     # 類似度がちょうど同じ文書は、文書の並び（ids の順）で毎回同じ順に出る
     import math
 
-    np = suggest.np  # vendor した numpy_min
+    np = suggest.np
     docs = [(f"P{i}", f"得失点差がプラスなら上位半分である {i}") for i in range(20, 0, -1)]
     idx = suggest.Index(docs, dim=4)
     n, d = idx.Zf.shape

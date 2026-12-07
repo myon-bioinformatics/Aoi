@@ -13,10 +13,10 @@ import argparse, json, re, sys, unicodedata
 from pathlib import Path
 
 
-from queryu import load_vendored
-
-
-np = load_vendored("queryu_numpy_min", "vendor/numpy_min.py")
+try:  # Only the SVD index (float/binary modes) needs numpy; lexical mode and the CLI stay stdlib-only.
+    import numpy as np
+except ModuleNotFoundError:
+    np = None
 
 # 試作（手書き 35 問、2026-10-12）の観測。このモジュールの既定値にはしない。
 # 範囲外 7 問の最高類似度のすぐ上に閾値を置くと、範囲外は 7/7 が判定不能になった。
@@ -81,6 +81,8 @@ class Index:
             raise ValueError("文書がない")
         if dim < 1:
             raise ValueError("dim は 1 以上")
+        if np is None:
+            raise ModuleNotFoundError("suggest float/binary modes need numpy: uv sync --group suggest", name="numpy")
         self.ids = [i for i, _ in docs]
         vocab: dict[str, int] = {}
         rows = []

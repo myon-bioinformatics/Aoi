@@ -42,7 +42,7 @@ from typing import Iterable, Iterator
 
 __all__ = ["put", "get", "entry", "ls", "drop", "derive", "resize", "ico", "sync", "temporary_cache", "spell", "unspell",
            "spell_alphabet", "IntegrityError", "verify_stream", "DeflateWriter", "inflate_verified", "BinaryCache", "measure_binary_cache",
-           "archive_write", "archive_pack", "archive_list", "archive_get", "verify_zip_archive", "main"]
+           "archive_write", "archive_pack", "archive_list", "archive_get", "archive_read_many", "verify_zip_archive", "main"]
 __version__ = "0.2.0"
 
 STORE = Path(__file__).with_name("store.jsonl")
@@ -96,14 +96,15 @@ def _save(store: str | os.PathLike[str], rows: dict[str, dict[str, str]]) -> Non
         os.replace(handle.name, path)
 
 
-def _row(rows: dict[str, dict[str, str]], id: str) -> dict[str, str]:
+def _row(rows: dict[str, dict[str, str]], id: str) -> tuple[dict[str, str], bytes]:
     row = rows.get(_id(id))
     if row is None:
         near = difflib.get_close_matches(id, rows, 1)
         raise KeyError(f"unknown id {id!r}" + (f" (did you mean {near[0]!r}?)" if near else ""))
-    if hashlib.sha256(base64.b64decode(row["b64"])).hexdigest() != row["sha256"]:
+    raw = base64.b64decode(row["b64"])
+    if hashlib.sha256(raw).hexdigest() != row["sha256"]:
         raise ValueError(f"{id}: sha256 does not match the stored bytes (the store is damaged)")
-    return row
+    return row, raw
 
 
 def _meta(row: dict[str, str]) -> dict[str, object]:
@@ -136,12 +137,12 @@ def put(path: str | os.PathLike[str], id: str, *, mime: str | None = None,
 
 def entry(id: str, *, store: str | os.PathLike[str] = STORE) -> dict[str, str]:
     """🔎 The stored line for ``id`` (with its Base64), checked against its SHA-256. JSON-ready for Node."""
-    return dict(_row(_load(store), id))
+    return dict(_row(_load(store), id)[0])
 
 
 def get(id: str, *, store: str | os.PathLike[str] = STORE) -> bytes:
     """📤 The bytes stored under ``id``, checked against their SHA-256."""
-    return base64.b64decode(entry(id, store=store)["b64"])
+    return _row(_load(store), id)[1]
 
 
 def ls(*, prefix: str = "", mime: str | None = None, store: str | os.PathLike[str] = STORE) -> list[dict[str, object]]:
@@ -154,7 +155,7 @@ def ls(*, prefix: str = "", mime: str | None = None, store: str | os.PathLike[st
 def drop(id: str, *, store: str | os.PathLike[str] = STORE) -> dict[str, object]:
     """🗑 Remove ``id`` from the store; return what was removed (without the Base64)."""
     rows = _load(store)
-    row = _row(rows, id)
+    row, _ = _row(rows, id)
     del rows[id]
     _save(store, rows)
     return _meta(row)
@@ -243,9 +244,20 @@ def resize(png: bytes, size: int, *, opaque: bool = False) -> bytes:
     Shrinking averages each block (alpha-weighted, so edges stay clean); growing repeats pixels (pixel art stays
     crisp). ``opaque`` flattens transparency onto the top-left colour (white if that is see-through — iOS paints it
     black), as home-screen icons need; otherwise transparency is kept."""
-    if not isinstance(size, int) or not 1 <= size <= 4096:
-        raise ValueError(f"size must be 1-4096 px: {size!r}")
-    width, height, rgba = _png_decode(png)
+    return next(_resize_many(png, (size,), opaque=opaque))
+
+
+def _resize_many(png: bytes, sizes: Iterable[int], *, opaque: bool) -> Iterator[bytes]:
+    decoded = None
+    for size in sizes:
+        if not isinstance(size, int) or not 1 <= size <= 4096:
+            raise ValueError(f"size must be 1-4096 px: {size!r}")
+        if decoded is None:
+            decoded = _png_decode(png)
+        yield _resize_pixels(*decoded, size, opaque=opaque)
+
+
+def _resize_pixels(width: int, height: int, rgba: bytes, size: int, *, opaque: bool) -> bytes:
     side = max(width, height)
     ox, oy = (side - width) // 2, (side - height) // 2
     bg = rgba[0:3] if rgba[3] == 255 else b"\xff\xff\xff"
@@ -291,19 +303,19 @@ def _spec(spec: str) -> tuple[str, list[int], bool]:
     return _id(match["id"]), sizes, bool(match["opaque"])
 
 
-def _derive(rows: dict[str, dict[str, str]], spec: str) -> tuple[bytes, str, str]:
-    id, sizes, opaque = _spec(spec)
-    row = _row(rows, id)
-    raw = base64.b64decode(row["b64"])
+def _derive(row: dict[str, str], raw: bytes, sizes: list[int], opaque: bool) -> tuple[bytes, str, str]:
     if not sizes:
         return raw, row["mime"], row["sha256"]
-    pngs = [resize(raw, size, opaque=opaque) for size in sizes]
+    pngs = list(_resize_many(raw, sizes, opaque=opaque))
     return (pngs[0], "image/png", row["sha256"]) if len(pngs) == 1 else (ico(pngs), "image/vnd.microsoft.icon", row["sha256"])
 
 
 def derive(spec: str, *, store: str | os.PathLike[str] = STORE) -> bytes:
     """📐 The bytes for a spec: ``ID`` as stored, ``ID@192`` one PNG, ``ID@180:opaque`` flattened, ``ID@16,32,48`` an .ico."""
-    return _derive(_load(store), spec)[0]
+    rows = _load(store)
+    id, sizes, opaque = _spec(spec)
+    row, raw = _row(rows, id)
+    return _derive(row, raw, sizes, opaque)[0]
 
 
 # --- ⚡ the cache ---------------------------------------------------------------------------------------------------
@@ -374,7 +386,8 @@ def sync(items: Iterable[str], *, store: str | os.PathLike[str] = STORE,
     for item in dict.fromkeys(items):
         name, spec = _item(item)
         id, sizes, opaque = _spec(spec)
-        source = _row(rows, id)["sha256"]
+        row, raw = _row(rows, id)
+        source = row["sha256"]
         if name is None:
             ext = (".png" if len(sizes) == 1 else ".ico") if sizes else _ext(rows[id]["mime"])
             name = id + ("." + "-".join(map(str, sizes)) + ("-opaque" if opaque else "") if sizes else "") + ext
@@ -387,7 +400,7 @@ def sync(items: Iterable[str], *, store: str | os.PathLike[str] = STORE,
             index[name] = old
             report["kept"].append(target.as_posix())
             continue
-        data = _derive(rows, spec)[0]
+        data = _derive(row, raw, sizes, opaque)[0]
         _write_cache(target, data)
         index[name] = {"from": spec, "source": source, "sha256": hashlib.sha256(data).hexdigest()}
         report["written"].append(target.as_posix())
@@ -706,24 +719,46 @@ class BinaryCache:
     def __getitem__(self, key):
         return self._read(key)
 
-    def restore_verified(self, key, *, sha256, size):
+    def restore_verified(self, key, *, sha256, size, stored_sha256=None,
+                         stored_size=None, max_stored_bytes=None):
         """Return cached bytes only when they match independent expected evidence.
 
         The caller must obtain the expected digest and length from the
         completed checkpoint, not from the cache frame. Missing entries
         raise KeyError; inconsistent or corrupt entries raise IntegrityError.
         No cache entry is repaired, replaced or silently accepted here.
+
+        To bind the stored CCZ as well as the decoded payload, supply all
+        three stored receipt arguments. Verify and decode the same bounded
+        private snapshot; a replacement of the file cannot change that input.
         """
         _expected(sha256, size)
         if sha256 is None or size is None:
             raise ValueError("expected checkpoint size and sha256 are required")
-        return self._read(key, expected_sha256=sha256, expected_size=size)
+        stored = (stored_sha256, stored_size, max_stored_bytes)
+        if any(value is not None for value in stored):
+            if any(value is None for value in stored):
+                raise ValueError("stored receipt requires sha256, size and max_stored_bytes")
+            _expected(stored_sha256, stored_size)
+            _expected(None, max_stored_bytes)
+            if stored_size > max_stored_bytes:
+                raise IntegrityError("stored receipt exceeds max_stored_bytes")
+        return self._read(key, expected_sha256=sha256, expected_size=size,
+                          stored_sha256=stored_sha256, stored_size=stored_size,
+                          max_stored_bytes=max_stored_bytes)
 
-    def _read(self, key, *, expected_sha256=None, expected_size=None):
+    def _read(self, key, *, expected_sha256=None, expected_size=None,
+              stored_sha256=None, stored_size=None, max_stored_bytes=None):
         path = self._path(key)
         if key not in self:
             raise KeyError(key)
-        with path.open("rb") as source:
+        with path.open("rb") as source, (io.BytesIO() if stored_sha256 is not None
+                                        else nullcontext()) as snapshot:
+            if snapshot is not None:
+                verify_stream(source, sha256=stored_sha256, size=stored_size,
+                              max_bytes=max_stored_bytes, destination=snapshot)
+                snapshot.seek(0)
+                source = snapshot
             header = source.read(self._header.size)
             if len(header) != self._header.size:
                 raise IntegrityError("truncated binary cache header")
@@ -900,15 +935,20 @@ def archive_pack(source: Path, out: Path) -> dict:
             "bytes": total, "sha256": digest}
 
 
-def _scan(path: Path, *, selected: str | None = None,
-          partial: Path | None = None, max_bytes: int = 1 << 30) -> list[dict]:
-    """Read and hash all bodies; stage one requested member but never publish it."""
+def _scan(path: Path | bytes, *, selected: str | None = None,
+          partial: Path | None = None, max_bytes: int = 1 << 30,
+          captured: dict[str, bytes | None] | None = None,
+          max_total_bytes: int | None = None) -> list[dict]:
+    """Read/hash all bodies; stage selected data privately until validation."""
     if type(max_bytes) is not int or max_bytes < 0:
         raise ValueError("max_bytes must be a nonnegative integer")
+    _expected(None, max_total_bytes)
     names: set[str] = set()
     records = []
+    captured_bytes = total_bytes = 0
     try:
-        with tarfile.open(path, mode="r|") as archive:
+        with (io.BytesIO(path) if isinstance(path, bytes) else Path(path).open("rb")) as handle, \
+                tarfile.open(fileobj=handle, mode="r|") as archive:
             for member in archive:
                 if member.isdir() and member.name in (".", "./"):
                     continue  # conventional archive root
@@ -922,31 +962,41 @@ def _scan(path: Path, *, selected: str | None = None,
                     raise IntegrityError(f"non-regular tar member: {name}")
                 if member.size < 0:
                     raise IntegrityError(f"invalid tar member size: {name}")
+                total_bytes += member.size
+                if max_total_bytes is not None and total_bytes > max_total_bytes:
+                    raise IntegrityError("tar member bodies exceed max_total_bytes")
                 if name == selected and member.size > max_bytes:
                     raise IntegrityError(f"member exceeds --max-bytes: {name}")
+                collect = captured is not None and name in captured
+                if collect and member.size > max_bytes - captured_bytes:
+                    raise IntegrityError("selected tar members exceed max_bytes")
                 source = archive.extractfile(member)
                 if source is None:
                     raise IntegrityError(f"missing tar body: {name}")
                 digest, count = hashlib.sha256(), 0
-                with source, (open(partial, "wb") if partial is not None and name == selected
+                buffer = io.BytesIO() if collect else None
+                with source, (buffer if buffer is not None else
+                              open(partial, "wb") if partial is not None and name == selected
                               else nullcontext()) as dest:
                     while block := source.read(_CHUNK):
                         digest.update(block)
                         count += len(block)
                         if dest is not None:
                             dest.write(block)
+                    if buffer is not None:
+                        captured[name] = buffer.getvalue()
+                        captured_bytes += count
                 if count != member.size:
                     raise IntegrityError(f"truncated tar member: {name}")
                 records.append({"name": name, "bytes": count, "sha256": digest.hexdigest()})
             # tarfile can silently ignore missing terminators or appended garbage.
             # Require two zero end blocks and zero-only padding after the last body.
-            with Path(path).open("rb") as handle:
-                handle.seek(archive.offset)
-                if handle.read(1024) != bytes(1024):
-                    raise IntegrityError("missing tar end markers")
-                while padding := handle.read(_CHUNK):
-                    if any(padding):
-                        raise IntegrityError("nonzero data after tar end markers")
+            handle.seek(archive.offset)
+            if handle.read(1024) != bytes(1024):
+                raise IntegrityError("missing tar end markers")
+            while padding := handle.read(_CHUNK):
+                if any(padding):
+                    raise IntegrityError("nonzero data after tar end markers")
     except (tarfile.TarError, EOFError, OSError) as exc:
         raise IntegrityError(f"invalid tar archive: {exc}") from exc
     return records
@@ -955,6 +1005,34 @@ def _scan(path: Path, *, selected: str | None = None,
 def archive_list(archive: Path) -> list[dict]:
     """Verify/read all regular file bodies and return JSON-friendly entries."""
     return _scan(Path(archive))
+
+
+def archive_read_many(archive: Path | bytes, members: Iterable[str], *, max_bytes: int,
+                      max_total_bytes: int | None = None) -> tuple[list[dict], dict[str, bytes]]:
+    """Hash all regular bodies and return selected bytes after full TAR validation.
+
+    Accept a private TAR path or immutable, already verified TAR bytes.
+    max_bytes bounds the combined selected payload. max_total_bytes optionally
+    bounds all logical file bodies, including unselected members (not TAR I/O).
+    Returned records include unselected members for caller-owned receipt checks.
+    Use an immutable/private archive and compare trusted digests for identity.
+    """
+    if isinstance(members, (str, bytes)):
+        raise TypeError("members must be an iterable of names, not text")
+    captured: dict[str, bytes | None] = {}
+    for member in members:
+        name = _safe_name(member)
+        if name in captured:
+            raise IntegrityError(f"duplicate requested tar member: {name}")
+        captured[name] = None
+    if not captured:
+        raise ValueError("at least one tar member is required")
+    source = archive if isinstance(archive, bytes) else Path(archive)
+    records = _scan(source, max_bytes=max_bytes, captured=captured,
+                    max_total_bytes=max_total_bytes)
+    if any(data is None for data in captured.values()):
+        raise IntegrityError("requested tar member not found")
+    return records, {name: data for name, data in captured.items() if data is not None}
 
 
 def archive_get(archive: Path, member: str, out: Path, *, max_bytes: int = 1 << 30,

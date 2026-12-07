@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/BrowserTestKit
-          ref: 2e6319380e8879d6df3331b8ca2026a250f6ebf8 # BrowserTestKit #278, verified main CI
+          ref: main
           path: .test-deps/browser-test-kit
           sparse-checkout: |
             /btk.py
@@ -49,7 +49,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/CaChereCyCle
-          ref: 6565d4007784d5cea159aecdb33a129183a90b2f # verified main CI 47752209512
+          ref: main
           path: .test-deps/cacherecycle
           sparse-checkout: ci/nano_apt.py
           persist-credentials: false

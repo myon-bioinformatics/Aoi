@@ -125,7 +125,7 @@ def test_import_inventory_static_and_dynamic_in_one_walk(monkeypatch):
         return walk(node)
 
     monkeypatch.setattr(survey.ast, "walk", counted)
-    modules, names, counts, dynamic = survey._import_inventory(tree)
+    modules, names, counts, dynamic, references = survey._import_inventory(tree)
     assert calls == [tree]
     assert modules == {"la": ("numpy", "linalg"), "numpy": ("numpy", ""),
                        "pl": ("polars", ""), "late": ("httpx", "")}
@@ -135,11 +135,14 @@ def test_import_inventory_static_and_dynamic_in_one_walk(monkeypatch):
     assert dynamic == {"numpy": [7, 17], "polars": [8], "*": [9, 10, 18],
                        "last": [16], "nested": [15]}
     assert tree.body[-2].value.value._parent is tree.body[-2].value
-    assert survey.survey__uses(tree, modules, names) == {
+    assert survey.survey__uses(references, modules, names) == {
         "numpy": {"linalg.solve": 1, "linalg.svd": 1},
         "httpx": {"Client.send": 1},
     }
-    assert calls == [tree, tree]
+    assert calls == [tree]
+    assert all(isinstance(node, (survey.ast.Attribute, survey.ast.Name))
+               and not isinstance(getattr(node, "_parent", None), survey.ast.Attribute)
+               for node in references)
 
 
 def test_third_party_trace_counts_outermost_chains(tmp_path, monkeypatch):

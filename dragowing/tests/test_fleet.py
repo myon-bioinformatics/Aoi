@@ -21,8 +21,7 @@ fleet = load_vendored("dragowing_fleet_check", "vendor/fleet_check.py")
 WORKFLOWS = fleet.repo_root(__file__)  # 単独では ROOT。Aoi の中では、ワークフローを持つ一番近い親
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
 # destination -> (repository, source)
-SOURCES = {"vendor/tools/stdlib_min/numpy_min.py": (fleet.PARENT, "tools/stdlib_min/numpy_min.py")}
-SOURCES["vendor/fleet_check.py"] = (fleet.PARENT, "fleet_check.py")
+SOURCES = {"vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py")}
 SOURCES["vendor/tools/stdlib_min/plotly_min.py"] = (fleet.PARENT, "tools/stdlib_min/plotly_min.py")
 SOURCES["vendor/markdown/markdown.py"] = ("myon-bioinformatics/markdown", "markdown.py")
 SOURCES["vendor/cli_args/cli_args.py"] = ("myon-bioinformatics/cli_args", "cli_args.py")
@@ -187,25 +186,16 @@ def test_shared_failure_handoff_declarations():
     lint = fleet.workflow_job(ROOT, "actionlint")
     assert "enforce-rfp: true" in lint
 
-def test_stdlib_substitution_reuses_primary_ci_without_duplicate_aoi_resolution():
+def test_numpy_min_lane_is_retired():
+    # NumPy itself is used where it is needed; no stdlib stand-in, comparison lane or vendored copy.
     changes = fleet.workflow_job(ROOT, "changes")
-    assert "suite_paths:" in changes
-    assert '"stdlib-substitute":' in changes
-    assert '"vendor/tools/stdlib_min/numpy_min.py"' in changes
-    assert '"scripts/run_stdlib_paths.py"' in changes
-    assert '"tests/test_stdlib_paths.py"' in changes
-    assert '"draglib/"' in changes
-    assert '".github/workflows/ci.yml"' in changes
+    assert "stdlib-substitute" not in changes and "numpy_min" not in changes
     job = fleet.workflow_job(ROOT, "test")
     assert job.count("repository: myon-bioinformatics/Aoi") == 1
     assert job.count("uses: " + SETUP_UV) == 1
-    assert job.count("matrix.python == '3.15' && (needs.changes.outputs.run_all") == 5
-    assert "python -S scripts/ci_checks.py stdlib-real --aoi .test-deps/aoi --out reference.json" in job
-    assert "uv sync --locked --no-install-package pysaiyanweboo --no-install-package numpy --python 3.15" in job
-    assert "python -S scripts/ci_checks.py stdlib-verify-imports" in job
-    assert "python -S scripts/ci_checks.py stdlib-min --aoi .test-deps/aoi --out minimal.json --reference reference.json" in job
-    assert job.index("stdlib-real") < job.index("stdlib-min") < job.index("cmp reference.json minimal.json")
-    assert job.index("cmp reference.json minimal.json") < job.index("Preserve JUnit report")
+    for retired in ("stdlib-real", "stdlib-min", "stdlib-verify-imports", "--no-install-package numpy"):
+        assert retired not in job
+    assert not (ROOT / "vendor/tools/stdlib_min/numpy_min.py").exists()
     assert "if: always()" in job[job.index("Preserve JUnit report"):]
 
 

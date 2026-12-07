@@ -79,8 +79,9 @@
       "import_sites": 1
     },
     "btklib": {
-      "attribute_uses": 12,
+      "attribute_uses": 13,
       "attributes": {
+        "element_overlay.render_svg_overlay": 1,
         "platform_adapter.evaluate_layout_checkpoint": 5,
         "platform_adapter.layout_checkpoint": 5,
         "svg_text.evaluate_svg_text": 1,
@@ -88,8 +89,9 @@
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 12,
+          "attribute_uses": 13,
           "attributes": {
+            "element_overlay.render_svg_overlay": 1,
             "platform_adapter.evaluate_layout_checkpoint": 5,
             "platform_adapter.layout_checkpoint": 5,
             "svg_text.evaluate_svg_text": 1,
@@ -97,14 +99,14 @@
           },
           "dynamic_import_sites": 0,
           "files": 1,
-          "import_sites": 2
+          "import_sites": 3
         }
       },
       "declared": [],
-      "distinct_attributes": 4,
+      "distinct_attributes": 5,
       "dynamic_import_sites": 0,
       "files": 1,
-      "import_sites": 2
+      "import_sites": 3
     },
     "coverage": {
       "attribute_uses": 1,
@@ -887,31 +889,41 @@
       "import_sites": 2
     },
     "pysaiyanweboo": {
-      "attribute_uses": 8,
+      "attribute_uses": 20,
       "attributes": {
         "add_back_nav": 1,
         "bundle_css": 1,
+        "card": 6,
+        "checkbox": 1,
+        "core_css": 1,
         "css_source": 1,
-        "js_source": 1,
-        "module_script": 2,
+        "js_source": 2,
+        "module_script": 3,
+        "render_document": 1,
         "stat_tiles": 1,
+        "table": 1,
         "theme_switch_html": 1
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 8,
+          "attribute_uses": 20,
           "attributes": {
             "add_back_nav": 1,
             "bundle_css": 1,
+            "card": 6,
+            "checkbox": 1,
+            "core_css": 1,
             "css_source": 1,
-            "js_source": 1,
-            "module_script": 2,
+            "js_source": 2,
+            "module_script": 3,
+            "render_document": 1,
             "stat_tiles": 1,
+            "table": 1,
             "theme_switch_html": 1
           },
           "dynamic_import_sites": 0,
-          "files": 2,
-          "import_sites": 2
+          "files": 3,
+          "import_sites": 3
         }
       },
       "declared": [
@@ -926,10 +938,10 @@
           "name": "pysaiyanweboo"
         }
       ],
-      "distinct_attributes": 7,
+      "distinct_attributes": 12,
       "dynamic_import_sites": 0,
-      "files": 2,
-      "import_sites": 2
+      "files": 3,
+      "import_sites": 3
     },
     "pytest": {
       "attribute_uses": 1558,
@@ -1595,6 +1607,7 @@
     },
     {
       "attributes": {
+        "element_overlay.render_svg_overlay": 1,
         "platform_adapter.evaluate_layout_checkpoint": 5,
         "platform_adapter.layout_checkpoint": 5,
         "svg_text.evaluate_svg_text": 1,
@@ -1602,7 +1615,7 @@
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/graph_browser_fixture.py",
-      "import_sites": 2,
+      "import_sites": 3,
       "package": "btklib",
       "tree": "dragowing"
     },
@@ -1614,6 +1627,22 @@
       "file": "dragowing/tests/graph_browser_fixture.py",
       "import_sites": 1,
       "package": "playwright",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "card": 6,
+        "checkbox": 1,
+        "core_css": 1,
+        "js_source": 1,
+        "module_script": 1,
+        "render_document": 1,
+        "table": 1
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/graph_browser_fixture.py",
+      "import_sites": 1,
+      "package": "pysaiyanweboo",
       "tree": "dragowing"
     },
     {

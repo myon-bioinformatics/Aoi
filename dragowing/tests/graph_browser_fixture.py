@@ -23,12 +23,25 @@ LABEL_SELECTOR = "#svg > svg > g[clip-path] > text"
 PAPER = ":scope > rect:first-of-type"
 PLOT = ":scope > rect:nth-of-type(2)"
 
+# Align this consumer's declared dimensions with PSWB's default 8px grid.
+# Actual browser measurements and data coordinates are not rounded.
+GRID = 8
+BODY_MARGIN = GRID
+COLUMN_GAP = 2 * GRID
+PANEL_MIN_WIDTH = 48 * GRID
+RENDER_HEIGHT = 64 * GRID
+LABEL_SIZE = 2 * GRID
+TITLE_SIZE = 3 * GRID
+
 
 def fixture(dark, render_width):
-    spec = graph_figure(**args)
+    spec = graph_figure(**args, margin=dict(l=80, r=80, t=96, b=80))
     # Use the canonical renderer's layout width, rather than shrinking a desktop
     # image to fit a narrow panel. Text retains its native CSS pixel size.
-    spec["layout"]["width"] = render_width
+    assert render_width > 0 and render_width % GRID == 0
+    spec["layout"].update(width=render_width, height=RENDER_HEIGHT)
+    spec["layout"]["font"]["size"] = LABEL_SIZE
+    spec["layout"]["title"]["font"] = dict(size=TITLE_SIZE)
     if dark:
         spec["layout"].update(paper_bgcolor="#101820", plot_bgcolor="#182530")
         spec["layout"]["font"]["color"] = "#f6f8fa"
@@ -36,7 +49,7 @@ def fixture(dark, render_width):
     # The fence is an unchanged light-mode image; only inline SVG is theme-tested.
     return """<!doctype html><html lang="ja"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <style>body{margin:8px;font-family:sans-serif}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:8px}section{min-width:0}svg,img{width:100%;height:auto;display:block}svg{overflow:hidden}</style>
+    <style>""" + f"body{{margin:{BODY_MARGIN}px;font-family:sans-serif}}main{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,{PANEL_MIN_WIDTH}px),1fr));gap:{COLUMN_GAP}px}}" + """section{min-width:0}svg,img{width:100%;height:auto;display:block}svg{overflow:hidden}</style>
     <body><main><section id="svg">""" + svg + """</section><section id="fence">""" + fenced + """</section></main>
     <script>
     window.addEventListener('load', () => {
@@ -56,6 +69,14 @@ def fixture(dark, render_width):
 def observe(page, report):
     svg = page.locator("#svg > svg")
     original = svg.evaluate("e => e.outerHTML")
+    # A native SVG size is a declared policy; observe its CSS box separately.
+    assert int(svg.get_attribute("width")) == report["render_width"]
+    assert int(svg.get_attribute("height")) == RENDER_HEIGHT
+    report["svg_layout"] = layout_checkpoint(page, ["#svg > svg"], duration_ms=100, targets=[])
+    assert report["svg_layout"]["complete"] and not report["svg_layout"]["unmatched"], report
+    box = report["svg_layout"]["boxes"][0]
+    assert abs(box["width"] - report["render_width"]) <= 0.01, box
+    assert abs(box["height"] - RENDER_HEIGHT) <= 0.01, box
     title = page.locator(TITLE_SELECTOR)
     labels = page.locator(LABEL_SELECTOR)
     assert title.text_content() == TITLE
@@ -63,7 +84,7 @@ def observe(page, report):
 
     def paint(locator, background):
         return observe_svg_text(locator, background_selector=background, background_kind="svg_rect",
-                                minimum_css_px=12, minimum_contrast=4.5)
+                                minimum_css_px=LABEL_SIZE, minimum_contrast=4.5)
 
     report["title"] = paint(title, PAPER)
     report["labels"] = paint(labels, PLOT)
@@ -72,8 +93,10 @@ def observe(page, report):
     # Native viewport-sized rendering must preserve the title threshold.
     # Clipped graph labels remain separately unqualified below.
     assert report["title"]["status"] == "pass", report
-    assert item["font_css_px"] >= 12, item
+    assert abs(item["font_css_px"] - TITLE_SIZE) <= 0.01, item
     assert report["labels"]["count"] == len(LABELS)
+    assert all(abs(row["font_css_px"] - LABEL_SIZE) <= 0.01
+               for row in report["labels"]["items"]), report
     assert all("complex_compositing" in row["unsupported"] and row["status"] != "pass"
                for row in report["labels"]["items"]), report
     # Reuse the same receipt; a new threshold does not read the browser again.
@@ -156,11 +179,11 @@ def capture(directory):
         try:
             for dark in (False, True):
                 suffix = "-dark" if dark else ""
-                for profile, width, height in (("desktop", 1280, 720), ("mobile", 320, 844)):
+                for profile, width, height in (("desktop", 1280, 720), ("mobile", 320, 848)):
                     name = profile + suffix
-                    # Existing grid has an 8px body margin and 8px column gap.
-                    # At 320px there is one 304px panel; at 1280px two 628px panels.
-                    render_width = width - 16 if profile == "mobile" else (width - 16 - 8) // 2
+                    columns = 1 if profile == "mobile" else 2
+                    render_width = (width - 2 * BODY_MARGIN - (columns - 1) * COLUMN_GAP) // columns
+                    assert all(n > 0 and n % GRID == 0 for n in (width, height, render_width, RENDER_HEIGHT))
                     html = directory / (f"fixture{suffix}.html" if profile == "desktop"
                                         else f"fixture-mobile{suffix}.html")
                     html.write_text(fixture(dark, render_width), encoding="utf-8")
@@ -168,6 +191,8 @@ def capture(directory):
                                             color_scheme="dark" if dark else "light")
                     page.set_default_timeout(10000)
                     report = {"width": width, "height": height, "render_width": render_width,
+                              "design_grid": GRID, "render_height": RENDER_HEIGHT,
+                              "label_size": LABEL_SIZE, "title_size": TITLE_SIZE,
                               "dark": dark, "browser": browser.version,
                               "browser_source": found["source"]}
                     try:

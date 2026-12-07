@@ -67,6 +67,22 @@ class SpineLayoutTests(unittest.TestCase):
             with self.subTest(margin=margin), self.assertRaises(ValueError):
                 graph_figure(["a"], [], margin=margin)
 
+    def test_graph_labels_use_declared_margins_without_unclipping_edges(self):
+        import xml.etree.ElementTree as ET
+        args = dict(nodes=["a", "b"], edges=[["a", "b"]],
+                    node_labels={"a": "申請ABC123", "b": "根拠"}, edge_labels=["関係"])
+        spec = graph_figure(**args, margin={"l": 128, "r": 48})
+        edges, nodes, labels = spec["data"]
+        self.assertNotIn("cliponaxis", edges)
+        self.assertIs(nodes["cliponaxis"], False)
+        self.assertIs(labels["cliponaxis"], False)
+        ns = {"s": "http://www.w3.org/2000/svg"}
+        root = ET.fromstring(figure_svg(spec))
+        self.assertEqual([t.text for t in root.findall("s:text", ns)], ["申請ABC123", "根拠", "関係"])
+        self.assertTrue(root.findall("s:g[@clip-path]/s:path", ns))
+        self.assertFalse(root.findall("s:g[@clip-path]/s:text", ns))
+        self.assertTrue(all("cliponaxis" not in t for t in graph_figure(**args, dims=3)["data"]))
+
     def test_deterministic_geometry(self):
         for dims in (2, 3):
             with self.subTest(dims=dims):

@@ -408,6 +408,38 @@ def check_mutations(page, expected, *, values=False):
         try:
             observation = observe(page, expected, reachability=False)
             assert observation['status'] == 'fail', f'undetected mutation: {name}'
+            # A different failing predicate cannot stand in for the injected fault.
+            # Consume the existing BTK observations; do not measure the page again.
+            paint = observation['paint']
+            axis_leaves = [leaf for item in paint['items'] for leaf in (item['lines'] or [item])]
+            value_paint = observation['value_paint']
+            first_value = next(cell for cell in value_paint['cells'] if cell['text'] == '#view text[data-value-cell="0,0"]')
+            failed = observation['failed']
+            axis_failures = {
+                reason for leaf in axis_leaves for reason in leaf['failed']
+            }
+            detected = {
+                'shrink': 'font_css_px' in axis_failures,
+                'background-fill': 'contrast_ratio' in axis_failures,
+                'transparent-fill': 'unpainted' in axis_failures,
+                'zero-opacity': bool({'invisible', 'unpainted'} & axis_failures),
+                'overlap': any(reason.startswith('overlap:') and
+                               '[data-axis="column"][data-index="0"]' in reason and
+                               '[data-axis="column"][data-index="1"]' in reason for reason in failed),
+                'intra-label-overlap': any(reason.startswith('overlap:') and
+                                           reason.count('[data-axis="column"][data-index="0"]') == 2
+                                           for reason in failed),
+                'outside-viewbox': any(reason.startswith('outside_svg_or_background:') and
+                                       '[data-axis="column"][data-index="0"]' in reason for reason in failed),
+                'missing-label': paint['count'] == len(selectors_for(expected)) - 1 and
+                                 'axis_semantic_presence' in failed,
+                'value-same-fill': any('contrast_ratio' in item['failed'] for item in first_value['items']),
+                'value-outside-cell': any('background_rect_not_containing_text' in item['unsupported']
+                                          for item in first_value['items']),
+                'value-missing': first_value['count'] == 0 and
+                                 value_paint['actual_count'] == value_paint['expected_count'] - 1,
+            }[name]
+            assert detected, f'mutation {name} failed without its intended evidence: {failed}'
             evidence[name] = observation
         finally:
             page.evaluate("""() => {

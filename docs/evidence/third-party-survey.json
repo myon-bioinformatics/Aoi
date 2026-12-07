@@ -219,13 +219,10 @@
       "files": 1,
       "import_sites": 1
     },
-    "mcp_toolcall_lab": {
-      "attribute_uses": 5,
+    "makimono": {
+      "attribute_uses": 2,
       "attributes": {
-        "adapters.css_inspect": 1,
-        "adapters.html_snapshot": 1,
         "adapters.html_snapshot.extract": 1,
-        "source_access": 1,
         "source_access.extract_snapshot": 1
       },
       "by_tree": {
@@ -238,7 +235,22 @@
           "dynamic_import_sites": 0,
           "files": 1,
           "import_sites": 2
-        },
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 2,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 2
+    },
+    "mcp_toolcall_lab": {
+      "attribute_uses": 3,
+      "attributes": {
+        "adapters.css_inspect": 1,
+        "adapters.html_snapshot": 1,
+        "source_access": 1
+      },
+      "by_tree": {
         "scripts": {
           "attribute_uses": 3,
           "attributes": {
@@ -252,10 +264,10 @@
         }
       },
       "declared": [],
-      "distinct_attributes": 5,
+      "distinct_attributes": 3,
       "dynamic_import_sites": 0,
-      "files": 2,
-      "import_sites": 4
+      "files": 1,
+      "import_sites": 2
     },
     "neo4j": {
       "attribute_uses": 0,
@@ -918,7 +930,7 @@
       "import_sites": 2
     },
     "pytest": {
-      "attribute_uses": 1556,
+      "attribute_uses": 1558,
       "attributes": {
         "ExitCode.OK": 7,
         "ExitCode.TESTS_FAILED": 4,
@@ -930,11 +942,11 @@
         "fixture": 58,
         "hookimpl": 3,
         "importorskip": 12,
-        "mark.parametrize": 348,
+        "mark.parametrize": 349,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 607,
+        "raises": 608,
         "skip": 12,
         "warns": 3
       },
@@ -956,7 +968,7 @@
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 83,
+          "attribute_uses": 85,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -965,9 +977,9 @@
             "fixture": 4,
             "hookimpl": 1,
             "importorskip": 6,
-            "mark.parametrize": 34,
+            "mark.parametrize": 35,
             "mark.usefixtures": 2,
-            "raises": 28,
+            "raises": 29,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1199,7 +1211,7 @@
       "dynamic_lines": [],
       "file": "blueprobe/blueprobe.py",
       "import_sites": 2,
-      "package": "mcp_toolcall_lab",
+      "package": "makimono",
       "tree": "blueprobe"
     },
     {
@@ -1275,9 +1287,9 @@
     {
       "attributes": {
         "importorskip": 4,
-        "mark.parametrize": 2,
+        "mark.parametrize": 3,
         "mark.usefixtures": 1,
-        "raises": 4
+        "raises": 5
       },
       "dynamic_lines": [],
       "file": "blueprobe/tests/test_blueprobe_html_source.py",

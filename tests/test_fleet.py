@@ -88,7 +88,7 @@ def test_vendor_dispatch_verifies_the_lock_behind_the_node_floor():
     job = fleet.workflow_job(ROOT, "vendor-dispatch", node_floor=26)
     assert "actions/setup-node" + AT + ACTION_PINS["actions/setup-node"] in job
     assert 'node-version: "26"' in job
-    assert "scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent" in job
+    assert 'python -S vendor/gh_identity.py repo-identity myon-bioinformatics/myon-bioinformatics --expected-id 638801160 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"' in job
     assert "repository: myon-bioinformatics/myon-bioinformatics" in job
     assert "ref: ${{ steps.parent.outputs.sha }}" in job
     assert "sparse-checkout: pilot" in job
@@ -190,44 +190,6 @@ def test_vendor_provider_is_shared_by_ci_and_tests():
     assert helper._identity() is helper._identity()
     assert "_git_env" not in vars(helper)
     assert "run_path" not in vars(helper)
-
-
-def test_ci_ref_resolution_uses_canonical_identity_and_fails_closed(monkeypatch, tmp_path):
-    from argparse import Namespace
-
-    helper = load_cli_args().load_vendored("sakanalytics_ci_helper_test", ROOT / "scripts/ci_checks.py")
-    sha = "a" * 40
-    calls = []
-
-    class IdentityError(Exception):
-        pass
-
-    def resolve(repo, ref, *, expected_id, expected_branch):
-        calls.append((repo, ref, expected_id, expected_branch))
-        if ref == "bad":
-            raise IdentityError("repository_identity_mismatch")
-        return {"sha": sha, "ref": ref}
-
-    def load(name, path, bootstrap=load_cli_args().load_vendored):
-        if name == "sakanalytics_cli_args":
-            return bootstrap(name, path)
-        assert name == "sakanalytics_ci_gh_identity"
-        assert Path(path) == ROOT / "vendor/gh_identity.py"
-        return SimpleNamespace(verified_repo_ref=resolve, Error=IdentityError)
-
-    monkeypatch.setattr(load_cli_args(), "load_vendored", load)
-    output = tmp_path / "output"
-    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
-    args = Namespace(repo="myon-bioinformatics/Aoi", repo_id=1402862784,
-                     ref="bad", heading="Aoi")
-    with pytest.raises(SystemExit, match="repository_identity_mismatch"):
-        helper._cmd_resolve_repo(args)
-    assert not output.exists()
-    args.ref = "refs/heads/main"
-    assert helper._cmd_resolve_repo(args) == 0
-    assert calls[-1] == ("myon-bioinformatics/Aoi", "refs/heads/main", 1402862784, "main")
-    assert output.read_text(encoding="utf-8") == f"sha={sha}\n"
 
 
 def test_follow_main_clone_uses_shared_environment_and_fails_closed(monkeypatch, tmp_path):

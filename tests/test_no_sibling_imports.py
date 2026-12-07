@@ -24,9 +24,6 @@ KNOWN_EXCEPTIONS = {
     ("conftest.py", "import:aoi"),
     ("tests/test_sakanalytics.py", "path:scripts"),
     # このリポジトリ自身の scripts/ci_checks.py（CI ワークフロー契約テスト）。Aoi の scripts/ ではない
-    ("tests/test_fleet.py", "path:scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent"),
-    ("tests/test_proposition_seed_audit.py", "path:scripts/ci_checks.py"),
-    ("tests/test_proposition_seed_audit.py", "path:scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --heading Aoi"),
     ("sakalib/proposition_seed_audit.py", "import:pythlib"),
     ("sakalib/synthetic_rule_discovery.py", "import:pythlib"),
     # もしもボックスの --readout / readout() は、同じ表を PythDRagoras の評価で読み戻す（任意。遅延 import）

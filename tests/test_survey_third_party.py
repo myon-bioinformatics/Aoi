@@ -215,6 +215,35 @@ def test_python_discovery_prunes_exclusions_and_rejects_incomplete(tmp_path, mon
             survey.survey_files(tmp_path, {".venv"})
 
 
+def test_project_names_prunes_excluded_subtrees_without_changing_classification(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    _write(tmp_path / "app.py", "import namespace")
+    _write(tmp_path / ".venv" / "private" / "ignored.py", "")
+    _write(tmp_path / "child" / "node_modules" / "nested" / "hidden.py", "")
+    _write(tmp_path / "child" / "local.py", "")
+    _write(tmp_path / ".hidden" / "visible.py", "")
+    (tmp_path / "namespace").mkdir()
+    (tmp_path / "dotted.name").mkdir()
+    (tmp_path / "directory.py").mkdir()
+    (tmp_path / ".py").touch()
+    walk = survey.os.walk
+    visited = []
+
+    def counted(*args, **kwargs):
+        for directory, dirs, files in walk(*args, **kwargs):
+            visited.append(Path(directory).relative_to(tmp_path).as_posix())
+            yield directory, dirs, files
+
+    monkeypatch.setattr(survey.os, "walk", counted)
+    assert survey.project_names(tmp_path) == {
+        "app", "child", "local", ".hidden", "visible", "namespace", "dotted.name", "directory",
+    }
+    assert set(visited) == {".", "child", ".hidden", "namespace", "dotted.name", "directory.py"}
+    assert "namespace" not in survey.survey_survey(tmp_path)["packages"]
+
+
 def test_shared_discovery_preserves_selection_declaration_basename_and_order(tmp_path, monkeypatch):
     sys.path.insert(0, str(ROOT / "scripts"))
     import stdlib_min as survey

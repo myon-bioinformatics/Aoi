@@ -104,12 +104,10 @@ def norm(name: str) -> str:
 def project_names(root: Path) -> set[str]:
     """File stems and directory names that a local import could refer to."""
     names = set()
-    for path in root.rglob("*"):
-        rel = path.relative_to(root)
-        if SKIP_PARTS & set(rel.parts):
-            continue
-        if path.is_dir() or path.suffix == ".py":
-            names.add(path.stem if path.suffix == ".py" else path.name)
+    for _, dirs, files in os.walk(root, followlinks=False):
+        dirs[:] = [name for name in dirs if name not in SKIP_PARTS]
+        names.update(Path(name).stem if Path(name).suffix == ".py" else name for name in dirs)
+        names.update(Path(name).stem for name in files if Path(name).suffix == ".py")
     return names
 
 

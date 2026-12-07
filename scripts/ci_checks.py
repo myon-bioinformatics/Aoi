@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import ctypes
-import ctypes.util
 import importlib
 import importlib.util
 import hashlib
@@ -21,7 +19,6 @@ import repo_checks
 ROOT = Path(__file__).resolve().parents[1]
 PARENT = "myon-bioinformatics/myon-bioinformatics"
 SHA = re.compile(r"[0-9a-f]{40}")
-NATIVE_VERSION = "3.12.1-7ubuntu1"
 
 
 def append(path, value):
@@ -59,41 +56,6 @@ def checkout_sha(checkout):
 def verify_checkout(checkout, sha):
     if not SHA.fullmatch(sha) or checkout_sha(checkout) != sha:
         raise ValueError("tool checkout is not the resolved SHA")
-
-
-def native_platform():
-    release = dict(line.split("=", 1) for line in Path("/etc/os-release").read_text().splitlines()
-                   if "=" in line and not line.startswith("#"))
-    arch = subprocess.check_output(["dpkg", "--print-architecture"], text=True).strip()
-    if (release.get("ID", "").strip('"'), release.get("VERSION_ID", "").strip('"'), arch) != ("ubuntu", "26.04", "amd64"):
-        raise ValueError("expected Ubuntu 26.04 amd64 for the pinned native runtime")
-
-
-def native_paths():
-    for name in ("lapack", "blas"):
-        package = f"lib{name}3"
-        version = subprocess.check_output(["dpkg-query", "-W", "-f=${Version}", package], text=True)
-        paths = [Path(line) for line in subprocess.check_output(["dpkg-query", "-L", package], text=True).splitlines()
-                 if line.endswith(f"/lib{name}.so.3")]
-        if version != NATIVE_VERSION or len(paths) != 1 or not paths[0].is_file():
-            raise ValueError(f"unexpected pinned native library: {package}")
-        append(os.environ["GITHUB_ENV"], f"NUMPY_MIN_{name.upper()}={paths[0]}\n")
-
-
-def verify_backend():
-    sys.path.insert(0, str(ROOT / "queryu"))
-    from queryulib import suggest
-
-    module = suggest.np
-    source = Path(module.__file__).resolve()
-    expected = (ROOT / "queryu/vendor/numpy_min.py").resolve()
-    if (source != expected or module.BACKEND != "lapack"
-            or module._lapack._name != os.environ["NUMPY_MIN_LAPACK"]
-            or module._blas._name != os.environ["NUMPY_MIN_BLAS"]):
-        raise ValueError("unexpected shipped mini backend or native library")
-    print(json.dumps({"backend": module.BACKEND, "source": str(source),
-                      "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-                      "lapack": module._lapack._name, "blas": module._blas._name}))
 
 
 def pytest_targets(root, run_all, selected_suites):
@@ -150,38 +112,10 @@ def require_absent(names):
             raise ValueError(f"unexpected installed module: {name}")
 
 
-def native_absent():
-    for name in ("lapack", "blas"):
-        if ctypes.util.find_library(name) is not None:
-            raise ValueError(f"unexpected native library: {name}")
-        try:
-            ctypes.CDLL(f"lib{name}.so.3")
-        except OSError:
-            continue
-        raise ValueError(f"unexpected loadable lib{name}.so.3")
-
-
 def checked(argv, *, expected=0):
     result = subprocess.run(argv, cwd=ROOT, check=False)
     if result.returncode != expected:
         raise RuntimeError(f"unexpected exit {result.returncode}, expected {expected}: {argv!r}")
-
-
-def backend_tests(log):
-    result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-rsP", "-p", "no:cacheprovider",
-         "tests/test_numpy_min.py", "queryu/tests/test_queryu_numpy_min.py"],
-        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
-    )
-    log.write_bytes(result.stdout)
-    sys.stdout.buffer.write(result.stdout)
-    if result.returncode:
-        return result.returncode
-    # Native xerbla may exit(0) before pytest reports completion.
-    if (not re.search(rb"^(?:=+ )?[0-9]+ passed", result.stdout, re.MULTILINE)
-            or re.search(rb" failed| error|illegal value", result.stdout, re.IGNORECASE)):
-        return 1
-    return 0
 
 
 def audit_imports():
@@ -256,16 +190,13 @@ def follow_main_check():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("resolve-parent", "verify-uv", "native-platform", "native-paths", "verify-backend",
-                 "verify-lab", "cache-size", "native-absent", "sync-backend",
+    for name in ("resolve-parent", "verify-uv", "verify-lab", "cache-size",
                  "audit-imports", "inbox-target", "inbox-stage", "follow-main-after", "follow-main-check",
                  "node-floor", "child-heads-report", "audit-loader-references"):
         sub.add_parser(name)
     for name in ("require-absent", "require-importable"):
         modules = sub.add_parser(name)
         modules.add_argument("names", nargs="+")
-    backend = sub.add_parser("backend-tests")
-    backend.add_argument("--log", type=Path, required=True)
     checkout = sub.add_parser("verify-checkout")
     checkout.add_argument("--checkout", type=Path, required=True)
     checkout.add_argument("--sha", required=True)
@@ -287,12 +218,6 @@ def main(argv=None):
         if sys.version_info < (3, 12) or sys.flags.no_site or shutil.which("uv") is None:
             raise ValueError("uv lane requires Python 3.12+ with site and uv")
         print("python", ".".join(map(str, sys.version_info[:3])))
-    elif args.command == "native-platform":
-        native_platform()
-    elif args.command == "native-paths":
-        native_paths()
-    elif args.command == "verify-backend":
-        verify_backend()
     elif args.command == "pytest":
         return run_pytest(args.junitxml)
     elif args.command == "verify-lab":
@@ -305,12 +230,6 @@ def main(argv=None):
     elif args.command == "require-importable":
         for name in args.names:
             importlib.import_module(name)
-    elif args.command == "native-absent":
-        native_absent()
-    elif args.command == "sync-backend":
-        checked(["uv", "sync", "--frozen", "--only-group", "min-backend", "--python", sys.executable])
-    elif args.command == "backend-tests":
-        return backend_tests(args.log)
     elif args.command == "audit-imports":
         audit_imports()
     elif args.command == "inbox-target":

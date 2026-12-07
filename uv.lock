@@ -29,10 +29,6 @@ dev = [
     { name = "pytest" },
     { name = "selectolax" },
 ]
-min-backend = [
-    { name = "numpy" },
-    { name = "pytest" },
-]
 runtime = [
     { name = "httpx" },
     { name = "numpy" },
@@ -48,10 +44,6 @@ dev = [
     { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=main" },
     { name = "pytest", specifier = ">=8" },
     { name = "selectolax", specifier = ">=1" },
-]
-min-backend = [
-    { name = "numpy", specifier = ">=2.5.2" },
-    { name = "pytest", specifier = ">=8" },
 ]
 runtime = [
     { name = "httpx", specifier = ">=0.28" },

@@ -78,7 +78,7 @@ A stdlib `selectolax_min` cannot be the oracle in `blueprobe/tests/test_blueprob
 
 ### polars and numpy
 
-Compiled. Polars 2.0.0 depends on `polars-runtime-32`. Numpy 2.5.4 has no pure wheel. The overlap subset already has `shrink/numpy_min.py`. The rest of polars, and numpy's linear algebra, are separate work.
+Compiled. Polars 2.0.0 depends on `polars-runtime-32`. Numpy 2.5.4 has no pure wheel; it is used as the real package (`numpy_min` is retired). The rest of polars, and numpy's linear algebra, are separate work.
 
 ### pytest
 

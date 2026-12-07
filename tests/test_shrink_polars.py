@@ -238,7 +238,7 @@ def test_c001_columns_match_polars_by_name():
         assert mini[name].to_list() == real[name].to_list()
 
 
-def test_load_overlap_bytes_match_with_both_mins(tmp_path):
+def test_load_overlap_bytes_match_with_polars_min(tmp_path):
     pytest.importorskip("numpy")
     reference = tmp_path / "reference.json"
     minimal = tmp_path / "minimal.json"
@@ -253,8 +253,7 @@ def inject(name, filename):
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     spec.loader.exec_module(module)
-inject("numpy", "shrink/numpy_min.py")
-inject("polars", "shrink/polars_min.py")
+inject("polars", "shrink/polars_min.py")  # numpy is the real package
 sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras")]
 from dragowing import default_conditions, load_overlap
 from dragowing import read_jsonl

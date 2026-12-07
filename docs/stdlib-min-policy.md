@@ -6,9 +6,7 @@
 
 | 経路 | 用途と判断 |
 | --- | --- |
-| 本家 NumPy / Polars | native の解析。NumPy は min の数値比較にも使う。Polars の汎用式・型・集計は限定的な min で置き換えない。 |
-| `shrink/numpy_min.py` | 現役。親の `tools/stdlib_min/numpy_min.py` を [Aoi が lock で受け取る](../vendor.lock.json)。[配布設定](../pyproject.toml) の同梱対象。[QueRyu の suggest](https://github.com/myon-bioinformatics/QueRyu/blob/bd18f2e91f1e03e0dfdba9774aa1628334c7e7c6/ask/suggest.py) は vendored min を読み、NumPy を要求しない。[DRAgoWing の比較](https://github.com/myon-bioinformatics/DRAgoWing/blob/a210f661a5e38a056f8178ccc98de20a97b96751/.github/workflows/stdlib-substitute.yml) にも使う。 |
-| `shrink/numpy_linalg_min.py` | 親を原本とする実験。[linalg チェック](../.github/workflows/stdlib-min.yml) の littlebit・ビット行列で本家を基準に比較する。QueRyu の通常経路はこのファイルではなく `numpy_min.py`。 |
+| 本家 NumPy / Polars | native の解析。NumPy はどこでも本物を使う（ブラウザは Pyodide 公式の ESM）。Polars の汎用式・型・集計は限定的な min で置き換えない。 |
 | `shrink/polars_min.py` | 親を原本とする限定実験。c001 の `load_overlap` で差し替えて比較する。対応機能と未対応例は [Polars feasibility](../shrink/polars_feasibility.md)。DRAgoWing の通常の単一ファイルや QueRyu の依存には加えない。 |
 | stdlib 直接実装 | [DRAgoWing の overlap](https://github.com/myon-bioinformatics/DRAgoWing/blob/a210f661a5e38a056f8178ccc98de20a97b96751/overlap.py) は対応範囲で `backend="stdlib"` を選べる。numpy/polars の API を模倣しない選択肢。native との適用範囲を分ける。 |
 | CCCC 保管 | 稼働中のコードやテストの代用ではない。通常 CI 外にある旧 v1 比較を、再取得できる状態で保存する。 |
@@ -17,8 +15,8 @@
 
 ## 自動検査の分担
 
-- **対象変更の PR と毎日の定期実行:** NumPy を数値の基準に使い、`numpy_min` の LAPACK / 純 stdlib の両レーンで同じテストを実行する。stdlib レーンの BLAS/LAPACK 不在確認、LAPACK レーンの固定ライブラリー、pytest の件数確認と LAPACK エラー検出を残す。棚卸しは毎日と対象 main push / 手動のみ。
-- **対象パスの main push / 手動実行:** 追加の c001 比較、linalg の基準比較、Polars/NumPy 両方がない環境の比較、他の代替実験を残す。c001 の native と min の overlap は JSON のバイト一致、linalg は既存許容値で判定し、比較ファイルを保持する。通常の PR と日次には追加しない。単一ファイル契約と通常の CI は変更しない。
+- **毎日の定期実行:** 棚卸し（survey と trace surface）。
+- **対象パスの main push:** c001 の `load_overlap` を Polars ありと `polars_min`（NumPy は本物）で走らせ、JSON のバイト一致を見る。他の代替実験も残す。`numpy_min` と LAPACK / 純 stdlib のレーンは廃止した（2026-12-07）。
 - **旧 v1 手順:** [旧スクリプトの固定原本](https://github.com/myon-bioinformatics/Aoi/blob/db1eba3f26a126703d3336784834edb7f962e817/scripts/legacy_numpy_min_parity.py) は既に通常検査対象ではない。アーカイブが同じ bytes を戻せることは検証済みだが、歴史的計算の再実行と v2 の受け入れは同じではない。現行ツリーから旧スクリプトを撤去し、固定 Git 原本と CCCC の復元元だけを保持する。
 
 ## 一次証跡と比較の読み方

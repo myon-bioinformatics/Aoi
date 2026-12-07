@@ -108,9 +108,6 @@ jobs:
     if: needs.changes.outputs.product_changed == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
-    env:
-      NUMPY_MIN_EXPECT: lapack
-      QUERYU_EXPECT_BACKEND: lapack
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -139,49 +136,6 @@ jobs:
       - name: Measure compact bitmask payload and evaluation
         if: needs.changes.outputs.run_all != 'false'
         run: python -S research/compact-bitmask/compact_bitmask.py --benchmark
-      # The ordinary suite uses native acceleration; the isolated stdlib lane
-      # still proves operation without LAPACK/BLAS. No test or timeout is relaxed.
-      - name: Verify native runtime platform (Ubuntu 26.04 amd64)
-        run: python -S scripts/ci_checks.py native-platform
-      # Reviewed CI-only package installer. Package pins and native acceptance
-      # remain Aoi-owned; the canonical provider owns the guarded transaction.
-      - name: Check out canonical apt installer
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/CaChereCyCle
-          ref: 3683c4bfea78ed476352f073bb80329744a6aebd  # 📌 verify-checkout asserts this SHA
-          path: .ci-tools/nano-apt
-          sparse-checkout: ci/nano_apt.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Verify canonical apt installer checkout
-        run: python -S scripts/ci_checks.py verify-checkout --checkout .ci-tools/nano-apt --sha 3683c4bfea78ed476352f073bb80329744a6aebd
-      - name: Install pinned native runtime for the full suite (Ubuntu 26.04)
-        id: native-packages
-        # Run the provider as root so its explicit noninteractive apt environment
-        # reaches apt directly. Keep its receipt outside the user-owned test tree.
-        run: >-
-          sudo -n /usr/bin/python3 -S .ci-tools/nano-apt/ci/nano_apt.py
-          --list ci/apt-native.txt --install --strict --no-remove
-          --receipt "$RUNNER_TEMP/aoi-native-packages.json"
-      - name: Observe native package policy
-        if: ${{ !cancelled() && steps.native-packages.outcome != 'skipped' }}
-        run: apt-cache policy liblapack3 libblas3 libgfortran5
-      - name: Observe installed native packages
-        if: ${{ !cancelled() && steps.native-packages.outcome != 'skipped' }}
-        run: dpkg-query -W liblapack3 libblas3 libgfortran5
-      - name: Preserve native package receipt
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: native-runtime-py3.15
-          path: ${{ runner.temp }}/aoi-native-packages.json
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Verify native library versions and paths
-        run: python -S scripts/ci_checks.py native-paths
-      - name: Verify and log the actual shipped mini backend before the full suite
-        run: python -S scripts/ci_checks.py verify-backend
       - name: Compile (syntax errors must never reach main)
         run: python -m compileall -q aoi_paths.py blueprobe queryu sakanalytics pythdragoras nagoyaction dragowing
       # 🖼️ DRAgoWing の SVG は親の plotly_min が描く（Chrome なし）。ブラウザは入れない

@@ -41,24 +41,6 @@
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
       "commit": "1c751700d488551d50f1fbf9588404620872ef89",
-      "source": "tools/stdlib_min/numpy_min.py",
-      "destination": "shrink/numpy_min.py",
-      "blob_sha": "c2518b26acafe124adeb89d8543804b4adec85c5",
-      "sha256": "fcdd039e20ae91d197dc2f32c4205d1219e5b51f563a6f3e33c6f853224b423c"
-    },
-    {
-      "repository": "myon-bioinformatics/myon-bioinformatics",
-      "ref": "main",
-      "commit": "1c751700d488551d50f1fbf9588404620872ef89",
-      "source": "tools/stdlib_min/numpy_linalg_min.py",
-      "destination": "shrink/numpy_linalg_min.py",
-      "blob_sha": "cd460f472401a6815a156511585d83e46c866dce",
-      "sha256": "c5bf3970508202d957bb49883d12781bbf988d648e466c430fdfa82a38245987"
-    },
-    {
-      "repository": "myon-bioinformatics/myon-bioinformatics",
-      "ref": "main",
-      "commit": "1c751700d488551d50f1fbf9588404620872ef89",
       "source": "tools/stdlib_min/polars_min.py",
       "destination": "shrink/polars_min.py",
       "blob_sha": "a98e8641573f851920eccadc901178e9f17faac1",

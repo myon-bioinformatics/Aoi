@@ -18,11 +18,6 @@ dev = [
     # 🌡️ dragowing/tests/test_heatmap_page.py が scripts/build_heatmap_page.py 経由で使う（子の pages グループと同じ）
     "pysaiyanweboo",
 ]
-# Only the numerical oracle and runner needed by the two numpy_min backend lanes.
-min-backend = [
-    "numpy>=2.5.2",
-    "pytest>=8",
-]
 runtime = [
     "polars>=2",
     "httpx>=0.28",
@@ -45,11 +40,10 @@ dev-mode-exact = true
 
 [tool.hatch.build.targets.wheel.force-include]
 "scripts/fetch_module.py" = "fetch_module.py"
-"shrink/numpy_min.py" = "numpy_min.py"
 "vendor/uv_tool_build.py" = "uv_tool_build.py"
 
 [tool.hatch.build.targets.sdist]
-only-include = ["scripts/fetch_module.py", "shrink/numpy_min.py", "vendor/uv_tool_build.py"]
+only-include = ["scripts/fetch_module.py", "vendor/uv_tool_build.py"]
 
 [tool.pytest.ini_options]
 # サブプロジェクトはそれぞれ単独のディレクトリ。将来の分離に備え、互いをパッケージにしない

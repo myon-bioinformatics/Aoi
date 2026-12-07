@@ -1,6 +1,6 @@
 # DRAgoWing は標準ライブラリだけで動くか（polars）
 
-結論: `dragowing.overlap.load_overlap` は、numpy を `shrink/numpy_min.py`、polars を `shrink/polars_min.py` に差し替えれば、c001 の `season.jsonl` で本物と同じ JSON になる。DRAgoWing 全体を標準ライブラリだけにするのは、この面では足りない。
+結論: `dragowing.overlap.load_overlap` は、polars を `shrink/polars_min.py` に差し替えれば（numpy は本物）、c001 の `season.jsonl` で本物と同じ JSON になる。DRAgoWing 全体を標準ライブラリだけにするのは、この面では足りない。
 
 本番の依存とパイプラインは変えていない。差し替えは実験のランナーが `import` より前に行う。
 

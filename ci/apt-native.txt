@@ -1,4 +1,0 @@
-# Aoi full-suite native runtime: Ubuntu 26.04 amd64.
-# scripts/ci_checks.py validates these versions and the libraries actually loaded.
-liblapack3=3.12.1-7ubuntu1
-libblas3=3.12.1-7ubuntu1

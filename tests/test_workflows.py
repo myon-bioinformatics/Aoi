@@ -20,7 +20,6 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import aoi_paths  # noqa: E402
-import ci_checks  # noqa: E402
 import repo_checks  # noqa: E402
 from dragowing import FONT  # noqa: E402
 
@@ -264,31 +263,10 @@ def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
     assert 'node -e' not in job
     assert 'scripts/ci_checks.py node-floor' in job
     assert 'apt-get' not in job
-    checkout = job.split('      - name: Check out canonical apt installer\n', 1)[1].split('      - name:', 1)[0]
-    assert 'repository: myon-bioinformatics/CaChereCyCle' in checkout
-    assert 'sparse-checkout: ci/nano_apt.py' in checkout
-    assert 'persist-credentials: false' in checkout
-    pinned_ref = re.search(r'^          ref: ([0-9a-f]{40})(?:[ \t]+#[^\n]*)?[ \t]*$', checkout, re.MULTILINE)
-    assert pinned_ref is not None, 'native installer checkout must use a full commit SHA'
-    revision = pinned_ref[1]
-    provider = 'sudo -n /usr/bin/python3 -S .ci-tools/nano-apt/ci/nano_apt.py'
-    ordered = [
-        'scripts/ci_checks.py native-platform',
-        f'verify-checkout --checkout .ci-tools/nano-apt --sha {revision}',
-        provider, 'scripts/ci_checks.py native-paths',
-        'scripts/ci_checks.py verify-backend', 'scripts/ci_checks.py pytest',
-    ]
-    positions = [job.index(command) for command in ordered]
-    assert positions == sorted(positions)
-    assert '--list ci/apt-native.txt --install --strict --no-remove' in job
-    pins = [line for line in (WORKFLOWS_ROOT / 'ci/apt-native.txt').read_text().splitlines()
-            if line and not line.startswith('#')]
-    assert sorted(pins) == [f'libblas3={ci_checks.NATIVE_VERSION}', f'liblapack3={ci_checks.NATIVE_VERSION}']
-    assert '--receipt "$RUNNER_TEMP/aoi-native-packages.json"' in job
-    receipt = job.split('      - name: Preserve native package receipt\n', 1)[1].split('      - name:', 1)[0]
-    assert 'if: always()' in receipt
-    assert 'name: native-runtime-py3.15' in receipt
-    assert 'path: ${{ runner.temp }}/aoi-native-packages.json' in receipt
+    # Real NumPy (with its own BLAS) replaces numpy_min: no native LAPACK lane or apt installer.
+    for retired in ('nano_apt', 'native-platform', 'native-paths', 'verify-backend', 'NUMPY_MIN', 'QUERYU_EXPECT_BACKEND'):
+        assert retired not in job
+    assert not (WORKFLOWS_ROOT / 'ci/apt-native.txt').exists()
 
 
 def test_holdout_job_provisions_node_before_parity_tests():
@@ -583,7 +561,7 @@ def test_ci_node_floor_delegates_to_the_locked_resolver():
                 ci_checks.main(["node-floor"])
 
 
-def test_auxiliary_declarative_ci_preserves_absence_log_and_research_target_guards(tmp_path):
+def test_auxiliary_declarative_ci_preserves_absence_and_research_target_guards():
     import ci_checks
 
     with patch.object(ci_checks.importlib.util, "find_spec", return_value=None):
@@ -595,18 +573,6 @@ def test_auxiliary_declarative_ci_preserves_absence_log_and_research_target_guar
     for cycle, ref in (("..", "main"), ("../x", "main"), ("c001", "../bad"), ("c001", "")):
         with unittest.TestCase().assertRaises(ValueError):
             ci_checks.inbox_target(cycle, ref)
-
-    log = tmp_path / "pytest.log"
-    for code, data, expected in (
-        (0, b"2 passed in 0.1s\n", 0),
-        (0, b"2 passed in 0.1s\nillegal value\n", 1),
-        (0, b"native exit before pytest summary\n", 1),
-        (3, b"2 passed in 0.1s\n", 3),
-    ):
-        with patch.object(ci_checks.subprocess, "run", return_value=SimpleNamespace(returncode=code, stdout=data)):
-            with patch.object(ci_checks.sys, "stdout", new=SimpleNamespace(buffer=io.BytesIO())):
-                assert ci_checks.backend_tests(log) == expected
-        assert log.read_bytes() == data
 
     for name in ("stdlib-min.yml", "canonical-package-integration.yml", "c001-saved-inputs.yml", "littlebit-holdout-drift.yml", "nano-benchmark.yml", "season-simulator.yml", "research-inbox.yml", "shared-tools-lock.yml"):
         workflow = (WORKFLOWS_ROOT / ".github/workflows" / name).read_text()

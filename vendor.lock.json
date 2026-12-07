@@ -4,7 +4,7 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "adf9f34f5be20c5487312ae2f202fae99d3c1596",
+      "commit": "6b84f2274a813f825948e969188cfa0bdfbde69c",
       "source": "LICENSE",
       "destination": "vendor/aoi-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -13,16 +13,16 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "adf9f34f5be20c5487312ae2f202fae99d3c1596",
+      "commit": "6b84f2274a813f825948e969188cfa0bdfbde69c",
       "source": "scripts/shrink_module.py",
       "destination": "vendor/aoi/scripts/shrink_module.py",
-      "blob_sha": "44f4c740601400b2ce3cb6c48864afbafc0e3033",
-      "sha256": "61e67a8fc05ff9ca04a2f2a9449221af264a62a48376bc4e7cc95b1403d23ecb"
+      "blob_sha": "a6adf1fa0fbbed232854fb5aa1889885e8daaef2",
+      "sha256": "b8029839a1e0489e295c219576b908b1f2183b60e3f6b400ae609ca8d19bda28"
     },
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "adf9f34f5be20c5487312ae2f202fae99d3c1596",
+      "commit": "6b84f2274a813f825948e969188cfa0bdfbde69c",
       "source": "scripts/shrink_polars.py",
       "destination": "vendor/aoi/scripts/shrink_polars.py",
       "blob_sha": "834ea1de9877da6a2cbcc975f4909c0f8ac8af7f",
@@ -112,16 +112,16 @@
     {
       "repository": "myon-bioinformatics/CaChereCyCle",
       "ref": "main",
-      "commit": "99f8ef0c55a3769199ed09b56e4cb409f85ed2c4",
+      "commit": "d85f0d804ece05ddd11b210f823ec1430b510570",
       "source": "cacherecycle.py",
       "destination": "vendor/cacherecycle.py",
-      "blob_sha": "8517d379ffac4640bbc91c4ffcff5ca795267585",
-      "sha256": "9c1373dd4f3da86edfb87076d33b77eec7b505ce60a7e4af100b982a35a19494"
+      "blob_sha": "6374445420d2d2a02788cfaefa50abb131ece200",
+      "sha256": "eb739838a44ed6910c31165cb2308bbcef674ddd1805c49a694c28f3386dd9dd"
     },
     {
       "repository": "myon-bioinformatics/CaChereCyCle",
       "ref": "main",
-      "commit": "99f8ef0c55a3769199ed09b56e4cb409f85ed2c4",
+      "commit": "d85f0d804ece05ddd11b210f823ec1430b510570",
       "source": "LICENSE",
       "destination": "vendor/CaChereCyCle-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",

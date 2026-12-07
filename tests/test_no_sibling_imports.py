@@ -5,10 +5,13 @@
 既知の例外は KNOWN_EXCEPTIONS に (ファイル, 対象) で書く。
 例外が使われなくなったら、このテストが落ちるので消す。Aoi の dragowing/ でも同じ結果になる。
 """
-import ast, subprocess, sys
+import subprocess, sys
 from pathlib import Path
 
+from draglib import load_vendored
+
 ROOT = Path(__file__).resolve().parents[1]
+fleet = load_vendored("dragowing_fleet_check", "vendor/fleet_check.py")
 SKIP_DIRS = {".git", ".venv", ".test-deps", "build", "__pycache__"}
 THIRD_PARTY = {"polars", "numpy", "pytest"}
 # Aoi の pyproject の pythonpath にある兄弟と、Aoi の scripts/。dragowing 自身は含めない。
@@ -48,14 +51,6 @@ KNOWN_EXCEPTIONS = {
 }
 
 
-def _sources():
-    for path in sorted(ROOT.rglob("*.py")):
-        rel = path.relative_to(ROOT)
-        # このファイルは検出用の名前を文字列で持つので、自分は対象にしない
-        if not SKIP_DIRS.intersection(rel.parts[:-1]) and path != Path(__file__).resolve():
-            yield rel.as_posix(), path
-
-
 def _local_modules():
     names = {p.stem for p in ROOT.glob("*.py")} | {p.stem for p in (ROOT / "tests").glob("*.py")}
     # dragowing.py と draglib/・reports/ は同梱。
@@ -67,27 +62,10 @@ def _local_modules():
     return names
 
 
-def _uses(tree):
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                yield "import:" + alias.name.split(".")[0]
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            yield "import:" + node.module.split(".")[0]
-        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-            value = node.value.strip("/")
-            if any(value == d or value.startswith(d + "/") for d in SIBLING_DIRS):
-                yield "path:" + value
-
-
 def find_uses():
-    allowed = set(sys.stdlib_module_names) | THIRD_PARTY | _local_modules()
-    found = set()
-    for rel, path in _sources():
-        for use in _uses(ast.parse(path.read_text(encoding="utf-8"), filename=rel)):
-            if use.startswith("path:") or use[len("import:"):] not in allowed:
-                found.add((rel, use))
-    return found
+    # The parent's fleet_check.sibling_uses reads every file; this file names the patterns, so it is left out.
+    return fleet.sibling_uses(ROOT, SIBLING_DIRS, allowed=THIRD_PARTY | _local_modules(), skip_dirs=SKIP_DIRS,
+                              exclude=(Path(__file__),))
 
 
 def test_no_sibling_subproject_imports():
@@ -100,14 +78,7 @@ def test_known_exceptions_are_still_used():
     assert not stale, f"使われなくなった例外を KNOWN_EXCEPTIONS から消す: {sorted(stale)}"
 
 
-def test_detector_catches_imports_and_paths():
-    code = ("import sakanalytics.x\nfrom queryu import a\nfrom . import b\nimport json\n"
-            "p = 'scripts/x.py'\nq = '/pythdragoras/'\nr = 'cycles/c001'\ns = 'scriptsx'\n")
-    uses = set(_uses(ast.parse(code)))
-    assert {"import:sakanalytics", "import:queryu", "import:json", "path:scripts/x.py", "path:pythdragoras"} == uses
-
-
-def test_benchmark_exception_is_limited_to_the_local_helper():
+def test_benchmark_exception_is_limited_to_the_local_helper(tmp_path):
     local_test = "tests/test_fleet.py"
     assert (local_test, "path:scripts/benchmark_overlap.py") in KNOWN_EXCEPTIONS
     for rel, code in (
@@ -115,7 +86,10 @@ def test_benchmark_exception_is_limited_to_the_local_helper():
         (local_test, "path = 'scripts/other.py'"),
         ("tests/other.py", "path = 'scripts/benchmark_overlap.py'"),
     ):
-        uses = {(rel, use) for use in _uses(ast.parse(code))}
+        case = tmp_path / str(abs(hash(code)))
+        (case / rel).parent.mkdir(parents=True)
+        (case / rel).write_text(code + "\n", encoding="utf-8")
+        uses = fleet.sibling_uses(case, SIBLING_DIRS)
         assert uses and not uses.intersection(KNOWN_EXCEPTIONS)
 
 

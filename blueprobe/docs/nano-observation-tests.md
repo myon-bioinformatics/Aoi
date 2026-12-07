@@ -132,7 +132,7 @@ are test inputs, not new vendor pins), in a fresh checkout:
 mkdir -p .test-deps
 git clone https://github.com/myon-bioinformatics/Aoi.git .test-deps/aoi
 git -C .test-deps/aoi checkout 157c67ce8b6f49008ad1063f1727f433d7ce4ab3
-git clone https://github.com/myon-bioinformatics/mcp-toolcall-lab.git .test-deps/lab
+git clone https://github.com/myon-bioinformatics/MAKIMONO.git .test-deps/lab
 git -C .test-deps/lab checkout 81b1150d633d5c6aaedc893c951c8f584ba877e3
 uv sync --locked
 PYTHONPATH="$PWD/.test-deps/aoi/queryu:$PWD/.test-deps/lab/src" \

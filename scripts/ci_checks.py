@@ -200,38 +200,27 @@ def cmd_check_graph_chrome(*, btk_dir: Path) -> int:
     runner_temp = Path(os.environ.get("RUNNER_TEMP", str(ROOT / "tmp")))
     evidence_dir = runner_temp / "graph-evidence"
     evidence_dir.mkdir(parents=True, exist_ok=True)
-    fixture_html = evidence_dir / "fixture.html"
+    btk_dir = btk_dir.resolve()
+    # Use BTK's already locked test-only browser group, not a second dependency declaration.
     cli_args.run_command(
-        cli_args.Command([sys.executable, "-S", "tests/graph_browser_fixture.py", str(fixture_html)]), check=True, capture=False,
-        cwd=ROOT,
-        env=cli_args.build_env({"PYTHONPATH": str(ROOT)}),
+        cli_args.Command(["uv", "run", "--project", str(btk_dir), "--locked", "--only-group", "browser",
+                          "--no-install-project", "--python", "3.15", "python",
+                          str(ROOT / "tests/graph_browser_fixture.py"), str(evidence_dir.resolve())]),
+        check=True, capture=False, cwd=ROOT,
+        env=cli_args.build_env({"PYTHONPATH": os.pathsep.join((str(btk_dir), str(ROOT)))}),
     )
-    fixture_url = f"file://{fixture_html.resolve()}"
-    for profile, size in (("desktop", "1280,720"), ("mobile", "320,844")):
-        dom = cli_args.run_command(
-            cli_args.Command(["google-chrome", "--headless", "--no-sandbox", "--disable-gpu",
-             f"--window-size={size}", "--virtual-time-budget=3000", "--dump-dom", fixture_url]), check=True,
-            capture=True,
-        ).stdout
-        (evidence_dir / f"{profile}.html").write_text(dom, encoding="utf-8")
-        if 'data-graph-result="pass"' not in dom:
-            raise SystemExit(f'missing data-graph-result="pass" in {profile} DOM')
-        cli_args.run_command(
-            cli_args.Command(["google-chrome", "--headless", "--no-sandbox", "--disable-gpu",
-             f"--window-size={size}", "--virtual-time-budget=3000",
-             f"--screenshot={evidence_dir / f'graph-{profile}.png'}", fixture_url]), check=True, capture=False,
-        )
     btk = str(btk_dir / "btk.py")
+    captures = ["graph-desktop.png", "graph-mobile.png", "graph-desktop-dark.png", "graph-mobile-dark.png"]
     cli_args.run_command(cli_args.Command([sys.executable, "-S", btk, "check-png",
-          str(evidence_dir / "graph-desktop.png"), str(evidence_dir / "graph-mobile.png")]), check=True, capture=False)
+          *[str(evidence_dir / name) for name in captures]]), check=True, capture=False)
     sha = os.environ.get("GITHUB_SHA", "")
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     run_attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "")
     cli_args.run_command(cli_args.Command([sys.executable, "-S", btk, "write-capture-evidence", str(evidence_dir),
-          "--project", "graph", "--captures", "graph-desktop.png,graph-mobile.png",
+          "--project", "graph", "--captures", ",".join(captures),
           "--sha", sha, "--run-id", run_id, "--run-attempt", run_attempt, "--stage", "complete"]), check=True, capture=False)
     cli_args.run_command(cli_args.Command([sys.executable, "-S", btk, "check-capture-evidence", str(evidence_dir),
-          "--expect", "graph", "--captures", "graph-desktop.png,graph-mobile.png",
+          "--expect", "graph", "--captures", ",".join(captures),
           "--sha", sha, "--run-id", run_id, "--run-attempt", run_attempt]), check=True, capture=False)
     return 0
 

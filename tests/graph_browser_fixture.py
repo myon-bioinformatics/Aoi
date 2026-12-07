@@ -24,8 +24,11 @@ PAPER = ":scope > rect:first-of-type"
 PLOT = ":scope > rect:nth-of-type(2)"
 
 
-def fixture(dark):
+def fixture(dark, render_width):
     spec = graph_figure(**args)
+    # Use the canonical renderer's layout width, rather than shrinking a desktop
+    # image to fit a narrow panel. Text retains its native CSS pixel size.
+    spec["layout"]["width"] = render_width
     if dark:
         spec["layout"].update(paper_bgcolor="#101820", plot_bgcolor="#182530")
         spec["layout"]["font"]["color"] = "#f6f8fa"
@@ -66,11 +69,10 @@ def observe(page, report):
     report["labels"] = paint(labels, PLOT)
     item = report["title"]["items"][0]
     assert item["label"] == TITLE
-    # Existing responsive scaling genuinely shrinks the nominal 17px title.
-    # Record the mobile shortfall, never report it as a readability success.
-    assert report["title"]["status"] == ("fail" if report["width"] == 320 else "pass"), report
-    if report["width"] == 320:
-        assert "font_css_px" in item["failed"], item
+    # Native viewport-sized rendering must preserve the title threshold.
+    # Clipped graph labels remain separately unqualified below.
+    assert report["title"]["status"] == "pass", report
+    assert item["font_css_px"] >= 12, item
     assert report["labels"]["count"] == len(LABELS)
     assert all("complex_compositing" in row["unsupported"] and row["status"] != "pass"
                for row in report["labels"]["items"]), report
@@ -87,6 +89,19 @@ def observe(page, report):
     # This is geometry evidence, not arbitrary SVG clip-path or glyph occlusion certification.
 
     report["faults"] = {}
+    # Reproduce the original whole-image scaling failure without editing text,
+    # coordinates or the canonical rendering. Restore the exact DOM afterward.
+    previous_style = svg.get_attribute("style")
+    svg.evaluate("e => e.style.width = '50%'")
+    try:
+        scaled = paint(title, PAPER)
+        report["faults"]["whole_svg_shrink"] = scaled
+        assert scaled["status"] == "fail" and "font_css_px" in scaled["items"][0]["failed"], scaled
+        assert scaled["items"][0]["label"] == item["label"]
+    finally:
+        svg.evaluate("(e, s) => s === null ? e.removeAttribute('style') : e.setAttribute('style', s)",
+                     previous_style)
+    assert svg.evaluate("e => e.outerHTML") == original
     for attr, value, reason in (("font-size", "1", "font_css_px"),
                                 ("fill", item["background"], "contrast_ratio")):
         previous = title.get_attribute(attr)
@@ -141,14 +156,19 @@ def capture(directory):
         try:
             for dark in (False, True):
                 suffix = "-dark" if dark else ""
-                html = directory / f"fixture{suffix}.html"
-                html.write_text(fixture(dark), encoding="utf-8")
                 for profile, width, height in (("desktop", 1280, 720), ("mobile", 320, 844)):
                     name = profile + suffix
+                    # Existing grid has an 8px body margin and 8px column gap.
+                    # At 320px there is one 304px panel; at 1280px two 628px panels.
+                    render_width = width - 16 if profile == "mobile" else (width - 16 - 8) // 2
+                    html = directory / (f"fixture{suffix}.html" if profile == "desktop"
+                                        else f"fixture-mobile{suffix}.html")
+                    html.write_text(fixture(dark, render_width), encoding="utf-8")
                     page = browser.new_page(viewport={"width": width, "height": height},
                                             color_scheme="dark" if dark else "light")
                     page.set_default_timeout(10000)
-                    report = {"width": width, "height": height, "dark": dark, "browser": browser.version,
+                    report = {"width": width, "height": height, "render_width": render_width,
+                              "dark": dark, "browser": browser.version,
                               "browser_source": found["source"]}
                     try:
                         page.goto(html.resolve().as_uri(), wait_until="load")

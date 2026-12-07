@@ -158,3 +158,25 @@ def test_release_comparison_and_fail_closed_complex_versions(monkeypatch):
     _serve(monkeypatch, _wheel(), requires=['foo>=1; python_version >= "3.11a1"'])
     with pytest.raises(SystemExit, match="依存"):
         fm.resolve("cdnfake")
+
+
+@pytest.mark.parametrize("marker,expected", [
+    ('python_version >= "3.11a1" and extra == "dev"', False),
+    ('extra == "dev" and python_version >= "3.11a1"', False),
+    ('python_version >= "3.11a1" or extra == ""', True),
+    ('extra == "" or python_version >= "3.11a1"', True),
+])
+def test_canonical_marker_decisive_branch_is_order_independent(marker, expected):
+    assert fm.marker_applies(marker, fm.marker_environment({"extra": ""})) is expected
+
+
+@pytest.mark.parametrize("marker", [
+    'python_version >= "3.11a1" and extra == ""',
+    'extra == "" and python_version >= "3.11a1"',
+    'python_version >= "3.11a1" or extra == "dev"',
+    'extra == "dev" or python_version >= "3.11a1"',
+])
+def test_canonical_undecidable_marker_keeps_dependency_rejection(monkeypatch, marker):
+    _serve(monkeypatch, _wheel(), requires=["foo>=1; " + marker])
+    with pytest.raises(SystemExit, match="foo>=1"):
+        fm.resolve("cdnfake")

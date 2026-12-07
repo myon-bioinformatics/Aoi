@@ -43,6 +43,8 @@ Aoi 固有の変更は上書きしない。過去の byte-identical snapshot に
 
 2026-12-03: SakAnalytics main `a4f9d17ae5cce38e297abd54b29b47d7769b8c64` の全 58 ファイルを取り込み、`sakanalytics/` の Git tree を `bc7868a9869e6cba011321cc103b9db34101d87d` と完全一致させた。Git 接続の DNS 制約により GitHub API で blob と tree を同一 SHA で再構築したスナップショット上書きであり、子コミットを第2親にする非 squash merge は API が拒否したため実施していない。正規の `check_child_heads.py` は tree の一致から同期済み SHA を導く。分析の移動・import 変更を記録する来歴 sidecar を追加し、凍結結果・入力・generator bytes は変更しない。
 
+2026-12-07: BlueProbe の main `220fe59a88c539653c9ba43038fdad2080d9a08a`（#124: mcp-toolcall-lab の MAKIMONO への改名への追従）を、履歴を保持した非 squash の subtree merge で取り込みました（第2親はこの SHA、`blueprobe/` の tree はその SHA の tree と同一）。BlueProbe の任意のデフォルト抽出器は `makimono` を import するようになり、固定スナップショット（LAB_SHA）を読むテストだけが `blueprobe/conftest.py` で `makimono.*` の別名を付けます。
+
 ### 子の共通検査の正規提供元
 
 2026-12-04: 配布先がない旧 child_checks.py と採用前の比較テストを撤去した。共通の親ワークフロー参照・Node 実行・Python との一致は親リポジトリの fleet_check.py、Aoi の環境・経路解決は aoi.py、子固有の兄弟 import 制約は各子の現行回帰テストが担う。既存の子 subtree・共有ツールの採用済みロック・研究来歴は変更しない。

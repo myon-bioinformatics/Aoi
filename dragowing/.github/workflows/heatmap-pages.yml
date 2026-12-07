@@ -5,10 +5,10 @@ name: Pages
 # docs/guide.page.json (🎞 GIF demo / 🧩 features) with the parent's reusable workflow.
 on:
   pull_request:
-    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'vendor/tools/stdlib_min/plotly_min.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', '.github/workflows/heatmap-pages.yml']
+    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'scripts/ci_checks.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'vendor/tools/stdlib_min/plotly_min.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', '.github/workflows/heatmap-pages.yml']
   push:
     branches: [main]
-    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'vendor/tools/stdlib_min/plotly_min.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', '.github/workflows/heatmap-pages.yml']
+    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'scripts/ci_checks.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'vendor/tools/stdlib_min/plotly_min.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', '.github/workflows/heatmap-pages.yml']
 
 permissions:
   contents: read
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/BrowserTestKit
-          ref: main
+          ref: a221b57391b55e463ee801522dc3db663b5a6277 # BrowserTestKit #273, verified main CI
           path: .test-deps/browser-test-kit
           sparse-checkout: /btk.py
           sparse-checkout-cone-mode: false

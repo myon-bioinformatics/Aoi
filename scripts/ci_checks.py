@@ -51,7 +51,7 @@ def cmd_resolve_aoi(gh_identity_path: Path) -> int:
 
 
 def cmd_verify_checkouts(root: Path, *, aoi_sha: str, lab_sha: str) -> int:
-    """Confirm exact HEAD SHAs of Aoi and mcp-toolcall-lab, and a clean QueRyu (main) source."""
+    """Confirm exact HEAD SHAs of Aoi and MAKIMONO, and a clean QueRyu (main) source."""
     deps = root / ".test-deps"
     cli = load_cli_args()
     got_aoi = cli.run_command(cli.Command(["git", "-C", str(deps / "aoi"), "rev-parse", "HEAD"]), check=True).stdout.strip()
@@ -76,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
     resolve.add_argument("--gh-identity", type=Path, required=True, help="Path to reviewed gh_identity.py.")
     verify = sub.add_parser("verify-checkouts", help="Verify exact Aoi, lab, and QueRyu checkouts.")
     verify.add_argument("--aoi-sha", required=True, help="Expected Aoi commit SHA.")
-    verify.add_argument("--lab-sha", default=LAB_EXPECTED_SHA, help="Expected mcp-toolcall-lab commit SHA.")
+    verify.add_argument("--lab-sha", default=LAB_EXPECTED_SHA, help="Expected MAKIMONO commit SHA.")
     args = parser.parse_args(argv)
     if args.command == "resolve-aoi":
         return cmd_resolve_aoi(args.gh_identity)

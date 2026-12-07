@@ -56,7 +56,7 @@ No declared dependency is completely unimported. Nine `import_module` / `__impor
 AST names, heaviest first:
 
 - **polars** (937): `col` 419, `DataFrame` 228, `Float64` 69, `Int64` 38, `Int32` 30, `lit` 27, `Utf8` 22, `read_ndjson` 18, `when` 14, `Series` 15, `concat` 11, `len` 10, `Expr` 11, `Boolean` 8, plus `first`, `sum`, `concat_str`, `__version__`, `any_horizontal`, `max_horizontal`, `read_csv`, `concat_list`, `int_range`, `exceptions.PolarsError`, `Config.set_tbl_rows`.
-- **numpy** (241, 65 names): the `load_overlap` set is `asarray`, `ones`, `flatnonzero`, `frombuffer`, `uint8`, `unpackbits`, `zeros`. The heavy set is `linalg.svd` (2), `linalg.lstsq` (2), `linalg.norm` (6), `linalg.pinv` (1), plus `ndarray` 22, `float64` 24, `where` 9, `maximum` 7, `abs` 7, `sign` 6, and the rest of the table in the JSON.
+- **numpy** (241, 65 names): the `load_overlap` set is `frombuffer`, `uint8`, `unpackbits` (the bit matrix only; DRAgoWing counts the regions in the standard library). The heavy set is `linalg.svd` (2), `linalg.lstsq` (2), `linalg.norm` (6), `linalg.pinv` (1), plus `ndarray` 22, `float64` 24, `where` 9, `maximum` 7, `abs` 7, `sign` 6, and the rest of the table in the JSON.
 - By tree, polars attribute uses are SakAnalytics 677 (4 files), PythDRagoras 223 (17), cycles 22, DRAgoWing 3, NagoyAction 7 (6 files, including the vendored shrink harness), research_loop 2, research 2, root tests 1. Numpy attribute uses are PythDRagoras 192 (9 files), QueRyu 35 (2), research 7, DRAgoWing 5.
 
 ## markdown — (a)
@@ -99,15 +99,15 @@ The separate linalg comparison explicitly binds real NumPy versus the shipped
 mini and checks each consumer’s implementation identity and executed calls; an
 empty production NumPy trace is not evidence of numerical equivalence.
 
-No pure-Python wheel (numpy 2.5.4). #89 already generates `shrink/numpy_min.py` for `dragowing/overlap.py:load_overlap` and checks it byte-for-byte with numpy uninstalled.
+No pure-Python wheel (numpy 2.5.4). #89 already generates `shrink/numpy_min.py` for `dragowing/dragowing.py:load_overlap` and checks it byte-for-byte with numpy uninstalled.
 
 The new trace is a check on that boundary, not a new shrink. Wrap of the same c001 `load_overlap` saw:
 
-`asarray`, `ones`, `flatnonzero`, `frombuffer`, `uint8`, `unpackbits`, `reshape`, `astype`, `sum`, `shape`, `__getitem__`, `__and__`, `__invert__`, `__iter__`
+`frombuffer`, `uint8`, `unpackbits`, `reshape`, `astype`, `shape`, `__getitem__`
 
-AST on that path had counted `asarray`, `ones`, `flatnonzero`, `frombuffer`, `uint8`, `unpackbits` (and `zeros`, which this non-empty file does not call). The live run's extra names are exactly the ndarray methods the generator always emits: reshape, astype, sum, indexing, `&`, `~`, iteration. `shape` is a spelling the repo also uses as `np.shape` elsewhere, so the "missed" set hides it; the event log still has it. No name outside `numpy_min` appeared on this path.
+AST on that path counts `frombuffer`, `uint8`, `unpackbits`. The live run's extra names are exactly the ndarray methods the generator always emits: reshape, astype, indexing. `shape` is a spelling the repo also uses as `np.shape` elsewhere, so the "missed" set hides it; the event log still has it. No name outside `numpy_min` appeared on this path.
 
-**QueRyu `ask/suggest.py:Index` is the other side of the line.** AST: `linalg.svd` once, `linalg.norm` four times, plus `float32`, `log`, `divide`, `packbits`, `sign`, `argsort`, `nan_to_num`, `zeros`. Wrap of `Index` on three short documents also ran `svd` and `norm`, and the methods the AST does not tie to that call: `.T`, `.mean`, `.astype`, `__matmul__`, `__getitem__`, `__setitem__`, in-place arithmetic. The projection is a real SVD. A stdlib rewrite is not going to match OpenBLAS, and the ndarray operations around it are most of a numeric array library. Class **(c)** for this path.
+**QueRyu `queryulib/suggest.py:Index` is the other side of the line.** AST: `linalg.svd` once, `linalg.norm` four times, plus `float32`, `log`, `divide`, `packbits`, `sign`, `argsort`, `nan_to_num`, `zeros`. Wrap of `Index` on three short documents also ran `svd` and `norm`, and the methods the AST does not tie to that call: `.T`, `.mean`, `.astype`, `__matmul__`, `__getitem__`, `__setitem__`, in-place arithmetic. The projection is a real SVD. A stdlib rewrite is not going to match OpenBLAS, and the ndarray operations around it are most of a numeric array library. Class **(c)** for this path.
 
 **PythDRagoras `littlebit_prune.littlebit` is the same class.** One wrap (8×5 matrix, rank 2, one stage) called `linalg.svd` and `linalg.lstsq`, plus `einsum`, `sign`, `abs`, `maximum`, `sum`, `.T`, and `__matmul__`. `linalg.norm` and `linalg.pinv` are in the AST (norm in `littlebit_prune.overlap_bounds` and in suggest; pinv in `littlebit_holdout.fit`) and were not on this particular call. Together that is LAPACK (SVD, least squares, pseudoinverse) plus broadcasting and reductions. 192 of the 241 numpy attribute uses sit in PythDRagoras. Class **(c)**. `queryu/tests/test_id_suggest.py` adds `full_like`, `ones_like`, `sqrt` on top of the same Index.
 

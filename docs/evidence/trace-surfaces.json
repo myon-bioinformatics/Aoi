@@ -106,35 +106,35 @@
           "qual": "polars",
           "name": "read_ndjson",
           "file": "dragowing/draglib/overlap.py",
-          "line": 59
+          "line": 38
         },
         {
           "op": "call",
           "qual": "polars.read_ndjson",
           "name": "",
           "file": "dragowing/draglib/overlap.py",
-          "line": 59
+          "line": 38
         },
         {
           "op": "getattr",
           "qual": "polars.read_ndjson()",
           "name": "height",
           "file": "dragowing/draglib/overlap.py",
-          "line": 60
+          "line": 39
         },
         {
           "op": "dunder",
           "qual": "polars.read_ndjson().height",
           "name": "__ne__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 60
+          "line": 39
         },
         {
           "op": "dunder",
           "qual": "polars.read_ndjson().height.__ne__",
           "name": "__bool__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 60
+          "line": 39
         }
       ]
     },
@@ -209,42 +209,42 @@
           "qual": "polars",
           "name": "read_ndjson",
           "file": "dragowing/draglib/overlap.py",
-          "line": 59
+          "line": 38
         },
         {
           "op": "call",
           "qual": "polars.read_ndjson",
           "name": "",
           "file": "dragowing/draglib/overlap.py",
-          "line": 59
+          "line": 38
         },
         {
           "op": "getattr",
           "qual": "polars.read_ndjson()",
           "name": "height",
           "file": "dragowing/draglib/overlap.py",
-          "line": 60
+          "line": 39
         },
         {
           "op": "dunder",
           "qual": "polars.read_ndjson()",
           "name": "__getitem__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 62
+          "line": 41
         },
         {
           "op": "getattr",
           "qual": "polars.read_ndjson().__getitem__",
           "name": "to_list",
           "file": "dragowing/draglib/overlap.py",
-          "line": 62
+          "line": 41
         },
         {
           "op": "call",
           "qual": "polars.read_ndjson().__getitem__.to_list",
           "name": "",
           "file": "dragowing/draglib/overlap.py",
-          "line": 62
+          "line": 41
         },
         {
           "op": "getattr",
@@ -265,35 +265,35 @@
           "qual": "polars",
           "name": "col",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 284
+          "line": 289
         },
         {
           "op": "call",
           "qual": "polars.col",
           "name": "",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 284
+          "line": 289
         },
         {
           "op": "getattr",
           "qual": "polars",
           "name": "lit",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 284
+          "line": 289
         },
         {
           "op": "call",
           "qual": "polars.lit",
           "name": "",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 284
+          "line": 289
         },
         {
           "op": "dunder",
           "qual": "polars.col()",
           "name": "__gt__",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 284
+          "line": 289
         },
         {
           "op": "call",
@@ -328,14 +328,14 @@
           "qual": "polars.col()",
           "name": "__le__",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 284
+          "line": 289
         },
         {
           "op": "dunder",
           "qual": "polars.col()",
           "name": "__eq__",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 284
+          "line": 289
         }
       ]
     },
@@ -352,15 +352,9 @@
       "status": 0,
       "exception": null,
       "dynamic_attributes": [
-        "__and__",
         "__getitem__",
-        "__invert__",
-        "__iter__",
-        "asarray",
         "astype",
-        "flatnonzero",
         "frombuffer",
-        "ones",
         "reshape",
         "shape",
         "uint8",
@@ -438,10 +432,7 @@
         "zeros"
       ],
       "missed_by_ast": [
-        "__and__",
         "__getitem__",
-        "__invert__",
-        "__iter__",
         "astype",
         "reshape"
       ],
@@ -521,98 +512,14 @@
           "qual": "numpy.unpackbits().__getitem__.astype()",
           "name": "shape",
           "file": "dragowing/draglib/overlap.py",
-          "line": 68
+          "line": 47
         },
         {
           "op": "dunder",
           "qual": "numpy.unpackbits().__getitem__.astype()",
           "name": "__getitem__",
           "file": "dragowing/draglib/overlap.py",
-          "line": 70
-        },
-        {
-          "op": "getattr",
-          "qual": "numpy",
-          "name": "asarray",
-          "file": "dragowing/draglib/overlap.py",
-          "line": 71
-        },
-        {
-          "op": "call",
-          "qual": "numpy.asarray",
-          "name": "",
-          "file": "dragowing/draglib/overlap.py",
-          "line": 71
-        },
-        {
-          "op": "getattr",
-          "qual": "numpy",
-          "name": "ones",
-          "file": "dragowing/draglib/overlap.py",
-          "line": 74
-        },
-        {
-          "op": "call",
-          "qual": "numpy.ones",
-          "name": "",
-          "file": "dragowing/draglib/overlap.py",
-          "line": 74
-        },
-        {
-          "op": "dunder",
-          "qual": "numpy.asarray()",
-          "name": "__getitem__",
-          "file": "dragowing/draglib/overlap.py",
-          "line": 76
-        },
-        {
-          "op": "dunder",
-          "qual": "numpy.asarray().__getitem__",
-          "name": "__invert__",
-          "file": "dragowing/draglib/overlap.py",
-          "line": 76
-        },
-        {
-          "op": "dunder",
-          "qual": "numpy.ones()",
-          "name": "__and__",
-          "file": "dragowing/draglib/overlap.py",
-          "line": 76
-        },
-        {
-          "op": "dunder",
-          "qual": "numpy.ones().__and__",
-          "name": "__and__",
-          "file": "dragowing/draglib/overlap.py",
-          "line": 76
-        },
-        {
-          "op": "dunder",
-          "qual": "numpy.ones().__and__.__and__",
-          "name": "__and__",
-          "file": "dragowing/draglib/overlap.py",
-          "line": 76
-        },
-        {
-          "op": "getattr",
-          "qual": "numpy",
-          "name": "flatnonzero",
-          "file": "dragowing/draglib/overlap.py",
-          "line": 77
-        },
-        {
-          "op": "call",
-          "qual": "numpy.flatnonzero",
-          "name": "",
-          "file": "dragowing/draglib/overlap.py",
-          "line": 77
-        },
-        {
-          "op": "dunder",
-          "qual": "numpy.flatnonzero()",
-          "name": "__iter__",
-          "file": "dragowing/draglib/overlap.py",
-          "line": 77
+          "line": 49
         }
       ]
     },
@@ -826,14 +733,14 @@
           "qual": "numpy",
           "name": "array",
           "file": "scripts/stdlib_min.py",
-          "line": 1367
+          "line": 1139
         },
         {
           "op": "call",
           "qual": "numpy.array",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1367
+          "line": 1139
         },
         {
           "op": "getattr",
@@ -1243,35 +1150,35 @@
           "qual": "selectolax.lexbor",
           "name": "LexborHTMLParser",
           "file": "scripts/stdlib_min.py",
-          "line": 1376
+          "line": 1148
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1379
+          "line": 1151
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser()",
           "name": "css",
           "file": "scripts/stdlib_min.py",
-          "line": 1380
+          "line": 1152
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser().css",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1380
+          "line": 1152
         },
         {
           "op": "dunder",
           "qual": "selectolax.lexbor.LexborHTMLParser().css()",
           "name": "__iter__",
           "file": "scripts/stdlib_min.py",
-          "line": 1380
+          "line": 1152
         }
       ]
     },
@@ -1309,56 +1216,56 @@
           "qual": "selectolax.lexbor",
           "name": "LexborHTMLParser",
           "file": "scripts/stdlib_min.py",
-          "line": 1376
+          "line": 1148
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1379
+          "line": 1151
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser()",
           "name": "css",
           "file": "scripts/stdlib_min.py",
-          "line": 1380
+          "line": 1152
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser().css",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1380
+          "line": 1152
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser().css()",
           "name": "attributes",
           "file": "scripts/stdlib_min.py",
-          "line": 1384
+          "line": 1156
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser().css()",
           "name": "text",
           "file": "scripts/stdlib_min.py",
-          "line": 1385
+          "line": 1157
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser().css().text",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1385
+          "line": 1157
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser().css()",
           "name": "tag",
           "file": "scripts/stdlib_min.py",
-          "line": 1386
+          "line": 1158
         }
       ]
     },
@@ -1419,63 +1326,63 @@
           "qual": "httpx",
           "name": "Client",
           "file": "scripts/stdlib_min.py",
-          "line": 1422
+          "line": 1194
         },
         {
           "op": "call",
           "qual": "httpx.Client",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1422
+          "line": 1194
         },
         {
           "op": "dunder",
           "qual": "httpx.Client()",
           "name": "__enter__",
           "file": "scripts/stdlib_min.py",
-          "line": 1422
+          "line": 1194
         },
         {
           "op": "getattr",
           "qual": "httpx.Client()",
           "name": "get",
           "file": "queryu/queryu.py",
-          "line": 231
+          "line": 394
         },
         {
           "op": "call",
           "qual": "httpx.Client().get",
           "name": "",
           "file": "queryu/queryu.py",
-          "line": 231
+          "line": 394
         },
         {
           "op": "getattr",
           "qual": "httpx.Client().get()",
           "name": "status_code",
           "file": "queryu/queryu.py",
-          "line": 232
+          "line": 395
         },
         {
           "op": "dunder",
           "qual": "httpx.Client().get().status_code",
           "name": "__eq__",
           "file": "queryu/queryu.py",
-          "line": 232
+          "line": 395
         },
         {
           "op": "dunder",
           "qual": "httpx.Client().get().status_code.__eq__",
           "name": "__bool__",
           "file": "queryu/queryu.py",
-          "line": 232
+          "line": 395
         },
         {
           "op": "dunder",
           "qual": "httpx.Client()",
           "name": "__exit__",
           "file": "scripts/stdlib_min.py",
-          "line": 1422
+          "line": 1194
         }
       ]
     },
@@ -1517,77 +1424,77 @@
           "qual": "httpx",
           "name": "Client",
           "file": "scripts/stdlib_min.py",
-          "line": 1422
+          "line": 1194
         },
         {
           "op": "call",
           "qual": "httpx.Client",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1422
+          "line": 1194
         },
         {
           "op": "dunder",
           "qual": "httpx.Client()",
           "name": "__enter__",
           "file": "scripts/stdlib_min.py",
-          "line": 1422
+          "line": 1194
         },
         {
           "op": "getattr",
           "qual": "httpx.Client()",
           "name": "get",
           "file": "queryu/queryu.py",
-          "line": 231
+          "line": 394
         },
         {
           "op": "call",
           "qual": "httpx.Client().get",
           "name": "",
           "file": "queryu/queryu.py",
-          "line": 231
+          "line": 394
         },
         {
           "op": "getattr",
           "qual": "httpx.Client().get()",
           "name": "status_code",
           "file": "queryu/queryu.py",
-          "line": 232
+          "line": 395
         },
         {
           "op": "getattr",
           "qual": "httpx.Client().get()",
           "name": "content",
           "file": "queryu/queryu.py",
-          "line": 247
+          "line": 410
         },
         {
           "op": "getattr",
           "qual": "httpx.Client().get()",
           "name": "headers",
           "file": "queryu/queryu.py",
-          "line": 258
+          "line": 421
         },
         {
           "op": "getattr",
           "qual": "httpx.Client().get().headers",
           "name": "get",
-          "file": "queryu/queryulib/cache_core.py",
-          "line": 144
+          "file": "queryu/queryu.py",
+          "line": 190
         },
         {
           "op": "call",
           "qual": "httpx.Client().get().headers.get",
           "name": "",
-          "file": "queryu/queryulib/cache_core.py",
-          "line": 144
+          "file": "queryu/queryu.py",
+          "line": 190
         },
         {
           "op": "dunder",
           "qual": "httpx.Client()",
           "name": "__exit__",
           "file": "scripts/stdlib_min.py",
-          "line": 1422
+          "line": 1194
         }
       ]
     },
@@ -1640,21 +1547,21 @@
           "qual": "ortools.sat.python",
           "name": "cp_model",
           "file": "scripts/stdlib_min.py",
-          "line": 1435
+          "line": 1207
         },
         {
           "op": "getattr",
           "qual": "ortools.sat.python.cp_model",
           "name": "CpModel",
           "file": "scripts/stdlib_min.py",
-          "line": 1437
+          "line": 1209
         },
         {
           "op": "getattr",
           "qual": "ortools",
           "name": "__version__",
           "file": "scripts/stdlib_min.py",
-          "line": 1439
+          "line": 1211
         }
       ]
     },
@@ -1726,147 +1633,147 @@
           "qual": "pandas",
           "name": "DataFrame",
           "file": "scripts/stdlib_min.py",
-          "line": 1450
+          "line": 1222
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1450
+          "line": 1222
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()",
           "name": "season",
           "file": "scripts/stdlib_min.py",
-          "line": 1459
+          "line": 1231
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame().season",
           "name": "__ge__",
           "file": "scripts/stdlib_min.py",
-          "line": 1459
+          "line": 1231
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()",
           "name": "__getitem__",
           "file": "scripts/stdlib_min.py",
-          "line": 1459
+          "line": 1231
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[]",
           "name": "copy",
           "file": "scripts/stdlib_min.py",
-          "line": 1459
+          "line": 1231
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame()[].copy",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1459
+          "line": 1231
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy()",
           "name": "groupby",
           "file": "scripts/stdlib_min.py",
-          "line": 1460
+          "line": 1232
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame()[].copy().groupby",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1460
+          "line": 1232
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy().groupby()",
           "name": "team",
           "file": "scripts/stdlib_min.py",
-          "line": 1461
+          "line": 1233
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy().groupby().team",
           "name": "transform",
           "file": "scripts/stdlib_min.py",
-          "line": 1461
+          "line": 1233
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame()[].copy().groupby().team.transform",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1461
+          "line": 1233
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy()",
           "name": "bat_iso",
           "file": "scripts/stdlib_min.py",
-          "line": 1462
+          "line": 1234
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy().groupby()",
           "name": "bat_iso",
           "file": "scripts/stdlib_min.py",
-          "line": 1462
+          "line": 1234
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy().groupby().bat_iso",
           "name": "transform",
           "file": "scripts/stdlib_min.py",
-          "line": 1462
+          "line": 1234
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame()[].copy().groupby().bat_iso.transform",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1462
+          "line": 1234
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy().groupby().bat_iso.transform()",
           "name": "__sub__",
           "file": "scripts/stdlib_min.py",
-          "line": 1462
+          "line": 1234
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy().groupby().team.transform()",
           "name": "__sub__",
           "file": "scripts/stdlib_min.py",
-          "line": 1462
+          "line": 1234
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy().groupby().bat_iso.transform().__sub__",
           "name": "__truediv__",
           "file": "scripts/stdlib_min.py",
-          "line": 1462
+          "line": 1234
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy().bat_iso",
           "name": "__sub__",
           "file": "scripts/stdlib_min.py",
-          "line": 1462
+          "line": 1234
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy()",
           "name": "__setitem__",
           "file": "scripts/stdlib_min.py",
-          "line": 1462
+          "line": 1234
         }
       ]
     }

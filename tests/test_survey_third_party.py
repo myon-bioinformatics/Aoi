@@ -558,7 +558,7 @@ def test_committed_traces_keep_the_names_the_report_cites():
     assert polars["status"] == 0
 
     numpy_overlap = runs[("wrap", "numpy", "load_overlap")]
-    assert {"reshape", "astype", "__and__", "__invert__"} <= set(numpy_overlap["missed_by_ast"])
+    assert {"reshape", "astype", "__getitem__"} <= set(numpy_overlap["missed_by_ast"])
     suggest = runs[("wrap", "numpy", "suggest_index")]
     assert suggest["status"] == 0 and suggest["exception"] is None
     assert suggest["dynamic_attributes"] == [] and suggest["first_events"] == []

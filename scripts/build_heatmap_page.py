@@ -427,7 +427,7 @@ SCRIPT = r"""(() => {
     const svgNS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(svgNS, "svg");
     const rows = data.z.length, cols = data.xlabels.length;
-    const cellH = 40, valueSize = 14, axisSize = 13, axisLine = 18, legendLine = 17;
+    const cellH = 40, valueSize = 14, axisSize = 13;
     const font = ui.textFont({ font: "sans" });
 
     function append(tag, attrs, parent = svg) {
@@ -442,7 +442,8 @@ SCRIPT = r"""(() => {
     svg.setAttribute("xmlns", svgNS);
     el("view").append(svg);
     // Keep whitespace identical in SVG measurement, preview, and standalone XML export.
-    const probe = append("text", { "font-family": font, style: "white-space:pre", visibility: "hidden", "aria-hidden": "true" });
+    const probe = append("text", { "font-family": font, "dominant-baseline": "central", x: 0, y: 0,
+      style: "white-space:pre", visibility: "hidden", "aria-hidden": "true" });
     const measure = text => { probe.textContent = text; return probe.getComputedTextLength(); };
     probe.setAttribute("font-size", String(valueSize));
     // Preserve the complete numeric representation on one line, even for exponents.
@@ -454,11 +455,19 @@ SCRIPT = r"""(() => {
     function wrap(label, width, fontSize) {
       probe.setAttribute("font-size", String(fontSize));
       const lines = ui.textLayout({ text: String(label), wrap: true, w: width, fontSize, font: "sans" }, measure).flat();
-      return { label: String(label), lines, width: Math.max(0, ...lines.map(measure)) };
+      let measuredWidth = 0, halfHeight = 0;
+      for (const line of lines) {
+        measuredWidth = Math.max(measuredWidth, measure(line));
+        const box = probe.getBBox();
+        halfHeight = Math.max(halfHeight, -box.y, box.y + box.height);
+      }
+      return { label: String(label), lines, width: measuredWidth, lineHeight: Math.ceil(2 * halfHeight) + 2 };
     }
     const yLabels = includeAxes ? data.ylabels.map(label => wrap(label, 160, axisSize)) : [];
     const xLabels = includeAxes ? data.xlabels.map(label => wrap(label, cellW - 12, axisSize)) : [];
     const legend = includeAxes ? wrap(`${fmtNum(data.low)} → ${fmtNum(data.high)} ・ ${data.levels ? data.levels + "段階" : "連続色"} ・ 欠測は透明`, 200, 12) : null;
+    const axisLine = Math.max(18, ...yLabels.map(label => label.lineHeight), ...xLabels.map(label => label.lineHeight));
+    const legendLine = includeAxes ? Math.max(17, legend.lineHeight) : 17;
     probe.remove();
 
     const left = includeAxes ? Math.max(56, Math.ceil(Math.max(...yLabels.map(label => label.width))) + 20) : 0;

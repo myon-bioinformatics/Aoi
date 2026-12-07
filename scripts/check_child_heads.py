@@ -153,11 +153,11 @@ def check(root: Path, heads: dict, *, network: bool, url_template: str = URL_TEM
         prefix = optional["subtree_prefix"]
         row = {"repository": name, "prefix": prefix}
         parent_tree = {p[len(prefix) + 1:]: b for p, b in whole.items() if p.startswith(prefix + "/")}
-        tree_id = _git("rev-parse", f"HEAD:{prefix}", cwd=root).strip() if parent_tree else None
         row["mirrors"] = _mirrors(whole, prefix, optional.get("mirrored_from_parent", {}))
         if not parent_tree:
             row["error"] = "prefix_not_found"
         if network:
+            tree_id = _git("rev-parse", f"HEAD:{prefix}", cwd=root).strip() if parent_tree else None
             try:
                 _child(name, parent_tree, tree_id, ref=heads["ref"], url_template=url_template, row=row)
             except (RuntimeError, subprocess.SubprocessError, OSError) as error:

@@ -79,17 +79,17 @@
       "import_sites": 1
     },
     "btklib": {
-      "attribute_uses": 6,
+      "attribute_uses": 7,
       "attributes": {
-        "platform_adapter.layout_checkpoint": 4,
+        "platform_adapter.layout_checkpoint": 5,
         "svg_text.evaluate_svg_text": 1,
         "svg_text.observe_svg_text": 1
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 6,
+          "attribute_uses": 7,
           "attributes": {
-            "platform_adapter.layout_checkpoint": 4,
+            "platform_adapter.layout_checkpoint": 5,
             "svg_text.evaluate_svg_text": 1,
             "svg_text.observe_svg_text": 1
           },
@@ -1581,7 +1581,7 @@
     },
     {
       "attributes": {
-        "platform_adapter.layout_checkpoint": 4,
+        "platform_adapter.layout_checkpoint": 5,
         "svg_text.evaluate_svg_text": 1,
         "svg_text.observe_svg_text": 1
       },

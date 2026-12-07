@@ -42,32 +42,6 @@ def _provenance_fail(msg: str, *, strict: bool) -> None:
     _append_summary(f"WARNING: {msg}\n")
 
 
-def cmd_resolve_deps(*, event_name: str, ref: str, aoi_ref: str, blueprobe_ref: str) -> int:
-    """Resolve exact refs from the canonical verified public repository identities."""
-    strict = _is_strict(event_name, ref)
-    mode = "strict" if strict else "report-only"
-    _append_summary(f"## Dependency resolution\nSource provenance mode: {mode}\n")
-    ghi = queryu.load_vendored("queryu_gh_identity", "vendor/gh_identity.py")
-    resolved = []
-    for key, repo, repo_id, override in (
-        ("aoi", "myon-bioinformatics/Aoi", 1402862784, aoi_ref),
-        ("blueprobe", "myon-bioinformatics/BlueProbe", 1418210841, blueprobe_ref),
-    ):
-        try:
-            row = ghi.verified_repo_ref(repo, override or "refs/heads/main",
-                                          expected_id=repo_id, expected_branch="main")
-        except (ghi.Error, ValueError) as exc:
-            raise SystemExit(f"repository/ref verification failed for {repo}: {exc}") from exc
-        resolved.append((key, row))
-    gh_out = os.environ.get("GITHUB_OUTPUT", "").strip()
-    for key, row in resolved:
-        if gh_out:
-            with open(gh_out, "a", encoding="utf-8") as handle:
-                handle.write(f"{key}_sha={row['sha']}\n")
-        _append_summary(f"### {row['repository']}\n- repository id: {row['repository_id']}\n- resolved sha: {row['sha']}\n")
-    return 0
-
-
 def check_source(repo_dir: Path, rel: str, *, strict: bool = True) -> None:
     """Verify working-tree file matches HEAD blob in repo_dir and record its SHA-256 receipt."""
     file_path = repo_dir / rel
@@ -217,11 +191,6 @@ def cmd_id_transfer_eval(root: Path) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    rd = sub.add_parser("resolve-deps", help="Resolve Aoi and BlueProbe repository IDs and main SHAs.")
-    rd.add_argument("--event-name", default=os.environ.get("GITHUB_EVENT_NAME", ""), help="GitHub event name.")
-    rd.add_argument("--ref", default=os.environ.get("GITHUB_REF", ""), help="GitHub ref.")
-    rd.add_argument("--aoi-ref", default=os.environ.get("AOI_REF", ""), help="Optional Aoi ref override.")
-    rd.add_argument("--blueprobe-ref", default=os.environ.get("BLUEPROBE_REF", ""), help="Optional BlueProbe ref override.")
 
     vc = sub.add_parser("verify-checkouts", help="Verify dependency checkouts and emit SHA-256 receipts.")
     vc.add_argument("--event-name", default=os.environ.get("GITHUB_EVENT_NAME", ""), help="GitHub event name.")
@@ -239,8 +208,6 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("id-transfer-eval", help="Run pinned ID-transfer evaluation and publish summary.")
     args = parser.parse_args(argv)
-    if args.command == "resolve-deps":
-        return cmd_resolve_deps(event_name=args.event_name, ref=args.ref, aoi_ref=args.aoi_ref, blueprobe_ref=args.blueprobe_ref)
     if args.command == "verify-checkouts":
         return cmd_verify_checkouts(ROOT, event_name=args.event_name, ref=args.ref, aoi_sha=args.aoi_sha, blueprobe_sha=args.blueprobe_sha)
     if args.command == "run-tests":

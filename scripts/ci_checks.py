@@ -26,44 +26,6 @@ def _identity():
     return load_cli_args().load_vendored("pythdragoras_ci_gh_identity", ROOT / "vendor/gh_identity.py")
 
 
-def _cmd_resolve_repo(args: argparse.Namespace) -> int:
-    ghi = _identity()
-    requested = (os.environ.get(args.ref_env, "") if args.ref_env else "") or args.ref or "refs/heads/main"
-    try:
-        resolved = ghi.verified_repo_ref(
-            args.repo, requested, expected_id=args.repo_id, expected_branch="main",
-        )
-    except (ghi.Error, ValueError) as exc:
-        raise SystemExit(f"repository/ref verification failed: {exc}") from exc
-    sha = resolved["sha"]
-    label = resolved["ref"]
-
-    if args.env_var:
-        env_path = os.environ.get("GITHUB_ENV")
-        if env_path:
-            with open(env_path, "a", encoding="utf-8") as handle:
-                handle.write(f"{args.env_var}={sha}\n")
-        else:
-            print(f"{args.env_var}={sha}")
-
-    if args.output_name:
-        output_path = os.environ.get("GITHUB_OUTPUT")
-        if output_path:
-            with open(output_path, "a", encoding="utf-8") as handle:
-                handle.write(f"{args.output_name}={sha}\n")
-        else:
-            print(f"{args.output_name}={sha}")
-
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary_path:
-        with open(summary_path, "a", encoding="utf-8") as handle:
-            handle.write(
-                f"### {args.heading}\n"
-                f"Resolved `{label}` of `{args.repo}` ({args.repo_id}) to `{sha}`.\n"
-            )
-    return 0
-
-
 def _cmd_overlay_aoi(args: argparse.Namespace) -> int:
     _identity().overlay_checkout(
         ROOT, (ROOT / args.aoi).resolve(), "pythdragoras", write=True,
@@ -146,15 +108,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Declarative CI helpers for PythDRagoras")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_resolve = sub.add_parser("resolve-repo", help="Verify repository identity and resolve branch or exact commit through gh_identity")
-    p_resolve.add_argument("--repo", required=True)
-    p_resolve.add_argument("--repo-id", required=True, type=int)
-    p_resolve.add_argument("--ref", default="refs/heads/main")
-    p_resolve.add_argument("--ref-env", default="")
-    p_resolve.add_argument("--heading", required=True)
-    p_resolve.add_argument("--env-var", default="")
-    p_resolve.add_argument("--output-name", default="")
-    p_resolve.set_defaults(func=_cmd_resolve_repo)
 
     p_ov = sub.add_parser("overlay-aoi", help="Replace Aoi pythdragoras/ with HEAD tree and verify write-tree")
     p_ov.add_argument("--aoi", default=".test-deps/aoi")

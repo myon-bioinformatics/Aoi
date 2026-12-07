@@ -114,20 +114,17 @@ def cmd_build_heatmap() -> int:
     return 0
 
 
-def cmd_check_heatmap_chrome() -> int:
+def cmd_check_heatmap_chrome(*, btk_dir: Path) -> int:
     runner_temp = Path(os.environ.get("RUNNER_TEMP", str(ROOT / "tmp")))
     runner_temp.mkdir(parents=True, exist_ok=True)
-    dom_path = runner_temp / "heatmap-dom.html"
-    index_url = f"file://{(ROOT / 'site' / 'heatmap' / 'index.html').resolve()}"
-    dom = cli_args.run_command(
-        cli_args.Command(["google-chrome", "--headless", "--no-sandbox", "--disable-gpu", "--dump-dom", index_url]), check=True,
-        capture=True,
-    ).stdout
-    dom_path.write_text(dom, encoding="utf-8")
-    for expected in ("2行 × 3列", 'download="scene.json"'):
-        if expected not in dom:
-            raise SystemExit(f"missing {expected!r} in Chrome heatmap DOM")
-    cli_args.run_command(cli_args.Command([sys.executable, "-S", "tests/check_heatmap_png.py", "site/heatmap/index.html"]), check=True, capture=False, cwd=ROOT)
+    # BTK owns the browser test runtime and executable discovery; DRAgoWing owns
+    # matrix semantics and policy. --only-group also excludes the BTK project install.
+    btk_dir = btk_dir.resolve()
+    cli_args.run_command(cli_args.Command([
+        "uv", "run", "--project", str(btk_dir), "--locked", "--only-group", "browser",
+        "python", str(ROOT / "tests" / "check_heatmap_png.py"), str(ROOT / "site" / "heatmap" / "index.html"),
+        "--btk-dir", str(btk_dir), "--out", str((runner_temp / "heatmap-evidence").resolve()),
+    ]), check=True, capture=False, cwd=ROOT)
     return 0
 
 
@@ -186,7 +183,8 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("follow-main-check", help="Clone Aoi main and run full pytest suite for follow-main.")
     sub.add_parser("build-heatmap", help="Build heatmap HTML and check scene export.")
-    sub.add_parser("check-heatmap-chrome", help="Exercise generated heatmap page in headless Chrome.")
+    ch = sub.add_parser("check-heatmap-chrome", help="Check heatmap exports and SVG readability through BrowserTestKit.")
+    ch.add_argument("--btk-dir", type=Path, default=Path(".test-deps/browser-test-kit"), help="BrowserTestKit directory.")
 
     cg = sub.add_parser("check-graph-chrome", help="Verify graph SVG fixture in Chrome via BrowserTestKit.")
     cg.add_argument("--btk-dir", type=Path, default=Path(".test-deps/browser-test-kit"), help="BrowserTestKit directory.")
@@ -207,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "build-heatmap":
         return cmd_build_heatmap()
     if args.command == "check-heatmap-chrome":
-        return cmd_check_heatmap_chrome()
+        return cmd_check_heatmap_chrome(btk_dir=args.btk_dir)
     if args.command == "check-graph-chrome":
         return cmd_check_graph_chrome(btk_dir=args.btk_dir)
     raise SystemExit(2)

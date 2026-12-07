@@ -2286,7 +2286,7 @@ def graph_lane_positions(lanes, *, x_coordinates=None):
 
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
-                 node_colors=None, edge_colors=None):
+                 node_colors=None, edge_colors=None, margin=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -2296,7 +2296,13 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     Optional node_colors and edge_colors are explicit #RRGGBB lists in input order;
     colored edge traces retain original indices and the existing sampled routes.
     Parallel/reciprocal edges occupy distinct sampled curves; self-edges use closed loops.
-    Node IDs, input edge order and coordinates are retained; only drawing geometry changes."""
+    Node IDs, input edge order and coordinates are retained; only drawing geometry changes.
+    margin is an optional Plotly layout margin (l/r/t/b in nonnegative integer px).
+    Omitted sides use renderer defaults; multiples of eight are recommended, not required."""
+    if margin is not None and (
+            not isinstance(margin, dict) or set(margin) - {"l", "r", "t", "b"}
+            or any(type(v) is not int or not 0 <= v <= 2**53 - 1 for v in margin.values())):
+        raise ValueError("margin needs l/r/t/b as nonnegative portable integer pixels")
     nodes = [str(n) for n in nodes]
     index = {n: i for i, n in enumerate(nodes)}
     if not nodes or len(index) != len(nodes) or dims not in (2, 3):
@@ -2447,6 +2453,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                            **{axis: [p[k] for p in relation_points] for k, axis in enumerate(axes)}))
     hidden = {"visible": False}
     layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
+    if margin is not None:
+        layout["margin"] = dict(margin)
     if dims == 2:
         layout.update(xaxis=hidden, yaxis={**hidden, "scaleanchor": "x"})
     else:

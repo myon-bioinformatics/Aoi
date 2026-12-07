@@ -56,6 +56,54 @@
       "files": 1,
       "import_sites": 1
     },
+    "btk": {
+      "attribute_uses": 1,
+      "attributes": {
+        "find_browser": 1
+      },
+      "by_tree": {
+        "dragowing": {
+          "attribute_uses": 1,
+          "attributes": {
+            "find_browser": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 1,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 1
+    },
+    "btklib": {
+      "attribute_uses": 6,
+      "attributes": {
+        "platform_adapter.layout_checkpoint": 4,
+        "svg_text.evaluate_svg_text": 1,
+        "svg_text.observe_svg_text": 1
+      },
+      "by_tree": {
+        "dragowing": {
+          "attribute_uses": 6,
+          "attributes": {
+            "platform_adapter.layout_checkpoint": 4,
+            "svg_text.evaluate_svg_text": 1,
+            "svg_text.observe_svg_text": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 2
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 3,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 2
+    },
     "coverage": {
       "attribute_uses": 1,
       "attributes": {
@@ -576,6 +624,28 @@
       },
       "declared": [],
       "distinct_attributes": 3,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 1
+    },
+    "playwright": {
+      "attribute_uses": 1,
+      "attributes": {
+        "sync_api.sync_playwright": 1
+      },
+      "by_tree": {
+        "dragowing": {
+          "attribute_uses": 1,
+          "attributes": {
+            "sync_api.sync_playwright": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 1,
       "dynamic_import_sites": 0,
       "files": 1,
       "import_sites": 1
@@ -1497,6 +1567,38 @@
       "file": "dragowing/scripts/run_stdlib_paths.py",
       "import_sites": 1,
       "package": "numpy",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "find_browser": 1
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/graph_browser_fixture.py",
+      "import_sites": 1,
+      "package": "btk",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "platform_adapter.layout_checkpoint": 4,
+        "svg_text.evaluate_svg_text": 1,
+        "svg_text.observe_svg_text": 1
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/graph_browser_fixture.py",
+      "import_sites": 2,
+      "package": "btklib",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "sync_api.sync_playwright": 1
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/graph_browser_fixture.py",
+      "import_sites": 1,
+      "package": "playwright",
       "tree": "dragowing"
     },
     {

@@ -102,7 +102,14 @@ jobs:
       - name: Tool tests (including the inventory check)
         run: uv run --locked --python 3.15 pytest -q tests/test_survey_third_party.py
       - name: Fresh absent, stub, and wrap runs match the committed surfaces
-        run: uv run --locked --python 3.15 python scripts/stdlib_min.py trace-surface collect --check --out docs/evidence/trace-surfaces.json
+        run: uv run --locked --python 3.15 python scripts/stdlib_min.py trace-surface collect --check --out docs/evidence/trace-surfaces.json --candidate "${{ runner.temp }}/trace-surfaces-candidate.json"
+      - name: Preserve fresh trace candidate on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trace-surfaces-candidate
+          path: ${{ runner.temp }}/trace-surfaces-candidate.json
+          if-no-files-found: ignore
 
   # ---- Third-party min experiment（旧 .github/workflows/third-party-min.yml）
   # 実験: selectolax_min（html.parser）と httpx_min（urllib）を本物と比べ、

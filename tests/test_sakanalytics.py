@@ -1,7 +1,5 @@
 """📐 sakanalytics.py（汎用版・標準ライブラリだけ・この 1 ファイルで動く）のテスト。
 
-旧 test_epsilon.py・test_standalone_boundary.py・test_standalone_examples.py をここにまとめた（節の頭に旧ファイルの名前を書いた）。
-
 - epsilon: ε を記号のまま扱う check_eps / lift（関数として呼ぶ）
 - standalone: 1 ファイルだけを一時ディレクトリに写し、python -I で CLI（describe / compare / boundary / scale）を動かす
 - uv tool: ルートの pyproject.toml で、この 1 ファイルがそのまま uv tool になる（`uv tool install .`、ビルダーの写しは要らない）

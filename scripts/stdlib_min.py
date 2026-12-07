@@ -1280,7 +1280,7 @@ STDLIB = set(sys.stdlib_module_names) | {"__future__"}
 
 def trace_third_party_survey() -> dict:
     """第三者の import と、selectolax / httpx の静的な属性参照。"""
-    paths = list(survey_files(ROOT, TRACE_THIRD_PARTY_SKIP))
+    paths = survey_files(ROOT, TRACE_THIRD_PARTY_SKIP)
     local = set()
     for path in paths:
         local.add(path.stem)
@@ -1294,8 +1294,11 @@ def trace_third_party_survey() -> dict:
         except SyntaxError:
             continue
         rel = str(path.relative_to(ROOT))
-        aliases = {}
+        aliases, candidates = {}, []
         for node in _walk_with_parents(tree):
+            if ((isinstance(node, ast.Call) and isinstance(node.func, ast.Name))
+                    or (isinstance(node, ast.Attribute) and not isinstance(getattr(node, "_parent", None), ast.Attribute))):
+                candidates.append(node)
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     top = alias.name.split(".", 1)[0]
@@ -1316,12 +1319,13 @@ def trace_third_party_survey() -> dict:
                 if isinstance(func.value, ast.Name) and func.value.id == "importlib" and func.attr == "import_module":
                     if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
                         dynamic.append(f"{rel}:{node.lineno} import_module({node.args[0].value!r})")
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in aliases:
+        # Bind only after the original module-wide alias inventory is complete.
+        for node in candidates:
+            if isinstance(node, ast.Call) and node.func.id in aliases:
                 origin = aliases[node.func.id]
                 keys = [kw.arg or "**" for kw in node.keywords]
                 attrs[origin][f"call {node.func.id}({', '.join(keys)})"] += 1
-            elif isinstance(node, ast.Attribute) and not isinstance(getattr(node, "_parent", None), ast.Attribute):
+            elif isinstance(node, ast.Attribute):
                 parts = _attr_chain(node)
                 if parts and parts[0] in aliases and len(parts) > 1:
                     attrs[aliases[parts[0]]][".".join(parts[1:])] += 1

@@ -149,7 +149,10 @@ def test_third_party_trace_counts_outermost_chains(tmp_path, monkeypatch):
     import stdlib_min as survey
 
     monkeypatch.setattr(survey, "ROOT", tmp_path)
-    _write(tmp_path / "app.py", "import httpx as h\nfrom selectolax.lexbor import LexborHTMLParser as P\nh.Client.send\nP()\nother.Client\nh[0].ignored\nimport localpkg\n")
+    _write(tmp_path / "app.py", "h.Client.send\nP()\nother.Client\nh[0].ignored\n"
+           "import httpx as h\nfrom selectolax.lexbor import LexborHTMLParser as P\n"
+           "h.Client.send\nP(text=html, **options)\n"
+           "import importlib\nimportlib.import_module('fake.mod')\nimport localpkg\n")
     _write(tmp_path / "localpkg" / "child.py", "x = (")
     _write(tmp_path / ".venv" / "hidden.py", "import unwanted")
     calls = []
@@ -170,9 +173,11 @@ def test_third_party_trace_counts_outermost_chains(tmp_path, monkeypatch):
     monkeypatch.setattr(survey.ast, "walk", counted_walk)
     found = survey.trace_third_party_survey()
     assert calls == [(tmp_path, survey.TRACE_THIRD_PARTY_SKIP)]
-    assert len(walks) == 2 and walks[0] is walks[1]
-    assert found["attrs"] == {"httpx": {"Client.send": 1}, "selectolax": {"call P()": 1}}
+    assert len(walks) == 1
+    assert found["attrs"] == {"httpx": {"Client.send": 2},
+                             "selectolax": {"call P()": 1, "call P(text, **)": 1}}
     assert set(found["imports"]) == {"httpx", "selectolax"}
+    assert found["dynamic"] == ["app.py:10 import_module('fake.mod')"]
 
 
 def test_python_discovery_prunes_exclusions_and_rejects_incomplete(tmp_path, monkeypatch):

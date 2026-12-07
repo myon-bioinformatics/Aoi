@@ -1,7 +1,7 @@
-"""Compare the existing QueRyu ID suggestion with ONTO on pinned Aoi evidence.
+"""Compare the existing QueRyu ID suggestion with ONTO (main) on Aoi (main) evidence.
 
 No production backend switch, no new dependencies and no learned threshold.
-Run from the QueRyu root with the pinned sibling checkouts; see
+Run from the QueRyu root with the sibling checkouts at main; see
 .github/workflows/id-transfer-evaluation.yml.
 """
 from __future__ import annotations
@@ -19,8 +19,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from queryulib import suggest  # noqa: E402 -- the existing SVD suggestion (numpy)
 
-AOI_COMMIT = "b57a71cc178dbc145bd0eb81a52c2225ea026b5a"
-ONTO_COMMIT = "9fd767ff5cf8a12ad0092c3ea15de4245b0ab812"
 QUESTIONS_BLOB = "5f734aae4843ec572cf06ba98333ecb8a406b1ba"
 QUESTIONS = ROOT / "tests" / "fixtures" / "id_suggest_questions.jsonl"
 CROSS_DOMAIN_RESULTS = Path("cycles/c003-outlets/outputs")
@@ -38,11 +36,8 @@ def git(*args: str, cwd: Path) -> str:
     return subprocess.check_output(["git", *args], cwd=cwd, text=True).strip()
 
 
-def verify_pins(aoi_root: Path, onto_root: Path) -> None:
-    for root, expected in ((aoi_root, AOI_COMMIT), (onto_root, ONTO_COMMIT)):
-        got = git("rev-parse", "HEAD", cwd=root)
-        if got != expected:
-            raise ValueError(f"{root}: expected {expected}, got {got}")
+def verify_inputs(aoi_root: Path) -> None:
+    """The reviewed fixtures and the Aoi c003 source blob; Aoi / ONTO themselves follow main."""
     got = git("hash-object", str(QUESTIONS), cwd=ROOT)
     if got != QUESTIONS_BLOB:
         raise ValueError(f"question fixture changed: {got}; re-review the evaluation set")
@@ -56,7 +51,7 @@ def verify_pins(aoi_root: Path, onto_root: Path) -> None:
 
 
 def load_onto(onto_root: Path):
-    path = onto_root / "knowledgegraph.py"
+    path = onto_root / "ontolib" / "knowledgegraph.py"
     if not path.is_file():
         raise FileNotFoundError(path)
     spec = importlib.util.spec_from_file_location("onto_retention_knowledgegraph", path)
@@ -212,7 +207,7 @@ def read_c003_probe(docs: list[tuple[str, str]]) -> list[dict]:
     if len(positive) != 18 or len(negative) != 9:
         raise ValueError("c003 probe needs 18 paraphrases and 9 negatives")
     if any(case["expect"] not in ids for case in positive):
-        raise ValueError("c003 positive expected target missing from pinned source")
+        raise ValueError("c003 positive expected target missing from the Aoi source")
     if any(case["expect"] is not None for case in negative):
         raise ValueError("c003 negatives must not claim an expected ID")
     if any(case.get("source") != "c003-outlets" for case in cases):
@@ -322,7 +317,7 @@ def evaluate_c003_probe(kg, docs: list[tuple[str, str]]) -> dict:
     modes["onto_lexical"]["feature_diagnostics_not_a_tuning_signal"] = feature_diagnostics
     return {
         "kind": "manually_authored_source_derived_probe_not_blinded_holdout",
-        "source": "Aoi/c003-outlets pinned by Aoi SHA and source blob",
+        "source": "Aoi/c003-outlets (main) checked by its reviewed source blob",
         "questions_blob": C003_QUESTIONS_BLOB,
         "cases": len(cases), "docs": len(docs),
         "no_score_threshold_is_adopted": True,
@@ -393,7 +388,7 @@ def evaluate(aoi_root: Path, onto_root: Path, *, results: Path, repeats: int = 3
     )
     return {
         "schema": "queryu-id-transfer-evidence/1",
-        "input": {"aoi": AOI_COMMIT, "onto": ONTO_COMMIT,
+        "input": {"aoi": git("rev-parse", "HEAD", cwd=aoi_root), "onto": git("rev-parse", "HEAD", cwd=onto_root),
                   "questions_blob": QUESTIONS_BLOB, "docs": len(docs),
                   "questions": len(cases), "comparable_paraphrases": len(eligible),
                   "missing_expected_ids": missing,
@@ -441,14 +436,14 @@ def main(argv=None) -> int:
     parser.add_argument("--onto-root", type=Path, default=ROOT / ".test-deps/onto-retention")
     parser.add_argument("--results", type=Path, required=True, help="Aoi-supplied cycle output directory")
     parser.add_argument("--repeats", type=int, default=3)
-    parser.add_argument("--require-pins", action="store_true")
+    parser.add_argument("--verify-inputs", action="store_true", help="check the reviewed fixture and c003 source blobs")
     parser.add_argument("--assert-gate", action="store_true")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--transport-inputs", type=Path,
                         help="export the already measured result batches for TalkCompress")
     args = parser.parse_args(argv)
-    if args.require_pins:
-        verify_pins(args.aoi_root, args.onto_root)
+    if args.verify_inputs:
+        verify_inputs(args.aoi_root)
     report = evaluate(args.aoi_root, args.onto_root, results=args.results, repeats=args.repeats)
     body = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output:

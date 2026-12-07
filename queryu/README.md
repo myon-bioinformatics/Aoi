@@ -441,7 +441,7 @@ The following describes the sources used in Aoi's research cycle (Chunichi and N
 `--source npb_team_annual --years 2013-2026` fetches both leagues' per-year team tables.
 For 2005 onward it also fetches all listed columns of detailed win-loss, batting, pitching, and fielding, kept separate from the per-year summary tables.
 The main target and pass criteria are 2013–2026. Years before 2013 are optional reference material, kept apart from regular data.
-Verification and copying of the annual cache's main target (formerly `annual_scope.py`) is NPB-specific, so it moved to Aoi's `annual_scope.py`.
+Verification and copying of the annual cache's main target is NPB-specific, so it moved to Aoi's `annual_scope.py`.
 The dataset manifest also records `source_code_sha256` of the source module itself used for parsing.
 Range, verification, and re-runs are in [c001's fetch and synthetic verification record](https://github.com/myon-bioinformatics/Aoi/blob/main/cycles/c001-chunichi/annual-history-synthetic.md).
 

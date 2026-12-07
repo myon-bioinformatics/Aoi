@@ -34,7 +34,6 @@ KNOWN_EXCEPTIONS = {
     ("tests/graph_browser_fixture.py", "import:pysaiyanweboo"),
     # The declarative CI entry point (scripts/ci_checks.py) runs this repository's own scripts helpers.
     ("scripts/ci_checks.py", "path:scripts/build_heatmap_page.py"),
-    ("scripts/ci_checks.py", "path:scripts/run_stdlib_paths.py"),
     # PythDRagoras の propositions と rule_search、QueRyu の queryulib.ask。場所は Aoi の aoi.py が入れる（conftest.py）
     ("tests/test_forms.py", "import:pythlib"),
     ("tests/test_figures.py", "import:pythlib"),
@@ -46,8 +45,6 @@ KNOWN_EXCEPTIONS = {
     # テストのデータの場所は AOI_ROOT の Aoi の aoi_paths に聞く（conftest.py が AOI_ROOT を sys.path に足す）
     ("tests/test_figures.py", "import:aoi_paths"),
     ("tests/test_forms.py", "import:aoi_paths"),
-    # 実験の入口。本番のモジュールは Aoi の scripts/ を import しない。
-    ("tests/test_stdlib_paths.py", "path:scripts"),
 }
 
 

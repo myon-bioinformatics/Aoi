@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -42,49 +41,6 @@ def cmd_verify_queryu_source(*, queryu_dir: Path) -> int:
     disk = (queryu_dir / "queryulib" / "ask.py").read_bytes()
     if blob != disk:
         raise SystemExit("queryulib/ask.py differs from the checked-out blob")
-    return 0
-
-
-def _aoi_env(aoi_dir: Path) -> dict[str, str]:
-    venv_py = ROOT / ".venv" / "bin" / "python"
-    py = str(venv_py) if venv_py.exists() else sys.executable
-    exports = cli_args.run_command(cli_args.Command([py, str(aoi_dir / "aoi.py")]), check=True, cwd=ROOT, capture=True).stdout
-    extra: dict[str, str] = {}
-    for line in exports.splitlines():
-        line = line.strip()
-        if line.startswith("export "):
-            line = line[len("export "):]
-        if "=" in line:
-            key, val = line.split("=", 1)
-            val = val.strip().strip("'\"")
-            extra[key.strip()] = val
-    return extra
-
-
-def cmd_stdlib_real(*, aoi_dir: Path, out: Path) -> int:
-    venv_py = str(ROOT / ".venv" / "bin" / "python")
-    cli_args.run_command(cli_args.Command(["uv", "sync", "--locked", "--no-install-package", "pysaiyanweboo", "--python", "3.15"]), check=True, capture=False, cwd=ROOT)
-    cli_args.run_command(cli_args.Command(["uv", "run", "--no-sync", "pytest", "-q", "tests/test_stdlib_paths.py"]), check=True, capture=False, cwd=ROOT)
-    env = _aoi_env(aoi_dir)
-    cli_args.run_command(cli_args.Command([venv_py, "scripts/run_stdlib_paths.py", "--deps", "real", str(out)]), check=True, capture=False, cwd=ROOT, env=cli_args.build_env(env))
-    return 0
-
-
-def cmd_stdlib_verify_imports() -> int:
-    venv_py = str(ROOT / ".venv" / "bin" / "python")
-    has_numpy = cli_args.run_command(cli_args.Command([venv_py, "-c", "import numpy"])).returncode == 0
-    if has_numpy:
-        raise SystemExit("numpy must not be installed in minimal lane")
-    cli_args.run_command(cli_args.Command([venv_py, "-c", "import polars"]), check=True, capture=False)
-    return 0
-
-
-def cmd_stdlib_min(*, aoi_dir: Path, out: Path, reference: Path) -> int:
-    venv_py = str(ROOT / ".venv" / "bin" / "python")
-    env = _aoi_env(aoi_dir)
-    cli_args.run_command(cli_args.Command([venv_py, "scripts/run_stdlib_paths.py", "--deps", "min", str(out)]), check=True, capture=False, cwd=ROOT, env=cli_args.build_env(env))
-    if reference.read_bytes() != out.read_bytes():
-        raise SystemExit(f"{out} is not byte-identical to {reference}")
     return 0
 
 
@@ -170,17 +126,6 @@ def main(argv: list[str] | None = None) -> int:
     vq.add_argument("--dir", type=Path, default=Path(".test-deps/queryu"), help="QueRyu checkout directory.")
 
 
-    sr = sub.add_parser("stdlib-real", help="Run stdlib comparison tests with real packages.")
-    sr.add_argument("--aoi", type=Path, default=Path(".test-deps/aoi"), help="Aoi checkout directory.")
-    sr.add_argument("--out", type=Path, default=Path("reference.json"), help="Reference output JSON.")
-
-    sub.add_parser("stdlib-verify-imports", help="Assert numpy is absent and polars is present.")
-
-    sm = sub.add_parser("stdlib-min", help="Run numpy_min comparison and verify byte equality.")
-    sm.add_argument("--aoi", type=Path, default=Path(".test-deps/aoi"), help="Aoi checkout directory.")
-    sm.add_argument("--out", type=Path, default=Path("minimal.json"), help="Minimal output JSON.")
-    sm.add_argument("--reference", type=Path, default=Path("reference.json"), help="Reference output JSON.")
-
     sub.add_parser("follow-main-check", help="Clone Aoi main and run full pytest suite for follow-main.")
     sub.add_parser("build-heatmap", help="Build heatmap HTML and check scene export.")
     ch = sub.add_parser("check-heatmap-chrome", help="Check heatmap exports and SVG readability through BrowserTestKit.")
@@ -194,12 +139,6 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_verify_aoi(aoi_dir=args.aoi, expected_sha=args.expected, summary_heading=args.summary_heading)
     if args.command == "verify-queryu-source":
         return cmd_verify_queryu_source(queryu_dir=args.dir)
-    if args.command == "stdlib-real":
-        return cmd_stdlib_real(aoi_dir=args.aoi, out=args.out)
-    if args.command == "stdlib-verify-imports":
-        return cmd_stdlib_verify_imports()
-    if args.command == "stdlib-min":
-        return cmd_stdlib_min(aoi_dir=args.aoi, out=args.out, reference=args.reference)
     if args.command == "follow-main-check":
         return cmd_follow_main_check()
     if args.command == "build-heatmap":

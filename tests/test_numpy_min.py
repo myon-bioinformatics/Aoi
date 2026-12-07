@@ -402,6 +402,32 @@ def test_analysis_follows_renamed_lazy_provider_and_rejects_stale_entry(tmp_path
         sm.analyze("numpy", ["tool/public.py:removed"], tmp_path)
 
 
+def test_analysis_observes_each_module_once_and_reads_changed_input(tmp_path, monkeypatch):
+    entry = tmp_path / "entry.py"
+    entry.write_text(
+        "def run():\n    from provider import helper\n    return helper() + local()\n"
+        "def local():\n    return np.linalg.norm([1])\n"
+        "import numpy as np\n", encoding="utf-8",
+    )
+    provider = tmp_path / "provider.py"
+    walk = sm.ast.walk
+    full_walks = []
+
+    def counted(tree):
+        if isinstance(tree, sm.ast.Module):
+            full_walks.append(tree)
+        return walk(tree)
+
+    monkeypatch.setattr(sm.ast, "walk", counted)
+    for name in ("zeros", "ones"):
+        provider.write_text(f"from numpy import {name} as z\ndef helper():\n    return z(1)\n", encoding="utf-8")
+        full_walks.clear()
+        used, visited = sm.analyze("numpy", ["entry.py:run"], tmp_path)
+        assert used == {"linalg.norm": 1, name: 1}
+        assert visited == ["entry.py:local", "entry.py:run", "provider.py:helper"]
+        assert len(full_walks) == 2 and full_walks[0] is not full_walks[1]
+
+
 def test_generated_file_is_current():
     out = run_cli("scripts/shrink_module.py", "generate", "numpy", *ENTRIES,
                   "--out", "shrink/numpy_min.py", "--check", cwd=ROOT)

@@ -2456,6 +2456,11 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     if margin is not None:
         layout["margin"] = dict(margin)
     if dims == 2:
+        # Graph labels may extend into caller-supplied margins. Axis clipping
+        # remains on the edge traces; the SVG viewport still bounds the graph.
+        for trace in traces:
+            if "text" in trace["mode"]:
+                trace["cliponaxis"] = False
         layout.update(xaxis=hidden, yaxis={**hidden, "scaleanchor": "x"})
     else:
         layout["scene"] = {"xaxis": hidden, "yaxis": hidden, "zaxis": hidden, "aspectmode": "data"}

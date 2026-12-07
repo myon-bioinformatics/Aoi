@@ -23,6 +23,10 @@ KNOWN_EXCEPTIONS = {
     ("scripts/build_heatmap_page.py", "import:pysaiyanweboo"),
     ("tests/test_heatmap_page.py", "import:pysaiyanweboo"),
     ("tests/test_heatmap_page.py", "path:scripts/build_heatmap_page.py"),
+    # This fixture is only run with BrowserTestKit’s locked browser test group.
+    ("tests/graph_browser_fixture.py", "import:btk"),
+    ("tests/graph_browser_fixture.py", "import:btklib"),
+    ("tests/graph_browser_fixture.py", "import:playwright"),
     # The declarative CI entry point (scripts/ci_checks.py) runs this repository's own scripts helpers.
     ("scripts/ci_checks.py", "path:scripts/build_heatmap_page.py"),
     ("scripts/ci_checks.py", "path:scripts/run_stdlib_paths.py"),

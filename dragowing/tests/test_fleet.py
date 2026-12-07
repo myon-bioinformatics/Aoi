@@ -50,7 +50,9 @@ def test_vendor_lock_matches_vendored_copy():
 def test_parent_workflow_references_use_reviewed_rollout_commit():
     pins = fleet.parent_refs(WORKFLOWS)
     assert pins, "shared parent references must remain observable"
-    assert set(pins) == {PARENT_WORKFLOW_PIN}, pins
+    # vendor-dispatch checks the parent out at the main SHA gh_identity verified; everything else follows main.
+    assert pins.count("${{ steps.parent.outputs.sha }}") == 1, pins
+    assert {pin for pin in pins if pin != "${{ steps.parent.outputs.sha }}"} == {PARENT_WORKFLOW_PIN}, pins
 
 
 # ==== ⏱️ benchmark guards: parity checks run without git history and survive -O
@@ -120,8 +122,8 @@ class BenchmarkValidationTests(unittest.TestCase):
 def test_implementation_ownership_scan_uses_verified_parent_checkout():
     """The RFP gate reuses the same parent checkout as vendor-dispatch."""
     job = fleet.workflow_job(WORKFLOWS, "vendor-dispatch", "ci.yml")
-    assert "python scripts/ci_checks.py resolve-parent" in job
-    assert "python scripts/ci_checks.py checkout-parent --dir .test-deps/parent" in job
+    assert 'python -S vendor/gh_identity/gh_identity.py repo-identity myon-bioinformatics/myon-bioinformatics --expected-id 638801160 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"' in job
+    assert "ref: ${{ steps.parent.outputs.sha }}\n          path: .test-deps/parent" in job
     assert "--checkout myon-bioinformatics/DRAgoWing=." in job
     assert "python -S .test-deps/parent/scripts/implementation_scan.py" in job
 
@@ -138,14 +140,12 @@ def test_vendor_dispatch_verifies_the_lock_without_record():
     assert SETUP_UV in job
     assert 'node-version: "26"' in job
     assert 'python-version: "3.15"' in job
-    assert "python scripts/ci_checks.py resolve-parent" in job
-    assert "python scripts/ci_checks.py checkout-parent --dir .test-deps/parent" in job
-    assert "python scripts/ci_checks.py verify-parent-runtime --dir .test-deps/parent" in job
-    assert 'PARENT_REPOSITORY_ID: "638801160"' in job
+    assert 'python -S vendor/gh_identity/gh_identity.py repo-identity myon-bioinformatics/myon-bioinformatics --expected-id 638801160 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"' in job
+    assert "scripts/ci_checks.py" not in job
     assert "python -S .test-deps/parent/pilot/vendor_dispatch.py" not in job
     assert "python .test-deps/parent/pilot/vendor_dispatch.py --manifest vendor.lock.json" in job
     assert "--record" not in job
-    assert "repository: myon-bioinformatics/myon-bioinformatics" not in job
+    assert "repository: myon-bioinformatics/myon-bioinformatics" in job
 
 
 def test_python_matrix_installs_no_browser():
@@ -271,44 +271,11 @@ def test_ci_queryu_verification_preserves_git_blob_bytes(monkeypatch, tmp_path):
         real(provider.Command(["git", "-C", str(repo), "show", "HEAD:missing.py"]))
 
 
-def test_ci_identity_uses_canonical_provider(monkeypatch, tmp_path):
-    import runpy
-
-    module = runpy.run_path(str(ROOT / "scripts/ci_checks.py"))
-    identity = load_vendored("dragowing_gh_identity", "vendor/gh_identity/gh_identity.py")
-    assert "_github_repo_metadata" not in module and "_resolve_git_sha" not in module
-    output = tmp_path / "outputs"
-    summary = tmp_path / "summary"
-    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    calls = []
-    def resolve(repo, ref, **kwargs):
-        calls.append((repo, ref, kwargs))
-        return {"sha": "a" * 40, "ref": "refs/heads/main"}
-    monkeypatch.setattr(identity, "verified_repo_ref", resolve)
-    assert module["cmd_resolve_aoi"](ref="main", repo_id=1402862784) == 0
-    assert module["cmd_resolve_parent"](repo_id=638801160) == 0
-    assert calls == [
-        ("myon-bioinformatics/Aoi", "main", {"expected_id": 1402862784, "expected_branch": "main"}),
-        ("myon-bioinformatics/myon-bioinformatics", "refs/heads/main", {"expected_id": 638801160, "expected_branch": "main"}),
-    ]
-    assert output.read_text() == ("sha=" + "a" * 40 + "\n") * 2
-    assert "repository_id: 1402862784" in summary.read_text()
-    def reject(*args, **kwargs):
-        raise identity.Error("identity_mismatch")
-    monkeypatch.setattr(identity, "verified_repo_ref", reject)
-    with pytest.raises(SystemExit, match="identity_mismatch"):
-        module["cmd_resolve_aoi"](ref="main", repo_id=1402862784)
-    assert output.read_text() == ("sha=" + "a" * 40 + "\n") * 2
-
-
-def test_resolve_vendor_sparse_checkout_includes_canonical_runner():
+def test_resolve_vendor_reads_only_the_canonical_gh_identity():
     job = fleet.workflow_job(WORKFLOWS, "resolve-vendor")
-    for path in ("/scripts/ci_checks.py", "/draglib/__init__.py",
-                 "/vendor/cli_args/cli_args.py", "/vendor/gh_identity/gh_identity.py"):
-        assert path in job
+    assert "sparse-checkout: |\n            /vendor/gh_identity/gh_identity.py\n" in job
     assert "sparse-checkout-cone-mode: false" in job
-    assert "python3 scripts/ci_checks.py resolve-aoi" in job
+    assert 'python3 -S vendor/gh_identity/gh_identity.py repo-identity myon-bioinformatics/Aoi --expected-id 1402862784 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"' in job
 
 
 def test_vendor_loader_delegates_exact_source_and_failure_cleanup(tmp_path, monkeypatch):
@@ -362,7 +329,7 @@ def test_sparse_resolve_bootstrap_needs_no_drawing_module(tmp_path):
         cli.Command([sys.executable, "-I", "-S", "-c",
                      "import runpy,sys; g=runpy.run_path(sys.argv[1]); "
                      "assert 'dragowing' not in sys.modules; "
-                     "assert callable(g['cmd_resolve_aoi'])",
+                     "assert callable(g['cmd_verify_aoi'])",
                      str(tmp_path / "scripts/ci_checks.py")]),
         cwd=tmp_path, check=True,
     )

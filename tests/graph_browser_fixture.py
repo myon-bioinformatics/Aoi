@@ -82,7 +82,8 @@ def observe(page, report):
     title = page.locator(TITLE_SELECTOR)
     labels = page.locator(LABEL_SELECTOR)
     assert title.text_content() == TITLE
-    assert labels.all_text_contents() == LABELS
+    observed_labels = labels.all_text_contents()
+    assert observed_labels == LABELS, (observed_labels, LABELS)
 
     def paint(locator, background):
         return observe_svg_text(locator, background_selector=background, background_kind="svg_rect",

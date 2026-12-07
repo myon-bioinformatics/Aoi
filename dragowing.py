@@ -2461,7 +2461,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         for trace in traces:
             if "text" in trace["mode"]:
                 trace["cliponaxis"] = False
-        layout.update(xaxis=hidden, yaxis={**hidden, "scaleanchor": "x"})
+        # No coordinate tick labels on a topology graph. Explicit tickvals
+        # are also honored by the shared static renderer.
+        layout.update(xaxis={**hidden, "tickvals": []},
+                      yaxis={**hidden, "tickvals": [], "scaleanchor": "x"})
     else:
         layout["scene"] = {"xaxis": hidden, "yaxis": hidden, "zaxis": hidden, "aspectmode": "data"}
     spec = {"data": traces, "layout": layout}

@@ -159,15 +159,21 @@ def observe(page, report):
 
     # Blank labels still have advance; require the canonical content witness.
     previous_html = title.evaluate("e => e.innerHTML")
-    title.evaluate("e => e.textContent='\u00a0\u3000\u00a0'")
-    try:
-        fault = paint(title, PAPER)
-        report["faults"]["blank_label"] = fault
-        assert fault["items"][0]["advance"] > 0, fault
-        assert fault["status"] == "fail" and "blank_label" in fault["items"][0]["failed"], fault
-    finally:
-        title.evaluate("(e, html) => e.innerHTML = html", previous_html)
-    assert svg.evaluate("e => e.outerHTML") == original
+    for name, value in (
+        ("blank_label", "\u00a0\u3000\u00a0"),
+        ("zero_width_space_label", "\u00a0\u200b\u3000\u00a0"),
+        ("word_joiner_label", "\u00a0\u2060\u3000\u00a0"),
+    ):
+        try:
+            title.evaluate("(e, value) => e.textContent = value", value)
+            fault = paint(title, PAPER)
+            report["faults"][name] = fault
+            assert fault["items"][0]["advance"] > 0, fault
+            assert fault["status"] == "fail" and "blank_label" in fault["items"][0]["failed"], fault
+        finally:
+            title.evaluate("(e, html) => e.innerHTML = html", previous_html)
+        assert svg.evaluate("e => e.outerHTML") == original
+        assert paint(title, PAPER)["status"] == "pass"
 
     previous = title.get_attribute("x")
     title.evaluate("e => e.setAttribute('x', '-1000')")

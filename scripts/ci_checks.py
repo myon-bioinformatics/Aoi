@@ -58,6 +58,18 @@ def verify_checkout(checkout, sha):
         raise ValueError("tool checkout is not the resolved SHA")
 
 
+def history_tree(commit, paths, dest):
+    """Write `paths` as they were at `commit` of this repository's own main history."""
+    from research_inputs import historical_bytes
+    if subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=ROOT).returncode:
+        raise ValueError(f"baseline {commit} is not in this checkout's history (fetch-depth: 0)")
+    shutil.rmtree(dest, ignore_errors=True)
+    for rel in paths:
+        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+        (dest / rel).write_bytes(historical_bytes(ROOT, commit, rel))
+    return dest
+
+
 def pytest_targets(root, run_all, selected_suites):
     config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     testpaths = config["tool"]["pytest"]["ini_options"]["testpaths"]
@@ -121,12 +133,13 @@ def checked(argv, *, expected=0):
 def audit_imports():
     tool = ".test-deps/xprobe-import-audit/xprobe.py"
     baseline = ".test-deps/aoi-import-baseline"
-    verify_checkout(ROOT / baseline, "7169b6241af38f5994077ff415ddea4fd093257b")
     entry = [sys.executable, "-S", tool]
     names = ("ask", "bank", "suggest", "inbox", "cache_core", "npb_calendar", "npb_team_annual",
              "npb_team_batting", "npb_team_fielding", "npb_game_linescore", "npb_schedule_current",
              "npb_patterns", "dragowing.overlap", "dragowing.dragowing", "dragowing.draglib")
     sources = ("aoi.py", "aoi_paths.py", "aoi_npb.py", "annual_scope.py", "conftest.py", "research_loop/feedback.py")
+    history_tree("7169b6241af38f5994077ff415ddea4fd093257b",
+                 (*sources, "pyproject.toml", "cycles/c001-chunichi/pipeline.toml"), ROOT / baseline)
     roots = lambda paths: [arg for path in paths for arg in ("--root", path)]
     flags = [arg for name in names for arg in ("--retired-import", name)]
     flags += ["--python-code-call", "self.run_python", "--brief"]
@@ -348,9 +361,7 @@ def audit_loader_references():
     from copy import deepcopy
 
     tool = ROOT / ".test-deps/xprobe-import-audit"
-    baseline = ROOT / ".test-deps/aoi-loader-baseline"
-    baseline_commit = "2065eb221d39b9abf6f87eb49dc05ddc9458e82f"
-    verify_checkout(baseline, baseline_commit)
+    baseline_commit = "2065eb221d39b9abf6f87eb49dc05ddc9458e82f"  # retired loaders, in main's history
     provider_commit = checkout_sha(tool)  # xprobe and NagoyAction follow main; record what ran
     probe = repo_checks.cli.load_vendored("aoi_xprobe_detection", tool / "xprobe.py")
     coordinator_root = ROOT / ".test-deps/nagoyaction-evidence-audit"
@@ -361,6 +372,7 @@ def audit_loader_references():
     statistics = repo_checks.cli.load_vendored("aoi_loader_evidence_statistics", statistics_source)
     sources = ("aoi.py", "scripts/repo_checks.py",
                "research/epsilon-generality/fetch_physical.py")
+    baseline = history_tree(baseline_commit, sources, ROOT / ".test-deps/aoi-loader-baseline")
     options = {"names": ("runpy.run_path",), "resolve_imports": True,
                "argument_patterns": ("cli_args.py", "*/cli_args.py")}
     imports = ("\nimport runpy\nfrom runpy import run_path\n"

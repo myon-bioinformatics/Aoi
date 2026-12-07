@@ -47,6 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0  # the historical baselines are read from this repository's main history
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -70,37 +71,9 @@ jobs:
           sparse-checkout: nagoyaction.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: matrix.python == '3.15'
-        with:
-          repository: myon-bioinformatics/Aoi
-          ref: 7169b6241af38f5994077ff415ddea4fd093257b  # 📌 historical import baseline
-          path: .test-deps/aoi-import-baseline
-          sparse-checkout: |
-            /aoi.py
-            /aoi_paths.py
-            /aoi_npb.py
-            /annual_scope.py
-            /conftest.py
-            /research_loop/feedback.py
-            /pyproject.toml
-            /cycles/c001-chunichi/pipeline.toml
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
       - name: Detect retired import names and paths with xprobe
         if: matrix.python == '3.15'
         run: python -S scripts/ci_checks.py audit-imports
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/Aoi
-          ref: 2065eb221d39b9abf6f87eb49dc05ddc9458e82f  # 📌 historical loader baseline
-          path: .test-deps/aoi-loader-baseline
-          sparse-checkout: |
-            /aoi.py
-            /scripts/repo_checks.py
-            /research/epsilon-generality/fetch_physical.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
       - name: Measure loader detection on actual old and current Aoi sources
         run: python -S scripts/ci_checks.py audit-loader-references
       - name: Preserve measured loader detection

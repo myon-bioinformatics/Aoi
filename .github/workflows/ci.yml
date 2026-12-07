@@ -69,12 +69,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       UV_PYTHON_PREFERENCE: only-managed
-      # LAB_SHA: past-pattern snapshot of MAKIMONO used as verification test data.
-      # The snapshot predates the rename to MAKIMONO: its package is still `mcp_toolcall_lab` (the checkout is the same repository).
-      # Fetched by SHA. The checkout must match this snapshot on every event.
-      # A floating source-hash comparison is report-only on pull_request and
-      # strict on push to main and on schedule.
-      LAB_SHA: 81b1150d633d5c6aaedc893c951c8f584ba877e3
+      # Canonical MAKIMONO source for the offline integration regressions.
+      # The checkout and imported module origins must match this fixed revision.
+      LAB_SHA: c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91
     timeout-minutes: 10
     strategy:
       fail-fast: false

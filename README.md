@@ -146,7 +146,7 @@ PYTHONPATH=<Aoi root>/queryu uv run pytest -q
 ```
 
 Cache integration tests use QueRyu (`Aoi/queryu`). CI (`.github/workflows/ci.yml`, the newest Python 3.x; older versions get the 3.12 SHA comparison only) resolves Aoi's main at run time, checks it out to `.test-deps/aoi`, and leaves the resolved SHA in the job summary. The ref can be overridden with `aoi_ref` in `workflow_dispatch`.
-Add `queryu` to `PYTHONPATH`. The optional lab integration tests are in "Reproducing offline integration tests with a snapshot of past patterns" later on.
+Add `queryu` to `PYTHONPATH`. The optional MAKIMONO integration tests are in "Reproducing offline integration with MAKIMONO" later on.
 
 ## Relationship with Aoi
 
@@ -187,7 +187,7 @@ Each subproject of the parent [Aoi](https://github.com/myon-bioinformatics/Aoi) 
 
 | Repository | Where to look | Contents |
 |---|---|---|
-| [MAKIMONO](https://github.com/myon-bioinformatics/MAKIMONO) | `src/makimono/adapters/html_snapshot.py`, `css_inspect.py`, `source_access.py`, `docs/source-access.md` | Offline extraction of saved HTML, CSS inspection, source access (a snapshot of past patterns fetched by SHA, connected optionally) |
+| [MAKIMONO](https://github.com/myon-bioinformatics/MAKIMONO) | `src/makimono/adapters/html_snapshot.py`, `css_inspect.py`, `source_access.py`, `docs/source-access.md` | Offline extraction of saved HTML, CSS inspection, source access (canonical source fetched by a fixed SHA, connected optionally) |
 | [BrowserTestKit](https://github.com/myon-bioinformatics/BrowserTestKit) | `btklib/page_text.py`, `examples/capture_browser_dom.py`, `docs/dom-capture.md`, `fixtures/page_text/` | Page body text extraction and browser DOM capture |
 | [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) | `docs/local-dom-lab.md`, `tools/dom_lab.py`, `tests/integration/test_gradio_dom.py` | Local DOM lab and DOM evidence |
 | [flutter_navigation_basic](https://github.com/myon-bioinformatics/flutter_navigation_basic) | `e2e/tests/*.spec.ts` | DOM observation of Flutter Web screens (Playwright) |
@@ -216,7 +216,7 @@ Structures that can't be extracted are kept as `extraction_failed` and `unknown`
 Changing extraction conditions or rerunning on the same page makes no network requests, including for linked resources and CSS.
 
 ```python
-from html_source import HtmlSource
+from blueprobe import HtmlSource, inspect
 from makimono.adapters.html_snapshot import extract
 
 source = HtmlSource(selector="main#calendar > .day", extractor=extract)
@@ -247,8 +247,7 @@ Reparsing here means extracting HTML structure and reading observed values. Aggr
 [PythDRagoras](https://github.com/myon-bioinformatics/PythDRagoras).
 
 ```python
-from blueprobe import inspect_queryu_cache
-from html_source import HtmlSource
+from blueprobe import HtmlSource, inspect_queryu_cache
 from queryu import Cache
 
 records = []
@@ -289,54 +288,61 @@ it is not proof that the parser itself didn't miss unknown games.
 The comparison uses the saved NPB fixture's 4 games, 1 cancellation, and 1 non-official game.
 Reparsing the same source text any number of times makes no new GETs. Normal NPB tests without lab work as before.
 
-### Reproducing offline integration tests with a snapshot of past patterns
+### Reproducing offline integration with MAKIMONO
 
-CI's `Offline lab integration (Python 3.15)` fetches lab's merge commit
-`6a3fe3aac7e5ae939d2fe2720dfae002d5f0dd90` by SHA as verification test data for past patterns, and checks it out to `.test-deps/lab`.
-It adds `src` to `PYTHONPATH` at test time, and a pre-check verifies the SHA and the import origins of
-`html_snapshot`, `css_inspect`, and `source_access`. Import origins are
-also checked inside the actual tests. No single-file copies, automatic lab installation, or fetching at run time.
-The normal test job and the lab integration both run on the newest Python 3.x only.
+CI's `test` job runs the full suite on Python 3.12 and 3.15 with
+`--require-blueprobe-lab-integration`. It checks out MAKIMONO at
+`c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91` into `.test-deps/lab` and adds
+its `src` directory to `PYTHONPATH`. The checkout check verifies that fixed SHA;
+the fixtures verify the actual import origins of `html_snapshot`, `css_inspect`,
+and `source_access`. All imports use the canonical `makimono` package directly.
 
-The pinned snapshot predates the rename of that repository to MAKIMONO, so inside it the package is still `mcp_toolcall_lab`; the test fixtures expose it under the current `makimono` module names that `blueprobe.py` imports.
+MAKIMONO owns HTML/CSS extraction and snapshot validation. BlueProbe supplies
+saved inputs, invokes those APIs, and checks observations. QueRyu supplies verified
+cached bodies. No implementation is copied or installed automatically by BlueProbe.
 
-Run at this repository's root (in Aoi, at Aoi's root, prefixing test paths with `blueprobe/`) (the clone is preparation before testing, not network access during extraction).
+Run from this repository's root. Checkouts are prepared before the offline tests.
 
 ```bash
+mkdir -p .test-deps
 git clone https://github.com/myon-bioinformatics/MAKIMONO.git .test-deps/lab
-git -C .test-deps/lab checkout --detach 6a3fe3aac7e5ae939d2fe2720dfae002d5f0dd90
-test "$(git -C .test-deps/lab rev-parse HEAD)" = 6a3fe3aac7e5ae939d2fe2720dfae002d5f0dd90
+git -C .test-deps/lab checkout --detach c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91
+test "$(git -C .test-deps/lab rev-parse HEAD)" = c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91
+git clone --branch main https://github.com/myon-bioinformatics/QueRyu.git .test-deps/queryu
 export AOI_LAB_SOURCE_ROOT="$PWD/.test-deps/lab/src"
-export PYTHONPATH="$AOI_LAB_SOURCE_ROOT"
-uv run --python 3.15 python - <<'PY'
+export PYTHONPATH="$PWD/.test-deps/queryu:$AOI_LAB_SOURCE_ROOT"
+uv sync --locked
+uv run --locked --python 3.15 python - <<'PY'
 import os
 from pathlib import Path
-from mcp_toolcall_lab.adapters import css_inspect, html_snapshot
-from mcp_toolcall_lab import source_access
+from makimono.adapters import css_inspect, html_snapshot
+from makimono import source_access
 root = Path(os.environ['AOI_LAB_SOURCE_ROOT']).resolve()
 for module in (html_snapshot, css_inspect):
-    expected = root / 'mcp_toolcall_lab/adapters' / (module.__name__.rsplit('.', 1)[1] + '.py')
+    expected = root / 'makimono/adapters' / (module.__name__.rsplit('.', 1)[1] + '.py')
     assert Path(module.__file__).resolve() == expected, module.__file__
-assert Path(source_access.__file__).resolve() == root / 'mcp_toolcall_lab/source_access.py'
+assert Path(source_access.__file__).resolve() == root / 'makimono/source_access.py'
 PY
-uv run --python 3.15 pytest -q --require-blueprobe-lab-integration \
+uv run --locked --python 3.15 pytest -q --require-blueprobe-lab-integration \
   tests/test_blueprobe_html_source.py::test_optional_real_lab_extractor_reuses_all_calendar_rows \
   tests/test_blueprobe_html_compare.py::test_real_saved_npb_fixture_coverage_and_css \
+  tests/test_blueprobe_html_compare.py::test_real_saved_stylesheet_relocation_and_stale_references \
   tests/test_blueprobe_html_source.py::test_verified_cache_real_lab_snapshot_replay \
   --junitxml=build/test-results/lab-integration-3.15.xml
-# all tests with lab
-uv run --python 3.15 pytest -q --require-blueprobe-lab-integration
-# normal tests without lab. Run in an environment where lab is not installed separately.
-unset PYTHONPATH AOI_LAB_SOURCE_ROOT
-uv run --python 3.15 pytest -q
+# Full suite, including the real default extractor and cache CLI paths.
+uv run --locked --python 3.15 pytest -q --require-blueprobe-lab-integration
+# Normal suite without MAKIMONO in an environment where it is not installed.
+unset AOI_LAB_SOURCE_ROOT
+PYTHONPATH="$PWD/.test-deps/queryu" uv run --locked --python 3.15 pytest -q
 ```
 
-`--require-lab-integration` makes the 3 real-extractor tests mandatory, and does not treat not-collected, skip,
-or import failure as success. In normal mode, the 3 optional integration tests are skipped only when lab is absent.
-These tests block socket connections and verify extraction of 31 rows, coverage of 4 games in saved NPB HTML,
-duplicates, 1 cancellation and 1 non-official game, saved external CSS, unsupported selectors, and identical reruns.
+`--require-blueprobe-lab-integration` requires all four named integration cases to
+pass setup, call and teardown. Skips, missing imports and deselected cases fail the
+gate. These tests block socket connections and check extraction of 31 rows, coverage
+of 4 games in saved NPB HTML, duplicates, 1 cancellation and 1 non-official game,
+saved external CSS, unsupported selectors, stylesheet relocation and identical reruns.
 They also confirm that external CSS links and `@import` are not fetched automatically.
-The integration JUnit is saved even on failure, and the aggregator requires 6 reports in total: 5 normal and 1 integration.
+CI preserves both Python versions' JUnit reports even on failure.
 
 The following is past local verification as of PR #15 (2026-10-09, Python 3.14.8, lab snapshot of past patterns, Aoi's locked dependencies):
 

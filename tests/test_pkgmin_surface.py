@@ -1,21 +1,16 @@
-"""Used surface of requests, tqdm, and biopython, and the stdlib stand-ins.
+"""Regression checks for the historically empty requests/tqdm/Bio surface.
 
-The stand-ins export nothing: the tree does not call those packages. When the
-real packages are installed (``PKGMIN_REQUIRE_REAL=1`` in the CI job), the
-tests show that their usual entry points work and that the stand-ins still
-refuse those names.
+The live inventory guards new static imports; these tests retain the actual
+project-path traces, absence-check failure case and enrolled stand-in contract.
+Uncalled upstream API demonstrations are not project equivalence tests.
 """
 from __future__ import annotations
 
-import importlib.util
 import json
-import os
 import subprocess
 import sys
 import textwrap
 from pathlib import Path
-
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -31,18 +26,6 @@ MIN_FILES = {
     "Bio": ROOT / "pkgmin" / "biopython_min.py",
 }
 
-
-def _load(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path, submodule_search_locations=[])
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def _real(name: str):
-    if os.environ.get("PKGMIN_REQUIRE_REAL") == "1":
-        return importlib.import_module(name)
-    return pytest.importorskip(name)
 
 
 def test_absent_traceback_names_the_import(tmp_path: Path):
@@ -129,70 +112,3 @@ def test_workflow_absence_check_uses_the_declared_cli():
     present = run_cli(command, "require-absent", "sys", cwd=ROOT)
     assert present.returncode != 0
     assert "unexpected installed module: sys" in present.stderr
-
-
-def test_real_entry_points_work_and_are_not_the_used_surface():
-    """The usual calls succeed on the real packages and are absent from the stand-ins.
-
-    A one-shot GET, ``tqdm`` over three integers, and ``SeqIO.parse`` of a
-    two-base FASTA are the shapes a shrink would have copied. They are not
-    calls in this tree, so the stand-ins raise instead of answering them.
-    """
-    requests = _real("requests")
-    tqdm = _real("tqdm")
-    bio = _real("Bio.SeqIO")
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    import threading
-    from io import StringIO
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            body = b"ok"
-            self.send_response(200)
-            self.send_header("Content-Type", "text/plain")
-            self.send_header("Content-Length", "2")
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, fmt, *args):
-            return None
-
-    sys.path.insert(0, str(ROOT / "queryu"))
-    import urllib.request
-    from queryu import UrllibClient
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    url = f"http://127.0.0.1:{server.server_port}/ok"
-    try:
-        session = requests.Session()
-        session.trust_env = False
-        response = session.get(url, timeout=5)
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        urllib_body = UrllibClient(timeout=5, opener=opener).get(url).content
-    finally:
-        server.shutdown()
-        thread.join(timeout=2)
-    assert response.status_code == 200
-    assert response.content == urllib_body == b"ok"
-    assert list(tqdm.tqdm(range(3), disable=True)) == [0, 1, 2]
-    record = next(bio.parse(StringIO(">a\nAT\n"), "fasta"))
-    assert record.id == "a"
-    assert str(record.seq) == "AT"
-
-    requests_min = _load("requests_min_under_test", MIN_FILES["requests"])
-    tqdm_min = _load("tqdm_min_under_test", MIN_FILES["tqdm"])
-    bio_min = _load("bio_min_under_test", MIN_FILES["Bio"])
-    with pytest.raises(requests_min.UsedSurfaceError):
-        requests_min.get
-    with pytest.raises(requests_min.UsedSurfaceError):
-        requests_min.Session
-    with pytest.raises(tqdm_min.UsedSurfaceError):
-        tqdm_min.tqdm
-    with pytest.raises(bio_min.UsedSurfaceError):
-        bio_min.SeqIO
-    saved = json.loads(EVIDENCE.read_text(encoding="utf-8"))
-    assert saved["packages"]["requests"]["import_sites"] == []
-    assert saved["packages"]["tqdm"]["import_sites"] == []
-    assert saved["packages"]["biopython"]["import_sites"] == []

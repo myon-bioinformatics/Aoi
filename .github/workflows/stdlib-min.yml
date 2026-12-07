@@ -232,10 +232,8 @@ jobs:
         run: uv run --locked --python 3.15 pytest -q tests/test_pkgmin_surface.py
       - name: Install requests, tqdm, and biopython (pinned, hash-checked; not declared in pyproject.toml)
         run: uv pip install --require-hashes -r pkgmin/real-packages.txt
-      - name: Equivalence against the installed packages
-        env:
-          PKGMIN_REQUIRE_REAL: "1"
-        run: .venv/bin/python -m pytest -q tests/test_pkgmin_surface.py
+      # The used surface is empty: only project outputs and wrap observations
+      # are meaningful with the real packages installed.
       - name: Reference outputs with the real packages importable
         run: .venv/bin/python pkgmin/run_paths.py --inject none "${{ runner.temp }}/reference.json"
       - name: Wrap trace sees no project use

@@ -15,9 +15,6 @@ from draglib import load_vendored
 
 cli_args = load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")
 AOI_REPO = "myon-bioinformatics/Aoi"
-AOI_REPO_ID = 1402862784
-PARENT_REPO = "myon-bioinformatics/myon-bioinformatics"
-PARENT_REPO_ID = 638801160
 
 
 def _append_file(env_name: str, text: str) -> None:
@@ -25,25 +22,6 @@ def _append_file(env_name: str, text: str) -> None:
     if target:
         with open(target, "a", encoding="utf-8") as handle:
             handle.write(text)
-
-
-def _verified_ref(repo: str, ref: str, repo_id: int) -> dict:
-    identity = load_vendored("dragowing_gh_identity", "vendor/gh_identity/gh_identity.py")
-    try:
-        return identity.verified_repo_ref(repo, ref, expected_id=repo_id, expected_branch="main")
-    except (identity.Error, ValueError) as exc:
-        raise SystemExit(f"repository/ref verification failed: {exc}") from exc
-
-
-def cmd_resolve_aoi(*, ref: str, repo_id: int) -> int:
-    resolved = _verified_ref(AOI_REPO, ref, repo_id)
-    sha, shown_ref = resolved["sha"], resolved["ref"]
-    _append_file("GITHUB_OUTPUT", f"sha={sha}\n")
-    _append_file(
-        "GITHUB_STEP_SUMMARY",
-        f"## Aoi\n\n- ref: {shown_ref}\n- sha: {sha}\n- repository_id: {repo_id}\n",
-    )
-    return 0
 
 
 def cmd_verify_aoi(*, aoi_dir: Path, expected_sha: str, summary_heading: str) -> int:
@@ -54,49 +32,6 @@ def cmd_verify_aoi(*, aoi_dir: Path, expected_sha: str, summary_heading: str) ->
         raise SystemExit(f"{aoi_dir} HEAD {got} != expected {expected_sha}")
     cli_args.run_command(cli_args.Command(["uv", "--version"]), check=True, capture=False)
     _append_file("GITHUB_STEP_SUMMARY", f"Aoi {expected_sha}\n")
-    return 0
-
-
-def cmd_resolve_parent(*, repo_id: int) -> int:
-    sha = _verified_ref(PARENT_REPO, "refs/heads/main", repo_id)["sha"]
-    _append_file("GITHUB_OUTPUT", f"sha={sha}\n")
-    _append_file(
-        "GITHUB_STEP_SUMMARY",
-        f"## Parent\n\n- ref: refs/heads/main\n- sha: {sha}\n- repository_id: {repo_id}\n",
-    )
-    return 0
-
-
-def cmd_checkout_parent(*, parent_dir: Path, expected_sha: str) -> int:
-    if not re.fullmatch(r"[0-9a-f]{40}", expected_sha):
-        raise SystemExit(f"invalid PARENT_SHA: {expected_sha}")
-    env = {"GIT_TERMINAL_PROMPT": "0"}
-    cli_args.run_command(cli_args.Command(["git", "init", "-q", str(parent_dir)]), check=True, capture=False, env=cli_args.build_env(env))
-    cli_args.run_command(cli_args.Command(["git", "-C", str(parent_dir), "remote", "add", "origin", f"https://github.com/{PARENT_REPO}.git"]), check=True, capture=False, env=cli_args.build_env(env))
-    cli_args.run_command(cli_args.Command(["git", "-C", str(parent_dir), "fetch", "--depth", "1", "origin", expected_sha]), check=True, capture=False, env=cli_args.build_env(env))
-    cli_args.run_command(cli_args.Command(["git", "-C", str(parent_dir), "checkout", "-q", "FETCH_HEAD"]), check=True, capture=False, env=cli_args.build_env(env))
-    got = cli_args.run_command(cli_args.Command(["git", "-C", str(parent_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
-    if got != expected_sha:
-        raise SystemExit(f"{parent_dir} HEAD {got} != expected {expected_sha}")
-    dispatch = parent_dir / "pilot" / "vendor_dispatch.py"
-    if not dispatch.is_file():
-        raise SystemExit(f"missing {dispatch}")
-    _append_file("GITHUB_STEP_SUMMARY", f"## Parent checkout\n\n- sha: {expected_sha}\n")
-    return 0
-
-
-def cmd_verify_parent_runtime(*, parent_dir: Path, expected_sha: str) -> int:
-    if not re.fullmatch(r"[0-9a-f]{40}", expected_sha):
-        raise SystemExit(f"invalid PARENT_SHA: {expected_sha}")
-    got = cli_args.run_command(cli_args.Command(["git", "-C", str(parent_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
-    if got != expected_sha:
-        raise SystemExit(f"{parent_dir} HEAD {got} != expected {expected_sha}")
-    cli_args.run_command(cli_args.Command(["uv", "--version"]), check=True, capture=False)
-    if sys.version_info < (3, 12):
-        raise SystemExit(f"python >=3.12 required, got {sys.version_info}")
-    node_ver = cli_args.run_command(cli_args.Command(["node", "-p", "process.versions.node.split('.')[0]"]), check=True, capture=True).stdout.strip()
-    if not node_ver.isdigit() or int(node_ver) < 26:
-        raise SystemExit(f"node >= 26 required, got {node_ver!r}")
     return 0
 
 
@@ -229,25 +164,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    ra = sub.add_parser("resolve-aoi", help="Resolve Aoi SHA and verify repository ID.")
-    ra.add_argument("--ref", default=os.environ.get("AOI_REF_INPUT", "refs/heads/main"), help="Aoi ref or commit.")
-    ra.add_argument("--repo-id", type=int, default=int(os.environ.get("AOI_REPOSITORY_ID", str(AOI_REPO_ID))), help="Expected repository ID.")
-
     va = sub.add_parser("verify-aoi", help="Verify Aoi checkout SHA and emit step summary.")
     va.add_argument("--aoi", type=Path, default=Path(".test-deps/aoi"), help="Aoi checkout directory.")
     va.add_argument("--expected", default=os.environ.get("AOI_SHA", ""), help="Expected Aoi SHA.")
     va.add_argument("--summary-heading", default="Aoi", help="Summary format selector.")
-
-    rp = sub.add_parser("resolve-parent", help="Resolve parent main SHA and verify repository ID.")
-    rp.add_argument("--repo-id", type=int, default=int(os.environ.get("PARENT_REPOSITORY_ID", str(PARENT_REPO_ID))), help="Expected parent repository ID.")
-
-    cp = sub.add_parser("checkout-parent", help="Shallow checkout parent repository at expected SHA.")
-    cp.add_argument("--dir", type=Path, default=Path(".test-deps/parent"), help="Destination directory.")
-    cp.add_argument("--expected", default=os.environ.get("PARENT_SHA", ""), help="Expected parent SHA.")
-
-    vp = sub.add_parser("verify-parent-runtime", help="Verify parent checkout SHA and Python/Node floors.")
-    vp.add_argument("--dir", type=Path, default=Path(".test-deps/parent"), help="Parent checkout directory.")
-    vp.add_argument("--expected", default=os.environ.get("PARENT_SHA", ""), help="Expected parent SHA.")
 
     vq = sub.add_parser("verify-queryu-source", help="Verify pinned QueRyu source blob.")
     vq.add_argument("--dir", type=Path, default=Path(".test-deps/queryu"), help="QueRyu checkout directory.")
@@ -272,16 +192,8 @@ def main(argv: list[str] | None = None) -> int:
     cg.add_argument("--btk-dir", type=Path, default=Path(".test-deps/browser-test-kit"), help="BrowserTestKit directory.")
 
     args = parser.parse_args(argv)
-    if args.command == "resolve-aoi":
-        return cmd_resolve_aoi(ref=args.ref, repo_id=args.repo_id)
     if args.command == "verify-aoi":
         return cmd_verify_aoi(aoi_dir=args.aoi, expected_sha=args.expected, summary_heading=args.summary_heading)
-    if args.command == "resolve-parent":
-        return cmd_resolve_parent(repo_id=args.repo_id)
-    if args.command == "checkout-parent":
-        return cmd_checkout_parent(parent_dir=args.dir, expected_sha=args.expected)
-    if args.command == "verify-parent-runtime":
-        return cmd_verify_parent_runtime(parent_dir=args.dir, expected_sha=args.expected)
     if args.command == "verify-queryu-source":
         return cmd_verify_queryu_source(queryu_dir=args.dir)
     if args.command == "stdlib-real":

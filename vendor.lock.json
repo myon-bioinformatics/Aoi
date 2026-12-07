@@ -40,7 +40,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "b09d0b91e986a9773640fb3db4fda09bb0bf44ed",
+      "commit": "85f24cdfbb9ea8fe370b98cb94564bb6fa92e7a8",
       "source": "fleet_check.py",
       "destination": "vendor/fleet_check.py",
       "blob_sha": "21e84ea7bbee60235eaed3c0759458c8bf79d580",
@@ -58,11 +58,11 @@
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "e6878910545f97dfbb7ac26600562f45f8b70bfe",
+      "commit": "1448f4246a62b29e5ba4059b48ffb24dc278e59d",
       "source": "markdown.py",
       "destination": "vendor/markdown/markdown.py",
-      "blob_sha": "c0a182e6ac69d440c6b61d387efa2afe5d87a424",
-      "sha256": "65015809d5d346fc153134176312c7052db1d4e41bb128d9f818a24edbd5ecc6"
+      "blob_sha": "622bd1c48bb570054c2405f577678958f9dce213",
+      "sha256": "ea68336a8f22dc54978157e170a48e378b886a482adc24727bb964e1d53f3cd6"
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",
@@ -76,16 +76,16 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "4e9b0eaa056d30a99dedb381fcf0a1b66cd1a79c",
+      "commit": "85f24cdfbb9ea8fe370b98cb94564bb6fa92e7a8",
       "source": "tools/stdlib_min/numpy_min.py",
       "destination": "vendor/tools/stdlib_min/numpy_min.py",
-      "blob_sha": "31e8a929c626c0b276c6b1d44fcdb7cc8269c62a",
-      "sha256": "1478a0bd2271c3be4eb27f7c43421c41062d2cf83426f5f9a2a61b74c34542f3"
+      "blob_sha": "c2518b26acafe124adeb89d8543804b4adec85c5",
+      "sha256": "fcdd039e20ae91d197dc2f32c4205d1219e5b51f563a6f3e33c6f853224b423c"
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "635f5e416222c90e66e5afb4aa0de053012593d4",
+      "commit": "85f24cdfbb9ea8fe370b98cb94564bb6fa92e7a8",
       "source": "tools/stdlib_min/plotly_min.py",
       "destination": "vendor/tools/stdlib_min/plotly_min.py",
       "blob_sha": "c199ed7b832ad1439177885d1ac76cefe6478ae7",

@@ -39,9 +39,10 @@ HEATMAP_CSS = """@layer components{
 .hm-bar-step{flex:1 1 0;height:100%}
 .hm-cell-info{margin:.5rem 0;padding:.5rem .75rem;border-left:4px solid var(--ui-accent);background:var(--ui-bg);font-family:var(--ui-font-mono);font-size:.875rem;overflow-wrap:anywhere}
 .hm-view-scroll{border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:.75rem;background:repeating-conic-gradient(color-mix(in srgb,var(--ui-border) 22%,transparent) 0 25%,transparent 0 50%) 0 0/16px 16px}
+#view{width:max-content;background:var(--ui-panel)}
 .hm-view-scroll svg{display:block;max-width:none;height:auto}
 .hm-view-scroll rect[data-cell]{cursor:pointer}
-.hm-view-scroll rect[data-selected]{stroke:var(--ui-accent);stroke-width:3}
+.hm-view-scroll rect[data-selected]{outline:3px solid var(--hm-cell-ink,currentColor);outline-offset:-3px}
 .hm-details{margin:.75rem 0 0}
 .hm-details summary{cursor:pointer;font-weight:600}
 a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box}
@@ -52,7 +53,8 @@ a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizi
 
 # 🧩 Named PSWB exports used by this page; scroll.js also binds [data-ui-scroll] on load.
 MODULES = (("ui.js", ("copyText", "bindTheme")), ("scroll.js", ("refreshScroll",)), ("records.js", ("bindDrafts", "downloadText")),
-           ("imagestudio.js", ("heatmapColor", "pngPayload", "matrix")))
+           ("theme.js", ("contrast",)),
+           ("imagestudio.js", ("heatmapColor", "pngPayload", "matrix", "textLayout", "textFont")))
 
 PAGE = r"""<!doctype html>
 <html lang="ja">
@@ -389,7 +391,7 @@ SCRIPT = r"""(() => {
         }));
         select.value = String(chosen);
         el("trace-wrap").hidden = false;
-        return { source: traces[chosen], traceCount: traces.length };
+        return { source: parsed, matrixSource: traces[chosen], traceCount: traces.length };
       }
       el("trace-wrap").hidden = true;
       return { source: parsed, matrixSource: traces[0], traceCount: 1 };
@@ -425,31 +427,76 @@ SCRIPT = r"""(() => {
     const svgNS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(svgNS, "svg");
     const rows = data.z.length, cols = data.xlabels.length;
-    const cellW = 80, cellH = 40;
-    const gridW = cols * cellW, gridH = rows * cellH;
-    const maxYLen = Math.max(1, ...data.ylabels.map(v => String(v).length));
-    const left = includeAxes ? Math.min(200, Math.max(56, maxYLen * 11 + 18)) : 0;
-    const top = includeAxes ? 20 : 0;
-    const right = includeAxes ? 24 : 0;
-    const bottom = includeAxes ? 92 : 0;
-    const vbW = left + gridW + right;
-    const vbH = top + gridH + bottom;
-
-    svg.setAttribute("xmlns", svgNS);
-    svg.setAttribute("viewBox", `0 0 ${vbW} ${vbH}`);
-    if (vbW <= 860) {
-      svg.setAttribute("width", "100%");
-      svg.style.maxWidth = `${Math.max(vbW, 480)}px`;
-    } else {
-      svg.setAttribute("width", String(vbW));
-      svg.setAttribute("height", String(vbH));
-    }
+    const cellH = 40, valueSize = 14, axisSize = 13;
+    const font = ui.textFont({ font: "sans" });
 
     function append(tag, attrs, parent = svg) {
       const node = document.createElementNS(svgNS, tag);
       for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
       parent.append(node);
       return node;
+    }
+
+    // PSWB owns word/grapheme wrapping; the attached SVG supplies real font metrics.
+    // No canvas is allocated until the user requests a PNG.
+    svg.setAttribute("xmlns", svgNS);
+    el("view").append(svg);
+    // Keep whitespace identical in SVG measurement, preview, and standalone XML export.
+    const probe = append("text", { "font-family": font, "dominant-baseline": "central", x: 0, y: 0,
+      style: "white-space:pre", visibility: "hidden", "aria-hidden": "true" });
+    const measure = text => { probe.textContent = text; return probe.getComputedTextLength(); };
+    probe.setAttribute("font-size", String(valueSize));
+    // Preserve the complete numeric representation on one line, even for exponents.
+    // Ordinary values retain 80px cells; wider values gain padding instead of shrinking.
+    let cellW = 80;
+    if (data.labels) for (const row of data.z) for (const value of row) {
+      if (value !== null) cellW = Math.max(cellW, Math.ceil(measure(String(value))) + 16);
+    }
+    function wrap(label, width, fontSize) {
+      probe.setAttribute("font-size", String(fontSize));
+      const lines = ui.textLayout({ text: String(label), wrap: true, w: width, fontSize, font: "sans" }, measure).flat();
+      let measuredWidth = 0, halfHeight = 0;
+      for (const line of lines) {
+        measuredWidth = Math.max(measuredWidth, measure(line));
+        const box = probe.getBBox();
+        halfHeight = Math.max(halfHeight, -box.y, box.y + box.height);
+      }
+      return { label: String(label), lines, width: measuredWidth, lineHeight: Math.ceil(2 * halfHeight) + 2 };
+    }
+    const yLabels = includeAxes ? data.ylabels.map(label => wrap(label, 160, axisSize)) : [];
+    const xLabels = includeAxes ? data.xlabels.map(label => wrap(label, cellW - 12, axisSize)) : [];
+    const legend = includeAxes ? wrap(`${fmtNum(data.low)} → ${fmtNum(data.high)} ・ ${data.levels ? data.levels + "段階" : "連続色"} ・ 欠測は透明`, 200, 12) : null;
+    const axisLine = Math.max(18, ...yLabels.map(label => label.lineHeight), ...xLabels.map(label => label.lineHeight));
+    const legendLine = includeAxes ? Math.max(17, legend.lineHeight) : 17;
+    probe.remove();
+
+    const left = includeAxes ? Math.max(56, Math.ceil(Math.max(...yLabels.map(label => label.width))) + 20) : 0;
+    const top = includeAxes ? 20 : 0, right = includeAxes ? 24 : 0;
+    const rowHeights = data.z.map((_, y) => includeAxes ? Math.max(cellH, yLabels[y].lines.length * axisLine + 12) : cellH);
+    let gridH = 0;
+    const rowTops = rowHeights.map(height => { const start = gridH; gridH += height; return start; });
+    const gridW = cols * cellW;
+    const columnHeight = includeAxes ? Math.max(...xLabels.map(label => label.lines.length)) * axisLine : 0;
+    const barW = Math.min(240, Math.max(120, gridW));
+    const barY = top + gridH + 10 + columnHeight + 14;
+    const vbW = left + Math.max(gridW, includeAxes ? Math.max(barW, legend.width) : 0) + right;
+    const vbH = includeAxes ? barY + 14 + 10 + legend.lines.length * legendLine + 10 : gridH;
+    svg.setAttribute("viewBox", `0 0 ${vbW} ${vbH}`);
+    // Keep one SVG unit per CSS pixel. PSWB scroll.js provides overflow/keyboard access.
+    svg.setAttribute("width", String(vbW));
+    svg.setAttribute("height", String(vbH));
+
+    function axisText(label, axis, index, x, y, anchor, fontSize = axisSize, lineHeight = axisLine) {
+      const text = append("text", {
+        x, "text-anchor": anchor, "dominant-baseline": "central", "font-family": font,
+        "font-size": fontSize, fill: "currentColor", "data-axis-text": "1", "data-axis": axis,
+        "aria-label": label.label, style: "white-space:pre",
+      });
+      if (index !== null) text.setAttribute("data-index", String(index));
+      label.lines.forEach((line, i) => {
+        // Blank labels/paragraphs retain their source and line position, not an empty paint node.
+        if (line.trim()) append("tspan", { x, y: y + (i + 0.5) * lineHeight }, text).textContent = line;
+      });
     }
 
     if (includeAxes) {
@@ -462,12 +509,15 @@ SCRIPT = r"""(() => {
 
     data.z.forEach((row, y) => row.forEach((value, x) => {
       const fill = heatColor(value, data.low, data.high, data.levels);
+      const ink = value === null ? "currentColor"
+        : ui.contrast(fill, "#000000") >= ui.contrast(fill, "#FFFFFF") ? "#000000" : "#FFFFFF";
       const rect = append("rect", {
         x: left + x * cellW,
-        y: top + y * cellH,
+        y: top + rowTops[y],
         width: cellW,
-        height: cellH,
+        height: rowHeights[y],
         fill,
+        style: `--hm-cell-ink:${ink}`,
         tabindex: "0",
         "data-cell": `${y},${x}`,
       });
@@ -490,15 +540,14 @@ SCRIPT = r"""(() => {
       if (data.labels && value !== null) {
         const label = append("text", {
           x: left + x * cellW + cellW / 2,
-          y: top + y * cellH + cellH / 2,
+          y: top + rowTops[y] + rowHeights[y] / 2,
           "text-anchor": "middle",
           "dominant-baseline": "central",
-          "font-family": "Meiryo, メイリオ, sans-serif",
-          "font-size": "14",
-          fill: "#111827",
-          stroke: "#FFFFFF",
-          "stroke-width": "3",
-          "paint-order": "stroke",
+          "font-family": font,
+          "font-size": valueSize,
+          fill: ink,
+          "data-value-cell": `${y},${x}`,
+          "aria-label": String(value),
           "pointer-events": "none",
         });
         label.textContent = String(value);
@@ -506,36 +555,14 @@ SCRIPT = r"""(() => {
     }));
 
     if (includeAxes) {
-      data.ylabels.forEach((yl, y) => {
-        const t = append("text", {
-          x: left - 10,
-          y: top + (y + 0.5) * cellH,
-          "text-anchor": "end",
-          "dominant-baseline": "central",
-          "font-family": "Meiryo, メイリオ, sans-serif",
-          "font-size": "13",
-          fill: "currentColor",
-          "data-axis-text": "1",
-        });
-        t.textContent = String(yl);
+      yLabels.forEach((label, y) => {
+        axisText(label, "row", y, left - 10,
+          top + rowTops[y] + (rowHeights[y] - label.lines.length * axisLine) / 2, "end");
       });
-      const step = cols > 16 ? Math.ceil(cols / 16) : 1;
-      data.xlabels.forEach((xl, x) => {
-        if (x % step !== 0) return;
-        const t = append("text", {
-          x: left + (x + 0.5) * cellW,
-          y: top + gridH + 20,
-          "text-anchor": "middle",
-          "font-family": "Meiryo, メイリオ, sans-serif",
-          "font-size": "13",
-          fill: "currentColor",
-          "data-axis-text": "1",
-        });
-        t.textContent = String(xl);
+      xLabels.forEach((label, x) => {
+        axisText(label, "column", x, left + (x + 0.5) * cellW, top + gridH + 10, "middle");
       });
 
-      const barY = top + gridH + 42;
-      const barW = Math.min(240, Math.max(120, gridW));
       if (data.levels) {
         const count = Math.min(data.levels, 32);
         const sw = barW / count;
@@ -561,15 +588,7 @@ SCRIPT = r"""(() => {
         stroke: "currentColor",
         "stroke-opacity": "0.45",
       });
-      const legendText = append("text", {
-        x: left,
-        y: barY + 34,
-        "font-family": "Meiryo, メイリオ, sans-serif",
-        "font-size": "12",
-        fill: "currentColor",
-        "data-axis-text": "1",
-      });
-      legendText.textContent = `${fmtNum(data.low)} → ${fmtNum(data.high)} ・ ${data.levels ? data.levels + "段階" : "連続色"} ・ 欠測は透明`;
+      axisText(legend, "legend", null, left, barY + 24, "start", 12, legendLine);
     }
     return svg;
   }
@@ -822,7 +841,6 @@ SCRIPT = r"""(() => {
 
       const includeAxes = el("export-axes").checked;
       const svg = buildSVG(data, includeAxes);
-      el("view").append(svg);
 
       const rows = data.z.length, cols = data.xlabels.length;
       const layer = { id: "heatmap", kind: "heatmap", name: "Heatmap", x: 80, y: 90, w: 1120, h: 520, rotation: 0, opacity: 1, ...data, palette: [...PALETTE] };

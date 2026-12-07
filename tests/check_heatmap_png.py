@@ -1,24 +1,25 @@
-"""Exercise the built page in a local ChromeDriver session (stdlib only)."""
-import json
+"""Check heatmap exports and browser readability through canonical BTK APIs.
+
+Run in BrowserTestKit's existing browser group; no consumer driver or dependency.
+Axis/legend and numeric cell paint use observe_svg_text with their declared
+backgrounds. Geometry is shared, while labels/data/export policy is local.
+"""
+import argparse, base64, hashlib, importlib.metadata, json, sys
 from pathlib import Path
-import subprocess
-import sys
-import time
-from urllib.error import URLError
-from urllib.request import Request, urlopen
 
 
-def command(method, path, data=None):
-    body = None if data is None else json.dumps(data).encode()
-    request = Request("http://127.0.0.1:9515" + path, data=body, method=method,
-                      headers={"Content-Type": "application/json"})
-    with urlopen(request, timeout=40) as response:
-        return json.load(response)["value"]
-
-
-CHECK = """
-const done = arguments[0];
-(async () => {
+CHECK = r"""
+async () => {
+  if (!document.querySelector('#status').textContent.includes('2行 × 3列') ||
+      !document.querySelector('a[download="scene.json"]') ||
+      document.querySelectorAll('#view rect[data-cell]').length !== 6) throw Error('initial 2x3 editor is missing');
+  const within = promise => {
+    let timer;
+    return Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error("export did not finish within 10s")), 10000);
+    })]).finally(() => clearTimeout(timer));
+  };
+  const originalClick = HTMLAnchorElement.prototype.click;
   let canvases = 0;
   const create = document.createElement.bind(document);
   document.createElement = (tag, ...args) => {
@@ -37,7 +38,7 @@ const done = arguments[0];
   });
   document.querySelector("#size").value = "512";
   document.querySelector("#png").click();
-  let [name, url] = await downloadPromise;
+  let [name, url] = await within(downloadPromise);
   let blob = await (await fetch(url)).blob();
   let image = await createImageBitmap(blob);
   if (canvases !== 1 || name !== "heatmap.png" || blob.type !== "image/png" ||
@@ -46,6 +47,7 @@ const done = arguments[0];
   ctx.drawImage(image, 0, 0);
   if (ctx.getImageData(10, 10, 1, 1).data[3] !== 255 ||
       ctx.getImageData(500, 10, 1, 1).data[3] !== 0) throw Error("missing cell transparency");
+  const pngBase64 = PySaiyanWeBoo.pngPayload(new Uint8Array(await blob.arrayBuffer())).base64;
 
   // 2. Labeled SVG/PNG export (axes checked) + CSV sample + transpose + zmin/zmax + cell click + Base64
   document.querySelector("#export-axes").checked = true;
@@ -76,10 +78,14 @@ const done = arguments[0];
   const restored = [...pswbImageStudio.svg(scene).matchAll(/fill="([^"]+)"><title>/g)].map(match => match[1]);
   if (JSON.stringify(preview) !== JSON.stringify(restored)) throw Error("Image Studio colors differ from preview");
 
+  const base64Done = new Promise(resolve => {
+    const observer = new MutationObserver(() => {
+      if (document.querySelector("#b64status").textContent) { observer.disconnect(); resolve(); }
+    });
+    observer.observe(document.querySelector("#b64status"), {childList:true, subtree:true});
+  });
   document.querySelector("#base64").click();
-  for (let i = 0; i < 40 && !document.querySelector("#b64text").value; i++) {
-    await new Promise(r => setTimeout(r, 50));
-  }
+  await within(base64Done);
   if (!document.querySelector("#b64text").value.startsWith("data:image/png;base64,")) {
     throw Error("Base64 PNG export failed");
   }
@@ -92,9 +98,11 @@ const done = arguments[0];
 
   // 4. Wide matrix stays inside mobile viewport (no document-level horizontal overflow)
   const wideRow = Array.from({ length: 24 }, (_, i) => i);
+  document.querySelector('#transpose').checked = false;
   document.querySelector("#source").value = JSON.stringify([wideRow, wideRow]);
   document.querySelector("#format").value = "json";
   document.querySelector("form").requestSubmit();
+  if (document.querySelectorAll('#view [data-axis="column"]').length !== 24) throw Error('wide matrix lost column labels');
   if (document.documentElement.scrollWidth > window.innerWidth) {
     throw Error("horizontal overflow on mobile: " + document.documentElement.scrollWidth + " > " + window.innerWidth);
   }
@@ -116,35 +124,481 @@ const done = arguments[0];
   if (!document.querySelector("#status").hasAttribute("data-error") ||
       document.querySelector('a[download="scene.json"]')) throw Error("ragged matrix was accepted");
 
-  done("ok");
-})().catch(error => done(String(error)));
+  document.createElement = create;
+  HTMLAnchorElement.prototype.click = originalClick;
+  return {status:"pass", png_base64:pngBase64, png:{width:512,height:128,missing_alpha:0},
+    contracts:["initial 2x3","SVG-only redraw","PNG download","null transparency","CSV","palette", "Base64", "theme", "wide scroll and all 24 labels", "source", "ragged input"]};
+}
 """
 
 
-def main():
-    driver = subprocess.Popen(["chromedriver", "--port=9515"])
-    try:
-        for _ in range(100):
-            try:
-                command("GET", "/status")
-                break
-            except URLError:
-                time.sleep(0.1)
-        session = command("POST", "/session", {"capabilities": {"alwaysMatch": {
-            "browserName": "chrome", "goog:chromeOptions": {"args": ["--headless", "--no-sandbox"]}
-        }}})["sessionId"]
-        path = "/session/" + session
+VALUES = [[0, None, 2, -3, 4, 5, 6], [7, 8, 9, 10, 11, 12, 13]]
+FIXTURES = {
+    "short": {"z": VALUES, "x": list("月火水木金土日"), "y": ["朝", "夜"]},
+    "long": {"z": VALUES,
+             "x": [f"列{i}_日本語ABC0123456789混合ラベル_検査対象XYZ987654321" for i in range(7)],
+             "y": [f"行{i}_日本語ABC0123456789混合ラベル_完全保持XYZ987654321" for i in range(2)]},
+    "edge": {"z": [[9007199254740991, -9007199254740991, 1.2345678901234567e-200,
+                     -1.2345678901234567e-200, 0, None, 1e-7], [1, 2, 3, 4, 5, 6, 7]],
+             "x": ["", " \t", "\n", "前半\n\n後半", "日本語" + " " * 100 + "ABC123", "列6", "終端\n"],
+             "y": [" \n", "行二\n\n日本語"]},
+}
+
+
+def draw(page, data, theme, *, transpose=False, flip=False):
+    source = {"data": [None, {"type": "scatter", "x": [99]},
+                       {"type": "heatmap", **data}, {"type": "heatmap", "z": [[999]]}],
+              "layout": {"title": "元のデータを保持"}}
+    page.evaluate("""({source, theme, transpose, flip}) => {
+      document.querySelector('#reset-draft').click();
+      const themeSelect = document.querySelector('[data-ui-theme-switch]');
+      themeSelect.value = theme; themeSelect.dispatchEvent(new Event('change'));
+      document.querySelector('#source').value = JSON.stringify(source);
+      document.querySelector('#format').value = 'json';
+      document.querySelector('#transpose').checked = transpose;
+      document.querySelector('#flip-y').checked = flip;
+      document.querySelector('#heatmap-form').requestSubmit();
+    }""", dict(source=source, theme=theme, transpose=transpose, flip=flip))
+    page.wait_for_function("document.querySelector('#view svg') && !document.querySelector('#status').hasAttribute('data-error')")
+    page.evaluate("document.fonts.ready")
+    return source
+
+
+def transformed(data, transpose=False, flip=False):
+    z, x, y = [row[:] for row in data["z"]], data["x"][:], data["y"][:]
+    if flip:
+        z.reverse()
+        y.reverse()
+    if transpose:
+        z, x, y = [list(column) for column in zip(*z)], y, x
+    return {"z": z, "xlabels": x, "ylabels": y}
+
+
+def check_semantics(page, source, expected):
+    from btklib.platform_adapter import contains_box
+
+    strings = page.evaluate("""data => ({x:data.xlabels.map(String), y:data.ylabels.map(String),
+      z:data.z.map(row=>row.map(value=>value===null ? null : String(value)))})""", expected)
+    actual = page.evaluate("""async () => {
+      const svg = document.querySelector('#view svg');
+      const exported = new DOMParser().parseFromString(await (await fetch(
+        document.querySelector('a[download="heatmap.svg"]').href)).text(), 'image/svg+xml');
+      const cells = root => [...root.querySelectorAll('rect[data-cell]')].map(e => ({
+        id:e.dataset.cell, title:e.querySelector('title').textContent, fill:e.getAttribute('fill')}));
+      const values = root => [...root.querySelectorAll('text[data-value-cell]')].map(e=>({
+        id:e.dataset.valueCell, label:e.getAttribute('aria-label'),text:e.textContent,
+        fill:e.getAttribute('fill'),size:e.getAttribute('font-size')}));
+      const axes = root => [...root.querySelectorAll('text[data-axis]')].map(e=>({
+        axis:e.dataset.axis,index:e.dataset.index,label:e.getAttribute('aria-label'),
+        font:e.getAttribute('font-family'),size:e.getAttribute('font-size'),
+        lines:[...e.querySelectorAll('tspan')].map(s=>s.textContent),
+        positions:[...e.querySelectorAll('tspan')].map(s=>[s.getAttribute('x'),s.getAttribute('y')])}));
+      const geometry = root => [...root.querySelectorAll('text[data-axis] > tspan')].map(e=>{
+        const b=e.getBBox();return {x:b.x,y:b.y,width:b.width,height:b.height,length:e.getComputedTextLength()};});
+      // Reparse as XML and attach: namespace/white-space changes can otherwise
+      // preserve all text/attributes yet clip the actual downloaded SVG/PNG.
+      const exportSvg = document.importNode(exported.documentElement, true);
+      exportSvg.style.cssText += ';position:fixed;left:0;top:0;visibility:hidden;pointer-events:none';
+      document.body.append(exportSvg);
+      try {
+      const vb=exportSvg.viewBox.baseVal;
+      return {scene:await (await fetch(document.querySelector('a[download="scene.json"]').href)).json(),
+        cells:cells(svg), exported:cells(exported), invalid:!!exported.querySelector('parsererror'),
+        values:values(svg), export_values:values(exported),
+        export_axes:axes(exported), axes:axes(svg),
+        axis_geometry:geometry(svg), export_axis_geometry:geometry(exportSvg),
+        export_viewbox:{x:vb.x,y:vb.y,width:vb.width,height:vb.height},
+        missing_table:document.querySelectorAll('#data-table td[data-missing]').length,
+        table_columns:[...document.querySelectorAll('#data-table thead th')].slice(1).map(e=>e.textContent),
+        table_rows:[...document.querySelectorAll('#data-table tbody tr')].map(e=>[...e.children].map(c=>c.textContent)),
+        export_interaction:exported.querySelectorAll('[tabindex],[data-selected]').length};
+      } finally { exportSvg.remove(); }
+    }""")
+    assert actual["scene"]["schema"] == "ironmate-image-studio/1"
+    assert actual["scene"]["source"] == source, "scene lost original multi-trace source"
+    assert {key: actual["scene"]["layers"][0][key] for key in expected} == expected
+    expected_ids = [f"{r},{c}" for r, row in enumerate(expected["z"]) for c in range(len(row))]
+    assert [cell["id"] for cell in actual["cells"]] == expected_ids, "cell identifiers changed"
+    assert actual["cells"] == actual["exported"] and not actual["invalid"]
+    assert not actual["export_interaction"], "SVG export retained preview interaction state"
+    missing = 0
+    for cell, (r, c) in zip(actual["cells"], ((r, c) for r, row in enumerate(expected["z"]) for c in range(len(row)))):
+        value = expected["z"][r][c]
+        missing += value is None
+        assert cell["title"] == f'{strings["y"][r]} / {strings["x"][c]} / {"欠測" if value is None else strings["z"][r][c]}'
+        assert (cell["fill"] == "none") == (value is None), "missing cell paint changed"
+    assert actual["missing_table"] == missing
+    assert actual["table_columns"] == strings["x"]
+    assert actual["table_rows"] == [[strings["y"][r], *("欠測" if v is None else v for v in row)]
+                                    for r, row in enumerate(strings["z"])]
+    assert actual['values'] == actual['export_values'], 'export changed cell text or paint'
+    assert [(item['id'], item['label'], item['text']) for item in actual['values']] == [
+        (f'{r},{c}', value, value) for r, row in enumerate(strings['z']) for c, value in enumerate(row) if value is not None]
+    labels = [axis["label"] for axis in actual["axes"]]
+    assert actual["export_axes"] == actual["axes"], "export changed label text, font or line positions"
+    assert actual['export_axis_geometry'] == actual['axis_geometry'], 'XML export changed measured label geometry'
+    assert all(contains_box(actual['export_viewbox'], box, tolerance=0) for box in actual['export_axis_geometry']), 'exported label exceeds its viewBox'
+    for axis in actual["axes"]:
+        if axis['label'].strip():
+            assert axis["lines"] and all(line.strip() for line in axis["lines"]), "empty or missing painted lines"
+        else:
+            assert axis['lines'] == [], 'intentional blank axis should retain only its semantic node'
+        assert "".join("".join(axis["lines"]).split()) == "".join(axis["label"].split()), "wrapped text lost characters"
+        if axis['label'] == '前半\n\n後半':
+            assert axis['lines'] == ['前半', '後半']
+            assert float(axis['positions'][1][1]) - float(axis['positions'][0][1]) > 2 * float(axis['size']), 'blank paragraph spacing collapsed'
+    for axis, key in (("row", "ylabels"), ("column", "xlabels")):
+        selected = [item for item in actual["axes"] if item["axis"] == axis]
+        assert [(item["index"], item["label"]) for item in selected] == [(str(i), str(label)) for i, label in enumerate(expected[key])]
+    assert sum(axis["axis"] == "legend" for axis in actual["axes"]) == 1
+    return {"status": "pass", "cells": len(actual["cells"]), "missing": missing,
+            "original_source": True, "svg_export": True, "labels": labels,
+            "export_axis_geometry": actual['export_axis_geometry'], "export_viewbox": actual['export_viewbox']}
+
+
+def save_exports(page, output, stem):
+    texts = page.evaluate("""async () => Object.fromEntries(await Promise.all(
+      ['heatmap.svg','scene.json'].map(async name => [name, await (await fetch(
+        document.querySelector(`a[download="${name}"]`).href)).text()])) )""")
+    for name, text in texts.items():
+        (output / f'{stem}-{name}').write_text(text, encoding='utf-8')
+    page.locator('#size').select_option('512')
+    page.locator('#base64').click()
+    page.wait_for_function("!document.querySelector('#base64').disabled && document.querySelector('#b64text').value.startsWith('data:image/png;base64,')")
+    measured = page.evaluate("""async () => {
+      const uri=document.querySelector('#b64text').value, svg=document.querySelector('#view svg'), vb=svg.viewBox.baseVal;
+      const image=await createImageBitmap(await (await fetch(uri)).blob());
+      const context=new OffscreenCanvas(image.width,image.height).getContext('2d');
+      context.drawImage(image,0,0);
+      const alpha = selector => {const r=svg.querySelector(selector);return context.getImageData(
+        Math.floor((+r.getAttribute('x') + +r.getAttribute('width')/2)*image.width/vb.width),
+        Math.floor((+r.getAttribute('y') + +r.getAttribute('height')/2)*image.height/vb.height),1,1).data[3];};
+      const scale=512/Math.max(vb.width,vb.height);
+      return {width:image.width,height:image.height,expected_width:Math.round(vb.width*scale),
+        expected_height:Math.round(vb.height*scale), missing_alpha:alpha('rect[data-cell][fill="none"]'),
+        painted_alpha:alpha('rect[data-cell]:not([fill="none"])'),base64:uri.split(',')[1]};
+    }""")
+    (output / f'{stem}-heatmap.png').write_bytes(base64.b64decode(measured.pop('base64'), validate=True))
+    assert (measured['width'], measured['height']) == (measured['expected_width'], measured['expected_height']), measured
+    assert measured['missing_alpha'] == 0 and measured['painted_alpha'] == 255, measured
+    return {'status': 'pass', 'svg': f'{stem}-heatmap.svg', 'scene': f'{stem}-scene.json',
+            'png': f'{stem}-heatmap.png', **measured}
+
+
+def selectors_for(expected):
+    return ([f'#view [data-axis="row"][data-index="{i}"]' for i in range(len(expected["ylabels"]))]
+            + [f'#view [data-axis="column"][data-index="{i}"]' for i in range(len(expected["xlabels"]))]
+            + ['#view [data-axis="legend"]'])
+
+
+def value_selectors(expected):
+    return [(f'#view text[data-value-cell="{r},{c}"]', f'#view rect[data-cell="{r},{c}"]')
+            for r, row in enumerate(expected['z']) for c, value in enumerate(row) if value is not None]
+
+
+def observe_values(page, expected):
+    from btklib.svg_text import observe_svg_text
+
+    observations = [dict(cell=cell, text=text, **observe_svg_text(page.locator(text),
+        background_selector=cell.removeprefix('#view '), background_kind='svg_rect',
+        minimum_css_px=14, minimum_contrast=4.5)) for text, cell in value_selectors(expected)]
+    expected_count = len(observations)
+    actual_count = page.locator('#view text[data-value-cell]').count()
+    return {'status': 'pass' if actual_count == expected_count and all(
+        observation['status'] == 'pass' and observation['count'] == 1 for observation in observations) else 'fail',
+        'expected_count': expected_count, 'actual_count': actual_count, 'cells': observations}
+
+
+def observe(page, expected, *, reachability=True):
+    from btklib.platform_adapter import contains_box, layout_checkpoint
+    from btklib.svg_text import observe_svg_text
+
+    all_selectors = selectors_for(expected)
+    labels = [*expected['ylabels'], *expected['xlabels']]
+    selectors = [selector for selector, label in zip(all_selectors[:-1], labels) if str(label).strip()] + [all_selectors[-1]]
+    paint = observe_svg_text(page.locator(','.join(selectors)), background_selector='#view',
+                             minimum_css_px=12, minimum_contrast=4.5)
+    value_paint = observe_values(page, expected)
+    cell_selectors = [f'#view rect[data-cell="{r},{c}"]' for r, row in enumerate(expected['z']) for c in range(len(row))]
+    line_selectors = []
+    for selector in selectors:
+        count = page.locator(selector + ' > tspan').count()
+        # Keep an absent/empty parent selector so BTK reports missing/empty geometry.
+        line_selectors.extend([selector + f' > tspan:nth-of-type({i + 1})' for i in range(count)] or [selector])
+    pairs = value_selectors(expected)
+    layout = layout_checkpoint(page, line_selectors + cell_selectors + [text for text, _ in pairs], duration_ms=48, targets=[])
+    expected_overlaps = {f'overlap:{cell}:{text}' for text, cell in pairs}
+    svg_box, background_box = page.locator('#view svg').bounding_box(), page.locator('#view').bounding_box()
+    failures = [reason for reason in layout['failed'] if not reason.startswith('outside:') and reason not in expected_overlaps]
+    if paint['status'] != 'pass' or paint['count'] != len(selectors):
+        failures.append('text_readability_or_count')
+    if value_paint['status'] != 'pass':
+        failures.append('cell_text_readability_or_count')
+    for box in layout['boxes']:
+        if not contains_box(svg_box, box) or not contains_box(background_box, box):
+            failures.append('outside_svg_or_background:' + box['selector'])
+    structure = page.locator('#view text[data-axis]').evaluate_all("""nodes => nodes.map(e=>({
+      axis:e.dataset.axis,index:e.dataset.index??null,label:e.getAttribute('aria-label'), text:e.textContent,
+      box:e.getBoundingClientRect().toJSON()}))""")
+    expected_keys = [('row', str(i)) for i in range(len(expected['ylabels']))] + [
+        ('column', str(i)) for i in range(len(expected['xlabels']))] + [('legend', None)]
+    parents = [item['box'] for item in structure if item['label'].strip()]
+    if [(item['axis'], item['index']) for item in structure] != expected_keys or any(
+            not item['label'].strip() and item['text'] for item in structure):
+        failures.append('axis_semantic_presence')
+    if len(parents) != len(selectors) or any(not contains_box(svg_box, box) or not contains_box(background_box, box) for box in parents):
+        failures.append('axis_group_containment_or_count')
+    # Offscreen boxes are only accepted inside the bounded, scrollable SVG.
+    scroller = page.locator('.hm-view-scroll')
+    scroll = scroller.evaluate("""e => ({overflow:getComputedStyle(e).overflowX,
+      client:e.clientWidth, content:e.scrollWidth, document:document.documentElement.scrollWidth,
+      viewport:document.documentElement.clientWidth})""")
+    if scroll['overflow'] not in ('auto', 'scroll') or scroll['document'] > scroll['viewport'] + .5:
+        failures.append('unbounded_scroll')
+    reached = []
+    if reachability and not failures:
+        for selector in [*selectors, *(text for text, _ in pairs)]:
+            node = page.locator(selector)
+            node.scroll_into_view_if_needed()
+            box = node.bounding_box()
+            clip = scroller.evaluate("""e => {const r=e.getBoundingClientRect();return {
+              x:r.x+e.clientLeft,y:r.y+e.clientTop,width:e.clientWidth,height:e.clientHeight};}""")
+            viewport = {'x': 0, 'y': 0, **page.viewport_size}
+            good = contains_box(clip, box) and contains_box(viewport, box)
+            reached.append({'selector': selector, 'box': box, 'clip': clip, 'in_view': good})
+            if not good:
+                failures.append('unreachable:' + selector)
+    return {'status': 'fail' if failures else 'pass', 'failed': failures, 'paint': paint, 'value_paint': value_paint,
+            'intentional_blank_axes': len(all_selectors) - len(selectors), 'expected_overlaps': sorted(expected_overlaps),
+            'layout': layout, 'svg_box': svg_box, 'background_box': background_box,
+            'scroll': scroll, 'reached': reached}
+
+
+MUTATIONS = {
+    'shrink': "svg.style.width = `${svg.viewBox.baseVal.width / 2}px`; svg.style.height = `${svg.viewBox.baseVal.height / 2}px`",
+    'background-fill': "text.style.fill = getComputedStyle(document.querySelector('#view')).backgroundColor",
+    'transparent-fill': "text.style.fill = 'transparent'",
+    'zero-opacity': "text.style.opacity = '0'",
+    'overlap': "const a=text.getBBox(),b=other.getBBox(); other.setAttribute('transform',`translate(${a.x-b.x} ${a.y-b.y})`)",
+    'intra-label-overlap': "const spans=[...text.querySelectorAll('tspan')]; spans.forEach(e=>e.setAttribute('y',spans[0].getAttribute('y')))",
+    'outside-viewbox': "text.setAttribute('transform', 'translate(-10000 0)')",
+    'missing-label': "text.remove()",
+}
+
+VALUE_MUTATIONS = {
+    'value-same-fill': "text.style.fill = svg.querySelector('rect[data-cell=\"0,0\"]').getAttribute('fill')",
+    'value-outside-cell': "text.setAttribute('transform','translate(120 0)')",
+    'value-missing': "text.remove()",
+}
+
+
+def check_mutations(page, expected, *, values=False):
+    before = page.locator('#view').inner_html()
+    evidence = {}
+    for name, code in (VALUE_MUTATIONS if values else MUTATIONS).items():
+        # Keep the original nodes and listeners; restore each exact attribute set/order.
+        page.evaluate("""({code,values}) => {
+          const svg=document.querySelector('#view svg'), text=svg.querySelector(values ? '[data-value-cell="0,0"]' : '[data-axis="column"]'),
+            other=svg.querySelector('[data-axis="column"][data-index="1"]');
+          const nodes=[svg,text,other,...text.querySelectorAll('tspan')];
+          globalThis.heatmapRestore = {parent:text.parentNode, text, next:text.nextSibling,
+            nodes,attrs:nodes.map(e=>[...e.attributes].map(a=>[a.name,a.value]))};
+          (new Function('svg','text','other',code))(svg,text,other);
+        }""", {'code': code, 'values': values})
         try:
-            command("POST", path + "/window/rect", {"width": 390, "height": 844})
-            command("POST", path + "/url", {"url": Path(sys.argv[1]).resolve().as_uri()})
-            result = command("POST", path + "/execute/async", {"script": CHECK, "args": []})
-            assert result == "ok", result
+            observation = observe(page, expected, reachability=False)
+            assert observation['status'] == 'fail', f'undetected mutation: {name}'
+            evidence[name] = observation
         finally:
-            command("DELETE", path)
+            page.evaluate("""() => {
+              const saved=globalThis.heatmapRestore;
+              if (!saved.text.isConnected) saved.parent.insertBefore(saved.text,saved.next);
+              saved.nodes.forEach((e,i)=>{for(const a of [...e.attributes])e.removeAttribute(a.name);
+                for(const [name,value] of saved.attrs[i])e.setAttribute(name,value);});
+              delete globalThis.heatmapRestore;
+            }""")
+        assert page.locator('#view').inner_html() == before, f'DOM not restored after {name}'
+    assert observe(page, expected)['status'] == 'pass', 'restored baseline failed'
+    return evidence
+
+
+def check_keyboard(page, expected):
+    from btklib.platform_adapter import contains_box
+    from btklib.svg_text import observe_svg_text
+
+    scroller = page.locator('.hm-view-scroll')
+    assert scroller.get_attribute('role') == 'region' and scroller.get_attribute('tabindex') == '0'
+    assert 'ヒートマップ' in scroller.get_attribute('aria-label')
+    state = """e => ({left:e.scrollLeft, maximum:e.scrollWidth-e.clientWidth,
+      document:document.documentElement.scrollLeft,focused:document.activeElement===e})"""
+    # Finish the previous observation's scroll events before starting real keyboard actions.
+    page.evaluate('() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+    scroller.focus()
+    keys = []
+    end = None
+    for key, destination in (('Home', 'start'), ('End', 'end'), ('ArrowRight', 'end'), ('ArrowLeft', 'before_end'), ('Home', 'start'), ('ArrowRight', 'after_start'), ('Home', 'start')):
+        scroller.press(key)
+        # PSWB synchronizes its companion scrollbar on the browser's next frame.
+        page.evaluate('() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+        current = scroller.evaluate(state)
+        if key == 'End':
+            end = current['left']
+            assert end > 0
+            clip = scroller.evaluate("""e => {const r=e.getBoundingClientRect();return {
+              x:r.x+e.clientLeft,y:r.y+e.clientTop,width:e.clientWidth,height:e.clientHeight};}""")
+            for target in (f'#view rect[data-cell="0,{len(expected["xlabels"]) - 1}"]', selectors_for(expected)[-2]):
+                assert contains_box(clip, page.locator(target).bounding_box()), 'End did not reveal the final column'
+        # Native scroll clamping can differ from scrollWidth-clientWidth with a stable gutter.
+        # Prove the actual keyboard endpoint, its final cell, and inability to advance farther.
+        wanted = {'start': 0, 'end': end, 'before_end': max(0, (end or 0) - 100), 'after_start': min(100, end or 0)}[destination]
+        assert abs(current['left'] - wanted) <= 1 and current['document'] == 0 and current['focused'], (key, current, wanted)
+        keys.append({'key': key, **current})
+    reached = []
+    for r, row in enumerate(expected['z']):
+        for c, value in enumerate(row):
+            page.keyboard.press('Tab')
+            page.evaluate('() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+            focused = page.evaluate("""() => {
+              const cell=document.activeElement, scroller=document.querySelector('.hm-view-scroll'), clip=scroller.getBoundingClientRect();
+              const value=document.querySelector(`[data-value-cell="${cell.dataset.cell}"]`);
+              return {id:cell.dataset.cell,selected:cell.hasAttribute('data-selected'),box:cell.getBoundingClientRect().toJSON(),
+                clip:{x:clip.x+scroller.clientLeft,y:clip.y+scroller.clientTop,width:scroller.clientWidth,height:scroller.clientHeight},
+                info:document.querySelector('#cell-info').textContent,
+                value_fill:value ? getComputedStyle(value).fill : null,value_box:value ? value.getBoundingClientRect().toJSON() : null,
+                outline:{style:getComputedStyle(cell).outlineStyle,width:getComputedStyle(cell).outlineWidth,
+                  offset:getComputedStyle(cell).outlineOffset,color:getComputedStyle(cell).outlineColor}};
+            }""")
+            assert focused['id'] == f'{r},{c}' and focused['selected'], focused
+            assert '選択セル' in focused['info'] and contains_box(focused['clip'], focused['box']), focused
+            assert contains_box({'x': 0, 'y': 0, **page.viewport_size}, focused['box']), focused
+            assert focused['outline']['style'] == 'solid' and float(focused['outline']['width'].removesuffix('px')) > 0
+            assert float(focused['outline']['offset'].removesuffix('px')) < 0
+            if value is not None:
+                assert focused['outline']['color'] == focused['value_fill'], 'selection lost the readable cell ink'
+                inset = float(focused['outline']['width'].removesuffix('px'))
+                box = focused['box']
+                safe = {'x': box['x'] + inset, 'y': box['y'] + inset,
+                        'width': box['width'] - 2 * inset, 'height': box['height'] - 2 * inset}
+                assert contains_box(safe, focused['value_box'], tolerance=0), 'selection outline crosses value text'
+            reached.append(focused)
+    selected = reached[-1]['id']
+    painted = observe_svg_text(page.locator(f'#view [data-value-cell="{selected}"]'),
+        background_selector=f'rect[data-cell="{selected}"]', background_kind='svg_rect',
+        minimum_css_px=14, minimum_contrast=4.5)
+    assert painted['status'] == 'pass', painted
+    inset = float(reached[-1]['outline']['width'].removesuffix('px'))
+    surface = painted['items'][0]['background_box']
+    outline_free = {'x': surface['x'] + inset, 'y': surface['y'] + inset,
+                    'width': surface['width'] - 2 * inset, 'height': surface['height'] - 2 * inset}
+    assert contains_box(outline_free, painted['items'][0]['box'], tolerance=0), 'selection outline crosses value text'
+    return {'status': 'pass', 'keys': keys, 'cells': reached, 'focused_value_paint': painted,
+            'outline_free_background': outline_free}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('html', type=Path)
+    parser.add_argument('--btk-dir', type=Path, default=Path('.test-deps/browser-test-kit'))
+    parser.add_argument('--browser', type=Path)
+    parser.add_argument('--out', type=Path, default=Path('heatmap-evidence'))
+    args = parser.parse_args()
+    sys.path.insert(0, str(args.btk_dir.resolve()))
+    from btk import find_browser
+    from playwright.sync_api import sync_playwright
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    report = {'schema': 'dragowing-heatmap-readability/1', 'status': 'incomplete',
+              'scope': 'axis/legend against opaque CSS surface; numeric text against its own SVG cell; intentionally blank axes retain semantic nodes',
+              'html': str(args.html.resolve()), 'cases': [], 'exports': []}
+    report['keyboard'] = {'status': 'incomplete'}
+    report['provenance'] = {
+        'python': sys.version.split()[0], 'playwright': importlib.metadata.version('playwright'),
+        'html_sha256': hashlib.sha256(args.html.read_bytes()).hexdigest(),
+        'btk_files_sha256': {name: hashlib.sha256((args.btk_dir / name).read_bytes()).hexdigest()
+                            for name in ('btk.py', 'btklib/svg_text.py', 'btklib/platform_adapter.py', 'btklib/element_overlay.py')},
+    }
+    try:
+        with sync_playwright() as playwright:
+            selected = find_browser('chromium', playwright.chromium.executable_path)
+            executable = str(args.browser.resolve()) if args.browser else selected.get('path')
+            assert args.browser or selected['source'] != 'missing', selected
+            browser = playwright.chromium.launch(headless=True, executable_path=executable, args=['--no-sandbox'])
+            report['browser'] = {'version': browser.version, 'discovery': selected, 'explicit': bool(args.browser)}
+            for width in (320, 1280):
+                for theme in ('modern', 'github-like'):
+                    context = browser.new_context(viewport={'width': width, 'height': 960}, device_scale_factor=1)
+                    page = context.new_page()
+                    page.set_default_timeout(10000)
+                    page.goto(args.html.resolve().as_uri())
+                    page.wait_for_function("document.querySelector('#view svg')")
+                    page.locator('[data-ui-theme-switch]').select_option(theme)
+                    page.evaluate('document.fonts.ready')
+                    exported = page.evaluate(CHECK)
+                    pure_grid = f'grid-{width}-{theme}.png'
+                    (args.out / pure_grid).write_bytes(base64.b64decode(exported.pop('png_base64'), validate=True))
+                    exported['png']['file'] = pure_grid
+                    report['exports'].append({'width': width, 'theme': theme, **exported})
+                    for kind, data in FIXTURES.items():
+                        source = draw(page, data, theme)
+                        expected = transformed(data)
+                        case = {'fixture': kind, 'width': width, 'theme': theme}
+                        report['cases'].append(case)
+                        case['semantics'] = check_semantics(page, source, expected)
+                        case['observation'] = observe(page, expected)
+                        assert case['observation']['status'] == 'pass', case['observation']['failed']
+                        if kind == 'edge':
+                            case['keyboard'] = check_keyboard(page, expected)
+                        # Finish queued companion-scroll events before resetting the capture position.
+                        page.locator('.hm-view-scroll').evaluate("""async e => {
+                          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                          e.scrollLeft=0;
+                          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                        }""")
+                        assert page.locator('.hm-view-scroll').evaluate('e => e.scrollLeft') == 0, 'capture did not return to the first column'
+                        stem = f'{kind}-{width}-{theme}'
+                        page.locator('.hm-view-scroll').screenshot(path=str(args.out / f'{stem}.png'))
+                        case['exports'] = save_exports(page, args.out, stem)
+                        if kind == 'long':
+                            case['mutations'] = check_mutations(page, expected)
+                        case['transforms'] = []
+                        if kind == 'edge':
+                            if width == 320 and theme == 'modern':
+                                case['mutations'] = check_mutations(page, expected, values=True)
+                                draw(page, FIXTURES['short'], theme)
+                                case['palettes'] = {}
+                                for palette in ('viridis', 'cividis', 'plasma', 'rdbu', 'blues'):
+                                    page.locator('#palette').select_option(palette)
+                                    painted = observe_values(page, transformed(FIXTURES['short']))
+                                    assert painted['status'] == 'pass', (palette, painted)
+                                    case['palettes'][palette] = painted
+                            continue
+                        for transpose, flip in ((False, True), (True, False), (True, True)):
+                            original = draw(page, data, theme, transpose=transpose, flip=flip)
+                            expected_transform = transformed(data, transpose, flip)
+                            semantic = check_semantics(page, original, expected_transform)
+                            geometry = observe(page, expected_transform)
+                            assert geometry['status'] == 'pass', geometry['failed']
+                            case['transforms'].append({'transpose': transpose, 'flip': flip, 'semantics': semantic, 'observation': geometry})
+                    if width == 320 and theme == 'modern':
+                        source = draw(page, FIXTURES['short'], theme)
+                        page.locator('#trace-index').select_option('1')
+                        page.wait_for_function("document.querySelectorAll('#view rect[data-cell]').length === 1")
+                        report['trace_selection'] = check_semantics(page, source, {'z': [[999]], 'xlabels': [0], 'ylabels': [0]})
+                    context.close()
+            browser.close()
+            assert sum('keyboard' in case for case in report['cases']) == 4
+            report['keyboard']['status'] = 'pass'
+            report['status'] = 'pass'
+    except Exception as error:
+        report['error'] = f'{type(error).__name__}: {error}'
+        raise
     finally:
-        driver.terminate()
-        driver.wait()
+        (args.out / 'observations.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(json.dumps({'status': report['status'], 'cases': len(report['cases']), 'exports': len(report['exports']),
+                      'mutations': sum(len(case.get('mutations', {})) for case in report['cases']),
+                      'keyboard': report['keyboard']['status'],
+                      'evidence': str(args.out)}, ensure_ascii=False))
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

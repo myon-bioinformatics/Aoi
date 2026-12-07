@@ -4,15 +4,6 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "4e9b0eaa056d30a99dedb381fcf0a1b66cd1a79c",
-      "source": "tools/stdlib_min/numpy_min.py",
-      "destination": "vendor/numpy_min.py",
-      "blob_sha": "31e8a929c626c0b276c6b1d44fcdb7cc8269c62a",
-      "sha256": "1478a0bd2271c3be4eb27f7c43421c41062d2cf83426f5f9a2a61b74c34542f3"
-    },
-    {
-      "repository": "myon-bioinformatics/myon-bioinformatics",
-      "ref": "main",
       "commit": "b09d0b91e986a9773640fb3db4fda09bb0bf44ed",
       "source": "fleet_check.py",
       "destination": "vendor/fleet_check.py",

@@ -140,7 +140,7 @@ python -S queryu.py --source your_source --years 2024 \
 
 Replace `your_source` with the name of an available source module. The command reports cache counts and missing pages; it does not fetch or create a dataset. Without BlueProbe the command exits 2 with a placement hint. Actual extraction and fetching need the corresponding source component and, when building a dataset, `--out`.
 
-Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/). There are no runtime dependencies: `queryulib/suggest.py` uses `vendor/numpy_min.py`, vendored from the parent repository's `tools/stdlib_min/` and locked in `vendor.lock.json` (it uses the system LAPACK/BLAS through ctypes when present and falls back to the standard library). numpy is a dev dependency, used only to compare results in tests.
+Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/). `queryu.py` has no runtime dependencies. `queryulib/suggest.py`'s SVD index (float/binary modes) uses NumPy from the locked `suggest` group (`uv sync --group suggest`); lexical mode and the CLI stay standard-library only.
 Extraction (`blueprobe`, `npb_calendar`, `npb_team_annual`) checks out [BlueProbe](https://github.com/myon-bioinformatics/BlueProbe) and passes it on `PYTHONPATH`. Aoi's `blueprobe/` is not used. QueRyu never looks for a sibling directory itself; inside Aoi, `python aoi.py queryu …` (or `import aoi`) puts Aoi's `blueprobe/` on the path.
 
 ```bash
@@ -171,7 +171,7 @@ mkfifo q && python queryu.py ask --results out --format json < q &   # then: ech
 | `queryulib/` | Sub-feature modules: `graph_query.py` (Cypher / SPARQL), `ask.py` (queries), `suggest.py` (proposition ID candidates for confirmation), `bank.py` (list of registered questions), `emoji.py` (optional CLDR/npm Unicode names) |
 | `frozen_seasons.json` | Manual freeze list of seasons that are not rechecked |
 | `docs/ask.md` | Query spec |
-| `tests/` | pytest, one file per purpose: `test_queryu.py` (📥 fetch, `--plan`, freeze, single file) · `test_queryu_cache.py` (🗃️ cache, `share`, urllib) · `test_queryu_ask.py` (`queryulib/ask.py`, `suggest.py`) · `test_queryu_emoji.py` (😀) · `test_queryu_post.py` (🧹) · `test_queryu_numpy_min.py` (vendored numpy_min vs NumPy) · `test_fleet.py` (🌐 shared checks through `vendor/fleet_check.py`: 🔒 lock, 📌 parent pins, ⏱️ benchmark guard, 🧾 CI receipts) · layout guards |
+| `tests/` | pytest, one file per purpose: `test_queryu.py` (📥 fetch, `--plan`, freeze, single file) · `test_queryu_cache.py` (🗃️ cache, `share`, urllib) · `test_queryu_ask.py` (`queryulib/ask.py`, `suggest.py`) · `test_queryu_emoji.py` (😀) · `test_queryu_post.py` (🧹) · `test_fleet.py` (🌐 shared checks through `vendor/fleet_check.py`: 🔒 lock, 📌 parent pins, ⏱️ benchmark guard, 🧾 CI receipts) · layout guards |
 
 ## Care for sources
 
@@ -358,7 +358,7 @@ git clone https://github.com/myon-bioinformatics/BlueProbe.git ../BlueProbe
 AOI_ROOT=../Aoi PYTHONPATH=../BlueProbe:../BlueProbe/npb uv run --locked pytest -q
 ```
 
-CI runs the LAPACK and forced-stdlib checks on Python 3.15. PRs limited to
+CI runs the suite on Python 3.12 and 3.15. PRs limited to
 mapped cache tests or emoji inputs run the affected tests. Shared code and
 unmapped changes, pushes to `main`, and scheduled runs use the full suite.
 The parity workflow compares emoji lookup and an offline cache snapshot

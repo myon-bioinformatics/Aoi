@@ -21,7 +21,6 @@ PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main, as the siblings' d
 SOURCES = {  # destination -> (repository, source)
     "vendor/xprobe.py": ("myon-bioinformatics/xprobe", "xprobe.py"),
     "vendor/xprobe-LICENSE": ("myon-bioinformatics/xprobe", "LICENSE"),
-    "vendor/numpy_min.py": (fleet.PARENT, "tools/stdlib_min/numpy_min.py"),
     "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
     "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
     "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
@@ -174,9 +173,9 @@ def test_shared_failure_handoff_declarations():
     lint = fleet.workflow_job(ROOT, "actionlint")
     assert "enforce-rfp: true" in lint
     test_job = fleet.workflow_job(ROOT, "test")
-    assert "sudo apt-get" not in test_job
-    assert ".nano-apt/ci/nano_apt.py --list ci/apt-lapack.txt --install --strict" in test_job
-    assert (ROOT / "ci/apt-lapack.txt").is_file()
+    # suggest uses the locked numpy; no system LAPACK lane or stdlib numpy stand-in.
+    assert "sudo apt-get" not in test_job and "nano_apt" not in test_job and "NUMPY_MIN" not in test_job
+    assert not (ROOT / "ci/apt-lapack.txt").exists() and not (ROOT / "vendor/numpy_min.py").exists()
 
 def test_resolver_sparse_checkout_reads_only_gh_identity():
     job = fleet.workflow_job(ROOT, "resolve-vendor")
@@ -210,7 +209,7 @@ def test_ci_observed_pytest_status_uses_cli_args(monkeypatch, tmp_path):
         command_calls.append((command.argv, kwargs))
         return SimpleNamespace(returncode=7)
     monkeypatch.setitem(checks["cmd_run_tests"].__globals__, "run_command", observe)
-    assert checks["cmd_run_tests"](tmp_path, python_version="3.15", backend="pure", event_name="push",
+    assert checks["cmd_run_tests"](tmp_path, python_version="3.15",
                                    run_all="true", selected_suites="[]", junitxml="build/report.xml") == 7
-    assert command_calls[0][0][:5] == ("uv", "run", "--locked", "--only-group", "cache-test")
+    assert command_calls[0][0][:5] == ("uv", "run", "--locked", "--python", "3.15")
     assert command_calls[0][1] == {"cwd": tmp_path, "capture": False}

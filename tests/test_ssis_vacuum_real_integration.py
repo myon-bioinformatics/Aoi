@@ -1,4 +1,4 @@
-"""Real, pinned cross-repository C004 regression; no mock runner or new dependencies.
+"""Real cross-repository C004 regression against SSIS / OnTautoLogy main; no mock runner or new dependencies.
 
 The ordinary Aoi pytest suite keeps its mock-runner contract. This suite is
 activated only by the explicit two-checkout CI lane, so lack of external
@@ -11,7 +11,6 @@ import math
 import os
 import re
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
@@ -20,11 +19,8 @@ CYCLE = ROOT / "cycles" / "c004-vacuum"
 PDB = CYCLE / "fixtures" / "two-points.pdb"
 FORCEFIELD = CYCLE / "fixtures" / "two-points-forcefield.json"
 
-# Immutable source snapshots for the real integration, not moving main refs.
-SSIS_COMMIT = "9c62c773021081e010cd8fe1c8301431d7dc2667"
-ONTO_COMMIT = "0d19eea070c459b0cf28e236ab09a209f6549f7e"
 @unittest.skipUnless(os.environ.get("AOI_C004_REAL_INTEGRATION") == "1",
-                     "real SSIS/OnTautoLogy checkouts are supplied by the pinned CI lane")
+                     "real SSIS/OnTautoLogy checkouts (main) are supplied by the CI lane")
 class C004RealVacuumPipeline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -34,12 +30,6 @@ class C004RealVacuumPipeline(unittest.TestCase):
 
         cls.ssis_root = Path(os.environ["AOI_C004_SSIS_ROOT"]).resolve(strict=True)
         cls.onto_root = Path(os.environ["AOI_C004_ONTO_ROOT"]).resolve(strict=True)
-        for root, expected in ((cls.ssis_root, SSIS_COMMIT),
-                               (cls.onto_root, ONTO_COMMIT)):
-            sha = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
-                                 capture_output=True, text=True, check=True).stdout.strip()
-            if sha != expected:
-                raise AssertionError(f"external checkout does not match pinned SHA: {root}: {sha}")
         # Physics and numerical-gradient verification live in SSIS's own CI.
         # Aoi reads only the fixed experiment parameters to build bad-input cases.
         cls.params = json.loads(FORCEFIELD.read_text(encoding="utf-8"))

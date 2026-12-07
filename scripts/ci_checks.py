@@ -93,7 +93,7 @@ def run_pytest(junitxml):
 
 
 def verify_lab():
-    verify_checkout(ROOT / ".test-deps/lab", os.environ["LAB_SHA"])
+    print("MAKIMONO", checkout_sha(ROOT / ".test-deps/lab"))
     from makimono.adapters import css_inspect, html_snapshot
     from makimono import source_access
 
@@ -121,7 +121,6 @@ def checked(argv, *, expected=0):
 def audit_imports():
     tool = ".test-deps/xprobe-import-audit/xprobe.py"
     baseline = ".test-deps/aoi-import-baseline"
-    verify_checkout(ROOT / ".test-deps/xprobe-import-audit", "8ce48e0bc651fa0e877150f061ed6f05e1264f3a")
     verify_checkout(ROOT / baseline, "7169b6241af38f5994077ff415ddea4fd093257b")
     entry = [sys.executable, "-S", tool]
     names = ("ask", "bank", "suggest", "inbox", "cache_core", "npb_calendar", "npb_team_annual",
@@ -350,14 +349,12 @@ def audit_loader_references():
 
     tool = ROOT / ".test-deps/xprobe-import-audit"
     baseline = ROOT / ".test-deps/aoi-loader-baseline"
-    provider_commit = "8ce48e0bc651fa0e877150f061ed6f05e1264f3a"
-    coordinator_commit = "8f69dbcda08aeeac0a889d024389818f369168c8"
     baseline_commit = "2065eb221d39b9abf6f87eb49dc05ddc9458e82f"
-    verify_checkout(tool, provider_commit)
     verify_checkout(baseline, baseline_commit)
+    provider_commit = checkout_sha(tool)  # xprobe and NagoyAction follow main; record what ran
     probe = repo_checks.cli.load_vendored("aoi_xprobe_detection", tool / "xprobe.py")
     coordinator_root = ROOT / ".test-deps/nagoyaction-evidence-audit"
-    verify_checkout(coordinator_root, coordinator_commit)
+    coordinator_commit = checkout_sha(coordinator_root)
     coordinator = repo_checks.cli.load_vendored("aoi_loader_evidence_coordinator",
                                                coordinator_root / "nagoyaction.py")
     statistics_source = ROOT / "sakanalytics/sakanalytics.py"

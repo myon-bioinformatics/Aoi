@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/xprobe
-          ref: 8ce48e0bc651fa0e877150f061ed6f05e1264f3a  # 📌 import-audit provider asserted in scripts/ci_checks.py
+          ref: main  # import-audit provider; the observed commit is recorded
           path: .test-deps/xprobe-import-audit
           sparse-checkout: xprobe.py
           sparse-checkout-cone-mode: false
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/NagoyAction
-          ref: 8f69dbcda08aeeac0a889d024389818f369168c8  # 📌 loader-evidence coordinator asserted in scripts/ci_checks.py
+          ref: main  # loader-evidence coordinator; the observed commit is recorded
           path: .test-deps/nagoyaction-evidence-audit
           sparse-checkout: nagoyaction.py
           sparse-checkout-cone-mode: false

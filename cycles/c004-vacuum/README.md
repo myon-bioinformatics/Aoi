@@ -8,7 +8,7 @@ or copied evidence validation is needed.
 
 Requirements: Python >=3.12 and local checkouts of Aoi, SciSeqInfSuites
 and OnTautoLogy that contain the C004 implementation. The real integration lane
-pins OnTautoLogy at [`0d19eea070c459b0cf28e236ab09a209f6549f7e`](https://github.com/myon-bioinformatics/OnTautoLogy/commit/0d19eea070c459b0cf28e236ab09a209f6549f7e), which supports direct isolated CLI invocation.
+checks out SciSeqInfSuites and OnTautoLogy at main (direct isolated CLI invocation).
 **No package installation, network fetch
 or new runtime dependency is performed by this experiment.**
 

@@ -201,18 +201,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # External scientific implementations are immutable snapshots. Never checkout main.
+      # External scientific implementations follow main like every other own-repository source.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/SciSeqInfSuites
-          ref: 9c62c773021081e010cd8fe1c8301431d7dc2667  # 📌 SSIS_COMMIT in tests/test_ssis_vacuum_real_integration.py
+          ref: main
           path: .integration/SciSeqInfSuites
           sparse-checkout: ssislib
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/OnTautoLogy
-          ref: 0d19eea070c459b0cf28e236ab09a209f6549f7e  # 📌 ONTO_COMMIT in tests/test_ssis_vacuum_real_integration.py
+          ref: main
           path: .integration/OnTautoLogy
           sparse-checkout: |
             ontautology.py
@@ -227,7 +227,7 @@ jobs:
           activate-environment: true
       - name: Observe C004 Python version
         run: python -VV
-      - name: Run real offline C004 with immutable external source checkouts
+      - name: Run real offline C004 with the external sources at main
         env:
           AOI_C004_REAL_INTEGRATION: '1'
           AOI_C004_SSIS_ROOT: ${{ github.workspace }}/.integration/SciSeqInfSuites
@@ -241,8 +241,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # LAB_SHA: the MAKIMONO revision BlueProbe's lab integration verifies (blueprobe/.github/workflows/ci.yml).
-      LAB_SHA: c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91
       AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab/src
       PYTHONPATH: ${{ github.workspace }}/queryu:${{ github.workspace }}/.test-deps/lab/src
     steps:
@@ -252,7 +250,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91 # 📌 LAB_SHA (BlueProbe's MAKIMONO pin), test-only, not a dependency
+          ref: main # test-only source, not a dependency
           path: .test-deps/lab
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

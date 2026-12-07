@@ -1081,7 +1081,7 @@ class QueRyuCacheSource:
 # Bridge saved HTML observations to a trusted, offline extractor.
 #
 # The extractor is supplied by application code, never loaded from request data.
-# The optional default is mcp-toolcall-lab's stdlib HTML extraction module.
+# The optional default is MAKIMONO's stdlib HTML extraction module.
 # No acquisition, asset loading, or network operation is owned here.
 
 class HtmlSource:
@@ -1100,10 +1100,10 @@ class HtmlSource:
         extractor = self.extractor
         if extractor is None:
             try:
-                from mcp_toolcall_lab.adapters.html_snapshot import extract
+                from makimono.adapters.html_snapshot import extract
             except ImportError as exc:
                 raise RuntimeError(
-                    'provide an offline extractor or install the source-access version of mcp-toolcall-lab'
+                    'provide an offline extractor or install the source-access version of MAKIMONO'
                 ) from exc
             extractor = extract
         report = new_report()
@@ -1130,10 +1130,10 @@ class HtmlSource:
         extractor = self.snapshot_extractor
         if extractor is None:
             try:
-                from mcp_toolcall_lab.source_access import extract_snapshot
+                from makimono.source_access import extract_snapshot
             except ImportError as exc:
                 raise RuntimeError(
-                    'provide an offline snapshot extractor or install the source-access version of mcp-toolcall-lab'
+                    'provide an offline snapshot extractor or install the source-access version of MAKIMONO'
                 ) from exc
             extractor = extract_snapshot
         report = new_report()

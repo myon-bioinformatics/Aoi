@@ -28,7 +28,7 @@ The implementation is the snapshot part of [`blueprobe.py`](../../../blueprobe.p
 | `content_sha256` |  | SHA-256 of `html` as UTF-8 |
 | `cache_entry` |  | The supplier's provenance row itself (one manifest line in QueRyu) |
 
-Shape validation matches mcp-toolcall-lab's `source_access.extract_snapshot`.
+Shape validation matches MAKIMONO's `source_access.extract_snapshot`.
 This record only shows that the saved bytes match; it doesn't guarantee the authenticity of the response or the truth of the URL or time.
 
 ## Entry points

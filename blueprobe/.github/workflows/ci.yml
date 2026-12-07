@@ -69,7 +69,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       UV_PYTHON_PREFERENCE: only-managed
-      # LAB_SHA: past-pattern snapshot of mcp-toolcall-lab used as verification test data.
+      # LAB_SHA: past-pattern snapshot of MAKIMONO used as verification test data.
+      # The snapshot predates the rename to MAKIMONO: its package is still `mcp_toolcall_lab` (the checkout is the same repository).
       # Fetched by SHA. The checkout must match this snapshot on every event.
       # A floating source-hash comparison is report-only on pull_request and
       # strict on push to main and on schedule.
@@ -98,7 +99,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: myon-bioinformatics/mcp-toolcall-lab
+          repository: myon-bioinformatics/MAKIMONO
           ref: ${{ env.LAB_SHA }}
           path: .test-deps/lab
           persist-credentials: false

@@ -50,33 +50,6 @@
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
       "commit": "b5be0e3a50e42196e1a163b784c60df0c1d9179c",
-      "source": "tools/stdlib_min/biopython_min.py",
-      "destination": "pkgmin/biopython_min.py",
-      "blob_sha": "21d42f91067a51ca7da865c2c75eb247b1dffc0d",
-      "sha256": "a01d7f3d8e0849c7543e0cdbec64ceebcc431d58628dbbf684c0ce1b360ec29c"
-    },
-    {
-      "repository": "myon-bioinformatics/myon-bioinformatics",
-      "ref": "main",
-      "commit": "b5be0e3a50e42196e1a163b784c60df0c1d9179c",
-      "source": "tools/stdlib_min/requests_min.py",
-      "destination": "pkgmin/requests_min.py",
-      "blob_sha": "0b884942b445a63fc473ac31f74e3fb7778bc6d1",
-      "sha256": "95712548619ea0c30654538cbf61687e7393d1accc126fa9a88631b55df6b301"
-    },
-    {
-      "repository": "myon-bioinformatics/myon-bioinformatics",
-      "ref": "main",
-      "commit": "b5be0e3a50e42196e1a163b784c60df0c1d9179c",
-      "source": "tools/stdlib_min/tqdm_min.py",
-      "destination": "pkgmin/tqdm_min.py",
-      "blob_sha": "c538481bf0375771850fa682e54ea2418a54fda4",
-      "sha256": "ba799521d12c332c1505080e12c1887c2ae3ebf110c5ce30069892858a213b98"
-    },
-    {
-      "repository": "myon-bioinformatics/myon-bioinformatics",
-      "ref": "main",
-      "commit": "b5be0e3a50e42196e1a163b784c60df0c1d9179c",
       "source": "tools/stdlib_min/httpx_min.py",
       "destination": "mindeps/httpx_min.py",
       "blob_sha": "e2452063aaa36699d56911d0c31811d221a8e49b",

@@ -38,8 +38,6 @@ on:
       - shrink/polars_feasibility.md
       - tests/test_shrink_polars.py
       - pythdragoras/pythlib/propositions.py
-      - pkgmin/**
-      - tests/test_pkgmin_surface.py
   pull_request:
     paths:
       - .github/workflows/stdlib-min.yml
@@ -203,49 +201,3 @@ jobs:
         run: .venv/bin/python scripts/stdlib_min.py overlap-stdlib --deps min minimal.json
       - name: Byte-identical to the real polars result
         run: cmp reference.json minimal.json
-
-  # ---- requests tqdm biopython surface（旧 .github/workflows/pkgmin-stdlib.yml）
-  # One job. Equivalence against the real packages, then the same Aoi entry points
-  # with those packages uninstalled and the stdlib stand-ins injected. The outputs
-  # are compared in this run. Existing workflows are not edited.
-  surface:
-    if: github.event_name == 'push'
-    name: Used surface, then the real paths without the packages
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "latest"
-          python-version: "3.15"
-          activate-environment: true
-          enable-cache: true
-          # Pull requests restore the cache and never write it; only main saves it.
-          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          prune-cache: true
-      - name: Locked environment
-        run: uv sync --locked --python 3.15
-      - name: Survey and traces, packages not required
-        run: uv run --locked --python 3.15 pytest -q tests/test_pkgmin_surface.py
-      - name: Install requests, tqdm, and biopython (pinned, hash-checked; not declared in pyproject.toml)
-        run: uv pip install --require-hashes -r pkgmin/real-packages.txt
-      - name: Equivalence against the installed packages
-        env:
-          PKGMIN_REQUIRE_REAL: "1"
-        run: .venv/bin/python -m pytest -q tests/test_pkgmin_surface.py
-      - name: Reference outputs with the real packages importable
-        run: .venv/bin/python pkgmin/run_paths.py --inject none "${{ runner.temp }}/reference.json"
-      - name: Wrap trace sees no project use
-        run: .venv/bin/python pkgmin/trace_used.py expect-unused
-      - name: Remove the three packages (sync back to the default groups; uv sync is exact)
-        run: uv sync --locked --python 3.15
-      - name: The packages are not installed
-        run: .venv/bin/python scripts/ci_checks.py require-absent requests tqdm Bio
-
-      - name: Same paths on the stdlib stand-ins
-        run: .venv/bin/python pkgmin/run_paths.py --inject min "${{ runner.temp }}/minimal.json"
-      - name: Outputs match
-        run: cmp "${{ runner.temp }}/reference.json" "${{ runner.temp }}/minimal.json"

@@ -131,7 +131,7 @@ python aoi.py nagoyaction run    cycles/c001-chunichi/pipeline.toml --dry-run  #
 | [`scripts/`](scripts/) | Repository-level tools (child registry check, distribution build, c001 replay and publication) |
 | [`shrink/`](shrink/) | Stdlib-only minimal polars stand-in (`polars_min.py`) for the c001 `load_overlap` comparison |
 | [`mindeps/`](mindeps/LIMITS.md) | Opt-in minimal httpx and selectolax stand-ins with runners; [what they can and cannot replace](mindeps/LIMITS.md) |
-| [`pkgmin/`](pkgmin/LIMITS.md) | Historical empty used-surface experiment (dedicated static survey retired); remaining dynamic comparison and enrolled stand-ins |
+| [Historical empty used-surface evidence](pkgmin/evidence/used-surface.json) | requests/tqdm/Bio had no observed project use; [retired experiment](https://github.com/myon-bioinformatics/Aoi/blob/dd864d0b66a841c67f1665782ca033e0377e4b15/pkgmin/LIMITS.md). The general inventory retains the import/declaration regression. |
 | [`distributions/`](distributions/) | Small stdlib cores for the reusable min APIs, copied as files (no bundling); see [docs/distributions.md](docs/distributions.md) |
 | [`vendor/`](vendor/), [`vendor.lock.json`](vendor.lock.json) | Pinned single-file copies from other repositories, verified by hash. `vendor/py_launch.cjs` is the canonical copy of the parent repository's Node launcher (Node >= 26), and `vendor/uv_tool_build.py` the parent's single-file stdlib → uv tool builder; Aoi's children vendor both from Aoi |
 | [`docs/`](docs/) | Philosophy, principles, method and specifications |

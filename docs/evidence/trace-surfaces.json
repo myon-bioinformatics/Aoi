@@ -361,7 +361,6 @@
         "unpackbits"
       ],
       "ast_attributes": [
-        "__file__",
         "__version__",
         "abs",
         "allclose",
@@ -381,6 +380,7 @@
         "concatenate",
         "corrcoef",
         "diag",
+        "divide",
         "einsum",
         "empty",
         "errstate",
@@ -395,6 +395,7 @@
         "hstack",
         "inf",
         "int64",
+        "int8",
         "integer",
         "isfinite",
         "linalg.LinAlgError",
@@ -429,7 +430,8 @@
         "uint8",
         "unpackbits",
         "where",
-        "zeros"
+        "zeros",
+        "zeros_like"
       ],
       "missed_by_ast": [
         "__getitem__",
@@ -535,9 +537,38 @@
       ],
       "status": 0,
       "exception": null,
-      "dynamic_attributes": [],
+      "dynamic_attributes": [
+        "T",
+        "__add__",
+        "__eq__",
+        "__getitem__",
+        "__gt__",
+        "__iter__",
+        "__matmul__",
+        "__mul__",
+        "__radd__",
+        "__rtruediv__",
+        "__setitem__",
+        "__sub__",
+        "abs",
+        "any",
+        "asarray",
+        "astype",
+        "divide",
+        "float32",
+        "int8",
+        "linalg",
+        "log",
+        "mean",
+        "norm",
+        "packbits",
+        "shape",
+        "sign",
+        "svd",
+        "zeros",
+        "zeros_like"
+      ],
       "ast_attributes": [
-        "__file__",
         "__version__",
         "abs",
         "allclose",
@@ -557,6 +588,7 @@
         "concatenate",
         "corrcoef",
         "diag",
+        "divide",
         "einsum",
         "empty",
         "errstate",
@@ -571,6 +603,7 @@
         "hstack",
         "inf",
         "int64",
+        "int8",
         "integer",
         "isfinite",
         "linalg.LinAlgError",
@@ -605,10 +638,376 @@
         "uint8",
         "unpackbits",
         "where",
-        "zeros"
+        "zeros",
+        "zeros_like"
       ],
-      "missed_by_ast": [],
-      "first_events": []
+      "missed_by_ast": [
+        "T",
+        "__add__",
+        "__eq__",
+        "__getitem__",
+        "__gt__",
+        "__iter__",
+        "__matmul__",
+        "__mul__",
+        "__radd__",
+        "__rtruediv__",
+        "__setitem__",
+        "__sub__",
+        "astype"
+      ],
+      "first_events": [
+        {
+          "op": "getattr",
+          "qual": "numpy",
+          "name": "zeros",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 97
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy",
+          "name": "float32",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 97
+        },
+        {
+          "op": "call",
+          "qual": "numpy.zeros",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 97
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy",
+          "name": "log",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 101
+        },
+        {
+          "op": "call",
+          "qual": "numpy.log",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 101
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.zeros()",
+          "name": "__setitem__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 101
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy",
+          "name": "asarray",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 104
+        },
+        {
+          "op": "call",
+          "qual": "numpy.asarray",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 104
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.asarray()",
+          "name": "__radd__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 105
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.asarray().__radd__",
+          "name": "__rtruediv__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 105
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.log()",
+          "name": "__add__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 105
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.zeros()",
+          "name": "__mul__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 106
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy",
+          "name": "linalg",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 74
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy.linalg",
+          "name": "norm",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 74
+        },
+        {
+          "op": "call",
+          "qual": "numpy.linalg.norm",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 74
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy",
+          "name": "divide",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 75
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy",
+          "name": "zeros_like",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 75
+        },
+        {
+          "op": "call",
+          "qual": "numpy.zeros_like",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 75
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.linalg.norm()",
+          "name": "__gt__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 75
+        },
+        {
+          "op": "call",
+          "qual": "numpy.divide",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 75
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy.zeros_like()",
+          "name": "mean",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 108
+        },
+        {
+          "op": "call",
+          "qual": "numpy.zeros_like().mean",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 108
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.zeros_like()",
+          "name": "__sub__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 109
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy.zeros_like().__sub__",
+          "name": "shape",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 110
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy",
+          "name": "any",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 110
+        },
+        {
+          "op": "call",
+          "qual": "numpy.any",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 110
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy.linalg",
+          "name": "svd",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 111
+        },
+        {
+          "op": "call",
+          "qual": "numpy.linalg.svd",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 111
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.linalg.svd()",
+          "name": "__iter__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 111
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy.linalg.svd()[]",
+          "name": "shape",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 112
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.linalg.svd()[]",
+          "name": "__getitem__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 113
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy.linalg.svd()[].__getitem__",
+          "name": "T",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 113
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy.linalg.svd()[].__getitem__.T",
+          "name": "astype",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 113
+        },
+        {
+          "op": "call",
+          "qual": "numpy.linalg.svd()[].__getitem__.T.astype",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 113
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.zeros_like().__sub__",
+          "name": "__matmul__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 143
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy",
+          "name": "sign",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 118
+        },
+        {
+          "op": "call",
+          "qual": "numpy.sign",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 118
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.sign()",
+          "name": "__eq__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 119
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.sign()",
+          "name": "__setitem__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 119
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy",
+          "name": "abs",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 120
+        },
+        {
+          "op": "call",
+          "qual": "numpy.abs",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 120
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy.abs()",
+          "name": "mean",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 120
+        },
+        {
+          "op": "call",
+          "qual": "numpy.abs().mean",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 120
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy",
+          "name": "packbits",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 121
+        },
+        {
+          "op": "dunder",
+          "qual": "numpy.sign()",
+          "name": "__gt__",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 121
+        },
+        {
+          "op": "call",
+          "qual": "numpy.packbits",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 121
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy.sign()",
+          "name": "astype",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 122
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy",
+          "name": "int8",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 122
+        },
+        {
+          "op": "call",
+          "qual": "numpy.sign().astype",
+          "name": "",
+          "file": "queryu/queryulib/suggest.py",
+          "line": 122
+        },
+        {
+          "op": "getattr",
+          "qual": "numpy.linalg.svd()[].__getitem__.T.astype()",
+          "name": "shape",
+          "file": "scripts/stdlib_min.py",
+          "line": 1121
+        }
+      ]
     },
     {
       "driver": "littlebit_svd",
@@ -646,7 +1045,6 @@
         "svd"
       ],
       "ast_attributes": [
-        "__file__",
         "__version__",
         "abs",
         "allclose",
@@ -666,6 +1064,7 @@
         "concatenate",
         "corrcoef",
         "diag",
+        "divide",
         "einsum",
         "empty",
         "errstate",
@@ -680,6 +1079,7 @@
         "hstack",
         "inf",
         "int64",
+        "int8",
         "integer",
         "isfinite",
         "linalg.LinAlgError",
@@ -714,7 +1114,8 @@
         "uint8",
         "unpackbits",
         "where",
-        "zeros"
+        "zeros",
+        "zeros_like"
       ],
       "missed_by_ast": [
         "T",
@@ -733,14 +1134,14 @@
           "qual": "numpy",
           "name": "array",
           "file": "scripts/stdlib_min.py",
-          "line": 1133
+          "line": 1132
         },
         {
           "op": "call",
           "qual": "numpy.array",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1133
+          "line": 1132
         },
         {
           "op": "getattr",
@@ -1150,35 +1551,35 @@
           "qual": "selectolax.lexbor",
           "name": "LexborHTMLParser",
           "file": "scripts/stdlib_min.py",
-          "line": 1142
+          "line": 1141
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1145
+          "line": 1144
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser()",
           "name": "css",
           "file": "scripts/stdlib_min.py",
-          "line": 1146
+          "line": 1145
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser().css",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1146
+          "line": 1145
         },
         {
           "op": "dunder",
           "qual": "selectolax.lexbor.LexborHTMLParser().css()",
           "name": "__iter__",
           "file": "scripts/stdlib_min.py",
-          "line": 1146
+          "line": 1145
         }
       ]
     },
@@ -1216,56 +1617,56 @@
           "qual": "selectolax.lexbor",
           "name": "LexborHTMLParser",
           "file": "scripts/stdlib_min.py",
-          "line": 1142
+          "line": 1141
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1145
+          "line": 1144
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser()",
           "name": "css",
           "file": "scripts/stdlib_min.py",
-          "line": 1146
+          "line": 1145
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser().css",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1146
+          "line": 1145
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser().css()",
           "name": "attributes",
           "file": "scripts/stdlib_min.py",
-          "line": 1150
+          "line": 1149
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser().css()",
           "name": "text",
           "file": "scripts/stdlib_min.py",
-          "line": 1151
+          "line": 1150
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser().css().text",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1151
+          "line": 1150
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser().css()",
           "name": "tag",
           "file": "scripts/stdlib_min.py",
-          "line": 1152
+          "line": 1151
         }
       ]
     },
@@ -1326,21 +1727,21 @@
           "qual": "httpx",
           "name": "Client",
           "file": "scripts/stdlib_min.py",
-          "line": 1188
+          "line": 1187
         },
         {
           "op": "call",
           "qual": "httpx.Client",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1188
+          "line": 1187
         },
         {
           "op": "dunder",
           "qual": "httpx.Client()",
           "name": "__enter__",
           "file": "scripts/stdlib_min.py",
-          "line": 1188
+          "line": 1187
         },
         {
           "op": "getattr",
@@ -1382,7 +1783,7 @@
           "qual": "httpx.Client()",
           "name": "__exit__",
           "file": "scripts/stdlib_min.py",
-          "line": 1188
+          "line": 1187
         }
       ]
     },
@@ -1424,21 +1825,21 @@
           "qual": "httpx",
           "name": "Client",
           "file": "scripts/stdlib_min.py",
-          "line": 1188
+          "line": 1187
         },
         {
           "op": "call",
           "qual": "httpx.Client",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1188
+          "line": 1187
         },
         {
           "op": "dunder",
           "qual": "httpx.Client()",
           "name": "__enter__",
           "file": "scripts/stdlib_min.py",
-          "line": 1188
+          "line": 1187
         },
         {
           "op": "getattr",
@@ -1494,7 +1895,7 @@
           "qual": "httpx.Client()",
           "name": "__exit__",
           "file": "scripts/stdlib_min.py",
-          "line": 1188
+          "line": 1187
         }
       ]
     },
@@ -1547,21 +1948,21 @@
           "qual": "ortools.sat.python",
           "name": "cp_model",
           "file": "scripts/stdlib_min.py",
-          "line": 1201
+          "line": 1200
         },
         {
           "op": "getattr",
           "qual": "ortools.sat.python.cp_model",
           "name": "CpModel",
           "file": "scripts/stdlib_min.py",
-          "line": 1203
+          "line": 1202
         },
         {
           "op": "getattr",
           "qual": "ortools",
           "name": "__version__",
           "file": "scripts/stdlib_min.py",
-          "line": 1205
+          "line": 1204
         }
       ]
     },
@@ -1633,147 +2034,147 @@
           "qual": "pandas",
           "name": "DataFrame",
           "file": "scripts/stdlib_min.py",
-          "line": 1216
+          "line": 1215
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1216
+          "line": 1215
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()",
           "name": "season",
           "file": "scripts/stdlib_min.py",
-          "line": 1225
+          "line": 1224
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame().season",
           "name": "__ge__",
           "file": "scripts/stdlib_min.py",
-          "line": 1225
+          "line": 1224
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()",
           "name": "__getitem__",
           "file": "scripts/stdlib_min.py",
-          "line": 1225
+          "line": 1224
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[]",
           "name": "copy",
           "file": "scripts/stdlib_min.py",
-          "line": 1225
+          "line": 1224
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame()[].copy",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1225
+          "line": 1224
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy()",
           "name": "groupby",
           "file": "scripts/stdlib_min.py",
-          "line": 1226
+          "line": 1225
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame()[].copy().groupby",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1226
+          "line": 1225
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy().groupby()",
           "name": "team",
           "file": "scripts/stdlib_min.py",
-          "line": 1227
+          "line": 1226
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy().groupby().team",
           "name": "transform",
           "file": "scripts/stdlib_min.py",
-          "line": 1227
+          "line": 1226
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame()[].copy().groupby().team.transform",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1227
+          "line": 1226
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy()",
           "name": "bat_iso",
           "file": "scripts/stdlib_min.py",
-          "line": 1228
+          "line": 1227
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy().groupby()",
           "name": "bat_iso",
           "file": "scripts/stdlib_min.py",
-          "line": 1228
+          "line": 1227
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy().groupby().bat_iso",
           "name": "transform",
           "file": "scripts/stdlib_min.py",
-          "line": 1228
+          "line": 1227
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame()[].copy().groupby().bat_iso.transform",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1228
+          "line": 1227
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy().groupby().bat_iso.transform()",
           "name": "__sub__",
           "file": "scripts/stdlib_min.py",
-          "line": 1228
+          "line": 1227
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy().groupby().team.transform()",
           "name": "__sub__",
           "file": "scripts/stdlib_min.py",
-          "line": 1228
+          "line": 1227
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy().groupby().bat_iso.transform().__sub__",
           "name": "__truediv__",
           "file": "scripts/stdlib_min.py",
-          "line": 1228
+          "line": 1227
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy().bat_iso",
           "name": "__sub__",
           "file": "scripts/stdlib_min.py",
-          "line": 1228
+          "line": 1227
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy()",
           "name": "__setitem__",
           "file": "scripts/stdlib_min.py",
-          "line": 1228
+          "line": 1227
         }
       ]
     }

@@ -96,7 +96,7 @@ class ReportContract(unittest.TestCase):
         self.assertIn("talkcompress.py session", workflow)
         self.assertIn("run: python -S scripts/ci_checks.py id-transfer-eval", workflow)
         self.assertEqual(workflow.count('- "scripts/ci_checks.py"'), 2)
-        self.assertEqual(workflow.count('- "ci/apt-lapack.txt"'), 2)
+        self.assertEqual(workflow.count('- "uv.lock"'), 2)
         self.assertIn("--json-lexicon --tokenizer none", workflow)
         self.assertIn("name: id-transfer-evidence", workflow)
         self.assertIn("name: id-transfer-transport", workflow)
@@ -112,7 +112,7 @@ class ReportContract(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 ci_checks.cmd_id_transfer_eval(ROOT)
         run.assert_called_once_with(ci_checks.Command([
-            sys.executable, "-S", str(ROOT / "scripts/evaluate_id_transfer.py"),
+            "uv", "run", "--locked", "--group", "suggest", "python", str(ROOT / "scripts/evaluate_id_transfer.py"),
             "--require-pins", "--assert-gate", "--results", results,
             "--output", "reports/id-transfer.json",
             "--transport-inputs", "reports/transport-inputs",
@@ -265,7 +265,7 @@ for question in sys.argv[5:]:
 print(json.dumps(out, ensure_ascii=False))
 """
         rows = json.loads(subprocess.check_output(
-            [sys.executable, "-S", "-c", script,
+            [sys.executable, "-c", script,  # the SVD suggestion needs the environment's numpy
              str(AOI), str(ROOT), str(NAGOYA), str(RESULTS), *selected],
             text=True, timeout=40))
         self.assertEqual(len(rows), len(selected))
@@ -420,7 +420,7 @@ for question in sys.argv[6:]:
 print(json.dumps(out, ensure_ascii=False))
 """
         run = subprocess.check_output(
-            [sys.executable, "-S", "-c", script, str(AOI), str(ROOT), str(NAGOYA),
+            [sys.executable, "-c", script, str(AOI), str(ROOT), str(NAGOYA),
              str(ONTO), str(RESULTS), *questions], text=True, timeout=90)
         rows = json.loads(run)
         self.assertEqual(len(rows), len(questions))

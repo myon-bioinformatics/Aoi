@@ -285,7 +285,7 @@ class RfpContract(unittest.TestCase):
             originals = {
                 "canonical.py": "def calculate(): return 42\n",
                 "legacy.py": "from canonical import calculate\n",
-                "provider.py": "def load_vendored(): return 42\ndef _load_numpy_min(): return load_vendored()\n",
+                "provider.py": "def load_vendored(): return 42\ndef _load_polars_min(): return load_vendored()\n",
             }
             for name, content in originals.items():
                 (root / name).write_text(content, encoding="utf-8")
@@ -298,8 +298,8 @@ class RfpContract(unittest.TestCase):
                  "from pathlib import Path\nfrom canonical import calculate\n"
                  "assert Path('legacy.py').is_file()\nprint(calculate())\n",
                  "from canonical import calculate\nprint(calculate())\n"),
-                ("", '\n[python_deletions]\n"provider.py" = ["_load_numpy_min"]\n',
-                 "import provider\nprint(getattr(provider, '_load_numpy_min')())\n",
+                ("", '\n[python_deletions]\n"provider.py" = ["_load_polars_min"]\n',
+                 "import provider\nprint(getattr(provider, '_load_polars_min')())\n",
                  "import provider\nprint(provider.load_vendored())\n"),
             ]
             for option, tail, stale, migrated in cases:

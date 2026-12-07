@@ -207,8 +207,8 @@ Markdown for HTML is still needed.
 | `draglib/` | Sub-feature modules: `draglib/overlap.py` is α, the native overlap path (NumPy, Polars and PythDRagoras's `rule_search`, the `dev` group). It is internal; Aoi's shrink research explicitly selects `backend="native"` through `dragowing.load_overlap`. |
 
 | `conftest.py`, `tests/` | pytest with the checkout root on the import path |
-| `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's `plotly_min`, `numpy_min` and shared contract checks, and PythDRagoras's standalone `finite_partition.py`; locked in `vendor.lock.json` |
-| `scripts/`, `reports/`, `docs/` | Vendor-lock check, benchmarks and the stdlib-substitute experiment; Aoi-side report building; docs |
+| `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's `plotly_min` and shared contract checks, and PythDRagoras's standalone `finite_partition.py`; locked in `vendor.lock.json` |
+| `scripts/`, `reports/`, `docs/` | Vendor-lock check and benchmarks; Aoi-side report building; docs |
 
 ## Tests
 

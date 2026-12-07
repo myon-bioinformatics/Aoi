@@ -32,12 +32,10 @@ jobs:
       - name: Build heatmap and check the scene export
         # 📦 the pages group: the pinned PySaiyanWeBoo (pyproject.toml), like the other repositories.
         run: python -S scripts/ci_checks.py build-heatmap
-      - name: Exercise the generated editor in Chrome
-        run: python -S scripts/ci_checks.py check-heatmap-chrome
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/BrowserTestKit
-          ref: 14e085f332c82ec0e7f3fae9d159b1ffe6310c6a # BrowserTestKit #275, verified main CI
+          ref: main
           path: .test-deps/browser-test-kit
           sparse-checkout: |
             /btk.py
@@ -51,13 +49,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/CaChereCyCle
-          ref: 6565d4007784d5cea159aecdb33a129183a90b2f # verified main CI 47752209512
+          ref: main
           path: .test-deps/cacherecycle
           sparse-checkout: ci/nano_apt.py
           persist-credentials: false
       - name: Provision the canonical browser fonts before measuring Japanese labels
         timeout-minutes: 5
         run: python3 -S .test-deps/cacherecycle/ci/nano_apt.py --list .test-deps/browser-test-kit/ci/apt-fonts.txt --install --strict --receipt "${{ runner.temp }}/graph-fonts.json"
+      - name: Verify heatmap exports and SVG readability in Chrome
+        run: python -S scripts/ci_checks.py check-heatmap-chrome --btk-dir .test-deps/browser-test-kit
       - name: Verify graph SVG and Markdown fence in Chrome
         run: python -S scripts/ci_checks.py check-graph-chrome --btk-dir .test-deps/browser-test-kit
       - name: Preserve graph browser evidence
@@ -67,6 +67,16 @@ jobs:
           name: graph-browser-evidence
           path: |
             ${{ runner.temp }}/graph-evidence
+            ${{ runner.temp }}/graph-fonts.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Preserve heatmap browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heatmap-browser-evidence
+          path: |
+            ${{ runner.temp }}/heatmap-evidence
             ${{ runner.temp }}/graph-fonts.json
           if-no-files-found: warn
           retention-days: 14

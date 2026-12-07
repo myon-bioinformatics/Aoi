@@ -1,3 +1,0 @@
-# System BLAS/LAPACK shared libraries for QueRyu numpy_min / SVD lanes.
-liblapack3
-libblas3

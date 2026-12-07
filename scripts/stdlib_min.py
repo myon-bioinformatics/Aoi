@@ -85,13 +85,11 @@ SKIP_PARTS = {".venv", ".git", ".test-deps", "node_modules", "__pycache__", "bui
 # the counts stay the product tree, not the measurement scripts.
 # scripts/stdlib_min.py holds the study's own commands (survey, trace-surface,
 # trace-drivers) and the sibling experiments merged with it (#91 selectolax /
-# httpx / coverage and the polars_min overlap run). #92 polars_min and #95 requests / tqdm / biopython keep their own files.
+# httpx / coverage and the polars_min overlap run). #92 polars_min keeps its own files.
 SKIP_FILES = {
     "scripts/stdlib_min.py",
     "scripts/shrink_polars.py",
-    "pkgmin/run_paths.py",
     "tests/test_survey_third_party.py",
-    "tests/test_pkgmin_surface.py",
     "tests/test_shrink_polars.py",
     "tests/test_third_party_min.py",
 }

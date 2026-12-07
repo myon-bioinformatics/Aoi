@@ -37,7 +37,7 @@ jobs:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
     with:
-      suite_paths: '{"ordinary":["tests/","docs/","scripts/","vendor/","reports/","README.md","LICENSE","conftest.py","draglib/","dragowing.py","pyproject.toml","uv.lock","vendor.lock.json",".github/"],"stdlib-substitute":["vendor/tools/stdlib_min/numpy_min.py","vendor.lock.json","vendor/markdown/markdown.py","scripts/run_stdlib_paths.py","tests/test_stdlib_paths.py","dragowing.py","draglib/","pyproject.toml","uv.lock",".github/workflows/ci.yml"]}'
+      suite_paths: '{"ordinary":["tests/","docs/","scripts/","vendor/","reports/","README.md","LICENSE","conftest.py","draglib/","dragowing.py","pyproject.toml","uv.lock","vendor.lock.json",".github/"]}'
 
   resolve-vendor:
     name: Resolve Aoi
@@ -166,24 +166,6 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/.test-deps/queryu
           DRAGOWING_ONTO_ROOT: ${{ github.workspace }}/.test-deps/onto-graph/ontolib
           DRAGOWING_DISTRIBUTION_AUDIT: ${{ github.workspace }}/.test-deps/cccc/cccclib/distribution.py
-      - name: Real packages, then record render_md and load_overlap
-        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
-        env:
-          AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
-        run: python -S scripts/ci_checks.py stdlib-real --aoi .test-deps/aoi --out reference.json
-      - name: Drop numpy; keep polars
-        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
-        # 🧮 polars・numpy は dev グループにある。dev は残し、numpy だけを外す
-        run: uv sync --locked --no-install-package pysaiyanweboo --no-install-package numpy --python 3.15
-      - name: numpy is not installed
-        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
-        run: python -S scripts/ci_checks.py stdlib-verify-imports
-      - name: render_md and load_overlap on numpy_min
-        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
-        run: python -S scripts/ci_checks.py stdlib-min --aoi .test-deps/aoi --out minimal.json --reference reference.json
-      - name: Byte-identical to the real numpy result
-        if: ${{ github.event_name == 'pull_request' && matrix.python == '3.15' && (needs.changes.outputs.run_all == 'true' || contains(fromJSON(needs.changes.outputs.selected_suites || '[]'), 'stdlib-substitute')) }}
-        run: cmp reference.json minimal.json
       - name: Preserve JUnit report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

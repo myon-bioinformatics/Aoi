@@ -40,11 +40,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "85f24cdfbb9ea8fe370b98cb94564bb6fa92e7a8",
+      "commit": "1e4094a54c79896e0a21d3a0bf588fe126647b9e",
       "source": "fleet_check.py",
       "destination": "vendor/fleet_check.py",
-      "blob_sha": "21e84ea7bbee60235eaed3c0759458c8bf79d580",
-      "sha256": "42f9c28920cf91509120a9de85f4ffcaa788bdf76e613c8b8d1270fe878e4255"
+      "blob_sha": "7d7b78e7057afbf61398f55aa98a1f34a1fcda0a",
+      "sha256": "3eb7a291fb47f969a5eab4ba726a58875bceffc6ad6ca8cc6aa27b85cc70f38f"
     },
     {
       "repository": "myon-bioinformatics/gh_identity",
@@ -58,11 +58,11 @@
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "1448f4246a62b29e5ba4059b48ffb24dc278e59d",
+      "commit": "23cd9b84073dadb547324e0c3bfb1570d95e80ab",
       "source": "markdown.py",
       "destination": "vendor/markdown/markdown.py",
-      "blob_sha": "622bd1c48bb570054c2405f577678958f9dce213",
-      "sha256": "ea68336a8f22dc54978157e170a48e378b886a482adc24727bb964e1d53f3cd6"
+      "blob_sha": "cfd371490ff0a4c806ff83734fd0e94a012a7f90",
+      "sha256": "77e0a89a8de414635c30d1eb25388181608739ced10b085fcdf01c6231a1d2b9"
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",
@@ -72,15 +72,6 @@
       "destination": "vendor/pythdragoras/pythlib/finite_partition.py",
       "blob_sha": "540d845af8eeae66ab6c4fb5c0efaa5d6b6d9b5a",
       "sha256": "cf8d377b35ca1873b157369d08f74ae954092014c6bfffb1a98f36d36d12507c"
-    },
-    {
-      "repository": "myon-bioinformatics/myon-bioinformatics",
-      "ref": "main",
-      "commit": "85f24cdfbb9ea8fe370b98cb94564bb6fa92e7a8",
-      "source": "tools/stdlib_min/numpy_min.py",
-      "destination": "vendor/tools/stdlib_min/numpy_min.py",
-      "blob_sha": "c2518b26acafe124adeb89d8543804b4adec85c5",
-      "sha256": "fcdd039e20ae91d197dc2f32c4205d1219e5b51f563a6f3e33c6f853224b423c"
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",

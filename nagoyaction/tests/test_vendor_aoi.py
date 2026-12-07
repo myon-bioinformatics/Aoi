@@ -61,15 +61,17 @@ def test_collect_ast_uses_dataframe_and_col():
 
 
 @pytest.mark.parametrize("package", ["numpy", "polars"])
-def test_bundled_min_loader_assignment_is_a_package_alias(package):
-    tree = ast.parse(
+def test_bundled_min_loader_assignment_is_a_package_alias(package, tmp_path):
+    source = tmp_path / "module.py"
+    source.write_text(
         f"import {package} as direct\n"
         f"from {package} import zeros as make_zeros\n"
         f"first = second = _load_{package}_min()\n"
         f"wrong = _load_other_min()\n"
-        f"attribute = loader._load_{package}_min()\n"
+        f"attribute = loader._load_{package}_min()\n",
+        encoding="utf-8",
     )
-    modules, names = shrink_module._aliases(tree, package)
+    _, modules, names = shrink_module._inspect(source, package)
     assert modules == {"direct", "first", "second"}
     assert names == {"make_zeros": "zeros"}
 

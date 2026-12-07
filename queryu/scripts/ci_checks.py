@@ -83,30 +83,27 @@ def cmd_verify_checkouts(root: Path, *, event_name: str, ref: str, aoi_sha: str,
     return 0
 
 
-def cmd_run_tests(root: Path, *, python_version: str, backend: str, event_name: str,
-                  run_all: str, selected_suites: str, junitxml: str) -> int:
+def cmd_run_tests(root: Path, *, python_version: str, run_all: str, selected_suites: str, junitxml: str) -> int:
     """Execute selected or full pytest targets under the requested locked uv group/python."""
     targets = _cli_args.suite_paths(root, run_all, selected_suites, "tests/test_queryu_{}.py")
     (root / junitxml).parent.mkdir(parents=True, exist_ok=True)
-    cmd = ["uv", "run", "--locked"]
-    if backend == "pure" and event_name == "push":
-        cmd.extend(["--only-group", "cache-test"])
-    cmd.extend(["--python", python_version, "pytest", "-q", f"--junitxml={junitxml}", *targets])
+    cmd = ["uv", "run", "--locked", "--python", python_version, "pytest", "-q", f"--junitxml={junitxml}", *targets]
     return run_command(Command(cmd), cwd=root, capture=False).returncode
 
 
 def cmd_id_transfer_eval(root: Path) -> int:
     """Run pinned ID-transfer evaluation, unit tests, and publish step summary metrics."""
     aoi_results = os.environ["AOI_ID_TRANSFER_RESULTS"]
+    # suggest uses numpy (the locked suggest group).
     run_command(Command([
-        sys.executable, "-S", str(root / "scripts/evaluate_id_transfer.py"),
+        "uv", "run", "--locked", "--group", "suggest", "python", str(root / "scripts/evaluate_id_transfer.py"),
         "--require-pins", "--assert-gate",
         "--results", aoi_results,
         "--output", "reports/id-transfer.json",
         "--transport-inputs", "reports/transport-inputs",
     ]), cwd=root, check=True, capture=False)
     run_command(Command([
-        sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests", "-p", "test_id_transfer.py", "-v",
+        "uv", "run", "--locked", "--group", "suggest", "python", "-m", "unittest", "discover", "-s", "tests", "-p", "test_id_transfer.py", "-v",
     ]), cwd=root, check=True, capture=False)
     result = json.loads((root / "reports/id-transfer.json").read_text(encoding="utf-8"))
     print("REPORT_METRICS_START")
@@ -200,8 +197,6 @@ def main(argv: list[str] | None = None) -> int:
 
     rt = sub.add_parser("run-tests", help="Run selected or full QueRyu pytest suite with JUnit output.")
     rt.add_argument("--python", required=True, help="Target Python version.")
-    rt.add_argument("--backend", required=True, help="Matrix backend (lapack or pure).")
-    rt.add_argument("--event-name", default=os.environ.get("GITHUB_EVENT_NAME", ""), help="GitHub event name.")
     rt.add_argument("--run-all", default=os.environ.get("RUN_ALL", "true"), help="classify-changes run_all flag.")
     rt.add_argument("--selected-suites", default=os.environ.get("SELECTED_SUITES", "[]"), help="Selected suites JSON.")
     rt.add_argument("--junitxml", default="reports/junit.xml", help="JUnit XML output path.")
@@ -211,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "verify-checkouts":
         return cmd_verify_checkouts(ROOT, event_name=args.event_name, ref=args.ref, aoi_sha=args.aoi_sha, blueprobe_sha=args.blueprobe_sha)
     if args.command == "run-tests":
-        return cmd_run_tests(ROOT, python_version=args.python, backend=args.backend, event_name=args.event_name,
+        return cmd_run_tests(ROOT, python_version=args.python,
                              run_all=args.run_all, selected_suites=args.selected_suites, junitxml=args.junitxml)
     if args.command == "id-transfer-eval":
         return cmd_id_transfer_eval(ROOT)

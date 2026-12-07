@@ -98,7 +98,7 @@ layers = dependency_batches({"collect": [], "verify": ["collect"]})
 
 ### Local forge (migration in progress)
 
-The 🏠 hub section of `nagoyaction.py` (formerly `local_forge.py`) provides the local Gitea/Forgejo management functions extracted from OneLaunchNumerousModules. It uses the existing `OLNM_HOME` and `DIAL_FILE` locations so that a local forge can be found during migration. It is standard library only and invoked as `nagoyaction hub …`; it does not implement GitHub Actions runners.
+The 🏠 hub section of `nagoyaction.py` provides the local Gitea/Forgejo management functions extracted from OneLaunchNumerousModules. It uses the existing `OLNM_HOME` and `DIAL_FILE` locations so that a local forge can be found during migration. It is standard library only and invoked as `nagoyaction hub …`; it does not implement GitHub Actions runners.
 
 Install directly from a checkout with `uv tool install .`, or from GitHub with `uv tool install git+https://github.com/myon-bioinformatics/NagoyAction.git`. The root `pyproject.toml` packages the single module `nagoyaction` with no third-party runtime dependencies. The optional locked self-test environment remains under `tools/localci-env`; the complete suite still runs inside Aoi.
 

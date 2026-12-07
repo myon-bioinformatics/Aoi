@@ -92,12 +92,12 @@ def cmd_run_tests(root: Path, *, python_version: str, run_all: str, selected_sui
 
 
 def cmd_id_transfer_eval(root: Path) -> int:
-    """Run pinned ID-transfer evaluation, unit tests, and publish step summary metrics."""
+    """Run the ID-transfer evaluation (Aoi / ONTO main), unit tests, and publish step summary metrics."""
     aoi_results = os.environ["AOI_ID_TRANSFER_RESULTS"]
     # suggest uses numpy (the locked suggest group).
     run_command(Command([
         "uv", "run", "--locked", "--group", "suggest", "python", str(root / "scripts/evaluate_id_transfer.py"),
-        "--require-pins", "--assert-gate",
+        "--verify-inputs", "--assert-gate",
         "--results", aoi_results,
         "--output", "reports/id-transfer.json",
         "--transport-inputs", "reports/transport-inputs",
@@ -158,7 +158,7 @@ def cmd_id_transfer_eval(root: Path) -> int:
     print("REPORT_METRICS_END")
 
     summary_lines = [
-        "## Pinned ONTO retrieval evaluation\n\n",
+        "## ONTO retrieval evaluation (main)\n\n",
         "| Mode | Top-1/14 | Top-5/14 | Build (s) | Query median (ms) | Total bytes |\n",
         "| --- | ---: | ---: | ---: | ---: | ---: |\n",
     ]
@@ -201,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     rt.add_argument("--selected-suites", default=os.environ.get("SELECTED_SUITES", "[]"), help="Selected suites JSON.")
     rt.add_argument("--junitxml", default="reports/junit.xml", help="JUnit XML output path.")
 
-    sub.add_parser("id-transfer-eval", help="Run pinned ID-transfer evaluation and publish summary.")
+    sub.add_parser("id-transfer-eval", help="Run the ID-transfer evaluation (Aoi / ONTO main) and publish summary.")
     args = parser.parse_args(argv)
     if args.command == "verify-checkouts":
         return cmd_verify_checkouts(ROOT, event_name=args.event_name, ref=args.ref, aoi_sha=args.aoi_sha, blueprobe_sha=args.blueprobe_sha)

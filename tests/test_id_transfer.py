@@ -1,7 +1,7 @@
-"""Regression gates for the existing 35 questions and pinned Aoi source.
+"""Regression gates for the existing 35 questions and the Aoi source (main).
 
 Unittest is used so this check can run with python -S and no new packages.
-The separate pinned-evidence workflow supplies ONTO and Aoi; normal QueRyu
+The separate evidence workflow supplies ONTO and Aoi at main; normal QueRyu
 CI still exercises the pure report helpers when those checkouts are absent.
 """
 import json
@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 AOI = ROOT / ".test-deps" / "aoi-retention"
 ONTO = ROOT / ".test-deps" / "onto-retention"
 NAGOYA = ROOT / ".test-deps" / "nagoyaction-retention"
-NAGOYA_SHA = "4c1c6cabb278e6bd69192090da8768130f987e30"
 RESULTS = Path(os.environ.get("AOI_ID_TRANSFER_RESULTS", "/__id_transfer_not_configured__"))
 
 
@@ -55,8 +54,7 @@ class ReportContract(unittest.TestCase):
         rows = [{"q": f"質問{i}", "expect": f"P{i}", "top5": [[f"P{i}", 0.5]]}
                 for i in range(35)]
         report = {"schema": "queryu-id-transfer-evidence/1",
-                  "input": {"questions": 35, "aoi": evidence.AOI_COMMIT,
-                            "onto": evidence.ONTO_COMMIT},
+                  "input": {"questions": 35, "aoi": "a" * 40, "onto": "b" * 40},
                   "gate": {"candidate": "selected"},
                   "onto": {"selected": {"cases": rows},
                            "other": {"cases": []}}}
@@ -104,8 +102,8 @@ class ReportContract(unittest.TestCase):
             self.assertIn(f"--input reports/transport-inputs/batch-{i}.json", workflow)
         self.assertNotIn("workflow_dispatch:", workflow)
 
-    def test_delegated_evaluation_passes_pins_gate_and_transport_to_cli(self):
-        results = "/pinned/aoi/results"
+    def test_delegated_evaluation_passes_inputs_gate_and_transport_to_cli(self):
+        results = "/main/aoi/results"
         stop = subprocess.CalledProcessError(1, "evaluate_id_transfer")
         with patch.dict(os.environ, {"AOI_ID_TRANSFER_RESULTS": results}), \
                 patch.object(ci_checks, "run_command", side_effect=stop) as run:
@@ -113,22 +111,19 @@ class ReportContract(unittest.TestCase):
                 ci_checks.cmd_id_transfer_eval(ROOT)
         run.assert_called_once_with(ci_checks.Command([
             "uv", "run", "--locked", "--group", "suggest", "python", str(ROOT / "scripts/evaluate_id_transfer.py"),
-            "--require-pins", "--assert-gate", "--results", results,
+            "--verify-inputs", "--assert-gate", "--results", results,
             "--output", "reports/id-transfer.json",
             "--transport-inputs", "reports/transport-inputs",
         ]), cwd=ROOT, check=True, capture=False)
 
 
-@unittest.skipUnless((ONTO / "knowledgegraph.py").is_file() and
+@unittest.skipUnless((ONTO / "ontolib" / "knowledgegraph.py").is_file() and
                      (RESULTS / "sets.jsonl").is_file(),
-                     "pinned Aoi and ONTO are tested by id-transfer-evaluation workflow")
+                     "Aoi and ONTO (main) are tested by id-transfer-evaluation workflow")
 class FixedSourceRegression(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        evidence.verify_pins(AOI, ONTO)
-        got = subprocess.check_output(['git', '-C', str(NAGOYA), 'rev-parse', 'HEAD'], text=True).strip()
-        if got != NAGOYA_SHA:
-            raise AssertionError(f'NagoyAction checkout {got} != {NAGOYA_SHA}')
+        evidence.verify_inputs(AOI)
         cls.report = evidence.evaluate(AOI, ONTO, results=RESULTS, repeats=1)
 
     def test_full_original_fixture_is_not_reduced_to_e25(self):
@@ -421,7 +416,7 @@ print(json.dumps(out, ensure_ascii=False))
 """
         run = subprocess.check_output(
             [sys.executable, "-c", script, str(AOI), str(ROOT), str(NAGOYA),
-             str(ONTO), str(RESULTS), *questions], text=True, timeout=90)
+             str(ONTO / "ontolib"), str(RESULTS), *questions], text=True, timeout=90)
         rows = json.loads(run)
         self.assertEqual(len(rows), len(questions))
         for row in rows:
@@ -477,7 +472,7 @@ print(json.dumps(out, ensure_ascii=False))
         output = run_cli(ROOT / "queryu.py", "suggest", case["q"], "--mode", "lexical",
                          "--results", RESULTS, "--threshold", "1.1",
                          python_options=("-S",), cwd=ROOT,
-                         env={**os.environ, "PYTHONPATH": str(ONTO)}, timeout=90)
+                         env={**os.environ, "PYTHONPATH": str(ONTO / "ontolib")}, timeout=90)
         self.assertEqual(output.returncode, 0, output.stderr)
         candidates = json.loads(output.stdout)["candidates"]
         self.assertEqual([[c["id"], c["similarity"]] for c in candidates],

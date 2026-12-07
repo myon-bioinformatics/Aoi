@@ -105,14 +105,14 @@ an approved migration: 340,752 vs 163,584 bytes is about 2.08x for ONTO,
 and 35 hand-written cases cannot establish out-of-sample quality.
 
 To reproduce independently, run the
-[pinned evaluation workflow](../.github/workflows/id-transfer-evaluation.yml)
+[evaluation workflow (Aoi / ONTO / NagoyAction main)](../.github/workflows/id-transfer-evaluation.yml)
 or, with Aoi and ONTO at the commits above:
 
 ```sh
 python -S -m unittest discover -s tests -p 'test_id_transfer.py' -v
 AOI_ID_TRANSFER_RESULTS=.test-deps/aoi-retention/cycles/c001-chunichi/outputs \
   python -S -m unittest discover -s tests -p 'test_id_transfer.py' -v
-python -S scripts/evaluate_id_transfer.py --require-pins --assert-gate \
+python -S scripts/evaluate_id_transfer.py --verify-inputs --assert-gate \
   --aoi-root .test-deps/aoi-retention --onto-root .test-deps/onto-retention \
   --results .test-deps/aoi-retention/cycles/c001-chunichi/outputs \
   --output reports/id-transfer.json

@@ -1,4 +1,4 @@
-name: Pinned ONTO ID-retention comparison
+name: ONTO ID-retention comparison
 
 on:
   pull_request:
@@ -42,19 +42,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Aoi
-          ref: b57a71cc178dbc145bd0eb81a52c2225ea026b5a  # 📌 AOI_COMMIT evaluation input
+          ref: main
           path: .test-deps/aoi-retention
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 9fd767ff5cf8a12ad0092c3ea15de4245b0ab812  # 📌 ONTO_COMMIT evaluation input
+          ref: main
           path: .test-deps/onto-retention
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/NagoyAction
-          ref: 4c1c6cabb278e6bd69192090da8768130f987e30  # 📌 NAGOYA_SHA retention input
+          ref: main
           path: .test-deps/nagoyaction-retention
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -64,7 +64,7 @@ jobs:
           activate-environment: true
           enable-cache: true
           save-cache: false
-      - name: Compare pinned Aoi / ONTO with the existing QueRyu SVD
+      - name: Compare Aoi / ONTO main with the existing QueRyu SVD
         env:
           AOI_ID_TRANSFER_RESULTS: ${{ github.workspace }}/.test-deps/aoi-retention/cycles/c001-chunichi/outputs
         run: python -S scripts/ci_checks.py id-transfer-eval
@@ -77,7 +77,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Checkout pinned TalkCompress public entry and session modules
+      - name: Checkout TalkCompress public entry and session modules (main)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress

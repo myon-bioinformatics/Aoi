@@ -8,6 +8,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 C003 = Path(__file__).resolve().parent.parent / "cycles" / "c003-outlets"
 
 
@@ -202,20 +204,27 @@ def test_recurrence_check_counts_examined_rows_and_rejects_corruption(tmp_path, 
     assert "検算: 0 単位" in capsys.readouterr().out
 
 
-def test_no_unit_is_undetermined_inside_its_scope():
-    for r in judge_mod.evaluate_all(outdir=None):
+@pytest.fixture(scope="module")
+def c003_verdicts():
+    # Same frozen inputs and evaluator; these three tests only read the result.
+    # Output-producing CLI and changed-input tests must evaluate independently.
+    return tuple(judge_mod.evaluate_all(outdir=None))
+
+
+def test_no_unit_is_undetermined_inside_its_scope(c003_verdicts):
+    for r in c003_verdicts:
         assert all(f["undetermined"] == 0 for f in r["forms"]), r["id"]
 
 
-def test_verdict_codes_and_counterexamples():
+def test_verdict_codes_and_counterexamples(c003_verdicts):
     got = {r["id"]: (r["judgement"]["code"], len(r["forms"][0]["counterexamples"]))
-           for r in judge_mod.evaluate_all(outdir=None)}
+           for r in c003_verdicts}
     assert got == EXPECTED
 
 
-def test_original_form_is_supported_where_no_counterexample():
+def test_original_form_is_supported_where_no_counterexample(c003_verdicts):
     # コード 4 の命題は、元の命題は支持で、対偶に当たる単位（B でない単位）が 0 件のため保留になっている
-    for r in judge_mod.evaluate_all(outdir=None):
+    for r in c003_verdicts:
         code, cx = EXPECTED[r["id"]]
         if code == 4 and r["id"] in TOO_FEW:
             assert r["forms"][0]["hold"] == r["forms"][0]["n"] < 10 and r["judgement"]["form"] == "original", r["id"]

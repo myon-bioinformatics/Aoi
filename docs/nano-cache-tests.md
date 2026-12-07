@@ -5,19 +5,16 @@ NumPy. It is an opt-in development profile for one test file,
 `tests/test_queryu_cache.py`. It holds, unchanged and under the same test names,
 the tests of the five files measured below (`test_cache_core`, `test_cache_snapshots`,
 `test_queryu_cache_share`, `test_urllib_client`, `test_query_retention`) and the
-query-retention benchmark check (formerly `test_benchmark_validation`).
+query-retention benchmark check.
 
 Together they cover the standalone cache, original-byte verification and immutable
 history, bundle round trips and rejection of unsafe/tampered input, synchronous
 and asynchronous snapshots, parallel fake-client fetching, and urllib behavior
 against a temporary loopback HTTP server. They do not fetch live source pages.
 
-The default `dev` group still includes NumPy. Full CI, its LAPACK/pure-Python
-matrix, and `tests/test_queryu_numpy_min.py` remain unchanged. Do not run the full
-suite in this small environment: the independent NumPy comparison tests require
-the full environment and deliberately fail to import when NumPy is missing.
-There are no replacement library functions, test deletions, skip additions or
-runner changes in this profile.
+The default `dev` group adds the `suggest` group (real NumPy, for the SVD
+index). Do not run the full suite in this small environment: the suggest index
+tests need NumPy and fail with a clear `ModuleNotFoundError` without it.
 
 ## Run the focused tests
 

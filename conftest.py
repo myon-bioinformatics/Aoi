@@ -39,7 +39,7 @@ _LAB_REPORTS = pytest.StashKey[dict[str, dict[str, str]]]()
 def pytest_addoption(parser):
     parser.addoption(
         '--require-lab-integration', action='store_true',
-        help='Require all real offline mcp-toolcall-lab regressions to pass without skips.',
+        help='Require all real offline MAKIMONO regressions to pass without skips.',
     )
 
 

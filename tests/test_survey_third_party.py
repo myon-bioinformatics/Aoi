@@ -495,6 +495,59 @@ def test_wrap_delegates_and_reports_methods_the_ast_did_not_count(tmp_path):
     assert any(event["name"] == "beta" and event["file"] == "driver.py" for event in data["events"])
 
 
+def test_trace_result_observes_each_surface_once_and_never_reuses_stale_source(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    _tree(tmp_path)
+    counts = []
+    original = survey.surface_names
+
+    def observe(events, package):
+        counts.append(package)
+        return original(events, package)
+
+    monkeypatch.setattr(survey, "surface_names", observe)
+    log = SimpleNamespace(payload=lambda: [{"op": "getattr", "name": "alpha"},
+                                           {"op": "getattr", "name": "beta"}])
+    before = survey._result("wrap", "fakeutil", [], log, 0, None, tmp_path)
+    _write(tmp_path / "driver.py", "import fakeutil\nfakeutil.beta()")
+    after = survey._result("wrap", "fakeutil", [], log, 0, None, tmp_path)
+    assert counts == ["fakeutil", "fakeutil"]
+    assert before["ast_attributes"] == ["alpha"] and before["missed_by_ast"] == ["beta"]
+    assert after["ast_attributes"] == ["beta"] and after["missed_by_ast"] == ["alpha"]
+
+
+def test_trace_check_preserves_original_and_exports_exact_fresh_candidate(tmp_path, monkeypatch):
+    import pytest
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    row = {"mode": "wrap", "package": "fakeutil", "command": ["driver.py"], "status": 0,
+           "exception": None, "events": [], "dynamic_attributes": ["alpha"],
+           "ast_attributes": [], "missed_by_ast": ["alpha"]}
+    monkeypatch.setattr(survey, "COLLECT", [("wrap", "fakeutil", "driver")])
+    monkeypatch.setattr(survey, "_launch", lambda *args: row)
+    frozen = tmp_path / "committed.json"
+    frozen.write_text('{"schema": 1, "runs": []}\n', encoding="utf-8")
+    prior = frozen.read_bytes()
+    candidate = tmp_path / "fresh.json"
+    assert survey.trace_surface_collect(frozen, tmp_path, check=True, candidate=candidate) == 1
+    assert frozen.read_bytes() == prior
+    expected = tmp_path / "generated.json"
+    assert survey.trace_surface_collect(expected, tmp_path) == 0
+    assert candidate.read_bytes() == expected.read_bytes()
+    with pytest.raises(FileExistsError):
+        survey.trace_surface_collect(frozen, tmp_path, check=True, candidate=candidate)
+    assert candidate.read_bytes() == expected.read_bytes()
+    assert frozen.read_bytes() == prior
+    assert survey.trace_surface_collect(expected, tmp_path, check=True,
+                                        candidate=tmp_path / "unused.json") == 0
+    assert not (tmp_path / "unused.json").exists()
+
+
 def test_committed_traces_keep_the_names_the_report_cites():
     """The live re-run is the workflow. This locks the names that note depends on."""
     data = json.loads((ROOT / "docs" / "evidence" / "trace-surfaces.json").read_text(encoding="utf-8"))

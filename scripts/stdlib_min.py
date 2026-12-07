@@ -884,18 +884,9 @@ def surface_names(events: list[dict], package: str) -> list[str]:
     return sorted(names)
 
 
-_AST_CACHE: dict[tuple[str, str], list[str]] = {}
-
-
 def ast_names(package: str, root: Path) -> list[str]:
-    key = (package, str(root))
-    if key in _AST_CACHE:
-        return _AST_CACHE[key]
-    data = survey_survey(root)
-    pkg = data["packages"].get(package)
-    found = sorted(pkg["attributes"]) if pkg else []
-    _AST_CACHE[key] = found
-    return found
+    pkg = survey_survey(root)["packages"].get(package)
+    return sorted(pkg["attributes"]) if pkg else []
 
 
 def _explained(token: str, known: set[str]) -> bool:
@@ -905,13 +896,11 @@ def _explained(token: str, known: set[str]) -> bool:
     return any(key == token or key.endswith("." + token) or key.startswith(token + ".") for key in known)
 
 
-def missed(events: list[dict], package: str, root: Path) -> list[str]:
-    known = set(ast_names(package, root))
-    return [name for name in surface_names(events, package) if not _explained(name, known)]
-
-
 def _result(mode: str, package: str, command: list[str], log: Log, status: int, error: str | None, root: Path) -> dict:
     events = log.payload()
+    dynamic = surface_names(events, package)
+    static = ast_names(package, root)
+    known = set(static)
     return {
         "mode": mode,
         "package": package,
@@ -920,9 +909,9 @@ def _result(mode: str, package: str, command: list[str], log: Log, status: int, 
         "exception": (error.splitlines()[-1] if error else None),
         "traceback": error,
         "events": events,
-        "dynamic_attributes": surface_names(events, package),
-        "ast_attributes": ast_names(package, root),
-        "missed_by_ast": missed(events, package, root),
+        "dynamic_attributes": dynamic,
+        "ast_attributes": static,
+        "missed_by_ast": [name for name in dynamic if not _explained(name, known)],
     }
 
 
@@ -1056,7 +1045,7 @@ def _comparable(payload: dict) -> list[dict]:
     return rows
 
 
-def trace_surface_collect(out: Path, root: Path, check: bool = False) -> int:
+def trace_surface_collect(out: Path, root: Path, check: bool = False, *, candidate: Path | None = None) -> int:
     runs = []
     work = Path(tempfile.mkdtemp(prefix="trace-surface-"))
     for mode, package, driver in COLLECT:
@@ -1068,6 +1057,11 @@ def trace_surface_collect(out: Path, root: Path, check: bool = False) -> int:
     if check:
         previous = json.loads(out.read_text(encoding="utf-8"))
         if _comparable(previous) != _comparable(payload):
+            if candidate is not None:
+                candidate.parent.mkdir(parents=True, exist_ok=True)
+                with candidate.open("x", encoding="utf-8") as stream:
+                    stream.write(json.dumps(payload, indent=2) + "\n")
+                print(f"fresh trace candidate: {candidate}", file=sys.stderr)
             print(f"{out} does not match a fresh collect. Re-run without --check.", file=sys.stderr)
             return 1
         print(f"{out} ok ({len(runs)} runs)")
@@ -1089,9 +1083,13 @@ def trace_surface(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--check", action="store_true", help="re-run collect and compare surfaces to --out")
+    parser.add_argument("--candidate", type=Path, help="create a separate fresh candidate on collect --check mismatch")
     args = parser.parse_args(left)
+    if args.candidate is not None and (args.mode != "collect" or not args.check):
+        parser.error("--candidate requires collect --check")
     if args.mode == "collect":
-        return trace_surface_collect(args.out or (args.root / "docs" / "evidence" / "trace-surfaces.json"), args.root, check=args.check)
+        return trace_surface_collect(args.out or (args.root / "docs" / "evidence" / "trace-surfaces.json"),
+                                     args.root, check=args.check, candidate=args.candidate)
     if not args.package:
         raise SystemExit("package is required")
     out = args.out or (args.root / "docs" / "evidence" / f"trace-{args.mode}-{args.package}.json")

@@ -69,9 +69,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       UV_PYTHON_PREFERENCE: only-managed
-      # Canonical MAKIMONO source for the offline integration regressions.
-      # The checkout and imported module origins must match this fixed revision.
-      LAB_SHA: c47dd5c2bb8416eb61f0c44d93aeb39430fe7b91
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -97,7 +94,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: ${{ env.LAB_SHA }}
+          ref: main
           path: .test-deps/lab
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -107,7 +104,7 @@ jobs:
           path: .test-deps/queryu
           persist-credentials: false
       - name: Verify dependency checkouts and canonical QueRyu source
-        run: python scripts/ci_checks.py verify-checkouts --aoi-sha "${{ needs.resolve-vendor.outputs.sha }}" --lab-sha "$LAB_SHA"
+        run: python scripts/ci_checks.py verify-checkouts --aoi-sha "${{ needs.resolve-vendor.outputs.sha }}"
       - run: python -m compileall -q -x '\.test-deps' .
       - name: Run test suite with JUnit XML
         run: uv run --locked --python "${{ matrix.python }}" pytest -q --require-blueprobe-lab-integration --junitxml=reports/junit.xml

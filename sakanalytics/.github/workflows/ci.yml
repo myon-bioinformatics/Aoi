@@ -53,7 +53,7 @@ jobs:
         id: aoi
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -S scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --heading Aoi
+        run: python3 -S vendor/gh_identity.py repo-identity myon-bioinformatics/Aoi --expected-id 1402862784 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"
 
   test:
     if: needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule'
@@ -157,7 +157,7 @@ jobs:
         id: parent
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python -S scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/myon-bioinformatics --repo-id 638801160 --ref refs/heads/main --heading Parent
+        run: python -S vendor/gh_identity.py repo-identity myon-bioinformatics/myon-bioinformatics --expected-id 638801160 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics

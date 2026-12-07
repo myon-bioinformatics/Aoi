@@ -67,18 +67,13 @@ def test_source_hash_check_accepts_recorded_divergence_and_quiet_match(tmp_path,
 def test_ci_resolves_aoi_at_runtime_and_sets_source_hash_mode():
     root = Path(__file__).resolve().parents[1]
     text = (root / '.github/workflows/ci.yml').read_text(encoding='utf-8')
-    helper = (root / 'scripts/ci_checks.py').read_text(encoding='utf-8')
     assert 'AOI_SHA' not in text
     assert 'e43f7d2087f3928e3e55908b03ae2554879990e1' not in text
-    assert 'scripts/ci_checks.py resolve-repo --repo myon-bioinformatics/Aoi --repo-id 1402862784 --ref refs/heads/main --heading Aoi' in text
+    # gh_identity's strict repo-identity resolves Aoi's main (id and default branch verified) into a step output.
+    assert 'python3 -S vendor/gh_identity.py repo-identity myon-bioinformatics/Aoi --expected-id 1402862784 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"' in text
     assert 'ref: ${{ needs.resolve-vendor.outputs.sha }}' in text
     assert '084e009d5b7b089b316e0aee531486a0f935bc8c' not in text
-    assert "ghi.verified_repo_ref(" in helper
-    assert 'expected_id=args.repo_id, expected_branch="main"' in helper
-    assert 'ghi["repo_identity"]' not in helper
-    assert "ghi.repo_identity(" not in helper
-    assert '"git", "ls-remote"' not in helper
-    assert 'https://github.com/' in helper
+    assert 'resolve-repo' not in text
     assert 'SOURCE_HASH_CHECK' in text
     assert "github.event_name == 'pull_request' && 'report' || 'strict'" in text
     assert 'schedule:' in text

@@ -145,44 +145,6 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         assert fleet.check_no_vendor_package_imports(ROOT) == []
 
 
-def test_aoi_resolver_reuses_reviewed_gh_identity(monkeypatch, tmp_path):
-    from types import SimpleNamespace
-    from unittest.mock import Mock
-    import pytest
-
-    helper = load_cli_args().load_vendored("blueprobe_ci_checks_test", Path(__file__).resolve().parents[1] / "scripts/ci_checks.py")
-    output = tmp_path / "output"
-    summary = tmp_path / "summary"
-    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    ghi = SimpleNamespace(repo_identity=Mock(return_value={"head": "a" * 40}))
-    provider = load_cli_args()
-    assert helper.load_cli_args() is provider
-    bootstrap = provider.load_vendored
-    loader = Mock(side_effect=lambda name, path: bootstrap(name, path) if name == "blueprobe_cli_args" else ghi)
-    monkeypatch.setattr(provider, "load_vendored", loader)
-    assert helper.cmd_resolve_aoi(tmp_path / "gh_identity.py") == 0
-    loader.assert_called_with("blueprobe_ci_gh_identity", tmp_path / "gh_identity.py")
-    ghi.repo_identity.assert_called_once_with(
-        "myon-bioinformatics/Aoi", expected_id=1402862784,
-        expected_branch="main", transport="urllib", timeout=60,
-    )
-    assert output.read_text(encoding="utf-8") == "sha=" + "a" * 40 + "\n"
-    assert "refs/heads/main" in summary.read_text(encoding="utf-8")
-    assert "1402862784" in summary.read_text(encoding="utf-8")
-    output.unlink()
-    summary.unlink()
-    ghi.repo_identity.side_effect = ValueError("repository_identity_mismatch")
-    with pytest.raises(ValueError, match="repository_identity_mismatch"):
-        helper.cmd_resolve_aoi(tmp_path / "gh_identity.py")
-    assert not output.exists() and not summary.exists()
-    ghi.repo_identity.side_effect = None
-    ghi.repo_identity.return_value = {"head": "malformed"}
-    with pytest.raises(SystemExit):
-        helper.cmd_resolve_aoi(tmp_path / "gh_identity.py")
-    assert not output.exists() and not summary.exists()
-
-
 def test_ci_checkout_verification_preserves_raw_git_bytes(tmp_path, monkeypatch):
     import pytest
     import subprocess
@@ -227,4 +189,4 @@ def test_aoi_resolver_checkout_follows_main_and_precedes_resolution():
     assert "repository: myon-bioinformatics/gh_identity\n          ref: main" in job
     assert "GH_TOKEN: ${{ github.token }}" in job
     assert job.index("Check out gh_identity resolver") < job.index("Resolve Aoi ref")
-    assert "resolve-aoi --gh-identity .test-deps/gh-identity/gh_identity.py" in job
+    assert 'python3 -S .test-deps/gh-identity/gh_identity.py repo-identity myon-bioinformatics/Aoi --expected-id 1402862784 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"' in job

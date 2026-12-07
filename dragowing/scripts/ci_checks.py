@@ -204,7 +204,7 @@ def cmd_check_graph_chrome(*, btk_dir: Path) -> int:
     # Use BTK's already locked test-only browser group, not a second dependency declaration.
     cli_args.run_command(
         cli_args.Command(["uv", "run", "--project", str(btk_dir), "--locked", "--only-group", "browser",
-                          "--python", "3.15", "python",
+                          "--only-group", "pages", "--python", "3.15", "python",
                           str(ROOT / "tests/graph_browser_fixture.py"), str(evidence_dir.resolve())]),
         check=True, capture=False, cwd=ROOT,
         env=cli_args.build_env({"PYTHONPATH": os.pathsep.join((str(btk_dir), str(ROOT)))}),

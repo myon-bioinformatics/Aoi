@@ -27,6 +27,8 @@ KNOWN_EXCEPTIONS = {
     ("tests/graph_browser_fixture.py", "import:btk"),
     ("tests/graph_browser_fixture.py", "import:btklib"),
     ("tests/graph_browser_fixture.py", "import:playwright"),
+    # The CI-only evidence review uses the same provider's locked pages group.
+    ("tests/graph_browser_fixture.py", "import:pysaiyanweboo"),
     # The declarative CI entry point (scripts/ci_checks.py) runs this repository's own scripts helpers.
     ("scripts/ci_checks.py", "path:scripts/build_heatmap_page.py"),
     ("scripts/ci_checks.py", "path:scripts/run_stdlib_paths.py"),

@@ -1005,7 +1005,7 @@
           "qual": "numpy.linalg.svd()[].__getitem__.T.astype()",
           "name": "shape",
           "file": "scripts/stdlib_min.py",
-          "line": 1117
+          "line": 1121
         }
       ]
     },
@@ -1134,14 +1134,14 @@
           "qual": "numpy",
           "name": "array",
           "file": "scripts/stdlib_min.py",
-          "line": 1128
+          "line": 1132
         },
         {
           "op": "call",
           "qual": "numpy.array",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1128
+          "line": 1132
         },
         {
           "op": "getattr",
@@ -1551,35 +1551,35 @@
           "qual": "selectolax.lexbor",
           "name": "LexborHTMLParser",
           "file": "scripts/stdlib_min.py",
-          "line": 1137
+          "line": 1141
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1140
+          "line": 1144
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser()",
           "name": "css",
           "file": "scripts/stdlib_min.py",
-          "line": 1141
+          "line": 1145
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser().css",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1141
+          "line": 1145
         },
         {
           "op": "dunder",
           "qual": "selectolax.lexbor.LexborHTMLParser().css()",
           "name": "__iter__",
           "file": "scripts/stdlib_min.py",
-          "line": 1141
+          "line": 1145
         }
       ]
     },
@@ -1617,56 +1617,56 @@
           "qual": "selectolax.lexbor",
           "name": "LexborHTMLParser",
           "file": "scripts/stdlib_min.py",
-          "line": 1137
+          "line": 1141
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1140
+          "line": 1144
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser()",
           "name": "css",
           "file": "scripts/stdlib_min.py",
-          "line": 1141
+          "line": 1145
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser().css",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1141
+          "line": 1145
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser().css()",
           "name": "attributes",
           "file": "scripts/stdlib_min.py",
-          "line": 1145
+          "line": 1149
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser().css()",
           "name": "text",
           "file": "scripts/stdlib_min.py",
-          "line": 1146
+          "line": 1150
         },
         {
           "op": "call",
           "qual": "selectolax.lexbor.LexborHTMLParser().css().text",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1146
+          "line": 1150
         },
         {
           "op": "getattr",
           "qual": "selectolax.lexbor.LexborHTMLParser().css()",
           "name": "tag",
           "file": "scripts/stdlib_min.py",
-          "line": 1147
+          "line": 1151
         }
       ]
     },
@@ -1727,21 +1727,21 @@
           "qual": "httpx",
           "name": "Client",
           "file": "scripts/stdlib_min.py",
-          "line": 1183
+          "line": 1187
         },
         {
           "op": "call",
           "qual": "httpx.Client",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1183
+          "line": 1187
         },
         {
           "op": "dunder",
           "qual": "httpx.Client()",
           "name": "__enter__",
           "file": "scripts/stdlib_min.py",
-          "line": 1183
+          "line": 1187
         },
         {
           "op": "getattr",
@@ -1783,7 +1783,7 @@
           "qual": "httpx.Client()",
           "name": "__exit__",
           "file": "scripts/stdlib_min.py",
-          "line": 1183
+          "line": 1187
         }
       ]
     },
@@ -1825,21 +1825,21 @@
           "qual": "httpx",
           "name": "Client",
           "file": "scripts/stdlib_min.py",
-          "line": 1183
+          "line": 1187
         },
         {
           "op": "call",
           "qual": "httpx.Client",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1183
+          "line": 1187
         },
         {
           "op": "dunder",
           "qual": "httpx.Client()",
           "name": "__enter__",
           "file": "scripts/stdlib_min.py",
-          "line": 1183
+          "line": 1187
         },
         {
           "op": "getattr",
@@ -1895,7 +1895,7 @@
           "qual": "httpx.Client()",
           "name": "__exit__",
           "file": "scripts/stdlib_min.py",
-          "line": 1183
+          "line": 1187
         }
       ]
     },
@@ -1948,21 +1948,21 @@
           "qual": "ortools.sat.python",
           "name": "cp_model",
           "file": "scripts/stdlib_min.py",
-          "line": 1196
+          "line": 1200
         },
         {
           "op": "getattr",
           "qual": "ortools.sat.python.cp_model",
           "name": "CpModel",
           "file": "scripts/stdlib_min.py",
-          "line": 1198
+          "line": 1202
         },
         {
           "op": "getattr",
           "qual": "ortools",
           "name": "__version__",
           "file": "scripts/stdlib_min.py",
-          "line": 1200
+          "line": 1204
         }
       ]
     },
@@ -2034,147 +2034,147 @@
           "qual": "pandas",
           "name": "DataFrame",
           "file": "scripts/stdlib_min.py",
-          "line": 1211
+          "line": 1215
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1211
+          "line": 1215
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()",
           "name": "season",
           "file": "scripts/stdlib_min.py",
-          "line": 1220
+          "line": 1224
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame().season",
           "name": "__ge__",
           "file": "scripts/stdlib_min.py",
-          "line": 1220
+          "line": 1224
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()",
           "name": "__getitem__",
           "file": "scripts/stdlib_min.py",
-          "line": 1220
+          "line": 1224
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[]",
           "name": "copy",
           "file": "scripts/stdlib_min.py",
-          "line": 1220
+          "line": 1224
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame()[].copy",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1220
+          "line": 1224
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy()",
           "name": "groupby",
           "file": "scripts/stdlib_min.py",
-          "line": 1221
+          "line": 1225
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame()[].copy().groupby",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1221
+          "line": 1225
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy().groupby()",
           "name": "team",
           "file": "scripts/stdlib_min.py",
-          "line": 1222
+          "line": 1226
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy().groupby().team",
           "name": "transform",
           "file": "scripts/stdlib_min.py",
-          "line": 1222
+          "line": 1226
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame()[].copy().groupby().team.transform",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1222
+          "line": 1226
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy()",
           "name": "bat_iso",
           "file": "scripts/stdlib_min.py",
-          "line": 1223
+          "line": 1227
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy().groupby()",
           "name": "bat_iso",
           "file": "scripts/stdlib_min.py",
-          "line": 1223
+          "line": 1227
         },
         {
           "op": "getattr",
           "qual": "pandas.DataFrame()[].copy().groupby().bat_iso",
           "name": "transform",
           "file": "scripts/stdlib_min.py",
-          "line": 1223
+          "line": 1227
         },
         {
           "op": "call",
           "qual": "pandas.DataFrame()[].copy().groupby().bat_iso.transform",
           "name": "",
           "file": "scripts/stdlib_min.py",
-          "line": 1223
+          "line": 1227
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy().groupby().bat_iso.transform()",
           "name": "__sub__",
           "file": "scripts/stdlib_min.py",
-          "line": 1223
+          "line": 1227
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy().groupby().team.transform()",
           "name": "__sub__",
           "file": "scripts/stdlib_min.py",
-          "line": 1223
+          "line": 1227
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy().groupby().bat_iso.transform().__sub__",
           "name": "__truediv__",
           "file": "scripts/stdlib_min.py",
-          "line": 1223
+          "line": 1227
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy().bat_iso",
           "name": "__sub__",
           "file": "scripts/stdlib_min.py",
-          "line": 1223
+          "line": 1227
         },
         {
           "op": "dunder",
           "qual": "pandas.DataFrame()[].copy()",
           "name": "__setitem__",
           "file": "scripts/stdlib_min.py",
-          "line": 1223
+          "line": 1227
         }
       ]
     }

@@ -92,8 +92,10 @@ That surface is small enough to be a `polars_min` for **this entry**. It is not 
 ## numpy — (b) on `load_overlap`, (c) on the linalg paths
 
 2026-11-02 update: the observations below remain the historical study. QueRyu now
-loads its shipped `numpy_min` privately, so the current production `suggest_index`
-trace records zero installed-NumPy calls. Its original NumPy trace is preserved in
+loaded its shipped `numpy_min` privately and produced no installed-NumPy events.
+The current check follows the QueRyu subtree in the worktree: the private copy
+must produce no installed-NumPy events, and after its removal the trace must
+show a real NumPy SVD call. The original NumPy trace is preserved in
 [`suggest-numpy-trace-history.json`](../evidence/suggest-numpy-trace-history.json).
 The separate linalg comparison explicitly binds real NumPy versus the shipped
 mini and checks each consumer’s implementation identity and executed calls; an

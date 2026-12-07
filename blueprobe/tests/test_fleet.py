@@ -1,6 +1,4 @@
 """🌐 Fleet contracts through the parent's shared checks (vendor/fleet_check.py): vendor lock, parent pins, and frozen measurement evidence.
-
-旧 test_blueprobe_parent_workflow_pins.py のピン検証をここに集約。
 共通の処理は親の fleet_check.py が持ち、ここには BlueProbe 固有の期待値（pin・メッセージ）だけを置く。
 """
 import sys

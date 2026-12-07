@@ -1,9 +1,4 @@
 """research_loop/: #48 の前の NagoyAction/tests/test_inbox.py から、復元したモジュールに関わるテストを移した。
-
-元のテストのうち、旧 inbox.py（worker の autonomous=True など）に依存するものは、
-今の nagoyaction/nagoyalib/inbox.py がその機能を持たないため移していない（PR 本文の「未接続」を参照）。
-
-旧 test_research_worker_gate.py もここにまとめた（節の頭に旧ファイルの名前を書いた）。
 """
 
 import json

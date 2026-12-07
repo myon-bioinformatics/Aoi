@@ -3,11 +3,11 @@
     uv run --locked python cycles/c001-chunichi/exploratory/wave_eps.py <処理> [その処理の引数]
 
 処理:
-  trial                減衰 0 を ε に差し替えて当て直し、行を書く（旧 wave_eps_trial.py）
-  sensitivity          ε・線の始まり・終わりを動かしたときの感度（旧 wave_eps_sensitivity.py）
-  settle_coefficients  落ち着く位置を「係数 × 1 / 減衰」で読む（旧 wave_eps_settle_coefficients.py）
-  flat                 一定の線の当てはめが Python の版で変わるか（旧 wave_flat_by_python.py。結果は wave_tie_noise_results/）
-説明と引数は各関数の説明（旧ファイルの冒頭）にある。結果は wave_eps_*_results/ の README。
+  trial                減衰 0 を ε に差し替えて当て直し、行を書く
+  sensitivity          ε・線の始まり・終わりを動かしたときの感度
+  settle_coefficients  落ち着く位置を「係数 × 1 / 減衰」で読む
+  flat                 一定の線の当てはめが Python の版で変わるか（結果は wave_tie_noise_results/）
+説明と引数は各関数の説明にある。結果は wave_eps_*_results/ の README。
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import tomllib
 from pathlib import Path
 
 
-# ==== trial（旧 wave_eps_trial.py）
+# ==== trial
 
 TRIAL_CLI_DOC = """波の当てはめで、減衰 λ = 0 の境界を ε に置き換える試し（探索）。
 
@@ -259,7 +259,7 @@ def trial_cli(argv=None) -> int:
     return 0
 
 
-# ==== sensitivity（旧 wave_eps_sensitivity.py）
+# ==== sensitivity
 
 SENSITIVITY_CLI_DOC = """波の減衰 0 → ε の試しを、動かし方を変えて読む（探索）。確定した出力は変更しない。
 
@@ -487,7 +487,7 @@ def sensitivity_cli(argv=None) -> int:
     return 0
 
 
-# ==== settle_coefficients（旧 wave_eps_settle_coefficients.py）
+# ==== settle_coefficients
 
 SETTLE_CLI_DOC = """波の減衰 0 → ε の試し: 落ち着く位置を「係数 × 10^n」で書く（探索）。
 
@@ -640,7 +640,7 @@ def settle_cli(argv=None) -> int:
     return 0
 
 
-# ==== flat（旧 wave_flat_by_python.py）
+# ==== flat
 # 一定の線に当てはめる式が、Python のバージョンで変わるかの確認（探索・事後。確定した出力は変えない）。
 #
 # きっかけ（結果を見たあとに気づいたこと。予想は置いていない）:
@@ -697,8 +697,8 @@ COMMANDS = {
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="wave_eps.py", description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか（旧ファイルの名前は各関数の説明に書いた）")
-    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数（旧ファイルと同じ）")
+    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか")
+    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数")
     a = ap.parse_args(argv)
     sys.argv[0] = f"wave_eps.py {a.command}"   # 各処理の argparse の使い方の行に、ファイルと処理の名前を出す
     return COMMANDS[a.command](a.args)

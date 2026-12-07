@@ -4,7 +4,7 @@
 
 処理: analyze, batting_prediction, batting_size, clinch_interval, compare_external, early_scoring, game_state, home_away, hypothesis_followup, inning_cutoff, inning_features, inning_placement, iso_counterexamples, late_reaction, loss_tail, matched_comeback, preclinch_dates, preclinch_flow, run_loss_tail, same_score, scoring, scoring_spread
 
-1 つの処理が 1 つのサブコマンド（旧 analyze.py, batting_prediction.py, batting_size.py … の 1 本が 1 つ）。引数と説明は各関数の説明（旧ファイルの冒頭）にある。
+1 つの処理が 1 つのサブコマンド。引数と説明は各関数の説明にある。
 どれも手元の data/observations/r001/ と outputs/ だけを読み、ネットワークを使わない。
 season_simulator（sakanalytics/）と、loss_tail の命題の判定（pythdragoras/）を使うので、その 2 つを sys.path に足す。
 同じ中身の補助は 1 つにし、処理ごとに中身が違う名前には処理の名前を付けた。旧ファイルの HERE・ROOT・sys.path の行は、この冒頭の 1 か所にまとめた。
@@ -43,7 +43,7 @@ EX_NOINPUT = 66
 from sakalib.season_simulator import Game, Snapshot  # noqa: E402
 
 
-# ==== analyze（旧 analyze.py）
+# ==== analyze
 
 ANALYZE_DOC = """Exploratory score-pairing diagnostic; see PROTOCOL.md. Standard library only."""
 
@@ -212,7 +212,7 @@ def analyze(argv=None):
     analyze_main(argv)
 
 
-# ==== batting_prediction（旧 batting_prediction.py）
+# ==== batting_prediction
 
 BATTING_PREDICTION_DOC = """Fixed ISO/OBP models with grouped retrospective evaluation (stdlib)."""
 
@@ -333,7 +333,7 @@ def batting_prediction(argv=None):
     batting_prediction_main(argv)
 
 
-# ==== batting_size（旧 batting_size.py）
+# ==== batting_size
 
 BATTING_SIZE_DOC = """Descriptive batting/RPS association; no causal or significance verdict (stdlib)."""
 
@@ -431,7 +431,7 @@ def batting_size(argv=None):
     batting_size_main(argv)
 
 
-# ==== inning_features（旧 inning_features.py）
+# ==== inning_features
 
 INNING_FEATURES_CL = set('gtcds') | {'db'}
 INNING_FEATURES_TEAMS = INNING_FEATURES_CL | set('hlmfbe')
@@ -719,7 +719,7 @@ def inning_features(argv=None):
         print(str(e),file=sys.stderr);sys.exit(EX_DATAERR)
 
 
-# ==== clinch_interval（旧 clinch_interval.py）
+# ==== clinch_interval
 
 CLINCH_INTERVAL_DOC = """Descriptive 2022 clinch cutoff and Wilson-z sensitivity from fixed inputs."""
 
@@ -832,7 +832,7 @@ def clinch_interval(argv=None):
     clinch_interval_main(argv)
 
 
-# ==== compare_external（旧 compare_external.py）
+# ==== compare_external
 
 DATA = ROOT / 'data/observations/r001/games.jsonl'
 EXPECTED_SHA = '7b1b6dfdd41cafbdf851cdb8bcd2cae981adb338570dd66de75881bfe35ee8d9'
@@ -892,7 +892,7 @@ def compare_external(argv=None):
     compare_external_main()
 
 
-# ==== early_scoring（旧 early_scoring.py）
+# ==== early_scoring
 
 EARLY_SCORING_DOC = """Describe runs reached by innings six/seven, before interpreting outcomes."""
 SEASON_BLOB='fd76d410b7d8d9438237abc751820dcbf95c05e4'
@@ -1009,7 +1009,7 @@ def early_scoring(argv=None):
     early_scoring_main(argv)
 
 
-# ==== late_reaction（旧 late_reaction.py）
+# ==== late_reaction
 
 LATE_REACTION_DOC = """Late runs, outcome-conditioned gradients, and whether a losing comeback reached parity."""
 COLUMNS=['G','W','L','T','early_RF','early_RA','reg_RF','reg_RA','extra_RF','extra_RA',
@@ -1151,7 +1151,7 @@ def late_reaction(argv=None):
     late_reaction_main(argv)
 
 
-# ==== matched_comeback（旧 matched_comeback.py）
+# ==== matched_comeback
 
 MATCHED_COMEBACK_DOC = """Descriptive late-comeback comparison on common year/deficit/venue strata."""
 
@@ -1307,7 +1307,7 @@ def matched_comeback(argv=None):
     matched_comeback_main(argv)
 
 
-# ==== game_state（旧 game_state.py）
+# ==== game_state
 
 GAME_STATE_DOC = """Late-game score-state frequencies and subsequent outcomes, descriptive only."""
 
@@ -1418,7 +1418,7 @@ def game_state(argv=None):
     game_state_main(argv)
 
 
-# ==== home_away（旧 home_away.py）
+# ==== home_away
 
 def components(games):
     h = [g for g in games if g[2] == 'home']
@@ -1490,7 +1490,7 @@ def home_away(argv=None):
     home_away_main()
 
 
-# ==== hypothesis_followup（旧 hypothesis_followup.py）
+# ==== hypothesis_followup
 
 HYPOTHESIS_FOLLOWUP_DOC = """Counterexample-led fixed-condition exploration; stdlib, retrospective."""
 
@@ -1593,7 +1593,7 @@ def hypothesis_followup(argv=None):
     hypothesis_followup_main(argv)
 
 
-# ==== inning_cutoff（旧 inning_cutoff.py）
+# ==== inning_cutoff
 
 INNING_CUTOFF_DOC = """End-of-inning conditional outcomes; scoreline walkoff opportunity diagnostics."""
 
@@ -1723,7 +1723,7 @@ def inning_cutoff(argv=None):
     inning_cutoff_main(argv)
 
 
-# ==== inning_placement（旧 inning_placement.py）
+# ==== inning_placement
 
 INNING_PLACEMENT_DOC = """Scoring-inning placement diagnostics; no baserunner-event inference."""
 
@@ -1833,7 +1833,7 @@ def inning_placement(argv=None):
     inning_placement_main(argv)
 
 
-# ==== iso_counterexamples（旧 iso_counterexamples.py）
+# ==== iso_counterexamples
 
 ISO_COUNTEREXAMPLES_DOC = """Fixed-threshold descriptive follow-up of low-ISO counterexamples (stdlib)."""
 
@@ -1931,7 +1931,7 @@ def iso_counterexamples(argv=None):
     run(argv)
 
 
-# ==== loss_tail（旧 loss_tail.py）
+# ==== loss_tail
 
 LOSS_TAIL_DOC = """Offline final-score distribution and existing PythDRAgoraS judgement."""
 
@@ -2054,7 +2054,7 @@ def loss_tail(argv=None):
     return code
 
 
-# ==== preclinch_dates（旧 preclinch_dates.py）
+# ==== preclinch_dates
 
 PRECLINCH_DATES_DOC = """Schedule-consistent A/B clinch bounds without assuming yearly tie-break rules."""
 
@@ -2205,7 +2205,7 @@ def preclinch_dates(argv=None):
     preclinch_dates_main(argv)
 
 
-# ==== preclinch_flow（旧 preclinch_flow.py）
+# ==== preclinch_flow
 
 PRECLINCH_FLOW_DOC = """Pool game-state transitions through each Chunichi clinch date, inclusive."""
 
@@ -2275,7 +2275,7 @@ def preclinch_flow(argv=None):
     preclinch_flow_main(argv)
 
 
-# ==== run_loss_tail（旧 run_loss_tail.py）
+# ==== run_loss_tail
 
 def run_loss_tail_main():
     steps=[('tests',[sys.executable,'-m','unittest','discover','-s',str(HERE),'-p','test_*.py']),
@@ -2300,7 +2300,7 @@ def run_loss_tail(argv=None):
     sys.exit(run_loss_tail_main())
 
 
-# ==== same_score（旧 same_score.py）
+# ==== same_score
 
 def metrics(games):
     n=len(games);w=sum(a>b for a,b,*_ in games);l=sum(a<b for a,b,*_ in games);d=n-w-l
@@ -2373,7 +2373,7 @@ def same_score(argv=None):
     except Exception as e:print(str(e),file=sys.stderr);sys.exit(70)
 
 
-# ==== scoring（旧 scoring.py）
+# ==== scoring
 
 def scoring_main():
     data=ROOT/'data/observations/r001/games.jsonl'
@@ -2436,7 +2436,7 @@ def scoring(argv=None):
     sys.exit(code)
 
 
-# ==== scoring_spread（旧 scoring_spread.py）
+# ==== scoring_spread
 
 def scoring_spread_main():
     source=HERE/'outputs/scoring_distribution.json'
@@ -2498,8 +2498,8 @@ COMMANDS = {
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="analyses.py", description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか（旧ファイルの名前は各関数の説明に書いた）")
-    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数（旧ファイルと同じ）")
+    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか")
+    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数")
     a = ap.parse_args(argv)
     sys.argv[0] = f"analyses.py {a.command}"   # 各処理の argparse の使い方の行に、ファイルと処理の名前を出す
     return COMMANDS[a.command](a.args)

@@ -1,6 +1,4 @@
 """cycles/c001-chunichi/exploratory/streak_unknown.py の確認。左端に届く連続、不明な行、3 つの表、ゲート。
-
-旧 test_c001_streak_unknown_prelock.py もここにまとめた（節の頭に旧ファイルの名前を書いた）。
 """
 
 import hashlib

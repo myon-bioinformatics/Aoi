@@ -1,6 +1,4 @@
 """Offline checks for `scripts/stdlib_min.py survey`.
-
-旧 test_trace_surface.py もここにまとめた（節の頭に旧ファイルの名前を書いた）。
 """
 
 import json

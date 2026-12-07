@@ -1,6 +1,4 @@
 """Repository and workflow contracts: action uses, paths, vendor dispatch, DRAgoWing browser lanes and fonts, the lab lane, holdout parity, child entries and the shared tools lock.
-
-旧 test_aoi_parent_workflow_pins.py もここにまとめた（節の頭に旧ファイルの名前を書いた）。
 """
 
 import contextlib

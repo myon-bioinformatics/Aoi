@@ -332,7 +332,7 @@ def main(argv=None) -> int:
 
     from sakalib import team_season as sa
 
-    wt = load_sibling("wave_eps")        # 旧 wave_eps_trial.py（今は wave_eps.py の trial）
+    wt = load_sibling("wave_eps")        # wave_eps.py の trial
     cfg = tomllib.loads(args.config.read_text(encoding="utf-8"))
     traj = cfg.get("trajectory") or {}
     sims = args.sims or int(traj.get("sims", sa.TRAJ_SIMS))

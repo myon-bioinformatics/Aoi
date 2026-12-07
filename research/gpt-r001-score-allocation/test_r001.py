@@ -1,8 +1,8 @@
-"""R001 の集計・取得の検査（旧 test_*.py の 6 本をまとめた）。
+"""R001 の集計・取得の検査。
 
     python -m unittest research/gpt-r001-score-allocation/test_r001.py
 
-CI の pytest の対象（tests/）には入れていない（旧ファイルと同じ）。
+CI の pytest の対象（tests/）には入れていない。
 """
 
 import argparse
@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "vendor"))
 from cli_args import run_cli  # noqa: E402
 
 
-# ==== test_analyze（旧 test_analyze.py）
+# ==== test_analyze
 
 class ScorePairingTests(unittest.TestCase):
     def test_ties_are_half_a_win_with_fixed_denominator(self):
@@ -77,7 +77,7 @@ def test_analyze(argv=None):
     unittest.test_analyze_main()
 
 
-# ==== test_inning_features（旧 test_inning_features.py）
+# ==== test_inning_features
 
 class InningFeaturesTests(unittest.TestCase):
     def test_sequence_and_concentration(self):
@@ -144,7 +144,7 @@ def test_inning_features(argv=None):
     unittest.test_inning_features_main()
 
 
-# ==== test_inning_pilot（旧 test_inning_pilot.py）
+# ==== test_inning_pilot
 
 class InningPilotTests(unittest.TestCase):
     def test_x_is_not_a_zero_run_inning(self):
@@ -200,7 +200,7 @@ def test_inning_pilot(argv=None):
     unittest.test_inning_pilot_main()
 
 
-# ==== test_loss_tail（旧 test_loss_tail.py）
+# ==== test_loss_tail
 
 class LossTailTests(unittest.TestCase):
     def test_cap_definition_includes_body_of_large_scores(self):
@@ -244,7 +244,7 @@ def test_loss_tail(argv=None):
     unittest.test_loss_tail_main()
 
 
-# ==== test_observe（旧 test_observe.py）
+# ==== test_observe
 
 class CompetitionTests(unittest.TestCase):
     def test_same_day_regular_and_postseason_are_separated_by_labels(self):
@@ -283,7 +283,7 @@ def test_observe(argv=None):
     unittest.test_observe_main()
 
 
-# ==== test_same_score（旧 test_same_score.py）
+# ==== test_same_score
 
 class SameScoreTests(unittest.TestCase):
     def test_no_decisive_games_are_not_zero_win_rate(self):

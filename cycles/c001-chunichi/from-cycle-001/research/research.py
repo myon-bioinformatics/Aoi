@@ -2,8 +2,8 @@
 
     python cycles/c001-chunichi/from-cycle-001/research/research.py <r31〜r76> [その研究の引数]
 
-1 つの研究が 1 つのサブコマンド（旧 rNN_*.py の 1 本が 1 つ）。どれも手元のファイルだけを読み、ネットワークを使わない。
-研究ごとの説明と引数は、各関数の説明（旧ファイルの冒頭の説明をそのまま移した）にある。ノートは同じフォルダの R*.md。
+1 つの研究が 1 つのサブコマンド。どれも手元のファイルだけを読み、ネットワークを使わない。
+研究ごとの説明と引数は、各関数の説明にある。ノートは同じフォルダの R*.md。
 同じ中身の補助（2020年を除く EXCLUDED など）は 1 つにし、研究ごとに中身が違う名前には rNN_ を付けた。
 """
 
@@ -28,7 +28,7 @@ from pythlib import propositions as pr  # noqa: E402
 from pythlib import sets as st_  # noqa: E402
 
 
-# ==== r31（旧 r31_balance.py）
+# ==== r31
 
 BANDS = ("floor", "mid", "ceiling", "total")
 EARLY, LATE = range(2013, 2020), range(2021, 2026)  # 計画で先に決めた2つの期間（2020年は除く）
@@ -155,7 +155,7 @@ def ratio_variants(deficit: list[float], advantage: list[float]) -> dict:
     }
 
 
-# ==== r35（旧 r35_reference.py）
+# ==== r35
 
 SHORTFALL = 0.6  # R32〜R34 の境（1試合あたりの得点の不足）
 
@@ -210,7 +210,7 @@ def r35(argv: list[str]) -> int:
     return 0
 
 
-# ==== r36（旧 r36_case.py）
+# ==== r36
 
 R36_FOCUS = ("d", 2019)
 R36_MEASURES = [  # (列, 中身)。計画で先に決めた順
@@ -261,7 +261,7 @@ def r36(argv: list[str]) -> int:
     return 0
 
 
-# ==== r37（旧 r37_counterexamples.py）
+# ==== r37
 
 def r37(argv: list[str]) -> int:
     """R37: 精度の高い命題の判例を、同じ形の反対の結果のチームと並べる（記述。判定はしない）。
@@ -296,7 +296,7 @@ def r37(argv: list[str]) -> int:
     return 0
 
 
-# ==== r38（旧 r38_plus_but_b.py）
+# ==== r38
 
 def quartiles(xs):
     q = statistics.quantiles(xs, n=4)
@@ -343,7 +343,7 @@ def r38(argv: list[str]) -> int:
     return 0
 
 
-# ==== r44（旧 r44_cases.py）
+# ==== r44
 
 def classify_fade(r: dict) -> list[str]:
     """大きく落ちた単位を、計画で決めた規則で分ける（複数に当たってよい）。"""
@@ -393,7 +393,7 @@ def r44(argv: list[str]) -> int:
     return 0
 
 
-# ==== r47（旧 r47_third_vs_fourth.py）
+# ==== r47
 
 # (列, 中身, 大きいほうが3位らしい向きなら +1、小さいほうなら −1)
 R47_MEASURES = [
@@ -471,7 +471,7 @@ def r47(argv: list[str]) -> int:
     return 0
 
 
-# ==== r51（旧 r51_late.py）
+# ==== r51
 
 PHASES = ("early", "middle", "late")
 NAMES = {"early": "序盤 1〜3回", "middle": "中盤 4〜6回", "late": "終盤 7〜9回"}
@@ -527,7 +527,7 @@ def r51(argv: list[str]) -> int:
     return 0
 
 
-# ==== r52（旧 r52_lines.py）
+# ==== r52
 
 EXCLUDED = {2020}
 FOCUS = "d"
@@ -635,7 +635,7 @@ def r52(argv: list[str]) -> int:
     return 0
 
 
-# ==== r53（旧 r53_line_catalog.py）
+# ==== r53
 
 R53_FOCUS, R53_FOCUS_YEARS = "d", set(range(2013, 2026)) - EXCLUDED
 
@@ -748,7 +748,7 @@ def r53(argv: list[str]) -> int:
     return 0
 
 
-# ==== r54（旧 r54_band_edges.py）
+# ==== r54
 
 EDGES = [("g", 2017), ("g", 2018)]
 R54_COLS = [  # (列, 見出し, 書式)。計画で先に決めた順
@@ -810,7 +810,7 @@ def r54(argv: list[str]) -> int:
     return 0
 
 
-# ==== r56（旧 r56_bar.py）
+# ==== r56
 
 WATCH = [("t", 2015), ("g", 2017), ("g", 2018)]
 R56_MEASURES = [  # (列, 中身, A らしい向き: +1 = A が高い, −1 = A が低い)。計画で先に決めた
@@ -857,7 +857,7 @@ def r56(argv: list[str]) -> int:
     return 0
 
 
-# ==== r57（旧 r57_live_dead.py）
+# ==== r57
 
 R57_FOCUS, R57_FOCUS_YEARS = "d", set(range(2013, 2026)) - EXCLUDED
 
@@ -923,7 +923,7 @@ def r57(argv: list[str]) -> int:
     return 0
 
 
-# ==== r58（旧 r58_three_states.py）
+# ==== r58
 
 R58_FOCUS, R58_FOCUS_YEARS = "d", set(range(2013, 2026)) - EXCLUDED
 
@@ -1011,7 +1011,7 @@ def r58(argv: list[str]) -> int:
     return 0
 
 
-# ==== r59（旧 r59_fielding.py）
+# ==== r59
 
 R59_FOCUS, R59_FOCUS_YEARS = "d", set(range(2013, 2026)) - EXCLUDED
 R59_COLS = ["fld_d_e_g", "fld_d_fpct", "fld_d_dp_g", "fld_d_pb_g"]
@@ -1063,7 +1063,7 @@ def r59(argv: list[str]) -> int:
     return 0
 
 
-# ==== r60（旧 r60_settle.py）
+# ==== r60
 
 R60_FOCUS, R60_FOCUS_YEARS = "d", set(range(2013, 2026)) - EXCLUDED
 
@@ -1127,7 +1127,7 @@ def r60(argv: list[str]) -> int:
     return 0
 
 
-# ==== r61（旧 r61_after.py）
+# ==== r61
 
 R61_FOCUS, R61_FOCUS_YEARS = "d", set(range(2013, 2026)) - EXCLUDED
 
@@ -1186,7 +1186,7 @@ def r61(argv: list[str]) -> int:
     return 0
 
 
-# ==== r62（旧 r62_last_quarter.py）
+# ==== r62
 
 R62_FOCUS, R62_FOCUS_YEARS = "d", set(range(2013, 2026)) - EXCLUDED
 R62_MEASURES = [  # (列, 中身, A らしい向き: +1 = A が大きい, −1 = A が小さい, 0 = 決めない)。計画で先に決めた
@@ -1246,7 +1246,7 @@ def r62(argv: list[str]) -> int:
     return 0
 
 
-# ==== r63（旧 r63_split.py）
+# ==== r63
 
 R63_FOCUS, R63_FOCUS_YEARS = "d", set(range(2013, 2026)) - EXCLUDED
 
@@ -1292,7 +1292,7 @@ def r63(argv: list[str]) -> int:
     return 0
 
 
-# ==== r64（旧 r64_halves.py）
+# ==== r64
 
 R64_FOCUS, R64_FOCUS_YEARS = "d", set(range(2013, 2026)) - EXCLUDED
 
@@ -1338,7 +1338,7 @@ def r64(argv: list[str]) -> int:
     return 0
 
 
-# ==== r65（旧 r65_game_errors.py）
+# ==== r65
 
 R65_SEASON = 2025
 R65_COLS = [("ls_e_net_g", "全試合"), ("ls_e_net_close", "1点差"), ("ls_e_net_win", "勝ち"), ("ls_e_net_loss", "負け"), ("ls_e_net_q4", "最後の区間")]
@@ -1375,7 +1375,7 @@ def r65(argv: list[str]) -> int:
     return 0
 
 
-# ==== r66（旧 r66_indicator_lines.py）
+# ==== r66
 
 SCOPE = set(range(2013, 2026)) - EXCLUDED
 INDICATORS = [  # (列, 中身, 向き +1/−1, 中立の値 or None)。計画で先に決めた
@@ -1493,7 +1493,7 @@ def r66(argv=None) -> int:
     return 0
 
 
-# ==== r67（旧 r67_offense_defense.py）
+# ==== r67
 
 R67_SCOPE = set(range(2013, 2026)) - {2020}
 STATES = ("A", "AB", "B")
@@ -1538,7 +1538,7 @@ def r67(argv: list[str]) -> int:
     return 0
 
 
-# ==== r68（旧 r68_same_cell.py）
+# ==== r68
 
 R68_COLS = [  # (列, 中身, 向き +1 = 大きいほどよい)。計画で先に決めた
     ("rf_adv", "得点の優位", 1), ("ra_adv", "失点の優位", 1), ("run_balance", "収支", 1), ("run_balance_t", "収支 ÷ 誤差", 1),
@@ -1619,7 +1619,7 @@ def r68(argv: list[str]) -> int:
     return 0
 
 
-# ==== r69（旧 r69_flips.py）
+# ==== r69
 
 def r69(argv: list[str]) -> int:
     """R69: 9通りのます目で収支の符号が A・B を分けるか、勝ち方が収支をひっくり返した単位（記述。判定はしない）。
@@ -1661,7 +1661,7 @@ def r69(argv: list[str]) -> int:
     return 0
 
 
-# ==== r70（旧 r70_club.py）
+# ==== r70
 
 COL = "wins_vs_pythag"
 PERMS, SEED = 10_000, 20261006
@@ -1741,7 +1741,7 @@ def r70(argv: list[str]) -> int:
     return 0
 
 
-# ==== r75（旧 r75_provisional.py）
+# ==== r75
 
 R75_SEASON = 2026
 PROPS = [f"P{i}" for i in range(181, 211)]
@@ -1819,7 +1819,7 @@ def r75(argv: list[str]) -> int:
     return 0
 
 
-# ==== r76（旧 r76_remake.py）
+# ==== r76
 
 PAIRS = [("E11", "E29"), ("E13", "E30"), ("E15", "E31"), ("E26", "E32")]
 SETS = [("F96", "F96B"), ("TOP_WIN", "TOP_WIN_B"), ("BAL_NONPOS", "BALG_NONPOS")]
@@ -1901,8 +1901,8 @@ COMMANDS = {
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="research.py", description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか（旧ファイルの名前は各関数の説明に書いた）")
-    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数（旧ファイルと同じ）")
+    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか")
+    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数")
     a = ap.parse_args(argv)
     sys.argv[0] = f"research.py {a.command}"   # 各処理の argparse の使い方の行に、ファイルと処理の名前を出す
     return COMMANDS[a.command](a.args)

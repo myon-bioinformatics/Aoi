@@ -1,6 +1,6 @@
 """stdlib_min: 標準ライブラリだけの代わり（*_min.py）で Aoi の本物のコードを動かし、使う面を数える実験の入口。
 
-  python scripts/stdlib_min.py COMMAND [ARGS...]   # COMMAND と旧ファイルの対応は各関数の説明
+  python scripts/stdlib_min.py COMMAND [ARGS...]   # COMMAND の説明は各関数
 
 """
 from __future__ import annotations
@@ -1470,7 +1470,7 @@ RESEARCH = ROOT / "research" / "gpt-r001-score-allocation"
 
 
 def _selectolax_paths() -> None:
-    """旧 run_selectolax.py が import 時に置いた sys.path（研究コード・min を読む関数の頭で呼ぶ）。"""
+    """selectolax 実験の sys.path（研究コード・min を読む関数の頭で呼ぶ）。"""
     sys.path[:0] = [
         str(ROOT), str(ROOT / "mindeps"), str(ROOT / "scripts"),
         str(ROOT / "blueprobe"), str(ROOT / "queryu"), str(RESEARCH),
@@ -1640,7 +1640,7 @@ HTTPX_DOC = """research/gpt-r001-score-allocation/fetch.py（collect・verify・
 外のネットワークには出ない。127.0.0.1 の一時サーバーだけを使う。
 """
 def _httpx_paths() -> None:
-    """旧 run_httpx.py が import 時に置いた sys.path。"""
+    """httpx 実験の sys.path。"""
     sys.path[:0] = [str(ROOT), str(ROOT / "mindeps"), str(ROOT / "blueprobe"), str(ROOT / "queryu"),
                     str(ROOT / "research" / "gpt-r001-score-allocation")]
 
@@ -1770,7 +1770,7 @@ pure wheel（py3-none-any）には C tracer が無い。Python tracer でも
 analysis2 と json_report の数は、この呼び出しでは C tracer と一致する。
 """
 def _coverage_paths() -> None:
-    """旧 run_coverage.py が import 時に置いた sys.path。"""
+    """coverage 実験の sys.path。"""
     sys.path[:0] = [str(ROOT), str(ROOT / "scripts"), str(ROOT / "mindeps")]
 
 _SUMMARY = (
@@ -1917,8 +1917,8 @@ COMMANDS = {
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="scripts/stdlib_min.py", description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか（旧ファイルの名前は各関数の説明に書いた）")
-    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数（旧ファイルと同じ）")
+    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか")
+    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数")
     a = ap.parse_args(argv)
     sys.argv[0] = f"scripts/stdlib_min.py {a.command}"   # 各処理の argparse の使い方の行に、ファイルと処理の名前を出す
     return COMMANDS[a.command](a.args)

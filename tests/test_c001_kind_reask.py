@@ -1,6 +1,4 @@
 """cycles/c001-chunichi/exploratory/kind_reask.py の確認。ゲート、4 つの形の件数、終了コード、読み。表示の文字は比べない。
-
-旧 test_c001_kind_reask_prelock.py もここにまとめた（節の頭に旧ファイルの名前を書いた）。
 """
 
 import hashlib

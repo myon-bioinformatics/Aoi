@@ -988,7 +988,7 @@ def test_the_real_pins_are_well_formed():
     assert fp.PINS["weather"]["commit"] == fp.PINS["co2"]["commit"]
 
 
-# ---- 事後: 値の単位と絶対値の許容（eps_posthoc.py の scale_tolerance。旧 posthoc_scale_tolerance.py）------------------------------------------------------------
+# ---- 事後: 値の単位と絶対値の許容（eps_posthoc.py の scale_tolerance）------------------------------------------------------------
 def synth_window(sid, i):
     spec = next(x for x in physical_gen.SYNTH if x["id"] == sid)
     return {"key": "k", "start": "2020-01", "values": physical_gen.synth_series(spec, i)}

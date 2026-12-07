@@ -6,7 +6,7 @@ import subprocess
 from urllib.parse import urlsplit, parse_qs
 
 
-# ---- 読み取りだけのページ送り（旧 ci_label_api.py。Strict read-only pagination shared by the ADD-only runner. No removal policy）
+# ---- 読み取りだけのページ送り（Strict read-only pagination shared by the ADD-only runner. No removal policy）
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 REPO = re.compile(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z')
 BAD = {'failure', 'timed_out', 'action_required', 'startup_failure'}

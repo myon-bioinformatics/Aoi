@@ -4,7 +4,7 @@
 
 処理: collect, observe, verify, inning_pilot
 
-1 つの処理が 1 つのサブコマンド（旧 collect.py, observe.py, verify.py … の 1 本が 1 つ）。引数と説明は各関数の説明（旧ファイルの冒頭）にある。
+1 つの処理が 1 つのサブコマンド。引数と説明は各関数の説明にある。
 BlueProbe（probelib.npb_calendar・blueprobe）と QueRyu（Cache・PoliteFetcher）を使うので、その 2 つを sys.path に足す。
 httpx と selectolax が無い環境では mindeps/ の httpx_min・selectolax_min を先に置く（mindeps/run_*.py）。
 同じ中身の補助は 1 つにし、処理ごとに中身が違う名前には処理の名前を付けた。旧ファイルの HERE・ROOT・sys.path の行は、この冒頭の 1 か所にまとめた。
@@ -31,7 +31,7 @@ from queryu import Cache, PoliteFetcher, UA, write_dataset  # noqa: E402
 from selectolax.lexbor import LexborHTMLParser  # noqa: E402
 
 
-# ==== collect（旧 collect.py）
+# ==== collect
 
 def collect_main():
     cache = Cache(ROOT / "data/raw/npb_calendar")
@@ -52,7 +52,7 @@ def collect(argv=None):
     collect_main()
 
 
-# ==== observe（旧 observe.py）
+# ==== observe
 
 NON_REGULAR = {"CS ファーストS", "CS ファイナルS", "クライマックスS", "日本シリーズ", "オールスター", "アジアシリーズ"}
 
@@ -127,7 +127,7 @@ def observe(argv=None):
     observe_main()
 
 
-# ==== verify（旧 verify.py）
+# ==== verify
 
 VERIFY_NAMES = {"読売ジャイアンツ": "g", "東京ヤクルトスワローズ": "s", "横浜DeNAベイスターズ": "db",
          "中日ドラゴンズ": "d", "阪神タイガース": "t", "広島東洋カープ": "c",
@@ -192,7 +192,7 @@ def verify(argv=None):
     verify_main()
 
 
-# ==== inning_pilot（旧 inning_pilot.py）
+# ==== inning_pilot
 
 INNING_PILOT_DOC = """Three-game acquisition feasibility only, not a team-comparison sample."""
 
@@ -299,8 +299,8 @@ COMMANDS = {
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="fetch.py", description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか（旧ファイルの名前は各関数の説明に書いた）")
-    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数（旧ファイルと同じ）")
+    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか")
+    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数")
     a = ap.parse_args(argv)
     sys.argv[0] = f"fetch.py {a.command}"   # 各処理の argparse の使い方の行に、ファイルと処理の名前を出す
     return COMMANDS[a.command](a.args)

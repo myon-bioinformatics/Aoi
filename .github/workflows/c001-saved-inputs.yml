@@ -1,4 +1,4 @@
-# Checks the committed c001 research inputs (formerly cache-keepalive.yml, which kept raw-HTML caches alive).
+# Checks the committed c001 research inputs.
 name: c001 saved input verification
 
 on:

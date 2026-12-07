@@ -7,7 +7,7 @@
   season_2026   保存した 2026年の公式戦の観測の突き合わせ。--check なら書かずに比べる
   provenance    回収した証跡を、変えられない git の履歴と照合する
   food_share    食費の割合のスナップショットの検査
-部品: 回収した入力の ZIP の中身の検査（validate_member_path・validated_zip。旧 recovered_zip.py）。
+部品: 回収した入力の ZIP の中身の検査（validate_member_path・validated_zip）。
 """
 from __future__ import annotations
 
@@ -537,8 +537,8 @@ COMMANDS = {
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="research_inputs.py", description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか（旧ファイルの名前は各関数の説明に書いた）")
-    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数（旧ファイルと同じ）")
+    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか")
+    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数")
     a = ap.parse_args(argv)
     sys.argv[0] = f"research_inputs.py {a.command}"   # 各処理の argparse の使い方の行に、ファイルと処理の名前を出す
     return COMMANDS[a.command](a.args)

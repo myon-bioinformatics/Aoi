@@ -3,12 +3,12 @@
     uv run --locked python research/epsilon-generality/eps_posthoc.py <処理> [その処理の引数]
 
 処理:
-  boundary_forms   境の上の単位の式の形（旧 posthoc_boundary_forms.py）
-  window_crossing  式が切り替わる ε を窓ごとに二分で探す（旧 posthoc_window_crossing.py）
-  eps_ladder       ε の梯子（旧 posthoc_eps_ladder.py）
-  scale_tolerance  尺度と許容（旧 posthoc_scale_tolerance.py）
-  range_profile    ε の範囲の重みの形（旧 eps_range_profile.py）
-説明・予想・引数は各関数の説明（旧ファイルの冒頭）にある。中心の判定は eps_generality.py（このファイルが読み込む）。
+  boundary_forms   境の上の単位の式の形
+  window_crossing  式が切り替わる ε を窓ごとに二分で探す
+  eps_ladder       ε の梯子
+  scale_tolerance  尺度と許容
+  range_profile    ε の範囲の重みの形
+説明・予想・引数は各関数の説明にある。中心の判定は eps_generality.py（このファイルが読み込む）。
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from itertools import pairwise
 from pathlib import Path
 
 
-# ==== boundary_forms（旧 posthoc_boundary_forms.py）
+# ==== boundary_forms
 
 BOUNDARY_FORMS_DOC = """事後の確認（登録した基準の外）: 境界の単位で、ε の大きさによって選ばれる周期が変わるか（探索）。
 
@@ -236,7 +236,7 @@ def boundary_forms(argv=None) -> int:
     return 0
 
 
-# ==== window_crossing（旧 posthoc_window_crossing.py）
+# ==== window_crossing
 
 WINDOW_CROSSING_DOC = """ε を上げたとき、すでに分かっている 3 つの窓で選ばれる式が変わる ε を、1 窓ずつ細かく探す（事後。登録した基準の外）。
 
@@ -436,7 +436,7 @@ def window_crossing(argv=None) -> int:
     return 0
 
 
-# ==== eps_ladder（旧 posthoc_eps_ladder.py）
+# ==== eps_ladder
 
 EPS_LADDER_DOC = """ε を 1e-4〜1/100 の梯子で動かし、C2 の基準を超える単位と、ε の波が消える単位を数える（事後。登録した基準の外）。
 
@@ -531,7 +531,7 @@ def eps_ladder(argv=None) -> int:
     return 0
 
 
-# ==== scale_tolerance（旧 posthoc_scale_tolerance.py）
+# ==== scale_tolerance
 
 SCALE_TOLERANCE_DOC = """物理量の回で、値の単位を 1e-6 倍にしたときだけ選ばれる式が大きく動いた理由の確認（事後。登録した基準の外）。
 
@@ -645,7 +645,7 @@ def scale_tolerance(argv=None) -> int:
     return 0
 
 
-# ==== range_profile（旧 eps_range_profile.py）
+# ==== range_profile
 
 RANGE_PROFILE_DOC = """そのデータで、ε を動かしたとき結果がどこまで動かないかを記録する（事後。登録した基準の外）。
 
@@ -856,8 +856,8 @@ COMMANDS = {
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="eps_posthoc.py", description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか（旧ファイルの名前は各関数の説明に書いた）")
-    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数（旧ファイルと同じ）")
+    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか")
+    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数")
     a = ap.parse_args(argv)
     sys.argv[0] = f"eps_posthoc.py {a.command}"   # 各処理の argparse の使い方の行に、ファイルと処理の名前を出す
     return COMMANDS[a.command](a.args)

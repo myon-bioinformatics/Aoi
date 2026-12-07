@@ -1,6 +1,4 @@
 """Aoi-side NPB config and layout that the children no longer hold.
-
-旧 test_annual_scope.py もここにまとめた（節の頭に旧ファイルの名前を書いた）。
 """
 
 import hashlib

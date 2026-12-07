@@ -1,6 +1,4 @@
 """Research inputs: food-share classification snapshots, recovered input identity checks and the standalone subscription-pack regressions.
-
-旧 test_c001_saved_inputs.py もここにまとめた（節の頭に旧ファイルの名前を書いた）。
 """
 
 import copy

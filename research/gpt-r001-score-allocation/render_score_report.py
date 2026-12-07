@@ -4,7 +4,7 @@
 
 処理: game_state, matched_comeback, preclinch_flow, score_report
 
-1 つの処理が 1 つのサブコマンド（旧 render_game_state.py, render_matched_comeback.py, render_preclinch_flow.py … の 1 本が 1 つ）。引数と説明は各関数の説明（旧ファイルの冒頭）にある。
+1 つの処理が 1 つのサブコマンド。引数と説明は各関数の説明にある。
 リポジトリの直下（dragowing/ を含む）を sys.path に足す。
 ファイル名は旧 render_score_report.py のまま（DRAgoWing の検査 test_real_aggregate_mapping がこのファイルの build_spec を読む）。
 同じ中身の補助は 1 つにし、処理ごとに中身が違う名前には処理の名前を付けた。旧ファイルの HERE・ROOT・sys.path の行は、この冒頭の 1 か所にまとめた。
@@ -24,7 +24,7 @@ import aoi  # use the declared sibling roots
 from dragowing import render_report  # noqa: E402
 
 
-# ==== game_state（旧 render_game_state.py）
+# ==== game_state
 
 GAME_STATE_DOC = """DRAgoWing adapter: late-game state composition and wins by score margin."""
 
@@ -70,7 +70,7 @@ def game_state(argv=None):
     game_state_main(argv)
 
 
-# ==== matched_comeback（旧 render_matched_comeback.py）
+# ==== matched_comeback
 
 MATCHED_COMEBACK_DOC = """DRAgoWing adapter for fixed matched-comeback aggregates (Plotly, no recomputation)."""
 
@@ -117,7 +117,7 @@ def matched_comeback(argv=None):
     matched_comeback_main(argv)
 
 
-# ==== preclinch_flow（旧 render_preclinch_flow.py）
+# ==== preclinch_flow
 
 PRECLINCH_FLOW_DOC = """DRAgoWing / Plotly Sankey views of pooled pre-clinch game counts."""
 
@@ -167,7 +167,7 @@ def preclinch_flow(argv=None):
     preclinch_flow_main(argv)
 
 
-# ==== score_report（旧 render_score_report.py）
+# ==== score_report
 
 SCORE_REPORT_DOC = """Map verified aggregate outputs to DRAgoWing; no raw observations included."""
 
@@ -271,8 +271,8 @@ COMMANDS = {
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="render_score_report.py", description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか（旧ファイルの名前は各関数の説明に書いた）")
-    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数（旧ファイルと同じ）")
+    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか")
+    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数")
     a = ap.parse_args(argv)
     sys.argv[0] = f"render_score_report.py {a.command}"   # 各処理の argparse の使い方の行に、ファイルと処理の名前を出す
     return COMMANDS[a.command](a.args)

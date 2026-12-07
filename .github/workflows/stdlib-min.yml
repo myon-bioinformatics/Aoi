@@ -64,7 +64,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # ---- Stdlib feasibility survey（旧 .github/workflows/stdlib-feasibility-survey.yml）
+  # ---- Stdlib feasibility survey
   # 実験の棚卸し。第三者がどこで使われているかを数え、import を塞いだ・スタブにした・包んだ
   # 実行で AST が見ない属性を記録する。既存のワークフローには触れない。<pkg>_min は作らない。
   survey-and-trace:
@@ -98,7 +98,7 @@ jobs:
           path: ${{ runner.temp }}/trace-surfaces-candidate.json
           if-no-files-found: ignore
 
-  # ---- Third-party min experiment（旧 .github/workflows/third-party-min.yml）
+  # ---- Third-party min experiment
   # 実験: selectolax_min（html.parser）と httpx_min（urllib）を本物と比べ、
   # パッケージの無い環境で研究コードを動かす。coverage は fetch_module の pure wheel。
   # 既存のワークフローには触れない。1ジョブ。
@@ -150,7 +150,7 @@ jobs:
       - name: Compare coverage bytes
         run: cmp cov-real.json cov-min.json
 
-  # ---- Shrink polars experiment（旧 .github/workflows/shrink-polars-experiment.yml）
+  # ---- Shrink polars experiment
   # 実験: DRAgoWing の load_overlap が使う polars を shrink/polars_min.py で置き換える。
   # 1 ジョブの中で、本物の polars の JSON を取り、polars を外して polars_min（numpy は本物）で
   # 同じ実コードを動かし、バイト単位で比べる。既存のワークフローと本番の依存には触れない。

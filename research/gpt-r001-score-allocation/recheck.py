@@ -4,7 +4,7 @@
 
 処理: clinch_interval, cutoff_independent, early_scoring, game_state, late_reaction, matched_comeback, part5, part6, part7_v2, part7_v2_1, preclinch_flow, prediction_independent, supplement
 
-1 つの処理が 1 つのサブコマンド（旧 verify_clinch_interval.py, verify_cutoff_independent.py, verify_early_scoring.py … の 1 本が 1 つ）。引数と説明は各関数の説明（旧ファイルの冒頭）にある。
+1 つの処理が 1 つのサブコマンド。引数と説明は各関数の説明にある。
 集計（analyses.py）の補助（read_input・digest・require など）を使う。
 prediction_independent だけは、わざと別の道具（numpy・pandas）で数え直す。
 同じ中身の補助は 1 つにし、処理ごとに中身が違う名前には処理の名前を付けた。旧ファイルの HERE・ROOT・sys.path の行は、この冒頭の 1 か所にまとめた。
@@ -30,7 +30,7 @@ ROOT = HERE.parents[1]
 from analyses import EX_DATAERR, EX_NOINPUT, digest, HERE, INNING_FEATURES_CL as CL, INNING_FEATURES_TEAMS as TEAMS, inning_features_write_csv as write_csv, read_input, require as part5_require, require as supplement_require, ROOT  # noqa: E402
 
 
-# ==== clinch_interval（旧 verify_clinch_interval.py）
+# ==== clinch_interval
 
 CLINCH_INTERVAL_DOC = """Cross-check the new split against previously verified full-season aggregates."""
 
@@ -77,7 +77,7 @@ def clinch_interval(argv=None):
     clinch_interval_main(argv)
 
 
-# ==== cutoff_independent（旧 verify_cutoff_independent.py）
+# ==== cutoff_independent
 
 CUTOFF_INDEPENDENT_DOC = """Independent CSV-off-row replay of cutoff counts (does not import main/helper)."""
 
@@ -154,7 +154,7 @@ def cutoff_independent(argv=None):
     cutoff_independent_main(argv)
 
 
-# ==== early_scoring（旧 verify_early_scoring.py）
+# ==== early_scoring
 
 EARLY_SCORING_DOC = """Independent offense-only CSV histogram replay and preceding cutoff cross-check."""
 
@@ -219,7 +219,7 @@ def early_scoring(argv=None):
     early_scoring_main(argv)
 
 
-# ==== game_state（旧 verify_game_state.py）
+# ==== game_state
 
 GAME_STATE_DOC = """Independent score accumulation, cell partitions and prior denominator checks."""
 
@@ -294,7 +294,7 @@ def game_state(argv=None):
     game_state_main(argv)
 
 
-# ==== late_reaction（旧 verify_late_reaction.py）
+# ==== late_reaction
 
 LATE_REACTION_DOC = """Cross-check all cutoff totals and independently replay comeback paths from CSV."""
 
@@ -392,7 +392,7 @@ def late_reaction(argv=None):
     late_reaction_main(argv)
 
 
-# ==== matched_comeback（旧 verify_matched_comeback.py）
+# ==== matched_comeback
 
 MATCHED_COMEBACK_DOC = """Independent off-row chronological replay and direct-weight comparison check."""
 
@@ -472,7 +472,7 @@ def matched_comeback(argv=None):
     matched_comeback_main(argv)
 
 
-# ==== part5（旧 verify_part5.py）
+# ==== part5
 
 def part5_main(argv=None):
     ap=argparse.ArgumentParser();ap.add_argument('--share',type=Path,required=True)
@@ -560,7 +560,7 @@ def part5(argv=None):
     except (ValueError,KeyError) as e:print(e,file=sys.stderr);sys.exit(EX_DATAERR)
 
 
-# ==== part6（旧 verify_part6.py）
+# ==== part6
 
 PART6_DOC = """Check Part6 replay CSVs and calculate descriptive sensitivity checks (stdlib)."""
 
@@ -691,7 +691,7 @@ def part6(argv=None):
     part6_main(argv)
 
 
-# ==== part7_v2（旧 verify_part7_v2.py）
+# ==== part7_v2
 
 PART7_V2_DOC = """Independent aggregate checks for locally supplied Part7 v2 (stdlib; no raw output)."""
 
@@ -894,7 +894,7 @@ def part7_v2(argv=None):
     part7_v2_main(argv)
 
 
-# ==== part7_v2_1（旧 verify_part7_v2_1.py）
+# ==== part7_v2_1
 
 PART7_V2_1_DOC = """Check supplied v2.1 audit tables against unchanged v2 inputs; emit aggregates only."""
 
@@ -976,7 +976,7 @@ def part7_v2_1(argv=None):
     part7_v2_1_main(argv)
 
 
-# ==== preclinch_flow（旧 verify_preclinch_flow.py）
+# ==== preclinch_flow
 
 PRECLINCH_FLOW_DOC = """Independent off-row reconstruction of date-filtered aggregate transitions."""
 
@@ -1047,7 +1047,7 @@ def preclinch_flow(argv=None):
     preclinch_flow_main(argv)
 
 
-# ==== prediction_independent（旧 verify_prediction_independent.py）
+# ==== prediction_independent
 
 def prediction_independent(argv=None):
     import argparse, json
@@ -1097,7 +1097,7 @@ def prediction_independent(argv=None):
     print('Independent pandas reference transforms + NumPy lstsq:',checks,'predictions agree; max abs diff',maxdiff)
 
 
-# ==== supplement（旧 verify_supplement.py）
+# ==== supplement
 
 def supplement_read(path):
     with path.open(encoding='utf-8-sig', newline='') as f:
@@ -1237,8 +1237,8 @@ COMMANDS = {
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="recheck.py", description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか（旧ファイルの名前は各関数の説明に書いた）")
-    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数（旧ファイルと同じ）")
+    ap.add_argument("command", choices=COMMANDS, help="どの処理を走らせるか")
+    ap.add_argument("args", nargs=argparse.REMAINDER, help="その処理に渡す引数")
     a = ap.parse_args(argv)
     sys.argv[0] = f"recheck.py {a.command}"   # 各処理の argparse の使い方の行に、ファイルと処理の名前を出す
     return COMMANDS[a.command](a.args)

@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -25,7 +26,6 @@ sys.path.insert(0, str(ROOT / "vendor"))
 import check_child_heads as cch  # noqa: E402
 from cli_args import load_vendored, run_cli  # noqa: E402
 
-SHA = "a" * 40
 NAME = "o/child"
 
 
@@ -143,15 +143,14 @@ def _commit(repo: Path, files: dict) -> str:
         repo.mkdir(parents=True, exist_ok=True)
         _git(repo, "init", "-q")
     for path, value in files.items():
-        mode = None
-        if isinstance(value, tuple):
-            value, mode = value
+        value, _ = value if isinstance(value, tuple) else (value, None)
         target = repo / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(value.encode() if isinstance(value, str) else value)
-        _git(repo, "add", "--", path)
-        if mode == "x":
-            _git(repo, "update-index", "--chmod=+x", "--", path)
+    if files:
+        _git(repo, "add", "--", *files)
+    if executable := [path for path, value in files.items() if isinstance(value, tuple) and value[1] == "x"]:
+        _git(repo, "update-index", "--chmod=+x", "--", *executable)
     _git(repo, "commit", "-q", "--allow-empty", "-m", "c")
     return _git(repo, "rev-parse", "HEAD")
 
@@ -169,8 +168,7 @@ def _url(tmp_path):
     return (tmp_path / "remotes").as_uri() + "/{repository}.git"
 
 
-def _heads(_sha=None, **optional):
-    """_sha は呼び出しをそろえるためだけに受ける。登録には書かない（sha は履歴から導く）。"""
+def _heads(**optional):
     base = {"subtree_prefix": "sub"}
     base.update(optional)
     return {"schema": "child-heads/1", "ref": "main", "heads": {NAME: {"repository_id": 7, "optional": base}}}
@@ -220,26 +218,26 @@ def _run(tmp_path, root, heads, *, network=True):
     (lambda d: d["heads"][NAME]["optional"].update(mirrored_from_parent={"a": 1}), 'o/child: optional.mirrored_from_parent must map paths to paths'),
 ])
 def test_validate_heads_rejects(mutate, message):
-    doc = _heads(SHA)
+    doc = _heads()
     out = mutate(doc)
     with pytest.raises(ValueError, match="^" + re.escape(message) + "$"):
         cch.validate_heads(out if isinstance(out, list) else doc)
 
 
 def test_validate_heads_accepts_repository_id_one():
-    doc = _heads(SHA)
+    doc = _heads()
     doc["heads"][NAME]["repository_id"] = 1
     assert cch.validate_heads(doc) is doc
 
 
 def test_validate_heads_accepts_full_optional():
-    doc = _heads(SHA, mirrored_from_parent={"p.py": "p.py"}, other="free")
+    doc = _heads(mirrored_from_parent={"p.py": "p.py"}, other="free")
     assert cch.validate_heads(doc) is doc
 
 
 def test_validate_heads_ref_allows_space_and_tilde():
     for ref in (" ", "~", "a b", "ref~1"):
-        doc = _heads(SHA)
+        doc = _heads()
         doc["ref"] = ref
         assert cch.validate_heads(doc)["ref"] == ref
 
@@ -266,10 +264,14 @@ def test_tree_docstring_describes_nul_delimited_ls_tree():
 
 def test_tree_uses_nul_records_and_keeps_mode(tmp_path):
     repo = tmp_path / "r"
-    _commit(repo, {"tab\tname": "t", "new\nline": "n", "run.sh": ("echo\n", "x"), "日本.txt": "j"})
+    files = {"tab\tname": "t", "new\nline": "n", "run.sh": ("echo\n", "x"), "日本.txt": "j", "-run.sh": (b"run", "x"), "nested/b": b"b"}
+    with patch.object(sys.modules[__name__], "_git", wraps=_git) as git:
+        _commit(repo, files)
+        assert git.call_count == 5  # init, add, update-index, commit, rev-parse
     tree = cch._tree(repo, "HEAD")
-    assert set(tree) == {"tab\tname", "new\nline", "run.sh", "日本.txt"}
-    assert tree["run.sh"][0] == "100755" and tree["tab\tname"][0] == "100644"
+    assert set(tree) == set(files)
+    assert {p for p, (mode, _) in tree.items() if mode == "100755"} == {"run.sh", "-run.sh"}
+    assert all(mode == "100644" for p, (mode, _) in tree.items() if p not in {"run.sh", "-run.sh"})
     assert len(tree["run.sh"][1]) == 40
 
 
@@ -308,7 +310,7 @@ def test_mirrors_states():
 
 def test_mirror_drift_fails_offline_and_identical_passes(tmp_path):
     root = _parent(tmp_path, {"p.py": "one", "sub/p.py": "one"})
-    heads = _heads(SHA, mirrored_from_parent={"p.py": "p.py"})
+    heads = _heads(mirrored_from_parent={"p.py": "p.py"})
     report = _run(tmp_path, root, heads, network=False)
     assert report["children"][0]["mirrors"] == {"p.py": "identical"}
     assert not cch.failed(report, fail_on_drift=True, fail_on_diff=True)
@@ -325,7 +327,7 @@ def test_identical_pure_subtree_with_mirror(tmp_path):
                             ".github/x.yml": "w", "run.sh": ("x", "x")})
     root = _parent(tmp_path, {"p.py": "p", "sub/a.py": "a", "sub/README.md": "r", "sub/p.py": "p",
                               "sub/pyproject.toml": "c", "sub/.github/x.yml": "w", "sub/run.sh": ("x", "x")})
-    heads = _heads(sha, mirrored_from_parent={"p.py": "p.py"})
+    heads = _heads(mirrored_from_parent={"p.py": "p.py"})
     row = _run(tmp_path, root, heads)["children"][0]
     assert row["live_sha"] == sha and row["drift"] is False and row["identical"] is True
     assert "error" not in row
@@ -337,7 +339,7 @@ def test_diff_categories_and_mode(tmp_path):
     _commit(tmp_path / "work" / NAME, {"later": "l"})
     _git(tmp_path / "work" / NAME, "push", "-q", str(tmp_path / "remotes" / f"{NAME}.git"), "HEAD:main")
     root = _parent(tmp_path, {"sub/same": "s", "sub/blob": "parent", "sub/mode": "m", "sub/parent_only": "p"})
-    report = _run(tmp_path, root, _heads(sha))
+    report = _run(tmp_path, root, _heads())
     row = report["children"][0]
     assert row["drift"] is False and row["live_sha"] != sha and row["synced_sha"] is None  # 追いつく状態がなければ drift ではなく diff
     assert row["diff"] == {"only_in_parent": ["parent_only"], "only_in_child": ["child_only", "later"],
@@ -403,9 +405,9 @@ def test_print_synced_failure_messages(tmp_path, capsys):
 
 
 def test_missing_ref_is_a_per_child_error(tmp_path):
-    sha = _child(tmp_path, {"a": "a"})
+    _child(tmp_path, {"a": "a"})
     root = _parent(tmp_path, {"sub/a": "a"})
-    heads = _heads(sha)
+    heads = _heads()
     heads["ref"] = "gone"
     report = _run(tmp_path, root, heads)
     row = report["children"][0]
@@ -414,9 +416,9 @@ def test_missing_ref_is_a_per_child_error(tmp_path):
 
 
 def test_prefix_not_found_and_missing_repository_continue_per_child(tmp_path):
-    sha = _child(tmp_path, {"a": "a"}, name="o/good")
+    _child(tmp_path, {"a": "a"}, name="o/good")
     root = _parent(tmp_path, {"sub/a": "a", "other/a": "a"})
-    heads = _heads(sha)
+    heads = _heads()
     heads["heads"]["o/good"] = heads["heads"].pop(NAME)
     heads["heads"]["o/missing"] = {"repository_id": 8, "optional": {"subtree_prefix": "other"}}
     heads["heads"]["o/noprefix"] = {"repository_id": 9, "optional": {"subtree_prefix": "nope"}}
@@ -442,7 +444,7 @@ def test_timeout_is_per_child_error(tmp_path, monkeypatch):
         return real(*args, **kwargs)
 
     monkeypatch.setattr(cch, "_git_bytes", fake)
-    row = _run(tmp_path, root, _heads(SHA))["children"][0]
+    row = _run(tmp_path, root, _heads())["children"][0]
     assert row["error"].startswith("fetch_failed: Command '['git']' timed out after 120")
 
 
@@ -484,8 +486,8 @@ def _main(capsys, *argv):
 
 
 def test_main_ok_and_flags(tmp_path, capsys):
-    sha = _child(tmp_path, {"a": "a"})
-    root = _write_root(tmp_path, _heads(sha))
+    _child(tmp_path, {"a": "a"})
+    root = _write_root(tmp_path, _heads())
     rc, out, err = _main(capsys, "--root", root, "--url-template", _url(tmp_path), "--fail-on-drift", "--fail-on-diff")
     assert rc == 0 and err == ""
     report = json.loads(out)
@@ -494,23 +496,23 @@ def test_main_ok_and_flags(tmp_path, capsys):
 
 
 def test_main_output_is_indented_utf8(tmp_path, capsys):
-    sha = _child(tmp_path, {"a": "a", "日本.md": "x"})
-    root = _write_root(tmp_path, _heads(sha))
+    _child(tmp_path, {"a": "a", "日本.md": "x"})
+    root = _write_root(tmp_path, _heads())
     rc, out, _ = _main(capsys, "--root", root, "--url-template", _url(tmp_path))
     assert rc == 0 and out.startswith('{\n  "schema": ') and '"日本.md"' in out
 
 
 def test_main_returns_1_on_diff_only_with_flag(tmp_path, capsys):
-    sha = _child(tmp_path, {"a": "b"})
-    root = _write_root(tmp_path, _heads(sha))
+    _child(tmp_path, {"a": "b"})
+    root = _write_root(tmp_path, _heads())
     assert _main(capsys, "--root", root, "--url-template", _url(tmp_path))[0] == 0
     assert _main(capsys, "--root", root, "--url-template", _url(tmp_path), "--fail-on-diff")[0] == 1
     assert _main(capsys, "--root", root, "--url-template", _url(tmp_path), "--fail-on-drift")[0] == 0
 
 
 def test_main_rejects_legacy_vendor_consumers(tmp_path, capsys):
-    sha = _child(tmp_path, {"a": "a"})
-    root = _write_root(tmp_path, _heads(sha), files={"sub/a": "a"})
+    _child(tmp_path, {"a": "a"})
+    root = _write_root(tmp_path, _heads(), files={"sub/a": "a"})
     (root / VENDOR_CONSUMERS_FILENAME).write_text('{"schema":"vendor-consumers/1"}', encoding="utf-8")
     rc, out, err = _main(capsys, "--root", root, "--url-template", _url(tmp_path))
     assert rc == 2 and out == ""
@@ -519,7 +521,7 @@ def test_main_rejects_legacy_vendor_consumers(tmp_path, capsys):
 
 def test_main_custom_heads_file(tmp_path, capsys):
     root = tmp_path / "cli"
-    _commit(root, {"h.json": json.dumps(_heads(SHA)), "sub/a": "a"})
+    _commit(root, {"h.json": json.dumps(_heads()), "sub/a": "a"})
     rc, out, _ = _main(capsys, "--root", root, "--heads", "h.json", "--offline")
     assert rc == 0 and json.loads(out)["children"][0]["mirrors"] == {}
 
@@ -529,9 +531,9 @@ def test_main_errors_return_2(tmp_path, capsys, case):
     if case == "norepo":
         root = tmp_path / "plain"
         root.mkdir()
-        (root / "child-heads.json").write_text(json.dumps(_heads(SHA)), encoding="utf-8")
+        (root / "child-heads.json").write_text(json.dumps(_heads()), encoding="utf-8")
     else:
-        root = _write_root(tmp_path, _heads(SHA))
+        root = _write_root(tmp_path, _heads())
     if case == "missing":
         (root / "child-heads.json").unlink()
     if case == "badjson":
@@ -545,7 +547,7 @@ def test_main_errors_return_2(tmp_path, capsys, case):
 
 
 def test_script_entry_point(tmp_path, monkeypatch, capsys):
-    root = _write_root(tmp_path, _heads(SHA))
+    root = _write_root(tmp_path, _heads())
     monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--root", str(root), "--offline"])
     with pytest.raises(SystemExit) as exit_info:
         runpy.run_path(str(SCRIPT), run_name="__main__")
@@ -566,7 +568,7 @@ def test_default_root_is_repository():
 
 def test_check_does_not_mutate_inputs(tmp_path):
     root = _parent(tmp_path, {"sub/a": "a"})
-    heads = _heads(SHA)
+    heads = _heads()
     before = copy.deepcopy(heads)
     _run(tmp_path, root, heads, network=False)
     assert heads == before

@@ -944,45 +944,40 @@
       "import_sites": 3
     },
     "pytest": {
-      "attribute_uses": 1558,
+      "attribute_uses": 1541,
       "attributes": {
-        "ExitCode.OK": 7,
-        "ExitCode.TESTS_FAILED": 4,
+        "ExitCode.OK": 6,
+        "ExitCode.TESTS_FAILED": 3,
         "Module": 1,
-        "StashKey": 2,
+        "StashKey": 1,
         "UsageError": 13,
         "approx": 428,
-        "fail": 45,
-        "fixture": 58,
-        "hookimpl": 3,
-        "importorskip": 12,
+        "fail": 41,
+        "fixture": 56,
+        "hookimpl": 2,
+        "importorskip": 11,
         "mark.parametrize": 349,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 608,
+        "raises": 602,
         "skip": 12,
         "warns": 3
       },
       "by_tree": {
         "aoi": {
-          "attribute_uses": 14,
+          "attribute_uses": 3,
           "attributes": {
-            "ExitCode.OK": 1,
-            "ExitCode.TESTS_FAILED": 1,
             "Module": 1,
-            "StashKey": 1,
-            "fail": 4,
-            "fixture": 3,
-            "hookimpl": 2,
-            "importorskip": 1
+            "fixture": 1,
+            "hookimpl": 1
           },
           "dynamic_import_sites": 0,
           "files": 1,
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 85,
+          "attribute_uses": 83,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -993,15 +988,15 @@
             "importorskip": 6,
             "mark.parametrize": 35,
             "mark.usefixtures": 2,
-            "raises": 29,
+            "raises": 27,
             "skip": 1
           },
           "dynamic_import_sites": 0,
           "files": 11,
-          "import_sites": 12
+          "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 88,
+          "attribute_uses": 87,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -1009,7 +1004,7 @@
             "importorskip": 1,
             "mark.parametrize": 24,
             "mark.skipif": 2,
-            "raises": 50
+            "raises": 49
           },
           "dynamic_import_sites": 0,
           "files": 14,
@@ -1030,7 +1025,7 @@
           "import_sites": 11
         },
         "pythdragoras": {
-          "attribute_uses": 212,
+          "attribute_uses": 211,
           "attributes": {
             "UsageError": 2,
             "approx": 50,
@@ -1039,7 +1034,7 @@
             "importorskip": 1,
             "mark.parametrize": 46,
             "mark.skipif": 2,
-            "raises": 97,
+            "raises": 96,
             "skip": 2,
             "warns": 2
           },
@@ -1048,7 +1043,7 @@
           "import_sites": 21
         },
         "queryu": {
-          "attribute_uses": 125,
+          "attribute_uses": 124,
           "attributes": {
             "ExitCode.OK": 5,
             "ExitCode.TESTS_FAILED": 2,
@@ -1057,7 +1052,7 @@
             "fail": 8,
             "fixture": 4,
             "mark.parametrize": 27,
-            "raises": 65,
+            "raises": 64,
             "skip": 2
           },
           "dynamic_import_sites": 1,
@@ -1065,7 +1060,7 @@
           "import_sites": 11
         },
         "sakanalytics": {
-          "attribute_uses": 465,
+          "attribute_uses": 464,
           "attributes": {
             "UsageError": 2,
             "approx": 258,
@@ -1074,7 +1069,7 @@
             "mark.parametrize": 74,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 117,
+            "raises": 116,
             "skip": 1,
             "warns": 1
           },
@@ -1139,7 +1134,7 @@
       "distinct_attributes": 17,
       "dynamic_import_sites": 1,
       "files": 110,
-      "import_sites": 115
+      "import_sites": 114
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -1355,24 +1350,19 @@
     },
     {
       "attributes": {
-        "raises": 4
+        "raises": 2
       },
       "dynamic_lines": [],
       "file": "blueprobe/tests/test_fleet.py",
-      "import_sites": 2,
+      "import_sites": 1,
       "package": "pytest",
       "tree": "blueprobe"
     },
     {
       "attributes": {
-        "ExitCode.OK": 1,
-        "ExitCode.TESTS_FAILED": 1,
         "Module": 1,
-        "StashKey": 1,
-        "fail": 4,
-        "fixture": 3,
-        "hookimpl": 2,
-        "importorskip": 1
+        "fixture": 1,
+        "hookimpl": 1
       },
       "dynamic_lines": [],
       "file": "conftest.py",
@@ -1693,7 +1683,7 @@
     },
     {
       "attributes": {
-        "raises": 6
+        "raises": 5
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_fleet.py",
@@ -2299,8 +2289,7 @@
       "attributes": {
         "fail": 1,
         "mark.parametrize": 2,
-        "mark.skipif": 1,
-        "raises": 1
+        "mark.skipif": 1
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_fleet.py",
@@ -2738,8 +2727,7 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 2,
-        "raises": 1
+        "mark.parametrize": 2
       },
       "dynamic_lines": [],
       "file": "queryu/tests/test_fleet.py",
@@ -3104,8 +3092,7 @@
     {
       "attributes": {
         "mark.parametrize": 4,
-        "mark.skipif": 1,
-        "raises": 1
+        "mark.skipif": 1
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_fleet.py",

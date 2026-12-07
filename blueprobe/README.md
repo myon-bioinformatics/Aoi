@@ -187,7 +187,7 @@ Each subproject of the parent [Aoi](https://github.com/myon-bioinformatics/Aoi) 
 
 | Repository | Where to look | Contents |
 |---|---|---|
-| [mcp-toolcall-lab](https://github.com/myon-bioinformatics/mcp-toolcall-lab) | `src/mcp_toolcall_lab/adapters/html_snapshot.py`, `css_inspect.py`, `source_access.py`, `docs/source-access.md` | Offline extraction of saved HTML, CSS inspection, source access (a snapshot of past patterns fetched by SHA, connected optionally) |
+| [MAKIMONO](https://github.com/myon-bioinformatics/MAKIMONO) | `src/makimono/adapters/html_snapshot.py`, `css_inspect.py`, `source_access.py`, `docs/source-access.md` | Offline extraction of saved HTML, CSS inspection, source access (a snapshot of past patterns fetched by SHA, connected optionally) |
 | [BrowserTestKit](https://github.com/myon-bioinformatics/BrowserTestKit) | `btklib/page_text.py`, `examples/capture_browser_dom.py`, `docs/dom-capture.md`, `fixtures/page_text/` | Page body text extraction and browser DOM capture |
 | [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) | `docs/local-dom-lab.md`, `tools/dom_lab.py`, `tests/integration/test_gradio_dom.py` | Local DOM lab and DOM evidence |
 | [flutter_navigation_basic](https://github.com/myon-bioinformatics/flutter_navigation_basic) | `e2e/tests/*.spec.ts` | DOM observation of Flutter Web screens (Playwright) |
@@ -217,14 +217,14 @@ Changing extraction conditions or rerunning on the same page makes no network re
 
 ```python
 from html_source import HtmlSource
-from mcp_toolcall_lab.adapters.html_snapshot import extract
+from makimono.adapters.html_snapshot import extract
 
 source = HtmlSource(selector="main#calendar > .day", extractor=extract)
 rows = inspect(source, saved_pages, records_out)
 ```
 
-The above is an optional connection example using the extraction functions from the merged lab PRs [#110](https://github.com/myon-bioinformatics/mcp-toolcall-lab/pull/110) and
-[#111](https://github.com/myon-bioinformatics/mcp-toolcall-lab/pull/111).
+The above is an optional connection example using the extraction functions from the merged lab PRs [#110](https://github.com/myon-bioinformatics/MAKIMONO/pull/110) and
+[#111](https://github.com/myon-bioinformatics/MAKIMONO/pull/111).
 BlueProbe does not install that package automatically. Normal NPB parsing has no new dependencies.
 `--source html_source` does generic extraction in environments where lab's extraction module is available.
 The selector is a limited syntax of tags, `#id`, `.class`, child `>`, and descendants;
@@ -240,7 +240,7 @@ Any supplier uses `inspect_snapshots(source, supplier)`; QueRyu uses `inspect_qu
 bodies. By default it uses the latest rows; specifying `entries` uses rows from the selected fetch points.
 NPB parsers are passed the source HTML as is. A snapshot-aware `HtmlSource` is passed
 the `Cache.snapshot()` envelope, which is verified and extracted with the existing
-`mcp_toolcall_lab.source_access.extract_snapshot`.
+`makimono.source_access.extract_snapshot`.
 No custom validator or HTML parser is added.
 Reparsing here means extracting HTML structure and reading observed values. Aggregation and metric calculation are handled by
 [SakAnalytics](https://github.com/myon-bioinformatics/SakAnalytics), and hypothesis evaluation by
@@ -298,10 +298,12 @@ It adds `src` to `PYTHONPATH` at test time, and a pre-check verifies the SHA and
 also checked inside the actual tests. No single-file copies, automatic lab installation, or fetching at run time.
 The normal test job and the lab integration both run on the newest Python 3.x only.
 
+The pinned snapshot predates the rename of that repository to MAKIMONO, so inside it the package is still `mcp_toolcall_lab`; the test fixtures expose it under the current `makimono` module names that `blueprobe.py` imports.
+
 Run at this repository's root (in Aoi, at Aoi's root, prefixing test paths with `blueprobe/`) (the clone is preparation before testing, not network access during extraction).
 
 ```bash
-git clone https://github.com/myon-bioinformatics/mcp-toolcall-lab.git .test-deps/lab
+git clone https://github.com/myon-bioinformatics/MAKIMONO.git .test-deps/lab
 git -C .test-deps/lab checkout --detach 6a3fe3aac7e5ae939d2fe2720dfae002d5f0dd90
 test "$(git -C .test-deps/lab rev-parse HEAD)" = 6a3fe3aac7e5ae939d2fe2720dfae002d5f0dd90
 export AOI_LAB_SOURCE_ROOT="$PWD/.test-deps/lab/src"

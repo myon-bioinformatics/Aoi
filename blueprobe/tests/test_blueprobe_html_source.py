@@ -246,3 +246,34 @@ def test_pattern_cli_replays_real_saved_html(tmp_path, monkeypatch, capsys, lab_
     assert observations[0] == observations[1]
     assert observations[0]['extraction']['text'] == 'Saved README'
     assert observations[0]['snapshot']['content_sha256'] == cache.snapshot(entry)['content_sha256']
+
+
+def test_default_extractors_are_imported_from_the_makimono_package(monkeypatch):
+    import sys
+    import types
+    html_snapshot = types.ModuleType('makimono.adapters.html_snapshot')
+    html_snapshot.extract = Mock(return_value={'text': 't', 'scope_count': 1, 'links': [], 'headings': []})
+    source_access = types.ModuleType('makimono.source_access')
+    source_access.extract_snapshot = Mock(return_value={'extraction': {'text': 's'}, 'snapshot': {'url': 'https://example.test/'}})
+    for name, module in (('makimono', types.ModuleType('makimono')), ('makimono.adapters', types.ModuleType('makimono.adapters')),
+                         ('makimono.adapters.html_snapshot', html_snapshot), ('makimono.source_access', source_access)):
+        monkeypatch.setitem(sys.modules, name, module)
+    report = HtmlSource(selector='main').parse('<main>x</main>', 'https://example.test/')
+    assert report['records'][0]['derived']['text'] == 't'
+    html_snapshot.extract.assert_called_once()
+    snapshot = {'html': '<main>x</main>', 'url': 'https://example.test/'}
+    report = HtmlSource(selector='main').parse_snapshot(snapshot)
+    assert report['records'][0]['derived'] == {'text': 's'}
+    source_access.extract_snapshot.assert_called_once()
+
+
+@pytest.mark.parametrize('call, module', [
+    (lambda source: source.parse('<main>x</main>', 'https://example.test/'), 'makimono.adapters.html_snapshot'),
+    (lambda source: source.parse_snapshot({'html': '<main>x</main>', 'url': 'https://example.test/'}), 'makimono.source_access'),
+])
+def test_missing_default_extractor_names_the_makimono_package(monkeypatch, call, module):
+    import sys
+    monkeypatch.setitem(sys.modules, 'makimono', None)
+    monkeypatch.setitem(sys.modules, module, None)
+    with pytest.raises(RuntimeError, match='MAKIMONO'):
+        call(HtmlSource(selector='main'))

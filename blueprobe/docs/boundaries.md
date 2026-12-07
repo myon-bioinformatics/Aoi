@@ -26,7 +26,7 @@ What stays in web-ui: serving (generating Gradio/HTML), CSS/themes, the HTML str
 
 ## Open: owner of the "looking" side
 
-The "fetching and looking" side (supplying saved bodies, and generating and checking mcp-toolcall-lab's snapshot evidence = `html-snapshot/1`)
+The "fetching and looking" side (supplying saved bodies, and generating and checking MAKIMONO's snapshot evidence = `html-snapshot/1`)
 may be more naturally owned by QueRyu than BlueProbe, since QueRyu already has fetching, provenance, and `Cache.snapshot()`.
 In that case BlueProbe narrows to "reading and reporting observations" and holds only the supplier contract (`docs/contract/v1/snapshot.md`).
 Where to put it is undecided (open question).

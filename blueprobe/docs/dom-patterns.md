@@ -79,8 +79,8 @@ Case and surrounding whitespace are normalized the same way as `get_pattern()`.
 `--list-patterns` needs no source or cache, and can't be combined with `--pattern`.
 Reparsing uses saved bodies and verified snapshots and does not refetch over the network.
 
-The default extractor requires a `mcp-toolcall-lab` that supports comma-separated selectors
-and `[role='main']` ([compatibility fix PR #140](https://github.com/myon-bioinformatics/mcp-toolcall-lab/pull/140)).
+The default extractor requires a `MAKIMONO` that supports comma-separated selectors
+and `[role='main']` ([compatibility fix PR #140](https://github.com/myon-bioinformatics/MAKIMONO/pull/140)).
 The real-extractor integration checks use a pinned commit with that support.
 
 ## Document classification (`classify_document`) and output contract

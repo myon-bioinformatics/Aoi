@@ -287,7 +287,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # LAB_SHA: past-pattern snapshot of mcp-toolcall-lab used as verification test data
+      # LAB_SHA: past-pattern snapshot of MAKIMONO used as verification test data.
+      # The snapshot predates the rename: its package is still `mcp_toolcall_lab` (same repository).
       LAB_SHA: 6a3fe3aac7e5ae939d2fe2720dfae002d5f0dd90
       AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab/src
       PYTHONPATH: ${{ github.workspace }}/queryu:${{ github.workspace }}/.test-deps/lab/src
@@ -297,8 +298,8 @@ jobs:
       # never copy a single module or install lab as an Aoi runtime dependency.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: myon-bioinformatics/mcp-toolcall-lab
-          # LAB_SHA: past-pattern snapshot of mcp-toolcall-lab used as verification test data
+          repository: myon-bioinformatics/MAKIMONO
+          # LAB_SHA: past-pattern snapshot of MAKIMONO used as verification test data
           ref: 6a3fe3aac7e5ae939d2fe2720dfae002d5f0dd90 # 📌 LAB_SHA snapshot (test data), not a dependency
           path: .test-deps/lab
           persist-credentials: false

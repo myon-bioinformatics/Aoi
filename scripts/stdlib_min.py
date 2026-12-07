@@ -103,12 +103,6 @@ def norm(name: str) -> str:
     return name.lower().replace("-", "_")
 
 
-def iter_py_files(root: Path):
-    for path in survey_files(root, SKIP_PARTS):
-        if path.relative_to(root).as_posix() not in SKIP_FILES:
-            yield path
-
-
 def project_names(root: Path) -> set[str]:
     """File stems and directory names that a local import could refer to."""
     names = set()
@@ -137,14 +131,13 @@ def _dep_list(text: str) -> list[str]:
     return names
 
 
-def declared_dependencies(root: Path) -> dict[str, list[dict]]:
+def declared_dependencies(root: Path, paths: list[Path]) -> dict[str, list[dict]]:
     """Normalized distribution name -> where it was declared."""
     found: dict[str, list[dict]] = {}
 
     def add(name: str, file: str, kind: str) -> None:
         found.setdefault(norm(name), []).append({"file": file, "kind": kind, "name": name})
 
-    paths = survey_files(root, SKIP_PARTS, include=("pyproject.toml", "*requirements*.txt"))
     for path in (p for p in paths if p.name == "pyproject.toml"):
         rel = path.relative_to(root)
         try:
@@ -256,13 +249,16 @@ def tree_of(rel: Path) -> str:
     return rel.parts[0] if len(rel.parts) > 1 else "aoi"
 
 
-def selected_files(root: Path, matches=(), excludes=()) -> list[Path]:
+def selected_files(root: Path, matches=(), excludes=(), *, paths=None) -> list[Path]:
     """Select eligible sources by root-relative POSIX glob; excludes win."""
     if not root.is_dir():
         raise ValueError(f"not a directory: {root}")
     if any(not pattern.strip() for pattern in (*matches, *excludes)):
         raise ValueError("patterns must not be empty")
-    paths = [p for p in iter_py_files(root) if p.is_file()
+    if paths is None:
+        paths = survey_files(root, SKIP_PARTS)
+    paths = [p for p in paths if p.name.endswith(".py") and p.is_file()
+             and p.relative_to(root).as_posix() not in SKIP_FILES
              if (not matches or any(fnmatchcase(p.relative_to(root).as_posix(), pat)
                                     for pat in matches))
              and not any(fnmatchcase(p.relative_to(root).as_posix(), pat)
@@ -273,8 +269,11 @@ def selected_files(root: Path, matches=(), excludes=()) -> list[Path]:
 
 
 def survey_survey(root: Path = ROOT, *, matches=(), excludes=()) -> dict:
-    paths = selected_files(root, matches, excludes)
-    declared = declared_dependencies(root)
+    if not root.is_dir():
+        raise ValueError(f"not a directory: {root}")
+    discovered = survey_files(root, SKIP_PARTS, include=("*.py", "pyproject.toml", "*requirements*.txt"))
+    paths = selected_files(root, matches, excludes, paths=discovered)
+    declared = declared_dependencies(root, discovered)
     declared_norms = set(declared)
     stems = project_names(root)
     stdlib = sys.stdlib_module_names

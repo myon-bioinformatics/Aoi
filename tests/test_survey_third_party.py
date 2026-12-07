@@ -217,7 +217,7 @@ def test_python_discovery_prunes_exclusions_and_rejects_incomplete(tmp_path, mon
             survey.survey_files(tmp_path, {".venv"})
 
 
-def test_dependency_discovery_once_preserves_basename_and_order(tmp_path, monkeypatch):
+def test_shared_discovery_preserves_selection_declaration_basename_and_order(tmp_path, monkeypatch):
     sys.path.insert(0, str(ROOT / "scripts"))
     import stdlib_min as survey
 
@@ -226,21 +226,41 @@ def test_dependency_discovery_once_preserves_basename_and_order(tmp_path, monkey
     _write(tmp_path / ".hidden" / "requirements.txt", "hidden-pkg\n")
     _write(tmp_path / ".venv" / "requirements.txt", "excluded\n")
     _write(tmp_path / "requirements" / "notes.txt", "not-a-declaration\n")
+    _write(tmp_path / "requirements-dir" / "notes.txt", "not-a-declaration\n")
+    _write(tmp_path / "app.py", "import demo\ndemo.call()")
+    _write(tmp_path / ".hidden" / "extra.py", "import hidden_pkg")
+    _write(tmp_path / ".py", "import demo")
+    _write(tmp_path / ".venv" / "ignored.py", "import excluded")
+    _write(tmp_path / "scripts" / "stdlib_min.py", "import ignored")
     calls = []
     discover = survey.survey_files
 
     def counted(root, skip, **kwargs):
-        calls.append(kwargs["include"])
+        calls.append(kwargs.get("include", ("*.py",)))
         return discover(root, skip, **kwargs)
 
     monkeypatch.setattr(survey, "survey_files", counted)
-    found = survey.declared_dependencies(tmp_path)
-    assert calls == [("pyproject.toml", "*requirements*.txt")]
-    assert set(found) == {"demo", "hidden_pkg"}
-    assert found["demo"] == [
+    result = survey.survey_survey(tmp_path, matches=("app.py",))
+    assert calls == [("*.py", "pyproject.toml", "*requirements*.txt")]
+    assert set(result["packages"]) == {"demo"}
+    assert [site["file"] for site in result["sites"]] == ["app.py"]
+    assert result["packages"]["demo"]["attributes"] == {"call": 1}
+    assert result["declared_without_imports"] == [
+        {"name": "hidden_pkg", "declared": [
+            {"file": ".hidden/requirements.txt", "kind": "requirements", "name": "hidden-pkg"},
+        ]},
+    ]
+    assert result["packages"]["demo"]["declared"] == [
         {"file": "z/pyproject.toml", "kind": "runtime", "name": "Demo"},
         {"file": "a/dev-requirements.txt", "kind": "requirements", "name": "demo"},
     ]
+    calls.clear()
+    full = survey.survey_survey(tmp_path)
+    assert calls == [("*.py", "pyproject.toml", "*requirements*.txt")]
+    assert {site["file"] for site in full["sites"]} == {"app.py", ".hidden/extra.py", ".py"}
+    calls.clear()
+    assert [path.name for path in survey.selected_files(tmp_path, matches=("app.py",))] == ["app.py"]
+    assert calls == [("*.py",)]
 
 
 def test_check_fails_when_the_inventory_is_stale(tmp_path):

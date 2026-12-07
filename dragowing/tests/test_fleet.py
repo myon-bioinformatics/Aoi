@@ -95,7 +95,7 @@ def test_historical_record_selection_receipt_is_frozen():
 
 
 class BenchmarkValidationTests(unittest.TestCase):
-    """旧 test_benchmark_validation.py（scripts/benchmark_overlap.py の controller と worker）。"""
+    """benchmark_overlap.py（scripts 配下）の controller と worker。"""
 
     def test_parity_in_both_interpreter_modes(self):
         for optimized in (False, True):

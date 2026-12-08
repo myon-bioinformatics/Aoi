@@ -48,7 +48,7 @@ jobs:
           repository: myon-bioinformatics/myon-bioinformatics
           ref: ${{ steps.parent.outputs.sha }}
           path: .vendor-sync-tools
-          sparse-checkout: vendor_sync.py
+          sparse-checkout: tools/vendor_sync.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Verify resolved parent checkout
@@ -56,7 +56,7 @@ jobs:
           PARENT_SHA: ${{ steps.parent.outputs.sha }}
         run: python3 -S scripts/ci_checks.py verify-checkout --checkout .vendor-sync-tools --sha "$PARENT_SHA"
       - name: Check vendor lock with the resolved parent tool
-        run: python3 -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json
+        run: python3 -S .vendor-sync-tools/tools/vendor_sync.py check --manifest vendor.lock.json
 
   vendor-dispatch:
     name: Vendor dispatch

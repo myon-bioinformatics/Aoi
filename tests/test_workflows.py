@@ -87,7 +87,7 @@ def _job(name: str) -> str:
 
 def test_vendor_lock_job_still_runs_parent_sync_under_isolated_python():
     job = _job("vendor-lock")
-    assert "python3 -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json" in job
+    assert "python3 -S .vendor-sync-tools/tools/vendor_sync.py check --manifest vendor.lock.json" in job
     assert 'verify-checkout --checkout .vendor-sync-tools --sha "$PARENT_SHA"' in job
     assert "vendor_dispatch.py" not in job
     assert "pilot/" not in job

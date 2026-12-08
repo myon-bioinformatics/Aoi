@@ -125,6 +125,7 @@ def test_atoms_go_to_3dmol_through_makimono_and_energy_to_dragowing():
     assert data["frames"][-1]["xyz"] == [result["trajectory"][-1]["positions_angstrom"]["a0"]]
     assert 'import("./3dmol.mjs")' in html and "vacuum-energy" in html and "plotly.js" in html   # 📉 energy: DRAgoWing
     assert "scatter3d" not in html and "<html" in html
+    assert 'chart.on?.("plotly_click"' in html and "Plotly.relayout(chart" in html   # 📉 ⇄ 🎞 linked both ways
     assert 'import("https://example.org/3dmol.mjs")' in render_html(result, module="https://example.org/3dmol.mjs")
     with pytest.raises(ValueError, match="no sampled frames"):
         render_html({**result, "trajectory": []})

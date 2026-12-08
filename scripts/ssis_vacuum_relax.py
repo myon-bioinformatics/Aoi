@@ -65,6 +65,7 @@ def relax_structure(problem, *, max_steps=100, step_size=0.005,
 VACUUM_SCRIPT = """
 const view = document.getElementById("vacuum-atoms"), slider = document.getElementById("vacuum-frame");
 const out = document.getElementById("vacuum-step"), status = document.getElementById("vacuum-status");
+const chart = document.getElementById("vacuum-energy");   // 📉 DRAgoWing's Plotly figure, plotted before this module runs
 let viewer;
 try {
   const {createViewer} = await load();
@@ -83,9 +84,16 @@ const show = (k, zoom) => {
   if (zoom) viewer.zoomTo();
   viewer.render();
   out.textContent = `🎞 step ${frame.step} · ${frame.energy.toFixed(6)} kJ/mol`;
-  view.dataset.frame = String(k);
+  view.dataset.frame = chart.dataset.frame = String(k);
+  if (window.Plotly && chart.data) window.Plotly.relayout(chart, {shapes: [{type: "line", xref: "x", yref: "paper",
+    x0: frame.step, x1: frame.step, y0: 0, y1: 1, line: {color: "#f778ba", width: 2, dash: "dot"}}]});   // 📉 where 🎞 is
 };
 slider.addEventListener("input", () => show(Number(slider.value), false));
+chart.on?.("plotly_click", event => {     // 📉 a point → 🎞 that frame (the series is one point per frame)
+  const k = event.points[0].pointNumber;
+  slider.value = String(k);
+  show(k, false);
+});
 show(input.frames.length - 1, true);
 view.dataset.atoms = String(input.atoms.length);
 view.dataset.bonds = String(input.bonds.reduce((sum, row) => sum + row.length, 0) / 2);
@@ -94,7 +102,8 @@ view.dataset.bonds = String(input.bonds.reduce((sum, row) => sum + row.length, 0
 
 def render_html(report, *, module="./3dmol.mjs"):
     """⚛️ Atoms: 3Dmol through MAKIMONO's entry (bonds as the forcefield gave them, frames on a slider);
-    📉 the accepted-step energy: DRAgoWing (Plotly). No coordinates, bonds or energies are recomputed here."""
+    📉 the accepted-step energy: DRAgoWing (Plotly), one point per frame: a click moves the 🎞 slider there and
+    a dotted line marks the slider's frame. No coordinates, bonds or energies are recomputed here."""
     import aoi  # noqa: F401  configure the checked-out sibling roots
     from aoi_paths import load_cli_args
     from dragowing import figure_block, series_figure, standalone

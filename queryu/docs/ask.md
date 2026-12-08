@@ -41,7 +41,7 @@ Run questions that include 「式」 (formula) in a results directory that has `
 
 - `--log` records the original question and the parsed Query one line each (for reproducibility)
 - If the counterexample list was truncated in the judge's output, it prints 「一覧は一部」 (partial list)
-- `--results` is required. Resolving from a cycle's `pipeline.toml` or a results ref is done by Aoi's `aoi_paths.py`, which passes the resolved folder
+- `--results` is required. Resolving from a cycle's `pipeline.toml` is done by Aoi's `aoi_paths.py`, which passes the resolved folder
 - `--teams` is JSON mapping team names → codes. If not given, team names are not read and are returned as unread (Aoi passes the NPB table)
 - With `--cycle-dir`, its `ask.toml` is read; otherwise the `ask.toml` in the results folder's parent
 - Exit codes: 0 = answered, 1 = undeterminable (results unreadable, ID not in results, unread words), 2 = `--query` outside the type
@@ -125,7 +125,7 @@ A formula ID such as `E25` needs `sets.jsonl`. A proposition ID needs `propositi
 
 ### Interpretation
 
-- A missing file is not read as "that ID has not been judged". Formula results are read from the results ref checkout (`.aoi-results/<cycle>/outputs`), as in Issue #9.
+- A missing file is not read as "that ID has not been judged". In the question inbox, formula results are read from the staged copy (`.aoi-results/<cycle>/outputs`), as in Issue #9.
 - When the specified results folder doesn't exist, it does not switch to another folder. Nor does it create and fill `sets.jsonl` in this repository.
 
 The four-forms table and condition notation are in [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing/blob/main/docs/forms.md).

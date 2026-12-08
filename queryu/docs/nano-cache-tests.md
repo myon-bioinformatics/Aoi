@@ -18,7 +18,7 @@ tests need NumPy and fail with a clear `ModuleNotFoundError` without it.
 
 ## Run the focused tests
 
-Use Python 3.11+ and uv. Prepare the same real Aoi and BlueProbe source checkouts
+Use Python 3.12+ and uv. Prepare the same real Aoi and BlueProbe source checkouts
 as for the full tests in the main README. These are still required by the
 existing conftest and import-origin guards, even for these focused files. The
 profile reduces installed Python packages, not the source checkouts.

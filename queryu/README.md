@@ -376,7 +376,7 @@ The first `main` (`35a08024dc0040566068ba513074e3d8326897d4`) is `queryu/` from 
 It is registered in Aoi's [`child-heads.json`](https://github.com/myon-bioinformatics/Aoi/blob/main/child-heads.json) (the full procedure is in Aoi's [docs/child-repositories.md](https://github.com/myon-bioinformatics/Aoi/blob/main/docs/child-repositories.md)).
 
 - Cycle data (`cycles/`), blueprobe fixtures, and `nagoyaction/inbox` stay in Aoi. Tests check out Aoi and pass `AOI_ROOT=<Aoi root>`
-- Aoi's layout (`AOI_ROOT`, cycle names, `pipeline.toml`, results refs) is not resolved in QueRyu. Aoi's `aoi_paths.py` resolves it and passes `--results`, `--cycle-dir`, `--teams`, and `--month-key`. The team table and the range of annual pages (formerly `annual_scope.py`) also live in Aoi
+- Aoi's layout (`AOI_ROOT`, cycle names, `pipeline.toml`) is not resolved in QueRyu. Aoi's `aoi_paths.py` resolves it and passes `--results`, `--cycle-dir`, `--teams`, and `--month-key`. The team table and the range of annual pages also live in Aoi
 - Syncing with Aoi: Aoi does `git subtree add` once to connect the histories, and after that syncs via subtree. No vendor lock is used between Aoi and QueRyu (that Aoi's `queryu/aoi_paths.py` is the same blob as the top-level `aoi_paths.py` is checked on the Aoi side)
 - This README starts from the same contents as Aoi's `queryu/README.md`. Links to documents inside Aoi are written as GitHub URLs so they open from either place
 

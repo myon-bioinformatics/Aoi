@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     env:
-      # Input/artifact hash verification always runs; Aoi's main CI owns historical source audit.
+      # Input/artifact hashes always run; Aoi main CI owns historical source verification.
       # Strict reconstruction is NOT claimed to
       # pass: the original evidence did not record its BLAS/CPU configuration.
       AOI_HOLDOUT_DRIFT_OUTPUT: build/littlebit-holdout-drift/regenerated

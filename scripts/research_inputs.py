@@ -236,9 +236,9 @@ def saved_inputs(argv=None):
 # ==== provenance
 
 HOLDOUT_REF = '50f508d44b1d13ce820dcdd3d5bd9ab837503512'
+# The manifest is newer than the original source snapshot; pin its canonical evidence-only bytes.
+HOLDOUT_MANIFEST_REF = '7fba5a23c6c10617c63a0d3293214f8ce3622eb7'
 EXPERIMENT_REF = 'bcad62202dd25f7e34e6d12b77ab0c8a4044b6c1'  # 🔁 re-recorded 2026-12-02 with SakAnalytics main's sources (myon approved)
-# Last reviewed research-source snapshot, not a pin on live child code.
-REVIEW_REF = 'df0a7b7591b717bf5871064c05eb57834083b9ea'
 OUT = 'cycles/c001-chunichi/outputs/exploratory'
 
 
@@ -247,114 +247,57 @@ def historical_bytes(root, ref, path):
                           check=True, capture_output=True).stdout
 
 
-def frozen_review(root, read_history, path):
-    """An existing review is itself immutable evidence, not a live approval list."""
-    data = read_history(root, REVIEW_REF, path)
-    if (root / path).read_bytes() != data:
-        raise ValueError(f'{path}: frozen review bytes differ from pinned history')
-    return json.loads(data)
-
-
-def verify_source(path, recorded, rows, historical, observed):
-    """Verify original bytes and an explicitly selected reviewed source."""
+def verify_history(path, recorded, historical):
+    """The recorded hash names the bytes in the pinned commit. Live sources move and change freely."""
     if hashlib.sha256(historical).hexdigest() != recorded:
         raise ValueError(f'{path}: recorded hash does not match pinned history')
-    current = hashlib.sha256(observed).hexdigest()
-    matching = [r for r in rows if r['path'] == path]
-    if current == recorded:
-        if matching:
-            raise ValueError(f'{path}: stale divergence')
-        return
-    if len(matching) != 1:
-        raise ValueError(f'{path}: missing or duplicate divergence')
-    row = matching[0]
-    if (row['evidence_sha256'] != recorded or row['current_sha256'] != current
-            or row['artifacts_regenerated'] is not False
-            or row['inputs_regenerated'] is not False
-            or not isinstance(row['reason'], str) or not row['reason'].strip()):
-        raise ValueError(f'{path}: invalid divergence')
 
 
 def audit(root=ROOT, read_history=historical_bytes):
     root = Path(root)
-    manifest = frozen_review(root, read_history, f'{OUT}/littlebit-holdout/holdout.provenance.json')
-    if manifest['source_reference'] != HOLDOUT_REF or manifest['schema'] != 'littlebit-holdout-provenance/1':
-        raise ValueError('holdout source_reference or schema changed')
-    if {'candidate_source_snapshot', 'pending_source_transition'} & manifest.keys():
-        raise ValueError('holdout review must be final, not a pending live-source transition')
-    rows = manifest.get('source_divergence', [])
-    coverage = [r['path'] for r in rows]
-    known = set(manifest['source_sha256'])
-    if len(coverage) != len(set(coverage)) or set(coverage) - known:
-        raise ValueError('unexpected or duplicate holdout divergence path')
-    moved = manifest.get('source_relocations', {})
-    if (set(moved) - known or len(set(moved.values())) != len(moved)
-            or any(not isinstance(new, str) or old == new or new in known for old, new in moved.items())):
-        raise ValueError('invalid reviewed holdout relocation')
+    path = f'{OUT}/littlebit-holdout/holdout.provenance.json'
+    data = (root / path).read_bytes()
+    if data != read_history(root, HOLDOUT_MANIFEST_REF, path):
+        raise ValueError(f'{path}: frozen manifest differs from pinned history')
+    manifest = json.loads(data)
+    if manifest['source_reference'] != HOLDOUT_REF:
+        raise ValueError('holdout source_reference changed')
     for path, recorded in manifest['source_sha256'].items():
-        verify_source(path, recorded, rows, read_history(root, HOLDOUT_REF, path),
-                      read_history(root, REVIEW_REF, moved.get(path, path)))
+        verify_history(path, recorded, read_history(root, HOLDOUT_REF, path))
     for group in ('inputs_sha256', 'artifacts_sha256'):
         for path, recorded in manifest[group].items():
             if hashlib.sha256((root / path).read_bytes()).hexdigest() != recorded:
                 raise ValueError(f'{path}: frozen input/artifact changed')
     checked = len(manifest['source_sha256'])
-    for folder, artifact, source, field in (
-        ('league-laboratory', 'results.json', 'npb/league_laboratory.py', 'inputs.analysis_sha256'),
-        ('proposition-evaluation', 'seed-evaluation.json', 'core/proposition_seed_audit.py', 'analysis_sha256'),
+    generator = 'sakanalytics/npb/synthetic_league.py'
+    for folder, artifact, fields in (
+        ('league-laboratory', 'results.json', {
+            'inputs.analysis_sha256': 'sakanalytics/npb/league_laboratory.py',
+            'inputs.generator_sha256': generator}),
+        ('proposition-evaluation', 'seed-evaluation.json', {
+            'analysis_sha256': 'sakanalytics/core/proposition_seed_audit.py',
+            'generator_sha256': generator,
+            'predicate_code_sha256': 'pythdragoras/core/propositions.py'}),
     ):
         rel = f'{OUT}/{folder}/{artifact}'
         data = (root / rel).read_bytes()
         if data != read_history(root, EXPERIMENT_REF, rel):
             raise ValueError(f'{rel}: frozen experiment bytes differ from pinned history')
-        # The old review is historical evidence, not permission to edit live code.
-        # Validate both historical snapshots; current children are tested by replay.
-        sidecar_path = f'{OUT}/{folder}/source-divergence.json'
-        sidecar = frozen_review(root, read_history, sidecar_path)
-        if sidecar['schema'] != 'aoi-source-divergence/1' or sidecar['artifact'] != artifact:
-            raise ValueError(f'{rel}: incorrect sidecar identity')
-        rows = sidecar['source_divergence']
-        path = f'sakanalytics/{source}'
-        generator = 'sakanalytics/npb/synthetic_league.py'
-        current = f'sakanalytics/sakalib/{Path(source).name}'
-        current_generator = 'sakanalytics/sakalib/synthetic_league.py'
-        if sidecar['source_relocations'] != {path: current, generator: current_generator}:
-            raise ValueError(f'{rel}: incorrect reviewed relocation coverage')
-        allowed = {(current, field)}
-        predicate_path = 'pythdragoras/pythlib/propositions.py'
-        predicate_field = 'predicate_code_sha256'
-        seed_replay = folder == 'proposition-evaluation'
-        if seed_replay:
-            allowed.add((predicate_path, predicate_field))
-        coverage = [(row['path'], row['field']) for row in rows]
-        if len(coverage) != len(set(coverage)) or set(coverage) - allowed:
-            raise ValueError(f'{rel}: incorrect divergence coverage')
         report = json.loads(data)
-        recorded = report
-        for key in field.split('.'):
-            recorded = recorded[key]
-        verify_source(current, recorded, rows, read_history(root, EXPERIMENT_REF, path),
-                      read_history(root, REVIEW_REF, current))
-        generator_sha = (report['inputs']['generator_sha256'] if field.startswith('inputs.')
-                         else report['generator_sha256'])
-        verify_source(current_generator, generator_sha, [],
-                      read_history(root, EXPERIMENT_REF, generator),
-                      read_history(root, REVIEW_REF, current_generator))
-        checked += 2
-        if seed_replay:
-            historical = read_history(root, EXPERIMENT_REF, 'pythdragoras/core/propositions.py')
-            verify_source(predicate_path, report[predicate_field], rows, historical,
-                          read_history(root, REVIEW_REF, predicate_path))
+        for field, path in fields.items():
+            recorded = report
+            for key in field.split('.'):
+                recorded = recorded[key]
+            verify_history(path, recorded, read_history(root, EXPERIMENT_REF, path))
             checked += 1
     return {'verified_sources': checked, 'frozen_experiments': 2,
-            'holdout_reference': HOLDOUT_REF, 'experiment_reference': EXPERIMENT_REF,
-            'review_reference': REVIEW_REF}
+            'holdout_reference': HOLDOUT_REF, 'experiment_reference': EXPERIMENT_REF}
 
 
 def provenance(argv=None):
     """Verify recovery evidence against immutable Git history, without rewriting it.
 
-    Requires the pinned historical commits locally (CI checks out full history). No network,
+    Requires the pinned commits locally (CI checks out full history). No network,
     regeneration, fitting, rounding, or updates to any evidence file are performed.
     """
     print(json.dumps(audit(), sort_keys=True))

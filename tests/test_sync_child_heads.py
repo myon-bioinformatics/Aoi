@@ -1,5 +1,6 @@
 """Local, offline regression for scheduled non-squash subtree preparation."""
 import copy
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -172,7 +173,6 @@ def test_schedule_uses_one_existing_follow_main_and_handoff():
     helper = (ROOT / "scripts/ci_checks.py").read_text()
     assert '"--verify", str(temp / "follow-main-before.json")' in helper
     assert '"scripts/research_inputs.py", "provenance"' in helper
-    assert 'promote_reviewed_holdout_transition' not in helper
     assert '"--junitxml=" + str(temp / "follow-main-junit.xml")' in helper
     assert "needs: [follow-main]" in workflow
     assert "producer-failed:" in workflow

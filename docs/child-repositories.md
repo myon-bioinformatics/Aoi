@@ -36,7 +36,6 @@ Aoi 固有の変更は上書きしない。過去の byte-identical snapshot に
 成功した場合だけ親の共通 follow-main gate が main に fast-forward push する。
 同時更新・不一致・テスト失敗では push せず、既存の定期実行と失敗証跡へ委ねる。
 凍結研究結果・来歴を自動で書き換えず、Aoi から子の main への逆方向 push は行わない。
-SakAnalytics の2実験と LittleBit holdout は `EXPERIMENT_REF` / `HOLDOUT_REF`、既存レビューは `REVIEW_REF` の固定 Git 履歴で検証する。現行コードには同一ソースSHAを要求せず、取り込み候補の再現テストで科学的な結果を確認する。候補ハッシュの昇格や来歴の自動更新は行わない。LittleBit の完全再生成は元のBLAS/CPU構成が不明なため任意のままとする。
 手動同期は新規経路として追加しない。同期関連の同一リポジトリ内 PR は、既存の読み取り専用監査で
 変更された範囲を判別し、使い捨て checkout で実際の非 squash merge と照合を試す。
 その JSON を `subtree-preview` 成果物として保存する（公開・push はしない）。

@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from check_child_heads import URL_TEMPLATE, _git, _reject_legacy_vendor_consumers, validate_heads
+from check_child_heads import URL_TEMPLATE, _git, _git_bytes, _reject_legacy_vendor_consumers, validate_heads
 from repo_checks import _repository_id
 
 

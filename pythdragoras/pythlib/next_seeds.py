@@ -3,10 +3,7 @@
 #48（大文字フォルダの削除）で消えた `PythDRagoras/logic/propositions.py` の `next` サブコマンドと、
 その読み（READING・reading・render_next）を、そのままの中身でここに戻した。
 
-propositions.py には戻していない。propositions.py の SHA-256 は LittleBit holdout の来歴
-（holdout.provenance.json の source_divergence）と、seed 評価（seed-evaluation.json の
-predicate_code_sha256）に記録されていて、書き換えると記録の基準を動かすことになるため。
-読みは判定ではなく、終了コードも変えないので、別のファイルに分けても判定の結果は変わらない。
+読みは命題の判定ではないため、表示・解釈の責務をここに分離する。判定処理と終了コードは変更しない。
 
     python pythdragoras/next_seeds.py next cycles/c001-chunichi/outputs/propositions.jsonl [--id P1 ...] [--reading 1 2]
         [--markdown next_seeds.md] [--jsonl next_seeds.jsonl] [--limit 8]

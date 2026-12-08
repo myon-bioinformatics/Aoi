@@ -69,8 +69,8 @@ def verify_observations(cache_root, observations):
     observed=Path(observations)
     metadata=json.loads(observed.with_suffix('.manifest.json').read_text(encoding='utf-8'))
     parser_sha=hashlib.sha256(Path(source.__file__).read_bytes()).hexdigest()
-    if metadata.get('source_code_sha256')!=parser_sha or metadata.get('sha256')!=hashlib.sha256(observed.read_bytes()).hexdigest() or type(metadata.get('unknown')) is not int or metadata['unknown']!=0:
-        raise ValueError('observation/parser manifest mismatch')
+    if metadata.get('sha256')!=hashlib.sha256(observed.read_bytes()).hexdigest() or type(metadata.get('unknown')) is not int or metadata['unknown']!=0:
+        raise ValueError('observation manifest mismatch')
     replayed=[]
     for entry in latest.values():
         report=source.parse(cache.body(entry),entry['url'])

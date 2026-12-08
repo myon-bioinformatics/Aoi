@@ -80,17 +80,28 @@ def test_read_series_stops_on_a_repeated_month_or_a_non_finite_value(tmp_path):
 
 def test_tile_makes_non_overlapping_windows_inside_unbroken_runs_and_drops_the_remainder():
     series = {"k": {i: float(i) for i in range(0, 7)} | {i: float(i) for i in range(10, 14)}}       # 7 か月 + 4 か月（3 か月の空き）
-    w = base_gen.tile(series, 3)
+    windows = base_gen.tile(series, (3, 8))
+    w = windows[3]
     assert [(x["start"], x["values"]) for x in w] == [(base_gen.month_text(0), [0.0, 1.0, 2.0]), (base_gen.month_text(3), [3.0, 4.0, 5.0]),
                                                       (base_gen.month_text(10), [10.0, 11.0, 12.0])]
-    assert base_gen.tile(series, 8) == []
-    assert base_gen.tile({"k": {0: 1.0, 2: 2.0, 4: 3.0}}, 2) == []            # 1 か月おきは「途切れている」
+    assert windows[8] == [] and base_gen.tile({}, (3, 8)) == {3: [], 8: []}
+    assert base_gen.tile({"k": {0: 1.0, 2: 2.0, 4: 3.0}}, (2,))[2] == []            # 1 か月おきは「途切れている」
 
 
-def test_tile_is_sorted_by_series_key_and_a_window_does_not_cross_series():
-    series = {"b": {i: 1.0 for i in range(4)}, "a": {i: 2.0 for i in range(4)}}
-    assert [w["key"] for w in base_gen.tile(series, 4)] == ["a", "b"]
-    assert [w["si"] for w in base_gen.tile(series, 4)] == [0, 1] and [w["si"] for w in base_gen.tile(series, 2)] == [0, 0, 1, 1]
+def test_tile_is_sorted_by_series_key_and_a_window_does_not_cross_series(monkeypatch):
+    series = {"b": {i: float(i) for i in reversed(range(4))}, "a": {i: float(i) + 4 for i in reversed(range(4))}}
+    calls = []
+
+    def observed(values):
+        calls.append(1)
+        return sorted(values)
+
+    monkeypatch.setattr(base_gen, "sorted", observed, raising=False)
+    windows = base_gen.tile(series, (4, 2))
+    assert tuple(windows) == (4, 2) and len(calls) == 1 + len(series)
+    assert [w["key"] for w in windows[4]] == ["a", "b"]
+    assert [w["si"] for w in windows[4]] == [0, 1] and [w["si"] for w in windows[2]] == [0, 0, 1, 1]
+    assert [w["values"] for w in windows[2]] == [[4.0, 5.0], [6.0, 7.0], [0.0, 1.0], [2.0, 3.0]]
 
 
 def test_normalize_puts_x_in_unit_interval_and_y_at_zero_start_with_range_five():
@@ -436,14 +447,25 @@ def _three_windows():
 
 def test_tau_summary_notices_when_the_selected_forms_depend_on_tau(monkeypatch):
     bases, wins = _three_windows()
-    real = base_gen.fit_row
+    wins.append({"values": [1.0] * 24})
+    real, normalize = base_gen.fit_row, base_gen.normalize
+    normalizations, fits = [], []
+
+    def observed(values):
+        normalizations.append(values)
+        return normalize(values)
 
     def fake(sa_, b, ys, tau):
+        fits.append(tau)
         r = real(sa_, b, ys, tau)
         return dict(r, decay=r["decay"] + 1.0) if tau == 1.0 else r
+    monkeypatch.setattr(base_gen, "normalize", observed)
     monkeypatch.setattr(base_gen, "fit_row", fake)
     t = base_gen.tau_summary(base_sa, bases, wins)
     assert [t[k]["forms_same_as_first_tau"] for k in ("0.25", "0.5", "1")] == [True, True, False]
+    assert normalizations == [w["values"] for w in wins]
+    assert fits == [tau for tau in base_gen.TAUS for _ in wins[:-1]]
+    assert all(d["boundary"] == 3 for d in t.values())
 
 
 def test_tau_summary_counts_units_already_inside_the_tolerance(monkeypatch):
@@ -503,6 +525,7 @@ def test_compute_counts_five_field_identities_not_reporting_groups(tmp_path, mon
     assert set(series) == set(keys + [constant, short, other])
     monkeypatch.setattr(base_gen, "SYNTH", ())
     result = base_gen.compute(base_sa, base_trial, series)
+    windows_by_n = base_gen.tile(series, base_gen.LENGTHS)
     for n in base_gen.LENGTHS:
         fitted = result["rows"]["real"][str(n)]
         assert {r["series_index"] for r in fitted} == {1, 2, 3, 4, 5}
@@ -517,7 +540,7 @@ def test_compute_counts_five_field_identities_not_reporting_groups(tmp_path, mon
                 "units": count * (96 // n),
                 "boundary": sum(r["boundary"] for r in selected),
             }
-        for window in base_gen.tile(series, n):
+        for window in windows_by_n[n]:
             assert sorted(series)[window["si"]] == window["key"]
 
 
@@ -687,10 +710,10 @@ def test_read_series_stops_on_a_repeated_day_and_names_the_unit(tmp_path):
 
 def test_tile_labels_a_window_by_its_first_day_and_does_not_cross_a_missing_day():
     series = {"k": {physical_gen.day_index("2012-01-30") + i: float(i) for i in range(6)} | {physical_gen.day_index("2012-02-10") + i: float(i) for i in range(4)}}
-    w = physical_gen.tile(series, 3, physical_gen.day_text)
+    w = physical_gen.tile(series, (3,), physical_gen.day_text)[3]
     assert [(x["start"], x["values"]) for x in w] == [("2012-01-30", [0.0, 1.0, 2.0]), ("2012-02-02", [3.0, 4.0, 5.0]),
                                                      ("2012-02-10", [0.0, 1.0, 2.0])]
-    assert physical_gen.tile(series, 3)[0]["start"] == physical_gen.month_text(physical_gen.day_index("2012-01-30"))      # 既定は月の書き方
+    assert physical_gen.tile(series, (3,))[3][0]["start"] == physical_gen.month_text(physical_gen.day_index("2012-01-30"))      # 既定は月の書き方
 
 
 def test_source_group_names_for_the_physical_files():
@@ -724,9 +747,16 @@ def test_scale_summary_has_one_entry_per_scale_skips_constant_windows_and_scale_
 
 def test_scale_summary_counts_each_kind_of_change_separately(monkeypatch):
     bases, wins = three_windows_and_a_constant()
-    wins = wins[:3]
+    wins = wins[:3] + wins[-1:]
     k6 = physical_gen.ekey(1e-6)
-    calls = []
+    calls, normalizations = [], []
+    normalize = physical_gen.normalize
+
+    def observed(values):
+        normalizations.append(values)
+        return normalize(values)
+
+    monkeypatch.setattr(physical_gen, "normalize", observed)
 
     def scale_of(tau):
         return min(physical_gen.SCALES, key=lambda s: abs(tau - physical_gen.PRIMARY_TAU * s))
@@ -762,6 +792,7 @@ def test_scale_summary_counts_each_kind_of_change_separately(monkeypatch):
         got = tuple(out[k][c] for c in cols)
         assert got == pytest.approx(w) if None not in w else got == w, k
     assert len(calls) == 15
+    assert normalizations == [w["values"] for w in wins]
 
 
 # ---- プロファイル --------------------------------------------------------------------------------------------------------

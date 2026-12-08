@@ -5,7 +5,7 @@ import pytest
 
 from sakalib import proposition_seed_audit as audit
 
-from sakanalytics_test_evidence import CYCLE, ROOT, aoi_copy, verify_source_sha
+from sakanalytics_test_evidence import CYCLE, aoi_path, verify_source_sha
 
 OUT=CYCLE/'outputs/exploratory/proposition-evaluation'
 
@@ -18,7 +18,7 @@ def _recorded_source_sha(out, artifact, field, recorded, source):
 def _divergence_row(source, recorded, current):
     return {
         'source_divergence': [{
-            'path': source.relative_to(ROOT).as_posix(),
+            'path': aoi_path(source),
             'field': 'analysis_sha256',
             'evidence_sha256': recorded,
             'current_sha256': current,
@@ -30,7 +30,7 @@ def _divergence_row(source, recorded, current):
 
 
 def test_source_hash_check_fails_closed_unless_report(tmp_path, monkeypatch):
-    source = aoi_copy('sakalib/proposition_seed_audit.py')
+    source = Path(audit.__file__)
     recorded = '0' * 64
     monkeypatch.delenv('SOURCE_HASH_CHECK', raising=False)
     with pytest.raises(AssertionError, match='SHA-256 drift'):
@@ -47,7 +47,7 @@ def test_source_hash_check_fails_closed_unless_report(tmp_path, monkeypatch):
 
 
 def test_source_hash_check_accepts_recorded_divergence_and_quiet_match(tmp_path, monkeypatch, recwarn):
-    source = aoi_copy('sakalib/proposition_seed_audit.py')
+    source = Path(audit.__file__)
     current = hashlib.sha256(source.read_bytes()).hexdigest()
     recorded = 'ab' * 32
     explained = tmp_path / 'explained'
@@ -86,15 +86,11 @@ def test_replay_seed_registry_from_all_2240_plans():
     actual=audit.build(CYCLE,OUT/'skill-seed-plans.jsonl.gz')
     saved=json.loads((OUT/'seed-evaluation.json').read_text())
     # 生成元のハッシュは Aoi の source-divergence.json だけが説明する。ローカルな上書きはしない。
-    source = aoi_copy('sakalib/proposition_seed_audit.py')
-    replay_source = Path(__file__).resolve().parents[1] / 'sakalib/proposition_seed_audit.py'
+    source = Path(audit.__file__)
     _recorded_source_sha(OUT, 'seed-evaluation.json', 'analysis_sha256', saved['analysis_sha256'], source)
-    assert actual['analysis_sha256'] == hashlib.sha256(replay_source.read_bytes()).hexdigest()
-    # The saved run used Aoi's generator. The replay uses the SakAnalytics checkout.
-    archived_generator = aoi_copy('sakalib/synthetic_league.py')
-    replay_generator = Path(__file__).resolve().parents[1] / 'sakalib/synthetic_league.py'
-    assert saved['generator_sha256'] == hashlib.sha256(archived_generator.read_bytes()).hexdigest()
-    assert actual['generator_sha256'] == hashlib.sha256(replay_generator.read_bytes()).hexdigest()
+    assert actual['analysis_sha256'] == hashlib.sha256(source.read_bytes()).hexdigest()
+    # 🔒 Aoi allows no generator divergence: the replay's generator (this checkout) must be the frozen one
+    assert actual['generator_sha256'] == saved['generator_sha256']
     predicate = Path(audit.pr.__file__).resolve()
     assert actual['predicate_code_sha256'] == hashlib.sha256(predicate.read_bytes()).hexdigest()
     # A changed predicate source requires a matching Aoi provenance record even
@@ -185,7 +181,7 @@ def test_annual_row_count_matches_declared_units(annual_input,change):
 
 
 def test_cli_takes_cycle_dir_without_resolving_aoi_paths():
-    text = aoi_copy('sakalib/proposition_seed_audit.py').read_text(encoding='utf-8')
+    text = Path(audit.__file__).read_text(encoding='utf-8')
     assert 'aoi_layout' not in text and 'aoi_paths' not in text
     with pytest.raises(SystemExit) as caught:
         audit.main([])

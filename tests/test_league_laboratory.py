@@ -1,10 +1,11 @@
 """Model assumptions, conserved game witnesses, frozen evaluation and units."""
 import json, math, tomllib
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 
-from sakanalytics_test_evidence import CYCLE, aoi_copy, verify_source_sha
+from sakanalytics_test_evidence import CYCLE, aoi_path, verify_source_sha
 from sakalib import league_laboratory as lab
 import sakanalytics as scale
 from sakalib import synthetic_league as sl
@@ -277,6 +278,13 @@ def test_observation_replay_rejects_incomplete_or_extra_evidence(replayed_case, 
         assert_observations_match(rows, corrupted)
 
 
+def test_evidence_hashes_this_checkout_not_the_aoi_copy():
+    own = Path(__file__).resolve().parents[1]
+    for module in (lab, sl):
+        assert Path(module.__file__).resolve().is_relative_to(own), module.__file__
+    assert aoi_path(Path(sl.__file__)) == 'sakanalytics/sakalib/synthetic_league.py'
+
+
 def test_saved_evidence_replays_and_contains_passes_and_nonpasses(cfg, props):
     report = json.loads((OUT / 'results.json').read_text())
     assert report['settings'] == cfg
@@ -285,8 +293,9 @@ def test_saved_evidence_replays_and_contains_passes_and_nonpasses(cfg, props):
     assert report['inputs']['propositions_sha256'] == lab.file_sha(CYCLE / 'propositions.toml')
     assert report['inputs']['settings_sha256'] == lab.file_sha(CYCLE / 'league-laboratory.toml')
     verify_source_sha(OUT, 'results.json', 'inputs.analysis_sha256', report['inputs']['analysis_sha256'],
-                         aoi_copy('sakalib/league_laboratory.py'))
-    assert report['inputs']['generator_sha256'] == lab.file_sha(aoi_copy('sakalib/synthetic_league.py'))
+                         Path(lab.__file__))
+    # 🔒 Aoi allows no generator divergence: the frozen digest must match the generator under test, here, not later in Aoi
+    assert report['inputs']['generator_sha256'] == lab.file_sha(Path(sl.__file__))
     for info in report['artifacts'].values():
         assert lab.file_sha(OUT / info['path']) == info['sha256']
         assert len(lab.read_jsonl(OUT / info['path'])) == info['rows']

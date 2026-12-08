@@ -11,18 +11,13 @@ ROOT = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
 CYCLE = aoi_paths.resolve_cycle_path(ROOT)
 
 
-def aoi_copy(rel):
-    """Aoi の中の実体。Aoi が取り込んだ後は sakanalytics/<フォルダ>/、取り込む前は旧配置（core/・npb/・直下）。"""
-    name = Path(rel).name
-    for cand in (
-        ROOT / 'sakanalytics' / rel,
-        ROOT / 'sakanalytics' / 'core' / name,
-        ROOT / 'sakanalytics' / 'npb' / name,
-        ROOT / 'sakanalytics' / name,
-    ):
-        if cand.is_file():
-            return cand
-    return ROOT / 'sakanalytics' / rel
+def aoi_path(source):
+    """Aoi での名前（source-divergence.json の path）。ハッシュは読み込んだ実体から取る:
+    SakAnalytics 自身のファイルはこのチェックアウト、他の子（PythDRagoras など）のファイルは Aoi の中の写し。"""
+    source, own = Path(source).resolve(), Path(__file__).resolve().parents[1]
+    if source.is_relative_to(own):
+        return 'sakanalytics/' + source.relative_to(own).as_posix()
+    return source.relative_to(ROOT.resolve()).as_posix()
 
 
 def verify_source_sha(out, artifact, field, recorded, source, *, report_only=False):
@@ -35,7 +30,7 @@ def verify_source_sha(out, artifact, field, recorded, source, *, report_only=Fal
     current = hashlib.sha256(source.read_bytes()).hexdigest()
     path = out / 'source-divergence.json'
     rows = json.loads(path.read_text(encoding='utf-8'))['source_divergence'] if path.exists() else []
-    rel = source.relative_to(ROOT).as_posix()
+    rel = aoi_path(source)
     matching = [r for r in rows if r['path'] == rel and r['field'] == field]
     problems = []
     if len(matching) > 1:

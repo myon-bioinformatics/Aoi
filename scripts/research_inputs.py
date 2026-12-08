@@ -236,6 +236,8 @@ def saved_inputs(argv=None):
 # ==== provenance
 
 HOLDOUT_REF = '50f508d44b1d13ce820dcdd3d5bd9ab837503512'
+# The manifest is newer than the original source snapshot; pin its canonical evidence-only bytes.
+HOLDOUT_MANIFEST_REF = '7fba5a23c6c10617c63a0d3293214f8ce3622eb7'
 EXPERIMENT_REF = 'bcad62202dd25f7e34e6d12b77ab0c8a4044b6c1'  # 🔁 re-recorded 2026-12-02 with SakAnalytics main's sources (myon approved)
 OUT = 'cycles/c001-chunichi/outputs/exploratory'
 
@@ -253,7 +255,11 @@ def verify_history(path, recorded, historical):
 
 def audit(root=ROOT, read_history=historical_bytes):
     root = Path(root)
-    manifest = json.loads((root / OUT / 'littlebit-holdout/holdout.provenance.json').read_text())
+    path = f'{OUT}/littlebit-holdout/holdout.provenance.json'
+    data = (root / path).read_bytes()
+    if data != read_history(root, HOLDOUT_MANIFEST_REF, path):
+        raise ValueError(f'{path}: frozen manifest differs from pinned history')
+    manifest = json.loads(data)
     if manifest['source_reference'] != HOLDOUT_REF:
         raise ValueError('holdout source_reference changed')
     for path, recorded in manifest['source_sha256'].items():
@@ -291,7 +297,7 @@ def audit(root=ROOT, read_history=historical_bytes):
 def provenance(argv=None):
     """Verify recovery evidence against immutable Git history, without rewriting it.
 
-    Requires the two pinned commits locally (CI checks out full history). No network,
+    Requires the pinned commits locally (CI checks out full history). No network,
     regeneration, fitting, rounding, or updates to any evidence file are performed.
     """
     print(json.dumps(audit(), sort_keys=True))

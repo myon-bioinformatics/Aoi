@@ -303,8 +303,7 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         self.history[saved.EXPERIMENT_REF, self.predicate] = predicate
         holdout = dict(source_reference=saved.HOLDOUT_REF, source_sha256={},
                        inputs_sha256={}, artifacts_sha256={})
-        self.write(f'{saved.OUT}/littlebit-holdout/holdout.provenance.json',
-                   json.dumps(holdout).encode())
+        self.freeze_holdout(holdout)
         for folder, artifact, source, field in self.specs:
             original = f'# historical {source}\n'.encode()
             self.history[saved.EXPERIMENT_REF, f'sakanalytics/{source}'] = original
@@ -320,6 +319,12 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         target = self.root / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+
+    def freeze_holdout(self, manifest):
+        path = f'{saved.OUT}/littlebit-holdout/holdout.provenance.json'
+        data = json.dumps(manifest).encode()
+        self.history[saved.HOLDOUT_MANIFEST_REF, path] = data
+        self.write(path, data)
 
     def read_history(self, root, ref, path):
         self.assertEqual(root, self.root)
@@ -363,8 +368,7 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         manifest = dict(source_reference=saved.HOLDOUT_REF,
                         source_sha256={'pythdragoras/propositions.py': _sha(original)},
                         inputs_sha256={}, artifacts_sha256={'holdout-result.json': _sha(b'frozen result')})
-        path = f'{saved.OUT}/littlebit-holdout/holdout.provenance.json'
-        self.write(path, json.dumps(manifest).encode())
+        self.freeze_holdout(manifest)
         self.assertEqual(self.audit()['verified_sources'], 6)
         self.history[saved.HOLDOUT_REF, 'pythdragoras/propositions.py'] = b'other bytes'
         with self.assertRaisesRegex(ValueError, 'pinned history'):
@@ -373,6 +377,16 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         self.write('holdout-result.json', b'changed result')
         with self.assertRaisesRegex(ValueError, 'frozen input/artifact changed'):
             self.audit()
+
+        # A coordinated rewrite of the artifact and its recorded digest must fail too.
+        path = f'{saved.OUT}/littlebit-holdout/holdout.provenance.json'
+        manifest['artifacts_sha256']['holdout-result.json'] = _sha(b'changed result')
+        for candidate in (manifest, dict(manifest, artifacts_sha256={}),
+                          dict(manifest, source_sha256={})):
+            with self.subTest(candidate=candidate):
+                self.write(path, json.dumps(candidate).encode())
+                with self.assertRaisesRegex(ValueError, 'frozen manifest differs from pinned history'):
+                    self.audit()
 
 
 if __name__ == "__main__":

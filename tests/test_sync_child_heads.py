@@ -172,6 +172,7 @@ def test_schedule_uses_one_existing_follow_main_and_handoff():
     assert 'check: python -S scripts/ci_checks.py follow-main-check' in workflow
     helper = (ROOT / "scripts/ci_checks.py").read_text()
     assert '"--verify", str(temp / "follow-main-before.json")' in helper
+    assert '"scripts/research_inputs.py", "provenance"' in helper
     assert '"--junitxml=" + str(temp / "follow-main-junit.xml")' in helper
     assert "needs: [follow-main]" in workflow
     assert "producer-failed:" in workflow

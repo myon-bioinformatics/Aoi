@@ -181,6 +181,7 @@ def follow_main_after():
 def follow_main_check():
     temp = Path(os.environ["RUNNER_TEMP"])
     checked([sys.executable, "-S", "scripts/sync_child_heads.py", "--verify", str(temp / "follow-main-before.json")])
+    checked([sys.executable, "-S", "scripts/research_inputs.py", "provenance"])
     return subprocess.run(
         ["uv", "run", "--locked", "python", "-m", "pytest", "-c", "pyproject.toml", "-q",
          "--deselect", "tests/test_child_registry.py::test_mutations_all_killed",

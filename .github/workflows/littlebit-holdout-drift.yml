@@ -32,7 +32,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     env:
-      # Hash verification always runs. Strict reconstruction is NOT claimed to
+      # Input/artifact hash verification always runs; Aoi's main CI owns historical source audit.
+      # Strict reconstruction is NOT claimed to
       # pass: the original evidence did not record its BLAS/CPU configuration.
       AOI_HOLDOUT_DRIFT_OUTPUT: build/littlebit-holdout-drift/regenerated
       PYTHONHASHSEED: '0'
@@ -63,7 +64,7 @@ jobs:
         run: mkdir -p build/littlebit-holdout-drift
       - name: Preserve original holdout provenance
         run: cp cycles/c001-chunichi/outputs/exploratory/littlebit-holdout/holdout.provenance.json build/littlebit-holdout-drift/
-      - name: Verify original sources, inputs, artifacts, and LittleBit regressions
+      - name: Verify frozen inputs, artifacts, and LittleBit regressions
         run: uv run --locked --python 3.14.8 pytest -c pyproject.toml -q -s pythdragoras/tests -k littlebit --junitxml=build/littlebit-holdout-drift/pytest.xml
 
       - name: Preserve audit results and any strict reconstruction diagnostics

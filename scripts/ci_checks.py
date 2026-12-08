@@ -172,10 +172,6 @@ def inbox_stage(cycle):
 
 
 def follow_main_after():
-    from sync_child_heads import promote_reviewed_holdout_transition
-
-    report = Path(os.environ["RUNNER_TEMP"]) / "follow-main-before.json"
-    promote_reviewed_holdout_transition(ROOT, json.loads(report.read_text(encoding="utf-8")))
     checked([sys.executable, "-S", "scripts/stdlib_min.py", "survey", "--json", "docs/evidence/third-party-survey.json"])
     # Child line numbers and surfaces move with each sync; the stdlib_min gate compares a fresh trace.
     checked(["uv", "run", "--locked", "python", "scripts/stdlib_min.py", "trace-surface", "collect",

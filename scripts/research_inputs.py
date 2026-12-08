@@ -237,8 +237,8 @@ def saved_inputs(argv=None):
 
 HOLDOUT_REF = '50f508d44b1d13ce820dcdd3d5bd9ab837503512'
 EXPERIMENT_REF = 'bcad62202dd25f7e34e6d12b77ab0c8a4044b6c1'  # 🔁 re-recorded 2026-12-02 with SakAnalytics main's sources (myon approved)
-# Last reviewed experiment-source snapshot, not a pin on the live child code.
-EXPERIMENT_REVIEW_REF = 'df0a7b7591b717bf5871064c05eb57834083b9ea'
+# Last reviewed research-source snapshot, not a pin on live child code.
+REVIEW_REF = 'df0a7b7591b717bf5871064c05eb57834083b9ea'
 OUT = 'cycles/c001-chunichi/outputs/exploratory'
 
 
@@ -247,19 +247,12 @@ def historical_bytes(root, ref, path):
                           check=True, capture_output=True).stdout
 
 
-def relocations(root, record, known):
-    """Moves only: historical path (in the pinned commit) -> current path in this tree.
-
-    A move changes no bytes, so it is not a divergence; the bytes at the new path are still
-    compared with the recorded hash. The old path must be gone so a move cannot hide a file.
-    """
-    moved = record.get('source_relocations', {})
-    for old, new in moved.items():
-        if old not in known or not isinstance(new, str) or new == old:
-            raise ValueError(f'{old}: invalid source relocation')
-        if (root / old).exists() or not (root / new).is_file():
-            raise ValueError(f'{old}: relocation does not match the tree')
-    return moved
+def frozen_review(root, read_history, path):
+    """An existing review is itself immutable evidence, not a live approval list."""
+    data = read_history(root, REVIEW_REF, path)
+    if (root / path).read_bytes() != data:
+        raise ValueError(f'{path}: frozen review bytes differ from pinned history')
+    return json.loads(data)
 
 
 def verify_source(path, recorded, rows, historical, observed):
@@ -284,16 +277,23 @@ def verify_source(path, recorded, rows, historical, observed):
 
 def audit(root=ROOT, read_history=historical_bytes):
     root = Path(root)
-    manifest = json.loads((root / OUT / 'littlebit-holdout/holdout.provenance.json').read_text())
-    if manifest['source_reference'] != HOLDOUT_REF:
-        raise ValueError('holdout source_reference changed')
+    manifest = frozen_review(root, read_history, f'{OUT}/littlebit-holdout/holdout.provenance.json')
+    if manifest['source_reference'] != HOLDOUT_REF or manifest['schema'] != 'littlebit-holdout-provenance/1':
+        raise ValueError('holdout source_reference or schema changed')
+    if {'candidate_source_snapshot', 'pending_source_transition'} & manifest.keys():
+        raise ValueError('holdout review must be final, not a pending live-source transition')
     rows = manifest.get('source_divergence', [])
-    if set(r['path'] for r in rows) - set(manifest['source_sha256']):
-        raise ValueError('unexpected holdout divergence path')
-    moved = relocations(root, manifest, manifest['source_sha256'])
+    coverage = [r['path'] for r in rows]
+    known = set(manifest['source_sha256'])
+    if len(coverage) != len(set(coverage)) or set(coverage) - known:
+        raise ValueError('unexpected or duplicate holdout divergence path')
+    moved = manifest.get('source_relocations', {})
+    if (set(moved) - known or len(set(moved.values())) != len(moved)
+            or any(not isinstance(new, str) or old == new or new in known for old, new in moved.items())):
+        raise ValueError('invalid reviewed holdout relocation')
     for path, recorded in manifest['source_sha256'].items():
         verify_source(path, recorded, rows, read_history(root, HOLDOUT_REF, path),
-                      (root / moved.get(path, path)).read_bytes())
+                      read_history(root, REVIEW_REF, moved.get(path, path)))
     for group in ('inputs_sha256', 'artifacts_sha256'):
         for path, recorded in manifest[group].items():
             if hashlib.sha256((root / path).read_bytes()).hexdigest() != recorded:
@@ -310,10 +310,7 @@ def audit(root=ROOT, read_history=historical_bytes):
         # The old review is historical evidence, not permission to edit live code.
         # Validate both historical snapshots; current children are tested by replay.
         sidecar_path = f'{OUT}/{folder}/source-divergence.json'
-        review = read_history(root, EXPERIMENT_REVIEW_REF, sidecar_path)
-        if (root / sidecar_path).read_bytes() != review:
-            raise ValueError(f'{sidecar_path}: frozen review bytes differ from pinned history')
-        sidecar = json.loads(review)
+        sidecar = frozen_review(root, read_history, sidecar_path)
         if sidecar['schema'] != 'aoi-source-divergence/1' or sidecar['artifact'] != artifact:
             raise ValueError(f'{rel}: incorrect sidecar identity')
         rows = sidecar['source_divergence']
@@ -337,21 +334,21 @@ def audit(root=ROOT, read_history=historical_bytes):
         for key in field.split('.'):
             recorded = recorded[key]
         verify_source(current, recorded, rows, read_history(root, EXPERIMENT_REF, path),
-                      read_history(root, EXPERIMENT_REVIEW_REF, current))
+                      read_history(root, REVIEW_REF, current))
         generator_sha = (report['inputs']['generator_sha256'] if field.startswith('inputs.')
                          else report['generator_sha256'])
         verify_source(current_generator, generator_sha, [],
                       read_history(root, EXPERIMENT_REF, generator),
-                      read_history(root, EXPERIMENT_REVIEW_REF, current_generator))
+                      read_history(root, REVIEW_REF, current_generator))
         checked += 2
         if seed_replay:
             historical = read_history(root, EXPERIMENT_REF, 'pythdragoras/core/propositions.py')
             verify_source(predicate_path, report[predicate_field], rows, historical,
-                          read_history(root, EXPERIMENT_REVIEW_REF, predicate_path))
+                          read_history(root, REVIEW_REF, predicate_path))
             checked += 1
     return {'verified_sources': checked, 'frozen_experiments': 2,
             'holdout_reference': HOLDOUT_REF, 'experiment_reference': EXPERIMENT_REF,
-            'experiment_review_reference': EXPERIMENT_REVIEW_REF}
+            'review_reference': REVIEW_REF}
 
 
 def provenance(argv=None):

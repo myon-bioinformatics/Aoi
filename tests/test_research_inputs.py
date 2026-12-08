@@ -304,7 +304,7 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         self.predicate_new = 'pythdragoras/pythlib/propositions.py'
         self.history[saved.EXPERIMENT_REF, self.predicate_old] = self.predicate_original
         self.write(self.predicate_new, self.predicate_original)
-        holdout = dict(source_reference=saved.HOLDOUT_REF, source_sha256={},
+        holdout = dict(schema='littlebit-holdout-provenance/1', source_reference=saved.HOLDOUT_REF, source_sha256={},
                        inputs_sha256={}, artifacts_sha256={})
         self.write(f'{saved.OUT}/littlebit-holdout/holdout.provenance.json',
                    json.dumps(holdout).encode())
@@ -322,7 +322,7 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         self.move_sources()
         for target in self.root.rglob('*'):
             if target.is_file():
-                self.history[saved.EXPERIMENT_REVIEW_REF, target.relative_to(self.root).as_posix()] = target.read_bytes()
+                self.history[saved.REVIEW_REF, target.relative_to(self.root).as_posix()] = target.read_bytes()
 
     def write(self, path, data):
         target = self.root / path
@@ -360,50 +360,68 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
                        json.dumps(sidecar).encode())
 
     def write_review(self, path, sidecar):
-        self.freeze(saved.EXPERIMENT_REVIEW_REF, path, json.dumps(sidecar).encode())
+        self.freeze(saved.REVIEW_REF, path, json.dumps(sidecar).encode())
 
     def test_historical_sources_and_reviews_verify_without_rewriting_evidence(self):
         before = {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()}
         self.assertEqual(self.audit()['frozen_experiments'], 2)
         self.assertEqual(self.audit()['verified_sources'], 5)
-        self.assertEqual(self.audit()['experiment_review_reference'], saved.EXPERIMENT_REVIEW_REF)
+        self.assertEqual(self.audit()['review_reference'], saved.REVIEW_REF)
         self.assertEqual(before, {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()})
 
-    def test_holdout_pythlib_relocation_preserves_frozen_history(self):
+    def test_holdout_review_uses_historical_sources_and_keeps_frozen_evidence(self):
         old = 'pythdragoras/propositions.py'
-        new = 'pythdragoras/pythlib/propositions.py'
-        original = b'original proposition engine'
-        # The two frozen experiments reference the same current predicate file.
-        current = self.predicate_original
-        self.freeze(saved.HOLDOUT_REF, old, original)
-        self.write(new, current)
-        (self.root / old).unlink()
-        artifact = 'holdout-result.json'
+        new = self.predicate_new
+        original, current = b'original proposition engine', self.predicate_original
+        self.history[saved.HOLDOUT_REF, old] = original
+        artifact, input_path = 'holdout-result.json', 'holdout-input.json'
         self.write(artifact, b'frozen result')
-        manifest = dict(source_reference=saved.HOLDOUT_REF,
-                        source_sha256={old: _sha(original)},
-                        source_relocations={old: new}, inputs_sha256={},
+        self.write(input_path, b'frozen input')
+        manifest = dict(schema='littlebit-holdout-provenance/1', source_reference=saved.HOLDOUT_REF,
+                        source_sha256={old: _sha(original)}, source_relocations={old: new},
+                        inputs_sha256={input_path: _sha(b'frozen input')},
                         artifacts_sha256={artifact: _sha(b'frozen result')},
                         source_divergence=[dict(path=old, evidence_sha256=_sha(original),
                             current_sha256=_sha(current), artifacts_regenerated=False,
                             inputs_regenerated=False, reason='reviewed package import')])
-        self.write(f'{saved.OUT}/littlebit-holdout/holdout.provenance.json',
-                   json.dumps(manifest).encode())
+        path = f'{saved.OUT}/littlebit-holdout/holdout.provenance.json'
+        self.write_review(path, manifest)
         self.assertEqual(self.audit()['verified_sources'], 6)
-        self.assertEqual((self.root / artifact).read_bytes(), b'frozen result')
-        self.write(new, b'changed without review')
+        self.write(new, b'changed live predicate')
+        self.assertEqual(self.audit()['verified_sources'], 6)
+        (self.root / new).unlink()
+        self.write('pythdragoras/newlib/propositions.py', b'changed live predicate')
+        self.assertEqual(self.audit()['verified_sources'], 6)
+        self.history[saved.REVIEW_REF, new] = b'wrong reviewed source'
         with self.assertRaisesRegex(ValueError, 'invalid divergence'):
             self.audit()
-        self.write(new, current)
-        self.write(old, original)
-        with self.assertRaisesRegex(ValueError, 'relocation does not match the tree'):
+        self.history[saved.REVIEW_REF, new] = current
+        self.history[saved.HOLDOUT_REF, old] = b'wrong historical source'
+        with self.assertRaisesRegex(ValueError, 'recorded hash does not match pinned history'):
             self.audit()
+        self.history[saved.HOLDOUT_REF, old] = original
+        for target, original_bytes in ((artifact, b'frozen result'), (input_path, b'frozen input')):
+            self.write(target, b'changed evidence')
+            with self.assertRaisesRegex(ValueError, 'frozen input/artifact changed'):
+                self.audit()
+            self.write(target, original_bytes)
+        self.write(path, b'{}')
+        with self.assertRaisesRegex(ValueError, 'frozen review bytes differ'):
+            self.audit()
+        for bad in ({'unknown.py': new}, {old: old}):
+            self.write_review(path, dict(manifest, source_relocations=bad))
+            with self.assertRaisesRegex(ValueError, 'invalid reviewed holdout relocation'):
+                self.audit()
+        self.write_review(path, dict(manifest, source_divergence=manifest['source_divergence'] * 2))
+        with self.assertRaisesRegex(ValueError, 'duplicate holdout divergence'):
+            self.audit()
+
 
     def test_seed_predicate_review_requires_pinned_history_and_exact_coverage(self):
         folder = self.specs[1][0]
         path = f'{saved.OUT}/{folder}/source-divergence.json'
         current = b'canonical predicate using the shared Wilson helper\\n'
-        self.history[saved.EXPERIMENT_REVIEW_REF, self.predicate_new] = current
+        self.history[saved.REVIEW_REF, self.predicate_new] = current
         with self.assertRaisesRegex(ValueError, 'missing or duplicate divergence'):
             self.audit()
         row = dict(path=self.predicate_new, field='predicate_code_sha256',
@@ -439,7 +457,7 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         self.assertEqual(self.audit()['verified_sources'], 5)
 
     def test_changed_reviewed_generator_rejected(self):
-        self.history[saved.EXPERIMENT_REVIEW_REF, self.generator_new] = b'wrong reviewed generator'
+        self.history[saved.REVIEW_REF, self.generator_new] = b'wrong reviewed generator'
         with self.assertRaisesRegex(ValueError, 'missing or duplicate divergence'):
             self.audit()
 
@@ -458,7 +476,7 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
             self.audit()
 
     def test_changed_reviewed_analysis_rejected(self):
-        self.history[saved.EXPERIMENT_REVIEW_REF, 'sakanalytics/sakalib/league_laboratory.py'] = b'wrong reviewed analysis'
+        self.history[saved.REVIEW_REF, 'sakanalytics/sakalib/league_laboratory.py'] = b'wrong reviewed analysis'
         with self.assertRaisesRegex(ValueError, 'invalid divergence'):
             self.audit()
 

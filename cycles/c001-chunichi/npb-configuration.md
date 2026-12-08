@@ -31,4 +31,4 @@ NPB年間キャッシュの選択・照合は親の `annual_scope.py`、2022年�
 
 親で対象を絞ってテストするときは、子のpyprojectを選ばせず `uv run --locked pytest -c pyproject.toml pythdragoras/tests` のように親の設定を明示する。親conftestが `AOI_ROOT` とNPB球団表を渡す。単独子リポジトリのテストでは `AOI_ROOT` を呼び出し側が渡す。
 
-研究入力・holdout履歴・結果は更新しない。SakAnalyticsの2つの凍結実験のソースと `source-divergence.json` は研究時点とレビュー済み時点の固定Git履歴で監査する。現行ソースの変更・移設は子の再現テストで判定し、過去のレビューを自動更新しない。LittleBit holdoutの独立した検査方針は変更しない。自律workerの有効化やスケジュールの追加は行わない。
+研究入力・holdout履歴・結果は更新しない。SakAnalyticsの2つの凍結実験とLittleBit holdoutのソース・来歴は研究時点とレビュー済み時点の固定Git履歴で監査する。現行ソースの変更・移設は子の再現テストで判定し、過去のレビューを自動更新しない。LittleBitの厳密な再生成は元のBLAS/CPU構成が記録されていないため引き続き任意とする。自律workerの有効化やスケジュールの追加は行わない。

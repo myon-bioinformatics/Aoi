@@ -365,12 +365,11 @@ def tau_summary(sa, bases: dict, windows: list[dict]) -> dict:
     """τ を変えたときの変化。式の選び方は τ によらない（誤差の2乗和だけで決まる）はずなので、それも確かめる。"""
     per_tau, ref_forms = {}, None
     for tau in TAUS:
+        if not per_tau:
+            normalized = [nm[1] for w in windows if (nm := normalize(w["values"])) is not None]
         forms, at_start, coefs, boundary = [], 0, [], 0
-        for w in windows:
-            nm = normalize(w["values"])
-            if nm is None:
-                continue
-            r = fit_row(sa, bases, nm[1], tau)
+        for ys in normalized:
+            r = fit_row(sa, bases, ys, tau)
             forms.append((r["decay"], r["period"], r[ekey(REF_EPS)]["decay"], r[ekey(REF_EPS)]["period"]))
             if r["boundary"]:
                 boundary += 1

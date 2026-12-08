@@ -436,14 +436,25 @@ def _three_windows():
 
 def test_tau_summary_notices_when_the_selected_forms_depend_on_tau(monkeypatch):
     bases, wins = _three_windows()
-    real = base_gen.fit_row
+    wins.append({"values": [1.0] * 24})
+    real, normalize = base_gen.fit_row, base_gen.normalize
+    normalizations, fits = [], []
+
+    def observed(values):
+        normalizations.append(values)
+        return normalize(values)
 
     def fake(sa_, b, ys, tau):
+        fits.append(tau)
         r = real(sa_, b, ys, tau)
         return dict(r, decay=r["decay"] + 1.0) if tau == 1.0 else r
+    monkeypatch.setattr(base_gen, "normalize", observed)
     monkeypatch.setattr(base_gen, "fit_row", fake)
     t = base_gen.tau_summary(base_sa, bases, wins)
     assert [t[k]["forms_same_as_first_tau"] for k in ("0.25", "0.5", "1")] == [True, True, False]
+    assert normalizations == [w["values"] for w in wins]
+    assert fits == [tau for tau in base_gen.TAUS for _ in wins[:-1]]
+    assert all(d["boundary"] == 3 for d in t.values())
 
 
 def test_tau_summary_counts_units_already_inside_the_tolerance(monkeypatch):

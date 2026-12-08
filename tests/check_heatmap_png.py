@@ -309,6 +309,43 @@ def observe_values(page, expected):
         'expected_count': expected_count, 'actual_count': actual_count, 'cells': observations}
 
 
+def layout_failures(layout, declared, expected_overlaps):
+    """Apply heatmap-specific exceptions without accepting incomplete evidence."""
+    from btklib.platform_adapter import evaluate_layout_checkpoint
+
+    failures = []
+    if layout['complete'] is not True:
+        failures.append('layout_incomplete')
+    if layout['selectors'] != declared or [box['selector'] for box in layout['boxes']] != declared:
+        failures.append('layout_selector_coverage')
+    try:
+        evaluation = evaluate_layout_checkpoint(layout)
+    except ValueError:
+        failures.append('layout_invalid')
+    else:
+        failures.extend(reason for reason in evaluation['failed']
+                        if not reason.startswith('outside:') and reason not in expected_overlaps)
+    return failures
+
+
+def check_layout_receipt_policy(observation):
+    """Reuse a real passing observation; inject receipt faults, not DOM changes."""
+    layout = observation['layout']
+    declared = layout['selectors']
+    overlaps = set(observation['expected_overlaps'])
+    before = json.dumps(layout, sort_keys=True)
+    assert not layout_failures(layout, declared, overlaps)
+    faults = {
+        'layout_incomplete': dict(layout, complete=False, ok=False),
+        'layout_selector_coverage': dict(layout, boxes=layout['boxes'][:-1]),
+        'layout_invalid': dict(layout, events=layout['events'] + [{'reason': 'unexpected'}]),
+    }
+    results = {name: layout_failures(receipt, declared, overlaps) for name, receipt in faults.items()}
+    assert all(name in reasons for name, reasons in results.items()), results
+    assert json.dumps(layout, sort_keys=True) == before
+    return {'source': 'same native layout observation', 'synthetic_receipt_faults': results}
+
+
 def observe(page, expected, *, reachability=True):
     from btklib.platform_adapter import contains_box, layout_checkpoint
     from btklib.svg_text import observe_svg_text
@@ -326,10 +363,11 @@ def observe(page, expected, *, reachability=True):
         # Keep an absent/empty parent selector so BTK reports missing/empty geometry.
         line_selectors.extend([selector + f' > tspan:nth-of-type({i + 1})' for i in range(count)] or [selector])
     pairs = value_selectors(expected)
-    layout = layout_checkpoint(page, line_selectors + cell_selectors + [text for text, _ in pairs], duration_ms=48, targets=[])
+    declared = line_selectors + cell_selectors + [text for text, _ in pairs]
+    layout = layout_checkpoint(page, declared, duration_ms=48, targets=[])
     expected_overlaps = {f'overlap:{cell}:{text}' for text, cell in pairs}
     svg_box, background_box = page.locator('#view svg').bounding_box(), page.locator('#view').bounding_box()
-    failures = [reason for reason in layout['failed'] if not reason.startswith('outside:') and reason not in expected_overlaps]
+    failures = layout_failures(layout, declared, expected_overlaps)
     if paint['status'] != 'pass' or paint['count'] != len(selectors):
         failures.append('text_readability_or_count')
     if value_paint['status'] != 'pass':
@@ -578,6 +616,8 @@ def main():
                         case['semantics'] = check_semantics(page, source, expected)
                         case['observation'] = observe(page, expected)
                         assert case['observation']['status'] == 'pass', case['observation']['failed']
+                        if kind == 'short':
+                            case['layout_receipt_policy'] = check_layout_receipt_policy(case['observation'])
                         if kind == 'edge':
                             case['keyboard'] = check_keyboard(page, expected)
                         # Finish queued companion-scroll events before resetting the capture position.
@@ -618,6 +658,7 @@ def main():
                         report['trace_selection'] = check_semantics(page, source, {'z': [[999]], 'xlabels': [0], 'ylabels': [0]})
                     context.close()
             browser.close()
+            assert sum('layout_receipt_policy' in case for case in report['cases']) == 4
             assert sum('keyboard' in case for case in report['cases']) == 4
             report['keyboard']['status'] = 'pass'
             report['status'] = 'pass'

@@ -213,8 +213,12 @@ def audit(records, *, expected_years=(), baseline=(), rules: AuditRules | None =
 
 def audit_files(observations, expected_years, baseline=None, rules: AuditRules | None = None):
     """Recompute the complete saved audit, including optional baseline evidence."""
-    read=lambda path:[json.loads(s) for s in path.read_text(encoding='utf-8').splitlines() if s.strip()]
-    r=audit(read(observations),expected_years=expected_years,baseline=read(baseline) if baseline else [],rules=rules)
+    def read(path):
+        raw=path.read_bytes()
+        return [json.loads(s) for s in raw.decode('utf-8').splitlines() if s.strip()],hashlib.sha256(raw).hexdigest()
+    rows,digest=read(observations)
+    baseline_rows,baseline_digest=read(baseline) if baseline else ([],None)
+    r=audit(rows,expected_years=expected_years,baseline=baseline_rows,rules=rules)
     manifest=observations.with_suffix('.manifest.json')
     extras=[]
     if not manifest.exists():
@@ -223,15 +227,14 @@ def audit_files(observations, expected_years, baseline=None, rules: AuditRules |
         metadata=json.loads(manifest.read_text(encoding='utf-8'))
         value=metadata.get('unknown')
         extras.append(dict(check='source_unknown_zero',unit=str(observations),observed=value,expected=0,ok=type(value) is int and value==0))
-        digest=hashlib.sha256(observations.read_bytes()).hexdigest()
         extras.append(dict(check='source_dataset_sha256',unit=str(observations),observed=digest,expected=metadata.get('sha256'),ok=digest==metadata.get('sha256')))
         r['source_parser_sha256']=metadata.get('source_code_sha256')
     for extra in extras:
         r['checks'].append(extra)
         if extra['ok']:r['passed']+=1
         else:r['failed']+=1;r['failures'].append(extra)
-    r['source_sha256']=hashlib.sha256(observations.read_bytes()).hexdigest()
-    r['baseline_sha256']=hashlib.sha256(baseline.read_bytes()).hexdigest() if baseline else None
+    r['source_sha256']=digest
+    r['baseline_sha256']=baseline_digest
     return r
 
 

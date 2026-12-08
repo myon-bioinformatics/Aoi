@@ -22,9 +22,7 @@ KNOWN_EXCEPTIONS = {
     ("tests/test_fleet.py", "path:scripts/ci_checks.py"),
     # 親の fleet_check.check_scripts の既定の glob（このリポジトリ自身の scripts/。Aoi の scripts/ ではない）
     ("vendor/fleet_check.py", "path:scripts/*"),
-    # 実データの列名と sakanalytics の出力を突き合わせる
-    ("tests/test_propositions.py", "import:sakanalytics"),
-    # SakAnalytics #45 以降はシーズンの関数が npb/team_season.py（取り込み前の Aoi では sakanalytics）
+    # 実データの列名と SakAnalytics の sakalib/team_season.py の出力を突き合わせる
     ("tests/test_propositions.py", "import:team_season"),
     # 兄弟の import 経路は AOI_ROOT の Aoi の aoi.py（environment()）に聞く
     ("conftest.py", "import:aoi"),

@@ -222,14 +222,11 @@ jobs:
           ref: ${{ needs.resolve-vendor.outputs.sha }}
           path: .test-deps/aoi
           persist-credentials: false
-      - name: Source checkout provenance
+      - name: Verify Aoi checkout provenance and overlay NagoyAction
         env:
-          EXPECTED_SHA: ${{ needs.resolve-vendor.outputs.sha }}
           EVENT_NAME: ${{ github.event_name }}
           GITHUB_REF: ${{ github.ref }}
-        run: python -S scripts/ci_checks.py check-aoi-checkout --aoi .test-deps/aoi --expected-sha "${{ needs.resolve-vendor.outputs.sha }}"
-      - name: Replace Aoi nagoyaction/ with this repository's tree
-        run: python -S scripts/ci_checks.py overlay-aoi --aoi .test-deps/aoi
+        run: python -S scripts/ci_checks.py overlay-aoi --aoi .test-deps/aoi --expected-sha "${{ needs.resolve-vendor.outputs.sha }}"
       - run: python -m compileall -q -x '\.test-deps' .
       - name: Test with JUnit
         working-directory: .test-deps/aoi
@@ -276,10 +273,8 @@ jobs:
           ref: ${{ needs.resolve-vendor.outputs.sha }}
           path: .test-deps/aoi
           persist-credentials: false
-      - name: Verify checkout matches resolved SHA
-        run: python3 -S scripts/ci_checks.py check-aoi-checkout --aoi .test-deps/aoi --expected-sha "${{ needs.resolve-vendor.outputs.sha }}" --strict
-      - name: Replace Aoi nagoyaction/ with this repository's tree
-        run: python3 -S scripts/ci_checks.py overlay-aoi --aoi .test-deps/aoi
+      - name: Verify Aoi checkout provenance and overlay NagoyAction
+        run: python3 -S scripts/ci_checks.py overlay-aoi --aoi .test-deps/aoi --expected-sha "${{ needs.resolve-vendor.outputs.sha }}" --strict
       - name: Vendored polars_min equivalence, then record real collect
         run: python3 -S scripts/ci_checks.py polars-real --aoi .test-deps/aoi --out reference.json
       - name: Remove project and dependency groups for the stdlib-only collect

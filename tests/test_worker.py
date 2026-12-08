@@ -264,11 +264,22 @@ def bundle(research):
     return research, cycle, manifest, data
 
 
-def test_bundle_explicit_paths_and_manifest_in_snapshot(bundle):
+def test_bundle_explicit_paths_and_manifest_in_snapshot(bundle, monkeypatch):
     root, cycle, manifest, data = bundle
     selected = w.resolve_bundle(root, cycle, "test-v1")
     assert selected["paths"]["analysis"] == cycle / "extended/analysis.toml"
-    snapshot = w.bundle_snapshot(root, cycle, "all", "test-v1")
+    observed_paths = {manifest, *selected["paths"].values()}
+    reads = []
+    original = Path.open
+    def observed(path, *args, **kwargs):
+        if path in observed_paths:
+            reads.append(path)
+        return original(path, *args, **kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", observed)
+        snapshot = w.bundle_snapshot(root, cycle, "all", "test-v1")
+    assert all(reads.count(p) == (2 if p == cycle / "sets.toml" else 1) for p in observed_paths)
+    assert all(snapshot["files"][p] == sha for p, sha in selected["file_hashes"].items())
     assert snapshot["input_bundle"] == "test-v1"
     assert manifest.relative_to(root).as_posix() in snapshot["files"]
     assert all(p.relative_to(root).as_posix() in snapshot["files"] for p in selected["paths"].values())

@@ -265,35 +265,35 @@
           "qual": "polars",
           "name": "col",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 289
+          "line": 293
         },
         {
           "op": "call",
           "qual": "polars.col",
           "name": "",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 289
+          "line": 293
         },
         {
           "op": "getattr",
           "qual": "polars",
           "name": "lit",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 289
+          "line": 293
         },
         {
           "op": "call",
           "qual": "polars.lit",
           "name": "",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 289
+          "line": 293
         },
         {
           "op": "dunder",
           "qual": "polars.col()",
           "name": "__gt__",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 289
+          "line": 293
         },
         {
           "op": "call",
@@ -328,14 +328,14 @@
           "qual": "polars.col()",
           "name": "__le__",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 289
+          "line": 293
         },
         {
           "op": "dunder",
           "qual": "polars.col()",
           "name": "__eq__",
           "file": "pythdragoras/pythlib/propositions.py",
-          "line": 289
+          "line": 293
         }
       ]
     },

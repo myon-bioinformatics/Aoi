@@ -223,7 +223,7 @@ This README starts from the same file as Aoi's `sakanalytics/README.md`. Links t
 
 `aoi_paths.py` lives in only one place, Aoi's top level (not in this repository). CLIs take `--cycle-dir`, and tests take only `AOI_ROOT`.
 
-`analysis_sha256` of `sakalib/proposition_seed_audit.py` is compared with Aoi's `seed-evaluation.json` and `source-divergence.json`. Tests compare only against the checked-out Aoi copy and its sidecar. A hash that differs from the record is not let through by a local declaration. With `SOURCE_HASH_CHECK=report` (pull_request), mismatches warn and continue; anything else, including unset, fails. Push to main and schedule fail. Generated artifacts have not been regenerated.
+Aoi owns the immutable experiment provenance: the historical source, input and artifact SHA-256 values are checked against pinned Git history in Aoi. SakAnalytics instead replays the saved observations and all 2,240 seed plans with the current checkout. Only the three source-identity fields may differ, and the replay's reported digests must match the files actually used. All other result fields and input/artifact digests remain exact. Pull requests, main and scheduled checks use the same replay policy; no baseline or declaration is rewritten.
 
 NPB-specific assumptions (number of teams, rounding, and head-to-head columns in annual tables, the CS rules preset `npb_rules()`, and the 2022 verification `season_verify_2022.py`) live in Aoi's `aoi_npb.py` and `scripts/`, and are received here as `AuditRules` and `Rules`.
 

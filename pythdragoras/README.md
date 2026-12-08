@@ -20,7 +20,7 @@
 
 **Propositions, proofs and coordinate decomposition.**
 
-The standalone stdlib `pythlib.conditions` module exposes `compare_condition(facts, {"col": "elapsed", "op": ">=", "value": 3600})`. It returns `True`, `False`, or `None` (missing/null observation), rejects invalid or incompatible data, and is checked against the six native comparisons in the existing Polars proposition adapter. Boolean and numeric values are not coerced. Logical formula evaluation and acquisition remain with their respective owners; no new runtime dependency.
+The standalone stdlib `pythlib.conditions` module exposes `compare_condition(facts, {"col": "elapsed", "op": ">=", "value": 3600})`. It returns `True`, `False`, or `None` (missing/null observation), rejects invalid or incompatible data, and is checked against the six native comparisons in the existing Polars proposition adapter. Boolean and numeric values are not coerced. Finite-set conditions use the same declaration: `{"col": "observed", "op": "intersects", "value": [10, 20]}` checks for a common member; `contains_all` checks that every required member is present. Lists, tuples, sets and frozensets are accepted, with scalar or ordered composite IDs (including JSON arrays), no Boolean/numeric coercion, and order/duplicate-independent membership. Missing/null observations remain unknown; an empty collection is a known observation, and an empty target is vacuously contained. Evidence validity and nonempty required domains remain caller contracts. Logical formula evaluation and acquisition remain with their respective owners; no new runtime dependency.
 
 `pythlib.finite_partition.partition_signatures(signatures, width=...)` partitions supplied Boolean signatures into ordered row-index regions. It preserves repeated observations and empty regions, supports widths 0–8 without dependencies, and has an independent truth-table oracle plus a Lean membership/uniqueness model. See [finite partition verification](docs/formal-verification.md#finite-boolean-signature-partitions).
 
@@ -404,7 +404,7 @@ Arguments, stdin/stdout/stderr and the exit code are passed through unchanged; P
 The launcher is copied from the merged [Aoi #149](https://github.com/myon-bioinformatics/Aoi/pull/149)
 commit `9e0147a17695ce63fa73daf75d8195a4f49095bb`, not directly from Aoi's parent.
 SIGINT and SIGTERM continue to be forwarded while the Python child is alive, even after an earlier signal was handled or ignored.
-Launcher failures (no Python 3.9+, spawn error, signal) exit 2. Set `PY_LAUNCH_ERROR_FORMAT=json` for a single structured error on stderr; signal failures report the signal that actually terminated the child.
+Launcher failures (no Python 3.12+, spawn error, signal) exit 2. Set `PY_LAUNCH_ERROR_FORMAT=json` for a single structured error on stderr; signal failures report the signal that actually terminated the child.
 
 Regression tests cover every thin entry with acknowledged repeated signals, text/JSON errors, and a hostile `sitecustomize` hook. They also test `noSite` and `isolated` discovery independently without changing the entries' `noSite: true` configuration or the Node 26+ floor.
 

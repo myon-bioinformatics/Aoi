@@ -1,0 +1,1830 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🌡️ ヒートマップ | DRAgoWing</title>
+<style>@layer base,components,theme;
+/* css/tokens.css */
+:root{--ui-bg:#0d1117;--ui-panel:#101820;--ui-fg:#d1f7c4;--ui-muted:#8b949e;--ui-border:#58a6ff;--ui-accent:#7ee787;--ui-danger:#f85149;--ui-radius:0;--ui-text:16px;--ui-space:1rem;--ui-max:960px;--ui-font:Meiryo,メイリオ,sans-serif;--ui-font-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace}
+/* auto: dark, or the github-like palette when the browser prefers light. */
+body[data-ui-theme="auto"]{color-scheme:dark light}@media(prefers-color-scheme:light){body[data-ui-theme="auto"]{--ui-bg:#ffffff;--ui-panel:#f6f8fa;--ui-fg:#1f2328;--ui-muted:#59636e;--ui-border:#d0d7de;--ui-accent:#0969da;--ui-danger:#cf222e}}
+/* Candidate themes, token-only: palettes, no theme files (see theme_palettes()). */
+body[data-ui-theme="green"]{--ui-bg:#edf0ec;--ui-panel:#ffffff;--ui-fg:#163b3b;--ui-muted:#546a61;--ui-border:#ccdcd4;--ui-accent:#126d66;--ui-danger:#a73528;--ui-radius:.5rem;color-scheme:light}
+body[data-ui-theme="red"]{--ui-bg:#f6eeee;--ui-panel:#fdfcfc;--ui-fg:#6c4141;--ui-muted:#7e6363;--ui-border:#d4bfbf;--ui-accent:#c43131;--ui-danger:#d02525;--ui-radius:.5rem;color-scheme:light}
+body[data-ui-theme="blue"]{--ui-bg:#eef1f6;--ui-panel:#fcfcfd;--ui-fg:#41526c;--ui-muted:#636e7e;--ui-border:#bfc7d4;--ui-accent:#316cc4;--ui-danger:#d02525;--ui-radius:.5rem;color-scheme:light}
+body[data-ui-theme="purple"]{--ui-bg:#fffbfe;--ui-panel:#f7f2fa;--ui-fg:#1c1b1f;--ui-muted:#49454f;--ui-border:#cac4d0;--ui-accent:#6750a4;--ui-danger:#b3261e;--ui-radius:.5rem;color-scheme:light}
+body[data-ui-theme="terminal"]{--ui-bg:#0a0e10;--ui-panel:#11171a;--ui-fg:#d5dee0;--ui-muted:#7c8a8d;--ui-border:#2b3436;--ui-accent:#5fd7a7;--ui-danger:#ff8080;--ui-radius:0;--ui-font:var(--ui-font-mono);color-scheme:dark}
+/* css/base.css */
+@layer base{*{box-sizing:border-box}body{margin:0;background:var(--ui-bg);color:var(--ui-fg);font:var(--ui-text)/1.6 var(--ui-font)}pre,code,kbd,samp{font-family:var(--ui-font-mono)!important}.ui-page{max-width:var(--ui-max);margin:auto;padding:var(--ui-space)}.ui-title,.ui-card{overflow-wrap:anywhere}.ui-title{text-wrap:balance}a{color:inherit}.ui-print-only{display:none}@media print{body{background:#fff;color:#000}.ui-page{max-width:none;padding:0}.ui-no-print{display:none}.ui-print-only{display:block}a{text-decoration:none}}@media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}}
+/* css/components.css */
+@layer components{.ui-panel,.ui-card{background:var(--ui-panel);border:1px solid var(--ui-border);padding:var(--ui-space);margin:var(--ui-space) 0;border-radius:var(--ui-radius)}.ui-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.75rem}.ui-tag{display:inline-block;border:1px solid var(--ui-border);padding:.1rem .4rem}.ui-button,.ui-input,.ui-elements button,.ui-elements select,.ui-elements textarea,.ui-elements input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]){font:inherit;background:var(--ui-panel);color:var(--ui-fg);border:1px solid var(--ui-border);padding:.6rem;border-radius:var(--ui-radius)}.ui-button,.ui-elements button{cursor:pointer}.ui-button[aria-current=page]{border-color:var(--ui-accent);font-weight:700}.ui-button:hover,.ui-elements button:hover{border-color:var(--ui-accent)}.ui-button:disabled,.ui-elements button:disabled{opacity:.4;cursor:default}.ui-elements input[type=range],.ui-elements input[type=checkbox],.ui-elements input[type=radio]{accent-color:var(--ui-accent)}.ui-elements label{color:var(--ui-muted)}.ui-muted{color:var(--ui-muted)}.ui-back{margin:0 0 8px;font-size:.875rem}.ui-back .ui-links{margin:0}.ui-back a{color:var(--ui-muted);text-decoration:none}.ui-back a:hover,.ui-back a:focus-visible{color:var(--ui-accent);text-decoration:underline}.ui-output{font:inherit;white-space:pre-wrap;overflow:auto;background:#d8dee4;color:#161b22;border:1px solid #8c959f;border-radius:4px;padding:.75rem}pre code,.ui-output code{font-family:inherit;color:inherit}pre.ui-output code{background:transparent}@media(max-width:600px){.ui-page{padding:.75rem}.ui-grid{grid-template-columns:minmax(0,1fr)}.ui-card,.ui-panel{margin:.75rem 0;padding:.75rem}}.ui-lightbox{border:1px solid var(--ui-border);background:var(--ui-panel);color:var(--ui-fg);padding:1rem;max-width:min(96vw,960px);max-height:96vh;border-radius:var(--ui-radius)}.ui-lightbox::backdrop{background:rgba(0,0,0,.72)}.ui-lightbox img{display:block;max-width:100%;max-height:calc(96vh - 8rem);margin:auto}.ui-lightbox-bar{display:flex;gap:.5rem;justify-content:space-between;margin-top:.75rem}body:has(.ui-lightbox[open]){overflow:hidden}.ui-table,.ui-elements table{border-collapse:collapse;width:100%}.ui-table th,.ui-table td,.ui-elements th,.ui-elements td{border-bottom:1px solid var(--ui-border);padding:.25rem .5rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}.ui-table th,.ui-elements th{color:var(--ui-muted);font-weight:500}.ui-table caption,.ui-elements caption{text-align:left;color:var(--ui-muted);padding:.25rem 0}.ui-pass{color:var(--ui-accent)}.ui-fail{color:var(--ui-danger)}.ui-changed{background:color-mix(in srgb,var(--ui-accent) 18%,transparent)}.ui-tag.ui-pass{border-color:var(--ui-accent)}.ui-tag.ui-fail{border-color:var(--ui-danger)}}
+body[data-ui-labels=words] [data-ui-word]{font-size:0}[data-ui-labels=words] [data-ui-word]::after{content:attr(data-ui-word);font-size:14px}[data-ui-group]~[data-ui-group]{border-top:1px dashed var(--ui-border);padding-top:8px}
+/* css/themes/modern.css */
+@layer theme{body[data-ui-theme="modern"]{color-scheme:dark;--ui-danger:#f85149}body[data-ui-theme="modern"] .ui-title::before,body[data-ui-theme="modern"] .ui-card>h2::before{content:"> ";color:var(--ui-accent)}body[data-ui-theme="modern"] .ui-panel,body[data-ui-theme="modern"] .ui-card{background:var(--ui-panel);box-shadow:4px 4px 0 rgba(88,166,255,.16)}body[data-ui-theme="modern"] .ui-tag:not(.ui-pass,.ui-fail)::before{content:"#";color:var(--ui-accent)}}
+/* GitHub-like prioritizes familiar light GitHub visual cues while remaining a generic light theme. */
+@layer theme{
+body[data-ui-theme="github-like"]{
+  --ui-bg:#ffffff;
+  --ui-panel:#f6f8fa;
+  --ui-fg:#1f2328;
+  --ui-muted:#59636e;
+  --ui-border:#d0d7de;
+  --ui-accent:#0969da;
+  --ui-danger:#cf222e;
+}
+body[data-ui-theme="github-like"] .ui-panel,
+body[data-ui-theme="github-like"] .ui-card{
+  background:var(--ui-panel);
+  border-radius:.375rem;
+  box-shadow:none;
+}
+body[data-ui-theme="github-like"] .ui-button,
+body[data-ui-theme="github-like"] .ui-input{
+  background:#ffffff;
+}
+body[data-ui-theme="github-like"] .ui-title{
+  border-bottom:1px solid var(--ui-border);
+  padding-bottom:.5rem;
+}
+body[data-ui-theme="github-like"] .ui-tag{
+  border-radius:999px;
+  color:var(--ui-accent);
+}
+}
+/* terminal: glyphs for the token-only terminal palette in tokens.css (# titles, [tags], > buttons, dark output). */
+@layer theme{body[data-ui-theme="terminal"] .ui-title::before{content:"# ";color:var(--ui-accent)}body[data-ui-theme="terminal"] .ui-tag:not(.ui-pass,.ui-fail)::before{content:"["}body[data-ui-theme="terminal"] .ui-tag:not(.ui-pass,.ui-fail)::after{content:"]"}body[data-ui-theme="terminal"] .ui-button::before{content:"> ";color:var(--ui-accent)}body[data-ui-theme="terminal"] .ui-button:hover{border-color:var(--ui-accent)}body[data-ui-theme="terminal"] .ui-output{background:#05080a;color:var(--ui-fg);border:1px solid var(--ui-border);border-radius:0}body[data-ui-theme="terminal"] .ui-panel,body[data-ui-theme="terminal"] .ui-card{box-shadow:none}}@layer components{.ui-scroll{min-width:0;max-width:100%;position:relative}.ui-scroll-row{display:flex;align-items:center;gap:8px;width:100%}.ui-scroll-row>[data-ui-scroll]{display:flex;flex:1 1 auto;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;gap:8px;white-space:nowrap;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--ui-muted) var(--ui-bg)}.ui-scroll-row>[data-ui-scroll]>*{flex:0 0 auto}.ui-scroll-arrow{flex:0 0 32px;width:32px;height:40px;min-height:40px;padding:0;font-size:24px;line-height:1;color:var(--ui-accent);background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:var(--ui-radius);cursor:pointer}.ui-scroll-arrow:disabled{opacity:.35;cursor:default}.ui-scroll-row.ui-scroll-left::before,.ui-scroll-row.ui-scroll-right::after{content:"";pointer-events:none;position:absolute;top:0;bottom:0;width:16px;z-index:1}.ui-scroll-row.ui-scroll-left::before{left:40px;background:linear-gradient(to right,var(--ui-bg),transparent)}.ui-scroll-row.ui-scroll-right::after{right:40px;background:linear-gradient(to left,var(--ui-bg),transparent)}.ui-scroll-table>[data-ui-scroll]{max-height:64vh;max-height:64dvh;overflow:auto;overscroll-behavior-x:contain;scrollbar-gutter:stable}.ui-scroll-table>[data-ui-scroll] thead th{position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--ui-border)}.ui-scroll-bar{display:flex;align-items:center;gap:8px;padding:8px;background:var(--ui-panel);border:1px solid var(--ui-border);border-bottom:0;border-radius:var(--ui-radius) var(--ui-radius) 0 0}.ui-scroll-over>[data-ui-scroll]{border-top-left-radius:0;border-top-right-radius:0}.ui-scroll-bar .ui-scroll-arrow{height:32px;min-height:32px}.ui-scroll-hint{font-size:.75rem;white-space:nowrap;color:var(--ui-muted)}.ui-scroll-top{flex:1 1 auto;min-width:0;height:24px;overflow-x:scroll;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-color:var(--ui-muted) var(--ui-bg)}.ui-scroll-spacer{height:1px}.ui-scroll :focus-visible{outline:2px solid var(--ui-accent);outline-offset:-2px}@media(max-width:600px){.ui-scroll-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}@media(prefers-reduced-motion:reduce){[data-ui-scroll],.ui-scroll-top{scroll-behavior:auto}}}@layer components{.ui-records table.ui-table{margin:8px 0}.ui-records .ui-table th,.ui-records .ui-table td{border:thin solid var(--ui-border);padding:8px}.ui-records .ui-table caption{font-weight:600;padding:8px 0}.ui-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:8px 0}.ui-stat .ui-stat-value{display:block;font-size:32px;line-height:40px}.ui-stat .ui-stat-label{display:block;color:var(--ui-muted)}.ui-stat .ui-stat-hint{display:block;font-size:.75rem;color:var(--ui-muted)}.ui-records-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.ui-records-bar .ui-input{flex:1 1 240px}.ui-records-io{display:inline-flex;gap:8px}.ui-records [data-ui-draft]{width:100%;box-sizing:border-box}.ui-notice{border-left:8px solid var(--ui-border);padding:8px 16px;margin:8px 0;background:var(--ui-panel)}.ui-notice[data-tone=warn]{border-left-color:var(--ui-accent)}.ui-notice[data-tone=block]{border-left-color:var(--ui-danger)}.ui-code{position:relative;margin:8px 0}.ui-code pre{margin:0;padding:16px;padding-right:112px;white-space:pre-wrap;overflow-wrap:anywhere}.ui-code [data-ui-copy]{position:absolute;top:8px;right:8px}.ui-steps{display:grid;gap:16px}.ui-step[hidden]{display:none}.ui-step-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}.ui-step-head h3{margin:0}.ui-step[data-status=doing] [data-ui-status-tag]{border-style:dashed;color:var(--ui-accent)}.ui-step[data-status=pass] [data-ui-status-tag]{color:var(--ui-accent)}.ui-step[data-status=block] [data-ui-status-tag]{color:var(--ui-danger)}.ui-step[data-status=todo] [data-ui-status-tag]{color:var(--ui-muted)}.ui-step[data-status=hold] [data-ui-status-tag]{border-style:dashed}.ui-facts{display:grid;grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:8px 16px;margin:8px 0}.ui-facts dt{color:var(--ui-muted)}.ui-facts dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}.ui-step-record{display:grid;gap:8px;margin-top:8px}.ui-step-record h4{margin:0}.ui-heading{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between;margin:8px 0 16px}.ui-heading h1{margin:0}.ui-eyebrow{color:var(--ui-muted);font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px}.ui-heading-lead{margin:8px 0 0;color:var(--ui-muted)}.ui-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.ui-chips>*{border:thin solid var(--ui-border);border-radius:var(--ui-radius);padding:0 8px;color:var(--ui-fg);text-decoration:none}.ui-chips>a:hover{border-color:var(--ui-accent)}.ui-stamp{display:grid;gap:8px;min-width:160px;border:thin dashed var(--ui-border);border-radius:var(--ui-radius);padding:8px 16px;background:var(--ui-panel)}.ui-stamp b{font-size:1.25rem;color:var(--ui-accent)}.ui-stamp small{color:var(--ui-muted);white-space:pre-line}.ui-table tr[hidden]{display:none}@media(max-width:600px){.ui-facts{grid-template-columns:1fr}.ui-code pre{padding-right:16px;padding-top:56px}}}@layer components{
+.hm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:var(--ui-space)}
+.hm-head .ui-title{margin:0 0 .25rem}
+.hm-head .ui-muted{margin:0}
+.hm-head .ui-layout-switch{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0;border:0;padding:0}
+.hm-source{width:100%;box-sizing:border-box;font-family:var(--ui-font-mono);min-height:7.5rem;resize:vertical}
+.hm-mono{width:100%;box-sizing:border-box;font-family:var(--ui-font-mono)}
+.hm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.75rem;margin:.75rem 0}
+.hm-grid label{display:block}
+.hm-grid .ui-input,.hm-grid select{width:100%;box-sizing:border-box;margin-top:.25rem}
+.hm-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.75rem 0}
+.hm-checks{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.25rem;margin:.75rem 0}
+.hm-checks label{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;color:var(--ui-fg)}
+.hm-range-row{display:grid;grid-template-columns:1fr auto;gap:.5rem;align-items:center;margin-top:.25rem}
+.hm-range-row input[type=range]{width:100%;margin:0}
+.hm-primary{border-color:var(--ui-accent);font-weight:700}
+.hm-status{margin:.5rem 0;font-weight:600;overflow-wrap:anywhere}
+.hm-status[data-error]{color:var(--ui-danger)}
+.hm-legend{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin:.75rem 0;padding:.5rem .75rem;border:1px solid var(--ui-border);border-radius:var(--ui-radius)}
+.hm-bar{flex:1 1 180px;min-width:120px;height:16px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);overflow:hidden;display:flex}
+.hm-bar-grad{width:100%;height:100%}
+.hm-bar-step{flex:1 1 0;height:100%}
+.hm-cell-info{margin:.5rem 0;padding:.5rem .75rem;border-left:4px solid var(--ui-accent);background:var(--ui-bg);font-family:var(--ui-font-mono);font-size:.875rem;overflow-wrap:anywhere}
+.hm-view-scroll{border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:.75rem;background:repeating-conic-gradient(color-mix(in srgb,var(--ui-border) 22%,transparent) 0 25%,transparent 0 50%) 0 0/16px 16px}
+#view{width:max-content;background:var(--ui-panel)}
+.hm-view-scroll svg{display:block;max-width:none;height:auto}
+.hm-view-scroll rect[data-cell]{cursor:pointer}
+.hm-view-scroll rect[data-selected]{outline:3px solid var(--hm-cell-ink,currentColor);outline-offset:-3px}
+.hm-details{margin:.75rem 0 0}
+.hm-details summary{cursor:pointer;font-weight:600}
+a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box}
+.hm-actions button,.hm-actions a.ui-button{min-height:44px}
+[hidden]{display:none!important}
+}</style>
+</head>
+<body class="ui-elements" data-ui-theme="modern">
+<main class="ui-page">
+<header class="hm-head">
+  <div>
+    <h1 class="ui-title">🌡️ ヒートマップ</h1>
+    <p class="ui-muted">数値行列・CSV/TSV・Plotly heatmap JSON から、端末内で SVG / PNG / Base64 / Image Studio のシーン JSON を作成します。</p>
+  </div>
+  <label class="ui-layout-switch">テーマ <select data-ui-theme-switch><option value="modern" selected>🎨 modern</option><option value="github-like">🎨 github-like</option><option value="green">⬜ green</option><option value="red">⬜ red</option><option value="blue">⬜ blue</option><option value="purple">⬜ purple</option><option value="terminal">⬛ terminal</option></select></label>
+</header>
+
+<section class="ui-panel" aria-labelledby="input-heading">
+  <h2 id="input-heading">データ入力</h2>
+  <div class="ui-shell-scroll" data-ui-scroll="row" data-scroll-label="サンプルデータ">
+    <button type="button" class="ui-button" data-sample="basic">サンプル: 基本 2×3</button>
+    <button type="button" class="ui-button" data-sample="missing">サンプル: 欠測入り 4×6</button>
+    <button type="button" class="ui-button" data-sample="plotly">サンプル: Plotly JSON</button>
+    <button type="button" class="ui-button" data-sample="csv">サンプル: CSV（ラベル付き）</button>
+  </div>
+  <form id="heatmap-form">
+    <label for="source">数値行列 / CSV / TSV / Plotly JSON</label>
+    <textarea class="ui-input hm-source" id="source" data-ui-draft="source" rows="5" spellcheck="false">[[0,1,2],[3,null,4]]</textarea>
+    <div class="hm-grid">
+      <div>
+        <label for="format">入力形式</label>
+        <select class="ui-input" id="format" data-ui-draft="format">
+          <option value="auto" selected>自動判定</option>
+          <option value="json">JSON（行列 / Plotly）</option>
+          <option value="csv">CSV（カンマ区切り）</option>
+          <option value="tsv">TSV（タブ区切り）</option>
+        </select>
+      </div>
+      <div>
+        <label for="file">ファイルを開く（2 MB 以下）</label>
+        <input class="ui-input" id="file" type="file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/tab-separated-values">
+      </div>
+      <div id="trace-wrap" hidden>
+        <label for="trace-index">Plotly トレース</label>
+        <select class="ui-input" id="trace-index"></select>
+      </div>
+    </div>
+    <div class="hm-grid">
+      <div>
+        <label for="palette">配色パレット</label>
+        <select class="ui-input" id="palette" data-ui-draft="palette">
+          <option value="viridis" selected>Viridis 風（既定・Image Studio と同じ）</option>
+          <option value="cividis">Cividis 風（色覚多様性配慮）</option>
+          <option value="plasma">Plasma 風</option>
+          <option value="rdbu">青 – 白 – 赤（発散）</option>
+          <option value="blues">青（単色階調）</option>
+        </select>
+      </div>
+      <div>
+        <label for="steps">色の段階（0 は連続、2〜256）</label>
+        <div class="hm-range-row">
+          <input id="steps-range" type="range" min="0" max="256" value="0" aria-label="色の段階スライダー">
+          <input class="ui-input" id="steps" data-ui-draft="steps" type="number" min="0" max="256" value="0" style="width:5.5rem">
+        </div>
+      </div>
+      <div>
+        <label for="zmin">色の下限 zmin（空欄は自動）</label>
+        <input class="ui-input" id="zmin" data-ui-draft="zmin" type="number" step="any" placeholder="自動">
+      </div>
+      <div>
+        <label for="zmax">色の上限 zmax（空欄は自動）</label>
+        <input class="ui-input" id="zmax" data-ui-draft="zmax" type="number" step="any" placeholder="自動">
+      </div>
+    </div>
+    <div class="hm-checks">
+      <label><input type="checkbox" id="labels" data-ui-draft="labels" checked> 値を表示</label>
+      <label><input type="checkbox" id="reverse-palette" data-ui-draft="reverse"> 配色を反転</label>
+      <label><input type="checkbox" id="transpose" data-ui-draft="transpose"> 転置（行⇄列）</label>
+      <label><input type="checkbox" id="flip-y" data-ui-draft="flip-y"> 上下反転</label>
+      <label><input type="checkbox" id="export-axes" data-ui-draft="export-axes" checked> SVG/PNG に軸ラベル・凡例を含める</label>
+    </div>
+    <div class="hm-actions">
+      <button class="ui-button hm-primary" type="submit" id="draw-btn">描画</button>
+      <button class="ui-button" type="button" id="continuous">連続色に戻す</button>
+      <button class="ui-button" type="button" id="auto-range">範囲を自動に戻す</button>
+      <button class="ui-button" type="button" id="reset-draft">既定に戻す</button>
+    </div>
+    <p class="ui-muted" id="draft-note">設定と入力内容はこのブラウザに一時保存されます（外部送信なし）。</p>
+  </form>
+</section>
+
+<section class="ui-panel" aria-labelledby="preview-heading">
+  <h2 id="preview-heading">プレビューと統計</h2>
+  <p role="status" id="status" class="hm-status" aria-live="polite"></p>
+  <div id="stats" hidden><div class="ui-grid ui-stats"><article class="ui-card ui-stat"><b class="ui-stat-value">—</b><span class="ui-stat-label">サイズ</span><span class="ui-stat-hint">行 × 列</span></article><article class="ui-card ui-stat"><b class="ui-stat-value">—</b><span class="ui-stat-label">色範囲</span><span class="ui-stat-hint">zmin – zmax</span></article><article class="ui-card ui-stat"><b class="ui-stat-value">—</b><span class="ui-stat-label">平均 / 中央値</span><span class="ui-stat-hint">有限値のみ</span></article><article class="ui-card ui-stat"><b class="ui-stat-value">—</b><span class="ui-stat-label">欠測 (null)</span><span class="ui-stat-hint">透明セル</span></article></div></div>
+  <div class="hm-legend" id="legend" hidden>
+    <span id="legend-low" class="ui-tag"></span>
+    <div class="hm-bar" id="legend-bar" aria-hidden="true"></div>
+    <span id="legend-high" class="ui-tag"></span>
+    <span class="ui-muted" id="legend-note"></span>
+  </div>
+  <p class="hm-cell-info" id="cell-info" hidden>セルをクリックまたはカーソルを合わせると、行・列・元の値・表示色を確認できます。</p>
+  <div class="ui-shell-scroll hm-view-scroll" data-ui-scroll="table" data-scroll-label="ヒートマップ">
+    <div id="view"></div>
+  </div>
+  <details class="hm-details" id="table-details" hidden>
+    <summary>数値テーブルを表示</summary>
+    <div class="ui-shell-scroll" data-ui-scroll="table" data-scroll-label="数値テーブル" id="table-scroll">
+      <table class="ui-table" id="data-table"></table>
+    </div>
+  </details>
+</section>
+
+<section class="ui-panel" aria-labelledby="export-heading">
+  <h2 id="export-heading">エクスポート・Image Studio 連携</h2>
+  <p id="downloads" class="hm-actions"></p>
+  <div class="hm-actions" id="copy-actions" hidden>
+    <button type="button" class="ui-button" id="copy-svg">SVG をコピー</button>
+    <button type="button" class="ui-button" id="copy-scene">シーン JSON をコピー</button>
+    <button type="button" class="ui-button" id="copy-csv">CSV をコピー</button>
+    <span class="ui-muted" id="copy-status" role="status" aria-live="polite"></span>
+  </div>
+  <div id="raster" hidden>
+    <div class="hm-actions">
+      <label>PNG の長辺 <select class="ui-input" id="size" data-ui-draft="size"><option>512</option><option selected>1024</option><option>2048</option></select> px</label>
+      <button type="button" class="ui-button hm-primary" id="png">PNG を保存</button>
+      <button type="button" class="ui-button" id="base64">PNG を Base64 表示</button>
+    </div>
+    <details class="hm-details" id="b64panel">
+      <summary>Base64（Image Studio や資料への貼り付け用）</summary>
+      <div class="hm-actions">
+        <label>形式 <select class="ui-input" id="b64mode"><option value="dataUri">PNG data URI</option><option value="base64">Base64 のみ</option></select></label>
+        <button type="button" class="ui-button" id="b64copy">Base64 をコピー</button>
+        <button type="button" class="ui-button" id="b64save">テキストで保存</button>
+      </div>
+      <textarea class="ui-input hm-mono" id="b64text" rows="4" readonly aria-label="PNG Base64"></textarea>
+      <p class="ui-muted" id="b64status" role="status"></p>
+    </details>
+  </div>
+  <div class="ui-card">
+    <div class="hm-actions">
+      <a class="ui-button" href="https://myon-bioinformatics.github.io/tools/#image-studio">🖼️ シーン JSON を Image Studio で開く ↗</a>
+    </div>
+    <p class="ui-muted">ダウンロードした <code>scene.json</code>（<code>ironmate-image-studio/1</code>）を Image Studio の「開く」で読み込み、図形や注釈を重ねられます。配色はシーンに保存され、配色対応の Image Studio で再現できます。CLI 生成: <code>python -S dragowing.py --heatmap matrix.json &gt; scene.json</code></p>
+  </div>
+</section>
+</main>
+
+<script type="module">/** Set text-only content. User-controlled values are never interpreted as HTML. */
+export function setText(target,value){const node=typeof target==="string"?document.querySelector(target):target;if(node)node.textContent=String(value)}
+/** Serialize a value for human-readable text output. */
+export function prettyJson(value){return JSON.stringify(value,null,2)}
+/** Copy a value as text; falls back to a hidden textarea where the async clipboard is missing (plain http, old WebViews). */
+export async function copyText(value){const text=String(value);try{await navigator.clipboard.writeText(text)}catch(error){const box=document.createElement("textarea");box.value=text;box.setAttribute("readonly","");box.style.cssText="position:fixed;opacity:0";try{document.body.append(box);box.select();if(typeof document.execCommand!=="function"||!document.execCommand("copy"))throw error}finally{box.remove()}}}
+/** 💾 One value this page keeps in this browser, best effort: storage that is off, full or private keeps nothing and throws nothing.
+ keeper(key) is [read, write]: read() is the text kept (null when none), write(text) keeps it (null lets it go) and says whether it held. */
+export function keeper(key){
+ const box=()=>{try{return globalThis.localStorage??null}catch{return null}};
+ return[()=>{try{return box()?.getItem(key)??null}catch{return null}},
+  text=>{try{const b=box();if(!b)return false;if(text==null)b.removeItem(key);else b.setItem(key,String(text));return true}catch{return false}}]}
+/** 🔗 Whether a part binds el for the first time on this page: once("sheet", dialog). One registry per page, so every copy of a module
+ (a view's inline one and the file) binds an element once. */
+export function once(kind,el){
+ const seen=(globalThis[Symbol.for("pysaiyanweboo.once")]??={})[kind]??=new WeakSet();
+ return!seen.has(el)&&!!seen.add(el)}
+/** [data-ui-copy] copies the <pre> of its .ui-code box with copyText; the button shows data-ui-copied (or data-ui-copy-failed) for a moment. Returns the buttons. */
+export function bindCopy(root=document){
+ const buttons=[...root.querySelectorAll("[data-ui-copy]")];
+ const source=button=>button.closest(".ui-code")?.querySelector("pre");
+ for(const button of buttons){
+  if(!source(button)||!once("copy",button))continue;
+  const label=button.textContent;
+  button.addEventListener("click",async()=>{
+   const pre=source(button);if(!pre)return;
+   let ok=true;try{await copyText(pre.textContent)}catch{ok=false}
+   button.textContent=(ok?button.dataset.uiCopied:button.dataset.uiCopyFailed)||label;
+   setTimeout(()=>{button.textContent=label},1600);
+  });
+ }
+ return buttons;
+}
+/** Buttons with data-ui-toggle flip aria-pressed on click (memory only: nothing is saved); data-label-on / data-label-off, when present, rename the button. */
+export function bindToggles(root=document){return[...root.querySelectorAll("[data-ui-toggle]")].map(b=>{const sync=()=>{const label=b.getAttribute("aria-pressed")==="true"?b.dataset.labelOn:b.dataset.labelOff;if(label){b.setAttribute("aria-label",label);b.title=label}};b.addEventListener("click",()=>{b.setAttribute("aria-pressed",String(b.getAttribute("aria-pressed")!=="true"));sync()});sync();return b})}
+/** Switch data-ui-theme on <body> with no reload: controls are <select data-ui-theme-switch> or radios named ui-theme. The choice is remembered (keeper: this browser, best effort) and marked on <body> as data-ui-theme-chosen. An empty-valued option means "the page's own theme" (data-ui-theme-page, by default the theme at bind time; see pageTheme): choosing it forgets the choice. Returns the theme in effect. */
+export function bindTheme(root=document,{key="pswb-theme"}={}){const body=document.body,controls=[...root.querySelectorAll("[data-ui-theme-switch],input[name=ui-theme]")];const known=name=>controls.some(c=>c.tagName==="SELECT"?[...c.options].some(o=>o.value===name):c.value===name);if(body.dataset.uiThemePage===undefined)body.dataset.uiThemePage=body.dataset.uiTheme||"";const sync=()=>{const chosen=body.dataset.uiThemeChosen;for(const c of controls){if(c.tagName==="SELECT")c.value=chosen===undefined&&[...c.options].some(o=>o.value==="")?"":body.dataset.uiTheme;else c.checked=c.value===body.dataset.uiTheme}};const choose=name=>{if(name){body.dataset.uiThemeChosen=name;body.dataset.uiTheme=name}else{delete body.dataset.uiThemeChosen;body.dataset.uiTheme=body.dataset.uiThemePage}};const[read,write]=keeper(key),saved=read();if(saved&&known(saved))choose(saved);sync();for(const c of controls)c.addEventListener("change",()=>{if(!known(c.value))return;choose(c.value);sync();write(c.value||null)});return body.dataset.uiTheme}
+/** Switch data-ui-labels on <body> with no reload: "emoji" (the default: icon faces) or "words" (as on a PC: every [data-ui-word] shows its short word instead of its face; CSS in components.css). Buttons with data-ui-labels-switch flip it (aria-pressed is true while words show), and so does a header row whose key is "labels" (the ui-chrome-action event). A flip is remembered (keeper). Returns the labels in effect. */
+export function bindLabels(root=document,{key="pswb-labels"}={}){const body=document.body,buttons=[...root.querySelectorAll("[data-ui-labels-switch]")];const show=v=>{body.dataset.uiLabels=v==="words"?"words":"emoji";for(const b of buttons)b.setAttribute("aria-pressed",String(body.dataset.uiLabels==="words"));return body.dataset.uiLabels};const[read,write]=keeper(key);show(read()||body.dataset.uiLabels);const flip=()=>write(show(body.dataset.uiLabels==="words"?"emoji":"words"));for(const b of buttons)b.addEventListener("click",flip);document.addEventListener("ui-chrome-action",e=>{if(e.detail&&e.detail.key==="labels")flip()});return body.dataset.uiLabels}
+/** A toolbar from toolbar_html(): a click on a [data-act] control calls run(act), a button with candidates too (a mode such as 🔷 on a canvas becomes the tool as its row opens; a page with nothing to do for it ignores the name). A button with data-candidates opens its candidates in the toolbar's one candidate row ([data-ui-candidates]), right under its own row; pressing it again closes them. A candidate calls run(its data-acts entry) or, when it names no action, run(the button's act, the candidate's face), and data-close hides the row after the pick. Each candidate's words (data-words, "|"-separated) are its title, aria-label and, up to "（", its data-ui-word. Pressing a control keeps the focus where it was, so a text being typed stays open. A candidate whose act has a chooser ([data-ui-file], from a candidate with accept) opens it instead, and the chosen File runs run(act, file). Returns {offer(button), close(), choose(act)}: choose opens an act's chooser from the page (a host's key). */
+export function bindToolbar(root,run){const row=root.querySelector("[data-ui-candidates]"),files={};for(const f of root.querySelectorAll("[data-ui-file]")){files[f.dataset.uiFile]=f;f.addEventListener("change",()=>{const x=f.files&&f.files[0];f.value="";if(x)run(f.dataset.uiFile,x)})}const close=()=>{if(!row)return;row.hidden=true;row.dataset.tool="";row.replaceChildren()};const offer=b=>{if(!row)return;if(row.dataset.tool===b.dataset.act&&!row.hidden)return close();const faces=b.dataset.candidates.split(" "),acts=(b.dataset.acts||"").split(" "),words=(b.dataset.words||"").split("|");row.dataset.tool=b.dataset.act;b.closest(".ui-toolbar-row").after(row);row.hidden=false;row.replaceChildren(...faces.map((face,i)=>{const c=document.createElement("button");c.type="button";c.textContent=face;const said=words[i]||face;c.title=said;c.setAttribute("aria-label",said);if(words[i])c.dataset.uiWord=said.split("（")[0];c.addEventListener("click",()=>{if(files[acts[i]])files[acts[i]].click();else if(acts[i])run(acts[i]);else run(b.dataset.act,face);if("close"in b.dataset)close()});return c}))};root.addEventListener("pointerdown",e=>{if(e.target.closest("button,a"))e.preventDefault()});root.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b||!root.contains(b)||b.disabled)return;if(b.dataset.candidates)offer(b);run(b.dataset.act)});return{offer,close,choose:a=>files[a]&&files[a].click()}}
+/** Tell bindTheme which theme is the page's own (a page whose own look changes, such as display modes): it shows unless the visitor chose one. Returns the theme in effect. */
+export function pageTheme(name){const body=document.body;body.dataset.uiThemePage=name;if(body.dataset.uiThemeChosen===undefined)body.dataset.uiTheme=name;return body.dataset.uiTheme}
+/** Mark on-screen elements with data-lit (IntersectionObserver); CSS decides what lit looks like. Without IntersectionObserver every element counts as lit. Returns a stop function. */
+export function observeLit(targets,{threshold=0.4,root=null}={}){const nodes=typeof targets==="string"?[...document.querySelectorAll(targets)]:[...targets];if(typeof IntersectionObserver==="undefined"){for(const n of nodes)n.dataset.lit="";return()=>{}}const io=new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting)e.target.dataset.lit="";else delete e.target.dataset.lit}},{threshold,root});for(const n of nodes)io.observe(n);return()=>io.disconnect()}
+/** Click-to-enlarge for <a href="full.png"><img alt="..."></a> items inside [data-ui-lightbox]: one <dialog>; Esc, the backdrop and the close button shut it, arrows, buttons and a 48px swipe step through. Returns {open, close, dialog}, or null without items or <dialog>. */
+export function bindLightbox(root=document){const items=[...root.querySelectorAll("[data-ui-lightbox] a[href]")];if(!items.length||typeof HTMLDialogElement==="undefined")return null;const dialog=document.createElement("dialog");dialog.className="ui-lightbox";dialog.setAttribute("aria-label","Image viewer");dialog.innerHTML='<img alt=""><p class="ui-muted"></p><div class="ui-lightbox-bar"><button class="ui-button" type="button" data-step="-1" aria-label="Previous">\u2190</button><button class="ui-button" type="button" data-step="1" aria-label="Next">\u2192</button><button class="ui-button" type="button" data-step="0" aria-label="Close">\u00d7</button></div>';const img=dialog.querySelector("img"),note=dialog.querySelector("p");let at=0,x=null;const show=i=>{at=(i+items.length)%items.length;const a=items[at],t=a.querySelector("img");img.src=a.href;img.alt=note.textContent=t?t.alt:""};const open=i=>{show(i);if(!dialog.open)dialog.showModal()};items.forEach((a,i)=>a.addEventListener("click",e=>{e.preventDefault();open(i)}));dialog.addEventListener("click",e=>{const b=e.target.closest("[data-step]");if(b){const s=Number(b.dataset.step);if(s)show(at+s);else dialog.close()}else if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});dialog.addEventListener("keydown",e=>{if(e.key==="ArrowLeft")show(at-1);if(e.key==="ArrowRight")show(at+1)});dialog.addEventListener("pointerdown",e=>{x=e.clientX});dialog.addEventListener("pointerup",e=>{if(x!==null&&Math.abs(e.clientX-x)>=48)show(at+(e.clientX<x?1:-1));x=null});document.body.append(dialog);return{open,close:()=>dialog.close(),dialog}}
+
+Object.assign(globalThis.PySaiyanWeBoo ??= {}, { copyText, bindTheme });
+</script><script type="module">/* PSWB scroll: ‹ › buttons, edge fades and (tables) a top scrollbar for every [data-ui-scroll="row"|"table"] (scroll_html). No dependencies, nothing stored or sent; scroll.css draws it. */
+function once(kind,el){
+ const seen=(globalThis[Symbol.for("pysaiyanweboo.once")]??={})[kind]??=new WeakSet();
+ return!seen.has(el)&&!!seen.add(el)}
+const states=new Set();
+let identity=0,scheduled=false,watching=false;
+const LABELS={row:"横スクロール",table:"表",suffix:"（横スクロール）",hint:"表を横に移動",top:"表ヘッダーの横スクロール",left:"を左へスクロール",right:"を右へスクロール"};
+export function refreshScroll(){
+  scheduled=false;
+  for(const state of states){
+    if(!state.viewport.isConnected){state.observer?.disconnect();states.delete(state);continue}
+    const {viewport,shell,toolbar,top,spacer,previous,next}=state;
+    const maximum=Math.max(0,viewport.scrollWidth-viewport.clientWidth),overflow=maximum>1;
+    shell.classList.toggle("ui-scroll-over",overflow);
+    shell.classList.toggle("ui-scroll-left",overflow&&viewport.scrollLeft>1);
+    shell.classList.toggle("ui-scroll-right",overflow&&viewport.scrollLeft<maximum-1);
+    previous.disabled=!overflow||viewport.scrollLeft<=1;
+    next.disabled=!overflow||viewport.scrollLeft>=maximum-1;
+    if(previous.hidden!==!overflow)previous.hidden=!overflow;
+    if(next.hidden!==!overflow)next.hidden=!overflow;
+    if(toolbar){
+      if(toolbar.hidden!==!overflow)toolbar.hidden=!overflow;
+      // Both scrollbars need the same range, even though the toolbar also holds the buttons.
+      spacer.style.width=`${maximum+top.clientWidth}px`;
+      if(Math.abs(top.scrollLeft-viewport.scrollLeft)>1)top.scrollLeft=viewport.scrollLeft;
+    }
+  }
+}
+const schedule=()=>{if(!scheduled){scheduled=true;requestAnimationFrame(refreshScroll)}};
+function bindKeys(control,viewport){
+  control.addEventListener("keydown",event=>{
+    // Text fields, selects and other children keep their own arrow / Home / End keys.
+    if(event.target!==control||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    if(event.key==="ArrowLeft"||event.key==="ArrowRight")viewport.scrollLeft+=event.key==="ArrowLeft"?-100:100;
+    else if(event.key==="Home")viewport.scrollLeft=0;
+    else if(event.key==="End")viewport.scrollLeft=viewport.scrollWidth;
+    else return;
+    event.preventDefault();
+    if(control!==viewport)control.scrollLeft=viewport.scrollLeft;
+    schedule();
+  });
+}
+function enhance(viewport,labels){
+  if(!once("scroll",viewport))return;
+  const table=viewport.dataset.uiScroll==="table",label=viewport.dataset.scrollLabel||(table?labels.table:labels.row);
+  const shell=document.createElement("div");
+  shell.className=table?"ui-scroll ui-scroll-table":"ui-scroll ui-scroll-row";
+  viewport.before(shell);shell.append(viewport);
+  if(!viewport.id)viewport.id=`ui-scroll-${++identity}`;
+  if(!viewport.hasAttribute("tabindex"))viewport.tabIndex=0;
+  if(!viewport.hasAttribute("aria-label"))viewport.setAttribute("aria-label",label+labels.suffix);
+  if(table)viewport.setAttribute("role","region");
+  const state={viewport,shell};
+  const arrow=direction=>{
+    const button=document.createElement("button");
+    button.type="button";button.className="ui-scroll-arrow";button.textContent=direction<0?"‹":"›";
+    button.setAttribute("aria-label",label+(direction<0?labels.left:labels.right));
+    button.setAttribute("aria-controls",viewport.id);
+    button.addEventListener("click",()=>viewport.scrollBy({left:direction*Math.max(120,viewport.clientWidth*.7),behavior:"auto"}));
+    return button;
+  };
+  state.previous=arrow(-1);state.next=arrow(1);
+  if(table){
+    const toolbar=document.createElement("div"),hint=document.createElement("span"),top=document.createElement("div"),spacer=document.createElement("div");
+    toolbar.className="ui-scroll-bar";hint.className="ui-scroll-hint";hint.textContent=labels.hint;
+    top.className="ui-scroll-top";top.tabIndex=0;top.setAttribute("role","region");top.setAttribute("aria-label",labels.top);top.setAttribute("aria-controls",viewport.id);
+    spacer.className="ui-scroll-spacer";top.append(spacer);
+    toolbar.append(hint,state.previous,top,state.next);shell.prepend(toolbar);
+    Object.assign(state,{toolbar,top,spacer});
+    top.addEventListener("scroll",()=>{if(Math.abs(viewport.scrollLeft-top.scrollLeft)>1)viewport.scrollLeft=top.scrollLeft;schedule()},{passive:true});
+    bindKeys(top,viewport);
+  }else{shell.prepend(state.previous);shell.append(state.next)}
+  viewport.addEventListener("scroll",schedule,{passive:true});
+  viewport.addEventListener("focusin",event=>{
+    if(event.target===viewport)return;
+    const bounds=viewport.getBoundingClientRect(),target=event.target.getBoundingClientRect();
+    // Borders and a reserved scrollbar gutter are outside the visible client box.
+    const style=getComputedStyle(viewport);
+    const width=parseFloat(style.width)+(style.boxSizing==="border-box"?0:
+      parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+viewport.offsetWidth-viewport.clientWidth);
+    const scale=bounds.width/width||1;
+    const left=bounds.left+viewport.clientLeft*scale,right=left+viewport.clientWidth*scale;
+    if(target.left<left)viewport.scrollLeft+=Math.floor((target.left-left)/scale);
+    else if(target.right>right)viewport.scrollLeft+=Math.ceil((target.right-right)/scale);
+    schedule();
+  });
+  bindKeys(viewport,viewport);
+  if(typeof ResizeObserver!=="undefined"){
+    state.observer=new ResizeObserver(schedule);state.observer.observe(viewport);
+    for(const child of viewport.children)state.observer.observe(child);
+  }
+  states.add(state);
+}
+/* Enhance every region under root, now and as the page adds more (one observer per page). labels overrides LABELS (another language). */
+export function bindScroll(root=document,options={}){
+  const labels={...LABELS,...(options.labels||{})};
+  const mount=()=>{root.querySelectorAll('[data-ui-scroll="row"],[data-ui-scroll="table"]').forEach(v=>enhance(v,labels));schedule()};
+  if(!watching){
+    watching=true;
+    new MutationObserver(mutations=>{if(mutations.some(m=>m.type==="childList"))mount();else schedule()})
+      .observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["open","hidden"]});
+    window.addEventListener("resize",schedule,{passive:true});
+    document.addEventListener("toggle",schedule,true);
+    document.addEventListener("load",schedule,true);
+  }
+  mount();
+  return {mount,refresh:refreshScroll};
+}
+if(typeof document!=="undefined")bindScroll();
+
+Object.assign(globalThis.PySaiyanWeBoo ??= {}, { refreshScroll });
+</script><script type="module">/** Record boards: a text and a status filter over table rows or cards, per-field drafts kept in this browser (keeper, best effort), each step's state on its card, and JSON export/import of those drafts (tied to a source version when the board names one). No fetch; values are text, never HTML. */
+function once(kind,el){
+ const seen=(globalThis[Symbol.for("pysaiyanweboo.once")]??={})[kind]??=new WeakSet();
+ return!seen.has(el)&&!!seen.add(el)}
+function keeper(key){
+ const box=()=>{try{return globalThis.localStorage??null}catch{return null}};
+ return[()=>{try{return box()?.getItem(key)??null}catch{return null}},
+  text=>{try{const b=box();if(!b)return false;if(text==null)b.removeItem(key);else b.setItem(key,String(text));return true}catch{return false}}]}
+const KEY=/^[A-Za-z0-9_.:/#@-]{1,200}$/;
+function value(field){return field.type==="checkbox"?(field.checked?"1":""):field.value}
+function assign(field,text){if(field.type==="checkbox")field.checked=text==="1";else field.value=text;field.dispatchEvent(new Event("input",{bubbles:true}))}
+/** The rows of a table's bodies, or the [data-ui-item] elements of a board. */
+function items(target){return target.tBodies?[...target.tBodies].flatMap(body=>[...body.rows]):[...target.querySelectorAll("[data-ui-item]")]}
+/** Show the items of target whose text has the query, whose data-status is status (when given) and, for each facets key with a value, whose data-facet-KEY lists it ("|" between values); returns the number still shown. */
+export function filterItems(target,query="",status="",facets={}){const q=String(query||"").trim().toLowerCase(),wanted=Object.entries(facets).filter(([,v])=>v);let shown=0;for(const item of items(target)){const hit=(!q||item.textContent.toLowerCase().includes(q))&&(!status||item.dataset.status===status)&&wanted.every(([k,v])=>(item.getAttribute("data-facet-"+k)||"").split("|").includes(v));item.hidden=!hit;if(hit)shown++}return shown}
+/** input[data-ui-filter="#target"] (text), select[data-ui-filter-status="#target"] (status) and the facets (select or checkbox[data-ui-filter-facet="#target"][data-ui-facet=KEY]: a select gives its value, a checkbox its value when checked and data-ui-facet-off when not) filter one target together; data-ui-filter-count="#out" receives the shown count. One run function per target. */
+/** 🔁 Each element is bound once, whichever mount() reaches it first: a page may mount the document, then each view as it opens; and
+ * whichever copy of this module does it: views joined into one page may inline it and import the file (two module instances), so
+ * the memory of what is bound is the page's, not the copy's. */
+const fresh=(kind,list)=>[...list].filter(e=>once(kind,e));
+export function bindFilter(root=document){const targets=new Map();for(const control of fresh("filter",[...root.querySelectorAll("input[data-ui-filter]"),...root.querySelectorAll("select[data-ui-filter-status]"),...root.querySelectorAll("[data-ui-filter-facet]")])){const target=root.querySelector(control.dataset.uiFilter||control.dataset.uiFilterStatus||control.dataset.uiFilterFacet);if(!target)continue;const t=targets.get(target)||{text:null,status:null,count:null,facets:[]};targets.set(target,t);if(control.dataset.uiFilterFacet!==undefined)t.facets.push(control);else if(control.dataset.uiFilterStatus!==undefined)t.status=control;else t.text=control;if(control.dataset.uiFilterCount)t.count=root.querySelector(control.dataset.uiFilterCount)}const facet=c=>c.type==="checkbox"?(c.checked?c.value:c.dataset.uiFacetOff||""):c.value;return[...targets].map(([target,t])=>{const run=()=>{const n=filterItems(target,t.text?t.text.value:"",t.status?t.status.value:"",Object.fromEntries(t.facets.map(c=>[c.dataset.uiFacet,facet(c)])));if(t.count)t.count.textContent=String(n)};if(t.text)t.text.addEventListener("input",run);if(t.status)t.status.addEventListener("change",run);for(const c of t.facets)c.addEventListener("change",run);target.addEventListener("ui-status",run);run();return run})}
+/** select[data-ui-status] (a step's state) writes its value to the closest [data-ui-item] (or table row) as data-status and its option's text to that item's [data-ui-status-tag], then tells the filters (event ui-status). */
+export function bindStatus(root=document){const fields=fresh("status",root.querySelectorAll("select[data-ui-status]"));for(const field of fields){const item=field.closest?field.closest("[data-ui-item],tr"):null;if(!item)continue;const tag=item.querySelector("[data-ui-status-tag]");const sync=()=>{item.dataset.status=field.value;const option=field.selectedOptions&&field.selectedOptions[0];if(tag)tag.textContent=option?option.textContent:field.value;item.dispatchEvent(new Event("ui-status",{bubbles:true}))};field.addEventListener("input",sync);field.addEventListener("change",sync);sync()}return fields}
+/** Fields with data-ui-draft="key" restore from and save to this browser (keeper) under scope:key. Returns the bound fields. */
+export function bindDrafts(root=document,{scope="pswb-drafts"}={}){const fields=fresh("draft",root.querySelectorAll("[data-ui-draft]")).filter(f=>KEY.test(f.dataset.uiDraft));for(const field of fields){const[read,write]=keeper(scope+":"+field.dataset.uiDraft),saved=read();if(saved!==null)assign(field,saved);field.addEventListener("input",()=>write(value(field)))}return fields}
+/** Non-empty draft values keyed by their data-ui-draft name. */
+export function collectDrafts(root=document){const out={};for(const field of root.querySelectorAll("[data-ui-draft]")){const text=value(field);if(text!=="")out[field.dataset.uiDraft]=text}return out}
+/** Apply {key: text} to the matching draft fields; unknown keys are ignored. Returns the number applied. */
+export function applyDrafts(root,drafts){let n=0;if(!drafts||typeof drafts!=="object")return 0;for(const field of root.querySelectorAll("[data-ui-draft]")){const text=drafts[field.dataset.uiDraft];if(typeof text==="string"){assign(field,text);n++}}return n}
+/** Apply a file's drafts. When the board names its source (data-ui-records-source, a commit) and the file names another, the states (select[data-ui-status]) go back to their first option: records of another version are to be checked again. Returns "loaded", "stale" or "bad". */
+export function importDrafts(root,data){if(!data||typeof data!=="object"||Array.isArray(data))return"bad";const drafts=data.drafts&&typeof data.drafts==="object"?data.drafts:data;const board=root.matches&&root.matches("[data-ui-records-source]")?root:root.querySelector("[data-ui-records-source]");const source=board?board.dataset.uiRecordsSource:"";if(!applyDrafts(root,drafts))return"bad";if(!source||data.source===source)return"loaded";for(const field of root.querySelectorAll("select[data-ui-status][data-ui-draft]"))if(field.options&&field.options.length)assign(field,field.options[0].value);return"stale"}
+/** [data-ui-export] downloads the drafts as JSON (with the board's source when it names one); input[type=file][data-ui-import] reads such a file back; [data-ui-records-message] says how it went. */
+export function bindRecordsIO(root=document,{filename="records.json"}={}){const board=root.matches&&root.matches("[data-ui-records-source]")?root:root.querySelector("[data-ui-records-source]");const source=board?board.dataset.uiRecordsSource:undefined;const say=state=>{for(const out of root.querySelectorAll("[data-ui-records-message]")){const text=out.getAttribute("data-ui-msg-"+state);if(text!==null)out.textContent=text}};for(const button of fresh("export",root.querySelectorAll("[data-ui-export]")))button.addEventListener("click",()=>downloadText(button.dataset.uiExport||filename,JSON.stringify({schema:"pswb-drafts/1",exported:new Date().toISOString(),...(source?{source}:{}),drafts:collectDrafts(root)},null,2)));for(const input of fresh("import",root.querySelectorAll("input[type=file][data-ui-import]")))input.addEventListener("change",async()=>{const file=input.files&&input.files[0];if(!file)return;let state="bad";try{state=importDrafts(root,JSON.parse(await file.text()))}catch{}say(state);input.value=""})}
+/** Save text as a file in the browser (a Blob link, revoked after the click). */
+export function downloadText(filename,text,type="application/json"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+/** [data-ui-download="name.json"] saves the text of its data-ui-download-source (a <script type="application/json">) as that file. Returns the buttons. */
+export function bindDownloads(root=document){const buttons=fresh("download",root.querySelectorAll("[data-ui-download]"));for(const button of buttons){const source=root.querySelector(button.dataset.uiDownloadSource||"#none");if(source)button.addEventListener("click",()=>downloadText(button.dataset.uiDownload,source.textContent))}return buttons}
+/** select[data-ui-choice="name"] shows the [data-ui-choice-panel="name"] whose data-ui-choice-value is its value and hides the others (without JS every panel shows). With data-ui-draft the choice is kept like any draft. Returns the bound selects. */
+export function bindChoice(root=document){const fields=fresh("choice",root.querySelectorAll("select[data-ui-choice]"));for(const field of fields){const panels=[...root.querySelectorAll("[data-ui-choice-panel]")].filter(p=>p.dataset.uiChoicePanel===field.dataset.uiChoice);const sync=()=>{for(const p of panels)p.hidden=p.dataset.uiChoiceValue!==field.value};field.addEventListener("change",sync);field.addEventListener("input",sync);sync()}return fields}
+/* 📦📜 A saved state as text, so a page can go on where it stopped on another device or after its storage is gone (no DOM, no storage: the
+   page decides what its state is). saveText / saveState: portable JSON as one base64url line (copy it, keep it in a file) — or, with
+   kinds, deflated when that is shorter and written as a spell (a Promise then: browsers deflate asynchronously). spellText / spellBytes:
+   bytes as a spell (ふっかつのじゅもん) in lines of 5 7 5, of kinds 64 (hiragana, 6 bits a character: to write down and type back), 128
+   (with を ん, katakana and A–Z: 7 bits) or 4096 (with JIS kanji: 12 bits, half the characters of base64 — to paste, not to type). Each
+   kind holds the one before. bitsPack / bitsUnpack: whole numbers packed by a layout into a few bytes (JSON is too long to type). Every
+   text carries a 16-bit check (CRC-16/CCITT-FALSE; the line and a spell of 64 start with it, a spell of 128 or 4096 ends its bytes with
+   it, then a 1): in a spell of 64 or 128, one wrong character or two swapped neighbours never pass; any other change passes once in
+   65,536. pysaiyanweboo's save_text, save_state, spell_text, spell_bytes, bits_pack and bits_unpack are their twins and read what these
+   write. Numbers must fit in JavaScript’s safe range. */
+const KANA="あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわがぎぐげござじずぜぞだぢづでどばびぶべぼをんアイエオクケコサシスソタチツテトナニヌネノハヒフホマミムメユヨラルレロワABCDEFGHIJKLMNOPQRSTUVWXYZ";
+let KANJI="";
+/** The characters of a spell of kinds 64, 128 or 4096: KANA's first 64 (hiragana), all of it (を ん, the katakana no hiragana looks like, A–Z), or it and the first 3968 JIS X 0208 kanji in their own (EUC-JP) order — in every Japanese font, and no table to carry. */
+function spellKinds(kinds){if(kinds===64||kinds===128)return KANA.slice(0,kinds);if(kinds!==4096)throw new Error("kinds is 64, 128 or 4096");
+ if(!KANJI){const jis=new TextDecoder("euc-jp",{fatal:true});let found="";for(let row=16;row<85;row++)for(let cell=1;cell<95;cell++)try{found+=jis.decode(Uint8Array.of(160+row,160+cell))}catch{}KANJI=found.slice(0,3968)}return KANA+KANJI}
+function crc16(bytes){let c=0xFFFF;for(const b of bytes){c^=b<<8;for(let i=0;i<8;i++)c=(c&0x8000?c<<1^0x1021:c<<1)&0xFFFF}return c}
+function checked(bytes){const c=crc16(bytes),out=new Uint8Array(bytes.length+2);out[0]=c>>8;out[1]=c&255;out.set(bytes,2);return out}
+function unchecked(raw,wrong){if(raw.length<2||crc16(raw.subarray(2))!==(raw[0]<<8|raw[1]))throw new Error(wrong);return raw.subarray(2)}
+function portableNumber(_,value){
+ if(typeof value==="number"&&!(value>=-Number.MAX_SAFE_INTEGER&&value<=Number.MAX_SAFE_INTEGER))throw new Error("use text for numbers outside the portable JSON range");
+ return value
+}
+
+async function through(bytes,stream){return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer())}
+/** Portable JSON as one base64url line: a 16-bit check, then its compact UTF-8 JSON. With kinds (64, 128 or 4096) a Promise of a spell instead: 0 and the JSON, or 1 and it deflated when that is shorter. */
+export function saveText(state,kinds){const bytes=()=>{const json=JSON.stringify(state,portableNumber);if(typeof json!=="string")throw new Error("a save must be a JSON value");return new TextEncoder().encode(json)};
+ if(kinds)return (async()=>{const raw=bytes(),small=await through(raw,new CompressionStream("deflate")),body=small.length<raw.length?small:raw,out=new Uint8Array(body.length+1);out[0]=body===small?1:0;out.set(body,1);return spellText(out,kinds)})();
+ let text="";for(const b of checked(bytes()))text+=String.fromCharCode(b);return btoa(text).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+/** The value saveText (or save_text) wrote, with the same kinds (a Promise then); an Error when the text was cut or changed. Spaces and line breaks in it are ignored. */
+export function saveState(text,kinds){const wrong="the save text is cut or changed",parse=raw=>JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(raw),portableNumber);
+ if(kinds)return (async()=>{try{const bytes=spellBytes(text,kinds);if(!bytes.length||bytes[0]>1)throw 0;return parse(bytes[0]?await through(bytes.subarray(1),new DecompressionStream("deflate")):bytes.subarray(1))}catch{throw new Error(wrong)}})();
+ try{const raw=atob(String(text).replace(/[ \t\r\n]/g,"").replace(/-/g,"+").replace(/_/g,"/"));return parse(unchecked(Uint8Array.from(raw,c=>c.charCodeAt(0)),wrong))}catch{throw new Error(wrong)}}
+/** Bytes (a Uint8Array or an array of 0..255) as a spell of kinds 64 (the default), 128 or 4096, in lines of 5 7 5. 12 bytes are 19, 17 or 10 characters. */
+export function spellText(data,kinds=64){const chars=spellKinds(kinds),width=Math.log2(kinds),bytes=Uint8Array.from(data),byte=b=>b.toString(2).padStart(8,"0");let bits="";
+ if(kinds===64)for(const b of checked(bytes))bits+=byte(b);                                                  // 64: the check, the bytes
+ else{for(const b of bytes)bits+=byte(b);bits+=crc16(bytes).toString(2).padStart(16,"0")+"1"}                // 128, 4096: the bytes, the check, a 1 (so their end is known)
+ bits+="0".repeat((width-bits.length%width)%width);let text="";for(let i=0;i<bits.length;i+=width)text+=chars[parseInt(bits.slice(i,i+width),2)];const lines=[];
+ for(let i=0;i<text.length;i+=17)lines.push([text.slice(i,i+5),text.slice(i+5,i+12),text.slice(i+12,i+17)].filter(Boolean).join(" "));return lines.join("\n")}
+/** The bytes spellText (or spell_text) wrote with the same kinds, as a Uint8Array; spaces and line breaks are ignored, and in a spell of 64 katakana reads as hiragana. A spell that is not one throws Error("じゅもんが ちがいます"). */
+export function spellBytes(text,kinds=64){const wrong="じゅもんが ちがいます",chars=spellKinds(kinds),width=Math.log2(kinds),at=new Map([...chars].map((c,i)=>[c,i]));let bits="";
+ for(let c of String(text)){if(" \t\r\n　".includes(c))continue;if(kinds===64&&c>="ァ"&&c<="ヶ")c=String.fromCharCode(c.charCodeAt(0)-96);if(!at.has(c))throw new Error(wrong);bits+=at.get(c).toString(2).padStart(width,"0")}
+ const bytes=n=>Uint8Array.from({length:n},(_,i)=>parseInt(bits.slice(i*8,i*8+8),2));
+ if(kinds===64){const n=bits.length>>3;if(!bits.length||bits.length-n*8>=6||bits.slice(n*8).includes("1"))throw new Error(wrong);return unchecked(bytes(n),wrong)}
+ const end=bits.lastIndexOf("1");if(end<16||bits.length-end>width||end%8)throw new Error(wrong);
+ const raw=bytes(end/8),n=raw.length-2;if(crc16(raw.subarray(0,n))!==(raw[n]<<8|raw[n+1]))throw new Error(wrong);return raw.subarray(0,n)}
+function layoutBits(layout){for(const[name,width]of layout)if(typeof name!=="string"||!Number.isInteger(width)||width<1||width>32)throw new Error("a layout is [name, width in bits (1 to 32)] pairs");if(new Set(layout.map(f=>f[0])).size!==layout.length)throw new Error("a layout names each field once");return layout.reduce((sum,f)=>sum+f[1],0)}
+/** Whole numbers packed by layout ([["version",4],["level",7],["gold",16]]: name and width in bits, first field first), zero-padded to whole bytes. A missing value is 0. */
+export function bitsPack(layout,values={}){const total=layoutBits(layout),names=new Set(layout.map(f=>f[0]));for(const name of Object.keys(values))if(!names.has(name))throw new Error("no field "+name);let bits="";
+ for(const[name,width]of layout){const value=Number(values[name]??0);if(!Number.isInteger(value)||value<0||value>=2**width)throw new Error(name+" does not fit "+width+" bits");bits+=value.toString(2).padStart(width,"0")}
+ bits+="0".repeat((8-total%8)%8);return Uint8Array.from({length:bits.length/8},(_,i)=>parseInt(bits.slice(i*8,i*8+8),2))}
+/** The numbers bitsPack (or bits_pack) packed by the same layout; an Error when the bytes are not that layout's. */
+export function bitsUnpack(layout,data){const total=layoutBits(layout),bits=[...Uint8Array.from(data)].map(b=>b.toString(2).padStart(8,"0")).join("");if(bits.length!==Math.ceil(total/8)*8||bits.slice(total).includes("1"))throw new Error("the bytes are not this layout's");
+ const out={};let at=0;for(const[name,width]of layout){out[name]=parseInt(bits.slice(at,at+width),2);at+=width}return out}
+/** Bind everything inside root; pages mark the board with data-ui-records (or carry a data download) so loading the module is enough. */
+export function mount(root=document,options={}){bindDrafts(root,options);bindChoice(root);bindStatus(root);bindFilter(root);bindRecordsIO(root,options);bindDownloads(root);return root}
+if(typeof document!=="undefined"&&(document.querySelector("[data-ui-records]")||document.querySelector("[data-ui-download]"))){const start=()=>mount(document);if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start()}
+/** 🧰 A view of views_html joins the page when it first opens (views.js says so with ui-chrome-view): its boards mount then. Load this module before views.js. */
+if(typeof document!=="undefined")document.addEventListener("ui-chrome-view",event=>{const root=event.detail&&event.detail.root;if(root&&root.nodeType===1&&root.ownerDocument===document)mount(root)})
+
+Object.assign(globalThis.PySaiyanWeBoo ??= {}, { bindDrafts, downloadText });
+</script><script type="module">/* PSWB theme: a seeded palette in the page. Python (pysaiyanweboo.random_theme) is the reference: the same Mersenne Twister as random.Random(seed) and the same steps, so a seed gives the same tokens. */
+function keeper(key){
+ const box=()=>{try{return globalThis.localStorage??null}catch{return null}};
+ return[()=>{try{return box()?.getItem(key)??null}catch{return null}},
+  text=>{try{const b=box();if(!b)return false;if(text==null)b.removeItem(key);else b.setItem(key,String(text));return true}catch{return false}}]}
+const N=624;
+function mersenne(seed){if(!Number.isSafeInteger(seed))throw new RangeError("seed must be a safe integer");const s=new Uint32Array(N),key=[];let n=Math.abs(seed),i,j,k;
+ do{key.push(n%4294967296);n=Math.floor(n/4294967296)}while(n>0);
+ s[0]=19650218;for(i=1;i<N;i++)s[i]=Math.imul(1812433253,s[i-1]^s[i-1]>>>30)+i;
+ i=1;j=0;for(k=Math.max(N,key.length);k;k--){s[i]=(s[i]^Math.imul(s[i-1]^s[i-1]>>>30,1664525))+key[j]+j;i++;j++;if(i>=N){s[0]=s[N-1];i=1}if(j>=key.length)j=0}
+ for(k=N-1;k;k--){s[i]=(s[i]^Math.imul(s[i-1]^s[i-1]>>>30,1566083941))-i;i++;if(i>=N){s[0]=s[N-1];i=1}}
+ s[0]=0x80000000;let pos=N;
+ const word=()=>{if(pos>=N){for(let a=0;a<N;a++){const y=s[a]&0x80000000|s[(a+1)%N]&0x7fffffff;s[a]=s[(a+397)%N]^y>>>1^(y&1?0x9908b0df:0)}pos=0}
+  let y=s[pos++];y^=y>>>11;y^=y<<7&0x9d2c5680;y^=y<<15&0xefc60000;y^=y>>>18;return y>>>0};
+ return()=>{const a=word()>>>5,b=word()>>>6;return(a*67108864+b)/9007199254740992}}
+const roundEven=x=>{const f=Math.floor(x),d=x-f;return d<0.5?f:d>0.5?f+1:f%2?f+1:f};
+const mod1=x=>{x%=1;return x<0?x+1:x};
+const wave=(m1,m2,h)=>{h=mod1(h);return h<1/6?m1+(m2-m1)*h*6:h<0.5?m2:h<2/3?m1+(m2-m1)*(2/3-h)*6:m1};
+function hsl(hue,sat,light){const h=mod1(hue),l=Math.min(Math.max(light,0),1),s=Math.min(Math.max(sat,0),1);let rgb;
+ if(s===0)rgb=[l,l,l];else{const m2=l<=0.5?l*(1+s):l+s-l*s,m1=2*l-m2;rgb=[wave(m1,m2,h+1/3),wave(m1,m2,h),wave(m1,m2,h-1/3)]}
+ return"#"+rgb.map(c=>roundEven(c*255).toString(16).padStart(2,"0")).join("")}
+export function luminance(color){const lin=[1,3,5].map(i=>{const c=parseInt(color.slice(i,i+2),16)/255;return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4});return 0.2126*lin[0]+0.7152*lin[1]+0.0722*lin[2]}
+export function contrast(a,b){const x=luminance(a),y=luminance(b);return(Math.max(x,y)+0.05)/(Math.min(x,y)+0.05)}
+function readable(hue,sat,grounds,minimum){const step=grounds.reduce((t,g)=>t+luminance(g),0)/grounds.length>0.18?-0.02:0.02;let light=0.5;
+ for(let i=0;i<50;i++){const c=hsl(hue,sat,light);if(grounds.every(g=>contrast(c,g)>=minimum))return c;light+=step}return step<0?"#000000":"#ffffff"}
+/** The --ui-* tokens of a seed: the same object, in the same order, as pysaiyanweboo.random_theme(seed). Every text pair meets WCAG AA by construction. */
+export function randomTheme(seed){const r=mersenne(seed),hue=r(),dark=r()<0.5,sat=0.15+r()*0.35,bgL=dark?0.07+r()*0.07:0.92+r()*0.06;
+ const bg=hsl(hue,sat,bgL),panel=hsl(hue,sat,Math.min(1,bgL+(dark?0.05:0.04))),grounds=[bg,panel];
+ const fg=readable(hue+(r()-0.5)*0.1,0.25,grounds,7),muted=readable(hue,0.12,grounds,4.5),border=hsl(hue,0.2,bgL+(dark?0.16:-0.16));
+ const accent=readable(hue+0.15+r()*0.5,0.55+r()*0.3,grounds,4.5),danger=readable(r()*0.03,0.7,grounds,4.5),radius=["0",".25rem",".5rem","1rem"][Math.floor(r()*4)];
+ return{"--ui-bg":bg,"--ui-panel":panel,"--ui-fg":fg,"--ui-muted":muted,"--ui-border":border,"--ui-accent":accent,"--ui-danger":danger,"--ui-radius":radius}}
+/** Put a seed's tokens on an element (the <body> by default) as inline custom properties; clearSeed() takes them off again. */
+export function applySeed(seed,target=document.body){const tokens=randomTheme(seed);for(const[name,value]of Object.entries(tokens))target.style.setProperty(name,value);
+ target.style.colorScheme=luminance(tokens["--ui-bg"])<0.18?"dark":"light";target.dataset.uiSeeded=String(seed);return tokens}
+export function clearSeed(target=document.body){for(const name of Object.keys(randomTheme(0)))target.style.removeProperty(name);target.style.removeProperty("color-scheme");delete target.dataset.uiSeeded}
+/** The seed dial: [data-ui-seed] inputs (range or number), [data-ui-seed-roll], [data-ui-seed-off], [data-ui-seed-out], and any [data-seed] element to pick by tap.
+    A named theme (bindTheme's controls) takes over again. The seed is remembered in this browser (keeper). Returns the seed in effect or null. */
+export function bindSeed(root=document,{key="pswb-seed",target=document.body}={}){
+ const dials=[...root.querySelectorAll("[data-ui-seed]")],outs=[...root.querySelectorAll("[data-ui-seed-out]")],picks=[...root.querySelectorAll("[data-seed]")];
+ const top=Math.max(1,...dials.map(d=>Number(d.max)||0)),show=seed=>{for(const d of dials)d.value=seed===null?d.min||"0":String(seed);for(const o of outs)o.textContent=seed===null?"–":String(seed);
+  for(const p of picks)p.toggleAttribute("data-picked",seed!==null&&Number(p.dataset.seed)===seed)};
+ const[read,write]=keeper(key);
+ const use=seed=>{applySeed(seed,target);show(seed);write(seed);return seed};
+ const off=()=>{clearSeed(target);show(null);write(null);return null};
+ const valid=text=>/^\d{1,10}$/.test(text)&&Number(text)<=2147483647;
+ for(const d of dials)d.addEventListener("input",()=>valid(d.value)&&use(Number(d.value)));
+ for(const b of root.querySelectorAll("[data-ui-seed-roll]"))b.addEventListener("click",()=>use(Math.floor(Math.random()*(top+1))));
+ for(const b of root.querySelectorAll("[data-ui-seed-off]"))b.addEventListener("click",off);
+ for(const p of picks)p.addEventListener("click",()=>use(Number(p.dataset.seed)));
+ for(const c of root.querySelectorAll("[data-ui-theme-switch],input[name=ui-theme]"))c.addEventListener("change",off);
+ const saved=read();
+ return valid(saved)?use(Number(saved)):off()}
+
+Object.assign(globalThis.PySaiyanWeBoo ??= {}, { contrast });
+</script><script type="module">/* PSWB imagestudio: the Ironmate image studio in the page (memory only). Scene checks, SVG, history, workspace files and the layers a click places are the functions of pysaiyanweboo.py (studio_*) and give the same text; the editor on top is the page's. Python is the reference; this must agree. Differences: text is measured with the installed fonts here (a fixed 0.65 em / 1 em estimate in Python), words and graphemes follow the same rules as Python (Latin, Hangul, kana and Han; the Japanese dictionary of Intl.Segmenter is not used, so every engine gives the same lines), and the clock hands use fdlibm's sin and cos written out here and in Python (V8's of Node 22), not the engine's Math.sin and Math.cos, which differ in the last bit between engines and versions. */
+function askConfirm(message,{title="",confirmLabel="確定",cancelLabel="やめる"}={}){
+  const make=(tag,props={},...kids)=>{const node=Object.assign(document.createElement(tag),props);node.append(...kids);return node};
+  const words=String(message),dialog=make("dialog",{className:"ui-sheet"});
+  const pick=(value,label,act)=>{const b=make("button",{type:"submit",className:"ui-button",value},label);b.dataset.uiConfirmAct=act;return b};
+  const shut=make("button",{className:"ui-sheet-close",value:"close",title:cancelLabel},"✕");shut.setAttribute("aria-label",cancelLabel);
+  dialog.dataset.uiSheet="";dialog.setAttribute("aria-label",title||words);
+  dialog.append(make("div",{className:"ui-sheet-head"},...(title?[make("h2",{className:"ui-sheet-title"},title)]:[]),make("form",{method:"dialog"},shut)),
+   make("div",{className:"ui-sheet-body"},make("p",{className:"ui-confirm-message"},words),
+    make("form",{method:"dialog",className:"ui-confirm-actions"},pick("confirm",confirmLabel,"ok"),pick("cancel",cancelLabel,"cancel"))));
+  dialog.addEventListener("click",e=>{   // the backdrop: the dialog itself, outside its box (as sheet.js)
+   const r=dialog.getBoundingClientRect();
+   if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close("cancel")});
+  return new Promise(resolve=>{dialog.addEventListener("close",()=>{dialog.remove();resolve(dialog.returnValue==="confirm")},{once:true});
+   document.body.append(dialog);dialog.showModal()});
+}
+async function copyText(value){const text=String(value);try{await navigator.clipboard.writeText(text)}catch(error){const box=document.createElement("textarea");box.value=text;box.setAttribute("readonly","");box.style.cssText="position:fixed;opacity:0";try{document.body.append(box);box.select();if(typeof document.execCommand!=="function"||!document.execCommand("copy"))throw error}finally{box.remove()}}}
+const SPACE="\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+export const pyStrip=s=>s.replace(new RegExp("^["+SPACE+"]+|["+SPACE+"]+$","g"),"");
+const MAX_IMAGE=32*1024*1024,IMAGE_TYPES=["image/png","image/jpeg","image/webp"];
+export const strip=s=>pyStrip(s.startsWith("\ufeff")?s.slice(1):s);
+const B64=/^[A-Za-z0-9+/]*={0,2}$/,DATA=/^data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?((?:;[a-z0-9.+-]+=[a-z0-9.+-]+)*);base64,/i;
+export const shelfMaxChars=n=>4*Math.floor((n+2)/3);
+export function sniffImageMime(b){return b.length>=8&&b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47&&b[4]===0x0d&&b[5]===0x0a&&b[6]===0x1a&&b[7]===0x0a?"image/png":b.length>=3&&b[0]===0xff&&b[1]===0xd8&&b[2]===0xff?"image/jpeg":
+ b.length>=12&&b[0]===0x52&&b[1]===0x49&&b[2]===0x46&&b[3]===0x46&&b[8]===0x57&&b[9]===0x45&&b[10]===0x42&&b[11]===0x50?"image/webp":null}
+export function decodeImageText(input,maxBytes=MAX_IMAGE){
+ const fail=category=>({ok:false,category});let text=strip(input);if(!text)return fail("empty");
+ let declared=null;const m=DATA.exec(text);
+ if(m){declared=(m[1]||"").toLowerCase()||null;if(declared==="image/jpg")declared="image/jpeg";text=text.slice(m[0].length)}
+ else if(text.slice(0,5).toLowerCase()==="data:")return fail("bad_data_uri");
+ if(declared!==null&&!IMAGE_TYPES.includes(declared))return fail("unsupported_type");
+ const encoded=text.replace(/[ \t\r\n\f\v]+/g,"");if(!encoded)return fail("empty");
+ if(encoded.length>shelfMaxChars(maxBytes))return fail("too_large");
+ if(encoded.length%4||!B64.test(encoded))return fail("bad_base64");
+ const pad=encoded.endsWith("==")?2:encoded.endsWith("=")?1:0,n=encoded.length/4*3-pad;
+ if(n<=0)return fail("empty");if(n>maxBytes)return fail("too_large");
+ const head=atob(encoded.slice(0,16)),mime=sniffImageMime(Uint8Array.from(head,c=>c.charCodeAt(0)));
+ if(mime===null)return fail("unsupported_format");if(declared!==null&&declared!==mime)return fail("mismatch");
+ return{ok:true,format:mime.slice(6),mime,bytes:n,data:encoded}}
+class ClipErr extends Error{constructor(code,category=null){super(code);this.code=code;this.category=category}}
+const clipError=(code,category=null)=>new ClipErr(code,category);
+const fromBase64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+export function toBase64(bytes){let out="";for(let i=0;i<bytes.length;i+=0x8000)out+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(out)}
+export function clipboardTextImage(text,maxBytes=MAX_IMAGE){const value=strip(text),explicit=/^data:image(?:\/|[;,]|$)/i.test(value),prefix=value.replace(/[ \t\r\n\f\v]+/g,"").slice(0,16);
+ const recognised=/^[A-Za-z0-9+/]{16}$/.test(prefix)&&sniffImageMime(fromBase64(prefix))!==null,r=decodeImageText(value,maxBytes);
+ if(r.ok)return r;if(explicit||recognised)throw clipError("clipboard-invalid-image",r.category);return null}
+export async function clipboardPick(clip,importer,mode="import",maxBytes=MAX_IMAGE){
+ const hasText=!!clip&&typeof clip.readText==="function",hasRead=!!clip&&typeof clip.read==="function";
+ if(!(hasText||hasRead))return{ok:false,code:"clipboard-unsupported"};
+ const failures=[],REFUSED=["NotAllowedError","SecurityError","NotSupportedError"];let text="";
+ const take=async(data,mime,source)=>{try{return{ok:true,source,mime,size:data.length,imported:await importer(data,mime)}}catch(e){return{ok:false,code:"clipboard-invalid-image",category:"rejected"}}};
+ if(hasText){try{text=await clip.readText()}catch(e){failures.push([e.name,null])}
+  let payload;try{payload=clipboardTextImage(text,maxBytes)}catch(e){if(mode==="shelf")return{ok:true,source:"plain",text:strip(text),refused:e.category};return{ok:false,code:e.code,category:e.category}}
+  if(payload)return take(fromBase64(payload.data),payload.mime,"text")}
+ if(hasRead){let items=[];try{items=await clip.read()}catch(e){failures.push([e.name,null])}
+  for(const item of items)for(const kind of item.types.filter(t=>IMAGE_TYPES.includes(t))){let data;
+   try{const blob=await item.getType(kind);if(blob.size>maxBytes)throw clipError("clipboard-invalid-image","too_large");data=new Uint8Array(await blob.arrayBuffer())}
+   catch(e){failures.push(e instanceof ClipErr?[e.code,e.category]:REFUSED.includes(e.name)?[e.name,null]:["clipboard-invalid-image","unreadable"]);continue}
+   const done=await take(data,kind,"item");if(done.ok)return done;failures.push([done.code,done.category])}}
+ if(mode==="shelf"&&strip(text)&&!failures.some(f=>f[0]==="clipboard-invalid-image"))return{ok:true,source:"plain",text:strip(text),refused:null};
+ if(failures.some(f=>f[0]==="NotAllowedError"||f[0]==="SecurityError"))return{ok:false,code:"clipboard-denied"};
+ const bad=failures.find(f=>f[0]==="clipboard-invalid-image");if(bad)return{ok:false,code:"clipboard-invalid-image",category:bad[1]};
+ if(failures.length)return{ok:false,code:failures.every(f=>f[0]==="NotSupportedError")?"clipboard-unsupported":"clipboard-read-failed"};
+ return{ok:false,code:"clipboard-no-image"}}
+export const CLIPBOARD_MESSAGES={"clipboard-unsupported":"This browser cannot read the clipboard here. Use the file picker or paste into the box.","clipboard-denied":"Reading the clipboard is not allowed. Check the permission, or use the file picker or paste into the box.",
+ "clipboard-invalid-image":"The image on the clipboard is not valid.","clipboard-read-failed":"Could not read the clipboard. Try again, or use the file picker.","clipboard-no-image":"The clipboard has no PNG, JPEG or WebP image, or image text."};
+export function pngBase64Text(bytes,dataUri=true){if(!(bytes.length>=8&&sniffImageMime(bytes)==="image/png"))throw new Error("not a PNG");if(bytes.length>MAX_IMAGE)throw new Error("over 32 MiB");const text=toBase64(bytes);return dataUri?"data:image/png;base64,"+text:text}
+export const SCHEMA="ironmate-image-studio/1",WORKSPACE_SCHEMA="ironmate-studio-workspace/1",WORKSPACE_MAX_BYTES=33554432,PALETTE=["#440154", "#3B528B", "#21918C", "#5EC962", "#FDE725"];
+export const FILL="#18a7a1",STROKE="#183c42",BACKGROUND="#F8F7F2";
+const WSPACE=" \u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2008\u2009\u200a\u205f\u3000",MIDLETTER=":\u00b7\u0387\u055f\u05f4\u2027\ufe13\ufe55\uff1a",MIDNUM=",;\u037e\u0589\u060c\u060d\u07f8\u2044\ufe10\ufe14\ufe50\ufe54\uff0c\uff1b",MIDNUMLET=".\u2018\u2019\u2024\ufe52\uff07\uff0e'",NEWLINE="\n\r\u000b\f\u0085\u2028\u2029";
+const KATAKANA=[[12449, 12538], [12540, 12543], [12784, 12799], [13008, 13054], [13056, 13143], [65382, 65437]],HAN_HIRAGANA=[[11904, 12255], [12293, 12295], [12321, 12329], [12344, 12347], [12353, 12438], [12445, 12447], [13312, 19903], [19968, 40959], [63744, 64255], [110593, 110879], [131072, 195103]],PICTOGRAPHIC=[[169, 169], [174, 174], [8252, 8252], [8265, 8265], [8482, 8482], [8505, 8505], [8596, 8601], [8617, 8618], [8986, 8987], [9000, 9000], [9167, 9167], [9193, 9203], [9208, 9210], [9410, 9410], [9642, 9643], [9654, 9654], [9664, 9664], [9723, 9726], [9728, 9732], [9742, 9742], [9745, 9745], [9748, 9749], [9752, 9752], [9757, 9757], [9760, 9760], [9762, 9763], [9766, 9766], [9770, 9770], [9774, 9775], [9784, 9786], [9792, 9792], [9794, 9794], [9800, 9811], [9823, 9824], [9827, 9827], [9829, 9830], [9832, 9832], [9851, 9851], [9854, 9855], [9874, 9879], [9881, 9881], [9883, 9884], [9888, 9889], [9895, 9895], [9898, 9899], [9904, 9905], [9917, 9918], [9924, 9925], [9928, 9928], [9934, 9935], [9937, 9937], [9939, 9940], [9961, 9962], [9968, 9973], [9975, 9978], [9981, 9981], [9986, 9986], [9989, 9989], [9992, 9997], [9999, 9999], [10002, 10002], [10004, 10004], [10006, 10006], [10013, 10013], [10017, 10017], [10024, 10024], [10035, 10036], [10052, 10052], [10055, 10055], [10060, 10060], [10062, 10062], [10067, 10069], [10071, 10071], [10083, 10084], [10133, 10135], [10145, 10145], [10160, 10160], [10175, 10175], [10548, 10549], [11013, 11015], [11035, 11036], [11088, 11088], [11093, 11093], [12336, 12336], [12349, 12349], [12951, 12951], [12953, 12953], [126980, 126980], [127020, 127023], [127124, 127135], [127151, 127152], [127168, 127168], [127183, 127184], [127222, 127231], [127344, 127345], [127358, 127359], [127374, 127374], [127377, 127386], [127406, 127461], [127489, 127503], [127514, 127514], [127535, 127535], [127538, 127546], [127548, 127551], [127561, 127583], [127590, 127777], [127780, 127891], [127894, 127895], [127897, 127899], [127902, 127984], [127987, 127989], [127991, 127994], [128000, 128253], [128255, 128317], [128329, 128334], [128336, 128359], [128367, 128368], [128371, 128378], [128391, 128391], [128394, 128397], [128400, 128400], [128405, 128406], [128420, 128421], [128424, 128424], [128433, 128434], [128444, 128444], [128450, 128452], [128465, 128467], [128476, 128478], [128481, 128481], [128483, 128483], [128488, 128488], [128495, 128495], [128499, 128499], [128506, 128591], [128640, 128709], [128715, 128722], [128725, 128741], [128745, 128745], [128747, 128752], [128755, 128767], [128986, 129023], [129036, 129039], [129096, 129103], [129114, 129119], [129160, 129167], [129198, 129199], [129212, 129215], [129218, 129231], [129241, 129279], [129292, 129338], [129340, 129349], [129351, 129535], [129624, 129631], [129646, 129791], [130048, 131069]];
+const WORD_OVERRIDES=[["AHLetter", [[184, 184], [706, 709], [722, 727], [734, 735], [741, 747], [749, 749], [751, 767], [1370, 1372], [1374, 1374], [1418, 1418], [1523, 1523], [1536, 1541], [1643, 1643], [1757, 1757], [1807, 1807], [2192, 2193], [2274, 2274], [4254, 4255], [6618, 6618], [6622, 6623], [6816, 6822], [6824, 6829], [9398, 9449], [42760, 42774], [42784, 42785], [42889, 42890], [43639, 43641], [43742, 43743], [43867, 43867], [69821, 69821], [69837, 69837], [71482, 71483], [71487, 71487], [127280, 127305], [127312, 127337], [127344, 127369]]], ["Other", [[65040, 65040], [65044, 65044], [110576, 110579], [110581, 110587], [110589, 110590]]], ["Katakana", [[12337, 12341]]], ["MidNum", [[1644, 1644]]], ["Extend", [[65438, 65439]]]],GRAPHEME_OVERRIDES=[["Extend", [[3635, 3635], [3763, 3763], [65438, 65439]]], ["Prepend", [[1536, 1541], [1757, 1757], [1807, 1807], [2192, 2193], [2274, 2274], [3406, 3406], [69821, 69821], [69837, 69837], [70082, 70083], [71999, 71999], [72001, 72001], [72324, 72329], [73030, 73030], [73474, 73474]]], ["Other", [[4139, 4140], [4152, 4152], [4194, 4196], [4199, 4205], [4227, 4227], [4231, 4236], [4239, 4239], [4250, 4252], [6753, 6753], [6755, 6756], [43643, 43643], [43645, 43645], [71456, 71457]]]];
+const heatmapDefaultPalette=["#440154", "#3B528B", "#21918C", "#5EC962", "#FDE725"];
+export function heatmapColor(v,lo,hi,levels=0,palette=heatmapDefaultPalette){
+ if(!Array.isArray(palette)||palette.length<2||palette.length>256||
+    [...palette].some(stop=>typeof stop!=="string"||stop.length!==7||!/^#[0-9a-f]{6}$/i.test(stop)))throw new TypeError("配色には2〜256個の #RRGGBB が必要です");
+ if(v===null)return"none";
+ if(![v,lo,hi].every(Number.isFinite)||lo>hi||!Number.isInteger(levels)||(levels!==0&&(levels<2||levels>256)))throw new TypeError("色の範囲または段階数が不正です");
+ let t=hi===lo?0.5:Math.max(0,Math.min(1,(v-lo)/(hi-lo)));if(levels)t=Math.round(t*(levels-1))/(levels-1);
+ const p=t*(palette.length-1),i=Math.min(palette.length-2,Math.floor(p)),a=palette[i].match(/\w\w/g).map(x=>parseInt(x,16)),b=palette[i+1].match(/\w\w/g).map(x=>parseInt(x,16));
+ return"#"+a.map((x,j)=>Math.round(x+(b[j]-x)*(p-i)).toString(16).padStart(2,"0")).join("").toUpperCase()}
+export class StudioError extends Error{}
+const fail=message=>{throw new StudioError(message)};
+export const clone=x=>JSON.parse(JSON.stringify(x));
+export const escape=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"})[c]);
+const num=(v,lo,hi)=>typeof v==="number"&&Number.isFinite(v)&&v>=lo&&v<=hi,color=c=>typeof c==="string"&&/^(#[0-9a-f]{6}|none)$/i.test(c);
+export function heatColor(v,lo,hi,levels=0,palette){
+ try{return heatmapColor(v,lo,hi,levels,palette)}catch(error){fail(error.message)}}
+const safe=v=>Number.isFinite(v)&&!(Number.isInteger(v)&&!Number.isSafeInteger(v));
+export function matrix(source){
+ let t;
+ if(Array.isArray(source))t={z:source};
+ else if(Array.isArray(source?.data)){const traces=source.data.filter(t=>t.type==="heatmap");if(traces.length!==1)fail("heatmapトレースは1つにしてください");t=traces[0]}
+ else t=source;
+ const z=t?.z,cols=z?.[0]?.length;
+ if(!Array.isArray(z)||!cols||z.length*cols>4096||z.some(r=>!Array.isArray(r)||r.length!==cols))fail("1〜4096セルの長方形の数値行列が必要です");
+ const values=z.flat().filter(v=>v!==null);
+ if(values.some(v=>!safe(v)))fail("有限の数値またはnullを指定してください（巨大な整数は非対応）");
+ const low=t.zmin??(values.length?Math.min(...values):0),high=t.zmax??(values.length?Math.max(...values):1);
+ if([low,high].some(v=>!safe(v)))fail("色の範囲には有限の安全な数値を指定してください");
+ heatColor(low,low,high);
+ const xlabels=t.x??Array.from({length:cols},(_,i)=>i),ylabels=t.y??Array.from({length:z.length},(_,i)=>i);
+ if(!Array.isArray(xlabels)||!Array.isArray(ylabels)||xlabels.length!==cols||ylabels.length!==z.length)fail("軸ラベルの数が一致しません");
+ return{z:clone(z),xlabels:clone(xlabels),ylabels:clone(ylabels),low,high,levels:0,labels:true}}
+const KINDS=["rect","ellipse","triangle","text","image","heatmap","arrow","clock"];
+export function validate(scene){
+ if(scene?.schema!==SCHEMA||!Number.isInteger(scene.width)||!Number.isInteger(scene.height)||!num(scene.width,64,4096)||!num(scene.height,64,4096)||scene.width*scene.height>4194304||!color(scene.background)||!Array.isArray(scene.layers)||scene.layers.length>100)
+  fail("シーンの形式・サイズが不正です（最大100レイヤー、4MP）");
+ const ids=new Set();let imageBytes=0;
+ for(const l of scene.layers){
+  if(!l||typeof l.id!=="string"||l.id.length>100||ids.has(l.id)||!KINDS.includes(l.kind))fail("レイヤーのIDまたは種類が不正です");
+  ids.add(l.id);
+  for(const f of["x","y"])if(!num(l[f],-8192,8192))fail("位置が不正です");
+  for(const f of["w","h"])if(!num(l[f],1,8192))fail("サイズが不正です");
+  if(!num(l.rotation,-360,360)||!num(l.opacity,0,1))fail("角度または不透明度が不正です");
+  if(l.mono!==undefined&&typeof l.mono!=="boolean")fail("単色設定が不正です");
+  if(l.mono&&!color(l.fill))fail("単色の色が不正です");
+  if(l.kind==="text"){
+   if(l.wrap!==undefined&&typeof l.wrap!=="boolean")fail("折り返しの指定が不正です");
+   if(l.bold!==undefined&&typeof l.bold!=="boolean")fail("太字の指定が不正です");
+   if(l.font!==undefined&&!["sans","mono"].includes(l.font))fail("フォント設定が不正です");
+   if(typeof l.text!=="string"||l.text.length>2000||!num(l.fontSize,4,512)||!color(l.fill))fail("テキストが不正です")}
+  else if(l.kind==="image"){
+   if(typeof l.src!=="string"||l.src.length>12000000||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(l.src))fail("画像は埋め込みPNGが必要です");
+   imageBytes+=l.src.length;if(imageBytes>20000000)fail("シーンの画像合計は20MB以下にしてください");
+   if(!Number.isInteger(l.cell)||!num(l.cell,1,512)||!Number.isInteger(l.levels)||!num(l.levels,2,256))fail("モザイク設定が不正です");
+   if(l.sampling!==undefined&&!["pixelated","smooth"].includes(l.sampling))fail("補間方式が不正です")}
+  else if(l.kind==="heatmap"){matrix({z:l.z,x:l.xlabels,y:l.ylabels,zmin:l.low,zmax:l.high});heatColor(l.low,l.low,l.high,l.levels,l.palette)}
+  else if(!color(l.fill)||!color(l.stroke)||!num(l.strokeWidth,0,64))fail("図形の色または線幅が不正です");
+  if(l.kind==="arrow"){arrowGeometry(l.w,l.h,l.headSize,l.headPlacement);if(l.headStyle!==undefined&&!["triangle","beginner"].includes(l.headStyle))fail("矢羽根の形が不正です")}
+  if(l.kind==="clock"&&(!Number.isInteger(l.hour)||!num(l.hour,0,23)||!Number.isInteger(l.minute)||!num(l.minute,0,59)))fail("時計の時刻が不正です")}
+ return clone(scene)}
+export function mosaicRGBA(data,width,height,cell,levels=256){
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width*height>4194304||data.length!==width*height*4||!Number.isInteger(cell)||cell<1||cell>512||!Number.isInteger(levels)||levels<2||levels>256)fail("モザイク入力が不正です");
+ const out=new Uint8ClampedArray(data.length);
+ for(let y=0;y<height;y+=cell)for(let x=0;x<width;x+=cell){
+  const endX=Math.min(width,x+cell),endY=Math.min(height,y+cell),sums=[0,0,0];let alpha=0,count=0;
+  for(let j=y;j<endY;j++)for(let i=x;i<endX;i++){const n=(j*width+i)*4,a=data[n+3];alpha+=a;count++;for(let c=0;c<3;c++)sums[c]+=data[n+c]*a}
+  const rgba=sums.map(s=>Math.round(Math.round(((alpha?Math.round(s/alpha):0)/255)*(levels-1))/(levels-1)*255));rgba.push(Math.round(alpha/count));
+  for(let j=y;j<endY;j++)for(let i=x;i<endX;i++)out.set(rgba,(j*width+i)*4)}
+ return out}
+export function arrowGeometry(w,h,head=28,placement="tip"){
+ if(!num(w,1,8192)||!num(h,1,8192)||!num(head,1,512)||!["tip","middle"].includes(placement))fail("矢印の寸法が不正です");
+ const size=Math.min(head,w,h),cx=placement==="middle"?w/2:w-size/2;
+ return{line:[0,h/2,w,h/2],points:[[cx+size/2,h/2],[cx-size/2,h/2+size/2],[cx-size/2,h/2-size/2]]}}
+export function outputSize(scene,scale=1){
+ if(!num(scale,0.25,8))fail("出力倍率は0.25〜8です");
+ const width=Math.round(scene.width*scale),height=Math.round(scene.height*scale);
+ if(width>8192||height>8192||width*height>16777216)fail("出力は各辺8192px・合計16MP以下にしてください");
+ return{width,height}}
+export function pngPayload(bytes){
+ const a=Uint8Array.from(bytes),signature=[137,80,78,71,13,10,26,10];
+ if(a.length<8||a.length>32*1024*1024||signature.some((v,i)=>a[i]!==v))fail("32MiB以下のPNGが必要です");
+ let binary="";for(let i=0;i<a.length;i+=8192)binary+=String.fromCharCode(...a.subarray(i,i+8192));
+ const base64=btoa(binary);return{base64,dataUri:"data:image/png;base64,"+base64,mimeType:"image/png",bytes:a.length}}
+export const textFont=l=>l.font==="mono"?`${l.wrap?"'MS Gothic', ":""}ui-monospace, 'Noto Sans Mono', monospace`:"Meiryo, 'Noto Sans', sans-serif, 'Noto Color Emoji'";
+// Text width: the installed font's own metrics once the page asks for them (useCanvasMetrics), otherwise the fixed estimate Python uses (0.65 em printable ASCII, 1 em the rest).
+let canvasContext=null;
+export function useCanvasMetrics(on){canvasContext=on?document.createElement("canvas").getContext("2d"):null;return canvasContext!==null}
+export function measureText(text,l){
+ if(canvasContext){canvasContext.font=`${l.bold?700:400} ${l.fontSize}px ${textFont(l)}`;return canvasContext.measureText(text).width}
+ return Array.from(text).reduce((n,c)=>n+(/^[\x20-\x7e]$/.test(c)?0.65:1),0)*l.fontSize}
+const inRanges=(cp,ranges)=>ranges.some(([low,high])=>low<=cp&&cp<=high),cpOf=ch=>ch.codePointAt(0),count=text=>Array.from(text).length;
+function wordClass(ch){
+ const cp=cpOf(ch);
+ if(NEWLINE.includes(ch))return"NL";
+ if(cp===0x200D)return"ZWJ";
+ for(const[kind,ranges]of WORD_OVERRIDES)if(inRanges(cp,ranges))return kind;
+ if(/[\p{Mn}\p{Me}\p{Mc}]/u.test(ch)||(/\p{Cf}/u.test(ch)&&cp!==0x200B)||(cp>=0x1F3FB&&cp<=0x1F3FF))return"Extend";
+ if(WSPACE.includes(ch))return"Space";
+ if(cp>=0x1F1E6&&cp<=0x1F1FF)return"RI";
+ if(inRanges(cp,KATAKANA))return"Katakana";
+ if(inRanges(cp,HAN_HIRAGANA))return"Other";
+ if(cp>=0xAC00&&cp<=0xD7A3)return"Hangul";
+ if(cp===0x22)return"DQ";
+ if(/\p{Lo}/u.test(ch)&&((cp>=0x5D0&&cp<=0x5EA)||(cp>=0x5EF&&cp<=0x5F2)||(cp>=0xFB1D&&cp<=0xFB4F)))return"HL";
+ if(/[\p{Lu}\p{Ll}\p{Lt}\p{Lm}\p{Lo}\p{Nl}]/u.test(ch))return"AHLetter";
+ if(/\p{Nd}/u.test(ch))return"Numeric";
+ if(/\p{Pc}/u.test(ch)||cp===0x202F)return"ExtendNumLet";
+ if(MIDLETTER.includes(ch))return"MidLetter";
+ if(MIDNUM.includes(ch))return"MidNum";
+ if(MIDNUMLET.includes(ch))return"MidNumLetQ";
+ return"Other"}
+// Word and space segments of one line (Python: studio_words): Unicode word rules for Latin, Hangul and similar scripts, each Han or Hiragana character alone, Katakana runs together. The same in every engine.
+export function words(text){
+ const clusters=[];
+ for(const ch of text){
+  const kind=wordClass(ch),last=clusters[clusters.length-1];
+  if(ch==="\n"&&last&&last[0]==="\r"){last[0]+=ch;continue}
+  if((kind==="Extend"||kind==="ZWJ")&&last&&last[1]!=="NL"){last[0]+=ch;last[2]=kind==="ZWJ"}
+  else clusters.push([ch,kind==="Extend"||kind==="ZWJ"?"Other":kind,kind==="ZWJ"])}
+ const segments=[],letter=["AHLetter","HL"];let current="";
+ clusters.forEach(([chunk,b],i)=>{
+  if(i===0){current=chunk;return}
+  const a=clusters[i-1][1],before=i>=2?clusters[i-2][1]:null,after=i+1<clusters.length?clusters[i+1][1]:null;let glue=false;
+  if(a==="NL"||b==="NL")glue=false;
+  else if(clusters[i-1][2]&&inRanges(cpOf(chunk),PICTOGRAPHIC))glue=true;
+  else if(a==="Space"&&b==="Space"&&count(clusters[i-1][0])===1)glue=true;
+  else if(letter.includes(a)&&letter.includes(b))glue=true;
+  else if(letter.includes(a)&&(b==="MidLetter"||b==="MidNumLetQ")&&letter.includes(after))glue=true;
+  else if(letter.includes(before)&&(a==="MidLetter"||a==="MidNumLetQ")&&letter.includes(b))glue=true;
+  else if(a==="HL"&&b==="MidNumLetQ"&&chunk[0]==="'")glue=true;
+  else if(a==="HL"&&b==="DQ"&&after==="HL")glue=true;
+  else if(before==="HL"&&a==="DQ"&&b==="HL")glue=true;
+  else if(a==="Numeric"&&b==="Numeric")glue=true;
+  else if((letter.includes(a)&&b==="Numeric")||(a==="Numeric"&&letter.includes(b)))glue=true;
+  else if(a==="Numeric"&&(b==="MidNum"||b==="MidNumLetQ")&&after==="Numeric")glue=true;
+  else if(before==="Numeric"&&(a==="MidNum"||a==="MidNumLetQ")&&b==="Numeric")glue=true;
+  else if(a==="Katakana"&&b==="Katakana")glue=true;
+  else if(a==="Hangul"&&b==="Hangul"&&count(clusters[i-1][0])===1)glue=true;
+  else if([...letter,"Numeric","Katakana","ExtendNumLet"].includes(a)&&b==="ExtendNumLet")glue=true;
+  else if(a==="ExtendNumLet"&&[...letter,"Numeric","Katakana"].includes(b))glue=true;
+  else if(a==="RI"&&b==="RI"){let run=0,j=i-1;while(j>=0&&clusters[j][1]==="RI"){run++;j--}glue=run%2===1}
+  if(glue)current+=chunk;else{segments.push(current);current=chunk}});
+ if(clusters.length)segments.push(current);
+ return segments}
+function graphemeKind(ch){
+ const cp=cpOf(ch);
+ for(const[kind,ranges]of GRAPHEME_OVERRIDES)if(inRanges(cp,ranges))return kind;
+ return/[\p{Mn}\p{Me}\p{Mc}]/u.test(ch)||cp===0x200C||cp===0x200D||(cp>=0x1F3FB&&cp<=0x1F3FF)||(cp>=0xE0020&&cp<=0xE007F)?"Extend":"Other"}
+const isControl=(ch,kind=graphemeKind(ch))=>/[\p{Cc}\p{Zl}\p{Zp}]/u.test(ch)||(/\p{Cf}/u.test(ch)&&kind==="Other");
+function hangulClass(cp){
+ if((cp>=0x1100&&cp<=0x115F)||(cp>=0xA960&&cp<=0xA97C))return"L";
+ if((cp>=0x1160&&cp<=0x11A7)||(cp>=0xD7B0&&cp<=0xD7C6))return"V";
+ if((cp>=0x11A8&&cp<=0x11FF)||(cp>=0xD7CB&&cp<=0xD7FB))return"T";
+ if(cp>=0xAC00&&cp<=0xD7A3)return(cp-0xAC00)%28===0?"LV":"LVT";
+ return""}
+// User-perceived characters (Python: studio_graphemes): a letter with its marks, a Hangul syllable, an emoji with modifiers and joiners, a flag.
+export function graphemes(text){
+ const out=[];let riRun=0;
+ for(const ch of text){
+  if(ch==="\n"&&out.length&&out[out.length-1]==="\r"){out[out.length-1]+=ch;riRun=0;continue}
+  const cp=cpOf(ch),kind=graphemeKind(ch),isRI=cp>=0x1F1E6&&cp<=0x1F1FF;
+  const lastChars=out.length?Array.from(out[out.length-1]):[],lastCh=lastChars[lastChars.length-1];
+  if(out.length&&!isControl(ch,kind)&&!isControl(lastCh)){
+   const lastCp=cpOf(lastCh);let joined=kind==="Extend"||kind==="SpacingMark"||graphemeKind(lastCh)==="Prepend";
+   if(!joined&&lastCp===0x200D&&inRanges(cp,PICTOGRAPHIC)&&inRanges(cpOf(lastChars[0]),PICTOGRAPHIC))joined=true;
+   if(!joined&&isRI&&riRun%2===1)joined=true;
+   if(!joined){const a=hangulClass(lastCp),b=hangulClass(cp);joined=!!(a&&b)&&((a==="L"&&["L","V","LV","LVT"].includes(b))||(["LV","V"].includes(a)&&["V","T"].includes(b))||(["LVT","T"].includes(a)&&b==="T"))}
+   if(joined){out[out.length-1]+=ch;riRun=isRI?riRun+1:0;continue}}
+  out.push(ch);riRun=isRI?riRun+1:0}
+ return out}
+export function textLayout(l,measure=text=>measureText(text,l)){
+ return l.text.replace(/\r\n?/g,"\n").split("\n").map(paragraph=>{
+  if(!l.wrap||!paragraph)return[paragraph];
+  const lines=[];let line="";const flush=()=>{lines.push(line.replace(/[ \t]+$/,""));line=""};
+  for(const token of words(paragraph)){
+   if(!line&&lines.length&&/^[ \t]+$/.test(token))continue;
+   if(measure(line+token)<=l.w){line+=token;continue}
+   if(line)flush();
+   if(lines.length&&/^[ \t]+$/.test(token))continue;
+   if(measure(token)<=l.w){line=token;continue}
+   for(const glyph of graphemes(token)){if(line&&measure(line+glyph)>l.w)flush();line+=glyph}}
+  if(line||!lines.length)lines.push(line);
+  return lines})}
+// fdlibm's sin and cos with plain arithmetic (Python: studio_sin, studio_cos), for |x| up to 8: the hands of a clock are drawn with these in every engine, so the SVG text is the same everywhere.
+const F64=new DataView(new ArrayBuffer(8)),SIN=[-1.66666666666666324348e-01,8.33333333332248946124e-03,-1.98412698298579493134e-04,2.75573137070700676789e-06,-2.50507602534068634195e-08,1.58969099521155010221e-10],
+ COS=[4.16666666666666019037e-02,-1.38888888888741095749e-03,2.48015872894767294178e-05,-2.75573143513906633035e-07,2.08757232129817482790e-09,-1.13596475577881948265e-11],
+ PIO2=[6.36619772367581382433e-01,1.57079632673412561417e+00,6.07710050650619224932e-11,6.07710050630396597660e-11,2.02226624879595063154e-21,2.02226624871116645580e-21,8.47842766036889956997e-32],
+ NPIO2_HW=[0x3FF921FB,0x400921FB,0x4012D97C,0x401921FB,0x401F6A7A,0x4022D97C,0x4025FDBB,0x402921FB];
+const high=x=>{F64.setFloat64(0,x);return F64.getUint32(0)};
+function ksin(x,y,iy){const z=x*x,v=z*x,s=SIN,r=s[1]+z*(s[2]+z*(s[3]+z*(s[4]+z*s[5])));return iy===0?x+v*(s[0]+z*r):x-((z*(0.5*y-v*r)-y)-v*s[0])}
+function kcos(x,y){
+ const ix=high(x)&0x7fffffff;if(ix<0x3e400000&&Math.trunc(x)===0)return 1;
+ const c=COS,z=x*x,r=z*(c[0]+z*(c[1]+z*(c[2]+z*(c[3]+z*(c[4]+z*c[5])))));
+ if(ix<0x3FD33333)return 1-(0.5*z-(z*r-x*y));
+ let qx;if(ix>0x3fe90000)qx=0.28125;else{F64.setUint32(0,ix-0x00200000);F64.setUint32(4,0);qx=F64.getFloat64(0)}
+ return(1-qx)-((0.5*z-qx)-(z*r-x*y))}
+function reduce(x){
+ const hx=high(x),ix=hx&0x7fffffff,[inv,p1,p1t,p2,p2t,p3,p3t]=PIO2;
+ if(ix<0x4002d97c){
+  if(hx<0x80000000){let z=x-p1;if(ix!==0x3ff921fb){const y0=z-p1t;return[1,y0,(z-y0)-p1t]}z-=p2;const y0=z-p2t;return[1,y0,(z-y0)-p2t]}
+  let z=x+p1;if(ix!==0x3ff921fb){const y0=z+p1t;return[-1,y0,(z-y0)+p1t]}z+=p2;const y0=z+p2t;return[-1,y0,(z-y0)+p2t]}
+ if(!(Math.abs(x)<=8))fail("角度が大きすぎます");
+ let t=Math.abs(x);const n=Math.trunc(t*inv+0.5),fn=n;let r=t-fn*p1,w=fn*p1t,y0=r-w;
+ if(!(n<32&&ix!==NPIO2_HW[n-1])){
+  const j=ix>>>20;let i=j-((high(y0)>>>20)&0x7ff);
+  if(i>16){t=r;w=fn*p2;r=t-w;w=fn*p2t-((t-r)-w);y0=r-w;i=j-((high(y0)>>>20)&0x7ff);if(i>49){t=r;w=fn*p3;r=t-w;w=fn*p3t-((t-r)-w);y0=r-w}}}
+ const y1=(r-y0)-w;
+ return hx>=0x80000000?[-n,-y0,-y1]:[n,y0,y1]}
+export function sin(x){
+ if((high(x)&0x7fffffff)<=0x3fe921fb)return ksin(x,0,0);
+ const[n,y0,y1]=reduce(x),k=n&3;return k===0?ksin(y0,y1,1):k===1?kcos(y0,y1):k===2?-ksin(y0,y1,1):-kcos(y0,y1)}
+export function cos(x){
+ if((high(x)&0x7fffffff)<=0x3fe921fb)return kcos(x,0);
+ const[n,y0,y1]=reduce(x),k=n&3;return k===0?kcos(y0,y1):k===1?-ksin(y0,y1,1):k===2?-kcos(y0,y1):ksin(y0,y1,1)}
+const hexId=id=>Array.from(id).map(c=>c.codePointAt(0).toString(16)).join("-");
+export function layerSVG(l,imageSource=x=>x.src){
+ let body="";
+ if(["rect","ellipse","triangle"].includes(l.kind)){
+  const attrs=`fill="${l.fill}" stroke="${l.stroke}" stroke-width="${l.strokeWidth}"`;
+  if(l.kind==="rect")body=`<rect width="${l.w}" height="${l.h}" ${attrs}/>`;
+  if(l.kind==="ellipse")body=`<ellipse cx="${l.w/2}" cy="${l.h/2}" rx="${l.w/2}" ry="${l.h/2}" ${attrs}/>`;
+  if(l.kind==="triangle")body=`<polygon points="${l.w/2},0 ${l.w},${l.h} 0,${l.h}" ${attrs}/>`}
+ else if(l.kind==="text"){
+  body=`<text xml:space="preserve" fill="${l.fill}" font-family="${textFont(l)}" font-size="${l.fontSize}" font-weight="${l.bold?"700":"400"}" dominant-baseline="text-before-edge">`+textLayout(l).flat().map((line,i)=>`<tspan x="0" y="${i*l.fontSize*1.3}">${escape(line)}</tspan>`).join("")+"</text>"}
+ else if(l.kind==="image")body=`<image href="${escape(imageSource(l))}" width="${l.w}" height="${l.h}" preserveAspectRatio="none" image-rendering="${l.sampling==="smooth"?"auto":"pixelated"}"/>`;
+ else if(l.kind==="arrow"){
+  const g=arrowGeometry(l.w,l.h,l.headSize,l.headPlacement);
+  body=`<line x1="${g.line[0]}" y1="${g.line[1]}" x2="${g.line[2]}" y2="${g.line[3]}" stroke="${l.stroke}" stroke-width="${l.strokeWidth}"/>`;
+  if(l.headStyle==="beginner"){
+   const size=Math.min(l.headSize??28,l.w,l.h),x=g.points[0][0]-size,y=l.h/2-size/2,id="head-"+hexId(l.id);
+   body+=`<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 100 100"><defs><mask id="${id}" mask-type="alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-family="'Noto Color Emoji', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif" font-size="90" transform="rotate(-90 50 50)">🔰</text></mask></defs><rect width="100" height="100" fill="#000000" mask="url(#${id})"/></svg>`}
+  else body+=`<polygon points="${g.points.map(p=>p.join(",")).join(" ")}" fill="${l.stroke}"/>`}
+ else if(l.kind==="clock"){
+  const cx=l.w/2,cy=l.h/2,r=Math.max(0.1,Math.min(l.w,l.h)/2-l.strokeWidth),ink=l.stroke;
+  const point=(a,k)=>[cx+sin(a)*r*k,cy-cos(a)*r*k];
+  const line=(p,q,width)=>`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${ink}" stroke-width="${width}"/>`;
+  body=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${l.fill}" stroke="${ink}" stroke-width="${l.strokeWidth}"/>`;
+  for(let i=0;i<12;i++)body+=line(point(i*Math.PI/6,0.85),point(i*Math.PI/6,0.96),l.strokeWidth);
+  body+=line([cx,cy],point(((l.hour%12)+l.minute/60)*Math.PI/6,0.52),l.strokeWidth*1.5)+line([cx,cy],point(l.minute*Math.PI/30,0.76),l.strokeWidth)}
+ else if(l.kind==="heatmap"){
+  const left=90,top=28,right=24,bottom=56,cw=Math.max(1,l.w-left-right)/l.z[0].length,ch=Math.max(1,l.h-top-bottom)/l.z.length;
+  for(let y=0;y<l.z.length;y++){
+   for(let x=0;x<l.z[y].length;x++){
+    const v=l.z[y][x],title=`${l.ylabels[y]} / ${l.xlabels[x]}: ${v===null?"欠測":v}`;
+    body+=`<rect x="${left+x*cw}" y="${top+y*ch}" width="${cw}" height="${ch}" fill="${heatColor(v,l.low,l.high,l.levels,l.palette)}"><title>${escape(title)}</title></rect>`;
+    if(l.labels&&cw>=35&&ch>=24&&v!==null)body+=`<text x="${left+(x+0.5)*cw}" y="${top+(y+0.5)*ch}" text-anchor="middle" dominant-baseline="central" font-family="Meiryo,sans-serif" font-size="12" fill="#111827" stroke="#FFFFFF" stroke-width="2" paint-order="stroke">${escape(v)}</text>`}
+   body+=`<text x="${left-10}" y="${top+(y+0.5)*ch}" text-anchor="end" dominant-baseline="central" font-family="Meiryo,sans-serif" font-size="12">${escape(l.ylabels[y])}</text>`}
+  for(let x=0;x<l.z[0].length;x++)body+=`<text x="${left+(x+0.5)*cw}" y="${l.h-bottom+20}" text-anchor="middle" font-family="Meiryo,sans-serif" font-size="12">${escape(l.xlabels[x])}</text>`;
+  body+=`<text x="${left}" y="${l.h-5}" font-family="Meiryo,sans-serif" font-size="12">${escape(l.low)} → ${escape(l.high)} ・ ${l.levels?l.levels+"段階":"連続色"} ・ 欠測は透明</text>`}
+ if(l.mono&&["text","image"].includes(l.kind)){
+  const id="ink-"+hexId(l.id);
+  body=`<defs><mask id="${id}" mask-type="alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="${l.w}" height="${l.h}">${body}</mask></defs><rect width="${l.w}" height="${l.h}" fill="${l.fill}" mask="url(#${id})"/>`}
+ return`<g data-layer="${escape(l.id)}" transform="translate(${l.x} ${l.y}) rotate(${l.rotation} ${l.w/2} ${l.h/2})" opacity="${l.opacity}">${body}</g>`}
+export function svg(scene,imageSource,scale=1){
+ validate(scene);const size=outputSize(scene,scale);
+ return`<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${scene.width} ${scene.height}"><rect width="${scene.width}" height="${scene.height}" fill="${scene.background}"/>${scene.layers.map(l=>layerSVG(l,imageSource)).join("")}</svg>`}
+export class History{
+ constructor(scene){this.items=[validate(scene)];this.index=0}
+ get current(){return clone(this.items[this.index])}
+ commit(scene){const next=validate(scene);if(JSON.stringify(next)===JSON.stringify(this.items[this.index]))return;this.items=this.items.slice(0,this.index+1);this.items.push(next);if(this.items.length>40)this.items.shift();this.index=this.items.length-1}
+ undo(){this.index=Math.max(0,this.index-1);return this.current}
+ redo(){this.index=Math.min(this.items.length-1,this.index+1);return this.current}}
+function workspaceShape(record){
+ if(record?.schema!==WORKSPACE_SCHEMA||!Array.isArray(record.items)||record.items.length<1||record.items.length>40||!Number.isInteger(record.index)||record.index<0||record.index>=record.items.length)fail("作業履歴の形式が不正です")}
+function workspaceSize(text){const bytes=new TextEncoder().encode(text).length;if(bytes>WORKSPACE_MAX_BYTES)fail("作業履歴は32MiB以下にしてください。履歴を整理して再保存できます");return bytes}
+export function workspaceText(history){
+ const record={schema:WORKSPACE_SCHEMA,items:history.items,index:history.index};workspaceShape(record);
+ const parts=['{"schema":'+JSON.stringify(WORKSPACE_SCHEMA)+',"items":['],tail='],"index":'+record.index+'}';
+ let bytes=workspaceSize(parts[0])+workspaceSize(tail);
+ for(let i=0;i<record.items.length;i++){const part=(i?",":"")+JSON.stringify(validate(record.items[i]));bytes+=workspaceSize(part);if(bytes>WORKSPACE_MAX_BYTES)fail("作業履歴は32MiB以下にしてください。履歴を整理して再保存できます");parts.push(part)}
+ parts.push(tail);return parts.join("")}
+export function workspaceHistory(text){
+ if(typeof text!=="string")fail("作業履歴の形式が不正です");
+ workspaceSize(text);const record=JSON.parse(text);workspaceShape(record);
+ const states=record.items.map(validate),next=new History(states[0]);next.items=states;next.index=record.index;return next}
+// What the page puts on the canvas (Python: studio_blank, studio_place, ...).
+export const blank=()=>({schema:SCHEMA,width:1280,height:720,background:BACKGROUND,layers:[]});
+export const baseLayer=(kind,id,x=80,y=80,w=180,h=120)=>({id,kind,name:kind,x,y,w,h,rotation:0,opacity:1});
+export function textLayer(text,id,x,y,fill=FILL,font="sans",mono=true,wrap=false){
+ const size=48,lines=text.split("\n");
+ return{...baseLayer("text",id,x,y,Math.min(700,Math.max(120,Math.max(...lines.map(s=>Array.from(s).length))*size)),Math.max(70,lines.length*size*1.3)),name:"文字 / "+Array.from(text).slice(0,12).join(""),text,fill,fontSize:size,font,mono,wrap}}
+export function place(tool,id,x,y,{fill=FILL,stroke=STROKE,outline=false,text="",font="sans",arrowStyle="beginner",arrowPlacement="tip",clockTime="10:10",mono=true,wrap=false}={}){
+ if(tool==="text"||tool==="stamp")return textLayer(text,id,x,y,fill,font,mono,wrap);
+ if(tool==="arrow")return{...baseLayer("arrow",id,x,y,200,80),name:"直線＋矢羽根",fill,stroke,strokeWidth:4,headSize:28,headPlacement:arrowPlacement,headStyle:arrowStyle};
+ if(tool==="clock"){const[hour,minute]=clockTime.split(":").map(Number);return{...baseLayer("clock",id,x,y,160,160),name:"時計 "+clockTime,hour,minute,fill,stroke,strokeWidth:3}}
+ if(!["rect","ellipse","triangle"].includes(tool))fail("道具が不正です");
+ return{...baseLayer(tool,id,x,y),name:{rect:"四角",ellipse:"丸",triangle:"三角"}[tool],fill:outline?"none":fill,stroke,strokeWidth:3}}
+export const matrixLayer=(source,id,sceneWidth=1280,sceneHeight=720)=>({...baseLayer("heatmap",id,80,100,Math.min(1050,sceneWidth-100),Math.min(480,sceneHeight-120)),name:"ヒートマップ",...matrix(source),source:clone(source)});
+export function imageLayer(src,pixelWidth,pixelHeight,id,sceneWidth=1280,name="取り込み画像"){
+ const w=Math.min(700,sceneWidth*0.65);
+ return{...baseLayer("image",id,80,90,w,w*pixelHeight/pixelWidth),name,src,cell:1,levels:256,sampling:"pixelated",mono:false}}
+export function demoScene(){
+ const scene=blank(),text=(id,name,value,x,y,w,h,size,fill)=>({...baseLayer("text",id,x,y,w,h),name,text:value,fill,fontSize:size});
+ scene.layers=[text("title","タイトル","小さな部品から、大きな表現へ。",64,40,900,60,38,"#163B3B"),text("subtitle","サブタイトル","STAMP / COLOR / MATRIX     —     Ironmate Image Studio",68,105,900,40,17,"#56766D"),
+  {...baseLayer("rect","card",68,178,1144,430),name:"白いカード",fill:"#FFFFFF",stroke:"#D6DFD2",strokeWidth:1},
+  {...baseLayer("heatmap","matrix",90,220,680,350),name:"色の行列",...matrix({z:[[2,3,4,6,8,9,10],[1,3,5,7,9,null,12],[2,4,6,8,10,12,14],[0,2,5,8,11,14,16]],x:["MON","TUE","WED","THU","FRI","SAT","SUN"],y:["A","B","C","D"]})},
+  {...baseLayer("triangle","triangle",890,264,170,150),name:"三角のスタンプ",fill:"none",stroke:"#EFBE4C",strokeWidth:7},
+  text("emoji","絵文字スタンプ","🌱",910,294,140,90,70,"#163B3B"),text("custom","カスタム文字","色を置く。\nかたちが生まれる。",840,445,320,100,25,"#163B3B"),
+  text("footer","フッター","01  COMPOSE                         02  EXPLORE COLOR                         03  EXPORT",70,646,1100,35,14,"#71887C")];
+ return scene}
+export function stampDemoScene(){
+ const scene=blank(),mono=(id,value,x,y,w,h,size,fill)=>({...baseLayer("text",id,x,y,w,h),id,name:value,text:value,fontSize:size,fill,mono:true});
+ scene.layers=[mono("title","STAMP LAB / 色を変えて、重ねる。",60,45,1160,70,38,"#163B3B"),{...baseLayer("rect","card",60,150,1160,420),name:"カード",fill:"#FFFFFF",stroke:"#D6DFD2",strokeWidth:1},
+  {...baseLayer("clock","clock",100,210,230,230),name:"10:10の時計",hour:10,minute:10,fill:"#F8F7F2",stroke:"#087D79",strokeWidth:4},
+  {...baseLayer("arrow","arrow",390,260,230,80),name:"直線＋中央の矢羽根",headSize:40,headPlacement:"middle",headStyle:"beginner",fill:"#EFBE4C",stroke:"#D59C22",strokeWidth:6},
+  mono("face","(・∀・)",710,225,450,105,68,"#D05B78"),mono("emoji","🌱",750,365,160,130,100,"#087D79"),mono("emoji2","❤️",990,365,180,130,100,"#D05B78"),
+  mono("footer","CLOCK     →     LINE + TRIANGLE     →     TEXT / EMOJI / KAOMOJI",65,635,1150,50,18,"#56766D")];
+ return scene}
+const download=(name,data,type)=>{const url=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type})),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)};
+const bytesOf=b64=>Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+function mount(root){
+ const el={};for(const n of root.querySelectorAll("[data-is]"))el[n.dataset.is]=n;
+ const radios=[...root.querySelectorAll('input[name="is-tool"]')];
+ let scene=demoScene(),history=new History(scene),tool="select",selected=null,template=null,serial=0,drag=null,paint=0,paints=0,dirty=false;
+ const images=new Map(),processed=new Map();
+ const uid=()=>`layer-${Date.now()}-${++serial}`,copy=x=>clone(x),current=()=>scene.layers.find(l=>l.id===selected);
+ const say=(text,bad=false)=>{el.status.textContent=text;root.dataset.error=bad?"1":""};
+ const guarded=fn=>async(...a)=>{try{await fn(...a)}catch(e){say(e.message||String(e),true)}};
+ const decoded=src=>{if(!images.has(src))images.set(src,new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>img.naturalWidth*img.naturalHeight>4194304?reject(new Error("画像は4MP以下にしてください")):resolve(img);img.onerror=()=>reject(new Error("画像を読み込めません"));img.src=src}));return images.get(src)};
+ async function prepare(doc){
+  const sources=new Map();
+  for(const l of doc.layers.filter(l=>l.kind==="image")){
+   const key=l.src+":"+l.cell+":"+l.levels;
+   if(processed.has(key)){sources.set(key,processed.get(key));continue}
+   if(l.cell===1&&l.levels===256){processed.set(key,l.src);sources.set(key,l.src);continue}
+   const img=await decoded(l.src),canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+   const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
+   const data=ctx.getImageData(0,0,canvas.width,canvas.height);data.data.set(mosaicRGBA(data.data,canvas.width,canvas.height,l.cell,l.levels));ctx.putImageData(data,0,0);
+   processed.set(key,canvas.toDataURL("image/png"));sources.set(key,processed.get(key));
+   if(processed.size>16)processed.delete(processed.keys().next().value)}
+  return l=>sources.get(l.src+":"+l.cell+":"+l.levels)||l.src}
+ const selectionSVG=l=>`<g class="selection" transform="translate(${l.x} ${l.y}) rotate(${l.rotation} ${l.w/2} ${l.h/2})"><rect width="${l.w}" height="${l.h}" fill="none" stroke="#126fef" stroke-width="2" stroke-dasharray="8 5"/><rect class="handle" data-handle="resize" x="${l.w-9}" y="${l.h-9}" width="18" height="18" rx="3" fill="#126fef" stroke="white" stroke-width="2"/></g>`;
+ const field=(node,value)=>{node.value=value??""};
+ function inspect(){
+  const l=current(),kind=l?.kind;
+  el.selection.textContent=l?(l.name||l.kind):"Select a layer";
+  for(const f of["x","y","w","h","rotation","opacity"]){el[f].disabled=!l;field(el[f],l?.[f])}
+  el.mono.disabled=!["text","image"].includes(kind);el.mono.checked=l?.mono??false;
+  el.sampling.disabled=kind!=="image";el.sampling.value=l?.sampling??"pixelated";
+  el.arrowplacement.disabled=kind!=="arrow";el.arrowplacement.value=l?.headPlacement??"tip";
+  el.arrowstyle.disabled=kind!=="arrow";el.arrowstyle.value=kind==="arrow"?(l.headStyle??"triangle"):"beginner";
+  if(kind==="clock")el.clock.value=String(l.hour).padStart(2,"0")+":"+String(l.minute).padStart(2,"0");
+  el.fontfamily.disabled=kind!=="text";el.fontfamily.value=l?.font??"sans";el.fontsize.disabled=kind!=="text";el.fontsize.value=l?.fontSize??48;
+  el.cell.disabled=kind!=="image";el.cell.value=l?.cell??1;el.cellout.textContent=`${l?.cell??1} px`;
+  el.levels.disabled=!["image","heatmap"].includes(kind);el.levels.value=l?.levels||256;el.levelsout.textContent=kind==="heatmap"&&!l.levels?"continuous":(l?.levels??256);
+  el.labels.disabled=kind!=="heatmap";el.labels.checked=l?.labels??true;el.continuous.disabled=kind!=="heatmap";
+  for(const n of["delete","duplicate","front","back","custom","apply"])el[n].disabled=!l;
+  el.undo.disabled=history.index===0;el.redo.disabled=history.index===history.items.length-1;
+  el.size.textContent=`${scene.width} × ${scene.height}`;el.width.value=scene.width;el.height.value=scene.height;el.transparent.checked=scene.background==="none";
+  if(scene.background!=="none")el.background.value=scene.background;
+  el.history.replaceChildren(...history.items.map((state,index)=>{const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.className="ui-button";
+   b.textContent=(index===history.index?"● ":"○ ")+"State "+(index+1)+" · "+state.layers.length+" layers";b.setAttribute("aria-current",index===history.index?"step":"false");
+   b.onclick=()=>{history.index=index;scene=history.current;selected=null;dirty=true;render().catch(report)};li.append(b);return li}));
+  el.layers.replaceChildren(...[...scene.layers].reverse().map(layer=>{const b=document.createElement("button");b.type="button";b.className="ui-button";b.textContent=layer.name||layer.kind;b.dataset.layerId=layer.id;
+   b.setAttribute("aria-pressed",String(layer.id===selected));b.onclick=()=>{selected=layer.id;if(layer.kind==="text")el.text.value=layer.text;render().catch(report)};return b}));
+  root.dataset.layers=String(scene.layers.length);root.dataset.selected=selected??"";root.dataset.tool=tool;
+  el.board.toggleAttribute("data-capture",tool!=="select"||selected!==null)}
+ async function render(){
+  const n=++paint,doc=copy(scene),imageSource=await prepare(doc);
+  if(n!==paint)return;
+  let out=svg(doc,imageSource);const l=doc.layers.find(l=>l.id===selected);
+  if(l)out=out.replace(/<\/svg>$/,selectionSVG(l)+"</svg>");
+  el.board.innerHTML=out;el.board.style.aspectRatio=`${doc.width} / ${doc.height}`;inspect();root.dataset.painted=String(++paints)}
+ const report=e=>say(e.message||String(e),true);
+ function change(fn){const next=copy(scene);fn(next);validate(next);history.commit(next);scene=next;dirty=true;if(!current())selected=null;render().catch(report)}
+ function add(layer){if(scene.layers.length>=100)throw new StudioError("レイヤーは100件までです");selected=layer.id;change(doc=>doc.layers.push(layer));say(`Added ${layer.name||layer.kind}`)}
+ function setTool(value){tool=value;for(const r of radios)r.checked=r.value===value;root.dataset.tool=value}
+ const options=()=>({fill:el.fill.value,stroke:el.stroke.value,outline:el.outline.checked,text:el.text.value,font:el.fontfamily.value,arrowStyle:el.arrowstyle.value,arrowPlacement:el.arrowplacement.value,clockTime:el.clock.value||"10:10"});
+ function put(x,y){
+  if(tool==="stamp"&&template){const l=copy(template);l.id=uid();l.x=x-l.w/2;l.y=y-l.h/2;add(l)}
+  else add(place(tool,uid(),x,y,options()))}
+ const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(el.board.querySelector("svg").getScreenCTM().inverse());
+ el.board.addEventListener("pointerdown",guarded(async e=>{
+  if(e.button!==0)return;
+  const p=point(e),handle=e.target.closest("[data-handle]"),node=e.target.closest("[data-layer]");
+  if(tool!=="select"){put(p.x,p.y);return}
+  if(!handle)selected=node?.dataset.layer??null;
+  const l=current();
+  if(l){drag={point:p,layer:copy(l),resize:!!handle,changed:false};try{el.board.setPointerCapture(e.pointerId)}catch{}}
+  await render()}));
+ el.board.addEventListener("pointermove",e=>{
+  if(!drag)return;
+  const p=point(e),dx=p.x-drag.point.x,dy=p.y-drag.point.y,l=current();if(!l)return;const old=drag.layer;
+  if(drag.resize){
+   const a=old.rotation*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+   l.w=Math.max(8,Math.min(8192,old.w+c*dx+s*dy));l.h=Math.max(8,Math.min(8192,old.h-s*dx+c*dy));
+   const dw=l.w-old.w,dh=l.h-old.h;l.x=old.x+(c-1)*dw/2-s*dh/2;l.y=old.y+s*dw/2+(c-1)*dh/2;
+   if(l.kind==="text")l.fontSize=Math.max(4,Math.min(512,old.fontSize*Math.min(l.w/old.w,l.h/old.h)))}
+  else{l.x=Math.max(-8192,Math.min(8192,old.x+dx));l.y=Math.max(-8192,Math.min(8192,old.y+dy))}
+  drag.changed=drag.changed||Math.abs(dx)+Math.abs(dy)>1;render().catch(report)});
+ function finishDrag(){
+  if(drag?.changed){try{history.commit(scene);dirty=true;say("Moved or resized")}catch(e){Object.assign(current(),drag.layer);say(e.message,true)}}
+  drag=null;inspect()}
+ el.board.addEventListener("pointerup",finishDrag);
+ el.board.addEventListener("pointercancel",()=>{if(drag){Object.assign(current(),drag.layer);drag=null;render().catch(report)}});
+ el.board.addEventListener("keydown",guarded(async e=>{
+  const l=current(),step=e.shiftKey?1:8,move={ArrowLeft:["x",-step],ArrowRight:["x",step],ArrowUp:["y",-step],ArrowDown:["y",step]}[e.key];
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();(e.shiftKey?el.redo:el.undo).click();return}
+  if(!l)return;
+  if(move){e.preventDefault();change(doc=>{const d=doc.layers.find(x=>x.id===selected);d[move[0]]=Math.max(-8192,Math.min(8192,d[move[0]]+move[1]))})}
+  else if(e.key==="Delete"||e.key==="Backspace"){e.preventDefault();el.delete.click()}
+  else if(e.key==="Escape"){selected=null;await render()}}));
+ for(const r of radios)r.onchange=()=>{if(r.checked){setTool(r.value);inspect()}};
+ const stamp=text=>{el.text.value=text;if(text==="🔰")el.fill.value="#000000";template=null;setTool("stamp");el.stampnote.textContent=`Press the canvas to place ${text}`;inspect()};
+ for(const b of root.querySelectorAll("[data-stamp]"))b.onclick=()=>stamp(b.dataset.stamp);
+ el.text.oninput=()=>{template=null};
+ el.custom.onclick=()=>{const l=current();if(l){template=copy(l);setTool("stamp");el.stampnote.textContent=`Press the canvas to place “${l.name||l.kind}” again`;inspect()}};
+ const go=(next,msg)=>{scene=next;selected=null;dirty=true;say(msg);return render()},load=(next,msg)=>{history.commit(next);return go(next,msg)};
+ el.undo.onclick=()=>go(history.undo(),"Undone").catch(report);
+ el.redo.onclick=()=>go(history.redo(),"Redone").catch(report);
+ el.duplicate.onclick=guarded(()=>{const l=copy(current());l.id=uid();l.x+=24;l.y+=24;add(l)});
+ el.delete.onclick=()=>{if(selected)change(doc=>{doc.layers=doc.layers.filter(l=>l.id!==selected)})};
+ for(const[name,delta]of[["front",1],["back",-1]])el[name].onclick=()=>change(doc=>{const i=doc.layers.findIndex(l=>l.id===selected),j=Math.max(0,Math.min(doc.layers.length-1,i+delta));if(i>=0)[doc.layers[i],doc.layers[j]]=[doc.layers[j],doc.layers[i]]});
+ const patch=values=>change(doc=>Object.assign(doc.layers.find(l=>l.id===selected),values));
+ for(const f of["x","y","w","h","rotation","opacity"])el[f].onchange=guarded(()=>{if(current())patch({[f]:Number(el[f].value)})});
+ el.fontsize.onchange=guarded(()=>{if(current()?.kind==="text")patch({fontSize:Number(el.fontsize.value)})});
+ el.apply.onclick=guarded(()=>{
+  const l=current();if(!l)return;
+  if(l.kind==="text")patch({text:el.text.value,font:el.fontfamily.value,fill:el.fill.value,mono:el.mono.checked});
+  else if(l.kind==="image")patch({fill:el.fill.value,mono:el.mono.checked});
+  else if(["rect","ellipse","triangle","arrow","clock"].includes(l.kind))patch({fill:el.outline.checked?"none":el.fill.value,stroke:el.stroke.value})});
+ el.fontfamily.onchange=()=>{if(current()?.kind==="text")patch({font:el.fontfamily.value})};
+ el.mono.onchange=()=>{if(["text","image"].includes(current()?.kind))patch({mono:el.mono.checked,fill:el.fill.value})};
+ el.sampling.onchange=()=>{if(current()?.kind==="image")patch({sampling:el.sampling.value})};
+ el.arrowstyle.onchange=()=>{if(current()?.kind==="arrow")patch({headStyle:el.arrowstyle.value})};
+ el.arrowplacement.onchange=()=>{if(current()?.kind==="arrow")patch({headPlacement:el.arrowplacement.value})};
+ el.clock.onchange=guarded(()=>{if(current()?.kind==="clock"){const[hour,minute]=el.clock.value.split(":").map(Number);patch({hour,minute})}});
+ for(const f of["cell","levels"])el[f].onchange=guarded(()=>{if(current())patch({[f]:Number(el[f].value)})});
+ el.labels.onchange=()=>{if(current()?.kind==="heatmap")patch({labels:el.labels.checked})};
+ el.continuous.onclick=()=>{if(current()?.kind==="heatmap")patch({levels:0})};
+ el.background.onchange=()=>change(doc=>{doc.background=el.background.value});
+ el.transparent.onchange=()=>change(doc=>{doc.background=el.transparent.checked?"none":el.background.value});
+ el.resize.onclick=guarded(()=>change(doc=>{doc.width=Number(el.width.value);doc.height=Number(el.height.value)}));
+ el.blank.onclick=()=>{change(doc=>{doc.layers=[]});selected=null;say("New canvas (Undo brings the old one back)")};
+ el.demo.onclick=guarded(()=>load(demoScene(),"Stamps and a heatmap; the numbers are invented for the picture"));
+ el.stampdemo.onclick=guarded(()=>load(stampDemoScene(),"A clock, an arrow, a face and emoji: shapes and text kept as they are"));
+ const pngBlob=async(scale=Number(el.scale.value))=>{
+  const doc=copy(scene),imageSource=await prepare(doc),size=outputSize(doc,scale),url=URL.createObjectURL(new Blob([svg(doc,imageSource,scale)],{type:"image/svg+xml"}));
+  try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new StudioError("SVGの画像化に失敗しました"));img.src=url});
+   const canvas=document.createElement("canvas");canvas.width=size.width;canvas.height=size.height;canvas.getContext("2d").drawImage(img,0,0);
+   return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new StudioError("PNG出力に失敗しました")),"image/png"))}
+  finally{URL.revokeObjectURL(url)}};
+ el.svg.onclick=guarded(async()=>{const doc=copy(scene);download("ironmate-image.svg",svg(doc,await prepare(doc),Number(el.scale.value)),"image/svg+xml");say("Saved the SVG")});
+ el.png.onclick=guarded(async()=>{download("ironmate-image.png",await pngBlob(),"image/png");say("Saved the PNG")});
+ let payload=null;const showB64=()=>{if(payload)el.b64text.value=payload[el.b64mode.value]};
+ el.base64.onclick=guarded(async()=>{payload=pngPayload(new Uint8Array(await(await pngBlob()).arrayBuffer()));showB64();el.b64status.textContent=`PNG ${payload.bytes.toLocaleString("en-US")} bytes · 32 MiB or less`;el.b64panel.open=true;say("PNG as Base64 is below")});
+ el.b64mode.onchange=showB64;
+ el.b64copy.onclick=async()=>{try{await copyText(el.b64text.value);el.b64status.textContent="Copied."}catch{el.b64text.focus();el.b64text.select();el.b64status.textContent="Could not copy by itself: the text is selected, copy it by hand."}};
+ el.b64save.onclick=()=>download("ironmate-image.base64.txt",el.b64text.value,"text/plain");
+ el.jsonsave.onclick=guarded(()=>{download("ironmate-scene.json",JSON.stringify(validate(scene),null,2),"application/json");dirty=false;say("Saved the scene as JSON")});
+ el.jsonopen.onchange=guarded(async()=>{
+  const file=el.jsonopen.files[0];if(!file)return;
+  try{if(file.size>20000000)throw new StudioError("JSONは20MB以下にしてください");
+   const next=validate(JSON.parse(await file.text()));await prepare(next);history.commit(next);scene=next;selected=null;dirty=false;await render();say("Opened the JSON (Undo goes back to your last edit)")}
+  finally{el.jsonopen.value=""}});
+ el.wssave.onclick=guarded(()=>{download("ironmate-workspace.json",workspaceText(history),"application/json");say("Saved the history")});
+ el.wsopen.onchange=guarded(async()=>{
+  const file=el.wsopen.files?.[0];if(!file)return;
+  try{if(file.size>WORKSPACE_MAX_BYTES)throw new StudioError("作業履歴は32MiB以下にしてください");
+   const next=workspaceHistory(await file.text());
+   for(const src of new Set(next.items.flatMap(state=>state.layers.filter(l=>l.kind==="image").map(l=>l.src))))await decoded(src);
+   history=next;scene=next.current;selected=null;dirty=true;await render();say("Restored the history")}
+  finally{el.wsopen.value=""}});
+ el.trim.onclick=guarded(async()=>{if(!await askConfirm("Keep only the current state and drop the older history?",{confirmLabel:"Keep",cancelLabel:"Cancel"}))return;history=new History(scene);dirty=true;await render();say("Kept the current state only")});
+ async function importBytes(bytes,declared,name="取り込み画像"){
+  if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>MAX_IMAGE)throw new StudioError("画像は32MiB以下にしてください");
+  const mime=sniffImageMime(bytes);
+  if(!mime||(declared&&declared.toLowerCase()!==mime))throw new StudioError("画像形式またはMIME宣言が実データと一致しません");
+  const url=URL.createObjectURL(new Blob([bytes],{type:mime}));
+  try{const img=await decoded(url),cv=document.createElement("canvas");cv.width=img.naturalWidth;cv.height=img.naturalHeight;cv.getContext("2d").drawImage(img,0,0);
+   add(imageLayer(cv.toDataURL("image/png"),img.naturalWidth,img.naturalHeight,uid(),scene.width,name));setTool("select");say(mime+" added")}
+  finally{URL.revokeObjectURL(url);images.delete(url)}}
+ el.file.onchange=guarded(async()=>{const file=el.file.files?.[0];if(!file)return;try{if(file.size>MAX_IMAGE)throw new StudioError("画像は32MiB以下にしてください");await importBytes(new Uint8Array(await file.arrayBuffer()),file.type||null,file.name)}finally{el.file.value=""}});
+ el.b64import.onclick=guarded(async()=>{const r=decodeImageText(el.b64in.value);if(!r.ok)throw new StudioError("Not a PNG, JPEG or WebP image in Base64 ("+r.category+")");await importBytes(bytesOf(r.data),r.mime,"Base64画像")});
+ el.paste.onclick=guarded(async()=>{
+  const r=await clipboardPick(navigator.clipboard,(data,mime)=>importBytes(data,mime,"クリップボード画像"));
+  if(!r.ok)throw new StudioError(CLIPBOARD_MESSAGES[r.code]||r.code)});
+ const addMatrix=source=>{add(matrixLayer(source,uid(),scene.width,scene.height));setTool("select")};
+ el.heatmap.onclick=guarded(()=>addMatrix(JSON.parse(el.matrix.value)));
+ el.matrixfile.onchange=guarded(async()=>{const file=el.matrixfile.files[0];if(!file)return;try{if(file.size>2000000)throw new StudioError("行列JSONは2MB以下にしてください");addMatrix(JSON.parse(await file.text()))}finally{el.matrixfile.value=""}});
+ window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
+ history=new History(scene);
+ root.dataset.metrics=useCanvasMetrics(true)?"canvas":"estimate";
+ api.app={get scene(){return copy(scene)},get selected(){return selected},get history(){return history},get dirty(){return dirty},pngBlob,
+  async replaceScene(value){const next=validate(value);await prepare(next);scene=next;history=new History(next);selected=null;dirty=true;await render()},
+  patchSelected(values){if(!current())throw new StudioError("先にレイヤーを選択してください");patch(values)},
+  imageSource:async value=>prepare(validate(value)),setTool};
+ render().then(()=>{root.dataset.ready="1";say("Ready.")},report)}
+const rootNode=document.querySelector("[data-ui-imagestudio]");
+const api={SCHEMA,WORKSPACE_SCHEMA,WORKSPACE_MAX_BYTES,PALETTE,FILL,STROKE,BACKGROUND,StudioError,clone,escape,heatColor,matrix,validate,mosaicRGBA,arrowGeometry,outputSize,pngPayload,textFont,useCanvasMetrics,measureText,words,graphemes,sin,cos,textLayout,layerSVG,svg,History,workspaceText,workspaceHistory,blank,baseLayer,textLayer,place,matrixLayer,imageLayer,demoScene,stampDemoScene};
+globalThis.pswbImageStudio=api;
+if(rootNode)mount(rootNode);
+
+Object.assign(globalThis.PySaiyanWeBoo ??= {}, { heatmapColor, pngPayload, matrix, textLayout, textFont });
+</script><script type="module">(() => {
+  const DEFAULT_PALETTE = ["#440154", "#3B528B", "#21918C", "#5EC962", "#FDE725"];
+  const PALETTES = {
+    viridis: { name: "Viridis 風", stops: DEFAULT_PALETTE },
+    cividis: { name: "Cividis 風", stops: ["#00224E", "#414D6B", "#7C7B78", "#BBAE6F", "#FEE838"] },
+    plasma: { name: "Plasma 風", stops: ["#0D0887", "#7E03A8", "#CC4778", "#F89540", "#F0F921"] },
+    rdbu: { name: "青–白–赤", stops: ["#2166AC", "#92C5DE", "#F7F7F7", "#F4A582", "#B2182B"] },
+    blues: { name: "青単色", stops: ["#F7FBFF", "#C6DBEF", "#6BAED6", "#2171B5", "#08306B"] },
+  };
+  let PALETTE = [...DEFAULT_PALETTE];
+  const clone = structuredClone;
+  function fail(message) { throw Error(message); }
+  const ui = globalThis.PySaiyanWeBoo;
+  const heatColor = (value, low, high, levels = 0) => ui.heatmapColor(value, low, high, levels, PALETTE);
+  ui.bindTheme(document);
+
+  const el = id => document.getElementById(id);
+  const DEFAULT_SOURCE = "[[0,1,2],[3,null,4]]";
+  const SAMPLES = {
+    basic: { format: "json", source: DEFAULT_SOURCE },
+    missing: { format: "json", source: "[[3,1,4,1,5,9],[2,6,5,3,5,8],[9,7,9,3,2,3],[8,4,6,null,6,4]]" },
+    plotly: {
+      format: "json",
+      source: JSON.stringify({
+        data: [{
+          type: "heatmap",
+          x: ["月", "火", "水", "木"],
+          y: ["朝", "昼", "夜"],
+          z: [[1, 2, 3, 4], [2, 4, 6, 8], [4, 3, 2, 1]],
+        }],
+      }),
+    },
+    csv: { format: "csv", source: "曜日,朝,昼,夜\n月,12,24,18\n火,15,,22\n水,9,30,14" },
+  };
+
+  const urls = [];
+  let lastState = null;
+  let lastPngPayload = null;
+
+  function setStatus(text, isError = false) {
+    const node = el("status");
+    node.textContent = text;
+    if (isError) node.setAttribute("data-error", "");
+    else node.removeAttribute("data-error");
+  }
+
+  function clearOutput() {
+    el("raster").hidden = true;
+    el("stats").hidden = true;
+    el("legend").hidden = true;
+    el("cell-info").hidden = true;
+    el("table-details").hidden = true;
+    el("copy-actions").hidden = true;
+    el("b64panel").open = false;
+    el("b64text").value = "";
+    el("b64status").textContent = "";
+    el("copy-status").textContent = "";
+    el("view").replaceChildren();
+    el("downloads").replaceChildren();
+    el("data-table").replaceChildren();
+    lastState = null;
+    lastPngPayload = null;
+    for (const url of urls.splice(0)) URL.revokeObjectURL(url);
+  }
+
+  function download(name, blob) {
+    const link = document.createElement("a");
+    link.className = "ui-button";
+    link.download = name;
+    link.textContent = "⬇ " + name;
+    link.href = URL.createObjectURL(blob);
+    urls.push(link.href);
+    el("downloads").append(link);
+  }
+
+  function fmtNum(n) {
+    if (n === null || n === undefined) return "—";
+    if (Number.isInteger(n)) return String(n);
+    return Number(n.toPrecision(6)).toString();
+  }
+
+  function parseDelimitedLine(line, sep) {
+    if (sep === "\t") return line.split("\t").map(s => s.trim());
+    const out = [];
+    let cur = "", inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQuotes) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') inQuotes = false;
+        else cur += ch;
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === sep) {
+        out.push(cur.trim());
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  }
+
+  function parseCellToken(token) {
+    const trimmed = token.trim();
+    if (!trimmed || /^(?:null|na|n\/a)$/i.test(trimmed)) return { kind: "null", value: null };
+    if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed)) {
+      const n = Number(trimmed);
+      if (Number.isFinite(n) && (!Number.isInteger(n) || Number.isSafeInteger(n))) {
+        return { kind: "number", value: n };
+      }
+    }
+    return { kind: "label", value: trimmed };
+  }
+
+  function parseTableText(raw, mode) {
+    const lines = raw.replace(/\r\n?/g, "\n").split("\n").filter(l => l.trim() !== "");
+    if (!lines.length) fail("入力が空です");
+    const sep = mode === "tsv" ? "\t" : (mode === "csv" ? "," : (lines.some(l => l.includes("\t")) ? "\t" : ","));
+    const rows = lines.map(line => parseDelimitedLine(line, sep));
+    const width = rows[0].length;
+    if (!width || rows.some(r => r.length !== width)) fail("各行の列数が揃っていません");
+
+    const parsed = rows.map(r => r.map(parseCellToken));
+    const row0HasLabel = parsed[0].some(c => c.kind === "label");
+    const col0HasLabel = rows.length > 1 && parsed.slice(1).every(r => r[0].kind === "label" || r[0].kind === "null")
+      && parsed.slice(1).some(r => r[0].kind === "label");
+    const col0AllLabel = rows.every(r => r[0].kind === "label");
+
+    let xlabels, ylabels, dataRows;
+    if (row0HasLabel && rows.length > 1) {
+      if (col0HasLabel && width > 1) {
+        xlabels = rows[0].slice(1);
+        ylabels = rows.slice(1).map(r => r[0]);
+        dataRows = parsed.slice(1).map(r => r.slice(1));
+      } else {
+        xlabels = rows[0];
+        ylabels = rows.slice(1).map((_, i) => i);
+        dataRows = parsed.slice(1);
+      }
+    } else if (col0AllLabel && width > 1) {
+      xlabels = Array.from({ length: width - 1 }, (_, i) => i);
+      ylabels = rows.map(r => r[0]);
+      dataRows = parsed.map(r => r.slice(1));
+    } else {
+      xlabels = Array.from({ length: width }, (_, i) => i);
+      ylabels = rows.map((_, i) => i);
+      dataRows = parsed;
+    }
+
+    const z = dataRows.map(row => row.map(cell => {
+      if (cell.kind === "label") fail(`数値として読めない値があります: ${cell.value}`);
+      return cell.value;
+    }));
+    return { z, x: xlabels, y: ylabels };
+  }
+
+  function parseInputSource(rawText, mode, traceIdx) {
+    const trimmed = rawText.trim();
+    if (!trimmed) fail("数値を入力してください");
+    const useJson = mode === "json" || (mode === "auto" && (trimmed.startsWith("[") || trimmed.startsWith("{")));
+    if (!useJson) {
+      el("trace-wrap").hidden = true;
+      return { source: parseTableText(rawText, mode), traceCount: 0 };
+    }
+    const parsed = JSON.parse(trimmed);
+    if (parsed && !Array.isArray(parsed) && Array.isArray(parsed.data)) {
+      const traces = parsed.data.filter(t => t && t.type === "heatmap");
+      if (!traces.length) fail("Plotly JSON に type: 'heatmap' のトレースが見つかりません");
+      if (traces.length > 1) {
+        const select = el("trace-index");
+        const prev = Number.isInteger(traceIdx) ? traceIdx : 0;
+        const chosen = Math.max(0, Math.min(traces.length - 1, prev));
+        select.replaceChildren(...traces.map((t, i) => {
+          const opt = document.createElement("option");
+          opt.value = String(i);
+          opt.textContent = t.name ? `${i + 1}: ${t.name}` : `トレース ${i + 1}`;
+          return opt;
+        }));
+        select.value = String(chosen);
+        el("trace-wrap").hidden = false;
+        return { source: parsed, matrixSource: traces[chosen], traceCount: traces.length };
+      }
+      el("trace-wrap").hidden = true;
+      return { source: parsed, matrixSource: traces[0], traceCount: 1 };
+    }
+    el("trace-wrap").hidden = true;
+    return { source: parsed, traceCount: 0 };
+  }
+
+  function transformData(data, transpose, flipY) {
+    let z = clone(data.z);
+    let xlabels = clone(data.xlabels);
+    let ylabels = clone(data.ylabels);
+    if (flipY) {
+      z.reverse();
+      ylabels.reverse();
+    }
+    if (transpose) {
+      const rows = z.length, cols = xlabels.length;
+      const tz = Array.from({ length: cols }, (_, c) => Array.from({ length: rows }, (_, r) => z[r][c]));
+      z = tz;
+      [xlabels, ylabels] = [ylabels, xlabels];
+    }
+    return { ...data, z, xlabels, ylabels };
+  }
+
+  function applyPalette() {
+    const entry = PALETTES[el("palette").value] || PALETTES.viridis;
+    PALETTE = el("reverse-palette").checked ? [...entry.stops].reverse() : [...entry.stops];
+    return entry.name + (el("reverse-palette").checked ? "（反転）" : "");
+  }
+
+  function buildSVG(data, includeAxes) {
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    const rows = data.z.length, cols = data.xlabels.length;
+    const cellH = 40, valueSize = 14, axisSize = 13;
+    const font = ui.textFont({ font: "sans" });
+
+    function append(tag, attrs, parent = svg) {
+      const node = document.createElementNS(svgNS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      parent.append(node);
+      return node;
+    }
+
+    // PSWB owns word/grapheme wrapping; the attached SVG supplies real font metrics.
+    // No canvas is allocated until the user requests a PNG.
+    svg.setAttribute("xmlns", svgNS);
+    el("view").append(svg);
+    // Keep whitespace identical in SVG measurement, preview, and standalone XML export.
+    const probe = append("text", { "font-family": font, "dominant-baseline": "central", x: 0, y: 0,
+      style: "white-space:pre", visibility: "hidden", "aria-hidden": "true" });
+    const measure = text => { probe.textContent = text; return probe.getComputedTextLength(); };
+    probe.setAttribute("font-size", String(valueSize));
+    // Preserve the complete numeric representation on one line, even for exponents.
+    // Ordinary values retain 80px cells; wider values gain padding instead of shrinking.
+    let cellW = 80;
+    if (data.labels) for (const row of data.z) for (const value of row) {
+      if (value !== null) cellW = Math.max(cellW, Math.ceil(measure(String(value))) + 16);
+    }
+    function wrap(label, width, fontSize) {
+      probe.setAttribute("font-size", String(fontSize));
+      const lines = ui.textLayout({ text: String(label), wrap: true, w: width, fontSize, font: "sans" }, measure).flat();
+      let measuredWidth = 0, halfHeight = 0;
+      for (const line of lines) {
+        measuredWidth = Math.max(measuredWidth, measure(line));
+        const box = probe.getBBox();
+        halfHeight = Math.max(halfHeight, -box.y, box.y + box.height);
+      }
+      return { label: String(label), lines, width: measuredWidth, lineHeight: Math.ceil(2 * halfHeight) + 2 };
+    }
+    const yLabels = includeAxes ? data.ylabels.map(label => wrap(label, 160, axisSize)) : [];
+    const xLabels = includeAxes ? data.xlabels.map(label => wrap(label, cellW - 12, axisSize)) : [];
+    const legend = includeAxes ? wrap(`${fmtNum(data.low)} → ${fmtNum(data.high)} ・ ${data.levels ? data.levels + "段階" : "連続色"} ・ 欠測は透明`, 200, 12) : null;
+    const axisLine = Math.max(18, ...yLabels.map(label => label.lineHeight), ...xLabels.map(label => label.lineHeight));
+    const legendLine = includeAxes ? Math.max(17, legend.lineHeight) : 17;
+    probe.remove();
+
+    const left = includeAxes ? Math.max(56, Math.ceil(Math.max(...yLabels.map(label => label.width))) + 20) : 0;
+    const top = includeAxes ? 20 : 0, right = includeAxes ? 24 : 0;
+    const rowHeights = data.z.map((_, y) => includeAxes ? Math.max(cellH, yLabels[y].lines.length * axisLine + 12) : cellH);
+    let gridH = 0;
+    const rowTops = rowHeights.map(height => { const start = gridH; gridH += height; return start; });
+    const gridW = cols * cellW;
+    const columnHeight = includeAxes ? Math.max(...xLabels.map(label => label.lines.length)) * axisLine : 0;
+    const barW = Math.min(240, Math.max(120, gridW));
+    const barY = top + gridH + 10 + columnHeight + 14;
+    const vbW = left + Math.max(gridW, includeAxes ? Math.max(barW, legend.width) : 0) + right;
+    const vbH = includeAxes ? barY + 14 + 10 + legend.lines.length * legendLine + 10 : gridH;
+    svg.setAttribute("viewBox", `0 0 ${vbW} ${vbH}`);
+    // Keep one SVG unit per CSS pixel. PSWB scroll.js provides overflow/keyboard access.
+    svg.setAttribute("width", String(vbW));
+    svg.setAttribute("height", String(vbH));
+
+    function axisText(label, axis, index, x, y, anchor, fontSize = axisSize, lineHeight = axisLine) {
+      const text = append("text", {
+        x, "text-anchor": anchor, "dominant-baseline": "central", "font-family": font,
+        "font-size": fontSize, fill: "currentColor", "data-axis-text": "1", "data-axis": axis,
+        "aria-label": label.label, style: "white-space:pre",
+      });
+      if (index !== null) text.setAttribute("data-index", String(index));
+      label.lines.forEach((line, i) => {
+        // Blank labels/paragraphs retain their source and line position, not an empty paint node.
+        if (line.trim()) append("tspan", { x, y: y + (i + 0.5) * lineHeight }, text).textContent = line;
+      });
+    }
+
+    if (includeAxes) {
+      const defs = append("defs", {});
+      const grad = append("linearGradient", { id: "hm-grad", x1: "0%", y1: "0%", x2: "100%", y2: "0%" }, defs);
+      PALETTE.forEach((c, idx) => {
+        append("stop", { offset: `${(idx / 4) * 100}%`, "stop-color": c }, grad);
+      });
+    }
+
+    data.z.forEach((row, y) => row.forEach((value, x) => {
+      const fill = heatColor(value, data.low, data.high, data.levels);
+      const ink = value === null ? "currentColor"
+        : ui.contrast(fill, "#000000") >= ui.contrast(fill, "#FFFFFF") ? "#000000" : "#FFFFFF";
+      const rect = append("rect", {
+        x: left + x * cellW,
+        y: top + rowTops[y],
+        width: cellW,
+        height: rowHeights[y],
+        fill,
+        style: `--hm-cell-ink:${ink}`,
+        tabindex: "0",
+        "data-cell": `${y},${x}`,
+      });
+      const yName = data.ylabels[y], xName = data.xlabels[x];
+      const info = `${yName} / ${xName}: ${value === null ? "欠測 (null)" : value} (${fill === "none" ? "透明" : fill})`;
+      append("title", {}, rect).textContent = `${yName} / ${xName} / ${value ?? "欠測"}`;
+      const showInfo = () => {
+        for (const prev of svg.querySelectorAll("rect[data-selected]")) prev.removeAttribute("data-selected");
+        rect.setAttribute("data-selected", "");
+        el("cell-info").textContent = `選択セル — 行: ${yName} / 列: ${xName} / 値: ${value === null ? "欠測 (null)" : value} / 色: ${fill === "none" ? "透明 (none)" : fill}`;
+      };
+      rect.addEventListener("click", showInfo);
+      rect.addEventListener("focus", showInfo);
+      rect.addEventListener("mouseenter", () => {
+        if (!svg.querySelector("rect[data-selected]")) {
+          el("cell-info").textContent = `カーソル位置 — ${info}`;
+        }
+      });
+
+      if (data.labels && value !== null) {
+        const label = append("text", {
+          x: left + x * cellW + cellW / 2,
+          y: top + rowTops[y] + rowHeights[y] / 2,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          "font-family": font,
+          "font-size": valueSize,
+          fill: ink,
+          "data-value-cell": `${y},${x}`,
+          "aria-label": String(value),
+          "pointer-events": "none",
+        });
+        label.textContent = String(value);
+      }
+    }));
+
+    if (includeAxes) {
+      yLabels.forEach((label, y) => {
+        axisText(label, "row", y, left - 10,
+          top + rowTops[y] + (rowHeights[y] - label.lines.length * axisLine) / 2, "end");
+      });
+      xLabels.forEach((label, x) => {
+        axisText(label, "column", x, left + (x + 0.5) * cellW, top + gridH + 10, "middle");
+      });
+
+      if (data.levels) {
+        const count = Math.min(data.levels, 32);
+        const sw = barW / count;
+        for (let k = 0; k < count; k++) {
+          const val = data.low + (data.high - data.low) * (count === 1 ? 0.5 : k / (count - 1));
+          append("rect", {
+            x: left + k * sw,
+            y: barY,
+            width: sw + 0.5,
+            height: 14,
+            fill: heatColor(val, data.low, data.high, data.levels),
+          });
+        }
+      } else {
+        append("rect", { x: left, y: barY, width: barW, height: 14, fill: "url(#hm-grad)" });
+      }
+      append("rect", {
+        x: left,
+        y: barY,
+        width: barW,
+        height: 14,
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-opacity": "0.45",
+      });
+      axisText(legend, "legend", null, left, barY + 24, "start", 12, legendLine);
+    }
+    return svg;
+  }
+
+  function serializeSVGForExport(svg, { widthPx, heightPx } = {}) {
+    const copy = svg.cloneNode(true);
+    const vb = svg.viewBox.baseVal;
+    copy.style.maxWidth = "";
+    copy.setAttribute("width", String(widthPx ?? vb.width));
+    copy.setAttribute("height", String(heightPx ?? vb.height));
+    for (const node of copy.querySelectorAll("rect[data-selected]")) node.removeAttribute("data-selected");
+    for (const node of copy.querySelectorAll("rect[tabindex]")) node.removeAttribute("tabindex");
+    for (const node of copy.querySelectorAll("[data-axis-text]")) {
+      node.setAttribute("fill", "#111827");
+      node.setAttribute("stroke", "#FFFFFF");
+      node.setAttribute("stroke-width", "2.5");
+      node.setAttribute("paint-order", "stroke");
+      node.removeAttribute("data-axis-text");
+    }
+    for (const node of copy.querySelectorAll("rect[stroke='currentColor']")) {
+      node.setAttribute("stroke", "#4B5563");
+    }
+    return new XMLSerializer().serializeToString(copy);
+  }
+
+  function renderStatsAndLegend(data, paletteLabel) {
+    const values = data.z.flat().filter(v => v !== null);
+    const missing = data.z.length * data.xlabels.length - values.length;
+    const sorted = [...values].sort((a, b) => a - b);
+    const mean = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+    const median = !sorted.length ? null : (
+      sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2
+    );
+
+    const [size, range, average, gaps] = el("stats").querySelectorAll(".ui-stat-value");   // stat_tiles() order
+    size.textContent = `${data.z.length} × ${data.xlabels.length}`;
+    range.textContent = `${fmtNum(data.low)} – ${fmtNum(data.high)}`;
+    average.textContent = `${fmtNum(mean)} / ${fmtNum(median)}`;
+    gaps.textContent = String(missing);
+    el("stats").hidden = false;
+
+    el("legend-low").textContent = `下限: ${fmtNum(data.low)}`;
+    el("legend-high").textContent = `上限: ${fmtNum(data.high)}`;
+    el("legend-note").textContent = `${paletteLabel} ・ ${data.levels ? data.levels + "段階" : "連続色"} ・ 欠測は透明`;
+    const bar = el("legend-bar");
+    bar.replaceChildren();
+    if (data.levels) {
+      const count = Math.min(data.levels, 24);
+      for (let k = 0; k < count; k++) {
+        const val = data.low + (data.high - data.low) * (count === 1 ? 0.5 : k / (count - 1));
+        const swatch = document.createElement("span");
+        swatch.className = "hm-bar-step";
+        swatch.style.background = heatColor(val, data.low, data.high, data.levels);
+        bar.append(swatch);
+      }
+    } else {
+      const grad = document.createElement("div");
+      grad.className = "hm-bar-grad";
+      grad.style.background = `linear-gradient(to right, ${PALETTE.join(",")})`;
+      bar.append(grad);
+    }
+    el("legend").hidden = false;
+    el("cell-info").textContent = "セルをクリックまたはカーソルを合わせると、行・列・元の値・表示色を確認できます。";
+    el("cell-info").hidden = false;
+  }
+
+  function renderTable(data) {
+    const table = el("data-table");
+    const thead = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    const corner = document.createElement("th");
+    corner.scope = "col";
+    corner.textContent = "y \\ x";
+    headRow.append(corner);
+    for (const xl of data.xlabels) {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.setAttribute("data-num", "");
+      th.textContent = String(xl);
+      headRow.append(th);
+    }
+    thead.append(headRow);
+
+    const tbody = document.createElement("tbody");
+    data.z.forEach((row, y) => {
+      const tr = document.createElement("tr");
+      const rh = document.createElement("th");
+      rh.scope = "row";
+      rh.textContent = String(data.ylabels[y]);
+      tr.append(rh);
+      row.forEach(val => {
+        const td = document.createElement("td");
+        td.setAttribute("data-num", "");
+        if (val === null) {
+          td.setAttribute("data-missing", "");
+          td.textContent = "欠測";
+        } else {
+          td.textContent = String(val);
+        }
+        tr.append(td);
+      });
+      tbody.append(tr);
+    });
+    table.replaceChildren(thead, tbody);
+    el("table-details").hidden = false;
+  }
+
+  function toCSV(data) {
+    const esc = v => {
+      const s = v === null || v === undefined ? "" : String(v);
+      return /[",\n\r]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
+    };
+    const lines = [["" , ...data.xlabels].map(esc).join(",")];
+    data.z.forEach((row, y) => {
+      lines.push([data.ylabels[y], ...row].map(esc).join(","));
+    });
+    return lines.join("\n") + "\n";
+  }
+
+  // 📝 PySaiyanWeBoo's records.js keeps every [data-ui-draft] field under SCOPE (restored now, saved on input);
+  // a draw also saves what the page itself changed (a sample, the defaults).
+  const drafts = ui.bindDrafts(document, { scope: "dragowing-heatmap/2" });
+  el("steps-range").value = el("steps").value;
+  function saveDraft() {
+    for (const field of drafts) field.dispatchEvent(new Event("input"));
+  }
+
+  async function renderPNGBlob(svg) {
+    const { width, height } = svg.viewBox.baseVal;
+    const scale = Number(el("size").value) / Math.max(width, height);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const source = serializeSVGForExport(svg, { widthPx: canvas.width, heightPx: canvas.height });
+    const sourceURL = URL.createObjectURL(new Blob([source], { type: "image/svg+xml" }));
+    try {
+      const image = new Image();
+      image.src = sourceURL;
+      await image.decode();
+      canvas.getContext("2d").drawImage(image, 0, 0);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      if (!blob) fail("PNGを生成できませんでした");
+      return blob;
+    } finally {
+      URL.revokeObjectURL(sourceURL);
+    }
+  }
+
+  el("png").onclick = async () => {
+    const button = el("png");
+    const svg = el("view").querySelector("svg");
+    if (!svg || button.disabled) return;
+    button.disabled = true;
+    try {
+      const blob = await renderPNGBlob(svg);
+      if (!svg.isConnected) return;
+      const link = document.createElement("a");
+      link.download = "heatmap.png";
+      link.href = URL.createObjectURL(blob);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch (error) {
+      if (svg.isConnected) setStatus(error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  function updateBase64Text() {
+    if (!lastPngPayload) return;
+    el("b64text").value = el("b64mode").value === "base64" ? lastPngPayload.base64 : lastPngPayload.dataUri;
+  }
+
+  el("base64").onclick = async () => {
+    const button = el("base64");
+    const svg = el("view").querySelector("svg");
+    if (!svg || button.disabled) return;
+    button.disabled = true;
+    try {
+      const blob = await renderPNGBlob(svg);
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      lastPngPayload = ui.pngPayload(bytes);   // 🔡 PySaiyanWeBoo
+      updateBase64Text();
+      el("b64status").textContent = `PNG ${bytes.length.toLocaleString("en-US")} bytes`;
+      el("b64panel").open = true;
+    } catch (error) {
+      el("b64status").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  el("b64mode").onchange = updateBase64Text;
+
+  async function doCopy(text, label) {
+    if (!text) return;
+    try {
+      await ui.copyText(text);
+      el("copy-status").textContent = `${label}をコピーしました。`;
+    } catch {
+      el("copy-status").textContent = `${label}をコピーできませんでした。`;
+    }
+  }
+  el("copy-svg").onclick = () => lastState && doCopy(lastState.svgText, "SVG");
+  el("copy-scene").onclick = () => lastState && doCopy(lastState.sceneText, "シーンJSON");
+  el("copy-csv").onclick = () => lastState && doCopy(lastState.csvText, "CSV");
+  el("b64copy").onclick = async () => {
+    const text = el("b64text").value;
+    if (!text) return;
+    try {
+      await ui.copyText(text);
+      el("b64status").textContent = "コピーしました。";
+    } catch {
+      el("b64text").focus();
+      el("b64text").select();
+      el("b64status").textContent = "自動コピーできないため選択しました。手動でコピーしてください。";
+    }
+  };
+  el("b64save").onclick = () => {
+    const text = el("b64text").value;
+    if (!text) return;
+    ui.downloadText("heatmap.base64.txt", text, "text/plain");
+  };
+
+  function draw() {
+    clearOutput();
+    try {
+      const paletteLabel = applyPalette();
+      const { source, matrixSource = source } = parseInputSource(el("source").value, el("format").value, Number(el("trace-index").value || 0));
+      let data = ui.matrix(matrixSource);
+      data = transformData(data, el("transpose").checked, el("flip-y").checked);
+
+      const zminRaw = el("zmin").value.trim(), zmaxRaw = el("zmax").value.trim();
+      if (zminRaw !== "") {
+        const n = Number(zminRaw);
+        if (!Number.isFinite(n)) fail("色の下限 (zmin) には有限の数値を指定してください");
+        data.low = n;
+      }
+      if (zmaxRaw !== "") {
+        const n = Number(zmaxRaw);
+        if (!Number.isFinite(n)) fail("色の上限 (zmax) には有限の数値を指定してください");
+        data.high = n;
+      }
+      if (data.low > data.high) fail("色の下限 (zmin) は上限 (zmax) 以下にしてください");
+
+      const stepsVal = el("steps").valueAsNumber;
+      data.levels = Number.isInteger(stepsVal) ? stepsVal : Number(el("steps").value);
+      el("steps-range").value = String(Math.max(0, Math.min(256, Number.isFinite(data.levels) ? data.levels : 0)));
+      data.labels = el("labels").checked;
+      heatColor(data.low, data.low, data.high, data.levels);
+
+      const includeAxes = el("export-axes").checked;
+      const svg = buildSVG(data, includeAxes);
+
+      const rows = data.z.length, cols = data.xlabels.length;
+      const layer = { id: "heatmap", kind: "heatmap", name: "Heatmap", x: 80, y: 90, w: 1120, h: 520, rotation: 0, opacity: 1, ...data, palette: [...PALETTE] };
+      const scene = { schema: "ironmate-image-studio/1", width: 1280, height: 720, background: "#FFFFFF", layers: [layer], source };
+      const sceneText = JSON.stringify(scene, null, 2);
+      const svgText = serializeSVGForExport(svg);
+      const csvText = toCSV(data);
+      lastState = { sceneText, svgText, csvText };
+
+      download("scene.json", new Blob([sceneText], { type: "application/json" }));
+      download("heatmap.svg", new Blob([svgText], { type: "image/svg+xml" }));
+      download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));
+
+      renderStatsAndLegend(data, paletteLabel);
+      renderTable(data);
+      el("copy-actions").hidden = false;
+      el("raster").hidden = false;
+      setStatus(`${rows}行 × ${cols}列 · ${paletteLabel} · ${data.levels ? data.levels + "段階" : "連続色"}`);
+      saveDraft();
+      ui.refreshScroll();
+    } catch (error) {
+      setStatus(error.message, true);
+    }
+  }
+
+  el("heatmap-form").onsubmit = event => { event.preventDefault(); draw(); };
+  el("steps").onchange = () => { el("steps-range").value = el("steps").value; draw(); };
+  el("steps-range").oninput = () => { el("steps").value = el("steps-range").value; draw(); };
+  el("continuous").onclick = () => { el("steps").value = "0"; el("steps-range").value = "0"; draw(); };
+  el("auto-range").onclick = () => { el("zmin").value = ""; el("zmax").value = ""; draw(); };
+  for (const id of ["format", "trace-index", "palette", "reverse-palette", "labels", "transpose", "flip-y", "export-axes", "zmin", "zmax"]) {
+    el(id).onchange = draw;
+  }
+
+  for (const button of document.querySelectorAll("[data-sample]")) {
+    button.onclick = () => {
+      const sample = SAMPLES[button.dataset.sample];
+      if (!sample) return;
+      el("source").value = sample.source;
+      el("format").value = sample.format;
+      el("zmin").value = "";
+      el("zmax").value = "";
+      draw();
+    };
+  }
+
+  el("reset-draft").onclick = () => {
+    el("source").value = DEFAULT_SOURCE;
+    el("format").value = "auto";
+    el("palette").value = "viridis";
+    el("reverse-palette").checked = false;
+    el("steps").value = "0";
+    el("steps-range").value = "0";
+    el("zmin").value = "";
+    el("zmax").value = "";
+    el("labels").checked = true;
+    el("transpose").checked = false;
+    el("flip-y").checked = false;
+    el("export-axes").checked = true;
+    el("size").value = "1024";
+    draw();
+  };
+
+  el("file").onchange = async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 2000000) fail("ファイルは2MB以下にしてください");
+      const name = file.name.toLowerCase();
+      if (name.endsWith(".csv")) el("format").value = "csv";
+      else if (name.endsWith(".tsv")) el("format").value = "tsv";
+      else if (name.endsWith(".json")) el("format").value = "json";
+      else el("format").value = "auto";
+      el("source").value = await file.text();
+      draw();
+    } catch (error) {
+      clearOutput();
+      setStatus(error.message, true);
+    } finally {
+      event.target.value = "";
+    }
+  };
+
+  draw();
+})();
+</script>
+</body>
+</html>

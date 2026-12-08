@@ -45,6 +45,8 @@ jobs:
             /ci/apt-fonts.txt
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: 🔤 The heatmap page asks for Meiryo first
+        run: python3 -S .test-deps/browser-test-kit/btklib/check_font_family.py site/heatmap
       - name: Check out the canonical apt package provisioner
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

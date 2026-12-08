@@ -1,5 +1,6 @@
 """命題エンジン。docs/propositions.md の規則をそのままテストにする。"""
 
+import hashlib
 import math
 from itertools import product
 
@@ -42,6 +43,11 @@ def test_load_returns_sha_and_rejects_duplicate_ids(tmp_path):
     f.write_text(body, encoding="utf-8")
     props, sha = pr.load(f)
     assert props[0]["id"] == "A" and len(sha) == 64
+    raw = body.replace("\n", "\r\n").encode("utf-8")
+    f.write_bytes(raw)
+    assert pr.load_bytes(raw) == pr.load(f) == (props, hashlib.sha256(raw).hexdigest())
+    with pytest.raises(pr.PropositionError, match="一意"):
+        pr.load_bytes(raw * 2)
     f.write_text(body * 2, encoding="utf-8")
     with pytest.raises(pr.PropositionError, match="一意"):
         pr.load(f)
@@ -293,9 +299,12 @@ def test_parent_must_come_first_and_needs_change(tmp_path):
     f = tmp_path / "p.toml"
     f.write_text(_toml([P1, P1A]), encoding="utf-8")
     assert [p["id"] for p in pr.load(f)[0]] == ["P1", "P1a"]
+    assert pr.load_bytes(f.read_bytes()) == pr.load(f)
     f.write_text(_toml([P1A, P1]), encoding="utf-8")
     with pytest.raises(pr.PropositionError, match="前の方"):
         pr.load(f)
+    with pytest.raises(pr.PropositionError, match="前の方"):
+        pr.load_bytes(f.read_bytes())
     with pytest.raises(pr.PropositionError, match="change"):
         pr.validate({**P1A, "change": ""})
     pr.validate({**P1, "motivated_by": ["d-2019"]})  # 作り直しでない命題も、思いついたときに見た単位を書ける

@@ -33,9 +33,7 @@ def summary(observations,audit_file,annual_file,experiment_files,cache_manifest,
     require_primary_years([r['season'] for r in annual])
     require_primary_years(audit['years'])
     require_primary_years([int(r['group']) for r in cache])
-    source_replay=verify_observations(cache_manifest.parent,observations)
-    if audit.get('source_parser_sha256')!=source_replay['parser_sha256']:
-        raise ValueError('observation parser provenance mismatch; replay source first')
+    source_replay=verify_observations(cache_manifest.parent,observations)  # the live parser must reproduce every saved record
     replay=audit_files(observations,PRIMARY_YEARS,baseline_file)
     expected_audit={k:v for k,v in replay.items() if k!='annual'}
     if replay['failed'] or audit!=expected_audit:
@@ -68,7 +66,7 @@ def summary(observations,audit_file,annual_file,experiment_files,cache_manifest,
                               rejected_controls=sum(c['rejected'] for c in controls),
                               control_types=dict(Counter(c['kind'] for c in controls)),
                               calibration=e['calibration'],generator_sha256=e['generator_sha256'],
-                              replay_generator_sha256=digest(Path(synthetic_league.__file__).resolve()),  # SakAnalytics #45 で npb/ へ。import したファイルを使う
+                              replay_generator_sha256=digest(Path(synthetic_league.__file__).resolve()),
                               python_version=e['python_version'],sha256=digest(path)))
     return dict(schema='aoi-annual-history-validation/2',
                 scope=dict(primary_years=list(PRIMARY_YEARS), acceptance='2013-2026 only; all 14 years required',

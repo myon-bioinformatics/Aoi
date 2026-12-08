@@ -55,7 +55,7 @@ def primary_evidence(tmp_path_factory):
         rows+=report['records']
     observations=root/'records.jsonl'
     observations.write_text(''.join(json.dumps(r,ensure_ascii=False)+'\n' for r in rows),encoding='utf-8')
-    parser=Path(npb_team_annual.__file__)  # 読み込んだ取得元そのもの（BlueProbe の直下でも npb/ でも同じ）
+    parser=Path(npb_team_annual.__file__)
     metadata=dict(unknown=0,sha256=sha(observations),source_code_sha256=sha(parser))
     save(observations.with_suffix('.manifest.json'),metadata)
     result=audit_files(observations,range(2013,2027))
@@ -80,6 +80,18 @@ def test_full_evidence_chain_replays_original_cells_and_game_witnesses(primary_e
     assert result['real']['team_seasons']==168
     assert result['real']['source_replay']['pages']==140
     assert result['synthetic'][0]['games']==36036
+
+
+def test_recorded_parser_hash_is_a_record_not_a_gate(tmp_path,primary_evidence):
+    # The live parser may be edited: it must still reproduce every saved record, its bytes need not match.
+    root=tmp_path/'evidence';shutil.copytree(primary_evidence,root)
+    a=read(root/'audit.json')
+    for c in a['checks']:
+        if c['check'].startswith('source_'):c['unit']=str(root/'records.jsonl')
+    a['source_parser_sha256']='0'*64  # records made by an earlier parser
+    save(root/'audit.json',a)
+    m=read(root/'records.manifest.json');m['source_code_sha256']='0'*64;save(root/'records.manifest.json',m)
+    assert summarize(root)['real']['source_replay']['records']==summarize(primary_evidence)['real']['source_replay']['records']
 
 
 @pytest.mark.parametrize('change',['annual','audit_count','audit_flag','audit_extra','source_cell','cache_url','cache_year','cache_body',

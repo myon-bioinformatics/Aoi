@@ -75,8 +75,19 @@ def summarize(root):
     return summary(root/'records.jsonl',root/'audit.json',root/'annual.jsonl',[root/'experiment.json'],root/'raw/manifest.jsonl')
 
 
-def test_full_evidence_chain_replays_original_cells_and_game_witnesses(primary_evidence):
+def test_full_evidence_chain_replays_original_cells_and_game_witnesses(primary_evidence,monkeypatch):
+    annual,experiment=(primary_evidence/name for name in ('annual.jsonl','experiment.json'))
+    expected={p:sha(p) for p in (annual,experiment)}
+    reads=[]
+    original=Path.open
+    def observed(path,*args,**kwargs):
+        if path in expected:reads.append(path)
+        return original(path,*args,**kwargs)
+    monkeypatch.setattr(Path,'open',observed)
     result=summarize(primary_evidence)
+    assert reads==[annual,experiment]
+    assert result['real']['annual_sha256']==expected[annual]
+    assert result['synthetic'][0]['sha256']==expected[experiment]
     assert result['real']['team_seasons']==168
     assert result['real']['source_replay']['pages']==140
     assert result['synthetic'][0]['games']==36036

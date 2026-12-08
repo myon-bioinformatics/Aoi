@@ -22,13 +22,14 @@ def require_primary_years(years):
 
 
 def summary(observations,audit_file,annual_file,experiment_files,cache_manifest,baseline_file=None):
-    read=lambda p:json.loads(p.read_text(encoding='utf-8'))
-    digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
-    audit=read(audit_file)
-    if audit['source_sha256']!=digest(observations):raise ValueError('audit refers to a different observation dataset')
-    rows=[json.loads(s) for s in observations.read_text(encoding='utf-8').splitlines() if s.strip()]
+    def read_jsonl(path):
+        raw=path.read_bytes()
+        return [json.loads(s) for s in raw.decode('utf-8').splitlines() if s.strip()],hashlib.sha256(raw).hexdigest()
+    audit=json.loads(audit_file.read_text(encoding='utf-8'))
+    rows,observations_sha=read_jsonl(observations)
+    if audit['source_sha256']!=observations_sha:raise ValueError('audit refers to a different observation dataset')
     cache=[json.loads(s) for s in cache_manifest.read_text(encoding='utf-8').splitlines() if s.strip()]
-    annual=[json.loads(s) for s in annual_file.read_text(encoding='utf-8').splitlines() if s.strip()]
+    annual,annual_sha=read_jsonl(annual_file)
     require_primary_years([r['season'] for r in rows])
     require_primary_years([r['season'] for r in annual])
     require_primary_years(audit['years'])
@@ -51,10 +52,14 @@ def summary(observations,audit_file,annual_file,experiment_files,cache_manifest,
     checks=defaultdict(Counter)
     for c in audit['checks']:checks[c['check']]['passed' if c['ok'] else 'failed']+=1
     synthetic=[]
+    generator_sha=hashlib.sha256(Path(synthetic_league.__file__).resolve().read_bytes()).hexdigest() if experiment_files else None
     for path in experiment_files:
-        e=read(path)
+        raw=path.read_bytes()
+        e=json.loads(raw.decode('utf-8'))
+        experiment_sha=hashlib.sha256(raw).hexdigest()
+        del raw
         if e.get('synthetic') is not True:raise ValueError('experiment must declare synthetic identity')
-        if not e.get('calibration') or e['calibration']['sha256']!=digest(annual_file):raise ValueError('experiment calibration does not match the audited annual table')
+        if not e.get('calibration') or e['calibration']['sha256']!=annual_sha:raise ValueError('experiment calibration does not match the audited annual table')
         if e['calibration'].get('years')!=[2013,2026] or e['calibration'].get('units')!=168 or e['mean_runs']!=mean_runs or e['leagues']!=2:
             raise ValueError('experiment calibration/scope mismatch')
         validate_period(e)
@@ -66,8 +71,8 @@ def summary(observations,audit_file,annual_file,experiment_files,cache_manifest,
                               rejected_controls=sum(c['rejected'] for c in controls),
                               control_types=dict(Counter(c['kind'] for c in controls)),
                               calibration=e['calibration'],generator_sha256=e['generator_sha256'],
-                              replay_generator_sha256=digest(Path(synthetic_league.__file__).resolve()),
-                              python_version=e['python_version'],sha256=digest(path)))
+                              replay_generator_sha256=generator_sha,
+                              python_version=e['python_version'],sha256=experiment_sha)))
     return dict(schema='aoi-annual-history-validation/2',
                 scope=dict(primary_years=list(PRIMARY_YEARS), acceptance='2013-2026 only; all 14 years required',
                            reference_policy='Pre-2013 observations are optional reference only, excluded from ordinary analysis, calibration and acceptance.',
@@ -78,7 +83,7 @@ def summary(observations,audit_file,annual_file,experiment_files,cache_manifest,
                           failures=audit['failures'],checks_by_kind=dict(checks),
                           observed_columns={k:sorted(v) for k,v in sorted(inventory.items())},
                           derived_columns={k:sorted(v) for k,v in sorted(derived.items()) if v},
-                          observations_sha256=digest(observations),annual_sha256=digest(annual_file),
+                          observations_sha256=observations_sha,annual_sha256=annual_sha,
                           baseline_sha256=audit['baseline_sha256'],
                           source_replay=source_replay,
                           parser_sha256=audit['source_parser_sha256'],comparison_policy=audit['comparison_policy']),

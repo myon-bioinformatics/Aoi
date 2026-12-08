@@ -115,18 +115,14 @@ def test_dragowing_registered_with_exact_ids():
         assert (ROOT / "dragowing" / path).is_file(), path  # 純粋な subtree：子のルートのファイルも Aoi に置く
 
 
-def test_registered_mirrors_are_blob_identical_to_aoi_originals():
-    report = cch.check(ROOT, cch.validate_heads(_load("child-heads.json")), network=False)
-    for row in report["children"]:
-        assert set(row["mirrors"].values()) <= {"identical"}, row
-
-
 def test_offline_cli_passes():
     out = run_cli(SCRIPT, "--offline", "--fail-on-diff", python_options=("-S",))
     assert out.returncode == 0, out.stderr
     report = json.loads(out.stdout)
     assert report["schema"] == "aoi-child-heads-check/1"
     assert [c["repository"] for c in report["children"]] == ["myon-bioinformatics/BlueProbe", "myon-bioinformatics/DRAgoWing", "myon-bioinformatics/NagoyAction", "myon-bioinformatics/PythDRagoras", "myon-bioinformatics/QueRyu", "myon-bioinformatics/SakAnalytics"]
+    for row in report["children"]:
+        assert set(row["mirrors"].values()) <= {"identical"}, row
 
 
 # --- ローカルの Git -------------------------------------------------------------------------
@@ -429,7 +425,9 @@ def test_prefix_not_found_and_missing_repository_continue_per_child(tmp_path):
     assert rows["o/missing"]["error"].startswith("fetch_failed: git ls-remote")
     assert rows["o/noprefix"]["error"].startswith("fetch_failed")
     assert cch.failed(report, fail_on_drift=False, fail_on_diff=False)
-    offline = _run(tmp_path, root, heads, network=False)
+    with patch.object(cch, "_git_bytes", wraps=cch._git_bytes) as git:
+        offline = _run(tmp_path, root, heads, network=False)
+    assert [call.args for call in git.call_args_list] == [("rev-parse", "HEAD"), ("ls-tree", "-r", "-z", "HEAD")]
     assert {r["repository"]: r.get("error") for r in offline["children"]} == {
         "o/good": None, "o/missing": None, "o/noprefix": "prefix_not_found"}
 

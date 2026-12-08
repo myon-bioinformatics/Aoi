@@ -1,6 +1,6 @@
 import pytest
 
-from dragowing import contact_distance_figure, figure_svg
+from dragowing import contact_distance_figure, contact_report_svgs, figure_svg
 
 
 def geometry(counts, width=0.1, total=None):
@@ -36,3 +36,14 @@ def test_wide_bins_and_many_contacts():
 def test_only_a_complete_ssis_histogram(bad):
     with pytest.raises(ValueError):
         contact_distance_figure(bad)
+
+
+def test_contact_report_svgs_reuse_counts_and_supplied_palette():
+    report = dict(geometry([0, 1]), contact_types={"geometry-contact": 1, "salt-bridge-candidate": 1})
+    labels = [("geometry-contact", "all", None), ("salt-bridge-candidate", "salt", "#db6d28"),
+              ("hydrogen-bond-candidate", "hydrogen", "#2da44e")]
+    distance, kinds = contact_report_svgs(report, labels)
+    assert distance.startswith("<svg") and "currentColor" in distance and "rgba(0,0,0,0)" in distance
+    assert "all" in kinds and "salt" in kinds and "#db6d28" in kinds and "hydrogen" not in kinds
+    assert report["contact_types"] == {"geometry-contact": 1, "salt-bridge-candidate": 1}
+    assert len(contact_report_svgs(dict(geometry([0]), contact_types={}), labels)) == 1

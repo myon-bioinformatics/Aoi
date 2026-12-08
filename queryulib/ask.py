@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-import argparse, json, math, re, sys, unicodedata
+import argparse, hashlib, json, math, re, sys, unicodedata
 from dataclasses import asdict, dataclass, field; from pathlib import Path
 
 FORMS = {"original": "元の命題", "contrapositive": "対偶", "converse": "逆", "inverse": "裏"}
@@ -320,16 +320,20 @@ def load(results: Path) -> list[dict]:
     return load_info(results)[0]
 
 
-def load_info(results: Path) -> tuple[list[dict], dict[str, bool]]:
-    """Read the result files that exist. A missing file is recorded, not skipped silently."""
+def load_info(results: Path, *, file_hashes: dict | None = None) -> tuple[list[dict], dict[str, bool]]:
+    """Read existing results; optionally record the hashes of the exact parsed bytes."""
     present, out = {}, []
     for name in RESULT_FILES:
         path = Path(results) / name
-        if path.is_file():
-            present[name] = True
-            out += [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-        else:
-            present[name] = False
+        present[name] = path.is_file()
+        if present[name]:
+            raw = path.read_bytes()
+            out += [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+            if file_hashes is not None:
+                file_hashes[name] = hashlib.sha256(raw).hexdigest()
+            del raw
+        elif file_hashes is not None:
+            file_hashes[name] = None
     return out, present
 
 

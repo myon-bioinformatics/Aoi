@@ -9,7 +9,7 @@ folder named ``known``.
 """
 import hashlib, json
 from dataclasses import asdict; from pathlib import Path
-from .ask import ASKS, FORMS, RESULT_FILES, Query, answer, load
+from .ask import ASKS, FORMS, RESULT_FILES, Query, answer, load_info
 
 CODE_FILES = ("ask.py", "bank.py")
 
@@ -40,11 +40,15 @@ def _require_cycle(cycle: str) -> str:
 
 def key_material(cycle: str, results: Path, result_sha: str, query: Query | None = None) -> dict:
     """The shared identity. ``query`` is omitted only for the known-answer snapshot folder."""
+    return _key_material(cycle, result_sha, results_file_hashes(results), query)
+
+
+def _key_material(cycle, result_sha, file_hashes, query=None):
     if not isinstance(result_sha, str):
         raise ValueError("result_sha は文字列")
     body = {
         "cycle": _require_cycle(cycle),
-        "results": {"sha": result_sha, "files": results_file_hashes(results)},
+        "results": {"sha": result_sha, "files": file_hashes},
         "answer_code": answer_code_hash(),
     }
     if query is not None:
@@ -69,14 +73,16 @@ def query_key(query):
 
 
 def prepare(results: Path, destination: Path, *, cycle: str, result_sha: str):
-    version = snapshot_id(cycle, results, result_sha)
     destination = Path(destination)
     manifest = destination / "manifest.json"
     if manifest.exists():
         record = json.loads(manifest.read_text(encoding="utf-8"))
-        if record.get("fingerprint") == version and record.get("cycle") == cycle and record.get("result_sha") == result_sha:
-            return record
-    items = load(results)
+        if record.get("cycle") == cycle and record.get("result_sha") == result_sha:
+            if record.get("fingerprint") == snapshot_id(cycle, results, result_sha):
+                return record
+    file_hashes = {}
+    items, _ = load_info(results, file_hashes=file_hashes)
+    version = digest(_key_material(cycle, result_sha, file_hashes))
     folder = destination / version
     folder.mkdir(parents=True, exist_ok=True)
     count = 0

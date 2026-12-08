@@ -555,3 +555,32 @@ def test_rows_carry_the_registration_code_next_to_the_label(results, capsys):
     main(["P121 の反例はある？", "--results", str(results), "--json"])
     row = json.loads(capsys.readouterr().out)["rows"][0]
     assert (row["registration"], row["registration_code"]) == ("不明", "unknown")
+
+
+def test_bank_build_reads_and_hashes_same_snapshot(tmp_path, monkeypatch):
+    from queryulib import bank
+    results = tmp_path / "results"
+    _write(results, [_prop("P1", "命題")])
+    source = results / "propositions.jsonl"
+    source.write_bytes(source.read_bytes().replace(b"\n", b"\r\n"))
+    # A missing sets file must still be represented by None in the identity.
+    expected = bank.snapshot_id("c001", results, "sha")
+    reads = []
+    original = Path.open
+    def observed(path, *args, **kwargs):
+        if path == source:
+            reads.append(path)
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "open", observed)
+    destination = tmp_path / "known"
+    first = bank.prepare(results, destination, cycle="c001", result_sha="sha")
+    assert first["fingerprint"] == expected and reads == [source]
+    reads.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(bank, "load_info", lambda *a, **k: pytest.fail("cache hit parsed results"))
+        assert bank.prepare(results, destination, cycle="c001", result_sha="sha") == first
+    assert reads == [source]
+    _write(results, [_prop("P1", "別の命題")])
+    second = bank.prepare(results, destination, cycle="c001", result_sha="sha")
+    assert second["fingerprint"] != first["fingerprint"]
+    assert second["fingerprint"] == bank.snapshot_id("c001", results, "sha")

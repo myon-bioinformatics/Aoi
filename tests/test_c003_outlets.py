@@ -167,10 +167,24 @@ def test_every_unit_keeps_the_total():
     assert {u["conservation_q"] for u in units_mod.read_units()} == {0}
 
 
-def test_units_match_provenance():
+def test_units_match_provenance(monkeypatch):
     prov = json.loads((C003 / "units_provenance.json").read_text(encoding="utf-8"))
     assert hashlib.sha256((C003 / "units.jsonl").read_bytes()).hexdigest() == prov["units_sha256"]
-    assert len(units_mod.read_units()) == prov["units"] == len(units_mod.plan(prov["h_extra"]))
+    original = units_mod.flip_time
+    calls = []
+
+    def observe(pair):
+        calls.append(pair)
+        return original(pair)
+
+    monkeypatch.setattr(units_mod, "flip_time", observe)
+    rows, plan = units_mod.read_units(), units_mod.plan(prov["h_extra"])
+    assert len(rows) == prov["units"] == len(plan)
+    assert calls == units_mod.EDGE3_FLIP
+    fields = ("method", "h", "stages", "span_ratio")
+    assert [tuple(u[k] for k in fields) for u in plan if u["kind"] == "edge3"] == [
+        tuple(u[k] for k in fields) for u in rows if u["kind"] == "edge3"
+    ]
 
 
 def test_units_agree_with_plain_recurrence(monkeypatch, capsys):

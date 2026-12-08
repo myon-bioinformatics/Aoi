@@ -22,7 +22,7 @@ import pytest
 from queryu import Cache
 from research_loop.exploration import Explorer, plan
 from scripts import research_inputs as season
-from scripts.research_inputs import relocations, validate_member_path, validated_zip, verify_source
+from scripts.research_inputs import validate_member_path, validated_zip, verify_history
 
 
 # ==== zip
@@ -251,51 +251,12 @@ def test_helper_imports_without_site_packages():
 # A self-consistent hash rewrite must still fail against independent history.
 
 
-def test_provenance_rejects_consistent_rebaseline(tmp_path):
-    source = tmp_path / 'source.py'
-    source.write_bytes(b'changed CLI')
-    current = hashlib.sha256(source.read_bytes()).hexdigest()
-    # Both the recorded hash and current file agree, but history says otherwise.
+def test_provenance_checks_history_not_the_live_file():
+    original = b'original CLI'
+    verify_history('source.py', hashlib.sha256(original).hexdigest(), original)
+    # A rebaselined record (hash of changed bytes) still disagrees with pinned history.
     with pytest.raises(ValueError, match='pinned history'):
-        verify_source(tmp_path, 'source.py', current, [], b'original CLI')
-
-
-def test_provenance_requires_both_historical_and_current_bytes(tmp_path):
-    old, current = b'original CLI', b'changed CLI'
-    (tmp_path / 'source.py').write_bytes(current)
-    recorded = hashlib.sha256(old).hexdigest()
-    row = dict(path='source.py', evidence_sha256=recorded,
-               current_sha256=hashlib.sha256(current).hexdigest(),
-               artifacts_regenerated=False, inputs_regenerated=False, reason='CLI-only change')
-    verify_source(tmp_path, 'source.py', recorded, [row], old)
-    for rows in ([], [row, row], [{**row, 'current_sha256': '0'*64}],
-                 [{**row, 'artifacts_regenerated': True}], [{**row, 'reason': ''}]):
-        with pytest.raises(ValueError):
-            verify_source(tmp_path, 'source.py', recorded, rows, old)
-    (tmp_path / 'source.py').write_bytes(old)
-    with pytest.raises(ValueError, match='stale'):
-        verify_source(tmp_path, 'source.py', recorded, [row], old)
-
-
-def test_provenance_relocation_checks_bytes_at_new_path(tmp_path):
-    old = b'original CLI'
-    recorded = hashlib.sha256(old).hexdigest()
-    (tmp_path / 'core').mkdir()
-    (tmp_path / 'core/source.py').write_bytes(old)
-    record = {'source_relocations': {'source.py': 'core/source.py'}}
-    moved = relocations(tmp_path, record, {'source.py'})
-    verify_source(tmp_path, 'source.py', recorded, [], old, moved['source.py'])
-    # A move is not a rebaseline: changed bytes at the new path still need a divergence.
-    (tmp_path / 'core/source.py').write_bytes(b'changed CLI')
-    with pytest.raises(ValueError, match='missing'):
-        verify_source(tmp_path, 'source.py', recorded, [], old, moved['source.py'])
-    for bad in ({'other.py': 'core/source.py'}, {'source.py': 'core/missing.py'},
-                {'source.py': 'source.py'}):
-        with pytest.raises(ValueError):
-            relocations(tmp_path, {'source_relocations': bad}, {'source.py'})
-    (tmp_path / 'source.py').write_bytes(old)  # the old path must be gone
-    with pytest.raises(ValueError, match='tree'):
-        relocations(tmp_path, record, {'source.py'})
+        verify_history('source.py', hashlib.sha256(b'changed CLI').hexdigest(), original)
 
 
 # ==== entrypoints

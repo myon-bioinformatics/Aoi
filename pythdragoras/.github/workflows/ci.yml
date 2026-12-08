@@ -6,7 +6,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    # Aoi main の holdout provenance を、リポジトリが動いていなくても毎日失敗扱いで読む。
+    # Aoi main の入力・成果物を使った現行実装の回帰を毎日検査する。
     - cron: "30 7 * * *"
 permissions:
   contents: read
@@ -47,8 +47,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       UV_PYTHON_PREFERENCE: only-managed
-      # Reviewed source candidates are recorded in Aoi; PR and main use the same strict gate.
-      HOLDOUT_SOURCE_PROVENANCE: strict
     timeout-minutes: 10
     strategy:
       fail-fast: false

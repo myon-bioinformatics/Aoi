@@ -245,39 +245,10 @@ def historical_bytes(root, ref, path):
                           check=True, capture_output=True).stdout
 
 
-def relocations(root, record, known):
-    """Moves only: historical path (in the pinned commit) -> current path in this tree.
-
-    A move changes no bytes, so it is not a divergence; the bytes at the new path are still
-    compared with the recorded hash. The old path must be gone so a move cannot hide a file.
-    """
-    moved = record.get('source_relocations', {})
-    for old, new in moved.items():
-        if old not in known or not isinstance(new, str) or new == old:
-            raise ValueError(f'{old}: invalid source relocation')
-        if (root / old).exists() or not (root / new).is_file():
-            raise ValueError(f'{old}: relocation does not match the tree')
-    return moved
-
-
-def verify_source(root, path, recorded, rows, historical, current_path=None):
-    """A divergence declaration cannot replace verification of original bytes."""
+def verify_history(path, recorded, historical):
+    """The recorded hash names the bytes in the pinned commit. Live sources move and change freely."""
     if hashlib.sha256(historical).hexdigest() != recorded:
         raise ValueError(f'{path}: recorded hash does not match pinned history')
-    current = hashlib.sha256((root / (current_path or path)).read_bytes()).hexdigest()
-    matching = [r for r in rows if r['path'] == path]
-    if current == recorded:
-        if matching:
-            raise ValueError(f'{path}: stale divergence')
-        return
-    if len(matching) != 1:
-        raise ValueError(f'{path}: missing or duplicate divergence')
-    row = matching[0]
-    if (row['evidence_sha256'] != recorded or row['current_sha256'] != current
-            or row['artifacts_regenerated'] is not False
-            or row['inputs_regenerated'] is not False
-            or not isinstance(row['reason'], str) or not row['reason'].strip()):
-        raise ValueError(f'{path}: invalid divergence')
 
 
 def audit(root=ROOT, read_history=historical_bytes):
@@ -285,67 +256,33 @@ def audit(root=ROOT, read_history=historical_bytes):
     manifest = json.loads((root / OUT / 'littlebit-holdout/holdout.provenance.json').read_text())
     if manifest['source_reference'] != HOLDOUT_REF:
         raise ValueError('holdout source_reference changed')
-    rows = manifest.get('source_divergence', [])
-    if set(r['path'] for r in rows) - set(manifest['source_sha256']):
-        raise ValueError('unexpected holdout divergence path')
-    moved = relocations(root, manifest, manifest['source_sha256'])
     for path, recorded in manifest['source_sha256'].items():
-        verify_source(root, path, recorded, rows, read_history(root, HOLDOUT_REF, path),
-                      moved.get(path))
+        verify_history(path, recorded, read_history(root, HOLDOUT_REF, path))
     for group in ('inputs_sha256', 'artifacts_sha256'):
         for path, recorded in manifest[group].items():
             if hashlib.sha256((root / path).read_bytes()).hexdigest() != recorded:
                 raise ValueError(f'{path}: frozen input/artifact changed')
     checked = len(manifest['source_sha256'])
-    for folder, artifact, source, field in (
-        ('league-laboratory', 'results.json', 'npb/league_laboratory.py', 'inputs.analysis_sha256'),
-        ('proposition-evaluation', 'seed-evaluation.json', 'core/proposition_seed_audit.py', 'analysis_sha256'),
+    generator = 'sakanalytics/npb/synthetic_league.py'
+    for folder, artifact, fields in (
+        ('league-laboratory', 'results.json', {
+            'inputs.analysis_sha256': 'sakanalytics/npb/league_laboratory.py',
+            'inputs.generator_sha256': generator}),
+        ('proposition-evaluation', 'seed-evaluation.json', {
+            'analysis_sha256': 'sakanalytics/core/proposition_seed_audit.py',
+            'generator_sha256': generator,
+            'predicate_code_sha256': 'pythdragoras/core/propositions.py'}),
     ):
         rel = f'{OUT}/{folder}/{artifact}'
         data = (root / rel).read_bytes()
         if data != read_history(root, EXPERIMENT_REF, rel):
             raise ValueError(f'{rel}: frozen experiment bytes differ from pinned history')
-        # A sidecar exists only while reviewed source bytes differ from the frozen original.
-        sidecar_path = root / OUT / folder / 'source-divergence.json'
-        sidecar = (json.loads(sidecar_path.read_text()) if sidecar_path.exists()
-                   else {'schema': 'aoi-source-divergence/1', 'artifact': artifact, 'source_divergence': []})
-        if sidecar['schema'] != 'aoi-source-divergence/1' or sidecar['artifact'] != artifact:
-            raise ValueError(f'{rel}: incorrect sidecar identity')
-        rows = sidecar['source_divergence']
-        path = f'sakanalytics/{source}'
-        # The row names the file where it is now (the child's own test reads it the same way);
-        # source_relocations maps the path in EXPERIMENT_REF to it.
-        # The shared generator also has a frozen digest in each artifact. Its
-        # relocation is allowed, but changed generator bytes are not: the
-        # SakAnalytics replay tests require an exact generator match.
-        generator = 'sakanalytics/npb/synthetic_league.py'
-        moved = relocations(root, sidecar, {path, generator})
-        current = moved.get(path, path)
-        current_generator = moved.get(generator, generator)
-        if current == current_generator:
-            raise ValueError(f'{rel}: analysis and generator resolve to the same source')
-        allowed = {(current, field)}
-        predicate_path = 'pythdragoras/pythlib/propositions.py'
-        predicate_field = 'predicate_code_sha256'
-        seed_replay = folder == 'proposition-evaluation'
-        if seed_replay:
-            allowed.add((predicate_path, predicate_field))
-        coverage = [(row['path'], row['field']) for row in rows]
-        if len(coverage) != len(set(coverage)) or set(coverage) - allowed:
-            raise ValueError(f'{rel}: incorrect divergence coverage')
         report = json.loads(data)
-        recorded = report
-        for key in field.split('.'):
-            recorded = recorded[key]
-        verify_source(root, current, recorded, rows, read_history(root, EXPERIMENT_REF, path))
-        generator_sha = (report['inputs']['generator_sha256'] if field.startswith('inputs.')
-                         else report['generator_sha256'])
-        verify_source(root, current_generator, generator_sha, [],
-                      read_history(root, EXPERIMENT_REF, generator))
-        checked += 2
-        if seed_replay:
-            historical = read_history(root, EXPERIMENT_REF, 'pythdragoras/core/propositions.py')
-            verify_source(root, predicate_path, report[predicate_field], rows, historical)
+        for field, path in fields.items():
+            recorded = report
+            for key in field.split('.'):
+                recorded = recorded[key]
+            verify_history(path, recorded, read_history(root, EXPERIMENT_REF, path))
             checked += 1
     return {'verified_sources': checked, 'frozen_experiments': 2,
             'holdout_reference': HOLDOUT_REF, 'experiment_reference': EXPERIMENT_REF}

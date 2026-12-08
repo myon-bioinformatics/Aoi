@@ -90,8 +90,7 @@ def shape(points, x='threshold', y='mcc'):
         if a['slope'] is not None and b['slope'] is not None:
             dx = (b['left']+b['right']-a['left']-a['right'])/2
             bends.append({'at': a['right'], 'slope_change_per_unit': (b['slope']-a['slope'])/dx})
-    valid = [p for p in points if p[y] is not None]
-    best = max((p[y] for p in valid), default=None)
+    best = max((p[y] for p in points if p[y] is not None), default=None)
     # Consecutive equal maxima are represented as intervals, including one-point peaks.
     plateaus = []
     for i, p in enumerate(points):
@@ -307,10 +306,16 @@ def main(argv=None):
     p.add_argument('--markdown', type=Path, help='Markdown の出力先。--out も --markdown も無ければ標準出力')
     args = p.parse_args(argv)
     sources = [args.season, *args.additional_season]
-    rows = [json.loads(line) for path in sources for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
-    report = analyze(rows, tomllib.loads(args.config.read_text(encoding='utf-8')))
-    report['sources'] = [{'path': str(path), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()} for path in sources]
-    report['config_sha256'] = hashlib.sha256(args.config.read_bytes()).hexdigest()
+    rows, source_records = [], []
+    for path in sources:
+        raw = path.read_bytes()
+        rows.extend(json.loads(line) for line in raw.decode('utf-8').splitlines() if line.strip())
+        source_records.append({'path': str(path), 'sha256': hashlib.sha256(raw).hexdigest()})
+        del raw
+    raw_config = args.config.read_bytes()
+    report = analyze(rows, tomllib.loads(raw_config.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')))
+    report['sources'] = source_records
+    report['config_sha256'] = hashlib.sha256(raw_config).hexdigest()
     if not args.out and not args.markdown:
         print(markdown(report), end='')
         return

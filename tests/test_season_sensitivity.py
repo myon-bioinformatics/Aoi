@@ -1,4 +1,4 @@
-import json, math, random, subprocess, sys
+import hashlib, json, math, random, subprocess, sys
 from copy import deepcopy; from pathlib import Path
 
 import pytest
@@ -155,7 +155,7 @@ def test_constant_outcome_is_undefined_not_zero_evidence():
     assert analyze(data, config())['results'][0]['candidate'] is None
 
 
-def test_cli_without_site_packages(tmp_path):
+def test_cli_without_site_packages(tmp_path, monkeypatch):
     source, cfg, out, md = [tmp_path/name for name in ['season.jsonl','config.toml','out.json','out.md']]
     source.write_text(''.join(json.dumps(r)+'\n' for r in rows()), encoding='utf-8')
     cfg.write_text('''[search]
@@ -211,6 +211,34 @@ baseline_threshold=0.0
     assert shown_result.returncode == 0, shown_result.stderr
     shown = shown_result.stdout
     assert shown == md.read_text(encoding='utf-8')
+
+    # Parse and hash the same bytes, including universal newlines and multiple inputs.
+    from pythlib.season_sensitivity import main
+    additional = tmp_path / 'additional.jsonl'
+    data = rows()
+    source.write_bytes(('\r\n'.join(json.dumps(r) for r in data[:8]) + '\r\n').encode())
+    additional.write_bytes(('\r'.join(json.dumps(r) for r in data[8:]) + '\r').encode())
+    cfg.write_bytes(cfg.read_bytes().replace(b'\n', b'\r'))
+    expected = {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in (source, additional, cfg)}
+    reads = []
+    read_bytes, read_text = Path.read_bytes, Path.read_text
+    def observed_bytes(path):
+        if path in expected:
+            reads.append(path)
+        return read_bytes(path)
+    def observed_text(path, *args, **kwargs):
+        assert path not in expected, 'input read again as text'
+        return read_text(path, *args, **kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, 'read_bytes', observed_bytes)
+        patch.setattr(Path, 'read_text', observed_text)
+        main(['--season', str(source), '--additional-season', str(additional),
+              '--config', str(cfg), '--out', str(out)])
+    assert reads == [source, additional, cfg]
+    actual = json.loads(out.read_text())
+    assert actual.pop('sources') == [{'path': str(path), 'sha256': expected[path]} for path in (source, additional)]
+    assert actual.pop('config_sha256') == expected[cfg]
+    assert actual == {key: value for key, value in result.items() if key not in ('sources', 'config_sha256')}
 
 
 def test_incomplete_league_is_not_silently_used_as_peer_reference():

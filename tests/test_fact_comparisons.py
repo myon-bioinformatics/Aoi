@@ -1,7 +1,8 @@
 """Scalar and finite-set condition evaluation for observation-driven decisions."""
+import copy
 import itertools
 import unittest
-from pythlib.conditions import COMPARISON_OPS, ConditionError, compare_condition
+from pythlib.conditions import COMPARISON_OPS, ConditionError, compare_condition, compare_conditions
 
 
 def condition(op, value, col="elapsed"):
@@ -98,6 +99,55 @@ class FactComparisons(unittest.TestCase):
             rule = condition(op, threshold)
             expected = frame.select(_cond([rule], frame.columns)).to_series().to_list()
             self.assertEqual([compare_condition({"elapsed": x}, rule) for x in rows], expected)
+
+
+class NamedConditions(unittest.TestCase):
+    def test_named_conditions_reuse_facts_and_preserve_unknown(self):
+        facts = {"observed": [["source", 10], ["source", 10]], "empty": []}
+        rules = {
+            "covered": condition("contains_all", [["source", 10]], "observed"),
+            "forbidden_absent": condition("disjoint", [["source", 20]], "observed"),
+            "missing": condition("set_equals", [], "missing"),
+            "exact": condition("set_equals", [["source", 10], ["source", 20]], "observed"),
+            "known_empty": condition("set_equals", [], "empty"),
+        }
+        before = copy.deepcopy((facts, rules))
+        self.assertEqual(compare_conditions(facts, rules), {
+            "covered": True, "forbidden_absent": True, "missing": None,
+            "exact": False, "known_empty": True,
+        })
+        self.assertEqual((facts, rules), before)
+        self.assertEqual(list(compare_conditions(facts, rules)), list(rules))
+
+    def test_named_conditions_reject_empty_invalid_and_masked_errors(self):
+        valid = condition("==", 1)
+        for rules in ({}, [], {" ": valid}, {1: valid},
+                      {"ok": valid, "bad": condition("unknown", 1)}):
+            with self.subTest(rules=rules), self.assertRaises(ConditionError):
+                compare_conditions({"elapsed": 1}, rules)
+        with self.assertRaises(ConditionError):
+            compare_conditions([], {"ok": valid})
+
+    def test_new_set_conditions_match_independent_oracles(self):
+        subsets = [tuple(v for v, included in zip((1, 2, 3), flags) if included)
+                   for flags in itertools.product((False, True), repeat=3)]
+        for actual, target in itertools.product(subsets, repeat=2):
+            with self.subTest(actual=actual, target=target):
+                facts = {"elapsed": list(actual) + list(actual)}
+                self.assertIs(compare_condition(facts, condition("disjoint", target)),
+                              not any(item in actual for item in target))
+                self.assertIs(compare_condition(facts, condition("set_equals", target)),
+                              all(item in actual for item in target)
+                              and all(item in target for item in actual))
+        for op in ("disjoint", "set_equals"):
+            self.assertIsNone(compare_condition({}, condition(op, [])))
+            self.assertIsNone(compare_condition({"elapsed": None}, condition(op, [])))
+            with self.assertRaises(ConditionError):
+                compare_condition({}, condition(op, [None]))
+            with self.assertRaises(ConditionError):
+                compare_condition({"elapsed": [float("nan")]}, condition(op, []))
+        self.assertTrue(compare_condition({"elapsed": [True]}, condition("disjoint", [1])))
+        self.assertFalse(compare_condition({"elapsed": [True]}, condition("set_equals", [1])))
 
 
 if __name__ == "__main__":

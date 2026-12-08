@@ -12,7 +12,8 @@ class ConditionError(ValueError):
 COMPARISON_OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt,
                   ">=": operator.ge, "==": operator.eq, "!=": operator.ne}
 SET_OPS = {"intersects": lambda actual, target: not actual.isdisjoint(target),
-           "contains_all": set.issuperset}
+           "contains_all": set.issuperset,
+           "disjoint": set.isdisjoint, "set_equals": operator.eq}
 
 
 def _kind(value):
@@ -49,6 +50,7 @@ def compare_condition(facts, condition):
     ordered composite IDs (nested lists/tuples). Booleans and numbers are
     distinct. 'intersects' requires a common member; 'contains_all' requires
     every target member in the observation, including a vacuous empty target.
+    'disjoint' requires no common member; 'set_equals' requires equal sets.
     The caller must establish evidence validity and nonempty required sets.
     This evaluates a predicate, not acquisition or a scientific proof.
     """
@@ -77,3 +79,16 @@ def compare_condition(facts, condition):
     if _kind(actual) != expected:
         raise ConditionError("observed value and condition value have incompatible types")
     return COMPARISON_OPS[op](actual, target)
+
+
+def compare_conditions(facts, conditions):
+    """Evaluate nonempty named conditions against the same existing facts.
+
+    Return a dict of independent True, False or None results in declaration
+    order. Invalid IDs, conditions or facts raise; no partial result, aggregate
+    verdict, evidence acquisition or mutation is performed.
+    """
+    if (not isinstance(conditions, dict) or not conditions
+            or any(not isinstance(name, str) or not name.strip() for name in conditions)):
+        raise ConditionError("conditions must be a nonempty object with nonblank string IDs")
+    return {name: compare_condition(facts, condition) for name, condition in conditions.items()}

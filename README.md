@@ -324,7 +324,7 @@ python nagoyaction/nagoyaction.py run    cycles/c001-chunichi/pipeline.toml --dr
 through the vendored shared launcher `vendor/py_launch.cjs` (there is no per-tool `.cjs` wrapper), taken byte-identical from the parent's `py_launch.cjs` and locked in `vendor.lock.json` (Aoi's `LICENSE` is kept as `vendor/aoi-LICENSE` for the Aoi shrink scripts). The parent's shared contract checks `vendor/fleet_check.py` (called by `tests/test_fleet.py`) come straight from `myon-bioinformatics/myon-bioinformatics` and are pinned in the same lock. Arguments, stdin/stdout/stderr and the
 exit code are passed through unchanged; Python runs with `-S`, including interpreter discovery.
 `NAGOYACTION_PYTHON` picks the interpreter (via `--env-var`). The launcher forwards repeated SIGINT/SIGTERM
-until the Python child exits. Launcher failures (no Python 3.9+, spawn error, signal) exit 2, as does a Node older than 26;
+until the Python child exits. Launcher failures (no Python 3.12+, spawn error, signal) exit 2, as does a Node older than 26;
 set `PY_LAUNCH_ERROR_FORMAT=json` for a structured launcher error on stderr (independent of
 the tool's `--format json` flag).
 

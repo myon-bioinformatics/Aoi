@@ -21,7 +21,7 @@ fleet = load_vendored("dragowing_fleet_check", "vendor/fleet_check.py")
 WORKFLOWS = fleet.repo_root(__file__)  # 単独では ROOT。Aoi の中では、ワークフローを持つ一番近い親
 PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
 # destination -> (repository, source)
-SOURCES = {"vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py")}
+SOURCES = {"vendor/fleet_check.py": (fleet.PARENT, "tools/fleet_check.py")}
 SOURCES["vendor/tools/stdlib_min/plotly_min.py"] = (fleet.PARENT, "tools/stdlib_min/plotly_min.py")
 SOURCES["vendor/markdown/markdown.py"] = ("myon-bioinformatics/markdown", "markdown.py")
 SOURCES["vendor/cli_args/cli_args.py"] = ("myon-bioinformatics/cli_args", "cli_args.py")

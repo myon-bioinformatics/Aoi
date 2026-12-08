@@ -88,10 +88,10 @@ def pipeline_out(root: Path, cycle: str) -> Path:
 
 
 def resolve_results_dir(root: Path, *, explicit: Path | None = None, cycle: str | None = None,
-                        results_ref: str | None = None, results_dir: str | None = None) -> Path:
+                        results_dir: str | None = None) -> Path:
     """Pick the results directory from the explicit path or the cycle configuration.
 
-    When a results ref or ``AOI_RESULTS_DIR`` is set, only that location is used.
+    When ``AOI_RESULTS_DIR`` is set, only that location is used.
     """
     if explicit is not None:
         return explicit
@@ -99,15 +99,6 @@ def resolve_results_dir(root: Path, *, explicit: Path | None = None, cycle: str 
         path = Path(results_dir)
         if not path.is_dir():
             raise FileNotFoundError(f"結果が読めない: {path}")
-        return path
-    if results_ref:
-        if not cycle or not re.fullmatch(r"[A-Za-z0-9._-]+", cycle):
-            raise FileNotFoundError("結果が読めない: 結果 ref にはサイクル名が必要")
-        if not re.fullmatch(r"[A-Za-z0-9._/-]+", results_ref) or ".." in results_ref:
-            raise FileNotFoundError(f"結果が読めない: 結果 ref が不正 ({results_ref})")
-        path = root / ".aoi-results" / cycle / "outputs"
-        if not path.is_dir():
-            raise FileNotFoundError(f"結果が読めない: {results_ref} の {path} がない")
         return path
     return pipeline_out(root, cycle_name(cycle))
 
@@ -117,8 +108,7 @@ def ask_main(argv: list[str], *, root: Path | None = None) -> int:
     root = resolve_aoi_root(root, anchor=Path(__file__))
     cycle = cycle_name()
     try:
-        results = resolve_results_dir(root, cycle=cycle, results_ref=os.environ.get("AOI_RESULTS_REF"),
-                                      results_dir=os.environ.get("AOI_RESULTS_DIR"))
+        results = resolve_results_dir(root, cycle=cycle, results_dir=os.environ.get("AOI_RESULTS_DIR"))
     except FileNotFoundError as error:
         if "--results" not in argv and "--schema" not in argv:
             print(str(error), file=sys.stderr)

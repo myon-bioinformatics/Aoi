@@ -1637,3 +1637,31 @@ def test_summary_input_rejects_duplicate_game_keys(tmp_path):
     games([("2024-04-01", "d", "g", 3, 2)]).write_ndjson(p)
     with pytest.raises(SystemExit, match="同じ試合"):
         read_games([p, p])
+
+
+@pytest.mark.parametrize("sims", [0, 5, 20])
+def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
+    """Seeded resampling uses the same Log5 values, not a new evaluation per draw."""
+    from unittest.mock import Mock
+    from sakalib import team_season as sa
+
+    tg = _four_team_season()
+    # Exercise a tie as well as repeated opponents; retain the same input for both analyses.
+    tie = tg.filter((pl.col("date") == "2024-04-01") & pl.col("team").is_in(["d", "g"]))
+    tie = tie.with_columns(pl.lit(1).alias("rf"), pl.lit(1).alias("ra"))
+    assert tie.height == 2 and tie.filter(pl.col("is_home")).height == 1
+    tg = pl.concat([tg, tie], how="vertical_relaxed")
+    home = tg.filter(pl.col("is_home"))
+    pairs = home.select("team", "opp").unique().height
+    paths = Mock(wraps=sa._season_paths)
+    log5 = Mock(wraps=sa.log5)
+    monkeypatch.setattr(sa, "_season_paths", paths)
+    monkeypatch.setattr(sa, "log5", log5)
+    result = sa.season_trajectory(tg, sims=sims, min_games=1)
+    assert result.height == 4
+    assert paths.call_count == 1 + sims
+    assert log5.call_count == (pairs if sims else 0)
+    log5.reset_mock()
+    result = sa.series_features(tg, sims=sims)
+    assert result.height == 4
+    assert log5.call_count == 2 * home.height

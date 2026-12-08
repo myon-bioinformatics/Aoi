@@ -917,17 +917,17 @@ def clinch_dates(tg: pl.DataFrame) -> pl.DataFrame:
         for t in sorted({t for games in days for _, h, a in games for t in (h, a)}):
             members.setdefault(league_of[(season, t)], []).append(t)
         c = _clinch_days(days, winners, members)
+        fw, fl = Counter(), Counter()
+        for _, h, a, hs, as_ in played_on:
+            for u, my, op in ((h, hs, as_), (a, as_, hs)):
+                fw[u] += my > op
+                fl[u] += my < op
         for lg, ms in members.items():
             lg_days = [i for i, games in enumerate(days) if any(h in ms or a in ms for _, h, a in games)]
             o0, o1 = (date.fromisoformat(dates[i]).toordinal() for i in (lg_days[0], lg_days[-1]))
 
             def x(i):
                 return (date.fromisoformat(dates[i]).toordinal() - o0) / (o1 - o0) if o1 > o0 else None
-            fw, fl = Counter(), Counter()
-            for _, h, a, hs, as_ in played_on:
-                for u, my, op in ((h, hs, as_), (a, as_, hs)):
-                    fw[u] += my > op
-                    fl[u] += my < op
             fwp = {u: fw[u] / (fw[u] + fl[u]) if fw[u] + fl[u] else 0.0 for u in ms}
             upper = {u for u in ms if 1 + sum(fwp[v] > fwp[u] for v in ms) <= len(ms) // 2}   # 最終の上位半分（同率は上位側）
             for t in ms:
@@ -945,10 +945,7 @@ def clinch_dates(tg: pl.DataFrame) -> pl.DataFrame:
                     return {f"{prefix}_rd_g": sum(my - op for my, op, _ in games) / len(games) if games else None,
                             f"{prefix}_wl_vs_upper": net(lambda o: o in ms and o in upper),
                             f"{prefix}_wl_vs_lower": net(lambda o: o in ms and o not in upper)}
-                for di, h, a, hs, as_ in played_on:
-                    if t not in (h, a):
-                        continue
-                    my, op = (hs, as_) if t == h else (as_, hs)
+                for di, my, op, _ in mine:
                     q = part["live" if di <= cut else "dead"]
                     q[0] += my > op
                     q[1] += my < op
@@ -1188,10 +1185,12 @@ def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = 
                               wave_fit(rk, waves[lg], info["lo"], info["hi"]), cr)
             return out
 
-        actual = fit(_season_paths(days, grid, winners))
+        paths = _season_paths(days, grid, winners)
+        actual = fit(paths)
+        match_prob = {(h, a): log5(pct[h], pct[a]) for h, a in dict.fromkeys(pairs)} if sims else {}
         rng, base, settles = random.Random(season * 1000 + 22), Counter(), {t: [] for t in actual}
         for _ in range(sims):
-            sim = [None if win is None else (h if rng.random() < log5(pct[h], pct[a]) else a)
+            sim = [None if win is None else (h if rng.random() < match_prob[h, a] else a)
                    for win, (h, a) in zip(winners, pairs)]
             for t, (rk, wl, wv, _) in fit(_season_paths(days, grid, sim)).items():
                 for name, s_ in (("rank", rk), ("wl", wl)):
@@ -1201,7 +1200,6 @@ def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = 
                 settles[t].append(math.inf if wv["settle_x"] is None else wv["settle_x"])
                 if t in clinch_x:
                     base[(t, "wl", "after")] += wl["peak"] and wl["peak_x"] > clinch_x[t]
-        paths = _season_paths(days, grid, winners)
         for lg, info in grid.items():
             n_teams = len(info["teams"])
             for t in info["teams"]:
@@ -1317,8 +1315,8 @@ def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS) -> pl.DataFrame:
         actual = {t: _series_stats(t, series[t], winners, prob[t]) for t in by_team}
         rng, reps = random.Random(season * 1000 + 24), {t: [] for t in by_team}
         for _ in range(sims):
-            sim = [None if win is None else (h if rng.random() < log5(pct[h], pct[a]) else a)
-                   for win, (h, a) in zip(winners, pairs)]
+            sim = [None if win is None else (h if rng.random() < prob[h][g] else a)
+                   for g, (win, (h, a)) in enumerate(zip(winners, pairs))]
             for t in by_team:
                 reps[t].append(_series_stats(t, series[t], sim, prob[t]))
         for t, a in actual.items():

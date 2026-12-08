@@ -52,12 +52,8 @@ def snapshot(root, cycle, seed):
     for path in files:
         if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root):
             raise ValueError(f"missing or unsafe research input: {path}")
-        # Hash in chunks; large data are never loaded into the supervisor at once.
-        h = hashlib.sha256()
         with path.open("rb") as stream:
-            for block in iter(lambda: stream.read(1024 * 1024), b""):
-                h.update(block)
-        result[path.relative_to(root).as_posix()] = h.hexdigest()
+            result[path.relative_to(root).as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
     return {"schema": 1, "files": result, "cycle": cycle.relative_to(root).as_posix(),
             "seed": seed, "worker_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
             "python": platform.python_version(),
@@ -81,7 +77,9 @@ def resolve_bundle(root, cycle, name):
             raise ValueError(f"missing or unsafe bundle input: {path}")
         return path
     safe(manifest)
-    data = json.loads(manifest.read_bytes())
+    raw = manifest.read_bytes()
+    data = json.loads(raw)
+    hashes = {manifest.relative_to(root).as_posix(): hashlib.sha256(raw).hexdigest()}
     if (set(data) != {"schema", "id", "source", "sha256", "contract"}
             or data["schema"] != 1 or data["id"] != name):
         raise ValueError("invalid input bundle manifest")
@@ -99,18 +97,22 @@ def resolve_bundle(root, cycle, name):
     for role, path in paths.items():
         safe(path)
         expected = data["sha256"][role]
-        if (not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected)
-                or hashlib.sha256(path.read_bytes()).hexdigest() != expected):
+        if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
             raise ValueError(f"bundle input hash mismatch: {role}")
-    return {"id": name, "manifest": manifest, "paths": paths, "contract": data["contract"]}
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                raise ValueError(f"bundle input hash mismatch: {role}")
+        hashes[path.relative_to(root).as_posix()] = expected
+    return {"id": name, "manifest": manifest, "paths": paths, "contract": data["contract"], "file_hashes": hashes}
 
 
 def bundle_snapshot(root, cycle, seed, bundle):
     result = snapshot(root, cycle, seed)
     if bundle is not None:
         selected = resolve_bundle(root, cycle, bundle)
-        for path in [selected["manifest"], *selected["paths"].values()]:
-            result["files"][path.relative_to(root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+        for path, digest in selected["file_hashes"].items():
+            if result["files"].setdefault(path, digest) != digest:
+                raise ValueError(f"research input changed during snapshot: {path}")
         result["input_bundle"] = bundle
     return result
 

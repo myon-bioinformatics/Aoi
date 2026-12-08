@@ -1,7 +1,7 @@
 """Issue-comment question inbox for Aoi main.
 
-Trusted code is always taken from main. Research results are copied from the
-configured results ref and treated as data only. Exploration and local-LLM
+Trusted code is always taken from main. Research results are staged by the
+caller into ``.aoi-results/<cycle>/`` and treated as data only. Exploration and local-LLM
 orchestration are intentionally deferred from this initial main rollout.
 """
 from __future__ import annotations
@@ -449,15 +449,10 @@ def main(argv=None):
         )
 
     cycle_name = os.environ.get("AOI_RESEARCH_CYCLE")
-    result_ref = os.environ.get("AOI_RESULTS_REF")
-    if not cycle_name or not result_ref:
-        parser.error("AOI_RESEARCH_CYCLE / AOI_RESULTS_REF が必要")
-    if (
-        not re.fullmatch(r"[A-Za-z0-9._-]+", cycle_name)
-        or not re.fullmatch(r"[A-Za-z0-9._/-]+", result_ref)
-        or ".." in result_ref
-    ):
-        parser.error("AOI_RESEARCH_CYCLE / AOI_RESULTS_REF が不正")
+    if not cycle_name:
+        parser.error("AOI_RESEARCH_CYCLE が必要")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", cycle_name):
+        parser.error("AOI_RESEARCH_CYCLE が不正")
 
     api = GitHub(args.repository, args.issue)
     cycle = ROOT / ".aoi-results" / cycle_name

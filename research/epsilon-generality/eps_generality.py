@@ -393,13 +393,9 @@ def scale_summary(sa, bases: dict, windows: list[dict], scales=None) -> dict:
     scales を渡さなければ SCALES（乱数の倍率を足すときは、倍率 1 を含む値の列を渡す）。"""
     runs = {}
     for f in (SCALES if scales is None else scales):
-        rows = []
-        for w in windows:
-            nm = normalize(w["values"])
-            if nm is None:
-                continue
-            rows.append(fit_row(sa, bases, [y * f for y in nm[1]], PRIMARY_TAU * f))
-        runs[f] = rows
+        if not runs:
+            normalized = [nm[1] for w in windows if (nm := normalize(w["values"])) is not None]
+        runs[f] = [fit_row(sa, bases, [y * f for y in ys], PRIMARY_TAU * f) for ys in normalized]
     base, k = runs[1.0], ekey(1e-6)
     out = {}
     for f, rows in runs.items():

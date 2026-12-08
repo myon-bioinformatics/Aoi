@@ -942,7 +942,7 @@
       "import_sites": 3
     },
     "pytest": {
-      "attribute_uses": 1509,
+      "attribute_uses": 1511,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -954,11 +954,11 @@
         "fixture": 55,
         "hookimpl": 2,
         "importorskip": 10,
-        "mark.parametrize": 333,
+        "mark.parametrize": 334,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 598,
+        "raises": 599,
         "skip": 8,
         "warns": 3
       },
@@ -994,19 +994,19 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 84,
+          "attribute_uses": 86,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
             "fixture": 7,
             "importorskip": 1,
-            "mark.parametrize": 22,
+            "mark.parametrize": 23,
             "mark.skipif": 2,
-            "raises": 48
+            "raises": 49
           },
           "dynamic_import_sites": 0,
-          "files": 13,
-          "import_sites": 15
+          "files": 14,
+          "import_sites": 16
         },
         "nagoyaction": {
           "attribute_uses": 145,
@@ -1123,8 +1123,8 @@
       ],
       "distinct_attributes": 17,
       "dynamic_import_sites": 1,
-      "files": 107,
-      "import_sites": 111
+      "files": 108,
+      "import_sites": 112
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -1644,6 +1644,17 @@
       "file": "dragowing/tests/graph_browser_fixture.py",
       "import_sites": 1,
       "package": "pysaiyanweboo",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "mark.parametrize": 1,
+        "raises": 1
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/test_contact_distance_figure.py",
+      "import_sites": 1,
+      "package": "pytest",
       "tree": "dragowing"
     },
     {

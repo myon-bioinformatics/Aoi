@@ -73,6 +73,8 @@ def fixture(dark, render_width):
     window.addEventListener('load', () => {
       const paths = [...document.querySelectorAll('#svg path[stroke="#7794a0"]')];
       const labels = [...document.querySelectorAll('#svg text')].map(e => e.textContent);
+      // The canonical PSWB focus handler reveals complete SVG client bounds.
+      document.querySelectorAll('#svg text').forEach(e => e.setAttribute('tabindex', '0'));
       const img = document.querySelector('#fence img');
       const ok = paths.length === 12 && new Set(paths.map(p => p.getAttribute('d'))).size === 12
         && ['申請状態ABC123長い日本語ラベル','審査','根拠','requires','notifies','refutes','retry','audit','next'].every(l => labels.includes(l))
@@ -242,7 +244,7 @@ def check_local_scroll(page, selectors, layout, strict):
     reached = []
     for selector in selectors:
         node = page.locator(selector)
-        node.scroll_into_view_if_needed()
+        node.focus()
         box = node.bounding_box()
         clip = scroller.evaluate("""e => {const r=e.getBoundingClientRect();return {
             x:r.x+e.clientLeft,y:r.y+e.clientTop,width:e.clientWidth,height:e.clientHeight};}""")

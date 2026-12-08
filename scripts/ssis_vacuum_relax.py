@@ -5,6 +5,7 @@ Run: python -S scripts/ssis_vacuum_relax.py --ssis-root ../SciSeqInfSuites
      --structure molecule.pdb --format pdb --parameters forcefield.json
 """
 import argparse
+import html
 import json
 from pathlib import Path
 import sys
@@ -59,15 +60,68 @@ def relax_structure(problem, *, max_steps=100, step_size=0.005,
     }
 
 
-def render_html(report):
-    """Delegate 3D plotting entirely to existing DRAgoWing."""
-    import aoi  # configure the checked-out sibling roots
-    from dragowing import figure_block, graph_figure, standalone
+# ⚛️ The relaxation in 3Dmol (MAKIMONO's entry, vendor/browser_entry.py): the forcefield's bonds as given, every sampled
+# frame on a slider. 3Dmol loads from ``module`` (MAKIMONO's build.py 3dmol puts the pinned 3dmol.mjs beside the HTML).
+VACUUM_SCRIPT = """
+const view = document.getElementById("vacuum-atoms"), slider = document.getElementById("vacuum-frame");
+const out = document.getElementById("vacuum-step"), status = document.getElementById("vacuum-status");
+let viewer;
+try {
+  const {createViewer} = await load();
+  viewer = createViewer(view, {backgroundColor: "white", backgroundAlpha: 0});
+} catch (error) {
+  status.textContent = "⚠️ 3dmol.mjs が読めない（MAKIMONO の build.py 3dmol で、この HTML の隣に置く）: " + error.message;
+  throw error;
+}
+const show = (k, zoom) => {
+  const frame = input.frames[k];
+  viewer.removeAllModels();
+  viewer.addModel().addAtoms(input.atoms.map(([elem, label], i) => ({
+    elem, atom: label, serial: i + 1, x: frame.xyz[i][0], y: frame.xyz[i][1], z: frame.xyz[i][2],
+    bonds: input.bonds[i], bondOrder: input.bonds[i].map(() => 1)})));
+  viewer.setStyle({}, {stick: {radius: 0.15}, sphere: {scale: 0.25}});
+  if (zoom) viewer.zoomTo();
+  viewer.render();
+  out.textContent = `🎞 step ${frame.step} · ${frame.energy.toFixed(6)} kJ/mol`;
+  view.dataset.frame = String(k);
+};
+slider.addEventListener("input", () => show(Number(slider.value), false));
+show(input.frames.length - 1, true);
+view.dataset.atoms = String(input.atoms.length);
+view.dataset.bonds = String(input.bonds.reduce((sum, row) => sum + row.length, 0) / 2);
+"""
+
+
+def render_html(report, *, module="./3dmol.mjs"):
+    """⚛️ Atoms: 3Dmol through MAKIMONO's entry (bonds as the forcefield gave them, frames on a slider);
+    📉 the accepted-step energy: DRAgoWing (Plotly). No coordinates, bonds or energies are recomputed here."""
+    import aoi  # noqa: F401  configure the checked-out sibling roots
+    from aoi_paths import load_cli_args
+    from dragowing import figure_block, series_figure, standalone
+    entry = load_cli_args().load_vendored("aoi_makimono_browser_entry", ROOT / "vendor" / "browser_entry.py").entry_module
     view = report["final"]["visualization"]
-    spec = graph_figure(view["nodes"], view["edges"], view["values"], dims=3,
-                        positions=view["positions"], title="Vacuum relaxed coordinates")
-    return standalone("SSIS / Aoi vacuum relaxation",
-                      figure_block(spec, "vacuum-coordinates"), plotly=True, embed=False)
+    nodes = view["nodes"]
+    index = {node: i for i, node in enumerate(nodes)}
+    bonds = [[] for _ in nodes]
+    for a, b in view["edges"]:
+        bonds[index[a]].append(index[b])
+        bonds[index[b]].append(index[a])
+    frames = [{"step": f["step"], "energy": f["energy_kj_mol"], "xyz": [f["positions_angstrom"][n] for n in nodes]}
+              for f in report["trajectory"]]
+    if not frames:
+        raise ValueError("relaxation report has no sampled frames")
+    data = {"atoms": [[view["elements"][n], view["labels"][n]] for n in nodes], "bonds": bonds, "frames": frames}
+    energy = series_figure([f["step"] for f in frames], [f["energy"] for f in frames], name="E",
+                           title="📉 エネルギー（受理したステップ）", x_title="ステップ", y_title="kJ/mol")
+    last = len(frames) - 1
+    body = (f"<p>{html.escape(report['interpretation'])}</p>"
+            '<div id="vacuum-atoms" role="img" aria-label="真空緩和の原子（3Dmol）" '
+            'style="position:relative;width:100%;height:480px"></div>'
+            f'<p><label>🎞 <input type="range" id="vacuum-frame" min="0" max="{last}" value="{last}"></label> '
+            '<output id="vacuum-step"></output></p><p id="vacuum-status" role="status"></p>'
+            + figure_block(energy, "vacuum-energy")
+            + '<script type="module">' + entry(module, VACUUM_SCRIPT, data=data) + "</script>")
+    return standalone("SSIS / Aoi vacuum relaxation", body, plotly=True, embed=False)
 
 
 def _bounded_text(path, limit):
@@ -90,7 +144,9 @@ def main(argv=None):
     parser.add_argument("--gradient-tolerance", type=float, default=1e-5, help="kJ/(mol nm)")
     parser.add_argument("--frame-stride", type=int, default=10)
     parser.add_argument("--output", type=Path, help="exclusive output JSON path; default stdout")
-    parser.add_argument("--html", type=Path, help="optional DRAgoWing Plotly 3D HTML output (exclusive)")
+    parser.add_argument("--html", type=Path, help="optional HTML (exclusive): atoms in 3Dmol, energy in DRAgoWing Plotly")
+    parser.add_argument("--molecule-module", default="./3dmol.mjs",
+                        help="where the HTML imports 3Dmol: MAKIMONO build.py 3dmol output, relative to the HTML or a URL")
     args = parser.parse_args(argv)
     try:
         ssis_root = args.ssis_root.resolve(strict=True)
@@ -117,7 +173,7 @@ def main(argv=None):
         body = json.dumps(result, ensure_ascii=False, sort_keys=True, allow_nan=False) + "\n"
         if args.html and args.output and args.html.resolve() == args.output.resolve():
             raise ValueError("--html and --output must use different files")
-        html_body = render_html(result) if args.html else None
+        html_body = render_html(result, module=args.molecule_module) if args.html else None
         if args.output:
             with open(args.output, "x", encoding="utf-8") as handle:
                 handle.write(body)

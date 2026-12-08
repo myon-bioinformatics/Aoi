@@ -51,7 +51,8 @@ class QuadraticProblem:
                 "energy_kj_mol": {"bond": energy, "total": energy},
                 "forces_kj_mol_nm": [[-v for v in gradient]],
                 "visualization": {"positions": self.positions_angstrom(xyz),
-                                  "nodes": ["a0"], "edges": [], "values": [0]}}
+                                  "nodes": ["a0"], "edges": [], "values": [0],
+                                  "labels": {"a0": "A/X1/C1"}, "elements": {"a0": "C"}}}
 
 
 def test_relaxation_converges_and_keeps_scientific_results_in_problem():
@@ -107,10 +108,23 @@ def test_cli_missing_checkout_fails_without_creating_output(tmp_path):
     assert not output.exists()
 
 
-def test_3d_uses_existing_dragowing_renderer():
-    result = relax_structure(QuadraticProblem(initial_x=0.3))
+def entry_data(html):
+    """⚛️ The data MAKIMONO's entry gave 3Dmol (JSON inside a JSON string, ``<`` escaped)."""
+    import re
+    match = re.search(r'const input = JSON\.parse\((".*?")\);\n', html)
+    assert match, "missing MAKIMONO entry data"
+    return json.loads(json.loads(match[1]))
+
+
+def test_atoms_go_to_3dmol_through_makimono_and_energy_to_dragowing():
+    result = relax_structure(QuadraticProblem(), step_size=0.01, gradient_tolerance=1e-7, max_steps=80, frame_stride=4)
     html = render_html(result)
-    assert "scatter3d" in html
-    assert "vacuum-coordinates" in html
-    assert "plotly.js" in html
-    assert "<html" in html
+    data = entry_data(html)
+    assert data["atoms"] == [["C", "A/X1/C1"]] and data["bonds"] == [[]]
+    assert [f["step"] for f in data["frames"]] == [f["step"] for f in result["trajectory"]]
+    assert data["frames"][-1]["xyz"] == [result["trajectory"][-1]["positions_angstrom"]["a0"]]
+    assert 'import("./3dmol.mjs")' in html and "vacuum-energy" in html and "plotly.js" in html   # 📉 energy: DRAgoWing
+    assert "scatter3d" not in html and "<html" in html
+    assert 'import("https://example.org/3dmol.mjs")' in render_html(result, module="https://example.org/3dmol.mjs")
+    with pytest.raises(ValueError, match="no sampled frames"):
+        render_html({**result, "trajectory": []})

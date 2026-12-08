@@ -31,6 +31,7 @@ import secrets
 import sys
 from contextlib import contextmanager
 from datetime import date
+from itertools import groupby
 from pathlib import Path
 
 # ---- 事前に決めた設定（README.md の「事前登録」と同じ。結果を見て変えない） --------------------------------------------
@@ -277,23 +278,16 @@ def read_series(path: Path, prefix: str = "staple_price:", cadence: str = "month
     return out
 
 
-def tile(series: dict, n: int, text=month_text) -> list[dict]:
-    """通し番号が途切れずに続く区間ごとに、先頭から n 点ずつ、互いに重ならない窓を並べる（余りは使わない）。"""
-    out = []
+def tile(series: dict, lengths, text=month_text) -> dict[int, list[dict]]:
+    """連続区間ごとに、各窓長で先頭から重ならない窓を並べる（余りは使わない）。"""
+    out = {n: [] for n in lengths}
     for si, key in enumerate(sorted(series)):
-        pts = sorted(series[key].items())
-        runs, run = [], []
-        for mi, v in pts:
-            if run and mi != run[-1][0] + 1:
-                runs.append(run)
-                run = []
-            run.append((mi, v))
-        if run:
-            runs.append(run)
-        for r in runs:
-            for k in range(len(r) // n):
-                w = r[k * n:(k + 1) * n]
-                out.append({"key": key, "si": si, "start": text(w[0][0]), "values": [v for _, v in w]})
+        for _, run in groupby(enumerate(sorted(series[key].items())), key=lambda p: p[1][0] - p[0]):
+            r = [pt for _, pt in run]
+            for n in out:
+                for k in range(len(r) // n):
+                    w = r[k * n:(k + 1) * n]
+                    out[n].append({"key": key, "si": si, "start": text(w[0][0]), "values": [v for _, v in w]})
     return out
 
 
@@ -569,7 +563,7 @@ def compute(sa, mod, series: dict, profile: str = "staple", draws: dict | None =
     scales = None
     if (draws or {}).get("scales"):
         scales = tuple(sorted(set(SCALES) | {d["value"] for d in draws["scales"]}))
-    windows_by_n = {n: tile(series, n, CADENCE[prof["cadence"]]["text"]) for n in LENGTHS}
+    windows_by_n = tile(series, LENGTHS, CADENCE[prof["cadence"]]["text"])
     bases_by_n = {n: make_bases(sa, mod, [i / (n - 1) for i in range(n)], eps) for n in LENGTHS}
     ctrl = controls(sa, mod, bases_by_n)
     real = real_rows(sa, bases_by_n, windows_by_n)

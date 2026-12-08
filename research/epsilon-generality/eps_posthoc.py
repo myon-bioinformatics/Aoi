@@ -139,9 +139,10 @@ def baseball_periods(repo: Path) -> dict:
 def boundary_forms_analyse(sa, mod, series: dict, repo: Path) -> dict:
     res = gen.compute(sa, mod, series)
     out = {"by_n": {}, "baseball": baseball_periods(repo), "units": [], "nonboundary_units": []}
-    for n in gen.LENGTHS:
+    windows_by_n = gen.tile(series, gen.LENGTHS)
+    for n, windows in windows_by_n.items():
         rows = res["rows"]["real"][str(n)]
-        wins = [w for w in gen.tile(series, n) if gen.normalize(w["values"]) is not None]        # real_rows と同じ順・同じ除外
+        wins = [w for w in windows if gen.normalize(w["values"]) is not None]        # real_rows と同じ順・同じ除外
         if len(wins) != len(rows):
             raise ValueError(f"窓の数が合わない: {len(wins)} ≠ {len(rows)}")
         ch = changed_period(rows)
@@ -290,7 +291,7 @@ EPS_TOP = 1e-2
 
 def window_values(series: dict, spec: dict, text) -> list[float]:
     """series（read_series の結果）から、spec の窓の値を取り出し、値の幅を SCALE にそろえた y を返す。ちょうど 1 つ見つからなければ止める。"""
-    hits = [w for w in gen.tile(series, spec["n"], text)
+    hits = [w for w in gen.tile(series, (spec["n"],), text)[spec["n"]]
             if w["key"][0] == spec["country"] and w["key"][1] == spec["variable"] and w["start"] == spec["start"]]
     if len(hits) != 1:
         raise ValueError(f"窓が {len(hits)} 個見つかった（1 個のはず）: {spec['id']}")
@@ -490,7 +491,7 @@ def count_rows(gen, rows, ladder=LADDER):
 
 def eps_ladder_analyse(gen, sa, mod, series, cadence):
     eps = tuple(sorted(set(gen.EPS) | set(LADDER)))
-    wins = {n: gen.tile(series, n, gen.CADENCE[cadence]["text"]) for n in gen.LENGTHS}
+    wins = gen.tile(series, gen.LENGTHS, gen.CADENCE[cadence]["text"])
     bases = {n: gen.make_bases(sa, mod, [i / (n - 1) for i in range(n)], eps) for n in gen.LENGTHS}
     real = gen.real_rows(sa, bases, wins)
     return {"ladder": list(LADDER), "sets": {str(n): count_rows(gen, real[n]["rows"]) | {"units": len(real[n]["rows"])} for n in gen.LENGTHS}}
@@ -587,7 +588,7 @@ def patched(gen, sa, scales, scale_tie: bool):
 
 def scale_tolerance_analyse(gen, sa, mod, series: dict, cadence: str, scales=FINE) -> dict:
     n = gen.PRIMARY
-    windows = gen.tile(series, n, gen.CADENCE[cadence]["text"])
+    windows = gen.tile(series, (n,), gen.CADENCE[cadence]["text"])[n]
     bases = gen.make_bases(sa, mod, [i / (n - 1) for i in range(n)])
     out = {"windows": len(windows), "n": n}
     for name, scale_tie in (("tolerance_unchanged", False), ("tolerance_scaled", True)):
@@ -756,7 +757,7 @@ def share_le(gen, x):
 
 def range_profile_analyse(gen, sa, mod, series, cadence, grid=GRID, region=None):
     eps = tuple(sorted(set(gen.EPS) | set(grid)))
-    wins = {n: gen.tile(series, n, gen.CADENCE[cadence]["text"]) for n in gen.LENGTHS}
+    wins = gen.tile(series, gen.LENGTHS, gen.CADENCE[cadence]["text"])
     bases = {n: gen.make_bases(sa, mod, [i / (n - 1) for i in range(n)], eps) for n in gen.LENGTHS}
     real = gen.real_rows(sa, bases, wins)
     sets = {str(n): coverage_rows(gen, real[n]["rows"], grid) for n in gen.LENGTHS}

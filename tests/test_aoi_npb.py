@@ -44,26 +44,26 @@ def test_write_json_for_child_clis(tmp_path):
     assert rules["fixed_members"] == 6 and rules["extended_rounding"] == "truncate"
 
 
-def test_results_ref_is_not_replaced_by_another_directory(tmp_path):
+def test_results_dir_is_not_replaced_by_another_directory(tmp_path):
     root = tmp_path / "repo"
     configured = root / "cycles" / "c001-chunichi"
     configured.mkdir(parents=True)
     (configured / "pipeline.toml").write_text('out = "cycles/c001-chunichi/outputs"\n', encoding="utf-8")
     (root / "cycles" / "c001-chunichi" / "outputs").mkdir()
+    missing = tmp_path / "missing"
     with pytest.raises(FileNotFoundError, match="結果が読めない"):
-        aoi_paths.resolve_results_dir(root, cycle="c001-chunichi", results_ref="cycle-001/chunichi")
+        aoi_paths.resolve_results_dir(root, cycle="c001-chunichi", results_dir=str(missing))
     isolated = root / ".aoi-results" / "c001-chunichi" / "outputs"
     isolated.mkdir(parents=True)
-    got = aoi_paths.resolve_results_dir(root, cycle="c001-chunichi", results_ref="cycle-001/chunichi")
+    got = aoi_paths.resolve_results_dir(root, cycle="c001-chunichi", results_dir=str(isolated))
     assert got == isolated
     explicit = tmp_path / "explicit"
     explicit.mkdir()
-    assert aoi_paths.resolve_results_dir(root, explicit=explicit, cycle="other", results_ref="cycle-001/chunichi") == explicit
+    assert aoi_paths.resolve_results_dir(root, explicit=explicit, cycle="other", results_dir=str(isolated)) == explicit
     assert aoi_paths.resolve_results_dir(root, cycle="c001-chunichi") == root / "cycles/c001-chunichi/outputs"
 
 
 def test_ask_wrapper_passes_results_cycle_and_teams(capsys, monkeypatch):
-    monkeypatch.delenv("AOI_RESULTS_REF", raising=False)
     monkeypatch.delenv("AOI_RESULTS_DIR", raising=False)
     code = aoi_paths.ask_main(["中日が判例の命題", "--json"])
     payload = json.loads(capsys.readouterr().out)
@@ -286,3 +286,52 @@ def test_pythlib_canonical_launcher_and_native_engines(tmp_path):
                             cwd=tmp_path, env=clean, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
 
+
+
+def test_ask_wrapper_resolves_results_from_results_dir_env_and_cycle(tmp_path, monkeypatch):
+    from queryulib import ask
+
+    seen = {}
+
+    def fake_resolve(root, **kwargs):
+        seen["kwargs"] = kwargs
+        return tmp_path / "resolved"
+
+    monkeypatch.setattr(aoi_paths, "resolve_results_dir", fake_resolve)
+    monkeypatch.setattr(ask, "main", lambda argv: seen.setdefault("argv", argv) and 0)
+    monkeypatch.setenv("AOI_RESULTS_DIR", str(tmp_path / "env-results"))
+    monkeypatch.setenv("AOI_RESEARCH_CYCLE", "c001-chunichi")
+    assert aoi_paths.ask_main(["問い", "--json"]) == 0
+    assert seen["kwargs"] == {"cycle": "c001-chunichi", "results_dir": str(tmp_path / "env-results")}
+    argv = seen["argv"]
+    assert argv[argv.index("--results") + 1] == str(tmp_path / "resolved")
+
+
+def test_ask_wrapper_stops_when_the_env_results_dir_is_missing(tmp_path, monkeypatch, capsys):
+    """Fail closed: an explicit AOI_RESULTS_DIR that does not exist never falls back to cycles/."""
+    from queryulib import ask
+
+    root = tmp_path / "repo"
+    configured = root / "cycles" / "c001-chunichi"
+    (configured / "outputs").mkdir(parents=True)
+    (configured / "pipeline.toml").write_text('out = "cycles/c001-chunichi/outputs"\n', encoding="utf-8")
+    called = []
+    monkeypatch.setattr(aoi_paths, "resolve_aoi_root", lambda root=None, anchor=None: root)
+    monkeypatch.setattr(ask, "main", lambda argv: called.append(argv) or 0)
+    monkeypatch.setenv("AOI_RESEARCH_CYCLE", "c001-chunichi")
+    monkeypatch.setenv("AOI_RESULTS_DIR", str(root / ".aoi-results" / "c001-chunichi" / "outputs"))
+    assert aoi_paths.ask_main(["問い"], root=root) == 1
+    assert "結果が読めない" in capsys.readouterr().err
+    assert called == []
+
+
+def test_ask_wrapper_leaves_results_to_the_caller_when_argv_names_them(tmp_path, monkeypatch):
+    from queryulib import ask
+
+    called = []
+    monkeypatch.setattr(aoi_paths, "resolve_aoi_root", lambda root=None, anchor=None: root)
+    monkeypatch.setattr(ask, "main", lambda argv: called.append(argv) or 0)
+    monkeypatch.setenv("AOI_RESEARCH_CYCLE", "c001-chunichi")
+    monkeypatch.setenv("AOI_RESULTS_DIR", str(tmp_path / "missing"))
+    assert aoi_paths.ask_main(["問い", "--results", str(tmp_path)], root=tmp_path) == 0
+    assert "--results" not in called[0][: called[0].index("問い")]

@@ -16,7 +16,7 @@ It does not react to ordinary conversation. One command per comment, up to 4000 
 
 ## Separating code and results
 
-Execution code is checked out from the default branch (main). The caller (Aoi's question inbox workflow) checks the results out from the default branch into a separate directory and copies them to `.aoi-results/<cycle>/`; intake reads them **only as data** and does not take a results ref itself. Python on the results side is never imported or run.
+Execution code and results come from the same default-branch (main) checkout. The caller (Aoi's question inbox workflow) copies that checkout's `cycles/<cycle>/` to `.aoi-results/<cycle>/`; intake reads them **only as data** and does not take a results ref itself. Python on the results side is never imported or run.
 
 The intake fingerprint includes only the following code that exists on main, plus the results JSONL actually read.
 

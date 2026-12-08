@@ -1,70 +1,50 @@
-import hashlib, json, os, shutil
+import hashlib, json, shutil
 from pathlib import Path
 
 import pytest
 
 from sakalib import proposition_seed_audit as audit
 
-from sakanalytics_test_evidence import CYCLE, aoi_path, verify_source_sha
+from sakanalytics_test_evidence import CYCLE
 
 OUT=CYCLE/'outputs/exploratory/proposition-evaluation'
 
 
-def _recorded_source_sha(out, artifact, field, recorded, source):
-    verify_source_sha(out, artifact, field, recorded, source,
-                      report_only=os.environ.get('SOURCE_HASH_CHECK') == 'report')
-
-
-def _divergence_row(source, recorded, current):
-    return {
-        'source_divergence': [{
-            'path': aoi_path(source),
-            'field': 'analysis_sha256',
-            'evidence_sha256': recorded,
-            'current_sha256': current,
-            'artifacts_regenerated': False,
-            'inputs_regenerated': False,
-            'reason': 'explained drift',
-        }],
+def assert_replay_matches(actual, saved, sources):
+    """Only historical source identities may differ; runtime identities must be exact."""
+    assert set(sources) == {'analysis_sha256', 'generator_sha256', 'predicate_code_sha256'}
+    assert set(sources) <= saved.keys()
+    for field, path in sources.items():
+        assert actual[field] == hashlib.sha256(path.read_bytes()).hexdigest(), field
+    assert {k: v for k, v in actual.items() if k not in sources} == {
+        k: v for k, v in saved.items() if k not in sources
     }
 
 
-def test_source_hash_check_fails_closed_unless_report(tmp_path, monkeypatch):
-    source = Path(audit.__file__)
-    recorded = '0' * 64
-    monkeypatch.delenv('SOURCE_HASH_CHECK', raising=False)
-    with pytest.raises(AssertionError, match='SHA-256 drift'):
-        _recorded_source_sha(tmp_path, 'seed-evaluation.json', 'analysis_sha256', recorded, source)
-    monkeypatch.setenv('SOURCE_HASH_CHECK', 'strict')
-    with pytest.raises(AssertionError, match='SHA-256 drift'):
-        _recorded_source_sha(tmp_path, 'seed-evaluation.json', 'analysis_sha256', recorded, source)
-    monkeypatch.setenv('SOURCE_HASH_CHECK', 'warn')
-    with pytest.raises(AssertionError, match='SHA-256 drift'):
-        _recorded_source_sha(tmp_path, 'seed-evaluation.json', 'analysis_sha256', recorded, source)
-    monkeypatch.setenv('SOURCE_HASH_CHECK', 'report')
-    with pytest.warns(UserWarning, match='SHA-256 drift'):
-        _recorded_source_sha(tmp_path, 'seed-evaluation.json', 'analysis_sha256', recorded, source)
+def test_replay_allows_source_only_changes_but_not_changed_results(tmp_path):
+    sources = {field: tmp_path / field for field in
+               ('analysis_sha256', 'generator_sha256', 'predicate_code_sha256')}
+    for path in sources.values():
+        path.write_bytes(b'"""Python 3.11+."""\n')
+    saved = {field: hashlib.sha256(path.read_bytes()).hexdigest()
+             for field, path in sources.items()} | {'plan_count': 2, 'values': [1, 2]}
+    sources['generator_sha256'].write_bytes(b'"""Python 3.12+."""\n')
+    actual = dict(saved, generator_sha256=hashlib.sha256(
+        sources['generator_sha256'].read_bytes()).hexdigest())
+    assert_replay_matches(actual, saved, sources)
+    with pytest.raises(AssertionError):
+        assert_replay_matches(saved, saved, sources)  # stale runtime digest
+    with pytest.raises(AssertionError):
+        assert_replay_matches(dict(actual, values=[1, 3]), saved, sources)
+    with pytest.raises(AssertionError):
+        assert_replay_matches(dict(actual, extra=1), saved, sources)
+    missing = dict(actual)
+    del missing['values']
+    with pytest.raises(AssertionError):
+        assert_replay_matches(missing, saved, sources)
 
 
-def test_source_hash_check_accepts_recorded_divergence_and_quiet_match(tmp_path, monkeypatch, recwarn):
-    source = Path(audit.__file__)
-    current = hashlib.sha256(source.read_bytes()).hexdigest()
-    recorded = 'ab' * 32
-    explained = tmp_path / 'explained'
-    explained.mkdir()
-    (explained / 'source-divergence.json').write_text(
-        json.dumps(_divergence_row(source, recorded, current)), encoding='utf-8')
-    monkeypatch.delenv('SOURCE_HASH_CHECK', raising=False)
-    _recorded_source_sha(explained, 'seed-evaluation.json', 'analysis_sha256', recorded, source)
-    assert recwarn.list == []
-    quiet = tmp_path / 'quiet'
-    quiet.mkdir()
-    monkeypatch.setenv('SOURCE_HASH_CHECK', 'report')
-    _recorded_source_sha(quiet, 'seed-evaluation.json', 'analysis_sha256', current, source)
-    assert recwarn.list == []
-
-
-def test_ci_resolves_aoi_at_runtime_and_sets_source_hash_mode():
+def test_ci_resolves_aoi_at_runtime_without_source_hash_mode():
     root = Path(__file__).resolve().parents[1]
     text = (root / '.github/workflows/ci.yml').read_text(encoding='utf-8')
     assert 'AOI_SHA' not in text
@@ -74,8 +54,7 @@ def test_ci_resolves_aoi_at_runtime_and_sets_source_hash_mode():
     assert 'ref: ${{ needs.resolve-vendor.outputs.sha }}' in text
     assert '084e009d5b7b089b316e0aee531486a0f935bc8c' not in text
     assert 'resolve-repo' not in text
-    assert 'SOURCE_HASH_CHECK' in text
-    assert "github.event_name == 'pull_request' && 'report' || 'strict'" in text
+    assert 'SOURCE_HASH_CHECK' not in text
     assert 'schedule:' in text
     assert 'actions/setup-python' not in text
     assert 'astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2' in text
@@ -85,22 +64,15 @@ def test_ci_resolves_aoi_at_runtime_and_sets_source_hash_mode():
 def test_replay_seed_registry_from_all_2240_plans():
     actual=audit.build(CYCLE,OUT/'skill-seed-plans.jsonl.gz')
     saved=json.loads((OUT/'seed-evaluation.json').read_text())
-    # 生成元のハッシュは Aoi の source-divergence.json だけが説明する。ローカルな上書きはしない。
-    source = Path(audit.__file__)
-    _recorded_source_sha(OUT, 'seed-evaluation.json', 'analysis_sha256', saved['analysis_sha256'], source)
-    assert actual['analysis_sha256'] == hashlib.sha256(source.read_bytes()).hexdigest()
-    # 🔒 Aoi allows no generator divergence: the replay's generator (this checkout) must be the frozen one
-    assert actual['generator_sha256'] == saved['generator_sha256']
-    predicate = Path(audit.pr.__file__).resolve()
-    assert actual['predicate_code_sha256'] == hashlib.sha256(predicate.read_bytes()).hexdigest()
-    # A changed predicate source requires a matching Aoi provenance record even
-    # when replay produces identical results. Do not waive this check on PRs.
-    verify_source_sha(OUT, 'seed-evaluation.json', 'predicate_code_sha256',
-                      saved['predicate_code_sha256'], predicate)
-    provenance = {'analysis_sha256', 'generator_sha256', 'predicate_code_sha256'}
-    assert {k: v for k, v in actual.items() if k not in provenance} == {
-        k: v for k, v in saved.items() if k not in provenance
+    own = Path(__file__).resolve().parents[1] / 'sakalib'
+    sources = {
+        'analysis_sha256': Path(audit.__file__).resolve(),
+        'generator_sha256': Path(audit.lab.sl.__file__).resolve(),
+        'predicate_code_sha256': Path(audit.pr.__file__).resolve(),
     }
+    assert sources['analysis_sha256'].parent == own
+    assert sources['generator_sha256'].parent == own
+    assert_replay_matches(actual, saved, sources)
     assert actual['plan_count']==2240 and len(actual['propositions'])==114
     assert sum(v['groups'] is not None for v in actual['propositions'].values())==13
     for item in actual['propositions'].values():

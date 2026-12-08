@@ -63,6 +63,24 @@
       "destination": "vendor/PythDRagoras-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/CaChereCyCle",
+      "ref": "main",
+      "commit": "7aa6b58e0a7e5db02e34f8e4fd6c10a8f01e75b1",
+      "source": "cacherecycle.py",
+      "destination": "vendor/cacherecycle.py",
+      "blob_sha": "add513e85398d74b55b2d363568fd131a37dfefc",
+      "sha256": "3b9c4a5db02590a8d3821256c0567e179db71abb1d45d786e711c6c008875609"
+    },
+    {
+      "repository": "myon-bioinformatics/CaChereCyCle",
+      "ref": "main",
+      "commit": "7aa6b58e0a7e5db02e34f8e4fd6c10a8f01e75b1",
+      "source": "LICENSE",
+      "destination": "vendor/CaChereCyCle-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

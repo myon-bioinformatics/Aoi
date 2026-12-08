@@ -46,9 +46,8 @@ def primary_cache(source: Path, destination: Path):
     # A primary annual dataset has both leagues, four detailed tables and one archive each.
     latest = primary_entries(selected)
     for e in selected:
-        if e.get('file'):
+        if e.get('file') or latest.get(e['key']) is e:
             cache.body_bytes(e)
-    for e in latest.values():cache.body_bytes(e)
     destination.mkdir(parents=True, exist_ok=True)
     for name in {e['file'] for e in selected if e.get('file')}:
         target = destination / name
@@ -65,18 +64,19 @@ def verify_observations(cache_root, observations):
     entries=[json.loads(s) for s in cache.manifest.read_text(encoding='utf-8').splitlines() if s.strip()]
     latest=primary_entries(entries)
     for entry in entries:
-        if entry.get('file'):cache.body_bytes(entry)
+        if entry.get('file') and latest.get(entry['key']) is not entry:cache.body_bytes(entry)
     observed=Path(observations)
+    raw=observed.read_bytes()
     metadata=json.loads(observed.with_suffix('.manifest.json').read_text(encoding='utf-8'))
     parser_sha=hashlib.sha256(Path(source.__file__).read_bytes()).hexdigest()
-    if metadata.get('sha256')!=hashlib.sha256(observed.read_bytes()).hexdigest() or type(metadata.get('unknown')) is not int or metadata['unknown']!=0:
+    if metadata.get('sha256')!=hashlib.sha256(raw).hexdigest() or type(metadata.get('unknown')) is not int or metadata['unknown']!=0:
         raise ValueError('observation manifest mismatch')
     replayed=[]
     for entry in latest.values():
         report=source.parse(cache.body(entry),entry['url'])
         if report['unknown']:raise ValueError('unknown values in source replay')
         replayed.extend(report['records'])
-    rows=[json.loads(s) for s in observed.read_text(encoding='utf-8').splitlines() if s.strip()]
+    rows=[json.loads(s) for s in raw.decode('utf-8').splitlines() if s.strip()]
     if sorted(replayed,key=lambda r:r['key'])!=sorted(rows,key=lambda r:r['key']):
         raise ValueError('observation records differ from official cache replay')
     return dict(pages=len(latest),records=len(rows),parser_sha256=parser_sha)

@@ -327,9 +327,19 @@ def inputs():
     )
 
 
-def test_committed_outputs_reproduce_exactly():
+def test_committed_outputs_reproduce_exactly(monkeypatch):
+    inputs = {season.ORIGINAL, *(season.DATA / name for name in
+              ("observed/annual_totals.json", "observed/game_updates.jsonl", "provenance/acquisition.jsonl"))}
+    reads = []
+    original = Path.open
+    def observed(path, *args, **kwargs):
+        if path in inputs:
+            reads.append(path)
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "open", observed)
     for path, expected in season.outputs().items():
         assert path.read_text(encoding="utf-8") == expected
+    assert set(reads) == inputs and len(reads) == len(inputs)
 
 
 def test_original_is_unchanged_and_only_remaining_games_are_added():
@@ -592,3 +602,44 @@ def test_real_aggregate_mapping():
     assert render_report(spec)==render_report(spec)
     early['rows'].append(early['rows'][0])
     with pytest.raises(ValueError):build_spec(early,late)
+
+
+def test_primary_scope_reuses_validated_cache_and_observation_bytes(tmp_path, monkeypatch):
+    import annual_scope as scope
+    source = tmp_path / "source"
+    source.mkdir()
+    manifest = source / "manifest.jsonl"
+    entries = [{"key": "old", "group": "2013", "url": "old", "file": "old.gz", "status": 200},
+               {"key": "latest", "group": "2013", "url": "latest", "file": "latest.gz", "status": 200}]
+    manifest.write_text("".join(json.dumps(row) + "\n" for row in entries))
+    for entry in entries:
+        (source / entry["file"]).write_bytes(b"body")
+    observed = tmp_path / "records.jsonl"
+    raw = b'{"key":"one"}\r\n'
+    observed.write_bytes(raw)
+    observed.with_suffix(".manifest.json").write_text(json.dumps({"sha256": hashlib.sha256(raw).hexdigest(), "unknown": 0}))
+    calls = []
+    class FakeCache:
+        def __init__(self, root):
+            self.manifest = root / "manifest.jsonl"
+        def body_bytes(self, entry):
+            calls.append(entry["key"])
+            return b"body"
+        def body(self, entry):
+            return self.body_bytes(entry).decode()
+    from probelib import npb_team_annual
+    monkeypatch.setattr(scope, "Cache", FakeCache)
+    monkeypatch.setattr(scope, "primary_entries", lambda rows: {"latest": rows[-1]})
+    monkeypatch.setattr(npb_team_annual, "parse", lambda *args: {"unknown": [], "records": [{"key": "one"}]})
+    assert scope.primary_cache(source, tmp_path / "target") == 1
+    assert calls == ["old", "latest"]
+    calls.clear()
+    reads = []
+    original = Path.open
+    def opened(path, *args, **kwargs):
+        if path == observed:
+            reads.append(path)
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "open", opened)
+    assert scope.verify_observations(source, observed)["records"] == 1
+    assert calls == ["old", "latest"] and reads == [observed]

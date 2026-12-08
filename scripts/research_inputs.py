@@ -150,11 +150,19 @@ def outputs():
     payload = ORIGINAL.read_bytes()
     if hashlib.sha256(payload).hexdigest() != ORIGINAL_SHA:
         raise ValueError("Original snapshot hash mismatch")
-    annual = json.loads((DATA / "observed/annual_totals.json").read_text(encoding="utf-8"))
-    games, totals, report = reconcile(json.loads(payload), read_jsonl(DATA / "observed/game_updates.jsonl"), annual["rows"])
-    report["input_sha256"] = {"original_games_raw.json": ORIGINAL_SHA}
-    for name in ("observed/game_updates.jsonl", "observed/annual_totals.json", "provenance/acquisition.jsonl"):
-        report["input_sha256"][name] = hashlib.sha256((DATA / name).read_bytes()).hexdigest()
+    original = json.loads(payload)
+    del payload
+    hashes = {"original_games_raw.json": ORIGINAL_SHA}
+    def read(name):
+        raw = (DATA / name).read_bytes()
+        hashes[name] = hashlib.sha256(raw).hexdigest()
+        return raw.decode("utf-8")
+    annual = json.loads(read("observed/annual_totals.json"))
+    updates = [json.loads(line) for line in read("observed/game_updates.jsonl").splitlines()]
+    games, totals, report = reconcile(original, updates, annual["rows"])
+    with (DATA / "provenance/acquisition.jsonl").open("rb") as stream:
+        hashes["provenance/acquisition.jsonl"] = hashlib.file_digest(stream, "sha256").hexdigest()
+    report["input_sha256"] = hashes
     return {
         DATA / "observed/games.jsonl": jsonl(games),
         DATA / "derived/team_totals.jsonl": jsonl(totals),

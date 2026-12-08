@@ -7,7 +7,7 @@ import sys
 
 from btk import find_browser
 from btklib.element_overlay import render_svg_overlay
-from btklib.platform_adapter import evaluate_layout_checkpoint, layout_checkpoint
+from btklib.platform_adapter import contains_box, evaluate_layout_checkpoint, layout_checkpoint
 from btklib.svg_text import evaluate_svg_text, observe_svg_text
 from playwright.sync_api import sync_playwright
 from dragowing import figure_markdown, figure_fence_html, figure_svg, graph_figure
@@ -21,8 +21,8 @@ fenced = figure_fence_html(body)
 
 TITLE = args["title"]
 LABELS = list(args["node_labels"].values()) + args["edge_labels"]
-TITLE_SELECTOR = "#svg > svg > text:first-of-type"
-LABEL_SELECTOR = "#svg > svg > text:not(:first-of-type)"
+TITLE_SELECTOR = "#svg svg > text:first-of-type"
+LABEL_SELECTOR = "#svg svg > text:not(:first-of-type)"
 PAPER = ":scope > rect:first-of-type"
 
 # Align this consumer's declared dimensions with PSWB's default 8px grid.
@@ -31,6 +31,7 @@ GRID = 8
 BODY_MARGIN = GRID
 COLUMN_GAP = 2 * GRID
 PANEL_MIN_WIDTH = 48 * GRID
+MIN_RENDER_WIDTH = 78 * GRID
 RENDER_HEIGHT = 64 * GRID
 LABEL_SIZE = 2 * GRID
 TITLE_SIZE = 3 * GRID
@@ -59,12 +60,15 @@ def graph_svg(dark, render_width, margin, *, clipped=False):
 
 
 def fixture(dark, render_width):
+    import pysaiyanweboo as ui
+
     svg = graph_svg(dark, render_width, MARGIN).decode("utf-8")
+    graph = ui.scroll_html(svg, label="グラフ", kind="table", id="graph-scroll")
     # The fence is an unchanged light-mode image; only inline SVG is theme-tested.
     return """<!doctype html><html lang="ja"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <style>""" + f"body{{margin:{BODY_MARGIN}px;font-family:sans-serif}}main{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,{PANEL_MIN_WIDTH}px),1fr));gap:{COLUMN_GAP}px}}" + """section{min-width:0}svg,img{width:100%;height:auto;display:block}svg{overflow:hidden}</style>
-    <body><main><section id="svg">""" + svg + """</section><section id="fence">""" + fenced + """</section></main>
+    <style>""" + ui.core_css("modern" if dark else "github-like") + ui.css_source("scroll.css") + f"body{{margin:{BODY_MARGIN}px;font-family:sans-serif}}main{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,{PANEL_MIN_WIDTH}px),1fr));gap:{COLUMN_GAP}px}}#svg svg{{width:{render_width}px;max-width:none}}" + """section{min-width:0}svg,img{height:auto;display:block}#fence img{width:100%}svg{overflow:hidden}#graph-scroll{max-height:none;overflow-y:hidden;scrollbar-gutter:auto}</style>
+    <body><main><section id="svg">""" + graph + """</section><section id="fence">""" + fenced + """</section></main>
     <script>
     window.addEventListener('load', () => {
       const paths = [...document.querySelectorAll('#svg path[stroke="#7794a0"]')];
@@ -76,17 +80,17 @@ def fixture(dark, render_width):
         && document.documentElement.scrollWidth <= innerWidth;
       document.body.dataset.graphResult = ok ? 'pass' : 'fail';
     });
-    </script></body></html>"""
+    </script>""" + ui.module_script(ui.js_source("scroll.js")) + "</body></html>"
 
 
 
 def observe(page, report):
-    svg = page.locator("#svg > svg")
+    svg = page.locator("#svg svg")
     original = svg.evaluate("e => e.outerHTML")
     # A native SVG size is a declared policy; observe its CSS box separately.
     assert int(svg.get_attribute("width")) == report["render_width"]
     assert int(svg.get_attribute("height")) == RENDER_HEIGHT
-    report["svg_layout"] = layout_checkpoint(page, ["#svg > svg"], duration_ms=100, targets=[])
+    report["svg_layout"] = layout_checkpoint(page, ["#svg svg"], duration_ms=100, targets=[])
     assert report["svg_layout"]["complete"] and not report["svg_layout"]["unmatched"], report
     box = report["svg_layout"]["boxes"][0]
     assert abs(box["width"] - report["render_width"]) <= 0.01, box
@@ -129,7 +133,10 @@ def observe(page, report):
     report["layout_strict"] = evaluate_layout_checkpoint(report["layout"])
     report["layout_permissive"] = evaluate_layout_checkpoint(report["layout"], allow_overlap=True)
     assert json.dumps(report["layout"], sort_keys=True) == before_policy
-    assert report["layout_permissive"]["ok"], report
+    # A native-size graph may extend beyond the viewport only inside PSWB's
+    # local scroller. Preserve the raw verdict; waive no overlap or clipping.
+    report["local_scroll"] = check_local_scroll(page, selectors, report["layout"], report["layout_strict"])
+    assert report["local_scroll"]["ok"], report
 
     report["faults"] = {}
     # Reproduce the original whole-image scaling failure without editing text,
@@ -212,10 +219,53 @@ def observe(page, report):
     # Paint and geometry are separate: strict qualification is never
     # inferred from the overlap-permissive policy.
     report["readability_qualified"] = (report["title"]["status"] == report["labels"]["status"] == "pass"
-                                      and report["layout_strict"]["ok"])
+                                      and report["local_scroll"]["ok"])
     report["readability_qualified_allow_overlap"] = (
         report["title"]["status"] == report["labels"]["status"] == "pass"
-        and report["layout_permissive"]["ok"])
+        and report["local_scroll"]["ok"])
+    assert report["readability_qualified"], report
+
+
+def check_local_scroll(page, selectors, layout, strict):
+    """Qualify viewport-only overflow with the canonical scroller and BTK boxes."""
+    svg = page.locator("#svg svg")
+    scroller = page.locator("#graph-scroll")
+    svg_box = svg.bounding_box()
+    declared = layout["selectors"] == selectors and all(
+        [box["selector"] for box in layout[key]] == selectors for key in ("boxes", "final_boxes"))
+    contained = all(contains_box(svg_box, box, tolerance=0)
+                    for key in ("boxes", "final_boxes") for box in layout[key])
+    scroll = scroller.evaluate("""e => ({overflow:getComputedStyle(e).overflowX,
+        client:e.clientWidth,content:e.scrollWidth,focusable:e.tabIndex>=0,
+        document:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth})""")
+    bounded = scroll["overflow"] in ("auto", "scroll") and scroll["focusable"] and scroll["document"] <= scroll["viewport"]
+    reached = []
+    for selector in selectors:
+        node = page.locator(selector)
+        node.scroll_into_view_if_needed()
+        box = node.bounding_box()
+        clip = scroller.evaluate("""e => {const r=e.getBoundingClientRect();return {
+            x:r.x+e.clientLeft,y:r.y+e.clientTop,width:e.clientWidth,height:e.clientHeight};}""")
+        checkpoint = layout_checkpoint(page, [selector], duration_ms=64, targets=[])
+        visible = (contains_box(clip, box, tolerance=0) and
+                   contains_box({"x": 0, "y": 0, **page.viewport_size}, box, tolerance=0) and
+                   evaluate_layout_checkpoint(checkpoint)["ok"])
+        reached.append({"selector": selector, "box": box, "clip": clip, "in_view": visible,
+                        "layout": checkpoint})
+    # Verify the existing keyboard path; do not add a consumer scroll handler.
+    scroller.focus()
+    scroller.press("End")
+    at_end = scroller.evaluate("e => Math.abs(e.scrollLeft-(e.scrollWidth-e.clientWidth))<=1")
+    scroller.press("Home")
+    at_start = scroller.evaluate("e => e.scrollLeft===0")
+    outside = [reason for reason in strict["failed"] if reason.startswith("outside:")]
+    remaining = [reason for reason in strict["failed"] if not reason.startswith("outside:")]
+    return {"ok": bool(strict["complete"] and declared and contained and bounded and not remaining
+                       and all(item["in_view"] for item in reached) and at_end and at_start),
+            "policy": "viewport outside only; every label stays within SVG and is individually reachable",
+            "accepted_viewport_outside": outside, "failed": remaining, "selector_coverage": declared,
+            "svg_containment": contained, "scroll": scroll, "reached": reached,
+            "keyboard": {"end": at_end, "home": at_start}, "raw_strict_ok": strict["ok"]}
 
 
 
@@ -398,7 +448,8 @@ def capture(directory):
                 for profile, width, height in (("desktop", 1280, 720), ("mobile", 320, 848)):
                     name = profile + suffix
                     columns = 1 if profile == "mobile" else 2
-                    render_width = (width - 2 * BODY_MARGIN - (columns - 1) * COLUMN_GAP) // columns
+                    render_width = max(MIN_RENDER_WIDTH,
+                        (width - 2 * BODY_MARGIN - (columns - 1) * COLUMN_GAP) // columns)
                     assert all(n > 0 and n % GRID == 0 for n in (width, height, render_width, RENDER_HEIGHT))
                     html = directory / (f"fixture{suffix}.html" if profile == "desktop"
                                         else f"fixture-mobile{suffix}.html")

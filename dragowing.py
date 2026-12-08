@@ -2449,7 +2449,9 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             path = [start] + [point(j / 24) for j in range(1, 24)] + [end]
             tangent = tuple(x - y for x, y in zip(point(.76), point(.74)))
             arrow_scale = 2 * radius
-            label = point(.5)
+            # Keep loop labels away from the node-label baseline. Nested loops
+            # retain their separate coordinates and paths; only text moves.
+            label = point(.25)
         else:
             reverse = counts[b, a]
             lane = seen[key] if reverse else seen[key] - (counts[key] + 1) / 2

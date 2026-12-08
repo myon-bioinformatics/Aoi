@@ -229,11 +229,15 @@ class SpineLayoutTests(unittest.TestCase):
                     paths = self.paths(lines, dims)
                     self.assertEqual(len(paths), len(edges) * (2 if directed else 1))
                     routes = paths[::2] if directed else paths
-                    for path, (a, b) in zip(routes, edges):
+                    for edge_index, (path, (a, b)) in enumerate(zip(routes, edges)):
                         self.assertEqual((path[0], path[-1]), (positions[a], positions[b]))
                         self.assertTrue(all(math.isfinite(v) for p in path for v in p))
                         if a == b:
                             self.assertGreater(len(set(path)), 3)
+                            label = tuple(labels[k][edge_index] for k in "xyz"[:dims])
+                            self.assertIn(label, path)
+                            self.assertGreater(abs(label[1] - positions[a][1]),
+                                               (max(p[1] for p in path) - min(p[1] for p in path)) / 4)
                     self.assertNotEqual(routes[0], routes[1])
                     self.assertNotEqual(routes[0], list(reversed(routes[2])))
                     self.assertNotEqual(routes[1], list(reversed(routes[2])))

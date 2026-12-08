@@ -179,7 +179,11 @@ def attach_seed_evaluation(results: list[dict], evidence: dict) -> None:
 # ---------- 読み込み ----------
 
 def load(path: Path) -> tuple[list[dict], str]:
-    raw = Path(path).read_bytes()
+    return load_bytes(Path(path).read_bytes())
+
+
+def load_bytes(raw: bytes) -> tuple[list[dict], str]:
+    """Validate and hash the exact TOML bytes, including in-memory combined sources."""
     props = tomllib.loads(raw.decode("utf-8")).get("proposition", [])
     ids = [p.get("id") for p in props]
     if len(set(ids)) != len(ids) or not all(ids):

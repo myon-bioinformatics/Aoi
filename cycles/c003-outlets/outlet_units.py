@@ -207,10 +207,12 @@ def plan(h_extra: list[float]) -> list[dict]:
                     add("chain3b", "eq", 1, method, h, stages=[r2, r3], tau2_ratio=r2, tau3_ratio=r3, span_ratio=sp)
         for r2, r3, r4 in CHAIN4_SETS:
             add("chain4", "eq", 1, "end", h, stages=[r2, r3, r4], tau2_ratio=r2, tau3_ratio=r3, tau4_ratio=r4)
+    edge3_spans = [(pair, [round(t * a, 6) for a in EDGE3_AROUND])
+                   for pair, t in zip(EDGE3_FLIP, map(flip_time, EDGE3_FLIP), strict=True)]
+    edge3_spans.extend((pair, EDGE3_SPANS) for pair in EDGE3_PLAIN)
     for h in hs + H_FINE:  # 第6弾
         for method in ("end", "uniform_in"):
-            for pair, spans in [(pr, [round(flip_time(pr) * a, 6) for a in EDGE3_AROUND]) for pr in EDGE3_FLIP] + \
-                    [(pr, EDGE3_SPANS) for pr in EDGE3_PLAIN]:
+            for pair, spans in edge3_spans:
                 for sp in spans:
                     add("edge3", "eq", 1, method, h, stages=list(pair), tau2_ratio=pair[0], tau3_ratio=pair[1],
                         span_ratio=sp)

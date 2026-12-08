@@ -33,24 +33,13 @@ def _is_strict(force_strict: bool = False) -> bool:
     return event == "schedule" or (event == "push" and ref == "refs/heads/main")
 
 
-def _verify_aoi_sha(aoi_dir: Path, expected_sha: str, *, strict: bool, summary_repo_id: str | None = None) -> None:
+def _verify_aoi_sha(aoi_dir: Path, expected_sha: str, *, strict: bool) -> None:
     if not SHA_RE.fullmatch(expected_sha):
         raise SystemExit("resolved Aoi SHA missing")
     try:
         actual = ghi.checkout_sha(aoi_dir)
     except (ghi.GitInspectionError, OSError, ValueError) as exc:
         raise SystemExit(f"failed to read Aoi HEAD: {exc}") from exc
-    mode = "strict" if strict else "report-only"
-    if summary_repo_id is not None:
-        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-        if summary_path:
-            with open(summary_path, "a", encoding="utf-8") as handle:
-                handle.write(
-                    f"## Aoi source\n"
-                    f"Resolved `{expected_sha}`.\n"
-                    f"Repository id `{summary_repo_id}`.\n"
-                    f"Vendor hash check: {mode}.\n"
-                )
     if actual != expected_sha:
         print(f"Aoi checkout {actual} does not match resolved {expected_sha}", file=sys.stderr)
         if strict:
@@ -58,16 +47,10 @@ def _verify_aoi_sha(aoi_dir: Path, expected_sha: str, *, strict: bool, summary_r
         print("::warning::Aoi checkout does not match the resolved source commit (report-only for this event)")
 
 
-def _cmd_check_aoi_checkout(args: argparse.Namespace) -> int:
+def _cmd_overlay_aoi(args: argparse.Namespace) -> int:
     aoi_dir = (ROOT / args.aoi).resolve()
     _verify_aoi_sha(aoi_dir, args.expected_sha, strict=_is_strict(args.strict))
-    return 0
-
-
-def _cmd_overlay_aoi(args: argparse.Namespace) -> int:
-    ghi.overlay_checkout(
-        ROOT, (ROOT / args.aoi).resolve(), "nagoyaction", write=True,
-    )
+    ghi.overlay_checkout(ROOT, aoi_dir, "nagoyaction", write=True)
     return 0
 
 
@@ -215,14 +198,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Declarative CI helpers for NagoyAction")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_ca = sub.add_parser("check-aoi-checkout", help="Verify Aoi checkout HEAD matches resolved SHA")
-    p_ca.add_argument("--aoi", default=".test-deps/aoi")
-    p_ca.add_argument("--expected-sha", required=True)
-    p_ca.add_argument("--strict", action="store_true")
-    p_ca.set_defaults(func=_cmd_check_aoi_checkout)
-
-    p_ov = sub.add_parser("overlay-aoi", help="Replace Aoi nagoyaction/ with HEAD tree and verify write-tree")
+    p_ov = sub.add_parser("overlay-aoi", help="Verify Aoi checkout SHA, overlay HEAD tree and verify write-tree")
     p_ov.add_argument("--aoi", default=".test-deps/aoi")
+    p_ov.add_argument("--expected-sha", required=True)
+    p_ov.add_argument("--strict", action="store_true")
     p_ov.set_defaults(func=_cmd_overlay_aoi)
 
     p_pr = sub.add_parser("polars-real", help="Sync trimmed Aoi env, test vendor_aoi, and record real polars collect")

@@ -316,15 +316,21 @@ def layout_failures(layout, declared, expected_overlaps):
     failures = []
     if layout['complete'] is not True:
         failures.append('layout_incomplete')
-    if layout['selectors'] != declared or [box['selector'] for box in layout['boxes']] != declared:
+    if layout['selectors'] != declared or any(
+            [box['selector'] for box in layout.get(key, [])] != declared
+            for key in ('boxes', 'final_boxes')):
         failures.append('layout_selector_coverage')
     try:
-        evaluation = evaluate_layout_checkpoint(layout)
+        evaluation = evaluate_layout_checkpoint(layout, allow_overlap=True)
     except ValueError:
         failures.append('layout_invalid')
     else:
+        # Only canonical BTK-validated witnesses may be waived by the local policy.
+        # Offscreen geometry is checked separately against the scrollable SVG.
         failures.extend(reason for reason in evaluation['failed']
-                        if not reason.startswith('outside:') and reason not in expected_overlaps)
+                        if not reason.startswith('outside:'))
+        failures.extend(reason for reason in evaluation['accepted']
+                        if reason not in expected_overlaps)
     return failures
 
 
@@ -342,6 +348,20 @@ def check_layout_receipt_policy(observation):
     }
     results = {name: layout_failures(receipt, declared, overlaps) for name, receipt in faults.items()}
     assert all(name in reasons for name, reasons in results.items()), results
+    final_missing = dict(layout, final_boxes=layout['final_boxes'][:-1])
+    results['final_selector_missing'] = layout_failures(final_missing, declared, overlaps)
+    assert 'layout_selector_coverage' in results['final_selector_missing'], results
+
+    # Keep the reason and all redundant witness lists consistent. Only geometry
+    # changes, so rejecting this requires the canonical witness evaluation.
+    target = next(event for event in layout['events'] if event['reason'] in overlaps)
+    events = [dict(event, overlaps=[dict(w, width=0) for w in event['overlaps']])
+              if event is target else event for event in layout['events']]
+    malformed = dict(layout, events=events, overlaps=[w for event in events for w in event['overlaps']])
+    results['invalid_allowed_overlap'] = layout_failures(malformed, declared, overlaps)
+    assert target['reason'] in results['invalid_allowed_overlap'], results
+    results['unapproved_valid_overlap'] = layout_failures(layout, declared, overlaps - {target['reason']})
+    assert target['reason'] in results['unapproved_valid_overlap'], results
     assert json.dumps(layout, sort_keys=True) == before
     return {'source': 'same native layout observation', 'synthetic_receipt_faults': results}
 

@@ -942,7 +942,7 @@
       "import_sites": 3
     },
     "pytest": {
-      "attribute_uses": 1517,
+      "attribute_uses": 1518,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -958,7 +958,7 @@
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 601,
+        "raises": 602,
         "skip": 8,
         "warns": 3
       },
@@ -1074,14 +1074,14 @@
           "import_sites": 15
         },
         "tests": {
-          "attribute_uses": 407,
+          "attribute_uses": 408,
           "attributes": {
             "approx": 113,
             "fail": 8,
             "fixture": 19,
             "mark.parametrize": 92,
             "mark.skipif": 3,
-            "raises": 169,
+            "raises": 170,
             "skip": 3
           },
           "dynamic_import_sites": 0,
@@ -3319,7 +3319,7 @@
     {
       "attributes": {
         "mark.parametrize": 1,
-        "raises": 5
+        "raises": 6
       },
       "dynamic_lines": [],
       "file": "tests/test_aoi_npb.py",

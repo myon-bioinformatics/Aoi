@@ -39,7 +39,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     rows = fleet.check_lock(ROOT)
     assert set(rows) == set(ACCEPTED)
     row = rows["vendor/fleet_check.py"]
-    assert (row["repository"], row["source"]) == (fleet.PARENT, "fleet_check.py")
+    assert (row["repository"], row["source"]) == (fleet.PARENT, "tools/fleet_check.py")
     row = rows["vendor/xprobe.py"]
     assert (row["repository"], row["source"]) == ("myon-bioinformatics/xprobe", "xprobe.py")
     assert row["ref"] == "main"  # 🔁 own sources follow main

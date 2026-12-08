@@ -72,7 +72,7 @@ def summary(observations,audit_file,annual_file,experiment_files,cache_manifest,
                               control_types=dict(Counter(c['kind'] for c in controls)),
                               calibration=e['calibration'],generator_sha256=e['generator_sha256'],
                               replay_generator_sha256=generator_sha,
-                              python_version=e['python_version'],sha256=experiment_sha)))
+                              python_version=e['python_version'],sha256=experiment_sha))
     return dict(schema='aoi-annual-history-validation/2',
                 scope=dict(primary_years=list(PRIMARY_YEARS), acceptance='2013-2026 only; all 14 years required',
                            reference_policy='Pre-2013 observations are optional reference only, excluded from ordinary analysis, calibration and acceptance.',

@@ -582,14 +582,19 @@ def compute(sa, mod, series: dict, profile: str = "staple", draws: dict | None =
     sets = {}
     for n, d in real.items():
         st = stats(d["rows"], eps)
-        by_src = {}
-        for g in sorted({r["source"] for r in d["rows"]}):
-            sub = [r for r in d["rows"] if r["source"] == g]
-            by_src[g] = {"units": len(sub), "boundary": sum(r["boundary"] for r in sub)}
-        sets[str(n)] = {"windows": d["windows"], "constant_windows": d["constant_windows"], "stats": st, "by_source": by_src,
+        by_src, identities = {}, set()
+        for r in d["rows"]:
+            g = r["source"]
+            if g not in by_src:
+                by_src[g] = {"units": 0, "boundary": 0}
+            by_src[g]["units"] += 1
+            by_src[g]["boundary"] += r["boundary"]
+            identities.add(r["series_index"])
+        sets[str(n)] = {"windows": d["windows"], "constant_windows": d["constant_windows"], "stats": st,
+                        "by_source": dict(sorted(by_src.items())),
                         # tile() assigns one index per sorted five-field input identity;
                         # source in result rows is only a reporting group.
-                        "series": len({r["series_index"] for r in d["rows"]})}
+                        "series": len(identities)}
     criteria = [c for n in LENGTHS for c in judge_real(sets[str(n)]["stats"], f"N={n}", eps)] + (judge_synth(synth, eps) if prof["synth"] else [])
     res = {"spec_version": SPEC_VERSION, "seed": SEED, "control": ctrl, "sets": sets, "criteria": criteria,
            "synthetic_forms": reference_info(synth),

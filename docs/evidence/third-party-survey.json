@@ -79,36 +79,36 @@
       "import_sites": 2
     },
     "btklib": {
-      "attribute_uses": 29,
+      "attribute_uses": 30,
       "attributes": {
         "element_overlay.render_svg_overlay": 1,
         "platform_adapter.contains_box": 12,
-        "platform_adapter.evaluate_layout_checkpoint": 5,
+        "platform_adapter.evaluate_layout_checkpoint": 6,
         "platform_adapter.layout_checkpoint": 6,
         "svg_text.evaluate_svg_text": 1,
         "svg_text.observe_svg_text": 4
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 29,
+          "attribute_uses": 30,
           "attributes": {
             "element_overlay.render_svg_overlay": 1,
             "platform_adapter.contains_box": 12,
-            "platform_adapter.evaluate_layout_checkpoint": 5,
+            "platform_adapter.evaluate_layout_checkpoint": 6,
             "platform_adapter.layout_checkpoint": 6,
             "svg_text.evaluate_svg_text": 1,
             "svg_text.observe_svg_text": 4
           },
           "dynamic_import_sites": 0,
           "files": 2,
-          "import_sites": 9
+          "import_sites": 10
         }
       },
       "declared": [],
       "distinct_attributes": 6,
       "dynamic_import_sites": 0,
       "files": 2,
-      "import_sites": 9
+      "import_sites": 10
     },
     "coverage": {
       "attribute_uses": 1,
@@ -1577,12 +1577,13 @@
     {
       "attributes": {
         "platform_adapter.contains_box": 12,
+        "platform_adapter.evaluate_layout_checkpoint": 1,
         "platform_adapter.layout_checkpoint": 1,
         "svg_text.observe_svg_text": 3
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/check_heatmap_png.py",
-      "import_sites": 6,
+      "import_sites": 7,
       "package": "btklib",
       "tree": "dragowing"
     },

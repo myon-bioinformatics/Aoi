@@ -102,7 +102,7 @@
     },
     {
       "repository": "myon-bioinformatics/MAKIMONO",
-      "ref": "main",
+      "ref": "5fd6eb6e574e50b6bc17ba7268155eea6fd31370",
       "commit": "5fd6eb6e574e50b6bc17ba7268155eea6fd31370",
       "source": "src/makimono/browser_entry.py",
       "destination": "vendor/browser_entry.py",

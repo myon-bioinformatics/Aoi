@@ -13,11 +13,12 @@ CYCLE = aoi_paths.resolve_cycle_path(ROOT)
 
 def aoi_path(source):
     """Aoi での名前（source-divergence.json の path）。ハッシュは読み込んだ実体から取る:
-    SakAnalytics 自身のファイルはこのチェックアウト、他の子（PythDRagoras など）のファイルは Aoi の中の写し。"""
-    source, own = Path(source).resolve(), Path(__file__).resolve().parents[1]
-    if source.is_relative_to(own):
-        return 'sakanalytics/' + source.relative_to(own).as_posix()
-    return source.relative_to(ROOT.resolve()).as_posix()
+    SakAnalytics 自身のファイルはこのチェックアウト、他の子（PythDRagoras など）のファイルは Aoi の中の写し。
+    CI は Aoi をこのチェックアウトの .test-deps/aoi に置くので、Aoi の中かどうかを先に見る。"""
+    source, aoi = Path(source).resolve(), ROOT.resolve()
+    if source.is_relative_to(aoi):
+        return source.relative_to(aoi).as_posix()
+    return 'sakanalytics/' + source.relative_to(Path(__file__).resolve().parents[1]).as_posix()
 
 
 def verify_source_sha(out, artifact, field, recorded, source, *, report_only=False):

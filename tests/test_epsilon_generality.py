@@ -724,9 +724,16 @@ def test_scale_summary_has_one_entry_per_scale_skips_constant_windows_and_scale_
 
 def test_scale_summary_counts_each_kind_of_change_separately(monkeypatch):
     bases, wins = three_windows_and_a_constant()
-    wins = wins[:3]
+    wins = wins[:3] + wins[-1:]
     k6 = physical_gen.ekey(1e-6)
-    calls = []
+    calls, normalizations = [], []
+    normalize = physical_gen.normalize
+
+    def observed(values):
+        normalizations.append(values)
+        return normalize(values)
+
+    monkeypatch.setattr(physical_gen, "normalize", observed)
 
     def scale_of(tau):
         return min(physical_gen.SCALES, key=lambda s: abs(tau - physical_gen.PRIMARY_TAU * s))
@@ -762,6 +769,7 @@ def test_scale_summary_counts_each_kind_of_change_separately(monkeypatch):
         got = tuple(out[k][c] for c in cols)
         assert got == pytest.approx(w) if None not in w else got == w, k
     assert len(calls) == 15
+    assert normalizations == [w["values"] for w in wins]
 
 
 # ---- プロファイル --------------------------------------------------------------------------------------------------------

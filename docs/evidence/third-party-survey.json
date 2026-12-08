@@ -942,7 +942,7 @@
       "import_sites": 3
     },
     "pytest": {
-      "attribute_uses": 1512,
+      "attribute_uses": 1513,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -951,7 +951,7 @@
         "UsageError": 13,
         "approx": 422,
         "fail": 41,
-        "fixture": 55,
+        "fixture": 56,
         "hookimpl": 2,
         "importorskip": 10,
         "mark.parametrize": 334,
@@ -1074,11 +1074,11 @@
           "import_sites": 15
         },
         "tests": {
-          "attribute_uses": 406,
+          "attribute_uses": 407,
           "attributes": {
             "approx": 113,
             "fail": 8,
-            "fixture": 18,
+            "fixture": 19,
             "mark.parametrize": 92,
             "mark.skipif": 3,
             "raises": 169,
@@ -3493,7 +3493,7 @@
     {
       "attributes": {
         "approx": 60,
-        "fixture": 2,
+        "fixture": 3,
         "mark.parametrize": 16,
         "raises": 39
       },

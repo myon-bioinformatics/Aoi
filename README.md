@@ -476,8 +476,8 @@ SSIS structure-graph/1 と SSIS が選んだ順序付き原子 ID のガイド�
 `group_by="element"` は従来の元素別表示です。3D は既存の Plotly HTML を使用し、
 plotly_min の静的2D SVGに投影しません。SSIS の PDB 3KMD を使った例を参照してください。
 
-`contact_distance_figure(geometry)` は、SSIS structure-geometry/1 の `distance_histogram`
-（`geometry(..., distance_bin=0.1)`：上位に絞る前の全接触）を棒にします。棒の名前は各ビンの下端、
+`contact_distance_figure(geometry)` は、SSIS structure-geometry/1（または 1 モデルの structure-graph/1）の
+`distance_histogram`（`distance_bin=0.1`：上位に絞る前の全接触）を棒にします。棒の名前は各ビンの下端、
 目盛りは約 0.5 Å ごと、件数が `contact_count` と合わない入力は拒みます。Plotly HTML と plotly_min の SVG の
 どちらでも描け、SSIS の構造レポートとポートフォリオの ⚛️ 分子ビューアが使います。
 

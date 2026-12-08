@@ -19,6 +19,11 @@ def test_every_bin_is_a_bar_named_by_its_lower_edge():
     assert figure_svg(figure).startswith(b"<svg")
 
 
+def test_one_model_graph_too():
+    graph = dict(geometry([0, 2, 1]), schema="structure-graph/1")
+    assert contact_distance_figure(graph)["data"][0]["y"] == [0, 2, 1]
+
+
 def test_wide_bins_and_many_contacts():
     figure = contact_distance_figure(geometry([3, 40, 7, 9], width=1))
     assert figure["layout"]["xaxis"]["tickvals"] == ["0", "1", "2", "3"] and "dtick" not in figure["layout"]["yaxis"]

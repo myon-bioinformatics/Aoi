@@ -2095,10 +2095,14 @@ def xyz_figure(text, columns=("x", "y", "z"), *, delimiter=",", label=None):
 
 
 def contact_distance_figure(geometry):
-    """📏 SSIS structure-geometry/1 の distance_histogram（全接触の距離分布）を棒に。名前は各ビンの下端、目盛りは約 0.5 Å ごと。"""
-    histogram = geometry.get("distance_histogram") if geometry.get("schema") == "structure-geometry/1" else None
+    """📏 SSIS の distance_histogram（全接触の距離分布）を棒に。名前は各ビンの下端、目盛りは約 0.5 Å ごと。
+
+    structure-geometry/1（geometry）でも structure-graph/1（その 1 モデル）でもよい。どちらも distance_bin を渡したもの。
+    """
+    ssis = geometry.get("schema") in ("structure-geometry/1", "structure-graph/1")
+    histogram = geometry.get("distance_histogram") if ssis else None
     if not isinstance(histogram, dict):
-        raise ValueError("expected structure-geometry/1 with distance_histogram (SSIS geometry distance_bin)")
+        raise ValueError("expected SSIS structure-geometry/1 or structure-graph/1 with distance_histogram (distance_bin)")
     width, counts = histogram.get("bin_angstrom"), histogram.get("counts")
     if (type(width) not in (int, float) or not math.isfinite(width) or width <= 0 or not isinstance(counts, list) or not counts
             or any(type(c) is not int or c < 0 for c in counts) or sum(counts) != geometry.get("contact_count")):

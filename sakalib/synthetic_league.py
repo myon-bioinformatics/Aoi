@@ -1,6 +1,6 @@
 """Annual-first, constructive synthetic leagues, then exact game-level witnesses.
 
-Pure Python 3.12+. Synthetic units are model checks, never extra NPB observations.
+Pure Python 3.11+. Synthetic units are model checks, never extra NPB observations.
 Declared family: each pair has >=1 win in each direction; nonnegative integer
 scores; round-robin pair counts. Infeasible means within this family only.
 """

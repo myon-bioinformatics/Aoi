@@ -64,7 +64,7 @@ Receipts are matched against reply counts, and it is confirmed that re-running t
 
 - `AOI_INBOX_ISSUE`: intake issue number
 - `AOI_RESEARCH_CYCLE`: e.g. `c001-chunichi`
-- `AOI_RESULTS_REF`: e.g. `cycle-001/chunichi`
+- `AOI_RESULTS_REF`: e.g. `main` (where the results live)
 - `AOI_INBOX_ALLOWED_ACTORS`: optional. JSON array of additionally allowed GitHub logins
 
 The workflow uses `contents: write` (state branch) and `issues: write` (replies).

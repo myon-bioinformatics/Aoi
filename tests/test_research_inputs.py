@@ -319,6 +319,10 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
                 report['predicate_code_sha256'] = _sha(self.predicate_original)
             self.freeze(saved.EXPERIMENT_REF, f'{saved.OUT}/{folder}/{artifact}',
                         json.dumps(report).encode())
+        self.move_sources()
+        for target in self.root.rglob('*'):
+            if target.is_file():
+                self.history[saved.EXPERIMENT_REVIEW_REF, target.relative_to(self.root).as_posix()] = target.read_bytes()
 
     def write(self, path, data):
         target = self.root / path
@@ -355,12 +359,14 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
             self.write(f'{saved.OUT}/{folder}/source-divergence.json',
                        json.dumps(sidecar).encode())
 
-    def test_original_and_relocated_sources_verify_without_rewriting_evidence(self):
-        self.assertEqual(self.audit()['verified_sources'], 5)
-        self.move_sources()
+    def write_review(self, path, sidecar):
+        self.freeze(saved.EXPERIMENT_REVIEW_REF, path, json.dumps(sidecar).encode())
+
+    def test_historical_sources_and_reviews_verify_without_rewriting_evidence(self):
         before = {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()}
         self.assertEqual(self.audit()['frozen_experiments'], 2)
         self.assertEqual(self.audit()['verified_sources'], 5)
+        self.assertEqual(self.audit()['experiment_review_reference'], saved.EXPERIMENT_REVIEW_REF)
         self.assertEqual(before, {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()})
 
     def test_holdout_pythlib_relocation_preserves_frozen_history(self):
@@ -393,35 +399,47 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'relocation does not match the tree'):
             self.audit()
 
-    def test_seed_predicate_divergence_requires_pinned_history_and_exact_coverage(self):
+    def test_seed_predicate_review_requires_pinned_history_and_exact_coverage(self):
         folder = self.specs[1][0]
         path = f'{saved.OUT}/{folder}/source-divergence.json'
-        current = b'canonical predicate using the shared Wilson helper\n'
-        self.write(self.predicate_new, current)
+        current = b'canonical predicate using the shared Wilson helper\\n'
+        self.history[saved.EXPERIMENT_REVIEW_REF, self.predicate_new] = current
         with self.assertRaisesRegex(ValueError, 'missing or duplicate divergence'):
             self.audit()
         row = dict(path=self.predicate_new, field='predicate_code_sha256',
                    evidence_sha256=_sha(self.predicate_original), current_sha256=_sha(current),
                    artifacts_regenerated=False, inputs_regenerated=False, reason='reviewed relocation')
-        sidecar = dict(schema='aoi-source-divergence/1', artifact='seed-evaluation.json',
-                       source_divergence=[row])
-        self.write(path, json.dumps(sidecar).encode())
+        sidecar = json.loads((self.root / path).read_bytes())
+        original_rows = sidecar['source_divergence']
+        sidecar['source_divergence'] = [*original_rows, row]
+        self.write_review(path, sidecar)
         self.assertEqual(self.audit()['verified_sources'], 5)
         for invalid in (dict(row, field='generator_sha256'), dict(row, path=self.predicate_old)):
-            self.write(path, json.dumps(dict(sidecar, source_divergence=[invalid])).encode())
+            sidecar['source_divergence'] = [*original_rows, invalid]
+            self.write_review(path, sidecar)
             with self.assertRaisesRegex(ValueError, 'incorrect divergence coverage'):
                 self.audit()
-        self.write(path, json.dumps(dict(sidecar, source_divergence=[row, row])).encode())
+        sidecar['source_divergence'] = [*original_rows, row, row]
+        self.write_review(path, sidecar)
         with self.assertRaisesRegex(ValueError, 'incorrect divergence coverage'):
             self.audit()
-        self.write(path, json.dumps(sidecar).encode())
+        sidecar['source_divergence'] = [*original_rows, row]
+        self.write_review(path, sidecar)
         self.history[saved.EXPERIMENT_REF, self.predicate_old] = b'wrong historical source'
         with self.assertRaisesRegex(ValueError, 'recorded hash does not match pinned history'):
             self.audit()
 
-    def test_changed_generator_rejected_after_relocation(self):
-        self.move_sources()
-        self.write(self.generator_new, b'changed generator')
+    def test_live_generator_and_analysis_are_not_historical_sources(self):
+        self.write(self.generator_new, b'changed live generator')
+        self.write('sakanalytics/sakalib/league_laboratory.py', b'changed live analysis')
+        self.assertEqual(self.audit()['verified_sources'], 5)
+        # A later layout change is also independent of historical review paths.
+        (self.root / self.generator_new).unlink()
+        self.write('sakanalytics/newlib/generator.py', b'changed live generator')
+        self.assertEqual(self.audit()['verified_sources'], 5)
+
+    def test_changed_reviewed_generator_rejected(self):
+        self.history[saved.EXPERIMENT_REVIEW_REF, self.generator_new] = b'wrong reviewed generator'
         with self.assertRaisesRegex(ValueError, 'missing or duplicate divergence'):
             self.audit()
 
@@ -430,36 +448,39 @@ class FrozenExperimentProvenanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'recorded hash does not match pinned history'):
             self.audit()
 
-    def test_missing_generator_relocation_rejected(self):
-        self.move_sources()
+    def test_missing_reviewed_generator_relocation_rejected(self):
         folder = self.specs[0][0]
         path = f'{saved.OUT}/{folder}/source-divergence.json'
         sidecar = json.loads((self.root / path).read_bytes())
         del sidecar['source_relocations'][self.generator]
-        self.write(path, json.dumps(sidecar).encode())
-        with self.assertRaises(FileNotFoundError):
+        self.write_review(path, sidecar)
+        with self.assertRaisesRegex(ValueError, 'incorrect reviewed relocation coverage'):
             self.audit()
 
-    def test_changed_analysis_after_review_rejected(self):
-        self.move_sources()
-        self.write('sakanalytics/sakalib/league_laboratory.py', b'unreviewed change')
+    def test_changed_reviewed_analysis_rejected(self):
+        self.history[saved.EXPERIMENT_REVIEW_REF, 'sakanalytics/sakalib/league_laboratory.py'] = b'wrong reviewed analysis'
         with self.assertRaisesRegex(ValueError, 'invalid divergence'):
             self.audit()
 
-    def test_frozen_artifact_change_rejected_after_relocation(self):
-        self.move_sources()
+    def test_frozen_artifact_change_rejected(self):
         folder, artifact, _, _ = self.specs[0]
         self.write(f'{saved.OUT}/{folder}/{artifact}', b'{}')
         with self.assertRaisesRegex(ValueError, 'frozen experiment bytes differ'):
             self.audit()
 
-    def test_undeclared_analysis_change_rejected(self):
-        self.move_sources()
+    def test_frozen_review_change_rejected(self):
+        folder = self.specs[0][0]
+        path = f'{saved.OUT}/{folder}/source-divergence.json'
+        self.write(path, b'{}')
+        with self.assertRaisesRegex(ValueError, 'frozen review bytes differ'):
+            self.audit()
+
+    def test_undeclared_reviewed_analysis_change_rejected(self):
         folder = self.specs[0][0]
         path = f'{saved.OUT}/{folder}/source-divergence.json'
         sidecar = json.loads((self.root / path).read_bytes())
         sidecar['source_divergence'] = []
-        self.write(path, json.dumps(sidecar).encode())
+        self.write_review(path, sidecar)
         with self.assertRaisesRegex(ValueError, 'missing or duplicate divergence'):
             self.audit()
 

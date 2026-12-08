@@ -32,10 +32,11 @@ Aoi 固有の変更は上書きしない。過去の byte-identical snapshot に
 第一親履歴の一致 commit が親の祖先にないこと、実際の MERGE_HEAD、第2親、競合と変更の範囲を確認し、
 正規 prefix の tree を Git の index に復元して実行中の native merge を完了する。
 不明な競合や prefix 外の変更は停止する。第2親と prefix の tree を検証してから、親の既存 vendor 同期を行う。
-`follow-main-before.json` の完全な取得 SHA・tree と最終候補を照合し、既存の共有ツール検査・pytest が
+`follow-main-before.json` の完全な取得 SHA・tree と最終候補を照合し、既存の共有ツール検査・凍結来歴監査・pytest が
 成功した場合だけ親の共通 follow-main gate が main に fast-forward push する。
 同時更新・不一致・テスト失敗では push せず、既存の定期実行と失敗証跡へ委ねる。
 凍結研究結果・来歴を自動で書き換えず、Aoi から子の main への逆方向 push は行わない。
+SakAnalytics の2実験の凍結ソースは `EXPERIMENT_REF`、既存のレビューは `EXPERIMENT_REVIEW_REF` の Git 履歴で検証する。現行コードには同一ソースSHAを要求せず、取り込み候補の再現テストで科学的な結果の同一性を確認する。LittleBit holdout の方針は別のままとする。
 手動同期は新規経路として追加しない。同期関連の同一リポジトリ内 PR は、既存の読み取り専用監査で
 変更された範囲を判別し、使い捨て checkout で実際の非 squash merge と照合を試す。
 その JSON を `subtree-preview` 成果物として保存する（公開・push はしない）。

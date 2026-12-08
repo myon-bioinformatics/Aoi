@@ -1748,35 +1748,35 @@
           "qual": "httpx.Client()",
           "name": "get",
           "file": "queryu/queryu.py",
-          "line": 394
+          "line": 395
         },
         {
           "op": "call",
           "qual": "httpx.Client().get",
           "name": "",
           "file": "queryu/queryu.py",
-          "line": 394
+          "line": 395
         },
         {
           "op": "getattr",
           "qual": "httpx.Client().get()",
           "name": "status_code",
           "file": "queryu/queryu.py",
-          "line": 395
+          "line": 396
         },
         {
           "op": "dunder",
           "qual": "httpx.Client().get().status_code",
           "name": "__eq__",
           "file": "queryu/queryu.py",
-          "line": 395
+          "line": 396
         },
         {
           "op": "dunder",
           "qual": "httpx.Client().get().status_code.__eq__",
           "name": "__bool__",
           "file": "queryu/queryu.py",
-          "line": 395
+          "line": 396
         },
         {
           "op": "dunder",
@@ -1846,49 +1846,49 @@
           "qual": "httpx.Client()",
           "name": "get",
           "file": "queryu/queryu.py",
-          "line": 394
+          "line": 395
         },
         {
           "op": "call",
           "qual": "httpx.Client().get",
           "name": "",
           "file": "queryu/queryu.py",
-          "line": 394
+          "line": 395
         },
         {
           "op": "getattr",
           "qual": "httpx.Client().get()",
           "name": "status_code",
           "file": "queryu/queryu.py",
-          "line": 395
+          "line": 396
         },
         {
           "op": "getattr",
           "qual": "httpx.Client().get()",
           "name": "content",
           "file": "queryu/queryu.py",
-          "line": 410
+          "line": 411
         },
         {
           "op": "getattr",
           "qual": "httpx.Client().get()",
           "name": "headers",
           "file": "queryu/queryu.py",
-          "line": 421
+          "line": 422
         },
         {
           "op": "getattr",
           "qual": "httpx.Client().get().headers",
           "name": "get",
           "file": "queryu/queryu.py",
-          "line": 190
+          "line": 191
         },
         {
           "op": "call",
           "qual": "httpx.Client().get().headers.get",
           "name": "",
           "file": "queryu/queryu.py",
-          "line": 190
+          "line": 191
         },
         {
           "op": "dunder",

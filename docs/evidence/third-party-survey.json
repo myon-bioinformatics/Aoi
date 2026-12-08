@@ -944,7 +944,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1501,
+      "attribute_uses": 1505,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -960,7 +960,7 @@
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 588,
+        "raises": 592,
         "skip": 8
       },
       "by_tree": {
@@ -1041,7 +1041,7 @@
           "import_sites": 21
         },
         "queryu": {
-          "attribute_uses": 115,
+          "attribute_uses": 119,
           "attributes": {
             "ExitCode.OK": 5,
             "ExitCode.TESTS_FAILED": 2,
@@ -1049,7 +1049,7 @@
             "fail": 9,
             "fixture": 4,
             "mark.parametrize": 25,
-            "raises": 64
+            "raises": 68
           },
           "dynamic_import_sites": 1,
           "files": 10,
@@ -2841,7 +2841,7 @@
     {
       "attributes": {
         "mark.parametrize": 3,
-        "raises": 14
+        "raises": 18
       },
       "dynamic_lines": [],
       "file": "queryu/tests/test_queryu_post.py",

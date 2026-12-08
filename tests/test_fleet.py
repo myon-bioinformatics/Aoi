@@ -35,6 +35,8 @@ ACCEPTED = {
     "vendor/gh_identity-LICENSE",
     "vendor/pythdragoras.py",
     "vendor/PythDRagoras-LICENSE",
+    "vendor/cacherecycle.py",
+    "vendor/CaChereCyCle-LICENSE",
 }  # 🔁 locked destinations; they follow main
 ACTION_PINS = {
     "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",
@@ -62,6 +64,8 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "vendor/gh_identity-LICENSE": ("myon-bioinformatics/gh_identity", "LICENSE"),
         "vendor/pythdragoras.py": ("myon-bioinformatics/PythDRagoras", "pythdragoras.py"),
         "vendor/PythDRagoras-LICENSE": ("myon-bioinformatics/PythDRagoras", "LICENSE"),
+        "vendor/cacherecycle.py": ("myon-bioinformatics/CaChereCyCle", "cacherecycle.py"),
+        "vendor/CaChereCyCle-LICENSE": ("myon-bioinformatics/CaChereCyCle", "LICENSE"),
     })
     assert set(rows) == ACCEPTED
     launcher = rows["vendor/py_launch.cjs"]

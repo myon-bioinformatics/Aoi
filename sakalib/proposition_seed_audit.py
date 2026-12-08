@@ -9,6 +9,7 @@ import argparse
 from collections import defaultdict
 import gzip
 import hashlib
+import io
 import json
 from pathlib import Path
 import statistics
@@ -21,7 +22,7 @@ if _TOP not in sys.path:
 
 import polars as pl
 from pythlib import propositions as pr
-from sakalib import league_laboratory as lab
+from sakalib import league_laboratory as lab, load_cli_args
 
 SCHEMA = 'aoi-proposition-seed-evaluation/1'
 # Fixed design declared by synthetic_p96_provenance.json; never infer coverage
@@ -113,22 +114,26 @@ def build(cycle, plan_path):
                 rank_gap=pl.col('rank') - pl.col('rank_pythag')).to_dicts()
     skill = defaultdict(list)
     seen = set()
-    with gzip.open(plan_path, 'rt') as stream:
-        for line in stream:
-            case = json.loads(line)
-            key = (case['seed'], case['loss'], case['season'], tuple(case['allocation']))
-            if key in seen:
-                raise ValueError('duplicate skill plan')
-            seen.add(key)
-            actual = lab.skill_plan(cfg, allocation=case['allocation'],
-                                    seed=case['seed'] * 10000 + case['season'], loss=case['loss'])
-            if lab.canonical(actual) != lab.canonical(case['plan']):
-                raise ValueError('skill plan differs from settings/generator replay')
-            for row in lab.annual_features(actual):
-                row['season'] = case['season']
-                a, d, c = actual['skills'][row['team']]
-                row.update(skill_attack=a, skill_defense=d, skill_conversion=c)
-                skill[(case['seed'], case['loss'])].append(row)
+    cccc = load_cli_args().load_vendored('sakanalytics_cacherecycle', Path(_TOP) / 'vendor/cacherecycle.py')
+    with plan_path.open('rb') as raw:
+        reader = cccc.DigestReader(raw)
+        with gzip.GzipFile(fileobj=reader, mode='rb') as decoded, io.TextIOWrapper(decoded) as stream:
+            for line in stream:
+                case = json.loads(line)
+                key = (case['seed'], case['loss'], case['season'], tuple(case['allocation']))
+                if key in seen:
+                    raise ValueError('duplicate skill plan')
+                seen.add(key)
+                actual = lab.skill_plan(cfg, allocation=case['allocation'],
+                                        seed=case['seed'] * 10000 + case['season'], loss=case['loss'])
+                if lab.canonical(actual) != lab.canonical(case['plan']):
+                    raise ValueError('skill plan differs from settings/generator replay')
+                for row in lab.annual_features(actual):
+                    row['season'] = case['season']
+                    a, d, c = actual['skills'][row['team']]
+                    row.update(skill_attack=a, skill_defense=d, skill_conversion=c)
+                    skill[(case['seed'], case['loss'])].append(row)
+        plans_sha = reader.receipt()['sha256']
     expected = {(s, loss, year, tuple(a)) for s in range(10) for loss in (0., cfg['evaluation_loss'])
                 for year in range(2023, 2027) for a in lab.allocations(cfg['skill_budget'])}
     if seen != expected:
@@ -137,7 +142,7 @@ def build(cycle, plan_path):
                   'skill-budget': {(seed, loss) for seed, loss, _, _ in expected}}
     result = dict(schema=SCHEMA, synthetic=True, real_sample_increment=0, propositions={},
                   inputs=dict(propositions_sha256=definition_file_sha, settings_sha256=settings_sha,
-                              annual_features_sha256=units_sha, skill_plans_sha256=sha(plan_path)),
+                              annual_features_sha256=units_sha, skill_plans_sha256=plans_sha),
                   plan_count=len(seen), analysis_sha256=sha(Path(__file__)),
                   predicate_code_sha256=sha(Path(pr.__file__)), generator_sha256=sha(Path(lab.sl.__file__)),
                   interpretation='Fixed definitions; descriptive seed variation and covariates, no significance or causal verdict.')

@@ -9,6 +9,7 @@
   🗃️ python queryu.py share --cache DIR query|export|verify|import  キャッシュの検索・共有・照合（--spell でじゅもんにも）
   😀 python queryu.py emoji --lookup TEXT [--names FILE] …          絵文字の名前（任意の queryulib.emoji が必要）
   🧹 python queryu.py post -i EXTRACTED.json [--sort …] [--filter …]  抽出結果の並べ替え・絞り込み
+     （Python から: sort_table / filter_table / arrange_table・arrange_text ＝ 名指しした順に行を並べる。曲のパートを曲順に、など）
   python queryu.py ask|suggest|graph-query ...                 専門機能（queryulib を必要時に読む）
 検証付き取得キャッシュと来歴付きbundleは queryu.py に含む。汎用tar・一時圧縮は CaChereCyCle が担当する。
 
@@ -1031,7 +1032,7 @@ def _share_main(argv=None) -> int:
 # ──── post ────────────────────────────────────────────────────────────────────────────────────────────────
 # 抽出が終わったあとの加工。
 #
-# 並べ替え（alphabetical / numeric）と、テキスト条件による絞り込みだけを持つ。
+# 並べ替え（alphabetical / numeric）、名指しの順への並べ直し（arrange）と、テキスト条件による絞り込みだけを持つ。
 # ページの読み取り、DOM パターン表、パターン検出、本文の抽出は BlueProbe が持つ。
 # パターンが要るときは ``from blueprobe import detect_pattern, get_pattern`` で読む。
 # blueprobe はパッケージではないので、``from blueprobe import ...`` のままにする。
@@ -1199,6 +1200,46 @@ def filter_table(
         return table
     kept = [row for row in body if all(_condition_holds(_post_cell(row, column), condition) for condition in conditions)]
     return [*head, *kept]
+
+
+def arrange_table(rows: list[list[Any]], order: list[Any], *, column: int = 0, header: bool = True) -> list[list[Any]]:
+    """データ行を、order が column の値で名指しした順に並べる。同じ行は何度でも並び、名指しされない行は並ばない。
+
+    column の値は行ごとに一意であること（同じ名前の行、表にない名前は ValueError）。header が真のときは先頭行を
+    ヘッダとして残す。行は写して返す（同じ行が 2 回並んでも別の配列）。
+    """
+    table = _post_copy_table(rows)
+    body_start = 1 if header else 0
+    head, named = table[:body_start], {}
+    for row in table[body_start:]:
+        name = _post_cell(row, column)
+        if name in named:
+            raise ValueError(f"同じ名前の行があります: {name}")
+        named[name] = row
+    arranged = []
+    for name in order:
+        name = _post_require_text(name, "order")
+        if name not in named:
+            raise ValueError(f"並び順の名前を確認してください: {name}")
+        arranged.append(list(named[name]))
+    return [*head, *arranged]
+
+
+def arrange_text(definitions: str, order: str) -> list[list[str]]:
+    """``名前 = 値 値 …`` の行（1 行に 1 つ、空行は読み飛ばす）を、order（空白区切りの名前）の順に並べる。
+
+    返すのは ``[名前, 値, 値, …]`` の行（名前は = と空白を含まない、値は 1 つ以上で = を含まない）。並べ方は
+    :func:`arrange_table` と同じ。例: ``arrange_text("A = 1 2\\nB = 3", "B A B")`` → ``[["B","3"],["A","1","2"],["B","3"]]``。
+    """
+    rows = []
+    for line in _post_require_text(definitions, "definitions").split("\n"):
+        if not line.strip():
+            continue
+        match = re.fullmatch(r"\s*([^\s=]+)\s*=\s*([^=]+)", line)
+        if not match or not match[2].strip():
+            raise ValueError(f"「名前 = 値 …」の形で入力してください: {line.strip()}")
+        rows.append([match[1], *match[2].split()])
+    return arrange_table(rows, _post_require_text(order, "order").split(), header=False)
 
 
 def _post_process(

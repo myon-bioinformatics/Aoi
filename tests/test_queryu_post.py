@@ -8,6 +8,8 @@ import pytest
 import blueprobe
 import queryu as pattern_postprocess
 from queryu import (
+    arrange_table,
+    arrange_text,
     filter_table,
     filter_text,
     _post_main as main,
@@ -241,3 +243,47 @@ def test_optional_import_preserves_original_or_nested_error(monkeypatch, missing
     with pytest.raises(type(expected)) as caught:
         pattern_postprocess._requested_pattern('npb_missing')
     assert caught.value is expected
+
+
+
+def test_arrange_table_puts_named_rows_in_the_asked_order():
+    rows = [["name", "x"], ["Verse", "I", "V"], ["Chorus", "vi"]]
+    assert arrange_table(rows, ["Chorus", "Verse", "Chorus"]) == [["name", "x"], ["Chorus", "vi"], ["Verse", "I", "V"], ["Chorus", "vi"]]
+    assert arrange_table(rows[1:], ["Verse"], header=False) == [["Verse", "I", "V"]]          # 名指しされない行は並ばない
+    assert arrange_table(rows, []) == [["name", "x"]] and arrange_table([], []) == []
+    assert arrange_table([["1", "b"], ["2", "a"]], ["a", "b", "a"], column=1, header=False) == [["2", "a"], ["1", "b"], ["2", "a"]]
+    twice = arrange_table(rows, ["Chorus", "Chorus"])
+    twice[1].append("changed")
+    assert twice[2] == ["Chorus", "vi"] and rows[2] == ["Chorus", "vi"]                       # 行は写して返す
+    for bad_rows, order, error, says in [(rows, ["Bridge"], ValueError, "並び順の名前を確認してください: Bridge"),
+                                         (rows + [["Verse", "IV"]], ["Verse"], ValueError, "同じ名前の行があります: Verse"),
+                                         (rows, [None], ValueError, "null"), (rows, [3], TypeError, "文字列"),
+                                         (rows + [[]], ["Verse"], ValueError, "範囲外"), (rows + ["Verse"], [], TypeError, "配列")]:
+        with pytest.raises(error, match=says):
+            arrange_table(bad_rows, order)
+
+
+def test_arrange_text_reads_named_lines_and_an_order():
+    assert arrange_text("Verse = I V\nChorus = vi", "Chorus Verse Chorus") == [["Chorus", "vi"], ["Verse", "I", "V"], ["Chorus", "vi"]]
+    assert arrange_text("  Aメロ =  I   V7 \n\nサビ=vi", "サビ  Aメロ") == [["サビ", "vi"], ["Aメロ", "I", "V7"]]
+    assert arrange_text("A = 1", "") == [] and arrange_text("", "  ") == []
+    for definitions, order, says in [("A = I", "B", "並び順の名前を確認してください: B"), ("A = I\nA = V", "A", "同じ名前の行があります: A"),
+                                     ("A I", "A", "「名前 = 値 …」の形で入力してください: A I"), ("A = ", "A", "名前 = 値"),
+                                     ("A = I = V", "A", "名前 = 値"), ("= I", "A", "名前 = 値")]:
+        with pytest.raises(ValueError, match=says):
+            arrange_text(definitions, order)
+    with pytest.raises(TypeError, match="文字列"):
+        arrange_text("A = 1", 3)
+    with pytest.raises(ValueError, match="null"):
+        arrange_text(None, "A")
+
+
+def test_arrange_any_order_of_any_named_rows():
+    import random
+    rng = random.Random(336)
+    for _ in range(200):
+        names = rng.sample(["Aメロ", "Bメロ", "サビ", "Bridge", "Outro"], rng.randrange(1, 5))
+        written = {name: [rng.choice(["I", "ii", "V7", "vi", "vii°7"]) for _ in range(rng.randrange(1, 5))] for name in names}
+        order = [rng.choice(names) for _ in range(rng.randrange(0, 7))]
+        text = "\n".join(f"{name} = {' '.join(row)}" for name, row in written.items())
+        assert arrange_text(text, " ".join(order)) == [[name, *written[name]] for name in order]

@@ -567,10 +567,18 @@ def test_auxiliary_declarative_ci_preserves_absence_and_research_target_guards()
     with patch.object(ci_checks.importlib.util, "find_spec", return_value=object()):
         with unittest.TestCase().assertRaises(ValueError):
             ci_checks.require_absent(["numpy"])
-    assert ci_checks.inbox_target("c001-chunichi", "refs/heads/main") == ("c001-chunichi", "refs/heads/main")
-    for cycle, ref in (("..", "main"), ("../x", "main"), ("c001", "../bad"), ("c001", "")):
+    for cycle in ("", ".", "..", "../x", "a/b"):
         with unittest.TestCase().assertRaises(ValueError):
-            ci_checks.inbox_target(cycle, ref)
+            ci_checks.inbox_stage(cycle)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "cycles/c001/outputs").mkdir(parents=True)
+        with patch.object(ci_checks, "ROOT", root), patch.object(ci_checks, "checkout_sha", return_value="a" * 40):
+            with unittest.TestCase().assertRaises(ValueError):  # no results yet: stop, never an empty stage
+                ci_checks.inbox_stage("c001")
+            (root / "cycles/c001/outputs/sets.jsonl").write_text("{}\n", encoding="utf-8")
+            assert ci_checks.inbox_stage("c001") == "a" * 40
+        assert (root / ".aoi-results/c001/outputs/sets.jsonl").read_text(encoding="utf-8") == "{}\n"
 
     for name in ("stdlib-min.yml", "canonical-package-integration.yml", "c001-saved-inputs.yml", "littlebit-holdout-drift.yml", "nano-benchmark.yml", "season-simulator.yml", "research-inbox.yml", "shared-tools-lock.yml"):
         workflow = (WORKFLOWS_ROOT / ".github/workflows" / name).read_text()

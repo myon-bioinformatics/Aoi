@@ -154,22 +154,15 @@ def audit_imports():
                             "cycles/c001-chunichi/from-cycle-001/pipeline.toml", "nagoyaction/pipelines/inbox.toml")), *search], expected=1)
 
 
-def inbox_target(cycle, ref):
+def inbox_stage(cycle):
+    """Copy this checkout's cycles/<cycle>/ to .aoi-results/<cycle>/ and return the commit it came from."""
     if not re.fullmatch(r"[A-Za-z0-9._-]+", cycle) or cycle in (".", ".."):
         raise ValueError("invalid research cycle")
-    if not re.fullmatch(r"[A-Za-z0-9._/-]+", ref) or ".." in ref:
-        raise ValueError("invalid results ref")
-    return cycle, ref
-
-
-def inbox_stage(cycle):
-    inbox_target(cycle, "main")
-    source_root = ROOT / ".aoi-results-source"
-    source = source_root / "cycles" / cycle
+    source = ROOT / "cycles" / cycle
     outputs = source / "outputs"
     if not outputs.is_dir() or not any((outputs / name).is_file() for name in ("propositions.jsonl", "sets.jsonl")):
         raise ValueError("missing research results")
-    sha = checkout_sha(source_root)
+    sha = checkout_sha(ROOT)
     if not SHA.fullmatch(sha):
         raise ValueError("invalid research checkout SHA")
     destination = ROOT / ".aoi-results" / cycle
@@ -203,7 +196,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("resolve-parent", "verify-uv", "verify-lab", "cache-size",
-                 "audit-imports", "inbox-target", "inbox-stage", "follow-main-after", "follow-main-check",
+                 "audit-imports", "inbox-stage", "follow-main-after", "follow-main-check",
                  "node-floor", "child-heads-report", "audit-loader-references"):
         sub.add_parser(name)
     for name in ("require-absent", "require-importable"):
@@ -244,12 +237,10 @@ def main(argv=None):
             importlib.import_module(name)
     elif args.command == "audit-imports":
         audit_imports()
-    elif args.command == "inbox-target":
-        cycle, ref = inbox_target(os.environ.get("DEFAULT_CYCLE", ""), os.environ.get("DEFAULT_REF", ""))
-        append(os.environ["GITHUB_OUTPUT"], f"cycle={cycle}\nref={ref}\n")
     elif args.command == "inbox-stage":
-        sha = inbox_stage(os.environ["CYCLE"])
-        append(os.environ["GITHUB_OUTPUT"], f"sha={sha}\n")
+        cycle = os.environ.get("DEFAULT_CYCLE", "")
+        sha = inbox_stage(cycle)
+        append(os.environ["GITHUB_OUTPUT"], f"cycle={cycle}\nsha={sha}\n")
     elif args.command == "follow-main-after":
         follow_main_after()
     elif args.command == "follow-main-check":

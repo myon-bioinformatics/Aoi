@@ -34,25 +34,11 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
 
-      - name: Resolve research target
-        id: target
-        env:
-          DEFAULT_CYCLE: ${{ vars.AOI_RESEARCH_CYCLE }}
-          DEFAULT_REF: ${{ github.event.repository.default_branch }}  # results live on main (cycle-001/chunichi is merged and deleted)
-        run: python3 -S scripts/ci_checks.py inbox-target
-
-      - name: Checkout results as data only
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ steps.target.outputs.ref }}
-          path: .aoi-results-source
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Prepare isolated results directory
+      # 📦 Results live on main next to the code: copy this checkout's cycles/<cycle>/ to .aoi-results/<cycle>/ (read as data only)
+      - name: Stage the research results
         id: results
         env:
-          CYCLE: ${{ steps.target.outputs.cycle }}
+          DEFAULT_CYCLE: ${{ vars.AOI_RESEARCH_CYCLE }}
         run: python3 -S scripts/ci_checks.py inbox-stage
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -70,9 +56,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AOI_INBOX_ISSUE: ${{ vars.AOI_INBOX_ISSUE }}
           AOI_INBOX_ALLOWED_ACTORS: ${{ vars.AOI_INBOX_ALLOWED_ACTORS }}
-          AOI_RESEARCH_CYCLE: ${{ steps.target.outputs.cycle }}
+          AOI_RESEARCH_CYCLE: ${{ steps.results.outputs.cycle }}
           AOI_RESULTS_SHA: ${{ steps.results.outputs.sha }}
-          AOI_STATE_BRANCH: aoi-research-state-${{ steps.target.outputs.cycle }}
+          AOI_STATE_BRANCH: aoi-research-state-${{ steps.results.outputs.cycle }}
         run: >-
           python aoi.py nagoyaction run nagoyaction/pipelines/inbox.toml
           --receipt build/inbox-receipt.jsonl

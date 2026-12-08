@@ -27,6 +27,8 @@ python -S scripts/ssis_vacuum_relax.py \
   --model 1 --max-steps 100 --step-size 0.005 \
   --gradient-tolerance 1e-5 --frame-stride 10 \
   --output vacuum-relaxation.json --html vacuum-3d.html
+# ⚛️ 3Dmol beside the HTML: MAKIMONO's builder delivers the pinned module (docs/browser-modules.md there)
+python -S ../MAKIMONO/tools/build/browser-modules/build.py 3dmol . --adopt-root ADOPTED --adopt-tool JS_ADOPT
 ~~~
 
 The SSIS checkout is **explicit**, required only for this optional bridge.
@@ -59,8 +61,12 @@ for atomic coordinates or force-field parameters.
   bounds are retained. Other coordinate models are preserved unchanged.
 - JSON output includes accepted-step energy values, sampled 3D coordinates,
   the final SSIS energy-force report and its original evidence hashes.
-  `--html` delegates to existing DRAgoWing `graph_figure`,
-  `figure_block`, `standalone` and external Plotly.js.
+  `--html` shows ⚛️ the atoms in 3Dmol through MAKIMONO's entry (vendored
+  `vendor/browser_entry.py`): SSIS's elements and the forcefield's bonds as
+  given, every sampled frame on a 🎞 slider. 📉 The accepted-step energy stays a
+  DRAgoWing `series_figure` (`figure_block`, `standalone`, external Plotly.js).
+  The page imports `--molecule-module` (default `./3dmol.mjs`): put MAKIMONO's
+  `build.py 3dmol` output beside the HTML, or pass a URL of that delivered file.
 - All output files use exclusive creation, so existing evidence is not
   overwritten. No implicit internet data fetching is performed.
 

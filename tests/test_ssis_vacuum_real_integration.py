@@ -123,23 +123,19 @@ class C004RealVacuumPipeline(unittest.TestCase):
                              report["initial_energy_kj_mol"] + 1e-9)
         self.assertEqual(set(report["final"]["visualization"]["positions"]),
                          {"a0", "a1", "a2", "a3"})
-        self.assertIn("scatter3d", html)
         self.check_rendered_atoms(html, report["final"]["visualization"])
         self.check_evidence_graph(report, evidence)
 
     def check_rendered_atoms(self, html, view):
-        self.assertIn("plotly.js", html)
-        match = re.search(r'<script type="application/json" id="vacuum-coordinates-data">(.*?)</script>',
-                          html, re.DOTALL)
-        self.assertIsNotNone(match, "missing DRAgoWing coordinate data")
-        traces = json.loads(match[1])["data"]
-        atoms, = (trace for trace in traces if "markers" in trace["mode"])
-        self.assertEqual(atoms["type"], "scatter3d")
-        self.assertCountEqual(atoms["text"], list(view["positions"]))
-        rendered = dict(zip(atoms["text"], zip(atoms["x"], atoms["y"], atoms["z"], strict=True),
-                            strict=True))
-        for key, xyz in rendered.items():
-            self.assertEqual(list(xyz), view["positions"][key])
+        """⚛️ 3Dmol gets SSIS's atoms, elements and forcefield bonds as given; the last frame is the final geometry."""
+        self.assertIn("plotly.js", html)                                   # 📉 the energy stays DRAgoWing / Plotly
+        match = re.search(r'const input = JSON\.parse\((".*?")\);\n', html)
+        self.assertIsNotNone(match, "missing MAKIMONO entry data")
+        data = json.loads(json.loads(match[1]))
+        nodes = view["nodes"]
+        self.assertEqual(data["atoms"], [[view["elements"][n], view["labels"][n]] for n in nodes])
+        self.assertEqual(sum(map(len, data["bonds"])), 2 * len(view["edges"]))
+        self.assertEqual(data["frames"][-1]["xyz"], [view["positions"][n] for n in nodes])
 
     def check_evidence_graph(self, report, evidence):
         self.assertEqual(evidence["schema"], "vacuum-evidence-graph/1")

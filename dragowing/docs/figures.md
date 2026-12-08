@@ -33,17 +33,14 @@ Add `--svg` only when SVG is needed. 🖼️ The parent's standard-library `plot
 
 `sets.jsonl` is not in these results. The Hasse diagram of condition formulas (proposal C6) is not produced. Hold rates are not newly computed here for coloring.
 
-The distribution contract shares web-ui's single file, pinned in `vendor.lock.json` by exact commit and
-file hash. Version, URL, expected SHA-256, SRI, the 8 MiB limit,
-and fetching and verification are managed there; DRAgoWing does not define them again.
-`--embed` hash-checks the bytes from the fixed URL, converts them to UTF-8,
-checks for HTML raw-text terminators, and then embeds them. HTTP errors, fetch failures, oversize,
-CDN content mismatch, and tampering stop with an error, and only successful bytes are kept in an in-process cache.
-Version updates are done as a pair: the upstream contract update and the lock update.
-
-web-ui's `remote_scripts` / `remote_script_tag` / `fetch_plotly_js` are shared.
-Since `plotly_figure` returns a `ui-panel` with inline initialization, the existing
-`application/json` figure blocks, IDs, CSS, and DRAgoWing initialization are kept.
+DRAgoWing's standalone and `--embed` pages use its own Plotly loader and
+`application/json` figure blocks. A consumer composing a page with PySaiyanWeBoo
+can pass the same figure JSON to the existing `pswlib.browser.mount_html()` and
+[MAKIMONO's `renderFigure(root, figure, options)` export](https://github.com/myon-bioinformatics/MAKIMONO/blob/217aa93c024b94bdcb446226437a781dc423868b/docs/browser-modules.md),
+as shown in the [README example](../README.md). The consumer serves the verified
+`plotly.min.mjs` and its document over HTTP(S), and supplies the figure's layout
+and renderer options. PySaiyanWeBoo composes the HTML and module call; MAKIMONO
+owns the browser renderer.
 
 ## Observation
 

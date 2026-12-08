@@ -151,16 +151,24 @@ print(figure_markdown("stacked-bar", labels=["11/27", "11/28", "11/29"],
 ```python
 from ascii_artist import make_figure
 from dragowing import stacked_bar_figure
-from pysaiyanweboo import plotly_figure, remote_scripts, render_document
+from pswlib.browser import mount_html
+from pysaiyanweboo import render_document
 
 rows = make_figure("grid", matrix=[[9, 31, 72], [-8, -32, -52]])["data"]["matrix"]
 spec = stacked_bar_figure(["11/27", "11/28", "11/29"], [
     {"name": "増加", "values": rows[0], "color": "#198fe0"},
     {"name": "減少", "values": rows[1], "color": "#fa1935"},
 ], title="増減の推移", orientation="v", barmode="relative")
-print(render_document(trusted_html=plotly_figure(spec),
-                      remote_scripts=remote_scripts("plotly.js")))
+chart = mount_html("div", id="plot", module="./assets/plotly.min.mjs",
+                   entry="renderFigure", args=[spec, {"layout": {"height": 400}}],
+                   attrs={"class": "ui-panel"})
+print(render_document(trusted_html=chart))
 ```
+
+`assets/plotly.min.mjs` は利用側が [MAKIMONO の既存 builder](https://github.com/myon-bioinformatics/MAKIMONO/blob/217aa93c024b94bdcb446226437a781dc423868b/docs/browser-modules.md)
+で検証・生成して配置し、HTML とともに HTTP(S) で配信する。
+図のフォントは DRAgoWing の figure JSON、400 px の高さは呼び出し側の options が指定する。
+PySaiyanWeBoo は HTML とモジュール呼び出しを組み立て、ブラウザでの描画は MAKIMONO の `renderFigure` が担う。
 
 行・系列名の対応は呼び出し側が明示し、色は表示情報として扱う。
 静止画像が必要な場合は同じ spec を `figure_svg(spec)` へ渡せばよい。

@@ -31,9 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Live lock check follows parent main. The parent's vendor-consumers-compat
-      # workflow keeps 1eda992 as a past-pattern snapshot of the old tool and
-      # registry together. This job is not that snapshot.
+      # Live lock check follows parent main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

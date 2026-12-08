@@ -42,6 +42,12 @@ There are also the outlook for remaining games, CS probability, and clinch magic
 
 This repository was split out from the [Aoi](https://github.com/myon-bioinformatics/Aoi) subproject [`sakanalytics/`](https://github.com/myon-bioinformatics/Aoi/tree/main/sakanalytics) (see "Relationship with Aoi" below).
 
+### Portable basic team-season SQL
+
+[`sakalib/team_season.sql`](sakalib/team_season.sql) is the basic aggregation statement for SQLite and DuckDB-Wasm. Its input is a table named `team_games`, with the columns `season, team, team_name, league, rf, ra, is_home` produced by `to_team_games(read_games(...), teams)`. Keep the existing duplicate-key and unknown-team validation before passing rows to SQL. Missing scores count toward G but not W/L/T, and are reported separately. Undefined rates and their ranks are NULL; the legacy full Polars table retains its existing behavior.
+
+Browser consumers can acquire the pinned `duckdb`, `duckdb-eh` and `flechette` assets through [MAKIMONO](https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/browser-modules.md). After loading validated rows into `team_games` on a MAKIMONO connection, run `tableFromIPC(await queryIPC(connection, sql)).toArray()`, where `sql` is the contents of the statement above. Reuse the connection for subsequent queries; do not load the engine on pages that do not need it. There is no new loader or SQL engine here. The full Python season analysis still uses Polars: remove it only after the rest of its metrics and browser performance are verified.
+
 ## Installation and usage
 
 ### Generic single file (`sakanalytics.py`)

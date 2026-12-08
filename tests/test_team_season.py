@@ -1576,3 +1576,64 @@ def test_cli_refuses_a_bad_wave_eps(tmp_path, capsys, bad):
     with pytest.raises(SystemExit) as exc:
         sa.main([*_tiny_season(tmp_path), "--out", str(tmp_path / "o.jsonl"), "--wave-eps", bad])
     assert exc.value.code == 2 and "--wave-eps" in capsys.readouterr().err
+
+
+# The same SQL is consumed by a browser via MAKIMONO's DuckDB queryIPC.
+def _sql_summary(tg):
+    import sqlite3
+    from contextlib import closing
+    from sakalib.team_season import team_summary_sql
+
+    columns = ("season", "team", "team_name", "league", "rf", "ra", "is_home")
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.row_factory = sqlite3.Row
+        db.execute("CREATE TABLE team_games (season INTEGER, team TEXT, team_name TEXT, "
+                   "league TEXT, rf INTEGER, ra INTEGER, is_home BOOLEAN)")
+        db.executemany("INSERT INTO team_games VALUES (?, ?, ?, ?, ?, ?, ?)",
+                       tg.select(*columns).iter_rows())
+        return [dict(r) for r in db.execute(team_summary_sql())]
+
+
+@pytest.mark.parametrize("rows", [
+    [("2024-04-01", "d", "g", rf, ra)
+     for rf, ra in [(3, 2), (2, 1), (4, 2), (6, 1), (1, 2), (0, 8), (2, 2)]],
+    [("2024-04-01", "d", "g", 3, 0), ("2024-04-02", "g", "t", 2, 1),
+     ("2024-04-03", "t", "d", 4, 1), ("2025-04-01", "d", "h", 2, 0)],
+])
+def test_portable_summary_matches_polars(rows):
+    from sakalib.team_season import null_nonfinite
+    tg = to_team_games(games(rows), TEAMS)
+    legacy, _ = null_nonfinite(season_table(tg, trajectory={"sims": 1}))
+    expected = {(r["season"], r["team"]): r for r in legacy.iter_rows(named=True)}
+    actual = _sql_summary(tg)
+    assert len(actual) == len(expected)
+    for row in actual:
+        other = expected.pop((row["season"], row["team"]))
+        assert row.pop("missing_scores") == 0
+        for col, value in row.items():
+            if isinstance(value, float):
+                assert value == pytest.approx(other[col]), col
+            else:
+                assert value == other[col], col
+    assert not expected
+
+
+def test_portable_summary_missing_scores_and_undefined_rates():
+    tg = to_team_games(games([("2024-04-01", "d", "g", 0, 0),
+                              ("2024-04-02", "d", "g", None, 1)]), TEAMS)
+    rows = {r["team"]: r for r in _sql_summary(tg)}
+    d = rows["d"]
+    assert (d["G"], d["W"], d["L"], d["T"], d["missing_scores"]) == (2, 0, 0, 1, 1)
+    assert (d["RF"], d["RA"]) == (0, 1)
+    assert d["wpct"] is d["wpct_1run"] is d["wpct_2run"] is None
+    assert d["rank"] is d["upper_half"] is None
+    assert not d["rank_tie"]
+    assert _sql_summary(tg.head(0)) == []
+
+
+def test_summary_input_rejects_duplicate_game_keys(tmp_path):
+    from sakalib.team_season import read_games
+    p = tmp_path / "games.jsonl"
+    games([("2024-04-01", "d", "g", 3, 2)]).write_ndjson(p)
+    with pytest.raises(SystemExit, match="同じ試合"):
+        read_games([p, p])

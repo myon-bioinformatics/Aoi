@@ -42,3 +42,31 @@ def test_characterization_retains_null_denominator():
     r=characterize([dict(rd=50,wins_vs_pythag=-2,sim_p_upper=.7,alloc_z_strat=None)])
     assert r['n']==1 and r['features']['alloc_z_strat']['n']==0
     assert r['rd_ge_50']==r['sim_ge_half']==r['wins_below_expectation']==1
+
+
+def test_cli_shares_input_and_definition_digests(tmp_path,monkeypatch):
+    import hashlib,json
+    from pathlib import Path
+    from sakalib import synthetic_rule_discovery as rules
+    source,props,registry,out=(tmp_path/name for name in ('input.json','props.toml','registry.json','output.json'))
+    source.write_bytes(b'{"synthetic":true,"rows":[{"synthetic":true}]}\r\n')
+    props.write_bytes(b'fixture\r\n')
+    registry.write_bytes(b'{"rules":[]}\r\n')
+    expected={p:hashlib.sha256(p.read_bytes()).hexdigest() for p in (source,props,registry)}
+    reads=[]
+    original=Path.open
+    def observed(path,*args,**kwargs):
+        if path in expected:reads.append(path)
+        return original(path,*args,**kwargs)
+    def load(path):
+        return [{'id':'P1'}],hashlib.sha256(path.read_bytes()).hexdigest()
+    monkeypatch.setattr(Path,'open',observed)
+    monkeypatch.setattr(rules,'load',load)
+    monkeypatch.setattr(rules,'evaluate',lambda rows,defs,reg:{'rows':rows,'defs':defs,'registry':reg})
+    rules.main(['evaluate','--input',str(source),'--propositions',str(props),'--registry',str(registry),'--out',str(out)])
+    result=json.loads(out.read_text())
+    assert reads==[source,props,registry]
+    assert result['input_sha256']==expected[source]
+    assert result['propositions_sha256']==expected[props]
+    assert result['registry_sha256']==expected[registry]
+    assert result['registry']=={'rules':[]}

@@ -178,18 +178,29 @@ def main(argv=None):
     if a.propositions is None and a.cycle_dir is None and a.mode!='features':
         p.error('--propositions か --cycle-dir が要る')
     propositions = a.propositions or (a.cycle_dir / 'propositions.toml' if a.cycle_dir else None)
-    source=json.loads(a.input.read_text())
+    raw=a.input.read_bytes()
+    source=json.loads(raw.decode('utf-8'))
+    input_sha=hashlib.sha256(raw).hexdigest()
+    del raw
     if a.mode=='features':
-        result=dict(synthetic=True,source_sha256=sha(a.input),generator_sha256=sha(Path(__file__).with_name('synthetic_league.py')),
+        result=dict(synthetic=True,source_sha256=input_sha,generator_sha256=sha(Path(__file__).with_name('synthetic_league.py')),
                     measurement_sha256=sha(Path(__file__).with_name('team_season.py')),rows=features(source))
     else:
         if source.get('synthetic') is not True or any(r.get('synthetic') is not True for r in source['rows']):
             raise ValueError('synthetic-only input required')
-        props={p['id']:p for p in load(propositions)[0]}
-        result=discover(source['rows'],props) if a.mode=='discover' else evaluate(
-            source['rows'],props,json.loads(a.registry.read_text()))
-        result.update(input_sha256=sha(a.input),propositions_sha256=sha(propositions))
-        if a.registry:result['registry_sha256']=sha(a.registry)
+        definitions,definition_sha=load(propositions)
+        props={p['id']:p for p in definitions}
+        if a.mode=='discover':
+            result=discover(source['rows'],props)
+            if a.registry:result['registry_sha256']=sha(a.registry)
+        else:
+            raw=a.registry.read_bytes()
+            registry_sha=hashlib.sha256(raw).hexdigest()
+            registry=json.loads(raw.decode('utf-8'))
+            del raw
+            result=evaluate(source['rows'],props,registry)
+            result['registry_sha256']=registry_sha
+        result.update(input_sha256=input_sha,propositions_sha256=definition_sha)
     result['analysis_sha256']=sha(__file__)
     write(a.out,result)
 

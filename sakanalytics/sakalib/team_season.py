@@ -1806,6 +1806,15 @@ def _spread(col: pl.Expr, name: str) -> list[pl.Expr]:
     ]
 
 
+def team_summary_sql() -> str:
+    """Portable basic season aggregation for validated to_team_games() rows.
+
+    The SQL is also a standalone browser-build input, without importing Polars.
+    Unlike the full legacy table, undefined win rates and their ranks are NULL.
+    """
+    return Path(__file__).with_suffix(".sql").read_text(encoding="utf-8")
+
+
 def season_table(tg: pl.DataFrame, trajectory: dict | None = None, wave_eps: float | None = None) -> pl.DataFrame:
     m = pl.col("rf") - pl.col("ra")
     win, loss, margin = m > 0, m < 0, m.abs()

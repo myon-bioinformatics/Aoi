@@ -21,7 +21,7 @@ PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main, as the siblings' d
 SOURCES = {  # destination -> (repository, source)
     "vendor/xprobe.py": ("myon-bioinformatics/xprobe", "xprobe.py"),
     "vendor/xprobe-LICENSE": ("myon-bioinformatics/xprobe", "LICENSE"),
-    "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
+    "vendor/fleet_check.py": (fleet.PARENT, "tools/fleet_check.py"),
     "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
     "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
     "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),

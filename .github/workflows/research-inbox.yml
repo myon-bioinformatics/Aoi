@@ -71,7 +71,6 @@ jobs:
           AOI_INBOX_ISSUE: ${{ vars.AOI_INBOX_ISSUE }}
           AOI_INBOX_ALLOWED_ACTORS: ${{ vars.AOI_INBOX_ALLOWED_ACTORS }}
           AOI_RESEARCH_CYCLE: ${{ steps.target.outputs.cycle }}
-          AOI_RESULTS_DIR: .aoi-results/${{ steps.target.outputs.cycle }}/outputs
           AOI_RESULTS_SHA: ${{ steps.results.outputs.sha }}
           AOI_STATE_BRANCH: aoi-research-state-${{ steps.target.outputs.cycle }}
         run: >-

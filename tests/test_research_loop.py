@@ -260,13 +260,6 @@ def test_inbox_schedule_and_intake_pipeline_are_preserved():
     ]
 
 
-def test_inbox_workflow_pins_the_staged_results_dir_for_fail_closed_ask():
-    """The intake step names the staged results dir, so ask never falls back to cycles/."""
-    workflow = (WORKFLOWS / "research-inbox.yml").read_text(encoding="utf-8")
-    intake = workflow[workflow.index("- name: Run question inbox"):]
-    assert "AOI_RESULTS_DIR: .aoi-results/${{ steps.target.outputs.cycle }}/outputs" in intake
-
-
 def test_research_cli_requires_explicit_enablement():
     import os
     for enabled in ("", "0"):

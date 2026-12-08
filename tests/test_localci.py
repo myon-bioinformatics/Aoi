@@ -736,7 +736,7 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     assert "sha: ${{ steps.resolve.outputs.sha }}" in resolve
     assert "AOI_REPOSITORY_ID" not in resolve
     polars = _workflow_job(text, "polars-min")
-    assert "scripts/ci_checks.py check-aoi-checkout --aoi .test-deps/aoi --expected-sha" in polars
+    assert "scripts/ci_checks.py overlay-aoi --aoi .test-deps/aoi --expected-sha" in polars
     assert "needs.resolve-vendor.outputs.sha" in polars
     assert "scripts/ci_checks.py polars-real --aoi .test-deps/aoi --out reference.json" in polars
     assert "nagoyaction/vendor/aoi/shrink/polars_min.py" in helper

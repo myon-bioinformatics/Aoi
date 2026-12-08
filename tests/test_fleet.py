@@ -194,16 +194,22 @@ def test_ci_checkout_and_overlay_use_one_verified_git_provider(tmp_path, monkeyp
     assert helper.ghi is identity
     expected = "a" * 40
     calls = []
-    monkeypatch.setattr(identity, "checkout_sha", lambda path: calls.append(path) or expected)
-    helper._verify_aoi_sha(tmp_path, expected, strict=True)
-    assert calls == [tmp_path]
+    monkeypatch.setattr(identity, "checkout_sha", lambda path: calls.append(("verify", path)) or expected)
+    monkeypatch.setattr(identity, "overlay_checkout", lambda root, path, name, *, write: calls.append(("overlay", root, path, name, write)))
+    argv = ["overlay-aoi", "--aoi", str(tmp_path), "--expected-sha"]
+    assert helper.main([*argv, expected, "--strict"]) == 0
+    assert calls == [("verify", tmp_path), ("overlay", ROOT, tmp_path, "nagoyaction", True)]
+    calls.clear()
     with pytest.raises(SystemExit):
-        helper._verify_aoi_sha(tmp_path, "b" * 40, strict=True)
+        helper.main([*argv, "b" * 40, "--strict"])
+    assert calls == [("verify", tmp_path)]
     def missing(path):
         raise identity.GitInspectionError("unverified checkout")
     monkeypatch.setattr(identity, "checkout_sha", missing)
+    calls.clear()
     with pytest.raises(SystemExit, match="failed to read Aoi HEAD"):
-        helper._verify_aoi_sha(tmp_path, expected, strict=False)
+        helper.main([*argv, expected])
+    assert calls == []
 
 
 
@@ -214,6 +220,6 @@ def test_all_aoi_checkout_jobs_use_the_same_resolved_main_sha():
         assert "resolve-vendor" in job.split("steps:", 1)[0]
         assert f"repository: {AOI}\n          ref: {expected}" in job
         checks = [line for line in job.splitlines()
-                  if "scripts/ci_checks.py check-aoi-checkout" in line]
+                  if "scripts/ci_checks.py overlay-aoi" in line]
         assert len(checks) == 1
         assert f'--expected-sha "{expected}"' in checks[0]

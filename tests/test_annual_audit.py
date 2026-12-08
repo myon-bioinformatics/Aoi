@@ -143,3 +143,33 @@ def test_league_assumptions_are_passed_in_not_built_in():
     assert not any(f['check'].startswith('opponent') for f in generic_audit(data)['failures'])
     with pytest.raises(ValueError,match='unknown audit rules'):generic_audit(data,rules={'teams':6})
     with pytest.raises(ValueError,match='extended_rounding'):generic_audit(data,rules={'extended_rounding':'up'})
+
+
+@pytest.mark.parametrize('manifest_state',['valid','tampered','missing'])
+def test_audit_files_reads_each_input_once(tmp_path,monkeypatch,manifest_state):
+    import hashlib,json
+    from sakalib.annual_audit import audit_files
+    source,baseline=tmp_path/'observations.jsonl',tmp_path/'baseline.jsonl'
+    raw=('\r\n'.join(json.dumps(r) for r in observations())+'\r\n').encode()
+    source.write_bytes(raw)
+    baseline.write_bytes(b'')
+    expected=hashlib.sha256(raw).hexdigest()
+    if manifest_state!='missing':
+        source.with_suffix('.manifest.json').write_text(json.dumps(dict(unknown=0,sha256=expected if manifest_state=='valid' else '0'*64)))
+    reads=[]
+    original_bytes,original_text=Path.read_bytes,Path.read_text
+    def read_bytes(path):
+        if path in (source,baseline):reads.append(path)
+        return original_bytes(path)
+    def read_text(path,*args,**kwargs):
+        assert path not in (source,baseline)
+        return original_text(path,*args,**kwargs)
+    monkeypatch.setattr(Path,'read_bytes',read_bytes)
+    monkeypatch.setattr(Path,'read_text',read_text)
+    report=audit_files(source,[1950],baseline,rules=NPB_LIKE)
+    assert reads==[source,baseline]
+    assert report['source_sha256']==expected
+    assert report['baseline_sha256']==hashlib.sha256(b'').hexdigest()
+    assert report['failed']==int(manifest_state!='valid')
+    if manifest_state!='valid':
+        assert report['failures'][0]['check']==('source_manifest_present' if manifest_state=='missing' else 'source_dataset_sha256')

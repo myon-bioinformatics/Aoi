@@ -579,28 +579,11 @@ def test_count_rows_stops_listing_after_the_cap_but_keeps_the_total(monkeypatch)
     assert "動いた単位は 5 個。上の 3 個だけ" in lad.eps_ladder_render(ladder_gen, {"ladder": list(lad.LADDER), "sets": {"12": c | {"units": 5}}})
 
 
-def ladder_small_csv(tmp_path):
-    cols = ["country", "date", "year", "variable", "value", "unit", "source", "note", "estimated_value"]
-    rows = []
-    for j in range(3):
-        for i in range(48):
-            y, m = 2020 + i // 12, i % 12 + 1
-            v = 3.0 + 2.0 * math.cos(2 * math.pi * i / 23 + 0.3 * j) + 0.001 * ((i * 7 + j) % 5)
-            rows.append({"country": "AAA", "date": f"{y:04d}-{m:02d}-01", "year": str(y), "variable": f"staple_price:c{j}", "value": str(v),
-                         "unit": "USD per kg", "source": "https://github.com/tezamo/FPMA (x)", "note": f"market={j}", "estimated_value": ""})
-    p = tmp_path / "s.csv"
-    with p.open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=cols)
-        w.writeheader()
-        w.writerows(rows)
-    return p
-
-
-def test_main_writes_the_same_bytes_twice_and_clean_waves_do_not_move(tmp_path):
+def test_main_writes_the_same_bytes_twice_and_clean_waves_do_not_move(tmp_path, staple_cli_csv):
     outs = []
     for name in ("a", "b"):
         out = tmp_path / name
-        assert lad.eps_ladder(["--csv", str(ladder_small_csv(tmp_path)), "--outdir", str(out), "--repo", str(ROOT)]) == 0
+        assert lad.eps_ladder(["--csv", str(staple_cli_csv), "--outdir", str(out), "--repo", str(ROOT)]) == 0
         outs.append(out)
     for n in ("posthoc_eps_ladder.json", "posthoc_eps_ladder.md"):
         assert (outs[0] / n).read_bytes() == (outs[1] / n).read_bytes(), n
@@ -1251,25 +1234,8 @@ def test_baseball_periods_match_the_saved_rows():
     assert b == {"units": 168, "boundary": 24, "periods": {0.75: 3, 1.0: 4, 2.0: 17}}
 
 
-def posthoc_small_csv(tmp_path):
-    rows = []
-    for j in range(3):
-        vals = [3.0 + 2.0 * math.cos(2 * math.pi * i / 23 + 0.3 * j) + 0.001 * ((i * 7 + j) % 5) for i in range(48)]
-        for i, v in enumerate(vals):
-            y, m = 2020 + i // 12, i % 12 + 1
-            rows.append({"country": "AAA", "date": f"{y}-{m:02d}-01", "year": str(y), "variable": f"staple_price:c{j}", "value": str(v),
-                         "unit": "USD per kg", "source": "https://github.com/tezamo/FPMA (x)", "note": f"market={j}", "estimated_value": ""})
-    import csv
-    p = tmp_path / "s.csv"
-    with p.open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
-    return p
-
-
-def test_analyse_finds_nothing_in_a_clean_series_and_builds_the_table_for_a_forced_unit(tmp_path, monkeypatch):
-    series = posthoc_gen.read_series(posthoc_small_csv(tmp_path))
+def test_analyse_finds_nothing_in_a_clean_series_and_builds_the_table_for_a_forced_unit(tmp_path, staple_cli_csv, monkeypatch):
+    series = posthoc_gen.read_series(staple_cli_csv)
     res = posthoc_ph.boundary_forms_analyse(posthoc_sa, posthoc_trial, series, ROOT)
     assert res["units"] == [] and set(res["by_n"]) == {"12", "24", "48"} and res["baseball"]["boundary"] == 24
     assert res["by_n"]["24"]["changed_period"] == {K3: 0, K6: 0}
@@ -1285,8 +1251,8 @@ def test_analyse_finds_nothing_in_a_clean_series_and_builds_the_table_for_a_forc
     assert seen == [{0}, {0}, {0}]                                           # 周期が変わった単位は、窓の長さごとに除いて測る
 
 
-def test_analyse_stops_when_windows_and_rows_do_not_line_up(tmp_path, monkeypatch):
-    series = posthoc_gen.read_series(posthoc_small_csv(tmp_path))
+def test_analyse_stops_when_windows_and_rows_do_not_line_up(tmp_path, staple_cli_csv, monkeypatch):
+    series = posthoc_gen.read_series(staple_cli_csv)
     real = posthoc_gen.compute
 
     def short(*a, **k):
@@ -1309,8 +1275,8 @@ def test_analyse_stops_when_windows_and_rows_do_not_line_up(tmp_path, monkeypatc
         posthoc_ph.boundary_forms_analyse(posthoc_sa, posthoc_trial, series, ROOT)
 
 
-def test_render_and_cli_write_json_and_markdown_and_are_reproducible(tmp_path, monkeypatch):
-    csv_path = posthoc_small_csv(tmp_path)
+def test_render_and_cli_write_json_and_markdown_and_are_reproducible(tmp_path, staple_cli_csv, monkeypatch):
+    csv_path = staple_cli_csv
     o1, o2 = tmp_path / "o1", tmp_path / "o2"
     for o in (o1, o2):
         assert posthoc_ph.boundary_forms(["--csv", str(csv_path), "--outdir", str(o), "--repo", str(ROOT)]) == 0
@@ -1368,8 +1334,8 @@ def test_form_table_lists_the_current_form_the_undamped_one_and_each_epsilon_wav
     assert d3 > 1e-7 and 0 < d6 < 2e-3 * d3 and d9 < 2e-3 * d6
 
 
-def test_analyse_builds_the_table_for_a_non_boundary_unit_whose_form_changed(tmp_path, monkeypatch):
-    series = posthoc_gen.read_series(posthoc_small_csv(tmp_path))
+def test_analyse_builds_the_table_for_a_non_boundary_unit_whose_form_changed(tmp_path, staple_cli_csv, monkeypatch):
+    series = posthoc_gen.read_series(staple_cli_csv)
     real = posthoc_gen.compute
     seen = {}
 
@@ -1402,8 +1368,8 @@ def test_analyse_builds_the_table_for_a_non_boundary_unit_whose_form_changed(tmp
         posthoc_ph.boundary_forms_analyse(posthoc_sa, posthoc_trial, series, ROOT)
 
 
-def test_render_without_changes_says_none_in_both_sections(tmp_path):
-    res = posthoc_ph.boundary_forms_analyse(posthoc_sa, posthoc_trial, posthoc_gen.read_series(posthoc_small_csv(tmp_path)), ROOT)
+def test_render_without_changes_says_none_in_both_sections(tmp_path, staple_cli_csv):
+    res = posthoc_ph.boundary_forms_analyse(posthoc_sa, posthoc_trial, posthoc_gen.read_series(staple_cli_csv), ROOT)
     assert posthoc_ph.boundary_forms_render(res).count("なし。") == 2
 
 

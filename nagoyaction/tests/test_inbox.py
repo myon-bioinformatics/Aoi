@@ -660,3 +660,52 @@ def test_unread_text_cannot_consume_or_poison_valid_query_cache(tmp_path):
     assert "候補。答えではない" in shown
     repeated, _ = ask_question(valid, results, known=known, cache=cache, cycle="c001", result_sha="sha")
     assert repeated == before
+
+
+@pytest.fixture
+def intake_calls(monkeypatch):
+    """Replace everything main() does after validating its settings."""
+    calls = []
+    monkeypatch.setattr(inbox, "GitHub", lambda repository, issue: ("api", repository, issue))
+    monkeypatch.setattr(inbox, "State", lambda root, path, create=False: ("state", path))
+    monkeypatch.setattr(inbox, "git", lambda *a, **k: type("R", (), {"stdout": "c0de\n"})())
+    monkeypatch.setattr(inbox, "intake", lambda *args: calls.append(args))
+    for name in ("AOI_INBOX_ISSUE", "AOI_RESEARCH_CYCLE", "AOI_RESULTS_SHA"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
+    return calls
+
+
+def test_main_needs_only_the_cycle(intake_calls, monkeypatch):
+    monkeypatch.setenv("AOI_RESEARCH_CYCLE", "c001-chunichi")
+    assert inbox.main(["intake", "--issue", "9"]) == 0
+    assert len(intake_calls) == 1
+    api, state, cycle, code_sha, cycle_name, result_sha = intake_calls[0]
+    assert api == ("api", "owner/repo", 9)
+    assert cycle == inbox.ROOT / ".aoi-results" / "c001-chunichi"
+    assert (code_sha, cycle_name, result_sha) == ("c0de", "c001-chunichi", "")
+
+
+@pytest.mark.parametrize("cycle", ["c001.v2", "c001_chunichi", "C001-chunichi"])
+def test_main_accepts_dot_underscore_and_hyphen_in_cycle(intake_calls, monkeypatch, cycle):
+    monkeypatch.setenv("AOI_RESEARCH_CYCLE", cycle)
+    assert inbox.main(["intake", "--issue", "9"]) == 0
+    assert intake_calls[0][4] == cycle
+    assert intake_calls[0][2] == inbox.ROOT / ".aoi-results" / cycle
+
+
+@pytest.mark.parametrize("cycle, message", [
+    (None, "AOI_RESEARCH_CYCLE が必要"),
+    ("", "AOI_RESEARCH_CYCLE が必要"),
+    ("c001 chunichi", "AOI_RESEARCH_CYCLE が不正"),
+    ("c001/chunichi", "AOI_RESEARCH_CYCLE が不正"),
+    ("c001-chunichi\n", "AOI_RESEARCH_CYCLE が不正"),
+])
+def test_main_rejects_missing_or_invalid_cycle(intake_calls, monkeypatch, capsys, cycle, message):
+    if cycle is not None:
+        monkeypatch.setenv("AOI_RESEARCH_CYCLE", cycle)
+    with pytest.raises(SystemExit) as exc:
+        inbox.main(["intake", "--issue", "9"])
+    assert exc.value.code == 2
+    assert message in capsys.readouterr().err
+    assert intake_calls == []

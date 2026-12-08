@@ -16,7 +16,7 @@ It does not react to ordinary conversation. One command per comment, up to 4000 
 
 ## Separating code and results
 
-Execution code is checked out from the default branch (main). Results are checked out from the ref given in `AOI_RESULTS_REF` into a separate directory, copied to `.aoi-results/<cycle>/`, and read **only as data**. Python on the results side is never imported or run.
+Execution code is checked out from the default branch (main). The caller (Aoi's question inbox workflow) checks the results out from the default branch into a separate directory and copies them to `.aoi-results/<cycle>/`; intake reads them **only as data** and does not take a results ref itself. Python on the results side is never imported or run.
 
 The intake fingerprint includes only the following code that exists on main, plus the results JSONL actually read.
 
@@ -29,7 +29,7 @@ The intake fingerprint includes only the following code that exists on main, plu
 
 If both `sets.jsonl` and `propositions.jsonl` are missing, it is not treated as "ID not found"; intake stops as 「結果が読めない」 (results unreadable).
 
-If only one is missing, intake itself does not stop. Questions that need that file (`sets.jsonl` for formula IDs, `propositions.jsonl` for proposition IDs) get `結果が読めない: <file name>`, never `判定済みの結果にない` (not in the judged results). When the results ref checkout is missing, it does not switch to main's `cycles/<cycle>/outputs`.
+If only one is missing, intake itself does not stop. Questions that need that file (`sets.jsonl` for formula IDs, `propositions.jsonl` for proposition IDs) get `結果が読めない: <file name>`, never `判定済みの結果にない` (not in the judged results). When the staged results directory is missing, it does not switch to main's `cycles/<cycle>/outputs`.
 
 Known answers and the answer cache use the same key tuple.
 
@@ -64,7 +64,6 @@ Receipts are matched against reply counts, and it is confirmed that re-running t
 
 - `AOI_INBOX_ISSUE`: intake issue number
 - `AOI_RESEARCH_CYCLE`: e.g. `c001-chunichi`
-- `AOI_RESULTS_REF`: e.g. `main` (where the results live)
 - `AOI_INBOX_ALLOWED_ACTORS`: optional. JSON array of additionally allowed GitHub logins
 
 The workflow uses `contents: write` (state branch) and `issues: write` (replies).

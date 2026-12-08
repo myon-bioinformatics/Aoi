@@ -84,7 +84,7 @@ Compiled. Polars 2.0.0 depends on `polars-runtime-32`. Numpy 2.5.4 has no pure w
 
 Dev-only. `fetch_module` rejects pytest 9.1.1 because it depends on `iniconfig`, `packaging`, `pluggy`, and `pygments` (plus platform markers). It is the test runner, not a product import to replace.
 
-### MAKIMONO (formerly mcp-toolcall-lab)
+### MAKIMONO
 
 BlueProbe's optional default extractor imports the lab package `makimono` (MAKIMONO). It is not on PyPI. CI checks out a pinned git SHA. `fetch_module` does not apply.
 

@@ -19,8 +19,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
-# R75・R76 の命題の判定（propositions・sets）。旧ファイルは from-cycle-001/ へ移る前の深さ（parents[3]）と
-# 旧名の PythDRagoras/ のままで、外から PYTHONPATH を渡したときにしか動かなかった。今の場所と名前に直した
+# R75・R76 の命題の判定（propositions・sets）は Aoi の pythdragoras/ から読む
 sys.path[:0] = [str(ROOT / "pythdragoras")]
 
 import polars as pl  # noqa: E402

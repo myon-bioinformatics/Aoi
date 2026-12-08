@@ -1,4 +1,4 @@
-"""Scalar condition evaluation for observation-driven decisions."""
+"""Scalar and finite-set condition evaluation for observation-driven decisions."""
 import itertools
 import unittest
 from pythlib.conditions import COMPARISON_OPS, ConditionError, compare_condition
@@ -42,6 +42,47 @@ class FactComparisons(unittest.TestCase):
                             ([], condition("==", 1))):
             with self.subTest(facts=facts, rule=rule), self.assertRaises(ConditionError):
                 compare_condition(facts, rule)
+
+    def test_set_conditions_match_independent_membership_oracle(self):
+        subsets = [tuple(v for v, included in zip((1, 2, 3), flags) if included)
+                   for flags in itertools.product((False, True), repeat=3)]
+        for actual, target in itertools.product(subsets, repeat=2):
+            facts = {"elapsed": list(actual) + list(actual)}
+            with self.subTest(actual=actual, target=target):
+                self.assertIs(compare_condition(facts, condition("intersects", target)),
+                              any(item in actual for item in target))
+                self.assertIs(compare_condition(facts, condition("contains_all", target)),
+                              all(item in actual for item in target))
+
+    def test_set_observation_unknown_is_not_an_empty_collection(self):
+        for op in ("intersects", "contains_all"):
+            for facts in ({}, {"elapsed": None}):
+                self.assertIsNone(compare_condition(facts, condition(op, [])))
+                self.assertIsNone(compare_condition(facts, condition(op, [1])))
+            self.assertFalse(compare_condition({"elapsed": []}, condition(op, [1])))
+        self.assertTrue(compare_condition({"elapsed": []}, condition("contains_all", [])))
+        self.assertFalse(compare_condition({"elapsed": []}, condition("intersects", [])))
+
+    def test_composite_ids_and_types_are_preserved(self):
+        profile = ("ONTO", ("ONTO", "TaxOntOy"))
+        facts = {"elapsed": {profile, ("code", 1, 2), ("code", 1, 3)}}
+        original = facts["elapsed"].copy()
+        self.assertTrue(compare_condition(facts, condition("intersects", [["ONTO", ["ONTO", "TaxOntOy"]]])))
+        self.assertTrue(compare_condition(facts, condition("contains_all", [["code", 1, 2], ["code", 1, 3]])))
+        self.assertFalse(compare_condition(facts, condition("intersects", [["ONTO", ["TaxOntOy", "ONTO"]]])))
+        self.assertFalse(compare_condition(facts, condition("intersects", [["code", True, 2]])))
+        self.assertFalse(compare_condition({"elapsed": [True]}, condition("intersects", [1])))
+        self.assertTrue(compare_condition({"elapsed": frozenset({1})}, condition("contains_all", [1.0])))
+        self.assertEqual(facts["elapsed"], original)
+
+    def test_set_invalid_values_fail_even_when_observation_is_missing(self):
+        for op in ("intersects", "contains_all"):
+            for value in ("123", {"1": 2}, 1, None, [None], [float("nan")], [{"id": 1}]):
+                with self.subTest(op=op, value=value), self.assertRaises(ConditionError):
+                    compare_condition({}, condition(op, value))
+            for value in ("123", {"1": 2}, 1, [None], [float("inf")], iter([1])):
+                with self.subTest(op=op, observed=value), self.assertRaises(ConditionError):
+                    compare_condition({"elapsed": value}, condition(op, [1]))
 
     def test_polars_comparison_table_matches_scalar_core(self):
         # Existing optional analysis dependency; no runtime dependency added.

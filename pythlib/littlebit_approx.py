@@ -551,13 +551,24 @@ def write_comparison(report: dict, dest: Path) -> None:
     (dest / "comparison.md").write_text(render_markdown(report), encoding="utf-8")
 
 
-def load_cycle(cycle: Path) -> tuple[pl.DataFrame, dict, dict]:
-    """search と同じ単位（除外と、目的・候補の欠損行を除いた表）。因子には target を渡さない。"""
+def load_cycle(cycle: Path, *, input_sha256=None) -> tuple[pl.DataFrame, dict, dict]:
+    """search と同じ単位。必要なら実際に解析した入力バイト列のハッシュも返す。"""
+    import hashlib
+    from io import BytesIO
     from pythdragoras import apply_exclusions
 
-    cfg = tomllib.loads((cycle / "analysis.toml").read_text(encoding="utf-8"))
-    spec = tomllib.loads((cycle / "rule_candidates.toml").read_text(encoding="utf-8"))
-    table = pl.read_ndjson(cycle / "outputs" / "season.jsonl")
+    def read(name):
+        raw = (cycle / name).read_bytes()
+        if input_sha256 is not None:
+            input_sha256[name] = hashlib.sha256(raw).hexdigest()
+        return raw
+
+    cfg = tomllib.loads(read("analysis.toml").decode("utf-8").replace("\r\n", "\n").replace("\r", "\n"))
+    spec = tomllib.loads(read("rule_candidates.toml").decode("utf-8").replace("\r\n", "\n").replace("\r", "\n"))
+    if input_sha256 is None:
+        table = pl.read_ndjson(cycle / "outputs" / "season.jsonl")
+    else:
+        table = pl.read_ndjson(BytesIO(read("outputs/season.jsonl")))
     filtered, removed = apply_exclusions(table, cfg.get("exclude", []))
     cols = sorted({cond["col"] for cond in [*spec["target"], *spec["candidate"]]})
     usable = filtered.drop_nulls(cols)

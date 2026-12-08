@@ -148,9 +148,19 @@ def test_committed_backtest_replays_frozen_models_without_research_masks(monkeyp
     cycle = aoi_paths.resolve_cycle_path(aoi_paths.resolve_aoi_root(anchor=Path(__file__)))
     path = cycle / "outputs/exploratory/littlebit-holdout/holdout.json"
     report = json.loads(path.read_text(encoding="utf-8"))
-    df, spec, _ = la.load_cycle(cycle)
-    for name, digest in report["inputs_sha256"].items():
-        assert hashlib.sha256((cycle / name).read_bytes()).hexdigest() == digest
+    expected = report["inputs_sha256"]
+    inputs = {cycle / name for name in expected}
+    reads, hashes = [], {}
+    original = Path.open
+    def observed(path, *args, **kwargs):
+        if path in inputs:
+            reads.append(path)
+        return original(path, *args, **kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", observed)
+        df, spec, _ = la.load_cycle(cycle, input_sha256=hashes)
+    assert set(reads) == inputs and len(reads) == len(inputs)
+    assert hashes == expected
     def forbidden(*args, **kwargs):
         pytest.fail("saved models must replay without fit or sample-mask attachment")
     monkeypatch.setattr(littlebit_prune, "littlebit", forbidden)

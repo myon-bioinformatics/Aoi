@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 from copy import deepcopy
-import hashlib
 import itertools
 import json
 from pathlib import Path
@@ -230,7 +229,8 @@ def pooled(folds: list[dict], variant: str) -> dict | None:
 
 
 def run_cycle(cycle: Path, *, train_through: int = 2022, min_train_years: int = 5) -> dict:
-    df, spec, meta = la.load_cycle(cycle)
+    hashes = {}
+    df, spec, meta = la.load_cycle(cycle, input_sha256=hashes)
     years = sorted(set(df["season"].to_list()))
     la._positive_int("min_train_years", min_train_years, allow_zero=False)
     kw = {"max_terms": int(spec.get("max_terms", 2)), "max_conds": int(spec.get("max_conds", 2))}
@@ -242,15 +242,13 @@ def run_cycle(cycle: Path, *, train_through: int = 2022, min_train_years: int = 
     folds = [backtest(df, spec["target"], spec["candidate"],
                       train_years=years[:i], test_years=[years[i]], **kw)
              for i in range(min_train_years, len(years))]
-    hashes = {path: hashlib.sha256((cycle / path).read_bytes()).hexdigest()
-              for path in ("outputs/season.jsonl", "rule_candidates.toml", "analysis.toml")}
     return {"record_kind": "temporal-backtest", "posthoc": True, "exploratory": True,
             "independent_confirmation": False, "method": METHOD,
             "settings": {"rank": la.DEFAULT_RANK, "stages": la.DEFAULT_STAGES,
                          "seed": la.DEFAULT_SEED, "als_iters": la.ALS_ITERS,
                          "rcond": RCOND, "zero_tol": ZERO_TOL, **kw,
                          "train_through": train_through, "min_train_years": min_train_years},
-            "inputs_sha256": hashes, "cohort": meta,
+            "inputs_sha256": {path: hashes[path] for path in ("outputs/season.jsonl", "rule_candidates.toml", "analysis.toml")}, "cohort": meta,
             "runtime": {"python": platform.python_version(), "numpy": np.__version__, "polars": pl.__version__},
             "primary": primary, "walk_forward": {"folds": folds,
                 "pooled": {key: pooled(folds, key) for key in VARIANTS}}}

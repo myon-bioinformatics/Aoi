@@ -944,23 +944,23 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1496,
+      "attribute_uses": 1501,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
         "Module": 1,
         "StashKey": 1,
         "UsageError": 13,
-        "approx": 422,
-        "fail": 41,
+        "approx": 423,
+        "fail": 42,
         "fixture": 56,
         "hookimpl": 2,
         "importorskip": 10,
-        "mark.parametrize": 333,
+        "mark.parametrize": 335,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 587,
+        "raises": 588,
         "skip": 8
       },
       "by_tree": {
@@ -1041,12 +1041,12 @@
           "import_sites": 21
         },
         "queryu": {
-          "attribute_uses": 114,
+          "attribute_uses": 115,
           "attributes": {
             "ExitCode.OK": 5,
             "ExitCode.TESTS_FAILED": 2,
             "UsageError": 6,
-            "fail": 8,
+            "fail": 9,
             "fixture": 4,
             "mark.parametrize": 25,
             "raises": 64
@@ -1056,16 +1056,16 @@
           "import_sites": 10
         },
         "sakanalytics": {
-          "attribute_uses": 464,
+          "attribute_uses": 468,
           "attributes": {
             "UsageError": 2,
-            "approx": 258,
+            "approx": 259,
             "fixture": 7,
             "importorskip": 2,
-            "mark.parametrize": 74,
+            "mark.parametrize": 76,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 117,
+            "raises": 118,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -2800,7 +2800,7 @@
     },
     {
       "attributes": {
-        "fail": 1,
+        "fail": 2,
         "fixture": 1,
         "mark.parametrize": 6,
         "raises": 1
@@ -3095,7 +3095,7 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 1,
+        "mark.parametrize": 2,
         "raises": 4
       },
       "dynamic_lines": [],
@@ -3248,9 +3248,9 @@
     },
     {
       "attributes": {
-        "approx": 209,
-        "mark.parametrize": 7,
-        "raises": 12
+        "approx": 210,
+        "mark.parametrize": 8,
+        "raises": 13
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_team_season.py",

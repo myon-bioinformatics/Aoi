@@ -53,9 +53,23 @@ jobs:
           path: .test-deps/cacherecycle
           sparse-checkout: ci/nano_apt.py
           persist-credentials: false
+      # 💾 the 61 MB fonts-noto-cjk .deb comes from the cache, not a mirror that can stall mid-download
+      - name: Restore font downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/apt-fonts
+          key: apt-ubuntu-26.04-fonts-${{ github.run_id }}
+          restore-keys: apt-ubuntu-26.04-fonts-
       - name: Provision the canonical browser fonts before measuring Japanese labels
-        timeout-minutes: 5
-        run: python3 -S .test-deps/cacherecycle/ci/nano_apt.py --list .test-deps/browser-test-kit/ci/apt-fonts.txt --install --strict --receipt "${{ runner.temp }}/graph-fonts.json"
+        id: fonts
+        timeout-minutes: 8
+        run: python3 -S .test-deps/cacherecycle/ci/nano_apt.py --list .test-deps/browser-test-kit/ci/apt-fonts.txt --install --strict --receipt "${{ runner.temp }}/graph-fonts.json" --archives "$RUNNER_TEMP/apt-fonts" --github-output "$GITHUB_OUTPUT"
+      - name: Save font downloads (main only, when they changed)
+        if: steps.fonts.outputs.archives_changed == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/apt-fonts
+          key: apt-ubuntu-26.04-fonts-${{ github.run_id }}
       - name: Verify heatmap exports and SVG readability in Chrome
         run: python -S scripts/ci_checks.py check-heatmap-chrome --btk-dir .test-deps/browser-test-kit
       - name: Verify graph SVG and Markdown fence in Chrome

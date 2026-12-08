@@ -494,19 +494,29 @@ def test_compute_counts_five_field_identities_not_reporting_groups(tmp_path, mon
     # An earlier constant series leaves a gap in indices; another has no full window.
     constant = ("000",) + base[1:]
     short = ("ZZZ",) + base[1:]
+    other = ("BBB",) + base[1:3] + ("https://data.humdata.org/dataset/wfp-food-prices (x)", base[4])
     rows = [r for key in reversed(keys) for r in month_rows(96, key=key)]
+    rows += month_rows(96, key=other)
     rows += month_rows(96, key=constant, values=[1.0] * 96)
     rows += month_rows(11, key=short)
     series = base_gen.read_series(write_csv(tmp_path / "identities.csv", rows))
-    assert set(series) == set(keys + [constant, short])
+    assert set(series) == set(keys + [constant, short, other])
     monkeypatch.setattr(base_gen, "SYNTH", ())
     result = base_gen.compute(base_sa, base_trial, series)
     for n in base_gen.LENGTHS:
         fitted = result["rows"]["real"][str(n)]
-        assert {r["series_index"] for r in fitted} == {1, 2, 3, 4}
-        assert len({(r["country"], r["variable"], r["source"]) for r in fitted}) == 1
-        assert result["sets"][str(n)]["series"] == 4
-        assert result["sets"][str(n)]["constant_windows"] == 96 // n
+        assert {r["series_index"] for r in fitted} == {1, 2, 3, 4, 5}
+        assert len({(r["country"], r["variable"], r["source"]) for r in fitted if r["source"] == "FPMA"}) == 1
+        summary = result["sets"][str(n)]
+        assert summary["series"] == 5
+        assert summary["constant_windows"] == 96 // n
+        assert list(summary["by_source"]) == ["FPMA", "WFP"]
+        for group, count in (("FPMA", 4), ("WFP", 1)):
+            selected = [r for r in fitted if r["source"] == group]
+            assert summary["by_source"][group] == {
+                "units": count * (96 // n),
+                "boundary": sum(r["boundary"] for r in selected),
+            }
         for window in base_gen.tile(series, n):
             assert sorted(series)[window["si"]] == window["key"]
 

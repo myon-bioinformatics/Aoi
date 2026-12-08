@@ -343,7 +343,8 @@ def test_controls_pass_on_the_real_code_and_fail_when_the_basis_differs(monkeypa
     assert not c2["pass"] and not any(c2["eps0_basis_identical"].values())
 
 
-def base_small_csv(tmp_path):
+@pytest.fixture
+def staple_cli_csv(tmp_path):
     rows = []
     for j in range(3):
         vals = [3.0 + 2.0 * math.cos(2 * math.pi * i / 23 + 0.3 * j) + 0.001 * ((i * 7 + j) % 5) for i in range(48)]
@@ -351,8 +352,8 @@ def base_small_csv(tmp_path):
     return write_csv(tmp_path / "s.csv", rows)
 
 
-def test_cli_writes_the_summary_report_and_units_and_is_byte_reproducible(tmp_path):
-    csv_path = base_small_csv(tmp_path)
+def test_cli_writes_the_summary_report_and_units_and_is_byte_reproducible(tmp_path, staple_cli_csv):
+    csv_path = staple_cli_csv
     out1, out2 = tmp_path / "o1", tmp_path / "o2"
     assert base_gen.main(["--csv", str(csv_path), "--outdir", str(out1), "--repo", str(ROOT)]) == 0
     assert base_gen.main(["--csv", str(csv_path), "--outdir", str(out2), "--repo", str(ROOT)]) == 0
@@ -372,16 +373,16 @@ def test_cli_writes_the_summary_report_and_units_and_is_byte_reproducible(tmp_pa
     assert "確かめられた" not in md.replace("「確かめられた」とは書かない", "")
 
 
-def test_cli_stops_without_writing_when_the_control_fails(tmp_path, monkeypatch):
-    csv_path = base_small_csv(tmp_path)
+def test_cli_stops_without_writing_when_the_control_fails(tmp_path, monkeypatch, staple_cli_csv):
+    csv_path = staple_cli_csv
     monkeypatch.setattr(base_gen, "controls", lambda *a, **k: {"eps0_basis_identical": {"24": False}, "pass": False})
     out = tmp_path / "o"
     assert base_gen.main(["--csv", str(csv_path), "--outdir", str(out), "--repo", str(ROOT)]) == 2
     assert not out.exists()
 
 
-def test_cli_stops_when_two_runs_differ(tmp_path, monkeypatch):
-    csv_path = base_small_csv(tmp_path)
+def test_cli_stops_when_two_runs_differ(tmp_path, monkeypatch, staple_cli_csv):
+    csv_path = staple_cli_csv
     real, calls = base_gen.compute, []
 
     def flaky(*a, **k):
@@ -1678,33 +1679,15 @@ def test_scale_summary_takes_the_scales_it_is_given_and_keeps_the_default():
 
 
 # ---- 書き出し ----------------------------------------------------------------------------------------------------------------
-def random_small_csv(tmp_path):
-    import csv
-    cols = ["country", "date", "year", "variable", "value", "unit", "source", "note", "estimated_value"]
-    rows = []
-    for j in range(3):
-        for i in range(48):
-            y, m = 2020 + i // 12, i % 12 + 1
-            v = 3.0 + 2.0 * math.cos(2 * math.pi * i / 23 + 0.3 * j) + 0.001 * ((i * 7 + j) % 5)
-            rows.append({"country": "AAA", "date": f"{y:04d}-{m:02d}-01", "year": str(y), "variable": f"staple_price:c{j}", "value": str(v),
-                         "unit": "USD per kg", "source": "https://github.com/tezamo/FPMA (x)", "note": f"market={j}", "estimated_value": ""})
-    p = tmp_path / "s.csv"
-    with p.open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=cols)
-        w.writeheader()
-        w.writerows(rows)
-    return p
-
-
-def random_run(tmp_path, name, *flags):
-    out = tmp_path / name
-    assert random_gen.main(["--csv", str(random_small_csv(tmp_path)), "--outdir", str(out), "--repo", str(ROOT), *flags]) == 0
+def random_run(csv_path, name, *flags):
+    out = csv_path.parent / name
+    assert random_gen.main(["--csv", str(csv_path), "--outdir", str(out), "--repo", str(ROOT), *flags]) == 0
     return out, json.loads((out / "eps_generality.json").read_text(encoding="utf-8"))
 
 
-def test_cli_adds_drawn_values_records_them_and_is_byte_reproducible(tmp_path):
-    o1, r1 = random_run(tmp_path, "a", "--random-eps", "3", "--random-scales", "3", "--coef-seed", "11")
-    o2, _ = random_run(tmp_path, "b", "--random-eps", "3", "--random-scales", "3", "--coef-seed", "11")
+def test_cli_adds_drawn_values_records_them_and_is_byte_reproducible(staple_cli_csv):
+    o1, r1 = random_run(staple_cli_csv, "a", "--random-eps", "3", "--random-scales", "3", "--coef-seed", "11")
+    o2, _ = random_run(staple_cli_csv, "b", "--random-eps", "3", "--random-scales", "3", "--coef-seed", "11")
     for n in sorted(p.name for p in o1.iterdir()):
         assert (o1 / n).read_bytes() == (o2 / n).read_bytes(), n
     rc = r1["random_coefficients"]
@@ -1718,26 +1701,26 @@ def test_cli_adds_drawn_values_records_them_and_is_byte_reproducible(tmp_path):
     assert "確かめられた" not in md.replace("「確かめられた」とは書かない", "")
 
 
-def test_cli_without_random_flags_is_unchanged_even_when_a_seed_is_given(tmp_path):
-    o0, r0 = random_run(tmp_path, "d")
-    o1, _ = random_run(tmp_path, "e", "--coef-seed", "5")
-    o2, _ = random_run(tmp_path, "f", "--random-eps", "0", "--random-scales", "0", "--coef-seed", "5")
+def test_cli_without_random_flags_is_unchanged_even_when_a_seed_is_given(staple_cli_csv):
+    o0, r0 = random_run(staple_cli_csv, "d")
+    o1, _ = random_run(staple_cli_csv, "e", "--coef-seed", "5")
+    o2, _ = random_run(staple_cli_csv, "f", "--random-eps", "0", "--random-scales", "0", "--coef-seed", "5")
     for n in sorted(p.name for p in o0.iterdir()):
         assert (o0 / n).read_bytes() == (o1 / n).read_bytes() == (o2 / n).read_bytes(), n
     assert "random_coefficients" not in r0 and "scales" not in r0 and len(r0["criteria"]) == 3 * 8 + 2 + 3
 
 
-def test_cli_auto_seed_is_recorded_so_the_same_values_can_be_drawn_again(tmp_path):
-    o1, r1 = random_run(tmp_path, "g", "--random-eps", "2", "--coef-seed", "auto")
+def test_cli_auto_seed_is_recorded_so_the_same_values_can_be_drawn_again(staple_cli_csv):
+    o1, r1 = random_run(staple_cli_csv, "g", "--random-eps", "2", "--coef-seed", "auto")
     seed = r1["random_coefficients"]["seed"]
     assert isinstance(seed, int) and 0 <= seed < 10**9 and r1["random_coefficients"]["scales"] == []
-    o2, _ = random_run(tmp_path, "h", "--random-eps", "2", "--coef-seed", str(seed))
+    o2, _ = random_run(staple_cli_csv, "h", "--random-eps", "2", "--coef-seed", str(seed))
     assert (o1 / "eps_generality.json").read_bytes() == (o2 / "eps_generality.json").read_bytes()
     assert "scales" not in r1                                                                    # 倍率を足さなければ、主食価格の回に倍率の表は出ない
 
 
-def test_cli_random_scales_alone_add_the_scale_table_without_new_epsilons(tmp_path):
-    _, r = random_run(tmp_path, "i", "--random-scales", "2", "--coef-seed", "3")
+def test_cli_random_scales_alone_add_the_scale_table_without_new_epsilons(staple_cli_csv):
+    _, r = random_run(staple_cli_csv, "i", "--random-scales", "2", "--coef-seed", "3")
     assert len(r["criteria"]) == 3 * 8 + 2 + 3 and len(r["scales"]) == len(random_gen.SCALES) + 2
 
 
@@ -2236,30 +2219,16 @@ def test_region_lines_say_which_range_the_values_were_chosen_from():
     assert [l.split(":")[0] for l in both] == ["- εを選んだ範囲", "- 倍率を選んだ範囲"]
 
 
-def region_small_csv(tmp_path):
-    import csv
-    cols = ["country", "date", "year", "variable", "value", "unit", "source", "note", "estimated_value"]
-    rows = [{"country": "AAA", "date": f"{2020 + i // 12:04d}-{i % 12 + 1:02d}-01", "year": str(2020 + i // 12), "variable": f"staple_price:c{j}",
-             "value": str(3.0 + 2.0 * math.cos(2 * math.pi * i / 23 + 0.3 * j) + 0.001 * ((i * 7 + j) % 5)), "unit": "USD per kg",
-             "source": "https://github.com/tezamo/FPMA (x)", "note": f"market={j}", "estimated_value": ""} for j in range(3) for i in range(48)]
-    p = tmp_path / "s.csv"
-    with p.open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=cols)
-        w.writeheader()
-        w.writerows(rows)
-    return p
-
-
-def region_run(tmp_path, name, *flags):
-    out = tmp_path / name
-    assert region_gen.main(["--csv", str(region_small_csv(tmp_path)), "--outdir", str(out), "--repo", str(ROOT), *flags]) == 0
+def region_run(csv_path, name, *flags):
+    out = csv_path.parent / name
+    assert region_gen.main(["--csv", str(csv_path), "--outdir", str(out), "--repo", str(ROOT), *flags]) == 0
     return out
 
 
-def test_cli_with_a_range_records_it_uses_it_and_is_byte_reproducible(tmp_path):
+def test_cli_with_a_range_records_it_uses_it_and_is_byte_reproducible(staple_cli_csv):
     import json
     flags = ("--random-eps", "3", "--eps-range", "below", "8.14×10^-13", "2.22×10^-3", "--random-scales", "2", "--scale-range", "inside", "1e-7", "1e-4", "--coef-seed", "11")
-    o1, o2 = region_run(tmp_path, "a", *flags), region_run(tmp_path, "b", *flags)
+    o1, o2 = region_run(staple_cli_csv, "a", *flags), region_run(staple_cli_csv, "b", *flags)
     for n in sorted(p.name for p in o1.iterdir()):
         assert (o1 / n).read_bytes() == (o2 / n).read_bytes(), n
     rc = json.loads((o1 / "eps_generality.json").read_text(encoding="utf-8"))["random_coefficients"]
@@ -2270,9 +2239,9 @@ def test_cli_with_a_range_records_it_uses_it_and_is_byte_reproducible(tmp_path):
     assert "εを選んだ範囲: below（8.14×10^-13 〜 2.22×10^-3" in md and "倍率を選んだ範囲: inside（1.00×10^-7 〜 1.00×10^-4" in md
 
 
-def test_cli_without_a_range_has_no_regions_in_the_output(tmp_path):
+def test_cli_without_a_range_has_no_regions_in_the_output(staple_cli_csv):
     import json
-    o = region_run(tmp_path, "c", "--random-eps", "2", "--coef-seed", "11")
+    o = region_run(staple_cli_csv, "c", "--random-eps", "2", "--coef-seed", "11")
     assert "regions" not in json.loads((o / "eps_generality.json").read_text(encoding="utf-8"))["random_coefficients"]
     assert "を選んだ範囲" not in (o / "eps_generality.md").read_text(encoding="utf-8")
 
@@ -2288,9 +2257,9 @@ def test_cli_without_a_range_has_no_regions_in_the_output(tmp_path):
     ("--random-eps", "2", "--eps-range", "inside", "1e-5", "1"),                     # ε は 1/100 まで
     ("--random-eps", "2", "--eps-range", "inside", "1e-5"),                          # 3 つ要る
 ])
-def test_cli_refuses_a_bad_range_before_doing_anything(tmp_path, flags):
+def test_cli_refuses_a_bad_range_before_doing_anything(tmp_path, flags, staple_cli_csv):
     with pytest.raises(SystemExit) as e:
-        region_gen.main(["--csv", str(region_small_csv(tmp_path)), "--outdir", str(tmp_path / "x"), "--repo", str(ROOT), *flags])
+        region_gen.main(["--csv", str(staple_cli_csv), "--outdir", str(tmp_path / "x"), "--repo", str(ROOT), *flags])
     assert e.value.code == 2 and not (tmp_path / "x").exists()
 
 
@@ -2400,25 +2369,12 @@ def test_the_numbers_in_the_predictions_are_the_numbers_of_the_posthoc_grid_json
     assert ph["monthly"]["tolerance_unchanged"]["1e-05"]["forms_changed"] == 0                         # 予想 (c)
 
 
-def scaleband_small_csv(tmp_path):
-    cols = ["country", "date", "year", "variable", "value", "unit", "source", "note", "estimated_value"]
-    rows = [{"country": "AAA", "date": f"{2020 + i // 12:04d}-{i % 12 + 1:02d}-01", "year": str(2020 + i // 12), "variable": f"staple_price:c{j}",
-             "value": str(3.0 + 2.0 * math.cos(2 * math.pi * i / 23 + 0.3 * j) + 0.001 * ((i * 7 + j) % 5)), "unit": "USD per kg",
-             "source": "https://github.com/tezamo/FPMA (x)", "note": f"market={j}", "estimated_value": ""} for j in range(3) for i in range(48)]
-    p = tmp_path / "s.csv"
-    with p.open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=cols)
-        w.writeheader()
-        w.writerows(rows)
-    return p
-
-
-def test_the_registered_command_runs_writes_the_registered_scales_and_no_epsilons_and_is_byte_reproducible(tmp_path):
+def test_the_registered_command_runs_writes_the_registered_scales_and_no_epsilons_and_is_byte_reproducible(tmp_path, staple_cli_csv):
     flags = ("--random-scales", "10", "--scale-range", "inside", "1e-7", "1e-4", "--coef-seed", "20261027")
     outs = []
     for name in ("a", "b"):
         out = tmp_path / name
-        assert scaleband_gen.main(["--csv", str(scaleband_small_csv(tmp_path)), "--outdir", str(out), "--repo", str(ROOT), *flags]) == 0
+        assert scaleband_gen.main(["--csv", str(staple_cli_csv), "--outdir", str(out), "--repo", str(ROOT), *flags]) == 0
         outs.append(out)
     for n in sorted(p.name for p in outs[0].iterdir()):
         assert (outs[0] / n).read_bytes() == (outs[1] / n).read_bytes(), n

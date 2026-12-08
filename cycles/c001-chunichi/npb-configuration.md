@@ -31,4 +31,4 @@ NPB年間キャッシュの選択・照合は親の `annual_scope.py`、2022年�
 
 親で対象を絞ってテストするときは、子のpyprojectを選ばせず `uv run --locked pytest -c pyproject.toml pythdragoras/tests` のように親の設定を明示する。親conftestが `AOI_ROOT` とNPB球団表を渡す。単独子リポジトリのテストでは `AOI_ROOT` を呼び出し側が渡す。
 
-旧 `pythdragoras/aoi_layout.py`・`sakanalytics/aoi_layout.py` は、ソースSHAが凍結済み証跡に記録されたCLIのために維持する。研究入力・holdout履歴・結果は更新しない。`source-divergence.json` は既存の出自監査に沿って、原成果を再生成せず現在のCLIソースとの差だけを記録する。自律workerの有効化やスケジュールの追加は行わない。
+凍結した証跡（league-laboratory・proposition-evaluation・littlebit-holdout）は、記録されたソースSHAを固定コミット（`EXPERIMENT_REF`・`HOLDOUT_REF`）の履歴と照合する（`scripts/research_inputs.py provenance`）。いまのソースはハッシュで縛らず、自由に移動・編集できる。研究入力・holdout履歴・結果は更新しない。自律workerの有効化やスケジュールの追加は行わない。

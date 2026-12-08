@@ -1883,7 +1883,11 @@ def make(ffs_path: Path) -> int:
 
 
 def read_units(path: Path = UNITS) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    return parse_units(path.read_bytes())
+
+
+def parse_units(raw: bytes) -> list[dict]:
+    return [json.loads(line) for line in raw.decode("utf-8").splitlines()]
 
 
 def check(path: Path = UNITS) -> int:

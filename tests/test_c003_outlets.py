@@ -81,6 +81,9 @@ def test_prelock_hash_matches_stamp():
                  "propositions_r13.toml", "propositions_r14.toml",
                  "propositions_r15.toml", "propositions_r16.toml", "propositions_r17.toml"):
         assert hashlib.sha256((C003 / name).read_bytes()).hexdigest() in stamp, name
+    props, digest = judge_mod.load_props()
+    assert {p["id"] for p in props} == set(EXPECTED)
+    assert digest == hashlib.sha256("\n".join(p.read_text(encoding="utf-8") for p in judge_mod.PROPS).encode("utf-8")).hexdigest()
 
 
 def test_later_rounds_stay_outside_earlier_scopes():
@@ -254,6 +257,22 @@ def test_committed_outputs_are_the_current_verdicts():
 
 def test_judge_exit_codes(tmp_path, monkeypatch):
     monkeypatch.setattr(judge_mod, "OUT", tmp_path)  # リポジトリの outputs/ は書き換えない
+    units_path = judge_mod.outlet_units.UNITS
+    original_read = Path.read_bytes
+    data_sha = hashlib.sha256(original_read(units_path)).hexdigest()
+    reads = []
+
+    def observed_read(path):
+        if path == units_path:
+            reads.append(path)
+        return original_read(path)
+
+    monkeypatch.setattr(Path, "read_bytes", observed_read)
     assert judge_mod.main(["--report-only"]) == 0
+    assert reads == [units_path]
+    ledger = [json.loads(line) for line in (tmp_path / "ledger.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(ledger) == len(EXPECTED)
+    assert {row["data_sha256"] for row in ledger} == {data_sha}
     assert {p.name for p in tmp_path.iterdir()} == {"propositions.jsonl", "objections.md", "index.md", "ledger.jsonl"}
     assert judge_mod.main([]) == 4  # 最初に 0 でない命題（O6 の対偶が 0 件で保留）
+    assert reads == [units_path, units_path]

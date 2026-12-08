@@ -12,7 +12,6 @@ import hashlib
 import json
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -47,23 +46,21 @@ PROPS = (HERE / "propositions.toml", HERE / "propositions_r2.toml", HERE / "prop
 def load_props(paths=PROPS) -> tuple[list[dict], str]:
     """事前登録のファイルを順につないで 1 つとして読む（同じ問いの重なりと parent は全体で確かめる）。"""
     text = "\n".join(Path(p).read_text(encoding="utf-8") for p in paths)
-    with tempfile.TemporaryDirectory() as tmp:
-        joined = Path(tmp) / "propositions.toml"
-        joined.write_text(text, encoding="utf-8")
-        return pr.load(joined)
+    return pr.load_bytes(text.encode("utf-8"))
 
 
 def evaluate_all(units_path: Path = outlet_units.UNITS, props_paths=PROPS, outdir: Path | None = OUT) -> list[dict]:
     """判定して結果を返す。outdir があれば propositions.jsonl・objections.md・index.md・ledger.jsonl を書く。"""
     props, sha = load_props(props_paths)
-    st = table(outlet_units.read_units(units_path))
+    raw = units_path.read_bytes()
+    st = table(outlet_units.parse_units(raw))
     meta = {"sha256": sha, "code_version": code_version(),
             "file": " + ".join(str(Path(p).relative_to(ROOT)) for p in props_paths)}
     results = [{**pr.evaluate(p, st), "meta": meta} for p in props]
     if outdir is None:
         return results
     outdir.mkdir(parents=True, exist_ok=True)
-    data_sha = hashlib.sha256(units_path.read_bytes()).hexdigest()
+    data_sha = hashlib.sha256(raw).hexdigest()
     ledger = pr.update_ledger(outdir / "ledger.jsonl", results, data_sha, meta["code_version"])
     for r in results:
         r["judgement"] = pr.judge(r, pr.ledger_summary(ledger, r["id"])["definitions"])

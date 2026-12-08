@@ -76,21 +76,27 @@ def generate_plans(cfg, path):
 
 
 def build(cycle, plan_path):
-    cfg = tomllib.loads((cycle / 'league-laboratory.toml').read_text())
+    settings = (cycle / 'league-laboratory.toml').read_bytes()
+    cfg = tomllib.loads(settings.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n'))
+    settings_sha = hashlib.sha256(settings).hexdigest()
+    del settings
     props, definition_file_sha = pr.load(cycle / 'propositions.toml')
     units = cycle / 'outputs/synthetic_p96_units.jsonl'
     provenance = json.loads((cycle / 'outputs/synthetic_p96_provenance.json').read_text())
     sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
-    if sha(units) != provenance['files'][units.name]:
+    raw = units.read_bytes()
+    units_sha = hashlib.sha256(raw).hexdigest()
+    if units_sha != provenance['files'][units.name]:
         raise ValueError('saved synthetic features differ from checked provenance')
     if type(provenance.get('units')) is not int or provenance['units'] != ANNUAL_UNITS:
         raise ValueError('annual provenance must declare exactly 2016 units')
     annual = defaultdict(list)
-    for line in units.read_text().splitlines():
+    for line in raw.decode('utf-8').splitlines():
         row = json.loads(line)
         if row.get('synthetic') is not True:
             raise ValueError('synthetic-only features required')
         annual[(row['batch_seed'], row['profile'], row['conversion'])].append(row)
+    del raw
     if set(annual) != ANNUAL_COHORTS:
         raise ValueError('missing or unexpected annual cohorts')
     if sum(map(len, annual.values())) != provenance['units']:
@@ -130,8 +136,8 @@ def build(cycle, plan_path):
     registries = {'annual-score-witness': ANNUAL_COHORTS,
                   'skill-budget': {(seed, loss) for seed, loss, _, _ in expected}}
     result = dict(schema=SCHEMA, synthetic=True, real_sample_increment=0, propositions={},
-                  inputs=dict(propositions_sha256=definition_file_sha, settings_sha256=sha(cycle / 'league-laboratory.toml'),
-                              annual_features_sha256=sha(units), skill_plans_sha256=sha(plan_path)),
+                  inputs=dict(propositions_sha256=definition_file_sha, settings_sha256=settings_sha,
+                              annual_features_sha256=units_sha, skill_plans_sha256=sha(plan_path)),
                   plan_count=len(seen), analysis_sha256=sha(Path(__file__)),
                   predicate_code_sha256=sha(Path(pr.__file__)), generator_sha256=sha(Path(lab.sl.__file__)),
                   interpretation='Fixed definitions; descriptive seed variation and covariates, no significance or causal verdict.')

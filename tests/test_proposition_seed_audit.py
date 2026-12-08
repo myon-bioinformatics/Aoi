@@ -61,8 +61,21 @@ def test_ci_resolves_aoi_at_runtime_without_source_hash_mode():
     assert 'rev-parse' not in text
 
 
-def test_replay_seed_registry_from_all_2240_plans():
-    actual=audit.build(CYCLE,OUT/'skill-seed-plans.jsonl.gz')
+def test_replay_seed_registry_from_all_2240_plans(monkeypatch):
+    inputs = {CYCLE/'league-laboratory.toml', CYCLE/'outputs/synthetic_p96_units.jsonl'}
+    expected = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
+    reads = []
+    original = Path.open
+    def observed(path, *args, **kwargs):
+        if path in inputs:
+            reads.append(path)
+        return original(path, *args, **kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, 'open', observed)
+        actual=audit.build(CYCLE,OUT/'skill-seed-plans.jsonl.gz')
+    assert set(reads) == inputs and len(reads) == len(inputs)
+    assert actual['inputs']['settings_sha256'] == expected[CYCLE/'league-laboratory.toml']
+    assert actual['inputs']['annual_features_sha256'] == expected[CYCLE/'outputs/synthetic_p96_units.jsonl']
     saved=json.loads((OUT/'seed-evaluation.json').read_text())
     own = Path(__file__).resolve().parents[1] / 'sakalib'
     sources = {

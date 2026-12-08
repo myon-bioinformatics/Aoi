@@ -6,7 +6,7 @@ does not replace a parser or remove an independent comparison.
 
 ## Reproduce
 
-Use Python 3.11+ and uv from the repository root. The measurement below used
+Use Python 3.12+ and uv from the repository root. The measurement below used
 CPython 3.12.14 and uv 0.13.5 on Linux x86_64.
 
 ```sh

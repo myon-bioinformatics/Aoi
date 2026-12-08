@@ -148,7 +148,7 @@ class _Cache:
                   content: bytes, headers, *, media_type: str = "application/octet-stream") -> dict:
         """Store arbitrary raw bytes in the existing verified content-addressed cache.
 
-        The *.bin.gz namespace differs from legacy *.html.gz. Never decode or
+        The *.bin.gz namespace differs from the HTML page *.html.gz one. Never decode or
         normalize the original payload, and keep every acquisition receipt.
         """
         if type(content) is not bytes:
@@ -218,7 +218,7 @@ def _bundle_members(archive):
 
 
 class Cache(_Cache):
-    """Original acquisition API; retain checkout provenance and timestamp hooks."""
+    """The acquisition cache: checkout provenance and timestamp hooks on top of _Cache."""
 
     def _version(self) -> str | None:
         return self.source_version if self.source_version is not None else code_version()
@@ -280,7 +280,7 @@ class UrllibClient:
 
     def __init__(self, headers=None, timeout: float = 30, opener=None):
         self.headers, self.timeout = dict(headers or {}), timeout
-        # Keep standard environment proxies and redirect handling (legacy contract).
+        # Standard environment proxies and redirect handling.
         self.opener = opener or urllib.request.build_opener()
 
     def get(self, url: str, headers=None, *, max_bytes: int | None = None) -> Response:
@@ -330,7 +330,7 @@ class PoliteFetcher:
         return self._client
 
     def get(self, key: str, url: str, group: str, *, live: bool = False) -> str:
-        """Legacy HTML API: always return UTF-8 text, preserving existing storage."""
+        """HTML page API (queryu.build, BlueProbe snapshots): UTF-8 text, a 404 is an empty page; *.html.gz storage."""
         return self._get(key, url, group, live=live, binary=False).decode("utf-8")
 
     def get_bytes(self, key: str, url: str, group: str, *, live: bool = False,

@@ -21,7 +21,7 @@ import json, re
 from pathlib import Path; from urllib.parse import urlsplit
 
 from blueprobe import HtmlTree, new_report
-from probelib.npb_calendar import GAME_PATH, LEAGUE, TEAM_NAME, row_cells
+from probelib.npb_calendar import GAME_PATH, LEAGUE, TEAM_NAME, iter_row_cells
 
 NAME = "npb_game_linescore"
 GAMES = Path("data/observations/npb_calendar/games.jsonl")   # 日程の観測（パイプラインの root から）
@@ -67,7 +67,7 @@ def parse(html: str, url: str = "") -> dict:
     shapes = []                              # 読めなかったときの手がかり（チーム名の位置, セルの数）
     unknown_names = []                       # 得点表の形の行の、知らない先頭の名前（チーム名の候補）
     for tr in HtmlTree(html).css("tr"):
-        cells = row_cells(tr)
+        cells = [text for text, _ in iter_row_cells(tr)]
         names = [re.sub(r"\s", "", c) for c in cells]
         hit = [i for i, n in enumerate(names) if n in TEAM_BY_NAME]
         if not hit:

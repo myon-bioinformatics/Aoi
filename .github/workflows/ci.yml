@@ -239,8 +239,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab/src
-      PYTHONPATH: ${{ github.workspace }}/queryu:${{ github.workspace }}/.test-deps/lab/src
+      AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab
+      PYTHONPATH: ${{ github.workspace }}/queryu:${{ github.workspace }}/.test-deps/lab
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Test-only source checkout. Keep html_snapshot and css_inspect together;
@@ -248,7 +248,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: 8d84dda70dddc51dbacbecf68930e5b4dc7f7070 # test-only source, not a dependency
+          ref: 1b0687778467147615eb5e2558cd032167d3728d # verified MAKIMONO main CI 48229492809
           path: .test-deps/lab
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -260,10 +260,10 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
-      - name: Verify the MAKIMONO checkout and all import origins
-        run: python scripts/ci_checks.py verify-lab
+      - name: Verify the pinned MAKIMONO checkout
+        run: python scripts/ci_checks.py verify-checkout --checkout .test-deps/lab --sha 1b0687778467147615eb5e2558cd032167d3728d
       # Install once from the full lock, retaining the AnyIO pytest plugin.
-      # These omissions belong only to this three-test offline lane.
+      # These omissions belong only to this four-test offline lane.
       - name: Prepare the locked lab-only environment
         run: >-
           uv sync --locked --python 3.15

@@ -216,6 +216,7 @@ class LabEnvironmentTests(unittest.TestCase):
         self.assertIn('--require-blueprobe-lab-integration', lane)
         for node in ('test_optional_real_lab_extractor_reuses_all_calendar_rows',
                      'test_real_saved_npb_fixture_coverage_and_css',
+                     'test_real_saved_stylesheet_relocation_and_stale_references',
                      'test_verified_cache_real_lab_snapshot_replay'):
             self.assertIn('::' + node, lane)
         self.assertIn('scripts/repo_checks.py lab_nano_environment --output', lane)
@@ -223,7 +224,14 @@ class LabEnvironmentTests(unittest.TestCase):
         self.assertLess(lane.index('uv sync'), lane.index('repo_checks.py lab_nano_environment'))
         self.assertLess(lane.index('repo_checks.py lab_nano_environment'), lane.index('uv run'))
         self.assertIn('timeout-minutes: 10', lane)
-        self.assertIn('AOI_LAB_SOURCE_ROOT', lane)
+        pin = '1b0687778467147615eb5e2558cd032167d3728d'
+        self.assertIn('repository: myon-bioinformatics/MAKIMONO\n          ref: ' + pin, lane)
+        self.assertIn('AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab\n', lane)
+        self.assertIn('PYTHONPATH: ${{ github.workspace }}/queryu:${{ github.workspace }}/.test-deps/lab\n', lane)
+        self.assertNotIn('.test-deps/lab/src', lane)
+        self.assertNotIn('verify-lab', lane)
+        verify = 'scripts/ci_checks.py verify-checkout --checkout .test-deps/lab --sha ' + pin
+        self.assertLess(lane.index(verify), lane.index('uv sync'))
         self.assertIn('if-no-files-found: error', lane)
 
 

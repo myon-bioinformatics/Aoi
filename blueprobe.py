@@ -669,6 +669,24 @@ def get_selector_for_pattern(pattern_key: str) -> str:
     return get_pattern(pattern_key)["selector"]
 
 
+def _pattern_counts(elements: Iterable[_Element], *, visible_only: bool = False) -> dict[str, int]:
+    """Count each distinct preset selector from a shared element traversal."""
+    counts = {part.strip(): 0 for pattern in DOM_PATTERNS.values()
+              for part in pattern["selector"].split(",") if part.strip()}
+    compiled = [(sub, *_parse_selector(sub)) for sub in counts]
+    for node in elements:
+        visible = not visible_only
+        for sub, compounds, combinators in compiled:
+            if not _selector_matches(node, compounds, combinators):
+                continue
+            if not visible:
+                if not _visible_text(node):
+                    break  # This element cannot contribute to any visible-text match.
+                visible = True
+            counts[sub] += 1
+    return counts
+
+
 def detect_pattern(html: str) -> list[PatternMatch]:
     """Analyze DOM HTML and return candidate pattern matches ranked by match score.
 
@@ -678,7 +696,7 @@ def detect_pattern(html: str) -> list[PatternMatch]:
     """
     if not isinstance(html, str) or not html.strip():
         return []
-    tree = HtmlTree(html)
+    counts = _pattern_counts(_walk_elements(HtmlTree(html).root))
     results: list[PatternMatch] = []
     for pattern in DOM_PATTERNS.values():
         selector = pattern["selector"]
@@ -686,9 +704,8 @@ def detect_pattern(html: str) -> list[PatternMatch]:
         total_matched = 0
         best_sub_selector = None
         for sub in sub_selectors:
-            nodes = tree.css(sub)
-            if nodes:
-                total_matched += len(nodes)
+            if counts[sub]:
+                total_matched += counts[sub]
                 if best_sub_selector is None:
                     best_sub_selector = sub
         if total_matched > 0:
@@ -766,10 +783,10 @@ def _json_ld_types(data, out: list[str]) -> None:
                 _json_ld_types(value, out)
 
 
-def _structured_data(tree: HtmlTree) -> StructuredData:
+def _structured_data(elements: Iterable[_Element]) -> StructuredData:
     found: StructuredData = {"json_ld_types": [], "json_ld_invalid": 0, "microdata_types": [],
                              "itemprops": [], "opengraph": {}}
-    for node in _walk_elements(tree.root):
+    for node in elements:
         attrs = node.attributes
         if node.tag == "script" and (attrs.get("type") or "").strip().lower() == "application/ld+json":
             try:
@@ -889,7 +906,7 @@ def classify_document(html: str) -> DocumentClassification:
     if any(t["kind"] == "layout" for t in result["tables"]):
         result["signals"].append("layout_tables")
 
-    sd = _structured_data(tree)
+    sd = _structured_data(elements)
     result["structured_data"] = sd
     if sd["json_ld_types"]:
         result["signals"].append("json_ld")
@@ -917,15 +934,15 @@ def classify_document(html: str) -> DocumentClassification:
         if key:
             hinted.setdefault(key, []).append(name)
 
+    counts = _pattern_counts(elements, visible_only=True)
     matches: list[PatternMatch] = []
     distinctive: set[str] = set()
     for pattern in DOM_PATTERNS.values():
         total = 0
         best = None
         for sub in [part.strip() for part in pattern["selector"].split(",") if part.strip()]:
-            nodes = [node for node in tree.css(sub) if _visible_text(node)]
-            if nodes:
-                total += len(nodes)
+            if counts[sub]:
+                total += counts[sub]
                 best = best or sub
                 if sub not in _LANDMARK_PARTS:
                     distinctive.add(pattern["key"])

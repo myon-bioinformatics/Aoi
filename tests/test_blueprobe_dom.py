@@ -280,6 +280,42 @@ def test_new_presets_classify_hand_written_fixtures(html, key):
     assert detect_pattern(html)[0]["pattern"]["key"] == key
 
 
+@pytest.mark.parametrize("visible_only", [False, True])
+def test_patterns_share_one_walk_and_preserve_overlapping_matches(visible_only):
+    from unittest.mock import patch
+
+    html = """<main id="main"><article class="markdown-body">
+    Visible article body with enough text for classification.</article>
+    <article class="markdown-body"><script>hidden text</script></article>
+    <div role="main" class="docs-content">Other content</div></main>"""
+    tree = HtmlTree(html)
+    expected = []
+    selectors = []
+    for pattern in blueprobe.list_patterns():
+        parts = [part.strip() for part in pattern["selector"].split(",") if part.strip()]
+        selectors.extend(parts)
+        matches = [(part, sum(not visible_only or bool(blueprobe._visible_text(node))
+                              for node in tree.css(part))) for part in parts]
+        total = sum(count for _, count in matches)
+        if total:
+            expected.append({"pattern": pattern, "score": total + (
+                2 if pattern["key"] in ("generic_main", "reader_page") else 10),
+                "matched_nodes": total,
+                "selector_used": next(part for part, count in matches if count)})
+    expected.sort(key=lambda item: (item["score"], item["matched_nodes"]), reverse=True)
+
+    with patch.object(blueprobe, "_walk_elements", wraps=blueprobe._walk_elements) as walk, \
+         patch.object(blueprobe, "_parse_selector", wraps=blueprobe._parse_selector) as parse, \
+         patch.object(blueprobe, "_visible_text", wraps=blueprobe._visible_text) as visible:
+        actual = classify_document(html)["patterns"] if visible_only else detect_pattern(html)
+    assert actual == expected
+    assert walk.call_count == 1
+    assert [call.args[0] for call in parse.call_args_list] == list(dict.fromkeys(selectors))
+    seen = [call.args[0] for call in visible.call_args_list]
+    assert len(seen) == len(set(seen))
+    assert bool(seen) == visible_only
+
+
 def test_structured_data_signals_json_ld_microdata_opengraph():
     html = """<head><meta property="og:type" content="product"><meta property="og:title" content="Mug">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Product",

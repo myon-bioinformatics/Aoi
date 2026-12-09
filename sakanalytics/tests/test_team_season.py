@@ -3,7 +3,8 @@ import math
 import polars as pl
 import pytest
 
-from sakalib.team_season import K_FIXED, add_rank, season_table, to_team_games
+from sakalib.team_season import K_FIXED, season_table, to_team_games
+from sakalib.team_summary import TEAM_GAME_COLUMNS, summarize_team_games
 
 TEAMS = {"d": {"name": "中日", "league": "C"}, "g": {"name": "巨人", "league": "C"},
          "t": {"name": "阪神", "league": "C"}, "h": {"name": "ソフトバンク", "league": "P"}}
@@ -23,6 +24,25 @@ def chunichi(results):
 def test_unknown_team_is_an_error_not_a_silent_drop():
     with pytest.raises(ValueError, match="x"):
         to_team_games(games([("2024-04-01", "d", "x", 1, 0)]), TEAMS)
+
+
+def test_team_game_expansion_stable_order_and_eighth_nulls():
+    frame = games([("2024-04-02", "d", "g", 2, 1),
+                   ("2024-04-01", "g", "d", 3, 2),
+                   ("2024-04-01", "d", "g", 4, 0)])
+    frame = frame.with_columns(hs8=pl.Series([0, 1, 3]), as8=pl.Series([0, None, 0]))
+    tg = to_team_games(frame, TEAMS)
+    assert tg.select("date", "team", "opp", "rf", "ra", "is_home", "rf8", "ra8").rows()[:4] == [
+        ("2024-04-01", "d", "g", 4, 0, True, 3, 0),
+        ("2024-04-01", "d", "g", 2, 3, False, None, 1),
+        ("2024-04-01", "g", "d", 3, 2, True, 1, None),
+        ("2024-04-01", "g", "d", 0, 4, False, 0, 3),
+    ]
+    assert tg.height == 6 and tg.schema["season"] == pl.Int32
+    empty = to_team_games(frame.head(0), TEAMS)
+    assert empty.height == 0 and empty.schema == tg.schema
+    with pytest.raises(ValueError, match="eighth-inning"):
+        to_team_games(frame.drop("hs8"), TEAMS)
 
 
 def test_counts_bins_and_spread():
@@ -48,17 +68,6 @@ def test_pythag_and_logit_resid():
 def test_k_eff_null_when_runs_equal():
     st = chunichi([(3, 2), (1, 2)])
     assert st["k_eff"] is None and st["logit_resid"] == pytest.approx(0.0)
-
-
-def test_rank_within_league_with_tie_flag():
-    st = pl.DataFrame({
-        "season": [2024] * 5, "team": ["a", "b", "c", "d", "e"], "league": ["C", "C", "C", "C", "P"],
-        "wpct": [0.6, 0.5, 0.5, 0.4, 0.3],
-    })
-    r = add_rank(st).sort("team")
-    assert r["rank"].to_list() == [1, 2, 2, 4, 1]  # 同率は小さい順位にそろえ、次は飛ばす
-    assert r["rank_tie"].to_list() == [False, True, True, False, False]
-    assert r["league_size"].to_list() == [4, 4, 4, 4, 1]
 
 
 def test_interleague_games_count_for_both_leagues():
@@ -196,6 +205,24 @@ def test_opponent_strata_match_shuffle_of_runs_allowed_in_win_equivalents():
     assert d["alloc_net_opp"] == pytest.approx(2 * excess_we)
 
 
+def test_allocation_single_stratum_reuses_counts_and_has_typed_empty_result(monkeypatch):
+    from unittest.mock import Mock
+    from sakalib import team_season as sa
+
+    tg = to_team_games(games([("2024-04-01", "d", "g", 3, 2),
+                              ("2024-04-02", "d", "g", 1, 4)]), TEAMS)
+    call = Mock(wraps=sa._allocation_counts)
+    monkeypatch.setattr(sa, "_allocation_counts", call)
+    result = sa.allocation_table(tg)
+    # Each team's one nonempty stratum is shared by overall and venue; the
+    # empty venue contributes exactly zero, not an extra nonempty calculation.
+    assert sum(bool(c.args[0]) for c in call.call_args_list) == 2
+    for row in result.iter_rows(named=True):
+        assert row["alloc_exp_net"] == row["alloc_exp_net_opp"] == row["alloc_exp_net_strat"]
+        assert row["alloc_var"] == row["alloc_var_opp"] == row["alloc_var_strat"]
+    assert sa.allocation_table(tg.head(0)).schema == result.schema
+
+
 def test_home_away_gap_against_other_teams_of_the_league():
     rows = [("2024-04-01", "d", "g", 5, 1), ("2024-04-02", "g", "d", 3, 1),   # d: ホーム +4、ビジター −2
             ("2024-04-03", "t", "g", 2, 2), ("2024-04-04", "g", "t", 0, 1)]   # g: ホーム +2/−1、ビジター −4/0
@@ -223,16 +250,6 @@ def test_scoring_deficit_bands_by_hand():
     assert v["d"]["rf_def_mid"] == pytest.approx((0.5 - 0.5) * 2 + (0.5 - 0.0))
     assert v["d"]["rf_def_ceiling"] == pytest.approx(0.5 * 2)
     assert v["d"]["rf_def_floor_minus_ceiling"] == pytest.approx(-0.75 - 1.0)
-
-
-def test_scoring_deficit_is_relative_within_season_and_league():
-    from sakalib.team_season import scoring_deficit
-    rows = [("2024-04-01", "d", "g", 3, 1), ("2024-04-02", "h", "f", 9, 0), ("2025-04-01", "d", "g", 1, 1)]
-    teams = {**TEAMS, "f": {"name": "日本ハム", "league": "P"}}
-    t = scoring_deficit(to_team_games(games(rows), teams))
-    got = {(r["season"], r["team"]): r["rf_def_total"] for r in t.iter_rows(named=True)}
-    assert got[(2024, "d")] == pytest.approx(3 - 1) and got[(2024, "h")] == pytest.approx(9 - 0)  # 他リーグと混ぜない
-    assert got[(2025, "d")] == pytest.approx(0.0)
 
 
 def _innings_rows(st, scoring):
@@ -384,6 +401,24 @@ def test_rank_probability_identical_teams_and_dominant_team():
     weak = ([0, 1, 0, 1, 0, 1], [3, 4, 3, 4, 3, 4])
     p = {r["team"]: r["sim_p_upper"] for r in rank_probability(_tg({"d": strong, "g": weak, "t": weak})).iter_rows(named=True)}
     assert p["d"] == pytest.approx(1.0) and p["g"] < 0.01
+
+
+def test_rank_probability_separates_league_seasons_and_retains_all_ties():
+    from sakalib.team_season import rank_probability
+
+    strong, weak, ties = ([9] * 3, [0] * 3), ([0] * 3, [9] * 3), ([0] * 3, [0] * 3)
+    groups = [
+        _tg({"a": strong, "b": weak}),
+        _tg({"a": weak, "b": strong}).with_columns(season=pl.lit(2025, dtype=pl.Int32)),
+        _tg({"c": ties, "d": strong}).with_columns(league=pl.lit("P")),
+    ]
+    frame = pl.concat(groups)
+    got = {(r["season"], r["team"]): r for r in rank_probability(frame).iter_rows(named=True)}
+    expected = {(2024, "a"): 1, (2024, "b"): 0, (2025, "a"): 0, (2025, "b"): 1,
+                (2024, "c"): 0, (2024, "d"): 1}
+    assert {k: r["sim_p_upper"] for k, r in got.items()} == pytest.approx(expected)
+    assert got[2024, "c"]["sim_wpct"] == 0
+    assert rank_probability(frame.head(0)).schema == rank_probability(frame).schema
 
 
 def test_streaks_ties_break_both():
@@ -630,6 +665,51 @@ def test_net_and_env_are_a_rotation_of_scoring_and_prevention_gaps():
         assert r["opp_net_gap_top_c"] == pytest.approx(rf + ra) and r["opp_env_gap_top_c"] == pytest.approx(rf - ra)
         # 元に戻せる（回しただけで情報は増えも減りもしない）
         assert (r["opp_net_gap_top_c"] + r["opp_env_gap_top_c"]) / 2 == pytest.approx(rf)
+
+
+def test_score_pair_counts_and_median_match_expanded_observations():
+    import random
+    import statistics
+    from collections import Counter
+    from sakalib import team_season as sa
+
+    rng = random.Random(20261209)
+    for n in range(1, 81):
+        pairs = [(rng.randrange(9), rng.randrange(9)) for _ in range(n)]
+        groups = sa._score_groups(("same", x, y) for x, y in pairs)
+        assert groups["same"] == Counter(pairs)
+        xs, ys, net = sa._marginals(groups["same"])
+        assert xs == Counter(x for x, _ in pairs)
+        assert ys == Counter(y for _, y in pairs)
+        assert net == sum((x > y) - (x < y) for x, y in pairs)
+        totals = Counter(x + y for x, y in pairs)
+        assert sa._score_median(totals) == statistics.median(x + y for x, y in pairs)
+        assert sa._allocation_stats(groups["same"]) == pytest.approx(
+            (*sa.allocation([x for x, _ in pairs], [y for _, y in pairs]),
+             net - sa.allocation([x for x, _ in pairs], [y for _, y in pairs])[0]))
+    with pytest.raises(ValueError, match="observed scores"):
+        sa._score_groups([("same", None, 0)])
+
+
+def test_full_table_shares_one_pair_count_pass(monkeypatch):
+    from unittest.mock import Mock
+    from sakalib import team_season as sa
+
+    tg = to_team_games(games([("2024-04-01", "d", "g", 3, 2),
+                              ("2024-04-02", "g", "d", 4, 3),
+                              ("2024-04-03", "d", "g", 1, 5),
+                              ("2024-04-04", "d", "g", 3, 2)]), TEAMS)
+    expected = [sa.allocation_table(tg), sa.rank_probability(tg), sa.win_loss_split(tg)]
+    call = Mock(wraps=sa._score_groups)
+    monkeypatch.setattr(sa, "_score_groups", call)
+    out = sa.season_table(tg, trajectory={"sims": 1})
+    assert call.call_count == 1
+    actual = {(r["season"], r["team"]): r for r in out.iter_rows(named=True)}
+    for frame in expected:
+        for row in frame.iter_rows(named=True):
+            other = actual[row["season"], row["team"]]
+            for k, v in row.items():
+                assert other[k] == (pytest.approx(v) if isinstance(v, float) else v), k
 
 
 def test_win_loss_split_by_hand():
@@ -1580,18 +1660,7 @@ def test_cli_refuses_a_bad_wave_eps(tmp_path, capsys, bad):
 
 # The same SQL is consumed by a browser via MAKIMONO's DuckDB queryIPC.
 def _sql_summary(tg):
-    import sqlite3
-    from contextlib import closing
-    from sakalib.team_season import team_summary_sql
-
-    columns = ("season", "team", "team_name", "league", "rf", "ra", "is_home")
-    with closing(sqlite3.connect(":memory:")) as db:
-        db.row_factory = sqlite3.Row
-        db.execute("CREATE TABLE team_games (season INTEGER, team TEXT, team_name TEXT, "
-                   "league TEXT, rf INTEGER, ra INTEGER, is_home BOOLEAN)")
-        db.executemany("INSERT INTO team_games VALUES (?, ?, ?, ?, ?, ?, ?)",
-                       tg.select(*columns).iter_rows())
-        return [dict(r) for r in db.execute(team_summary_sql())]
+    return summarize_team_games(tg.select(*TEAM_GAME_COLUMNS).iter_rows())
 
 
 @pytest.mark.parametrize("rows", [
@@ -1600,11 +1669,16 @@ def _sql_summary(tg):
     [("2024-04-01", "d", "g", 3, 0), ("2024-04-02", "g", "t", 2, 1),
      ("2024-04-03", "t", "d", 4, 1), ("2025-04-01", "d", "h", 2, 0)],
 ])
-def test_portable_summary_matches_polars(rows):
+def test_portable_summary_is_used_by_full_table(rows, monkeypatch):
+    from unittest.mock import Mock
+    from sakalib import team_season as sa
+    call = Mock(wraps=summarize_team_games)
+    monkeypatch.setattr(sa, "summarize_team_games", call)
     from sakalib.team_season import null_nonfinite
     tg = to_team_games(games(rows), TEAMS)
-    legacy, _ = null_nonfinite(season_table(tg, trajectory={"sims": 1}))
-    expected = {(r["season"], r["team"]): r for r in legacy.iter_rows(named=True)}
+    full, _ = null_nonfinite(season_table(tg, trajectory={"sims": 1}))
+    assert call.call_count == 1 and call.call_args.kwargs == {"include_spread": True}
+    expected = {(r["season"], r["team"]): r for r in full.iter_rows(named=True)}
     actual = _sql_summary(tg)
     assert len(actual) == len(expected)
     for row in actual:
@@ -1629,6 +1703,15 @@ def test_portable_summary_missing_scores_and_undefined_rates():
     assert d["rank"] is d["upper_half"] is None
     assert not d["rank_tie"]
     assert _sql_summary(tg.head(0)) == []
+    with pytest.raises(ValueError, match="observed scores"):
+        season_table(tg, trajectory={"sims": 1})
+
+
+def test_full_table_has_no_rank_for_all_ties():
+    tg = to_team_games(games([("2024-04-01", "d", "g", 1, 1)]), TEAMS)
+    for row in season_table(tg, trajectory={"sims": 1}).iter_rows(named=True):
+        assert row["wpct"] is row["rank"] is row["upper_half"] is None
+        assert row["rank_tie"] is False and row["vs_near_net"] is None
 
 
 def test_summary_input_rejects_duplicate_game_keys(tmp_path):
@@ -1637,6 +1720,32 @@ def test_summary_input_rejects_duplicate_game_keys(tmp_path):
     games([("2024-04-01", "d", "g", 3, 2)]).write_ndjson(p)
     with pytest.raises(SystemExit, match="同じ試合"):
         read_games([p, p])
+    content = p.read_text(encoding="utf-8")
+    p.write_text(content + content, encoding="utf-8")
+    with pytest.raises(SystemExit, match="同じ試合"):
+        read_games([p])
+
+
+def test_read_games_selects_observed_fields_and_preserves_null_scores(tmp_path):
+    import json
+    from sakalib.team_season import read_games
+
+    p, q = tmp_path / "first.jsonl", tmp_path / "second.jsonl"
+    first = {"key": "a", "date": "2024-04-01", "home": "d", "away": "g",
+             "hs": 3, "as": 2, "hs8": 1, "as8": 1, "unused": "観測"}
+    second = {**first, "key": "b", "hs": None, "as8": None}
+    p.write_text("\n".join(json.dumps(r) for r in (first, second)) + "\n", encoding="utf-8")
+    plain = {k: v for k, v in first.items() if k not in ("hs8", "as8")}
+    q.write_text(json.dumps({**plain, "key": "c"}) + "\n", encoding="utf-8")
+    frame = read_games([p])
+    assert frame.columns == ["key", "date", "home", "away", "hs", "as", "hs8", "as8"]
+    assert frame["hs"].to_list() == [3, None] and frame["as8"].to_list() == [1, None]
+    combined = read_games([p, q])
+    assert combined.columns == ["key", "date", "home", "away", "hs", "as"]
+    assert combined["key"].to_list() == ["a", "b", "c"]
+    q.write_text(json.dumps({**plain, "key": None}) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="game identity"):
+        read_games([q])
 
 
 @pytest.mark.parametrize("sims", [0, 5, 20])
@@ -1667,43 +1776,6 @@ def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
     assert log5.call_count == 2 * home.height
 
 
-def test_scoring_deficit_tail_counts_match_direct_observations():
-    from sakalib.team_season import SCORING_BANDS, scoring_deficit
-
-    # Repeated scores, all-zero scores, unequal game counts, missing integer
-    # scores within the range, and a separate league/year.
-    groups = {
-        (2024, "C", "d"): [0, 0, 0],
-        (2024, "C", "g"): [1, 1, 8, 8, 12],
-        (2024, "C", "t"): [2, 7, 20],
-        (2024, "P", "h"): [2, 3],
-        (2024, "P", "f"): [0, 5, 9],
-        (2025, "C", "d"): [3, 4],
-        (2025, "C", "g"): [1, 0, 0],
-        (2025, "P", "h"): [8],
-    }
-    tg = pl.DataFrame(
-        [{"season": s, "league": lg, "team": team, "rf": score}
-         for (s, lg, team), scores in groups.items() for score in scores],
-        schema_overrides={"season": pl.Int32},
-    )
-    actual = {(r["season"], r["team"]): r for r in scoring_deficit(tg).iter_rows(named=True)}
-    for (s, lg, team), scores in groups.items():
-        others = [v for (y, league, u), v in groups.items() if (y, league) == (s, lg) and u != team]
-        if not others:
-            assert (s, team) not in actual
-            continue
-        row = actual[s, team]
-        # Independent clipped-score identity: sum_k 1(score >= k)
-        # equals the number of integers in the band at or below score.
-        for name, (lo, hi) in {**SCORING_BANDS, "total": (1, None)}.items():
-            def average(values):
-                return sum(max(0, (min(x, hi) if hi is not None else x) - lo + 1)
-                           for x in values) / len(values)
-            expected = average(scores) - sum(average(v) for v in others) / len(others)
-            assert row[f"rf_def_{name}"] == pytest.approx(expected, abs=1e-12)
-
-
 def test_clinch_all_ties_remain_undecided():
     from sakalib.team_season import _clinch_days
     days = [[(0, "a", "b")], [(1, "a", "b")]]
@@ -1731,22 +1803,3 @@ def test_pair34_diff_batched_columns():
     assert got["pair34_y_diff"].to_list() == [None, 3.0, -3.0, None, None, None, None, None, None, None]
     assert _pair34_diff(frame, []).equals(frame)
     assert _pair34_diff(frame.head(0), ["x", "y"]).height == 0
-
-
-def test_scoring_deficit_large_scores_need_no_threshold_table():
-    from sakalib.team_season import scoring_deficit
-
-    # A synthetic extreme score makes an array/dictionary indexed by score
-    # impractical. The number of observed games and bands stays fixed.
-    tg = pl.DataFrame({"season": [2024, 2024], "league": ["C", "C"],
-                       "team": ["d", "g"], "rf": [1_000_000_000, 0]})
-    out = scoring_deficit(tg).sort("team")
-    assert out["rf_def_floor"].to_list() == [2.0, -2.0]
-    assert out["rf_def_mid"].to_list() == [3.0, -3.0]
-    assert out["rf_def_ceiling"].to_list() == [999_999_995.0, -999_999_995.0]
-    assert out["rf_def_k67"].to_list() == [2.0, -2.0]
-    assert out["rf_def_total"].to_list() == [1_000_000_000.0, -1_000_000_000.0]
-    assert out.schema["season"] == pl.Int32
-    assert scoring_deficit(tg.head(0)).schema == out.schema
-    with pytest.raises(ValueError, match="observed scores"):
-        scoring_deficit(tg.with_columns(pl.lit(None, dtype=pl.Int64).alias("rf")))

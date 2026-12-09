@@ -936,6 +936,25 @@ def test_series_split_by_opponent_venue_and_a_gap_of_three_days():
     assert _series_of(gs) == [[0, 1], [2], [3], [4]]
 
 
+def test_prepared_series_preserves_observed_and_resampled_counts():
+    from sakalib.team_season import _prepare_series, _series_stats
+
+    # Three-game cards with/without draws, a partly decisive two-game card,
+    # and a single game. The random redraw may change wins but not the tie mask.
+    series = [[0, 1, 2], [3, 4], [5, 6, 7], [8]]
+    winners = ["a", None, "b", None, "a", "b", "b", "a", "a"]
+    p = dict.fromkeys(range(len(winners)), 0.5)
+    prepared, observed = _prepare_series("a", series, winners, p)
+    assert observed == {"n": 2, "counts": [0, 1, 0, 0],
+                        "expected": [0.125, 0.375, 0.375, 0.125],
+                        "g1_minus_rest": 0.0}
+    assert _series_stats("a", prepared, winners) == {"lost": 1, "disp": 0.2}
+    sim = ["a" if w is not None else None for w in winners]
+    assert _series_stats("a", prepared, sim) == {"lost": 0, "disp": 2.6}
+    zero, _ = _prepare_series("a", series, winners, dict.fromkeys(p, 1.0))
+    assert _series_stats("a", zero, winners) == {"lost": 1, "disp": None}
+
+
 def test_series_features_by_hand():
     from sakalib.team_season import series_features
     rows = [("2024-04-02", "d", "g", 3, 1), ("2024-04-03", "d", "g", 1, 2), ("2024-04-04", "d", "g", 4, 0),   # 2勝1敗
@@ -1859,16 +1878,22 @@ def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
 
     log5.reset_mock()
     series_stats = sa._series_stats
+    prepare_series = Mock(wraps=sa._prepare_series)
     recorded = {t: [] for t in teams}
+    plan_ids = {t: set() for t in teams}
 
-    def record_series(team, *args):
-        stats = series_stats(team, *args)
+    def record_series(team, prepared, winners):
+        plan_ids[team].add(id(prepared))
+        stats = series_stats(team, prepared, winners)
         recorded[team].append(stats)
         return stats
 
+    monkeypatch.setattr(sa, "_prepare_series", prepare_series)
     monkeypatch.setattr(sa, "_series_stats", record_series)
     result = sa.series_features(tg, sims=sims, _schedules=schedules)
     assert result.height == 4
+    assert prepare_series.call_count == len(teams)
+    assert all(len(ids) == 1 for ids in plan_ids.values())
     assert log5.call_count == len(directed) - (len(home_pairs) if sims else 0)
     schedule, = schedules
     assert set(schedule.match_probabilities) == directed

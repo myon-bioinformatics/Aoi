@@ -667,6 +667,51 @@ def test_net_and_env_are_a_rotation_of_scoring_and_prevention_gaps():
         assert (r["opp_net_gap_top_c"] + r["opp_env_gap_top_c"]) / 2 == pytest.approx(rf)
 
 
+def test_score_pair_counts_and_median_match_expanded_observations():
+    import random
+    import statistics
+    from collections import Counter
+    from sakalib import team_season as sa
+
+    rng = random.Random(20261209)
+    for n in range(1, 81):
+        pairs = [(rng.randrange(9), rng.randrange(9)) for _ in range(n)]
+        groups = sa._score_groups(("same", x, y) for x, y in pairs)
+        assert groups["same"] == Counter(pairs)
+        xs, ys, net = sa._marginals(groups["same"])
+        assert xs == Counter(x for x, _ in pairs)
+        assert ys == Counter(y for _, y in pairs)
+        assert net == sum((x > y) - (x < y) for x, y in pairs)
+        totals = Counter(x + y for x, y in pairs)
+        assert sa._score_median(totals) == statistics.median(x + y for x, y in pairs)
+        assert sa._allocation_stats(groups["same"]) == pytest.approx(
+            (*sa.allocation([x for x, _ in pairs], [y for _, y in pairs]),
+             net - sa.allocation([x for x, _ in pairs], [y for _, y in pairs])[0]))
+    with pytest.raises(ValueError, match="observed scores"):
+        sa._score_groups([("same", None, 0)])
+
+
+def test_full_table_shares_one_pair_count_pass(monkeypatch):
+    from unittest.mock import Mock
+    from sakalib import team_season as sa
+
+    tg = to_team_games(games([("2024-04-01", "d", "g", 3, 2),
+                              ("2024-04-02", "g", "d", 4, 3),
+                              ("2024-04-03", "d", "g", 1, 5),
+                              ("2024-04-04", "d", "g", 3, 2)]), TEAMS)
+    expected = [sa.allocation_table(tg), sa.rank_probability(tg), sa.win_loss_split(tg)]
+    call = Mock(wraps=sa._score_groups)
+    monkeypatch.setattr(sa, "_score_groups", call)
+    out = sa.season_table(tg, trajectory={"sims": 1})
+    assert call.call_count == 1
+    actual = {(r["season"], r["team"]): r for r in out.iter_rows(named=True)}
+    for frame in expected:
+        for row in frame.iter_rows(named=True):
+            other = actual[row["season"], row["team"]]
+            for k, v in row.items():
+                assert other[k] == (pytest.approx(v) if isinstance(v, float) else v), k
+
+
 def test_win_loss_split_by_hand():
     from sakalib.team_season import win_loss_split
     # 中日のホーム4試合: (1,0) 勝 (5,4) 勝 (0,3) 負 (2,6) 負。合計得点 1, 9, 3, 8 → 中央値 5.5

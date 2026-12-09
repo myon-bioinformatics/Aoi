@@ -69,13 +69,12 @@ def find_uses():
 
 
 def test_no_sibling_subproject_imports():
-    unexpected = find_uses() - KNOWN_EXCEPTIONS
-    assert not unexpected, f"Aoi の兄弟サブプロジェクトか scripts/ を使っている: {sorted(unexpected)}"
-
-
-def test_known_exceptions_are_still_used():
-    stale = KNOWN_EXCEPTIONS - find_uses()
-    assert not stale, f"使われなくなった例外を KNOWN_EXCEPTIONS から消す: {sorted(stale)}"
+    found = find_uses()
+    unexpected, stale = found - KNOWN_EXCEPTIONS, KNOWN_EXCEPTIONS - found
+    assert not (unexpected or stale), (
+        f"Aoi の兄弟サブプロジェクトか scripts/ を使っている: {sorted(unexpected)}; "
+        f"使われなくなった例外を KNOWN_EXCEPTIONS から消す: {sorted(stale)}"
+    )
 
 
 def test_benchmark_exception_is_limited_to_the_local_helper(tmp_path):

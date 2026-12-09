@@ -4,7 +4,7 @@ This records the migration in [QueRyu #97](https://github.com/myon-bioinformatic
 
 ## Verified current boundary
 
-- [`queryulib/graph_query.py`](../queryulib/graph_query.py) keeps explicit Cypher and SPARQL query construction and execution in QueRyu. General graph building, slicing, masking, perturbation, display, and numeric vector indexing are owned by [ONTO's knowledgegraph.py](https://github.com/myon-bioinformatics/ONTO/blob/main/knowledgegraph.py). The generic expected-link audit is owned by [the parent repository's mottainai.py](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/tools/mottainai.py).
+- [`queryulib/graph_query.py`](../queryulib/graph_query.py) keeps explicit Cypher and SPARQL query construction and execution in QueRyu. General graph building, slicing, masking, perturbation, display, and numeric vector indexing are owned by [ONTO's knowledgegraph.py](https://github.com/myon-bioinformatics/ONTO/blob/main/ontolib/knowledgegraph.py). The generic expected-link audit is owned by [the parent repository's mottainai.py](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/tools/mottainai.py).
 - [Binary acquisition](binary-acquisition.md) and the existing HTML snapshot contract retain QueRyu's polite HTTP transport, original bytes, SHA-256 verification, versioned acquisition history, and offline replay. CaChereCyCle's separately selected published assets must not replace raw acquisition receipts.
 
 ## Remaining transfers
@@ -30,7 +30,7 @@ One local run compared QueRyu's vendored `numpy_min` LAPACK backend (rank 32, th
 
 There are 23 plain paraphrases, but the expected IDs for 9 do not exist in this fixed source snapshot; this affects all three rankings. On the full 23, top-5 is 14, 14, and 13 respectively. ONTO newly loses **E25** from the top five. The all-unmatched probe returned no ONTO candidates, while legacy ranking returned a list. Explicit-ID selection still belongs to `suggest.written_id` (4/4 on this fixture), not either ranking. Do not reuse the existing SVD score threshold for lexical scores. The ONTO serializable index was 163,584 UTF-8 JSON bytes; legacy float/binary figures 18,560/1,288 cover only projected document vectors, not their projection or dictionary, and are not directly comparable. Times are single-host observations, not a steady-state performance guarantee.
 
-To reproduce the ranking counts with the listed checkouts, from QueRyu:
+Historical reproduction only: use the exact three commits listed above. The current lexical caller imports `ontolib.knowledgegraph` from the ONTO checkout root; the old flat path below is not a current supported entry.
 
 ```sh
 PYTHONPATH=".:../ONTO" python -B - <<'PY'

@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: main
+          ref: b8cedd53c6b8a5d5fc56d74dbd7591a3294c7fb9
           path: .test-deps/onto-retention
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,7 +64,7 @@ jobs:
           activate-environment: true
           enable-cache: true
           save-cache: false
-      - name: Compare Aoi / ONTO main with the existing QueRyu SVD
+      - name: Compare Aoi / verified ONTO with the existing QueRyu SVD
         env:
           AOI_ID_TRANSFER_RESULTS: ${{ github.workspace }}/.test-deps/aoi-retention/cycles/c001-chunichi/outputs
         run: python -S scripts/ci_checks.py id-transfer-eval

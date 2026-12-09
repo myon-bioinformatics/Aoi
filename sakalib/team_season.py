@@ -214,29 +214,40 @@ def _allocation_counts(xs: Counter, ys: Counter) -> tuple[float, float]:
 
 
 def _score_groups(rows):
-    """Group score observations as marginal counts and observed net wins."""
-    groups = {}
+    """Count distinct observed score pairs; retain no per-game score lists."""
+    groups = defaultdict(Counter)
     for key, rf, ra in rows:
-        if key not in groups:
-            groups[key] = [Counter(), Counter(), 0]
-        cell = groups[key]
-        cell[0][rf] += 1
-        cell[1][ra] += 1
-        cell[2] += _sign(rf - ra)
+        if rf is None or ra is None:
+            raise ValueError("score groups require observed scores")
+        groups[key][rf, ra] += 1
     return groups
 
 
+def _rollup_scores(groups, key):
+    out = defaultdict(Counter)
+    for k, cell in groups.items():
+        out[key(k)].update(cell)
+    return out
+
+
 def _combine_scores(cells):
+    out = Counter()
+    for cell in cells:
+        out.update(cell)
+    return out
+
+
+def _marginals(cell):
     xs, ys, net = Counter(), Counter(), 0
-    for a, b, n in cells:
-        xs.update(a)
-        ys.update(b)
-        net += n
+    for (rf, ra), n in cell.items():
+        xs[rf] += n
+        ys[ra] += n
+        net += n * _sign(rf - ra)
     return xs, ys, net
 
 
 def _allocation_stats(cell):
-    rf, ra, net = cell
+    rf, ra, net = _marginals(cell)
     exp, var = _allocation_counts(rf, ra)
     return exp, var, net - exp
 
@@ -245,6 +256,10 @@ def allocation_table(tg: pl.DataFrame) -> pl.DataFrame:
     """チーム×シーズンごとの配分効果（全試合、ホームだけ、ビジターだけ、層別の合計）。"""
     cells = _score_groups(((s, t, o, h), rf, ra) for s, t, o, h, rf, ra in
                           tg.select("season", "team", "opp", "is_home", "rf", "ra").iter_rows())
+    return _allocation_from_scores(cells)
+
+
+def _allocation_from_scores(cells):
     teams = defaultdict(dict)
     for (s, t, o, h), cell in cells.items():
         teams[s, t][o, h] = cell
@@ -482,17 +497,21 @@ def rank_probability(tg: pl.DataFrame) -> pl.DataFrame:
       sim_p_upper : 上位半分に入る確率
       sim_wpct    : 勝率の期待値
     """
-    from bisect import bisect_right
-
     cells = _score_groups(((s, lg, t), rf, ra) for s, lg, t, rf, ra in
                           tg.select("season", "league", "team", "rf", "ra").iter_rows())
+    return _rank_from_scores(cells)
+
+
+def _rank_from_scores(cells):
+    from bisect import bisect_right
+
     leagues = defaultdict(dict)
     for (s, lg, t), cell in cells.items():
         leagues[s, lg][t] = cell
     rows = []
     for (season, _), members in leagues.items():
         # Keep the probability distributions of only one league-season at a time.
-        pmf = {t: _season_wpct_pmf(cell[0], cell[1]) for t, cell in members.items()}
+        pmf = {t: _season_wpct_pmf(*_marginals(cell)[:2]) for t, cell in members.items()}
         tails = {}
         for team, (vals, probs) in pmf.items():
             acc, suffix = 0.0, [0.0] * (len(vals) + 1)
@@ -644,24 +663,50 @@ def win_loss_split(tg: pl.DataFrame, tie_weight: float = 0.0) -> pl.DataFrame:
     """
     if not 0.0 <= tie_weight <= 1.0:
         raise ValueError(f"tie_weight は 0 以上 1 以下: {tie_weight}")
-    tot = tg.with_columns(_t=pl.col("rf") + pl.col("ra")).group_by("season", "league").agg(pl.col("_t").median())
-    cut = {(s, lg): m for s, lg, m in tot.iter_rows()}
+    cells = _score_groups(((s, lg, t, h), rf, ra) for s, lg, t, h, rf, ra in
+                          tg.select("season", "league", "team", "is_home", "rf", "ra").iter_rows())
+    return _win_loss_from_scores(cells, tie_weight)
+
+
+def _score_median(counts):
+    """Median of integer score totals, without expanding repeated observations."""
+    from bisect import bisect_right
+    from itertools import accumulate
+
+    values = sorted(counts)
+    ends = list(accumulate(counts[v] for v in values))
+    n = ends[-1]
+    return (values[bisect_right(ends, (n - 1) // 2)] + values[bisect_right(ends, n // 2)]) / 2
+
+
+def _expected_score_pairs(parts, tie_weight):
+    for venue in (True, False):
+        xs, ys, _ = _marginals(parts.get(venue, {}))
+        n = xs.total()
+        for x, nx in xs.items():
+            for y, ny in ys.items():
+                w = nx * ny / n
+                if x != y:
+                    yield x, y, w
+                elif tie_weight:
+                    yield x + 1, y, tie_weight * w / 2
+                    yield x, y + 1, tie_weight * w / 2
+
+
+def _win_loss_from_scores(cells, tie_weight):
+    totals, teams = defaultdict(Counter), defaultdict(dict)
+    for (s, lg, t, h), cell in cells.items():
+        teams[s, lg, t][h] = cell
+        for (x, y), n in cell.items():
+            totals[s, lg][x + y] += n
+    cut = {k: _score_median(counts) for k, counts in totals.items()}
     keys = (("rf_win", "rf_win", "n_win"), ("rf_loss", "rf_loss", "n_loss"),
             ("wpct_low", "w_low", "d_low"), ("wpct_high", "w_high", "d_high"))
     rows = []
-    for (season, team), g in tg.group_by(["season", "team"], maintain_order=True):
-        m = cut[(season, g["league"][0])]
-        rf, ra, home = g["rf"].to_list(), g["ra"].to_list(), g["is_home"].to_list()
-        exp_pairs = []
-        for venue in (True, False):
-            cx = Counter(x for x, h in zip(rf, home) if h == venue)
-            cy = Counter(y for y, h in zip(ra, home) if h == venue)
-            n = sum(cx.values())
-            exp_pairs += [(x, y, cx[x] * cy[y] / n) for x in cx for y in cy]
-        if tie_weight:                           # 同点の組を、重みの半分ずつ 1 点差の勝ちと負けに振り分ける（残りは同点のまま）
-            exp_pairs = [q for x, y, w in exp_pairs for q in (((x, y, w),) if x != y else (
-                (x + 1, y, tie_weight * w / 2), (x, y + 1, tie_weight * w / 2), (x, y, (1 - tie_weight) * w)))]
-        act, exp = _wl_sums([(x, y, 1.0) for x, y in zip(rf, ra)], m), _wl_sums(exp_pairs, m)
+    for (season, league, team), parts in teams.items():
+        m = cut[season, league]
+        act = _wl_sums(((x, y, n) for cell in parts.values() for (x, y), n in cell.items()), m)
+        exp = _wl_sums(_expected_score_pairs(parts, tie_weight), m)
         row = {"season": season, "team": team}
         for name, num, den in keys:
             a = act[num] / act[den] if act[den] else None
@@ -680,8 +725,10 @@ def win_loss_split_eighth(tg: pl.DataFrame) -> pl.DataFrame:
     9 回裏が無い・サヨナラで攻撃が打ち切られるため（c001 の探索 kind_reask 第3〜5弾。勝ち試合の得点の差は 144 球団年中 133 が負、
     8 回までで作ると 71）。8 回に届かない試合は数えない。勝ち負けも 8 回までの得点で付け直す。
     """
-    t = tg.filter(pl.col("rf8").is_not_null() & pl.col("ra8").is_not_null()).with_columns(rf=pl.col("rf8"), ra=pl.col("ra8"))
-    out = win_loss_split(t)
+    cells = _score_groups(((s, lg, t, h), rf, ra) for s, lg, t, h, rf, ra in
+                          tg.select("season", "league", "team", "is_home", "rf8", "ra8").iter_rows()
+                          if rf is not None and ra is not None)
+    out = _win_loss_from_scores(cells, 0.0)
     return out.rename({c: f"{c}8" for c in out.columns if c.startswith("wl_")})
 
 
@@ -1844,12 +1891,19 @@ def season_table(tg: pl.DataFrame, trajectory: dict | None = None, wave_eps: flo
     cols = [c for c in st.columns if c not in (*rank_columns, *SCORING_COLUMNS, "k_var")]
     cols.insert(cols.index("wpct") + 1, "k_var")
     st = add_explanatory(st.select(*cols, *rank_columns, *SCORING_COLUMNS))
-    st = st.join(allocation_table(tg), on=["season", "team"], how="left")
+    # Read scores once for allocation, rank probabilities and win/loss split.
+    cells = _score_groups(((s, lg, t, o, h), rf, ra) for s, lg, t, o, h, rf, ra in
+                          tg.select("season", "league", "team", "opp", "is_home", "rf", "ra").iter_rows())
+    st = st.join(_allocation_from_scores({(s, t, o, h): cell for (s, lg, t, o, h), cell in cells.items()}),
+                 on=["season", "team"], how="left")
+    venues = _rollup_scores(cells, lambda k: (*k[:3], k[4]))
+    del cells
     st = st.select(*[c for c in st.columns if c not in SCORING_COLUMNS], *SCORING_COLUMNS)
-    st = st.join(rank_probability(tg), on=["season", "team"], how="left")
+    st = st.join(_rank_from_scores(_rollup_scores(venues, lambda k: k[:3])), on=["season", "team"], how="left")
     st = st.join(boundary_features(tg, st), on=["season", "team"], how="left")
     st = st.join(opponent_adjusted(tg, st), on=["season", "team"], how="left")
-    st = st.join(win_loss_split(tg), on=["season", "team"], how="left")
+    st = st.join(_win_loss_from_scores(venues, 0.0), on=["season", "team"], how="left")
+    del venues
     if "rf8" in tg.columns:   # 日程に 8 回までの得点があるときだけ
         st = st.join(win_loss_split_eighth(tg), on=["season", "team"], how="left")
     st = st.join(season_course(tg, st), on=["season", "team"], how="left")

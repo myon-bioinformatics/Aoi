@@ -116,6 +116,7 @@
 from __future__ import annotations
 
 import argparse, json, math, operator, random, sys, tomllib
+from bisect import bisect_right
 from collections import Counter, defaultdict; from datetime import date; from functools import cached_property; from pathlib import Path
 
 import polars as pl
@@ -503,8 +504,6 @@ def rank_probability(tg: pl.DataFrame) -> pl.DataFrame:
 
 
 def _rank_from_scores(cells):
-    from bisect import bisect_right
-
     leagues = defaultdict(dict)
     for (s, lg, t), cell in cells.items():
         leagues[s, lg][t] = cell
@@ -520,20 +519,23 @@ def _rank_from_scores(cells):
                 suffix[i] = acc
             tails[team] = (vals, suffix)
         allowed = len(members) // 2 - 1
+        descending = range(allowed, 0, -1)
         for team, (vals, probs) in pmf.items():
-            others = [t for t in members if t != team]
+            others = [tails[t] for t in members if t != team]
             p_up = 0.0
-            for v, pv in zip(vals, probs):
-                dp = [1.0] + [0.0] * (allowed + 1)
-                for other in others:
-                    ov, suf = tails[other]
-                    q = suf[bisect_right(ov, v)]
-                    nxt = [0.0] * (allowed + 2)
-                    for c, pc in enumerate(dp):
-                        nxt[c] += pc * (1 - q)
-                        nxt[min(c + 1, allowed + 1)] += pc * q
-                    dp = nxt
-                p_up += pv * sum(dp[: allowed + 1])
+            if allowed >= 0:
+                for v, pv in zip(vals, probs):
+                    # Above the cutoff, adding opponents cannot restore eligibility.
+                    # Update just the retained prefix, in reverse so the previous
+                    # lower count remains available. Keep the original addition order.
+                    dp = [1.0] + [0.0] * allowed
+                    for ov, suf in others:
+                        q = suf[bisect_right(ov, v)]
+                        below = 1 - q
+                        for c in descending:
+                            dp[c] = (0.0 + dp[c - 1] * q) + dp[c] * below
+                        dp[0] = 0.0 + dp[0] * below
+                    p_up += pv * sum(dp)
             rows.append({"season": season, "team": team, "sim_p_upper": p_up,
                          "sim_wpct": sum(v * pv for v, pv in zip(vals, probs))})
     return pl.DataFrame(rows, schema={"season": pl.Int32, "team": pl.Utf8, "sim_p_upper": pl.Float64, "sim_wpct": pl.Float64})
@@ -1178,8 +1180,9 @@ def _season_paths(days: list[list[tuple]], grid: dict, winners: list) -> dict:
         for info in grid.values():
             if i in info["index"]:
                 pct = {t: w[t] / (w[t] + l_[t]) if w[t] + l_[t] else 0.5 for t in info["teams"]}
+                ordered = sorted(pct.values())
                 for t in info["teams"]:
-                    paths[t][0].append(len(pct) - sum(p > pct[t] for p in pct.values()))  # 順位 = 1 + 上にいる球団の数
+                    paths[t][0].append(bisect_right(ordered, pct[t]))  # 同率は同じ高さ（上にいる球団だけを除く）
                     paths[t][1].append(w[t] - l_[t])
     return paths
 
@@ -1335,28 +1338,49 @@ def _series_of(games: list[tuple]) -> list[list[int]]:
     return out + ([[x[1] for x in cur]] if cur else [])
 
 
-def _series_stats(team: str, series: list[list[int]], winners: list, p: dict) -> dict:
-    """カードごとの勝ち数の数え上げ。p[g] はその試合に勝つ見込み（力が一定のとき）。"""
-    n = lost = g1w = g1n = rw = rn = 0
-    num = den = 0.0
-    counts = [0, 0, 0, 0]
+def _prepare_series(team: str, series: list[list[int]], winners: list, p: dict):
+    """Prepare fixed decisive games, expectations and observed-only features.
+
+    The simulation retains the observed tie mask and per-game probabilities.
+    Accumulate the variance in the original series order.
+    """
+    eligible = []
+    g1w = g1n = rw = rn = 0
+    den = 0.0
+    counts, exp = [0] * 4, [0.0] * 4
     for s in series:
-        dec = [g for g in s if winners[g] is not None]
-        w = sum(winners[g] == team for g in dec)
+        dec = tuple(g for g in s if winners[g] is not None)
         if len(dec) >= 2:
-            n, lost = n + 1, lost + (w < len(dec) - w)
-            num += (w - sum(p[g] for g in dec)) ** 2
+            eligible.append((dec, sum(p[g] for g in dec)))
             den += sum(p[g] * (1 - p[g]) for g in dec)
         if len(s) == 3 and len(dec) == 3:
-            counts[w] += 1
+            counts[sum(winners[g] == team for g in dec)] += 1
+            dist = [1.0]
+            for g in dec:
+                q = p[g]
+                dist = [(dist[k] if k < len(dist) else 0) * (1 - q) + (dist[k - 1] * q if k else 0)
+                        for k in range(len(dist) + 1)]
+            exp = [e + x for e, x in zip(exp, dist)]
         if len(s) >= 2:
-            if winners[s[0]] is not None:
-                g1n, g1w = g1n + 1, g1w + (winners[s[0]] == team)
-            for g in s[1:]:
-                if winners[g] is not None:
+            for g in dec:
+                if g == s[0]:
+                    g1n, g1w = g1n + 1, g1w + (winners[g] == team)
+                else:
                     rn, rw = rn + 1, rw + (winners[g] == team)
-    return {"n": n, "lost": lost, "disp": num / den if den else None, "counts": counts,
-            "g1_minus_rest": g1w / g1n - rw / rn if g1n and rn else None}
+    return (eligible, den), {"n": len(eligible), "counts": counts, "expected": exp,
+                             "g1_minus_rest": g1w / g1n - rw / rn if g1n and rn else None}
+
+
+def _series_stats(team: str, prepared, winners: list) -> dict:
+    """Count only the two features compared across actual and simulated seasons."""
+    eligible, den = prepared
+    lost = 0
+    num = 0.0
+    for dec, expected in eligible:
+        w = sum(winners[g] == team for g in dec)
+        lost += w < len(dec) - w
+        num += (w - expected) ** 2
+    return {"lost": lost, "disp": num / den if den else None}
 
 
 def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS, *, _schedules=None) -> pl.DataFrame:
@@ -1381,31 +1405,24 @@ def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS, *, _schedules=None)
             o = schedule.ordinals[di]
             by_team.setdefault(home, []).append((o, g, away, True))
             by_team.setdefault(away, []).append((o, g, home, False))
-        series = {t: _series_of(gs) for t, gs in by_team.items()}
         prob = {t: {g: schedule.match_probability(t, opp) for _, g, opp, _ in gs} for t, gs in by_team.items()}
-        actual = {t: _series_stats(t, series[t], winners, prob[t]) for t in by_team}
+        prepared, actual = {}, {}
+        for t, gs in by_team.items():
+            prepared[t], observed = _prepare_series(t, _series_of(gs), winners, prob[t])
+            actual[t] = observed | _series_stats(t, prepared[t], winners)
         rng = random.Random(season * 1000 + 24)
         compared, twice_below = Counter(), Counter()
         for _ in range(sims):
             sim = [None if win is None else (h if rng.random() < prob[h][g] else a)
                    for g, (win, (h, a)) in enumerate(zip(winners, pairs))]
             for t in by_team:
-                stats = _series_stats(t, series[t], sim, prob[t])
+                stats = _series_stats(t, prepared[t], sim)
                 for key in ("lost", "disp"):
                     v, ref = stats[key], actual[t][key]
                     if v is not None and ref is not None:
                         compared[t, key] += 1
                         twice_below[t, key] += 2 * (v < ref) + (v == ref)
         for t, a in actual.items():
-            exp = [0.0] * 4
-            for s in series[t]:
-                if len(s) == 3 and all(winners[g] is not None for g in s):
-                    dist = [1.0]
-                    for g in s:
-                        q = prob[t][g]
-                        dist = [(dist[k] if k < len(dist) else 0) * (1 - q) + (dist[k - 1] * q if k else 0) for k in range(len(dist) + 1)]
-                    exp = [e + x for e, x in zip(exp, dist)]
-
             def pct_below(key):
                 n = compared[t, key]
                 return twice_below[t, key] / (2 * n) if n else None
@@ -1414,7 +1431,7 @@ def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS, *, _schedules=None)
                          "series_lost_pct": pct_below("lost"), "series_disp": a["disp"],
                          "series_disp_pct": pct_below("disp"), "series_g1_minus_rest": a["g1_minus_rest"],
                          **{f"series3_w{k}": a["counts"][k] for k in range(4)},
-                         **{f"series3_w{k}_exp": exp[k] for k in range(4)}})
+                         **{f"series3_w{k}_exp": a["expected"][k] for k in range(4)}})
     schema = {"season": pl.Int32, "team": pl.Utf8, "series_n": pl.Int64, "series_lost": pl.Int64,
               "series_lost_share": pl.Float64, "series_lost_pct": pl.Float64, "series_disp": pl.Float64,
               "series_disp_pct": pl.Float64, "series_g1_minus_rest": pl.Float64,

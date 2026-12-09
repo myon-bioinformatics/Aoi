@@ -421,6 +421,40 @@ def test_rank_probability_separates_league_seasons_and_retains_all_ties():
     assert rank_probability(frame.head(0)).schema == rank_probability(frame).schema
 
 
+@pytest.mark.parametrize("size", range(1, 9))
+def test_rank_probability_matches_enumerated_opponent_events(size):
+    from collections import Counter
+    from itertools import product
+    from sakalib.team_season import _season_wpct_pmf, rank_probability
+
+    # Strong, weak, all-tie, mixed distributions, unequal sample counts,
+    # and both odd/even league sizes including the empty upper half.
+    scores = [
+        ([3, 0, 2, 5], [1, 3, 2, 0]),
+        ([9] * 3, [0] * 3),
+        ([0] * 3, [9] * 3),
+        ([1, 1], [1, 1]),
+        ([0, 2, 3], [1, 2, 4]),
+        ([1, 3, 0, 2], [2, 1, 0, 3]),
+    ]
+    teams = {str(i): scores[i % len(scores)] for i in range(size)}
+    distributions = {t: _season_wpct_pmf(Counter(rf), Counter(ra))
+                     for t, (rf, ra) in teams.items()}
+    actual = {r["team"]: r for r in rank_probability(_tg(teams)).iter_rows(named=True)}
+    for team, (values, probabilities) in distributions.items():
+        expected = 0.0
+        for value, probability in zip(values, probabilities):
+            above = [sum(p for v, p in zip(other_v, other_p) if v > value)
+                     for other, (other_v, other_p) in distributions.items() if other != team]
+            # Independent enumeration of subsets, not the production recurrence.
+            eligible = sum(math.prod(q if hit else 1 - q for q, hit in zip(above, events))
+                           for events in product((False, True), repeat=len(above))
+                           if sum(events) < size // 2)
+            expected += probability * eligible
+        assert actual[team]["sim_p_upper"] == pytest.approx(expected, abs=1e-12)
+        assert actual[team]["sim_wpct"] == pytest.approx(sum(v * p for v, p in zip(values, probabilities)))
+
+
 def test_streaks_ties_break_both():
     from sakalib.team_season import _streaks
     assert _streaks([1, 1, -1, -1, -1, 0, -1, 1, 1, 1, 1]) == (4, 3)
@@ -809,6 +843,32 @@ def test_cubic_fit_recovers_the_curve_and_its_peak_and_valley():
     assert cubic_extrema(c, 0.5) == [(pytest.approx(x2), "valley")]   # 線を引く範囲の外の山は数えない
 
 
+def test_season_paths_share_daily_order_without_changing_ties():
+    from sakalib.team_season import _season_paths
+
+    # Two leagues, opening draws, equal winning fractions, interleague games,
+    # different observation days and an unobserved final day in the C league.
+    days = [
+        [(0, "a", "b"), (1, "c", "d"), (2, "e", "f")],
+        [(3, "a", "b"), (4, "c", "d")],
+        [(5, "a", "e"), (6, "b", "f")],
+        [(7, "b", "c"), (8, "d", "a")],
+        [(9, "a", "c"), (10, "e", "f")],
+        [(11, "a", "b")],
+    ]
+    winners = [None, None, None, "a", "c", "e", "b", "b", "d", None, "f", "a"]
+    grid = {"C": {"teams": ["a", "b", "c", "d"], "index": {0, 1, 3, 4}},
+            "P": {"teams": ["e", "f"], "index": {0, 2, 4}}}
+    assert _season_paths(days, grid, winners) == {
+        "a": ([4, 4, 1, 1], [0, 1, -1, -1]),
+        "b": ([4, 2, 4, 4], [0, -1, 1, 1]),
+        "c": ([4, 4, 3, 3], [0, 1, 0, 0]),
+        "d": ([4, 2, 3, 3], [0, -1, 0, 0]),
+        "e": ([2, 2, 2], [0, 1, 0]),
+        "f": ([2, 1, 2], [0, -1, 0]),
+    }
+
+
 def test_season_trajectory_finds_a_peak_in_the_wins_minus_losses_line():
     from sakalib.team_season import season_trajectory
     # d と g の2球団だけのリーグで1日1試合。d は最初の15試合に勝ち、後の15試合に負ける（貯金 +15 から 0 へ）
@@ -874,6 +934,25 @@ def test_series_split_by_opponent_venue_and_a_gap_of_three_days():
           (7, 3, "g", False),                     # 球場が変わったら別のカード
           (8, 4, "t", False)]                     # 相手が変わったら別のカード
     assert _series_of(gs) == [[0, 1], [2], [3], [4]]
+
+
+def test_prepared_series_preserves_observed_and_resampled_counts():
+    from sakalib.team_season import _prepare_series, _series_stats
+
+    # Three-game cards with/without draws, a partly decisive two-game card,
+    # and a single game. The random redraw may change wins but not the tie mask.
+    series = [[0, 1, 2], [3, 4], [5, 6, 7], [8]]
+    winners = ["a", None, "b", None, "a", "b", "b", "a", "a"]
+    p = dict.fromkeys(range(len(winners)), 0.5)
+    prepared, observed = _prepare_series("a", series, winners, p)
+    assert observed == {"n": 2, "counts": [0, 1, 0, 0],
+                        "expected": [0.125, 0.375, 0.375, 0.125],
+                        "g1_minus_rest": 0.0}
+    assert _series_stats("a", prepared, winners) == {"lost": 1, "disp": 0.2}
+    sim = ["a" if w is not None else None for w in winners]
+    assert _series_stats("a", prepared, sim) == {"lost": 0, "disp": 2.6}
+    zero, _ = _prepare_series("a", series, winners, dict.fromkeys(p, 1.0))
+    assert _series_stats("a", zero, winners) == {"lost": 1, "disp": None}
 
 
 def test_series_features_by_hand():
@@ -1799,16 +1878,22 @@ def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
 
     log5.reset_mock()
     series_stats = sa._series_stats
+    prepare_series = Mock(wraps=sa._prepare_series)
     recorded = {t: [] for t in teams}
+    plan_ids = {t: set() for t in teams}
 
-    def record_series(team, *args):
-        stats = series_stats(team, *args)
+    def record_series(team, prepared, winners):
+        plan_ids[team].add(id(prepared))
+        stats = series_stats(team, prepared, winners)
         recorded[team].append(stats)
         return stats
 
+    monkeypatch.setattr(sa, "_prepare_series", prepare_series)
     monkeypatch.setattr(sa, "_series_stats", record_series)
     result = sa.series_features(tg, sims=sims, _schedules=schedules)
     assert result.height == 4
+    assert prepare_series.call_count == len(teams)
+    assert all(len(ids) == 1 for ids in plan_ids.values())
     assert log5.call_count == len(directed) - (len(home_pairs) if sims else 0)
     schedule, = schedules
     assert set(schedule.match_probabilities) == directed

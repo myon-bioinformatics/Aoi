@@ -135,7 +135,15 @@ EXPECTED = {
 def test_real_pages_agree_with_chromium(name):
     capture = json.loads((PAGES / f"{name}.json").read_text(encoding="utf-8"))
     assert capture["schema"] == "btk-browser-dom/1" and len(capture["provenance"]["commit"]) == 40
-    counts = an.observe_capture(capture)["aria_comparison"]["counts"]
+    # BrowserTestKit's existing real captures are the regression input.
+    # Compare complete reports, not only counts, and require one tree construction.
+    expected_names = an.observe_capture(capture)
+    expected_headings = ho.observe_capture(capture)
+    with patch.object(blueprobe, "_Tree", wraps=blueprobe._Tree) as builder:
+        combined = blueprobe.observe_accessibility(capture)
+    assert builder.call_count == 1
+    assert combined == {"names": expected_names, "headings": expected_headings}
+    counts = combined["names"]["aria_comparison"]["counts"]
     assert counts == {"match": 0, "css_generated": 0, "mismatch": 0, "browser_only": 0, "static_only": 0,
                       **EXPECTED[name]}
 
@@ -147,7 +155,7 @@ def test_browser_capture_rejects_missing_or_changed_evidence(change, tmp_path, c
         capture["html"] += "<button>changed</button>"
     else:
         del capture[change]
-    for observe in (an.observe_capture, ho.observe_capture):
+    for observe in (an.observe_capture, ho.observe_capture, blueprobe.observe_accessibility):
         with pytest.raises(ValueError):
             observe(capture)
     path = tmp_path / "capture.json"
@@ -155,6 +163,16 @@ def test_browser_capture_rejects_missing_or_changed_evidence(change, tmp_path, c
     for command in ("names", "headings", "references"):
         assert blueprobe.main([command, str(path)]) == 2
         assert capsys.readouterr().err
+
+
+def test_combined_accessibility_without_aria_snapshot():
+    html = '<main><h1>Title</h1><details><summary>More</summary><button>Hidden</button></details><button>Save</button></main>'
+    capture = {"schema": "btk-browser-dom/1", "source_kind": "dom", "html": html,
+               "html_sha256": hashlib.sha256(html.encode()).hexdigest(), "url": "https://example.test/"}
+    combined = blueprobe.observe_accessibility(capture)
+    assert combined == {"names": an.observe(html, capture["url"]), "headings": ho.observe(html, capture["url"])}
+    assert "aria_comparison" not in combined["names"]
+    assert any(row["name"] == "Hidden" and row["hidden"] for row in combined["names"]["records"])
 
 
 def test_css_generated_names_are_reported_separately():

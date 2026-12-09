@@ -13,25 +13,25 @@
     {
       "repository": "myon-bioinformatics/cli_args",
       "ref": "main",
-      "commit": "9f1c212dc96282f78bfe13336f9443398820aff4",
+      "commit": "c87754ff230a5e67f6487a4f249b2d9356d1f747",
       "source": "cli_args.py",
       "destination": "vendor/cli_args.py",
-      "blob_sha": "40af477b3b6919559a742d447b3300419db18942",
-      "sha256": "7c9ac97970c9973ead1c3cfb5ab6899d811a256dac1ad419e60605ff74b7a242"
+      "blob_sha": "6e8fff4b190d98e3148daf7856ea67004bd26994",
+      "sha256": "b9f957334de82034d4d11407eb20523bd0242fdac6215aaacd6c4435254b622f"
     },
     {
       "repository": "myon-bioinformatics/xprobe",
       "ref": "main",
-      "commit": "fa5563734092fe2e5023b5b6d4161638fc322b3b",
+      "commit": "ea2214bd0357c8dbf1f72c186f47e3546409f90b",
       "source": "xprobe.py",
       "destination": "vendor/xprobe.py",
-      "blob_sha": "3736dc734587928bd01ca723992e42d306793d3d",
-      "sha256": "a62d60365e853ef6cd759df42289979f4ff7a61fe623f8e9c4d182b376192c53"
+      "blob_sha": "5e8dffcf92526a5f14bb2794ce8b218b2fe759de",
+      "sha256": "d3f791c4a5962b9c4be5056690ab821b5342f2dbc6b07abf01173347f93a3de3"
     },
     {
       "repository": "myon-bioinformatics/xprobe",
       "ref": "main",
-      "commit": "02b1873db75811770c51303f264e982efa12156f",
+      "commit": "ea2214bd0357c8dbf1f72c186f47e3546409f90b",
       "source": "tests/fixtures/emoji_corpus.txt",
       "destination": "tests/cases/emoji_corpus.txt",
       "blob_sha": "fbad6eedfd850fd85da95ff23cbc4fb3cad2ebbf",
@@ -40,11 +40,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "e2332c1d055029356ea73372409f0724ab52cf14",
-      "source": "templates/AGENTS.md",
+      "commit": "5c2e011771d75ba7473381bb606bce4d7e88fce4",
+      "source": "templates/agents/BlueProbe.md",
       "destination": "AGENTS.md",
-      "blob_sha": "d82e6084c36c0c84bc81aae929563dd8dce39b80",
-      "sha256": "538b991a9dfdc409d37ce23b7e34ef352fa36ef5786cf870e7e505b3cf46b897"
+      "blob_sha": "6058761365a352e59e6b51b5b4663489b881a9c4",
+      "sha256": "d8c9b040342a7717712b1b672afedf0a2baaf291eaae364dd7d1020cb04c1f4c"
     }
   ]
 }

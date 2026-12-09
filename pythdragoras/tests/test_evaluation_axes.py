@@ -138,15 +138,29 @@ def test_saved_seed_registry_matches_every_registered_definition():
     assert len(loss)==2 and all(g['seed_count']==10 for g in loss)
 
 
-def test_cli_attaches_diagnostics_to_all_propositions(tmp_path, capsys):
+def test_cli_attaches_diagnostics_to_all_propositions(tmp_path, capsys, monkeypatch):
+    import hashlib
     from pythlib.season import main
-    assert main(['--season',str(CYCLE/'outputs/season.jsonl'),'--config',str(CYCLE/'analysis.toml'),
+    season = CYCLE/'outputs/season.jsonl'
+    seed = CYCLE/'outputs/exploratory/proposition-evaluation/seed-evaluation.json'
+    expected = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in (season, seed)}
+    reads = []
+    original = Path.open
+    def observed(path, *args, **kwargs):
+        if path in expected:
+            reads.append(path)
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, 'open', observed)
+    assert main(['--season',str(season),'--config',str(CYCLE/'analysis.toml'),
                  '--propositions',str(CYCLE/'propositions.toml'),'--seed-evaluation',
-                 str(CYCLE/'outputs/exploratory/proposition-evaluation/seed-evaluation.json'),
-                 '--outdir',str(tmp_path)])==0
+                 str(seed),'--outdir',str(tmp_path)])==0
+    assert reads == [season, seed]
+    ledger = list(map(json.loads, (tmp_path/'ledger.jsonl').read_text().splitlines()))
+    assert ledger and all(r['data_sha256'] == expected[season] for r in ledger)
     capsys.readouterr()
     rows=list(map(json.loads,(tmp_path/'propositions.jsonl').read_text().splitlines()))
     assert len(rows)==114 and all('metrics' in r and 'seed_sensitivity' in r for r in rows)
+    assert all(r['meta']['seed_evaluation_sha256'] == expected[seed] for r in rows)
     assert sum(r['seed_sensitivity']['groups'] is None for r in rows)==101
     md=(tmp_path/'index.md').read_text()
     assert md.count('| **P')==114 and 'Precision' in md and 'None' in md

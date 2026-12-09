@@ -279,7 +279,7 @@ def test_littlebit_drift_calls_live_cli_and_protects_committed_files(tmp_path, e
 
 @pytest.mark.parametrize("change", ["projection-tolerance", "mcc-contract"])
 def test_littlebit_live_generator_and_dependency_changes_are_detected(tmp_path, monkeypatch, change):
-    pl = pytest.importorskip("polars")
+    pytest.importorskip("polars")
     import itertools
     from pythlib import littlebit_holdout as lh
 
@@ -289,18 +289,28 @@ def test_littlebit_live_generator_and_dependency_changes_are_detected(tmp_path, 
              **{f"x{j}": bit for j, bit in enumerate(bits)}, "y": bool(bits[0] or bits[1])}
             for year in range(2010, 2018)
             for team, bits in enumerate(itertools.product((0, 1), repeat=3))]
-    frame = pl.DataFrame(rows)
-    spec = {"target": [{"col": "y", "op": "==", "value": True}],
-            "candidate": [{"col": f"x{j}", "op": "==", "value": 1} for j in range(3)],
-            "max_terms": 1, "max_conds": 1}
-    monkeypatch.setattr(lh.la, "load_cycle", lambda cycle: (frame, spec, {}))
-    for name in ("outputs/season.jsonl", "rule_candidates.toml", "analysis.toml"):
+    # Exercise the actual loader and its input receipts instead of maintaining
+    # a second, signature-coupled loader stub. All inputs are temporary.
+    inputs = {
+        "outputs/season.jsonl": "".join(json.dumps(row) + "\n" for row in rows),
+        "analysis.toml": "exclude = []\n",
+        "rule_candidates.toml": (
+            'max_terms = 1\nmax_conds = 1\n'
+            '[[target]]\ncol = "y"\nop = "=="\nvalue = true\n'
+            + "".join(f'[[candidate]]\ncol = "x{j}"\nop = "=="\nvalue = 1\n'
+                      for j in range(3))
+        ),
+    }
+    for name, content in inputs.items():
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("synthetic test input\n", encoding="utf-8")
+        path.write_bytes(content.encode("utf-8"))
+    expected_hashes = {name: hashlib.sha256(content.encode("utf-8")).hexdigest()
+                       for name, content in inputs.items()}
 
     def generate():
         report = lh.run_cycle(tmp_path, train_through=2015, min_train_years=2)
+        assert report["inputs_sha256"] == expected_hashes
         return _example_artifacts(report, lh.render_markdown(report).encode("utf-8"))
 
     expected = generate()

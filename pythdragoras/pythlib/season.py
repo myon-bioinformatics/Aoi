@@ -329,6 +329,7 @@ def summary_markdown(focus: str | None, exclusions: list[dict], cum: pl.DataFram
 
 def main(argv=None) -> int:
     import hashlib
+    from io import BytesIO
 
     from pythlib.propositions import (DataError, PropositionError, check_claims, evaluate, judge, label, ledger_summary,
                                       confirm_units, load, render, render_claims, render_confirmation, render_index,
@@ -354,7 +355,13 @@ def main(argv=None) -> int:
             hyps = tomllib.load(f).get("hypothesis", [])
     focus = cfg.get("focus", {}).get("team")
 
-    full = pl.read_ndjson(args.season)
+    if args.propositions:
+        raw = args.season.read_bytes()
+        data_sha = hashlib.sha256(raw).hexdigest()
+        full = pl.read_ndjson(BytesIO(raw))
+        del raw
+    else:
+        full = pl.read_ndjson(args.season)
     included, exclusions = apply_exclusions(full, cfg.get("exclude", []))
     # 除外したシーズンを、除外の記録から直接取り出す
     # （Series.unique() は polars 1.44.2 の Python 3.15 ベータで None を返したため使わない。2.0.0 では直っている）
@@ -391,12 +398,14 @@ def main(argv=None) -> int:
                 raise PropositionError(f"[confirm] の detail に、命題にない id がある: {', '.join(missing)}")
             meta = {"sha256": sha, "code_version": _code_version(), "file": str(args.propositions)}
             meta["evaluation_axes_code_sha256"] = hashlib.sha256((_TOP / "pythlib" / "propositions.py").read_bytes()).hexdigest()
-            meta["seed_evaluation_sha256"] = (hashlib.sha256(args.seed_evaluation.read_bytes()).hexdigest()
-                                               if args.seed_evaluation and args.seed_evaluation.exists() else None)
+            meta["seed_evaluation_sha256"] = None
             results = [{**evaluate(p, included, excluded, focus), "meta": meta} for p in props]
             if args.seed_evaluation:
                 try:
-                    seed_evidence = json.loads(args.seed_evaluation.read_text(encoding="utf-8"))
+                    raw = args.seed_evaluation.read_bytes()
+                    seed_evidence = json.loads(raw.decode("utf-8"))
+                    meta["seed_evaluation_sha256"] = hashlib.sha256(raw).hexdigest()
+                    del raw
                 except (OSError, ValueError) as exc:
                     raise DataError(f"cannot read seed evaluation: {exc}") from exc
                 attach_seed_evaluation(results, seed_evidence)
@@ -411,7 +420,6 @@ def main(argv=None) -> int:
         except AssertionError as e:
             print(f"[70] {e}", file=sys.stderr)
             return 70
-        data_sha = hashlib.sha256(args.season.read_bytes()).hexdigest()
         ledger = update_ledger(args.outdir / "ledger.jsonl", results, data_sha, meta["code_version"])
         for r in results:  # 台帳を見たうえで最終の判定（同じ id の再定義は 6）
             r["judgement"] = judge(r, ledger_summary(ledger, r["id"])["definitions"])

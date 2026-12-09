@@ -127,11 +127,11 @@ def test_core_results_are_integers(rows):
             assert all(type(v) is int for v in pair)
 
 
-def test_deterministic():
-    a = ls.measure()
-    b = ls.measure()
-    for x, y in zip(a, b):
-        assert x["result"]["region"] == y["result"]["region"] and x["result"]["iou"] == y["result"]["iou"]
+def test_deterministic(rows):
+    replay = ls.measure()
+    assert [row["name"] for row in replay] == list(rows)
+    for row in replay:
+        assert row["result"] == rows[row["name"]]["result"]
 
 
 def test_way3_uses_link_history_only():
@@ -141,7 +141,8 @@ def test_way3_uses_link_history_only():
     assert set(inspect.signature(engine.way3).parameters) == {"links"}
     region = engine.way3(w2["links"])["region"]
     assert region == engine.run(image, truth)["region"]
-    assert engine.way3([])["region"] == set() and engine.way3([])["center"] is None
+    empty = engine.way3([])
+    assert empty["region"] == set() and empty["center"] is None
 
 
 @pytest.mark.parametrize("name", list(THRESHOLDS))

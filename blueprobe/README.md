@@ -187,7 +187,7 @@ Each subproject of the parent [Aoi](https://github.com/myon-bioinformatics/Aoi) 
 
 | Repository | Where to look | Contents |
 |---|---|---|
-| [MAKIMONO](https://github.com/myon-bioinformatics/MAKIMONO) | `src/makimono/adapters/html_snapshot.py`, `css_inspect.py`, `source_access.py`, `docs/source-access.md` | Offline extraction of saved HTML, CSS inspection, source access (canonical source fetched by a fixed SHA, connected optionally) |
+| [MAKIMONO](https://github.com/myon-bioinformatics/MAKIMONO) | `makimono.py` (`extract`, `extract_snapshot`, CSS inspection), `docs/source-access.md` | Offline extraction of saved HTML, CSS inspection, source access (canonical source fetched by a fixed SHA, connected optionally) |
 | [BrowserTestKit](https://github.com/myon-bioinformatics/BrowserTestKit) | `btklib/page_text.py`, `examples/capture_browser_dom.py`, `docs/dom-capture.md`, `fixtures/page_text/` | Page body text extraction and browser DOM capture |
 | [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) | `docs/local-dom-lab.md`, `tools/dom_lab.py`, `tests/integration/test_gradio_dom.py` | Local DOM lab and DOM evidence |
 | [flutter_navigation_basic](https://github.com/myon-bioinformatics/flutter_navigation_basic) | `e2e/tests/*.spec.ts` | DOM observation of Flutter Web screens (Playwright) |
@@ -217,7 +217,7 @@ Changing extraction conditions or rerunning on the same page makes no network re
 
 ```python
 from blueprobe import HtmlSource, inspect
-from makimono.adapters.html_snapshot import extract
+from makimono import extract
 
 source = HtmlSource(selector="main#calendar > .day", extractor=extract)
 rows = inspect(source, saved_pages, records_out)
@@ -240,7 +240,7 @@ Any supplier uses `inspect_snapshots(source, supplier)`; QueRyu uses `inspect_qu
 bodies. By default it uses the latest rows; specifying `entries` uses rows from the selected fetch points.
 NPB parsers are passed the source HTML as is. A snapshot-aware `HtmlSource` is passed
 the `Cache.snapshot()` envelope, which is verified and extracted with the existing
-`makimono.source_access.extract_snapshot`.
+`makimono.extract_snapshot`.
 No custom validator or HTML parser is added.
 Reparsing here means extracting HTML structure and reading observed values. Aggregation and metric calculation are handled by
 [SakAnalytics](https://github.com/myon-bioinformatics/SakAnalytics), and hypothesis evaluation by
@@ -291,10 +291,10 @@ Reparsing the same source text any number of times makes no new GETs. Normal NPB
 ### Reproducing offline integration with MAKIMONO
 
 CI's `test` job runs the full suite on Python 3.12 and 3.15 with
-`--require-blueprobe-lab-integration`. It checks out MAKIMONO at main
-into `.test-deps/lab` and adds its `src` directory to `PYTHONPATH`. The checkout
-check prints the observed MAKIMONO commit; the fixtures verify the actual import
-origins of `html_snapshot`, `css_inspect`, and `source_access`. All imports use the canonical `makimono` package directly.
+`--require-blueprobe-lab-integration`. It checks out verified MAKIMONO commit `1b0687778467147615eb5e2558cd032167d3728d`
+into `.test-deps/lab` and adds the checkout root to `PYTHONPATH`. The checkout
+check verifies the MAKIMONO commit; the fixtures check the public module and
+underlying function origins. All calls use the canonical `makimono.py` public API.
 
 MAKIMONO owns HTML/CSS extraction and snapshot validation. BlueProbe supplies
 saved inputs, invokes those APIs, and checks observations. QueRyu supplies verified
@@ -305,20 +305,23 @@ Run from this repository's root. Checkouts are prepared before the offline tests
 ```bash
 mkdir -p .test-deps
 git clone --branch main https://github.com/myon-bioinformatics/MAKIMONO.git .test-deps/lab
+git -C .test-deps/lab checkout 1b0687778467147615eb5e2558cd032167d3728d
 git clone --branch main https://github.com/myon-bioinformatics/QueRyu.git .test-deps/queryu
-export AOI_LAB_SOURCE_ROOT="$PWD/.test-deps/lab/src"
+export AOI_LAB_SOURCE_ROOT="$PWD/.test-deps/lab"
 export PYTHONPATH="$PWD/.test-deps/queryu:$AOI_LAB_SOURCE_ROOT"
 uv sync --locked
 uv run --locked --python 3.15 python - <<'PY'
 import os
 from pathlib import Path
-from makimono.adapters import css_inspect, html_snapshot
-from makimono import source_access
+import makimono
 root = Path(os.environ['AOI_LAB_SOURCE_ROOT']).resolve()
-for module in (html_snapshot, css_inspect):
-    expected = root / 'makimono/adapters' / (module.__name__.rsplit('.', 1)[1] + '.py')
-    assert Path(module.__file__).resolve() == expected, module.__file__
-assert Path(source_access.__file__).resolve() == root / 'makimono/source_access.py'
+assert Path(makimono.__file__).resolve() == root / 'makimono.py'
+for name, relative in {
+    'extract': 'makimonolib/adapters/html_snapshot.py',
+    'inspect_css': 'makimonolib/adapters/css_inspect.py',
+    'extract_snapshot': 'makimonolib/source_access.py',
+}.items():
+    assert Path(getattr(makimono, name).__code__.co_filename).resolve() == root / relative
 PY
 uv run --locked --python 3.15 pytest -q --require-blueprobe-lab-integration \
   tests/test_blueprobe_html_source.py::test_optional_real_lab_extractor_reuses_all_calendar_rows \

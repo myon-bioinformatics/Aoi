@@ -19,14 +19,16 @@ if __name__ == "__main__" and not __package__:
 from probelib import load_cli_args
 
 
-def cmd_verify_checkouts(root: Path, *, aoi_sha: str) -> int:
-    """Confirm the exact resolved Aoi HEAD, a MAKIMONO (main) checkout, and a clean QueRyu (main) source."""
+def cmd_verify_checkouts(root: Path, *, aoi_sha: str, lab_sha: str) -> int:
+    """Confirm the exact resolved Aoi HEAD, the pinned MAKIMONO checkout, and a clean QueRyu (main) source."""
     deps = root / ".test-deps"
     cli = load_cli_args()
     got_aoi = cli.run_command(cli.Command(["git", "-C", str(deps / "aoi"), "rev-parse", "HEAD"]), check=True).stdout.strip()
     if got_aoi != aoi_sha:
         _fail(f"Aoi HEAD mismatch: expected {aoi_sha}, got {got_aoi}")
     got_lab = cli.run_command(cli.Command(["git", "-C", str(deps / "lab"), "rev-parse", "HEAD"]), check=True).stdout.strip()
+    if got_lab != lab_sha:
+        _fail(f"MAKIMONO HEAD mismatch: expected {lab_sha}, got {got_lab}")
     print(f"MAKIMONO {got_lab}")
     blob = cli.run_command_bytes(
         cli.Command(["git", "-C", str(deps / "queryu"), "show", "HEAD:queryu.py"]),
@@ -40,11 +42,12 @@ def cmd_verify_checkouts(root: Path, *, aoi_sha: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    verify = sub.add_parser("verify-checkouts", help="Verify the Aoi, MAKIMONO (main) and QueRyu (main) checkouts.")
+    verify = sub.add_parser("verify-checkouts", help="Verify the Aoi, pinned MAKIMONO and QueRyu checkouts.")
     verify.add_argument("--aoi-sha", required=True, help="Expected Aoi commit SHA.")
+    verify.add_argument("--lab-sha", required=True, help="Expected MAKIMONO commit SHA.")
     args = parser.parse_args(argv)
     if args.command == "verify-checkouts":
-        return cmd_verify_checkouts(ROOT, aoi_sha=args.aoi_sha)
+        return cmd_verify_checkouts(ROOT, aoi_sha=args.aoi_sha, lab_sha=args.lab_sha)
     raise SystemExit(2)
 
 

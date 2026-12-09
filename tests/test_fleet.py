@@ -294,16 +294,32 @@ def test_ci_checkout_uses_provider_checked_execution(monkeypatch, tmp_path):
     from types import SimpleNamespace
 
     module = run_path(str(ROOT / "scripts/ci_checks.py"))
-    shared = module["cli_args"]
+    shared, ghi = module["cli_args"], module["ghi"]
+    assert ghi is load_vendored("dragowing_ci_gh_identity", "vendor/gh_identity/gh_identity.py")
+    verify = module["cmd_verify_aoi"]
+    def git(*args):
+        return shared.run_command(shared.Command(["git", "-C", str(tmp_path), *args]), check=True).stdout.strip()
+    git("init", "-q")
+    git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+        "-c", "commit.gpgsign=false", "commit", "-qm", "fixture", "--allow-empty")
+    expected = git("rev-parse", "HEAD")
+    summary = tmp_path / "summary"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     calls = []
-    expected = "a" * 40
     def observe(command, **kwargs):
         calls.append((command.argv, kwargs))
-        return SimpleNamespace(stdout=expected + "\n", returncode=0)
+        return SimpleNamespace(stdout="", returncode=0)
     monkeypatch.setattr(shared, "run_command", observe)
-    assert module["cmd_verify_aoi"](aoi_dir=tmp_path, expected_sha=expected, summary_heading="fixture") == 0
-    assert calls[0] == (("git", "-C", str(tmp_path), "rev-parse", "HEAD"), {"check": True, "capture": True})
-    assert calls[1] == (("uv", "--version"), {"check": True, "capture": False})
+    assert verify(aoi_dir=tmp_path, expected_sha=expected) == 0
+    assert summary.read_text(encoding="utf-8") == f"Aoi {expected}\n"
+    with pytest.raises(SystemExit, match="invalid AOI_SHA"):
+        verify(aoi_dir=tmp_path, expected_sha="invalid")
+    with pytest.raises(SystemExit, match="!= expected"):
+        verify(aoi_dir=tmp_path, expected_sha="0" * 40)
+    with pytest.raises((ghi.GitInspectionError, OSError, ValueError)):
+        verify(aoi_dir=tmp_path / "missing", expected_sha=expected)
+    assert calls == [(("uv", "--version"), {"check": True, "capture": False})]
+    assert summary.read_text(encoding="utf-8") == f"Aoi {expected}\n"
 
 
 def test_sparse_resolve_bootstrap_needs_no_drawing_module(tmp_path):

@@ -31,7 +31,7 @@ Topics: datasets, fetch support, Cypher, SPARQL, automation
 ## グラフのクエリ言語（Cypher / SPARQL）
 
 **QueRyuは問い合わせの生成・発行・取得を担当する。** グラフそのものの構築、部分抽出、回転、マスク、意地悪テスト、可視化は
-[ONTO `knowledgegraph.py`](https://github.com/myon-bioinformatics/ONTO/blob/main/knowledgegraph.py) を正本とする。
+[ONTO `knowledgegraph.py`](https://github.com/myon-bioinformatics/ONTO/blob/main/ontolib/knowledgegraph.py) を正本とする。
 RDFの語彙・主語述語目的語・型付きリテラルの解釈はONTOの `ontology.py` が担当する。
 汎用の期待リンクの欠落検査は [親の `tools/mottainai.py`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/tools/mottainai.py) に集約した。
 

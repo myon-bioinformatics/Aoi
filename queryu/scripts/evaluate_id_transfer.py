@@ -7,7 +7,7 @@ Run from the QueRyu root with the sibling checkouts at main; see
 from __future__ import annotations
 
 import argparse
-import importlib.util
+from importlib import import_module
 import json
 import statistics
 import subprocess
@@ -51,12 +51,17 @@ def verify_inputs(aoi_root: Path) -> None:
 
 
 def load_onto(onto_root: Path):
-    path = onto_root / "ontolib" / "knowledgegraph.py"
+    root = onto_root.resolve()
+    path = root / "ontolib" / "knowledgegraph.py"
     if not path.is_file():
         raise FileNotFoundError(path)
-    spec = importlib.util.spec_from_file_location("onto_retention_knowledgegraph", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    sys.path.insert(0, str(root))
+    try:
+        module = import_module("ontolib.knowledgegraph")
+    finally:
+        sys.path.pop(0)
+    if Path(module.__file__).resolve() != path:
+        raise ValueError(f"unexpected ONTO origin: {module.__file__}; expected {path}")
     return module
 
 

@@ -1242,7 +1242,9 @@ def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = 
         paths = _season_paths(days, grid, winners)
         actual = fit(paths)
         match_prob = {(h, a): log5(pct[h], pct[a]) for h, a in dict.fromkeys(pairs)} if sims else {}
-        rng, base, settles = random.Random(season * 1000 + 22), Counter(), {t: [] for t in actual}
+        rng, base = random.Random(season * 1000 + 22), Counter()
+        settle_ref = {t: math.inf if wv["settle_x"] is None else wv["settle_x"]
+                      for t, (_, _, wv, _) in actual.items()}
         for _ in range(sims):
             sim = [None if win is None else (h if rng.random() < match_prob[h, a] else a)
                    for win, (h, a) in zip(winners, pairs)]
@@ -1251,7 +1253,8 @@ def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = 
                     base[(t, name, "peak")] += s_["peak"]
                     base[(t, name, "valley")] += s_["valley"]
                 base[(t, "wave", "osc")] += wv["period"] is not None
-                settles[t].append(math.inf if wv["settle_x"] is None else wv["settle_x"])
+                v = math.inf if wv["settle_x"] is None else wv["settle_x"]
+                base[(t, "wave", "settle")] += 2 * (v < settle_ref[t]) + (v == settle_ref[t])
                 if t in clinch_x:
                     base[(t, "wl", "after")] += wl["peak"] and wl["peak_x"] > clinch_x[t]
         for lg, info in grid.items():
@@ -1268,15 +1271,13 @@ def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = 
                 row["traj_wl_peak_after_clinch_base"] = None if cx is None or not sims else base[(t, "wl", "after")] / sims
                 fitted = [cr[0] + cr[1] * x + cr[2] * x * x + cr[3] * x ** 3 for x in info["xs"]]
                 row["traj_rank_rmse"] = math.sqrt(sum((y - f) ** 2 for y, f in zip(paths[t][0], fitted)) / len(fitted))
-                mine = math.inf if wv["settle_x"] is None else wv["settle_x"]
                 h1 = waves[(lg, "h1")]
                 w1 = wave_fit(paths[t][0][: info["half"]], h1, info["lo"]) if h1 else None
                 row["wave_limit_rank_h1"] = None if w1 is None or w1["limit"] is None else n_teams + 1 - w1["limit"]
                 row |= {"wave_limit_rank": None if wv["limit"] is None else n_teams + 1 - wv["limit"],
                         "wave_end_rank": n_teams + 1 - wv["end"], "wave_decay": wv["decay"], "wave_period": wv["period"],
                         "wave_osc": wv["period"] is not None, "wave_settle_x": wv["settle_x"], "wave_rmse": wv["rmse"],
-                        "wave_settle_pct": (sum(v < mine for v in settles[t]) + 0.5 * sum(v == mine for v in settles[t]))
-                        / sims if sims else None,
+                        "wave_settle_pct": base[(t, "wave", "settle")] / (2 * sims) if sims else None,
                         "wave_osc_base": base[(t, "wave", "osc")] / sims if sims else None}
                 if wave_eps is not None:
                     row["wave_lifted"] = bool(wv["boundary"])
@@ -1367,12 +1368,18 @@ def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS) -> pl.DataFrame:
         series = {t: _series_of(gs) for t, gs in by_team.items()}
         prob = {t: {g: log5(pct[t], pct[opp]) for _, g, opp, _ in gs} for t, gs in by_team.items()}
         actual = {t: _series_stats(t, series[t], winners, prob[t]) for t in by_team}
-        rng, reps = random.Random(season * 1000 + 24), {t: [] for t in by_team}
+        rng = random.Random(season * 1000 + 24)
+        compared, twice_below = Counter(), Counter()
         for _ in range(sims):
             sim = [None if win is None else (h if rng.random() < prob[h][g] else a)
                    for g, (win, (h, a)) in enumerate(zip(winners, pairs))]
             for t in by_team:
-                reps[t].append(_series_stats(t, series[t], sim, prob[t]))
+                stats = _series_stats(t, series[t], sim, prob[t])
+                for key in ("lost", "disp"):
+                    v, ref = stats[key], actual[t][key]
+                    if v is not None and ref is not None:
+                        compared[t, key] += 1
+                        twice_below[t, key] += 2 * (v < ref) + (v == ref)
         for t, a in actual.items():
             exp = [0.0] * 4
             for s in series[t]:
@@ -1383,13 +1390,13 @@ def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS) -> pl.DataFrame:
                         dist = [(dist[k] if k < len(dist) else 0) * (1 - q) + (dist[k - 1] * q if k else 0) for k in range(len(dist) + 1)]
                     exp = [e + x for e, x in zip(exp, dist)]
 
-            def pct_below(key, value):
-                vs = [r[key] for r in reps[t] if r[key] is not None]
-                return (sum(v < value for v in vs) + 0.5 * sum(v == value for v in vs)) / len(vs) if vs and value is not None else None
+            def pct_below(key):
+                n = compared[t, key]
+                return twice_below[t, key] / (2 * n) if n else None
             rows.append({"season": season, "team": t, "series_n": a["n"], "series_lost": a["lost"],
                          "series_lost_share": a["lost"] / a["n"] if a["n"] else None,
-                         "series_lost_pct": pct_below("lost", a["lost"]), "series_disp": a["disp"],
-                         "series_disp_pct": pct_below("disp", a["disp"]), "series_g1_minus_rest": a["g1_minus_rest"],
+                         "series_lost_pct": pct_below("lost"), "series_disp": a["disp"],
+                         "series_disp_pct": pct_below("disp"), "series_g1_minus_rest": a["g1_minus_rest"],
                          **{f"series3_w{k}": a["counts"][k] for k in range(4)},
                          **{f"series3_w{k}_exp": exp[k] for k in range(4)}})
     schema = {"season": pl.Int32, "team": pl.Utf8, "series_n": pl.Int64, "series_lost": pl.Int64,

@@ -1766,14 +1766,68 @@ def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
     log5 = Mock(wraps=sa.log5)
     monkeypatch.setattr(sa, "_season_paths", paths)
     monkeypatch.setattr(sa, "log5", log5)
+
+    # Collect the actual and simulated values only in the test. The production
+    # implementation must give the same result without retaining these lists.
+    wave_values = []
+    wave_fit = sa.wave_fit
+
+    def record_wave(*args, **kwargs):
+        fit = wave_fit(*args, **kwargs)
+        wave_values.append(math.inf if fit["settle_x"] is None else fit["settle_x"])
+        return fit
+
+    monkeypatch.setattr(sa, "wave_fit", record_wave)
     result = sa.season_trajectory(tg, sims=sims, min_games=1)
     assert result.height == 4
     assert paths.call_count == 1 + sims
     assert log5.call_count == (pairs if sims else 0)
+    teams = sorted(result["team"].to_list())
+    # Four teams in one league, each full fit is in team order. Half-season
+    # fits happen only after all simulations have finished.
+    for row in result.iter_rows(named=True):
+        i = teams.index(row["team"])
+        mine = wave_values[i]
+        expected_mine = math.inf if row["wave_settle_x"] is None else row["wave_settle_x"]
+        assert mine == expected_mine
+        vs = [wave_values[len(teams) * j + i] for j in range(1, sims + 1)]
+        expected = (sum(v < mine for v in vs) + 0.5 * sum(v == mine for v in vs)) / sims if sims else None
+        assert row["wave_settle_pct"] == expected
+
     log5.reset_mock()
+    series_stats = sa._series_stats
+    recorded = {t: [] for t in teams}
+
+    def record_series(team, *args):
+        stats = series_stats(team, *args)
+        recorded[team].append(stats)
+        return stats
+
+    monkeypatch.setattr(sa, "_series_stats", record_series)
     result = sa.series_features(tg, sims=sims)
     assert result.height == 4
     assert log5.call_count == 2 * home.height
+    for row in result.iter_rows(named=True):
+        actual, *reps = recorded[row["team"]]
+        assert len(reps) == sims
+        for key in ("lost", "disp"):
+            mine = actual[key]
+            vs = [r[key] for r in reps if r[key] is not None]
+            expected = ((sum(v < mine for v in vs) + 0.5 * sum(v == mine for v in vs)) / len(vs)
+                        if vs and mine is not None else None)
+            assert row[f"series_{key}_pct"] == expected
+
+
+def test_series_simulation_all_ties_and_no_trials():
+    from sakalib.team_season import series_features
+
+    tg = to_team_games(games([("2024-04-01", "d", "g", 1, 1),
+                              ("2024-04-02", "d", "g", 2, 2)]), TEAMS)
+    for sims in (0, 5):
+        for row in series_features(tg, sims=sims).iter_rows(named=True):
+            assert row["series_lost_pct"] == (0.5 if sims else None)
+            assert row["series_disp"] is None
+            assert row["series_disp_pct"] is None
 
 
 def test_clinch_all_ties_remain_undecided():

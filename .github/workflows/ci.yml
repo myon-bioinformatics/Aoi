@@ -165,7 +165,7 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [changes, resolve-vendor, test, actionlint, python-result-parity]
+    needs: [changes, resolve-vendor, test, actionlint, python-result-parity, follow-main]
     if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
@@ -177,6 +177,22 @@ jobs:
       artifact-pattern: junit-*
       output-artifact: failure-identity
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
+
+  # 🔁 own sources follow main: on schedule, take main of own repositories and push to main
+  follow-main:
+    if: github.event_name == 'schedule'
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-follow-main.yml@main
+    permissions:
+      contents: write
+    with:
+      # The suite reads Aoi, BlueProbe and NagoyAction main, as the test job does.
+      check: >-
+        rm -rf "$RUNNER_TEMP/deps" &&
+        git clone -q --depth 1 https://github.com/myon-bioinformatics/Aoi "$RUNNER_TEMP/deps/aoi" &&
+        git clone -q --depth 1 https://github.com/myon-bioinformatics/BlueProbe "$RUNNER_TEMP/deps/blueprobe" &&
+        git clone -q --depth 1 https://github.com/myon-bioinformatics/NagoyAction "$RUNNER_TEMP/deps/nagoyaction" &&
+        AOI_ROOT="$RUNNER_TEMP/deps/aoi" NAGOYA_ROOT="$RUNNER_TEMP/deps/nagoyaction"
+        PYTHONPATH="$RUNNER_TEMP/deps/blueprobe" uv run --locked pytest -q
 
   actionlint:
     needs: changes

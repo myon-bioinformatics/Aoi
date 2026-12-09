@@ -541,23 +541,25 @@ def boundary_features(tg: pl.DataFrame, st: pl.DataFrame) -> pl.DataFrame:
       max_lose_streak_d              : 最長連敗 − 同じ年・同じリーグの他球団の平均
     最終順位を使う指標（vs_upper など）は、勝ち負けで決まった順位から逆にたどる面がある（相手の順位も自分との試合で決まる）。
     """
-    rank = {(r["season"], r["team"]): (r["rank"], r["league"], r["upper_half"]) for r in st.iter_rows(named=True)}
+    rank = {(s, t): (r, lg, up) for s, t, r, lg, up in
+            st.select("season", "team", "rank", "league", "upper_half").iter_rows()}
+    sizes = Counter((s, lg) for (s, _), (_, lg, _) in rank.items())
     rows = []
     for (season, team), g in tg.sort("date").group_by(["season", "team"], maintain_order=True):
         my_rank, league, _ = rank[(season, team)]
-        res = [(a > b) - (a < b) for a, b in zip(g["rf"].to_list(), g["ra"].to_list())]
+        rf, ra = g["rf"].to_list(), g["ra"].to_list()
+        res = [(a > b) - (a < b) for a, b in zip(rf, ra)]
         opps = g["opp"].to_list()
         same = [(r, rank[(season, o)]) for r, o in zip(res, opps) if rank[(season, o)][1] == league]
         def wpct(rs):
             w, l_ = sum(x > 0 for x in rs), sum(x < 0 for x in rs)
             return w / (w + l_) if w + l_ else None
         other34 = {3: 4, 4: 3}.get(my_rank)
-        rf, ra = g["rf"].to_list(), g["ra"].to_list()
         half = len(rf) // 2
         win_s, lose_s = _streaks(res)
         near = [r for r, (rk, _, _) in same if abs(rk - my_rank) == 1]
         pair = [r for r, (rk, _, _) in same if rk == other34] if other34 else []
-        size = sum(1 for k, v in rank.items() if k[0] == season and v[1] == league)
+        size = sizes[season, league]
         cut = size // 2  # 上位半分の最後の順位（6球団なら3位）
         rows.append({
             "season": season, "team": team,
@@ -579,14 +581,7 @@ def boundary_features(tg: pl.DataFrame, st: pl.DataFrame) -> pl.DataFrame:
     out = out.with_columns(focus_gap=pl.col("vs_battle_wpct") - pl.col("vs_top_wpct"))
     over = ["season", "league"]
     out = out.with_columns(**{f"{c}_d": _vs_others(c, over) for c in ("max_lose_streak", "vs_lower_wpct")})
-    # 3位と4位の間で、相手（4位なら3位、3位なら4位。同率で複数いれば平均）との差
-    is34 = pl.col("rank").is_in([3, 4])
-    for c in ("vs_lower_wpct", "vs_battle_wpct", "focus_gap"):
-        partner = out.filter(is34).group_by([*over, "rank"]).agg(pl.col(c).mean().alias("_m"))
-        partner = partner.with_columns(rank=7 - pl.col("rank"))  # 3 ↔ 4
-        out = out.join(partner, on=[*over, "rank"], how="left").with_columns(
-            **{f"pair34_{c}_diff": pl.when(is34).then(pl.col(c) - pl.col("_m"))}).drop("_m")
-    return out.drop("league", "rank")
+    return _pair34_diff(out, ["vs_lower_wpct", "vs_battle_wpct", "focus_gap"]).drop("league", "rank")
 
 
 def _others_mean(x: pl.Expr, over=("season", "league")) -> pl.Expr:
@@ -1362,12 +1357,15 @@ def _pair34_diff(out: pl.DataFrame, cols: list[str]) -> pl.DataFrame:
     """3位と4位の間で、相手（4位なら3位、3位なら4位。同率で複数いれば平均）との差。他の順位は空。"""
     over = ["season", "league"]
     is34 = pl.col("rank").is_in([3, 4])
-    for c in cols:
-        partner = out.filter(is34).group_by([*over, "rank"]).agg(pl.col(c).mean().alias("_m"))
-        partner = partner.with_columns(rank=7 - pl.col("rank"))  # 3 ↔ 4
-        out = out.join(partner, on=[*over, "rank"], how="left").with_columns(
-            **{f"pair34_{c}_diff": pl.when(is34).then(pl.col(c) - pl.col("_m"))}).drop("_m")
-    return out
+    if not cols:
+        return out
+    means = {c: f"_pair34_mean_{c}" for c in cols}
+    partner = out.filter(is34).group_by([*over, "rank"]).agg(
+        [pl.col(c).mean().alias(m) for c, m in means.items()])
+    partner = partner.with_columns(rank=7 - pl.col("rank"))  # 3 ↔ 4
+    return out.join(partner, on=[*over, "rank"], how="left").with_columns(
+        **{f"pair34_{c}_diff": pl.when(is34).then(pl.col(c) - pl.col(m))
+           for c, m in means.items()}).drop(list(means.values()))
 
 
 def opponent_adjusted(tg: pl.DataFrame, st: pl.DataFrame) -> pl.DataFrame:

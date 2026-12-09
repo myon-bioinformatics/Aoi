@@ -1710,3 +1710,24 @@ def test_clinch_all_ties_remain_undecided():
     assert _clinch_days(days, [None, None], {"C": ["a", "b"]}) == {
         "in": {}, "out": {}, "decided": {}, "fixed": {},
     }
+
+
+def test_pair34_diff_batched_columns():
+    from sakalib.team_season import _pair34_diff
+
+    # Two third-place teams, independently missing values, no partner for
+    # some groups, and the same ranks in a different season or league.
+    frame = pl.DataFrame({
+        "season": [2024] * 6 + [2025] * 2 + [2024] * 2,
+        "league": ["C"] * 5 + ["P"] + ["C"] * 2 + ["P"] * 2,
+        "team": list("abcdefghij"),
+        "rank": [3, 3, 4, 2, 5, 3, 3, 4, 1, 2],
+        "x": [2.0, 6.0, 8.0, 9.0, None, 10.0, 11.0, 13.0, 100.0, 200.0],
+        "y": [None, 4.0, 1.0, 3.0, 5.0, 7.0, None, 2.0, 9.0, 8.0],
+    })
+    got = _pair34_diff(frame, ["x", "y"]).sort("team")
+    assert got.select(frame.columns).equals(frame)
+    assert got["pair34_x_diff"].to_list() == [-6.0, -2.0, 4.0, None, None, None, -2.0, 2.0, None, None]
+    assert got["pair34_y_diff"].to_list() == [None, 3.0, -3.0, None, None, None, None, None, None, None]
+    assert _pair34_diff(frame, []).equals(frame)
+    assert _pair34_diff(frame.head(0), ["x", "y"]).height == 0

@@ -1761,9 +1761,12 @@ def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
     assert tie.height == 2 and tie.filter(pl.col("is_home")).height == 1
     tg = pl.concat([tg, tie], how="vertical_relaxed")
     home = tg.filter(pl.col("is_home"))
-    pairs = home.select("team", "opp").unique().height
+    home_pairs = set(home.select("team", "opp").iter_rows())
+    directed = home_pairs | {(a, h) for h, a in home_pairs}
+    schedules = sa._season_schedules(tg)
     paths = Mock(wraps=sa._season_paths)
-    log5 = Mock(wraps=sa.log5)
+    original_log5 = sa.log5
+    log5 = Mock(wraps=original_log5)
     monkeypatch.setattr(sa, "_season_paths", paths)
     monkeypatch.setattr(sa, "log5", log5)
 
@@ -1778,10 +1781,10 @@ def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
         return fit
 
     monkeypatch.setattr(sa, "wave_fit", record_wave)
-    result = sa.season_trajectory(tg, sims=sims, min_games=1)
+    result = sa.season_trajectory(tg, sims=sims, min_games=1, _schedules=schedules)
     assert result.height == 4
     assert paths.call_count == 1 + sims
-    assert log5.call_count == (pairs if sims else 0)
+    assert log5.call_count == (len(home_pairs) if sims else 0)
     teams = sorted(result["team"].to_list())
     # Four teams in one league, each full fit is in team order. Half-season
     # fits happen only after all simulations have finished.
@@ -1804,9 +1807,13 @@ def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
         return stats
 
     monkeypatch.setattr(sa, "_series_stats", record_series)
-    result = sa.series_features(tg, sims=sims)
+    result = sa.series_features(tg, sims=sims, _schedules=schedules)
     assert result.height == 4
-    assert log5.call_count == 2 * home.height
+    assert log5.call_count == len(directed) - (len(home_pairs) if sims else 0)
+    schedule, = schedules
+    assert set(schedule.match_probabilities) == directed
+    for (team, opponent), value in schedule.match_probabilities.items():
+        assert value == original_log5(schedule.pct[team], schedule.pct[opponent])
     for row in result.iter_rows(named=True):
         actual, *reps = recorded[row["team"]]
         assert len(reps) == sims
@@ -1816,6 +1823,28 @@ def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
             expected = ((sum(v < mine for v in vs) + 0.5 * sum(v == mine for v in vs)) / len(vs)
                         if vs and mine is not None else None)
             assert row[f"series_{key}_pct"] == expected
+
+
+def test_match_probabilities_are_directional_and_scoped_to_schedule(monkeypatch):
+    from unittest.mock import Mock
+    from sakalib import team_season as sa
+
+    records = [("2024-04-01", "d", "g", 2, 1),
+               ("2024-04-02", "d", "g", 3, 2),
+               ("2024-04-03", "g", "d", 4, 1)]
+    first, = sa._season_schedules(to_team_games(games(records), TEAMS))
+    second, = sa._season_schedules(to_team_games(games([
+        ("2025-04-01", "d", "g", 0, 1)]), TEAMS))
+    original = sa.log5
+    call = Mock(wraps=original)
+    monkeypatch.setattr(sa, "log5", call)
+    for _ in range(10):
+        assert first.match_probability("d", "g") == original(first.pct["d"], first.pct["g"])
+        assert first.match_probability("g", "d") == original(first.pct["g"], first.pct["d"])
+    assert call.call_count == 2
+    assert second.match_probability("d", "g") == 0.0
+    assert call.call_count == 3
+    assert first.match_probability("d", "g") != second.match_probability("d", "g")
 
 
 def test_full_table_shares_observed_schedule_and_clinch(monkeypatch):

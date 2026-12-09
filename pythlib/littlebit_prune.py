@@ -132,7 +132,7 @@ def _exact_pairs(T: np.ndarray, y: np.ndarray, I, J, chunk: int = 200_000):
     return tp, fp
 
 
-def search_guaranteed(df, target, candidates, max_terms: int = 2, max_conds: int = 2, top: int = 20, *,
+def search_guaranteed(rows, target, candidates, max_terms: int = 2, max_conds: int = 2, top: int = 20, *,
                       rank: int = 8, stages: int = 2, seed_mult: int = 5):
     """保証付き枝刈り。max_terms=2 のみ。結果はビット集合版と同じ上位 top 件。"""
     if max_terms != 2:
@@ -141,16 +141,16 @@ def search_guaranteed(df, target, candidates, max_terms: int = 2, max_conds: int
         raise PropositionError(f"rank と stages は 1 以上: rank={rank}, stages={stages}")
     if top <= 0:
         return []
-    n = df.height
-    y_int = _mask(df, target)
+    n = len(rows)
+    y_int = _mask(rows, target)
     n_pos, n_neg = y_int.bit_count(), n - y_int.bit_count()
-    terms = _build_terms(df, candidates, max_conds)
+    terms = _build_terms(rows, candidates, max_conds)
     if not terms:
         return []
     if n == 0:
         # 単位が無いと近似も枝刈りも意味がない。厳密計算（全 0 の行）と同じ結果を返す
         from pythlib.rule_search import _search_bitset
-        return _search_bitset(df, target, candidates, max_terms, max_conds, top)
+        return _search_bitset(rows, target, candidates, max_terms, max_conds, top)
     groups = [g for g, _ in terms]
     T = _masks_to_matrix([m for _, m in terms], n)
     y = _mask_bits(y_int, n)

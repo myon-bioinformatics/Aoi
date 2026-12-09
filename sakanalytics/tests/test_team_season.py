@@ -1761,19 +1761,173 @@ def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
     assert tie.height == 2 and tie.filter(pl.col("is_home")).height == 1
     tg = pl.concat([tg, tie], how="vertical_relaxed")
     home = tg.filter(pl.col("is_home"))
-    pairs = home.select("team", "opp").unique().height
+    home_pairs = set(home.select("team", "opp").iter_rows())
+    directed = home_pairs | {(a, h) for h, a in home_pairs}
+    schedules = sa._season_schedules(tg)
     paths = Mock(wraps=sa._season_paths)
-    log5 = Mock(wraps=sa.log5)
+    original_log5 = sa.log5
+    log5 = Mock(wraps=original_log5)
     monkeypatch.setattr(sa, "_season_paths", paths)
     monkeypatch.setattr(sa, "log5", log5)
-    result = sa.season_trajectory(tg, sims=sims, min_games=1)
+
+    # Collect the actual and simulated values only in the test. The production
+    # implementation must give the same result without retaining these lists.
+    wave_values = []
+    wave_fit = sa.wave_fit
+
+    def record_wave(*args, **kwargs):
+        fit = wave_fit(*args, **kwargs)
+        wave_values.append(math.inf if fit["settle_x"] is None else fit["settle_x"])
+        return fit
+
+    monkeypatch.setattr(sa, "wave_fit", record_wave)
+    result = sa.season_trajectory(tg, sims=sims, min_games=1, _schedules=schedules)
     assert result.height == 4
     assert paths.call_count == 1 + sims
-    assert log5.call_count == (pairs if sims else 0)
+    assert log5.call_count == (len(home_pairs) if sims else 0)
+    teams = sorted(result["team"].to_list())
+    # Four teams in one league, each full fit is in team order. Half-season
+    # fits happen only after all simulations have finished.
+    for row in result.iter_rows(named=True):
+        i = teams.index(row["team"])
+        mine = wave_values[i]
+        expected_mine = math.inf if row["wave_settle_x"] is None else row["wave_settle_x"]
+        assert mine == expected_mine
+        vs = [wave_values[len(teams) * j + i] for j in range(1, sims + 1)]
+        expected = (sum(v < mine for v in vs) + 0.5 * sum(v == mine for v in vs)) / sims if sims else None
+        assert row["wave_settle_pct"] == expected
+
     log5.reset_mock()
-    result = sa.series_features(tg, sims=sims)
+    series_stats = sa._series_stats
+    recorded = {t: [] for t in teams}
+
+    def record_series(team, *args):
+        stats = series_stats(team, *args)
+        recorded[team].append(stats)
+        return stats
+
+    monkeypatch.setattr(sa, "_series_stats", record_series)
+    result = sa.series_features(tg, sims=sims, _schedules=schedules)
     assert result.height == 4
-    assert log5.call_count == 2 * home.height
+    assert log5.call_count == len(directed) - (len(home_pairs) if sims else 0)
+    schedule, = schedules
+    assert set(schedule.match_probabilities) == directed
+    for (team, opponent), value in schedule.match_probabilities.items():
+        assert value == original_log5(schedule.pct[team], schedule.pct[opponent])
+    for row in result.iter_rows(named=True):
+        actual, *reps = recorded[row["team"]]
+        assert len(reps) == sims
+        for key in ("lost", "disp"):
+            mine = actual[key]
+            vs = [r[key] for r in reps if r[key] is not None]
+            expected = ((sum(v < mine for v in vs) + 0.5 * sum(v == mine for v in vs)) / len(vs)
+                        if vs and mine is not None else None)
+            assert row[f"series_{key}_pct"] == expected
+
+
+def test_match_probabilities_are_directional_and_scoped_to_schedule(monkeypatch):
+    from unittest.mock import Mock
+    from sakalib import team_season as sa
+
+    records = [("2024-04-01", "d", "g", 2, 1),
+               ("2024-04-02", "d", "g", 3, 2),
+               ("2024-04-03", "g", "d", 4, 1)]
+    first, = sa._season_schedules(to_team_games(games(records), TEAMS))
+    second, = sa._season_schedules(to_team_games(games([
+        ("2025-04-01", "d", "g", 0, 1)]), TEAMS))
+    original = sa.log5
+    call = Mock(wraps=original)
+    monkeypatch.setattr(sa, "log5", call)
+    for _ in range(10):
+        assert first.match_probability("d", "g") == original(first.pct["d"], first.pct["g"])
+        assert first.match_probability("g", "d") == original(first.pct["g"], first.pct["d"])
+    assert call.call_count == 2
+    assert second.match_probability("d", "g") == 0.0
+    assert call.call_count == 3
+    assert first.match_probability("d", "g") != second.match_probability("d", "g")
+
+
+def test_season_metric_assembly_matches_typed_left_joins():
+    from sakalib.team_season import _assemble_season_metrics
+
+    keys = {"season": pl.Int32, "team": pl.Utf8}
+    base = pl.DataFrame([(2025, "a", 1), (2024, "b", 2), (2024, "a", 3)],
+                        schema={**keys, "G": pl.UInt32}, orient="row")
+    first = pl.DataFrame([(2024, "a", 1.5), (2025, "a", None)],
+                         schema={**keys, "value": pl.Float64}, orient="row")
+    second = pl.DataFrame([(2024, "b", True), (2025, "a", False)],
+                          schema={**keys, "flag": pl.Boolean}, orient="row")
+    empty = pl.DataFrame(schema={**keys, "optional": pl.Int64})
+    expected = base.join(first, on=list(keys), how="left").join(
+        second, on=list(keys), how="left").join(empty, on=list(keys), how="left")
+    actual = _assemble_season_metrics(base, iter((first, second, empty)))
+    assert actual.schema == expected.schema
+    assert actual.equals(expected)
+    assert _assemble_season_metrics(base.head(0), [empty]).schema == {**base.schema, "optional": pl.Int64}
+
+
+@pytest.mark.parametrize("kind, message", [
+    ("duplicate", "unknown or duplicate"),
+    ("unknown", "unknown or duplicate"),
+    ("overlap", "overlapping"),
+    ("key_dtype", "key schema"),
+    ("base_duplicate", "duplicate base"),
+])
+def test_season_metric_assembly_rejects_ambiguous_inputs(kind, message):
+    from sakalib.team_season import _assemble_season_metrics
+
+    keys = {"season": pl.Int32, "team": pl.Utf8}
+    base = pl.DataFrame([(2024, "a", 3)], schema={**keys, "G": pl.UInt32}, orient="row")
+    rows = [(2024, "a", 1.5)]
+    if kind == "duplicate":
+        rows *= 2
+    elif kind == "unknown":
+        rows = [(2024, "b", 1.5)]
+    elif kind == "base_duplicate":
+        base = pl.concat([base, base])
+    fields = {**keys, "value" if kind != "overlap" else "G": pl.Float64}
+    if kind == "key_dtype":
+        fields["season"] = pl.Int64
+    part = pl.DataFrame(rows, schema=fields, orient="row")
+    with pytest.raises(ValueError, match=message):
+        _assemble_season_metrics(base, [part])
+
+
+def test_full_table_shares_observed_schedule_and_clinch(monkeypatch):
+    from unittest.mock import Mock
+    from sakalib import team_season as sa
+
+    first = _four_team_season()
+    second = first.with_columns(season=pl.lit(2025, dtype=pl.Int32),
+                                date=pl.col("date").str.replace("2024", "2025"))
+    tg = pl.concat([first, second])
+    expected = [sa.season_trajectory(tg, sims=1, min_games=1),
+                sa.series_features(tg, sims=1), sa.clinch_dates(tg), sa.standing_lock(tg)]
+    build = Mock(wraps=sa._season_schedules)
+    clinch = Mock(wraps=sa._clinch_days)
+    monkeypatch.setattr(sa, "_season_schedules", build)
+    monkeypatch.setattr(sa, "_clinch_days", clinch)
+    assemble = Mock(wraps=sa._assemble_season_metrics)
+    monkeypatch.setattr(sa, "_assemble_season_metrics", assemble)
+    result = sa.season_table(tg, trajectory={"sims": 1, "min_games": 1})
+    assert assemble.call_count == 1
+    assert build.call_count == 1
+    assert clinch.call_count == 2  # once per season, shared by trajectory and clinch dates
+    for frame in expected:
+        actual = result.select(frame.columns).sort("season", "team")
+        assert actual.equals(frame.sort("season", "team"))
+
+
+def test_series_simulation_all_ties_and_no_trials():
+    from sakalib.team_season import series_features
+
+    tg = to_team_games(games([("2024-04-01", "d", "g", 1, 1),
+                              ("2024-04-02", "d", "g", 2, 2)]), TEAMS)
+    for sims in (0, 5):
+        for row in series_features(tg, sims=sims).iter_rows(named=True):
+            assert row["series_lost_pct"] == (0.5 if sims else None)
+            assert row["series_disp"] is None
+            assert row["series_disp_pct"] is None
 
 
 def test_clinch_all_ties_remain_undecided():

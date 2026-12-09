@@ -4,6 +4,7 @@
 - classification: hand-written fixtures for structures the original presets did not cover.
 """
 
+import hashlib
 import json
 
 import pytest
@@ -472,7 +473,8 @@ def test_dom_reference_cli_strict_capture_and_empty(tmp_path, capsys, no_network
     capture = tmp_path / "page.json"
     html = '<input id="field"><label for="field">Name</label>'
     page.write_text(html, encoding="utf-8")
-    capture.write_text(json.dumps({"schema": "btk-browser-dom/1", "html": html,
+    capture.write_text(json.dumps({"schema": "btk-browser-dom/1", "html": html, "source_kind": "dom",
+                                   "html_sha256": hashlib.sha256(html.encode()).hexdigest(),
                                    "url": "https://example.test/page"}), encoding="utf-8")
     assert blueprobe.main(["references", str(capture), "--format", "json", "--strict"]) == 0
     result = json.loads(capsys.readouterr().out)
@@ -657,7 +659,8 @@ def test_dom_structure_cli_capture_and_limits(tmp_path, capsys, no_network):
     before = tmp_path / "before.json"
     after = tmp_path / "after.html"
     html = '<div id="parent"><p id="child">A</p></div>'
-    before.write_text(json.dumps({"schema": "btk-browser-dom/1", "html": html,
+    before.write_text(json.dumps({"schema": "btk-browser-dom/1", "html": html, "source_kind": "dom",
+                                  "html_sha256": hashlib.sha256(html.encode()).hexdigest(),
                                   "url": "https://example.test/page"}), encoding="utf-8")
     after.write_text(html.replace(">A<", ">B<"), encoding="utf-8")
     args = ["structure", str(before), str(after), "--format", "json", "--strict"]
@@ -753,8 +756,10 @@ def test_asset_observation_distinguishes_unknown_and_static_scope(no_network):
 def test_asset_observation_capture_bounds_and_invalid_manifest(tmp_path, capsys, no_network):
     snapshot = tmp_path / "page.json"
     manifest = tmp_path / "assets.json"
+    html = '<img src="one.png"><img src="two.png">'
     snapshot.write_text(json.dumps({"schema": "btk-browser-dom/1", "url": "https://example.test/",
-                                    "html": '<img src="one.png"><img src="two.png">'}), encoding="utf-8")
+                                    "source_kind": "dom", "html": html,
+                                    "html_sha256": hashlib.sha256(html.encode()).hexdigest()}), encoding="utf-8")
     manifest.write_text(json.dumps(["https://example.test/one.png", "https://example.test/two.png"]),
                         encoding="utf-8")
     args = ["assets", str(snapshot), "--manifest", str(manifest), "--strict", "--format", "json"]

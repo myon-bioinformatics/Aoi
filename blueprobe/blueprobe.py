@@ -1512,6 +1512,31 @@ def _emoji_only(name):
     return bool(emoji_sequences(name)) and not re.sub(r"[\s\W_]", "", rest)
 
 
+def _accessibility_nodes(html: str):
+    """Build the shared static accessibility tree and ID index once."""
+    if not isinstance(html, str):
+        raise TypeError("html must be str")
+    tree = _Tree()
+    tree.feed(html)
+    tree.close()
+    nodes = list(_walk_elements(tree.root))
+    ids = {n.attributes["id"]: n for n in nodes if n.attributes.get("id")}
+    return nodes, ids
+
+
+def _accessibility_visibility(node):
+    """Static hidden and ARIA-hidden flags; not a computed browser style."""
+    hidden = aria_hidden = False
+    cursor = node
+    while cursor is not None and cursor.tag != "#document":
+        hidden = hidden or "hidden" in cursor.attributes or (
+            cursor is not node and cursor.tag == "details" and "open" not in cursor.attributes
+            and not (node.tag == "summary" and node.parent is cursor))
+        aria_hidden = aria_hidden or cursor.attributes.get("aria-hidden") == "true"
+        cursor = cursor.parent
+    return hidden, aria_hidden
+
+
 def _names_observe(html: str, url: str | None = None) -> dict:
     """1ページの操作要素・画像の名前の観測。records は DOM の順。
 
@@ -1522,13 +1547,10 @@ def _names_observe(html: str, url: str | None = None) -> dict:
       image_without_alt   alt 属性のない img（alt="" は装飾として role なし）
       placeholder_only    名前が placeholder からしか付かない入力
     """
-    if not isinstance(html, str):
-        raise TypeError("html must be str")
-    tree = _Tree()
-    tree.feed(html)
-    tree.close()
-    nodes = list(_walk_elements(tree.root))
-    ids = {n.attributes["id"]: n for n in nodes if n.attributes.get("id")}
+    return _names_from_nodes(*_accessibility_nodes(html), url)
+
+
+def _names_from_nodes(nodes, ids, url):
     labels = {n.attributes["for"]: n for n in nodes if n.tag == "label" and n.attributes.get("for")}
     report = new_report()
     for index, node in enumerate(nodes):
@@ -1538,14 +1560,7 @@ def _names_observe(html: str, url: str | None = None) -> dict:
                 report["counts"]["decorative_image"] += 1
             continue
         name, source = _name(node, role, ids, labels)
-        hidden = aria_hidden = False
-        cursor = node
-        while cursor is not None and cursor.tag != "#document":
-            hidden = hidden or "hidden" in cursor.attributes or (
-                cursor is not node and cursor.tag == "details" and "open" not in cursor.attributes
-                and not (node.tag == "summary" and node.parent is cursor))
-            aria_hidden = aria_hidden or cursor.attributes.get("aria-hidden") == "true"
-            cursor = cursor.parent
+        hidden, aria_hidden = _accessibility_visibility(node)
         flags = []
         if not name:
             flags.append("empty_name")
@@ -1572,15 +1587,25 @@ def _names_observe(html: str, url: str | None = None) -> dict:
 
 
 def _capture_html(capture: dict) -> str:
-    """btk-browser-dom/1 または html-snapshot/1 の html（names・headings で共通）。"""
-    if capture.get("schema") not in ("btk-browser-dom/1", "html-snapshot/1") or not isinstance(capture.get("html"), str):
+    """Read a saved DOM, checking the browser producer's HTML byte identity."""
+    if (not isinstance(capture, dict) or capture.get("schema") not in ("btk-browser-dom/1", "html-snapshot/1")
+            or not isinstance(capture.get("html"), str)):
         raise ValueError("expected btk-browser-dom/1 or html-snapshot/1")
-    return capture["html"]
+    html = capture["html"]
+    if capture["schema"] == "btk-browser-dom/1":
+        if capture.get("source_kind") != "dom" or not isinstance(capture.get("url"), str) or not capture["url"]:
+            raise ValueError("expected a browser DOM capture with a source URL")
+        if hashlib.sha256(html.encode("utf-8")).hexdigest() != capture.get("html_sha256"):
+            raise ValueError("browser DOM html_sha256 mismatch or missing")
+    return html
 
 
 def _names_observe_capture(capture: dict) -> dict:
     """btk-browser-dom/1 または html-snapshot/1。aria_snapshot があれば突き合わせ結果も付ける。"""
-    report = _names_observe(_capture_html(capture), capture.get("url"))
+    return _compare_captured_names(_names_observe(_capture_html(capture), capture.get("url")), capture)
+
+
+def _compare_captured_names(report, capture):
     if isinstance(capture.get("aria_snapshot"), str):
         report["aria_comparison"] = compare_aria_snapshot(report, capture["aria_snapshot"])
     return report
@@ -1752,13 +1777,10 @@ def _headings_observe(html: str, url: str | None = None) -> dict:
       unlabelled_landmark      ラベルが付けられていないランドマーク（section / nav 等）
       heading_outside_landmark ランドマーク外にある見出し
     """
-    if not isinstance(html, str):
-        raise TypeError("html must be str")
-    tree = _Tree()
-    tree.feed(html)
-    tree.close()
-    nodes = list(_walk_elements(tree.root))
-    ids = {n.attributes["id"]: n for n in nodes if n.attributes.get("id")}
+    return _headings_from_nodes(*_accessibility_nodes(html), url)
+
+
+def _headings_from_nodes(nodes, ids, url):
     report = new_report()
 
     last_visible_level = 0
@@ -1766,14 +1788,7 @@ def _headings_observe(html: str, url: str | None = None) -> dict:
     has_main_landmark = False
 
     for index, node in enumerate(nodes):
-        hidden = aria_hidden = False
-        cursor = node
-        while cursor is not None and cursor.tag != "#document":
-            hidden = hidden or "hidden" in cursor.attributes or (
-                cursor is not node and cursor.tag == "details" and "open" not in cursor.attributes
-                and not (node.tag == "summary" and node.parent is cursor))
-            aria_hidden = aria_hidden or cursor.attributes.get("aria-hidden") == "true"
-            cursor = cursor.parent
+        hidden, aria_hidden = _accessibility_visibility(node)
         is_hidden = hidden or aria_hidden
 
         # Check if node is a landmark
@@ -1830,6 +1845,22 @@ def _headings_observe(html: str, url: str | None = None) -> dict:
 def _headings_observe_capture(capture: dict) -> dict:
     """btk-browser-dom/1 または html-snapshot/1 の JSON キャプチャを観測する。"""
     return _headings_observe(_capture_html(capture), capture.get("url"))
+
+
+def observe_accessibility(capture: dict) -> dict:
+    """Reuse one validated saved capture and one tree for names and headings.
+
+    Each value has exactly its existing observer's report contract. No live
+    browser checks or CSS evaluation are implied; ARIA comparison uses only
+    the optional recorded browser snapshot. The tree is not returned or cached.
+    """
+    html = _capture_html(capture)
+    nodes, ids = _accessibility_nodes(html)
+    url = capture.get("url")
+    return {
+        "names": _compare_captured_names(_names_from_nodes(nodes, ids, url), capture),
+        "headings": _headings_from_nodes(nodes, ids, url),
+    }
 
 
 def _headings_summarize(report: dict) -> dict:

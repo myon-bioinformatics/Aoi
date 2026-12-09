@@ -9,6 +9,8 @@ from itertools import groupby
 from pathlib import Path
 
 TEAM_GAME_COLUMNS = ("season", "team", "team_name", "league", "rf", "ra", "is_home")
+SCORING_COLUMNS = ("rf_def_floor", "rf_def_mid", "rf_def_ceiling", "rf_def_k67", "rf_def_total",
+                   "rf_def_floor_minus_ceiling", "rf_def_floor_minus_k67")
 SPREAD_FIELDS = ("win_margin", "loss_margin", "rf", "ra")
 SPREAD_COLUMNS = tuple(f"{field}_{metric}" for field in SPREAD_FIELDS for metric in ("median", "mode", "iqr"))
 
@@ -51,7 +53,8 @@ def summarize_team_games(rows: Iterable[tuple], *, include_spread: bool = False)
 
     The caller validates raw game keys and team membership before expanding
     games. NULL scores and undefined rates/ranks are retained as such.
-    The existing SQL file is the sole definition of the basic summary, also used by DuckDB-Wasm.
+    The existing SQL file is the sole definition of basic and score-band summaries, also used by DuckDB-Wasm.
+    Score-band comparisons require complete scoring observations in a league-season and another team.
     Optional spread metrics use stdlib statistics over the same staged input.
     """
     sql = Path(__file__).with_name("team_season.sql").read_text(encoding="utf-8")

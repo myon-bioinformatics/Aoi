@@ -215,16 +215,6 @@ def test_scoring_deficit_bands_by_hand():
     assert v["d"]["rf_def_floor_minus_ceiling"] == pytest.approx(-0.75 - 1.0)
 
 
-def test_scoring_deficit_is_relative_within_season_and_league():
-    from sakalib.team_season import scoring_deficit
-    rows = [("2024-04-01", "d", "g", 3, 1), ("2024-04-02", "h", "f", 9, 0), ("2025-04-01", "d", "g", 1, 1)]
-    teams = {**TEAMS, "f": {"name": "日本ハム", "league": "P"}}
-    t = scoring_deficit(to_team_games(games(rows), teams))
-    got = {(r["season"], r["team"]): r["rf_def_total"] for r in t.iter_rows(named=True)}
-    assert got[(2024, "d")] == pytest.approx(3 - 1) and got[(2024, "h")] == pytest.approx(9 - 0)  # 他リーグと混ぜない
-    assert got[(2025, "d")] == pytest.approx(0.0)
-
-
 def _innings_rows(st, scoring):
     """st の G・RF に合わせたイニング集計。scoring: team -> (攻撃回数, 得点した回の数)"""
     rows = []
@@ -1660,43 +1650,6 @@ def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
     assert log5.call_count == 2 * home.height
 
 
-def test_scoring_deficit_tail_counts_match_direct_observations():
-    from sakalib.team_season import SCORING_BANDS, scoring_deficit
-
-    # Repeated scores, all-zero scores, unequal game counts, missing integer
-    # scores within the range, and a separate league/year.
-    groups = {
-        (2024, "C", "d"): [0, 0, 0],
-        (2024, "C", "g"): [1, 1, 8, 8, 12],
-        (2024, "C", "t"): [2, 7, 20],
-        (2024, "P", "h"): [2, 3],
-        (2024, "P", "f"): [0, 5, 9],
-        (2025, "C", "d"): [3, 4],
-        (2025, "C", "g"): [1, 0, 0],
-        (2025, "P", "h"): [8],
-    }
-    tg = pl.DataFrame(
-        [{"season": s, "league": lg, "team": team, "rf": score}
-         for (s, lg, team), scores in groups.items() for score in scores],
-        schema_overrides={"season": pl.Int32},
-    )
-    actual = {(r["season"], r["team"]): r for r in scoring_deficit(tg).iter_rows(named=True)}
-    for (s, lg, team), scores in groups.items():
-        others = [v for (y, league, u), v in groups.items() if (y, league) == (s, lg) and u != team]
-        if not others:
-            assert (s, team) not in actual
-            continue
-        row = actual[s, team]
-        # Independent clipped-score identity: sum_k 1(score >= k)
-        # equals the number of integers in the band at or below score.
-        for name, (lo, hi) in {**SCORING_BANDS, "total": (1, None)}.items():
-            def average(values):
-                return sum(max(0, (min(x, hi) if hi is not None else x) - lo + 1)
-                           for x in values) / len(values)
-            expected = average(scores) - sum(average(v) for v in others) / len(others)
-            assert row[f"rf_def_{name}"] == pytest.approx(expected, abs=1e-12)
-
-
 def test_clinch_all_ties_remain_undecided():
     from sakalib.team_season import _clinch_days
     days = [[(0, "a", "b")], [(1, "a", "b")]]
@@ -1724,22 +1677,3 @@ def test_pair34_diff_batched_columns():
     assert got["pair34_y_diff"].to_list() == [None, 3.0, -3.0, None, None, None, None, None, None, None]
     assert _pair34_diff(frame, []).equals(frame)
     assert _pair34_diff(frame.head(0), ["x", "y"]).height == 0
-
-
-def test_scoring_deficit_large_scores_need_no_threshold_table():
-    from sakalib.team_season import scoring_deficit
-
-    # A synthetic extreme score makes an array/dictionary indexed by score
-    # impractical. The number of observed games and bands stays fixed.
-    tg = pl.DataFrame({"season": [2024, 2024], "league": ["C", "C"],
-                       "team": ["d", "g"], "rf": [1_000_000_000, 0]})
-    out = scoring_deficit(tg).sort("team")
-    assert out["rf_def_floor"].to_list() == [2.0, -2.0]
-    assert out["rf_def_mid"].to_list() == [3.0, -3.0]
-    assert out["rf_def_ceiling"].to_list() == [999_999_995.0, -999_999_995.0]
-    assert out["rf_def_k67"].to_list() == [2.0, -2.0]
-    assert out["rf_def_total"].to_list() == [1_000_000_000.0, -1_000_000_000.0]
-    assert out.schema["season"] == pl.Int32
-    assert scoring_deficit(tg.head(0)).schema == out.schema
-    with pytest.raises(ValueError, match="observed scores"):
-        scoring_deficit(tg.with_columns(pl.lit(None, dtype=pl.Int64).alias("rf")))

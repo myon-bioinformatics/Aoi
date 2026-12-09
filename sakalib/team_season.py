@@ -980,6 +980,17 @@ class _SeasonSchedule:
     def clinch(self):
         return _clinch_days(self.days, self.winners, self.members)
 
+    @cached_property
+    def match_probabilities(self):
+        return {}
+
+    def match_probability(self, team, opponent):
+        key = (team, opponent)
+        if key not in self.match_probabilities:
+            # Keep each direction's original arithmetic (not 1 - reverse).
+            self.match_probabilities[key] = log5(self.pct[team], self.pct[opponent])
+        return self.match_probabilities[key]
+
 
 def _season_schedules(tg):
     """Build the existing date-sorted home-game ordering only once."""
@@ -1206,7 +1217,7 @@ def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = 
     rows = []
     for schedule in _season_schedules(tg) if _schedules is None else _schedules:
         season, dates, days = schedule.season, schedule.dates, schedule.days
-        winners, pairs, pct = schedule.winners, schedule.pairs, schedule.pct
+        winners, pairs = schedule.winners, schedule.pairs
         by_league = dict(sorted(schedule.members.items()))
         clinch = schedule.clinch
         decided = clinch["decided"] if end == "decided" else {}
@@ -1253,7 +1264,7 @@ def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = 
 
         paths = _season_paths(days, grid, winners)
         actual = fit(paths)
-        match_prob = {(h, a): log5(pct[h], pct[a]) for h, a in dict.fromkeys(pairs)} if sims else {}
+        match_prob = {(h, a): schedule.match_probability(h, a) for h, a in dict.fromkeys(pairs)} if sims else {}
         rng, base = random.Random(season * 1000 + 22), Counter()
         settle_ref = {t: math.inf if wv["settle_x"] is None else wv["settle_x"]
                       for t, (_, _, wv, _) in actual.items()}
@@ -1364,14 +1375,14 @@ def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS, *, _schedules=None)
     """
     rows = []
     for schedule in _season_schedules(tg) if _schedules is None else _schedules:
-        season, winners, pairs, pct = schedule.season, schedule.winners, schedule.pairs, schedule.pct
+        season, winners, pairs = schedule.season, schedule.winners, schedule.pairs
         by_team = {}
         for g, (di, home, away, _, _) in enumerate(schedule.played_on):
             o = schedule.ordinals[di]
             by_team.setdefault(home, []).append((o, g, away, True))
             by_team.setdefault(away, []).append((o, g, home, False))
         series = {t: _series_of(gs) for t, gs in by_team.items()}
-        prob = {t: {g: log5(pct[t], pct[opp]) for _, g, opp, _ in gs} for t, gs in by_team.items()}
+        prob = {t: {g: schedule.match_probability(t, opp) for _, g, opp, _ in gs} for t, gs in by_team.items()}
         actual = {t: _series_stats(t, series[t], winners, prob[t]) for t in by_team}
         rng = random.Random(season * 1000 + 24)
         compared, twice_below = Counter(), Counter()

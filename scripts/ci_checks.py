@@ -327,6 +327,22 @@ def loader_audit_evaluation(plan, cases, mutations, manual, *, probe, coordinato
             "incomplete_mutation_reports": incomplete, "manual_replay_mismatches": wrong_links}
 
 
+def statistics_provider():
+    """Use the registered child's public API and record the actual implementation."""
+    from inspect import getsourcefile
+
+    child = ROOT / "sakanalytics"
+    if str(child) not in sys.path:
+        sys.path.insert(0, str(child))
+    module = importlib.import_module("sakanalytics")
+    if Path(module.__file__).resolve() != (child / "sakanalytics.py").resolve():
+        raise ImportError("statistics API is not from the registered subtree")
+    source = Path(getsourcefile(module.observed_proportion)).resolve(strict=True)
+    if not source.is_relative_to(child.resolve()):
+        raise ImportError("statistics implementation is not from the registered subtree")
+    return module, source
+
+
 def audit_loader_references():
     """Replay retired Aoi loaders and reject their direct or import-aliased return."""
     import ast
@@ -340,8 +356,7 @@ def audit_loader_references():
     coordinator_commit = checkout_sha(coordinator_root)
     coordinator = repo_checks.cli.load_vendored("aoi_loader_evidence_coordinator",
                                                coordinator_root / "nagoyaction.py")
-    statistics_source = ROOT / "sakanalytics/sakanalytics.py"
-    statistics = repo_checks.cli.load_vendored("aoi_loader_evidence_statistics", statistics_source)
+    statistics, statistics_source = statistics_provider()
     sources = ("aoi.py", "scripts/repo_checks.py",
                "research/epsilon-generality/fetch_physical.py")
     baseline = history_tree(baseline_commit, sources, ROOT / ".test-deps/aoi-loader-baseline")
@@ -492,7 +507,7 @@ def audit_loader_references():
     evidence = {"schema": "aoi-loader-detection/1", "provider_commit": provider_commit,
                 "baseline_commit": baseline_commit, "commit": checkout_sha(ROOT),
                 "coordinator_commit": coordinator_commit,
-                "statistics_source": "sakanalytics/sakanalytics.py",
+                "statistics_source": statistics_source.relative_to(ROOT).as_posix(),
                 "statistics_sha256": hashlib.sha256(statistics_source.read_bytes()).hexdigest(),
                 "scope": options, "provenance": provenance, "inventory": inventory,
                 "cases": cases, "manual_findings": manual, "mutation_reports": mutations,

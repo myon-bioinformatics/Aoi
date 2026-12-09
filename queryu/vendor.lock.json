@@ -13,16 +13,16 @@
     {
       "repository": "myon-bioinformatics/cli_args",
       "ref": "main",
-      "commit": "3a51e08b47e2eee2d6b83727de580b1d1adfbcfd",
+      "commit": "b25e5bc3532ed543af057f4125f5f6a50cd78608",
       "source": "cli_args.py",
       "destination": "vendor/cli_args.py",
-      "blob_sha": "40af477b3b6919559a742d447b3300419db18942",
-      "sha256": "7c9ac97970c9973ead1c3cfb5ab6899d811a256dac1ad419e60605ff74b7a242"
+      "blob_sha": "6e8fff4b190d98e3148daf7856ea67004bd26994",
+      "sha256": "b9f957334de82034d4d11407eb20523bd0242fdac6215aaacd6c4435254b622f"
     },
     {
       "repository": "myon-bioinformatics/cli_args",
       "ref": "main",
-      "commit": "ffe38fc0d8d1214b5e92becb703f36b1b2acf32f",
+      "commit": "b25e5bc3532ed543af057f4125f5f6a50cd78608",
       "source": "LICENSE",
       "destination": "vendor/cli_args-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -31,16 +31,16 @@
     {
       "repository": "myon-bioinformatics/CaChereCyCle",
       "ref": "main",
-      "commit": "bb242d32e2a223e6e93b75e2b02b3a0a7986076e",
+      "commit": "99bc0fa8a2aa471002050574b9d6d7d20f00374e",
       "source": "cacherecycle.py",
       "destination": "vendor/cacherecycle.py",
-      "blob_sha": "6374445420d2d2a02788cfaefa50abb131ece200",
-      "sha256": "eb739838a44ed6910c31165cb2308bbcef674ddd1805c49a694c28f3386dd9dd"
+      "blob_sha": "add513e85398d74b55b2d363568fd131a37dfefc",
+      "sha256": "3b9c4a5db02590a8d3821256c0567e179db71abb1d45d786e711c6c008875609"
     },
     {
       "repository": "myon-bioinformatics/CaChereCyCle",
       "ref": "main",
-      "commit": "bb242d32e2a223e6e93b75e2b02b3a0a7986076e",
+      "commit": "99bc0fa8a2aa471002050574b9d6d7d20f00374e",
       "source": "LICENSE",
       "destination": "vendor/CaChereCyCle-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -49,16 +49,16 @@
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "1d32bacff793dd2ab294ee336dc65aa9f89b0d05",
+      "commit": "3804f2a709b126a1ff6e00562fa60f90ee1b8881",
       "source": "gh_identity.py",
       "destination": "vendor/gh_identity.py",
-      "blob_sha": "769d2ccf2232e483476acbee6331b3b269fabed5",
-      "sha256": "436314ce5f380db7b13b01e8dad46bd0da8e8885dca172ff81e67c15be4d784b"
+      "blob_sha": "81aec016673bd26c0c7aa7b3cbaf699cff7db76c",
+      "sha256": "22242c0ae80299e1a25170931922ae983c61a26544a7f5abf08a638e5ce016ef"
     },
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "1d32bacff793dd2ab294ee336dc65aa9f89b0d05",
+      "commit": "3804f2a709b126a1ff6e00562fa60f90ee1b8881",
       "source": "LICENSE",
       "destination": "vendor/gh_identity-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -67,16 +67,16 @@
     {
       "repository": "myon-bioinformatics/xprobe",
       "ref": "main",
-      "commit": "fa5563734092fe2e5023b5b6d4161638fc322b3b",
+      "commit": "23f2e3780c1fbd3a11c1a235220ae20bdc91f214",
       "source": "xprobe.py",
       "destination": "vendor/xprobe.py",
-      "blob_sha": "3736dc734587928bd01ca723992e42d306793d3d",
-      "sha256": "a62d60365e853ef6cd759df42289979f4ff7a61fe623f8e9c4d182b376192c53"
+      "blob_sha": "5e8dffcf92526a5f14bb2794ce8b218b2fe759de",
+      "sha256": "d3f791c4a5962b9c4be5056690ab821b5342f2dbc6b07abf01173347f93a3de3"
     },
     {
       "repository": "myon-bioinformatics/xprobe",
       "ref": "main",
-      "commit": "fa5563734092fe2e5023b5b6d4161638fc322b3b",
+      "commit": "23f2e3780c1fbd3a11c1a235220ae20bdc91f214",
       "source": "LICENSE",
       "destination": "vendor/xprobe-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -85,11 +85,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "e2332c1d055029356ea73372409f0724ab52cf14",
-      "source": "templates/AGENTS.md",
+      "commit": "5c2e011771d75ba7473381bb606bce4d7e88fce4",
+      "source": "templates/agents/QueRyu.md",
       "destination": "AGENTS.md",
-      "blob_sha": "d82e6084c36c0c84bc81aae929563dd8dce39b80",
-      "sha256": "538b991a9dfdc409d37ce23b7e34ef352fa36ef5786cf870e7e505b3cf46b897"
+      "blob_sha": "1f761b8e2e8935d106a20399916b5f4d0476d77e",
+      "sha256": "34b2e61e959698e749230a7c1627aa8821dd0b66f27c2b3c60ae31f7f2d5f6a4"
     }
   ]
 }

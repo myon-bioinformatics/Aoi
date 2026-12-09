@@ -205,6 +205,24 @@ def test_opponent_strata_match_shuffle_of_runs_allowed_in_win_equivalents():
     assert d["alloc_net_opp"] == pytest.approx(2 * excess_we)
 
 
+def test_allocation_single_stratum_reuses_counts_and_has_typed_empty_result(monkeypatch):
+    from unittest.mock import Mock
+    from sakalib import team_season as sa
+
+    tg = to_team_games(games([("2024-04-01", "d", "g", 3, 2),
+                              ("2024-04-02", "d", "g", 1, 4)]), TEAMS)
+    call = Mock(wraps=sa._allocation_counts)
+    monkeypatch.setattr(sa, "_allocation_counts", call)
+    result = sa.allocation_table(tg)
+    # Each team's one nonempty stratum is shared by overall and venue; the
+    # empty venue contributes exactly zero, not an extra nonempty calculation.
+    assert sum(bool(c.args[0]) for c in call.call_args_list) == 2
+    for row in result.iter_rows(named=True):
+        assert row["alloc_exp_net"] == row["alloc_exp_net_opp"] == row["alloc_exp_net_strat"]
+        assert row["alloc_var"] == row["alloc_var_opp"] == row["alloc_var_strat"]
+    assert sa.allocation_table(tg.head(0)).schema == result.schema
+
+
 def test_home_away_gap_against_other_teams_of_the_league():
     rows = [("2024-04-01", "d", "g", 5, 1), ("2024-04-02", "g", "d", 3, 1),   # d: ホーム +4、ビジター −2
             ("2024-04-03", "t", "g", 2, 2), ("2024-04-04", "g", "t", 0, 1)]   # g: ホーム +2/−1、ビジター −4/0
@@ -383,6 +401,24 @@ def test_rank_probability_identical_teams_and_dominant_team():
     weak = ([0, 1, 0, 1, 0, 1], [3, 4, 3, 4, 3, 4])
     p = {r["team"]: r["sim_p_upper"] for r in rank_probability(_tg({"d": strong, "g": weak, "t": weak})).iter_rows(named=True)}
     assert p["d"] == pytest.approx(1.0) and p["g"] < 0.01
+
+
+def test_rank_probability_separates_league_seasons_and_retains_all_ties():
+    from sakalib.team_season import rank_probability
+
+    strong, weak, ties = ([9] * 3, [0] * 3), ([0] * 3, [9] * 3), ([0] * 3, [0] * 3)
+    groups = [
+        _tg({"a": strong, "b": weak}),
+        _tg({"a": weak, "b": strong}).with_columns(season=pl.lit(2025, dtype=pl.Int32)),
+        _tg({"c": ties, "d": strong}).with_columns(league=pl.lit("P")),
+    ]
+    frame = pl.concat(groups)
+    got = {(r["season"], r["team"]): r for r in rank_probability(frame).iter_rows(named=True)}
+    expected = {(2024, "a"): 1, (2024, "b"): 0, (2025, "a"): 0, (2025, "b"): 1,
+                (2024, "c"): 0, (2024, "d"): 1}
+    assert {k: r["sim_p_upper"] for k, r in got.items()} == pytest.approx(expected)
+    assert got[2024, "c"]["sim_wpct"] == 0
+    assert rank_probability(frame.head(0)).schema == rank_probability(frame).schema
 
 
 def test_streaks_ties_break_both():

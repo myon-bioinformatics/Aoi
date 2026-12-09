@@ -586,8 +586,11 @@ NagoyAction composes the declared edits and invokes the existing observer for
 each selected case, singles first. Conflicting assignments and no-op factors
 are rejected. At most 64 combinations plus singles are executed per invocation.
 Incomplete selection, an ineffective mutation receipt and baseline failure
-are not passes; a baseline failure stops the remaining trials. The raw
-provider reports, seed and case selection remain visible. Deletion stays a
+are not passes; a baseline failure stops the remaining trials. A provider
+claiming a completed comparison without two independently recorded successful
+subprocess observations is `invalid_evidence`, not a passing or complete
+trial. The original provider verdict remains visible; no extra subprocess is
+run to check it. The raw provider reports, seed and case selection remain visible. Deletion stays a
 separate trial; arbitrary inferred edits or production sandboxing are not
 provided.
 

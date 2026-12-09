@@ -4009,7 +4009,14 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     status = report["status"]
     # A root-level entry makes workspace and entry modes aliases. A changed
     # mode alone is not evidence that the requested cwd factor was exercised.
-    if status == "pass" and cwd_mode != candidate_cwd and cwd_location_changed is not True:
+    # Execution evidence is independently recorded by this orchestrator.
+    # A provider verdict cannot substitute for the two successful executions
+    # it claims to have compared. Do not rerun or compare the outputs here.
+    if status in ("pass", "output_changed") and (
+            len(observations) != 2 or any(type(row.get("returncode")) is not int
+                                          or row["returncode"] != 0 for row in observations)):
+        status = "invalid_evidence"
+    elif status == "pass" and cwd_mode != candidate_cwd and cwd_location_changed is not True:
         status = "insufficient_mutation"
     return {**report, "status": status, "provider_status": report["status"],
             "observation_contract": "stdout+stderr" if compare_stderr else "stdout",
@@ -4207,9 +4214,10 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
             break
     inventory = reconcile_evidence_ids(expected_ids, [row["id"] for row in results])
     complete = (plan["all_candidates_selected"] is True and inventory["complete"]
-                and all(row["status"] not in ("baseline_failed", "insufficient_mutation")
+                and all(row["status"] not in ("baseline_failed", "insufficient_mutation", "invalid_evidence")
                         for row in results))
     status = ("baseline_failed" if any(r["status"] == "baseline_failed" for r in results)
+              else "invalid_evidence" if any(r["status"] == "invalid_evidence" for r in results)
               else "failed" if any(r["status"] not in ("pass", "insufficient_mutation") for r in results)
               else "incomplete" if not complete else "pass")
     return {"schema": "nagoyaction-relocation-suite/1", "status": status,

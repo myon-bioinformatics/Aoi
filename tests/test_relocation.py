@@ -51,6 +51,7 @@ def test_declared_observer_uses_real_subprocess_and_no_ambient_env(tmp_path, mon
     result = na.relocation_check(tmp_path, manifest(), probe=probe, command=tuple,
                                  run_bytes=run_bytes, build_env=build_env)
     assert outputs == [b"datainput", b"datainput"]
+    assert result["status"] == "pass"
     assert [row["returncode"] for row in result["observations"]] == [0, 0]
     assert [row["cwd"] for row in result["observations"]] == ["empty", "empty"]
     assert result["cwd_contract"] == {"baseline": "empty", "candidate": "empty"}
@@ -181,23 +182,55 @@ def test_suite_rejects_overlapping_factor_assignments_before_execution():
             planner=plan, count_candidates=_fixture_cardinality, probe=forbidden, command=None, run_bytes=None, build_env=None)
 
 
-def test_suite_never_passes_missing_effective_mutation_receipt():
+@pytest.mark.parametrize("returncodes,paths,provider_status,expected", [
+    ([], 1, "pass", "invalid_evidence"),
+    ([0], 1, "pass", "invalid_evidence"),
+    ([0, 7], 1, "pass", "invalid_evidence"),
+    ([0, False], 1, "pass", "invalid_evidence"),
+    ([], 1, "output_changed", "invalid_evidence"),
+    ([0, 0], 0, "pass", "insufficient_mutation"),
+    ([0, 0], 1, "pass", "pass"),
+    ([0, 0], 1, "output_changed", "failed"),
+])
+def test_suite_requires_successful_observations_and_effective_mutation(
+        tmp_path, returncodes, paths, provider_status, expected):
     def plan(names, **kwargs):
         return {"schema": "xprobe-relocation-factors/1", **kwargs,
                 "cases": [{"id": "a", "factors": ["a"]}],
                 "all_candidates_selected": True, "selected_count": 1, "candidate_total": 1}
 
-    def probe(root, files, *, observe):
-        return {"status": "pass", "candidate_attempted": True,
-                "mutation_plan": {"relative_paths_changed": 0, "contents_changed": 0}}
+    calls = []
 
-    result = na.relocation_suite(".", {
+    def run_bytes(argv, **kwargs):
+        code = returncodes[len(calls)]
+        stdout = b"changed" if provider_status == "output_changed" and calls else b"same"
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, code, stdout=stdout, stderr=b"")
+
+    def probe(root, files, *, observe):
+        for index in range(len(returncodes)):
+            workspace = root / str(index)
+            workspace.mkdir()
+            observe(workspace, {"tool.py": workspace / ("tool.py" if not index else "moved.py")})
+        return {"status": provider_status, "candidate_attempted": True,
+                "mutation_plan": {"relative_paths_changed": paths, "contents_changed": 0}}
+
+    result = na.relocation_suite(tmp_path, {
         "entry": "tool.py", "files": {"tool.py": "tool.py"},
         "factors": {"a": {"files": {"tool.py": "moved.py"}}}},
-        planner=plan, count_candidates=_fixture_cardinality, probe=probe, command=None, run_bytes=None, build_env=None)
-    assert not result["passed"] and not result["complete"]
-    assert result["results"][0]["status"] == "insufficient_mutation"
-    assert result["results"][0]["report"]["status"] == "pass"
+        planner=plan, count_candidates=_fixture_cardinality, probe=probe, command=tuple,
+        run_bytes=run_bytes, build_env=lambda env, **_: env)
+    assert result["status"] == ("incomplete" if expected == "insufficient_mutation" else expected)
+    assert result["passed"] is (expected == "pass")
+    assert result["complete"] is (expected in ("pass", "failed"))
+    row = result["results"][0]
+    assert row["status"] == ("output_changed" if expected == "failed" else expected)
+    assert row["report"]["provider_status"] == provider_status
+    assert [item["returncode"] for item in row["report"]["observations"]] == returncodes
+    assert len(calls) == len(returncodes)
+    if expected == "failed":
+        baseline, candidate = row["report"]["observations"]
+        assert baseline["stdout_sha256"] != candidate["stdout_sha256"]
 
 def test_evidence_inventory_allows_reordering_but_not_omissions_or_duplicate_receipts():
     exact = na.reconcile_evidence_ids(["alpha", "beta"], ["beta", "alpha"])

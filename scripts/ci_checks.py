@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
@@ -83,12 +84,34 @@ def cmd_verify_checkouts(root: Path, *, event_name: str, ref: str, aoi_sha: str,
     return 0
 
 
-def cmd_run_tests(root: Path, *, python_version: str, run_all: str, selected_suites: str, junitxml: str) -> int:
-    """Execute selected or full pytest targets under the requested locked uv group/python."""
+# 🔁 follow-main reads the same siblings as the test job: their main, shallow (repository, env, PYTHONPATH?).
+SIBLINGS = (("Aoi", "AOI_ROOT", False), ("BlueProbe", None, True), ("NagoyAction", "NAGOYA_ROOT", False))
+
+
+def cmd_run_tests(root: Path, *, python_version: str, run_all: str, selected_suites: str, junitxml: str,
+                  deps_dir: str = "") -> int:
+    """Execute selected or full pytest targets under the requested locked uv group/python.
+
+    ``deps_dir`` clones the sibling mains there first (follow-main has no checkout steps).
+    """
     targets = _cli_args.suite_paths(root, run_all, selected_suites, "tests/test_queryu_{}.py")
     (root / junitxml).parent.mkdir(parents=True, exist_ok=True)
+    env = None
+    if deps_dir:
+        deps, extra = (root / deps_dir).resolve(), {}
+        for name, variable, on_path in SIBLINGS:
+            target = deps / name.lower()
+            if target.exists():
+                shutil.rmtree(target)
+            run_command(Command(["git", "clone", "-q", "--depth", "1", f"https://github.com/myon-bioinformatics/{name}",
+                                 str(target)]), cwd=root, check=True, capture=False)
+            if variable:
+                extra[variable] = str(target)
+            if on_path:
+                extra["PYTHONPATH"] = str(target)
+        env = _cli_args.build_env(extra)
     cmd = ["uv", "run", "--locked", "--python", python_version, "pytest", "-q", f"--junitxml={junitxml}", *targets]
-    return run_command(Command(cmd), cwd=root, capture=False).returncode
+    return run_command(Command(cmd), cwd=root, env=env, capture=False).returncode
 
 
 def cmd_id_transfer_eval(root: Path) -> int:
@@ -200,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     rt.add_argument("--run-all", default=os.environ.get("RUN_ALL", "true"), help="classify-changes run_all flag.")
     rt.add_argument("--selected-suites", default=os.environ.get("SELECTED_SUITES", "[]"), help="Selected suites JSON.")
     rt.add_argument("--junitxml", default="reports/junit.xml", help="JUnit XML output path.")
+    rt.add_argument("--deps-dir", default="", help="Clone Aoi, BlueProbe and NagoyAction main here first (follow-main).")
 
     sub.add_parser("id-transfer-eval", help="Run the ID-transfer evaluation (Aoi / ONTO main) and publish summary.")
     args = parser.parse_args(argv)
@@ -207,7 +231,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_verify_checkouts(ROOT, event_name=args.event_name, ref=args.ref, aoi_sha=args.aoi_sha, blueprobe_sha=args.blueprobe_sha)
     if args.command == "run-tests":
         return cmd_run_tests(ROOT, python_version=args.python,
-                             run_all=args.run_all, selected_suites=args.selected_suites, junitxml=args.junitxml)
+                             run_all=args.run_all, selected_suites=args.selected_suites, junitxml=args.junitxml,
+                             deps_dir=args.deps_dir)
     if args.command == "id-transfer-eval":
         return cmd_id_transfer_eval(ROOT)
     raise SystemExit(2)

@@ -212,4 +212,14 @@ def test_ci_observed_pytest_status_uses_cli_args(monkeypatch, tmp_path):
     assert checks["cmd_run_tests"](tmp_path, python_version="3.15",
                                    run_all="true", selected_suites="[]", junitxml="build/report.xml") == 7
     assert command_calls[0][0][:5] == ("uv", "run", "--locked", "--python", "3.15")
-    assert command_calls[0][1] == {"cwd": tmp_path, "capture": False}
+    assert command_calls[0][1] == {"cwd": tmp_path, "env": None, "capture": False}
+    # 🔁 follow-main: the sibling mains are cloned first and handed to the suite as the test job does
+    command_calls.clear()
+    assert checks["cmd_run_tests"](tmp_path, python_version="3.15", run_all="true", selected_suites="[]",
+                                   junitxml="build/report.xml", deps_dir="deps") == 7
+    clones, (argv, kwargs) = command_calls[:3], command_calls[3]
+    assert [c[0][-1] for c in clones] == [str(tmp_path / "deps" / n) for n in ("aoi", "blueprobe", "nagoyaction")]
+    assert all(c[0][:5] == ("git", "clone", "-q", "--depth", "1") and c[1]["check"] for c in clones)
+    assert argv[:3] == ("uv", "run", "--locked")
+    assert (kwargs["env"]["AOI_ROOT"], kwargs["env"]["NAGOYA_ROOT"], kwargs["env"]["PYTHONPATH"]) == tuple(
+        str(tmp_path / "deps" / n) for n in ("aoi", "nagoyaction", "blueprobe"))

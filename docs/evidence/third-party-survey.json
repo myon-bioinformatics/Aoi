@@ -665,22 +665,22 @@
       "import_sites": 2
     },
     "polars": {
-      "attribute_uses": 1074,
+      "attribute_uses": 1079,
       "attributes": {
         "Boolean": 15,
         "Config.set_tbl_rows": 1,
-        "DataFrame": 275,
+        "DataFrame": 276,
         "Expr": 13,
         "Float32": 1,
         "Float64": 73,
-        "Int32": 37,
+        "Int32": 38,
         "Int64": 39,
         "Series": 17,
         "Utf8": 23,
         "__version__": 4,
         "any_horizontal": 1,
-        "col": 459,
-        "concat": 12,
+        "col": 458,
+        "concat": 13,
         "concat_list": 1,
         "concat_str": 2,
         "corr": 2,
@@ -689,12 +689,12 @@
         "format": 2,
         "int_range": 3,
         "len": 11,
-        "lit": 32,
+        "lit": 34,
         "max_horizontal": 1,
         "read_csv": 1,
-        "read_ndjson": 25,
+        "read_ndjson": 27,
         "sum": 2,
-        "when": 17
+        "when": 16
       },
       "by_tree": {
         "cycles": {
@@ -739,10 +739,10 @@
           "import_sites": 3
         },
         "pythdragoras": {
-          "attribute_uses": 229,
+          "attribute_uses": 230,
           "attributes": {
             "Boolean": 2,
-            "DataFrame": 95,
+            "DataFrame": 94,
             "Expr": 6,
             "Float64": 3,
             "Int32": 1,
@@ -756,7 +756,7 @@
             "first": 2,
             "len": 2,
             "lit": 16,
-            "read_ndjson": 10,
+            "read_ndjson": 12,
             "when": 3
           },
           "dynamic_import_sites": 0,
@@ -783,34 +783,34 @@
           "import_sites": 2
         },
         "sakanalytics": {
-          "attribute_uses": 736,
+          "attribute_uses": 740,
           "attributes": {
             "Boolean": 10,
             "Config.set_tbl_rows": 1,
-            "DataFrame": 152,
+            "DataFrame": 154,
             "Expr": 6,
             "Float32": 1,
             "Float64": 67,
-            "Int32": 33,
+            "Int32": 34,
             "Int64": 35,
             "Series": 5,
             "Utf8": 21,
             "__version__": 2,
             "any_horizontal": 1,
-            "col": 348,
-            "concat": 3,
+            "col": 347,
+            "concat": 4,
             "concat_list": 1,
             "concat_str": 1,
             "first": 2,
             "format": 2,
             "int_range": 3,
             "len": 8,
-            "lit": 11,
+            "lit": 13,
             "max_horizontal": 1,
             "read_csv": 1,
             "read_ndjson": 5,
             "sum": 2,
-            "when": 14
+            "when": 13
           },
           "dynamic_import_sites": 0,
           "files": 6,
@@ -944,23 +944,23 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1505,
+      "attribute_uses": 1510,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
         "Module": 1,
         "StashKey": 1,
         "UsageError": 13,
-        "approx": 423,
+        "approx": 424,
         "fail": 42,
         "fixture": 56,
         "hookimpl": 2,
         "importorskip": 10,
-        "mark.parametrize": 335,
+        "mark.parametrize": 337,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 592,
+        "raises": 594,
         "skip": 8
       },
       "by_tree": {
@@ -1041,7 +1041,7 @@
           "import_sites": 21
         },
         "queryu": {
-          "attribute_uses": 119,
+          "attribute_uses": 120,
           "attributes": {
             "ExitCode.OK": 5,
             "ExitCode.TESTS_FAILED": 2,
@@ -1049,23 +1049,23 @@
             "fail": 9,
             "fixture": 4,
             "mark.parametrize": 25,
-            "raises": 68
+            "raises": 69
           },
           "dynamic_import_sites": 1,
           "files": 10,
           "import_sites": 10
         },
         "sakanalytics": {
-          "attribute_uses": 468,
+          "attribute_uses": 472,
           "attributes": {
             "UsageError": 2,
-            "approx": 259,
+            "approx": 260,
             "fixture": 7,
             "importorskip": 2,
-            "mark.parametrize": 76,
+            "mark.parametrize": 78,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 118,
+            "raises": 119,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -2060,7 +2060,7 @@
       "attributes": {
         "DataFrame": 9,
         "Series": 3,
-        "read_ndjson": 1
+        "read_ndjson": 2
       },
       "dynamic_lines": [],
       "file": "pythdragoras/pythlib/littlebit_approx.py",
@@ -2201,7 +2201,7 @@
         "first": 2,
         "len": 2,
         "lit": 2,
-        "read_ndjson": 2
+        "read_ndjson": 3
       },
       "dynamic_lines": [],
       "file": "pythdragoras/pythlib/season.py",
@@ -2393,7 +2393,6 @@
     },
     {
       "attributes": {
-        "DataFrame": 1,
         "__version__": 1
       },
       "dynamic_lines": [],
@@ -2818,7 +2817,7 @@
         "fail": 1,
         "fixture": 1,
         "mark.parametrize": 6,
-        "raises": 29
+        "raises": 30
       },
       "dynamic_lines": [],
       "file": "queryu/tests/test_queryu_cache.py",
@@ -3061,7 +3060,7 @@
         "Utf8": 20,
         "__version__": 1,
         "any_horizontal": 1,
-        "col": 284,
+        "col": 279,
         "concat": 3,
         "concat_list": 1,
         "concat_str": 1,
@@ -3073,7 +3072,7 @@
         "read_csv": 1,
         "read_ndjson": 4,
         "sum": 2,
-        "when": 13
+        "when": 12
       },
       "dynamic_lines": [],
       "file": "sakanalytics/sakalib/team_season.py",
@@ -3169,8 +3168,8 @@
     {
       "attributes": {
         "fixture": 1,
-        "mark.parametrize": 5,
-        "raises": 9
+        "mark.parametrize": 6,
+        "raises": 10
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_proposition_seed_audit.py",
@@ -3229,15 +3228,17 @@
     {
       "attributes": {
         "Boolean": 4,
-        "DataFrame": 50,
-        "Int32": 8,
+        "DataFrame": 52,
+        "Int32": 9,
         "Series": 4,
         "Utf8": 1,
         "__version__": 1,
-        "col": 55,
+        "col": 59,
+        "concat": 1,
         "format": 2,
         "int_range": 2,
         "len": 2,
+        "lit": 2,
         "when": 1
       },
       "dynamic_lines": [],
@@ -3248,8 +3249,8 @@
     },
     {
       "attributes": {
-        "approx": 210,
-        "mark.parametrize": 8,
+        "approx": 211,
+        "mark.parametrize": 9,
         "raises": 13
       },
       "dynamic_lines": [],

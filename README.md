@@ -51,7 +51,7 @@ uv tool install .   # or: uv tool install git+https://github.com/myon-bioinforma
 dragowing page.html --tag p
 ```
 
-The wheel includes `dragowing.py`, `draglib`, and the same locked stdlib Markdown, Plotly-min and CLI helper sources under private package paths. HTML and SVG work outside the checkout; native analysis still requires its explicitly supplied sibling/native dependencies. Copying only `dragowing.py` retains the standalone element-counting contract. Case-specific docs, reports and tests are not installed.
+The wheel includes `dragowing.py`, `draglib`, and the same locked stdlib Markdown, Plotly-min and CLI helper sources under private package paths. HTML and SVG work outside the checkout. Copying only `dragowing.py` retains the standalone element-counting contract. Case-specific docs, reports and tests are not installed.
 
 For example, after installing the tool:
 
@@ -69,7 +69,7 @@ dragowing missing.html  # reports a read error; exit 1
 
 Without installation, replace `dragowing` with `python dragowing.py`. A path ending in `.html` / `.htm` (or `-` for stdin, or `--tag` alone) counts opening tags; a directory is `RESULTS` for the reports below.
 
-Requires Python 3.12+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). 📦 There are no runtime dependencies: page text goes through our own [`markdown.py`](https://github.com/myon-bioinformatics/markdown) (`vendor/markdown/markdown.py`, locked in `vendor.lock.json`) and SVG through the parent's `plotly_min`. 🧮 polars and numpy are in the `dev` group: only `--overlap-backend native` (PythDRagoras's `rule_search`) uses them. Figures use the browser's plotly.js; neither matplotlib nor Python plotly is installed. HTTP uses only the standard library's urllib (no httpx).
+Requires Python 3.12+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). 📦 There are no runtime dependencies: page text goes through our own [`markdown.py`](https://github.com/myon-bioinformatics/markdown) (`vendor/markdown/markdown.py`, locked in `vendor.lock.json`) and SVG through the parent's `plotly_min`. Figures use the browser's plotly.js; neither matplotlib nor Python plotly is installed. HTTP uses only the standard library's urllib (no httpx).
 
 ```bash
 git clone https://github.com/myon-bioinformatics/DRAgoWing.git
@@ -85,7 +85,7 @@ python dragowing.py RESULTS --forms --id P1   # 🧾 four-forms 2×2 as text (do
 
 - `RESULTS` is a directory containing `season.jsonl` and `propositions.jsonl`. Without `--out`, HTML goes to a new temporary directory. Each written file is printed as a `file://` link with its size (📄), after a 📦 line naming the vendored `markdown.py`. `--id` narrows propositions, and `--column` chooses the numeric column for team × year (default `wins_vs_pythag`).
 - Repeat `--cond` to display 2–8 sets including class B. `--breakdown` selects the breakdown column (default `team`); repeat `--breakdown-keep` to keep values separate from “Other”. See [docs/figures.md](docs/figures.md).
-- The native overlap path (`draglib/overlap.py`) uses `propositions` and `rule_search` from [PythDRagoras](https://github.com/myon-bioinformatics/PythDRagoras), and the four-forms table uses `queryulib.ask` (registration status) from [QueRyu](https://github.com/myon-bioinformatics/QueRyu). DRAgoWing does not look for them: the caller puts them on the import path, and in Aoi that is `aoi.py` (`python aoi.py dragowing/dragowing.py RESULTS`, `import aoi`, or `eval "$(python aoi.py)"` for one shell). When one is missing, the error names `aoi.py`.
+- Overlap consumes validated rows and the locked PythDRagoras finite partition; rendering recorded four-form results does not run the proposition evaluator. QueRyu registration labels are checked in tests.
 - Run `python -m dragowing` from the DRAgoWing checkout root, or `python aoi.py dragowing RESULTS` from Aoi. Use the checkout root as the import path, never a synthetic package.
 
 ### 汎用の棒グラフ：数値ラベルの接頭・接尾
@@ -196,23 +196,16 @@ graphの色リストは入力順に対応し、明示時は辺を色ごとにま
 グラフ差分の抽出、証跡判定、更新や圧縮はこのAPIの責務ではない。
 構造カードはascii_artist、全体組立は既存MarkdownフェンスとPSWBの責務。
 
-## Making only the overlap computation lightweight
+## Standard-library overlap
 
-`load_overlap(path, conds, backend="stdlib")` selects a limited path that does not load NumPy or Polars.
-The CLI uses it by default, so its supported scalar inputs need only the standard library.
-Use `--overlap-backend native` explicitly for the broader native input domain (NumPy/Polars required).
-Use positional `RESULTS` with the unified CLI; the default backend is stdlib.
-The sole public Python entry is `dragowing.load_overlap`; its default is stdlib, and `backend="native"` explicitly selects the broader backend.
-Both backends use the vendored PythDRagoras finite-signature partition (0–8 conditions); source row indices, empty regions and region order are preserved. This needs the repository or installed wheel, with no added runtime package.
-Supported input, limitations, and comparison measurements are in [docs/overlap-stdlib.md](docs/overlap-stdlib.md).
-Markdown for HTML is still needed.
+`load_overlap(path, conds)` is the sole path, with validated scalar input and the vendored PythDRagoras finite-signature partition (0–8 conditions). Source row indices, empty regions and region order are preserved. Unsupported input fails explicitly; there is no native fallback. See [docs/overlap-stdlib.md](docs/overlap-stdlib.md) for the supported domain and historical comparison.
 
 ## Layout
 
 | File | Contents |
 |---|---|
 | `dragowing.py` | 🐉 The single file (standard library only). 📈 `RESULTS` → `index.html` / `propositions.html` (and `svg/` with `--svg`), 🧾 `--forms` (four-forms 2×2 as text), 📊 `--ffss RECORDS`, 🔢 `PAGE.html` (element counts). Sections: records, Plotly.js CDN, four forms, overlap (stdlib path), figures (trajectory, team × year, FFSS, SVG via `plotly_min`), Venn grid, HTML (`markdown.py`), research report, CLI. Every function is callable by name (`main`, `load_overlap`, `heatmap_figure`, `render_report`, `write_ffss`, …) |
-| `draglib/` | Sub-feature modules: `draglib/overlap.py` is α, the native overlap path (NumPy, Polars and PythDRagoras's `rule_search`, the `dev` group). It is internal; Aoi's shrink research explicitly selects `backend="native"` through `dragowing.load_overlap`. |
+| `draglib/` | Canonical source loading and packaged providers. |
 
 | `conftest.py`, `tests/` | pytest with the checkout root on the import path |
 | `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's `plotly_min` and shared contract checks, and PythDRagoras's standalone `finite_partition.py`; locked in `vendor.lock.json` |
@@ -236,7 +229,7 @@ AOI_ROOT=$PWD/.test-deps/aoi uv run --locked pytest -q --junitxml=reports/junit.
 
 - DRAgoWing does not know Aoi's layout. It takes the results directory and (if needed) `--team-order` explicitly. Tests use `aoi_paths.py` from the Aoi at `AOI_ROOT` to locate data.
 - If `AOI_ROOT` does not point to Aoi (no `cycles/`), pytest stops first and prints the reason.
-- Tests import the single-file `dragowing` module and `draglib.overlap` directly from this checkout root. No dynamic package registration.
+- Tests import the single-file `dragowing` module and `draglib` directly from this checkout root. No dynamic package registration.
 - To run the CLI outside pytest, run Aoi's `aoi.py` first to configure the sibling paths and then run `python -m dragowing` from this checkout.
 
 ```bash
@@ -246,8 +239,8 @@ uv run --locked python -m dragowing "$AOI_ROOT/cycles/c001-chunichi/outputs"
 
 - In addition, the tests use the following from the Aoi at `AOI_ROOT`:
   - Output in `cycles/` (`cycles/c001-chunichi/outputs`).
-  - `aoi.py`: `conftest.py` appends the import paths it gives (`aoi.environment()`, the same list as Aoi's pytest `pythonpath`) after this repository, so PythDRagoras's `propositions` / `rule_search` and QueRyu's `queryulib.ask` import by name. DRAgoWing names neither directory.
-  - `tests/test_no_sibling_imports.py` checks that no other Aoi sibling subprojects or `scripts/` are used (imports of `propositions`, `rule_search` and `queryulib.ask` in the tests are known exceptions).
+  - `aoi.py`: `conftest.py` appends the import paths it gives (`aoi.environment()`, the same list as Aoi's pytest `pythonpath`) after this repository, so QueRyu's `queryulib.ask` imports by name. DRAgoWing names neither directory.
+  - `tests/test_no_sibling_imports.py` checks that no other Aoi sibling subprojects or `scripts/` are used (imports of `queryulib.ask` in the tests are known exceptions).
 - Test files are named by purpose (`tests/test_<topic>.py`, e.g. `test_figures.py`, `test_venn.py`, `test_forms.py` for those sections of `dragowing.py`; `test_dragowing.py` for the standalone file and FFSS), `tests/test_fleet.py` for the contracts shared across repositories (vendor lock, parent pins, benchmark guards, CI jobs) through `vendor/fleet_check.py`.
 - `reports/build_reports.py` is an Aoi-side tool (Aoi's DRAgoWing reports workflow checks out `myon-bioinformatics/markdown` and calls it). This repository's CI does not run that workflow.
 - 🖼️ The Python matrix installs no browser: SVG comes from `plotly_min`, and the tests check that the CI job has no Chrome / Chromium step.
@@ -445,13 +438,9 @@ static HTML fence renderer continues to reject 3D instead of rasterizing it.
 ## Responsibility-first placement
 
 `dragowing.py` owns generic renderable figure/HTML output and remains the
-copyable stdlib entry. `draglib/overlap.py` is intentionally a **permanent
-specialist** for opt-in native overlap using scientific dependencies; callers
-select it explicitly. Expanding the number of native consumers is not a reason
-to copy its implementation into the standalone renderer, and a long coherent
-renderer is not a reason to split it by line count. The `python -I -S` smoke
-test checks that importing the core does not eagerly activate `draglib`,
-NumPy or Polars. This follows the parent's
+copyable stdlib entry. It delegates finite partitioning to the locked PythDRagoras
+source, without an alternative scientific backend. The isolated import and
+distribution tests reject accidental scientific dependencies. This follows the parent's
 [responsibility-first policy](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md#responsibility-first-module-placement-rfp).
 
 

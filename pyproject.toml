@@ -21,11 +21,6 @@ pages = ["pysaiyanweboo @ git+https://github.com/myon-bioinformatics/PySaiyanWeB
 dev = [
     { include-group = "pages" },
     "pytest>=9.1.1",
-    # 🧮 native の重なり（--overlap-backend native）は兄弟 PythDRagoras の rule_search を呼ぶ。
-    # 既定の stdlib の経路では使わないので、実行時の依存ではなくテスト用に置く。
-    "polars>=2.0.0",
-    # 2.5 系の最新は Python 3.12 以上。3.11 では配布物の Requires-Python により 2.4.6 が選ばれる。
-    "numpy>=2.5.4",
 ]
 
 [tool.setuptools]
@@ -48,7 +43,7 @@ include-package-data = false
 package = false
 
 [tool.pytest.ini_options]
-# サイクルデータ、PythDRagoras（propositions, rule_search）、QueRyu（queryulib.ask）は Aoi に残す。AOI_ROOT で Aoi の main を指す（兄弟の場所は Aoi の aoi.py が決め、conftest.py がそれを使う。.github/workflows/ci.yml が実行時に SHA を解決する）
+# サイクルデータと QueRyu（queryulib.ask）は Aoi に残す。AOI_ROOT で Aoi の main を指す（兄弟の場所は Aoi の aoi.py が決め、conftest.py がそれを使う。.github/workflows/ci.yml が実行時に SHA を解決する）
 pythonpath = ["."]
 testpaths = ["tests"]
 norecursedirs = [".test-deps", "build", "reports"]

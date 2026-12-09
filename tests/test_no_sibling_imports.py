@@ -1,6 +1,6 @@
 """DRAgoWing は Aoi の兄弟サブプロジェクト（pythdragoras など）と Aoi の scripts/ を import しない。
 
-使ってよいのは、標準ライブラリ、pyproject の dev の依存（polars / numpy）と pytest、このリポジトリの
+使ってよいのは、標準ライブラリ、pytest、このリポジトリの
 モジュール（checkout root の dragowing.py と draglib）だけ。
 既知の例外は KNOWN_EXCEPTIONS に (ファイル, 対象) で書く。
 例外が使われなくなったら、このテストが落ちるので消す。Aoi の dragowing/ でも同じ結果になる。
@@ -13,7 +13,7 @@ from draglib import load_vendored
 ROOT = Path(__file__).resolve().parents[1]
 fleet = load_vendored("dragowing_fleet_check", "vendor/fleet_check.py")
 SKIP_DIRS = {".git", ".venv", ".test-deps", "build", "__pycache__"}
-THIRD_PARTY = {"polars", "numpy", "pytest"}
+THIRD_PARTY = {"pytest"}
 # Aoi の pyproject の pythonpath にある兄弟と、Aoi の scripts/。dragowing 自身は含めない。
 SIBLING_DIRS = ("blueprobe", "queryu", "pythdragoras", "nagoyaction", "sakanalytics", "scripts")
 KNOWN_EXCEPTIONS = {
@@ -37,9 +37,7 @@ KNOWN_EXCEPTIONS = {
     ("tests/graph_browser_fixture.py", "import:pysaiyanweboo"),
     # The declarative CI entry point (scripts/ci_checks.py) runs this repository's own scripts helpers.
     ("scripts/ci_checks.py", "path:scripts/build_heatmap_page.py"),
-    # PythDRagoras の propositions と rule_search、QueRyu の queryulib.ask。場所は Aoi の aoi.py が入れる（conftest.py）
-    ("tests/test_forms.py", "import:pythlib"),
-    ("tests/test_figures.py", "import:pythlib"),
+    # QueRyu の queryulib.ask。場所は Aoi の aoi.py が入れる（conftest.py）
     ("tests/test_figures.py", "import:queryulib"),
     ("tests/test_forms.py", "import:queryulib"),
     # 上のテストが import する兄弟の path は、AOI_ROOT の Aoi の aoi.py（environment()）に聞く
@@ -92,7 +90,7 @@ def test_benchmark_exception_is_limited_to_the_local_helper(tmp_path):
         assert uses and not uses.intersection(KNOWN_EXCEPTIONS)
 
 
-def test_stdlib_entry_does_not_eagerly_import_native_overlap(tmp_path):
+def test_stdlib_entry_does_not_eagerly_import_optional_engines(tmp_path):
     """The generic renderer must not import optional scientific engines on entry."""
     code = (
         "import sys\n"
@@ -101,20 +99,20 @@ def test_stdlib_entry_does_not_eagerly_import_native_overlap(tmp_path):
         "assert callable(dragowing.render_report)\n"
         "assert not any(name == 'draglib' or name.startswith('draglib.') for name in sys.modules)\n"
         "assert 'polars' not in sys.modules and 'numpy' not in sys.modules\n"
-        "print('native overlap stays opt-in')\n"
+        "print('scientific engines absent')\n"
     )
     proc = subprocess.run([sys.executable, "-I", "-S", "-c", code],
                           cwd=tmp_path, text=True, capture_output=True, timeout=20, check=False)
     assert proc.returncode == 0, proc.stderr
-    assert "native overlap stays opt-in" in proc.stdout
+    assert "scientific engines absent" in proc.stdout
 
 
 def test_canonical_dragowing_import_has_no_synthetic_package(tmp_path):
     code = (
-        "import sys; import dragowing; from draglib import overlap; "
+        "import sys, importlib.util; import dragowing; "
         "assert dragowing.__name__ == 'dragowing'; "
         "assert not hasattr(dragowing, '__path__'); "
-        "assert overlap._dragowing is dragowing; "
+        "assert importlib.util.find_spec('draglib.overlap') is None; "
         "assert 'dragowing.dragowing' not in sys.modules; "
         "assert '_dragowing_alpha' not in sys.modules"
     )

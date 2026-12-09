@@ -1,4 +1,4 @@
-"""DRAgoWing 単独リポジトリ用。サイクルデータと PythDRagoras・QueRyu は Aoi に残す（AOI_ROOT）。
+"""DRAgoWing 単独リポジトリ用。サイクルデータと QueRyu は Aoi に残す（AOI_ROOT）。
 
 単体・Aoi subtree ともに checkout root の dragowing.py と draglib を正規 import する。
 """
@@ -22,7 +22,7 @@ def _root() -> Path:
     root = Path(value).expanduser().resolve()
     if not (root / "aoi.py").is_file():
         raise pytest.UsageError(f"Aoi の aoi.py が見つからない（{root}）。AOI_ROOT=<Aoi のルート> を渡す（.github/workflows/ci.yml と同じ）")
-    # データの場所（aoi_paths）と、テストが直接 import する兄弟（PythDRagoras・QueRyu の queryulib.ask）の場所は
+    # データの場所（aoi_paths）と、テストが直接 import する兄弟（QueRyu の queryulib.ask）の場所は
     # Aoi の aoi.py が決める（pyproject の pythonpath）。後ろに足すので、このリポジトリのモジュールが先に見える
     if str(root) not in sys.path:
         sys.path.append(str(root))
@@ -54,10 +54,10 @@ def aoi_root() -> Path:
 
 @pytest.fixture(scope="session")
 def sibling_env() -> dict:
-    """子プロセス用の env。兄弟（queryulib.ask・pythlib）は、この process で見つかった場所だけを渡す。
+    """子プロセス用の env。兄弟（queryulib.ask）は、この process で見つかった場所だけを渡す。
 
     現在の checkout root を最初に渡す。Aoi 側の別コピーを誤って読まない。
     """
     queryu = Path(importlib.util.find_spec("queryulib").origin).resolve().parent.parent
-    dirs = dict.fromkeys([str(_REPO), str(queryu), str(Path(importlib.util.find_spec("pythlib").origin).resolve().parent.parent)])
+    dirs = dict.fromkeys([str(_REPO), str(queryu)])
     return {**os.environ, "PYTHONPATH": os.pathsep.join(dirs)}

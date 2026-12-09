@@ -19,6 +19,7 @@ PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
 ACCEPTED = {
     "vendor/cli_args.py",
     "vendor/fleet_check.py",
+    "AGENTS.md",  # 📜 the parent's canonical template
     "vendor/xprobe.py",
     "tests/cases/emoji_corpus.txt",  # xprobe's emoji corpus fixture
 }  # Locked destinations; own sources follow main.

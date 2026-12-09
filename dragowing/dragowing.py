@@ -481,11 +481,11 @@ def forms_text(results: Path, ident: str | None = None) -> str:
 # 未対応の入力は native を明示的に選び直す。暗黙のフォールバックはしない。
 # ====================================================================================================
 
-_OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge, "==": operator.eq, "!=": operator.ne}
-
-
 def read_rows(path: Path) -> list[dict]:
     """重複キーは標準 JSON decoder と NDJSON parser で解釈が違いうるので拒否。"""
+    if not path.is_file():
+        raise FileNotFoundError(f"結果が読めない: {path.name}")
+
     def unique(pairs):
         obj = {}
         for key, value in pairs:
@@ -548,7 +548,7 @@ def condition_bits(rows: list[dict], conds: list[dict]) -> list[list[bool]]:
         col, op, value = cond["col"], cond["op"], cond["value"]
         if col not in schema:
             raise ValueError(f"存在しない列: {col}（黙って偽にはしない）")
-        if op not in _OPS:
+        if op not in OPS:
             raise ValueError(f"演算子が条件にない: {op}")
         literal = _kind(value)
         kinds = schema[col]
@@ -566,7 +566,7 @@ def condition_bits(rows: list[dict], conds: list[dict]) -> list[list[bool]]:
                 raise ValueError("stdlib overlap の浮動小数比較は整数の絶対値が 2**53 以下だけ")
             values = [float(v) if v is not None else None for v in values]
             value = float(value) if value is not None else None
-        compare = _OPS[op]
+        compare = OPS[op]
         bits.append([False if v is None or value is None else compare(v, value) for v in values])
     return bits
 
@@ -719,9 +719,11 @@ def load_overlap(path: Path, conds: list[dict], *, backend: str = "stdlib") -> d
         return _load_native_overlap(path, conds)
     if backend != "stdlib":
         raise ValueError(f"overlap backend は native か stdlib: {backend}")
-    path = Path(path)
+    return _overlap_from_rows(read_rows(Path(path)), conds)
+
+
+def _overlap_from_rows(rows: list[dict], conds: list[dict]) -> dict:
     labeled = [{**cond, "label": label_of(cond)} for cond in conds]
-    rows = read_rows(path)
     bits = condition_bits(rows, labeled)
     regions = _overlap_regions(labeled, bits, len(rows))
     return _overlap_result(rows, labeled, bits, regions)
@@ -3235,10 +3237,11 @@ def build_parser() -> argparse.ArgumentParser:
 def _write_reports(args) -> int:
     items, present = load_items(args.results)
     season_path = Path(args.results) / "season.jsonl"
-    rows = read_jsonl(season_path)
+    stdlib = args.overlap_backend == "stdlib"
+    rows = (read_rows if stdlib else read_jsonl)(season_path)
     chosen = select_items(items, present, args.ids)
     conds = finalize_conditions([parse_cond(text) for text in args.conds] if args.conds else None, items, rows)
-    overlap = load_overlap(season_path, conds, backend=args.overlap_backend)
+    overlap = _overlap_from_rows(rows, conds) if stdlib else load_overlap(season_path, conds, backend=args.overlap_backend)
     index_html, index_figures = index_body(
         rows, overlap, args.column, team_order(args.team_order), args.breakdown, tuple(args.breakdown_keep)
     )

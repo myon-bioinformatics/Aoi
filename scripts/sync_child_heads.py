@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from check_child_heads import URL_TEMPLATE, _git, _git_bytes, _reject_legacy_vendor_consumers, validate_heads
-from repo_checks import _repository_id
+from repo_checks import _repository_id, cli
 
 
 SCHEMA = "aoi-subtree-sync/1"
@@ -118,8 +118,19 @@ def resolve_snapshot_conflict(root: Path, before: str, tip: str, prefix: str,
     return True
 
 
+def provider_gate():
+    """Use the same trusted parent snapshot as the scheduled vendor gate."""
+    tools = Path(os.environ["RUNNER_TEMP"]) / "follow-main-tools" / "tools"
+    cli.load_vendored("repo_cli", tools / "repo_cli.py")
+    status = cli.load_vendored("aoi_parent_ci_status", tools / "ci_status.py")
+    vendor = cli.load_vendored("aoi_parent_vendor_sync", tools / "vendor_sync.py")
+    return status.verify_provider_main, vendor._provider_ci_admits
+
+
 def prepare(root: Path, heads: dict, report: dict, *,
-            identify=_repository_id, url_template=URL_TEMPLATE) -> None:
+            identify=_repository_id, url_template=URL_TEMPLATE, provider_ci=None) -> None:
+    """Prepare exact child trees; only the disposable preview omits provider CI."""
+    report["provider_ci_policy"] = "required" if provider_ci is not None else "preview"
     if _git("rev-parse", "--is-shallow-repository", cwd=root).strip() != "false":
         raise ValueError("subtree synchronization requires complete Git history")
     if _git("status", "--porcelain=v1", "--untracked-files=all", cwd=root).strip():
@@ -151,6 +162,23 @@ def prepare(root: Path, heads: dict, report: dict, *,
                 raise ValueError("reachable child commit does not match prefix: " + name)
             row["status"] = "unchanged"
         else:
+            if provider_ci is not None:
+                observe, admit = provider_ci
+                proof = observe(name, tip)
+                row["upstream_ci"] = proof
+                if not admit(proof, name, tip):
+                    # Keep only an exact, already reachable historical tree.
+                    # A pending or failed provider does not block unrelated children.
+                    retained = baseline
+                    if _git("merge-base", before, baseline, cwd=root).strip() != baseline:
+                        common = _git("merge-base", before, tip, cwd=root).strip()
+                        common_tree = _git("rev-parse", common + "^{tree}", cwd=root).strip()
+                        retained = matching_commit(root, common, common_tree, original)
+                    if retained is None:
+                        raise ValueError("cannot hold an unverified historical subtree: " + name)
+                    row.update(status="held", requested_head_sha=tip, requested_tree_sha=target,
+                               commit_sha=retained, tree_sha=original, baseline_commit_sha=retained)
+                    continue
             try:
                 merge_git(root, "subtree", "merge", "--prefix=" + prefix,
                           "-m", "Sync " + prefix + " at " + tip, tip)
@@ -170,9 +198,11 @@ def prepare(root: Path, heads: dict, report: dict, *,
     report["status"] = "ready"
 
 
-def verify(root: Path, heads: dict, report: dict) -> None:
+def verify(root: Path, heads: dict, report: dict, *, admit=None) -> None:
     if report.get("schema") != SCHEMA or report.get("status") != "ready":
         raise ValueError("subtree preparation was not complete")
+    if report.get("provider_ci_policy") != ("required" if admit is not None else "preview"):
+        raise ValueError("wrong provider CI policy for subtree evidence")
     rows = report["children"]
     if [row["repository"] for row in rows] != sorted(heads["heads"]):
         raise ValueError("incomplete or unordered subtree preparation evidence")
@@ -184,7 +214,7 @@ def verify(root: Path, heads: dict, report: dict) -> None:
     for row in rows:
         entry = heads["heads"][row["repository"]]
         prefix = entry["optional"]["subtree_prefix"]
-        if (row["status"] not in ("merged", "unchanged") or row["prefix"] != prefix
+        if (row["status"] not in ("merged", "unchanged", "held") or row["prefix"] != prefix
                 or row["repository_id"] != entry["repository_id"]):
             raise ValueError("invalid subtree preparation row")
         tip, tree = row["commit_sha"], row["tree_sha"]
@@ -205,7 +235,24 @@ def verify(root: Path, heads: dict, report: dict) -> None:
                     or _git("merge-base", previous, row["baseline_commit_sha"], cwd=root).strip()
                     == row["baseline_commit_sha"]):
                 raise ValueError("invalid snapshot resolution evidence: " + prefix)
+        if row["status"] == "held":
+            requested, requested_tree = row["requested_head_sha"], row["requested_tree_sha"]
+            proof = row.get("upstream_ci")
+            if (admit is None or not all(re.fullmatch(r"[0-9a-f]{40}", value)
+                                       for value in (requested, requested_tree))
+                    or requested == tip
+                    or not isinstance(proof, dict)
+                    or (proof.get("repository"), proof.get("head_sha"), proof.get("event"))
+                    != (row["repository"], requested, "push")
+                    or admit(proof, row["repository"], requested)
+                    or _git("rev-parse", requested + "^{tree}", cwd=root).strip() != requested_tree
+                    or _git("merge-base", requested, tip, cwd=root).strip() != tip):
+                raise ValueError("invalid held provider CI evidence: " + prefix)
+        elif row.get("requested_head_sha") is not None or row.get("requested_tree_sha") is not None:
+            raise ValueError("unexpected held provider evidence: " + prefix)
         if row["status"] == "merged":
+            if admit is not None and not admit(row.get("upstream_ci"), row["repository"], tip):
+                raise ValueError("unverified merged provider CI: " + prefix)
             merged = row["merge_sha"]
             if (not re.fullmatch(r"[0-9a-f]{40}", merged)
                     or _git("show", "-s", "--format=%P", merged, cwd=root).split() != [previous, tip]
@@ -215,7 +262,9 @@ def verify(root: Path, heads: dict, report: dict) -> None:
         elif (row.get("merge_sha") is not None
               or row["previous_tree_sha"] != tree
               or _git("merge-base", previous, tip, cwd=root).strip() != tip):
-            raise ValueError("invalid unchanged subtree evidence: " + prefix)
+            raise ValueError("invalid unchanged or held subtree evidence: " + prefix)
+        elif row["status"] == "unchanged" and row.get("upstream_ci") is not None:
+            raise ValueError("unchanged subtree should not repeat provider CI: " + prefix)
     if previous != prepared:
         raise ValueError("subtree merge chain does not reach prepared commit")
 
@@ -235,15 +284,17 @@ def main(argv=None) -> int:
     report = {"schema": SCHEMA, "status": "failed", "children": []}
     try:
         heads = registry(root)
-        if args.verify:
-            verify(root, heads, json.loads(args.verify.read_text(encoding="utf-8")))
-        elif args.preview:
+        if args.preview:
             prepare_preview(root, heads, report)
         else:
-            prepare(root, heads, report)
-            verify(root, heads, report)
+            observe, admit = provider_gate()
+            if args.verify:
+                verify(root, heads, json.loads(args.verify.read_text(encoding="utf-8")), admit=admit)
+            else:
+                prepare(root, heads, report, provider_ci=(observe, admit))
+                verify(root, heads, report, admit=admit)
         return 0
-    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError, KeyError, TypeError) as error:
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError, KeyError, TypeError, ImportError) as error:
         report.update(status="failed", error=str(error))
         print("subtree sync: " + str(error), file=sys.stderr)
         return 1

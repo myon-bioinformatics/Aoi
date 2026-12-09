@@ -4,7 +4,7 @@
 候補を答えとして確定しない。閾値は呼び出し側が渡す。試作で範囲外の問いに合わせた値は、ここには置かない。
 
 既定では文書の文字 1〜3-gram の TF-IDF を SVD で落とす。mode="binary" は符号と次元スケールで圧縮した索引。
-mode="lexical" は ONTO の ontolib/ を PYTHONPATH に置いたときに使える候補比較用の設定。
+mode="lexical" は ONTO の checkout root を PYTHONPATH に置いたときに使える候補比較用の設定。
 """
 
 from __future__ import annotations
@@ -198,9 +198,9 @@ def suggest(text: str, docs: list[tuple[str, str]], *, threshold: float, mode: s
         if k < 1:
             raise ValueError("k は 1 以上")
         try:
-            from knowledgegraph import search, vector_index
+            from ontolib.knowledgegraph import search, vector_index
         except ImportError as exc:
-            raise ValueError("lexical mode requires ONTO's ontolib/ on PYTHONPATH") from exc
+            raise ValueError("lexical mode requires ONTO's checkout root on PYTHONPATH") from exc
         if index is None:
             texts = dict(docs)
             if len(texts) != len(docs):

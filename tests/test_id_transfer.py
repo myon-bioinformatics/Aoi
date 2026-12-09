@@ -77,6 +77,7 @@ class ReportContract(unittest.TestCase):
 
     def test_existing_workflow_invokes_the_public_session_cli(self):
         workflow = (ROOT / ".github/workflows/id-transfer-evaluation.yml").read_text(encoding="utf-8")
+        self.assertIn("repository: myon-bioinformatics/ONTO\n          ref: b8cedd53c6b8a5d5fc56d74dbd7591a3294c7fb9", workflow)
         self.assertIn("repository: myon-bioinformatics/TalkCompress\n          ref: main", workflow)
         # The provider's existing sparse relocation regression uses this exact set.
         checkout = workflow.split("repository: myon-bioinformatics/TalkCompress", 1)[1]
@@ -184,24 +185,23 @@ class FixedSourceRegression(unittest.TestCase):
         kg = evidence.load_onto(ONTO)
         docs, _ = evidence.read_inputs(RESULTS)
         suggest = evidence.suggest
-        with patch.dict(sys.modules, knowledgegraph=kg):
-            for row in probe["cases"]:
-                with self.subTest(removed=row["removed_target"]):
-                    remaining = [(key, text) for key, text in docs
-                                 if key != row["removed_target"]]
-                    self.assertEqual(len(remaining), 144)
-                    ids = set(dict(remaining))
-                    self.assertTrue(all(key in ids and key != row["removed_target"]
-                                        for key, _ in row["top5"]))
-                    index = kg.vector_index(dict(remaining),
-                                            keep=suggest.LEXICAL_KEEP,
-                                            sizes=suggest.LEXICAL_SIZES)
-                    hints = suggest.similar_candidates(row["q"], remaining, mode="lexical",
-                                                       threshold=None, index=index)
-                    self.assertEqual((hints["status"], hints["selected"]),
-                                     ("判定不能", None))
-                    self.assertEqual([(c["id"], c["similarity"]) for c in hints["candidates"]],
-                                     row["top5"])
+        for row in probe["cases"]:
+            with self.subTest(removed=row["removed_target"]):
+                remaining = [(key, text) for key, text in docs
+                             if key != row["removed_target"]]
+                self.assertEqual(len(remaining), 144)
+                ids = set(dict(remaining))
+                self.assertTrue(all(key in ids and key != row["removed_target"]
+                                    for key, _ in row["top5"]))
+                index = kg.vector_index(dict(remaining),
+                                        keep=suggest.LEXICAL_KEEP,
+                                        sizes=suggest.LEXICAL_SIZES)
+                hints = suggest.similar_candidates(row["q"], remaining, mode="lexical",
+                                                   threshold=None, index=index)
+                self.assertEqual((hints["status"], hints["selected"]),
+                                 ("判定不能", None))
+                self.assertEqual([(c["id"], c["similarity"]) for c in hints["candidates"]],
+                                 row["top5"])
 
     def test_cross_domain_c003_has_no_ground_truth_targets_and_no_selection(self):
         probe = self.report["cross_domain_negative"]
@@ -219,21 +219,20 @@ class FixedSourceRegression(unittest.TestCase):
         suggest = evidence.suggest
         index = kg.vector_index(dict(docs), keep=suggest.LEXICAL_KEEP,
                                 sizes=suggest.LEXICAL_SIZES)
-        with patch.dict(sys.modules, knowledgegraph=kg):
-            for row in probe["cases"]:
-                with self.subTest(query=row["q"]):
-                    self.assertTrue(all(key in ids for key, _ in row["top5"]))
-                    self.assertNotIn(row["original_expect"], ids)
-                    hints = suggest.similar_candidates(
-                        row["q"], docs, mode="lexical", threshold=None, index=index)
-                    self.assertEqual((hints["status"], hints["selected"]),
-                                     ("判定不能", None))
-                    # ID mentions are removed by the existing hint path, so
-                    # raw ranker results need not match that path.
-                    if suggest.written_id(row["q"]) is None:
-                        self.assertEqual(
-                            [(item["id"], item["similarity"]) for item in hints["candidates"]],
-                            row["top5"])
+        for row in probe["cases"]:
+            with self.subTest(query=row["q"]):
+                self.assertTrue(all(key in ids for key, _ in row["top5"]))
+                self.assertNotIn(row["original_expect"], ids)
+                hints = suggest.similar_candidates(
+                    row["q"], docs, mode="lexical", threshold=None, index=index)
+                self.assertEqual((hints["status"], hints["selected"]),
+                                 ("判定不能", None))
+                # ID mentions are removed by the existing hint path, so
+                # raw ranker results need not match that path.
+                if suggest.written_id(row["q"]) is None:
+                    self.assertEqual(
+                        [(item["id"], item["similarity"]) for item in hints["candidates"]],
+                        row["top5"])
 
     def test_pinned_aoi_inbox_call_keeps_suggestions_out_of_answers(self):
         # Import the real NagoyAction consumer in a clean interpreter.
@@ -310,16 +309,15 @@ print(json.dumps(out, ensure_ascii=False))
         suggest = evidence.suggest
         index = kg.vector_index(dict(docs), keep=suggest.LEXICAL_KEEP,
                                 sizes=suggest.LEXICAL_SIZES)
-        with patch.dict(sys.modules, knowledgegraph=kg):
-            for row in probe["modes"]["onto_lexical"]["cases"]:
-                with self.subTest(q=row["q"]):
-                    hint = suggest.similar_candidates(row["q"], docs, mode="lexical",
-                                                      threshold=None, index=index)
-                    self.assertEqual((hint["status"], hint["selected"]),
-                                     ("判定不能", None))
-                    self.assertEqual(
-                        [(item["id"], item["similarity"]) for item in hint["candidates"]],
-                        row["top5"])
+        for row in probe["modes"]["onto_lexical"]["cases"]:
+            with self.subTest(q=row["q"]):
+                hint = suggest.similar_candidates(row["q"], docs, mode="lexical",
+                                                  threshold=None, index=index)
+                self.assertEqual((hint["status"], hint["selected"]),
+                                 ("判定不能", None))
+                self.assertEqual(
+                    [(item["id"], item["similarity"]) for item in hint["candidates"]],
+                    row["top5"])
 
     def test_c003_full_rank_and_feature_overlap_explain_all_new_questions(self):
         probe = self.report["c003_probe"]
@@ -392,7 +390,7 @@ from pathlib import Path
 aoi, queryu, nagoya, onto, results = map(Path, sys.argv[1:6])
 sys.path[:0] = [str(queryu), str(nagoya), str(aoi), str(onto)]
 from queryulib import suggest
-import knowledgegraph as kg
+from ontolib import knowledgegraph as kg
 from nagoyalib.inbox import ask_question
 docs = suggest.load_docs(results)
 lexical_index = kg.vector_index(dict(docs), keep=suggest.LEXICAL_KEEP,
@@ -416,7 +414,7 @@ print(json.dumps(out, ensure_ascii=False))
 """
         run = subprocess.check_output(
             [sys.executable, "-c", script, str(AOI), str(ROOT), str(NAGOYA),
-             str(ONTO / "ontolib"), str(RESULTS), *questions], text=True, timeout=90)
+             str(ONTO), str(RESULTS), *questions], text=True, timeout=90)
         rows = json.loads(run)
         self.assertEqual(len(rows), len(questions))
         for row in rows:
@@ -439,32 +437,31 @@ print(json.dumps(out, ensure_ascii=False))
         docs, cases = evidence.read_inputs(RESULTS)
         suggest = evidence.suggest
         index = kg.vector_index(dict(docs), keep=suggest.LEXICAL_KEEP, sizes=suggest.LEXICAL_SIZES)
-        with patch.dict(sys.modules, knowledgegraph=kg):
-            for case in cases:
-                with self.subTest(query=case["q"]):
-                    got = suggest.suggest(case["q"], docs, mode="lexical", threshold=1.1, index=index)
-                    if case["type"] in ("explicit", "paraphrase_with_id_mention"):
-                        named = "E25" if case["type"] == "paraphrase_with_id_mention" else case["expect"]
-                        self.assertEqual((got["selected"], got["known"]), (named, named in index["docs"]))
-                    else:
-                        self.assertEqual((got["selected"], got["status"]), (None, "判定不能"))
-                        expected = kg.search(index, case["q"])
-                        self.assertEqual([(c["id"], c["similarity"]) for c in got["candidates"]], expected)
-                    if case["expect"] not in index["docs"] or case["type"] == "paraphrase_with_id_mention":
-                        hints = suggest.similar_candidates(case["q"], docs, mode="lexical", threshold=None, index=index)
-                        self.assertEqual((hints["selected"], hints["status"]), (None, "判定不能"))
-                        if case["type"] == "paraphrase_with_id_mention":
-                            self.assertEqual(hints["written_id"], "E25")
-                            stripped = suggest._ID.sub(" ", case["q"]).strip()
-                            self.assertEqual([c["id"] for c in hints["candidates"]],
-                                             [key for key, _ in kg.search(index, stripped)])
-            for query in ("", "🦄🛸🦄"):
-                got = suggest.suggest(query, docs, mode="lexical", threshold=0, index=index)
-                self.assertEqual((got["status"], got["candidates"]), ("判定不能", []))
-            query = next(c["q"] for c in cases if c["type"] == "paraphrase" and c["expect"] == "E25")
-            score = kg.search(index, query)[0][1]
-            got = suggest.suggest(query, docs, mode="lexical", threshold=score, index=index)
-            self.assertEqual((got["status"], got["selected"]), ("要確認", None))
+        for case in cases:
+            with self.subTest(query=case["q"]):
+                got = suggest.suggest(case["q"], docs, mode="lexical", threshold=1.1, index=index)
+                if case["type"] in ("explicit", "paraphrase_with_id_mention"):
+                    named = "E25" if case["type"] == "paraphrase_with_id_mention" else case["expect"]
+                    self.assertEqual((got["selected"], got["known"]), (named, named in index["docs"]))
+                else:
+                    self.assertEqual((got["selected"], got["status"]), (None, "判定不能"))
+                    expected = kg.search(index, case["q"])
+                    self.assertEqual([(c["id"], c["similarity"]) for c in got["candidates"]], expected)
+                if case["expect"] not in index["docs"] or case["type"] == "paraphrase_with_id_mention":
+                    hints = suggest.similar_candidates(case["q"], docs, mode="lexical", threshold=None, index=index)
+                    self.assertEqual((hints["selected"], hints["status"]), (None, "判定不能"))
+                    if case["type"] == "paraphrase_with_id_mention":
+                        self.assertEqual(hints["written_id"], "E25")
+                        stripped = suggest._ID.sub(" ", case["q"]).strip()
+                        self.assertEqual([c["id"] for c in hints["candidates"]],
+                                         [key for key, _ in kg.search(index, stripped)])
+        for query in ("", "🦄🛸🦄"):
+            got = suggest.suggest(query, docs, mode="lexical", threshold=0, index=index)
+            self.assertEqual((got["status"], got["candidates"]), ("判定不能", []))
+        query = next(c["q"] for c in cases if c["type"] == "paraphrase" and c["expect"] == "E25")
+        score = kg.search(index, query)[0][1]
+        got = suggest.suggest(query, docs, mode="lexical", threshold=score, index=index)
+        self.assertEqual((got["status"], got["selected"]), ("要確認", None))
 
     def test_lexical_cli_builds_the_candidate_index(self):
         row = self.report["onto"][self.report["gate"]["candidate"]]
@@ -472,14 +469,26 @@ print(json.dumps(out, ensure_ascii=False))
         output = run_cli(ROOT / "queryu.py", "suggest", case["q"], "--mode", "lexical",
                          "--results", RESULTS, "--threshold", "1.1",
                          python_options=("-S",), cwd=ROOT,
-                         env={**os.environ, "PYTHONPATH": str(ONTO / "ontolib")}, timeout=90)
+                         env={**os.environ, "PYTHONPATH": str(ONTO)}, timeout=90)
         self.assertEqual(output.returncode, 0, output.stderr)
         candidates = json.loads(output.stdout)["candidates"]
         self.assertEqual([[c["id"], c["similarity"]] for c in candidates],
                          [list(item) for item in case["top5"]])
+        retired = run_cli(ROOT / "queryu.py", "suggest", case["q"], "--mode", "lexical",
+                          "--results", RESULTS, "--threshold", "1.1",
+                          python_options=("-S",), cwd=ROOT,
+                          env={**os.environ, "PYTHONPATH": str(ONTO / "ontolib")}, timeout=90)
+        self.assertEqual(retired.returncode, 1)
+        self.assertIn("ONTO's checkout root", retired.stderr)
 
     def test_no_global_ngrams_or_keep_default_changed(self):
         kg = evidence.load_onto(ONTO)
+        from ontolib import knowledgegraph
+        self.assertIs(kg, knowledgegraph)
+        self.assertIs(kg, evidence.load_onto(ONTO))
+        self.assertEqual(Path(kg.__file__).resolve(), ONTO.resolve() / "ontolib/knowledgegraph.py")
+        self.assertNotIn("onto_retention_knowledgegraph", sys.modules)
+        self.assertNotIn("knowledgegraph", sys.modules)
         sample = {"A": "星の色と大きさ", "B": "空の色と天気"}
         self.assertEqual(kg.vector_index(sample), kg.vector_index(sample, keep=48, sizes=(2, 3)))
         self.assertEqual(kg.search(kg.vector_index(sample), "zzzz qqqq"), [])

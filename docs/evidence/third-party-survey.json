@@ -26,7 +26,7 @@
     },
     {
       "file": "scripts/ci_checks.py",
-      "line": 234
+      "line": 218
     },
     {
       "file": "scripts/fetch_module.py",
@@ -202,14 +202,11 @@
       "import_sites": 2
     },
     "makimono": {
-      "attribute_uses": 7,
+      "attribute_uses": 4,
       "attributes": {
         "__file__": 2,
-        "adapters.css_inspect": 1,
-        "adapters.html_snapshot": 1,
         "extract": 1,
-        "extract_snapshot": 1,
-        "source_access": 1
+        "extract_snapshot": 1
       },
       "by_tree": {
         "blueprobe": {
@@ -222,24 +219,13 @@
           "dynamic_import_sites": 0,
           "files": 2,
           "import_sites": 3
-        },
-        "scripts": {
-          "attribute_uses": 3,
-          "attributes": {
-            "adapters.css_inspect": 1,
-            "adapters.html_snapshot": 1,
-            "source_access": 1
-          },
-          "dynamic_import_sites": 0,
-          "files": 1,
-          "import_sites": 2
         }
       },
       "declared": [],
-      "distinct_attributes": 6,
+      "distinct_attributes": 3,
       "dynamic_import_sites": 0,
-      "files": 3,
-      "import_sites": 5
+      "files": 2,
+      "import_sites": 3
     },
     "neo4j": {
       "attribute_uses": 0,
@@ -3304,18 +3290,6 @@
       "import_sites": 1,
       "package": "pytest",
       "tree": "sakanalytics"
-    },
-    {
-      "attributes": {
-        "adapters.css_inspect": 1,
-        "adapters.html_snapshot": 1,
-        "source_access": 1
-      },
-      "dynamic_lines": [],
-      "file": "scripts/ci_checks.py",
-      "import_sites": 2,
-      "package": "makimono",
-      "tree": "scripts"
     },
     {
       "attributes": {

@@ -249,7 +249,8 @@ manifest line and pass it to `body()` or `snapshot()`.
 
 `Cache.snapshot(entry)` converts to `html-snapshot/1` after verifying the original bytes.
 `response_sha256` is the hash of the saved original bytes, and `content_sha256` the hash of the decoded HTML
-re-encoded as UTF-8. With the current strict UTF-8 storage they match, but their meanings are treated separately.
+re-encoded as UTF-8. Strict UTF-8 decoding is lossless, so both fields reuse the digest already verified by
+`body_bytes()`; their meanings remain distinct.
 The original `url` and `fetched_at` are carried over; if the fetch time is unknown it stays `null`.
 The whole original line, including custom fields, is saved in `cache_entry` and not confused with filled-in provenance.
 This alone does not prove the truth of the URL or fetch time, or the authenticity of the HTTP response.

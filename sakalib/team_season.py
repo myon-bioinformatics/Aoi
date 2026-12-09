@@ -116,7 +116,7 @@
 from __future__ import annotations
 
 import argparse, json, math, operator, random, sys, tomllib
-from collections import Counter; from datetime import date; from pathlib import Path
+from collections import Counter, defaultdict; from datetime import date; from pathlib import Path
 
 import polars as pl
 
@@ -192,12 +192,15 @@ def allocation(rf: list[int], ra: list[int]) -> tuple[float, float]:
       Var[T] = 1/(n−1) Σ_ij d_ij²,  d_ij = c_ij − 行平均_i − 列平均_j + 全体平均
     同じ値の試合はまとめて数える（結果は試合ごとの総当たりと同じ）。
     """
-    n = len(rf)
-    if n != len(ra):
+    if len(rf) != len(ra):
         raise ValueError("rf と ra の試合数が違う")
+    return _allocation_counts(Counter(rf), Counter(ra))
+
+
+def _allocation_counts(xs: Counter, ys: Counter) -> tuple[float, float]:
+    n = xs.total()
     if n == 0:
         return 0.0, 0.0
-    xs, ys = Counter(rf), Counter(ra)
     c = {(x, y): _sign(x - y) for x in xs for y in ys}
     row = {x: sum(ys[y] * c[x, y] for y in ys) / n for x in xs}
     col = {y: sum(xs[x] * c[x, y] for x in xs) / n for y in ys}
@@ -210,39 +213,76 @@ def allocation(rf: list[int], ra: list[int]) -> tuple[float, float]:
     return expected, ss / (n - 1)
 
 
+def _score_groups(rows):
+    """Group score observations as marginal counts and observed net wins."""
+    groups = {}
+    for key, rf, ra in rows:
+        if key not in groups:
+            groups[key] = [Counter(), Counter(), 0]
+        cell = groups[key]
+        cell[0][rf] += 1
+        cell[1][ra] += 1
+        cell[2] += _sign(rf - ra)
+    return groups
+
+
+def _combine_scores(cells):
+    xs, ys, net = Counter(), Counter(), 0
+    for a, b, n in cells:
+        xs.update(a)
+        ys.update(b)
+        net += n
+    return xs, ys, net
+
+
+def _allocation_stats(cell):
+    rf, ra, net = cell
+    exp, var = _allocation_counts(rf, ra)
+    return exp, var, net - exp
+
+
 def allocation_table(tg: pl.DataFrame) -> pl.DataFrame:
     """チーム×シーズンごとの配分効果（全試合、ホームだけ、ビジターだけ、層別の合計）。"""
+    cells = _score_groups(((s, t, o, h), rf, ra) for s, t, o, h, rf, ra in
+                          tg.select("season", "team", "opp", "is_home", "rf", "ra").iter_rows())
+    teams = defaultdict(dict)
+    for (s, t, o, h), cell in cells.items():
+        teams[s, t][o, h] = cell
     rows = []
-    for (season, team), g in tg.group_by(["season", "team"], maintain_order=True):
+    for (season, team), parts in teams.items():
         out = {"season": season, "team": team}
-        parts = {"": g, "_home": g.filter(pl.col("is_home")), "_away": g.filter(~pl.col("is_home"))}
-        for tag, part in parts.items():
-            rf, ra = part["rf"].to_list(), part["ra"].to_list()
-            exp, var = allocation(rf, ra)
-            net = sum(_sign(a - b) for a, b in zip(rf, ra))
-            out |= {f"alloc_exp_net{tag}": exp, f"alloc_var{tag}": var, f"alloc_net{tag}": net - exp,
-                    f"alloc_z{tag}": (net - exp) / math.sqrt(var) if var > 0 else None}
-        exp = out["alloc_exp_net_home"] + out["alloc_exp_net_away"]
-        var = out["alloc_var_home"] + out["alloc_var_away"]
-        net = out["alloc_net_home"] + out["alloc_net_away"]  # すでに期待値を引いた値の合計
-        out |= {"alloc_exp_net_strat": exp, "alloc_var_strat": var, "alloc_net_strat": net,
-                "alloc_z_strat": net / math.sqrt(var) if var > 0 else None}
-        exp = var = net = 0.0  # 対戦相手 × ホーム/ビジターの組ごとに入れ替えた基準の合計
-        for _, cell in g.group_by(["opp", "is_home"]):
-            rf, ra = cell["rf"].to_list(), cell["ra"].to_list()
-            e, v = allocation(rf, ra)
-            exp, var, net = exp + e, var + v, net + sum(_sign(a - b) for a, b in zip(rf, ra)) - e
-        out |= {"alloc_exp_net_opp": exp, "alloc_var_opp": var, "alloc_net_opp": net,
-                "alloc_z_opp": net / math.sqrt(var) if var > 0 else None}
+        observed = {key: _allocation_stats(cell) for key, cell in parts.items()}
+
+        def write(tag, stats):
+            exp, var, net = stats
+            out.update({f"alloc_exp_net{tag}": exp, f"alloc_var{tag}": var,
+                        f"alloc_net{tag}": net,
+                        f"alloc_z{tag}": net / math.sqrt(var) if var > 0 else None})
+
+        def stats(keys):
+            keys = list(keys)
+            # No recomputation when a venue (or the entire season) has one stratum.
+            return observed[keys[0]] if len(keys) == 1 else _allocation_stats(
+                _combine_scores(parts[k] for k in keys))
+
+        write("", stats(parts))
+        for tag, home in (("_home", True), ("_away", False)):
+            write(tag, stats(k for k in parts if k[1] is home))
+        write("_strat", tuple(out[f"alloc_{c}_home"] + out[f"alloc_{c}_away"]
+                              for c in ("exp_net", "var", "net")))
+        write("_opp", tuple(sum(v[i] for v in observed.values()) for i in range(3)))
+        z = out["alloc_z"]
+        out["alloc_z_abs"] = abs(z) if z is not None else None
+        out["alloc_same_sign"] = out["alloc_net_home"] * out["alloc_net_away"] > 0
         rows.append(out)
-    floats = {k: pl.Float64 for k in rows[0] if k.startswith("alloc_")} if rows else {}
-    t = pl.DataFrame(rows, schema_overrides={"season": pl.Int32, **floats})  # 値がすべて空でも型を決める
-    t = t.with_columns(
-        alloc_z_abs=pl.col("alloc_z").abs(),
-        alloc_same_sign=(pl.col("alloc_net_home") * pl.col("alloc_net_away")) > 0,
-    )
-    nxt = t.select("team", season=pl.col("season") - 1, alloc_z_next=pl.col("alloc_z"))
-    return t.join(nxt, on=["season", "team"], how="left")
+    by_team = {(r["season"], r["team"]): r["alloc_z"] for r in rows}
+    for r in rows:
+        r["alloc_z_next"] = by_team.get((r["season"] + 1, r["team"]))
+    schema = {"season": pl.Int32, "team": pl.Utf8,
+              **{f"alloc_{c}{tag}": pl.Float64 for tag in ("", "_home", "_away", "_strat", "_opp")
+                 for c in ("exp_net", "var", "net", "z")},
+              "alloc_z_abs": pl.Float64, "alloc_same_sign": pl.Boolean, "alloc_z_next": pl.Float64}
+    return pl.DataFrame(rows, schema=schema)
 
 
 def inning_decomposition(st: pl.DataFrame, innings: pl.DataFrame) -> pl.DataFrame:
@@ -409,13 +449,12 @@ def linescore_join(st: pl.DataFrame, tg: pl.DataFrame, ls: pl.DataFrame) -> pl.D
     out = st.join(agg, on=["season", "team"], how="left")
     return out.with_columns(ls_cov=(pl.col("ls_g") / pl.col("G")).fill_null(0.0)).drop("ls_g")
 
-def _season_wpct_pmf(rf: list[int], ra: list[int]) -> tuple[list[float], list[float]]:
+def _season_wpct_pmf(xs: Counter, ys: Counter) -> tuple[list[float], list[float]]:
     """1試合 = 自分の得点の分布から1つ、失点の分布から1つを独立に引く。それを試合数だけ繰り返したときの勝率の分布。
 
     返り値: (勝率の値（昇順）, その確率)。勝率 = 勝 / (勝 + 敗)。引き分けは数えない（全試合引き分けの組は除く）
     """
-    n = len(rf)
-    xs, ys = Counter(rf), Counter(ra)
+    n = xs.total()
     pw = sum(xs[x] * ys[y] for x in xs for y in ys if x > y) / (n * n)
     pt = sum(xs[x] * ys[x] for x in xs) / (n * n)
     pl_ = 1.0 - pw - pt
@@ -445,35 +484,39 @@ def rank_probability(tg: pl.DataFrame) -> pl.DataFrame:
     """
     from bisect import bisect_right
 
-    pmf, league_of = {}, {}
-    for (season, team, league), g in tg.group_by(["season", "team", "league"]):
-        pmf[(season, team)] = _season_wpct_pmf(g["rf"].to_list(), g["ra"].to_list())
-        league_of[(season, team)] = league
-    tails = {}
-    for key, (vals, probs) in pmf.items():  # P(勝率 > v) を引くための後ろからの累積
-        acc, suffix = 0.0, [0.0] * (len(vals) + 1)
-        for i in range(len(vals) - 1, -1, -1):
-            acc += probs[i]
-            suffix[i] = acc
-        tails[key] = (vals, suffix)
+    cells = _score_groups(((s, lg, t), rf, ra) for s, lg, t, rf, ra in
+                          tg.select("season", "league", "team", "rf", "ra").iter_rows())
+    leagues = defaultdict(dict)
+    for (s, lg, t), cell in cells.items():
+        leagues[s, lg][t] = cell
     rows = []
-    for (season, team), (vals, probs) in pmf.items():
-        others = [k for k in pmf if k[0] == season and k[1] != team and league_of[k] == league_of[(season, team)]]
-        allowed = (len(others) + 1) // 2 - 1  # 上位半分 = 自分より勝率の高いチームが allowed 以下
-        p_up = 0.0
-        for v, pv in zip(vals, probs):
-            dp = [1.0] + [0.0] * (allowed + 1)  # dp[k] = 自分より上が k チーム（allowed+1 は「それより多い」）
-            for k in others:
-                ov, suf = tails[k]
-                q = suf[bisect_right(ov, v)]
-                nxt = [0.0] * (allowed + 2)
-                for c, pc in enumerate(dp):
-                    nxt[c] += pc * (1 - q)
-                    nxt[min(c + 1, allowed + 1)] += pc * q
-                dp = nxt
-            p_up += pv * sum(dp[: allowed + 1])
-        rows.append({"season": season, "team": team, "sim_p_upper": p_up,
-                     "sim_wpct": sum(v * pv for v, pv in zip(vals, probs))})
+    for (season, _), members in leagues.items():
+        # Keep the probability distributions of only one league-season at a time.
+        pmf = {t: _season_wpct_pmf(cell[0], cell[1]) for t, cell in members.items()}
+        tails = {}
+        for team, (vals, probs) in pmf.items():
+            acc, suffix = 0.0, [0.0] * (len(vals) + 1)
+            for i in range(len(vals) - 1, -1, -1):
+                acc += probs[i]
+                suffix[i] = acc
+            tails[team] = (vals, suffix)
+        allowed = len(members) // 2 - 1
+        for team, (vals, probs) in pmf.items():
+            others = [t for t in members if t != team]
+            p_up = 0.0
+            for v, pv in zip(vals, probs):
+                dp = [1.0] + [0.0] * (allowed + 1)
+                for other in others:
+                    ov, suf = tails[other]
+                    q = suf[bisect_right(ov, v)]
+                    nxt = [0.0] * (allowed + 2)
+                    for c, pc in enumerate(dp):
+                        nxt[c] += pc * (1 - q)
+                        nxt[min(c + 1, allowed + 1)] += pc * q
+                    dp = nxt
+                p_up += pv * sum(dp[: allowed + 1])
+            rows.append({"season": season, "team": team, "sim_p_upper": p_up,
+                         "sim_wpct": sum(v * pv for v, pv in zip(vals, probs))})
     return pl.DataFrame(rows, schema={"season": pl.Int32, "team": pl.Utf8, "sim_p_upper": pl.Float64, "sim_wpct": pl.Float64})
 
 

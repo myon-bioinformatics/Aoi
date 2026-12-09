@@ -23,7 +23,7 @@ PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
 # destination -> (repository, source)
 SOURCES = {"vendor/fleet_check.py": (fleet.PARENT, "tools/fleet_check.py")}
 SOURCES["vendor/tools/stdlib_min/plotly_min.py"] = (fleet.PARENT, "tools/stdlib_min/plotly_min.py")
-SOURCES["AGENTS.md"] = (fleet.PARENT, "templates/AGENTS.md")  # 📜 the parent's canonical template
+SOURCES["AGENTS.md"] = (fleet.PARENT, "templates/agents/DRAgoWing.md")  # 📜 the parent's canonical template
 SOURCES["vendor/markdown/markdown.py"] = ("myon-bioinformatics/markdown", "markdown.py")
 SOURCES["vendor/cli_args/cli_args.py"] = ("myon-bioinformatics/cli_args", "cli_args.py")
 SOURCES["vendor/cli_args/LICENSE"] = ("myon-bioinformatics/cli_args", "LICENSE")

@@ -935,23 +935,23 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1553,
+      "attribute_uses": 1557,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
         "Module": 1,
         "StashKey": 1,
         "UsageError": 13,
-        "approx": 431,
+        "approx": 433,
         "fail": 43,
         "fixture": 56,
         "hookimpl": 2,
         "importorskip": 9,
-        "mark.parametrize": 346,
+        "mark.parametrize": 347,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 621,
+        "raises": 622,
         "skip": 8
       },
       "by_tree": {
@@ -1047,16 +1047,16 @@
           "import_sites": 10
         },
         "sakanalytics": {
-          "attribute_uses": 489,
+          "attribute_uses": 493,
           "attributes": {
             "UsageError": 2,
-            "approx": 267,
+            "approx": 269,
             "fixture": 7,
             "importorskip": 1,
-            "mark.parametrize": 80,
+            "mark.parametrize": 81,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 128,
+            "raises": 129,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -3177,9 +3177,9 @@
     },
     {
       "attributes": {
-        "approx": 6,
-        "mark.parametrize": 8,
-        "raises": 9
+        "approx": 8,
+        "mark.parametrize": 9,
+        "raises": 10
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_sakanalytics.py",

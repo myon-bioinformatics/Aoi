@@ -3252,7 +3252,7 @@ def run_resolve(root: Path, *, aoi_ref: str, env_file: Path | None, github_outpu
 
 
 def _localci_parser(prog: str | None = None) -> argparse.ArgumentParser:
-    """prog: `nagoyaction actionlint` shows `lint` as itself and `run` as `… --all`."""
+    """Explicit localci commands; actionlint uses the lint parser."""
     parser = argparse.ArgumentParser(prog=prog, description="ワークフローとテストを手元で検査する（GitHub Actions と同じ解決）")
     sub = parser.add_subparsers(dest="cmd", required=True)
     lint = sub.add_parser("lint", prog=prog, help="🔍 actionlint と uses: のピン検査だけ（SHA 解決・pytest・Aoi checkout なし）")
@@ -3265,7 +3265,7 @@ def _localci_parser(prog: str | None = None) -> argparse.ArgumentParser:
     lint.add_argument("--seed", type=int, default=None, help="入力の差し替えを再現する")
     lint.add_argument("--root", type=Path, default=None, help="検査するリポジトリ。既定は今いるディレクトリ")
     lint.add_argument("--env-file", type=Path, default=None, help="actionlint の記録の書き先。既定はユーザーキャッシュ（~/.cache/nagoyaction/localci）")
-    run = sub.add_parser("run", prog=f"{prog} --all" if prog else None, help="actionlint、ピン検査、SHA 解決、pytest をシャードして実行する")
+    run = sub.add_parser("run", help="actionlint、ピン検査、SHA 解決、pytest をシャードして実行する")
     run.add_argument("--repeat", type=_positive, default=1, help="シャード数。各検査は全ラウンドで一度だけ走る")
     run.add_argument("--seed", type=int, default=None, help="シャッフルと入力の差し替えを再現する")
     run.add_argument("--keep-going", action="store_true", help="失敗したあとも残りのラウンドを実行する")
@@ -3299,8 +3299,6 @@ def _positive(text: str) -> int:
 def localci_main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
-    if not argv or argv[0] not in {"run", "lint", "resolve", "-h", "--help"}:
-        argv = ["run", *argv]
     args = _localci_parser(prog).parse_args(argv)
     root = (args.root or (Path.cwd() if args.cmd == "lint" else Path(__file__).resolve().parent)).resolve()
     try:
@@ -3899,13 +3897,8 @@ def uses(*argv: str, resolve=_uses_tag_commit) -> int:
 
 
 def actionlint(*argv: str) -> int:
-    """actionlint + `uses:` pin checks of .github/workflows; --all = the whole localci run (SHA resolution, pytest in Aoi).
-    Same as `nagoyaction actionlint ...`: actionlint("--strict"), actionlint("--all", "--repeat", "10")."""
-    rest = list(argv)
-    if "--all" in rest:
-        rest.remove("--all")
-        return localci_main(["run", *rest], prog="nagoyaction actionlint")
-    return localci_main(["lint", *rest], prog="nagoyaction actionlint")
+    """Check workflow syntax and uses: pins; full execution is localci run."""
+    return localci_main(["lint", *argv], prog="nagoyaction actionlint")
 
 
 def hub(*argv: str) -> int:
@@ -4268,7 +4261,7 @@ DELEGATES = {"actionlint": actionlint, "uses": uses, "hub": hub, "linkcheck": la
              "relocation": lambda *argv: relocation_main(list(argv))}
 DELEGATES_HELP = {
     "relocation": "Check a declared Python entry after relocation or deletion (explicit xprobe and cli_args sources)",
-    "actionlint": "🔍 actionlint と uses: のピン検査（--strict / --all で localci run 全体）",
+    "actionlint": "🔍 actionlint と uses: のピン検査（--strict / --rfp）",
     "uses": "🧷 uses: の書き方（40 桁 SHA と # vX.Y.Z、自作は @main）と --check-hashes でタグの commit 照合",
     "hub": "🏠 ローカル GitHub（Gitea / Forgejo）の操作（例: hub status / hub dial mirror）",
     "linkcheck": "🔗 Markdown のリンク・画像の参照先を確かめる（このファイルの中。--remote / --external / --json）",

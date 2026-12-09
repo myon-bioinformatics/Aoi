@@ -49,6 +49,7 @@ def test_ci_and_tests_share_the_locked_cli_args_provider():
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     sources = {
+        "AGENTS.md": (fleet.PARENT, "templates/AGENTS.md"),
         "vendor/aoi-LICENSE": (AOI, "LICENSE"),
         "vendor/aoi/scripts/shrink_module.py": (AOI, "scripts/shrink_module.py"),
         "vendor/aoi/scripts/shrink_polars.py": (AOI, "scripts/shrink_polars.py"),

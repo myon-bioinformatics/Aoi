@@ -1171,7 +1171,7 @@ def test_lint_runs_only_actionlint_and_pin_checks(tmp_path, monkeypatch):
     assert not (repo / ".localci").exists()  # linting another repository writes nothing into it
 
 
-def test_nagoyaction_actionlint_routes_to_lint_and_all_to_run(monkeypatch, capsys):
+def test_nagoyaction_actionlint_and_localci_require_explicit_execution(monkeypatch, capsys):
     import nagoyaction
     seen = []
     monkeypatch.setattr(na, "run_local", lambda root, **kw: seen.append(kw) or 0)
@@ -1180,8 +1180,14 @@ def test_nagoyaction_actionlint_routes_to_lint_and_all_to_run(monkeypatch, capsy
     assert seen[-1]["best_effort"] is False  # --strict: 検査できないものは失敗
     assert nagoyaction.main(["actionlint"]) == 0
     assert seen[-1]["best_effort"] is True
-    assert nagoyaction.actionlint("--all", "--repeat", "3", "--skip-pytest") == 0
+    assert nagoyaction.main(["localci", "run", "--repeat", "3", "--skip-pytest"]) == 0
     assert seen[-1].get("kinds") is None and seen[-1]["repeat"] == 3
+    count = len(seen)
+    for retired in (["actionlint", "--all"], ["localci"], ["localci", "--skip-pytest"]):
+        with pytest.raises(SystemExit) as exc:
+            nagoyaction.main(retired)
+        assert exc.value.code == 2
+    assert len(seen) == count
     assert nagoyaction.main(["--json", "actionlint"]) == 0  # the global flag before the subcommand still routes
     with pytest.raises(SystemExit) as exc:
         nagoyaction.main(["actionlint", "--help"])

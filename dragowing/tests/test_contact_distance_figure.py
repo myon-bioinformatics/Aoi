@@ -1,3 +1,5 @@
+from xml.etree import ElementTree as ET
+
 import pytest
 
 from dragowing import contact_distance_figure, contact_report_svgs, figure_svg
@@ -47,3 +49,9 @@ def test_contact_report_svgs_reuse_counts_and_supplied_palette():
     assert "all" in kinds and "salt" in kinds and "#db6d28" in kinds and "hydrogen" not in kinds
     assert report["contact_types"] == {"geometry-contact": 1, "salt-bridge-candidate": 1}
     assert len(contact_report_svgs(dict(geometry([0]), contact_types={}), labels)) == 1
+    for svg, name in ((distance, "contact-distance"), (kinds, "contact-kind")):
+        root = ET.fromstring(svg)
+        clip_ids = [node.attrib["id"] for node in root.iter() if node.tag.endswith("}clipPath")]
+        assert clip_ids == [f"{name}-plot-area-0"]
+        assert {node.get("clip-path") for node in root.iter() if node.get("clip-path")} == {f"url(#{clip_ids[0]})"}
+    assert contact_report_svgs(report, labels) == [distance, kinds]

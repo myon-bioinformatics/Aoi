@@ -20,8 +20,8 @@ from __future__ import annotations
 import re
 from urllib.parse import urlsplit
 
-from blueprobe import HtmlTree, new_report, normalize
-from probelib.npb_calendar import LEAGUE, TEAM_NAME, row_cells
+from blueprobe import HtmlTree, new_report
+from probelib.npb_calendar import LEAGUE, TEAM_NAME, iter_row_cells
 
 NAME = "npb_team_batting"
 URL = "https://npb.jp/bis/{year}/stats/tmb_{lg}.html"
@@ -46,16 +46,6 @@ def pages(years) -> list[tuple[str, str, str]]:
     return [(f"{y}_{lg}", URL.format(year=y, lg=lg), str(y)) for y in years for lg in LEAGUES]
 
 
-def _header(tr) -> list[tuple[str, int]]:
-    """見出しの各セルの（空白を除いた名前, 横に何列分か）。"""
-    out = []
-    for c in tr.iter():
-        if c.tag in ("td", "th"):
-            span = (c.attributes or {}).get("colspan") or "1"
-            out.append((re.sub(r"\s", "", normalize(c.text(deep=True))), int(span) if str(span).isdigit() else 1))
-    return out
-
-
 def parse_team_table(html: str, url: str, path: re.Pattern, columns: dict, rates: set) -> dict:
     """チーム成績の表を読む（打撃・守備で共通）。
 
@@ -67,7 +57,8 @@ def parse_team_table(html: str, url: str, path: re.Pattern, columns: dict, rates
     season, league = (int(m["y"]), LEAGUES[m["lg"]]) if m else (None, None)
     header, pending = None, None
     for tr in HtmlTree(html).css("tr"):
-        cells = row_cells(tr)
+        row = list(iter_row_cells(tr))
+        cells = [text for text, _ in row]
         if pending is not None:                        # またがる見出しの下の行
             subs = [re.sub(r"\s", "", c) for c in cells]
             if len(subs) == sum(span for _, span in pending if span > 1):
@@ -83,7 +74,10 @@ def parse_team_table(html: str, url: str, path: re.Pattern, columns: dict, rates
                 continue
             out["unknown"].append({"key": f"header:{season}:{league}", "raw": "またがる見出しの下の行が読めない: " + " | ".join(cells)})
             pending = None
-        head = _header(tr)
+        head = []
+        for text, attrs in row:
+            span = (attrs or {}).get("colspan") or "1"
+            head.append((re.sub(r"\s", "", text), int(span) if str(span).isdigit() else 1))
         if head and head[0][0] == "チーム":
             if any(span > 1 for _, span in head):
                 pending, header = head, None
@@ -125,13 +119,12 @@ def parse(html: str, url: str = "") -> dict:
 
 def check(records: list[dict]) -> list[dict]:
     """年ごとに12球団そろっているか。打数などの整合（出塁率の再計算）は SakAnalytics で照合する。"""
-    from collections import Counter
-
-    n = Counter(r["season"] for r in records)
+    by_year = {}
+    for r in records:
+        by_year.setdefault(r["season"], set()).add(r["team"])
     out = []
-    for y in sorted(n):
-        teams = {r["team"] for r in records if r["season"] == y}
-        ok = teams == set(TEAM_NAME)
+    for y, teams in sorted(by_year.items()):
+        ok = teams == TEAM_NAME.keys()
         out.append({"group": str(y), "ok": ok, "text": f"{y}: teams={len(teams)} expected=12 " + ("OK" if ok else "要確認")})
     return out
 

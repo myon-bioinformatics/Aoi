@@ -3,7 +3,7 @@
 import pytest
 
 from blueprobe import HtmlTree
-from probelib.npb_team_batting import _header, check, group, pages, parse
+from probelib.npb_team_batting import check, group, pages, parse
 
 URL = "https://npb.jp/bis/2024/stats/tmb_c.html"
 HEAD = ["チーム", "打率", "試合", "打席", "打数", "得点", "安打", "二塁打", "三塁打", "本塁打", "塁打", "打点", "盗塁",
@@ -17,8 +17,19 @@ def page(*rows, head=HEAD):
     return "<table>" + tr(head, "th") + "".join(tr(r) for r in rows) + "</table>"
 
 
-def test_row_becomes_record_with_raw_kept():
+def test_row_becomes_record_with_raw_kept(monkeypatch):
+    cell_type = type(HtmlTree("<table><tr><td>x</td></tr></table>").css_first("td"))
+    original_text = cell_type.text
+    calls = []
+
+    def counted_text(cell, *args, **kwargs):
+        if cell.tag in ("td", "th"):
+            calls.append(cell)
+        return original_text(cell, *args, **kwargs)
+
+    monkeypatch.setattr(cell_type, "text", counted_text)
     r = parse(page(ROW), URL)
+    assert len(calls) == len(HEAD) + len(ROW) == len(set(calls))
     assert r["unknown"] == []
     rec = r["records"][0]
     assert (rec["key"], rec["season"], rec["team"], rec["league"]) == ("2024-d", 2024, "d", "C")
@@ -38,22 +49,9 @@ def test_unknown_first_stat_column_header_is_recorded():
     assert r["records"] == [] and r["unknown"][0]["raw"] == "新打率"
 
 
-def test_non_digit_colspan_falls_back_to_one_column():
-    html = '<table><tr><th>チーム</th><th colspan="bogus">打率</th><th>試合</th></tr></table>'
-    tr = HtmlTree(html).css_first("tr")
-    assert _header(tr) == [("チーム", 1), ("打率", 1), ("試合", 1)]
-
-
-def test_digit_colspan_is_preserved_for_spanned_headers():
-    html = '<table><tr><th>チーム</th><th colspan="2">併殺</th></tr></table>'
-    tr = HtmlTree(html).css_first("tr")
-    assert _header(tr) == [("チーム", 1), ("併殺", 2)]
-
-
-def test_header_skips_non_table_cells_in_the_row():
-    html = '<table><tr><th>チーム</th><script></script><th>打率</th><th>試合</th></tr></table>'
-    tr = HtmlTree(html).css_first("tr")
-    assert _header(tr) == [("チーム", 1), ("打率", 1), ("試合", 1)]
+def test_non_digit_colspan_and_non_table_cells_preserve_report():
+    html = page(ROW).replace("<th>打率</th>", '<script></script><th colspan="bogus">打率</th>')
+    assert parse(html, URL) == parse(page(ROW), URL)
 
 
 def test_group_returns_season_string():
@@ -86,7 +84,18 @@ def test_pages_and_check():
     assert pages([2024]) == [("2024_c", "https://npb.jp/bis/2024/stats/tmb_c.html", "2024"),
                              ("2024_p", "https://npb.jp/bis/2024/stats/tmb_p.html", "2024")]
     recs = parse(page(ROW), URL)["records"]
-    assert [(c["group"], c["ok"]) for c in check(recs)] == [("2024", False)]
+    class Once(list):
+        def __iter__(self):
+            assert not getattr(self, "scanned", False)
+            self.scanned = True
+            return super().__iter__()
+
+    complete = [{**recs[0], "season": 2025, "team": t} for t in "g s db d t c h f b e l m".split()]
+    results = check(Once([*complete, *recs, complete[0]]))
+    assert [(c["group"], c["ok"], c["text"]) for c in results] == [
+        ("2024", False, "2024: teams=1 expected=12 要確認"),
+        ("2025", True, "2025: teams=12 expected=12 OK"),
+    ]
 
 
 def test_headers_with_spaces_inside_words_are_read():

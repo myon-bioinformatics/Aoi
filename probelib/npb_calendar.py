@@ -67,9 +67,11 @@ def _has_class(node, name: str) -> bool:
     return name in (node.attributes.get("class") or "").split()
 
 
-def row_cells(tr) -> list[str]:
-    """表の1行のセル（td・th）の文字列（正規化後）。npb_game_linescore・npb_team_batting で共通。"""
-    return [normalize(c.text(deep=True)) for c in tr.iter() if c.tag in ("td", "th")]
+def iter_row_cells(tr):
+    """表の1行のセルの正規化文字列と属性を、一度の走査で取得する。"""
+    for cell in tr.iter():
+        if cell.tag in ("td", "th"):
+            yield normalize(cell.text(deep=True)), cell.attributes
 
 
 def competition_label(a) -> str | None:

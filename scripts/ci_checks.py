@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT))
 from draglib import load_vendored
 
 cli_args = load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")
+ghi = load_vendored("dragowing_ci_gh_identity", "vendor/gh_identity/gh_identity.py")
 AOI_REPO = "myon-bioinformatics/Aoi"
 
 
@@ -23,10 +24,10 @@ def _append_file(env_name: str, text: str) -> None:
             handle.write(text)
 
 
-def cmd_verify_aoi(*, aoi_dir: Path, expected_sha: str, summary_heading: str) -> int:
+def cmd_verify_aoi(*, aoi_dir: Path, expected_sha: str) -> int:
     if not re.fullmatch(r"[0-9a-f]{40}", expected_sha):
         raise SystemExit(f"invalid AOI_SHA: {expected_sha}")
-    got = cli_args.run_command(cli_args.Command(["git", "-C", str(aoi_dir), "rev-parse", "HEAD"]), check=True, capture=True).stdout.strip()
+    got = ghi.checkout_sha(aoi_dir)
     if got != expected_sha:
         raise SystemExit(f"{aoi_dir} HEAD {got} != expected {expected_sha}")
     cli_args.run_command(cli_args.Command(["uv", "--version"]), check=True, capture=False)
@@ -120,7 +121,6 @@ def main(argv: list[str] | None = None) -> int:
     va = sub.add_parser("verify-aoi", help="Verify Aoi checkout SHA and emit step summary.")
     va.add_argument("--aoi", type=Path, default=Path(".test-deps/aoi"), help="Aoi checkout directory.")
     va.add_argument("--expected", default=os.environ.get("AOI_SHA", ""), help="Expected Aoi SHA.")
-    va.add_argument("--summary-heading", default="Aoi", help="Summary format selector.")
 
     vq = sub.add_parser("verify-queryu-source", help="Verify pinned QueRyu source blob.")
     vq.add_argument("--dir", type=Path, default=Path(".test-deps/queryu"), help="QueRyu checkout directory.")
@@ -136,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if args.command == "verify-aoi":
-        return cmd_verify_aoi(aoi_dir=args.aoi, expected_sha=args.expected, summary_heading=args.summary_heading)
+        return cmd_verify_aoi(aoi_dir=args.aoi, expected_sha=args.expected)
     if args.command == "verify-queryu-source":
         return cmd_verify_queryu_source(queryu_dir=args.dir)
     if args.command == "follow-main-check":

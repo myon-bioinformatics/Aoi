@@ -520,20 +520,23 @@ def _rank_from_scores(cells):
                 suffix[i] = acc
             tails[team] = (vals, suffix)
         allowed = len(members) // 2 - 1
+        descending = range(allowed, 0, -1)
         for team, (vals, probs) in pmf.items():
-            others = [t for t in members if t != team]
+            others = [tails[t] for t in members if t != team]
             p_up = 0.0
-            for v, pv in zip(vals, probs):
-                dp = [1.0] + [0.0] * (allowed + 1)
-                for other in others:
-                    ov, suf = tails[other]
-                    q = suf[bisect_right(ov, v)]
-                    nxt = [0.0] * (allowed + 2)
-                    for c, pc in enumerate(dp):
-                        nxt[c] += pc * (1 - q)
-                        nxt[min(c + 1, allowed + 1)] += pc * q
-                    dp = nxt
-                p_up += pv * sum(dp[: allowed + 1])
+            if allowed >= 0:
+                for v, pv in zip(vals, probs):
+                    # Above the cutoff, adding opponents cannot restore eligibility.
+                    # Update just the retained prefix, in reverse so the previous
+                    # lower count remains available. Keep the original addition order.
+                    dp = [1.0] + [0.0] * allowed
+                    for ov, suf in others:
+                        q = suf[bisect_right(ov, v)]
+                        below = 1 - q
+                        for c in descending:
+                            dp[c] = (0.0 + dp[c - 1] * q) + dp[c] * below
+                        dp[0] = 0.0 + dp[0] * below
+                    p_up += pv * sum(dp)
             rows.append({"season": season, "team": team, "sim_p_upper": p_up,
                          "sim_wpct": sum(v * pv for v, pv in zip(vals, probs))})
     return pl.DataFrame(rows, schema={"season": pl.Int32, "team": pl.Utf8, "sim_p_upper": pl.Float64, "sim_wpct": pl.Float64})

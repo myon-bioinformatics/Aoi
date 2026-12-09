@@ -421,6 +421,40 @@ def test_rank_probability_separates_league_seasons_and_retains_all_ties():
     assert rank_probability(frame.head(0)).schema == rank_probability(frame).schema
 
 
+@pytest.mark.parametrize("size", range(1, 9))
+def test_rank_probability_matches_enumerated_opponent_events(size):
+    from collections import Counter
+    from itertools import product
+    from sakalib.team_season import _season_wpct_pmf, rank_probability
+
+    # Strong, weak, all-tie, mixed distributions, unequal sample counts,
+    # and both odd/even league sizes including the empty upper half.
+    scores = [
+        ([3, 0, 2, 5], [1, 3, 2, 0]),
+        ([9] * 3, [0] * 3),
+        ([0] * 3, [9] * 3),
+        ([1, 1], [1, 1]),
+        ([0, 2, 3], [1, 2, 4]),
+        ([1, 3, 0, 2], [2, 1, 0, 3]),
+    ]
+    teams = {str(i): scores[i % len(scores)] for i in range(size)}
+    distributions = {t: _season_wpct_pmf(Counter(rf), Counter(ra))
+                     for t, (rf, ra) in teams.items()}
+    actual = {r["team"]: r for r in rank_probability(_tg(teams)).iter_rows(named=True)}
+    for team, (values, probabilities) in distributions.items():
+        expected = 0.0
+        for value, probability in zip(values, probabilities):
+            above = [sum(p for v, p in zip(other_v, other_p) if v > value)
+                     for other, (other_v, other_p) in distributions.items() if other != team]
+            # Independent enumeration of subsets, not the production recurrence.
+            eligible = sum(math.prod(q if hit else 1 - q for q, hit in zip(above, events))
+                           for events in product((False, True), repeat=len(above))
+                           if sum(events) < size // 2)
+            expected += probability * eligible
+        assert actual[team]["sim_p_upper"] == pytest.approx(expected, abs=1e-12)
+        assert actual[team]["sim_wpct"] == pytest.approx(sum(v * p for v, p in zip(values, probabilities)))
+
+
 def test_streaks_ties_break_both():
     from sakalib.team_season import _streaks
     assert _streaks([1, 1, -1, -1, -1, 0, -1, 1, 1, 1, 1]) == (4, 3)

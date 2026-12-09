@@ -116,6 +116,7 @@
 from __future__ import annotations
 
 import argparse, json, math, operator, random, sys, tomllib
+from bisect import bisect_right
 from collections import Counter, defaultdict; from datetime import date; from functools import cached_property; from pathlib import Path
 
 import polars as pl
@@ -503,8 +504,6 @@ def rank_probability(tg: pl.DataFrame) -> pl.DataFrame:
 
 
 def _rank_from_scores(cells):
-    from bisect import bisect_right
-
     leagues = defaultdict(dict)
     for (s, lg, t), cell in cells.items():
         leagues[s, lg][t] = cell
@@ -1181,8 +1180,9 @@ def _season_paths(days: list[list[tuple]], grid: dict, winners: list) -> dict:
         for info in grid.values():
             if i in info["index"]:
                 pct = {t: w[t] / (w[t] + l_[t]) if w[t] + l_[t] else 0.5 for t in info["teams"]}
+                ordered = sorted(pct.values())
                 for t in info["teams"]:
-                    paths[t][0].append(len(pct) - sum(p > pct[t] for p in pct.values()))  # 順位 = 1 + 上にいる球団の数
+                    paths[t][0].append(bisect_right(ordered, pct[t]))  # 同率は同じ高さ（上にいる球団だけを除く）
                     paths[t][1].append(w[t] - l_[t])
     return paths
 

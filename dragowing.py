@@ -1281,6 +1281,50 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
     return spec
 
 
+def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None) -> dict:
+    """📈 Multiple aligned (x, y) series on one coordinate plane (e.g. particle trajectories)."""
+    traces = []
+    for entry in series:
+        if not isinstance(entry, dict) or "x" not in entry or "y" not in entry:
+            raise ValueError("each series entry must be a mapping with x and y")
+        x, y = list(entry["x"]), list(entry["y"])
+        if len(x) != len(y):
+            raise ValueError("aligned x and y required")
+        mode = entry.get("mode", "lines")
+        if mode not in ("lines", "markers", "lines+markers"):
+            raise ValueError("unsupported mode")
+        trace = {
+            "type": "scatter",
+            "x": deepcopy(x),
+            "y": deepcopy(y),
+            "name": entry.get("name", ""),
+            "mode": mode,
+            "connectgaps": False,
+        }
+        line = {}
+        if entry.get("color"):
+            line["color"] = entry["color"]
+        if entry.get("dash"):
+            line["dash"] = entry["dash"]
+        if line:
+            trace["line"] = line
+        traces.append(trace)
+    if not traces:
+        raise ValueError("at least one series is required")
+    layout = {
+        "template": {},
+        "font": {"family": FONT},
+        "title": {"text": title},
+        "xaxis": {"title": {"text": x_title}},
+        "yaxis": {"title": {"text": y_title}},
+    }
+    if shapes:
+        layout["shapes"] = deepcopy(list(shapes))
+    spec = {"data": traces, "layout": layout}
+    json.dumps(spec, allow_nan=False)
+    return spec
+
+
 def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
                value_prefix="", value_suffix="", value_format=None, orientation="v") -> dict:
     """Generic bar chart with display-only numeric prefixes/suffixes.

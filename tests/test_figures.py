@@ -743,3 +743,27 @@ def test_editable_heatmap_scene_defaults_and_rejects_invalid_input():
                 {"z": [[1]], "zmin": 2, "zmax": 1}):
         with pytest.raises(ValueError):
             heatmap_scene(bad)
+
+
+def test_multi_series_figure_renders_svg_and_rejects_bad_inputs():
+    import pytest
+    from dragowing import figure_svg, multi_series_figure
+
+    spec = multi_series_figure(
+        [
+            {"x": [0.0, 0.5, 1.0], "y": [1.5, 1.0, 0.0], "name": "A", "color": "#f778ba"},
+            {"x": [0.0, 0.8, 1.5], "y": [0.0, 0.0, 0.0], "name": "B", "color": "#7ee787", "dash": "dot"},
+        ],
+        title="Trajectories",
+        x_title="x [m]",
+        y_title="y [m]",
+    )
+    assert len(spec["data"]) == 2
+    assert spec["data"][0]["line"]["color"] == "#f778ba"
+    assert spec["data"][1]["line"]["dash"] == "dot"
+    svg = figure_svg(spec).decode("utf-8")
+    assert svg.startswith("<svg") and "Trajectories" in svg
+
+    for bad in ([], [{"x": [1, 2], "y": [1]}], [{"x": [1], "y": [1], "mode": "bad"}], [{"x": [float("nan")], "y": [1]}]):
+        with pytest.raises(ValueError):
+            multi_series_figure(bad)

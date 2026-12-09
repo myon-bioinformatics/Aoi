@@ -1265,8 +1265,15 @@ def plotly_min():
     return module
 
 
-def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="lines+markers") -> dict:
-    """📈 分野を問わない系列の図。順序と欠け（None）をそのまま残す（connectgaps=False）。旧 Aoi の plot_specs。"""
+def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="lines+markers",
+                  x_guides=None, y_guides=None, point_labels=None) -> dict:
+    """📈 分野を問わない系列の図。順序と欠け（None）をそのまま残す（connectgaps=False）。
+
+    Optional numeric axis guides are (lower, center, upper) supplied by the
+    caller, not computed from the observations. The center is dashed and
+    coincident guides collapse without moving the data. Point labels are
+    optional; the caller can omit them in dense plots.
+    """
     x, y = list(x), list(y)
     if len(x) != len(y):
         raise ValueError("aligned x and y required")
@@ -1277,6 +1284,38 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
             "layout": {"template": {}, "font": {"family": FONT}, "title": {"text": title},
                        "xaxis": {"title": {"text": x_title}},
                        "yaxis": {"title": {"text": y_title}}}}
+    if point_labels is not None:
+        if (not isinstance(point_labels, (list, tuple)) or len(point_labels) != len(x)
+                or any(not isinstance(label, str) for label in point_labels)):
+            raise ValueError("point_labels must be aligned text labels")
+        spec["data"][0].update(text=[escape(label) for label in point_labels],
+                               mode=mode + "+text", textposition="top center")
+    shapes = []
+    for axis, values, guides in (("x", x, x_guides), ("y", y, y_guides)):
+        if guides is None:
+            continue
+        if not isinstance(guides, (list, tuple)) or len(guides) != 3:
+            raise ValueError("axis guides require lower, center, upper")
+        try:
+            valid = all(type(v) in (int, float) and math.isfinite(v)
+                        for v in (*guides, *(v for v in values if v is not None)))
+        except OverflowError:
+            valid = False
+        if not valid or not guides[0] <= guides[1] <= guides[2]:
+            raise ValueError("axis guides require finite numeric values and ordered bounds")
+        # The center wins if one or both outer bounds coincide with it.
+        positions = dict.fromkeys((guides[0], guides[2]), False)
+        positions[guides[1]] = True
+        other = "y" if axis == "x" else "x"
+        spec["layout"][axis + "axis"]["type"] = "linear"
+        for value, center in sorted(positions.items()):
+            shapes.append({"type": "line", axis + "0": value, axis + "1": value,
+                           axis + "ref": axis, other + "0": 0, other + "1": 1,
+                           other + "ref": other + " domain",
+                           "line": {"color": "#64748b", "width": 2 if center else 1,
+                                    "dash": "dash" if center else "solid"}})
+    if shapes:
+        spec["layout"]["shapes"] = shapes
     json.dumps(spec, allow_nan=False)
     return spec
 

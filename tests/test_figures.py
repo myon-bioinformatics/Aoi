@@ -641,6 +641,50 @@ def test_series_and_matrix_keep_order_gaps_and_caller_data():
     assert figure_svg(line).startswith(b"<svg") and figure_svg(figure).startswith(b"<svg")
 
 
+def test_series_band_guides_preserve_observations_and_draw_center_lines():
+    from dragowing import figure_fence_spec, figure_markdown, figure_svg, series_figure
+    x, y = [0, 1, 2, None], [2, 1, 0, 2]
+    labels = ["north", "center", "south", "missing"]
+    args = dict(x=x, y=y, mode="markers", point_labels=labels,
+                x_guides=[0.5, 1, 1.5], y_guides=[0.5, 1, 1.5])
+    figure = series_figure(**args)
+    trace = figure["data"][0]
+    assert trace["x"] == x and trace["y"] == y
+    assert trace["text"] == labels and trace["mode"] == "markers+text"
+    assert trace["connectgaps"] is False
+    shapes = figure["layout"]["shapes"]
+    assert len(shapes) == 6
+    for axis, group in (("x", shapes[:3]), ("y", shapes[3:])):
+        assert [s[axis + "0"] for s in group] == [0.5, 1, 1.5]
+        assert all(s[axis + "0"] == s[axis + "1"] for s in group)
+        assert [s["line"]["dash"] for s in group] == ["solid", "dash", "solid"]
+    body = "\n".join(figure_markdown("series", **args).splitlines()[1:-1])
+    assert figure_fence_spec(body) == figure
+    svg = figure_svg(figure)
+    assert svg.startswith(b"<svg") and b"stroke-dasharray" in svg
+    x[0], labels[0] = 100, "changed"
+    assert trace["x"][0] == 0 and trace["text"][0] == "north"
+
+
+def test_series_band_guides_collapse_equal_boundaries_and_reject_invalid_values():
+    from dragowing import series_figure
+    figure = series_figure([0], [0], mode="markers",
+                           x_guides=[0, 0, 0], y_guides=[0, 0, 1])
+    shapes = figure["layout"]["shapes"]
+    assert len(shapes) == 3
+    assert [s["line"]["dash"] for s in shapes] == ["dash", "dash", "solid"]
+    assert "shapes" not in series_figure([0], [0])["layout"]
+    for guides in ([0, 1], [2, 1, 0], [0, True, 2], [0, 1, float("inf")]):
+        with pytest.raises(ValueError):
+            series_figure([0], [0], x_guides=guides)
+    with pytest.raises(ValueError):
+        series_figure(["category"], [1], x_guides=[0, 1, 2])
+    with pytest.raises(ValueError):
+        series_figure([0], [0], point_labels=[])
+    with pytest.raises(ValueError):
+        series_figure([0], [0], point_labels=[False])
+
+
 def test_graph_figure_draws_nodes_and_edges_in_2d_and_3d():
     """🕸️ 同じ節点・辺・量から 2D（scatter）と 3D（scatter3d）。辺は None で区切った線、量は色（heat_color）とホバー。"""
     from dragowing import figure_svg, graph_figure, heat_color

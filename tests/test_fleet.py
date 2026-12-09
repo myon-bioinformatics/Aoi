@@ -20,6 +20,7 @@ ACCEPTED = {
     "vendor/cli_args.py",
     "vendor/fleet_check.py",
     "vendor/xprobe.py",
+    "tests/cases/emoji_corpus.txt",  # xprobe's emoji corpus fixture
 }  # Locked destinations; own sources follow main.
 ACTION_PINS = {
     "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",

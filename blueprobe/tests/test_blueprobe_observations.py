@@ -643,6 +643,43 @@ class WalkTests(unittest.TestCase):
                 expected = names.observe(html)
             self.assertEqual(got, expected)
 
+    def test_shared_visibility_matches_independent_ancestor_walk(self):
+        rng = random.Random(20261209)
+
+        def ancestor_reference(node):
+            hidden = aria_hidden = False
+            cursor = node
+            while cursor is not None and cursor.tag != "#document":
+                hidden = hidden or "hidden" in cursor.attributes or (
+                    cursor is not node and cursor.tag == "details" and "open" not in cursor.attributes
+                    and not (node.tag == "summary" and node.parent is cursor))
+                aria_hidden = aria_hidden or cursor.attributes.get("aria-hidden") == "true"
+                cursor = cursor.parent
+            return int(hidden) | (int(aria_hidden) << 1)
+
+        def subtree(depth):
+            tag = rng.choice(("div", "details", "summary", "button", "h2", "section"))
+            attrs = rng.choice(("", " hidden", ' aria-hidden="true"', ' aria-hidden="false"'))
+            if tag == "details" and rng.randrange(2):
+                attrs += " open"
+            children = "".join(subtree(depth - 1) for _ in range(rng.randrange(4))) if depth else "text"
+            return f"<{tag}{attrs}>{children}</{tag}>"
+
+        # Direct summary, its descendants, nested closed details, explicit
+        # hidden state, and a following visible sibling must all stay distinct.
+        explicit = ('<details><summary>direct<button>nested</button></summary>'
+                    '<details><summary>inner</summary></details></details>'
+                    '<details open><summary>open</summary></details>'
+                    '<div hidden><summary>hidden</summary></div>'
+                    '<div aria-hidden="true"><button aria-hidden="false">aria</button></div>'
+                    '<button>visible</button>')
+        for html in [explicit, *(subtree(5) + subtree(3) for _ in range(30))]:
+            nodes, ids, flags = blueprobe._accessibility_nodes(html)
+            self.assertEqual(list(flags), [ancestor_reference(node) for node in nodes])
+        nodes, _, flags = blueprobe._accessibility_nodes(explicit)
+        self.assertEqual([flags[i] for i, node in enumerate(nodes) if node.tag == "summary"], [0, 1, 0, 1])
+        self.assertEqual([flags[i] for i, node in enumerate(nodes) if node.tag == "button"], [1, 2, 0])
+
     def test_dom_beyond_recursion_limit(self):
         depth = sys.getrecursionlimit() + 100
         html = '<div>' * depth + '<button aria-label="go">go</button>' + '</div>' * depth
@@ -655,3 +692,9 @@ class WalkTests(unittest.TestCase):
         self.assertEqual(len(report['records']), 1)
         self.assertEqual(report['records'][0]['name'], 'go')
         self.assertEqual(report['records'][0]['key'], '#' + str(depth))
+        nodes, _, flags = blueprobe._accessibility_nodes(html)
+        self.assertEqual(len(flags), len(nodes))
+        self.assertEqual(flags, bytearray(depth + 1))
+        hidden_html = '<details>' + html + '</details>'
+        _, _, hidden_flags = blueprobe._accessibility_nodes(hidden_html)
+        self.assertEqual(hidden_flags, bytearray([0]) + bytearray([1]) * (depth + 1))

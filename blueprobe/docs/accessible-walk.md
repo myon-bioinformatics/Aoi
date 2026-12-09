@@ -42,3 +42,17 @@ The 2026 benchmark figures above remain historical results, not newly
 measured CI numbers. The benchmark's special `python -O` subprocess guard
 was removed along with that standalone executable. The normal CI test
 suite continues to exercise the canonical iterative implementation.
+
+## Shared static visibility
+
+Names and headings now share a one-pass inherited visibility observation along
+with the existing node list and ID index. Each node contributes one byte of
+retained flags (hidden and ARIA-hidden), and a temporary ancestor stack is
+bounded by depth. Visibility propagation is linear in node count rather than
+repeatedly walking the entire ancestor chain for each observation. The legacy
+static approximation for closed details (only a direct summary bypasses its
+immediate closed parent) is deliberately retained; this is not a browser
+computed-style or accessibility claim. Seeded tree cases compare every flag
+with an independent ancestor-walk oracle in the test, and deep DOM cases
+exercise both visible and hidden ancestry. End-to-end timing and peak memory
+have not been measured for this change.

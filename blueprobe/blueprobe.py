@@ -1513,28 +1513,33 @@ def _emoji_only(name):
 
 
 def _accessibility_nodes(html: str):
-    """Build the shared static accessibility tree and ID index once."""
+    """Share the tree, ID index and static visibility in one preorder pass."""
     if not isinstance(html, str):
         raise TypeError("html must be str")
     tree = _Tree()
     tree.feed(html)
     tree.close()
-    nodes = list(_walk_elements(tree.root))
-    ids = {n.attributes["id"]: n for n in nodes if n.attributes.get("id")}
-    return nodes, ids
-
-
-def _accessibility_visibility(node):
-    """Static hidden and ARIA-hidden flags; not a computed browser style."""
-    hidden = aria_hidden = False
-    cursor = node
-    while cursor is not None and cursor.tag != "#document":
-        hidden = hidden or "hidden" in cursor.attributes or (
-            cursor is not node and cursor.tag == "details" and "open" not in cursor.attributes
-            and not (node.tag == "summary" and node.parent is cursor))
-        aria_hidden = aria_hidden or cursor.attributes.get("aria-hidden") == "true"
-        cursor = cursor.parent
-    return hidden, aria_hidden
+    nodes, ids = [], {}
+    visibility = bytearray()
+    # Inherited explicit hidden, ARIA-hidden and closed-details ancestry are
+    # distinct. A direct summary bypasses only its immediate closed details,
+    # not an outer closed details or an explicit hidden attribute.
+    ancestors = [(tree.root, False, False, False)]
+    for node in _walk_elements(tree.root):
+        while ancestors[-1][0] is not node.parent:
+            ancestors.pop()
+        parent, hidden, aria_hidden, closed_above_parent = ancestors[-1]
+        hidden = hidden or "hidden" in node.attributes
+        aria_hidden = aria_hidden or node.attributes.get("aria-hidden") == "true"
+        parent_closed = parent.tag == "details" and "open" not in parent.attributes
+        effective_hidden = hidden or closed_above_parent or (parent_closed and node.tag != "summary")
+        visibility.append(int(effective_hidden) | (int(aria_hidden) << 1))
+        if node.children:
+            ancestors.append((node, hidden, aria_hidden, closed_above_parent or parent_closed))
+        nodes.append(node)
+        if node.attributes.get("id"):
+            ids[node.attributes["id"]] = node
+    return nodes, ids, visibility
 
 
 def _names_observe(html: str, url: str | None = None) -> dict:
@@ -1550,7 +1555,7 @@ def _names_observe(html: str, url: str | None = None) -> dict:
     return _names_from_nodes(*_accessibility_nodes(html), url)
 
 
-def _names_from_nodes(nodes, ids, url):
+def _names_from_nodes(nodes, ids, visibility, url):
     labels = {n.attributes["for"]: n for n in nodes if n.tag == "label" and n.attributes.get("for")}
     report = new_report()
     for index, node in enumerate(nodes):
@@ -1560,7 +1565,7 @@ def _names_from_nodes(nodes, ids, url):
                 report["counts"]["decorative_image"] += 1
             continue
         name, source = _name(node, role, ids, labels)
-        hidden, aria_hidden = _accessibility_visibility(node)
+        hidden, aria_hidden = bool(visibility[index] & 1), bool(visibility[index] & 2)
         flags = []
         if not name:
             flags.append("empty_name")
@@ -1780,7 +1785,7 @@ def _headings_observe(html: str, url: str | None = None) -> dict:
     return _headings_from_nodes(*_accessibility_nodes(html), url)
 
 
-def _headings_from_nodes(nodes, ids, url):
+def _headings_from_nodes(nodes, ids, visibility, url):
     report = new_report()
 
     last_visible_level = 0
@@ -1788,8 +1793,7 @@ def _headings_from_nodes(nodes, ids, url):
     has_main_landmark = False
 
     for index, node in enumerate(nodes):
-        hidden, aria_hidden = _accessibility_visibility(node)
-        is_hidden = hidden or aria_hidden
+        is_hidden = bool(visibility[index])
 
         # Check if node is a landmark
         role = _landmark_role(node, ids)
@@ -1855,11 +1859,11 @@ def observe_accessibility(capture: dict) -> dict:
     the optional recorded browser snapshot. The tree is not returned or cached.
     """
     html = _capture_html(capture)
-    nodes, ids = _accessibility_nodes(html)
+    nodes, ids, visibility = _accessibility_nodes(html)
     url = capture.get("url")
     return {
-        "names": _compare_captured_names(_names_from_nodes(nodes, ids, url), capture),
-        "headings": _headings_from_nodes(nodes, ids, url),
+        "names": _compare_captured_names(_names_from_nodes(nodes, ids, visibility, url), capture),
+        "headings": _headings_from_nodes(nodes, ids, visibility, url),
     }
 
 

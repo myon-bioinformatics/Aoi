@@ -40,11 +40,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "e2332c1d055029356ea73372409f0724ab52cf14",
-      "source": "templates/AGENTS.md",
+      "commit": "5c2e011771d75ba7473381bb606bce4d7e88fce4",
+      "source": "templates/agents/BlueProbe.md",
       "destination": "AGENTS.md",
-      "blob_sha": "d82e6084c36c0c84bc81aae929563dd8dce39b80",
-      "sha256": "538b991a9dfdc409d37ce23b7e34ef352fa36ef5786cf870e7e505b3cf46b897"
+      "blob_sha": "6058761365a352e59e6b51b5b4663489b881a9c4",
+      "sha256": "d8c9b040342a7717712b1b672afedf0a2baaf291eaae364dd7d1020cb04c1f4c"
     }
   ]
 }

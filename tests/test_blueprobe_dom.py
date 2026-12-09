@@ -753,6 +753,43 @@ def test_asset_observation_distinguishes_unknown_and_static_scope(no_network):
         "counts"] == {"unverified_base": 1, "declared": 1}
 
 
+@pytest.mark.parametrize("max_records", [1, 5000])
+@pytest.mark.parametrize("declared_urls", [None, [], ["https://example.test/a.png"]])
+def test_combined_resources_reuses_scope_and_preserves_reports(max_records, declared_urls, monkeypatch, no_network):
+    html = ('<main><h1 id="title">日本語</h1><button aria-labelledby="title missing">Go</button>'
+            '<img src="a.png"><img src="b.png"><template><img src="inert.png"></template>'
+            '<svg><use href="#title"/><image href="ext.svg"/></svg></main>')
+    url = "https://example.test/"
+    capture = {"schema": "btk-browser-dom/1", "source_kind": "dom", "html": html, "url": url,
+               "html_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest()}
+    expected = {
+        "references": blueprobe.references.observe_capture(capture, max_records=max_records),
+        "assets": blueprobe.assets.observe_capture(capture, declared_urls=declared_urls, max_records=max_records),
+    }
+    from unittest.mock import patch
+
+    with patch.object(blueprobe, "_static_reference_scope", wraps=blueprobe._static_reference_scope) as scope:
+        with patch.object(blueprobe.hashlib, "sha256", wraps=hashlib.sha256) as digest:
+            actual = blueprobe.observe_resources(capture, declared_urls=declared_urls, max_records=max_records)
+    assert scope.call_count == digest.call_count == 1
+    assert actual == expected
+    assert actual["references"]["counts"] == {"resolved": 2, "missing": 1, "external_reference": 1}
+    assert actual["assets"]["references"] == 3
+    assert actual["assets"]["skipped_descendants"] == 1
+    assert actual["references"]["complete"] is (max_records != 1)
+    assert actual["assets"]["complete"] is (max_records != 1)
+
+    # Rejected evidence or inventory must never reach the parser.
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid resource input reached DOM construction")
+
+    monkeypatch.setattr(blueprobe, "_static_reference_scope", forbidden)
+    with pytest.raises(ValueError, match="html_sha256"):
+        blueprobe.observe_resources({**capture, "html": html + "<p>changed</p>"})
+    with pytest.raises(ValueError, match="duplicate declared URL"):
+        blueprobe.observe_resources(capture, declared_urls=[url + "a.png", url + "a.png"])
+
+
 def test_asset_observation_capture_bounds_and_invalid_manifest(tmp_path, capsys, no_network):
     snapshot = tmp_path / "page.json"
     manifest = tmp_path / "assets.json"
@@ -923,13 +960,20 @@ def test_asset_record_limit_xprobe_boundaries(no_network):
     for case in cases:
         html = '<img src="a.png"><img src="b.png">'
         url = "https://example.test/"
+        capture = {"schema": "btk-browser-dom/1", "source_kind": "dom", "html": html, "url": url,
+                   "html_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest()}
         if case["name"] in ("positive", "upper"):
             report = blueprobe.assets.observe(html, url, max_records=case["value"])
             assert report["references"] == 2
             assert report["omitted_records"] == (1 if case["name"] == "positive" else 0)
+            combined = blueprobe.observe_resources(capture, max_records=case["value"])
+            assert combined["assets"] == report
+            assert combined["references"] == blueprobe.references.observe(html, url, max_records=case["value"])
         else:
             with pytest.raises(ValueError, match="max_records"):
                 blueprobe.assets.observe(html, url, max_records=case["value"])
+            with pytest.raises(ValueError, match="max_records"):
+                blueprobe.observe_resources(capture, max_records=case["value"])
 
 
 def test_reference_token_stream_preserves_ascii_and_single_idref_semantics(no_network):

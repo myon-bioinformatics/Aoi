@@ -2206,6 +2206,17 @@ def _svg_reference(node, attr, raw, *, base_uncertain):
     return None, ident
 
 
+def _resource_input(html, max_records):
+    if not isinstance(html, str):
+        raise ValueError("HTML must be a string of at most 2 MiB")
+    data = html.encode("utf-8")
+    if len(data) > _REFERENCE_HTML_LIMIT:
+        raise ValueError("HTML must be a string of at most 2 MiB")
+    if type(max_records) is not int or not 1 <= max_records <= 100_000:
+        raise ValueError("max_records must be an integer in 1..100000")
+    return data
+
+
 def _static_reference_scope(html):
     """One saved light-tree approximation shared by ID and asset observations."""
     tree = HtmlTree(html)
@@ -2242,14 +2253,14 @@ def _references_observe(html: str, url: str | None = None, *, max_records: int =
     reference inference. Node indices are zero-based parsed DOM preorder.
     A complete report is complete only for this declared static observation scope.
     """
-    if not isinstance(html, str) or len(html.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
-        raise ValueError("HTML must be a string of at most 2 MiB")
+    source_sha256 = hashlib.sha256(_resource_input(html, max_records)).hexdigest()
     if url is not None and not isinstance(url, str):
         raise ValueError("url must be a string or None")
-    if type(max_records) is not int or not 1 <= max_records <= 100_000:
-        raise ValueError("max_records must be an integer in 1..100000")
+    return _references_from_scope(_static_reference_scope(html), url, source_sha256, max_records)
 
-    nodes, svg_nodes, xml_base_nodes, document_base, skipped = _static_reference_scope(html)
+
+def _references_from_scope(scope, url, source_sha256, max_records):
+    nodes, svg_nodes, xml_base_nodes, document_base, skipped = scope
     ids: dict[str, tuple[int, str, int]] = {}
     counts: Counter = Counter()
     bounded = _BoundedObservationRecords(max_records)
@@ -2326,7 +2337,7 @@ def _references_observe(html: str, url: str | None = None, *, max_records: int =
                 resolve(index, node, attr, raw)
 
     return {"schema": "blueprobe-dom-references/1", "url": url,
-            "scope": "static-light-tree-idrefs-svg-fragments", "source_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
+            "scope": "static-light-tree-idrefs-svg-fragments", "source_sha256": source_sha256,
             "status": "truncated" if omitted else "observed" if records else "empty",
             "complete": omitted == 0, "omitted_records": omitted, "skipped_descendants": skipped,
             "id_declarations": valid_ids, "distinct_ids": len(ids), "references": references_seen,
@@ -2645,14 +2656,13 @@ def _assets_observe(html: str, url: str, *, declared_urls=None, max_records: int
     No fetch, filesystem probing, CSS/JS parsing, responsive source selection,
     browser resource-loading or execution claims. Manifest URLs are caller evidence.
     """
-    from urllib.parse import urlsplit
+    source_sha256 = hashlib.sha256(_resource_input(html, max_records)).hexdigest()
+    page_url, declared = _asset_inventory(url, declared_urls)
+    return _assets_from_scope(_static_reference_scope(html), page_url, declared, source_sha256, max_records)
 
-    if not isinstance(html, str) or len(html.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
-        raise ValueError("HTML must be a string of at most 2 MiB")
-    if type(max_records) is not int or not 1 <= max_records <= 100_000:
-        raise ValueError("max_records must be an integer in 1..100000")
+
+def _asset_inventory(url, declared_urls):
     page_url = _asset_url(url)
-    origin = urlsplit(page_url)[:2]
     declared = None
     if declared_urls is not None:
         if not isinstance(declared_urls, (list, tuple)) or len(declared_urls) > 100_000:
@@ -2663,8 +2673,14 @@ def _assets_observe(html: str, url: str, *, declared_urls=None, max_records: int
             if item in declared:
                 raise ValueError("duplicate declared URL")
             declared.add(item)
+    return page_url, declared
 
-    nodes, svg_nodes, xml_base_nodes, document_base, skipped = _static_reference_scope(html)
+
+def _assets_from_scope(scope, page_url, declared, source_sha256, max_records):
+    from urllib.parse import urlsplit
+
+    origin = urlsplit(page_url)[:2]
+    nodes, svg_nodes, xml_base_nodes, document_base, skipped = scope
     counts = Counter()
     bounded = _BoundedObservationRecords(max_records)
     records = bounded.records
@@ -2707,7 +2723,7 @@ def _assets_observe(html: str, url: str, *, declared_urls=None, max_records: int
 
     total = sum(counts.values())
     return {"schema": "blueprobe-dom-assets/1", "scope": "explicit-static-asset-attributes",
-            "url": page_url, "source_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
+            "url": page_url, "source_sha256": source_sha256,
             "status": "truncated" if total > len(records) else "observed" if total else "empty",
             "complete": total == len(records), "omitted_records": total - len(records),
             "skipped_descendants": skipped, "references": total,
@@ -2721,6 +2737,27 @@ def _assets_observe_capture(capture: dict, **kwargs) -> dict:
     if not isinstance(capture, dict):
         raise ValueError("expected a saved DOM capture object")
     return _assets_observe(_capture_html(capture), capture.get("url"), **kwargs)
+
+
+def observe_resources(capture: dict, *, declared_urls=None, max_records: int = 5000) -> dict:
+    """Observe ID references and asset URLs using one saved light-tree scope.
+
+    Reports keep their independent record budgets, counts and existing contracts.
+    The captured browser HTML digest is checked before reuse. No runtime resource
+    loading, target visibility or inventory completeness is inferred.
+    """
+    html = _capture_html(capture)
+    url = capture.get("url")
+    data = _resource_input(html, max_records)
+    source_sha256 = (capture["html_sha256"] if capture["schema"] == "btk-browser-dom/1"
+                     else hashlib.sha256(data).hexdigest())
+    del data
+    page_url, declared = _asset_inventory(url, declared_urls)
+    scope = _static_reference_scope(html)
+    return {
+        "references": _references_from_scope(scope, url, source_sha256, max_records),
+        "assets": _assets_from_scope(scope, page_url, declared, source_sha256, max_records),
+    }
 
 
 def _assets_main(argv=None) -> int:

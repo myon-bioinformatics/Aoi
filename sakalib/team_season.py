@@ -1338,28 +1338,49 @@ def _series_of(games: list[tuple]) -> list[list[int]]:
     return out + ([[x[1] for x in cur]] if cur else [])
 
 
-def _series_stats(team: str, series: list[list[int]], winners: list, p: dict) -> dict:
-    """カードごとの勝ち数の数え上げ。p[g] はその試合に勝つ見込み（力が一定のとき）。"""
-    n = lost = g1w = g1n = rw = rn = 0
-    num = den = 0.0
-    counts = [0, 0, 0, 0]
+def _prepare_series(team: str, series: list[list[int]], winners: list, p: dict):
+    """Prepare fixed decisive games, expectations and observed-only features.
+
+    The simulation retains the observed tie mask and per-game probabilities.
+    Accumulate the variance in the original series order.
+    """
+    eligible = []
+    g1w = g1n = rw = rn = 0
+    den = 0.0
+    counts, exp = [0] * 4, [0.0] * 4
     for s in series:
-        dec = [g for g in s if winners[g] is not None]
-        w = sum(winners[g] == team for g in dec)
+        dec = tuple(g for g in s if winners[g] is not None)
         if len(dec) >= 2:
-            n, lost = n + 1, lost + (w < len(dec) - w)
-            num += (w - sum(p[g] for g in dec)) ** 2
+            eligible.append((dec, sum(p[g] for g in dec)))
             den += sum(p[g] * (1 - p[g]) for g in dec)
         if len(s) == 3 and len(dec) == 3:
-            counts[w] += 1
+            counts[sum(winners[g] == team for g in dec)] += 1
+            dist = [1.0]
+            for g in dec:
+                q = p[g]
+                dist = [(dist[k] if k < len(dist) else 0) * (1 - q) + (dist[k - 1] * q if k else 0)
+                        for k in range(len(dist) + 1)]
+            exp = [e + x for e, x in zip(exp, dist)]
         if len(s) >= 2:
-            if winners[s[0]] is not None:
-                g1n, g1w = g1n + 1, g1w + (winners[s[0]] == team)
-            for g in s[1:]:
-                if winners[g] is not None:
+            for g in dec:
+                if g == s[0]:
+                    g1n, g1w = g1n + 1, g1w + (winners[g] == team)
+                else:
                     rn, rw = rn + 1, rw + (winners[g] == team)
-    return {"n": n, "lost": lost, "disp": num / den if den else None, "counts": counts,
-            "g1_minus_rest": g1w / g1n - rw / rn if g1n and rn else None}
+    return (eligible, den), {"n": len(eligible), "counts": counts, "expected": exp,
+                             "g1_minus_rest": g1w / g1n - rw / rn if g1n and rn else None}
+
+
+def _series_stats(team: str, prepared, winners: list) -> dict:
+    """Count only the two features compared across actual and simulated seasons."""
+    eligible, den = prepared
+    lost = 0
+    num = 0.0
+    for dec, expected in eligible:
+        w = sum(winners[g] == team for g in dec)
+        lost += w < len(dec) - w
+        num += (w - expected) ** 2
+    return {"lost": lost, "disp": num / den if den else None}
 
 
 def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS, *, _schedules=None) -> pl.DataFrame:
@@ -1384,31 +1405,24 @@ def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS, *, _schedules=None)
             o = schedule.ordinals[di]
             by_team.setdefault(home, []).append((o, g, away, True))
             by_team.setdefault(away, []).append((o, g, home, False))
-        series = {t: _series_of(gs) for t, gs in by_team.items()}
         prob = {t: {g: schedule.match_probability(t, opp) for _, g, opp, _ in gs} for t, gs in by_team.items()}
-        actual = {t: _series_stats(t, series[t], winners, prob[t]) for t in by_team}
+        prepared, actual = {}, {}
+        for t, gs in by_team.items():
+            prepared[t], observed = _prepare_series(t, _series_of(gs), winners, prob[t])
+            actual[t] = observed | _series_stats(t, prepared[t], winners)
         rng = random.Random(season * 1000 + 24)
         compared, twice_below = Counter(), Counter()
         for _ in range(sims):
             sim = [None if win is None else (h if rng.random() < prob[h][g] else a)
                    for g, (win, (h, a)) in enumerate(zip(winners, pairs))]
             for t in by_team:
-                stats = _series_stats(t, series[t], sim, prob[t])
+                stats = _series_stats(t, prepared[t], sim)
                 for key in ("lost", "disp"):
                     v, ref = stats[key], actual[t][key]
                     if v is not None and ref is not None:
                         compared[t, key] += 1
                         twice_below[t, key] += 2 * (v < ref) + (v == ref)
         for t, a in actual.items():
-            exp = [0.0] * 4
-            for s in series[t]:
-                if len(s) == 3 and all(winners[g] is not None for g in s):
-                    dist = [1.0]
-                    for g in s:
-                        q = prob[t][g]
-                        dist = [(dist[k] if k < len(dist) else 0) * (1 - q) + (dist[k - 1] * q if k else 0) for k in range(len(dist) + 1)]
-                    exp = [e + x for e, x in zip(exp, dist)]
-
             def pct_below(key):
                 n = compared[t, key]
                 return twice_below[t, key] / (2 * n) if n else None
@@ -1417,7 +1431,7 @@ def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS, *, _schedules=None)
                          "series_lost_pct": pct_below("lost"), "series_disp": a["disp"],
                          "series_disp_pct": pct_below("disp"), "series_g1_minus_rest": a["g1_minus_rest"],
                          **{f"series3_w{k}": a["counts"][k] for k in range(4)},
-                         **{f"series3_w{k}_exp": exp[k] for k in range(4)}})
+                         **{f"series3_w{k}_exp": a["expected"][k] for k in range(4)}})
     schema = {"season": pl.Int32, "team": pl.Utf8, "series_n": pl.Int64, "series_lost": pl.Int64,
               "series_lost_share": pl.Float64, "series_lost_pct": pl.Float64, "series_disp": pl.Float64,
               "series_disp_pct": pl.Float64, "series_g1_minus_rest": pl.Float64,

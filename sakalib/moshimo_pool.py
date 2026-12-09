@@ -15,7 +15,7 @@ undefined, not small). How to treat the boundary (the ε question) is not decide
 time, for the pool as a whole and against the cut of the top K, and substitutes nothing. rule_search itself gives an empty margin the
 score 0.0 without saying so; ``silent_zero_mcc`` counts those.
 
-The enumeration is plain Python integers as bit sets (numpy is not needed) and follows rule_search: the same units
+The enumeration and JSONL input use only the standard library and locked PythDRagoras primitives and follows rule_search: the same units
 (exclusions of the analysis config applied, units with an empty value in a used column dropped), the same formulas
 (a term never uses a column twice) and the same ordering key. Ranks here are by MCC alone: 1 + the number of formulas
 with a strictly higher MCC, so tied formulas share a rank.
@@ -25,18 +25,25 @@ with a strictly higher MCC, so tied formulas share a rank.
 """
 from __future__ import annotations
 
-import argparse, bisect, itertools, json, math, operator, sys, tomllib
-from collections import Counter; from pathlib import Path
-
-import polars as pl
+import argparse
+import bisect
+from collections import Counter
+import itertools
+import json
+import math
+from pathlib import Path
+import sys
+import tomllib
 
 _TOP = str(Path(__file__).resolve().parents[1])
 if _TOP not in sys.path:
     sys.path.insert(1, _TOP)
 
-from sakalib import moshimo_box as mb
+from sakalib import load_cli_args, moshimo_box as mb
 
-OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge, "==": operator.eq, "!=": operator.ne}
+_loader = load_cli_args()
+_conditions = _loader.load_vendored("sakanalytics_conditions", Path(_TOP) / "vendor/conditions.py")
+_pyth = _loader.load_vendored("sakanalytics_pythdragoras", Path(_TOP) / "vendor/pythdragoras.py")
 CELL_MEANING = {"a": "A and B", "b": "A and not B", "c": "not A and B", "d": "not A and not B"}
 
 
@@ -46,29 +53,49 @@ class PoolError(ValueError):
 
 def _check(conds: list[dict]) -> None:
     for c in conds:
-        if not isinstance(c, dict) or not {"col", "op", "value"} <= set(c) or c["op"] not in OPS:
-            raise PoolError(f"a condition is {{col, op, value}} with op one of {', '.join(OPS)}: {c}")
+        if not isinstance(c, dict) or not {"col", "op", "value"} <= set(c):
+            raise PoolError(f"a condition is {{col, op, value}}: {c}")
+        try:
+            _conditions.compare_condition({}, {k: c[k] for k in ("col", "op", "value")})
+        except _conditions.ConditionError as exc:
+            raise PoolError(str(exc)) from exc
 
 
-def load_units(season: Path, exclude: list[dict], columns: list[str]) -> pl.DataFrame:
-    """The units rule_search.main searches: seasons of the config's [[exclude]] removed (each with a reason), then units
-    with an empty value in a used column dropped."""
+def load_units(season: Path, exclude: list[dict], columns: list[str]) -> list[dict]:
+    """Read JSONL once, retaining only the season and declared condition columns.
+
+    Excluded seasons and units with null/missing required observations do not
+    enter the pool. A requested column absent from the entire input is an error.
+    """
     for e in exclude:
         if not str(e.get("reason", "")).strip():
             raise PoolError(f"an exclusion needs a reason: {e}")
-    df = pl.read_ndjson(season)
-    missing = [c for c in columns if c not in df.columns]
-    if missing:
+    excluded = {int(e["season"]) for e in exclude}
+    required = set(columns) | {"season"}
+    observed = set()
+    rows = []
+    with season.open(encoding="utf-8") as stream:
+        for line in stream:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if not isinstance(row, dict):
+                raise PoolError(f"expected an observation object in {season}")
+            observed.update(required.intersection(row))
+            if row.get("season") not in excluded and all(row.get(c) is not None for c in required):
+                rows.append({c: row[c] for c in sorted(required)})
+    if missing := sorted(required - observed):
         raise PoolError(f"no such column in {season}: {', '.join(missing)}")
-    return df.filter(~pl.col("season").is_in([int(e["season"]) for e in exclude])).drop_nulls(columns)
+    return rows
 
 
-def _mask(df: pl.DataFrame, conds: list[dict]) -> int:
-    """Bit i is set when unit i meets every condition."""
-    expr = pl.lit(True)
-    for c in conds:
-        expr = expr & OPS[c["op"]](pl.col(c["col"]), pl.lit(c["value"]))
-    return sum(1 << i for i, flag in enumerate(df.select(x=expr)["x"].to_list()) if flag)
+def _mask(rows: list[dict], conds: list[dict]) -> int:
+    """Use PythDRagoras's scalar condition and bit-set primitives."""
+    mask = (1 << len(rows)) - 1
+    for condition in conds:
+        slim = {k: condition[k] for k in ("col", "op", "value")}
+        mask &= _pyth.to_bits(_conditions.compare_condition(row, slim) is True for row in rows)
+    return mask
 
 
 def _mcc(a: int, b: int, c: int, d: int) -> tuple[float, bool]:
@@ -88,7 +115,7 @@ def _boundary(a: int, b: int, c: int, d: int) -> dict:
     return {f: r for f, r in mb.rates(a, b, c, d).items() if r is None or r in (0.0, 1.0)}
 
 
-def scan(df: pl.DataFrame, target: list[dict], candidates: list[dict], *, max_terms: int = 2, max_conds: int = 2,
+def scan(rows: list[dict], target: list[dict], candidates: list[dict], *, max_terms: int = 2, max_conds: int = 2,
          top: int = 20, listing: int = 10) -> dict:
     """Every formula of the pool on the target's 2x2 table: a census by zero cells, the top K (as rule_search keeps
     them) and the ``listing`` best-ranked formulas that sit on the boundary."""
@@ -96,10 +123,14 @@ def scan(df: pl.DataFrame, target: list[dict], candidates: list[dict], *, max_te
         raise PoolError(f"top must be an integer of at least 1, got {top!r}")
     _check(target)
     _check(candidates)
-    n = df.height
+    n = len(rows)
+    if rows:
+        present = {key for row in rows for key in row}
+        if missing := sorted({c["col"] for c in [*target, *candidates]} - present):
+            raise PoolError(f"no such column: {', '.join(missing)}")
     full = (1 << n) - 1
-    y = _mask(df, target)
-    cand = [(c, _mask(df, [c])) for c in candidates]
+    y = _mask(rows, target)
+    cand = [(c, _mask(rows, [c])) for c in candidates]
     terms = []
     for k in range(1, max_conds + 1):
         for combo in itertools.combinations(cand, k):

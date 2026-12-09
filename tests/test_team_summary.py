@@ -51,6 +51,29 @@ def test_missing_and_zero_denominator():
     assert summarize_team_games([]) == []
 
 
+def test_spread_uses_linear_quartiles_smallest_mode_and_sample_sd():
+    rows = team_rows("a", [(1, 0), (3, 1), (5, 2), (9, 3)])
+    a = summarize_team_games(iter(rows), include_spread=True)[0]
+    # rf [1, 3, 5, 9]: Q1=2.5, Q3=6; all equally frequent.
+    assert (a["rf_median"], a["rf_mode"], a["rf_iqr"]) == (4, 1, 3.5)
+    assert a["rf_sd_g"] == pytest.approx((35 / 3) ** 0.5)
+    assert (a["win_margin_median"], a["win_margin_mode"], a["win_margin_iqr"]) == (2.5, 1, 2.0)
+    assert all(a["loss_margin_" + metric] is None for metric in ("median", "mode", "iqr"))
+
+
+def test_spread_groups_empty_and_missing_values():
+    rows = team_rows("a", [(2, 1)]) + team_rows("b", [(None, 5), (4, None), (4, 4)])
+    got = {r["team"]: r for r in summarize_team_games(iter(rows), include_spread=True)}
+    a, b = got["a"], got["b"]
+    assert (a["win_margin_median"], a["win_margin_mode"], a["win_margin_iqr"]) == (1, 1, 0)
+    assert a["rf_sd_g"] is None and a["ra_sd_g"] is None
+    assert (b["rf_median"], b["rf_mode"], b["rf_iqr"], b["rf_sd_g"]) == (4, 4, 0, 0)
+    assert (b["ra_median"], b["ra_mode"], b["ra_iqr"]) == (4.5, 4, 0.5)
+    assert b["win_margin_median"] is None and b["loss_margin_median"] is None
+    assert summarize_team_games([], include_spread=True) == []
+    assert "rf_median" not in summarize_team_games(rows)[0]
+
+
 def test_stdlib_only():
     root = Path(__file__).resolve().parents[1]
     command = [sys.executable, "-S", "-c", "from sakalib.team_summary import summarize_team_games; assert summarize_team_games([]) == []"]

@@ -1587,7 +1587,7 @@ def test_portable_summary_is_used_by_full_table(rows, monkeypatch):
     from sakalib.team_season import null_nonfinite
     tg = to_team_games(games(rows), TEAMS)
     full, _ = null_nonfinite(season_table(tg, trajectory={"sims": 1}))
-    assert call.call_count == 1
+    assert call.call_count == 1 and call.call_args.kwargs == {"include_spread": True}
     expected = {(r["season"], r["team"]): r for r in full.iter_rows(named=True)}
     actual = _sql_summary(tg)
     assert len(actual) == len(expected)

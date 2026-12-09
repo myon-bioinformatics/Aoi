@@ -125,7 +125,7 @@ _TOP = str(Path(__file__).resolve().parents[1])
 if _TOP not in sys.path:
     sys.path.insert(1, _TOP)
 
-from sakalib.team_summary import TEAM_GAME_COLUMNS, summarize_team_games
+from sakalib.team_summary import SPREAD_COLUMNS, TEAM_GAME_COLUMNS, summarize_team_games
 from sakanalytics import check_eps, lift, pythagorean_balance
 
 K_FIXED = 1.83
@@ -1784,14 +1784,6 @@ def add_b_paths(st: pl.DataFrame) -> pl.DataFrame:
     return st.with_columns(b_paths=pl.when(~known).then(None).when(joined == "").then(pl.lit("none")).otherwise(joined))
 
 
-def _spread(col: pl.Expr, name: str) -> list[pl.Expr]:
-    return [
-        col.median().alias(f"{name}_median"),
-        col.drop_nulls().mode().min().alias(f"{name}_mode"),
-        (col.quantile(0.75, "linear") - col.quantile(0.25, "linear")).alias(f"{name}_iqr"),
-    ]
-
-
 def season_table(tg: pl.DataFrame, trajectory: dict | None = None, wave_eps: float | None = None) -> pl.DataFrame:
     # Detailed research measures require observed scores; the standalone SQL
     # summary also supports incomplete observations without fabricating wins.
@@ -1802,19 +1794,14 @@ def season_table(tg: pl.DataFrame, trajectory: dict | None = None, wave_eps: flo
               **{c: pl.UInt32 for c in counts}, "RF": pl.Int64, "RA": pl.Int64,
               "missing_scores": pl.Int64,
               **{c: pl.Float64 for c in ("rd_home_g", "rd_away_g", "wpct", "wpct_1run", "wpct_2run")},
-              "rank": pl.Int32, "rank_tie": pl.Boolean, "league_size": pl.Int32, "upper_half": pl.Boolean}
-    summary = pl.DataFrame(summarize_team_games(tg.select(*TEAM_GAME_COLUMNS).iter_rows()), schema=schema)
-    m = pl.col("rf") - pl.col("ra")
-    win, loss, margin = m > 0, m < 0, m.abs()
-    spread = tg.group_by("season", "team", maintain_order=True).agg(
-        *_spread(margin.filter(win), "win_margin"), *_spread(margin.filter(loss), "loss_margin"),
-        *_spread(pl.col("rf"), "rf"), *_spread(pl.col("ra"), "ra"),
-        pl.col("rf").std().alias("rf_sd_g"), pl.col("ra").std().alias("ra_sd_g"),  # 試合ごとの点の散らばり（R34。add_balance の誤差）
-    )
+              "rank": pl.Int32, "rank_tie": pl.Boolean, "league_size": pl.Int32, "upper_half": pl.Boolean,
+              **{c: pl.Int64 if c.endswith("_mode") else pl.Float64 for c in SPREAD_COLUMNS},
+              "rf_sd_g": pl.Float64, "ra_sd_g": pl.Float64}
+    summary = pl.DataFrame(summarize_team_games(tg.select(*TEAM_GAME_COLUMNS).iter_rows(), include_spread=True), schema=schema)
     rank_columns = ("rank", "rank_tie", "league_size", "upper_half")
-    base = summary.join(spread, on=["season", "team"], how="left").select(
+    base = summary.select(
         "season", "team", "team_name", "league", "G", "W", "L", "T", "RF", "RA", *counts[4:],
-        *[c for c in spread.columns[2:] if c not in ("rf_sd_g", "ra_sd_g")],
+        *SPREAD_COLUMNS,
         "rd_home_g", "rd_away_g", "rf_sd_g", "ra_sd_g", "wpct", "wpct_1run", "wpct_2run", *rank_columns)
     RF, RA, G = (pl.col(c) for c in ("RF", "RA", "G"))
     log_ratio = (RF / RA).log()

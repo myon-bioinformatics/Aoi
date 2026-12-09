@@ -35,16 +35,16 @@ def test_prune_is_off_by_default(monkeypatch):
         raise AssertionError("littlebit が既定で呼ばれた")
 
     monkeypatch.setattr("pythlib.littlebit_prune.search_guaranteed", boom)
-    got = search(DF, TARGET, CANDS, top=5)
-    assert ranking(got) == ranking(search(DF, TARGET, CANDS, top=5, backend="bitset"))
+    got = search(DF.to_dicts(), TARGET, CANDS, top=5)
+    assert ranking(got) == ranking(search(DF.to_dicts(), TARGET, CANDS, top=5, backend="bitset"))
 
 
 def test_small_table_matches_bitset():
-    exact = search(DF, TARGET, CANDS, max_terms=2, max_conds=2, top=20, backend="bitset")
+    exact = search(DF.to_dicts(), TARGET, CANDS, max_terms=2, max_conds=2, top=20, backend="bitset")
     for rank, stages in ((2, 1), (8, 2)):
-        assert ranking(search(DF, TARGET, CANDS, top=20, prune="littlebit", rank=rank, stages=stages)) == ranking(exact)
+        assert ranking(search(DF.to_dicts(), TARGET, CANDS, top=20, prune="littlebit", rank=rank, stages=stages)) == ranking(exact)
     with pytest.raises(rs.PropositionError):
-        search(DF, TARGET, CANDS, max_terms=3, prune="littlebit")
+        search(DF.to_dicts(), TARGET, CANDS, max_terms=3, prune="littlebit")
 
 
 def random_case(seed, n=48, ncol=4, ncand=8):
@@ -61,8 +61,8 @@ def random_case(seed, n=48, ncol=4, ncand=8):
 def test_random_guaranteed_matches_bitset(seed, top, rank):
     df, cands = random_case(seed)
     target = [{"col": "y", "op": "==", "value": True}]
-    exact = search(df, target, cands, 2, 2, top, backend="bitset")
-    got = search(df, target, cands, 2, 2, top, prune="littlebit", rank=rank, stages=2)
+    exact = search(df.to_dicts(), target, cands, 2, 2, top, backend="bitset")
+    got = search(df.to_dicts(), target, cands, 2, 2, top, prune="littlebit", rank=rank, stages=2)
     assert ranking(got) == ranking(exact)
 
 
@@ -78,8 +78,8 @@ def test_real_season_matches_bitset():
     cols = sorted({c["col"] for c in [*spec["target"], *spec["candidate"]]})
     usable = st.drop_nulls(cols)
     kw = dict(max_terms=int(spec["max_terms"]), max_conds=int(spec["max_conds"]), top=20)
-    exact = search(usable, spec["target"], spec["candidate"], backend="bitset", **kw)
-    got = search(usable, spec["target"], spec["candidate"], prune="littlebit", rank=8, stages=2, **kw)
+    exact = search(usable.to_dicts(), spec["target"], spec["candidate"], backend="bitset", **kw)
+    got = search(usable.to_dicts(), spec["target"], spec["candidate"], prune="littlebit", rank=8, stages=2, **kw)
     assert ranking(got) == ranking(exact)
 
 
@@ -97,15 +97,15 @@ def test_mcc_upper_is_an_upper_bound():
 
 def test_zero_units_matches_exact():
     empty = DF.clear()
-    exact = search(empty, TARGET, CANDS, top=20, backend="bitset")
+    exact = search(empty.to_dicts(), TARGET, CANDS, top=20, backend="bitset")
     assert exact and all(r["tp"] == r["fp"] == r["fn"] == r["tn"] == 0 for r in exact)
-    assert ranking(search(empty, TARGET, CANDS, top=20, prune="littlebit")) == ranking(exact)
+    assert ranking(search(empty.to_dicts(), TARGET, CANDS, top=20, prune="littlebit")) == ranking(exact)
 
 
 @pytest.mark.parametrize("backend", ["bitset", "bitmatrix"])
 def test_prune_and_backend_together_is_an_error(backend):
     with pytest.raises(ValueError, match="同時に指定できない"):
-        search(DF, TARGET, CANDS, prune="littlebit", backend=backend)
+        search(DF.to_dicts(), TARGET, CANDS, prune="littlebit", backend=backend)
 
 
 def test_prune_respects_matrix_memory_cap(monkeypatch):
@@ -115,7 +115,7 @@ def test_prune_respects_matrix_memory_cap(monkeypatch):
     monkeypatch.setattr("pythlib.littlebit_prune.search_guaranteed", boom)
     monkeypatch.setattr(rs, "_MATRIX_BYTES", 1)
     with pytest.raises(rs.PropositionError, match="見積りメモリ"):
-        search(DF, TARGET, CANDS, prune="littlebit")
+        search(DF.to_dicts(), TARGET, CANDS, prune="littlebit")
 
 
 def test_all_ties_bound_retained_result_rows(monkeypatch):
@@ -141,8 +141,8 @@ def test_all_ties_bound_retained_result_rows(monkeypatch):
     cands = [{"col": f"c{i}", "op": "==", "value": 1} for i in range(32)]
     df = pl.DataFrame({**{f"c{i}": [1, 1] for i in range(32)}, "y": [True, True]})
     target = [{"col": "y", "op": "==", "value": True}]
-    expected = search(df, target, cands, max_conds=1, top=3, backend="bitset")
+    expected = search(df.to_dicts(), target, cands, max_conds=1, top=3, backend="bitset")
     monkeypatch.setattr(lp, "_record", tracked)
-    actual = search(df, target, cands, max_conds=1, top=3, prune="littlebit")
+    actual = search(df.to_dicts(), target, cands, max_conds=1, top=3, prune="littlebit")
     assert actual == expected
     assert TrackedRow.peak <= 5

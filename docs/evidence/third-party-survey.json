@@ -655,24 +655,24 @@
       "import_sites": 2
     },
     "polars": {
-      "attribute_uses": 1054,
+      "attribute_uses": 1075,
       "attributes": {
-        "Boolean": 19,
+        "Boolean": 20,
         "Config.set_tbl_rows": 1,
-        "DataFrame": 272,
+        "DataFrame": 279,
         "Expr": 11,
         "Float32": 1,
-        "Float64": 79,
-        "Int32": 39,
-        "Int64": 43,
+        "Float64": 81,
+        "Int32": 42,
+        "Int64": 46,
         "Null": 2,
         "Series": 19,
-        "UInt32": 1,
-        "Utf8": 32,
+        "UInt32": 3,
+        "Utf8": 34,
         "__version__": 4,
         "any_horizontal": 1,
-        "col": 418,
-        "concat": 12,
+        "col": 416,
+        "concat": 14,
         "concat_list": 1,
         "concat_str": 2,
         "corr": 2,
@@ -681,7 +681,7 @@
         "format": 2,
         "int_range": 3,
         "len": 9,
-        "lit": 34,
+        "lit": 35,
         "max_horizontal": 1,
         "read_csv": 1,
         "read_ndjson": 26,
@@ -774,30 +774,30 @@
           "import_sites": 2
         },
         "sakanalytics": {
-          "attribute_uses": 715,
+          "attribute_uses": 736,
           "attributes": {
-            "Boolean": 14,
+            "Boolean": 15,
             "Config.set_tbl_rows": 1,
-            "DataFrame": 150,
+            "DataFrame": 157,
             "Expr": 4,
             "Float32": 1,
-            "Float64": 73,
-            "Int32": 35,
-            "Int64": 39,
+            "Float64": 75,
+            "Int32": 38,
+            "Int64": 42,
             "Null": 2,
             "Series": 7,
-            "UInt32": 1,
-            "Utf8": 30,
+            "UInt32": 3,
+            "Utf8": 32,
             "__version__": 2,
             "any_horizontal": 1,
-            "col": 307,
-            "concat": 3,
+            "col": 305,
+            "concat": 5,
             "concat_list": 1,
             "concat_str": 1,
             "format": 2,
             "int_range": 3,
             "len": 6,
-            "lit": 13,
+            "lit": 14,
             "max_horizontal": 1,
             "read_csv": 1,
             "read_ndjson": 4,
@@ -935,7 +935,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1526,
+      "attribute_uses": 1530,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -947,11 +947,11 @@
         "fixture": 56,
         "hookimpl": 2,
         "importorskip": 10,
-        "mark.parametrize": 338,
+        "mark.parametrize": 340,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 604,
+        "raises": 606,
         "skip": 8
       },
       "by_tree": {
@@ -967,7 +967,7 @@
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 85,
+          "attribute_uses": 87,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -976,9 +976,9 @@
             "fixture": 4,
             "hookimpl": 1,
             "importorskip": 6,
-            "mark.parametrize": 36,
+            "mark.parametrize": 37,
             "mark.usefixtures": 2,
-            "raises": 28,
+            "raises": 29,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1047,16 +1047,16 @@
           "import_sites": 10
         },
         "sakanalytics": {
-          "attribute_uses": 482,
+          "attribute_uses": 484,
           "attributes": {
             "UsageError": 2,
             "approx": 265,
             "fixture": 7,
             "importorskip": 2,
-            "mark.parametrize": 78,
+            "mark.parametrize": 79,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 124,
+            "raises": 125,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1329,8 +1329,8 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 5,
-        "raises": 6
+        "mark.parametrize": 6,
+        "raises": 7
       },
       "dynamic_lines": [],
       "file": "blueprobe/tests/test_blueprobe_observations.py",
@@ -3061,7 +3061,7 @@
       "attributes": {
         "Boolean": 10,
         "Config.set_tbl_rows": 1,
-        "DataFrame": 91,
+        "DataFrame": 92,
         "Expr": 4,
         "Float32": 1,
         "Float64": 73,
@@ -3073,7 +3073,7 @@
         "Utf8": 29,
         "__version__": 1,
         "any_horizontal": 1,
-        "col": 239,
+        "col": 236,
         "concat": 1,
         "concat_list": 1,
         "concat_str": 1,
@@ -3238,18 +3238,21 @@
     },
     {
       "attributes": {
-        "Boolean": 4,
-        "DataFrame": 50,
-        "Int32": 10,
+        "Boolean": 5,
+        "DataFrame": 56,
+        "Float64": 2,
+        "Int32": 13,
+        "Int64": 3,
         "Series": 6,
-        "Utf8": 1,
+        "UInt32": 2,
+        "Utf8": 3,
         "__version__": 1,
-        "col": 59,
-        "concat": 2,
+        "col": 60,
+        "concat": 4,
         "format": 2,
         "int_range": 2,
         "len": 2,
-        "lit": 4,
+        "lit": 5,
         "when": 1
       },
       "dynamic_lines": [],
@@ -3261,8 +3264,8 @@
     {
       "attributes": {
         "approx": 210,
-        "mark.parametrize": 9,
-        "raises": 18
+        "mark.parametrize": 10,
+        "raises": 19
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_team_season.py",

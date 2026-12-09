@@ -343,7 +343,9 @@ def rule_text(r: dict) -> str:
 
 def load_units(path: Path, exclude: list[dict], columns) -> tuple[list[dict], int]:
     """Read JSONL once, project declared columns and exclude missing units."""
-    fields = sorted(set(columns) | {"season"})
+    columns = set(columns)
+    required = columns | {"season"}
+    fields = sorted(required)
     observed = set()
     rows = []
     with Path(path).open(encoding="utf-8") as stream:
@@ -353,11 +355,11 @@ def load_units(path: Path, exclude: list[dict], columns) -> tuple[list[dict], in
             row = json.loads(line)
             if not isinstance(row, dict):
                 raise DataError("observation must be a JSON object")
-            observed.update(row.keys() & set(fields))
+            observed.update(row.keys() & required)
             rows.append({key: row.get(key) for key in fields})
     if not rows:
         raise DataError("no observations")
-    if missing := set(fields) - observed:
+    if missing := required - observed:
         raise DataError(f"存在しない列: {sorted(missing)}")
     included, _ = apply_exclusions(rows, exclude)
     usable = [row for row in included if all(row[key] is not None for key in columns)]

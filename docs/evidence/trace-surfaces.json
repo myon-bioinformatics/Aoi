@@ -23,7 +23,9 @@
         "Float64",
         "Int32",
         "Int64",
+        "Null",
         "Series",
+        "UInt32",
         "Utf8",
         "__version__",
         "any_horizontal",
@@ -41,7 +43,6 @@
         "max_horizontal",
         "read_csv",
         "read_ndjson",
-        "sum",
         "when"
       ],
       "missed_by_ast": [],
@@ -74,7 +75,9 @@
         "Float64",
         "Int32",
         "Int64",
+        "Null",
         "Series",
+        "UInt32",
         "Utf8",
         "__version__",
         "any_horizontal",
@@ -92,7 +95,6 @@
         "max_horizontal",
         "read_csv",
         "read_ndjson",
-        "sum",
         "when"
       ],
       "missed_by_ast": [
@@ -172,7 +174,9 @@
         "Float64",
         "Int32",
         "Int64",
+        "Null",
         "Series",
+        "UInt32",
         "Utf8",
         "__version__",
         "any_horizontal",
@@ -190,7 +194,6 @@
         "max_horizontal",
         "read_csv",
         "read_ndjson",
-        "sum",
         "when"
       ],
       "missed_by_ast": [

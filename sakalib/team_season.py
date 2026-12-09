@@ -247,33 +247,21 @@ def scoring_deficit(tg: pl.DataFrame) -> pl.DataFrame:
       rf_def_ceiling : k ≥ 6（大量得点の少なさ）
       rf_def_k67     : k = 6〜7（floor と同じ幅で天井側を見る。rf_def_ceiling の一部で、合計には足さない）
     """
-    tails: dict[tuple, dict[int, float]] = {}
-    league_of: dict[tuple, str] = {}
-    for (season, team, league), g in tg.group_by(["season", "team", "league"]):
-        rf = Counter(g["rf"])
-        n = sum(rf.values())
-        remaining = sum(count for score, count in rf.items() if score > 0)
-        tail = {}
-        for k in range(1, max(rf, default=0) + 1):
-            tail[k] = remaining / n
-            remaining -= rf[k]
-        tails[(season, team)] = tail
-        league_of[(season, team)] = league
-    rows = []
-    for (season, team), t in tails.items():
-        others = [o for key, o in tails.items()
-                  if key[0] == season and key[1] != team and league_of[key] == league_of[(season, team)]]
-        if not others:
-            continue
-        ks = set(t).union(*others)
-        diff = {k: t.get(k, 0.0) - sum(o.get(k, 0.0) for o in others) / len(others) for k in ks}
-        out = {"season": season, "team": team}
-        for band, (lo, hi) in SCORING_BANDS.items():
-            out[f"rf_def_{band}"] = sum(v for k, v in diff.items() if k >= lo and (hi is None or k <= hi))
-        out["rf_def_total"] = sum(diff.values())
-        rows.append(out)
-    schema = {"season": pl.Int32, "team": pl.Utf8, **{f"rf_def_{b}": pl.Float64 for b in [*SCORING_BANDS, "total"]}}
-    t = pl.DataFrame(rows, schema=schema)
+    # 線形性: Σ_{k=lo..hi} 1(rf >= k) = clip(rf, lo - 1, hi) - (lo - 1)。
+    # 得点の最大値まで確率表を展開せず、帯ごとの平均を一度だけ集計する。
+    if tg["rf"].null_count():
+        raise ValueError("scoring_deficit requires observed scores")
+    rf = pl.col("rf")
+    bands = {**SCORING_BANDS, "total": (1, None)}
+    cols = [f"rf_def_{band}" for band in bands]
+    t = tg.group_by("season", "team", "league").agg([
+        (rf.clip(lower_bound=lo - 1, upper_bound=hi) - (lo - 1)).mean().alias(c)
+        for c, (lo, hi) in zip(cols, bands.values(), strict=True)
+    ])
+    # 他球団が存在しないリーグには比較値がない（従来どおり行を出さない）。
+    t = t.filter(pl.len().over(["season", "league"]) > 1).with_columns(
+        [_vs_others(c).alias(c) for c in cols]
+    ).select(pl.col("season").cast(pl.Int32), pl.col("team").cast(pl.Utf8), *cols)
     return t.with_columns(rf_def_floor_minus_ceiling=pl.col("rf_def_floor") - pl.col("rf_def_ceiling"),
                           rf_def_floor_minus_k67=pl.col("rf_def_floor") - pl.col("rf_def_k67"))
 

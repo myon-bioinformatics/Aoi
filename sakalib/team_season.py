@@ -125,7 +125,7 @@ _TOP = str(Path(__file__).resolve().parents[1])
 if _TOP not in sys.path:
     sys.path.insert(1, _TOP)
 
-from sakalib.team_summary import SPREAD_COLUMNS, TEAM_GAME_COLUMNS, summarize_team_games
+from sakalib.team_summary import SCORING_COLUMNS, SPREAD_COLUMNS, TEAM_GAME_COLUMNS, summarize_team_games
 from sakanalytics import check_eps, lift, pythagorean_balance
 
 K_FIXED = 1.83
@@ -231,39 +231,6 @@ def allocation_table(tg: pl.DataFrame) -> pl.DataFrame:
     )
     nxt = t.select("team", season=pl.col("season") - 1, alloc_z_next=pl.col("alloc_z"))
     return t.join(nxt, on=["season", "team"], how="left")
-
-
-# k の範囲（k 点以上取れたか）。k67 は floor と同じ幅（2段）で天井側を見るための帯（R7、P19 の異議から）
-SCORING_BANDS = {"floor": (1, 2), "mid": (3, 5), "ceiling": (6, None), "k67": (6, 7)}
-
-
-def scoring_deficit(tg: pl.DataFrame) -> pl.DataFrame:
-    """得点の差を、どの得点帯で生まれたかに分ける（R3）。
-
-    1試合の平均得点 = Σ_{k≥1} P(得点 ≥ k)。同じ年・同じリーグの他球団の P(得点 ≥ k) の平均との差を
-    k ごとに取り、帯ごとに足す。帯の合計は「得点／試合 − 他球団の得点／試合の平均」にちょうど一致する。
-      rf_def_floor   : k = 1〜2（0〜2点に抑えられる試合の多さ）
-      rf_def_mid     : k = 3〜5
-      rf_def_ceiling : k ≥ 6（大量得点の少なさ）
-      rf_def_k67     : k = 6〜7（floor と同じ幅で天井側を見る。rf_def_ceiling の一部で、合計には足さない）
-    """
-    # 線形性: Σ_{k=lo..hi} 1(rf >= k) = clip(rf, lo - 1, hi) - (lo - 1)。
-    # 得点の最大値まで確率表を展開せず、帯ごとの平均を一度だけ集計する。
-    if tg["rf"].null_count():
-        raise ValueError("scoring_deficit requires observed scores")
-    rf = pl.col("rf")
-    bands = {**SCORING_BANDS, "total": (1, None)}
-    cols = [f"rf_def_{band}" for band in bands]
-    t = tg.group_by("season", "team", "league").agg([
-        (rf.clip(lower_bound=lo - 1, upper_bound=hi) - (lo - 1)).mean().alias(c)
-        for c, (lo, hi) in zip(cols, bands.values(), strict=True)
-    ])
-    # 他球団が存在しないリーグには比較値がない（従来どおり行を出さない）。
-    t = t.filter(pl.len().over(["season", "league"]) > 1).with_columns(
-        [_vs_others(c).alias(c) for c in cols]
-    ).select(pl.col("season").cast(pl.Int32), pl.col("team").cast(pl.Utf8), *cols)
-    return t.with_columns(rf_def_floor_minus_ceiling=pl.col("rf_def_floor") - pl.col("rf_def_ceiling"),
-                          rf_def_floor_minus_k67=pl.col("rf_def_floor") - pl.col("rf_def_k67"))
 
 
 def inning_decomposition(st: pl.DataFrame, innings: pl.DataFrame) -> pl.DataFrame:
@@ -1796,13 +1763,14 @@ def season_table(tg: pl.DataFrame, trajectory: dict | None = None, wave_eps: flo
               **{c: pl.Float64 for c in ("rd_home_g", "rd_away_g", "wpct", "wpct_1run", "wpct_2run")},
               "rank": pl.Int32, "rank_tie": pl.Boolean, "league_size": pl.Int32, "upper_half": pl.Boolean,
               **{c: pl.Int64 if c.endswith("_mode") else pl.Float64 for c in SPREAD_COLUMNS},
-              "rf_sd_g": pl.Float64, "ra_sd_g": pl.Float64}
+              "rf_sd_g": pl.Float64, "ra_sd_g": pl.Float64,
+              **{c: pl.Float64 for c in SCORING_COLUMNS}}
     summary = pl.DataFrame(summarize_team_games(tg.select(*TEAM_GAME_COLUMNS).iter_rows(), include_spread=True), schema=schema)
     rank_columns = ("rank", "rank_tie", "league_size", "upper_half")
     base = summary.select(
         "season", "team", "team_name", "league", "G", "W", "L", "T", "RF", "RA", *counts[4:],
         *SPREAD_COLUMNS,
-        "rd_home_g", "rd_away_g", "rf_sd_g", "ra_sd_g", "wpct", "wpct_1run", "wpct_2run", *rank_columns)
+        "rd_home_g", "rd_away_g", "rf_sd_g", "ra_sd_g", "wpct", "wpct_1run", "wpct_2run", *rank_columns, *SCORING_COLUMNS)
     RF, RA, G = (pl.col(c) for c in ("RF", "RA", "G"))
     log_ratio = (RF / RA).log()
     logit = (pl.col("wpct") / (1 - pl.col("wpct"))).log()
@@ -1818,11 +1786,11 @@ def season_table(tg: pl.DataFrame, trajectory: dict | None = None, wave_eps: flo
                       resid_var=pl.col("wpct") - pl.col("pythag_var"))
     )
     # Keep the established output column sequence while moving the calculation.
-    cols = [c for c in st.columns if c not in (*rank_columns, "k_var")]
+    cols = [c for c in st.columns if c not in (*rank_columns, *SCORING_COLUMNS, "k_var")]
     cols.insert(cols.index("wpct") + 1, "k_var")
-    st = add_explanatory(st.select(*cols, *rank_columns))
+    st = add_explanatory(st.select(*cols, *rank_columns, *SCORING_COLUMNS))
     st = st.join(allocation_table(tg), on=["season", "team"], how="left")
-    st = st.join(scoring_deficit(tg), on=["season", "team"], how="left")
+    st = st.select(*[c for c in st.columns if c not in SCORING_COLUMNS], *SCORING_COLUMNS)
     st = st.join(rank_probability(tg), on=["season", "team"], how="left")
     st = st.join(boundary_features(tg, st), on=["season", "team"], how="left")
     st = st.join(opponent_adjusted(tg, st), on=["season", "team"], how="left")

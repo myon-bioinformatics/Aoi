@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from sakalib.team_summary import summarize_team_games
+from sakalib.team_summary import SCORING_COLUMNS, summarize_team_games
 
 
 def team_rows(team, scores, *, season=2024, league="C", home=True):
@@ -72,6 +72,53 @@ def test_spread_groups_empty_and_missing_values():
     assert b["win_margin_median"] is None and b["loss_margin_median"] is None
     assert summarize_team_games([], include_spread=True) == []
     assert "rf_median" not in summarize_team_games(rows)[0]
+
+
+def test_score_bands_match_independent_threshold_counts():
+    # Unequal game counts must not weight one other team more than another.
+    groups = {
+        (2024, "C", "d"): [0, 0, 0],
+        (2024, "C", "g"): [1, 1, 8, 8, 12],
+        (2024, "C", "t"): [2, 7, 20],
+        (2024, "P", "h"): [2, 3],
+        (2024, "P", "f"): [0, 5, 9],
+        (2025, "C", "d"): [3, 4],
+        (2025, "C", "g"): [1, 0, 0],
+        (2025, "P", "h"): [8],
+    }
+    rows = [row for (s, lg, team), scores in groups.items()
+            for row in team_rows(team, [(x, 0) for x in scores], season=s, league=lg)]
+    got = {(r["season"], r["league"], r["team"]): r for r in summarize_team_games(rows)}
+    bands = {"floor": (1, 2), "mid": (3, 5), "ceiling": (6, None), "k67": (6, 7), "total": (1, None)}
+    for (s, lg, team), scores in groups.items():
+        row = got[s, lg, team]
+        others = [v for (y, league, u), v in groups.items() if (y, league) == (s, lg) and u != team]
+        if not others:
+            assert all(row[c] is None for c in SCORING_COLUMNS)
+            continue
+        for name, (lo, hi) in bands.items():
+            def average(values):
+                return sum(sum(x >= k for k in range(lo, (hi if hi is not None else x) + 1))
+                           for x in values) / len(values)
+            expected = average(scores) - sum(average(v) for v in others) / len(others)
+            assert row[f"rf_def_{name}"] == pytest.approx(expected, abs=1e-12)
+        assert row["rf_def_floor"] + row["rf_def_mid"] + row["rf_def_ceiling"] == pytest.approx(row["rf_def_total"])
+        assert row["rf_def_floor_minus_ceiling"] == pytest.approx(row["rf_def_floor"] - row["rf_def_ceiling"])
+        assert row["rf_def_floor_minus_k67"] == pytest.approx(row["rf_def_floor"] - row["rf_def_k67"])
+
+
+def test_score_bands_large_scores_missing_and_empty():
+    rows = team_rows("d", [(1_000_000_000, 0)]) + team_rows("g", [(0, 0)])
+    got = {r["team"]: r for r in summarize_team_games(rows)}
+    expected = (2, 3, 999_999_995, 2, 1_000_000_000)
+    assert tuple(got["d"][c] for c in SCORING_COLUMNS[:5]) == expected
+    assert tuple(got["g"][c] for c in SCORING_COLUMNS[:5]) == tuple(-x for x in expected)
+    missing = rows + team_rows("d", [(None, 1)])
+    unaffected = team_rows("h", [(4, 0)], league="P") + team_rows("f", [(1, 0)], league="P")
+    out = {r["team"]: r for r in summarize_team_games(missing + unaffected)}
+    assert all(out[t][c] is None for t in ("d", "g") for c in SCORING_COLUMNS)
+    assert out["h"]["rf_def_total"] == 3
+    assert summarize_team_games([]) == []
 
 
 def test_stdlib_only():

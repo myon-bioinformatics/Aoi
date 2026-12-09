@@ -138,7 +138,7 @@ def test_verified_cache_real_lab_snapshot_replay(tmp_path, lab_source_access):
     snapshot = cache.snapshot(first)
     assert snapshot['response_sha256'] == hashlib.sha256(raw).hexdigest()
     assert snapshot['content_sha256'] == hashlib.sha256(snapshot['html'].encode()).hexdigest()
-    # Default path must import source_access.extract_snapshot, not the raw adapter.
+    # Default path must import the public extract_snapshot, not the raw adapter.
     source = HtmlSource(selector='.calendar a', include_css=True)
     observations = []
     for _ in range(2):
@@ -251,29 +251,27 @@ def test_pattern_cli_replays_real_saved_html(tmp_path, monkeypatch, capsys, lab_
 def test_default_extractors_are_imported_from_the_makimono_package(monkeypatch):
     import sys
     import types
-    html_snapshot = types.ModuleType('makimono.adapters.html_snapshot')
-    html_snapshot.extract = Mock(return_value={'text': 't', 'scope_count': 1, 'links': [], 'headings': []})
-    source_access = types.ModuleType('makimono.source_access')
-    source_access.extract_snapshot = Mock(return_value={'extraction': {'text': 's'}, 'snapshot': {'url': 'https://example.test/'}})
-    for name, module in (('makimono', types.ModuleType('makimono')), ('makimono.adapters', types.ModuleType('makimono.adapters')),
-                         ('makimono.adapters.html_snapshot', html_snapshot), ('makimono.source_access', source_access)):
-        monkeypatch.setitem(sys.modules, name, module)
+    module = types.ModuleType('makimono')
+    module.extract = Mock(return_value={'text': 't', 'scope_count': 1, 'links': [], 'headings': []})
+    module.extract_snapshot = Mock(return_value={'extraction': {'text': 's'}, 'snapshot': {'url': 'https://example.test/'}})
+    monkeypatch.setitem(sys.modules, 'makimono', module)
+    for retired in ('makimono.adapters', 'makimono.adapters.html_snapshot', 'makimono.source_access'):
+        monkeypatch.setitem(sys.modules, retired, None)
     report = HtmlSource(selector='main').parse('<main>x</main>', 'https://example.test/')
     assert report['records'][0]['derived']['text'] == 't'
-    html_snapshot.extract.assert_called_once()
+    module.extract.assert_called_once()
     snapshot = {'html': '<main>x</main>', 'url': 'https://example.test/'}
     report = HtmlSource(selector='main').parse_snapshot(snapshot)
     assert report['records'][0]['derived'] == {'text': 's'}
-    source_access.extract_snapshot.assert_called_once()
+    module.extract_snapshot.assert_called_once()
 
 
-@pytest.mark.parametrize('call, module', [
-    (lambda source: source.parse('<main>x</main>', 'https://example.test/'), 'makimono.adapters.html_snapshot'),
-    (lambda source: source.parse_snapshot({'html': '<main>x</main>', 'url': 'https://example.test/'}), 'makimono.source_access'),
+@pytest.mark.parametrize('call', [
+    lambda source: source.parse('<main>x</main>', 'https://example.test/'),
+    lambda source: source.parse_snapshot({'html': '<main>x</main>', 'url': 'https://example.test/'}),
 ])
-def test_missing_default_extractor_names_the_makimono_package(monkeypatch, call, module):
+def test_missing_default_extractor_names_the_makimono_package(monkeypatch, call):
     import sys
     monkeypatch.setitem(sys.modules, 'makimono', None)
-    monkeypatch.setitem(sys.modules, module, None)
     with pytest.raises(RuntimeError, match='MAKIMONO'):
         call(HtmlSource(selector='main'))

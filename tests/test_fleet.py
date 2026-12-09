@@ -73,7 +73,9 @@ def test_no_vendor_dispatch_job_remains():
     assert "actions/setup-python" not in text
     job = fleet.workflow_job(ROOT, "test")
     assert "--require-blueprobe-lab-integration" in job
-    assert "AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab/src" in job
+    assert "AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab" in job
+    assert "repository: myon-bioinformatics/MAKIMONO\n          ref: 1b0687778467147615eb5e2558cd032167d3728d" in job
+    assert ".test-deps/lab/src" not in job
     assert "QUERYU_ROOT: ${{ github.workspace }}/.test-deps/queryu" in job
     assert "AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi" in job
     collector = fleet.workflow_job(ROOT, "failure-identity")
@@ -172,15 +174,19 @@ def test_ci_checkout_verification_preserves_raw_git_bytes(tmp_path, monkeypatch)
 
     monkeypatch.setattr(cli, "run_command", head)
     monkeypatch.setattr(cli, "run_command_bytes", blob)
-    assert helper.cmd_verify_checkouts(root, aoi_sha=sha) == 0
+    assert helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha) == 0
     assert len(seen) == 3
     source.write_bytes(b"\xfe\x00line\n")
     with pytest.raises(SystemExit):
-        helper.cmd_verify_checkouts(root, aoi_sha=sha)
+        helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha)
     seen.clear()
     with pytest.raises(SystemExit):
-        helper.cmd_verify_checkouts(root, aoi_sha="b" * 40)
+        helper.cmd_verify_checkouts(root, aoi_sha="b" * 40, lab_sha=sha)
     assert len(seen) == 1
+    seen.clear()
+    with pytest.raises(SystemExit):
+        helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha="b" * 40)
+    assert len(seen) == 2
 
 
 def test_aoi_resolver_checkout_follows_main_and_precedes_resolution():

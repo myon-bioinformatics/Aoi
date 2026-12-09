@@ -1665,3 +1665,48 @@ def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
     result = sa.series_features(tg, sims=sims)
     assert result.height == 4
     assert log5.call_count == 2 * home.height
+
+
+def test_scoring_deficit_tail_counts_match_direct_observations():
+    from sakalib.team_season import SCORING_BANDS, scoring_deficit
+
+    # Repeated scores, all-zero scores, unequal game counts, missing integer
+    # scores within the range, and a separate league/year.
+    groups = {
+        (2024, "C", "d"): [0, 0, 0],
+        (2024, "C", "g"): [1, 1, 8, 8, 12],
+        (2024, "C", "t"): [2, 7, 20],
+        (2024, "P", "h"): [2, 3],
+        (2024, "P", "f"): [0, 5, 9],
+        (2025, "C", "d"): [3, 4],
+        (2025, "C", "g"): [1, 0, 0],
+        (2025, "P", "h"): [8],
+    }
+    tg = pl.DataFrame(
+        [{"season": s, "league": lg, "team": team, "rf": score}
+         for (s, lg, team), scores in groups.items() for score in scores],
+        schema_overrides={"season": pl.Int32},
+    )
+    actual = {(r["season"], r["team"]): r for r in scoring_deficit(tg).iter_rows(named=True)}
+    for (s, lg, team), scores in groups.items():
+        others = [v for (y, league, u), v in groups.items() if (y, league) == (s, lg) and u != team]
+        if not others:
+            assert (s, team) not in actual
+            continue
+        row = actual[s, team]
+        # Independent clipped-score identity: sum_k 1(score >= k)
+        # equals the number of integers in the band at or below score.
+        for name, (lo, hi) in {**SCORING_BANDS, "total": (1, None)}.items():
+            def average(values):
+                return sum(max(0, (min(x, hi) if hi is not None else x) - lo + 1)
+                           for x in values) / len(values)
+            expected = average(scores) - sum(average(v) for v in others) / len(others)
+            assert row[f"rf_def_{name}"] == pytest.approx(expected, abs=1e-12)
+
+
+def test_clinch_all_ties_remain_undecided():
+    from sakalib.team_season import _clinch_days
+    days = [[(0, "a", "b")], [(1, "a", "b")]]
+    assert _clinch_days(days, [None, None], {"C": ["a", "b"]}) == {
+        "in": {}, "out": {}, "decided": {}, "fixed": {},
+    }

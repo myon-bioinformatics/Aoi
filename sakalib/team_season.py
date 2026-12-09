@@ -250,9 +250,14 @@ def scoring_deficit(tg: pl.DataFrame) -> pl.DataFrame:
     tails: dict[tuple, dict[int, float]] = {}
     league_of: dict[tuple, str] = {}
     for (season, team, league), g in tg.group_by(["season", "team", "league"]):
-        rf = g["rf"].to_list()
-        n = len(rf)
-        tails[(season, team)] = {k: sum(r >= k for r in rf) / n for k in range(1, max(rf, default=0) + 1)}
+        rf = Counter(g["rf"])
+        n = sum(rf.values())
+        remaining = sum(count for score, count in rf.items() if score > 0)
+        tail = {}
+        for k in range(1, max(rf, default=0) + 1):
+            tail[k] = remaining / n
+            remaining -= rf[k]
+        tails[(season, team)] = tail
         league_of[(season, team)] = league
     rows = []
     for (season, team), t in tails.items():
@@ -868,22 +873,18 @@ def _clinch_days(days: list[list[tuple]], winners: list, members_by_league: dict
             hi = {t: (w[t] + left[t]) / (w[t] + left[t] + l_[t]) if w[t] + left[t] + l_[t] else None for t in members}
             lo = {t: w[t] / (w[t] + l_[t] + left[t]) if w[t] + l_[t] + left[t] else None for t in members}
             for t in members:
-                if t in fixed or hi[t] is None or lo[t] is None:
+                if (t in fixed and lg in decided) or hi[t] is None or lo[t] is None:
                     continue
-                others = [u for u in members if u != t]
-                best = 1 + sum(lo[u] is not None and lo[u] > hi[t] for u in others)
-                worst = len(members) - sum(hi[u] is not None and hi[u] < lo[t] for u in others)
-                if best == worst:
-                    fixed[t] = (i, left[t], best)
-            if lg in decided:
-                continue
-            for t in members:
-                others = [u for u in members if u != t]
-                if t not in out and hi[t] is not None and sum(lo[u] is not None and lo[u] > hi[t] for u in others) >= k:
-                    out[t] = (i, left[t])
-                if t not in inn and lo[t] is not None and sum(hi[u] is not None and hi[u] < lo[t] for u in others) >= len(members) - k:
-                    inn[t] = (i, left[t])
-            if all(t in inn or t in out for t in members):
+                above = sum(lo[u] is not None and lo[u] > hi[t] for u in members if u != t)
+                below = sum(hi[u] is not None and hi[u] < lo[t] for u in members if u != t)
+                if t not in fixed and 1 + above == len(members) - below:
+                    fixed[t] = (i, left[t], 1 + above)
+                if lg not in decided:
+                    if t not in out and above >= k:
+                        out[t] = (i, left[t])
+                    if t not in inn and below >= len(members) - k:
+                        inn[t] = (i, left[t])
+            if lg not in decided and all(t in inn or t in out for t in members):
                 decided[lg] = i
     return {"in": inn, "out": out, "decided": decided, "fixed": fixed}
 

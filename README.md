@@ -167,7 +167,7 @@ mkfifo q && python queryu.py ask --results out --format json < q &   # then: ech
 
 | File | Contents |
 |---|---|
-| `queryu.py` | The main entry point (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 📦 `blob` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python; its `sort_table` / `filter_table` / `arrange_table` · `arrange_text` sort, filter and put named rows in an asked order, e.g. a song's parts in playing order). `ask`, `suggest`, `graph-query` and `emoji` delegate lazily to specialists in a full checkout; this is the sole CLI entry |
+| `queryu.py` | The main entry point (stdlib only). `Cache` (storage and provenance), `PoliteFetcher` (low-load fetching), `build()` (observation datasets), and the tools 🗃️ `share` · 📦 `blob` · 🧹 `post` (`python queryu.py <tool> …`, `queryu.<tool>.…()` from Python; its `sort_table` / `filter_table` / `arrange_table` · `arrange_text` · `repeat_text` sort, filter, put named rows in an asked order and open `( … )*N` repeats, e.g. a song's parts in playing order). `ask`, `suggest`, `graph-query` and `emoji` delegate lazily to specialists in a full checkout; this is the sole CLI entry |
 | `queryulib/` | Sub-feature modules: `graph_query.py` (Cypher / SPARQL), `ask.py` (queries), `suggest.py` (proposition ID candidates for confirmation), `bank.py` (list of registered questions), `emoji.py` (optional CLDR/npm Unicode names) |
 | `frozen_seasons.json` | Manual freeze list of seasons that are not rechecked |
 | `docs/ask.md` | Query spec |

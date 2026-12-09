@@ -10,6 +10,7 @@ import queryu as pattern_postprocess
 from queryu import (
     arrange_table,
     arrange_text,
+    repeat_text,
     filter_table,
     filter_text,
     _post_main as main,
@@ -276,6 +277,32 @@ def test_arrange_text_reads_named_lines_and_an_order():
         arrange_text("A = 1", 3)
     with pytest.raises(ValueError, match="null"):
         arrange_text(None, "A")
+
+
+def test_repeat_text_opens_counted_groups():
+    assert repeat_text("a (b c)*2") == "a b c b c" and repeat_text("(a)*1") == "a" and repeat_text("x") == "x" and repeat_text("") == ""
+    assert repeat_text("((a)*2 b)*2 c") == "a a b a a b c"                                   # 入れ子は内側から
+    assert repeat_text("( I  V7 ) * 3,IV") == "I  V7 I  V7 I  V7 ,IV"                          # 中身と前後はそのまま、間は空白 1 つ
+    assert repeat_text("A\n(B\nC)*2\nD").split() == ["A", "B", "C", "B", "C", "D"]             # 行をまたいでもよい
+    assert repeat_text("()*3 a") == "a" and repeat_text("(a)*64").split() == ["a"] * 64
+    assert repeat_text("(ab)*4", limit=11) == "ab ab ab ab"
+    for bad, says in [("(a)*0", "1〜64 回"), ("(a)*65", "1〜64 回"), ("(a b", "回数"), ("a)*2", "回数"), ("(a)", "回数"), ("(a)*x", "回数"),
+                      ("(a)2", "回数"), ("(ab)*4", "10 文字を超えます")]:
+        with pytest.raises(ValueError, match=says):
+            repeat_text(bad, limit=10 if "文字" in says else 8192)
+    with pytest.raises(TypeError, match="文字列"):
+        repeat_text(["a"])
+    import random
+    rng = random.Random(909)
+    for _ in range(200):                                     # 開いた並び = 手で数えた並び
+        head, inner, count = ([rng.choice("abc") for _ in range(rng.randrange(0, 3))] for _ in range(2)), None, rng.randrange(1, 6)
+        head, inner = head
+        assert repeat_text(f"{' '.join(head)} ({' '.join(inner)})*{count} z").split() == [*head, *inner * count, "z"]
+    # arrange_text は値の並びと順番の両方で開く
+    assert arrange_text("A = (I V)*2 vi\nB = IV", "(A B)*2 B") == [["A", "I", "V", "I", "V", "vi"], ["B", "IV"]] * 2 + [["B", "IV"]]
+    for definitions, order, says in [("A = (I", "A", "回数"), ("A = I", "(A)*0", "1〜64 回"), ("A = ()*2", "A", "名前 = 値"), ("A = I", "(A", "回数")]:
+        with pytest.raises(ValueError, match=says):
+            arrange_text(definitions, order)
 
 
 def test_arrange_any_order_of_any_named_rows():

@@ -133,7 +133,7 @@ jobs:
       - name: Record resolved Aoi SHA
         env:
           AOI_SHA: ${{ needs.resolve-vendor.outputs.sha }}
-        run: python -S scripts/ci_checks.py verify-aoi --aoi .test-deps/aoi --summary-heading Aoi
+        run: python -S scripts/ci_checks.py verify-aoi --aoi .test-deps/aoi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/QueRyu

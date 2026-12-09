@@ -137,7 +137,8 @@ def observe(page, report):
     assert json.dumps(report["layout"], sort_keys=True) == before_policy
     # A native-size graph may extend beyond the viewport only inside PSWB's
     # local scroller. Preserve the raw verdict; waive no overlap or clipping.
-    report["local_scroll"] = check_local_scroll(page, selectors, report["layout"], report["layout_strict"])
+    report["local_scroll"] = check_local_scroll(page, selectors, report["layout"],
+                                                report["layout_strict"], report["layout_permissive"])
     assert report["local_scroll"]["ok"], report
 
     report["faults"] = {}
@@ -191,7 +192,10 @@ def observe(page, report):
         report["faults"]["outside"] = fault
         assert fault["complete"] and not fault["ok"], fault
         assert {"outside:" + TITLE_SELECTOR, "clipped:" + TITLE_SELECTOR} <= set(fault["failed"]), fault
-        assert not evaluate_layout_checkpoint(fault, allow_overlap=True)["ok"], fault
+        allowed = evaluate_layout_checkpoint(fault, allow_overlap=True)
+        assert not allowed["ok"], fault
+        # Even a successful reachability witness cannot waive actual clipping.
+        assert not qualify_local_scroll(allowed, reachable=True), fault
     finally:
         title.evaluate("(e, x) => e.setAttribute('x', x)", previous)
     assert svg.evaluate("e => e.outerHTML") == original
@@ -211,8 +215,14 @@ def observe(page, report):
         report["faults"]["overlap"] = fault
         assert fault["complete"] and fault["overlaps"] and not fault["ok"], fault
         observed = json.dumps(fault, sort_keys=True)
-        assert not evaluate_layout_checkpoint(fault)["ok"], fault
-        assert evaluate_layout_checkpoint(fault, allow_overlap=True)["ok"], fault
+        strict = evaluate_layout_checkpoint(fault)
+        allowed = evaluate_layout_checkpoint(fault, allow_overlap=True)
+        assert not strict["ok"] and allowed["ok"], fault
+        # The changed DOM needs one reachability observation, shared by both policies.
+        scroll = check_local_scroll(page, pair, fault, strict, allowed)
+        report["fault_overlap_local_scroll"] = scroll
+        assert not scroll["ok"] and scroll["allow_overlap_ok"], scroll
+        assert not qualify_local_scroll(allowed, reachable=False), scroll
         assert json.dumps(fault, sort_keys=True) == observed
     finally:
         third.evaluate(set_xy, previous)
@@ -220,15 +230,20 @@ def observe(page, report):
     report["restored"] = True
     # Paint and geometry are separate: strict qualification is never
     # inferred from the overlap-permissive policy.
-    report["readability_qualified"] = (report["title"]["status"] == report["labels"]["status"] == "pass"
-                                      and report["local_scroll"]["ok"])
-    report["readability_qualified_allow_overlap"] = (
-        report["title"]["status"] == report["labels"]["status"] == "pass"
-        and report["local_scroll"]["ok"])
+    paint_ok = report["title"]["status"] == report["labels"]["status"] == "pass"
+    report["readability_qualified"] = paint_ok and report["local_scroll"]["ok"]
+    report["readability_qualified_allow_overlap"] = paint_ok and report["local_scroll"]["allow_overlap_ok"]
     assert report["readability_qualified"], report
+    assert report["readability_qualified_allow_overlap"], report
 
 
-def check_local_scroll(page, selectors, layout, strict):
+def qualify_local_scroll(policy, *, reachable):
+    """Only viewport overflow may be qualified by proven local reachability."""
+    return bool(policy["complete"] and reachable
+                and all(reason.startswith("outside:") for reason in policy["failed"]))
+
+
+def check_local_scroll(page, selectors, layout, strict, permissive):
     """Qualify viewport-only overflow with the canonical scroller and BTK boxes."""
     svg = page.locator("#svg svg")
     scroller = page.locator("#graph-scroll")
@@ -262,8 +277,11 @@ def check_local_scroll(page, selectors, layout, strict):
     at_start = scroller.evaluate("e => e.scrollLeft===0")
     outside = [reason for reason in strict["failed"] if reason.startswith("outside:")]
     remaining = [reason for reason in strict["failed"] if not reason.startswith("outside:")]
-    return {"ok": bool(strict["complete"] and declared and contained and bounded and not remaining
-                       and all(item["in_view"] for item in reached) and at_end and at_start),
+    reachable = bool(declared and contained and bounded
+                     and all(item["in_view"] for item in reached) and at_end and at_start)
+    return {"ok": qualify_local_scroll(strict, reachable=reachable),
+            "allow_overlap_ok": qualify_local_scroll(permissive, reachable=reachable),
+            "reachable": reachable,
             "policy": "viewport outside only; every label stays within SVG and is individually reachable",
             "accepted_viewport_outside": outside, "failed": remaining, "selector_coverage": declared,
             "svg_containment": contained, "scroll": scroll, "reached": reached,

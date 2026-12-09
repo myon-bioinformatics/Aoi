@@ -595,3 +595,30 @@ def test_auxiliary_declarative_ci_preserves_absence_and_research_target_guards()
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_statistics_provider_uses_registered_public_api_and_real_source():
+    script = (
+        "import sys; from pathlib import Path; "
+        "sys.path.insert(0, str(Path('scripts').resolve())); "
+        "import ci_checks; "
+        "module, source = ci_checks.statistics_provider(); "
+        "assert module.observed_proportion(1, 2, 3)['rate'] == 0.5; "
+        "assert source.is_relative_to(Path('sakanalytics').resolve()); "
+        "assert source == Path(module.observed_proportion.__code__.co_filename).resolve()"
+    )
+    result = subprocess.run([sys.executable, "-S", "-c", script],
+                            cwd=WORKFLOWS_ROOT, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    # An already imported module outside the registered subtree must fail.
+    foreign = (
+        "import sys, types; from pathlib import Path; "
+        "sys.path.insert(0, str(Path('scripts').resolve())); "
+        "import ci_checks; m = types.ModuleType('sakanalytics'); "
+        "m.__file__ = str(Path('scripts/ci_checks.py').resolve()); "
+        "sys.modules['sakanalytics'] = m; ci_checks.statistics_provider()"
+    )
+    rejected = subprocess.run([sys.executable, "-S", "-c", foreign],
+                              cwd=WORKFLOWS_ROOT, capture_output=True, text=True, timeout=30)
+    assert rejected.returncode != 0
+    assert "statistics API is not from the registered subtree" in rejected.stderr

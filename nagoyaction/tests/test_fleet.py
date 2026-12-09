@@ -55,6 +55,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "vendor/aoi/shrink/polars_min.py": (fleet.PARENT, "tools/stdlib_min/polars_min.py"),
         "vendor/py_launch.cjs": (fleet.PARENT, "tools/py_launch.cjs"),
         "vendor/fleet_check.py": (fleet.PARENT, "tools/fleet_check.py"),
+        "AGENTS.md": (fleet.PARENT, "templates/AGENTS.md"),
         "vendor/cli_args.py": ("myon-bioinformatics/cli_args", "cli_args.py"),
         "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
         "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),

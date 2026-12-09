@@ -655,11 +655,11 @@
       "import_sites": 2
     },
     "polars": {
-      "attribute_uses": 1075,
+      "attribute_uses": 1067,
       "attributes": {
         "Boolean": 20,
         "Config.set_tbl_rows": 1,
-        "DataFrame": 279,
+        "DataFrame": 276,
         "Expr": 11,
         "Float32": 1,
         "Float64": 81,
@@ -671,7 +671,7 @@
         "Utf8": 34,
         "__version__": 4,
         "any_horizontal": 1,
-        "col": 416,
+        "col": 414,
         "concat": 14,
         "concat_list": 1,
         "concat_str": 2,
@@ -681,10 +681,10 @@
         "format": 2,
         "int_range": 3,
         "len": 9,
-        "lit": 35,
+        "lit": 33,
         "max_horizontal": 1,
         "read_csv": 1,
-        "read_ndjson": 26,
+        "read_ndjson": 25,
         "when": 16
       },
       "by_tree": {
@@ -774,11 +774,11 @@
           "import_sites": 2
         },
         "sakanalytics": {
-          "attribute_uses": 736,
+          "attribute_uses": 728,
           "attributes": {
             "Boolean": 15,
             "Config.set_tbl_rows": 1,
-            "DataFrame": 157,
+            "DataFrame": 154,
             "Expr": 4,
             "Float32": 1,
             "Float64": 75,
@@ -790,22 +790,22 @@
             "Utf8": 32,
             "__version__": 2,
             "any_horizontal": 1,
-            "col": 305,
+            "col": 303,
             "concat": 5,
             "concat_list": 1,
             "concat_str": 1,
             "format": 2,
             "int_range": 3,
             "len": 6,
-            "lit": 14,
+            "lit": 12,
             "max_horizontal": 1,
             "read_csv": 1,
-            "read_ndjson": 4,
+            "read_ndjson": 3,
             "when": 13
           },
           "dynamic_import_sites": 0,
-          "files": 6,
-          "import_sites": 11
+          "files": 5,
+          "import_sites": 10
         },
         "scripts": {
           "attribute_uses": 2,
@@ -852,8 +852,8 @@
       ],
       "distinct_attributes": 29,
       "dynamic_import_sites": 1,
-      "files": 48,
-      "import_sites": 53
+      "files": 47,
+      "import_sites": 52
     },
     "pycountry": {
       "attribute_uses": 1,
@@ -935,23 +935,23 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1544,
+      "attribute_uses": 1553,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
         "Module": 1,
         "StashKey": 1,
         "UsageError": 13,
-        "approx": 429,
+        "approx": 431,
         "fail": 43,
         "fixture": 56,
         "hookimpl": 2,
-        "importorskip": 10,
-        "mark.parametrize": 344,
+        "importorskip": 9,
+        "mark.parametrize": 346,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 615,
+        "raises": 621,
         "skip": 8
       },
       "by_tree": {
@@ -1001,11 +1001,11 @@
           "import_sites": 16
         },
         "nagoyaction": {
-          "attribute_uses": 150,
+          "attribute_uses": 151,
           "attributes": {
             "fail": 18,
             "fixture": 8,
-            "mark.parametrize": 41,
+            "mark.parametrize": 42,
             "mark.skipif": 1,
             "raises": 81,
             "skip": 1
@@ -1032,7 +1032,7 @@
           "import_sites": 21
         },
         "queryu": {
-          "attribute_uses": 120,
+          "attribute_uses": 123,
           "attributes": {
             "ExitCode.OK": 5,
             "ExitCode.TESTS_FAILED": 2,
@@ -1040,23 +1040,23 @@
             "fail": 9,
             "fixture": 4,
             "mark.parametrize": 25,
-            "raises": 69
+            "raises": 72
           },
           "dynamic_import_sites": 1,
           "files": 10,
           "import_sites": 10
         },
         "sakanalytics": {
-          "attribute_uses": 484,
+          "attribute_uses": 489,
           "attributes": {
             "UsageError": 2,
-            "approx": 265,
+            "approx": 267,
             "fixture": 7,
-            "importorskip": 2,
-            "mark.parametrize": 79,
+            "importorskip": 1,
+            "mark.parametrize": 80,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 125,
+            "raises": 128,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1948,7 +1948,7 @@
     {
       "attributes": {
         "fail": 8,
-        "mark.parametrize": 9,
+        "mark.parametrize": 10,
         "raises": 12
       },
       "dynamic_lines": [],
@@ -2852,7 +2852,7 @@
     {
       "attributes": {
         "mark.parametrize": 3,
-        "raises": 18
+        "raises": 21
       },
       "dynamic_lines": [],
       "file": "queryu/tests/test_queryu_post.py",
@@ -3013,19 +3013,6 @@
     },
     {
       "attributes": {
-        "DataFrame": 3,
-        "col": 2,
-        "lit": 2,
-        "read_ndjson": 1
-      },
-      "dynamic_lines": [],
-      "file": "sakanalytics/sakalib/moshimo_pool.py",
-      "import_sites": 1,
-      "package": "polars",
-      "tree": "sakanalytics"
-    },
-    {
-      "attributes": {
         "DataFrame": 2,
         "col": 6
       },
@@ -3155,9 +3142,8 @@
     {
       "attributes": {
         "approx": 2,
-        "importorskip": 1,
         "mark.parametrize": 4,
-        "raises": 6,
+        "raises": 9,
         "skip": 1
       },
       "dynamic_lines": [],
@@ -3264,8 +3250,8 @@
     },
     {
       "attributes": {
-        "approx": 210,
-        "mark.parametrize": 10,
+        "approx": 212,
+        "mark.parametrize": 11,
         "raises": 19
       },
       "dynamic_lines": [],

@@ -140,6 +140,17 @@ def observe(page, report):
     report["local_scroll"] = check_local_scroll(page, selectors, report["layout"],
                                                 report["layout_strict"], report["layout_permissive"])
     assert report["local_scroll"]["ok"], report
+    # Change only a detached endpoint of a real receipt. The old first-box-only
+    # containment check could not see this; no second browser read is needed.
+    witness = report["local_scroll"]["reached"][0]
+    checkpoint = witness["layout"]
+    original_receipt = json.dumps(checkpoint, sort_keys=True)
+    viewport = {"x": 0, "y": 0, **page.viewport_size}
+    clip = witness["clip"]
+    moved = dict(checkpoint, final_boxes=[dict(checkpoint["final_boxes"][0],
+                                                x=clip["x"] + clip["width"])])
+    assert not label_reachable(moved, witness["selector"], clip, viewport), moved
+    assert json.dumps(checkpoint, sort_keys=True) == original_receipt
 
     report["faults"] = {}
     # Reproduce the original whole-image scaling failure without editing text,
@@ -243,6 +254,15 @@ def qualify_local_scroll(policy, *, reachable):
                 and all(reason.startswith("outside:") for reason in policy["failed"]))
 
 
+def label_reachable(checkpoint, selector, clip, viewport):
+    """Apply the local scroller boundary to the existing BTK receipt endpoints."""
+    return (checkpoint["selectors"] == [selector]
+            and evaluate_layout_checkpoint(checkpoint)["ok"]
+            and all(contains_box(clip, box, tolerance=0)
+                    and contains_box(viewport, box, tolerance=0)
+                    for key in ("boxes", "final_boxes") for box in checkpoint[key]))
+
+
 def check_local_scroll(page, selectors, layout, strict, permissive):
     """Qualify viewport-only overflow with the canonical scroller and BTK boxes."""
     svg = page.locator("#svg svg")
@@ -257,16 +277,16 @@ def check_local_scroll(page, selectors, layout, strict, permissive):
         document:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth})""")
     bounded = scroll["overflow"] in ("auto", "scroll") and scroll["focusable"] and scroll["document"] <= scroll["viewport"]
     reached = []
+    viewport = {"x": 0, "y": 0, **page.viewport_size}
     for selector in selectors:
-        node = page.locator(selector)
-        node.focus()
-        box = node.bounding_box()
+        page.locator(selector).focus()
         clip = scroller.evaluate("""e => {const r=e.getBoundingClientRect();return {
             x:r.x+e.clientLeft,y:r.y+e.clientTop,width:e.clientWidth,height:e.clientHeight};}""")
         checkpoint = layout_checkpoint(page, [selector], duration_ms=64, targets=[])
-        visible = (contains_box(clip, box, tolerance=0) and
-                   contains_box({"x": 0, "y": 0, **page.viewport_size}, box, tolerance=0) and
-                   evaluate_layout_checkpoint(checkpoint)["ok"])
+        # Retain the report field, but derive it from the same sampled evidence.
+        box = ({k: checkpoint["boxes"][0][k] for k in ("x", "y", "width", "height")}
+               if checkpoint["boxes"] else None)
+        visible = label_reachable(checkpoint, selector, clip, viewport)
         reached.append({"selector": selector, "box": box, "clip": clip, "in_view": visible,
                         "layout": checkpoint})
     # Verify the existing keyboard path; do not add a consumer scroll handler.

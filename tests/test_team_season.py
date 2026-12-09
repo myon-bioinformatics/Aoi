@@ -1818,6 +1818,28 @@ def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
             assert row[f"series_{key}_pct"] == expected
 
 
+def test_full_table_shares_observed_schedule_and_clinch(monkeypatch):
+    from unittest.mock import Mock
+    from sakalib import team_season as sa
+
+    first = _four_team_season()
+    second = first.with_columns(season=pl.lit(2025, dtype=pl.Int32),
+                                date=pl.col("date").str.replace("2024", "2025"))
+    tg = pl.concat([first, second])
+    expected = [sa.season_trajectory(tg, sims=1, min_games=1),
+                sa.series_features(tg, sims=1), sa.clinch_dates(tg), sa.standing_lock(tg)]
+    build = Mock(wraps=sa._season_schedules)
+    clinch = Mock(wraps=sa._clinch_days)
+    monkeypatch.setattr(sa, "_season_schedules", build)
+    monkeypatch.setattr(sa, "_clinch_days", clinch)
+    result = sa.season_table(tg, trajectory={"sims": 1, "min_games": 1})
+    assert build.call_count == 1
+    assert clinch.call_count == 2  # once per season, shared by trajectory and clinch dates
+    for frame in expected:
+        actual = result.select(frame.columns).sort("season", "team")
+        assert actual.equals(frame.sort("season", "team"))
+
+
 def test_series_simulation_all_ties_and_no_trials():
     from sakalib.team_season import series_features
 

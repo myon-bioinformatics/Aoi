@@ -116,7 +116,7 @@
 from __future__ import annotations
 
 import argparse, json, math, operator, random, sys, tomllib
-from collections import Counter, defaultdict; from datetime import date; from pathlib import Path
+from collections import Counter, defaultdict; from datetime import date; from functools import cached_property; from pathlib import Path
 
 import polars as pl
 
@@ -942,7 +942,53 @@ def _clinch_days(days: list[list[tuple]], winners: list, members_by_league: dict
     return {"in": inn, "out": out, "decided": decided, "fixed": fixed}
 
 
-def clinch_dates(tg: pl.DataFrame) -> pl.DataFrame:
+class _SeasonSchedule:
+    """One call's chronological home-game schedule and shared observed facts."""
+
+    def __init__(self, season, records, league_of):
+        self.season = season
+        self.dates = sorted({row[0] for row in records})
+        self.ordinals = [date.fromisoformat(d).toordinal() for d in self.dates]
+        index = {d: i for i, d in enumerate(self.dates)}
+        self.days = [[] for _ in self.dates]
+        self.winners, self.played_on, self.pairs = [], [], []
+        self.wins, self.losses = Counter(), Counter()
+        teams = set()
+        for g, (d, home, away, hs, as_) in enumerate(records):
+            di = index[d]
+            self.days[di].append((g, home, away))
+            self.played_on.append((di, home, away, hs, as_))
+            self.pairs.append((home, away))
+            win = home if hs > as_ else away if as_ > hs else None
+            self.winners.append(win)
+            teams.update((home, away))
+            if win is not None:
+                self.wins[win] += 1
+                self.losses[away if win == home else home] += 1
+        self.teams = sorted(teams)
+        self.members = {}
+        for t in self.teams:
+            self.members.setdefault(league_of[season, t], []).append(t)
+        self.league_days = {lg: [] for lg in self.members}
+        for i, games in enumerate(self.days):
+            for lg in {league_of[season, t] for _, h, a in games for t in (h, a)}:
+                self.league_days[lg].append(i)
+        self.pct = {t: self.wins[t] / (self.wins[t] + self.losses[t])
+                    if self.wins[t] + self.losses[t] else 0.5 for t in self.teams}
+
+    @cached_property
+    def clinch(self):
+        return _clinch_days(self.days, self.winners, self.members)
+
+
+def _season_schedules(tg):
+    """Build the existing date-sorted home-game ordering only once."""
+    league_of = {(s, t): lg for s, t, lg in tg.select("season", "team", "league").iter_rows()}
+    return [_SeasonSchedule(s, sg.select("date", "team", "opp", "rf", "ra").rows(), league_of)
+            for (s,), sg in tg.filter(pl.col("is_home")).sort("date").group_by(["season"], maintain_order=True)]
+
+
+def clinch_dates(tg: pl.DataFrame, *, _schedules=None) -> pl.DataFrame:
     """R26: 上位半分（A クラス）に入る・入れないが数の上で確かになった日（_clinch_days）。位置は日付（リーグの最初の日 0、最後の日 1）。
       clinch_in_x / clinch_in_left   : 入るが確定した日の位置と、その日の自分の残り試合数（入らなかった球団は空）
       clinch_out_x / clinch_out_left : 入れないが確定した日の位置と残り試合数（B クラスが確定した日。入った球団は空）
@@ -957,31 +1003,18 @@ def clinch_dates(tg: pl.DataFrame) -> pl.DataFrame:
       h2_live_rd_g / h2_live_wl_vs_upper / h2_live_wl_vs_lower : 後半の効く試合だけの同じもの（R64）。
                                        上位・下位は最終の勝率で決める（同率は上位側、前提）。交流戦の相手は数えない
     """
-    league_of = {(s_, t): lg for s_, t, lg in tg.select("season", "team", "league").unique().iter_rows()}
     rows = []
-    for (season,), sg in tg.filter(pl.col("is_home")).sort("date").group_by(["season"], maintain_order=True):
-        dates = sorted(set(sg["date"].to_list()))
-        day = {d: i for i, d in enumerate(dates)}
-        days, winners, played_on = [[] for _ in dates], [], []
-        for g, (d, home, away, hs, as_) in enumerate(sg.select("date", "team", "opp", "rf", "ra").iter_rows()):
-            days[day[d]].append((g, home, away))
-            winners.append(home if hs > as_ else away if as_ > hs else None)
-            played_on.append((day[d], home, away, hs, as_))
-        members: dict[str, list] = {}
-        for t in sorted({t for games in days for _, h, a in games for t in (h, a)}):
-            members.setdefault(league_of[(season, t)], []).append(t)
-        c = _clinch_days(days, winners, members)
-        fw, fl = Counter(), Counter()
-        for _, h, a, hs, as_ in played_on:
-            for u, my, op in ((h, hs, as_), (a, as_, hs)):
-                fw[u] += my > op
-                fl[u] += my < op
+    for schedule in _season_schedules(tg) if _schedules is None else _schedules:
+        season, dates, members = schedule.season, schedule.dates, schedule.members
+        played_on = schedule.played_on
+        c = schedule.clinch
+        fw, fl = schedule.wins, schedule.losses
         for lg, ms in members.items():
-            lg_days = [i for i, games in enumerate(days) if any(h in ms or a in ms for _, h, a in games)]
-            o0, o1 = (date.fromisoformat(dates[i]).toordinal() for i in (lg_days[0], lg_days[-1]))
+            lg_days = schedule.league_days[lg]
+            o0, o1 = (schedule.ordinals[i] for i in (lg_days[0], lg_days[-1]))
 
             def x(i):
-                return (date.fromisoformat(dates[i]).toordinal() - o0) / (o1 - o0) if o1 > o0 else None
+                return (schedule.ordinals[i] - o0) / (o1 - o0) if o1 > o0 else None
             fwp = {u: fw[u] / (fw[u] + fl[u]) if fw[u] + fl[u] else 0.0 for u in ms}
             upper = {u for u in ms if 1 + sum(fwp[v] > fwp[u] for v in ms) <= len(ms) // 2}   # 最終の上位半分（同率は上位側）
             for t in ms:
@@ -1030,7 +1063,7 @@ def clinch_dates(tg: pl.DataFrame) -> pl.DataFrame:
 
 
 
-def standing_lock(tg: pl.DataFrame) -> pl.DataFrame:
+def standing_lock(tg: pl.DataFrame, *, _schedules=None) -> pl.DataFrame:
     """R60: 何試合目の時点の順位表で、最後の A・B がおおよそ分かるか（その日の順位表 = 各日の終わりの勝率の並び）。
 
       lock_g / lock_x  : 自分の上位半分か否か（勝率で自分より上の球団の数 + 1 ≤ 球団数 ÷ 2）が、最後と同じになり、
@@ -1045,24 +1078,16 @@ def standing_lock(tg: pl.DataFrame) -> pl.DataFrame:
                          1点差の勝 − 敗、同じリーグの上位半分（最終順位）・下位半分の相手との勝 − 敗（R62。交流戦の相手は数えない）
     R26 の確定日（数の上で決まった日）と違い、実際の順位表がいつから最後と同じ側に落ち着いたかを見る。
     """
-    league_of = {(s_, t): lg for s_, t, lg in tg.select("season", "team", "league").unique().iter_rows()}
     rows = []
-    for (season,), sg in tg.filter(pl.col("is_home")).sort("date").group_by(["season"], maintain_order=True):
-        dates = sorted(set(sg["date"].to_list()))
-        day = {d: i for i, d in enumerate(dates)}
-        games_by_day = [[] for _ in dates]
-        for d, home, away, hs, as_ in sg.select("date", "team", "opp", "rf", "ra").iter_rows():
-            games_by_day[day[d]].append((home, away, hs, as_))
-        teams = sorted({t for g in games_by_day for h, a, _, _ in g for t in (h, a)})
-        members: dict[str, list] = {}
-        for t in teams:
-            members.setdefault(league_of[(season, t)], []).append(t)
+    for schedule in _season_schedules(tg) if _schedules is None else _schedules:
+        season, dates, teams, members = schedule.season, schedule.dates, schedule.teams, schedule.members
         w, l_, n = Counter(), Counter(), Counter()
         seq = {t: [] for t in teams}                       # 消化順の 1（勝）・−1（負）・0（分）
         det = {t: [] for t in teams}                       # 消化順の（自分の点, 相手の点, 相手）
         side_by_day, played_by_day, set_by_day = [], [], []
-        for games in games_by_day:
-            for h, a, hs, as_ in games:
+        for games in schedule.days:
+            for g, h, a in games:
+                _, _, _, hs, as_ = schedule.played_on[g]
                 for t, my, op in ((h, hs, as_), (a, as_, hs)):
                     n[t] += 1
                     w[t] += my > op
@@ -1082,11 +1107,11 @@ def standing_lock(tg: pl.DataFrame) -> pl.DataFrame:
             set_by_day.append(sets)
         last = len(dates) - 1
         for lg, ms in members.items():
-            lg_days = [i for i, g in enumerate(games_by_day) if any(h in ms or a in ms for h, a, _, _ in g)]
-            o0, o1 = (date.fromisoformat(dates[i]).toordinal() for i in (lg_days[0], lg_days[-1]))
+            lg_days = schedule.league_days[lg]
+            o0, o1 = (schedule.ordinals[i] for i in (lg_days[0], lg_days[-1]))
 
             def x(i):
-                return (date.fromisoformat(dates[i]).toordinal() - o0) / (o1 - o0) if o1 > o0 else None
+                return (schedule.ordinals[i] - o0) / (o1 - o0) if o1 > o0 else None
 
             def lock_day(differs):
                 bad = [i for i in lg_days if differs(i)]
@@ -1149,7 +1174,7 @@ def _season_paths(days: list[list[tuple]], grid: dict, winners: list) -> dict:
 
 
 def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = TRAJ_MIN_GAMES,
-                      end: str = "season", wave_eps: float | None = None) -> pl.DataFrame:
+                      end: str = "season", wave_eps: float | None = None, *, _schedules=None) -> pl.DataFrame:
     """R22: シーズンの中の順位と貯金の線を3次式でならし、山（極大）と谷（極小）があるかを見る。
 
     横軸は日付（そのリーグの最初の試合の日 0 〜 最後の試合の日 1）。リーグの全球団が min_games 試合に届いた日から最後の日まで、
@@ -1178,29 +1203,16 @@ def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = 
          traj_wl_peak_after_clinch_base : 力が一定のシーズンで、同じ確定の日より後に貯金の山ができた割合
     """
     wave_eps = check_eps(wave_eps, "wave_eps")
-    league_of = {(s, t): lg for s, t, lg in tg.select("season", "team", "league").unique().iter_rows()}
     rows = []
-    for (season,), sg in tg.filter(pl.col("is_home")).sort("date").group_by(["season"], maintain_order=True):
-        dates = sorted(set(sg["date"].to_list()))
-        day = {d: i for i, d in enumerate(dates)}
-        days, winners, pairs = [[] for _ in dates], [], []
-        for g, (d, home, away, hs, as_) in enumerate(sg.select("date", "team", "opp", "rf", "ra").iter_rows()):
-            days[day[d]].append((g, home, away))
-            winners.append(home if hs > as_ else away if as_ > hs else None)
-            pairs.append((home, away))
-        wins, losses = Counter(), Counter()
-        for win, (home, away) in zip(winners, pairs):
-            if win is not None:
-                wins[win] += 1
-                losses[away if win == home else home] += 1
-        teams = sorted({t for pr in pairs for t in pr})
-        pct = {t: wins[t] / (wins[t] + losses[t]) if wins[t] + losses[t] else 0.5 for t in teams}
-        by_league = {lg: [t for t in teams if league_of[(season, t)] == lg] for lg in sorted({league_of[(season, t)] for t in teams})}
-        clinch = _clinch_days(days, winners, by_league)
+    for schedule in _season_schedules(tg) if _schedules is None else _schedules:
+        season, dates, days = schedule.season, schedule.dates, schedule.days
+        winners, pairs, pct = schedule.winners, schedule.pairs, schedule.pct
+        by_league = dict(sorted(schedule.members.items()))
+        clinch = schedule.clinch
         decided = clinch["decided"] if end == "decided" else {}
         grid, proj, waves, clinch_x = {}, {}, {}, {}
         for lg, members in by_league.items():
-            lg_days = [i for i, games in enumerate(days) if any(h in members or a in members for _, h, a in games)]
+            lg_days = schedule.league_days[lg]
             played, start = Counter(), None
             for i, games in enumerate(days):
                 for _, h, a in games:
@@ -1211,7 +1223,7 @@ def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = 
                     break
             if start is None or start >= lg_days[-1]:
                 continue
-            o = {i: date.fromisoformat(dates[i]).toordinal() for i in lg_days}
+            o = schedule.ordinals
             last = decided.get(lg, lg_days[-1])
             idx = [i for i in lg_days if start <= i <= last]
             if len(idx) < 5:
@@ -1224,7 +1236,7 @@ def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = 
             waves[(lg, "h1")] = wave_basis(xs[:half], wave_eps) if half >= 3 else None
             for t in members:  # 上位半分に入るのが確定した日の位置（その後の山は、決まった後の試合での山）
                 if t in clinch["in"]:
-                    clinch_x[t] = (date.fromisoformat(dates[clinch["in"][t][0]]).toordinal() - o[lg_days[0]]) / (
+                    clinch_x[t] = (o[clinch["in"][t][0]] - o[lg_days[0]]) / (
                         o[lg_days[-1]] - o[lg_days[0]])
         if not grid:
             continue
@@ -1336,7 +1348,7 @@ def _series_stats(team: str, series: list[list[int]], winners: list, p: dict) ->
             "g1_minus_rest": g1w / g1n - rw / rn if g1n and rn else None}
 
 
-def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS) -> pl.DataFrame:
+def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS, *, _schedules=None) -> pl.DataFrame:
     """R24: カード（同じ相手・同じ球場で続けての試合。3日以上あけば別のカード）ごとの勝ち数。
 
     力が一定（その年の勝率）なら、各試合の勝敗は独立で、勝つ見込みは両チームの勝率の Log5。それと比べて:
@@ -1351,20 +1363,13 @@ def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS) -> pl.DataFrame:
       series3_w0..w3 / *_exp : 3試合とも勝敗のついた3連戦で、0〜3勝だったカードの数と、力が一定のときの見込み
     """
     rows = []
-    for (season,), sg in tg.filter(pl.col("is_home")).sort("date").group_by(["season"], maintain_order=True):
-        winners, pairs, by_team = [], [], {}
-        for g, (d, home, away, hs, as_) in enumerate(sg.select("date", "team", "opp", "rf", "ra").iter_rows()):
-            winners.append(home if hs > as_ else away if as_ > hs else None)
-            pairs.append((home, away))
-            o = date.fromisoformat(d).toordinal()
+    for schedule in _season_schedules(tg) if _schedules is None else _schedules:
+        season, winners, pairs, pct = schedule.season, schedule.winners, schedule.pairs, schedule.pct
+        by_team = {}
+        for g, (di, home, away, _, _) in enumerate(schedule.played_on):
+            o = schedule.ordinals[di]
             by_team.setdefault(home, []).append((o, g, away, True))
             by_team.setdefault(away, []).append((o, g, home, False))
-        wins, losses = Counter(), Counter()
-        for win, (h, a) in zip(winners, pairs):
-            if win is not None:
-                wins[win] += 1
-                losses[a if win == h else h] += 1
-        pct = {t: wins[t] / (wins[t] + losses[t]) if wins[t] + losses[t] else 0.5 for t in by_team}
         series = {t: _series_of(gs) for t, gs in by_team.items()}
         prob = {t: {g: log5(pct[t], pct[opp]) for _, g, opp, _ in gs} for t, gs in by_team.items()}
         actual = {t: _series_stats(t, series[t], winners, prob[t]) for t in by_team}
@@ -1916,11 +1921,13 @@ def season_table(tg: pl.DataFrame, trajectory: dict | None = None, wave_eps: flo
     st = st.join(season_course(tg, st), on=["season", "team"], how="left")
     traj = trajectory or {}  # 分析設定の [trajectory]（線の始まりの試合数・力が一定のシーズンの作り直しの回数）
     sims = int(traj.get("sims", TRAJ_SIMS))
+    schedules = _season_schedules(tg)
     st = st.join(season_trajectory(tg, sims=sims, min_games=int(traj.get("min_games", TRAJ_MIN_GAMES)),
-                                   end=str(traj.get("end", "season")), wave_eps=wave_eps), on=["season", "team"], how="left")
-    st = st.join(series_features(tg, sims=sims), on=["season", "team"], how="left")
-    st = st.join(clinch_dates(tg), on=["season", "team"], how="left")
-    st = st.join(standing_lock(tg), on=["season", "team"], how="left")
+                                   end=str(traj.get("end", "season")), wave_eps=wave_eps, _schedules=schedules),
+                 on=["season", "team"], how="left")
+    st = st.join(series_features(tg, sims=sims, _schedules=schedules), on=["season", "team"], how="left")
+    st = st.join(clinch_dates(tg, _schedules=schedules), on=["season", "team"], how="left")
+    st = st.join(standing_lock(tg, _schedules=schedules), on=["season", "team"], how="left")
     return st.sort("season", "league", "rank", "team", nulls_last=True)
 
 

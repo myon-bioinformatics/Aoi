@@ -843,6 +843,32 @@ def test_cubic_fit_recovers_the_curve_and_its_peak_and_valley():
     assert cubic_extrema(c, 0.5) == [(pytest.approx(x2), "valley")]   # 線を引く範囲の外の山は数えない
 
 
+def test_season_paths_share_daily_order_without_changing_ties():
+    from sakalib.team_season import _season_paths
+
+    # Two leagues, opening draws, equal winning fractions, interleague games,
+    # different observation days and an unobserved final day in the C league.
+    days = [
+        [(0, "a", "b"), (1, "c", "d"), (2, "e", "f")],
+        [(3, "a", "b"), (4, "c", "d")],
+        [(5, "a", "e"), (6, "b", "f")],
+        [(7, "b", "c"), (8, "d", "a")],
+        [(9, "a", "c"), (10, "e", "f")],
+        [(11, "a", "b")],
+    ]
+    winners = [None, None, None, "a", "c", "e", "b", "b", "d", None, "f", "a"]
+    grid = {"C": {"teams": ["a", "b", "c", "d"], "index": {0, 1, 3, 4}},
+            "P": {"teams": ["e", "f"], "index": {0, 2, 4}}}
+    assert _season_paths(days, grid, winners) == {
+        "a": ([4, 4, 1, 1], [0, 1, -1, -1]),
+        "b": ([4, 2, 4, 4], [0, -1, 1, 1]),
+        "c": ([4, 4, 3, 3], [0, 1, 0, 0]),
+        "d": ([4, 2, 3, 3], [0, -1, 0, 0]),
+        "e": ([2, 2, 2], [0, 1, 0]),
+        "f": ([2, 1, 2], [0, -1, 0]),
+    }
+
+
 def test_season_trajectory_finds_a_peak_in_the_wins_minus_losses_line():
     from sakalib.team_season import season_trajectory
     # d と g の2球団だけのリーグで1日1試合。d は最初の15試合に勝ち、後の15試合に負ける（貯金 +15 から 0 へ）

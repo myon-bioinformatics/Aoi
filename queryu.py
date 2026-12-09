@@ -130,13 +130,13 @@ class _Cache:
         if entry.get("format") == "binary":
             raise CacheIntegrityError("binary assets have no HTML snapshot; use body_bytes")
         provenance = copy.deepcopy(entry)
-        content = self.body_bytes(provenance)
-        html = content.decode("utf-8", errors="strict")
+        html = self.body_bytes(provenance).decode("utf-8", errors="strict")
+        # The verified original bytes round-trip exactly under strict UTF-8.
+        digest = provenance["sha256"]
         return {
             "schema": "html-snapshot/1", "html": html,
             "url": provenance.get("url"), "fetched_at": provenance.get("fetched_at"),
-            "response_sha256": hashlib.sha256(content).hexdigest(),
-            "content_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
+            "response_sha256": digest, "content_sha256": digest,
             "encoding": "utf-8", "cache_entry": provenance,
         }
 

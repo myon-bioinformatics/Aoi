@@ -1,12 +1,15 @@
-import itertools, json, operator
+import itertools
+import json
+import operator
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
 from sakalib import moshimo_box as mb
 from sakalib import moshimo_pool as mp
 
-pl = pytest.importorskip("polars")
 
 PY_OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge, "==": operator.eq, "!=": operator.ne}
 
@@ -19,10 +22,6 @@ CANDIDATES = [
     {"col": "x", "op": "<", "value": 4}, {"col": "x", "op": "<", "value": 7}, {"col": "x", "op": ">=", "value": 1},  # last: always true
     {"col": "z", "op": "==", "value": 1}, {"col": "z", "op": "==", "value": 0},
 ]
-
-
-def frame(rows=ROWS):
-    return pl.DataFrame(rows)
 
 
 def brute_force(rows, target, candidates, max_terms, max_conds):
@@ -54,7 +53,7 @@ def zero_pattern(cells):
 
 def test_every_formula_is_counted_as_a_plain_unit_by_unit_check_would_count_it():
     expected = brute_force(ROWS, TARGET, CANDIDATES, 2, 2)
-    r = mp.scan(frame(), TARGET, CANDIDATES, max_terms=2, max_conds=2, top=10_000, listing=0)
+    r = mp.scan(ROWS, TARGET, CANDIDATES, max_terms=2, max_conds=2, top=10_000, listing=0)
     assert r["formulas"] == len(expected) == 66 and r["terms"] == 11 and r["units"] == 8 and r["target_units"] == 4
     assert sorted((x["tp"], x["fp"], x["fn"], x["tn"]) for x in r["top_rows"]) == sorted(c for c, _, _ in expected)
     by_pattern = {t["zero_cells"]: t for t in r["tables"]}
@@ -67,28 +66,28 @@ def test_every_formula_is_counted_as_a_plain_unit_by_unit_check_would_count_it()
 
 
 def test_a_term_never_uses_a_column_twice_but_a_formula_may():
-    r = mp.scan(frame(), TARGET, CANDIDATES, max_terms=1, max_conds=2, top=100, listing=0)
+    r = mp.scan(ROWS, TARGET, CANDIDATES, max_terms=1, max_conds=2, top=100, listing=0)
     assert r["terms"] == 11 and r["formulas"] == 11  # 5 singles + (3 x-conditions) * (2 z-conditions) pairs
-    r2 = mp.scan(frame(), TARGET, CANDIDATES, max_terms=2, max_conds=1, top=100, listing=0)
+    r2 = mp.scan(ROWS, TARGET, CANDIDATES, max_terms=2, max_conds=1, top=100, listing=0)
     assert r2["terms"] == 5 and r2["formulas"] == 5 + 10
     assert any(len({c["col"] for g in row["if_any"] for c in g}) < sum(len(g) for g in row["if_any"]) for row in r2["top_rows"])
 
 
 def test_the_top_rows_are_the_best_by_mcc_then_fewer_conditions():
     expected = brute_force(ROWS, TARGET, CANDIDATES, 2, 2)
-    r = mp.scan(frame(), TARGET, CANDIDATES, top=7, listing=0)
+    r = mp.scan(ROWS, TARGET, CANDIDATES, top=7, listing=0)
     rows = r["top_rows"]
     assert len(rows) == 7 and r["cut"] == rows[-1]["mcc"]
     keys = [(-round(x["mcc"], 12), x["conditions"]) for x in rows]
     assert keys == sorted(keys)
     best = sorted(((-round(mcc_of(c), 12), n) for c, _, n in expected))[:7]
     assert keys == best
-    assert mp.scan(frame(), TARGET, CANDIDATES, top=1000, listing=0)["cut"] is None  # fewer formulas than the cut asks for
+    assert mp.scan(ROWS, TARGET, CANDIDATES, top=1000, listing=0)["cut"] is None  # fewer formulas than the cut asks for
 
 
 def test_an_empty_margin_is_counted_where_rule_search_scores_it_zero_without_saying():
     expected = brute_force(ROWS, TARGET, CANDIDATES, 2, 2)
-    r = mp.scan(frame(), TARGET, CANDIDATES, top=5, listing=0)
+    r = mp.scan(ROWS, TARGET, CANDIDATES, top=5, listing=0)
     always_true = [c for c, _, _ in expected if c[2] + c[3] == 0]  # nothing outside the formula: the inverse has no unit
     assert always_true and r["silent_zero_mcc"] == sum(1 for c, _, _ in expected if mcc_of(c) == 0.0 and
                                                        0 in ((c[0] + c[1]), (c[0] + c[2]), (c[1] + c[3]), (c[2] + c[3])))
@@ -108,7 +107,7 @@ def test_which_forms_a_zero_cell_puts_on_the_boundary():
 def test_the_boundary_listing_has_ranks_by_mcc_and_nothing_substituted():
     expected = brute_force(ROWS, TARGET, CANDIDATES, 2, 2)
     scores = [round(mcc_of(c), 12) for c, _, _ in expected]
-    r = mp.scan(frame(), TARGET, CANDIDATES, top=5, listing=6)
+    r = mp.scan(ROWS, TARGET, CANDIDATES, top=5, listing=6)
     best = r["boundary"]["best"]
     assert len(best) == 6 and r["boundary"]["formulas"] == sum(1 for c, _, _ in expected if 0 in c)
     assert r["boundary"]["unit_sets"] == len({p for c, p, _ in expected if 0 in c})
@@ -122,7 +121,7 @@ def test_the_boundary_listing_has_ranks_by_mcc_and_nothing_substituted():
 
 
 def test_a_pool_row_can_be_given_to_the_box_when_it_has_no_boundary():
-    r = mp.scan(frame(), TARGET, CANDIDATES, top=50, listing=0)
+    r = mp.scan(ROWS, TARGET, CANDIDATES, top=50, listing=0)
     inner = next(row for row in r["top_rows"] if row["zero_cells"] == "")
     dials = mb.anchor(inner)
     table = mb.build(**dials)
@@ -137,24 +136,50 @@ def test_units_follow_rule_search_exclusions_need_a_reason_and_only_used_columns
             {"season": 2021, "team": "a", "x": None, "z": 1}, {"season": 2022, "team": "a", "x": 4, "z": None}]
     path = tmp_path / "season.jsonl"
     path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
-    df = mp.load_units(path, [{"season": 2020, "reason": "short season"}], ["x"])
-    assert df["season"].to_list() == [2019, 2022]  # 2020 excluded, 2021 has no x; 2022's empty z is not a used column
+    units = mp.load_units(path, [{"season": 2020, "reason": "short season"}], ["x"])
+    assert units == [{"season": 2019, "x": 1}, {"season": 2022, "x": 4}]  # 2020 excluded, 2021 has no x; 2022's empty z is not a used column
     with pytest.raises(mp.PoolError, match="needs a reason"):
         mp.load_units(path, [{"season": 2020, "reason": " "}], ["x"])
     with pytest.raises(mp.PoolError, match="no such column"):
         mp.load_units(path, [], ["nope"])
 
 
+def test_pool_has_no_site_package_dependency():
+    root = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        [sys.executable, "-I", "-S", "-c",
+         "import sys; sys.path.insert(0, sys.argv[1]); "
+         "from sakalib import moshimo_pool as mp; "
+         "assert mp.scan([{'x': 1}], [{'col': 'x', 'op': '==', 'value': 1}], "
+         "[{'col': 'x', 'op': '==', 'value': 1}])['units'] == 1; "
+         "assert 'polars' not in sys.modules and 'numpy' not in sys.modules",
+         str(root)], capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_scalar_conditions_preserve_metadata_and_reject_incompatible_values():
+    condition = {"col": "x", "op": ">=", "value": 1, "source": "declared"}
+    assert mp._mask([{"x": None}, {"x": 1}, {"x": 2}, {}], [condition]) == 0b0110
+    with pytest.raises(ValueError, match="incompatible types"):
+        mp.scan([{"x": True}], [condition], [condition])
+    with pytest.raises(mp.PoolError, match="no such column"):
+        mp.scan([{"z": 1}], [condition], [condition])
+    with pytest.raises(mp.PoolError, match="condition"):
+        mp.scan([], TARGET, [{"col": "x", "op": "<", "value": float("nan")}])
+    assert mp.scan([], TARGET, [condition])["units"] == 0
+
+
 @pytest.mark.parametrize("bad", [{"col": "x", "op": "~", "value": 1}, {"col": "x", "op": "<"}, "x < 1"])
 def test_a_malformed_condition_is_refused(bad):
     with pytest.raises(mp.PoolError, match="condition"):
-        mp.scan(frame(), TARGET, [bad])
+        mp.scan(ROWS, TARGET, [bad])
 
 
 @pytest.mark.parametrize("top", [0, -1, True, 2.0, None])
 def test_top_must_be_a_positive_integer(top):
     with pytest.raises(mp.PoolError, match="top"):
-        mp.scan(frame(), TARGET, CANDIDATES, top=top)
+        mp.scan(ROWS, TARGET, CANDIDATES, top=top)
 
 
 def test_cli_prints_the_census_and_writes_json(tmp_path, capsys):

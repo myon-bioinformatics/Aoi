@@ -2739,19 +2739,27 @@ def _assets_observe_capture(capture: dict, **kwargs) -> dict:
     return _assets_observe(_capture_html(capture), capture.get("url"), **kwargs)
 
 
-def observe_resources(capture: dict, *, declared_urls=None, max_records: int = 5000) -> dict:
-    """Observe ID references and asset URLs using one saved light-tree scope.
+def observe_resources(capture: dict | str, url: str | None = None, *, declared_urls=None, max_records: int = 5000) -> dict:
+    """Observe ID references and asset URLs using one static light-tree scope.
 
-    Reports keep their independent record budgets, counts and existing contracts.
+    Accept a saved capture, or generated HTML with its explicit document URL.
+    A capture's URL cannot be overridden. Reports keep their independent record
+    budgets, counts and existing contracts; raw HTML is not acquisition evidence.
     The captured browser HTML digest is checked before reuse. No runtime resource
     loading, target visibility or inventory completeness is inferred.
     """
-    html = _capture_html(capture)
-    url = capture.get("url")
-    data = _resource_input(html, max_records)
-    source_sha256 = (capture["html_sha256"] if capture["schema"] == "btk-browser-dom/1"
-                     else hashlib.sha256(data).hexdigest())
-    del data
+    if isinstance(capture, str):
+        html = capture
+        source_sha256 = hashlib.sha256(_resource_input(html, max_records)).hexdigest()
+    else:
+        html = _capture_html(capture)
+        if url is not None:
+            raise ValueError("explicit URL is not allowed for a saved capture")
+        url = capture.get("url")
+        data = _resource_input(html, max_records)
+        source_sha256 = (capture["html_sha256"] if capture["schema"] == "btk-browser-dom/1"
+                         else hashlib.sha256(data).hexdigest())
+        del data
     page_url, declared = _asset_inventory(url, declared_urls)
     scope = _static_reference_scope(html)
     return {

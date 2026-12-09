@@ -755,7 +755,8 @@ def test_asset_observation_distinguishes_unknown_and_static_scope(no_network):
 
 @pytest.mark.parametrize("max_records", [1, 5000])
 @pytest.mark.parametrize("declared_urls", [None, [], ["https://example.test/a.png"]])
-def test_combined_resources_reuses_scope_and_preserves_reports(max_records, declared_urls, monkeypatch, no_network):
+@pytest.mark.parametrize("input_kind", ["capture", "html"])
+def test_combined_resources_reuses_scope_and_preserves_reports(max_records, declared_urls, input_kind, monkeypatch, no_network):
     html = ('<main><h1 id="title">日本語</h1><button aria-labelledby="title missing">Go</button>'
             '<img src="a.png"><img src="b.png"><template><img src="inert.png"></template>'
             '<svg><use href="#title"/><image href="ext.svg"/></svg></main>')
@@ -770,7 +771,8 @@ def test_combined_resources_reuses_scope_and_preserves_reports(max_records, decl
 
     with patch.object(blueprobe, "_static_reference_scope", wraps=blueprobe._static_reference_scope) as scope:
         with patch.object(blueprobe.hashlib, "sha256", wraps=hashlib.sha256) as digest:
-            actual = blueprobe.observe_resources(capture, declared_urls=declared_urls, max_records=max_records)
+            args = (capture,) if input_kind == "capture" else (html, url)
+            actual = blueprobe.observe_resources(*args, declared_urls=declared_urls, max_records=max_records)
     assert scope.call_count == digest.call_count == 1
     assert actual == expected
     assert actual["references"]["counts"] == {"resolved": 2, "missing": 1, "external_reference": 1}
@@ -788,6 +790,12 @@ def test_combined_resources_reuses_scope_and_preserves_reports(max_records, decl
         blueprobe.observe_resources({**capture, "html": html + "<p>changed</p>"})
     with pytest.raises(ValueError, match="duplicate declared URL"):
         blueprobe.observe_resources(capture, declared_urls=[url + "a.png", url + "a.png"])
+    with pytest.raises(ValueError, match="explicit URL"):
+        blueprobe.observe_resources(capture, url)
+    with pytest.raises(ValueError):
+        blueprobe.observe_resources(html)
+    with pytest.raises(ValueError):
+        blueprobe.observe_resources(html, "file:///example.html")
 
 
 def test_asset_observation_capture_bounds_and_invalid_manifest(tmp_path, capsys, no_network):

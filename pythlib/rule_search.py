@@ -9,7 +9,7 @@
         同点なら条件の少ない式を上にし、それでも同じなら式の文字列で並べる
 
 数え方は2つ。結果が一致する範囲（「または」が2組まで、かつ単位数が浮動小数の交わり数で厳密なとき）は
-numpy のビット行列を既定にする。それ以外は、これまでどおり Python 整数のビット集合を使う。
+numpy のビット行列を既定にする。それ以外は Python 整数のビット集合を使う。\n入力・条件マスクは標準ライブラリと pythlib.conditions に統一し、Polars は必要ない。
 
 使い方:
   python pythdragoras/rule_search.py --season season.jsonl --config analysis.toml --candidates rule_candidates.toml \\
@@ -30,15 +30,14 @@ import sys
 import tomllib
 from pathlib import Path
 
-import numpy as np
-import polars as pl
-
 if __package__ in (None, ""):
     _top = str(Path(__file__).resolve().parents[1])
     if _top not in sys.path:
         sys.path.insert(0, _top)
 
-from pythlib.propositions import OPS, PropositionError, _cond, text
+from pythdragoras import apply_exclusions, to_bits
+from pythlib.conditions import COMPARISON_OPS, ConditionError, compare_condition
+from pythlib.propositions import DataError, PropositionError, text
 
 # 交わりの数は単位数そのもの以下。float64 の仮数で厳密なのは 2^53 未満。
 # MCC の分母は (tp+fp)(tp+fn)(tn+fp)(tn+fn) で、各因子は単位数以下。n^4 が 2^53 未満なら積も厳密。
@@ -49,10 +48,18 @@ _EXACT_UNITS = 8192
 _MATRIX_BYTES = 512 * 1024 * 1024
 
 
-def _mask(df: pl.DataFrame, conds: list[dict]) -> int:
-    """条件を満たす単位をビットで表す（i 番目の単位が満たせば i ビット目が 1）。"""
-    flags = df.select(x=_cond(conds, df.columns))["x"].to_list()
-    return sum(1 << i for i, f in enumerate(flags) if f)
+def _mask(rows: list[dict], conds: list[dict], *, columns=None) -> int:
+    """Known true conjunctions on JSON rows, in the original row order."""
+    if columns is None:
+        columns = {key for row in rows for key in row}
+    mask = (1 << len(rows)) - 1
+    for condition in conds:
+        _check([], [condition])
+        slim = {key: condition[key] for key in ("col", "op", "value")}
+        if rows and slim["col"] not in columns:
+            raise DataError(f"存在しない列: {slim['col']}（黙って偽にはしない）")
+        mask &= to_bits(compare_condition(row, slim) is True for row in rows)
+    return mask
 
 
 def _mcc(tp: int, fp: int, fn: int, tn: int) -> float:
@@ -71,10 +78,14 @@ PROVENANCE_KEYS = {
 def _check(target: list[dict], candidates: list[dict]) -> None:
     allowed = CONDITION_KEYS | PROVENANCE_KEYS
     for c in [*target, *candidates]:
-        if not isinstance(c, dict) or not CONDITION_KEYS <= set(c) <= allowed or c["op"] not in OPS:
+        if not isinstance(c, dict) or not CONDITION_KEYS <= set(c) <= allowed or c["op"] not in COMPARISON_OPS:
             raise PropositionError(f"条件は {{col, op, value}}（記録用のキーは {sorted(PROVENANCE_KEYS)}）: {c}")
         if not isinstance(c["col"], str) or not c["col"]:
             raise PropositionError(f"列名が空: {c}")
+        try:
+            compare_condition({}, {key: c[key] for key in ("col", "op", "value")})
+        except ConditionError as exc:
+            raise PropositionError(str(exc)) from exc
 
 
 def _logic_key(groups: list[list[dict]]) -> str:
@@ -91,10 +102,11 @@ def _logic_key(groups: list[list[dict]]) -> str:
     return json.dumps(slim, ensure_ascii=False)
 
 
-def _build_terms(df: pl.DataFrame, candidates: list[dict], max_conds: int) -> list[tuple[list[dict], int]]:
+def _build_terms(rows: list[dict], candidates: list[dict], max_conds: int) -> list[tuple[list[dict], int]]:
     """同じ列を2度使わない「かつ」の組。並びは combinations の順（ビット集合版と同じ）。"""
-    n = df.height
-    cand = [(c, _mask(df, [c])) for c in candidates]
+    n = len(rows)
+    columns = {key for row in rows for key in row}
+    cand = [(c, _mask(rows, [c], columns=columns)) for c in candidates]
     full = (1 << n) - 1
     terms = []
     for k in range(1, max_conds + 1):
@@ -110,6 +122,8 @@ def _build_terms(df: pl.DataFrame, candidates: list[dict], max_conds: int) -> li
 
 def _mask_bits(mask: int, n: int) -> np.ndarray:
     """Python 整数のビット i を、長さ n の bool 配列の i 番目にする。"""
+    import numpy as np
+
     if n <= 0:
         return np.zeros(0, dtype=bool)
     width = (n + 7) // 8
@@ -118,6 +132,8 @@ def _mask_bits(mask: int, n: int) -> np.ndarray:
 
 
 def _masks_to_matrix(masks: list[int], n: int) -> np.ndarray:
+    import numpy as np
+
     if n <= 0 or not masks:
         return np.zeros((len(masks), max(n, 0)), dtype=bool)
     width = (n + 7) // 8
@@ -140,14 +156,14 @@ def _record(groups: list[list[dict]], tp: int, fp: int, n_pos: int, n_neg: int) 
     return key, row
 
 
-def _search_bitset(df: pl.DataFrame, target: list[dict], candidates: list[dict], max_terms: int = 2,
+def _search_bitset(rows: list[dict], target: list[dict], candidates: list[dict], max_terms: int = 2,
                    max_conds: int = 2, top: int = 20) -> list[dict]:
     """Python 整数のビット集合で総当たりする（従来の数え方）。"""
     _check(target, candidates)
-    n = df.height
+    n = len(rows)
     full = (1 << n) - 1
-    y = _mask(df, target)
-    terms = _build_terms(df, candidates, max_conds)
+    y = _mask(rows, target)
+    terms = _build_terms(rows, candidates, max_conds)
     # 上位 top 件だけを、並べる鍵（MCC の高い順 → 条件の少ない順 → 式の文字列）の順に持つ。
     # 組の数を増やすと式の数は百万を超えるので、全部をためてから並べない（並び順は全部を並べたときと同じ）
     best: list[tuple[tuple, dict]] = []
@@ -173,6 +189,8 @@ def _search_bitset(df: pl.DataFrame, target: list[dict], candidates: list[dict],
 
 
 def _mcc_vec(tp, fp, n_pos: int, n_neg: int):
+    import numpy as np
+
     fn, tn = n_pos - tp, n_neg - fp
     with np.errstate(invalid="ignore", divide="ignore"):
         prod = (tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)
@@ -182,6 +200,8 @@ def _mcc_vec(tp, fp, n_pos: int, n_neg: int):
 
 def _exact_counts(T: np.ndarray, y: np.ndarray):
     """組どうしの OR の tp・fp。交わりの数は 0/1 行列の積（単位数が _EXACT_UNITS 以下なら float64 で厳密）。"""
+    import numpy as np
+
     Ty, Tn = T & y, T & ~y
     a_tp = Ty.sum(1).astype(np.int64)
     a_fp = Tn.sum(1).astype(np.int64)
@@ -194,21 +214,25 @@ def _exact_counts(T: np.ndarray, y: np.ndarray):
 
 def _keep_mcc(mcc: np.ndarray, kth: float) -> np.ndarray:
     """丸めた MCC が、上位を決める値以上の組を残す。同点は条件数と式の文字列で並ぶので、境界の同点は全部残す。"""
+    import numpy as np
+
     return np.nonzero(-np.round(mcc, 12) <= kth)[0]
 
 
-def _search_bitmatrix(df: pl.DataFrame, target: list[dict], candidates: list[dict], max_terms: int = 2,
+def _search_bitmatrix(rows: list[dict], target: list[dict], candidates: list[dict], max_terms: int = 2,
                       max_conds: int = 2, top: int = 20) -> list[dict]:
     """ビット行列で交わりを数え、並べる鍵はビット集合版と同じにする。max_terms は 1 または 2。"""
+    import numpy as np
+
     _check(target, candidates)
     if not 1 <= max_terms <= 2:
         raise PropositionError("ビット行列は max_terms が 1 または 2 のときだけ")
-    if df.height > _EXACT_UNITS:
-        raise PropositionError(f"単位数 {df.height} はビット行列で交わり数を厳密に表せる範囲（{_EXACT_UNITS}）を超える")
-    n = df.height
-    y_int = _mask(df, target)
+    if len(rows) > _EXACT_UNITS:
+        raise PropositionError(f"単位数 {len(rows)} はビット行列で交わり数を厳密に表せる範囲（{_EXACT_UNITS}）を超える")
+    n = len(rows)
+    y_int = _mask(rows, target)
     n_pos, n_neg = y_int.bit_count(), n - y_int.bit_count()
-    terms = _build_terms(df, candidates, max_conds)
+    terms = _build_terms(rows, candidates, max_conds)
     if not terms or top <= 0:
         return []
     groups = [g for g, _ in terms]
@@ -265,10 +289,10 @@ def _matrix_bytes(n_terms: int, n_units: int, max_terms: int) -> int:
     return b
 
 
-def search(df: pl.DataFrame, target: list[dict], candidates: list[dict], max_terms: int = 2,
+def search(rows: list[dict], target: list[dict], candidates: list[dict], max_terms: int = 2,
            max_conds: int = 2, top: int = 20, *, backend: str | None = None, prune: str | None = None,
            rank: int = 8, stages: int = 2) -> list[dict]:
-    """df の各単位について、候補の条件からできる式を総当たりで評価する。値が空の単位は呼び出す側で除いておく。
+    """JSON オブジェクトの行について、候補の条件からできる式を総当たりで評価する。値が空の単位は呼び出す側で除いておく。
 
     backend を省略したときは、ビット行列の結果がビット集合版と一致する範囲だけビット行列を使う。
     それ以外（max_terms が 3 以上、単位数が厳密に数える範囲を超える、または組の数が多くて
@@ -291,35 +315,56 @@ def search(df: pl.DataFrame, target: list[dict], candidates: list[dict], max_ter
         raise ValueError(f"prune と backend は同時に指定できない: prune={prune}, backend={backend}")
     _check(target, candidates)
     if prune == "littlebit":
-        need = _matrix_bytes(_count_terms(candidates, max_conds), df.height, 2)
+        need = _matrix_bytes(_count_terms(candidates, max_conds), len(rows), 2)
         if need > _MATRIX_BYTES:
             raise PropositionError(
                 f"littlebit の見積りメモリ {need} bytes が上限 {_MATRIX_BYTES} bytes を超える（候補を減らすか prune なし）")
         from pythlib.littlebit_prune import search_guaranteed
-        return search_guaranteed(df, target, candidates, max_terms, max_conds, top, rank=rank, stages=stages)
-    use_matrix = _bitmatrix_exact(max_terms, df.height)
+        return search_guaranteed(rows, target, candidates, max_terms, max_conds, top, rank=rank, stages=stages)
+    use_matrix = _bitmatrix_exact(max_terms, len(rows))
     if backend == "bitmatrix" and not use_matrix:
         raise PropositionError(
-            f"ビット行列は max_terms<=2 かつ単位数<={_EXACT_UNITS} のときだけ（今 max_terms={max_terms}, 単位数={df.height}）")
+            f"ビット行列は max_terms<=2 かつ単位数<={_EXACT_UNITS} のときだけ（今 max_terms={max_terms}, 単位数={len(rows)}）")
     if use_matrix and backend != "bitset":
-        need = _matrix_bytes(_count_terms(candidates, max_conds), df.height, max_terms)
+        need = _matrix_bytes(_count_terms(candidates, max_conds), len(rows), max_terms)
         if need > _MATRIX_BYTES:
             if backend == "bitmatrix":
                 raise PropositionError(
                     f"ビット行列の見積りメモリ {need} bytes が上限 {_MATRIX_BYTES} bytes を超える（候補を減らすか bitset）")
             use_matrix = False
     if backend == "bitset" or not use_matrix:
-        return _search_bitset(df, target, candidates, max_terms, max_conds, top)
-    return _search_bitmatrix(df, target, candidates, max_terms, max_conds, top)
+        return _search_bitset(rows, target, candidates, max_terms, max_conds, top)
+    return _search_bitmatrix(rows, target, candidates, max_terms, max_conds, top)
 
 
 def rule_text(r: dict) -> str:
     return " または ".join(f"[{text(g)}]" for g in r["if_any"])
 
 
-def main(argv=None) -> int:
-    from pythdragoras import apply_exclusions
+def load_units(path: Path, exclude: list[dict], columns) -> tuple[list[dict], int]:
+    """Read JSONL once, project declared columns and exclude missing units."""
+    fields = sorted(set(columns) | {"season"})
+    observed = set()
+    rows = []
+    with Path(path).open(encoding="utf-8") as stream:
+        for line in stream:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if not isinstance(row, dict):
+                raise DataError("observation must be a JSON object")
+            observed.update(row.keys() & set(fields))
+            rows.append({key: row.get(key) for key in fields})
+    if not rows:
+        raise DataError("no observations")
+    if missing := set(fields) - observed:
+        raise DataError(f"存在しない列: {sorted(missing)}")
+    included, _ = apply_exclusions(rows, exclude)
+    usable = [row for row in included if all(row[key] is not None for key in columns)]
+    return usable, len(included) - len(usable)
 
+
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="条件の組み合わせを総当たりで探す（命題を作るための材料）")
     ap.add_argument("--season", type=Path, required=True)
     ap.add_argument("--config", type=Path, required=True, help="分析設定（除外を適用する）")
@@ -336,14 +381,12 @@ def main(argv=None) -> int:
 
     cfg = tomllib.loads(args.config.read_text(encoding="utf-8"))
     spec = tomllib.loads(args.candidates.read_text(encoding="utf-8"))
-    st = pl.read_ndjson(args.season)
-    st, _ = apply_exclusions(st, cfg.get("exclude", []))
     cols = sorted({c["col"] for c in [*spec["target"], *spec["candidate"]]})
-    usable = st.drop_nulls(cols)  # 値が空の単位は探索に入れない（件数は出力に残す）
+    usable, dropped = load_units(args.season, cfg.get("exclude", []), cols)
     rules = search(usable, spec["target"], spec["candidate"], int(spec.get("max_terms", 2)),
                    int(spec.get("max_conds", 2)), args.top, backend=args.backend, prune=args.prune,
                    rank=args.rank, stages=args.stages)
-    meta = {"units": usable.height, "dropped_for_missing_values": st.height - usable.height,
+    meta = {"units": len(usable), "dropped_for_missing_values": dropped,
             "target": text(spec["target"]), "candidates": len(spec["candidate"])}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("".join(json.dumps({**meta, "rank": i + 1, **r}, ensure_ascii=False) + "\n"

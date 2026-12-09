@@ -1731,3 +1731,22 @@ def test_pair34_diff_batched_columns():
     assert got["pair34_y_diff"].to_list() == [None, 3.0, -3.0, None, None, None, None, None, None, None]
     assert _pair34_diff(frame, []).equals(frame)
     assert _pair34_diff(frame.head(0), ["x", "y"]).height == 0
+
+
+def test_scoring_deficit_large_scores_need_no_threshold_table():
+    from sakalib.team_season import scoring_deficit
+
+    # A synthetic extreme score makes an array/dictionary indexed by score
+    # impractical. The number of observed games and bands stays fixed.
+    tg = pl.DataFrame({"season": [2024, 2024], "league": ["C", "C"],
+                       "team": ["d", "g"], "rf": [1_000_000_000, 0]})
+    out = scoring_deficit(tg).sort("team")
+    assert out["rf_def_floor"].to_list() == [2.0, -2.0]
+    assert out["rf_def_mid"].to_list() == [3.0, -3.0]
+    assert out["rf_def_ceiling"].to_list() == [999_999_995.0, -999_999_995.0]
+    assert out["rf_def_k67"].to_list() == [2.0, -2.0]
+    assert out["rf_def_total"].to_list() == [1_000_000_000.0, -1_000_000_000.0]
+    assert out.schema["season"] == pl.Int32
+    assert scoring_deficit(tg.head(0)).schema == out.schema
+    with pytest.raises(ValueError, match="observed scores"):
+        scoring_deficit(tg.with_columns(pl.lit(None, dtype=pl.Int64).alias("rf")))

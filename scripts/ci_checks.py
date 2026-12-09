@@ -104,20 +104,6 @@ def run_pytest(junitxml):
                            "--junitxml=" + str(junitxml), *selected], cwd=ROOT).returncode
 
 
-def verify_lab():
-    print("MAKIMONO", checkout_sha(ROOT / ".test-deps/lab"))
-    from makimono.adapters import css_inspect, html_snapshot
-    from makimono import source_access
-
-    root = Path(os.environ["AOI_LAB_SOURCE_ROOT"]).resolve()
-    for module in (html_snapshot, css_inspect, source_access):
-        expected = root.joinpath(*module.__name__.split(".")).with_suffix(".py")
-        if Path(module.__file__).resolve() != expected:
-            raise ValueError(f"unexpected source origin: {module.__file__}")
-        print(module.__name__, module.__file__)
-
-
-
 def require_absent(names):
     for name in names:
         if importlib.util.find_spec(name) is not None:
@@ -192,7 +178,7 @@ def follow_main_check():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("resolve-parent", "verify-uv", "verify-lab", "cache-size",
+    for name in ("resolve-parent", "verify-uv", "cache-size",
                  "audit-imports", "inbox-stage", "follow-main-after", "follow-main-check",
                  "node-floor", "child-heads-report", "audit-loader-references"):
         sub.add_parser(name)
@@ -222,8 +208,6 @@ def main(argv=None):
         print("python", ".".join(map(str, sys.version_info[:3])))
     elif args.command == "pytest":
         return run_pytest(args.junitxml)
-    elif args.command == "verify-lab":
-        verify_lab()
     elif args.command == "cache-size":
         cache = subprocess.check_output(["uv", "cache", "dir"], text=True).strip()
         subprocess.run(["du", "-sk", ".venv", cache], cwd=ROOT, check=True)

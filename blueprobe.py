@@ -1100,7 +1100,7 @@ class HtmlSource:
         extractor = self.extractor
         if extractor is None:
             try:
-                from makimono.adapters.html_snapshot import extract
+                from makimono import extract
             except ImportError as exc:
                 raise RuntimeError(
                     'provide an offline extractor or install the source-access version of MAKIMONO'
@@ -1130,7 +1130,7 @@ class HtmlSource:
         extractor = self.snapshot_extractor
         if extractor is None:
             try:
-                from makimono.source_access import extract_snapshot
+                from makimono import extract_snapshot
             except ImportError as exc:
                 raise RuntimeError(
                     'provide an offline snapshot extractor or install the source-access version of MAKIMONO'

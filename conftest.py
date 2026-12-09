@@ -1,6 +1,6 @@
 """Optional cross-repository integration with an explicit fail-closed mode, and the shared no-network guard."""
 import os, socket
-from importlib import import_module; from pathlib import Path; from unittest.mock import Mock
+from pathlib import Path; from unittest.mock import Mock
 
 import pytest
 
@@ -37,35 +37,33 @@ def no_network(monkeypatch):
 
 @pytest.fixture
 def lab_html_snapshot(pytestconfig, no_network):
-    module_name = 'makimono.adapters.html_snapshot'
-    if pytestconfig.getoption('--require-blueprobe-lab-integration'):
-        source_root = os.environ.get('AOI_LAB_SOURCE_ROOT')
-        if not source_root:
-            pytest.fail('--require-blueprobe-lab-integration requires AOI_LAB_SOURCE_ROOT', pytrace=False)
-        modules = {}
-        try:
-            for name in ('html_snapshot', 'css_inspect'):
-                modules[name] = import_module(f'makimono.adapters.{name}')
-        except ImportError as exc:
-            pytest.fail(f'--require-blueprobe-lab-integration requires the lab extractors: {exc}', pytrace=False)
-        for name, module in modules.items():
-            expected = (Path(source_root) / 'makimono' / 'adapters' / f'{name}.py').resolve()
-            origin = getattr(module, '__file__', None)
-            if origin is None or Path(origin).resolve() != expected:
-                pytest.fail(f'{module.__name__} imported from {origin}; expected {expected}', pytrace=False)
-        return modules['html_snapshot']
-    return pytest.importorskip(module_name, reason='optional cross-repository integration')
+    if not pytestconfig.getoption('--require-blueprobe-lab-integration'):
+        return pytest.importorskip('makimono', reason='optional cross-repository integration')
+    source_root = os.environ.get('AOI_LAB_SOURCE_ROOT')
+    if not source_root:
+        pytest.fail('--require-blueprobe-lab-integration requires AOI_LAB_SOURCE_ROOT', pytrace=False)
+    root = Path(source_root).resolve()
+    try:
+        import makimono
+        origins = {
+            'extract': 'makimonolib/adapters/html_snapshot.py',
+            'inspect_css': 'makimonolib/adapters/css_inspect.py',
+            'extract_snapshot': 'makimonolib/source_access.py',
+        }
+        if Path(makimono.__file__).resolve() != root / 'makimono.py':
+            pytest.fail(f'Unexpected MAKIMONO public module: {makimono.__file__}', pytrace=False)
+        for name, relative in origins.items():
+            origin = Path(getattr(makimono, name).__code__.co_filename).resolve()
+            if origin != root / relative:
+                pytest.fail(f'{name} imported from {origin}; expected {root / relative}', pytrace=False)
+    except (ImportError, AttributeError) as exc:
+        pytest.fail(f'Required MAKIMONO public API unavailable: {exc}', pytrace=False)
+    return makimono
 
 
 @pytest.fixture
-def lab_source_access(pytestconfig, lab_html_snapshot):
-    module = import_module('makimono.source_access')
-    if pytestconfig.getoption('--require-blueprobe-lab-integration'):
-        expected = (Path(os.environ['AOI_LAB_SOURCE_ROOT']) / 'makimono' / 'source_access.py').resolve()
-        origin = getattr(module, '__file__', None)
-        if origin is None or Path(origin).resolve() != expected:
-            pytest.fail(f'{module.__name__} imported from {origin}; expected {expected}', pytrace=False)
-    return module
+def lab_source_access(lab_html_snapshot):
+    return lab_html_snapshot
 
 
 @pytest.hookimpl(hookwrapper=True, tryfirst=True)

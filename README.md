@@ -134,7 +134,7 @@ Layout: the standalone single-file module `pythdragoras.py` sits at the top besi
 | `pythlib/season.py` | CLI that verifies residuals, rank bias, and propositions from the season table (`cumulative_test`, `rank_test`, `summary_markdown`; re-exports the generic `apply_exclusions` and tails) |
 | `pythlib/propositions.py` | Propositions, counterexamples, objections (spec in [docs/propositions.md](https://github.com/myon-bioinformatics/Aoi/blob/main/docs/propositions.md)) |
 | `pythlib/sets.py` | Names the conditions of registered propositions as sets, and judges ∩, ∪, ¬ expressions as propositions |
-| `pythlib/rule_search.py` | Exhaustively searches combinations of conditions ("or" of "and" groups) |
+| `pythlib/rule_search.py` | Exhaustively searches combinations of conditions ("or" of "and" groups) Input is projected JSONL rows; no Polars runtime. The explicit bitset backend needs only stdlib. |
 | `pythlib/season_sensitivity.py` | Sensitivity search varying annual-stat metrics, weights, and boundaries (standard library only) |
 | `pythlib/score_sensitivity.py` | Sensitivity analysis varying per-game runs on one axis only (incremental updates) |
 | `pythlib/littlebit_approx.py`, `pythlib/littlebit_prune.py`, `pythlib/littlebit_holdout.py` | Search that turns latent patterns of a candidate 0/1 matrix into candidate conditions, and its verification (experimental) |

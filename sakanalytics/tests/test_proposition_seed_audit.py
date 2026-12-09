@@ -62,7 +62,8 @@ def test_ci_resolves_aoi_at_runtime_without_source_hash_mode():
 
 
 def test_replay_seed_registry_from_all_2240_plans(monkeypatch):
-    inputs = {CYCLE/'league-laboratory.toml', CYCLE/'outputs/synthetic_p96_units.jsonl'}
+    plans = OUT/'skill-seed-plans.jsonl.gz'
+    inputs = {CYCLE/'league-laboratory.toml', CYCLE/'outputs/synthetic_p96_units.jsonl', plans}
     expected = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
     reads = []
     original = Path.open
@@ -72,10 +73,11 @@ def test_replay_seed_registry_from_all_2240_plans(monkeypatch):
         return original(path, *args, **kwargs)
     with monkeypatch.context() as patch:
         patch.setattr(Path, 'open', observed)
-        actual=audit.build(CYCLE,OUT/'skill-seed-plans.jsonl.gz')
+        actual=audit.build(CYCLE,plans)
     assert set(reads) == inputs and len(reads) == len(inputs)
     assert actual['inputs']['settings_sha256'] == expected[CYCLE/'league-laboratory.toml']
     assert actual['inputs']['annual_features_sha256'] == expected[CYCLE/'outputs/synthetic_p96_units.jsonl']
+    assert actual['inputs']['skill_plans_sha256'] == expected[plans]
     saved=json.loads((OUT/'seed-evaluation.json').read_text())
     own = Path(__file__).resolve().parents[1] / 'sakalib'
     sources = {
@@ -178,3 +180,12 @@ def test_missing_features_and_real_team_scope_are_explicit():
     got=audit.support(p,{'RF','RA','upper_half'})
     assert got['missing_features']==['inning_size'] and got['needs_identity_adapter']
     assert not got['supported']
+
+
+@pytest.mark.parametrize('payload', [b'not gzip', b'\x1f\x8b\x08'])
+def test_invalid_plan_stream_is_not_accepted(annual_input, tmp_path, payload):
+    import gzip
+    plans = tmp_path/'bad-plans.jsonl.gz'
+    plans.write_bytes(payload)
+    with pytest.raises((gzip.BadGzipFile, EOFError)):
+        audit.build(annual_input, plans)

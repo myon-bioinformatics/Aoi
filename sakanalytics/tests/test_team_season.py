@@ -1637,3 +1637,97 @@ def test_summary_input_rejects_duplicate_game_keys(tmp_path):
     games([("2024-04-01", "d", "g", 3, 2)]).write_ndjson(p)
     with pytest.raises(SystemExit, match="同じ試合"):
         read_games([p, p])
+
+
+@pytest.mark.parametrize("sims", [0, 5, 20])
+def test_simulation_reuses_invariant_probabilities(monkeypatch, sims):
+    """Seeded resampling uses the same Log5 values, not a new evaluation per draw."""
+    from unittest.mock import Mock
+    from sakalib import team_season as sa
+
+    tg = _four_team_season()
+    # Exercise a tie as well as repeated opponents; retain the same input for both analyses.
+    tie = tg.filter((pl.col("date") == "2024-04-01") & pl.col("team").is_in(["d", "g"]))
+    tie = tie.with_columns(pl.lit(1).alias("rf"), pl.lit(1).alias("ra"))
+    assert tie.height == 2 and tie.filter(pl.col("is_home")).height == 1
+    tg = pl.concat([tg, tie], how="vertical_relaxed")
+    home = tg.filter(pl.col("is_home"))
+    pairs = home.select("team", "opp").unique().height
+    paths = Mock(wraps=sa._season_paths)
+    log5 = Mock(wraps=sa.log5)
+    monkeypatch.setattr(sa, "_season_paths", paths)
+    monkeypatch.setattr(sa, "log5", log5)
+    result = sa.season_trajectory(tg, sims=sims, min_games=1)
+    assert result.height == 4
+    assert paths.call_count == 1 + sims
+    assert log5.call_count == (pairs if sims else 0)
+    log5.reset_mock()
+    result = sa.series_features(tg, sims=sims)
+    assert result.height == 4
+    assert log5.call_count == 2 * home.height
+
+
+def test_scoring_deficit_tail_counts_match_direct_observations():
+    from sakalib.team_season import SCORING_BANDS, scoring_deficit
+
+    # Repeated scores, all-zero scores, unequal game counts, missing integer
+    # scores within the range, and a separate league/year.
+    groups = {
+        (2024, "C", "d"): [0, 0, 0],
+        (2024, "C", "g"): [1, 1, 8, 8, 12],
+        (2024, "C", "t"): [2, 7, 20],
+        (2024, "P", "h"): [2, 3],
+        (2024, "P", "f"): [0, 5, 9],
+        (2025, "C", "d"): [3, 4],
+        (2025, "C", "g"): [1, 0, 0],
+        (2025, "P", "h"): [8],
+    }
+    tg = pl.DataFrame(
+        [{"season": s, "league": lg, "team": team, "rf": score}
+         for (s, lg, team), scores in groups.items() for score in scores],
+        schema_overrides={"season": pl.Int32},
+    )
+    actual = {(r["season"], r["team"]): r for r in scoring_deficit(tg).iter_rows(named=True)}
+    for (s, lg, team), scores in groups.items():
+        others = [v for (y, league, u), v in groups.items() if (y, league) == (s, lg) and u != team]
+        if not others:
+            assert (s, team) not in actual
+            continue
+        row = actual[s, team]
+        # Independent clipped-score identity: sum_k 1(score >= k)
+        # equals the number of integers in the band at or below score.
+        for name, (lo, hi) in {**SCORING_BANDS, "total": (1, None)}.items():
+            def average(values):
+                return sum(max(0, (min(x, hi) if hi is not None else x) - lo + 1)
+                           for x in values) / len(values)
+            expected = average(scores) - sum(average(v) for v in others) / len(others)
+            assert row[f"rf_def_{name}"] == pytest.approx(expected, abs=1e-12)
+
+
+def test_clinch_all_ties_remain_undecided():
+    from sakalib.team_season import _clinch_days
+    days = [[(0, "a", "b")], [(1, "a", "b")]]
+    assert _clinch_days(days, [None, None], {"C": ["a", "b"]}) == {
+        "in": {}, "out": {}, "decided": {}, "fixed": {},
+    }
+
+
+def test_pair34_diff_batched_columns():
+    from sakalib.team_season import _pair34_diff
+
+    # Two third-place teams, independently missing values, no partner for
+    # some groups, and the same ranks in a different season or league.
+    frame = pl.DataFrame({
+        "season": [2024] * 6 + [2025] * 2 + [2024] * 2,
+        "league": ["C"] * 5 + ["P"] + ["C"] * 2 + ["P"] * 2,
+        "team": list("abcdefghij"),
+        "rank": [3, 3, 4, 2, 5, 3, 3, 4, 1, 2],
+        "x": [2.0, 6.0, 8.0, 9.0, None, 10.0, 11.0, 13.0, 100.0, 200.0],
+        "y": [None, 4.0, 1.0, 3.0, 5.0, 7.0, None, 2.0, 9.0, 8.0],
+    })
+    got = _pair34_diff(frame, ["x", "y"]).sort("team")
+    assert got.select(frame.columns).equals(frame)
+    assert got["pair34_x_diff"].to_list() == [-6.0, -2.0, 4.0, None, None, None, -2.0, 2.0, None, None]
+    assert got["pair34_y_diff"].to_list() == [None, 3.0, -3.0, None, None, None, None, None, None, None]
+    assert _pair34_diff(frame, []).equals(frame)
+    assert _pair34_diff(frame.head(0), ["x", "y"]).height == 0

@@ -250,9 +250,14 @@ def scoring_deficit(tg: pl.DataFrame) -> pl.DataFrame:
     tails: dict[tuple, dict[int, float]] = {}
     league_of: dict[tuple, str] = {}
     for (season, team, league), g in tg.group_by(["season", "team", "league"]):
-        rf = g["rf"].to_list()
-        n = len(rf)
-        tails[(season, team)] = {k: sum(r >= k for r in rf) / n for k in range(1, max(rf, default=0) + 1)}
+        rf = Counter(g["rf"])
+        n = sum(rf.values())
+        remaining = sum(count for score, count in rf.items() if score > 0)
+        tail = {}
+        for k in range(1, max(rf, default=0) + 1):
+            tail[k] = remaining / n
+            remaining -= rf[k]
+        tails[(season, team)] = tail
         league_of[(season, team)] = league
     rows = []
     for (season, team), t in tails.items():
@@ -536,23 +541,25 @@ def boundary_features(tg: pl.DataFrame, st: pl.DataFrame) -> pl.DataFrame:
       max_lose_streak_d              : 最長連敗 − 同じ年・同じリーグの他球団の平均
     最終順位を使う指標（vs_upper など）は、勝ち負けで決まった順位から逆にたどる面がある（相手の順位も自分との試合で決まる）。
     """
-    rank = {(r["season"], r["team"]): (r["rank"], r["league"], r["upper_half"]) for r in st.iter_rows(named=True)}
+    rank = {(s, t): (r, lg, up) for s, t, r, lg, up in
+            st.select("season", "team", "rank", "league", "upper_half").iter_rows()}
+    sizes = Counter((s, lg) for (s, _), (_, lg, _) in rank.items())
     rows = []
     for (season, team), g in tg.sort("date").group_by(["season", "team"], maintain_order=True):
         my_rank, league, _ = rank[(season, team)]
-        res = [(a > b) - (a < b) for a, b in zip(g["rf"].to_list(), g["ra"].to_list())]
+        rf, ra = g["rf"].to_list(), g["ra"].to_list()
+        res = [(a > b) - (a < b) for a, b in zip(rf, ra)]
         opps = g["opp"].to_list()
         same = [(r, rank[(season, o)]) for r, o in zip(res, opps) if rank[(season, o)][1] == league]
         def wpct(rs):
             w, l_ = sum(x > 0 for x in rs), sum(x < 0 for x in rs)
             return w / (w + l_) if w + l_ else None
         other34 = {3: 4, 4: 3}.get(my_rank)
-        rf, ra = g["rf"].to_list(), g["ra"].to_list()
         half = len(rf) // 2
         win_s, lose_s = _streaks(res)
         near = [r for r, (rk, _, _) in same if abs(rk - my_rank) == 1]
         pair = [r for r, (rk, _, _) in same if rk == other34] if other34 else []
-        size = sum(1 for k, v in rank.items() if k[0] == season and v[1] == league)
+        size = sizes[season, league]
         cut = size // 2  # 上位半分の最後の順位（6球団なら3位）
         rows.append({
             "season": season, "team": team,
@@ -574,14 +581,7 @@ def boundary_features(tg: pl.DataFrame, st: pl.DataFrame) -> pl.DataFrame:
     out = out.with_columns(focus_gap=pl.col("vs_battle_wpct") - pl.col("vs_top_wpct"))
     over = ["season", "league"]
     out = out.with_columns(**{f"{c}_d": _vs_others(c, over) for c in ("max_lose_streak", "vs_lower_wpct")})
-    # 3位と4位の間で、相手（4位なら3位、3位なら4位。同率で複数いれば平均）との差
-    is34 = pl.col("rank").is_in([3, 4])
-    for c in ("vs_lower_wpct", "vs_battle_wpct", "focus_gap"):
-        partner = out.filter(is34).group_by([*over, "rank"]).agg(pl.col(c).mean().alias("_m"))
-        partner = partner.with_columns(rank=7 - pl.col("rank"))  # 3 ↔ 4
-        out = out.join(partner, on=[*over, "rank"], how="left").with_columns(
-            **{f"pair34_{c}_diff": pl.when(is34).then(pl.col(c) - pl.col("_m"))}).drop("_m")
-    return out.drop("league", "rank")
+    return _pair34_diff(out, ["vs_lower_wpct", "vs_battle_wpct", "focus_gap"]).drop("league", "rank")
 
 
 def _others_mean(x: pl.Expr, over=("season", "league")) -> pl.Expr:
@@ -868,22 +868,18 @@ def _clinch_days(days: list[list[tuple]], winners: list, members_by_league: dict
             hi = {t: (w[t] + left[t]) / (w[t] + left[t] + l_[t]) if w[t] + left[t] + l_[t] else None for t in members}
             lo = {t: w[t] / (w[t] + l_[t] + left[t]) if w[t] + l_[t] + left[t] else None for t in members}
             for t in members:
-                if t in fixed or hi[t] is None or lo[t] is None:
+                if (t in fixed and lg in decided) or hi[t] is None or lo[t] is None:
                     continue
-                others = [u for u in members if u != t]
-                best = 1 + sum(lo[u] is not None and lo[u] > hi[t] for u in others)
-                worst = len(members) - sum(hi[u] is not None and hi[u] < lo[t] for u in others)
-                if best == worst:
-                    fixed[t] = (i, left[t], best)
-            if lg in decided:
-                continue
-            for t in members:
-                others = [u for u in members if u != t]
-                if t not in out and hi[t] is not None and sum(lo[u] is not None and lo[u] > hi[t] for u in others) >= k:
-                    out[t] = (i, left[t])
-                if t not in inn and lo[t] is not None and sum(hi[u] is not None and hi[u] < lo[t] for u in others) >= len(members) - k:
-                    inn[t] = (i, left[t])
-            if all(t in inn or t in out for t in members):
+                above = sum(lo[u] is not None and lo[u] > hi[t] for u in members if u != t)
+                below = sum(hi[u] is not None and hi[u] < lo[t] for u in members if u != t)
+                if t not in fixed and 1 + above == len(members) - below:
+                    fixed[t] = (i, left[t], 1 + above)
+                if lg not in decided:
+                    if t not in out and above >= k:
+                        out[t] = (i, left[t])
+                    if t not in inn and below >= len(members) - k:
+                        inn[t] = (i, left[t])
+            if lg not in decided and all(t in inn or t in out for t in members):
                 decided[lg] = i
     return {"in": inn, "out": out, "decided": decided, "fixed": fixed}
 
@@ -917,17 +913,17 @@ def clinch_dates(tg: pl.DataFrame) -> pl.DataFrame:
         for t in sorted({t for games in days for _, h, a in games for t in (h, a)}):
             members.setdefault(league_of[(season, t)], []).append(t)
         c = _clinch_days(days, winners, members)
+        fw, fl = Counter(), Counter()
+        for _, h, a, hs, as_ in played_on:
+            for u, my, op in ((h, hs, as_), (a, as_, hs)):
+                fw[u] += my > op
+                fl[u] += my < op
         for lg, ms in members.items():
             lg_days = [i for i, games in enumerate(days) if any(h in ms or a in ms for _, h, a in games)]
             o0, o1 = (date.fromisoformat(dates[i]).toordinal() for i in (lg_days[0], lg_days[-1]))
 
             def x(i):
                 return (date.fromisoformat(dates[i]).toordinal() - o0) / (o1 - o0) if o1 > o0 else None
-            fw, fl = Counter(), Counter()
-            for _, h, a, hs, as_ in played_on:
-                for u, my, op in ((h, hs, as_), (a, as_, hs)):
-                    fw[u] += my > op
-                    fl[u] += my < op
             fwp = {u: fw[u] / (fw[u] + fl[u]) if fw[u] + fl[u] else 0.0 for u in ms}
             upper = {u for u in ms if 1 + sum(fwp[v] > fwp[u] for v in ms) <= len(ms) // 2}   # 最終の上位半分（同率は上位側）
             for t in ms:
@@ -945,10 +941,7 @@ def clinch_dates(tg: pl.DataFrame) -> pl.DataFrame:
                     return {f"{prefix}_rd_g": sum(my - op for my, op, _ in games) / len(games) if games else None,
                             f"{prefix}_wl_vs_upper": net(lambda o: o in ms and o in upper),
                             f"{prefix}_wl_vs_lower": net(lambda o: o in ms and o not in upper)}
-                for di, h, a, hs, as_ in played_on:
-                    if t not in (h, a):
-                        continue
-                    my, op = (hs, as_) if t == h else (as_, hs)
+                for di, my, op, _ in mine:
                     q = part["live" if di <= cut else "dead"]
                     q[0] += my > op
                     q[1] += my < op
@@ -1188,10 +1181,12 @@ def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = 
                               wave_fit(rk, waves[lg], info["lo"], info["hi"]), cr)
             return out
 
-        actual = fit(_season_paths(days, grid, winners))
+        paths = _season_paths(days, grid, winners)
+        actual = fit(paths)
+        match_prob = {(h, a): log5(pct[h], pct[a]) for h, a in dict.fromkeys(pairs)} if sims else {}
         rng, base, settles = random.Random(season * 1000 + 22), Counter(), {t: [] for t in actual}
         for _ in range(sims):
-            sim = [None if win is None else (h if rng.random() < log5(pct[h], pct[a]) else a)
+            sim = [None if win is None else (h if rng.random() < match_prob[h, a] else a)
                    for win, (h, a) in zip(winners, pairs)]
             for t, (rk, wl, wv, _) in fit(_season_paths(days, grid, sim)).items():
                 for name, s_ in (("rank", rk), ("wl", wl)):
@@ -1201,7 +1196,6 @@ def season_trajectory(tg: pl.DataFrame, sims: int = TRAJ_SIMS, min_games: int = 
                 settles[t].append(math.inf if wv["settle_x"] is None else wv["settle_x"])
                 if t in clinch_x:
                     base[(t, "wl", "after")] += wl["peak"] and wl["peak_x"] > clinch_x[t]
-        paths = _season_paths(days, grid, winners)
         for lg, info in grid.items():
             n_teams = len(info["teams"])
             for t in info["teams"]:
@@ -1317,8 +1311,8 @@ def series_features(tg: pl.DataFrame, sims: int = TRAJ_SIMS) -> pl.DataFrame:
         actual = {t: _series_stats(t, series[t], winners, prob[t]) for t in by_team}
         rng, reps = random.Random(season * 1000 + 24), {t: [] for t in by_team}
         for _ in range(sims):
-            sim = [None if win is None else (h if rng.random() < log5(pct[h], pct[a]) else a)
-                   for win, (h, a) in zip(winners, pairs)]
+            sim = [None if win is None else (h if rng.random() < prob[h][g] else a)
+                   for g, (win, (h, a)) in enumerate(zip(winners, pairs))]
             for t in by_team:
                 reps[t].append(_series_stats(t, series[t], sim, prob[t]))
         for t, a in actual.items():
@@ -1363,12 +1357,15 @@ def _pair34_diff(out: pl.DataFrame, cols: list[str]) -> pl.DataFrame:
     """3位と4位の間で、相手（4位なら3位、3位なら4位。同率で複数いれば平均）との差。他の順位は空。"""
     over = ["season", "league"]
     is34 = pl.col("rank").is_in([3, 4])
-    for c in cols:
-        partner = out.filter(is34).group_by([*over, "rank"]).agg(pl.col(c).mean().alias("_m"))
-        partner = partner.with_columns(rank=7 - pl.col("rank"))  # 3 ↔ 4
-        out = out.join(partner, on=[*over, "rank"], how="left").with_columns(
-            **{f"pair34_{c}_diff": pl.when(is34).then(pl.col(c) - pl.col("_m"))}).drop("_m")
-    return out
+    if not cols:
+        return out
+    means = {c: f"_pair34_mean_{c}" for c in cols}
+    partner = out.filter(is34).group_by([*over, "rank"]).agg(
+        [pl.col(c).mean().alias(m) for c, m in means.items()])
+    partner = partner.with_columns(rank=7 - pl.col("rank"))  # 3 ↔ 4
+    return out.join(partner, on=[*over, "rank"], how="left").with_columns(
+        **{f"pair34_{c}_diff": pl.when(is34).then(pl.col(c) - pl.col(m))
+           for c, m in means.items()}).drop(list(means.values()))
 
 
 def opponent_adjusted(tg: pl.DataFrame, st: pl.DataFrame) -> pl.DataFrame:

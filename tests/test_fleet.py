@@ -37,6 +37,7 @@ ACCEPTED = {
     "vendor/PythDRagoras-LICENSE",
     "vendor/cacherecycle.py",
     "vendor/CaChereCyCle-LICENSE",
+    "AGENTS.md",  # 📜 written for this repository in the parent
 }  # 🔁 locked destinations; they follow main
 ACTION_PINS = {
     "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",

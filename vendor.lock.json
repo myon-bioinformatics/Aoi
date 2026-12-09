@@ -81,6 +81,15 @@
       "destination": "vendor/CaChereCyCle-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/myon-bioinformatics",
+      "ref": "main",
+      "commit": "5c2e011771d75ba7473381bb606bce4d7e88fce4",
+      "source": "templates/agents/SakAnalytics.md",
+      "destination": "AGENTS.md",
+      "blob_sha": "306b7ad9a4f4f816cdc97f36feaf99555b9a8e29",
+      "sha256": "244687d639b7ca9937c01ea8d2525812ea926ce5f1f5dfb16533b1b0078738aa"
     }
   ]
 }

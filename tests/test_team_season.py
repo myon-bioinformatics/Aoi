@@ -26,6 +26,25 @@ def test_unknown_team_is_an_error_not_a_silent_drop():
         to_team_games(games([("2024-04-01", "d", "x", 1, 0)]), TEAMS)
 
 
+def test_team_game_expansion_stable_order_and_eighth_nulls():
+    frame = games([("2024-04-02", "d", "g", 2, 1),
+                   ("2024-04-01", "g", "d", 3, 2),
+                   ("2024-04-01", "d", "g", 4, 0)])
+    frame = frame.with_columns(hs8=pl.Series([0, 1, 3]), as8=pl.Series([0, None, 0]))
+    tg = to_team_games(frame, TEAMS)
+    assert tg.select("date", "team", "opp", "rf", "ra", "is_home", "rf8", "ra8").rows()[:4] == [
+        ("2024-04-01", "d", "g", 4, 0, True, 3, 0),
+        ("2024-04-01", "d", "g", 2, 3, False, None, 1),
+        ("2024-04-01", "g", "d", 3, 2, True, 1, None),
+        ("2024-04-01", "g", "d", 0, 4, False, 0, 3),
+    ]
+    assert tg.height == 6 and tg.schema["season"] == pl.Int32
+    empty = to_team_games(frame.head(0), TEAMS)
+    assert empty.height == 0 and empty.schema == tg.schema
+    with pytest.raises(ValueError, match="eighth-inning"):
+        to_team_games(frame.drop("hs8"), TEAMS)
+
+
 def test_counts_bins_and_spread():
     st = chunichi([(3, 2), (2, 1), (4, 2), (6, 1), (1, 2), (0, 8), (2, 2)])
     assert (st["W"], st["L"], st["T"], st["G"]) == (4, 2, 1, 7)
@@ -1620,6 +1639,32 @@ def test_summary_input_rejects_duplicate_game_keys(tmp_path):
     games([("2024-04-01", "d", "g", 3, 2)]).write_ndjson(p)
     with pytest.raises(SystemExit, match="同じ試合"):
         read_games([p, p])
+    content = p.read_text(encoding="utf-8")
+    p.write_text(content + content, encoding="utf-8")
+    with pytest.raises(SystemExit, match="同じ試合"):
+        read_games([p])
+
+
+def test_read_games_selects_observed_fields_and_preserves_null_scores(tmp_path):
+    import json
+    from sakalib.team_season import read_games
+
+    p, q = tmp_path / "first.jsonl", tmp_path / "second.jsonl"
+    first = {"key": "a", "date": "2024-04-01", "home": "d", "away": "g",
+             "hs": 3, "as": 2, "hs8": 1, "as8": 1, "unused": "観測"}
+    second = {**first, "key": "b", "hs": None, "as8": None}
+    p.write_text("\n".join(json.dumps(r) for r in (first, second)) + "\n", encoding="utf-8")
+    plain = {k: v for k, v in first.items() if k not in ("hs8", "as8")}
+    q.write_text(json.dumps({**plain, "key": "c"}) + "\n", encoding="utf-8")
+    frame = read_games([p])
+    assert frame.columns == ["key", "date", "home", "away", "hs", "as", "hs8", "as8"]
+    assert frame["hs"].to_list() == [3, None] and frame["as8"].to_list() == [1, None]
+    combined = read_games([p, q])
+    assert combined.columns == ["key", "date", "home", "away", "hs", "as"]
+    assert combined["key"].to_list() == ["a", "b", "c"]
+    q.write_text(json.dumps({**plain, "key": None}) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="game identity"):
+        read_games([q])
 
 
 @pytest.mark.parametrize("sims", [0, 5, 20])

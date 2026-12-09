@@ -148,24 +148,36 @@ TOLERANCES = {
 
 
 def to_team_games(games: pl.DataFrame, teams: dict[str, dict]) -> pl.DataFrame:
-    """1試合1行 → 両チーム視点の2行。teams = {code: {"name": .., "league": ..}}。"""
+    """1試合1行 → 両チーム視点の2行。表の作成は最後の一回だけ。"""
     unknown = (set(games["home"]) | set(games["away"])) - set(teams)
-    if unknown:  # 黙って捨てない
+    if unknown:
         raise ValueError(f"teams に定義のないチーム: {sorted(unknown)}")
-    eighth = "hs8" in games.columns   # 8 回までの得点（あるときだけ。win_loss_split_eighth が使う）
-    home = games.select("date", team="home", opp="away", rf="hs", ra="as", is_home=pl.lit(True),
-                        **({"rf8": "hs8", "ra8": "as8"} if eighth else {}))
-    away = games.select("date", team="away", opp="home", rf="as", ra="hs", is_home=pl.lit(False),
-                        **({"rf8": "as8", "ra8": "hs8"} if eighth else {}))
-    return (
-        pl.concat([home, away])
-        .with_columns(
-            season=pl.col("date").str.slice(0, 4).cast(pl.Int32),
-            league=pl.col("team").replace_strict({k: v["league"] for k, v in teams.items()}),
-            team_name=pl.col("team").replace_strict({k: v["name"] for k, v in teams.items()}),
-        )
-        .sort("date", "team")
-    )
+    eighth = "hs8" in games.columns
+    if eighth != ("as8" in games.columns):
+        raise ValueError("incomplete eighth-inning column pair")
+    columns = ["date", "home", "away", "hs", "as"] + (["hs8", "as8"] if eighth else [])
+    rows = []
+    for day, home, away, hs, a_s, *extra in games.select(*columns).iter_rows():
+        season = int(day[:4])
+        for team, opp, rf, ra, is_home in ((home, away, hs, a_s, True), (away, home, a_s, hs, False)):
+            scores8 = tuple(extra if is_home else reversed(extra))
+            rows.append((day, team, opp, rf, ra, is_home, *scores8,
+                         season, teams[team]["league"], teams[team]["name"]))
+    # Former concatenation placed home rows before away rows for equal keys.
+    rows.sort(key=lambda r: (r[0], r[1], not r[5]))
+    schema = {"date": pl.Utf8, "team": pl.Utf8, "opp": pl.Utf8,
+              "rf": games.schema["hs"], "ra": games.schema["as"], "is_home": pl.Boolean,
+              **({"rf8": games.schema["hs8"], "ra8": games.schema["as8"]} if eighth else {}),
+              "season": pl.Int32, "league": pl.Utf8, "team_name": pl.Utf8}
+    # Both perspectives use the same score type, including an all-null side.
+    for left, right in (("rf", "ra"), *([("rf8", "ra8")] if eighth else [])):
+        if schema[left] == pl.Null:
+            schema[left] = schema[right]
+        if schema[right] == pl.Null:
+            schema[right] = schema[left]
+        if schema[left] != schema[right]:
+            raise ValueError("home and away score types differ")
+    return pl.DataFrame(rows, schema=schema, orient="row")
 
 
 def _sign(x: int) -> int:
@@ -1861,17 +1873,39 @@ def load_config(path: Path) -> dict:
 
 
 def read_games(paths) -> pl.DataFrame:
-    """日程の観測を1つ以上読んでつなぐ。取得元ごとの余分な列は落とし、同じ試合（key）の重なりは止める。"""
-    cols = ["key", "date", "home", "away", "hs", "as"]
-    frames = [pl.read_ndjson(p, infer_schema_length=None) for p in paths]
-    if all({"hs8", "as8"} <= set(f.columns) for f in frames):   # 8 回までの得点は、すべての観測にあるときだけ残す
-        cols += ["hs8", "as8"]
-    parts = [f.select(cols) for f in frames]
-    games = pl.concat(parts, how="vertical_relaxed")
-    dup = games.filter(pl.col("key").is_duplicated()).get_column("key")
-    if dup.len():
-        raise SystemExit(f"同じ試合が2つの観測にある: {sorted(set(dup))[:5]}")
-    return games
+    """JSONLを一度ずつ読み、余分な列を保持せず、同じ試合（key）の重なりを止める。"""
+    base = ("key", "date", "home", "away", "hs", "as")
+    extra = ("hs8", "as8")
+    rows, seen = [], set()
+    eighth = True
+    for path in paths:
+        fields = set()
+        with Path(path).open(encoding="utf-8") as source:
+            for number, line in enumerate(source, 1):
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                if not isinstance(row, dict):
+                    raise ValueError(f"{path}:{number}: expected an observation object")
+                fields.update(row)
+                if any(not isinstance(row.get(c), str) or not row[c] for c in base[:4]):
+                    raise ValueError(f"{path}:{number}: missing or invalid game identity")
+                key = row["key"]
+                if key in seen:
+                    raise SystemExit(f"同じ試合が2つの観測にある: {key!r}")
+                seen.add(key)
+                rows.append(tuple(row.get(c) for c in base + extra))
+        if set(base) - fields:
+            raise ValueError(f"{path}: missing game fields {sorted(set(base) - fields)}")
+        eighth &= set(extra) <= fields
+    if not rows:
+        raise ValueError("no game observations")
+    columns = base + extra if eighth else base
+    if not eighth:
+        for i, row in enumerate(rows):
+            rows[i] = row[:len(base)]
+    return pl.DataFrame(rows, schema=list(columns), orient="row", infer_schema_length=None,
+                        schema_overrides={c: pl.Utf8 for c in base[:4]})
 
 
 def main(argv=None) -> int:

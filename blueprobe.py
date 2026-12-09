@@ -1572,10 +1572,17 @@ def _names_observe(html: str, url: str | None = None) -> dict:
 
 
 def _capture_html(capture: dict) -> str:
-    """btk-browser-dom/1 または html-snapshot/1 の html（names・headings で共通）。"""
-    if capture.get("schema") not in ("btk-browser-dom/1", "html-snapshot/1") or not isinstance(capture.get("html"), str):
+    """Read a saved DOM, checking the browser producer's HTML byte identity."""
+    if (not isinstance(capture, dict) or capture.get("schema") not in ("btk-browser-dom/1", "html-snapshot/1")
+            or not isinstance(capture.get("html"), str)):
         raise ValueError("expected btk-browser-dom/1 or html-snapshot/1")
-    return capture["html"]
+    html = capture["html"]
+    if capture["schema"] == "btk-browser-dom/1":
+        if capture.get("source_kind") != "dom" or not isinstance(capture.get("url"), str) or not capture["url"]:
+            raise ValueError("expected a browser DOM capture with a source URL")
+        if hashlib.sha256(html.encode("utf-8")).hexdigest() != capture.get("html_sha256"):
+            raise ValueError("browser DOM html_sha256 mismatch or missing")
+    return html
 
 
 def _names_observe_capture(capture: dict) -> dict:

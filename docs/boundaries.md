@@ -30,3 +30,9 @@ The "fetching and looking" side (supplying saved bodies, and generating and chec
 may be more naturally owned by QueRyu than BlueProbe, since QueRyu already has fetching, provenance, and `Cache.snapshot()`.
 In that case BlueProbe narrows to "reading and reporting observations" and holds only the supplier contract (`docs/contract/v1/snapshot.md`).
 Where to put it is undecided (open question).
+
+## BrowserTestKit: real execution and static observation
+
+BrowserTestKit owns navigation, browser-rendered DOM, accessible names, layout and interaction evidence. BlueProbe owns the offline structure, names, headings, ID reference, asset and structure-diff observations. Reuse the existing `btk-browser-dom/1` capture rather than launching another browser or copying a static parser. The saved HTML, URL and `source_kind: dom` must be present; BlueProbe checks the UTF-8 SHA-256 against `html_sha256` before parsing. An invalid capture is an input error, not a negative observation. `html-snapshot/1` is a separate acquisition contract: its response hash describes source bytes, not necessarily UTF-8 re-encoded HTML.
+
+A valid HTML hash establishes byte consistency only. It does not authenticate the producer, verify the captured page's contents, or prove that the ARIA snapshot or rendered text is simultaneous with the HTML. Static findings are browser-test candidates, not claims of runtime behavior. Browser receipts can in turn become BlueProbe's offline regression inputs.

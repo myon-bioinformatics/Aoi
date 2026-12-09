@@ -140,6 +140,23 @@ def test_real_pages_agree_with_chromium(name):
                       **EXPECTED[name]}
 
 
+@pytest.mark.parametrize("change", ["html", "html_sha256", "source_kind", "url"])
+def test_browser_capture_rejects_missing_or_changed_evidence(change, tmp_path, capsys):
+    capture = json.loads((PAGES / "web-ui-examples-index.json").read_text(encoding="utf-8"))
+    if change == "html":
+        capture["html"] += "<button>changed</button>"
+    else:
+        del capture[change]
+    for observe in (an.observe_capture, ho.observe_capture):
+        with pytest.raises(ValueError):
+            observe(capture)
+    path = tmp_path / "capture.json"
+    path.write_text(json.dumps(capture), encoding="utf-8")
+    for command in ("names", "headings", "references"):
+        assert blueprobe.main([command, str(path)]) == 2
+        assert capsys.readouterr().err
+
+
 def test_css_generated_names_are_reported_separately():
     capture = json.loads((PAGES / "myon-bioinformatics-github-io-index.json").read_text(encoding="utf-8"))
     report = an.observe_capture(capture)

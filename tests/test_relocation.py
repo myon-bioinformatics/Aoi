@@ -203,8 +203,9 @@ def test_suite_requires_successful_observations_and_effective_mutation(
 
     def run_bytes(argv, **kwargs):
         code = returncodes[len(calls)]
+        stdout = b"changed" if provider_status == "output_changed" and calls else b"same"
         calls.append(argv)
-        return subprocess.CompletedProcess(argv, code, stdout=b"same", stderr=b"")
+        return subprocess.CompletedProcess(argv, code, stdout=stdout, stderr=b"")
 
     def probe(root, files, *, observe):
         for index in range(len(returncodes)):
@@ -227,6 +228,9 @@ def test_suite_requires_successful_observations_and_effective_mutation(
     assert row["report"]["provider_status"] == provider_status
     assert [item["returncode"] for item in row["report"]["observations"]] == returncodes
     assert len(calls) == len(returncodes)
+    if expected == "failed":
+        baseline, candidate = row["report"]["observations"]
+        assert baseline["stdout_sha256"] != candidate["stdout_sha256"]
 
 def test_evidence_inventory_allows_reordering_but_not_omissions_or_duplicate_receipts():
     exact = na.reconcile_evidence_ids(["alpha", "beta"], ["beta", "alpha"])

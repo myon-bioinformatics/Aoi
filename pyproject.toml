@@ -7,10 +7,10 @@ name = "sakanalytics"
 version = "0.1.0"
 description = "数字は語る。だが、まだ語りきっていないことがある（Aoi の sakanalytics/ から独立）"
 requires-python = ">=3.12"
-# 📦 実行時の依存は無い（sakanalytics.py は標準ライブラリだけ）。polars は sakalib/ の内部解析用で dev グループ。
+# 📦 実行時の依存は無い（sakalib.metrics は標準ライブラリだけ）。polars は内部解析用で dev グループ。
 dependencies = []
 
-# 🧰 uv tool: `uv tool install .` で sakanalytics.py 1 ファイルがそのまま `sakanalytics` コマンドになる（ビルダーの写しは要らない）
+# 🧰 uv tool: `uv tool install .` で公開入口と sakalib を配布する。
 [project.scripts]
 sakanalytics = "sakanalytics:main"
 
@@ -19,9 +19,13 @@ dev = ["pytest>=9.1.1", "polars>=2.0.0"]
 
 [tool.setuptools]
 py-modules = ["sakanalytics"]
+packages = ["sakalib"]
+
+[tool.setuptools.package-data]
+sakalib = ["*.sql"]
 
 [tool.uv]
-# uv run / uv sync ではこのリポジトリを入れない（テストはパスで読む）。uv tool install . は上の setuptools で 1 ファイルを入れる
+# uv run / uv sync ではこのリポジトリを入れない（テストはパスで読む）。uv tool install . は上の setuptools で入口とパッケージを入れる
 package = false
 
 [tool.pytest.ini_options]

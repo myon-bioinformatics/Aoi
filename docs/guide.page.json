@@ -90,8 +90,8 @@
                     "steps": [
                       {
                         "id": "get",
-                        "title": "📥 ファイルを置く",
-                        "command": "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/SakAnalytics/main/sakanalytics.py",
+                        "title": "📥 リポジトリを取得",
+                        "command": "git clone https://github.com/myon-bioinformatics/SakAnalytics.git && cd SakAnalytics",
                         "needs": "🌐 ネットワーク"
                       },
                       {
@@ -123,8 +123,8 @@
                     "steps": [
                       {
                         "id": "get",
-                        "title": "📥 ファイルを置く",
-                        "command": "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/SakAnalytics/main/sakanalytics.py",
+                        "title": "📥 リポジトリを取得",
+                        "command": "git clone https://github.com/myon-bioinformatics/SakAnalytics.git && cd SakAnalytics",
                         "needs": "🌐 ネットワーク"
                       },
                       {

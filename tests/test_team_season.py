@@ -3,7 +3,8 @@ import math
 import polars as pl
 import pytest
 
-from sakalib.team_season import K_FIXED, add_rank, season_table, to_team_games
+from sakalib.team_season import K_FIXED, season_table, to_team_games
+from sakalib.team_summary import TEAM_GAME_COLUMNS, summarize_team_games
 
 TEAMS = {"d": {"name": "中日", "league": "C"}, "g": {"name": "巨人", "league": "C"},
          "t": {"name": "阪神", "league": "C"}, "h": {"name": "ソフトバンク", "league": "P"}}
@@ -48,17 +49,6 @@ def test_pythag_and_logit_resid():
 def test_k_eff_null_when_runs_equal():
     st = chunichi([(3, 2), (1, 2)])
     assert st["k_eff"] is None and st["logit_resid"] == pytest.approx(0.0)
-
-
-def test_rank_within_league_with_tie_flag():
-    st = pl.DataFrame({
-        "season": [2024] * 5, "team": ["a", "b", "c", "d", "e"], "league": ["C", "C", "C", "C", "P"],
-        "wpct": [0.6, 0.5, 0.5, 0.4, 0.3],
-    })
-    r = add_rank(st).sort("team")
-    assert r["rank"].to_list() == [1, 2, 2, 4, 1]  # 同率は小さい順位にそろえ、次は飛ばす
-    assert r["rank_tie"].to_list() == [False, True, True, False, False]
-    assert r["league_size"].to_list() == [4, 4, 4, 4, 1]
 
 
 def test_interleague_games_count_for_both_leagues():
@@ -1580,18 +1570,7 @@ def test_cli_refuses_a_bad_wave_eps(tmp_path, capsys, bad):
 
 # The same SQL is consumed by a browser via MAKIMONO's DuckDB queryIPC.
 def _sql_summary(tg):
-    import sqlite3
-    from contextlib import closing
-    from sakalib.team_season import team_summary_sql
-
-    columns = ("season", "team", "team_name", "league", "rf", "ra", "is_home")
-    with closing(sqlite3.connect(":memory:")) as db:
-        db.row_factory = sqlite3.Row
-        db.execute("CREATE TABLE team_games (season INTEGER, team TEXT, team_name TEXT, "
-                   "league TEXT, rf INTEGER, ra INTEGER, is_home BOOLEAN)")
-        db.executemany("INSERT INTO team_games VALUES (?, ?, ?, ?, ?, ?, ?)",
-                       tg.select(*columns).iter_rows())
-        return [dict(r) for r in db.execute(team_summary_sql())]
+    return summarize_team_games(tg.select(*TEAM_GAME_COLUMNS).iter_rows())
 
 
 @pytest.mark.parametrize("rows", [
@@ -1600,11 +1579,16 @@ def _sql_summary(tg):
     [("2024-04-01", "d", "g", 3, 0), ("2024-04-02", "g", "t", 2, 1),
      ("2024-04-03", "t", "d", 4, 1), ("2025-04-01", "d", "h", 2, 0)],
 ])
-def test_portable_summary_matches_polars(rows):
+def test_portable_summary_is_used_by_full_table(rows, monkeypatch):
+    from unittest.mock import Mock
+    from sakalib import team_season as sa
+    call = Mock(wraps=summarize_team_games)
+    monkeypatch.setattr(sa, "summarize_team_games", call)
     from sakalib.team_season import null_nonfinite
     tg = to_team_games(games(rows), TEAMS)
-    legacy, _ = null_nonfinite(season_table(tg, trajectory={"sims": 1}))
-    expected = {(r["season"], r["team"]): r for r in legacy.iter_rows(named=True)}
+    full, _ = null_nonfinite(season_table(tg, trajectory={"sims": 1}))
+    assert call.call_count == 1
+    expected = {(r["season"], r["team"]): r for r in full.iter_rows(named=True)}
     actual = _sql_summary(tg)
     assert len(actual) == len(expected)
     for row in actual:
@@ -1629,6 +1613,15 @@ def test_portable_summary_missing_scores_and_undefined_rates():
     assert d["rank"] is d["upper_half"] is None
     assert not d["rank_tie"]
     assert _sql_summary(tg.head(0)) == []
+    with pytest.raises(ValueError, match="observed scores"):
+        season_table(tg, trajectory={"sims": 1})
+
+
+def test_full_table_has_no_rank_for_all_ties():
+    tg = to_team_games(games([("2024-04-01", "d", "g", 1, 1)]), TEAMS)
+    for row in season_table(tg, trajectory={"sims": 1}).iter_rows(named=True):
+        assert row["wpct"] is row["rank"] is row["upper_half"] is None
+        assert row["rank_tie"] is False and row["vs_near_net"] is None
 
 
 def test_summary_input_rejects_duplicate_game_keys(tmp_path):

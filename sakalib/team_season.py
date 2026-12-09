@@ -125,11 +125,11 @@ _TOP = str(Path(__file__).resolve().parents[1])
 if _TOP not in sys.path:
     sys.path.insert(1, _TOP)
 
+from sakalib.team_summary import TEAM_GAME_COLUMNS, summarize_team_games
 from sakanalytics import check_eps, lift, pythagorean_balance
 
 K_FIXED = 1.83
 PYTHAGENPAT_EXP = 0.287
-BINS = (1, 2, 3, 4)  # 4 は「4点以上」
 
 # 名前のなかった許容値（暗黙の ε）に名前をつける。値は変えていない。--meta-out で出力に記録する。
 # ε の数値と扱いは今後決める。ここに置いた値は「今まで使っていた値」の記録で、推奨値ではない。
@@ -545,7 +545,8 @@ def boundary_features(tg: pl.DataFrame, st: pl.DataFrame) -> pl.DataFrame:
         other34 = {3: 4, 4: 3}.get(my_rank)
         half = len(rf) // 2
         win_s, lose_s = _streaks(res)
-        near = [r for r, (rk, _, _) in same if abs(rk - my_rank) == 1]
+        same = [(r, values) for r, values in same if values[0] is not None]
+        near = [r for r, (rk, _, _) in same if my_rank is not None and abs(rk - my_rank) == 1]
         pair = [r for r, (rk, _, _) in same if rk == other34] if other34 else []
         size = sizes[season, league]
         cut = size // 2  # 上位半分の最後の順位（6球団なら3位）
@@ -1791,41 +1792,35 @@ def _spread(col: pl.Expr, name: str) -> list[pl.Expr]:
     ]
 
 
-def team_summary_sql() -> str:
-    """Portable basic season aggregation for validated to_team_games() rows.
-
-    The SQL is also a standalone browser-build input, without importing Polars.
-    Unlike the full legacy table, undefined win rates and their ranks are NULL.
-    """
-    return Path(__file__).with_suffix(".sql").read_text(encoding="utf-8")
-
-
 def season_table(tg: pl.DataFrame, trajectory: dict | None = None, wave_eps: float | None = None) -> pl.DataFrame:
+    # Detailed research measures require observed scores; the standalone SQL
+    # summary also supports incomplete observations without fabricating wins.
+    if tg["rf"].null_count() or tg["ra"].null_count():
+        raise ValueError("season_table requires observed scores")
+    counts = ("G", "W", "L", "T", "w_1", "l_1", "w_2", "l_2", "w_3", "l_3", "w_4plus", "l_4plus")
+    schema = {"season": pl.Int32, "team": pl.Utf8, "team_name": pl.Utf8, "league": pl.Utf8,
+              **{c: pl.UInt32 for c in counts}, "RF": pl.Int64, "RA": pl.Int64,
+              "missing_scores": pl.Int64,
+              **{c: pl.Float64 for c in ("rd_home_g", "rd_away_g", "wpct", "wpct_1run", "wpct_2run")},
+              "rank": pl.Int32, "rank_tie": pl.Boolean, "league_size": pl.Int32, "upper_half": pl.Boolean}
+    summary = pl.DataFrame(summarize_team_games(tg.select(*TEAM_GAME_COLUMNS).iter_rows()), schema=schema)
     m = pl.col("rf") - pl.col("ra")
     win, loss, margin = m > 0, m < 0, m.abs()
-    bins = []
-    for b in BINS:
-        hit = margin >= b if b == BINS[-1] else margin == b
-        tag = f"{b}plus" if b == BINS[-1] else str(b)
-        bins += [(win & hit).sum().alias(f"w_{tag}"), (loss & hit).sum().alias(f"l_{tag}")]
-
-    base = tg.group_by("season", "team", maintain_order=True).agg(
-        pl.first("team_name"), pl.first("league"),
-        pl.len().alias("G"), win.sum().alias("W"), loss.sum().alias("L"), (m == 0).sum().alias("T"),
-        pl.sum("rf").alias("RF"), pl.sum("ra").alias("RA"),
-        *bins,
+    spread = tg.group_by("season", "team", maintain_order=True).agg(
         *_spread(margin.filter(win), "win_margin"), *_spread(margin.filter(loss), "loss_margin"),
         *_spread(pl.col("rf"), "rf"), *_spread(pl.col("ra"), "ra"),
-        m.filter(pl.col("is_home")).mean().alias("rd_home_g"), m.filter(~pl.col("is_home")).mean().alias("rd_away_g"),
         pl.col("rf").std().alias("rf_sd_g"), pl.col("ra").std().alias("ra_sd_g"),  # 試合ごとの点の散らばり（R34。add_balance の誤差）
     )
-    W, L, RF, RA, G = (pl.col(c) for c in ("W", "L", "RF", "RA", "G"))
+    rank_columns = ("rank", "rank_tie", "league_size", "upper_half")
+    base = summary.join(spread, on=["season", "team"], how="left").select(
+        "season", "team", "team_name", "league", "G", "W", "L", "T", "RF", "RA", *counts[4:],
+        *[c for c in spread.columns[2:] if c not in ("rf_sd_g", "ra_sd_g")],
+        "rd_home_g", "rd_away_g", "rf_sd_g", "ra_sd_g", "wpct", "wpct_1run", "wpct_2run", *rank_columns)
+    RF, RA, G = (pl.col(c) for c in ("RF", "RA", "G"))
     log_ratio = (RF / RA).log()
     logit = (pl.col("wpct") / (1 - pl.col("wpct"))).log()
     st = (
-        base.with_columns(wpct=W / (W + L), k_var=((RF + RA) / G) ** PYTHAGENPAT_EXP,
-                          wpct_1run=pl.col("w_1") / (pl.col("w_1") + pl.col("l_1")),
-                          wpct_2run=pl.col("w_2") / (pl.col("w_2") + pl.col("l_2")))
+        base.with_columns(k_var=((RF + RA) / G) ** PYTHAGENPAT_EXP)
         .with_columns(
             pythag_fixed=1 / (1 + (RA / RF) ** K_FIXED),
             pythag_var=1 / (1 + (RA / RF) ** pl.col("k_var")),
@@ -1835,7 +1830,10 @@ def season_table(tg: pl.DataFrame, trajectory: dict | None = None, wave_eps: flo
         .with_columns(resid_fixed=pl.col("wpct") - pl.col("pythag_fixed"),
                       resid_var=pl.col("wpct") - pl.col("pythag_var"))
     )
-    st = add_explanatory(add_rank(st))
+    # Keep the established output column sequence while moving the calculation.
+    cols = [c for c in st.columns if c not in (*rank_columns, "k_var")]
+    cols.insert(cols.index("wpct") + 1, "k_var")
+    st = add_explanatory(st.select(*cols, *rank_columns))
     st = st.join(allocation_table(tg), on=["season", "team"], how="left")
     st = st.join(scoring_deficit(tg), on=["season", "team"], how="left")
     st = st.join(rank_probability(tg), on=["season", "team"], how="left")
@@ -1852,18 +1850,7 @@ def season_table(tg: pl.DataFrame, trajectory: dict | None = None, wave_eps: flo
     st = st.join(series_features(tg, sims=sims), on=["season", "team"], how="left")
     st = st.join(clinch_dates(tg), on=["season", "team"], how="left")
     st = st.join(standing_lock(tg), on=["season", "team"], how="left")
-    return st.sort("season", "league", "rank", "team")
-
-
-def add_rank(st: pl.DataFrame) -> pl.DataFrame:
-    """リーグ内の勝率順位。公式の順位決定方法（同率時の規定）は再現しないので、同率には印をつける。"""
-    over = ["season", "league"]
-    out = st.with_columns(
-        rank=pl.col("wpct").rank("min", descending=True).over(over).cast(pl.Int32),
-        rank_tie=(pl.col("wpct").count().over([*over, "wpct"]) > 1),
-        league_size=pl.len().over(over).cast(pl.Int32),
-    )
-    return out.with_columns(upper_half=pl.col("rank") <= pl.col("league_size") / 2)
+    return st.sort("season", "league", "rank", "team", nulls_last=True)
 
 
 def add_explanatory(st: pl.DataFrame) -> pl.DataFrame:

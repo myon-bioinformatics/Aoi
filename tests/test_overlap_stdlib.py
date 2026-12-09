@@ -195,11 +195,20 @@ def test_unicode_surrogates_are_outside_supported_domain(tmp_path, target):
         load_overlap(path, [cond], backend='stdlib')
 
 
-def test_cli_stdlib_writes_same_html(tmp_path, aoi_root):
+def test_cli_stdlib_writes_same_html(tmp_path, aoi_root, monkeypatch):
     import dragowing as cli
     data = aoi_root / 'cycles/c001-chunichi/outputs'
     native, light = tmp_path / 'native', tmp_path / 'stdlib'
-    assert cli.main([str(data), '--out', str(light), '--id', 'P1']) == 0
+    reads = []
+    read_text = Path.read_text
+    def tracked(path, *args, **kwargs):
+        if path == data / 'season.jsonl':
+            reads.append(path)
+        return read_text(path, *args, **kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, 'read_text', tracked)
+        assert cli.main([str(data), '--out', str(light), '--id', 'P1']) == 0
+    assert reads == [data / 'season.jsonl']
     assert cli.main([str(data), '--out', str(native), '--id', 'P1', '--overlap-backend', 'native']) == 0
     for name in ('index.html', 'propositions.html'):
         assert (light / name).read_bytes() == (native / name).read_bytes()
@@ -247,14 +256,23 @@ def test_cli_explicit_backend_dispatch(args, expected, monkeypatch):
     class ReachedBackend(Exception):
         pass
     monkeypatch.setattr(cli, "load_items", lambda path: ([], []))
-    monkeypatch.setattr(cli, "read_jsonl", lambda path: [])
+    monkeypatch.setattr(Path, "is_file", lambda path: path == Path("data/season.jsonl"))
+    rows = []
+    def read(path, backend):
+        assert path == Path("data/season.jsonl") and backend == expected
+        return rows
+    monkeypatch.setattr(cli, "read_jsonl", lambda path: read(path, "native"))
+    monkeypatch.setattr(cli, "read_rows", lambda path: read(path, "stdlib"))
     monkeypatch.setattr(cli, "select_items", lambda *args: [])
     monkeypatch.setattr(cli, "finalize_conditions", lambda *args: [])
     def capture(path, conditions, backend):
-        assert path == Path("data/season.jsonl")
-        assert backend == expected
+        assert path == Path("data/season.jsonl") and backend == expected
+        raise ReachedBackend
+    def capture_rows(observed, conditions):
+        assert observed is rows and expected == "stdlib"
         raise ReachedBackend
     monkeypatch.setattr(cli, "load_overlap", capture)
+    monkeypatch.setattr(cli, "_overlap_from_rows", capture_rows)
     with pytest.raises(ReachedBackend):
         cli.main(args)
 

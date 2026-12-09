@@ -1914,32 +1914,70 @@ def season_table(tg: pl.DataFrame, trajectory: dict | None = None, wave_eps: flo
     cols = [c for c in st.columns if c not in (*rank_columns, *SCORING_COLUMNS, "k_var")]
     cols.insert(cols.index("wpct") + 1, "k_var")
     st = add_explanatory(st.select(*cols, *rank_columns, *SCORING_COLUMNS))
+    scoring = st.select("season", "team", *SCORING_COLUMNS)
+    st = st.drop(*SCORING_COLUMNS)
+    return _assemble_season_metrics(st, _season_metric_tables(tg, st, scoring, trajectory, wave_eps)).sort(
+        "season", "league", "rank", "team", nulls_last=True)
+
+
+def _season_metric_tables(tg, st, scoring, trajectory, wave_eps):
     # Read scores once for allocation, rank probabilities and win/loss split.
     cells = _score_groups(((s, lg, t, o, h), rf, ra) for s, lg, t, o, h, rf, ra in
                           tg.select("season", "league", "team", "opp", "is_home", "rf", "ra").iter_rows())
-    st = st.join(_allocation_from_scores({(s, t, o, h): cell for (s, lg, t, o, h), cell in cells.items()}),
-                 on=["season", "team"], how="left")
+    yield _allocation_from_scores({(s, t, o, h): cell for (s, lg, t, o, h), cell in cells.items()})
     venues = _rollup_scores(cells, lambda k: (*k[:3], k[4]))
     del cells
-    st = st.select(*[c for c in st.columns if c not in SCORING_COLUMNS], *SCORING_COLUMNS)
-    st = st.join(_rank_from_scores(_rollup_scores(venues, lambda k: k[:3])), on=["season", "team"], how="left")
-    st = st.join(boundary_features(tg, st), on=["season", "team"], how="left")
-    st = st.join(opponent_adjusted(tg, st), on=["season", "team"], how="left")
-    st = st.join(_win_loss_from_scores(venues, 0.0), on=["season", "team"], how="left")
+    yield scoring
+    yield _rank_from_scores(_rollup_scores(venues, lambda k: k[:3]))
+    yield boundary_features(tg, st)
+    yield opponent_adjusted(tg, st)
+    yield _win_loss_from_scores(venues, 0.0)
     del venues
-    if "rf8" in tg.columns:   # 日程に 8 回までの得点があるときだけ
-        st = st.join(win_loss_split_eighth(tg), on=["season", "team"], how="left")
-    st = st.join(season_course(tg, st), on=["season", "team"], how="left")
-    traj = trajectory or {}  # 分析設定の [trajectory]（線の始まりの試合数・力が一定のシーズンの作り直しの回数）
+    if "rf8" in tg.columns:
+        yield win_loss_split_eighth(tg)
+    yield season_course(tg, st)
+    traj = trajectory or {}
     sims = int(traj.get("sims", TRAJ_SIMS))
     schedules = _season_schedules(tg)
-    st = st.join(season_trajectory(tg, sims=sims, min_games=int(traj.get("min_games", TRAJ_MIN_GAMES)),
-                                   end=str(traj.get("end", "season")), wave_eps=wave_eps, _schedules=schedules),
-                 on=["season", "team"], how="left")
-    st = st.join(series_features(tg, sims=sims, _schedules=schedules), on=["season", "team"], how="left")
-    st = st.join(clinch_dates(tg, _schedules=schedules), on=["season", "team"], how="left")
-    st = st.join(standing_lock(tg, _schedules=schedules), on=["season", "team"], how="left")
-    return st.sort("season", "league", "rank", "team", nulls_last=True)
+    yield season_trajectory(tg, sims=sims, min_games=int(traj.get("min_games", TRAJ_MIN_GAMES)),
+                            end=str(traj.get("end", "season")), wave_eps=wave_eps, _schedules=schedules)
+    yield series_features(tg, sims=sims, _schedules=schedules)
+    yield clinch_dates(tg, _schedules=schedules)
+    yield standing_lock(tg, _schedules=schedules)
+
+
+def _assemble_season_metrics(base, parts):
+    """Assemble the season report's one-row-per-team metrics in schema order.
+
+    Consume each result once; absent observations are null. Reject ambiguous
+    identities or columns instead of multiplying rows or silently overwriting.
+    """
+    keys = ("season", "team")
+    schema = dict(base.schema)
+    records = {}
+    for row in base.iter_rows(named=True):
+        key = tuple(row[k] for k in keys)
+        if None in key or key in records:
+            raise ValueError(f"invalid or duplicate base season/team: {key}")
+        records[key] = row
+    for part in parts:
+        fields = dict(part.schema)
+        if any(fields.pop(k, None) != schema[k] for k in keys):
+            raise ValueError("season/team key schema differs")
+        if fields.keys() & schema.keys():
+            raise ValueError("overlapping season metric columns")
+        schema.update(fields)
+        seen = set()
+        for row in part.iter_rows(named=True):
+            key = tuple(row.pop(k) for k in keys)
+            if key not in records or key in seen:
+                raise ValueError(f"unknown or duplicate metric season/team: {key}")
+            records[key].update(row)
+            seen.add(key)
+        missing = dict.fromkeys(fields)
+        for key in records.keys() - seen:
+            records[key].update(missing)
+    return pl.DataFrame(list(records.values()), schema=schema)
 
 
 def add_explanatory(st: pl.DataFrame) -> pl.DataFrame:

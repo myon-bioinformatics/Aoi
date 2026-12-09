@@ -245,7 +245,9 @@ def test_snapshot_keeps_unicode_and_complete_detached_provenance(tmp_path):
     html = "<p>日本語 ⚾ e\u0301\r\n</p>"
     entry = put(cache, html.encode("utf-8"))
     entry["extra"] = {"values": [1, 2]}
-    snapshot = cache.snapshot(entry)
+    with patch.object(hashlib, "sha256", wraps=hashlib.sha256) as observed:
+        snapshot = cache.snapshot(entry)
+        observed.assert_called_once_with(html.encode("utf-8"))
     assert snapshot["schema"] == "html-snapshot/1"
     assert snapshot["html"] == html
     assert snapshot["url"] == entry["url"]
@@ -255,6 +257,10 @@ def test_snapshot_keeps_unicode_and_complete_detached_provenance(tmp_path):
     assert snapshot["cache_entry"] == entry
     snapshot["cache_entry"]["extra"]["values"].append(3)
     assert entry["extra"] == {"values": [1, 2]}
+    # The receipt is not trusted without checking the stored bytes.
+    (tmp_path / entry["file"]).write_bytes(gzip.compress(b"x" * entry["bytes"]))
+    with pytest.raises(CacheIntegrityError, match="sha256 mismatch"):
+        cache.snapshot(entry)
 
 
 def test_snapshot_unknown_acquisition_metadata_stays_unknown(tmp_path):

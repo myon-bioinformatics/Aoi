@@ -256,7 +256,6 @@ def test_cli_explicit_backend_dispatch(args, expected, monkeypatch):
     class ReachedBackend(Exception):
         pass
     monkeypatch.setattr(cli, "load_items", lambda path: ([], []))
-    monkeypatch.setattr(Path, "is_file", lambda path: path == Path("data/season.jsonl"))
     rows = []
     def read(path, backend):
         assert path == Path("data/season.jsonl") and backend == expected

@@ -483,6 +483,9 @@ def forms_text(results: Path, ident: str | None = None) -> str:
 
 def read_rows(path: Path) -> list[dict]:
     """重複キーは標準 JSON decoder と NDJSON parser で解釈が違いうるので拒否。"""
+    if not path.is_file():
+        raise FileNotFoundError(f"結果が読めない: {path.name}")
+
     def unique(pairs):
         obj = {}
         for key, value in pairs:
@@ -3235,8 +3238,6 @@ def _write_reports(args) -> int:
     items, present = load_items(args.results)
     season_path = Path(args.results) / "season.jsonl"
     stdlib = args.overlap_backend == "stdlib"
-    if not season_path.is_file():
-        raise FileNotFoundError(f"結果が読めない: {season_path.name}")
     rows = (read_rows if stdlib else read_jsonl)(season_path)
     chosen = select_items(items, present, args.ids)
     conds = finalize_conditions([parse_cond(text) for text in args.conds] if args.conds else None, items, rows)

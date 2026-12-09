@@ -99,9 +99,6 @@ def observe(page, report):
     assert abs(box["height"] - RENDER_HEIGHT) <= 0.01, box
     title = page.locator(TITLE_SELECTOR)
     labels = page.locator(LABEL_SELECTOR)
-    assert title.text_content() == TITLE
-    observed_labels = labels.all_text_contents()
-    assert observed_labels == LABELS, (observed_labels, LABELS)
 
     def paint(locator, background):
         return observe_svg_text(locator, background_selector=background, background_kind="svg_rect",
@@ -109,12 +106,15 @@ def observe(page, report):
 
     report["title"] = paint(title, PAPER)
     report["labels"] = paint(labels, PAPER)
+    assert report["title"]["count"] == 1, report["title"]
     item = report["title"]["items"][0]
     assert item["label"] == TITLE
     # Native viewport-sized rendering must preserve title and label thresholds.
     assert report["title"]["status"] == "pass", report
     assert abs(item["font_css_px"] - TITLE_SIZE) <= 0.01, item
     assert report["labels"]["count"] == len(LABELS)
+    observed_labels = [row["label"] for row in report["labels"]["items"]]
+    assert observed_labels == LABELS, (observed_labels, LABELS)
     assert all(abs(row["font_css_px"] - LABEL_SIZE) <= 0.01
                for row in report["labels"]["items"]), report
     assert report["labels"]["status"] == "pass", report

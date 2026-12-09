@@ -560,7 +560,8 @@ def test_rows_carry_the_registration_code_next_to_the_label(results, capsys):
 def test_bank_build_reads_and_hashes_same_snapshot(tmp_path, monkeypatch):
     from queryulib import bank
     results = tmp_path / "results"
-    _write(results, [_prop("P1", "命題")])
+    rows = [_prop("P2", "別の命題"), _prop("P1", "命題"), _prop("P1", "同じIDの別記録")]
+    _write(results, rows)
     source = results / "propositions.jsonl"
     source.write_bytes(source.read_bytes().replace(b"\n", b"\r\n"))
     # A missing sets file must still be represented by None in the identity.
@@ -573,8 +574,29 @@ def test_bank_build_reads_and_hashes_same_snapshot(tmp_path, monkeypatch):
         return original(path, *args, **kwargs)
     monkeypatch.setattr(Path, "open", observed)
     destination = tmp_path / "known"
-    first = bank.prepare(results, destination, cycle="c001", result_sha="sha")
+    class Once(list):
+        def __iter__(self):
+            assert not getattr(self, "scanned", False)
+            self.scanned = True
+            return super().__iter__()
+
+    original_load = bank.load_info
+    def load_once(*args, **kwargs):
+        items, present = original_load(*args, **kwargs)
+        return Once(items), present
+
+    with monkeypatch.context() as patch:
+        patch.setattr(bank, "load_info", load_once)
+        first = bank.prepare(results, destination, cycle="c001", result_sha="sha")
     assert first["fingerprint"] == expected and reads == [source]
+    assert first["targets"] == 2 and first["questions"] == 2 * len(ask.FORMS) * len(ask.ASKS)
+    for target in ("P1", "P2"):
+        saved = json.loads((destination / expected / f"{target}.json").read_text(encoding="utf-8"))
+        assert saved == {
+            bank.query_key(q): ask.answer(q, rows)
+            for form in ask.FORMS for kind in ask.ASKS
+            for q in [Query(target=target, form=form, ask=kind)]
+        }
     reads.clear()
     with monkeypatch.context() as patch:
         patch.setattr(bank, "load_info", lambda *a, **k: pytest.fail("cache hit parsed results"))

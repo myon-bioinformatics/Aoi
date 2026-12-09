@@ -85,9 +85,11 @@ def prepare(results: Path, destination: Path, *, cycle: str, result_sha: str):
     version = digest(_key_material(cycle, result_sha, file_hashes))
     folder = destination / version
     folder.mkdir(parents=True, exist_ok=True)
+    by_target = {}
+    for item in items:
+        by_target.setdefault(item["id"], []).append(item)
     count = 0
-    for target in sorted({it["id"] for it in items}):
-        rows = [it for it in items if it["id"] == target]
+    for target, rows in sorted(by_target.items()):
         answers = {}
         for form in FORMS:
             for ask in ASKS:
@@ -97,7 +99,7 @@ def prepare(results: Path, destination: Path, *, cycle: str, result_sha: str):
         count += len(answers)
     record = {
         "fingerprint": version, "cycle": cycle, "result_sha": result_sha,
-        "targets": len({it["id"] for it in items}), "questions": count,
+        "targets": len(by_target), "questions": count,
         "scope": "登録済みID × 4つの形 × 4種類。追加条件のある質問は受付時に同じ判定結果から回答。",
     }
     temp = manifest.with_suffix(".tmp")

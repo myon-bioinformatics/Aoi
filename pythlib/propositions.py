@@ -21,8 +21,6 @@ import statistics
 import tomllib
 from pathlib import Path
 
-import polars as pl
-
 # The canonical stdlib calculator is also available to the direct CLI.
 if __name__ == "__main__":
     import sys
@@ -284,6 +282,8 @@ def validate(p: dict) -> None:
 # ---------- 条件 ----------
 
 def _cond(conds: list[dict], columns) -> pl.Expr:
+    import polars as pl
+
     if not conds:
         return pl.lit(True)
     exprs = []
@@ -325,6 +325,8 @@ def if_text(p: dict) -> str:
 
 
 def scope_filter(st: pl.DataFrame, scope: dict | None) -> pl.DataFrame:
+    import polars as pl
+
     scope = scope or {}
     out = st
     if "league" in scope:
@@ -341,6 +343,8 @@ def scope_filter(st: pl.DataFrame, scope: dict | None) -> pl.DataFrame:
 
 def scope_unknown(st: pl.DataFrame, scope: dict | None) -> int:
     """where の値が空で、範囲に入るか判定できない単位の数（黙って範囲の外にしない）。"""
+    import polars as pl
+
     scope = scope or {}
     if not scope.get("where"):
         return 0
@@ -502,6 +506,8 @@ def evaluate(p: dict, st: pl.DataFrame, excluded: pl.DataFrame | None = None, fo
 def _evaluate(p: dict, st: pl.DataFrame, excluded: pl.DataFrame | None, focus: str | None) -> dict:
     kind, threshold = STRENGTH[p["strength"]]
     min_n, alpha = int(p.get("min_n", 10)), float(p.get("alpha", 0.05))
+    import polars as pl
+
     df = scope_filter(st, p.get("scope"))
     outside = scope_unknown(st, p.get("scope"))
     a, b = _antecedent(p, df.columns), _cond(p["then"], df.columns)
@@ -765,6 +771,8 @@ def confirm_units(p: dict, st: pl.DataFrame, seasons: list[int]) -> dict:
       逆の判例: x でないのに y（逆と裏の判例）/ どちらも当たらない: x でも y でもない / 判定不能: x か y の値が空
     """
     scope = {k: v for k, v in (p.get("scope") or {}).items() if k != "seasons"}
+    import polars as pl
+
     new = st.filter(pl.col("season").is_in(seasons))
     df = scope_filter(new, scope)
     rows = []

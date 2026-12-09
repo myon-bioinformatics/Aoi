@@ -1847,6 +1847,52 @@ def test_match_probabilities_are_directional_and_scoped_to_schedule(monkeypatch)
     assert first.match_probability("d", "g") != second.match_probability("d", "g")
 
 
+def test_season_metric_assembly_matches_typed_left_joins():
+    from sakalib.team_season import _assemble_season_metrics
+
+    keys = {"season": pl.Int32, "team": pl.Utf8}
+    base = pl.DataFrame([(2025, "a", 1), (2024, "b", 2), (2024, "a", 3)],
+                        schema={**keys, "G": pl.UInt32}, orient="row")
+    first = pl.DataFrame([(2024, "a", 1.5), (2025, "a", None)],
+                         schema={**keys, "value": pl.Float64}, orient="row")
+    second = pl.DataFrame([(2024, "b", True), (2025, "a", False)],
+                          schema={**keys, "flag": pl.Boolean}, orient="row")
+    empty = pl.DataFrame(schema={**keys, "optional": pl.Int64})
+    expected = base.join(first, on=list(keys), how="left").join(
+        second, on=list(keys), how="left").join(empty, on=list(keys), how="left")
+    actual = _assemble_season_metrics(base, iter((first, second, empty)))
+    assert actual.schema == expected.schema
+    assert actual.equals(expected)
+    assert _assemble_season_metrics(base.head(0), [empty]).schema == {**base.schema, "optional": pl.Int64}
+
+
+@pytest.mark.parametrize("kind, message", [
+    ("duplicate", "unknown or duplicate"),
+    ("unknown", "unknown or duplicate"),
+    ("overlap", "overlapping"),
+    ("key_dtype", "key schema"),
+    ("base_duplicate", "duplicate base"),
+])
+def test_season_metric_assembly_rejects_ambiguous_inputs(kind, message):
+    from sakalib.team_season import _assemble_season_metrics
+
+    keys = {"season": pl.Int32, "team": pl.Utf8}
+    base = pl.DataFrame([(2024, "a", 3)], schema={**keys, "G": pl.UInt32}, orient="row")
+    rows = [(2024, "a", 1.5)]
+    if kind == "duplicate":
+        rows *= 2
+    elif kind == "unknown":
+        rows = [(2024, "b", 1.5)]
+    elif kind == "base_duplicate":
+        base = pl.concat([base, base])
+    fields = {**keys, "value" if kind != "overlap" else "G": pl.Float64}
+    if kind == "key_dtype":
+        fields["season"] = pl.Int64
+    part = pl.DataFrame(rows, schema=fields, orient="row")
+    with pytest.raises(ValueError, match=message):
+        _assemble_season_metrics(base, [part])
+
+
 def test_full_table_shares_observed_schedule_and_clinch(monkeypatch):
     from unittest.mock import Mock
     from sakalib import team_season as sa
@@ -1861,7 +1907,10 @@ def test_full_table_shares_observed_schedule_and_clinch(monkeypatch):
     clinch = Mock(wraps=sa._clinch_days)
     monkeypatch.setattr(sa, "_season_schedules", build)
     monkeypatch.setattr(sa, "_clinch_days", clinch)
+    assemble = Mock(wraps=sa._assemble_season_metrics)
+    monkeypatch.setattr(sa, "_assemble_season_metrics", assemble)
     result = sa.season_table(tg, trajectory={"sims": 1, "min_games": 1})
+    assert assemble.call_count == 1
     assert build.call_count == 1
     assert clinch.call_count == 2  # once per season, shared by trajectory and clinch dates
     for frame in expected:

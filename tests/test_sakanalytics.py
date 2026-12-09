@@ -275,6 +275,77 @@ def test_sakanalytics_imports_only_the_standard_library():
 
 # ==== matched measurements: tails, changes, and missing observations
 
+def test_paired_band_summary_all_nine_regions_and_center_lines():
+    pairs = [(f"{x}:{y}", x, y) for y in (0, 3, 6) for x in (0, 3, 6)]
+    result = ep.paired_band_summary(iter(pairs), x_cuts=(1, 5), y_cuts=(1, 5))
+    assert result["matrix"] == [[1, 1, 1], [1, 1, 1], [1, 1, 1]]
+    assert result["matrix_order"] == "y_ascending_x_ascending"
+    assert result["x_axis"] == {"lower": 1, "center": 3.0, "upper": 5, "basis": "fixed"}
+    assert result["classified_pairs"] == result["matched_pairs"] == result["total_pairs"] == 9
+    assert result["coverage"]["rate"] == 1.0
+    assert [(r["x_band"], r["y_band"]) for r in result["rows"]] == [
+        (x, y) for y in result["bands"] for x in result["bands"]
+    ]
+    assert ep.paired_band_summary(pairs, x_cuts=(1, 5), y_cuts=(1, 5)) == result
+
+
+def test_paired_band_summary_terciles_never_split_ties_or_impute_missing():
+    pairs = [("a", 0, 1), ("b", 0, 2), ("c", 0, 3),
+             ("missing_x", None, 10000), ("missing_y", -10000, None)]
+    report = ep.paired_band_summary(pairs)
+    assert report["x_axis"] == {"lower": 0.0, "center": 0.0, "upper": 0.0,
+                                "basis": "inclusive_terciles"}
+    assert report["y_axis"]["lower"] == pytest.approx(5 / 3)
+    assert report["y_axis"]["upper"] == pytest.approx(7 / 3)
+    assert report["matrix"] == [[0, 1, 0], [0, 1, 0], [0, 1, 0]]
+    assert report["matched_pairs"] == report["classified_pairs"] == 3
+    assert report["total_pairs"] == 5
+    assert report["coverage"]["rate"] == 0.6
+    assert [r["state"] for r in report["rows"]] == ["classified"] * 3 + ["unobserved"] * 2
+    assert report["rows"][3]["x_band"] is None
+    assert report["rows"][4]["y_band"] is None
+    reversed_report = ep.paired_band_summary(reversed(pairs))
+    assert reversed_report["matrix"] == report["matrix"]
+    assert reversed_report["x_axis"] == report["x_axis"]
+    assert reversed_report["y_axis"] == report["y_axis"]
+
+
+def test_paired_band_summary_equal_boundaries_and_small_reference():
+    pairs = [("below", 0, 0), ("lower", 1, 1), ("upper", 2, 2), ("above", 3, 3)]
+    result = ep.paired_band_summary(pairs, x_cuts=(1, 2), y_cuts=(1, 2))
+    assert result["matrix"] == [[1, 0, 0], [0, 2, 0], [0, 0, 1]]
+    collapsed = ep.paired_band_summary([("a", 0, 0), ("b", 0, 0), ("c", 0, 0)])
+    assert collapsed["matrix"] == [[0, 0, 0], [0, 3, 0], [0, 0, 0]]
+    small = ep.paired_band_summary([("a", 1, 1), ("b", 2, None)])
+    assert small["x_axis"] is None and small["y_axis"] is None
+    assert small["classified_pairs"] == 0
+    assert [r["state"] for r in small["rows"]] == ["insufficient_reference", "unobserved"]
+    fixed = ep.paired_band_summary([("a", 1, 1)], x_cuts=(1, 1), y_cuts=(1, 1))
+    assert fixed["matrix"][1][1] == 1
+    empty = ep.paired_band_summary([])
+    assert empty["coverage"]["rate"] is None
+    assert empty["classified_pairs"] == empty["total_pairs"] == 0
+
+
+@pytest.mark.parametrize("pairs,options", [
+    ([("a", 1, 2), ("a", 3, 4)], {}),
+    ([("", 1, 2)], {}),
+    ([("a", True, 2)], {}),
+    ([("a", 1, float("nan"))], {}),
+    ([("a", 1, float("inf"))], {}),
+    ([("a", 1)], {}),
+    ([], {"x_cuts": (2, 1)}),
+    ([], {"y_cuts": (1, float("inf"))}),
+    ([], {"y_cuts": (True, 1)}),
+    ([], {"x_cuts": (1,)}),
+    ([], {"min_pairs": 2}),
+    ([], {"min_pairs": True}),
+])
+def test_paired_band_summary_rejects_bad_observations(pairs, options):
+    with pytest.raises(ValueError):
+        ep.paired_band_summary(pairs, **options)
+
+
 def test_paired_sample_summary_equal_means_hide_tail_regression():
     pairs = [(str(i), 10, value) for i, value in enumerate([5]*18+[20,90])]
     report = ep.paired_sample_summary(iter(pairs))

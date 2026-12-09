@@ -5,6 +5,7 @@
   📐 check_eps / lift   値がちょうど境界にあるかを見つけ、頼まれたときだけ ε だけ持ち上げる（下の説明）
   📊 describe            件数・和・平均・中央値・最小・最大・母標準偏差
   paired_sample_summary  対応のある観測・差分・分位点・方向別件数・未観測を集計
+  paired_band_summary    2軸の3区分・境界・9領域・欠測を集計
   conditional_observed_proportion  条件別の観測率・欠測・範囲
   pythagorean_balance    明示指数による非負量の比率（確率と同一視しない）
   observed_proportion    分子・観測済み分母・総数から率と未観測数を返す
@@ -211,6 +212,78 @@ def paired_sample_summary(pairs):
             "directions": {name: observed_proportion(count, matched, total)
                            for name, count in (("less", less), ("equal", equal),
                                                ("greater", greater))}}
+
+
+def paired_band_summary(pairs, *, x_cuts=None, y_cuts=None, min_pairs=3):
+    """Classify comparable paired observations on two independent numeric axes.
+
+    Each row is (unique ID, x, y), with None for unobserved values.
+    Automatic cuts are inclusive sample terciles of complete pairs only;
+    explicit two-cut sequences allow a fixed reference cohort over time.
+    Both boundaries are included in the middle band, so tied values are
+    never separated. The center line bisects the middle band for display.
+    A missing pair or insufficient automatic reference is not a low band.
+    The caller establishes comparable units, population and interpretation.
+    """
+    import statistics
+
+    if type(min_pairs) is not int or min_pairs < 3:
+        raise ValueError("min_pairs must be an integer >= 3")
+
+    def axis(values, cuts):
+        if cuts is None:
+            if len(values) < min_pairs:
+                return None
+            cuts = statistics.quantiles(values, n=3, method="inclusive")
+            basis = "inclusive_terciles"
+        else:
+            if not isinstance(cuts, (tuple, list)) or len(cuts) != 2:
+                raise ValueError("cuts must contain two finite numbers")
+            basis = "fixed"
+        lo, hi = (_require_finite(value, "band cut") for value in cuts)
+        if lo > hi:
+            raise ValueError("band cuts must be nondecreasing")
+        return {"lower": lo, "center": lo / 2 + hi / 2, "upper": hi, "basis": basis}
+
+    observed, seen = [], set()
+    for row in pairs:
+        if not isinstance(row, (tuple, list)) or len(row) != 3:
+            raise ValueError("expected (sample_id, x, y)")
+        sample_id, x, y = row
+        if type(sample_id) is not str or not sample_id.strip() or sample_id in seen:
+            raise ValueError("sample IDs must be nonempty and unique")
+        seen.add(sample_id)
+        for value in (x, y):
+            if value is not None:
+                _require_finite(value, "observation")
+        observed.append((sample_id, x, y))
+
+    matched = [(x, y) for _, x, y in observed if x is not None and y is not None]
+    x_axis = axis([x for x, _ in matched], x_cuts)
+    y_axis = axis([y for _, y in matched], y_cuts)
+    labels = ("low", "middle", "high")
+    matrix = [[0 for _ in labels] for _ in labels]
+
+    def band(value, limits):
+        return 0 if value < limits["lower"] else 2 if value > limits["upper"] else 1
+
+    rows = []
+    for sample_id, x, y in observed:
+        row = {"id": sample_id, "x": x, "y": y, "x_band": None, "y_band": None}
+        if x is None or y is None:
+            row["state"] = "unobserved"
+        elif x_axis is None or y_axis is None:
+            row["state"] = "insufficient_reference"
+        else:
+            i, j = band(x, x_axis), band(y, y_axis)
+            row.update(x_band=labels[i], y_band=labels[j], state="classified")
+            matrix[j][i] += 1
+        rows.append(row)
+    return {"x_axis": x_axis, "y_axis": y_axis, "bands": list(labels),
+            "matrix": matrix, "matrix_order": "y_ascending_x_ascending",
+            "rows": rows, "matched_pairs": len(matched), "total_pairs": len(observed),
+            "classified_pairs": sum(sum(row) for row in matrix),
+            "coverage": observed_proportion(len(matched), len(observed), len(observed))}
 
 
 def combination_space_size(n: int, *, min_order: int = 1, max_order: int) -> int:

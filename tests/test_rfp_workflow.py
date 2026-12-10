@@ -882,6 +882,80 @@ class RfpContract(unittest.TestCase):
             self.assertEqual(entry.read_text(encoding="utf-8"), clean)
 
 
+    def test_real_file_removal_combination_detects_shared_fallback(self):
+        # Existing CI stages the actual providers for both supported runtimes.
+        # Use the dictionary API directly, without a TOML/JSON manifest file.
+        import hashlib
+        import runpy
+
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real removal suite is exercised by the RFP CI lane")
+        xp_path = Path(source).resolve()
+        saka_path = os.environ.get("RFP_SAKA_SOURCE")
+        self.assertTrue(saka_path, "missing pinned SakAnalytics source")
+        xp = runpy.run_path(str(xp_path))
+        cli = runpy.run_path(str(xp_path.parent / "vendor/cli_args.py"))
+        saka = cli["load_vendored"]("_nagoya_real_removal_metrics", saka_path)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            originals = {
+                "tool.py": b"from pathlib import Path\n"
+                           b"root = Path(__file__).parent\n"
+                           b"for name in ('a.txt', 'b.txt'):\n"
+                           b"    path = root / name\n"
+                           b"    if path.is_file():\n"
+                           b"        print(path.read_text(), end='')\n"
+                           b"        break\n"
+                           b"else:\n"
+                           b"    raise FileNotFoundError('no declared input remains')\n",
+                "a.txt": b"42\n", "b.txt": b"42\n",
+            }
+            for name, raw in originals.items():
+                (root / name).write_bytes(raw)
+            manifest = {
+                "entry": "tool.py", "files": {name: name for name in originals},
+                "seed": 42, "max_order": 2, "combination_count": 1,
+                "factors": {"a": {"delete_files": ["a.txt"]},
+                            "b": {"delete_files": ["b.txt"]}},
+            }
+            report = na.relocation_suite(
+                root, manifest, planner=xp["relocation_factor_cases"],
+                count_candidates=saka.combination_space_size,
+                probe=xp["relocation_probe"], command=cli["Command"],
+                run_bytes=cli["run_command_bytes"], build_env=cli["build_env"])
+            self.assertEqual(report["status"], "failed")
+            self.assertFalse(report["passed"])
+            self.assertTrue(report["complete"])
+            self.assertTrue(report["evidence_inventory"]["complete"])
+            self.assertEqual(report["executed_count"], 3)
+            rows = {row["id"]: row for row in report["results"]}
+            self.assertEqual(set(rows), {"a", "b", "a+b"})
+            baseline = hashlib.sha256(b"42\n").hexdigest()
+            for ident, removed in (("a", ["a.txt"]), ("b", ["b.txt"]),
+                                    ("a+b", ["a.txt", "b.txt"])):
+                with self.subTest(ident=ident):
+                    result = rows[ident]["report"]
+                    self.assertEqual(result["schema"], "xprobe-deletion/1")
+                    self.assertEqual(result["deleted_files"], removed)
+                    self.assertEqual(result["mutation_plan"]["files_removed"], len(removed))
+                    self.assertTrue(result["candidate_attempted"])
+                    self.assertEqual(result["baseline_sha256"], baseline)
+                    self.assertEqual(len(result["observations"]), 2)
+                    self.assertEqual(result["observations"][0]["returncode"], 0)
+                    if ident == "a+b":
+                        self.assertEqual(rows[ident]["status"], "deletion_failed")
+                        self.assertIsNone(result["candidate_sha256"])
+                        self.assertEqual(result["observations"][1]["returncode"], 1)
+                        self.assertEqual(result["error_type"], "CalledProcessError")
+                    else:
+                        self.assertEqual(rows[ident]["status"], "pass")
+                        self.assertEqual(result["candidate_sha256"], baseline)
+                        self.assertEqual(result["observations"][1]["returncode"], 0)
+            self.assertEqual({name: (root / name).read_bytes() for name in originals}, originals)
+
+
     def test_real_cwd_factor_requires_distinct_logical_location(self):
         source = os.environ.get("RFP_XPROBE_SOURCE")
         if not source:

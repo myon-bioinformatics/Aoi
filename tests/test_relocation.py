@@ -576,3 +576,30 @@ def test_file_removal_suite_checks_declared_combinations_and_receipts(tmp_path, 
     assert result["status"] == expected
     assert result["passed"] is (expected == "pass")
     assert result["complete"] is (expected == "pass")
+
+
+@pytest.mark.parametrize("factor_b", [
+    {"python_import_deletions": {"a.py": ["old"]}},
+    {"delete_files": ["a.py"]},
+    {"python_deletions": {"a.py": []}},
+    {"python_import_deletions": {"a.py": ["old", "old"]}},
+    {"python_import_deletions": {"unknown.py": ["old"]}},
+    {"candidate_cwd": "entry"},
+])
+def test_statement_removal_suite_rejects_invalid_combinations_before_observation(factor_b):
+    def plan(names, **kwargs):
+        return {"schema": "xprobe-relocation-factors/1", **kwargs,
+                "cases": [{"id": ident, "factors": ident.split("+")}
+                          for ident in ("a", "b", "a+b")],
+                "all_candidates_selected": True, "selected_count": 3, "candidate_total": 3}
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid removal plan reached observer")
+
+    with pytest.raises(ValueError, match="removal"):
+        na.relocation_suite(".", {
+            "entry": "tool.py", "files": {"tool.py": "tool.py", "a.py": "a.py"},
+            "factors": {"a": {"python_import_deletions": {"a.py": ["old"]}},
+                        "b": factor_b}},
+            planner=plan, count_candidates=_fixture_cardinality,
+            probe=forbidden, command=None, run_bytes=None, build_env=None)

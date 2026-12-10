@@ -53,7 +53,7 @@ Unless the schedule announced at the time was saved, this cannot be called a rep
 Raw input, HTML, and game rows are not committed.
 
 To use the API from other subprojects, add the `sakanalytics` directory to Python's search path and
-`from sakalib.season_simulator import ...`. Sub-feature modules live under the `sakalib/` package (including `sakalib/team_season.py`), while `sakanalytics.py` stays a standalone single file at the repository root.
+`from sakalib.season_simulator import ...`. Sub-feature modules live under the `sakalib/` package (including `sakalib/team_season.py`), while the root `sakanalytics.py` delegates its generic API and CLI to `sakalib/metrics.py`.
 
 ## Probability and clinching are different outputs
 

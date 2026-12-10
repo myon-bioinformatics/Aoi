@@ -3988,14 +3988,17 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
                 observations.append({"cwd": mode, "error_type": type(exc).__name__,
                                      "returncode": getattr(exc, "returncode", None)})
                 raise
-            observations.append({"cwd": mode, "returncode": result.returncode,
-                                 "stdout_sha256": hashlib.sha256(result.stdout).hexdigest(),
-                                 "stderr_sha256": hashlib.sha256(result.stderr).hexdigest()})
+            stdout_sha256 = hashlib.sha256(result.stdout).hexdigest()
+            compared = result.stdout
             if compare_stderr:
                 # Frame the two streams to distinguish e.g. (ab, c) from (a, bc).
-                # xprobe remains the sole owner of the observation comparison.
-                return len(result.stdout).to_bytes(8, "big") + result.stdout + result.stderr
-            return result.stdout
+                compared = len(result.stdout).to_bytes(8, "big") + result.stdout + result.stderr
+            observations.append({"cwd": mode, "returncode": result.returncode,
+                                 "stdout_sha256": stdout_sha256,
+                                 "stderr_sha256": hashlib.sha256(result.stderr).hexdigest(),
+                                 "comparison_sha256": (hashlib.sha256(compared).hexdigest()
+                                                       if compare_stderr else stdout_sha256)})
+            return compared
 
     options = {key: manifest[key] for key in ("python_renames", "delete_files", "python_deletions",
                                             "python_import_deletions", "python_rename_scopes")
@@ -4004,27 +4007,41 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     cwd_location_changed = (cwd_locations[0] != cwd_locations[1]
                             if len(cwd_locations) == 2 else None)
     status = report["status"]
-    # A root-level entry makes workspace and entry modes aliases. A changed
-    # mode alone is not evidence that the requested cwd factor was exercised.
-    # Execution evidence is independently recorded by this orchestrator.
-    # A provider verdict cannot substitute for the two successful executions
-    # it claims to have compared. Do not rerun or compare the outputs here.
-    if status in ("pass", "output_changed") and (
-            len(observations) != 2 or any(type(row.get("returncode")) is not int
-                                          or row["returncode"] != 0 for row in observations)):
+    # Bind the provider receipt to the actual observer calls, not just their
+    # number or claimed verdict. No process is rerun; xprobe still owns the
+    # mutation and comparison, and the orchestrator verifies its witness.
+    candidate_key = "candidate_sha256" if deletion else "relocated_sha256"
+    expected_schema = "xprobe-deletion/1" if deletion else "xprobe-relocation/1"
+
+    def success(row):
+        return type(row.get("returncode")) is int and row["returncode"] == 0 and "error_type" not in row
+
+    valid = report.get("schema") == expected_schema
+    if status == "baseline_failed":
+        valid = (valid and len(observations) == 1
+                 and bool(observations[0].get("error_type"))
+                 and report.get("error_type") == observations[0]["error_type"]
+                 and report.get("candidate_attempted") is False
+                 and "baseline_sha256" in report and report["baseline_sha256"] is None
+                 and candidate_key in report and report[candidate_key] is None)
+    else:
+        valid = (valid and len(observations) == 2 and success(observations[0])
+                 and report.get("candidate_attempted") is True
+                 and report.get("baseline_sha256") == observations[0]["comparison_sha256"])
+        if valid and status in ("pass", "output_changed"):
+            valid = (success(observations[1]) and "error_type" in report
+                     and report["error_type"] is None
+                     and report.get(candidate_key) == observations[1]["comparison_sha256"]
+                     and (report["baseline_sha256"] == report[candidate_key]) == (status == "pass"))
+        elif valid and status == ("deletion_failed" if deletion else "relocated_failed"):
+            valid = (bool(observations[1].get("error_type"))
+                     and report.get("error_type") == observations[1]["error_type"]
+                     and candidate_key in report and report[candidate_key] is None)
+        else:
+            valid = False
+    if not valid:
         status = "invalid_evidence"
-    elif status in ("relocated_failed", "deletion_failed"):
-        # A claimed candidate failure needs a successful baseline and a
-        # separately observed execution error. Missing observations cannot
-        # establish a dependency failure or complete a suite.
-        if (len(observations) != 2
-                or type(observations[0].get("returncode")) is not int
-                or observations[0]["returncode"] != 0
-                or "error_type" in observations[0]
-                or not observations[1].get("error_type")):
-            status = "invalid_evidence"
-    elif status not in ("pass", "output_changed", "baseline_failed"):
-        status = "invalid_evidence"
+    # Root-level entry and workspace modes can be physical aliases.
     if (status in ("pass", "output_changed", "relocated_failed", "deletion_failed")
             and cwd_mode != candidate_cwd and cwd_location_changed is not True):
         status = "insufficient_mutation"
@@ -4288,8 +4305,10 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
             cwd_changed = "candidate_cwd" in candidate
             environment_changed = "candidate_environment" in candidate
             if (report.get("candidate_attempted") is not True
-                    or observed.get("relative_paths_changed") != expected_paths
-                    or observed.get("contents_changed") != expected_contents
+                    or type(observed.get("relative_paths_changed")) is not int
+                    or observed["relative_paths_changed"] != expected_paths
+                    or type(observed.get("contents_changed")) is not int
+                    or observed["contents_changed"] != expected_contents
                     or conditions.get("cwd_mode_changed") is not cwd_changed
                     or type(conditions.get("environment_keys_changed")) is not int
                     or (conditions["environment_keys_changed"] > 0) != environment_changed):

@@ -471,9 +471,6 @@ wrap
     Names logged here but absent from ``survey_third_party.py`` are the ones
     the AST missed (methods and operators on returned objects).
 
-    python scripts/stdlib_min.py trace-surface absent polars -- python scripts/stdlib_min.py trace-drivers load_overlap
-    python scripts/stdlib_min.py trace-surface stub polars -- python scripts/stdlib_min.py trace-drivers load_overlap
-    python scripts/stdlib_min.py trace-surface wrap polars -- python scripts/stdlib_min.py trace-drivers load_overlap
     python scripts/stdlib_min.py trace-surface collect --out docs/evidence/trace-surfaces.json
 
 ``--apply`` is the in-process hook used by the commands above. Exit status of
@@ -482,12 +479,8 @@ captured a traceback.
 """
 TOOL = Path(__file__).resolve()
 
-# Drivers the summary report re-runs. Each entry is one live observation.
+# Live observations only. Retired DRAgoWing native traces are archived in the report.
 COLLECT = [
-    ("absent", "polars", "load_overlap"),
-    ("stub", "polars", "load_overlap"),
-    ("wrap", "polars", "load_overlap"),
-    ("wrap", "numpy", "load_overlap"),
     ("wrap", "numpy", "suggest_index"),
     ("wrap", "numpy", "littlebit_svd"),
     ("absent", "selectolax", "selectolax_css"),
@@ -1039,7 +1032,11 @@ def _comparable(payload: dict) -> list[dict]:
 
 
 def trace_surface_collect(out: Path, root: Path, check: bool = False, *, candidate: Path | None = None) -> int:
-    runs = []
+    saved = root / "docs" / "evidence" / "trace-surfaces.json"
+    history = json.loads(saved.read_text(encoding="utf-8"))["runs"] if saved.is_file() else []
+    # Carry the four original observations forward verbatim; never run them against new code.
+    retired = [run for run in history if run["driver"] == "load_overlap"]
+    runs = retired.copy()
     work = Path(tempfile.mkdtemp(prefix="trace-surface-"))
     for mode, package, driver in COLLECT:
         target = work / f"{mode}-{package}-{driver}.json"
@@ -1057,7 +1054,7 @@ def trace_surface_collect(out: Path, root: Path, check: bool = False, *, candida
                 print(f"fresh trace candidate: {candidate}", file=sys.stderr)
             print(f"{out} does not match a fresh collect. Re-run without --check.", file=sys.stderr)
             return 1
-        print(f"{out} ok ({len(runs)} runs)")
+        print(f"{out} ok ({len(runs) - len(retired)} live, {len(retired)} historical)")
         return 0
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -1093,7 +1090,7 @@ def trace_surface(argv: list[str] | None = None) -> int:
 # ==== trace-drivers
 
 def load_overlap() -> None:
-    """DRAgoWing load_overlap on the c001 season file."""
+    """Replay the canonical overlap against DRAgoWing’s frozen c001 benchmark."""
     sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras")]
     from dragowing import default_conditions, load_overlap as overlap
     from dragowing import read_jsonl
@@ -1101,10 +1098,21 @@ def load_overlap() -> None:
     season = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
     props = ROOT / "cycles/c001-chunichi/outputs/propositions.jsonl"
     rows = read_jsonl(season)
-    result = overlap(season, default_conditions(read_jsonl(props), rows), backend="native")
+    evidence_path = ROOT / "dragowing" / "docs" / "evidence" / "overlap-stdlib-benchmark.json"
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+    for name, path in (("season.jsonl", season), ("propositions.jsonl", props)):
+        if hashlib.sha256(path.read_bytes()).hexdigest() != evidence["input_sha256"][name]:
+            raise SystemExit(f"load_overlap: frozen input differs: {name}")
+    result = overlap(season, default_conditions(read_jsonl(props), rows))
+    encoded = json.dumps(result, ensure_ascii=False, sort_keys=True, allow_nan=False).encode()
+    digest = hashlib.sha256(encoded).hexdigest()
+    if {sample["canonical_sha256"] for sample in evidence["samples"]} != {digest}:
+        raise SystemExit("load_overlap: output differs from frozen benchmark")
+    if {"polars", "numpy"} & sys.modules.keys():
+        raise SystemExit("load_overlap imported a retired dependency")
     if not result["regions"] or sum(region["count"] for region in result["regions"]) != len(rows):
         raise SystemExit("load_overlap regions do not cover the rows")
-    print(f"load_overlap rows={len(rows)} regions={len(result['regions'])}")
+    print(f"load_overlap rows={len(rows)} regions={len(result['regions'])} sha256={digest}")
 
 
 def suggest_index() -> None:
@@ -1413,48 +1421,6 @@ def trace_third_party(argv=None) -> int:
         print(f"  {key}: {line}")
     if args.resolve:
         reject_fetch()
-    return 0
-
-
-# ==== overlap-stdlib
-
-SEASON = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
-PROPS = ROOT / "cycles/c001-chunichi/outputs/propositions.jsonl"
-
-
-def overlap_stdlib(argv=None) -> int:
-    """DRAgoWing の load_overlap を c001 の実データで動かし、結果の JSON と sha256 を出す（実験）。
-
-        python scripts/stdlib_min.py overlap-stdlib --deps real out.json   # 本物の numpy と polars
-        python scripts/stdlib_min.py overlap-stdlib --deps min  out.json   # 本物の numpy と polars_min
-
-    --deps min では、本物の polars が import できる環境なら失敗する（入っていないことを確かめる）。
-    本番のパイプラインは変えない。呼び出し側が min を使うときは、import より前に同じ差し替えをする。
-    """
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--deps", choices=["real", "min"], required=True)
-    parser.add_argument("out")
-    args = parser.parse_args(argv)
-    if args.deps == "min":
-        if importlib.util.find_spec("polars") is not None:
-            raise SystemExit("polars が入っている。--deps min は polars がない環境で動かす")
-        inject("polars", ROOT / "shrink" / "polars_min.py")
-    sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras")]
-    from dragowing import default_conditions, load_overlap
-    from dragowing import read_jsonl
-
-    import numpy
-    import polars
-
-    rows = read_jsonl(SEASON)
-    result = load_overlap(SEASON, default_conditions(read_jsonl(PROPS), rows), backend="native")
-    text = json.dumps(result, ensure_ascii=False, sort_keys=True)
-    Path(args.out).write_text(text, encoding="utf-8")
-    digest = hashlib.sha256(text.encode()).hexdigest()
-    print(
-        f"numpy={numpy.__version__} ({numpy.__file__}) polars={polars.__version__} ({polars.__file__}) "
-        f"rows={len(rows)} regions={len(result['regions'])} sha256={digest}"
-    )
     return 0
 
 
@@ -1910,7 +1876,6 @@ COMMANDS = {
     "trace-surface": trace_surface,
     "trace-drivers": drivers,
     "trace-third-party": trace_third_party,
-    "overlap-stdlib": overlap_stdlib,
     "selectolax": run_selectolax,
     "httpx": run_httpx,
     "coverage": run_coverage,

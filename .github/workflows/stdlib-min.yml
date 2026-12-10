@@ -28,7 +28,8 @@ on:
       - queryu/vendor.lock.json
       - scripts/shrink_module.py
       - shrink/**
-      - dragowing/draglib/overlap.py
+      - dragowing/dragowing.py
+      - dragowing/docs/evidence/overlap-stdlib-benchmark.json
       - pythdragoras/pythlib/rule_search.py
       - pythdragoras/pythlib/littlebit_prune.py
       - pythdragoras/pythlib/littlebit_approx.py
@@ -51,7 +52,8 @@ on:
       - queryu/queryulib/**
       - queryu/vendor/**
       - queryu/vendor.lock.json
-      - dragowing/draglib/overlap.py
+      - dragowing/dragowing.py
+      - dragowing/docs/evidence/overlap-stdlib-benchmark.json
       - pythdragoras/pythlib/rule_search.py
   schedule:
     - cron: "17 19 * * *" # 毎日 04:17 JST
@@ -150,19 +152,16 @@ jobs:
       - name: Compare coverage bytes
         run: cmp cov-real.json cov-min.json
 
-  # ---- Shrink polars experiment
-  # 実験: DRAgoWing の load_overlap が使う polars を shrink/polars_min.py で置き換える。
-  # 1 ジョブの中で、本物の polars の JSON を取り、polars を外して polars_min（numpy は本物）で
-  # 同じ実コードを動かし、バイト単位で比べる。既存のワークフローと本番の依存には触れない。
+  # ---- Canonical overlap replay (the native Polars/NumPy experiment is archived)
   without-polars:
-    if: github.event_name == 'push'
-    name: load_overlap on Python ${{ matrix.python }} (real, then without polars)
+    if: github.event_name != 'schedule'
+    name: Canonical c001 overlap without site packages (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.12", "3.14"]
+        python: ["3.12", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,29 +174,5 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
-      - name: Sync locked reference environment
-        run: uv sync --locked --python "${{ matrix.python }}"
-      - name: Equivalence against real polars
-        run: uv run --locked --python "${{ matrix.python }}" pytest -q tests/test_shrink_polars.py
-      - name: Check generated polars_min
-        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py generate dragowing/dragowing.py:load_overlap pythdragoras/pythlib/propositions.py:_cond --out shrink/polars_min.py --check
-      - name: Polars survey
-        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py survey
-      - name: Polars analyze
-        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py analyze
-      - name: Polars trace
-        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py trace
-      - name: Polars absent
-        run: uv run --locked --python "${{ matrix.python }}" python scripts/shrink_polars.py absent
-      - name: Record real load_overlap JSON
-        run: uv run --locked --python "${{ matrix.python }}" python scripts/stdlib_min.py overlap-stdlib --deps real reference.json
-
-      - name: Reinstall locked runtime deps except polars and its runtime
-        run: uv sync --locked --no-dev --no-install-package polars --no-install-package polars-runtime-32 --python "${{ matrix.python }}"
-      - name: Polars is not installed
-        run: .venv/bin/python scripts/ci_checks.py require-absent polars
-
-      - name: Same load_overlap on polars_min
-        run: .venv/bin/python scripts/stdlib_min.py overlap-stdlib --deps min minimal.json
-      - name: Byte-identical to the real polars result
-        run: cmp reference.json minimal.json
+      - name: Match the frozen source and output hashes without site packages
+        run: python -I -S scripts/stdlib_min.py trace-drivers load_overlap

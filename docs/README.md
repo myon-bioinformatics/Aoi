@@ -64,7 +64,7 @@ The list is checked by a test (`nagoyaction/tests/test_docs_masters.py`): a file
 | [distributions.md](distributions.md) | Reusable stdlib API files to copy (no bundling), license notices and subtree boundaries |
 | [stdlib-min-policy.md](stdlib-min-policy.md) | Decision rules for active numerical backends, reference experiments, and recoverable archives |
 
-重なり計算の軽量経路: [DRAgoWing の backend 契約・検証・測定](../dragowing/docs/overlap-stdlib.md)。明示指定時のみ有効。
+重なり計算: [DRAgoWing の正規経路・検証・過去の測定](../dragowing/docs/overlap-stdlib.md)。Aoi は既定の標準ライブラリ経路を使う。
 
 機能別の研究環境比較: [固定 lock による導入・出力一致・資源計測](experiments/nano-research-benchmark.md)。限定した機能の実験であり、マスターファイルではありません。
 

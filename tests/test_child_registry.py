@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "vendor"))
 
 
 import check_child_heads as cch  # noqa: E402
-from cli_args import load_vendored, run_cli  # noqa: E402
+from cli_args import build_env, Command, load_vendored, run_cli, run_command_bytes  # noqa: E402
 
 NAME = "o/child"
 
@@ -591,18 +591,17 @@ def _materialize_mutant_repo(tmp_path: Path, mutant_source: str) -> Path:
 
 def _run_registry_tests_in_repo(repo_root: Path, *, stop_on_kill: bool = False) -> int:
     test_file = repo_root / "tests" / "test_child_registry.py"
-    env = {**os.environ, "PYTHONPATH": str(repo_root / "scripts"), "PYTHONDONTWRITEBYTECODE": "1"}
+    env = build_env({"PYTHONPATH": str(repo_root / "scripts"), "PYTHONDONTWRITEBYTECODE": "1",
+                     "GIT_ALLOW_PROTOCOL": "file"})
     # A killed mutant needs one failing assertion, not the rest of the suite.
     # The original control and coverage run remain exhaustive.
-    argv = [sys.executable, "-m", "pytest", "-q", str(test_file), "-k", _COVERAGE_TEST_FILTER]
-    if stop_on_kill:
-        argv.append("--maxfail=1")
-    proc = subprocess.run(
-        argv,
-        cwd=repo_root,
-        env=env,
-        capture_output=True,
-        text=True,
+    command = Command((sys.executable, "-m", "pytest", "-q", str(test_file), "-k", _COVERAGE_TEST_FILTER))
+    # Only a complete pytest exit is evidence; timeouts and output overflow are
+    # execution errors, never killed mutants. The canonical runner owns the cap.
+    proc = run_command_bytes(
+        command.flag("--maxfail=1", stop_on_kill), cwd=repo_root, env=env,
+        stdin=b"", timeout=120, max_output_bytes=1024 * 1024,
+        allowed_codes=(0, 1, 2, 3, 4, 5),
     )
     return proc.returncode
 
@@ -610,17 +609,33 @@ def _run_registry_tests_in_repo(repo_root: Path, *, stop_on_kill: bool = False) 
 def test_registry_runner_stops_only_mutants_and_preserves_exit_codes(tmp_path, monkeypatch):
     for rc in range(6):
         calls = []
-        def run(argv, **kwargs):
-            calls.append((argv, kwargs))
-            return subprocess.CompletedProcess(argv, rc, "", "")
-        monkeypatch.setattr(subprocess, "run", run)
+        def run(command, **kwargs):
+            calls.append((command.argv, kwargs))
+            return subprocess.CompletedProcess(command.argv, rc, b"", b"")
+        monkeypatch.setattr(sys.modules[__name__], "run_command_bytes", run)
         assert _run_registry_tests_in_repo(tmp_path) == rc
         assert _run_registry_tests_in_repo(tmp_path, stop_on_kill=True) == rc
         control, mutant = calls
-        assert mutant[0] == control[0] + ["--maxfail=1"]
+        assert mutant[0] == control[0] + ("--maxfail=1",)
         assert mutant[1] == control[1]
         assert "-k" in control[0] and _COVERAGE_TEST_FILTER in control[0]
         assert control[1]["env"]["PYTHONDONTWRITEBYTECODE"] == "1"
+        assert control[1]["env"]["GIT_ALLOW_PROTOCOL"] == "file"
+        assert control[1]["timeout"] == 120
+        assert control[1]["max_output_bytes"] == 1024 * 1024
+        assert control[1]["stdin"] == b""
+        assert control[1]["allowed_codes"] == (0, 1, 2, 3, 4, 5)
+
+    # Preserve the canonical execution error instead of converting it to exit 1.
+    for error in (subprocess.TimeoutExpired(("pytest",), 120),
+                  subprocess.SubprocessError("command exceeded the output byte limit")):
+        def fail(command, **kwargs):
+            raise error
+        monkeypatch.setattr(sys.modules[__name__], "run_command_bytes", fail)
+        for stop_on_kill in (False, True):
+            with pytest.raises(type(error)) as caught:
+                _run_registry_tests_in_repo(tmp_path, stop_on_kill=stop_on_kill)
+            assert caught.value is error
 
 
 def _run_registry_tests_with_source(tmp_path: Path, source: str) -> int:
@@ -751,6 +766,9 @@ def mutation_catalog():
     xp = load_vendored("aoi_registry_xprobe", ROOT / "vendor/xprobe.py")
     result = xp.python_ast_mutation_catalog(source)
     mutants = [(row["name"], row["source"], row["index"]) for row in result["mutants"]]
+    # The registry must have actual candidates even in the cheap follow-main gate.
+    assert mutants, "no mutants generated"
+    assert len(mutants) + result["equivalent"] == len(result["kinds"])
     return source, result["kinds"], mutants, result["equivalent"]
 
 
@@ -763,13 +781,10 @@ def test_mutation_kind_labels_match_sites(mutation_catalog):
 
 
 def test_mutations_all_killed(tmp_path, mutation_catalog):
-    source, kinds, mutants, equivalent = mutation_catalog
+    source, _kinds, mutants, _equivalent = mutation_catalog
     control_rc = _run_registry_tests_with_source(tmp_path, source)
     assert control_rc == 0, "unmutated copy must pass the mutation test suite"
-    site_count = len(kinds)
     generated = len(mutants)
-    assert generated + equivalent == site_count
-    assert mutants, "no mutants generated"
     killed = 0
     survived = []
     workers = min(4, os.cpu_count() or 1, generated)

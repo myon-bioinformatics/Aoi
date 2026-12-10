@@ -3,15 +3,14 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from dragowing import ffss_figures
-from dragowing import read_ffss, read_jsonl
-from dragowing import figure_svg, plotly_min
+from dragowing import ffss_figures, ffss_series_markdown, figure_fence_html, figure_fence_spec, figure_svg, plotly_min, read_ffss, read_jsonl
 
 
 from draglib import load_vendored
@@ -125,6 +124,39 @@ def test_invalid_run_reports_figure_and_nan_is_rejected():
     records[("E31", "tq")][0]["t_c"] = float("nan")
     with pytest.raises(ValueError, match="finite"):
         ffss_figures(records)
+
+
+def test_rich_markdown_series_uses_existing_recorded_values_and_renderer(tmp_path):
+    # Use a single experiment with explicitly aligned numeric columns in every run.
+    rows = [{"id": "E34", "run": run, "step": step, "external_electrons": value}
+            for run, values in (("none", [0, 0, 0]), ("porous", [4, 8, 12]))
+            for step, value in enumerate(values, 1)]
+    path = tmp_path / "record.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    recorded = read_ffss(path)
+    source = ffss_series_markdown(recorded, "E34", x="step", y="external_electrons")
+    bodies = re.findall(r"^\x60\x60\x60dragowing-figure\n(.*?)^\x60\x60\x60$", source, re.M | re.S)
+    assert len(bodies) == 2
+    for body, ((eid, run), history) in zip(bodies, recorded.items(), strict=True):
+        trace = figure_fence_spec(body)["data"][0]
+        assert trace["x"] == [row["step"] for row in history]
+        assert trace["y"] == [row["external_electrons"] for row in history]
+        assert trace["name"] == run
+        assert "data:image/svg+xml;base64," in figure_fence_html(body)
+    result = run_cli(ROOT / "dragowing.py", "--ffss", str(path), "--markdown",
+                     "--id", "E34", "--x", "step", "--y", "external_electrons", python_options=("-S",))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == source
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_rich_markdown_rejects_unknown_missing_or_invalid_observations():
+    for rows in ([], [{"step": 1}], [{"step": 1, "value": True}],
+                 [{"step": 1, "value": None}], [{"step": 1, "value": float("nan")}]):
+        with pytest.raises(ValueError):
+            ffss_series_markdown({("E34", "porous"): rows}, "E34", x="step", y="value")
+    with pytest.raises(ValueError, match="no FFSS runs"):
+        ffss_series_markdown({}, "E34", x="step", y="value")
 
 
 def test_ffss_entry_uses_only_stdlib(tmp_path):

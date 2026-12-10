@@ -2719,6 +2719,40 @@ def figure_markdown(kind: str, **args) -> str:
     return "\x60\x60\x60dragowing-figure\n" + source + "\n\x60\x60\x60\n"
 
 
+def ffss_series_markdown(records, experiment, *, x, y) -> str:
+    """Convert recorded numeric FFSS columns to existing rich Markdown fences.
+
+    One series per selected run, in observed order. No simulation, sorting,
+    interpolation, missing-value imputation, new fence type or HTML generation.
+    The caller selects the experiment and the recorded axes explicitly.
+    """
+    if any(type(name) is not str or not name.strip() for name in (experiment, x, y)):
+        raise ValueError("experiment and both column names are required")
+    if x == y:
+        raise ValueError("choose distinct axes")
+    documents = []
+    for (eid, run), rows in records.items():
+        if eid != experiment:
+            continue
+        if not rows:
+            raise ValueError(f"empty FFSS run: {eid}/{run}")
+        values = {}
+        for column in (x, y):
+            values[column] = []
+            for row in rows:
+                if column not in row:
+                    raise ValueError(f"missing FFSS column: {eid}/{run}/{column}")
+                value = row[column]
+                if type(value) not in (int, float) or (type(value) is float and not math.isfinite(value)):
+                    raise ValueError(f"nonfinite or nonnumeric FFSS column: {eid}/{run}/{column}")
+                values[column].append(value)
+        documents.append(figure_markdown("series", x=values[x], y=values[y],
+                                         name=run, title=f"{eid} / {run}", x_title=x, y_title=y))
+    if not documents:
+        raise ValueError(f"no FFSS runs for {experiment}")
+    return "\n".join(documents)
+
+
 def figure_fence_html(source: str) -> str:
     """Render a 2D fence through the existing pinned SVG renderer, without JS.
 
@@ -3200,6 +3234,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tag", action="append", default=[], help="🔢 数えるタグを絞る。繰り返せる")
     parser.add_argument("--ffss", type=Path, metavar="RECORDS",
                         help="📊 FFSS の --jsonl の記録から ffss.html と svg/F<NN>_*.svg を書く（Chrome なし）")
+    parser.add_argument("--markdown", action="store_true", help="📜 --ffss と単一 --id、--x、--y: 記録の系列をリッチMarkdownとして標準出力へ")
     parser.add_argument("--no-svg", action="store_true", help="📊 --ffss で HTML だけ")
     return parser
 
@@ -3235,6 +3270,16 @@ def main(argv=None) -> int:
     """📈 RESULTS → HTML（--svg で SVG）、🧾 --forms、📊 --ffss RECORDS、🔢 HTML ファイル（か標準入力）の要素数。"""
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.markdown:
+        if args.ffss is None or not args.ids or len(args.ids) != 1 or args.out is not None or args.no_svg:
+            parser.error("--markdown requires --ffss, exactly one --id, and no --out or --no-svg")
+        if any((args.csv, args.range_screen, args.structure_graph, args.heatmap, args.results)):
+            parser.error("--markdown accepts only FFSS records")
+        try:
+            sys.stdout.write(ffss_series_markdown(read_ffss(args.ffss), args.ids[0], x=args.x, y=args.y))
+        except (OSError, ValueError, KeyError) as exc:
+            parser.exit(1, f"Cannot render FFSS Markdown: {exc}\n")
+        return 0
     if args.csv is not None:
         try:
             raw = sys.stdin.read() if args.csv == "-" else Path(args.csv).read_text(encoding="utf-8-sig")

@@ -22,16 +22,16 @@
     {
       "repository": "myon-bioinformatics/xprobe",
       "ref": "main",
-      "commit": "ea2214bd0357c8dbf1f72c186f47e3546409f90b",
+      "commit": "d98aae085e03a07092b364d80104566fb1fb7ad4",
       "source": "xprobe.py",
       "destination": "vendor/xprobe.py",
-      "blob_sha": "5e8dffcf92526a5f14bb2794ce8b218b2fe759de",
-      "sha256": "d3f791c4a5962b9c4be5056690ab821b5342f2dbc6b07abf01173347f93a3de3"
+      "blob_sha": "f9474ec8c8ff6eadfa5f9a8fdcda54d5b0797fda",
+      "sha256": "053121d6dc369a6b6a24e63bc70e065c7a3cb875fabbd363ae81fc658a7e0007"
     },
     {
       "repository": "myon-bioinformatics/xprobe",
       "ref": "main",
-      "commit": "ea2214bd0357c8dbf1f72c186f47e3546409f90b",
+      "commit": "d98aae085e03a07092b364d80104566fb1fb7ad4",
       "source": "tests/fixtures/emoji_corpus.txt",
       "destination": "tests/cases/emoji_corpus.txt",
       "blob_sha": "fbad6eedfd850fd85da95ff23cbc4fb3cad2ebbf",

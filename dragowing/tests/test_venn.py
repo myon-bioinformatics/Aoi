@@ -23,7 +23,7 @@ def make(tmp_path, n, units=60, seed=0):
     path = tmp_path / "season.jsonl"
     path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
     conds = [{"col": f"x{k}", "op": ">", "value": 0} for k in range(1, n)] + [dict(B_COND)]
-    return load_overlap(path, conds, backend="stdlib")
+    return load_overlap(path, conds)
 
 
 @pytest.mark.parametrize("n", range(2, MAX_SETS + 1))

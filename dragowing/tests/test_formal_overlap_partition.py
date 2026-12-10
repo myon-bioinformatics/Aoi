@@ -19,11 +19,11 @@ class FormalOverlapPartitionTests(unittest.TestCase):
             path = Path(directory) / 'records.jsonl'
             path.write_text(''.join(json.dumps(row) + '\n' for row in rows),
                             encoding='utf-8')
-            result = drawing.load_overlap(path, conditions, backend='stdlib')
+            result = drawing.load_overlap(path, conditions)
 
         width = len(conditions)
         # The fixtures supply the truth vectors; neither condition_bits nor
-        # either overlap backend constructs the expected partition.
+        # the overlap implementation constructs the expected partition.
         patterns = list(itertools.product((False, True), repeat=width))
         expected = {pattern: [] for pattern in patterns}
         for index, signature in enumerate(signatures):
@@ -80,11 +80,10 @@ class FormalOverlapPartitionTests(unittest.TestCase):
                                      [tuple(signature[index] for index in order)
                                       for signature in signatures])
 
-    def test_width_limit_rejects_before_loading_a_backend_or_input(self):
+    def test_width_limit_rejects_before_loading_input(self):
         conditions = [{'col': 'flag', 'op': '==', 'value': True}] * (drawing.MAX_SETS + 1)
-        for backend in ('stdlib', 'native'):
-            with self.subTest(backend=backend), self.assertRaisesRegex(ValueError, '0 through 8'):
-                drawing.load_overlap(Path('unread.jsonl'), conditions, backend=backend)
+        with self.assertRaisesRegex(ValueError, '0 through 8'):
+            drawing.load_overlap(Path('unread.jsonl'), conditions)
 
 
 if __name__ == '__main__':

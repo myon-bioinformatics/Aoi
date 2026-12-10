@@ -114,7 +114,7 @@ from dragowing import figure_block, finalize_conditions, load_overlap, parse_con
 
 rows = read_jsonl("season.jsonl")
 conds = finalize_conditions([parse_cond(t) for t in ("rd,>,0", "rank_ra,<=,2", "rank_rf,<=,3")], [], rows)  # + B = 4 sets
-figs = venn_figures(load_overlap("season.jsonl", conds, backend="stdlib"), by="team", keep=("d",))
+figs = venn_figures(load_overlap("season.jsonl", conds), by="team", keep=("d",))
 page = standalone("Overlap", figure_block(figs["overlap_grid"], "g") + figure_block(figs["overlap_breakdown"], "b"), plotly=True)
 ```
 

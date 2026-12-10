@@ -2,10 +2,6 @@
 import itertools, json, sys
 from pathlib import Path
 
-import polars as pl
-import pytest
-
-from pythlib import propositions
 from queryulib.ask import registration_status
 from dragowing import contingency, format_contingency_cell, logic_lines, render_forms_table, render_item, render_logic, main
 
@@ -132,52 +128,19 @@ def test_forms_do_not_require_ask(monkeypatch):
     assert forms.registration_status({"posthoc": True}) == "事後構成"
 
 
-def test_missing_native_sibling_names_aoi_py(monkeypatch):
-    import dragowing as forms
-    monkeypatch.setitem(sys.modules, "pythlib.rule_search", None)
-    with pytest.raises(ModuleNotFoundError, match=r"aoi\.py") as caught:
-        forms._sibling("pythlib.rule_search", "PythDRagoras")
-    assert caught.value.name == "pythlib.rule_search"
-
-
-def test_missing_native_parent_package_names_aoi_py(monkeypatch):
-    import dragowing as forms
-
-    def missing(name):
-        raise ModuleNotFoundError("missing package", name="pythlib")
-
-    monkeypatch.setattr(forms.importlib, "import_module", missing)
-    with pytest.raises(ModuleNotFoundError, match=r"aoi\.py"):
-        forms._sibling("pythlib.rule_search", "PythDRagoras")
-
-
-def test_native_sibling_preserves_transitive_dependency_failure(monkeypatch):
-    import dragowing as forms
-
-    def missing(name):
-        raise ModuleNotFoundError("missing dependency", name="polars")
-
-    monkeypatch.setattr(forms.importlib, "import_module", missing)
-    with pytest.raises(ModuleNotFoundError) as caught:
-        forms._sibling("pythlib.rule_search", "PythDRagoras")
-    assert caught.value.name == "polars"
-
-
-# ==== 表示と既存の評価器の照合: compare the display against the existing evaluator, without changing its decisions
-
-def test_every_small_two_by_two_table_round_trips_through_official_evaluator():
-    definition = {"id": "P1", "statement": "display probe", "strength": "always", "min_n": 1,
-                  "if": [{"col": "p", "op": "==", "value": True}],
-                  "then": [{"col": "q", "op": "==", "value": True}]}
-    for counts in itertools.product(range(3), repeat=4):
-        if not sum(counts):
+def test_every_small_two_by_two_record_round_trips():
+    # Rendering consumes recorded counts, not the evaluator's runtime.
+    # PythDRagoras owns live evaluation; the real c001 records are checked above.
+    for a, b, c, d in itertools.product(range(3), repeat=4):
+        if not a + b + c + d:
             continue
-        rows = []
-        for (p, q), count in zip([(True, True), (True, False), (False, True), (False, False)], counts):
-            rows.extend({"p": p, "q": q, "team": "d", "team_name": "中日", "season": 2000 + len(rows) + i}
-                        for i in range(count))
-        saved = propositions.evaluate(definition, pl.DataFrame(rows))
-        assert list(contingency(saved).values()) == list(counts)
+        saved = item(forms=[
+            {"form": "original", "n": a + b, "hold": a},
+            {"form": "converse", "n": a + c, "hold": a},
+            {"form": "inverse", "n": c + d, "hold": d},
+            {"form": "contrapositive", "n": b + d, "hold": d},
+        ])
+        assert list(contingency(saved).values()) == [a, b, c, d]
 
 
 def test_empty_antecedent_contrapositive_has_false_consequent():

@@ -65,17 +65,17 @@ answers = iter([{{'regions': []}}, {{'regions': [1] if {mismatch} else []}}])
 records.load_overlap = lambda *args, **kwargs: next(answers)
 records.read_jsonl = lambda *args: []
 mock.patch.dict(sys.modules, {{'dragowing': records}}).start()
-g['main'] = lambda: g['worker'](types.SimpleNamespace(results=Path({tmp!r}), worker='stdlib', warm_repeats=1))
+g['main'] = lambda: g['worker'](types.SimpleNamespace(results=Path({tmp!r}), worker=True, warm_repeats=1))
 """
-# scripts/benchmark_overlap.py の controller: 2 つの backend の JSON が違う
+# scripts/benchmark_overlap.py の controller: 2 つの fresh process の JSON が違う
 CONTROLLER = """import json
 g['platform'].platform()
-def report(backend, digest):
+def report(digest):
     return types.SimpleNamespace(stdout=json.dumps(dict(
-        backend=backend, canonical_sha256=digest,
+        canonical_sha256=digest,
         cold_seconds=1, warm_median_seconds=1, python_peak_bytes=1, process_peak_rss_bytes=1)))
-mock.patch.object(g['subprocess'], 'run', side_effect=[report('native', 'same'), report('stdlib', 'other' if {mismatch} else 'same')]).start()
-sys.argv = [sys.argv[1], '--results', {tmp!r}, '--repeats', '1']
+mock.patch.object(g['subprocess'], 'run', side_effect=[report('same'), report('other' if {mismatch} else 'same')]).start()
+sys.argv = [sys.argv[1], '--results', {tmp!r}, '--repeats', '2']
 """
 
 
@@ -111,7 +111,7 @@ class BenchmarkValidationTests(unittest.TestCase):
                         if mismatch:
                             self.assertEqual(result.returncode, 1, result.stderr)
                             self.assertEqual(result.stdout, '')
-                            self.assertIn('result mismatch' if worker else 'backend JSON differs', result.stderr)
+                            self.assertIn('result mismatch' if worker else 'fresh-process JSON differs', result.stderr)
                         else:
                             self.assertEqual(result.returncode, 0, result.stderr)
                             self.assertTrue(result.stdout.startswith('{'))

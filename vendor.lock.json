@@ -4,7 +4,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "5913e123582d1f2d6bc95c031a432495c1587d45",
+      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
       "source": "tools/py_launch.cjs",
       "destination": "vendor/py_launch.cjs",
       "blob_sha": "28cb9335886aba665592ad249d720956e4072a28",
@@ -13,7 +13,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "5913e123582d1f2d6bc95c031a432495c1587d45",
+      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
       "source": "tools/fleet_check.py",
       "destination": "vendor/fleet_check.py",
       "blob_sha": "56fca8e7c0b4b6f865c6c000a7e39254528938b5",
@@ -31,16 +31,16 @@
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "aa90aa31d8744ae41a8a7dd0a2f45d8c50c6d2c2",
+      "commit": "4c06ccdd6257c1298ca0ec6a01f6f5649cbccfa5",
       "source": "gh_identity.py",
       "destination": "vendor/gh_identity.py",
-      "blob_sha": "81aec016673bd26c0c7aa7b3cbaf699cff7db76c",
-      "sha256": "22242c0ae80299e1a25170931922ae983c61a26544a7f5abf08a638e5ce016ef"
+      "blob_sha": "f91edfb0284e8d2bbed747ba9a7ab5c08513c700",
+      "sha256": "9abbd86bf063d3ad4fa3ef4b90c8eebc1c04ba8fb5287f692d0e91371c037cc1"
     },
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "aa90aa31d8744ae41a8a7dd0a2f45d8c50c6d2c2",
+      "commit": "4c06ccdd6257c1298ca0ec6a01f6f5649cbccfa5",
       "source": "LICENSE",
       "destination": "vendor/gh_identity-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -49,7 +49,7 @@
     {
       "repository": "myon-bioinformatics/PythDRagoras",
       "ref": "main",
-      "commit": "ccdc4a5ad3d9708d8755979342980cfdcadb1757",
+      "commit": "55e947b84ae2cd3c24cb0d3880dc2fab45b2e4c2",
       "source": "pythdragoras.py",
       "destination": "vendor/pythdragoras.py",
       "blob_sha": "acc274ae3a97e2818dc252472964bfcd18342acf",
@@ -58,16 +58,16 @@
     {
       "repository": "myon-bioinformatics/PythDRagoras",
       "ref": "main",
-      "commit": "ccdc4a5ad3d9708d8755979342980cfdcadb1757",
+      "commit": "55e947b84ae2cd3c24cb0d3880dc2fab45b2e4c2",
       "source": "pythlib/conditions.py",
       "destination": "vendor/conditions.py",
-      "blob_sha": "555a79eb9a2b63ce7b111ac8aeeccdcd3eee7ac2",
-      "sha256": "b9767b0c82722c75dd9960bd86e6c062d833f06b256104d7959e2861e4f0e5f0"
+      "blob_sha": "8b05e9f94577a0da882ae64c6720651ed4422715",
+      "sha256": "7bf3c9c4bf6c800f4f83760a176019ef7a1acc0ab5cc13da81b6f6d0c1b1721c"
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",
       "ref": "main",
-      "commit": "ccdc4a5ad3d9708d8755979342980cfdcadb1757",
+      "commit": "55e947b84ae2cd3c24cb0d3880dc2fab45b2e4c2",
       "source": "LICENSE",
       "destination": "vendor/PythDRagoras-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -94,11 +94,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "5c2e011771d75ba7473381bb606bce4d7e88fce4",
+      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
       "source": "templates/agents/SakAnalytics.md",
       "destination": "AGENTS.md",
-      "blob_sha": "306b7ad9a4f4f816cdc97f36feaf99555b9a8e29",
-      "sha256": "244687d639b7ca9937c01ea8d2525812ea926ce5f1f5dfb16533b1b0078738aa"
+      "blob_sha": "22c6174f328b0276213e4f30643be87f2b81caea",
+      "sha256": "77508d1348fb13ae90545046f3f455054b1e2df19741b14db943c426643068c0"
     }
   ]
 }

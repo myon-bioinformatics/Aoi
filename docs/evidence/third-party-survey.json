@@ -906,7 +906,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1579,
+      "attribute_uses": 1582,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -918,11 +918,11 @@
         "fixture": 56,
         "hookimpl": 2,
         "importorskip": 9,
-        "mark.parametrize": 352,
+        "mark.parametrize": 354,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 635,
+        "raises": 636,
         "skip": 8
       },
       "by_tree": {
@@ -972,13 +972,13 @@
           "import_sites": 16
         },
         "nagoyaction": {
-          "attribute_uses": 165,
+          "attribute_uses": 168,
           "attributes": {
             "fail": 21,
             "fixture": 8,
-            "mark.parametrize": 48,
+            "mark.parametrize": 50,
             "mark.skipif": 1,
-            "raises": 86,
+            "raises": 87,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1855,8 +1855,8 @@
     {
       "attributes": {
         "fail": 11,
-        "mark.parametrize": 16,
-        "raises": 16
+        "mark.parametrize": 18,
+        "raises": 17
       },
       "dynamic_lines": [],
       "file": "nagoyaction/tests/test_relocation.py",

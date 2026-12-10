@@ -63,6 +63,35 @@ def test_c001_bytes_and_numeric_conditions(aoi_root):
             assert_overlap(path, [{"col": col, "op": op, "value": rows[0][col]}, B_COND])
 
 
+def test_current_aoi_overlap_driver_uses_this_provider(tmp_path, aoi_root):
+    """Replay the actual consumer with this checkout, not the old Aoi subtree.
+
+    The existing Resolve Aoi job pins the consumer checkout. The disposable
+    directory links only this provider and the consumer's recorded inputs;
+    neither checkout nor their Git histories is changed.
+    """
+    script = tmp_path / "scripts" / "stdlib_min.py"
+    script.parent.mkdir()
+    script.write_bytes((aoi_root / "scripts" / "stdlib_min.py").read_bytes())
+    (tmp_path / "dragowing").symlink_to(REPO, target_is_directory=True)
+    (tmp_path / "cycles").symlink_to(aoi_root / "cycles", target_is_directory=True)
+    code = """
+import runpy, sys
+from pathlib import Path
+script, provider = map(Path, sys.argv[1:])
+driver = runpy.run_path(str(script))
+assert driver["main"](["trace-drivers", "load_overlap"]) == 0
+assert Path(sys.modules["dragowing"].__file__).resolve() == (provider / "dragowing.py").resolve()
+"""
+    result = subprocess.run([sys.executable, "-I", "-S", "-c", code, str(script), str(REPO)],
+                            cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    evidence = json.loads((REPO / "docs/evidence/overlap-stdlib-benchmark.json").read_text())
+    digests = {sample["canonical_sha256"] for sample in evidence["samples"]}
+    assert len(digests) == 1
+    assert result.stdout.strip() == f"load_overlap rows=168 regions=8 sha256={next(iter(digests))}"
+
+
 @pytest.mark.parametrize('n', [1, 7, 8, 9, 99, 100, 101, 255, 256, 257])
 @pytest.mark.parametrize('op', OPS)
 def test_missing_null_and_byte_boundaries(tmp_path, n, op):

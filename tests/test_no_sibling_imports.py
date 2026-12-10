@@ -22,6 +22,8 @@ KNOWN_EXCEPTIONS = {
     # The benchmark regressions load this repository's own scripts helpers.
     ("tests/test_fleet.py", "path:scripts/benchmark_overlap.py"),
     ("tests/test_fleet.py", "path:scripts/ci_checks.py"),
+    # Explicit cross-repository replay of Aoi’s one recorded consumer, in a disposable checkout.
+    ("tests/test_overlap_stdlib.py", "path:scripts/stdlib_min.py"),
     # The locked pages dependency is used only by the heatmap builder and its direct regression.
     ("scripts/build_heatmap_page.py", "import:pysaiyanweboo"),
     ("tests/test_heatmap_page.py", "import:pysaiyanweboo"),
@@ -82,6 +84,9 @@ def test_benchmark_exception_is_limited_to_the_local_helper(tmp_path):
         (local_test, "from scripts import benchmark_overlap"),
         (local_test, "path = 'scripts/other.py'"),
         ("tests/other.py", "path = 'scripts/benchmark_overlap.py'"),
+        ("tests/test_overlap_stdlib.py", "from scripts import stdlib_min"),
+        ("tests/test_overlap_stdlib.py", "path = 'scripts/other.py'"),
+        ("tests/other.py", "path = 'scripts/stdlib_min.py'"),
     ):
         case = tmp_path / str(abs(hash(code)))
         (case / rel).parent.mkdir(parents=True)

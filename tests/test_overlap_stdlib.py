@@ -70,9 +70,9 @@ def test_current_aoi_overlap_driver_uses_this_provider(tmp_path, aoi_root):
     directory links only this provider and the consumer's recorded inputs;
     neither checkout nor their Git histories is changed.
     """
-    script = tmp_path / "scripts" / "stdlib_min.py"
+    script = tmp_path / "scripts/stdlib_min.py"
     script.parent.mkdir()
-    script.write_bytes((aoi_root / "scripts" / "stdlib_min.py").read_bytes())
+    script.write_bytes((aoi_root / "scripts/stdlib_min.py").read_bytes())
     (tmp_path / "dragowing").symlink_to(REPO, target_is_directory=True)
     (tmp_path / "cycles").symlink_to(aoi_root / "cycles", target_is_directory=True)
     code = """

@@ -4304,6 +4304,8 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
         raise ValueError("invalid relocation plan inventory: selection conditions")
 
     results = []
+    baseline = None
+    baseline_drift = None
     for case, candidate in prepared:
         report = relocation_check(root, candidate, probe=probe, command=command,
                                   run_bytes=run_bytes, build_env=build_env)
@@ -4312,18 +4314,32 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
                         "status": status, "report": report})
         if status == "baseline_failed":
             break
+        if status == "invalid_evidence":
+            continue
+        # All trials share the same declared baseline. Pairwise equality is
+        # not a suite-wide reference if successive baseline observations drift.
+        # The single-trial receipt has already bound this digest to the actual
+        # observer and the declared stdout[/stderr] comparison contract.
+        observed = {"id": case["id"], "sha256": report["observations"][0]["comparison_sha256"]}
+        if baseline is None:
+            baseline = observed
+        elif observed["sha256"] != baseline["sha256"]:
+            baseline_drift = {"reference": baseline, "different": observed}
+            break
     inventory = reconcile_evidence_ids(expected_ids, [row["id"] for row in results])
-    complete = (plan["all_candidates_selected"] is True and inventory["complete"]
+    complete = (baseline_drift is None and plan["all_candidates_selected"] is True
+                and inventory["complete"]
                 and all(row["status"] not in ("baseline_failed", "insufficient_mutation", "invalid_evidence")
                         for row in results))
     status = ("baseline_failed" if any(r["status"] == "baseline_failed" for r in results)
               else "invalid_evidence" if any(r["status"] == "invalid_evidence" for r in results)
+              else "baseline_changed" if baseline_drift is not None
               else "failed" if any(r["status"] not in ("pass", "insufficient_mutation") for r in results)
               else "incomplete" if not complete else "pass")
     return {"schema": "nagoyaction-relocation-suite/1", "status": status,
             "passed": status == "pass", "complete": complete, "plan": plan,
             "executed_count": len(results), "evidence_inventory": inventory,
-            "results": results}
+            "baseline_drift": baseline_drift, "results": results}
 
 
 def relocation_main(argv=None):

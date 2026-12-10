@@ -715,3 +715,80 @@ def test_relocation_receipt_binds_real_framed_observations(tmp_path, fault):
     assert len(calls) == 2
     assert len(result["observations"]) == 2
     assert result["observations"][0]["comparison_sha256"] != result["observations"][1]["comparison_sha256"]
+
+@pytest.mark.parametrize("deletion", [False, True])
+@pytest.mark.parametrize("drift,compare_stderr,expected", [
+    ("none", False, "pass"),
+    ("stdout", False, "baseline_changed"),
+    ("stderr", False, "pass"),
+    ("stderr", True, "baseline_changed"),
+])
+def test_suite_rejects_drifting_baseline_without_reexecution(
+        tmp_path, deletion, drift, compare_stderr, expected):
+    """Real children with per-trial matched output but a drifting reference."""
+    cases = ("a", "b", "a+b")
+
+    def plan(names, **kwargs):
+        return {"schema": "xprobe-relocation-factors/1", **kwargs,
+                "cases": [{"id": ident, "factors": ident.split("+")} for ident in cases],
+                "all_candidates_selected": True, "selected_count": 3, "candidate_total": 3}
+
+    trials, calls = [], []
+
+    def probe(root, files, *, observe, **options):
+        # Simulate a changing input/source snapshot in an otherwise valid
+        # provider receipt. Do not alter the original repository.
+        index = len(trials)
+        trials.append(index)
+        stdout = b"other" if drift == "stdout" and index else b"stable"
+        stderr = b"other" if drift == "stderr" and index else b"stable"
+        for phase in ("base", "candidate"):
+            workspace = root / f"{index}-{phase}"
+            workspace.mkdir()
+            path = workspace / "tool.py"
+            path.write_text(
+                f"import sys; sys.stdout.buffer.write({stdout!r}); "
+                f"sys.stderr.buffer.write({stderr!r})", encoding="utf-8")
+            observe(workspace, {"tool.py": path})
+        compared = len(stdout).to_bytes(8, "big") + stdout + stderr if compare_stderr else stdout
+        digest = hashlib.sha256(compared).hexdigest()
+        removed = options.get("delete_files", [])
+        return {"schema": "xprobe-deletion/1" if deletion else "xprobe-relocation/1",
+                "status": "pass", "candidate_attempted": True, "error_type": None,
+                "baseline_sha256": digest,
+                "candidate_sha256" if deletion else "relocated_sha256": digest,
+                "deleted_files": sorted(removed),
+                "mutation_plan": {"relative_paths_changed": sum(a != b for a, b in files.items()),
+                                  "contents_changed": 0, "files_removed": len(removed)}}
+
+    def run_bytes(argv, **kwargs):
+        calls.append(argv)
+        return subprocess.run(argv, cwd=kwargs["cwd"], env=kwargs["env"],
+                              input=kwargs["stdin"], timeout=kwargs["timeout"],
+                              capture_output=True, check=True)
+
+    files = {name: name for name in ("tool.py", "a.txt", "b.txt")}
+    factors = {name: ({"delete_files": [name + ".txt"]} if deletion else
+                      {"files": {name + ".txt": name + "-moved.txt"}})
+               for name in ("a", "b")}
+    result = na.relocation_suite(tmp_path, {
+        "entry": "tool.py", "files": files, "factors": factors, "compare_stderr": compare_stderr},
+        planner=plan, count_candidates=_fixture_cardinality, probe=probe, command=tuple,
+        run_bytes=run_bytes, build_env=lambda env, **_: env)
+    assert result["status"] == expected
+    assert result["passed"] is (expected == "pass")
+    assert result["complete"] is (expected == "pass")
+    assert all(row["status"] == "pass" for row in result["results"])
+    if expected == "baseline_changed":
+        assert trials == [0, 1] and len(calls) == 4
+        assert result["evidence_inventory"]["missing"] == ["a+b"]
+        drift_receipt = result["baseline_drift"]
+        assert drift_receipt["reference"]["id"] == "a"
+        assert drift_receipt["different"]["id"] == "b"
+        assert drift_receipt["reference"]["sha256"] != drift_receipt["different"]["sha256"]
+        for key, row in zip(("reference", "different"), result["results"]):
+            assert drift_receipt[key]["sha256"] == row["report"]["observations"][0]["comparison_sha256"]
+    else:
+        assert trials == [0, 1, 2] and len(calls) == 6
+        assert result["baseline_drift"] is None
+        assert result["evidence_inventory"]["missing"] == []

@@ -596,7 +596,11 @@ NagoyAction composes the declared edits and invokes the existing observer for
 each selected case, singles first. Conflicting assignments and no-op factors
 are rejected. At most 64 combinations plus singles are executed per invocation.
 Incomplete selection, an ineffective mutation receipt and baseline failure
-are not passes; a baseline failure stops the remaining trials. A provider
+are not passes; a baseline failure stops the remaining trials. Even if each
+pair matches, different successful baseline comparison digests across trials
+are `baseline_changed`: stop, keep both observed digests and trial IDs in
+`baseline_drift`, retain missing IDs, and do not claim complete coverage.
+Only the declared comparison streams are used; no additional child runs. A provider
 claiming a completed comparison without two independently recorded successful
 subprocess observations is `invalid_evidence`, not a passing or complete
 trial. The original provider verdict remains visible; no extra subprocess is

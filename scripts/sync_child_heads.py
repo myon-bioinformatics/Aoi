@@ -124,7 +124,7 @@ def provider_gate():
     cli.load_vendored("repo_cli", tools / "repo_cli.py")
     status = cli.load_vendored("aoi_parent_ci_status", tools / "ci_status.py")
     vendor = cli.load_vendored("aoi_parent_vendor_sync", tools / "vendor_sync.py")
-    return status.verify_provider_main, vendor._provider_ci_admits
+    return status.verify_provider_main, vendor._provider_ci_admits, status.verify_provider_parent
 
 
 def prepare(root: Path, heads: dict, report: dict, *,
@@ -163,8 +163,28 @@ def prepare(root: Path, heads: dict, report: dict, *,
             row["status"] = "unchanged"
         else:
             if provider_ci is not None:
-                observe, admit = provider_ci
+                observe, admit, select_parent = provider_ci
                 proof = observe(name, tip)
+                if (isinstance(proof, dict)
+                        and (proof.get("repository"), proof.get("head_sha"), proof.get("event"),
+                             proof.get("state"), proof.get("reason"))
+                        == (name, tip, "push", "unknown", "provider_run_missing")):
+                    selection = select_parent(name, tip, [baseline], verify=observe)
+                    if selection["state"] == "success" and admit(
+                            selection["verification"], name, selection["parent_sha"]):
+                        selected = selection["parent_sha"]
+                        # The API admits a candidate; the fetched Git history must
+                        # independently prove its exact native merge target.
+                        if (_git("show", "-s", "--format=%P", tip, cwd=root).split() != [selected]
+                                or selected == baseline
+                                or _git("merge-base", selected, baseline, cwd=root).strip() != baseline):
+                            raise ValueError("invalid verified provider parent: " + name)
+                        row["requested_ci"] = proof
+                        row["parent_selection"] = {k: v for k, v in selection.items() if k != "verification"}
+                        tip = selected
+                        target = _git("rev-parse", tip + "^{tree}", cwd=root).strip()
+                        row.update(commit_sha=tip, tree_sha=target)
+                        proof = selection["verification"]
                 row["upstream_ci"] = proof
                 if not admit(proof, name, tip):
                     # Keep only an exact, already reachable historical tree.
@@ -228,6 +248,23 @@ def verify(root: Path, heads: dict, report: dict, *, admit=None) -> None:
             raise ValueError("previous subtree tree mismatch: " + prefix)
         if matching_commit(root, tip, tree, row["previous_tree_sha"]) != row["baseline_commit_sha"]:
             raise ValueError("invalid historical subtree baseline: " + prefix)
+        if "parent_selection" in row or "requested_ci" in row:
+            selection, requested_ci = row.get("parent_selection"), row.get("requested_ci")
+            requested = selection.get("requested_head_sha") if isinstance(selection, dict) else None
+            if (admit is None or row["status"] != "merged"
+                    or not isinstance(requested, str) or not re.fullmatch(r"[0-9a-f]{40}", requested)
+                    or not isinstance(requested_ci, dict)
+                    or (requested_ci.get("repository"), requested_ci.get("head_sha"), requested_ci.get("event"),
+                        requested_ci.get("state"), requested_ci.get("reason"))
+                    != (row["repository"], requested, "push", "unknown", "provider_run_missing")
+                    or (selection.get("repository"), selection.get("parent_sha"), selection.get("state"),
+                        selection.get("reason"))
+                    != (row["repository"], tip, "success", "verified_direct_parent")
+                    or _git("show", "-s", "--format=%P", requested, cwd=root).split() != [tip]
+                    or tip == row["baseline_commit_sha"]
+                    or _git("merge-base", tip, row["baseline_commit_sha"], cwd=root).strip()
+                    != row["baseline_commit_sha"]):
+                raise ValueError("invalid verified parent evidence: " + prefix)
         if row.get("conflict_resolution") is not None:
             if (row["status"] != "merged" or row["conflict_resolution"] != "exact_historical_snapshot"
                     or not row.get("conflicting_paths")
@@ -287,11 +324,11 @@ def main(argv=None) -> int:
         if args.preview:
             prepare_preview(root, heads, report)
         else:
-            observe, admit = provider_gate()
+            observe, admit, select_parent = provider_gate()
             if args.verify:
                 verify(root, heads, json.loads(args.verify.read_text(encoding="utf-8")), admit=admit)
             else:
-                prepare(root, heads, report, provider_ci=(observe, admit))
+                prepare(root, heads, report, provider_ci=(observe, admit, select_parent))
                 verify(root, heads, report, admit=admit)
         return 0
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError, KeyError, TypeError, ImportError) as error:

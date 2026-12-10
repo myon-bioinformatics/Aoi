@@ -46,6 +46,10 @@ def repositories(tmp_path, monkeypatch):
     return parent, child, tip
 
 
+def no_parent(*args, **kwargs):
+    pytest.fail("parent selection must not run without an exact missing push observation")
+
+
 def prepare(parent, child, *, identify=lambda name, **kw: (7, name), provider_ci=None):
     report = {"schema": sync.SCHEMA, "status": "failed", "children": []}
     sync.prepare(parent, sync.registry(parent), report, identify=identify,
@@ -87,7 +91,7 @@ def test_provider_ci_holds_exact_subtree_until_verified(repositories, state):
     def admit(receipt, name, sha):
         return receipt == {"repository": name, "head_sha": sha, "event": "push", "state": "success"}
 
-    held = prepare(parent, child, provider_ci=(proof, admit))
+    held = prepare(parent, child, provider_ci=(proof, admit, no_parent))
     row = held["children"][0]
     assert row["status"] == "held" and row["requested_head_sha"] == tip
     assert row["upstream_ci"]["state"] == state
@@ -101,7 +105,7 @@ def test_provider_ci_holds_exact_subtree_until_verified(repositories, state):
         sync.verify(parent, sync.registry(parent), forged, admit=admit)
 
     state = "success"
-    merged = prepare(parent, child, provider_ci=(proof, admit))
+    merged = prepare(parent, child, provider_ci=(proof, admit, no_parent))
     assert merged["children"][0]["status"] == "merged"
     assert git(parent, "show", "-s", "--format=%P", "HEAD").split() == [before, tip]
     sync.verify(parent, sync.registry(parent), merged, admit=admit)
@@ -114,10 +118,65 @@ def test_provider_ci_holds_exact_subtree_until_verified(repositories, state):
     with pytest.raises(ValueError, match="wrong provider CI policy"):
         sync.verify(parent, sync.registry(parent), preview, admit=admit)
 
-    again = prepare(parent, child, provider_ci=(proof, admit))
+    again = prepare(parent, child, provider_ci=(proof, admit, no_parent))
     assert again["children"][0]["status"] == "unchanged"
     sync.verify(parent, sync.registry(parent), again, admit=admit)
     assert calls == [(NAME, tip), (NAME, tip)]
+
+
+def test_missing_push_adopts_only_verified_direct_parent(repositories):
+    parent, child, selected = repositories
+    before = git(parent, "rev-parse", "HEAD")
+    baseline = git(parent, "rev-parse", "HEAD^2")
+    requested = commit(child, "child.txt", "untested generated update")
+    calls = []
+
+    def observe(name, sha):
+        calls.append((name, sha))
+        row = {"repository": name, "head_sha": sha, "event": "push"}
+        if sha == requested:
+            return dict(row, state="unknown", reason="provider_run_missing")
+        assert sha == selected
+        return dict(row, state="success")
+
+    def admit(receipt, name, sha):
+        return receipt == {"repository": name, "head_sha": sha, "event": "push", "state": "success"}
+
+    def select_parent(name, sha, locked, *, verify):
+        assert (name, sha, locked) == (NAME, requested, [baseline])
+        return {"repository": name, "requested_head_sha": sha, "parent_sha": selected,
+                "state": "success", "reason": "verified_direct_parent",
+                "verification": verify(name, selected)}
+
+    report = prepare(parent, child, provider_ci=(observe, admit, select_parent))
+    row = report["children"][0]
+    assert row["status"] == "merged" and row["commit_sha"] == selected
+    assert row["requested_ci"]["head_sha"] == requested
+    assert calls == [(NAME, requested), (NAME, selected)]
+    assert git(parent, "show", "-s", "--format=%P", "HEAD").split() == [before, selected]
+    assert git(parent, "rev-parse", "HEAD:sub") == git(child, "rev-parse", selected + "^{tree}")
+    sync.verify(parent, sync.registry(parent), report, admit=admit)
+    for field, key, value in (
+        ("requested_ci", "reason", "provider_run_ambiguous"),
+        ("parent_selection", "parent_sha", baseline),
+        ("parent_selection", "requested_head_sha", selected),
+    ):
+        forged = copy.deepcopy(report)
+        forged["children"][0][field][key] = value
+        with pytest.raises(ValueError, match="invalid verified parent evidence"):
+            sync.verify(parent, sync.registry(parent), forged, admit=admit)
+
+    # Once the parent is already incorporated, the shared gate holds rather
+    # than advancing to an unverified child or synthesizing merge history.
+    def already_locked(name, sha, locked, *, verify):
+        assert locked == [selected]
+        return {"state": "unknown", "reason": "parent_already_locked"}
+
+    head = git(parent, "rev-parse", "HEAD")
+    held = prepare(parent, child, provider_ci=(observe, admit, already_locked))
+    assert held["children"][0]["status"] == "held"
+    assert git(parent, "rev-parse", "HEAD") == head
+    sync.verify(parent, sync.registry(parent), held, admit=admit)
 
 
 def test_held_child_does_not_prevent_another_verified_child(repositories):
@@ -147,7 +206,7 @@ def test_held_child_does_not_prevent_another_verified_child(repositories):
     sync.prepare(parent, sync.registry(parent), report,
                  identify=lambda name, **kw: (7 if name == NAME else 8, name),
                  url_template=child.parent.parent.as_uri() + "/{repository}",
-                 provider_ci=(observe, admit))
+                 provider_ci=(observe, admit, no_parent))
     assert [row["status"] for row in report["children"]] == ["held", "merged"]
     assert report["children"][0]["requested_head_sha"] == tip
     assert git(parent, "rev-parse", "HEAD:sub") == original
@@ -160,14 +219,15 @@ def test_provider_gate_uses_only_staged_parent_tools(tmp_path, monkeypatch):
 
     monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
     calls = []
-    observe, admit = object(), object()
+    observe, admit, select_parent = object(), object(), object()
 
     def load(name, source):
         calls.append((name, source))
-        return SimpleNamespace(verify_provider_main=observe, _provider_ci_admits=admit)
+        return SimpleNamespace(verify_provider_main=observe, _provider_ci_admits=admit,
+                               verify_provider_parent=select_parent)
 
     monkeypatch.setattr(sync.cli, "load_vendored", load)
-    assert sync.provider_gate() == (observe, admit)
+    assert sync.provider_gate() == (observe, admit, select_parent)
     tools = tmp_path / "follow-main-tools" / "tools"
     assert calls == [
         ("repo_cli", tools / "repo_cli.py"),

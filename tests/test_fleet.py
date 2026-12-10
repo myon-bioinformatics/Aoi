@@ -103,7 +103,7 @@ def test_ci_requires_node_for_node_entry_parity():
     # deliberately samples the stdlib-only runner; fleet.node() fails in the Actions "test" job when Node 26+ is missing.
     job = fleet.workflow_job(ROOT, "test")
     assert "actions/setup-node@" in job
-    assert "node-version: '26'" in job
+    assert "node-version: '26.15.0'" in job
     assert "node_major=" not in job
     assert "enforce-rfp: true" in fleet.workflow_job(ROOT, "actionlint")
 

@@ -90,6 +90,24 @@
       "destination": "AGENTS.md",
       "blob_sha": "a053802fe7d893edd185b103d73bc062e001183b",
       "sha256": "e3ed9698d5a343dd28144b7f88026e9b2a06227c654a99db748df073c3548612"
+    },
+    {
+      "repository": "myon-bioinformatics/yourself",
+      "ref": "main",
+      "commit": "d1264af6062d415e2c11c2821a587230b35c7109",
+      "source": "yourself.py",
+      "destination": "vendor/yourself/yourself.py",
+      "blob_sha": "35067ca8c31f45f723b5e17ded1ff0bb46542580",
+      "sha256": "201732b1881198522f62e9ba744e309c66d5f9cc7ed9ab78f0505a0aaf9e290e"
+    },
+    {
+      "repository": "myon-bioinformatics/yourself",
+      "ref": "main",
+      "commit": "d1264af6062d415e2c11c2821a587230b35c7109",
+      "source": "LICENSE",
+      "destination": "vendor/yourself/LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

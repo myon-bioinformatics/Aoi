@@ -4013,7 +4013,20 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
             len(observations) != 2 or any(type(row.get("returncode")) is not int
                                           or row["returncode"] != 0 for row in observations)):
         status = "invalid_evidence"
-    elif status == "pass" and cwd_mode != candidate_cwd and cwd_location_changed is not True:
+    elif status in ("relocated_failed", "deletion_failed"):
+        # A claimed candidate failure needs a successful baseline and a
+        # separately observed execution error. Missing observations cannot
+        # establish a dependency failure or complete a suite.
+        if (len(observations) != 2
+                or type(observations[0].get("returncode")) is not int
+                or observations[0]["returncode"] != 0
+                or "error_type" in observations[0]
+                or not observations[1].get("error_type")):
+            status = "invalid_evidence"
+    elif status not in ("pass", "output_changed", "baseline_failed"):
+        status = "invalid_evidence"
+    if (status in ("pass", "output_changed", "relocated_failed", "deletion_failed")
+            and cwd_mode != candidate_cwd and cwd_location_changed is not True):
         status = "insufficient_mutation"
     return {**report, "status": status, "provider_status": report["status"],
             "observation_contract": "stdout+stderr" if compare_stderr else "stdout",
@@ -4233,7 +4246,7 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
                     or type(report.get("mutation_plan", {}).get("files_removed")) is not int
                     or report["mutation_plan"]["files_removed"] != len(expected_removed)):
                 status = "insufficient_mutation"
-        if status == "pass":
+        if status in ("pass", "output_changed", "relocated_failed", "deletion_failed"):
             observed = report.get("mutation_plan", {})
             expected_paths = sum(name != target for name, target in candidate["files"].items())
             expected_contents = len(candidate.get("python_renames", {}))

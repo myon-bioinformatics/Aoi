@@ -4,7 +4,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "5913e123582d1f2d6bc95c031a432495c1587d45",
+      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
       "source": "tools/py_launch.cjs",
       "destination": "vendor/py_launch.cjs",
       "blob_sha": "28cb9335886aba665592ad249d720956e4072a28",
@@ -13,7 +13,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "5913e123582d1f2d6bc95c031a432495c1587d45",
+      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
       "source": "tools/fleet_check.py",
       "destination": "vendor/fleet_check.py",
       "blob_sha": "56fca8e7c0b4b6f865c6c000a7e39254528938b5",
@@ -31,16 +31,16 @@
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "3804f2a709b126a1ff6e00562fa60f90ee1b8881",
+      "commit": "4c06ccdd6257c1298ca0ec6a01f6f5649cbccfa5",
       "source": "gh_identity.py",
       "destination": "vendor/gh_identity.py",
-      "blob_sha": "81aec016673bd26c0c7aa7b3cbaf699cff7db76c",
-      "sha256": "22242c0ae80299e1a25170931922ae983c61a26544a7f5abf08a638e5ce016ef"
+      "blob_sha": "f91edfb0284e8d2bbed747ba9a7ab5c08513c700",
+      "sha256": "9abbd86bf063d3ad4fa3ef4b90c8eebc1c04ba8fb5287f692d0e91371c037cc1"
     },
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "3804f2a709b126a1ff6e00562fa60f90ee1b8881",
+      "commit": "4c06ccdd6257c1298ca0ec6a01f6f5649cbccfa5",
       "source": "LICENSE",
       "destination": "vendor/gh_identity-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -49,11 +49,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "5c2e011771d75ba7473381bb606bce4d7e88fce4",
+      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
       "source": "templates/agents/PythDRagoras.md",
       "destination": "AGENTS.md",
-      "blob_sha": "cee3f660b8f33070969920834436c63cec32d8a0",
-      "sha256": "73f879d888e9e0c39a571a4836ac8d3bc81f3f0c45ab0f78e90e692b1985892e"
+      "blob_sha": "7b640826075771b1fe1cc660c42e2eb664216905",
+      "sha256": "82e0b119fce39e110ef3b71e1c6460c33bf48aa76341afb9695bba5fb0bb0388"
     }
   ]
 }

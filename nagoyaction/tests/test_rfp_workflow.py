@@ -956,6 +956,52 @@ class RfpContract(unittest.TestCase):
             self.assertEqual({name: (root / name).read_bytes() for name in originals}, originals)
 
 
+
+    def test_real_statement_removal_combination_detects_shared_binding(self):
+        import runpy
+
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real statement removal suite is exercised by the RFP CI lane")
+        xp_path = Path(source).resolve()
+        saka_path = os.environ.get("RFP_SAKA_SOURCE")
+        self.assertTrue(saka_path, "missing pinned SakAnalytics source")
+        xp = runpy.run_path(str(xp_path))
+        cli = runpy.run_path(str(xp_path.parent / "vendor/cli_args.py"))
+        saka = cli["load_vendored"]("_nagoya_real_statement_metrics", saka_path)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = (b"from math import floor as first\n"
+                   b"def second(value):\n    return int(value)\n"
+                   b"print((globals().get('first') or globals()['second'])(42.5))\n")
+            (root / "tool.py").write_bytes(raw)
+            report = na.relocation_suite(
+                root, {"entry": "tool.py", "files": {"tool.py": "tool.py"},
+                       "factors": {
+                           "a": {"python_import_deletions": {"tool.py": ["first"]}},
+                           "b": {"python_deletions": {"tool.py": ["second"]}}},
+                       "seed": 42, "max_order": 2, "combination_count": 1},
+                planner=xp["relocation_factor_cases"],
+                count_candidates=saka.combination_space_size,
+                probe=xp["relocation_probe"], command=cli["Command"],
+                run_bytes=cli["run_command_bytes"], build_env=cli["build_env"])
+            self.assertEqual(report["status"], "failed")
+            self.assertTrue(report["complete"])
+            self.assertEqual(report["executed_count"], 3)
+            self.assertEqual([(r["id"], r["status"]) for r in report["results"]],
+                             [("a", "pass"), ("b", "pass"), ("a+b", "deletion_failed")])
+            for row in report["results"]:
+                witness = row["report"]
+                self.assertEqual(witness["mutation_plan"]["contents_changed"], 1)
+                self.assertEqual(witness["mutation_plan"]["files_removed"], 0)
+                self.assertEqual(witness["deleted_imports"] if "a" in row["factors"] else
+                                 witness.get("deleted_imports", {}),
+                                 {"tool.py": ["first"]} if "a" in row["factors"] else {})
+                self.assertEqual(witness["deleted_definitions"],
+                                 {"tool.py": ["second"]} if "b" in row["factors"] else {})
+                self.assertEqual(len(witness["observations"]), 2)
+            self.assertEqual((root / "tool.py").read_bytes(), raw)
+
     def test_real_cwd_factor_requires_distinct_logical_location(self):
         source = os.environ.get("RFP_XPROBE_SOURCE")
         if not source:

@@ -4076,8 +4076,8 @@ def reconcile_evidence_ids(expected_ids, observed_ids):
 def relocation_suite(root, manifest, *, planner, count_candidates, probe, command, run_bytes, build_env):
     """Delegate candidate cardinality, planning and observations to explicit providers.
 
-    File-removal suites use an identity layout and only removal factors.
-    Do not mix them with relocation or execution-condition changes.
+    Removal suites use an identity layout and only file/statement removal
+    factors. Do not mix them with relocation or execution-condition changes.
     """
     base_keys = {"files", "entry", "args", "stdin", "cwd", "timeout",
                  "compare_stderr", "environment"}
@@ -4106,9 +4106,11 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
     if type(expected_total) is not int or expected_total < len(factors):
         raise ValueError("invalid relocation plan inventory: candidate count provider")
     expected_selected = min(expected_total, len(factors) + count)
+    statement_keys = ("python_deletions", "python_import_deletions")
+    removal_keys = {"delete_files", *statement_keys}
     keys = {"files", "python_renames", "python_rename_scopes",
-            "candidate_cwd", "candidate_environment", "delete_files"}
-    removal_suite = any(isinstance(patch, dict) and "delete_files" in patch
+            "candidate_cwd", "candidate_environment"} | removal_keys
+    removal_suite = any(isinstance(patch, dict) and removal_keys & patch.keys()
                         for patch in factors.values())
     args = base.get("args", [])
     entry = base.get("entry")
@@ -4122,14 +4124,27 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
         if not isinstance(patch, dict) or not patch or set(patch) - keys:
             raise ValueError("invalid factor declaration")
         if removal_suite:
-            if set(patch) != {"delete_files"}:
-                raise ValueError("file removal suites require only removal factors")
-            removed = patch["delete_files"]
-            if (not isinstance(removed, list) or not removed
-                    or any(not isinstance(name, str) or name not in files
-                           or name in retained for name in removed)
-                    or len(removed) != len(set(removed))):
-                raise ValueError("removal factors must name unique declared non-bound files")
+            if set(patch) - removal_keys:
+                raise ValueError("removal suites require only removal factors")
+            if "delete_files" in patch:
+                removed = patch["delete_files"]
+                if (not isinstance(removed, list) or not removed
+                        or any(not isinstance(name, str) or name not in files
+                               or name in retained for name in removed)
+                        or len(removed) != len(set(removed))):
+                    raise ValueError("removal factors must name unique declared non-bound files")
+            for key in statement_keys:
+                if key not in patch:
+                    continue
+                rules = patch[key]
+                if (not isinstance(rules, dict) or not rules
+                        or any(path not in files or not path.endswith(".py")
+                               or not isinstance(names, list) or not names
+                               or any(not isinstance(name, str) or not name.isascii()
+                                      or not name.isidentifier() for name in names)
+                               or len(names) != len(set(names))
+                               for path, names in rules.items())):
+                    raise ValueError("statement removal factors require unique declared Python bindings")
             continue
         moves, renames, scopes = (patch.get(key, {}) for key in
                                   ("files", "python_renames", "python_rename_scopes"))
@@ -4172,13 +4187,20 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
         candidate = {**base, "files": dict(files)}
         moves, renames, scopes, settings = {}, {}, {}, {}
         removed = set()
+        statements = {key: {} for key in statement_keys}
         for name in case["factors"]:
             patch = factors[name]
             if removal_suite:
-                names = set(patch["delete_files"])
+                names = set(patch.get("delete_files", []))
                 if removed & names:
                     raise ValueError("overlapping factor file removals")
                 removed.update(names)
+                for key in statement_keys:
+                    for path, bindings in patch.get(key, {}).items():
+                        row = statements[key].setdefault(path, set())
+                        if row.intersection(bindings):
+                            raise ValueError("overlapping factor statement removals")
+                        row.update(bindings)
                 continue
             for path, target in patch.get("files", {}).items():
                 if path in moves:
@@ -4201,7 +4223,15 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
         candidate["files"].update(moves)
         candidate.update(settings)
         if removal_suite:
-            candidate["delete_files"] = sorted(removed)
+            edited = set().union(*(rules.keys() for rules in statements.values()))
+            if removed & edited:
+                raise ValueError("file removal conflicts with statement removal")
+            if removed:
+                candidate["delete_files"] = sorted(removed)
+            for key, rules in statements.items():
+                if rules:
+                    candidate[key] = {path: sorted(bindings)
+                                      for path, bindings in sorted(rules.items())}
         if renames:
             candidate["python_renames"] = renames
         explicit_scopes = {k: v for k, v in scopes.items() if v is not None}
@@ -4237,10 +4267,13 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
         report = relocation_check(root, candidate, probe=probe, command=command,
                                   run_bytes=run_bytes, build_env=build_env)
         status = report["status"]
-        if removal_suite and status in ("pass", "output_changed", "deletion_failed"):
-            expected_removed = candidate["delete_files"]
-            if (report.get("schema") != "xprobe-deletion/1"
-                    or report.get("deleted_files") != expected_removed):
+        if removal_suite and status in ("pass", "output_changed", "deletion_failed", "relocated_failed"):
+            expected_removed = candidate.get("delete_files", [])
+            if (status == "relocated_failed"
+                    or report.get("schema") != "xprobe-deletion/1"
+                    or report.get("deleted_files") != expected_removed
+                    or report.get("deleted_definitions", {}) != candidate.get("python_deletions", {})
+                    or report.get("deleted_imports", {}) != candidate.get("python_import_deletions", {})):
                 status = "invalid_evidence"
             elif (report.get("candidate_attempted") is not True
                     or type(report.get("mutation_plan", {}).get("files_removed")) is not int
@@ -4249,7 +4282,8 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
         if status in ("pass", "output_changed", "relocated_failed", "deletion_failed"):
             observed = report.get("mutation_plan", {})
             expected_paths = sum(name != target for name, target in candidate["files"].items())
-            expected_contents = len(candidate.get("python_renames", {}))
+            expected_contents = len(set(candidate.get("python_renames", {})).union(
+                *(candidate.get(key, {}).keys() for key in statement_keys)))
             conditions = report.get("execution_condition_plan", {})
             cwd_changed = "candidate_cwd" in candidate
             environment_changed = "candidate_environment" in candidate

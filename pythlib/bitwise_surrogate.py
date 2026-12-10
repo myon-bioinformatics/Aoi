@@ -712,6 +712,7 @@ def benchmark_rule_checks(df, rules, conditions, target, search_kwargs=None, min
     """
     from pythlib import rule_search
 
+    rows = df.to_dicts()
     group_lists = [rule["if_any"] for rule in rules]
     compiled = [compile_search_rule(groups, conditions) for groups in group_lists]
     single_mask = sum(rule is not None for rule in compiled)
@@ -725,7 +726,7 @@ def benchmark_rule_checks(df, rules, conditions, target, search_kwargs=None, min
         return [polars_antecedent_flags(df, groups) for groups in group_lists]
 
     def row_bitset_flags():
-        row_masks = [rule_search._mask(df, [cond]) for cond in conditions]
+        row_masks = [rule_search._mask(rows, [cond]) for cond in conditions]
         index = {}
         for bit, cond in enumerate(conditions):
             index.setdefault(condition_key(cond), bit)
@@ -743,7 +744,7 @@ def benchmark_rule_checks(df, rules, conditions, target, search_kwargs=None, min
         return out
 
     max_conds = int((search_kwargs or {}).get("max_conds", 2))
-    term_groups = [[group] for group, _mask in rule_search._build_terms(df, conditions, max_conds)]
+    term_groups = [[group] for group, _mask in rule_search._build_terms(rows, conditions, max_conds)]
 
     def term_surrogate():
         return evaluate_antecedents(df, term_groups, conditions)
@@ -752,7 +753,7 @@ def benchmark_rule_checks(df, rules, conditions, target, search_kwargs=None, min
         return [polars_antecedent_flags(df, groups) for groups in term_groups]
 
     def term_row_bitset():
-        row_masks = [rule_search._mask(df, [cond]) for cond in conditions]
+        row_masks = [rule_search._mask(rows, [cond]) for cond in conditions]
         index = {}
         for bit, cond in enumerate(conditions):
             index.setdefault(condition_key(cond), bit)
@@ -781,7 +782,7 @@ def benchmark_rule_checks(df, rules, conditions, target, search_kwargs=None, min
     term_equal = term_surrogate_flags == term_proposition() == term_row_bitset()
     kwargs = dict(search_kwargs or {})
     search_seconds = _time_call(
-        lambda: rule_search.search(df, target, conditions, **kwargs),
+        lambda: rule_search.search(rows, target, conditions, **kwargs),
         min_seconds=0.0,
         min_calls=3,
     )
@@ -859,7 +860,7 @@ def main(argv=None):
 
     loaded = load_search_frame(args.aoi_root)
     rules = rule_search.search(
-        loaded["frame"], loaded["target"], loaded["candidates"],
+        loaded["frame"].to_dicts(), loaded["target"], loaded["candidates"],
         loaded["max_terms"], loaded["max_conds"], args.top,
     )
     report = benchmark_rule_checks(

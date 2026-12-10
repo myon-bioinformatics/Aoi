@@ -503,3 +503,13 @@ spec = graph_figure(list(positions), [("source:a", "topic:x")],
 A node may be represented by explicitly distinct display-role IDs; the
 consumer retains the canonical identity and relation provenance. Use the
 same graph_figure and SVG/Plotly output paths instead of a lane renderer.
+
+## 📜 FFSS の計算記録をリッチMarkdownにする
+
+FFSS の `run --jsonl` / `verify --jsonl` が出す記録のうち、実験 ID と描く数値列を指定する。既存の `dragowing-figure` の系列記法を出力し、描画は Markdown / PSWB RenderMarket に委譲できる。実験の再実行、HTML や SVG の別ファイル生成は行わない。
+
+```sh
+python -S dragowing.py --ffss daniell.jsonl --markdown --id E34 --x step --y external_electrons > daniell.md
+```
+
+各 run の観測順と数値は変更しない。存在しない列や非有限値はエラーとし、欠測を 0 に置き換えない。

@@ -306,10 +306,9 @@ def test_research_loop_and_dragowing_module_coexist_in_clean_process():
     code = '''
 import research_loop.feedback
 import dragowing
-from draglib import overlap
-from dragowing import render_report
-assert callable(render_report)
-assert overlap._dragowing is dragowing
+from dragowing import load_overlap, render_report
+assert callable(render_report) and callable(load_overlap)
+assert load_overlap is dragowing.load_overlap
 '''
     result = run(['-c', code], ROOT)
     assert result.returncode == 0, result.stderr

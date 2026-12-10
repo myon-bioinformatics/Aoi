@@ -465,7 +465,7 @@ def reason_text(j: dict, lang: str = "ja") -> str:
                 else f"n={j['n']}（min_n={j['min_n']}）、成立率の区間 {lo:.2f}〜{hi:.2f}")
     return (f"{j['undetermined']} undetermined unit(s)" if en else f"判定できない単位 {j['undetermined']} 件")
 
-def _forms(a: pl.Expr, b: pl.Expr, has_if: bool):
+def _forms(a: pl.Series, b: pl.Series, has_if: bool):
     forms = [("original", a, b), ("contrapositive", ~b, ~a)]
     if has_if:
         forms += [("converse", b, a), ("inverse", ~a, ~b)]
@@ -476,7 +476,7 @@ def _unit_key(r: dict) -> str:
     return f"{r['team']}-{r['season']}"
 
 
-def _counterexamples(df: pl.DataFrame, x: pl.Expr, y: pl.Expr, p: dict, form: str, focus: str | None) -> list[dict]:
+def _counterexamples(df: pl.DataFrame, x: pl.Series, y: pl.Series, p: dict, form: str, focus: str | None) -> list[dict]:
     used = list(dict.fromkeys(c["col"] for c in [*_if_conds(p), *p["then"]]))
     context = [c for c in p.get("context", []) if c in df.columns and c not in used]
     surprise = p.get("surprise")
@@ -510,13 +510,15 @@ def _evaluate(p: dict, st: pl.DataFrame, excluded: pl.DataFrame | None, focus: s
 
     df = scope_filter(st, p.get("scope"))
     outside = scope_unknown(st, p.get("scope"))
-    a, b = _antecedent(p, df.columns), _cond(p["then"], df.columns)
+    a_expr, b_expr = _antecedent(p, df.columns), _cond(p["then"], df.columns)
+    # All four forms and their counterexamples share the same observations.
+    flags = df.select(x=a_expr, y=b_expr)
+    a, b = flags["x"], flags["y"]
+    known = ~(a.is_null() | b.is_null())
+    undetermined = flags.height - int(known.sum()) + outside
     forms = []
     for name, x, y in _forms(a, b, bool(_if_conds(p)) and not p.get("skip_forms")):
-        flags = df.select(x=x, y=y)
-        undetermined = flags.filter(pl.col("x").is_null() | pl.col("y").is_null()).height + outside  # 空の値で判定できない行
-        flags = flags.drop_nulls()
-        xs, ys = flags["x"], flags["y"]
+        xs, ys = x.filter(known), y.filter(known)
         n, k = int(xs.sum()), int((xs & ys).sum())
         c_, d_ = int((~xs & ys).sum()), int((~xs & ~ys).sum())
         ci = pythdragoras.wilson_interval(k, n, digits=12)
@@ -538,20 +540,24 @@ def _evaluate(p: dict, st: pl.DataFrame, excluded: pl.DataFrame | None, focus: s
     held_out = None
     if p.get("motivated_by"):
         keys = pl.concat_str([pl.col("team"), pl.lit("-"), pl.col("season").cast(pl.Utf8)])
-        rest = df.filter(~keys.is_in(p["motivated_by"]))
-        flags = rest.select(x=a, y=b).drop_nulls()
-        n, k = int(flags["x"].sum()), int((flags["x"] & flags["y"]).sum())
-        c_, d_ = int((~flags["x"] & flags["y"]).sum()), int((~flags["x"] & ~flags["y"]).sum())
+        keep = df.select(keep=~keys.is_in(p["motivated_by"]))["keep"]
+        rest = df.filter(keep)
+        held_x, held_y = a.filter(keep), b.filter(keep)
+        held_known = known.filter(keep)
+        xs, ys = held_x.filter(held_known), held_y.filter(held_known)
+        n, k = int(xs.sum()), int((xs & ys).sum())
+        c_, d_ = int((~xs & ys).sum()), int((~xs & ~ys).sum())
         ci, p_val = pythdragoras.wilson_interval(k, n, digits=12), fisher_greater(k, n - k, c_, d_)
         held_out = {"excluded_units": list(p["motivated_by"]), "n": n, "hold": k, "rate": k / n if n else None,
                     "ci": ci, "fisher_p": p_val, "verdict": verdict(kind, threshold, n, k, ci, p_val, min_n, alpha),
                     **sigma_stats(k, n, threshold),
-                    "counterexamples": [c["unit"] for c in _counterexamples(rest, a, b, p, "original", focus)]}
+                    "counterexamples": [c["unit"] for c in _counterexamples(rest, held_x, held_y, p, "original", focus)]}
         held_out["metrics"] = classification_metrics(k, n - k, c_, d_)
     excluded_cx = []
     if excluded is not None and excluded.height:
         ex = scope_filter(excluded, p.get("scope"))
-        excluded_cx = _counterexamples(ex, a, b, p, "original", focus)
+        ex_flags = ex.select(x=a_expr, y=b_expr)
+        excluded_cx = _counterexamples(ex, ex_flags["x"], ex_flags["y"], p, "original", focus)
     return {
         "id": p["id"], "statement": p["statement"], "strength": p["strength"], "kind": kind, "threshold": threshold,
         "if": p.get("if", []), "if_any": p.get("if_any", []), "then": p["then"], "scope": p.get("scope", {}), "units": df.height,

@@ -280,7 +280,7 @@ def test_holdout_job_provisions_node_before_parity_tests():
                 '.github/workflows/littlebit-holdout-drift.yml').read_text()
     job = workflow.split('\n  provenance:\n', 1)[1]
     setup = job.index('uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce')
-    version = job.index("node-version: '26'", setup)
+    version = job.index("node-version: '26.15.0'", setup)
     guard = job.index('run: python -S scripts/ci_checks.py node-floor', version)
     suite = job.index('uv run --locked --python 3.14.8 pytest')
     assert job.count("uses: actions/setup-node@") == 1

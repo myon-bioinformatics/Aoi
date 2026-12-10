@@ -115,7 +115,7 @@ jobs:
       # sakanalytics/ の Node エントリの一致テスト（子の tests）は、GITHUB_ACTIONS 上では Node 26+ がなければ失敗する（子の CI と同じ）
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
+          node-version: '26.15.0'
       - name: Require supported Node in parity CI
         run: python -S scripts/ci_checks.py node-floor
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

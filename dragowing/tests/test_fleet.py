@@ -138,7 +138,7 @@ def test_vendor_dispatch_verifies_the_lock_without_record():
     assert SETUP_NODE in job
     assert "actions/setup-python" not in text
     assert SETUP_UV in job
-    assert 'node-version: "26"' in job
+    assert 'node-version: "26.15.0"' in job
     assert 'python-version: "3.15"' in job
     assert 'python -S vendor/gh_identity/gh_identity.py repo-identity myon-bioinformatics/myon-bioinformatics --expected-id 638801160 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"' in job
     assert "scripts/ci_checks.py" not in job

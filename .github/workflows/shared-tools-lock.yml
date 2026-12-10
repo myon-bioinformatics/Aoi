@@ -74,7 +74,7 @@ jobs:
     permissions:
       contents: write
     with:
-      node-version: "26"
+      node-version: "26.15.0"
       before: python -S scripts/sync_child_heads.py --output "$RUNNER_TEMP/follow-main-before.json"
       after: python -S scripts/ci_checks.py follow-main-after
       junit-report: true

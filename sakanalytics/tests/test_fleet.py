@@ -94,7 +94,7 @@ def test_all_actions_are_pinned_to_reviewed_shas():
 def test_vendor_dispatch_verifies_the_lock_behind_the_node_floor():
     job = fleet.workflow_job(ROOT, "vendor-dispatch", node_floor=26)
     assert "actions/setup-node" + AT + ACTION_PINS["actions/setup-node"] in job
-    assert 'node-version: "26"' in job
+    assert 'node-version: "26.15.0"' in job
     assert 'python -S vendor/gh_identity.py repo-identity myon-bioinformatics/myon-bioinformatics --expected-id 638801160 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"' in job
     assert "repository: myon-bioinformatics/myon-bioinformatics" in job
     assert "ref: ${{ steps.parent.outputs.sha }}" in job
@@ -111,7 +111,7 @@ AT = chr(64)
 def test_ci_requires_node_for_node_entry_parity():
     job = fleet.workflow_job(ROOT, "test", node_floor=26)
     assert "actions/setup-node" + AT + ACTION_PINS["actions/setup-node"] in job
-    assert "node-version: '26'" in job
+    assert "node-version: '26.15.0'" in job
     assert "Require supported Node in parity CI" not in job
     lint = fleet.workflow_job(ROOT, "actionlint")
     assert "enforce-rfp: true" in lint

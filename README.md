@@ -474,8 +474,14 @@ delete_files = ["legacy.py"]
 ```
 
 For a separate definition-deletion trial, omit `delete_files` and declare
-`[python_deletions]` with e.g. `"canonical.py" = ["old_function"]`. The
-entry and explicit `@file:` argument bindings must survive the trial. The
+`[python_deletions]` with e.g. `"canonical.py" = ["old_function"]`. For a
+separate import-deletion trial, use `[python_import_deletions]` with e.g.
+`"check.py" = ["old_binding"]` (the local binding, including an alias).
+Use an accepted xprobe revision with `python_import_deletions`, such as
+`2c69acb7a65141e92b45c0b2b462bc2b011d317d`. Its statement validation is
+canonical; grouped, star, future and ambiguous imports are not supported.
+Do not change the cwd or declared environment during deletion. The entry
+and explicit `@file:` argument bindings must survive the trial. The
 xprobe provider validates and stages the deletion and compares the observed
 bytes. `deletion_failed` or `output_changed` exits 1, and a failed baseline
 is inconclusive, not a detected dependency. The original checkout is never

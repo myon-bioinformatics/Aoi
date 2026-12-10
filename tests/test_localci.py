@@ -1028,6 +1028,49 @@ def test_full_suite_checks_out_the_resolved_sha(tmp_path, monkeypatch):
     assert any("workflow" in item for item in limits)
 
 
+def test_workflow_plan_reuses_one_listing_and_source_registry(tmp_path, monkeypatch):
+    workflows = tmp_path / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "ci.yml").write_text("steps:\n  - uses: actions/checkout@" + SHA_A + "\n", encoding="utf-8")
+    (workflows / "pages.yaml").write_text("steps:\n  - uses: actions/upload-artifact@" + SHA_B + "\n", encoding="utf-8")
+    lock = tmp_path / "vendor.lock.json"
+    lock.write_text(json.dumps({"schema": "vendor-lock/1", "files": [{"repository": "example/new-vendor"}]}),
+                    encoding="utf-8")
+    counts = {"files": 0, "sources": 0}
+    files, sources = na.workflow_files, na.sources_for
+
+    def listing(root):
+        counts["files"] += 1
+        return files(root)
+
+    def registry(root):
+        counts["sources"] += 1
+        return sources(root)
+
+    monkeypatch.setattr(na, "workflow_files", listing)
+    monkeypatch.setattr(na, "sources_for", registry)
+    resolved = []
+
+    def resolve(source, ref):
+        resolved.append(source)
+        return na.Resolved(source, SHA_A, "main", source.repository_id or 123)
+
+    monkeypatch.setattr(na, "resolve_source", resolve)
+    checks, limits = na.workflow_checks(tmp_path)
+    n = len(na.SOURCES) + 1
+    assert not limits
+    assert [c.kind for c in checks] == ["resolve"] * n + ["actionlint"] * 2 + ["pin"] * 2
+    assert [c.repo for c in checks[-2:]] == ["actions/checkout", "actions/upload-artifact"]
+    session = na.Session(tmp_path)
+    for check in checks[:n]:
+        assert session.execute(check).ok
+    assert resolved == [c.source for c in checks[:n]]
+    assert resolved[-1].repo == "example/new-vendor"
+    assert counts == {"files": 1, "sources": 1}
+    with pytest.raises(na.LocalCIError, match="planned source"):
+        session.execute(na.Check("bad", "resolve", "example/new-vendor", repo="example/new-vendor"))
+
+
 def test_aoi_collection_failure_is_an_error(tmp_path, monkeypatch):
     monkeypatch.setattr(na.shutil, "which", lambda name: "/usr/bin/uv" if name == "uv" else None)
 
@@ -1045,7 +1088,7 @@ def test_aoi_collection_failure_is_an_error(tmp_path, monkeypatch):
 def test_session_reuses_the_checked_out_sha():
     resolved = na.Resolved(na.SOURCES[0], SHA_A, "refs/heads/main", 1402862784)
     session = na.Session(ROOT, aoi_resolved=resolved, runner=lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("git")))
-    check = na.Check("resolve:myon-bioinformatics/Aoi", "resolve", "myon-bioinformatics/Aoi", repo="myon-bioinformatics/Aoi")
+    check = next(c for c in na.workflow_checks(ROOT)[0] if c.id == "resolve:myon-bioinformatics/Aoi")
     outcome = session._resolve(check)
     assert outcome.ok and SHA_A in outcome.detail
     assert session.resolved["myon-bioinformatics/Aoi"].sha == SHA_A

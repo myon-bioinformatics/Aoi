@@ -4061,7 +4061,11 @@ def reconcile_evidence_ids(expected_ids, observed_ids):
 
 
 def relocation_suite(root, manifest, *, planner, count_candidates, probe, command, run_bytes, build_env):
-    """Delegate candidate cardinality, planning and observations to explicit providers."""
+    """Delegate candidate cardinality, planning and observations to explicit providers.
+
+    File-removal suites use an identity layout and only removal factors.
+    Do not mix them with relocation or execution-condition changes.
+    """
     base_keys = {"files", "entry", "args", "stdin", "cwd", "timeout",
                  "compare_stderr", "environment"}
     suite_keys = {"factors", "seed", "max_order", "combination_count"}
@@ -4090,10 +4094,30 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
         raise ValueError("invalid relocation plan inventory: candidate count provider")
     expected_selected = min(expected_total, len(factors) + count)
     keys = {"files", "python_renames", "python_rename_scopes",
-            "candidate_cwd", "candidate_environment"}
+            "candidate_cwd", "candidate_environment", "delete_files"}
+    removal_suite = any(isinstance(patch, dict) and "delete_files" in patch
+                        for patch in factors.values())
+    args = base.get("args", [])
+    entry = base.get("entry")
+    if removal_suite and (not isinstance(entry, str) or entry not in files
+                          or not isinstance(args, list) or
+                          not all(isinstance(arg, str) for arg in args)):
+        raise ValueError("invalid removal suite entry or args")
+    retained = ({entry} | {arg[6:] for arg in args if arg.startswith("@file:")}
+                if removal_suite else set())
     for patch in factors.values():
         if not isinstance(patch, dict) or not patch or set(patch) - keys:
             raise ValueError("invalid factor declaration")
+        if removal_suite:
+            if set(patch) != {"delete_files"}:
+                raise ValueError("file removal suites require only removal factors")
+            removed = patch["delete_files"]
+            if (not isinstance(removed, list) or not removed
+                    or any(not isinstance(name, str) or name not in files
+                           or name in retained for name in removed)
+                    or len(removed) != len(set(removed))):
+                raise ValueError("removal factors must name unique declared non-bound files")
+            continue
         moves, renames, scopes = (patch.get(key, {}) for key in
                                   ("files", "python_renames", "python_rename_scopes"))
         if not all(isinstance(v, dict) for v in (moves, renames, scopes)):
@@ -4134,8 +4158,15 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
             singleton_ids.append(group[0])
         candidate = {**base, "files": dict(files)}
         moves, renames, scopes, settings = {}, {}, {}, {}
+        removed = set()
         for name in case["factors"]:
             patch = factors[name]
+            if removal_suite:
+                names = set(patch["delete_files"])
+                if removed & names:
+                    raise ValueError("overlapping factor file removals")
+                removed.update(names)
+                continue
             for path, target in patch.get("files", {}).items():
                 if path in moves:
                     raise ValueError("overlapping factor file moves")
@@ -4156,6 +4187,8 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
                     settings[key] = patch[key]
         candidate["files"].update(moves)
         candidate.update(settings)
+        if removal_suite:
+            candidate["delete_files"] = sorted(removed)
         if renames:
             candidate["python_renames"] = renames
         explicit_scopes = {k: v for k, v in scopes.items() if v is not None}
@@ -4191,6 +4224,15 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
         report = relocation_check(root, candidate, probe=probe, command=command,
                                   run_bytes=run_bytes, build_env=build_env)
         status = report["status"]
+        if removal_suite and status in ("pass", "output_changed", "deletion_failed"):
+            expected_removed = candidate["delete_files"]
+            if (report.get("schema") != "xprobe-deletion/1"
+                    or report.get("deleted_files") != expected_removed):
+                status = "invalid_evidence"
+            elif (report.get("candidate_attempted") is not True
+                    or type(report.get("mutation_plan", {}).get("files_removed")) is not int
+                    or report["mutation_plan"]["files_removed"] != len(expected_removed)):
+                status = "insufficient_mutation"
         if status == "pass":
             observed = report.get("mutation_plan", {})
             expected_paths = sum(name != target for name, target in candidate["files"].items())

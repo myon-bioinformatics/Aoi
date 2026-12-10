@@ -115,6 +115,22 @@ def _local_rename_sites(source, tree, original, names, scope):
             for part in parts if isinstance(part, ast.Name) and part.id in names}
 
 
+def _decode_mutation_source(source):
+    """Reject encodings that would silently rewrite unedited source bytes."""
+    import io
+    import tokenize
+
+    encoding, _ = tokenize.detect_encoding(io.BytesIO(source).readline)
+    original = source.decode(encoding)
+    try:
+        round_trip = original.encode(encoding)
+    except UnicodeError as exc:
+        raise ValueError("mutation source encoding is not byte-round-trippable") from exc
+    if round_trip != source:
+        raise ValueError("mutation source encoding is not byte-round-trippable")
+    return original, encoding
+
+
 def rename_python_names(source, names, *, max_bytes=32 * 1024 * 1024, scope=None):
     """Rename explicit Python NAME tokens without rewriting strings or comments.
 
@@ -125,6 +141,7 @@ def rename_python_names(source, names, *, max_bytes=32 * 1024 * 1024, scope=None
     collisions (even outside the selected function) and unmatched AST sites
     fail closed. Only LF and CRLF physical line endings are supported.
     Bare CR is rejected because tokenizer and AST line handling can differ.
+    Source encodings must round-trip the original bytes without normalization.
     Both the source and candidate must compile without execution; invalid
     rename configurations are rejected before any relocation observation.
     This is not a general-purpose refactoring engine.
@@ -156,8 +173,7 @@ def rename_python_names(source, names, *, max_bytes=32 * 1024 * 1024, scope=None
         compile(tree, "<xprobe-rename-source>", "exec", dont_inherit=True)
     except SyntaxError as exc:
         raise ValueError("rename source does not compile") from exc
-    encoding, _ = tokenize.detect_encoding(io.BytesIO(source).readline)
-    original = source.decode(encoding)
+    original, encoding = _decode_mutation_source(source)
     # tokenize receives readline-delimited bytes, whereas ast.parse accepts
     # bare CR as a physical newline. A NAME just after bare CR can be missed
     # without making the edited source invalid. Reject before any edits.
@@ -222,10 +238,10 @@ def _delete_python_definitions(source, names):
     that changes the remaining Python AST, including detached decorators.
     Both source and candidate must compile before observations, even if the
     caller's observer would not import the edited file.
+    Source encodings must round-trip the original bytes without normalization.
     This is not scope-aware dead-code analysis.
     """
     import io
-    import tokenize
 
     if (not isinstance(names, (list, tuple)) or not names
             or any(not isinstance(name, str) or not name.isascii()
@@ -238,8 +254,8 @@ def _delete_python_definitions(source, names):
     except SyntaxError as exc:
         raise ValueError("deletion source does not compile") from exc
     try:
-        encoding, _ = tokenize.detect_encoding(io.BytesIO(source).readline)
-        lines = list(io.StringIO(source.decode(encoding), newline=""))
+        original, encoding = _decode_mutation_source(source)
+        lines = list(io.StringIO(original, newline=""))
         removed = []
         for name in names:
             matches = [node for node in tree.body
@@ -339,7 +355,8 @@ def relocation_probe(root, files, *, observe, max_bytes=32 * 1024 * 1024,
     no other consumer depends on the removed code. Do not combine deletion
     with relocation or renaming; run separate trials to isolate causes.
     The mutation plan counts actual relative-path, byte and deletion changes
-    in the prepared snapshot. A root-only relocation is not evidence of a
+    in the prepared snapshot. Both placements and receipt metadata are fixed
+    before the baseline observer runs. A root-only relocation is not evidence of a
     relative-path or name change. candidate_attempted distinguishes a plan
     from an attempted candidate observation after a successful baseline.
     This is not a sandbox. Only trusted source trees/callables are supported.
@@ -481,10 +498,10 @@ def relocation_probe(root, files, *, observe, max_bytes=32 * 1024 * 1024,
         "contents_changed": sum(mutated[name][0] != snapshots[name][0] for name in mutated),
         "files_removed": len(deleted),
     }
-    baseline, error = run({name: name for name in files}, "xprobe-baseline-", snapshots)
+    candidate_layout = {name: target for name, target in files.items() if name in mutated}
     result = {"schema": "xprobe-relocation/1", "status": "baseline_failed",
-              "files": len(files), "baseline_sha256": baseline,
-              "relocated_sha256": None, "error_type": error,
+              "files": len(files), "baseline_sha256": None,
+              "relocated_sha256": None, "error_type": None,
               "mutation_plan": mutation_plan, "candidate_attempted": False}
     if deletion:
         result["schema"] = "xprobe-deletion/1"
@@ -497,9 +514,11 @@ def relocation_probe(root, files, *, observe, max_bytes=32 * 1024 * 1024,
         result["rename_rules"] = sum(len(names) for names in python_renames.values())
     if python_rename_scopes is not None:
         result["rename_scopes"] = dict(sorted(python_rename_scopes.items()))
+    # Do not reread caller-owned mutable configuration after observing either layout.
+    baseline, error = run({name: name for name in files}, "xprobe-baseline-", snapshots)
+    result.update(baseline_sha256=baseline, error_type=error)
     if error is not None:
         return result
-    candidate_layout = {name: target for name, target in files.items() if name in mutated}
     result["candidate_attempted"] = True
     candidate, error = run(candidate_layout, "xprobe-deleted-" if deletion
                            else "xprobe-relocated 日本語 ", mutated)
@@ -1998,6 +2017,9 @@ def python_ast_mutation_catalog(source, *, max_bytes=1_000_000,
     module docstring and __main__ guard comparisons/not. Other docstrings
     remain candidates. The source is parsed once for site discovery, not once
     per candidate. Equivalent means equal reparsed AST, not semantic equivalence.
+    Source and every emitted candidate must compile without execution. An
+    invalid source raises SyntaxError; an invalid candidate rejects the entire
+    catalog with its site ID, not a partially successful mutation inventory.
     Limits fail closed; callers own execution, scoring and test isolation.
     """
     if not isinstance(source, str):
@@ -2008,6 +2030,7 @@ def python_ast_mutation_catalog(source, *, max_bytes=1_000_000,
     if len(source.encode("utf-8")) > max_bytes:
         raise ValueError("source exceeds byte limit")
     tree = ast.parse(source)
+    compile(tree, "<xprobe-ast-source>", "exec", dont_inherit=True)
     doc = tree.body[0].value if tree.body and isinstance(tree.body[0], ast.Expr) else None
     flips = {ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.In: ast.NotIn,
              ast.NotIn: ast.In, ast.Is: ast.IsNot, ast.IsNot: ast.Is}
@@ -2067,7 +2090,12 @@ def python_ast_mutation_catalog(source, *, max_bytes=1_000_000,
         output_bytes += len(changed.encode("utf-8"))
         if output_bytes > max_output_bytes:
             raise ValueError("mutation output byte limit exceeded")
-        if ast.dump(ast.parse(changed), include_attributes=False) == original:
+        try:
+            reparsed = ast.parse(changed)
+            compile(reparsed, "<xprobe-ast-candidate>", "exec", dont_inherit=True)
+        except SyntaxError as exc:
+            raise ValueError(f"mutation {kind}-{index} does not compile") from exc
+        if ast.dump(reparsed, include_attributes=False) == original:
             equivalent += 1
         else:
             mutants.append({"name": f"{kind}-{index}", "kind": kind,

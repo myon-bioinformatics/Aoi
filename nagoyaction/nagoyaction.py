@@ -1572,6 +1572,7 @@ class Check:
     file: str = ""
     ref: str = ""
     repo: str = ""
+    source: Source | None = None
 
 
 @dataclass
@@ -2360,7 +2361,7 @@ def _rfp_cli(root, args):
         files = workflow_files(root) if paths is None else paths
         if not files:
             raise LocalCIError("no workflows selected; RFP not verified")
-        findings = rfp_workflow_check(root, load_yaml=loader, paths=paths)
+        findings = rfp_workflow_check(root, load_yaml=loader, paths=files)
     except (OSError, ValueError, AttributeError, ImportError) as exc:
         raise LocalCIError("RFP inspection unavailable: " + type(exc).__name__) from exc
     report = json.dumps({"schema": "nagoyaction-rfp-workflow/1",
@@ -2376,18 +2377,6 @@ def _rfp_cli(root, args):
         except OSError as exc:
             raise LocalCIError("RFP report could not be saved: " + type(exc).__name__) from exc
     return 1 if findings else 0
-
-
-def workflow_uses(root: Path) -> list[dict]:
-    rows = []
-    for path in workflow_files(root):
-        text = path.read_text(encoding="utf-8")
-        rel = str(path.relative_to(root))
-        for item in parse_uses(text):
-            item = dict(item)
-            item["file"] = rel
-            rows.append(item)
-    return rows
 
 
 def actionlint_archive(version: str, system: str, machine: str) -> str:
@@ -2813,17 +2802,18 @@ def workflow_checks(root: Path) -> tuple[list[Check], list[str]]:
     limits: list[str] = []
     checks: list[Check] = []
     for source in sources_for(root):
-        checks.append(Check(f"resolve:{source.repo}", "resolve", source.repo, repo=source.repo))
+        checks.append(Check(f"resolve:{source.repo}", "resolve", source.repo, repo=source.repo, source=source))
     files = workflow_files(root)
     if not files:
         limits.append("workflow ファイルがない")
+    pins = []
     for path in files:
         rel = str(path.relative_to(root))
         checks.append(Check(f"actionlint:{rel}", "actionlint", rel, file=rel))
-    for item in workflow_uses(root):
-        ident = f"pin:{item['file']}:{item['line']}:{item['raw']}"
-        checks.append(Check(ident, "pin", item["raw"], file=item["file"], ref=item["ref"], repo=item["repo"]))
-    return checks, limits
+        for item in parse_uses(path.read_text(encoding="utf-8")):
+            ident = f"pin:{rel}:{item['line']}:{item['raw']}"
+            pins.append(Check(ident, "pin", item["raw"], file=rel, ref=item["ref"], repo=item["repo"]))
+    return checks + pins, limits
 
 
 def full_suite(pytest_paths: list[str] | None, skip_pytest: bool, self_tests: bool) -> bool:
@@ -2938,8 +2928,12 @@ class Session:
         raise LocalCIError(f"unknown check {check.kind}")
 
     def _resolve(self, check: Check) -> Outcome:
-        source = next(s for s in sources_for(self.root) if s.repo == check.repo)
+        source = check.source
+        if source is None or source.repo != check.repo:
+            raise LocalCIError("resolve check has no matching planned source")
         if source.key == "aoi" and self.aoi_resolved is not None:
+            if self.aoi_resolved.source != source:
+                raise LocalCIError("checked-out Aoi source does not match the plan")
             item = self.aoi_resolved
         else:
             ref = ""

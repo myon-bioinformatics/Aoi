@@ -904,7 +904,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1563,
+      "attribute_uses": 1565,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -912,7 +912,7 @@
         "StashKey": 1,
         "UsageError": 13,
         "approx": 433,
-        "fail": 43,
+        "fail": 44,
         "fixture": 56,
         "hookimpl": 2,
         "importorskip": 9,
@@ -920,7 +920,7 @@
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 629,
+        "raises": 630,
         "skip": 8
       },
       "by_tree": {
@@ -1033,14 +1033,14 @@
           "import_sites": 16
         },
         "tests": {
-          "attribute_uses": 406,
+          "attribute_uses": 408,
           "attributes": {
             "approx": 113,
-            "fail": 8,
+            "fail": 9,
             "fixture": 19,
             "mark.parametrize": 92,
             "mark.skipif": 3,
-            "raises": 168,
+            "raises": 169,
             "skip": 3
           },
           "dynamic_import_sites": 0,
@@ -3497,9 +3497,10 @@
     },
     {
       "attributes": {
+        "fail": 1,
         "fixture": 1,
         "mark.parametrize": 1,
-        "raises": 9
+        "raises": 10
       },
       "dynamic_lines": [],
       "file": "tests/test_sync_child_heads.py",

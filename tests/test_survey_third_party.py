@@ -5,6 +5,8 @@ import json
 import subprocess
 import sys
 import textwrap
+from difflib import unified_diff
+from itertools import islice
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vendor"))
@@ -394,19 +396,22 @@ def test_pep701_fstring_quotes_parse_and_keep_import_counts(tmp_path):
     assert invalid["packages"]["polars"]["attributes"] == {"col": 1}
 
 
-def test_committed_inventory_matches_the_tree():
-    proc = run_cli(
-        SURVEY, "survey", "--check", str(ROOT / "docs" / "evidence" / "third-party-survey.json"),
-        cwd=ROOT,
-    )
-    assert proc.returncode == 0, proc.stderr
-    # The general inventory is the single live static scan. The historical
-    # pkgmin study is not regenerated, but unexpected third-party imports
-    # and dependency declarations still fail this existing inventory check.
-    saved = json.loads((ROOT / "docs/evidence/third-party-survey.json").read_text(encoding="utf-8"))
+def test_committed_inventory_matches_the_tree(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    # One canonical live observation; compare exact serialization and use
+    # the same result for the retired-package contract. CLI stale/refresh
+    # and no-write behavior are independently covered by the fixture tests.
+    actual = survey.survey_survey(ROOT)
+    saved = (ROOT / "docs/evidence/third-party-survey.json").read_text(encoding="utf-8")
+    generated = survey.dumps(actual)
+    assert saved == generated, "first 80 inventory diff lines:\n" + "\n".join(islice(
+        unified_diff(saved.splitlines(), generated.splitlines(),
+                     fromfile="committed", tofile="generated", lineterm=""), 80))
     retired = {"requests", "tqdm", "bio", "biopython"}
-    assert not retired.intersection(name.lower() for name in saved["packages"])
-    assert not retired.intersection(row["name"].lower() for row in saved["declared_without_imports"])
+    assert not retired.intersection(name.lower() for name in actual["packages"])
+    assert not retired.intersection(row["name"].lower() for row in actual["declared_without_imports"])
 
 
 def test_general_inventory_detects_packages_from_retired_surface_study(tmp_path):

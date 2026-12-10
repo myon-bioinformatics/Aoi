@@ -152,6 +152,26 @@ def observe(page, report):
     assert not label_reachable(moved, witness["selector"], clip, viewport), moved
     assert json.dumps(checkpoint, sort_keys=True) == original_receipt
 
+    # A complete, otherwise passing witness must not certify a malformed
+    # endpoint. Reuse the measured single-label receipt, with no new browser
+    # sampling, and let the canonical BTK evaluator reject the invalid geometry.
+    assert evaluate_layout_checkpoint(checkpoint)["ok"]
+    report["invalid_endpoint_receipts"] = []
+    for endpoint in ("boxes", "final_boxes"):
+        for field, value in (("width", 0), ("height", -1), ("x", float("nan")), ("y", float("inf"))):
+            invalid = dict(checkpoint, **{endpoint: [dict(checkpoint[endpoint][0], **{field: value})]})
+            for allow_overlap in (False, True):
+                try:
+                    evaluate_layout_checkpoint(invalid, allow_overlap=allow_overlap)
+                except ValueError as exc:
+                    assert "finite coordinates and positive dimensions" in str(exc), exc
+                    report["invalid_endpoint_receipts"].append({
+                        "endpoint": endpoint, "field": field, "value": str(value),
+                        "allow_overlap": allow_overlap, "status": "rejected"})
+                else:
+                    raise AssertionError(("accepted invalid geometry", endpoint, field, allow_overlap))
+    assert json.dumps(checkpoint, sort_keys=True) == original_receipt
+
     report["faults"] = {}
     # Reproduce the original whole-image scaling failure without editing text,
     # coordinates or the canonical rendering. Restore the exact DOM afterward.

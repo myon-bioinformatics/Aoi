@@ -57,7 +57,7 @@ jobs:
           ref: main
           path: .test-deps/onto
           persist-credentials: false
-          sparse-checkout: /ontolib/typed_graph.py
+          sparse-checkout: /onto.py
           sparse-checkout-cone-mode: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -109,7 +109,7 @@ jobs:
       - name: Verify real RFP workflow contract
         env:
           RFP_XPROBE_SOURCE: ${{ github.workspace }}/.test-deps/xprobe/xprobe.py
-          RFP_ONTO_SOURCE: ${{ github.workspace }}/.test-deps/onto/ontolib/typed_graph.py
+          RFP_ONTO_SOURCE: ${{ github.workspace }}/.test-deps/onto/onto.py
           RFP_SAKA_SOURCE: ${{ github.workspace }}/.test-deps/saka/sakalib/metrics.py
           NODE_PATH: ${{ github.workspace }}/.test-deps/xprobe/tests/js/node_modules
         run: python -S -m unittest discover -s tests -p test_rfp_workflow.py -v
@@ -119,7 +119,7 @@ jobs:
       - name: Verify role priorities, propositions and reversible evidence
         if: ${{ !cancelled() && steps.rfp_python.outcome == 'success' }}
         env:
-          RFP_ONTO_SOURCE: ${{ github.workspace }}/.test-deps/onto/ontolib/typed_graph.py
+          RFP_ONTO_SOURCE: ${{ github.workspace }}/.test-deps/onto/onto.py
           RFP_PYTH_SOURCE: ${{ github.workspace }}/.test-deps/pyth/pythlib/conditions.py
           RFP_SAKA_SOURCE: ${{ github.workspace }}/.test-deps/saka/sakalib/metrics.py
           RFP_DRA_SOURCE: ${{ github.workspace }}/.test-deps/dra/dragowing.py

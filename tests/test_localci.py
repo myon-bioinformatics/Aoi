@@ -732,6 +732,8 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     helper = (ROOT / "scripts" / "ci_checks.py").read_text(encoding="utf-8")
     resolve = _workflow_job(text, "resolve-vendor")
+    assert "\n    needs:" not in resolve and "needs." not in resolve
+    assert all("needs: [changes, resolve-vendor]" in _workflow_job(text, job) for job in ("test", "polars-min"))
     assert "python nagoyaction.py localci resolve --github-output" in resolve
     assert "sha: ${{ steps.resolve.outputs.sha }}" in resolve
     assert "AOI_REPOSITORY_ID" not in resolve

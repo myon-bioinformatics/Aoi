@@ -77,18 +77,18 @@ def test_no_sibling_subproject_imports():
     )
 
 
-def test_benchmark_exception_is_limited_to_the_local_helper(tmp_path):
+def test_script_exceptions_are_limited_to_exact_files(tmp_path):
     local_test = "tests/test_fleet.py"
     assert (local_test, "path:scripts/benchmark_overlap.py") in KNOWN_EXCEPTIONS
-    for rel, code in (
+    for index, (rel, code) in enumerate((
         (local_test, "from scripts import benchmark_overlap"),
         (local_test, "path = 'scripts/other.py'"),
         ("tests/other.py", "path = 'scripts/benchmark_overlap.py'"),
         ("tests/test_overlap_stdlib.py", "from scripts import stdlib_min"),
         ("tests/test_overlap_stdlib.py", "path = 'scripts/other.py'"),
         ("tests/other.py", "path = 'scripts/stdlib_min.py'"),
-    ):
-        case = tmp_path / str(abs(hash(code)))
+    )):
+        case = tmp_path / str(index)
         (case / rel).parent.mkdir(parents=True)
         (case / rel).write_text(code + "\n", encoding="utf-8")
         uses = fleet.sibling_uses(case, SIBLING_DIRS)

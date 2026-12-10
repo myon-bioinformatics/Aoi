@@ -580,7 +580,7 @@ candidate_cwd = "workspace"
 
 Use xprobe #118 or its merged successor with `relocation_factor_cases`, and
 SakAnalytics #113 or its merged successor with `combination_space_size`.
-For a factor suite, pass `--saka-source /reviewed/sakanalytics.py` in addition
+For a factor suite, pass `--saka-source /reviewed/sakalib/metrics.py` in addition
 to the explicit xprobe and cli_args sources; a missing provider is an error.
 NagoyAction composes the declared edits and invokes the existing observer for
 each selected case, singles first. Conflicting assignments and no-op factors

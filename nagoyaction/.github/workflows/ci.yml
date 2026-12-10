@@ -70,10 +70,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/SakAnalytics
-          ref: 818b20d1549e276614eb9cce0cd59fa3facadd9f # SakAnalytics standalone source
+          ref: dac3d6ced8dfce8cd15b744fffdfd6fca4cdef93 # SakAnalytics #150 merged metrics source
           path: .test-deps/saka
           persist-credentials: false
-          sparse-checkout: /sakanalytics.py
+          sparse-checkout: /sakalib/metrics.py
           sparse-checkout-cone-mode: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -110,7 +110,7 @@ jobs:
         env:
           RFP_XPROBE_SOURCE: ${{ github.workspace }}/.test-deps/xprobe/xprobe.py
           RFP_ONTO_SOURCE: ${{ github.workspace }}/.test-deps/onto/ontolib/typed_graph.py
-          RFP_SAKA_SOURCE: ${{ github.workspace }}/.test-deps/saka/sakanalytics.py
+          RFP_SAKA_SOURCE: ${{ github.workspace }}/.test-deps/saka/sakalib/metrics.py
           NODE_PATH: ${{ github.workspace }}/.test-deps/xprobe/tests/js/node_modules
         run: python -S -m unittest discover -s tests -p test_rfp_workflow.py -v
       - name: Verify bounded parallel execution and runtime boundary
@@ -121,7 +121,7 @@ jobs:
         env:
           RFP_ONTO_SOURCE: ${{ github.workspace }}/.test-deps/onto/ontolib/typed_graph.py
           RFP_PYTH_SOURCE: ${{ github.workspace }}/.test-deps/pyth/pythlib/conditions.py
-          RFP_SAKA_SOURCE: ${{ github.workspace }}/.test-deps/saka/sakanalytics.py
+          RFP_SAKA_SOURCE: ${{ github.workspace }}/.test-deps/saka/sakalib/metrics.py
           RFP_DRA_SOURCE: ${{ github.workspace }}/.test-deps/dra/dragowing.py
           RFP_TC_SOURCE: ${{ github.workspace }}/.test-deps/talk/talkcompress.py
           RFP_XPROBE_SOURCE: ${{ github.workspace }}/.test-deps/xprobe/xprobe.py

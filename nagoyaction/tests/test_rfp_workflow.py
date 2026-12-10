@@ -957,6 +957,63 @@ class RfpContract(unittest.TestCase):
 
 
 
+
+    def test_real_suite_rejects_input_drift_with_equal_output(self):
+        import runpy
+
+        source = os.environ.get("RFP_XPROBE_SOURCE")
+        if not source:
+            self.skipTest("real snapshot consistency is exercised by the RFP CI lane")
+        xp_path = Path(source).resolve()
+        saka_path = os.environ.get("RFP_SAKA_SOURCE")
+        self.assertTrue(saka_path, "missing pinned SakAnalytics source")
+        xp = runpy.run_path(str(xp_path))
+        cli = runpy.run_path(str(xp_path.parent / "vendor/cli_args.py"))
+        saka = cli["load_vendored"]("_nagoya_real_snapshot_metrics", saka_path)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            originals = {"tool.py": b"print(42)\n", "a.txt": b"first", "b.txt": b"other"}
+            for name, raw in originals.items():
+                (root / name).write_bytes(raw)
+            calls, trials = [], []
+
+            def probe(*args, **kwargs):
+                if trials:
+                    # Model an independent source edit between trials.
+                    (root / "a.txt").write_bytes(b"changed")
+                receipt = xp["relocation_probe"](*args, **kwargs)
+                trials.append(receipt)
+                return receipt
+
+            def run_bytes(*args, **kwargs):
+                calls.append(1)
+                return cli["run_command_bytes"](*args, **kwargs)
+
+            report = na.relocation_suite(
+                root, {"entry": "tool.py", "files": {name: name for name in originals},
+                       "factors": {"a": {"delete_files": ["a.txt"]},
+                                   "b": {"delete_files": ["b.txt"]}},
+                       "seed": 42, "max_order": 2, "combination_count": 1},
+                planner=xp["relocation_factor_cases"],
+                count_candidates=saka.combination_space_size, probe=probe,
+                command=cli["Command"], run_bytes=run_bytes, build_env=cli["build_env"])
+            self.assertEqual(report["status"], "baseline_changed")
+            self.assertFalse(report["passed"])
+            self.assertFalse(report["complete"])
+            self.assertEqual(report["evidence_inventory"]["missing"], ["a+b"])
+            self.assertEqual(len(calls), 4)
+            self.assertEqual(len(trials), 2)
+            self.assertEqual([row["status"] for row in report["results"]], ["pass", "pass"])
+            reference, different = (report["baseline_drift"][key]
+                                    for key in ("reference", "different"))
+            self.assertEqual(reference["sha256"], different["sha256"])
+            self.assertNotEqual(reference["snapshot_sha256"], different["snapshot_sha256"])
+            for record, receipt in zip((reference, different), trials):
+                self.assertEqual(record["snapshot_sha256"], receipt["baseline_snapshot_sha256"])
+            self.assertEqual((root / "tool.py").read_bytes(), originals["tool.py"])
+            self.assertEqual((root / "b.txt").read_bytes(), originals["b.txt"])
+            self.assertEqual((root / "a.txt").read_bytes(), b"changed")
+
     def test_real_statement_removal_combination_detects_shared_binding(self):
         import runpy
 

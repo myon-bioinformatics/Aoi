@@ -4016,7 +4016,12 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     def success(row):
         return type(row.get("returncode")) is int and row["returncode"] == 0 and "error_type" not in row
 
-    valid = report.get("schema") == expected_schema
+    # xprobe owns prepared snapshot identity; require its explicit receipt.
+    # This checks representation and suite consistency, not external state.
+    valid = (report.get("schema") == expected_schema
+             and all(isinstance(report.get(key), str)
+                     and re.fullmatch(r"[0-9a-f]{64}", report[key]) is not None
+                     for key in ("baseline_snapshot_sha256", "candidate_snapshot_sha256")))
     if status == "baseline_failed":
         valid = (valid and len(observations) == 1
                  and bool(observations[0].get("error_type"))
@@ -4320,10 +4325,11 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
         # not a suite-wide reference if successive baseline observations drift.
         # The single-trial receipt has already bound this digest to the actual
         # observer and the declared stdout[/stderr] comparison contract.
-        observed = {"id": case["id"], "sha256": report["observations"][0]["comparison_sha256"]}
+        observed = {"id": case["id"], "sha256": report["observations"][0]["comparison_sha256"],
+                    "snapshot_sha256": report["baseline_snapshot_sha256"]}
         if baseline is None:
             baseline = observed
-        elif observed["sha256"] != baseline["sha256"]:
+        elif any(observed[key] != baseline[key] for key in ("sha256", "snapshot_sha256")):
             baseline_drift = {"reference": baseline, "different": observed}
             break
     inventory = reconcile_evidence_ids(expected_ids, [row["id"] for row in results])

@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/SakAnalytics
-          ref: f5d4981908b4fa04ef6bbcc1ff59ea45c91ff481 # SakAnalytics #150 candidate; exact metrics source
+          ref: dac3d6ced8dfce8cd15b744fffdfd6fca4cdef93 # SakAnalytics #150 merged metrics source
           path: .test-deps/saka
           persist-credentials: false
           sparse-checkout: /sakalib/metrics.py

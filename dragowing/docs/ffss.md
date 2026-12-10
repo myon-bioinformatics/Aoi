@@ -26,6 +26,16 @@ python -S dragowing.py --ffss tests/ffss_records.jsonl --out build/ffss
 実験の判定は再実行しない。図JSONは元の数値を保持し、表示ラベルだけを丸める。
 F08 の色は `zmax=3` で飽和するが、`z` の値は切り捨てない。sensitivity がなければ採用値マーカーを省略する。
 
+## 公開用の静止図
+
+既存の [DRAgoWing 利用ガイド](https://myon-bioinformatics.github.io/DRAgoWing/) の「🎞 GIF デモ」に、同じ固定記録から SVG 9枚を掲載する構成です。公開ビルドは次の既存CI入口で正規描画APIを呼び、原本の SHA-256・記録件数・run と図の一覧を確認してから、SVG だけを生成します。新規HTMLページや生成済みSVGのGit管理は行いません。
+
+```sh
+python3 -S scripts/ci_checks.py build-ffss-gallery --out build/ffss
+```
+
+これは以下に示す凍結済みの FFSS #32 の記録を閲覧する資料であり、最新FFSSの実験を再実行した結果ではありません。公開済みの版と現在のソースは区別して扱ってください。
+
 ## 固定したソース
 
 - FFSS #32: `a4e0c3f1a72746115a39d1c12ead98eef82d4049`

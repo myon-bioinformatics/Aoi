@@ -341,3 +341,29 @@ def test_sparse_resolve_bootstrap_needs_no_drawing_module(tmp_path):
         cwd=tmp_path, check=True,
     )
     assert result.returncode == 0
+
+
+def test_published_ffss_gallery_reuses_frozen_records(tmp_path):
+    import json
+    from xml.etree import ElementTree
+
+    from dragowing import ffss_figures, figure_svg, read_ffss
+
+    records = ROOT / "tests" / "ffss_records.jsonl"
+    run_cli = load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py").run_cli
+
+    output = tmp_path / "demos" / "ffss"
+    result = run_cli(ROOT / "scripts/ci_checks.py", "build-ffss-gallery", "--out", str(output),
+                     python_options=("-S",))
+    assert result.returncode == 0, result.stderr
+    expected = ffss_figures(read_ffss(records))
+    actual = {path.stem: path for path in output.iterdir()}
+    assert set(actual) == set(expected)
+    for name, spec in expected.items():
+        assert actual[name].read_bytes() == figure_svg(spec)
+        assert ElementTree.parse(actual[name]).getroot().tag == "{http://www.w3.org/2000/svg}svg"
+    guide = json.loads((ROOT / "docs" / "guide.page.json").read_text(encoding="utf-8"))
+    demos = guide["blocks"][1]["tabs"][2]["blocks"]
+    section = next(block for block in demos if block["type"] == "section")
+    assert [block["src"] for block in section["blocks"] if block["type"] == "image"] == [
+        f"./demos/ffss/{name}.svg" for name in expected]

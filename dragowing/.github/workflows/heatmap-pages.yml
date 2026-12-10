@@ -5,10 +5,10 @@ name: Pages
 # docs/guide.page.json (🎞 GIF demo / 🧩 features) with the parent's reusable workflow.
 on:
   pull_request:
-    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'scripts/ci_checks.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'vendor/tools/stdlib_min/plotly_min.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', '.github/workflows/heatmap-pages.yml']
+    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'scripts/ci_checks.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'tests/test_ffss.py', 'tests/ffss_records.jsonl', 'tests/ffss_records.source.json', 'docs/ffss.md', 'vendor/tools/stdlib_min/plotly_min.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', '.github/workflows/heatmap-pages.yml']
   push:
     branches: [main]
-    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'scripts/ci_checks.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'vendor/tools/stdlib_min/plotly_min.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', '.github/workflows/heatmap-pages.yml']
+    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'scripts/ci_checks.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'tests/test_ffss.py', 'tests/ffss_records.jsonl', 'tests/ffss_records.source.json', 'docs/ffss.md', 'vendor/tools/stdlib_min/plotly_min.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', '.github/workflows/heatmap-pages.yml']
 
 permissions:
   contents: read
@@ -106,4 +106,5 @@ jobs:
       artifact_path: _site
       guide_page: docs/guide.page.json
       guide_assets: docs/evidence/heatmap.gif=demos/heatmap.gif
+      build: python3 -S scripts/ci_checks.py build-ffss-gallery --out _site/demos/ffss
       guide_brand: DRAgoWing   # ♻️ icon and favicon from CaChereCyCle (DRAgoWing.icon / DRAgoWing.favicon)

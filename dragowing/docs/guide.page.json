@@ -174,6 +174,74 @@
                   "alt": "DRAgoWing heatmap editor: drawing a pasted matrix, changing the colour steps and labels, reading a Plotly heatmap, and the phone width"
                 }
               ]
+            },
+            {
+              "type": "section",
+              "title": "📊 FFSS の静止図（固定実験記録）",
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "FFSS #32 の固定記録（E30・E31・E32 の823行）を、DRAgoWing の正規描画APIでSVGにした資料です。最新FFSSの再実行結果ではありません。"
+                },
+                {
+                  "type": "links",
+                  "items": [
+                    {
+                      "label": "記録・条件・固定SHA",
+                      "href": "https://github.com/myon-bioinformatics/DRAgoWing/blob/main/docs/ffss.md"
+                    },
+                    {
+                      "label": "FFSS の実験とGIF",
+                      "href": "https://github.com/myon-bioinformatics/FluidFullSpeedSimulation#readme"
+                    }
+                  ]
+                },
+                {
+                  "type": "image",
+                  "src": "./demos/ffss/F01_energy-coal.svg",
+                  "alt": "FFSS F01_energy-coal"
+                },
+                {
+                  "type": "image",
+                  "src": "./demos/ffss/F02_energy-gtcc.svg",
+                  "alt": "FFSS F02_energy-gtcc"
+                },
+                {
+                  "type": "image",
+                  "src": "./demos/ffss/F03_losses.svg",
+                  "alt": "FFSS F03_losses"
+                },
+                {
+                  "type": "image",
+                  "src": "./demos/ffss/F04_pinch-tq.svg",
+                  "alt": "FFSS F04_pinch-tq"
+                },
+                {
+                  "type": "image",
+                  "src": "./demos/ffss/F05_balance-point.svg",
+                  "alt": "FFSS F05_balance-point"
+                },
+                {
+                  "type": "image",
+                  "src": "./demos/ffss/F06_startup.svg",
+                  "alt": "FFSS F06_startup"
+                },
+                {
+                  "type": "image",
+                  "src": "./demos/ffss/F07_sensitivity.svg",
+                  "alt": "FFSS F07_sensitivity"
+                },
+                {
+                  "type": "image",
+                  "src": "./demos/ffss/F08_rate-window.svg",
+                  "alt": "FFSS F08_rate-window"
+                },
+                {
+                  "type": "image",
+                  "src": "./demos/ffss/F09_blood-flow.svg",
+                  "alt": "FFSS F09_blood-flow"
+                }
+              ]
             }
           ]
         }

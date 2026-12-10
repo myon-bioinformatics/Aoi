@@ -181,11 +181,12 @@ def test_fixture_matches_ffss_actual_cli_output(tmp_path):
 
 
 def test_published_ffss_gallery_reuses_frozen_records(tmp_path):
-    from scripts.ci_checks import cmd_build_ffss_gallery
     from xml.etree import ElementTree
 
     output = tmp_path / "demos" / "ffss"
-    assert cmd_build_ffss_gallery(output=output) == 0
+    result = run_cli(ROOT / "scripts" / "ci_checks.py", "build-ffss-gallery", "--out", str(output),
+                     python_options=("-S",))
+    assert result.returncode == 0, result.stderr
     expected = ffss_figures(read_ffss(RECORDS))
     actual = {path.stem: path for path in output.iterdir()}
     assert set(actual) == set(expected)

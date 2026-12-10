@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -50,6 +51,28 @@ def cmd_follow_main_check() -> int:
     if not aoi_dir.exists():
         cli_args.run_command(cli_args.Command(["git", "clone", "-q", "--depth", "1", f"https://github.com/{AOI_REPO}", str(aoi_dir)]), check=True, capture=False, cwd=ROOT)
     cli_args.run_command(cli_args.Command(["uv", "run", "--locked", "pytest", "-q"]), check=True, capture=False, cwd=ROOT, env=cli_args.build_env({"AOI_ROOT": str(aoi_dir)}))
+    return 0
+
+
+def cmd_build_ffss_gallery(*, output: Path) -> int:
+    """Publish static figures from the existing frozen, verified FFSS records."""
+    from dragowing import FFSS_FIGURES, ffss_figures, read_ffss, write_svg
+
+    source = ROOT / "tests" / "ffss_records.jsonl"
+    receipt = json.loads(source.with_suffix(".source.json").read_text(encoding="utf-8"))
+    data = source.read_bytes()
+    if hashlib.sha256(data).hexdigest() != receipt["sha256"]:
+        raise ValueError("FFSS record digest differs from the frozen receipt")
+    records = read_ffss(source)
+    if sum(map(len, records.values())) != receipt["rows"] or sorted(map(list, records)) != receipt["selected_runs"]:
+        raise ValueError("FFSS record inventory differs from the frozen receipt")
+    figures = ffss_figures(records)
+    expected = [f"F{i:02d}_{name}" for i, (name, _) in enumerate(FFSS_FIGURES, 1)]
+    if list(figures) != expected:
+        raise ValueError("FFSS figure inventory is incomplete")
+    output.mkdir(parents=True, exist_ok=True)
+    for name, spec in figures.items():
+        write_svg(spec, output / f"{name}.svg")
     return 0
 
 
@@ -128,6 +151,8 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("follow-main-check", help="Clone Aoi main and run full pytest suite for follow-main.")
     sub.add_parser("build-heatmap", help="Build heatmap HTML and check scene export.")
+    ff = sub.add_parser("build-ffss-gallery", help="Publish SVGs from the frozen FFSS records.")
+    ff.add_argument("--out", type=Path, required=True)
     ch = sub.add_parser("check-heatmap-chrome", help="Check heatmap exports and SVG readability through BrowserTestKit.")
     ch.add_argument("--btk-dir", type=Path, default=Path(".test-deps/browser-test-kit"), help="BrowserTestKit directory.")
 
@@ -141,6 +166,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_verify_queryu_source(queryu_dir=args.dir)
     if args.command == "follow-main-check":
         return cmd_follow_main_check()
+    if args.command == "build-ffss-gallery":
+        return cmd_build_ffss_gallery(output=args.out)
     if args.command == "build-heatmap":
         return cmd_build_heatmap()
     if args.command == "check-heatmap-chrome":

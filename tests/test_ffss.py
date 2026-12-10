@@ -178,3 +178,22 @@ def test_fixture_matches_ffss_actual_cli_output(tmp_path):
                 assert math.isclose(actual[field], value, rel_tol=1e-12, abs_tol=1e-12), (field, actual, saved)
             else:
                 assert actual[field] == value
+
+
+def test_published_ffss_gallery_reuses_frozen_records(tmp_path):
+    from scripts.ci_checks import cmd_build_ffss_gallery
+    from xml.etree import ElementTree
+
+    output = tmp_path / "demos" / "ffss"
+    assert cmd_build_ffss_gallery(output=output) == 0
+    expected = ffss_figures(read_ffss(RECORDS))
+    actual = {path.stem: path for path in output.iterdir()}
+    assert set(actual) == set(expected)
+    for name, spec in expected.items():
+        assert actual[name].read_bytes() == figure_svg(spec)
+        assert ElementTree.parse(actual[name]).getroot().tag == "{http://www.w3.org/2000/svg}svg"
+    guide = json.loads((ROOT / "docs" / "guide.page.json").read_text(encoding="utf-8"))
+    demos = guide["blocks"][1]["tabs"][2]["blocks"]
+    section = next(block for block in demos if block["type"] == "section")
+    assert [block["src"] for block in section["blocks"] if block["type"] == "image"] == [
+        f"./demos/ffss/{name}.svg" for name in expected]

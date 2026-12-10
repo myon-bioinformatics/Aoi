@@ -122,9 +122,10 @@ def best_derived(df: pl.DataFrame, target: list[dict], candidates: list[dict],
     """Exhaustive constrained search; do not require a derived rule in the top 20."""
     if not derived_cols:
         return None
-    terms = rs._build_terms(df, candidates, max_conds)
+    rows = df.to_dicts()
+    terms = rs._build_terms(rows, candidates, max_conds)
     marked = [any(c["col"] in derived_cols for c in group) for group, _ in terms]
-    truth = rs._mask(df, target)
+    truth = rs._mask(rows, target)
     n_pos, n_neg = truth.bit_count(), df.height - truth.bit_count()
     best = None
     for size in range(1, max_terms + 1):
@@ -167,8 +168,8 @@ def fit_rules(train: pl.DataFrame, target: list[dict], candidates: list[dict], *
     extra = model["candidates"]
     cols = {c["col"] for c in extra}
     kw = {"max_terms": max_terms, "max_conds": max_conds, "top": 1}
-    baseline = rs.search(train, target, candidates, **kw)[0]
-    augmented = rs.search(projected, target, candidates + extra, **kw)[0]
+    baseline = rs.search(train.to_dicts(), target, candidates, **kw)[0]
+    augmented = rs.search(projected.to_dicts(), target, candidates + extra, **kw)[0]
     derived = (augmented if any(c["col"] in cols for g in augmented["if_any"] for c in g)
                else best_derived(projected, target, candidates + extra, cols,
                                  max_terms=max_terms, max_conds=max_conds))

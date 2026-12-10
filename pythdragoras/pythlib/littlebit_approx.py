@@ -96,7 +96,8 @@ def pattern_sign(values: np.ndarray, seed: int) -> int:
 def indicator_matrix(df: pl.DataFrame, candidates: list[dict]) -> np.ndarray:
     """単位 × 候補条件の bool 行列。列は search のマスクと同じ。"""
     rule_search._check([], candidates)
-    masks = [rule_search._mask(df, [c]) for c in candidates]
+    rows = df.to_dicts()
+    masks = [rule_search._mask(rows, [c]) for c in candidates]
     return rule_search._masks_to_matrix(masks, df.height).T.copy()
 
 
@@ -293,10 +294,11 @@ def _same_ranking(left: list[dict], right: list[dict], derived_cols: set[str]) -
 def classification_sets(df: pl.DataFrame, target: list[dict], row: dict) -> dict:
     """Exact, bounded confusion sets identified by unit, rather than counts alone."""
     labels = unit_labels(df)
-    truth = rule_search._mask(df, target)
+    rows = df.to_dicts()
+    truth = rule_search._mask(rows, target)
     prediction = 0
     for group in row["if_any"]:
-        prediction |= rule_search._mask(df, group)
+        prediction |= rule_search._mask(rows, group)
     full = (1 << df.height) - 1
     masks = {"tp": prediction & truth, "fp": prediction & ~truth & full,
              "fn": ~prediction & truth & full, "tn": ~prediction & ~truth & full}
@@ -342,13 +344,15 @@ def compare(df: pl.DataFrame, target: list[dict], candidates: list[dict], *,
     extra = derived["candidates"]
     info = derived["report"]
     kw = {"max_terms": max_terms, "max_conds": max_conds, "top": top}
-    baseline = search(df, target, candidates, **kw)
-    baseline_bits = search(df, target, candidates, backend="bitset", **kw)
+    baseline_rows = df.to_dicts()
+    baseline = search(baseline_rows, target, candidates, **kw)
+    baseline_bits = search(baseline_rows, target, candidates, backend="bitset", **kw)
     if not _same_ranking(baseline, baseline_bits, set()):
         raise PropositionError("既存候補の判定がビット集合と一致しない")
     both_cands = [*candidates, *extra]
-    both = search(derived["frame"], target, both_cands, **kw)
-    both_bits = search(derived["frame"], target, both_cands, backend="bitset", **kw)
+    derived_rows = derived["frame"].to_dicts()
+    both = search(derived_rows, target, both_cands, **kw)
+    both_bits = search(derived_rows, target, both_cands, backend="bitset", **kw)
     derived_cols = {cand["col"] for cand in extra}
     if not _same_ranking(both, both_bits, derived_cols):
         raise PropositionError("派生候補を足した判定がビット集合と一致しない")

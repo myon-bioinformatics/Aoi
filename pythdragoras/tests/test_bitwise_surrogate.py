@@ -154,7 +154,7 @@ def test_compiled_rules_match_rule_search_and_the_proposition_antecedent():
         {"col": "rank_ra", "op": ">=", "value": 4},
         {"col": "wins_vs_pythag", "op": "<", "value": -4},
     ]
-    found = rule_search.search(frame, target, candidates, max_terms=2, max_conds=2, top=50)
+    found = rule_search.search(frame.to_dicts(), target, candidates, max_terms=2, max_conds=2, top=50)
     screened = bs.screen_search_rules(frame, found, candidates)
     assert any(flags is not None for flags in screened)
     outside = [
@@ -353,7 +353,7 @@ def test_real_rule_search_rules_match_and_the_recheck_is_timed(aoi_root):
     loaded = bs.load_search_frame(aoi_root)
     frame, target, candidates = loaded["frame"], loaded["target"], loaded["candidates"]
     found = rule_search.search(
-        frame, target, candidates, loaded["max_terms"], loaded["max_conds"], 20,
+        frame.to_dicts(), target, candidates, loaded["max_terms"], loaded["max_conds"], 20,
     )
     screened = bs.screen_search_rules(frame, found, candidates)
     assert found and all(flags is not None for flags in screened)

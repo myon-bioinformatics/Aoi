@@ -83,7 +83,7 @@ def test_projected_train_masks_are_used_for_selection_and_counts_are_exact(sampl
     for candidate in model["candidates"]:
         assert projected[candidate["col"]].sum() == candidate["n_loading"]
     extra = model["candidates"]
-    all_rules = rs.search(projected, target, candidates + extra, top=100000, backend="bitset")
+    all_rules = rs.search(projected.to_dicts(), target, candidates + extra, top=100000, backend="bitset")
     derived = [r for r in all_rules if any(c["col"].startswith("littlebit_project_") for g in r["if_any"] for c in g)]
     assert fitted["selected"]["derived"]["if_any"] == derived[0]["if_any"]
     assert fitted["selected"]["augmented"]["if_any"] == all_rules[0]["if_any"]

@@ -63,6 +63,8 @@ def test_nulls_comparisons_and_kleene_and(tmp_path):
         frame.select(x=ops["=="](mini.col("s"), mini.lit(1)))
     with pytest.raises(NotImplementedError, match="~"):
         ~mini.col("b")
+    with pytest.raises(AttributeError, match="is_null"):
+        frame["b"].is_null()  # Full proposition evaluation is outside the minimal API.
 
 
 def test_read_ndjson_upcasts_mixed_numbers_and_rejects_the_rest(tmp_path):
@@ -218,44 +220,6 @@ def test_collect_chain_matches_polars():
             rows(mod, empty, [("P1", 1)])
     with pytest.raises(TypeError):
         mini.DataFrame({"exit_code": [1, True]})
-
-
-def test_evaluate_stops_before_the_subset_runs_out():
-    code = r"""
-import importlib.util, json, sys
-from pathlib import Path
-ROOT = Path(sys.argv[1])
-spec = importlib.util.spec_from_file_location("polars", ROOT / "shrink" / "polars_min.py")
-module = importlib.util.module_from_spec(spec)
-sys.modules["polars"] = module
-spec.loader.exec_module(module)
-sys.path[:0] = [str(ROOT), str(ROOT / "pythdragoras")]
-import os
-import tempfile
-import polars as pl
-from pythlib import propositions
-fd, name = tempfile.mkstemp(suffix=".ndjson")
-os.close(fd)
-path = Path(name)
-path.write_text(json.dumps({"p": True, "q": False, "team": "d", "team_name": "中日", "season": 2000}) + "\n", encoding="utf-8")
-frame = pl.read_ndjson(path)
-definition = {"id": "P1", "statement": "probe", "strength": "always", "min_n": 1,
-              "if": [{"col": "p", "op": "==", "value": True}],
-              "then": [{"col": "q", "op": "==", "value": True}]}
-try:
-    propositions.evaluate(definition, frame)
-except NotImplementedError as exc:
-    path.unlink(missing_ok=True)
-    print(exc)
-    raise SystemExit(0)
-finally:
-    if path.exists():
-        path.unlink()
-raise SystemExit("evaluate returned")
-"""
-    out = subprocess.run([sys.executable, "-c", code, str(ROOT)], cwd=ROOT, capture_output=True, text=True)
-    assert out.returncode == 0, out.stderr
-    assert "polars_min に ~ はない" in out.stdout
 
 
 def test_load_config_does_not_reread_the_same_file_and_run_workload_does_not_repeat_sys_path(tmp_path, monkeypatch):

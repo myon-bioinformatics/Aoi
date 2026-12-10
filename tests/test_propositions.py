@@ -145,6 +145,34 @@ def test_null_values_are_counted_not_dropped():
     assert f["undetermined"] == 2 and f["n"] == 4
 
 
+def test_shared_observations_keep_forms_holdout_and_exclusions(monkeypatch):
+    st = table(ROWS).with_columns(rd=pl.when(pl.col("team") == "c").then(None).otherwise(pl.col("rd")))
+    excluded = table([("g", 2020, 30, 5, 1)])
+    p = {**P1, "motivated_by": ["d-2019"]}
+    select = pl.DataFrame.select
+    projections = []
+
+    def observe(frame, *args, **kwargs):
+        if set(kwargs) == {"x", "y"}:
+            projections.append(frame.height)
+        return select(frame, *args, **kwargs)
+
+    monkeypatch.setattr(pl.DataFrame, "select", observe)
+    r = pr.evaluate(p, st, excluded, focus="d")
+    assert projections == [len(ROWS), 1]
+    by = {f["form"]: f for f in r["forms"]}
+    assert {f["undetermined"] for f in by.values()} == {2}
+    assert (by["original"]["n"], by["original"]["hold"]) == (4, 2)
+    assert [c["unit"] for c in by["original"]["counterexamples"]] == ["d-2019", "t-2021"]
+    assert by["original"]["counterexamples"] == by["contrapositive"]["counterexamples"]
+    assert (r["held_out"]["n"], r["held_out"]["hold"], r["held_out"]["counterexamples"]) == (3, 2, ["t-2021"])
+    assert [c["unit"] for c in r["excluded_counterexamples"]] == ["g-2020"]
+    projections.clear()
+    empty = pr.evaluate({**P1, "if": []}, st.head(0))
+    assert projections == [0]
+    assert [(f["n"], f["hold"], f["undetermined"]) for f in empty["forms"]] == [(0, 0, 0)] * 2
+
+
 def test_scope_filter():
     r = pr.evaluate({**P1, "scope": {"seasons": "2021"}}, table(ROWS))
     assert r["units"] == 4

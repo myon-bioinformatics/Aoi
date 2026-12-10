@@ -157,7 +157,6 @@ jobs:
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
 
   resolve-vendor:
-    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

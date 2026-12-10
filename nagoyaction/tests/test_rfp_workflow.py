@@ -301,6 +301,9 @@ class RfpContract(unittest.TestCase):
                 ("", '\n[python_deletions]\n"provider.py" = ["_load_polars_min"]\n',
                  "import provider\nprint(getattr(provider, '_load_polars_min')())\n",
                  "import provider\nprint(provider.load_vendored())\n"),
+                ("", '\n[python_import_deletions]\n"check.py" = ["old_binding"]\n',
+                 "import math as old_binding\nprint(old_binding.floor(42.5))\n",
+                 "import math as old_binding\nprint(42)\n"),
             ]
             for option, tail, stale, migrated in cases:
                 config.write_text(
@@ -315,6 +318,10 @@ class RfpContract(unittest.TestCase):
                         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
                         report = json.loads(result.stdout)
                         self.assertEqual(report["schema"], "xprobe-deletion/1")
+                        if "[python_import_deletions]" in tail:
+                            self.assertEqual(report["deleted_imports"], {"check.py": ["old_binding"]})
+                            self.assertTrue(report["candidate_attempted"])
+                            self.assertEqual(report["mutation_plan"]["contents_changed"], 1)
                         self.assertEqual(report["status"], expected)
                         self.assertEqual(len(report["observations"]), 2)
                         self.assertEqual(report["observations"][0]["returncode"], 0)

@@ -1,5 +1,5 @@
-"""明示的 stdlib backend の native との一致・境界と import 分離。"""
-import json, os, random, subprocess, sys, tempfile
+"""Independent scalar and partition oracles; frozen native-era evidence, no scientific packages."""
+import hashlib, json, operator, os, random, subprocess, sys, tempfile
 from pathlib import Path
 
 import pytest
@@ -25,13 +25,24 @@ def payload(result):
     return json.dumps(result, ensure_ascii=False, sort_keys=True, allow_nan=False)
 
 
-def assert_parity(path, conds):
-    native = load_overlap(path, conds, backend='native')
-    light = load_overlap(path, conds, backend='stdlib')
-    assert payload(light) == payload(native)
-    assert payload(load_overlap(path, conds, backend='stdlib')) == payload(light)
-    assert sum(r['count'] for r in light['regions']) == len(light['units'])
-    return light
+def assert_overlap(path, conds):
+    rows = read_jsonl(path)
+    result = load_overlap(path, conds)
+    # Independently calculate each condition and region directly from original rows.
+    operators = dict(zip(OPS, (operator.lt, operator.le, operator.gt, operator.ge, operator.eq, operator.ne)))
+    matrix = [[row.get(c['col']) is not None and c['value'] is not None
+               and operators[c['op']](row[c['col']], c['value'])
+               for row in rows] for c in conds]
+    assert result['matrix'] == matrix
+    signatures = [tuple(col[i] for col in matrix) for i in range(len(rows))]
+    assert [tuple(u['in_set']) for u in result['units']] == signatures
+    assert [u['index'] for u in result['units']] == list(range(len(rows)))
+    assert len(result['regions']) == 2 ** len(conds)
+    for region in result['regions']:
+        expected = [i for i, sig in enumerate(signatures) if sig == tuple(region['bits'])]
+        assert region['unit_index'] == expected and region['count'] == len(expected)
+    assert sum(r['count'] for r in result['regions']) == len(rows)
+    return result
 
 
 def test_c001_bytes_and_numeric_conditions(aoi_root):
@@ -39,12 +50,46 @@ def test_c001_bytes_and_numeric_conditions(aoi_root):
     path = out / 'season.jsonl'
     rows = read_jsonl(path)
     conds = default_conditions(read_jsonl(out / 'propositions.jsonl'), rows)
-    result = assert_parity(path, conds)
+    result = assert_overlap(path, conds)
     assert len(result['units']) == 168
     assert len(result['regions']) == 8
+    # Frozen native/stdlib agreement from the existing benchmark, not a rerun of the retired engine.
+    evidence = json.loads((REPO / 'docs/evidence/overlap-stdlib-benchmark.json').read_text())
+    for name, digest in evidence['input_sha256'].items():
+        assert hashlib.sha256((out / name).read_bytes()).hexdigest() == digest, name
+    assert {sample['canonical_sha256'] for sample in evidence['samples']} == {hashlib.sha256(payload(result).encode()).hexdigest()}
     for col in ("rd", "rank_pythag", "wins_vs_pythag", "season", "RF"):
         for op in OPS:
-            assert_parity(path, [{"col": col, "op": op, "value": rows[0][col]}, B_COND])
+            assert_overlap(path, [{"col": col, "op": op, "value": rows[0][col]}, B_COND])
+
+
+def test_current_aoi_overlap_driver_uses_this_provider(tmp_path, aoi_root):
+    """Replay the actual consumer with this checkout, not the old Aoi subtree.
+
+    The existing Resolve Aoi job pins the consumer checkout. The disposable
+    directory links only this provider and the consumer's recorded inputs;
+    neither checkout nor their Git histories is changed.
+    """
+    script = tmp_path / "scripts/stdlib_min.py"
+    script.parent.mkdir()
+    script.write_bytes((aoi_root / "scripts/stdlib_min.py").read_bytes())
+    (tmp_path / "dragowing").symlink_to(REPO, target_is_directory=True)
+    (tmp_path / "cycles").symlink_to(aoi_root / "cycles", target_is_directory=True)
+    code = """
+import runpy, sys
+from pathlib import Path
+script, provider = map(Path, sys.argv[1:])
+driver = runpy.run_path(str(script))
+assert driver["main"](["trace-drivers", "load_overlap"]) == 0
+assert Path(sys.modules["dragowing"].__file__).resolve() == (provider / "dragowing.py").resolve()
+"""
+    result = subprocess.run([sys.executable, "-I", "-S", "-c", code, str(script), str(REPO)],
+                            cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    evidence = json.loads((REPO / "docs/evidence/overlap-stdlib-benchmark.json").read_text())
+    digests = {sample["canonical_sha256"] for sample in evidence["samples"]}
+    assert len(digests) == 1
+    assert result.stdout.strip() == f"load_overlap rows=168 regions=8 sha256={next(iter(digests))}"
 
 
 @pytest.mark.parametrize('n', [1, 7, 8, 9, 99, 100, 101, 255, 256, 257])
@@ -57,7 +102,7 @@ def test_missing_null_and_byte_boundaries(tmp_path, n, op):
         rows[0]['x'] = None
     path = write(tmp_path / 'season.jsonl', rows)
     # x is absent in some rows but remains a known column; nulls are false even for !=.
-    assert_parity(path, [{'col': 'x', 'op': op, 'value': 0.5}, B_COND])
+    assert_overlap(path, [{'col': 'x', 'op': op, 'value': 0.5}, B_COND])
 
 
 @pytest.mark.parametrize('values,literal', [
@@ -70,7 +115,7 @@ def test_missing_null_and_byte_boundaries(tmp_path, n, op):
 @pytest.mark.parametrize('op', OPS)
 def test_scalar_edges(tmp_path, values, literal, op):
     path = write(tmp_path / 's.jsonl', [row(i, x=v) for i, v in enumerate(values)])
-    assert_parity(path, [{'col': 'x', 'op': op, 'value': literal}, B_COND])
+    assert_overlap(path, [{'col': 'x', 'op': op, 'value': literal}, B_COND])
 
 
 def test_deterministic_random_masks(tmp_path):
@@ -80,18 +125,17 @@ def test_deterministic_random_masks(tmp_path):
     for _ in range(20):
         conds = [{'col': 'x', 'op': rng.choice(OPS), 'value': rng.randint(-2, 2)},
                  {'col': 'y', 'op': rng.choice(OPS), 'value': rng.choice([None, 0.0, 0.5, 1.0])}, B_COND]
-        assert_parity(path, conds)
-    assert_parity(path, [])
-    assert_parity(path, [B_COND, B_COND])
+        assert_overlap(path, conds)
+    assert_overlap(path, [])
+    assert_overlap(path, [B_COND, B_COND])
 
 
 @pytest.mark.parametrize('text', ['', '\n  \n', '{bad', 'null\n'])
-def test_empty_and_invalid_are_rejected_by_both(tmp_path, text):
+def test_empty_and_invalid_are_rejected(tmp_path, text):
     path = tmp_path / 's.jsonl'
     path.write_text(text, encoding='utf-8')
-    for backend in ('native', 'stdlib'):
-        with pytest.raises(Exception):
-            load_overlap(path, [B_COND], backend=backend)
+    with pytest.raises(ValueError):
+        load_overlap(path, [B_COND])
 
 
 @pytest.mark.parametrize('values,literal', [
@@ -102,20 +146,19 @@ def test_empty_and_invalid_are_rejected_by_both(tmp_path, text):
 def test_unsupported_coercion_fails_explicitly(tmp_path, values, literal):
     path = write(tmp_path / 's.jsonl', [row(i, x=v) for i, v in enumerate(values)])
     with pytest.raises(ValueError, match='stdlib overlap'):
-        load_overlap(path, [{'col': 'x', 'op': '==', 'value': literal}], backend='stdlib')
+        load_overlap(path, [{'col': 'x', 'op': '==', 'value': literal}])
 
 
 def test_late_schema_change_and_unknown_column(tmp_path):
     path = write(tmp_path / 's.jsonl', [row(i, x=None) for i in range(100)] + [row(100, x=1)])
     with pytest.raises(ValueError, match='100行'):
-        load_overlap(path, [B_COND], backend='stdlib')
+        load_overlap(path, [B_COND])
     path = write(path, [row(i, x=1) for i in range(100)] + [row(100, x=1, late=1)])
     with pytest.raises(ValueError, match='100行'):
-        load_overlap(path, [B_COND], backend='stdlib')
+        load_overlap(path, [B_COND])
     path = write(path, [row(1, x=1)])
-    for backend in ('native', 'stdlib'):
-        with pytest.raises(ValueError, match='存在しない列'):
-            load_overlap(path, [{'col': 'no_such_column', 'op': '==', 'value': 1}], backend=backend)
+    with pytest.raises(ValueError, match='存在しない列'):
+        load_overlap(path, [{'col': 'no_such_column', 'op': '==', 'value': 1}])
 
 
 def test_duplicate_keys_and_nonfinite_are_rejected(tmp_path):
@@ -125,22 +168,7 @@ def test_duplicate_keys_and_nonfinite_are_rejected(tmp_path):
                  '{"team":"a","season":2020,"x":Infinity}']:
         path.write_text(text, encoding='utf-8')
         with pytest.raises(ValueError, match='stdlib overlap'):
-            load_overlap(path, [B_COND], backend='stdlib')
-
-
-def test_explicit_selection_preserves_installed_modules(tmp_path):
-    import numpy
-    import polars
-    path = write(tmp_path / 's.jsonl', [row(1, x=1)])
-    load_overlap(path, [B_COND], backend='native')
-    rule_search = sys.modules["pythlib.rule_search"]
-    before = {name: sys.modules[name] for name in ('numpy', 'polars', 'pythlib', 'pythlib.propositions', 'pythlib.rule_search')}
-    assert_parity(path, [B_COND])
-    assert all(sys.modules[name] is module for name, module in before.items())
-    assert rule_search.np is numpy and rule_search.pl is polars
-    assert 'rule_search' not in sys.modules and 'propositions' not in sys.modules
-    with pytest.raises(ValueError, match='backend'):
-        load_overlap(path, [], backend='auto')
+            load_overlap(path, [B_COND])
 
 
 def test_stdlib_in_fresh_process_with_all_third_party_imports_blocked(tmp_path, aoi_root):
@@ -165,7 +193,7 @@ conds = default_conditions(read_jsonl(data / 'propositions.jsonl'), rows)
 assert parse_cond('rd,>,0') == {'col': 'rd', 'op': '>', 'value': 0}
 assert finalize_conditions(conds, [], rows) == conds
 assert build_parser().parse_args([str(data)]).out is None
-result = load_overlap(data / 'season.jsonl', conds, backend='stdlib')
+result = load_overlap(data / 'season.jsonl', conds)
 assert sys.path == before
 assert not blocked.intersection(sys.modules)
 print(json.dumps(result, ensure_ascii=False, sort_keys=True))
@@ -175,7 +203,7 @@ print(json.dumps(result, ensure_ascii=False, sort_keys=True))
                env={**os.environ, 'PYTHONHASHSEED': seed}, capture_output=True, text=True, check=True).stdout
                for seed in ('1', '6789')]
     assert outputs[0] == outputs[1]
-    expected = load_overlap(data / 'season.jsonl', default_conditions(read_jsonl(data / 'propositions.jsonl'), read_jsonl(data / 'season.jsonl')), backend='native')
+    expected = assert_overlap(data / 'season.jsonl', default_conditions(read_jsonl(data / 'propositions.jsonl'), read_jsonl(data / 'season.jsonl')))
     assert outputs[0].rstrip('\n') == payload(expected)
 
 
@@ -192,13 +220,13 @@ def test_unicode_surrogates_are_outside_supported_domain(tmp_path, target):
     path = tmp_path / 's.jsonl'
     path.write_text(json.dumps(rows[0], ensure_ascii=True), encoding='utf-8')
     with pytest.raises(ValueError, match='surrogate'):
-        load_overlap(path, [cond], backend='stdlib')
+        load_overlap(path, [cond])
 
 
-def test_cli_stdlib_writes_same_html(tmp_path, aoi_root, monkeypatch):
+def test_cli_reads_season_once_and_writes_html(tmp_path, aoi_root, monkeypatch):
     import dragowing as cli
     data = aoi_root / 'cycles/c001-chunichi/outputs'
-    native, light = tmp_path / 'native', tmp_path / 'stdlib'
+    light = tmp_path / 'report'
     reads = []
     read_text = Path.read_text
     def tracked(path, *args, **kwargs):
@@ -209,9 +237,8 @@ def test_cli_stdlib_writes_same_html(tmp_path, aoi_root, monkeypatch):
         patch.setattr(Path, 'read_text', tracked)
         assert cli.main([str(data), '--out', str(light), '--id', 'P1']) == 0
     assert reads == [data / 'season.jsonl']
-    assert cli.main([str(data), '--out', str(native), '--id', 'P1', '--overlap-backend', 'native']) == 0
     for name in ('index.html', 'propositions.html'):
-        assert (light / name).read_bytes() == (native / name).read_bytes()
+        assert (light / name).read_bytes()
 
 
 
@@ -246,59 +273,31 @@ def test_cli_without_out_writes_a_new_temp_dir_and_prints_links(tmp_path, monkey
     assert 'markdown' in stdout.splitlines()[0]
 
 
-@pytest.mark.parametrize("args, expected", [
-    (["data"], "stdlib"),
-    (["data", "--overlap-backend", "stdlib"], "stdlib"),
-    (["data", "--overlap-backend", "native"], "native"),
-])
-def test_cli_explicit_backend_dispatch(args, expected, monkeypatch):
+def test_cli_shares_rows(monkeypatch):
     import dragowing as cli
-    class ReachedBackend(Exception):
+    class ReachedPartition(Exception):
         pass
-    monkeypatch.setattr(cli, "load_items", lambda path: ([], []))
     rows = []
-    def read(path, backend):
-        assert path == Path("data/season.jsonl") and backend == expected
+    def read(path):
+        assert path == Path("data/season.jsonl")
         return rows
-    monkeypatch.setattr(cli, "read_jsonl", lambda path: read(path, "native"))
-    monkeypatch.setattr(cli, "read_rows", lambda path: read(path, "stdlib"))
+    def capture(observed, conditions):
+        assert observed is rows
+        raise ReachedPartition
+    monkeypatch.setattr(cli, "load_items", lambda path: ([], []))
+    monkeypatch.setattr(cli, "read_rows", read)
     monkeypatch.setattr(cli, "select_items", lambda *args: [])
     monkeypatch.setattr(cli, "finalize_conditions", lambda *args: [])
-    def capture(path, conditions, backend):
-        assert path == Path("data/season.jsonl") and backend == expected
-        raise ReachedBackend
-    def capture_rows(observed, conditions):
-        assert observed is rows and expected == "stdlib"
-        raise ReachedBackend
-    monkeypatch.setattr(cli, "load_overlap", capture)
-    monkeypatch.setattr(cli, "_overlap_from_rows", capture_rows)
-    with pytest.raises(ReachedBackend):
-        cli.main(args)
+    monkeypatch.setattr(cli, "_overlap_from_rows", capture)
+    with pytest.raises(ReachedPartition):
+        cli.main(["data"])
 
 
 @pytest.mark.parametrize("args", [[], ["--results", "data"], ["data", "--results", "other"],
-                                  ["--results", "data", "--forms"]])
+                                  ["--results", "data", "--forms"], ["data", "--overlap-backend", "native"],
+                                  ["data", "--overlap-backend", "stdlib"]])
 def test_cli_rejects_missing_or_retired_results_option(args):
     from dragowing import main
     with pytest.raises(SystemExit) as exc:
         main(args)
     assert exc.value.code == 2
-
-
-def test_native_without_numpy_polars_says_which_group(tmp_path, monkeypatch):
-    """🧮 numpy・polars は dev グループ。無いときは ModuleNotFoundError（名前つき）で、CLI は終了コード 1 と理由を出す。"""
-    from dragowing import load_overlap
-    path = tmp_path / "season.jsonl"
-    path.write_text("", encoding="utf-8")
-    for name in ("numpy", "polars"):
-        monkeypatch.setitem(sys.modules, name, None)
-    with pytest.raises(ModuleNotFoundError, match="dev") as caught:
-        load_overlap(path, [{"col": "rd", "op": ">", "value": 0}], backend="native")
-    assert caught.value.name in {"numpy", "polars"}
-
-
-def test_native_module_does_not_export_duplicate_public_api():
-    from draglib import overlap
-    for name in ("B_COND", "MAX_SETS", "OPS", "default_conditions", "finalize_conditions",
-                 "is_b", "label_of", "parse_cond", "read_jsonl", "load_overlap"):
-        assert not hasattr(overlap, name), name

@@ -9,8 +9,7 @@
 ``plotly_min``（vendor/tools/stdlib_min、Chrome なし）が描く。ページの文章は自作の ``markdown.py``
 （vendor/markdown）。PNG は書かない（スクショは browser-test-kit の持ち物）。
 
-α（このファイルの外）: ``draglib/overlap.py`` は重なりの native の経路（numpy・polars と PythDRagoras の
-rule_search、dev グループ）。``python -m dragowing`` もこの単一ファイルを実行する。
+``python -m dragowing`` もこの単一ファイルを実行する。
 Python からも Node（py_launch）からも、関数の名前で呼べる（main・count_elements・load_overlap・
 heatmap_figure・graph_figure・write_ffss・render_report など）。
 """
@@ -209,22 +208,6 @@ def plotly_script_tags(*, embed: bool) -> str:
 # ====================================================================================================
 
 FORM_ORDER = ("original", "converse", "inverse", "contrapositive")
-
-
-def _sibling(module: str, project: str):
-    """native backend が使う Aoi の兄弟を import する。
-
-    場所は呼び出し側が入れる（Aoi の aoi.py: ``python aoi.py dragowing/dragowing.py``、``import aoi``、
-    ``eval "$(python aoi.py)"``）。DRAgoWing は自分では探さない。
-    """
-    try:
-        return importlib.import_module(module)
-    except ModuleNotFoundError as error:
-        if error.name != module and not (error.name and module.startswith(error.name + ".")):
-            raise
-        raise ModuleNotFoundError(
-            f"{module}（{project}）が見つからない。Aoi の aoi.py から動かす: python aoi.py dragowing/dragowing.py RESULTS"
-            f'（単独の checkout では先に eval "$(python <Aoi>/aoi.py)"）', name=module) from None
 
 
 def registration_status(item: dict) -> str:
@@ -477,8 +460,7 @@ def forms_text(results: Path, ident: str | None = None) -> str:
 # 🔀 重なりの行評価（標準ライブラリの経路）
 # load_overlap 専用の行評価。numpy/polars の代用品や import の差し替えではない。
 #
-# Polars read_ndjson の先頭100行の型推論で結果が変わらない、同型のスカラー列だけ。
-# 未対応の入力は native を明示的に選び直す。暗黙のフォールバックはしない。
+# 検証済みの同型スカラー列の契約を維持する。未対応の入力は拒否する。
 # ====================================================================================================
 
 def read_rows(path: Path) -> list[dict]:
@@ -518,7 +500,7 @@ def _schema(rows):
     if not all(isinstance(row, dict) for row in rows):
         raise ValueError("stdlib overlap は JSON オブジェクトの行だけ")
     schema = {}
-    # native の既定 infer_schema_length=100 を越えて新しい列・型を受け入れない。
+    # 検証済みの先頭100行のスキーマ境界を維持する。
     for index, row in enumerate(rows):
         for col, value in row.items():
             if col not in schema:
@@ -533,7 +515,7 @@ def _schema(rows):
     for col, kinds in schema.items():
         if not (len(kinds) <= 1 or kinds <= {int, float}):
             raise ValueError(f"stdlib overlap の列に異なる型がある: {col}")
-    # native の team/season 順序確認が型変換で不一致にならない範囲。
+    # source row identity is typed; do not coerce team or season.
     for row in rows:
         if type(row.get("team")) is not str or type(row.get("season")) is not int:
             raise ValueError("stdlib overlap は team が文字列、season が整数の行だけ")
@@ -573,9 +555,9 @@ def condition_bits(rows: list[dict], conds: list[dict]) -> list[list[bool]]:
 
 # ====================================================================================================
 # 🔀 条件集合と B クラスの重なり
-# 条件集合と B クラスの重なり。マスクは rule_search のビット行列。
+# 条件集合と B クラスの重なり。行の条件結果を有限分割へ渡す。
 #
-# 空の比較（JSON の null）は真に数えない。rule_search._mask と同じである。
+# 空の比較（JSON の null）は真に数えない。
 # 件数は bool 行列の和で、丸めない。
 # ====================================================================================================
 
@@ -705,20 +687,10 @@ def _overlap_result(rows: list[dict], labeled: list[dict], bits: list[list[bool]
     return {"conditions": labeled, "columns": columns, "units": units, "regions": regions, "matrix": bits}
 
 
-def load_overlap(path: Path, conds: list[dict], *, backend: str = "stdlib") -> dict:
-    """条件行列と領域の件数。既定は標準ライブラリの経路（限定の入力、docs/overlap-stdlib.md）。
-
-    backend="native" は α の draglib/overlap.py（numpy・polars と PythDRagoras の rule_search、dev グループ）に渡す。
-    公開入口はこの関数のみ。native の実装は内部モジュールに置く。
-    領域分割は両経路とも同梱した PythDRagoras の有限分割（条件数 0〜8）を使う。
-    """
+def load_overlap(path: Path, conds: list[dict]) -> dict:
+    """条件行列と領域の件数。入力契約は docs/overlap-stdlib.md、分割は正規 PythDRagoras の有限分割。"""
     if len(conds) > MAX_SETS:
         raise ValueError(f"overlap supports 0 through {MAX_SETS} conditions")
-    if backend == "native":
-        from draglib.overlap import _load_native_overlap
-        return _load_native_overlap(path, conds)
-    if backend != "stdlib":
-        raise ValueError(f"overlap backend は native か stdlib: {backend}")
     return _overlap_from_rows(read_rows(Path(path)), conds)
 
 
@@ -3093,7 +3065,7 @@ draw();
 # python -m dragowing RESULTS
 #
 # HTML を --out（省略時は新しい一時ディレクトリ）に書き、書いたものをリンクで1行ずつ表示する。
-# 重なりは既定で標準ライブラリの経路を使う。--overlap-backend native で従来の経路を選べる。SVG は --svg で、親の plotly_min が描く（Chrome なし）。
+# 重なりは標準ライブラリの経路を使う。SVG は --svg で、親の plotly_min が描く（Chrome なし）。
 # ====================================================================================================
 
 def write_svg(spec: dict, path: Path) -> None:
@@ -3192,8 +3164,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--heatmap", metavar="JSON", help="行列またはPlotly JSONを編集用シーンとして標準出力に書く。- は標準入力")
     parser.add_argument("results", nargs="?",
                         help="📂 season.jsonl と propositions.jsonl があるディレクトリ。🔢 HTML ファイルか - なら要素を数える（省略は標準入力）")
-    parser.add_argument("--overlap-backend", choices=("stdlib", "native"), default="stdlib",
-                        help="既定は stdlib。native は NumPy/Polars が必要")
     parser.add_argument("--out", type=Path,
                         help="出力ディレクトリ。省略時は新しい一時ディレクトリ（--ffss は build/ffss）")
     parser.add_argument("--id", action="append", dest="ids", help="この命題だけ。繰り返せる。省略すると全部")
@@ -3237,11 +3207,10 @@ def build_parser() -> argparse.ArgumentParser:
 def _write_reports(args) -> int:
     items, present = load_items(args.results)
     season_path = Path(args.results) / "season.jsonl"
-    stdlib = args.overlap_backend == "stdlib"
-    rows = (read_rows if stdlib else read_jsonl)(season_path)
+    rows = read_rows(season_path)
     chosen = select_items(items, present, args.ids)
     conds = finalize_conditions([parse_cond(text) for text in args.conds] if args.conds else None, items, rows)
-    overlap = _overlap_from_rows(rows, conds) if stdlib else load_overlap(season_path, conds, backend=args.overlap_backend)
+    overlap = _overlap_from_rows(rows, conds)
     index_html, index_figures = index_body(
         rows, overlap, args.column, team_order(args.team_order), args.breakdown, tuple(args.breakdown_keep)
     )

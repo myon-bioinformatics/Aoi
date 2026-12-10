@@ -37,13 +37,13 @@ def test_built_distribution_outside_checkout(tmp_path):
         "vendor/pythdragoras/pythlib/finite_partition.py": "draglib/_partition_backend/pythlib/finite_partition.py",
         "vendor/pythdragoras/LICENSE": "draglib/_partition_backend/LICENSE",
     }
-    required = ["dragowing.py", "draglib/__init__.py", "draglib/overlap.py"]
+    required = ["dragowing.py", "draglib/__init__.py"]
     for artifact, paths in (
         (wheel, required + list(backend_paths.values())),
         (sdist, required + list(backend_paths) + ["LICENSE", "pyproject.toml", "vendor.lock.json"]),
     ):
         report = audit(artifact, required=paths,
-                       forbidden=["docs/*", "tests/*", "reports/*", "examples/*", "*/README.md"])
+                       forbidden=["docs/*", "tests/*", "reports/*", "examples/*", "*/README.md", "draglib/overlap.py"])
         assert report["passed"], report
     with zipfile.ZipFile(wheel) as archive:
         for source, packaged in backend_paths.items():
@@ -58,8 +58,7 @@ from pathlib import Path
 target = Path(sys.argv[1])
 sys.path.insert(0, str(target))
 import dragowing as dw
-from draglib import overlap
-for module in (dw, overlap, dw.plotly_min(), dw._markdown_library()):
+for module in (dw, dw.plotly_min(), dw._markdown_library()):
     assert Path(module.__file__).resolve().is_relative_to(target)
 svg = dw.figure_svg(dw.bar_figure(["A"], [2]))
 html = dw.render_md("# Distribution")

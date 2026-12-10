@@ -222,7 +222,7 @@ def test_trajectory_and_heatmap_keep_source_values_including_a_gap():
     assert heat["data"][0]["zmax"] == max(v for row in heat["data"][0]["z"] for v in row if v is not None)
 
 
-def test_overlap_file_uses_the_numpy_mask_without_filling_nulls(tmp_path):
+def test_overlap_file_preserves_rows_without_filling_nulls(tmp_path):
     rows = [
         season_row(team="a", team_name="A", season=2012, rd=1, rank_pythag=1, upper_half=False),
         season_row(team="b", team_name="B", season=2012, rd=1, rank_pythag=5, upper_half=True),
@@ -236,15 +236,8 @@ def test_overlap_file_uses_the_numpy_mask_without_filling_nulls(tmp_path):
         {"col": "rank_pythag", "op": "<=", "value": 3},
         {"col": "upper_half", "op": "==", "value": False},
     ]
-    overlap = load_overlap(path, conds, backend="native")
-    import polars as pl
-    from pythlib import propositions, rule_search
-    from draglib.overlap import _engines
-    assert _engines() == (rule_search, propositions)
-
-    frame = pl.read_ndjson(path)
-    matrix = rule_search._masks_to_matrix([rule_search._mask(frame, [cond]) for cond in conds], frame.height)
-    assert overlap["matrix"] == [[bool(matrix[i, j]) for j in range(len(rows))] for i in range(3)]
+    overlap = load_overlap(path, conds)
+    assert overlap["matrix"] == [[holds(row, cond) for row in rows] for cond in conds]
     for unit in overlap["units"]:
         row = rows[unit["index"]]
         assert unit["in_set"] == [holds(row, cond) for cond in conds]
@@ -427,7 +420,7 @@ def test_real_records_are_copied_into_the_figures():
         {"col": "rank_pythag", "op": "<=", "value": 3},
         {"col": "upper_half", "op": "==", "value": False},
     ]
-    overlap = load_overlap(RESULTS / "season.jsonl", conds, backend="native")
+    overlap = load_overlap(RESULTS / "season.jsonl", conds)
     assert sum(region["count"] for region in overlap["regions"]) == 168
     for unit in overlap["units"]:
         row = rows[unit["index"]]

@@ -1,8 +1,6 @@
-# Explicit lightweight path for load_overlap
+# Standard-library load_overlap
 
-`dragowing.load_overlap(path, conds)` defaults to the standard-library backend. The explicit `backend="native"` selects NumPy, Polars, and PythDRagoras's `rule_search`. The CLI uses the same dispatch (`--overlap-backend native`). Unknown backends are rejected; unsupported input is never silently sent back to native.
-
-Both backends partition their Boolean signatures through the exact vendored PythDRagoras `finite_partition.py`. The low-level API accepts 0–8 conditions; larger widths are rejected before either backend or input file is opened. The figure contract remains 2–8 conditions. Native/stdlib condition evaluation remains unchanged. Region enumeration includes empty regions and preserves source-row indices and their order. The repository and installed wheel include the dependency-free provider and its license.
+`dragowing.load_overlap(path, conds)` uses validated scalar rows and delegates partitioning to the exact vendored PythDRagoras `finite_partition.py`. The low-level API accepts 0–8 conditions, the figure contract 2–8. Empty regions and original row indices are preserved. The native engine and its selection option are retired; unsupported input fails.
 
 ```python
 from pathlib import Path
@@ -11,17 +9,14 @@ from dragowing import default_conditions, load_overlap, read_jsonl
 results = Path("cycles/c001-chunichi/outputs")
 conditions = default_conditions(read_jsonl(results / "propositions.jsonl"),
                                 read_jsonl(results / "season.jsonl"))
-result = load_overlap(results / "season.jsonl", conditions, backend="stdlib")
+result = load_overlap(results / "season.jsonl", conditions)
 ```
 
 ```sh
 python -m dragowing cycles/c001-chunichi/outputs
 ```
 
-It works whether or not NumPy and Polars are installed. They are not loaded when the module is
-imported; they are lazily imported only when native is called.
-`parse_cond`, `default_conditions`, and `finalize_conditions` also run on the standard library alone.
-There is no library swapping in `sys.modules` and no change to `sys.path`.
+The public path imports neither NumPy nor Polars, and does not change `sys.path` or substitute packages in `sys.modules`.
 
 ## Supported scope
 
@@ -31,35 +26,17 @@ There is no library swapping in `sys.modules` and no change to `sys.path`.
 - `< <= > >= == !=`. Only number-to-number, bool-to-bool, and string-to-string comparisons.
   Comparisons with null are false for every operator (`!= null` is false too).
 - In Float64 comparisons, integers are limited to absolute value `2**53` or less. Integer-only comparisons cover the full Int64 range.
-- To stay consistent with native's default `infer_schema_length=100`, a new column or new non-null type
+- Under the existing validated scalar schema contract, a new column or new non-null type
   appearing after the first 100 rows is rejected. Mixed heterogeneous types within 100 rows are rejected too.
 - `team` is a string and `season` an integer. Other existing metadata (league, team_name, upper_half) is also required.
 
-Empty input cannot produce a result, same as native (matching exception class and message is not part of the contract).
+Empty input is rejected.
 Duplicate JSON keys, surrogates, NaN/Infinity, list or object cells, huge integers,
-and implicit conversion between bool and numbers/strings are explicitly rejected. This is not a replacement for the full
-range of input native can handle. For unsupported cases, choose `--overlap-backend native` (or the native API); there is no automatic fallback.
+and implicit conversion between bool and numbers/strings are explicitly rejected.
 
-Output keys and value types are shared, and no backend marker is added. To check JSON determinism,
-use `json.dumps(result, ensure_ascii=False, sort_keys=True, allow_nan=False)`.
-The backend argument is keyword-only; select the native backend explicitly where required.
+## Verification and historical measurement
 
-## Migration decision from the experiment
-
-Aoi's `scripts/stdlib_min.py overlap-stdlib --deps min` replaces the process-wide `numpy` and `polars` with
-minimal versions. Mixed with libraries already loaded, the same name points to different implementations,
-affecting other analyses and imports inside libraries. It also assumes the libraries are not installed.
-Production switching does not use it; it calls the limited row evaluation in `dragowing.py` (`read_rows`, `condition_bits`).
-The experimental artifacts and injection runner remain as a comparison experiment.
-
-## Verification and measurement
-
-`tests/test_overlap_stdlib.py` verifies the real c001 data (168 rows, 8 regions), all operators, empty input,
-null/missing, identical conditions, no conditions, 1/7/8/9/99/100/101/255/256/257 rows,
-Int64 and Float64 boundaries, the type-inference window, unknown columns, duplicate keys, and invalid Unicode.
-It also checks that it succeeds in a fresh `python -S` with library and research-engine imports forbidden,
-that existing modules are not swapped even when installed, that canonical JSON matches across different PYTHONHASHSEED values,
-and that the CLI's HTML matches native byte for byte.
+`tests/test_overlap_stdlib.py` uses independent scalar and region expectations, including the fixed c001 input and historical exact output digest. Formal partition checks, isolated imports, negative inputs, CLI and installed distribution tests remain. The old comparison experiment is reproducible from the earlier code at [41f3eea](https://github.com/myon-bioinformatics/DRAgoWing/tree/41f3eea516592918ea34cb114501fdc0b4aaef70); its original measurements are not rewritten. The table below is historical, not a measurement of this removal.
 
 Medians comparing 5 pairs of fresh processes and 7 warm calls each, on Linux / CPython 3.14.8, NumPy 2.5.4, Polars 2.0.0, with the same c001 input.
 The canonical JSON SHA-256 of every sample is
@@ -80,10 +57,11 @@ RSS includes native memory, while tracemalloc covers only Python-tracked objects
 shared-environment load, not a guarantee across all OSes and input sizes.
 
 ```sh
-eval "$(python /path/to/Aoi/aoi.py)"   # rule_search (PythDRagoras) for the native worker, this shell only
 python scripts/benchmark_overlap.py \
   --results /path/to/Aoi/cycles/c001-chunichi/outputs --repeats 5 --warm-repeats 7
 ```
+
+The current command measures repeated fresh stdlib processes and checks their output equality; the native worker is not available in this revision.
 
 The benchmark's RSS measurement is for Linux/macOS. The product's lightweight path itself has no OS-dependent processing.
 HTML generation uses the vendored `markdown.py` (standard library only), and the registration-status display needs QueRyu.

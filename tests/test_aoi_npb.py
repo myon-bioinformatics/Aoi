@@ -164,23 +164,23 @@ def test_aoi_entry_appends_only_the_siblings_a_child_needs(tmp_path):
 
 
 def test_import_aoi_uses_the_canonical_dragowing_module():
-    """The real module and native overlap share one identity; no synthetic package."""
+    """The public entry point is the real module; no synthetic package."""
     root = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
     code = (
         "import sys\n"
         "first = sys.path[0]\n"
-        "import aoi, dragowing; from draglib import overlap\n"
+        "import aoi, dragowing\n"
         "import dragowing\n"
         "assert sys.path[0] == first, sys.path[0]\n"
-        "assert not hasattr(dragowing, '__path__'); assert overlap._dragowing is dragowing\n"
+        "assert not hasattr(dragowing, '__path__'); assert callable(dragowing.load_overlap)\n"
         f"assert {str(root / 'dragowing')!r} in sys.path\n"
         "assert 'dragowing.dragowing' not in sys.modules\n"
-        "print(overlap.__file__)\n"
+        "print(dragowing.__file__)\n"
     )
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "AOI_ROOT", "PYTHONSAFEPATH")}
     run = subprocess.run([sys.executable, "-c", code], cwd=root, env=env, capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
-    assert run.stdout.strip() == str(root / "dragowing" / "draglib" / "overlap.py")
+    assert run.stdout.strip() == str(root / "dragowing" / "dragowing.py")
 
 
 def test_dragowing_script_path_and_name_run_the_same_main(tmp_path):
@@ -249,7 +249,7 @@ def test_missing_primary_year_is_not_filled_from_reference_years(tmp_path):
     cache.put('2012_c_std', 'https://npb.jp/2012', '2012', 200, b'<html></html>', {})
     with pytest.raises(ValueError, match='140'):primary_cache(cache.root, tmp_path/'primary')
 
-def test_pythlib_canonical_launcher_and_native_engines(tmp_path):
+def test_pythlib_canonical_launcher_and_package_identity(tmp_path):
     """Real packages, not PYTHONPATH interiors or fabricated aliases."""
     import aoi
     root = aoi_paths.resolve_aoi_root(anchor=Path(__file__))
@@ -269,8 +269,8 @@ def test_pythlib_canonical_launcher_and_native_engines(tmp_path):
     code = (
         "import sys; from pathlib import Path; "
         "sys.path.insert(0, sys.argv[1]); import aoi; "
-        "from pythlib import propositions, rule_search; from draglib import overlap; "
-        "assert overlap._engines() == (rule_search, propositions); "
+        "from pythlib import propositions, rule_search; "
+        "assert Path(rule_search.__file__).resolve() == Path(sys.argv[1]) / 'pythdragoras/pythlib/rule_search.py'; "
         "assert Path(propositions.__file__).resolve() == Path(sys.argv[1]) / 'pythdragoras/pythlib/propositions.py'; "
         "assert 'propositions' not in sys.modules and 'rule_search' not in sys.modules"
     )

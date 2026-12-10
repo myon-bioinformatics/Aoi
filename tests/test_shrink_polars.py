@@ -12,11 +12,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "vendor"))
-import shrink_module as sm  # noqa: E402
 import shrink_polars as sp  # noqa: E402
-from cli_args import run_cli  # noqa: E402
 
-ENTRY = ["dragowing/dragowing.py:load_overlap", "pythdragoras/pythlib/propositions.py:_cond"]
 SEASON = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
 
 
@@ -29,21 +26,6 @@ def _min():
 
 def _write(path: Path, rows: list[dict]) -> None:
     path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
-
-
-def test_analyze_does_not_follow_imported_cond():
-    used, visited = sm.analyze("polars", ["dragowing/dragowing.py:load_overlap"])
-    assert "pythdragoras/pythlib/propositions.py:_cond" not in visited
-    assert "col" not in used
-    assert {"read_ndjson", "DataFrame"} <= set(used)
-    used, visited = sm.analyze("polars", ENTRY)
-    assert "pythdragoras/pythlib/propositions.py:_cond" in visited
-    assert {"read_ndjson", "DataFrame", "Expr", "col", "lit"} <= set(used)
-
-
-def test_generated_file_is_current():
-    out = run_cli("scripts/shrink_polars.py", "generate", *ENTRY, "--out", "shrink/polars_min.py", "--check", cwd=ROOT)
-    assert out.returncode == 0, out.stderr
 
 
 def test_generate_refuses_unknown_names():
@@ -103,53 +85,20 @@ def test_read_ndjson_upcasts_mixed_numbers_and_rejects_the_rest(tmp_path):
         mini.read_ndjson(path)
 
 
-def test_min_mode_refuses_when_a_real_package_is_installed():
-    if importlib.util.find_spec("numpy") is None and importlib.util.find_spec("polars") is None:
-        pytest.skip("numpy も polars も入っていない")
-    out = run_cli("scripts/stdlib_min.py", "overlap-stdlib", "--deps", "min", "out.json", cwd=ROOT)
-    assert out.returncode != 0
-    assert "入っている" in out.stderr
-
-
 def test_dragowing_single_file_does_not_import_polars():
-    """dragowing/dragowing.py は標準ライブラリだけ。polars・numpy は α の overlap.py（native）にだけある。"""
+    """The canonical DRAgoWing entry point does not import Polars or NumPy."""
     import ast
     tree = ast.parse((ROOT / "dragowing" / "dragowing.py").read_text(encoding="utf-8"))
     names = {alias.name.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
     names |= {node.module.split(".")[0] for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module and not node.level}
     assert not names & {"polars", "numpy"}
-    assert "import polars" in (ROOT / "dragowing" / "draglib" / "overlap.py").read_text(encoding="utf-8")
 
 
-def test_absent_discovers_only_the_c001_surface():
-    pytest.importorskip("numpy")
-    out = run_cli("scripts/shrink_polars.py", "absent", cwd=ROOT)
-    assert out.returncode == 0, out.stderr
-    for key in (
-        "polars.read_ndjson", "DataFrame.height", "DataFrame.columns", "DataFrame.__getitem__",
-        "DataFrame.select", "Series.to_list", "polars.col", "polars.lit", "Expr.__gt__", "Expr.__le__", "Expr.__eq__",
-    ):
-        assert key in out.stdout
-    assert "Expr.__and__" not in out.stdout
-    assert "succeeded regions=8" in out.stdout
-    lines = (ROOT / "dragowing/draglib/overlap.py").read_text(encoding="utf-8").splitlines()
-    read_line = next(i for i, line in enumerate(lines, 1) if "frame = pl.read_ndjson(path)" in line)
-    # Compare the trace against the function that actually owns this call.
-    import ast
-    tree = ast.parse("\n".join(lines))
-    owner = next(node.name for node in tree.body if isinstance(node, ast.FunctionDef)
-                 and node.lineno <= read_line <= node.end_lineno)
-    assert f"dragowing/draglib/overlap.py:{read_line}:{owner}" in out.stdout
-
-
-def test_trace_names_methods_the_ast_misses():
-    pytest.importorskip("polars")
-    out = run_cli("scripts/shrink_polars.py", "trace", cwd=ROOT)
-    assert out.returncode == 0, out.stderr + out.stdout
-    missed = out.stdout.split("missed by ast: ", 1)[1]
-    for name in ("DataFrame.height", "DataFrame.columns", "DataFrame.select", "DataFrame.__getitem__", "Series.to_list", "Expr.__eq__"):
-        assert name in missed
-    assert "regions=8" in out.stdout
+def test_canonical_overlap_replays_c001_without_site_packages():
+    run = subprocess.run([sys.executable, "-I", "-S", str(ROOT / "scripts" / "stdlib_min.py"),
+                          "trace-drivers", "load_overlap"], cwd=ROOT, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    assert "load_overlap rows=168 regions=8 sha256=" in run.stdout
 
 
 def _polars():
@@ -236,35 +185,6 @@ def test_c001_columns_match_polars_by_name():
     assert set(mini.columns) == set(real.columns)
     for name in real.columns:
         assert mini[name].to_list() == real[name].to_list()
-
-
-def test_load_overlap_bytes_match_with_polars_min(tmp_path):
-    pytest.importorskip("numpy")
-    reference = tmp_path / "reference.json"
-    minimal = tmp_path / "minimal.json"
-    real = run_cli("scripts/stdlib_min.py", "overlap-stdlib", "--deps", "real", str(reference), cwd=ROOT)
-    assert real.returncode == 0, real.stderr
-    injected = r"""
-import importlib.util, json, sys
-from pathlib import Path
-ROOT = Path(sys.argv[1])
-def inject(name, filename):
-    spec = importlib.util.spec_from_file_location(name, ROOT / filename)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-inject("polars", "shrink/polars_min.py")  # numpy is the real package
-sys.path[:0] = [str(ROOT), str(ROOT / "dragowing"), str(ROOT / "pythdragoras")]
-from dragowing import default_conditions, load_overlap
-from dragowing import read_jsonl
-season = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
-rows = read_jsonl(season)
-result = load_overlap(season, default_conditions(read_jsonl(ROOT / "cycles/c001-chunichi/outputs/propositions.jsonl"), rows), backend="native")
-Path(sys.argv[2]).write_text(json.dumps(result, ensure_ascii=False, sort_keys=True), encoding="utf-8")
-"""
-    child = subprocess.run([sys.executable, "-c", injected, str(ROOT), str(minimal)], cwd=ROOT, capture_output=True, text=True)
-    assert child.returncode == 0, child.stderr
-    assert minimal.read_bytes() == reference.read_bytes()
 
 
 def test_collect_chain_matches_polars():

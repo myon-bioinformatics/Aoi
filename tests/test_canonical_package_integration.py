@@ -40,7 +40,6 @@ root = Path(sys.argv[1]).resolve()
 sys.path[:0] = [str(root / d) for d in ("queryu", "blueprobe", "nagoyaction", ".")]
 import aoi, blueprobe, queryu
 import dragowing
-from draglib import overlap
 from pythlib import registration_audit
 assert Path(registration_audit.__file__).resolve() == root / "pythdragoras/pythlib/registration_audit.py"
 assert importlib.util.find_spec("registration_audit") is None
@@ -52,7 +51,7 @@ for mod, rel in ((ask, "queryu/queryulib/ask.py"), (bank, "queryu/queryulib/bank
                  (npb_calendar, "blueprobe/probelib/npb_calendar.py"),
                  (npb_team_annual, "blueprobe/probelib/npb_team_annual.py"),
                  (inbox, "nagoyaction/nagoyalib/inbox.py"),
-                 (overlap, "dragowing/draglib/overlap.py")):
+                 (dragowing, "dragowing/dragowing.py")):
     assert Path(mod.__file__).resolve() == root / rel, mod.__file__
 assert callable(queryu.Cache) and issubclass(queryu.CacheIntegrityError, ValueError)
 assert inbox.answer_results is ask.answer_results
@@ -62,7 +61,9 @@ for name in ("ask", "bank", "suggest", "cache_core", "npb_calendar", "inbox"):
     assert name not in sys.modules, name
     assert importlib.util.find_spec(name) is None, name
 assert not hasattr(dragowing, "__path__")
-assert overlap._dragowing is dragowing
+assert dragowing.load_overlap.__module__ == "dragowing"
+assert Path(dragowing.load_overlap.__code__.co_filename).resolve() == root / "dragowing/dragowing.py"
+assert "draglib.overlap" not in sys.modules
 for name in ("dragowing.overlap", "dragowing.draglib", "dragowing.dragowing", "_dragowing_alpha"):
     assert name not in sys.modules, name
 for paths in aoi.SIBLINGS.values():

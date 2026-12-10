@@ -3905,7 +3905,8 @@ linkcheck = SimpleNamespace(links_in=links_in, classify=_link_classify, resolve=
 def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     """Run a declared Python entry before and after a layout or deletion mutation."""
     allowed = {"files", "entry", "args", "stdin", "cwd", "timeout", "python_renames",
-               "delete_files", "python_deletions", "python_rename_scopes", "compare_stderr",
+               "delete_files", "python_deletions", "python_import_deletions",
+               "python_rename_scopes", "compare_stderr",
                "candidate_cwd", "environment", "candidate_environment"}
     if not isinstance(manifest, dict) or set(manifest) - allowed:
         raise ValueError("unknown relocation manifest keys")
@@ -3946,9 +3947,11 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
     if (not isinstance(stdin, str) or cwd_mode not in ("empty", "workspace", "entry")
             or candidate_cwd not in ("empty", "workspace", "entry")):
         raise ValueError("invalid stdin or cwd")
-    if candidate_cwd != cwd_mode and ("delete_files" in manifest or "python_deletions" in manifest):
+    deletion = any(key in manifest for key in ("delete_files", "python_deletions",
+                                               "python_import_deletions"))
+    if candidate_cwd != cwd_mode and deletion:
         raise ValueError("deletion requires an unchanged cwd mode")
-    if candidate_environment != environment and ("delete_files" in manifest or "python_deletions" in manifest):
+    if candidate_environment != environment and deletion:
         raise ValueError("deletion requires an unchanged declared environment")
     if type(timeout) is not int or not 1 <= timeout <= 600:
         raise ValueError("timeout must be an integer from 1 to 600")
@@ -3995,7 +3998,7 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
             return result.stdout
 
     options = {key: manifest[key] for key in ("python_renames", "delete_files", "python_deletions",
-                                            "python_rename_scopes")
+                                            "python_import_deletions", "python_rename_scopes")
                if key in manifest}
     report = probe(root, files, observe=observe, **options)
     cwd_location_changed = (cwd_locations[0] != cwd_locations[1]

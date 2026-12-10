@@ -1,8 +1,8 @@
-"""📐 sakanalytics.py（汎用版・標準ライブラリだけ・この 1 ファイルで動く）のテスト。
+"""📐 sakanalytics.py（公開入口・標準ライブラリのみ）のテスト。
 
 - epsilon: ε を記号のまま扱う check_eps / lift（関数として呼ぶ）
-- standalone: 1 ファイルだけを一時ディレクトリに写し、python -I で CLI（describe / compare / boundary / scale）を動かす
-- uv tool: ルートの pyproject.toml で、この 1 ファイルがそのまま uv tool になる（`uv tool install .`、ビルダーの写しは要らない）
+- standalone: 入口と正規実装だけを一時ディレクトリに写し、python -I -S で CLI（describe / compare / boundary / scale）を動かす
+- uv tool: ルートの pyproject.toml で、入口と sakalib が uv tool になる（`uv tool install .`、ビルダーの写しは要らない）
 """
 import json
 import math
@@ -154,11 +154,14 @@ class StandaloneExamples(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         target = Path(self.temp.name) / "tool"
         target.mkdir()
-        shutil.copy2(ROOT / "sakanalytics.py", target / "sakanalytics.py")  # 汎用版はこの 1 ファイルだけで動く
+        shutil.copy2(ROOT / "sakanalytics.py", target / "sakanalytics.py")
+        (target / "sakalib").mkdir()
+        for name in ("__init__.py", "metrics.py"):
+            shutil.copy2(ROOT / "sakalib" / name, target / "sakalib" / name)
         self.script = target / "sakanalytics.py"
 
     def run_cli(self, *args):
-        return _cli_args.run_cli(self.script, *args, python_options=("-I",), cwd=self.temp.name)
+        return _cli_args.run_cli(self.script, *args, python_options=("-I", "-S"), cwd=self.temp.name)
 
     def call(self, *args):
         result = self.run_cli(*args)
@@ -178,7 +181,7 @@ class StandaloneExamples(unittest.TestCase):
         self.assertEqual(self.call("compare", "--before", "1,2", "--after", "3,4")["mean_difference"], 2)
 
     def test_stdin_and_files(self):
-        result = _cli_args.run_cli(self.script, "describe", "-", python_options=("-I",), stdin="1,2,3\n4,5,6\n")
+        result = _cli_args.run_cli(self.script, "describe", "-", python_options=("-I", "-S"), stdin="1,2,3\n4,5,6\n")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["mean"], 3.5)
         path = Path(self.temp.name) / "data.csv"
@@ -189,7 +192,7 @@ class StandaloneExamples(unittest.TestCase):
         self.assertIn("missing value", self.run_cli("describe", "--file", str(path), "--column", "value").stderr)
 
     def test_csv_pipe_matches_file_bytes(self):
-        args = [sys.executable, "-I", str(self.script), "describe", "--file", "-", "--column", "値"]
+        args = [sys.executable, "-I", "-S", str(self.script), "describe", "--file", "-", "--column", "値"]
         path = Path(self.temp.name) / "input.csv"
         data = '\ufeff"値",label\r\n10,"one\r\ntwo"\r\n20,three\r\n'.encode()
         path.write_bytes(data)
@@ -258,20 +261,32 @@ class SharedUvToolBuildTest(unittest.TestCase):
         project = config["project"]
         self.assertEqual((project["dependencies"], project["scripts"]), ([], {"sakanalytics": "sakanalytics:main"}))
         self.assertEqual(project["requires-python"], ">=3.12")
-        self.assertEqual(config["tool"]["setuptools"]["py-modules"], ["sakanalytics"])   # 入るのはこの 1 ファイルだけ
+        self.assertEqual(config["tool"]["setuptools"]["py-modules"], ["sakanalytics"])
+        self.assertEqual(config["tool"]["setuptools"]["packages"], ["sakalib"])
+        self.assertEqual(config["tool"]["setuptools"]["package-data"], {"sakalib": ["*.sql"]})
 
 
-def test_sakanalytics_imports_only_the_standard_library():
+def test_sakanalytics_delegates_to_the_canonical_stdlib_implementation():
     import ast
+    from sakalib import metrics
+
     tree = ast.parse((ROOT / "sakanalytics.py").read_text(encoding="utf-8"))
-    names = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            names.update(alias.name.split(".")[0] for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            names.add(node.module.split(".")[0])
-    assert not ({"polars", "sakalib", "npb", "core"} & names)
-    assert names <= set(sys.stdlib_module_names)
+    assert not any(isinstance(node, (ast.FunctionDef, ast.ClassDef)) for node in tree.body)
+    assert ep.__all__ == tuple(sorted(ep.__all__))
+    assert set(ep.__all__) == {node.name for node in ast.parse(
+        (ROOT / "sakalib/metrics.py").read_text(encoding="utf-8")).body
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and not node.name.startswith("_")}
+    for name in ep.__all__:
+        assert getattr(ep, name) is getattr(metrics, name)
+    for path in (ROOT / "sakalib/metrics.py", ROOT / "sakalib/__init__.py"):
+        names = set()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names.update(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                names.add(node.module.split(".")[0])
+        assert names <= set(sys.stdlib_module_names)
+
 
 # ==== matched measurements: tails, changes, and missing observations
 

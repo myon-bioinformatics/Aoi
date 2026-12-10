@@ -309,9 +309,9 @@ def observe_values(page, expected):
         'expected_count': expected_count, 'actual_count': actual_count, 'cells': observations}
 
 
-def layout_failures(layout, declared, expected_overlaps):
-    """Apply heatmap-specific exceptions without accepting incomplete evidence."""
-    from btklib.platform_adapter import evaluate_layout_checkpoint
+def layout_failures(layout, declared, expected_overlaps, svg_box, background_box):
+    """Apply heatmap-specific exceptions to both observed layout endpoints."""
+    from btklib.platform_adapter import contains_box, evaluate_layout_checkpoint
 
     failures = []
     if layout['complete'] is not True:
@@ -331,6 +331,14 @@ def layout_failures(layout, declared, expected_overlaps):
                         if not reason.startswith('outside:'))
         failures.extend(reason for reason in evaluation['accepted']
                         if reason not in expected_overlaps)
+    # Viewport overflow is only permissible inside the declared local surface.
+    # Use both sampled endpoints, not just the initial box inventory.
+    for key in ('boxes', 'final_boxes'):
+        for box in layout[key]:
+            if not contains_box(svg_box, box) or not contains_box(background_box, box):
+                reason = 'outside_svg_or_background:' + box['selector']
+                if reason not in failures:
+                    failures.append(reason)
     return failures
 
 
@@ -340,16 +348,21 @@ def check_layout_receipt_policy(observation):
     declared = layout['selectors']
     overlaps = set(observation['expected_overlaps'])
     before = json.dumps(layout, sort_keys=True)
-    assert not layout_failures(layout, declared, overlaps)
+    svg_box, background_box = observation['svg_box'], observation['background_box']
+
+    def policy(receipt, allowed=overlaps):
+        return layout_failures(receipt, declared, allowed, svg_box, background_box)
+
+    assert not policy(layout)
     faults = {
         'layout_incomplete': dict(layout, complete=False, ok=False),
         'layout_selector_coverage': dict(layout, boxes=layout['boxes'][:-1]),
         'layout_invalid': dict(layout, events=layout['events'] + [{'reason': 'unexpected'}]),
     }
-    results = {name: layout_failures(receipt, declared, overlaps) for name, receipt in faults.items()}
+    results = {name: policy(receipt) for name, receipt in faults.items()}
     assert all(name in reasons for name, reasons in results.items()), results
     final_missing = dict(layout, final_boxes=layout['final_boxes'][:-1])
-    results['final_selector_missing'] = layout_failures(final_missing, declared, overlaps)
+    results['final_selector_missing'] = policy(final_missing)
     assert 'layout_selector_coverage' in results['final_selector_missing'], results
 
     # Keep the reason and all redundant witness lists consistent. Only geometry
@@ -358,10 +371,21 @@ def check_layout_receipt_policy(observation):
     events = [dict(event, overlaps=[dict(w, width=0) for w in event['overlaps']])
               if event is target else event for event in layout['events']]
     malformed = dict(layout, events=events, overlaps=[w for event in events for w in event['overlaps']])
-    results['invalid_allowed_overlap'] = layout_failures(malformed, declared, overlaps)
+    results['invalid_allowed_overlap'] = policy(malformed)
     assert target['reason'] in results['invalid_allowed_overlap'], results
-    results['unapproved_valid_overlap'] = layout_failures(layout, declared, overlaps - {target['reason']})
+    results['unapproved_valid_overlap'] = policy(layout, overlaps - {target['reason']})
     assert target['reason'] in results['unapproved_valid_overlap'], results
+    # Independently alter either endpoint of the same native receipt. The
+    # other endpoint, declared selectors, and canonical overlap events remain
+    # unchanged. No new browser measurements or frozen evidence edits.
+    for key in ('boxes', 'final_boxes'):
+        first = layout[key][0]
+        outside = dict(first, x=max(svg_box['x'] + svg_box['width'],
+                                    background_box['x'] + background_box['width']) + 1)
+        moved = dict(layout, **{key: [outside, *layout[key][1:]]})
+        name = key + '_outside_surface'
+        results[name] = policy(moved)
+        assert 'outside_svg_or_background:' + first['selector'] in results[name], results
     assert json.dumps(layout, sort_keys=True) == before
     return {'source': 'same native layout observation', 'synthetic_receipt_faults': results}
 
@@ -387,14 +411,11 @@ def observe(page, expected, *, reachability=True):
     layout = layout_checkpoint(page, declared, duration_ms=48, targets=[])
     expected_overlaps = {f'overlap:{cell}:{text}' for text, cell in pairs}
     svg_box, background_box = page.locator('#view svg').bounding_box(), page.locator('#view').bounding_box()
-    failures = layout_failures(layout, declared, expected_overlaps)
+    failures = layout_failures(layout, declared, expected_overlaps, svg_box, background_box)
     if paint['status'] != 'pass' or paint['count'] != len(selectors):
         failures.append('text_readability_or_count')
     if value_paint['status'] != 'pass':
         failures.append('cell_text_readability_or_count')
-    for box in layout['boxes']:
-        if not contains_box(svg_box, box) or not contains_box(background_box, box):
-            failures.append('outside_svg_or_background:' + box['selector'])
     structure = page.locator('#view text[data-axis]').evaluate_all("""nodes => nodes.map(e=>({
       axis:e.dataset.axis,index:e.dataset.index??null,label:e.getAttribute('aria-label'), text:e.textContent,
       box:e.getBoundingClientRect().toJSON()}))""")

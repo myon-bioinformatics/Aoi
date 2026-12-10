@@ -79,6 +79,8 @@ class LiveLauncherTests(unittest.TestCase):
                 "    'ignore_environment': sys.flags.ignore_environment,\n"
                 "    'safe_path': sys.flags.safe_path,\n"
                 "    'no_site': sys.flags.no_site,\n"
+                "    'dont_write_bytecode': sys.flags.dont_write_bytecode,\n"
+                "    'effective_write_suppression': sys.dont_write_bytecode,\n"
                 "}))\n"
                 "sys.stdout.write(received)\n"
                 "print('child-stderr', file=sys.stderr)\n"
@@ -93,16 +95,21 @@ class LiveLauncherTests(unittest.TestCase):
             )
             env = {
                 **{key: value for key, value in os.environ.items()
-                   if key not in ("PYTHONSAFEPATH", "PYTHONNOUSERSITE")},
+                   if key not in ("PYTHONSAFEPATH", "PYTHONNOUSERSITE",
+                                  "PYTHONDONTWRITEBYTECODE")},
                 "AOI_RESEARCH_CYCLE": "cycle-contract",
                 "PYTHONPATH": str(caller_dir),
                 "PYTHONIOENCODING": "utf-8",
             }
-            for flags in ((), ("-S",), ("-P",), ("-E",), ("-I",), ("-I", "-S")):
-                with self.subTest(flags=flags):
+            cases = [(flags, False) for flags in ((), ("-S",), ("-P",), ("-E",),
+                     ("-I",), ("-I", "-S"), ("-B",), ("-E", "-B"), ("-I", "-S", "-B"))]
+            cases += [((), True), (("-I",), True)]
+            for flags, env_suppression in cases:
+                with self.subTest(flags=flags, env_suppression=env_suppression):
+                    case_env = {**env, **({"PYTHONDONTWRITEBYTECODE": "1"} if env_suppression else {})}
                     completed = run_cli(
                         "-c", runner, str(ROOT), str(checkout),
-                        python_options=flags, env=env, cwd=ROOT,
+                        python_options=flags, env=case_env, cwd=ROOT,
                         stdin="標準入力 with spaces\n", timeout=30,
                     )
                     self.assertEqual(completed.returncode, 23, completed.stderr)
@@ -123,6 +130,9 @@ class LiveLauncherTests(unittest.TestCase):
                     self.assertEqual(bool(info["ignore_environment"]), "-I" in flags or "-E" in flags)
                     self.assertEqual(bool(info["safe_path"]), "-I" in flags or "-P" in flags)
                     self.assertEqual(bool(info["no_site"]), "-S" in flags)
+                    suppressed = "-B" in flags or (env_suppression and "-I" not in flags and "-E" not in flags)
+                    self.assertEqual(bool(info["dont_write_bytecode"]), suppressed)
+                    self.assertEqual(info["effective_write_suppression"], suppressed)
 
 PROVIDER = (ROOT / "vendor/cli_args.py").read_text(encoding="utf-8")  # the bootstrap needs cli_args' own load_vendored
 

@@ -75,22 +75,22 @@
       "import_sites": 2
     },
     "btklib": {
-      "attribute_uses": 35,
+      "attribute_uses": 37,
       "attributes": {
         "element_overlay.render_svg_overlay": 1,
         "platform_adapter.contains_box": 15,
-        "platform_adapter.evaluate_layout_checkpoint": 7,
+        "platform_adapter.evaluate_layout_checkpoint": 9,
         "platform_adapter.layout_checkpoint": 7,
         "svg_text.evaluate_svg_text": 1,
         "svg_text.observe_svg_text": 4
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 35,
+          "attribute_uses": 37,
           "attributes": {
             "element_overlay.render_svg_overlay": 1,
             "platform_adapter.contains_box": 15,
-            "platform_adapter.evaluate_layout_checkpoint": 7,
+            "platform_adapter.evaluate_layout_checkpoint": 9,
             "platform_adapter.layout_checkpoint": 7,
             "svg_text.evaluate_svg_text": 1,
             "svg_text.observe_svg_text": 4
@@ -639,18 +639,19 @@
       "import_sites": 2
     },
     "polars": {
-      "attribute_uses": 1048,
+      "attribute_uses": 1051,
       "attributes": {
         "Boolean": 19,
         "Config.set_tbl_rows": 1,
-        "DataFrame": 265,
-        "Expr": 11,
+        "DataFrame": 266,
+        "DataFrame.select": 1,
+        "Expr": 7,
         "Float32": 1,
         "Float64": 81,
         "Int32": 42,
         "Int64": 43,
         "Null": 2,
-        "Series": 19,
+        "Series": 23,
         "UInt32": 3,
         "Utf8": 34,
         "__version__": 4,
@@ -669,7 +670,7 @@
         "max_horizontal": 1,
         "read_csv": 1,
         "read_ndjson": 21,
-        "when": 16
+        "when": 17
       },
       "by_tree": {
         "cycles": {
@@ -704,15 +705,16 @@
           "import_sites": 3
         },
         "pythdragoras": {
-          "attribute_uses": 214,
+          "attribute_uses": 217,
           "attributes": {
             "Boolean": 1,
-            "DataFrame": 84,
-            "Expr": 6,
+            "DataFrame": 85,
+            "DataFrame.select": 1,
+            "Expr": 2,
             "Float64": 3,
             "Int32": 1,
             "Int64": 1,
-            "Series": 11,
+            "Series": 15,
             "Utf8": 1,
             "__version__": 2,
             "col": 63,
@@ -722,7 +724,7 @@
             "len": 2,
             "lit": 16,
             "read_ndjson": 10,
-            "when": 3
+            "when": 4
           },
           "dynamic_import_sites": 0,
           "files": 20,
@@ -819,7 +821,7 @@
           "name": "polars"
         }
       ],
-      "distinct_attributes": 29,
+      "distinct_attributes": 30,
       "dynamic_import_sites": 1,
       "files": 42,
       "import_sites": 51
@@ -904,7 +906,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1565,
+      "attribute_uses": 1566,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -920,7 +922,7 @@
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 630,
+        "raises": 631,
         "skip": 8
       },
       "by_tree": {
@@ -970,13 +972,13 @@
           "import_sites": 16
         },
         "nagoyaction": {
-          "attribute_uses": 151,
+          "attribute_uses": 152,
           "attributes": {
             "fail": 18,
             "fixture": 8,
             "mark.parametrize": 42,
             "mark.skipif": 1,
-            "raises": 81,
+            "raises": 82,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1563,7 +1565,7 @@
       "attributes": {
         "element_overlay.render_svg_overlay": 1,
         "platform_adapter.contains_box": 3,
-        "platform_adapter.evaluate_layout_checkpoint": 6,
+        "platform_adapter.evaluate_layout_checkpoint": 8,
         "platform_adapter.layout_checkpoint": 6,
         "svg_text.evaluate_svg_text": 1,
         "svg_text.observe_svg_text": 1
@@ -1830,7 +1832,7 @@
         "fail": 7,
         "fixture": 1,
         "mark.parametrize": 12,
-        "raises": 19
+        "raises": 20
       },
       "dynamic_lines": [],
       "file": "nagoyaction/tests/test_localci.py",
@@ -2050,9 +2052,10 @@
     {
       "attributes": {
         "DataFrame": 10,
-        "Expr": 6,
+        "Expr": 2,
+        "Series": 4,
         "Utf8": 1,
-        "col": 10,
+        "col": 8,
         "concat_str": 1,
         "lit": 3
       },
@@ -2401,12 +2404,13 @@
     },
     {
       "attributes": {
-        "DataFrame": 6,
+        "DataFrame": 7,
+        "DataFrame.select": 1,
         "Int32": 1,
         "Series": 4,
-        "col": 2,
+        "col": 4,
         "lit": 1,
-        "when": 1
+        "when": 2
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_propositions.py",

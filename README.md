@@ -423,7 +423,11 @@ when stderr is also a deterministic part of the declared contract. The
 observer frames stdout and stderr separately (an eight-byte big-endian stdout
 length, followed by stdout and stderr) before delegating comparison to xprobe.
 The report states `observation_contract` and includes separate stream digests;
-raw output is never included. Timing and absolute paths must not be part of
+raw output is never included. Single trials and factor suites both check the
+declared path/content/removal counts and removal identities before accepting
+a verdict. Missing or ineffective mutation counts are `insufficient_mutation`;
+substituted removal identities are `invalid_evidence`. Root-only relocation
+is valid as a root trial, not as evidence of a relative-path/name mutation. Timing and absolute paths must not be part of
 compared output. A stdout-only pass does not certify unchanged diagnostics.
 Exit 0 means pass; exit 1 means non-pass (including baseline failure); exit 2
 means invalid or unavailable setup. The report keeps digests and exit codes,

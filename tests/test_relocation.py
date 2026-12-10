@@ -40,7 +40,8 @@ def test_declared_observer_uses_real_subprocess_and_no_ambient_env(tmp_path, mon
         digest = hashlib.sha256(b"datainput").hexdigest()
         return {"schema": "xprobe-relocation/1", "status": "pass",
                 "baseline_sha256": digest, "relocated_sha256": digest,
-                "candidate_attempted": True, "error_type": None}
+                "candidate_attempted": True, "error_type": None,
+                "mutation_plan": {"relative_paths_changed": 2, "contents_changed": 0}}
 
     def run_bytes(argv, *, cwd, env, stdin, timeout, max_output_bytes):
         assert max_output_bytes == 1024 * 1024
@@ -564,7 +565,8 @@ def test_file_removal_suite_rejects_invalid_declarations_before_observation(bad)
 @pytest.mark.parametrize("fault,expected", [
     (None, "pass"), ("count", "incomplete"), ("identity", "invalid_evidence"),
 ])
-def test_file_removal_suite_checks_declared_combinations_and_receipts(tmp_path, fault, expected):
+@pytest.mark.parametrize("single_trial", [False, True])
+def test_file_removal_suite_checks_declared_combinations_and_receipts(tmp_path, fault, expected, single_trial):
     def plan(names, **kwargs):
         return {"schema": "xprobe-relocation-factors/1", **kwargs,
                 "cases": [{"id": "a", "factors": ["a"]},
@@ -590,7 +592,7 @@ def test_file_removal_suite_checks_declared_combinations_and_receipts(tmp_path, 
         digest = hashlib.sha256(b"stable\n").hexdigest()
         return {"schema": "xprobe-deletion/1", "status": "pass", "candidate_attempted": True,
                 "error_type": None, "baseline_sha256": digest, "candidate_sha256": digest,
-                "deleted_files": [] if fault == "identity" else delete_files,
+                "deleted_files": [] if fault == "identity" else sorted(delete_files),
                 "mutation_plan": {"relative_paths_changed": 0, "contents_changed": 0,
                                   "files_removed": 0 if fault == "count" else len(delete_files)}}
 
@@ -599,9 +601,17 @@ def test_file_removal_suite_checks_declared_combinations_and_receipts(tmp_path, 
         return subprocess.run(argv, cwd=kwargs["cwd"], env=kwargs["env"], input=kwargs["stdin"],
                               timeout=kwargs["timeout"], capture_output=True, check=True)
 
+    base = {"entry": "tool.py", "files": {name: name for name in ("tool.py", "a.py", "b.py")}}
+    if single_trial:
+        result = na.relocation_check(tmp_path, {**base, "delete_files": ["b.py", "a.py"]},
+                                     probe=probe, command=tuple, run_bytes=run_bytes,
+                                     build_env=lambda env, **_: env)
+        assert calls == [["b.py", "a.py"]]
+        assert len(observed) == 2
+        assert result["status"] == ("insufficient_mutation" if expected == "incomplete" else expected)
+        return
     result = na.relocation_suite(tmp_path, {
-        "entry": "tool.py", "files": {name: name for name in ("tool.py", "a.py", "b.py")},
-        "factors": {"a": {"delete_files": ["a.py"]}, "b": {"delete_files": ["b.py"]}}},
+        **base, "factors": {"a": {"delete_files": ["a.py"]}, "b": {"delete_files": ["b.py"]}}},
         planner=plan, count_candidates=_fixture_cardinality, probe=probe, command=tuple,
         run_bytes=run_bytes, build_env=lambda env, **_: env)
     assert calls == [["a.py"], ["b.py"], ["a.py", "b.py"]]
@@ -640,7 +650,8 @@ def test_statement_removal_suite_rejects_invalid_combinations_before_observation
 
 @pytest.mark.parametrize("fault", [None, "wrong_baseline", "wrong_candidate",
                                    "false_pass", "wrong_schema", "not_attempted",
-                                   "missing_error", "stdout_only", "fake_baseline_failure"])
+                                   "missing_error", "stdout_only", "fake_baseline_failure",
+                                   "missing_plan", "unchanged_paths", "boolean_count"])
 def test_relocation_receipt_binds_real_framed_observations(tmp_path, fault):
     """Two real child runs; never rerun to authenticate the returned receipt."""
     calls = []
@@ -666,8 +677,15 @@ def test_relocation_receipt_binds_real_framed_observations(tmp_path, fault):
         second = hashlib.sha256((1).to_bytes(8, "big") + b"abc").hexdigest()
         report = {"schema": "xprobe-relocation/1", "status": "output_changed",
                   "candidate_attempted": True, "baseline_sha256": first,
-                  "relocated_sha256": second, "error_type": None}
-        if fault == "wrong_baseline":
+                  "relocated_sha256": second, "error_type": None,
+                  "mutation_plan": {"relative_paths_changed": 1, "contents_changed": 0}}
+        if fault == "missing_plan":
+            del report["mutation_plan"]
+        elif fault == "unchanged_paths":
+            report["mutation_plan"]["relative_paths_changed"] = 0
+        elif fault == "boolean_count":
+            report["mutation_plan"]["relative_paths_changed"] = True
+        elif fault == "wrong_baseline":
             report["baseline_sha256"] = second
         elif fault == "wrong_candidate":
             report["relocated_sha256"] = first
@@ -690,7 +708,10 @@ def test_relocation_receipt_binds_real_framed_observations(tmp_path, fault):
     result = na.relocation_check(tmp_path, {
         "entry": "tool.py", "files": {"tool.py": "other.py"}, "compare_stderr": True,
     }, probe=probe, command=tuple, run_bytes=run_bytes, build_env=lambda env, **_: env)
-    assert result["status"] == ("output_changed" if fault is None else "invalid_evidence")
+    expected = ("output_changed" if fault is None else
+                "insufficient_mutation" if fault in ("missing_plan", "unchanged_paths", "boolean_count")
+                else "invalid_evidence")
+    assert result["status"] == expected
     assert len(calls) == 2
     assert len(result["observations"]) == 2
     assert result["observations"][0]["comparison_sha256"] != result["observations"][1]["comparison_sha256"]

@@ -4041,6 +4041,30 @@ def relocation_check(root, manifest, *, probe, command, run_bytes, build_env):
             valid = False
     if not valid:
         status = "invalid_evidence"
+    # All entry points (single trial, CLI and suite) must bind mutation
+    # cardinality and removal identities to the declaration, not just the
+    # comparison digests. Root-only relocation is still a valid root trial.
+    if status in ("pass", "output_changed", "relocated_failed", "deletion_failed"):
+        statement_keys = ("python_deletions", "python_import_deletions")
+        observed = report.get("mutation_plan")
+        expected_paths = sum(name != target for name, target in files.items())
+        expected_contents = len(set(options.get("python_renames", {})).union(
+            *(options.get(key, {}).keys() for key in statement_keys)))
+        if deletion and (
+                report.get("deleted_files") != sorted(deleted)
+                or report.get("deleted_definitions", {}) != {
+                    path: sorted(names) for path, names in options.get("python_deletions", {}).items()}
+                or report.get("deleted_imports", {}) != {
+                    path: sorted(names) for path, names in options.get("python_import_deletions", {}).items()}):
+            status = "invalid_evidence"
+        elif (not isinstance(observed, dict)
+                or type(observed.get("relative_paths_changed")) is not int
+                or observed["relative_paths_changed"] != expected_paths
+                or type(observed.get("contents_changed")) is not int
+                or observed["contents_changed"] != expected_contents
+                or (deletion and (type(observed.get("files_removed")) is not int
+                                  or observed["files_removed"] != len(deleted)))):
+            status = "insufficient_mutation"
     # Root-level entry and workspace modes can be physical aliases.
     if (status in ("pass", "output_changed", "relocated_failed", "deletion_failed")
             and cwd_mode != candidate_cwd and cwd_location_changed is not True):
@@ -4284,35 +4308,6 @@ def relocation_suite(root, manifest, *, planner, count_candidates, probe, comman
         report = relocation_check(root, candidate, probe=probe, command=command,
                                   run_bytes=run_bytes, build_env=build_env)
         status = report["status"]
-        if removal_suite and status in ("pass", "output_changed", "deletion_failed", "relocated_failed"):
-            expected_removed = candidate.get("delete_files", [])
-            if (status == "relocated_failed"
-                    or report.get("schema") != "xprobe-deletion/1"
-                    or report.get("deleted_files") != expected_removed
-                    or report.get("deleted_definitions", {}) != candidate.get("python_deletions", {})
-                    or report.get("deleted_imports", {}) != candidate.get("python_import_deletions", {})):
-                status = "invalid_evidence"
-            elif (report.get("candidate_attempted") is not True
-                    or type(report.get("mutation_plan", {}).get("files_removed")) is not int
-                    or report["mutation_plan"]["files_removed"] != len(expected_removed)):
-                status = "insufficient_mutation"
-        if status in ("pass", "output_changed", "relocated_failed", "deletion_failed"):
-            observed = report.get("mutation_plan", {})
-            expected_paths = sum(name != target for name, target in candidate["files"].items())
-            expected_contents = len(set(candidate.get("python_renames", {})).union(
-                *(candidate.get(key, {}).keys() for key in statement_keys)))
-            conditions = report.get("execution_condition_plan", {})
-            cwd_changed = "candidate_cwd" in candidate
-            environment_changed = "candidate_environment" in candidate
-            if (report.get("candidate_attempted") is not True
-                    or type(observed.get("relative_paths_changed")) is not int
-                    or observed["relative_paths_changed"] != expected_paths
-                    or type(observed.get("contents_changed")) is not int
-                    or observed["contents_changed"] != expected_contents
-                    or conditions.get("cwd_mode_changed") is not cwd_changed
-                    or type(conditions.get("environment_keys_changed")) is not int
-                    or (conditions["environment_keys_changed"] > 0) != environment_changed):
-                status = "insufficient_mutation"
         results.append({"id": case["id"], "factors": case["factors"],
                         "status": status, "report": report})
         if status == "baseline_failed":

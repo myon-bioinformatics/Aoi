@@ -906,7 +906,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1582,
+      "attribute_uses": 1584,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -918,7 +918,7 @@
         "fixture": 56,
         "hookimpl": 2,
         "importorskip": 9,
-        "mark.parametrize": 354,
+        "mark.parametrize": 356,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
@@ -972,11 +972,11 @@
           "import_sites": 16
         },
         "nagoyaction": {
-          "attribute_uses": 168,
+          "attribute_uses": 170,
           "attributes": {
             "fail": 21,
             "fixture": 8,
-            "mark.parametrize": 50,
+            "mark.parametrize": 52,
             "mark.skipif": 1,
             "raises": 87,
             "skip": 1
@@ -1855,7 +1855,7 @@
     {
       "attributes": {
         "fail": 11,
-        "mark.parametrize": 18,
+        "mark.parametrize": 20,
         "raises": 17
       },
       "dynamic_lines": [],

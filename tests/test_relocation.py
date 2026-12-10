@@ -127,7 +127,8 @@ def test_declared_deletion_plan_delegates_to_xprobe():
 
     report = na.relocation_check(".", plan, probe=probe, command=None, run_bytes=None, build_env=None)
     assert seen == [(["old.py"], {"provider.py": ["old_fn"]}, {"check.py": ["old_binding"]})]
-    assert report["status"] == "deletion_failed"
+    assert report["provider_status"] == "deletion_failed"
+    assert report["status"] == "invalid_evidence"  # plan delegation is not execution
 
 
 @pytest.mark.parametrize("removed", [["scripts/tool.py"], ["data.txt"], "data.txt"])
@@ -205,6 +206,11 @@ def test_suite_rejects_overlapping_factor_assignments_before_execution():
     ([0, False], 1, "pass", "invalid_evidence"),
     ([], 1, "output_changed", "invalid_evidence"),
     ([0, 0], 0, "pass", "insufficient_mutation"),
+    ([0, 0], 0, "output_changed", "insufficient_mutation"),
+    ([], 1, "relocated_failed", "invalid_evidence"),
+    ([0], 1, "relocated_failed", "invalid_evidence"),
+    ([0, 0], 1, "relocated_failed", "invalid_evidence"),
+    ([0, 0], 1, "unrecognized_status", "invalid_evidence"),
     ([0, 0], 1, "pass", "pass"),
     ([0, 0], 1, "output_changed", "failed"),
 ])
@@ -247,6 +253,62 @@ def test_suite_requires_successful_observations_and_effective_mutation(
     if expected == "failed":
         baseline, candidate = row["report"]["observations"]
         assert baseline["stdout_sha256"] != candidate["stdout_sha256"]
+
+@pytest.mark.parametrize("deletion", [False, True])
+@pytest.mark.parametrize("effective", [False, True])
+def test_suite_candidate_failure_requires_effective_mutation_and_real_child_error(
+        tmp_path, deletion, effective):
+    # Use a real subprocess, not a provider's claimed verdict alone.
+    source = "import pathlib, sys\nsys.exit(0 if pathlib.Path(__file__).name == 'tool.py' and pathlib.Path(__file__).with_name('required.txt').is_file() else 7)\n"
+    files = {name: name for name in ("tool.py", "required.txt")}
+    factor = {"delete_files": ["required.txt"]} if deletion else {"files": {"tool.py": "moved.py"}}
+
+    def plan(names, **kwargs):
+        return {"schema": "xprobe-relocation-factors/1", **kwargs,
+                "cases": [{"id": "a", "factors": ["a"]}],
+                "all_candidates_selected": True, "selected_count": 1, "candidate_total": 1}
+
+    def probe(root, files, *, observe, **options):
+        for phase in ("base", "candidate"):
+            workspace = root / phase
+            workspace.mkdir()
+            placements = {}
+            for name in files:
+                if phase == "candidate" and deletion and name == "required.txt":
+                    continue
+                path = workspace / ("moved.py" if phase == "candidate" and not deletion and name == "tool.py" else name)
+                path.write_text(source if name == "tool.py" else "", encoding="utf-8")
+                placements[name] = path
+            if phase == "base":
+                assert observe(workspace, placements) == b""
+            else:
+                with pytest.raises(subprocess.CalledProcessError) as error:
+                    observe(workspace, placements)
+                assert error.value.returncode == 7
+        return {"schema": "xprobe-deletion/1" if deletion else "xprobe-relocation/1",
+                "status": "deletion_failed" if deletion else "relocated_failed",
+                "candidate_attempted": True,
+                "deleted_files": ["required.txt"] if deletion else [],
+                "mutation_plan": {"relative_paths_changed": int(effective and not deletion),
+                                  "contents_changed": 0, "files_removed": int(effective and deletion)}}
+
+    def run_bytes(argv, **kwargs):
+        return subprocess.run(argv, cwd=kwargs["cwd"], env=kwargs["env"],
+                              input=kwargs["stdin"], timeout=kwargs["timeout"],
+                              capture_output=True, check=True)
+
+    result = na.relocation_suite(tmp_path, {
+        "entry": "tool.py", "files": files, "factors": {"a": factor}},
+        planner=plan, count_candidates=_fixture_cardinality, probe=probe,
+        command=tuple, run_bytes=run_bytes, build_env=lambda env, **_: env)
+    assert result["status"] == ("failed" if effective else "incomplete")
+    assert result["complete"] is effective
+    assert not result["passed"]
+    row = result["results"][0]
+    assert row["status"] == (("deletion_failed" if deletion else "relocated_failed")
+                             if effective else "insufficient_mutation")
+    assert [item["returncode"] for item in row["report"]["observations"]] == [0, 7]
+
 
 def test_evidence_inventory_allows_reordering_but_not_omissions_or_duplicate_receipts():
     exact = na.reconcile_evidence_ids(["alpha", "beta"], ["beta", "alpha"])

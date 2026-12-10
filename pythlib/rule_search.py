@@ -361,7 +361,8 @@ def load_units(path: Path, exclude: list[dict], columns) -> tuple[list[dict], in
         raise DataError("no observations")
     if missing := required - observed:
         raise DataError(f"存在しない列: {sorted(missing)}")
-    included, _ = apply_exclusions(rows, exclude)
+    # Keep the old cohort: Polars dropped null season predicates, even with no exclusions.
+    included, _ = apply_exclusions([row for row in rows if row["season"] is not None], exclude)
     usable = [row for row in included if all(row[key] is not None for key in columns)]
     return usable, len(included) - len(usable)
 

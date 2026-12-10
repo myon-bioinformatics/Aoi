@@ -271,10 +271,14 @@ def test_row_search_masks_keep_unknown_distinct_and_validate_declared_values():
 def test_load_units_projects_jsonl_and_counts_dropped_observations(tmp_path):
     path = tmp_path / "season.jsonl"
     path.write_text('{"season":2020,"x":1,"unused":2}\n{"season":2020}\n'
-                    '{"season":2021,"x":2}\n{"season":2020,"x":null}\n',
+                    '{"season":2021,"x":2}\n{"season":2020,"x":null}\n'
+                    '{"x":3}\n{"season":null,"x":4}\n',
                     encoding="utf-8")
     rows, dropped = rs.load_units(path, [{"season": 2021, "reason": "test"}], ["x"])
     assert rows == [{"season": 2020, "x": 1}]
+    assert dropped == 2
+    rows, dropped = rs.load_units(path, [], ["x"])
+    assert rows == [{"season": 2020, "x": 1}, {"season": 2021, "x": 2}]
     assert dropped == 2
     with pytest.raises(pr.DataError, match="存在しない列"):
         rs.load_units(path, [], ["missing"])

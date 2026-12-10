@@ -73,8 +73,8 @@ def test_cycle_name_env(monkeypatch):
 CI = WORKFLOWS_ROOT / ".github" / "workflows" / "ci.yml"
 
 
-def _job(name: str) -> str:
-    lines = CI.read_text(encoding="utf-8").splitlines(keepends=True)
+def _job(name: str, workflow: Path = CI) -> str:
+    lines = workflow.read_text(encoding="utf-8").splitlines(keepends=True)
     start = lines.index(f"  {name}:\n")
     end = len(lines)
     for index in range(start + 1, len(lines)):
@@ -83,6 +83,19 @@ def _job(name: str) -> str:
             end = index
             break
     return "".join(lines[start:end])
+
+
+def test_stdlib_overlap_replay_does_not_cache_unused_packages():
+    workflow = CI.with_name("stdlib-min.yml")
+    lane = _job("without-polars", workflow)
+    assert 'python: ["3.12", "3.15"]' in lane
+    assert "enable-cache: false" in lane
+    assert "save-cache:" not in lane and "prune-cache:" not in lane
+    assert "uv sync" not in lane and "uv run" not in lane
+    assert "python -I -S scripts/stdlib_min.py trace-drivers load_overlap" in lane
+    for name in ("survey-and-trace", "without-packages"):
+        job = _job(name, workflow)
+        assert "enable-cache: true" in job and "uv sync --locked" in job
 
 
 def test_vendor_lock_job_still_runs_parent_sync_under_isolated_python():

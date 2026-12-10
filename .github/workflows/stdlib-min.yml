@@ -170,9 +170,6 @@ jobs:
         with:
           version: "latest"
           python-version: "${{ matrix.python }}"
-          enable-cache: true
-          # Pull requests restore the cache and never write it; only main saves it.
-          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          prune-cache: true
+          enable-cache: false
       - name: Match the frozen source and output hashes without site packages
         run: python -I -S scripts/stdlib_min.py trace-drivers load_overlap

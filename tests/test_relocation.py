@@ -438,3 +438,79 @@ def test_suite_rejects_invalid_declared_seed_before_provider(seed):
             "seed": seed, "factors": {"a": {"files": {"tool.py": "a.py"}}}},
             planner=forbidden, count_candidates=forbidden,
             probe=forbidden, command=None, run_bytes=None, build_env=None)
+
+
+@pytest.mark.parametrize("bad", ["mixed", "bound", "duplicate", "overlap", "empty"])
+def test_file_removal_suite_rejects_invalid_declarations_before_observation(bad):
+    def plan(names, **kwargs):
+        return {"schema": "xprobe-relocation-factors/1", **kwargs,
+                "cases": [{"id": "a", "factors": ["a"]},
+                          {"id": "b", "factors": ["b"]},
+                          {"id": "a+b", "factors": ["a", "b"]}],
+                "all_candidates_selected": True, "selected_count": 3, "candidate_total": 3}
+
+    factors = {"a": {"delete_files": ["a.py"]}, "b": {"delete_files": ["b.py"]}}
+    factors["b"] = {
+        "mixed": {"files": {"b.py": "moved.py"}},
+        "bound": {"delete_files": ["tool.py"]},
+        "duplicate": {"delete_files": ["b.py", "b.py"]},
+        "overlap": {"delete_files": ["a.py"]},
+        "empty": {"delete_files": []},
+    }[bad]
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid removal plan executed an observer")
+
+    with pytest.raises(ValueError, match="removal"):
+        na.relocation_suite(".", {
+            "entry": "tool.py", "files": {name: name for name in ("tool.py", "a.py", "b.py")},
+            "factors": factors}, planner=plan, count_candidates=_fixture_cardinality,
+            probe=forbidden, command=None, run_bytes=None, build_env=None)
+
+
+@pytest.mark.parametrize("fault,expected", [
+    (None, "pass"), ("count", "incomplete"), ("identity", "invalid_evidence"),
+])
+def test_file_removal_suite_checks_declared_combinations_and_receipts(tmp_path, fault, expected):
+    def plan(names, **kwargs):
+        return {"schema": "xprobe-relocation-factors/1", **kwargs,
+                "cases": [{"id": "a", "factors": ["a"]},
+                          {"id": "b", "factors": ["b"]},
+                          {"id": "a+b", "factors": ["a", "b"]}],
+                "all_candidates_selected": True, "selected_count": 3, "candidate_total": 3}
+
+    calls = []
+    observed = []
+
+    def probe(root, files, *, observe, delete_files):
+        calls.append(delete_files)
+        for phase in ("base", "candidate"):
+            workspace = root / f"{len(calls)}-{phase}"
+            workspace.mkdir()
+            names = files if phase == "base" else set(files) - set(delete_files)
+            placements = {}
+            for name in names:
+                path = workspace / name
+                path.write_text("print('stable')\n" if name == "tool.py" else "", encoding="utf-8")
+                placements[name] = path
+            assert observe(workspace, placements) == b"stable\n"
+        return {"schema": "xprobe-deletion/1", "status": "pass", "candidate_attempted": True,
+                "deleted_files": [] if fault == "identity" else delete_files,
+                "mutation_plan": {"relative_paths_changed": 0, "contents_changed": 0,
+                                  "files_removed": 0 if fault == "count" else len(delete_files)}}
+
+    def run_bytes(argv, **kwargs):
+        observed.append(argv)
+        return subprocess.run(argv, cwd=kwargs["cwd"], env=kwargs["env"], input=kwargs["stdin"],
+                              timeout=kwargs["timeout"], capture_output=True, check=True)
+
+    result = na.relocation_suite(tmp_path, {
+        "entry": "tool.py", "files": {name: name for name in ("tool.py", "a.py", "b.py")},
+        "factors": {"a": {"delete_files": ["a.py"]}, "b": {"delete_files": ["b.py"]}}},
+        planner=plan, count_candidates=_fixture_cardinality, probe=probe, command=tuple,
+        run_bytes=run_bytes, build_env=lambda env, **_: env)
+    assert calls == [["a.py"], ["b.py"], ["a.py", "b.py"]]
+    assert len(observed) == 6
+    assert result["status"] == expected
+    assert result["passed"] is (expected == "pass")
+    assert result["complete"] is (expected == "pass")

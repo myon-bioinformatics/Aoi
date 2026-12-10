@@ -38,7 +38,8 @@ def test_declared_observer_uses_real_subprocess_and_no_ambient_env(tmp_path, mon
                 placements[name] = path
             outputs.append(observe(workspace, placements))
         digest = hashlib.sha256(b"datainput").hexdigest()
-        return {"schema": "xprobe-relocation/1", "status": "pass",
+        return {"schema": "xprobe-relocation/1",
+                "baseline_snapshot_sha256": "a" * 64, "candidate_snapshot_sha256": "b" * 64, "status": "pass",
                 "baseline_sha256": digest, "relocated_sha256": digest,
                 "candidate_attempted": True, "error_type": None,
                 "mutation_plan": {"relative_paths_changed": 2, "contents_changed": 0}}
@@ -80,7 +81,8 @@ def test_failed_child_keeps_exit_code_without_raw_output(tmp_path):
         with pytest.raises(subprocess.CalledProcessError):
             observe(workspace, {"scripts/tool.py": workspace / "tool.py",
                                 "data.txt": workspace / "data.txt"})
-        return {"schema": "xprobe-relocation/1", "status": "baseline_failed",
+        return {"schema": "xprobe-relocation/1",
+                "baseline_snapshot_sha256": "a" * 64, "candidate_snapshot_sha256": "b" * 64, "status": "baseline_failed",
                 "baseline_sha256": None, "relocated_sha256": None,
                 "candidate_attempted": False, "error_type": "CalledProcessError"}
 
@@ -131,7 +133,8 @@ def test_declared_deletion_plan_delegates_to_xprobe():
     def probe(root, files, *, observe, delete_files, python_deletions, python_import_deletions):
         seen.append((delete_files, python_deletions, python_import_deletions))
         assert files == plan["files"]
-        return {"schema": "xprobe-deletion/1", "status": "deletion_failed"}
+        return {"schema": "xprobe-deletion/1",
+                "baseline_snapshot_sha256": "a" * 64, "candidate_snapshot_sha256": "b" * 64, "status": "deletion_failed"}
 
     report = na.relocation_check(".", plan, probe=probe, command=None, run_bytes=None, build_env=None)
     assert seen == [(["old.py"], {"provider.py": ["old_fn"]}, {"check.py": ["old_binding"]})]
@@ -245,7 +248,8 @@ def test_suite_requires_successful_observations_and_effective_mutation(
             workspace = root / str(index)
             workspace.mkdir()
             observe(workspace, {"tool.py": workspace / ("tool.py" if not index else "moved.py")})
-        return {"schema": "xprobe-relocation/1", "status": provider_status,
+        return {"schema": "xprobe-relocation/1",
+                "baseline_snapshot_sha256": "a" * 64, "candidate_snapshot_sha256": "b" * 64, "status": provider_status,
                 "candidate_attempted": True, "error_type": None,
                 "baseline_sha256": hashlib.sha256(b"same").hexdigest(),
                 "relocated_sha256": hashlib.sha256(
@@ -301,6 +305,7 @@ def test_suite_candidate_failure_requires_effective_mutation_and_real_child_erro
                     observe(workspace, placements)
                 assert error.value.returncode == 7
         return {"schema": "xprobe-deletion/1" if deletion else "xprobe-relocation/1",
+                "baseline_snapshot_sha256": "a" * 64, "candidate_snapshot_sha256": "b" * 64,
                 "status": "deletion_failed" if deletion else "relocated_failed",
                 "candidate_attempted": True, "error_type": "CalledProcessError",
                 "baseline_sha256": hashlib.sha256(b"").hexdigest(),
@@ -390,7 +395,8 @@ def test_relocation_suite_reports_missing_ids_after_baseline_failure(tmp_path):
         with pytest.raises(subprocess.CalledProcessError) as exc:
             observe(workspace, {"tool.py": source})
         assert exc.value.returncode == 7
-        return {"schema": "xprobe-relocation/1", "status": "baseline_failed",
+        return {"schema": "xprobe-relocation/1",
+                "baseline_snapshot_sha256": "a" * 64, "candidate_snapshot_sha256": "b" * 64, "status": "baseline_failed",
                 "baseline_sha256": None, "relocated_sha256": None,
                 "candidate_attempted": False, "error_type": "CalledProcessError"}
 
@@ -590,7 +596,8 @@ def test_file_removal_suite_checks_declared_combinations_and_receipts(tmp_path, 
                 placements[name] = path
             assert observe(workspace, placements) == b"stable\n"
         digest = hashlib.sha256(b"stable\n").hexdigest()
-        return {"schema": "xprobe-deletion/1", "status": "pass", "candidate_attempted": True,
+        return {"schema": "xprobe-deletion/1",
+                "baseline_snapshot_sha256": "a" * 64, "candidate_snapshot_sha256": "b" * 64, "status": "pass", "candidate_attempted": True,
                 "error_type": None, "baseline_sha256": digest, "candidate_sha256": digest,
                 "deleted_files": [] if fault == "identity" else sorted(delete_files),
                 "mutation_plan": {"relative_paths_changed": 0, "contents_changed": 0,
@@ -651,7 +658,8 @@ def test_statement_removal_suite_rejects_invalid_combinations_before_observation
 @pytest.mark.parametrize("fault", [None, "wrong_baseline", "wrong_candidate",
                                    "false_pass", "wrong_schema", "not_attempted",
                                    "missing_error", "stdout_only", "fake_baseline_failure",
-                                   "missing_plan", "unchanged_paths", "boolean_count"])
+                                   "missing_plan", "unchanged_paths", "boolean_count",
+                                   "missing_snapshot", "invalid_snapshot", "boolean_snapshot"])
 def test_relocation_receipt_binds_real_framed_observations(tmp_path, fault):
     """Two real child runs; never rerun to authenticate the returned receipt."""
     calls = []
@@ -675,11 +683,18 @@ def test_relocation_receipt_binds_real_framed_observations(tmp_path, fault):
         # Expected bytes are independent of the observer's receipt.
         first = hashlib.sha256((2).to_bytes(8, "big") + b"abc").hexdigest()
         second = hashlib.sha256((1).to_bytes(8, "big") + b"abc").hexdigest()
-        report = {"schema": "xprobe-relocation/1", "status": "output_changed",
+        report = {"schema": "xprobe-relocation/1",
+                "baseline_snapshot_sha256": "a" * 64, "candidate_snapshot_sha256": "b" * 64, "status": "output_changed",
                   "candidate_attempted": True, "baseline_sha256": first,
                   "relocated_sha256": second, "error_type": None,
                   "mutation_plan": {"relative_paths_changed": 1, "contents_changed": 0}}
-        if fault == "missing_plan":
+        if fault == "missing_snapshot":
+            del report["baseline_snapshot_sha256"]
+        elif fault == "invalid_snapshot":
+            report["candidate_snapshot_sha256"] = "g" * 64
+        elif fault == "boolean_snapshot":
+            report["baseline_snapshot_sha256"] = True
+        elif fault == "missing_plan":
             del report["mutation_plan"]
         elif fault == "unchanged_paths":
             report["mutation_plan"]["relative_paths_changed"] = 0
@@ -754,6 +769,7 @@ def test_suite_rejects_drifting_baseline_without_reexecution(
         digest = hashlib.sha256(compared).hexdigest()
         removed = options.get("delete_files", [])
         return {"schema": "xprobe-deletion/1" if deletion else "xprobe-relocation/1",
+                "baseline_snapshot_sha256": "a" * 64, "candidate_snapshot_sha256": "b" * 64,
                 "status": "pass", "candidate_attempted": True, "error_type": None,
                 "baseline_sha256": digest,
                 "candidate_sha256" if deletion else "relocated_sha256": digest,

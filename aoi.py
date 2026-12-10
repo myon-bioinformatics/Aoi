@@ -25,7 +25,7 @@ shows the environment to ``os.environ`` under ``-I`` and ``-E``; it only ignores
 while building ``sys.path``. ``-S`` skips site (``.pth`` files do not run) and still applies
 ``PYTHONPATH``. ``-P`` / ``PYTHONSAFEPATH`` omits the script directory and still applies
 ``PYTHONPATH``. The parent's ``isolated``, ``no_site``, ``ignore_environment`` and
-``safe_path`` flags are forwarded.
+``safe_path`` flags are forwarded, as is ``dont_write_bytecode`` (``-B``).
 
 Under ``-I`` and ``-P`` this file appends its own directory to its own ``sys.path`` so it can
 import ``aoi_paths``. That entry is not copied onto the child.
@@ -164,6 +164,8 @@ def interpreter_flags() -> list[str]:
 
     ``-I`` already implies ``-E`` and ``-P``. ``-S`` is separate (``-I`` does not set
     ``sys.flags.no_site``): it skips site entirely, including ``.pth`` files.
+    ``-B`` is separate too: forward the startup bytecode-write setting even
+    when the child ignores Python environment variables.
     """
     flags: list[str] = []
     if sys.flags.isolated:
@@ -175,6 +177,8 @@ def interpreter_flags() -> list[str]:
             flags.append("-P")
     if sys.flags.no_site:
         flags.append("-S")
+    if sys.flags.dont_write_bytecode:
+        flags.append("-B")
     return flags
 
 

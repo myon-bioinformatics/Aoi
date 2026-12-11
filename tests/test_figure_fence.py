@@ -7,7 +7,8 @@ import xml.etree.ElementTree as ET
 
 from dragowing import (bar_figure, figure_fence_html, figure_fence_spec,
                        figure_markdown, figure_svg, graph_figure,
-                       matrix_figure, series_figure, stacked_bar_figure)
+                       matrix_figure, multi_series_figure, series_figure,
+                       stacked_bar_figure)
 
 
 class FigureFenceTests(unittest.TestCase):
@@ -24,6 +25,15 @@ class FigureFenceTests(unittest.TestCase):
                 {"name": "直接", "values": [0, 5], "color": "#c44747"},
             ], value_suffix=" 件")),
             ("series", series_figure, dict(x=[0, 1, 2], y=[0, None, 2])),
+            ("multi-series", multi_series_figure, dict(
+                series=[
+                    {"name": "上側 x_U", "x": [0.0, 0.5, 1.0], "y": [0.0, 1.2, 0.0], "color": "#fbbf24"},
+                    {"name": "下側 x_L", "x": [0.0, 0.5, 1.0], "y": [0.0, -0.5, 0.0], "color": "#34d399"},
+                ],
+                title="2 曲線の重ね合わせ",
+                x_title="時刻 t (s)",
+                y_title="高さ x (m)",
+            )),
             ("matrix", matrix_figure, dict(x=["A", "B"], y=["X"], z=[[1, 2]])),
             ("graph", graph_figure, dict(nodes=["A", "B", "C"], edges=[["A", "C"]],
                                          spine=["A", "B"], labels="spine", directed=True,

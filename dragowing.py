@@ -2664,7 +2664,7 @@ def figure_fence_spec(source: str) -> dict:
     """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
 
     The caller registers this adapter explicitly with Markdown. It accepts only
-    bar, stacked-bar, series, needle, matrix, graph and grid-height constructor arguments; the normal constructors
+    bar, stacked-bar, series, multi-series, needle, matrix, graph and grid-height constructor arguments; the normal constructors
     still own their geometry and numeric/shape checks. No files, network, code
     evaluation, or arbitrary method names are accepted from the document.
     """
@@ -2692,9 +2692,9 @@ def figure_fence_spec(source: str) -> dict:
     except (RecursionError, json.JSONDecodeError) as exc:
         raise ValueError("invalid figure JSON") from exc
     builders = {"bar": bar_figure, "stacked-bar": stacked_bar_figure,
-                "series": series_figure, "needle": needle_figure,
-                "matrix": matrix_figure, "graph": graph_figure,
-                "grid-height": grid_height_figure}
+                "series": series_figure, "multi-series": multi_series_figure,
+                "needle": needle_figure, "matrix": matrix_figure,
+                "graph": graph_figure, "grid-height": grid_height_figure}
     if (not isinstance(record, dict) or set(record) != {"kind", "args"}
             or not isinstance(record["kind"], str) or record["kind"] not in builders
             or not isinstance(record["args"], dict)):

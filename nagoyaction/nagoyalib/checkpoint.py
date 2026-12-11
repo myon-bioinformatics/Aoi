@@ -1,5 +1,7 @@
-"""Explicit checkpoint replay evidence; not an automatic production resume policy."""
+"""Explicit checkpoint replay and reuse planning; not automatic production resume."""
 from pathlib import Path
+from hashlib import sha256
+from threading import Lock
 import copy
 import os
 import re
@@ -7,6 +9,7 @@ import stat
 import tempfile
 
 from nagoyalib.diagram_records import pipeline_step_ids
+from nagoyalib.parallel import execute_dependencies
 
 
 def _receipt(plan, record, steps):
@@ -174,3 +177,185 @@ def restore_checkpoint(plan, baseline_record, *, cache, expected, baseline_ident
              "replay_commit_sha": current["commit_sha"],
              "scope_sha256": current["identity"]["scope_sha256"]},
             ids[name])
+
+
+def workflow_cache_plan(reference, observed, *, dependency_order):
+    """Conservative reuse candidates for explicitly resolved job instances.
+
+    Each inventory maps a job instance ID to exactly {needs, input_sha256,
+    cacheable}. The caller verifies the complete input/runtime/command/dependency
+    contract and resolves matrix/conditional jobs and their actual dependencies.
+    None means unavailable evidence. cacheable=False is required for jobs whose
+    side effects or complete outputs cannot be replayed. The ONTO dependency
+    order provider validates the DAG. No jobs are executed, restored or passed.
+    Even a candidate requires independently verified successful output evidence
+    and the actual restoration/consumer contract before it may satisfy a job.
+    """
+    def normalize(inventory):
+        if not isinstance(inventory, dict):
+            raise ValueError("expected a job inventory")
+        result = {}
+        for name, spec in inventory.items():
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("invalid job instance ID")
+            if not isinstance(spec, dict) or set(spec) != {"needs", "input_sha256", "cacheable"}:
+                raise ValueError("expected needs, input_sha256 and cacheable")
+            needs = spec["needs"]
+            if (not isinstance(needs, list)
+                    or any(not isinstance(dep, str) or dep not in inventory for dep in needs)
+                    or len(needs) != len(set(needs))):
+                raise ValueError("invalid job prerequisites")
+            digest = spec["input_sha256"]
+            if digest is not None and (not isinstance(digest, str)
+                                       or re.fullmatch(r"[0-9a-f]{64}", digest) is None):
+                raise ValueError("expected a SHA-256 input identity or None")
+            if type(spec["cacheable"]) is not bool:
+                raise ValueError("cacheable must be a bool")
+            result[name] = {"needs": sorted(needs), "input_sha256": digest,
+                            "cacheable": spec["cacheable"]}
+        order = dependency_order({name: spec["needs"] for name, spec in result.items()})
+        return result, order
+
+    before, _ = normalize(reference)
+    after, order = normalize(observed)
+    execute = set()
+    jobs = {}
+    for name in order:
+        current = after[name]
+        previous = before.get(name)
+        reasons = []
+        if not current["cacheable"]:
+            reasons.append("not_cacheable")
+        if current["input_sha256"] is None:
+            reasons.append("unknown_input")
+        if previous is None:
+            reasons.append("new_job")
+        else:
+            if not previous["cacheable"]:
+                reasons.append("baseline_not_cacheable")
+            if previous["input_sha256"] is None:
+                reasons.append("unknown_baseline_input")
+            if current["input_sha256"] != previous["input_sha256"]:
+                reasons.append("input_changed")
+            if current["needs"] != previous["needs"]:
+                reasons.append("dependencies_changed")
+        upstream = sorted(set(current["needs"]) & execute)
+        if upstream:
+            reasons.append("prerequisite_requires_execution")
+        if reasons:
+            execute.add(name)
+        jobs[name] = {"decision": "execute" if reasons else "reuse_candidate",
+                      "reasons": reasons, "upstream_execute": upstream}
+    return {"schema": "nagoyaction-workflow-cache-plan/1",
+            "order": list(order), "jobs": jobs,
+            "execute": [name for name in order if name in execute],
+            "reuse_candidates": [name for name in order if name not in execute],
+            "removed": sorted(before.keys() - after.keys())}
+
+
+def workflow_cache_replay(reference, observed, *, baseline_receipts, cache, run_job,
+                          dependency_order, graph_factory, compare, workers=4,
+                          max_output_bytes=16 * 1024 * 1024):
+    """Replay an explicit local DAG of single byte-output jobs using verified evidence.
+
+    The trusted caller establishes complete job identities, actual dependencies
+    and successful baseline receipts independently of the cache. run_job(id,
+    inputs) executes the job and returns its complete bytes, or raises on
+    failure. The caller guarantees isolation, output completeness, determinism,
+    runtime identity and side-effect policy. Not an Actions runner or sandbox.
+
+    Return (report, outputs). Populate CCCC separately from successful cold
+    output bytes and retain receipts independently. Missing evidence/CCZ
+    executes normally and forces dependents to execute. Inconsistent evidence
+    or corruption fails and blocks dependents. Restored jobs keep the original
+    execution receipt. The per-output byte limit is not an aggregate RSS limit.
+    """
+    if not isinstance(baseline_receipts, dict) or not callable(run_job):
+        raise ValueError("expected baseline receipts and a job callback")
+    if type(max_output_bytes) is not int or max_output_bytes < 1:
+        raise ValueError("invalid output byte limit")
+    reference, observed = copy.deepcopy(reference), copy.deepcopy(observed)
+    baseline_receipts = copy.deepcopy(baseline_receipts)
+    plan = workflow_cache_plan(reference, observed, dependency_order=dependency_order)
+    if not observed:
+        raise ValueError("replay requires at least one job")
+    dependencies = {name: sorted(observed[name]["needs"]) for name in plan["order"]}
+    graph = graph_factory()
+    for name, needs in dependencies.items():
+        graph.add(name, "Step")
+        for dep in needs:
+            graph.link(name, "depends", dep)
+    graph.validate()
+
+    outputs, states, observations, restored = {}, {}, [], []
+    lock = Lock()
+
+    def finish(name, row, data=None):
+        with lock:
+            states[name] = row["status"]
+            if data is not None:
+                outputs[name] = data
+            status = row["status"]
+            if status == "restored":
+                restored.append(name)
+            observations.append({"id": name, "status": (
+                "skipped" if status == "blocked" else "failed" if status == "error" else status)})
+        return row
+
+    def work(name):
+        with lock:
+            inputs = {dep: outputs[dep] for dep in dependencies[name]}
+            upstream_executed = any(states[dep] != "restored" for dep in dependencies[name])
+        prereq_sha = {dep: sha256(data).hexdigest() for dep, data in inputs.items()}
+        identity = observed[name]["input_sha256"]
+        reason = "planned_execution"
+        if plan["jobs"][name]["decision"] == "reuse_candidate":
+            if upstream_executed:
+                reason = "prerequisite_executed"
+            elif name not in baseline_receipts:
+                reason = "missing_receipt"
+            else:
+                receipt = baseline_receipts[name]
+                if (not isinstance(receipt, dict)
+                        or set(receipt) != {"job", "status", "input_sha256",
+                                           "prerequisite_sha256", "key", "sha256", "size"}
+                        or receipt["job"] != name or receipt["status"] != "completed"
+                        or receipt["input_sha256"] != identity
+                        or receipt["prerequisite_sha256"] != prereq_sha
+                        or not isinstance(receipt["sha256"], str)
+                        or re.fullmatch(r"[0-9a-f]{64}", receipt["sha256"]) is None
+                        or receipt["key"] != receipt["sha256"]
+                        or type(receipt["size"]) is not int
+                        or not 0 <= receipt["size"] <= max_output_bytes):
+                    raise ValueError("invalid independent baseline output receipt")
+                try:
+                    data = cache.restore_verified(receipt["key"], sha256=receipt["sha256"],
+                                                  size=receipt["size"])
+                except KeyError:
+                    reason = "missing_cache"
+                else:
+                    return finish(name, {"status": "restored", "reason": "verified_cache",
+                                         "receipt": receipt}, data)
+        data = run_job(name, inputs)
+        if type(data) is not bytes or len(data) > max_output_bytes:
+            raise ValueError("job must return bounded complete bytes")
+        digest = sha256(data).hexdigest()
+        receipt = {"job": name, "status": "completed", "input_sha256": identity,
+                   "prerequisite_sha256": prereq_sha,
+                   "key": digest, "sha256": digest, "size": len(data)}
+        return finish(name, {"status": "completed", "reason": reason,
+                             "receipt": receipt}, data)
+
+    jobs = execute_dependencies(
+        dependencies, work, workers=workers,
+        accepts=lambda row: row["status"] in ("completed", "restored"),
+        on_blocked=lambda name, blockers: finish(
+            name, {"status": "blocked", "blocked_by": sorted(blockers)}),
+        on_error=lambda name, error: finish(
+            name, {"status": "error", "error_type": type(error).__name__}))
+    conformance = compare(graph, observations, step_type="Step",
+                          dependency_predicate="depends", verified_restorations=restored)
+    return ({"schema": "nagoyaction-workflow-cache-replay/1", "plan": plan,
+             "jobs": jobs, "observations": observations,
+             "verified_restorations": sorted(restored), "conformance": conformance},
+            outputs)

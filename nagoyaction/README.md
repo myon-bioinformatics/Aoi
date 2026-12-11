@@ -544,6 +544,144 @@ resume, a sandbox, or evidence about unobserved side effects. Unknown closure
 requires execution, not replay. The existing RFP
 CI runs the actual cold/warm/fault regression with the pinned sources.
 
+### Workflow cache impact planning
+
+`nagoyalib.checkpoint.workflow_cache_plan(reference, observed, dependency_order=...)`
+uses ONTO's existing `dependency_order` to propagate explicit changes through
+a resolved job DAG in prerequisite order. Each inventory maps stable job
+instance IDs to `{"needs": [...], "input_sha256": "...", "cacheable": true}`.
+The SHA-256 must bind the complete independently observed input contract:
+commands, source/dependency scope, runtime, workflow/uses revisions, matrix
+and relevant environment and external inputs. Use `null` for unavailable
+identity; network/side-effecting or otherwise non-replayable jobs are not
+cacheable. The caller must resolve actual job instances, conditionals and
+artifact dependencies; YAML names alone are not complete identities.
+
+The result separates `execute` from `reuse_candidates`, with per-job reasons,
+upstream jobs requiring execution, and removed IDs. A changed, new, unknown
+or non-cacheable job conservatively invalidates all of its current dependents.
+Missing prerequisites and cycles are errors. Unchanged unrelated branches
+remain candidates. This does not infer semantic equivalence of changed outputs.
+
+This is read-only planning, **not** automatic GitHub Actions job skipping,
+a cache hit or a successful test verdict. A candidate still requires a
+verified successful baseline, independent output evidence, complete restored
+state and a valid consumer contract. ONTO execution conformance continues to
+reject unverified restorations. Existing single-output checkpoint replay
+remains first-local-step only; no new runner or workflow is introduced.
+
+### Verified byte-output DAG replay
+
+`nagoyalib.checkpoint.workflow_cache_replay()` composes the existing cache
+plan, bounded `execute_dependencies()`, CCCC `BinaryCache.restore_verified()`,
+and ONTO `execution_conformance()`. It accepts explicitly resolved job
+inventories and independent baseline receipts. The trusted caller's
+`run_job(id, inputs)` executes an isolated local job using the declared
+prerequisite bytes, returning one complete byte output or raising on failure.
+There is no automatic discovery of command effects, filesystem state,
+secrets, network input or dependency closure.
+
+Return `(report, outputs)`. A successful cold run supplies the baseline
+receipts (job, status, input digest, prerequisite output digests, content
+key, output digest and size). The caller separately writes the successful
+bytes to CCCC and retains the receipts independently. A warm run verifies
+the input contract and actual prerequisite digests, then asks CCCC to
+restore against the independently retained digest and size. Restored rows
+keep the original execution receipt with a separate restoration status.
+
+Missing receipt or CCZ executes the job; its dependents execute too, even
+if the newly computed bytes match. Inconsistent receipts, corrupt CCZ or
+failed jobs block dependents; independent jobs can proceed. Actual completion
+events and verified restoration IDs feed ONTO's final conformance check.
+Worker count and per-job byte limit are explicit; aggregate memory, runtime
+isolation, baseline authenticity and complete state are caller responsibilities.
+
+Existing RFP CI exercises actual subprocesses and verified CCZ reuse with real
+ONTO, including missing/corrupt cache, wrong prerequisite digest and failed
+execution. Timing is one local fixture observation, not a hosted CI speedup.
+This is a local byte-output replay building block, not native Actions job
+skipping or a cached GitHub test verdict.
+
+### Retry a dependency-closed subset from one JSONL ledger
+
+The existing collect runner can create one private local ledger that contains
+the expanded declaration, raw start/terminal receipts, and subsequent
+diagnostic observations and retry attempts. No persistent plan/report files:
+
+```sh
+olnm nagoyaction run pipeline.toml --ledger ci.jsonl
+olnm nagoyaction show pipeline.toml --retry-ledger ci.jsonl --diagnose-with olnm erroroadrunner --json
+olnm nagoyaction run pipeline.toml --retry-ledger ci.jsonl --diagnose-with olnm erroroadrunner
+```
+
+If `erroroadrunner` is installed on PATH, omit `--diagnose-with`. If OLNM is
+available only as a shell function, use `--diagnose-with python3 /path/to/olnm.py erroroadrunner`.
+Only the explicitly configured executable is invoked, without a shell.
+The normal nonzero exit of the first failing run is not hidden.
+
+The ledger starts with a `nagoyaction-pipeline-ledger/1` plan header, followed
+by the existing collect receipt records. A retry uses Err-o-RoadRunner's
+existing squad CLI on the latest attempt (temporary private JSON/JSONL
+transport, automatically removed), verifies the original and projected
+declarations, and appends a diagnostic record bound to the preceding bytes
+by SHA-256 plus a new plan header and fresh execution receipts. Each attempt
+has a distinct run ID and retry-parent ID. Preview via show does not write.
+Repeated retries use the latest projected attempt; a successful or
+incomplete attempt is not a retryable failure. No commands from diagnostic
+data are executed. All selected prerequisites actually execute; omitted
+independent jobs are not asserted as restored or passed.
+
+The existing 8 MiB ledger limit applies to every write as well as reads.
+At most 2500 declared steps per attempt are allowed (the diagnostic provider
+accepts 5000 receipt rows). Initial creation is exclusive and uses owner-only
+permissions on POSIX. Each record is compact UTF-8 JSON plus LF; retries
+validate the prior prefix digest on the open ledger before appending.
+A budget failure stops before any further child execution and preserves
+prior complete records. If the child already ran but its terminal record
+cannot fit, the unmatched start is incomplete evidence, not success or
+automatic retry permission. Abrupt interruption likewise leaves its start
+record. This is not a filesystem crash-durability guarantee.
+
+Use a single writer in a trusted workspace; this is not an authenticated
+or concurrently writable audit database. Do not store secrets in expanded
+commands or variables. Keep the ledger private. Unknown termination,
+incomplete or contradictory evidence, network steps, changed declarations,
+malformed ledger records and stale diagnosis hashes refuse retry. The raw
+`--receipt` option for ordinary collect evidence remains unchanged; it does
+not accept ledger headers. The new retry route uses only `--retry-ledger`,
+not separate plan/report/receipt destinations. The replay API above remains
+the separate verified byte-output cache mechanism.
+
+#### Compact historical attempts without another persistent file
+
+```sh
+olnm nagoyaction ledger compact ci.jsonl
+olnm nagoyaction ledger verify ci.jsonl
+olnm nagoyaction ledger history ci.jsonl
+```
+
+An explicit compaction replaces only closed prior attempts (including their
+diagnosis records) with a Base64-embedded standard zlib segment using the
+existing CCCC `DeflateWriter` / `inflate_verified` APIs. Previous compressed
+segments remain byte-identical; the latest plan and receipts remain ordinary
+JSONL, not compressed. The operation checks exact expanded history before
+and after, includes envelope overhead when comparing size, and atomically
+replaces the one private ledger only if smaller. No persistent archive file.
+No-op or unfavorable compression leaves bytes unchanged. The physical ledger
+remains bounded by 8 MiB; expanded history is bounded by 64 MiB. Reserve
+8 MiB for subsequent live appends: compaction refuses to accumulate more
+than 56 MiB of uncompressed archived history and leaves the ledger unchanged.
+
+Retry still reads the bounded physical ledger and checks archive envelopes
+and current prefix hashes, but does not inflate old segments or send them to
+Err-o-RoadRunner. Explicit verify checks CCCC size/SHA-256 and historical
+diagnosis chains, not execution success or independent authenticity.
+History exports the exact original JSONL records to stdout after verification.
+The flattened export is for inspection, not a retry ledger: later diagnosis
+hashes bind the physical representation at the time of their creation.
+A trusted single writer is required; this is not a concurrent audit database,
+a malicious-tampering proof, or a filesystem crash-durability guarantee.
+
 ### Checkout scope conformance
 
 `nagoyalib.role_tests.checkout_scope_report(declared, observed, expected_scope=..., observed_scope=...)`

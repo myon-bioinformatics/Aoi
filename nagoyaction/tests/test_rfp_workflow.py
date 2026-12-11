@@ -603,6 +603,491 @@ class RfpContract(unittest.TestCase):
 
 
 
+    def test_workflow_cache_plan_with_real_onto(self):
+        import runpy
+        from graphlib import CycleError
+        from nagoyalib.checkpoint import workflow_cache_plan
+
+        source = os.environ.get("RFP_ONTO_SOURCE")
+        if not source:
+            self.skipTest("real ONTO is exercised by the RFP CI lane")
+        onto = runpy.run_path(source)
+        order = onto["dependency_order"]
+
+        def job(needs=(), digest="a" * 64, cacheable=True):
+            return {"needs": list(needs), "input_sha256": digest, "cacheable": cacheable}
+
+        baseline = {
+            "source": job(),
+            "python": job(("source",)),
+            "javascript": job(("source",)),
+            "python-tests": job(("python",)),
+            "js-tests": job(("javascript",)),
+            "publish": job(("python-tests", "js-tests"), cacheable=False),
+        }
+        current = copy.deepcopy(baseline)
+        current["python"]["input_sha256"] = "b" * 64
+        result = workflow_cache_plan(baseline, current, dependency_order=order)
+        self.assertEqual(set(result["execute"]), {"python", "python-tests", "publish"})
+        self.assertEqual(set(result["reuse_candidates"]), {"source", "javascript", "js-tests"})
+        self.assertEqual(result["jobs"]["python"]["reasons"], ["input_changed"])
+        self.assertEqual(result["jobs"]["python-tests"]["upstream_execute"], ["python"])
+        self.assertIn("not_cacheable", result["jobs"]["publish"]["reasons"])
+        self.assertNotIn("passed", result)
+        self.assertNotIn("verified_restorations", result)
+
+        # Candidate IDs cannot be passed as completed observations without
+        # independent restoration evidence, even if a later job really ran.
+        graph = onto["Graph"]()
+        for name in current:
+            graph.add(name, "Step")
+        for name, spec in current.items():
+            for dep in spec["needs"]:
+                graph.link(name, "depends", dep)
+        records = [{"id": name,
+                    "status": "restored" if name in result["reuse_candidates"] else "completed"}
+                   for name in result["order"]]
+        conformance = onto["execution_conformance"](
+            graph, records, step_type="Step", dependency_predicate="depends")
+        self.assertFalse(conformance["passed"])
+        self.assertTrue(any(f["kind"] == "unverified_restoration"
+                            for f in conformance["findings"]))
+
+        # An unknown baseline, changed needs, an added job or missing digest
+        # must execute; changing only need order cannot invalidate a job.
+        baseline["source"]["input_sha256"] = None
+        current = copy.deepcopy(baseline)
+        current["source"]["input_sha256"] = "a" * 64
+        current["python"]["input_sha256"] = None
+        current["js-tests"]["needs"] = ["source"]
+        current["new"] = job()
+        current["publish"]["needs"].reverse()
+        report = workflow_cache_plan(baseline, current, dependency_order=order)
+        self.assertEqual(set(report["execute"]), set(current))
+        self.assertIn("unknown_baseline_input", report["jobs"]["source"]["reasons"])
+        self.assertIn("unknown_input", report["jobs"]["python"]["reasons"])
+        self.assertIn("dependencies_changed", report["jobs"]["js-tests"]["reasons"])
+        self.assertIn("new_job", report["jobs"]["new"]["reasons"])
+        self.assertNotIn("dependencies_changed", report["jobs"]["publish"]["reasons"])
+
+        removed = workflow_cache_plan({"old": job(), "keep": job()},
+                                      {"keep": job()}, dependency_order=order)
+        self.assertEqual(removed["removed"], ["old"])
+        self.assertEqual(removed["reuse_candidates"], ["keep"])
+        self.assertEqual(workflow_cache_plan({}, {"new": job()},
+                                            dependency_order=order)["execute"], ["new"])
+        self.assertEqual(workflow_cache_plan({"old": job()}, {},
+                                            dependency_order=order)["removed"], ["old"])
+
+        invalid = [
+            [], {"": job()}, {"a": {}}, {"a": job(("missing",))},
+            {"a": job(digest="not-a-sha")}, {"a": job(cacheable=1)},
+            {"a": job(), "b": job(("a", "a"))}, {"a": {**job(), "needs": "a"}},
+        ]
+        for inventory in invalid:
+            for left, right in ((inventory, {}), ({}, inventory)):
+                with self.subTest(inventory=inventory), self.assertRaises(ValueError):
+                    workflow_cache_plan(left, right, dependency_order=order)
+        cycle = {"a": job(("b",)), "b": job(("a",))}
+        for left, right in ((cycle, {}), ({}, cycle)):
+            with self.assertRaises(CycleError):
+                workflow_cache_plan(left, right, dependency_order=order)
+
+    def test_real_workflow_cache_replay_runs_only_necessary_jobs(self):
+        import runpy
+        from hashlib import sha256
+        from time import perf_counter_ns
+        from nagoyalib.checkpoint import workflow_cache_replay
+
+        source = os.environ.get("RFP_ONTO_SOURCE")
+        if not source:
+            self.skipTest("real ONTO is exercised by the RFP CI lane")
+        onto = runpy.run_path(source)
+        cccc = na._link_provider("cacherecycle")
+        self.assertIsNotNone(cccc)
+        command = "import sys; sys.stdout.buffer.write(sys.argv[1].encode() + b':' + sys.stdin.buffer.read())"
+        runtime = sha256(Path(sys.executable).read_bytes()).hexdigest()
+        deps = {"python": [], "javascript": [], "python-tests": ["python"],
+                "js-tests": ["javascript"], "join": ["python-tests", "js-tests"]}
+        before = {name: name + "-v1" for name in deps}
+        after = {**before, "python": "python-v2"}
+
+        def inventory(labels):
+            return {name: {"needs": needs, "cacheable": name != "join",
+                           "input_sha256": sha256(json.dumps(
+                               [runtime, command, labels[name]], separators=(",", ":")).encode()).hexdigest()}
+                    for name, needs in deps.items()}
+
+        with tempfile.TemporaryDirectory() as directory:
+            cache = cccc.BinaryCache(Path(directory) / "ccz", max_bytes=4096)
+            def replay(reference, observed, receipts, labels, fail=None, limit=4096):
+                calls = []
+                def run_job(name, inputs):
+                    calls.append(name)
+                    code = "raise SystemExit(7)" if name == fail else command
+                    return subprocess.run(
+                        [sys.executable, "-I", "-S", "-B", "-c", code, labels[name]],
+                        input=b"|".join(inputs[k] for k in sorted(inputs)),
+                        capture_output=True, check=True, timeout=10).stdout
+                report, outputs = workflow_cache_replay(
+                    reference, observed, baseline_receipts=receipts, cache=cache,
+                    run_job=run_job, dependency_order=onto["dependency_order"],
+                    graph_factory=onto["Graph"], compare=onto["execution_conformance"],
+                    workers=2, max_output_bytes=limit)
+                return report, outputs, calls
+
+            base, base_outputs, calls = replay({}, inventory(before), {}, before)
+            self.assertTrue(base["conformance"]["passed"])
+            self.assertCountEqual(calls, deps)
+            receipts = {name: row["receipt"] for name, row in base["jobs"].items()
+                        if name != "join"}
+            for name, receipt in receipts.items():
+                data = base_outputs[name]
+                self.assertEqual(receipt["sha256"], sha256(data).hexdigest())
+                cache[receipt["key"]] = data
+
+            start = perf_counter_ns()
+            cold, expected, calls = replay({}, inventory(after), {}, after)
+            cold_ns = perf_counter_ns() - start
+            self.assertTrue(cold["conformance"]["passed"])
+            self.assertCountEqual(calls, deps)
+            start = perf_counter_ns()
+            warm, actual, calls = replay(inventory(before), inventory(after), receipts, after)
+            warm_ns = perf_counter_ns() - start
+            self.assertTrue(warm["conformance"]["passed"])
+            self.assertEqual(actual, expected)
+            self.assertCountEqual(calls, ["python", "python-tests", "join"])
+            self.assertEqual(warm["verified_restorations"], ["javascript", "js-tests"])
+            self.assertEqual(warm["jobs"]["js-tests"]["receipt"], receipts["js-tests"])
+            self.assertEqual(warm["jobs"]["js-tests"]["status"], "restored")
+
+            missing = {name: receipt for name, receipt in receipts.items() if name != "javascript"}
+            report, actual, calls = replay(inventory(before), inventory(after), missing, after)
+            self.assertEqual(actual, expected)
+            self.assertTrue(report["conformance"]["passed"])
+            self.assertCountEqual(calls, deps)
+            self.assertEqual(report["jobs"]["javascript"]["reason"], "missing_receipt")
+            self.assertEqual(report["jobs"]["js-tests"]["reason"], "prerequisite_executed")
+
+            key = receipts["javascript"]["key"]
+            del cache[key]
+            report, actual, calls = replay(inventory(before), inventory(after), receipts, after)
+            self.assertTrue(report["conformance"]["passed"])
+            self.assertEqual(actual, expected)
+            self.assertEqual(report["jobs"]["javascript"]["reason"], "missing_cache")
+            self.assertCountEqual(calls, deps)
+
+            cache[key] = b"bad"
+            report, outputs, calls = replay(inventory(before), inventory(after), receipts, after)
+            self.assertFalse(report["conformance"]["passed"])
+            self.assertEqual(report["jobs"]["javascript"]["error_type"], "IntegrityError")
+            self.assertEqual(report["jobs"]["js-tests"]["status"], "blocked")
+            self.assertEqual(report["jobs"]["join"]["status"], "blocked")
+            self.assertCountEqual(calls, ["python", "python-tests"])
+            self.assertNotIn("javascript", outputs)
+            self.assertEqual(report["verified_restorations"], [])
+
+            cache[key] = base_outputs["javascript"]
+            wrong = copy.deepcopy(receipts)
+            wrong["js-tests"]["prerequisite_sha256"]["javascript"] = "0" * 64
+            report, outputs, calls = replay(inventory(before), inventory(after), wrong, after)
+            self.assertFalse(report["conformance"]["passed"])
+            self.assertEqual(report["jobs"]["js-tests"]["error_type"], "ValueError")
+            self.assertEqual(report["verified_restorations"], ["javascript"])
+            self.assertNotIn("js-tests", outputs)
+            self.assertNotIn("join", calls)
+
+            report, outputs, calls = replay(inventory(before), inventory(after), receipts, after,
+                                             fail="python")
+            self.assertFalse(report["conformance"]["passed"])
+            self.assertEqual(report["jobs"]["python"]["error_type"], "CalledProcessError")
+            self.assertEqual(report["jobs"]["python-tests"]["status"], "blocked")
+            self.assertEqual(report["verified_restorations"], ["javascript", "js-tests"])
+            self.assertEqual(calls, ["python"])
+
+            report, outputs, calls = replay({}, inventory(after), {}, after, limit=1)
+            self.assertFalse(report["conformance"]["passed"])
+            self.assertEqual(outputs, {})
+            self.assertCountEqual(calls, ["python", "javascript"])
+
+            print("WORKFLOW_CACHE_REPLAY_EVIDENCE " + json.dumps({
+                "jobs": len(deps), "cold_executed": len(deps),
+                "warm_executed": 3, "verified_restorations": 2,
+                "cold_ns": cold_ns, "warm_ns": warm_ns,
+                "baseline_ccz_bytes": sum(p.stat().st_size for p in
+                                          (Path(directory) / "ccz").glob("*.ccz")),
+                "same_final_output": True, "missing_cache_executes": True,
+                "corrupt_cache_blocks_dependents": True,
+            }, sort_keys=True), flush=True)
+
+    def test_ledger_write_budget_and_interrupted_execution(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pipeline = {"name": "予算", "_root": root, "failure_policy": "collect",
+                        "step": [{"name": "first", "run": ["fixture", "日本語"],
+                                  "needs": [], "timeout_seconds": 5},
+                                 {"name": "next", "run": ["fixture", "next"],
+                                  "needs": ["first"], "timeout_seconds": 5}]}
+            calls = []
+
+            def runner(argv, **kwargs):
+                calls.append(argv[-1])
+                return SimpleNamespace(returncode=0)
+
+            sample = root / "sample.jsonl"
+            with patch.object(na.secrets, "token_hex", return_value="a" * 32):
+                self.assertEqual(na.run(pipeline, ledger=sample, runner=runner), 0)
+                self.assertEqual(calls, ["日本語", "next"])
+                if os.name == "posix":
+                    self.assertEqual(sample.stat().st_mode & 0o777, 0o600)
+                header, started, *_ = sample.read_bytes().splitlines(keepends=True)
+
+                # Exact byte limits include multibyte UTF-8 and final LF.
+                for limit, expected_rows, expected_calls in (
+                    (len(header) - 1, 0, []),
+                    (len(header) + len(started) - 1, 1, []),
+                    (len(header) + len(started), 2, ["日本語"]),
+                ):
+                    path = root / f"bounded-{limit}.jsonl"
+                    calls.clear()
+                    with self.subTest(limit=limit), patch.object(na, "_LEDGER_LIMIT", limit):
+                        with self.assertRaisesRegex(na.PipelineError, "byte limit"):
+                            na.run(pipeline, ledger=path, runner=runner)
+                        self.assertEqual(calls, expected_calls)
+                        if expected_rows:
+                            data = path.read_bytes()
+                            self.assertLessEqual(len(data), limit)
+                            rows = [json.loads(line) for line in data.splitlines()]
+                            self.assertEqual(len(rows), expected_rows)
+                            if expected_rows == 2:
+                                self.assertEqual(rows[1]["status"], "started")
+                        else:
+                            self.assertFalse(path.exists())
+
+                calls.clear()
+                path = root / "row-limit.jsonl"
+                with patch.object(na, "_LEDGER_MAX_RECEIPTS", 3):
+                    with self.assertRaisesRegex(na.PipelineError, "row budget"):
+                        na.run(pipeline, ledger=path, runner=runner)
+                self.assertFalse(path.exists())
+                self.assertEqual(calls, [])
+
+                def interrupted(argv, **kwargs):
+                    calls.append(argv[-1])
+                    raise KeyboardInterrupt
+
+                path = root / "interrupted.jsonl"
+                with self.assertRaises(KeyboardInterrupt):
+                    na.run(pipeline, ledger=path, runner=interrupted)
+                self.assertEqual(calls, ["日本語"])
+                rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+                self.assertEqual([r.get("status") for r in rows], [None, "started"])
+
+            # Failed appends never manufacture a new file or overwrite evidence.
+            missing = root / "missing.jsonl"
+            with self.assertRaises(na.PipelineError):
+                na._append_ledger_bytes(missing, b"{}\n")
+            self.assertFalse(missing.exists())
+            path.write_bytes(b'{"incomplete":')
+            with self.assertRaisesRegex(na.PipelineError, "incomplete record"):
+                na._append_ledger_bytes(path, b"{}\n")
+            self.assertEqual(path.read_bytes(), b'{"incomplete":')
+            original = sample.read_bytes()
+            with self.assertRaisesRegex(na.PipelineError, "changed after diagnosis"):
+                na._append_ledger_bytes(sample, b"{}\n", prefix_sha256="0" * 64)
+            self.assertEqual(sample.read_bytes(), original)
+
+    def test_retry_from_erroroadrunner_observation_runs_dependency_closed_subset(self):
+        # The RFP lane supplies the real, pinned diagnostic CLI. No persisted
+        # plan/report files are needed; the original ledger remains a prefix.
+        source = os.environ.get("RFP_ERROR_SOURCE")
+        if not source:
+            self.skipTest("real Err-o-RoadRunner is exercised by the RFP CI lane")
+        source = Path(source).resolve()
+        self.assertTrue(source.is_file(), source)
+        from hashlib import sha256
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            helper = root / "job.py"
+            helper.write_text("import sys\nfrom pathlib import Path\n"
+                              "with Path('calls.txt').open('a') as f: f.write(sys.argv[1] + '\\n')\n"
+                              "raise SystemExit(7 if sys.argv[1] == 'python' and Path('fail').exists() else 0)\n",
+                              encoding="utf-8")
+            (root / "fail").touch()
+            specs = [("prepare", []), ("python", ["prepare"]),
+                     ("python-tests", ["python"]), ("javascript", []),
+                     ("js-tests", ["javascript"])]
+            text = 'name = "demo"\nfailure_policy = "collect"\n'
+            for name, needs in specs:
+                text += ('\n[[step]]\nname = ' + json.dumps(name) + '\nrun = ' +
+                         json.dumps([sys.executable, "-I", "-S", "-B", "job.py", name]) +
+                         '\nneeds = ' + json.dumps(needs) + '\ntimeout_seconds = 10\n')
+            pipeline = root / "pipeline.toml"
+            pipeline.write_text(text, encoding="utf-8")
+            checkout_entry = Path(na.__file__).resolve()
+            # Ordinary run/show/retry must work with only the distributed entry.
+            # Explicit ledger compression still uses the enrolled CCCC provider.
+            entry = root / "nagoyaction.py"
+            entry.write_bytes(checkout_entry.read_bytes())
+            def cli(*args):
+                target = checkout_entry if args[0] == "ledger" else entry
+                return subprocess.run([sys.executable, "-I", "-S", str(target), *map(str, args)],
+                                      cwd=root, capture_output=True, text=True, timeout=90)
+            def read_rows():
+                return [json.loads(line) for line in ledger.read_bytes().split(b"\n") if line]
+
+            ledger = root / "ci.jsonl"
+            first = cli("run", pipeline, "--ledger", ledger)
+            self.assertEqual(first.returncode, 7, first.stdout + first.stderr)
+            before = ledger.read_bytes()
+            raw = read_rows()
+            self.assertEqual(raw[0]["kind"], "plan")
+            self.assertEqual(raw[0]["plan"], json.loads(cli("show", pipeline, "--json").stdout))
+            self.assertEqual(raw[0]["run_id"], raw[1]["run_id"])
+            self.assertEqual(cli("run", pipeline, "--ledger", ledger).returncode, 2)
+            self.assertEqual(ledger.read_bytes(), before)
+            opts = ("--retry-ledger", ledger, "--diagnose-with", sys.executable, source)
+            first_calls = (root / "calls.txt").read_bytes()
+            shown = cli("show", pipeline, "--json", *opts)
+            self.assertEqual(shown.returncode, 0, shown.stderr)
+            projected = json.loads(shown.stdout)
+            self.assertEqual(projected["name"], "demo:retry")
+            self.assertEqual([x["name"] for x in projected["steps"]],
+                             ["prepare", "python", "python-tests"])
+            self.assertEqual(ledger.read_bytes(), before)
+            self.assertEqual((root / "calls.txt").read_bytes(), first_calls)
+            # A second ordinary failure can be diagnosed again from the latest
+            # projected plan, without creating another file or losing history.
+            (root / "calls.txt").unlink()
+            result = cli("run", pipeline, *opts)
+            self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+            self.assertEqual((root / "calls.txt").read_text().splitlines(),
+                             ["prepare", "python"])
+            second = ledger.read_bytes()
+            self.assertTrue(second.startswith(before))
+            rows = read_rows()
+            diagnosis, header = rows[len(raw):len(raw) + 2]
+            self.assertEqual(diagnosis["kind"], "diagnosis")
+            self.assertEqual(diagnosis["prefix_sha256"], sha256(before).hexdigest())
+            self.assertFalse(diagnosis["observation"]["provenance_verified"])
+            self.assertFalse(diagnosis["observation"]["rerun_performed"])
+            self.assertEqual(header["retry_of"], raw[0]["run_id"])
+            self.assertEqual(header["plan"], projected)
+            self.assertNotEqual(header["run_id"], raw[0]["run_id"])
+
+            # Compact the closed first attempt; leave the latest failed attempt
+            # readable and prove that retry never needs historical inflation.
+            from unittest.mock import patch
+            original_scan = na._ledger_scan(second)
+            old_bytes = original_scan["latest_start"] - original_scan["archive_end"]
+            with patch.object(na, "_LEDGER_HISTORY_LIMIT", na._LEDGER_LIMIT + old_bytes - 1):
+                refused = na._compact_ledger(ledger)
+                self.assertFalse(refused["compacted"])
+                self.assertEqual(refused["reason"], "archive_budget")
+                self.assertEqual(ledger.read_bytes(), second)
+            packed = cli("ledger", "compact", ledger)
+            self.assertEqual(packed.returncode, 0, packed.stderr)
+            stats = json.loads(packed.stdout)
+            self.assertTrue(stats["compacted"], stats)
+            self.assertLess(stats["after_bytes"], stats["before_bytes"])
+            self.assertEqual(stats["expanded_bytes"], len(second))
+            self.assertEqual(cli("ledger", "history", ledger).stdout.encode("utf-8"), second)
+            compacted = ledger.read_bytes()
+            self.assertEqual(read_rows()[0]["kind"], "archive")
+            self.assertEqual(json.loads(cli("ledger", "verify", ledger).stdout)["archives"], 1)
+            self.assertFalse(json.loads(cli("ledger", "compact", ledger).stdout)["compacted"])
+            self.assertEqual(ledger.read_bytes(), compacted)
+            # The hot path checks the envelope without calling the inflater.
+            provider = na._link_provider("cacherecycle")
+            with patch.object(provider, "inflate_verified", side_effect=AssertionError("unexpected inflation")):
+                scan = na._ledger_scan(compacted)
+                self.assertEqual(len(scan["attempts"]), 1)
+                self.assertEqual(scan["attempts"][0]["run_id"], header["run_id"])
+                projected, _ = na._retry_projection(
+                    na.load(pipeline),
+                    __import__("types").SimpleNamespace(cmd="show", retry_ledger=ledger,
+                                                       diagnose_with=[sys.executable, str(source)]), {})
+                self.assertEqual([step["name"] for step in projected["step"]],
+                                 ["prepare", "python", "python-tests"])
+
+            (root / "fail").unlink()
+            (root / "calls.txt").unlink()
+            result = cli("run", pipeline, *opts)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual((root / "calls.txt").read_text().splitlines(),
+                             ["prepare", "python", "python-tests"])
+            self.assertTrue(ledger.read_bytes().startswith(compacted))
+            rows = read_rows()
+            history = cli("ledger", "history", ledger)
+            self.assertEqual(history.returncode, 0, history.stderr)
+            expanded = history.stdout.encode("utf-8")
+            self.assertTrue(expanded.startswith(second))
+            expanded_rows = [json.loads(line) for line in expanded.split(b"\n") if line]
+            self.assertEqual(sum(row.get("kind") == "plan" for row in expanded_rows), 3)
+            self.assertEqual(sum(row.get("kind") == "diagnosis" for row in expanded_rows), 2)
+            again = json.loads(cli("ledger", "compact", ledger).stdout)
+            self.assertTrue(again["compacted"], again)
+            self.assertEqual(again["archives"], 2)
+            self.assertEqual(cli("ledger", "history", ledger).stdout.encode("utf-8"), expanded)
+            self.assertFalse(json.loads(cli("ledger", "verify", ledger).stdout)["execution_verified"])
+            self.assertFalse(list(root.glob(".ledger-*")))
+            # Tamper with stored payload while retaining the original digest,
+            # then recompute the envelope to exercise CCCC's inner validation.
+            final_packed = ledger.read_bytes()
+            corrupt = read_rows()
+            corrupt[0]["data"] = "AAAA"
+            ledger.write_bytes(b"".join(na._ledger_line(row) for row in corrupt))
+            self.assertEqual(cli("ledger", "verify", ledger).returncode, 2)
+            corrupt[0]["record_sha256"] = na._ledger_archive_digest(corrupt[0])
+            ledger.write_bytes(b"".join(na._ledger_line(row) for row in corrupt))
+            corrupt_bytes = ledger.read_bytes()
+            self.assertEqual(cli("ledger", "verify", ledger).returncode, 2)
+            self.assertEqual(cli("ledger", "compact", ledger).returncode, 2)
+            self.assertEqual(ledger.read_bytes(), corrupt_bytes)
+            ledger.write_bytes(final_packed)
+            self.assertEqual(list(root.glob("*.json")), [])
+            self.assertEqual(list(root.glob("*.jsonl")), [ledger])
+            final = ledger.read_bytes()
+            self.assertEqual(cli("run", pipeline, *opts).returncode, 2)
+            self.assertEqual(cli("run", pipeline, *opts, "--receipt", root / "other").returncode, 2)
+            self.assertEqual(ledger.read_bytes(), final)
+            self.assertFalse((root / "other").exists())
+
+            for mutation in ("incomplete", "wrong_run", "wrong_plan", "bad_prefix", "duplicate_key"):
+                altered = copy.deepcopy(raw if mutation != "bad_prefix" else expanded_rows)
+                if mutation == "incomplete":
+                    altered = altered[:2]
+                elif mutation == "wrong_run":
+                    altered[1]["run_id"] = "0" * 32
+                elif mutation == "wrong_plan":
+                    altered[0]["plan"]["steps"][1]["expanded_run"] = ["changed"]
+                elif mutation == "bad_prefix":
+                    altered[len(raw)]["prefix_sha256"] = "0" * 64
+                data = b"".join((json.dumps(row) + "\n").encode() for row in altered)
+                if mutation == "duplicate_key":
+                    data = data.replace(b'{"schema":', b'{"kind":"plan","schema":', 1)
+                ledger.write_bytes(data)
+                with self.subTest(mutation=mutation):
+                    self.assertEqual(cli("show", pipeline, "--json", *opts).returncode, 2)
+                    self.assertEqual(ledger.read_bytes(), data)
+            ledger.write_bytes(before)
+            changed = text.replace('"job.py", "python"', '"job.py", "changed"')
+            pipeline.write_text(changed, encoding="utf-8")
+            self.assertNotEqual(changed, text)
+            self.assertEqual(cli("show", pipeline, "--json", *opts).returncode, 2)
+            self.assertEqual(ledger.read_bytes(), before)
+            print("RETRY_LEDGER_EVIDENCE " + json.dumps({
+                "persistent_jsonl_files": 1, "persistent_json_files": 0,
+                "attempts": 3, "diagnoses": 2, "final_retry_executed": 3,
+                "original_pipeline_steps": 5, "real_erroroadrunner": True,
+                "archived_segments": 2, "expanded_bytes": len(expanded),
+                "compacted_bytes": len(final_packed),
+            }, sort_keys=True), flush=True)
+
     def test_real_checkpoint_replay_rejects_unverified_skip(self):
         # The existing RFP lane supplies canonical ONTO and cli_args checkouts.
         # Normal pytest runs without those explicit sources do not claim coverage.

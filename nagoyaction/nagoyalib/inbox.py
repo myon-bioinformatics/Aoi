@@ -6,7 +6,7 @@ orchestration are intentionally deferred from this initial main rollout.
 """
 from __future__ import annotations
 
-import argparse, hashlib, http.client, json, os, re, subprocess, sys, urllib.error, urllib.request
+import argparse, hashlib, json, os, re, subprocess, sys
 from dataclasses import asdict; from pathlib import Path
 
 # Dispatch before importing the question reader. The intake implementation and
@@ -32,7 +32,12 @@ from queryulib.bank import cache_key, lookup, prepare
 
 from queryulib.ask import set_teams
 from aoi_npb import TEAMS as _NPB_TEAMS
+from nagoyalib import load_cli_args
 
+_ghi = load_cli_args().load_vendored(
+    "nagoyaction_inbox_gh_identity",
+    Path(__file__).resolve().parents[1] / "vendor/gh_identity.py",
+)
 set_teams(_NPB_TEAMS)
 
 
@@ -132,34 +137,12 @@ class GitHub:
         ):
             raise ValueError("repository / issue が不正")
         self.repository, self.issue = repository, issue
-        self.base = f"https://api.github.com/repos/{repository}"
-
-    def call(self, path, body=None, method=None):
-        req = urllib.request.Request(
-            self.base + path,
-            data=None if body is None else json.dumps(body).encode(),
-            method=method,
-            headers={
-                "Authorization": "Bearer " + os.environ["GH_TOKEN"],
-                "Accept": "application/vnd.github+json",
-                "Content-Type": "application/json",
-                "X-GitHub-Api-Version": "2022-11-28",
-                "User-Agent": "Aoi-inbox",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=30) as response:
-            return json.load(response)
+        self.comments_path = f"repos/{repository}/issues/{issue}/comments"
 
     def comments(self):
-        rows, page = [], 1
-        while True:
-            batch = self.call(
-                f"/issues/{self.issue}/comments?per_page=100&page={page}"
-            )
-            rows.extend(batch)
-            if len(batch) < 100:
-                return rows
-            page += 1
+        # Intake needs full bodies and author_association; summary projections
+        # cannot establish either the command or its authorization.
+        return _ghi.pages(self.comments_path, transport="urllib", timeout=30)
 
     def reply(self, key, body, comments):
         marker = f"{MARKER}{key} -->"
@@ -170,9 +153,12 @@ class GitHub:
         ):
             return
         safe = body[:50000].replace("@", "＠")
-        comment = self.call(
-            f"/issues/{self.issue}/comments", {"body": marker + "\n" + safe}
+        comment = _ghi.request(
+            "POST", self.comments_path, {"body": marker + "\n" + safe},
+            transport="urllib", timeout=30, mutating=True,
         )
+        if not isinstance(comment, dict):
+            raise _ghi.Error("invalid_json", uncertain=True)
         comments.append(comment)
 
 
@@ -320,14 +306,14 @@ def reply_saved(api, state, key, body, comments):
     try:
         api.reply(key, body, comments)
     except (
-        urllib.error.URLError,
+        _ghi.Error,
         OSError,
-        http.client.HTTPException,
         json.JSONDecodeError,
     ) as exc:
-        atomic_json(
-            pending, {"key": key, "error": f"{type(exc).__name__}: {exc}"}
-        )
+        failure = {"key": key, "error": f"{type(exc).__name__}: {exc}"}
+        if isinstance(exc, _ghi.Error):
+            failure["uncertain"] = exc.uncertain
+        atomic_json(pending, failure)
         state.save()
         print(f"返信を次回へ保留: {key}: {type(exc).__name__}", file=sys.stderr)
         return False

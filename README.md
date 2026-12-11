@@ -602,6 +602,45 @@ execution. Timing is one local fixture observation, not a hosted CI speedup.
 This is a local byte-output replay building block, not native Actions job
 skipping or a cached GitHub test verdict.
 
+### Retry a dependency-closed subset from one JSONL ledger
+
+The existing collect runner can create one private local ledger that contains
+the expanded declaration, raw start/terminal receipts, and subsequent
+diagnostic observations and retry attempts. No persistent plan/report files:
+
+```sh
+olnm nagoyaction run pipeline.toml --ledger ci.jsonl
+olnm nagoyaction show pipeline.toml --retry-ledger ci.jsonl --diagnose-with olnm erroroadrunner --json
+olnm nagoyaction run pipeline.toml --retry-ledger ci.jsonl --diagnose-with olnm erroroadrunner
+```
+
+If `erroroadrunner` is installed on PATH, omit `--diagnose-with`. If OLNM is
+available only as a shell function, use `--diagnose-with python3 /path/to/olnm.py erroroadrunner`.
+Only the explicitly configured executable is invoked, without a shell.
+The normal nonzero exit of the first failing run is not hidden.
+
+The ledger starts with a `nagoyaction-pipeline-ledger/1` plan header, followed
+by the existing collect receipt records. A retry uses Err-o-RoadRunner's
+existing squad CLI on the latest attempt (temporary private JSON/JSONL
+transport, automatically removed), verifies the original and projected
+declarations, and appends a diagnostic record bound to the preceding bytes
+by SHA-256 plus a new plan header and fresh execution receipts. Each attempt
+has a distinct run ID and retry-parent ID. Preview via show does not write.
+Repeated retries use the latest projected attempt; a successful or
+incomplete attempt is not a retryable failure. No commands from diagnostic
+data are executed. All selected prerequisites actually execute; omitted
+independent jobs are not asserted as restored or passed.
+
+Use a single writer in a trusted workspace; this is not an authenticated
+or concurrently writable audit database. Do not store secrets in expanded
+commands or variables. Keep the ledger private. Unknown termination,
+incomplete or contradictory evidence, network steps, changed declarations,
+malformed ledger records and stale diagnosis hashes refuse retry. The raw
+`--receipt` option for ordinary collect evidence remains unchanged; it does
+not accept ledger headers. The new retry route uses only `--retry-ledger`,
+not separate plan/report/receipt destinations. The replay API above remains
+the separate verified byte-output cache mechanism.
+
 ### Checkout scope conformance
 
 `nagoyalib.role_tests.checkout_scope_report(declared, observed, expected_scope=..., observed_scope=...)`

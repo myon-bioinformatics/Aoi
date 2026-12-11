@@ -820,6 +820,127 @@ class RfpContract(unittest.TestCase):
                 "corrupt_cache_blocks_dependents": True,
             }, sort_keys=True), flush=True)
 
+    def test_retry_from_erroroadrunner_observation_runs_dependency_closed_subset(self):
+        # The RFP lane supplies the real, pinned diagnostic CLI. No persisted
+        # plan/report files are needed; the original ledger remains a prefix.
+        source = os.environ.get("RFP_ERROR_SOURCE")
+        if not source:
+            self.skipTest("real Err-o-RoadRunner is exercised by the RFP CI lane")
+        source = Path(source).resolve()
+        self.assertTrue(source.is_file(), source)
+        from hashlib import sha256
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            helper = root / "job.py"
+            helper.write_text("import sys\nfrom pathlib import Path\n"
+                              "with Path('calls.txt').open('a') as f: f.write(sys.argv[1] + '\\n')\n"
+                              "raise SystemExit(7 if sys.argv[1] == 'python' and Path('fail').exists() else 0)\n",
+                              encoding="utf-8")
+            (root / "fail").touch()
+            specs = [("prepare", []), ("python", ["prepare"]),
+                     ("python-tests", ["python"]), ("javascript", []),
+                     ("js-tests", ["javascript"])]
+            text = 'name = "demo"\nfailure_policy = "collect"\n'
+            for name, needs in specs:
+                text += ('\n[[step]]\nname = ' + json.dumps(name) + '\nrun = ' +
+                         json.dumps([sys.executable, "-I", "-S", "-B", "job.py", name]) +
+                         '\nneeds = ' + json.dumps(needs) + '\ntimeout_seconds = 10\n')
+            pipeline = root / "pipeline.toml"
+            pipeline.write_text(text, encoding="utf-8")
+            entry = Path(na.__file__).resolve()
+            def cli(*args):
+                return subprocess.run([sys.executable, "-S", str(entry), *map(str, args)],
+                                      cwd=root, capture_output=True, text=True, timeout=90)
+            def read_rows():
+                return [json.loads(line) for line in ledger.read_bytes().split(b"\n") if line]
+
+            ledger = root / "ci.jsonl"
+            first = cli("run", pipeline, "--ledger", ledger)
+            self.assertEqual(first.returncode, 7, first.stdout + first.stderr)
+            before = ledger.read_bytes()
+            raw = read_rows()
+            self.assertEqual(raw[0]["kind"], "plan")
+            self.assertEqual(raw[0]["plan"], json.loads(cli("show", pipeline, "--json").stdout))
+            self.assertEqual(raw[0]["run_id"], raw[1]["run_id"])
+            self.assertEqual(cli("run", pipeline, "--ledger", ledger).returncode, 2)
+            self.assertEqual(ledger.read_bytes(), before)
+            opts = ("--retry-ledger", ledger, "--diagnose-with", sys.executable, source)
+            first_calls = (root / "calls.txt").read_bytes()
+            shown = cli("show", pipeline, "--json", *opts)
+            self.assertEqual(shown.returncode, 0, shown.stderr)
+            projected = json.loads(shown.stdout)
+            self.assertEqual(projected["name"], "demo:retry")
+            self.assertEqual([x["name"] for x in projected["steps"]],
+                             ["prepare", "python", "python-tests"])
+            self.assertEqual(ledger.read_bytes(), before)
+            self.assertEqual((root / "calls.txt").read_bytes(), first_calls)
+            # A second ordinary failure can be diagnosed again from the latest
+            # projected plan, without creating another file or losing history.
+            (root / "calls.txt").unlink()
+            result = cli("run", pipeline, *opts)
+            self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+            self.assertEqual((root / "calls.txt").read_text().splitlines(),
+                             ["prepare", "python"])
+            second = ledger.read_bytes()
+            self.assertTrue(second.startswith(before))
+            rows = read_rows()
+            diagnosis, header = rows[len(raw):len(raw) + 2]
+            self.assertEqual(diagnosis["kind"], "diagnosis")
+            self.assertEqual(diagnosis["prefix_sha256"], sha256(before).hexdigest())
+            self.assertFalse(diagnosis["observation"]["provenance_verified"])
+            self.assertFalse(diagnosis["observation"]["rerun_performed"])
+            self.assertEqual(header["retry_of"], raw[0]["run_id"])
+            self.assertEqual(header["plan"], projected)
+            self.assertNotEqual(header["run_id"], raw[0]["run_id"])
+
+            (root / "fail").unlink()
+            (root / "calls.txt").unlink()
+            result = cli("run", pipeline, *opts)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual((root / "calls.txt").read_text().splitlines(),
+                             ["prepare", "python", "python-tests"])
+            self.assertTrue(ledger.read_bytes().startswith(second))
+            rows = read_rows()
+            self.assertEqual(sum(row.get("kind") == "plan" for row in rows), 3)
+            self.assertEqual(sum(row.get("kind") == "diagnosis" for row in rows), 2)
+            self.assertEqual(list(root.glob("*.json")), [])
+            self.assertEqual(list(root.glob("*.jsonl")), [ledger])
+            final = ledger.read_bytes()
+            self.assertEqual(cli("run", pipeline, *opts).returncode, 2)
+            self.assertEqual(cli("run", pipeline, *opts, "--receipt", root / "other").returncode, 2)
+            self.assertEqual(ledger.read_bytes(), final)
+            self.assertFalse((root / "other").exists())
+
+            for mutation in ("incomplete", "wrong_run", "wrong_plan", "bad_prefix", "duplicate_key"):
+                altered = copy.deepcopy(raw if mutation != "bad_prefix" else rows)
+                if mutation == "incomplete":
+                    altered = altered[:2]
+                elif mutation == "wrong_run":
+                    altered[1]["run_id"] = "0" * 32
+                elif mutation == "wrong_plan":
+                    altered[0]["plan"]["steps"][1]["expanded_run"] = ["changed"]
+                elif mutation == "bad_prefix":
+                    altered[len(raw)]["prefix_sha256"] = "0" * 64
+                data = b"".join((json.dumps(row) + "\n").encode() for row in altered)
+                if mutation == "duplicate_key":
+                    data = data.replace(b'{"schema":', b'{"kind":"plan","schema":', 1)
+                ledger.write_bytes(data)
+                with self.subTest(mutation=mutation):
+                    self.assertEqual(cli("show", pipeline, "--json", *opts).returncode, 2)
+                    self.assertEqual(ledger.read_bytes(), data)
+            ledger.write_bytes(before)
+            changed = text.replace('"job.py", "python"', '"job.py", "changed"')
+            pipeline.write_text(changed, encoding="utf-8")
+            self.assertNotEqual(changed, text)
+            self.assertEqual(cli("show", pipeline, "--json", *opts).returncode, 2)
+            self.assertEqual(ledger.read_bytes(), before)
+            print("RETRY_LEDGER_EVIDENCE " + json.dumps({
+                "persistent_jsonl_files": 1, "persistent_json_files": 0,
+                "attempts": 3, "diagnoses": 2, "final_retry_executed": 3,
+                "original_pipeline_steps": 5, "real_erroroadrunner": True,
+            }, sort_keys=True), flush=True)
+
     def test_real_checkpoint_replay_rejects_unverified_skip(self):
         # The existing RFP lane supplies canonical ONTO and cli_args checkouts.
         # Normal pytest runs without those explicit sources do not claim coverage.

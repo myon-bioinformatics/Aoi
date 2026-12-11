@@ -93,6 +93,18 @@ jobs:
             /talkcompress.py
             /RulePeerCodec/
           sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/Err-o-RoadRunner
+          ref: 0f43af5df694fe3d3a24469ec4b8d436e11838fe # #203 integrated; CI 48774209949 succeeded
+          path: .test-deps/erroroadrunner
+          persist-credentials: false
+          sparse-checkout: |
+            /erroroadrunner.py
+            /errlib/
+            /pyproject.toml
+            /LICENSE
+          sparse-checkout-cone-mode: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         id: rfp_python
         with:
@@ -108,6 +120,7 @@ jobs:
         run: npm ci --prefix .test-deps/xprobe/tests/js --no-audit --no-fund
       - name: Verify real RFP workflow contract
         env:
+          RFP_ERROR_SOURCE: ${{ github.workspace }}/.test-deps/erroroadrunner/erroroadrunner.py
           RFP_XPROBE_SOURCE: ${{ github.workspace }}/.test-deps/xprobe/xprobe.py
           RFP_ONTO_SOURCE: ${{ github.workspace }}/.test-deps/onto/onto.py
           RFP_SAKA_SOURCE: ${{ github.workspace }}/.test-deps/saka/sakalib/metrics.py

@@ -2816,12 +2816,128 @@ def _assets_main(argv=None) -> int:
     return int(bool(args.strict and failed))
 
 
+_NON_ENGLISH_RE = re.compile(
+    r"[\u3000-\u303f\u3040-\u309f\u30a0-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff01-\uff60\uffe0-\uffef]+"
+)
+_LOCALE_SKIP_TAGS = frozenset({"script", "style", "noscript", "template", "code", "pre"})
+_LOCALE_ATTRS = ("aria-label", "title", "placeholder", "alt")
+
+
+def _is_hidden_element(node: _Element) -> bool:
+    if "hidden" in node.attributes:
+        return True
+    style = (node.attributes.get("style") or "").lower().replace(" ", "")
+    return "display:none" in style or "visibility:hidden" in style
+
+
+def _matches_lang(lang_attr: str | None, target_lang: str) -> bool:
+    if not lang_attr:
+        return True
+    norm = lang_attr.strip().lower().split("-", 1)[0]
+    target = target_lang.strip().lower().split("-", 1)[0]
+    return norm == target
+
+
+def find_non_english(
+    html: str,
+    *,
+    target_lang: str = "en",
+    allow_lang_subtrees: bool = True,
+    allow_patterns: tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    """Find non-English (Japanese/CJK/fullwidth) text or UI attributes in static HTML."""
+    if not isinstance(html, str):
+        raise ValueError("html must be a string")
+    compiled_allow = [re.compile(p) for p in allow_patterns]
+    tree = HtmlTree(html)
+    findings: list[dict[str, Any]] = []
+
+    def allowed(text: str) -> bool:
+        return any(rx.search(text) for rx in compiled_allow)
+
+    def walk(node: _Element, active_lang: str) -> None:
+        if node.tag in _LOCALE_SKIP_TAGS or _is_hidden_element(node):
+            return
+        node_lang = node.attributes.get("lang")
+        next_lang = node_lang.strip().lower() if node_lang else active_lang
+        if allow_lang_subtrees and node_lang and not _matches_lang(node_lang, target_lang):
+            return
+        for attr in _LOCALE_ATTRS:
+            val = node.attributes.get(attr)
+            if val and _NON_ENGLISH_RE.search(val) and not allowed(val):
+                findings.append({
+                    "kind": "attr",
+                    "tag": node.tag,
+                    "attr": attr,
+                    "text": val.strip(),
+                    "matches": _NON_ENGLISH_RE.findall(val),
+                })
+        for child in node.children:
+            if isinstance(child, _TextNode):
+                text = child.data.strip()
+                if text and _NON_ENGLISH_RE.search(text) and not allowed(text):
+                    findings.append({
+                        "kind": "text",
+                        "tag": node.tag,
+                        "attr": None,
+                        "text": text,
+                        "matches": _NON_ENGLISH_RE.findall(text),
+                    })
+            elif isinstance(child, _Element):
+                walk(child, next_lang)
+
+    walk(tree.root, target_lang)
+    return findings
+
+
+def _locale_observe(
+    html: str,
+    *,
+    target_lang: str = "en",
+    allow_lang_subtrees: bool = True,
+    allow_patterns: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    findings = find_non_english(
+        html,
+        target_lang=target_lang,
+        allow_lang_subtrees=allow_lang_subtrees,
+        allow_patterns=allow_patterns,
+    )
+    return {
+        "status": "clean" if not findings else "found",
+        "target_lang": target_lang,
+        "count": len(findings),
+        "findings": findings,
+    }
+
+
+def _locale_main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Find non-English text or attributes in static HTML")
+    ap.add_argument("path", help="HTML file path (or - for stdin)")
+    ap.add_argument("--lang", default="en", help="Expected target language (default: en)")
+    ap.add_argument("--allow", action="append", default=[], help="Regex pattern to allow")
+    ap.add_argument("--json", action="store_true", help="Print JSON report")
+    ap.add_argument("--strict", action="store_true", help="Exit 1 when non-English text is found")
+    args = ap.parse_args(argv)
+    html = sys.stdin.read() if args.path == "-" else Path(args.path).read_text(encoding="utf-8")
+    report = _locale_observe(html, target_lang=args.lang, allow_patterns=tuple(args.allow))
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(f"{report['status']}: target_lang={report['target_lang']} count={report['count']}")
+        for item in report["findings"]:
+            where = f"{item['tag']}[{item['attr']}]" if item["attr"] else item["tag"]
+            print(f"  [{item['kind']}] {where}: {item['text']}")
+    return int(bool(args.strict and report["count"] > 0))
+
+
 assets = SimpleNamespace(observe=_assets_observe, observe_capture=_assets_observe_capture, main=_assets_main)
 structure = SimpleNamespace(compare=_structure_compare, main=_structure_main)
 references = SimpleNamespace(observe=_references_observe, observe_capture=_references_observe_capture, main=_references_main)
 emoji = SimpleNamespace(observe=_emoji_observe, observe_snapshot=_emoji_observe_snapshot, summarize=_emoji_summarize, emoji_sequences=emoji_sequences, main=_emoji_main)
 names = SimpleNamespace(observe=_names_observe, observe_capture=_names_observe_capture, summarize=_names_summarize, parse_aria_snapshot=parse_aria_snapshot, compare_aria_snapshot=compare_aria_snapshot, main=_names_main)
 headings = SimpleNamespace(observe=_headings_observe, observe_capture=_headings_observe_capture, summarize=_headings_summarize, main=_headings_main)
+locale = SimpleNamespace(observe=_locale_observe, find_non_english=find_non_english, main=_locale_main)
 web = SimpleNamespace(observe=_web_observe, source_inventory=source_inventory, main=_web_main)
 github = SimpleNamespace(observe=_github_observe, main=_github_main)
 
@@ -2829,10 +2945,10 @@ github = SimpleNamespace(observe=_github_observe, main=_github_main)
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / emoji / web / github
+    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / emoji / locale / web / github
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="\U0001f50e 取得済みページをオフラインで再解析する",
-                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · \U0001f600 emoji · \U0001f310 web · \U0001f419 github "
+                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · \U0001f600 emoji · \U0001f310 locale · web · \U0001f419 github "
                                         "（python blueprobe.py <tool> --help）")
     ap.add_argument("url", nargs="?", help="HTTP(S) URL to fetch and classify with curl")
     ap.add_argument("--source", help="取得元モジュール名 (例: html_source)")

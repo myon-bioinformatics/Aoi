@@ -59,6 +59,43 @@ class LocalePropositionsTests(unittest.TestCase):
         self.assertIs(report["propositions"][0]["verdict"], True)
         self.assertIsNone(report["propositions"][1]["verdict"])
 
+    def test_duplicate_id_cannot_hide_a_distinct_scope(self) -> None:
+        for second in (
+            {"id": "same", "kind": "browser", "action": "open:en"},
+            {"id": " same ", "kind": "static", "route": "/other/"},
+            {"id": "same", "kind": "static", "route": "/en/"},
+        ):
+            with self.subTest(second=second), self.assertRaisesRegex(ValueError, "duplicate target id"):
+                generate_locale_propositions([
+                    {"id": "same", "kind": "static", "route": "/en/"},
+                    second,
+                ])
+
+    def test_missing_observation_is_not_clean_and_does_not_stop_other_checks(self) -> None:
+        targets = [
+            {"id": "home", "kind": "static", "route": "/en/"},
+            {"id": "world", "kind": "browser", "action": "select_lang:en"},
+        ]
+        for observed, verdict in (([], "Inconclusive"), ([{"text": "未翻訳"}], "Rejected")):
+            with self.subTest(verdict=verdict):
+                report = evaluate_locale_propositions(
+                    targets, run_static=lambda _: None, run_browser=lambda _: observed,
+                )
+                self.assertEqual(report["verdict"], verdict)
+                self.assertEqual(report["steps_run"], 2)
+                self.assertIsNone(report["propositions"][0]["findings"])
+                self.assertIsNone(report["propositions"][0]["verdict"])
+                self.assertFalse(report["propositions"][0]["skipped"])
+
+    def test_invalid_empty_observations_do_not_pass(self) -> None:
+        targets = [{"id": "home", "kind": "static", "route": "/en/"}]
+        for invalid in ("", b"", bytearray(), {}, set(), False, 0):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "invalid findings"):
+                evaluate_locale_propositions(targets, run_static=lambda _: invalid)
+        for invalid in (True, 12, [], {"name": "home"}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                generate_locale_propositions([{"id": invalid, "kind": "static", "route": "/en/"}])
+
     def test_all_clean_is_supported(self) -> None:
         report = evaluate_locale_propositions(
             [

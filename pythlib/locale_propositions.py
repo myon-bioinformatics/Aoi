@@ -11,6 +11,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from pythlib.conditions import compare_condition
+
 
 def generate_locale_propositions(
     targets: Sequence[Mapping[str, Any]],
@@ -23,6 +25,7 @@ def generate_locale_propositions(
     if not isinstance(target_lang, str) or not target_lang.strip():
         raise ValueError("target_lang must be a non-empty string")
 
+    seen_ids: set[str] = set()
     seen_keys: set[tuple[str, str, str]] = set()
     static_props: list[dict[str, Any]] = []
     browser_props: list[dict[str, Any]] = []
@@ -30,13 +33,19 @@ def generate_locale_propositions(
     for idx, raw in enumerate(targets):
         if not isinstance(raw, Mapping):
             raise ValueError(f"target[{idx}] must be a mapping")
-        tid = str(raw.get("id") or "").strip()
-        kind = str(raw.get("kind") or "").strip()
-        locator = str(raw.get("locator") or raw.get("route") or raw.get("action") or "").strip()
+        tid, kind = raw.get("id"), raw.get("kind")
+        locator = raw.get("locator") or raw.get("route") or raw.get("action")
+        if not all(isinstance(value, str) and value.strip()
+                   for value in (tid, kind, locator)):
+            raise ValueError(f"target[{idx}] requires nonblank string id, kind and locator")
+        tid, kind, locator = tid.strip(), kind.strip(), locator.strip()
         if not tid or kind not in ("static", "browser") or not locator:
             raise ValueError(
                 f"target[{idx}] requires non-empty id, kind in ('static', 'browser'), and locator/route/action"
             )
+        if tid in seen_ids:
+            raise ValueError(f"duplicate target id: {tid}")
+        seen_ids.add(tid)
         dedup_key = (kind, locator, target_lang.strip().lower())
         if dedup_key in seen_keys:
             continue
@@ -63,12 +72,18 @@ def generate_locale_propositions(
 def evaluate_locale_propositions(
     targets: Sequence[Mapping[str, Any]],
     *,
-    run_static: Callable[[dict[str, Any]], Sequence[Any]] | None = None,
-    run_browser: Callable[[dict[str, Any]], Sequence[Any]] | None = None,
+    run_static: Callable[[dict[str, Any]], Sequence[Any] | None] | None = None,
+    run_browser: Callable[[dict[str, Any]], Sequence[Any] | None] | None = None,
     target_lang: str = "en",
     stop_on_failure: bool = True,
 ) -> dict[str, Any]:
-    """Evaluate generated locale propositions in minimum steps with three-valued verdicts."""
+    """Evaluate with three-valued verdicts and short-circuiting on counterexamples.
+
+    A runner must establish complete observation of its declared scope before
+    returning a findings sequence, including an empty sequence for observed
+    clean content. Return None for unknown/incomplete observation; malformed
+    results raise rather than silently becoming a clean observation.
+    """
     propositions = generate_locale_propositions(targets, target_lang=target_lang)
     results: list[dict[str, Any]] = []
     halted = False
@@ -84,11 +99,20 @@ def evaluate_locale_propositions(
             results.append({**prop, "verdict": None, "findings": None, "skipped": True})
             continue
 
-        findings = list(runner(prop))
+        observation = runner(prop)
         steps_run += 1
-        passed = len(findings) == 0
+        if observation is not None and (
+            not isinstance(observation, Sequence)
+            or isinstance(observation, (str, bytes, bytearray))
+        ):
+            raise ValueError(f"invalid findings sequence for {prop['id']}")
+        findings = None if observation is None else list(observation)
+        passed = compare_condition(
+            {"finding_count": None if findings is None else len(findings)},
+            {"col": "finding_count", "op": "==", "value": 0},
+        )
         results.append({**prop, "verdict": passed, "findings": findings, "skipped": False})
-        if not passed and stop_on_failure:
+        if passed is False and stop_on_failure:
             halted = True
 
     verdicts = [r["verdict"] for r in results]

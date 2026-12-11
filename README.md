@@ -26,6 +26,24 @@ For ordered histories or routes, use `{"col": "visited", "op": "sequence_equals"
 
 `pythlib.conditions.set_cover_min(universe, candidate_sets, limit=None)` selects finite named sets covering a declared universe. It uses exact minimum-cardinality search for up to 18 candidates by default, with deterministic lexical ties; larger instances report `method: greedy`, not an optimality guarantee. An impossible full cover reports uncovered IDs and the best attainable coverage; empty sets and unique membership are explicit. This is set optimization, not a truth verdict. Transferred from OnTautoLogy; no analysis dependency.
 
+The installed package or source checkout also exposes these same APIs through
+the existing CLI (one JSON request on stdin, one JSON response on stdout):
+
+```sh
+printf '%s\n' '{"facts":{"observed":["a","b"]},"conditions":{"coverage":{"col":"observed","op":"covers_nonempty","value":["a","b"]}}}' | pythdragoras conditions
+printf '%s\n' '{"universe":["a","b"],"candidate_sets":{"both":["a","b"],"one":["a"]}}' | pythdragoras set-cover
+```
+
+These commands import `pythlib.conditions` lazily. The existing standalone
+numerical commands still work with only `pythdragoras.py`. JSON input is bounded
+to 1 MiB and duplicate keys, nonfinite values, invalid declarations and extra
+request fields are refused. Conditions preserve true/false/null without an
+aggregate gate. Set-cover uses the existing fixed exact/greedy cutoff and
+reports uncovered IDs. A proposed cover is not proof of equivalent test
+coverage or authorization to skip CI; the orchestrator must establish evidence
+scope, prerequisites and required obligations.
+
+
 `pythlib.finite_partition.partition_signatures(signatures, width=...)` partitions supplied Boolean signatures into ordered row-index regions. It preserves repeated observations and empty regions, supports widths 0–8 without dependencies, and has an independent truth-table oracle plus a Lean membership/uniqueness model. See [finite partition verification](docs/formal-verification.md#finite-boolean-signature-partitions).
 
 | Challenges | Approach | Outcomes & value |

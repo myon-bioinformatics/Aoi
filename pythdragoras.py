@@ -490,7 +490,8 @@ def main(argv=None):
     from pathlib import Path
     argv = list(sys.argv[1:] if argv is None else argv)
     # Retain the initial draft's positional interface.
-    if argv and argv[0] not in ("metrics", "bayes", "expected", "pythagorean", "littlebit", "-h", "--help"):
+    if argv and argv[0] not in ("metrics", "bayes", "expected", "pythagorean", "littlebit",
+                                "conditions", "set-cover", "-h", "--help"):
         argv.insert(0, "metrics")
     parser = argparse.ArgumentParser(description="Calculate classification metrics and expectations.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -511,8 +512,45 @@ def main(argv=None):
     lb.add_argument("matrix", nargs="?", type=Path, help="JSON file; standard input when omitted")
     lb.add_argument("--rank", type=int, default=2, help="📐 rank of each ±1 factor pair, 1 or more (default: %(default)s)")
     lb.add_argument("--stages", type=int, default=2, help="🧱 residual stages, 1 or more (default: %(default)s)")
+    sub.add_parser("conditions", help="evaluate named conditions from one JSON stdin request")
+    sub.add_parser("set-cover", help="select candidate sets covering a declared universe from JSON stdin")
     args = parser.parse_args(argv)
-    if args.command == "metrics":
+    if args.command in ("conditions", "set-cover"):
+        # These package-backed operations reuse the canonical implementation,
+        # not a copy in the standalone numerical entry.
+        try:
+            from pythlib.conditions import compare_conditions, set_cover_min
+        except ModuleNotFoundError as exc:
+            if exc.name not in ("pythlib", "pythlib.conditions"):
+                raise
+            parser.error("conditions/set-cover require the PythDRagoras package or source checkout")
+        def unique(pairs):
+            row = {}
+            for key, value in pairs:
+                if key in row:
+                    raise ValueError("duplicate JSON key")
+                row[key] = value
+            return row
+        def reject_constant(value):
+            raise ValueError("nonfinite JSON number")
+        try:
+            raw = sys.stdin.buffer.read((1 << 20) + 1)
+            if len(raw) > 1 << 20:
+                raise ValueError("request exceeds 1 MiB")
+            request = json.loads(raw.decode("utf-8"), object_pairs_hook=unique,
+                                 parse_constant=reject_constant)
+            fields = {"facts", "conditions"} if args.command == "conditions" else {"universe", "candidate_sets"}
+            if not isinstance(request, dict) or set(request) != fields:
+                raise ValueError("expected exactly " + ", ".join(sorted(fields)))
+            if args.command == "conditions":
+                result = compare_conditions(request["facts"], request["conditions"])
+            else:
+                # Keep the existing exact/greedy cutoff. No arbitrary
+                # exponential-search limit from input or claim of a test pass.
+                result = set_cover_min(request["universe"], request["candidate_sets"])
+        except (ValueError, TypeError, RecursionError) as exc:
+            parser.error(str(exc))
+    elif args.command == "metrics":
         flags = [args.tp, args.fp, args.fn, args.tn]
         if args.counts and any(x is not None for x in flags):
             parser.error("use four positional counts or all four named counts")

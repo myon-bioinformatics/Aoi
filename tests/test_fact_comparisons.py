@@ -2,6 +2,9 @@
 import copy
 import itertools
 import json
+from pathlib import Path
+import subprocess
+import sys
 import unittest
 from pythlib.conditions import COMPARISON_OPS, ConditionError, compare_condition, compare_conditions, set_cover_min
 
@@ -287,6 +290,52 @@ class SetCoverTests(unittest.TestCase):
                                       (["a"], {}, True), (["a"], {}, -1)):
             with self.assertRaises(ValueError):
                 set_cover_min(universe, sets, limit=limit)
+
+
+class FactComparisonCLI(unittest.TestCase):
+    def invoke(self, command, payload):
+        return subprocess.run(
+            [sys.executable, "-S", "-B", str(Path(__file__).resolve().parents[1] / "pythdragoras.py"), command],
+            input=payload, capture_output=True, timeout=20)
+
+    def test_named_conditions_match_canonical_provider(self):
+        request = {"facts": {"observed": ["a", "b"], "known": 7},
+                   "conditions": {
+                       "coverage": condition("covers_nonempty", ["a", "b"], "observed"),
+                       "exact": condition("set_equals", ["a"], "observed"),
+                       "missing": condition("==", 0, "unknown"),
+                       "nonvacuous": condition("covers_nonempty", [], "observed"),
+                   }}
+        result = self.invoke("conditions", json.dumps(request).encode())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), compare_conditions(**request))
+        self.assertEqual(json.loads(result.stdout),
+                         {"coverage": True, "exact": False, "missing": None, "nonvacuous": False})
+
+    def test_cover_matches_provider_and_retains_uncovered_and_method(self):
+        for sets in ({"A": ["a", "b"], "B": ["b"], "C": ["c"]},
+                     {"A": ["a"]}, {f"s{i}": ["a"] for i in range(19)}):
+            request = {"universe": ["a", "b", "c"], "candidate_sets": sets}
+            result = self.invoke("set-cover", json.dumps(request).encode())
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout), set_cover_min(**request))
+
+    def test_reject_invalid_input_without_partial_verdict(self):
+        cases = [
+            ("conditions", b'{"facts":{},"conditions":{}}'),
+            ("conditions", b'{"facts":{},"facts":{},"conditions":{}}'),
+            ("conditions", b'{"facts":{"x":NaN},"conditions":{}}'),
+            ("conditions", b'{"facts":{},"conditions":{},"extra":true}'),
+            ("conditions", b"\xff"),
+            ("conditions", b" " * ((1 << 20) + 1)),
+            ("set-cover", b'{"universe":["a"],"candidate_sets":{"x":[1]}}'),
+            ("set-cover", b'{"universe":["a"],"candidate_sets":{},"limit":100}'),
+        ]
+        for command, payload in cases:
+            with self.subTest(command=command, size=len(payload)):
+                result = self.invoke(command, payload)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(result.stdout, b"")
 
 
 if __name__ == "__main__":

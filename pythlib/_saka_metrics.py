@@ -4,6 +4,7 @@
 
   📐 check_eps / lift   値がちょうど境界にあるかを見つけ、頼まれたときだけ ε だけ持ち上げる（下の説明）
   📊 describe            件数・和・平均・中央値・最小・最大・母標準偏差
+  validate_numeric_matrix / matrix_summary / normalize_matrix  数値行列の検証・集計・正規化
   correlation_matrix     共通観測行の相関・標本共分散行列
   correlation_summary    Pearson・Spearman相関、対応欠測、任意のFisher区間
   paired_sample_summary  対応のある観測・差分・分位点・方向別件数・未観測を集計
@@ -190,6 +191,119 @@ def correlation_summary(x, y, *, method="pearson", confidence_level=None):
     return {"method": method, "status": status, "total_pairs": n + sum(missing.values()),
             "matched_pairs": n, "missing": missing, "r": r,
             "fisher_confidence_level": confidence_level, "fisher_interval": interval}
+
+
+def validate_numeric_matrix(matrix, *, allow_missing=False, max_rows=None, max_columns=None):
+    """Return detached row-major finite numeric rows, without coercing values.
+
+    A nonempty rectangular list of lists is required. None is an explicit
+    missing value only when enabled. Optional size bounds are caller policy;
+    JSON integer precision, labels, color ranges and factor shapes are not
+    statistical requirements and belong to their respective consumers.
+    """
+    if type(allow_missing) is not bool:
+        raise ValueError("allow_missing must be boolean")
+    for bound in (max_rows, max_columns):
+        if bound is not None and (type(bound) is not int or bound < 1):
+            raise ValueError("matrix dimension limits must be positive integers")
+    if type(matrix) is not list or not matrix or type(matrix[0]) is not list or not matrix[0]:
+        raise ValueError("matrix must be a nonempty rectangular list")
+    width = len(matrix[0])
+    if ((max_rows is not None and len(matrix) > max_rows)
+            or (max_columns is not None and width > max_columns)):
+        raise ValueError("matrix exceeds dimension limits")
+    result = []
+    for row in matrix:
+        if type(row) is not list or len(row) != width:
+            raise ValueError("matrix must be rectangular")
+        for value in row:
+            if value is None and allow_missing:
+                continue
+            try:
+                if type(value) not in (int, float) or not math.isfinite(value):
+                    raise ValueError("matrix requires finite numeric values")
+            except OverflowError as exc:
+                raise ValueError("matrix number out of finite range") from exc
+        result.append(row[:])
+    return result
+
+
+def matrix_summary(matrix, *, allow_missing=False, max_rows=None, max_columns=None):
+    """Describe cells, rows and columns with the same explicit missing policy.
+
+    Frequencies use numeric equality (e.g. 1 equals 1.0); proportions use
+    observed cells as denominator. An unobserved axis has no numeric summary.
+    No color, bin, pass/fail or measurement provenance is inferred.
+    """
+    from collections import Counter
+
+    rows = validate_numeric_matrix(matrix, allow_missing=allow_missing,
+                                   max_rows=max_rows, max_columns=max_columns)
+
+    def summarize(values):
+        known = [v for v in values if v is not None]
+        summary = describe(known) if known else None
+        if summary is not None and any(not math.isfinite(v) for v in summary.values()):
+            raise ValueError("nonfinite matrix summary")
+        return {"total": len(values), "observed": len(known),
+                "missing": len(values)-len(known), "summary": summary}
+
+    cells = [v for row in rows for v in row]
+    known = [v for v in cells if v is not None]
+    counts = Counter(known)
+    return {"shape": [len(rows), len(rows[0])],
+            "cells": summarize(cells),
+            "rows": [summarize(row) for row in rows],
+            "columns": [summarize(col) for col in zip(*rows, strict=True)],
+            "frequencies": [{"value": value, "count": count,
+                             "proportion": count/len(known)}
+                            for value, count in sorted(counts.items())]}
+
+
+def normalize_matrix(matrix, *, method, axis="all", allow_missing=False,
+                     max_rows=None, max_columns=None):
+    """Explicit min-max or population z-score normalization, never implicit.
+
+    axis is all, row or column. None remains missing; a constant or entirely
+    missing group has undefined normalized values (None), with its own
+    status. Location and scale describe the observed group; source is intact.
+    No clipping or imputation. Results must be finite.
+    """
+    if method not in ("minmax", "zscore") or axis not in ("all", "row", "column"):
+        raise ValueError("expected minmax/zscore and all/row/column")
+    source = validate_numeric_matrix(matrix, allow_missing=allow_missing,
+                                     max_rows=max_rows, max_columns=max_columns)
+    h, w = len(source), len(source[0])
+    if axis == "all":
+        groups = [[(i, j) for i in range(h) for j in range(w)]]
+    elif axis == "row":
+        groups = [[(i, j) for j in range(w)] for i in range(h)]
+    else:
+        groups = [[(i, j) for i in range(h)] for j in range(w)]
+    result = [[None]*w for _ in range(h)]
+    metadata = []
+    for group in groups:
+        known = [source[i][j] for i, j in group if source[i][j] is not None]
+        location = scale = None
+        status = "unobserved"
+        if known:
+            summary = describe(known)
+            location = summary["min"] if method == "minmax" else summary["mean"]
+            scale = (summary["max"]-summary["min"] if method == "minmax"
+                     else summary["population_stddev"])
+            if not math.isfinite(location) or not math.isfinite(scale):
+                raise ValueError("nonfinite normalization parameters")
+            status = "constant" if min(known) == max(known) else "ok"
+            if status == "ok":
+                if scale <= 0:
+                    raise ValueError("normalization scale underflow")
+                for i, j in group:
+                    value = source[i][j]
+                    if value is not None:
+                        result[i][j] = _require_finite((value-location)/scale, "normalized value")
+        metadata.append({"observed": len(known), "missing": len(group)-len(known),
+                         "location": location, "scale": scale, "status": status})
+    return {"matrix": result, "method": method, "axis": axis, "groups": metadata}
 
 
 def correlation_matrix(columns, *, method="pearson"):

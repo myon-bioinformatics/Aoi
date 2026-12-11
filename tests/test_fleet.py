@@ -32,8 +32,8 @@ ACCEPTED = {
     "vendor/fleet_check.py",
     "vendor/gh_identity.py",
     "vendor/gh_identity-LICENSE",
-    "vendor/saka_metrics.py",
-    "vendor/sakanalytics-LICENSE",
+    "pythlib/_saka_metrics.py",
+    "pythlib/_sakanalytics_LICENSE.txt",
 }  # 🔁 locked destinations; they follow main
 # Node 入口: ツール名 -> 本体（トップにはメインだけ。ツールは pythlib/ にいる）。環境変数は <TOOL>_PYTHON
 SCRIPTS = {
@@ -61,8 +61,8 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "AGENTS.md": (fleet.PARENT, "templates/agents/PythDRagoras.md"),
         "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),
         "vendor/gh_identity-LICENSE": ("myon-bioinformatics/gh_identity", "LICENSE"),
-        "vendor/saka_metrics.py": ("myon-bioinformatics/SakAnalytics", "sakalib/metrics.py"),
-        "vendor/sakanalytics-LICENSE": ("myon-bioinformatics/SakAnalytics", "LICENSE"),
+        "pythlib/_saka_metrics.py": ("myon-bioinformatics/SakAnalytics", "sakalib/metrics.py"),
+        "pythlib/_sakanalytics_LICENSE.txt": ("myon-bioinformatics/SakAnalytics", "LICENSE"),
     }
     rows = fleet.check_lock(ROOT, sources=sources)
     assert set(rows) == set(sources)

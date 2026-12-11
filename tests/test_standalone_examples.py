@@ -163,6 +163,22 @@ class GenericLittleBitTest(unittest.TestCase):
             self.assertEqual(project["requires-python"], ">=3.12")
             self.assertEqual(config["tool"]["setuptools"]["py-modules"], ["pythdragoras"])
             self.assertEqual(config["tool"]["setuptools"]["packages"], ["pythlib"])
+            self.assertIn("_sakanalytics_LICENSE.txt",
+                          config["tool"]["setuptools"]["package-data"]["pythlib"])
+            # Copy exactly the public entry and packaged matrix files: no
+            # checkout vendor directory or installed third-party packages.
+            package = Path(temp) / "pythlib"
+            package.mkdir()
+            for name in ("__init__.py", "matrix_factors.py", "_saka_metrics.py",
+                         "_sakanalytics_LICENSE.txt"):
+                shutil.copy2(ROOT / "pythlib" / name, package / name)
+            run = subprocess.run([sys.executable, "-I", "-S", "-c",
+                                  "import sys; sys.path.insert(0, sys.argv[1]); "
+                                  "from pythlib.matrix_factors import matrix_approximation; "
+                                  "assert matrix_approximation([[1,2],[2,4]], rank=1, "
+                                  "max_abs_error=1e-10)['accepted']", temp],
+                                 capture_output=True, text=True, cwd=temp)
+            self.assertEqual(run.returncode, 0, run.stderr)
 
             optimizer = Path(temp) / "gradient_optimization.py"
             shutil.copy2(ROOT / "pythlib" / optimizer.name, optimizer)

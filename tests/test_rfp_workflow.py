@@ -976,6 +976,14 @@ class RfpContract(unittest.TestCase):
 
             # Compact the closed first attempt; leave the latest failed attempt
             # readable and prove that retry never needs historical inflation.
+            from unittest.mock import patch
+            original_scan = na._ledger_scan(second)
+            old_bytes = original_scan["latest_start"] - original_scan["archive_end"]
+            with patch.object(na, "_LEDGER_HISTORY_LIMIT", na._LEDGER_LIMIT + old_bytes - 1):
+                refused = na._compact_ledger(ledger)
+                self.assertFalse(refused["compacted"])
+                self.assertEqual(refused["reason"], "archive_budget")
+                self.assertEqual(ledger.read_bytes(), second)
             packed = cli("ledger", "compact", ledger)
             self.assertEqual(packed.returncode, 0, packed.stderr)
             stats = json.loads(packed.stdout)
@@ -989,7 +997,6 @@ class RfpContract(unittest.TestCase):
             self.assertFalse(json.loads(cli("ledger", "compact", ledger).stdout)["compacted"])
             self.assertEqual(ledger.read_bytes(), compacted)
             # The hot path checks the envelope without calling the inflater.
-            from unittest.mock import patch
             provider = na._link_provider("cacherecycle")
             with patch.object(provider, "inflate_verified", side_effect=AssertionError("unexpected inflation")):
                 scan = na._ledger_scan(compacted)

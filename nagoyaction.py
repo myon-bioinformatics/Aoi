@@ -576,7 +576,10 @@ def _ledger_scan(raw, *, closed=False):
     if (not attempts or not attempts[-1]["receipts"]
             or (attempts[-1]["diagnosis"] is not None) != closed):
         raise PipelineError("ledger has no complete diagnosable attempt; review manually")
-    if expanded_bytes + len(raw) - archive_end > _LEDGER_HISTORY_LIMIT:
+    # Reserve a full physical ledger of headroom so ordinary bounded appends
+    # cannot create an expanded history that the reader refuses.
+    if (expanded_bytes > _LEDGER_HISTORY_LIMIT - _LEDGER_LIMIT
+            or expanded_bytes + len(raw) - archive_end > _LEDGER_HISTORY_LIMIT):
         raise PipelineError("expanded ledger history exceeds byte limit")
     return {"attempts": attempts, "archives": archives, "archive_end": archive_end,
             "latest_start": latest_start, "original_plan": original, "first_run_id": first_id}
@@ -626,6 +629,9 @@ def _compact_ledger(path):
     if start == end:
         return report
     old = raw[start:end]
+    archived_bytes = sum(row["raw_bytes"] for _, row in scan["archives"])
+    if archived_bytes + len(old) > _LEDGER_HISTORY_LIMIT - _LEDGER_LIMIT:
+        return {**report, "reason": "archive_budget"}
     provider = _ledger_cccc()
     compressed = io.BytesIO()
     writer = provider.DeflateWriter(compressed, max_bytes=_LEDGER_LIMIT)

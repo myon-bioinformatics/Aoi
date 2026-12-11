@@ -668,7 +668,9 @@ JSONL, not compressed. The operation checks exact expanded history before
 and after, includes envelope overhead when comparing size, and atomically
 replaces the one private ledger only if smaller. No persistent archive file.
 No-op or unfavorable compression leaves bytes unchanged. The physical ledger
-remains bounded by 8 MiB; expanded history is bounded by 64 MiB.
+remains bounded by 8 MiB; expanded history is bounded by 64 MiB. Reserve
+8 MiB for subsequent live appends: compaction refuses to accumulate more
+than 56 MiB of uncompressed archived history and leaves the ledger unchanged.
 
 Retry still reads the bounded physical ledger and checks archive envelopes
 and current prefix hashes, but does not inflate old segments or send them to

@@ -32,6 +32,8 @@ jobs:
           candidate-versions: "3.12"
           case: >-
             {"script":"pythdragoras.py","args":["metrics","--tp","80","--fp","10","--fn","20","--tn","90"]}
+      - name: Run locale proposition regressions at the supported floor
+        run: uv run --no-project --managed-python --python 3.12 -- python -B -S -m unittest discover -s tests -p test_locale_propositions.py -v
 
   changes:
     permissions:

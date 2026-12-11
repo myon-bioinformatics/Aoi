@@ -111,6 +111,42 @@ class LocalePropositionsTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 generate_locale_propositions([{"id": invalid, "kind": "static", "route": "/en/"}])
 
+    def test_generated_scope_is_independent_of_input(self) -> None:
+        target = {"id": "home", "kind": "browser", "route": "/en/", "viewport": [320, 568]}
+        prop = generate_locale_propositions([target])[0]
+        target["viewport"][0] = 1280
+        self.assertEqual(prop["scope"]["viewport"], [320, 568])
+
+    def test_runner_cannot_rewrite_declared_observation_scope(self) -> None:
+        target = {"id": "home", "kind": "browser", "route": "/en/", "viewport": [320, 568]}
+
+        def observe(prop):
+            prop["scope"]["viewport"][0] = 1280
+            prop["id"] = "replacement"
+            return []
+
+        with self.assertRaisesRegex(ValueError, "runner changed declared proposition"):
+            evaluate_locale_propositions([target], run_browser=observe)
+        self.assertEqual(target["viewport"], [320, 568])
+
+    def test_later_observation_cannot_overwrite_previous_findings(self) -> None:
+        targets = [
+            {"id": "first", "kind": "static", "route": "/first/"},
+            {"id": "second", "kind": "static", "route": "/second/"},
+        ]
+        shared = [{"text": "original"}]
+
+        def observe(prop):
+            if prop["target_id"] == "second":
+                shared[0]["text"] = "changed"
+                return []
+            return shared
+
+        report = evaluate_locale_propositions(targets, run_static=observe, stop_on_failure=False)
+        self.assertEqual(report["propositions"][0]["findings"], [{"text": "original"}])
+        self.assertEqual(report["steps_run"], 2)
+        self.assertEqual(report["verdict"], "Rejected")
+
     def test_all_clean_is_supported(self) -> None:
         report = evaluate_locale_propositions(
             [

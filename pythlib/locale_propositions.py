@@ -9,6 +9,7 @@ the first universal counterexample, and three-valued verdicts (True / False / No
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from copy import deepcopy
 from typing import Any
 
 from pythlib.conditions import compare_condition
@@ -48,7 +49,7 @@ def generate_locale_propositions(
         seen_ids.add(tid)
         # Preserve route, action, viewport and any other caller-supplied
         # dimensions. A common route alone is not the same observed scope.
-        scope = {key: value for key, value in raw.items() if key not in ("id", "kind", "locator")}
+        scope = deepcopy({key: value for key, value in raw.items() if key not in ("id", "kind", "locator")})
         identity = (kind, locator, scope)
         if identity in seen_scopes:
             continue
@@ -86,7 +87,8 @@ def evaluate_locale_propositions(
     A runner must establish complete observation of its declared scope before
     returning a findings sequence, including an empty sequence for observed
     clean content. Return None for unknown/incomplete observation; malformed
-    results raise rather than silently becoming a clean observation.
+    results raise rather than silently becoming a clean observation. Runners
+    must not mutate the declared proposition or its nested scope.
     """
     propositions = generate_locale_propositions(targets, target_lang=target_lang)
     results: list[dict[str, Any]] = []
@@ -103,14 +105,17 @@ def evaluate_locale_propositions(
             results.append({**prop, "verdict": None, "findings": None, "skipped": True})
             continue
 
-        observation = runner(prop)
+        request = deepcopy(prop)
+        observation = runner(request)
+        if request != prop:
+            raise ValueError(f"runner changed declared proposition {prop['id']}")
         steps_run += 1
         if observation is not None and (
             not isinstance(observation, Sequence)
             or isinstance(observation, (str, bytes, bytearray))
         ):
             raise ValueError(f"invalid findings sequence for {prop['id']}")
-        findings = None if observation is None else list(observation)
+        findings = None if observation is None else deepcopy(list(observation))
         passed = compare_condition(
             {"finding_count": None if findings is None else len(findings)},
             {"col": "finding_count", "op": "==", "value": 0},

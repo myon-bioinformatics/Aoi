@@ -119,6 +119,35 @@ svg = figure_svg(spec)
 - 動き・`:hover` に頼る情報はなく、図の中の座標は針の角度から計算した幾何だけです。温度計や波の仕組みはここにありません。
 - `figure_markdown("needle", value=72.5, lo=0, hi=100)` で `dragowing-figure` フェンスからも同じ構築関数を使えます。
 
+## 図中の注釈・辺の線種
+
+既存の `graph` フェンスの任意引数 `edge_dashes` は辺と同順の
+`solid` / `dash` / `dot` / `dashdot` / `longdash` を受け取る。
+`annotations` は2Dの描画領域内の相対座標（0〜1）と短い文字列であり、
+節点や辺を追加しない。区間名、比較図の見出し、説明用の矢印文字などに使える。
+既存の Plotly JSON と plotly_min の SVG を再利用する。
+
+```dragowing-figure
+{
+  "kind": "graph",
+  "args": {
+    "nodes": ["a", "b", "c", "d"],
+    "edges": [["a", "b"], ["c", "d"], ["a", "c"]],
+    "positions": {"a": [0, 1], "b": [0, 0], "c": [3, 1], "d": [3, 0]},
+    "edge_colors": ["#64748b", "#64748b", "#d97706"],
+    "edge_dashes": ["solid", "solid", "dash"],
+    "annotations": [
+      {"x": 0.2, "y": 0.95, "text": "区間1"},
+      {"x": 0.8, "y": 0.95, "text": "区間2"}
+    ],
+    "labels": "none"
+  }
+}
+```
+
+上記は模式図用に明示した辺であって、実データの区間間の接続を推論しない。
+図の下の説明文は通常の Markdown に書く。
+
 ## 差分・内訳を比較する静的な図
 
 `stacked_bar_figure(labels, series)` は明示された非負の値を、同じ軸の

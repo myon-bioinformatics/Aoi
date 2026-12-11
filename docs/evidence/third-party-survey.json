@@ -75,10 +75,10 @@
       "import_sites": 2
     },
     "btklib": {
-      "attribute_uses": 37,
+      "attribute_uses": 35,
       "attributes": {
         "element_overlay.render_svg_overlay": 1,
-        "platform_adapter.contains_box": 15,
+        "platform_adapter.contains_box": 13,
         "platform_adapter.evaluate_layout_checkpoint": 9,
         "platform_adapter.layout_checkpoint": 7,
         "svg_text.evaluate_svg_text": 1,
@@ -86,10 +86,10 @@
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 37,
+          "attribute_uses": 35,
           "attributes": {
             "element_overlay.render_svg_overlay": 1,
-            "platform_adapter.contains_box": 15,
+            "platform_adapter.contains_box": 13,
             "platform_adapter.evaluate_layout_checkpoint": 9,
             "platform_adapter.layout_checkpoint": 7,
             "svg_text.evaluate_svg_text": 1,
@@ -1530,7 +1530,7 @@
     },
     {
       "attributes": {
-        "platform_adapter.contains_box": 12,
+        "platform_adapter.contains_box": 10,
         "platform_adapter.evaluate_layout_checkpoint": 1,
         "platform_adapter.layout_checkpoint": 1,
         "svg_text.observe_svg_text": 3

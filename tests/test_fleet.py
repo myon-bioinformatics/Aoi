@@ -33,6 +33,8 @@ SOURCES["vendor/pythdragoras/pythlib/finite_partition.py"] = ("myon-bioinformati
 SOURCES["vendor/pythdragoras/LICENSE"] = ("myon-bioinformatics/PythDRagoras", "LICENSE")
 SOURCES["vendor/yourself/yourself.py"] = ("myon-bioinformatics/yourself", "yourself.py")
 SOURCES["vendor/yourself/LICENSE"] = ("myon-bioinformatics/yourself", "LICENSE")
+SOURCES["vendor/sakanalytics/metrics.py"] = ("myon-bioinformatics/SakAnalytics", "sakalib/metrics.py")
+SOURCES["vendor/sakanalytics/LICENSE"] = ("myon-bioinformatics/SakAnalytics", "LICENSE")
 # 🌡️ the heatmap page (scripts/build_heatmap_page.py) builds its sheet, controls and browser modules from it under python -S
 SETUP_NODE = "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0"
 SETUP_UV = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2"

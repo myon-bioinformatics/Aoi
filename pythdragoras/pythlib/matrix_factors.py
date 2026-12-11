@@ -2,6 +2,7 @@
 import math
 
 from pythdragoras import _mul, _t, svd
+from pythlib._saka_metrics import validate_numeric_matrix
 
 
 def _factor_number(value):
@@ -67,12 +68,9 @@ def matrix_approximation(matrix, *, rank, max_abs_error):
     A caller supplies an error budget. Failure to meet it does not replace the
     original matrix. No automatic rank choice, quantization or cache writes.
     """
-    if type(matrix) is not list or not matrix or type(matrix[0]) is not list:
-        raise ValueError("matrix must be a nonempty rectangular list")
-    m, n = _factor_shape([len(matrix), len(matrix[0])])
-    if any(type(row) is not list or len(row) != n for row in matrix):
-        raise ValueError("matrix must be rectangular")
-    source = [[_factor_number(v) for v in row] for row in matrix]
+    rows = validate_numeric_matrix(matrix, max_rows=64, max_columns=64)
+    m, n = len(rows), len(rows[0])
+    source = [[_factor_number(v) for v in row] for row in rows]
     if type(rank) is not int or not 1 <= rank <= min(m, n):
         raise ValueError("rank must be in 1..min(shape)")
     budget = _factor_number(max_abs_error)
@@ -121,10 +119,10 @@ def matrix_approximation_view(matrix, trial):
         raise ValueError("invalid matrix approximation trial")
     approx = restore_matrix_factors(trial["factors"])
     m, n = trial["factors"]["shape"]
-    if (type(matrix) is not list or len(matrix) != m
-            or any(type(row) is not list or len(row) != n for row in matrix)):
+    rows = validate_numeric_matrix(matrix, max_rows=64, max_columns=64)
+    if (len(rows), len(rows[0])) != (m, n):
         raise ValueError("source and approximation shape mismatch")
-    source = [[_factor_number(v) for v in row] for row in matrix]
+    source = [[_factor_number(v) for v in row] for row in rows]
     rank = trial["requested_rank"]
     if (type(rank) is not int or not 1 <= rank <= min(m, n)
             or len(trial["factors"]["s"]) > rank):

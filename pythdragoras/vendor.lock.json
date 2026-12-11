@@ -31,16 +31,16 @@
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "4c06ccdd6257c1298ca0ec6a01f6f5649cbccfa5",
+      "commit": "0d185de04634f154247b68290a315575f4c9b7b8",
       "source": "gh_identity.py",
       "destination": "vendor/gh_identity.py",
-      "blob_sha": "f91edfb0284e8d2bbed747ba9a7ab5c08513c700",
-      "sha256": "9abbd86bf063d3ad4fa3ef4b90c8eebc1c04ba8fb5287f692d0e91371c037cc1"
+      "blob_sha": "f861197fa182976f8944250b0052044c770c7c33",
+      "sha256": "d09aa1328f70d7938777b584caee4ee664adb05fe3adf21cb13e88a1a0c2aa71"
     },
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "4c06ccdd6257c1298ca0ec6a01f6f5649cbccfa5",
+      "commit": "0d185de04634f154247b68290a315575f4c9b7b8",
       "source": "LICENSE",
       "destination": "vendor/gh_identity-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -58,18 +58,18 @@
     {
       "repository": "myon-bioinformatics/SakAnalytics",
       "ref": "main",
-      "commit": "2c6c0998544679a2ddb4fd4d9869da2a0b790d9f",
+      "commit": "96a675edd73e7f49cc6a7c47fe1c18aa25afd6de",
       "source": "sakalib/metrics.py",
-      "destination": "vendor/saka_metrics.py",
-      "blob_sha": "22c27a4d78841cd298266abc704dbe0580b50c3a",
-      "sha256": "62c5bbd6246f23f103b781d7e07b826a770bba067d42af45493fc184c9b39e0c"
+      "destination": "pythlib/_saka_metrics.py",
+      "blob_sha": "07b32893ed7af1405b0cc889c72c96b91c1c0033",
+      "sha256": "e8779da279f06f9f29d7a3d688a6a20fce1ba5fdb59055dba931d60f64dbc362"
     },
     {
       "repository": "myon-bioinformatics/SakAnalytics",
       "ref": "main",
-      "commit": "2c6c0998544679a2ddb4fd4d9869da2a0b790d9f",
+      "commit": "96a675edd73e7f49cc6a7c47fe1c18aa25afd6de",
       "source": "LICENSE",
-      "destination": "vendor/sakanalytics-LICENSE",
+      "destination": "pythlib/_sakanalytics_LICENSE.txt",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }

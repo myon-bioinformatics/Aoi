@@ -73,6 +73,10 @@ class MatrixFactorsTests(unittest.TestCase):
         for source in ([], [[0], [0, 1]], [[True]], [[float("nan")]], [[2**53+1]], [[0]*65]):
             with self.subTest(source=str(source)), self.assertRaises(ValueError):
                 matrix_approximation(source, rank=1, max_abs_error=0.1)
+        trial = matrix_approximation([[1]], rank=1, max_abs_error=0.1)
+        for source in ([[None]], [[True]], [[math.inf]], [[2**53+1]], [[1, 2]]):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                matrix_approximation_view(source, trial)
         for rank, budget in ((True, 0), (2, 0), (1, -1), (1, float("inf"))):
             with self.assertRaises(ValueError):
                 matrix_approximation([[1]], rank=rank, max_abs_error=budget)

@@ -14,3 +14,6 @@ dependencies = []
 [tool.setuptools]
 py-modules = ["pythdragoras"]
 packages = ["pythlib"]
+
+[tool.setuptools.package-data]
+pythlib = ["_sakanalytics_LICENSE.txt"]

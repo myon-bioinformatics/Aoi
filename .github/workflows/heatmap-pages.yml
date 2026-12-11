@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/BrowserTestKit
-          ref: 87ee8346c6f444e91968138776eda939c8761ddd # BTK #308; main CI 48690527500
+          ref: 83bce86495e39aef4e03a23193178002d02be434 # BTK #309; main CI 48701251283
           path: .test-deps/browser-test-kit
           sparse-checkout: |
             /btk.py

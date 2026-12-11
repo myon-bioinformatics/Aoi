@@ -41,14 +41,8 @@ def child_heads_report():
                "## Child heads\n```json\n" + result.stdout.decode("utf-8") + "```\n")
     return result.returncode
 
-def checkout_sha(checkout):
-    return subprocess.check_output(
-        ["git", "-C", str(checkout), "rev-parse", "HEAD"], cwd=ROOT, text=True,
-    ).strip()
-
-
 def verify_checkout(checkout, sha):
-    if not SHA.fullmatch(sha) or checkout_sha(checkout) != sha:
+    if not SHA.fullmatch(sha) or repo_checks.github_identity().checkout_sha(checkout, timeout=60) != sha:
         raise ValueError("tool checkout is not the resolved SHA")
 
 
@@ -142,7 +136,7 @@ def inbox_stage(cycle):
     outputs = source / "outputs"
     if not outputs.is_dir() or not any((outputs / name).is_file() for name in ("propositions.jsonl", "sets.jsonl")):
         raise ValueError("missing research results")
-    sha = checkout_sha(ROOT)
+    sha = repo_checks.github_identity().checkout_sha(ROOT, timeout=60)
     if not SHA.fullmatch(sha):
         raise ValueError("invalid research checkout SHA")
     destination = ROOT / ".aoi-results" / cycle
@@ -344,10 +338,10 @@ def audit_loader_references():
 
     tool = ROOT / ".test-deps/xprobe-import-audit"
     baseline_commit = "2065eb221d39b9abf6f87eb49dc05ddc9458e82f"  # retired loaders, in main's history
-    provider_commit = checkout_sha(tool)  # xprobe and NagoyAction follow main; record what ran
+    provider_commit = repo_checks.github_identity().checkout_sha(tool, timeout=60)  # xprobe and NagoyAction follow main; record what ran
     probe = repo_checks.cli.load_vendored("aoi_xprobe_detection", tool / "xprobe.py")
     coordinator_root = ROOT / ".test-deps/nagoyaction-evidence-audit"
-    coordinator_commit = checkout_sha(coordinator_root)
+    coordinator_commit = repo_checks.github_identity().checkout_sha(coordinator_root, timeout=60)
     coordinator = repo_checks.cli.load_vendored("aoi_loader_evidence_coordinator",
                                                coordinator_root / "nagoyaction.py")
     statistics, statistics_source = statistics_provider()
@@ -499,7 +493,7 @@ def audit_loader_references():
             ("partial-selection", (None, 1.0, 3, 3)),
         )])
     evidence = {"schema": "aoi-loader-detection/1", "provider_commit": provider_commit,
-                "baseline_commit": baseline_commit, "commit": checkout_sha(ROOT),
+                "baseline_commit": baseline_commit, "commit": repo_checks.github_identity().checkout_sha(ROOT, timeout=60),
                 "coordinator_commit": coordinator_commit,
                 "statistics_source": statistics_source.relative_to(ROOT).as_posix(),
                 "statistics_sha256": hashlib.sha256(statistics_source.read_bytes()).hexdigest(),

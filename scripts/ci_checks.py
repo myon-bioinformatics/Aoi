@@ -28,13 +28,7 @@ def append(path, value):
 
 def resolve_parent(expected_id):
     """Resolve only canonical parent main; verify repository identity and commit."""
-    sha = repo_checks.cli.ls_remote(PARENT, "refs/heads/main", timeout=60)
-    if not isinstance(sha, str) or not SHA.fullmatch(sha):
-        raise ValueError("could not resolve parent main")
-    repository_id, name = repo_checks._repository_id(PARENT, require_public_active=True)
-    if (repository_id, name) != (expected_id, PARENT):
-        raise ValueError("parent repository identity mismatch")
-    return sha
+    return repo_checks.resolve_main(PARENT, expected_id)
 
 
 def child_heads_report():

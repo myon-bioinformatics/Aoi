@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from check_child_heads import URL_TEMPLATE, _git, _git_bytes, _reject_legacy_vendor_consumers, validate_heads
-from repo_checks import _repository_id, cli
+from repo_checks import resolve_main, cli
 
 
 SCHEMA = "aoi-subtree-sync/1"
@@ -128,7 +128,7 @@ def provider_gate():
 
 
 def prepare(root: Path, heads: dict, report: dict, *,
-            identify=_repository_id, url_template=URL_TEMPLATE, provider_ci=None) -> None:
+            identify=resolve_main, url_template=URL_TEMPLATE, provider_ci=None) -> None:
     """Prepare exact child trees; only the disposable preview omits provider CI."""
     report["provider_ci_policy"] = "required" if provider_ci is not None else "preview"
     if _git("rev-parse", "--is-shallow-repository", cwd=root).strip() != "false":
@@ -141,13 +141,13 @@ def prepare(root: Path, heads: dict, report: dict, *,
         row = {"repository": name, "prefix": prefix, "repository_id": entry["repository_id"],
                "status": "unverified"}
         report["children"].append(row)
-        repo_id, full_name = identify(name, require_public_active=True)
-        if repo_id != entry["repository_id"] or full_name.casefold() != name.casefold():
-            raise ValueError("repository identity mismatch: " + name)
+        expected_tip = identify(name, entry["repository_id"])
         url = url_template.format(repository=name)
         _git("fetch", "-q", "--no-tags", "--no-recurse-submodules", url, "refs/heads/main",
              cwd=root, timeout=600)
         tip = _git("rev-parse", "FETCH_HEAD^{commit}", cwd=root).strip()
+        if tip != expected_tip:
+            raise ValueError("repository main changed between identity and fetch: " + name)
         target = _git("rev-parse", tip + "^{tree}", cwd=root).strip()
         row.update(commit_sha=tip, tree_sha=target)
         before = _git("rev-parse", "HEAD", cwd=root).strip()

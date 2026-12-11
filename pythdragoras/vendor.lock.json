@@ -54,6 +54,24 @@
       "destination": "AGENTS.md",
       "blob_sha": "7b640826075771b1fe1cc660c42e2eb664216905",
       "sha256": "82e0b119fce39e110ef3b71e1c6460c33bf48aa76341afb9695bba5fb0bb0388"
+    },
+    {
+      "repository": "myon-bioinformatics/SakAnalytics",
+      "ref": "main",
+      "commit": "2c6c0998544679a2ddb4fd4d9869da2a0b790d9f",
+      "source": "sakalib/metrics.py",
+      "destination": "vendor/saka_metrics.py",
+      "blob_sha": "22c27a4d78841cd298266abc704dbe0580b50c3a",
+      "sha256": "62c5bbd6246f23f103b781d7e07b826a770bba067d42af45493fc184c9b39e0c"
+    },
+    {
+      "repository": "myon-bioinformatics/SakAnalytics",
+      "ref": "main",
+      "commit": "2c6c0998544679a2ddb4fd4d9869da2a0b790d9f",
+      "source": "LICENSE",
+      "destination": "vendor/sakanalytics-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

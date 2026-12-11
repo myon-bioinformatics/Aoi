@@ -129,7 +129,19 @@ def test_persistence_pairs_only_adjacent_seasons_and_reports_missing():
     r = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / math.sqrt(
         sum((x - mx) ** 2 for x in xs) * sum((y - my) ** 2 for y in ys))
     assert p["x"]["r"] == pytest.approx(r) and p["x"]["ci"][0] < r < p["x"]["ci"][1]
+    assert "独立性・正規性未確認" in p["x"]["note"]
     assert p["nope"]["note"] and p["nope"]["r"] is None
+
+
+def test_persistence_constant_and_missing_values():
+    from pythlib.season import persistence
+    st = pl.DataFrame({"team": ["a"] * 6, "season": list(range(2012, 2018)),
+                       "x": [1., 1., 1., 1., 1., 1.],
+                       "y": [1., 2., None, 4., 5., 6.]})
+    rows = {r["column"]: r for r in persistence(st, ["x", "y"])}
+    assert rows["x"]["n"] == 5 and rows["x"]["r"] is None and rows["x"]["ci"] is None
+    assert rows["x"]["note"] == "定数系列"
+    assert rows["y"]["n"] == 3 and rows["y"]["r"] is None
 
 
 def test_persistence_too_few_pairs():

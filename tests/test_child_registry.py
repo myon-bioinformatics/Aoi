@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -589,13 +590,20 @@ def _materialize_mutant_repo(tmp_path: Path, mutant_source: str) -> Path:
     return repo
 
 
-def _run_registry_tests_in_repo(repo_root: Path, *, stop_on_kill: bool = False) -> int:
+def _run_registry_tests_in_repo(repo_root: Path, *, stop_on_kill: bool = False,
+                                coverage_file: Path | None = None) -> int:
+    if coverage_file is not None and stop_on_kill:
+        raise ValueError("coverage requires the exhaustive control")
     test_file = repo_root / "tests" / "test_child_registry.py"
     env = build_env({"PYTHONPATH": str(repo_root / "scripts"), "PYTHONDONTWRITEBYTECODE": "1",
                      "GIT_ALLOW_PROTOCOL": "file"})
     # A killed mutant needs one failing assertion, not the rest of the suite.
     # The original control and coverage run remain exhaustive.
-    command = Command((sys.executable, "-m", "pytest", "-q", str(test_file), "-k", _COVERAGE_TEST_FILTER))
+    prefix = (sys.executable,)
+    if coverage_file is not None:
+        env["COVERAGE_FILE"] = str(coverage_file)
+        prefix += ("-m", "coverage", "run", "--branch", "--source=check_child_heads")
+    command = Command((*prefix, "-m", "pytest", "-q", str(test_file), "-k", _COVERAGE_TEST_FILTER))
     # Only a complete pytest exit is evidence; timeouts and output overflow are
     # execution errors, never killed mutants. The canonical runner owns the cap.
     proc = run_command_bytes(
@@ -603,6 +611,8 @@ def _run_registry_tests_in_repo(repo_root: Path, *, stop_on_kill: bool = False) 
         stdin=b"", timeout=120, max_output_bytes=1024 * 1024,
         allowed_codes=(0, 1, 2, 3, 4, 5),
     )
+    if coverage_file is not None and proc.returncode != 0:
+        raise AssertionError(proc.stdout.decode(errors="replace") + proc.stderr.decode(errors="replace"))
     return proc.returncode
 
 
@@ -626,6 +636,31 @@ def test_registry_runner_stops_only_mutants_and_preserves_exit_codes(tmp_path, m
         assert control[1]["stdin"] == b""
         assert control[1]["allowed_codes"] == (0, 1, 2, 3, 4, 5)
 
+    coverage_file = tmp_path / "coverage.dat"
+    calls = []
+
+    def control(command, **kwargs):
+        calls.append((command.argv, kwargs))
+        return subprocess.CompletedProcess(command.argv, 0, b"", b"")
+
+    monkeypatch.setattr(sys.modules[__name__], "run_command_bytes", control)
+    assert _run_registry_tests_in_repo(tmp_path, coverage_file=coverage_file) == 0
+    argv, options = calls[0]
+    assert argv == (sys.executable, "-m", "coverage", "run", "--branch",
+                    "--source=check_child_heads", "-m", "pytest", "-q",
+                    str(tmp_path / "tests/test_child_registry.py"), "-k", _COVERAGE_TEST_FILTER)
+    assert options["env"]["COVERAGE_FILE"] == str(coverage_file)
+    assert options["env"]["GIT_ALLOW_PROTOCOL"] == "file"
+    with pytest.raises(ValueError, match="exhaustive control"):
+        _run_registry_tests_in_repo(tmp_path, stop_on_kill=True, coverage_file=coverage_file)
+    assert len(calls) == 1
+
+    def failed_control(command, **kwargs):
+        return subprocess.CompletedProcess(command.argv, 1, b"control failed", b"")
+    monkeypatch.setattr(sys.modules[__name__], "run_command_bytes", failed_control)
+    with pytest.raises(AssertionError, match="control failed"):
+        _run_registry_tests_in_repo(tmp_path, coverage_file=coverage_file)
+
     # Preserve the canonical execution error instead of converting it to exit 1.
     for error in (subprocess.TimeoutExpired(("pytest",), 120),
                   subprocess.SubprocessError("command exceeded the output byte limit")):
@@ -638,12 +673,11 @@ def test_registry_runner_stops_only_mutants_and_preserves_exit_codes(tmp_path, m
             assert caught.value is error
 
 
-def _run_registry_tests_with_source(tmp_path: Path, source: str) -> int:
-    # Keep the full repository fixture, but only for this case's lifetime.
-    # TemporaryDirectory also removes a partial copy or a failed subprocess's tree.
+@contextmanager
+def _registry_case_repo(tmp_path: Path, source: str):
+    # Keep the full repository fixture only for the control or worker's lifetime.
     with tempfile.TemporaryDirectory(prefix="registry-case-", dir=tmp_path) as staging:
-        repo = _materialize_mutant_repo(Path(staging), source)
-        return _run_registry_tests_in_repo(repo)
+        yield _materialize_mutant_repo(Path(staging), source)
 
 
 def test_registry_runner_removes_each_case_copy(tmp_path, monkeypatch):
@@ -672,7 +706,8 @@ def test_registry_runner_removes_each_case_copy(tmp_path, monkeypatch):
     monkeypatch.setattr(sys.modules[__name__], "_run_registry_tests_in_repo", run)
     for outcome in (0, 1, 2, "raise"):
         try:
-            rc = _run_registry_tests_with_source(staging, "mutant")
+            with _registry_case_repo(staging, "mutant") as repo:
+                rc = _run_registry_tests_in_repo(repo)
         except RuntimeError as exc:
             assert outcome == "raise" and str(exc) == "subprocess failed"
         else:
@@ -692,7 +727,8 @@ def test_registry_runner_removes_partial_copy(tmp_path, monkeypatch):
 
     monkeypatch.setattr(shutil, "copytree", fail_copy)
     try:
-        _run_registry_tests_with_source(tmp_path, "mutant")
+        with _registry_case_repo(tmp_path, "mutant"):
+            pytest.fail("partial copy must not enter the context")
     except OSError as exc:
         assert str(exc) == "copy failed"
     else:
@@ -700,59 +736,58 @@ def test_registry_runner_removes_partial_copy(tmp_path, monkeypatch):
     assert not any(tmp_path.iterdir())
 
 
-def _coverage_accounting(tmp_path: Path) -> dict:
+def _coverage_accounting(tmp_path: Path, source: str) -> dict:
     import coverage
 
     cov_path = tmp_path / "coverage.dat"
     json_path = tmp_path / "coverage.json"
-    test_file = ROOT / "tests" / "test_child_registry.py"
-    env = {**os.environ, "PYTHONPATH": str(ROOT / "scripts"), "COVERAGE_FILE": str(cov_path)}
-    run = subprocess.run(
-        [sys.executable, "-m", "coverage", "run", "--branch", "--source=check_child_heads",
-         "-m", "pytest", "-q", str(test_file), "-k", _COVERAGE_TEST_FILTER],
-        cwd=ROOT,
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if run.returncode != 0:
-        raise AssertionError(run.stdout + run.stderr)
-    cov = coverage.Coverage(data_file=str(cov_path))
-    cov.load()
-    measured = next(p for p in cov.get_data().measured_files() if p.endswith("check_child_heads.py"))
-    _fn, statements, missing, excluded, _missing_translate = cov.analysis2(measured)
-    statements_set = set(statements)
-    missing_set = set(missing)
-    excluded_set = set(excluded)
-    covered_set = statements_set - missing_set
-    universe = statements_set | excluded_set
-    unreachable_set = excluded_set
-    uncovered_set = missing_set
-    assert universe == covered_set | unreachable_set | uncovered_set
-    assert not (covered_set & unreachable_set)
-    assert not (covered_set & uncovered_set)
-    assert not (unreachable_set & uncovered_set)
-    cov.json_report(outfile=str(json_path), include=["scripts/check_child_heads.py"])
-    summary = json.loads(json_path.read_text(encoding="utf-8"))["files"]["scripts/check_child_heads.py"]["summary"]
-    assert summary["missing_lines"] == 0
-    assert summary["missing_branches"] == 0
-    assert summary["num_partial_branches"] == 0
-    return {
-        "total": len(universe),
-        "covered": len(covered_set),
-        "unreachable": len(unreachable_set),
-        "uncovered": len(uncovered_set),
-        "statements": summary["num_statements"],
-        "branches": summary["num_branches"],
-        "covered_branches": summary["covered_branches"],
-        "missing_branches": summary["missing_branches"],
-        "partial_branches": summary["num_partial_branches"],
-    }
+    # The exhaustive clean-copy run is both the mutation control and coverage
+    # measurement. The same suite, environment and source are used for both.
+    with _registry_case_repo(tmp_path, source) as repo:
+        assert _run_registry_tests_in_repo(repo, coverage_file=cov_path) == 0
+        cov = coverage.Coverage(data_file=str(cov_path))
+        cov.load()
+        target = (repo / "scripts/check_child_heads.py").resolve()
+        measured, = (p for p in cov.get_data().measured_files() if Path(p).resolve() == target)
+        _fn, statements, missing, excluded, _missing_translate = cov.analysis2(measured)
+        statements_set = set(statements)
+        missing_set = set(missing)
+        excluded_set = set(excluded)
+        covered_set = statements_set - missing_set
+        universe = statements_set | excluded_set
+        unreachable_set = excluded_set
+        uncovered_set = missing_set
+        assert universe == covered_set | unreachable_set | uncovered_set
+        assert not (covered_set & unreachable_set)
+        assert not (covered_set & uncovered_set)
+        assert not (unreachable_set & uncovered_set)
+        cov.json_report(outfile=str(json_path), include=[str(target)])
+        files = json.loads(json_path.read_text(encoding="utf-8"))["files"]
+        assert len(files) == 1
+        summary = next(iter(files.values()))["summary"]
+        assert summary["missing_lines"] == 0
+        assert summary["missing_branches"] == 0
+        assert summary["num_partial_branches"] == 0
+        return {
+            "total": len(universe),
+            "covered": len(covered_set),
+            "unreachable": len(unreachable_set),
+            "uncovered": len(uncovered_set),
+            "statements": summary["num_statements"],
+            "branches": summary["num_branches"],
+            "covered_branches": summary["covered_branches"],
+            "missing_branches": summary["missing_branches"],
+            "partial_branches": summary["num_partial_branches"],
+        }
 
 
-def test_check_child_heads_line_and_branch_coverage(tmp_path):
-    report = _coverage_accounting(tmp_path / "cov")
+@pytest.fixture(scope="module")
+def registry_baseline(tmp_path_factory, mutation_catalog):
+    return _coverage_accounting(tmp_path_factory.mktemp("registry-baseline"), mutation_catalog[0])
+
+
+def test_check_child_heads_line_and_branch_coverage(registry_baseline):
+    report = registry_baseline
     assert report["uncovered"] == 0
     assert report["covered"] + report["unreachable"] + report["uncovered"] == report["total"]
     assert report["missing_branches"] == 0
@@ -780,10 +815,9 @@ def test_mutation_kind_labels_match_sites(mutation_catalog):
         assert kind == kinds[index], (name, kinds[index], index)
 
 
-def test_mutations_all_killed(tmp_path, mutation_catalog):
+def test_mutations_all_killed(tmp_path, mutation_catalog, registry_baseline):
     source, _kinds, mutants, _equivalent = mutation_catalog
-    control_rc = _run_registry_tests_with_source(tmp_path, source)
-    assert control_rc == 0, "unmutated copy must pass the mutation test suite"
+    assert registry_baseline["uncovered"] == 0, "unmutated copy must pass the mutation test suite"
     generated = len(mutants)
     killed = 0
     survived = []
@@ -791,8 +825,7 @@ def test_mutations_all_killed(tmp_path, mutation_catalog):
 
     def run_batch(batch):
         results = []
-        with tempfile.TemporaryDirectory(dir=tmp_path) as staging:
-            repo = _materialize_mutant_repo(Path(staging), source)
+        with _registry_case_repo(tmp_path, source) as repo:
             script = repo / "scripts" / "check_child_heads.py"
             for name, mutant_source, _site in batch:
                 script.write_text(mutant_source, encoding="utf-8")

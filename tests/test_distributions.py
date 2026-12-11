@@ -1,4 +1,4 @@
-"""Copy the reusable single files (no bundling) into an empty directory, run them together with no source checkout or site packages, and check the min APIs on domain-neutral examples (docs/distributions.md)."""
+"""Exercise copied min APIs (including the canonical DRAgoWing layout) without a source checkout or site packages."""
 from copy import deepcopy
 import importlib.util
 import math
@@ -13,8 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_reusable_files_are_isolated_and_interoperate(tmp_path):
-    # 📄 束ねずに元のファイルをそのまま写す（docs/distributions.md の表と同じ一覧）
-    for rel in ('blueprobe/blueprobe.py', 'dragowing/dragowing.py', 
+    # 📄 Keep source files byte-for-byte and preserve the provider's relative layout.
+    draw_root = ROOT / 'dragowing'
+    shutil.copyfile(draw_root / 'dragowing.py', tmp_path / 'dragowing.py')
+    for part in ('draglib', 'vendor'):
+        shutil.copytree(draw_root / part, tmp_path / part, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    for rel in ('blueprobe/blueprobe.py',
                 *(f'distributions/entries/{n}.py' for n in (
                     'period_comparison', 'neighbor_comparison', 'score_math', 'sakanalytics_api', 'pythdragoras_api'))):
         shutil.copyfile(ROOT / rel, tmp_path / Path(rel).name)
@@ -33,6 +37,7 @@ import sakanalytics_api as saka
 import dragowing as draw
 import pythdragoras_api as pyth
 from pathlib import Path
+assert Path(draw.__file__).resolve() == Path.cwd() / 'dragowing.py'
 assert blue.normalize('Ａ\0 B') == 'A� B'
 c = query.Cache(Path('cache'))
 e = c.put('one', 'https://example.invalid/one', 'group', 200, b'<p>raw</p>', {})

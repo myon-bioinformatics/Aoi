@@ -7,7 +7,7 @@ import sys
 
 from btk import find_browser
 from btklib.element_overlay import render_svg_overlay
-from btklib.platform_adapter import contains_box, evaluate_layout_checkpoint, layout_checkpoint
+from btklib.platform_adapter import evaluate_layout_checkpoint, horizontal_scroll_checkpoint, layout_checkpoint
 from btklib.svg_text import evaluate_svg_text, observe_svg_text
 from playwright.sync_api import sync_playwright
 from dragowing import figure_markdown, figure_fence_html, figure_svg, graph_figure
@@ -137,8 +137,7 @@ def observe(page, report):
     assert json.dumps(report["layout"], sort_keys=True) == before_policy
     # A native-size graph may extend beyond the viewport only inside PSWB's
     # local scroller. Preserve the raw verdict; waive no overlap or clipping.
-    report["local_scroll"] = check_local_scroll(page, selectors, report["layout"],
-                                                report["layout_strict"], report["layout_permissive"])
+    report["local_scroll"] = check_local_scroll(page, selectors, report["layout"])
     assert report["local_scroll"]["ok"], report
     # Change only a detached endpoint of a real receipt. The old first-box-only
     # containment check could not see this; no second browser read is needed.
@@ -149,7 +148,7 @@ def observe(page, report):
     clip = witness["clip"]
     moved = dict(checkpoint, final_boxes=[dict(checkpoint["final_boxes"][0],
                                                 x=clip["x"] + clip["width"])])
-    assert not label_reachable(moved, witness["selector"], clip, viewport), moved
+    assert not evaluate_layout_checkpoint(moved, within={"scroller": clip, "viewport": viewport})["ok"], moved
     assert json.dumps(checkpoint, sort_keys=True) == original_receipt
 
     # A complete, otherwise passing witness must not certify a malformed
@@ -225,8 +224,12 @@ def observe(page, report):
         assert {"outside:" + TITLE_SELECTOR, "clipped:" + TITLE_SELECTOR} <= set(fault["failed"]), fault
         allowed = evaluate_layout_checkpoint(fault, allow_overlap=True)
         assert not allowed["ok"], fault
-        # Even a successful reachability witness cannot waive actual clipping.
-        assert not qualify_local_scroll(allowed, reachable=True), fault
+        # The actual local-scroll observation cannot waive clipping or a label
+        # that escapes the SVG. Use the canonical policy rather than a Boolean waiver.
+        scroll = horizontal_scroll_checkpoint(page.locator("#graph-scroll"), selectors=[TITLE_SELECTOR])
+        report["faults"]["outside_local_scroll"] = evaluate_layout_checkpoint(
+            fault, allow_overlap=True, within={"svg": svg.bounding_box()}, local_scroll=scroll)
+        assert not report["faults"]["outside_local_scroll"]["ok"], fault
     finally:
         title.evaluate("(e, x) => e.setAttribute('x', x)", previous)
     assert svg.evaluate("e => e.outerHTML") == original
@@ -250,10 +253,14 @@ def observe(page, report):
         allowed = evaluate_layout_checkpoint(fault, allow_overlap=True)
         assert not strict["ok"] and allowed["ok"], fault
         # The changed DOM needs one reachability observation, shared by both policies.
-        scroll = check_local_scroll(page, pair, fault, strict, allowed)
+        scroll = check_local_scroll(page, pair, fault)
         report["fault_overlap_local_scroll"] = scroll
         assert not scroll["ok"] and scroll["allow_overlap_ok"], scroll
-        assert not qualify_local_scroll(allowed, reachable=False), scroll
+        # Reject an unverified scroll receipt even if overlap is permitted.
+        failed_scroll = dict(scroll["scroll"], ok=False, failed=["unobserved"])
+        assert not evaluate_layout_checkpoint(
+            fault, allow_overlap=True, within={"svg": svg.bounding_box()},
+            local_scroll=failed_scroll)["ok"], scroll
         assert json.dumps(fault, sort_keys=True) == observed
     finally:
         third.evaluate(set_xy, previous)
@@ -268,34 +275,15 @@ def observe(page, report):
     assert report["readability_qualified_allow_overlap"], report
 
 
-def qualify_local_scroll(policy, *, reachable):
-    """Only viewport overflow may be qualified by proven local reachability."""
-    return bool(policy["complete"] and reachable
-                and all(reason.startswith("outside:") for reason in policy["failed"]))
-
-
-def label_reachable(checkpoint, selector, clip, viewport):
-    """Apply the local scroller boundary to the existing BTK receipt endpoints."""
-    return (checkpoint["selectors"] == [selector]
-            and evaluate_layout_checkpoint(checkpoint)["ok"]
-            and all(contains_box(clip, box, tolerance=0)
-                    and contains_box(viewport, box, tolerance=0)
-                    for key in ("boxes", "final_boxes") for box in checkpoint[key]))
-
-
-def check_local_scroll(page, selectors, layout, strict, permissive):
-    """Qualify viewport-only overflow with the canonical scroller and BTK boxes."""
+def check_local_scroll(page, selectors, layout):
+    """Reuse BTK's geometry and policy; retain the independent keyboard contract."""
     svg = page.locator("#svg svg")
     scroller = page.locator("#graph-scroll")
-    svg_box = svg.bounding_box()
-    declared = layout["selectors"] == selectors and all(
-        [box["selector"] for box in layout[key]] == selectors for key in ("boxes", "final_boxes"))
-    contained = all(contains_box(svg_box, box, tolerance=0)
-                    for key in ("boxes", "final_boxes") for box in layout[key])
-    scroll = scroller.evaluate("""e => ({overflow:getComputedStyle(e).overflowX,
-        client:e.clientWidth,content:e.scrollWidth,focusable:e.tabIndex>=0,
-        document:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth})""")
-    bounded = scroll["overflow"] in ("auto", "scroll") and scroll["focusable"] and scroll["document"] <= scroll["viewport"]
+    within = {"svg": svg.bounding_box()}
+    scroll = horizontal_scroll_checkpoint(scroller, selectors=selectors)
+    strict = evaluate_layout_checkpoint(layout, within=within, local_scroll=scroll)
+    permissive = evaluate_layout_checkpoint(layout, allow_overlap=True, within=within, local_scroll=scroll)
+    # Programmatic reachability alone does not verify the PSWB focus handler.
     reached = []
     viewport = {"x": 0, "y": 0, **page.viewport_size}
     for selector in selectors:
@@ -303,29 +291,20 @@ def check_local_scroll(page, selectors, layout, strict, permissive):
         clip = scroller.evaluate("""e => {const r=e.getBoundingClientRect();return {
             x:r.x+e.clientLeft,y:r.y+e.clientTop,width:e.clientWidth,height:e.clientHeight};}""")
         checkpoint = layout_checkpoint(page, [selector], duration_ms=64, targets=[])
-        # Retain the report field, but derive it from the same sampled evidence.
-        box = ({k: checkpoint["boxes"][0][k] for k in ("x", "y", "width", "height")}
-               if checkpoint["boxes"] else None)
-        visible = label_reachable(checkpoint, selector, clip, viewport)
-        reached.append({"selector": selector, "box": box, "clip": clip, "in_view": visible,
-                        "layout": checkpoint})
-    # Verify the existing keyboard path; do not add a consumer scroll handler.
+        policy = evaluate_layout_checkpoint(checkpoint, within={"scroller": clip, "viewport": viewport})
+        reached.append({"selector": selector, "clip": clip, "in_view": policy["ok"],
+                        "layout": checkpoint, "policy": policy})
     scroller.focus()
     scroller.press("End")
     at_end = scroller.evaluate("e => Math.abs(e.scrollLeft-(e.scrollWidth-e.clientWidth))<=1")
     scroller.press("Home")
     at_start = scroller.evaluate("e => e.scrollLeft===0")
-    outside = [reason for reason in strict["failed"] if reason.startswith("outside:")]
-    remaining = [reason for reason in strict["failed"] if not reason.startswith("outside:")]
-    reachable = bool(declared and contained and bounded
-                     and all(item["in_view"] for item in reached) and at_end and at_start)
-    return {"ok": qualify_local_scroll(strict, reachable=reachable),
-            "allow_overlap_ok": qualify_local_scroll(permissive, reachable=reachable),
-            "reachable": reachable,
-            "policy": "viewport outside only; every label stays within SVG and is individually reachable",
-            "accepted_viewport_outside": outside, "failed": remaining, "selector_coverage": declared,
-            "svg_containment": contained, "scroll": scroll, "reached": reached,
-            "keyboard": {"end": at_end, "home": at_start}, "raw_strict_ok": strict["ok"]}
+    keyboard_ok = all(item["in_view"] for item in reached) and at_end and at_start
+    return {"ok": strict["ok"] and keyboard_ok,
+            "allow_overlap_ok": permissive["ok"] and keyboard_ok,
+            "policy": "BTK stationary horizontal reachability plus actual PSWB focus and keyboard path",
+            "strict": strict, "permissive": permissive, "scroll": scroll, "reached": reached,
+            "keyboard": {"end": at_end, "home": at_start}, "raw_strict_ok": layout["ok"]}
 
 
 

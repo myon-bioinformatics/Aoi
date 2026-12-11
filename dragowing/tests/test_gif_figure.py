@@ -4,6 +4,7 @@ import base64
 import json
 import re
 import unittest
+from unittest.mock import patch
 
 from draglib.gif import encode_gif, series_gif_bytes
 from dragowing import figure_fence_html, figure_fence_spec, figure_svg, gif_series_figure
@@ -38,17 +39,47 @@ class GifFigureTests(unittest.TestCase):
             "delay_cs": 8,
         }
         body = json.dumps({"kind": "gif-series", "args": args}, ensure_ascii=False)
-        spec = figure_fence_spec(body)
-        self.assertEqual(spec, gif_series_figure(**args))
-        self.assertTrue(figure_svg(spec).startswith(b"<svg"))
+        with patch("draglib.gif._draw_line", side_effect=AssertionError("unexpected rasterization")), \
+             patch("draglib.gif.encode_gif", side_effect=AssertionError("unexpected encoding")):
+            spec = figure_fence_spec(body)
+            self.assertEqual(spec, gif_series_figure(**args))
+            self.assertTrue(figure_svg(spec).startswith(b"<svg"))
 
-        html = figure_fence_html(body)
+        with patch("draglib.gif.encode_gif", wraps=encode_gif) as encoder:
+            html = figure_fence_html(body)
+            encoder.assert_called_once()
         match = re.search(r'src="data:image/gif;base64,([^"]+)"', html)
         self.assertIsNotNone(match)
         decoded = base64.b64decode(match.group(1))
         self.assertTrue(decoded.startswith(b"GIF89a"))
         self.assertIn(b"NETSCAPE2.0", decoded)
         self.assertTrue(decoded.endswith(b"\x3B"))
+        self.assertEqual(decoded, series_gif_bytes(
+            args["series"], width=args["width"], height=args["height"],
+            frames=args["frames"], delay_cs=args["delay_cs"],
+        ))
+
+    def test_spec_rejects_invalid_gif_contract_without_rendering(self) -> None:
+        series = [{"x": [0, 1], "y": [1, 0]}]
+        cases = [
+            ([], {}),
+            ([{"x": [0], "y": [1]}], {}),
+            ([{"x": [0, float("nan")], "y": [1, 0]}], {}),
+            ([{"x": [-1e308, 1e308], "y": [1, 0]}], {}),
+            (series, {"width": 79}),
+            (series, {"height": 59}),
+            (series, {"frames": 1}),
+            (series, {"delay_cs": 0}),
+            (series, {"delay_cs": True}),
+        ]
+        with patch("draglib.gif._draw_line", side_effect=AssertionError("unexpected rasterization")), \
+             patch("draglib.gif.encode_gif", side_effect=AssertionError("unexpected encoding")):
+            for data, options in cases:
+                with self.subTest(data=data, options=options):
+                    with self.assertRaises(ValueError):
+                        gif_series_figure(data, **options)
+                    with self.assertRaises(ValueError):
+                        series_gif_bytes(data, **options)
 
     def test_series_gif_rejects_bad_inputs(self) -> None:
         with self.assertRaises(ValueError):

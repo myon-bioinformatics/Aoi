@@ -89,6 +89,11 @@ def _lzw_encode(pixels: bytes, min_code_size: int = 4) -> bytes:
     return bytes(blocks)
 
 
+def _validate_delay_cs(delay_cs: int) -> None:
+    if type(delay_cs) is not int or delay_cs < 1 or delay_cs > 65535:
+        raise ValueError("delay_cs must be an integer in 1..65535")
+
+
 def encode_gif(
     frames: list[bytes],
     *,
@@ -102,8 +107,7 @@ def encode_gif(
         raise ValueError("width and height must be integers in 1..1024")
     if not frames or len(frames) > 240:
         raise ValueError("frames must contain 1..240 frames")
-    if type(delay_cs) is not int or delay_cs < 1 or delay_cs > 65535:
-        raise ValueError("delay_cs must be an integer in 1..65535")
+    _validate_delay_cs(delay_cs)
     if type(loop) is not int or loop < 0 or loop > 65535:
         raise ValueError("loop must be an integer in 0..65535")
 
@@ -169,15 +173,9 @@ def _draw_dot(buf: bytearray, width: int, height: int, cx: int, cy: int, radius:
                     buf[py * width + px] = color
 
 
-def series_gif_bytes(
-    series: list[dict],
-    *,
-    width: int = 360,
-    height: int = 200,
-    frames: int = 24,
-    delay_cs: int = 8,
-) -> bytes:
-    """Rasterize progressive multi-series trajectory frames into an animated GIF."""
+def _prepare_series(series, *, width, height, frames, delay_cs):
+    """Validate the GIF contract without allocating or rendering any frames."""
+    _validate_delay_cs(delay_cs)
     if not isinstance(series, (list, tuple)) or not series:
         raise ValueError("at least one series is required")
     if type(frames) is not int or not (2 <= frames <= 120):
@@ -210,7 +208,24 @@ def series_gif_bytes(
         x_max = x_min + 1.0
     if y_max == y_min:
         y_max = y_min + 1.0
+    if not all(math.isfinite(span) and span > 0 for span in
+               (x_max - x_min, y_max - y_min)):
+        raise ValueError("series coordinate ranges must have finite positive spans")
+    return parsed, x_min, x_max, y_min, y_max
 
+
+def series_gif_bytes(
+    series: list[dict],
+    *,
+    width: int = 360,
+    height: int = 200,
+    frames: int = 24,
+    delay_cs: int = 8,
+) -> bytes:
+    """Rasterize progressive multi-series trajectory frames into an animated GIF."""
+    parsed, x_min, x_max, y_min, y_max = _prepare_series(
+        series, width=width, height=height, frames=frames, delay_cs=delay_cs,
+    )
     pad = 16
     plot_w = width - 2 * pad
     plot_h = height - 2 * pad

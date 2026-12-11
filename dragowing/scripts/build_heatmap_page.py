@@ -98,7 +98,7 @@ PAGE = r"""<!doctype html>
       </div>
       <div>
         <label for="file">ファイルを開く（2 MB 以下）</label>
-        <input class="ui-input" id="file" type="file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/tab-separated-values">
+        <input class="ui-input" id="file" data-chrome-io="🌡️ 行列・CSV・Plotly JSON" type="file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/tab-separated-values">
       </div>
       <div id="trace-wrap" hidden>
         <label for="trace-index">Plotly トレース</label>
@@ -175,15 +175,15 @@ PAGE = r"""<!doctype html>
   <h2 id="export-heading">エクスポート・Image Studio 連携</h2>
   <p id="downloads" class="hm-actions"></p>
   <div class="hm-actions" id="copy-actions" hidden>
-    <button type="button" class="ui-button" id="copy-svg">SVG をコピー</button>
-    <button type="button" class="ui-button" id="copy-scene">シーン JSON をコピー</button>
-    <button type="button" class="ui-button" id="copy-csv">CSV をコピー</button>
+    <button type="button" class="ui-button" id="copy-svg" data-chrome-io="📋 SVG">SVG をコピー</button>
+    <button type="button" class="ui-button" id="copy-scene" data-chrome-io="📋 シーン JSON">シーン JSON をコピー</button>
+    <button type="button" class="ui-button" id="copy-csv" data-chrome-io="📋 CSV">CSV をコピー</button>
     <span class="ui-muted" id="copy-status" role="status" aria-live="polite"></span>
   </div>
   <div id="raster" hidden>
     <div class="hm-actions">
       <label>PNG の長辺 <select class="ui-input" id="size" data-ui-draft="size"><option>512</option><option selected>1024</option><option>2048</option></select> px</label>
-      <button type="button" class="ui-button hm-primary" id="png">PNG を保存</button>
+      <button type="button" class="ui-button hm-primary" id="png" data-chrome-io="🖼 PNG">PNG を保存</button>
       <button type="button" class="ui-button" id="base64">PNG を Base64 表示</button>
     </div>
     <details class="hm-details" id="b64panel">
@@ -275,8 +275,9 @@ SCRIPT = r"""(() => {
     for (const url of urls.splice(0)) URL.revokeObjectURL(url);
   }
 
-  function download(name, blob) {
+  function download(name, blob, io) {
     const link = document.createElement("a");
+    if (io) link.dataset.chromeIo = io;   // under a PySaiyanWeBoo header this save is one of its 💾 rows
     link.className = "ui-button";
     link.download = name;
     link.textContent = "⬇ " + name;
@@ -851,8 +852,8 @@ SCRIPT = r"""(() => {
       const csvText = toCSV(data);
       lastState = { sceneText, svgText, csvText };
 
-      download("scene.json", new Blob([sceneText], { type: "application/json" }));
-      download("heatmap.svg", new Blob([svgText], { type: "image/svg+xml" }));
+      download("scene.json", new Blob([sceneText], { type: "application/json" }), "🧩 シーン JSON");
+      download("heatmap.svg", new Blob([svgText], { type: "image/svg+xml" }), "🖼 SVG");
       download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));
 
       renderStatsAndLegend(data, paletteLabel);

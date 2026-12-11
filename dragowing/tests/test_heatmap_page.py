@@ -62,3 +62,13 @@ def test_built_page_accepts_portfolio_back_nav(page_html):
     import pysaiyanweboo as ui
     with_nav = ui.add_back_nav(page_html, [{"label": "← 🧰 Tools", "href": "../../index.html#tools"}], test_id="portfolio-back")
     assert '<main class="ui-page"><nav class="ui-back"' in with_nav and 'data-testid="portfolio-back"' in with_nav
+
+
+def test_way_in_and_out_moves_into_a_pswb_header(page_html):
+    """📂 💾 Under the portfolio's PySaiyanWeBoo header, the page's own way in and out become its rows (``data-chrome-io``)."""
+    marked = re.findall(r'id="([\w-]+)"[^>]*\bdata-chrome-io="([^"]+)"', page_html)
+    assert marked == [("file", "🌡️ 行列・CSV・Plotly JSON"), ("copy-svg", "📋 SVG"), ("copy-scene", "📋 シーン JSON"),
+                      ("copy-csv", "📋 CSV"), ("png", "🖼 PNG")]
+    assert 'if (io) link.dataset.chromeIo = io;' in page_html
+    assert '"🧩 シーン JSON");' in page_html and '"🖼 SVG");' in page_html
+    assert 'download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));' in page_html   # 🧮 CSV is the portfolio's own row

@@ -3,9 +3,22 @@
 from __future__ import annotations
 
 import math
+import os
+import runpy
 import unittest
+from graphlib import TopologicalSorter
+from unittest.mock import Mock
 
-from nagoyaction import pipeline_xray
+from nagoyaction import pipeline_xray as _pipeline_xray
+
+
+def pipeline_xray(jobs, **kwargs):
+    # Unit tests can run without a sibling checkout; the RFP lane uses real ONTO.
+    source = os.environ.get("RFP_ONTO_SOURCE")
+    provider = (runpy.run_path(source)["dependency_order"] if source else
+                lambda deps: list(TopologicalSorter(dict(sorted(deps.items()))).static_order()))
+    kwargs.setdefault("dependency_order", provider)
+    return _pipeline_xray(jobs, **kwargs)
 
 
 class PipelineXrayTests(unittest.TestCase):
@@ -32,9 +45,21 @@ class PipelineXrayTests(unittest.TestCase):
             pipeline_xray({"a": {"needs": ["b"], "duration_s": 1.0}, "b": {"needs": ["a"], "duration_s": 1.0}})
 
     def test_missing_duration_is_not_an_observed_zero(self) -> None:
-        with self.assertRaisesRegex(ValueError, "duration_s"):
-            pipeline_xray({"unobserved": {}})
-        self.assertEqual(pipeline_xray({"observed": {"duration_s": 0}})["total_duration_s"], 0.0)
+        for spec in ({}, {"duration_s": None}):
+            report = pipeline_xray({"unobserved": spec})
+            self.assertIsNone(report["total_duration_s"])
+            self.assertIsNone(report["critical_jobs"])
+            self.assertIsNone(report["critical_edges"])
+            self.assertIsNone(report["critical_path_count"])
+            self.assertIsNone(report["shadowed_jobs"])
+            self.assertEqual(report["slack_s"], {"unobserved": None})
+            self.assertEqual(report["missing_duration_jobs"], ["unobserved"])
+            self.assertEqual(report["unexecuted_jobs"], [])
+        report = pipeline_xray({"observed": {"duration_s": 0, "status": "completed",
+                                               "observed_duration_s": 0}})
+        self.assertEqual(report["total_duration_s"], 0.0)
+        self.assertEqual(report["observations"]["observed"]["observed_duration_s"], 0.0)
+        self.assertEqual(report["critical_path_count"], 1)
 
     def test_rejects_numeric_overflow_before_emitting_a_report(self) -> None:
         with self.assertRaisesRegex(ValueError, "duration_s"):
@@ -50,6 +75,137 @@ class PipelineXrayTests(unittest.TestCase):
                      "c": {"duration_s": 1, "needs": ["b", "a", "a"]}}
         self.assertEqual(pipeline_xray(jobs), pipeline_xray(reordered))
 
+
+    def test_incomplete_branch_does_not_prove_global_criticality(self):
+        report = pipeline_xray({"fast": {"duration_s": 3}, "missing": {},
+                                "join": {"needs": ["fast", "missing"], "duration_s": 2}})
+        self.assertEqual(report["earliest_start_s"], {"fast": 0, "missing": 0, "join": None})
+        self.assertEqual(report["earliest_finish_s"], {"fast": 3, "missing": None, "join": None})
+        self.assertIsNone(report["total_duration_s"])
+        self.assertIsNone(report["critical_path_count"])
+        self.assertTrue(all(x is None for x in report["slack_s"].values()))
+        # The graph must still be validated when durations are missing.
+        with self.assertRaisesRegex(ValueError, "cycle"):
+            pipeline_xray({"x": {"needs": ["y"]}, "y": {"needs": ["x"]}})
+
+    def test_all_tied_paths_and_only_tight_edges(self):
+        # 0.1 + 0.2 and 0.3 are exact decimal ties, not a floating point accident.
+        report = pipeline_xray({"a": {"duration_s": 0.1},
+                                "b": {"duration_s": 0.2, "needs": ["a"]},
+                                "c": {"duration_s": 0.3},
+                                "join": {"duration_s": 0, "needs": ["a", "b", "c"]},
+                                "isolated": {"duration_s": 0.3}})
+        self.assertEqual(report["total_duration_s"], 0.3)
+        self.assertEqual(set(report["critical_jobs"]), {"a", "b", "c", "join", "isolated"})
+        self.assertEqual({tuple(e) for e in report["critical_edges"]},
+                         {("a", "b"), ("b", "join"), ("c", "join")})
+        self.assertEqual(report["critical_path_count"], 3)
+        self.assertEqual(report["shadowed_jobs"], [])
+
+    def test_exponentially_many_paths_are_counted_not_listed(self):
+        jobs = {"start": {"duration_s": 1}}
+        previous = ["start"]
+        for i in range(30):
+            current = [f"{i}-a", f"{i}-b"]
+            for n in current:
+                jobs[n] = {"duration_s": 1, "needs": previous}
+            previous = current
+        jobs["end"] = {"duration_s": 1, "needs": previous}
+        report = pipeline_xray(jobs)
+        self.assertEqual(report["total_duration_s"], 32)
+        self.assertEqual(report["critical_path_count"], 2**30)
+        self.assertEqual(len(report["critical_edges"]), 120)
+
+    def test_actual_wall_time_wait_and_slack_are_distinct(self):
+        report = pipeline_xray({
+            "a": {"duration_s": 8, "status": "completed", "started_s": 2, "finished_s": 10},
+            "b": {"duration_s": 3, "status": "completed", "started_s": 4, "finished_s": 7},
+            "c": {"duration_s": 2, "needs": ["a", "b"], "status": "completed",
+                  "started_s": 13, "finished_s": 15},
+        }, run_started_s=0, run_finished_s=17)
+        self.assertEqual(report["total_duration_s"], 10)
+        self.assertEqual(report["observed_wall_time_s"], 17)
+        self.assertEqual(report["slack_s"]["b"], 5)
+        self.assertEqual(report["observations"]["b"]["wait_s"], 4)
+        self.assertEqual(report["observations"]["c"]["wait_s"], 3)
+        self.assertEqual(report["observations"]["c"]["observed_duration_s"], 2)
+        self.assertEqual(report["observations"]["a"]["wait_s"], 2)
+        self.assertEqual(report["unexecuted_jobs"], [])
+
+    def test_unknown_wait_and_explicit_nonexecution(self):
+        report = pipeline_xray({
+            "a": {"duration_s": 5, "status": "completed", "observed_duration_s": 6},
+            "b": {"needs": ["a"], "status": "outcome_unobserved", "started_s": 10},
+            "c": {"needs": ["b"], "status": "blocked"},
+            "d": {"status": "not_run"}, "e": {},
+        })
+        self.assertIsNone(report["observed_wall_time_s"])
+        self.assertIsNone(report["observations"]["b"]["wait_s"])
+        self.assertIsNone(report["observations"]["b"]["observed_duration_s"])
+        self.assertIsNone(report["observations"]["c"]["observed_duration_s"])
+        self.assertEqual(set(report["unexecuted_jobs"]), {"c", "d"})
+        self.assertEqual(report["observations"]["e"]["status"], "evidence_missing")
+        self.assertEqual(report["observations"]["a"]["observed_duration_s"], 6)
+
+    def test_observation_projection_does_not_invent_timestamps_or_model_weights(self):
+        jobs = {"1": {"duration_s": 1}, "2": {"needs": ["1"]},
+                "3": {"needs": ["2"]}, "4": {}, "5": {}}
+        run = {"run_id": "a" * 32, "declared_steps": [
+            {"sequence": 1, "needs": [], "status": "completed", "elapsed_ms": 0},
+            {"sequence": 2, "needs": [1], "status": "failed", "elapsed_ms": 250,
+             "failure_kind": "nonzero_exit"},
+            {"sequence": 3, "needs": [2], "status": "blocked"},
+            {"sequence": 4, "needs": [], "status": "outcome_unobserved"},
+            {"sequence": 5, "needs": [], "status": "evidence_missing"},
+        ]}
+        report = pipeline_xray(jobs, receipt_run=run)
+        self.assertEqual(report["observed_run_id"], "a" * 32)
+        self.assertEqual(report["observations"]["1"]["observed_duration_s"], 0)
+        self.assertEqual(report["observations"]["2"]["observed_duration_s"], 0.25)
+        self.assertEqual(report["observations"]["2"]["failure_kind"], "nonzero_exit")
+        self.assertEqual(report["unexecuted_jobs"], ["3"])
+        self.assertIsNone(report["observed_wall_time_s"])
+        self.assertIsNone(report["total_duration_s"])
+        for row in report["observations"].values():
+            self.assertIsNone(row["wait_s"])
+
+    def test_invalid_evidence_fails_closed(self):
+        for spec in ({"duration_s": True}, {"duration_s": -1}, {"duration_s": math.inf},
+                     {"duration_s": "1"}, {"status": "not_run", "observed_duration_s": 0},
+                     {"status": "evidence_missing", "started_s": 0},
+                     {"status": "outcome_unobserved", "finished_s": 0},
+                     {"status": "completed", "started_s": 2, "finished_s": 1}):
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                pipeline_xray({"a": spec})
+        with self.assertRaisesRegex(ValueError, "prerequisite"):
+            pipeline_xray({"a": {"status": "completed", "finished_s": 5},
+                           "b": {"needs": ["a"], "status": "completed", "started_s": 4}})
+        with self.assertRaisesRegex(ValueError, "outside run"):
+            pipeline_xray({"a": {"status": "completed", "finished_s": 5}}, run_finished_s=4)
+        with self.assertRaisesRegex(ValueError, "before it starts"):
+            pipeline_xray({"a": {}}, run_started_s=5, run_finished_s=4)
+
+    def test_rejects_mismatched_or_contradictory_receipts(self):
+        job = {"1": {}}
+        valid = {"sequence": 1, "needs": [], "status": "completed", "elapsed_ms": 2}
+        for rows in ([], [valid, valid], [{**valid, "needs": [2]}],
+                     [{**valid, "elapsed_ms": -1}], [{**valid, "elapsed_ms": None}],
+                     [{**valid, "status": "not_run"}], [{**valid, "status": []}]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                pipeline_xray(job, receipt_run={"run_id": "a" * 32, "declared_steps": rows})
+        with self.assertRaisesRegex(ValueError, "contradicts"):
+            pipeline_xray({"1": {"status": "completed", "observed_duration_s": 3}},
+                          receipt_run={"run_id": "a" * 32, "declared_steps": [valid]})
+
+    def test_uses_explicit_dependency_provider(self):
+        provider = Mock(return_value=["a", "b"])
+        pipeline_xray({"b": {"needs": ["a", "a"]}, "a": {}}, dependency_order=provider)
+        provider.assert_called_once_with({"a": [], "b": ["a"]})
+
+    def test_very_small_positive_slack_is_not_zero(self):
+        report = pipeline_xray({"a": {"duration_s": 1e-10}, "b": {"duration_s": 2e-10}})
+        self.assertEqual(report["critical_jobs"], ["b"])
+        self.assertEqual(report["slack_s"]["a"], 1e-10)
 
 if __name__ == "__main__":
     unittest.main()

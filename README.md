@@ -370,9 +370,39 @@ source = figure_markdown(make_figure("diagram", **pipeline_diagram_data(plan)))
 引数・変数・パス・ログを表示しない（ステップ名自体は公開可否を確認）。
 図の上限は64手順。超過時は呼出側で明示的に分割する。
 
-`nagoyaction.pipeline_xray(jobs)` reports modeled critical-path duration and
-per-job slack from explicit job dependencies and durations; it does not
-infer observed queue time or replace measured CI receipts.
+`nagoyaction.pipeline_xray(jobs, dependency_order=onto.dependency_order)`
+uses the caller's pinned ONTO provider (as with `workflow_cache_plan`). Each
+job is a resolved instance ID with `needs` and a model weight `duration_s`.
+Omitted/`None` weights stay unknown; explicit zero is a valid weight. Unknown
+weights propagate through dependent earliest finishes. `total_duration_s`
+is the theoretical minimum under unlimited resources and the declared DAG;
+when a weight is missing it, global `slack_s`, `critical_jobs`, `shadowed_jobs`,
+`critical_edges` and `critical_path_count` are unknown (`None`, per job for
+slack). Critical edges point from prerequisite to consumer and encode all
+longest source-to-sink paths without enumerating them. Model arithmetic is
+exact on the supplied decimal representations; returned seconds are floats.
+
+Optional per-job `status` (`completed`, `failed`, `blocked`, `not_run`,
+`skipped`, `outcome_unobserved`, `evidence_missing`), `observed_duration_s`,
+`started_s`, `finished_s`, and `run_started_s`/`run_finished_s` (keyword
+arguments) describe a single verified attempt and common timestamp clock.
+Without observed run boundaries `observed_wall_time_s` is unknown. `wait_s`
+is start minus the latest observed prerequisite finish (run start for roots);
+it is a readiness gap, not a measured runner queue or theoretical slack.
+If prerequisites lack finish evidence, wait is unknown. A job interval may
+supply observed elapsed time if no explicit elapsed measurement is given;
+otherwise the independent timestamp interval is kept as `observed_interval_s`.
+Unexecuted jobs are explicit blocked/not-run/skipped states, not missing receipts.
+
+For a collect pipeline, select one plan-matched `receipt_run` from
+Err-o-RoadRunner's `observe_pipeline_receipts(..., plan=...)` result. Use
+stringified declared step sequence numbers as job IDs and corresponding
+prerequisite sequence IDs as `needs`. Its `elapsed_ms` supplies measured
+boundary elapsed time, including failed attempts; it is not a model weight,
+a command-success assertion, or a JUnit testcase-time sum. The projection
+omits timestamps, so it alone cannot establish wait or run wall time.
+The caller must verify attempt/plan identity, clock and measurement scope;
+the X-ray does not verify provenance or infer missing events.
 
 ### Relocation acceptance checks (RFP)
 

@@ -788,16 +788,41 @@ def pipeline_diagram_data(plan, *, records=None):
             "caption": "矢印は宣言順。証跡なしは未実行の証明ではない。実行の同一性は呼出側で検証する。"}
 
 
-def pipeline_xray(jobs: dict[str, dict]) -> dict:
-    """Compute modeled critical path and per-job slack, not observed queue time."""
+def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
+                  run_started_s=None, run_finished_s=None) -> dict:
+    """Analyze a resolved DAG and optional single-run timing evidence.
+
+    duration_s is a model weight, not evidence of execution. Missing weights
+    stay None; incomplete models cannot establish global slack or critical paths.
+    Supply ONTO's dependency_order, as with workflow_cache_plan. Optional
+    receipt_run is one plan-matched Err-o-RoadRunner observation; its sequence
+    numbers (as strings) must be the job IDs. The caller verifies provenance,
+    attempt identity, boundary scope and a common clock for all *_s timestamps.
+    """
     import math
-    from graphlib import CycleError, TopologicalSorter
+    from fractions import Fraction
+    from graphlib import CycleError
+
+    def seconds(raw, label):
+        if raw is None:
+            return None
+        if type(raw) not in (int, float):
+            raise ValueError(f"{label} must be finite and nonnegative")
+        try:
+            value = float(raw)
+        except OverflowError as error:
+            raise ValueError(f"{label} must be finite and nonnegative") from error
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{label} must be finite and nonnegative")
+        return value
+
+    def output(value):
+        return None if value is None else float(value)
 
     if not isinstance(jobs, dict) or not jobs:
         raise ValueError("jobs must be a non-empty dict")
 
-    needs_map: dict[str, list[str]] = {}
-    dur_map: dict[str, float] = {}
+    needs_map, dur_map = {}, {}
     for name, spec in jobs.items():
         if not isinstance(name, str) or not name or not isinstance(spec, dict):
             raise ValueError(f"invalid job spec for {name!r}")
@@ -805,55 +830,152 @@ def pipeline_xray(jobs: dict[str, dict]) -> dict:
         if not isinstance(needs, list) or any(not isinstance(n, str) or n not in jobs for n in needs):
             raise ValueError(f"job {name!r} has unknown or invalid needs")
         raw = spec.get("duration_s")
-        if type(raw) not in (int, float):
-            raise ValueError(f"job {name!r} duration_s must be finite and nonnegative")
-        try:
-            dur = float(raw)
-        except OverflowError as error:
-            raise ValueError(f"job {name!r} duration_s must be finite and nonnegative") from error
-        if not math.isfinite(dur) or dur < 0.0:
-            raise ValueError(f"job {name!r} duration_s must be finite and nonnegative")
+        value = seconds(raw, f"job {name!r} duration_s")
+        # Exact arithmetic on the supplied decimal representation prevents
+        # cancellation and spurious ties (e.g. 0.1 + 0.2 versus 0.3).
+        dur_map[name] = None if value is None else Fraction(str(raw))
         needs_map[name] = sorted(set(needs))
-        dur_map[name] = dur
 
     try:
-        order = tuple(TopologicalSorter(dict(sorted(needs_map.items()))).static_order())
+        order = tuple(dependency_order(needs_map))
     except CycleError as error:
         raise ValueError("job dependency graph contains a cycle") from error
-    dependents: dict[str, list[str]] = {n: [] for n in jobs}
-    for n, deps in needs_map.items():
-        for d in deps:
+    dependents = {n: [] for n in jobs}
+    for n in order:
+        for d in needs_map[n]:
             dependents[d].append(n)
 
-    # Forward pass (earliest start / finish)
-    es: dict[str, float] = {}
-    ef: dict[str, float] = {}
+    # Forward pass: propagate unknowns; never replace them with zero.
+    es, ef = {}, {}
     for n in order:
-        start = max((ef[d] for d in needs_map[n]), default=0.0)
-        es[n] = start
-        ef[n] = start + dur_map[n]
-        if not math.isfinite(ef[n]):
-            raise ValueError(f"path duration through job {n!r} is not finite")
+        previous = [ef[d] for d in needs_map[n]]
+        es[n] = None if None in previous else max(previous, default=Fraction(0))
+        ef[n] = (None if es[n] is None or dur_map[n] is None
+                 else es[n] + dur_map[n])
+        try:
+            output(ef[n])
+        except OverflowError as error:
+            raise ValueError(f"path duration through job {n!r} is not finite") from error
 
-    total_duration = max(ef.values())
+    missing = [n for n in order if dur_map[n] is None]
+    total = None
+    slack = dict.fromkeys(order)
+    critical = shadowed = critical_edges = path_count = None
+    if not missing:
+        total = max(ef.values())
+        ls = {}
+        for n in reversed(order):
+            finish = min((ls[nxt] for nxt in dependents[n]), default=total)
+            ls[n] = finish - dur_map[n]
+        critical = [n for n in order if ls[n] == es[n]]
+        shadowed = [n for n in order if ls[n] > es[n]]
+        slack = {n: output(ls[n] - es[n]) for n in order}
+        critical_set = set(critical)
+        # Compact union of all longest source-to-sink paths; count by DP
+        # instead of enumerating exponentially many tied paths.
+        critical_edges, counts = [], {}
+        for n in critical:
+            predecessors = [d for d in needs_map[n]
+                            if d in critical_set and ef[d] == es[n]]
+            critical_edges.extend([d, n] for d in predecessors)
+            counts[n] = (sum(counts[d] for d in predecessors) if needs_map[n] else 1)
+        path_count = sum(counts[n] for n in critical if not dependents[n])
 
-    # Backward pass (latest start / finish)
-    lf: dict[str, float] = {}
-    ls: dict[str, float] = {}
-    for n in reversed(order):
-        finish = min((ls[nxt] for nxt in dependents[n]), default=total_duration)
-        lf[n] = finish
-        ls[n] = finish - dur_map[n]
+    # Reuse the diagnostic projection, never parse raw receipts or JUnit here.
+    receipts, run_id = {}, None
+    if receipt_run is not None:
+        if not isinstance(receipt_run, dict):
+            raise ValueError("expected a single Err-o-RoadRunner observation run")
+        run_id, rows = receipt_run.get("run_id"), receipt_run.get("declared_steps")
+        if (not isinstance(run_id, str) or len(run_id) != 32
+                or any(c not in "0123456789abcdef" for c in run_id)
+                or not isinstance(rows, list)):
+            raise ValueError("expected a plan-matched Err-o-RoadRunner observation run")
+        for row in rows:
+            if (not isinstance(row, dict) or type(row.get("sequence")) is not int
+                    or row["sequence"] < 1 or not isinstance(row.get("needs"), list)
+                    or any(type(d) is not int or d < 1 for d in row["needs"])):
+                raise ValueError("invalid observation step identity")
+            n = str(row["sequence"])
+            if n in receipts or n not in jobs or sorted(map(str, row["needs"])) != needs_map[n]:
+                raise ValueError("observation inventory differs from jobs")
+            receipts[n] = row
+        if receipts.keys() != jobs.keys():
+            raise ValueError("observation inventory differs from jobs")
 
-    slack = {n: round(ls[n] - es[n], 9) for n in order}
-    critical_jobs = [n for n in order if slack[n] <= 1e-9]
-    shadowed_jobs = [n for n in order if slack[n] > 1e-9]
+    origin = seconds(run_started_s, "run_started_s")
+    end = seconds(run_finished_s, "run_finished_s")
+    if origin is not None and end is not None and end < origin:
+        raise ValueError("run finishes before it starts")
+    terminal = {"completed", "failed"}
+    unexecuted = {"blocked", "not_run", "skipped"}
+    observations = {}
+    for n in order:
+        spec = jobs[n]
+        status = spec.get("status", "evidence_missing")
+        observed = seconds(spec.get("observed_duration_s"), f"job {n!r} observed_duration_s")
+        failure_kind = None
+        if n in receipts:
+            row = receipts[n]
+            status = row.get("status")
+            if not isinstance(status, str):
+                raise ValueError("invalid observation status")
+            if "status" in spec and spec["status"] != status:
+                raise ValueError("job status contradicts observation")
+            elapsed = row.get("elapsed_ms")
+            if status in terminal:
+                if type(elapsed) is not int or elapsed < 0:
+                    raise ValueError("terminal observation requires elapsed_ms")
+                measured = seconds(elapsed, "elapsed_ms") / 1000
+                if observed is not None and observed != measured:
+                    raise ValueError("job duration contradicts observation")
+                observed = measured
+            elif "elapsed_ms" in row:
+                raise ValueError("nonterminal observation has elapsed_ms")
+            failure_kind = row.get("failure_kind")
+        if not isinstance(status, str) or status not in terminal | unexecuted | {"evidence_missing", "outcome_unobserved"}:
+            raise ValueError(f"job {n!r} has invalid observation status")
+        start = seconds(spec.get("started_s"), f"job {n!r} started_s")
+        finish = seconds(spec.get("finished_s"), f"job {n!r} finished_s")
+        if status not in terminal and (observed is not None or finish is not None):
+            raise ValueError("nonterminal job has terminal timing evidence")
+        if status in unexecuted | {"evidence_missing"} and start is not None:
+            raise ValueError("unexecuted or unobserved job has start evidence")
+        for timestamp in (start, finish):
+            if timestamp is not None and ((origin is not None and timestamp < origin)
+                                           or (end is not None and timestamp > end)):
+                raise ValueError("job timestamp outside run boundaries")
+        if start is not None and finish is not None and finish < start:
+            raise ValueError("job finishes before it starts")
+        interval = None if start is None or finish is None else finish - start
+        observations[n] = {"status": status, "started_s": start, "finished_s": finish,
+                           "observed_duration_s": interval if observed is None else observed,
+                           "observed_interval_s": interval, "wait_s": None,
+                           "failure_kind": failure_kind}
+
+    for n, row in observations.items():
+        start = row["started_s"]
+        boundaries = [observations[d]["finished_s"] for d in needs_map[n]] or [origin]
+        if start is not None:
+            if any(t is not None and start < t for t in boundaries):
+                raise ValueError("job starts before a prerequisite finishes")
+            if None not in boundaries:
+                row["wait_s"] = start - max(boundaries)
 
     return {
-        "total_duration_s": round(total_duration, 9),
-        "critical_jobs": critical_jobs,
-        "shadowed_jobs": shadowed_jobs,
+        "total_duration_s": output(total),
+        "missing_duration_jobs": missing,
+        "earliest_start_s": {n: output(es[n]) for n in order},
+        "earliest_finish_s": {n: output(ef[n]) for n in order},
+        "critical_jobs": critical,
+        "shadowed_jobs": shadowed,
+        "critical_edges": critical_edges,
+        "critical_path_count": path_count,
         "slack_s": slack,
+        "observed_run_id": run_id,
+        "observed_wall_time_s": None if origin is None or end is None else end - origin,
+        "observations": observations,
+        "unexecuted_jobs": [n for n in order if observations[n]["status"] in unexecuted],
     }
 
 

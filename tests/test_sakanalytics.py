@@ -88,6 +88,66 @@ def test_observed_proportion_rejects_invalid_counts(counts):
         ep.observed_proportion(*counts)
 
 
+# ==== aligned paired correlations
+
+@pytest.mark.parametrize(("x", "y", "expected"), [
+    ([1, 2, 3], [2, 4, 6], 1),
+    ([1, 2, 3], [6, 4, 2], -1),
+    ([-1, 0, 1], [1, 0, 1], 0),
+    ([1, None, 3, None, 5, 7], [2, 4, 6, None, None, 14], 1),
+])
+def test_correlation_summary_pearson(x, y, expected):
+    result = ep.correlation_summary(x, y)
+    assert result["r"] == pytest.approx(expected)
+    assert result["total_pairs"] == len(x)
+    assert result["matched_pairs"] + sum(result["missing"].values()) == len(x)
+    assert result["status"] == "ok"
+    assert result["fisher_interval"] is None
+    assert ep.correlation_summary(y, x)["r"] == pytest.approx(expected)
+
+
+def test_correlation_summary_spearman_ties():
+    result = ep.correlation_summary([1, 2, 2, 3], [1, 2, 3, 4], method="spearman")
+    assert result["r"] == pytest.approx(math.sqrt(.9))
+    assert ep.correlation_summary([1, 2, 3, 4], [1, 4, 9, 16], method="spearman")["r"] == 1
+
+
+def test_correlation_summary_missing_and_undefined():
+    result = ep.correlation_summary([1, None, 3, None], [2, 4, None, None])
+    assert result["missing"] == {"x": 1, "y": 1, "both": 1}
+    assert result["matched_pairs"] == 1
+    assert result["status"] == "insufficient_pairs" and result["r"] is None
+    assert ep.correlation_summary([], [])["status"] == "insufficient_pairs"
+    result = ep.correlation_summary([1, 1, 1], [1, 2, 3])
+    assert result["status"] == "constant_axis" and result["r"] is None
+
+
+def test_correlation_summary_fisher_interval():
+    result = ep.correlation_summary([1, 2, 3, 4], [1, 3, 2, 4], confidence_level=.95)
+    assert result["r"] == pytest.approx(.8)
+    z = math.atanh(.8)
+    assert result["fisher_interval"] == pytest.approx(
+        [math.tanh(z-1.959963984540054), math.tanh(z+1.959963984540054)])
+    assert ep.correlation_summary([1, 2], [2, 1], confidence_level=.95)["fisher_interval"] is None
+    assert ep.correlation_summary([1, 2, 3, 4], [2, 4, 6, 8], confidence_level=.95)["fisher_interval"] is None
+
+
+@pytest.mark.parametrize(("x", "y", "options"), [
+    ([1, 2], [1], {}),
+    ([1, True], [2, 3], {}),
+    ([1, math.nan], [2, None], {}),
+    ([1, 2], [1, math.inf], {}),
+    ([1, "2"], [2, 3], {}),
+    ([1, 2], [2, 3], {"method": "unknown"}),
+    ([1, 2], [2, 3], {"confidence_level": 1}),
+    ([1, 2], [2, 3], {"confidence_level": True}),
+    ([1, 2], [2, 3], {"method": "spearman", "confidence_level": .95}),
+])
+def test_correlation_summary_rejects_invalid(x, y, options):
+    with pytest.raises(ValueError):
+        ep.correlation_summary(x, y, **options)
+
+
 # ==== epsilon
 
 @pytest.mark.parametrize("bad", [0, 0.0, -1e-9, float("nan"), float("inf"), True, False, "1e-6", [1e-6]])

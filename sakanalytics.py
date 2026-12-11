@@ -10,7 +10,7 @@ if __name__ == "__main__" and sys.flags.safe_path:
 
 from sakalib.metrics import (
     EpsilonError, adjust_narrow, affine_moments, check_eps,
-    combination_space_size, conditional_observed_proportion, describe, lift,
+    combination_space_size, conditional_observed_proportion, correlation_summary, describe, lift,
     linear_scale, log_scale, main, observed_density,
     observed_proportion, paired_band_summary, paired_sample_summary, parse_numbers,
     population_variance_upper_bound, pythagorean_balance, read_csv_column, round_score,
@@ -24,6 +24,7 @@ __all__ = (
     "check_eps",
     "combination_space_size",
     "conditional_observed_proportion",
+    "correlation_summary",
     "describe",
     "lift",
     "linear_scale",

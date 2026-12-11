@@ -602,6 +602,38 @@ execution. Timing is one local fixture observation, not a hosted CI speedup.
 This is a local byte-output replay building block, not native Actions job
 skipping or a cached GitHub test verdict.
 
+### Retry a dependency-closed subset from Err-o-RoadRunner
+
+Use the original trusted local collect TOML and its saved declaration. The
+diagnostic report only selects steps, never supplies executable commands.
+
+```sh
+olnm nagoyaction show pipeline.toml --json > plan.json
+olnm nagoyaction run pipeline.toml --receipt run.jsonl
+olnm erroroadrunner squad --pipeline-receipt run.jsonl --pipeline-plan plan.json --report-json diagnosis.json
+olnm nagoyaction show pipeline.toml --retry-plan plan.json --retry-observation diagnosis.json --json
+olnm nagoyaction run pipeline.toml --retry-plan plan.json --retry-observation diagnosis.json --receipt retry.jsonl
+```
+
+The normal nonzero exit of the first failing run must be handled by the caller;
+do not chain these with `&&`. Save the original declaration before execution.
+The projected plan includes failed and blocked jobs and all their declared
+prerequisites, in the original order. A successful independent job not needed
+by them is omitted, not asserted as restored or passed. All selected
+prerequisites really execute. The existing collect runner records a fresh
+`:retry` pipeline and new run ID to a new receipt file. Save the projected
+`show` JSON if you need to diagnose that new receipt. A subset pass is not a
+full pipeline pass. `--retry-run-id` selects one run in a multi-run observation.
+
+Only complete plan-matched collect observations with ordinary nonzero exit or
+launch errors are eligible; unknown termination, incomplete evidence, dry runs,
+redacted or mismatched step names, network steps, changed declarations and
+existing receipt destinations are refused. This does not authenticate the
+diagnosis, prove process isolation, or reuse old successful outputs. The
+caller chooses a trusted workspace and verifies any external effects before
+executing; for verified byte-output reuse use the separate replay API above.
+OLNM merely forwards to both canonical CLIs.
+
 ### Checkout scope conformance
 
 `nagoyalib.role_tests.checkout_scope_report(declared, observed, expected_scope=..., observed_scope=...)`

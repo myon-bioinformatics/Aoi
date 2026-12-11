@@ -820,6 +820,109 @@ class RfpContract(unittest.TestCase):
                 "corrupt_cache_blocks_dependents": True,
             }, sort_keys=True), flush=True)
 
+    def test_retry_from_erroroadrunner_observation_runs_dependency_closed_subset(self):
+        # The projection matches Err-o-RoadRunner's errorr-pipeline-observation/1
+        # schema at 0f43af5d. Commands always come from the local TOML, not JSON.
+        from nagoyalib.checkpoint import retry_pipeline_steps
+        from hashlib import sha256
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            # A real subprocess records which commands actually ran.
+            helper = root / "job.py"
+            helper.write_text("import sys\nfrom pathlib import Path\n"
+                              "with Path('calls.txt').open('a') as f: f.write(sys.argv[1] + '\\n')\n"
+                              "raise SystemExit(7 if sys.argv[1] == 'python' and Path('fail').exists() else 0)\n",
+                              encoding="utf-8")
+            (root / "fail").touch()
+            specs = [("prepare", []), ("python", ["prepare"]),
+                     ("python-tests", ["python"]), ("javascript", []),
+                     ("js-tests", ["javascript"])]
+            text = 'name = "demo"\nfailure_policy = "collect"\n'
+            for name, needs in specs:
+                text += ('\n[[step]]\nname = ' + json.dumps(name) + '\nrun = ' +
+                         json.dumps([sys.executable, "-I", "-S", "-B", "job.py", name]) +
+                         '\nneeds = ' + json.dumps(needs) + '\ntimeout_seconds = 10\n')
+            pipeline = root / "pipeline.toml"
+            pipeline.write_text(text, encoding="utf-8")
+            entry = Path(na.__file__).resolve()
+            def cli(*args):
+                return subprocess.run([sys.executable, "-S", str(entry), *map(str, args)],
+                                      cwd=root, capture_output=True, text=True, timeout=30)
+            old_plan = root / "plan.json"
+            old_plan.write_text(cli("show", pipeline, "--json").stdout, encoding="utf-8")
+            plan = json.loads(old_plan.read_text())
+            receipt = root / "run.jsonl"
+            first = cli("run", pipeline, "--receipt", receipt)
+            self.assertEqual(first.returncode, 7, first.stdout + first.stderr)
+            raw = [json.loads(line) for line in receipt.read_text().splitlines()]
+            rows = [row for row in raw if row["status"] != "started"]
+            ids = {row["step"]: row["sequence"] for row in rows}
+            observed = []
+            for row in rows:
+                view = {key: row[key] for key in ("step", "sequence", "timeout_seconds", "status")}
+                view["needs"] = [ids[n] for n in row["needs"]]
+                if row["status"] == "failed":
+                    view["failure_kind"] = row["failure_kind"]
+                observed.append(view)
+            observation = {"schema": "errorr-pipeline-observation/1", "runs": [
+                {"run_id": rows[0]["run_id"], "plan_coverage_verified": True,
+                 "steps": observed, "declared_steps": copy.deepcopy(observed)}]}
+            self.assertEqual(retry_pipeline_steps(plan, observation),
+                             ["prepare", "python", "python-tests"])
+            # Do not trust any command or successful verdict from diagnosis.
+            report = root / "diagnosis.json"
+            report.write_text(json.dumps({"pipeline_observation": observation,
+                                          "argv": ["never", "execute"]}))
+            digest = sha256(receipt.read_bytes()).hexdigest()
+            opts = ("--retry-plan", old_plan, "--retry-observation", report)
+            shown = cli("show", pipeline, "--json", *opts)
+            self.assertEqual(shown.returncode, 0, shown.stderr)
+            projected = json.loads(shown.stdout)
+            self.assertEqual(projected["name"], "demo:retry")
+            self.assertEqual([x["name"] for x in projected["steps"]],
+                             ["prepare", "python", "python-tests"])
+            (root / "fail").unlink()
+            (root / "calls.txt").unlink()
+            retry_receipt = root / "retry.jsonl"
+            result = cli("run", pipeline, *opts, "--receipt", retry_receipt)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual((root / "calls.txt").read_text().splitlines(),
+                             ["prepare", "python", "python-tests"])
+            new = [json.loads(line) for line in retry_receipt.read_text().splitlines()]
+            self.assertEqual({row["pipeline"] for row in new}, {"demo:retry"})
+            self.assertNotEqual(new[0]["run_id"], raw[0]["run_id"])
+            self.assertEqual(sha256(receipt.read_bytes()).hexdigest(), digest)
+            self.assertEqual(cli("run", pipeline, *opts, "--receipt", retry_receipt).returncode, 2)
+            self.assertEqual(cli("run", pipeline, *opts, "--receipt", root / "other", "--only", "python").returncode, 2)
+            for mutation in ("incomplete", "timeout", "wrong_step", "no_failure", "multiple"):
+                bad = copy.deepcopy(observation)
+                run = bad["runs"][0]
+                if mutation == "incomplete":
+                    run["plan_coverage_verified"] = False
+                elif mutation == "multiple":
+                    another = copy.deepcopy(run)
+                    another["run_id"] = "0" * 32
+                    bad["runs"].append(another)
+                else:
+                    failed = run["steps"][1]
+                    if mutation == "timeout":
+                        failed["failure_kind"] = "timeout"
+                    elif mutation == "wrong_step":
+                        failed["step"] = "other"
+                    else:
+                        failed["status"] = "completed"
+                    run["declared_steps"] = copy.deepcopy(run["steps"])
+                report.write_text(json.dumps({"pipeline_observation": bad}))
+                with self.subTest(mutation=mutation):
+                    self.assertEqual(cli("show", pipeline, "--json", *opts).returncode, 2)
+            report.write_text(json.dumps({"pipeline_observation": observation}))
+            changed = copy.deepcopy(plan)
+            changed["steps"][1]["expanded_run"] = ["changed"]
+            old_plan.write_text(json.dumps(changed))
+            self.assertEqual(cli("show", pipeline, "--json", *opts).returncode, 2)
+            self.assertFalse((root / "other").exists())
+
     def test_real_checkpoint_replay_rejects_unverified_skip(self):
         # The existing RFP lane supplies canonical ONTO and cli_args checkouts.
         # Normal pytest runs without those explicit sources do not claim coverage.

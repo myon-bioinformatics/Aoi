@@ -432,6 +432,51 @@ def _add_json_flag(parser: argparse.ArgumentParser, help_text: str, *, dest: str
                         help="--format json の短い書き方。" + help_text)
 
 
+def _retry_input(path):
+    # A diagnostic report is advisory data. Bound reads and require JSON.
+    with path.open("rb") as stream:
+        raw = stream.read(8 * 1024 * 1024 + 1)
+    if len(raw) > 8 * 1024 * 1024:
+        raise PipelineError("retry evidence exceeds byte limit")
+    try:
+        return json.loads(raw)
+    except (ValueError, UnicodeError) as error:
+        raise PipelineError("invalid retry JSON evidence") from error
+
+
+def _retry_projection(p, args, var_overrides):
+    report_path = getattr(args, "retry_observation", None)
+    plan_path = getattr(args, "retry_plan", None)
+    run_id = getattr(args, "retry_run_id", None)
+    if report_path is None and plan_path is None and run_id is None:
+        return p
+    if report_path is None or plan_path is None:
+        raise PipelineError("retry requires --retry-observation and --retry-plan")
+    if args.cmd == "run":
+        if args.offline or args.only or args.start or args.until or args.json_output:
+            raise PipelineError("retry uses the collect text-mode runner, without other selections")
+        if args.receipt is None or os.path.lexists(args.receipt):
+            raise PipelineError("retry requires a new --receipt path")
+    current = json.loads(show(p, var_overrides=var_overrides, json_output=True))
+    previous = _retry_input(plan_path)
+    if not isinstance(previous, dict) or ({k: v for k, v in previous.items() if k != "root"}
+                                          != {k: v for k, v in current.items() if k != "root"}):
+        raise PipelineError("saved retry plan differs from current declaration")
+    report = _retry_input(report_path)
+    if not isinstance(report, dict):
+        raise PipelineError("expected an erroroadrunner report")
+    try:
+        from nagoyalib.checkpoint import retry_pipeline_steps
+        selected = set(retry_pipeline_steps(current, report.get("pipeline_observation"),
+                                            run_id=run_id))
+    except ValueError as error:
+        raise PipelineError(str(error)) from error
+    # The existing runner sees a complete, dependency-closed *new* plan.
+    # Never claim the omitted independent jobs were executed or restored.
+    return {**p, "name": (p.get("name") or "") + ":retry",
+            "step": [step for step in p["step"] if step["name"] in selected]}
+
+
 def _parser() -> JsonArgumentParser:
     ap = JsonArgumentParser(
         description="パイプラインの事前確認と実行（ローカル / GitHub Actions 共通）",
@@ -486,6 +531,12 @@ def _parser() -> JsonArgumentParser:
     _add_json_flag(r, "人間向けの行を出さず、stdout に schema nagoyaction-run/1 を書く。"
                       " doctor が止めたときは、その代わりに nagoyaction-doctor/1 を1つだけ書く。"
                       " 手順が失敗したときは、その終了コードと stderr の nagoyaction-error/1（error.code=step）。")
+    for parser in (s, r):
+        parser.add_argument("--retry-observation", type=Path,
+                            help="Err-o-RoadRunner squad JSON (selection hint, not executable commands)")
+        parser.add_argument("--retry-plan", type=Path,
+                            help="original show --json declaration used by squad")
+        parser.add_argument("--retry-run-id", help="choose one observation run if multiple exist")
     for name, help_text in DELEGATES_HELP.items():  # main() hands these to their module before this parser runs
         sub.add_parser(name, help=help_text, add_help=False).add_argument("rest", nargs=argparse.REMAINDER, help="そのまま各節へ渡す引数")
     for each in (ap, *sub.choices.values()):
@@ -4417,6 +4468,7 @@ def main(argv=None) -> int:
     try:
         p = load(args.pipeline)
         var_overrides = _parse_override_vars(getattr(args, "var", None))
+        p = _retry_projection(p, args, var_overrides)
         if args.cmd == "show":
             print(show(p, var_overrides=var_overrides, json_output=json_mode))
             return 0

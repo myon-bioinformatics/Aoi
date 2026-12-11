@@ -148,9 +148,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: main
+          ref: e46c0841c2c29e5ad01eb69503aaa208c9ef53e4 # ONTO #98 graph API before provider rollout
           path: .test-deps/onto-graph
-          sparse-checkout: ontolib/knowledgegraph.py
+          sparse-checkout: |
+            ontolib/knowledgegraph.py
+            ontolib/graph_algorithms.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Stage CCCC distribution inspection

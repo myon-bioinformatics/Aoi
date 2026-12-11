@@ -48,7 +48,7 @@ run --receipt PATH のテキストモードで全工程を実行する。非ゼ�
 from __future__ import annotations
 
 import argparse, base64, contextlib, datetime as dt, hashlib, importlib.util, io, json, os, posixpath, random, re, secrets
-import shutil, signal, subprocess, sys, tarfile, tempfile, time, tomllib, urllib.error, urllib.request, zipfile
+import shutil, signal, stat, subprocess, sys, tarfile, tempfile, time, tomllib, urllib.error, urllib.request, zipfile
 from dataclasses import dataclass
 from types import SimpleNamespace
 
@@ -197,6 +197,13 @@ def run(p: dict, *, offline=False, only=None, start=None, until=None, var_overri
     if ledger is not None:
         declaration = json.loads(show(p, var_overrides=var_overrides, json_output=True))
         _begin_ledger_attempt(ledger, declaration, run_id, ledger_retry)
+
+    def append_receipt(entry):
+        if ledger is not None:
+            _append_ledger_bytes(ledger, _ledger_line(entry))
+        elif receipt is not None:
+            _append(receipt, entry)
+
     first_failure = 0
     unsafe_boundary = None
     for index, s in enumerate(selected):
@@ -236,7 +243,7 @@ def run(p: dict, *, offline=False, only=None, start=None, until=None, var_overri
                 # Preserve a start record before entering the child process.
                 # An abrupt runner shutdown leaves a visible unmatched boundary.
                 started = time.monotonic()
-                _append(receipt, {**entry, "status": "started"})
+                append_receipt({**entry, "status": "started"})
                 try:
                     rc = runner(argv, cwd=p["_root"], check=False,
                                 timeout=s["timeout_seconds"]).returncode
@@ -268,8 +275,7 @@ def run(p: dict, *, offline=False, only=None, start=None, until=None, var_overri
                 outcomes[s["name"]] = entry["status"]
             if records is not None:
                 records.append(entry)
-            if receipt:
-                _append(receipt, entry)
+            append_receipt(entry)
             if rc != 0:
                 if not quiet:
                     print(f"[fail] {s['name']} (exit {rc})", file=sys.stderr)
@@ -279,8 +285,7 @@ def run(p: dict, *, offline=False, only=None, start=None, until=None, var_overri
             continue
         if records is not None:
             records.append(entry)
-        if receipt:
-            _append(receipt, entry)
+        append_receipt(entry)
     return first_failure
 
 
@@ -444,6 +449,9 @@ def _add_json_flag(parser: argparse.ArgumentParser, help_text: str, *, dest: str
 
 _LEDGER_SCHEMA = "nagoyaction-pipeline-ledger/1"
 _LEDGER_LIMIT = 8 * 1024 * 1024
+# Err-o-RoadRunner observe_pipeline_receipts accepts at most 5000 rows.
+# Reserve its worst-case two receipt rows per declared collect step.
+_LEDGER_MAX_RECEIPTS = 5000
 
 
 def _read_ledger(path):
@@ -521,25 +529,49 @@ def _ledger_attempts(raw):
     return attempts
 
 
+def _append_ledger_bytes(path, payload, *, prefix_sha256=None):
+    """Append complete bounded records to the existing private single-writer ledger."""
+    if path.is_symlink() or not path.is_file():
+        raise PipelineError("ledger must be an existing regular local file")
+    flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(path, flags), "r+b") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise PipelineError("ledger must be a regular local file")
+        size = stream.seek(0, os.SEEK_END)
+        if not size:
+            raise PipelineError("ledger is empty")
+        if size + len(payload) > _LEDGER_LIMIT:
+            raise PipelineError("ledger byte limit exceeded; no further steps executed")
+        stream.seek(-1, os.SEEK_END)
+        if stream.read(1) != b"\n":
+            raise PipelineError("ledger ends with an incomplete record")
+        if prefix_sha256 is not None:
+            stream.seek(0)
+            if hashlib.sha256(stream.read(size)).hexdigest() != prefix_sha256:
+                raise PipelineError("ledger changed after diagnosis; review before retry")
+        stream.seek(0, os.SEEK_END)
+        stream.write(payload)
+
+
 def _begin_ledger_attempt(path, plan, run_id, retry):
+    if 2 * len(plan["steps"]) > _LEDGER_MAX_RECEIPTS:
+        raise PipelineError("ledger attempt exceeds diagnostic receipt row budget")
     header = {"schema": _LEDGER_SCHEMA, "kind": "plan", "run_id": run_id,
               "retry_of": None if retry is None else retry["run_id"], "plan": plan}
+    payload = _ledger_line(header)
     if retry is None:
+        if len(payload) > _LEDGER_LIMIT:
+            raise PipelineError("ledger declaration exceeds byte limit")
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("xb") as stream:
-            stream.write(_ledger_line(header))
+        # Exclusive creation; owner-only permissions on POSIX. Do not
+        # truncate existing evidence or follow an existing symlink.
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        with os.fdopen(os.open(path, flags, 0o600), "wb") as stream:
+            stream.write(payload)
         return
-    raw = _read_ledger(path)
-    if hashlib.sha256(raw).hexdigest() != retry["prefix_sha256"]:
-        raise PipelineError("ledger changed after diagnosis; review before retry")
     diagnosis = {"schema": _LEDGER_SCHEMA, "kind": "diagnosis", **retry}
-    append = _ledger_line(diagnosis) + _ledger_line(header)
-    if len(raw) + len(append) > _LEDGER_LIMIT:
-        raise PipelineError("ledger byte limit exceeded")
-    # Private local ledger, one writer. Retain the prior bytes and record the
-    # observation before the next run's first child is started.
-    with path.open("ab") as stream:
-        stream.write(append)
+    _append_ledger_bytes(path, _ledger_line(diagnosis) + payload,
+                         prefix_sha256=retry["prefix_sha256"])
 
 
 def _diagnose_attempt(attempt, command):

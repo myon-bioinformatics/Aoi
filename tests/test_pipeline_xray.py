@@ -1,11 +1,11 @@
-"""Unit tests for nagoyalib.pipeline_xray."""
+"""Unit tests for canonical pipeline timing analysis."""
 
 from __future__ import annotations
 
 import math
 import unittest
 
-from nagoyalib.pipeline_xray import pipeline_xray
+from nagoyaction import pipeline_xray
 
 
 class PipelineXrayTests(unittest.TestCase):

@@ -397,6 +397,17 @@ def _pipeline_receipt_step(plan, record, steps):
     return name
 
 
+def _pipeline_receipt_status(record):
+    """Classify exactly one terminal receipt state; contradictory fields fail."""
+    if record.get("restored") is True and "returncode" not in record and "skipped" not in record:
+        return "restored"
+    if record.get("skipped") is True and "returncode" not in record and "restored" not in record:
+        return "skipped"
+    if type(record.get("returncode")) is int and "skipped" not in record and "restored" not in record:
+        return "completed" if record["returncode"] == 0 else "failed"
+    raise ValueError("invalid step receipt")
+
+
 def pipeline_execution_conformance(plan, records, *, graph_factory, compare,
                                    verified_restorations=()):
     """Project actual serial run receipts onto the same IDs used by the diagram.
@@ -418,14 +429,7 @@ def pipeline_execution_conformance(plan, records, *, graph_factory, compare,
     for record in records:
         name = _pipeline_receipt_step(plan, record, steps)
         identity = ids.get(name, "unexpected:" + name)
-        if record.get("restored") is True and "returncode" not in record and "skipped" not in record:
-            status = "restored"
-        elif record.get("skipped") is True and "returncode" not in record and "restored" not in record:
-            status = "skipped"
-        elif type(record.get("returncode")) is int and "skipped" not in record and "restored" not in record:
-            status = "completed" if record["returncode"] == 0 else "failed"
-        else:
-            raise ValueError("invalid step receipt")
+        status = _pipeline_receipt_status(record)
         observations.append({"id": identity, "status": status})
     return {**compare(graph, observations, step_type="Step",
                       dependency_predicate="depends",
@@ -731,6 +735,126 @@ def workflow_cache_replay(reference, observed, *, baseline_receipts, cache, run_
              "jobs": jobs, "observations": observations,
              "verified_restorations": sorted(restored), "conformance": conformance},
             outputs)
+
+
+def pipeline_diagram_data(plan, *, records=None):
+    """Project actual show/run data for ascii_artist without executing or rendering.
+
+    The caller verifies single-run provenance. Do not disclose arguments, paths,
+    variables or raw output; missing receipts are not proof of nonexecution.
+    """
+    identities = pipeline_step_ids(plan)
+    steps = plan["steps"]
+    names = list(identities)
+    by_name = {}
+    positions = {name: i for i, name in enumerate(names)}
+    by_step = {step["name"]: step for step in steps}
+    last, failed = -1, False
+    if records is not None:
+        for record in records:
+            if not isinstance(record, dict) or "pipeline" not in record:
+                raise ValueError("expected a step receipt")
+            name = _pipeline_receipt_step(plan, record, by_step)
+            if name not in positions or positions[name] <= last or failed:
+                raise ValueError("receipt does not match an ordered single-run plan")
+            state = _pipeline_receipt_status(record)
+            if state == "skipped":
+                reason = record.get("reason")
+                if reason not in ("offline: network step", "dry-run"):
+                    raise ValueError("unknown skip reason")
+                status, tone = "skipped: " + reason, "neutral"
+            elif state in ("completed", "failed"):
+                rc = record["returncode"]
+                failed = rc != 0
+                status, tone = f"exit {rc}", "danger" if failed else "success"
+            else:
+                raise ValueError("invalid step receipt")
+            last = positions[name]
+            by_name[name] = status, tone
+    nodes, edges = [], []
+    for i, step in enumerate(steps, 1):
+        name = step["name"]
+        status, tone = by_name.get(name, ("宣言のみ" if records is None else "実行証跡なし", "neutral"))
+        network = "network" if step["network"] else "local"
+        note = f"{network} | 成果物宣言 {len(step['outputs'])} | {status}"
+        nodes.append({"id": identities[name], "label": name, "note": note, "tone": tone,
+                      "step": i})
+        if i > 1:
+            edges.append({"source": identities[names[i - 2]], "target": identities[name],
+                          "label": "宣言順"})
+    return {"title": "パイプラインの宣言と証跡", "layout": "cards",
+            "appearance": "tinted", "nodes": nodes, "edges": edges,
+            "rows": [[n["id"]] for n in nodes],
+            "caption": "矢印は宣言順。証跡なしは未実行の証明ではない。実行の同一性は呼出側で検証する。"}
+
+
+def pipeline_xray(jobs: dict[str, dict]) -> dict:
+    """Compute modeled critical path and per-job slack, not observed queue time."""
+    import math
+    from graphlib import CycleError, TopologicalSorter
+
+    if not isinstance(jobs, dict) or not jobs:
+        raise ValueError("jobs must be a non-empty dict")
+
+    needs_map: dict[str, list[str]] = {}
+    dur_map: dict[str, float] = {}
+    for name, spec in jobs.items():
+        if not isinstance(name, str) or not name or not isinstance(spec, dict):
+            raise ValueError(f"invalid job spec for {name!r}")
+        needs = spec.get("needs", [])
+        if not isinstance(needs, list) or any(not isinstance(n, str) or n not in jobs for n in needs):
+            raise ValueError(f"job {name!r} has unknown or invalid needs")
+        raw = spec.get("duration_s")
+        if type(raw) not in (int, float):
+            raise ValueError(f"job {name!r} duration_s must be finite and nonnegative")
+        try:
+            dur = float(raw)
+        except OverflowError as error:
+            raise ValueError(f"job {name!r} duration_s must be finite and nonnegative") from error
+        if not math.isfinite(dur) or dur < 0.0:
+            raise ValueError(f"job {name!r} duration_s must be finite and nonnegative")
+        needs_map[name] = sorted(set(needs))
+        dur_map[name] = dur
+
+    try:
+        order = tuple(TopologicalSorter(dict(sorted(needs_map.items()))).static_order())
+    except CycleError as error:
+        raise ValueError("job dependency graph contains a cycle") from error
+    dependents: dict[str, list[str]] = {n: [] for n in jobs}
+    for n, deps in needs_map.items():
+        for d in deps:
+            dependents[d].append(n)
+
+    # Forward pass (earliest start / finish)
+    es: dict[str, float] = {}
+    ef: dict[str, float] = {}
+    for n in order:
+        start = max((ef[d] for d in needs_map[n]), default=0.0)
+        es[n] = start
+        ef[n] = start + dur_map[n]
+        if not math.isfinite(ef[n]):
+            raise ValueError(f"path duration through job {n!r} is not finite")
+
+    total_duration = max(ef.values())
+
+    # Backward pass (latest start / finish)
+    lf: dict[str, float] = {}
+    ls: dict[str, float] = {}
+    for n in reversed(order):
+        finish = min((ls[nxt] for nxt in dependents[n]), default=total_duration)
+        lf[n] = finish
+        ls[n] = finish - dur_map[n]
+
+    slack = {n: round(ls[n] - es[n], 9) for n in order}
+    critical_jobs = [n for n in order if slack[n] <= 1e-9]
+    shadowed_jobs = [n for n in order if slack[n] > 1e-9]
+
+    return {
+        "total_duration_s": round(total_duration, 9),
+        "critical_jobs": critical_jobs,
+        "shadowed_jobs": shadowed_jobs,
+        "slack_s": slack,
+    }
 
 
 def _print_checks(checks: list[dict]) -> None:

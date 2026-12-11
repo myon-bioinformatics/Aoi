@@ -1094,9 +1094,8 @@ class RfpContract(unittest.TestCase):
         # Normal pytest runs without those explicit sources do not claim coverage.
         import runpy
         from hashlib import sha256
-        from nagoyaction import (checkpoint_input_identity, pipeline_execution_conformance,
-                                 pipeline_step_ids, restore_checkpoint)
-        from nagoyalib.diagram_records import pipeline_diagram_data
+        from nagoyaction import (checkpoint_input_identity, pipeline_diagram_data,
+                                 pipeline_execution_conformance, pipeline_step_ids, restore_checkpoint)
 
         source = os.environ.get("RFP_XPROBE_SOURCE")
         if not source:

@@ -820,6 +820,86 @@ class RfpContract(unittest.TestCase):
                 "corrupt_cache_blocks_dependents": True,
             }, sort_keys=True), flush=True)
 
+    def test_ledger_write_budget_and_interrupted_execution(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pipeline = {"name": "予算", "_root": root, "failure_policy": "collect",
+                        "step": [{"name": "first", "run": ["fixture", "日本語"],
+                                  "needs": [], "timeout_seconds": 5},
+                                 {"name": "next", "run": ["fixture", "next"],
+                                  "needs": ["first"], "timeout_seconds": 5}]}
+            calls = []
+
+            def runner(argv, **kwargs):
+                calls.append(argv[-1])
+                return SimpleNamespace(returncode=0)
+
+            sample = root / "sample.jsonl"
+            with patch.object(na.secrets, "token_hex", return_value="a" * 32):
+                self.assertEqual(na.run(pipeline, ledger=sample, runner=runner), 0)
+                self.assertEqual(calls, ["日本語", "next"])
+                if os.name == "posix":
+                    self.assertEqual(sample.stat().st_mode & 0o777, 0o600)
+                header, started, *_ = sample.read_bytes().splitlines(keepends=True)
+
+                # Exact byte limits include multibyte UTF-8 and final LF.
+                for limit, expected_rows, expected_calls in (
+                    (len(header) - 1, 0, []),
+                    (len(header) + len(started) - 1, 1, []),
+                    (len(header) + len(started), 2, ["日本語"]),
+                ):
+                    path = root / f"bounded-{limit}.jsonl"
+                    calls.clear()
+                    with self.subTest(limit=limit), patch.object(na, "_LEDGER_LIMIT", limit):
+                        with self.assertRaisesRegex(na.PipelineError, "byte limit"):
+                            na.run(pipeline, ledger=path, runner=runner)
+                        self.assertEqual(calls, expected_calls)
+                        if expected_rows:
+                            data = path.read_bytes()
+                            self.assertLessEqual(len(data), limit)
+                            rows = [json.loads(line) for line in data.splitlines()]
+                            self.assertEqual(len(rows), expected_rows)
+                            if expected_rows == 2:
+                                self.assertEqual(rows[1]["status"], "started")
+                        else:
+                            self.assertFalse(path.exists())
+
+                calls.clear()
+                path = root / "row-limit.jsonl"
+                with patch.object(na, "_LEDGER_MAX_RECEIPTS", 3):
+                    with self.assertRaisesRegex(na.PipelineError, "row budget"):
+                        na.run(pipeline, ledger=path, runner=runner)
+                self.assertFalse(path.exists())
+                self.assertEqual(calls, [])
+
+                def interrupted(argv, **kwargs):
+                    calls.append(argv[-1])
+                    raise KeyboardInterrupt
+
+                path = root / "interrupted.jsonl"
+                with self.assertRaises(KeyboardInterrupt):
+                    na.run(pipeline, ledger=path, runner=interrupted)
+                self.assertEqual(calls, ["日本語"])
+                rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+                self.assertEqual([r.get("status") for r in rows], [None, "started"])
+
+            # Failed appends never manufacture a new file or overwrite evidence.
+            missing = root / "missing.jsonl"
+            with self.assertRaises(na.PipelineError):
+                na._append_ledger_bytes(missing, b"{}\n")
+            self.assertFalse(missing.exists())
+            path.write_bytes(b'{"incomplete":')
+            with self.assertRaisesRegex(na.PipelineError, "incomplete record"):
+                na._append_ledger_bytes(path, b"{}\n")
+            self.assertEqual(path.read_bytes(), b'{"incomplete":')
+            original = sample.read_bytes()
+            with self.assertRaisesRegex(na.PipelineError, "changed after diagnosis"):
+                na._append_ledger_bytes(sample, b"{}\n", prefix_sha256="0" * 64)
+            self.assertEqual(sample.read_bytes(), original)
+
     def test_retry_from_erroroadrunner_observation_runs_dependency_closed_subset(self):
         # The RFP lane supplies the real, pinned diagnostic CLI. No persisted
         # plan/report files are needed; the original ledger remains a prefix.

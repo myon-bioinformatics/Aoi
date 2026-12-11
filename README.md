@@ -631,6 +631,17 @@ incomplete attempt is not a retryable failure. No commands from diagnostic
 data are executed. All selected prerequisites actually execute; omitted
 independent jobs are not asserted as restored or passed.
 
+The existing 8 MiB ledger limit applies to every write as well as reads.
+At most 2500 declared steps per attempt are allowed (the diagnostic provider
+accepts 5000 receipt rows). Initial creation is exclusive and uses owner-only
+permissions on POSIX. Each record is compact UTF-8 JSON plus LF; retries
+validate the prior prefix digest on the open ledger before appending.
+A budget failure stops before any further child execution and preserves
+prior complete records. If the child already ran but its terminal record
+cannot fit, the unmatched start is incomplete evidence, not success or
+automatic retry permission. Abrupt interruption likewise leaves its start
+record. This is not a filesystem crash-durability guarantee.
+
 Use a single writer in a trusted workspace; this is not an authenticated
 or concurrently writable audit database. Do not store secrets in expanded
 commands or variables. Keep the ledger private. Unknown termination,

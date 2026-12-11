@@ -928,9 +928,14 @@ class RfpContract(unittest.TestCase):
                          '\nneeds = ' + json.dumps(needs) + '\ntimeout_seconds = 10\n')
             pipeline = root / "pipeline.toml"
             pipeline.write_text(text, encoding="utf-8")
-            entry = Path(na.__file__).resolve()
+            checkout_entry = Path(na.__file__).resolve()
+            # Ordinary run/show/retry must work with only the distributed entry.
+            # Explicit ledger compression still uses the enrolled CCCC provider.
+            entry = root / "nagoyaction.py"
+            entry.write_bytes(checkout_entry.read_bytes())
             def cli(*args):
-                return subprocess.run([sys.executable, "-S", str(entry), *map(str, args)],
+                target = checkout_entry if args[0] == "ledger" else entry
+                return subprocess.run([sys.executable, "-I", "-S", str(target), *map(str, args)],
                                       cwd=root, capture_output=True, text=True, timeout=90)
             def read_rows():
                 return [json.loads(line) for line in ledger.read_bytes().split(b"\n") if line]

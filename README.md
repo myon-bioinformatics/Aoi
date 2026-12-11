@@ -47,7 +47,6 @@ BlueProbe is an observation and extraction tool that reads fetched web pages (HT
 | 🔗 | `assets PAGE --url URL [--manifest FILE] [--strict]` | `blueprobe.assets.observe()` |
 | 😀 | `emoji PAGE [--url URL] [--format json]` | `blueprobe.emoji.observe()` |
 | 🌐 | `web DIR [--source-root DIR]` | `blueprobe.web.observe()` |
-| 🐙 | `github SNAPSHOT REPOSITORY` | `blueprobe.github.observe()` |
 
 The entry point for organizing coordinates and interaction history of saved web screens without a browser is
 [`python blueprobe.py web`](docs/web-portability.md). It can also build a hash list of Dart/Kotlin/Swift sources and
@@ -112,7 +111,7 @@ It reads only the cache and does not access the network. If there are unknown no
 | `docs/boundaries.md` | Boundaries of responsibility between BlueProbe / QueRyu / web-ui (proposal) |
 | `docs/antipatterns.md` | Failures likely to recur, and the commitments against them |
 | `tests/cases/*.jsonl` | Corpus of notation variants (same id / category / value / reason format as xprobe) |
-| `tests/test_*.py` | One file per purpose: `test_blueprobe.py` (core, CLI), `_dom`, `_observations` (the `observation-test` group), `_github`, `_npb_<source>` (one per `probelib/` source), `_html_source` / `_html_compare` / `_html_parity` (saved-HTML supplier, NPB comparison, Lexbor oracle). `test_fleet.py` (vendor lock, parent pins, benchmark `-O` guard) calls the parent's shared checks and keeps the name its sibling repositories use |
+| `tests/test_*.py` | One file per purpose: `test_blueprobe.py` (core, CLI), `_dom`, `_observations` (the `observation-test` group), `_npb_<source>` (one per `probelib/` source), `_html_source` / `_html_compare` / `_html_parity` (saved-HTML supplier, NPB comparison, Lexbor oracle). `test_fleet.py` (vendor lock, parent pins, benchmark `-O` guard) calls the parent's shared checks and keeps the name its sibling repositories use |
 | `vendor/fleet_check.py` | The parent's shared contract checks, byte for byte at the commit in `vendor.lock.json` (test-only; `test_fleet.py` loads it by file path) |
 
 Sources for NPB (Nippon Professional Baseball) are collected in "NPB (professional baseball) sources" later on.
@@ -529,70 +528,23 @@ It does not access the network, and makes no judgements or changes.
 
 This is static structural observation, not a reproduction of the browser's whole accessibility tree. `article` and unnamed `section` are not counted as landmarks, and `header` / `footer` inside `main` / `article` / `aside` / `nav` / `section` are not counted as page-wide landmarks ([HTML-AAM](https://www.w3.org/TR/html-aam-1.0/)). `aria-level` is used only when it is an integer of 1 or more; otherwise (empty, 0, negative, invalid) it falls back to the HTML heading level (h1–h6), or to the ARIA default of 2 for `role="heading"`. Tree structure and name computation are shared with `names` (the same file). `missing_main_landmark` is also kept as a page-level record (`type: "page"`).
 
-## Repository observations from a parent audit (experimental)
+## Saved GitHub audit evidence
 
-`python blueprobe.py github` reads a saved `parent-audit/1` snapshot produced by
-myon-bioinformatics' `ci_status.py`. It extracts one repository's Issue and PR
-observations, including CI state and head SHA, into BlueProbe's `records`,
-`counts`, and `unknown` structure, preserving the original rows as evidence.
-It does not contact GitHub or infer root causes.
+[Err-o-RoadRunner](https://github.com/myon-bioinformatics/Err-o-RoadRunner#inspect-saved-github-ci-observations)
+owns saved Issue/PR and CI observations from a `parent-audit/1` snapshot:
 
 ```bash
-python blueprobe.py github audit.json Err-o-RoadRunner > observations.json
+olnm erroroadrunner squad --parent-audit audit.json --repository Err-o-RoadRunner --offline --squads none --report-json diagnosis.json
 ```
 
-A missing repository, missing/incomplete collection metadata, or reported
-collection error is recorded as unknown and causes exit code 2. The snapshot
-only covers its recorded sources and observation time; no records do not prove
-that the repository has no defects. This is an offline adapter; dashboard
-integration and log diagnosis are not implemented here.
+The parent's `ci_status.py` remains the collector. EoRR preserves the raw
+observations and unknown metadata; a saved CI status does not establish current
+CI state. BlueProbe owns static HTML, DOM and URL observation.
+The report follows EoRR's existing redaction rules. Exit status 0 means the report
+was generated, including any unknown findings; it does not certify complete
+collection or successful CI.
 
-### Component boundaries
-
-BlueProbe owns URL acquisition, structural observation and cache creation through
-QueRyu's `cache_core.Cache` component. QueRyu owns cache integrity, provenance,
-reuse and data extraction; xprobe owns bounded searches. ErrorRoadRunner owns
-error diagnosis. The offline audit adapter only selects existing observations;
-it does not become a second GitHub collector.
-
-A successful adapter exit means the snapshot was read completely for the target,
-not that its CI passed. `FAILED` and `INCOMPLETE` CI values remain unchanged.
-Missing observation time, owner, or PR CI/head identity is marked `unknown`.
-
-
-- The parent audit collector is the existing GitHub API producer; this adapter
-  reads its saved snapshot. Do not fetch the same pages again to display them.
-- QueRyu supplies reusable cache, extraction and provenance components.
-  BlueProbe uses them for cache creation without copying their implementation. Its present APIs do not by themselves establish authenticated
-  GitHub pagination, log access or safe storage of sensitive logs.
-- xprobe owns bounded file search, named error patterns and JUnit failure
-  identities. Err-o-RoadRunner interprets failure evidence and offers hints.
-- The parent dashboard owns fleet-wide comparison, display, prioritization and
-  history. No dashboard, QueRyu, xprobe or Err-o-RoadRunner integration is
-  supplied by this adapter yet.
-
-### Staged handoff
-
-1. Consume the existing parent audit snapshot first. Preserve its repository,
-   head SHA, observation time, raw record, truncation and errors; keep the parent
-   collection and Pages publishing unchanged while verifying the adapter.
-2. For GitHub-specific discovery and bounded job logs, evaluate the existing
-   `gh_identity` run, jobs and job-log APIs with explicit run/attempt identity.
-   Its workflow-scoped discovery plan is not yet a guarantee of implementation.
-3. Use xprobe for bounded local searches and JUnit identities, and pass failure
-   evidence to Err-o-RoadRunner for interpretation. Keep complete/partial and
-   missing evidence visible at every handoff.
-4. Use QueRyu's fetching and provenance where compatible with the source and
-   data-sensitivity requirements; avoid a second GitHub collection solely to
-   populate the dashboard. Consider NagoyAction for orchestration once the
-   inputs and output contracts are verified.
-5. Connect verified observations to the parent dashboard, compare results with
-   the existing collector, and migrate one responsibility at a time only after
-   parity checks. No component is retired by this experimental adapter.
-
-These are proposed stages; this PR implements only the offline adapter in step 1.
-
-### Generic standalone boundary
+## Generic standalone boundary
 
 `blueprobe.py` contains no NPB presets or automatic NPB path setup. Existing NPB source/data and historical observations remain in the repository. For optional NPB sources use `python blueprobe.py --source probelib.npb_calendar ...` with the repository root on the import path; QueRyu must also be available for cache operations. The preserved NPB DOM presets are available explicitly through `probelib.npb_patterns.get_pattern(key)` or `probelib.npb_patterns.html_source(key)`. These helpers never change the generic registry. They are not copied into the generic tool distribution.
 

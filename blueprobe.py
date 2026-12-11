@@ -19,7 +19,6 @@
   python blueprobe.py assets PAGE --url URL   明示的な資産 URL の観測
   \U0001f600 python blueprobe.py emoji PAGE      絵文字の位置と表記
   \U0001f310 python blueprobe.py web DIR         保存済み Web 観測とソース一覧
-  \U0001f419 python blueprobe.py github SNAPSHOT REPOSITORY   親の監査から Issue・CI の観測
 
 DOM パターン表と、その判定に使う HTML 木もここにある。木は html.parser で組み立てる。
 
@@ -31,7 +30,7 @@ Aoi の原則との対応:
 
 from __future__ import annotations
 
-import argparse, datetime, hashlib, importlib, json, math, re, sys, unicodedata
+import argparse, hashlib, importlib, json, math, re, sys, unicodedata
 from collections import Counter; from collections.abc import Iterable, Iterator; from html.parser import HTMLParser; from pathlib import Path
 from types import SimpleNamespace; from typing import Protocol, TypedDict, runtime_checkable
 
@@ -2041,81 +2040,6 @@ def _web_main(argv=None):
     return 2 if result["report"]["counts"]["invalid"] else 0
 
 
-# ──── github ──────────────────────────────────────────────────────────────────────────────────────────────
-# Extract repository-scoped issue and CI observations from a saved parent audit.
-
-def _github_observe(snapshot: dict, repository: str) -> dict:
-    """Observe the existing parent-audit/1 records without network access or diagnosis."""
-    if not isinstance(snapshot, dict) or snapshot.get("schema") != "parent-audit/1":
-        raise ValueError("expected parent-audit/1 snapshot")
-    if not isinstance(repository, str) or not repository or "/" in repository:
-        raise ValueError("repository must be the repository name in the snapshot")
-    if not isinstance(snapshot.get("records"), list) or not isinstance(snapshot.get("repositories"), list):
-        raise ValueError("snapshot records and repositories must be lists")
-    report = new_report()
-    generated_at = snapshot.get("generated_at")
-    try:
-        observed = datetime.datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
-        if observed.tzinfo is None:
-            raise ValueError("observation time requires a timezone")
-    except (AttributeError, TypeError, ValueError):
-        report["unknown"].append({"key": repository, "reason": "snapshot observation time unavailable or invalid"})
-    if not isinstance(snapshot.get("owner"), str) or not snapshot["owner"].strip():
-        report["unknown"].append({"key": repository, "reason": "snapshot owner unavailable or invalid"})
-    if repository not in snapshot["repositories"]:
-        report["unknown"].append({"key": repository, "reason": "repository not listed in snapshot"})
-    truncated = snapshot.get("truncated")
-    if not isinstance(truncated, list) or not all(isinstance(name, str) for name in truncated):
-        report["unknown"].append({"key": repository, "reason": "snapshot truncation list unavailable or invalid"})
-    elif repository in truncated:
-        report["unknown"].append({"key": repository, "reason": "repository observation truncated"})
-    errors = snapshot.get("errors")
-    if not isinstance(errors, list):
-        report["unknown"].append({"key": repository, "reason": "snapshot error list unavailable"})
-    elif any(not isinstance(error, dict) or not isinstance(error.get("repository"), str) for error in errors):
-        report["unknown"].append({"key": repository, "reason": "invalid collection error entries"})
-    else:
-        relevant = [error for error in errors if error["repository"] == repository]
-        if relevant:
-            report["unknown"].append({"key": repository, "reason": "repository collection failed", "raw": relevant})
-    for index, item in enumerate(snapshot["records"]):
-        if not isinstance(item, dict):
-            report["unknown"].append({"key": str(index), "reason": "invalid record", "raw": item})
-            continue
-        if item.get("repository") != repository:
-            continue
-        kind = item.get("kind")
-        if kind not in ("issue", "pr") or not isinstance(item.get("id"), str):
-            report["unknown"].append({"key": str(index), "reason": "unsupported record", "raw": item})
-            continue
-        if kind == "pr" and (not isinstance(item.get("ci"), str) or not item["ci"]
-                             or not isinstance(item.get("head_sha"), str) or not item["head_sha"]):
-            report["unknown"].append({"key": item["id"], "reason": "PR CI or head identity unavailable", "raw": item})
-        report["records"].append({"key": item["id"], "raw": item,
-                                  "derived": {"repository": repository, "kind": kind,
-                                              "observed_ci": item.get("ci"),
-                                              "labels": item.get("labels"),
-                                              "head_sha": item.get("head_sha")}})
-        report["counts"][kind] += 1
-    return {"schema": "github-repository-observations/1", "generated_at": snapshot.get("generated_at"),
-            "owner": snapshot.get("owner"), "repository": repository, "report": report}
-
-
-def _github_main(argv=None):
-    parser = argparse.ArgumentParser(prog="blueprobe.py github", description="\U0001f419 Extract repository-scoped issue and CI observations from a saved parent audit.")
-    parser.add_argument("snapshot", type=Path, help="saved parent-audit/1 JSON")
-    parser.add_argument("repository", help="repository name as listed in parent-audit/1")
-    args = parser.parse_args(argv)
-    try:
-        snapshot = json.loads(args.snapshot.read_text(encoding="utf-8"))
-        result = _github_observe(snapshot, args.repository)
-    except (OSError, ValueError, TypeError) as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 2
-    print(json.dumps(result, ensure_ascii=False))
-    return 2 if result["report"]["unknown"] else 0
-
-
 # ──── tools: python blueprobe.py <tool> … / blueprobe.<tool>.observe(…) ──────────────────────────────
 
 # ──── explicit DOM ID references ────
@@ -2976,16 +2900,15 @@ names = SimpleNamespace(observe=_names_observe, observe_capture=_names_observe_c
 headings = SimpleNamespace(observe=_headings_observe, observe_capture=_headings_observe_capture, summarize=_headings_summarize, main=_headings_main)
 locale = SimpleNamespace(observe=_locale_observe, find_non_english=find_non_english, filter_items=filter_locale_items, main=_locale_main)
 web = SimpleNamespace(observe=_web_observe, source_inventory=source_inventory, main=_web_main)
-github = SimpleNamespace(observe=_github_observe, main=_github_main)
 
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / emoji / locale / web / github
+    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / emoji / locale / web
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="\U0001f50e 取得済みページをオフラインで再解析する",
-                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · \U0001f600 emoji · \U0001f310 locale · web · \U0001f419 github "
+                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · \U0001f600 emoji · \U0001f310 locale · web "
                                         "（python blueprobe.py <tool> --help）")
     ap.add_argument("url", nargs="?", help="HTTP(S) URL to fetch and classify with curl")
     ap.add_argument("--source", help="取得元モジュール名 (例: html_source)")

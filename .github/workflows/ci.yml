@@ -7,6 +7,7 @@ on:
   pull_request:
   schedule:
     - cron: "17 7 * * *"
+    - cron: "17 0-6,8-23 * * *"  # 📜 hourly: follow main only when the parent's AGENTS.md template moved
 permissions:
   contents: read
 concurrency:
@@ -33,6 +34,7 @@ jobs:
             {"script":"dragowing.py","args":["-","--tag","p","--tag","img"],"stdin":"<main><p>One</p><p>Two<img src=\"x\"></p></main>\n"}
 
   changes:
+    if: github.event.schedule != '17 0-6,8-23 * * *'
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
@@ -40,6 +42,7 @@ jobs:
       suite_paths: '{"ordinary":["tests/","docs/","scripts/","vendor/","reports/","README.md","LICENSE","conftest.py","draglib/","dragowing.py","pyproject.toml","uv.lock","vendor.lock.json",".github/"]}'
 
   resolve-vendor:
+    if: github.event.schedule != '17 0-6,8-23 * * *'
     name: Resolve Aoi
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -63,7 +66,7 @@ jobs:
   vendor-dispatch:
     name: Vendor dispatch
     needs: changes
-    if: always() && needs.changes.result == 'success'
+    if: ${{ (always() && needs.changes.result == 'success') && github.event.schedule != '17 0-6,8-23 * * *' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -101,7 +104,7 @@ jobs:
         run: python .test-deps/parent/pilot/vendor_dispatch.py --manifest vendor.lock.json
 
   test:
-    if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule'
+    if: ${{ (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '17 0-6,8-23 * * *' }}
     needs: [changes, resolve-vendor]
     name: pytest (Python ${{ matrix.python }})
     runs-on: ubuntu-26.04
@@ -177,7 +180,7 @@ jobs:
 
   failure-identity:
     needs: [changes, resolve-vendor, vendor-dispatch, test, actionlint, python-result-parity, follow-main]
-    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
+    if: ${{ !cancelled() && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '17 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
@@ -191,7 +194,7 @@ jobs:
 
   actionlint:
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}
+    if: ${{ !cancelled() && ((needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false')) && github.event.schedule != '17 0-6,8-23 * * *' }}
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
@@ -205,5 +208,6 @@ jobs:
     permissions:
       contents: write
     with:
+      agents-check-cron: "17 0-6,8-23 * * *"
       node-version: "26.15.0"
       check: python3 scripts/ci_checks.py follow-main-check

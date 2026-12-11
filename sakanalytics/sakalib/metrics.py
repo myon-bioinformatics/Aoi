@@ -4,6 +4,8 @@
 
   📐 check_eps / lift   値がちょうど境界にあるかを見つけ、頼まれたときだけ ε だけ持ち上げる（下の説明）
   📊 describe            件数・和・平均・中央値・最小・最大・母標準偏差
+  correlation_matrix     共通観測行の相関・標本共分散行列
+  correlation_summary    Pearson・Spearman相関、対応欠測、任意のFisher区間
   paired_sample_summary  対応のある観測・差分・分位点・方向別件数・未観測を集計
   paired_band_summary    2軸の3区分・境界・9領域・欠測を集計
   conditional_observed_proportion  条件別の観測率・欠測・範囲
@@ -136,6 +138,110 @@ def describe(values):
             "population_stddev": statistics.pstdev(values)}
 
 
+
+
+def correlation_summary(x, y, *, method="pearson", confidence_level=None):
+    """Describe aligned paired measurements using stdlib Pearson or Spearman.
+
+    Pairwise exclude only explicit None; reject nonfinite, Boolean and unequal
+    inputs. A constant axis or fewer than two pairs has undefined correlation.
+    Optional Fisher z interval is approximate and assumes independent pairs
+    from a bivariate normal population; callers must justify those assumptions.
+    It is available for Pearson with n > 3 and abs(r) < 1 only.
+    """
+    import statistics
+
+    if method not in ("pearson", "spearman"):
+        raise ValueError("method must be pearson or spearman")
+    if confidence_level is not None:
+        _require_finite(confidence_level, "confidence_level")
+        if method != "pearson" or not 0 < confidence_level < 1:
+            raise ValueError("Fisher confidence_level requires Pearson and 0 < level < 1")
+    a, b = [], []
+    missing = {"x": 0, "y": 0, "both": 0}
+    for left, right in zip(x, y, strict=True):
+        for value in (left, right):
+            if value is not None:
+                _require_finite(value, "paired observation")
+        if left is None or right is None:
+            side = "both" if left is None and right is None else ("x" if left is None else "y")
+            missing[side] += 1
+        else:
+            a.append(left)
+            b.append(right)
+    n = len(a)
+    r, interval = None, None
+    if n < 2:
+        status = "insufficient_pairs"
+    elif min(a) == max(a) or min(b) == max(b):
+        status = "constant_axis"
+    else:
+        status = "ok"
+        try:
+            r = statistics.correlation(a, b, method="linear" if method == "pearson" else "ranked")
+        except (OverflowError, statistics.StatisticsError) as exc:
+            raise ValueError("correlation cannot be computed at this numeric scale") from exc
+        if not math.isfinite(r) or not -1 <= r <= 1:
+            raise ValueError("correlation outside finite [-1, 1]")
+        if confidence_level is not None and n > 3 and abs(r) < 1:
+            critical = -statistics.NormalDist().inv_cdf((1-confidence_level)/2)
+            z, half_width = math.atanh(r), critical/math.sqrt(n-3)
+            interval = [math.tanh(z-half_width), math.tanh(z+half_width)]
+    return {"method": method, "status": status, "total_pairs": n + sum(missing.values()),
+            "matched_pairs": n, "missing": missing, "r": r,
+            "fisher_confidence_level": confidence_level, "fisher_interval": interval}
+
+
+def correlation_matrix(columns, *, method="pearson"):
+    """Correlation and raw-value sample covariance on one complete-case cohort.
+
+    columns maps unique nonblank names to aligned numeric iterables. Any row
+    with an explicit None is omitted from *all* cells; report the omitted count.
+    Validate even values in omitted rows. Matrices preserve input column order,
+    are symmetric and use the same rows throughout (not pairwise deletion).
+    Sample covariance uses n-1, including when method is Spearman; Spearman
+    changes only the correlation matrix. Undefined cells are None, not zero.
+    No significance test or independence assumption is inferred.
+    """
+    import statistics
+    from collections.abc import Mapping
+
+    if method not in ("pearson", "spearman"):
+        raise ValueError("method must be pearson or spearman")
+    if (not isinstance(columns, Mapping) or not columns
+            or any(type(name) is not str or not name.strip() for name in columns)):
+        raise ValueError("columns must map nonblank names to aligned numeric iterables")
+    names = list(columns)
+    complete = [[] for _ in names]
+    total = missing = 0
+    for row in zip(*(columns[name] for name in names), strict=True):
+        total += 1
+        for value in row:
+            if value is not None:
+                _require_finite(value, "matrix observation")
+        if None in row:
+            missing += 1
+            continue
+        for column, value in zip(complete, row, strict=True):
+            column.append(value)
+    n = total - missing
+    size = len(names)
+    correlations = [[None]*size for _ in names]
+    covariances = [[None]*size for _ in names]
+    if n >= 2:
+        for i, x in enumerate(complete):
+            for j in range(i, size):
+                y = complete[j]
+                r = correlation_summary(x, y, method=method)["r"]
+                try:
+                    cov = _require_finite(statistics.covariance(x, y), "sample covariance")
+                except (OverflowError, statistics.StatisticsError) as exc:
+                    raise ValueError("covariance cannot be computed at this numeric scale") from exc
+                correlations[i][j] = correlations[j][i] = r
+                covariances[i][j] = covariances[j][i] = cov
+    return {"columns": names, "method": method, "missing_policy": "complete_case",
+            "total_rows": total, "matched_rows": n, "missing_rows": missing,
+            "correlation": correlations, "sample_covariance": covariances}
 
 
 def paired_sample_summary(pairs):

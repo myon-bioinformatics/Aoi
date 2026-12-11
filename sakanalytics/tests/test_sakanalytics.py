@@ -88,6 +88,109 @@ def test_observed_proportion_rejects_invalid_counts(counts):
         ep.observed_proportion(*counts)
 
 
+# ==== aligned paired correlations
+
+@pytest.mark.parametrize(("x", "y", "expected"), [
+    ([1, 2, 3], [2, 4, 6], 1),
+    ([1, 2, 3], [6, 4, 2], -1),
+    ([-1, 0, 1], [1, 0, 1], 0),
+    ([1, None, 3, None, 5, 7], [2, 4, 6, None, None, 14], 1),
+])
+def test_correlation_summary_pearson(x, y, expected):
+    result = ep.correlation_summary(x, y)
+    assert result["r"] == pytest.approx(expected)
+    assert result["total_pairs"] == len(x)
+    assert result["matched_pairs"] + sum(result["missing"].values()) == len(x)
+    assert result["status"] == "ok"
+    assert result["fisher_interval"] is None
+    assert ep.correlation_summary(y, x)["r"] == pytest.approx(expected)
+
+
+def test_correlation_summary_spearman_ties():
+    result = ep.correlation_summary([1, 2, 2, 3], [1, 2, 3, 4], method="spearman")
+    assert result["r"] == pytest.approx(math.sqrt(.9))
+    assert ep.correlation_summary([1, 2, 3, 4], [1, 4, 9, 16], method="spearman")["r"] == 1
+
+
+def test_correlation_summary_missing_and_undefined():
+    result = ep.correlation_summary([1, None, 3, None], [2, 4, None, None])
+    assert result["missing"] == {"x": 1, "y": 1, "both": 1}
+    assert result["matched_pairs"] == 1
+    assert result["status"] == "insufficient_pairs" and result["r"] is None
+    assert ep.correlation_summary([], [])["status"] == "insufficient_pairs"
+    result = ep.correlation_summary([1, 1, 1], [1, 2, 3])
+    assert result["status"] == "constant_axis" and result["r"] is None
+
+
+def test_correlation_summary_fisher_interval():
+    result = ep.correlation_summary([1, 2, 3, 4], [1, 3, 2, 4], confidence_level=.95)
+    assert result["r"] == pytest.approx(.8)
+    z = math.atanh(.8)
+    assert result["fisher_interval"] == pytest.approx(
+        [math.tanh(z-1.959963984540054), math.tanh(z+1.959963984540054)])
+    assert ep.correlation_summary([1, 2], [2, 1], confidence_level=.95)["fisher_interval"] is None
+    assert ep.correlation_summary([1, 2, 3, 4], [2, 4, 6, 8], confidence_level=.95)["fisher_interval"] is None
+
+
+@pytest.mark.parametrize(("x", "y", "options"), [
+    ([1, 2], [1], {}),
+    ([1, True], [2, 3], {}),
+    ([1, math.nan], [2, None], {}),
+    ([1, 2], [1, math.inf], {}),
+    ([1, "2"], [2, 3], {}),
+    ([1, 2], [2, 3], {"method": "unknown"}),
+    ([1, 2], [2, 3], {"confidence_level": 1}),
+    ([1, 2], [2, 3], {"confidence_level": True}),
+    ([1, 2], [2, 3], {"method": "spearman", "confidence_level": .95}),
+])
+def test_correlation_summary_rejects_invalid(x, y, options):
+    with pytest.raises(ValueError):
+        ep.correlation_summary(x, y, **options)
+
+
+# ==== correlation and covariance matrices
+
+def test_correlation_matrix_complete_case_and_units():
+    from statistics import variance, covariance
+    columns = {"x": [1, 2, 3, 100, 5], "y": [3, 2, 1, None, -1],
+               "constant": [7, 7, 7, 8, 7]}
+    result = ep.correlation_matrix(columns)
+    assert result["columns"] == list(columns)
+    assert result["total_rows"] == 5 and result["matched_rows"] == 4
+    assert result["missing_rows"] == 1 and result["missing_policy"] == "complete_case"
+    x, y = [1, 2, 3, 5], [3, 2, 1, -1]
+    r, cov = result["correlation"], result["sample_covariance"]
+    assert r[0][:2] == pytest.approx([1, -1])
+    assert r[1][:2] == pytest.approx([-1, 1])
+    assert r[2] == [None, None, None] and r[0][2] is None
+    assert cov[0] == pytest.approx([variance(x), covariance(x, y), 0])
+    assert cov[1] == pytest.approx([covariance(x, y), variance(y), 0])
+    assert cov[2] == [0, 0, 0]
+    assert columns["x"][3] == 100
+
+
+def test_correlation_matrix_ranked_and_undefined():
+    columns = {"x": [1, 2, 2, 3], "y": [1, 2, 3, 4]}
+    ranked = ep.correlation_matrix(columns, method="spearman")
+    linear = ep.correlation_matrix(columns)
+    assert ranked["correlation"][0][1] == pytest.approx(math.sqrt(.9))
+    assert ranked["sample_covariance"] == linear["sample_covariance"]
+    for rows in ({"x": [], "y": []}, {"x": [1, 2], "y": [3, None]}):
+        result = ep.correlation_matrix(rows)
+        assert result["matched_rows"] < 2
+        assert result["correlation"] == result["sample_covariance"] == [[None, None], [None, None]]
+
+
+@pytest.mark.parametrize("columns", [
+    {}, {"": [1]}, {"x": [1, 2], "y": [3]},
+    {"x": [None], "y": [math.nan]}, {"x": [True]},
+    {"x": [1], "y": ["2"]},
+])
+def test_correlation_matrix_rejects_invalid(columns):
+    with pytest.raises(ValueError):
+        ep.correlation_matrix(columns)
+
+
 # ==== epsilon
 
 @pytest.mark.parametrize("bad", [0, 0.0, -1e-9, float("nan"), float("inf"), True, False, "1e-6", [1e-6]])

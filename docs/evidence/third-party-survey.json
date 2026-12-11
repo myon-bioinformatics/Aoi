@@ -908,7 +908,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1610,
+      "attribute_uses": 1614,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -920,11 +920,11 @@
         "fixture": 57,
         "hookimpl": 2,
         "importorskip": 9,
-        "mark.parametrize": 361,
+        "mark.parametrize": 364,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 645,
+        "raises": 646,
         "skip": 8
       },
       "by_tree": {
@@ -974,13 +974,13 @@
           "import_sites": 16
         },
         "nagoyaction": {
-          "attribute_uses": 170,
+          "attribute_uses": 174,
           "attributes": {
             "fail": 21,
             "fixture": 8,
-            "mark.parametrize": 52,
+            "mark.parametrize": 55,
             "mark.skipif": 1,
-            "raises": 87,
+            "raises": 88,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1801,8 +1801,8 @@
       "attributes": {
         "fail": 1,
         "fixture": 2,
-        "mark.parametrize": 6,
-        "raises": 5
+        "mark.parametrize": 9,
+        "raises": 6
       },
       "dynamic_lines": [],
       "file": "nagoyaction/tests/test_inbox.py",

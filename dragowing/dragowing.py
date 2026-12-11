@@ -1535,6 +1535,13 @@ def needle_figure(value, lo, hi, *, title="", unit="", ticks=None,
     return spec
 
 
+@lru_cache(maxsize=1)
+def _matrix_statistics():
+    from draglib import load_vendored
+    return load_vendored("dragowing_saka_metrics", _distribution_source(
+        "vendor/sakanalytics/metrics.py", "draglib/_saka_backend/metrics.py"))
+
+
 def _matrix_color_range(color_range):
     if type(color_range) not in (list, tuple) or len(color_range) != 2:
         raise ValueError("color_range needs two finite bounds")
@@ -1550,11 +1557,8 @@ def _matrix_color_range(color_range):
 
 
 def _matrix_color_value(value, low, high):
-    try:
-        valid = type(value) in (int, float) and math.isfinite(value) and low <= value <= high
-    except OverflowError:
-        valid = False
-    if not valid:
+    # Generic finite-number validation has already been performed by SakAnalytics.
+    if not low <= value <= high:
         raise ValueError("matrix value outside shared color range")
 
 
@@ -1565,18 +1569,11 @@ def matrix_colors(matrix, *, color_range):
     The caller can share one declared range across source and approximation.
     """
     low, high = _matrix_color_range(color_range)
-    if (type(matrix) is not list or not 1 <= len(matrix) <= 64
-            or type(matrix[0]) is not list or not 1 <= len(matrix[0]) <= 64):
-        raise ValueError("matrix colors require 1..64 rows and columns")
-    width = len(matrix[0])
-    result = []
-    for row in matrix:
-        if type(row) is not list or len(row) != width:
-            raise ValueError("matrix colors require rectangular rows")
+    rows = _matrix_statistics().validate_numeric_matrix(matrix, max_rows=64, max_columns=64)
+    for row in rows:
         for value in row:
             _matrix_color_value(value, low, high)
-        result.append([heat_color(value, low, high) for value in row])
-    return result
+    return [[heat_color(value, low, high) for value in row] for row in rows]
 
 
 def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None) -> dict:
@@ -1584,8 +1581,12 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
     x, y, z = list(x), list(y), [list(row) for row in z]
     if len(z) != len(y) or any(len(row) != len(x) for row in z):
         raise ValueError("matrix shape must match axis labels")
+    # Empty axes describe an empty chart; nonempty observations use the
+    # canonical finite/missing numeric matrix contract.
+    if z and x:
+        z = _matrix_statistics().validate_numeric_matrix(z, allow_missing=True)
     spec = {"data": [{"type": "heatmap", "x": deepcopy(x), "y": deepcopy(y),
-                      "z": deepcopy(z), "zsmooth": False, "hoverongaps": False}],
+                      "z": z, "zsmooth": False, "hoverongaps": False}],
             "layout": {"template": {}, "font": {"family": FONT}, "title": {"text": title},
                        "xaxis": {"type": "category", "title": {"text": x_title}},
                        "yaxis": {"type": "category", "categoryorder": "array",
@@ -3154,9 +3155,12 @@ def heatmap_scene(source):
     if not isinstance(trace, dict):
         raise ValueError('matrix or heatmap object required')
     z = trace.get('z')
-    if (not isinstance(z, list) or not z or not isinstance(z[0], list) or not z[0]
-            or len(z) * len(z[0]) > 4096 or any(not isinstance(r, list) or len(r) != len(z[0]) for r in z)):
+    # Enforce the renderer's total-cell budget before copying data.
+    if (not isinstance(z, list) or not z or not isinstance(z[0], list)
+            or len(z) * len(z[0]) > 4096):
         raise ValueError('rectangular matrix of 1..4096 cells required')
+    z = _matrix_statistics().validate_numeric_matrix(z, allow_missing=True,
+                                                      max_rows=4096, max_columns=4096)
     finite = [v for row in z for v in row if v is not None]
     def safe(v):
         if type(v) is int:
@@ -3178,7 +3182,7 @@ def heatmap_scene(source):
     return {'schema': 'ironmate-image-studio/1', 'width': 1280, 'height': 720, 'background': '#FFFFFF',
             'layers': [{'id': 'heatmap', 'kind': 'heatmap', 'name': 'Heatmap', 'x': 80, 'y': 90,
                         'w': 1120, 'h': 520, 'rotation': 0, 'opacity': 1,
-                        'z': deepcopy(z), 'xlabels': deepcopy(x), 'ylabels': deepcopy(y),
+                        'z': z, 'xlabels': deepcopy(x), 'ylabels': deepcopy(y),
                         'low': low, 'high': high, 'levels': 0, 'labels': True}], 'source': source}
 
 

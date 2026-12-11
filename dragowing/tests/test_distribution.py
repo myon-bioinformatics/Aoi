@@ -36,6 +36,8 @@ def test_built_distribution_outside_checkout(tmp_path):
         "vendor/cli_args/LICENSE": "draglib/_cli_backend/LICENSE",
         "vendor/pythdragoras/pythlib/finite_partition.py": "draglib/_partition_backend/pythlib/finite_partition.py",
         "vendor/pythdragoras/LICENSE": "draglib/_partition_backend/LICENSE",
+        "vendor/sakanalytics/metrics.py": "draglib/_saka_backend/metrics.py",
+        "vendor/sakanalytics/LICENSE": "draglib/_saka_backend/LICENSE",
     }
     required = ["dragowing.py", "draglib/__init__.py"]
     for artifact, paths in (
@@ -63,6 +65,9 @@ for module in (dw, dw.plotly_min(), dw._markdown_library()):
 svg = dw.figure_svg(dw.bar_figure(["A"], [2]))
 html = dw.render_md("# Distribution")
 assert b"<svg" in svg and "Distribution" in html
+assert dw.matrix_colors([[0,1]], color_range=[0,1]) == [[dw.heat_color(v,0,1) for v in (0,1)]]
+assert dw.matrix_figure(["x"],["y"],[[None]])["data"][0]["z"] == [[None]]
+assert Path(sys.modules["dragowing_saka_metrics"].__file__).resolve().is_relative_to(target)
 with tempfile.TemporaryDirectory() as directory:
     source = Path(directory) / "rows.jsonl"
     source.write_text(json.dumps(dict(team="A", team_name="A", season=2000,

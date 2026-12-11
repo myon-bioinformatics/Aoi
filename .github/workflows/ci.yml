@@ -5,6 +5,7 @@ on:
   pull_request:
   schedule:
     - cron: "30 7 * * *"
+    - cron: "30 0-6,8-23 * * *"  # 📜 hourly: follow main only when the parent's AGENTS.md template moved
 permissions:
   contents: read
 concurrency:
@@ -29,6 +30,7 @@ jobs:
             {"script":"nagoyaction.py","args":["linkcheck","--json"]}
 
   rfp-contract:
+    if: github.event.schedule != '30 0-6,8-23 * * *'
     name: RFP workflow contract (Python ${{ matrix.python }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -149,6 +151,7 @@ jobs:
           retention-days: 14
 
   real-local-forge:
+    if: github.event.schedule != '30 0-6,8-23 * * *'
     name: Real local forge (Gitea)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -165,11 +168,13 @@ jobs:
         run: python -S scripts/real_forge_smoke.py
 
   changes:
+    if: github.event.schedule != '30 0-6,8-23 * * *'
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
 
   resolve-vendor:
+    if: github.event.schedule != '30 0-6,8-23 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -201,7 +206,7 @@ jobs:
         run: python nagoyaction.py localci resolve --github-output
 
   test:
-    if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule'
+    if: ${{ (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' }}
     needs: [changes, resolve-vendor]
     name: pytest (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
@@ -263,7 +268,7 @@ jobs:
   # 最小版は scripts/collect_with_polars_min.py が vendor/aoi/ から載せる。
   polars-min:
     name: collect (real polars, then polars uninstalled)
-    if: needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule'
+    if: ${{ (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' }}
     needs: [changes, resolve-vendor]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -302,7 +307,7 @@ jobs:
 
   failure-identity:
     needs: [rfp-contract, real-local-forge, changes, resolve-vendor, test, polars-min, actionlint, local-ci, python-result-parity]
-    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
+    if: ${{ !cancelled() && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
@@ -326,7 +331,7 @@ jobs:
 
   local-ci:
     needs: changes
-    if: needs.changes.outputs.product_changed == 'true' || needs.changes.outputs.workflow_changed == 'true' || github.event_name == 'schedule'
+    if: ${{ (needs.changes.outputs.product_changed == 'true' || needs.changes.outputs.workflow_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -376,5 +381,6 @@ jobs:
     permissions:
       contents: write
     with:
+      agents-check-cron: "30 0-6,8-23 * * *"
       node-version: "26.15.0"
       check: python3 -S scripts/ci_checks.py follow-main-check

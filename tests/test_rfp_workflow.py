@@ -974,16 +974,76 @@ class RfpContract(unittest.TestCase):
             self.assertEqual(header["plan"], projected)
             self.assertNotEqual(header["run_id"], raw[0]["run_id"])
 
+            # Compact the closed first attempt; leave the latest failed attempt
+            # readable and prove that retry never needs historical inflation.
+            from unittest.mock import patch
+            original_scan = na._ledger_scan(second)
+            old_bytes = original_scan["latest_start"] - original_scan["archive_end"]
+            with patch.object(na, "_LEDGER_HISTORY_LIMIT", na._LEDGER_LIMIT + old_bytes - 1):
+                refused = na._compact_ledger(ledger)
+                self.assertFalse(refused["compacted"])
+                self.assertEqual(refused["reason"], "archive_budget")
+                self.assertEqual(ledger.read_bytes(), second)
+            packed = cli("ledger", "compact", ledger)
+            self.assertEqual(packed.returncode, 0, packed.stderr)
+            stats = json.loads(packed.stdout)
+            self.assertTrue(stats["compacted"], stats)
+            self.assertLess(stats["after_bytes"], stats["before_bytes"])
+            self.assertEqual(stats["expanded_bytes"], len(second))
+            self.assertEqual(cli("ledger", "history", ledger).stdout.encode("utf-8"), second)
+            compacted = ledger.read_bytes()
+            self.assertEqual(read_rows()[0]["kind"], "archive")
+            self.assertEqual(json.loads(cli("ledger", "verify", ledger).stdout)["archives"], 1)
+            self.assertFalse(json.loads(cli("ledger", "compact", ledger).stdout)["compacted"])
+            self.assertEqual(ledger.read_bytes(), compacted)
+            # The hot path checks the envelope without calling the inflater.
+            provider = na._link_provider("cacherecycle")
+            with patch.object(provider, "inflate_verified", side_effect=AssertionError("unexpected inflation")):
+                scan = na._ledger_scan(compacted)
+                self.assertEqual(len(scan["attempts"]), 1)
+                self.assertEqual(scan["attempts"][0]["run_id"], header["run_id"])
+                projected, _ = na._retry_projection(
+                    na.load(pipeline),
+                    __import__("types").SimpleNamespace(cmd="show", retry_ledger=ledger,
+                                                       diagnose_with=[sys.executable, str(source)]), {})
+                self.assertEqual([step["name"] for step in projected["step"]],
+                                 ["prepare", "python", "python-tests"])
+
             (root / "fail").unlink()
             (root / "calls.txt").unlink()
             result = cli("run", pipeline, *opts)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual((root / "calls.txt").read_text().splitlines(),
                              ["prepare", "python", "python-tests"])
-            self.assertTrue(ledger.read_bytes().startswith(second))
+            self.assertTrue(ledger.read_bytes().startswith(compacted))
             rows = read_rows()
-            self.assertEqual(sum(row.get("kind") == "plan" for row in rows), 3)
-            self.assertEqual(sum(row.get("kind") == "diagnosis" for row in rows), 2)
+            history = cli("ledger", "history", ledger)
+            self.assertEqual(history.returncode, 0, history.stderr)
+            expanded = history.stdout.encode("utf-8")
+            self.assertTrue(expanded.startswith(second))
+            expanded_rows = [json.loads(line) for line in expanded.split(b"\n") if line]
+            self.assertEqual(sum(row.get("kind") == "plan" for row in expanded_rows), 3)
+            self.assertEqual(sum(row.get("kind") == "diagnosis" for row in expanded_rows), 2)
+            again = json.loads(cli("ledger", "compact", ledger).stdout)
+            self.assertTrue(again["compacted"], again)
+            self.assertEqual(again["archives"], 2)
+            self.assertEqual(cli("ledger", "history", ledger).stdout.encode("utf-8"), expanded)
+            self.assertFalse(json.loads(cli("ledger", "verify", ledger).stdout)["execution_verified"])
+            self.assertFalse(list(root.glob(".ledger-*")))
+            # Tamper with stored payload while retaining the original digest,
+            # then recompute the envelope to exercise CCCC's inner validation.
+            final_packed = ledger.read_bytes()
+            corrupt = read_rows()
+            corrupt[0]["data"] = "AAAA"
+            ledger.write_bytes(b"".join(na._ledger_line(row) for row in corrupt))
+            self.assertEqual(cli("ledger", "verify", ledger).returncode, 2)
+            corrupt[0]["record_sha256"] = na._ledger_archive_digest(corrupt[0])
+            ledger.write_bytes(b"".join(na._ledger_line(row) for row in corrupt))
+            corrupt_bytes = ledger.read_bytes()
+            self.assertEqual(cli("ledger", "verify", ledger).returncode, 2)
+            self.assertEqual(cli("ledger", "compact", ledger).returncode, 2)
+            self.assertEqual(ledger.read_bytes(), corrupt_bytes)
+            ledger.write_bytes(final_packed)
             self.assertEqual(list(root.glob("*.json")), [])
             self.assertEqual(list(root.glob("*.jsonl")), [ledger])
             final = ledger.read_bytes()
@@ -993,7 +1053,7 @@ class RfpContract(unittest.TestCase):
             self.assertFalse((root / "other").exists())
 
             for mutation in ("incomplete", "wrong_run", "wrong_plan", "bad_prefix", "duplicate_key"):
-                altered = copy.deepcopy(raw if mutation != "bad_prefix" else rows)
+                altered = copy.deepcopy(raw if mutation != "bad_prefix" else expanded_rows)
                 if mutation == "incomplete":
                     altered = altered[:2]
                 elif mutation == "wrong_run":
@@ -1019,6 +1079,8 @@ class RfpContract(unittest.TestCase):
                 "persistent_jsonl_files": 1, "persistent_json_files": 0,
                 "attempts": 3, "diagnoses": 2, "final_retry_executed": 3,
                 "original_pipeline_steps": 5, "real_erroroadrunner": True,
+                "archived_segments": 2, "expanded_bytes": len(expanded),
+                "compacted_bytes": len(final_packed),
             }, sort_keys=True), flush=True)
 
     def test_real_checkpoint_replay_rejects_unverified_skip(self):

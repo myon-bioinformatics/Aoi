@@ -652,6 +652,36 @@ not accept ledger headers. The new retry route uses only `--retry-ledger`,
 not separate plan/report/receipt destinations. The replay API above remains
 the separate verified byte-output cache mechanism.
 
+#### Compact historical attempts without another persistent file
+
+```sh
+olnm nagoyaction ledger compact ci.jsonl
+olnm nagoyaction ledger verify ci.jsonl
+olnm nagoyaction ledger history ci.jsonl
+```
+
+An explicit compaction replaces only closed prior attempts (including their
+diagnosis records) with a Base64-embedded standard zlib segment using the
+existing CCCC `DeflateWriter` / `inflate_verified` APIs. Previous compressed
+segments remain byte-identical; the latest plan and receipts remain ordinary
+JSONL, not compressed. The operation checks exact expanded history before
+and after, includes envelope overhead when comparing size, and atomically
+replaces the one private ledger only if smaller. No persistent archive file.
+No-op or unfavorable compression leaves bytes unchanged. The physical ledger
+remains bounded by 8 MiB; expanded history is bounded by 64 MiB. Reserve
+8 MiB for subsequent live appends: compaction refuses to accumulate more
+than 56 MiB of uncompressed archived history and leaves the ledger unchanged.
+
+Retry still reads the bounded physical ledger and checks archive envelopes
+and current prefix hashes, but does not inflate old segments or send them to
+Err-o-RoadRunner. Explicit verify checks CCCC size/SHA-256 and historical
+diagnosis chains, not execution success or independent authenticity.
+History exports the exact original JSONL records to stdout after verification.
+The flattened export is for inspection, not a retry ledger: later diagnosis
+hashes bind the physical representation at the time of their creation.
+A trusted single writer is required; this is not a concurrent audit database,
+a malicious-tampering proof, or a filesystem crash-durability guarantee.
+
 ### Checkout scope conformance
 
 `nagoyalib.role_tests.checkout_scope_report(declared, observed, expected_scope=..., observed_scope=...)`

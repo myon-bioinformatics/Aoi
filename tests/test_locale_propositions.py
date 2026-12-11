@@ -19,6 +19,21 @@ class LocalePropositionsTests(unittest.TestCase):
         self.assertEqual([p["kind"] for p in props], ["static", "browser"])
         self.assertEqual([p["target_id"] for p in props], ["home-en", "world-en"])
 
+    def test_same_route_preserves_distinct_actions_and_viewports(self) -> None:
+        targets = [
+            {"id": "open-small", "kind": "browser", "route": "/tools/", "action": "open", "viewport": [320, 640]},
+            {"id": "open-large", "kind": "browser", "route": "/tools/", "action": "open", "viewport": [1280, 800]},
+            {"id": "export-small", "kind": "browser", "route": "/tools/", "action": "export", "viewport": [320, 640]},
+        ]
+        def observe(prop):
+            scope = prop["scope"]
+            return ["untranslated export"] if scope["action"] == "export" else []
+
+        report = evaluate_locale_propositions(targets, run_browser=observe)
+        self.assertEqual(report["verdict"], "Rejected")
+        self.assertEqual(report["steps_run"], 3)
+        self.assertEqual([p["scope"]["viewport"][0] for p in report["propositions"]], [320, 1280, 320])
+
     def test_short_circuits_on_static_failure_before_launching_browser(self) -> None:
         calls: list[str] = []
 

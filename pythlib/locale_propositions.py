@@ -26,7 +26,7 @@ def generate_locale_propositions(
         raise ValueError("target_lang must be a non-empty string")
 
     seen_ids: set[str] = set()
-    seen_keys: set[tuple[str, str, str]] = set()
+    seen_scopes: list[tuple[str, str, dict[str, Any]]] = []
     static_props: list[dict[str, Any]] = []
     browser_props: list[dict[str, Any]] = []
 
@@ -46,10 +46,13 @@ def generate_locale_propositions(
         if tid in seen_ids:
             raise ValueError(f"duplicate target id: {tid}")
         seen_ids.add(tid)
-        dedup_key = (kind, locator, target_lang.strip().lower())
-        if dedup_key in seen_keys:
+        # Preserve route, action, viewport and any other caller-supplied
+        # dimensions. A common route alone is not the same observed scope.
+        scope = {key: value for key, value in raw.items() if key not in ("id", "kind", "locator")}
+        identity = (kind, locator, scope)
+        if identity in seen_scopes:
             continue
-        seen_keys.add(dedup_key)
+        seen_scopes.append(identity)
 
         prop = {
             "id": f"locale:{target_lang}:{tid}",
@@ -57,8 +60,9 @@ def generate_locale_propositions(
             "kind": kind,
             "locator": locator,
             "target_lang": target_lang,
+            "scope": scope,
             "strength": "always",
-            "statement": f"{tid} ({kind}:{locator}) has 0 non-{target_lang} leaks",
+            "statement": f"{tid} ({kind}:{locator}) has no findings in the configured {target_lang} observation",
         }
         if kind == "static":
             static_props.append(prop)

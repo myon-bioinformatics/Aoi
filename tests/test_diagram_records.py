@@ -5,8 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import unittest
 
-from nagoyaction import show, run
-from nagoyalib.diagram_records import pipeline_diagram_data
+from nagoyaction import show, run, pipeline_diagram_data
 
 
 class DiagramRecordsTests(unittest.TestCase):
@@ -41,6 +40,12 @@ class DiagramRecordsTests(unittest.TestCase):
             pipeline_diagram_data(plan, records=wrong)
         with self.assertRaises(ValueError):
             pipeline_diagram_data(plan, records=list(reversed(records)))
+        for receipt in ({**records[0], "pipeline": "other"},
+                        {**records[0], "reason": "unknown"},
+                        {**records[0], "restored": True},
+                        {**records[1], "restored": True}):
+            with self.subTest(receipt=receipt), self.assertRaises(ValueError):
+                pipeline_diagram_data(plan, records=[receipt])
 
     def test_unnamed_plan_and_dry_run(self):
         p = {"_root": Path("."), "step": [{"name": "x", "run": ["x"]}]}
@@ -50,6 +55,9 @@ class DiagramRecordsTests(unittest.TestCase):
         self.assertEqual(plan["name"], "")
         self.assertIsNone(records[0]["pipeline"])
         self.assertIn("skipped: dry-run", pipeline_diagram_data(plan, records=records)["nodes"][0]["note"])
+        missing = {k: v for k, v in records[0].items() if k != "pipeline"}
+        with self.assertRaises(ValueError):
+            pipeline_diagram_data(plan, records=[missing])
 
 
     def test_step_identity_survives_insertion(self):

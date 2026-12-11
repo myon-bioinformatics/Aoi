@@ -908,7 +908,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1600,
+      "attribute_uses": 1606,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -920,11 +920,11 @@
         "fixture": 56,
         "hookimpl": 2,
         "importorskip": 9,
-        "mark.parametrize": 360,
+        "mark.parametrize": 361,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 638,
+        "raises": 643,
         "skip": 8
       },
       "by_tree": {
@@ -959,7 +959,7 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 91,
+          "attribute_uses": 94,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -967,7 +967,7 @@
             "importorskip": 1,
             "mark.parametrize": 23,
             "mark.skipif": 2,
-            "raises": 54
+            "raises": 57
           },
           "dynamic_import_sites": 0,
           "files": 13,
@@ -1020,16 +1020,16 @@
           "import_sites": 10
         },
         "sakanalytics": {
-          "attribute_uses": 508,
+          "attribute_uses": 511,
           "attributes": {
             "UsageError": 2,
             "approx": 279,
             "fixture": 7,
             "importorskip": 1,
-            "mark.parametrize": 84,
+            "mark.parametrize": 85,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 131,
+            "raises": 133,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1646,7 +1646,7 @@
         "approx": 1,
         "fixture": 1,
         "mark.parametrize": 1,
-        "raises": 15
+        "raises": 18
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_figures.py",
@@ -3077,8 +3077,8 @@
     {
       "attributes": {
         "approx": 18,
-        "mark.parametrize": 12,
-        "raises": 12
+        "mark.parametrize": 13,
+        "raises": 14
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_sakanalytics.py",

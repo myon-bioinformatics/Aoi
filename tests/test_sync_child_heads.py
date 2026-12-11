@@ -50,7 +50,11 @@ def no_parent(*args, **kwargs):
     pytest.fail("parent selection must not run without an exact missing push observation")
 
 
-def prepare(parent, child, *, identify=lambda name, **kw: (7, name), provider_ci=None):
+def prepare(parent, child, *, identify=None, provider_ci=None):
+    if identify is None:
+        def identify(name, expected_id):
+            assert (name, expected_id) == (NAME, 7)
+            return git(child, "rev-parse", "refs/heads/main")
     report = {"schema": sync.SCHEMA, "status": "failed", "children": []}
     sync.prepare(parent, sync.registry(parent), report, identify=identify,
                  url_template=child.as_uri(), provider_ci=provider_ci)
@@ -203,8 +207,12 @@ def test_held_child_does_not_prevent_another_verified_child(repositories):
     def admit(receipt, name, sha):
         return receipt == {"repository": name, "head_sha": sha, "event": "push", "state": "success"}
 
+    def identify(name, expected_id):
+        assert expected_id == (7 if name == NAME else 8)
+        return git(child if name == NAME else other, "rev-parse", "refs/heads/main")
+
     sync.prepare(parent, sync.registry(parent), report,
-                 identify=lambda name, **kw: (7 if name == NAME else 8, name),
+                 identify=identify,
                  url_template=child.parent.parent.as_uri() + "/{repository}",
                  provider_ci=(observe, admit, no_parent))
     assert [row["status"] for row in report["children"]] == ["held", "merged"]
@@ -279,11 +287,11 @@ def test_divergence_is_not_overwritten(repositories):
     assert (parent / "sub/child.txt").read_text() == "Aoi-only change"
 
 
-def test_wrong_repository_and_dirty_checkout_block(repositories):
+def test_changed_repository_main_and_dirty_checkout_block(repositories):
     parent, child, _ = repositories
     head = git(parent, "rev-parse", "HEAD")
-    with pytest.raises(ValueError, match="identity mismatch"):
-        prepare(parent, child, identify=lambda name, **kw: (9, name))
+    with pytest.raises(ValueError, match="main changed between identity and fetch"):
+        prepare(parent, child, identify=lambda name, expected_id: "0" * 40)
     assert git(parent, "rev-parse", "HEAD") == head
     (parent / "untracked").write_text("x")
     with pytest.raises(ValueError, match="clean checkout"):

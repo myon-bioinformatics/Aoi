@@ -639,11 +639,11 @@
       "import_sites": 2
     },
     "polars": {
-      "attribute_uses": 1051,
+      "attribute_uses": 1052,
       "attributes": {
         "Boolean": 19,
         "Config.set_tbl_rows": 1,
-        "DataFrame": 266,
+        "DataFrame": 267,
         "DataFrame.select": 1,
         "Expr": 7,
         "Float32": 1,
@@ -705,10 +705,10 @@
           "import_sites": 3
         },
         "pythdragoras": {
-          "attribute_uses": 217,
+          "attribute_uses": 218,
           "attributes": {
             "Boolean": 1,
-            "DataFrame": 85,
+            "DataFrame": 86,
             "DataFrame.select": 1,
             "Expr": 2,
             "Float64": 3,
@@ -906,23 +906,23 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1585,
+      "attribute_uses": 1600,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
         "Module": 1,
         "StashKey": 1,
         "UsageError": 13,
-        "approx": 433,
+        "approx": 443,
         "fail": 47,
         "fixture": 56,
         "hookimpl": 2,
         "importorskip": 9,
-        "mark.parametrize": 357,
+        "mark.parametrize": 360,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 636,
+        "raises": 638,
         "skip": 8
       },
       "by_tree": {
@@ -1018,16 +1018,16 @@
           "import_sites": 10
         },
         "sakanalytics": {
-          "attribute_uses": 493,
+          "attribute_uses": 508,
           "attributes": {
             "UsageError": 2,
-            "approx": 269,
+            "approx": 279,
             "fixture": 7,
             "importorskip": 1,
-            "mark.parametrize": 81,
+            "mark.parametrize": 84,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 129,
+            "raises": 131,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -2434,7 +2434,7 @@
     },
     {
       "attributes": {
-        "DataFrame": 12,
+        "DataFrame": 13,
         "Float64": 2,
         "col": 1,
         "concat": 1,
@@ -3073,9 +3073,9 @@
     },
     {
       "attributes": {
-        "approx": 8,
-        "mark.parametrize": 9,
-        "raises": 10
+        "approx": 18,
+        "mark.parametrize": 12,
+        "raises": 12
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_sakanalytics.py",

@@ -309,9 +309,9 @@ def observe_values(page, expected):
         'expected_count': expected_count, 'actual_count': actual_count, 'cells': observations}
 
 
-def layout_failures(layout, declared, expected_overlaps, svg_box, background_box):
-    """Apply heatmap-specific exceptions to both observed layout endpoints."""
-    from btklib.platform_adapter import contains_box, evaluate_layout_checkpoint
+def layout_failures(layout, declared, expected_pairs, svg_box, background_box):
+    """Declare heatmap policy; BTK owns overlap and containment validation."""
+    from btklib.platform_adapter import evaluate_layout_checkpoint
 
     failures = []
     if layout['complete'] is not True:
@@ -321,36 +321,27 @@ def layout_failures(layout, declared, expected_overlaps, svg_box, background_box
             for key in ('boxes', 'final_boxes')):
         failures.append('layout_selector_coverage')
     try:
-        evaluation = evaluate_layout_checkpoint(layout, allow_overlap=True)
+        evaluation = evaluate_layout_checkpoint(
+            layout, allow_overlap=expected_pairs,
+            within={'svg': svg_box, 'background': background_box})
     except ValueError:
         failures.append('layout_invalid')
     else:
-        # Only canonical BTK-validated witnesses may be waived by the local policy.
-        # Offscreen geometry is checked separately against the scrollable SVG.
+        # The existing reachability test separately exercises real scrolling,
+        # including vertical page movement. Do not weaken it to horizontal only.
         failures.extend(reason for reason in evaluation['failed']
                         if not reason.startswith('outside:'))
-        failures.extend(reason for reason in evaluation['accepted']
-                        if reason not in expected_overlaps)
-    # Viewport overflow is only permissible inside the declared local surface.
-    # Use both sampled endpoints, not just the initial box inventory.
-    for key in ('boxes', 'final_boxes'):
-        for box in layout[key]:
-            if not contains_box(svg_box, box) or not contains_box(background_box, box):
-                reason = 'outside_svg_or_background:' + box['selector']
-                if reason not in failures:
-                    failures.append(reason)
     return failures
-
 
 def check_layout_receipt_policy(observation):
     """Reuse a real passing observation; inject receipt faults, not DOM changes."""
     layout = observation['layout']
     declared = layout['selectors']
-    overlaps = set(observation['expected_overlaps'])
+    pairs = observation['expected_overlap_pairs']
     before = json.dumps(layout, sort_keys=True)
     svg_box, background_box = observation['svg_box'], observation['background_box']
 
-    def policy(receipt, allowed=overlaps):
+    def policy(receipt, allowed=pairs):
         return layout_failures(receipt, declared, allowed, svg_box, background_box)
 
     assert not policy(layout)
@@ -367,13 +358,14 @@ def check_layout_receipt_policy(observation):
 
     # Keep the reason and all redundant witness lists consistent. Only geometry
     # changes, so rejecting this requires the canonical witness evaluation.
-    target = next(event for event in layout['events'] if event['reason'] in overlaps)
+    pair = next(pair for pair in pairs if 'overlap:' + ':'.join(pair) in layout['failed'])
+    target = next(event for event in layout['events'] if event['reason'] == 'overlap:' + ':'.join(pair))
     events = [dict(event, overlaps=[dict(w, width=0) for w in event['overlaps']])
               if event is target else event for event in layout['events']]
     malformed = dict(layout, events=events, overlaps=[w for event in events for w in event['overlaps']])
     results['invalid_allowed_overlap'] = policy(malformed)
     assert target['reason'] in results['invalid_allowed_overlap'], results
-    results['unapproved_valid_overlap'] = policy(layout, overlaps - {target['reason']})
+    results['unapproved_valid_overlap'] = policy(layout, [p for p in pairs if p != pair])
     assert target['reason'] in results['unapproved_valid_overlap'], results
     # Independently alter either endpoint of the same native receipt. The
     # other endpoint, declared selectors, and canonical overlap events remain
@@ -385,7 +377,8 @@ def check_layout_receipt_policy(observation):
         moved = dict(layout, **{key: [outside, *layout[key][1:]]})
         name = key + '_outside_surface'
         results[name] = policy(moved)
-        assert 'outside_svg_or_background:' + first['selector'] in results[name], results
+        assert {'outside_container:svg:' + first['selector'],
+                'outside_container:background:' + first['selector']} <= set(results[name]), results
     assert json.dumps(layout, sort_keys=True) == before
     return {'source': 'same native layout observation', 'synthetic_receipt_faults': results}
 
@@ -409,9 +402,9 @@ def observe(page, expected, *, reachability=True):
     pairs = value_selectors(expected)
     declared = line_selectors + cell_selectors + [text for text, _ in pairs]
     layout = layout_checkpoint(page, declared, duration_ms=48, targets=[])
-    expected_overlaps = {f'overlap:{cell}:{text}' for text, cell in pairs}
+    expected_pairs = [[cell, text] for text, cell in pairs]
     svg_box, background_box = page.locator('#view svg').bounding_box(), page.locator('#view').bounding_box()
-    failures = layout_failures(layout, declared, expected_overlaps, svg_box, background_box)
+    failures = layout_failures(layout, declared, expected_pairs, svg_box, background_box)
     if paint['status'] != 'pass' or paint['count'] != len(selectors):
         failures.append('text_readability_or_count')
     if value_paint['status'] != 'pass':
@@ -448,7 +441,7 @@ def observe(page, expected, *, reachability=True):
             if not good:
                 failures.append('unreachable:' + selector)
     return {'status': 'fail' if failures else 'pass', 'failed': failures, 'paint': paint, 'value_paint': value_paint,
-            'intentional_blank_axes': len(all_selectors) - len(selectors), 'expected_overlaps': sorted(expected_overlaps),
+            'intentional_blank_axes': len(all_selectors) - len(selectors), 'expected_overlap_pairs': expected_pairs,
             'layout': layout, 'svg_box': svg_box, 'background_box': background_box,
             'scroll': scroll, 'reached': reached}
 
@@ -508,7 +501,7 @@ def check_mutations(page, expected, *, values=False):
                 'intra-label-overlap': any(reason.startswith('overlap:') and
                                            reason.count('[data-axis="column"][data-index="0"]') == 2
                                            for reason in failed),
-                'outside-viewbox': any(reason.startswith('outside_svg_or_background:') and
+                'outside-viewbox': any(reason.startswith('outside_container:') and
                                        '[data-axis="column"][data-index="0"]' in reason for reason in failed),
                 'missing-label': paint['count'] == len(selectors_for(expected)) - 1 and
                                  'axis_semantic_presence' in failed,

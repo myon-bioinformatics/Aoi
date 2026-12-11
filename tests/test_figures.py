@@ -746,6 +746,19 @@ def test_shared_matrix_color_range_and_cell_projection():
 
 
 
+def test_numeric_matrix_provider_preserves_missing_and_rejects_invalid_without_color_range():
+    from dragowing import matrix_figure, matrix_colors, heatmap_scene
+    for value in (True, "1", float("nan"), float("inf"), 10**1000):
+        with pytest.raises(ValueError):
+            matrix_figure(["x"], ["y"], [[value]])
+        with pytest.raises(ValueError):
+            matrix_colors([[value]], color_range=[0, 1])
+        with pytest.raises(ValueError):
+            heatmap_scene([[value]])
+    assert matrix_figure(["x"], ["y"], [[None]])["data"][0]["z"] == [[None]]
+    assert matrix_figure([], [], [])["data"][0]["z"] == []
+
+
 def test_editable_heatmap_scene_preserves_source_and_detaches_layer():
     from copy import deepcopy
     from dragowing import heatmap_scene

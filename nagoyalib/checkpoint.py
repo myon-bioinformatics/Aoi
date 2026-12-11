@@ -1,4 +1,4 @@
-"""Explicit checkpoint replay evidence; not an automatic production resume policy."""
+"""Explicit checkpoint replay and reuse planning; not automatic production resume."""
 from pathlib import Path
 import copy
 import os
@@ -174,3 +174,77 @@ def restore_checkpoint(plan, baseline_record, *, cache, expected, baseline_ident
              "replay_commit_sha": current["commit_sha"],
              "scope_sha256": current["identity"]["scope_sha256"]},
             ids[name])
+
+
+def workflow_cache_plan(reference, observed, *, dependency_order):
+    """Conservative reuse candidates for explicitly resolved job instances.
+
+    Each inventory maps a job instance ID to exactly {needs, input_sha256,
+    cacheable}. The caller verifies the complete input/runtime/command/dependency
+    contract and resolves matrix/conditional jobs and their actual dependencies.
+    None means unavailable evidence. cacheable=False is required for jobs whose
+    side effects or complete outputs cannot be replayed. The ONTO dependency
+    order provider validates the DAG. No jobs are executed, restored or passed.
+    Even a candidate requires independently verified successful output evidence
+    and the actual restoration/consumer contract before it may satisfy a job.
+    """
+    def normalize(inventory):
+        if not isinstance(inventory, dict):
+            raise ValueError("expected a job inventory")
+        result = {}
+        for name, spec in inventory.items():
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("invalid job instance ID")
+            if not isinstance(spec, dict) or set(spec) != {"needs", "input_sha256", "cacheable"}:
+                raise ValueError("expected needs, input_sha256 and cacheable")
+            needs = spec["needs"]
+            if (not isinstance(needs, list)
+                    or any(not isinstance(dep, str) or dep not in inventory for dep in needs)
+                    or len(needs) != len(set(needs))):
+                raise ValueError("invalid job prerequisites")
+            digest = spec["input_sha256"]
+            if digest is not None and (not isinstance(digest, str)
+                                       or re.fullmatch(r"[0-9a-f]{64}", digest) is None):
+                raise ValueError("expected a SHA-256 input identity or None")
+            if type(spec["cacheable"]) is not bool:
+                raise ValueError("cacheable must be a bool")
+            result[name] = {"needs": sorted(needs), "input_sha256": digest,
+                            "cacheable": spec["cacheable"]}
+        order = dependency_order({name: spec["needs"] for name, spec in result.items()})
+        return result, order
+
+    before, _ = normalize(reference)
+    after, order = normalize(observed)
+    execute = set()
+    jobs = {}
+    for name in order:
+        current = after[name]
+        previous = before.get(name)
+        reasons = []
+        if not current["cacheable"]:
+            reasons.append("not_cacheable")
+        if current["input_sha256"] is None:
+            reasons.append("unknown_input")
+        if previous is None:
+            reasons.append("new_job")
+        else:
+            if not previous["cacheable"]:
+                reasons.append("baseline_not_cacheable")
+            if previous["input_sha256"] is None:
+                reasons.append("unknown_baseline_input")
+            if current["input_sha256"] != previous["input_sha256"]:
+                reasons.append("input_changed")
+            if current["needs"] != previous["needs"]:
+                reasons.append("dependencies_changed")
+        upstream = sorted(set(current["needs"]) & execute)
+        if upstream:
+            reasons.append("prerequisite_requires_execution")
+        if reasons:
+            execute.add(name)
+        jobs[name] = {"decision": "execute" if reasons else "reuse_candidate",
+                      "reasons": reasons, "upstream_execute": upstream}
+    return {"schema": "nagoyaction-workflow-cache-plan/1",
+            "order": list(order), "jobs": jobs,
+            "execute": [name for name in order if name in execute],
+            "reuse_candidates": [name for name in order if name not in execute],
+            "removed": sorted(before.keys() - after.keys())}

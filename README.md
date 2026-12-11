@@ -544,6 +544,32 @@ resume, a sandbox, or evidence about unobserved side effects. Unknown closure
 requires execution, not replay. The existing RFP
 CI runs the actual cold/warm/fault regression with the pinned sources.
 
+### Workflow cache impact planning
+
+`nagoyalib.checkpoint.workflow_cache_plan(reference, observed, dependency_order=...)`
+uses ONTO's existing `dependency_order` to propagate explicit changes through
+a resolved job DAG in prerequisite order. Each inventory maps stable job
+instance IDs to `{"needs": [...], "input_sha256": "...", "cacheable": true}`.
+The SHA-256 must bind the complete independently observed input contract:
+commands, source/dependency scope, runtime, workflow/uses revisions, matrix
+and relevant environment and external inputs. Use `null` for unavailable
+identity; network/side-effecting or otherwise non-replayable jobs are not
+cacheable. The caller must resolve actual job instances, conditionals and
+artifact dependencies; YAML names alone are not complete identities.
+
+The result separates `execute` from `reuse_candidates`, with per-job reasons,
+upstream jobs requiring execution, and removed IDs. A changed, new, unknown
+or non-cacheable job conservatively invalidates all of its current dependents.
+Missing prerequisites and cycles are errors. Unchanged unrelated branches
+remain candidates. This does not infer semantic equivalence of changed outputs.
+
+This is read-only planning, **not** automatic GitHub Actions job skipping,
+a cache hit or a successful test verdict. A candidate still requires a
+verified successful baseline, independent output evidence, complete restored
+state and a valid consumer contract. ONTO execution conformance continues to
+reject unverified restorations. Existing single-output checkpoint replay
+remains first-local-step only; no new runner or workflow is introduced.
+
 ### Checkout scope conformance
 
 `nagoyalib.role_tests.checkout_scope_report(declared, observed, expected_scope=..., observed_scope=...)`

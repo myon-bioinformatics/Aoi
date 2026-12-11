@@ -606,7 +606,7 @@ class RfpContract(unittest.TestCase):
     def test_workflow_cache_plan_with_real_onto(self):
         import runpy
         from graphlib import CycleError
-        from nagoyalib.checkpoint import workflow_cache_plan
+        from nagoyaction import workflow_cache_plan
 
         source = os.environ.get("RFP_ONTO_SOURCE")
         if not source:
@@ -697,7 +697,8 @@ class RfpContract(unittest.TestCase):
         import runpy
         from hashlib import sha256
         from time import perf_counter_ns
-        from nagoyalib.checkpoint import workflow_cache_replay
+        from nagoyaction import workflow_cache_replay
+        from nagoyalib.parallel import execute_dependencies
 
         source = os.environ.get("RFP_ONTO_SOURCE")
         if not source:
@@ -733,7 +734,7 @@ class RfpContract(unittest.TestCase):
                     reference, observed, baseline_receipts=receipts, cache=cache,
                     run_job=run_job, dependency_order=onto["dependency_order"],
                     graph_factory=onto["Graph"], compare=onto["execution_conformance"],
-                    workers=2, max_output_bytes=limit)
+                    execute_dependencies=execute_dependencies, workers=2, max_output_bytes=limit)
                 return report, outputs, calls
 
             base, base_outputs, calls = replay({}, inventory(before), {}, before)
@@ -1093,8 +1094,9 @@ class RfpContract(unittest.TestCase):
         # Normal pytest runs without those explicit sources do not claim coverage.
         import runpy
         from hashlib import sha256
-        from nagoyalib.checkpoint import checkpoint_input_identity, pipeline_execution_conformance, restore_checkpoint
-        from nagoyalib.diagram_records import pipeline_diagram_data, pipeline_step_ids
+        from nagoyaction import (checkpoint_input_identity, pipeline_execution_conformance,
+                                 pipeline_step_ids, restore_checkpoint)
+        from nagoyalib.diagram_records import pipeline_diagram_data
 
         source = os.environ.get("RFP_XPROBE_SOURCE")
         if not source:

@@ -3,11 +3,15 @@ def test_root_pipeline_does_not_import_optional_nagoyalib(tmp_path):
     """The canonical stdlib pipeline entry must remain standalone and general."""
     import subprocess
     repo = Path(__file__).resolve().parents[1]
+    (tmp_path / "nagoyaction.py").write_bytes((repo / "nagoyaction.py").read_bytes())
     code = (
         "import sys\n"
-        f"sys.path.insert(0, {str(repo)!r})\n"
+        f"sys.path.insert(0, {str(tmp_path)!r})\n"
         "import nagoyaction\n"
         "assert callable(nagoyaction.main)\n"
+        "assert all(callable(getattr(nagoyaction, name)) for name in "
+        "('pipeline_step_ids', 'pipeline_execution_conformance', 'checkpoint_input_identity', "
+        "'restore_checkpoint', 'workflow_cache_plan', 'workflow_cache_replay'))\n"
         "assert not any(name == 'nagoyalib' or name.startswith('nagoyalib.') for name in sys.modules)\n"
         "print('standalone pipeline entry')\n"
     )
@@ -474,9 +478,8 @@ def test_collect_requires_receipt_full_plan_and_explicit_projection(tmp_path):
     assert plan["failure_policy"] == "collect"
     assert plan["steps"][1]["needs"] == ["first"]
     assert plan["steps"][0]["timeout_seconds"] == 5
-    from nagoyalib.diagram_records import pipeline_step_ids
     with pytest.raises(ValueError, match="serial"):
-        pipeline_step_ids(plan)
+        na.pipeline_step_ids(plan)
 
 def test_collect_real_timeout_and_unobserved_process_control(tmp_path):
     import subprocess

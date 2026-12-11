@@ -3,7 +3,8 @@
 The answer-cache section at the end: known answers and the intake cache share one key, the
 registration label matches on every reply path, and a cached answer never crosses snapshot identity.
 """
-import copy, hashlib, json, urllib.error
+import copy, hashlib, json
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -186,19 +187,42 @@ def test_git_state_concurrent_writers_keep_receipts(tmp_path):
     assert (source / "README").read_text() == "source"
 
 
-def test_reply_retry_only_accepts_bot_authored_marker(monkeypatch):
+def test_reply_retry_only_accepts_bot_authored_marker():
     api = GitHub("owner/repo", 1)
     comments = [{"user": {"login": "other"}, "body": "<!-- aoi-inbox:reply-1 -->"}]
     sent = []
 
-    def call(path, body):
-        sent.append(body)
-        return {"user": {"login": "github-actions[bot]"}, **body}
+    def request(method, path, *, payload, **kwargs):
+        assert method == "POST" and path == "repos/owner/repo/issues/1/comments"
+        assert kwargs["mutating"] is True and kwargs["transport"] == "urllib"
+        sent.append(payload)
+        return {"user": {"login": "github-actions[bot]"}, **payload}
 
-    monkeypatch.setattr(api, "call", call)
-    api.reply("reply-1", "answer", comments)
-    api.reply("reply-1", "answer", comments)
+    with inbox._ghi.request_stub(request):
+        api.reply("reply-1", "answer @person", comments)
+        api.reply("reply-1", "answer @person", comments)
     assert len(sent) == 1
+    assert sent[0]["body"] == "<!-- aoi-inbox:reply-1 -->\nanswer ＠person"
+
+
+def test_comment_pages_preserve_full_body_and_authority(monkeypatch):
+    monkeypatch.setenv("AOI_INBOX_ALLOWED_ACTORS", "[]")
+    api = GitHub("owner/repo", 1)
+    first = [{"id": number, "body": "ordinary conversation"} for number in range(1, 101)]
+    last = {
+        "id": 101, "body": "/ask " + "E1 " * 100,
+        "user": {"login": "member"}, "author_association": "MEMBER",
+        "created_at": "2026-01-01T00:00:00Z",
+    }
+    prefix = "repos/owner/repo/issues/1/comments?per_page=100&page="
+    calls = []
+    with inbox._ghi.request_stub({prefix + "1": first, prefix + "2": [last]}, calls):
+        rows = api.comments()
+    assert rows == first + [last]
+    assert calls == [prefix + "1", prefix + "2"]
+    assert command(rows[-1]) == ("ask", last["body"][5:].strip())
+    assert allowed_actor(rows[-1], api.repository)
+    assert rows[-1]["created_at"] == last["created_at"]
 
 
 class DiskState:
@@ -210,27 +234,32 @@ class DiskState:
         self.saves += 1
 
 
-def fake_api(monkeypatch, comments):
+@contextmanager
+def fake_api(comments, *, errors=None):
     api = GitHub("owner/repo", 1)
 
-    def trusted_comments():
-        for row in comments:
-            if "id" in row:
-                row.setdefault("author_association", "COLLABORATOR")
-        return list(comments)
-
-    monkeypatch.setattr(api, "comments", trusted_comments)
-
-    def call(path, body):
-        reply = {"user": {"login": "github-actions[bot]"}, **body}
+    def request(method, path, *, payload, **kwargs):
+        assert kwargs["transport"] == "urllib"
+        if method == "GET":
+            assert path == "repos/owner/repo/issues/1/comments?per_page=100&page=1"
+            for row in comments:
+                if "id" in row:
+                    row.setdefault("author_association", "COLLABORATOR")
+            return list(comments)
+        assert method == "POST" and path == "repos/owner/repo/issues/1/comments"
+        assert kwargs["mutating"] is True
+        for key, error in (errors or {}).items():
+            if payload["body"].startswith(f"<!-- aoi-inbox:{key} -->"):
+                raise error
+        reply = {"user": {"login": "github-actions[bot]"}, **payload}
         comments.append(reply)
         return reply
 
-    monkeypatch.setattr(api, "call", call)
-    return api
+    with inbox._ghi.request_stub(request):
+        yield api
 
 
-def test_existing_ask_and_status_comments_are_processed(cycle, tmp_path, monkeypatch):
+def test_existing_ask_and_status_comments_are_processed(cycle, tmp_path):
     comments = [
         {
             "id": 1,
@@ -251,20 +280,22 @@ def test_existing_ask_and_status_comments_are_processed(cycle, tmp_path, monkeyp
             "body": "/status",
         },
     ]
-    api, state = fake_api(monkeypatch, comments), DiskState(tmp_path / "state")
-    intake(api, state, cycle, "test-sha", "c001", "result-sha")
+    state = DiskState(tmp_path / "state")
+    with fake_api(comments) as api:
+        intake(api, state, cycle, "test-sha", "c001", "result-sha")
     assert (state.path / "receipts/2.json").exists()
     assert (state.path / "receipts/3.json").exists()
     assert not (state.path / "receipts/1.json").exists()
     assert sum("aoi-inbox:reply-" in row.get("body", "") for row in comments) == 2
 
 
-def test_q5_receipt_durably_keeps_original_input_and_spans(cycle, tmp_path, monkeypatch):
+def test_q5_receipt_durably_keeps_original_input_and_spans(cycle, tmp_path):
     question = "P121 は 2026 年で確かめられた？"
     comments = [{"id": 5, "user": {"login": "person"}, "created_at": "2026-10-16",
                  "body": "/ask " + question}]
-    api, state = fake_api(monkeypatch, comments), DiskState(tmp_path / "state")
-    intake(api, state, cycle, "code-sha", "c001", "result-sha")
+    state = DiskState(tmp_path / "state")
+    with fake_api(comments) as api:
+        intake(api, state, cycle, "code-sha", "c001", "result-sha")
     receipt = json.loads((state.path / "receipts/5.json").read_text(encoding="utf-8"))
     response = receipt["response"]
     assert receipt["body"] == "/ask " + question
@@ -278,7 +309,7 @@ def test_q5_receipt_durably_keeps_original_input_and_spans(cycle, tmp_path, monk
     assert not list(state.path.glob("**/known/manifest.json"))
 
 
-def test_processed_comment_edit_is_not_reprocessed(cycle, tmp_path, monkeypatch):
+def test_processed_comment_edit_is_not_reprocessed(cycle, tmp_path):
     comments = [
         {
             "id": 11,
@@ -287,15 +318,22 @@ def test_processed_comment_edit_is_not_reprocessed(cycle, tmp_path, monkeypatch)
             "body": "/status",
         }
     ]
-    api, state = fake_api(monkeypatch, comments), DiskState(tmp_path / "state")
-    intake(api, state, cycle, "test-sha")
-    comments[0]["body"] = "/explore all"
-    intake(api, state, cycle, "different-sha")
+    state = DiskState(tmp_path / "state")
+    with fake_api(comments) as api:
+        intake(api, state, cycle, "test-sha")
+        comments[0]["body"] = "/explore all"
+        intake(api, state, cycle, "different-sha")
     assert len(list((state.path / "receipts").glob("*.json"))) == 1
     assert sum("reply-11" in row.get("body", "") for row in comments) == 1
 
 
-def test_reply_failure_does_not_block_later_intake(cycle, tmp_path, monkeypatch):
+@pytest.mark.parametrize("error", [
+    OSError("not sent"),
+    inbox._ghi.Error("permission_or_rate_limit"),
+    inbox._ghi.Error("transport_error", uncertain=True),
+    inbox._ghi.Error("invalid_json", uncertain=True),
+], ids=["os-error", "definite-rejection", "uncertain-write", "invalid-json"])
+def test_reply_failure_does_not_block_later_intake(cycle, tmp_path, error):
     comments = [
         {
             "id": i,
@@ -305,19 +343,87 @@ def test_reply_failure_does_not_block_later_intake(cycle, tmp_path, monkeypatch)
         }
         for i in (31, 32)
     ]
-    api, state = fake_api(monkeypatch, comments), DiskState(tmp_path / "state")
-    original = api.call
-
-    def flaky(path, body):
-        if "reply-31" in body["body"]:
-            raise urllib.error.URLError("not sent")
-        return original(path, body)
-
-    monkeypatch.setattr(api, "call", flaky)
-    intake(api, state, cycle, "test")
+    state = DiskState(tmp_path / "state")
+    with fake_api(comments, errors={"reply-31": error}) as api:
+        intake(api, state, cycle, "test")
     assert (state.path / "receipts/32.json").exists()
-    assert (state.path / "pending-replies/reply-31.json").exists()
+    pending = json.loads((state.path / "pending-replies/reply-31.json").read_text())
+    expected = {"key": "reply-31", "error": f"{type(error).__name__}: {error}"}
+    if isinstance(error, inbox._ghi.Error):
+        expected["uncertain"] = error.uncertain
+    assert pending == expected
     assert any("reply-32" in row.get("body", "") for row in comments)
+
+
+@pytest.mark.parametrize("response", [None, [], "", 1], ids=["empty-http", "array", "string", "number"])
+def test_nonobject_post_response_stays_pending_and_later_intake_continues(cycle, tmp_path, response):
+    comments = [{
+        "id": number, "user": {"login": "owner"}, "author_association": "OWNER",
+        "created_at": "2026-01-01", "body": "/status",
+    } for number in (31, 32)]
+
+    def request(method, path, *, payload, **kwargs):
+        if method == "GET":
+            return list(comments)
+        assert method == "POST" and kwargs["mutating"] is True
+        if payload["body"].startswith("<!-- aoi-inbox:reply-31 -->"):
+            return response
+        reply = {"user": {"login": "github-actions[bot]"}, **payload}
+        comments.append(reply)
+        return reply
+
+    api, state = GitHub("owner/repo", 1), DiskState(tmp_path / "state")
+    with inbox._ghi.request_stub(request):
+        intake(api, state, cycle, "test")
+    pending = json.loads((state.path / "pending-replies/reply-31.json").read_text())
+    assert pending["error"] == "Error: invalid_json" and pending["uncertain"] is True
+    assert (state.path / "receipts/32.json").exists()
+    assert any("reply-32" in row.get("body", "") for row in comments)
+
+
+def test_lost_post_response_recovers_from_bot_marker_without_reposting(cycle, tmp_path):
+    comments = [{
+        "id": 31, "user": {"login": "person"}, "author_association": "COLLABORATOR",
+        "created_at": "2026-01-01", "body": "/status",
+    }]
+    posts = []
+
+    def request(method, path, *, payload, **kwargs):
+        if method == "GET":
+            assert path == "repos/owner/repo/issues/1/comments?per_page=100&page=1"
+            return list(comments)
+        assert method == "POST" and kwargs["mutating"] is True
+        posts.append(payload)
+        comments.append({"user": {"login": "github-actions[bot]"}, **payload})
+        raise inbox._ghi.Error("transport_error", uncertain=True)
+
+    api, state = GitHub("owner/repo", 1), DiskState(tmp_path / "state")
+    with inbox._ghi.request_stub(request):
+        intake(api, state, cycle, "test")
+        pending = state.path / "pending-replies/reply-31.json"
+        assert pending.exists() and len(posts) == 1
+        receipt = (state.path / "receipts/31.json").read_bytes()
+        intake(api, state, cycle, "test")
+    assert not pending.exists() and len(posts) == 1
+    assert (state.path / "receipts/31.json").read_bytes() == receipt
+
+
+@pytest.mark.parametrize("limits,reason", [
+    ({"max_pages": 1}, "pages_limit"),
+    ({"max_items": 99}, "items_limit"),
+])
+def test_incomplete_comment_scan_cannot_create_receipts(cycle, tmp_path, limits, reason):
+    rows = [{
+        "id": number, "user": {"login": "owner"}, "author_association": "OWNER",
+        "created_at": "2026-01-01", "body": "/status",
+    } for number in range(1, 101)]
+    path = "repos/owner/repo/issues/1/comments?per_page=100&page=1"
+    api, state, calls = GitHub("owner/repo", 1), DiskState(tmp_path / "state"), []
+    with inbox._ghi.request_stub({path: rows}, calls), inbox._ghi.operation(**limits):
+        with pytest.raises(inbox._ghi.Error, match=reason):
+            intake(api, state, cycle, "test")
+    assert calls == [path]
+    assert not state.path.exists() and state.saves == 0
 
 
 def test_one_comment_exception_does_not_block_later_comment(cycle, tmp_path, monkeypatch):
@@ -337,20 +443,21 @@ def test_one_comment_exception_does_not_block_later_comment(cycle, tmp_path, mon
             "body": "/status",
         },
     ]
-    api, state = fake_api(monkeypatch, comments), DiskState(tmp_path / "state")
+    state = DiskState(tmp_path / "state")
 
     def broken(*args, **kwargs):
         raise KeyError("choices")
 
     monkeypatch.setattr(inbox, "ask_question", broken)
-    intake(api, state, cycle, "test")
+    with fake_api(comments) as api:
+        intake(api, state, cycle, "test")
     failed = json.loads((state.path / "receipts/41.json").read_text())
     assert failed["error_type"] == "KeyError"
     assert (state.path / "receipts/42.json").exists()
     assert any("reply-42" in row.get("body", "") for row in comments)
 
 
-def test_explore_and_stop_are_explicitly_deferred(cycle, tmp_path, monkeypatch):
+def test_explore_and_stop_are_explicitly_deferred(cycle, tmp_path):
     comments = [
         {
             "id": 51,
@@ -365,8 +472,9 @@ def test_explore_and_stop_are_explicitly_deferred(cycle, tmp_path, monkeypatch):
             "body": "/stop 51",
         },
     ]
-    api, state = fake_api(monkeypatch, comments), DiskState(tmp_path / "state")
-    intake(api, state, cycle, "test")
+    state = DiskState(tmp_path / "state")
+    with fake_api(comments) as api:
+        intake(api, state, cycle, "test")
     assert "未導入" in json.loads((state.path / "receipts/51.json").read_text())["reply_body"]
     assert "停止対象はありません" in json.loads((state.path / "receipts/52.json").read_text())["reply_body"]
     assert not (state.path / "requests").exists()
@@ -403,9 +511,10 @@ def test_untrusted_commands_are_ignored_before_work_and_reply(
             "body": body,
         }
     ]
-    api, state = fake_api(monkeypatch, comments), DiskState(tmp_path / "state")
+    state = DiskState(tmp_path / "state")
     monkeypatch.setattr(state, "save", unexpected)
-    intake(api, state, cycle, "sha")
+    with fake_api(comments) as api:
+        intake(api, state, cycle, "sha")
     assert len(comments) == 1 and not state.path.exists()
 
 

@@ -18,7 +18,10 @@ def test_root_pipeline_does_not_import_optional_nagoyalib(tmp_path):
         "plan = json.loads(nagoyaction.show({'_root': Path.cwd(), "
         "'step': [{'name': 'local', 'run': ['echo']}]}, json_output=True))\n"
         "assert nagoyaction.pipeline_diagram_data(plan)['nodes'][0]['label'] == 'local'\n"
-        "assert nagoyaction.pipeline_xray({'local': {'duration_s': 2}})['total_duration_s'] == 2\n"
+        "from unittest.mock import Mock\n"
+        "provider = Mock(return_value=['local'])\n"
+        "assert nagoyaction.pipeline_xray({'local': {'duration_s': 2}}, dependency_order=provider)['total_duration_s'] == 2\n"
+        "provider.assert_called_once_with({'local': []})\n"
         "assert not any(name == 'nagoyalib' or name.startswith('nagoyalib.') for name in sys.modules)\n"
         "print('standalone pipeline entry')\n"
     )

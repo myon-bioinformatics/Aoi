@@ -1,0 +1,76 @@
+"""Tests for pythlib.locale_propositions."""
+
+import unittest
+
+from pythlib.locale_propositions import (
+    evaluate_locale_propositions,
+    generate_locale_propositions,
+)
+
+
+class LocalePropositionsTests(unittest.TestCase):
+    def test_deduplicates_and_orders_static_before_browser(self) -> None:
+        targets = [
+            {"id": "world-en", "kind": "browser", "action": "select_lang:en"},
+            {"id": "home-en", "kind": "static", "route": "/en/"},
+            {"id": "home-en-dup", "kind": "static", "route": "/en/"},
+        ]
+        props = generate_locale_propositions(targets)
+        self.assertEqual([p["kind"] for p in props], ["static", "browser"])
+        self.assertEqual([p["target_id"] for p in props], ["home-en", "world-en"])
+
+    def test_short_circuits_on_static_failure_before_launching_browser(self) -> None:
+        calls: list[str] = []
+
+        def run_static(prop):
+            calls.append(prop["target_id"])
+            return [{"kind": "text", "text": "未翻訳"}]
+
+        def run_browser(prop):
+            calls.append(prop["target_id"])
+            return []
+
+        report = evaluate_locale_propositions(
+            [
+                {"id": "world-en", "kind": "browser", "action": "select_lang:en"},
+                {"id": "home-en", "kind": "static", "route": "/en/"},
+            ],
+            run_static=run_static,
+            run_browser=run_browser,
+        )
+        self.assertEqual(report["verdict"], "Rejected")
+        self.assertEqual(report["steps_run"], 1)
+        self.assertEqual(report["steps_total"], 2)
+        self.assertEqual(calls, ["home-en"])
+        self.assertIs(report["propositions"][0]["verdict"], False)
+        self.assertIsNone(report["propositions"][1]["verdict"])
+
+    def test_missing_runner_produces_inconclusive_three_valued_verdict(self) -> None:
+        report = evaluate_locale_propositions(
+            [
+                {"id": "home-en", "kind": "static", "route": "/en/"},
+                {"id": "world-en", "kind": "browser", "action": "select_lang:en"},
+            ],
+            run_static=lambda _p: [],
+            run_browser=None,
+        )
+        self.assertEqual(report["verdict"], "Inconclusive")
+        self.assertEqual(report["steps_run"], 1)
+        self.assertIs(report["propositions"][0]["verdict"], True)
+        self.assertIsNone(report["propositions"][1]["verdict"])
+
+    def test_all_clean_is_supported(self) -> None:
+        report = evaluate_locale_propositions(
+            [
+                {"id": "home-en", "kind": "static", "route": "/en/"},
+                {"id": "world-en", "kind": "browser", "action": "select_lang:en"},
+            ],
+            run_static=lambda _p: [],
+            run_browser=lambda _p: [],
+        )
+        self.assertEqual(report["verdict"], "Supported")
+        self.assertEqual(report["steps_run"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

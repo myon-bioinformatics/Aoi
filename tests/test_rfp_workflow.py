@@ -603,6 +603,96 @@ class RfpContract(unittest.TestCase):
 
 
 
+    def test_workflow_cache_plan_with_real_onto(self):
+        import runpy
+        from graphlib import CycleError
+        from nagoyalib.checkpoint import workflow_cache_plan
+
+        source = os.environ.get("RFP_ONTO_SOURCE")
+        if not source:
+            self.skipTest("real ONTO is exercised by the RFP CI lane")
+        onto = runpy.run_path(source)
+        order = onto["dependency_order"]
+
+        def job(needs=(), digest="a" * 64, cacheable=True):
+            return {"needs": list(needs), "input_sha256": digest, "cacheable": cacheable}
+
+        baseline = {
+            "source": job(),
+            "python": job(("source",)),
+            "javascript": job(("source",)),
+            "python-tests": job(("python",)),
+            "js-tests": job(("javascript",)),
+            "publish": job(("python-tests", "js-tests"), cacheable=False),
+        }
+        current = copy.deepcopy(baseline)
+        current["python"]["input_sha256"] = "b" * 64
+        result = workflow_cache_plan(baseline, current, dependency_order=order)
+        self.assertEqual(set(result["execute"]), {"python", "python-tests", "publish"})
+        self.assertEqual(set(result["reuse_candidates"]), {"source", "javascript", "js-tests"})
+        self.assertEqual(result["jobs"]["python"]["reasons"], ["input_changed"])
+        self.assertEqual(result["jobs"]["python-tests"]["upstream_execute"], ["python"])
+        self.assertIn("not_cacheable", result["jobs"]["publish"]["reasons"])
+        self.assertNotIn("passed", result)
+        self.assertNotIn("verified_restorations", result)
+
+        # Candidate IDs cannot be passed as completed observations without
+        # independent restoration evidence, even if a later job really ran.
+        graph = onto["Graph"]()
+        for name in current:
+            graph.add(name, "Step")
+        for name, spec in current.items():
+            for dep in spec["needs"]:
+                graph.link(name, "depends", dep)
+        records = [{"id": name,
+                    "status": "restored" if name in result["reuse_candidates"] else "completed"}
+                   for name in result["order"]]
+        conformance = onto["execution_conformance"](
+            graph, records, step_type="Step", dependency_predicate="depends")
+        self.assertFalse(conformance["passed"])
+        self.assertTrue(any(f["kind"] == "unverified_restoration"
+                            for f in conformance["findings"]))
+
+        # An unknown baseline, changed needs, an added job or missing digest
+        # must execute; changing only need order cannot invalidate a job.
+        baseline["source"]["input_sha256"] = None
+        current = copy.deepcopy(baseline)
+        current["source"]["input_sha256"] = "a" * 64
+        current["python"]["input_sha256"] = None
+        current["js-tests"]["needs"] = ["source"]
+        current["new"] = job()
+        current["publish"]["needs"].reverse()
+        report = workflow_cache_plan(baseline, current, dependency_order=order)
+        self.assertEqual(set(report["execute"]), set(current))
+        self.assertIn("unknown_baseline_input", report["jobs"]["source"]["reasons"])
+        self.assertIn("unknown_input", report["jobs"]["python"]["reasons"])
+        self.assertIn("dependencies_changed", report["jobs"]["js-tests"]["reasons"])
+        self.assertIn("new_job", report["jobs"]["new"]["reasons"])
+        self.assertNotIn("dependencies_changed", report["jobs"]["publish"]["reasons"])
+
+        removed = workflow_cache_plan({"old": job(), "keep": job()},
+                                      {"keep": job()}, dependency_order=order)
+        self.assertEqual(removed["removed"], ["old"])
+        self.assertEqual(removed["reuse_candidates"], ["keep"])
+        self.assertEqual(workflow_cache_plan({}, {"new": job()},
+                                            dependency_order=order)["execute"], ["new"])
+        self.assertEqual(workflow_cache_plan({"old": job()}, {},
+                                            dependency_order=order)["removed"], ["old"])
+
+        invalid = [
+            [], {"": job()}, {"a": {}}, {"a": job(("missing",))},
+            {"a": job(digest="not-a-sha")}, {"a": job(cacheable=1)},
+            {"a": job(), "b": job(("a", "a"))}, {"a": {**job(), "needs": "a"}},
+        ]
+        for inventory in invalid:
+            for left, right in ((inventory, {}), ({}, inventory)):
+                with self.subTest(inventory=inventory), self.assertRaises(ValueError):
+                    workflow_cache_plan(left, right, dependency_order=order)
+        cycle = {"a": job(("b",)), "b": job(("a",))}
+        for left, right in ((cycle, {}), ({}, cycle)):
+            with self.assertRaises(CycleError):
+                workflow_cache_plan(left, right, dependency_order=order)
+
     def test_real_checkpoint_replay_rejects_unverified_skip(self):
         # The existing RFP lane supplies canonical ONTO and cli_args checkouts.
         # Normal pytest runs without those explicit sources do not claim coverage.

@@ -589,6 +589,32 @@ def test_ci_node_floor_delegates_to_the_locked_resolver():
                 ci_checks.main(["node-floor"])
 
 
+def test_ci_checkout_identity_uses_real_git(tmp_path):
+    import ci_checks
+
+    repo = tmp_path / "checkout"
+    repo.mkdir()
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+
+    git("init", "-q", "--initial-branch=main")
+    git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+        "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "fixture")
+    sha = git("rev-parse", "HEAD")
+    git("checkout", "-q", "--detach", sha)
+    with patch.dict(os.environ, {"GITHUB_SHA": "0" * 40}):
+        ci_checks.verify_checkout(repo, sha)
+    for bad in ("invalid", "0" * 40):
+        with unittest.TestCase().assertRaises(ValueError):
+            ci_checks.verify_checkout(repo, bad)
+    # A path with no Git checkout must fail, not inherit CI's GITHUB_SHA.
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    with patch.dict(os.environ, {"GITHUB_SHA": sha, "GIT_CEILING_DIRECTORIES": str(tmp_path)}):
+        with unittest.TestCase().assertRaises(repo_checks.github_identity().GitInspectionError):
+            ci_checks.verify_checkout(outside, sha)
+
+
 def test_auxiliary_declarative_ci_preserves_absence_and_research_target_guards():
     import ci_checks
 
@@ -603,7 +629,8 @@ def test_auxiliary_declarative_ci_preserves_absence_and_research_target_guards()
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root / "cycles/c001/outputs").mkdir(parents=True)
-        with patch.object(ci_checks, "ROOT", root), patch.object(ci_checks, "checkout_sha", return_value="a" * 40):
+        with patch.object(ci_checks, "ROOT", root), patch.object(
+                repo_checks.github_identity(), "checkout_sha", return_value="a" * 40):
             with unittest.TestCase().assertRaises(ValueError):  # no results yet: stop, never an empty stage
                 ci_checks.inbox_stage("c001")
             (root / "cycles/c001/outputs/sets.jsonl").write_text("{}\n", encoding="utf-8")

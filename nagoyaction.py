@@ -173,11 +173,18 @@ def _select(steps, only=None, start=None, until=None):
 
 def run(p: dict, *, offline=False, only=None, start=None, until=None, var_overrides=None,
         dry_run=False, receipt: Path | None = None, runner=subprocess.run,
-        quiet: bool = False, records: list | None = None) -> int:
+        quiet: bool = False, records: list | None = None,
+        ledger: Path | None = None, ledger_retry=None) -> int:
     vars_ = {k: str(v) for k, v in p.get("vars", {}).items()}
     if var_overrides:
         vars_.update(var_overrides)
     dependencies = _collect_dependencies(p)
+    if ledger is not None:
+        if receipt is not None or dependencies is None:
+            raise PipelineError("--ledger requires collect and replaces --receipt")
+        receipt = ledger
+    elif ledger_retry is not None:
+        raise PipelineError("ledger retry requires a ledger")
     if dependencies is not None and (offline or only is not None or start is not None or until is not None):
         raise PipelineError("collect requires a full run with explicit dependency evidence")
     if dependencies is not None and (receipt is None or quiet):
@@ -187,6 +194,9 @@ def run(p: dict, *, offline=False, only=None, start=None, until=None, var_overri
     commands = [_expand(s["run"], vars_) for s in selected] if dependencies is not None else None
     outcomes = {}
     run_id = secrets.token_hex(16) if dependencies is not None else None
+    if ledger is not None:
+        declaration = json.loads(show(p, var_overrides=var_overrides, json_output=True))
+        _begin_ledger_attempt(ledger, declaration, run_id, ledger_retry)
     first_failure = 0
     unsafe_boundary = None
     for index, s in enumerate(selected):
@@ -432,49 +442,175 @@ def _add_json_flag(parser: argparse.ArgumentParser, help_text: str, *, dest: str
                         help="--format json の短い書き方。" + help_text)
 
 
-def _retry_input(path):
-    # A diagnostic report is advisory data. Bound reads and require JSON.
+_LEDGER_SCHEMA = "nagoyaction-pipeline-ledger/1"
+_LEDGER_LIMIT = 8 * 1024 * 1024
+
+
+def _read_ledger(path):
+    if path.is_symlink() or not path.is_file():
+        raise PipelineError("ledger must be a regular local file")
     with path.open("rb") as stream:
-        raw = stream.read(8 * 1024 * 1024 + 1)
-    if len(raw) > 8 * 1024 * 1024:
-        raise PipelineError("retry evidence exceeds byte limit")
+        raw = stream.read(_LEDGER_LIMIT + 1)
+    if not raw or len(raw) > _LEDGER_LIMIT or not raw.endswith(b"\n"):
+        raise PipelineError("empty, oversized or incomplete ledger")
+    return raw
+
+
+def _ledger_json(line):
+    def unique(pairs):
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError("duplicate JSON key")
+            value[key] = item
+        return value
+    def nonfinite(value):
+        raise ValueError("nonfinite JSON number")
     try:
-        return json.loads(raw)
+        row = json.loads(line.decode("utf-8"), object_pairs_hook=unique,
+                         parse_constant=nonfinite)
     except (ValueError, UnicodeError) as error:
-        raise PipelineError("invalid retry JSON evidence") from error
+        raise PipelineError("invalid ledger JSON") from error
+    if not isinstance(row, dict):
+        raise PipelineError("ledger records must be objects")
+    return row
+
+
+def _ledger_line(row):
+    return (json.dumps(row, ensure_ascii=False, separators=(",", ":"),
+                       allow_nan=False) + "\n").encode("utf-8")
+
+
+def _ledger_attempts(raw):
+    attempts = []
+    seen = set()
+    prefix = hashlib.sha256()
+    for line in raw.split(b"\n")[:-1]:
+        row = _ledger_json(line)
+        if row.get("schema") == _LEDGER_SCHEMA and row.get("kind") == "plan":
+            run_id = row.get("run_id")
+            if (set(row) != {"schema", "kind", "run_id", "retry_of", "plan"}
+                    or not isinstance(run_id, str) or re.fullmatch(r"[0-9a-f]{32}", run_id) is None
+                    or run_id in seen or not isinstance(row["plan"], dict)
+                    or row["plan"].get("schema") != "nagoyaction-pipeline/1"
+                    or row["plan"].get("failure_policy") != "collect"
+                    or row["retry_of"] != (attempts[-1]["run_id"] if attempts else None)
+                    or (attempts and attempts[-1]["diagnosis"] is None)):
+                raise PipelineError("invalid ledger attempt header")
+            seen.add(run_id)
+            attempts.append({"run_id": run_id, "plan": row["plan"],
+                             "receipts": [], "diagnosis": None})
+        elif row.get("schema") == _LEDGER_SCHEMA and row.get("kind") == "diagnosis":
+            if (not attempts or set(row) != {"schema", "kind", "run_id", "prefix_sha256", "observation"}
+                    or row["run_id"] != attempts[-1]["run_id"]
+                    or not attempts[-1]["receipts"] or attempts[-1]["diagnosis"] is not None
+                    or row["prefix_sha256"] != prefix.hexdigest()
+                    or not isinstance(row["observation"], dict)):
+                raise PipelineError("invalid or stale ledger diagnosis")
+            attempts[-1]["diagnosis"] = row["observation"]
+        elif row.get("failure_policy") == "collect":
+            if (not attempts or row.get("run_id") != attempts[-1]["run_id"]
+                    or attempts[-1]["diagnosis"] is not None):
+                raise PipelineError("ledger receipt belongs to another attempt")
+            attempts[-1]["receipts"].append(row)
+        else:
+            raise PipelineError("unknown ledger record")
+        prefix.update(line + b"\n")
+    if not attempts or not attempts[-1]["receipts"] or attempts[-1]["diagnosis"] is not None:
+        raise PipelineError("ledger has no complete diagnosable attempt; review manually")
+    return attempts
+
+
+def _begin_ledger_attempt(path, plan, run_id, retry):
+    header = {"schema": _LEDGER_SCHEMA, "kind": "plan", "run_id": run_id,
+              "retry_of": None if retry is None else retry["run_id"], "plan": plan}
+    if retry is None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as stream:
+            stream.write(_ledger_line(header))
+        return
+    raw = _read_ledger(path)
+    if hashlib.sha256(raw).hexdigest() != retry["prefix_sha256"]:
+        raise PipelineError("ledger changed after diagnosis; review before retry")
+    diagnosis = {"schema": _LEDGER_SCHEMA, "kind": "diagnosis", **retry}
+    append = _ledger_line(diagnosis) + _ledger_line(header)
+    if len(raw) + len(append) > _LEDGER_LIMIT:
+        raise PipelineError("ledger byte limit exceeded")
+    # Private local ledger, one writer. Retain the prior bytes and record the
+    # observation before the next run's first child is started.
+    with path.open("ab") as stream:
+        stream.write(append)
+
+
+def _diagnose_attempt(attempt, command):
+    # Use the existing Err-o-RoadRunner CLI, not a second receipt interpreter.
+    # Its input/output files are private transient transport only.
+    with tempfile.TemporaryDirectory(prefix="nagoya-diagnosis-") as directory:
+        root = Path(directory)
+        plan, receipts, report = (root / name for name in ("plan.json", "receipts.jsonl", "report.json"))
+        plan.write_bytes(_ledger_line(attempt["plan"]))
+        receipts.write_bytes(b"".join(_ledger_line(row) for row in attempt["receipts"]))
+        try:
+            result = subprocess.run([*command, "squad", "--pipeline-plan", str(plan),
+                                     "--pipeline-receipt", str(receipts), "--report-json", str(report),
+                                     "--project-root", attempt["plan"]["root"],
+                                     "--offline", "--squads", "none", "--format", "short"],
+                                    capture_output=True, timeout=60, check=False)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise PipelineError("Err-o-RoadRunner diagnostic command unavailable or interrupted") from error
+        if result.returncode or not report.is_file():
+            raise PipelineError("Err-o-RoadRunner could not diagnose the ledger attempt")
+        with report.open("rb") as stream:
+            raw = stream.read(_LEDGER_LIMIT + 1)
+        if len(raw) > _LEDGER_LIMIT:
+            raise PipelineError("diagnostic output exceeds byte limit")
+        return _ledger_json(raw).get("pipeline_observation")
 
 
 def _retry_projection(p, args, var_overrides):
-    report_path = getattr(args, "retry_observation", None)
-    plan_path = getattr(args, "retry_plan", None)
-    run_id = getattr(args, "retry_run_id", None)
-    if report_path is None and plan_path is None and run_id is None:
-        return p
-    if report_path is None or plan_path is None:
-        raise PipelineError("retry requires --retry-observation and --retry-plan")
+    ledger = getattr(args, "retry_ledger", None)
+    command = getattr(args, "diagnose_with", None)
+    if ledger is None:
+        if command is not None:
+            raise PipelineError("--diagnose-with requires --retry-ledger")
+        return p, None
     if args.cmd == "run":
-        if args.offline or args.only or args.start or args.until or args.json_output:
+        if args.offline or args.only or args.start or args.until or args.json_output or args.dry_run:
             raise PipelineError("retry uses the collect text-mode runner, without other selections")
-        if args.receipt is None or os.path.lexists(args.receipt):
-            raise PipelineError("retry requires a new --receipt path")
+        if args.receipt is not None or args.ledger is not None:
+            raise PipelineError("--retry-ledger supplies the sole receipt destination")
+    raw = _read_ledger(ledger)
+    attempts = _ledger_attempts(raw)
+    original, previous = attempts[0]["plan"], attempts[-1]
     current = json.loads(show(p, var_overrides=var_overrides, json_output=True))
-    previous = _retry_input(plan_path)
-    if not isinstance(previous, dict) or ({k: v for k, v in previous.items() if k != "root"}
-                                          != {k: v for k, v in current.items() if k != "root"}):
-        raise PipelineError("saved retry plan differs from current declaration")
-    report = _retry_input(report_path)
-    if not isinstance(report, dict):
-        raise PipelineError("expected an erroroadrunner report")
+
+    def declaration(doc):
+        return {k: v for k, v in doc.items() if k != "root"}
+
+    if declaration(original) != declaration(current):
+        raise PipelineError("saved original plan differs from current declaration")
+    if len(attempts) > 1:
+        prior_steps = previous["plan"].get("steps")
+        if not isinstance(prior_steps, list):
+            raise PipelineError("invalid prior retry declaration")
+        names = {step.get("name") for step in prior_steps if isinstance(step, dict)}
+        p = {**p, "name": (original["name"] or "") + ":retry",
+             "step": [step for step in p["step"] if step["name"] in names]}
+        projected = json.loads(show(p, var_overrides=var_overrides, json_output=True))
+        if declaration(previous["plan"]) != declaration(projected):
+            raise PipelineError("saved retry plan differs from current declaration")
+    observation = _diagnose_attempt(previous, command or ["erroroadrunner"])
     try:
         from nagoyalib.checkpoint import retry_pipeline_steps
-        selected = set(retry_pipeline_steps(current, report.get("pipeline_observation"),
-                                            run_id=run_id))
+        selected = set(retry_pipeline_steps(previous["plan"], observation,
+                                            run_id=previous["run_id"]))
     except ValueError as error:
         raise PipelineError(str(error)) from error
-    # The existing runner sees a complete, dependency-closed *new* plan.
-    # Never claim the omitted independent jobs were executed or restored.
-    return {**p, "name": (p.get("name") or "") + ":retry",
-            "step": [step for step in p["step"] if step["name"] in selected]}
+    projected = {**p, "name": (original["name"] or "") + ":retry",
+                 "step": [step for step in p["step"] if step["name"] in selected]}
+    return projected, {"run_id": previous["run_id"],
+                       "prefix_sha256": hashlib.sha256(raw).hexdigest(),
+                       "observation": observation}
 
 
 def _parser() -> JsonArgumentParser:
@@ -531,12 +667,13 @@ def _parser() -> JsonArgumentParser:
     _add_json_flag(r, "人間向けの行を出さず、stdout に schema nagoyaction-run/1 を書く。"
                       " doctor が止めたときは、その代わりに nagoyaction-doctor/1 を1つだけ書く。"
                       " 手順が失敗したときは、その終了コードと stderr の nagoyaction-error/1（error.code=step）。")
+    r.add_argument("--ledger", type=Path,
+                   help="create one collect JSONL containing the declaration and execution receipts")
     for parser in (s, r):
-        parser.add_argument("--retry-observation", type=Path,
-                            help="Err-o-RoadRunner squad JSON (selection hint, not executable commands)")
-        parser.add_argument("--retry-plan", type=Path,
-                            help="original show --json declaration used by squad")
-        parser.add_argument("--retry-run-id", help="choose one observation run if multiple exist")
+        parser.add_argument("--retry-ledger", type=Path,
+                            help="diagnose the latest attempt; run appends a dependency-closed retry")
+        parser.add_argument("--diagnose-with", nargs="+", metavar="ARG",
+                            help="explicit Err-o-RoadRunner command prefix (default: erroroadrunner on PATH)")
     for name, help_text in DELEGATES_HELP.items():  # main() hands these to their module before this parser runs
         sub.add_parser(name, help=help_text, add_help=False).add_argument("rest", nargs=argparse.REMAINDER, help="そのまま各節へ渡す引数")
     for each in (ap, *sub.choices.values()):
@@ -4468,7 +4605,7 @@ def main(argv=None) -> int:
     try:
         p = load(args.pipeline)
         var_overrides = _parse_override_vars(getattr(args, "var", None))
-        p = _retry_projection(p, args, var_overrides)
+        p, ledger_retry = _retry_projection(p, args, var_overrides)
         if args.cmd == "show":
             print(show(p, var_overrides=var_overrides, json_output=json_mode))
             return 0
@@ -4498,7 +4635,8 @@ def main(argv=None) -> int:
         records: list = []
         rc = run(p, offline=args.offline, only=args.only, start=args.start, until=args.until,
                  var_overrides=var_overrides, dry_run=args.dry_run, receipt=args.receipt,
-                 quiet=json_mode, records=records if json_mode else None)
+                 quiet=json_mode, records=records if json_mode else None,
+                 ledger=args.retry_ledger or args.ledger, ledger_retry=ledger_retry)
         if json_mode:
             print(json.dumps({
                 "schema": "nagoyaction-run/1",

@@ -570,6 +570,38 @@ state and a valid consumer contract. ONTO execution conformance continues to
 reject unverified restorations. Existing single-output checkpoint replay
 remains first-local-step only; no new runner or workflow is introduced.
 
+### Verified byte-output DAG replay
+
+`nagoyalib.checkpoint.workflow_cache_replay()` composes the existing cache
+plan, bounded `execute_dependencies()`, CCCC `BinaryCache.restore_verified()`,
+and ONTO `execution_conformance()`. It accepts explicitly resolved job
+inventories and independent baseline receipts. The trusted caller's
+`run_job(id, inputs)` executes an isolated local job using the declared
+prerequisite bytes, returning one complete byte output or raising on failure.
+There is no automatic discovery of command effects, filesystem state,
+secrets, network input or dependency closure.
+
+Return `(report, outputs)`. A successful cold run supplies the baseline
+receipts (job, status, input digest, prerequisite output digests, content
+key, output digest and size). The caller separately writes the successful
+bytes to CCCC and retains the receipts independently. A warm run verifies
+the input contract and actual prerequisite digests, then asks CCCC to
+restore against the independently retained digest and size. Restored rows
+keep the original execution receipt with a separate restoration status.
+
+Missing receipt or CCZ executes the job; its dependents execute too, even
+if the newly computed bytes match. Inconsistent receipts, corrupt CCZ or
+failed jobs block dependents; independent jobs can proceed. Actual completion
+events and verified restoration IDs feed ONTO's final conformance check.
+Worker count and per-job byte limit are explicit; aggregate memory, runtime
+isolation, baseline authenticity and complete state are caller responsibilities.
+
+Existing RFP CI exercises actual subprocesses and verified CCZ reuse with real
+ONTO, including missing/corrupt cache, wrong prerequisite digest and failed
+execution. Timing is one local fixture observation, not a hosted CI speedup.
+This is a local byte-output replay building block, not native Actions job
+skipping or a cached GitHub test verdict.
+
 ### Checkout scope conformance
 
 `nagoyalib.role_tests.checkout_scope_report(declared, observed, expected_scope=..., observed_scope=...)`

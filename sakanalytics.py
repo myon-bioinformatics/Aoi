@@ -11,11 +11,11 @@ if __name__ == "__main__" and sys.flags.safe_path:
 from sakalib.metrics import (
     EpsilonError, adjust_narrow, affine_moments, check_eps,
     combination_space_size, conditional_observed_proportion, correlation_matrix, correlation_summary,
-    describe, lift,
+    describe, lift, matrix_summary, normalize_matrix,
     linear_scale, log_scale, main, observed_density,
     observed_proportion, paired_band_summary, paired_sample_summary, parse_numbers,
     population_variance_upper_bound, pythagorean_balance, read_csv_column, round_score,
-    weighted_observed_proportion,
+    validate_numeric_matrix, weighted_observed_proportion,
 )
 
 __all__ = (
@@ -32,6 +32,8 @@ __all__ = (
     "linear_scale",
     "log_scale",
     "main",
+    "matrix_summary",
+    "normalize_matrix",
     "observed_density",
     "observed_proportion",
     "paired_band_summary",
@@ -41,6 +43,7 @@ __all__ = (
     "pythagorean_balance",
     "read_csv_column",
     "round_score",
+    "validate_numeric_matrix",
     "weighted_observed_proportion",
 )
 

@@ -191,6 +191,56 @@ def test_correlation_matrix_rejects_invalid(columns):
         ep.correlation_matrix(columns)
 
 
+# ==== general numeric matrices
+
+def test_validate_numeric_matrix_preserves_values_and_detaches():
+    rows = [[1, -0.0], [None, 2.5]]
+    copied = ep.validate_numeric_matrix(rows, allow_missing=True, max_rows=2, max_columns=2)
+    assert copied == rows and type(copied[0][0]) is int
+    assert math.copysign(1, copied[0][1]) == -1
+    copied[0][0] = 9
+    assert rows[0][0] == 1
+
+
+@pytest.mark.parametrize(("rows", "options"), [
+    ([], {}), ([[]], {}), ([[1], [1, 2]], {}), ([(1,)], {}),
+    ([[True]], {}), ([[None]], {}), ([[math.nan]], {}),
+    ([[math.inf]], {}), ([[10**1000]], {}), ([["1"]], {}),
+    ([[1, 2]], {"max_columns": 1}), ([[1], [2]], {"max_rows": 1}),
+    ([[1]], {"max_rows": True}), ([[1]], {"allow_missing": 1}),
+])
+def test_validate_numeric_matrix_rejects_invalid(rows, options):
+    with pytest.raises(ValueError):
+        ep.validate_numeric_matrix(rows, **options)
+
+
+def test_matrix_summary_counts_axes_and_missing():
+    result = ep.matrix_summary([[0, 1, None], [1, 1, None]], allow_missing=True)
+    assert result["shape"] == [2, 3]
+    assert result["cells"] == {"total": 6, "observed": 4, "missing": 2,
+                               "summary": ep.describe([0, 1, 1, 1])}
+    assert result["frequencies"] == [{"value": 0, "count": 1, "proportion": .25},
+                                      {"value": 1, "count": 3, "proportion": .75}]
+    assert result["columns"][2] == {"total": 2, "observed": 0, "missing": 2, "summary": None}
+    assert result["rows"][1]["summary"]["mean"] == 1
+    assert ep.matrix_summary([[None]], allow_missing=True)["frequencies"] == []
+
+
+def test_normalize_matrix_explicit_axes_and_undefined():
+    rows = [[1, 3, None], [4, 4, None]]
+    a = ep.normalize_matrix(rows, method="minmax", axis="row", allow_missing=True)
+    assert a["matrix"] == [[0., 1., None], [None, None, None]]
+    assert [g["status"] for g in a["groups"]] == ["ok", "constant"]
+    b = ep.normalize_matrix(rows, method="zscore", axis="column", allow_missing=True)
+    assert b["matrix"] == [[-1., -1., None], [1., 1., None]]
+    assert b["groups"][2]["status"] == "unobserved"
+    assert ep.normalize_matrix([[1, 2], [3, 5]], method="minmax")["matrix"] == [[0., .25], [.5, 1.]]
+    assert rows == [[1, 3, None], [4, 4, None]]
+    for method, axis in (("invalid", "row"), ("minmax", "invalid")):
+        with pytest.raises(ValueError):
+            ep.normalize_matrix(rows, method=method, axis=axis, allow_missing=True)
+
+
 # ==== epsilon
 
 @pytest.mark.parametrize("bad", [0, 0.0, -1e-9, float("nan"), float("inf"), True, False, "1e-6", [1e-6]])

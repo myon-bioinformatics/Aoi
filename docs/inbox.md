@@ -47,6 +47,21 @@ The state branch is `aoi-research-state-<cycle>` per cycle. It stores receipts, 
 
 If a receipt for the same comment ID already exists, it is not recomputed. If a reply was lost, it is resent with the same marker; if the bot's marker is already visible on GitHub, it does not post twice.
 
+GitHub HTTP and pagination use the already locked `vendor/gh_identity.py`
+(`pages` and `request`, urllib transport). Raw comments retain their full bodies,
+author logins and `author_association`; intake keeps command authorization and
+accepts duplicate markers only from `github-actions[bot]`. Each comment scan uses
+the provider's cumulative 30-second, 100-page, 10,000-item and 10 MB budgets. A
+pagination/transport failure or exhausted budget stops before receipts or replies
+are created.
+
+Rejected and uncertain writes remain in `pending-replies`; provider errors retain
+their uncertainty flag. Empty or non-object write responses are also uncertain.
+The next intake reads comments again before deciding whether a reply is missing,
+so a lost POST response with a visible bot-authored marker does not cause a second
+post. Git state synchronization and QueRyu question/cache semantics stay in their
+existing owners.
+
 If an ordinary `Exception` occurs for one comment during intake, that comment is recorded as 「判定不能」 (undeterminable) and later comments continue to be processed. `KeyboardInterrupt` / `SystemExit` and the like are not swallowed.
 
 ## First production check

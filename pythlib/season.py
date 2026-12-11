@@ -60,8 +60,7 @@ def persistence(st: pl.DataFrame, cols: list[str]) -> list[dict]:
     Pearson の r と Fisher の z 変換による参考 95% 区間（独立性・正規性未確認）。
     列がなければ黙って飛ばさず、その旨を返す。
     """
-    from pythlib import load_cli_args
-    sak = load_cli_args().load_vendored("pythdragoras_saka_metrics", _TOP / "vendor/saka_metrics.py")
+    from pythlib._saka_metrics import correlation_summary
     out = []
     for col in cols:
         if col not in st.columns:
@@ -73,7 +72,7 @@ def persistence(st: pl.DataFrame, cols: list[str]) -> list[dict]:
         if n < 4:
             out.append({"column": col, "n": n, "r": None, "ci": None, "note": "組が少なすぎる"})
             continue
-        result = sak.correlation_summary(pairs["x"].to_list(), pairs["y"].to_list(),
+        result = correlation_summary(pairs["x"].to_list(), pairs["y"].to_list(),
                                          confidence_level=.95)
         ci = result["fisher_interval"]
         # Adjacent pairs share seasons. Keep the historical Fisher readout as

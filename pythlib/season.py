@@ -57,8 +57,11 @@ def cumulative_test(st: pl.DataFrame) -> pl.DataFrame:
 def persistence(st: pl.DataFrame, cols: list[str]) -> list[dict]:
     """同じチームの隣り合うシーズン（t, t+1）の相関。続く特徴か、毎年入れ替わる偶然かの目安。
 
-    Pearson の r と、Fisher の z 変換による 95% 区間。列がなければ黙って飛ばさず、その旨を返す。
+    Pearson の r と Fisher の z 変換による参考 95% 区間（独立性・正規性未確認）。
+    列がなければ黙って飛ばさず、その旨を返す。
     """
+    from pythlib import load_cli_args
+    sak = load_cli_args().load_vendored("pythdragoras_saka_metrics", _TOP / "vendor/saka_metrics.py")
     out = []
     for col in cols:
         if col not in st.columns:
@@ -70,16 +73,15 @@ def persistence(st: pl.DataFrame, cols: list[str]) -> list[dict]:
         if n < 4:
             out.append({"column": col, "n": n, "r": None, "ci": None, "note": "組が少なすぎる"})
             continue
-        xs, ys = pairs["x"].to_list(), pairs["y"].to_list()
-        mx, my = sum(xs) / n, sum(ys) / n
-        sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
-        sxx, syy = sum((x - mx) ** 2 for x in xs), sum((y - my) ** 2 for y in ys)
-        r = sxy / math.sqrt(sxx * syy) if sxx > 0 and syy > 0 else None
-        ci = None
-        if r is not None and abs(r) < 1:
-            z, h = math.atanh(r), 1.959963984540054 / math.sqrt(n - 3)
-            ci = (math.tanh(z - h), math.tanh(z + h))
-        out.append({"column": col, "n": n, "r": r, "ci": ci, "note": ""})
+        result = sak.correlation_summary(pairs["x"].to_list(), pairs["y"].to_list(),
+                                         confidence_level=.95)
+        ci = result["fisher_interval"]
+        # Adjacent pairs share seasons. Keep the historical Fisher readout as
+        # descriptive only; independence and bivariate normality are not established.
+        note = ("参考区間（独立性・正規性未確認）" if ci is not None else
+                "定数系列" if result["status"] == "constant_axis" else "")
+        out.append({"column": col, "n": result["matched_pairs"], "r": result["r"],
+                    "ci": tuple(ci) if ci is not None else None, "note": note})
     return out
 
 

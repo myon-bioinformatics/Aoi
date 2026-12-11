@@ -821,8 +821,13 @@ class RfpContract(unittest.TestCase):
             }, sort_keys=True), flush=True)
 
     def test_retry_from_erroroadrunner_observation_runs_dependency_closed_subset(self):
-        # The projection matches Err-o-RoadRunner's errorr-pipeline-observation/1
-        # schema at 0f43af5d. Commands always come from the local TOML, not JSON.
+        # Exercise the real, pinned diagnostic CLI in the required RFP lane.
+        # Commands always come from the local TOML, not JSON.
+        source = os.environ.get("RFP_ERROR_SOURCE")
+        if not source:
+            self.skipTest("real Err-o-RoadRunner is exercised by the RFP CI lane")
+        source = Path(source).resolve()
+        self.assertTrue(source.is_file(), source)
         from nagoyalib.checkpoint import retry_pipeline_steps
         from hashlib import sha256
 
@@ -856,25 +861,25 @@ class RfpContract(unittest.TestCase):
             first = cli("run", pipeline, "--receipt", receipt)
             self.assertEqual(first.returncode, 7, first.stdout + first.stderr)
             raw = [json.loads(line) for line in receipt.read_text().splitlines()]
-            rows = [row for row in raw if row["status"] != "started"]
-            ids = {row["step"]: row["sequence"] for row in rows}
-            observed = []
-            for row in rows:
-                view = {key: row[key] for key in ("step", "sequence", "timeout_seconds", "status")}
-                view["needs"] = [ids[n] for n in row["needs"]]
-                if row["status"] == "failed":
-                    view["failure_kind"] = row["failure_kind"]
-                observed.append(view)
-            observation = {"schema": "errorr-pipeline-observation/1", "runs": [
-                {"run_id": rows[0]["run_id"], "plan_coverage_verified": True,
-                 "steps": observed, "declared_steps": copy.deepcopy(observed)}]}
+            digest = sha256(receipt.read_bytes()).hexdigest()
+            report = root / "diagnosis.json"
+            first_calls = (root / "calls.txt").read_bytes()
+            diagnostic = subprocess.run(
+                [sys.executable, "-S", str(source), "squad",
+                 "--pipeline-receipt", str(receipt), "--pipeline-plan", str(old_plan),
+                 "--report-json", str(report), "--project-root", str(root),
+                 "--offline", "--squads", "none", "--format", "short"],
+                cwd=root, capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(diagnostic.returncode, 0, diagnostic.stderr)
+            self.assertEqual((root / "calls.txt").read_bytes(), first_calls)
+            self.assertEqual(sha256(receipt.read_bytes()).hexdigest(), digest)
+            original_report = report.read_bytes()
+            observation = json.loads(original_report)["pipeline_observation"]
+            self.assertFalse(observation["provenance_verified"])
+            self.assertFalse(observation["rerun_performed"])
             self.assertEqual(retry_pipeline_steps(plan, observation),
                              ["prepare", "python", "python-tests"])
-            # Do not trust any command or successful verdict from diagnosis.
-            report = root / "diagnosis.json"
-            report.write_text(json.dumps({"pipeline_observation": observation,
-                                          "argv": ["never", "execute"]}))
-            digest = sha256(receipt.read_bytes()).hexdigest()
             opts = ("--retry-plan", old_plan, "--retry-observation", report)
             shown = cli("show", pipeline, "--json", *opts)
             self.assertEqual(shown.returncode, 0, shown.stderr)
@@ -893,8 +898,15 @@ class RfpContract(unittest.TestCase):
             self.assertEqual({row["pipeline"] for row in new}, {"demo:retry"})
             self.assertNotEqual(new[0]["run_id"], raw[0]["run_id"])
             self.assertEqual(sha256(receipt.read_bytes()).hexdigest(), digest)
+            self.assertEqual(report.read_bytes(), original_report)
             self.assertEqual(cli("run", pipeline, *opts, "--receipt", retry_receipt).returncode, 2)
             self.assertEqual(cli("run", pipeline, *opts, "--receipt", root / "other", "--only", "python").returncode, 2)
+            # Alter a separate fixture, never the provider's original diagnosis.
+            untrusted = root / "untrusted.json"
+            opts = ("--retry-plan", old_plan, "--retry-observation", untrusted)
+            untrusted.write_text(json.dumps({"pipeline_observation": observation,
+                                              "argv": ["never", "execute"]}))
+            self.assertEqual(json.loads(cli("show", pipeline, "--json", *opts).stdout), projected)
             for mutation in ("incomplete", "timeout", "wrong_step", "no_failure", "multiple"):
                 bad = copy.deepcopy(observation)
                 run = bad["runs"][0]
@@ -913,10 +925,10 @@ class RfpContract(unittest.TestCase):
                     else:
                         failed["status"] = "completed"
                     run["declared_steps"] = copy.deepcopy(run["steps"])
-                report.write_text(json.dumps({"pipeline_observation": bad}))
+                untrusted.write_text(json.dumps({"pipeline_observation": bad}))
                 with self.subTest(mutation=mutation):
                     self.assertEqual(cli("show", pipeline, "--json", *opts).returncode, 2)
-            report.write_text(json.dumps({"pipeline_observation": observation}))
+            untrusted.write_text(json.dumps({"pipeline_observation": observation}))
             changed = copy.deepcopy(plan)
             changed["steps"][1]["expanded_run"] = ["changed"]
             old_plan.write_text(json.dumps(changed))

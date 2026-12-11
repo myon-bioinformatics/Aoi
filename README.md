@@ -520,7 +520,7 @@ A result covers only the declared manifest and observer.
 
 ### Verified single-output checkpoint replay
 
-`nagoyalib.checkpoint.restore_checkpoint` restores an explicitly declared local
+`nagoyaction.restore_checkpoint` restores an explicitly declared local
 step's single direct output into a caller-owned private replay workspace using
 CCCC's `BinaryCache.restore_verified`. Supply the successful baseline receipt
 and independent expected cache key, digest and size from that baseline. It
@@ -546,7 +546,7 @@ CI runs the actual cold/warm/fault regression with the pinned sources.
 
 ### Workflow cache impact planning
 
-`nagoyalib.checkpoint.workflow_cache_plan(reference, observed, dependency_order=...)`
+`nagoyaction.workflow_cache_plan(reference, observed, dependency_order=...)`
 uses ONTO's existing `dependency_order` to propagate explicit changes through
 a resolved job DAG in prerequisite order. Each inventory maps stable job
 instance IDs to `{"needs": [...], "input_sha256": "...", "cacheable": true}`.
@@ -572,9 +572,10 @@ remains first-local-step only; no new runner or workflow is introduced.
 
 ### Verified byte-output DAG replay
 
-`nagoyalib.checkpoint.workflow_cache_replay()` composes the existing cache
-plan, bounded `execute_dependencies()`, CCCC `BinaryCache.restore_verified()`,
-and ONTO `execution_conformance()`. It accepts explicitly resolved job
+`nagoyaction.workflow_cache_replay()` composes the existing cache
+plan, bounded `nagoyalib.parallel.execute_dependencies()` (pass explicitly as
+`execute_dependencies`), CCCC `BinaryCache.restore_verified()`, and ONTO
+`execution_conformance()`. It accepts explicitly resolved job
 inventories and independent baseline receipts. The trusted caller's
 `run_job(id, inputs)` executes an isolated local job using the declared
 prerequisite bytes, returning one complete byte output or raising on failure.

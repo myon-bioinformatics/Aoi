@@ -1350,9 +1350,9 @@ def gif_series_figure(
     delay_cs=8,
 ) -> dict:
     """🎞️ Animated multi-series trajectory figure rendered as a looping GIF89a."""
-    from draglib.gif import series_gif_bytes
+    from draglib.gif import _prepare_series
 
-    series_gif_bytes(series, width=width, height=height, frames=frames, delay_cs=delay_cs)
+    _prepare_series(series, width=width, height=height, frames=frames, delay_cs=delay_cs)
     spec = multi_series_figure(series, title=title, x_title=x_title, y_title=y_title)
     spec["layout"]["meta"] = {
         "gif": {"width": width, "height": height, "frames": frames, "delay_cs": delay_cs}

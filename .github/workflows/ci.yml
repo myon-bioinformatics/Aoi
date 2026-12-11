@@ -242,7 +242,7 @@ jobs:
       - run: python -m compileall -q -x '\.test-deps' .
       - name: Test with JUnit
         working-directory: .test-deps/aoi
-        run: uv run --locked --python "${{ matrix.python }}" pytest -q -c pyproject.toml nagoyaction/tests --junitxml="$GITHUB_WORKSPACE/reports/junit.xml"
+        run: uv run --locked --python "${{ matrix.python }}" pytest -q -c pyproject.toml nagoyaction/tests tests/test_vendor_tools.py::test_builds_lowercase_child_entry tests/test_vendor_tools.py::test_cli_runs_without_site --junitxml="$GITHUB_WORKSPACE/reports/junit.xml"
       - name: Preserve JUnit report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

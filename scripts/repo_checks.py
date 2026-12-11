@@ -15,8 +15,6 @@ import os
 import re
 import sys
 import tomllib
-import urllib.error
-import urllib.request
 from importlib import metadata
 from pathlib import Path
 
@@ -37,18 +35,17 @@ def _git_env() -> dict:
     return env
 
 
-def _repository_id(repository: str, *, require_public_active: bool = False) -> tuple[int, str]:
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
-    headers = {"Accept": "application/vnd.github+json", "User-Agent": "aoi-repo-checks"}
-    if token:
-        headers["Authorization"] = "Bearer " + token
-    req = urllib.request.Request(f"https://api.github.com/repos/{repository}", headers=headers)
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        data = json.load(resp)
-    if require_public_active and (data.get("visibility") != "public" or data.get("private") is not False
-                                  or data.get("archived") is not False or data.get("default_branch") != "main"):
-        raise ValueError("repository is not a public active main repository")
-    return int(data["id"]), str(data.get("full_name", ""))
+def github_identity():
+    """Reuse the canonical provider already pinned by the NagoyAction subtree."""
+    return cli.load_vendored("aoi_ci_gh_identity", ROOT / "nagoyaction/vendor/gh_identity.py")
+
+
+def resolve_main(repository: str, expected_id: int) -> str:
+    """Resolve a verified public, active repository's exact main ref."""
+    return github_identity().repo_identity(
+        repository, expected_id=expected_id, expected_branch="main",
+        transport="urllib", timeout=60,
+    )["head"]
 
 
 # ==== lab_nano_environment

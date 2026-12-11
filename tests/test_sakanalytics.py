@@ -148,6 +148,49 @@ def test_correlation_summary_rejects_invalid(x, y, options):
         ep.correlation_summary(x, y, **options)
 
 
+# ==== correlation and covariance matrices
+
+def test_correlation_matrix_complete_case_and_units():
+    from statistics import variance, covariance
+    columns = {"x": [1, 2, 3, 100, 5], "y": [3, 2, 1, None, -1],
+               "constant": [7, 7, 7, 8, 7]}
+    result = ep.correlation_matrix(columns)
+    assert result["columns"] == list(columns)
+    assert result["total_rows"] == 5 and result["matched_rows"] == 4
+    assert result["missing_rows"] == 1 and result["missing_policy"] == "complete_case"
+    x, y = [1, 2, 3, 5], [3, 2, 1, -1]
+    r, cov = result["correlation"], result["sample_covariance"]
+    assert r[0][:2] == pytest.approx([1, -1])
+    assert r[1][:2] == pytest.approx([-1, 1])
+    assert r[2] == [None, None, None] and r[0][2] is None
+    assert cov[0] == pytest.approx([variance(x), covariance(x, y), 0])
+    assert cov[1] == pytest.approx([covariance(x, y), variance(y), 0])
+    assert cov[2] == [0, 0, 0]
+    assert columns["x"][3] == 100
+
+
+def test_correlation_matrix_ranked_and_undefined():
+    columns = {"x": [1, 2, 2, 3], "y": [1, 2, 3, 4]}
+    ranked = ep.correlation_matrix(columns, method="spearman")
+    linear = ep.correlation_matrix(columns)
+    assert ranked["correlation"][0][1] == pytest.approx(math.sqrt(.9))
+    assert ranked["sample_covariance"] == linear["sample_covariance"]
+    for rows in ({"x": [], "y": []}, {"x": [1, 2], "y": [3, None]}):
+        result = ep.correlation_matrix(rows)
+        assert result["matched_rows"] < 2
+        assert result["correlation"] == result["sample_covariance"] == [[None, None], [None, None]]
+
+
+@pytest.mark.parametrize("columns", [
+    {}, {"": [1]}, {"x": [1, 2], "y": [3]},
+    {"x": [None], "y": [math.nan]}, {"x": [True]},
+    {"x": [1], "y": ["2"]},
+])
+def test_correlation_matrix_rejects_invalid(columns):
+    with pytest.raises(ValueError):
+        ep.correlation_matrix(columns)
+
+
 # ==== epsilon
 
 @pytest.mark.parametrize("bad", [0, 0.0, -1e-9, float("nan"), float("inf"), True, False, "1e-6", [1e-6]])

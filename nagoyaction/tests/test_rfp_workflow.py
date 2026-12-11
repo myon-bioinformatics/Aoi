@@ -606,7 +606,7 @@ class RfpContract(unittest.TestCase):
     def test_workflow_cache_plan_with_real_onto(self):
         import runpy
         from graphlib import CycleError
-        from nagoyalib.checkpoint import workflow_cache_plan
+        from nagoyaction import workflow_cache_plan
 
         source = os.environ.get("RFP_ONTO_SOURCE")
         if not source:
@@ -697,7 +697,8 @@ class RfpContract(unittest.TestCase):
         import runpy
         from hashlib import sha256
         from time import perf_counter_ns
-        from nagoyalib.checkpoint import workflow_cache_replay
+        from nagoyaction import workflow_cache_replay
+        from nagoyalib.parallel import execute_dependencies
 
         source = os.environ.get("RFP_ONTO_SOURCE")
         if not source:
@@ -733,7 +734,7 @@ class RfpContract(unittest.TestCase):
                     reference, observed, baseline_receipts=receipts, cache=cache,
                     run_job=run_job, dependency_order=onto["dependency_order"],
                     graph_factory=onto["Graph"], compare=onto["execution_conformance"],
-                    workers=2, max_output_bytes=limit)
+                    execute_dependencies=execute_dependencies, workers=2, max_output_bytes=limit)
                 return report, outputs, calls
 
             base, base_outputs, calls = replay({}, inventory(before), {}, before)
@@ -979,6 +980,37 @@ class RfpContract(unittest.TestCase):
             self.assertEqual(header["plan"], projected)
             self.assertNotEqual(header["run_id"], raw[0]["run_id"])
 
+            # Reuse the already collected real Err-o-RoadRunner report; do not
+            # launch another run or parse XML/JSONL in the X-ray implementation.
+            onto_source = os.environ.get("RFP_ONTO_SOURCE")
+            if onto_source:
+                import runpy
+                provider = runpy.run_path(onto_source)["dependency_order"]
+                ids = {name: str(i) for i, (name, _) in enumerate(specs, 1)}
+                jobs = {ids[name]: {"needs": [ids[dep] for dep in needs]}
+                        for name, needs in specs}
+                run = diagnosis["observation"]["runs"][0]
+                self.assertEqual(run["run_id"], raw[0]["run_id"])
+                report = na.pipeline_xray(jobs, dependency_order=provider, receipt_run=run)
+                self.assertIsNone(report["total_duration_s"])
+                self.assertIsNone(report["critical_path_count"])
+                self.assertEqual(report["unexecuted_jobs"], [ids["python-tests"]])
+                self.assertIsNone(report["observed_wall_time_s"])
+                for row in run["declared_steps"]:
+                    observed = report["observations"][str(row["sequence"])]
+                    self.assertEqual(observed["status"], row["status"])
+                    self.assertEqual(observed["observed_duration_s"],
+                                     row["elapsed_ms"] / 1000 if "elapsed_ms" in row else None)
+                    self.assertIsNone(observed["wait_s"])
+                # Independent hypothetical weights may cover even a blocked job.
+                for spec in jobs.values():
+                    spec["duration_s"] = 1
+                jobs[ids["javascript"]]["duration_s"] = 2
+                modeled = na.pipeline_xray(jobs, dependency_order=provider, receipt_run=run)
+                self.assertEqual(modeled["total_duration_s"], 3)
+                self.assertEqual(modeled["critical_path_count"], 2)
+                self.assertEqual(modeled["observations"], report["observations"])
+
             # Compact the closed first attempt; leave the latest failed attempt
             # readable and prove that retry never needs historical inflation.
             from unittest.mock import patch
@@ -1093,8 +1125,8 @@ class RfpContract(unittest.TestCase):
         # Normal pytest runs without those explicit sources do not claim coverage.
         import runpy
         from hashlib import sha256
-        from nagoyalib.checkpoint import checkpoint_input_identity, pipeline_execution_conformance, restore_checkpoint
-        from nagoyalib.diagram_records import pipeline_diagram_data, pipeline_step_ids
+        from nagoyaction import (checkpoint_input_identity, pipeline_diagram_data,
+                                 pipeline_execution_conformance, pipeline_step_ids, restore_checkpoint)
 
         source = os.environ.get("RFP_XPROBE_SOURCE")
         if not source:

@@ -47,9 +47,10 @@ run --receipt PATH のテキストモードで全工程を実行する。非ゼ�
 
 from __future__ import annotations
 
-import argparse, base64, contextlib, datetime as dt, hashlib, importlib.util, io, json, os, posixpath, random, re, secrets
+import argparse, base64, contextlib, copy, datetime as dt, hashlib, importlib.util, io, json, os, posixpath, random, re, secrets
 import shutil, signal, stat, subprocess, sys, tarfile, tempfile, time, tomllib, urllib.error, urllib.request, zipfile
 from dataclasses import dataclass
+from threading import Lock
 from types import SimpleNamespace
 
 # 終了コード（sysexits.h の慣習、Aoi Issue #30）。この節では 64 = 使用法エラーのみを使う。
@@ -362,6 +363,620 @@ def show(p: dict, *, var_overrides=None, json_output: bool = False) -> str:
             lines.append(f"     needs: {s['needs']} | timeout: {s['timeout_seconds']}s")
 
     return "\n".join(lines)
+
+
+# Pipeline identity, receipts and verified replay (provider callbacks; no optional imports).
+
+def pipeline_step_ids(plan):
+    """Stable step IDs within one caller-verified pipeline."""
+
+    if plan.get("schema") != "nagoyaction-pipeline/1":
+        raise ValueError("expected nagoyaction-pipeline/1")
+    if plan.get("failure_policy") == "collect":
+        raise ValueError("serial diagram/checkpoint projection cannot verify collect dependencies")
+    steps = plan["steps"]
+    if not isinstance(steps, list) or not 1 <= len(steps) <= 64:
+        raise ValueError("diagram supports 1..64 declared steps; partition explicitly")
+    names = [s["name"] for s in steps]
+    if any(not isinstance(n, str) or not n.strip() for n in names) or len(set(names)) != len(names):
+        raise ValueError("step names must be unique")
+    return {name: "step-" + hashlib.sha256(name.encode("utf-8")).hexdigest() for name in names}
+
+
+def _pipeline_receipt_step(plan, record, steps):
+    if not isinstance(record, dict):
+        raise ValueError("expected a step receipt")
+    name = record.get("step")
+    if not isinstance(name, str) or not name:
+        raise ValueError("missing step name")
+    recorded_name = record.get("pipeline")
+    if recorded_name != plan["name"] and not (recorded_name is None and plan["name"] == ""):
+        raise ValueError("receipt belongs to another pipeline")
+    if name in steps and record.get("argv") != steps[name]["expanded_run"]:
+        raise ValueError("receipt command differs from declared command")
+    return name
+
+
+def _pipeline_receipt_status(record):
+    """Classify exactly one terminal receipt state; contradictory fields fail."""
+    if record.get("restored") is True and "returncode" not in record and "skipped" not in record:
+        return "restored"
+    if record.get("skipped") is True and "returncode" not in record and "restored" not in record:
+        return "skipped"
+    if type(record.get("returncode")) is int and "skipped" not in record and "restored" not in record:
+        return "completed" if record["returncode"] == 0 else "failed"
+    raise ValueError("invalid step receipt")
+
+
+def pipeline_execution_conformance(plan, records, *, graph_factory, compare,
+                                   verified_restorations=()):
+    """Project actual serial run receipts onto the same IDs used by the diagram.
+
+    ONTO owns dependency validation. This adapter uses the order of NagoyAction's
+    serial run(), not a guessed dependency graph for parallel executors. The
+    caller owns run provenance and verification of restoration evidence.
+    """
+    ids = pipeline_step_ids(plan)
+    steps = {step["name"]: step for step in plan["steps"]}
+    graph = graph_factory()
+    previous = None
+    for identity in ids.values():
+        graph.add(identity, "Step")
+        if previous is not None:
+            graph.link(identity, "depends", previous)
+        previous = identity
+    observations = []
+    for record in records:
+        name = _pipeline_receipt_step(plan, record, steps)
+        identity = ids.get(name, "unexpected:" + name)
+        status = _pipeline_receipt_status(record)
+        observations.append({"id": identity, "status": status})
+    return {**compare(graph, observations, step_type="Step",
+                      dependency_predicate="depends",
+                      verified_restorations=verified_restorations),
+            "observations": observations}
+
+
+def checkpoint_input_identity(plan, name, *, ghi, paths, runtime_sha256,
+                              contract_sha256, max_input_bytes=64 * 1024 * 1024):
+    """Observe explicit regular Git files and a caller-verified replay contract.
+
+    GHI owns committed object identity and blob hashing. This is limited to
+    the first local step; later-step prerequisite state is not established.
+    The trusted caller independently verifies the full dependency closure,
+    runtime and contract digests and captures this evidence at execution.
+    """
+    ids = pipeline_step_ids(plan)
+    if name != next(iter(ids)) or plan["steps"][0]["network"]:
+        raise ValueError("checkpoint identity requires the first local step")
+    if any(not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None
+           for value in (runtime_sha256, contract_sha256)):
+        raise ValueError("checkpoint requires runtime and contract digests")
+    if type(max_input_bytes) is not int or max_input_bytes < 1:
+        raise ValueError("invalid checkpoint input byte budget")
+    root = Path(plan["root"]).resolve(strict=True)
+    scope = ghi.git_scope_identity(root, paths=paths)
+    if scope.get("schema") != "git-scope/1":
+        raise ValueError("unexpected Git scope schema")
+    remaining = max_input_bytes
+    for entry in scope["entries"]:
+        if (entry["mode"] not in ("100644", "100755") or entry["kind"] != "blob"
+                or re.fullmatch(r"[0-9a-f]{40}", entry["oid"]) is None):
+            raise ValueError("checkpoint requires explicit regular SHA-1 Git files")
+        path = root
+        for part in entry["path"].split("/"):
+            path /= part
+            if path.is_symlink():
+                raise ValueError("symlink in checkpoint input path")
+        info = path.stat()
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("checkpoint input is not a regular file")
+        mode = "100755" if info.st_mode & stat.S_IXUSR else "100644"
+        if mode != entry["mode"]:
+            raise ValueError("checkpoint worktree mode differs from committed input")
+        if info.st_size > remaining:
+            raise ValueError("checkpoint input byte budget exceeded")
+        with path.open("rb") as stream:
+            data = stream.read(remaining + 1)
+        if len(data) > remaining:
+            raise ValueError("checkpoint input byte budget exceeded")
+        remaining -= len(data)
+        if ghi.git_blob_sha(data) != entry["oid"]:
+            raise ValueError("checkpoint worktree bytes differ from committed input")
+    return {"schema": "nagoyaction-checkpoint-input/1",
+            "commit_sha": scope["commit_sha"], "root_tree_sha": scope["root_tree_sha"],
+            "identity": {"step": name, "scope_sha256": scope["scope_sha256"],
+                         "entries": copy.deepcopy(scope["entries"]),
+                         "plan": copy.deepcopy({k: v for k, v in plan.items() if k != "root"}),
+                         "runtime_sha256": runtime_sha256, "contract_sha256": contract_sha256}}
+
+
+def restore_checkpoint(plan, baseline_record, *, cache, expected, baseline_identity,
+                       ghi, paths, runtime_sha256, contract_sha256):
+    """Restore one declared local output into a trusted private replay directory.
+
+    Only a caller-verified successful baseline receipt and an independently
+    recorded key/digest/size may be used. The caller must independently capture
+    baseline_identity at baseline execution and verify run provenance, full
+    dependency closure, runtime/contract digests and complete output state.
+    Re-observe current committed inputs and actual bytes before any restore.
+    No network steps, undeclared outputs, overwrite, or implicit fallback.
+    Return the restoration receipt and its shared step ID after publication.
+    """
+    ids = pipeline_step_ids(plan)
+    steps = {step["name"]: step for step in plan["steps"]}
+    name = _pipeline_receipt_step(plan, baseline_record, steps)
+    if (name not in steps or type(baseline_record.get("returncode")) is not int
+            or baseline_record["returncode"] != 0 or "skipped" in baseline_record
+            or "restored" in baseline_record):
+        raise ValueError("checkpoint requires a successful baseline step")
+    step = steps[name]
+    outputs = step["outputs"]
+    if step["network"] or not isinstance(outputs, list) or len(outputs) != 1:
+        raise ValueError("checkpoint requires one declared local output")
+    output = outputs[0]
+    if (not isinstance(output, str) or output in ("", ".", "..")
+            or any(c in output for c in ("/", "\\", ":", "\x00"))):
+        raise ValueError("checkpoint output must be a direct filename")
+    if not isinstance(expected, dict) or set(expected) != {"key", "sha256", "size"}:
+        raise ValueError("checkpoint requires independent key, sha256 and size")
+    workspace = Path(plan["root"]).resolve(strict=True)
+    if not workspace.is_dir():
+        raise ValueError("checkpoint workspace must be a directory")
+    target = workspace / output
+    if os.path.lexists(target):
+        raise FileExistsError(target)
+    if (not isinstance(baseline_identity, dict)
+            or baseline_identity.get("schema") != "nagoyaction-checkpoint-input/1"
+            or any(not isinstance(baseline_identity.get(key), str)
+                   or re.fullmatch(r"[0-9a-f]{40}", baseline_identity[key]) is None
+                   for key in ("commit_sha", "root_tree_sha"))):
+        raise ValueError("checkpoint requires independent baseline input evidence")
+    current = checkpoint_input_identity(plan, name, ghi=ghi, paths=paths,
+                                        runtime_sha256=runtime_sha256,
+                                        contract_sha256=contract_sha256)
+    if baseline_identity.get("identity") != current["identity"]:
+        raise ValueError("checkpoint input identity differs from baseline")
+    data = cache.restore_verified(expected["key"], sha256=expected["sha256"],
+                                  size=expected["size"])
+    # All bytes are verified before publication. Exclusive link refuses races
+    # with existing paths. The private staging directory is always cleaned up.
+    with tempfile.TemporaryDirectory(prefix=".checkpoint-", dir=workspace) as staging:
+        staged = Path(staging) / "output"
+        staged.write_bytes(data)
+        os.link(staged, target)
+    return ({"pipeline": baseline_record["pipeline"], "step": name,
+             "argv": list(baseline_record["argv"]), "restored": True,
+             "checkpoint_sha256": expected["sha256"], "checkpoint_size": expected["size"],
+             "baseline_commit_sha": baseline_identity["commit_sha"],
+             "replay_commit_sha": current["commit_sha"],
+             "scope_sha256": current["identity"]["scope_sha256"]},
+            ids[name])
+
+
+def workflow_cache_plan(reference, observed, *, dependency_order):
+    """Conservative reuse candidates for explicitly resolved job instances.
+
+    Each inventory maps a job instance ID to exactly {needs, input_sha256,
+    cacheable}. The caller verifies the complete input/runtime/command/dependency
+    contract and resolves matrix/conditional jobs and their actual dependencies.
+    None means unavailable evidence. cacheable=False is required for jobs whose
+    side effects or complete outputs cannot be replayed. The ONTO dependency
+    order provider validates the DAG. No jobs are executed, restored or passed.
+    Even a candidate requires independently verified successful output evidence
+    and the actual restoration/consumer contract before it may satisfy a job.
+    """
+    def normalize(inventory):
+        if not isinstance(inventory, dict):
+            raise ValueError("expected a job inventory")
+        result = {}
+        for name, spec in inventory.items():
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("invalid job instance ID")
+            if not isinstance(spec, dict) or set(spec) != {"needs", "input_sha256", "cacheable"}:
+                raise ValueError("expected needs, input_sha256 and cacheable")
+            needs = spec["needs"]
+            if (not isinstance(needs, list)
+                    or any(not isinstance(dep, str) or dep not in inventory for dep in needs)
+                    or len(needs) != len(set(needs))):
+                raise ValueError("invalid job prerequisites")
+            digest = spec["input_sha256"]
+            if digest is not None and (not isinstance(digest, str)
+                                       or re.fullmatch(r"[0-9a-f]{64}", digest) is None):
+                raise ValueError("expected a SHA-256 input identity or None")
+            if type(spec["cacheable"]) is not bool:
+                raise ValueError("cacheable must be a bool")
+            result[name] = {"needs": sorted(needs), "input_sha256": digest,
+                            "cacheable": spec["cacheable"]}
+        order = dependency_order({name: spec["needs"] for name, spec in result.items()})
+        return result, order
+
+    before, _ = normalize(reference)
+    after, order = normalize(observed)
+    execute = set()
+    jobs = {}
+    for name in order:
+        current = after[name]
+        previous = before.get(name)
+        reasons = []
+        if not current["cacheable"]:
+            reasons.append("not_cacheable")
+        if current["input_sha256"] is None:
+            reasons.append("unknown_input")
+        if previous is None:
+            reasons.append("new_job")
+        else:
+            if not previous["cacheable"]:
+                reasons.append("baseline_not_cacheable")
+            if previous["input_sha256"] is None:
+                reasons.append("unknown_baseline_input")
+            if current["input_sha256"] != previous["input_sha256"]:
+                reasons.append("input_changed")
+            if current["needs"] != previous["needs"]:
+                reasons.append("dependencies_changed")
+        upstream = sorted(set(current["needs"]) & execute)
+        if upstream:
+            reasons.append("prerequisite_requires_execution")
+        if reasons:
+            execute.add(name)
+        jobs[name] = {"decision": "execute" if reasons else "reuse_candidate",
+                      "reasons": reasons, "upstream_execute": upstream}
+    return {"schema": "nagoyaction-workflow-cache-plan/1",
+            "order": list(order), "jobs": jobs,
+            "execute": [name for name in order if name in execute],
+            "reuse_candidates": [name for name in order if name not in execute],
+            "removed": sorted(before.keys() - after.keys())}
+
+
+def workflow_cache_replay(reference, observed, *, baseline_receipts, cache, run_job,
+                          dependency_order, graph_factory, compare, execute_dependencies, workers=4,
+                          max_output_bytes=16 * 1024 * 1024):
+    """Replay an explicit local DAG of single byte-output jobs using verified evidence.
+
+    The caller supplies the canonical bounded executor from nagoyalib.parallel.
+    The trusted caller establishes complete job identities, actual dependencies
+    and successful baseline receipts independently of the cache. run_job(id,
+    inputs) executes the job and returns its complete bytes, or raises on
+    failure. The caller guarantees isolation, output completeness, determinism,
+    runtime identity and side-effect policy. Not an Actions runner or sandbox.
+
+    Return (report, outputs). Populate CCCC separately from successful cold
+    output bytes and retain receipts independently. Missing evidence/CCZ
+    executes normally and forces dependents to execute. Inconsistent evidence
+    or corruption fails and blocks dependents. Restored jobs keep the original
+    execution receipt. The per-output byte limit is not an aggregate RSS limit.
+    """
+    if not isinstance(baseline_receipts, dict) or not callable(run_job):
+        raise ValueError("expected baseline receipts and a job callback")
+    if type(max_output_bytes) is not int or max_output_bytes < 1:
+        raise ValueError("invalid output byte limit")
+    reference, observed = copy.deepcopy(reference), copy.deepcopy(observed)
+    baseline_receipts = copy.deepcopy(baseline_receipts)
+    plan = workflow_cache_plan(reference, observed, dependency_order=dependency_order)
+    if not observed:
+        raise ValueError("replay requires at least one job")
+    dependencies = {name: sorted(observed[name]["needs"]) for name in plan["order"]}
+    graph = graph_factory()
+    for name, needs in dependencies.items():
+        graph.add(name, "Step")
+        for dep in needs:
+            graph.link(name, "depends", dep)
+    graph.validate()
+
+    outputs, states, observations, restored = {}, {}, [], []
+    lock = Lock()
+
+    def finish(name, row, data=None):
+        with lock:
+            states[name] = row["status"]
+            if data is not None:
+                outputs[name] = data
+            status = row["status"]
+            if status == "restored":
+                restored.append(name)
+            observations.append({"id": name, "status": (
+                "skipped" if status == "blocked" else "failed" if status == "error" else status)})
+        return row
+
+    def work(name):
+        with lock:
+            inputs = {dep: outputs[dep] for dep in dependencies[name]}
+            upstream_executed = any(states[dep] != "restored" for dep in dependencies[name])
+        prereq_sha = {dep: hashlib.sha256(data).hexdigest() for dep, data in inputs.items()}
+        identity = observed[name]["input_sha256"]
+        reason = "planned_execution"
+        if plan["jobs"][name]["decision"] == "reuse_candidate":
+            if upstream_executed:
+                reason = "prerequisite_executed"
+            elif name not in baseline_receipts:
+                reason = "missing_receipt"
+            else:
+                receipt = baseline_receipts[name]
+                if (not isinstance(receipt, dict)
+                        or set(receipt) != {"job", "status", "input_sha256",
+                                           "prerequisite_sha256", "key", "sha256", "size"}
+                        or receipt["job"] != name or receipt["status"] != "completed"
+                        or receipt["input_sha256"] != identity
+                        or receipt["prerequisite_sha256"] != prereq_sha
+                        or not isinstance(receipt["sha256"], str)
+                        or re.fullmatch(r"[0-9a-f]{64}", receipt["sha256"]) is None
+                        or receipt["key"] != receipt["sha256"]
+                        or type(receipt["size"]) is not int
+                        or not 0 <= receipt["size"] <= max_output_bytes):
+                    raise ValueError("invalid independent baseline output receipt")
+                try:
+                    data = cache.restore_verified(receipt["key"], sha256=receipt["sha256"],
+                                                  size=receipt["size"])
+                except KeyError:
+                    reason = "missing_cache"
+                else:
+                    return finish(name, {"status": "restored", "reason": "verified_cache",
+                                         "receipt": receipt}, data)
+        data = run_job(name, inputs)
+        if type(data) is not bytes or len(data) > max_output_bytes:
+            raise ValueError("job must return bounded complete bytes")
+        digest = hashlib.sha256(data).hexdigest()
+        receipt = {"job": name, "status": "completed", "input_sha256": identity,
+                   "prerequisite_sha256": prereq_sha,
+                   "key": digest, "sha256": digest, "size": len(data)}
+        return finish(name, {"status": "completed", "reason": reason,
+                             "receipt": receipt}, data)
+
+    jobs = execute_dependencies(
+        dependencies, work, workers=workers,
+        accepts=lambda row: row["status"] in ("completed", "restored"),
+        on_blocked=lambda name, blockers: finish(
+            name, {"status": "blocked", "blocked_by": sorted(blockers)}),
+        on_error=lambda name, error: finish(
+            name, {"status": "error", "error_type": type(error).__name__}))
+    conformance = compare(graph, observations, step_type="Step",
+                          dependency_predicate="depends", verified_restorations=restored)
+    return ({"schema": "nagoyaction-workflow-cache-replay/1", "plan": plan,
+             "jobs": jobs, "observations": observations,
+             "verified_restorations": sorted(restored), "conformance": conformance},
+            outputs)
+
+
+def pipeline_diagram_data(plan, *, records=None):
+    """Project actual show/run data for ascii_artist without executing or rendering.
+
+    The caller verifies single-run provenance. Do not disclose arguments, paths,
+    variables or raw output; missing receipts are not proof of nonexecution.
+    """
+    identities = pipeline_step_ids(plan)
+    steps = plan["steps"]
+    names = list(identities)
+    by_name = {}
+    positions = {name: i for i, name in enumerate(names)}
+    by_step = {step["name"]: step for step in steps}
+    last, failed = -1, False
+    if records is not None:
+        for record in records:
+            if not isinstance(record, dict) or "pipeline" not in record:
+                raise ValueError("expected a step receipt")
+            name = _pipeline_receipt_step(plan, record, by_step)
+            if name not in positions or positions[name] <= last or failed:
+                raise ValueError("receipt does not match an ordered single-run plan")
+            state = _pipeline_receipt_status(record)
+            if state == "skipped":
+                reason = record.get("reason")
+                if reason not in ("offline: network step", "dry-run"):
+                    raise ValueError("unknown skip reason")
+                status, tone = "skipped: " + reason, "neutral"
+            elif state in ("completed", "failed"):
+                rc = record["returncode"]
+                failed = rc != 0
+                status, tone = f"exit {rc}", "danger" if failed else "success"
+            else:
+                raise ValueError("invalid step receipt")
+            last = positions[name]
+            by_name[name] = status, tone
+    nodes, edges = [], []
+    for i, step in enumerate(steps, 1):
+        name = step["name"]
+        status, tone = by_name.get(name, ("宣言のみ" if records is None else "実行証跡なし", "neutral"))
+        network = "network" if step["network"] else "local"
+        note = f"{network} | 成果物宣言 {len(step['outputs'])} | {status}"
+        nodes.append({"id": identities[name], "label": name, "note": note, "tone": tone,
+                      "step": i})
+        if i > 1:
+            edges.append({"source": identities[names[i - 2]], "target": identities[name],
+                          "label": "宣言順"})
+    return {"title": "パイプラインの宣言と証跡", "layout": "cards",
+            "appearance": "tinted", "nodes": nodes, "edges": edges,
+            "rows": [[n["id"]] for n in nodes],
+            "caption": "矢印は宣言順。証跡なしは未実行の証明ではない。実行の同一性は呼出側で検証する。"}
+
+
+def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
+                  run_started_s=None, run_finished_s=None) -> dict:
+    """Analyze a resolved DAG and optional single-run timing evidence.
+
+    duration_s is a model weight, not evidence of execution. Missing weights
+    stay None; incomplete models cannot establish global slack or critical paths.
+    Supply ONTO's dependency_order, as with workflow_cache_plan. Optional
+    receipt_run is one plan-matched Err-o-RoadRunner observation; its sequence
+    numbers (as strings) must be the job IDs. The caller verifies provenance,
+    attempt identity, boundary scope and a common clock for all *_s timestamps.
+    """
+    import math
+    from fractions import Fraction
+    from graphlib import CycleError
+
+    def seconds(raw, label):
+        if raw is None:
+            return None
+        if type(raw) not in (int, float):
+            raise ValueError(f"{label} must be finite and nonnegative")
+        try:
+            value = float(raw)
+        except OverflowError as error:
+            raise ValueError(f"{label} must be finite and nonnegative") from error
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{label} must be finite and nonnegative")
+        return value
+
+    def output(value):
+        return None if value is None else float(value)
+
+    if not isinstance(jobs, dict) or not jobs:
+        raise ValueError("jobs must be a non-empty dict")
+
+    needs_map, dur_map = {}, {}
+    for name, spec in jobs.items():
+        if not isinstance(name, str) or not name or not isinstance(spec, dict):
+            raise ValueError(f"invalid job spec for {name!r}")
+        needs = spec.get("needs", [])
+        if not isinstance(needs, list) or any(not isinstance(n, str) or n not in jobs for n in needs):
+            raise ValueError(f"job {name!r} has unknown or invalid needs")
+        raw = spec.get("duration_s")
+        value = seconds(raw, f"job {name!r} duration_s")
+        # Exact arithmetic on the supplied decimal representation prevents
+        # cancellation and spurious ties (e.g. 0.1 + 0.2 versus 0.3).
+        dur_map[name] = None if value is None else Fraction(str(raw))
+        needs_map[name] = sorted(set(needs))
+
+    try:
+        order = tuple(dependency_order(needs_map))
+    except CycleError as error:
+        raise ValueError("job dependency graph contains a cycle") from error
+    dependents = {n: [] for n in jobs}
+    for n in order:
+        for d in needs_map[n]:
+            dependents[d].append(n)
+
+    # Forward pass: propagate unknowns; never replace them with zero.
+    es, ef = {}, {}
+    for n in order:
+        previous = [ef[d] for d in needs_map[n]]
+        es[n] = None if None in previous else max(previous, default=Fraction(0))
+        ef[n] = (None if es[n] is None or dur_map[n] is None
+                 else es[n] + dur_map[n])
+        try:
+            output(ef[n])
+        except OverflowError as error:
+            raise ValueError(f"path duration through job {n!r} is not finite") from error
+
+    missing = [n for n in order if dur_map[n] is None]
+    total = None
+    slack = dict.fromkeys(order)
+    critical = shadowed = critical_edges = path_count = None
+    if not missing:
+        total = max(ef.values())
+        ls = {}
+        for n in reversed(order):
+            finish = min((ls[nxt] for nxt in dependents[n]), default=total)
+            ls[n] = finish - dur_map[n]
+        critical = [n for n in order if ls[n] == es[n]]
+        shadowed = [n for n in order if ls[n] > es[n]]
+        slack = {n: output(ls[n] - es[n]) for n in order}
+        critical_set = set(critical)
+        # Compact union of all longest source-to-sink paths; count by DP
+        # instead of enumerating exponentially many tied paths.
+        critical_edges, counts = [], {}
+        for n in critical:
+            predecessors = [d for d in needs_map[n]
+                            if d in critical_set and ef[d] == es[n]]
+            critical_edges.extend([d, n] for d in predecessors)
+            counts[n] = (sum(counts[d] for d in predecessors) if needs_map[n] else 1)
+        path_count = sum(counts[n] for n in critical if not dependents[n])
+
+    # Reuse the diagnostic projection, never parse raw receipts or JUnit here.
+    receipts, run_id = {}, None
+    if receipt_run is not None:
+        if not isinstance(receipt_run, dict):
+            raise ValueError("expected a single Err-o-RoadRunner observation run")
+        run_id, rows = receipt_run.get("run_id"), receipt_run.get("declared_steps")
+        if (not isinstance(run_id, str) or len(run_id) != 32
+                or any(c not in "0123456789abcdef" for c in run_id)
+                or not isinstance(rows, list)):
+            raise ValueError("expected a plan-matched Err-o-RoadRunner observation run")
+        for row in rows:
+            if (not isinstance(row, dict) or type(row.get("sequence")) is not int
+                    or row["sequence"] < 1 or not isinstance(row.get("needs"), list)
+                    or any(type(d) is not int or d < 1 for d in row["needs"])):
+                raise ValueError("invalid observation step identity")
+            n = str(row["sequence"])
+            if n in receipts or n not in jobs or sorted(map(str, row["needs"])) != needs_map[n]:
+                raise ValueError("observation inventory differs from jobs")
+            receipts[n] = row
+        if receipts.keys() != jobs.keys():
+            raise ValueError("observation inventory differs from jobs")
+
+    origin = seconds(run_started_s, "run_started_s")
+    end = seconds(run_finished_s, "run_finished_s")
+    if origin is not None and end is not None and end < origin:
+        raise ValueError("run finishes before it starts")
+    terminal = {"completed", "failed"}
+    unexecuted = {"blocked", "not_run", "skipped"}
+    observations = {}
+    for n in order:
+        spec = jobs[n]
+        status = spec.get("status", "evidence_missing")
+        observed = seconds(spec.get("observed_duration_s"), f"job {n!r} observed_duration_s")
+        failure_kind = None
+        if n in receipts:
+            row = receipts[n]
+            status = row.get("status")
+            if not isinstance(status, str):
+                raise ValueError("invalid observation status")
+            if "status" in spec and spec["status"] != status:
+                raise ValueError("job status contradicts observation")
+            elapsed = row.get("elapsed_ms")
+            if status in terminal:
+                if type(elapsed) is not int or elapsed < 0:
+                    raise ValueError("terminal observation requires elapsed_ms")
+                measured = seconds(elapsed, "elapsed_ms") / 1000
+                if observed is not None and observed != measured:
+                    raise ValueError("job duration contradicts observation")
+                observed = measured
+            elif "elapsed_ms" in row:
+                raise ValueError("nonterminal observation has elapsed_ms")
+            failure_kind = row.get("failure_kind")
+        if not isinstance(status, str) or status not in terminal | unexecuted | {"evidence_missing", "outcome_unobserved"}:
+            raise ValueError(f"job {n!r} has invalid observation status")
+        start = seconds(spec.get("started_s"), f"job {n!r} started_s")
+        finish = seconds(spec.get("finished_s"), f"job {n!r} finished_s")
+        if status not in terminal and (observed is not None or finish is not None):
+            raise ValueError("nonterminal job has terminal timing evidence")
+        if status in unexecuted | {"evidence_missing"} and start is not None:
+            raise ValueError("unexecuted or unobserved job has start evidence")
+        for timestamp in (start, finish):
+            if timestamp is not None and ((origin is not None and timestamp < origin)
+                                           or (end is not None and timestamp > end)):
+                raise ValueError("job timestamp outside run boundaries")
+        if start is not None and finish is not None and finish < start:
+            raise ValueError("job finishes before it starts")
+        interval = None if start is None or finish is None else finish - start
+        observations[n] = {"status": status, "started_s": start, "finished_s": finish,
+                           "observed_duration_s": interval if observed is None else observed,
+                           "observed_interval_s": interval, "wait_s": None,
+                           "failure_kind": failure_kind}
+
+    for n, row in observations.items():
+        start = row["started_s"]
+        boundaries = [observations[d]["finished_s"] for d in needs_map[n]] or [origin]
+        if start is not None:
+            if any(t is not None and start < t for t in boundaries):
+                raise ValueError("job starts before a prerequisite finishes")
+            if None not in boundaries:
+                row["wait_s"] = start - max(boundaries)
+
+    return {
+        "total_duration_s": output(total),
+        "missing_duration_jobs": missing,
+        "earliest_start_s": {n: output(es[n]) for n in order},
+        "earliest_finish_s": {n: output(ef[n]) for n in order},
+        "critical_jobs": critical,
+        "shadowed_jobs": shadowed,
+        "critical_edges": critical_edges,
+        "critical_path_count": path_count,
+        "slack_s": slack,
+        "observed_run_id": run_id,
+        "observed_wall_time_s": None if origin is None or end is None else end - origin,
+        "observations": observations,
+        "unexecuted_jobs": [n for n in order if observations[n]["status"] in unexecuted],
+    }
 
 
 def _print_checks(checks: list[dict]) -> None:

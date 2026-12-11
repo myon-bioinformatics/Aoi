@@ -351,7 +351,7 @@ No compatibility alias, new dependency, or vendor SHA relaxation is needed.
 
 ## パイプライン宣言と実行証跡の構造図
 
-`nagoyalib.diagram_records.pipeline_diagram_data(plan, records=None)`
+`nagoyaction.pipeline_diagram_data(plan, records=None)`
 は `show(..., json_output=True)` の JSON からカード図用データを作る。
 同一実行として呼出側が検証した `run(..., records=...)` の記録または
 受領 JSONL を任意で渡せる。図は宣言順と観測された終了コードを区別し、
@@ -359,8 +359,7 @@ No compatibility alias, new dependency, or vendor SHA relaxation is needed.
 
 ```python
 import json
-from nagoyaction import load, show
-from nagoyalib.diagram_records import pipeline_diagram_data
+from nagoyaction import load, show, pipeline_diagram_data
 from ascii_artist import make_figure, figure_markdown
 
 plan = json.loads(show(load("pipelines/research.toml"), json_output=True))
@@ -370,6 +369,40 @@ source = figure_markdown(make_figure("diagram", **pipeline_diagram_data(plan)))
 呼出側が固定SHAの ascii_artist を用意する。図生成は実行・取得をせず、
 引数・変数・パス・ログを表示しない（ステップ名自体は公開可否を確認）。
 図の上限は64手順。超過時は呼出側で明示的に分割する。
+
+`nagoyaction.pipeline_xray(jobs, dependency_order=onto.dependency_order)`
+uses the caller's pinned ONTO provider (as with `workflow_cache_plan`). Each
+job is a resolved instance ID with `needs` and a model weight `duration_s`.
+Omitted/`None` weights stay unknown; explicit zero is a valid weight. Unknown
+weights propagate through dependent earliest finishes. `total_duration_s`
+is the theoretical minimum under unlimited resources and the declared DAG;
+when a weight is missing it, global `slack_s`, `critical_jobs`, `shadowed_jobs`,
+`critical_edges` and `critical_path_count` are unknown (`None`, per job for
+slack). Critical edges point from prerequisite to consumer and encode all
+longest source-to-sink paths without enumerating them. Model arithmetic is
+exact on the supplied decimal representations; returned seconds are floats.
+
+Optional per-job `status` (`completed`, `failed`, `blocked`, `not_run`,
+`skipped`, `outcome_unobserved`, `evidence_missing`), `observed_duration_s`,
+`started_s`, `finished_s`, and `run_started_s`/`run_finished_s` (keyword
+arguments) describe a single verified attempt and common timestamp clock.
+Without observed run boundaries `observed_wall_time_s` is unknown. `wait_s`
+is start minus the latest observed prerequisite finish (run start for roots);
+it is a readiness gap, not a measured runner queue or theoretical slack.
+If prerequisites lack finish evidence, wait is unknown. A job interval may
+supply observed elapsed time if no explicit elapsed measurement is given;
+otherwise the independent timestamp interval is kept as `observed_interval_s`.
+Unexecuted jobs are explicit blocked/not-run/skipped states, not missing receipts.
+
+For a collect pipeline, select one plan-matched `receipt_run` from
+Err-o-RoadRunner's `observe_pipeline_receipts(..., plan=...)` result. Use
+stringified declared step sequence numbers as job IDs and corresponding
+prerequisite sequence IDs as `needs`. Its `elapsed_ms` supplies measured
+boundary elapsed time, including failed attempts; it is not a model weight,
+a command-success assertion, or a JUnit testcase-time sum. The projection
+omits timestamps, so it alone cannot establish wait or run wall time.
+The caller must verify attempt/plan identity, clock and measurement scope;
+the X-ray does not verify provenance or infer missing events.
 
 ### Relocation acceptance checks (RFP)
 
@@ -520,7 +553,7 @@ A result covers only the declared manifest and observer.
 
 ### Verified single-output checkpoint replay
 
-`nagoyalib.checkpoint.restore_checkpoint` restores an explicitly declared local
+`nagoyaction.restore_checkpoint` restores an explicitly declared local
 step's single direct output into a caller-owned private replay workspace using
 CCCC's `BinaryCache.restore_verified`. Supply the successful baseline receipt
 and independent expected cache key, digest and size from that baseline. It
@@ -546,7 +579,7 @@ CI runs the actual cold/warm/fault regression with the pinned sources.
 
 ### Workflow cache impact planning
 
-`nagoyalib.checkpoint.workflow_cache_plan(reference, observed, dependency_order=...)`
+`nagoyaction.workflow_cache_plan(reference, observed, dependency_order=...)`
 uses ONTO's existing `dependency_order` to propagate explicit changes through
 a resolved job DAG in prerequisite order. Each inventory maps stable job
 instance IDs to `{"needs": [...], "input_sha256": "...", "cacheable": true}`.
@@ -572,9 +605,10 @@ remains first-local-step only; no new runner or workflow is introduced.
 
 ### Verified byte-output DAG replay
 
-`nagoyalib.checkpoint.workflow_cache_replay()` composes the existing cache
-plan, bounded `execute_dependencies()`, CCCC `BinaryCache.restore_verified()`,
-and ONTO `execution_conformance()`. It accepts explicitly resolved job
+`nagoyaction.workflow_cache_replay()` composes the existing cache
+plan, bounded `nagoyalib.parallel.execute_dependencies()` (pass explicitly as
+`execute_dependencies`), CCCC `BinaryCache.restore_verified()`, and ONTO
+`execution_conformance()`. It accepts explicitly resolved job
 inventories and independent baseline receipts. The trusted caller's
 `run_job(id, inputs)` executes an isolated local job using the declared
 prerequisite bytes, returning one complete byte output or raising on failure.

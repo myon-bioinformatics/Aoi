@@ -908,7 +908,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1606,
+      "attribute_uses": 1610,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -916,15 +916,15 @@
         "StashKey": 1,
         "UsageError": 13,
         "approx": 443,
-        "fail": 47,
-        "fixture": 56,
+        "fail": 48,
+        "fixture": 57,
         "hookimpl": 2,
         "importorskip": 9,
         "mark.parametrize": 361,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 643,
+        "raises": 645,
         "skip": 8
       },
       "by_tree": {
@@ -1037,14 +1037,14 @@
           "import_sites": 16
         },
         "tests": {
-          "attribute_uses": 408,
+          "attribute_uses": 412,
           "attributes": {
             "approx": 113,
-            "fail": 9,
-            "fixture": 19,
+            "fail": 10,
+            "fixture": 20,
             "mark.parametrize": 92,
             "mark.skipif": 3,
-            "raises": 169,
+            "raises": 171,
             "skip": 3
           },
           "dynamic_import_sites": 0,
@@ -3366,10 +3366,10 @@
     },
     {
       "attributes": {
-        "fail": 1,
-        "fixture": 2,
+        "fail": 2,
+        "fixture": 3,
         "mark.parametrize": 2,
-        "raises": 6
+        "raises": 8
       },
       "dynamic_lines": [],
       "file": "tests/test_child_registry.py",

@@ -90,6 +90,7 @@ def test_full_evidence_chain_replays_original_cells_and_game_witnesses(primary_e
     assert result['synthetic'][0]['sha256']==expected[experiment]
     assert result['real']['team_seasons']==168
     assert result['real']['source_replay']['pages']==140
+    assert result['real']['source_replay']['records']==result['real']['records']
     assert result['synthetic'][0]['games']==36036
 
 
@@ -102,7 +103,8 @@ def test_recorded_parser_hash_is_a_record_not_a_gate(tmp_path,primary_evidence):
     a['source_parser_sha256']='0'*64  # records made by an earlier parser
     save(root/'audit.json',a)
     m=read(root/'records.manifest.json');m['source_code_sha256']='0'*64;save(root/'records.manifest.json',m)
-    assert summarize(root)['real']['source_replay']['records']==summarize(primary_evidence)['real']['source_replay']['records']
+    expected_records=sum(1 for line in (primary_evidence/'records.jsonl').read_text(encoding='utf-8').splitlines() if line.strip())
+    assert summarize(root)['real']['source_replay']['records']==expected_records
 
 
 @pytest.mark.parametrize('change',['annual','audit_count','audit_flag','audit_extra','source_cell','cache_url','cache_year','cache_body',

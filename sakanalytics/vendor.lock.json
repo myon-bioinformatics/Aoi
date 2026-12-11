@@ -31,16 +31,16 @@
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "4c06ccdd6257c1298ca0ec6a01f6f5649cbccfa5",
+      "commit": "26271b1847d7a88fe9a294eedc52e988bfff9b5b",
       "source": "gh_identity.py",
       "destination": "vendor/gh_identity.py",
-      "blob_sha": "f91edfb0284e8d2bbed747ba9a7ab5c08513c700",
-      "sha256": "9abbd86bf063d3ad4fa3ef4b90c8eebc1c04ba8fb5287f692d0e91371c037cc1"
+      "blob_sha": "f861197fa182976f8944250b0052044c770c7c33",
+      "sha256": "d09aa1328f70d7938777b584caee4ee664adb05fe3adf21cb13e88a1a0c2aa71"
     },
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "4c06ccdd6257c1298ca0ec6a01f6f5649cbccfa5",
+      "commit": "26271b1847d7a88fe9a294eedc52e988bfff9b5b",
       "source": "LICENSE",
       "destination": "vendor/gh_identity-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -49,7 +49,7 @@
     {
       "repository": "myon-bioinformatics/PythDRagoras",
       "ref": "main",
-      "commit": "55e947b84ae2cd3c24cb0d3880dc2fab45b2e4c2",
+      "commit": "3f93cc6c6040dfb6f9e2be282ecfbc1621baf546",
       "source": "pythdragoras.py",
       "destination": "vendor/pythdragoras.py",
       "blob_sha": "acc274ae3a97e2818dc252472964bfcd18342acf",
@@ -58,16 +58,16 @@
     {
       "repository": "myon-bioinformatics/PythDRagoras",
       "ref": "main",
-      "commit": "55e947b84ae2cd3c24cb0d3880dc2fab45b2e4c2",
+      "commit": "3f93cc6c6040dfb6f9e2be282ecfbc1621baf546",
       "source": "pythlib/conditions.py",
       "destination": "vendor/conditions.py",
-      "blob_sha": "8b05e9f94577a0da882ae64c6720651ed4422715",
-      "sha256": "7bf3c9c4bf6c800f4f83760a176019ef7a1acc0ab5cc13da81b6f6d0c1b1721c"
+      "blob_sha": "2110b62dd5cc08dbe798a88af229a42b596989ca",
+      "sha256": "0158536210ad1a2f5de0e7b5399ff349c01bf3c8095bce6bb645675e4e8e010d"
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",
       "ref": "main",
-      "commit": "55e947b84ae2cd3c24cb0d3880dc2fab45b2e4c2",
+      "commit": "3f93cc6c6040dfb6f9e2be282ecfbc1621baf546",
       "source": "LICENSE",
       "destination": "vendor/PythDRagoras-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",

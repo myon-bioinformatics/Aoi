@@ -29,6 +29,18 @@ class LocaleProbeTests(unittest.TestCase):
         self.assertIn(("text", None, "未翻訳のテキスト"), texts)
         self.assertIn(("attr", "aria-label", "閉じる"), texts)
 
+    def test_wrong_or_missing_document_language_cannot_be_exempted(self) -> None:
+        for declaration, observed in ((' lang="ja"', "ja"), ("", "")):
+            html = f'<html{declaration}><body><button>未翻訳</button></body></html>'
+            for allow in (True, False):
+                with self.subTest(declaration=declaration, allow=allow):
+                    findings = blueprobe.locale.observe(html, allow_lang_subtrees=allow)["findings"]
+                    self.assertEqual([(f["kind"], f["text"], f["expected"]) for f in findings],
+                                     [("document_lang", observed, "en")])
+        html = '<html lang="en-GB"><body><span lang="ja">日本語</span></body></html>'
+        self.assertEqual(blueprobe.locale.observe(html)["status"], "clean")
+        self.assertEqual(blueprobe.locale.observe('<span lang="ja">未翻訳</span>')["status"], "found")
+
     def test_clean_english_html_and_allow_patterns(self) -> None:
         html = '<html lang="en"><body><p>Hello world</p><span aria-label="Search">Go</span></body></html>'
         self.assertEqual(blueprobe.locale.observe(html)["status"], "clean")

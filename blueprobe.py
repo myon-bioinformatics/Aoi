@@ -2845,7 +2845,7 @@ def find_non_english(
     allow_lang_subtrees: bool = True,
     allow_patterns: tuple[str, ...] = (),
 ) -> list[dict[str, Any]]:
-    """Find non-English (Japanese/CJK/fullwidth) text or UI attributes in static HTML."""
+    """Check an explicit document language, then scan Japanese/CJK/fullwidth residue."""
     if not isinstance(html, str):
         raise ValueError("html must be a string")
     compiled_allow = [re.compile(p) for p in allow_patterns]
@@ -2855,13 +2855,23 @@ def find_non_english(
     def allowed(text: str) -> bool:
         return any(rx.search(text) for rx in compiled_allow)
 
-    def walk(node: _Element, active_lang: str) -> None:
+    document = next((child for child in tree.root.children
+                     if isinstance(child, _Element) and child.tag == "html"), None)
+    if document is not None:
+        declared = document.attributes.get("lang", "").strip()
+        if not declared or not _matches_lang(declared, target_lang):
+            return [{"kind": "document_lang", "tag": "html", "attr": "lang",
+                     "text": declared, "matches": [], "expected": target_lang}]
+
+    def walk(node: _Element, target_confirmed: bool) -> None:
         if node.tag in _LOCALE_SKIP_TAGS or _is_hidden_element(node):
             return
         node_lang = node.attributes.get("lang")
-        next_lang = node_lang.strip().lower() if node_lang else active_lang
-        if allow_lang_subtrees and node_lang and not _matches_lang(node_lang, target_lang):
-            return
+        if node_lang and node_lang.strip():
+            is_target = _matches_lang(node_lang, target_lang)
+            if allow_lang_subtrees and target_confirmed and not is_target:
+                return
+            target_confirmed = is_target
         for attr in _LOCALE_ATTRS:
             val = node.attributes.get(attr)
             if val and _NON_ENGLISH_RE.search(val) and not allowed(val):
@@ -2884,9 +2894,9 @@ def find_non_english(
                         "matches": _NON_ENGLISH_RE.findall(text),
                     })
             elif isinstance(child, _Element):
-                walk(child, next_lang)
+                walk(child, target_confirmed)
 
-    walk(tree.root, target_lang)
+    walk(tree.root, document is not None)
     return findings
 
 
@@ -2917,7 +2927,7 @@ def _locale_main(argv=None) -> int:
     ap.add_argument("--lang", default="en", help="Expected target language (default: en)")
     ap.add_argument("--allow", action="append", default=[], help="Regex pattern to allow")
     ap.add_argument("--json", action="store_true", help="Print JSON report")
-    ap.add_argument("--strict", action="store_true", help="Exit 1 when non-English text is found")
+    ap.add_argument("--strict", action="store_true", help="Exit 1 for a document language mismatch or text findings")
     args = ap.parse_args(argv)
     html = sys.stdin.read() if args.path == "-" else Path(args.path).read_text(encoding="utf-8")
     report = _locale_observe(html, target_lang=args.lang, allow_patterns=tuple(args.allow))

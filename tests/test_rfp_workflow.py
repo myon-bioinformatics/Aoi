@@ -693,6 +693,133 @@ class RfpContract(unittest.TestCase):
             with self.assertRaises(CycleError):
                 workflow_cache_plan(left, right, dependency_order=order)
 
+    def test_real_workflow_cache_replay_runs_only_necessary_jobs(self):
+        import runpy
+        from hashlib import sha256
+        from time import perf_counter_ns
+        from nagoyalib.checkpoint import workflow_cache_replay
+
+        source = os.environ.get("RFP_ONTO_SOURCE")
+        if not source:
+            self.skipTest("real ONTO is exercised by the RFP CI lane")
+        onto = runpy.run_path(source)
+        cccc = na._link_provider("cacherecycle")
+        self.assertIsNotNone(cccc)
+        command = "import sys; sys.stdout.buffer.write(sys.argv[1].encode() + b':' + sys.stdin.buffer.read())"
+        runtime = sha256(Path(sys.executable).read_bytes()).hexdigest()
+        deps = {"python": [], "javascript": [], "python-tests": ["python"],
+                "js-tests": ["javascript"], "join": ["python-tests", "js-tests"]}
+        before = {name: name + "-v1" for name in deps}
+        after = {**before, "python": "python-v2"}
+
+        def inventory(labels):
+            return {name: {"needs": needs, "cacheable": name != "join",
+                           "input_sha256": sha256(json.dumps(
+                               [runtime, command, labels[name]], separators=(",", ":")).encode()).hexdigest()}
+                    for name, needs in deps.items()}
+
+        with tempfile.TemporaryDirectory() as directory:
+            cache = cccc.BinaryCache(Path(directory) / "ccz", max_bytes=4096)
+            def replay(reference, observed, receipts, labels, fail=None, limit=4096):
+                calls = []
+                def run_job(name, inputs):
+                    calls.append(name)
+                    code = "raise SystemExit(7)" if name == fail else command
+                    return subprocess.run(
+                        [sys.executable, "-I", "-S", "-B", "-c", code, labels[name]],
+                        input=b"|".join(inputs[k] for k in sorted(inputs)),
+                        capture_output=True, check=True, timeout=10).stdout
+                report, outputs = workflow_cache_replay(
+                    reference, observed, baseline_receipts=receipts, cache=cache,
+                    run_job=run_job, dependency_order=onto["dependency_order"],
+                    graph_factory=onto["Graph"], compare=onto["execution_conformance"],
+                    workers=2, max_output_bytes=limit)
+                return report, outputs, calls
+
+            base, base_outputs, calls = replay({}, inventory(before), {}, before)
+            self.assertTrue(base["conformance"]["passed"])
+            self.assertCountEqual(calls, deps)
+            receipts = {name: row["receipt"] for name, row in base["jobs"].items()
+                        if name != "join"}
+            for name, receipt in receipts.items():
+                data = base_outputs[name]
+                self.assertEqual(receipt["sha256"], sha256(data).hexdigest())
+                cache[receipt["key"]] = data
+
+            start = perf_counter_ns()
+            cold, expected, calls = replay({}, inventory(after), {}, after)
+            cold_ns = perf_counter_ns() - start
+            self.assertTrue(cold["conformance"]["passed"])
+            self.assertCountEqual(calls, deps)
+            start = perf_counter_ns()
+            warm, actual, calls = replay(inventory(before), inventory(after), receipts, after)
+            warm_ns = perf_counter_ns() - start
+            self.assertTrue(warm["conformance"]["passed"])
+            self.assertEqual(actual, expected)
+            self.assertCountEqual(calls, ["python", "python-tests", "join"])
+            self.assertEqual(warm["verified_restorations"], ["javascript", "js-tests"])
+            self.assertEqual(warm["jobs"]["js-tests"]["receipt"], receipts["js-tests"])
+            self.assertEqual(warm["jobs"]["js-tests"]["status"], "restored")
+
+            missing = {name: receipt for name, receipt in receipts.items() if name != "javascript"}
+            report, actual, calls = replay(inventory(before), inventory(after), missing, after)
+            self.assertEqual(actual, expected)
+            self.assertTrue(report["conformance"]["passed"])
+            self.assertCountEqual(calls, deps)
+            self.assertEqual(report["jobs"]["javascript"]["reason"], "missing_receipt")
+            self.assertEqual(report["jobs"]["js-tests"]["reason"], "prerequisite_executed")
+
+            key = receipts["javascript"]["key"]
+            del cache[key]
+            report, actual, calls = replay(inventory(before), inventory(after), receipts, after)
+            self.assertTrue(report["conformance"]["passed"])
+            self.assertEqual(actual, expected)
+            self.assertEqual(report["jobs"]["javascript"]["reason"], "missing_cache")
+            self.assertCountEqual(calls, deps)
+
+            cache[key] = b"bad"
+            report, outputs, calls = replay(inventory(before), inventory(after), receipts, after)
+            self.assertFalse(report["conformance"]["passed"])
+            self.assertEqual(report["jobs"]["javascript"]["error_type"], "IntegrityError")
+            self.assertEqual(report["jobs"]["js-tests"]["status"], "blocked")
+            self.assertEqual(report["jobs"]["join"]["status"], "blocked")
+            self.assertCountEqual(calls, ["python", "python-tests"])
+            self.assertNotIn("javascript", outputs)
+            self.assertEqual(report["verified_restorations"], [])
+
+            cache[key] = base_outputs["javascript"]
+            wrong = copy.deepcopy(receipts)
+            wrong["js-tests"]["prerequisite_sha256"]["javascript"] = "0" * 64
+            report, outputs, calls = replay(inventory(before), inventory(after), wrong, after)
+            self.assertFalse(report["conformance"]["passed"])
+            self.assertEqual(report["jobs"]["js-tests"]["error_type"], "ValueError")
+            self.assertEqual(report["verified_restorations"], ["javascript"])
+            self.assertNotIn("js-tests", outputs)
+            self.assertNotIn("join", calls)
+
+            report, outputs, calls = replay(inventory(before), inventory(after), receipts, after,
+                                             fail="python")
+            self.assertFalse(report["conformance"]["passed"])
+            self.assertEqual(report["jobs"]["python"]["error_type"], "CalledProcessError")
+            self.assertEqual(report["jobs"]["python-tests"]["status"], "blocked")
+            self.assertEqual(report["verified_restorations"], ["javascript", "js-tests"])
+            self.assertEqual(calls, ["python"])
+
+            report, outputs, calls = replay({}, inventory(after), {}, after, limit=1)
+            self.assertFalse(report["conformance"]["passed"])
+            self.assertEqual(outputs, {})
+            self.assertCountEqual(calls, ["python", "javascript"])
+
+            print("WORKFLOW_CACHE_REPLAY_EVIDENCE " + json.dumps({
+                "jobs": len(deps), "cold_executed": len(deps),
+                "warm_executed": 3, "verified_restorations": 2,
+                "cold_ns": cold_ns, "warm_ns": warm_ns,
+                "baseline_ccz_bytes": sum(p.stat().st_size for p in
+                                          (Path(directory) / "ccz").glob("*.ccz")),
+                "same_final_output": True, "missing_cache_executes": True,
+                "corrupt_cache_blocks_dependents": True,
+            }, sort_keys=True), flush=True)
+
     def test_real_checkpoint_replay_rejects_unverified_skip(self):
         # The existing RFP lane supplies canonical ONTO and cli_args checkouts.
         # Normal pytest runs without those explicit sources do not claim coverage.

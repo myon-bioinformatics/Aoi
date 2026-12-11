@@ -63,7 +63,7 @@ python scripts/benchmark_overlap.py \
 
 The current command measures repeated fresh stdlib processes and checks their output equality; the native worker is not available in this revision.
 
-The benchmark's RSS measurement is for Linux/macOS. The product's lightweight path itself has no OS-dependent processing.
+The current benchmark delegates RSS acquisition and unit normalization to the locked `yourself.process_peak_rss()` provider. Linux/macOS return bytes; unsupported platforms and failed observations remain null with a reason, and any unmeasured sample leaves the RSS median null. The provider is loaded after the timed overlap calls; whole-process RSS includes its overhead. Historical measurements above are not rewritten or reinterpreted. The product's lightweight path itself has no OS-dependent processing.
 HTML generation uses the vendored `markdown.py` (standard library only), and the registration-status display needs QueRyu.
 `dragowing.py` itself is the single-file distribution (standard library only at import); Aoi no longer builds a separate minpy bundle for DRAgoWing.
 Nothing is written to research inputs, holdout history, or research result files.

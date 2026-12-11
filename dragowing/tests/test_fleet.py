@@ -31,6 +31,8 @@ SOURCES["vendor/gh_identity/gh_identity.py"] = ("myon-bioinformatics/gh_identity
 SOURCES["vendor/gh_identity/LICENSE"] = ("myon-bioinformatics/gh_identity", "LICENSE")
 SOURCES["vendor/pythdragoras/pythlib/finite_partition.py"] = ("myon-bioinformatics/PythDRagoras", "pythlib/finite_partition.py")
 SOURCES["vendor/pythdragoras/LICENSE"] = ("myon-bioinformatics/PythDRagoras", "LICENSE")
+SOURCES["vendor/yourself/yourself.py"] = ("myon-bioinformatics/yourself", "yourself.py")
+SOURCES["vendor/yourself/LICENSE"] = ("myon-bioinformatics/yourself", "LICENSE")
 # 🌡️ the heatmap page (scripts/build_heatmap_page.py) builds its sheet, controls and browser modules from it under python -S
 SETUP_NODE = "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0"
 SETUP_UV = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2"
@@ -116,6 +118,56 @@ class BenchmarkValidationTests(unittest.TestCase):
                             self.assertEqual(result.returncode, 0, result.stderr)
                             self.assertTrue(result.stdout.startswith('{'))
 
+
+
+@pytest.mark.parametrize("values", [(None, None), (1, None)])
+def test_overlap_benchmark_does_not_invent_rss_median(tmp_path, values):
+    import json
+
+    for name in ("season.jsonl", "propositions.jsonl"):
+        (tmp_path / name).write_text("[]")
+    patch = CONTROLLER.format(tmp=str(tmp_path), mismatch=False)
+    patch = patch.replace("def report(digest):",
+                          f"rss_values = iter({values!r})\ndef report(digest):")
+    patch = patch.replace("process_peak_rss_bytes=1", "process_peak_rss_bytes=next(rss_values)")
+    result = fleet.run_main(ROOT, "scripts/benchmark_overlap.py", patch)
+    assert result.returncode == 0, result.stderr
+    receipt = json.loads(result.stdout)
+    assert [sample["process_peak_rss_bytes"] for sample in receipt["samples"]] == list(values)
+    assert receipt["medians"]["process_peak_rss_bytes"] is None
+    assert receipt["medians"]["cold_seconds"] == 1
+
+
+def test_overlap_benchmark_uses_real_provider_and_frozen_semantic_digest(aoi_root):
+    import hashlib
+    import json
+    import subprocess
+
+    out = aoi_root / "cycles/c001-chunichi/outputs"
+    evidence = json.loads((ROOT / "docs/evidence/overlap-stdlib-benchmark.json").read_text())
+    inputs = {name: hashlib.sha256((out / name).read_bytes()).hexdigest()
+              for name in ("season.jsonl", "propositions.jsonl")}
+    assert inputs == evidence["input_sha256"]
+    result = subprocess.run(
+        [sys.executable, "-S", str(ROOT / "scripts/benchmark_overlap.py"),
+         "--results", str(out), "--repeats", "2", "--warm-repeats", "1"],
+        cwd=ROOT, capture_output=True, text=True, timeout=60, check=True)
+    report = json.loads(result.stdout)
+    assert report["input_sha256"] == inputs
+    assert len(report["samples"]) == 2
+    assert {sample["canonical_sha256"] for sample in report["samples"]} == {
+        sample["canonical_sha256"] for sample in evidence["samples"]}
+    for sample in report["samples"]:
+        assert sample["rows"] == 168 and sample["regions"] == 8
+        if sys.platform in ("linux", "darwin"):
+            assert type(sample["process_peak_rss_bytes"]) is int
+            assert sample["process_peak_rss_bytes"] > 0
+            assert sample["process_peak_rss_reason"] is None
+        else:
+            assert sample["process_peak_rss_bytes"] is None
+            assert sample["process_peak_rss_reason"] == "unsupported_platform"
+    assert {name: hashlib.sha256((out / name).read_bytes()).hexdigest()
+            for name in inputs} == inputs
 
 # ==== 🧾 CI jobs: parent vendor_dispatch verify job
 

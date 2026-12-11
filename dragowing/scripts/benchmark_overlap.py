@@ -2,7 +2,7 @@
 """同じ入力を fresh process で比較し、canonical JSON 一致・時間・メモリを記録する。
 
 python scripts/benchmark_overlap.py --results /path/to/Aoi/cycles/c001-chunichi/outputs
-stdout だけに記録する。入力ファイルは変更しない。Linux/macOS の RSS は OS の peak。
+stdout だけに記録する。入力ファイルは変更しない。RSS は yourself の OS 観測値（未観測なら null）。
 """
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from pathlib import Path
 
 
 def worker(args):
-    import resource
     import tracemalloc
 
     tracemalloc.start()
@@ -36,13 +35,16 @@ def worker(args):
         if not (result == cold):
             raise SystemExit('benchmark_overlap: result mismatch')
     text = json.dumps(cold, ensure_ascii=False, sort_keys=True, allow_nan=False)
-    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    # Observe after timing: provider import is not part of the timed overlap calls.
+    from draglib import load_vendored
+    rss = load_vendored('dragowing_yourself', 'vendor/yourself/yourself.py').process_peak_rss()
     print(json.dumps(dict(
         canonical_sha256=hashlib.sha256(text.encode()).hexdigest(),
         rows=len(rows), regions=len(cold['regions']), cold_seconds=cold_seconds,
         warm_median_seconds=statistics.median(durations),
         python_peak_bytes=cold_traced_peak,
-        process_peak_rss_bytes=rss if sys.platform == 'darwin' else rss * 1024,
+        process_peak_rss_bytes=rss['peak_rss_bytes'],
+        process_peak_rss_reason=rss['reason'],
         imported_libraries={name: getattr(sys.modules[name], '__version__', None)
                             for name in ('numpy', 'polars') if name in sys.modules},
     )))
@@ -79,9 +81,11 @@ def main(argv=None):
         warm_repeats=args.warm_repeats,
         input_sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in
                       (args.results / 'season.jsonl', args.results / 'propositions.jsonl')},
-        medians={key: statistics.median(m[key] for m in measurements) for key in metrics},
+        medians={key: (statistics.median(m[key] for m in measurements)
+                       if all(m[key] is not None for m in measurements) else None)
+                 for key in metrics},
         samples=measurements,
-        memory_note='RSS includes native allocations and process overhead; tracemalloc peak covers Python-tracked cold allocations only. Cold timing includes tracemalloc overhead; warm timing does not.',
+        memory_note='RSS includes native allocations and process overhead (including the observation provider); an unmeasured sample leaves the RSS median null. tracemalloc peak covers Python-tracked cold allocations only. Cold timing includes tracemalloc overhead; warm timing does not.',
     ), ensure_ascii=False, sort_keys=True, indent=2))
     return 0
 

@@ -2816,12 +2816,165 @@ def _assets_main(argv=None) -> int:
     return int(bool(args.strict and failed))
 
 
+_NON_ENGLISH_RE = re.compile(
+    r"[\u3000-\u303f\u3040-\u309f\u30a0-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff01-\uff60\uffe0-\uffef]+"
+)
+_LOCALE_SKIP_TAGS = frozenset({"script", "style", "noscript", "template", "code", "pre"})
+_LOCALE_ATTRS = ("aria-label", "title", "placeholder", "alt")
+
+
+def _is_hidden_element(node: _Element) -> bool:
+    if "hidden" in node.attributes:
+        return True
+    style = (node.attributes.get("style") or "").lower().replace(" ", "")
+    return "display:none" in style or "visibility:hidden" in style
+
+
+def _matches_lang(lang_attr: str | None, target_lang: str) -> bool:
+    if not lang_attr:
+        return True
+    norm = lang_attr.strip().lower().split("-", 1)[0]
+    target = target_lang.strip().lower().split("-", 1)[0]
+    return norm == target
+
+
+def filter_locale_items(
+    items: list[dict[str, Any]],
+    *,
+    allow_patterns: tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    """Classify observed text/attributes for Japanese/CJK/fullwidth residue.
+
+    An empty list denotes an observed empty scope, not a missing observation.
+    The caller owns scope/visibility completeness. Document-language mismatch
+    records are never exempted by textual allow patterns.
+    """
+    if not isinstance(items, list):
+        raise ValueError("locale items must be an observed list")
+    compiled = [re.compile(p) for p in allow_patterns]
+    findings: list[dict[str, Any]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("locale item must be an object")
+        kind, tag, attr, text = (item.get(key) for key in ("kind", "tag", "attr", "text"))
+        if not isinstance(tag, str) or not tag or not isinstance(text, str):
+            raise ValueError("locale item requires tag and text")
+        if kind == "document_lang":
+            expected = item.get("expected")
+            if tag != "html" or attr != "lang" or not isinstance(expected, str) or not expected.strip():
+                raise ValueError("invalid document language observation")
+            if not text.strip() or not _matches_lang(text, expected):
+                findings.append({"kind": kind, "tag": tag, "attr": attr, "text": text.strip(),
+                                 "matches": [], "expected": expected})
+            continue
+        if not ((kind == "text" and attr is None) or (kind == "attr" and attr in _LOCALE_ATTRS)):
+            raise ValueError("invalid locale item kind or attribute")
+        text = text.strip()
+        matches = _NON_ENGLISH_RE.findall(text)
+        if matches and not any(rx.search(text) for rx in compiled):
+            findings.append({"kind": kind, "tag": tag, "attr": attr, "text": text, "matches": matches})
+    return findings
+
+
+def find_non_english(
+    html: str,
+    *,
+    target_lang: str = "en",
+    allow_lang_subtrees: bool = True,
+    allow_patterns: tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    """Check an explicit document language, then scan Japanese/CJK/fullwidth residue."""
+    if not isinstance(html, str):
+        raise ValueError("html must be a string")
+    if not isinstance(target_lang, str) or not target_lang.strip():
+        raise ValueError("target_lang must be a nonblank string")
+    tree = HtmlTree(html)
+    items: list[dict[str, Any]] = []
+
+    document = next((child for child in tree.root.children
+                     if isinstance(child, _Element) and child.tag == "html"), None)
+    if document is not None:
+        declared = document.attributes.get("lang", "").strip()
+        if not declared or not _matches_lang(declared, target_lang):
+            return filter_locale_items(
+                [{"kind": "document_lang", "tag": "html", "attr": "lang",
+                  "text": declared, "expected": target_lang}],
+                allow_patterns=allow_patterns,
+            )
+
+    def walk(node: _Element, target_confirmed: bool) -> None:
+        if node.tag in _LOCALE_SKIP_TAGS or _is_hidden_element(node):
+            return
+        node_lang = node.attributes.get("lang")
+        if node_lang and node_lang.strip():
+            is_target = _matches_lang(node_lang, target_lang)
+            if allow_lang_subtrees and target_confirmed and not is_target:
+                return
+            target_confirmed = is_target
+        for attr in _LOCALE_ATTRS:
+            val = node.attributes.get(attr)
+            if val:
+                items.append({"kind": "attr", "tag": node.tag, "attr": attr, "text": val})
+        for child in node.children:
+            if isinstance(child, _TextNode):
+                text = child.data.strip()
+                if text:
+                    items.append({"kind": "text", "tag": node.tag, "attr": None, "text": text})
+            elif isinstance(child, _Element):
+                walk(child, target_confirmed)
+
+    walk(tree.root, document is not None)
+    return filter_locale_items(items, allow_patterns=allow_patterns)
+
+
+def _locale_observe(
+    html: str,
+    *,
+    target_lang: str = "en",
+    allow_lang_subtrees: bool = True,
+    allow_patterns: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    findings = find_non_english(
+        html,
+        target_lang=target_lang,
+        allow_lang_subtrees=allow_lang_subtrees,
+        allow_patterns=allow_patterns,
+    )
+    return {
+        "status": "clean" if not findings else "found",
+        "target_lang": target_lang,
+        "count": len(findings),
+        "findings": findings,
+    }
+
+
+def _locale_main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Find non-English text or attributes in static HTML")
+    ap.add_argument("path", help="HTML file path (or - for stdin)")
+    ap.add_argument("--lang", default="en", help="Expected target language (default: en)")
+    ap.add_argument("--allow", action="append", default=[], help="Regex pattern to allow")
+    ap.add_argument("--json", action="store_true", help="Print JSON report")
+    ap.add_argument("--strict", action="store_true", help="Exit 1 for a document language mismatch or text findings")
+    args = ap.parse_args(argv)
+    html = sys.stdin.read() if args.path == "-" else Path(args.path).read_text(encoding="utf-8")
+    report = _locale_observe(html, target_lang=args.lang, allow_patterns=tuple(args.allow))
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(f"{report['status']}: target_lang={report['target_lang']} count={report['count']}")
+        for item in report["findings"]:
+            where = f"{item['tag']}[{item['attr']}]" if item["attr"] else item["tag"]
+            print(f"  [{item['kind']}] {where}: {item['text']}")
+    return int(bool(args.strict and report["count"] > 0))
+
+
 assets = SimpleNamespace(observe=_assets_observe, observe_capture=_assets_observe_capture, main=_assets_main)
 structure = SimpleNamespace(compare=_structure_compare, main=_structure_main)
 references = SimpleNamespace(observe=_references_observe, observe_capture=_references_observe_capture, main=_references_main)
 emoji = SimpleNamespace(observe=_emoji_observe, observe_snapshot=_emoji_observe_snapshot, summarize=_emoji_summarize, emoji_sequences=emoji_sequences, main=_emoji_main)
 names = SimpleNamespace(observe=_names_observe, observe_capture=_names_observe_capture, summarize=_names_summarize, parse_aria_snapshot=parse_aria_snapshot, compare_aria_snapshot=compare_aria_snapshot, main=_names_main)
 headings = SimpleNamespace(observe=_headings_observe, observe_capture=_headings_observe_capture, summarize=_headings_summarize, main=_headings_main)
+locale = SimpleNamespace(observe=_locale_observe, find_non_english=find_non_english, filter_items=filter_locale_items, main=_locale_main)
 web = SimpleNamespace(observe=_web_observe, source_inventory=source_inventory, main=_web_main)
 github = SimpleNamespace(observe=_github_observe, main=_github_main)
 
@@ -2829,10 +2982,10 @@ github = SimpleNamespace(observe=_github_observe, main=_github_main)
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / emoji / web / github
+    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / emoji / locale / web / github
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="\U0001f50e 取得済みページをオフラインで再解析する",
-                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · \U0001f600 emoji · \U0001f310 web · \U0001f419 github "
+                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · \U0001f600 emoji · \U0001f310 locale · web · \U0001f419 github "
                                         "（python blueprobe.py <tool> --help）")
     ap.add_argument("url", nargs="?", help="HTTP(S) URL to fetch and classify with curl")
     ap.add_argument("--source", help="取得元モジュール名 (例: html_source)")

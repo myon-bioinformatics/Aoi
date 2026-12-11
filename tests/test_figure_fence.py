@@ -128,6 +128,53 @@ class FigureFenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             stacked_bar_figure(["A"], [{"name": "a", "values": [1]}], barmode="overlay")
 
+    def test_graph_annotation_and_dash_fence_preserve_topology(self):
+        args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["b", "c"], ["a", "c"]],
+                    positions={"a": [0, 0], "b": [2, 0], "c": [4, 0]},
+                    edge_colors=["#64748b", "#64748b", "#64748b"],
+                    edge_dashes=["solid", "dash", "solid"],
+                    annotations=[{"x": .2, "y": .8, "text": "区間1"},
+                                 {"x": .8, "y": .8, "text": "区間2"}],
+                    labels="none")
+        body = self.body("graph", args)
+        spec = figure_fence_spec(body)
+        self.assertEqual(spec, graph_figure(**args))
+        lines = [trace for trace in spec["data"] if trace["mode"] == "lines"]
+        self.assertEqual([t["line"]["dash"] for t in lines], ["solid", "dash"])
+        self.assertEqual([t["meta"]["edge_indices"] for t in lines], [[0, 2], [1]])
+        self.assertEqual(spec["data"][-1]["ids"], args["nodes"])
+        baseline = graph_figure(**{k: v for k, v in args.items()
+                                   if k not in ("annotations", "edge_dashes")})
+        self.assertEqual(spec["data"][-1], baseline["data"][-1])
+        # Every straight path retains its original coordinates despite grouping.
+        for axis in ("x", "y"):
+            for trace in lines:
+                expected = []
+                for i in trace["meta"]["edge_indices"]:
+                    expected.extend(baseline["data"][0][axis][3*i:3*i+3])
+                self.assertEqual(trace[axis], expected)
+        self.assertTrue(all(not note["showarrow"] for note in spec["layout"]["annotations"]))
+        svg = figure_svg(spec)
+        data = re.search(r'data:image/svg\+xml;base64,([^"]+)"', figure_fence_html(body)).group(1)
+        self.assertEqual(svg, base64.b64decode(data, validate=True))
+        root = ET.fromstring(svg)
+        self.assertTrue(any(node.get("stroke-dasharray") for node in root.iter()))
+        labels = {node.text for node in root.iter("{http://www.w3.org/2000/svg}text")}
+        self.assertTrue({"区間1", "区間2"} <= labels)
+        self.assertNotIn("annotations", baseline["layout"])
+
+    def test_graph_annotation_and_dash_reject_invalid_input(self):
+        args = dict(nodes=["a", "b"], edges=[["a", "b"]])
+        for bad in ({"edge_dashes": []}, {"edge_dashes": ["url(evil)"]},
+                    {"edge_dashes": [True]}, {"edge_dashes": [[1]]},
+                    {"annotations": [{"x": True, "y": .5, "text": "x"}]},
+                    {"annotations": [{"x": 1.1, "y": .5, "text": "x"}]},
+                    {"annotations": [{"x": .5, "y": .5, "text": ""}]},
+                    {"annotations": [{"x": .5, "y": .5, "text": "x", "showarrow": True}]},
+                    {"dims": 3, "annotations": [{"x": .5, "y": .5, "text": "x"}]}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                figure_fence_spec(json.dumps({"kind": "graph", "args": args | bad}))
+
     def test_3d_requires_explicit_host(self):
         args = dict(nodes=["A", "B"], edges=[["A", "B"]], spine=["A"], dims=3)
         body = self.body("graph", args)

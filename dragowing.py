@@ -2397,7 +2397,8 @@ def graph_lane_positions(lanes, *, x_coordinates=None):
 
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
-                 node_colors=None, edge_colors=None, margin=None):
+                 node_colors=None, edge_colors=None, margin=None,
+                 edge_dashes=None, annotations=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -2406,6 +2407,9 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     node_labels は ID から表示名への対応、edge_labels は入力辺と同順の関係名。表示だけを変え、関係・方向は推論しない。
     Optional node_colors and edge_colors are explicit #RRGGBB lists in input order;
     colored edge traces retain original indices and the existing sampled routes.
+    edge_dashes is an optional solid/dash/dot/dashdot/longdash list in edge order.
+    annotations are optional 2D display-only {x, y, text} labels in normalized
+    plot-area coordinates (0..1); they never introduce nodes or edges.
     Parallel/reciprocal edges occupy distinct sampled curves; self-edges use closed loops.
     Node IDs, input edge order and coordinates are retained; only drawing geometry changes.
     margin is an optional Plotly layout margin (l/r/t/b in nonnegative integer px).
@@ -2439,6 +2443,25 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     edge_colors = colors_for(edge_colors, len(edges), "edge_colors")
     if edge_colors is not None and len(set(edge_colors)) > 16:
         raise ValueError("at most 16 distinct edge colors")
+    if edge_dashes is not None and (
+            not isinstance(edge_dashes, (list, tuple)) or len(edge_dashes) != len(edges)
+            or any(not isinstance(dash, str) or dash not in
+                   ("solid", "dash", "dot", "dashdot", "longdash") for dash in edge_dashes)):
+        raise ValueError("edge_dashes needs one supported line style per input edge")
+    notes = []
+    if annotations is not None:
+        if dims != 2 or not isinstance(annotations, (list, tuple)) or len(annotations) > 64:
+            raise ValueError("annotations require a 2D graph and at most 64 labels")
+        for note in annotations:
+            if (not isinstance(note, dict) or set(note) != {"x", "y", "text"}
+                    or any(type(note[axis]) not in (int, float) or not 0 <= note[axis] <= 1
+                           for axis in ("x", "y"))
+                    or not isinstance(note["text"], str) or not note["text"].strip()
+                    or len(note["text"]) > 256
+                    or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in note["text"])):
+                raise ValueError("annotation needs x/y in 0..1 and a nonempty text label")
+            notes.append(dict(x=note["x"], y=note["y"], text=escape(note["text"]),
+                              xref="paper", yref="paper", showarrow=False))
     values = [1.0] * len(nodes) if values is None else [float(v) for v in values]
     if len(values) != len(nodes) or not all(math.isfinite(v) for v in values):
         raise ValueError("one finite value per node")
@@ -2462,8 +2485,9 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         if any(len(p) != dims or not all(math.isfinite(c) for c in p) for p in points):
             raise ValueError(f"{dims} finite coordinates per node")
     axes = "xyz"[:dims]
-    line_groups = {None: {axis: [] for axis in axes}} if edge_colors is None or not edges else {}
-    line_indices = {color: [] for color in line_groups}
+    line_groups = ({(None, None): {axis: [] for axis in axes}}
+                   if (edge_colors is None and edge_dashes is None) or not edges else {})
+    line_indices = {style: [] for style in line_groups}
     relation_points, relation_hover = [], []
     counts = Counter(edges)
     seen, coincident = Counter(), Counter()
@@ -2484,12 +2508,13 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     span = max(max(p[k] for p in points) - min(p[k] for p in points)
                for k in range(dims)) or 1.
     for i, (a, b) in enumerate(edges):
-        color = None if edge_colors is None else edge_colors[i]
-        if color not in line_groups:
-            line_groups[color] = {axis: [] for axis in axes}
-            line_indices[color] = []
-        lines = line_groups[color]
-        line_indices[color].append(i)
+        style = (None if edge_colors is None else edge_colors[i],
+                 None if edge_dashes is None else edge_dashes[i])
+        if style not in line_groups:
+            line_groups[style] = {axis: [] for axis in axes}
+            line_indices[style] = []
+        lines = line_groups[style]
+        line_indices[style].append(i)
         key = (a, b)
         seen[key] += 1
         start, end = points[index[a]], points[index[b]]
@@ -2543,13 +2568,16 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     colors = (node_colors if node_colors is not None else
               [heat_color(v, min(values), max(values)) for v in values])
     traces = []
-    for color, lines in line_groups.items():
-        indices = line_indices[color]
+    for (color, dash), lines in line_groups.items():
+        indices = line_indices[color, dash]
         meta = {"edges": [list(edges[i]) for i in indices]}
-        if edge_colors is not None:
+        if edge_colors is not None or edge_dashes is not None:
             meta["edge_indices"] = indices
+        line = dict(color=color or "#7794a0", width=2)
+        if dash is not None:
+            line["dash"] = dash
         traces.append(dict(type=kind, mode="lines", name="辺", hoverinfo="skip", connectgaps=False,
-                           meta=meta, line=dict(color=color or "#7794a0", width=2), **lines))
+                           meta=meta, line=line, **lines))
     marker_trace = dict(type=kind, mode="markers+text", name="節点", ids=nodes,
                         text=display_labels, textposition="top center", customdata=values,
                         hovertemplate="%{text}<br>%{customdata:.6g}<extra></extra>",
@@ -2566,6 +2594,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                            **{axis: [p[k] for p in relation_points] for k, axis in enumerate(axes)}))
     hidden = {"visible": False}
     layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
+    if notes:
+        layout["annotations"] = notes
     if margin is not None:
         layout["margin"] = dict(margin)
     if dims == 2:

@@ -78,8 +78,9 @@
       "attribute_uses": 35,
       "attributes": {
         "element_overlay.render_svg_overlay": 1,
-        "platform_adapter.contains_box": 13,
-        "platform_adapter.evaluate_layout_checkpoint": 9,
+        "platform_adapter.contains_box": 11,
+        "platform_adapter.evaluate_layout_checkpoint": 10,
+        "platform_adapter.horizontal_scroll_checkpoint": 1,
         "platform_adapter.layout_checkpoint": 7,
         "svg_text.evaluate_svg_text": 1,
         "svg_text.observe_svg_text": 4
@@ -89,22 +90,23 @@
           "attribute_uses": 35,
           "attributes": {
             "element_overlay.render_svg_overlay": 1,
-            "platform_adapter.contains_box": 13,
-            "platform_adapter.evaluate_layout_checkpoint": 9,
+            "platform_adapter.contains_box": 11,
+            "platform_adapter.evaluate_layout_checkpoint": 10,
+            "platform_adapter.horizontal_scroll_checkpoint": 1,
             "platform_adapter.layout_checkpoint": 7,
             "svg_text.evaluate_svg_text": 1,
             "svg_text.observe_svg_text": 4
           },
           "dynamic_import_sites": 0,
           "files": 2,
-          "import_sites": 10
+          "import_sites": 11
         }
       },
       "declared": [],
-      "distinct_attributes": 6,
+      "distinct_attributes": 7,
       "dynamic_import_sites": 0,
       "files": 2,
-      "import_sites": 10
+      "import_sites": 11
     },
     "coverage": {
       "attribute_uses": 1,
@@ -1530,14 +1532,15 @@
     },
     {
       "attributes": {
-        "platform_adapter.contains_box": 10,
-        "platform_adapter.evaluate_layout_checkpoint": 1,
+        "platform_adapter.contains_box": 8,
+        "platform_adapter.evaluate_layout_checkpoint": 2,
+        "platform_adapter.horizontal_scroll_checkpoint": 1,
         "platform_adapter.layout_checkpoint": 1,
         "svg_text.observe_svg_text": 3
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/check_heatmap_png.py",
-      "import_sites": 7,
+      "import_sites": 8,
       "package": "btklib",
       "tree": "dragowing"
     },

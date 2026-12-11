@@ -1034,3 +1034,35 @@ def test_reference_many_idrefs_memory_budget(no_network, resource_probe):
         max_peak_bytes=12 * 1024 * 1024 - 1,
     )
     assert receipt["passed"], receipt
+
+
+def test_dom_wire_text_mutations_and_entity_equivalence(no_network):
+    from html import escape
+
+    original = ' {\r\n"かな":"がカ葛\U000e0100 👩\u200d💻 A1 & <>", "n":1.0}\r\n'
+    html = '<div id="wire">' + escape(original) + '</div>'
+    node = HtmlTree(html).css_first("#wire")
+    assert node.text().encode("utf-8") == original.encode("utf-8")
+
+    # Equivalent entity spelling is not exact HTML source recovery.
+    equivalent = html.replace("&amp;", "&#38;")
+    report = blueprobe.structure.compare(html, equivalent)
+    assert not report["source_equal"] and report["structure_equal"]
+    assert report["records"][0]["content_changed"] is False
+
+    # The same parsed JSON can still be a corrupted transport payload.
+    def accepted(candidate):
+        report = blueprobe.structure.compare(html, candidate)
+        return report["complete"] and report["structure_equal"]
+
+    xp = blueprobe._xprobe()
+    report = xp.probe_reference_mutations(
+        html, replacements=[
+            ("が", "か\u3099"), ("カ", "ｶ"),
+            ("葛\U000e0100", "葛"), ("👩\u200d💻", "👩💻"),
+            ("1.0", "1e0"), ("\r\n", "\n"),
+            ("&quot;かな&quot;", r"&quot;\u304b\u306a&quot;"),
+        ], check=accepted,
+    )
+    assert report["passed"] and report["all_candidates_selected"], report
+    assert report["detected"] == 8 and report["errors"] == 0

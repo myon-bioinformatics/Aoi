@@ -164,11 +164,16 @@ class SpineLayoutTests(unittest.TestCase):
         if not value:
             self.skipTest("explicit pinned ONTO test source not staged")
         root = Path(value)
-        path = root / "knowledgegraph.py"
-        spec = importlib.util.spec_from_file_location("knowledgegraph", path)
-        kg = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(kg)
-        self.assertEqual(Path(kg.__file__).resolve(), path.resolve())
+        def staged_module(name):
+            path = root / f"{name}.py"
+            spec = importlib.util.spec_from_file_location(name, path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            self.assertEqual(Path(module.__file__).resolve(), path.resolve())
+            return module
+
+        kg = staged_module("knowledgegraph")
+        algorithms = staged_module("graph_algorithms")
         graph = kg.build_graph(
             [{"id": "a", "name": "申込"}, {"id": "b", "name": "審査"},
              {"id": "c", "name": "差戻し"}, {"id": "d", "name": "無関係"}],
@@ -176,7 +181,7 @@ class SpineLayoutTests(unittest.TestCase):
              {"source": "b", "target": "c", "relation": "returns"},
              {"source": "c", "target": "a", "relation": "retry"}])
         selected = kg.slice_graph(graph, "a", depth=2)
-        self.assertTrue(kg.relation_cycles(selected["edges"]))
+        self.assertTrue(algorithms.relation_cycles(selected["edges"]))
         nodes = [n["id"] for n in selected["nodes"]]
         edges = [(e["source"], e["target"]) for e in selected["edges"]]
         relations = [e["relation"] for e in selected["edges"]]

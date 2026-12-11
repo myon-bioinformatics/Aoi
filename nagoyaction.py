@@ -765,6 +765,75 @@ def _diagnose_attempt(attempt, command):
         return _ledger_json(raw).get("pipeline_observation")
 
 
+def _retry_pipeline_steps(plan, observation, *, run_id=None):
+    """Select failed/blocked steps and their declared prerequisite closure.
+
+    Accept the read-only Err-o-RoadRunner pipeline observation, not executable
+    commands from an error report. Its sequence numbers are matched to a
+    caller-verified, unchanged NagoyAction collect plan. This is a selection
+    hint, not authenticated run provenance or cached success evidence. Re-run
+    every selected prerequisite. Incomplete or unsafe process boundaries need
+    manual review; never silently interpret them as an ordinary retry.
+    """
+    if not isinstance(plan, dict) or plan.get("schema") != "nagoyaction-pipeline/1" or plan.get("failure_policy") != "collect":
+        raise ValueError("retry requires a collect plan")
+    if not isinstance(observation, dict) or observation.get("schema") != "errorr-pipeline-observation/1":
+        raise ValueError("expected Err-o-RoadRunner pipeline observation")
+    runs = observation.get("runs")
+    if not isinstance(runs, list) or not runs or any(not isinstance(row, dict) for row in runs):
+        raise ValueError("invalid observation runs")
+    ids = [row.get("run_id") for row in runs]
+    if any(not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{32}", value) is None for value in ids) or len(set(ids)) != len(ids):
+        raise ValueError("invalid observation run IDs")
+    if run_id is None:
+        if len(runs) != 1:
+            raise ValueError("choose an explicit retry run ID")
+        run_id = ids[0]
+    if run_id not in ids:
+        raise ValueError("unknown retry run ID")
+    run = runs[ids.index(run_id)]
+    if run.get("plan_coverage_verified") is not True:
+        raise ValueError("incomplete observation requires manual review")
+    steps = plan["steps"]
+    declared = run.get("declared_steps")
+    if (not isinstance(declared, list) or not isinstance(steps, list)
+            or len(declared) != len(steps) or run.get("steps") != declared):
+        raise ValueError("observation inventory differs from plan")
+    names = {}
+    selected = set()
+    for seq, (step, row) in enumerate(zip(steps, declared), 1):
+        name, needs = step["name"], step["needs"]
+        if (not isinstance(name, str) or name in names or not isinstance(needs, list)
+                or any(dep not in names for dep in needs)):
+            raise ValueError("invalid collect plan dependency")
+        if (not isinstance(row, dict) or type(row.get("sequence")) is not int
+                or row["sequence"] != seq or row.get("step") != name
+                or row.get("needs") != [names[dep] for dep in needs]
+                or row.get("timeout_seconds") != step["timeout_seconds"]):
+            raise ValueError("observation step differs from declared plan")
+        names[name] = seq
+        status = row.get("status")
+        if status == "failed":
+            if row.get("failure_kind") not in ("nonzero_exit", "launch_error"):
+                raise ValueError("unsafe process boundary requires manual review")
+            selected.add(name)
+        elif status == "blocked":
+            selected.add(name)
+        elif status != "completed":
+            raise ValueError("unexecuted or unknown step requires manual review")
+    if not any(row["status"] == "failed" for row in declared):
+        raise ValueError("observation has no retryable failure")
+    # Collect plans are already topologically ordered by NagoyAction. Walk
+    # backwards once to include prerequisites of every selected step.
+    for step in reversed(steps):
+        if step["name"] in selected:
+            selected.update(step["needs"])
+    result = [step["name"] for step in steps if step["name"] in selected]
+    if any(step["network"] for step in steps if step["name"] in selected):
+        raise ValueError("retry selection includes a network step; execute explicitly instead")
+    return result
+
+
 def _retry_projection(p, args, var_overrides):
     ledger = getattr(args, "retry_ledger", None)
     command = getattr(args, "diagnose_with", None)
@@ -799,8 +868,7 @@ def _retry_projection(p, args, var_overrides):
             raise PipelineError("saved retry plan differs from current declaration")
     observation = _diagnose_attempt(previous, command or ["erroroadrunner"])
     try:
-        from nagoyalib.checkpoint import retry_pipeline_steps
-        selected = set(retry_pipeline_steps(previous["plan"], observation,
+        selected = set(_retry_pipeline_steps(previous["plan"], observation,
                                             run_id=previous["run_id"]))
     except ValueError as error:
         raise PipelineError(str(error)) from error

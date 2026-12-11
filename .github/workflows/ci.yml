@@ -5,6 +5,7 @@ on:
   pull_request:
   schedule:
     - cron: "0 7 * * *"
+    - cron: "0 0-6,8-23 * * *"  # 📜 hourly: follow main only when the parent's AGENTS.md template moved
 permissions:
   contents: read
 concurrency:
@@ -31,6 +32,7 @@ jobs:
             {"script":"blueprobe.py","args":["names","tests/cases/pages/github-io-html-import.json","--json"]}
 
   resolve-vendor:
+    if: github.event.schedule != '0 0-6,8-23 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -64,7 +66,7 @@ jobs:
         run: python3 -S .test-deps/gh-identity/gh_identity.py repo-identity myon-bioinformatics/Aoi --expected-id 1402862784 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"
 
   test:
-    if: needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule'
+    if: ${{ (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '0 0-6,8-23 * * *' }}
     needs: resolve-vendor
     runs-on: ubuntu-latest
     env:
@@ -124,7 +126,7 @@ jobs:
 
   failure-identity:
     needs: [resolve-vendor, test, actionlint, python-result-parity, follow-main]
-    if: ${{ !cancelled() && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule' || contains(needs.*.result, 'failure')) }}
+    if: ${{ !cancelled() && ((needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '0 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
@@ -152,5 +154,6 @@ jobs:
     permissions:
       contents: write
     with:
+      agents-check-cron: "0 0-6,8-23 * * *"
       node-version: "26.15.0"
       check: uv run --locked pytest -q

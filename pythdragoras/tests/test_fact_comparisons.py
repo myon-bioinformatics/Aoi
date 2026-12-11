@@ -3,7 +3,7 @@ import copy
 import itertools
 import json
 import unittest
-from pythlib.conditions import COMPARISON_OPS, ConditionError, compare_condition, compare_conditions
+from pythlib.conditions import COMPARISON_OPS, ConditionError, compare_condition, compare_conditions, set_cover_min
 
 
 def condition(op, value, col="elapsed"):
@@ -238,6 +238,55 @@ class OrderedConditions(unittest.TestCase):
                       1, [None], [float("nan")], [[float("inf")]], [{"a": 1}]):
             with self.subTest(observed=value), self.assertRaises(ConditionError):
                 compare_condition({"elapsed": value}, condition("sequence_equals", []))
+
+
+class SetCoverTests(unittest.TestCase):
+    def test_exact_matches_independent_exhaustive_subset_oracle(self):
+        universe = ["a", "b", "c"]
+        subsets = [list(item for item, flag in zip(universe, flags) if flag)
+                   for flags in itertools.product((False, True), repeat=3)]
+        for a, b, c in itertools.product(subsets, repeat=3):
+            sets = {"z": a, "m": b, "n": c}
+            before = copy.deepcopy(sets)
+            candidates = []
+            for flags in itertools.product((False, True), repeat=3):
+                names = tuple(n for n, take in zip(sorted(sets), flags) if take)
+                hits = {item for item in universe if any(item in sets[n] for n in names)}
+                candidates.append((-len(hits), len(names), names, hits))
+            _, _, names, hits = min(candidates, key=lambda row: row[:3])
+            result = set_cover_min(universe, sets)
+            self.assertEqual(result["cover"], list(names))
+            self.assertEqual(result["uncovered"], sorted(set(universe) - hits))
+            self.assertEqual(result["complete"], len(hits) == len(universe))
+            self.assertEqual(result["method"], "exact")
+            self.assertEqual(result["unique"], {
+                n: [item for item in universe if item in sets[n]
+                    and sum(item in members for members in sets.values()) == 1] for n in sets})
+            self.assertEqual(sets, before)
+
+    def test_greedy_is_explicit_not_a_minimum_certificate(self):
+        universe = list("123456")
+        sets = {"A": list("123"), "B": list("456"), "C": list("2345")}
+        self.assertEqual(set_cover_min(universe, sets)["cover"], ["A", "B"])
+        result = set_cover_min(universe, sets, limit=2)
+        self.assertEqual((result["method"], result["cover"]), ("greedy", ["A", "B", "C"]))
+        self.assertTrue(result["complete"])
+        sets.update({f"empty{i}": [] for i in range(16)})
+        self.assertEqual(set_cover_min(universe, sets)["method"], "greedy")
+
+    def test_missing_empty_and_malformed(self):
+        self.assertEqual(set_cover_min([], {})["cover"], [])
+        result = set_cover_min(["a", "b", "a"], {"one": ["a", "a", "outside"]})
+        self.assertEqual(result["uncovered"], ["b"])
+        self.assertEqual(result["unique"], {"one": ["a"]})
+        self.assertFalse(result["complete"])
+        for universe, sets, limit in (("a", {}, None), ([1], {}, None),
+                                      (["a"], {"x": "a"}, None),
+                                      (["a"], {"": []}, None),
+                                      (["a"], {"x": [1]}, None),
+                                      (["a"], {}, True), (["a"], {}, -1)):
+            with self.assertRaises(ValueError):
+                set_cover_min(universe, sets, limit=limit)
 
 
 if __name__ == "__main__":

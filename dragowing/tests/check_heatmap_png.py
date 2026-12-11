@@ -370,6 +370,17 @@ def check_layout_receipt_policy(observation):
     # Independently alter either endpoint of the same native receipt. The
     # other endpoint, declared selectors, and canonical overlap events remain
     # unchanged. No new browser measurements or frozen evidence edits.
+    # Moving-page receipts are not stationary layout waivers. Exercise the
+    # provider's evidence boundary without another browser observation.
+    from btklib.platform_adapter import evaluate_layout_checkpoint
+    try:
+        evaluate_layout_checkpoint(layout, within={'svg': svg_box, 'background': background_box},
+                                   local_scroll=observation['scroll'])
+    except ValueError as error:
+        assert 'stationary horizontal' in str(error), error
+    else:
+        raise AssertionError('accepted a page-moving receipt as a stationary waiver')
+    results['page_moving_receipt'] = ['rejected']
     for key in ('boxes', 'final_boxes'):
         first = layout[key][0]
         outside = dict(first, x=max(svg_box['x'] + svg_box['width'],
@@ -384,7 +395,7 @@ def check_layout_receipt_policy(observation):
 
 
 def observe(page, expected, *, reachability=True):
-    from btklib.platform_adapter import contains_box, layout_checkpoint
+    from btklib.platform_adapter import contains_box, horizontal_scroll_checkpoint, layout_checkpoint
     from btklib.svg_text import observe_svg_text
 
     all_selectors = selectors_for(expected)
@@ -420,30 +431,19 @@ def observe(page, expected, *, reachability=True):
         failures.append('axis_semantic_presence')
     if len(parents) != len(selectors) or any(not contains_box(svg_box, box) or not contains_box(background_box, box) for box in parents):
         failures.append('axis_group_containment_or_count')
-    # Offscreen boxes are only accepted inside the bounded, scrollable SVG.
+    # BTK owns local scroll geometry, document movement and position restoration.
+    # Negative paint/layout cases need no target traversal; keep the scroll
+    # observation separate and never report those targets as reached.
     scroller = page.locator('.hm-view-scroll')
-    scroll = scroller.evaluate("""e => ({overflow:getComputedStyle(e).overflowX,
-      client:e.clientWidth, content:e.scrollWidth, document:document.documentElement.scrollWidth,
-      viewport:document.documentElement.clientWidth})""")
-    if scroll['overflow'] not in ('auto', 'scroll') or scroll['document'] > scroll['viewport'] + .5:
-        failures.append('unbounded_scroll')
-    reached = []
+    targets = [*selectors, *(text for text, _ in pairs)] if reachability and not failures else None
+    scroll = horizontal_scroll_checkpoint(scroller, selectors=targets, page_vertical=targets is not None)
+    failures.extend('scroll:' + reason for reason in scroll['failed'])
     if reachability and not failures:
-        for selector in [*selectors, *(text for text, _ in pairs)]:
-            node = page.locator(selector)
-            node.scroll_into_view_if_needed()
-            box = node.bounding_box()
-            clip = scroller.evaluate("""e => {const r=e.getBoundingClientRect();return {
-              x:r.x+e.clientLeft,y:r.y+e.clientTop,width:e.clientWidth,height:e.clientHeight};}""")
-            viewport = {'x': 0, 'y': 0, **page.viewport_size}
-            good = contains_box(clip, box) and contains_box(viewport, box)
-            reached.append({'selector': selector, 'box': box, 'clip': clip, 'in_view': good})
-            if not good:
-                failures.append('unreachable:' + selector)
+        assert scroll['ok'] and scroll['restored'] and scroll['page_restored'], scroll
     return {'status': 'fail' if failures else 'pass', 'failed': failures, 'paint': paint, 'value_paint': value_paint,
             'intentional_blank_axes': len(all_selectors) - len(selectors), 'expected_overlap_pairs': expected_pairs,
             'layout': layout, 'svg_box': svg_box, 'background_box': background_box,
-            'scroll': scroll, 'reached': reached}
+            'scroll': scroll}
 
 
 MUTATIONS = {
@@ -683,8 +683,8 @@ def main():
                             expected_transform = transformed(data, transpose, flip)
                             semantic = check_semantics(page, original, expected_transform)
                             geometry = observe(page, expected_transform)
-                            assert geometry['status'] == 'pass', geometry['failed']
                             case['transforms'].append({'transpose': transpose, 'flip': flip, 'semantics': semantic, 'observation': geometry})
+                            assert geometry['status'] == 'pass', geometry['failed']
                     if width == 320 and theme == 'modern':
                         source = draw(page, FIXTURES['short'], theme)
                         page.locator('#trace-index').select_option('1')

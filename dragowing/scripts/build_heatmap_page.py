@@ -38,6 +38,7 @@ HEATMAP_CSS = """@layer components{
 .hm-bar-grad{width:100%;height:100%}
 .hm-bar-step{flex:1 1 0;height:100%}
 .hm-cell-info{margin:.5rem 0;padding:.5rem .75rem;border-left:4px solid var(--ui-accent);background:var(--ui-bg);font-family:var(--ui-font-mono);font-size:.875rem;overflow-wrap:anywhere}
+.ui-scroll-table>.hm-view-scroll[data-ui-scroll="table"]{max-height:none}
 .hm-view-scroll{border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:.75rem;background:repeating-conic-gradient(color-mix(in srgb,var(--ui-border) 22%,transparent) 0 25%,transparent 0 50%) 0 0/16px 16px}
 #view{width:max-content;background:var(--ui-panel)}
 .hm-view-scroll svg{display:block;max-width:none;height:auto}

@@ -805,7 +805,9 @@ def test_polars_comparison_keeps_real_oracle_without_unused_dependencies():
     # Only the existing comparison lane is narrowed; the full matrix stays full.
     full = _workflow_job(text, "test")
     assert '--no-install-package' not in full
-    assert 'pytest -q -c pyproject.toml nagoyaction/tests --junitxml=' in full
+    assert ('pytest -q -c pyproject.toml nagoyaction/tests '
+            'tests/test_vendor_tools.py::test_builds_lowercase_child_entry '
+            'tests/test_vendor_tools.py::test_cli_runs_without_site --junitxml=') in full
 
 
 def test_dependabot_matches_the_parent_github_actions_schedule():

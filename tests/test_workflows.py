@@ -520,17 +520,26 @@ def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
 def test_declarative_primary_ci_keeps_resolver_and_selected_suite_contract(tmp_path):
     import ci_checks
 
-    with patch.object(ci_checks.repo_checks.cli, "ls_remote", return_value=SHA) as resolve:
-        with patch.object(ci_checks.repo_checks, "_repository_id", return_value=(638801160, ci_checks.PARENT)):
-            assert ci_checks.resolve_parent(638801160) == SHA
-            resolve.assert_called_once_with(ci_checks.PARENT, "refs/heads/main", timeout=60)
-    for bad in (None, "invalid", "a" * 39):
-        with patch.object(ci_checks.repo_checks.cli, "ls_remote", return_value=bad):
-            with unittest.TestCase().assertRaises(ValueError):
+    ghi = repo_checks.github_identity()
+    metadata = {"id": 638801160, "full_name": ci_checks.PARENT,
+                "visibility": "public", "private": False, "archived": False,
+                "default_branch": "main"}
+    repo_path = "repos/" + ci_checks.PARENT
+    ref_path = repo_path + "/git/ref/heads/main"
+    ref = {"ref": "refs/heads/main", "object": {"type": "commit", "sha": SHA}}
+    calls = []
+    with ghi.request_stub({repo_path: metadata, ref_path: ref}, calls):
+        assert ci_checks.resolve_parent(638801160) == SHA
+    assert calls == [repo_path, ref_path]
+    for changed in ({"id": 1}, {"full_name": "other/repo"}, {"private": True},
+                    {"archived": True}, {"visibility": "private"}, {"default_branch": "dev"}):
+        with ghi.request_stub({repo_path: {**metadata, **changed}, ref_path: ref}):
+            with unittest.TestCase().assertRaises(ghi.Error):
                 ci_checks.resolve_parent(638801160)
-    with patch.object(ci_checks.repo_checks.cli, "ls_remote", return_value=SHA):
-        with patch.object(ci_checks.repo_checks, "_repository_id", return_value=(1, ci_checks.PARENT)):
-            with unittest.TestCase().assertRaises(ValueError):
+    for bad in (None, "invalid", "a" * 39):
+        with ghi.request_stub({repo_path: metadata,
+                               ref_path: {**ref, "object": {"type": "commit", "sha": bad}}}):
+            with unittest.TestCase().assertRaises(ghi.Error):
                 ci_checks.resolve_parent(638801160)
     workflow = CI.read_text(encoding="utf-8")
     assert "workflow_dispatch" not in workflow

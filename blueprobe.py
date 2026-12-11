@@ -2838,6 +2838,44 @@ def _matches_lang(lang_attr: str | None, target_lang: str) -> bool:
     return norm == target
 
 
+def filter_locale_items(
+    items: list[dict[str, Any]],
+    *,
+    allow_patterns: tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    """Classify observed text/attributes for Japanese/CJK/fullwidth residue.
+
+    An empty list denotes an observed empty scope, not a missing observation.
+    The caller owns scope/visibility completeness. Document-language mismatch
+    records are never exempted by textual allow patterns.
+    """
+    if not isinstance(items, list):
+        raise ValueError("locale items must be an observed list")
+    compiled = [re.compile(p) for p in allow_patterns]
+    findings: list[dict[str, Any]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("locale item must be an object")
+        kind, tag, attr, text = (item.get(key) for key in ("kind", "tag", "attr", "text"))
+        if not isinstance(tag, str) or not tag or not isinstance(text, str):
+            raise ValueError("locale item requires tag and text")
+        if kind == "document_lang":
+            expected = item.get("expected")
+            if tag != "html" or attr != "lang" or not isinstance(expected, str) or not expected.strip():
+                raise ValueError("invalid document language observation")
+            if not text.strip() or not _matches_lang(text, expected):
+                findings.append({"kind": kind, "tag": tag, "attr": attr, "text": text.strip(),
+                                 "matches": [], "expected": expected})
+            continue
+        if not ((kind == "text" and attr is None) or (kind == "attr" and attr in _LOCALE_ATTRS)):
+            raise ValueError("invalid locale item kind or attribute")
+        text = text.strip()
+        matches = _NON_ENGLISH_RE.findall(text)
+        if matches and not any(rx.search(text) for rx in compiled):
+            findings.append({"kind": kind, "tag": tag, "attr": attr, "text": text, "matches": matches})
+    return findings
+
+
 def find_non_english(
     html: str,
     *,
@@ -2848,20 +2886,21 @@ def find_non_english(
     """Check an explicit document language, then scan Japanese/CJK/fullwidth residue."""
     if not isinstance(html, str):
         raise ValueError("html must be a string")
-    compiled_allow = [re.compile(p) for p in allow_patterns]
+    if not isinstance(target_lang, str) or not target_lang.strip():
+        raise ValueError("target_lang must be a nonblank string")
     tree = HtmlTree(html)
-    findings: list[dict[str, Any]] = []
-
-    def allowed(text: str) -> bool:
-        return any(rx.search(text) for rx in compiled_allow)
+    items: list[dict[str, Any]] = []
 
     document = next((child for child in tree.root.children
                      if isinstance(child, _Element) and child.tag == "html"), None)
     if document is not None:
         declared = document.attributes.get("lang", "").strip()
         if not declared or not _matches_lang(declared, target_lang):
-            return [{"kind": "document_lang", "tag": "html", "attr": "lang",
-                     "text": declared, "matches": [], "expected": target_lang}]
+            return filter_locale_items(
+                [{"kind": "document_lang", "tag": "html", "attr": "lang",
+                  "text": declared, "expected": target_lang}],
+                allow_patterns=allow_patterns,
+            )
 
     def walk(node: _Element, target_confirmed: bool) -> None:
         if node.tag in _LOCALE_SKIP_TAGS or _is_hidden_element(node):
@@ -2874,30 +2913,18 @@ def find_non_english(
             target_confirmed = is_target
         for attr in _LOCALE_ATTRS:
             val = node.attributes.get(attr)
-            if val and _NON_ENGLISH_RE.search(val) and not allowed(val):
-                findings.append({
-                    "kind": "attr",
-                    "tag": node.tag,
-                    "attr": attr,
-                    "text": val.strip(),
-                    "matches": _NON_ENGLISH_RE.findall(val),
-                })
+            if val:
+                items.append({"kind": "attr", "tag": node.tag, "attr": attr, "text": val})
         for child in node.children:
             if isinstance(child, _TextNode):
                 text = child.data.strip()
-                if text and _NON_ENGLISH_RE.search(text) and not allowed(text):
-                    findings.append({
-                        "kind": "text",
-                        "tag": node.tag,
-                        "attr": None,
-                        "text": text,
-                        "matches": _NON_ENGLISH_RE.findall(text),
-                    })
+                if text:
+                    items.append({"kind": "text", "tag": node.tag, "attr": None, "text": text})
             elif isinstance(child, _Element):
                 walk(child, target_confirmed)
 
     walk(tree.root, document is not None)
-    return findings
+    return filter_locale_items(items, allow_patterns=allow_patterns)
 
 
 def _locale_observe(
@@ -2947,7 +2974,7 @@ references = SimpleNamespace(observe=_references_observe, observe_capture=_refer
 emoji = SimpleNamespace(observe=_emoji_observe, observe_snapshot=_emoji_observe_snapshot, summarize=_emoji_summarize, emoji_sequences=emoji_sequences, main=_emoji_main)
 names = SimpleNamespace(observe=_names_observe, observe_capture=_names_observe_capture, summarize=_names_summarize, parse_aria_snapshot=parse_aria_snapshot, compare_aria_snapshot=compare_aria_snapshot, main=_names_main)
 headings = SimpleNamespace(observe=_headings_observe, observe_capture=_headings_observe_capture, summarize=_headings_summarize, main=_headings_main)
-locale = SimpleNamespace(observe=_locale_observe, find_non_english=find_non_english, main=_locale_main)
+locale = SimpleNamespace(observe=_locale_observe, find_non_english=find_non_english, filter_items=filter_locale_items, main=_locale_main)
 web = SimpleNamespace(observe=_web_observe, source_inventory=source_inventory, main=_web_main)
 github = SimpleNamespace(observe=_github_observe, main=_github_main)
 

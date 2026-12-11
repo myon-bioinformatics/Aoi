@@ -41,6 +41,32 @@ class LocaleProbeTests(unittest.TestCase):
         self.assertEqual(blueprobe.locale.observe(html)["status"], "clean")
         self.assertEqual(blueprobe.locale.observe('<span lang="ja">未翻訳</span>')["status"], "found")
 
+    def test_static_and_observed_items_share_classification(self) -> None:
+        html = '<html lang="en"><body><p> 日本語 </p><button title="閉じる">Close</button></body></html>'
+        items = [
+            {"kind": "text", "tag": "p", "attr": None, "text": " 日本語 "},
+            {"kind": "attr", "tag": "button", "attr": "title", "text": "閉じる"},
+            {"kind": "text", "tag": "button", "attr": None, "text": "Close"},
+        ]
+        for allow in ((), ("閉じる",)):
+            with self.subTest(allow=allow):
+                self.assertEqual(blueprobe.locale.filter_items(items, allow_patterns=allow),
+                                 blueprobe.locale.find_non_english(html, allow_patterns=allow))
+        self.assertEqual(blueprobe.locale.filter_items([]), [])
+
+    def test_invalid_or_missing_items_are_not_clean(self) -> None:
+        for invalid in (None, {}, "", [None], [{}],
+                        [{"kind": "text", "tag": "p", "text": None}],
+                        [{"kind": "unknown", "tag": "p", "text": "Hello"}]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                blueprobe.locale.filter_items(invalid)
+
+    def test_document_language_mismatch_is_not_filtered_by_allow_pattern(self) -> None:
+        item = {"kind": "document_lang", "tag": "html", "attr": "lang", "text": "ja", "expected": "en"}
+        self.assertEqual(blueprobe.locale.filter_items([item], allow_patterns=(".*",)),
+                         [{**item, "matches": []}])
+        self.assertEqual(blueprobe.locale.filter_items([{**item, "text": "en-GB"}]), [])
+
     def test_clean_english_html_and_allow_patterns(self) -> None:
         html = '<html lang="en"><body><p>Hello world</p><span aria-label="Search">Go</span></body></html>'
         self.assertEqual(blueprobe.locale.observe(html)["status"], "clean")

@@ -234,6 +234,50 @@ def observe(page, report):
         title.evaluate("(e, x) => e.setAttribute('x', x)", previous)
     assert svg.evaluate("e => e.outerHTML") == original
 
+    # A separate hidden vertical child must not be waived by horizontal
+    # reachability, even if every declared graph label remains reachable.
+    scroller = page.locator("#graph-scroll")
+    before_scroll = scroller.evaluate("e => [e.outerHTML, e.scrollLeft, e.scrollTop]")
+    baseline_scroll = horizontal_scroll_checkpoint(scroller, selectors=selectors)
+    assert baseline_scroll["ok"], baseline_scroll
+    scroller.evaluate("""e => {
+        e.style.position = "relative";
+        e.style.overflowY = "hidden";
+        const marker = document.createElement("i");
+        marker.setAttribute("data-vertical-clipping-probe", "");
+        marker.style.cssText = "position:absolute;left:0;width:1px;height:20px;top:" +
+            (e.clientHeight + 32) + "px";
+        e.append(marker);
+    }""")
+    try:
+        # One layout and one scroll receipt for both policies on the mutated DOM.
+        layout = layout_checkpoint(page, selectors, duration_ms=100, targets=[])
+        access = horizontal_scroll_checkpoint(scroller, selectors=selectors)
+        assert layout["complete"] and not layout["unmatched"], layout
+        assert access["failed"] == ["vertical_clipping"] and not access["ok"], access
+        assert access["vertical_extent"] > access["height"], access
+        assert access["extent"] == baseline_scroll["extent"], access
+        assert access["height"] == baseline_scroll["height"], access
+        assert access["restored"] and all(row["failed"] == [] for row in access["targets"]), access
+        within = {"svg": svg.bounding_box()}
+        verdicts = [evaluate_layout_checkpoint(layout, within=within, local_scroll=access,
+                                              allow_overlap=policy) for policy in (False, True)]
+        assert all(not verdict["ok"] and "local_scroll_unverified" in verdict["failed"]
+                   for verdict in verdicts), verdicts
+        report["faults"]["vertical_clipping"] = {"layout": layout, "scroll": access,
+                                                  "policies": verdicts}
+    finally:
+        scroller.evaluate("""(e, state) => {
+            const original = new DOMParser().parseFromString(state[0], "text/html").body.firstElementChild;
+            const style = original.getAttribute("style");
+            if (style === null) e.removeAttribute("style");
+            else e.setAttribute("style", style);
+            e.querySelector("[data-vertical-clipping-probe]")?.remove();
+            e.scrollTo({left:state[1],top:state[2],behavior:"instant"});
+        }""", before_scroll)
+    assert scroller.evaluate("e => [e.outerHTML, e.scrollLeft, e.scrollTop]") == before_scroll
+    assert svg.evaluate("e => e.outerHTML") == original
+
     # Two actual node labels, moved to the same coordinates without changing their text.
     first, third = labels.nth(0), labels.nth(2)
     pair = [selectors[1], selectors[3]]

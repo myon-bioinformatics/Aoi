@@ -56,7 +56,39 @@ class FigureFenceTests(unittest.TestCase):
                 svg = base64.b64decode(data, validate=True)
                 self.assertEqual(svg, figure_svg(spec))
                 self.assertTrue(ET.fromstring(svg).tag.endswith("svg"))
+                self.assertIn('class="dragowing-figure"', rendered)
+                self.assertIn('alt="DRAgoWing figure"', rendered)
                 self.assertNotIn("<script", rendered)
+
+    def test_multi_series_keeps_gaps_order_styles_and_detached_inputs(self):
+        series = [{"name": "観測", "x": [2, 0, 1], "y": [0, None, 2],
+                   "color": "#16a34a", "dash": "dot"},
+                  {"name": "比較", "x": [0, 2], "y": [1, 3], "mode": "markers"}]
+        shapes = [{"type": "line", "x0": 1, "x1": 1, "y0": 0, "y1": 3,
+                   "line": {"color": "#64748b"}}]
+        args = dict(series=series, title="比較", x_title="時刻", y_title="値", shapes=shapes)
+        spec = multi_series_figure(**args)
+        self.assertEqual(spec, figure_fence_spec(self.body("multi-series", args)))
+        first, second = spec["data"]
+        self.assertEqual(first["x"], [2, 0, 1])
+        self.assertEqual(first["y"], [0, None, 2])
+        self.assertEqual(first["line"], {"color": "#16a34a", "dash": "dot"})
+        self.assertEqual([t["mode"] for t in spec["data"]], ["lines", "markers"])
+        self.assertTrue(all(t["connectgaps"] is False for t in spec["data"]))
+        self.assertEqual(second["x"], [0, 2])
+        self.assertEqual(spec["layout"]["xaxis"]["title"]["text"], "時刻")
+        series[0]["x"][0] = 99
+        series[0]["y"][1] = 99
+        shapes[0]["line"]["color"] = "#ffffff"
+        self.assertEqual(first["x"], [2, 0, 1])
+        self.assertEqual(first["y"], [0, None, 2])
+        self.assertEqual(spec["layout"]["shapes"][0]["line"]["color"], "#64748b")
+        for invalid in ([], [None], [{}], [{"x": [1]}], [{"y": [1]}],
+                        [{"x": [0, 1], "y": [1]}],
+                        [{"x": [0], "y": [1], "mode": "text"}],
+                        [{"x": [0], "y": [float("inf")]}]):
+            with self.subTest(series=invalid), self.assertRaises(ValueError):
+                multi_series_figure(invalid)
 
     def test_stacked_bar_preserves_values_and_svg_colors(self):
         series = [{"name": "継承", "values": [100, 85], "color": "#27865e"},

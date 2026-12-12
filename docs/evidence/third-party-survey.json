@@ -903,7 +903,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1607,
+      "attribute_uses": 1613,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -914,8 +914,8 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 362,
-        "mark.skipif": 9,
+        "mark.parametrize": 366,
+        "mark.skipif": 11,
         "mark.usefixtures": 2,
         "param": 1,
         "raises": 648,
@@ -932,7 +932,7 @@
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 96,
+          "attribute_uses": 98,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -941,7 +941,7 @@
             "fixture": 4,
             "hookimpl": 1,
             "importorskip": 6,
-            "mark.parametrize": 40,
+            "mark.parametrize": 42,
             "mark.usefixtures": 2,
             "raises": 35
           },
@@ -965,12 +965,12 @@
           "import_sites": 16
         },
         "nagoyaction": {
-          "attribute_uses": 174,
+          "attribute_uses": 178,
           "attributes": {
             "fail": 21,
             "fixture": 8,
-            "mark.parametrize": 55,
-            "mark.skipif": 1,
+            "mark.parametrize": 57,
+            "mark.skipif": 3,
             "raises": 88,
             "skip": 1
           },
@@ -1209,7 +1209,7 @@
         "fail": 1,
         "fixture": 1,
         "importorskip": 1,
-        "mark.parametrize": 12,
+        "mark.parametrize": 14,
         "raises": 13
       },
       "dynamic_lines": [],
@@ -1814,7 +1814,8 @@
       "attributes": {
         "fail": 7,
         "fixture": 1,
-        "mark.parametrize": 12,
+        "mark.parametrize": 14,
+        "mark.skipif": 2,
         "raises": 20
       },
       "dynamic_lines": [],

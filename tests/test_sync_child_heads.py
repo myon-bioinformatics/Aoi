@@ -337,6 +337,61 @@ def test_preview_is_scoped_to_synchronization_changes(repositories, monkeypatch)
 
 
 
+@pytest.mark.parametrize("change", ["none", "commit", "staged", "unstaged", "untracked", "invalid-source", "missing-source", "git-error"])
+def test_follow_main_regenerates_only_a_candidate(repositories, tmp_path, monkeypatch, change):
+    import ci_checks
+
+    parent, _, _ = repositories
+    temp = tmp_path / "runner"
+    temp.mkdir()
+    source = temp / "follow-main-source.txt"
+    source.write_text(git(parent, "rev-parse", "HEAD") + "\n", encoding="utf-8")
+    monkeypatch.setenv("RUNNER_TEMP", str(temp))
+    monkeypatch.setattr(ci_checks, "ROOT", parent)
+    observed = []
+    monkeypatch.setattr(ci_checks, "checked", observed.append)
+    if change == "commit":
+        commit(parent, "root.txt", "changed")
+    elif change in {"staged", "unstaged"}:
+        (parent / "root.txt").write_text("changed", encoding="utf-8")
+        if change == "staged":
+            git(parent, "add", "--", "root.txt")
+    elif change == "untracked":
+        (parent / "new.txt").write_text("new", encoding="utf-8")
+    elif change == "invalid-source":
+        source.write_text("unknown", encoding="utf-8")
+        with pytest.raises(ValueError, match="invalid follow-main source SHA"):
+            ci_checks.follow_main_after()
+        assert observed == []
+        return
+    elif change == "missing-source":
+        source.unlink()
+        with pytest.raises(FileNotFoundError):
+            ci_checks.follow_main_after()
+        assert observed == []
+        return
+    elif change == "git-error":
+        original = ci_checks.subprocess.check_output
+
+        def unavailable(argv, *args, **kwargs):
+            if argv[:2] == ["git", "status"]:
+                raise ci_checks.subprocess.CalledProcessError(1, argv)
+            return original(argv, *args, **kwargs)
+
+        monkeypatch.setattr(ci_checks.subprocess, "check_output", unavailable)
+        with pytest.raises(ci_checks.subprocess.CalledProcessError):
+            ci_checks.follow_main_after()
+        assert observed == []
+        return
+    ci_checks.follow_main_after()
+    expected = [
+        [sys.executable, "-S", "scripts/stdlib_min.py", "survey", "--json", "docs/evidence/third-party-survey.json"],
+        ["uv", "run", "--locked", "python", "scripts/stdlib_min.py", "trace-surface", "collect",
+         "--out", "docs/evidence/trace-surfaces.json"],
+    ]
+    assert observed == ([] if change == "none" else expected)
+
+
 def test_schedule_uses_one_existing_follow_main_and_handoff():
     workflow = (ROOT / ".github/workflows/shared-tools-lock.yml").read_text()
     assert workflow.count("reusable-follow-main.yml@main") == 1

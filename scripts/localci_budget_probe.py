@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(ROOT))
+from nagoyaction import CI_ENERGY_RUNNER_VCPUS, ci_energy_estimate
 from nagoyalib import load_cli_args
 
 yourself = load_cli_args().load_vendored("nagoyaction_ci_yourself", ROOT / "vendor/yourself.py")
@@ -135,6 +136,8 @@ def memory_probe(env):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--runner-label", required=True, choices=sorted(CI_ENERGY_RUNNER_VCPUS),
+                        help="runs-on label of this job; prices each run's CPU time in estimated joules")
     args = parser.parse_args()
     env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1")
     env.pop("PYTEST_ADDOPTS", None)
@@ -173,6 +176,8 @@ def main():
                                 and result["memory_budget"]["memory_error_observed"])
     except (OSError, RuntimeError, subprocess.SubprocessError, ET.ParseError) as exc:
         result["error"] = str(exc)
+    for run in result["runs"]:
+        run.update(ci_energy_estimate(args.runner_label, cpu_seconds=run["child_cpu_seconds"]))
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"checks": result.get("baseline_check_count"), "runs": len(result["runs"]),
                       "unsharded_parity": result.get("unsharded_parity"),

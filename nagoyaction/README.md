@@ -216,6 +216,22 @@ Checks that pass with fixed values are switched to other values from that round'
 uv run --with pytest pytest -p nagoyaction --localci-repeat 10 --localci-round 3 --localci-seed 7
 ```
 
+Add `--localci-preserve-order` to keep pytest's collection order within the
+same seeded shard. This keeps collected classes together when their setup is
+expensive; the default still runs the shard in shuffled order. Shard membership
+does not change. The option requires a positive `--localci-repeat`, a
+`--localci-round` within that range and an integer `--localci-seed`; incomplete
+or invalid arguments fail before collection.
+
+```bash
+python -m pytest -p nagoyaction --localci-repeat 4 --localci-round 1 --localci-seed 7 --localci-preserve-order --junitxml=reports/round-1.xml
+```
+
+Independent processes must use the same collected tests and seed, execute every
+round from 1 through `repeat`, and write separate JUnit files. The plugin does
+not launch processes or verify coverage across their reports. Pytest retains
+its normal failure, collection-error and empty-shard exit codes.
+
 The references resolved are Aoi, `myon-bioinformatics/myon-bioinformatics`, the vendored `markdown` and `web-ui`, and the repositories listed in the repository root's `vendor.lock.json`. SHAs are not written in source. The GitHub Actions resolve job calls `python nagoyaction.py localci resolve --github-output` and passes the job output `sha` (Aoi) to checkout. Reusable workflow `uses:` can't be expressions, so they stay as pins in the file and localci compares them with the latest release.
 
 The pytest suite checks out the Aoi SHA resolved at run time into `.localci/aoi` and collects from there. After confirming HEAD is that SHA, it overlays this repository's tree on `nagoyaction/` and splits all of `tests/` into `--repeat` shards. Each shard's pytest runs in one process. When uv is missing, or to run only this repository's checks without fetching Aoi, use `--self-tests` (only `tests/test_localci.py`). `--pytest PATH` also doesn't check out Aoi. CI's local-ci job uses `--repeat 10 --strict`, uses `github.run_id` as the seed, and prints `localci seed=` at start. `--strict` fails stale SHA pins and `uses:` of setup actions or reusable workflows that are not SHAs. Major tags `vN` of non-setup `actions/*` such as checkout, upload-artifact, download-artifact, and cache are not failed.

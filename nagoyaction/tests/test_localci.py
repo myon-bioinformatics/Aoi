@@ -933,6 +933,89 @@ def test_pytest_plugin_shards_are_disjoint_and_cover_every_test(tmp_path):
     assert all(len(part) == 2 for part in seen)
 
 
+def test_pytest_plugin_preserves_collection_order_without_changing_shards(tmp_path):
+    classes = ("Alpha", "Beta", "Gamma")
+    declared = [f"{name}::test_{letter}" for name in classes for letter in "abcd"]
+    source = "import unittest\ndef record(value):\n    open('seen', 'a', encoding='utf-8').write(value + '\\n')\n"
+    for name in classes:
+        source += (f"class {name}(unittest.TestCase):\n"
+                   f"    @classmethod\n    def setUpClass(cls): record('setup:{name}')\n")
+        for letter in "abcd":
+            source += f"    def test_{letter}(self): record('{name}::test_{letter}')\n"
+    (tmp_path / "test_classes.py").write_text(source, encoding="utf-8")
+    env = {**os.environ, "PYTHONPATH": str(ROOT)}
+    observed = {}
+    for preserve in (False, True):
+        observed[preserve] = []
+        for round_no in range(1, 5):
+            marker = tmp_path / "seen"
+            marker.unlink(missing_ok=True)
+            proc = subprocess.run(
+                [sys.executable, "-m", "pytest", "-p", "nagoyaction", "-q", "test_classes.py",
+                 "--localci-repeat", "4", "--localci-round", str(round_no), "--localci-seed", "7",
+                 *(["--localci-preserve-order"] if preserve else [])],
+                cwd=tmp_path, env=env, capture_output=True, text=True, check=False,
+            )
+            assert proc.returncode == 0, proc.stdout + proc.stderr
+            events = marker.read_text(encoding="utf-8").splitlines()
+            seen = [event for event in events if not event.startswith("setup:")]
+            observed[preserve].append(seen)
+            if preserve:
+                assert seen == [node for node in declared if node in seen]
+                assert [event for event in events if event.startswith("setup:")] == [
+                    f"setup:{name}" for name in classes if any(node.startswith(name + "::") for node in seen)]
+        flat = [node for part in observed[preserve] for node in part]
+        assert sorted(flat) == declared
+        assert len(flat) == len(set(flat))
+        assert [len(part) for part in observed[preserve]] == [3, 3, 3, 3]
+    assert all(set(before) == set(after) for before, after in zip(observed[False], observed[True]))
+    assert observed[False] != observed[True]  # the default still uses shuffled order
+
+
+@pytest.mark.parametrize("repeat,round_no,seed", [
+    (None, None, None), (None, "1", "7"), ("4", None, "7"), ("4", "1", None),
+    ("0", "1", "7"), ("-1", "1", "7"), ("4", "0", "7"), ("4", "5", "7"),
+    ("4", "1", "bad"), ("4", "1", ""),
+])
+def test_pytest_plugin_preserve_order_rejects_incomplete_or_invalid_shards(tmp_path, repeat, round_no, seed):
+    (tmp_path / "test_unrun.py").write_text("raise RuntimeError('collection must not start')\n", encoding="utf-8")
+    argv = [sys.executable, "-m", "pytest", "-p", "nagoyaction", "--localci-preserve-order"]
+    for option, value in (("repeat", repeat), ("round", round_no), ("seed", seed)):
+        if value is not None:
+            argv.extend(["--localci-" + option, value])
+    proc = subprocess.run(argv, cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(ROOT)},
+                          capture_output=True, text=True, check=False)
+    assert proc.returncode == 4, proc.stdout + proc.stderr
+    assert "--localci-preserve-order requires" in proc.stderr
+    assert "collection must not start" not in proc.stdout + proc.stderr
+
+
+@pytest.mark.parametrize("round_no,code", [(1, 1), (2, 5)])
+def test_pytest_plugin_preserve_order_keeps_failure_and_empty_shard_evidence(tmp_path, round_no, code):
+    import xml.etree.ElementTree as ET
+
+    (tmp_path / "test_failure.py").write_text(
+        "import unittest\nclass Cases(unittest.TestCase):\n"
+        "    def test_bad(self): self.fail('failure survives sharding')\n", encoding="utf-8")
+    report, receipt = tmp_path / "result.xml", tmp_path / "outcomes.jsonl"
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest", "-p", "nagoyaction", "-q", "test_failure.py",
+         "--localci-repeat", "2", "--localci-round", str(round_no), "--localci-seed", "7",
+         "--localci-preserve-order", "--junitxml", str(report), "--localci-receipt", str(receipt)],
+        cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(ROOT)}, capture_output=True, text=True, check=False,
+    )
+    assert proc.returncode == code, proc.stdout + proc.stderr
+    cases = list(ET.parse(report).iter("testcase"))
+    if round_no == 1:
+        assert len(cases) == 1 and cases[0].attrib["name"] == "test_bad"
+        assert "failure survives sharding" in cases[0].find("failure").attrib["message"]
+        phases = [json.loads(line) for line in receipt.read_text(encoding="utf-8").splitlines()]
+        assert any(phase[1:3] == ["call", "failed"] for phase in phases)
+    else:
+        assert cases == []
+        assert not receipt.exists()
+
+
 def test_pytest_plugin_monkeypatches_substitute(tmp_path):
     (tmp_path / "test_sub.py").write_text(
         "import nagoyaction as localci\n"

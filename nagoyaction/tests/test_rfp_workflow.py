@@ -119,6 +119,74 @@ class RfpContract(unittest.TestCase):
         self.assertEqual([(x["code"], x["location"]) for x in findings],
                          [("imperative-input", "test.steps[3].with.script")])
 
+    def test_parallel_steps_preserve_declarative_policy_and_locations(self):
+        doc = workflow()
+        doc["jobs"]["test"]["steps"] = [{"parallel": [
+            {"run": "python -S first.py"},
+            {"uses": "actions/checkout@" + "a" * 40,
+             "with": {"path": "second"}},
+        ]}]
+        self.assertEqual(codes(doc), set())
+        doc["jobs"]["test"]["steps"][0]["parallel"] = [
+            {"run": "python -c 'print(1)'"},
+            {"uses": "actions/github-script@" + "a" * 40,
+             "with": {"script": "await github.rest.repos.get(context.repo)"}},
+        ]
+        findings = na.rfp_workflow_findings(doc, "ci.yml")
+        self.assertEqual([(x["code"], x["location"]) for x in findings], [
+            ("imperative-run", "test.steps[1].parallel[1]"),
+            ("imperative-input", "test.steps[1].parallel[2].with.script"),
+        ])
+
+    def test_parallel_artifact_producer_cannot_escape_collector_needs(self):
+        doc = workflow()
+        # The producer appears after the collector in this mapping; discovery
+        # must not depend on declaration order or the collector's ancestors.
+        doc["jobs"]["reports"] = {"steps": [{"parallel": [
+            {"uses": "actions/upload-artifact@" + "a" * 40,
+             "with": {"name": "parallel-report", "path": "report.xml"}},
+        ]}]}
+        collector = doc["jobs"]["failure-identity"]
+        collector["with"]["expected-reports"] = '["parallel-report/report.xml"]'
+        findings = na.rfp_workflow_findings(doc, "ci.yml")
+        self.assertEqual([(x["code"], x["location"], x["detail"]) for x in findings], [
+            ("producer-needs", "failure-identity", "include upstream producer reports"),
+        ])
+        collector["needs"].append("reports")
+        self.assertEqual(codes(doc), set())
+
+    def test_malformed_parallel_steps_remain_unverified(self):
+        cycle = [{"parallel": None}]
+        cycle[0]["parallel"] = cycle
+        for value, location in (
+            ({"run": "python -S tool.py"}, "test.steps[1].parallel"),
+            (None, "test.steps[1].parallel"),
+            (["python -S tool.py"], "test.steps[1].parallel[1]"),
+            ([{"parallel": [{"run": "python -S tool.py"}]}],
+             "test.steps[1].parallel[1].parallel"),
+            (cycle, "test.steps[1].parallel[1].parallel"),
+        ):
+            with self.subTest(value=value):
+                doc = workflow()
+                doc["jobs"]["test"]["steps"] = [{"parallel": value}]
+                findings = na.rfp_workflow_findings(doc, "ci.yml")
+                self.assertEqual([(x["code"], x["location"]) for x in findings],
+                                 [("unverified", location)])
+
+    def test_background_commands_keep_policy_checks_at_the_native_step(self):
+        doc = workflow()
+        doc["jobs"]["test"]["steps"] = [
+            {"id": "worker", "run": "python -S tool.py", "background": True},
+            {"wait": "worker"}, {"wait-all": True}, {"cancel": "worker"},
+        ]
+        # Native syntax, target validity and lifecycle are the linter/runner's
+        # responsibility. RFP still inspects the background command itself.
+        self.assertEqual(codes(doc), set())
+        doc["jobs"]["test"]["steps"][0]["run"] = "python -c 'print(1)'"
+        findings = na.rfp_workflow_findings(doc, "ci.yml")
+        self.assertEqual([(x["code"], x["location"]) for x in findings],
+                         [("imperative-run", "test.steps[1]")])
+
     def test_missing_producer_and_failure_gate(self):
         doc = workflow()
         collector = doc["jobs"]["failure-identity"]
@@ -260,6 +328,24 @@ class RfpContract(unittest.TestCase):
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
             self.assertEqual(json.loads(result.stdout)["findings"][0]["location"], "shared.with.check")
+            parallel_yaml = (
+                "name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n"
+                "    steps:\n      - parallel:\n"
+                "          - run: python -S first.py\n"
+                "          - run: python -S second.py\n"
+            )
+            for command, expected in (("python -S first.py", 0),
+                                      ("python -c 'print(1)'", 1)):
+                with self.subTest(parallel_command=command):
+                    path.write_text(parallel_yaml.replace("python -S first.py", command),
+                                    encoding="utf-8")
+                    result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+                    self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                    report = json.loads(result.stdout)
+                    self.assertEqual(report["ok"], expected == 0)
+                    if expected:
+                        self.assertEqual([(x["code"], x["location"]) for x in report["findings"]],
+                                         [("imperative-run", "test.steps[1].parallel[1]")])
             path.write_text("jobs: [\n", encoding="utf-8")
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)

@@ -4432,16 +4432,37 @@ def pytest_addoption(parser):
     parser.addoption("--localci-repeat", type=int, default=None)
     parser.addoption("--localci-round", type=int, default=None)
     parser.addoption("--localci-seed", default=None)
+    parser.addoption("--localci-preserve-order", action="store_true",
+                     help="keep collection order within the seeded shard; requires repeat, round and seed")
     parser.addoption("--localci-round-seed", default=None)
     parser.addoption("--localci-receipt", default=None, help=argparse.SUPPRESS)
     parser.addoption("--localci-activate", action="store_true")
 
 
+def pytest_cmdline_main(config):
+    # A non-None return short-circuits pytest's normal command-line main.
+    # Exit code 4 is pytest's documented usage error; no pytest import is needed.
+    if config.getoption("localci_preserve_order"):
+        repeat = config.getoption("localci_repeat")
+        round_no = config.getoption("localci_round")
+        raw = config.getoption("localci_seed")
+        try:
+            int(raw)
+            valid = repeat is not None and repeat >= 1 and round_no is not None and 1 <= round_no <= repeat
+        except (TypeError, ValueError):
+            valid = False
+        if not valid:
+            print("ERROR: --localci-preserve-order requires --localci-repeat >= 1, "
+                  "--localci-round within 1..repeat and an integer --localci-seed", file=sys.stderr)
+            return 4
+    return None
+
+
 def pytest_configure(config):
     global _active_rng
+    raw = config.getoption("localci_seed")
     if path := config.getoption("localci_receipt"):
         config.pluginmanager.register(_PytestReceiptWriter(path), name="localci-receipt-writer")
-    raw = config.getoption("localci_seed")
     if raw is None or raw == "":
         return
     config._localci_previous_rng = _active_rng  # pytest を import せずに、終わりに元へ戻す
@@ -4474,7 +4495,8 @@ def pytest_collection_modifyitems(config, items):
     chosen = shard_for_round(ids, int(repeat), int(round_no), int(raw_seed))
     order = {node: index for index, node in enumerate(chosen)}
     selected = [item for item in items if item.nodeid in order]
-    selected.sort(key=lambda item: order[item.nodeid])
+    if not config.getoption("localci_preserve_order"):
+        selected.sort(key=lambda item: order[item.nodeid])
     deselected = [item for item in items if item.nodeid not in order]
     items[:] = selected
     if deselected:

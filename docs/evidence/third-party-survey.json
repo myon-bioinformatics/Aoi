@@ -75,24 +75,24 @@
       "import_sites": 2
     },
     "btklib": {
-      "attribute_uses": 43,
+      "attribute_uses": 46,
       "attributes": {
         "element_overlay.render_svg_overlay": 1,
         "platform_adapter.contains_box": 8,
         "platform_adapter.evaluate_layout_checkpoint": 16,
-        "platform_adapter.horizontal_scroll_checkpoint": 5,
+        "platform_adapter.horizontal_scroll_checkpoint": 8,
         "platform_adapter.layout_checkpoint": 8,
         "svg_text.evaluate_svg_text": 1,
         "svg_text.observe_svg_text": 4
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 43,
+          "attribute_uses": 46,
           "attributes": {
             "element_overlay.render_svg_overlay": 1,
             "platform_adapter.contains_box": 8,
             "platform_adapter.evaluate_layout_checkpoint": 16,
-            "platform_adapter.horizontal_scroll_checkpoint": 5,
+            "platform_adapter.horizontal_scroll_checkpoint": 8,
             "platform_adapter.layout_checkpoint": 8,
             "svg_text.evaluate_svg_text": 1,
             "svg_text.observe_svg_text": 4
@@ -1547,7 +1547,7 @@
       "attributes": {
         "element_overlay.render_svg_overlay": 1,
         "platform_adapter.evaluate_layout_checkpoint": 14,
-        "platform_adapter.horizontal_scroll_checkpoint": 4,
+        "platform_adapter.horizontal_scroll_checkpoint": 7,
         "platform_adapter.layout_checkpoint": 7,
         "svg_text.evaluate_svg_text": 1,
         "svg_text.observe_svg_text": 1

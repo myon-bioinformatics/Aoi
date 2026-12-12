@@ -332,8 +332,9 @@ def observe(page, report):
         assert not scroll["ok"] and scroll["allow_overlap_ok"], scroll
         # Reject an unverified scroll receipt even if overlap is permitted.
         failed_scroll = dict(scroll["scroll"], ok=False, failed=["unobserved"])
+        within = {"svg": svg.bounding_box()}
         assert not evaluate_layout_checkpoint(
-            fault, allow_overlap=True, within={"svg": svg.bounding_box()},
+            fault, allow_overlap=True, within=within,
             local_scroll=failed_scroll)["ok"], scroll
         # Corrupt only the right boundary of the actual successful receipt.
         # Both policies must reject it without another browser observation.
@@ -346,7 +347,7 @@ def observe(page, report):
         for policy in (False, True):
             try:
                 evaluate_layout_checkpoint(
-                    fault, allow_overlap=policy, within={"svg": svg.bounding_box()},
+                    fault, allow_overlap=policy, within=within,
                     local_scroll={**receipt, "bounds": bounds})
             except ValueError as error:
                 assert "inconsistent successful local scroll receipt" in str(error), error

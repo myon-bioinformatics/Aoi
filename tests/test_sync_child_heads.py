@@ -177,10 +177,20 @@ def test_missing_push_adopts_only_verified_direct_parent(repositories):
         return {"state": "unknown", "reason": "parent_already_locked"}
 
     head = git(parent, "rev-parse", "HEAD")
-    held = prepare(parent, child, provider_ci=(observe, admit, already_locked))
-    assert held["children"][0]["status"] == "held"
-    assert git(parent, "rev-parse", "HEAD") == head
-    sync.verify(parent, sync.registry(parent), held, admit=admit)
+    def unadmitted(name, sha, locked, *, verify):
+        assert locked == [selected]
+        return {"state": "success", "reason": "verified_direct_parent",
+                "parent_sha": selected, "verification": {"state": "success"}}
+
+    for selection, reason in ((already_locked, "parent_already_locked"),
+                              (unadmitted, "parent_ci_not_admitted")):
+        held = prepare(parent, child, provider_ci=(observe, admit, selection))
+        row = held["children"][0]
+        assert row["status"] == "held" and row["parent_hold_reason"] == reason
+        assert row["upstream_ci"]["head_sha"] == requested
+        assert "parent_selection" not in row and "requested_ci" not in row
+        assert git(parent, "rev-parse", "HEAD") == head
+        sync.verify(parent, sync.registry(parent), held, admit=admit)
 
 
 def test_held_child_does_not_prevent_another_verified_child(repositories):

@@ -715,6 +715,73 @@ def test_parse_collect_only_and_collection(tmp_path):
     assert limits
 
 
+def test_strict_local_selection_rejects_missing_pytest_path(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(na, "SOURCES", ())
+    assert na.localci_main([
+        "run", "--root", str(tmp_path), "--strict", "--pytest", "missing_tests",
+    ]) == 1
+    assert "missing_tests" in capsys.readouterr().err
+
+
+def test_strict_local_selection_rejects_partial_collection_before_execution(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(na, "SOURCES", ())
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    (tmp_path / "test_ok.py").write_text(
+        "from pathlib import Path\ndef test_ok(): Path('ran').touch()\n", encoding="utf-8",
+    )
+    (tmp_path / "test_bad.py").write_text("import does_not_exist_localci\n", encoding="utf-8")
+    assert na.localci_main([
+        "run", "--root", str(tmp_path), "--strict",
+        "--pytest", "test_ok.py", "--pytest", "test_bad.py",
+    ]) == 1
+    assert "ERROR collecting test_bad.py" in capsys.readouterr().err
+    assert not (tmp_path / "ran").exists()
+
+
+@pytest.mark.parametrize("returncode,nodeids", [(2, "test_ok.py::test_ok\n"), (5, ""), (0, "")])
+def test_strict_local_selection_rejects_unsummarized_collection_exit(tmp_path, returncode, nodeids):
+    (tmp_path / "test_ok.py").touch()
+    with pytest.raises(na.LocalCIError, match="pytest collection"):
+        na.build_checks(tmp_path, pytest_paths=["test_ok.py"], skip_pytest=False,
+                        strict=True, runner=lambda *args, **kwargs: Proc(returncode, nodeids))
+
+
+def test_strict_missing_pytest_cli_fails_before_runtime_and_network(tmp_path):
+    result = subprocess.run([
+        sys.executable, "-S", str(ROOT / "nagoyaction.py"), "localci", "run", "--strict",
+        "--root", str(tmp_path), "--pytest", "missing_tests",
+    ], capture_output=True, text=True, timeout=10)
+    assert result.returncode == 1
+    assert "pytest selection incomplete: pytest path がない: missing_tests" in result.stderr
+    assert not (tmp_path / ".localci").exists()
+
+
+def test_strict_local_selection_rejects_missing_pytest_runtime(tmp_path, monkeypatch):
+    (tmp_path / "test_ok.py").touch()
+    monkeypatch.setattr(na, "importlib_pytest", lambda: None)
+    with pytest.raises(na.LocalCIError, match="pytest が見つからない"):
+        na.build_checks(tmp_path, pytest_paths=["test_ok.py"], skip_pytest=False, strict=True)
+
+
+def test_local_selection_keeps_report_only_limits_and_explicit_skip(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(na, "SOURCES", ())
+    checks, limits = na.build_checks(tmp_path, pytest_paths=["missing_tests"], skip_pytest=False)
+    assert not checks and any("missing_tests" in limit for limit in limits)
+    assert na.localci_main([
+        "run", "--root", str(tmp_path), "--strict", "--skip-pytest", "--pytest", "missing_tests",
+    ]) == 0
+    assert "pytest path" not in capsys.readouterr().out
+
+
+def test_strict_local_selection_allows_valid_tests_without_workflows_and_empty_shards(tmp_path, monkeypatch):
+    monkeypatch.setattr(na, "SOURCES", ())
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    (tmp_path / "test_ok.py").write_text("def test_ok(): pass\n", encoding="utf-8")
+    assert na.localci_main([
+        "run", "--root", str(tmp_path), "--strict", "--pytest", "test_ok.py", "--repeat", "3",
+    ]) == 0
+
+
 def _workflow_job(text: str, name: str) -> str:
     lines = text.splitlines(keepends=True)
     start = next(index for index, line in enumerate(lines) if line.startswith(f"  {name}:"))

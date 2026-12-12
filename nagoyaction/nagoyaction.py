@@ -3667,8 +3667,10 @@ def collect_pytest(paths: list[str], root: Path, runner=subprocess.run) -> tuple
     for line in ((out.stdout or "") + "\n" + (out.stderr or "")).splitlines():
         if "ERROR collecting" in line or line.startswith("ERROR "):
             limits.append(line.strip())
-    if out.returncode != 0 and not nodeids and not limits:
-        limits.append("pytest collection failed")
+    if out.returncode != 0 and not limits:
+        limits.append(f"pytest collection failed (exit {out.returncode})")
+    if not nodeids and not limits:
+        limits.append("pytest collection is empty")
     return nodeids, limits
 
 
@@ -3890,13 +3892,13 @@ def full_suite(pytest_paths: list[str] | None, skip_pytest: bool, self_tests: bo
 
 
 def prepare_pytest(root: Path, *, pytest_paths: list[str] | None, skip_pytest: bool, self_tests: bool,
-                   aoi_ref: str, runner, emit) -> tuple[list[Check], list[str], Path, list[str], Resolved | None]:
+                   aoi_ref: str, runner, emit, strict: bool = False) -> tuple[list[Check], list[str], Path, list[str], Resolved | None]:
     """検査一覧、pytest の cwd、コマンド前置、checkout 済みの Aoi 解決結果を返す。"""
     if not full_suite(pytest_paths, skip_pytest, self_tests):
         paths = pytest_paths
         if self_tests and not paths:
             paths = ["tests/test_localci.py"]
-        checks, limits = build_checks(root, pytest_paths=paths, skip_pytest=skip_pytest, runner=runner)
+        checks, limits = build_checks(root, pytest_paths=paths, skip_pytest=skip_pytest, runner=runner, strict=strict)
         return checks, limits, root, [sys.executable, "-m", "pytest"], None
     source = next(item for item in SOURCES if item.key == "aoi")
     ref = aoi_ref or os.environ.get("AOI_REF_INPUT", "")
@@ -3918,11 +3920,12 @@ def prepare_pytest(root: Path, *, pytest_paths: list[str] | None, skip_pytest: b
 
 
 def build_checks(root: Path, *, pytest_paths: list[str] | None, skip_pytest: bool,
-                 runner=subprocess.run) -> tuple[list[Check], list[str]]:
+                 runner=subprocess.run, strict: bool = False) -> tuple[list[Check], list[str]]:
     checks, limits = workflow_checks(root)
     if not skip_pytest:
         paths = pytest_paths or ["tests"]
         existing = []
+        pytest_limits = []
         for path in paths:
             candidate = Path(path)
             if not candidate.is_absolute():
@@ -3930,12 +3933,15 @@ def build_checks(root: Path, *, pytest_paths: list[str] | None, skip_pytest: boo
             if candidate.exists():
                 existing.append(str(path))
             else:
-                limits.append(f"pytest path がない: {path}")
+                pytest_limits.append(f"pytest path がない: {path}")
         if existing:
             nodeids, extra = collect_pytest(existing, root, runner)
-            limits.extend(extra)
+            pytest_limits.extend(extra)
             for nodeid in nodeids:
                 checks.append(Check(f"pytest:{nodeid}", "pytest", nodeid))
+        if strict and pytest_limits:
+            raise LocalCIError("pytest selection incomplete: " + "; ".join(pytest_limits))
+        limits.extend(pytest_limits)
     return checks, limits
 
 
@@ -4218,7 +4224,7 @@ def run_local(root: Path, *, repeat: int, seed: int | None, keep_going: bool, st
     emit(f"localci seed={master}")
     checks, limits, pytest_cwd, pytest_prefix, aoi_resolved = prepare_pytest(
         root, pytest_paths=pytest_paths, skip_pytest=skip_pytest, self_tests=self_tests,
-        aoi_ref=aoi_ref, runner=runner, emit=emit,
+        aoi_ref=aoi_ref, runner=runner, emit=emit, strict=strict,
     )
     if kinds is not None:
         checks = [check for check in checks if check.kind in kinds]
@@ -4332,7 +4338,7 @@ def _localci_parser(prog: str | None = None) -> argparse.ArgumentParser:
     run.add_argument("--repeat", type=_positive, default=1, help="シャード数。各検査は全ラウンドで一度だけ走る")
     run.add_argument("--seed", type=int, default=None, help="シャッフルと入力の差し替えを再現する")
     run.add_argument("--keep-going", action="store_true", help="失敗したあとも残りのラウンドを実行する")
-    run.add_argument("--strict", action="store_true", help="古い SHA ピンを失敗にする。setup 以外の actions/* の vN は許す")
+    run.add_argument("--strict", action="store_true", help="古い SHA ピンと pytest 対象の欠落・収集失敗を失敗にする。setup 以外の actions/* の vN は許す")
     run.add_argument("--root", type=Path, default=None, help="検査するリポジトリ。既定は今いるディレクトリ")
     run.add_argument("--pytest", dest="pytest_paths", action="append", default=None,
                      help="このリポジトリ内の pytest パス。指定すると Aoi は checkout しない")

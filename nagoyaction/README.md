@@ -220,6 +220,13 @@ The references resolved are Aoi, `myon-bioinformatics/myon-bioinformatics`, the 
 
 The pytest suite checks out the Aoi SHA resolved at run time into `.localci/aoi` and collects from there. After confirming HEAD is that SHA, it overlays this repository's tree on `nagoyaction/` and splits all of `tests/` into `--repeat` shards. Each shard's pytest runs in one process. When uv is missing, or to run only this repository's checks without fetching Aoi, use `--self-tests` (only `tests/test_localci.py`). `--pytest PATH` also doesn't check out Aoi. CI's local-ci job uses `--repeat 10 --strict`, uses `github.run_id` as the seed, and prints `localci seed=` at start. `--strict` fails stale SHA pins and `uses:` of setup actions or reusable workflows that are not SHAs. Major tags `vN` of non-setup `actions/*` such as checkout, upload-artifact, download-artifact, and cache are not failed.
 
+For local `--pytest PATH` and `--self-tests` selections, `--strict` also fails with
+exit 1 before execution when a requested path or pytest is missing, collection
+fails (even if some nodes were found), or no tests were collected. Without
+`--strict`, those collection limits remain report-only. `--skip-pytest` explicitly
+omits test collection; a checkout without workflows and empty shards around a
+valid test selection remain supported.
+
 ```bash
 python nagoyaction.py localci run --self-tests
 python nagoyaction.py localci run --pytest tests/test_localci.py

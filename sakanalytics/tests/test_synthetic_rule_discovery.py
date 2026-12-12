@@ -6,14 +6,31 @@ import pytest
 from sakalib.synthetic_rule_discovery import characterize, discover, features, predictions, score
 
 
-def test_confusion_counts_and_counterexample_identity():
-    rows=[dict(unit_id=str(i),upper_half=upper) for i,upper in enumerate([False,True,False,True])]
-    r=score(rows,[True,True,False,False])
-    assert (r['tp'],r['fp'],r['fn'],r['tn'])==(1,1,1,1)
-    assert r['precision']==r['recall']==.5
-    assert r['ids']['fp']==['1'] and r['ids']['fn']==['2']
-    with pytest.raises(ValueError):score(rows,[True])
-    assert score(rows,[False]*4)['precision'] is None
+@pytest.mark.parametrize('counts, precision, recall, mcc', [
+    ((1, 1, 1, 1), .5, .5, 0.),
+    ((2, 0, 0, 3), 1., 1., 1.),
+    ((0, 2, 3, 0), 0., 0., -1.),
+    ((3, 1, 2, 4), .75, .6, .408248290463863),
+    ((2, 0, 3, 0), 1., .4, None),
+    ((0, 0, 2, 3), None, 0., None),
+    ((0, 3, 0, 2), 0., None, None),
+    ((0, 0, 0, 0), None, None, None),
+])
+def test_confusion_counts_and_counterexample_identity(counts, precision, recall, mcc):
+    rows, hits, groups = [], [], {}
+    for key, count, hit, upper in zip(('tp', 'fp', 'fn', 'tn'), counts,
+                                     (True, True, False, False), (False, True, False, True)):
+        groups[key] = [f'{key}-{i}' for i in range(count)]
+        rows.extend(dict(unit_id=uid, upper_half=upper) for uid in groups[key])
+        hits.extend([hit] * count)
+    result = score(rows, hits)
+    assert list(result) == ['tp', 'fp', 'fn', 'tn', 'precision', 'recall', 'mcc', 'ids']
+    assert tuple(result[key] for key in groups) == counts
+    assert result['ids'] == groups
+    assert result['precision'] == precision and result['recall'] == recall
+    assert result['mcc'] == (pytest.approx(mcc) if mcc is not None else None)
+    with pytest.raises(ValueError, match='prediction length mismatch'):
+        score(rows, [*hits, True])
 
 
 def test_unknown_feature_refuses_silent_negative():

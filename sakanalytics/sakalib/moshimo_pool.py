@@ -28,9 +28,9 @@ from __future__ import annotations
 import argparse
 import bisect
 from collections import Counter
+from functools import lru_cache
 import itertools
 import json
-import math
 from pathlib import Path
 import sys
 import tomllib
@@ -98,12 +98,6 @@ def _mask(rows: list[dict], conds: list[dict]) -> int:
     return mask
 
 
-def _mcc(a: int, b: int, c: int, d: int) -> tuple[float, bool]:
-    """MCC of the table, and whether a margin is empty (rule_search scores that 0.0 without saying so)."""
-    q = (a + b) * (a + c) * (b + d) * (c + d)
-    return ((a * d - b * c) / math.sqrt(q), False) if q else (0.0, True)
-
-
 def _logic_key(groups: list[list[dict]]) -> str:
     """rule_search's tie-break: only col, op and value count (records of where a condition came from do not)."""
     slim = [[c if set(c) == {"col", "op", "value"} else {k: c[k] for k in ("col", "op", "value")} for c in g] for g in groups]
@@ -147,13 +141,17 @@ def scan(rows: list[dict], target: list[dict], candidates: list[dict], *, max_te
         bisect.insort(bucket, (key, row), key=lambda t: t[0])
         del bucket[size:]
 
+    classification_metrics = lru_cache(maxsize=128)(_pyth.classification_metrics)
     for k in range(1, max_terms + 1):
         for combo in itertools.combinations(terms, k):
             m = 0
             for _, tm in combo:
                 m |= tm
             a, b, c, d = (m & y).bit_count(), (m & ~y & full).bit_count(), (~m & y & full).bit_count(), n - (m | y).bit_count()
-            mcc, empty = _mcc(a, b, c, d)
+            mcc = classification_metrics(a, b, c, d)["mcc"]
+            empty = mcc is None
+            if empty:
+                mcc = 0.0  # Retain rule_search's ranking convention and report it below.
             total += 1
             silent += empty
             zero = "".join(cell for cell, v in zip("abcd", (a, b, c, d)) if v == 0)

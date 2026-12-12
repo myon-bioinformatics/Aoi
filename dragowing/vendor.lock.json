@@ -13,7 +13,7 @@
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "0d185de04634f154247b68290a315575f4c9b7b8",
+      "commit": "1f3487d54b2c96bdacad5c0eb36c27b52c89b3b9",
       "source": "LICENSE",
       "destination": "vendor/gh_identity/LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -49,20 +49,20 @@
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "0d185de04634f154247b68290a315575f4c9b7b8",
+      "commit": "1f3487d54b2c96bdacad5c0eb36c27b52c89b3b9",
       "source": "gh_identity.py",
       "destination": "vendor/gh_identity/gh_identity.py",
-      "blob_sha": "f861197fa182976f8944250b0052044c770c7c33",
-      "sha256": "d09aa1328f70d7938777b584caee4ee664adb05fe3adf21cb13e88a1a0c2aa71"
+      "blob_sha": "5df3eaa53e76ed0994ea88cdb3315876d26ec826",
+      "sha256": "ff9532fb403ec7931d794f9c55287328e07d62430205e0dc6b82ac30f2426958"
     },
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "2773205c5f0c7f8d8074ac94c85c11a9b032f7b6",
+      "commit": "daffa8363395b90bcc18a65df8f84cd1daf4ddc1",
       "source": "markdown.py",
       "destination": "vendor/markdown/markdown.py",
-      "blob_sha": "242bb70be341784be7adcfaf8c3d2b3dc4eab222",
-      "sha256": "ab1419da32419817d9fda40218ac9792abe2055b81ff5adedce956c8fc2a2b5d"
+      "blob_sha": "792f37dc2d67e2979b6462288261835aa2cfe749",
+      "sha256": "508166e947823c177d13935b866c157d39676ea0cb26052a48cdffbec08a5eac"
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",
@@ -94,16 +94,16 @@
     {
       "repository": "myon-bioinformatics/yourself",
       "ref": "main",
-      "commit": "5e2dd5a2cb506adf8ea3c1990a8274bf2c7cdfae",
+      "commit": "529d4028dfc8041f120420529c0a7a2e7bd65204",
       "source": "yourself.py",
       "destination": "vendor/yourself/yourself.py",
-      "blob_sha": "e9eb66b982cfa897068d86bc09959eedc62ce4e1",
-      "sha256": "a39992c165c563669f45db5ef15c5d4aa84756bb7c64af9a33b83fd3ad575787"
+      "blob_sha": "c0378e5fa02672775bd817b7e21b705bb670d3f9",
+      "sha256": "beab843dc3d00c845cb66577d19630496ed65ff914f606487dacb0f8241be01b"
     },
     {
       "repository": "myon-bioinformatics/yourself",
       "ref": "main",
-      "commit": "5e2dd5a2cb506adf8ea3c1990a8274bf2c7cdfae",
+      "commit": "529d4028dfc8041f120420529c0a7a2e7bd65204",
       "source": "LICENSE",
       "destination": "vendor/yourself/LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",

@@ -426,6 +426,10 @@ a command-success assertion, or a JUnit testcase-time sum. The projection
 omits timestamps, so it alone cannot establish wait or run wall time.
 The caller must verify attempt/plan identity, clock and measurement scope;
 the X-ray does not verify provenance or infer missing events.
+An optional per-job `runner` label and `cpu_s` add `estimated_joules` and
+`energy_time_basis` to that job's observation (see Estimated CI energy);
+without a runner or any time evidence both stay `None`. The X-ray describes
+one attempt, so it has no retry-waste column; the retry ledger has one.
 
 ### Relocation acceptance checks (RFP)
 
@@ -738,6 +742,51 @@ The flattened export is for inspection, not a retry ledger: later diagnosis
 hashes bind the physical representation at the time of their creation.
 A trusted single writer is required; this is not a concurrent audit database,
 a malicious-tampering proof, or a filesystem crash-durability guarantee.
+
+### Estimated CI energy (no power meter)
+
+Hosted runners expose no power measurement, so every joule here is an
+estimate. The constants and their published sources live only in
+`nagoyaction.py` (`CI_ENERGY_RUNNER_VCPUS`, `CI_ENERGY_MAX_WATTS_PER_VCPU_BY_CLOUD`,
+`CI_ENERGY_WATTS_PER_VCPU`, `CI_ENERGY_RISE_THRESHOLD_PERCENT`):
+
+- vCPUs per label: GitHub Docs "GitHub-hosted runners reference", standard
+  runners for public repositories (Linux x64 labels only; others are refused).
+- Watts per vCPU at full load: Cloud Carbon Footprint methodology, Compute
+  "Max Watts" per provider (AWS 3.5, Azure 3.76, GCP 4.26). Linux runners use
+  a multi-cloud pool, so the largest figure, 4.26, is used: an upper bound.
+
+`nagoyaction.ci_energy_estimate(runner_label, *, cpu_seconds=None, wall_seconds=None, measured_vcpus=None)`
+returns `estimated_joules` (unrounded float), `energy_time_basis`,
+`runner_label`, `vcpus` and `vcpus_source`. `vcpus` is `measured_vcpus` (a positive
+int the caller observed on the executing runner; `vcpus_source` is `"measured"`)
+or else the label's table entry (`"table"`). CPU time is preferred and is already summed over
+cores, so it is priced once per core-second; wall-clock time is priced for
+every vCPU of the label. Do not add totals of different bases together.
+
+`nagoyaction.ci_energy_rise_exceeds(previous_joules, current_joules, *, threshold_percent=CI_ENERGY_RISE_THRESHOLD_PERCENT)`
+compares two periods exactly and returns `exceeded` (rise strictly above the
+threshold), `rise_percent` (`None` for a rise from zero, which exceeds any
+threshold) and `threshold_percent`. The default 20 is a policy choice, not a
+published figure.
+
+The `localci-budget.json` artifact of the `local-ci` job adds these five
+fields to every run (CPU basis, label `ubuntu-latest`). The probe measures the
+vCPU count with the pinned `vendor/yourself.py` `resource_facts()` (usable CPUs by
+scheduler affinity, else the CPU count) and records them as `runner_cpu_facts`;
+if neither is available the table entry is used. yourself reports no CPU model,
+so none is recorded. The X-ray and the retry ledger do not run on a measured
+runner and always report `vcpus_source` `"table"`. For the retry ledger:
+
+```sh
+olnm nagoyaction ledger energy ci.jsonl --runner-label ubuntu-latest
+```
+
+prints one row per attempt of the verified, restored history:
+`estimated_joules` from the receipts' `elapsed_ms` (wall basis, priced for the
+runner label you name; the ledger does not record where it ran) and
+`wasted_retry_joules`, the energy of failed receipts in an attempt that a
+later retry superseded. The ledger itself is not rewritten.
 
 ### Checkout scope conformance
 

@@ -1152,6 +1152,11 @@ class RfpContract(unittest.TestCase):
             self.assertEqual(again["archives"], 2)
             self.assertEqual(cli("ledger", "history", ledger).stdout.encode("utf-8"), expanded)
             self.assertFalse(json.loads(cli("ledger", "verify", ledger).stdout)["execution_verified"])
+            # Energy reads the restored history: three attempts, two superseded by a retry.
+            energy = json.loads(cli("ledger", "energy", ledger, "--runner-label", "ubuntu-latest").stdout)
+            self.assertEqual([row["retry_of"] for row in energy["attempts"]],
+                             [None, *[row["run_id"] for row in energy["attempts"][:2]]])
+            self.assertEqual(energy["attempts"][-1]["wasted_retry_joules"], 0.0)
             self.assertFalse(list(root.glob(".ledger-*")))
             # Tamper with stored payload while retaining the original digest,
             # then recompute the envelope to exercise CCCC's inner validation.

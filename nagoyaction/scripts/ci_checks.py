@@ -162,6 +162,7 @@ def _cmd_verify_localci_budgets(args: argparse.Namespace) -> int:
         cli_args.Command([
             "uv", "run", "--project", "tools/localci-env", "--locked", "--no-sync",
             "python", "scripts/localci_budget_probe.py", args.budget_json,
+            "--runner-label", args.runner_label,
         ]),
         cwd=ROOT,
         env=env,
@@ -218,6 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     p_bd = sub.add_parser("verify-localci-budgets", help="Sync localci-env and run same-seed budget probe")
     p_bd.add_argument("--faults-junit", required=True)
     p_bd.add_argument("--budget-json", required=True)
+    p_bd.add_argument("--runner-label", required=True)
     p_bd.set_defaults(func=_cmd_verify_localci_budgets)
 
     p_fm = sub.add_parser("follow-main-check", help="Clone Aoi shallow, overlay nagoyaction/, and run pytest")

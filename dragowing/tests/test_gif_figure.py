@@ -48,6 +48,10 @@ class GifFigureTests(unittest.TestCase):
         with patch("draglib.gif.encode_gif", wraps=encode_gif) as encoder:
             html = figure_fence_html(body)
             encoder.assert_called_once()
+        self.assertIn('class="dragowing-figure"', html)
+        self.assertIn('alt="DRAgoWing animated figure"', html)
+        self.assertIn('style="max-width:100%;height:auto"', html)
+        self.assertNotIn("<script", html)
         match = re.search(r'src="data:image/gif;base64,([^"]+)"', html)
         self.assertIsNotNone(match)
         decoded = base64.b64decode(match.group(1))

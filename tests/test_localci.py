@@ -3,7 +3,7 @@
 末尾は任意の self-test 環境（tools/localci-env, docs/nano-localci-tests.md）が Aoi の研究用依存から独立していることの確認。
 """
 
-import hashlib, io, json, os, random, subprocess, sys, tarfile, tomllib, urllib.error
+import hashlib, io, json, os, random, subprocess, sys, tarfile, tomllib, urllib.error, zipfile
 from pathlib import Path
 
 import pytest
@@ -414,15 +414,15 @@ def test_env_file_github_output_and_provenance(tmp_path, monkeypatch):
     assert f"AOI_SHA={SHA_A}" in (tmp_path / "refs.env").read_text(encoding="utf-8")
 
 
-_LATEST = "https://api.github.com/repos/rhysd/actionlint/releases/latest"
-_ASSET = "actionlint_9.9.9_linux_amd64.tar.gz"
+_LATEST = "https://api.github.com/repos/jdx/jactionlint/releases/latest"
+_ASSET = "jactionlint_9.9.9_linux_amd64.tar.gz"
 
 
 def _actionlint_blob():
-    payload = b"#!/bin/sh\necho actionlint\n"
+    payload = b"#!/bin/sh\necho jactionlint\n"
     archive = io.BytesIO()
     with tarfile.open(fileobj=archive, mode="w:gz") as tar:
-        info = tarfile.TarInfo("actionlint")
+        info = tarfile.TarInfo("jactionlint")
         info.size = len(payload)
         info.mode = 0o755
         tar.addfile(info, io.BytesIO(payload))
@@ -432,7 +432,7 @@ def _actionlint_blob():
     checksum_digest = hashlib.sha256(checksums).hexdigest()
     release = {"tag_name": "v9.9.9", "assets": [
         {"name": _ASSET, "browser_download_url": "https://example.test/a.tar.gz", "digest": "sha256:" + digest},
-        {"name": "actionlint_9.9.9_checksums.txt", "browser_download_url": "https://example.test/checksums.txt", "digest": "sha256:" + checksum_digest},
+        {"name": "jactionlint_9.9.9_checksums.txt", "browser_download_url": "https://example.test/checksums.txt", "digest": "sha256:" + checksum_digest},
     ]}
     routes = {
         _LATEST: release,
@@ -464,11 +464,26 @@ def test_checksum_and_actionlint_cache(tmp_path, monkeypatch):
     with pytest.raises(na.LocalCIError, match="tag was not resolved"):
         na.actionlint_argv(None, ["ci.yml"], None)
     argv = na.actionlint_argv(None, ["ci.yml"], None, go_ref="v9.9.9")
-    assert argv[:3] == ["go", "run", "github.com/rhysd/actionlint/cmd/actionlint@v9.9.9"]
+    assert argv[:3] == ["go", "run", "github.com/jdx/jactionlint/v2/cmd/jactionlint@v9.9.9"]
     assert "@latest" not in " ".join(argv)
-    assert "-shellcheck=" in argv
-    assert argv[3:5] == ["-ignore", r'label "ubuntu-26\.04(-arm)?" is unknown']   # 🏷️ the 26.04 runners, as the parent
-    assert na.actionlint_argv(record.binary, ["ci.yml"], "/usr/bin/shellcheck")[-3:] == ["-shellcheck", "/usr/bin/shellcheck", "ci.yml"]
+    assert "--shellcheck=" in argv
+    assert argv[3:6] == ["--profile", "correctness", "--color"]
+    assert not any("ignore" in arg for arg in argv)
+    assert na.actionlint_argv(record.binary, ["ci.yml"], "/usr/bin/shellcheck")[-3:] == ["--shellcheck", "/usr/bin/shellcheck", "ci.yml"]
+
+
+def test_jactionlint_windows_archive_and_retired_binary_name():
+    filename = na.actionlint_archive("2.7.1", "Windows", "amd64")
+    assert filename == "jactionlint_2.7.1_windows_amd64.zip"
+    for member in ("jactionlint.exe", "actionlint.exe"):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr(member, b"binary fixture")
+        if member == "jactionlint.exe":
+            assert na.extract_actionlint(archive.getvalue(), filename) == b"binary fixture"
+        else:
+            with pytest.raises(na.LocalCIError, match="jactionlint binary missing"):
+                na.extract_actionlint(archive.getvalue(), filename)
 
 
 def test_github_actions_fails_closed_without_go(tmp_path, monkeypatch):
@@ -516,7 +531,7 @@ def test_local_go_fallback_uses_the_resolved_tag(tmp_path, monkeypatch):
     assert record.binary is None
     outcome = session._actionlint(na.Check("actionlint:ci.yml", "actionlint", "ci.yml"))
     assert outcome.ok
-    assert calls and calls[0][2] == "github.com/rhysd/actionlint/cmd/actionlint@v9.9.9"
+    assert calls and calls[0][2] == "github.com/jdx/jactionlint/v2/cmd/jactionlint@v9.9.9"
     assert all("@latest" not in part for part in calls[0])
     broken = {_LATEST: http_error(_LATEST, 404)}
     with pytest.raises(na.LocalCIError, match="GitHub API 404"):
@@ -1310,16 +1325,16 @@ def test_nagoyaction_actionlint_and_localci_require_explicit_execution(monkeypat
 
 
 # ── best effort（nagoyaction actionlint）: 取得できない・届かない環境では fail でなく skip ──
-ACTIONLINT_API = "https://api.github.com/repos/rhysd/actionlint/releases/latest"
+ACTIONLINT_API = "https://api.github.com/repos/jdx/jactionlint/releases/latest"
 
 
 def _cached_actionlint(cache, version):
-    home = cache / "actionlint" / version
+    home = cache / "jactionlint" / version
     home.mkdir(parents=True)
-    binary = home / "actionlint"
+    binary = home / "jactionlint"
     binary.write_text("#!/bin/sh\n")
     binary.chmod(0o755)
-    (home / "actionlint.record.json").write_text(json.dumps({"tag": "v" + version, "asset": "a.tar.gz", "sha256": "ab" * 32}))
+    (home / "jactionlint.record.json").write_text(json.dumps({"tag": "v" + version, "asset": "a.tar.gz", "sha256": "ab" * 32}))
     return binary
 
 
@@ -1328,14 +1343,28 @@ def _unreachable(url):
 
 
 def test_local_actionlint_prefers_newest_verified_cache_then_path_then_none(tmp_path):
-    which = {"actionlint": "/opt/bin/actionlint"}.get
+    which = {"jactionlint": "/opt/bin/jactionlint"}.get
     assert na.local_actionlint(tmp_path, "why", which=which).via == "path"
     assert na.local_actionlint(tmp_path, "why", which=lambda name: None) == na.ActionlintRecord("", "", "", None, "none", "why")
     _cached_actionlint(tmp_path, "1.7.9")
     newest = _cached_actionlint(tmp_path, "1.7.10")  # 10 > 9: 文字列順ではない
-    (tmp_path / "actionlint" / "1.8.0").mkdir()  # 記録の無い版は使わない
+    (tmp_path / "jactionlint" / "1.8.0").mkdir()  # 記録の無い版は使わない
     record = na.local_actionlint(tmp_path, "why", which=which)
     assert (record.via, record.tag, record.binary, record.note) == ("cache", "v1.7.10", newest, "why")
+
+
+def test_retired_backend_cache_and_path_are_not_reused(tmp_path):
+    old = tmp_path / "actionlint" / "99.0.0"
+    old.mkdir(parents=True)
+    binary = old / "actionlint"
+    binary.write_text("#!/bin/sh\n")
+    binary.chmod(0o755)
+    (old / "actionlint.record.json").write_text(json.dumps({
+        "tag": "v99.0.0", "asset": "actionlint_99.0.0_linux_amd64.tar.gz",
+        "sha256": "ab" * 32,
+    }))
+    record = na.local_actionlint(tmp_path, "offline", which={"actionlint": str(binary)}.get)
+    assert record.via == "none" and record.binary is None
 
 
 def test_best_effort_unreachable_skips_and_asks_github_only_once(tmp_path, monkeypatch):
@@ -1717,7 +1746,7 @@ def test_batch_receipt_diagnostics_distinguish_missing_and_duplicate_phase(tmp_p
 
 def test_budget_probe_rejects_malformed_cache_metadata_and_missing_binary(tmp_path):
     malformed = _cached_actionlint(tmp_path, "1.7.9")
-    (malformed.parent / "actionlint.record.json").write_text("{", encoding="utf-8")
+    (malformed.parent / "jactionlint.record.json").write_text("{", encoding="utf-8")
     missing = _cached_actionlint(tmp_path, "1.7.10")
     missing.unlink()
     assert na.cached_actionlint(tmp_path) is None

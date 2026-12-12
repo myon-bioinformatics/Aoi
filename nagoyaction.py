@@ -2584,7 +2584,7 @@ def local_forge_main(argv=None, prog: str = "nagoyaction hub"):
 # setup アクションの SHA でないピンを失敗にする。setup 以外の actions/* の
 # メジャータグ `vN`（checkout、upload-artifact、download-artifact、cache など）は許す。
 #
-# actionlint の版もソースに固定しない。実行のたびに最新リリースを解決し、
+# workflow linter（jdx/jactionlint）の版もソースに固定しない。実行のたびに最新リリースを解決し、
 # タグ・資産名・検証した sha256 を記録する。GitHub Actions では取得か検証に
 # 失敗したら停止する。手元では、解決済みのタグだけ `go run ...@<tag>` に戻る。
 # `.localci/refs.env` は追記しない。キーごとに1行へ原子的に書き換え、同じキーは
@@ -3285,6 +3285,31 @@ def _rfp_command_input(value, *, sequence=False):
     return "imperative-input" if _rfp_inline_run(value) else None
 
 
+def _rfp_steps(steps, location, finding, *, in_parallel=False):
+    """Walk decoded steps, retaining native parallel member locations.
+
+    YAML decoding remains with xprobe; native syntax and scheduling remain
+    with the workflow linter and GitHub Actions. Containers do not exempt
+    their members from command inspection or artifact-producer discovery.
+    """
+    if not isinstance(steps, list):
+        finding("unverified", location, "expected a steps list")
+        return
+    for index, step in enumerate(steps, 1):
+        member = f"{location}[{index}]"
+        if not isinstance(step, dict):
+            finding("unverified", member, "expected a step mapping")
+            continue
+        yield member, step
+        if "parallel" in step:
+            if in_parallel:
+                finding("unverified", member + ".parallel",
+                        "nested parallel group cannot be inspected")
+            else:
+                yield from _rfp_steps(step["parallel"], member + ".parallel", finding,
+                                      in_parallel=True)
+
+
 def rfp_workflow_findings(document, path):
     """Return policy findings for a parsed GitHub Actions workflow.
 
@@ -3301,6 +3326,7 @@ def rfp_workflow_findings(document, path):
         finding("unverified", "jobs", "expected a workflow jobs mapping")
         return rows
     jobs = document["jobs"]
+    steps_by_job = {}
     for name, job in jobs.items():
         if not isinstance(job, dict):
             finding("unverified", str(name), "expected a job mapping")
@@ -3309,11 +3335,10 @@ def rfp_workflow_findings(document, path):
         if not isinstance(steps, list):
             finding("unverified", str(name), "expected a steps list")
             continue
-        for index, step in enumerate(steps, 1):
-            location = f"{name}.steps[{index}]"
-            if not isinstance(step, dict):
-                finding("unverified", location, "expected a step mapping")
-                continue
+        steps_by_job[name] = list(_rfp_steps(steps, f"{name}.steps", finding))
+    for name, steps in steps_by_job.items():
+        job = jobs[name]
+        for location, step in steps:
             if "run" in step and _rfp_inline_run(step["run"]):
                 finding("imperative-run", location,
                         "use a canonical CLI, declared env/conditions or NagoyAction pipeline")
@@ -3373,11 +3398,9 @@ def rfp_workflow_findings(document, path):
         expected = inputs.get("expected-reports", "")
         if isinstance(expected, str):
             artifacts = set(re.findall(r'"([A-Za-z0-9_.-]+)/[^"]+\.xml"', expected))
-            for producer_name, producer in jobs.items():
-                if not isinstance(producer, dict) or not isinstance(producer.get("steps", []), list):
-                    continue
-                for step in producer.get("steps", []):
-                    if not isinstance(step, dict) or not str(step.get("uses", "")).startswith("actions/upload-artifact@"):
+            for producer_name, producer_steps in steps_by_job.items():
+                for _, step in producer_steps:
+                    if not str(step.get("uses", "")).startswith("actions/upload-artifact@"):
                         continue
                     options = step.get("with", {})
                     artifact = options.get("name") if isinstance(options, dict) else None
@@ -3454,7 +3477,7 @@ def actionlint_archive(version: str, system: str, machine: str) -> str:
     if not goos or not goarch:
         raise LocalCIError(f"unsupported platform {system}/{machine}")
     ext = "zip" if goos == "windows" else "tar.gz"
-    return f"actionlint_{version}_{goos}_{goarch}.{ext}"
+    return f"jactionlint_{version}_{goos}_{goarch}.{ext}"
 
 
 def checksum_for(text: str, filename: str) -> str:
@@ -3482,24 +3505,24 @@ def _asset_digest(asset: dict) -> str | None:
 
 
 def extract_actionlint(archive: bytes, filename: str) -> bytes:
-    name = "actionlint.exe" if filename.endswith(".zip") else "actionlint"
+    name = "jactionlint.exe" if filename.endswith(".zip") else "jactionlint"
     if filename.endswith(".zip"):
         with zipfile.ZipFile(io.BytesIO(archive)) as zf:
             member = next((info for info in zf.infolist() if Path(info.filename).name == name), None)
             if member is None or member.is_dir():
-                raise LocalCIError("actionlint binary missing from archive")
+                raise LocalCIError("jactionlint binary missing from archive")
             return zf.read(member)
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
-        member = next((info for info in tar.getmembers() if Path(info.name).name == "actionlint" and info.isfile()), None)
+        member = next((info for info in tar.getmembers() if Path(info.name).name == name and info.isfile()), None)
         if member is None or member.issym() or member.islnk():
-            raise LocalCIError("actionlint binary missing from archive")
+            raise LocalCIError("jactionlint binary missing from archive")
         extracted = tar.extractfile(member)
         if extracted is None:
-            raise LocalCIError("actionlint binary missing from archive")
+            raise LocalCIError("jactionlint binary missing from archive")
         return extracted.read()
 
 
-_ACTIONLINT_RECORD = "actionlint.record.json"
+_ACTIONLINT_RECORD = "jactionlint.record.json"
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -3518,17 +3541,17 @@ def _read_actionlint_record(path: Path) -> dict | None:
 
 def _install_actionlint(cache: Path, release: dict, tag: str, version: str, filename: str, *,
                         token: str, opener) -> ActionlintRecord:
-    dest = cache / "actionlint" / version / ("actionlint.exe" if filename.endswith(".zip") else "actionlint")
+    dest = cache / "jactionlint" / version / ("jactionlint.exe" if filename.endswith(".zip") else "jactionlint")
     record_path = dest.parent / _ACTIONLINT_RECORD
     saved = _read_actionlint_record(record_path)
     if dest.is_file() and os.access(dest, os.X_OK) and saved and saved["tag"] == tag and saved["asset"] == filename:
         return ActionlintRecord(tag, filename, saved["sha256"], dest, "release")
     assets = {item.get("name"): item for item in release.get("assets", [])}
     archive_asset = assets.get(filename)
-    checksum_name = f"actionlint_{version}_checksums.txt"
+    checksum_name = f"jactionlint_{version}_checksums.txt"
     checksum_asset = assets.get(checksum_name)
     if not archive_asset or not checksum_asset:
-        raise LocalCIError(f"actionlint release is missing {filename}")
+        raise LocalCIError(f"jactionlint release is missing {filename}")
     archive = fetch_bytes(archive_asset["browser_download_url"], token, opener)
     checksum_bytes = fetch_bytes(checksum_asset["browser_download_url"], token, opener)
     archive_digest = _asset_digest(archive_asset)
@@ -3552,7 +3575,7 @@ def _install_actionlint(cache: Path, release: dict, tag: str, version: str, file
 
 def ensure_actionlint(cache: Path, *, token: str = "", opener=urllib.request.urlopen,
                       system: str | None = None, machine: str | None = None) -> ActionlintRecord:
-    """最新リリースを解決する。版はソースに固定しない。
+    """jdx/jactionlint の最新リリースを解決する。版はソースに固定しない。
 
     取得と checksum/digest の検証に成功した sha256 だけを記録する。
     GitHub Actions では失敗したらそこで止まる。手元では、タグを解決できたときだけ
@@ -3570,17 +3593,17 @@ def ensure_actionlint(cache: Path, *, token: str = "", opener=urllib.request.url
             machine = os.environ.get("PROCESSOR_ARCHITECTURE", "amd64")
         else:
             machine = os.uname().machine
-    release = github_json("https://api.github.com/repos/rhysd/actionlint/releases/latest", token, opener)
+    release = github_json("https://api.github.com/repos/jdx/jactionlint/releases/latest", token, opener)
     tag = str(release.get("tag_name", ""))
     version = tag[1:] if tag.startswith("v") else tag
     if not version:
-        raise LocalCIError("actionlint release has no tag")
+        raise LocalCIError("jactionlint release has no tag")
     try:
         filename = actionlint_archive(version, system, machine)
         return _install_actionlint(cache, release, tag, version, filename, token=token, opener=opener)
     except (LocalCIError, OSError) as exc:
         if running_in_github_actions():
-            raise LocalCIError(f"actionlint {tag}: {exc}") from exc
+            raise LocalCIError(f"jactionlint {tag}: {exc}") from exc
         asset = ""
         try:
             asset = actionlint_archive(version, system, machine)
@@ -3592,9 +3615,9 @@ def ensure_actionlint(cache: Path, *, token: str = "", opener=urllib.request.url
 def cached_actionlint(cache: Path) -> ActionlintRecord | None:
     """以前の実行が取得して検証した中で、いちばん新しい版。"""
     found = []
-    for record_path in (cache / "actionlint").glob(f"*/{_ACTIONLINT_RECORD}"):
+    for record_path in (cache / "jactionlint").glob(f"*/{_ACTIONLINT_RECORD}"):
         saved = _read_actionlint_record(record_path)
-        binary = next((path for name in ("actionlint", "actionlint.exe")
+        binary = next((path for name in ("jactionlint", "jactionlint.exe")
                        if (path := record_path.parent / name).is_file() and os.access(path, os.X_OK)), None)
         if saved and binary:
             version = tuple(int(part) for part in re.findall(r"\d+", record_path.parent.name))
@@ -3603,16 +3626,16 @@ def cached_actionlint(cache: Path) -> ActionlintRecord | None:
 
 
 def local_actionlint(cache: Path, note: str, which=None) -> ActionlintRecord:
-    """best effort: 最新版を使えないとき、取得済みの検証済み版 → PATH の actionlint → 無し（検査は skip）。"""
+    """best effort: 最新版を使えないとき、検証済み版 → PATH の jactionlint → 無し（skip）。"""
     if record := cached_actionlint(cache):
         return ActionlintRecord(record.tag, record.asset, record.sha256, record.binary, "cache", note)
-    if found := (which or shutil.which)("actionlint"):
+    if found := (which or shutil.which)("jactionlint"):
         return ActionlintRecord("", "", "", Path(found), "path", note)
     return ActionlintRecord("", "", "", None, "none", note)
 
 
 def format_best_effort_line(record: ActionlintRecord) -> str:
-    use = {"cache": f"取得済みの {record.tag} を使う", "path": f"PATH の {record.binary} を使う"}.get(record.via, "使えるものが無いので検査しない。actionlint を PATH に置けば使う")
+    use = {"cache": f"取得済みの {record.tag} を使う", "path": f"PATH の {record.binary} を使う"}.get(record.via, "使えるものが無いので検査しない。jactionlint を PATH に置けば使う")
     return f"actionlint: 最新版を使えない（{record.note}）→ {use}"
 
 
@@ -3622,15 +3645,16 @@ def actionlint_argv(binary: Path | None, files: list[str], shellcheck: str | Non
         cmd = [str(binary)]
     elif go_ref and go_ref not in {"latest", "@latest"}:
         ref = go_ref[1:] if go_ref.startswith("@") else go_ref
-        cmd = ["go", "run", f"github.com/rhysd/actionlint/cmd/actionlint@{ref}"]
+        cmd = ["go", "run", f"github.com/jdx/jactionlint/v2/cmd/jactionlint@{ref}"]
     else:
         raise LocalCIError("actionlint tag was not resolved")
-    # 🏷️ actionlint's runner labels predate ubuntu-26.04 (GA since 2026-09-17): the parent's reusable actionlint ignores it the same way.
-    cmd.extend(["-ignore", r'label "ubuntu-26\.04(-arm)?" is unknown'])
+    # The correctness profile validates native parallel/background controls.
+    # Runner labels and new syntax are checked, never hidden by an ignore rule.
+    cmd.extend(["--profile", "correctness", "--color"])
     if shellcheck:
-        cmd.extend(["-shellcheck", shellcheck])
+        cmd.extend(["--shellcheck", shellcheck])
     else:
-        cmd.append("-shellcheck=")
+        cmd.append("--shellcheck=")
     cmd.extend(files)
     return cmd
 

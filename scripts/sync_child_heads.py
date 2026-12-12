@@ -185,6 +185,9 @@ def prepare(root: Path, heads: dict, report: dict, *,
                         target = _git("rev-parse", tip + "^{tree}", cwd=root).strip()
                         row.update(commit_sha=tip, tree_sha=target)
                         proof = selection["verification"]
+                    else:
+                        row["parent_hold_reason"] = (selection["reason"] if selection["state"] != "success"
+                                                     else "parent_ci_not_admitted")
                 row["upstream_ci"] = proof
                 if not admit(proof, name, tip):
                     # Keep only an exact, already reachable historical tree.

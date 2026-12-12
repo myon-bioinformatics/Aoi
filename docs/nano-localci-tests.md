@@ -105,7 +105,13 @@ JUnit identities/outcomes against an independent unsharded run and requires
 RSS availability on the Linux runner, but does not gate on timing. It records wall time,
 CPU time, throughput, first dependency-sync duration, and sampled process
 tree RSS including shared-page double counting; sampled maxima are not
-cgroup or physical RAM high-water marks. The separate 128 MiB address-space
+cgroup or physical RAM high-water marks. The pinned `yourself.process_rss_snapshot()`
+owns bounded visible-process PID/PPID/RSS observation and page-size conversion;
+this probe owns descendant selection, sampling and maxima. Incomplete scans do
+not contribute RSS values. Each run records sample counts, incomplete reasons
+and per-entry error counts; unavailable observations remain unknown, not zero.
+A complete scan describes visible entries read sequentially, not an atomic
+snapshot or a guarantee that every host process is visible. The separate 128 MiB address-space
 limit test is on a purpose-built child, not on production workloads or the
 whole runner. Fault tests cover missing executable, missing cache binary,
 malformed cache metadata, and a timed-out child; they do not attest integrity

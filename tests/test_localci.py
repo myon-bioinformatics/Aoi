@@ -1664,6 +1664,62 @@ def test_budget_probe_missing_executable_is_not_a_pass(tmp_path):
     assert "launch failed" in result.batch_error
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="the budget probe observes Linux processes")
+@pytest.mark.parametrize("rss_pages", [0, 2])
+def test_budget_probe_uses_real_yourself_snapshot_and_selects_worker_descendants(tmp_path, monkeypatch, rss_pages):
+    import runpy
+
+    probe = runpy.run_path(str(ROOT / "scripts" / "localci_budget_probe.py"))
+    run = probe["sample_run"]
+    namespace = run.__globals__
+    observe = probe["yourself"].process_rss_snapshot
+    for pid, ppid, pages in [(101, 0, rss_pages), (102, 101, rss_pages),
+                              (103, 102, rss_pages), (901, 99, 100)]:
+        process = tmp_path / str(pid)
+        process.mkdir()
+        fields = ["S", str(ppid), *(["0"] * 19), str(pages)]
+        (process / "stat").write_text(f"{pid} (fixture) {' '.join(fields)}\n")
+    monkeypatch.setattr(probe["yourself"], "process_rss_snapshot", lambda: observe(proc_root=tmp_path))
+    monkeypatch.setitem(namespace, "ROUNDS", 1)
+    monkeypatch.setattr(probe["subprocess"], "Popen", lambda *args, **kwargs: type(
+        "Child", (), {"pid": 101, "poll": lambda self: 0})())
+    monkeypatch.setitem(namespace, "junit_cases", lambda path: [["fixture", "test", "pass"]])
+
+    result = run([], {}, tmp_path, 1)
+
+    assert "rss_rows" not in probe
+    assert result["sampled_aggregate_rss_bytes"] == 3 * rss_pages * os.sysconf("SC_PAGE_SIZE")
+    assert result["sampled_worker_tree_rss_bytes"] == {1: result["sampled_aggregate_rss_bytes"]}
+    assert result["rss_observations"] == {
+        "samples": 1, "complete_samples": 1, "incomplete_reasons": {}, "errors": {}}
+    assert result["outcomes"] == {"pass": 1}
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the budget probe imports Linux resource support")
+@pytest.mark.parametrize("reason,errors", [
+    ("partial", {"PermissionError": 1}), ("max_entries", {}), ("unsupported_platform", {})])
+def test_budget_probe_incomplete_rss_does_not_become_available_or_zero(tmp_path, monkeypatch, reason, errors):
+    import runpy
+
+    probe = runpy.run_path(str(ROOT / "scripts" / "localci_budget_probe.py"))
+    run = probe["sample_run"]
+    namespace = run.__globals__
+    monkeypatch.setattr(probe["yourself"], "process_rss_snapshot", lambda: {
+        "complete": False, "reason": reason, "errors": errors,
+        "rows": [{"pid": 101, "ppid": 0, "resident_rss_bytes": 4096}]})
+    monkeypatch.setitem(namespace, "ROUNDS", 1)
+    monkeypatch.setattr(probe["subprocess"], "Popen", lambda *args, **kwargs: type(
+        "Child", (), {"pid": 101, "poll": lambda self: 0})())
+    monkeypatch.setitem(namespace, "junit_cases", lambda path: [["fixture", "test", "pass"]])
+
+    result = run([], {}, tmp_path, 1)
+
+    assert result["sampled_aggregate_rss_bytes"] is None
+    assert result["sampled_worker_tree_rss_bytes"] == {}
+    assert result["rss_observations"] == {
+        "samples": 1, "complete_samples": 0, "incomplete_reasons": {reason: 1}, "errors": errors}
+
+
 def test_ci_absence_probe_checks_target_environment(tmp_path, monkeypatch):
     import runpy
     import venv

@@ -29,13 +29,6 @@ def directory_bytes(path):
     return sum(p.stat().st_size for p in path.rglob('*') if p.is_file() and not p.is_symlink())
 
 
-def resident(pid):
-    for line in Path(f'/proc/{pid}/status').read_text().splitlines():
-        if line.startswith('VmRSS:'):
-            return int(line.split()[1]) * 1024
-    raise RuntimeError('VmRSS unavailable')
-
-
 def observe(python, workers, env):
     procs = []
     started = time.perf_counter()
@@ -54,6 +47,11 @@ def observe(python, workers, env):
                     raise RuntimeError('worker readiness timeout')
                 reports.append(json.loads(p.stdout.readline()))
         elapsed = time.perf_counter() - started
+        for report in reports:
+            for key, reason in (('resident_bytes', 'resident_reason'),
+                                ('peak_rss_bytes', 'peak_rss_reason')):
+                if report[key] is None:
+                    raise RuntimeError(f"RSS unmeasured: {key}: {report[reason]}")
         rss = sum(r['resident_bytes'] for r in reports)
         for p in procs:
             p.stdin.write('\n')

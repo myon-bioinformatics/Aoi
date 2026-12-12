@@ -146,6 +146,15 @@ def inbox_stage(cycle):
 
 
 def follow_main_after():
+    # Regenerate candidate evidence only when follow-main has something to publish.
+    # The independent daily stdlib-min audit still observes environment-only drift.
+    source = (Path(os.environ["RUNNER_TEMP"]) / "follow-main-source.txt").read_text(encoding="utf-8").strip()
+    if not SHA.fullmatch(source):
+        raise ValueError("invalid follow-main source SHA")
+    if (repo_checks.github_identity().checkout_sha(ROOT, timeout=60) == source
+            and repo_checks.github_identity().git_status(ROOT)["clean"]):
+        print("follow-main: unchanged clean checkout; candidate evidence regeneration not requested")
+        return
     checked([sys.executable, "-S", "scripts/stdlib_min.py", "survey", "--json", "docs/evidence/third-party-survey.json"])
     # Child line numbers and surfaces move with each sync; the stdlib_min gate compares a fresh trace.
     checked(["uv", "run", "--locked", "python", "scripts/stdlib_min.py", "trace-surface", "collect",

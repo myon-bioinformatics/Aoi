@@ -22,7 +22,7 @@
     },
     {
       "file": "scripts/ci_checks.py",
-      "line": 206
+      "line": 215
     },
     {
       "file": "scripts/fetch_module.py",
@@ -908,7 +908,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1613,
+      "attribute_uses": 1617,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -920,11 +920,11 @@
         "fixture": 57,
         "hookimpl": 2,
         "importorskip": 9,
-        "mark.parametrize": 364,
+        "mark.parametrize": 365,
         "mark.skipif": 10,
         "mark.usefixtures": 2,
         "param": 1,
-        "raises": 646,
+        "raises": 649,
         "skip": 7
       },
       "by_tree": {
@@ -1036,14 +1036,14 @@
           "import_sites": 16
         },
         "tests": {
-          "attribute_uses": 412,
+          "attribute_uses": 416,
           "attributes": {
             "approx": 113,
             "fail": 10,
             "fixture": 20,
-            "mark.parametrize": 92,
+            "mark.parametrize": 93,
             "mark.skipif": 3,
-            "raises": 171,
+            "raises": 174,
             "skip": 3
           },
           "dynamic_import_sites": 0,
@@ -3496,8 +3496,8 @@
       "attributes": {
         "fail": 1,
         "fixture": 1,
-        "mark.parametrize": 1,
-        "raises": 10
+        "mark.parametrize": 2,
+        "raises": 13
       },
       "dynamic_lines": [],
       "file": "tests/test_sync_child_heads.py",

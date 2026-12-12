@@ -1,10 +1,12 @@
 """Independent arithmetic oracle plus protocol and measurement checks."""
 import importlib.util
 import math
+import os
 import sys
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -24,14 +26,43 @@ class MeasurementTests(unittest.TestCase):
             (path / 'link').symlink_to(path / 'file')
             self.assertEqual(load('benchmark').directory_bytes(path), 3)
 
-    @unittest.skipUnless(sys.platform == 'linux', 'Linux /proc RSS experiment')
-    def test_rss_is_actual_resident_memory(self):
-        import os
-        self.assertGreater(load('benchmark').resident('self'), 0)
+    def test_isolated_worker_reports_actual_memory(self):
+        result = load('benchmark').observe(sys.executable, 1, os.environ.copy())
+        self.assertGreater(result['sum_resident_bytes_at_barrier'], 0)
+        self.assertGreater(result['process_peak_rss_bytes'][0], 0)
+
+    def test_missing_worker_rss_is_not_counted_as_zero(self):
+        benchmark = load('benchmark')
+        with tempfile.TemporaryDirectory() as directory:
+            worker = Path(directory) / 'worker.py'
+            worker.write_text(
+                "import json, sys\n"
+                "print(json.dumps(dict(cases={}, resident_bytes=None, "
+                "resident_reason='PermissionError', peak_rss_bytes=0, "
+                "peak_rss_reason=None)), flush=True)\n"
+                "sys.stdin.readline()\n"
+            )
+            with patch.object(benchmark, 'WORKLOAD', worker):
+                with self.assertRaisesRegex(RuntimeError, 'PermissionError'):
+                    benchmark.observe(sys.executable, 1, os.environ.copy())
 
 
 @unittest.skipUnless(sys.platform == 'linux', 'Linux-only experiment worker')
 class ResearchOracleTests(unittest.TestCase):
+    def test_worker_observes_each_counter_once_and_preserves_missing(self):
+        worker = load('workload')
+        with patch.object(worker, 'evaluate', return_value={}), \
+             patch.object(worker.yourself, 'process_resident_rss',
+                          return_value={'resident_rss_bytes': 0, 'reason': None}) as current, \
+             patch.object(worker.yourself, 'process_peak_rss',
+                          return_value={'peak_rss_bytes': None, 'reason': 'unsupported_platform'}) as peak:
+            result = worker.report()
+        current.assert_called_once_with()
+        peak.assert_called_once_with()
+        self.assertEqual(result['resident_bytes'], 0)
+        self.assertIsNone(result['peak_rss_bytes'])
+        self.assertEqual(result['peak_rss_reason'], 'unsupported_platform')
+
     def test_real_polars_agrees_with_independent_scalar_math(self):
         worker = load('workload')
         rows = worker.evaluate('valid')['output']

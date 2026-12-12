@@ -7,7 +7,7 @@ freeze its JSON registry before evaluating independent seeds and profiles.
 """
 from __future__ import annotations
 
-import argparse, hashlib, json, math, statistics, sys
+import argparse, hashlib, json, statistics, sys
 from itertools import combinations; from pathlib import Path
 
 import polars as pl
@@ -17,8 +17,11 @@ _TOP = str(Path(__file__).resolve().parents[1])
 if _TOP not in sys.path:
     sys.path.insert(1, _TOP)
 
+from sakalib import load_cli_args
 from sakalib.team_season import allocation_table, rank_probability, to_team_games
 from sakalib.synthetic_league import _season_witness, plan, validate_period
+
+_pyth = load_cli_args().load_vendored("sakanalytics_pythdragoras", Path(_TOP) / "vendor/pythdragoras.py")
 
 FEATURES = ('rd', 'wins_vs_pythag', 'sim_p_upper', 'alloc_z_strat')
 
@@ -77,11 +80,9 @@ def score(rows, hit):
                   tn=[r['unit_id'] for r,h in zip(rows,hit) if not h and r['upper_half']])
     if len(rows) != len(hit):
         raise ValueError("prediction length mismatch")
-    tp,fp,fn,tn = (len(groups[k]) for k in ('tp','fp','fn','tn'))
-    denom = math.sqrt((tp+fp)*(tp+fn)*(tn+fp)*(tn+fn))
-    return dict(tp=tp,fp=fp,fn=fn,tn=tn, precision=tp/(tp+fp) if tp+fp else None,
-                recall=tp/(tp+fn) if tp+fn else None, mcc=(tp*tn-fp*fn)/denom if denom else None,
-                ids=groups)
+    metrics = _pyth.classification_metrics(*(len(groups[k]) for k in ('tp', 'fp', 'fn', 'tn')))
+    return {**{key: metrics[key] for key in ('tp', 'fp', 'fn', 'tn', 'precision', 'recall', 'mcc')},
+            'ids': groups}
 
 
 def characterize(rows):

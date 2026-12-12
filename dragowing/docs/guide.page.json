@@ -2,7 +2,7 @@
   "schema": "pswb-page/1",
   "title": "🐉 DRAgoWing 利用ガイド",
   "theme": "modern",
-  "description": "記録した野球の研究結果を、判定をやり直さずに Plotly.js の HTML レポート・命題の表・SVG にするリポジトリ（Aoi の可視化担当）。",
+  "description": "記録した数値と関係を、系列・比較・行列・グラフとして描き、リッチMarkdown・SVG・GIFへ渡す可視化ライブラリ。分野別の記録も、元の判定をやり直さずに表示します。",
   "icon": "./icon.png",
   "favicon": "./favicon.png",
   "blocks": [
@@ -116,7 +116,7 @@
               "blocks": [
                 {
                   "type": "text",
-                  "text": "bar / series / needle / matrix / graph の既存構築関数を dragowing-figure JSONフェンスから使えます。2Dは既存SVG、3Dは明示したPlotlyホストへ。データや図の仕様をMarkdown側で再構築しません。"
+                  "text": "時系列は series / multi-series、比較と内訳は bar / stacked-bar、単一値は needle、行列は matrix / grid-height、関係と対応は graph、系列アニメーションは gif-series を選びます。graph の円周・中心・枢軸・列・明示座標は同じ描画APIの配置です。既存構築関数を dragowing-figure JSONフェンスから使い、2DはSVG、アニメーションはGIF、3Dは明示したPlotlyホストへ渡します。画像の完全再現より、入力の値・欠測・ID・辺・順序を保つことを優先します。"
                 },
                 {
                   "type": "output",

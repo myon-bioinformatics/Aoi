@@ -4,6 +4,7 @@ from itertools import product
 import json
 from pathlib import Path
 import sys
+from unittest import TestCase
 
 from btk import find_browser
 from btklib.element_overlay import render_svg_overlay
@@ -139,6 +140,8 @@ def observe(page, report):
     # local scroller. Preserve the raw verdict; waive no overlap or clipping.
     report["local_scroll"] = check_local_scroll(page, selectors, report["layout"])
     assert report["local_scroll"]["ok"], report
+    if report["width"] == 320:
+        assert report["local_scroll"]["missing_same_frame_rejected"] == [False, True], report
     # Change only a detached endpoint of a real receipt. The old first-box-only
     # containment check could not see this; no second browser read is needed.
     witness = report["local_scroll"]["reached"][0]
@@ -326,6 +329,17 @@ def observe(page, report):
         strict = evaluate_layout_checkpoint(fault)
         allowed = evaluate_layout_checkpoint(fault, allow_overlap=True)
         assert not strict["ok"] and allowed["ok"], fault
+        # Reorder the measured event boxes, not the declared selectors or intersection.
+        event = next(e for e in fault["events"] if e["reason"].startswith("overlap:"))
+        reordered = {**fault, "events": [
+            {**e, "boxes": list(reversed(e["boxes"]))} if e is event else e
+            for e in fault["events"]]}
+        for policy in (True, [tuple(pair)]):
+            assert evaluate_layout_checkpoint(fault, allow_overlap=policy)["ok"], fault
+            with TestCase().assertRaisesRegex(ValueError, "complete finite positive boxes in every event"):
+                evaluate_layout_checkpoint(reordered, allow_overlap=policy)
+        report["faults"]["same_frame_order"] = {"rejected": True, "policies": [True, [pair]]}
+        assert json.dumps(fault, sort_keys=True) == observed
         # The changed DOM needs one reachability observation, shared by both policies.
         scroll = check_local_scroll(page, pair, fault)
         report["fault_overlap_local_scroll"] = scroll
@@ -376,6 +390,24 @@ def check_local_scroll(page, selectors, layout):
     scroll = horizontal_scroll_checkpoint(scroller, selectors=selectors)
     strict = evaluate_layout_checkpoint(layout, within=within, local_scroll=scroll)
     permissive = evaluate_layout_checkpoint(layout, allow_overlap=True, within=within, local_scroll=scroll)
+    # Remove an unrelated selector from an accepted horizontal witness, keeping
+    # its own measured box, endpoints and scroll receipt unchanged.
+    missing_rejected = []
+    if strict["ok"] and len(selectors) >= 3:
+        event = next((e for e in layout["events"] if e["reason"].startswith("outside:")
+                      and e["reason"] in strict["accepted"]), None)
+        if event is not None:
+            original = json.dumps([layout, scroll], sort_keys=True)
+            target = event["reason"][len("outside:"):]
+            unrelated = next(s for s in selectors if s != target)
+            altered = {**layout, "events": [
+                {**e, "boxes": [box for box in e["boxes"] if box["selector"] != unrelated]}
+                if e is event else e for e in layout["events"]]}
+            for policy in (False, True):
+                with TestCase().assertRaisesRegex(ValueError, "complete finite positive boxes in every event"):
+                    evaluate_layout_checkpoint(altered, allow_overlap=policy, within=within, local_scroll=scroll)
+                missing_rejected.append(policy)
+            assert json.dumps([layout, scroll], sort_keys=True) == original
     # Programmatic reachability alone does not verify the PSWB focus handler.
     reached = []
     viewport = {"x": 0, "y": 0, **page.viewport_size}
@@ -397,6 +429,7 @@ def check_local_scroll(page, selectors, layout):
             "allow_overlap_ok": permissive["ok"] and keyboard_ok,
             "policy": "BTK stationary horizontal reachability plus actual PSWB focus and keyboard path",
             "strict": strict, "permissive": permissive, "scroll": scroll, "reached": reached,
+            "missing_same_frame_rejected": missing_rejected,
             "keyboard": {"end": at_end, "home": at_start}, "raw_strict_ok": layout["ok"]}
 
 

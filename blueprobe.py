@@ -203,6 +203,14 @@ class DocumentClassification(TypedDict):
     hashed_class_ratio: float
 
 
+class DuplicateAttribute(TypedDict):
+    tag: str
+    attribute: str
+    values: list[str | None]
+    line: int
+    column: int
+
+
 class _TextNode:
     __slots__ = ("tag", "attributes", "parent", "prev", "data")
 
@@ -252,6 +260,24 @@ class _HtmlBuilder(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.root = _Element("#document", {}, None)
         self._current = self.root
+        self.duplicate_attributes: list[DuplicateAttribute] = []
+
+    def _element(self, tag: str, attrs: list[tuple[str, str | None]]) -> _Element:
+        attributes: dict[str, str | None] = {}
+        duplicates: dict[str, list[str | None]] = {}
+        for key, value in attrs:
+            if key in attributes:
+                duplicates.setdefault(key, [attributes[key]]).append(value)
+            attributes[key] = value
+        if duplicates:
+            line, column = self.getpos()
+            for key in attributes:
+                if key in duplicates:
+                    self.duplicate_attributes.append({
+                        "tag": tag, "attribute": key, "values": duplicates[key],
+                        "line": line, "column": column,
+                    })
+        return _Element(tag, attributes, self._current)
 
     def _append(self, node: _Element | _TextNode) -> None:
         if self._current.children:
@@ -276,13 +302,13 @@ class _HtmlBuilder(HTMLParser):
         elif tag == "tr":
             self._close_through({"td", "th"}, {"table", "template"})
             self._close_through({"tr"}, {"table", "template"})
-        node = _Element(tag, {key: value for key, value in attrs}, self._current)
+        node = self._element(tag, attrs)
         self._append(node)
         if tag not in _VOID:
             self._current = node
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self._append(_Element(tag, {key: value for key, value in attrs}, self._current))
+        self._append(self._element(tag, attrs))
 
     def handle_endtag(self, tag: str) -> None:
         node: _Element | None = self._current
@@ -305,6 +331,12 @@ class HtmlTree:
     An open ``td``/``th``/``tr`` closes when the next cell or row starts, which
     is the markup variant the calendar reader already accepts. A missing ``tr``
     is not invented.
+
+    ``duplicate_attributes`` records each repeated name within a start tag,
+    in element order then first attribute occurrence order. Names and values
+    come from HTMLParser (lowercase names, decoded values, None for valueless
+    attributes); line is 1-based and column is the 0-based start-tag offset.
+    The existing node ``attributes`` dictionary still keeps the last value.
     """
 
     def __init__(self, html: str) -> None:
@@ -312,6 +344,7 @@ class HtmlTree:
         builder.feed(html)
         builder.close()
         self.root = builder.root
+        self.duplicate_attributes = builder.duplicate_attributes
 
     def css(self, selector: str) -> list[_Element]:
         compounds, combinators = _parse_selector(selector)

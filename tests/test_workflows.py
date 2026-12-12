@@ -98,14 +98,6 @@ def test_stdlib_overlap_replay_does_not_cache_unused_packages():
         assert "enable-cache: true" in job and "uv sync --locked" in job
 
 
-def test_vendor_lock_job_still_runs_parent_sync_under_isolated_python():
-    job = _job("vendor-lock")
-    assert "python3 -S .vendor-sync-tools/tools/vendor_sync.py check --manifest vendor.lock.json" in job
-    assert 'verify-checkout --checkout .vendor-sync-tools --sha "$PARENT_SHA"' in job
-    assert "vendor_dispatch.py" not in job
-    assert "pilot/" not in job
-
-
 def test_vendor_dispatch_verifies_lock_without_recording():
     job = _job("vendor-dispatch")
     at = chr(64)
@@ -119,7 +111,13 @@ def test_vendor_dispatch_verifies_lock_without_recording():
     assert 'ref: ${{ steps.parent.outputs.sha }}' in job
     assert 'verify-checkout --checkout .vendor-dispatch-tools --sha "$PARENT_SHA"' in job
     assert "scripts/ci_checks.py verify-uv" in job
-    assert "sparse-checkout: pilot/vendor_dispatch.py" in job
+    assert "pilot/vendor_dispatch.py" in job and "tools/vendor_sync.py" in job
+    local = "python3 -S .vendor-dispatch-tools/tools/vendor_sync.py check --manifest vendor.lock.json"
+    assert local in job
+    assert job.count("scripts/ci_checks.py resolve-parent") == 1
+    assert job.count("verify-checkout --checkout .vendor-dispatch-tools") == 1
+    assert "  vendor-lock:" not in CI.read_text()
+    assert job.index("verify-checkout") < job.index(local) < job.index("astral-sh/setup-uv")
     command = "python .vendor-dispatch-tools/pilot/vendor_dispatch.py --manifest vendor.lock.json"
     assert command in job
     assert "--record" not in job
@@ -259,6 +257,7 @@ def test_junit_identity_labels_the_event_commit_checked_out_by_both_producers():
     assert 'needs.lab-integration.result' in collector
     assert not re.search(r'junit-py3\.1[1-4]/', collector)
     for producer in ('test', 'lab-integration'):
+        assert 'if-no-files-found: error' in jobs[producer]
         # These are current-repository checkouts; lab-integration's later
         # checkout of a pinned external fixture must not determine the SHA.
         checkout = re.search(r'^      - uses: actions/checkout@.*\n((?:        .*\n)*)',
@@ -478,13 +477,10 @@ def test_parent_reusable_workflow_uses_are_one_full_sha():
 
 def _assert_aoi_repair_handoff(collector):
     """Check setup-only and JUnit-producing jobs reach the existing parent."""
-    expected = ('changes', 'vendor-lock', 'vendor-dispatch', 'test',
+    expected = ('changes', 'vendor-dispatch', 'test',
                 'vacuum-real-integration', 'lab-integration', 'actionlint', 'research-digest', 'child-heads')
     assert 'needs: [' + ', '.join(expected) + ']' in collector
-    assert (
-        "if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' "
-        "|| contains(needs.*.result, 'failure')) }}"
-    ) in collector
+    assert "if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}" in collector
     assert re.findall(r'^      producer-failed: (.+)$', collector, re.MULTILINE) == [
         "${{ contains(needs.*.result, 'failure') }}"
     ]
@@ -497,14 +493,14 @@ def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
     workflow = (WORKFLOWS_ROOT / '.github/workflows/ci.yml').read_text()
     collector = workflow.split('  failure-identity:', 1)[1].split('  actionlint:', 1)[0]
     _assert_aoi_repair_handoff(collector)
-    names = ('changes', 'vendor-lock', 'vendor-dispatch', 'test',
+    names = ('changes', 'vendor-dispatch', 'test',
              'vacuum-real-integration', 'lab-integration', 'actionlint', 'research-digest', 'child-heads')
     original = 'needs: [' + ', '.join(names) + ']'
     mutated = [collector.replace(original, 'needs: [' +
                ', '.join(name for name in names if name != missing) + ']')
                for missing in names]
     mutated += [
-        collector.replace(" || contains(needs.*.result, 'failure')", ""),
+        collector.replace("contains(needs.*.result, 'failure')", "needs.test.result == 'failure'"),
         collector.replace("producer-failed: ${{ contains(needs.*.result, 'failure') }}",
                           "producer-failed: false"),
         collector.replace("producer-failed: ${{ contains(needs.*.result, 'failure') }}", ""),
@@ -546,17 +542,20 @@ def test_declarative_primary_ci_keeps_resolver_and_selected_suite_contract(tmp_p
     assert "PARENT_REF:" not in workflow
     assert not re.search(r"^\s+run:\s*\|", workflow, re.MULTILINE)
 
+    retained = ["queryu/tests/test_ask.py", "queryu/tests/test_post.py"]
     (tmp_path / "pyproject.toml").write_text(
-        '[tool.pytest.ini_options]\ntestpaths = ["tests", "queryu/tests"]\n', encoding="utf-8")
+        '[tool.pytest.ini_options]\ntestpaths = ' + json.dumps(["tests", *retained]) + '\n', encoding="utf-8")
     (tmp_path / "queryu/tests").mkdir(parents=True)
-    assert ci_checks.pytest_targets(tmp_path, "false", '["queryu","queryu"]') == ["queryu/tests"]
+    for name in retained:
+        (tmp_path / name).write_text("", encoding="utf-8")
+    assert ci_checks.pytest_targets(tmp_path, "false", '["queryu","queryu"]') == retained
     for value in (None, "[]", '["unknown"]', "invalid", '["--collect-only"]'):
         assert ci_checks.pytest_targets(tmp_path, "false", value) == []
     with patch.object(ci_checks, "ROOT", tmp_path), patch.dict(os.environ, {"RUN_ALL": "false", "SELECTED_SUITES": '["queryu"]'}):
         with patch.object(ci_checks.subprocess, "run", return_value=SimpleNamespace(returncode=7)) as run:
             assert ci_checks.run_pytest(tmp_path / "reports/junit.xml") == 7
             assert run.call_args.args[0][:3] == [sys.executable, "-m", "pytest"]
-            assert run.call_args.args[0][-1] == "queryu/tests"
+            assert run.call_args.args[0][-2:] == retained
 
 
 def test_child_heads_report_keeps_original_command_status_and_json(tmp_path):

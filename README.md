@@ -102,7 +102,7 @@ uv run --locked pytest -q
 
 `uv sync` が終わった段階で用意できたのは依存環境です。次の pytest の出力で、成功・失敗・スキップを区別して記録してください。スキップされた検査や、このコマンドに含まれない研究サイクルを実行済みとは数えません。
 
-Workspace dependencies (`pyproject.toml`, lower bounds only): polars, httpx, numpy, pytest, coverage, and selectolax (the BlueProbe HTML parity oracle). `uv sync` installs them. The package installed from a git URL is the shared stdlib module `fetch_module`.
+Workspace dependencies (`pyproject.toml`, lower bounds only): polars, httpx, numpy, pytest, coverage, and selectolax (the BlueProbe HTML parity oracle). `uv sync` installs the locked local project and these test/research packages. Shared stdlib modules are tracked by `vendor.lock.json`.
 
 NumPy is the real package everywhere (the stdlib `numpy_min` stand-in is retired); in a browser use Pyodide's official ESM, which loads NumPy.
 
@@ -189,12 +189,16 @@ stop/terminal-state selection rules with tests of the actual Python selector.
 Lean runs in a separate CI lane; ordinary execution and tests do not require it.
 
 ```bash
-uv run --locked pytest -q                         # tests/ and every subproject's tests/ (pyproject.toml testpaths); tests/test_vendor_tools.py drives py_launch.cjs on Node >= 26
+uv run --locked pytest -q                         # Aoi tests and the explicit integration files in pyproject.toml; Node >= 26 for launcher tests
 python -S nagoyaction/nagoyaction.py linkcheck     # Markdown links and images (tracked files, exact case)
 python -S scripts/check_child_heads.py --fail-on-diff   # child repositories vs. their directories in Aoi
 ```
 
 CI (`.github/workflows/ci.yml`) runs pytest on Python 3.15. Pull requests with explicitly mapped changes run the relevant suites. Shared changes, unmapped paths, pushes to main, and manual runs use the full suite. Full runs compare four stdlib command results from Python 3.12–3.14 against the same checkout's Python 3.15 results using temporary files and SHA-256. The Links workflow runs the link check on every change, including docs-only changes.
+Provider repositories run their own unit suites. Aoi's `testpaths` retains its own tests and 36 child test files that exercise current Aoi research data, scripts, documents or multiple providers together. Provider-only unit tests are no longer collected here, and the test-module collision loader has been removed. The BlueProbe/MAKIMONO lab checks keep their separate dependency environment.
+
+Raw JUnit is uploaded by each producer and a missing report fails that producer. The shared failure collector runs only after an observed job failure, including setup failures. Successful runs no longer download and re-import their reports or create the additional failure-identity/timing artifacts; their native CI result and raw JUnit remain available. Local vendor bytes and upstream source/install checks share one verified parent checkout.
+
 The pytest jobs install Node 26, so the shared launcher's regression tests (`tests/test_vendor_tools.py`) run there. After a launcher update merges into Aoi's main, children pin that actual Aoi merge commit, not the root repository or an unmerged Aoi branch.
 
 ## License

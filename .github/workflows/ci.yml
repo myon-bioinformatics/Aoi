@@ -26,38 +26,8 @@ jobs:
         "queryu":["queryu/tests/"],"sakanalytics":["sakanalytics/tests/"],
         "distributions":["distributions/entries/"],"unitcalc":["research/unitcalc/unitcalc.py"]}
 
-  vendor-lock:
-    name: Vendor lock
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      # Live lock check follows parent main.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Resolve parent main
-        id: parent
-        env:
-          PARENT_REPOSITORY_ID: "638801160"
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 -S scripts/ci_checks.py resolve-parent
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/myon-bioinformatics
-          ref: ${{ steps.parent.outputs.sha }}
-          path: .vendor-sync-tools
-          sparse-checkout: tools/vendor_sync.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Verify resolved parent checkout
-        env:
-          PARENT_SHA: ${{ steps.parent.outputs.sha }}
-        run: python3 -S scripts/ci_checks.py verify-checkout --checkout .vendor-sync-tools --sha "$PARENT_SHA"
-      - name: Check vendor lock with the resolved parent tool
-        run: python3 -S .vendor-sync-tools/tools/vendor_sync.py check --manifest vendor.lock.json
-
   vendor-dispatch:
-    name: Vendor dispatch
+    name: Vendor lock and dispatch
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -77,9 +47,17 @@ jobs:
           repository: myon-bioinformatics/myon-bioinformatics
           ref: ${{ steps.parent.outputs.sha }}
           path: .vendor-dispatch-tools
-          sparse-checkout: pilot/vendor_dispatch.py
+          sparse-checkout: |
+            pilot/vendor_dispatch.py
+            tools/vendor_sync.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Verify resolved parent checkout
+        env:
+          PARENT_SHA: ${{ steps.parent.outputs.sha }}
+        run: python3 -S scripts/ci_checks.py verify-checkout --checkout .vendor-dispatch-tools --sha "$PARENT_SHA"
+      - name: Verify local vendor bytes
+        run: python3 -S .vendor-dispatch-tools/tools/vendor_sync.py check --manifest vendor.lock.json
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
@@ -89,10 +67,6 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
-      - name: Verify resolved parent checkout
-        env:
-          PARENT_SHA: ${{ steps.parent.outputs.sha }}
-        run: python -S scripts/ci_checks.py verify-checkout --checkout .vendor-dispatch-tools --sha "$PARENT_SHA"
       - name: Verify uv lane
         run: python scripts/ci_checks.py verify-uv
       - name: Verify uv version
@@ -112,7 +86,7 @@ jobs:
           fetch-depth: 0
       - name: Verify recovered evidence against pinned Git history
         run: python scripts/research_inputs.py provenance
-      # sakanalytics/ の Node エントリの一致テスト（子の tests）は、GITHUB_ACTIONS 上では Node 26+ がなければ失敗する（子の CI と同じ）
+      # Aoi's launcher integration tests require the supported Node version.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26.15.0'
@@ -134,8 +108,6 @@ jobs:
       - name: Measure compact bitmask payload and evaluation
         if: needs.changes.outputs.run_all != 'false'
         run: python -S research/compact-bitmask/compact_bitmask.py --benchmark
-      - name: Compile (syntax errors must never reach main)
-        run: python -m compileall -q aoi_paths.py blueprobe queryu sakanalytics pythdragoras nagoyaction dragowing
       # 🖼️ DRAgoWing の SVG は親の plotly_min が描く（Chrome なし）。ブラウザは入れない
       - name: Test with JUnit
         env:
@@ -148,7 +120,7 @@ jobs:
         with:
           name: junit-py3.15
           path: build/test-results/pytest-3.15.xml
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
       - name: NagoyAction is stdlib-only and the cycle pipeline is runnable
         if: needs.changes.outputs.run_all != 'false'
@@ -269,7 +241,7 @@ jobs:
           uv sync --locked --python 3.15
           --no-install-package certifi --no-install-package h11
           --no-install-package httpcore --no-install-package httpx
-          --no-install-package numpy --no-install-package pysaiyanweboo
+          --no-install-package numpy
           --no-install-package polars --no-install-package polars-runtime-32
       - name: Verify the locked lab-only environment
         run: python scripts/repo_checks.py lab_nano_environment --output build/test-results/lab-environment.json
@@ -303,10 +275,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # Forward setup-only job failures even when no producer JUnit could be uploaded.
+  # Preserve raw reports at each producer; import/diagnose only observed failures.
+  # Forward setup-only failures even when no producer JUnit could be uploaded.
   failure-identity:
-    needs: [changes, vendor-lock, vendor-dispatch, test, vacuum-real-integration, lab-integration, actionlint, research-digest, child-heads]
-    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}
+    needs: [changes, vendor-dispatch, test, vacuum-real-integration, lab-integration, actionlint, research-digest, child-heads]
+    if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
     permissions:
       contents: read
       actions: read

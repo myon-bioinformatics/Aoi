@@ -61,8 +61,11 @@ def history_tree(commit, paths, dest):
 def pytest_targets(root, run_all, selected_suites):
     config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     testpaths = config["tool"]["pytest"]["ini_options"]["testpaths"]
-    targets = {path.split("/", 1)[0]: path for path in testpaths if "/" in path}
-    targets.update(aoi="tests", distributions="tests/test_distributions.py", unitcalc="tests/test_unitcalc.py")
+    targets = {}
+    for path in testpaths:
+        if "/" in path:
+            targets.setdefault(path.split("/", 1)[0], []).append(path)
+    targets.update(aoi=["tests"], distributions=["tests/test_distributions.py"], unitcalc=["tests/test_unitcalc.py"])
     if run_all != "false":
         return []
     try:
@@ -71,7 +74,7 @@ def pytest_targets(root, run_all, selected_suites):
         return []
     if not isinstance(suites, list) or not all(isinstance(suite, str) and suite in targets for suite in suites):
         return []
-    selected = list(dict.fromkeys(targets[suite] for suite in suites))
+    selected = list(dict.fromkeys(path for suite in suites for path in targets[suite]))
     if "tests" in selected:
         selected = [path for path in selected if not path.startswith("tests/")]
         contracts = ("tests/test_ci_status_label.py", "tests/test_vendor_tools.py", "tests/test_workflows.py")

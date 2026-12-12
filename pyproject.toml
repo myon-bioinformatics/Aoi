@@ -35,10 +35,9 @@ dev-mode-exact = true
 
 [tool.hatch.build.targets.wheel.force-include]
 "scripts/fetch_module.py" = "fetch_module.py"
-"vendor/uv_tool_build.py" = "uv_tool_build.py"
 
 [tool.hatch.build.targets.sdist]
-only-include = ["scripts/fetch_module.py", "vendor/uv_tool_build.py"]
+only-include = ["scripts/fetch_module.py"]
 
 [tool.pytest.ini_options]
 # サブプロジェクトはそれぞれ単独のディレクトリ。将来の分離に備え、互いをパッケージにしない

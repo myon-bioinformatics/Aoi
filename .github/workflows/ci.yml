@@ -86,7 +86,7 @@ jobs:
           fetch-depth: 0
       - name: Verify recovered evidence against pinned Git history
         run: python scripts/research_inputs.py provenance
-      # Aoi's launcher integration tests require the supported Node version.
+      # Retained provider and parity checks use the supported Node version.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26.15.0'
@@ -125,9 +125,21 @@ jobs:
       - name: NagoyAction is stdlib-only and the cycle pipeline is runnable
         if: needs.changes.outputs.run_all != 'false'
         run: python -S aoi.py nagoyaction doctor cycles/c001-chunichi/pipeline.toml
-      - name: Verify declared NagoyAction cycle execution plan
+      - name: Check out the tested OLNM entry point
         if: needs.changes.outputs.run_all != 'false'
-        run: python -S aoi.py nagoyaction run cycles/c001-chunichi/pipeline.toml --dry-run
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/OneLaunchNumerousModules
+          ref: 66b6c4f9ef74630290dcd4e727b3206fff9932c3 # verified main CI 48921874975
+          path: .test-deps/olnm
+          sparse-checkout: /olnm.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Verify the cycle execution plan through OLNM
+        if: needs.changes.outputs.run_all != 'false'
+        env:
+          NAGOYACTION: ${{ github.workspace }}/nagoyaction/nagoyaction.py
+        run: python -S .test-deps/olnm/olnm.py nagoyaction run cycles/c001-chunichi/pipeline.toml --dry-run
       - name: Compare the NagoyAction pipeline plan with Python 3.15
         if: needs.changes.outputs.run_all != 'false'
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main

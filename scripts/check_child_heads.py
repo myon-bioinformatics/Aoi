@@ -4,9 +4,8 @@
 - 子の main の第一親をたどり、Aoi の subtree_prefix と同じ tree を持つ最新のコミットを「同期済みの sha」（synced_sha）にする。
 - 子の main の今の SHA（live_sha）と synced_sha のずれ（drift）を出す。
 - 同じ tree の状態が子の履歴になければ、子の main の tree との差分を、blob と mode で出す。
-  子は prefix の純粋な subtree（除外するファイルはない）。not_in_parent / child_preamble は受け付けない。
-- mirrored_from_parent（prefix の下のパス → Aoi の原本のパス）は、Aoi の中で blob と mode が原本と
-  同じかを確かめ、違えば失敗にする（共有するルートのファイルを子に通常のファイルとして置くとき）。
+  子は prefix の純粋な subtree（除外するファイルはない）。
+  not_in_parent / child_preamble / mirrored_from_parent は受け付けない。
 - Aoi と subtree 子の間では vendor-consumers.json を置かない。置かれていたら失敗する。
 - 子ごとの取得の失敗（リポジトリがない、タイムアウトなど）は、その子の error にして次の子へ進む。
 
@@ -27,7 +26,7 @@ from repo_checks import _git_env   # 隣の scripts/repo_checks.py（git が入�
 
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 URL_TEMPLATE = "https://github.com/{repository}.git"
-UNSUPPORTED = ("not_in_parent", "child_preamble")
+UNSUPPORTED = ("not_in_parent", "child_preamble", "mirrored_from_parent")
 LEGACY_VENDOR_CONSUMERS = "vendor-consumers.json"
 
 
@@ -72,10 +71,6 @@ def validate_heads(doc: dict) -> dict:
         for key in UNSUPPORTED:
             if key in optional:
                 raise ValueError(f"{name}: optional.{key} is not supported (the child is a pure subtree)")
-        mirrors = optional.get("mirrored_from_parent", {})
-        if not isinstance(mirrors, dict) or not all(isinstance(k, str) and k and isinstance(v, str) and v
-                                                    for k, v in mirrors.items()):
-            raise ValueError(f"{name}: optional.mirrored_from_parent must map paths to paths")
     return doc
 
 
@@ -95,19 +90,6 @@ def _tree(repo: Path, rev: str) -> dict[str, tuple[str, str]]:
             mode, _kind, obj = meta.decode("ascii").split(" ")
             rows[path.decode("utf-8", "surrogateescape")] = (mode, obj)
     return rows
-
-
-def _mirrors(whole: dict, prefix: str, mirrors: dict) -> dict[str, str]:
-    result = {}
-    for path, original in sorted(mirrors.items()):
-        copy, source = whole.get(f"{prefix}/{path}"), whole.get(original)
-        if source is None:
-            result[path] = "original_missing"
-        elif copy is None:
-            result[path] = "copy_missing"
-        else:
-            result[path] = "identical" if copy == source else "different"
-    return result
 
 
 def _synced_sha(url: str, ref: str, tree_id: str | None) -> str | None:
@@ -153,7 +135,6 @@ def check(root: Path, heads: dict, *, network: bool, url_template: str = URL_TEM
         prefix = optional["subtree_prefix"]
         row = {"repository": name, "prefix": prefix}
         parent_tree = {p[len(prefix) + 1:]: b for p, b in whole.items() if p.startswith(prefix + "/")}
-        row["mirrors"] = _mirrors(whole, prefix, optional.get("mirrored_from_parent", {}))
         if not parent_tree:
             row["error"] = "prefix_not_found"
         if network:
@@ -169,7 +150,6 @@ def check(root: Path, heads: dict, *, network: bool, url_template: str = URL_TEM
 def failed(report: dict, *, fail_on_drift: bool, fail_on_diff: bool) -> bool:
     rows = report["children"]
     bad = any("error" in c for c in rows)
-    bad |= any(state != "identical" for c in rows for state in c["mirrors"].values())
     bad |= fail_on_drift and any(c.get("drift") for c in rows)
     bad |= fail_on_diff and any(c.get("identical") is False for c in rows)
     return bad

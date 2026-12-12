@@ -108,12 +108,16 @@ NumPy is the real package everywhere (the stdlib `numpy_min` stand-in is retired
 
 Linux 以外（macOS、Windows）で速い経路を使えるようにする件は、あとで検討する。今は stdlib の経路で動く。 Figures are drawn in the browser with plotly.js; matplotlib and the Python plotly package are not used.
 
-A research cycle is described once as a pipeline and runs the same way locally and on GitHub Actions ([NagoyAction](https://github.com/myon-bioinformatics/NagoyAction)):
+A research cycle is described once as a [NagoyAction](https://github.com/myon-bioinformatics/NagoyAction) pipeline. With [OLNM available](https://github.com/myon-bioinformatics/OneLaunchNumerousModules#呼び出し方の選び方), inspect the plan using the NagoyAction source in this checkout from the Aoi root:
 
 ```bash
-python aoi.py nagoyaction doctor cycles/c001-chunichi/pipeline.toml            # pre-flight check (steps get the sibling paths from aoi.py)
-python aoi.py nagoyaction run    cycles/c001-chunichi/pipeline.toml --dry-run  # show what would run
+export NAGOYACTION="$PWD/nagoyaction/nagoyaction.py"
+olnm nagoyaction doctor cycles/c001-chunichi/pipeline.toml           # pre-flight check
+olnm nagoyaction show   cycles/c001-chunichi/pipeline.toml --json    # inspect the declared plan
+olnm nagoyaction run    cycles/c001-chunichi/pipeline.toml --dry-run # show what would run
 ```
+
+OLNM forwards the pipeline arguments and exit status to that local source. Its single-file form, `python3 /path/to/olnm.py`, accepts the same arguments. CI checks this plan through a fixed OLNM revision and separately verifies the direct stdlib-only route; a dry run does not execute the research steps. For [research execution](cycles/c001-chunichi/README.md#実行), `aoi.py` supplies the sibling paths and cycle environment.
 
 ## Repository Layout
 
@@ -133,7 +137,7 @@ python aoi.py nagoyaction run    cycles/c001-chunichi/pipeline.toml --dry-run  #
 | [`mindeps/`](mindeps/LIMITS.md) | Opt-in minimal httpx and selectolax stand-ins with runners; [what they can and cannot replace](mindeps/LIMITS.md) |
 | [Historical empty used-surface evidence](pkgmin/evidence/used-surface.json) | requests/tqdm/Bio had no observed project use; [retired experiment](https://github.com/myon-bioinformatics/Aoi/blob/dd864d0b66a841c67f1665782ca033e0377e4b15/pkgmin/LIMITS.md). The general inventory retains the import/declaration regression. |
 | [`distributions/`](distributions/) | Small stdlib cores for the reusable min APIs, copied as files (no bundling); see [docs/distributions.md](docs/distributions.md) |
-| [`vendor/`](vendor/), [`vendor.lock.json`](vendor.lock.json) | Pinned single-file copies from other repositories, verified by hash. `vendor/py_launch.cjs` is the canonical copy of the parent repository's Node launcher (Node >= 26), and `vendor/uv_tool_build.py` the parent's single-file stdlib → uv tool builder; Aoi's children vendor both from Aoi |
+| [`vendor/`](vendor/), [`vendor.lock.json`](vendor.lock.json) | Pinned single-file copies from other repositories, verified by hash. Child repositories pin shared tools directly from their original providers |
 | [`docs/`](docs/) | Philosophy, principles, method and specifications |
 | [`tests/`](tests/) | Repository-level tests (each subproject keeps its own `tests/`) |
 | [`child-heads.json`](child-heads.json) | Registered child repositories (ID and subtree prefix; the synced commit is derived from the child's history); see [docs/child-repositories.md](docs/child-repositories.md) |
@@ -189,7 +193,7 @@ stop/terminal-state selection rules with tests of the actual Python selector.
 Lean runs in a separate CI lane; ordinary execution and tests do not require it.
 
 ```bash
-uv run --locked pytest -q                         # Aoi tests and the explicit integration files in pyproject.toml; Node >= 26 for launcher tests
+uv run --locked pytest -q                         # Aoi tests and the explicit integration files in pyproject.toml
 python -S nagoyaction/nagoyaction.py linkcheck     # Markdown links and images (tracked files, exact case)
 python -S scripts/check_child_heads.py --fail-on-diff   # child repositories vs. their directories in Aoi
 ```
@@ -198,8 +202,6 @@ CI (`.github/workflows/ci.yml`) runs pytest on Python 3.15. Pull requests with e
 Provider repositories run their own unit suites. Aoi's `testpaths` retains its own tests and 36 child test files that exercise current Aoi research data, scripts, documents or multiple providers together. Provider-only unit tests are no longer collected here, and the test-module collision loader has been removed. The BlueProbe/MAKIMONO lab checks keep their separate dependency environment.
 
 Raw JUnit is uploaded by each producer and a missing report fails that producer. The shared failure collector runs only after an observed job failure, including setup failures. Successful runs no longer download and re-import their reports or create the additional failure-identity/timing artifacts; their native CI result and raw JUnit remain available. Local vendor bytes and upstream source/install checks share one verified parent checkout.
-
-The pytest jobs install Node 26, so the shared launcher's regression tests (`tests/test_vendor_tools.py`) run there. After a launcher update merges into Aoi's main, children pin that actual Aoi merge commit, not the root repository or an unmerged Aoi branch.
 
 ## License
 

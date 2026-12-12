@@ -237,7 +237,7 @@ def observe(page, report):
     # A separate hidden vertical child must not be waived by horizontal
     # reachability, even if every declared graph label remains reachable.
     scroller = page.locator("#graph-scroll")
-    before_scroll = scroller.evaluate("e => [e.outerHTML, e.scrollLeft, e.scrollTop]")
+    before_scroll = scroller.evaluate("e => [e.outerHTML, e.getAttribute(\"style\"), e.scrollLeft, e.scrollTop]")
     baseline_scroll = horizontal_scroll_checkpoint(scroller, selectors=selectors)
     assert baseline_scroll["ok"], baseline_scroll
     scroller.evaluate("""e => {
@@ -268,14 +268,13 @@ def observe(page, report):
                                                   "policies": verdicts}
     finally:
         scroller.evaluate("""(e, state) => {
-            const original = new DOMParser().parseFromString(state[0], "text/html").body.firstElementChild;
-            const style = original.getAttribute("style");
+            const style = state[1];
             if (style === null) e.removeAttribute("style");
             else e.setAttribute("style", style);
             e.querySelector("[data-vertical-clipping-probe]")?.remove();
-            e.scrollTo({left:state[1],top:state[2],behavior:"instant"});
+            e.scrollTo({left:state[2],top:state[3],behavior:"instant"});
         }""", before_scroll)
-    assert scroller.evaluate("e => [e.outerHTML, e.scrollLeft, e.scrollTop]") == before_scroll
+    assert scroller.evaluate("e => [e.outerHTML, e.getAttribute(\"style\"), e.scrollLeft, e.scrollTop]") == before_scroll
     assert svg.evaluate("e => e.outerHTML") == original
 
     # Two actual node labels, moved to the same coordinates without changing their text.

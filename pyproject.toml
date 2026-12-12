@@ -15,8 +15,6 @@ dev = [
     "coverage>=7",
     "selectolax>=1",
     "editables>=0.3",
-    # 🌡️ dragowing/tests/test_heatmap_page.py が scripts/build_heatmap_page.py 経由で使う（子の pages グループと同じ）
-    "pysaiyanweboo",
 ]
 runtime = [
     "polars>=2",
@@ -28,9 +26,6 @@ runtime = [
 
 [tool.uv]
 default-groups = ["dev", "runtime"]
-
-[tool.uv.sources]
-pysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", rev = "main" }
 
 [tool.hatch.build.targets.wheel]
 packages = []
@@ -48,4 +43,43 @@ only-include = ["scripts/fetch_module.py", "vendor/uv_tool_build.py"]
 [tool.pytest.ini_options]
 # サブプロジェクトはそれぞれ単独のディレクトリ。将来の分離に備え、互いをパッケージにしない
 pythonpath = [".", "blueprobe", "queryu", "sakanalytics", "sakanalytics/sakalib", "pythdragoras", "nagoyaction", "dragowing"]
-testpaths = ["tests", "blueprobe/tests", "queryu/tests", "sakanalytics/tests", "pythdragoras/tests", "nagoyaction/tests", "dragowing/tests"]
+# Providers run their own unit suites. Aoi retains actual cross-provider and research consumers.
+testpaths = [
+    "tests",
+    "blueprobe/tests/test_blueprobe_html_source.py",
+    "queryu/tests/test_queryu.py",
+    "queryu/tests/test_queryu_ask.py",
+    "queryu/tests/test_queryu_post.py",
+    "queryu/tests/test_no_sibling_imports.py",
+    "sakanalytics/tests/test_league_laboratory.py",
+    "sakanalytics/tests/test_moshimo_box.py",
+    "sakanalytics/tests/test_moshimo_pool.py",
+    "sakanalytics/tests/test_proposition_seed_audit.py",
+    "pythdragoras/tests/test_bitwise_surrogate.py",
+    "pythdragoras/tests/test_c001_exploratory_candidates.py",
+    "pythdragoras/tests/test_c001_replay_compare.py",
+    "pythdragoras/tests/test_evaluation_axes.py",
+    "pythdragoras/tests/test_littlebit_approx.py",
+    "pythdragoras/tests/test_littlebit_holdout.py",
+    "pythdragoras/tests/test_littlebit_holdout_drift.py",
+    "pythdragoras/tests/test_littlebit_prune.py",
+    "pythdragoras/tests/test_propositions.py",
+    "pythdragoras/tests/test_registration_audit.py",
+    "pythdragoras/tests/test_rule_search.py",
+    "pythdragoras/tests/test_season_sensitivity.py",
+    "nagoyaction/tests/test_annual_history_report.py",
+    "nagoyaction/tests/test_c001_replay_annotations.py",
+    "nagoyaction/tests/test_c001_v2_results.py",
+    "nagoyaction/tests/test_docs_masters.py",
+    "nagoyaction/tests/test_inbox.py",
+    "nagoyaction/tests/test_nagoyaction.py",
+    "nagoyaction/tests/test_polars_series_guard.py",
+    "nagoyaction/tests/test_research_digest.py",
+    "nagoyaction/tests/test_vendor_aoi.py",
+    "nagoyaction/tests/test_worker.py",
+    "dragowing/tests/test_figures.py",
+    "dragowing/tests/test_forms.py",
+    "dragowing/tests/test_overlap_stdlib.py",
+    "dragowing/tests/test_venn.py",
+    "dragowing/tests/test_xyz_scatter.py",
+]

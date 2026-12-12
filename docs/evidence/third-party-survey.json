@@ -22,7 +22,7 @@
     },
     {
       "file": "scripts/ci_checks.py",
-      "line": 215
+      "line": 218
     },
     {
       "file": "scripts/fetch_module.py",
@@ -895,11 +895,6 @@
           "file": "dragowing/pyproject.toml",
           "kind": "group:pages",
           "name": "pysaiyanweboo"
-        },
-        {
-          "file": "pyproject.toml",
-          "kind": "group:dev",
-          "name": "pysaiyanweboo"
         }
       ],
       "distinct_attributes": 13,
@@ -908,17 +903,16 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1617,
+      "attribute_uses": 1615,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
-        "Module": 1,
         "StashKey": 1,
         "UsageError": 13,
         "approx": 443,
         "fail": 48,
         "fixture": 57,
-        "hookimpl": 2,
+        "hookimpl": 1,
         "importorskip": 9,
         "mark.parametrize": 365,
         "mark.skipif": 10,
@@ -929,11 +923,9 @@
       },
       "by_tree": {
         "aoi": {
-          "attribute_uses": 3,
+          "attribute_uses": 1,
           "attributes": {
-            "Module": 1,
-            "fixture": 1,
-            "hookimpl": 1
+            "fixture": 1
           },
           "dynamic_import_sites": 0,
           "files": 1,
@@ -1083,7 +1075,7 @@
           "name": "pytest"
         }
       ],
-      "distinct_attributes": 16,
+      "distinct_attributes": 15,
       "dynamic_import_sites": 1,
       "files": 107,
       "import_sites": 112
@@ -1313,9 +1305,7 @@
     },
     {
       "attributes": {
-        "Module": 1,
-        "fixture": 1,
-        "hookimpl": 1
+        "fixture": 1
       },
       "dynamic_lines": [],
       "file": "conftest.py",

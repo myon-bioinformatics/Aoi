@@ -507,6 +507,34 @@
       "files": 17,
       "import_sites": 23
     },
+    "ontautology": {
+      "attribute_uses": 5,
+      "attributes": {
+        "__file__": 1,
+        "digest": 1,
+        "parse_evidence_json": 2,
+        "require_sha256": 1
+      },
+      "by_tree": {
+        "scripts": {
+          "attribute_uses": 5,
+          "attributes": {
+            "__file__": 1,
+            "digest": 1,
+            "parse_evidence_json": 2,
+            "require_sha256": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 4,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 1
+    },
     "ontolib": {
       "attribute_uses": 3,
       "attributes": {
@@ -3183,6 +3211,19 @@
       "file": "scripts/nano/workload.py",
       "import_sites": 1,
       "package": "polars",
+      "tree": "scripts"
+    },
+    {
+      "attributes": {
+        "__file__": 1,
+        "digest": 1,
+        "parse_evidence_json": 2,
+        "require_sha256": 1
+      },
+      "dynamic_lines": [],
+      "file": "scripts/ssis_vacuum_proposition.py",
+      "import_sites": 1,
+      "package": "ontautology",
       "tree": "scripts"
     },
     {

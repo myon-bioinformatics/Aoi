@@ -371,15 +371,8 @@ def test_follow_main_regenerates_only_a_candidate(repositories, tmp_path, monkey
         assert observed == []
         return
     elif change == "git-error":
-        original = ci_checks.subprocess.check_output
-
-        def unavailable(argv, *args, **kwargs):
-            if argv[:2] == ["git", "status"]:
-                raise ci_checks.subprocess.CalledProcessError(1, argv)
-            return original(argv, *args, **kwargs)
-
-        monkeypatch.setattr(ci_checks.subprocess, "check_output", unavailable)
-        with pytest.raises(ci_checks.subprocess.CalledProcessError):
+        (parent / ".git" / "index").write_bytes(b"invalid index")
+        with pytest.raises(ci_checks.repo_checks.github_identity().GitInspectionError):
             ci_checks.follow_main_after()
         assert observed == []
         return

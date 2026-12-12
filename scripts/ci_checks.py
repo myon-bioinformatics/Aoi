@@ -152,7 +152,7 @@ def follow_main_after():
     if not SHA.fullmatch(source):
         raise ValueError("invalid follow-main source SHA")
     if (repo_checks.github_identity().checkout_sha(ROOT, timeout=60) == source
-            and not subprocess.check_output(["git", "status", "--porcelain=v1", "--untracked-files=all"], cwd=ROOT).strip()):
+            and repo_checks.github_identity().git_status(ROOT)["clean"]):
         print("follow-main: unchanged clean checkout; candidate evidence regeneration not requested")
         return
     checked([sys.executable, "-S", "scripts/stdlib_min.py", "survey", "--json", "docs/evidence/third-party-survey.json"])

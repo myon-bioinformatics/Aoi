@@ -3,8 +3,9 @@
 This small example uses **NagoyAction as the experiment executor** instead
 of adding a second runner to Aoi. The pipeline invokes a chemistry-specific
 SSIS evaluator via Aoi's thin adapter, then calls the canonical OnTautoLogy
-validator directly from the explicitly selected checkout. No Aoi launcher
-or copied evidence validation is needed.
+validator directly from the explicitly selected checkout. A final step
+links the saved report and typed graph before PythDRagoras evaluates the
+recorded initial and final frame energies.
 
 Requirements: Python >=3.12 and local checkouts of Aoi, SciSeqInfSuites
 and OnTautoLogy that contain the C004 implementation. The real integration lane
@@ -37,6 +38,21 @@ not chemically calibrated protein parameters. Aoi never computes
 angular forces itself. Coordinates are supplied, not predicted.
 Run outputs are ignored by Git.
 
+`proposition.json` reports whether the final recorded energy is strictly
+lower than the initial one. The report SHA-256 binds the existing graph to
+the report, including the execution ID assigned when relaxation ran. A graph
+from another execution yields `verdict: null` with `reason: "different_run"`,
+even when the numerical results are identical. A matched older pair without
+an execution ID yields `missing_execution_id`. Equal recorded energies yield
+`false`.
+
+To evaluate a saved pair without running the simulation again:
+
+~~~sh
+python -I -S scripts/ssis_vacuum_proposition.py --onto-root ../OnTautoLogy \
+  --report cycles/c004-vacuum/relaxation.json --evidence cycles/c004-vacuum/evidence.json
+~~~
+
 To run a different initial coordinate set and force field, override
 the TOML variables using `-v structure=...`,
 `-v parameters=...`, `-v ssis_root=...`, etc.
@@ -53,7 +69,8 @@ disables NagoyAction steps declared network=true (none here).
   verification, with an appropriate PDB/mmCIF bytes contract. Its current
   HTML snapshot schema must not be passed off as a molecule parser.
 - **SSIS** provides the force field energy/force; no chemistry logic resides in Aoi.
-- **PythDRagoras** owns `minimize_gradient()`. The Aoi adapter uses the
+- **PythDRagoras** owns `minimize_gradient()` and the three-valued
+  `compare_condition()`. The Aoi adapters use the
   existing PythDRagoras subtree; there is no separate implementation,
   package installation or runtime checkout.
 - **NagoyAction** executes the TOML sequence, stops on a failing step and

@@ -9,6 +9,7 @@ import html
 import json
 from pathlib import Path
 import sys
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -179,6 +180,7 @@ def main(argv=None):
                                  step_size=args.step_size,
                                  gradient_tolerance=args.gradient_tolerance,
                                  frame_stride=args.frame_stride)
+        result["execution_id"] = uuid4().hex  # Identical numerical results can come from different executions.
         body = json.dumps(result, ensure_ascii=False, sort_keys=True, allow_nan=False) + "\n"
         if args.html and args.output and args.html.resolve() == args.output.resolve():
             raise ValueError("--html and --output must use different files")

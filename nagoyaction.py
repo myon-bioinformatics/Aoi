@@ -788,6 +788,84 @@ def pipeline_diagram_data(plan, *, records=None):
             "caption": "矢印は宣言順。証跡なしは未実行の証明ではない。実行の同一性は呼出側で検証する。"}
 
 
+# CI energy estimate. Hosted runners expose no power meter, so every joule
+# below is an estimate, never a measurement. This block is the only place
+# holding the vCPU table, the per-vCPU watt coefficient and their sources.
+#
+# vCPU per workflow label: GitHub Docs, "GitHub-hosted runners reference",
+# table "Standard GitHub-hosted runners for public repositories"
+# (https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+# Public-repository figures; the same labels get 2 CPUs (ubuntu-slim 1) in
+# private repositories. Only the Linux x64 labels are listed; an unlisted
+# label is refused rather than guessed.
+CI_ENERGY_RUNNER_VCPUS = {"ubuntu-slim": 1, "ubuntu-latest": 4, "ubuntu-22.04": 4,
+                          "ubuntu-24.04": 4, "ubuntu-26.04": 4}
+# Watts per vCPU at full utilization: Cloud Carbon Footprint methodology,
+# "Energy Estimate (Watt-Hours)" > Compute, provider "Average/Median Max Watts"
+# derived from the SPECpower database
+# (https://www.cloudcarbonfootprint.org/docs/methodology/).
+CI_ENERGY_MAX_WATTS_PER_VCPU_BY_CLOUD = {"aws": 3.5, "azure": 3.76, "gcp": 4.26}
+# The same GitHub Docs page says eligible Linux runners use a multi-cloud
+# compute pool, so the host cloud of a job is unknown: take the largest
+# provider figure, making each estimate an upper bound for its time basis.
+CI_ENERGY_WATTS_PER_VCPU = max(CI_ENERGY_MAX_WATTS_PER_VCPU_BY_CLOUD.values())
+# Default for ci_energy_rise_exceeds: a policy choice for issue filing, not a
+# published figure. Callers pass threshold_percent to use another value.
+CI_ENERGY_RISE_THRESHOLD_PERCENT = 20
+
+
+def ci_energy_estimate(runner_label, *, cpu_seconds=None, wall_seconds=None) -> dict:
+    """Estimate the joules of one CI ledger row from its time and runner label.
+
+    With cpu_seconds (preferred) the basis is "cpu": joules = cpu_seconds x
+    CI_ENERGY_WATTS_PER_VCPU. CPU time is already summed over cores
+    (core-seconds), so the vCPU count is not multiplied in again. Otherwise the
+    basis is "wall": joules = wall_seconds x vCPUs of the label x
+    CI_ENERGY_WATTS_PER_VCPU, treating every vCPU as busy for the whole time.
+    Values are unrounded floats in joules. Totals of different bases are not
+    comparable; compare like with like.
+    """
+    import math
+
+    if runner_label not in CI_ENERGY_RUNNER_VCPUS:
+        raise ValueError(f"unknown runner label {runner_label!r}")
+    basis, seconds = ("cpu", cpu_seconds) if cpu_seconds is not None else ("wall", wall_seconds)
+    if (type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0):
+        raise ValueError("CI energy needs finite nonnegative cpu_seconds or wall_seconds")
+    vcpus = CI_ENERGY_RUNNER_VCPUS[runner_label]
+    cores = 1 if basis == "cpu" else vcpus
+    return {"estimated_joules": seconds * cores * CI_ENERGY_WATTS_PER_VCPU,
+            "energy_time_basis": basis, "runner_label": runner_label, "vcpus": vcpus}
+
+
+def ci_energy_rise_exceeds(previous_joules, current_joules, *,
+                           threshold_percent=CI_ENERGY_RISE_THRESHOLD_PERCENT) -> dict:
+    """Report whether energy rose from the previous to the current period by
+    more than threshold_percent.
+
+    Both totals are joules of the same time basis and scope. The comparison is
+    exact (fractions of the given floats); rise_percent is None when the
+    previous period is zero and the current one is not (an unbounded rise,
+    which exceeds any threshold). Returns {"exceeded", "rise_percent",
+    "threshold_percent"}.
+    """
+    import math
+    from fractions import Fraction
+
+    for label, value in (("previous_joules", previous_joules), ("current_joules", current_joules),
+                         ("threshold_percent", threshold_percent)):
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+            raise ValueError(f"{label} must be finite and nonnegative")
+    previous, current = Fraction(previous_joules), Fraction(current_joules)
+    if previous == 0:
+        rise = None if current else Fraction(0)
+    else:
+        rise = (current - previous) * 100 / previous
+    exceeded = current > 0 if rise is None else rise > Fraction(threshold_percent)
+    return {"exceeded": exceeded, "rise_percent": None if rise is None else float(rise),
+            "threshold_percent": threshold_percent}
+
+
 def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
                   run_started_s=None, run_finished_s=None) -> dict:
     """Analyze a resolved DAG and optional single-run timing evidence.
@@ -798,6 +876,9 @@ def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
     receipt_run is one plan-matched Err-o-RoadRunner observation; its sequence
     numbers (as strings) must be the job IDs. The caller verifies provenance,
     attempt identity, boundary scope and a common clock for all *_s timestamps.
+    Optional per-job runner (a CI_ENERGY_RUNNER_VCPUS label) and cpu_s add an
+    estimated_joules / energy_time_basis pair via ci_energy_estimate; without
+    a runner or any time evidence both stay None.
     """
     import math
     from fractions import Fraction
@@ -937,7 +1018,12 @@ def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
             raise ValueError(f"job {n!r} has invalid observation status")
         start = seconds(spec.get("started_s"), f"job {n!r} started_s")
         finish = seconds(spec.get("finished_s"), f"job {n!r} finished_s")
-        if status not in terminal and (observed is not None or finish is not None):
+        cpu = seconds(spec.get("cpu_s"), f"job {n!r} cpu_s")
+        runner = spec.get("runner")
+        if runner is not None and runner not in CI_ENERGY_RUNNER_VCPUS:
+            raise ValueError(f"job {n!r} has unknown runner label")
+        if status not in terminal and (observed is not None or finish is not None
+                                       or cpu is not None):
             raise ValueError("nonterminal job has terminal timing evidence")
         if status in unexecuted | {"evidence_missing"} and start is not None:
             raise ValueError("unexecuted or unobserved job has start evidence")
@@ -948,10 +1034,15 @@ def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
         if start is not None and finish is not None and finish < start:
             raise ValueError("job finishes before it starts")
         interval = None if start is None or finish is None else finish - start
+        duration = interval if observed is None else observed
+        energy = {"estimated_joules": None, "energy_time_basis": None}
+        if runner is not None and (cpu is not None or duration is not None):
+            estimate = ci_energy_estimate(runner, cpu_seconds=cpu, wall_seconds=duration)
+            energy = {key: estimate[key] for key in energy}
         observations[n] = {"status": status, "started_s": start, "finished_s": finish,
-                           "observed_duration_s": interval if observed is None else observed,
+                           "observed_duration_s": duration,
                            "observed_interval_s": interval, "wait_s": None,
-                           "failure_kind": failure_kind}
+                           "failure_kind": failure_kind, **energy}
 
     for n, row in observations.items():
         start = row["started_s"]
@@ -1283,15 +1374,55 @@ def _compact_ledger(path):
             "archives": len(candidate_scan["archives"])}
 
 
+def _ledger_energy(path, runner_label):
+    """Estimated joules per attempt of one trusted retry ledger; read-only.
+
+    Archived history is restored and verified first. Each completed or failed
+    receipt's elapsed_ms is wall-clock time on the caller-named runner label
+    (ci_energy_estimate, basis "wall"); started, skipped and restored records
+    add nothing. wasted_retry_joules is the energy of the failed receipts of
+    an attempt that a later retry superseded; the latest attempt has none yet.
+    """
+    raw = _read_ledger(path)
+    expanded = _verified_ledger_history(raw, _ledger_scan(raw))
+    attempts = _ledger_scan(expanded)["attempts"]
+    rows = []
+    for index, attempt in enumerate(attempts):
+        spent = wasted = 0.0
+        for receipt in attempt["receipts"]:
+            if receipt.get("status") not in ("completed", "failed"):
+                continue
+            elapsed = receipt.get("elapsed_ms")
+            if type(elapsed) is not int or elapsed < 0:
+                raise PipelineError("ledger receipt has invalid elapsed_ms")
+            joules = ci_energy_estimate(runner_label, wall_seconds=elapsed / 1000)["estimated_joules"]
+            spent += joules
+            if receipt["status"] == "failed" and index < len(attempts) - 1:
+                wasted += joules
+        rows.append({"run_id": attempt["run_id"],
+                     "retry_of": attempts[index - 1]["run_id"] if index else None,
+                     "energy_time_basis": "wall", "estimated_joules": spent,
+                     "wasted_retry_joules": wasted})
+    return {"schema": "nagoyaction-ledger-energy/1", "estimate": True,
+            "runner_label": runner_label, "vcpus": CI_ENERGY_RUNNER_VCPUS[runner_label],
+            "attempts": rows}
+
+
 def _ledger_main(argv):
     parser = argparse.ArgumentParser(prog="nagoyaction ledger",
                                      description="Compact or inspect one trusted local retry ledger")
-    parser.add_argument("action", choices=("compact", "verify", "history"))
+    parser.add_argument("action", choices=("compact", "verify", "history", "energy"))
     parser.add_argument("path", type=Path)
+    parser.add_argument("--runner-label", choices=sorted(CI_ENERGY_RUNNER_VCPUS),
+                        help="energy only: runner label whose vCPU count prices the elapsed time")
     args = parser.parse_args(argv)
+    if (args.action == "energy") != (args.runner_label is not None):
+        parser.error("--runner-label is required by, and only accepted with, energy")
     try:
         if args.action == "compact":
             report = _compact_ledger(args.path)
+        elif args.action == "energy":
+            report = _ledger_energy(args.path, args.runner_label)
         else:
             raw = _read_ledger(args.path)
             scan = _ledger_scan(raw)
@@ -5511,7 +5642,7 @@ DELEGATES = {"ledger": lambda *argv: _ledger_main(list(argv)), "actionlint": act
              "ghi-execution": lambda *argv: ghi_execution_main(list(argv)),
              "relocation": lambda *argv: relocation_main(list(argv))}
 DELEGATES_HELP = {
-    "ledger": "Compact or verify archived history in a single JSONL retry ledger",
+    "ledger": "Compact, verify or estimate the energy of archived history in a single JSONL retry ledger",
     "relocation": "Check a declared Python entry after relocation or deletion (explicit xprobe and cli_args sources)",
     "actionlint": "🔍 actionlint と uses: のピン検査（--strict / --rfp）",
     "uses": "🧷 uses: の書き方（40 桁 SHA と # vX.Y.Z、自作は @main）と --check-hashes でタグの commit 照合",

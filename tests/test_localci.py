@@ -1569,6 +1569,9 @@ def test_localci_profile_does_not_become_repository_default():
     assert '"uv", "sync", "--project", "tools/localci-env", "--locked"' in helper
     assert "timeout-minutes: 4" in local_job
     assert "localci-budget-faults.xml" in local_job
+    # The probe prices CPU time with the vCPU table entry of this job's own runs-on label.
+    assert "runs-on: ubuntu-latest" in local_job
+    assert "--runner-label ubuntu-latest" in local_job
     assert "python nagoyaction.py localci run --repeat 10 --seed" in workflow
 
 @pytest.mark.parametrize(("nodes", "going", "expected"), [
@@ -1872,6 +1875,29 @@ def test_budget_probe_uses_real_yourself_snapshot_and_selects_worker_descendants
     assert result["rss_observations"] == {
         "samples": 1, "complete_samples": 1, "incomplete_reasons": {}, "errors": {}}
     assert result["outcomes"] == {"pass": 1}
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the budget probe imports Linux resource support")
+def test_budget_probe_records_estimated_joules_per_run(tmp_path, monkeypatch):
+    import runpy
+
+    probe = runpy.run_path(str(ROOT / "scripts" / "localci_budget_probe.py"))
+    namespace = probe["main"].__globals__
+    monkeypatch.setitem(namespace, "WORKERS", (1, 2))
+    monkeypatch.setitem(namespace, "unsharded_oracle", lambda prefix, env, work: [["fixture", "test", "pass"]])
+    monkeypatch.setitem(namespace, "sample_run", lambda prefix, env, work, workers: {
+        "workers": workers, "child_cpu_seconds": 0.75 * workers, "sampled_aggregate_rss_bytes": 1,
+        "shards": {}, "outcomes": {}})
+    monkeypatch.setitem(namespace, "memory_probe", lambda env: {"memory_error_observed": True})
+    output = tmp_path / "localci-budget.json"
+    monkeypatch.setattr(sys, "argv", ["probe", str(output), "--runner-label", "ubuntu-latest"])
+
+    assert probe["main"]() == 1  # the stub shards do not satisfy acceptance
+
+    runs = json.loads(output.read_text(encoding="utf-8"))["runs"]
+    assert [(run["estimated_joules"], run["energy_time_basis"], run["runner_label"], run["vcpus"])
+            for run in runs] == [(0.75 * 4.26, "cpu", "ubuntu-latest", 4),
+                                 (1.5 * 4.26, "cpu", "ubuntu-latest", 4)]
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="the budget probe imports Linux resource support")

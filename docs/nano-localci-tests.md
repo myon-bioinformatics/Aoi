@@ -103,7 +103,8 @@ probe compares four fixed linkcheck shards (seed 7) at parallelism 1 and 2
 with three interleaved repetitions per setting. It checks exact, complete
 JUnit identities/outcomes against an independent unsharded run and requires
 RSS availability on the Linux runner, but does not gate on timing. It records wall time,
-CPU time, throughput, first dependency-sync duration, and sampled process
+CPU time, estimated joules of that CPU time (`nagoyaction.ci_energy_estimate`,
+an estimate, not a power measurement), throughput, first dependency-sync duration, and sampled process
 tree RSS including shared-page double counting; sampled maxima are not
 cgroup or physical RAM high-water marks. The pinned `yourself.process_rss_snapshot()`
 owns bounded visible-process PID/PPID/RSS observation and page-size conversion;

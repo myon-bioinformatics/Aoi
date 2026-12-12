@@ -351,7 +351,7 @@ jobs:
           prune-cache: true
       - name: Verify same-seed local CI budgets
         timeout-minutes: 4
-        run: python scripts/ci_checks.py verify-localci-budgets --faults-junit "${{ runner.temp }}/localci-budget-faults.xml" --budget-json "${{ runner.temp }}/localci-budget.json"
+        run: python scripts/ci_checks.py verify-localci-budgets --faults-junit "${{ runner.temp }}/localci-budget-faults.xml" --budget-json "${{ runner.temp }}/localci-budget.json" --runner-label ubuntu-latest
       - name: Preserve local CI budget evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

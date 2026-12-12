@@ -258,6 +258,7 @@ def observe(page, report):
         assert access["vertical_extent"] > access["height"], access
         assert access["extent"] == baseline_scroll["extent"], access
         assert access["height"] == baseline_scroll["height"], access
+        assert [row["selector"] for row in access["targets"]] == selectors, access
         assert access["restored"] and all(row["failed"] == [] for row in access["targets"]), access
         within = {"svg": svg.bounding_box()}
         verdicts = [evaluate_layout_checkpoint(layout, within=within, local_scroll=access,

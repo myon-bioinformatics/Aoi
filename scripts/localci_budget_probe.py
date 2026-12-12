@@ -11,28 +11,18 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 
+ROOT = Path(__file__).resolve().parents[1]
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(ROOT))
+from nagoyalib import load_cli_args
+
+yourself = load_cli_args().load_vendored("nagoyaction_ci_yourself", ROOT / "vendor/yourself.py")
+
 SEED = 7
 ROUNDS = 4
 LIMIT_MIB = 128
 SAMPLE_SECONDS = 0.02
 WORKERS = (1, 2, 2, 1, 1, 2)
-
-
-def rss_rows():
-    rows = {}
-    try:
-        entries = list(Path("/proc").iterdir())
-    except OSError:
-        return rows
-    for entry in entries:
-        if not entry.name.isdecimal():
-            continue
-        try:
-            fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
-            rows[int(entry.name)] = (int(fields[1]), int(fields[21]) * os.sysconf("SC_PAGE_SIZE"))
-        except (OSError, ValueError, IndexError):
-            continue
-    return rows
 
 
 def rss_total(rows, assigned):
@@ -82,12 +72,22 @@ def sample_run(prefix, env, work, workers):
     reports = {}
     aggregate = None
     per_worker = {}
+    observations = {"samples": 0, "complete_samples": 0, "incomplete_reasons": {}, "errors": {}}
     try:
         while active or next_round <= ROUNDS:
             while len(active) < workers and next_round <= ROUNDS:
                 active[next_round] = start(next_round)
                 next_round += 1
-            rows = rss_rows()
+            snapshot = yourself.process_rss_snapshot()
+            observations["samples"] += 1
+            observations["complete_samples"] += int(snapshot["complete"])
+            if not snapshot["complete"]:
+                reason = snapshot["reason"]
+                observations["incomplete_reasons"][reason] = observations["incomplete_reasons"].get(reason, 0) + 1
+            for reason, count in snapshot["errors"].items():
+                observations["errors"][reason] = observations["errors"].get(reason, 0) + count
+            rows = {row["pid"]: (row["ppid"], row["resident_rss_bytes"])
+                    for row in snapshot["rows"]} if snapshot["complete"] else {}
             combined = rss_total(rows, [job[0].pid for job in active.values()])
             if combined is not None:
                 aggregate = max(aggregate or 0, combined)
@@ -117,7 +117,8 @@ def sample_run(prefix, env, work, workers):
             "child_cpu_seconds": end.ru_utime + end.ru_stime - cpu.ru_utime - cpu.ru_stime,
             "checks_per_second": sum(counts.values()) / elapsed,
             "sampled_aggregate_rss_bytes": aggregate,
-            "sampled_worker_tree_rss_bytes": per_worker, "shards": reports, "outcomes": dict(counts)}
+            "sampled_worker_tree_rss_bytes": per_worker, "rss_observations": observations,
+            "shards": reports, "outcomes": dict(counts)}
 
 
 def memory_probe(env):

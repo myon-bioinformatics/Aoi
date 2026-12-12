@@ -64,6 +64,8 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "vendor/QueRyu-LICENSE": ("myon-bioinformatics/QueRyu", "LICENSE"),
         "vendor/cacherecycle.py": ("myon-bioinformatics/CaChereCyCle", "cacherecycle.py"),
         "vendor/CaChereCyCle-LICENSE": ("myon-bioinformatics/CaChereCyCle", "LICENSE"),
+        "vendor/yourself.py": ("myon-bioinformatics/yourself", "yourself.py"),
+        "vendor/yourself-LICENSE": ("myon-bioinformatics/yourself", "LICENSE"),
     }
     rows = fleet.check_lock(ROOT, sources=sources)
     assert set(rows) == set(sources)  # no row from any other repository either
@@ -71,6 +73,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         ("vendor/gh_identity.py", "vendor/gh_identity-LICENSE"),
         ("vendor/queryu.py", "vendor/QueRyu-LICENSE"),
         ("vendor/cacherecycle.py", "vendor/CaChereCyCle-LICENSE"),
+        ("vendor/yourself.py", "vendor/yourself-LICENSE"),
     ):
         assert rows[source]["commit"] == rows[license_path]["commit"]
     assert (ROOT / "vendor/aoi-LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()

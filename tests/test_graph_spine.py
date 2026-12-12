@@ -11,6 +11,68 @@ class SpineLayoutTests(unittest.TestCase):
                       ("root1", "cross")]
         self.spine = ["root1", "root2"]
 
+    def test_centered_circle_reuses_graph_and_preserves_explicit_relations(self):
+        import math
+        import xml.etree.ElementTree as ET
+        from dragowing import figure_markdown, figure_fence_spec
+
+        # An illustrative hub with 30 outer nodes, not a measured fleet graph.
+        spokes = [f"r{i:02}" for i in range(30)]
+        nodes = [*spokes[:10], "OLNM", *spokes[10:]]
+        edges = [("OLNM", node) for node in spokes[:-1]] + [(spokes[0], spokes[1])]
+        args = dict(nodes=nodes, edges=edges, center="OLNM", labels="center")
+        spec = graph_figure(**args)
+        line, marks = spec["data"]
+        self.assertEqual(marks["ids"], nodes)
+        self.assertEqual(marks["text"], ["OLNM" if n == "OLNM" else "" for n in nodes])
+        points = dict(zip(nodes, zip(marks["x"], marks["y"]), strict=True))
+        self.assertEqual(points["OLNM"], (0., 0.))
+        self.assertEqual(len(set(points.values())), 31)
+        for i, node in enumerate(spokes):
+            self.assertAlmostEqual(math.hypot(*points[node]), 1.)
+            self.assertAlmostEqual(points[node][0], math.cos(math.tau*i/30))
+            self.assertAlmostEqual(points[node][1], math.sin(math.tau*i/30))
+        self.assertEqual(line["meta"]["edges"], [list(e) for e in edges])
+        self.assertEqual(self.paths(line, 2), [[points[a], points[b]] for a, b in edges])
+        self.assertNotIn(spokes[-1], {v for edge in edges for v in edge})
+        self.assertEqual(marks["hovertext"], nodes)
+        fence = figure_markdown("graph", **args)
+        self.assertEqual(figure_fence_spec("\n".join(fence.splitlines()[1:-1])), spec)
+        root = ET.fromstring(figure_svg(spec))
+        ns = "{http://www.w3.org/2000/svg}"
+        self.assertIn("OLNM", [item.text for item in root.iter(ns + "text")])
+        one = graph_figure(["hub"], [], center="hub", labels="center")["data"][-1]
+        self.assertEqual((one["x"], one["y"]), ([0.], [0.]))
+        for invalid in ({"center": "missing"}, {"center": True},
+                        {"center": "OLNM", "dims": 3},
+                        {"center": "OLNM", "positions": points},
+                        {"center": "OLNM", "spine": ["OLNM"]}, {"labels": "center"}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                graph_figure(nodes, edges, **invalid)
+
+    def test_swap_correspondences_use_existing_explicit_positions_and_dashes(self):
+        import xml.etree.ElementTree as ET
+        from dragowing import figure_markdown, figure_fence_spec
+
+        nodes = ["before-a", "before-b", "after-b", "after-a"]
+        edges = [("before-a", "after-a"), ("before-b", "after-b")]
+        positions = dict(zip(nodes, [(0, 1), (0, 0), (2, 1), (2, 0)], strict=True))
+        args = dict(nodes=nodes, edges=edges, positions=positions,
+                    node_labels=dict(zip(nodes, ["A", "B", "B", "A"], strict=True)),
+                    node_colors=["#16a34a", "#2563eb", "#2563eb", "#16a34a"],
+                    edge_colors=["#16a34a", "#2563eb"], edge_dashes=["dash", "dash"],
+                    annotations=[{"x": .1, "y": .95, "text": "変更前"},
+                                 {"x": .9, "y": .95, "text": "変更後"}])
+        fence = figure_markdown("graph", **args)
+        spec = figure_fence_spec("\n".join(fence.splitlines()[1:-1]))
+        for i, trace in enumerate(spec["data"][:2]):
+            self.assertEqual(trace["meta"]["edges"], [list(edges[i])])
+            self.assertEqual(trace["line"]["dash"], "dash")
+        root = ET.fromstring(figure_svg(spec))
+        ns = "{http://www.w3.org/2000/svg}"
+        self.assertTrue({"変更前", "変更後", "A", "B"} <=
+                        {node.text for node in root.iter(ns + "text")})
+
     def test_explicit_lane_coordinates_are_reusable_without_edges(self):
         import json
         lanes = [["source:a", "source:b"], [], ["topic:a"], ["target:a"]]

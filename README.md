@@ -419,6 +419,43 @@ svg = figure_svg(spec)
 指定し、表示上の近さ・中心性を責務の証明と混同しません。ONTOが扱う
 グラフ構造・関係の意味は描画側で変更しません。
 
+### 中心付きの関係図と対応関係（模式図）
+
+既存の `graph_figure` に `center="OLNM"` を指定すると、2D円周配置の中心へ
+その節点を置く。`labels="center"` で中心以外の常時ラベルを省略できる。
+`positions` / `spine` と併用せず、節点・辺は必ず明示する。
+例えば次は30個の匿名節点を持つ模式図（実測した依存グラフではない）。
+
+```python
+spokes = [f"r{i:02}" for i in range(30)]
+source = figure_markdown("graph", nodes=["OLNM", *spokes],
+    edges=[["OLNM", node] for node in spokes], center="OLNM",
+    labels="center", title="30リポジトリの共通操作窓口")
+```
+
+入れ替え前後の対応も同じ `graph` の明示座標、節点表示名、
+辺の色・破線・注釈を使う。交差する辺や同名表示の節点を別IDで保持し、
+対応関係を推測しない。専用の描画器・HTML・SVG記述は不要。
+
+```dragowing-figure
+{
+  "kind": "graph",
+  "args": {
+    "nodes": ["before-a","before-b","after-b","after-a"],
+    "edges": [["before-a","after-a"],["before-b","after-b"]],
+    "positions": {"before-a":[0,1],"before-b":[0,0],"after-b":[2,1],"after-a":[2,0]},
+    "node_labels": {"before-a":"A","before-b":"B","after-b":"B","after-a":"A"},
+    "node_colors": ["#16a34a","#2563eb","#2563eb","#16a34a"],
+    "edge_colors": ["#16a34a","#2563eb"],
+    "edge_dashes": ["dash","dash"],
+    "annotations": [{"x":0.1,"y":0.95,"text":"変更前"},{"x":0.9,"y":0.95,"text":"変更後"}]
+  }
+}
+```
+
+この図は画像比較の対応条件を表すもので、比較の成功や実際の画素一致を
+証明するものではない。両方とも既存のJSONフェンスとSVG/Plotly経路を再利用する。
+
 ### Rich Markdown: 既存の図を文書に渡す
 
 ```python

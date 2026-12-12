@@ -2443,12 +2443,14 @@ def graph_lane_positions(lanes, *, x_coordinates=None):
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None, margin=None,
-                 edge_dashes=None, annotations=None):
+                 edge_dashes=None, annotations=None, center=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
     positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。
     spine は明示した枢軸の順序。labels="spine" は軸以外の常時ラベルを省略するが、ホバーには全節点名を残す。
+    center は2D円周配置で原点に置く既存節点ID。残りは入力順で円周上に置き、
+    labels="center" で中心だけを表示する。positions/spine と併用不可。辺は推論しない。
     node_labels は ID から表示名への対応、edge_labels は入力辺と同順の関係名。表示だけを変え、関係・方向は推論しない。
     Optional node_colors and edge_colors are explicit #RRGGBB lists in input order;
     colored edge traces retain original indices and the existing sampled routes.
@@ -2510,8 +2512,14 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     values = [1.0] * len(nodes) if values is None else [float(v) for v in values]
     if len(values) != len(nodes) or not all(math.isfinite(v) for v in values):
         raise ValueError("one finite value per node")
-    if labels not in ("all", "spine", "none") or labels == "spine" and spine is None:
-        raise ValueError("labels must be all, none, or spine with a spine")
+    if center is not None and (
+            not isinstance(center, str) or center not in index or dims != 2
+            or positions is not None or spine is not None):
+        raise ValueError("center requires an existing 2D node ID and no positions or spine")
+    if (labels not in ("all", "spine", "center", "none")
+            or labels == "spine" and spine is None
+            or labels == "center" and center is None):
+        raise ValueError("labels must be all, none, spine with a spine, or center with a center")
     if spine is not None:
         if positions is not None:
             raise ValueError("positions and spine are mutually exclusive")
@@ -2521,7 +2529,13 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     if positions is None:
         n, golden = len(nodes), math.pi * (3 - math.sqrt(5))
         if dims == 2:
-            points = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i in range(n)]
+            ring = [node for node in nodes if node != center]
+            radial = {node: (math.cos(math.tau * i / len(ring)),
+                             math.sin(math.tau * i / len(ring)))
+                      for i, node in enumerate(ring)}
+            if center is not None:
+                radial[center] = (0., 0.)
+            points = [radial[node] for node in nodes]
         else:
             points = [(math.sqrt(1 - z * z) * math.cos(golden * i), math.sqrt(1 - z * z) * math.sin(golden * i), z)
                       for i, z in ((i, 1 - (2 * i + 1) / n) for i in range(n))]
@@ -2608,7 +2622,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             relation_hover.append(escape(f"{a} → {b}: {edge_labels[i]}"))
     kind = "scatter" if dims == 2 else "scatter3d"
     node_names = [escape(n if node_labels is None else node_labels[n]) for n in nodes]
-    shown = set(nodes if labels == "all" else spine if labels == "spine" else ())
+    shown = set(nodes if labels == "all" else spine if labels == "spine"
+                else (center,) if labels == "center" else ())
     display_labels = [name if node in shown else "" for node, name in zip(nodes, node_names)]
     colors = (node_colors if node_colors is not None else
               [heat_color(v, min(values), max(values)) for v in values])

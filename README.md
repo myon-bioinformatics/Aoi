@@ -756,9 +756,11 @@ estimate. The constants and their published sources live only in
   "Max Watts" per provider (AWS 3.5, Azure 3.76, GCP 4.26). Linux runners use
   a multi-cloud pool, so the largest figure, 4.26, is used: an upper bound.
 
-`nagoyaction.ci_energy_estimate(runner_label, *, cpu_seconds=None, wall_seconds=None)`
+`nagoyaction.ci_energy_estimate(runner_label, *, cpu_seconds=None, wall_seconds=None, measured_vcpus=None)`
 returns `estimated_joules` (unrounded float), `energy_time_basis`,
-`runner_label` and `vcpus`. CPU time is preferred and is already summed over
+`runner_label`, `vcpus` and `vcpus_source`. `vcpus` is `measured_vcpus` (a positive
+int the caller observed on the executing runner; `vcpus_source` is `"measured"`)
+or else the label's table entry (`"table"`). CPU time is preferred and is already summed over
 cores, so it is priced once per core-second; wall-clock time is priced for
 every vCPU of the label. Do not add totals of different bases together.
 
@@ -768,8 +770,13 @@ threshold), `rise_percent` (`None` for a rise from zero, which exceeds any
 threshold) and `threshold_percent`. The default 20 is a policy choice, not a
 published figure.
 
-The `localci-budget.json` artifact of the `local-ci` job adds these four
-fields to every run (CPU basis, label `ubuntu-latest`). For the retry ledger:
+The `localci-budget.json` artifact of the `local-ci` job adds these five
+fields to every run (CPU basis, label `ubuntu-latest`). The probe measures the
+vCPU count with the pinned `vendor/yourself.py` `resource_facts()` (usable CPUs by
+scheduler affinity, else the CPU count) and records them as `runner_cpu_facts`;
+if neither is available the table entry is used. yourself reports no CPU model,
+so none is recorded. The X-ray and the retry ledger do not run on a measured
+runner and always report `vcpus_source` `"table"`. For the retry ledger:
 
 ```sh
 olnm nagoyaction ledger energy ci.jsonl --runner-label ubuntu-latest

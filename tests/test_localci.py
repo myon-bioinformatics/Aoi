@@ -1892,12 +1892,20 @@ def test_budget_probe_records_estimated_joules_per_run(tmp_path, monkeypatch):
     output = tmp_path / "localci-budget.json"
     monkeypatch.setattr(sys, "argv", ["probe", str(output), "--runner-label", "ubuntu-latest"])
 
-    assert probe["main"]() == 1  # the stub shards do not satisfy acceptance
+    # (usable_cpus, cpus) as pinned yourself.resource_facts reports them -> (vcpus, source)
+    for usable, cpus, expected in [(2, 8, (2, "measured")), (None, 3, (3, "measured")),
+                                   (None, None, (4, "table")), (0, 0, (4, "table"))]:
+        facts = {"cpus": cpus, "usable_cpus": usable, "cpu_limit": None}
+        monkeypatch.setattr(probe["yourself"], "resource_facts", lambda facts=facts: dict(facts))
 
-    runs = json.loads(output.read_text(encoding="utf-8"))["runs"]
-    assert [(run["estimated_joules"], run["energy_time_basis"], run["runner_label"], run["vcpus"])
-            for run in runs] == [(0.75 * 4.26, "cpu", "ubuntu-latest", 4),
-                                 (1.5 * 4.26, "cpu", "ubuntu-latest", 4)]
+        assert probe["main"]() == 1  # the stub shards do not satisfy acceptance
+
+        result = json.loads(output.read_text(encoding="utf-8"))
+        assert result["runner_cpu_facts"] == facts
+        assert [(run["estimated_joules"], run["energy_time_basis"], run["runner_label"],
+                 run["vcpus"], run["vcpus_source"]) for run in result["runs"]] == [
+            (0.75 * 4.26, "cpu", "ubuntu-latest", *expected),
+            (1.5 * 4.26, "cpu", "ubuntu-latest", *expected)]
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="the budget probe imports Linux resource support")

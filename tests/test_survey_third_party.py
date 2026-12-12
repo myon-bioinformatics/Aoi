@@ -580,6 +580,83 @@ def test_trace_result_observes_each_surface_once_and_never_reuses_stale_source(t
     assert after["ast_attributes"] == ["beta"] and after["missed_by_ast"] == ["alpha"]
 
 
+def test_fixed_trace_collection_shares_fresh_static_inventory(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    _tree(tmp_path)
+    original_survey = survey.survey_survey
+    original_launch = survey._launch
+    surveyed = []
+
+    def count_survey(root):
+        surveyed.append(root)
+        return original_survey(root)
+
+    def launch(mode, package, command, out, root, inventory):
+        return original_launch(mode, package, [sys.executable, str(root / "driver.py")],
+                               out, root, inventory)
+
+    monkeypatch.setattr(survey, "survey_survey", count_survey)
+    monkeypatch.setattr(survey, "_launch", launch)
+    monkeypatch.setattr(survey, "COLLECT",
+                        [("wrap", "fakeutil", "driver"), ("stub", "fakeutil", "driver")])
+    out = tmp_path / "collected.json"
+    assert survey.trace_surface_collect(out, tmp_path) == 0
+    before = json.loads(out.read_text(encoding="utf-8"))["runs"]
+    assert surveyed == [tmp_path]
+    assert [row["ast_attributes"] for row in before] == [["alpha"], ["alpha"]]
+    for row in before:
+        direct = original_launch(row["mode"], "fakeutil", [sys.executable, str(tmp_path / "driver.py")],
+                                 tmp_path / "direct.json", tmp_path)
+        assert row == {"driver": "driver", **survey._summary(direct)}
+
+    _write(tmp_path / "driver.py", "import fakeutil\nbox = fakeutil.Box(2)\nassert box.beta() == 2")
+    assert survey.trace_surface_collect(out, tmp_path) == 0
+    after = json.loads(out.read_text(encoding="utf-8"))["runs"]
+    assert surveyed == [tmp_path, tmp_path]
+    assert [row["ast_attributes"] for row in after] == [["Box"], ["Box"]]
+    assert all("beta" in row["missed_by_ast"] for row in after)
+
+
+def test_raw_batch_observation_does_not_claim_static_verdict(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    def unexpected_survey(root):
+        raise AssertionError("raw observations and empty shared inventory must not rescan")
+
+    monkeypatch.setattr(survey, "survey_survey", unexpected_survey)
+    log = SimpleNamespace(payload=lambda: [{"op": "getattr", "name": "alpha"}])
+    result = survey._result("wrap", "fakeutil", [], log, 0, None, tmp_path, observe_only=True)
+    assert "ast_attributes" not in result and "missed_by_ast" not in result
+    survey._attach_static_surface(result, survey.ast_names("fakeutil", tmp_path, inventory={}))
+    assert result["ast_attributes"] == []
+    assert result["missed_by_ast"] == ["alpha"]
+
+
+def test_fixed_trace_failure_never_publishes_partial_collection(tmp_path, monkeypatch):
+    import pytest
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import stdlib_min as survey
+
+    _tree(tmp_path)
+    out = tmp_path / "collection.json"
+    prior = b'{"schema": 1, "runs": []}\n'
+    out.write_bytes(prior)
+    monkeypatch.setattr(survey, "COLLECT", [("wrap", "fakeutil", "driver")])
+
+    def failed(*args):
+        raise SystemExit(1)
+
+    monkeypatch.setattr(survey, "_launch", failed)
+    with pytest.raises(SystemExit):
+        survey.trace_surface_collect(out, tmp_path)
+    assert out.read_bytes() == prior
+
+
 def test_trace_check_preserves_original_and_exports_exact_fresh_candidate(tmp_path, monkeypatch):
     import pytest
     sys.path.insert(0, str(ROOT / "scripts"))

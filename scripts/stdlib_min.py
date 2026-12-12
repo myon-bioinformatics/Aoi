@@ -870,8 +870,9 @@ def surface_names(events: list[dict], package: str) -> list[str]:
     return sorted(names)
 
 
-def ast_names(package: str, root: Path) -> list[str]:
-    pkg = survey_survey(root)["packages"].get(package)
+def ast_names(package: str, root: Path, *, inventory: dict | None = None) -> list[str]:
+    packages = survey_survey(root)["packages"] if inventory is None else inventory
+    pkg = packages.get(package)
     return sorted(pkg["attributes"]) if pkg else []
 
 
@@ -882,12 +883,18 @@ def _explained(token: str, known: set[str]) -> bool:
     return any(key == token or key.endswith("." + token) or key.startswith(token + ".") for key in known)
 
 
-def _result(mode: str, package: str, command: list[str], log: Log, status: int, error: str | None, root: Path) -> dict:
+def _attach_static_surface(data: dict, static: list[str]) -> dict:
+    known = set(static)
+    data["ast_attributes"] = static
+    data["missed_by_ast"] = [name for name in data["dynamic_attributes"] if not _explained(name, known)]
+    return data
+
+
+def _result(mode: str, package: str, command: list[str], log: Log, status: int, error: str | None, root: Path,
+            *, observe_only: bool = False) -> dict:
     events = log.payload()
     dynamic = surface_names(events, package)
-    static = ast_names(package, root)
-    known = set(static)
-    return {
+    data = {
         "mode": mode,
         "package": package,
         "command": command,
@@ -896,9 +903,10 @@ def _result(mode: str, package: str, command: list[str], log: Log, status: int, 
         "traceback": error,
         "events": events,
         "dynamic_attributes": dynamic,
-        "ast_attributes": static,
-        "missed_by_ast": [name for name in dynamic if not _explained(name, known)],
     }
+    if observe_only:
+        return data
+    return _attach_static_surface(data, ast_names(package, root))
 
 
 def _split_dd(argv: list[str]) -> tuple[list[str], list[str]]:
@@ -917,6 +925,8 @@ def apply_main(argv: list[str]) -> int:
     parser.add_argument("package")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--root", type=Path, default=ROOT)
+    # Internal batch protocol: raw observations deliberately omit static verdicts.
+    parser.add_argument("--observe-only", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(left)
     kind, target, rest = _split_command(command)
     log = install(args.mode, args.package, args.root)
@@ -941,7 +951,9 @@ def apply_main(argv: list[str]) -> int:
     except BaseException:
         status = 1
         error = traceback.format_exc()
-    args.out.write_text(json.dumps(_result(args.mode, args.package, command, log, status, error, args.root), indent=2) + "\n", encoding="utf-8")
+    data = _result(args.mode, args.package, command, log, status, error, args.root,
+                   observe_only=args.observe_only)
+    args.out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return status
 
 
@@ -960,15 +972,19 @@ def _split_command(command: list[str]) -> tuple[str, str, list[str]]:
     return "path", str(Path(parts[0]).resolve()), parts[1:]
 
 
-def _launch(mode: str, package: str, command: list[str], out: Path, root: Path) -> dict:
+def _launch(mode: str, package: str, command: list[str], out: Path, root: Path,
+            inventory: dict | None = None) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(
-        [sys.executable, str(TOOL), "trace-surface", "--apply", mode, package, "--out", str(out), "--root", str(root), "--", *command],
-        cwd=root,
-    )
+    argv = [sys.executable, str(TOOL), "trace-surface", "--apply", mode, package,
+            "--out", str(out), "--root", str(root)]
+    if inventory is not None:
+        argv.append("--observe-only")
+    proc = subprocess.run([*argv, "--", *command], cwd=root)
     if not out.exists():
         raise SystemExit(f"trace_surface: no output from {mode} {package} (status {proc.returncode})")
     data = json.loads(out.read_text(encoding="utf-8"))
+    if inventory is not None:
+        _attach_static_surface(data, ast_names(package, root, inventory=inventory))
     data["launcher_status"] = proc.returncode
     if mode == "wrap" and proc.returncode != 0:
         tail = (data.get("traceback") or "")[-1500:]
@@ -1037,12 +1053,17 @@ def trace_surface_collect(out: Path, root: Path, check: bool = False, *, candida
     # Carry the four original observations forward verbatim; never run them against new code.
     retired = [run for run in history if run["driver"] == "load_overlap"]
     runs = retired.copy()
-    work = Path(tempfile.mkdtemp(prefix="trace-surface-"))
-    for mode, package, driver in COLLECT:
-        target = work / f"{mode}-{package}-{driver}.json"
-        command = [sys.executable, "scripts/stdlib_min.py", "trace-drivers", driver]
-        data = _launch(mode, package, command, target, root)
-        runs.append({"driver": driver, **_summary(data)})
+    # Registered drivers are read-only with respect to the surveyed source tree.
+    # Share one fresh static inventory for this batch, never across invocations.
+    # A standalone arbitrary command still surveys after executing that command.
+    inventory = survey_survey(root)["packages"]
+    with tempfile.TemporaryDirectory(prefix="trace-surface-") as directory:
+        work = Path(directory)
+        for mode, package, driver in COLLECT:
+            target = work / f"{mode}-{package}-{driver}.json"
+            command = [sys.executable, "scripts/stdlib_min.py", "trace-drivers", driver]
+            data = _launch(mode, package, command, target, root, inventory)
+            runs.append({"driver": driver, **_summary(data)})
     payload = {"schema": 1, "runs": runs}
     if check:
         previous = json.loads(out.read_text(encoding="utf-8"))

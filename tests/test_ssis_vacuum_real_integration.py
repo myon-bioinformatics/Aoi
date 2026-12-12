@@ -14,6 +14,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from aoi_paths import load_cli_args
+
 ROOT = Path(__file__).resolve().parents[1]
 CYCLE = ROOT / "cycles" / "c004-vacuum"
 PDB = CYCLE / "fixtures" / "two-points.pdb"
@@ -24,10 +26,7 @@ FORCEFIELD = CYCLE / "fixtures" / "two-points-forcefield.json"
 class C004RealVacuumPipeline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Resolve the dedicated unittest layout only when this lane is enabled.
-        from nagoyaction import nagoyaction as nagoya
-        cls.nagoya = nagoya
-
+        cls.nagoya = load_cli_args().load_vendored("aoi_c004_nagoyaction", ROOT / "nagoyaction/nagoyaction.py")
         cls.ssis_root = Path(os.environ["AOI_C004_SSIS_ROOT"]).resolve(strict=True)
         cls.onto_root = Path(os.environ["AOI_C004_ONTO_ROOT"]).resolve(strict=True)
         # Physics and numerical-gradient verification live in SSIS's own CI.
@@ -47,13 +46,14 @@ class C004RealVacuumPipeline(unittest.TestCase):
             "report": str(self.outdir / "relax.json"),
             "html": str(self.outdir / "relax.html"),
             "evidence": str(self.outdir / "evidence.json"),
+            "proposition": str(self.outdir / "proposition.json"),
         }
         overrides.update({k: str(v) for k, v in extra.items()})
         return overrides
 
-    def run_steps(self, *, only=None, **overrides):
+    def run_steps(self, *, only=None, receipt_name="receipt.jsonl", **overrides):
         records = []
-        receipt = self.outdir / "receipt.jsonl"
+        receipt = self.outdir / receipt_name
         status = self.nagoya.run(self.recipe, offline=True, only=only, quiet=True,
                                 var_overrides=self.overrides(**overrides),
                                 receipt=receipt, records=records)
@@ -64,8 +64,8 @@ class C004RealVacuumPipeline(unittest.TestCase):
     def test_actual_nagoyaction_ssis_pythdragoras_dragowing_onto(self):
         status, records = self.run_steps()
         self.assertEqual(status, 0, records)
-        self.assertEqual([r["step"] for r in records], ["relax", "evidence"])
-        self.assertEqual([r["returncode"] for r in records], [0, 0])
+        self.assertEqual([r["step"] for r in records], ["relax", "evidence", "proposition"])
+        self.assertEqual([r["returncode"] for r in records], [0, 0, 0])
         self.assertTrue(all("skipped" not in r for r in records))
         self.assertEqual(records[1]["argv"], [
             "python", "-I", "-S", str(self.onto_root / "examples/ssis_vacuum_evidence.py"),
@@ -73,6 +73,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
         ])
         report = json.loads((self.outdir / "relax.json").read_text(encoding="utf-8"))
         evidence = json.loads((self.outdir / "evidence.json").read_text(encoding="utf-8"))
+        proposition = json.loads((self.outdir / "proposition.json").read_text(encoding="utf-8"))
         html = (self.outdir / "relax.html").read_text(encoding="utf-8")
         self.assertEqual(report["algorithm"], "normalized-steepest-descent-armijo")
         self.assertEqual(report["model"], "1")
@@ -92,6 +93,85 @@ class C004RealVacuumPipeline(unittest.TestCase):
                             for a, b in zip(report["trajectory"], report["trajectory"][1:])))
         self.check_rendered_atoms(html, report["final"]["visualization"])
         self.check_evidence_graph(report, evidence)
+        digest = evidence["source_report_sha256"]
+        run = f"run:{digest}"
+        self.assertEqual(proposition, {
+            "schema": "c004-energy-proposition/1", "proposition": "final_energy_below_initial",
+            "execution_id": report["execution_id"], "source_report_sha256": digest,
+            "evidence_report_sha256": digest, "verdict": True, "reason": None,
+            "observation": {"run": run, "initial_frame": f"{run}:frame:0",
+                            "final_frame": f"{run}:frame:{report['accepted_steps']}",
+                            "initial_energy_kj_mol": report["trajectory"][0]["energy_kj_mol"],
+                            "final_energy_kj_mol": report["trajectory"][-1]["energy_kj_mol"]},
+        })
+
+    def test_proposition_reuses_a_saved_run_and_leaves_an_identical_rerun_unknown(self):
+        status, records = self.run_steps()
+        self.assertEqual(status, 0, records)
+        report_path, graph_path = self.outdir / "relax.json", self.outdir / "evidence.json"
+        report_bytes, graph_bytes = report_path.read_bytes(), graph_path.read_bytes()
+        replay = self.outdir / "replay.json"
+        status, records = self.run_steps(only=["proposition"], receipt_name="replay.jsonl", proposition=replay)
+        self.assertEqual(status, 0, records)
+        self.assertEqual([r["step"] for r in records], ["proposition"])
+        self.assertEqual(replay.read_bytes(), (self.outdir / "proposition.json").read_bytes())
+
+        other_report, other_graph = self.outdir / "other-relax.json", self.outdir / "other-evidence.json"
+        status, records = self.run_steps(only=["relax", "evidence"], receipt_name="other.jsonl",
+                                         report=other_report, evidence=other_graph, html=self.outdir / "other-relax.html")
+        self.assertEqual(status, 0, records)
+        original, other = json.loads(report_bytes), json.loads(other_report.read_bytes())
+        original_id, other_id = original.pop("execution_id"), other.pop("execution_id")
+        self.assertNotEqual(original_id, other_id)
+        self.assertEqual(original, other)  # Input, settings and every observed number agree.
+
+        mixed = self.outdir / "mixed.json"
+        status, records = self.run_steps(only=["proposition"], receipt_name="mixed.jsonl",
+                                         evidence=other_graph, proposition=mixed)
+        self.assertEqual(status, 0, records)
+        result = json.loads(mixed.read_bytes())
+        self.assertEqual(result["reason"], "different_run")
+        self.assertIsNone(result["verdict"])
+        self.assertIsNone(result["observation"])
+        self.assertEqual(result["execution_id"], original_id)
+        self.assertEqual(result["source_report_sha256"], json.loads(graph_bytes)["source_report_sha256"])
+        self.assertEqual(result["evidence_report_sha256"], json.loads(other_graph.read_bytes())["source_report_sha256"])
+        self.assertNotEqual(result["source_report_sha256"], result["evidence_report_sha256"])
+        self.assertEqual(report_path.read_bytes(), report_bytes)
+        self.assertEqual(graph_path.read_bytes(), graph_bytes)
+
+    def test_equal_energies_are_false_and_unverifiable_provenance_stays_unknown(self):
+        status, records = self.run_steps(gradient_tolerance="1000000")
+        self.assertEqual(status, 0, records)
+        report = json.loads((self.outdir / "relax.json").read_bytes())
+        proposition = json.loads((self.outdir / "proposition.json").read_bytes())
+        self.assertEqual(report["accepted_steps"], 0)
+        self.assertIs(proposition["verdict"], False)
+        self.assertIsNone(proposition["reason"])
+        observation = proposition["observation"]
+        self.assertEqual(observation["initial_frame"], observation["final_frame"])
+        self.assertEqual(observation["initial_energy_kj_mol"], observation["final_energy_kj_mol"])
+
+        legacy_report, legacy_graph, legacy_result = (self.outdir / name for name in
+                                                       ("legacy-report.json", "legacy-graph.json", "legacy-result.json"))
+        del report["execution_id"]
+        legacy_report.write_text(json.dumps(report), encoding="utf-8")
+        status, records = self.run_steps(only=["evidence", "proposition"], receipt_name="legacy.jsonl",
+                                         report=legacy_report, evidence=legacy_graph, proposition=legacy_result)
+        self.assertEqual(status, 0, records)
+        result = json.loads(legacy_result.read_bytes())
+        self.assertEqual(result["reason"], "missing_execution_id")
+        self.assertIsNone(result["verdict"])
+        self.assertIsNone(result["observation"])
+
+        tampered = json.loads((self.outdir / "evidence.json").read_bytes())
+        next(node for node in tampered["graph"]["nodes"] if node["type"] == "CoordinateFrame")["energy_kj_mol"] -= 1
+        bad_graph, bad_result = self.outdir / "bad-graph.json", self.outdir / "bad-result.json"
+        bad_graph.write_text(json.dumps(tampered), encoding="utf-8")
+        status, records = self.run_steps(only=["proposition"], receipt_name="bad-graph.jsonl",
+                                         evidence=bad_graph, proposition=bad_result)
+        self.assertEqual(status, 2, records)
+        self.assertFalse(bad_result.exists())
 
     def test_real_angular_pipeline_uses_ssis_and_checks_evidence(self):
         """Aoi orchestrates an angular problem; SSIS owns all derivatives."""
@@ -102,8 +182,8 @@ class C004RealVacuumPipeline(unittest.TestCase):
             max_steps="80", step_size="0.002", frame_stride="5",
         )
         self.assertEqual(status, 0, records)
-        self.assertEqual([r["step"] for r in records], ["relax", "evidence"])
-        self.assertEqual([r["returncode"] for r in records], [0, 0])
+        self.assertEqual([r["step"] for r in records], ["relax", "evidence", "proposition"])
+        self.assertEqual([r["returncode"] for r in records], [0, 0, 0])
         report = json.loads((self.outdir / "relax.json").read_text(encoding="utf-8"))
         evidence = json.loads((self.outdir / "evidence.json").read_text(encoding="utf-8"))
         html = (self.outdir / "relax.html").read_text(encoding="utf-8")
@@ -195,6 +275,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
                 self.assertNotEqual(records[0]["returncode"], 0)
                 self.assertFalse((self.outdir / "relax.json").exists())
                 self.assertFalse((self.outdir / "evidence.json").exists())
+                self.assertFalse((self.outdir / "proposition.json").exists())
 
     def test_tampered_receipts_are_rejected_by_real_ontautology(self):
         status, records = self.run_steps(only=["relax"])

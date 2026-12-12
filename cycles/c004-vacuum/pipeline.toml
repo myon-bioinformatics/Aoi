@@ -19,6 +19,7 @@ frame_stride = "10"
 report = "cycles/c004-vacuum/relaxation.json"
 html = "cycles/c004-vacuum/relaxation.html"
 evidence = "cycles/c004-vacuum/evidence.json"
+proposition = "cycles/c004-vacuum/proposition.json"
 
 [[step]]
 name = "relax"
@@ -41,3 +42,13 @@ run = [
 ]
 network = false
 outputs = ["cycles/c004-vacuum/evidence.json"]
+
+[[step]]
+name = "proposition"
+run = [
+  "python", "-I", "-S", "scripts/ssis_vacuum_proposition.py",
+  "--onto-root", "{onto_root}", "--report", "{report}",
+  "--evidence", "{evidence}", "--output", "{proposition}",
+]
+network = false
+outputs = ["cycles/c004-vacuum/proposition.json"]

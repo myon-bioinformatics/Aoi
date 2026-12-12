@@ -14,21 +14,26 @@ def test_pipeline_reuses_nagoyaction_contract_and_stays_offline():
     recipe = nagoyaction.load(PIPELINE)
     assert recipe["_root"] == ROOT
     assert recipe["name"] == "ssis-vacuum-proof-of-concept"
-    assert [step["name"] for step in recipe["step"]] == ["relax", "evidence"]
+    assert [step["name"] for step in recipe["step"]] == ["relax", "evidence", "proposition"]
     assert all(step["network"] is False for step in recipe["step"])
     assert recipe["requires"]["python"] == "3.12"
     view = json.loads(nagoyaction.show(recipe, json_output=True))
     assert view["schema"] == "nagoyaction-pipeline/1"
-    relax, evidence = (step["expanded_run"] for step in view["steps"])
+    relax, evidence, proposition = (step["expanded_run"] for step in view["steps"])
     assert relax[:3] == ["python", "-S", "scripts/ssis_vacuum_relax.py"]
     assert evidence == [
         "python", "-I", "-S", "../OnTautoLogy/examples/ssis_vacuum_evidence.py",
         recipe["vars"]["report"], "--output", recipe["vars"]["evidence"],
     ]
+    assert proposition == [
+        "python", "-I", "-S", "scripts/ssis_vacuum_proposition.py",
+        "--onto-root", recipe["vars"]["onto_root"], "--report", recipe["vars"]["report"],
+        "--evidence", recipe["vars"]["evidence"], "--output", recipe["vars"]["proposition"],
+    ]
     assert "--ssis-root" in relax
     assert "--html" in relax
     # The runner does not fetch any structures or create an implicit cache.
-    assert "queryu" not in " ".join(relax + evidence).lower()
+    assert "queryu" not in " ".join(relax + evidence + proposition).lower()
 
 
 def test_execution_and_failure_handling_delegated_to_nagoyaction(tmp_path):
@@ -44,13 +49,13 @@ def test_execution_and_failure_handling_delegated_to_nagoyaction(tmp_path):
                         records=records, quiet=True, var_overrides={"ssis_root": "explicit-checkout",
                                                                    "onto_root": "other provider checkout"})
     assert rc == 0
-    assert len(commands) == len(records) == 2
+    assert len(commands) == len(records) == 3
     assert commands[0][0][commands[0][0].index("--ssis-root") + 1] == "explicit-checkout"
     assert commands[1][0][:4] == [
         "python", "-I", "-S", "other provider checkout/examples/ssis_vacuum_evidence.py",
     ]
     assert all(cwd == ROOT and check is False for _, cwd, check in commands)
-    assert [json.loads(line)["step"] for line in receipt.read_text().splitlines()] == ["relax", "evidence"]
+    assert [json.loads(line)["step"] for line in receipt.read_text().splitlines()] == ["relax", "evidence", "proposition"]
 
     attempted = []
     def failure(argv, *, cwd, check):
@@ -60,6 +65,14 @@ def test_execution_and_failure_handling_delegated_to_nagoyaction(tmp_path):
     rc = nagoyaction.run(recipe, runner=failure, quiet=True)
     assert rc == 3
     assert len(attempted) == 1  # Evidence cannot run if relaxation failed.
+
+    def evidence_failure(argv, *, cwd, check):
+        return SimpleNamespace(returncode=3 if "ssis_vacuum_evidence.py" in argv[3] else 0)
+
+    records.clear()
+    rc = nagoyaction.run(recipe, runner=evidence_failure, records=records, quiet=True)
+    assert rc == 3
+    assert [record["step"] for record in records] == ["relax", "evidence"]
 
 
 def test_known_fixture_is_an_explicit_two_site_model():

@@ -17,6 +17,7 @@
   python blueprobe.py references PAGE   明示的な DOM ID 参照の観測
   python blueprobe.py structure BEFORE AFTER   保存済み DOM の構造差分
   python blueprobe.py assets PAGE --url URL   明示的な資産 URL の観測
+  python blueprobe.py content PAGE   保存済み本文・代替テキスト・メディア宣言の観測
   \U0001f600 python blueprobe.py emoji PAGE      絵文字の位置と表記
   \U0001f310 python blueprobe.py web DIR         保存済み Web 観測とソース一覧
 
@@ -2773,6 +2774,207 @@ def _assets_main(argv=None) -> int:
     return int(bool(args.strict and failed))
 
 
+# ──── readable saved content ────
+
+_CONTENT_INERT = frozenset(("script", "style", "template", "noscript"))
+_CONTENT_UI = frozenset(("nav", "aside", "footer", "form", "button", "select", "textarea", "menu", "dialog"))
+_CONTENT_UI_ROLES = frozenset(("navigation", "complementary", "contentinfo", "banner", "button",
+                               "menu", "menubar", "toolbar", "dialog", "search"))
+_CONTENT_BLOCKS = frozenset(("address", "article", "aside", "blockquote", "dd", "dialog", "div", "dl", "dt", "fieldset",
+                            "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr",
+                            "li", "main", "menu", "nav", "ol", "p", "pre", "section", "table", "tbody", "td", "th",
+                            "thead", "tr", "ul"))
+_CONTENT_MEDIA = frozenset(("img", "audio", "video", "track", "source", "iframe", "object", "embed"))
+_CONTENT_NONBODY = frozenset(("head", "meta", "title", "link"))
+
+
+def _content_text(parts, preserve=False):
+    value = "".join(parts)
+    if not value.strip():
+        return ""
+    if preserve:
+        return value
+    return re.sub(r"[ \t\r\n\f]+", " ", value).strip(_ASCII_SPACE)
+
+
+def _content_observe(html: str, *, url: str | None = None, selector: str | None = None,
+                     max_records: int = 1000) -> dict:
+    """Read static content once, with source positions and separate evidence kinds.
+
+    ``complete`` covers nonempty selected body text and retention of all static
+    records, not fetched-page identity, rendered visibility or media contents.
+    The caller owns acquisition, transcript/OCR observations and interpretation.
+    """
+    source_sha256 = hashlib.sha256(_resource_input(html, max_records)).hexdigest()
+    if url is not None and (not isinstance(url, str) or len(url) > _ASSET_URL_LIMIT):
+        raise ValueError("url must be a string of at most 8192 characters or None")
+    if selector is not None and (not isinstance(selector, str) or len(selector) > 4096):
+        raise ValueError("selector must be a string of at most 4096 characters or None")
+    tree = HtmlTree(html)
+    nodes = list(_walk_elements(tree.root))
+    indexes = {node: index for index, node in enumerate(nodes)}
+    indexes[tree.root] = -1
+    excluded, media_descendants = set(), set()
+    for node in nodes:
+        attrs = node.attributes
+        if (node.parent in excluded or node.tag in _CONTENT_INERT or _is_hidden_element(node)
+                or (attrs.get("aria-hidden") or "").strip().lower() == "true"
+                or (selector is None and (node.tag in _CONTENT_UI
+                    or _CONTENT_UI_ROLES.intersection((attrs.get("role") or "").lower().split())))):
+            excluded.add(node)
+        if node.parent in media_descendants or node.parent.tag in _CONTENT_MEDIA:
+            media_descendants.add(node)
+
+    eligible = [node for node in nodes if node not in excluded and node not in media_descendants]
+    if selector is not None:
+        candidates = set(tree.css(selector)) - excluded - media_descendants
+        strategy = "selector"
+    else:
+        candidates = {node for node in eligible if node.tag == "article"}
+        strategy = "article"
+        if not candidates:
+            candidates = {node for node in eligible if node.tag == "main"
+                          or "main" in (node.attributes.get("role") or "").lower().split()}
+            strategy = "main"
+        if not candidates:
+            candidates = {node for node in eligible if node.tag == "body"}
+            strategy = "body"
+        if not candidates:
+            candidates = {tree.root}
+            strategy = "document"
+    scopes, covered = [], set()
+    for node in [tree.root, *nodes]:
+        if node.parent in covered:
+            covered.add(node)
+        elif node in candidates:
+            scopes.append(node)
+            covered.add(node)
+
+    counts = Counter()
+    bounded = _BoundedObservationRecords(max_records)
+
+    def emit(node, scope, kind, text, **fields):
+        counts[kind] += 1
+        bounded.add({"kind": kind, "text": text, "node": indexes[node], "tag": node.tag,
+                     "scope": indexes[scope] if scope is not None else None, **fields})
+
+    # Page metadata is declared context, never a substitute for body text.
+    for node in eligible:
+        attrs = node.attributes
+        field = None
+        if node.tag == "title" and node.parent.tag in ("head", "#document", "html"):
+            title_parts, pending = [], list(reversed(node.children))
+            while pending:
+                child = pending.pop()
+                if isinstance(child, _TextNode):
+                    title_parts.append(child.data)
+                elif child not in excluded:
+                    pending.extend(reversed(child.children))
+            field, value = "title", _content_text(title_parts)
+        elif node.tag == "meta":
+            name = (attrs.get("property") or attrs.get("name") or "").lower()
+            if name == "description" or name.startswith("og:") or name in ("twitter:title", "twitter:description"):
+                field, value = name, _content_text([attrs.get("content") or ""])
+        if field is not None:
+            emit(node, None, "metadata", value, field=field, status="declared")
+
+    empty_scopes = 0
+    for scope in scopes:
+        text_before = counts["text"]
+        parts, owners = [], []
+
+        def flush():
+            if parts:
+                value = _content_text(parts, owners[-1][1])
+                if value:
+                    emit(owners[-1][0], scope, "text", value)
+                parts.clear()
+
+        stack = [(scope, False)]
+        while stack:
+            node, leaving = stack.pop()
+            if isinstance(node, _TextNode):
+                parts.append(node.data)
+                continue
+            block = node is scope or node.tag in _CONTENT_BLOCKS
+            if leaving:
+                if block:
+                    flush()
+                    owners.pop()
+                continue
+            if node in excluded or node.tag in _CONTENT_NONBODY:
+                if block and owners:
+                    flush()
+                continue
+            if node.tag == "br":
+                flush()
+                continue
+            if node.tag in _CONTENT_MEDIA:
+                flush()
+                attrs = node.attributes
+                fields = {name: attrs[name] for name in ("src", "srcset", "data", "poster", "kind", "srclang", "label")
+                          if name in attrs}
+                # Avoid colliding the track's HTML kind with the record kind.
+                if "kind" in fields:
+                    fields["media_kind"] = fields.pop("kind")
+                emit(node, scope, "media", "", status="declared", **fields)
+                if node.tag == "img" and attrs.get("alt"):
+                    value = _content_text([attrs["alt"]])
+                    if value:
+                        emit(node, scope, "image_alt", value, status="attribute_text")
+                if node.tag in ("audio", "video"):
+                    stack.extend((child, False) for child in reversed(node.children)
+                                 if isinstance(child, _Element) and child.tag in ("source", "track"))
+                continue
+            if block:
+                if owners:
+                    flush()
+                owners.append((node, node.tag == "pre" or bool(owners and owners[-1][1])))
+            stack.append((node, True))
+            stack.extend((child, False) for child in reversed(node.children))
+        empty_scopes += counts["text"] == text_before
+
+    records = bounded.records
+    omitted = sum(counts.values()) - len(records)
+    body_observed = any(row["kind"] == "text" for row in records)
+    status = ("selector_missing" if selector is not None and not scopes else
+              "truncated" if omitted else "observed" if body_observed and not empty_scopes else "partial" if records else "empty")
+    return {"schema": "blueprobe-content/1", "url": url, "source_sha256": source_sha256,
+            "selector": selector, "scope_strategy": strategy, "scope_count": len(scopes),
+            "status": status, "complete": body_observed and not omitted and not empty_scopes,
+            "empty_scopes": empty_scopes,
+            "omitted_records": omitted, "excluded_elements": len(excluded),
+            "counts": dict(counts), "records": records}
+
+
+def _content_main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="blueprobe.py content", description="Read saved HTML content without fetching or executing it")
+    ap.add_argument("path", type=Path, help="HTML or btk-browser-dom/1 / html-snapshot/1 JSON")
+    ap.add_argument("--url", help="Source URL; must agree with a saved capture URL")
+    ap.add_argument("--selector", help="HtmlTree CSS subset; explicit scopes also allow UI text")
+    ap.add_argument("--max-records", type=int, default=1000)
+    ap.add_argument("--format", choices=("text", "json"), default="text")
+    ap.add_argument("--strict", action="store_true", help="Require nonempty selected body text and no omitted records")
+    args = ap.parse_args(argv)
+    try:
+        html, captured_url = _read_saved_dom(args.path)
+        if args.url is not None and captured_url is not None and args.url != captured_url:
+            raise ValueError("explicit URL conflicts with saved capture URL")
+        report = _content_observe(html, url=args.url if args.url is not None else captured_url,
+                                  selector=args.selector, max_records=args.max_records)
+    except (OSError, ValueError, RecursionError) as error:
+        print(f"content: {error}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps(report, ensure_ascii=False, indent=1))
+    else:
+        print(f"{report['status']}: scopes={report['scope_count']} records={len(report['records'])} "
+              f"omitted={report['omitted_records']}")
+        for row in report["records"]:
+            print(f"[{row['kind']}] scope={row['scope']} node={row['node']} {row['text']}")
+    return int(bool(args.strict and not report["complete"]))
+
+
 _NON_ENGLISH_RE = re.compile(
     r"[\u3000-\u303f\u3040-\u309f\u30a0-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff01-\uff60\uffe0-\uffef]+"
 )
@@ -2925,6 +3127,7 @@ def _locale_main(argv=None) -> int:
     return int(bool(args.strict and report["count"] > 0))
 
 
+content = SimpleNamespace(observe=_content_observe, main=_content_main)
 assets = SimpleNamespace(observe=_assets_observe, observe_capture=_assets_observe_capture, main=_assets_main)
 structure = SimpleNamespace(compare=_structure_compare, main=_structure_main)
 references = SimpleNamespace(observe=_references_observe, observe_capture=_references_observe_capture, main=_references_main)
@@ -2938,10 +3141,10 @@ web = SimpleNamespace(observe=_web_observe, source_inventory=source_inventory, m
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / emoji / locale / web
+    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / content / emoji / locale / web
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="\U0001f50e 取得済みページをオフラインで再解析する",
-                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · \U0001f600 emoji · \U0001f310 locale · web "
+                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · content · \U0001f600 emoji · \U0001f310 locale · web "
                                         "（python blueprobe.py <tool> --help）")
     ap.add_argument("url", nargs="?", help="HTTP(S) URL to fetch and classify with curl")
     ap.add_argument("--source", help="取得元モジュール名 (例: html_source)")

@@ -45,6 +45,7 @@ BlueProbe is an observation and extraction tool that reads fetched web pages (HT
 | 🔗 | `references PAGE [--format json] [--strict]` | `blueprobe.references.observe()` |
 | 🔍 | `structure BEFORE AFTER [--format json] [--strict]` | `blueprobe.structure.compare()` |
 | 🔗 | `assets PAGE --url URL [--manifest FILE] [--strict]` | `blueprobe.assets.observe()` |
+| 📖 | `content PAGE [--selector CSS] [--format json] [--strict]` | `blueprobe.content.observe()` |
 | 😀 | `emoji PAGE [--url URL] [--format json]` | `blueprobe.emoji.observe()` |
 | 🌐 | `web DIR [--source-root DIR]` | `blueprobe.web.observe()` |
 
@@ -99,6 +100,55 @@ For focused work on saved-screen, heading, emoji, and accessible-name observatio
 environment and CI for parser parity and cross-repository integration.
 
 It reads only the cache and does not access the network. If there are unknown notations, it shows the count (exit code 1 with `--strict`).
+
+## Read saved content
+
+```python
+from blueprobe import content
+
+observed = content.observe(saved_html, url=source_url, max_records=1000)
+```
+
+`python blueprobe.py content page.html --format json` uses the same offline API.
+It also accepts existing `html-snapshot/1` and `btk-browser-dom/1` capture files;
+the latter's HTML hash is checked. QueRyu remains responsible for validating
+acquisition snapshots. No URL, image, stylesheet, script, audio or video is fetched.
+
+The default scope is the outermost visible `article` elements, then `main` or
+`role=main`, then `body`, then the document fragment. An explicit `selector`
+uses the existing `HtmlTree.css` subset and may select UI text. Hidden and
+`aria-hidden=true` subtrees, script/style/template/noscript content are omitted;
+navigation, sidebars, footers and controls are also omitted by default. This
+is a saved-source approximation, without external CSS or browser execution.
+
+The `blueprobe-content/1` report records the exact UTF-8 source SHA-256 and
+ordered observations. Each record has an element preorder `node` index and a
+`scope` index (the document root is `-1`; page metadata has `scope=null`).
+Inline text is joined in source order and block boundaries are retained,
+without counting parents and children twice or applying NFKC. ASCII whitespace
+is collapsed outside `pre`; negation, numbers and Unicode characters remain.
+
+| Record kind | What was observed |
+|---|---|
+| `text` | Text from the selected HTML body scopes |
+| `image_alt` | An image's textual `alt` attribute, not its pixels |
+| `metadata` | A title, description or Open Graph declaration, not body text |
+| `media` | Image/audio/video/track/source/embed declarations, not decoded media or a transcript |
+
+`complete=true` means every selected scope supplied nonempty body text and all
+candidate static records were retained. It does **not** certify that media was
+viewed/heard, that CSS-visible content was fully observed, or that the URL was
+fetched. Empty scopes, a missing selector, metadata/alt-only input and output
+truncation remain incomplete. `counts` includes all candidate records by kind;
+`omitted_records` and `empty_scopes` expose missing output. The shared limits
+are 2 MiB of HTML, `max_records` in `1..100000` (default `1000`), and 4 MiB for
+the compact ASCII-escaped JSON records array. Records stop at a deterministic
+prefix. `--strict` exits with code 1 for incomplete observations; invalid input
+exits with code 2.
+
+Acquisition and cache identity remain with QueRyu; media decoding, OCR,
+transcription, compression and interpretation stay with their providers and
+consumers. This adds no SNS-specific parser or second HTML tree.
 
 ## Layout
 

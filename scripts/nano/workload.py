@@ -2,10 +2,13 @@
 import importlib.util
 import json
 from pathlib import Path
-import resource
 import sys
 
 root = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(root))  # explicit checkout path for the isolated worker (-I)
+from aoi_paths import load_cli_args
+sys.path.pop(0)
+yourself = load_cli_args().load_vendored('aoi_nano_yourself', root / 'vendor/yourself.py')
 spec = importlib.util.spec_from_file_location('nano_pythdragoras', root / 'pythdragoras/pythlib/season.py')
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -31,17 +34,15 @@ def evaluate(case):
         return {'output': None, 'error': {'type': type(exc).__name__, 'message': str(exc)}}
 
 
-def resident(_):
-    for line in Path('/proc/self/status').read_text().splitlines():
-        if line.startswith('VmRSS:'):
-            return int(line.split()[1]) * 1024
-    raise RuntimeError('VmRSS unavailable')
-
-
 def report():
-    return {'cases': {c: evaluate(c) for c in ('valid', 'missing-column', 'bad-type', 'empty')},
-            'resident_bytes': resident('self'),
-            'peak_rss_bytes': resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024}
+    cases = {c: evaluate(c) for c in ('valid', 'missing-column', 'bad-type', 'empty')}
+    current = yourself.process_resident_rss()
+    peak = yourself.process_peak_rss()
+    return {'cases': cases,
+            'resident_bytes': current['resident_rss_bytes'],
+            'resident_reason': current['reason'],
+            'peak_rss_bytes': peak['peak_rss_bytes'],
+            'peak_rss_reason': peak['reason']}
 
 
 def main(argv=None):

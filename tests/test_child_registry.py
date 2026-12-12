@@ -62,7 +62,7 @@ def test_blueprobe_registered_with_exact_ids():
         assert (ROOT / "blueprobe" / path).is_file(), path
 
 
-def test_pythdragoras_registered_with_exact_ids_and_mirrors():
+def test_pythdragoras_registered_with_exact_ids():
     entry = _load("child-heads.json")["heads"]["myon-bioinformatics/PythDRagoras"]
     assert entry["repository_id"] == 1423045231
     assert entry["optional"]["subtree_prefix"] == "pythdragoras"
@@ -123,7 +123,7 @@ def test_offline_cli_passes():
     assert report["schema"] == "aoi-child-heads-check/1"
     assert [c["repository"] for c in report["children"]] == ["myon-bioinformatics/BlueProbe", "myon-bioinformatics/DRAgoWing", "myon-bioinformatics/NagoyAction", "myon-bioinformatics/PythDRagoras", "myon-bioinformatics/QueRyu", "myon-bioinformatics/SakAnalytics"]
     for row in report["children"]:
-        assert set(row["mirrors"].values()) <= {"identical"}, row
+        assert "mirrors" not in row
 
 
 # --- ローカルの Git -------------------------------------------------------------------------
@@ -209,10 +209,6 @@ def _run(tmp_path, root, heads, *, network=True):
     (lambda d: d["heads"][NAME]["optional"].update(subtree_prefix="a/../b"), 'o/child: optional.subtree_prefix is required'),
     (lambda d: d["heads"][NAME]["optional"].update(not_in_parent=[]), 'o/child: optional.not_in_parent is not supported (the child is a pure subtree)'),
     (lambda d: d["heads"][NAME]["optional"].update(child_preamble=["README.md"]), 'o/child: optional.child_preamble is not supported (the child is a pure subtree)'),
-    (lambda d: d["heads"][NAME]["optional"].update(mirrored_from_parent=[]), 'o/child: optional.mirrored_from_parent must map paths to paths'),
-    (lambda d: d["heads"][NAME]["optional"].update(mirrored_from_parent={"a": ""}), 'o/child: optional.mirrored_from_parent must map paths to paths'),
-    (lambda d: d["heads"][NAME]["optional"].update(mirrored_from_parent={"": "a"}), 'o/child: optional.mirrored_from_parent must map paths to paths'),
-    (lambda d: d["heads"][NAME]["optional"].update(mirrored_from_parent={"a": 1}), 'o/child: optional.mirrored_from_parent must map paths to paths'),
 ])
 def test_validate_heads_rejects(mutate, message):
     doc = _heads()
@@ -227,8 +223,8 @@ def test_validate_heads_accepts_repository_id_one():
     assert cch.validate_heads(doc) is doc
 
 
-def test_validate_heads_accepts_full_optional():
-    doc = _heads(mirrored_from_parent={"p.py": "p.py"}, other="free")
+def test_validate_heads_accepts_optional_metadata():
+    doc = _heads(other="free")
     assert cch.validate_heads(doc) is doc
 
 
@@ -294,37 +290,14 @@ def test_git_error_message(tmp_path):
         cch._git("rev-parse", "nope", cwd=tmp_path)
 
 
-# --- mirrors（Aoi 内のコピーと原本）------------------------------------------------------------
-
-def test_mirrors_states():
-    whole = {"p.py": ("100644", "1"), "sub/p.py": ("100644", "1"), "sub/q.py": ("100644", "2"),
-             "q.py": ("100644", "3"), "x.py": ("100755", "4"), "sub/x.py": ("100644", "4"), "m.py": ("100644", "5")}
-    got = cch._mirrors(whole, "sub", {"p.py": "p.py", "q.py": "q.py", "x.py": "x.py", "m.py": "m.py",
-                                      "n.py": "gone.py"})
-    assert got == {"m.py": "copy_missing", "n.py": "original_missing", "p.py": "identical",
-                   "q.py": "different", "x.py": "different"}
-
-
-def test_mirror_drift_fails_offline_and_identical_passes(tmp_path):
-    root = _parent(tmp_path, {"p.py": "one", "sub/p.py": "one"})
-    heads = _heads(mirrored_from_parent={"p.py": "p.py"})
-    report = _run(tmp_path, root, heads, network=False)
-    assert report["children"][0]["mirrors"] == {"p.py": "identical"}
-    assert not cch.failed(report, fail_on_drift=True, fail_on_diff=True)
-    _commit(root, {"p.py": "two"})
-    report = _run(tmp_path, root, heads, network=False)
-    assert report["children"][0]["mirrors"] == {"p.py": "different"}
-    assert cch.failed(report, fail_on_drift=False, fail_on_diff=False)
-
-
 # --- drift / diff ------------------------------------------------------------------------
 
-def test_identical_pure_subtree_with_mirror(tmp_path):
+def test_identical_pure_subtree(tmp_path):
     sha = _child(tmp_path, {"a.py": "a", "README.md": "r", "p.py": "p", "pyproject.toml": "c",
                             ".github/x.yml": "w", "run.sh": ("x", "x")})
-    root = _parent(tmp_path, {"p.py": "p", "sub/a.py": "a", "sub/README.md": "r", "sub/p.py": "p",
+    root = _parent(tmp_path, {"p.py": "Aoi only", "sub/a.py": "a", "sub/README.md": "r", "sub/p.py": "p",
                               "sub/pyproject.toml": "c", "sub/.github/x.yml": "w", "sub/run.sh": ("x", "x")})
-    heads = _heads(mirrored_from_parent={"p.py": "p.py"})
+    heads = _heads()
     row = _run(tmp_path, root, heads)["children"][0]
     assert row["live_sha"] == sha and row["drift"] is False and row["identical"] is True
     assert "error" not in row
@@ -518,11 +491,22 @@ def test_main_rejects_legacy_vendor_consumers(tmp_path, capsys):
     assert VENDOR_CONSUMERS_MESSAGE in err
 
 
+@pytest.mark.parametrize("mirrors", [{}, {"p.py": "p.py"}, []])
+def test_cli_rejects_retired_mirror_before_git(tmp_path, mirrors):
+    # No Git repository or child exists: the retired field must fail during validation.
+    (tmp_path / "child-heads.json").write_text(json.dumps(_heads(mirrored_from_parent=mirrors)), encoding="utf-8")
+    result = run_cli(SCRIPT, "--root", str(tmp_path), "--url-template", _url(tmp_path), python_options=("-S",))
+    assert result.returncode == 2 and result.stdout == ""
+    assert result.stderr == (
+        f"check-child-heads: {NAME}: optional.mirrored_from_parent is not supported (the child is a pure subtree)\n"
+    )
+
+
 def test_main_custom_heads_file(tmp_path, capsys):
     root = tmp_path / "cli"
     _commit(root, {"h.json": json.dumps(_heads()), "sub/a": "a"})
     rc, out, _ = _main(capsys, "--root", root, "--heads", "h.json", "--offline")
-    assert rc == 0 and json.loads(out)["children"][0]["mirrors"] == {}
+    assert rc == 0 and json.loads(out)["children"] == [{"repository": NAME, "prefix": "sub"}]
 
 
 @pytest.mark.parametrize("case", ["missing", "badjson", "shape", "legacy", "norepo"])

@@ -77,7 +77,7 @@ def pytest_targets(root, run_all, selected_suites):
     selected = list(dict.fromkeys(path for suite in suites for path in targets[suite]))
     if "tests" in selected:
         selected = [path for path in selected if not path.startswith("tests/")]
-        contracts = ("tests/test_ci_status_label.py", "tests/test_vendor_tools.py", "tests/test_workflows.py")
+        contracts = ("tests/test_ci_status_label.py", "tests/test_workflows.py")
         diff = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"],
                               cwd=root, capture_output=True)
         changed = set(diff.stdout.rstrip(b"\0").split(b"\0"))

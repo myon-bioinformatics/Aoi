@@ -1755,7 +1755,7 @@ def exercise() -> None:
         "schema": "child-heads/1", "ref": "main",
         "heads": {"myon-bioinformatics/BlueProbe": {
             "repository_id": 1,
-            "optional": {"subtree_prefix": "blueprobe", "mirrored_from_parent": {"README.md": "README.md"}},
+            "optional": {"subtree_prefix": "blueprobe"},
         }},
     }
     heads.validate_heads(good)
@@ -1782,19 +1782,19 @@ def exercise() -> None:
         {"schema": "child-heads/1", "ref": "main", "heads": {
             "a/b": {"repository_id": 1, "optional": {"subtree_prefix": "x", "not_in_parent": []}}}},
         {"schema": "child-heads/1", "ref": "main", "heads": {
-            "a/b": {"repository_id": 1, "optional": {"subtree_prefix": "x", "mirrored_from_parent": []}}}},
+            "a/b": {"repository_id": 1, "optional": {"subtree_prefix": "x", "mirrored_from_parent": {}}}}},
         {"schema": "child-heads/1", "ref": "main", "heads": {
-            "a/b": {"repository_id": 1, "optional": {"subtree_prefix": "x", "mirrored_from_parent": {"": "a"}}}}},
+            "a/b": {"repository_id": 1, "optional": {"subtree_prefix": "x", "mirrored_from_parent": {"a": "a"}}}}},
     ]
     for doc in samples:
         try:
             heads.validate_heads(doc)
         except ValueError:
             pass
-    row = {"drift": True, "mirrors": {"README.md": "differs"}, "identical": False, "error": "x"}
+    row = {"drift": True, "identical": False, "error": "x"}
     heads.failed({"children": [row]}, fail_on_drift=True, fail_on_diff=True)
     heads.failed(
-        {"children": [{"drift": False, "mirrors": {"README.md": "identical"}, "identical": True}]},
+        {"children": [{"drift": False, "identical": True}]},
         fail_on_drift=False, fail_on_diff=False,
     )
 

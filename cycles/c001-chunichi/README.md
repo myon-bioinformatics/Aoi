@@ -71,13 +71,17 @@ cycle-001/chunichi 先端の続き（R27以降の別系列、P115以降、追加
 
 ## 実行
 
+Aoi のルートで、[OLNM](https://github.com/myon-bioinformatics/OneLaunchNumerousModules#呼び出し方の選び方) からこの checkout の NagoyAction を呼び、実行計画を確認する。研究の実行には、兄弟モジュールのパスとサイクルの環境を渡す `aoi.py` を使う。
+
 ```bash
-python aoi.py nagoyaction doctor cycles/c001-chunichi/pipeline.toml
-python aoi.py nagoyaction run    cycles/c001-chunichi/pipeline.toml --receipt data/receipts/c001.jsonl
+export NAGOYACTION="$PWD/nagoyaction/nagoyaction.py"
+olnm nagoyaction doctor cycles/c001-chunichi/pipeline.toml
+olnm nagoyaction run    cycles/c001-chunichi/pipeline.toml --dry-run
+python aoi.py nagoyaction run cycles/c001-chunichi/pipeline.toml --receipt data/receipts/c001.jsonl
 ```
 
-GitHub 上では Actions の「cycle c001 (chunichi)」で実行する（main に入るまでは `run/c001` ブランチへの push で起動。結果はそのブランチにコミットされる）。中身は同じコマンド。
-取得はカレンダー約126ページ＋打撃成績28ページ（3秒間隔）で、取得済みのページは取り直さない（Actions のキャッシュ。止まった実行でも保存する）。
+OLNM をファイルとして使う場合は、`olnm` を `python3 /path/to/olnm.py` に置き換える。現在の CI は同じ定義の `doctor` と `--dry-run` を検証する。研究の取得・集計・成果物の再生成は、最後の `run` で明示的に実行する。
+取得済みページのキャッシュは `pipeline.toml` の各取得手順で指定する。`--dry-run` は取得や研究手順を実行しない。
 
 ## 成果物（`outputs/`、git で管理する）
 

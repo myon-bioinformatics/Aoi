@@ -11,11 +11,11 @@ Aoi のサブプロジェクトを独立させたリポジトリの登録です�
 | [SakAnalytics](https://github.com/myon-bioinformatics/SakAnalytics) | [`sakanalytics/`](../sakanalytics/) | `child-heads.json` の `sha` |
 | [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) | [`dragowing/`](../dragowing/) | `child-heads.json` の `sha` |
 
-- `child-heads.json`: 子ごとに `repository_id` と `optional` を書く。`sha` は書かない（書くと検証が拒否する）。同期した子の commit は、Aoi の prefix の tree と同じ tree を持つ子 main の第一親コミットを履歴から導く（`python -S scripts/check_child_heads.py --print-synced OWNER/REPO`）。子は prefix の純粋な subtree で、除外するファイルはない（`not_in_parent` / `child_preamble` は受け付けない）。子の `.github/`、`pyproject.toml`、`uv.lock`、`conftest.py`、`.gitignore`、README も Aoi の prefix の下に置く。Aoi では `pythdragoras/.github/` は動かず、`pythdragoras/conftest.py` は Aoi の pytest でも同じように `AOI_ROOT` を確かめる。
+- `child-heads.json`: 子ごとに `repository_id` と `optional` を書く。`sha` は書かない（書くと検証が拒否する）。同期した子の commit は、Aoi の prefix の tree と同じ tree を持つ子 main の第一親コミットを履歴から導く（`python -S scripts/check_child_heads.py --print-synced OWNER/REPO`）。子は prefix の純粋な subtree で、除外するファイルはない（`not_in_parent` / `child_preamble` / `mirrored_from_parent` は受け付けない）。子の `.github/`、`pyproject.toml`、`uv.lock`、`conftest.py`、`.gitignore`、README も Aoi の prefix の下に置く。Aoi では `pythdragoras/.github/` は動かず、`pythdragoras/conftest.py` は Aoi の pytest でも同じように `AOI_ROOT` を確かめる。
   - `subtree_prefix`: Aoi の中の場所。
-  - `mirrored_from_parent`: checker が対応する任意の mirror 宣言。現在は登録していない。Aoi 固有の配置設定は親だけが持ち、子へ引数で渡す。
 - Aoi と subtree 子の間では `vendor-consumers.json` を置かない。共有の道具は各子が原本のリポジトリから直接 `vendor.lock.json` で取り込む（親の `py_launch.cjs`・`tools/stdlib_min/*_min.py`・`tools/uv_tool_build.py` は親から、Aoi が原本の `scripts/shrink_module.py`・`scripts/shrink_polars.py` は Aoi から）。2026-12-06 に「親 → Aoi → 子」の中継と `shared-tools.lock.json` をやめた。
-- `scripts/check_child_heads.py`: 形の確認、`mirrored_from_parent`、子の main と、履歴から導いた同期済み commit のずれ（drift: 同期済み commit が子の main の先頭より古い）、同期済み commit の子の tree と Aoi の prefix の tree の差分（blob と mode、除外なし）。同じ tree の commit が子の履歴にない間（Aoi が先行している、子の PR が未マージなど）は同期済み commit が無く、drift ではなく子の先頭の tree との差分として出る。子ごとの取得の失敗（リポジトリがない、タイムアウトなど）はその子の `error` にして続ける。書き込みはしない。`--offline` で形と Aoi 側だけ。
+- Aoi の wheel / sdist が配る共有モジュールは `scripts/fetch_module.py`。親のランチャーと uv tool ビルダーの中継コピー・再配布は持たない。
+- `scripts/check_child_heads.py`: 形の確認、子の main と、履歴から導いた同期済み commit のずれ（drift: 同期済み commit が子の main の先頭より古い）、同期済み commit の子の tree と Aoi の prefix の tree の差分（blob と mode、除外なし）。同じ tree の commit が子の履歴にない間（Aoi が先行している、子の PR が未マージなど）は同期済み commit が無く、drift ではなく子の先頭の tree との差分として出る。子ごとの取得の失敗（リポジトリがない、タイムアウトなど）はその子の `error` にして続ける。書き込みはしない。`--offline` で形と Aoi 側だけ。旧 mirror 宣言は、空のものも含めて取得前に拒否し、結果に `mirrors` 欄は出さない。Aoi 固有の配置設定は親だけが持ち、子へ引数で渡す。
 
 ```bash
 python -S scripts/check_child_heads.py --fail-on-diff
@@ -122,7 +122,7 @@ Aoi 固有の変更は上書きしない。過去の byte-identical snapshot に
 
 ## subtree の同期（決定）
 
-同期の方法は決まりました。Aoi 側で子ごとに一度だけ subtree add（join）をして履歴をつなぎ、そのあとは `git subtree pull` / `split` で同期します。Aoi と子の間では `vendor-consumers.json` を使いません。共有する stdlib-shrink の道具と `vendor/py_launch.cjs` は `shared-tools.lock.json` で配ります。`aoi_paths.py` と `aoi_npb.py` は Aoi だけに置き、解決したパス・設定を子へ引数で渡します（[親のNPBコマンド](../cycles/c001-chunichi/npb-configuration.md)）。子のtreeは登録SHAと完全一致させます。手順は PythDRagoras のものを子ごとに読み替えます。
+同期の方法は決まりました。Aoi 側で子ごとに一度だけ subtree add（join）をして履歴をつなぎ、そのあとは `git subtree pull` / `split` で同期します。Aoi と子の間では `vendor-consumers.json` を使いません。共有する道具は各子の `vendor.lock.json` で原本から直接取り込みます。`aoi_paths.py` と `aoi_npb.py` は Aoi だけに置き、解決したパス・設定を子へ引数で渡します（[親のNPBコマンド](../cycles/c001-chunichi/npb-configuration.md)）。子のtreeは登録SHAと完全一致させます。手順は PythDRagoras のものを子ごとに読み替えます。
 
 PythDRagoras の main は `git filter-branch --subdirectory-filter pythdragoras` で切り出したので（git 2.47.3 の `git subtree split --prefix=pythdragoras` は Aoi の 585 コミット中 506 で止まり、10/4 の古い先頭 `f599f60d419f15cd5e9ff386d92b77b3f6467b4e` を返す。join 前は split が古い tree で止まる（[gh_identity#74](https://github.com/myon-bioinformatics/gh_identity/issues/74)））、Aoi の履歴とつながっていません。そのため Aoi に一度だけ join を入れます。
 

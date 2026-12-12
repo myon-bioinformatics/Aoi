@@ -278,6 +278,36 @@ def observe(page, report):
     assert scroller.evaluate("e => [e.outerHTML, e.getAttribute(\"style\"), e.scrollLeft, e.scrollTop]") == before_scroll
     assert svg.evaluate("e => e.outerHTML") == original
 
+    # Collapse only the client height of the real graph wrapper. A visible
+    # border and usable horizontal extent do not establish a usable scrollport.
+    baseline_port = horizontal_scroll_checkpoint(scroller)
+    assert baseline_port["ok"] and baseline_port["height"] > 0, baseline_port
+    try:
+        scroller.evaluate("""e => {
+            e.style.setProperty("box-sizing", "border-box", "important");
+            e.style.setProperty("height", "0px", "important");
+            e.style.setProperty("min-height", "0px", "important");
+            e.style.setProperty("padding", "0px", "important");
+            e.style.setProperty("border", "1px solid", "important");
+            e.style.setProperty("overflow", "auto", "important");
+        }""")
+        port = horizontal_scroll_checkpoint(scroller)
+        assert port["visible"] and port["restored"], port
+        assert port["height"] == 0 and port["width"] > 0, port
+        assert port["extent"] >= port["width"] and port["overflow_y"] == "auto", port
+        assert "vertical_clipping" not in port["failed"], port
+        assert not port["ok"] and "empty_scrollport" in port["failed"], port
+        assert svg.evaluate("e => e.outerHTML") == original
+        report["faults"]["empty_scrollport"] = port
+    finally:
+        scroller.evaluate("""(e, state) => {
+            if (state[1] === null) e.removeAttribute("style");
+            else e.setAttribute("style", state[1]);
+            e.scrollTo({left:state[2],top:state[3],behavior:"instant"});
+        }""", before_scroll)
+    assert scroller.evaluate("e => [e.outerHTML, e.getAttribute(\"style\"), e.scrollLeft, e.scrollTop]") == before_scroll
+    assert horizontal_scroll_checkpoint(scroller) == baseline_port
+
     # Two actual node labels, moved to the same coordinates without changing their text.
     first, third = labels.nth(0), labels.nth(2)
     pair = [selectors[1], selectors[3]]

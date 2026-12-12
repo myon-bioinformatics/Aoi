@@ -1298,8 +1298,13 @@ def _ledger_cccc():
     return provider
 
 
-def _verified_ledger_history(raw, scan):
-    """Explicitly restore all old segments and validate their at-time chains."""
+def _verified_ledger_history(raw, scan, archived_attempts=None):
+    """Explicitly restore all old segments and validate their at-time chains.
+
+    A caller-supplied archived_attempts list receives each segment's verified
+    attempts in order (a flattened export cannot be rescanned, because
+    diagnosis hashes bind the physical prefix at their time).
+    """
     if not scan["archives"]:
         return raw
     provider = _ledger_cccc()
@@ -1317,6 +1322,8 @@ def _verified_ledger_history(raw, scan):
         if ([a["run_id"] for a in historical["attempts"]] != row["run_ids"]
                 or historical["original_plan"] != scan["original_plan"]):
             raise PipelineError("ledger archive declaration or run identity differs")
+        if archived_attempts is not None:
+            archived_attempts.extend(historical["attempts"])
         blocks.append(data)
     blocks.append(raw[scan["archive_end"]:])
     return b"".join(blocks)
@@ -1384,8 +1391,10 @@ def _ledger_energy(path, runner_label):
     an attempt that a later retry superseded; the latest attempt has none yet.
     """
     raw = _read_ledger(path)
-    expanded = _verified_ledger_history(raw, _ledger_scan(raw))
-    attempts = _ledger_scan(expanded)["attempts"]
+    scan = _ledger_scan(raw)
+    attempts = []
+    _verified_ledger_history(raw, scan, attempts)
+    attempts.extend(scan["attempts"])
     rows = []
     for index, attempt in enumerate(attempts):
         spent = wasted = 0.0

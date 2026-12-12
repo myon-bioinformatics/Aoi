@@ -1,4 +1,5 @@
 """CI energy estimate: constants, comparison, X-ray rows and retry-ledger projection."""
+import base64
 from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import io
@@ -7,6 +8,8 @@ import math
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+import zlib
 
 import nagoyaction as na
 
@@ -117,6 +120,18 @@ class LedgerEnergy(unittest.TestCase):
         path.write_bytes(b"".join(lines))
         return path
 
+    def archive_first_attempt(self, path):
+        """Replace the closed first attempt with one archive envelope, as compaction does."""
+        raw = path.read_bytes()
+        end = na._ledger_scan(raw)["latest_start"]
+        old = raw[:end]
+        archive = {"schema": na._LEDGER_SCHEMA, "kind": "archive", "run_ids": ["a" * 32],
+                   "retry_of": None, "original_plan": self.PLAN, "raw_bytes": len(old),
+                   "raw_sha256": hashlib.sha256(old).hexdigest(),
+                   "data": base64.b64encode(zlib.compress(old)).decode("ascii")}
+        archive["record_sha256"] = na._ledger_archive_digest(archive)
+        path.write_bytes(na._ledger_line(archive) + raw[end:])
+
     def run_cli(self, *argv):
         out = io.StringIO()
         with redirect_stdout(out):
@@ -136,6 +151,25 @@ class LedgerEnergy(unittest.TestCase):
                  "wasted_retry_joules": 1.5 * 4 * 4.26},
                 {"run_id": "b" * 32, "retry_of": "a" * 32, "energy_time_basis": "wall",
                  "estimated_joules": 0.25 * 4 * 4.26, "wasted_retry_joules": 0.0}]})
+
+    def test_archived_attempts_are_restored_with_their_own_chain(self):
+        class Inflater:
+            @staticmethod
+            def inflate_verified(source, target, *, size, sha256):
+                data = zlib.decompress(source.read())
+                assert (len(data), hashlib.sha256(data).hexdigest()) == (size, sha256)
+                target.write(data)
+
+        with tempfile.TemporaryDirectory() as root:
+            path = self.write_ledger(root)
+            _, plain = self.run_cli("energy", path, "--runner-label", "ubuntu-latest")
+            self.archive_first_attempt(path)
+            self.assertEqual(na._ledger_json(path.read_bytes().split(b"\n")[0])["kind"], "archive")
+            with patch.object(na, "_ledger_cccc", return_value=Inflater):
+                code, archived = self.run_cli("energy", path, "--runner-label", "ubuntu-latest")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(archived), json.loads(plain))
+        self.assertEqual(len(json.loads(archived)["attempts"]), 2)
 
     def test_refuses_invalid_elapsed_and_label_misuse(self):
         with tempfile.TemporaryDirectory() as root:

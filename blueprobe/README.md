@@ -409,6 +409,34 @@ Provenance (repository, commit, path, public URL, blocked external requests) is 
 so the same thing can be reproduced in environments that can't reach `*.github.io`. The check results are 49 matches, 6 CSS-derived differences, 0 mismatches (pinned in tests).
 
 
+## Duplicate attributes in generated HTML
+
+```python
+from blueprobe import HtmlTree
+
+tree = HtmlTree('<input autocomplete="off" autocomplete="off">')
+assert tree.duplicate_attributes == [{
+    "tag": "input", "attribute": "autocomplete", "values": ["off", "off"],
+    "line": 1, "column": 0,
+}]
+```
+
+`HtmlTree.duplicate_attributes` observes the existing `HTMLParser` attribute
+list before dictionary conversion, including ordinary, void and self-closing
+tags. Each repeated name produces one record, in element order then first
+attribute occurrence order. Names are parser-normalized lowercase; values
+keep occurrence order, decoded character references, and `None` for valueless
+attributes. `line` is 1-based and `column` is the 0-based offset of the opening
+tag, including for multiline tags. The existing node `attributes` dictionary
+continues to keep the last value.
+
+Consumers can reject `tree.duplicate_attributes` in their existing static
+tests of actual generated HTML. This observation adds no parser or browser
+execution, does not rewrite input, and does not certify HTML5 conformance or
+runtime DOM behavior. Ironmate owns structured HTML generation and its input
+validation; BlueProbe owns inspection of the generated source.
+
+
 ## Explicit DOM ID references in saved HTML
 
 ```bash

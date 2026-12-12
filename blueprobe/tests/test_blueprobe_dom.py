@@ -30,6 +30,57 @@ def test_html_tree_rejects_selectors_outside_the_supported_grammar(selector):
         HtmlTree("<ul><li class='a'>1</li><li class='b'>2</li></ul>").css(selector)
 
 
+@pytest.mark.parametrize("html,tag,attribute,values", [
+    ('<input autocomplete="off" autocomplete="off">', "input", "autocomplete", ["off", "off"]),
+    ('<INPUT AUTOCOMPLETE=on autocomplete=off>', "input", "autocomplete", ["on", "off"]),
+    ('<button data-action="first" data-action="second">Send</button>', "button", "data-action", ["first", "second"]),
+    ('<input disabled disabled="">', "input", "disabled", [None, ""]),
+    ('<input disabled DISABLED="disabled"/>', "input", "disabled", [None, "disabled"]),
+    ('<path stroke="red" STROKE="blue" />', "path", "stroke", ["red", "blue"]),
+    ('<input value="a&amp;b" value="a&#38;b">', "input", "value", ["a&b", "a&b"]),
+    ('<section class=one CLASS=two class=three></section>', "section", "class", ["one", "two", "three"]),
+])
+def test_html_tree_observes_duplicate_attributes(html, tag, attribute, values, no_network):
+    tree = HtmlTree(html)
+    assert tree.duplicate_attributes == [
+        {"tag": tag, "attribute": attribute, "values": values, "line": 1, "column": 0},
+    ]
+    # Observation must not change existing selector/dictionary behavior.
+    node = tree.css_first(f"{tag}[{attribute}]")
+    assert node is not None and node.attributes[attribute] == values[-1]
+
+
+def test_html_tree_duplicate_attributes_keep_source_positions_and_order(no_network):
+    tree = HtmlTree(
+        '\n<div data-z="one" class="a" CLASS="b" DATA-Z="two">\n'
+        '  <input\n    disabled disabled/>\n'
+        '</div>\n<div id="a" ID="b"></div>'
+    )
+    assert tree.duplicate_attributes == [
+        {"tag": "div", "attribute": "data-z", "values": ["one", "two"], "line": 2, "column": 0},
+        {"tag": "div", "attribute": "class", "values": ["a", "b"], "line": 2, "column": 0},
+        {"tag": "input", "attribute": "disabled", "values": [None, None], "line": 3, "column": 2},
+        {"tag": "div", "attribute": "id", "values": ["a", "b"], "line": 6, "column": 0},
+    ]
+    assert tree.css_first("div > input[disabled]") is not None
+    assert tree.css_first("#b") is not None
+    assert HtmlTree("<input disabled>").duplicate_attributes == []
+
+
+@pytest.mark.parametrize("html", [
+    "",
+    '<input autocomplete="off"><input autocomplete="off"/>',
+    '<input autocomplete="off" autocapitalize="off">',
+    '<!-- <input autocomplete="off" autocomplete="off"> -->',
+    '<script>const sample = \'<input a="x" a="y">\';</script>',
+    '<style>p::after { content: \'<input a="x" a="y">\'; }</style>',
+    '<div data-example=\'<input a="x" a="y">\'></div>',
+    '&lt;input a="x" a="y"&gt;',
+])
+def test_html_tree_duplicate_attributes_ignore_text_and_separate_elements(html, no_network):
+    assert HtmlTree(html).duplicate_attributes == []
+
+
 def test_list_patterns_and_categories_structure():
     patterns = blueprobe.list_patterns()
     assert isinstance(patterns, list)

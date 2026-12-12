@@ -14,7 +14,7 @@
   "dynamic_nonliteral": [
     {
       "file": "blueprobe/blueprobe.py",
-      "line": 69
+      "line": 70
     },
     {
       "file": "nagoyaction/vendor/aoi/scripts/shrink_polars.py",
@@ -903,7 +903,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1621,
+      "attribute_uses": 1628,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -914,11 +914,11 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 370,
-        "mark.skipif": 11,
-        "mark.usefixtures": 2,
+        "mark.parametrize": 372,
+        "mark.skipif": 12,
+        "mark.usefixtures": 3,
         "param": 1,
-        "raises": 651,
+        "raises": 654,
         "skip": 6
       },
       "by_tree": {
@@ -932,7 +932,7 @@
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 98,
+          "attribute_uses": 104,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -941,13 +941,13 @@
             "fixture": 4,
             "hookimpl": 1,
             "importorskip": 6,
-            "mark.parametrize": 42,
-            "mark.usefixtures": 2,
-            "raises": 35
+            "mark.parametrize": 44,
+            "mark.usefixtures": 3,
+            "raises": 38
           },
           "dynamic_import_sites": 0,
-          "files": 10,
-          "import_sites": 10
+          "files": 11,
+          "import_sites": 11
         },
         "dragowing": {
           "attribute_uses": 94,
@@ -965,12 +965,12 @@
           "import_sites": 16
         },
         "nagoyaction": {
-          "attribute_uses": 184,
+          "attribute_uses": 185,
           "attributes": {
             "fail": 21,
             "fixture": 8,
             "mark.parametrize": 60,
-            "mark.skipif": 3,
+            "mark.skipif": 4,
             "raises": 91,
             "skip": 1
           },
@@ -1077,8 +1077,8 @@
       ],
       "distinct_attributes": 15,
       "dynamic_import_sites": 1,
-      "files": 106,
-      "import_sites": 111
+      "files": 107,
+      "import_sites": 112
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -1200,6 +1200,18 @@
       },
       "dynamic_lines": [],
       "file": "blueprobe/tests/test_blueprobe.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "blueprobe"
+    },
+    {
+      "attributes": {
+        "mark.parametrize": 2,
+        "mark.usefixtures": 1,
+        "raises": 3
+      },
+      "dynamic_lines": [],
+      "file": "blueprobe/tests/test_blueprobe_content.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "blueprobe"
@@ -1815,7 +1827,7 @@
         "fail": 7,
         "fixture": 1,
         "mark.parametrize": 17,
-        "mark.skipif": 2,
+        "mark.skipif": 3,
         "raises": 23
       },
       "dynamic_lines": [],

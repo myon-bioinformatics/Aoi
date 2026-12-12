@@ -38,6 +38,12 @@ def rss_total(rows, assigned):
         selected.update(extra)
 
 
+def measured_vcpus(facts):
+    """Usable CPUs (scheduler affinity), else the CPU count, of the executing runner, or None."""
+    count = facts["usable_cpus"] or facts["cpus"]
+    return count if type(count) is int and count >= 1 else None
+
+
 def junit_cases(xml):
     return [[case.attrib["classname"], case.attrib["name"],
              next((tag for tag in ("failure", "error", "skipped") if case.find(tag) is not None), "pass")]
@@ -139,6 +145,7 @@ def main():
     parser.add_argument("--runner-label", required=True, choices=sorted(CI_ENERGY_RUNNER_VCPUS),
                         help="runs-on label of this job; prices each run's CPU time in estimated joules")
     args = parser.parse_args()
+    facts = yourself.resource_facts()
     env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1")
     env.pop("PYTEST_ADDOPTS", None)
     env["PYTHONPATH"] = str(Path.cwd())
@@ -176,8 +183,11 @@ def main():
                                 and result["memory_budget"]["memory_error_observed"])
     except (OSError, RuntimeError, subprocess.SubprocessError, ET.ParseError) as exc:
         result["error"] = str(exc)
+    cpu_facts = {key: facts[key] for key in ("cpus", "usable_cpus", "cpu_limit")}
+    result["runner_cpu_facts"] = cpu_facts
     for run in result["runs"]:
-        run.update(ci_energy_estimate(args.runner_label, cpu_seconds=run["child_cpu_seconds"]))
+        run.update(ci_energy_estimate(args.runner_label, cpu_seconds=run["child_cpu_seconds"],
+                                      measured_vcpus=measured_vcpus(cpu_facts)))
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"checks": result.get("baseline_check_count"), "runs": len(result["runs"]),
                       "unsharded_parity": result.get("unsharded_parity"),

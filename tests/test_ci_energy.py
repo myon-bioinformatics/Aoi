@@ -24,13 +24,26 @@ class Estimate(unittest.TestCase):
     def test_cpu_basis_counts_core_seconds_once(self):
         self.assertEqual(na.ci_energy_estimate("ubuntu-latest", cpu_seconds=2.5, wall_seconds=100),
                          {"estimated_joules": 2.5 * 4.26, "energy_time_basis": "cpu",
-                          "runner_label": "ubuntu-latest", "vcpus": 4})
+                          "runner_label": "ubuntu-latest", "vcpus": 4, "vcpus_source": "table"})
 
     def test_wall_basis_prices_every_vcpu(self):
         self.assertEqual(na.ci_energy_estimate("ubuntu-24.04", wall_seconds=3),
                          {"estimated_joules": 3 * 4 * 4.26, "energy_time_basis": "wall",
-                          "runner_label": "ubuntu-24.04", "vcpus": 4})
+                          "runner_label": "ubuntu-24.04", "vcpus": 4, "vcpus_source": "table"})
         self.assertEqual(na.ci_energy_estimate("ubuntu-slim", wall_seconds=0)["estimated_joules"], 0)
+
+    def test_measured_vcpus_replace_the_table_and_are_labelled(self):
+        wall = na.ci_energy_estimate("ubuntu-latest", wall_seconds=3, measured_vcpus=2)
+        self.assertEqual((wall["estimated_joules"], wall["vcpus"], wall["vcpus_source"]),
+                         (3 * 2 * 4.26, 2, "measured"))
+        cpu = na.ci_energy_estimate("ubuntu-latest", cpu_seconds=3, measured_vcpus=2)
+        self.assertEqual((cpu["estimated_joules"], cpu["vcpus"], cpu["vcpus_source"]),
+                         (3 * 4.26, 2, "measured"))
+
+    def test_refuses_invalid_measured_vcpus(self):
+        for value in (0, -1, 2.0, True, "4"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "positive integer"):
+                na.ci_energy_estimate("ubuntu-latest", wall_seconds=1, measured_vcpus=value)
 
     def test_refuses_unknown_labels_and_invalid_times(self):
         with self.assertRaisesRegex(ValueError, "unknown runner label"):
@@ -86,8 +99,11 @@ class XrayEnergy(unittest.TestCase):
         rows = report["observations"]
         self.assertEqual((rows["cpu"]["estimated_joules"], rows["cpu"]["energy_time_basis"]), (1.5 * 4.26, "cpu"))
         self.assertEqual((rows["wall"]["estimated_joules"], rows["wall"]["energy_time_basis"]), (2.5 * 4.26, "wall"))
+        self.assertEqual((rows["cpu"]["vcpus"], rows["cpu"]["vcpus_source"]), (4, "table"))
+        self.assertEqual((rows["wall"]["vcpus"], rows["wall"]["vcpus_source"]), (1, "table"))
         for name in ("unpriced", "untimed"):
             self.assertEqual((rows[name]["estimated_joules"], rows[name]["energy_time_basis"]), (None, None))
+            self.assertEqual((rows[name]["vcpus"], rows[name]["vcpus_source"]), (None, None))
 
     def test_refuses_unknown_runner_and_nonterminal_cpu_time(self):
         with self.assertRaisesRegex(ValueError, "unknown runner label"):
@@ -145,7 +161,7 @@ class LedgerEnergy(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out), {
             "schema": "nagoyaction-ledger-energy/1", "estimate": True,
-            "runner_label": "ubuntu-latest", "vcpus": 4, "attempts": [
+            "runner_label": "ubuntu-latest", "vcpus": 4, "vcpus_source": "table", "attempts": [
                 {"run_id": "a" * 32, "retry_of": None, "energy_time_basis": "wall",
                  "estimated_joules": 0.5 * 4 * 4.26 + 1.5 * 4 * 4.26,
                  "wasted_retry_joules": 1.5 * 4 * 4.26},

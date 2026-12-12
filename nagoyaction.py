@@ -814,7 +814,7 @@ CI_ENERGY_WATTS_PER_VCPU = max(CI_ENERGY_MAX_WATTS_PER_VCPU_BY_CLOUD.values())
 CI_ENERGY_RISE_THRESHOLD_PERCENT = 20
 
 
-def ci_energy_estimate(runner_label, *, cpu_seconds=None, wall_seconds=None) -> dict:
+def ci_energy_estimate(runner_label, *, cpu_seconds=None, wall_seconds=None, measured_vcpus=None) -> dict:
     """Estimate the joules of one CI ledger row from its time and runner label.
 
     With cpu_seconds (preferred) the basis is "cpu": joules = cpu_seconds x
@@ -824,6 +824,11 @@ def ci_energy_estimate(runner_label, *, cpu_seconds=None, wall_seconds=None) -> 
     CI_ENERGY_WATTS_PER_VCPU, treating every vCPU as busy for the whole time.
     Values are unrounded floats in joules. Totals of different bases are not
     comparable; compare like with like.
+
+    The vCPU count is the caller's measured_vcpus (a positive int observed on
+    the executing runner, e.g. by the pinned yourself.py) with vcpus_source
+    "measured"; without it the label's CI_ENERGY_RUNNER_VCPUS entry is used
+    and vcpus_source is "table". The label must be in the table either way.
     """
     import math
 
@@ -832,10 +837,16 @@ def ci_energy_estimate(runner_label, *, cpu_seconds=None, wall_seconds=None) -> 
     basis, seconds = ("cpu", cpu_seconds) if cpu_seconds is not None else ("wall", wall_seconds)
     if (type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0):
         raise ValueError("CI energy needs finite nonnegative cpu_seconds or wall_seconds")
-    vcpus = CI_ENERGY_RUNNER_VCPUS[runner_label]
+    if measured_vcpus is None:
+        vcpus, source = CI_ENERGY_RUNNER_VCPUS[runner_label], "table"
+    elif type(measured_vcpus) is int and measured_vcpus >= 1:
+        vcpus, source = measured_vcpus, "measured"
+    else:
+        raise ValueError("measured_vcpus must be a positive integer")
     cores = 1 if basis == "cpu" else vcpus
     return {"estimated_joules": seconds * cores * CI_ENERGY_WATTS_PER_VCPU,
-            "energy_time_basis": basis, "runner_label": runner_label, "vcpus": vcpus}
+            "energy_time_basis": basis, "runner_label": runner_label,
+            "vcpus": vcpus, "vcpus_source": source}
 
 
 def ci_energy_rise_exceeds(previous_joules, current_joules, *,
@@ -877,8 +888,9 @@ def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
     numbers (as strings) must be the job IDs. The caller verifies provenance,
     attempt identity, boundary scope and a common clock for all *_s timestamps.
     Optional per-job runner (a CI_ENERGY_RUNNER_VCPUS label) and cpu_s add an
-    estimated_joules / energy_time_basis pair via ci_energy_estimate; without
-    a runner or any time evidence both stay None.
+    estimated_joules / energy_time_basis / vcpus / vcpus_source group via
+    ci_energy_estimate (vcpus_source is always "table" here); without a runner
+    or any time evidence all four stay None.
     """
     import math
     from fractions import Fraction
@@ -1035,7 +1047,8 @@ def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
             raise ValueError("job finishes before it starts")
         interval = None if start is None or finish is None else finish - start
         duration = interval if observed is None else observed
-        energy = {"estimated_joules": None, "energy_time_basis": None}
+        energy = {"estimated_joules": None, "energy_time_basis": None,
+                  "vcpus": None, "vcpus_source": None}
         if runner is not None and (cpu is not None or duration is not None):
             estimate = ci_energy_estimate(runner, cpu_seconds=cpu, wall_seconds=duration)
             energy = {key: estimate[key] for key in energy}
@@ -1414,7 +1427,7 @@ def _ledger_energy(path, runner_label):
                      "wasted_retry_joules": wasted})
     return {"schema": "nagoyaction-ledger-energy/1", "estimate": True,
             "runner_label": runner_label, "vcpus": CI_ENERGY_RUNNER_VCPUS[runner_label],
-            "attempts": rows}
+            "vcpus_source": "table", "attempts": rows}
 
 
 def _ledger_main(argv):

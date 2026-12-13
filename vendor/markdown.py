@@ -5333,6 +5333,7 @@ def _consume_table(
             or _HR_RE.match(line)
             or _unquote_blockquote_line(line) is not None
             or _is_alert_block_open(line)
+            or _caption_line(lines, i, "table") is not None
         ):
             break
         rows.append(_split_table_row(line))
@@ -5430,6 +5431,43 @@ def _abbreviation_pattern(terms: Iterable[str]) -> re.Pattern[str]:
         after = r"(?![A-Za-z0-9_])" if re.search(r"[A-Za-z0-9_]$", term) else ""
         parts.append(before + re.escape(term) + after)
     return re.compile("|".join(parts))
+_IMAGE_FIGURES: contextvars.ContextVar[bool] = contextvars.ContextVar("markdown_image_figures", default=False)
+# The document's caption labels and running numbers {"table": [label, count], "figure": [label, count]}, or None when off.
+_CAPTIONS: contextvars.ContextVar[dict[str, list] | None] = contextvars.ContextVar("markdown_captions", default=None)
+_CAPTION_RE = re.compile(r"^(Table|Figure):[ \t]+(\S.*?)[ \t]*$")
+_CAPTION_LABELS = {"table": "表", "figure": "図"}
+
+
+def _caption_line(lines: list[str], index: int, kind: str) -> str | None:
+    """The text of a ``Table: …`` / ``Figure: …`` caption line at ``index`` when captions are on, else None."""
+    if _CAPTIONS.get() is None or index >= len(lines):
+        return None
+    match = _CAPTION_RE.match(lines[index])
+    return match.group(2) if match and match.group(1).lower() == kind else None
+
+
+def _caption_prefix(kind: str) -> str:
+    """Next ``表1`` / ``Figure 2.`` style prefix of a series: a label ending in ASCII gets a space and a period."""
+    entry = _CAPTIONS.get()[kind]
+    entry[1] += 1
+    label = entry[0]
+    if label[-1].isascii():
+        return html_module.escape(f"{label} {entry[1]}. ")
+    return html_module.escape(f"{label}{entry[1]}\u3000")
+
+
+def _image_figure_html(para: list[str]) -> str | None:
+    """``<figure>`` for a one-line paragraph that is exactly one titled inline image with a safe URL, else None."""
+    match = _INLINE_IMAGE_RE.fullmatch(para[0].strip()) if len(para) == 1 else None
+    if match is None or not match.group(3):
+        return None
+    image = markdown_image_to_html(match.group(0))
+    if not image.startswith("<img "):
+        return None
+    return f"<figure>{image}<figcaption>{_escape_html_text(match.group(3))}</figcaption></figure>"
+_RUBY: contextvars.ContextVar[bool] = contextvars.ContextVar("markdown_ruby", default=False)
+# {base|reading}: both non-empty, no space at either end; {: …}, {#…} and {.…} are attribute lists, never ruby.
+_RUBY_RE = re.compile(r"\{(?![:#.\s])([^{}|\n\x00]*[^{}|\s\x00])\|(?!\s)([^{}|\n\x00]*[^{}|\s\x00])\}")
 _DEFINITION_RE = re.compile(r"^:[ \t]+(\S.*)$")
 _TABLE_ALIGNMENT: contextvars.ContextVar[bool] = contextvars.ContextVar("markdown_table_alignment", default=False)
 _TABLE_ALIGN_CELL_RE = re.compile(r"^:?-+:?$")
@@ -5438,7 +5476,8 @@ _TABLE_ALIGN_CELL_RE = re.compile(r"^:?-+:?$")
 def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = False,
                      fence_renderers: Mapping[str, Callable[[str], str]] | None = None,
                      heading_ids: bool = False, reserved_ids: Iterable[str] = (),
-                     definition_lists: bool = False, table_alignment: bool = False, bracketed_spans: bool = False, inline_marks: bool = False, abbreviations: bool = False) -> str:
+                     definition_lists: bool = False, table_alignment: bool = False, bracketed_spans: bool = False, inline_marks: bool = False, abbreviations: bool = False, image_figures: bool = False, ruby: bool = False,
+                     captions: bool = False, caption_labels: Mapping[str, str] | None = None) -> str:
     """Conservatively convert a Markdown *subset* to HTML.
 
     Opt-in modes (all off by default; the default output is
@@ -5483,6 +5522,7 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
       the option can be combined with ``heading_ids=True``. With
       ``attr_list=True`` a heading's trailing ``{…}`` stays its IAL. Style the
       classes with ``span_stylesheet()``. The option also applies inside alert
+      bodies and to the Markdown runs of ``raw_html=True``.
     - ``abbreviations=True``: a line ``*[HTML]: HyperText Markup Language``
       (at the start of the line, outside fenced code, anywhere in the
       document) defines an abbreviation and is removed from the output; every
@@ -5498,6 +5538,16 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
       Removing a definition line joins the lines around it as if it was not
       there; a definition line inside a raw HTML block is also taken. With no
       definition the output is unchanged. The option also applies inside alert
+    - ``image_figures=True``: a paragraph that is a single line holding exactly
+      one inline image with a title, ``![alt](src "caption")``, and nothing else
+      (surrounding spaces aside), becomes
+      ``<figure><img src alt title /><figcaption>caption</figcaption></figure>``.
+      The ``<img>`` is the same tag as before (the title attribute stays), and
+      the caption is the title as escaped plain text. An image without a
+      title, with other text or a second image beside it, inside a link, a
+      reference image ``![alt][ref]``, or one whose URL is refused stays in its
+      ``<p>`` as before. List items, table cells, headings and quotes are not
+      paragraphs and are unchanged. The option also applies inside alert
       bodies and to the Markdown runs of ``raw_html=True``.
     - ``inline_marks=True``: ``++Ctrl+S++`` becomes ``<kbd>Ctrl+S</kbd>``,
       ``==text==`` ``<mark>text</mark>``, ``x^2^`` ``x<sup>2</sup>`` and ``H~2~O``
@@ -5511,6 +5561,35 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
       unmatched delimiter stays text. A bare URL is plain text, so a ``~…~`` /
       ``^…^`` pair inside one is read as a mark. The option also applies inside
       alert bodies and to the Markdown runs of ``raw_html=True``.
+    - ``ruby=True``: ``{漢字|かんじ}`` becomes ``<ruby>漢字<rt>かんじ</rt></ruby>``.
+      Base and reading are one line each, non-empty, with no space at either
+      end and no ``{``, ``}`` or ``|`` inside; both are escaped plain text (no
+      inline Markdown inside, though the whole ``<ruby>`` can sit inside
+      ``**…**``). Braces that start with ``{:``, ``{#`` or ``{.`` (attribute
+      lists) are never ruby, and code spans, links and images are untouched.
+      A table row splits on ``|`` before inline rendering, so ruby cannot be
+      written inside a table cell. Heading ids and ``table_of_contents()``
+      still slug the raw heading text, so they agree. The option also applies
+      inside alert bodies and to the Markdown runs of ``raw_html=True``.
+    - ``captions=True``: numbered captions. A ``Table: text`` line right after a
+      pipe table (no blank line) becomes its ``<caption>表1　text</caption>``;
+      a ``Figure: text`` line right after a block of exactly one inline image
+      line (which starts its own block), or right after a fence that a
+      ``fence_renderers`` renderer drew, wraps it in
+      ``<figure>…<figcaption>図1　text</figcaption></figure>``. Tables and
+      figures are numbered separately, in document order, across alert bodies
+      and the Markdown runs of ``raw_html=True``. The caption text
+      gets inline rendering. ``caption_labels`` replaces the ``表`` / ``図``
+      labels (keys ``"table"`` / ``"figure"``, non-empty strings, escaped); a
+      label ending in an ASCII character is written ``Table 1. text``, any other
+      ``表1　text`` (an ideographic space). A caption line anywhere else, a
+      lowercase ``table:``, or ``Table:`` with no text stays an ordinary
+      paragraph line, and a ``Table:`` line is never read as a table row. An
+      image whose URL is refused, an image with other text on its line, and
+      a plain code block take no ``Figure:`` caption. With
+      ``image_figures=True`` as well, a ``Figure:`` line wins: the image becomes
+      a numbered figure (its title stays the ``<img>`` title).
+      ``caption_labels`` without ``captions=True`` raises ``ValueError``.
     - ``raw_html=True``: block-level HTML passes through as written (CommonMark
       HTML blocks: ``<script>`` / ``<style>`` / ``<pre>`` / ``<textarea>`` up to
       their closing tag, other block tags such as ``<div>`` / ``<p>`` /
@@ -5631,6 +5710,49 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
             raise ValueError("fence_renderers requires language names and callable renderers")
     if heading_ids and attr_list:
         raise ValueError("heading_ids cannot be combined with attr_list")
+    if caption_labels is not None and not captions:
+        raise ValueError("caption_labels requires captions=True")
+    if captions:
+        labels = dict(_CAPTION_LABELS)
+        for kind, label in dict(caption_labels or {}).items():
+            if kind not in labels or not isinstance(label, str) or not label.strip():
+                raise ValueError('caption_labels takes non-empty "table" / "figure" labels')
+            labels[kind] = label.strip()
+        # One numbering for the whole document, like definition_lists below.
+        token = _CAPTIONS.set({kind: [label, 0] for kind, label in labels.items()})
+        try:
+            return markdown_to_html(content, raw_html=raw_html, attr_list=attr_list, fence_renderers=fence_renderers,
+                                    heading_ids=heading_ids, reserved_ids=reserved_ids,
+                                    definition_lists=definition_lists, table_alignment=table_alignment,
+                                    bracketed_spans=bracketed_spans,
+                                    ruby=ruby, inline_marks=inline_marks, abbreviations=abbreviations,
+                                    image_figures=image_figures)
+        finally:
+            _CAPTIONS.reset(token)
+    if ruby:
+        # One flag for the whole document, like definition_lists below.
+        token = _RUBY.set(True)
+        try:
+            return markdown_to_html(content, raw_html=raw_html, attr_list=attr_list, fence_renderers=fence_renderers,
+                                    heading_ids=heading_ids, reserved_ids=reserved_ids,
+                                    definition_lists=definition_lists, table_alignment=table_alignment,
+                                    bracketed_spans=bracketed_spans,
+                                    inline_marks=inline_marks, abbreviations=abbreviations,
+                                    image_figures=image_figures,
+                                    captions=captions, caption_labels=caption_labels)
+        finally:
+            _RUBY.reset(token)
+    if image_figures:
+        # One flag for the whole document, like definition_lists below.
+        token = _IMAGE_FIGURES.set(True)
+        try:
+            return markdown_to_html(content, raw_html=raw_html, attr_list=attr_list, fence_renderers=fence_renderers,
+                                    heading_ids=heading_ids, reserved_ids=reserved_ids,
+                                    definition_lists=definition_lists, table_alignment=table_alignment,
+                                    bracketed_spans=bracketed_spans,
+                                    inline_marks=inline_marks, abbreviations=abbreviations)
+        finally:
+            _IMAGE_FIGURES.reset(token)
     if abbreviations:
         # One set of definitions for the whole document, like definition_lists below.
         content, found = _take_abbreviations(content)
@@ -5751,6 +5873,9 @@ def _markdown_to_html_run(content: str, renderers: Mapping[str, Callable[[str], 
             text,
         )
         text = _FOOTNOTE_REF_RE.sub(replace_footnote, text)
+        if _RUBY.get():
+            text = _RUBY_RE.sub(lambda m: stash(f"<ruby>{_escape_html_text(m.group(1))}<rt>{_escape_html_text(m.group(2))}</rt></ruby>"),
+                                text)
         defined = _ABBREVIATIONS.get()
         if defined is not None:
             pattern, titles = defined
@@ -5900,6 +6025,10 @@ def _markdown_to_html_run(content: str, renderers: Mapping[str, Callable[[str], 
                 rendered = renderer("\n".join(body))
                 if not isinstance(rendered, str):
                     raise TypeError("fence renderer must return HTML text")
+                caption = _caption_line(lines, i + 1, "figure")
+                if caption is not None:
+                    rendered = f"<figure>{rendered}<figcaption>{_caption_prefix('figure')}{render_inline(caption)}</figcaption></figure>"
+                    i += 1
                 out.append(rendered)
             else:
                 code = _escape_html_text("\n".join(body))
@@ -5978,6 +6107,10 @@ def _markdown_to_html_run(content: str, renderers: Mapping[str, Callable[[str], 
         if _is_table_start(lines, i):
             close_list()
             html, i = _consume_table(lines, i, render_inline)
+            caption = _caption_line(lines, i, "table")
+            if caption is not None:
+                html = f"<table>\n<caption>{_caption_prefix('table')}{render_inline(caption)}</caption>" + html.removeprefix("<table>")
+                i += 1
             out.append(html)
             continue
 
@@ -6000,11 +6133,22 @@ def _markdown_to_html_run(content: str, renderers: Mapping[str, Callable[[str], 
             continue
 
         close_list()
+        caption = _caption_line(lines, i + 1, "figure")
+        image = _INLINE_IMAGE_RE.fullmatch(line.strip()) if caption is not None else None
+        image_html = markdown_image_to_html(image.group(0)) if image else ""
+        if image_html.startswith("<img "):
+            out.append(f"<figure>{image_html}<figcaption>{_caption_prefix('figure')}{render_inline(caption)}</figcaption></figure>")
+            i += 2
+            continue
         para = [line]
         i += 1
         while i < len(lines) and not paragraph_interrupt(i):
             para.append(lines[i])
             i += 1
+        figure = _image_figure_html(para) if _IMAGE_FIGURES.get() else None
+        if figure is not None:
+            out.append(figure)
+            continue
         rendered_para: list[str] = []
         for index, raw in enumerate(para):
             rendered_para.append(render_inline(raw.strip()))

@@ -931,7 +931,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1630,
+      "attribute_uses": 1632,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -942,11 +942,11 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 373,
+        "mark.parametrize": 374,
         "mark.skipif": 12,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 655,
+        "raises": 656,
         "skip": 6
       },
       "by_tree": {
@@ -1024,15 +1024,15 @@
           "import_sites": 21
         },
         "queryu": {
-          "attribute_uses": 123,
+          "attribute_uses": 125,
           "attributes": {
             "ExitCode.OK": 5,
             "ExitCode.TESTS_FAILED": 2,
             "UsageError": 6,
             "fail": 9,
             "fixture": 4,
-            "mark.parametrize": 25,
-            "raises": 72
+            "mark.parametrize": 26,
+            "raises": 73
           },
           "dynamic_import_sites": 1,
           "files": 10,
@@ -2769,8 +2769,8 @@
     {
       "attributes": {
         "fail": 1,
-        "mark.parametrize": 2,
-        "raises": 7
+        "mark.parametrize": 3,
+        "raises": 8
       },
       "dynamic_lines": [],
       "file": "queryu/tests/test_queryu_emoji.py",

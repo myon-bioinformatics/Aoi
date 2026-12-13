@@ -57,6 +57,7 @@ __all__ = [
     "with_attributes",
     "alert_stylesheet",
     "default_stylesheet",
+    "span_stylesheet",
     "is_probably_url",
     "heading",
     "bold",
@@ -255,7 +256,8 @@ UNSUPPORTED = {
         "nested emphasis edge cases (asymmetric delimiter runs, whitespace-adjacent "
         "delimiters -- see fixtures/benchmark/commonmark_examples.yaml)",
         "GFM tables without a delimiter row of 3+ hyphens (header-only pipe lines "
-        "stay paragraphs; alignment colons are accepted but not emitted as HTML attributes)",
+        "stay paragraphs; alignment colons are accepted but not emitted as HTML attributes "
+        "unless markdown_to_html(table_alignment=True))",
         "html_to_markdown nested tables / colspan / rowspan / <caption> "
         "(nested tables flatten to cell text; extra spans are ignored; caption text is dropped)",
         "numbered-list task items (1. [ ] stays ordinary <li> text; only -/*/ + markers are tasks)",
@@ -5253,7 +5255,17 @@ def _is_table_separator(line: str) -> bool:
     cells = _split_table_row(line)
     if not cells:
         return False
-    return all(_TABLE_SEP_CELL_RE.match(cell.replace(" ", "")) for cell in cells)
+    cell_re = _TABLE_ALIGN_CELL_RE if _TABLE_ALIGNMENT.get() else _TABLE_SEP_CELL_RE
+    return all(cell_re.match(cell.replace(" ", "")) for cell in cells)
+
+
+def _table_alignments(line: str) -> list[str]:
+    """``left`` / ``center`` / ``right`` / ``""`` for each delimiter cell (``:--`` / ``:-:`` / ``--:`` / ``---``)."""
+    aligns = []
+    for cell in _split_table_row(line):
+        left, right = cell.startswith(":"), cell.endswith(":")
+        aligns.append("center" if left and right else "left" if left else "right" if right else "")
+    return aligns
 
 
 def _is_table_start(lines: list[str], index: int) -> bool:
@@ -5284,12 +5296,15 @@ def _table_html(
     headers: list[str],
     rows: list[list[str]],
     render_inline,
+    aligns: list[str] | None = None,
 ) -> str:
     width = len(headers)
+    styles = [f' style="text-align:{align}"' if align else "" for align in aligns or []]
+    styles += [""] * (width - len(styles))
 
     def row_html(tag: str, cells: list[str]) -> str:
         padded = list(cells[:width]) + [""] * (width - min(len(cells), width))
-        inner = "".join(f"<{tag}>{render_inline(cell)}</{tag}>" for cell in padded)
+        inner = "".join(f"<{tag}{style}>{render_inline(cell)}</{tag}>" for cell, style in zip(padded, styles))
         return f"<tr>{inner}</tr>"
 
     parts = ["<table>", "<thead>", row_html("th", headers), "</thead>", "<tbody>"]
@@ -5322,7 +5337,8 @@ def _consume_table(
             break
         rows.append(_split_table_row(line))
         i += 1
-    return _table_html(headers, rows, render_inline), i
+    aligns = _table_alignments(lines[start + 1]) if _TABLE_ALIGNMENT.get() else None
+    return _table_html(headers, rows, render_inline, aligns), i
 
 
 def _consume_blockquote(
@@ -5367,13 +5383,62 @@ def _consume_blockquote(
 
 
 _DEFINITION_LISTS: contextvars.ContextVar[bool] = contextvars.ContextVar("markdown_definition_lists", default=False)
+_BRACKETED_SPANS: contextvars.ContextVar[bool] = contextvars.ContextVar("markdown_bracketed_spans", default=False)
+_SPAN_TONES = ("neutral", "accent", "info", "success", "warning", "danger")
+_SPAN_TONE = "|".join(_SPAN_TONES)
+# [text]{.tone}, [text]{.badge}, [text]{.badge .tone} or [text]{.tone .badge}; any other class or attribute stays text.
+_INLINE_SPAN_TOKEN_RE = re.compile(
+    _INLINE_HTML_TOKEN_RE.pattern
+    + rf"|(?P<span>(?<![!\]])\[(?!\^)(?P<span_text>[^\[\]\n]+)\]\{{[ \t]*(?:\.(?P<span_badge>badge)(?:[ \t]+\.(?P<span_tone>{_SPAN_TONE}))?"
+    + rf"|\.(?P<span_tone_first>{_SPAN_TONE})(?:[ \t]+\.(?P<span_badge_last>badge))?)[ \t]*\}})"
+)
+_INLINE_MARKS: contextvars.ContextVar[bool] = contextvars.ContextVar("markdown_inline_marks", default=False)
+# Each pair needs a non-space just inside both delimiters and no third delimiter character next to it.
+_INLINE_MARK_RES = (
+    (re.compile(r"(?<!\+)\+\+(?=[^\s+])([^\n]*?[^\s+])\+\+(?!\+)"), r"<kbd>\1</kbd>"),
+    (re.compile(r"(?<!=)==(?=[^\s=])((?:[^=\n]|=(?!=))*[^\s=])==(?!=)"), r"<mark>\1</mark>"),
+    (re.compile(r"\^([^\s^\[\]]+)\^"), r"<sup>\1</sup>"),
+    (re.compile(r"(?<!~)~([^\s~]+)~(?!~)"), r"<sub>\1</sub>"),
+)
+# The document's abbreviations as (pattern, {term: title}), or None when the option is off or nothing is defined.
+_ABBREVIATIONS: contextvars.ContextVar[tuple[re.Pattern[str], dict[str, str]] | None] = contextvars.ContextVar(
+    "markdown_abbreviations", default=None)
+_ABBREVIATION_DEF_RE = re.compile(r"^\*\[([^\]\s](?:[^\]\n]*[^\]\s])?)\]:[ \t]*(\S.*?)[ \t]*$")
+_PLACEHOLDER_SPLIT_RE = re.compile(r"(\x00PH\d+\x00)")
+
+
+def _take_abbreviations(content: str) -> tuple[str, dict[str, str]]:
+    """Drop ``*[TERM]: title`` lines outside fenced code and return the rest with ``{term: title}`` (first one wins)."""
+    kept: list[str] = []
+    found: dict[str, str] = {}
+    fence = None
+    for line in content.splitlines():
+        match = _ABBREVIATION_DEF_RE.match(line) if fence is None else None
+        fence, _, _ = _advance_fence(fence, line)
+        if match:
+            found.setdefault(match.group(1), match.group(2))
+            continue
+        kept.append(line)
+    return ("\n".join(kept) if found else content), found
+
+
+def _abbreviation_pattern(terms: Iterable[str]) -> re.Pattern[str]:
+    """Longest term first; an ASCII word character at a term's edge must not touch another one."""
+    parts = []
+    for term in sorted(terms, key=lambda term: (-len(term), term)):
+        before = r"(?<![A-Za-z0-9_])" if re.match(r"[A-Za-z0-9_]", term) else ""
+        after = r"(?![A-Za-z0-9_])" if re.search(r"[A-Za-z0-9_]$", term) else ""
+        parts.append(before + re.escape(term) + after)
+    return re.compile("|".join(parts))
 _DEFINITION_RE = re.compile(r"^:[ \t]+(\S.*)$")
+_TABLE_ALIGNMENT: contextvars.ContextVar[bool] = contextvars.ContextVar("markdown_table_alignment", default=False)
+_TABLE_ALIGN_CELL_RE = re.compile(r"^:?-+:?$")
 
 
 def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = False,
                      fence_renderers: Mapping[str, Callable[[str], str]] | None = None,
                      heading_ids: bool = False, reserved_ids: Iterable[str] = (),
-                     definition_lists: bool = False) -> str:
+                     definition_lists: bool = False, table_alignment: bool = False, bracketed_spans: bool = False, inline_marks: bool = False, abbreviations: bool = False) -> str:
     """Conservatively convert a Markdown *subset* to HTML.
 
     Opt-in modes (all off by default; the default output is
@@ -5390,6 +5455,62 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
       or nested blocks. A ``: text`` line with no term above it stays a
       paragraph. The option also applies inside alert bodies and to the
       Markdown runs of ``raw_html=True``; it does not change headings or ids.
+    - ``table_alignment=True``: a pipe table's delimiter row may use GFM's
+      alignment colons with one or more hyphens per cell (``:--`` left,
+      ``:-:`` center, ``--:`` right, ``-`` / ``---`` none), and every ``<th>``
+      / ``<td>`` of an aligned column gets ``style="text-align:left"`` /
+      ``center`` / ``right``. A column without colons gets no attribute, so a
+      table that already rendered (3+ hyphens, no colons) is unchanged.
+      Without the option a delimiter cell needs 3+ hyphens and colons are not
+      emitted, so ``|:--|:-:|--:|`` stays paragraph text as before. Cells past
+      the header width are dropped and missing cells are padded as before;
+      delimiter cells past the header width are ignored. The option also
+      applies inside alert bodies and to the Markdown runs of
+      ``raw_html=True``.
+    - ``bracketed_spans=True``: ``[text]{.tone}`` becomes
+      ``<span class="md-tone md-tone-TONE">text</span>`` and ``[text]{.badge .tone}``
+      (either order) becomes ``<span class="md-badge md-tone-TONE">text</span>``;
+      ``[text]{.badge}`` alone is ``<span class="md-badge">``. The tones are
+      ``neutral``, ``accent``, ``info``, ``success``, ``warning``,
+      ``danger``. Only these classes, written as ``.name`` separated by spaces
+      or tabs, at most one tone and one ``badge``, are accepted; any other
+      class, id, attribute or duplicate leaves the whole ``[…]{…}`` as text.
+      The text gets inline rendering (emphasis, code, links; everything
+      escaped) and cannot start with ``^`` (footnote references stay) or
+      contain ``[``, ``]`` or a line break. A preceding ``!`` or ``]`` keeps it
+      literal. Code spans are untouched. Heading ids and
+      ``table_of_contents()`` still slug the raw heading text, so they agree;
+      the option can be combined with ``heading_ids=True``. With
+      ``attr_list=True`` a heading's trailing ``{…}`` stays its IAL. Style the
+      classes with ``span_stylesheet()``. The option also applies inside alert
+    - ``abbreviations=True``: a line ``*[HTML]: HyperText Markup Language``
+      (at the start of the line, outside fenced code, anywhere in the
+      document) defines an abbreviation and is removed from the output; every
+      occurrence of the term in text then becomes
+      ``<abbr title="HyperText Markup Language">HTML</abbr>``. Terms are
+      case-sensitive and matched longest first; a term edge that is an ASCII
+      letter, digit or ``_`` must not touch another one (``HTMLX`` is not
+      ``HTML``), while other characters such as Japanese need no boundary
+      (``HTMLを`` matches). The first definition of a term wins. Code spans,
+      links, images, ``<…>`` autolinks and footnote references are untouched
+      (a bare URL is plain text, so a term inside it matches); headings get
+      ``<abbr>`` but their ids and ``table_of_contents()`` do not change.
+      Removing a definition line joins the lines around it as if it was not
+      there; a definition line inside a raw HTML block is also taken. With no
+      definition the output is unchanged. The option also applies inside alert
+      bodies and to the Markdown runs of ``raw_html=True``.
+    - ``inline_marks=True``: ``++Ctrl+S++`` becomes ``<kbd>Ctrl+S</kbd>``,
+      ``==text==`` ``<mark>text</mark>``, ``x^2^`` ``x<sup>2</sup>`` and ``H~2~O``
+      ``H<sub>2</sub>O``. Each pair needs a non-space character just inside both
+      delimiters, stays on one line and is not touching a third delimiter
+      character (so ``+++``, ``===`` and ``~~strike~~`` keep their old meaning);
+      ``==…==`` cannot contain ``==``, and ``^…^`` / ``~…~`` cannot contain spaces
+      (``^…^`` not ``[`` or ``]`` either, so an undefined ``[^1]`` stays literal).
+      The marks nest with ``**`` / ``*`` / ``~~`` and are applied after them.
+      Code spans, links, images and footnote references are untouched; an
+      unmatched delimiter stays text. A bare URL is plain text, so a ``~…~`` /
+      ``^…^`` pair inside one is read as a mark. The option also applies inside
+      alert bodies and to the Markdown runs of ``raw_html=True``.
     - ``raw_html=True``: block-level HTML passes through as written (CommonMark
       HTML blocks: ``<script>`` / ``<style>`` / ``<pre>`` / ``<textarea>`` up to
       their closing tag, other block tags such as ``<div>`` / ``<p>`` /
@@ -5510,6 +5631,45 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
             raise ValueError("fence_renderers requires language names and callable renderers")
     if heading_ids and attr_list:
         raise ValueError("heading_ids cannot be combined with attr_list")
+    if abbreviations:
+        # One set of definitions for the whole document, like definition_lists below.
+        content, found = _take_abbreviations(content)
+        token = _ABBREVIATIONS.set((_abbreviation_pattern(found), found) if found else None)
+        try:
+            return markdown_to_html(content, raw_html=raw_html, attr_list=attr_list, fence_renderers=fence_renderers,
+                                    heading_ids=heading_ids, reserved_ids=reserved_ids,
+                                    definition_lists=definition_lists, table_alignment=table_alignment,
+                                    bracketed_spans=bracketed_spans, inline_marks=inline_marks)
+        finally:
+            _ABBREVIATIONS.reset(token)
+    if inline_marks:
+        # One flag for the whole document, like definition_lists below.
+        token = _INLINE_MARKS.set(True)
+        try:
+            return markdown_to_html(content, raw_html=raw_html, attr_list=attr_list, fence_renderers=fence_renderers,
+                                    heading_ids=heading_ids, reserved_ids=reserved_ids,
+                                    definition_lists=definition_lists, table_alignment=table_alignment,
+                                    bracketed_spans=bracketed_spans)
+        finally:
+            _INLINE_MARKS.reset(token)
+    if bracketed_spans:
+        # One flag for the whole document, like definition_lists below.
+        token = _BRACKETED_SPANS.set(True)
+        try:
+            return markdown_to_html(content, raw_html=raw_html, attr_list=attr_list, fence_renderers=fence_renderers,
+                                    heading_ids=heading_ids, reserved_ids=reserved_ids,
+                                    definition_lists=definition_lists, table_alignment=table_alignment)
+        finally:
+            _BRACKETED_SPANS.reset(token)
+    if table_alignment:
+        # One flag for the whole document, like definition_lists below.
+        token = _TABLE_ALIGNMENT.set(True)
+        try:
+            return markdown_to_html(content, raw_html=raw_html, attr_list=attr_list, fence_renderers=fence_renderers,
+                                    heading_ids=heading_ids, reserved_ids=reserved_ids,
+                                    definition_lists=definition_lists)
+        finally:
+            _TABLE_ALIGNMENT.reset(token)
     if definition_lists:
         # One flag for the whole document: alert bodies and the Markdown runs between raw HTML blocks render it again.
         token = _DEFINITION_LISTS.set(True)
@@ -5577,18 +5737,34 @@ def _markdown_to_html_run(content: str, renderers: Mapping[str, Callable[[str], 
                 return stash(f"<code>{_escape_html_text(token[1:-1])}</code>")
             if match.lastgroup == "image":
                 return stash(markdown_image_to_html(token))
+            if match.lastgroup == "span":
+                tone = match.group("span_tone") or match.group("span_tone_first")
+                badge = match.group("span_badge") or match.group("span_badge_last")
+                classes = ["md-badge" if badge else "md-tone"] + ([f"md-tone-{tone}"] if tone else [])
+                return stash(f'<span class="{" ".join(classes)}">{render_inline(match.group("span_text"))}</span>')
             return stash(markdown_link_to_html(token))
 
-        text = _INLINE_HTML_TOKEN_RE.sub(render_token, text)
+        token_re = _INLINE_SPAN_TOKEN_RE if _BRACKETED_SPANS.get() else _INLINE_HTML_TOKEN_RE
+        text = token_re.sub(render_token, text)
         text = _ANGLE_URL_RE.sub(
             lambda m: stash(_angle_autolink_html(m.group(1))),
             text,
         )
         text = _FOOTNOTE_REF_RE.sub(replace_footnote, text)
+        defined = _ABBREVIATIONS.get()
+        if defined is not None:
+            pattern, titles = defined
+            text = "".join(part if index % 2 else pattern.sub(
+                lambda m: stash(f'<abbr title="{html_module.escape(titles[m.group()], quote=True)}">'
+                                f"{_escape_html_text(m.group())}</abbr>"), part)
+                for index, part in enumerate(_PLACEHOLDER_SPLIT_RE.split(text)))
         text = _escape_html_text(text)
         text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
         text = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<em>\1</em>", text)
         text = _STRIKETHROUGH_RE.sub(r"<del>\1</del>", text)
+        if _INLINE_MARKS.get():
+            for mark_re, mark_html in _INLINE_MARK_RES:
+                text = mark_re.sub(mark_html, text)
         for index, snippet in enumerate(placeholders):
             text = text.replace(f"\x00PH{index}\x00", snippet)
         return text
@@ -6105,6 +6281,43 @@ def alert_stylesheet() -> str:
         <style>{alert_stylesheet()}</style>
     """
     return _ALERT_STYLESHEET
+
+
+_SPAN_STYLESHEET = """\
+.md-tone, .md-badge { --md-tone: #57606a; }
+.md-tone { color: var(--md-tone); font-weight: 600; }
+.md-badge {
+  display: inline-block;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 0.5em;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--md-tone);
+  font-size: 0.85em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.md-tone-neutral { --md-tone: #57606a; }
+.md-tone-accent { --md-tone: #8250df; }
+.md-tone-info { --md-tone: #0969da; }
+.md-tone-success { --md-tone: #1a7f37; }
+.md-tone-warning { --md-tone: #9a6700; }
+.md-tone-danger { --md-tone: #cf222e; }
+"""
+
+
+def span_stylesheet() -> str:
+    """Return compact CSS for the ``md-tone`` / ``md-badge`` spans of ``markdown_to_html(bracketed_spans=True)``.
+
+    One color per tone (six tones); badges are pills that wrap long
+    labels instead of overflowing. Static (no animation or transition), no
+    external URLs, and not part of ``default_stylesheet()``, so existing pages
+    keep their CSS. Embed it only when the HTML has those classes::
+
+        <style>{span_stylesheet()}</style>
+    """
+    return _SPAN_STYLESHEET
 
 
 def default_stylesheet() -> str:

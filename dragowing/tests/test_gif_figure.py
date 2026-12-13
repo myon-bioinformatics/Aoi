@@ -49,7 +49,7 @@ class GifFigureTests(unittest.TestCase):
             html = figure_fence_html(body)
             encoder.assert_called_once()
         self.assertIn('class="dragowing-figure"', html)
-        self.assertIn('alt="DRAgoWing animated figure"', html)
+        self.assertIn('alt="2 周期アニメーション"', html)
         self.assertIn('style="max-width:100%;height:auto"', html)
         self.assertNotIn("<script", html)
         match = re.search(r'src="data:image/gif;base64,([^"]+)"', html)

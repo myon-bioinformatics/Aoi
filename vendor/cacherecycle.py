@@ -860,16 +860,23 @@ def measure_binary_cache(parts, *, receipt=b"", max_bytes=16 * 1024 * 1024):
             digest = hashlib.sha256(data).hexdigest()
             if digest not in files:
                 cache[digest] = data
-                files[digest] = (root / (digest + ".ccz")).stat().st_size
-            if cache.restore_verified(digest, sha256=digest, size=len(data)) != data:
-                raise IntegrityError("candidate part roundtrip mismatch")
-            records[role] = {"sha256": digest, "bytes": len(data), "ccz_bytes": files[digest]}
+                stored_size = (root / (digest + ".ccz")).stat().st_size
+                if cache.restore_verified(digest, sha256=digest, size=len(data)) != data:
+                    raise IntegrityError("candidate part roundtrip mismatch")
+                # Private staging is not modified again for this digest. Retain
+                # the immutable original reference, not another copy or inflate.
+                files[digest] = (data, stored_size)
+            else:
+                verified, stored_size = files[digest]
+                if verified != data:
+                    raise IntegrityError("candidate part roundtrip mismatch")
+            records[role] = {"sha256": digest, "bytes": len(data), "ccz_bytes": stored_size}
         receipt_path = root / "receipt"
         receipt_path.write_bytes(receipt)
         if receipt_path.read_bytes() != receipt:
             raise IntegrityError("candidate receipt roundtrip mismatch")
         receipt_bytes = receipt_path.stat().st_size
-        ccz_bytes = sum(files.values())
+        ccz_bytes = sum(size for _, size in files.values())
     return {"parts": records, "logical_bytes": logical_bytes,
             "unique_files": len(files), "ccz_bytes": ccz_bytes,
             "receipt_bytes": receipt_bytes, "total_bytes": ccz_bytes + receipt_bytes}

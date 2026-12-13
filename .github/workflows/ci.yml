@@ -305,7 +305,8 @@ jobs:
       - name: Byte-identical to the real polars collect result
         run: cmp "$GITHUB_WORKSPACE/reference.json" "$GITHUB_WORKSPACE/minimal.json"
 
-  # Observe existing main-push evidence in parallel with the daily CI; no hourly or PR writes.
+  # Observe existing main-push evidence daily without filing or updating issues.
+  # The shared workflow declares issues: write; write: false disables the write path.
   heartbeat:
     if: github.event_name == 'schedule' && github.event.schedule == '30 7 * * *'
     permissions:
@@ -315,7 +316,7 @@ jobs:
       pull-requests: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-repo-heartbeat.yml@main
     with:
-      write: true
+      write: false
       energy-workflow-id: 387765446
       energy-event: push
 

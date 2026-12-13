@@ -180,11 +180,12 @@ class SharedFailureHandoffTests(unittest.TestCase):
             for version in ("3.12", "3.15"):
                 self.assertIn(f"junit-role-py{version}/role-tests.xml", job)
 
-    def test_daily_heartbeat_reuses_the_parent_without_extra_workflow_or_pr_writes(self):
+    def test_daily_heartbeat_reuses_the_parent_in_plan_only_mode(self):
         job = fleet.workflow_job(ROOT, "heartbeat", "ci.yml")
         self.assertIn("if: github.event_name == 'schedule' && github.event.schedule == '30 7 * * *'", job)
         self.assertIn("reusable-repo-heartbeat.yml@main", job)
-        self.assertIn("write: true", job)
+        self.assertIn("      write: false", job.splitlines())
+        self.assertNotIn("      write: true", job.splitlines())
         self.assertIn("energy-workflow-id: 387765446", job)
         self.assertIn("energy-event: push", job)
         self.assertNotIn("needs:", job)

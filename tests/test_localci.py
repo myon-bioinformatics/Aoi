@@ -1848,7 +1848,14 @@ def test_budget_probe_missing_executable_is_not_a_pass(tmp_path):
 
 @pytest.mark.skipif(sys.platform != "linux", reason="the budget probe observes Linux processes")
 @pytest.mark.parametrize("rss_pages", [0, 2])
-def test_budget_probe_uses_real_yourself_snapshot_and_selects_worker_descendants(tmp_path, monkeypatch, rss_pages):
+@pytest.mark.parametrize("cpu_values,error", [
+    ((2.0, 3.25), None), ((2.0, 2.0), None),
+    ((None, 3.25), "child CPU start unobserved: PermissionError"),
+    ((2.0, None), "child CPU end unobserved: PermissionError"),
+    ((2.0, 1.0), "child CPU counter decreased"),
+])
+def test_budget_probe_uses_real_yourself_snapshot_and_selects_worker_descendants(
+        tmp_path, monkeypatch, rss_pages, cpu_values, error):
     import runpy
 
     probe = runpy.run_path(str(ROOT / "scripts" / "localci_budget_probe.py"))
@@ -1867,8 +1874,26 @@ def test_budget_probe_uses_real_yourself_snapshot_and_selects_worker_descendants
         "Child", (), {"pid": 101, "poll": lambda self: 0})())
     monkeypatch.setitem(namespace, "junit_cases", lambda path: [["fixture", "test", "pass"]])
 
+    calls = []
+    values = iter(cpu_values)
+
+    def usage(*, scope):
+        calls.append(scope)
+        value = next(values)
+        return {"cpu": {"measured": value is not None, "cpu_seconds": value,
+                        "reason": None if value is not None else "PermissionError"}}
+
+    monkeypatch.setattr(probe["yourself"], "process_usage", usage)
+    if error:
+        with pytest.raises(RuntimeError, match=error):
+            run([], {}, tmp_path, 1)
+        assert calls == ["waited_children"] * (1 if cpu_values[0] is None else 2)
+        return
+
     result = run([], {}, tmp_path, 1)
 
+    assert calls == ["waited_children"] * 2
+    assert result["child_cpu_seconds"] == cpu_values[1] - cpu_values[0]
     assert "rss_rows" not in probe
     assert result["sampled_aggregate_rss_bytes"] == 3 * rss_pages * os.sysconf("SC_PAGE_SIZE")
     assert result["sampled_worker_tree_rss_bytes"] == {1: result["sampled_aggregate_rss_bytes"]}

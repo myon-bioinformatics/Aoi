@@ -73,7 +73,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=main#13b0729cae826a6d2b68b78b5050d14b6fef4919" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=main#11cd95c9680214fcd9269bf9401294e05799fddc" }
 
 [[package]]
 name = "pytest"

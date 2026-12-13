@@ -409,6 +409,11 @@ Pythonから画像が必要なら `figure_svg(spec)`、系列のアニメーシ�
 `figure_gif(spec)` を使います。`gif-series` フェンスはGIF画像として埋め込みます。
 SVG/GIFの文書への埋め込みは同じHTML入口が担当し、Markdown側に描画処理を複製しません。
 
+端末では同じフェンスを `figure_fence_text(body, width=80)` が文字の図にします
+（`markdown_to_terminal(source, fence_renderers={"dragowing-figure": figure_fence_text})`）。
+入口は同じ `figure_fence_spec` で、棒は █、系列は ▁▂▃▄▅▆▇█、行列と高さは濃淡、
+メーターは目盛りの ●、関係図は辺の一覧です。色は付けません。
+
 インタラクティブな表示では同じspecをホストのPlotly表示へ渡します。
 前述のPSWB `mount_html` とMAKIMONO `renderFigure` は、その既存の組み立て例です。
 PNGの画面撮影とブラウザでの寸法・重なり検査は

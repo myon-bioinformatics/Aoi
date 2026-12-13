@@ -4,7 +4,6 @@ import collections
 import json
 import os
 from pathlib import Path
-import resource
 import subprocess
 import sys
 import tempfile
@@ -73,7 +72,9 @@ def sample_run(prefix, env, work, workers):
         return process, xml, log
 
     clock = time.monotonic()
-    cpu = resource.getrusage(resource.RUSAGE_CHILDREN)
+    cpu = yourself.process_usage(scope="waited_children")["cpu"]
+    if not cpu["measured"]:
+        raise RuntimeError(f"child CPU start unobserved: {cpu['reason']}")
     active = {}
     next_round = 1
     reports = {}
@@ -118,10 +119,15 @@ def sample_run(prefix, env, work, workers):
                 child.kill()
             child.wait()
     elapsed = time.monotonic() - clock
-    end = resource.getrusage(resource.RUSAGE_CHILDREN)
+    end = yourself.process_usage(scope="waited_children")["cpu"]
+    if not end["measured"]:
+        raise RuntimeError(f"child CPU end unobserved: {end['reason']}")
+    child_cpu_seconds = end["cpu_seconds"] - cpu["cpu_seconds"]
+    if child_cpu_seconds < 0:
+        raise RuntimeError("child CPU counter decreased")
     counts = collections.Counter(state for cases in reports.values() for _, _, state in cases)
     return {"workers": workers, "wall_seconds": elapsed,
-            "child_cpu_seconds": end.ru_utime + end.ru_stime - cpu.ru_utime - cpu.ru_stime,
+            "child_cpu_seconds": child_cpu_seconds,
             "checks_per_second": sum(counts.values()) / elapsed,
             "sampled_aggregate_rss_bytes": aggregate,
             "sampled_worker_tree_rss_bytes": per_worker, "rss_observations": observations,

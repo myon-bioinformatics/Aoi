@@ -25,6 +25,7 @@ from html import escape
 from html.parser import HTMLParser
 from math import ceil
 from pathlib import Path
+from types import MappingProxyType
 
 
 # ====================================================================================================
@@ -2703,6 +2704,15 @@ def grid_height_figure(matrix, *, title="", connect=False):
 
 
 _FIGURE_FENCE_MAX = 256 * 1024
+# The figure kinds a document may name, each with the constructor that owns it.
+# Hosts read the kinds from here instead of keeping their own list.
+FIGURE_KINDS = MappingProxyType({
+    "bar": bar_figure, "stacked-bar": stacked_bar_figure,
+    "series": series_figure, "multi-series": multi_series_figure,
+    "gif-series": gif_series_figure, "needle": needle_figure,
+    "matrix": matrix_figure, "graph": graph_figure,
+    "grid-height": grid_height_figure,
+})
 
 
 def figure_fence_spec(source: str) -> dict:
@@ -2736,11 +2746,7 @@ def figure_fence_spec(source: str) -> dict:
         record = json.loads(source, object_pairs_hook=pairs, parse_constant=invalid_number)
     except (RecursionError, json.JSONDecodeError) as exc:
         raise ValueError("invalid figure JSON") from exc
-    builders = {"bar": bar_figure, "stacked-bar": stacked_bar_figure,
-                "series": series_figure, "multi-series": multi_series_figure,
-                "gif-series": gif_series_figure, "needle": needle_figure,
-                "matrix": matrix_figure, "graph": graph_figure,
-                "grid-height": grid_height_figure}
+    builders = FIGURE_KINDS
     if (not isinstance(record, dict) or set(record) != {"kind", "args"}
             or not isinstance(record["kind"], str) or record["kind"] not in builders
             or not isinstance(record["args"], dict)):

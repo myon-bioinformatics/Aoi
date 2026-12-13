@@ -396,7 +396,8 @@ html = markdown_to_html(source, fence_renderers={"dragowing-figure": figure_fenc
 ```
 
 `dragowing-figure` は `{"kind": "...", "args": {...}}` のJSONフェンスです。
-対応する `kind` は冒頭の用途表のとおりです。図の配置・数値・単位・欠測の扱いは
+対応する `kind` は冒頭の用途表のとおりで、`FIGURE_KINDS`（kind から構築関数への読み取り専用の対応）が正本です。
+ホストは種類の一覧を自分で持たず、ここから読みます。図の配置・数値・単位・欠測の扱いは
 それぞれの構築関数が正本です。
 静止2Dは既存の固定済みplotly_minによるSVGを画像として埋め込むため、
 ブラウザJavaScriptや別ファイルは不要。3Dは静止2Dに偽装せず、

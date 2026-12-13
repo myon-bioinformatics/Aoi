@@ -96,3 +96,16 @@ class GifFigureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+def test_figure_kinds_is_the_read_only_list_the_fence_accepts():
+    import pytest
+    from dragowing import FIGURE_KINDS
+    assert tuple(FIGURE_KINDS) == ("bar", "stacked-bar", "series", "multi-series", "gif-series",
+                                   "needle", "matrix", "graph", "grid-height")
+    with pytest.raises(TypeError):
+        FIGURE_KINDS["pie"] = None
+    assert figure_fence_spec(json.dumps({"kind": "bar", "args": {"labels": ["a"], "values": [1]}}))["data"]
+    with pytest.raises(ValueError):
+        figure_fence_spec(json.dumps({"kind": "pie", "args": {}}))

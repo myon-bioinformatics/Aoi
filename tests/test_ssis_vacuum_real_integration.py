@@ -11,7 +11,6 @@ import math
 import os
 import re
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -24,14 +23,30 @@ PDB = CYCLE / "fixtures" / "two-points.pdb"
 FORCEFIELD = CYCLE / "fixtures" / "two-points-forcefield.json"
 
 
-def _checkout_sha(directory):
-    """Provenance for actual checked-out scientific providers, never a guessed ref."""
-    result = subprocess.run(["git", "-C", str(directory), "rev-parse", "HEAD"],
-                            capture_output=True, text=True, check=True)
-    sha = result.stdout.strip()
-    if len(sha) != 40 or any(ch not in "0123456789abcdef" for ch in sha):
-        raise ValueError("invalid checkout SHA")
-    return sha
+def _c004_source_identity(ssis_root, onto_root, talk_root):
+    """Observe committed sources once, via the existing Git identity provider.
+
+    A subtree tree OID is the exact committed content in Aoi, not a guessed
+    upstream commit. The existing child-heads audit resolves its upstream
+    commit. External checkouts have their own actual commit and root tree.
+    Committed identities alone do not prove runtime closure or clean files.
+    """
+    ghi = load_cli_args().load_vendored(
+        "aoi_c004_gh_identity", ROOT / "nagoyaction/vendor/gh_identity.py")
+    scope = ghi.git_scope_identity(ROOT, paths=[
+        "pythdragoras", "nagoyaction", "dragowing",
+        "cycles/c004-vacuum/fixtures", "cycles/c004-vacuum/pipeline.toml",
+        "scripts/ssis_vacuum_relax.py", "scripts/ssis_vacuum_proposition.py",
+        "tests/test_ssis_vacuum_real_integration.py",
+    ])
+    return {
+        "aoi_scope": scope,
+        "external_checkouts": {
+            "ssis": ghi.checkout_tree_identity(ssis_root),
+            "ontautology": ghi.checkout_tree_identity(onto_root),
+            "talkcompress": ghi.checkout_tree_identity(talk_root),
+        },
+    }
 
 
 def _c004_directory(test_name):
@@ -47,17 +62,15 @@ def _c004_directory(test_name):
     return Path(scratch.name), scratch
 
 
-def _c004_index(directory, test_name, ssis_root, onto_root):
+def _c004_index(directory, test_name, source_identity):
     """Hash original receipts in place, including failed cases; do not copy them."""
     files = sorted(path for path in directory.rglob("*") if path.is_file())
     index = {
-        "schema": "c004-evidence-index/1",
+        "schema": "c004-evidence-index/2",
         "test": test_name,
         "run_id": os.environ.get("GITHUB_RUN_ID"),
         "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
-        "commits": {"aoi": _checkout_sha(ROOT),
-                    "ssis": _checkout_sha(ssis_root),
-                    "ontautology": _checkout_sha(onto_root)},
+        "source_identity": source_identity,
         "files": [{"path": path.relative_to(directory).as_posix(),
                    "size": path.stat().st_size,
                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
@@ -76,6 +89,10 @@ class C004RealVacuumPipeline(unittest.TestCase):
         cls.nagoya = load_cli_args().load_vendored("aoi_c004_nagoyaction", ROOT / "nagoyaction/nagoyaction.py")
         cls.ssis_root = Path(os.environ["AOI_C004_SSIS_ROOT"]).resolve(strict=True)
         cls.onto_root = Path(os.environ["AOI_C004_ONTO_ROOT"]).resolve(strict=True)
+        cls.talk_root = Path(os.environ["AOI_C004_TALK_ROOT"]).resolve(strict=True)
+        cls.source_identity = (
+            _c004_source_identity(cls.ssis_root, cls.onto_root, cls.talk_root)
+            if os.environ.get("AOI_C004_EVIDENCE_ROOT") else None)
         # Physics and numerical-gradient verification live in SSIS's own CI.
         # Aoi reads only the fixed experiment parameters to build bad-input cases.
         cls.params = json.loads(FORCEFIELD.read_text(encoding="utf-8"))
@@ -86,7 +103,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
             self.addCleanup(scratch.cleanup)
         else:
             self.addCleanup(_c004_index, self.outdir, self.id(),
-                            self.ssis_root, self.onto_root)
+                            self.source_identity)
         self.recipe = self.nagoya.load(CYCLE / "pipeline.toml")
 
     def overrides(self, **extra):
@@ -112,6 +129,18 @@ class C004RealVacuumPipeline(unittest.TestCase):
         return status, records
 
     def test_actual_nagoyaction_ssis_pythdragoras_dragowing_onto(self):
+        if self.source_identity is not None:
+            scope = self.source_identity["aoi_scope"]
+            self.assertEqual(scope["schema"], "git-scope/1")
+            entries = {entry["path"]: entry for entry in scope["entries"]}
+            for prefix in ("pythdragoras", "nagoyaction", "dragowing"):
+                self.assertEqual(entries[prefix]["kind"], "tree")
+                self.assertRegex(entries[prefix]["oid"], r"^[0-9a-f]{40}$")
+            for provider, checkout in self.source_identity["external_checkouts"].items():
+                with self.subTest(provider=provider):
+                    self.assertEqual(checkout["schema"], "gh-identity-checkout-tree/1")
+                    self.assertRegex(checkout["commit_sha"], r"^[0-9a-f]{40}$")
+                    self.assertRegex(checkout["root_tree_sha"], r"^[0-9a-f]{40}$")
         status, records = self.run_steps()
         self.assertEqual(status, 0, records)
         self.assertEqual([r["step"] for r in records], ["relax", "evidence", "proposition"])
@@ -215,7 +244,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
         """Only an exact reversible packet may replace C004 source bytes."""
         status, records = self.run_steps()
         self.assertEqual(status, 0, records)
-        root = Path(os.environ["AOI_C004_TALK_ROOT"]).resolve(strict=True)
+        root = self.talk_root
         if str(root) not in sys.path:
             sys.path.insert(0, str(root))
         codec = load_cli_args().load_vendored("aoi_c004_talkcompress",
@@ -477,12 +506,21 @@ class C004RetentionContracts(unittest.TestCase):
                 self.assertIsNone(scratch)
                 original = b'{"returncode":2}' + bytes([10])
                 (path / "failure.jsonl").write_bytes(original)
-                with patch(__name__ + "._checkout_sha", return_value="a"*40):
-                    _c004_index(path, "fixture", Path(temporary), Path(temporary))
+                source_identity = {
+                    "aoi_scope": {"schema": "git-scope/1", "commit_sha": "a"*40,
+                                  "entries": [{"path": "pythdragoras", "kind": "tree",
+                                               "mode": "040000", "oid": "b"*40}]},
+                    "external_checkouts": {
+                        "ssis": {"commit_sha": "c"*40},
+                        "ontautology": {"commit_sha": "d"*40},
+                        "talkcompress": {"commit_sha": "e"*40},
+                    },
+                }
+                _c004_index(path, "fixture", source_identity)
                 index = json.loads((path / "evidence-index.json").read_text(encoding="utf-8"))
+                self.assertEqual(index["schema"], "c004-evidence-index/2")
                 self.assertEqual((index["run_id"], index["run_attempt"]), ("42", "3"))
-                self.assertEqual(index["commits"], {"aoi": "a"*40, "ssis": "a"*40,
-                                                    "ontautology": "a"*40})
+                self.assertEqual(index["source_identity"], source_identity)
                 self.assertEqual(index["files"], [{
                     "path": "failure.jsonl", "size": len(original),
                     "sha256": hashlib.sha256(original).hexdigest()}])

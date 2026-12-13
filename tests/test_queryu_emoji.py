@@ -129,6 +129,47 @@ def test_cli_offline_accumulate_and_lookup(tmp_path, capsys):
         emoji_data.main(["--names", str(names), "--all"])
 
 
+def test_decoded_icon_registry_registration_is_scope_independent_and_offline(tmp_path, capsys, monkeypatch):
+    registry = {"icons": [
+        {"id": "site.home", "emoji": HOUSE, "label": "Tools"},
+        {"id": "world.home", "emoji": MAP, "label": "Map"},
+        {"id": "world.map", "emoji": MAP.removesuffix("\ufe0f")},
+        {"id": "world.more", "emoji": "⁝"},
+        {"id": "world.face", "emoji": "(･ω･)"},
+        {"id": "world.art", "emoji": "guide.webp"},
+        {"id": "world.unknown", "emoji": "👻"},
+    ]}
+    identities, skipped = emoji_data.icon_identities(registry)
+    assert set(identities) == {HOUSE, MAP.removesuffix("\ufe0f"), "👻"}
+    assert skipped == ["world.more", "world.face", "world.art"]
+    cache = tmp_path / "cache"
+    emoji_data.npm_tarball(Cache(cache), "p", "1.0.0", opener=Registry(tarball()))
+    names = tmp_path / "names.json"
+    args = ["--cache", str(cache), "--package", "p@1.0.0", "--offline", "--names", str(names), "--use", "-"]
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(registry, ensure_ascii=False)))
+    assert emoji_data.main(args) == 0
+    output = capsys.readouterr().out
+    assert "+2 kept 0 unknown 1 total 2" in output
+    assert "non-emoji icon world.more" in output and "unknown 👻" in output
+    table = emoji_data.load_names(names)
+    assert table["names"] == {HOUSE: "house", MAP.removesuffix("\ufe0f"): "world map"}
+    assert table["sources"][0]["sha256"]
+    before = names.read_bytes()
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(registry, ensure_ascii=False)))
+    assert emoji_data.main(args) == 0
+    assert "+0 kept 2 unknown 1 total 2" in capsys.readouterr().out
+    assert names.read_bytes() == before
+
+
+@pytest.mark.parametrize("data", [
+    {"icons": "bad"}, {"icons": [{}]}, {"icons": [{"id": "x", "emoji": ""}]},
+    {"icons": [{"id": "x", "emoji": HOUSE}, {"id": "x", "emoji": MAP}]},
+])
+def test_decoded_icon_registry_refuses_invalid_concepts(data):
+    with pytest.raises(ValueError):
+        emoji_data.icon_identities(data)
+
+
 def test_committed_table_is_valid_and_sourced():
     table = emoji_data.load_names(ROOT / "emoji_names.json")
     assert table["names"] and all("\ufe0f" not in key for key in table["names"])

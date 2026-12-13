@@ -170,7 +170,7 @@ class SharedFailureHandoffTests(unittest.TestCase):
     def test_all_ci_prerequisites_reach_parent_collector(self):
         with self.subTest(collector="failure-identity"):
             job = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
-            self.assertIn("needs: [rfp-contract, real-local-forge, changes, resolve-vendor, test, polars-min, actionlint, local-ci, python-result-parity]", job)
+            self.assertIn("needs: [rfp-contract, real-local-forge, changes, resolve-vendor, test, polars-min, actionlint, local-ci, python-result-parity, heartbeat]", job)
             self.assertIn("if: ${{ !cancelled() && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}", job)
             self.assertIn("producer-failed: ${{ contains(needs.*.result, 'failure') }}", job)
             self.assertIn("reusable-junit-identity.yml@main", job)
@@ -179,6 +179,26 @@ class SharedFailureHandoffTests(unittest.TestCase):
             self.assertNotIn(": write", job)
             for version in ("3.12", "3.15"):
                 self.assertIn(f"junit-role-py{version}/role-tests.xml", job)
+
+    def test_daily_heartbeat_reuses_the_parent_without_extra_workflow_or_pr_writes(self):
+        job = fleet.workflow_job(ROOT, "heartbeat", "ci.yml")
+        self.assertIn("if: github.event_name == 'schedule' && github.event.schedule == '30 7 * * *'", job)
+        self.assertIn("reusable-repo-heartbeat.yml@main", job)
+        self.assertIn("write: true", job)
+        self.assertIn("energy-workflow-id: 387765446", job)
+        self.assertIn("energy-event: push", job)
+        self.assertNotIn("needs:", job)
+        self.assertNotIn("steps:", job)
+        self.assertNotIn("contents: write", job)
+        for permission in ("contents: read", "actions: read", "issues: write", "pull-requests: read"):
+            self.assertIn(permission, job)
+        collector = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
+        self.assertIn("needs.heartbeat.result != 'skipped'", collector)
+        self.assertIn("needs.local-ci.result != 'skipped'", collector)
+        for payload in ('["localci-budget/localci-budget.json","repo-heartbeat/repo-heartbeat.json"]',
+                        '["repo-heartbeat/repo-heartbeat.json"]',
+                        '["localci-budget/localci-budget.json"]', "'[]'"):
+            self.assertIn(payload, collector)
 
     def test_role_contract_runs_once_with_native_evidence_after_independent_failure(self):
         job = fleet.workflow_job(ROOT, "rfp-contract", "ci.yml")

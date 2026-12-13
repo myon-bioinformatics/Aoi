@@ -305,8 +305,22 @@ jobs:
       - name: Byte-identical to the real polars collect result
         run: cmp "$GITHUB_WORKSPACE/reference.json" "$GITHUB_WORKSPACE/minimal.json"
 
+  # Observe existing main-push evidence in parallel with the daily CI; no hourly or PR writes.
+  heartbeat:
+    if: github.event_name == 'schedule' && github.event.schedule == '30 7 * * *'
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      pull-requests: read
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-repo-heartbeat.yml@main
+    with:
+      write: true
+      energy-workflow-id: 387765446
+      energy-event: push
+
   failure-identity:
-    needs: [rfp-contract, real-local-forge, changes, resolve-vendor, test, polars-min, actionlint, local-ci, python-result-parity]
+    needs: [rfp-contract, real-local-forge, changes, resolve-vendor, test, polars-min, actionlint, local-ci, python-result-parity, heartbeat]
     if: ${{ !cancelled() && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
@@ -316,7 +330,7 @@ jobs:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       expected-reports: '["junit-py3.12/junit.xml","junit-py3.15/junit.xml","junit-role-py3.12/role-tests.xml","junit-role-py3.15/role-tests.xml"]'
       artifact-pattern: junit-*
-      transport-artifacts: ${{ needs.local-ci.result != 'skipped' && '["localci-budget/localci-budget.json"]' || '[]' }}
+      transport-artifacts: ${{ needs.heartbeat.result != 'skipped' && (needs.local-ci.result != 'skipped' && '["localci-budget/localci-budget.json","repo-heartbeat/repo-heartbeat.json"]' || '["repo-heartbeat/repo-heartbeat.json"]') || (needs.local-ci.result != 'skipped' && '["localci-budget/localci-budget.json"]' || '[]') }}
       output-artifact: failure-identity
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
 

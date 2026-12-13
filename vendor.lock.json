@@ -31,7 +31,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
+      "commit": "ad06637fa52366d806e6ee9068b619ef782065a9",
       "source": "tools/stdlib_min/polars_min.py",
       "destination": "vendor/aoi/shrink/polars_min.py",
       "blob_sha": "a98e8641573f851920eccadc901178e9f17faac1",
@@ -40,7 +40,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
+      "commit": "ad06637fa52366d806e6ee9068b619ef782065a9",
       "source": "tools/py_launch.cjs",
       "destination": "vendor/py_launch.cjs",
       "blob_sha": "28cb9335886aba665592ad249d720956e4072a28",
@@ -49,7 +49,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
+      "commit": "ad06637fa52366d806e6ee9068b619ef782065a9",
       "source": "tools/fleet_check.py",
       "destination": "vendor/fleet_check.py",
       "blob_sha": "56fca8e7c0b4b6f865c6c000a7e39254528938b5",
@@ -130,11 +130,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
+      "commit": "ad06637fa52366d806e6ee9068b619ef782065a9",
       "source": "templates/agents/NagoyAction.md",
       "destination": "AGENTS.md",
-      "blob_sha": "c0fd60a1caf9d9d3a9e3e339dda3d664ec645eaa",
-      "sha256": "551295de55f184a7d29fde755f6c48eed1f354215606afef4f03bc7368a06237"
+      "blob_sha": "bfa39a2c7d3607cf97cfd0e5dc975792ec34fc3d",
+      "sha256": "7b4fea678e79b31e8b7a6910e8b66445efde0f00ff0eaa801e515be9c00a6195"
     },
     {
       "repository": "myon-bioinformatics/yourself",

@@ -11,6 +11,8 @@ import math
 import os
 import re
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -20,6 +22,51 @@ ROOT = Path(__file__).resolve().parents[1]
 CYCLE = ROOT / "cycles" / "c004-vacuum"
 PDB = CYCLE / "fixtures" / "two-points.pdb"
 FORCEFIELD = CYCLE / "fixtures" / "two-points-forcefield.json"
+
+
+def _checkout_sha(directory):
+    """Provenance for actual checked-out scientific providers, never a guessed ref."""
+    result = subprocess.run(["git", "-C", str(directory), "rev-parse", "HEAD"],
+                            capture_output=True, text=True, check=True)
+    sha = result.stdout.strip()
+    if len(sha) != 40 or any(ch not in "0123456789abcdef" for ch in sha):
+        raise ValueError("invalid checkout SHA")
+    return sha
+
+
+def _c004_directory(test_name):
+    retained = os.environ.get("AOI_C004_EVIDENCE_ROOT")
+    if retained:
+        root = Path(retained)
+        if not root.is_absolute():
+            raise ValueError("AOI_C004_EVIDENCE_ROOT must be absolute")
+        target = root / test_name
+        target.mkdir(parents=True, exist_ok=False)
+        return target, None
+    scratch = tempfile.TemporaryDirectory()
+    return Path(scratch.name), scratch
+
+
+def _c004_index(directory, test_name, ssis_root, onto_root):
+    """Hash original receipts in place, including failed cases; do not copy them."""
+    files = sorted(path for path in directory.rglob("*") if path.is_file())
+    index = {
+        "schema": "c004-evidence-index/1",
+        "test": test_name,
+        "run_id": os.environ.get("GITHUB_RUN_ID"),
+        "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+        "commits": {"aoi": _checkout_sha(ROOT),
+                    "ssis": _checkout_sha(ssis_root),
+                    "ontautology": _checkout_sha(onto_root)},
+        "files": [{"path": path.relative_to(directory).as_posix(),
+                   "size": path.stat().st_size,
+                   "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+                  for path in files],
+    }
+    with (directory / "evidence-index.json").open("x", encoding="utf-8") as stream:
+        json.dump(index, stream, sort_keys=True, allow_nan=False)
+        stream.write("\n")
+
 
 @unittest.skipUnless(os.environ.get("AOI_C004_REAL_INTEGRATION") == "1",
                      "real SSIS/OnTautoLogy checkouts (main) are supplied by the CI lane")
@@ -34,9 +81,12 @@ class C004RealVacuumPipeline(unittest.TestCase):
         cls.params = json.loads(FORCEFIELD.read_text(encoding="utf-8"))
 
     def setUp(self):
-        self.scratch = tempfile.TemporaryDirectory()
-        self.addCleanup(self.scratch.cleanup)
-        self.outdir = Path(self.scratch.name)
+        self.outdir, scratch = _c004_directory(self._testMethodName)
+        if scratch is not None:
+            self.addCleanup(scratch.cleanup)
+        else:
+            self.addCleanup(_c004_index, self.outdir, self.id(),
+                            self.ssis_root, self.onto_root)
         self.recipe = self.nagoya.load(CYCLE / "pipeline.toml")
 
     def overrides(self, **extra):
@@ -91,7 +141,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.assertEqual(report["trajectory"][-1]["step"], report["accepted_steps"])
         self.assertTrue(all(b["energy_kj_mol"] <= a["energy_kj_mol"] + 1e-10
                             for a, b in zip(report["trajectory"], report["trajectory"][1:])))
-        self.check_rendered_atoms(html, report["final"]["visualization"])
+        self.check_rendered_atoms(html, report["final"]["visualization"], report["trajectory"])
         self.check_evidence_graph(report, evidence)
         digest = evidence["source_report_sha256"]
         run = f"run:{digest}"
@@ -104,6 +154,105 @@ class C004RealVacuumPipeline(unittest.TestCase):
                             "initial_energy_kj_mol": report["trajectory"][0]["energy_kj_mol"],
                             "final_energy_kj_mol": report["trajectory"][-1]["energy_kj_mol"]},
         })
+
+
+    def test_recorded_pair_frames_match_ssis_independent_reference(self):
+        """Check every recorded frame; unsampled optimizer steps stay unobserved."""
+        status, records = self.run_steps()
+        self.assertEqual(status, 0, records)
+        report = json.loads((self.outdir / "relax.json").read_text(encoding="utf-8"))
+        evidence = json.loads((self.outdir / "evidence.json").read_text(encoding="utf-8"))
+        self.check_evidence_graph(report, evidence)
+        self.assertEqual(report["final"]["atom_count"], 2)
+        self.assertEqual(self.params["bonds"], [])
+        self.assertNotIn("pair_scales", self.params)
+
+        # Import the independent oracle from the checked-out SSIS provider only.
+        if str(self.ssis_root) not in sys.path:
+            sys.path.insert(0, str(self.ssis_root))
+        from ssislib.vacuum_reference import isolated_pair_reference
+        oracle = Path(isolated_pair_reference.__code__.co_filename).resolve()
+        self.assertEqual(oracle, (self.ssis_root / "ssislib/vacuum_reference.py").resolve())
+        import aoi  # noqa: F401 - activate existing Aoi child roots
+        from pythlib.conditions import compare_conditions
+        self.assertTrue(Path(compare_conditions.__code__.co_filename).resolve()
+                        .is_relative_to(ROOT / "pythdragoras"))
+
+        run = "run:" + evidence["source_report_sha256"]
+        frame_ids = {node["id"] for node in evidence["graph"]["nodes"]
+                     if node["type"] == "CoordinateFrame"}
+        observations = []
+        for frame in report["trajectory"]:
+            frame_id = f"{run}:frame:{frame['step']}"
+            self.assertIn(frame_id, frame_ids)
+            points = frame["positions_angstrom"]
+            delta = [b - a for a, b in zip(points["a0"], points["a1"])]
+            distance_nm = math.sqrt(math.fsum(v*v for v in delta)) / 10
+            reference = isolated_pair_reference(distance_nm, self.params["sites"])
+            derivative = reference["denergy_dr_kj_mol_nm"]
+            gradient = max(abs(derivative * v / (10*distance_nm)) for v in delta)
+            observed = {"energy_error": abs(frame["energy_kj_mol"] -
+                                            reference["energy_kj_mol"]["total"]),
+                        "gradient_error": abs(frame["max_abs_gradient_kj_mol_nm"] - gradient)}
+            verdicts = compare_conditions(observed, {
+                "energy": {"col": "energy_error", "op": "<=", "value": 1e-9},
+                "gradient": {"col": "gradient_error", "op": "<=", "value": 1e-8}})
+            observations.append({"schema": "c004-pair-reference-observation/1",
+                                 "run": run, "frame": frame_id, "step": frame["step"],
+                                 "oracle_sha256": hashlib.sha256(oracle.read_bytes()).hexdigest(),
+                                 "distance_nm": distance_nm, "observed": observed,
+                                 "verdicts": verdicts})
+        with (self.outdir / "analytic-comparison.jsonl").open("x", encoding="utf-8") as stream:
+            for row in observations:
+                stream.write(json.dumps(row, sort_keys=True, allow_nan=False) + "\n")
+        self.assertTrue(observations)
+        self.assertEqual(len(observations), len(frame_ids))
+        for row in observations:
+            with self.subTest(step=row["step"]):
+                self.assertEqual(row["verdicts"], {"energy": True, "gradient": True})
+
+    def test_talkcompress_roundtrip_preserves_existing_proposition(self):
+        """Only an exact reversible packet may replace C004 source bytes."""
+        status, records = self.run_steps()
+        self.assertEqual(status, 0, records)
+        root = Path(os.environ["AOI_C004_TALK_ROOT"]).resolve(strict=True)
+        if str(root) not in sys.path:
+            sys.path.insert(0, str(root))
+        codec = load_cli_args().load_vendored("aoi_c004_talkcompress",
+                                               root / "talkcompress.py")
+        self.assertEqual(Path(codec.pack_json.__code__.co_filename).resolve(),
+                         (root / "talkcompress.py").resolve())
+        restored = {}
+        measurements = {}
+        for filename in ("relax.json", "evidence.json", "proposition.json"):
+            raw = (self.outdir / filename).read_bytes()
+            measurement, packet = codec.pack_json(raw)
+            measurements[filename] = measurement
+            if packet is None:
+                self.assertIn(measurement["status"], ("no_saving", "over_limit"))
+                decoded = raw  # No compression: keep the original, never claim a roundtrip.
+            else:
+                self.assertIs(measurement["roundtrip_verified"], True)
+                decoded = codec.unpack_json(packet)
+                (self.outdir / (filename + ".tcpacket")).write_bytes(packet)
+                with self.assertRaises(ValueError):
+                    codec.unpack_json(packet[:-1] + b"!")
+            self.assertEqual(decoded, raw)
+            restored[filename] = self.outdir / ("restored-" + filename)
+            restored[filename].write_bytes(decoded)
+        with (self.outdir / "compression-measurements.json").open("x", encoding="utf-8") as stream:
+            json.dump(measurements, stream, sort_keys=True, allow_nan=False)
+            stream.write("\n")
+        # Run only the canonical proposition step over restored report/evidence.
+        verdict = self.outdir / "restored-verdict.json"
+        status, steps = self.run_steps(only=["proposition"],
+                                       receipt_name="compression-replay.jsonl",
+                                       report=restored["relax.json"],
+                                       evidence=restored["evidence.json"],
+                                       proposition=verdict)
+        self.assertEqual(status, 0, steps)
+        self.assertEqual(verdict.read_bytes(),
+                         restored["proposition.json"].read_bytes())
 
     def test_proposition_reuses_a_saved_run_and_leaves_an_identical_rerun_unknown(self):
         status, records = self.run_steps()
@@ -203,11 +352,11 @@ class C004RealVacuumPipeline(unittest.TestCase):
                              report["initial_energy_kj_mol"] + 1e-9)
         self.assertEqual(set(report["final"]["visualization"]["positions"]),
                          {"a0", "a1", "a2", "a3"})
-        self.check_rendered_atoms(html, report["final"]["visualization"])
+        self.check_rendered_atoms(html, report["final"]["visualization"], report["trajectory"])
         self.check_evidence_graph(report, evidence)
 
-    def check_rendered_atoms(self, html, view):
-        """⚛️ 3Dmol gets SSIS's atoms, elements and forcefield bonds as given; the last frame is the final geometry."""
+    def check_rendered_atoms(self, html, view, trajectory):
+        """Check all recorded 3Dmol frames without adding a browser run."""
         self.assertIn("plotly.js", html)                                   # 📉 the energy stays DRAgoWing / Plotly
         match = re.search(r'const input = JSON\.parse\((".*?")\);\n', html)
         self.assertIsNotNone(match, "missing MAKIMONO entry data")
@@ -215,6 +364,10 @@ class C004RealVacuumPipeline(unittest.TestCase):
         nodes = view["nodes"]
         self.assertEqual(data["atoms"], [[view["elements"][n], view["labels"][n]] for n in nodes])
         self.assertEqual(sum(map(len, data["bonds"])), 2 * len(view["edges"]))
+        self.assertEqual(data["frames"], [
+            {"step": frame["step"], "energy": frame["energy_kj_mol"],
+             "xyz": [frame["positions_angstrom"][n] for n in nodes]}
+            for frame in trajectory])
         self.assertEqual(data["frames"][-1]["xyz"], [view["positions"][n] for n in nodes])
 
     def check_evidence_graph(self, report, evidence):
@@ -264,12 +417,12 @@ class C004RealVacuumPipeline(unittest.TestCase):
         invalid_parameters["sites"][1]["atom_id"] = "wrong"
         bad_json = self.outdir / "bad-forcefield.json"
         bad_json.write_text(json.dumps(invalid_parameters), encoding="utf-8")
-        for changed in ({"structure": bad_pdb}, {"parameters": bad_json}):
+        for index, changed in enumerate(({"structure": bad_pdb}, {"parameters": bad_json})):
             with self.subTest(changed=changed):
-                # Remove output/receipt from the previous case, if any.
-                for name in ("relax.json", "relax.html", "evidence.json", "receipt.jsonl"):
+                for name in ("relax.json", "relax.html", "evidence.json"):
                     (self.outdir / name).unlink(missing_ok=True)
-                status, records = self.run_steps(**changed)
+                status, records = self.run_steps(
+                    receipt_name=f"invalid-input-{index}.jsonl", **changed)
                 self.assertNotEqual(status, 0)
                 self.assertEqual([r["step"] for r in records], ["relax"])
                 self.assertNotEqual(records[0]["returncode"], 0)
@@ -301,13 +454,52 @@ class C004RealVacuumPipeline(unittest.TestCase):
             with self.subTest(case=label):
                 corrupt = self.outdir / f"invalid-{index}.json"
                 rejected = self.outdir / f"rejected-{index}.json"
-                receipt = self.outdir / "receipt.jsonl"
-                receipt.unlink(missing_ok=True)
                 corrupt.write_text(body, encoding="utf-8")
-                status, records = self.run_steps(only=["evidence"], report=corrupt, evidence=rejected)
+                status, records = self.run_steps(
+                    only=["evidence"], receipt_name=f"rejected-evidence-{index}.jsonl",
+                    report=corrupt, evidence=rejected)
                 self.assertNotEqual(status, 0)
                 self.assertEqual([r["step"] for r in records], ["evidence"])
                 self.assertFalse(rejected.exists())
+
+
+
+class C004RetentionContracts(unittest.TestCase):
+    """Direct stdlib-only tests; no scientific checkout or mock runner needed."""
+
+    def test_capture_original_file_and_run_attempt(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch.dict(os.environ, {
+                    "AOI_C004_EVIDENCE_ROOT": temporary, "GITHUB_RUN_ID": "42",
+                    "GITHUB_RUN_ATTEMPT": "3"}):
+                path, scratch = _c004_directory("fixture")
+                self.assertIsNone(scratch)
+                original = b'{"returncode":2}' + bytes([10])
+                (path / "failure.jsonl").write_bytes(original)
+                with patch(__name__ + "._checkout_sha", return_value="a"*40):
+                    _c004_index(path, "fixture", Path(temporary), Path(temporary))
+                index = json.loads((path / "evidence-index.json").read_text(encoding="utf-8"))
+                self.assertEqual((index["run_id"], index["run_attempt"]), ("42", "3"))
+                self.assertEqual(index["commits"], {"aoi": "a"*40, "ssis": "a"*40,
+                                                    "ontautology": "a"*40})
+                self.assertEqual(index["files"], [{
+                    "path": "failure.jsonl", "size": len(original),
+                    "sha256": hashlib.sha256(original).hexdigest()}])
+                self.assertEqual((path / "failure.jsonl").read_bytes(), original)
+                with self.assertRaises(FileExistsError):
+                    _c004_directory("fixture")
+
+    def test_default_is_temporary_and_relative_root_rejected(self):
+        from unittest.mock import patch
+        with patch.dict(os.environ, {"AOI_C004_EVIDENCE_ROOT": ""}):
+            path, scratch = _c004_directory("fixture")
+            self.assertTrue(path.is_dir())
+            scratch.cleanup()
+            self.assertFalse(path.exists())
+        with patch.dict(os.environ, {"AOI_C004_EVIDENCE_ROOT": "relative"}):
+            with self.assertRaises(ValueError):
+                _c004_directory("fixture")
 
 
 if __name__ == "__main__":

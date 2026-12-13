@@ -1,12 +1,13 @@
 """Reuse the existing DRAgoWing constructors and SVG path for Markdown fences."""
 import base64
+import html
 import json
 import re
 import unittest
 import xml.etree.ElementTree as ET
 
 from dragowing import (bar_figure, figure_fence_html, figure_fence_spec,
-                       figure_markdown, figure_svg, graph_figure,
+                       figure_markdown, figure_svg, graph_figure, figure_fence_alt,
                        matrix_figure, multi_series_figure, series_figure,
                        stacked_bar_figure)
 
@@ -57,7 +58,8 @@ class FigureFenceTests(unittest.TestCase):
                 self.assertEqual(svg, figure_svg(spec))
                 self.assertTrue(ET.fromstring(svg).tag.endswith("svg"))
                 self.assertIn('class="dragowing-figure"', rendered)
-                self.assertIn('alt="DRAgoWing figure"', rendered)
+                title = " ".join(html.unescape(spec["layout"]["title"]["text"]).split())
+                self.assertIn(f'alt="{html.escape(title or "DRAgoWing figure", quote=True)}"', rendered)
                 self.assertNotIn("<script", rendered)
 
     def test_multi_series_keeps_gaps_order_styles_and_detached_inputs(self):
@@ -244,3 +246,37 @@ class FigureFenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FigureAltTests(unittest.TestCase):
+    def render(self, kind, **args):
+        body = "\n".join(figure_markdown(kind, **args).splitlines()[1:-1])
+        return figure_fence_html(body)
+
+    def test_alt_is_the_visible_title_and_untitled_figures_keep_the_fixed_text(self):
+        cases = [
+            ("bar", dict(labels=["a"], values=[1], title="売上 & 利益"), 'alt="売上 &amp; 利益"'),
+            ("series", dict(x=[0, 1], y=[0, 1], title="上<br>下"), 'alt="上 下"'),
+            ("graph", dict(nodes=["a", "b"], edges=[["a", "b"]], title="A &amp; B"),
+             'alt="A &amp;amp; B"'),
+            ("graph", dict(nodes=["a", "b"], edges=[["a", "b"]], title='<i>G</i> "q"'),
+             'alt="&lt;i&gt;G&lt;/i&gt; &quot;q&quot;"'),
+            ("bar", dict(labels=["a"], values=[1], title="<b></b>"), 'alt="DRAgoWing figure"'),
+            ("bar", dict(labels=["a"], values=[1]), 'alt="DRAgoWing figure"'),
+        ]
+        for kind, args, expected in cases:
+            with self.subTest(kind=kind, title=args.get("title")):
+                rendered = self.render(kind, **args)
+                self.assertIn(expected, rendered)
+                self.assertNotIn("<img src=x", rendered)
+
+    def test_title_markup_is_escaped_in_the_attribute(self):
+        rendered = self.render("bar", labels=["a"], values=[1],
+                               title='<img src=x onerror=alert(1)> "q"')
+        self.assertIn('alt="&lt;img src=x onerror=alert(1)&gt; &quot;q&quot;"', rendered)
+        self.assertEqual(rendered.count("<img "), 1)
+
+    def test_alt_falls_back_when_the_title_is_not_text(self):
+        self.assertEqual(figure_fence_alt({"layout": {"title": {"text": 3}}}), "DRAgoWing figure")
+        self.assertEqual(figure_fence_alt({"layout": {"title": "文字列の題"}}), "文字列の題")
+        self.assertEqual(figure_fence_alt({}, animated=True), "DRAgoWing animated figure")

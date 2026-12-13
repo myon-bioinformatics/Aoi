@@ -1,6 +1,7 @@
 """Bounded Linux CI evidence for identical linkcheck shards; no performance gate."""
 import argparse
 import collections
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -145,6 +146,25 @@ def memory_probe(env):
             "memory_error_observed": child.returncode == 17, "exit_code": child.returncode}
 
 
+def energy_context():
+    """Record identity and observed conditions, without guessing absent runner facts."""
+    return {"run_identity": {"repository": os.environ.get("GITHUB_REPOSITORY"),
+                             "run_id": os.environ.get("GITHUB_RUN_ID"),
+                             "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+                             "event": os.environ.get("GITHUB_EVENT_NAME"),
+                             "job": os.environ.get("GITHUB_JOB")},
+            "measurement_context": {"scope": "localci-budget/linkcheck-child-cpu/1",
+                                    "probe_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                                    "test_source_sha256": hashlib.sha256((ROOT / "tests/test_linkcheck.py").read_bytes()).hexdigest(),
+                                    "dependency_lock_sha256": hashlib.sha256((ROOT / "uv.lock").read_bytes()).hexdigest(),
+                                    "runner_provider_sha256": hashlib.sha256((ROOT / "vendor/yourself.py").read_bytes()).hexdigest(),
+                                    "runner_os": os.environ.get("RUNNER_OS"),
+                                    "runner_arch": os.environ.get("RUNNER_ARCH"),
+                                    "image_os": os.environ.get("ImageOS"),
+                                    "image_version": os.environ.get("ImageVersion"),
+                                    "python_version": sys.version}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -162,7 +182,7 @@ def main():
               "preparation": "excluded from runs; Actions sync elapsed does not distinguish cold/warm",
               "rss_scope": "sampled Linux worker trees, sums RSS including shared pages; not a cgroup high-water mark",
               "sample_delay_seconds": SAMPLE_SECONDS, "runs": [], "acceptance": False,
-              "github_event_sha": os.environ.get("GITHUB_SHA")}
+              "github_event_sha": os.environ.get("GITHUB_SHA"), **energy_context()}
     try:
         with tempfile.TemporaryDirectory(prefix="localci-comparison-") as tmp:
             work = Path(tmp)

@@ -942,22 +942,43 @@ def test_pytest_plugin_preserves_collection_order_without_changing_shards(tmp_pa
                    f"    @classmethod\n    def setUpClass(cls): record('setup:{name}')\n")
         for letter in "abcd":
             source += f"    def test_{letter}(self): record('{name}::test_{letter}')\n"
-    (tmp_path / "test_classes.py").write_text(source, encoding="utf-8")
+    from concurrent.futures import ThreadPoolExecutor
+    from nagoyalib import load_cli_args
+
+    cli = load_cli_args()
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
+    # Nested localci runs already have a resource budget and an outer input log.
+    nested = bool(env.pop("LOCALCI_INPUT_LOG", None))
+    workers = 1
+    if os.environ.get("GITHUB_ACTIONS") == "true" and not nested:
+        yourself = cli.load_vendored("nagoyaction_ci_yourself", ROOT / "vendor/yourself.py")
+        facts = yourself.resource_facts()
+        cpus = facts["usable_cpus"] or facts["cpus"] or 1
+        quota = facts["cpu_limit"]
+        workers = max(1, min(2, cpus, int(quota) if quota is not None else cpus))
+
+    def observe(case):
+        preserve, round_no = case
+        work = tmp_path / f"{int(preserve)}-{round_no}"
+        work.mkdir()
+        (work / "test_classes.py").write_text(source, encoding="utf-8")
+        proc = cli.run_command(
+            cli.Command((sys.executable, "-m", "pytest", "-p", "nagoyaction", "-q", "test_classes.py",
+                         "--localci-repeat", "4", "--localci-round", str(round_no), "--localci-seed", "7",
+                         *(["--localci-preserve-order"] if preserve else []))),
+            cwd=work, env=env, timeout=60, max_output_bytes=1_000_000,
+        )
+        assert proc.executed and not proc.timed_out and not proc.output_limited and proc.returncode == 0, proc.stdout + proc.stderr
+        return (work / "seen").read_text(encoding="utf-8").splitlines()
+
+    cases = [(preserve, round_no) for preserve in (False, True) for round_no in range(1, 5)]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        observations = dict(zip(cases, pool.map(observe, cases), strict=True))
     observed = {}
     for preserve in (False, True):
         observed[preserve] = []
         for round_no in range(1, 5):
-            marker = tmp_path / "seen"
-            marker.unlink(missing_ok=True)
-            proc = subprocess.run(
-                [sys.executable, "-m", "pytest", "-p", "nagoyaction", "-q", "test_classes.py",
-                 "--localci-repeat", "4", "--localci-round", str(round_no), "--localci-seed", "7",
-                 *(["--localci-preserve-order"] if preserve else [])],
-                cwd=tmp_path, env=env, capture_output=True, text=True, check=False,
-            )
-            assert proc.returncode == 0, proc.stdout + proc.stderr
-            events = marker.read_text(encoding="utf-8").splitlines()
+            events = observations[preserve, round_no]
             seen = [event for event in events if not event.startswith("setup:")]
             observed[preserve].append(seen)
             if preserve:

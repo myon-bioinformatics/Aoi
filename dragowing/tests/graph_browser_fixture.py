@@ -339,6 +339,19 @@ def observe(page, report):
             with TestCase().assertRaisesRegex(ValueError, "complete finite positive boxes in every event"):
                 evaluate_layout_checkpoint(reordered, allow_overlap=policy)
         report["faults"]["same_frame_order"] = {"rejected": True, "policies": [True, [pair]]}
+        # Native aggregate and event evidence must remain paired, even when empty.
+        # Remove only one view of a declared field from the same observed receipt.
+        for field in ("occlusions", "shifts", "unmatched"):
+            assert field in fault and field in event, fault
+            without_global = {k: v for k, v in fault.items() if k != field}
+            without_event = {**fault, "events": [
+                {k: v for k, v in e.items() if k != field} if e is event else e
+                for e in fault["events"]]}
+            for policy in (False, True, [tuple(pair)]):
+                for altered in (without_global, without_event):
+                    with TestCase().assertRaisesRegex(
+                            ValueError, f"inconsistent layout checkpoint {field} evidence"):
+                        evaluate_layout_checkpoint(altered, allow_overlap=policy)
         assert json.dumps(fault, sort_keys=True) == observed
         # The changed DOM needs one reachability observation, shared by both policies.
         scroll = check_local_scroll(page, pair, fault)

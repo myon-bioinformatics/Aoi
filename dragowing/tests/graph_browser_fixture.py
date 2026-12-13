@@ -352,6 +352,21 @@ def observe(page, report):
                     with TestCase().assertRaisesRegex(
                             ValueError, f"inconsistent layout checkpoint {field} evidence"):
                         evaluate_layout_checkpoint(altered, allow_overlap=policy)
+        # Remove the same required projection from both views, including every
+        # event. Equality alone must not turn absent evidence into empty evidence.
+        fields = ("occlusions", "shifts", "unmatched")
+        combined_checks = 0
+        for removed in (*((field,) for field in fields), fields):
+            erased = {k: v for k, v in fault.items() if k not in removed}
+            erased["events"] = [{k: v for k, v in e.items() if k not in removed}
+                                for e in fault["events"]]
+            for policy in (False, True, [tuple(pair)]):
+                with TestCase().assertRaisesRegex(
+                        ValueError, f"inconsistent layout checkpoint {removed[0]} evidence"):
+                    evaluate_layout_checkpoint(erased, allow_overlap=policy)
+                combined_checks += 1
+        assert combined_checks == 12
+        report["faults"]["combined_auxiliary_removal"] = {"rejected": combined_checks}
         assert json.dumps(fault, sort_keys=True) == observed
         # The changed DOM needs one reachability observation, shared by both policies.
         scroll = check_local_scroll(page, pair, fault)

@@ -17,6 +17,14 @@
       "line": 70
     },
     {
+      "file": "dragowing/dragowing.py",
+      "line": 1236
+    },
+    {
+      "file": "dragowing/dragowing.py",
+      "line": 1226
+    },
+    {
       "file": "nagoyaction/vendor/aoi/scripts/shrink_polars.py",
       "line": 515
     },
@@ -931,7 +939,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1632,
+      "attribute_uses": 1634,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -946,7 +954,7 @@
         "mark.skipif": 12,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 656,
+        "raises": 658,
         "skip": 6
       },
       "by_tree": {
@@ -978,7 +986,7 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 94,
+          "attribute_uses": 96,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -986,11 +994,11 @@
             "importorskip": 1,
             "mark.parametrize": 23,
             "mark.skipif": 2,
-            "raises": 57
+            "raises": 59
           },
           "dynamic_import_sites": 0,
-          "files": 13,
-          "import_sites": 16
+          "files": 14,
+          "import_sites": 17
         },
         "nagoyaction": {
           "attribute_uses": 187,
@@ -1105,8 +1113,8 @@
       ],
       "distinct_attributes": 15,
       "dynamic_import_sites": 1,
-      "files": 107,
-      "import_sites": 112
+      "files": 108,
+      "import_sites": 113
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -1690,6 +1698,16 @@
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_fleet.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "raises": 2
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/test_gif_figure.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "dragowing"

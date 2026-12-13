@@ -35,6 +35,8 @@ jobs:
             {"script":"pythdragoras.py","args":["metrics","--tp","80","--fp","10","--fn","20","--tn","90"]}
       - name: Run locale proposition regressions at the supported floor
         run: uv run --no-project --managed-python --python 3.12 -- python -B -S -m unittest discover -s tests -p test_locale_propositions.py -v
+      - name: Run condition and set-cover regressions at the supported floor
+        run: uv run --no-project --managed-python --python 3.12 -- python -B -S -m unittest discover -s tests -p test_fact_comparisons.py -v
 
   changes:
     if: github.event.schedule != '30 0-6,8-23 * * *'

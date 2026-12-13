@@ -58,11 +58,11 @@
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "ed9ced78a074dba5f5dd0172db5a40969fc24a49",
+      "commit": "c7930661f90bf685d2aa8c93b204ee01b820ec07",
       "source": "markdown.py",
       "destination": "vendor/markdown/markdown.py",
-      "blob_sha": "116bd21bdb6b0173ff2ade4c6ea7de9e59d38144",
-      "sha256": "626745c58480cde6a8c0680fd3912ea703089a045f6902224f3de8ddfad6b498"
+      "blob_sha": "7476db77080d3f9addac3bba7ca177711429322a",
+      "sha256": "fe066b93b2eb74390dbe0403f5949a1f634f8195bc2bbed8672e218a116ad80c"
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",

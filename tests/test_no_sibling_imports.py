@@ -30,6 +30,8 @@ KNOWN_EXCEPTIONS = {
     ("sakalib/synthetic_rule_discovery.py", "import:pythlib"),
     # もしもボックスの --readout / readout() は、同じ表を PythDRagoras の評価で読み戻す（任意。遅延 import）
     ("sakalib/moshimo_box.py", "import:pythlib"),
+    # 上流の pythdragoras.py の CLI（conditions / set-cover）だけが遅延 import する。無ければ CLI がエラーで知らせる
+    ("vendor/pythdragoras.py", "import:pythlib"),
 }
 
 

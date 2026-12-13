@@ -164,14 +164,44 @@ def accumulate(path: Path, identities, records: dict[str, dict], source: dict) -
     return {"added": added, "kept": kept, "unknown": unknown, "total": len(names)}
 
 
-def _emoji_identities_from(path: Path) -> list[str]:
-    """Identities from an xprobe ``--emoji`` inventory (xprobe.emoji-inventory.v1) or a JSON list."""
-    data = json.loads(path.read_text(encoding="utf-8"))
+def icon_identities(data: dict) -> tuple[list[str], list[str]]:
+    """Project a decoded TOON icon registry onto Unicode emoji identities.
+
+    Concept IDs and labels belong to its author; QueRyu only registers Unicode
+    names. Non-emoji symbols, kaomoji and images are not CLDR emoji requests.
+    Reused glyphs may be legitimate in distinct display scopes.
+    """
+    if not isinstance(data, dict) or set(data) != {"icons"} or not isinstance(data["icons"], list):
+        raise ValueError("expected a decoded icons registry")
+    seen, identities, skipped = set(), [], []
+    for row in data["icons"]:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"].strip():
+            raise ValueError("each icon requires a nonempty concept id")
+        key = row["id"]
+        if key in seen:
+            raise ValueError(f"duplicate icon concept: {key}")
+        seen.add(key)
+        value = row.get("emoji")
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{key}: emoji must be a nonempty string")
+        tokens = XPROBE.emoji_sequences(value)
+        if len(tokens) == 1 and tokens[0]["emoji"] == value:
+            identities.append(tokens[0]["identity"])
+        else:
+            skipped.append(key)
+    return sorted(set(identities)), skipped
+
+
+def _emoji_identities_from(path: Path) -> tuple[list[str], list[str]]:
+    """Read a JSON inventory, emoji list or decoded icon registry; '-' reads stdin."""
+    data = json.loads(sys.stdin.read() if path == Path("-") else path.read_text(encoding="utf-8"))
     if isinstance(data, dict) and data.get("schema") == "xprobe.emoji-inventory.v1":
-        return [row["identity"] for row in data["emoji"]]
+        return [row["identity"] for row in data["emoji"]], []
     if isinstance(data, list) and all(isinstance(x, str) for x in data):
-        return data
-    raise ValueError(f"{path}: expected an xprobe emoji inventory or a JSON list of emoji")
+        return data, []
+    if isinstance(data, dict) and "icons" in data:
+        return icon_identities(data)
+    raise ValueError(f"{path}: expected an xprobe emoji inventory, a JSON list or decoded icons")
 
 
 def main(argv=None) -> int:
@@ -180,7 +210,7 @@ def main(argv=None) -> int:
     ap.add_argument("--package", default="@".join(EMOJI_DEFAULT_PACKAGE), help="NAME@x.y.z (default: %(default)s)")
     ap.add_argument("--offline", action="store_true", help="use only the cache; never touch the network")
     ap.add_argument("--names", type=Path, help="accumulated table (queryu.emoji-names/1) to read and grow")
-    ap.add_argument("--use", type=Path, help="add these emoji to --names: xprobe --emoji JSON or a JSON list")
+    ap.add_argument("--use", type=Path, help="add emoji from xprobe inventory, JSON list or decoded TOON icons (JSON; - reads stdin)")
     ap.add_argument("--all", action="store_true", help="add every emoji in the package to --names")
     ap.add_argument("--lookup", metavar="TEXT", help="print a name for each emoji in TEXT")
     args = ap.parse_args(argv)
@@ -195,10 +225,12 @@ def main(argv=None) -> int:
         if args.use or args.all:
             if not args.names or not records:
                 ap.error("--use/--all need --names and --cache")
-            report = accumulate(args.names, list(records) if args.all else _emoji_identities_from(args.use),
-                                records, source)
+            identities, skipped = (list(records), []) if args.all else _emoji_identities_from(args.use)
+            report = accumulate(args.names, identities, records, source)
             print(f"emoji names: +{len(report['added'])} kept {len(report['kept'])} "
                   f"unknown {len(report['unknown'])} total {report['total']}")
+            for concept in skipped:
+                print(f"  non-emoji icon {concept}")
             for item in report["unknown"]:
                 print(f"  unknown {item} " + " ".join("U+%04X" % ord(c) for c in item))
         if args.lookup is not None:

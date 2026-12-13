@@ -931,7 +931,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1628,
+      "attribute_uses": 1630,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -942,11 +942,11 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 372,
+        "mark.parametrize": 373,
         "mark.skipif": 12,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 654,
+        "raises": 655,
         "skip": 6
       },
       "by_tree": {
@@ -993,13 +993,13 @@
           "import_sites": 16
         },
         "nagoyaction": {
-          "attribute_uses": 185,
+          "attribute_uses": 187,
           "attributes": {
             "fail": 21,
             "fixture": 8,
-            "mark.parametrize": 60,
+            "mark.parametrize": 61,
             "mark.skipif": 4,
-            "raises": 91,
+            "raises": 92,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1854,9 +1854,9 @@
       "attributes": {
         "fail": 7,
         "fixture": 1,
-        "mark.parametrize": 17,
+        "mark.parametrize": 18,
         "mark.skipif": 3,
-        "raises": 23
+        "raises": 24
       },
       "dynamic_lines": [],
       "file": "nagoyaction/tests/test_localci.py",

@@ -1,0 +1,41 @@
+"""The existing localci-budget document records explicit run and runner provenance."""
+import hashlib
+import os
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+from scripts import localci_budget_probe as probe
+
+
+class EnergyContextTest(unittest.TestCase):
+    def test_observed_context(self):
+        env = {"GITHUB_REPOSITORY": "owner/repo", "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2",
+               "GITHUB_EVENT_NAME": "push", "GITHUB_JOB": "local-ci", "RUNNER_OS": "Linux",
+               "RUNNER_ARCH": "X64", "ImageOS": "ubuntu24", "ImageVersion": "20261212.1"}
+        with patch.dict(os.environ, env, clear=True):
+            result = probe.energy_context()
+        self.assertEqual(result["run_identity"], {"repository": "owner/repo", "run_id": "123", "run_attempt": "2",
+                                                 "event": "push", "job": "local-ci"})
+        context = result["measurement_context"]
+        self.assertEqual(context["scope"], "localci-budget/linkcheck-child-cpu/1")
+        self.assertEqual(context["probe_sha256"], hashlib.sha256(Path(probe.__file__).read_bytes()).hexdigest())
+        self.assertEqual(context["test_source_sha256"],
+                         hashlib.sha256((probe.ROOT / "tests/test_linkcheck.py").read_bytes()).hexdigest())
+        for key, path in (("dependency_lock_sha256", "uv.lock"),
+                          ("runner_provider_sha256", "vendor/yourself.py")):
+            self.assertEqual(context[key], hashlib.sha256((probe.ROOT / path).read_bytes()).hexdigest())
+        self.assertEqual(context["image_os"], "ubuntu24")
+        self.assertEqual(context["image_version"], "20261212.1")
+        self.assertEqual(context["runner_arch"], "X64")
+
+    def test_missing_context_is_not_invented(self):
+        with patch.dict(os.environ, {}, clear=True):
+            result = probe.energy_context()
+        self.assertTrue(all(value is None for value in result["run_identity"].values()))
+        for key in ("runner_os", "runner_arch", "image_os", "image_version"):
+            self.assertIsNone(result["measurement_context"][key])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -109,3 +109,22 @@ def test_figure_kinds_is_the_read_only_list_the_fence_accepts():
     assert figure_fence_spec(json.dumps({"kind": "bar", "args": {"labels": ["a"], "values": [1]}}))["data"]
     with pytest.raises(ValueError):
         figure_fence_spec(json.dumps({"kind": "pie", "args": {}}))
+
+
+def test_cli_finds_draglib_beside_it_when_run_isolated():
+    import subprocess
+    import sys
+    from pathlib import Path
+    script = Path(__file__).resolve().parents[1] / "dragowing.py"
+    heatmap = subprocess.run([sys.executable, "-I", "-S", str(script), "--heatmap", "-"],
+                             input='{"z": [[1, 2], [3, 4]]}', capture_output=True, text=True, timeout=60)
+    assert heatmap.returncode == 0, heatmap.stderr
+    assert json.loads(heatmap.stdout)["layers"][0]["kind"] == "heatmap"
+    code = ("import importlib.util, sys; spec = importlib.util.spec_from_file_location('dw', sys.argv[1]); "
+            "dw = importlib.util.module_from_spec(spec); spec.loader.exec_module(dw); "
+            "spec = dw.gif_series_figure([{'name': 'a', 'x': [0, 1], 'y': [0, 1]}], frames=2); "
+            "print(dw.figure_gif(spec)[:6].decode())")
+    gif = subprocess.run([sys.executable, "-I", "-S", "-c", code, str(script)],
+                         capture_output=True, text=True, timeout=60)
+    assert gif.returncode == 0, gif.stderr
+    assert gif.stdout.strip() == "GIF89a"

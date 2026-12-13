@@ -652,8 +652,7 @@ def _overlap_region(pattern: tuple, labeled: list[dict], indexes: list[int]) -> 
 
 def _overlap_regions(labeled: list[dict], bits: list[list[bool]], row_count: int) -> list[dict]:
     """Attach drawing labels to the canonical finite row-index partition."""
-    from draglib import load_vendored
-    provider = load_vendored("dragowing_finite_partition", _distribution_source(
+    provider = _draglib().load_vendored("dragowing_finite_partition", _distribution_source(
         "vendor/pythdragoras/pythlib/finite_partition.py",
         "draglib/_partition_backend/pythlib/finite_partition.py"))
     signatures = (tuple(column[index] for column in bits) for index in range(row_count))
@@ -1220,6 +1219,23 @@ def ffss_figures(records: dict[tuple[str, str], list[dict]]) -> dict[str, dict]:
 
 # --- 🖼️ 図の JSON → SVG（親の plotly_min、Chrome なし） -----------------------------------------------
 
+def _draglib(name="draglib"):
+    """draglib (or one of its modules) beside this file, also when this file is
+    loaded by path or run with -I, where its folder is not on sys.path."""
+    try:
+        return importlib.import_module(name)
+    except ModuleNotFoundError as exc:
+        if exc.name != "draglib":
+            raise
+    folder = Path(__file__).resolve().parent / "draglib"
+    spec = importlib.util.spec_from_file_location(
+        "draglib", folder / "__init__.py", submodule_search_locations=[str(folder)])
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["draglib"] = module
+    spec.loader.exec_module(module)
+    return importlib.import_module(name)
+
+
 def _distribution_source(checkout_path, installed_path):
     """Resolve the same locked source in a checkout or its wheel package-dir."""
     root = Path(__file__).resolve().parent
@@ -1335,9 +1351,7 @@ def gif_series_figure(
     delay_cs=8,
 ) -> dict:
     """🎞️ Animated multi-series trajectory figure rendered as a looping GIF89a."""
-    from draglib.gif import _prepare_series
-
-    _prepare_series(series, width=width, height=height, frames=frames, delay_cs=delay_cs)
+    _draglib("draglib.gif")._prepare_series(series, width=width, height=height, frames=frames, delay_cs=delay_cs)
     spec = multi_series_figure(series, title=title, x_title=x_title, y_title=y_title)
     spec["layout"]["meta"] = {
         "gif": {"width": width, "height": height, "frames": frames, "delay_cs": delay_cs}
@@ -1347,7 +1361,7 @@ def gif_series_figure(
 
 def figure_gif(spec: dict) -> bytes:
     """Render a gif_series_figure spec as animated GIF89a bytes (stdlib only)."""
-    from draglib.gif import series_gif_bytes
+    series_gif_bytes = _draglib("draglib.gif").series_gif_bytes
 
     gif_opts = spec.get("layout", {}).get("meta", {}).get("gif", {})
     series = [
@@ -1567,8 +1581,7 @@ def needle_figure(value, lo, hi, *, title="", unit="", ticks=None,
 
 @lru_cache(maxsize=1)
 def _matrix_statistics():
-    from draglib import load_vendored
-    return load_vendored("dragowing_saka_metrics", _distribution_source(
+    return _draglib().load_vendored("dragowing_saka_metrics", _distribution_source(
         "vendor/sakanalytics/metrics.py", "draglib/_saka_backend/metrics.py"))
 
 

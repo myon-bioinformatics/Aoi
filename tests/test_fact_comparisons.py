@@ -267,6 +267,37 @@ class SetCoverTests(unittest.TestCase):
                     and sum(item in members for members in sets.values()) == 1] for n in sets})
             self.assertEqual(sets, before)
 
+    def test_incomplete_exact_cover_stops_at_attainable_universe(self):
+        from unittest.mock import patch
+
+        sets = {f"s{i:02}": ["a", "outside"] for i in range(18)}
+        original = copy.deepcopy(sets)
+        combinations = itertools.combinations
+        visited = []
+
+        def counted(names, size):
+            for combo in combinations(names, size):
+                visited.append(combo)
+                if len(visited) > 2:
+                    self.fail("unattainable target triggered unnecessary subset search")
+                yield combo
+
+        with patch("pythlib.conditions.itertools.combinations", counted):
+            result = set_cover_min(["a", "missing"], sets)
+            self.assertEqual(result["cover"], ["s00"])
+            self.assertEqual(result["uncovered"], ["missing"])
+            self.assertFalse(result["complete"])
+            self.assertEqual(result["method"], "exact")
+            self.assertEqual(visited, [(), ("s00",)])
+            visited.clear()
+            result = set_cover_min(["missing"], sets)
+            self.assertEqual(result["cover"], [])
+            self.assertEqual(result["uncovered"], ["missing"])
+            self.assertFalse(result["complete"])
+            self.assertEqual(result["method"], "exact")
+            self.assertEqual(visited, [])
+        self.assertEqual(sets, original)
+
     def test_greedy_is_explicit_not_a_minimum_certificate(self):
         universe = list("123456")
         sets = {"A": list("123"), "B": list("456"), "C": list("2345")}

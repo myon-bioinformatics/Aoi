@@ -153,6 +153,24 @@
       "destination": "vendor/yourself-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/MAKIMONO",
+      "ref": "main",
+      "commit": "b5480186aa8425799d9c13d6427e7dc05630518c",
+      "source": "makimonolib/model_prepare.py",
+      "destination": "vendor/model_prepare.py",
+      "blob_sha": "d55608ca3bf5efa49849a9af493f6ef98a0bee50",
+      "sha256": "4ec7adbe94e18269e056c0cd9f9b8631c15b4ff61e3383e978fd9d2d26b9d227"
+    },
+    {
+      "repository": "myon-bioinformatics/MAKIMONO",
+      "ref": "main",
+      "commit": "b5480186aa8425799d9c13d6427e7dc05630518c",
+      "source": "LICENSE",
+      "destination": "vendor/MAKIMONO-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

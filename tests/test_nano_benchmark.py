@@ -21,6 +21,19 @@ def load(name):
 
 @unittest.skipUnless(sys.platform == 'linux', 'Linux-only measurement harness')
 class MeasurementTests(unittest.TestCase):
+    def test_cli_rejects_unexpected_python_before_install(self):
+        benchmark = load('benchmark')
+        actual = f'{sys.version_info.major}.{sys.version_info.minor}'
+        with patch('signal.alarm'), patch('sys.stderr'), patch('sys.stdout'), \
+             patch.object(benchmark, 'benchmark',
+                          return_value={'equivalent': True, 'inputs_unchanged': True}) as execute:
+            with self.assertRaises(SystemExit) as rejected:
+                benchmark.main(['--output', 'unused', '--expected-python', '3.999'])
+            self.assertEqual(rejected.exception.code, 2)
+            execute.assert_not_called()
+            self.assertEqual(benchmark.main(['--output', 'unused', '--expected-python', actual]), 0)
+            execute.assert_called_once_with(Path('unused'), 'uv', 3, 4)
+
     def test_observer_bytes_are_recorded_and_mutation_rejected(self):
         for mutate in (False, True):
             with self.subTest(mutate=mutate), tempfile.TemporaryDirectory() as directory:

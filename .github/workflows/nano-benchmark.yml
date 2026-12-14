@@ -34,7 +34,10 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
       - name: Compare independent locked environments with fresh caches
-        run: python scripts/nano/benchmark.py --output "$RUNNER_TEMP/nano-comparison"
+        run: >-
+          uv run --no-project --no-python-downloads --python "$UV_PYTHON"
+          python scripts/nano/benchmark.py --output "$RUNNER_TEMP/nano-comparison"
+          --expected-python "$UV_PYTHON"
       - name: Independent oracle in the full development environment
         run: >-
           "$RUNNER_TEMP/nano-comparison/development/venv/bin/python" -m unittest discover -s tests -p test_nano_benchmark.py

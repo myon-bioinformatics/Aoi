@@ -246,24 +246,24 @@ class LabEnvironmentTests(unittest.TestCase):
         self.assertIn('if-no-files-found: error', lane)
 
 
-def test_junit_identity_labels_the_event_commit_checked_out_by_both_producers():
+def test_junit_identity_labels_the_event_commit_checked_out_by_all_producers():
     workflow = (WORKFLOWS_ROOT / '.github/workflows/ci.yml').read_text()
     jobs = dict(re.findall(r'^  ([a-z][\w-]*):\n(.*?)(?=^  [a-z][\w-]*:\n|\Z)',
                            workflow, flags=re.MULTILINE | re.DOTALL))
     collector = jobs['failure-identity']
     _assert_aoi_repair_handoff(collector)
     assert re.findall(r'^      commit-sha: (.+)$', collector, re.MULTILINE) == ['${{ github.sha }}']
-    assert '\'["junit-py3.15/pytest-3.15.xml"{0}{1}]\'' in collector
-    # The second pytest report is expected exactly when the heavy lane runs; the lab report when its job ran.
+    assert '\'["junit-py3.15/pytest-3.15.xml"{0}{1}{2}]\'' in collector
+    # Conditional producers contribute their exact report paths when selected.
     assert ("needs.changes.outputs.run_all != 'false' && "
             "',\"junit-py3.15-heavy/pytest-3.15-heavy.xml\"' || ''") in collector
     assert ("needs.lab-integration.result != 'skipped' && "
             "',\"junit-lab-integration-py3.15/lab-integration-3.15.xml\"' || ''") in collector
     assert not re.search(r'junit-py3\.1[1-4]/', collector)
-    for producer in ('test', 'lab-integration'):
+    for producer in ('test', 'lab-integration', 'vacuum-real-integration'):
         assert 'if-no-files-found: error' in jobs[producer]
-        # These are current-repository checkouts; lab-integration's later
-        # checkout of a pinned external fixture must not determine the SHA.
+        # The first checkout is the tested repository; later external
+        # fixture/provider checkouts must not determine the report SHA.
         checkout = re.search(r'^      - uses: actions/checkout@.*\n((?:        .*\n)*)',
                              jobs[producer], re.MULTILINE)
         assert checkout is not None
@@ -529,6 +529,49 @@ def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
         assert broken != collector
         with unittest.TestCase().assertRaises(AssertionError):
             _assert_aoi_repair_handoff(broken)
+
+
+
+def _assert_c004_junit_handoff(workflow):
+    lane = workflow.split('  vacuum-real-integration:', 1)[1].split('  lab-integration:', 1)[0]
+    collector = workflow.split('  failure-identity:', 1)[1].split('  actionlint:', 1)[0]
+    assert "python: ['3.12', '3.15']" in lane
+    assert 'fail-fast: false' in lane
+    assert "AOI_C004_REAL_INTEGRATION: '1'" in lane
+    assert 'uv run --locked --only-group dev' in lane
+    assert 'python -m pytest -c pyproject.toml -q --noconftest tests/test_ssis_vacuum_real_integration.py' in lane
+    assert '--junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml' in lane
+    upload = lane.split('      - name: Preserve raw C004 JUnit for failure identity', 1)[1].split('      - name:', 1)[0]
+    assert "if: ${{ !cancelled() && steps.c004.outcome != 'skipped' }}" in upload
+    assert 'name: junit-c004-py${{ matrix.python }}' in upload
+    assert 'path: build/test-results/c004/c004-${{ matrix.python }}.xml' in upload
+    assert 'if-no-files-found: error' in upload
+    assert 'retention-days: 90' in upload
+    assert 'overwrite: true' in upload
+    raw = lane.split('      - name: Preserve original C004 receipts and analysis even on test failure', 1)[1]
+    assert 'name: c004-evidence-py${{ matrix.python }}-attempt${{ github.run_attempt }}' in raw
+    assert 'path: build/test-results/c004/' in raw
+    assert 'retention-days: 90' in raw
+    assert "needs.vacuum-real-integration.result != 'skipped' && ',\"junit-c004-py3.12/c004-3.12.xml\",\"junit-c004-py3.15/c004-3.15.xml\"' || ''" in collector
+    assert 'artifact-pattern: "junit-*"' in collector
+
+
+def test_c004_real_junit_handoff_keeps_both_matrix_reports_and_failure_evidence():
+    workflow = CI.read_text(encoding="utf-8")
+    _assert_c004_junit_handoff(workflow)
+    for before, after in (
+        ("python: ['3.12', '3.15']", "python: ['3.15']"),
+        ("--junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml", ""),
+        ("!cancelled() && steps.c004.outcome != 'skipped'", "success()"),
+        ('junit-c004-py3.12/c004-3.12.xml', 'missing-3.12.xml'),
+        ('junit-c004-py3.15/c004-3.15.xml', 'missing-3.15.xml'),
+        ("needs.vacuum-real-integration.result != 'skipped'", "needs.vacuum-real-integration.result == 'success'"),
+        ('c004-evidence-py${{ matrix.python }}-attempt${{ github.run_attempt }}', 'c004-evidence'),
+    ):
+        broken = workflow.replace(before, after)
+        assert broken != workflow
+        with unittest.TestCase().assertRaises(AssertionError):
+            _assert_c004_junit_handoff(broken)
 
 
 def test_declarative_primary_ci_keeps_resolver_and_selected_suite_contract(tmp_path):

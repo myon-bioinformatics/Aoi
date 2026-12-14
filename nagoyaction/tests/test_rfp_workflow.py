@@ -1100,14 +1100,16 @@ class RfpContract(unittest.TestCase):
             # launch another run or parse XML/JSONL in the X-ray implementation.
             onto_source = os.environ.get("RFP_ONTO_SOURCE")
             if onto_source:
-                import runpy
-                provider = runpy.run_path(onto_source)["dependency_order"]
+                import onto
+                from ontolib.graph_algorithms import critical_path
+                self.assertEqual(Path(onto.__file__).resolve(), Path(onto_source).resolve())
+                providers = {"graph_factory": onto.Graph, "critical_path": critical_path}
                 ids = {name: str(i) for i, (name, _) in enumerate(specs, 1)}
                 jobs = {ids[name]: {"needs": [ids[dep] for dep in needs]}
                         for name, needs in specs}
                 run = diagnosis["observation"]["runs"][0]
                 self.assertEqual(run["run_id"], raw[0]["run_id"])
-                report = na.pipeline_xray(jobs, dependency_order=provider, receipt_run=run)
+                report = na.pipeline_xray(jobs, **providers, receipt_run=run)
                 self.assertIsNone(report["total_duration_s"])
                 self.assertIsNone(report["critical_path_count"])
                 self.assertEqual(report["unexecuted_jobs"], [ids["python-tests"]])
@@ -1122,7 +1124,7 @@ class RfpContract(unittest.TestCase):
                 for spec in jobs.values():
                     spec["duration_s"] = 1
                 jobs[ids["javascript"]]["duration_s"] = 2
-                modeled = na.pipeline_xray(jobs, dependency_order=provider, receipt_run=run)
+                modeled = na.pipeline_xray(jobs, **providers, receipt_run=run)
                 self.assertEqual(modeled["total_duration_s"], 3)
                 self.assertEqual(modeled["critical_path_count"], 2)
                 self.assertEqual(modeled["observations"], report["observations"])

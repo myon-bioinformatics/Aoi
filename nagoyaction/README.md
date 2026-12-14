@@ -393,8 +393,8 @@ source = figure_markdown(make_figure("diagram", **pipeline_diagram_data(plan)))
 引数・変数・パス・ログを表示しない（ステップ名自体は公開可否を確認）。
 図の上限は64手順。超過時は呼出側で明示的に分割する。
 
-`nagoyaction.pipeline_xray(jobs, dependency_order=onto.dependency_order)`
-uses the caller's pinned ONTO provider (as with `workflow_cache_plan`). Each
+`nagoyaction.pipeline_xray(jobs, graph_factory=onto.Graph, critical_path=critical_path)`
+uses the caller's pinned ONTO provider (`from ontolib.graph_algorithms import critical_path`). ONTO owns CPM; NagoyAction only projects the job graph and the result schema, and rejects empty job inventories. Each
 job is a resolved instance ID with `needs` and a model weight `duration_s`.
 Omitted/`None` weights stay unknown; explicit zero is a valid weight. Unknown
 weights propagate through dependent earliest finishes. `total_duration_s`

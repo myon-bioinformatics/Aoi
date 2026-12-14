@@ -877,14 +877,14 @@ def ci_energy_rise_exceeds(previous_joules, current_joules, *,
             "threshold_percent": threshold_percent}
 
 
-def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
+def pipeline_xray(jobs: dict[str, dict], *, graph_factory, critical_path, receipt_run=None,
                   run_started_s=None, run_finished_s=None) -> dict:
     """Analyze a resolved DAG and optional single-run timing evidence.
 
     duration_s is a model weight, not evidence of execution. Missing weights
     stay None; incomplete models cannot establish global slack or critical paths.
-    Supply ONTO's dependency_order, as with workflow_cache_plan. Optional
-    receipt_run is one plan-matched Err-o-RoadRunner observation; its sequence
+    Supply ONTO's Graph and critical_path as explicit providers; ONTO owns CPM.
+    Optional receipt_run is one plan-matched Err-o-RoadRunner observation; its sequence
     numbers (as strings) must be the job IDs. The caller verifies provenance,
     attempt identity, boundary scope and a common clock for all *_s timestamps.
     Optional per-job runner (a CI_ENERGY_RUNNER_VCPUS label) and cpu_s add an
@@ -893,7 +893,6 @@ def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
     or any time evidence all four stay None.
     """
     import math
-    from fractions import Fraction
     from graphlib import CycleError
 
     def seconds(raw, label):
@@ -909,9 +908,6 @@ def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
             raise ValueError(f"{label} must be finite and nonnegative")
         return value
 
-    def output(value):
-        return None if value is None else float(value)
-
     if not isinstance(jobs, dict) or not jobs:
         raise ValueError("jobs must be a non-empty dict")
 
@@ -923,56 +919,23 @@ def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
         if not isinstance(needs, list) or any(not isinstance(n, str) or n not in jobs for n in needs):
             raise ValueError(f"job {name!r} has unknown or invalid needs")
         raw = spec.get("duration_s")
-        value = seconds(raw, f"job {name!r} duration_s")
-        # Exact arithmetic on the supplied decimal representation prevents
-        # cancellation and spurious ties (e.g. 0.1 + 0.2 versus 0.3).
-        dur_map[name] = None if value is None else Fraction(str(raw))
+        seconds(raw, f"job {name!r} duration_s")
+        # Preserve the original numeric representation for ONTO's exact arithmetic.
+        dur_map[name] = raw
         needs_map[name] = sorted(set(needs))
 
+    graph = graph_factory()
+    for n in sorted(jobs):
+        graph.add(n, "Job")
+    for n in sorted(jobs):
+        for d in needs_map[n]:
+            graph.link(n, "depends", d)
     try:
-        order = tuple(dependency_order(needs_map))
+        model = critical_path(graph, durations=dur_map, predicates=["depends"], direction="in")
     except CycleError as error:
         raise ValueError("job dependency graph contains a cycle") from error
-    dependents = {n: [] for n in jobs}
-    for n in order:
-        for d in needs_map[n]:
-            dependents[d].append(n)
-
-    # Forward pass: propagate unknowns; never replace them with zero.
-    es, ef = {}, {}
-    for n in order:
-        previous = [ef[d] for d in needs_map[n]]
-        es[n] = None if None in previous else max(previous, default=Fraction(0))
-        ef[n] = (None if es[n] is None or dur_map[n] is None
-                 else es[n] + dur_map[n])
-        try:
-            output(ef[n])
-        except OverflowError as error:
-            raise ValueError(f"path duration through job {n!r} is not finite") from error
-
-    missing = [n for n in order if dur_map[n] is None]
-    total = None
-    slack = dict.fromkeys(order)
-    critical = shadowed = critical_edges = path_count = None
-    if not missing:
-        total = max(ef.values())
-        ls = {}
-        for n in reversed(order):
-            finish = min((ls[nxt] for nxt in dependents[n]), default=total)
-            ls[n] = finish - dur_map[n]
-        critical = [n for n in order if ls[n] == es[n]]
-        shadowed = [n for n in order if ls[n] > es[n]]
-        slack = {n: output(ls[n] - es[n]) for n in order}
-        critical_set = set(critical)
-        # Compact union of all longest source-to-sink paths; count by DP
-        # instead of enumerating exponentially many tied paths.
-        critical_edges, counts = [], {}
-        for n in critical:
-            predecessors = [d for d in needs_map[n]
-                            if d in critical_set and ef[d] == es[n]]
-            critical_edges.extend([d, n] for d in predecessors)
-            counts[n] = (sum(counts[d] for d in predecessors) if needs_map[n] else 1)
-        path_count = sum(counts[n] for n in critical if not dependents[n])
+    # Use ONTO's canonical dependency order without a second graph traversal.
+    order = tuple(model["earliest_start"])
 
     # Reuse the diagnostic projection, never parse raw receipts or JUnit here.
     receipts, run_id = {}, None
@@ -1067,15 +1030,16 @@ def pipeline_xray(jobs: dict[str, dict], *, dependency_order, receipt_run=None,
                 row["wait_s"] = start - max(boundaries)
 
     return {
-        "total_duration_s": output(total),
-        "missing_duration_jobs": missing,
-        "earliest_start_s": {n: output(es[n]) for n in order},
-        "earliest_finish_s": {n: output(ef[n]) for n in order},
-        "critical_jobs": critical,
-        "shadowed_jobs": shadowed,
-        "critical_edges": critical_edges,
-        "critical_path_count": path_count,
-        "slack_s": slack,
+        "total_duration_s": model["total_duration"],
+        "missing_duration_jobs": model["missing_duration_nodes"],
+        "earliest_start_s": model["earliest_start"],
+        "earliest_finish_s": model["earliest_finish"],
+        "critical_jobs": model["critical_nodes"],
+        "shadowed_jobs": model["shadowed_nodes"],
+        "critical_edges": (None if model["critical_edges"] is None else
+                           [list(edge) for edge in model["critical_edges"]]),
+        "critical_path_count": model["critical_path_count"],
+        "slack_s": model["slack"],
         "observed_run_id": run_id,
         "observed_wall_time_s": None if origin is None or end is None else end - origin,
         "observations": observations,

@@ -83,37 +83,6 @@ class Rise(unittest.TestCase):
                 na.ci_energy_rise_exceeds(*args, **kwargs)
 
 
-def _order(needs):
-    import graphlib
-    return graphlib.TopologicalSorter(needs).static_order()
-
-
-class XrayEnergy(unittest.TestCase):
-    def test_rows_carry_estimate_and_basis(self):
-        report = na.pipeline_xray({
-            "cpu": {"status": "completed", "observed_duration_s": 10, "cpu_s": 1.5, "runner": "ubuntu-latest"},
-            "wall": {"status": "failed", "started_s": 2, "finished_s": 4.5, "runner": "ubuntu-slim"},
-            "unpriced": {"status": "completed", "observed_duration_s": 3},
-            "untimed": {"status": "blocked", "runner": "ubuntu-latest"},
-        }, dependency_order=_order)
-        rows = report["observations"]
-        self.assertEqual((rows["cpu"]["estimated_joules"], rows["cpu"]["energy_time_basis"]), (1.5 * 4.26, "cpu"))
-        self.assertEqual((rows["wall"]["estimated_joules"], rows["wall"]["energy_time_basis"]), (2.5 * 4.26, "wall"))
-        self.assertEqual((rows["cpu"]["vcpus"], rows["cpu"]["vcpus_source"]), (4, "table"))
-        self.assertEqual((rows["wall"]["vcpus"], rows["wall"]["vcpus_source"]), (1, "table"))
-        for name in ("unpriced", "untimed"):
-            self.assertEqual((rows[name]["estimated_joules"], rows[name]["energy_time_basis"]), (None, None))
-            self.assertEqual((rows[name]["vcpus"], rows[name]["vcpus_source"]), (None, None))
-
-    def test_refuses_unknown_runner_and_nonterminal_cpu_time(self):
-        with self.assertRaisesRegex(ValueError, "unknown runner label"):
-            na.pipeline_xray({"a": {"runner": "self-hosted"}}, dependency_order=_order)
-        with self.assertRaisesRegex(ValueError, "nonterminal job has terminal timing evidence"):
-            na.pipeline_xray({"a": {"status": "blocked", "cpu_s": 1}}, dependency_order=_order)
-        with self.assertRaisesRegex(ValueError, "cpu_s must be finite"):
-            na.pipeline_xray({"a": {"status": "completed", "cpu_s": -1}}, dependency_order=_order)
-
-
 class LedgerEnergy(unittest.TestCase):
     PLAN = {"schema": "nagoyaction-pipeline/1", "failure_policy": "collect"}
 

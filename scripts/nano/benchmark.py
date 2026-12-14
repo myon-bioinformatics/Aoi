@@ -77,7 +77,7 @@ def benchmark(output, uv, repeats=3, workers=4):
         raise ValueError('repeats and workers must be positive')
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=False)
-    pins = {n: digest(ROOT / n) for n in ('uv.lock', 'pyproject.toml')}
+    pins = {n: digest(ROOT / n) for n in ('uv.lock', 'pyproject.toml', 'vendor/yourself.py')}
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(('UV_', 'PIP_', 'PYTHON')) and k not in ('VIRTUAL_ENV', 'CONDA_PREFIX')}
     env.update(POLARS_MAX_THREADS='1', OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')

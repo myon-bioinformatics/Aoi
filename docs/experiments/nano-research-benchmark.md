@@ -25,7 +25,8 @@ the same checkout's source is loaded directly. No new manifest, lock resolution,
 upgrade, source build, optional solver or dependency deletion is performed.
 Installation uses exported hashes and binary wheels only. Failure is recorded
 with null unmeasured values, logs and a failing exit; it never falls back to
-another version. Input SHA-256 values are checked again after execution.
+another version. Input SHA-256 values (manifest, lock and the actual vendored `yourself.py` RSS
+observer) are recorded and checked again after execution.
 
 ## Definitions and limits
 
@@ -56,7 +57,7 @@ another version. Input SHA-256 values are checked again after execution.
   the existing 25 research tests remain an independent correctness check.
 
 Dedicated `nano-benchmark.yml` runs this comparison and oracle tests on PRs that
-change the experiment, workload or lock, and supports manual dispatch. It uploads
+change the experiment, workload, lock, or observer/loader paths. It uploads
 JSON, exported requirements and logs even after failure. No timing/RSS regression
 threshold is imposed on shared GitHub runners; semantic mismatch fails CI.
 

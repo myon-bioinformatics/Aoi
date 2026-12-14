@@ -4,6 +4,9 @@ on:
     paths:
       - 'scripts/nano/**'
       - 'tests/test_nano_benchmark.py'
+      - 'vendor/yourself.py'
+      - 'vendor/cli_args.py'
+      - 'aoi_paths.py'
       - 'pythdragoras/pythdragoras.py'
       - 'pythdragoras/pythlib/season.py'
       - 'pyproject.toml'

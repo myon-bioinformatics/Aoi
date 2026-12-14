@@ -1,6 +1,7 @@
 """The existing localci-budget document records explicit run and runner provenance."""
 import hashlib
 import os
+import tempfile
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -32,6 +33,29 @@ class EnergyContextTest(unittest.TestCase):
         self.assertEqual(context["image_os"], "ubuntu24")
         self.assertEqual(context["image_version"], "20261212.1")
         self.assertEqual(context["runner_arch"], "X64")
+
+    def test_resource_observation_survives_invalid_uptime(self):
+        # Exercise the actual loaded vendor through the budget's CPU selector.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proc, cg = root / "proc", root / "cgroup"
+            proc.mkdir()
+            cg.mkdir()
+            (proc / "meminfo").write_text("MemTotal: 64 kB\n", encoding="utf-8")
+            (cg / "cpu.max").write_text("200000 100000\n", encoding="utf-8")
+            for raw, expected in (("0.0", 0), ("90061.5", 90061), ("-0.1", None),
+                                  ("-1", None), ("nan", None), ("inf", None),
+                                  ("1e9999", None), ("bad", None)):
+                with self.subTest(raw=raw):
+                    (proc / "uptime").write_text(raw + " 0\n", encoding="utf-8")
+                    with patch.object(probe.yourself.os, "cpu_count", return_value=4):
+                        with patch.object(probe.yourself.os, "sched_getaffinity",
+                                          return_value={0, 1}, create=True):
+                            facts = probe.yourself.resource_facts(proc_root=proc, cgroup_root=cg)
+                    self.assertEqual(facts["uptime_seconds"], expected)
+                    self.assertEqual(facts["memory_total_bytes"], 64 * 1024)
+                    self.assertEqual(facts["cpu_limit"], 2.0)
+                    self.assertEqual(probe.measured_vcpus(facts), 2)
 
     def test_missing_context_is_not_invented(self):
         with patch.dict(os.environ, {}, clear=True):

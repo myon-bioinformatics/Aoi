@@ -207,7 +207,7 @@ class GifFigureTests(unittest.TestCase):
         terminal = figure_fence_text(body, width=40)
         self.assertIn("○ 系列1 点3 (x=0, y=0): 帰着 <script>", terminal)
         self.assertIn("□ 系列2 点2 (x=0, y=2): 停止", terminal)
-        self.assertNotIn("\\x1b", terminal)
+        self.assertNotIn("\x1b", terminal)
 
     def test_invalid_highlights_rejected_before_rasterization(self) -> None:
         data = [{"x": [0, 1], "y": [1, 0]}]
@@ -216,7 +216,7 @@ class GifFigureTests(unittest.TestCase):
             {}, [dict(mark, series=True)], [dict(mark, series=1)],
             [dict(mark, point=-1)], [dict(mark, point=2)], [dict(mark, point=True)],
             [dict(mark, style="arrow")], [dict(mark, label="")],
-            [dict(mark, label="\\x1b[31m")], [dict(mark, label="x" * 121)],
+            [dict(mark, label="\x1b[31m")], [dict(mark, label="x" * 121)],
             [mark, mark], [dict(mark, extra=1)], [mark] * 65,
         ]
         with patch("draglib.gif._draw_line", side_effect=AssertionError("unexpected rasterization")):

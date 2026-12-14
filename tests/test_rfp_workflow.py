@@ -363,44 +363,75 @@ class RfpContract(unittest.TestCase):
         source = os.environ.get("RFP_XPROBE_SOURCE")
         if not source:
             self.skipTest("real deletion provider is exercised by the RFP CI lane")
+        from concurrent.futures import ThreadPoolExecutor
+        from nagoyalib import load_cli_args
+
         xp = Path(source).resolve()
         cli = xp.parent / "vendor/cli_args.py"
         self.assertTrue(cli.is_file())
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            originals = {
-                "canonical.py": "def calculate(): return 42\n",
-                "legacy.py": "from canonical import calculate\n",
-                "provider.py": "def load_vendored(): return 42\ndef _load_polars_min(): return load_vendored()\n",
-            }
-            for name, content in originals.items():
-                (root / name).write_text(content, encoding="utf-8")
-            config = root / "probe.toml"
-            cmd = [sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
-                   str(config), "--root", tmp, "--xprobe-source", str(xp), "--cli-args-source", str(cli)]
-            entry = root / "check.py"
-            cases = [
-                ('delete_files = ["legacy.py"]\n', "",
-                 "from pathlib import Path\nfrom canonical import calculate\n"
-                 "assert Path('legacy.py').is_file()\nprint(calculate())\n",
-                 "from canonical import calculate\nprint(calculate())\n"),
-                ("", '\n[python_deletions]\n"provider.py" = ["_load_polars_min"]\n',
-                 "import provider\nprint(getattr(provider, '_load_polars_min')())\n",
-                 "import provider\nprint(provider.load_vendored())\n"),
-                ("", '\n[python_import_deletions]\n"check.py" = ["old_binding"]\n',
-                 "import math as old_binding\nprint(old_binding.floor(42.5))\n",
-                 "import math as old_binding\nprint(42)\n"),
-            ]
-            for option, tail, stale, migrated in cases:
+        runner = load_cli_args()
+        workers = 1
+        if os.environ.get("GITHUB_ACTIONS") == "true" and not os.environ.get("LOCALCI_INPUT_LOG"):
+            yourself = runner.load_vendored(
+                "nagoyaction_ci_yourself", Path(na.__file__).resolve().parent / "vendor/yourself.py")
+            facts = yourself.resource_facts()
+            cpus = facts["usable_cpus"] or facts["cpus"] or 1
+            quota = facts["cpu_limit"]
+            workers = max(1, min(2, cpus, int(quota) if quota is not None else cpus))
+        originals = {
+            "canonical.py": "def calculate(): return 42\n",
+            "legacy.py": "from canonical import calculate\n",
+            "provider.py": "def load_vendored(): return 42\ndef _load_polars_min(): return load_vendored()\n",
+        }
+        cases = [
+            ('delete_files = ["legacy.py"]\n', "",
+             "from pathlib import Path\nfrom canonical import calculate\n"
+             "assert Path('legacy.py').is_file()\nprint(calculate())\n",
+             "from canonical import calculate\nprint(calculate())\n"),
+            ("", '\n[python_deletions]\n"provider.py" = ["_load_polars_min"]\n',
+             "import provider\nprint(getattr(provider, '_load_polars_min')())\n",
+             "import provider\nprint(provider.load_vendored())\n"),
+            ("", '\n[python_import_deletions]\n"check.py" = ["old_binding"]\n',
+             "import math as old_binding\nprint(old_binding.floor(42.5))\n",
+             "import math as old_binding\nprint(42)\n"),
+        ]
+
+        def observe(case):
+            option, tail, stale, migrated = case
+            # Preserve the stale -> migrated sequence within one case, but
+            # never share a mutable manifest, fixture or worktree across cases.
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for name, content in originals.items():
+                    (root / name).write_text(content, encoding="utf-8")
+                config = root / "probe.toml"
+                cmd = runner.Command((sys.executable, "-S", str(Path(na.__file__).resolve()), "relocation",
+                                      str(config), "--root", tmp, "--xprobe-source", str(xp),
+                                      "--cli-args-source", str(cli)))
+                entry = root / "check.py"
                 config.write_text(
                     'entry = "check.py"\ncwd = "workspace"\n' + option +
                     '[files]\n"check.py" = "check.py"\n"canonical.py" = "canonical.py"\n'
                     '"legacy.py" = "legacy.py"\n"provider.py" = "provider.py"\n' + tail,
                     encoding="utf-8")
+                observations = []
+                for script in (stale, migrated):
+                    entry.write_text(script, encoding="utf-8")
+                    result = runner.run_command(cmd, timeout=90)
+                    observations.append((result, entry.read_text(encoding="utf-8"),
+                                         {name: (root / name).read_text(encoding="utf-8")
+                                          for name in originals}))
+                return observations
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            tasks = [pool.submit(observe, case) for case in cases]
+            for (option, tail, stale, migrated), task in zip(cases, tasks, strict=True):
                 with self.subTest(option=option, tail=tail):
-                    for script, expected, code in ((stale, "deletion_failed", 1), (migrated, "pass", 0)):
-                        entry.write_text(script, encoding="utf-8")
-                        result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+                    expected_cases = ((stale, "deletion_failed", 1), (migrated, "pass", 0))
+                    for (script, expected, code), (result, observed_entry, observed_originals) in zip(
+                            expected_cases, task.result(), strict=True):
+                        self.assertTrue(result.executed and not result.timed_out and not result.output_limited,
+                                        result.stdout + result.stderr)
                         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
                         report = json.loads(result.stdout)
                         self.assertEqual(report["schema"], "xprobe-deletion/1")
@@ -416,9 +447,8 @@ class RfpContract(unittest.TestCase):
                             self.assertIsNone(report["candidate_sha256"])
                         else:
                             self.assertEqual(report["baseline_sha256"], report["candidate_sha256"])
-                        self.assertEqual(entry.read_text(encoding="utf-8"), script)
-                        for name, content in originals.items():
-                            self.assertEqual((root / name).read_text(encoding="utf-8"), content)
+                        self.assertEqual(observed_entry, script)
+                        self.assertEqual(observed_originals, originals)
 
 
     def test_real_candidate_cwd_mutation_cli(self):

@@ -238,6 +238,55 @@ class FigureFenceTests(unittest.TestCase):
             with self.subTest(source=source[:120]), self.assertRaises(ValueError):
                 figure_fence_spec(source)
 
+    def test_line_charts_move_x_with_one_scroll_strip_and_no_script(self):
+        """🎚️ series / multi-series: x moves by native scrolling (scroll-snap), not by buttons."""
+        ys = [[0, 28.347, 48.658, 63.212, 73.640, 81.112, 86.466, 90.303, 93.052, 95.021, 96.433],
+              [0, 14.173, 24.329, 31.606, 50.994, 64.885, 74.839, 81.972, 87.082, 90.744, 93.368],
+              [0, 0, 0, 0, 28.347, 48.658, 63.212, 73.640, 81.112, 86.466, 90.303]]
+        names = ["混合のみ", "半分が遅延", "すべて遅延"]
+        args = dict(x_title="モデル時刻", title="観測槽", series=[
+            {"name": n, "x": list(range(11)), "y": y} for n, y in zip(names, ys)])
+        rendered = figure_fence_html(self.body("multi-series", args))
+        self.assertEqual(rendered.count('<figure class="dragowing-figure">'), 1)
+        self.assertNotIn("<script", rendered)
+        self.assertNotIn("<button", rendered)
+        self.assertNotIn('type="radio"', rendered)
+        for rule in ("scroll-snap-type:x mandatory", "scroll-timeline:--dw-scrub x",
+                     "timeline-scope:--dw-scrub", "@supports (animation-timeline:scroll())"):
+            self.assertIn(rule, rendered)
+        cards = re.findall(r"<li>(.*?)</li>", rendered)
+        self.assertEqual(len(cards), 11)
+        self.assertIn("<b>モデル時刻 6</b>", cards[6])
+        self.assertEqual(re.findall(r"</i>[^<]* ([0-9.]+)</span>", cards[6]), ["86.466", "74.839", "63.212"])
+        svg = base64.b64decode(re.search(r'base64,([^"]+)"', rendered).group(1))
+        self.assertEqual(svg, figure_svg(multi_series_figure(**args)))  # the image itself is unchanged
+        root = ET.fromstring(svg)
+        width, height = float(root.get("width")), float(root.get("height"))
+        area = next(root.iter("{http://www.w3.org/2000/svg}clipPath"))[0]
+        left, top, w, h = (float(area.get(k)) for k in ("x", "y", "width", "height"))
+        pct = lambda v, whole: f"{round(v / whole * 100, 3)}%"
+        cursor = re.search(r"@keyframes dw-[0-9a-f]{12}-x\{((?:[^{}]|\{[^}]*\})*)\}", rendered).group(1)
+        self.assertTrue(cursor.startswith(f"0.0%{{left:{pct(left, width)}}}"), cursor)
+        self.assertTrue(cursor.endswith(f"100.0%{{left:{pct(left + w, width)}}}"), cursor)
+        # The lines run from 0 (the bottom) to 96.433 (the top), so the dots sit on them.
+        frames = dict(re.findall(r"@keyframes dw-[0-9a-f]{12}-(\w+)\{((?:[^{}]|\{[^}]*\})*)\}", rendered))
+        lowest = re.search(r"30.0%\{[^}]*top:([0-9.]+%)", frames["2"]).group(1)
+        highest = re.search(r"100.0%\{[^}]*top:([0-9.]+%)", frames["0"]).group(1)
+        self.assertEqual((lowest, highest), (pct(top + h, height), pct(top, height)))
+
+    def test_scroll_strip_keeps_gaps_escapes_names_and_skips_what_is_not_numeric_x(self):
+        gap = figure_fence_html(self.body("series", dict(x=[0, 1, 2], y=[1, None, 3], name="<b>観測</b>")))
+        self.assertIn("&lt;b&gt;観測&lt;/b&gt; —</span>", gap)
+        self.assertIn("50.0%{left:", gap)
+        self.assertRegex(gap, r"50\.0%\{left:[0-9.]+%;top:[0-9.]+%;opacity:0\}")
+        self.assertNotIn("<b>観測</b>", gap)
+        for kind, args in (("series", dict(x=["a", "b"], y=[1, 2])), ("series", dict(x=[1], y=[1])),
+                           ("graph", dict(nodes=["a", "b"], edges=[["a", "b"]]))):
+            with self.subTest(kind=kind, args=args):
+                plain = figure_fence_html(self.body(kind, args))
+                self.assertNotIn("dw-scrub", plain)
+                self.assertTrue(plain.startswith('<figure class="dragowing-figure"><img '))
+
     def test_hostile_text_remains_image_data(self):
         body = self.body("bar", dict(labels=["<script>"], values=[3],
                                     title='"><script>alert(1)</script>'))

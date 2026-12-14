@@ -1,0 +1,139 @@
+"""🖥️ The same dragowing-figure fence drawn as plain terminal text."""
+import unittest
+
+from dragowing import FIGURE_KINDS, figure_fence_text, figure_markdown
+
+
+def body(kind, **args):
+    return "\n".join(figure_markdown(kind, **args).splitlines()[1:-1])
+
+
+CASES = {
+    "bar": dict(labels=["改善前", "改善後"], values=[12.8, 3.2], orientation="h",
+                value_suffix=" 秒", title="処理時間"),
+    "stacked-bar": dict(labels=["前回", "今回"], series=[
+        {"name": "継承", "values": [100, 85]}, {"name": "直接", "values": [0, 5]}], value_suffix=" 件"),
+    "series": dict(x=[0, 1, 2], y=[0, None, 2]),
+    "multi-series": dict(series=[{"name": "上側", "x": [0, 1], "y": [0, 1]},
+                                 {"name": "下側", "x": [0, 1], "y": [0, -1]}], title="2 曲線"),
+    "gif-series": dict(series=[{"name": "a", "x": list(range(300)), "y": [i % 7 for i in range(300)]}]),
+    "needle": dict(value=3, lo=0, hi=10, unit="℃", title="温度"),
+    "matrix": dict(x=["A", "B"], y=["X", "Y"], z=[[1, None], [3, 4]]),
+    "graph": dict(nodes=["a", "b"], edges=[["a", "b"]], directed=True,
+                  edge_labels=["承認"], node_labels={"a": "申請", "b": "確認"}),
+    "grid-height": dict(matrix=[[1, 2], [3, 4]]),
+}
+
+
+class FigureTextTests(unittest.TestCase):
+    def test_every_kind_has_a_text_form_within_the_width(self):
+        self.assertEqual(set(CASES), set(FIGURE_KINDS))
+        for kind, args in CASES.items():
+            with self.subTest(kind=kind):
+                text = figure_fence_text(body(kind, **args), width=40)
+                self.assertTrue(text.startswith("📊 "))
+                self.assertNotIn("\x1b", text)
+                self.assertNotIn("<", text)
+                if kind in ("series", "multi-series", "gif-series", "needle"):
+                    self.assertTrue(all(len(line) <= 40 for line in text.splitlines()), text)
+
+    def test_constructor_formatting_and_relations_are_kept(self):
+        bar = figure_fence_text(body("bar", **CASES["bar"]))
+        self.assertIn("📊 処理時間", bar)
+        self.assertIn("█ 12.8 秒", bar)
+        self.assertIn("改善後 │", bar)
+        self.assertIn("申請 → 確認 (承認)", figure_fence_text(body("graph", **CASES["graph"])))
+        self.assertIn("3℃", figure_fence_text(body("needle", **CASES["needle"])))
+        matrix = figure_fence_text(body("matrix", **CASES["matrix"]))
+        self.assertIn("X ░ ·", matrix)
+        self.assertIn("Y ▓ █", matrix)
+
+    def test_exact_observations_are_not_sparkline_samples(self):
+        # Portfolio docs/nephron-filtration.md at 395e492: same three conditions
+        # and observed values at t=0, 3, 10 (no invented MRI data).
+        record = dict(title="観測槽に到達した累積量", x_title="モデル時刻", y_title="累積到達量",
+                      series=[
+                          dict(name="腎モデル・混合のみ", x=[0, 3, 10], y=[0, 63.212, 96.433]),
+                          dict(name="腎モデル・半分が遅延", x=[0, 3, 10], y=[0, 31.606, 93.368]),
+                          dict(name="腎モデル・すべて遅延", x=[0, 3, 10], y=[0, 0, 90.303]),
+                      ])
+        text = figure_fence_text(body("multi-series", **record), width=40)
+        self.assertLess(text.index("系列1: 腎モデル・混合のみ"), text.index("系列2: 腎モデル・半分が遅延"))
+        self.assertLess(text.index("系列2: 腎モデル・半分が遅延"), text.index("系列3: 腎モデル・すべて遅延"))
+        self.assertIn("モデル時刻 | 累積到達量", text)
+        for value in ("3 | 63.212", "3 | 31.606", "3 | 0", "10 | 96.433", "10 | 93.368", "10 | 90.303"):
+            self.assertIn(value, text)
+        xs = list(range(100))
+        ys = [0] * len(xs)
+        ys[97], ys[98], ys[99] = None, -1.23456789, 2
+        text = figure_fence_text(body("series", x=xs, y=ys), width=24)
+        self.assertIn("97 | 欠測", text)
+        self.assertIn("98 | -1.23456789", text)
+        self.assertIn("99 | 2", text)
+
+    def test_exact_matrix_bars_and_needle_format(self):
+        matrix = figure_fence_text(body("matrix", x=["列A", "列B"], y=["行A"],
+                                        z=[[None, -1.23456789]], color_range=[-2, 2]))
+        self.assertIn("行A | 列A | 欠測", matrix)
+        self.assertIn("行A | 列B | -1.23456789", matrix)
+        self.assertIn("色範囲: -2 … 2", matrix)
+        bars = figure_fence_text(body("stacked-bar", labels=["差分"], barmode="relative",
+                                      series=[{"name": "減少", "values": [-2.125]},
+                                              {"name": "増加", "values": [3]}],
+                                      value_suffix=" L", value_format=".1f"))
+        self.assertIn("差分 | -2.125 | 3", bars)
+        self.assertIn("-2.1 L", bars)
+        self.assertIn("増加", bars)
+        needle = figure_fence_text(body("needle", lo=-10, hi=10, value=-1.25, unit="℃",
+                                        value_format=".1f", ticks=[-10, -2, 0, 10], tick_format=".1f"))
+        self.assertIn("-1.2℃", needle)
+        self.assertIn("実数値: -1.25℃", needle)
+        self.assertIn("目盛り: -10.0, -2.0, 0.0, 10.0", needle)
+
+    def test_explicit_ascii_provider_owns_tables_and_wide_lines(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        table = Mock(return_value="既存の表")
+        box = Mock(return_value="既存の幅調整")
+        provider = SimpleNamespace(display_width=lambda text: len(text),
+                                   render_table=table, generate_box=box)
+        text = figure_fence_text(body("series", x=[1, 2], y=[None, -3]),
+                                 width=40, ascii_artist=provider)
+        table.assert_called_once_with([("1", "欠測"), ("2", "-3")], headers=("x", "y"), style="single")
+        self.assertIn("既存の表", text)
+        figure_fence_text(body("bar", labels=["長い名前" * 20], values=[1]),
+                          width=24, ascii_artist=provider)
+        box.assert_called()
+        self.assertTrue(all(c.kwargs == {"width": 24, "padding": 0} for c in box.call_args_list))
+
+    def test_empty_series_and_bar_and_graph_record(self):
+        self.assertIn("実数値", figure_fence_text(body("bar", labels=[], values=[])))
+        self.assertIn("数値観測なし", figure_fence_text(body("series", x=[], y=[])))
+        result = figure_fence_text(body("graph", nodes=["a", "b"], edges=[["a", "b"]],
+                                        values=[-2, 3], node_labels={"a": "申請", "b": "確認"},
+                                        directed=True))
+        self.assertIn("a | 申請 | -2", result)
+        self.assertIn("b | 確認 | 3", result)
+        self.assertIn("申請 → 確認", result)
+
+    def test_line_charts_read_each_x_as_a_row_like_the_page_strip(self):
+        text = figure_fence_text(body("multi-series", x_title="モデル時刻", series=[
+            {"name": "混合のみ", "x": [0, 3, 6], "y": [0, 63.212, 86.466]},
+            {"name": "すべて遅延", "x": [0, 3, 6], "y": [0, 0, None]}]), width=40)
+        lines = text.splitlines()
+        self.assertIn("① 混合のみ  ② すべて遅延", lines)
+        start = lines.index("モデル時刻 │      ①  ②")
+        self.assertEqual(lines[start + 2:start + 5], ["0          │      0  0", "3          │ 63.212  0",
+                                                      "6          │ 86.466  ·"])
+        single = figure_fence_text(body("series", x=[0, 1], y=[0.1, 0.30000000000000004], name="観測"))
+        self.assertIn("1 │  0.3", single)
+
+    def test_the_same_checks_as_the_page(self):
+        with self.assertRaises(ValueError):
+            figure_fence_text('{"kind": "pie", "args": {}}')
+        with self.assertRaises(ValueError):
+            figure_fence_text(body("bar", labels=["a"], values=[1]), width=8)
+
+
+if __name__ == "__main__":
+    unittest.main()

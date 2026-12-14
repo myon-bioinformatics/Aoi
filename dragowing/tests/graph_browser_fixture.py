@@ -2,6 +2,7 @@
 import base64
 from itertools import product
 import json
+import re
 from pathlib import Path
 import sys
 from unittest import TestCase
@@ -11,7 +12,7 @@ from btklib.element_overlay import render_svg_overlay
 from btklib.platform_adapter import evaluate_layout_checkpoint, horizontal_scroll_checkpoint, layout_checkpoint
 from btklib.svg_text import evaluate_svg_text, observe_svg_text
 from playwright.sync_api import sync_playwright
-from dragowing import figure_markdown, figure_fence_html, figure_svg, graph_figure
+from dragowing import figure_markdown, figure_fence_html, figure_svg, graph_figure, multi_series_figure
 
 args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["a", "b"], ["b", "a"],
             ["a", "a"], ["a", "a"], ["b", "c"]], positions={"a": [0, 0], "b": [3, 0], "c": [3, 2]},
@@ -630,6 +631,59 @@ def check_review(browser, directory):
     (directory / "review-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
 
 
+def check_scrub(browser, directory):
+    """🎚️ A line chart's x moves by scrolling one strip: the cursor and the dots follow it on the lines, with no script."""
+    from pswlib import render_market
+
+    series = [{"name": "混合のみ", "x": list(range(11)),
+               "y": [0, 28.347, 48.658, 63.212, 73.64, 81.112, 86.466, 90.303, 93.052, 95.021, 96.433]},
+              {"name": "すべて遅延", "x": list(range(11)),
+               "y": [0, 0, 0, 0, 28.347, 48.658, 63.212, 73.64, 81.112, 86.466, 90.303]}]
+    fence = figure_fence_html("\n".join(figure_markdown("multi-series", series=series, x_title="モデル時刻",
+                                                          title="観測槽").splitlines()[1:-1]))
+    page_html = directory / "scrub.html"
+    page_html.write_text('<!doctype html><html lang="ja"><meta charset="utf-8">'
+                         '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                         f"<style>body{{margin:{BODY_MARGIN}px;font-family:Meiryo,sans-serif}}"
+                         + render_market.fragment_css(fence) + "</style><body>" + fence + "</body></html>",
+                         encoding="utf-8")
+    checks = []
+    for profile, width, height in (("desktop", 1280, 720), ("mobile", 320, 848)):
+        page = browser.new_page(viewport={"width": width, "height": height})
+        page.set_default_timeout(10000)
+        try:
+            page.goto(page_html.resolve().as_uri(), wait_until="load")
+            assert page.evaluate("CSS.supports('animation-timeline', 'scroll()')")
+            assert page.evaluate("document.querySelector('.dw-plot img').naturalWidth") == 700
+            for step in (0, 3, 6, 10):
+                page.evaluate("n => { const s = document.querySelector('.dw-read'); s.scrollLeft = n * s.clientWidth }", step)
+                page.wait_for_timeout(200)
+                seen = page.evaluate("""() => {
+                  const s = document.querySelector('.dw-read'), plot = document.querySelector('.dw-plot').getBoundingClientRect();
+                  const at = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2 - plot.left, r.top + r.height / 2 - plot.top] };
+                  return {index: Math.round(s.scrollLeft / s.clientWidth), plot: [plot.width, plot.height],
+                          cursor: at(document.querySelector('.dw-cursor'))[0],
+                          dots: [...document.querySelectorAll('.dw-dot')].map(at),
+                          card: s.children[Math.round(s.scrollLeft / s.clientWidth)].textContent} }""")
+                # The plot area of the 700×500 image: 80px on the left and the right margin the legend takes.
+                svg = figure_svg(multi_series_figure(series=series, x_title="モデル時刻", title="観測槽")).decode()
+                left, top, plot_w, plot_h = map(float, re.search(
+                    r'<clipPath id="plot-area-0"><rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"', svg).groups())
+                scale = seen["plot"][0] / 700
+                assert seen["index"] == step, seen
+                assert abs(seen["cursor"] - (left + step / 10 * plot_w) * scale) <= 1.5, seen
+                for (x, y), trace in zip(seen["dots"], series):
+                    value = trace["y"][step]
+                    assert abs(x - (left + step / 10 * plot_w) * scale) <= 1.5, seen
+                    assert abs(y - (top + (96.433 - value) / 96.433 * plot_h) * scale) <= 1.5, seen
+                assert f"モデル時刻 {step}" in seen["card"] and str(series[0]["y"][step]) in seen["card"], seen
+                page.screenshot(path=str(directory / f"scrub-{profile}-{step}.png"))
+            checks.append({"profile": profile, "width": width, "steps": [0, 3, 6, 10], "cursor_and_dots": "pass"})
+        finally:
+            page.close()
+    (directory / "scrub-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
+
+
 def capture(directory):
     with sync_playwright() as pw:
         found = find_browser("chromium", pw.chromium.executable_path)
@@ -666,6 +720,7 @@ def capture(directory):
                             json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                         page.close()
             check_review(browser, directory)
+            check_scrub(browser, directory)
         finally:
             browser.close()
 

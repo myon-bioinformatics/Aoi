@@ -991,7 +991,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1634,
+      "attribute_uses": 1635,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1006,7 +1006,7 @@
         "mark.skipif": 12,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 658,
+        "raises": 659,
         "skip": 6
       },
       "by_tree": {
@@ -1067,7 +1067,7 @@
           "import_sites": 11
         },
         "pythdragoras": {
-          "attribute_uses": 200,
+          "attribute_uses": 201,
           "attributes": {
             "UsageError": 2,
             "approx": 50,
@@ -1076,7 +1076,7 @@
             "importorskip": 1,
             "mark.parametrize": 44,
             "mark.skipif": 2,
-            "raises": 90,
+            "raises": 91,
             "skip": 2
           },
           "dynamic_import_sites": 0,
@@ -2356,7 +2356,8 @@
       "attributes": {
         "fail": 1,
         "mark.parametrize": 2,
-        "mark.skipif": 1
+        "mark.skipif": 1,
+        "raises": 1
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_fleet.py",

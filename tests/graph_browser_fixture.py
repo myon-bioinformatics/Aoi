@@ -702,6 +702,17 @@ def check_steps(browser, directory):
                                        re.findall(r'<circle cx="([^"]+)" cy="([^"]+)"', svg)[:4]]))
     expected = {0: [("a", True), (None, False)], 1: [("sw", True), (None, False)], 2: [("b", True), ("c", True)],
                 3: [("sw", True), ("c", False)], 4: [("a", True), ("c", False)]}
+    def check_step(seen, step, packets):
+        scale = seen["plot"][0] / 700
+        assert seen["index"] == step, seen
+        assert len(seen["packets"]) == len(packets), ("packet count", seen)
+        for (x, y, opacity), (where, shown) in zip(seen["packets"], packets):
+            assert (0.99 < opacity <= 1) if shown else (0 <= opacity < 0.01), seen
+            if shown:
+                cx, cy = centers[where]
+                assert abs(x - cx * scale) <= 1.5 and abs(y - cy * scale) <= 1.5, (step, where, seen)
+        assert seen["card"] == ("出発前" if step == 0 else args["steps"][step - 1]["text"]), seen
+
     page_html = directory / "steps.html"
     page_html.write_text('<!doctype html><html lang="ja"><meta charset="utf-8">'
                          '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -714,6 +725,7 @@ def check_steps(browser, directory):
         page.set_default_timeout(10000)
         try:
             page.goto(page_html.resolve().as_uri(), wait_until="load")
+            rejected = []
             for step, packets in expected.items():
                 page.evaluate("n => { const s = document.querySelector('.dw-read'); s.scrollLeft = n * s.clientWidth }", step)
                 page.wait_for_timeout(200)
@@ -722,17 +734,33 @@ def check_steps(browser, directory):
                   const at = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2 - plot.left, r.top + r.height / 2 - plot.top] };
                   return {index: Math.round(s.scrollLeft / s.clientWidth), plot: [plot.width, plot.height],
                           packets: [...document.querySelectorAll('.dw-packet')].map(e => [...at(e), +getComputedStyle(e).opacity]),
-                          card: s.children[Math.round(s.scrollLeft / s.clientWidth)].textContent} }""")
-                scale = seen["plot"][0] / 700
-                assert seen["index"] == step, seen
-                for (x, y, opacity), (where, shown) in zip(seen["packets"], packets):
-                    assert (opacity > 0.99) is shown, seen
-                    if shown:
-                        cx, cy = centers[where]
-                        assert abs(x - cx * scale) <= 1.5 and abs(y - cy * scale) <= 1.5, (step, where, seen)
-                assert step == 0 and "出発前" in seen["card"] or args["steps"][step - 1]["text"] in seen["card"], seen
+                          card: s.children[Math.round(s.scrollLeft / s.clientWidth)].querySelector("span").textContent} }""")
+                check_step(seen, step, packets)
+                # Reuse the actual browser receipt; never observe again merely
+                # to check an independently mutated projection of that receipt.
+                faults = {}
+                if step == 0:
+                    faults = {
+                        "wrong-start-card": dict(seen, card=args["steps"][-1]["text"]),
+                        "partly-visible-hidden-packet": dict(seen, packets=[
+                            seen["packets"][0], [*seen["packets"][1][:2], 0.5]]),
+                    }
+                elif step == 2:
+                    faults = {
+                        "empty-packets": dict(seen, packets=[]),
+                        "missing-packet": dict(seen, packets=seen["packets"][:-1]),
+                        "extra-packet": dict(seen, packets=seen["packets"] + seen["packets"][-1:]),
+                        "swapped-packets": dict(seen, packets=seen["packets"][::-1]),
+                    }
+                for fault, altered in faults.items():
+                    with TestCase().assertRaises(AssertionError, msg=fault):
+                        check_step(altered, step, packets)
+                    rejected.append(fault)
+                check_step(seen, step, packets)
                 page.screenshot(path=str(directory / f"steps-{profile}-{step}.png"))
-            checks.append({"profile": profile, "width": width, "steps": list(expected), "packets": "pass"})
+            assert len(rejected) == 6, rejected
+            checks.append({"profile": profile, "width": width, "steps": list(expected), "packets": "pass",
+                           "rejected_observation_mutations": rejected})
         finally:
             page.close()
     (directory / "steps-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")

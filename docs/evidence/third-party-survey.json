@@ -543,14 +543,48 @@
       "files": 1,
       "import_sites": 1
     },
-    "ontolib": {
-      "attribute_uses": 3,
+    "onto": {
+      "attribute_uses": 4,
       "attributes": {
+        "Graph": 2,
+        "__file__": 2
+      },
+      "by_tree": {
+        "nagoyaction": {
+          "attribute_uses": 4,
+          "attributes": {
+            "Graph": 2,
+            "__file__": 2
+          },
+          "dynamic_import_sites": 0,
+          "files": 2,
+          "import_sites": 2
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 2,
+      "dynamic_import_sites": 0,
+      "files": 2,
+      "import_sites": 2
+    },
+    "ontolib": {
+      "attribute_uses": 5,
+      "attributes": {
+        "graph_algorithms.critical_path": 2,
         "knowledgegraph": 1,
         "knowledgegraph.search": 1,
         "knowledgegraph.vector_index": 1
       },
       "by_tree": {
+        "nagoyaction": {
+          "attribute_uses": 2,
+          "attributes": {
+            "graph_algorithms.critical_path": 2
+          },
+          "dynamic_import_sites": 0,
+          "files": 2,
+          "import_sites": 2
+        },
         "queryu": {
           "attribute_uses": 3,
           "attributes": {
@@ -564,10 +598,10 @@
         }
       },
       "declared": [],
-      "distinct_attributes": 3,
+      "distinct_attributes": 4,
       "dynamic_import_sites": 0,
-      "files": 2,
-      "import_sites": 2
+      "files": 4,
+      "import_sites": 4
     },
     "ortools": {
       "attribute_uses": 2,
@@ -873,14 +907,14 @@
           "attributes": {},
           "dynamic_import_sites": 0,
           "files": 1,
-          "import_sites": 1
+          "import_sites": 2
         }
       },
       "declared": [],
       "distinct_attributes": 0,
       "dynamic_import_sites": 0,
       "files": 1,
-      "import_sites": 1
+      "import_sites": 2
     },
     "pycountry": {
       "attribute_uses": 1,
@@ -1648,7 +1682,7 @@
       "attributes": {},
       "dynamic_lines": [],
       "file": "dragowing/tests/graph_browser_fixture.py",
-      "import_sites": 1,
+      "import_sites": 2,
       "package": "pswlib",
       "tree": "dragowing"
     },
@@ -1932,6 +1966,27 @@
     },
     {
       "attributes": {
+        "Graph": 1,
+        "__file__": 1
+      },
+      "dynamic_lines": [],
+      "file": "nagoyaction/tests/test_pipeline_xray.py",
+      "import_sites": 1,
+      "package": "onto",
+      "tree": "nagoyaction"
+    },
+    {
+      "attributes": {
+        "graph_algorithms.critical_path": 1
+      },
+      "dynamic_lines": [],
+      "file": "nagoyaction/tests/test_pipeline_xray.py",
+      "import_sites": 1,
+      "package": "ontolib",
+      "tree": "nagoyaction"
+    },
+    {
+      "attributes": {
         "fail": 11,
         "mark.parametrize": 20,
         "raises": 17
@@ -1952,6 +2007,27 @@
       "file": "nagoyaction/tests/test_research_digest.py",
       "import_sites": 1,
       "package": "pytest",
+      "tree": "nagoyaction"
+    },
+    {
+      "attributes": {
+        "Graph": 1,
+        "__file__": 1
+      },
+      "dynamic_lines": [],
+      "file": "nagoyaction/tests/test_rfp_workflow.py",
+      "import_sites": 1,
+      "package": "onto",
+      "tree": "nagoyaction"
+    },
+    {
+      "attributes": {
+        "graph_algorithms.critical_path": 1
+      },
+      "dynamic_lines": [],
+      "file": "nagoyaction/tests/test_rfp_workflow.py",
+      "import_sites": 1,
+      "package": "ontolib",
       "tree": "nagoyaction"
     },
     {

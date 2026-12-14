@@ -72,6 +72,19 @@ class FigureTextTests(unittest.TestCase):
         self.assertIn("98 | -1.23456789", text)
         self.assertIn("99 | 2", text)
 
+    def test_shared_axis_unit_is_preserved_for_multiple_series(self):
+        # Unlike a single-series table, multi-series headers are series names,
+        # so the common y-axis quantity and unit need their own line.
+        source = body("multi-series", x_title="時刻 (s)", y_title="累積到達量 (L)",
+                      series=[{"name": "先", "x": [0, 3], "y": [0, 63.212]},
+                              {"name": "後", "x": [0, 3], "y": [None, -1.25]}])
+        text = figure_fence_text(source, width=40)
+        self.assertIn("y軸: 累積到達量 (L)", text)
+        self.assertIn("時刻 (s) | 先 | 後", text)
+        self.assertIn("0 | 0 | 欠測", text)
+        self.assertIn("3 | 63.212 | -1.25", text)
+        self.assertNotIn("\x1b", text)
+
     def test_exact_matrix_bars_and_needle_format(self):
         matrix = figure_fence_text(body("matrix", x=["列A", "列B"], y=["行A"],
                                         z=[[None, -1.23456789]], color_range=[-2, 2]))

@@ -3067,6 +3067,8 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             xs = trace["x"]
             if xs:
                 lines.append(f"{' ' * (name_w + 1) if name_w else ''}x: {num(xs[0])} … {num(xs[-1])}")
+        if args.get("y_title"):
+            lines.append(f"y軸: {args['y_title']}")
         lines.append(f"y: {num(lo)} … {num(hi)}" if values else "y: 数値観測なし")
         # 🎚️ One exact table, read like the page's scroll strip: one x per row, one column per series.
         # Nothing is sampled or rounded; a series with two points at one x shows both, in input order.

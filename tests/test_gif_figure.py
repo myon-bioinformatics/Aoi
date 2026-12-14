@@ -6,7 +6,7 @@ import re
 import unittest
 from unittest.mock import patch
 
-from draglib.gif import encode_gif, series_gif_bytes
+from draglib.gif import _draw_dot, encode_gif, series_gif_bytes
 from dragowing import figure_fence_html, figure_fence_spec, figure_svg, gif_series_figure
 
 
@@ -94,6 +94,73 @@ class GifFigureTests(unittest.TestCase):
             series_gif_bytes([{"x": [0.0, 1.0], "y": [0.0, float("nan")]}])
         with self.assertRaises(ValueError):
             series_gif_bytes([{"x": [0.0, 1.0], "y": [0.0, 1.0]}], smear="yes")  # type: ignore[arg-type]
+
+    def test_smear_follows_turns_returns_and_duplicate_vertices(self) -> None:
+        # 160x120 with pad=16 projects the corner to (80, 16).
+        cases = (
+            ([0, 1, 2, 2, 2], [0, 1, 0, 0, 0],
+             [(48, 60, 2, 9), (80, 16, 3, 4), (112, 60, 3, 4)], (144, 104)),
+            ([0, 1, 0, 0, 0], [0, 1, 0, 0, 0],
+             [(80, 60, 2, 9), (144, 16, 3, 4), (80, 60, 3, 4)], (16, 104)),
+            ([0, 0, 1, 1, 2, 2, 2, 2, 2], [0, 0, 1, 1, 0, 0, 0, 0, 0],
+             [(48, 60, 2, 9), (80, 16, 3, 4), (112, 60, 3, 4)], (144, 104)),
+            ([0, 1, 3, 3, 3], [0, 0, 0, 0, 0],
+             [(48, 104, 2, 9), (80, 104, 3, 4), (112, 104, 3, 4)], (144, 104)),
+        )
+        for xs, ys, trail, head in cases:
+            with self.subTest(xs=xs, ys=ys):
+                data = [{"x": xs, "y": ys, "color": "cyan"}]
+                with patch("draglib.gif._draw_dot", wraps=_draw_dot) as dots:
+                    series_gif_bytes(data, width=160, height=120, frames=2, smear=True)
+                self.assertEqual([call.args[3:] for call in dots.call_args_list],
+                                 [*trail, (*head, 4, 4), (*head, 2, 10), (*head, 4, 4)])
+
+    def test_smear_uses_previous_rendered_limit_and_stationary_frames(self) -> None:
+        options = {"width": 160, "height": 120, "frames": 8, "delay_cs": 8}
+        data = [{"x": [0, 1], "y": [0, 1], "color": "cyan"}]
+        with patch("draglib.gif._draw_dot", wraps=_draw_dot) as dots:
+            series_gif_bytes(data, **options, smear=True)
+        calls = [call.args[3:] for call in dots.call_args_list]
+        self.assertEqual(calls[:5], [(48, 82, 2, 9), (80, 60, 3, 4), (112, 38, 3, 4),
+                                    (144, 16, 4, 4), (144, 16, 2, 10)])
+        self.assertEqual(calls[5:], [(144, 16, 4, 4)] * 7)
+        stationary = [{"x": [1, 1, 1], "y": [2, 2, 2]}]
+        self.assertEqual(series_gif_bytes(stationary, **options, smear=True),
+                         series_gif_bytes(stationary, **options))
+
+    def test_smear_preserves_multiseries_frames_delay_and_size(self) -> None:
+        options = {"width": 160, "height": 120, "frames": 2, "delay_cs": 8}
+        data = [
+            {"x": [0, 1, 2, 2, 2], "y": [0, 1, 0, 0, 0], "color": "cyan"},
+            {"x": [0, 1, 2, 2, 2], "y": [1, 0, 1, 1, 1], "color": "green"},
+        ]
+        with patch("draglib.gif._draw_dot", wraps=_draw_dot) as dots, \
+             patch("draglib.gif.encode_gif", wraps=encode_gif) as encoder:
+            smeared = series_gif_bytes(data, **options, smear=True)
+        calls = [call.args[3:] for call in dots.call_args_list]
+        self.assertEqual(calls[:10], [
+            (48, 60, 2, 9), (80, 16, 3, 4), (112, 60, 3, 4), (144, 104, 4, 4), (144, 104, 2, 10),
+            (48, 60, 2, 9), (80, 104, 3, 6), (112, 60, 3, 6), (144, 16, 4, 6), (144, 16, 2, 10),
+        ])
+        self.assertEqual(calls[10:], [(144, 104, 4, 4), (144, 16, 4, 6)])
+        encoder.assert_called_once()
+        frames = encoder.call_args.args[0]
+        self.assertEqual(len(frames), options["frames"])
+        self.assertEqual(encoder.call_args.kwargs["delay_cs"], options["delay_cs"])
+        self.assertEqual(encoder.call_args.kwargs["loop"], 0)
+        self.assertEqual(frames[0][60 * 160 + 48], 9)
+        self.assertEqual(frames[0][104 * 160 + 144], 10)
+        self.assertEqual(frames[0][16 * 160 + 144], 10)
+        # A stationary interval is rendered exactly as the plain frame.
+        with patch("draglib.gif.encode_gif", wraps=encode_gif) as plain_encoder:
+            plain = series_gif_bytes(data, **options)
+        self.assertEqual(frames[1], plain_encoder.call_args.args[0][1])
+        self.assertEqual(len(plain_encoder.call_args.args[0]), len(frames))
+        self.assertEqual(plain_encoder.call_args.kwargs["delay_cs"] * len(frames),
+                         encoder.call_args.kwargs["delay_cs"] * len(frames))
+        self.assertNotEqual(smeared, plain)
+        # Broad fixture-specific size guard, not a global compression promise.
+        self.assertLess(len(smeared), 2 * len(plain))
 
     def test_gif_series_smear_changes_fast_frames_and_validates_fence(self) -> None:
         base_args = {

@@ -92,6 +92,30 @@ class GifFigureTests(unittest.TestCase):
             series_gif_bytes([{"x": [0.0], "y": [0.0]}])
         with self.assertRaises(ValueError):
             series_gif_bytes([{"x": [0.0, 1.0], "y": [0.0, float("nan")]}])
+        with self.assertRaises(ValueError):
+            series_gif_bytes([{"x": [0.0, 1.0], "y": [0.0, 1.0]}], smear="yes")  # type: ignore[arg-type]
+
+    def test_gif_series_smear_changes_fast_frames_and_validates_fence(self) -> None:
+        base_args = {
+            "series": [
+                {"name": "step", "x": [0.0, 0.25, 0.5, 0.75, 1.0], "y": [0.0, 0.1, 1.0, 1.0, 1.0], "color": "#38bdf8"},
+            ],
+            "width": 200,
+            "height": 120,
+            "frames": 6,
+            "delay_cs": 8,
+        }
+        plain_html = figure_fence_html(json.dumps({"kind": "gif-series", "args": base_args}))
+        smear_args = {**base_args, "smear": True}
+        smear_spec = figure_fence_spec(json.dumps({"kind": "gif-series", "args": smear_args}))
+        self.assertTrue(smear_spec["layout"]["meta"]["gif"]["smear"])
+        smear_html = figure_fence_html(json.dumps({"kind": "gif-series", "args": smear_args}))
+        self.assertNotEqual(plain_html, smear_html)
+        match = re.search(r'src="data:image/gif;base64,([^"]+)"', smear_html)
+        self.assertIsNotNone(match)
+        decoded = base64.b64decode(match.group(1))
+        self.assertTrue(decoded.startswith(b"GIF89a"))
+        self.assertTrue(decoded.endswith(b"\x3B"))
 
 
 if __name__ == "__main__":

@@ -173,9 +173,11 @@ def _draw_dot(buf: bytearray, width: int, height: int, cx: int, cy: int, radius:
                     buf[py * width + px] = color
 
 
-def _prepare_series(series, *, width, height, frames, delay_cs):
+def _prepare_series(series, *, width, height, frames, delay_cs, smear=False):
     """Validate the GIF contract without allocating or rendering any frames."""
     _validate_delay_cs(delay_cs)
+    if type(smear) is not bool:
+        raise ValueError("smear must be a boolean")
     if not isinstance(series, (list, tuple)) or not series:
         raise ValueError("at least one series is required")
     if type(frames) is not int or not (2 <= frames <= 120):
@@ -221,10 +223,11 @@ def series_gif_bytes(
     height: int = 200,
     frames: int = 24,
     delay_cs: int = 8,
+    smear: bool = False,
 ) -> bytes:
     """Rasterize progressive multi-series trajectory frames into an animated GIF."""
     parsed, x_min, x_max, y_min, y_max = _prepare_series(
-        series, width=width, height=height, frames=frames, delay_cs=delay_cs,
+        series, width=width, height=height, frames=frames, delay_cs=delay_cs, smear=smear,
     )
     pad = 16
     plot_w = width - 2 * pad
@@ -248,6 +251,7 @@ def series_gif_bytes(
     gif_frames: list[bytes] = []
     for f_idx in range(1, frames + 1):
         frac = f_idx / frames
+        prev_frac = (f_idx - 1) / frames
         frame = bytearray(bg)
         for xs, ys, color in parsed:
             limit = max(1, int(round(frac * (len(xs) - 1))))
@@ -256,6 +260,17 @@ def series_gif_bytes(
                 x1, y1 = to_px(xs[i + 1], ys[i + 1])
                 _draw_line(frame, width, height, x0, y0, x1, y1, color)
             mx, my = to_px(xs[limit], ys[limit])
+            if smear:
+                prev_limit = max(0, int(round(prev_frac * (len(xs) - 1))))
+                px0, py0 = to_px(xs[prev_limit], ys[prev_limit])
+                if (mx - px0) * (mx - px0) + (my - py0) * (my - py0) >= 9:
+                    for t, radius, trail_color in ((0.25, 2, 9), (0.5, 3, color), (0.75, 3, color)):
+                        sx = int(round(px0 + (mx - px0) * t))
+                        sy = int(round(py0 + (my - py0) * t))
+                        _draw_dot(frame, width, height, sx, sy, radius, trail_color)
+                    _draw_dot(frame, width, height, mx, my, 4, color)
+                    _draw_dot(frame, width, height, mx, my, 2, 10)
+                    continue
             _draw_dot(frame, width, height, mx, my, 4, color)
         gif_frames.append(bytes(frame))
 

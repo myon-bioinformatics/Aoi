@@ -1,4 +1,5 @@
 """Independent arithmetic oracle plus protocol and measurement checks."""
+import hashlib
 import importlib.util
 import math
 import os
@@ -6,6 +7,7 @@ import sys
 from pathlib import Path
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +21,37 @@ def load(name):
 
 @unittest.skipUnless(sys.platform == 'linux', 'Linux-only measurement harness')
 class MeasurementTests(unittest.TestCase):
+    def test_observer_bytes_are_recorded_and_mutation_rejected(self):
+        for mutate in (False, True):
+            with self.subTest(mutate=mutate), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / 'vendor').mkdir()
+                provider = root / 'vendor/yourself.py'
+                original = b'original observer'
+                provider.write_bytes(original)
+                for name in ('uv.lock', 'pyproject.toml', 'workload.py'):
+                    (root / name).write_bytes(b'fixture')
+                benchmark = load('benchmark')
+                output = root / 'output'
+
+                def fake_run(argv, **kwargs):
+                    if argv[0] == 'git' or argv[-1] == '--version':
+                        return SimpleNamespace(stdout='fixture\n')
+                    if mutate:
+                        provider.write_bytes(b'changed observer')
+                    raise RuntimeError('stop before installation')
+
+                with patch.object(benchmark, 'ROOT', root), \
+                     patch.object(benchmark, 'WORKLOAD', root / 'workload.py'), \
+                     patch.object(benchmark, 'run', side_effect=fake_run):
+                    with self.assertRaisesRegex(RuntimeError, 'stop before installation'):
+                        benchmark.benchmark(output, 'uv')
+                import json
+                result = json.loads((output / 'result.json').read_text())
+                self.assertEqual(result['input_sha256']['vendor/yourself.py'],
+                                 hashlib.sha256(original).hexdigest())
+                self.assertIs(result['inputs_unchanged'], not mutate)
+
     def test_disk_bytes_exclude_base_interpreter_symlink(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)

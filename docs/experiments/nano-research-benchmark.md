@@ -1,7 +1,7 @@
 # Feature-scoped research environment benchmark
 
 This opt-in Linux experiment runs the actual
-`pythdragoras/pythdragoras.py:cumulative_test` implementation with Polars. It is
+`pythdragoras/pythlib/season.py:cumulative_test` implementation with Polars. It is
 not another stdlib replacement, nor a benchmark of the whole Aoi research suite.
 Existing dependencies, lock, full development/oracle tests and CI remain intact.
 Parent PR #195 is separate; this experiment does not depend on its review state.
@@ -26,7 +26,8 @@ upgrade, source build, optional solver or dependency deletion is performed.
 Installation uses exported hashes and binary wheels only. Failure is recorded
 with null unmeasured values, logs and a failing exit; it never falls back to
 another version. Input SHA-256 values (manifest, lock, workload and the actual RSS observer
-loading chain: `aoi_paths.py`, `vendor/cli_args.py`, `vendor/yourself.py`) are
+loading chain: `aoi_paths.py`, `vendor/cli_args.py`, `vendor/yourself.py`, plus
+`pythdragoras/pythlib/season.py` and its imported `pythdragoras/pythdragoras.py`) are
 recorded and checked again after execution. A missing or unreadable input during
 recheck is not an unchanged input: the result retains the failure type and the
 run fails without recording the local path in that field.
@@ -60,7 +61,7 @@ run fails without recording the local path in that field.
   the existing 25 research tests remain an independent correctness check.
 
 Dedicated `nano-benchmark.yml` runs this comparison and oracle tests on PRs that
-change the experiment, workload, lock, or observer/loader paths. CI selects the
+change the experiment, workload, lock, calculation sources, or observer/loader paths. CI selects the
 interpreter explicitly from setup-uv's `UV_PYTHON` and provisions it before
 the timed experiment. The harness does not install project dependencies or
 download another interpreter and rejects a mismatched major/minor. It uploads

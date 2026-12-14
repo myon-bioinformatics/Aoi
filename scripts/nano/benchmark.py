@@ -79,7 +79,8 @@ def benchmark(output, uv, repeats=3, workers=4):
     output.mkdir(parents=True, exist_ok=False)
     workload_key = WORKLOAD.relative_to(ROOT).as_posix()
     pins = {n: digest(ROOT / n) for n in ('uv.lock', 'pyproject.toml', 'vendor/yourself.py',
-                                           'vendor/cli_args.py', 'aoi_paths.py', workload_key)}
+                                           'vendor/cli_args.py', 'aoi_paths.py', workload_key,
+                                           'pythdragoras/pythlib/season.py', 'pythdragoras/pythdragoras.py')}
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(('UV_', 'PIP_', 'PYTHON')) and k not in ('VIRTUAL_ENV', 'CONDA_PREFIX')}
     env.update(POLARS_MAX_THREADS='1', OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')

@@ -25,8 +25,11 @@ the same checkout's source is loaded directly. No new manifest, lock resolution,
 upgrade, source build, optional solver or dependency deletion is performed.
 Installation uses exported hashes and binary wheels only. Failure is recorded
 with null unmeasured values, logs and a failing exit; it never falls back to
-another version. Input SHA-256 values (manifest, lock and the actual vendored `yourself.py` RSS
-observer) are recorded and checked again after execution.
+another version. Input SHA-256 values (manifest, lock, workload and the actual RSS observer
+loading chain: `aoi_paths.py`, `vendor/cli_args.py`, `vendor/yourself.py`) are
+recorded and checked again after execution. A missing or unreadable input during
+recheck is not an unchanged input: the result retains the failure type and the
+run fails without recording the local path in that field.
 
 ## Definitions and limits
 

@@ -81,6 +81,15 @@ def test_no_vendor_dispatch_job_remains():
     collector = fleet.workflow_job(ROOT, "failure-identity")
     assert "needs: [resolve-vendor, test, actionlint, python-result-parity, follow-main]" in collector
     assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
+    assert "artifact-pattern: junit-py*" in collector  # 追従候補の JUnit（junit-follow-main-*）は製品の報告に混ぜない
+    follow = fleet.workflow_job(ROOT, "follow-main")
+    assert "junit-report: true" in follow
+    assert '--junitxml="$RUNNER_TEMP/follow-main-junit.xml"' in follow
+    candidate = fleet.workflow_job(ROOT, "follow-main-failure-identity")
+    assert "needs: [follow-main]" in candidate
+    assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in candidate
+    assert "junit-follow-main-{0}/follow-main-junit.xml" in candidate
+    assert "commit-sha: ${{ needs.follow-main.outputs.tested-commit-sha }}" in candidate
 
 
 def test_actions_use_reviewed_full_shas_and_version_comments():

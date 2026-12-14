@@ -133,7 +133,7 @@ jobs:
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
       expected-reports: '["junit-py3.12/junit.xml","junit-py3.15/junit.xml"]'
-      artifact-pattern: junit-*
+      artifact-pattern: junit-py*
       output-artifact: failure-identity
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -156,4 +156,19 @@ jobs:
     with:
       agents-check-cron: "0 0-6,8-23 * * *"
       node-version: "26.15.0"
-      check: uv run --locked pytest -q
+      junit-report: true
+      check: uv run --locked pytest -q --junitxml="$RUNNER_TEMP/follow-main-junit.xml"
+
+  # A red follow-main candidate keeps its own JUnit (junit-follow-main-<attempt>), apart from the product reports above.
+  follow-main-failure-identity:
+    needs: [follow-main]
+    if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
+    permissions:
+      contents: read
+      actions: read
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
+    with:
+      expected-reports: ${{ format('["junit-follow-main-{0}/follow-main-junit.xml"]', github.run_attempt) }}
+      output-artifact: ${{ format('follow-main-failure-identity-{0}', github.run_attempt) }}
+      producer-failed: ${{ contains(needs.*.result, 'failure') }}
+      commit-sha: ${{ needs.follow-main.outputs.tested-commit-sha }}

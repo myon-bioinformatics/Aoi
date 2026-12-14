@@ -215,7 +215,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: 6291dddec53fcfbb3818bd1bbde0d7bd15876b61
+          ref: b4210b4855dce954794a8c7d396c7eec4815f1f8
           path: .integration/TalkCompress
           sparse-checkout: |
             talkcompress.py
@@ -237,7 +237,20 @@ jobs:
           AOI_C004_ONTO_ROOT: ${{ github.workspace }}/.integration/OnTautoLogy
           AOI_C004_TALK_ROOT: ${{ github.workspace }}/.integration/TalkCompress
           AOI_C004_EVIDENCE_ROOT: ${{ github.workspace }}/build/test-results/c004
-        run: python -S -m unittest discover -s tests -p 'test_ssis_vacuum_real_integration.py' -v
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+        run: >-
+          uv run --locked --only-group dev --no-install-project --python ${{ matrix.python }}
+          python -m pytest -c pyproject.toml -q --noconftest tests/test_ssis_vacuum_real_integration.py
+          --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml
+      - name: Preserve raw C004 JUnit for failure identity
+        if: ${{ !cancelled() && steps.c004.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-c004-py${{ matrix.python }}
+          path: build/test-results/c004/c004-${{ matrix.python }}.xml
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
       - name: Preserve original C004 receipts and analysis even on test failure
         if: ${{ !cancelled() && steps.c004.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -328,14 +341,16 @@ jobs:
       actions: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
-      # Both report-producing jobs use the event commit checkout (PR merge commit).
+      # Report-producing jobs use the event commit checkout (PR merge commit).
       commit-sha: ${{ github.sha }}
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
+      # Include both C004 matrix reports whenever that job was selected, even on failure.
       # The heavy pytest lane reports only on a full run, the lab lane only when it ran.
       expected-reports: >-
-        ${{ format('["junit-py3.15/pytest-3.15.xml"{0}{1}]',
+        ${{ format('["junit-py3.15/pytest-3.15.xml"{0}{1}{2}]',
         needs.changes.outputs.run_all != 'false' && ',"junit-py3.15-heavy/pytest-3.15-heavy.xml"' || '',
-        needs.lab-integration.result != 'skipped' && ',"junit-lab-integration-py3.15/lab-integration-3.15.xml"' || '') }}
+        needs.lab-integration.result != 'skipped' && ',"junit-lab-integration-py3.15/lab-integration-3.15.xml"' || '',
+        needs.vacuum-real-integration.result != 'skipped' && ',"junit-c004-py3.12/c004-3.12.xml","junit-c004-py3.15/c004-3.15.xml"' || '') }}
       artifact-pattern: "junit-*"
       output-artifact: "failure-identity"
 

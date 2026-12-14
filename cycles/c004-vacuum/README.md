@@ -52,6 +52,16 @@ retention, not permanent archival; a durable evidence destination remains
 necessary before expiry. A successful upload is not independent digest
 verification or a browser-rendered frame check.
 
+The real CI lane uses the existing locked pytest development group (no new
+runtime dependency), with unrelated conftest and plugin autoload disabled.
+The scientific pipeline remains offline with its existing isolated Python
+invocations. Both Python matrix legs emit raw C004 JUnit, also included in
+their attempt-specific evidence bundles. The stable `junit-c004-py*` names
+feed the existing parent failure-identity collector when the lane was
+selected, even if a leg fails before producing XML. Missing reports remain
+missing, not fabricated successes. On retries the stable report may be
+replaced; the attempt-specific bundles retain the earlier originals.
+
 `proposition.json` reports whether the final recorded energy is strictly
 lower than the initial one. The report SHA-256 binds the existing graph to
 the report, including the execution ID assigned when relaxation ran. A graph

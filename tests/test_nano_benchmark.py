@@ -38,15 +38,17 @@ class MeasurementTests(unittest.TestCase):
         import json
 
         names = ('uv.lock', 'pyproject.toml', 'vendor/yourself.py',
-                 'vendor/cli_args.py', 'aoi_paths.py', 'workload.py')
+                 'vendor/cli_args.py', 'aoi_paths.py', 'workload.py',
+                 'pythdragoras/pythlib/season.py', 'pythdragoras/pythdragoras.py')
         cases = [(None, None)] + [(name, action) for name in names
                                   for action in ('change', 'remove')]
         for name, action in cases:
             with self.subTest(name=name, action=action), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
-                (root / 'vendor').mkdir()
                 for item in names:
-                    (root / item).write_bytes(item.encode())
+                    path = root / item
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(item.encode())
                 benchmark = load('benchmark')
                 output = root / 'output'
 

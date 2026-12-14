@@ -2,6 +2,7 @@
 import base64
 from itertools import product
 import json
+from math import isfinite
 import re
 from pathlib import Path
 import sys
@@ -703,12 +704,15 @@ def check_steps(browser, directory):
     expected = {0: [("a", True), (None, False)], 1: [("sw", True), (None, False)], 2: [("b", True), ("c", True)],
                 3: [("sw", True), ("c", False)], 4: [("a", True), ("c", False)]}
     def check_step(seen, step, packets):
+        assert all(isfinite(v) and v > 0 for v in seen["plot"]), ("plot dimensions", seen)
         scale = seen["plot"][0] / 700
         assert seen["index"] == step, seen
         assert len(seen["packets"]) == len(packets), ("packet count", seen)
-        for (x, y, opacity), (where, shown) in zip(seen["packets"], packets):
+        for (x, y, opacity, w, h, visibility), (where, shown) in zip(seen["packets"], packets):
             assert (0.99 < opacity <= 1) if shown else (0 <= opacity < 0.01), seen
             if shown:
+                assert all(isfinite(v) and v > 0 for v in (w, h)), ("packet dimensions", seen)
+                assert visibility == "visible", ("packet visibility", seen)
                 cx, cy = centers[where]
                 assert abs(x - cx * scale) <= 1.5 and abs(y - cy * scale) <= 1.5, (step, where, seen)
         assert seen["card"] == ("出発前" if step == 0 else args["steps"][step - 1]["text"]), seen
@@ -725,16 +729,22 @@ def check_steps(browser, directory):
         page.set_default_timeout(10000)
         try:
             page.goto(page_html.resolve().as_uri(), wait_until="load")
-            rejected = []
+            rejected, rejected_dom = [], []
+
+            def observe():
+                return page.evaluate("""() => {
+                  const s = document.querySelector('.dw-read'), plot = document.querySelector('.dw-plot').getBoundingClientRect();
+                  const at = e => { const r = e.getBoundingClientRect(), style = getComputedStyle(e);
+                    return [r.left + r.width / 2 - plot.left, r.top + r.height / 2 - plot.top,
+                            +style.opacity, r.width, r.height, style.visibility] };
+                  return {index: Math.round(s.scrollLeft / s.clientWidth), plot: [plot.width, plot.height],
+                          packets: [...document.querySelectorAll('.dw-packet')].map(at),
+                          card: s.children[Math.round(s.scrollLeft / s.clientWidth)].querySelector("span").textContent} }""")
+
             for step, packets in expected.items():
                 page.evaluate("n => { const s = document.querySelector('.dw-read'); s.scrollLeft = n * s.clientWidth }", step)
                 page.wait_for_timeout(200)
-                seen = page.evaluate("""() => {
-                  const s = document.querySelector('.dw-read'), plot = document.querySelector('.dw-plot').getBoundingClientRect();
-                  const at = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2 - plot.left, r.top + r.height / 2 - plot.top] };
-                  return {index: Math.round(s.scrollLeft / s.clientWidth), plot: [plot.width, plot.height],
-                          packets: [...document.querySelectorAll('.dw-packet')].map(e => [...at(e), +getComputedStyle(e).opacity]),
-                          card: s.children[Math.round(s.scrollLeft / s.clientWidth)].querySelector("span").textContent} }""")
+                seen = observe()
                 check_step(seen, step, packets)
                 # Reuse the actual browser receipt; never observe again merely
                 # to check an independently mutated projection of that receipt.
@@ -743,7 +753,7 @@ def check_steps(browser, directory):
                     faults = {
                         "wrong-start-card": dict(seen, card=args["steps"][-1]["text"]),
                         "partly-visible-hidden-packet": dict(seen, packets=[
-                            seen["packets"][0], [*seen["packets"][1][:2], 0.5]]),
+                            seen["packets"][0], [*seen["packets"][1][:2], 0.5, *seen["packets"][1][3:]]]),
                     }
                 elif step == 2:
                     faults = {
@@ -757,10 +767,30 @@ def check_steps(browser, directory):
                         check_step(altered, step, packets)
                     rejected.append(fault)
                 check_step(seen, step, packets)
+                if step == 2:
+                    # Distinct real DOM mutations, not extra captures for the
+                    # same proposition. Preserve and restore the inline style.
+                    for fault, selector, prop, value, reason in (
+                        ("collapsed-plot", ".dw-plot", "transform", "scale(0)", "plot dimensions"),
+                        ("collapsed-packet", ".dw-packet", "transform", "scale(0)", "packet dimensions"),
+                        ("hidden-packet", ".dw-packet", "visibility", "hidden", "packet visibility"),
+                    ):
+                        target = page.locator(selector).first
+                        original = target.get_attribute("style")
+                        try:
+                            target.evaluate("(el, [key, value]) => el.style.setProperty(key, value)", [prop, value])
+                            altered = observe()
+                            with TestCase().assertRaisesRegex(AssertionError, reason, msg=fault):
+                                check_step(altered, step, packets)
+                            rejected_dom.append(fault)
+                        finally:
+                            target.evaluate("(el, style) => style === null ? el.removeAttribute('style') : el.setAttribute('style', style)", original)
+                    check_step(observe(), step, packets)
                 page.screenshot(path=str(directory / f"steps-{profile}-{step}.png"))
             assert len(rejected) == 6, rejected
+            assert len(rejected_dom) == 3, rejected_dom
             checks.append({"profile": profile, "width": width, "steps": list(expected), "packets": "pass",
-                           "rejected_observation_mutations": rejected})
+                           "rejected_observation_mutations": rejected, "rejected_dom_mutations": rejected_dom})
         finally:
             page.close()
     (directory / "steps-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")

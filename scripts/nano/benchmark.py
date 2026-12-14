@@ -152,7 +152,11 @@ def main(argv=None):
     parser.add_argument('--uv', default='uv')
     parser.add_argument('--repeats', type=int, default=3)
     parser.add_argument('--workers', type=int, default=4)
+    parser.add_argument('--expected-python', help='Required interpreter major.minor for this run')
     args = parser.parse_args(argv)
+    actual = f'{sys.version_info.major}.{sys.version_info.minor}'
+    if args.expected_python is not None and args.expected_python != actual:
+        parser.error(f'expected Python {args.expected_python}, running Python {actual}')
     report = benchmark(args.output, args.uv, args.repeats, args.workers)
     print(json.dumps({'result': str(args.output / 'result.json'), 'equivalent': report['equivalent']}))
     return 0 if report['equivalent'] and report['inputs_unchanged'] else 1

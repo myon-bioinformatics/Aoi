@@ -252,8 +252,9 @@ class FigureFenceTests(unittest.TestCase):
         self.assertNotIn("<button", rendered)
         self.assertNotIn('type="radio"', rendered)
         for rule in ("scroll-snap-type:x mandatory", "scroll-timeline:--dw-scrub x",
-                     "timeline-scope:--dw-scrub", "@supports (animation-timeline:scroll())"):
+                     "timeline-scope:--dw-scrub", "animation-timeline:--dw-scrub"):
             self.assertIn(rule, rendered)
+        self.assertNotIn("@supports", rendered)
         cards = re.findall(r"<li>(.*?)</li>", rendered)
         self.assertEqual(len(cards), 11)
         self.assertIn("<b>モデル時刻 6</b>", cards[6])

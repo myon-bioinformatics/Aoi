@@ -58,11 +58,12 @@ class FigureTextTests(unittest.TestCase):
                           dict(name="腎モデル・すべて遅延", x=[0, 3, 10], y=[0, 0, 90.303]),
                       ])
         text = figure_fence_text(body("multi-series", **record), width=40)
-        self.assertLess(text.index("系列1: 腎モデル・混合のみ"), text.index("系列2: 腎モデル・半分が遅延"))
-        self.assertLess(text.index("系列2: 腎モデル・半分が遅延"), text.index("系列3: 腎モデル・すべて遅延"))
-        self.assertIn("モデル時刻 | 累積到達量", text)
-        for value in ("3 | 63.212", "3 | 31.606", "3 | 0", "10 | 96.433", "10 | 93.368", "10 | 90.303"):
-            self.assertIn(value, text)
+        lines = text.splitlines()
+        self.assertIn("① 腎モデル・混合のみ", lines)
+        start = lines.index("モデル時刻 | ① | ② | ③")
+        self.assertEqual(lines[start + 1:start + 4], ["0 | 0 | 0 | 0", "3 | 63.212 | 31.606 | 0",
+                                                      "10 | 96.433 | 93.368 | 90.303"])
+        self.assertEqual(text.count("63.212"), 1)   # one table, not a summary and a second copy
         xs = list(range(100))
         ys = [0] * len(xs)
         ys[97], ys[98], ys[99] = None, -1.23456789, 2
@@ -119,14 +120,15 @@ class FigureTextTests(unittest.TestCase):
     def test_line_charts_read_each_x_as_a_row_like_the_page_strip(self):
         text = figure_fence_text(body("multi-series", x_title="モデル時刻", series=[
             {"name": "混合のみ", "x": [0, 3, 6], "y": [0, 63.212, 86.466]},
-            {"name": "すべて遅延", "x": [0, 3, 6], "y": [0, 0, None]}]), width=40)
+            {"name": "すべて遅延", "x": [0, 3, 6, 6], "y": [0, 0, None, 1]}]), width=40)
         lines = text.splitlines()
-        self.assertIn("① 混合のみ  ② すべて遅延", lines)
-        start = lines.index("モデル時刻 │      ①  ②")
-        self.assertEqual(lines[start + 2:start + 5], ["0          │      0  0", "3          │ 63.212  0",
-                                                      "6          │ 86.466  ·"])
-        single = figure_fence_text(body("series", x=[0, 1], y=[0.1, 0.30000000000000004], name="観測"))
-        self.assertIn("1 │  0.3", single)
+        start = lines.index("モデル時刻 | 混合のみ | すべて遅延")
+        self.assertEqual(lines[start + 1:], ["0 | 0 | 0", "3 | 63.212 | 0", "6 | 86.466 | 欠測, 1"])
+        self.assertEqual(sum(line.startswith("観測値") for line in lines), 1)
+        single = figure_fence_text(body("series", x=[0, 1], y=[0.1, 0.30000000000000004], name="観測",
+                                        point_labels=["a", "b"]))
+        self.assertIn("1 | 0.30000000000000004 | b", single)
+        self.assertNotIn("系列1", single)
 
     def test_the_same_checks_as_the_page(self):
         with self.assertRaises(ValueError):

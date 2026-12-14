@@ -2892,8 +2892,8 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
     """🎚️ 線グラフの x を、ボタンではなく横スクロール1本でなめらかに動かす（HTML と CSS だけ、JS なし）。
 
     x ごとの読み値を横に並べ、スクロールの位置（scroll-snap）がそのまま x になる。
-    `animation-timeline` が使えるブラウザでは、同じスクロールで縦線と各系列の点が線の上を進む。
-    使えなければ読み値の帯だけが動く。x が数値で 2 つ以上あるときだけ（それ以外は空文字）。
+    同じスクロールで縦線と各系列の点が線の上を進む（CSS標準の `animation-timeline`、旧ブラウザ向けの分岐なし）。
+    x が数値で 2 つ以上あるときだけ（それ以外は空文字）。
     """
     pm = plotly_min()
     traces, layout = spec["data"], spec["layout"]
@@ -2952,17 +2952,16 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
             f'{num(r.get(v))}</span>' for t, c, r in zip(traces, colors, readings)) + "</li>"
         for v in xs)
     css = (".dw-scrub{timeline-scope:--dw-scrub}.dw-plot{position:relative;width:fit-content}"
-           ".dw-plot img{display:block}.dw-cursor,.dw-dot{display:none}"
+           ".dw-plot img{display:block}"
            ".dw-read{display:flex;position:sticky;left:0;max-width:100%;margin:0;padding:0;list-style:none;"
            "overflow-x:auto;scroll-snap-type:x mandatory;scroll-timeline:--dw-scrub x}"
            ".dw-read li{flex:0 0 100%;box-sizing:border-box;scroll-snap-align:start;padding:8px 16px;"
            "display:flex;flex-wrap:wrap;gap:0 16px;font-variant-numeric:tabular-nums}"
            ".dw-read i{font-style:normal;margin-right:4px}"
-           "@supports (animation-timeline:scroll()){.dw-cursor,.dw-dot{display:block;position:absolute;"
-           "animation:linear both;animation-timeline:--dw-scrub}"
+           ".dw-cursor,.dw-dot{position:absolute;animation:linear both;animation-timeline:--dw-scrub}"
            f".dw-cursor{{top:{round(top / height * 100, 3)}%;height:{round(plot_h / height * 100, 3)}%;"
            "width:0;border-left:1px solid currentColor;opacity:.6}"
-           ".dw-dot{width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--dw-c)}}")
+           ".dw-dot{width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--dw-c)}")
     return (f'<figure class="dragowing-figure"><div class="dw-scrub"><style>{css}{"".join(frames)}</style>'
             f'<div class="dw-plot">{image}<i class="dw-cursor" style="animation-name:{name}-x"></i>{"".join(dots)}</div>'
             f'<ol class="dw-read" tabindex="0" aria-label="{html.escape(label, quote=True)}を動かす">{cards}</ol></div></figure>')
@@ -3010,9 +3009,6 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         else:
             lines.append(" | ".join(headers))
             lines.extend(" | ".join(row) for row in rows)
-
-    def short(value):   # 🎚️ the strip's compact reading; exact values stay in num()
-        return "·" if value is None else format(value, ".15g") if isinstance(value, float) else str(value)
 
     shades = " ░▒▓█"
 
@@ -3072,43 +3068,41 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             if xs:
                 lines.append(f"{' ' * (name_w + 1) if name_w else ''}x: {num(xs[0])} … {num(xs[-1])}")
         lines.append(f"y: {num(lo)} … {num(hi)}" if values else "y: 数値観測なし")
-        if kind != "gif-series":   # 🎚️ the HTML's scroll strip as rows: one x per row, one column per series
+        # 🎚️ One exact table, read like the page's scroll strip: one x per row, one column per series.
+        # Nothing is sampled or rounded; a series with two points at one x shows both, in input order.
+        xs = list(dict.fromkeys(v for t in traces for v in t["x"]))
+        if all(type(v) in (int, float) for v in xs):
+            xs.sort()
+        point_labels = args.get("point_labels") if kind == "series" else None
+        columns = []
+        for trace in traces:
+            at = {}
+            for x, y in zip(trace["x"], trace["y"]):
+                at.setdefault(x, []).append(num(y))
+            columns.append(at)
+        if point_labels is not None:
+            at = {}
+            for x, label in zip(traces[0]["x"], point_labels):
+                at.setdefault(x, []).append(str(label))
+            columns.append(at)
+        names = ([args.get("y_title") or traces[0].get("name") or "y"] if len(traces) == 1 else
+                 [t.get("name") or f"系列{i + 1}" for i, t in enumerate(traces)])
+        names += ["点ラベル"] if point_labels is not None else []
+        x_title = args.get("x_title") or "x"
+        if cells(" | ".join([x_title, *names])) > width:
             marks = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
-            keys = [marks[i] if i < len(marks) else f"#{i + 1}" for i in range(len(traces))]
-            if len(traces) > 1:
-                legend = ""
-                for entry in (f"{key} {t.get('name') or ''}".rstrip() for key, t in zip(keys, traces)):
-                    if legend and cells(legend) + 2 + cells(entry) > width:
-                        lines.append(legend)
-                        legend = ""
-                    legend = f"{legend}  {entry}" if legend else entry
-                lines.append(legend)
-            label = (spec["layout"].get("xaxis", {}).get("title", {}).get("text") or "x")
-            xs = list(dict.fromkeys(v for t in traces for v in t["x"]))
-            if all(type(v) in (int, float) for v in xs):
-                xs.sort()
-            readings = [{} for _ in traces]
-            for reading, trace in zip(readings, traces):
-                for x, y in zip(trace["x"], trace["y"]):
-                    reading.setdefault(x, y)
-            grid = [[label] + (keys if len(traces) > 1 else [traces[0].get("name") or "y"])]
-            grid += [[short(x)] + [short(r.get(x)) for r in readings] for x in xs]
-            widths = [max(cells(row[c]) for row in grid) for c in range(len(grid[0]))]
-            for n, row in enumerate(grid):
-                lines.append(pad(row[0], widths[0]) + " │ " + "  ".join(
-                    " " * (w - cells(v)) + v for v, w in zip(row[1:], widths[1:])))
-                if n == 0:
-                    lines.append("─" * widths[0] + "─┼─" + "──".join("─" * w for w in widths[1:]))
-        lines.append("観測値（入力順・間引きなし）")
-        for i, trace in enumerate(traces):
-            lines.append(f"系列{i+1}: {trace.get('name') or '無名'}")
-            point_labels = args.get("point_labels") if kind == "series" else None
-            headers = [args.get("x_title") or "x", args.get("y_title") or "y"]
-            rows = list(zip(trace["x"], trace["y"]))
-            if point_labels is not None:
-                headers.append("点ラベル")
-                rows = [(*row, label) for row, label in zip(rows, point_labels)]
-            table(headers, rows)
+            keys = [marks[i] if i < len(marks) else f"#{i + 1}" for i in range(len(names))]
+            legend = ""
+            for entry in (f"{key} {name}" for key, name in zip(keys, names)):
+                if legend and cells(legend) + 2 + cells(entry) > width:
+                    lines.append(legend)
+                    legend = ""
+                legend = f"{legend}  {entry}" if legend else entry
+            lines.append(legend)
+            names = keys
+        if xs:
+            lines.append("観測値（x ごと・間引きなし）")
+            table([x_title, *names], [(x, *(", ".join(c.get(x, ["·"])) for c in columns)) for x in xs])
         for axis in ("x", "y"):
             if args.get(axis + "_guides") is not None:
                 lines.append(f"{axis} 基準: " + ", ".join(map(num, args[axis + "_guides"])))

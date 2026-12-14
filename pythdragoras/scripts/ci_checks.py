@@ -50,8 +50,10 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
     _identity().overlay_checkout(
         ROOT, aoi_dir, "pythdragoras", committed=False, write=True,
     )
+    # pytest runs inside the Aoi checkout, so the candidate JUnit path is made absolute before it is handed over.
     test_res = cli_args.run_command(
-        cli_args.Command(["uv", "run", "--locked", "pytest", "-q", "-c", "pyproject.toml", "pythdragoras/tests"]),
+        cli_args.Command(["uv", "run", "--locked", "pytest", "-q", "-c", "pyproject.toml", "pythdragoras/tests",
+                          "--junitxml=" + str(Path(args.junitxml).absolute())]),
         cwd=aoi_dir,
         capture=False,
     )
@@ -115,6 +117,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_fm = sub.add_parser("follow-main-check", help="Clone Aoi shallow, overlay pythdragoras/, and run pytest")
     p_fm.add_argument("--aoi", default=".test-deps/aoi")
+    p_fm.add_argument("--junitxml", required=True, type=Path, help="JUnit report of the checked candidate")
     p_fm.set_defaults(func=_cmd_follow_main_check)
 
     p_rg = sub.add_parser("render-survey-grids", help="Render comparison grid JSONs via ascii_artist and verify SVG rects")

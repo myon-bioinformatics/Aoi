@@ -176,6 +176,24 @@ class SharedFailureHandoffTests(unittest.TestCase):
         self.assertIn("actions: read", job)
         self.assertNotIn(": write", job)
 
+    def test_candidate_junit_uses_separate_scope_and_handoff(self):
+        follow = fleet.workflow_job(ROOT, "follow-main", "ci.yml")
+        self.assertIn("junit-report: true", follow)
+        self.assertIn('follow-main-check --junitxml="$RUNNER_TEMP/follow-main-junit.xml"', follow)
+        ordinary = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
+        self.assertIn('artifact-pattern: "junit-py*"', ordinary)
+        self.assertNotIn("follow-main-junit", ordinary)  # the producer is a need; its report scope stays separate
+        candidate = fleet.workflow_job(ROOT, "follow-main-failure-identity", "ci.yml")
+        for expected in ("needs: [follow-main]", "if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}",
+                         "producer-failed: ${{ contains(needs.*.result, 'failure') }}",
+                         "commit-sha: ${{ needs.follow-main.outputs.tested-commit-sha }}",
+                         "junit-follow-main-{0}/follow-main-junit.xml",
+                         "follow-main-failure-identity-{0}", "github.run_attempt",
+                         "reusable-junit-identity.yml@main", "contents: read", "actions: read"):
+            self.assertIn(expected, candidate)
+        self.assertNotIn("github.sha", candidate)
+        self.assertNotIn(": write", candidate)
+
 def test_vendor_provider_is_shared_by_ci_and_tests():
     provider = load_cli_args()
     assert provider.load_vendored("pythdragoras_fleet_check", ROOT / "vendor/fleet_check.py") is fleet
@@ -241,5 +259,29 @@ def test_follow_main_clone_uses_shared_environment_and_fails_closed(monkeypatch,
         pytest.fail("failed clone must not reach overlay")
 
     monkeypatch.setattr(helper, "_identity", lambda: SimpleNamespace(overlay_checkout=overlay))
-    assert helper._cmd_follow_main_check(Namespace(aoi=str(tmp_path / "aoi"))) == 17
+    assert helper._cmd_follow_main_check(Namespace(aoi=str(tmp_path / "aoi"), junitxml=tmp_path / "junit.xml")) == 17
     assert built == [{"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}]
+    assert not (tmp_path / "junit.xml").exists()
+
+
+def test_follow_main_check_hands_an_absolute_candidate_junit_to_pytest(monkeypatch, tmp_path):
+    from argparse import Namespace
+
+    provider = load_cli_args()
+    helper = provider.load_vendored("pythdragoras_ci_helper_test", ROOT / "scripts/ci_checks.py")
+    commands = []
+
+    def run(command, **kwargs):
+        commands.append((command.argv, kwargs["cwd"]))
+        return SimpleNamespace(returncode=0 if command.argv[0] == "git" else 5)
+
+    monkeypatch.setattr(provider, "run_command", run)
+    monkeypatch.setattr(helper, "_identity", lambda: SimpleNamespace(overlay_checkout=lambda *a, **k: None))
+    monkeypatch.chdir(tmp_path)
+    aoi = tmp_path / "aoi"
+    assert helper._cmd_follow_main_check(Namespace(aoi=str(aoi), junitxml=Path("reports/junit.xml"))) == 5
+    argv, cwd = commands[-1]
+    assert argv[:3] == ("uv", "run", "--locked") and cwd == aoi.resolve()
+    assert argv[-1] == "--junitxml=" + str(tmp_path / "reports/junit.xml")
+    with pytest.raises(SystemExit):
+        helper.main(["follow-main-check"])  # the report path is required; there is no report-less check

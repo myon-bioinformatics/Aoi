@@ -33,6 +33,8 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
+      - name: Provision configured Python before measurement
+        run: uv python install "$UV_PYTHON"
       - name: Compare independent locked environments with fresh caches
         run: >-
           uv run --no-project --no-python-downloads --python "$UV_PYTHON"

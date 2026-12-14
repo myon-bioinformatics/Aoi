@@ -58,9 +58,9 @@ observer) are recorded and checked again after execution.
 
 Dedicated `nano-benchmark.yml` runs this comparison and oracle tests on PRs that
 change the experiment, workload, lock, or observer/loader paths. CI selects the
-interpreter explicitly from setup-uv's `UV_PYTHON` without downloading or
-installing project dependencies, and rejects a mismatched major/minor before
-the experiment. It uploads
+interpreter explicitly from setup-uv's `UV_PYTHON` and provisions it before
+the timed experiment. The harness does not install project dependencies or
+download another interpreter and rejects a mismatched major/minor. It uploads
 JSON, exported requirements and logs even after failure. No timing/RSS regression
 threshold is imposed on shared GitHub runners; semantic mismatch fails CI.
 

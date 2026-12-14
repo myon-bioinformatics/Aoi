@@ -166,11 +166,28 @@ def test_parity_has_only_the_automatic_ci_entry():
 def test_shared_failure_handoff_declarations():
     # Repository-specific expectations using the existing shared job reader.
     job = fleet.workflow_job(ROOT, "failure-identity")
-    assert "    needs: [changes, resolve-vendor, test, actionlint, python-result-parity, follow-main]" in job
+    assert "    needs: [changes, resolve-vendor, test, actionlint, python-result-parity]" in job
     assert "    if: ${{ !cancelled() && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}" in job
     assert "      producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
     assert "      contents: read" in job
     assert "      actions: read" in job
+    assert '      artifact-pattern: "junit-py*"' in job
+    assert "      commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}" in job
+    assert "junit-follow-main-" not in job
+    candidate = fleet.workflow_job(ROOT, "follow-main-failure-identity")
+    for expected in (
+        "needs: [follow-main]",
+        "if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}",
+        "producer-failed: ${{ contains(needs.*.result, 'failure') }}",
+        "commit-sha: ${{ needs.follow-main.outputs.tested-commit-sha }}",
+        'junit-follow-main-{0}/follow-main-junit.xml',
+        "artifact-pattern: ${{ format('junit-follow-main-{0}', github.run_attempt) }}",
+        "output-artifact: ${{ format('follow-main-failure-identity-{0}', github.run_attempt) }}",
+        "reusable-junit-identity.yml@main", "contents: read", "actions: read",
+    ):
+        assert expected in candidate
+    assert "junit-py" not in candidate
+    assert "github.sha" not in candidate
     lint = fleet.workflow_job(ROOT, "actionlint")
     assert "enforce-rfp: true" in lint
     test_job = fleet.workflow_job(ROOT, "test")

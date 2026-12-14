@@ -48,6 +48,18 @@ class FigureTextTests(unittest.TestCase):
         self.assertIn("X ░ ·", matrix)
         self.assertIn("Y ▓ █", matrix)
 
+    def test_line_charts_read_each_x_as_a_row_like_the_page_strip(self):
+        text = figure_fence_text(body("multi-series", x_title="モデル時刻", series=[
+            {"name": "混合のみ", "x": [0, 3, 6], "y": [0, 63.212, 86.466]},
+            {"name": "すべて遅延", "x": [0, 3, 6], "y": [0, 0, None]}]), width=40)
+        lines = text.splitlines()
+        self.assertIn("① 混合のみ  ② すべて遅延", lines)
+        start = lines.index("モデル時刻 │      ①  ②")
+        self.assertEqual(lines[start + 2:start + 5], ["0          │      0  0", "3          │ 63.212  0",
+                                                      "6          │ 86.466  ·"])
+        single = figure_fence_text(body("series", x=[0, 1], y=[0.1, 0.30000000000000004], name="観測"))
+        self.assertIn("1 │  0.3", single)
+
     def test_the_same_checks_as_the_page(self):
         with self.assertRaises(ValueError):
             figure_fence_text('{"kind": "pie", "args": {}}')

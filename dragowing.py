@@ -15,7 +15,7 @@ heatmap_figure・graph_figure・write_ffss・render_report など）。
 """
 from __future__ import annotations
 
-import argparse, base64, html, http.client, importlib, importlib.util, json, math, operator, re, sys, tempfile
+import argparse, base64, hashlib, html, http.client, importlib, importlib.util, json, math, operator, re, sys, tempfile
 import urllib.error, urllib.request
 from collections import Counter, deque
 from copy import deepcopy
@@ -2879,9 +2879,93 @@ def figure_fence_html(source: str) -> str:
     mime = "image/gif" if animated else "image/svg+xml"
     alt = html.escape(figure_fence_alt(spec, animated=animated), quote=True)
     data = base64.b64encode(raw).decode("ascii")
-    return (f'<figure class="dragowing-figure"><img alt="{alt}" '
-            f'style="max-width:100%;height:auto" src="data:{mime};base64,'
-            + data + '"></figure>')
+    image = (f'<img alt="{alt}" style="max-width:100%;height:auto" src="data:{mime};base64,'
+             + data + '">')
+    if not animated and json.loads(source)["kind"] in ("series", "multi-series"):
+        scrub = _series_scrub(spec, raw, image, source)
+        if scrub:
+            return scrub
+    return f'<figure class="dragowing-figure">{image}</figure>'
+
+
+def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
+    """🎚️ 線グラフの x を、ボタンではなく横スクロール1本でなめらかに動かす（HTML と CSS だけ、JS なし）。
+
+    x ごとの読み値を横に並べ、スクロールの位置（scroll-snap）がそのまま x になる。
+    `animation-timeline` が使えるブラウザでは、同じスクロールで縦線と各系列の点が線の上を進む。
+    使えなければ読み値の帯だけが動く。x が数値で 2 つ以上あるときだけ（それ以外は空文字）。
+    """
+    pm = plotly_min()
+    traces, layout = spec["data"], spec["layout"]
+    numeric = lambda v: type(v) in (int, float)
+    if (any(t.get("type") != "scatter" or t.get("xaxis", "x") != "x" or t.get("yaxis", "y") != "y" for t in traces)
+            or not all(numeric(v) for t in traces for v in t["x"])):
+        return ""
+    xs = sorted(set(v for t in traces for v in t["x"]))
+    if len(xs) < 2:
+        return ""
+    found = re.search(rb'<svg[^>]* width="([^"]+)" height="([^"]+)".*?<clipPath id="plot-area-0"><rect x="([^"]+)" '
+                      rb'y="([^"]+)" width="([^"]+)" height="([^"]+)"/>', svg)
+    if not found or b'id="plot-area-1"' in svg:
+        return ""
+    width, height, left, top, plot_w, plot_h = map(float, found.groups())
+    marks = any("markers" in t.get("mode", "lines") or "text" in t.get("mode", "lines") for t in traces)
+    ranges = {}
+    for axis in ("x", "y"):   # the same range plotly_min draws (pad, shapes and all), so the cursor sits on the lines
+        values = [v for t in traces for v in t[axis]]
+        values += [s.get(k) for s in layout.get("shapes", []) if s.get(axis + "ref", axis) == axis
+                   for k in (axis + "0", axis + "1")]
+        ranges[axis] = pm._Axis(layout.get(axis + "axis", {}), values, 0.0, 1.0, zero=False,
+                                pad=0.05 if marks else 0.0).range
+    (x_lo, x_hi), (y_lo, y_hi) = ranges["x"], ranges["y"]
+    at_x = lambda v: round((left + (v - x_lo) / (x_hi - x_lo) * plot_w) / width * 100, 3)
+    at_y = lambda v: round((top + (y_hi - v) / (y_hi - y_lo) * plot_h) / height * 100, 3)
+    stop = lambda i: round(i / (len(xs) - 1) * 100, 3)
+    name = "dw-" + hashlib.sha256(source.encode("utf-8")).hexdigest()[:12]
+    frames = [f"@keyframes {name}-x{{" + "".join(f"{stop(i)}%{{left:{at_x(v)}%}}" for i, v in enumerate(xs)) + "}"]
+    dots, colors, readings = [], [], []
+    theme = pm._theme(layout)
+    for n, trace in enumerate(traces):
+        color = pm._trace_color(trace, n, theme)
+        colors.append(color)
+        by_x = {}
+        for x, y in zip(trace["x"], trace["y"]):
+            by_x.setdefault(x, y)
+        readings.append(by_x)
+        keys = []
+        last = next((y for y in trace["y"] if y is not None), None)
+        for i, v in enumerate(xs):
+            y = by_x.get(v)
+            last = last if y is None else y
+            if last is not None:
+                keys.append(f"{stop(i)}%{{left:{at_x(v)}%;top:{at_y(last)}%;opacity:{0 if y is None else 1}}}")
+        if keys:
+            frames.append(f"@keyframes {name}-{n}{{" + "".join(keys) + "}")
+            dots.append(f'<i class="dw-dot" style="--dw-c:{html.escape(color, quote=True)};'
+                        f'animation-name:{name}-{n}"></i>')
+    label = layout.get("xaxis", {}).get("title", {}).get("text") or "x"
+    label = " ".join(line for line, _bold in pm._lines(label)) if isinstance(label, str) else "x"
+    num = lambda v: "—" if v is None else format(v, ".15g") if type(v) is float else str(v)
+    cards = "".join(
+        f'<li><b>{html.escape(label)} {num(v)}</b>' + "".join(
+            f'<span><i style="color:{html.escape(c, quote=True)}">●</i>{html.escape(t.get("name") or "")} '
+            f'{num(r.get(v))}</span>' for t, c, r in zip(traces, colors, readings)) + "</li>"
+        for v in xs)
+    css = (".dw-scrub{timeline-scope:--dw-scrub}.dw-plot{position:relative;width:fit-content}"
+           ".dw-plot img{display:block}.dw-cursor,.dw-dot{display:none}"
+           ".dw-read{display:flex;position:sticky;left:0;max-width:100%;margin:0;padding:0;list-style:none;"
+           "overflow-x:auto;scroll-snap-type:x mandatory;scroll-timeline:--dw-scrub x}"
+           ".dw-read li{flex:0 0 100%;box-sizing:border-box;scroll-snap-align:start;padding:8px 16px;"
+           "display:flex;flex-wrap:wrap;gap:0 16px;font-variant-numeric:tabular-nums}"
+           ".dw-read i{font-style:normal;margin-right:4px}"
+           "@supports (animation-timeline:scroll()){.dw-cursor,.dw-dot{display:block;position:absolute;"
+           "animation:linear both;animation-timeline:--dw-scrub}"
+           f".dw-cursor{{top:{round(top / height * 100, 3)}%;height:{round(plot_h / height * 100, 3)}%;"
+           "width:0;border-left:1px solid currentColor;opacity:.6}"
+           ".dw-dot{width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--dw-c)}}")
+    return (f'<figure class="dragowing-figure"><div class="dw-scrub"><style>{css}{"".join(frames)}</style>'
+            f'<div class="dw-plot">{image}<i class="dw-cursor" style="animation-name:{name}-x"></i>{"".join(dots)}</div>'
+            f'<ol class="dw-read" tabindex="0" aria-label="{html.escape(label, quote=True)}を動かす">{cards}</ol></div></figure>')
 
 
 def figure_fence_text(source: str, *, width: int = 80) -> str:
@@ -2905,7 +2989,7 @@ def figure_fence_text(source: str, *, width: int = 80) -> str:
         return text + " " * max(0, size - cells(text))
 
     def num(value):
-        return "·" if value is None else f"{value:g}" if isinstance(value, float) else str(value)
+        return "·" if value is None else format(value, ".15g") if isinstance(value, float) else str(value)
 
     shades = " ░▒▓█"
 
@@ -2953,6 +3037,33 @@ def figure_fence_text(source: str, *, width: int = 80) -> str:
             if xs:
                 lines.append(f"{' ' * (name_w + 1) if name_w else ''}x: {num(xs[0])} … {num(xs[-1])}")
         lines.append(f"y: {num(lo)} … {num(hi)}")
+        if kind != "gif-series":   # 🎚️ the HTML's scroll strip as rows: one x per row, one column per series
+            marks = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
+            keys = [marks[i] if i < len(marks) else f"#{i + 1}" for i in range(len(traces))]
+            if len(traces) > 1:
+                legend = ""
+                for entry in (f"{key} {t.get('name') or ''}".rstrip() for key, t in zip(keys, traces)):
+                    if legend and cells(legend) + 2 + cells(entry) > width:
+                        lines.append(legend)
+                        legend = ""
+                    legend = f"{legend}  {entry}" if legend else entry
+                lines.append(legend)
+            label = (spec["layout"].get("xaxis", {}).get("title", {}).get("text") or "x")
+            xs = list(dict.fromkeys(v for t in traces for v in t["x"]))
+            if all(type(v) in (int, float) for v in xs):
+                xs.sort()
+            readings = [{} for _ in traces]
+            for reading, trace in zip(readings, traces):
+                for x, y in zip(trace["x"], trace["y"]):
+                    reading.setdefault(x, y)
+            table = [[label] + (keys if len(traces) > 1 else [traces[0].get("name") or "y"])]
+            table += [[num(x)] + [num(r.get(x)) for r in readings] for x in xs]
+            widths = [max(cells(row[c]) for row in table) for c in range(len(table[0]))]
+            for n, row in enumerate(table):
+                lines.append(pad(row[0], widths[0]) + " │ " + "  ".join(
+                    " " * (w - cells(v)) + v for v, w in zip(row[1:], widths[1:])))
+                if n == 0:
+                    lines.append("─" * widths[0] + "─┼─" + "──".join("─" * w for w in widths[1:]))
     elif kind == "needle":
         lo, hi, value = args["lo"], args["hi"], args["value"]
         unit = args.get("unit") or ""

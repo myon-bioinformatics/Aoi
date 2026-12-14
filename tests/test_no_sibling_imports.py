@@ -37,6 +37,8 @@ KNOWN_EXCEPTIONS = {
     ("tests/check_heatmap_png.py", "import:playwright"),
     # The CI-only evidence review uses the same provider's locked pages group.
     ("tests/graph_browser_fixture.py", "import:pysaiyanweboo"),
+    # The line chart's scroll strip is checked under the same host CSS that PySaiyanWeBoo gives a figure.
+    ("tests/graph_browser_fixture.py", "import:pswlib"),
     # The declarative CI entry point (scripts/ci_checks.py) runs this repository's own scripts helpers.
     ("scripts/ci_checks.py", "path:scripts/build_heatmap_page.py"),
     # QueRyu の queryulib.ask。場所は Aoi の aoi.py が入れる（conftest.py）

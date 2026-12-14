@@ -1,18 +1,20 @@
-"""NagoyAction hooks: verified model acquisition and loopback readiness.
+"""NagoyAction hooks: model pins and loopback readiness.
 
-Docker lifecycle is declared in pipelines/inbox.toml and containers/llama.compose.yml.
+Model acquisition/verification is MAKIMONO's canonical prepare_model_file
+(vendor/model_prepare.py, CCCC verify_stream; NagoyAction #138 / MAKIMONO
+#300). This module keeps only the consumer pins (digest-pinned image,
+HTTPS URL, SHA-256, 4GiB cap) and the compose-owned readiness wait;
+MAKIMONO's owned_model_server covers owned processes, not the external
+compose lifecycle declared in containers/llama.compose.yml.
 Only administrator configuration supplies image/model locations, never comments.
 """
-import argparse, hashlib, json, os, re, time, urllib.error, urllib.parse, urllib.request
+import argparse, json, os, re, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
+
+from nagoyalib import load_model_prepare
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = ROOT / ".models/model.gguf"
-
-
-def sha256(path):
-    with path.open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def prepare():
@@ -23,22 +25,10 @@ def prepare():
         raise ValueError("AOI_LLAMA_IMAGE は公式serverイメージをdigest固定してください")
     if not re.fullmatch(r"[a-f0-9]{64}", expected) or urllib.parse.urlsplit(url).scheme != "https":
         raise ValueError("モデルのHTTPS URLとSHA-256が必要")
-    MODEL.parent.mkdir(parents=True, exist_ok=True)
-    if not MODEL.exists() or sha256(MODEL) != expected:
-        temp = MODEL.with_suffix(".tmp")
-        try:
-            with urllib.request.urlopen(url, timeout=60) as response, temp.open("wb") as out:
-                total = 0
-                while chunk := response.read(1024 * 1024):
-                    total += len(chunk)
-                    if total > 4 * 1024**3:
-                        raise ValueError("CPU受付用モデルは4GiB以下")
-                    out.write(chunk)
-            if sha256(temp) != expected:
-                raise ValueError("モデルのSHA-256が一致しません")
-            temp.replace(MODEL)
-        finally:
-            temp.unlink(missing_ok=True)
+    # Stage, verify (CCCC verify_stream), publish only verified bytes, and
+    # recheck cache hits; a corrupt cache is rejected, not silently replaced.
+    load_model_prepare().prepare_model_file(
+        url, MODEL, sha256=expected, max_bytes=4 * 1024**3, timeout=60, retries=1)
     (MODEL.parent / "identity.json").write_text(json.dumps({"image": image, "model_sha256": expected}) + "\n")
 
 

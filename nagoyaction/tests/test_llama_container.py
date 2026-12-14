@@ -1,4 +1,5 @@
-"""nagoyaction/nagoyalib/llama.py（#48 で消えた NagoyAction/containers/llama.py を復元）。ネットワークは使わない。"""
+"""nagoyaction/nagoyalib/llama.py: consumer pins only; acquisition/verification
+is MAKIMONO prepare_model_file (vendor/model_prepare.py, #138). No network."""
 import hashlib, io
 
 import pytest
@@ -37,11 +38,19 @@ def test_download_is_verified_before_it_replaces_the_model(tmp_path, monkeypatch
     monkeypatch.setenv("AOI_LLAMA_IMAGE", IMAGE)
     monkeypatch.setenv("AOI_LLAMA_MODEL_URL", "https://example.invalid/m.gguf")
     monkeypatch.setenv("AOI_LLAMA_MODEL_SHA256", hashlib.sha256(b"other").hexdigest())
-    monkeypatch.setattr(llama.urllib.request, "urlopen", lambda url, timeout: io.BytesIO(body))
-    with pytest.raises(ValueError, match="一致しません"):
+    provider = llama.load_model_prepare()
+    monkeypatch.setattr(provider.urllib.request, "urlopen",
+                        lambda request, timeout: io.BytesIO(body))
+    with pytest.raises(ValueError, match="sha256 mismatch"):
         llama.prepare()
-    assert not llama.MODEL.exists() and not llama.MODEL.with_suffix(".tmp").exists()
+    assert not llama.MODEL.exists()
+    assert list(llama.MODEL.parent.glob("*.part")) == []
     monkeypatch.setenv("AOI_LLAMA_MODEL_SHA256", hashlib.sha256(body).hexdigest())
     llama.prepare()
     assert llama.MODEL.read_bytes() == body
     assert '"model_sha256"' in (llama.MODEL.parent / "identity.json").read_text()
+    # Cache hits are rechecked against the pin; corruption is rejected,
+    # not silently replaced by a fresh download.
+    llama.MODEL.write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="sha256 mismatch"):
+        llama.prepare()

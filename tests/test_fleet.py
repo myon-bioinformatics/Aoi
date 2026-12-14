@@ -166,6 +166,17 @@ class SharedFailureHandoffTests(unittest.TestCase):
         self.assertIn('candidate-versions: "3.12"', parity)
         self.assertIn("compare-python-results@main", parity)
 
+    def test_floor_regressions_run_under_pytest_and_reach_the_collector(self):
+        parity = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
+        self.assertNotIn("unittest", (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+        for expected in ("--python 3.12 --with pytest==9.1.1 --", "python -B -m pytest -q --noconftest",
+                         "tests/test_locale_propositions.py tests/test_fact_comparisons.py",
+                         "--junitxml=reports/junit.xml", "name: junit-py3.12", "if-no-files-found: error"):
+            self.assertIn(expected, parity)
+        collector = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
+        self.assertIn("expected-reports: ${{ github.event_name == 'schedule' && '[\"junit-py3.x/junit.xml\"]'"
+                      " || '[\"junit-py3.x/junit.xml\",\"junit-py3.12/junit.xml\"]' }}", collector)
+
     def test_all_ci_prerequisites_reach_parent_collector(self):
         job = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
         self.assertIn("needs: [changes, test, vendor-dispatch, actionlint, python-result-parity, follow-main]", job)

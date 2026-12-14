@@ -33,10 +33,21 @@ jobs:
           candidate-versions: "3.12"
           case: >-
             {"script":"pythdragoras.py","args":["metrics","--tp","80","--fp","10","--fn","20","--tn","90"]}
-      - name: Run locale proposition regressions at the supported floor
-        run: uv run --no-project --managed-python --python 3.12 -- python -B -S -m unittest discover -s tests -p test_locale_propositions.py -v
-      - name: Run condition and set-cover regressions at the supported floor
-        run: uv run --no-project --managed-python --python 3.12 -- python -B -S -m unittest discover -s tests -p test_fact_comparisons.py -v
+      # Aoi なしで動く 2 本だけを下限の 3.12 で回す（conftest.py は Aoi を要求するので読まない）
+      - name: Run locale, condition and set-cover regressions at the supported floor
+        run: >-
+          uv run --no-project --managed-python --python 3.12 --with pytest==9.1.1 --
+          python -B -m pytest -q --noconftest -p no:cacheprovider
+          tests/test_locale_propositions.py tests/test_fact_comparisons.py
+          --junitxml=reports/junit.xml
+      - name: Preserve JUnit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-py3.12
+          path: reports/junit.xml
+          if-no-files-found: error
+          retention-days: 14
 
   changes:
     if: github.event.schedule != '30 0-6,8-23 * * *'
@@ -153,7 +164,8 @@ jobs:
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
-      expected-reports: '["junit-py3.x/junit.xml"]'
+      # The floor regressions run on push and pull_request only; the schedule has the full suite alone.
+      expected-reports: ${{ github.event_name == 'schedule' && '["junit-py3.x/junit.xml"]' || '["junit-py3.x/junit.xml","junit-py3.12/junit.xml"]' }}
       artifact-pattern: "junit-py*"
       output-artifact: failure-identity
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}

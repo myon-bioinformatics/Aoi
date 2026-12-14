@@ -991,7 +991,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1635,
+      "attribute_uses": 1636,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1006,7 +1006,7 @@
         "mark.skipif": 12,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 659,
+        "raises": 660,
         "skip": 6
       },
       "by_tree": {
@@ -1053,13 +1053,13 @@
           "import_sites": 17
         },
         "nagoyaction": {
-          "attribute_uses": 187,
+          "attribute_uses": 188,
           "attributes": {
             "fail": 21,
             "fixture": 8,
             "mark.parametrize": 61,
             "mark.skipif": 4,
-            "raises": 92,
+            "raises": 93,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1930,7 +1930,7 @@
     {
       "attributes": {
         "mark.parametrize": 2,
-        "raises": 3
+        "raises": 4
       },
       "dynamic_lines": [],
       "file": "nagoyaction/tests/test_llama_container.py",

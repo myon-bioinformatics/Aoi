@@ -18,6 +18,7 @@ from nagoyaction import CI_ENERGY_RUNNER_VCPUS, ci_energy_estimate
 from nagoyalib import load_cli_args
 
 yourself = load_cli_args().load_vendored("nagoyaction_ci_yourself", ROOT / "vendor/yourself.py")
+ghi = load_cli_args().load_vendored("nagoyaction_ci_gh_identity", ROOT / "vendor/gh_identity.py")
 
 SEED = 7
 ROUNDS = 4
@@ -148,11 +149,9 @@ def memory_probe(env):
 
 def energy_context():
     """Record identity and observed conditions, without guessing absent runner facts."""
-    return {"run_identity": {"repository": os.environ.get("GITHUB_REPOSITORY"),
-                             "run_id": os.environ.get("GITHUB_RUN_ID"),
-                             "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
-                             "event": os.environ.get("GITHUB_EVENT_NAME"),
-                             "job": os.environ.get("GITHUB_JOB")},
+    identity = ghi.actions_environment_identity()
+    event_sha = identity.pop("event_sha")
+    return {"run_identity": identity, "github_event_sha": event_sha,
             "measurement_context": {"scope": "localci-budget/linkcheck-child-cpu/1",
                                     "probe_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                                     "test_source_sha256": hashlib.sha256((ROOT / "tests/test_linkcheck.py").read_bytes()).hexdigest(),
@@ -182,7 +181,7 @@ def main():
               "preparation": "excluded from runs; Actions sync elapsed does not distinguish cold/warm",
               "rss_scope": "sampled Linux worker trees, sums RSS including shared pages; not a cgroup high-water mark",
               "sample_delay_seconds": SAMPLE_SECONDS, "runs": [], "acceptance": False,
-              "github_event_sha": os.environ.get("GITHUB_SHA"), **energy_context()}
+              **energy_context()}
     try:
         with tempfile.TemporaryDirectory(prefix="localci-comparison-") as tmp:
             work = Path(tmp)

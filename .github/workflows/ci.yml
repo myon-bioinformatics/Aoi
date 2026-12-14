@@ -59,7 +59,10 @@ jobs:
           ref: main
           path: .test-deps/onto
           persist-credentials: false
-          sparse-checkout: /onto.py
+          sparse-checkout: |
+            /onto.py
+            /ontolib/__init__.py
+            /ontolib/graph_algorithms.py
           sparse-checkout-cone-mode: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,7 +130,8 @@ jobs:
           RFP_ONTO_SOURCE: ${{ github.workspace }}/.test-deps/onto/onto.py
           RFP_SAKA_SOURCE: ${{ github.workspace }}/.test-deps/saka/sakalib/metrics.py
           NODE_PATH: ${{ github.workspace }}/.test-deps/xprobe/tests/js/node_modules
-        run: python -S -m unittest discover -s tests -p test_rfp_workflow.py -v
+          PYTHONPATH: ${{ github.workspace }}/.test-deps/onto:${{ github.workspace }}/tests
+        run: python -S -m unittest -v test_rfp_workflow test_pipeline_xray
       - name: Verify bounded parallel execution and runtime boundary
         if: ${{ !cancelled() && steps.rfp_python.outcome == 'success' }}
         run: python -S -m unittest discover -s tests -p test_parallel.py -v

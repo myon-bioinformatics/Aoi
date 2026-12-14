@@ -2,25 +2,27 @@
 
 from __future__ import annotations
 
+import json
 import math
 import os
-import runpy
+from pathlib import Path
 import unittest
-from graphlib import TopologicalSorter
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 from nagoyaction import pipeline_xray as _pipeline_xray
 
 
 def pipeline_xray(jobs, **kwargs):
-    # Unit tests can run without a sibling checkout; the RFP lane uses real ONTO.
-    source = os.environ.get("RFP_ONTO_SOURCE")
-    provider = (runpy.run_path(source)["dependency_order"] if source else
-                lambda deps: list(TopologicalSorter(dict(sorted(deps.items()))).static_order()))
-    kwargs.setdefault("dependency_order", provider)
-    return _pipeline_xray(jobs, **kwargs)
+    import onto
+    from ontolib.graph_algorithms import critical_path
+
+    source = Path(os.environ["RFP_ONTO_SOURCE"]).resolve()
+    if Path(onto.__file__).resolve() != source:
+        raise AssertionError("unexpected ONTO provider")
+    return _pipeline_xray(jobs, graph_factory=onto.Graph, critical_path=critical_path, **kwargs)
 
 
+@unittest.skipUnless(os.environ.get("RFP_ONTO_SOURCE"), "real ONTO is exercised by the RFP CI lane")
 class PipelineXrayTests(unittest.TestCase):
     def test_identifies_critical_bottleneck_and_shadowed_parallel_job(self) -> None:
         jobs = {
@@ -197,15 +199,90 @@ class PipelineXrayTests(unittest.TestCase):
             pipeline_xray({"1": {"status": "completed", "observed_duration_s": 3}},
                           receipt_run={"run_id": "a" * 32, "declared_steps": [valid]})
 
-    def test_uses_explicit_dependency_provider(self):
-        provider = Mock(return_value=["a", "b"])
-        pipeline_xray({"b": {"needs": ["a", "a"]}, "a": {}}, dependency_order=provider)
-        provider.assert_called_once_with({"a": [], "b": ["a"]})
-
     def test_very_small_positive_slack_is_not_zero(self):
         report = pipeline_xray({"a": {"duration_s": 1e-10}, "b": {"duration_s": 2e-10}})
         self.assertEqual(report["critical_jobs"], ["b"])
         self.assertEqual(report["slack_s"]["a"], 1e-10)
+
+    def test_large_integer_slack_survives_adapter(self):
+        report = pipeline_xray({"a": {"duration_s": 10**16},
+                                "b": {"duration_s": 10**16 + 1}})
+        self.assertEqual(report["critical_jobs"], ["b"])
+        self.assertEqual(report["slack_s"], {"a": 1.0, "b": 0.0})
+
+    def test_return_contract_and_canonical_order(self):
+        jobs = {"z": {"duration_s": 0}, "a": {"needs": ["z"], "duration_s": 1},
+                "b": {"duration_s": 0}}
+        report = pipeline_xray(jobs)
+        self.assertEqual(list(report["earliest_start_s"]), ["z", "b", "a"])
+        self.assertEqual(list(report["observations"]), ["z", "b", "a"])
+        self.assertEqual(report["critical_edges"], [["z", "a"]])
+        self.assertEqual(set(report), {
+            "total_duration_s", "missing_duration_jobs", "earliest_start_s",
+            "earliest_finish_s", "critical_jobs", "shadowed_jobs", "critical_edges",
+            "critical_path_count", "slack_s", "observed_run_id", "observed_wall_time_s",
+            "observations", "unexecuted_jobs"})
+        self.assertEqual(json.loads(json.dumps(report)), report)
+        self.assertEqual(json.dumps(report), json.dumps(pipeline_xray(dict(reversed(list(jobs.items()))))))
+
+
+class PipelineXrayProviderTests(unittest.TestCase):
+    def test_explicit_provider_receives_model_only_and_is_used_once(self):
+        graph = Mock()
+        factory = Mock(return_value=graph)
+        model = {"total_duration": 2.0, "missing_duration_nodes": [],
+                 "earliest_start": {"a": 0.0, "b": 0.0},
+                 "earliest_finish": {"a": 0.0, "b": 2.0},
+                 "slack": {"a": 0.0, "b": 0.0}, "critical_nodes": ["a", "b"],
+                 "shadowed_nodes": [], "critical_edges": [("a", "b")],
+                 "critical_path_count": 1}
+        provider = Mock(return_value=model)
+        jobs = {"b": {"needs": ["a", "a"], "duration_s": 2, "status": "completed",
+                      "observed_duration_s": 9, "cpu_s": 1, "runner": "ubuntu-slim"},
+                "a": {"duration_s": 0}}
+        report = _pipeline_xray(jobs, graph_factory=factory, critical_path=provider)
+        factory.assert_called_once_with()
+        self.assertEqual(graph.method_calls, [call.add("a", "Job"), call.add("b", "Job"),
+                                             call.link("b", "depends", "a")])
+        provider.assert_called_once_with(graph, durations={"a": 0, "b": 2},
+                                         predicates=["depends"], direction="in")
+        self.assertEqual(report["total_duration_s"], model["total_duration"])
+        self.assertEqual(report["critical_edges"], [["a", "b"]])
+        self.assertEqual(report["observations"]["b"]["observed_duration_s"], 9)
+        self.assertEqual(report["observations"]["b"]["energy_time_basis"], "cpu")
+        self.assertEqual(model["critical_edges"], [("a", "b")])
+        with self.assertRaisesRegex(ValueError, "non-empty"):
+            _pipeline_xray({}, graph_factory=factory, critical_path=provider)
+        factory.assert_called_once_with()
+        self.assertEqual(provider.call_count, 1)
+
+
+@unittest.skipUnless(os.environ.get("RFP_ONTO_SOURCE"), "real ONTO is exercised by the RFP CI lane")
+class XrayEnergy(unittest.TestCase):
+    def test_rows_carry_estimate_and_basis(self):
+        report = pipeline_xray({
+            "cpu": {"status": "completed", "observed_duration_s": 10, "cpu_s": 1.5, "runner": "ubuntu-latest"},
+            "wall": {"status": "failed", "started_s": 2, "finished_s": 4.5, "runner": "ubuntu-slim"},
+            "unpriced": {"status": "completed", "observed_duration_s": 3},
+            "untimed": {"status": "blocked", "runner": "ubuntu-latest"},
+        })
+        rows = report["observations"]
+        self.assertEqual((rows["cpu"]["estimated_joules"], rows["cpu"]["energy_time_basis"]), (1.5 * 4.26, "cpu"))
+        self.assertEqual((rows["wall"]["estimated_joules"], rows["wall"]["energy_time_basis"]), (2.5 * 4.26, "wall"))
+        self.assertEqual((rows["cpu"]["vcpus"], rows["cpu"]["vcpus_source"]), (4, "table"))
+        self.assertEqual((rows["wall"]["vcpus"], rows["wall"]["vcpus_source"]), (1, "table"))
+        for name in ("unpriced", "untimed"):
+            self.assertEqual((rows[name]["estimated_joules"], rows[name]["energy_time_basis"]), (None, None))
+            self.assertEqual((rows[name]["vcpus"], rows[name]["vcpus_source"]), (None, None))
+
+    def test_refuses_unknown_runner_and_nonterminal_cpu_time(self):
+        with self.assertRaisesRegex(ValueError, "unknown runner label"):
+            pipeline_xray({"a": {"runner": "self-hosted"}})
+        with self.assertRaisesRegex(ValueError, "nonterminal job has terminal timing evidence"):
+            pipeline_xray({"a": {"status": "blocked", "cpu_s": 1}})
+        with self.assertRaisesRegex(ValueError, "cpu_s must be finite"):
+            pipeline_xray({"a": {"status": "completed", "cpu_s": -1}})
+
 
 if __name__ == "__main__":
     unittest.main()

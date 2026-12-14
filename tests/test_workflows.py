@@ -253,8 +253,12 @@ def test_junit_identity_labels_the_event_commit_checked_out_by_both_producers():
     collector = jobs['failure-identity']
     _assert_aoi_repair_handoff(collector)
     assert re.findall(r'^      commit-sha: (.+)$', collector, re.MULTILINE) == ['${{ github.sha }}']
-    assert 'junit-py3.15/pytest-3.15.xml' in collector
-    assert 'needs.lab-integration.result' in collector
+    assert '\'["junit-py3.15/pytest-3.15.xml"{0}{1}]\'' in collector
+    # The second pytest report is expected exactly when the heavy lane runs; the lab report when its job ran.
+    assert ("needs.changes.outputs.run_all != 'false' && "
+            "',\"junit-py3.15-heavy/pytest-3.15-heavy.xml\"' || ''") in collector
+    assert ("needs.lab-integration.result != 'skipped' && "
+            "',\"junit-lab-integration-py3.15/lab-integration-3.15.xml\"' || ''") in collector
     assert not re.search(r'junit-py3\.1[1-4]/', collector)
     for producer in ('test', 'lab-integration'):
         assert 'if-no-files-found: error' in jobs[producer]
@@ -268,13 +272,27 @@ def test_junit_identity_labels_the_event_commit_checked_out_by_both_producers():
 
 def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
     job = _job('test')
-    assert 'name: pytest (Python 3.15)' in job
+    assert 'name: pytest (Python 3.15, ${{ matrix.lane }})' in job
+    # One full run, two runners: both lanes keep their own raw JUnit and the heavy lane never runs a subset.
+    assert ("        include:\n          - lane: main\n            suffix: ''\n"
+            "          - lane: heavy\n            suffix: '-heavy'\n") in job
+    assert 'fail-fast: false' in job
+    ran = "matrix.lane == 'main' || needs.changes.outputs.run_all != 'false'"
+    assert f"      - name: Test with JUnit\n        if: {ran}\n" in job
+    assert f"      - name: Preserve raw JUnit\n        if: ${{{{ always() && ({ran}) }}}}\n" in job
+    assert ('          name: junit-py3.15${{ matrix.suffix }}\n'
+            '          path: build/test-results/pytest-3.15${{ matrix.suffix }}.xml\n'
+            '          if-no-files-found: error\n') in job
+    # Every other full-run check stays once, in the main lane.
+    conditions = re.findall(r"^        if: (.+)$", job, re.MULTILINE)
+    assert len(conditions) == 11 and sum(ran in condition for condition in conditions) == 2
+    assert all(condition.startswith("matrix.lane == 'main' && ") for condition in conditions if ran not in condition)
     assert 'python-version: "3.15"' in job
     assert 'matrix.python' not in job
     assert 'needs.changes.outputs.run_all' in job
     assert 'needs.changes.outputs.selected_suites' in job
-    assert '--junitxml=build/test-results/pytest-3.15.xml' in job
-    assert 'scripts/ci_checks.py pytest --junitxml=build/test-results/pytest-3.15.xml' in job
+    assert ('scripts/ci_checks.py pytest --lane ${{ matrix.lane }} '
+            '--junitxml=build/test-results/pytest-3.15${{ matrix.suffix }}.xml') in job
     assert job.count('compare-python-results@main') == 4
     assert job.count("candidate-versions: '3.12 3.13 3.14'") == 4
     assert 'enforce-rfp: true' in _job('actionlint')
@@ -556,6 +574,25 @@ def test_declarative_primary_ci_keeps_resolver_and_selected_suite_contract(tmp_p
             assert ci_checks.run_pytest(tmp_path / "reports/junit.xml") == 7
             assert run.call_args.args[0][:3] == [sys.executable, "-m", "pytest"]
             assert run.call_args.args[0][-2:] == retained
+            assert ci_checks.run_pytest(tmp_path / "reports/junit.xml", "main") == 7
+            assert run.call_args.args[0][-2:] == retained
+        calls = run.call_count
+        try:
+            ci_checks.run_pytest(tmp_path / "reports/junit.xml", "heavy")
+        except ValueError as exc:
+            assert "heavy lane" in str(exc) and run.call_count == calls
+        else:
+            raise AssertionError("the heavy lane must not run a diff-selected subset")
+    # A full run is partitioned: main deselects exactly the modules the heavy lane targets.
+    heavy = list(ci_checks.HEAVY_MODULES)
+    assert heavy and all((WORKFLOWS_ROOT / path).is_file() for path in heavy)
+    for run_all in (None, "true"):
+        assert ci_checks.lane_targets(None, run_all, []) == []
+        assert ci_checks.lane_targets("heavy", run_all, []) == heavy
+        assert ci_checks.lane_targets("main", run_all, []) == [
+            argument for path in heavy for argument in ("--deselect", path)]
+    # RUN_ALL=false with an unusable selection falls back to the whole suite in main, heavy modules included.
+    assert ci_checks.lane_targets("main", "false", []) == []
 
 
 def test_child_heads_report_keeps_original_command_status_and_json(tmp_path):

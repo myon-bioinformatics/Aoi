@@ -30,7 +30,7 @@
     },
     {
       "file": "scripts/ci_checks.py",
-      "line": 218
+      "line": 233
     },
     {
       "file": "scripts/fetch_module.py",

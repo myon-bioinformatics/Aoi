@@ -19,6 +19,8 @@ import repo_checks
 ROOT = Path(__file__).resolve().parents[1]
 PARENT = "myon-bioinformatics/myon-bioinformatics"
 SHA = re.compile(r"[0-9a-f]{40}")
+# The two modules with the longest measured case time; the full suite runs them on a second runner.
+HEAVY_MODULES = ("tests/test_child_registry.py", "tests/test_epsilon_generality.py")
 
 
 def append(path, value):
@@ -86,8 +88,20 @@ def pytest_targets(root, run_all, selected_suites):
     return selected if all((root / path).exists() for path in selected) else []
 
 
-def run_pytest(junitxml):
-    selected = pytest_targets(ROOT, os.environ.get("RUN_ALL"), os.environ.get("SELECTED_SUITES"))
+def lane_targets(lane, run_all, selected):
+    """Split only a declared full run: the workflow skips the heavy lane on the same RUN_ALL value."""
+    if lane is None or (lane == "main" and run_all == "false"):
+        return selected
+    if lane == "main":
+        return [argument for path in HEAVY_MODULES for argument in ("--deselect", path)]
+    if run_all == "false":
+        raise ValueError("the heavy lane runs only with the full suite")
+    return list(HEAVY_MODULES)
+
+
+def run_pytest(junitxml, lane=None):
+    run_all = os.environ.get("RUN_ALL")
+    selected = lane_targets(lane, run_all, pytest_targets(ROOT, run_all, os.environ.get("SELECTED_SUITES")))
     junitxml.parent.mkdir(parents=True, exist_ok=True)
     print(f"pytest targets: {selected or 'full suite'}", flush=True)
     # A module entry (not Python stdin/pytest.main) permits multiprocessing spawn.
@@ -190,6 +204,7 @@ def main(argv=None):
     checkout.add_argument("--sha", required=True)
     tests = sub.add_parser("pytest")
     tests.add_argument("--junitxml", type=Path, required=True)
+    tests.add_argument("--lane", choices=("main", "heavy"))
     args = parser.parse_args(argv)
     if args.command == "resolve-parent":
         expected_id = int(os.environ["PARENT_REPOSITORY_ID"])
@@ -207,7 +222,7 @@ def main(argv=None):
             raise ValueError("uv lane requires Python 3.12+ with site and uv")
         print("python", ".".join(map(str, sys.version_info[:3])))
     elif args.command == "pytest":
-        return run_pytest(args.junitxml)
+        return run_pytest(args.junitxml, args.lane)
     elif args.command == "cache-size":
         cache = subprocess.check_output(["uv", "cache", "dir"], text=True).strip()
         subprocess.run(["du", "-sk", ".venv", cache], cwd=ROOT, check=True)

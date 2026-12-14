@@ -34,24 +34,29 @@ class MeasurementTests(unittest.TestCase):
             self.assertEqual(benchmark.main(['--output', 'unused', '--expected-python', actual]), 0)
             execute.assert_called_once_with(Path('unused'), 'uv', 3, 4)
 
-    def test_observer_bytes_are_recorded_and_mutation_rejected(self):
-        for mutate in (False, True):
-            with self.subTest(mutate=mutate), tempfile.TemporaryDirectory() as directory:
+    def test_observer_inputs_are_recorded_and_mutation_rejected(self):
+        import json
+
+        names = ('uv.lock', 'pyproject.toml', 'vendor/yourself.py',
+                 'vendor/cli_args.py', 'aoi_paths.py', 'workload.py')
+        cases = [(None, None)] + [(name, action) for name in names
+                                  for action in ('change', 'remove')]
+        for name, action in cases:
+            with self.subTest(name=name, action=action), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 (root / 'vendor').mkdir()
-                provider = root / 'vendor/yourself.py'
-                original = b'original observer'
-                provider.write_bytes(original)
-                for name in ('uv.lock', 'pyproject.toml', 'workload.py'):
-                    (root / name).write_bytes(b'fixture')
+                for item in names:
+                    (root / item).write_bytes(item.encode())
                 benchmark = load('benchmark')
                 output = root / 'output'
 
                 def fake_run(argv, **kwargs):
                     if argv[0] == 'git' or argv[-1] == '--version':
                         return SimpleNamespace(stdout='fixture\n')
-                    if mutate:
-                        provider.write_bytes(b'changed observer')
+                    if action == 'change':
+                        (root / name).write_bytes(b'changed')
+                    elif action == 'remove':
+                        (root / name).unlink()
                     raise RuntimeError('stop before installation')
 
                 with patch.object(benchmark, 'ROOT', root), \
@@ -59,11 +64,13 @@ class MeasurementTests(unittest.TestCase):
                      patch.object(benchmark, 'run', side_effect=fake_run):
                     with self.assertRaisesRegex(RuntimeError, 'stop before installation'):
                         benchmark.benchmark(output, 'uv')
-                import json
                 result = json.loads((output / 'result.json').read_text())
-                self.assertEqual(result['input_sha256']['vendor/yourself.py'],
-                                 hashlib.sha256(original).hexdigest())
-                self.assertIs(result['inputs_unchanged'], not mutate)
+                self.assertEqual(result['input_sha256'], {
+                    item: hashlib.sha256(item.encode()).hexdigest() for item in names})
+                self.assertEqual(result['workload_sha256'], result['input_sha256']['workload.py'])
+                self.assertIs(result['inputs_unchanged'], action is None)
+                self.assertEqual(result.get('input_recheck_error'),
+                                 'FileNotFoundError' if action == 'remove' else None)
 
     def test_disk_bytes_exclude_base_interpreter_symlink(self):
         with tempfile.TemporaryDirectory() as directory:

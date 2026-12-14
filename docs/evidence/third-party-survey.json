@@ -864,6 +864,24 @@
       "files": 42,
       "import_sites": 51
     },
+    "pswlib": {
+      "attribute_uses": 0,
+      "attributes": {},
+      "by_tree": {
+        "dragowing": {
+          "attribute_uses": 0,
+          "attributes": {},
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 0,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 1
+    },
     "pycountry": {
       "attribute_uses": 1,
       "attributes": {
@@ -1624,6 +1642,14 @@
       "file": "dragowing/tests/graph_browser_fixture.py",
       "import_sites": 1,
       "package": "playwright",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {},
+      "dynamic_lines": [],
+      "file": "dragowing/tests/graph_browser_fixture.py",
+      "import_sites": 1,
+      "package": "pswlib",
       "tree": "dragowing"
     },
     {

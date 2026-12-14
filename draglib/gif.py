@@ -248,26 +248,43 @@ def series_gif_bytes(
         for px in range(pad, width - pad, 6):
             bg[zy * width + px] = 2
 
+    # Project the existing trajectory once; every frame uses the same vertices.
+    projected = [([to_px(x, y) for x, y in zip(xs, ys)], color)
+                 for xs, ys, color in parsed]
     gif_frames: list[bytes] = []
     for f_idx in range(1, frames + 1):
         frac = f_idx / frames
         prev_frac = (f_idx - 1) / frames
         frame = bytearray(bg)
-        for xs, ys, color in parsed:
-            limit = max(1, int(round(frac * (len(xs) - 1))))
+        for points, color in projected:
+            limit = max(1, int(round(frac * (len(points) - 1))))
             for i in range(limit):
-                x0, y0 = to_px(xs[i], ys[i])
-                x1, y1 = to_px(xs[i + 1], ys[i + 1])
-                _draw_line(frame, width, height, x0, y0, x1, y1, color)
-            mx, my = to_px(xs[limit], ys[limit])
+                _draw_line(frame, width, height, *points[i], *points[i + 1], color)
+            mx, my = points[limit]
             if smear:
-                prev_limit = max(0, int(round(prev_frac * (len(xs) - 1))))
-                px0, py0 = to_px(xs[prev_limit], ys[prev_limit])
-                if (mx - px0) * (mx - px0) + (my - py0) * (my - py0) >= 9:
+                # Match the actual previous rendered limit (the first frame
+                # starts at vertex zero). Repeated limits must not smear.
+                prev_limit = 0 if f_idx == 1 else max(
+                    1, int(round(prev_frac * (len(points) - 1))),
+                )
+                lengths = [math.dist(points[i], points[i + 1])
+                           for i in range(prev_limit, limit)]
+                distance = sum(lengths)
+                if distance >= 3:
                     for t, radius, trail_color in ((0.25, 2, 9), (0.5, 3, color), (0.75, 3, color)):
-                        sx = int(round(px0 + (mx - px0) * t))
-                        sy = int(round(py0 + (my - py0) * t))
-                        _draw_dot(frame, width, height, sx, sy, radius, trail_color)
+                        # Sample cumulative screen-space distance, not the
+                        # chord between tips. Zero-length edges consume none.
+                        remaining = distance * t
+                        for i, length in enumerate(lengths, start=prev_limit):
+                            if length and remaining <= length:
+                                x0, y0 = points[i]
+                                x1, y1 = points[i + 1]
+                                part = remaining / length
+                                sx = int(round(x0 + (x1 - x0) * part))
+                                sy = int(round(y0 + (y1 - y0) * part))
+                                _draw_dot(frame, width, height, sx, sy, radius, trail_color)
+                                break
+                            remaining -= length
                     _draw_dot(frame, width, height, mx, my, 4, color)
                     _draw_dot(frame, width, height, mx, my, 2, 10)
                     continue

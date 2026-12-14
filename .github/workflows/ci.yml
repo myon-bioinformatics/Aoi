@@ -59,8 +59,8 @@ jobs:
 
   resolve-vendor:
     name: Resolve Aoi and BlueProbe
-    needs: changes
-    if: ${{ (github.event_name != 'pull_request' && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule')) && github.event.schedule != '30 0-6,8-23 * * *' }}
+    # Independent of the change classification: it runs beside `changes`, so the test lane waits for one handoff.
+    if: ${{ github.event_name != 'pull_request' && github.event.schedule != '30 0-6,8-23 * * *' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

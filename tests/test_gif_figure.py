@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from draglib.gif import _draw_dot, encode_gif, series_gif_bytes
-from dragowing import figure_fence_html, figure_fence_spec, figure_svg, gif_series_figure
+from dragowing import figure_fence_html, figure_fence_spec, figure_fence_text, figure_gif, figure_svg, gif_series_figure
 
 
 class GifFigureTests(unittest.TestCase):
@@ -161,6 +161,71 @@ class GifFigureTests(unittest.TestCase):
         self.assertNotEqual(smeared, plain)
         # Broad fixture-specific size guard, not a global compression promise.
         self.assertLess(len(smeared), 2 * len(plain))
+
+    def test_highlights_follow_actual_vertices_without_changing_timing(self) -> None:
+        data = [{"x": [0, 1, 2, 3, 4], "y": [0, 0, 1, 0, 0], "color": "cyan"}]
+        options = dict(width=160, height=120, frames=4, delay_cs=8, smear=True)
+        marks = [
+            {"series": 0, "point": 2, "style": "ring", "label": "頂点"},
+            {"series": 0, "point": 3, "style": "box", "label": "戻り"},
+        ]
+        with patch("draglib.gif.encode_gif", wraps=encode_gif) as encoder:
+            marked = series_gif_bytes(data, highlights=marks, **options)
+        frames = encoder.call_args.args[0]
+        with patch("draglib.gif.encode_gif", wraps=encode_gif) as plain_encoder:
+            plain = series_gif_bytes(data, **options)
+        original = plain_encoder.call_args.args[0]
+        self.assertEqual(len(frames), 4)
+        self.assertEqual(encoder.call_args.kwargs, plain_encoder.call_args.kwargs)
+        self.assertEqual(frames[0], original[0])
+        # The ring appears on reaching the actual source point, then persists.
+        self.assertNotEqual(original[1][8 * 160 + 80], 10)
+        self.assertEqual([f[8 * 160 + 80] for f in frames[1:]], [10, 10, 10])
+        # The box at (112, 104) is absent before point 3 is reached.
+        self.assertNotEqual(frames[1][97 * 160 + 112], 10)
+        self.assertEqual([f[97 * 160 + 112] for f in frames[2:]], [10, 10])
+        self.assertEqual(frames[-1][16 * 160 + 80], original[-1][16 * 160 + 80])
+        self.assertLess(len(marked), 2 * len(plain))
+        self.assertEqual(series_gif_bytes(data, highlights=[], **options), plain)
+
+    def test_highlight_fence_preserves_identity_and_escapes_label(self) -> None:
+        data = [{"name": "往復", "x": [0, 1, 0], "y": [0, 1, 0]},
+                {"name": "停止", "x": [0, 0, 0], "y": [2, 2, 2]}]
+        marks = [{"series": 0, "point": 2, "style": "ring", "label": "帰着 <script>"},
+                 {"series": 1, "point": 1, "style": "box", "label": "停止"}]
+        args = dict(series=data, highlights=marks, width=160, height=120, frames=2)
+        body = json.dumps({"kind": "gif-series", "args": args}, ensure_ascii=False)
+        spec = figure_fence_spec(body)
+        self.assertEqual(spec["layout"]["meta"]["gif"]["highlights"], marks)
+        self.assertEqual(spec["data"][0]["x"], data[0]["x"])
+        self.assertEqual(figure_gif(spec), series_gif_bytes(data, highlights=marks,
+                                                           width=160, height=120, frames=2))
+        html = figure_fence_html(body)
+        self.assertIn("<figcaption><ul>", html)
+        self.assertIn("○ 系列1 点3 (x=0, y=0): 帰着 &lt;script&gt;", html)
+        self.assertNotIn("<script>", html)
+        terminal = figure_fence_text(body, width=40)
+        self.assertIn("○ 系列1 点3 (x=0, y=0): 帰着 <script>", terminal)
+        self.assertIn("□ 系列2 点2 (x=0, y=2): 停止", terminal)
+        self.assertNotIn("\\x1b", terminal)
+
+    def test_invalid_highlights_rejected_before_rasterization(self) -> None:
+        data = [{"x": [0, 1], "y": [1, 0]}]
+        mark = {"series": 0, "point": 1, "style": "ring", "label": "重要"}
+        bad = [
+            {}, [dict(mark, series=True)], [dict(mark, series=1)],
+            [dict(mark, point=-1)], [dict(mark, point=2)], [dict(mark, point=True)],
+            [dict(mark, style="arrow")], [dict(mark, label="")],
+            [dict(mark, label="\\x1b[31m")], [dict(mark, label="x" * 121)],
+            [mark, mark], [dict(mark, extra=1)], [mark] * 65,
+        ]
+        with patch("draglib.gif._draw_line", side_effect=AssertionError("unexpected rasterization")):
+            for marks in bad:
+                with self.subTest(marks=marks):
+                    with self.assertRaises(ValueError):
+                        gif_series_figure(data, highlights=marks)
+                    with self.assertRaises(ValueError):
+                        series_gif_bytes(data, highlights=marks)
 
     def test_gif_series_smear_changes_fast_frames_and_validates_fence(self) -> None:
         base_args = {

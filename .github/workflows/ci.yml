@@ -239,7 +239,7 @@ jobs:
           AOI_C004_EVIDENCE_ROOT: ${{ github.workspace }}/build/test-results/c004
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
         run: >-
-          uv run --locked --only-group dev --no-install-project --python ${{ matrix.python }}
+          uv run --locked --only-group dev --python ${{ matrix.python }}
           python -m pytest -c pyproject.toml -q --noconftest tests/test_ssis_vacuum_real_integration.py
           --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml
       - name: Preserve raw C004 JUnit for failure identity

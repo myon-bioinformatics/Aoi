@@ -538,7 +538,7 @@ def _assert_c004_junit_handoff(workflow):
     assert "python: ['3.12', '3.15']" in lane
     assert 'fail-fast: false' in lane
     assert "AOI_C004_REAL_INTEGRATION: '1'" in lane
-    assert 'uv run --locked --only-group dev --no-install-project' in lane
+    assert 'uv run --locked --only-group dev' in lane
     assert 'python -m pytest -c pyproject.toml -q --noconftest tests/test_ssis_vacuum_real_integration.py' in lane
     assert '--junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml' in lane
     upload = lane.split('      - name: Preserve raw C004 JUnit for failure identity', 1)[1].split('      - name:', 1)[0]

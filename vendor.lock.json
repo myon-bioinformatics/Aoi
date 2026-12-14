@@ -4,7 +4,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
+      "commit": "20cb6ce4fee0a19deab3893883f296691b3be4f6",
       "source": "tools/py_launch.cjs",
       "destination": "vendor/py_launch.cjs",
       "blob_sha": "28cb9335886aba665592ad249d720956e4072a28",
@@ -13,7 +13,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
+      "commit": "20cb6ce4fee0a19deab3893883f296691b3be4f6",
       "source": "tools/fleet_check.py",
       "destination": "vendor/fleet_check.py",
       "blob_sha": "56fca8e7c0b4b6f865c6c000a7e39254528938b5",
@@ -94,11 +94,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
+      "commit": "20cb6ce4fee0a19deab3893883f296691b3be4f6",
       "source": "templates/agents/SakAnalytics.md",
       "destination": "AGENTS.md",
-      "blob_sha": "22c6174f328b0276213e4f30643be87f2b81caea",
-      "sha256": "77508d1348fb13ae90545046f3f455054b1e2df19741b14db943c426643068c0"
+      "blob_sha": "37548ce4ab1636fdeb73931eef338056bf965bde",
+      "sha256": "15cd26816b6c2658cc25d4b4d842e76ac3923c287d9e2415fb4eca875d3d8725"
     }
   ]
 }

@@ -2968,27 +2968,50 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
             f'<ol class="dw-read" tabindex="0" aria-label="{html.escape(label, quote=True)}を動かす">{cards}</ol></div></figure>')
 
 
-def figure_fence_text(source: str, *, width: int = 80) -> str:
+def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str:
     """🖥️ 同じ `dragowing-figure` フェンスを端末向けの文字の図にする（色なし・JSなし）。
 
     入口は `figure_fence_html` と同じ `figure_fence_spec` で、構築関数が検証と書式の正本。
     棒は █、系列は ▁▂▃▄▅▆▇█ の折れ線、行列と高さは濃淡 ░▒▓█（欠測は ·）、
-    メーターは目盛りの上の ●、関係図は辺の一覧。幅は `width` 桁に収める。
+    メーターは目盛りの上の ●、関係図は辺の一覧。概要の下には間引かない観測値を置く。
+    ホストが既存の ascii_artist を渡した場合は表と幅調整を委譲する。追加 import はしない。
     """
     import unicodedata
-    if type(width) is not int or width < 24:
-        raise ValueError("figure text width must be an integer >= 24")
+    if type(width) is not int or not 24 <= width <= 240:
+        raise ValueError("figure text width must be an integer in 24..240")
     spec = figure_fence_spec(source)
     record = json.loads(source)
     kind, args = record["kind"], record["args"]
 
     def cells(text):
-        return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+        if ascii_artist is not None:
+            return ascii_artist.display_width(text)
+        return sum(0 if unicodedata.combining(c) or unicodedata.category(c) in ("Mn", "Me", "Cf")
+                   else 2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
 
     def pad(text, size):
         return text + " " * max(0, size - cells(text))
 
     def num(value):
+        return "欠測" if value is None else str(value)
+
+    def literal(value):
+        # Preserve authored text without admitting terminal controls or bidi overrides.
+        return "".join(json.dumps(c, ensure_ascii=True)[1:-1]
+                       if unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") and c != "\u200d"
+                       else c for c in str(value))
+
+    def table(headers, rows):
+        headers = tuple(map(literal, headers))
+        rows = [tuple(literal(num(v)) for v in row) for row in rows]
+        widths = [max(cells(row[i]) for row in [headers, *rows]) for i in range(len(headers))]
+        if ascii_artist is not None and sum(widths) + 3 * len(headers) + 1 <= width:
+            lines.extend(ascii_artist.render_table(rows, headers=headers, style="single").splitlines())
+        else:
+            lines.append(" | ".join(headers))
+            lines.extend(" | ".join(row) for row in rows)
+
+    def short(value):   # 🎚️ the strip's compact reading; exact values stay in num()
         return "·" if value is None else format(value, ".15g") if isinstance(value, float) else str(value)
 
     shades = " ░▒▓█"
@@ -2996,7 +3019,7 @@ def figure_fence_text(source: str, *, width: int = 80) -> str:
     def shade(value, lo, hi):
         if value is None:
             return "·"
-        return shades[1 + round((value - lo) / (hi - lo) * 3)] if hi > lo else shades[2]
+        return shades[1 + round(float((Fraction(value) - Fraction(lo)) / (Fraction(hi) - Fraction(lo))) * 3)] if hi > lo else shades[2]
 
     title = figure_fence_alt(spec)
     lines = ["📊 " + (title if title != "DRAgoWing figure" else kind)]
@@ -3004,25 +3027,36 @@ def figure_fence_text(source: str, *, width: int = 80) -> str:
     if kind in ("bar", "stacked-bar"):
         horizontal = data[0].get("orientation") == "h"
         labels = [str(v) for v in (data[0]["y"] if horizontal else data[0]["x"])]
-        series = [[float(v or 0) for v in (t["x"] if horizontal else t["y"])] for t in data]
+        series = [t["x"] if horizontal else t["y"] for t in data]
         texts = [t.get("text") or t.get("customdata") or [num(v) for v in s] for t, s in zip(data, series)]
         names = [t.get("name") or "" for t in data]
-        label_w = min(max(cells(label) for label in labels), width // 3)
-        top = max((sum(abs(v) for v in column) for column in zip(*series)), default=0) or 1
-        room = max(4, width - label_w - 4 - max(cells(", ".join(map(str, column))) for column in zip(*texts)))
+        label_w = min(max((cells(label) for label in labels), default=0), width // 3)
+        scale = max((abs(v) for s in series for v in s), default=0) or 1
+        top = max((sum(abs(v / scale) for v in column) for column in zip(*series)), default=0) or 1
+        room = max(4, width - label_w - 4 - max((cells(", ".join(map(str, column))) for column in zip(*texts)), default=0))
         marks = "█▓▒░" if kind == "stacked-bar" else "█"
         for row, label in enumerate(labels):
-            bar = "".join(marks[i % len(marks)] * round(abs(s[row]) / top * room)
-                          for i, s in enumerate(series))
-            sign = "-" if kind == "bar" and series[0][row] < 0 else ""
-            values = ", ".join(str(t[row]) for t in texts)
-            lines.append(f"{pad(label, label_w)} │{sign}{bar} {values}")
+            parts = [marks[i % len(marks)] * round(abs(s[row] / scale) / top * room)
+                     for i, s in enumerate(series)]
+            if kind == "stacked-bar" and spec["layout"].get("barmode") == "relative":
+                negative = "".join(part for part, s in zip(parts, series) if s[row] < 0)
+                positive = "".join(part for part, s in zip(parts, series) if s[row] >= 0)
+                bar = f"{negative}│{positive}"
+            else:
+                bar = ("-" if kind == "bar" and series[0][row] < 0 else "") + "".join(parts)
+            values = ", ".join(html.unescape(str(t[row])) for t in texts)
+            lines.append(f"{pad(label, label_w)} │{bar} {values}")
         if kind == "stacked-bar":
-            lines.append("  ".join(f"{marks[i % len(marks)]} {name}" for i, name in enumerate(names)))
+            lines.append("  ".join(f"{marks[i % len(marks)]} {html.unescape(name)}" for i, name in enumerate(names)))
+        lines.append("実数値（表示書式による丸め前）")
+        table(["項目", *[html.unescape(name) or f"系列{i+1}" for i, name in enumerate(names)]],
+              [(label, *(s[row] for s in series)) for row, label in enumerate(labels)])
+        if args.get("value_prefix") or args.get("value_suffix"):
+            lines.append(f"表示単位: {args.get('value_prefix', '')}{{値}}{args.get('value_suffix', '')}")
     elif kind in ("series", "multi-series", "gif-series"):
         ticks = "▁▂▃▄▅▆▇█"
         traces = [t for t in data if t.get("type") == "scatter"]
-        values = [v for t in traces for v in t["y"] if v is not None]
+        values = [v for t in traces for v in t["y"] if type(v) in (int, float)]
         lo, hi = (min(values), max(values)) if values else (0, 0)
         name_w = min(max([cells(t.get("name") or "") for t in traces] + [0]), width // 4)
         room = width - name_w - 2
@@ -3030,13 +3064,14 @@ def figure_fence_text(source: str, *, width: int = 80) -> str:
             ys = trace["y"]
             step = max(1, ceil(len(ys) / room))
             picked = [ys[i] for i in range(0, len(ys), step)]
-            line = "".join(" " if v is None else ticks[round((v - lo) / (hi - lo) * 7) if hi > lo else 3]
-                           for v in picked)
+            line = "".join("·" if v is None else "?" if type(v) not in (int, float)
+                           else ticks[round(float((Fraction(v) - Fraction(lo)) / (Fraction(hi) - Fraction(lo))) * 7)
+                                      if hi > lo else 3] for v in picked)
             lines.append(f"{pad(trace.get('name') or '', name_w)} {line}".rstrip() if name_w else line)
             xs = trace["x"]
             if xs:
                 lines.append(f"{' ' * (name_w + 1) if name_w else ''}x: {num(xs[0])} … {num(xs[-1])}")
-        lines.append(f"y: {num(lo)} … {num(hi)}")
+        lines.append(f"y: {num(lo)} … {num(hi)}" if values else "y: 数値観測なし")
         if kind != "gif-series":   # 🎚️ the HTML's scroll strip as rows: one x per row, one column per series
             marks = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
             keys = [marks[i] if i < len(marks) else f"#{i + 1}" for i in range(len(traces))]
@@ -3056,21 +3091,42 @@ def figure_fence_text(source: str, *, width: int = 80) -> str:
             for reading, trace in zip(readings, traces):
                 for x, y in zip(trace["x"], trace["y"]):
                     reading.setdefault(x, y)
-            table = [[label] + (keys if len(traces) > 1 else [traces[0].get("name") or "y"])]
-            table += [[num(x)] + [num(r.get(x)) for r in readings] for x in xs]
-            widths = [max(cells(row[c]) for row in table) for c in range(len(table[0]))]
-            for n, row in enumerate(table):
+            grid = [[label] + (keys if len(traces) > 1 else [traces[0].get("name") or "y"])]
+            grid += [[short(x)] + [short(r.get(x)) for r in readings] for x in xs]
+            widths = [max(cells(row[c]) for row in grid) for c in range(len(grid[0]))]
+            for n, row in enumerate(grid):
                 lines.append(pad(row[0], widths[0]) + " │ " + "  ".join(
                     " " * (w - cells(v)) + v for v, w in zip(row[1:], widths[1:])))
                 if n == 0:
                     lines.append("─" * widths[0] + "─┼─" + "──".join("─" * w for w in widths[1:]))
+        lines.append("観測値（入力順・間引きなし）")
+        for i, trace in enumerate(traces):
+            lines.append(f"系列{i+1}: {trace.get('name') or '無名'}")
+            point_labels = args.get("point_labels") if kind == "series" else None
+            headers = [args.get("x_title") or "x", args.get("y_title") or "y"]
+            rows = list(zip(trace["x"], trace["y"]))
+            if point_labels is not None:
+                headers.append("点ラベル")
+                rows = [(*row, label) for row, label in zip(rows, point_labels)]
+            table(headers, rows)
+        for axis in ("x", "y"):
+            if args.get(axis + "_guides") is not None:
+                lines.append(f"{axis} 基準: " + ", ".join(map(num, args[axis + "_guides"])))
+        if kind == "gif-series":
+            gif = spec["layout"]["meta"]["gif"]
+            lines.append(f"静止表示: {gif['frames']} frames / {gif['delay_cs']} cs")
     elif kind == "needle":
         lo, hi, value = args["lo"], args["hi"], args["value"]
         unit = args.get("unit") or ""
         room = width - cells(num(lo)) - cells(num(hi)) - 2
-        at = round((min(max(value, lo), hi) - lo) / (hi - lo) * (room - 1)) if hi > lo else 0
-        lines.append(f"{num(lo)} {'─' * at}●{'─' * (room - 1 - at)} {num(hi)}")
-        lines.append(f"{' ' * (cells(num(lo)) + 1 + at)}{num(value)}{unit}")
+        at = round(float((Fraction(value) - Fraction(lo)) / (Fraction(hi) - Fraction(lo))) * max(0, room - 1))
+        if room >= 1:
+            lines.append(f"{num(lo)} {'─' * at}●{'─' * (room - 1 - at)} {num(hi)}")
+        annotation = spec["layout"]["annotations"]
+        shown = html.unescape(annotation[-1]["text"].removeprefix("<b>").removesuffix("</b>"))
+        lines.append(shown)
+        lines.append("目盛り: " + ", ".join(html.unescape(t["text"]) for t in annotation[:-1]))
+        lines.append(f"実数値: {num(value)}{unit} ({num(lo)} … {num(hi)})")
     elif kind in ("matrix", "grid-height"):
         if kind == "matrix":
             trace = data[0]
@@ -3086,14 +3142,46 @@ def figure_fence_text(source: str, *, width: int = 80) -> str:
         for label, row in zip(rows, z):
             lines.append(pad(label, row_w) + " " + " ".join(shade(v, lo, hi) * col_w for v in row))
         lines.append(f"{shades[1]} {num(lo)} … {shades[4]} {num(hi)}  · 欠測")
+        lines.append("セル値（行・列の入力順）")
+        table([args.get("y_title") or "行", args.get("x_title") or "列", "値"],
+              [(label, column, v) for label, row in zip(rows, z) for column, v in zip(columns, row)])
+        if args.get("color_range") is not None:
+            lines.append("色範囲: " + " … ".join(map(num, args["color_range"])))
     elif kind == "graph":
         names = args.get("node_labels") or {}
         arrow = "→" if args.get("directed") else "─"
         relation = args.get("edge_labels") or [None] * len(args["edges"])
-        label = lambda node: names.get(node, str(node)) if isinstance(names, dict) else str(node)
+        label = lambda node: names.get(str(node), str(node))
         lines.append("節点: " + ", ".join(label(n) for n in args["nodes"]))
         for (a, b, *_), name in zip(args["edges"], relation):
             lines.append(f"{label(a)} {arrow} {label(b)}" + (f" ({name})" if name else ""))
+        if args.get("values") is not None or names or args.get("positions") is not None:
+            lines.append("節点の記録（入力順）")
+            headers = ["ID", "表示名"]
+            if args.get("values") is not None:
+                headers.append("値")
+            if args.get("positions") is not None:
+                headers.append("座標")
+            rows = []
+            for i, node in enumerate(args["nodes"]):
+                row = [str(node), label(node)]
+                if args.get("values") is not None:
+                    row.append(args["values"][i])
+                if args.get("positions") is not None:
+                    row.append(", ".join(map(num, args["positions"][str(node)])))
+                rows.append(row)
+            table(headers, rows)
+        for note in args.get("annotations") or ():
+            lines.append(f"注記: {note['text']} ({note['x']}, {note['y']})")
+    if kind in ("bar", "stacked-bar"):
+        for axis in ("x", "y"):
+            if args.get(axis + "_title"):
+                lines.append(f"{axis}: {args[axis + '_title']}")
+    lines = [literal(line) for line in lines]
+    if ascii_artist is not None:
+        # A wide label or a wide matrix is wrapped by the existing owner, not truncated.
+        lines = [ascii_artist.generate_box(line, width=width, padding=0) if cells(line) > width else line
+                 for line in lines]
     return "\n".join(lines) + "\n"
 
 

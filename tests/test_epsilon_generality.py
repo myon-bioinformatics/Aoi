@@ -367,13 +367,20 @@ def test_cli_writes_the_summary_report_and_units_and_is_byte_reproducible(tmp_pa
     csv_path = staple_cli_csv
     out1, out2 = tmp_path / "o1", tmp_path / "o2"
     assert base_gen.main(["--csv", str(csv_path), "--outdir", str(out1), "--repo", str(ROOT)]) == 0
-    assert base_gen.main(["--csv", str(csv_path), "--outdir", str(out2), "--repo", str(ROOT)]) == 0
+    # The random-option tests load the same source independently. Reuse that
+    # unflagged invocation as the second byte-for-byte reproducibility run.
+    assert random_gen.main(["--csv", str(csv_path), "--outdir", str(out2), "--repo", str(ROOT)]) == 0
+    seeded, _ = random_run(csv_path, "e", "--coef-seed", "5")
+    zero, _ = random_run(csv_path, "f", "--random-eps", "0", "--random-scales", "0", "--coef-seed", "5")
     names = sorted(p.name for p in out1.iterdir())
     assert names == ["eps_generality.json", "eps_generality.md", "eps_generality_units_n24.jsonl"]
-    for n in names:
-        assert (out1 / n).read_bytes() == (out2 / n).read_bytes()
+    for other in (out2, seeded, zero):
+        assert sorted(p.name for p in other.iterdir()) == names
+        for n in names:
+            assert (out1 / n).read_bytes() == (other / n).read_bytes(), n
     res = json.loads((out1 / "eps_generality.json").read_text(encoding="utf-8"))
     assert res["control"]["pass"] and res["repeat_identical"] and set(res["sets"]) == {"12", "24", "48"}
+    assert "random_coefficients" not in res and "scales" not in res and len(res["criteria"]) == 3 * 8 + 2 + 3
     assert res["sets"]["24"]["windows"] == 6 and res["sets"]["12"]["windows"] == 12 and res["sets"]["48"]["windows"] == 3
     assert list(res["sets"]["24"]["by_source"]) == ["FPMA"] and res["sets"]["24"]["by_source"]["FPMA"]["units"] == 6
     units = [json.loads(x) for x in (out1 / "eps_generality_units_n24.jsonl").read_text(encoding="utf-8").splitlines()]
@@ -1706,15 +1713,6 @@ def test_cli_adds_drawn_values_records_them_and_is_byte_reproducible(staple_cli_
     md = (o1 / "eps_generality.md").read_text(encoding="utf-8")
     assert "## 乱数で選んだ ε と倍率" in md and "種 11" in md and all(random_gen.pow10_text(x["value"]) in md for x in rc["eps"] + rc["scales"])
     assert "確かめられた" not in md.replace("「確かめられた」とは書かない", "")
-
-
-def test_cli_without_random_flags_is_unchanged_even_when_a_seed_is_given(staple_cli_csv):
-    o0, r0 = random_run(staple_cli_csv, "d")
-    o1, _ = random_run(staple_cli_csv, "e", "--coef-seed", "5")
-    o2, _ = random_run(staple_cli_csv, "f", "--random-eps", "0", "--random-scales", "0", "--coef-seed", "5")
-    for n in sorted(p.name for p in o0.iterdir()):
-        assert (o0 / n).read_bytes() == (o1 / n).read_bytes() == (o2 / n).read_bytes(), n
-    assert "random_coefficients" not in r0 and "scales" not in r0 and len(r0["criteria"]) == 3 * 8 + 2 + 3
 
 
 def test_cli_auto_seed_is_recorded_so_the_same_values_can_be_drawn_again(staple_cli_csv):

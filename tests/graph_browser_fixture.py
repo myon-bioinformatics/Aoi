@@ -642,11 +642,20 @@ def check_scrub(browser, directory):
                "y": [0, 0, 0, 0, 28.347, 48.658, 63.212, 73.64, 81.112, 86.466, 90.303]}]
     fence = figure_fence_html("\n".join(figure_markdown("multi-series", series=series, x_title="モデル時刻",
                                                           title="観測槽").splitlines()[1:-1]))
+    # Two independent plots, including a narrow containing region on desktop.
+    # Irregularly spaced display-only samples are not scientific references.
+    optical = [{"name": "反射率" + "R" * 100, "x": [-0.5, -0.2, 0, 0.05, 0.5],
+                "y": [0.444444, 0.6984, 1, 0.9703, 0.444444]},
+               {"name": "半値", "x": [-0.5, -0.2, 0, 0.05, 0.5], "y": [0.5] * 5}]
+    other = figure_fence_html("\n".join(figure_markdown(
+        "multi-series", series=optical, x_title="離調（FSR比）", title="分光の表示用観測例").splitlines()[1:-1]))
     page_html = directory / "scrub.html"
     page_html.write_text('<!doctype html><html lang="ja"><meta charset="utf-8">'
                          '<meta name="viewport" content="width=device-width,initial-scale=1">'
                          f"<style>body{{margin:{BODY_MARGIN}px;font-family:Meiryo,sans-serif}}"
-                         + render_market.fragment_css(fence) + "</style><body>" + fence + "</body></html>",
+                         + render_market.fragment_css(fence + other) + "</style><body>" + fence
+                         + '<section id="narrow-chart" style="width:min(100%,320px);min-width:0">' + other
+                         + "</section></body></html>",
                          encoding="utf-8")
     checks = []
     for profile, width, height in (("desktop", 1280, 720), ("mobile", 320, 848)):
@@ -664,7 +673,7 @@ def check_scrub(browser, directory):
                   const at = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2 - plot.left, r.top + r.height / 2 - plot.top] };
                   return {index: Math.round(s.scrollLeft / s.clientWidth), plot: [plot.width, plot.height],
                           cursor: at(document.querySelector('.dw-cursor'))[0],
-                          dots: [...document.querySelectorAll('.dw-dot')].map(at),
+                          dots: [...document.querySelector('.dw-plot').querySelectorAll('.dw-dot')].map(at),
                           card: s.children[Math.round(s.scrollLeft / s.clientWidth)].textContent} }""")
                 # The plot area of the 700×500 image: 80px on the left and the right margin the legend takes.
                 svg = figure_svg(multi_series_figure(series=series, x_title="モデル時刻", title="観測槽")).decode()
@@ -679,7 +688,20 @@ def check_scrub(browser, directory):
                     assert abs(y - (top + (96.433 - value) / 96.433 * plot_h) * scale) <= 1.5, seen
                 assert f"モデル時刻 {step}" in seen["card"] and str(series[0]["y"][step]) in seen["card"], seen
                 page.screenshot(path=str(directory / f"scrub-{profile}-{step}.png"))
-            checks.append({"profile": profile, "width": width, "steps": [0, 3, 6, 10], "cursor_and_dots": "pass"})
+            narrow = page.locator("#narrow-chart .dw-read")
+            narrow.scroll_into_view_if_needed()
+            receipt = horizontal_scroll_checkpoint(narrow, require_scroll=True)
+            assert receipt["ok"], receipt
+            assert narrow.evaluate("""e => [...e.children].every(card =>
+                card.clientWidth > 0 && card.clientHeight > 0 && card.scrollWidth <= card.clientWidth + 1)""")
+            narrow.evaluate("e => e.scrollLeft = 3 * e.clientWidth")
+            page.wait_for_timeout(200)
+            assert narrow.evaluate("e => Math.round(e.scrollLeft/e.clientWidth)") == 3
+            assert page.locator(".dw-read").first.evaluate("e => Math.round(e.scrollLeft/e.clientWidth)") == 10
+            assert "0.05" in narrow.locator("li").nth(3).inner_text()
+            checks.append({"profile": profile, "width": width, "steps": [0, 3, 6, 10],
+                           "cursor_and_dots": "pass", "narrow_readout": receipt,
+                           "independent_timelines": "pass"})
         finally:
             page.close()
     (directory / "scrub-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")

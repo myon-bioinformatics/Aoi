@@ -288,6 +288,28 @@ class FigureFenceTests(unittest.TestCase):
                 self.assertNotIn("dw-scrub", plain)
                 self.assertTrue(plain.startswith('<figure class="dragowing-figure"><img '))
 
+    def test_scroll_readout_uses_its_container_and_local_cursor_geometry(self):
+        args = dict(x=[-0.5, 0, 0.5], y=[0.1, 1, 0.1],
+                    name="反射率の長いラベル" + "A" * 80, x_title="離調（FSR比）")
+        rendered = figure_fence_html(self.body("series", args))
+        for rule in ("container-type:inline-size", "min-width:0;width:100%",
+                     "overflow-wrap:anywhere", "@container (min-width:28rem)"):
+            self.assertIn(rule, rendered)
+        self.assertRegex(rendered, r'class="dw-cursor" aria-hidden="true" style="animation-name:dw-[0-9a-f]{12}-x;top:[0-9.]+%;height:[0-9.]+%"')
+        self.assertNotRegex(rendered, r'\.dw-cursor\{[^}]*\btop:')
+        self.assertIn("離調（FSR比） 0", rendered)
+        self.assertNotIn("<script", rendered)
+
+    def test_repeated_x_is_not_silently_reduced_to_one_readout(self):
+        args = dict(x=[0, 1, 1, 2], y=[0, 1, 2, 3], name="往復")
+        source = self.body("series", args)
+        spec = figure_fence_spec(source)
+        self.assertEqual(spec["data"][0]["y"], [0, 1, 2, 3])
+        rendered = figure_fence_html(source)
+        self.assertNotIn("dw-read", rendered)
+        data = re.search(r'base64,([^"]+)"', rendered).group(1)
+        self.assertEqual(base64.b64decode(data), figure_svg(spec))
+
     def test_graph_steps_move_packets_along_input_edges_with_one_scroll_strip(self):
         """📨 graph steps: one scroll strip, a start card then one card per step; packets ride the edge curves."""
         args = dict(nodes=["a", "sw", "b", "c"], edges=[["a", "sw"], ["sw", "b"], ["sw", "c"], ["b", "sw"]],

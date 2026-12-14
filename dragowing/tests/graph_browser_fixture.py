@@ -684,6 +684,60 @@ def check_scrub(browser, directory):
     (directory / "scrub-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
 
 
+def check_steps(browser, directory):
+    """📨 A graph's steps move by scrolling one strip: each packet stops on its destination node, with no script."""
+    from pswlib import render_market
+
+    args = dict(nodes=["a", "sw", "b", "c"], edges=[["a", "sw"], ["sw", "b"], ["sw", "c"], ["b", "sw"]],
+                positions={"a": [0, 1], "sw": [2, 1], "b": [4, 2], "c": [4, 0]}, directed=True,
+                node_labels={"a": "PC-A", "sw": "SW", "b": "PC-B", "c": "PC-C"}, title="ARP",
+                steps=[{"from": "a", "to": "sw", "text": ".20 のMACは誰？", "color": "#f97316"},
+                       {"from": "sw", "to": ["b", "c"], "text": "全員へ"},
+                       {"from": "b", "to": "sw", "text": "返事は本人だけ", "color": "#16a34a"},
+                       {"from": "sw", "to": "a", "text": "PC-Aに届く", "color": "#16a34a"}])
+    fence = figure_fence_html("\n".join(figure_markdown("graph", **args).splitlines()[1:-1]))
+    plain = {k: v for k, v in args.items() if k != "steps"}
+    svg = figure_svg(graph_figure(**plain)).decode()
+    centers = dict(zip(args["nodes"], [(float(x), float(y)) for x, y in
+                                       re.findall(r'<circle cx="([^"]+)" cy="([^"]+)"', svg)[:4]]))
+    expected = {0: [("a", True), (None, False)], 1: [("sw", True), (None, False)], 2: [("b", True), ("c", True)],
+                3: [("sw", True), ("c", False)], 4: [("a", True), ("c", False)]}
+    page_html = directory / "steps.html"
+    page_html.write_text('<!doctype html><html lang="ja"><meta charset="utf-8">'
+                         '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                         f"<style>body{{margin:{BODY_MARGIN}px;font-family:Meiryo,sans-serif}}"
+                         + render_market.fragment_css(fence) + "</style><body>" + fence + "</body></html>",
+                         encoding="utf-8")
+    checks = []
+    for profile, width, height in (("desktop", 1280, 720), ("mobile", 320, 848)):
+        page = browser.new_page(viewport={"width": width, "height": height})
+        page.set_default_timeout(10000)
+        try:
+            page.goto(page_html.resolve().as_uri(), wait_until="load")
+            for step, packets in expected.items():
+                page.evaluate("n => { const s = document.querySelector('.dw-read'); s.scrollLeft = n * s.clientWidth }", step)
+                page.wait_for_timeout(200)
+                seen = page.evaluate("""() => {
+                  const s = document.querySelector('.dw-read'), plot = document.querySelector('.dw-plot').getBoundingClientRect();
+                  const at = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2 - plot.left, r.top + r.height / 2 - plot.top] };
+                  return {index: Math.round(s.scrollLeft / s.clientWidth), plot: [plot.width, plot.height],
+                          packets: [...document.querySelectorAll('.dw-packet')].map(e => [...at(e), +getComputedStyle(e).opacity]),
+                          card: s.children[Math.round(s.scrollLeft / s.clientWidth)].textContent} }""")
+                scale = seen["plot"][0] / 700
+                assert seen["index"] == step, seen
+                for (x, y, opacity), (where, shown) in zip(seen["packets"], packets):
+                    assert (opacity > 0.99) is shown, seen
+                    if shown:
+                        cx, cy = centers[where]
+                        assert abs(x - cx * scale) <= 1.5 and abs(y - cy * scale) <= 1.5, (step, where, seen)
+                assert step == 0 and "出発前" in seen["card"] or args["steps"][step - 1]["text"] in seen["card"], seen
+                page.screenshot(path=str(directory / f"steps-{profile}-{step}.png"))
+            checks.append({"profile": profile, "width": width, "steps": list(expected), "packets": "pass"})
+        finally:
+            page.close()
+    (directory / "steps-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
+
+
 def capture(directory):
     with sync_playwright() as pw:
         found = find_browser("chromium", pw.chromium.executable_path)
@@ -721,6 +775,7 @@ def capture(directory):
                         page.close()
             check_review(browser, directory)
             check_scrub(browser, directory)
+            check_steps(browser, directory)
         finally:
             browser.close()
 

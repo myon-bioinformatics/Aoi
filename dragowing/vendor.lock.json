@@ -40,7 +40,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
+      "commit": "20cb6ce4fee0a19deab3893883f296691b3be4f6",
       "source": "tools/fleet_check.py",
       "destination": "vendor/fleet_check.py",
       "blob_sha": "56fca8e7c0b4b6f865c6c000a7e39254528938b5",
@@ -76,7 +76,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
+      "commit": "20cb6ce4fee0a19deab3893883f296691b3be4f6",
       "source": "tools/stdlib_min/plotly_min.py",
       "destination": "vendor/tools/stdlib_min/plotly_min.py",
       "blob_sha": "6fafd639213a2630709326f9c1821a7d2d64a808",
@@ -85,25 +85,25 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "90d4c51a3a1774a1ef40f228e8fc369aa98fd963",
+      "commit": "20cb6ce4fee0a19deab3893883f296691b3be4f6",
       "source": "templates/agents/DRAgoWing.md",
       "destination": "AGENTS.md",
-      "blob_sha": "a053802fe7d893edd185b103d73bc062e001183b",
-      "sha256": "e3ed9698d5a343dd28144b7f88026e9b2a06227c654a99db748df073c3548612"
+      "blob_sha": "11dee6db8e6e566b8099d73117b6f558ac4a598d",
+      "sha256": "1c1abf7d7c2a58a91e81463416ef86e207401427fafcadbaa2a37e2d2c3ec093"
     },
     {
       "repository": "myon-bioinformatics/yourself",
       "ref": "main",
-      "commit": "529d4028dfc8041f120420529c0a7a2e7bd65204",
+      "commit": "36ca7ddf7086e2aa21bfb951cb1f1562a13d38ac",
       "source": "yourself.py",
       "destination": "vendor/yourself/yourself.py",
-      "blob_sha": "c0378e5fa02672775bd817b7e21b705bb670d3f9",
-      "sha256": "beab843dc3d00c845cb66577d19630496ed65ff914f606487dacb0f8241be01b"
+      "blob_sha": "5b2a6172cd3b3b7a5977cf6fc740b26355ae5677",
+      "sha256": "28d040c62a3e3b4cc5653ab2e5640cddd3bf083ca037b22e0d5aaae3644d3f35"
     },
     {
       "repository": "myon-bioinformatics/yourself",
       "ref": "main",
-      "commit": "529d4028dfc8041f120420529c0a7a2e7bd65204",
+      "commit": "36ca7ddf7086e2aa21bfb951cb1f1562a13d38ac",
       "source": "LICENSE",
       "destination": "vendor/yourself/LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",

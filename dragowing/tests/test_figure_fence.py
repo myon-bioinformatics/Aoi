@@ -6,7 +6,7 @@ import re
 import unittest
 import xml.etree.ElementTree as ET
 
-from dragowing import (bar_figure, figure_fence_html, figure_fence_spec,
+from dragowing import (bar_figure, figure_fence_html, figure_fence_spec, figure_fence_text,
                        figure_markdown, figure_svg, graph_figure, figure_fence_alt,
                        matrix_figure, multi_series_figure, series_figure,
                        stacked_bar_figure)
@@ -287,6 +287,61 @@ class FigureFenceTests(unittest.TestCase):
                 plain = figure_fence_html(self.body(kind, args))
                 self.assertNotIn("dw-scrub", plain)
                 self.assertTrue(plain.startswith('<figure class="dragowing-figure"><img '))
+
+    def test_graph_steps_move_packets_along_input_edges_with_one_scroll_strip(self):
+        """📨 graph steps: one scroll strip, a start card then one card per step; packets ride the edge curves."""
+        args = dict(nodes=["a", "sw", "b", "c"], edges=[["a", "sw"], ["sw", "b"], ["sw", "c"], ["b", "sw"]],
+                    positions={"a": [0, 1], "sw": [2, 1], "b": [4, 2], "c": [4, 0]}, directed=True,
+                    node_labels={"a": "PC-A", "sw": "SW", "b": "PC-B", "c": "PC-C"},
+                    steps=[{"from": "a", "to": "sw", "text": ".20 のMACは誰？", "color": "#f97316"},
+                           {"from": "sw", "to": ["b", "c"], "text": "<全員へ>"},
+                           {"from": "b", "to": "sw", "text": "返事は本人だけ", "color": "#16a34a"},
+                           {"from": "sw", "to": "a", "text": "PC-Aに届く", "color": "#16a34a"}])
+        rendered = figure_fence_html(self.body("graph", args))
+        self.assertNotIn("<script", rendered)
+        self.assertNotIn("<button", rendered)
+        for rule in ("scroll-snap-type:x mandatory", "scroll-timeline:--dw-scrub x", "animation-timeline:--dw-scrub"):
+            self.assertIn(rule, rendered)
+        cards = re.findall(r"<li>(.*?)</li>", rendered)
+        self.assertEqual(len(cards), 5)
+        self.assertIn("出発前", cards[0])
+        self.assertIn("<b>②</b><span>&lt;全員へ&gt;</span>", cards[2])
+        self.assertEqual(rendered.count('class="dw-dot dw-packet"'), 2)   # the broadcast needs two points
+        svg = base64.b64decode(re.search(r'base64,([^"]+)"', rendered).group(1))
+        plain = dict(args)
+        plain.pop("steps")
+        self.assertEqual(svg, figure_svg(graph_figure(**plain)))   # the image itself is unchanged
+        root = ET.fromstring(svg)
+        width, height = float(root.get("width")), float(root.get("height"))
+        circles = [(float(c.get("cx")), float(c.get("cy"))) for c in root.iter("{http://www.w3.org/2000/svg}circle")][:4]
+        node = {n: (round(x / width * 100, 3), round(y / height * 100, 3)) for n, (x, y) in zip(args["nodes"], circles)}
+        frames = dict(re.findall(r"@keyframes dw-[0-9a-f]{12}-(p\d)\{((?:[^{}]|\{[^}]*\})*)\}", rendered))
+        at = lambda frame, pct: tuple(float(v) for v in re.search(
+            re.escape(pct) + r"%\{left:([0-9.]+)%;top:([0-9.]+)%", frame).groups())
+        close = lambda p, q: all(abs(u - v) <= 0.01 for u, v in zip(p, q))
+        p0, p1 = frames["p0"], frames["p1"]
+        for pct, where in (("0", "a"), ("25.0", "sw"), ("50.0", "b"), ("75.0", "sw"), ("100.0", "a")):
+            self.assertTrue(close(at(p0, pct), node[where]), (pct, where, p0))
+        self.assertTrue(close(at(p1, "50.0"), node["c"]), p1)
+        self.assertRegex(p1, r"^0%\{[^}]*opacity:0\}25\.0%\{opacity:0\}25\.001%")   # hidden until the broadcast
+        self.assertIn("50.001%{opacity:0}", p1)            # and gone again after it
+        self.assertIn("background-color:#16a34a", p0)
+        text = figure_fence_text(self.body("graph", args))
+        self.assertIn("2. SW → PC-B, PC-C: <全員へ>", text)
+
+    def test_graph_steps_follow_only_input_edges_in_2d(self):
+        base = dict(nodes=["a", "b", "c"], edges=[["a", "b"]])
+        for steps, extra in (([{"from": "a", "to": "c", "text": "x"}], {}),
+                             ([{"from": "a", "to": "b"}], {}),
+                             ([{"from": "a", "to": "b", "text": "x", "via": "c"}], {}),
+                             ([], {}),
+                             ([{"from": "a", "to": "b", "text": "x"}], {"dims": 3})):
+            with self.subTest(steps=steps, extra=extra), self.assertRaises(ValueError):
+                figure_fence_spec(self.body("graph", dict(base, steps=steps, **extra)))
+        back = figure_fence_spec(self.body("graph", dict(base, steps=[{"from": "b", "to": "a", "text": "戻り"}])))
+        hop = back["layout"]["meta"]["steps"][0]["hops"][0]
+        self.assertEqual(hop, list(reversed(figure_fence_spec(self.body("graph", dict(
+            base, steps=[{"from": "a", "to": "b", "text": "行き"}])))["layout"]["meta"]["steps"][0]["hops"][0])))
 
     def test_hostile_text_remains_image_data(self):
         body = self.body("bar", dict(labels=["<script>"], values=[3],

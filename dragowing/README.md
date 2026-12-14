@@ -383,6 +383,35 @@ DRAgoWingはONTOを実行時にimportせず、意味・推論・問い合わせ�
 色・線種を指定した辺は表示設定ごとにまとめ、各線traceの `meta.edges` と
 `meta.edge_indices` に入力の対応を残します。色から追加・削除や重要度を推論しません。
 
+### 📨 手順ごとに点が辺を進む（steps）
+
+`graph` の任意引数 `steps` は `{from, to, text[, color]}` の列で、パケット・受け渡し・信号などの順番を表す。
+`to` は節点IDか、その列（同時に複数へ）。各 `from → to` は入力の辺（逆向きも可）に限り、点はその辺の曲線を通る。
+HTML（`figure_fence_html`）では図の下の横スクロール1本が「出発前・①・②…」のカードになり、
+スクロールに合わせて点が進む（scroll-snap と `animation-timeline`、JSなし）。図の画像は変えない。
+端末（`figure_fence_text`）では手順を番号付きの行で並べる。
+
+```toon
+graph:
+  nodes[2]: pc,dhcp
+  edges[2]:
+    - [2]: pc,dhcp
+    - [2]: dhcp,pc
+  positions:
+    pc[2]: 0,0
+    dhcp[2]: 4,0
+  directed: true
+  steps[2]:
+    - from: pc
+      to: dhcp
+      text: Discover 探す・全員へ
+      color: "#f97316"
+    - from: dhcp
+      to: pc
+      text: Offer このIPどう？
+      color: "#2563eb"
+```
+
 ## Rich Markdown: 既存の図を文書に渡す
 
 ```python

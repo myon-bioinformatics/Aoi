@@ -38,6 +38,20 @@ not chemically calibrated protein parameters. Aoi never computes
 angular forces itself. Coordinates are supplied, not predicted.
 Run outputs are ignored by Git.
 
+The real two-site analytic regression explicitly uses `frame_stride=1` and
+requires steps `0..accepted_steps` without gaps. It compares every accepted
+state to the independent SSIS energy and gradient, links each observation to
+its OnTautoLogy frame and checks the corresponding HTML frame input. The
+pair midpoint and monotone optimization energy are checked; this is not a
+physical-time energy-conservation test. The default sample remains stride 10.
+
+The existing C004 CI artifact retains original receipts, analysis and failure
+cases for up to 90 days (subject to repository retention policy). The run and
+attempt are observed through the existing gh_identity provider. This extends
+retention, not permanent archival; a durable evidence destination remains
+necessary before expiry. A successful upload is not independent digest
+verification or a browser-rendered frame check.
+
 `proposition.json` reports whether the final recorded energy is strictly
 lower than the initial one. The report SHA-256 binds the existing graph to
 the report, including the execution ID assigned when relaxation ran. A graph

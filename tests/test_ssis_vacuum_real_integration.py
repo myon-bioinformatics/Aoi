@@ -23,6 +23,11 @@ PDB = CYCLE / "fixtures" / "two-points.pdb"
 FORCEFIELD = CYCLE / "fixtures" / "two-points-forcefield.json"
 
 
+def _c004_identity_provider():
+    return load_cli_args().load_vendored(
+        "aoi_c004_gh_identity", ROOT / "nagoyaction/vendor/gh_identity.py")
+
+
 def _c004_source_identity(ssis_root, onto_root, talk_root):
     """Observe committed sources once, via the existing Git identity provider.
 
@@ -31,13 +36,12 @@ def _c004_source_identity(ssis_root, onto_root, talk_root):
     commit. External checkouts have their own actual commit and root tree.
     Committed identities alone do not prove runtime closure or clean files.
     """
-    ghi = load_cli_args().load_vendored(
-        "aoi_c004_gh_identity", ROOT / "nagoyaction/vendor/gh_identity.py")
+    ghi = _c004_identity_provider()
     scope = ghi.git_scope_identity(ROOT, paths=[
         "pythdragoras", "nagoyaction", "dragowing",
         "cycles/c004-vacuum/fixtures", "cycles/c004-vacuum/pipeline.toml",
         "scripts/ssis_vacuum_relax.py", "scripts/ssis_vacuum_proposition.py",
-        "tests/test_ssis_vacuum_real_integration.py",
+        "tests/test_ssis_vacuum_real_integration.py", ".github/workflows/ci.yml",
     ])
     return {
         "aoi_scope": scope,
@@ -65,11 +69,12 @@ def _c004_directory(test_name):
 def _c004_index(directory, test_name, source_identity):
     """Hash original receipts in place, including failed cases; do not copy them."""
     files = sorted(path for path in directory.rglob("*") if path.is_file())
+    identity = _c004_identity_provider().actions_environment_identity()
     index = {
         "schema": "c004-evidence-index/2",
         "test": test_name,
-        "run_id": os.environ.get("GITHUB_RUN_ID"),
-        "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+        "run_id": identity["run_id"],
+        "run_attempt": identity["run_attempt"],
         "source_identity": source_identity,
         "files": [{"path": path.relative_to(directory).as_posix(),
                    "size": path.stat().st_size,
@@ -186,12 +191,21 @@ class C004RealVacuumPipeline(unittest.TestCase):
 
 
     def test_recorded_pair_frames_match_ssis_independent_reference(self):
-        """Check every recorded frame; unsampled optimizer steps stay unobserved."""
-        status, records = self.run_steps()
+        """Use the real pipeline at stride one; no accepted state may be missing."""
+        status, records = self.run_steps(frame_stride="1")
         self.assertEqual(status, 0, records)
         report = json.loads((self.outdir / "relax.json").read_text(encoding="utf-8"))
         evidence = json.loads((self.outdir / "evidence.json").read_text(encoding="utf-8"))
         self.check_evidence_graph(report, evidence)
+        trajectory = report["trajectory"]
+        self.assertGreater(report["accepted_steps"], 0)
+        self.assertIs(report["converged"], True)
+        self.assertEqual([frame["step"] for frame in trajectory],
+                         list(range(report["accepted_steps"] + 1)))
+        self.assertTrue(all(b["energy_kj_mol"] <= a["energy_kj_mol"] + 1e-10
+                            for a, b in zip(trajectory, trajectory[1:])))
+        self.check_rendered_atoms((self.outdir / "relax.html").read_text(encoding="utf-8"),
+                                  report["final"]["visualization"], trajectory)
         self.assertEqual(report["final"]["atom_count"], 2)
         self.assertEqual(self.params["bonds"], [])
         self.assertNotIn("pair_scales", self.params)
@@ -211,10 +225,15 @@ class C004RealVacuumPipeline(unittest.TestCase):
         frame_ids = {node["id"] for node in evidence["graph"]["nodes"]
                      if node["type"] == "CoordinateFrame"}
         observations = []
-        for frame in report["trajectory"]:
+        oracle_sha256 = hashlib.sha256(oracle.read_bytes()).hexdigest()
+        initial = trajectory[0]["positions_angstrom"]
+        midpoint = [(a + b) / 2 for a, b in zip(initial["a0"], initial["a1"])]
+        for frame in trajectory:
             frame_id = f"{run}:frame:{frame['step']}"
             self.assertIn(frame_id, frame_ids)
             points = frame["positions_angstrom"]
+            for a, b, center in zip(points["a0"], points["a1"], midpoint):
+                self.assertAlmostEqual((a + b) / 2, center, delta=1e-10)
             delta = [b - a for a, b in zip(points["a0"], points["a1"])]
             distance_nm = math.sqrt(math.fsum(v*v for v in delta)) / 10
             reference = isolated_pair_reference(distance_nm, self.params["sites"])
@@ -228,8 +247,14 @@ class C004RealVacuumPipeline(unittest.TestCase):
                 "gradient": {"col": "gradient_error", "op": "<=", "value": 1e-8}})
             observations.append({"schema": "c004-pair-reference-observation/1",
                                  "run": run, "frame": frame_id, "step": frame["step"],
-                                 "oracle_sha256": hashlib.sha256(oracle.read_bytes()).hexdigest(),
-                                 "distance_nm": distance_nm, "observed": observed,
+                                 "oracle_sha256": oracle_sha256,
+                                 "distance_nm": distance_nm,
+                                 "energy_kj_mol": {"actual": frame["energy_kj_mol"],
+                                                   "reference": reference["energy_kj_mol"]["total"]},
+                                 "max_abs_gradient_kj_mol_nm": {
+                                     "actual": frame["max_abs_gradient_kj_mol_nm"],
+                                     "reference": gradient},
+                                 "observed": observed,
                                  "verdicts": verdicts})
         with (self.outdir / "analytic-comparison.jsonl").open("x", encoding="utf-8") as stream:
             for row in observations:
@@ -527,6 +552,18 @@ class C004RetentionContracts(unittest.TestCase):
                 self.assertEqual((path / "failure.jsonl").read_bytes(), original)
                 with self.assertRaises(FileExistsError):
                     _c004_directory("fixture")
+
+    def test_invalid_actions_identity_is_not_recorded_as_an_observed_run(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch.dict(os.environ, {
+                    "AOI_C004_EVIDENCE_ROOT": temporary, "GITHUB_RUN_ID": "not-a-run",
+                    "GITHUB_RUN_ATTEMPT": "0"}):
+                path, _ = _c004_directory("invalid-identity")
+                _c004_index(path, "invalid-identity", None)
+                index = json.loads((path / "evidence-index.json").read_text(encoding="utf-8"))
+                self.assertIsNone(index["run_id"])
+                self.assertIsNone(index["run_attempt"])
 
     def test_default_is_temporary_and_relative_root_rejected(self):
         from unittest.mock import patch

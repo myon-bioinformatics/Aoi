@@ -245,7 +245,7 @@ jobs:
           name: c004-evidence-py${{ matrix.python }}-attempt${{ github.run_attempt }}
           path: build/test-results/c004/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
 
   lab-integration:
     name: Offline lab integration (Python 3.15)

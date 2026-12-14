@@ -77,13 +77,15 @@ def benchmark(output, uv, repeats=3, workers=4):
         raise ValueError('repeats and workers must be positive')
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=False)
-    pins = {n: digest(ROOT / n) for n in ('uv.lock', 'pyproject.toml', 'vendor/yourself.py')}
+    workload_key = WORKLOAD.relative_to(ROOT).as_posix()
+    pins = {n: digest(ROOT / n) for n in ('uv.lock', 'pyproject.toml', 'vendor/yourself.py',
+                                           'vendor/cli_args.py', 'aoi_paths.py', workload_key)}
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(('UV_', 'PIP_', 'PYTHON')) and k not in ('VIRTUAL_ENV', 'CONDA_PREFIX')}
     env.update(POLARS_MAX_THREADS='1', OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')
     result = {'schema': 'aoi-nano-benchmark/1', 'input_sha256': pins,
               'source_commit': run(['git', '-C', str(ROOT), 'rev-parse', 'HEAD']).stdout.strip(),
-              'workload_sha256': digest(WORKLOAD), 'platform': platform.platform(),
+              'workload_sha256': pins[workload_key], 'platform': platform.platform(),
               'python': sys.version, 'uv': run([uv, '--version']).stdout.strip(),
               'workers': workers, 'repeats': repeats, 'environments': {}, 'equivalent': None}
     try:
@@ -138,7 +140,11 @@ def benchmark(output, uv, repeats=3, workers=4):
         if all(e['status'] == 'measured' for e in (a, b)):
             result['equivalent'] = a['single'][0]['cases'] == b['single'][0]['cases'] == a['parallel']['cases'] == b['parallel']['cases']
     finally:
-        result['inputs_unchanged'] = pins == {n: digest(ROOT / n) for n in pins}
+        try:
+            result['inputs_unchanged'] = pins == {n: digest(ROOT / n) for n in pins}
+        except OSError as error:
+            result['inputs_unchanged'] = False
+            result['input_recheck_error'] = type(error).__name__
         (output / 'result.json').write_text(json.dumps(result, indent=2, allow_nan=False) + '\n')
     return result
 

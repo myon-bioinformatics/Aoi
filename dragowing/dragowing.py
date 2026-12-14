@@ -1349,13 +1349,17 @@ def gif_series_figure(
     height=200,
     frames=24,
     delay_cs=8,
+    smear=False,
 ) -> dict:
     """🎞️ Animated multi-series trajectory figure rendered as a looping GIF89a."""
-    _draglib("draglib.gif")._prepare_series(series, width=width, height=height, frames=frames, delay_cs=delay_cs)
+    _draglib("draglib.gif")._prepare_series(
+        series, width=width, height=height, frames=frames, delay_cs=delay_cs, smear=smear,
+    )
     spec = multi_series_figure(series, title=title, x_title=x_title, y_title=y_title)
-    spec["layout"]["meta"] = {
-        "gif": {"width": width, "height": height, "frames": frames, "delay_cs": delay_cs}
-    }
+    gif_meta = {"width": width, "height": height, "frames": frames, "delay_cs": delay_cs}
+    if smear:
+        gif_meta["smear"] = True
+    spec["layout"]["meta"] = {"gif": gif_meta}
     return spec
 
 
@@ -1379,6 +1383,7 @@ def figure_gif(spec: dict) -> bytes:
         height=gif_opts.get("height", 200),
         frames=gif_opts.get("frames", 24),
         delay_cs=gif_opts.get("delay_cs", 8),
+        smear=gif_opts.get("smear", False),
     )
 
 

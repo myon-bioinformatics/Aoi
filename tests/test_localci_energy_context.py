@@ -11,10 +11,14 @@ from scripts import localci_budget_probe as probe
 class EnergyContextTest(unittest.TestCase):
     def test_observed_context(self):
         env = {"GITHUB_REPOSITORY": "owner/repo", "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2",
-               "GITHUB_EVENT_NAME": "push", "GITHUB_JOB": "local-ci", "RUNNER_OS": "Linux",
+               "GITHUB_EVENT_NAME": "push", "GITHUB_JOB": "local-ci", "GITHUB_SHA": "a" * 40, "RUNNER_OS": "Linux",
                "RUNNER_ARCH": "X64", "ImageOS": "ubuntu24", "ImageVersion": "20261212.1"}
         with patch.dict(os.environ, env, clear=True):
-            result = probe.energy_context()
+            with patch.object(probe.ghi, "actions_environment_identity",
+                              wraps=probe.ghi.actions_environment_identity) as observe:
+                result = probe.energy_context()
+                observe.assert_called_once_with()
+        self.assertEqual(result["github_event_sha"], "a" * 40)
         self.assertEqual(result["run_identity"], {"repository": "owner/repo", "run_id": "123", "run_attempt": "2",
                                                  "event": "push", "job": "local-ci"})
         context = result["measurement_context"]
@@ -33,8 +37,25 @@ class EnergyContextTest(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True):
             result = probe.energy_context()
         self.assertTrue(all(value is None for value in result["run_identity"].values()))
+        self.assertIsNone(result["github_event_sha"])
         for key in ("runner_os", "runner_arch", "image_os", "image_version"):
             self.assertIsNone(result["measurement_context"][key])
+
+
+    def test_invalid_identity_and_changed_attempt(self):
+        env = {"GITHUB_REPOSITORY": "owner/repo", "GITHUB_RUN_ID": "123",
+               "GITHUB_RUN_ATTEMPT": "1", "GITHUB_JOB": "/private/path",
+               "GITHUB_SHA": "invalid", "GITHUB_TOKEN": "do-not-record"}
+        with patch.dict(os.environ, env, clear=True):
+            first = probe.energy_context()
+            os.environ["GITHUB_RUN_ATTEMPT"] = "2"
+            second = probe.energy_context()
+        self.assertEqual(first["run_identity"]["run_attempt"], "1")
+        self.assertEqual(second["run_identity"]["run_attempt"], "2")
+        self.assertIsNone(second["run_identity"]["job"])
+        self.assertIsNone(second["github_event_sha"])
+        self.assertNotIn("do-not-record", str(second))
+        self.assertNotIn("/private/path", str(second))
 
 
 if __name__ == "__main__":

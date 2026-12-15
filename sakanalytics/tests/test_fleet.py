@@ -225,3 +225,21 @@ def test_follow_main_clone_uses_shared_environment_and_fails_closed(monkeypatch,
     monkeypatch.setattr(provider, "run_command", run)
     assert helper._cmd_follow_main_check(Namespace(aoi_dir=str(tmp_path / "aoi"))) == 17
     assert built == [{"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}]
+
+
+def test_scheduled_suite_checks_the_published_commit_and_tree():
+    for name in ["resolve-vendor","test","vendor-dispatch"]:
+        job = fleet.workflow_job(ROOT, name, "ci.yml")
+        assert "follow-main]" in job and "needs.follow-main.result == 'success'" in job
+        assert "ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}" in job
+        assert "steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha" in job
+        assert "needs.follow-main.outputs.result-tree-sha == ''" in job
+        assert 'git diff --exit-code "$EXPECTED_TREE"' in job
+    assert "commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || (github.event_name != 'schedule' && (github.event.pull_request.head.sha || github.sha)) || '' }}" in fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
+    follow = fleet.workflow_job(ROOT, "follow-main")
+    assert "junit-report: true" in follow
+    assert 'follow-main-check --junitxml="$RUNNER_TEMP/follow-main-junit.xml"' in follow
+    assert 'artifact-pattern: "junit-py*"' in fleet.workflow_job(ROOT, "failure-identity")
+    candidate = fleet.workflow_job(ROOT, "follow-main-failure-identity")
+    assert "commit-sha: ${{ needs.follow-main.outputs.tested-commit-sha }}" in candidate
+    assert "junit-follow-main-{0}/follow-main-junit.xml" in candidate

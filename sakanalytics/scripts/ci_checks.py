@@ -38,7 +38,7 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
         return int(clone_res.returncode or 1)
     env = cli_args.build_env({"AOI_ROOT": str(aoi_dir)})
     test_res = cli_args.run_command(
-        cli_args.Command(["uv", "run", "--locked", "pytest", "-q"]),
+        cli_args.Command(["uv", "run", "--locked", "pytest", "-q", "--junitxml=" + args.junitxml]),
         cwd=ROOT,
         env=env,
         capture=False,
@@ -53,6 +53,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_follow = sub.add_parser("follow-main-check", help="Clone Aoi shallow and run locked pytest")
     p_follow.add_argument("--aoi-dir", default=".test-deps/aoi", help="Destination path for Aoi clone")
+    p_follow.add_argument("--junitxml", required=True)
     p_follow.set_defaults(func=_cmd_follow_main_check)
 
     args = parser.parse_args(argv)

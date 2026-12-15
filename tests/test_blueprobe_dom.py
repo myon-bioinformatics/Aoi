@@ -830,6 +830,29 @@ def test_asset_observation_rejects_ambiguous_authority(directory, no_network):
     ]
 
 
+@pytest.mark.parametrize("directory", ["deep", "moved"])
+def test_asset_observation_rejects_collapsed_relative_segments(directory, no_network):
+    url = f"https://example.test/{directory}/index.html"
+    bad = ("a//b.png", "./a//b.png", "../a//b.png", "a///b.png")
+    good = ("c/d.png", "/root//trim.svg", "https://example.test/explicit//trim.svg",
+            "a.png?q=x//y", "//cdn.example.test/a//b.png")
+    expected = [f"https://example.test/{directory}/c/d.png",
+                "https://example.test/root//trim.svg",
+                "https://example.test/explicit//trim.svg",
+                f"https://example.test/{directory}/a.png?q=x//y",
+                "https://cdn.example.test/a//b.png"]
+    traps = [f"https://example.test/{directory}/a/b.png", "https://example.test/a/b.png"]
+    html = "".join(f'<img src="{value}">' for value in (*bad, *good))
+    report = blueprobe.assets.observe(html, url, declared_urls=[*traps, *expected])
+    assert report["complete"] and report["references"] == len(bad) + len(good)
+    assert report["counts"] == {"unsupported_reference": len(bad), "declared": len(good)}
+    assert report["unreferenced_declared_count"] == len(traps)
+    assert [(row["raw"], row["url"], row["status"]) for row in report["records"]] == [
+        *((value, None, "unsupported_reference") for value in bad),
+        *((value, target, "declared") for value, target in zip(good, expected)),
+    ]
+
+
 @pytest.mark.parametrize("max_records", [1, 5000])
 @pytest.mark.parametrize("declared_urls", [None, [], ["https://example.test/a.png"]])
 @pytest.mark.parametrize("input_kind", ["capture", "html"])

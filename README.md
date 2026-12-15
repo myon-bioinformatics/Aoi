@@ -32,6 +32,7 @@ DRAgoWing は、渡された数値・節点・辺を図にする標準ライブ�
 | 行列・共通の色範囲による比較 | `matrix_figure`、`matrix_colors`（色のみ） | `matrix` |
 | 関係・対応・中心と周辺・列配置 | `graph_figure`、座標用の `graph_spine_positions` / `graph_lane_positions` | `graph` |
 | 行列の値を高さとして表示 | `grid_height_figure` | `grid-height` |
+| 基準点と図形要素による 2D/3D 空間描写 | `spatial_figure` | `spatial` |
 
 単一・複数の系列は同じ系列構築処理、単独・積み上げ棒は同じ棒の構築処理を使います。
 中心付きの図や前後の対応図も `graph` の配置・表示設定です。

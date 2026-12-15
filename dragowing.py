@@ -2903,6 +2903,222 @@ def grid_height_figure(matrix, *, title="", connect=False):
     return spec
 
 
+def _de_casteljau(points, t):
+    pts = [list(p) for p in points]
+    while len(pts) > 1:
+        pts = [[(1.0 - t) * a[i] + t * b[i] for i in range(len(a))]
+               for a, b in zip(pts, pts[1:])]
+    return tuple(pts[0])
+
+
+def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y_title="",
+                   z_title="", show_anchors=True, anchor_labels=True, margin=None):
+    """📐 基準点（anchors）と図形要素（elements）から 2D / 3D の空間図を描く。
+
+    roughness 等の揺らぎは加えず、渡された基準点・制御点・半径をそのままサンプリングして
+    Plotly の scatter / scatter3d に展開する（2D は plotly_min の SVG 描画にもそのまま対応）。
+    """
+    if dims not in (2, 3):
+        raise ValueError("dims must be 2 or 3")
+    if type(show_anchors) is not bool or type(anchor_labels) is not bool:
+        raise ValueError("show_anchors and anchor_labels must be boolean")
+    if margin is not None and (
+            not isinstance(margin, dict) or set(margin) - {"l", "r", "t", "b"}
+            or any(type(v) is not int or not 0 <= v <= 2**53 - 1 for v in margin.values())):
+        raise ValueError("margin needs l/r/t/b as nonnegative portable integer pixels")
+    for text in (title, x_title, y_title, z_title):
+        if not isinstance(text, str):
+            raise ValueError("titles must be strings")
+
+    def num(value, name="coordinate"):
+        if (type(value) not in (int, float)
+                or (type(value) is int and abs(value) > 2**53 - 1)
+                or not math.isfinite(value)):
+            raise ValueError(f"{name} must be a finite portable number")
+        return float(value)
+
+    def coords(seq, name="point"):
+        if not isinstance(seq, (list, tuple)) or len(seq) != dims:
+            raise ValueError(f"{name} requires {dims} coordinates")
+        return tuple(num(v, name) for v in seq)
+
+    if anchors is None:
+        anchors = {}
+    if not isinstance(anchors, dict) or len(anchors) > 512:
+        raise ValueError("anchors must be a mapping of at most 512 named points")
+    anchor_map = {}
+    for key, val in anchors.items():
+        if (not isinstance(key, str) or not key.strip() or len(key) > 128
+                or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in key)):
+            raise ValueError("anchor names must be nonempty printable strings")
+        anchor_map[key] = coords(val, f"anchor {key}")
+
+    if not isinstance(elements, (list, tuple)) or len(elements) > 256:
+        raise ValueError("elements must be a sequence of at most 256 items")
+    if not anchor_map and not elements:
+        raise ValueError("at least one anchor or element required")
+
+    def resolve_point(ref):
+        if isinstance(ref, str):
+            if ref not in anchor_map:
+                raise ValueError(f"unknown anchor: {ref}")
+            return anchor_map[ref]
+        if isinstance(ref, dict):
+            if not set(ref) <= {"anchor", "offset"} or "anchor" not in ref:
+                raise ValueError("anchor reference dict supports only anchor and optional offset")
+            base = resolve_point(ref["anchor"])
+            if "offset" not in ref:
+                return base
+            off = coords(ref["offset"], "offset")
+            return tuple(a + b for a, b in zip(base, off))
+        return coords(ref, "point")
+
+    dashes = ("solid", "dash", "dot", "dashdot", "longdash")
+    palette = ("#2f81f7", "#d94f3d", "#2c9e6b", "#9b59b6", "#e08e26", "#0b8fa6")
+    axes = "xy" if dims == 2 else "xyz"
+    traces = []
+
+    for idx, el in enumerate(elements):
+        if not isinstance(el, dict) or "type" not in el or not isinstance(el["type"], str):
+            raise ValueError("each element must be a dict with a string type")
+        kind = el["type"]
+        common = {"type", "name", "color", "dash", "width", "fill", "fillcolor", "opacity"}
+        if kind in ("polyline", "line"):
+            allowed = common | {"points", "closed"}
+            min_pts = 2
+        elif kind == "polygon":
+            allowed = common | {"points"}
+            min_pts = 3
+        elif kind == "bezier":
+            allowed = common | {"points", "steps", "closed"}
+            min_pts = 2
+        elif kind in ("circle", "ellipse"):
+            if dims != 2:
+                raise ValueError(f"{kind} requires dims=2")
+            allowed = common | {"center", "rx", "ry", "steps"}
+        else:
+            raise ValueError(f"unsupported spatial element type: {kind}")
+
+        unknown = set(el) - allowed
+        if unknown:
+            raise ValueError(f"unsupported keys for {kind}: {sorted(unknown)}")
+
+        color = _figure_color(el["color"]) if "color" in el else palette[idx % len(palette)]
+        dash = el.get("dash", "solid")
+        if not isinstance(dash, str) or dash not in dashes:
+            raise ValueError("unsupported dash style")
+        width = num(el.get("width", 2), "width")
+        if width <= 0:
+            raise ValueError("width must be positive")
+        fill = el.get("fill", kind == "polygon" and dims == 2)
+        if type(fill) is not bool:
+            raise ValueError("fill must be boolean")
+        if fill and dims != 2:
+            raise ValueError("fill requires dims=2")
+        fillcolor = _figure_color(el["fillcolor"]) if "fillcolor" in el else color
+        opacity = num(el.get("opacity", 0.35), "opacity")
+        if not 0.0 <= opacity <= 1.0:
+            raise ValueError("opacity must be in 0..1")
+        name = el.get("name", f"{kind} {idx + 1}")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("element name must be a nonempty string")
+
+        if kind in ("polyline", "line", "polygon"):
+            raw_pts = el.get("points")
+            if not isinstance(raw_pts, (list, tuple)) or len(raw_pts) < min_pts:
+                raise ValueError(f"{kind} requires at least {min_pts} points")
+            pts = [resolve_point(p) for p in raw_pts]
+            closed = el.get("closed", False) if kind != "polygon" else True
+            if type(closed) is not bool:
+                raise ValueError("closed must be boolean")
+            if closed and pts[0] != pts[-1]:
+                pts.append(pts[0])
+        elif kind == "bezier":
+            raw_pts = el.get("points")
+            if not isinstance(raw_pts, (list, tuple)) or not min_pts <= len(raw_pts) <= 16:
+                raise ValueError("bezier requires 2..16 control points")
+            ctrl = [resolve_point(p) for p in raw_pts]
+            steps = el.get("steps", 24)
+            if type(steps) is not int or not 2 <= steps <= 256:
+                raise ValueError("bezier steps must be an integer in 2..256")
+            pts = [_de_casteljau(ctrl, i / steps) for i in range(steps + 1)]
+            closed = el.get("closed", False)
+            if type(closed) is not bool:
+                raise ValueError("closed must be boolean")
+            if closed and pts[0] != pts[-1]:
+                pts.append(pts[0])
+        else:
+            if "center" not in el or "rx" not in el:
+                raise ValueError(f"{kind} requires center and rx")
+            cx, cy = resolve_point(el["center"])
+            rx = num(el["rx"], "rx")
+            ry = num(el.get("ry", rx), "ry")
+            if rx <= 0 or ry <= 0:
+                raise ValueError("radii must be positive")
+            steps = el.get("steps", 48)
+            if type(steps) is not int or not 8 <= steps <= 256:
+                raise ValueError(f"{kind} steps must be an integer in 8..256")
+            pts = [(cx + rx * math.cos(2.0 * math.pi * i / steps),
+                    cy + ry * math.sin(2.0 * math.pi * i / steps))
+                   for i in range(steps + 1)]
+
+        trace = {
+            "type": "scatter" if dims == 2 else "scatter3d",
+            "mode": "lines",
+            "name": escape(name),
+            "line": {"color": color, "width": width, "dash": dash},
+            **{axis: [p[i] for p in pts] for i, axis in enumerate(axes)},
+        }
+        if fill:
+            trace["fill"] = "toself"
+            trace["fillcolor"] = fillcolor
+            trace["opacity"] = opacity
+        traces.append(trace)
+
+    if show_anchors and anchor_map:
+        keys = list(anchor_map.keys())
+        anchor_trace = {
+            "type": "scatter" if dims == 2 else "scatter3d",
+            "mode": "markers+text" if anchor_labels else "markers",
+            "name": "基準点",
+            "ids": keys,
+            "text": [escape(k) for k in keys],
+            "marker": {"size": 7, "color": "#182b43"},
+            "hovertemplate": ("%{text}<br>(%{x}, %{y})<extra></extra>" if dims == 2
+                              else "%{text}<br>(%{x}, %{y}, %{z})<extra></extra>"),
+            **{axis: [anchor_map[k][i] for k in keys] for i, axis in enumerate(axes)},
+        }
+        if dims == 2 and anchor_labels:
+            anchor_trace["textposition"] = "top center"
+        traces.append(anchor_trace)
+
+    if dims == 2:
+        layout = {
+            "xaxis": {"zeroline": False, **({"title": {"text": escape(x_title)}} if x_title else {})},
+            "yaxis": {"zeroline": False, "scaleanchor": "x", "scaleratio": 1,
+                      **({"title": {"text": escape(y_title)}} if y_title else {})},
+            "hovermode": "closest",
+            "height": 460,
+        }
+    else:
+        scene = {
+            "xaxis": {"title": {"text": escape(x_title) if x_title else "X"}},
+            "yaxis": {"title": {"text": escape(y_title) if y_title else "Y"}},
+            "zaxis": {"title": {"text": escape(z_title) if z_title else "Z"}},
+            "aspectmode": "data",
+        }
+        layout = {"scene": scene, "height": 570}
+
+    if title:
+        layout["title"] = {"text": escape(title), **TITLE_LEFT}
+    if margin is not None:
+        layout["margin"] = dict(margin)
+
+    spec = {"data": traces, "layout": layout}
+    json.dumps(spec, allow_nan=False)
+    return spec
+
+
 _FIGURE_FENCE_MAX = 256 * 1024
 # The figure kinds a document may name, each with the constructor that owns it.
 # Hosts read the kinds from here instead of keeping their own list.
@@ -2911,7 +3127,7 @@ FIGURE_KINDS = MappingProxyType({
     "series": series_figure, "multi-series": multi_series_figure,
     "gif-series": gif_series_figure, "needle": needle_figure, "clock": clock_figure,
     "matrix": matrix_figure, "graph": graph_figure,
-    "grid-height": grid_height_figure,
+    "grid-height": grid_height_figure, "spatial": spatial_figure,
 })
 
 
@@ -3466,6 +3682,17 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             for i, step in enumerate(args["steps"], 1):
                 targets = step["to"] if isinstance(step["to"], list) else [step["to"]]
                 lines.append(f"{i}. {label(step['from'])} → {', '.join(label(t) for t in targets)}: {step['text']}")
+    elif kind == "spatial":
+        anchors = args.get("anchors") or {}
+        if anchors:
+            lines.append("基準点（入力順）")
+            table(["ID", "座標"], [(name, ", ".join(map(num, coords))) for name, coords in anchors.items()])
+        elements = args.get("elements") or ()
+        if elements:
+            lines.append("要素")
+            for idx, el in enumerate(elements, 1):
+                ename = el.get("name") or f"{el['type']} {idx}"
+                lines.append(f"- {ename} ({el['type']})")
     if kind in ("bar", "stacked-bar"):
         for axis in ("x", "y"):
             if args.get(axis + "_title"):

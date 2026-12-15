@@ -23,6 +23,8 @@ CASES = {
     "graph": dict(nodes=["a", "b"], edges=[["a", "b"]], directed=True,
                   edge_labels=["承認"], node_labels={"a": "申請", "b": "確認"}),
     "grid-height": dict(matrix=[[1, 2], [3, 4]]),
+    "spatial": dict(anchors={"A": [0, 0], "B": [4, 0], "C": [2, 3]},
+                    elements=[{"type": "polygon", "points": ["A", "B", "C"], "name": "領域"}]),
 }
 
 

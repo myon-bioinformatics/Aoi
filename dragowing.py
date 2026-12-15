@@ -1256,8 +1256,76 @@ def plotly_min():
     return module
 
 
+def _apply_axes(spec, axes):
+    """Resolve declared axes once for Plotly, SVG and terminal consumers."""
+    if axes is None:
+        return
+    if not isinstance(axes, dict) or set(axes) != {"x", "y"}:
+        raise ValueError("axes requires x and y")
+    layout = spec["layout"]
+    matrix = spec["data"][0]["type"] == "heatmap"
+    for key, axis in axes.items():
+        if not isinstance(axis, dict) or set(axis) - {"label", "unit", "type", "min", "max", "step", "reverse"}:
+            raise ValueError("invalid axis fields")
+        if layout[key + "axis"]["title"]["text"]:
+            raise ValueError("use either axes or legacy titles")
+        label, unit, kind = axis.get("label"), axis.get("unit", ""), axis.get("type")
+        if (not isinstance(label, str) or not label.strip() or not isinstance(unit, str)
+                or type(axis.get("reverse", False)) is not bool):
+            raise ValueError("invalid axis label, unit or direction")
+        title = label.strip() + (f" ({unit.strip()})" if unit.strip() else "")
+        out = {"title": {"text": title}}
+        values = [v for trace in spec["data"] for v in trace[key] if v is not None]
+        if matrix and len(values) != len(spec["data"][0][key]):
+            raise ValueError("matrix coordinates cannot be missing")
+
+        def numeric(v):
+            return type(v) in (int, float) and math.isfinite(v)
+
+        if kind in ("ordinal", "category"):
+            if ({"min", "max", "step"} & axis.keys()
+                    or not all(numeric(v) or (isinstance(v, str) and v.strip()) for v in values)):
+                raise ValueError("invalid category axis")
+            categories = list(dict.fromkeys(values))
+            if len(set(map(str, categories))) != len(categories) or (matrix and len(categories) != len(values)):
+                raise ValueError("ambiguous category coordinates")
+            out.update(type="category", categoryorder="array", categoryarray=categories)
+        elif kind in ("continuous", "discrete"):
+            if not all(numeric(v) and (kind != "discrete" or v == int(v)) for v in values):
+                raise ValueError("invalid numeric coordinates")
+            if matrix and any(a >= b for a, b in zip(values, values[1:])):
+                raise ValueError("numeric matrix coordinates must increase; use reverse for display")
+            out["type"] = "linear"
+            if matrix and len(values) >= 2:
+                # Match the outer cell edges even when first and last spacings differ.
+                out["range"] = [values[0] - (values[1] - values[0]) / 2,
+                                values[-1] + (values[-1] - values[-2]) / 2]
+            if kind == "discrete":
+                out["tickformat"] = "d"
+            if "min" in axis or "max" in axis or "step" in axis:
+                low, high = axis.get("min"), axis.get("max")
+                if not numeric(low) or not numeric(high) or not low < high:
+                    raise ValueError("provide increasing min and max together")
+                out["range"] = [low, high]
+                if "step" in axis:
+                    step = axis["step"]
+                    if (not numeric(step) or step <= 0 or (high - low) / step > 500
+                            or (kind == "discrete" and (step != int(step) or low != int(low)))):
+                        raise ValueError("invalid or excessive tick interval")
+                    out.update(tick0=low, dtick=step)
+        else:
+            raise ValueError("unknown axis type")
+        if axis.get("reverse"):
+            if "range" in out:
+                out["range"].reverse()
+            else:
+                out["autorange"] = "reversed"
+        layout[key + "axis"] = out
+    layout.setdefault("meta", {})["axes"] = deepcopy(axes)
+
+
 def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="lines+markers",
-                  x_guides=None, y_guides=None, point_labels=None) -> dict:
+                  x_guides=None, y_guides=None, point_labels=None, axes=None) -> dict:
     """📈 分野を問わない系列の図。順序と欠け（None）をそのまま残す（connectgaps=False）。
 
     Optional numeric axis guides are (lower, center, upper) supplied by the
@@ -1307,11 +1375,12 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
                                     "dash": "dash" if center else "solid"}})
     if shapes:
         spec["layout"]["shapes"] = shapes
+    _apply_axes(spec, axes)
     json.dumps(spec, allow_nan=False)
     return spec
 
 
-def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None) -> dict:
+def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None, axes=None) -> dict:
     """Compose series_figure traces on one plane, preserving their order and gaps."""
     traces = []
     for entry in series:
@@ -1335,6 +1404,7 @@ def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None
     if shapes:
         layout["shapes"] = deepcopy(list(shapes))
     spec = {"data": traces, "layout": layout}
+    _apply_axes(spec, axes)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -1689,9 +1759,15 @@ def matrix_colors(matrix, *, color_range):
     return [[heat_color(value, low, high) for value in row] for row in rows]
 
 
-def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None) -> dict:
+def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None, axes=None, matrix_order="yx") -> dict:
     """🟦 分野を問わない行列の図（ヒートマップ）。ラベルの順と欠けを残し、呼び出し側のデータは写す。旧 Aoi の plot_specs。"""
     x, y, z = list(x), list(y), [list(row) for row in z]
+    if matrix_order == "xy":
+        if len(z) != len(x) or any(len(column) != len(y) for column in z):
+            raise ValueError("xy matrix requires one column per x")
+        z = [list(row) for row in zip(*z)] if z else [[] for _ in y]
+    elif matrix_order != "yx":
+        raise ValueError("matrix_order must be yx or xy")
     if len(z) != len(y) or any(len(row) != len(x) for row in z):
         raise ValueError("matrix shape must match axis labels")
     # Empty axes describe an empty chart; nonempty observations use the
@@ -1714,6 +1790,7 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
         # five stops as heat_color; exact raster colors may round differently.
         spec["data"][0].update(zmin=low, zmax=high, zauto=False,
                                colorscale=[[i/(len(PALETTE)-1), c] for i,c in enumerate(PALETTE)])
+    _apply_axes(spec, axes)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -3048,7 +3125,9 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
         return ""
     if any(len(set(t["x"])) != len(t["x"]) for t in traces):
         return ""
-    xs = sorted(set(v for t in traces for v in t["x"]))
+    xs = list(dict.fromkeys(v for t in traces for v in t["x"]))
+    if layout.get("xaxis", {}).get("type") != "category":
+        xs.sort()
     if len(xs) < 2:
         return ""
     found = re.search(rb'<svg[^>]* width="([^"]+)" height="([^"]+)".*?<clipPath id="plot-area-0"><rect x="([^"]+)" '
@@ -3063,10 +3142,9 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
         values += [s.get(k) for s in layout.get("shapes", []) if s.get(axis + "ref", axis) == axis
                    for k in (axis + "0", axis + "1")]
         ranges[axis] = pm._Axis(layout.get(axis + "axis", {}), values, 0.0, 1.0, zero=False,
-                                pad=0.05 if marks else 0.0).range
-    (x_lo, x_hi), (y_lo, y_hi) = ranges["x"], ranges["y"]
-    at_x = lambda v: round((left + (v - x_lo) / (x_hi - x_lo) * plot_w) / width * 100, 3)
-    at_y = lambda v: round((top + (y_hi - v) / (y_hi - y_lo) * plot_h) / height * 100, 3)
+                                pad=0.05 if marks else 0.0)
+    at_x = lambda v: round((left + ranges["x"].pos(v) * plot_w) / width * 100, 3)
+    at_y = lambda v: round((top + (1 - ranges["y"].pos(v)) * plot_h) / height * 100, 3)
     stop = lambda i: round(i / (len(xs) - 1) * 100, 3)
     name = "dw-" + hashlib.sha256(source.encode("utf-8")).hexdigest()[:12]
     frames = [f"@keyframes {name}-x{{" + "".join(f"{stop(i)}%{{left:{at_x(v)}%}}" for i, v in enumerate(xs)) + "}"]
@@ -3096,7 +3174,7 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
     cards = "".join(
         f'<li><b>{html.escape(label)} {num(v)}</b>' + "".join(
             f'<span><i style="color:{html.escape(c, quote=True)}">●</i>{html.escape(t.get("name") or "")} '
-            f'{num(r.get(v))}</span>' for t, c, r in zip(traces, colors, readings)) + "</li>"
+            f'{html.escape(num(r.get(v)))}</span>' for t, c, r in zip(traces, colors, readings)) + "</li>"
         for v in xs)
     # The next chart in a document must not overwrite this SVG's geometry.
     css = (_SCRUB_CSS + ".dw-cursor{width:0;border-left:1px solid currentColor;opacity:.6}"
@@ -3184,6 +3262,10 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
     spec = figure_fence_spec(source)
     record = json.loads(source)
     kind, args = record["kind"], record["args"]
+
+    if args.get("axes"):
+        for key in ("x", "y"):
+            args[key + "_title"] = spec["layout"][key + "axis"]["title"]["text"]
 
     def cells(text):
         if ascii_artist is not None:
@@ -3276,7 +3358,7 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         # 🎚️ One exact table, read like the page's scroll strip: one x per row, one column per series.
         # Nothing is sampled or rounded; a series with two points at one x shows both, in input order.
         xs = list(dict.fromkeys(v for t in traces for v in t["x"]))
-        if all(type(v) in (int, float) for v in xs):
+        if spec["layout"]["xaxis"].get("type") != "category" and all(type(v) in (int, float) for v in xs):
             xs.sort()
         point_labels = args.get("point_labels") if kind == "series" else None
         columns = []

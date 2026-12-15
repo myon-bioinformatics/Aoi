@@ -28,6 +28,7 @@ DRAgoWing は、渡された数値・節点・辺を図にする標準ライブ�
 | カテゴリごとの数値 | `bar_figure` | `bar` |
 | 内訳・正負の増減 | `stacked_bar_figure` | `stacked-bar` |
 | 範囲内の現在値 | `needle_figure` | `needle` |
+| 観測時刻のアナログ時計 | `clock_figure` | `clock` |
 | 行列・共通の色範囲による比較 | `matrix_figure`、`matrix_colors`（色のみ） | `matrix` |
 | 関係・対応・中心と周辺・列配置 | `graph_figure`、座標用の `graph_spine_positions` / `graph_lane_positions` | `graph` |
 | 行列の値を高さとして表示 | `grid_height_figure` | `grid-height` |
@@ -658,3 +659,12 @@ Each subproject of the parent [Aoi](https://github.com/myon-bioinformatics/Aoi) 
 ## License
 
 MIT License ([LICENSE](LICENSE)). `LICENSE` has the same contents as the MIT LICENSE at Aoi's root (blob `4ec4989b801bf1a3df6184d21f79e6e7ed5931f6`, 1061 bytes; Copyright (c) 2026 myon).
+
+
+### Clock snapshots
+
+Pass an explicit offset-aware ISO timestamp (for example
+`clock_figure("2026-12-16T00:05:59+05:45", timezone="Asia/Kathmandu")`).
+Use the `local_time` and `timezone` from yourself's clock observation when
+displaying host time. The clock figure, SVG, TOON/Markdown and terminal
+text share that observation; the caller supplies subsequent samples.

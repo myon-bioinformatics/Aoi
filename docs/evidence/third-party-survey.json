@@ -1216,12 +1216,13 @@
       "import_sites": 2
     },
     "ssislib": {
-      "attribute_uses": 6,
+      "attribute_uses": 8,
       "attributes": {
         "structure_tools.parse_structure": 2,
         "structured_readers.strict_json": 1,
         "vacuum_problem.prepare_vacuum": 2,
-        "vacuum_reference.isolated_pair_reference": 1
+        "vacuum_reference.bracketed_pair_minimum": 1,
+        "vacuum_reference.isolated_pair_reference": 2
       },
       "by_tree": {
         "scripts": {
@@ -1236,9 +1237,10 @@
           "import_sites": 3
         },
         "tests": {
-          "attribute_uses": 1,
+          "attribute_uses": 3,
           "attributes": {
-            "vacuum_reference.isolated_pair_reference": 1
+            "vacuum_reference.bracketed_pair_minimum": 1,
+            "vacuum_reference.isolated_pair_reference": 2
           },
           "dynamic_import_sites": 0,
           "files": 1,
@@ -1246,7 +1248,7 @@
         }
       },
       "declared": [],
-      "distinct_attributes": 4,
+      "distinct_attributes": 5,
       "dynamic_import_sites": 0,
       "files": 2,
       "import_sites": 4
@@ -3650,7 +3652,8 @@
     },
     {
       "attributes": {
-        "vacuum_reference.isolated_pair_reference": 1
+        "vacuum_reference.bracketed_pair_minimum": 1,
+        "vacuum_reference.isolated_pair_reference": 2
       },
       "dynamic_lines": [],
       "file": "tests/test_ssis_vacuum_real_integration.py",

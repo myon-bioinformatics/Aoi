@@ -1590,6 +1590,65 @@ def needle_figure(value, lo, hi, *, title="", unit="", ticks=None,
     return spec
 
 
+def clock_figure(local_time, *, timezone=None, title="アナログ時計") -> dict:
+    """Project an explicitly supplied offset-aware ISO observation as a clock.
+
+    The caller (e.g. yourself.clock_facts) owns the instant and zone. No
+    current-time lookup, timezone database, animation loop, or scheduler.
+    """
+    from datetime import datetime
+    if not isinstance(local_time, str) or not re.fullmatch(
+            r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)", local_time):
+        raise ValueError("clock local_time must include an ISO date, time and UTC offset")
+    at = datetime.fromisoformat(local_time)
+    if abs(at.utcoffset().total_seconds()) > 14 * 3600:
+        raise ValueError("clock UTC offset must be within 14 hours")
+    if timezone is not None and (not isinstance(timezone, str) or not timezone or
+                                 len(timezone) > 120 or not timezone.isprintable()):
+        raise ValueError("clock timezone must be a printable label or None")
+    if not isinstance(title, str):
+        raise ValueError("clock title must be text")
+
+    def point(turn, radius):
+        angle = 2 * math.pi * turn
+        return radius * math.sin(angle), radius * math.cos(angle)
+
+    skip = dict(hoverinfo="skip", showlegend=False)
+    circle = [point(i / 120, 1) for i in range(121)]
+    data = [dict(type="scatter", mode="lines", x=[x for x, _ in circle], y=[y for _, y in circle],
+                 line=dict(color="#555555", width=3), **skip)]
+    seconds = at.second + at.microsecond / 1e6
+    minutes = at.minute + seconds / 60
+    hours = (at.hour % 12) + minutes / 60
+    for name, turn, radius, color, width in (
+            ("hour", hours / 12, .53, "#222222", 6),
+            ("minute", minutes / 60, .76, "#222222", 4),
+            ("second", seconds / 60, .85, "#b3261e", 2)):
+        x, y = point(turn, radius)
+        data.append(dict(type="scatter", mode="lines", x=[0, x], y=[0, y], name=name,
+                         line=dict(color=color, width=width), **skip))
+    data.append(dict(type="scatter", mode="markers", x=[0], y=[0], marker=dict(color="#222222", size=9), **skip))
+    ticks = []
+    for i in range(60):
+        a, b = point(i / 60, .90 if i % 5 == 0 else .96), point(i / 60, .99)
+        ticks.append(dict(type="line", xref="x", yref="y", x0=a[0], y0=a[1], x1=b[0], y1=b[1],
+                          line=dict(color="#555555", width=2 if i % 5 == 0 else 1)))
+    note = dict(xref="x", yref="y", showarrow=False, xanchor="center", yanchor="middle")
+    notes = [dict(note, x=point(i / 12, .79)[0], y=point(i / 12, .79)[1], text=str(i or 12),
+                  font=dict(size=14)) for i in range(12)]
+    notes.append(dict(note, x=0, y=-1.17, text=escape(local_time), font=dict(size=12)))
+    if timezone is not None:
+        notes.append(dict(note, x=0, y=-1.31, text=escape(timezone), font=dict(size=11)))
+    hidden = dict(visible=False, showgrid=False, zeroline=False, tickvals=[], fixedrange=True)
+    return {"data": data, "layout": _base_layout(
+        title={"text": escape(title)}, width=360, height=400,
+        margin=dict(l=12, r=12, t=48 if title else 10, b=8),
+        xaxis=dict(hidden, range=[-1.18, 1.18]),
+        yaxis=dict(hidden, range=[-1.44, 1.12], scaleanchor="x", scaleratio=1),
+        shapes=ticks, annotations=notes, showlegend=False,
+        meta={"clock": {"local_time": local_time, "timezone": timezone}})}
+
+
 @lru_cache(maxsize=1)
 def _matrix_statistics():
     return _draglib().load_vendored("dragowing_saka_metrics", _distribution_source(
@@ -2773,7 +2832,7 @@ _FIGURE_FENCE_MAX = 256 * 1024
 FIGURE_KINDS = MappingProxyType({
     "bar": bar_figure, "stacked-bar": stacked_bar_figure,
     "series": series_figure, "multi-series": multi_series_figure,
-    "gif-series": gif_series_figure, "needle": needle_figure,
+    "gif-series": gif_series_figure, "needle": needle_figure, "clock": clock_figure,
     "matrix": matrix_figure, "graph": graph_figure,
     "grid-height": grid_height_figure,
 })
@@ -2783,7 +2842,7 @@ def figure_fence_spec(source: str) -> dict:
     """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
 
     The caller registers this adapter explicitly with Markdown. It accepts only
-    bar, stacked-bar, series, multi-series, gif-series, needle, matrix, graph and grid-height constructor arguments; the normal constructors
+    bar, stacked-bar, series, multi-series, gif-series, needle, clock, matrix, graph and grid-height constructor arguments; the normal constructors
     still own their geometry and numeric/shape checks. No files, network, code
     evaluation, or arbitrary method names are accepted from the document.
     """
@@ -2906,6 +2965,9 @@ def figure_fence_alt(spec: dict, *, animated: bool = False) -> str:
     題が無い・空白だけの図は、これまでの固定文字のまま。graph と grid-height は題を
     エスケープして持つので、描画と同じく実体参照を戻してから読む。
     """
+    clock = spec.get("layout", {}).get("meta", {}).get("clock")
+    if clock:
+        return "アナログ時計 " + clock["local_time"] + (" " + clock["timezone"] if clock["timezone"] else "")
     fallback = "DRAgoWing animated figure" if animated else "DRAgoWing figure"
     title = spec.get("layout", {}).get("title", {})
     text = title.get("text", "") if isinstance(title, dict) else title
@@ -3253,6 +3315,12 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             gif = spec["layout"]["meta"]["gif"]
             lines.append(f"静止表示: {gif['frames']} frames / {gif['delay_cs']} cs")
             lines.extend(literal(note) for note in _gif_highlight_notes(spec))
+    elif kind == "clock":
+        clock = spec["layout"]["meta"]["clock"]
+        date, local = clock["local_time"].split("T", 1)
+        lines = ["📊 " + (args.get("title") or "アナログ時計"), date, local]
+        if clock["timezone"] is not None:
+            lines.append(clock["timezone"])
     elif kind == "needle":
         lo, hi, value = args["lo"], args["hi"], args["value"]
         unit = args.get("unit") or ""

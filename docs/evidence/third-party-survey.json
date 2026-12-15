@@ -993,7 +993,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1644,
+      "attribute_uses": 1648,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1004,11 +1004,11 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 378,
-        "mark.skipif": 14,
+        "mark.parametrize": 380,
+        "mark.skipif": 15,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 662,
+        "raises": 663,
         "skip": 6
       },
       "by_tree": {
@@ -1040,14 +1040,14 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 100,
+          "attribute_uses": 102,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
             "fixture": 7,
             "importorskip": 1,
-            "mark.parametrize": 24,
-            "mark.skipif": 4,
+            "mark.parametrize": 25,
+            "mark.skipif": 5,
             "raises": 60
           },
           "dynamic_import_sites": 0,
@@ -1086,15 +1086,15 @@
           "import_sites": 21
         },
         "queryu": {
-          "attribute_uses": 125,
+          "attribute_uses": 127,
           "attributes": {
             "ExitCode.OK": 5,
             "ExitCode.TESTS_FAILED": 2,
             "UsageError": 6,
             "fail": 9,
             "fixture": 4,
-            "mark.parametrize": 26,
-            "raises": 73
+            "mark.parametrize": 27,
+            "raises": 74
           },
           "dynamic_import_sites": 1,
           "files": 10,
@@ -1790,8 +1790,8 @@
     {
       "attributes": {
         "fixture": 1,
-        "mark.parametrize": 1,
-        "mark.skipif": 2
+        "mark.parametrize": 2,
+        "mark.skipif": 3
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_heatmap_page.py",
@@ -2824,7 +2824,8 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 2
+        "mark.parametrize": 3,
+        "raises": 1
       },
       "dynamic_lines": [],
       "file": "queryu/tests/test_fleet.py",

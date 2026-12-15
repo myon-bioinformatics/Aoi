@@ -2571,6 +2571,10 @@ def _asset_url(value, base=None):
             or "\\" in value or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
             or re.search(r"%(?![0-9a-fA-F]{2})", value)):
         raise ValueError("unsupported URL spelling")
+    # urljoin treats a missing authority as a same-origin path, whereas
+    # a browser may select another host or reject the reference altogether.
+    if re.match(r"(?:https?:)?//(?:/|[?#]|$)", value, re.IGNORECASE):
+        raise ValueError("unsupported URL authority")
     parts = urlsplit(urljoin(base, value) if base is not None else value)
     if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None
             or parts.password is not None or not parts.hostname.isascii()

@@ -57,6 +57,52 @@ class EnergyContextTest(unittest.TestCase):
                     self.assertEqual(facts["cpu_limit"], 2.0)
                     self.assertEqual(probe.measured_vcpus(facts), 2)
 
+    def test_resource_observation_distinguishes_missing_and_invalid_v2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proc, cg = root / "proc", root / "cgroup"
+            proc.mkdir()
+            (cg / "cpu").mkdir(parents=True)
+            (cg / "memory").mkdir()
+            (proc / "meminfo").write_text("MemTotal: 64 kB\n", encoding="utf-8")
+            (cg / "cpu" / "cpu.cfs_quota_us").write_text("100000", encoding="utf-8")
+            (cg / "cpu" / "cpu.cfs_period_us").write_text("100000", encoding="utf-8")
+            (cg / "memory" / "memory.limit_in_bytes").write_text("4096", encoding="utf-8")
+            for cpu, memory, expected in (
+                (None, None, (1.0, 4096)),
+                ("", "", (None, None)),
+                ("50000 100000 extra", "²", (None, None)),
+                ("max 100000", "max", (None, None)),
+                ("200000 100000", "8192", (2.0, 8192)),
+            ):
+                with self.subTest(cpu=cpu, memory=memory):
+                    for name, raw in (("cpu.max", cpu), ("memory.max", memory)):
+                        path = cg / name
+                        if raw is None:
+                            path.unlink(missing_ok=True)
+                        else:
+                            path.write_text(raw, encoding="utf-8")
+                    reads = []
+                    original = Path.open
+
+                    def observed(path, *args, **kwargs):
+                        if cg in path.parents:
+                            reads.append(path.name)
+                        return original(path, *args, **kwargs)
+
+                    with patch.object(Path, "open", observed):
+                        with patch.object(probe.yourself.os, "cpu_count", return_value=4):
+                            with patch.object(probe.yourself.os, "sched_getaffinity",
+                                              return_value={0, 1}, create=True):
+                                facts = probe.yourself.resource_facts(proc_root=proc, cgroup_root=cg)
+                    self.assertEqual((facts["cpu_limit"], facts["memory_limit_bytes"]), expected)
+                    self.assertEqual(facts["memory_total_bytes"], 64 * 1024)
+                    self.assertEqual(probe.measured_vcpus(facts), 2)
+                    self.assertEqual(reads.count("cpu.max"), 1)
+                    self.assertEqual(reads.count("memory.max"), 1)
+                    if cpu is not None:
+                        self.assertEqual(reads, ["memory.max", "cpu.max"])
+
     def test_missing_context_is_not_invented(self):
         with patch.dict(os.environ, {}, clear=True):
             result = probe.energy_context()

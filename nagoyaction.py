@@ -4718,8 +4718,21 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def identity(root, env=None):
-    value = read_json(safe_path(root, "execution-identity.json"))
+def _actions_scope(env):
+    provider = _link_provider("gh_identity")
+    if provider is None:
+        raise ValueError("missing gh_identity provider")
+    scope = provider.actions_environment_identity(env=env)
+    if not all(scope[key] for key in ("repository", "run_id", "run_attempt", "event_sha", "job")):
+        raise ValueError("invalid Actions execution scope")
+    return {"repository": scope["repository"], "run_id": int(scope["run_id"]),
+            "run_attempt": int(scope["run_attempt"]), "head_sha": scope["event_sha"], "job": scope["job"]}
+
+
+def _identity_snapshot(root, env):
+    """Bind validation and hash to one read. Always resample after a child runs."""
+    raw = safe_path(root, "execution-identity.json").read_bytes()
+    value = loads(raw.decode("utf-8"))
     if not isinstance(value, dict) or value.get("schema") != "nagoyaction-execution/1":
         raise ValueError("missing execution identity schema")
     if value.get("mode") != "github_actions" or value.get("observer") != "gh_identity":
@@ -4738,19 +4751,22 @@ def identity(root, env=None):
         raise ValueError("missing workflow path")
     env = os.environ if env is None else env
     if env.get("GITHUB_ACTIONS") == "true":
-        expected = {"repository": env.get("GITHUB_REPOSITORY"),
-                    "run_id": int(env.get("GITHUB_RUN_ID", "0")),
-                    "run_attempt": int(env.get("GITHUB_RUN_ATTEMPT", "0")),
-                    "head_sha": env.get("GITHUB_SHA")}
-        if any(value[key] != val for key, val in expected.items()):
-            raise ValueError("stale execution identity: repository/run/attempt/SHA")
-    return value
+        expected = _actions_scope(env)
+        if any(value.get(key) != val for key, val in expected.items()):
+            raise ValueError("stale execution identity: repository/run/attempt/SHA/job")
+    return value, hashlib.sha256(raw).hexdigest()
 
 
-def seal(root, stage, names, returncode, env=None):
+def identity(root, env=None):
+    return _identity_snapshot(root, env)[0]
+
+
+def seal(root, stage, names, returncode, env=None, *, expected_hash=None):
     """Called by record_command after the child, including on nonzero exit."""
     root = Path(root).resolve()
-    identity(root, env)
+    _, ident_hash = _identity_snapshot(root, env)
+    if expected_hash is not None and ident_hash != expected_hash:
+        raise ValueError("execution identity changed during stage")
     if not re.fullmatch(r"[a-z][a-z0-9_-]*", stage) or type(returncode) is not int:
         raise ValueError("invalid stage receipt")
     files = {}
@@ -4758,7 +4774,7 @@ def seal(root, stage, names, returncode, env=None):
         path = safe_path(root, name)
         files[name] = digest(path) if path.is_file() else None
     payload = {"schema": "nagoyaction-stage/1", "stage": stage,
-               "identity_sha256": digest(root / "execution-identity.json"),
+               "identity_sha256": ident_hash,
                "returncode": returncode, "files": files}
     dest = safe_path(root, f"stage-evidence/{stage}.json")
     if dest.exists():
@@ -4768,23 +4784,22 @@ def seal(root, stage, names, returncode, env=None):
 
 
 def record_command(root, stage, names, command, runner=subprocess.run):
-    identity(root)
+    _, before = _identity_snapshot(root, None)
     if safe_path(root, f"stage-evidence/{stage}.json").exists():
         raise ValueError("cannot overwrite a previous stage receipt")
     try:
         code = runner(command, check=False).returncode
     except OSError:
-        seal(root, stage, names, 64)
+        seal(root, stage, names, 64, expected_hash=before)
         raise
-    seal(root, stage, names, code)
+    seal(root, stage, names, code, expected_hash=before)
     return code
 
 
 def inspect(root, required_files, env=None):
     """Authenticate mandatory stage coverage, bytes and the execution binding."""
     root = Path(root).resolve()
-    observed = identity(root, env)
-    ident_hash = digest(root / "execution-identity.json")
+    observed, ident_hash = _identity_snapshot(root, env)
     hashes, stages = {}, {}
     for stage, names in required_files.items():
         path = safe_path(root, f"stage-evidence/{stage}.json")
@@ -4863,10 +4878,9 @@ def load_ghi(directory):
 
 
 def observe(ghi, harness, research, env):
-    repository = ghi.repo(env["GITHUB_REPOSITORY"])
-    run, attempt = int(env["GITHUB_RUN_ID"]), int(env["GITHUB_RUN_ATTEMPT"])
-    if run < 1 or attempt < 1:
-        raise ValueError("invalid Actions run/attempt")
+    scope = _actions_scope(env)
+    repository = ghi.repo(scope["repository"])
+    run, attempt = scope["run_id"], scope["run_attempt"]
     # Do not let GITHUB_SHA mask the separate research checkout's actual SHA.
     h = ghi.local_identity(cwd=str(harness), env={})
     r = ghi.local_identity(cwd=str(research), env={})
@@ -4875,13 +4889,13 @@ def observe(ghi, harness, research, env):
     if (type(data.get("id")) is not int or type(data.get("run_attempt")) is not int
             or data["id"] != run or data["run_attempt"] != attempt
             or data.get("repository", {}).get("full_name") != repository
-            or data.get("head_sha") != h["sha"] or h["sha"] != env["GITHUB_SHA"]):
+            or data.get("head_sha") != h["sha"] or h["sha"] != scope["head_sha"]):
         raise ValueError("GHI observation does not match this run/attempt/checkout")
     return {"schema": "nagoyaction-execution/1", "mode": "github_actions",
             "observer": "gh_identity", "ghi_sha": GHI_COMMIT, "ghi_blob": GHI_BLOB,
             "repository": repository, "run_id": run, "run_attempt": attempt,
             "workflow_id": data.get("workflow_id"), "workflow_path": data.get("path"),
-            "event": data.get("event"), "head_sha": data["head_sha"],
+            "event": data.get("event"), "head_sha": data["head_sha"], "job": scope["job"],
             "harness_sha": h["sha"], "research_sha": r["sha"],
             "observation_scope": "identity_only_not_final_workflow_success"}
 

@@ -247,3 +247,12 @@ def test_scheduled_suite_checks_the_published_commit_and_tree():
     candidate = fleet.workflow_job(ROOT, "follow-main-failure-identity")
     assert "commit-sha: ${{ needs.follow-main.outputs.tested-commit-sha }}" in candidate
     assert "junit-follow-main-{0}/follow-main-junit.xml" in candidate
+
+    lint = fleet.workflow_job(ROOT, "actionlint", "ci.yml")
+    assert "needs: [resolve-vendor, follow-main]" in lint
+    assert "needs.resolve-vendor.result == 'success'" in lint
+    assert "github.event_name != 'schedule' && needs.resolve-vendor.outputs.workflow_changed == 'true'" in lint
+    assert "github.event.schedule == '0 7 * * *' && needs.follow-main.result == 'success'" in lint
+    assert "require-synchronized-checkout: ${{ github.event_name == 'schedule' }}" in lint
+    for kind in ("commit", "tree"):
+        assert f"checkout-{kind}-sha: ${{{{ github.event_name == 'schedule' && needs.follow-main.outputs.result-{kind}-sha || '' }}}}" in lint

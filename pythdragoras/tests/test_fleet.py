@@ -296,3 +296,14 @@ def test_follow_main_check_hands_an_absolute_candidate_junit_to_pytest(monkeypat
     assert argv[-1] == "--junitxml=" + str(tmp_path / "reports/junit.xml")
     with pytest.raises(SystemExit):
         helper.main(["follow-main-check"])  # the report path is required; there is no report-less check
+
+
+def test_scheduled_suite_checks_the_published_commit_and_tree():
+    for name in ["test","vendor-dispatch"]:
+        job = fleet.workflow_job(ROOT, name, "ci.yml")
+        assert "follow-main]" in job and "needs.follow-main.result == 'success'" in job
+        assert "ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}" in job
+        assert "steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha" in job
+        assert "needs.follow-main.outputs.result-tree-sha == ''" in job
+        assert 'git diff --exit-code "$EXPECTED_TREE"' in job
+    assert "commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || (github.event_name != 'schedule' && (github.event.pull_request.head.sha || github.sha)) || '' }}" in fleet.workflow_job(ROOT, "failure-identity", "ci.yml")

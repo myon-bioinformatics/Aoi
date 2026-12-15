@@ -213,9 +213,10 @@ class C004RealVacuumPipeline(unittest.TestCase):
         # Import the independent oracle from the checked-out SSIS provider only.
         if str(self.ssis_root) not in sys.path:
             sys.path.insert(0, str(self.ssis_root))
-        from ssislib.vacuum_reference import isolated_pair_reference
+        from ssislib.vacuum_reference import bracketed_pair_minimum, isolated_pair_reference
         oracle = Path(isolated_pair_reference.__code__.co_filename).resolve()
         self.assertEqual(oracle, (self.ssis_root / "ssislib/vacuum_reference.py").resolve())
+        self.assertEqual(Path(bracketed_pair_minimum.__code__.co_filename).resolve(), oracle)
         import aoi  # noqa: F401 - activate existing Aoi child roots
         from pythlib.conditions import compare_conditions
         self.assertTrue(Path(compare_conditions.__code__.co_filename).resolve()
@@ -264,6 +265,36 @@ class C004RealVacuumPipeline(unittest.TestCase):
         for row in observations:
             with self.subTest(step=row["step"]):
                 self.assertEqual(row["verdicts"], {"energy": True, "gradient": True})
+
+        # The fixed attractive Coulomb/LJ fixture has its force-balance
+        # minimum in [0.3, 1.0] nm. Use the independent SSIS radial oracle,
+        # not the minimizer's final gradient or an optimizer-derived bracket.
+        bracket_nm = [0.3, 1.0]
+        minimum_nm = bracketed_pair_minimum(self.params["sites"], *bracket_nm)
+        minimum_energy = isolated_pair_reference(
+            minimum_nm, self.params["sites"])["energy_kj_mol"]["total"]
+        final = observations[-1]
+        errors = {
+            "distance_error_nm": abs(final["distance_nm"] - minimum_nm),
+            "energy_error_kj_mol": abs(
+                final["energy_kj_mol"]["actual"] - minimum_energy),
+        }
+        verdicts = compare_conditions(errors, {
+            "distance": {"col": "distance_error_nm", "op": "<=", "value": 1e-6},
+            "energy": {"col": "energy_error_kj_mol", "op": "<=", "value": 1e-9},
+        })
+        minimum_observation = {
+            "schema": "c004-pair-minimum-observation/1",
+            "run": run, "frame": final["frame"], "oracle_sha256": oracle_sha256,
+            "bracket_nm": bracket_nm,
+            "distance_nm": {"actual": final["distance_nm"], "reference": minimum_nm},
+            "energy_kj_mol": {"actual": final["energy_kj_mol"]["actual"],
+                              "reference": minimum_energy},
+            "observed": errors, "verdicts": verdicts,
+        }
+        with (self.outdir / "minimum-comparison.jsonl").open("x", encoding="utf-8") as stream:
+            stream.write(json.dumps(minimum_observation, sort_keys=True, allow_nan=False) + "\n")
+        self.assertEqual(verdicts, {"distance": True, "energy": True})
 
     def test_talkcompress_roundtrip_preserves_existing_proposition(self):
         """Only an exact reversible packet may replace C004 source bytes."""

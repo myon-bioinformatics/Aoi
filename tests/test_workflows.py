@@ -540,6 +540,9 @@ def _assert_c004_junit_handoff(workflow):
     assert "AOI_C004_REAL_INTEGRATION: '1'" in lane
     assert 'uv run --locked --only-group dev' in lane
     assert 'python -m pytest -c pyproject.toml -q --noconftest tests/test_ssis_vacuum_real_integration.py' in lane
+    # A passing rejection test still needs its real child-process diagnostic.
+    assert '-o junit_logging=system-err' in lane
+    assert '-o junit_log_passing_tests=true' in lane
     assert '--junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml' in lane
     upload = lane.split('      - name: Preserve raw C004 JUnit for failure identity', 1)[1].split('      - name:', 1)[0]
     assert "if: ${{ !cancelled() && steps.c004.outcome != 'skipped' }}" in upload
@@ -562,6 +565,8 @@ def test_c004_real_junit_handoff_keeps_both_matrix_reports_and_failure_evidence(
     for before, after in (
         ("python: ['3.12', '3.15']", "python: ['3.15']"),
         ("--junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml", ""),
+        ("-o junit_logging=system-err", "-o junit_logging=no"),
+        ("-o junit_log_passing_tests=true", "-o junit_log_passing_tests=false"),
         ("!cancelled() && steps.c004.outcome != 'skipped'", "success()"),
         ('junit-c004-py3.12/c004-3.12.xml', 'missing-3.12.xml'),
         ('junit-c004-py3.15/c004-3.15.xml', 'missing-3.15.xml'),

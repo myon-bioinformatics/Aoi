@@ -241,6 +241,7 @@ jobs:
         run: >-
           uv run --locked --only-group dev --python ${{ matrix.python }}
           python -m pytest -c pyproject.toml -q --noconftest tests/test_ssis_vacuum_real_integration.py
+          -o junit_logging=system-err -o junit_log_passing_tests=true
           --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml
       - name: Preserve raw C004 JUnit for failure identity
         if: ${{ !cancelled() && steps.c004.outcome != 'skipped' }}

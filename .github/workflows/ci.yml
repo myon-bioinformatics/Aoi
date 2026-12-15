@@ -249,15 +249,24 @@ jobs:
           GITHUB_REF: ${{ github.ref }}
         run: python -S scripts/ci_checks.py overlay-aoi --aoi .test-deps/aoi --expected-sha "${{ needs.resolve-vendor.outputs.sha }}"
       - run: python -m compileall -q -x '\.test-deps' .
+      # The two longest files (about half of the suite's time) run beside the rest, not before it.
+      # tests/test_localci.py keeps the two lists equal, so every test file runs exactly once.
+      - name: Run the long test files with JUnit
+        id: pytest_long
+        background: true
+        working-directory: .test-deps/aoi
+        run: uv run --locked --python "${{ matrix.python }}" pytest -q -c pyproject.toml nagoyaction/tests/test_localci.py nagoyaction/tests/test_worker.py --junitxml="$GITHUB_WORKSPACE/reports/junit-long.xml"
       - name: Test with JUnit
         working-directory: .test-deps/aoi
-        run: uv run --locked --python "${{ matrix.python }}" pytest -q -c pyproject.toml nagoyaction/tests tests/test_canonical_package_integration.py::CanonicalPackages::test_pipeline tests/test_aoi_cli_args.py::LiveLauncherTests::test_real_child_inherits_stdin_stdout_stderr_exit_and_flags --junitxml="$GITHUB_WORKSPACE/reports/junit.xml"
+        run: uv run --locked --python "${{ matrix.python }}" pytest -q -c pyproject.toml nagoyaction/tests tests/test_canonical_package_integration.py::CanonicalPackages::test_pipeline tests/test_aoi_cli_args.py::LiveLauncherTests::test_real_child_inherits_stdin_stdout_stderr_exit_and_flags --junitxml="$GITHUB_WORKSPACE/reports/junit.xml" --ignore=nagoyaction/tests/test_localci.py --ignore=nagoyaction/tests/test_worker.py
+      # The long files join here: their failure fails this job.
+      - wait: pytest_long
       - name: Preserve JUnit report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: junit-py${{ matrix.python }}
-          path: reports/junit.xml
+          path: reports/
           if-no-files-found: error
           retention-days: 14
       - name: Verify NagoyAction doctor (stdlib-only)
@@ -333,7 +342,7 @@ jobs:
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
-      expected-reports: '["junit-py3.12/junit.xml","junit-py3.15/junit.xml","junit-role-py3.12/role-tests.xml","junit-role-py3.15/role-tests.xml"]'
+      expected-reports: '["junit-py3.12/junit.xml","junit-py3.12/junit-long.xml","junit-py3.15/junit.xml","junit-py3.15/junit-long.xml","junit-role-py3.12/role-tests.xml","junit-role-py3.15/role-tests.xml"]'
       artifact-pattern: junit-*
       transport-artifacts: ${{ needs.heartbeat.result != 'skipped' && (needs.local-ci.result != 'skipped' && '["localci-budget/localci-budget.json","repo-heartbeat/repo-heartbeat.json"]' || '["repo-heartbeat/repo-heartbeat.json"]') || (needs.local-ci.result != 'skipped' && '["localci-budget/localci-budget.json"]' || '[]') }}
       output-artifact: failure-identity

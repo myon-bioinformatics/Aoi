@@ -892,6 +892,35 @@ def test_polars_comparison_keeps_real_oracle_without_unused_dependencies():
             'tests/test_aoi_cli_args.py::LiveLauncherTests::test_real_child_inherits_stdin_stdout_stderr_exit_and_flags --junitxml=') in full
 
 
+def test_long_test_files_run_once_beside_the_rest_and_both_reports_reach_the_collector():
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    job = _workflow_job(text, "test")
+    runs = [line.split("run: ", 1)[1].split() for line in job.splitlines() if "pytest -q -c pyproject.toml" in line]
+    assert len(runs) == 2
+    long, rest = runs
+    head = ["uv", "run", "--locked", "--python", '"${{', "matrix.python", '}}"', "pytest", "-q", "-c", "pyproject.toml"]
+    assert long[:len(head)] == rest[:len(head)] == head
+    files = long[len(head):-1]
+    assert len(set(files)) == len(files) >= 1
+    assert all((ROOT / "tests" / Path(name).name).is_file() and name == f"nagoyaction/tests/{Path(name).name}" for name in files)
+    assert long[-1] == '--junitxml="$GITHUB_WORKSPACE/reports/junit-long.xml"'
+    # Every file started beside the full directory is excluded from it, and nothing else is.
+    assert rest[len(head)] == "nagoyaction/tests"
+    assert [arg for arg in rest if arg.startswith("--ignore")] == [f"--ignore={name}" for name in files]
+    assert '--junitxml="$GITHUB_WORKSPACE/reports/junit.xml"' in rest
+    steps = [line.strip() for line in job.splitlines() if line.startswith("      - ")]
+    start = steps.index("- name: Run the long test files with JUnit")
+    assert steps[start + 1:start + 4] == ["- name: Test with JUnit", "- wait: pytest_long", "- name: Preserve JUnit report"]
+    background = job.split("      - name: Run the long test files with JUnit\n", 1)[1].split("      - ", 1)[0]
+    assert "        id: pytest_long\n        background: true\n" in background and "if:" not in background
+    assert job.count("background: true") == 1 and "continue-on-error" not in job
+    upload = job.split("      - name: Preserve JUnit report\n", 1)[1].split("      - ", 1)[0]
+    assert "if: always()" in upload and "path: reports/\n" in upload and "if-no-files-found: error" in upload
+    collector = _workflow_job(text, "failure-identity")
+    for version in ("3.12", "3.15"):
+        assert f'"junit-py{version}/junit.xml","junit-py{version}/junit-long.xml"' in collector
+
+
 def test_dependabot_matches_the_parent_github_actions_schedule():
     text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
     assert text == (

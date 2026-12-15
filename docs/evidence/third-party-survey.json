@@ -993,7 +993,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1640,
+      "attribute_uses": 1642,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1004,11 +1004,11 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 375,
+        "mark.parametrize": 376,
         "mark.skipif": 14,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 661,
+        "raises": 662,
         "skip": 6
       },
       "by_tree": {
@@ -1022,7 +1022,7 @@
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 104,
+          "attribute_uses": 106,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -1031,9 +1031,9 @@
             "fixture": 4,
             "hookimpl": 1,
             "importorskip": 6,
-            "mark.parametrize": 44,
+            "mark.parametrize": 45,
             "mark.usefixtures": 3,
-            "raises": 38
+            "raises": 39
           },
           "dynamic_import_sites": 0,
           "files": 11,
@@ -1323,7 +1323,7 @@
         "fail": 1,
         "fixture": 1,
         "importorskip": 1,
-        "mark.parametrize": 14,
+        "mark.parametrize": 15,
         "raises": 13
       },
       "dynamic_lines": [],
@@ -1409,7 +1409,7 @@
     },
     {
       "attributes": {
-        "raises": 3
+        "raises": 4
       },
       "dynamic_lines": [],
       "file": "blueprobe/tests/test_fleet.py",

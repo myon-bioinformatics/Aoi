@@ -84,6 +84,9 @@ body[data-ui-theme="github-like"] .ui-tag{
 .hm-view-scroll rect[data-selected]{outline:3px solid var(--hm-cell-ink,currentColor);outline-offset:-3px}
 .hm-details{margin:.75rem 0 0}
 .hm-details summary{cursor:pointer;font-weight:600}
+.hm-cells th[data-ref]{color:var(--ui-muted);font-weight:400;text-align:center}
+.hm-cells td[contenteditable]{cursor:text}
+.hm-cells td[data-formula]{font-style:italic}
 a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box}
 .hm-actions button,.hm-actions a.ui-button{min-height:44px}
 [hidden]{display:none!important}
@@ -187,10 +190,15 @@ a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizi
   <div class="ui-shell-scroll hm-view-scroll" data-ui-scroll="table" data-scroll-label="ヒートマップ">
     <div id="view"></div>
   </div>
-  <details class="hm-details" id="table-details" hidden>
-    <summary>数値テーブルを表示</summary>
-    <div class="ui-shell-scroll" data-ui-scroll="table" data-scroll-label="数値テーブル" id="table-scroll">
-      <table class="ui-table" id="data-table"></table>
+  <details class="hm-details" id="table-details" open hidden>
+    <summary>🧮 セル（数値・= で始まる式を直接書ける）</summary>
+    <div class="ui-shell-scroll" data-ui-scroll="table" data-scroll-label="セル" id="table-scroll">
+      <table class="ui-table hm-cells" id="data-table"></table>
+    </div>
+    <div class="hm-actions">
+      <button type="button" class="ui-button" id="add-row">➕ 行</button>
+      <button type="button" class="ui-button" id="add-col">➕ 列</button>
+      <span class="ui-muted">例: <code>=A1+B1</code>・<code>=SUM(A1:C2)</code>・<code>=AVERAGE(A1:A3)*2</code>。式は上の入力欄にそのまま残ります。</span>
     </div>
   </details>
 </section>
@@ -202,6 +210,7 @@ a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizi
     <button type="button" class="ui-button" id="copy-svg" data-chrome-io="📋 SVG">SVG をコピー</button>
     <button type="button" class="ui-button" id="copy-scene" data-chrome-io="📋 シーン JSON">シーン JSON をコピー</button>
     <button type="button" class="ui-button" id="copy-csv" data-chrome-io="📋 CSV">CSV をコピー</button>
+    <button type="button" class="ui-button" id="copy-md" data-chrome-io="📋 Markdown 表">Markdown 表をコピー</button>
     <span class="ui-muted" id="copy-status" role="status" aria-live="polite"></span>
   </div>
   <div id="raster" hidden>
@@ -234,8 +243,9 @@ a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizi
 export function setText(target,value){const node=typeof target==="string"?document.querySelector(target):target;if(node)node.textContent=String(value)}
 /** Serialize a value for human-readable text output. */
 export function prettyJson(value){return JSON.stringify(value,null,2)}
-/** Copy a value as text; falls back to a hidden textarea where the async clipboard is missing (plain http, old WebViews). */
-export async function copyText(value){const text=String(value);try{await navigator.clipboard.writeText(text)}catch(error){const box=document.createElement("textarea");box.value=text;box.setAttribute("readonly","");box.style.cssText="position:fixed;opacity:0";try{document.body.append(box);box.select();if(typeof document.execCommand!=="function"||!document.execCommand("copy"))throw error}finally{box.remove()}}}
+/** Copy a value as text; falls back to a hidden textarea where the async clipboard is missing (plain http, old WebViews). Once copied,
+ document hears pswb-copied ({text}): a chrome's 📋 keeps it. */
+export async function copyText(value){const text=String(value);try{await navigator.clipboard.writeText(text)}catch(error){const box=document.createElement("textarea");box.value=text;box.setAttribute("readonly","");box.style.cssText="position:fixed;opacity:0";try{document.body.append(box);box.select();if(typeof document.execCommand!=="function"||!document.execCommand("copy"))throw error}finally{box.remove()}}document.dispatchEvent(new CustomEvent("pswb-copied",{detail:{text}}))}
 /** 💾 One value this page keeps in this browser, best effort: storage that is off, full or private keeps nothing and throws nothing.
  keeper(key) is [read, write]: read() is the text kept (null when none), write(text) keeps it (null lets it go) and says whether it held. */
 export function keeper(key){
@@ -560,7 +570,7 @@ function askConfirm(message,{title="",confirmLabel="確定",cancelLabel="やめ�
   return new Promise(resolve=>{dialog.addEventListener("close",()=>{dialog.remove();resolve(dialog.returnValue==="confirm")},{once:true});
    document.body.append(dialog);dialog.showModal()});
 }
-async function copyText(value){const text=String(value);try{await navigator.clipboard.writeText(text)}catch(error){const box=document.createElement("textarea");box.value=text;box.setAttribute("readonly","");box.style.cssText="position:fixed;opacity:0";try{document.body.append(box);box.select();if(typeof document.execCommand!=="function"||!document.execCommand("copy"))throw error}finally{box.remove()}}}
+async function copyText(value){const text=String(value);try{await navigator.clipboard.writeText(text)}catch(error){const box=document.createElement("textarea");box.value=text;box.setAttribute("readonly","");box.style.cssText="position:fixed;opacity:0";try{document.body.append(box);box.select();if(typeof document.execCommand!=="function"||!document.execCommand("copy"))throw error}finally{box.remove()}}document.dispatchEvent(new CustomEvent("pswb-copied",{detail:{text}}))}
 const SPACE="\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
 export const pyStrip=s=>s.replace(new RegExp("^["+SPACE+"]+|["+SPACE+"]+$","g"),"");
 const MAX_IMAGE=32*1024*1024,IMAGE_TYPES=["image/png","image/jpeg","image/webp"];
@@ -978,7 +988,8 @@ function mount(root){
   if(n!==paint)return;
   let out=svg(doc,imageSource);const l=doc.layers.find(l=>l.id===selected);
   if(l)out=out.replace(/<\/svg>$/,selectionSVG(l)+"</svg>");
-  el.board.innerHTML=out;el.board.style.aspectRatio=`${doc.width} / ${doc.height}`;inspect();root.dataset.painted=String(++paints)}
+  // The SVG owns the aspect ratio. A second ratio on its bordered wrapper clips fractional rows.
+  el.board.innerHTML=out;inspect();root.dataset.painted=String(++paints)}
  const report=e=>say(e.message||String(e),true);
  function change(fn){const next=copy(scene);fn(next);validate(next);history.commit(next);scene=next;dirty=true;if(!current())selected=null;render().catch(report)}
  function add(layer){if(scene.layers.length>=100)throw new StudioError("レイヤーは100件までです");selected=layer.id;change(doc=>doc.layers.push(layer));say(`Added ${layer.name||layer.kind}`)}
@@ -1218,6 +1229,7 @@ Object.assign(globalThis.PySaiyanWeBoo ??= {}, { heatmapColor, pngPayload, matri
   function parseCellToken(token) {
     const trimmed = token.trim();
     if (!trimmed || /^(?:null|na|n\/a)$/i.test(trimmed)) return { kind: "null", value: null };
+    if (trimmed.startsWith("=")) return { kind: "formula", value: trimmed };
     if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed)) {
       const n = Number(trimmed);
       if (Number.isFinite(n) && (!Number.isInteger(n) || Number.isSafeInteger(n))) {
@@ -1241,32 +1253,32 @@ Object.assign(globalThis.PySaiyanWeBoo ??= {}, { heatmapColor, pngPayload, matri
       && parsed.slice(1).some(r => r[0].kind === "label");
     const col0AllLabel = rows.every(r => r[0].kind === "label");
 
-    let xlabels, ylabels, dataRows;
+    let xlabels, ylabels, r0 = 0, c0 = 0;
     if (row0HasLabel && rows.length > 1) {
+      r0 = 1;
       if (col0HasLabel && width > 1) {
+        c0 = 1;
         xlabels = rows[0].slice(1);
         ylabels = rows.slice(1).map(r => r[0]);
-        dataRows = parsed.slice(1).map(r => r.slice(1));
       } else {
         xlabels = rows[0];
         ylabels = rows.slice(1).map((_, i) => i);
-        dataRows = parsed.slice(1);
       }
     } else if (col0AllLabel && width > 1) {
+      c0 = 1;
       xlabels = Array.from({ length: width - 1 }, (_, i) => i);
       ylabels = rows.map(r => r[0]);
-      dataRows = parsed.map(r => r.slice(1));
     } else {
       xlabels = Array.from({ length: width }, (_, i) => i);
       ylabels = rows.map((_, i) => i);
-      dataRows = parsed;
     }
 
-    const z = dataRows.map(row => row.map(cell => {
+    const z = parsed.slice(r0).map(row => row.slice(c0).map(cell => {
       if (cell.kind === "label") fail(`数値として読めない値があります: ${cell.value}`);
       return cell.value;
     }));
-    return { z, x: xlabels, y: ylabels };
+    // how it was written (kept out of the scene's source): the cells go back into the text in the same shape
+    return Object.defineProperty({ z, x: xlabels, y: ylabels }, "text", { value: { rows, r0, c0, sep } });
   }
 
   function parseInputSource(rawText, mode, traceIdx) {
@@ -1300,6 +1312,157 @@ Object.assign(globalThis.PySaiyanWeBoo ??= {}, { heatmapColor, pngPayload, matri
     }
     el("trace-wrap").hidden = true;
     return { source: parsed, traceCount: 0 };
+  }
+
+  // 🧮 Cells, as in a spreadsheet: A1 is the first number of the first row (labels are not cells), and a cell that starts
+  // with "=" is a formula over the others. The input text keeps what was written (the formula) and the heatmap draws the value,
+  // so the two go back and forth: an edited cell is written into the text, and the text is read again.
+  const colName = i => { let s = ""; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+  const colIndex = s => [...s.toUpperCase()].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+  const isFormula = v => typeof v === "string" && v.trim().startsWith("=");
+  const AGGREGATES = {
+    SUM: v => v.reduce((a, b) => a + b, 0), COUNT: v => v.length,
+    AVERAGE: v => v.length ? v.reduce((a, b) => a + b, 0) / v.length : null,
+    MIN: v => v.length ? Math.min(...v) : null, MAX: v => v.length ? Math.max(...v) : null,
+  };
+  const SCALARS = { ABS: ([x]) => Math.abs(x), SQRT: ([x]) => Math.sqrt(x), ROUND: ([x, n = 0]) => Math.round(x * 10 ** n) / 10 ** n };
+
+  function evaluateSheet(raw) {
+    const values = raw.map(row => row.map(() => undefined)), busy = new Set();
+    let formulas = 0;
+    function cell(r, c, at) {
+      const name = colName(c) + (r + 1);
+      if (r < 0 || r >= raw.length || c < 0 || c >= raw[r].length) fail(`${at}: ${name} は表の外です`);
+      if (values[r][c] !== undefined) return values[r][c];
+      const v = raw[r][c];
+      if (!isFormula(v)) {
+        values[r][c] = v === undefined || v === "" ? null : v;
+        if (at && values[r][c] !== null && typeof values[r][c] !== "number") fail(`${at}: ${name} は数値ではありません`);
+        return values[r][c];
+      }
+      if (busy.has(name)) fail(`${name}: 循環参照です`);
+      busy.add(name);
+      const out = formula(v.trim().slice(1), name);
+      busy.delete(name);
+      formulas++;
+      return values[r][c] = out;
+    }
+    function formula(text, name) {
+      const tokens = [], re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|([A-Za-z]{1,3})(\d+)|([A-Za-z]+)|(\S))/y;
+      for (let m; re.lastIndex < text.length && (m = re.exec(text));) {
+        if (m[1]) tokens.push({ num: Number(m[1]) });
+        else if (m[2]) tokens.push({ ref: [Number(m[3]) - 1, colIndex(m[2])] });
+        else if (m[4]) tokens.push({ fn: m[4].toUpperCase() });
+        else if (m[5]) tokens.push({ op: m[5] });
+      }
+      let at = 0;
+      const peek = op => tokens[at] && tokens[at].op === op;
+      const take = op => { if (!peek(op)) fail(`${name}: 「${op}」がありません`); at++; };
+      const arith = (a, b, f) => a === null || b === null ? null : f(a, b);
+      function expr() {
+        let v = term();
+        while (peek("+") || peek("-")) { const op = tokens[at++].op, w = term(); v = arith(v, w, op === "+" ? (a, b) => a + b : (a, b) => a - b); }
+        return v;
+      }
+      function term() {
+        let v = power();
+        while (peek("*") || peek("/")) {
+          const op = tokens[at++].op, w = power();
+          if (op === "/" && w === 0) fail(`${name}: 0 で割っています`);
+          v = arith(v, w, op === "*" ? (a, b) => a * b : (a, b) => a / b);
+        }
+        return v;
+      }
+      function power() { const v = unary(); if (peek("^")) { at++; return arith(v, power(), (a, b) => a ** b); } return v; }
+      function unary() { if (peek("-")) { at++; const v = unary(); return v === null ? null : -v; } if (peek("+")) { at++; return unary(); } return primary(); }
+      function args() {                                     // each argument is a list: a range gives all its cells
+        const out = [];
+        take("(");
+        if (!peek(")")) do {
+          const t = tokens[at];
+          if (t && t.ref && tokens[at + 1] && tokens[at + 1].op === ":") {
+            const end = tokens[at + 2] && tokens[at + 2].ref;
+            if (!end) fail(`${name}: 範囲は A1:B2 の形で書きます`);
+            at += 3;
+            const cells = [];
+            for (let r = Math.min(t.ref[0], end[0]); r <= Math.max(t.ref[0], end[0]); r++)
+              for (let c = Math.min(t.ref[1], end[1]); c <= Math.max(t.ref[1], end[1]); c++) cells.push(cell(r, c, name));
+            out.push(cells);
+          } else out.push([expr()]);
+        } while (peek(",") && ++at);
+        take(")");
+        return out;
+      }
+      function primary() {
+        const t = tokens[at++];
+        if (!t) fail(`${name}: 式が途中で終わっています`);
+        if ("num" in t) return t.num;
+        if (t.ref) return cell(t.ref[0], t.ref[1], name);
+        if (t.fn in AGGREGATES) return AGGREGATES[t.fn](args().flat().filter(v => v !== null));
+        if (t.fn in SCALARS) { const v = args().map(a => a[0]); return v.includes(null) ? null : SCALARS[t.fn](v); }
+        if (t.fn) fail(`${name}: ${t.fn} は使えない関数です（${[...Object.keys(AGGREGATES), ...Object.keys(SCALARS)].join("・")}）`);
+        if (t.op === "(") { const v = expr(); take(")"); return v; }
+        fail(`${name}: 「${t.op}」が読めません`);
+      }
+      const v = expr();
+      if (at < tokens.length) fail(`${name}: 「${tokens[at].op ?? "…"}」から先が読めません`);
+      if (v !== null && !Number.isFinite(v)) fail(`${name}: 値が有限ではありません`);
+      return v;
+    }
+    raw.forEach((row, r) => row.forEach((_, c) => cell(r, c)));
+    return { values, formulas };
+  }
+
+  const matrixOf = source => Array.isArray(source) ? source : source.z;
+  const withMatrix = (source, z) => Array.isArray(source) ? z : { ...source, z };
+  let sheet = null;                                          // what the cells were read from: the text's parts and the raw matrix
+
+  function writeSheet() {                                    // the raw cells back into the input text, in the form it was written
+    const { parsed, raw } = sheet, before = el("source").value;
+    let text;
+    if (parsed.source.text) {
+      const { rows, r0, c0, sep } = parsed.source.text;
+      raw.forEach((row, r) => {
+        rows[r + r0] ??= c0 ? [String(r)] : [];          // ➕ a new row: its label is its number
+        row.forEach((v, c) => { rows[r + r0][c + c0] = v === null ? "" : String(v); });
+      });
+      const quote = v => sep === "," && /[",\n]/.test(v) ? '"' + v.replaceAll('"', '""') + '"' : v;
+      text = rows.map(row => row.map(quote).join(sep)).join("\n");
+    } else if (Array.isArray(parsed.source)) {
+      text = before.includes("\n") ? "[\n" + raw.map(row => "  " + JSON.stringify(row)).join(",\n") + "\n]" : JSON.stringify(raw);
+    } else {
+      text = before.includes("\n") ? JSON.stringify(parsed.source, null, 2) : JSON.stringify(parsed.source);
+    }
+    el("source").value = text;
+    draw();
+  }
+
+  function editCell(r, c, written) {
+    const t = written.trim(), cellToken = parseCellToken(t);
+    if (cellToken.kind === "label") { setStatus(`${colName(c)}${r + 1}: 数値か、= で始まる式を書いてください`, true); return; }
+    sheet.raw[r][c] = cellToken.value;
+    writeSheet();
+  }
+
+  function growSheet(rows, cols) {                           // ➕ an empty row or column (its label is its number)
+    const { parsed, raw } = sheet, width = raw[0] ? raw[0].length : 0, text = parsed.source.text;
+    if (rows) raw.push(Array(width).fill(null));
+    if (cols) raw.forEach(row => row.push(null));
+    if (text) {
+      if (cols && text.r0) text.rows[0].push(String(width));
+    } else if (!Array.isArray(parsed.matrixSource)) {
+      const m = parsed.matrixSource;
+      if (rows && Array.isArray(m.y)) m.y.push(String(m.y.length));
+      if (cols && Array.isArray(m.x)) m.x.push(String(m.x.length));
+    }
+    writeSheet();
+  }
+
+  function toMarkdown(data) {
+    const cell = v => String(v ?? "").replaceAll("|", "\\|");
+    const lines = [["", ...data.xlabels].map(cell), ["", ...data.xlabels].map(() => "---")];
+    data.z.forEach((row, y) => lines.push([data.ylabels[y], ...row.map(v => v === null ? "" : fmtNum(v))].map(cell)));
+    return lines.map(row => "| " + row.join(" | ") + " |").join("\n") + "\n";
   }
 
   function transformData(data, transpose, flipY) {
@@ -1557,39 +1720,45 @@ Object.assign(globalThis.PySaiyanWeBoo ??= {}, { heatmapColor, pngPayload, matri
     el("cell-info").hidden = false;
   }
 
-  function renderTable(data) {
-    const table = el("data-table");
+  function renderTable(data, transpose, flipY) {
+    const table = el("data-table"), rows = sheet.raw.length;
+    const original = (y, x) => { const [r, c] = transpose ? [x, y] : [y, x]; return [flipY ? rows - 1 - r : r, c]; };
+    const th = (text, attrs = {}) => { const cell = document.createElement("th"); cell.textContent = text; Object.assign(cell, attrs); return cell; };
+    const letters = document.createElement("tr"), labels = document.createElement("tr");
+    letters.append(th(""), th(""));
+    labels.append(th(""), th("y \\ x", { scope: "col" }));
+    data.xlabels.forEach((xl, x) => {
+      const ref = th(transpose ? String(original(0, x)[0] + 1) : colName(x)); ref.dataset.ref = "";
+      letters.append(ref);
+      labels.append(th(String(xl), { scope: "col" }));
+    });
     const thead = document.createElement("thead");
-    const headRow = document.createElement("tr");
-    const corner = document.createElement("th");
-    corner.scope = "col";
-    corner.textContent = "y \\ x";
-    headRow.append(corner);
-    for (const xl of data.xlabels) {
-      const th = document.createElement("th");
-      th.scope = "col";
-      th.setAttribute("data-num", "");
-      th.textContent = String(xl);
-      headRow.append(th);
-    }
-    thead.append(headRow);
+    thead.append(letters, labels);
 
     const tbody = document.createElement("tbody");
     data.z.forEach((row, y) => {
       const tr = document.createElement("tr");
-      const rh = document.createElement("th");
-      rh.scope = "row";
-      rh.textContent = String(data.ylabels[y]);
-      tr.append(rh);
-      row.forEach(val => {
+      const ref = th(transpose ? colName(original(y, 0)[1]) : String(original(y, 0)[0] + 1)); ref.dataset.ref = "";
+      tr.append(ref, th(String(data.ylabels[y]), { scope: "row" }));
+      row.forEach((val, x) => {
+        const [r, c] = original(y, x), written = sheet.raw[r][c], shown = val === null ? "欠測" : String(val);
         const td = document.createElement("td");
         td.setAttribute("data-num", "");
-        if (val === null) {
-          td.setAttribute("data-missing", "");
-          td.textContent = "欠測";
-        } else {
-          td.textContent = String(val);
-        }
+        td.contentEditable = "plaintext-only";
+        td.title = colName(c) + (r + 1) + (isFormula(written) ? " " + written : "");
+        if (isFormula(written)) td.dataset.formula = written;
+        if (val === null) td.setAttribute("data-missing", "");
+        td.textContent = shown;
+        td.onfocus = () => { td.textContent = written === null ? "" : String(written); };
+        td.onkeydown = event => {
+          if (event.key === "Enter") { event.preventDefault(); td.blur(); }
+          if (event.key === "Escape") { td.textContent = written === null ? "" : String(written); td.blur(); }
+        };
+        td.onblur = () => {
+          const now = td.textContent.trim();
+          if (now === (written === null ? "" : String(written))) td.textContent = shown;
+          else editCell(r, c, now);
+        };
         tr.append(td);
       });
       tbody.append(tr);
@@ -1696,6 +1865,9 @@ Object.assign(globalThis.PySaiyanWeBoo ??= {}, { heatmapColor, pngPayload, matri
   el("copy-svg").onclick = () => lastState && doCopy(lastState.svgText, "SVG");
   el("copy-scene").onclick = () => lastState && doCopy(lastState.sceneText, "シーンJSON");
   el("copy-csv").onclick = () => lastState && doCopy(lastState.csvText, "CSV");
+  el("copy-md").onclick = () => lastState && doCopy(lastState.mdText, "Markdown 表");
+  el("add-row").onclick = () => sheet && growSheet(1, 0);
+  el("add-col").onclick = () => sheet && growSheet(0, 1);
   el("b64copy").onclick = async () => {
     const text = el("b64text").value;
     if (!text) return;
@@ -1718,8 +1890,14 @@ Object.assign(globalThis.PySaiyanWeBoo ??= {}, { heatmapColor, pngPayload, matri
     clearOutput();
     try {
       const paletteLabel = applyPalette();
-      const { source, matrixSource = source } = parseInputSource(el("source").value, el("format").value, Number(el("trace-index").value || 0));
-      let data = ui.matrix(matrixSource);
+      const parsed = parseInputSource(el("source").value, el("format").value, Number(el("trace-index").value || 0));
+      const { source, matrixSource = source } = parsed;
+      parsed.matrixSource = matrixSource;
+      const raw = matrixOf(matrixSource);
+      if (!Array.isArray(raw) || !raw.every(Array.isArray)) fail("行列は行の配列にしてください");
+      const evaluated = evaluateSheet(raw);
+      sheet = { parsed, raw };
+      let data = ui.matrix(withMatrix(matrixSource, evaluated.values));
       data = transformData(data, el("transpose").checked, el("flip-y").checked);
 
       const zminRaw = el("zmin").value.trim(), zmaxRaw = el("zmax").value.trim();
@@ -1750,17 +1928,18 @@ Object.assign(globalThis.PySaiyanWeBoo ??= {}, { heatmapColor, pngPayload, matri
       const sceneText = JSON.stringify(scene, null, 2);
       const svgText = serializeSVGForExport(svg);
       const csvText = toCSV(data);
-      lastState = { sceneText, svgText, csvText };
+      lastState = { sceneText, svgText, csvText, mdText: toMarkdown(data) };
 
       download("scene.json", new Blob([sceneText], { type: "application/json" }), "🧩 シーン JSON");
       download("heatmap.svg", new Blob([svgText], { type: "image/svg+xml" }), "🖼 SVG");
       download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));
 
       renderStatsAndLegend(data, paletteLabel);
-      renderTable(data);
+      renderTable(data, el("transpose").checked, el("flip-y").checked);
       el("copy-actions").hidden = false;
       el("raster").hidden = false;
-      setStatus(`${rows}行 × ${cols}列 · ${paletteLabel} · ${data.levels ? data.levels + "段階" : "連続色"}`);
+      setStatus(`${rows}行 × ${cols}列 · ${paletteLabel} · ${data.levels ? data.levels + "段階" : "連続色"}`
+        + (evaluated.formulas ? ` · 🧮 式 ${evaluated.formulas}` : ""));
       saveDraft();
       ui.refreshScroll();
     } catch (error) {

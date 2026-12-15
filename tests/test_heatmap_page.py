@@ -1,6 +1,8 @@
 """Heatmap page and back navigation from the locked PySaiyanWeBoo pages dependency."""
 import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -34,7 +36,7 @@ def test_page_uses_pswb_parts(page_html):
     assert html.count("function matrix(source)") == 1  # PSWB is the only browser parser
     editor = html.rsplit('<script type="module">', 1)[-1]
     assert "ui.heatmapColor(value, low, high, levels, PALETTE)" in editor
-    assert "ui.matrix(matrixSource)" in editor and "function matrix(" not in editor
+    assert "ui.matrix(withMatrix(matrixSource, evaluated.values))" in editor and "function matrix(" not in editor   # 🧮 cells first
     assert "ui.textLayout(" in editor and "ui.textFont(" in editor
     assert "probe.getComputedTextLength()" in editor  # SVG metrics keep redraw canvas-free.
     assert "function textLayout(" not in editor  # PSWB owns wrapping, including Unicode graphemes.
@@ -68,7 +70,52 @@ def test_way_in_and_out_moves_into_a_pswb_header(page_html):
     """📂 💾 Under the portfolio's PySaiyanWeBoo header, the page's own way in and out become its rows (``data-chrome-io``)."""
     marked = re.findall(r'id="([\w-]+)"[^>]*\bdata-chrome-io="([^"]+)"', page_html)
     assert marked == [("file", "🌡️ 行列・CSV・Plotly JSON"), ("copy-svg", "📋 SVG"), ("copy-scene", "📋 シーン JSON"),
-                      ("copy-csv", "📋 CSV"), ("png", "🖼 PNG")]
+                      ("copy-csv", "📋 CSV"), ("copy-md", "📋 Markdown 表"), ("png", "🖼 PNG")]
     assert 'if (io) link.dataset.chromeIo = io;' in page_html
     assert '"🧩 シーン JSON");' in page_html and '"🖼 SVG");' in page_html
     assert 'download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));' in page_html   # 🧮 CSV is the portfolio's own row
+
+
+# 🧮 The cells' own code, run in Node without a page: formulas, the text they go back into, and the Markdown table.
+CELLS = r"""
+const [script, cases] = [process.argv[1], JSON.parse(process.argv[2])];
+const source = { value: "" };
+const code = script.slice(script.indexOf("  function fmtNum("), script.indexOf("  function transformData("))
+  .replace(/  function parseInputSource[\s\S]*?\n  }\n/, "");
+const api = new Function("fail", "el", "draw", "setStatus",
+  code + "; return { evaluateSheet, parseTableText, editCell, growSheet, toMarkdown, set: s => { sheet = s; } };")(
+  m => { throw Error(m); }, () => source, () => {}, m => { throw Error(m); });
+const out = cases.map(([raw, ...edits]) => {
+  try {
+    if (typeof raw !== "string") return api.evaluateSheet(raw).values;
+    source.value = raw;
+    const parsed = { source: api.parseTableText(raw, "auto") };
+    for (const [r, c, written] of edits) {
+      parsed.matrixSource = parsed.source;
+      api.set({ parsed, raw: parsed.source.z });
+      if (r < 0) api.growSheet(1, 0); else api.editCell(r, c, written);
+      parsed.source = api.parseTableText(source.value, "auto");
+    }
+    return source.value;
+  } catch (error) { return "ERR " + error.message; }
+});
+out.push(api.toMarkdown({ xlabels: ["朝", "a|b"], ylabels: ["月"], z: [[1, null]] }));
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_cells_evaluate_and_go_back_into_the_text(page_html):
+    script = page_html.rsplit('<script type="module">', 1)[-1]
+    sheets = [[[1, 2, "=A1+B1"], [3, None, "=SUM(A1:B2)"]], [["=AVERAGE(A2:A3)*2"], [2], [4]],
+              [[2, "=-A1^2+ROUND(10/3,2)", "=MAX(A1,B1)"]], [["=B1", "=A1"]], [[1, "=A1/0"]], [[1, "=FOO(A1)"]], [[1, "=C9"]]]
+    cases = [[sheet] for sheet in sheets] + [["曜日,朝,夜\n月,1,2\n火,3,", [1, 1, "=A1+B1"]],
+                                             ["1,2\n3,4", [0, 1, "=SUM(A1,A2)"], [-1, 0, ""]]]
+    run = subprocess.run(["node", "-e", CELLS, script, json.dumps(cases)], capture_output=True, text=True, check=True)
+    got = json.loads(run.stdout)
+    assert got[:3] == [[[1, 2, 3], [3, None, 6]], [[6], [2], [4]], [[2, 7.33, 7.33]]]
+    assert got[3:7] == ["ERR A1: 循環参照です", "ERR B1: 0 で割っています",
+                        "ERR B1: FOO は使えない関数です（SUM・COUNT・AVERAGE・MIN・MAX・ABS・SQRT・ROUND）", "ERR B1: C9 は表の外です"]
+    assert got[7] == "曜日,朝,夜\n月,1,2\n火,3,=A1+B1"                     # labels stay; A1 is the first number
+    assert got[8] == '1,"=SUM(A1,A2)"\n3,4\n,'                             # a comma is quoted; ➕ adds an empty row
+    assert got[9] == "|  | 朝 | a\\|b |\n| --- | --- | --- |\n| 月 | 1 |  |\n"

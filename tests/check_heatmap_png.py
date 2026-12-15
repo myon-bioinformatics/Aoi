@@ -124,10 +124,28 @@ async () => {
   if (!document.querySelector("#status").hasAttribute("data-error") ||
       document.querySelector('a[download="scene.json"]')) throw Error("ragged matrix was accepted");
 
+  // 6. 🧮 Cells: a formula draws its value, an edited cell goes back into the text, ➕ adds a row.
+  document.querySelector("#format").value = "auto";
+  document.querySelector("#source").value = "1,2\n3,=A1+B1*2";
+  document.querySelector("form").requestSubmit();
+  if (!document.querySelector("#status").textContent.includes("式 1")) throw Error("formula was not counted");
+  let formulaCell = document.querySelector('#data-table td[data-formula]');
+  if (!formulaCell || formulaCell.textContent !== "5") throw Error("formula value is not 5: " + formulaCell?.textContent);
+  const firstTd = document.querySelector("#data-table td[contenteditable]");
+  firstTd.focus();
+  firstTd.textContent = "=B1*3";
+  firstTd.blur();
+  if (document.querySelector("#source").value !== "=B1*3,2\n3,=A1+B1*2") throw Error("cell edit was not written back: " + document.querySelector("#source").value);
+  formulaCell = document.querySelectorAll('#data-table td[data-formula]')[1];
+  if (formulaCell.textContent !== "10") throw Error("dependent formula did not follow: " + formulaCell.textContent);
+  document.querySelector("#add-row").click();
+  if (!document.querySelector("#status").textContent.includes("3行 × 2列") ||
+      document.querySelector("#source").value !== "=B1*3,2\n3,=A1+B1*2\n,") throw Error("➕ row failed: " + document.querySelector("#source").value);
+
   document.createElement = create;
   HTMLAnchorElement.prototype.click = originalClick;
   return {status:"pass", png_base64:pngBase64, png:{width:512,height:128,missing_alpha:0},
-    contracts:["initial 2x3","SVG-only redraw","PNG download","null transparency","CSV","palette", "Base64", "theme", "wide scroll and all 24 labels", "source", "ragged input"]};
+    contracts:["initial 2x3","SVG-only redraw","PNG download","null transparency","CSV","palette", "Base64", "theme", "wide scroll and all 24 labels", "source", "ragged input", "cells and formulas"]};
 }
 """
 
@@ -209,8 +227,8 @@ def check_semantics(page, source, expected):
         axis_geometry:geometry(svg), export_axis_geometry:geometry(exportSvg),
         export_viewbox:{x:vb.x,y:vb.y,width:vb.width,height:vb.height},
         missing_table:document.querySelectorAll('#data-table td[data-missing]').length,
-        table_columns:[...document.querySelectorAll('#data-table thead th')].slice(1).map(e=>e.textContent),
-        table_rows:[...document.querySelectorAll('#data-table tbody tr')].map(e=>[...e.children].map(c=>c.textContent)),
+        table_columns:[...document.querySelectorAll('#data-table thead tr:last-child th')].slice(2).map(e=>e.textContent),
+        table_rows:[...document.querySelectorAll('#data-table tbody tr')].map(e=>[...e.children].slice(1).map(c=>c.textContent)),   // after the row number
         export_interaction:exported.querySelectorAll('[tabindex],[data-selected]').length};
       } finally { exportSvg.remove(); }
     }""")

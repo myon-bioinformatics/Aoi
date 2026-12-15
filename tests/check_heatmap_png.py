@@ -4,7 +4,7 @@ Run in BrowserTestKit's existing browser group; no consumer driver or dependency
 Axis/legend and numeric cell paint use observe_svg_text with their declared
 backgrounds. Geometry is shared, while labels/data/export policy is local.
 """
-import argparse, base64, hashlib, importlib.metadata, json, sys
+import argparse, base64, hashlib, importlib.metadata, json, os, subprocess, sys
 from pathlib import Path
 
 
@@ -627,6 +627,82 @@ def check_keyboard(page, expected):
             'outline_free_background': outline_free}
 
 
+def check_excel(browser, html, output):
+    """One real PSWB Python room and XLSX edit/import cycle; no mocked writer."""
+    from btk import serve_static
+
+    matrix = {"z": [[1, None, "=SUM(A1:B2)"], [-2.5, "=ROUND(A2,0)", "=A1+B1"]],
+              "x": ["朝", "昼", "夜"], "y": ["月", "火"]}
+    vendor = Path(__file__).resolve().parents[1] / "vendor" / "ironmate"
+    runtime = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"
+    mirror = Path(os.environ["CHAT_MIRROR"]) / "pyodide" if os.environ.get("CHAT_MIRROR") else None
+    def provider(source, operation):
+        code = ("import sys; from ironlib.xlsx_ooxml import " + operation +
+                "; print(" + operation + "(sys.stdin.read()))")
+        return subprocess.run([sys.executable, "-S", "-c", code], cwd=vendor, input=source,
+                              capture_output=True, text=True, check=True).stdout.strip()
+    with serve_static(html.resolve().parent) as origin:
+        context = browser.new_context(viewport={"width": 1280, "height": 960})
+        requests = []
+        def asset(route):
+            requests.append(route.request.url)
+            if mirror:
+                name = route.request.url.removeprefix(runtime).split("?")[0]
+                path = mirror / name
+                types = {".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json"}
+                return route.fulfill(path=str(path), content_type=types.get(path.suffix, "application/octet-stream"),
+                                     headers={"Access-Control-Allow-Origin": "*"})
+            return route.continue_()
+        context.route(runtime + "**", asset)
+        page = context.new_page()
+        try:
+            page.goto(origin + "/" + html.name)
+            csv = lambda: page.evaluate("""async () => (await fetch(document.querySelector('a[download="heatmap.csv"]').href)).text()""")
+            large = [[1] * 64 for _ in range(64)]
+            large[-1][-1] = "=A1+2"
+            page.locator("#source").fill(json.dumps(large))
+            page.locator("#draw-btn").click()
+            at_limit = csv().splitlines()
+            assert len(at_limit) == 65 and at_limit[-1].split(",")[-1] == "3"
+            page.locator("#source").fill(json.dumps([[1] * 65 for _ in range(65)]))
+            page.locator("#draw-btn").click()
+            assert "4096セル" in page.locator("#status").inner_text()
+            assert page.locator('a[download="heatmap.csv"]').count() == 0
+            assert not requests, "ordinary CSV processing started Python"
+            page.locator("#source").fill(json.dumps(matrix, ensure_ascii=False))
+            page.locator("#draw-btn").click()
+            page.locator("#transpose").check()
+            page.locator("#flip-y").check()
+            expected = ",火,月\n朝,-2.5,1\n昼,-3,\n夜,,-4.5\n"
+            assert csv() == expected and not requests, "ordinary draw started Python"
+            with page.expect_download(timeout=200_000) as downloaded:
+                page.locator("#xlsx-save").click()
+            workbook = output / "heatmap-formulas.xlsx"
+            downloaded.value.save_as(workbook)
+            raw = workbook.read_bytes()
+            assert json.loads(provider(base64.b64encode(raw).decode(), "matrix_from_base64")) == matrix
+            page.locator("#source").fill("[[999]]")
+            page.locator("#draw-btn").click()
+            page.locator("#file").set_input_files(str(workbook))
+            page.wait_for_function("!document.querySelector('#file').disabled", timeout=30_000)
+            assert json.loads(page.locator("#source").input_value()) == matrix
+            assert csv() == expected and page.locator("#status").get_attribute("data-error") is None
+            original = page.locator("#source").input_value()
+            cyclic = {"z": [["=B1", "=A1"]], "x": [0, 1], "y": [0]}
+            broken = base64.b64decode(provider(json.dumps(cyclic), "matrix_to_base64"), validate=True)
+            for data, expected_error in ((broken, "循環参照"), (b"not a zip", "invalid matrix XLSX")):
+                page.locator("#file").set_input_files({"name": "invalid.xlsx", "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "buffer": data})
+                page.wait_for_function("!document.querySelector('#file').disabled", timeout=30_000)
+                assert expected_error in page.locator("#status").inner_text()
+                assert page.locator("#status").get_attribute("data-error") is not None
+                assert page.locator("#source").input_value() == original and csv() == expected
+            return {"status": "pass", "workbook": workbook.name, "sha256": hashlib.sha256(raw).hexdigest(),
+                    "csv": expected, "formula_and_labels": True, "invalid_preserves_source": True,
+                    "runtime": runtime, "local_mirror": bool(mirror)}
+        finally:
+            context.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('html', type=Path)
@@ -719,6 +795,7 @@ def main():
                         page.wait_for_function("document.querySelectorAll('#view rect[data-cell]').length === 1")
                         report['trace_selection'] = check_semantics(page, source, {'z': [[999]], 'xlabels': [0], 'ylabels': [0]})
                     context.close()
+            report["excel"] = check_excel(browser, args.html, args.out)
             browser.close()
             assert sum('layout_receipt_policy' in case for case in report['cases']) == 4
             assert sum('keyboard' in case for case in report['cases']) == 4

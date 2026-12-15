@@ -3,6 +3,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -29,7 +30,7 @@ def test_page_uses_pswb_parts(page_html):
     assert '<body class="ui-elements" data-ui-theme="modern">' in html and '<main class="ui-page">' in html
     assert "data-ui-theme-switch" in html and 'data-ui-scroll="table"' in html
     assert '<div id="stats" hidden><div class="ui-grid ui-stats">' in html          # 📊 stat_tiles()
-    assert html.count('<script type="module">') == 6                              # ui, scroll, records, theme, imagestudio, the page
+    assert html.count('<script type="module">') == 7                              # plus shared pythonRoom
     assert "<script>" not in html                                                    # no classic copy of PySaiyanWeBoo
     assert "ui.pngPayload(bytes)" in html and "webUiImageStudio" not in html         # 🔡 Named export from imagestudio.js
     assert html.count("function heatmapColor(") == 1
@@ -41,6 +42,7 @@ def test_page_uses_pswb_parts(page_html):
     assert "probe.getComputedTextLength()" in editor  # SVG metrics keep redraw canvas-free.
     assert "function textLayout(" not in editor  # PSWB owns wrapping, including Unicode graphemes.
     assert "palette: [...PALETTE]" in editor and "function heatColor(" not in editor
+    assert "ui.pythonRoom(" in editor and 'module: "ironlib.xlsx_ooxml"' in editor
     assert "bindDrafts(document" in html and "localStorage" not in html.split('<script type="module">')[-1]   # 📝 records.js
     assert "https://myon-bioinformatics.github.io/tools/#image-studio" in html and "/tools/ironmate/" not in html
 
@@ -69,7 +71,7 @@ def test_built_page_accepts_portfolio_back_nav(page_html):
 def test_way_in_and_out_moves_into_a_pswb_header(page_html):
     """📂 💾 Under the portfolio's PySaiyanWeBoo header, the page's own way in and out become its rows (``data-chrome-io``)."""
     marked = re.findall(r'id="([\w-]+)"[^>]*\bdata-chrome-io="([^"]+)"', page_html)
-    assert marked == [("file", "🌡️ 行列・CSV・Plotly JSON"), ("copy-svg", "📋 SVG"), ("copy-scene", "📋 シーン JSON"),
+    assert marked == [("file", "🌡️ 行列・CSV・Plotly JSON・Excel"), ("xlsx-save", "📊 Excel"), ("copy-svg", "📋 SVG"), ("copy-scene", "📋 シーン JSON"),
                       ("copy-csv", "📋 CSV"), ("copy-md", "📋 Markdown 表"), ("png", "🖼 PNG")]
     assert 'if (io) link.dataset.chromeIo = io;' in page_html
     assert '"🧩 シーン JSON");' in page_html and '"🖼 SVG");' in page_html
@@ -167,3 +169,75 @@ def test_delimited_missing_rows_keep_cell_coordinates(page_html, src, edits, exp
     cases = [[src, *edits]]
     run = subprocess.run(["node", "-e", CELLS, script, json.dumps(cases)], capture_output=True, text=True, check=True)
     assert json.loads(run.stdout)[0] == expected
+
+
+# The page's actual JS evaluator and transform exercise the real Ironmate
+# writer/reader in an isolated subprocess (the same pinned source as the room).
+MATRIX_VIEWS = r"""
+const [script, matrix] = [process.argv[1], JSON.parse(process.argv[2])];
+const cells = script.slice(script.indexOf("  const colName"), script.indexOf("  const matrixOf"));
+const transform = script.slice(script.indexOf("  function transformData("), script.indexOf("  function applyPalette("));
+const csv = script.slice(script.indexOf("  function toCSV("), script.indexOf("  // 📝 PySaiyanWeBoo"));
+const api = new Function("fail", "clone", cells + transform + csv + "; return {evaluateSheet, transformData, toCSV};")(
+  m => { throw Error(m); }, x => JSON.parse(JSON.stringify(x)));
+try {
+  const data = {z:api.evaluateSheet(matrix.z).values, xlabels:matrix.x, ylabels:matrix.y};
+  console.log(JSON.stringify([false,true].flatMap(f => [false,true].map(t => api.toCSV(api.transformData(data,t,f))))));
+} catch (error) { console.log(JSON.stringify("ERR " + error.message)); }
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_ironmate_matrix_roundtrip_keeps_csv_view_and_raw_formulas(page_html):
+    script = page_html.rsplit('<script type="module">', 1)[-1]
+    matrix = {"z": [[1, None, "=SUM(A1:B2)"], [-2.5, "=ROUND(A2,0)", "=A1+B1"]],
+              "x": ["朝", "昼", "夜"], "y": ["月", "火"]}
+    # Use the provider's real XLSX package, not a mock or JSON-only roundtrip.
+    code = """
+import json, sys
+from ironlib.xlsx_ooxml import matrix_from_base64, matrix_to_base64, read_spec
+import base64
+source = sys.stdin.read()
+exported = matrix_to_base64(source)
+print(json.dumps({"roundtrip": json.loads(matrix_from_base64(exported)),
+                  "workbook": read_spec(base64.b64decode(exported))}, ensure_ascii=False))
+"""
+    vendor = ROOT / "vendor" / "ironmate"
+    bridge = subprocess.run([sys.executable, "-S", "-c", code], cwd=vendor, input=json.dumps(matrix),
+                            capture_output=True, text=True, check=True)
+    result = json.loads(bridge.stdout)
+    assert result["roundtrip"] == matrix
+    rows = result["workbook"]["sheets"][0]["rows"]
+    assert rows[1][3] == {"f": "SUM(B2:C3)"}
+    assert rows[2][2] == {"f": "ROUND(B3,0)"}
+    assert rows[2][3] == {"f": "B2+C2"}
+    def views(source):
+        run = subprocess.run(["node", "-e", MATRIX_VIEWS, script, json.dumps(source)],
+                             capture_output=True, text=True, check=True)
+        return json.loads(run.stdout)
+    expected = [",朝,昼,夜\n月,1,,-4.5\n火,-2.5,-3,\n",
+                ",月,火\n朝,1,-2.5\n昼,,-3\n夜,-4.5,\n",
+                ",朝,昼,夜\n火,-2.5,-3,\n月,1,,-4.5\n",
+                ",火,月\n朝,-2.5,1\n昼,-3,\n夜,,-4.5\n"]
+    assert views(matrix) == expected == views(result["roundtrip"])
+    cyclic = {"z":[["=B1","=A1"]],"x":["a","b"],"y":["c"]}
+    assert "循環参照" in views(cyclic)
+    # Excel ROUND uses half away from zero, including negative digits.
+    assert views({"z":[["=ROUND(-2.5,0)","=ROUND(-1.005,2)","=ROUND(-25,-1)"]],
+                  "x":[0,1,2],"y":[0]})[0] == ",0,1,2\n0,-3,-1.01,-30\n"
+
+
+def test_excel_embeds_only_pinned_ironmate_sources(page_html):
+    # The source bundle is reproducible and goes into the existing Python room
+    # only on Excel operations, with the same files verified by vendor.lock.
+    editor = page_html.rsplit('<script type="module">', 1)[-1]
+    assert 'el("xlsx-sources").textContent' in editor
+    supplied = json.loads(page_html.split('<script type="application/json" id="xlsx-sources">', 1)[1].split("</script>", 1)[0])
+    assert set(supplied) == {"ironlib/" + name for name in ("__init__.py", "xlsx_spec.py", "xlsx_ooxml.py", "xml_structure.py")}
+    for filename, source in supplied.items():
+        assert source == (ROOT / "vendor/ironmate" / filename).read_text(encoding="utf-8")
+    # The actual Portfolio joins this page into its existing PSWB views host.
+    import pysaiyanweboo as ui
+    joined = ui.views_html([{"source": "tools/heatmap/index.html", "document": page_html,
+                             "repository": "myon-bioinformatics/DRAgoWing"}])
+    assert json.loads(joined.split('<script type="application/json" id="xlsx-sources">', 1)[1].split("</script>", 1)[0]) == supplied

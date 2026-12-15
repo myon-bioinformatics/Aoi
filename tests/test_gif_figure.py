@@ -258,7 +258,7 @@ if __name__ == "__main__":
 def test_figure_kinds_is_the_read_only_list_the_fence_accepts():
     import pytest
     from dragowing import FIGURE_KINDS
-    assert tuple(FIGURE_KINDS) == ("bar", "stacked-bar", "series", "multi-series", "gif-series",
+    assert tuple(FIGURE_KINDS) == ("bar", "stacked-bar", "series", "multi-series", "gif-series", "gif-chain",
                                    "needle", "clock", "matrix", "graph", "grid-height", "spatial")
     with pytest.raises(TypeError):
         FIGURE_KINDS["pie"] = None
@@ -284,3 +284,42 @@ def test_cli_finds_draglib_beside_it_when_run_isolated():
                          capture_output=True, text=True, timeout=60)
     assert gif.returncode == 0, gif.stderr
     assert gif.stdout.strip() == "GIF89a"
+
+
+def test_gif_chain_figure_renders_animated_gif_and_rejects_bad_inputs():
+    from draglib.gif import chain_gif_bytes
+
+    frames = [
+        {"nodes": [[0.0, 0.0], [-1.0, 0.0], [-2.0, 0.0]]},
+        {"nodes": [[0.5, 0.4], [-0.4, 0.1], [-1.3, 0.0]]},
+        {"nodes": [[1.0, 0.8], [0.2, 0.4], [-0.7, 0.1]]},
+    ]
+    plain = figure_fence_html(json.dumps({"kind": "gif-chain", "args": {"frames": frames, "width": 200, "height": 120}}))
+    smeared = figure_fence_html(json.dumps({"kind": "gif-chain", "args": {"frames": frames, "width": 200, "height": 120, "smear": True}}))
+    assert plain != smeared
+    match = re.search(r'src="data:image/gif;base64,([^"]+)"', smeared)
+    assert match is not None
+    decoded = base64.b64decode(match.group(1))
+    assert decoded.startswith(b"GIF89a") and decoded.endswith(b"\x3B")
+    case = unittest.TestCase()
+    for bad in ([], [{"nodes": [[0, 0]]}], [{"nodes": [[0, 0], [1, float("nan")]]}]):
+        with case.assertRaises(ValueError):
+            chain_gif_bytes(bad)
+
+
+
+def test_chain_gif_fits_small_horizontal_and_vertical_motion() -> None:
+    from draglib.gif import chain_gif_bytes
+
+    for axis in (0, 1):
+        def render(scale: float) -> bytes:
+            frames = []
+            for step in range(2):
+                nodes = [[0.0, 0.0] for _ in range(3)]
+                for k, node in enumerate(nodes):
+                    node[axis] = (step - k) * scale
+                frames.append({"step": step, "nodes": nodes})
+            return chain_gif_bytes(frames, width=200, height=120, delay_cs=11)
+
+        assert render(1e-5) == render(1.0)
+        assert render(0.0) != render(1.0)

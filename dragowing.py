@@ -1438,11 +1438,60 @@ def gif_series_figure(
     return spec
 
 
-def figure_gif(spec: dict) -> bytes:
-    """Render a gif_series_figure spec as animated GIF89a bytes (stdlib only)."""
-    series_gif_bytes = _draglib("draglib.gif").series_gif_bytes
+def gif_chain_figure(
+    frames,
+    *,
+    title="",
+    x_title="",
+    y_title="",
+    width=360,
+    height=200,
+    delay_cs=8,
+    smear=False,
+    color="#38bdf8",
+) -> dict:
+    """🎞️ Animated articulated link-chain / snake-block figure rendered as a looping GIF89a."""
+    gif = _draglib("draglib.gif")
+    parsed_frames, *_ = gif._prepare_chain(
+        frames, width=width, height=height, delay_cs=delay_cs, smear=smear, color=color,
+    )
+    last = parsed_frames[-1]
+    spec = series_figure(
+        [p[0] for p in last],
+        [p[1] for p in last],
+        name="chain",
+        mode="lines+markers",
+        title=title,
+        x_title=x_title,
+        y_title=y_title,
+    )
+    gif_meta = {
+        "mode": "chain",
+        "frames": [[list(pt) for pt in pts] for pts in parsed_frames],
+        "width": width,
+        "height": height,
+        "delay_cs": delay_cs,
+        "color": color,
+    }
+    if smear:
+        gif_meta["smear"] = True
+    spec["layout"]["meta"] = {"gif": gif_meta}
+    return spec
 
+
+def figure_gif(spec: dict) -> bytes:
+    """Render a gif_series_figure or gif_chain_figure spec as animated GIF89a bytes (stdlib only)."""
+    gif_mod = _draglib("draglib.gif")
     gif_opts = spec.get("layout", {}).get("meta", {}).get("gif", {})
+    if gif_opts.get("mode") == "chain":
+        return gif_mod.chain_gif_bytes(
+            gif_opts["frames"],
+            width=gif_opts.get("width", 360),
+            height=gif_opts.get("height", 200),
+            delay_cs=gif_opts.get("delay_cs", 8),
+            smear=gif_opts.get("smear", False),
+            color=gif_opts.get("color", "#38bdf8"),
+        )
     series = [
         {
             "x": t["x"],
@@ -1452,7 +1501,7 @@ def figure_gif(spec: dict) -> bytes:
         }
         for t in spec.get("data", [])
     ]
-    return series_gif_bytes(
+    return gif_mod.series_gif_bytes(
         series,
         width=gif_opts.get("width", 360),
         height=gif_opts.get("height", 200),
@@ -3125,7 +3174,8 @@ _FIGURE_FENCE_MAX = 256 * 1024
 FIGURE_KINDS = MappingProxyType({
     "bar": bar_figure, "stacked-bar": stacked_bar_figure,
     "series": series_figure, "multi-series": multi_series_figure,
-    "gif-series": gif_series_figure, "needle": needle_figure, "clock": clock_figure,
+    "gif-series": gif_series_figure, "gif-chain": gif_chain_figure,
+    "needle": needle_figure, "clock": clock_figure,
     "matrix": matrix_figure, "graph": graph_figure,
     "grid-height": grid_height_figure, "spatial": spatial_figure,
 })
@@ -3550,7 +3600,7 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
               [(label, *(s[row] for s in series)) for row, label in enumerate(labels)])
         if args.get("value_prefix") or args.get("value_suffix"):
             lines.append(f"表示単位: {args.get('value_prefix', '')}{{値}}{args.get('value_suffix', '')}")
-    elif kind in ("series", "multi-series", "gif-series"):
+    elif kind in ("series", "multi-series", "gif-series", "gif-chain"):
         ticks = "▁▂▃▄▅▆▇█"
         traces = [t for t in data if t.get("type") == "scatter"]
         values = [v for t in traces for v in t["y"] if type(v) in (int, float)]

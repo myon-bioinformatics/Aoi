@@ -320,6 +320,7 @@ SCRIPT = r"""(() => {
         cur += ch;
       }
     }
+    if (inQuotes) fail("CSV の引用符が閉じられていません（複数行セルは未対応）");
     out.push(cur.trim());
     return out;
   }

@@ -24,6 +24,7 @@ DRAgoWing は、渡された数値・節点・辺を図にする標準ライブ�
 | --- | --- | --- |
 | 1系列の推移・散布図・基準線 | `series_figure` | `series` |
 | 複数系列の比較・軌跡 | `multi_series_figure` | `multi-series` |
+| 連結物体の節点を全コマ追う | `gif_chain_figure` | `gif-chain` |
 | 系列を順にたどるアニメーション | `gif_series_figure` | `gif-series` |
 | カテゴリごとの数値 | `bar_figure` | `bar` |
 | 内訳・正負の増減 | `stacked_bar_figure` | `stacked-bar` |
@@ -113,6 +114,17 @@ svg = figure_svg(spec)
 `gif_series_figure(series)` は複数系列の図にGIFの幅・高さ・フレーム数・間隔を付け、
 `figure_gif(spec)` へ渡します。GIFは有限座標を持つ各2点以上の系列が対象です。
 静止図の `None` 欠測やPlotlyの全装飾をGIFへ変換する機能ではありません。
+
+### 連結物体の座標と再生間隔
+
+FFSS の `simulate_link_chain(...)["frames"]` を `gif_chain_figure(frames, x_title="水平 (m)", y_title="高さ (m)", delay_cs=8)` に渡す。
+空間軸は `axes` の連続軸でも指定できる。座標の単位変換は行わない。
+`step` は昇順の非負整数で、省略時は入力位置（0 始まり）を使う。
+各コマの節点数は一定で、#0 が先頭。停止や往復も入力順に一コマずつ残す。
+HTML では座標欄を開いて横に送り、端末では同じ順で全点を読む。
+表示の ms は GIF の再生開始からの経過時間で、物理時刻とは独立する。
+`figure_gif` の GIF コメントは UTF-8 の図フェンス JSON。画素から復元できない元座標も保持する。
+静止画用の scatter は最終姿勢を示す。
 
 ### 汎用の棒グラフ：数値ラベルの接頭・接尾
 

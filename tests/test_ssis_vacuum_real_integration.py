@@ -541,6 +541,10 @@ class C004RealVacuumPipeline(unittest.TestCase):
         cases["duplicate JSON key"] = json.dumps(valid).replace(
             '"schema":', '"schema": "tampered", "schema":', 1)
         cases["overflow outside known fields"] = json.dumps(valid)[:-1] + ', "extra":1e9999}'
+        for label, value in (("list status", []), ("mapping status", {})):
+            cases[label] = json.dumps(dict(valid, status=value))
+        cases["overflowing integer energy"] = json.dumps(
+            dict(valid, initial_energy_kj_mol=10**400))
         for index, (label, body) in enumerate(cases.items()):
             with self.subTest(case=label):
                 corrupt = self.outdir / f"invalid-{index}.json"
@@ -549,8 +553,9 @@ class C004RealVacuumPipeline(unittest.TestCase):
                 status, records = self.run_steps(
                     only=["evidence"], receipt_name=f"rejected-evidence-{index}.jsonl",
                     report=corrupt, evidence=rejected)
-                self.assertNotEqual(status, 0)
+                self.assertEqual(status, 2, records)
                 self.assertEqual([r["step"] for r in records], ["evidence"])
+                self.assertEqual(records[0]["returncode"], 2)
                 self.assertFalse(rejected.exists())
 
 

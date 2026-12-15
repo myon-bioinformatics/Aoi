@@ -11,8 +11,13 @@ research-specific release rules; the publisher does not invent a second gate.
 import. No GitHub HTTP transport is copied into Aoi. The adapter uses GHI
 `request()` for a GET of the current run attempt, and `local_identity(env={})`
 for the two actual checkouts. The harness SHA and research SHA are intentionally
-different. The Actions environment must match repository, run ID, attempt and
+different. The Actions environment must match repository, run ID, attempt, job key and
 harness SHA; missing observation is not success. Only `actions: read` is added.
+
+The vendored gh_identity.actions_environment_identity reads the environment.
+The job key cannot identify a matrix shard. Validated bytes are reused only
+within one inspection. A child invocation requires a fresh read and a matching
+identity digest before its receipt can be issued.
 
 Observation runs during setup, before the offline research stages. It does not
 claim that an in-progress workflow has already succeeded. GHI source acquisition,

@@ -134,3 +134,23 @@ def test_add_row_keeps_delimited_row_labels(page_html, src, expected):
     cases = [[src, [-1, 0, ""]]]
     run = subprocess.run(["node", "-e", CELLS, script, json.dumps(cases)], capture_output=True, text=True, check=True)
     assert json.loads(run.stdout)[0] == expected
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+@pytest.mark.parametrize(
+    ("src", "edits", "expected"),
+    [
+        ("1\t2\n3\t4", [[-1, 0, ""], [2, 0, "5"]], "1\t2\n3\t4\n5\t"),
+        ("1\t2\n\t\n3\t4", [[1, 1, "9"]], "1\t2\n\t9\n3\t4"),
+        ("1\t2\r\n\t\r\n3\t4", [[1, 1, "9"]], "1\t2\n\t9\n3\t4"),
+        ("1,2\n\t\n3,4", [[1, 0, "5"]], "1,2\n5,4"),
+        ("1\t2\n\n3\t4", [[1, 0, "5"]], "1\t2\n5\t4"),
+        ("1\t2\t3\n\t\n4\t5\t6", [], "ERR 各行の列数が揃っていません"),
+        ("曜日\t朝\t夜\n月\t1\t2", [[-1, 0, ""], [1, 1, "=A1+B1"]], "曜日\t朝\t夜\n月\t1\t2\n行 2\t\t=A1+B1"),
+    ],
+)
+def test_delimited_missing_rows_keep_cell_coordinates(page_html, src, edits, expected):
+    script = page_html.rsplit('<script type="module">', 1)[-1]
+    cases = [[src, *edits]]
+    run = subprocess.run(["node", "-e", CELLS, script, json.dumps(cases)], capture_output=True, text=True, check=True)
+    assert json.loads(run.stdout)[0] == expected

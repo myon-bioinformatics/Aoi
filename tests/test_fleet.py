@@ -236,3 +236,10 @@ def test_scheduled_suite_checks_the_published_commit_and_tree():
         assert "needs.follow-main.outputs.result-tree-sha == ''" in job
         assert 'git diff --exit-code "$EXPECTED_TREE"' in job
     assert "commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || (github.event_name != 'schedule' && (github.event.pull_request.head.sha || github.sha)) || '' }}" in fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
+    follow = fleet.workflow_job(ROOT, "follow-main")
+    assert "junit-report: true" in follow
+    assert 'follow-main-check --junitxml="$RUNNER_TEMP/follow-main-junit.xml"' in follow
+    assert 'artifact-pattern: "junit-py*"' in fleet.workflow_job(ROOT, "failure-identity")
+    candidate = fleet.workflow_job(ROOT, "follow-main-failure-identity")
+    assert "commit-sha: ${{ needs.follow-main.outputs.tested-commit-sha }}" in candidate
+    assert "junit-follow-main-{0}/follow-main-junit.xml" in candidate

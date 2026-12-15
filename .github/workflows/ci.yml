@@ -136,7 +136,7 @@ jobs:
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       expected-reports: '["junit-py3.x/junit.xml"]'
-      artifact-pattern: junit-*
+      artifact-pattern: "junit-py*"
       output-artifact: failure-identity
       commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || (github.event_name != 'schedule' && (github.event.pull_request.head.sha || github.sha)) || '' }}
 
@@ -210,4 +210,20 @@ jobs:
     with:
       agents-check-cron: "0 0-6,8-23 * * *"
       node-version: "26.15.0"
-      check: uv run --locked python -S scripts/ci_checks.py follow-main-check
+      junit-report: true
+      check: uv run --locked python -S scripts/ci_checks.py follow-main-check --junitxml="$RUNNER_TEMP/follow-main-junit.xml"
+
+  follow-main-failure-identity:
+    # The candidate is another checkout: its JUnit keeps its own scope, attempt and commit.
+    needs: [follow-main]
+    if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
+    permissions:
+      contents: read
+      actions: read
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
+    with:
+      producer-failed: ${{ contains(needs.*.result, 'failure') }}
+      commit-sha: ${{ needs.follow-main.outputs.tested-commit-sha }}
+      expected-reports: ${{ format('["junit-follow-main-{0}/follow-main-junit.xml"]', github.run_attempt) }}
+      artifact-pattern: ${{ format('junit-follow-main-{0}', github.run_attempt) }}
+      output-artifact: ${{ format('follow-main-failure-identity-{0}', github.run_attempt) }}

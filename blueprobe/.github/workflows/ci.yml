@@ -15,15 +15,26 @@ concurrency:
 jobs:
   python-result-parity:
     name: Python result parity
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    needs: [follow-main]
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || (github.event.schedule == '0 7 * * *' && needs.follow-main.result == 'success')) }}
     permissions:
       contents: read
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
         with:
+          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
           persist-credentials: false
+      - name: Reject mismatched scheduled checkout
+        if: github.event_name == 'schedule' && (needs.follow-main.outputs.result-commit-sha == '' || needs.follow-main.outputs.result-tree-sha == '' || steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha)
+        run: exit 1
+      - name: Verify scheduled checkout tree
+        if: github.event_name == 'schedule'
+        env:
+          EXPECTED_TREE: ${{ needs.follow-main.outputs.result-tree-sha }}
+        run: git diff --exit-code "$EXPECTED_TREE" 'HEAD^{tree}'
       - name: Compare Python 3.15 and 3.12 results
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
         with:
@@ -32,20 +43,32 @@ jobs:
             {"script":"blueprobe.py","args":["names","tests/cases/pages/github-io-html-import.json","--json"]}
 
   resolve-vendor:
-    if: github.event.schedule != '0 0-6,8-23 * * *'
+    needs: [follow-main]
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || (github.event.schedule == '0 7 * * *' && needs.follow-main.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       product_changed: ${{ steps.paths.outputs.product_changed }}
       workflow_changed: ${{ steps.paths.outputs.workflow_changed }}
       sha: ${{ steps.resolve.outputs.sha }}
+      queryu_sha: ${{ steps.queryu.outputs.sha }}
     env:
       UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
         with:
+          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Reject mismatched scheduled checkout
+        if: github.event_name == 'schedule' && (needs.follow-main.outputs.result-commit-sha == '' || needs.follow-main.outputs.result-tree-sha == '' || steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha)
+        run: exit 1
+      - name: Verify scheduled checkout tree
+        if: github.event_name == 'schedule'
+        env:
+          EXPECTED_TREE: ${{ needs.follow-main.outputs.result-tree-sha }}
+        run: git diff --exit-code "$EXPECTED_TREE" 'HEAD^{tree}'
       - id: paths
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/classify-changes@main
       - name: Check out gh_identity resolver
@@ -64,10 +87,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -S .test-deps/gh-identity/gh_identity.py repo-identity myon-bioinformatics/Aoi --expected-id 1402862784 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"
+      - name: Resolve QueRyu ref
+        if: steps.paths.outputs.product_changed == 'true' || github.event_name == 'schedule'
+        id: queryu
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -S .test-deps/gh-identity/gh_identity.py repo-identity myon-bioinformatics/QueRyu --expected-id 1423051557 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"
 
   test:
-    if: ${{ (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '0 0-6,8-23 * * *' }}
-    needs: resolve-vendor
+    needs: [resolve-vendor, follow-main]
+    if: ${{ !cancelled() && needs.resolve-vendor.result == 'success' && (github.event_name != 'schedule' || (github.event.schedule == '0 7 * * *' && needs.follow-main.result == 'success')) && (needs.resolve-vendor.outputs.product_changed == 'true' || github.event_name == 'schedule') }}
     runs-on: ubuntu-latest
     env:
       UV_PYTHON_PREFERENCE: only-managed
@@ -78,6 +107,18 @@ jobs:
         python: ["3.12", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        with:
+          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
+          persist-credentials: false
+      - name: Reject mismatched scheduled checkout
+        if: github.event_name == 'schedule' && (needs.follow-main.outputs.result-commit-sha == '' || needs.follow-main.outputs.result-tree-sha == '' || steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha)
+        run: exit 1
+      - name: Verify scheduled checkout tree
+        if: github.event_name == 'schedule'
+        env:
+          EXPECTED_TREE: ${{ needs.follow-main.outputs.result-tree-sha }}
+        run: git diff --exit-code "$EXPECTED_TREE" 'HEAD^{tree}'
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
@@ -102,11 +143,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/QueRyu
-          ref: main
+          ref: ${{ needs.resolve-vendor.outputs.queryu_sha }}
           path: .test-deps/queryu
           persist-credentials: false
       - name: Verify dependency checkouts and canonical QueRyu source
-        run: python scripts/ci_checks.py verify-checkouts --aoi-sha "${{ needs.resolve-vendor.outputs.sha }}" --lab-sha "1b0687778467147615eb5e2558cd032167d3728d"
+        run: python scripts/ci_checks.py verify-checkouts --aoi-sha "${{ needs.resolve-vendor.outputs.sha }}" --lab-sha "1b0687778467147615eb5e2558cd032167d3728d" --queryu-sha "${{ needs.resolve-vendor.outputs.queryu_sha }}"
       - run: python -m compileall -q -x '\.test-deps' .
       - name: Run test suite with JUnit XML
         run: uv run --locked --python "${{ matrix.python }}" pytest -q --require-blueprobe-lab-integration --junitxml=reports/junit.xml
@@ -136,11 +177,11 @@ jobs:
       artifact-pattern: junit-py*
       output-artifact: failure-identity
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
-      commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
+      commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || (github.event_name != 'schedule' && (github.event.pull_request.head.sha || github.sha)) || '' }}
 
   actionlint:
     needs: resolve-vendor
-    if: ${{ !cancelled() && needs.resolve-vendor.outputs.workflow_changed == 'true' }}
+    if: ${{ !cancelled() && needs.resolve-vendor.result == 'success' && (needs.resolve-vendor.outputs.workflow_changed == 'true' || github.event.schedule == '0 7 * * *') }}
     permissions:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main

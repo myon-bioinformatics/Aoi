@@ -804,6 +804,32 @@ def test_asset_observation_distinguishes_unknown_and_static_scope(no_network):
         "counts"] == {"unverified_base": 1, "declared": 1}
 
 
+
+@pytest.mark.parametrize("directory", ["deep", "moved"])
+def test_asset_observation_rejects_ambiguous_authority(directory, no_network):
+    url = f"https://example.test/{directory}/index.html"
+    bad = ("///assets/p.png", "////assets/p.png", "https:///assets/p.png",
+           "https:////assets/p.png", "//", "//?q", "//#f")
+    good = ("trim.svg", "/shared/trim.svg", "//cdn.example.test/trim.svg",
+            "https://example.test/explicit/trim.svg")
+    expected = [f"https://example.test/{directory}/trim.svg",
+                "https://example.test/shared/trim.svg", "https://cdn.example.test/trim.svg",
+                "https://example.test/explicit/trim.svg"]
+    # The wrong same-origin targets are deliberately present in the inventory.
+    # They must not count as referenced, even if urljoin would map to them.
+    traps = ["https://example.test/assets/p.png", "https://example.test//assets/p.png",
+             url, url + "?q"]
+    html = "".join(f'<img src="{value}">' for value in (*bad, *good))
+    report = blueprobe.assets.observe(html, url, declared_urls=[*traps, *expected])
+    assert report["complete"] and report["references"] == len(bad) + len(good)
+    assert report["counts"] == {"unsupported_reference": len(bad), "declared": len(good)}
+    assert report["unreferenced_declared_count"] == len(traps)
+    assert [(row["raw"], row["url"], row["status"]) for row in report["records"]] == [
+        *((value, None, "unsupported_reference") for value in bad),
+        *((value, target, "declared") for value, target in zip(good, expected)),
+    ]
+
+
 @pytest.mark.parametrize("max_records", [1, 5000])
 @pytest.mark.parametrize("declared_urls", [None, [], ["https://example.test/a.png"]])
 @pytest.mark.parametrize("input_kind", ["capture", "html"])

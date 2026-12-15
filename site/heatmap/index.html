@@ -1240,10 +1240,11 @@ Object.assign(globalThis.PySaiyanWeBoo ??= {}, { heatmapColor, pngPayload, matri
   }
 
   function parseTableText(raw, mode) {
-    const lines = raw.replace(/\r\n?/g, "\n").split("\n").filter(l => l.trim() !== "");
-    if (!lines.length) fail("入力が空です");
-    const sep = mode === "tsv" ? "\t" : (mode === "csv" ? "," : (lines.some(l => l.includes("\t")) ? "\t" : ","));
-    const rows = lines.map(line => parseDelimitedLine(line, sep));
+    const lines = raw.replace(/\r\n?/g, "\n").split("\n");
+    const sep = mode === "tsv" ? "\t" : (mode === "csv" ? "," : (lines.some(l => l.trim() !== "" && l.includes("\t")) ? "\t" : ","));
+    // A tab-only line is a row of missing cells, not a blank separator.
+    const rows = lines.filter(l => l.trim() !== "" || (sep === "\t" && l.includes("\t"))).map(line => parseDelimitedLine(line, sep));
+    if (!rows.length) fail("入力が空です");
     const width = rows[0].length;
     if (!width || rows.some(r => r.length !== width)) fail("各行の列数が揃っていません");
 

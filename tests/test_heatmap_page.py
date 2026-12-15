@@ -147,6 +147,13 @@ def test_add_row_keeps_delimited_row_labels(page_html, src, expected):
         ("1\t2\n\n3\t4", [[1, 0, "5"]], "1\t2\n5\t4"),
         ("1\t2\t3\n\t\n4\t5\t6", [], "ERR 各行の列数が揃っていません"),
         ("曜日\t朝\t夜\n月\t1\t2", [[-1, 0, ""], [1, 1, "=A1+B1"]], "曜日\t朝\t夜\n月\t1\t2\n行 2\t\t=A1+B1"),
+        ("1\n2", [[-1, 0, ""], [2, 0, "5"]], "1\n2\n5"),
+        ("1\n2\n3", [[1, 0, ""], [2, 0, "9"]], "1\nnull\n9"),
+        ("1\t2", [[0, 0, ""], [0, 1, ""]], "null\t"),
+        ("1\t2", [[0, 0, ""], [0, 1, ""], [0, 1, "9"]], "\t9"),
+        ("1", [[0, 0, ""]], "null"),
+        ("朝\n1\n2", [[0, 0, ""]], "朝\nnull\n2"),
+        ("1,2", [[0, 0, ""], [0, 1, ""]], ","),
     ],
 )
 def test_delimited_missing_rows_keep_cell_coordinates(page_html, src, edits, expected):

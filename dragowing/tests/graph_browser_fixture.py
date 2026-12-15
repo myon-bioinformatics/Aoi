@@ -10,7 +10,7 @@ from unittest import TestCase
 
 from btk import find_browser
 from btklib.element_overlay import render_svg_overlay
-from btklib.platform_adapter import evaluate_layout_checkpoint, horizontal_scroll_checkpoint, layout_checkpoint
+from btklib.platform_adapter import evaluate_layout_checkpoint, horizontal_scroll_checkpoint, layout_checkpoint, temporary_style
 from btklib.svg_text import evaluate_svg_text, observe_svg_text
 from playwright.sync_api import sync_playwright
 from dragowing import figure_markdown, figure_fence_html, figure_svg, graph_figure, multi_series_figure
@@ -179,16 +179,11 @@ def observe(page, report):
     report["faults"] = {}
     # Reproduce the original whole-image scaling failure without editing text,
     # coordinates or the canonical rendering. Restore the exact DOM afterward.
-    previous_style = svg.get_attribute("style")
-    svg.evaluate("e => e.style.width = '50%'")
-    try:
+    with temporary_style(svg, {"width": "50%"}):
         scaled = paint(title, PAPER)
         report["faults"]["whole_svg_shrink"] = scaled
         assert scaled["status"] == "fail" and "font_css_px" in scaled["items"][0]["failed"], scaled
         assert scaled["items"][0]["label"] == item["label"]
-    finally:
-        svg.evaluate("(e, s) => s === null ? e.removeAttribute('style') : e.setAttribute('style', s)",
-                     previous_style)
     assert svg.evaluate("e => e.outerHTML") == original
     for attr, value, reason in (("font-size", "1", "font_css_px"),
                                 ("fill", item["background"], "contrast_ratio")):
@@ -798,15 +793,11 @@ def check_steps(browser, directory):
                         ("hidden-packet", ".dw-packet", "visibility", "hidden", "packet visibility"),
                     ):
                         target = page.locator(selector).first
-                        original = target.get_attribute("style")
-                        try:
-                            target.evaluate("(el, [key, value]) => el.style.setProperty(key, value)", [prop, value])
+                        with temporary_style(target, {prop: value}):
                             altered = observe()
                             with TestCase().assertRaisesRegex(AssertionError, reason, msg=fault):
                                 check_step(altered, step, packets)
                             rejected_dom.append(fault)
-                        finally:
-                            target.evaluate("(el, style) => style === null ? el.removeAttribute('style') : el.setAttribute('style', style)", original)
                     check_step(observe(), step, packets)
                 page.screenshot(path=str(directory / f"steps-{profile}-{step}.png"))
             assert len(rejected) == 6, rejected

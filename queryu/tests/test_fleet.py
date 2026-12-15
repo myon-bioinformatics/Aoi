@@ -156,7 +156,7 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
 def test_parity_has_only_the_automatic_ci_entry():
     parity = fleet.workflow_job(ROOT, "python-result-parity")
-    assert "github.event_name == 'pull_request' || github.event_name == 'push'" in parity
+    assert "github.event_name != 'schedule' || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')" in parity
     assert parity.count('candidate-versions: "3.12"') == 2
     assert parity.count("compare-python-results@main") == 2
     assert "Compare emoji lookup against Python 3.15" in parity
@@ -244,7 +244,7 @@ def test_ci_observed_pytest_status_uses_cli_args(monkeypatch, tmp_path):
 
 
 def test_scheduled_suite_checks_the_published_commit_and_tree():
-    for name in ["resolve-vendor","test"]:
+    for name in ["resolve-vendor","test","python-result-parity"]:
         job = fleet.workflow_job(ROOT, name, "ci.yml")
         assert "follow-main]" in job and "needs.follow-main.result == 'success'" in job
         assert "ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}" in job

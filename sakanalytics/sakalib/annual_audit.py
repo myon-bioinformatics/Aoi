@@ -51,6 +51,7 @@ def audit(records, *, expected_years=(), baseline=(), rules: AuditRules | None =
     fixed_from=rules.get('fixed_members_from')
     truncate_extended=rules.get('extended_rounding','half_up')=='truncate'
     checks, units, grouped, seen, identities = [], {}, defaultdict(list), set(), set()
+    global_groups, units_by_team = defaultdict(list), {}
     def equal(name, observed, expected, unit):
         checks.append(dict(check=name,unit=unit,observed=observed,expected=expected,ok=observed==expected))
     def rate(name, numerator, denominator, published, digits, unit, raw=None):
@@ -75,9 +76,12 @@ def audit(records, *, expected_years=(), baseline=(), rules: AuditRules | None =
         identities.add(identity)
         if key not in units:
             units[key]=dict(season=key[0],league=key[1],team=key[2],team_name=rec['team_name'],tables={},raw_tables={})
+            # Preserve the first observed unit when a team ID occurs in multiple leagues.
+            units_by_team.setdefault((key[0],key[2]),units[key])
         units[key]['tables'][f"{rec['source_kind']}_{rec['category']}"]=rec['values']
         units[key]['raw_tables'][f"{rec['source_kind']}_{rec['category']}"]=rec.get('raw_values',{})
         grouped[(rec['season'],rec['league'],rec['source_kind'],rec['category'])].append(rec)
+        global_groups[(key[0],*identity[3:])].append(rec['values'])
     years=sorted(set(expected_years) or {r['season'] for r in records})
     if expected_years:
         equal('observation_years',sorted({r['season'] for r in records}),years,'dataset')
@@ -152,7 +156,7 @@ def audit(records, *, expected_years=(), baseline=(), rules: AuditRules | None =
                     if cat=='standings' and isinstance(table.get('交流戦'),dict):total+=table['交流戦'][col]
                     equal('opponent_sum:'+cat+':'+col,total,table[label],ident+'/'+source)
                 for header,value in opponents.items():
-                    other=next((u for (y,lg,t),u in units.items() if y==key[0] and t==OPPONENTS[header]),None)
+                    other=units_by_team.get((key[0],OPPONENTS[header]))
                     own=next((h for h,t in OPPONENTS.items() if t==key[2]),None)
                     reverse=other['tables'].get(source+'_'+cat,{}).get(own) if other else None
                     for col,opposite in [('W','L'),('L','W'),('T','T')]:
@@ -188,8 +192,7 @@ def audit(records, *, expected_years=(), baseline=(), rules: AuditRules | None =
     for year in years:
         for source in ('archive','detail'):
             keys=['standings','batting','pitching','fielding']
-            cats={cat:[r['values'] for r in records if r['season']==year and r['source_kind']==source and r['category']==cat] for cat in keys}
-            st,bat,pitch,field=[cats[c] for c in keys]
+            st,bat,pitch,field=[global_groups[(year,source,cat)] for cat in keys]
             if st:
                 equal('global_W=L',sum(r['勝利'] for r in st),sum(r['敗北'] for r in st),f'{year}/{source}')
                 equal('global_draw_even',sum(r['引分'] for r in st)%2,0,f'{year}/{source}')

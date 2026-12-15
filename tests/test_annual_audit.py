@@ -173,3 +173,26 @@ def test_audit_files_reads_each_input_once(tmp_path,monkeypatch,manifest_state):
     assert report['failed']==int(manifest_state!='valid')
     if manifest_state!='valid':
         assert report['failures'][0]['check']==('source_manifest_present' if manifest_state=='missing' else 'source_dataset_sha256')
+
+
+def test_global_checks_use_one_index_across_years_and_all_observed_leagues():
+    class CountedRecord(dict):
+        reads = 0
+        def __getitem__(self, key):
+            if key == 'season':
+                type(self).reads += 1
+            return super().__getitem__(key)
+
+    # Global totals include observed leagues even when not in the membership rules.
+    data = [CountedRecord(row, season=year, key=f"{year}/{row['key']}")
+            for year in range(1950, 1964) for row in observations()]
+    for row in data:
+        if row['league'] == 'P':
+            row['league'] = 'unlisted'
+    data[1]['values']['得点'] += 1
+    result = generic_audit(data, expected_years=range(1950, 1964), rules={'leagues': ('C',)})
+    totals = [c for c in result['checks'] if c['check'] == 'global_RF=RA']
+    assert len(totals) == 14
+    assert (totals[0]['observed'], totals[0]['expected'], totals[0]['ok']) == (1201, 1200, False)
+    assert all(c['ok'] for c in totals[1:])
+    assert CountedRecord.reads <= 3 * len(data)

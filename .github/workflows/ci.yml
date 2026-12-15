@@ -60,7 +60,8 @@ jobs:
   resolve-vendor:
     name: Resolve Aoi and BlueProbe
     # Independent of the change classification: it runs beside `changes`, so the test lane waits for one handoff.
-    if: ${{ github.event_name != 'pull_request' && github.event.schedule != '30 0-6,8-23 * * *' }}
+    needs: [follow-main]
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.follow-main.result == 'success') && (github.event_name != 'pull_request' && github.event.schedule != '30 0-6,8-23 * * *') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -68,11 +69,21 @@ jobs:
       blueprobe_sha: ${{ steps.blueprobe.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
         with:
+          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
           sparse-checkout: |
             /vendor/gh_identity.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Reject mismatched scheduled checkout
+        if: github.event_name == 'schedule' && (needs.follow-main.outputs.result-commit-sha == '' || needs.follow-main.outputs.result-tree-sha == '' || steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha)
+        run: exit 1
+      - name: Verify scheduled checkout tree
+        if: github.event_name == 'schedule'
+        env:
+          EXPECTED_TREE: ${{ needs.follow-main.outputs.result-tree-sha }}
+        run: git diff --exit-code "$EXPECTED_TREE" 'HEAD^{tree}'
       - name: Resolve Aoi main
         id: aoi
         env:
@@ -85,8 +96,8 @@ jobs:
         run: python3 -S vendor/gh_identity.py repo-identity myon-bioinformatics/BlueProbe --expected-id 1418210841 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"
 
   test:
-    if: ${{ !cancelled() && (needs.changes.result == 'success' && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && (github.event_name == 'pull_request' || needs.resolve-vendor.result == 'success')) && github.event.schedule != '30 0-6,8-23 * * *' }}
-    needs: [changes, resolve-vendor]
+    needs: [changes, resolve-vendor, follow-main]
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.follow-main.result == 'success') && ((needs.changes.result == 'success' && (needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && (github.event_name == 'pull_request' || needs.resolve-vendor.result == 'success')) && github.event.schedule != '30 0-6,8-23 * * *') }}
     name: pytest (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -96,8 +107,18 @@ jobs:
         python: ["3.12", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
         with:
+          ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}
           persist-credentials: false
+      - name: Reject mismatched scheduled checkout
+        if: github.event_name == 'schedule' && (needs.follow-main.outputs.result-commit-sha == '' || needs.follow-main.outputs.result-tree-sha == '' || steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha)
+        run: exit 1
+      - name: Verify scheduled checkout tree
+        if: github.event_name == 'schedule'
+        env:
+          EXPECTED_TREE: ${{ needs.follow-main.outputs.result-tree-sha }}
+        run: git diff --exit-code "$EXPECTED_TREE" 'HEAD^{tree}'
       # PRs have a single test lane. Resolve both SHAs here to avoid a runner handoff.
       - name: Resolve Aoi main for the PR
         if: github.event_name == 'pull_request'
@@ -164,7 +185,7 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [changes, resolve-vendor, test, actionlint, python-result-parity]
+    needs: [changes, resolve-vendor, test, actionlint, python-result-parity, follow-main]
     if: ${{ !cancelled() && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
@@ -175,7 +196,7 @@ jobs:
       expected-reports: '["junit-py3.12/junit.xml","junit-py3.15/junit.xml"]'
       artifact-pattern: "junit-py*"
       output-artifact: failure-identity
-      commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
+      commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || (github.event_name != 'schedule' && (github.event.pull_request.head.sha || github.sha)) || '' }}
 
   follow-main-failure-identity:
     # The candidate is another checkout: its JUnit keeps its own scope, attempt and commit.

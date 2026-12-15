@@ -166,13 +166,13 @@ def test_parity_has_only_the_automatic_ci_entry():
 def test_shared_failure_handoff_declarations():
     # Repository-specific expectations using the existing shared job reader.
     job = fleet.workflow_job(ROOT, "failure-identity")
-    assert "    needs: [changes, resolve-vendor, test, actionlint, python-result-parity]" in job
+    assert "    needs: [changes, resolve-vendor, test, actionlint, python-result-parity, follow-main]" in job
     assert "    if: ${{ !cancelled() && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}" in job
     assert "      producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
     assert "      contents: read" in job
     assert "      actions: read" in job
     assert '      artifact-pattern: "junit-py*"' in job
-    assert "      commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}" in job
+    assert "      commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || (github.event_name != 'schedule' && (github.event.pull_request.head.sha || github.sha)) || '' }}" in job
     assert "junit-follow-main-" not in job
     candidate = fleet.workflow_job(ROOT, "follow-main-failure-identity")
     for expected in (
@@ -241,3 +241,14 @@ def test_ci_observed_pytest_status_uses_cli_args(monkeypatch, tmp_path):
     assert argv[:3] == ("uv", "run", "--locked")
     assert (kwargs["env"]["AOI_ROOT"], kwargs["env"]["NAGOYA_ROOT"], kwargs["env"]["PYTHONPATH"]) == tuple(
         str(tmp_path / "deps" / n) for n in ("aoi", "nagoyaction", "blueprobe"))
+
+
+def test_scheduled_suite_checks_the_published_commit_and_tree():
+    for name in ["resolve-vendor","test"]:
+        job = fleet.workflow_job(ROOT, name, "ci.yml")
+        assert "follow-main]" in job and "needs.follow-main.result == 'success'" in job
+        assert "ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}" in job
+        assert "steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha" in job
+        assert "needs.follow-main.outputs.result-tree-sha == ''" in job
+        assert 'git diff --exit-code "$EXPECTED_TREE"' in job
+    assert "commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || (github.event_name != 'schedule' && (github.event.pull_request.head.sha || github.sha)) || '' }}" in fleet.workflow_job(ROOT, "failure-identity", "ci.yml")

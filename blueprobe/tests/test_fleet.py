@@ -229,3 +229,12 @@ def test_full_schedule_lanes_use_one_synchronized_checkout_and_dependency_resolu
     assert '--queryu-sha "${{ needs.resolve-vendor.outputs.queryu_sha }}"' in test
     collector = fleet.workflow_job(ROOT, "failure-identity")
     assert "commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha" in collector
+
+    lint = fleet.workflow_job(ROOT, "actionlint", "ci.yml")
+    assert "needs: [resolve-vendor, follow-main]" in lint
+    assert "needs.resolve-vendor.result == 'success'" in lint
+    assert "github.event_name != 'schedule' && needs.resolve-vendor.outputs.workflow_changed == 'true'" in lint
+    assert "github.event.schedule == '0 7 * * *' && needs.follow-main.result == 'success'" in lint
+    assert "require-synchronized-checkout: ${{ github.event_name == 'schedule' }}" in lint
+    for kind in ("commit", "tree"):
+        assert f"checkout-{kind}-sha: ${{{{ github.event_name == 'schedule' && needs.follow-main.outputs.result-{kind}-sha || '' }}}}" in lint

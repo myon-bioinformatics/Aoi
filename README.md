@@ -668,3 +668,27 @@ Pass an explicit offset-aware ISO timestamp (for example
 Use the `local_time` and `timezone` from yourself's clock observation when
 displaying host time. The clock figure, SVG, TOON/Markdown and terminal
 text share that observation; the caller supplies subsequent samples.
+
+### 軸と行列の対応
+
+`series`・`multi-series`・`matrix` の args に共通の `axes` を指定できる。
+横軸 x と縦軸 y にそれぞれ label と type を指定し、単位がある場合だけ unit を添える。
+従来の x_title / y_title と併用しない。再生速度は軸から推定しない。
+
+```python
+series_figure([1, 2, 3], [100, 80, 90], axes={
+    "x": {"label": "ターン", "type": "ordinal"},
+    "y": {"label": "HP", "type": "discrete", "min": 0, "max": 100, "step": 20},
+})
+matrix_figure([0, 1, 5], ["上", "下"], [[1, 2, 3], [4, None, 6]], axes={
+    "x": {"label": "位置", "unit": "m", "type": "continuous"},
+    "y": {"label": "層", "type": "category", "reverse": True},
+})
+```
+
+- continuous は数値間隔、discrete は整数座標。行列の数値座標は昇順。
+  範囲は min と max の組で指定し、必要なら step を加える（最大500区間）。
+- ordinal と category は初出順の等間隔。reverse は表示方向のみを反転する。
+- 行列の既定は `matrix_order="yx"` で z[行y][列x]。
+  `"xy"` は z[列x][行y] を受け取り、描画前に転置する。正方行列でも自動推測しない。
+  端末の表は表示方向にかかわらず元の座標順を保持する。

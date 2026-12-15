@@ -103,6 +103,44 @@ class EnergyContextTest(unittest.TestCase):
                     if cpu is not None:
                         self.assertEqual(reads, ["memory.max", "cpu.max"])
 
+    def test_resource_observation_survives_malformed_meminfo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proc, cg = root / "proc", root / "cgroup"
+            proc.mkdir()
+            cg.mkdir()
+            (proc / "uptime").write_text("12.5 0\n", encoding="utf-8")
+            (cg / "cpu.max").write_text("200000 100000\n", encoding="utf-8")
+            for raw, expected in (
+                ("64 kB", 65536), ("0 kB", 0), ("² kB", None),
+                ("１２ kB", None), ("1" * 5000 + " kB", None),
+                ("64 MB", None), (str(2 ** 54) + " kB", None),
+            ):
+                with self.subTest(raw=raw[:40]):
+                    (proc / "meminfo").write_text(
+                        f"MemTotal: {raw}\nMemAvailable: 32 kB\nSwapTotal: 0 kB\n",
+                        encoding="utf-8")
+                    reads = []
+                    original = Path.open
+
+                    def observed(path, *args, **kwargs):
+                        if path == proc / "meminfo":
+                            reads.append(path)
+                        return original(path, *args, **kwargs)
+
+                    with patch.object(Path, "open", observed):
+                        with patch.object(probe.yourself.os, "cpu_count", return_value=4):
+                            with patch.object(probe.yourself.os, "sched_getaffinity",
+                                              return_value={0, 1}, create=True):
+                                facts = probe.yourself.resource_facts(proc_root=proc, cgroup_root=cg)
+                    self.assertEqual(facts["memory_total_bytes"], expected)
+                    self.assertEqual(facts["memory_available_bytes"], 32768)
+                    self.assertEqual(facts["swap_total_bytes"], 0)
+                    self.assertEqual(facts["uptime_seconds"], 12)
+                    self.assertEqual(facts["cpu_limit"], 2.0)
+                    self.assertEqual(probe.measured_vcpus(facts), 2)
+                    self.assertEqual(len(reads), 1)
+
     def test_missing_context_is_not_invented(self):
         with patch.dict(os.environ, {}, clear=True):
             result = probe.energy_context()

@@ -181,6 +181,7 @@ PAGE = r"""<!doctype html>
 
 <section class="ui-panel" aria-labelledby="export-heading">
   <h2 id="export-heading">エクスポート・Image Studio 連携</h2>
+  <p class="ui-muted">matrix.json は元の順序と数式を保ち、再編集できます。CSV は表示順の計算結果です。</p>
   <p id="downloads" class="hm-actions"></p>
   <div class="hm-actions" id="copy-actions" hidden>
     <button type="button" class="ui-button" id="copy-svg" data-chrome-io="📋 SVG">SVG をコピー</button>
@@ -1002,6 +1003,7 @@ SCRIPT = r"""(() => {
       const evaluated = evaluateSheet(raw);
       sheet = { parsed, raw };
       let data = ui.matrix(withMatrix(matrixSource, evaluated.values));
+      const matrix = { z: raw, x: data.xlabels, y: data.ylabels };
       data = transformData(data, el("transpose").checked, el("flip-y").checked);
 
       const zminRaw = el("zmin").value.trim(), zmaxRaw = el("zmax").value.trim();
@@ -1036,6 +1038,7 @@ SCRIPT = r"""(() => {
 
       download("scene.json", new Blob([sceneText], { type: "application/json" }), "🧩 シーン JSON");
       download("heatmap.svg", new Blob([svgText], { type: "image/svg+xml" }), "🖼 SVG");
+      download("matrix.json", new Blob([JSON.stringify(matrix)], { type: "application/json" }), "行列 JSON（元の順序・数式付き）");
       download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));
 
       renderStatsAndLegend(data, paletteLabel);

@@ -296,6 +296,12 @@ class C004RealVacuumPipeline(unittest.TestCase):
             stream.write(json.dumps(minimum_observation, sort_keys=True, allow_nan=False) + "\n")
         self.assertEqual(verdicts, {"distance": True, "energy": True})
 
+        # Fixed PDB coordinates are an independent initial-state expectation;
+        # midpoint invariance alone cannot catch an incorrectly shifted input.
+        self.assertEqual(initial, {"a0": [0.0, 0.0, 0.0], "a1": [10.0, 0.0, 0.0]})
+        # Do not rely solely on the optimizer's convergence flag.
+        self.assertLessEqual(trajectory[-1]["max_abs_gradient_kj_mol_nm"], 1e-5)
+
     def test_talkcompress_roundtrip_preserves_existing_proposition(self):
         """Only an exact reversible packet may replace C004 source bytes."""
         status, records = self.run_steps()

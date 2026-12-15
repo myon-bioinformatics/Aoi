@@ -2575,10 +2575,14 @@ def _asset_url(value, base=None):
     # a browser may select another host or reject the reference altogether.
     if re.match(r"(?:https?:)?//(?:/|[?#]|$)", value, re.IGNORECASE):
         raise ValueError("unsupported URL authority")
-    # urljoin collapses empty segments in relative paths, unlike browsers.
     reference = urlsplit(value)
+    # Scheme-only HTTP(S) references can still depend on the document base.
+    if reference.scheme in ("http", "https") and not reference.netloc:
+        raise ValueError("unsupported URL authority")
+    # urljoin collapses empty segments in either relative paths or their base.
     if (base is not None and not reference.scheme and not reference.netloc
-            and not reference.path.startswith("/") and "//" in reference.path):
+            and reference.path and not reference.path.startswith("/")
+            and ("//" in reference.path or "//" in urlsplit(base).path)):
         raise ValueError("unsupported relative URL path")
     parts = urlsplit(urljoin(base, value) if base is not None else value)
     if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None

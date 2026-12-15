@@ -853,6 +853,42 @@ def test_asset_observation_rejects_collapsed_relative_segments(directory, no_net
     ]
 
 
+@pytest.mark.parametrize("directory", ["deep", "moved"])
+def test_asset_observation_rejects_collapsed_base_segments(directory, no_network):
+    url = f"https://example.test/{directory}//dir/index.html"
+    bad = ("p.png", "./p.png", "../p.png", "https:p.png", "https:/p.png")
+    good = ("/root//trim.svg", "https://example.test/explicit//trim.svg",
+            "//cdn.example.test/a//b.png", "?v=1", "#fragment")
+    expected = ["https://example.test/root//trim.svg",
+                "https://example.test/explicit//trim.svg",
+                "https://cdn.example.test/a//b.png", url + "?v=1", url]
+    traps = [f"https://example.test/{directory}/dir/p.png",
+             f"https://example.test/{directory}/p.png", "https://example.test/p.png"]
+    html = "".join(f'<img src="{value}">' for value in (*bad, *good))
+    report = blueprobe.assets.observe(html, url, declared_urls=[*traps, *expected])
+    assert report["complete"] and report["references"] == len(bad) + len(good)
+    assert report["counts"] == {"unsupported_reference": len(bad), "declared": len(good)}
+    assert report["unreferenced_declared_count"] == len(traps)
+    assert [(row["raw"], row["url"], row["status"]) for row in report["records"]] == [
+        *((value, None, "unsupported_reference") for value in bad),
+        *((value, target, "declared") for value, target in zip(good, expected)),
+    ]
+
+
+def test_asset_observation_scheme_only_does_not_bypass_document_base(no_network):
+    url = "https://example.test/deep/index.html"
+    html = ('<base href="https://other.test/moved/">'
+            '<img src="https:p.png"><img src="https:/p.png">'
+            '<img src="p.png"><img src="https://example.test/explicit/p.png">')
+    traps = ["https://example.test/deep/p.png", "https://example.test/p.png"]
+    target = "https://example.test/explicit/p.png"
+    report = blueprobe.assets.observe(html, url, declared_urls=[*traps, target])
+    assert report["complete"] and report["references"] == 4
+    assert report["counts"] == {"unsupported_reference": 2, "unverified_base": 1, "declared": 1}
+    assert report["unreferenced_declared_count"] == 2
+    assert [row["url"] for row in report["records"]] == [None, None, None, target]
+
+
 @pytest.mark.parametrize("max_records", [1, 5000])
 @pytest.mark.parametrize("declared_urls", [None, [], ["https://example.test/a.png"]])
 @pytest.mark.parametrize("input_kind", ["capture", "html"])

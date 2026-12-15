@@ -142,6 +142,16 @@ async () => {
   if (!document.querySelector("#status").textContent.includes("3行 × 2列") ||
       document.querySelector("#source").value !== "=B1*3,2\n3,=A1+B1*2\n,") throw Error("➕ row failed: " + document.querySelector("#source").value);
 
+  const originalMatrix = {z: [[1, null, "=A1+2"], [4, 5, 6]], x: ["朝", "昼", "夜"], y: ["月", "火"]};
+  document.querySelector("#source").value = JSON.stringify(originalMatrix);
+  document.querySelector("#transpose").checked = document.querySelector("#flip-y").checked = true;
+  document.querySelector("form").requestSubmit();
+  const exported = async name => (await fetch(document.querySelector(`a[download="${name}"]`).href)).text();
+  const matrix = JSON.parse(await exported("matrix.json"));
+  for (const key of ["z", "x", "y"]) {
+    if (JSON.stringify(matrix[key]) !== JSON.stringify(originalMatrix[key])) throw Error("changed matrix " + key);
+  }
+  if (await exported("heatmap.csv") !== ",火,月\n朝,4,1\n昼,5,\n夜,6,3\n") throw Error("changed display CSV");
   document.createElement = create;
   HTMLAnchorElement.prototype.click = originalClick;
   return {status:"pass", png_base64:pngBase64, png:{width:512,height:128,missing_alpha:0},

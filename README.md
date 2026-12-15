@@ -249,7 +249,9 @@ static HTML fence renderer continues to reject 3D instead of rasterizing it.
 
 行列・CSV/TSV または Plotly heatmap を貼り付けるか、ファイルを開く（サンプルデータ切替・ブラウザ内下書き保存対応）。
 配色パレット・段階数・`zmin`/`zmax`・値の表示・転置/上下反転・軸ラベル/凡例を調整し、統計サマリー・セル詳細を確認し、🧮 セルに数値や `=A1+B1`・`=SUM(A1:C2)` のような式を直接書いて（入力欄の行列にそのまま書き戻る。➕ で行・列を足せる）、SVG / CSV / Markdown 表 / PNG / PNG Base64 または Image Studio で編集できるシーン JSON を保存・コピーする。欠測セルは透明のまま書き出す（見た目は PySaiyanWeBoo のテーマ切替に対応）。
-同じシーンを CLI から生成するには `python -S dragowing.py --heatmap matrix.json > scene.json`。
+再編集には `matrix.json` を保存してそのまま開く。選択中の行列の数式・欠測・軸ラベルを表示変換前の順序で保存する。CSV は転置・上下反転後の計算結果。XLSX が必要な場合は [Ironmate の行列変換](https://github.com/myon-bioinformatics/Ironmate#labelled-matrix-interchange) で相互変換できる。
+
+数値行列から同じシーンを CLI で生成するには `python -S dragowing.py --heatmap matrix.json > scene.json`。
 `heatmap_scene(source)` が数値行列・Plotly heatmap から編集用シーンへの正規変換口。原本を保持し、編集用の値と軸ラベルは独立したコピーにする。軸ラベルが未指定または null の場合は位置番号を使用する。
 
 ## 🕸️ 節点と辺（2D / 3D）

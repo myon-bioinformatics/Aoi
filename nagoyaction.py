@@ -4723,10 +4723,10 @@ def _actions_scope(env):
     if provider is None:
         raise ValueError("missing gh_identity provider")
     scope = provider.actions_environment_identity(env=env)
-    if not all(scope[key] for key in ("repository", "run_id", "run_attempt", "event_sha")):
+    if not all(scope[key] for key in ("repository", "run_id", "run_attempt", "event_sha", "job")):
         raise ValueError("invalid Actions execution scope")
     return {"repository": scope["repository"], "run_id": int(scope["run_id"]),
-            "run_attempt": int(scope["run_attempt"]), "head_sha": scope["event_sha"]}
+            "run_attempt": int(scope["run_attempt"]), "head_sha": scope["event_sha"], "job": scope["job"]}
 
 
 def _identity_snapshot(root, env):
@@ -4752,8 +4752,8 @@ def _identity_snapshot(root, env):
     env = os.environ if env is None else env
     if env.get("GITHUB_ACTIONS") == "true":
         expected = _actions_scope(env)
-        if any(value[key] != val for key, val in expected.items()):
-            raise ValueError("stale execution identity: repository/run/attempt/SHA")
+        if any(value.get(key) != val for key, val in expected.items()):
+            raise ValueError("stale execution identity: repository/run/attempt/SHA/job")
     return value, hashlib.sha256(raw).hexdigest()
 
 
@@ -4761,10 +4761,12 @@ def identity(root, env=None):
     return _identity_snapshot(root, env)[0]
 
 
-def seal(root, stage, names, returncode, env=None):
+def seal(root, stage, names, returncode, env=None, *, expected_hash=None):
     """Called by record_command after the child, including on nonzero exit."""
     root = Path(root).resolve()
     _, ident_hash = _identity_snapshot(root, env)
+    if expected_hash is not None and ident_hash != expected_hash:
+        raise ValueError("execution identity changed during stage")
     if not re.fullmatch(r"[a-z][a-z0-9_-]*", stage) or type(returncode) is not int:
         raise ValueError("invalid stage receipt")
     files = {}
@@ -4782,15 +4784,15 @@ def seal(root, stage, names, returncode, env=None):
 
 
 def record_command(root, stage, names, command, runner=subprocess.run):
-    identity(root)
+    _, before = _identity_snapshot(root, None)
     if safe_path(root, f"stage-evidence/{stage}.json").exists():
         raise ValueError("cannot overwrite a previous stage receipt")
     try:
         code = runner(command, check=False).returncode
     except OSError:
-        seal(root, stage, names, 64)
+        seal(root, stage, names, 64, expected_hash=before)
         raise
-    seal(root, stage, names, code)
+    seal(root, stage, names, code, expected_hash=before)
     return code
 
 
@@ -4893,7 +4895,7 @@ def observe(ghi, harness, research, env):
             "observer": "gh_identity", "ghi_sha": GHI_COMMIT, "ghi_blob": GHI_BLOB,
             "repository": repository, "run_id": run, "run_attempt": attempt,
             "workflow_id": data.get("workflow_id"), "workflow_path": data.get("path"),
-            "event": data.get("event"), "head_sha": data["head_sha"],
+            "event": data.get("event"), "head_sha": data["head_sha"], "job": scope["job"],
             "harness_sha": h["sha"], "research_sha": r["sha"],
             "observation_scope": "identity_only_not_final_workflow_success"}
 

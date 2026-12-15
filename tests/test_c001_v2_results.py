@@ -28,7 +28,7 @@ class PublicationTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.identity = {"schema": "nagoyaction-execution/1", "mode": "github_actions", "observer": "gh_identity",
-                         "repository": "owner/repo", "run_id": 123, "run_attempt": 2, "workflow_id": 42,
+                         "repository": "owner/repo", "job": "replay", "run_id": 123, "run_attempt": 2, "workflow_id": 42,
                          "head_sha": "a"*40, "harness_sha": "a"*40, "research_sha": "b"*40,
                          "ghi_sha": na.GHI_COMMIT, "workflow_path": ".github/workflows/replay.yml"}
         self.write("execution-identity.json", self.identity)
@@ -234,6 +234,14 @@ class PublicationTests(unittest.TestCase):
                 na.inspect(self.root, policy.STAGES, env={})
             self.assertEqual(reads, [path, path])
 
+    def test_valid_identity_swap_blocks_receipt(self):
+        def swap(command, check):
+            self.write("execution-identity.json", {**self.identity, "research_sha": "f"*40})
+            return mock.Mock(returncode=0)
+        with self.assertRaisesRegex(ValueError, "identity changed"):
+            na.record_command(self.root, "probe", [], ["probe"], runner=swap)
+        self.assertFalse((self.root / "stage-evidence/probe.json").exists())
+
     def test_child_identity_corruption_blocks_receipt(self):
         def corrupt(command, check):
             self.write("execution-identity.json", {})
@@ -243,10 +251,10 @@ class PublicationTests(unittest.TestCase):
         self.assertFalse((self.root / "stage-evidence/probe.json").exists())
 
     def test_current_environment_must_match_repository_run_attempt_and_sha(self):
-        env = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "owner/repo", "GITHUB_RUN_ID": "123",
+        env = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "owner/repo", "GITHUB_JOB": "replay", "GITHUB_RUN_ID": "123",
                "GITHUB_RUN_ATTEMPT": "2", "GITHUB_SHA": "a"*40}
         self.assertTrue(policy.evaluate(self.root, env=env)[0]["allowed"])
-        for key, value in (("GITHUB_REPOSITORY", "other/repo"), ("GITHUB_RUN_ID", "124"), ("GITHUB_RUN_ATTEMPT", "1"), ("GITHUB_SHA", "f"*40)):
+        for key, value in (("GITHUB_JOB", "other_job"), ("GITHUB_REPOSITORY", "other/repo"), ("GITHUB_RUN_ID", "124"), ("GITHUB_RUN_ATTEMPT", "1"), ("GITHUB_SHA", "f"*40)):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "stale execution"):
                 policy.evaluate(self.root, env={**env, key: value})
 
@@ -317,7 +325,7 @@ class PublicationTests(unittest.TestCase):
 
 class GHIAdapterTests(unittest.TestCase):
     def setUp(self):
-        self.env = {"GITHUB_REPOSITORY": "owner/repo", "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2", "GITHUB_SHA": "a"*40}
+        self.env = {"GITHUB_REPOSITORY": "owner/repo", "GITHUB_JOB": "replay", "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2", "GITHUB_SHA": "a"*40}
         self.api = {"id": 123, "run_attempt": 2, "repository": {"full_name": "owner/repo"},
                     "head_sha": "a"*40, "workflow_id": 42, "path": ".github/workflows/replay.yml"}
         self.g = mock.Mock()
@@ -327,12 +335,13 @@ class GHIAdapterTests(unittest.TestCase):
 
     def test_uses_GHI_readonly_and_actual_separate_checkouts(self):
         result = na.observe(self.g, Path("harness"), Path("research"), self.env)
+        self.assertEqual(result["job"], "replay")
         self.assertEqual(result["research_sha"], "b"*40)
         self.g.request.assert_called_once_with("GET", "repos/owner/repo/actions/runs/123/attempts/2", transport="auto", timeout=30)
         self.assertEqual(self.g.local_identity.call_args_list, [mock.call(cwd="harness", env={}), mock.call(cwd="research", env={})])
 
     def test_invalid_scope_rejected_before_git_or_network(self):
-        for key, bad in (("GITHUB_RUN_ID", "+123"), ("GITHUB_RUN_ATTEMPT", "02"),
+        for key, bad in (("GITHUB_JOB", ""), ("GITHUB_RUN_ID", "+123"), ("GITHUB_RUN_ATTEMPT", "02"),
                          ("GITHUB_SHA", "x"*40), ("GITHUB_REPOSITORY", "bad")):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 na.observe(self.g, Path("h"), Path("r"), {**self.env, key: bad})

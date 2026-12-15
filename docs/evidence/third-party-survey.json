@@ -993,7 +993,7 @@
       "import_sites": 4
     },
     "pytest": {
-      "attribute_uses": 1648,
+      "attribute_uses": 1649,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1004,7 +1004,7 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 380,
+        "mark.parametrize": 381,
         "mark.skipif": 15,
         "mark.usefixtures": 3,
         "param": 1,
@@ -1069,14 +1069,14 @@
           "import_sites": 11
         },
         "pythdragoras": {
-          "attribute_uses": 201,
+          "attribute_uses": 202,
           "attributes": {
             "UsageError": 2,
             "approx": 50,
             "fail": 3,
             "fixture": 6,
             "importorskip": 1,
-            "mark.parametrize": 44,
+            "mark.parametrize": 45,
             "mark.skipif": 2,
             "raises": 91,
             "skip": 2
@@ -2362,7 +2362,7 @@
     {
       "attributes": {
         "fail": 1,
-        "mark.parametrize": 2,
+        "mark.parametrize": 3,
         "mark.skipif": 1,
         "raises": 1
       },

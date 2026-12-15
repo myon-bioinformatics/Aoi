@@ -1423,7 +1423,8 @@ Object.assign(globalThis.PySaiyanWeBoo ??= {}, { heatmapColor, pngPayload, matri
     if (parsed.source.text) {
       const { rows, r0, c0, sep } = parsed.source.text;
       raw.forEach((row, r) => {
-        rows[r + r0] ??= c0 ? [String(r)] : [];          // ➕ a new row: its label is its number
+        // Keep the first column recognizable as labels when the text is parsed again.
+        rows[r + r0] ??= c0 ? [`行 ${r + 1}`] : [];
         row.forEach((v, c) => { rows[r + r0][c + c0] = v === null ? "" : String(v); });
       });
       const quote = v => sep === "," && /[",\n]/.test(v) ? '"' + v.replaceAll('"', '""') + '"' : v;

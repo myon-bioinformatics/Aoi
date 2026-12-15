@@ -119,3 +119,18 @@ def test_cells_evaluate_and_go_back_into_the_text(page_html):
     assert got[7] == "曜日,朝,夜\n月,1,2\n火,3,=A1+B1"                     # labels stay; A1 is the first number
     assert got[8] == '1,"=SUM(A1,A2)"\n3,4\n,'                             # a comma is quoted; ➕ adds an empty row
     assert got[9] == "|  | 朝 | a\\|b |\n| --- | --- | --- |\n| 月 | 1 |  |\n"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+@pytest.mark.parametrize(
+    ("src", "expected"),
+    [
+        ("曜日,朝,夜\n月,1,2\n火,3,4", "曜日,朝,夜\n月,1,2\n火,3,4\n行 3,,"),
+        ("曜日\t朝\t夜\n月\t1\t2\n火\t3\t4", "曜日\t朝\t夜\n月\t1\t2\n火\t3\t4\n行 3\t\t"),
+    ],
+)
+def test_add_row_keeps_delimited_row_labels(page_html, src, expected):
+    script = page_html.rsplit('<script type="module">', 1)[-1]
+    cases = [[src, [-1, 0, ""]]]
+    run = subprocess.run(["node", "-e", CELLS, script, json.dumps(cases)], capture_output=True, text=True, check=True)
+    assert json.loads(run.stdout)[0] == expected

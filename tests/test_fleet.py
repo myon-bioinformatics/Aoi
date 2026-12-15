@@ -228,7 +228,7 @@ def test_follow_main_clone_uses_shared_environment_and_fails_closed(monkeypatch,
 
 
 def test_scheduled_suite_checks_the_published_commit_and_tree():
-    for name in ["resolve-vendor","test","vendor-dispatch"]:
+    for name in ["resolve-vendor","test","vendor-dispatch","python-result-parity"]:
         job = fleet.workflow_job(ROOT, name, "ci.yml")
         assert "follow-main]" in job and "needs.follow-main.result == 'success'" in job
         assert "ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}" in job
@@ -236,6 +236,10 @@ def test_scheduled_suite_checks_the_published_commit_and_tree():
         assert "needs.follow-main.outputs.result-tree-sha == ''" in job
         assert 'git diff --exit-code "$EXPECTED_TREE"' in job
     assert "commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha || (github.event_name != 'schedule' && (github.event.pull_request.head.sha || github.sha)) || '' }}" in fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
+    parity = fleet.workflow_job(ROOT, "python-result-parity")
+    assert "github.event.schedule == '0 7 * * *'" in parity
+    assert "github.event_name != 'schedule' ||" in parity
+    assert parity.index("Verify scheduled checkout tree") < parity.index("Compare Python 3.15 and 3.12 results")
     follow = fleet.workflow_job(ROOT, "follow-main")
     assert "junit-report: true" in follow
     assert 'follow-main-check --junitxml="$RUNNER_TEMP/follow-main-junit.xml"' in follow

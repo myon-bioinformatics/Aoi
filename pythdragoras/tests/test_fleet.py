@@ -162,7 +162,7 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 class SharedFailureHandoffTests(unittest.TestCase):
     def test_parity_has_only_the_automatic_ci_entry(self):
         parity = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
-        self.assertIn("github.event_name == 'pull_request' || github.event_name == 'push'", parity)
+        self.assertIn("github.event_name != 'schedule' || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')", parity)
         self.assertIn('candidate-versions: "3.12"', parity)
         self.assertIn("compare-python-results@main", parity)
 
@@ -174,7 +174,7 @@ class SharedFailureHandoffTests(unittest.TestCase):
                          "--junitxml=reports/junit.xml", "name: junit-py3.12", "if-no-files-found: error"):
             self.assertIn(expected, parity)
         collector = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
-        self.assertIn("expected-reports: ${{ github.event_name == 'schedule' && '[\"junit-py3.x/junit.xml\"]'"
+        self.assertIn("expected-reports: ${{ github.event.schedule == '30 0-6,8-23 * * *' && '[]'"
                       " || '[\"junit-py3.x/junit.xml\",\"junit-py3.12/junit.xml\"]' }}", collector)
 
     def test_all_ci_prerequisites_reach_parent_collector(self):
@@ -299,7 +299,7 @@ def test_follow_main_check_hands_an_absolute_candidate_junit_to_pytest(monkeypat
 
 
 def test_scheduled_suite_checks_the_published_commit_and_tree():
-    for name in ["test","vendor-dispatch"]:
+    for name in ["test","vendor-dispatch","python-result-parity"]:
         job = fleet.workflow_job(ROOT, name, "ci.yml")
         assert "follow-main]" in job and "needs.follow-main.result == 'success'" in job
         assert "ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}" in job

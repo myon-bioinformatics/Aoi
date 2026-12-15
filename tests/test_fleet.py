@@ -183,19 +183,24 @@ def test_ci_checkout_verification_preserves_raw_git_bytes(tmp_path, monkeypatch)
 
     monkeypatch.setattr(cli, "run_command", head)
     monkeypatch.setattr(cli, "run_command_bytes", blob)
-    assert helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha) == 0
-    assert len(seen) == 3
+    assert helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha, queryu_sha=sha) == 0
+    assert len(seen) == 4
     source.write_bytes(b"\xfe\x00line\n")
     with pytest.raises(SystemExit):
-        helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha)
+        helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha, queryu_sha=sha)
     seen.clear()
     with pytest.raises(SystemExit):
-        helper.cmd_verify_checkouts(root, aoi_sha="b" * 40, lab_sha=sha)
+        helper.cmd_verify_checkouts(root, aoi_sha="b" * 40, lab_sha=sha, queryu_sha=sha)
     assert len(seen) == 1
     seen.clear()
     with pytest.raises(SystemExit):
-        helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha="b" * 40)
+        helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha="b" * 40, queryu_sha=sha)
     assert len(seen) == 2
+    for bad_sha in ("", "b" * 40):
+        seen.clear()
+        with pytest.raises(SystemExit):
+            helper.cmd_verify_checkouts(root, aoi_sha=sha, lab_sha=sha, queryu_sha=bad_sha)
+        assert len(seen) == 3
 
 
 def test_aoi_resolver_checkout_follows_main_and_precedes_resolution():
@@ -205,3 +210,22 @@ def test_aoi_resolver_checkout_follows_main_and_precedes_resolution():
     assert "GH_TOKEN: ${{ github.token }}" in job
     assert job.index("Check out gh_identity resolver") < job.index("Resolve Aoi ref")
     assert 'python3 -S .test-deps/gh-identity/gh_identity.py repo-identity myon-bioinformatics/Aoi --expected-id 1402862784 --expected-branch main --head-only --github-output "$GITHUB_OUTPUT"' in job
+
+
+def test_full_schedule_lanes_use_one_synchronized_checkout_and_dependency_resolution():
+    for name in ("resolve-vendor", "test", "python-result-parity"):
+        job = fleet.workflow_job(ROOT, name)
+        assert "needs.follow-main.result == 'success'" in job
+        assert "github.event.schedule == '0 7 * * *'" in job
+        assert "ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}" in job
+        assert "steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha" in job
+        assert "EXPECTED_TREE: ${{ needs.follow-main.outputs.result-tree-sha }}" in job
+        assert "git diff --exit-code" in job
+    resolve = fleet.workflow_job(ROOT, "resolve-vendor")
+    assert "queryu_sha: ${{ steps.queryu.outputs.sha }}" in resolve
+    assert "repo-identity myon-bioinformatics/QueRyu --expected-id 1423051557" in resolve
+    test = fleet.workflow_job(ROOT, "test")
+    assert "repository: myon-bioinformatics/QueRyu\n          ref: ${{ needs.resolve-vendor.outputs.queryu_sha }}" in test
+    assert '--queryu-sha "${{ needs.resolve-vendor.outputs.queryu_sha }}"' in test
+    collector = fleet.workflow_job(ROOT, "failure-identity")
+    assert "commit-sha: ${{ github.event_name == 'schedule' && needs.follow-main.outputs.result-commit-sha" in collector

@@ -323,3 +323,42 @@ def test_chain_gif_fits_small_horizontal_and_vertical_motion() -> None:
 
         assert render(1e-5) == render(1.0)
         assert render(0.0) != render(1.0)
+
+
+def test_chain_fence_reads_all_steps_in_order_and_keeps_equal_positions():
+    frames = [{"step": step, "nodes": [[x, 1], [x, -0.125], [x - 1, 0]]}
+              for step, x in zip((2, 5, 6, 9), (0, 1, 1, 0))]
+    axes = {key: {"type": "continuous", "label": label, "unit": "cm"}
+            for key, label in (("x", "横 & 奥"), ("y", "高さ"))}
+    source = json.dumps({"kind": "gif-chain", "args": {
+        "frames": frames, "axes": axes, "delay_cs": 11, "width": 160, "height": 90}})
+    spec = figure_fence_spec(source)
+    gif = spec["layout"]["meta"]["gif"]
+    assert gif["frames"] == [f["nodes"] for f in frames]
+    assert gif["steps"] == [2, 5, 6, 9]
+    assert spec["data"][0]["x"] == [0, 0, -1]
+    plain, shown = figure_fence_text(source), figure_fence_html(source)
+    assert "横 &amp; 奥 (cm)" in shown and "横 & 奥 (cm)" in plain
+    for output in (plain, shown):
+        assert "高さ (cm)" in output and "再生間隔 110 ms" in output
+        assert re.findall(r"step (\d+) · (\d+) ms", output) == [
+            ("2", "0"), ("5", "110"), ("6", "220"), ("9", "330")]
+    for n in range(3):
+        assert plain.count(f"#{n} |") == shown.count(f"<span>#{n}　") == 4
+    assert "#1 | 1.0 | -0.125" in plain
+    assert "<script" not in shown and 'class="dw-read" tabindex="0"' in shown
+    raw = base64.b64decode(re.search(r"base64,([^\"]+)", shown)[1])
+    assert raw == figure_gif(spec)
+    assert raw.count(b"\x21\xf9\x04\x04\x0b\0\0\0") == len(frames)
+
+
+def test_chain_refuses_damaged_interior_observations_before_drawing():
+    import pytest
+    good = [[1, 2], [2, 3]]
+    for invalid in ({"step": True}, {"step": 0}, {"step": 4}, {"nodes": good + [[2, 2]]},
+                    {"nodes": [[0, False], [1, 2]]}, {"nodes": [["1", 0], [2, 0]]}):
+        frames = [good, {"nodes": good, **invalid}, {"nodes": good, "step": 3}]
+        source = json.dumps({"kind": "gif-chain", "args": {"frames": frames}})
+        for render in (figure_fence_text, figure_fence_html):
+            with pytest.raises(ValueError):
+                render(source)

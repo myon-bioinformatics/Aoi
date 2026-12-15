@@ -1449,10 +1449,13 @@ def gif_chain_figure(
     delay_cs=8,
     smear=False,
     color="#38bdf8",
+    axes=None,
 ) -> dict:
     """🎞️ Animated articulated link-chain / snake-block figure rendered as a looping GIF89a."""
     gif = _draglib("draglib.gif")
-    parsed_frames, *_ = gif._prepare_chain(
+    if not all(isinstance(v, str) for v in (title, x_title, y_title, color)):
+        raise ValueError("chain labels and color must be text")
+    parsed_frames, steps, *_ = gif._prepare_chain(
         frames, width=width, height=height, delay_cs=delay_cs, smear=smear, color=color,
     )
     last = parsed_frames[-1]
@@ -1464,9 +1467,14 @@ def gif_chain_figure(
         title=title,
         x_title=x_title,
         y_title=y_title,
+        axes=axes,
     )
+    if axes is not None and any(set(axis) - {"label", "unit", "type"} or axis["type"] != "continuous"
+                                for axis in axes.values()):
+        raise ValueError("chain axes must be continuous with automatic, equal spatial scale")
     gif_meta = {
         "mode": "chain",
+        "steps": steps,
         "frames": [[list(pt) for pt in pts] for pts in parsed_frames],
         "width": width,
         "height": height,
@@ -1475,8 +1483,24 @@ def gif_chain_figure(
     }
     if smear:
         gif_meta["smear"] = True
-    spec["layout"]["meta"] = {"gif": gif_meta}
+    spec["layout"].setdefault("meta", {})["gif"] = gif_meta
     return spec
+
+
+def _chain_record(spec):
+    """Use the existing fence contract for the lossless record carried by the GIF."""
+    layout = spec["layout"]
+    gif = layout["meta"]["gif"]
+    args = {k: gif[k] for k in ("width", "height", "delay_cs", "color", "smear") if k in gif}
+    args["title"] = layout["title"]["text"]
+    if "axes" in layout["meta"]:
+        args["axes"] = layout["meta"]["axes"]
+    else:
+        for axis in ("x", "y"):
+            args[axis + "_title"] = layout[axis + "axis"]["title"]["text"]
+    args["frames"] = [{"step": step, "nodes": points}
+                      for step, points in zip(gif["steps"], gif["frames"], strict=True)]
+    return {"kind": "gif-chain", "args": args}
 
 
 def figure_gif(spec: dict) -> bytes:
@@ -1486,6 +1510,8 @@ def figure_gif(spec: dict) -> bytes:
     if gif_opts.get("mode") == "chain":
         return gif_mod.chain_gif_bytes(
             gif_opts["frames"],
+            comment=json.dumps(_chain_record(spec), ensure_ascii=False, allow_nan=False,
+                               separators=(",", ":")).encode("utf-8"),
             width=gif_opts.get("width", 360),
             height=gif_opts.get("height", 200),
             delay_cs=gif_opts.get("delay_cs", 8),
@@ -3185,7 +3211,7 @@ def figure_fence_spec(source: str) -> dict:
     """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
 
     The caller registers this adapter explicitly with Markdown. It accepts only
-    bar, stacked-bar, series, multi-series, gif-series, needle, clock, matrix, graph and grid-height constructor arguments; the normal constructors
+    bar, stacked-bar, series, multi-series, gif-series, gif-chain, needle, clock, matrix, graph, spatial and grid-height constructor arguments; the normal constructors
     still own their geometry and numeric/shape checks. No files, network, code
     evaluation, or arbitrary method names are accepted from the document.
     """
@@ -3331,6 +3357,16 @@ def _gif_highlight_notes(spec):
     return notes
 
 
+def _chain_readings(spec):
+    layout = spec["layout"]
+    gif = layout["meta"]["gif"]
+    axes = [layout[a + "axis"]["title"]["text"] or a for a in ("x", "y")]
+    interval = gif["delay_cs"] * 10
+    readings = [(f"step {step} · {i * interval} ms", points) for i, (step, points)
+                in enumerate(zip(gif["steps"], gif["frames"], strict=True))]
+    return axes, interval, readings
+
+
 def figure_fence_html(source: str) -> str:
     """Render a fence as an existing SVG or animated GIF image, without JS.
 
@@ -3354,6 +3390,17 @@ def figure_fence_html(source: str) -> str:
             return scrub
     if spec["layout"].get("meta", {}).get("steps"):
         return _graph_scrub(spec, raw, image, source)
+    if spec["layout"].get("meta", {}).get("gif", {}).get("mode") == "chain":
+        axes, interval, readings = _chain_readings(spec)
+        cards = "".join(
+            f'<li><b>{label}</b>' +
+            "".join(f'<span>#{n}　{x}, {y}</span>' for n, (x, y) in enumerate(points)) + "</li>"
+            for label, points in readings)
+        return (f'<figure class="dragowing-figure">{image}<figcaption>'
+                f'再生間隔 {interval} ms · x: {html.escape(axes[0])} · y: {html.escape(axes[1])}'
+                f'<details class="dw-scrub"><summary>全{len(readings)}コマの座標（#0 が先頭）</summary>'
+                f'<style>{_SCRUB_CSS}</style><ol class="dw-read" tabindex="0" aria-label="コマごとの座標">'
+                f'{cards}</ol></details></figcaption></figure>')
     notes = _gif_highlight_notes(spec) if animated else []
     caption = ("<figcaption><ul>" + "".join(f"<li>{html.escape(note)}</li>" for note in notes)
                + "</ul></figcaption>") if notes else ""
@@ -3600,7 +3647,23 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
               [(label, *(s[row] for s in series)) for row, label in enumerate(labels)])
         if args.get("value_prefix") or args.get("value_suffix"):
             lines.append(f"表示単位: {args.get('value_prefix', '')}{{値}}{args.get('value_suffix', '')}")
-    elif kind in ("series", "multi-series", "gif-series", "gif-chain"):
+    elif kind == "gif-chain":
+        axes, interval, readings = _chain_readings(spec)
+        lines.extend([f"再生間隔 {interval} ms", f"x: {axes[0]}", f"y: {axes[1]}", "#0 が先頭"])
+        for label, points in readings:
+            lines.append(label)
+            rows = [(f"#{n}", x, y) for n, (x, y) in enumerate(points)]
+            if all(cells(f"{node} | {x} | {y}") <= width for node, x, y in rows):
+                table(["#", "x", "y"], rows)
+            else:
+                for node, x, y in rows:
+                    lines.append(node)
+                    for key, value in (("x", x), ("y", y)):
+                        if len(str(value)) + 3 <= width:
+                            lines.append(f"{key}: {value}")
+                        else:
+                            lines.extend([key + ":", str(value)])
+    elif kind in ("series", "multi-series", "gif-series"):
         ticks = "▁▂▃▄▅▆▇█"
         traces = [t for t in data if t.get("type") == "scatter"]
         values = [v for t in traces for v in t["y"] if type(v) in (int, float)]

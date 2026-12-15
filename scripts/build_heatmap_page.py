@@ -527,7 +527,10 @@ SCRIPT = r"""(() => {
         row.forEach((v, c) => { rows[r + r0][c + c0] = v === null ? "" : String(v); });
       });
       const quote = v => sep === "," && /[",\n]/.test(v) ? '"' + v.replaceAll('"', '""') + '"' : v;
-      text = rows.map(row => row.map(quote).join(sep)).join("\n");
+      // A single missing cell would serialize as a blank line and lose its row.
+      text = rows.map(row => row.length === 1 && row[0] === "" ? "null" : row.map(quote).join(sep)).join("\n");
+      // An entirely missing TSV needs a nonblank token for auto detection and redraw.
+      if (!text.trim()) text = "null" + text;
     } else if (Array.isArray(parsed.source)) {
       text = before.includes("\n") ? "[\n" + raw.map(row => "  " + JSON.stringify(row)).join(",\n") + "\n]" : JSON.stringify(raw);
     } else {

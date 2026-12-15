@@ -17,12 +17,15 @@ CASES = {
     "multi-series": dict(series=[{"name": "上側", "x": [0, 1], "y": [0, 1]},
                                  {"name": "下側", "x": [0, 1], "y": [0, -1]}], title="2 曲線"),
     "gif-series": dict(series=[{"name": "a", "x": list(range(300)), "y": [i % 7 for i in range(300)]}]),
+    "gif-chain": dict(frames=[{"nodes": [[0, 0], [1, 0]]}, {"nodes": [[1, 1], [0, 0]]}]),
     "needle": dict(value=3, lo=0, hi=10, unit="℃", title="温度"),
     "clock": dict(local_time="2026-12-16T00:05:59+05:45", timezone="Asia/Kathmandu"),
     "matrix": dict(x=["A", "B"], y=["X", "Y"], z=[[1, None], [3, 4]]),
     "graph": dict(nodes=["a", "b"], edges=[["a", "b"]], directed=True,
                   edge_labels=["承認"], node_labels={"a": "申請", "b": "確認"}),
     "grid-height": dict(matrix=[[1, 2], [3, 4]]),
+    "spatial": dict(anchors={"A": [0, 0], "B": [4, 0], "C": [2, 3]},
+                    elements=[{"type": "polygon", "points": ["A", "B", "C"], "name": "領域"}]),
 }
 
 
@@ -35,7 +38,7 @@ class FigureTextTests(unittest.TestCase):
                 self.assertTrue(text.startswith("📊 "))
                 self.assertNotIn("\x1b", text)
                 self.assertNotIn("<", text)
-                if kind in ("series", "multi-series", "gif-series", "needle", "clock"):
+                if kind in ("series", "multi-series", "gif-series", "gif-chain", "needle", "clock"):
                     self.assertTrue(all(len(line) <= 40 for line in text.splitlines()), text)
 
     def test_constructor_formatting_and_relations_are_kept(self):

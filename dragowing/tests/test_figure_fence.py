@@ -407,3 +407,54 @@ class FigureAltTests(unittest.TestCase):
         self.assertEqual(figure_fence_alt({"layout": {"title": {"text": 3}}}), "DRAgoWing figure")
         self.assertEqual(figure_fence_alt({"layout": {"title": "文字列の題"}}), "文字列の題")
         self.assertEqual(figure_fence_alt({}, animated=True), "DRAgoWing animated figure")
+
+
+class AxisContractTests(unittest.TestCase):
+    axes = {"x": {"label": "ターン", "type": "ordinal"},
+            "y": {"label": "HP", "type": "discrete", "min": 0, "max": 100, "step": 20}}
+
+    def test_turn_order_and_gaps(self):
+        args = dict(x=[3, 1, 2], y=[80, None, 60], axes=self.axes)
+        source = json.dumps(dict(kind="series", args=args))
+        spec = figure_fence_spec(source)
+        self.assertEqual(spec["layout"]["xaxis"]["categoryarray"], [3, 1, 2])
+        self.assertEqual(spec["layout"]["yaxis"]["dtick"], 20)
+        self.assertEqual(spec["data"][0]["y"], args["y"])
+        self.assertIn("ターン", figure_svg(spec).decode())
+        page = figure_fence_html(source)
+        self.assertLess(page.index("ターン 3"), page.index("ターン 1"))
+        text = figure_fence_text(source)
+        self.assertIn("ターン", text)
+        self.assertLess(text.index("3 | 80"), text.index("1 | 欠測"))
+        self.assertNotIn("(s)", text)
+
+    def test_non_square_matrix(self):
+        axes = {"x": {"label": "位置", "unit": "m", "type": "continuous"},
+                "y": {"label": "層", "type": "category", "reverse": True}}
+        args = dict(x=[0, 1, 5], y=["上", "下"], z=[[1, 4], [2, None], [3, 6]],
+                    axes=axes, matrix_order="xy")
+        source = json.dumps(dict(kind="matrix", args=args))
+        spec = figure_fence_spec(source)
+        self.assertEqual(spec["data"][0]["z"], [[1, 2, 3], [4, None, 6]])
+        self.assertEqual(spec["layout"]["yaxis"]["autorange"], "reversed")
+        self.assertEqual(spec["layout"]["xaxis"]["type"], "linear")
+        self.assertEqual(spec["layout"]["xaxis"]["range"], [-0.5, 7])
+        self.assertIn("位置 (m)", figure_fence_text(source))
+        self.assertIn("位置 (m)", figure_svg(spec).decode())
+        with self.assertRaises(ValueError):
+            matrix_figure(**dict(args, matrix_order="yx"))
+
+    def test_invalid_axes(self):
+        for change in ({"step": 0}, {"step": .001}, {"type": "log"}, {"label": ""},
+                       {"reverse": 1}, {"unit": 1}, {"max": -1}, {"unknown": True}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                series_figure([1], [2], axes=dict(self.axes, y=dict(self.axes["y"], **change)))
+        with self.assertRaises(ValueError):
+            series_figure([1], [1.5], axes=self.axes)
+        with self.assertRaises(ValueError):
+            series_figure([1], [2], axes=self.axes, x_title="time")
+
+    def test_multiple_series_share_order(self):
+        spec = multi_series_figure([dict(x=[2, 1], y=[4, 2]), dict(x=[1, 3], y=[3, 1])],
+                                   axes=self.axes)
+        self.assertEqual(spec["layout"]["xaxis"]["categoryarray"], [2, 1, 3])

@@ -340,3 +340,102 @@ def series_gif_bytes(
         gif_frames.append(bytes(frame))
 
     return encode_gif(gif_frames, width=width, height=height, delay_cs=delay_cs, loop=0)
+
+
+def _prepare_chain(frames, *, width, height, delay_cs, smear=False, color="#38bdf8"):
+    """Validate an articulated chain frame sequence without allocating pixel buffers."""
+    _validate_delay_cs(delay_cs)
+    if type(smear) is not bool:
+        raise ValueError("smear must be a boolean")
+    if type(width) is not int or type(height) is not int or not (80 <= width <= 800 and 60 <= height <= 600):
+        raise ValueError("width must be 80..800 and height must be 60..600")
+    if not isinstance(frames, (list, tuple)) or not (2 <= len(frames) <= 240):
+        raise ValueError("frames must contain 2..240 chain steps")
+
+    parsed_frames: list[list[tuple[float, float]]] = []
+    all_x: list[float] = []
+    all_y: list[float] = []
+    for entry in frames:
+        nodes = entry.get("nodes") if isinstance(entry, dict) else entry
+        if not isinstance(nodes, (list, tuple)) or len(nodes) < 2:
+            raise ValueError("each chain frame must have >= 2 (x, y) nodes")
+        pts: list[tuple[float, float]] = []
+        for pt in nodes:
+            if not isinstance(pt, (list, tuple)) or len(pt) != 2:
+                raise ValueError("each chain node must be (x, y)")
+            x, y = float(pt[0]), float(pt[1])
+            if not (math.isfinite(x) and math.isfinite(y)):
+                raise ValueError("chain coordinates must be finite")
+            pts.append((x, y))
+            all_x.append(x)
+            all_y.append(y)
+        parsed_frames.append(pts)
+
+    x_min, x_max = min(all_x), max(all_x)
+    y_min, y_max = min(all_y), max(all_y)
+    if not (math.isfinite(x_max - x_min) and math.isfinite(y_max - y_min)):
+        raise ValueError("chain coordinate span must be finite")
+    color_idx = _COLOR_MAP.get(str(color).lower(), 4)
+    return parsed_frames, x_min, x_max, y_min, y_max, color_idx
+
+
+def chain_gif_bytes(
+    frames: list[dict | list],
+    *,
+    width: int = 360,
+    height: int = 200,
+    delay_cs: int = 8,
+    smear: bool = False,
+    color: str = "#38bdf8",
+) -> bytes:
+    """Rasterize articulated link-chain / snake-block frames into a looping GIF89a."""
+    parsed_frames, x_min, x_max, y_min, y_max, color_idx = _prepare_chain(
+        frames, width=width, height=height, delay_cs=delay_cs, smear=smear, color=color,
+    )
+    pad = 20
+    plot_w = width - 2 * pad
+    plot_h = height - 2 * pad
+    x_span, y_span = x_max - x_min, y_max - y_min
+    span = max(x_span, y_span)
+    # Fit the nonzero spans without padding a flat axis in data units.
+    unit = span or 1.0
+    x_extent, y_extent = x_span / unit, y_span / unit
+    magnification = 1.0 / max(x_extent / plot_w, y_extent / plot_h) if span else 1.0
+
+    def to_px(x: float, y: float) -> tuple[int, int]:
+        relative_x = (x - x_min) / unit - 0.5 * x_extent
+        relative_y = (y - y_min) / unit - 0.5 * y_extent
+        px = int(round(width * 0.5 + relative_x * magnification))
+        py = int(round(height * 0.5 - relative_y * magnification))
+        return px, py
+
+    bg = bytearray(width * height)
+    _draw_line(bg, width, height, pad // 2, pad // 2, width - pad // 2, pad // 2, 1)
+    _draw_line(bg, width, height, pad // 2, height - pad // 2, width - pad // 2, height - pad // 2, 1)
+    _draw_line(bg, width, height, pad // 2, pad // 2, pad // 2, height - pad // 2, 2)
+
+    gif_frames: list[bytes] = []
+    for f_idx, pts in enumerate(parsed_frames):
+        frame = bytearray(bg)
+        if smear and f_idx > 0:
+            prev = parsed_frames[f_idx - 1]
+            for i in range(len(prev) - 1):
+                x0, y0 = to_px(*prev[i])
+                x1, y1 = to_px(*prev[i + 1])
+                _draw_line(frame, width, height, x0, y0, x1, y1, 9)
+            for nx, ny in prev:
+                px, py = to_px(nx, ny)
+                _draw_dot(frame, width, height, px, py, 2, 9)
+
+        for i in range(len(pts) - 1):
+            x0, y0 = to_px(*pts[i])
+            x1, y1 = to_px(*pts[i + 1])
+            _draw_line(frame, width, height, x0, y0, x1, y1, color_idx)
+        for k, (nx, ny) in enumerate(pts):
+            px, py = to_px(nx, ny)
+            _draw_dot(frame, width, height, px, py, 5 if k == 0 else 4, color_idx)
+            if k == 0:
+                _draw_dot(frame, width, height, px, py, 2, 10)
+        gif_frames.append(bytes(frame))
+
+    return encode_gif(gif_frames, width=width, height=height, delay_cs=delay_cs, loop=0)

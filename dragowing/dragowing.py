@@ -1350,15 +1350,20 @@ def gif_series_figure(
     frames=24,
     delay_cs=8,
     smear=False,
+    highlights=None,
 ) -> dict:
-    """🎞️ Animated multi-series trajectory figure rendered as a looping GIF89a."""
-    _draglib("draglib.gif")._prepare_series(
+    """🎞️ Animated trajectory with optional ring/box marks on source vertices."""
+    gif = _draglib("draglib.gif")
+    parsed, *_ = gif._prepare_series(
         series, width=width, height=height, frames=frames, delay_cs=delay_cs, smear=smear,
     )
+    marks = gif._prepare_highlights(highlights, parsed)
     spec = multi_series_figure(series, title=title, x_title=x_title, y_title=y_title)
     gif_meta = {"width": width, "height": height, "frames": frames, "delay_cs": delay_cs}
     if smear:
         gif_meta["smear"] = True
+    if marks:
+        gif_meta["highlights"] = marks
     spec["layout"]["meta"] = {"gif": gif_meta}
     return spec
 
@@ -1384,6 +1389,7 @@ def figure_gif(spec: dict) -> bytes:
         frames=gif_opts.get("frames", 24),
         delay_cs=gif_opts.get("delay_cs", 8),
         smear=gif_opts.get("smear", False),
+        highlights=gif_opts.get("highlights"),
     )
 
 
@@ -2909,6 +2915,17 @@ def figure_fence_alt(spec: dict, *, animated: bool = False) -> str:
     return visible or fallback
 
 
+def _gif_highlight_notes(spec):
+    """One semantic description per mark for HTML and color-free text."""
+    notes = []
+    for mark in spec.get("layout", {}).get("meta", {}).get("gif", {}).get("highlights", ()):
+        i, j = mark["series"], mark["point"]
+        trace = spec["data"][i]
+        symbol = "○" if mark["style"] == "ring" else "□"
+        notes.append(f"{symbol} 系列{i + 1} 点{j + 1} (x={trace['x'][j]}, y={trace['y'][j]}): {mark['label']}")
+    return notes
+
+
 def figure_fence_html(source: str) -> str:
     """Render a fence as an existing SVG or animated GIF image, without JS.
 
@@ -2932,7 +2949,10 @@ def figure_fence_html(source: str) -> str:
             return scrub
     if spec["layout"].get("meta", {}).get("steps"):
         return _graph_scrub(spec, raw, image, source)
-    return f'<figure class="dragowing-figure">{image}</figure>'
+    notes = _gif_highlight_notes(spec) if animated else []
+    caption = ("<figcaption><ul>" + "".join(f"<li>{html.escape(note)}</li>" for note in notes)
+               + "</ul></figcaption>") if notes else ""
+    return f'<figure class="dragowing-figure">{image}{caption}</figure>'
 
 
 # 🎚️ 横スクロール1本の帯（scroll-snap の読み値と、それに結んだ点）。線グラフと関係図の手順で共通。
@@ -3232,6 +3252,7 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         if kind == "gif-series":
             gif = spec["layout"]["meta"]["gif"]
             lines.append(f"静止表示: {gif['frames']} frames / {gif['delay_cs']} cs")
+            lines.extend(literal(note) for note in _gif_highlight_notes(spec))
     elif kind == "needle":
         lo, hi, value = args["lo"], args["hi"], args["value"]
         unit = args.get("unit") or ""

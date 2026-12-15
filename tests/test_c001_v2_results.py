@@ -218,6 +218,30 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stage identity"):
             publisher.publish(self.root)
 
+    def test_snapshot_is_local_to_each_validation(self):
+        path = self.root / "execution-identity.json"
+        read = Path.read_bytes
+        reads = []
+        def counted(target):
+            if target == path:
+                reads.append(target)
+            return read(target)
+        with mock.patch.object(Path, "read_bytes", counted):
+            na.inspect(self.root, policy.STAGES, env={})
+            self.assertEqual(reads, [path])
+            self.write(path.name, {**self.identity, "run_attempt": 3})
+            with self.assertRaisesRegex(ValueError, "stage identity"):
+                na.inspect(self.root, policy.STAGES, env={})
+            self.assertEqual(reads, [path, path])
+
+    def test_child_identity_corruption_blocks_receipt(self):
+        def corrupt(command, check):
+            self.write("execution-identity.json", {})
+            return mock.Mock(returncode=0)
+        with self.assertRaisesRegex(ValueError, "identity schema"):
+            na.record_command(self.root, "probe", [], ["probe"], runner=corrupt)
+        self.assertFalse((self.root / "stage-evidence/probe.json").exists())
+
     def test_current_environment_must_match_repository_run_attempt_and_sha(self):
         env = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "owner/repo", "GITHUB_RUN_ID": "123",
                "GITHUB_RUN_ATTEMPT": "2", "GITHUB_SHA": "a"*40}
@@ -306,6 +330,14 @@ class GHIAdapterTests(unittest.TestCase):
         self.assertEqual(result["research_sha"], "b"*40)
         self.g.request.assert_called_once_with("GET", "repos/owner/repo/actions/runs/123/attempts/2", transport="auto", timeout=30)
         self.assertEqual(self.g.local_identity.call_args_list, [mock.call(cwd="harness", env={}), mock.call(cwd="research", env={})])
+
+    def test_invalid_scope_rejected_before_git_or_network(self):
+        for key, bad in (("GITHUB_RUN_ID", "+123"), ("GITHUB_RUN_ATTEMPT", "02"),
+                         ("GITHUB_SHA", "x"*40), ("GITHUB_REPOSITORY", "bad")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                na.observe(self.g, Path("h"), Path("r"), {**self.env, key: bad})
+        self.g.local_identity.assert_not_called()
+        self.g.request.assert_not_called()
 
     def test_GHI_wrong_attempt_rejected(self):
         self.api["run_attempt"] = 1

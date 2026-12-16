@@ -6,6 +6,7 @@ checkouts can never be misreported as a successful end-to-end experiment.
 """
 import copy
 import hashlib
+from importlib import import_module
 import json
 import math
 import os
@@ -152,7 +153,8 @@ class C004RealVacuumPipeline(unittest.TestCase):
         from pythlib.conditions import compare_conditions
 
         load = load_cli_args().load_vendored
-        ffss = load("aoi_c004_modes", self.ffss_root / "fluidlib/coupled_modes_sim.py")
+        ffss_package = load("aoi_c004_modes", self.ffss_root / "fluidlib/__init__.py")
+        ffss = import_module(f"{ffss_package.__name__}.coupled_modes_sim")
         onto = load("aoi_c004_provenance", self.onto_root / "ontautology.py")
         if str(self.ssis_root) not in sys.path:
             sys.path.insert(0, str(self.ssis_root))
@@ -160,7 +162,8 @@ class C004RealVacuumPipeline(unittest.TestCase):
         from ssislib.coupled_modes_reference import coupled_modes_state
         from ssislib.waveform_compare import compare_waveforms
 
-        for provider, root in ((coupled_modes_state, self.ssis_root), (compare_waveforms, self.ssis_root),
+        for provider, root in ((ffss.simulate_coupled_modes, self.ffss_root),
+                               (coupled_modes_state, self.ssis_root), (compare_waveforms, self.ssis_root),
                                (dragowing.figure_gif, ROOT / "dragowing"),
                                (compare_conditions, ROOT / "pythdragoras")):
             self.assertTrue(Path(provider.__code__.co_filename).resolve().is_relative_to(root))

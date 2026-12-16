@@ -3045,23 +3045,19 @@ def grid_height_figure(matrix, *, title="", connect=False):
     return spec
 
 
-def _de_casteljau(points, t):
-    pts = [list(p) for p in points]
-    while len(pts) > 1:
-        pts = [[(1.0 - t) * a[i] + t * b[i] for i in range(len(a))]
-               for a, b in zip(pts, pts[1:])]
-    return tuple(pts[0])
+@lru_cache(maxsize=1)
+def _spatial_geometry():
+    return _draglib().load_vendored("dragowing_ssis_spatial_paths", _distribution_source(
+        "vendor/ssislib/spatial_paths.py", "draglib/_ssis_backend/spatial_paths.py"))
 
 
 def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y_title="",
                    z_title="", show_anchors=True, anchor_labels=True, margin=None):
     """📐 基準点（anchors）と図形要素（elements）から 2D / 3D の空間図を描く。
 
-    roughness 等の揺らぎは加えず、渡された基準点・制御点・半径をそのままサンプリングして
-    Plotly の scatter / scatter3d に展開する（2D は plotly_min の SVG 描画にもそのまま対応）。
+    基準点・制御点・半径から SSIS の spatial_paths が生成した座標を、
+    Plotly の scatter / scatter3d に展開する。
     """
-    if dims not in (2, 3):
-        raise ValueError("dims must be 2 or 3")
     if type(show_anchors) is not bool or type(anchor_labels) is not bool:
         raise ValueError("show_anchors and anchor_labels must be boolean")
     if margin is not None and (
@@ -3079,72 +3075,23 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
             raise ValueError(f"{name} must be a finite portable number")
         return float(value)
 
-    def coords(seq, name="point"):
-        if not isinstance(seq, (list, tuple)) or len(seq) != dims:
-            raise ValueError(f"{name} requires {dims} coordinates")
-        return tuple(num(v, name) for v in seq)
-
-    if anchors is None:
-        anchors = {}
-    if not isinstance(anchors, dict) or len(anchors) > 512:
-        raise ValueError("anchors must be a mapping of at most 512 named points")
-    anchor_map = {}
-    for key, val in anchors.items():
-        if (not isinstance(key, str) or not key.strip() or len(key) > 128
-                or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in key)):
-            raise ValueError("anchor names must be nonempty printable strings")
-        anchor_map[key] = coords(val, f"anchor {key}")
-
+    # Keep only visual attributes here. SSIS owns point resolution, geometry
+    # validation and sampling from the compact shape definitions.
+    style_keys = {"name", "color", "dash", "width", "fill", "fillcolor", "opacity"}
     if not isinstance(elements, (list, tuple)) or len(elements) > 256:
         raise ValueError("elements must be a sequence of at most 256 items")
-    if not anchor_map and not elements:
-        raise ValueError("at least one anchor or element required")
-
-    def resolve_point(ref):
-        if isinstance(ref, str):
-            if ref not in anchor_map:
-                raise ValueError(f"unknown anchor: {ref}")
-            return anchor_map[ref]
-        if isinstance(ref, dict):
-            if not set(ref) <= {"anchor", "offset"} or "anchor" not in ref:
-                raise ValueError("anchor reference dict supports only anchor and optional offset")
-            base = resolve_point(ref["anchor"])
-            if "offset" not in ref:
-                return base
-            off = coords(ref["offset"], "offset")
-            return tuple(a + b for a, b in zip(base, off))
-        return coords(ref, "point")
+    geometry = _spatial_geometry().spatial_paths(
+        anchors, [{k: v for k, v in el.items() if k not in style_keys}
+                  if isinstance(el, dict) else el for el in elements], dims=dims)
+    anchor_map = geometry["anchors"]
 
     dashes = ("solid", "dash", "dot", "dashdot", "longdash")
     palette = ("#2f81f7", "#d94f3d", "#2c9e6b", "#9b59b6", "#e08e26", "#0b8fa6")
     axes = "xy" if dims == 2 else "xyz"
     traces = []
 
-    for idx, el in enumerate(elements):
-        if not isinstance(el, dict) or "type" not in el or not isinstance(el["type"], str):
-            raise ValueError("each element must be a dict with a string type")
+    for idx, (el, pts) in enumerate(zip(elements, geometry["paths"], strict=True)):
         kind = el["type"]
-        common = {"type", "name", "color", "dash", "width", "fill", "fillcolor", "opacity"}
-        if kind in ("polyline", "line"):
-            allowed = common | {"points", "closed"}
-            min_pts = 2
-        elif kind == "polygon":
-            allowed = common | {"points"}
-            min_pts = 3
-        elif kind == "bezier":
-            allowed = common | {"points", "steps", "closed"}
-            min_pts = 2
-        elif kind in ("circle", "ellipse"):
-            if dims != 2:
-                raise ValueError(f"{kind} requires dims=2")
-            allowed = common | {"center", "rx", "ry", "steps"}
-        else:
-            raise ValueError(f"unsupported spatial element type: {kind}")
-
-        unknown = set(el) - allowed
-        if unknown:
-            raise ValueError(f"unsupported keys for {kind}: {sorted(unknown)}")
-
         color = _figure_color(el["color"]) if "color" in el else palette[idx % len(palette)]
         dash = el.get("dash", "solid")
         if not isinstance(dash, str) or dash not in dashes:
@@ -3164,45 +3111,6 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
         name = el.get("name", f"{kind} {idx + 1}")
         if not isinstance(name, str) or not name.strip():
             raise ValueError("element name must be a nonempty string")
-
-        if kind in ("polyline", "line", "polygon"):
-            raw_pts = el.get("points")
-            if not isinstance(raw_pts, (list, tuple)) or len(raw_pts) < min_pts:
-                raise ValueError(f"{kind} requires at least {min_pts} points")
-            pts = [resolve_point(p) for p in raw_pts]
-            closed = el.get("closed", False) if kind != "polygon" else True
-            if type(closed) is not bool:
-                raise ValueError("closed must be boolean")
-            if closed and pts[0] != pts[-1]:
-                pts.append(pts[0])
-        elif kind == "bezier":
-            raw_pts = el.get("points")
-            if not isinstance(raw_pts, (list, tuple)) or not min_pts <= len(raw_pts) <= 16:
-                raise ValueError("bezier requires 2..16 control points")
-            ctrl = [resolve_point(p) for p in raw_pts]
-            steps = el.get("steps", 24)
-            if type(steps) is not int or not 2 <= steps <= 256:
-                raise ValueError("bezier steps must be an integer in 2..256")
-            pts = [_de_casteljau(ctrl, i / steps) for i in range(steps + 1)]
-            closed = el.get("closed", False)
-            if type(closed) is not bool:
-                raise ValueError("closed must be boolean")
-            if closed and pts[0] != pts[-1]:
-                pts.append(pts[0])
-        else:
-            if "center" not in el or "rx" not in el:
-                raise ValueError(f"{kind} requires center and rx")
-            cx, cy = resolve_point(el["center"])
-            rx = num(el["rx"], "rx")
-            ry = num(el.get("ry", rx), "ry")
-            if rx <= 0 or ry <= 0:
-                raise ValueError("radii must be positive")
-            steps = el.get("steps", 48)
-            if type(steps) is not int or not 8 <= steps <= 256:
-                raise ValueError(f"{kind} steps must be an integer in 8..256")
-            pts = [(cx + rx * math.cos(2.0 * math.pi * i / steps),
-                    cy + ry * math.sin(2.0 * math.pi * i / steps))
-                   for i in range(steps + 1)]
 
         trace = {
             "type": "scatter" if dims == 2 else "scatter3d",

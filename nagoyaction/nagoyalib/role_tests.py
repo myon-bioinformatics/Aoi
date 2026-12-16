@@ -10,7 +10,7 @@ import json
 import math
 import re
 
-from nagoyaction import reconcile_evidence_ids
+from nagoyaction import SHA_RE, reconcile_evidence_ids
 from nagoyalib.parallel import dependency_batches
 
 
@@ -190,8 +190,8 @@ def checkout_scope_report(declared, observed, *, expected_scope, observed_scope)
             value = row[key]
             if value is None and nullable:
                 continue
-            if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{40}", value) is None:
-                raise ValueError("checkout identity requires full lowercase GitHub SHA")
+            if not isinstance(value, str) or not SHA_RE.fullmatch(value) or value == "0" * 40:
+                raise ValueError("checkout identity requires a non-null full lowercase GitHub SHA")
 
     for row in expected.values():
         validate(row, nullable=False)

@@ -265,7 +265,7 @@ execution attestation.
 
 `queryu.py` is the single source of truth for `Cache`, `CacheIntegrityError`, SHA-256-verified gzip bodies, `html-snapshot/1`, and acquisition bundles. Run or copy the **same `queryu.py` source file** without a generated wrapper. The standalone cache uses only the standard library; no BlueProbe, NumPy, HTTP client or Aoi checkout is imported to read a snapshot.
 
-`Cache` retains its existing optional git-version capture and timestamps. The internal `_Cache` variant retains `source_version=None` when provenance is unknown; no made-up version is inserted. The source tree continues to be imported into Aoi with non-squash subtree history. CaChereCyCle's independently pinned `cacherecycle.py` owns spell/unspell and its store; it is not a replacement for acquisition receipts or verified saved HTML.
+`Cache` retains its existing optional git-version capture and timestamps. The internal `_Cache` variant retains `source_version=None` when provenance is unknown; no made-up version is inserted. The source tree continues to be imported into Aoi with non-squash subtree history. CaChereCyCle's independently pinned `cccc.py` (vendored as `vendor/cacherecycle.py`) owns spell/unspell and its store; it is not a replacement for acquisition receipts or verified saved HTML.
 
 ## Querying, handing over, and concurrently fetching the cache (`queryu.py share`)
 
@@ -308,9 +308,9 @@ python queryu.py share --cache other/cache import share.tar
 python queryu.py share --cache data/cache export --key 'npb_calendar:2024_*' --out share.spell --spell 4096   # 📜
 python queryu.py share --cache other/cache import share.spell --spell 4096
 python queryu.py share --cache data/cache verify --group npb_calendar
-python cacherecycle.py archive pack data/ --out data.tar
-python cacherecycle.py archive list data.tar
-python cacherecycle.py archive get data.tar genome.fasta --out genome.fasta --max-bytes 1073741824
+python cccc.py archive pack data/ --out data.tar
+python cccc.py archive list data.tar
+python cccc.py archive get data.tar genome.fasta --out genome.fasta --max-bytes 1073741824
 ```
 
 - `verify_cache(cache, entries=None)` / `verify`: for lines with a body (the full history by default), checks the gzip body against
@@ -335,7 +335,7 @@ python cacherecycle.py archive get data.tar genome.fasta --out genome.fasta --ma
 Use CCCC's `temporary_compressed()` when data is produced or acquired during a calculation and does not need a persistent cache receipt. Write bytes as they arrive, or use `shutil.copyfileobj()` with a bounded buffer. No cache directory or manifest is created. Small compressed streams remain in RAM; the default 8 MiB spool threshold spills larger streams to a temporary file. Set `spool_limit=0` for disk-backed storage from the start; `max_bytes` optionally caps the original uncompressed size. Both the compressed store and the verified restore close automatically even on exceptions.
 
 ```python
-from cacherecycle import temporary_compressed, temporary_tar
+from cccc import temporary_compressed, temporary_tar
 
 with temporary_compressed(max_bytes=1 << 30) as data:
     for _ in range(1000):

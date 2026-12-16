@@ -179,7 +179,10 @@ def observe(page, report):
     report["faults"] = {}
     # Reproduce the original whole-image scaling failure without editing text,
     # coordinates or the canonical rendering. Restore the exact DOM afterward.
-    with temporary_style(svg, {"width": "50%"}):
+    # The fault changes its own selector; restore the original DOM node, not a re-query.
+    shrink_target = page.locator('#svg svg:not([style*="width: 50%"])')
+    with temporary_style(shrink_target, {"width": "50%"}):
+        assert shrink_target.count() == 0
         scaled = paint(title, PAPER)
         report["faults"]["whole_svg_shrink"] = scaled
         assert scaled["status"] == "fail" and "font_css_px" in scaled["items"][0]["failed"], scaled
@@ -240,38 +243,34 @@ def observe(page, report):
     before_scroll = scroller.evaluate("e => [e.outerHTML, e.getAttribute(\"style\"), e.scrollLeft, e.scrollTop]")
     baseline_scroll = horizontal_scroll_checkpoint(scroller, selectors=selectors)
     assert baseline_scroll["ok"], baseline_scroll
-    scroller.evaluate("""e => {
-        e.style.position = "relative";
-        e.style.overflowY = "hidden";
-        const marker = document.createElement("i");
-        marker.setAttribute("data-vertical-clipping-probe", "");
-        marker.style.cssText = "position:absolute;left:0;width:1px;height:20px;top:" +
-            (e.clientHeight + 32) + "px";
-        e.append(marker);
-    }""")
     try:
-        # One layout and one scroll receipt for both policies on the mutated DOM.
-        layout = layout_checkpoint(page, selectors, duration_ms=100, targets=[])
-        access = horizontal_scroll_checkpoint(scroller, selectors=selectors)
-        assert layout["complete"] and not layout["unmatched"], layout
-        assert access["failed"] == ["vertical_clipping"] and not access["ok"], access
-        assert access["vertical_extent"] > access["height"], access
-        assert access["extent"] == baseline_scroll["extent"], access
-        assert access["height"] == baseline_scroll["height"], access
-        assert [row["selector"] for row in access["targets"]] == selectors, access
-        assert access["restored"] and all(row["failed"] == [] for row in access["targets"]), access
-        within = {"svg": svg.bounding_box()}
-        verdicts = [evaluate_layout_checkpoint(layout, within=within, local_scroll=access,
-                                              allow_overlap=policy) for policy in (False, True)]
-        assert all(not verdict["ok"] and "local_scroll_unverified" in verdict["failed"]
-                   for verdict in verdicts), verdicts
-        report["faults"]["vertical_clipping"] = {"layout": layout, "scroll": access,
-                                                  "policies": verdicts}
+        with temporary_style(scroller, {"position": "relative", "overflow-y": "hidden"}):
+            scroller.evaluate("""e => {
+                const marker = document.createElement("i");
+                marker.setAttribute("data-vertical-clipping-probe", "");
+                marker.style.cssText = "position:absolute;left:0;width:1px;height:20px;top:" +
+                    (e.clientHeight + 32) + "px";
+                e.append(marker);
+            }""")
+            # One layout and one scroll receipt for both policies on the mutated DOM.
+            layout = layout_checkpoint(page, selectors, duration_ms=100, targets=[])
+            access = horizontal_scroll_checkpoint(scroller, selectors=selectors)
+            assert layout["complete"] and not layout["unmatched"], layout
+            assert access["failed"] == ["vertical_clipping"] and not access["ok"], access
+            assert access["vertical_extent"] > access["height"], access
+            assert access["extent"] == baseline_scroll["extent"], access
+            assert access["height"] == baseline_scroll["height"], access
+            assert [row["selector"] for row in access["targets"]] == selectors, access
+            assert access["restored"] and all(row["failed"] == [] for row in access["targets"]), access
+            within = {"svg": svg.bounding_box()}
+            verdicts = [evaluate_layout_checkpoint(layout, within=within, local_scroll=access,
+                                                  allow_overlap=policy) for policy in (False, True)]
+            assert all(not verdict["ok"] and "local_scroll_unverified" in verdict["failed"]
+                       for verdict in verdicts), verdicts
+            report["faults"]["vertical_clipping"] = {"layout": layout, "scroll": access,
+                                                      "policies": verdicts}
     finally:
         scroller.evaluate("""(e, state) => {
-            const style = state[1];
-            if (style === null) e.removeAttribute("style");
-            else e.setAttribute("style", style);
             e.querySelector("[data-vertical-clipping-probe]")?.remove();
             e.scrollTo({left:state[2],top:state[3],behavior:"instant"});
         }""", before_scroll)

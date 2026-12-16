@@ -173,6 +173,34 @@ FIXTURES = {
 }
 
 
+def check_cell_editing(page):
+    # CHECK leaves the labelled, transposed and flipped matrix on screen.
+    cells = page.locator("#data-table td")
+    def check_colors():
+        assert cells.evaluate_all("""cells => cells.every((td, i) => {
+          const rect = document.querySelectorAll('#view rect[data-cell]')[i];
+          if (td.hasAttribute('data-missing')) return !td.style.backgroundColor && rect.getAttribute('fill') === 'none';
+          const style = getComputedStyle(td);
+          return style.backgroundColor === getComputedStyle(rect).fill &&
+            style.color === (rect.style.getPropertyValue('--hm-cell-ink') === '#000000' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)');
+        })""")
+    check_colors()
+    cells.nth(1).fill("7")  # displayed top right is A1
+    page.keyboard.press("Tab")
+    assert page.locator("#data-table td:focus").get_attribute("title") == "B2"
+    assert cells.nth(5).inner_text() == "9"
+    check_colors()
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Enter")
+    assert page.locator("#data-table td:focus").get_attribute("title") == "B1"
+    page.keyboard.press("Enter")
+    assert cells.nth(5).inner_text() == "=A1+2"
+    cells.nth(5).fill("99")
+    page.keyboard.press("Escape")
+    assert cells.nth(5).inner_text() == "9"
+    assert json.loads(page.locator("#source").input_value())["z"] == [[7, None, "=A1+2"], [4, 5, 6]]
+
+
 def draw(page, data, theme, *, transpose=False, flip=False):
     source = {"data": [None, {"type": "scatter", "x": [99]},
                        {"type": "heatmap", **data}, {"type": "heatmap", "z": [[999]]}],
@@ -773,6 +801,7 @@ def main():
                     page.locator('[data-ui-theme-switch]').select_option(theme)
                     page.evaluate('document.fonts.ready')
                     exported = page.evaluate(CHECK)
+                    check_cell_editing(page)
                     pure_grid = f'grid-{width}-{theme}.png'
                     (args.out / pure_grid).write_bytes(base64.b64decode(exported.pop('png_base64'), validate=True))
                     exported['png']['file'] = pure_grid

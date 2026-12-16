@@ -24,6 +24,13 @@ def page_html() -> str:
     return page.stdout
 
 
+def test_heatmap_cli_rejects_duplicate_json_before_scene_export():
+    result = run_cli(ROOT / "dragowing.py", "--heatmap", "-", python_options=("-I", "-S"),
+                     stdin='{"z":[[1]],"z":[[2]]}')
+    assert result.returncode == 1 and not result.stdout
+    assert "duplicate JSON key" in result.stderr
+
+
 def test_page_uses_pswb_parts(page_html):
     html = page_html
     assert html.startswith("<!doctype html>")
@@ -234,15 +241,33 @@ print(json.dumps({"roundtrip": json.loads(matrix_from_base64(exported)),
                   "x":[0,1,2],"y":[0]})[0] == ",0,1,2\n0,-3,-1.01,-30\n"
 
 
-def test_excel_embeds_only_pinned_ironmate_sources(page_html):
+def test_excel_embeds_only_pinned_ironmate_sources(page_html, tmp_path):
     # The source bundle is reproducible and goes into the existing Python room
     # only on Excel operations, with the same files verified by vendor.lock.
     editor = page_html.rsplit('<script type="module">', 1)[-1]
     assert 'el("xlsx-sources").textContent' in editor
     supplied = json.loads(page_html.split('<script type="application/json" id="xlsx-sources">', 1)[1].split("</script>", 1)[0])
-    assert set(supplied) == {"ironlib/" + name for name in ("__init__.py", "xlsx_spec.py", "xlsx_ooxml.py", "xml_structure.py")}
+    assert set(supplied) == {"ironlib/" + name for name in (
+        "__init__.py", "xlsx_spec.py", "xlsx_ooxml.py", "xml_structure.py", "json_structure.py")}
+    (tmp_path / "ironlib").mkdir()
     for filename, source in supplied.items():
         assert source == (ROOT / "vendor/ironmate" / filename).read_text(encoding="utf-8")
+        (tmp_path / filename).write_text(source, encoding="utf-8")
+    # The room must work with only the embedded Python files. Neither a
+    # second z key nor a missing JSON reader may silently change the workbook.
+    code = """
+import sys
+sys.path.insert(0, sys.argv[1])
+from ironlib.xlsx_ooxml import matrix_to_base64
+assert matrix_to_base64('{"z":[[1]],"x":["x"],"y":["y"]}')
+try:
+    matrix_to_base64('{"z":[[1]],"z":[[2]],"x":["x"],"y":["y"]}')
+except ValueError as exc:
+    assert "duplicate" in str(exc)
+else:
+    raise AssertionError("duplicate matrix accepted")
+"""
+    subprocess.run([sys.executable, "-I", "-S", "-c", code, str(tmp_path)], check=True, cwd=tmp_path)
     # The actual Portfolio joins this page into its existing PSWB views host.
     import pysaiyanweboo as ui
     joined = ui.views_html([{"source": "tools/heatmap/index.html", "document": page_html,

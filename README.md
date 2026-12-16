@@ -66,7 +66,7 @@ uv tool install .   # or: uv tool install git+https://github.com/myon-bioinforma
 dragowing page.html --tag p
 ```
 
-The wheel includes `dragowing.py`, `draglib`, and the same locked stdlib Markdown, Plotly-min and CLI helper sources under private package paths. HTML and SVG work outside the checkout. Copying only `dragowing.py` retains the standalone element-counting contract. Case-specific docs, reports and tests are not installed.
+The wheel includes `dragowing.py`, `draglib` and locked standard-library providers under private package paths. Ironmate parses the JSON supplied to `--heatmap` and the JSONL records for FFSS and overlap reports. HTML and SVG work outside the checkout. Copying only `dragowing.py` supports element counting and `--forms`. Case-specific docs, reports and tests are not installed.
 
 For example, after installing the tool:
 

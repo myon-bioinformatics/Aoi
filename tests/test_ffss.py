@@ -117,6 +117,26 @@ def test_invalid_envelopes_report_input_contract(tmp_path, row):
         read_ffss(path)
 
 
+def test_shared_jsonl_reader_preserves_physical_lines_and_run_order(tmp_path):
+    path = tmp_path / "runs.jsonl"
+    rows = [{"id": "E34", "run": run, "step": i, "meta": {"note": "日本\u2028語\u2029🐉"}}
+            for i, run in enumerate(("b", "a", "b"))]
+    path.write_bytes("\r\n \t\r\n".join(json.dumps(row, ensure_ascii=False) for row in rows).encode())
+    assert read_jsonl(path) == rows
+    runs = read_ffss(path)
+    assert list(runs) == [("E34", "b"), ("E34", "a")]
+    assert runs[("E34", "b")] == rows[::2]
+    assert runs[("E34", "a")] == rows[1:2]
+
+
+@pytest.mark.parametrize("bad", [b'{"k":1,"k":2}', b'1e999', b'NaN', b'"\\ud800"', b'"\xff"'])
+def test_shared_jsonl_reader_reports_invalid_nested_metadata(tmp_path, bad):
+    path = tmp_path / "runs.jsonl"
+    path.write_bytes(b'{"id":"E34","run":"x"}\n\n{"id":"E34","run":"x","meta":' + bad + b'}')
+    with pytest.raises(ValueError, match=r"FFSS.*runs\.jsonl.*line 3"):
+        read_ffss(path)
+
+
 def test_invalid_run_reports_figure_and_nan_is_rejected():
     with pytest.raises(ValueError, match="F04_pinch-tq"):
         ffss_figures({("E31", "tq"): [{"stream": "gas"}]})

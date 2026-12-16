@@ -96,7 +96,9 @@ PAGE = r"""<!doctype html>
           <option value="auto" selected>自動判定</option>
           <option value="json">JSON（行列 / Plotly）</option>
           <option value="csv">CSV（カンマ区切り）</option>
-          <option value="tsv">TSV（タブ区切り）</option>
+          <option value="tsv">TSV（引用符を確認）</option>
+          <option value="tsv-literal">TSV（引用符を文字として残す）</option>
+          <option value="tsv-quoted">TSV（引用符を区切りの記法として使う）</option>
         </select>
       </div>
       <div>
@@ -321,14 +323,25 @@ SCRIPT = r"""(() => {
 
   function parseTableText(raw, mode) {
     const lines = raw.replace(/\r\n?/g, "\n").split("\n");
-    const sep = mode === "tsv" ? "\t" : (mode === "csv" ? "," : (lines.some(l => l.trim() !== "" && l.includes("\t")) ? "\t" : ","));
+    const sep = mode.startsWith("tsv") ? "\t" : (mode === "csv" ? "," : (lines.some(l => l.trim() !== "" && l.includes("\t")) ? "\t" : ","));
+    const opts = {quoteMode: mode === "tsv-literal" ? "literal" : "quoted"};
+    const checkQuotes = sep === "\t" && (mode === "auto" || mode === "tsv");
     // A tab-only line is a row of missing cells, not a blank separator.
     const rows = lines.filter(l => l.trim() !== "" || (sep === "\t" && l.includes("\t"))).map(line => {
-      try { return parseDelimitedRecord(line, sep).map(field => field.trim()); }
+      const ambiguous = "TSVの引用符の扱いを入力形式で選んでください（原文は変更していません）";
+      const read = options => parseDelimitedRecord(line, sep, options).map(field => field.trim());
+      let quoted;
+      try { quoted = read(opts); }
       catch (error) {
+        if (checkQuotes && line.includes('"')) fail(ambiguous);
         if (error.message === "unterminated quoted field") fail("CSV の引用符が閉じられていません（複数行セルは未対応）");
         fail("引用符の後に不正な文字があります");
       }
+      if (checkQuotes && line.includes('"')) {
+        const literal = read({quoteMode: "literal"});
+        if (quoted.length !== literal.length || quoted.some((field, i) => field !== literal[i])) fail(ambiguous);
+      }
+      return quoted;
     });
     if (!rows.length) fail("入力が空です");
     const width = rows[0].length;
@@ -365,7 +378,7 @@ SCRIPT = r"""(() => {
       return cell.value;
     }));
     // how it was written (kept out of the scene's source): the cells go back into the text in the same shape
-    return Object.defineProperty({ z, x: xlabels, y: ylabels }, "text", { value: { rows, r0, c0, sep } });
+    return Object.defineProperty({ z, x: xlabels, y: ylabels }, "text", { value: { rows, r0, c0, sep, opts } });
   }
 
   function parseInputSource(rawText, mode, traceIdx) {
@@ -525,14 +538,14 @@ SCRIPT = r"""(() => {
     const { parsed, raw } = sheet, before = el("source").value;
     let text;
     if (parsed.source.text) {
-      const { rows, r0, c0, sep } = parsed.source.text;
+      const { rows, r0, c0, sep, opts } = parsed.source.text;
       raw.forEach((row, r) => {
         // Keep the first column recognizable as labels when the text is parsed again.
         rows[r + r0] ??= c0 ? [`行 ${r + 1}`] : [];
         row.forEach((v, c) => { rows[r + r0][c + c0] = v === null ? "" : String(v); });
       });
       // A single missing cell would serialize as a blank line and lose its row.
-      text = rows.map(row => row.length === 1 && row[0] === "" ? "null" : formatDelimitedRecord(row, sep)).join("\n");
+      text = rows.map(row => row.length === 1 && row[0] === "" ? "null" : formatDelimitedRecord(row, sep, opts)).join("\n");
       // An entirely missing TSV needs a nonblank token for auto detection and redraw.
       if (!text.trim()) text = "null" + text;
     } else if (Array.isArray(parsed.source)) {

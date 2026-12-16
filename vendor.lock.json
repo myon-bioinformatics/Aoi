@@ -174,12 +174,12 @@
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
-      "ref": "8431e4185b0a2ebf9e260f0ae20b3d1789b6fa16",
-      "commit": "8431e4185b0a2ebf9e260f0ae20b3d1789b6fa16",
+      "ref": "cd35cfbe4420ea4933cd23bad44d0c6ad3c4e2d6",
+      "commit": "cd35cfbe4420ea4933cd23bad44d0c6ad3c4e2d6",
       "source": "ironlib/delimited.mjs",
       "destination": "vendor/ironmate/ironlib/delimited.mjs",
-      "blob_sha": "9ffa1e4e05881c34ee89bc694095de52a197604a",
-      "sha256": "425fd389b5d8c761b0258b7f1921f271196fa045de9efa122660dda30d290e2c"
+      "blob_sha": "0d85b49c916e7d9c08be3645cc63a77d43f6747d",
+      "sha256": "e5a8e64a3d47b7f2f283e67e7b2933b43256d56949a3268e46cbd79b5ee74850"
     }
   ]
 }

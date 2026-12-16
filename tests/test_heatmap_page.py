@@ -91,12 +91,13 @@ const out = cases.map(([raw, ...edits]) => {
   try {
     if (typeof raw !== "string") return api.evaluateSheet(raw).values;
     source.value = raw;
-    const parsed = { source: api.parseTableText(raw, "auto") };
+    const mode = typeof edits[0] === "string" ? edits.shift() : "auto";
+    const parsed = { source: api.parseTableText(raw, mode) };
     for (const [r, c, written] of edits) {
       parsed.matrixSource = parsed.source;
       api.set({ parsed, raw: parsed.source.z });
       if (r < 0) api.growSheet(1, 0); else api.editCell(r, c, written);
-      parsed.source = api.parseTableText(source.value, "auto");
+      parsed.source = api.parseTableText(source.value, mode);
     }
     return source.value;
   } catch (error) { return "ERR " + error.message; }
@@ -156,7 +157,11 @@ def test_add_row_keeps_delimited_row_labels(page_html, src, expected):
         ("1", [[0, 0, ""]], "null"),
         ("朝\n1\n2", [[0, 0, ""]], "朝\nnull\n2"),
         ("1,2", [[0, 0, ""], [0, 1, ""]], ","),
-        ('曜日\t朝\n"月\t祝"\t1', [[0, 0, "2"]], '曜日\t朝\n"月\t祝"\t2'),
+        ('曜日\t朝\n"月\t祝"\t1', ["tsv-quoted", [0, 0, "2"]], '曜日\t朝\n"月\t祝"\t2'),
+        ('曜日\t朝\n"月"\t1', ["tsv-literal", [0, 0, "2"]], '曜日\t朝\n"月"\t2'),
+        ('曜日\t朝\n"月支店\t1', ["tsv-literal", [0, 0, "2"]], '曜日\t朝\n"月支店\t2'),
+        ('曜日\t朝\n"月"\t1', ["tsv"], "ERR TSVの引用符の扱いを入力形式で選んでください（原文は変更していません）"),
+        ('曜日\t朝\n"月支店\t1', [], "ERR TSVの引用符の扱いを入力形式で選んでください（原文は変更していません）"),
         ('曜日,朝\n"月"x,1', [], "ERR 引用符の後に不正な文字があります"),
         ("1,2\n3,\"4", [], "ERR CSV の引用符が閉じられていません（複数行セルは未対応）"),
         ("1,2\n\"3,4", [], "ERR CSV の引用符が閉じられていません（複数行セルは未対応）"),

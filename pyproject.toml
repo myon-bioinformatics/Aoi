@@ -10,6 +10,11 @@ requires-python = ">=3.12"
 dependencies = []
 
 # 🧰 uv tool: `uv tool install .` で blueprobe.py 1 ファイルがそのまま `blueprobe` コマンドになる（ビルダーの写しは要らない）
+
+# Source-checkout entry points for OLNM; does not install or package this repository.
+[project.entry-points."olnm.checkout"]
+blueprobe = "blueprobe:main"
+
 [project.scripts]
 blueprobe = "blueprobe:main"
 

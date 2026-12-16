@@ -7,6 +7,7 @@ Facts are scoped observations supplied separately, never inferred from scores.
 import hashlib
 import io
 import json
+from time import perf_counter_ns
 
 from pythlib.conditions import compare_conditions
 from queryu import load_vendored
@@ -60,6 +61,10 @@ def inspect_case(facts, token=None, level=0):
     the thread identifier, 'ref' and 'event' refer only to the result notice.
     """
     questions = _questions(token, level)
+    return _evaluate(facts, questions, level)
+
+
+def _evaluate(facts, questions, level):
     expected = dict(ref="DEMO-042", event="2026-12-23/workshop", confirmed=True,
                     repair=True, sent=True, reply="DEMO-042", photo=True, timely=True)
     check = compare_conditions(facts, {
@@ -91,3 +96,42 @@ def inspect_case(facts, token=None, level=0):
             for k, v in (("ref", "OTHER"), ("confirmed", None), ("photo", False))
         }
     return result
+
+
+def budgeted_case(facts, *, max_pairs=0, max_bytes=0, detail=None, score=None):
+    """Choose the least requested support before touching a codec or scorer.
+
+    Auto requests missing evidence only for unresolved cases. Explicit detail
+    is a ceiling. Bytes cover the UTF-8 hypothesis map, not model assets,
+    premise, tokenizer or transport. score(map) is synchronous and local;
+    the caller can bind the premise and lazily load the model inside it.
+    """
+    if any(type(n) is not int or n < 0 for n in (max_pairs, max_bytes)):
+        raise ValueError("budgets must be nonnegative integers")
+    if detail is not None and (type(detail) is not int or detail not in LEVELS):
+        raise ValueError("unsupported detail")
+    start = perf_counter_ns()
+    base = inspect_case(facts)
+    requested = (20 if base["state"] == "verify" else 0) if detail is None else detail
+    selected = size = 0
+    questions = {}
+    for tier, extra in _TIERS.items():
+        if tier > requested or len(questions) + len(extra) > max_pairs:
+            break
+        candidate = questions | extra
+        length = len(json.dumps(candidate, ensure_ascii=False, separators=(",", ":")).encode())
+        if length > max_bytes:
+            break
+        selected, size, questions = tier, length, candidate
+
+    result = _evaluate(facts, questions, selected) if selected else base
+    ready = perf_counter_ns()
+    cost = dict(requested=requested, selected=selected, pairs=len(result["hypotheses"]),
+                hypothesis_bytes=size, spell_bytes=0,
+                preparation_ns=ready - start, inference_ns=None, joules=None)
+    if selected and score is not None:
+        payload = result["hypotheses"].copy()
+        begin = perf_counter_ns()
+        result["scores"] = score(payload)
+        cost["inference_ns"] = perf_counter_ns() - begin
+    return {**result, "cost": cost}

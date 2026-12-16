@@ -1,0 +1,36 @@
+import unittest
+
+from scripts import workshop_buff as buff
+
+
+class WorkshopBuffTest(unittest.TestCase):
+    def test_tension_never_supplies_evidence(self):
+        token = buff.issue()
+        request = dict(repair=True)
+        sent = dict(request, sent=True, reply="DEMO-042", photo=True, timely=True)
+        ok = dict(sent, ref="DEMO-042", event="2026-12-23/workshop", confirmed=True)
+        for facts, expected in [
+            (request, "verify"), (dict(request, sent=False), "reply"),
+            (sent, "await_result"), (dict(sent, photo=False), "verify"),
+            (dict(sent, timely=False), "verify"), (dict(sent, reply="OTHER"), "verify"),
+            (dict(ok, ref="OTHER"), "await_result"), (dict(ok, event="OTHER"), "await_result"),
+            (dict(ok, confirmed=False), "declined"), (ok, "booked"),
+        ]:
+            before = buff.inspect_case(facts)
+            for level, count in zip(buff.LEVELS, (0, 1, 3, 5, 7), strict=True):
+                row = buff.inspect_case(facts, token, level)
+                self.assertEqual(row["state"], expected)
+                self.assertEqual(len(row["hypotheses"]), count)
+            self.assertEqual(buff.inspect_case(facts), before)
+        self.assertIn("sent", buff.inspect_case(request, token, 20)["unknown"])
+        self.assertEqual(buff.inspect_case(ok, token, 100)["contrast"]["ref"], "await_result")
+
+    def test_invalid_or_unrelated_spells(self):
+        token = buff.issue()
+        with buff._codec().temporary_compressed() as other:
+            other.write(b"Z" * len(buff._RAW))
+            foreign = other.spell(buff.ALPHABET)
+        for bad, level in [(None, 5), (token, 99), (token, False), (token[:-4], 20),
+                           (foreign, 100), ("x" * 4097, 100)]:
+            with self.assertRaises(ValueError):
+                buff.inspect_case({}, bad, level)

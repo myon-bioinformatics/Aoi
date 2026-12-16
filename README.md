@@ -263,15 +263,19 @@ Excel (`.xlsx`) は数式・行列ラベルを保持する編集用の入出力�
 | 順序だけを決めて並べる | 既定：2Dは円周、3Dは球面 |
 | 中心と周辺を分ける | 2Dで `center="節点ID"` |
 | 明示した軸とその枝を並べる | `spine=[...]` |
+| 概念を脳に見立てた静止シルエットへ置く | `layout="brain"`（2D/3D）。任意で `shell=128` などの点群殻 |
 | 提供元・概念・利用先などの列を並べる | `graph_lane_positions(...)` の結果を `positions` に渡す |
 | 対応図など、位置を明示する | `positions={節点ID: 座標}` |
 
-`center` / `spine` / `positions` は代替の配置指定です。
+`center` / `spine` / `layout` / `positions` は代替の配置指定です。
 どの配置でも節点・辺の描画は同じ `graph_figure` が担当し、辺を自動追加しません。
+`shell` は表示用の点群だけで、節点IDにも辺にもなりません（アニメーションなし）。
 
 ```python
 from dragowing import graph_figure
 graph_figure(["A", "B", "C"], [("A", "B"), ("A", "C")], [3, 0, 0], dims=3)
+graph_figure(["plan", "memory", "render"], [("plan", "memory"), ("memory", "render")],
+             dims=3, layout="brain", shell=96, labels="all")
 ```
 
 
@@ -307,12 +311,16 @@ svg = figure_svg(spec)
 `dims=3` も同じ関係を立体表示できます。`labels="spine"` では密な枝の
 常時ラベルを省略し、HTMLのホバーではすべての節点名が読めます。
 `graph_spine_positions()` は座標だけが必要な場合の共通入口です。
+`graph_brain_positions()` / `graph_brain_shell()` は脳シルエット座標だけが
+必要な場合の共通入口です。解剖学アトラスやボクセル再構成ではありません。
 
 リポジトリ横断では親の [fleet records](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/fleet-records.md)
 が既存の関係・来歴・検証状態を所有します。既存の `fleet.jsonld` から必要な
 観測範囲を選び、その節点・辺を渡してください。RFPの枢軸は利用目的に応じて
 指定し、表示上の近さ・中心性を責務の証明と混同しません。ONTOが扱う
-グラフ構造・関係の意味は描画側で変更しません。
+グラフ構造・関係の意味は描画側で変更しません。ONTO の `concept_view` /
+`concept_memberships` が返す節点・辺・spine を、必要なら `layout="brain"` や
+既存の lane/spine 配置へ渡してリッチMarkdownの図にできます。
 
 ### Ordered lanes for graph views
 

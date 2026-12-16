@@ -96,6 +96,17 @@ class CheckoutScopeTests(unittest.TestCase):
                 checkout_scope_report(declared, [], expected_scope=self.scope,
                                       observed_scope=self.scope)
 
+    def test_git_null_object_id_cannot_establish_checkout_identity(self):
+        for key in ("commit_sha", "root_tree_sha"):
+            rows = [dict(self.declared[0], **{key: "0" * 40}), self.declared[1]]
+            with self.subTest(field=key):
+                with self.assertRaises(ValueError):
+                    checkout_scope_report(rows, rows, expected_scope=self.scope, observed_scope=self.scope)
+                with self.assertRaises(ValueError):
+                    self.report(rows)
+                rows[0][key] = None
+                self.assertEqual(self.report(rows)["gate"], "incomplete")
+
     def test_real_gh_identity_observes_local_checkout_roles(self):
         # Local fixture only: independently record the Git identities when
         # committing, then observe the actual checkouts using the locked GHI.

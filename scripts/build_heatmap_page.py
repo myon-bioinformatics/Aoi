@@ -47,7 +47,8 @@ HEATMAP_CSS = """@layer components{
 .hm-details{margin:.75rem 0 0}
 .hm-details summary{cursor:pointer;font-weight:600}
 .hm-cells th[data-ref]{color:var(--ui-muted);font-weight:400;text-align:center}
-.hm-cells td[contenteditable]{cursor:text}
+.hm-cells td[contenteditable]{cursor:text;min-width:4ch}
+.hm-cells td[contenteditable]:focus{outline:2px solid currentColor;outline-offset:-3px}
 .hm-cells td[data-formula]{font-style:italic}
 a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box}
 .hm-actions button,.hm-actions a.ui-button{min-height:44px}
@@ -170,6 +171,7 @@ PAGE = r"""<!doctype html>
   </div>
   <details class="hm-details" id="table-details" open hidden>
     <summary>🧮 セル（数値・= で始まる式を直接書ける）</summary>
+    <p class="ui-muted">Tab で右へ、Enter で下へ移動。Shift で逆方向、Esc で編集を取り消します。</p>
     <div class="ui-shell-scroll" data-ui-scroll="table" data-scroll-label="セル" id="table-scroll">
       <table class="ui-table hm-cells" id="data-table"></table>
     </div>
@@ -608,7 +610,16 @@ SCRIPT = r"""(() => {
     return entry.name + (el("reverse-palette").checked ? "（反転）" : "");
   }
 
-  function buildSVG(data, includeAxes) {
+  function cellColors(data) {
+    return data.z.map(row => row.map(value => {
+      const fill = heatColor(value, data.low, data.high, data.levels);
+      const ink = value === null ? "currentColor"
+        : ui.contrast(fill, "#000000") >= ui.contrast(fill, "#FFFFFF") ? "#000000" : "#FFFFFF";
+      return { fill, ink };
+    }));
+  }
+
+  function buildSVG(data, includeAxes, colors) {
     const svgNS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(svgNS, "svg");
     const rows = data.z.length, cols = data.xlabels.length;
@@ -693,9 +704,7 @@ SCRIPT = r"""(() => {
     }
 
     data.z.forEach((row, y) => row.forEach((value, x) => {
-      const fill = heatColor(value, data.low, data.high, data.levels);
-      const ink = value === null ? "currentColor"
-        : ui.contrast(fill, "#000000") >= ui.contrast(fill, "#FFFFFF") ? "#000000" : "#FFFFFF";
+      const { fill, ink } = colors[y][x];
       const rect = append("rect", {
         x: left + x * cellW,
         y: top + rowTops[y],
@@ -840,7 +849,7 @@ SCRIPT = r"""(() => {
     el("cell-info").hidden = false;
   }
 
-  function renderTable(data, transpose, flipY) {
+  function renderTable(data, colors, transpose, flipY) {
     const table = el("data-table"), rows = sheet.raw.length;
     const original = (y, x) => { const [r, c] = transpose ? [x, y] : [y, x]; return [flipY ? rows - 1 - r : r, c]; };
     const th = (text, attrs = {}) => { const cell = document.createElement("th"); cell.textContent = text; Object.assign(cell, attrs); return cell; };
@@ -868,16 +877,35 @@ SCRIPT = r"""(() => {
         td.title = colName(c) + (r + 1) + (isFormula(written) ? " " + written : "");
         if (isFormula(written)) td.dataset.formula = written;
         if (val === null) td.setAttribute("data-missing", "");
+        else {
+          const { fill, ink } = colors[y][x];
+          td.style.backgroundColor = fill;
+          td.style.color = ink;
+        }
+        const raw = written === null ? "" : String(written);
         td.textContent = shown;
-        td.onfocus = () => { td.textContent = written === null ? "" : String(written); };
+        td.onfocus = () => { td.textContent = raw; };
         td.onkeydown = event => {
-          if (event.key === "Enter") { event.preventDefault(); td.blur(); }
-          if (event.key === "Escape") { td.textContent = written === null ? "" : String(written); td.blur(); }
+          if (event.isComposing) return;
+          if (event.key === "Escape") {
+            event.preventDefault();
+            td.textContent = raw;
+            td.blur();
+            return;
+          }
+          if (event.key !== "Enter" && event.key !== "Tab") return;
+          const width = row.length, step = event.shiftKey ? -1 : 1;
+          const next = y * width + x + step * (event.key === "Enter" ? width : 1);
+          const inside = next >= 0 && next < data.z.length * width;
+          if (!inside && event.key === "Tab") return;
+          event.preventDefault();
+          td.blur(); // Committing can replace the entire tbody.
+          if (inside) table.tBodies[0]?.rows[Math.floor(next / width)]?.cells[2 + next % width]?.focus();
         };
         td.onblur = () => {
           const now = td.textContent.trim();
-          if (now === (written === null ? "" : String(written))) td.textContent = shown;
-          else editCell(r, c, now);
+          td.textContent = shown;
+          if (now !== raw) editCell(r, c, now);
         };
         tr.append(td);
       });
@@ -1035,7 +1063,8 @@ SCRIPT = r"""(() => {
       heatColor(data.low, data.low, data.high, data.levels);
 
       const includeAxes = el("export-axes").checked;
-      const svg = buildSVG(data, includeAxes);
+      const colors = cellColors(data);
+      const svg = buildSVG(data, includeAxes, colors);
 
       const rows = data.z.length, cols = data.xlabels.length;
       const layer = { id: "heatmap", kind: "heatmap", name: "Heatmap", x: 80, y: 90, w: 1120, h: 520, rotation: 0, opacity: 1, ...data, palette: [...PALETTE] };
@@ -1052,7 +1081,7 @@ SCRIPT = r"""(() => {
       download("matrix.json", new Blob([JSON.stringify(rawMatrix)], { type: "application/json" }), "行列 JSON（元の順序・数式付き）");
 
       renderStatsAndLegend(data, paletteLabel);
-      renderTable(data, el("transpose").checked, el("flip-y").checked);
+      renderTable(data, colors, el("transpose").checked, el("flip-y").checked);
       el("copy-actions").hidden = false;
       el("raster").hidden = false;
       setStatus(`${rows}行 × ${cols}列 · ${paletteLabel} · ${data.levels ? data.levels + "段階" : "連続色"}`

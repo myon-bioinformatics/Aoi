@@ -222,6 +222,70 @@ class C004RealVacuumPipeline(unittest.TestCase):
         shifted[8]["x1_m"] = rows[8]["x2_m"]
         self.assertIs(compare(shifted)[1]["x1_m"], False)
 
+    def test_exam_science_provider_grid(self):
+        """Run the canonical SSIS/FFSS cross-check once per C004 Python lane."""
+        # Keep the existing provider test source and its independent assertions.
+        # A fresh stdlib-only subprocess avoids Aoi's imports and pytest plugins
+        # influencing the external package or its fixed FFSS checkout.
+        cli = load_cli_args()
+        required = {
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_magnetic_braking_integrated_relaxation",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_exact_trajectories",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_mutual_inductance_fast_quarter_period",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_shared_rk4_rl_and_henry_analytic_trajectories",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_shared_rk4_two_stage_rc_exact_decay_modes",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_adiabatic_piston_linearized_and_nonlinear",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_cart_pendulum_linearized_and_nonlinear",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_driven_oscillator_steady_and_transient",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_kepler_elements_and_circular_trajectory",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_predator_prey_equilibrium_and_nonlinear",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_sir_invariant_peak_and_time_convergence",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_bouncing_ball_rest_matches_closed_form",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_fabry_perot_sampled_fwhm_and_fsr",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_fabry_perot_off_grid_absolute_half_maximum",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_planck_spectrum_pointwise_units_peak_and_band",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_grating_nongrazing_orders_and_neighboring_minima",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_acoustic_modes_effective_length_and_end_conditions",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_rlc_steady_state_half_power_and_bandwidth",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_rayleigh_to_shockley_every_observation",
+            "test_exam_science_cross_repo.ExamScienceCrossRepo.test_domain_and_sampling_boundaries",
+            "test_exam_science_cross_repo.EvidenceTests.test_exam_checkout_rejects_wrong_revision_missing_and_modified_source",
+            "test_exam_science_cross_repo.EvidenceTests.test_missing_and_old_current_fail_even_if_energy_passes",
+        }
+        script = """
+import json, sys, unittest
+suite = unittest.defaultTestLoader.discover("tests", pattern="test_exam_science_cross_repo.py")
+ids = [case.id() for module in suite for group in module for case in group]
+result = unittest.TextTestRunner(verbosity=2).run(suite)
+with open(sys.argv[1], "x", encoding="utf-8") as stream:
+    json.dump({"cases": ids, "tests_run": result.testsRun,
+               "successful": result.wasSuccessful(),
+               "skipped": len(result.skipped), "failures": len(result.failures),
+               "errors": len(result.errors), "unexpected_successes": len(result.unexpectedSuccesses),
+               "expected_failures": len(result.expectedFailures)}, stream, sort_keys=True)
+"""
+        env = dict(os.environ, SSIS_EXAM_PROVIDER_ROOT=str(self.ffss_root))
+        if self.source_identity is not None:
+            env["SSIS_EXAM_PROVIDER_SHA"] = self.source_identity["external_checkouts"]["ffss"]["commit_sha"]
+        receipt = self.outdir / "exam-cases.json"
+        run = cli.run_command(cli.Command([sys.executable, "-E", "-S", "-B", "-c", script,
+                                           str(receipt)]), cwd=self.ssis_root,
+                              env=env, timeout=240, max_output_bytes=2_000_000)
+        (self.outdir / "exam-run.json").write_text(json.dumps({
+            "returncode": run.returncode, "timed_out": run.timed_out,
+            "output_limited": run.output_limited, "stdout": run.stdout, "stderr": run.stderr,
+        }, sort_keys=True), encoding="utf-8")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertFalse(run.timed_out or run.output_limited)
+        observed = json.loads(receipt.read_text(encoding="utf-8"))
+        cases = observed["cases"]
+        self.assertEqual(len(cases), len(set(cases)))
+        self.assertLessEqual(required, set(cases))
+        self.assertEqual(observed["tests_run"], len(cases))
+        self.assertIs(observed["successful"], True)
+        for key in ("skipped", "failures", "errors", "unexpected_successes", "expected_failures"):
+            self.assertEqual(observed[key], 0, key)
+
     def test_sampling_preserves_unconverged_final_step_across_pipeline(self):
         """Sampling changes the observation grid, never the underlying optimization."""
         status, records = self.run_steps(

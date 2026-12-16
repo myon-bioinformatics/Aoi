@@ -244,7 +244,7 @@ def test_provider_gate_uses_only_staged_parent_tools(tmp_path, monkeypatch):
         return SimpleNamespace(verify_provider_main=observe, _provider_ci_admits=admit,
                                verify_provider_parent=select_parent)
 
-    monkeypatch.setattr(sync.cli, "load_vendored", load)
+    monkeypatch.setattr(sync, "load_cli_args", lambda: SimpleNamespace(load_vendored=load))
     assert sync.provider_gate() == (observe, admit, select_parent)
     tools = tmp_path / "follow-main-tools" / "tools"
     assert calls == [

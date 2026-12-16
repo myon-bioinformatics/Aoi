@@ -24,8 +24,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from aoi_paths import load_cli_args
 
-cli = load_cli_args()
-
 
 # ==== git と GitHub repository id（check_child_heads・sync_child_heads が使う）
 
@@ -37,7 +35,7 @@ def _git_env() -> dict:
 
 def github_identity():
     """Reuse the canonical provider already pinned by the NagoyAction subtree."""
-    return cli.load_vendored("aoi_ci_gh_identity", ROOT / "nagoyaction/vendor/gh_identity.py")
+    return load_cli_args().load_vendored("aoi_ci_gh_identity", ROOT / "nagoyaction/vendor/gh_identity.py")
 
 
 def resolve_main(repository: str, expected_id: int) -> str:

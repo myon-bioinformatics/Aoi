@@ -252,7 +252,7 @@ def main(argv=None):
         for key, (_, sha) in C004_SOURCES.items():
             append(os.environ["GITHUB_OUTPUT"], f"{key}={sha}\n")
     elif args.command == "node-floor":
-        print(repo_checks.cli.resolve_node("node"))
+        print(repo_checks.load_cli_args().resolve_node("node"))
     elif args.command == "child-heads-report":
         return child_heads_report()
     elif args.command == "verify-checkout":
@@ -406,11 +406,12 @@ def audit_loader_references():
     tool = ROOT / ".test-deps/xprobe-import-audit"
     baseline_commit = "2065eb221d39b9abf6f87eb49dc05ddc9458e82f"  # retired loaders, in main's history
     provider_commit = repo_checks.github_identity().checkout_sha(tool, timeout=60)  # xprobe and NagoyAction follow main; record what ran
-    probe = repo_checks.cli.load_vendored("aoi_xprobe_detection", tool / "xprobe.py")
+    cli = repo_checks.load_cli_args()
+    probe = cli.load_vendored("aoi_xprobe_detection", tool / "xprobe.py")
     coordinator_root = ROOT / ".test-deps/nagoyaction-evidence-audit"
     coordinator_commit = repo_checks.github_identity().checkout_sha(coordinator_root, timeout=60)
-    coordinator = repo_checks.cli.load_vendored("aoi_loader_evidence_coordinator",
-                                               coordinator_root / "nagoyaction.py")
+    coordinator = cli.load_vendored("aoi_loader_evidence_coordinator",
+                                    coordinator_root / "nagoyaction.py")
     statistics, statistics_source = statistics_provider()
     sources = ("aoi.py", "scripts/repo_checks.py",
                "research/epsilon-generality/fetch_physical.py")

@@ -82,7 +82,7 @@ def test_way_in_and_out_moves_into_a_pswb_header(page_html):
 CELLS = r"""
 const [script, cases] = [process.argv[1], JSON.parse(process.argv[2])];
 const source = { value: "" };
-const code = script.slice(script.indexOf("  function fmtNum("), script.indexOf("  function transformData("))
+const code = script.slice(0, script.indexOf("(() => {")).replaceAll("export function ", "function ") + script.slice(script.indexOf("  function fmtNum("), script.indexOf("  function transformData("))
   .replace(/  function parseInputSource[\s\S]*?\n  }\n/, "");
 const api = new Function("fail", "el", "draw", "setStatus",
   code + "; return { evaluateSheet, parseTableText, editCell, growSheet, toMarkdown, set: s => { sheet = s; } };")(
@@ -156,6 +156,8 @@ def test_add_row_keeps_delimited_row_labels(page_html, src, expected):
         ("1", [[0, 0, ""]], "null"),
         ("朝\n1\n2", [[0, 0, ""]], "朝\nnull\n2"),
         ("1,2", [[0, 0, ""], [0, 1, ""]], ","),
+        ('曜日\t朝\n"月\t祝"\t1', [[0, 0, "2"]], '曜日\t朝\n"月\t祝"\t2'),
+        ('曜日,朝\n"月"x,1', [], "ERR 引用符の後に不正な文字があります"),
         ("1,2\n3,\"4", [], "ERR CSV の引用符が閉じられていません（複数行セルは未対応）"),
         ("1,2\n\"3,4", [], "ERR CSV の引用符が閉じられていません（複数行セルは未対応）"),
         ("曜日,朝\n\"月,祝\",1", [[0,0,"2"]], "曜日,朝\n\"月,祝\",2"),
@@ -177,7 +179,7 @@ MATRIX_VIEWS = r"""
 const [script, matrix] = [process.argv[1], JSON.parse(process.argv[2])];
 const cells = script.slice(script.indexOf("  const colName"), script.indexOf("  const matrixOf"));
 const transform = script.slice(script.indexOf("  function transformData("), script.indexOf("  function applyPalette("));
-const csv = script.slice(script.indexOf("  function toCSV("), script.indexOf("  // 📝 PySaiyanWeBoo"));
+const csv = script.slice(0, script.indexOf("(() => {")).replaceAll("export function ", "function ") + script.slice(script.indexOf("  function toCSV("), script.indexOf("  // 📝 PySaiyanWeBoo"));
 const api = new Function("fail", "clone", cells + transform + csv + "; return {evaluateSheet, transformData, toCSV};")(
   m => { throw Error(m); }, x => JSON.parse(JSON.stringify(x)));
 try {

@@ -1220,48 +1220,6 @@
       "dynamic_import_sites": 0,
       "files": 2,
       "import_sites": 2
-    },
-    "ssislib": {
-      "attribute_uses": 12,
-      "attributes": {
-        "coupled_modes_reference.coupled_modes_state": 2,
-        "structure_tools.parse_structure": 2,
-        "structured_readers.strict_json": 1,
-        "vacuum_problem.prepare_vacuum": 2,
-        "vacuum_reference.bracketed_pair_minimum": 1,
-        "vacuum_reference.isolated_pair_reference": 2,
-        "waveform_compare.compare_waveforms": 2
-      },
-      "by_tree": {
-        "scripts": {
-          "attribute_uses": 5,
-          "attributes": {
-            "structure_tools.parse_structure": 2,
-            "structured_readers.strict_json": 1,
-            "vacuum_problem.prepare_vacuum": 2
-          },
-          "dynamic_import_sites": 0,
-          "files": 1,
-          "import_sites": 3
-        },
-        "tests": {
-          "attribute_uses": 7,
-          "attributes": {
-            "coupled_modes_reference.coupled_modes_state": 2,
-            "vacuum_reference.bracketed_pair_minimum": 1,
-            "vacuum_reference.isolated_pair_reference": 2,
-            "waveform_compare.compare_waveforms": 2
-          },
-          "dynamic_import_sites": 0,
-          "files": 1,
-          "import_sites": 3
-        }
-      },
-      "declared": [],
-      "distinct_attributes": 7,
-      "dynamic_import_sites": 0,
-      "files": 2,
-      "import_sites": 6
     }
   },
   "schema": 1,
@@ -3377,18 +3335,6 @@
     },
     {
       "attributes": {
-        "structure_tools.parse_structure": 2,
-        "structured_readers.strict_json": 1,
-        "vacuum_problem.prepare_vacuum": 2
-      },
-      "dynamic_lines": [],
-      "file": "scripts/ssis_vacuum_relax.py",
-      "import_sites": 3,
-      "package": "ssislib",
-      "tree": "scripts"
-    },
-    {
-      "attributes": {
         "fixture": 1,
         "mark.parametrize": 2,
         "raises": 2,
@@ -3664,19 +3610,6 @@
       "file": "tests/test_ssis_vacuum_pipeline.py",
       "import_sites": 1,
       "package": "pytest",
-      "tree": "tests"
-    },
-    {
-      "attributes": {
-        "coupled_modes_reference.coupled_modes_state": 2,
-        "vacuum_reference.bracketed_pair_minimum": 1,
-        "vacuum_reference.isolated_pair_reference": 2,
-        "waveform_compare.compare_waveforms": 2
-      },
-      "dynamic_lines": [],
-      "file": "tests/test_ssis_vacuum_real_integration.py",
-      "import_sites": 3,
-      "package": "ssislib",
       "tree": "tests"
     },
     {

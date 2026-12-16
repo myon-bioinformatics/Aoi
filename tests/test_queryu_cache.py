@@ -781,6 +781,15 @@ if __name__ == "__main__":
     unittest.main()
 
 
+def test_spell_bundle_uses_locked_cccc_source():
+    files = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
+    provider, = (row for row in files if row["repository"] == "myon-bioinformatics/CaChereCyCle"
+                 and row["source"] == "cccc.py")
+    loaded = Path(queryu._cccc().__file__).resolve()
+    assert loaded == (ROOT / provider["destination"]).resolve()
+    assert hashlib.sha256(loaded.read_bytes()).hexdigest() == provider["sha256"]
+
+
 def test_bundle_as_a_spell_round_trips_with_the_same_identity(tmp_path, capsys, monkeypatch):
     """📜 tar and spell represent one bundle only if the exported header is identical."""
     monkeypatch.setattr(queryu, "_bundle_created_at", lambda: "2026-12-02T00:00:00+00:00")

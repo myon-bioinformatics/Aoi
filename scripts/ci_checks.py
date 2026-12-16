@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 
 import repo_checks
@@ -21,6 +22,38 @@ PARENT = "myon-bioinformatics/myon-bioinformatics"
 SHA = re.compile(r"[0-9a-f]{40}")
 # The two modules with the longest measured case time; the full suite runs them on a second runner.
 HEAVY_MODULES = ("tests/test_child_registry.py", "tests/test_epsilon_generality.py")
+
+
+# Shared by the two dedicated CI legs and the candidate's full pytest run.
+C004_SOURCES = {
+    "SSIS": ("SciSeqInfSuites", "b82f0269b7c59a8abd4d4f8acf3c5402f3f70191"),
+    "ONTO": ("OnTautoLogy", "683ba2ab6a30fd78f3989b46fdb41a88ac43c8f2"),
+    "TALK": ("TalkCompress", "14b2b9cb012662781d6cf440662797f06846e6e9"),
+}
+
+
+def c004_environment(temp):
+    """Keep each candidate's originals in the parent's attempt artifact."""
+    from check_child_heads import _git, URL_TEMPLATE
+
+    attempts = temp / "follow-main-attempts"
+    attempts.mkdir(exist_ok=True)
+    sha = repo_checks.github_identity().checkout_sha(ROOT, timeout=60)
+    evidence = tempfile.mkdtemp(prefix=f"c004-{sha}-", dir=attempts)
+    env = {"AOI_C004_REAL_INTEGRATION": "1", "AOI_C004_EVIDENCE_ROOT": evidence}
+    for key, (name, revision) in C004_SOURCES.items():
+        root = temp / f"c004-{name}-{revision}"
+        if not root.exists():
+            root.mkdir()
+            _git("init", "-q", cwd=root)
+            url = URL_TEMPLATE.format(repository=f"myon-bioinformatics/{name}")
+            _git("fetch", "--depth=1", "--no-tags", url, revision, cwd=root)
+            _git("checkout", "--detach", revision, cwd=root)
+        verify_checkout(root, revision)
+        if not repo_checks.github_identity().git_status(root)["clean"]:
+            raise ValueError(f"dirty C004 checkout: {name}")
+        env[f"AOI_C004_{key}_ROOT"] = str(root)
+    return env
 
 
 def append(path, value):
@@ -102,6 +135,9 @@ def lane_targets(lane, run_all, selected):
 def run_pytest(junitxml, lane=None):
     run_all = os.environ.get("RUN_ALL")
     selected = lane_targets(lane, run_all, pytest_targets(ROOT, run_all, os.environ.get("SELECTED_SUITES")))
+    # The dedicated matrix runs the real class. Keep the index unit tests here.
+    if lane == "main" and (run_all != "false" or "tests" in selected):
+        selected = [*selected, "--deselect", "tests/test_ssis_vacuum_real_integration.py::C004RealVacuumPipeline"]
     junitxml.parent.mkdir(parents=True, exist_ok=True)
     print(f"pytest targets: {selected or 'full suite'}", flush=True)
     # A module entry (not Python stdin/pytest.main) permits multiprocessing spawn.
@@ -186,13 +222,14 @@ def follow_main_check():
         ["uv", "run", "--locked", "python", "-m", "pytest", "-c", "pyproject.toml", "-q",
          "--deselect", "tests/test_child_registry.py::test_mutations_all_killed",
          "--junitxml=" + str(temp / "follow-main-junit.xml")], cwd=ROOT, check=False,
+        env={**os.environ, **c004_environment(temp)},
     ).returncode
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("resolve-parent", "verify-uv", "cache-size",
+    for name in ("resolve-parent", "c004-refs", "verify-uv", "cache-size",
                  "audit-imports", "inbox-stage", "follow-main-after", "follow-main-check",
                  "node-floor", "child-heads-report", "audit-loader-references"):
         sub.add_parser(name)
@@ -211,6 +248,9 @@ def main(argv=None):
         sha = resolve_parent(expected_id)
         append(os.environ["GITHUB_OUTPUT"], f"sha={sha}\n")
         append(os.environ["GITHUB_STEP_SUMMARY"], f"## Resolved parent\n{PARENT} {sha}\nrepository_id {expected_id}\n")
+    elif args.command == "c004-refs":
+        for key, (_, sha) in C004_SOURCES.items():
+            append(os.environ["GITHUB_OUTPUT"], f"{key}={sha}\n")
     elif args.command == "node-floor":
         print(repo_checks.cli.resolve_node("node"))
     elif args.command == "child-heads-report":

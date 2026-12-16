@@ -411,3 +411,57 @@ def test_schedule_uses_one_existing_follow_main_and_handoff():
     assert 'cron: "17 0-3,5-23 * * *"' in workflow
     assert "scripts/sync_child_heads.py --preview" in workflow
     assert "subtree-preview-${{ github.run_attempt }}" in workflow
+
+
+def test_c004_sync_uses_verified_matrix_sources_and_separate_attempts(repositories, monkeypatch, tmp_path):
+    import ci_checks
+    import check_child_heads
+
+    parent, child, tip = repositories
+    monkeypatch.setattr(ci_checks, "ROOT", parent)
+    monkeypatch.setattr(check_child_heads, "URL_TEMPLATE", child.as_uri())
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+    lane = workflow.split("  vacuum-real-integration:", 1)[1].split("  lab-integration:", 1)[0]
+    assert "run: python3 -S scripts/ci_checks.py c004-refs" in lane
+    assert set(ci_checks.C004_SOURCES) == {"SSIS", "ONTO", "TALK"}
+    for key, (name, revision) in ci_checks.C004_SOURCES.items():
+        assert ci_checks.SHA.fullmatch(revision)
+        assert (f"repository: myon-bioinformatics/{name}\n"
+                f"          ref: ${{{{ steps.sources.outputs.{key} }}}}") in lane
+        assert f"AOI_C004_{key}_ROOT: ${{{{ github.workspace }}}}/.integration/{name}" in lane
+    monkeypatch.setattr(ci_checks, "C004_SOURCES", {"SSIS": ("fixture", tip)})
+    first = ci_checks.c004_environment(tmp_path)
+    assert first["AOI_C004_REAL_INTEGRATION"] == "1"
+    assert git(first["AOI_C004_SSIS_ROOT"], "rev-parse", "HEAD") == tip
+    path = Path(first["AOI_C004_EVIDENCE_ROOT"])
+    assert path.parent == tmp_path / "follow-main-attempts"
+    assert git(parent, "rev-parse", "HEAD") in path.name
+    assert ci_checks.c004_environment(tmp_path)["AOI_C004_EVIDENCE_ROOT"] != str(path)
+    staged = Path(first["AOI_C004_SSIS_ROOT"])
+    (staged / "child.txt").write_text("modified")
+    with pytest.raises(ValueError, match="dirty C004"):
+        ci_checks.c004_environment(tmp_path)
+    git(staged, "checkout", "--", "child.txt")
+    git(staged, "config", "user.name", "Test")
+    git(staged, "config", "user.email", "test@example.invalid")
+    commit(staged, "child.txt", "unexpected")
+    with pytest.raises(ValueError, match="resolved SHA"):
+        ci_checks.c004_environment(tmp_path)
+
+
+def test_full_sync_enables_real_cases_in_the_reporting_process(tmp_path, monkeypatch):
+    import ci_checks
+
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
+    monkeypatch.setattr(ci_checks, "checked", lambda argv: None)
+    monkeypatch.setattr(ci_checks, "c004_environment", lambda temp: {
+        "AOI_C004_REAL_INTEGRATION": "1", "AOI_C004_EVIDENCE_ROOT": str(temp)})
+    with monkeypatch.context() as patch:
+        def inspect(argv, *, env, **kwargs):
+            assert env["AOI_C004_REAL_INTEGRATION"] == "1"
+            assert env["AOI_C004_EVIDENCE_ROOT"] == str(tmp_path)
+            assert "--junitxml=" + str(tmp_path / "follow-main-junit.xml") in argv
+            assert all("vacuum" not in arg for arg in argv)
+            return ci_checks.subprocess.CompletedProcess(argv, 7)
+        patch.setattr(ci_checks.subprocess, "run", inspect)
+        assert ci_checks.follow_main_check() == 7

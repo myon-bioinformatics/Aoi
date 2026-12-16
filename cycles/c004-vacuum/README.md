@@ -9,7 +9,12 @@ recorded initial and final frame energies.
 
 Requirements: Python >=3.12 and local checkouts of Aoi, SciSeqInfSuites
 and OnTautoLogy that contain the C004 implementation. The real integration lane
-checks out SciSeqInfSuites and OnTautoLogy at main (direct isolated CLI invocation).
+and the full synchronization check use the same SciSeqInfSuites, OnTautoLogy
+and TalkCompress revisions in `scripts/ci_checks.py` (C004_SOURCES).
+The dedicated matrix owns real cases in primary CI. The synchronization
+gate executes those cases in the full suite on the candidate itself.
+Its receipts travel in follow-main-attempts, separately from matrix artifacts.
+After successful compression replay only identical restored inputs are removed.
 **No package installation, network fetch
 or new runtime dependency is performed by this experiment.**
 

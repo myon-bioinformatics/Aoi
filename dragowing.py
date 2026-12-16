@@ -1255,6 +1255,50 @@ def plotly_min():
     return module
 
 
+def _paper_annotations(annotations):
+    """Display-only paper labels shared by cartesian figures and 2D graphs.
+
+    Each note is ``{x, y, text}`` in normalized plot-area coordinates (0..1).
+    Labels never invent observations, nodes, or edges.
+    """
+    if annotations is None:
+        return None
+    if not isinstance(annotations, (list, tuple)) or len(annotations) > 64:
+        raise ValueError("annotations require at most 64 display labels")
+    notes = []
+    for note in annotations:
+        if (not isinstance(note, dict) or set(note) != {"x", "y", "text"}
+                or any(type(note[axis]) not in (int, float) or not 0 <= note[axis] <= 1
+                       for axis in ("x", "y"))
+                or not isinstance(note["text"], str) or not note["text"].strip()
+                or len(note["text"]) > 256
+                or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in note["text"])):
+            raise ValueError("annotation needs x/y in 0..1 and a nonempty text label")
+        notes.append(dict(x=note["x"], y=note["y"], text=escape(note["text"]),
+                          xref="paper", yref="paper", showarrow=False))
+    return notes
+
+
+def _apply_annotations(spec, annotations):
+    """Attach validated paper annotations without replacing caller-owned notes."""
+    notes = _paper_annotations(annotations)
+    if not notes:
+        return
+    existing = spec["layout"].get("annotations")
+    if existing:
+        raise ValueError("figure already has annotations")
+    spec["layout"]["annotations"] = notes
+
+
+def _colorbar_title(title):
+    """A nonempty colour-legend label for heatmap traces (Plotly / plotly_min)."""
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("colorbar_title must be nonempty text")
+    if len(title) > 256 or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in title):
+        raise ValueError("invalid colorbar_title text")
+    return title.strip()
+
+
 def _apply_axes(spec, axes):
     """Resolve declared axes once for Plotly, SVG and terminal consumers."""
     if axes is None:
@@ -1324,13 +1368,15 @@ def _apply_axes(spec, axes):
 
 
 def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="lines+markers",
-                  x_guides=None, y_guides=None, point_labels=None, axes=None) -> dict:
+                  x_guides=None, y_guides=None, point_labels=None, axes=None,
+                  annotations=None) -> dict:
     """📈 分野を問わない系列の図。順序と欠け（None）をそのまま残す（connectgaps=False）。
 
     Optional numeric axis guides are (lower, center, upper) supplied by the
     caller, not computed from the observations. The center is dashed and
     coincident guides collapse without moving the data. Point labels are
-    optional; the caller can omit them in dense plots.
+    optional; the caller can omit them in dense plots. annotations are
+    optional display-only paper labels (0..1) such as step or metric callouts.
     """
     x, y = list(x), list(y)
     if len(x) != len(y):
@@ -1375,11 +1421,13 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
     if shapes:
         spec["layout"]["shapes"] = shapes
     _apply_axes(spec, axes)
+    _apply_annotations(spec, annotations)
     json.dumps(spec, allow_nan=False)
     return spec
 
 
-def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None, axes=None) -> dict:
+def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None, axes=None,
+                        annotations=None) -> dict:
     """Compose series_figure traces on one plane, preserving their order and gaps."""
     traces = []
     for entry in series:
@@ -1404,6 +1452,7 @@ def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None
         layout["shapes"] = deepcopy(list(shapes))
     spec = {"data": traces, "layout": layout}
     _apply_axes(spec, axes)
+    _apply_annotations(spec, annotations)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -1538,12 +1587,14 @@ def figure_gif(spec: dict) -> bytes:
 
 
 def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
-               value_prefix="", value_suffix="", value_format=None, orientation="v") -> dict:
+               value_prefix="", value_suffix="", value_format=None, orientation="v",
+               annotations=None) -> dict:
     """Generic bar chart with display-only numeric prefixes/suffixes.
 
     Plotly HTML and the existing stdlib SVG renderer both consume trace.text.
     The numeric axis retains the original values (not formatted strings).
     value_format is an optional Python numeric format, e.g. ",.2f".
+    annotations are optional display-only paper labels (0..1).
     """
     labels, values = list(labels), list(values)
     if len(labels) != len(values):
@@ -1576,6 +1627,7 @@ def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
                           yaxis={"title": {"text": y_title},
                                  "type": "category" if horizontal else "linear"})
     spec = {"data": [trace], "layout": layout}
+    _apply_annotations(spec, annotations)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -1589,13 +1641,14 @@ def _figure_color(color):
 
 def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
                        y_title="", value_suffix="", value_prefix="", value_format=None,
-                       barmode="stack"):
+                       barmode="stack", annotations=None):
     """Compare explicit parts on a shared axis without normalization.
 
     Each series has a name, values aligned with labels and an optional literal
     color. Stack requires nonnegative values; relative stacks positive and
     negative values separately from zero. Reuse bar_figure and the existing
     Plotly/plotly_min renderers without inferring totals or status.
+    annotations are optional display-only paper labels (0..1).
     """
     if barmode not in ("stack", "relative"):
         raise ValueError("stacked barmode must be stack or relative")
@@ -1648,6 +1701,7 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
         layout["yaxis"].update(categoryorder="array", categoryarray=labels,
                                autorange="reversed")
     result = {"data": traces, "layout": layout}
+    _apply_annotations(result, annotations)
     json.dumps(result, allow_nan=False)
     return result
 
@@ -1833,8 +1887,13 @@ def matrix_colors(matrix, *, color_range):
     return [[heat_color(value, low, high) for value in row] for row in rows]
 
 
-def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None, axes=None, matrix_order="yx") -> dict:
-    """🟦 分野を問わない行列の図（ヒートマップ）。ラベルの順と欠けを残し、呼び出し側のデータは写す。旧 Aoi の plot_specs。"""
+def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None, axes=None,
+                  matrix_order="yx", colorbar_title="", annotations=None) -> dict:
+    """🟦 分野を問わない行列の図（ヒートマップ）。ラベルの順と欠けを残し、呼び出し側のデータは写す。旧 Aoi の plot_specs。
+
+    colorbar_title is the colour-legend label beside the scale (not an axis
+    title). annotations are optional display-only paper labels (0..1).
+    """
     x, y, z = list(x), list(y), [list(row) for row in z]
     if matrix_order == "xy":
         if len(z) != len(x) or any(len(column) != len(y) for column in z):
@@ -1848,6 +1907,8 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
     # canonical finite/missing numeric matrix contract.
     if z and x:
         z = _matrix_statistics().validate_numeric_matrix(z, allow_missing=True)
+    if not isinstance(colorbar_title, str):
+        raise TypeError("colorbar_title must be a string")
     spec = {"data": [{"type": "heatmap", "x": deepcopy(x), "y": deepcopy(y),
                       "z": z, "zsmooth": False, "hoverongaps": False}],
             "layout": {"template": {}, "font": {"family": FONT}, "title": {"text": title},
@@ -1864,7 +1925,12 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
         # five stops as heat_color; exact raster colors may round differently.
         spec["data"][0].update(zmin=low, zmax=high, zauto=False,
                                colorscale=[[i/(len(PALETTE)-1), c] for i,c in enumerate(PALETTE)])
+    if colorbar_title:
+        label = _colorbar_title(colorbar_title)
+        spec["data"][0]["colorbar"] = {"title": {"text": label}}
+        spec["layout"].setdefault("meta", {})["colorbar_title"] = label
     _apply_axes(spec, axes)
+    _apply_annotations(spec, annotations)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -2754,20 +2820,9 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             or any(not isinstance(dash, str) or dash not in
                    ("solid", "dash", "dot", "dashdot", "longdash") for dash in edge_dashes)):
         raise ValueError("edge_dashes needs one supported line style per input edge")
-    notes = []
-    if annotations is not None:
-        if dims != 2 or not isinstance(annotations, (list, tuple)) or len(annotations) > 64:
-            raise ValueError("annotations require a 2D graph and at most 64 labels")
-        for note in annotations:
-            if (not isinstance(note, dict) or set(note) != {"x", "y", "text"}
-                    or any(type(note[axis]) not in (int, float) or not 0 <= note[axis] <= 1
-                           for axis in ("x", "y"))
-                    or not isinstance(note["text"], str) or not note["text"].strip()
-                    or len(note["text"]) > 256
-                    or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in note["text"])):
-                raise ValueError("annotation needs x/y in 0..1 and a nonempty text label")
-            notes.append(dict(x=note["x"], y=note["y"], text=escape(note["text"]),
-                              xref="paper", yref="paper", showarrow=False))
+    if annotations is not None and dims != 2:
+        raise ValueError("annotations require a 2D graph and at most 64 labels")
+    notes = _paper_annotations(annotations) or []
     values = [1.0] * len(nodes) if values is None else [float(v) for v in values]
     if len(values) != len(nodes) or not all(math.isfinite(v) for v in values):
         raise ValueError("one finite value per node")
@@ -3653,9 +3708,13 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             values = ", ".join(html.unescape(str(t[row])) for t in texts)
             lines.append(f"{pad(label, label_w)} │{bar} {values}")
         if kind == "stacked-bar":
-            lines.append("  ".join(f"{marks[i % len(marks)]} {html.unescape(name)}" for i, name in enumerate(names)))
+            legend = "  ".join(f"{marks[i % len(marks)]} {html.unescape(name)}" for i, name in enumerate(names))
+            lines.append(f"凡例: {legend}" if legend.strip() else legend)
+        elif name := (names[0] if names else ""):
+            lines.append(f"凡例: {html.unescape(name)}")
         lines.append("実数値（表示書式による丸め前）")
-        table(["項目", *[html.unescape(name) or f"系列{i+1}" for i, name in enumerate(names)]],
+        category = ((args.get("y_title") if horizontal else args.get("x_title")) or "項目")
+        table([category, *[html.unescape(name) or f"系列{i+1}" for i, name in enumerate(names)]],
               [(label, *(s[row] for s in series)) for row, label in enumerate(labels)])
         if args.get("value_prefix") or args.get("value_suffix"):
             lines.append(f"表示単位: {args.get('value_prefix', '')}{{値}}{args.get('value_suffix', '')}")
@@ -3693,8 +3752,14 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             xs = trace["x"]
             if xs:
                 lines.append(f"{' ' * (name_w + 1) if name_w else ''}x: {num(xs[0])} … {num(xs[-1])}")
-        if args.get("y_title"):
-            lines.append(f"y軸: {args['y_title']}")
+        for axis in ("x", "y"):
+            if args.get(axis + "_title"):
+                lines.append(f"{axis}軸: {args[axis + '_title']}")
+        if len(traces) > 1 and any(t.get("name") for t in traces):
+            lines.append("凡例: " + " / ".join(
+                (t.get("name") or f"系列{i + 1}") for i, t in enumerate(traces)))
+        elif len(traces) == 1 and traces[0].get("name") and traces[0]["name"] != (args.get("y_title") or ""):
+            lines.append(f"凡例: {traces[0]['name']}")
         lines.append(f"y: {num(lo)} … {num(hi)}" if values else "y: 数値観測なし")
         # 🎚️ One exact table, read like the page's scroll strip: one x per row, one column per series.
         # Nothing is sampled or rounded; a series with two points at one x shows both, in input order.
@@ -3771,9 +3836,14 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         for label, row in zip(rows, z):
             lines.append(pad(label, row_w) + " " + " ".join(shade(v, lo, hi) * col_w for v in row))
         lines.append(f"{shades[1]} {num(lo)} … {shades[4]} {num(hi)}  · 欠測")
+        for axis in ("x", "y"):
+            if args.get(axis + "_title"):
+                lines.append(f"{axis}軸: {args[axis + '_title']}")
         lines.append("セル値（行・列の入力順）")
         table([args.get("y_title") or "行", args.get("x_title") or "列", "値"],
               [(label, column, v) for label, row in zip(rows, z) for column, v in zip(columns, row)])
+        if args.get("colorbar_title"):
+            lines.append(f"色凡例: {args['colorbar_title']}")
         if args.get("color_range") is not None:
             lines.append("色範囲: " + " … ".join(map(num, args["color_range"])))
     elif kind == "graph":
@@ -3844,7 +3914,10 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
     if kind in ("bar", "stacked-bar"):
         for axis in ("x", "y"):
             if args.get(axis + "_title"):
-                lines.append(f"{axis}: {args[axis + '_title']}")
+                lines.append(f"{axis}軸: {args[axis + '_title']}")
+    for note in args.get("annotations") or ():
+        if kind != "graph":
+            lines.append(f"注記: {note['text']} ({note['x']}, {note['y']})")
     lines = [literal(line) for line in lines]
     if ascii_artist is not None:
         # A wide label or a wide matrix is wrapped by the existing owner, not truncated.

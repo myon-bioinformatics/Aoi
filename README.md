@@ -33,7 +33,7 @@ DRAgoWing は、渡された数値・節点・辺を図にする標準ライブ�
 | 行列・共通の色範囲による比較 | `matrix_figure`、`matrix_colors`（色のみ） | `matrix` |
 | 関係・対応・中心と周辺・列配置 | `graph_figure`、座標用の `graph_spine_positions` / `graph_lane_positions` | `graph` |
 | 行列の値を高さとして表示 | `grid_height_figure` | `grid-height` |
-| 基準点と図形要素による 2D/3D 空間描写 | `spatial_figure` | `spatial` |
+| 基準点と図形要素による 2D/3D 空間描写（座標計算は SSIS） | `spatial_figure` | `spatial` |
 
 単一・複数の系列は同じ系列構築処理、単独・積み上げ棒は同じ棒の構築処理を使います。
 中心付きの図や前後の対応図も `graph` の配置・表示設定です。
@@ -475,6 +475,8 @@ SVG/GIFの文書への埋め込みは同じHTML入口が担当し、Markdown側�
 （`markdown_to_terminal(source, fence_renderers={"dragowing-figure": figure_fence_text})`）。
 入口は同じ `figure_fence_spec` で、棒は █、系列は ▁▂▃▄▅▆▇█、行列と高さは濃淡、
 メーターは目盛りの ●、関係図は辺の一覧です。色は付けません。
+空間図（`spatial`）では、SSIS が解決・標本化した描画座標を図形ごとに全点表示し、
+2D/3D の軸名・単位、点順、重複点を保持します。端末用に再計算は行いません。
 
 🎚️ `series` と `multi-series` の線グラフは、x をボタンで選ぶのではなく、図の下の読み値の帯を
 横にスクロールしてなめらかに動かします（スクロールの位置がそのまま x。`scroll-snap` で各点に止まる）。

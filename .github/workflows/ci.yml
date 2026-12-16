@@ -211,7 +211,7 @@ jobs:
           sparse-checkout: |
             ssislib/
             vendor/
-            tests/test_exam_science_cross_repo.py
+            tests/test_exam_science*cross*.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

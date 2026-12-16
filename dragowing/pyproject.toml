@@ -12,6 +12,11 @@ requires-python = ">=3.12"
 dependencies = []
 
 # 🧰 uv tool: install the entry, specialists and locked stdlib rendering sources; no builder copy.
+
+# Source-checkout entry points for OLNM; does not install or package this repository.
+[project.entry-points."olnm.checkout"]
+dragowing = "dragowing:main"
+
 [project.scripts]
 dragowing = "dragowing:main"
 

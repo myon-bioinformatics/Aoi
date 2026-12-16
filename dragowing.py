@@ -59,14 +59,30 @@ def count_elements(html: str, tag_names: tuple[str, ...] | None = None) -> dict[
 # ====================================================================================================
 
 def read_jsonl(path: Path) -> list[dict]:
+    """単独配布の --forms でも使える標準ライブラリの読み込み。"""
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"結果が読めない: {path.name}")
-    rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            rows.append(json.loads(line))
-    return rows
+    with path.open(encoding="utf-8") as lines:
+        return [json.loads(line) for line in lines if line.strip()]
+
+
+@lru_cache(maxsize=1)
+def _json_structure():
+    return _draglib().load_vendored("dragowing_json_structure", _distribution_source(
+        "vendor/ironmate/ironlib/json_structure.py", "draglib/_iron_backend/ironlib/json_structure.py"))
+
+
+def read_rows(path: Path, *, context: str = "stdlib overlap") -> list[dict]:
+    """重なりと FFSS の記録は Ironmate で物理行ごとに検証する。"""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"結果が読めない: {path.name}")
+    with path.open("rb") as lines:
+        try:
+            return list(_json_structure().iter_jsonl(lines, skip_blank=True))
+        except ValueError as exc:
+            raise ValueError(f"{context} ({path.name}): {exc}") from exc
 
 
 def select_items(items: list[dict], present: dict[str, bool], ids: list[str] | None) -> list[dict]:
@@ -95,7 +111,7 @@ def select_items(items: list[dict], present: dict[str, bool], ids: list[str] | N
 def read_ffss(path) -> dict[tuple[str, str], list[dict]]:
     """FFSS の ``run`` / ``verify --jsonl`` の記録を (実験 ID, run) ごとの行に（記録の順のまま）。"""
     out: dict[tuple[str, str], list[dict]] = {}
-    for index, row in enumerate(read_jsonl(path), 1):
+    for index, row in enumerate(read_rows(path, context="FFSS"), 1):
         if not isinstance(row, dict) or any(not isinstance(row.get(k), str) for k in ("id", "run")):
             raise ValueError(f"FFSS record {index}: id and run must be strings")
         out.setdefault((row["id"], row["run"]), []).append(row)
@@ -463,23 +479,6 @@ def forms_text(results: Path, ident: str | None = None) -> str:
 #
 # 検証済みの同型スカラー列の契約を維持する。未対応の入力は拒否する。
 # ====================================================================================================
-
-def read_rows(path: Path) -> list[dict]:
-    """重複キーは標準 JSON decoder と NDJSON parser で解釈が違いうるので拒否。"""
-    if not path.is_file():
-        raise FileNotFoundError(f"結果が読めない: {path.name}")
-
-    def unique(pairs):
-        obj = {}
-        for key, value in pairs:
-            if key in obj:
-                raise ValueError(f"stdlib overlap は重複キーを扱わない: {key}")
-            obj[key] = value
-        return obj
-
-    return [json.loads(line, object_pairs_hook=unique)
-            for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
 
 def _kind(value):
     if value is None:
@@ -4339,7 +4338,7 @@ def main(argv=None) -> int:
     if args.heatmap is not None:
         try:
             source = sys.stdin.read() if args.heatmap == "-" else Path(args.heatmap).read_text(encoding="utf-8")
-            print(json.dumps(heatmap_scene(json.loads(source)), ensure_ascii=False, allow_nan=False))
+            print(json.dumps(heatmap_scene(_json_structure().parse_json(source)), ensure_ascii=False, allow_nan=False))
         except (ValueError, OSError) as exc:
             parser.exit(1, f"{exc}\n")
         return 0

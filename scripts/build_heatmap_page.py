@@ -1201,7 +1201,7 @@ def page() -> str:
         f"\nObject.assign(globalThis.PySaiyanWeBoo ??= {{}}, {{ {', '.join(names)} }});\n" if names else "")) for name, names in MODULES)
     ironmate = ROOT / "vendor" / "ironmate" / "ironlib"
     sources = {f"ironlib/{file}": (ironmate / file).read_text(encoding="utf-8")
-               for file in ("__init__.py", "xlsx_spec.py", "xlsx_ooxml.py", "xml_structure.py")}
+               for file in ("__init__.py", "xlsx_spec.py", "xlsx_ooxml.py", "xml_structure.py", "json_structure.py")}
     # A standalone page (including Portfolio embedding) carries only reviewed
     # provider source, not an additional document, API endpoint or Python engine.
     records = (ironmate / "delimited.mjs").read_text(encoding="utf-8")

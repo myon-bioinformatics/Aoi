@@ -6,7 +6,7 @@ python -S dragowing.py --ffss tests/ffss_records.jsonl --out build/ffss
 
 `ffss.html` と SVG 9枚を生成する。`--no-svg` は HTML だけを生成する。
 実行に追加パッケージは不要。HTML の表示は CDN の plotly.js を使い、SVG 生成はネットワークも Chrome も使わない。
-単一ファイルとしてコピーした要素カウンターは引き続き使えるが、`--ffss` はリポジトリ一式が必要。
+要素カウンターと `--forms` は単一ファイルで使える。`--ffss` は配布パッケージまたはリポジトリ一式で使う。
 
 | 図 | FFSS の id / run | 数値と単位 |
 |---|---|---|
@@ -20,7 +20,7 @@ python -S dragowing.py --ffss tests/ffss_records.jsonl --out build/ffss
 | F09 血流サンキー | E30 / blood | F01 と同じリンク形式、単位 L/min |
 
 各行は JSON オブジェクトで、文字列の `id` と `run` を持つ。FFSS の `slug` と未使用フィールドは保持する。
-`dragowing.py` の `read_ffss` が既存の `read_jsonl` で読み、`ffss_figures` が図JSONに変換し、`write_ffss` が保存する（どれも同じ 1 ファイル）。元の `read_jsonl` と既存図の入力形式は変更しない。
+`read_ffss` と重なりの集計は、固定した Ironmate の `iter_jsonl` で UTF-8 を行ごとに読み、空行を飛ばす。重複キー・非有限数・不正な Unicode は未使用フィールド内でも物理行番号付きで拒否する。実験 ID と run の検証・分類は `read_ffss` が行い、`ffss_figures` が図 JSON に変換し、`write_ffss` が保存する。
 
 図に必要な run がなければその図だけを省略する。存在する run の必須フィールド不足・非有限数値・不完全なヒートマップ格子はエラーにする。
 実験の判定は再実行しない。図JSONは元の数値を保持し、表示ラベルだけを丸める。

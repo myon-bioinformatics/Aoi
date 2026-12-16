@@ -171,6 +171,13 @@ def test_duplicate_keys_and_nonfinite_are_rejected(tmp_path):
             load_overlap(path, [B_COND])
 
 
+def test_overlap_reports_duplicate_on_physical_line(tmp_path):
+    path = tmp_path / 'season.jsonl'
+    path.write_bytes(b'{}\n \t\n{"x":{"a":1,"\\u0061":2}}')
+    with pytest.raises(ValueError, match=r'stdlib overlap.*season\.jsonl.*line 3.*duplicate'):
+        load_overlap(path, [B_COND])
+
+
 def test_stdlib_in_fresh_process_with_all_third_party_imports_blocked(tmp_path, aoi_root):
     # Use an isolated -S interpreter; block the entire library + engine import graph.
     code = '''
@@ -228,13 +235,13 @@ def test_cli_reads_season_once_and_writes_html(tmp_path, aoi_root, monkeypatch):
     data = aoi_root / 'cycles/c001-chunichi/outputs'
     light = tmp_path / 'report'
     reads = []
-    read_text = Path.read_text
+    open_file = Path.open
     def tracked(path, *args, **kwargs):
         if path == data / 'season.jsonl':
             reads.append(path)
-        return read_text(path, *args, **kwargs)
+        return open_file(path, *args, **kwargs)
     with monkeypatch.context() as patch:
-        patch.setattr(Path, 'read_text', tracked)
+        patch.setattr(Path, 'open', tracked)
         assert cli.main([str(data), '--out', str(light), '--id', 'P1']) == 0
     assert reads == [data / 'season.jsonl']
     for name in ('index.html', 'propositions.html'):

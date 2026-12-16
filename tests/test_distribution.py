@@ -38,6 +38,8 @@ def test_built_distribution_outside_checkout(tmp_path):
         "vendor/pythdragoras/LICENSE": "draglib/_partition_backend/LICENSE",
         "vendor/sakanalytics/metrics.py": "draglib/_saka_backend/metrics.py",
         "vendor/sakanalytics/LICENSE": "draglib/_saka_backend/LICENSE",
+        "vendor/ironmate/ironlib/json_structure.py": "draglib/_iron_backend/ironlib/json_structure.py",
+        "vendor/ironmate/LICENSE": "draglib/_iron_backend/LICENSE",
     }
     required = ["dragowing.py", "draglib/__init__.py"]
     for artifact, paths in (
@@ -75,6 +77,9 @@ with tempfile.TemporaryDirectory() as directory:
     overlap_result = dw.load_overlap(source, [])
     assert overlap_result["regions"] == [dict(name="外", bits=[], count=1, unit_index=[0])]
     assert Path(sys.modules["dragowing_finite_partition"].__file__).resolve().is_relative_to(target)
+    assert Path(sys.modules["dragowing_json_structure"].__file__).resolve().is_relative_to(target)
+    source.write_text(json.dumps(dict(id="E34", run="none", step=1)))
+    assert dw.read_ffss(source)[("E34", "none")][0]["step"] == 1
 print(json.dumps([hashlib.sha256(svg).hexdigest(), html], ensure_ascii=False))
 """
     actual = json.loads(run(sys.executable, "-I", "-S", "-c", code, target))

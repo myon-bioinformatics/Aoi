@@ -1,7 +1,7 @@
-"""Real cross-repository C004 regression against SSIS / OnTautoLogy main; no mock runner or new dependencies.
+"""Real cross-repository C004 regression against SSIS / OnTautoLogy; no mock runner or new dependencies.
 
 The ordinary Aoi pytest suite keeps its mock-runner contract. This suite is
-activated only by the explicit two-checkout CI lane, so lack of external
+activated by the dedicated matrix and the synchronization gate, so lack of external
 checkouts can never be misreported as a successful end-to-end experiment.
 """
 import copy
@@ -40,7 +40,7 @@ def _c004_source_identity(ssis_root, onto_root, talk_root):
     scope = ghi.git_scope_identity(ROOT, paths=[
         "pythdragoras", "nagoyaction", "dragowing",
         "cycles/c004-vacuum/fixtures", "cycles/c004-vacuum/pipeline.toml",
-        "scripts/ssis_vacuum_relax.py", "scripts/ssis_vacuum_proposition.py",
+        "scripts/ssis_vacuum_relax.py", "scripts/ssis_vacuum_proposition.py", "scripts/ci_checks.py",
         "tests/test_ssis_vacuum_real_integration.py", ".github/workflows/ci.yml",
     ])
     return {
@@ -86,8 +86,12 @@ def _c004_index(directory, test_name, source_identity):
         stream.write("\n")
 
 
+if os.environ.get("AOI_C004_EVIDENCE_ROOT") and os.environ.get("AOI_C004_REAL_INTEGRATION") != "1":
+    raise RuntimeError("C004 evidence requested without real integration")
+
+
 @unittest.skipUnless(os.environ.get("AOI_C004_REAL_INTEGRATION") == "1",
-                     "real SSIS/OnTautoLogy checkouts (main) are supplied by the CI lane")
+                     "real SSIS/OnTautoLogy checkouts are supplied by the CI lane")
 class C004RealVacuumPipeline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -213,6 +217,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
         # Import the independent oracle from the checked-out SSIS provider only.
         if str(self.ssis_root) not in sys.path:
             sys.path.insert(0, str(self.ssis_root))
+            self.addCleanup(sys.path.remove, str(self.ssis_root))
         from ssislib.vacuum_reference import bracketed_pair_minimum, isolated_pair_reference
         oracle = Path(isolated_pair_reference.__code__.co_filename).resolve()
         self.assertEqual(oracle, (self.ssis_root / "ssislib/vacuum_reference.py").resolve())
@@ -309,6 +314,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
         root = self.talk_root
         if str(root) not in sys.path:
             sys.path.insert(0, str(root))
+            self.addCleanup(sys.path.remove, str(root))
         codec = load_cli_args().load_vendored("aoi_c004_talkcompress",
                                                root / "talkcompress.py")
         self.assertEqual(Path(codec.pack_json.__code__.co_filename).resolve(),
@@ -344,6 +350,12 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.assertEqual(status, 0, steps)
         self.assertEqual(verdict.read_bytes(),
                          restored["proposition.json"].read_bytes())
+        # Keep the originals, packets and replay verdict. On failure retain
+        # every replay input for diagnosis, including partial writes.
+        for name, path in restored.items():
+            self.assertEqual(path.read_bytes(), (self.outdir / name).read_bytes())
+        for path in restored.values():
+            path.unlink()
 
     def test_proposition_reuses_a_saved_run_and_leaves_an_identical_rerun_unknown(self):
         status, records = self.run_steps()

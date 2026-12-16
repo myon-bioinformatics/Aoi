@@ -193,18 +193,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # External scientific implementations follow main like every other own-repository source.
+      - name: Select the same external revisions as the synchronization gate
+        id: sources
+        run: python3 -S scripts/ci_checks.py c004-refs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/SciSeqInfSuites
-          ref: main
+          ref: ${{ steps.sources.outputs.SSIS }}
           path: .integration/SciSeqInfSuites
           sparse-checkout: ssislib
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/OnTautoLogy
-          ref: main
+          ref: ${{ steps.sources.outputs.ONTO }}
           path: .integration/OnTautoLogy
           sparse-checkout: |
             ontautology.py
@@ -215,7 +217,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: b4210b4855dce954794a8c7d396c7eec4815f1f8
+          ref: ${{ steps.sources.outputs.TALK }}
           path: .integration/TalkCompress
           sparse-checkout: |
             talkcompress.py
@@ -229,7 +231,7 @@ jobs:
           activate-environment: true
       - name: Observe C004 Python version
         run: python -VV
-      - name: Run real offline C004 with the external sources at main
+      - name: Run real offline C004 with the verified source set
         id: c004
         env:
           AOI_C004_REAL_INTEGRATION: '1'

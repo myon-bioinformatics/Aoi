@@ -189,6 +189,13 @@ jobs:
       fail-fast: false
       matrix:
         python: ['3.12', '3.15']
+    env:
+      AOI_C004_REAL_INTEGRATION: '1'
+      AOI_C004_SSIS_ROOT: ${{ github.workspace }}/.integration/SciSeqInfSuites
+      AOI_C004_ONTO_ROOT: ${{ github.workspace }}/.integration/OnTautoLogy
+      AOI_C004_TALK_ROOT: ${{ github.workspace }}/.integration/TalkCompress
+      AOI_C004_EVIDENCE_ROOT: ${{ github.workspace }}/build/test-results/c004
+      AOI_C004_FFSS_ROOT: ${{ github.workspace }}/.integration/FluidFullSpeedSimulation
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -202,6 +209,14 @@ jobs:
           ref: ${{ steps.sources.outputs.SSIS }}
           path: .integration/SciSeqInfSuites
           sparse-checkout: ssislib
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/FluidFullSpeedSimulation
+          ref: ${{ steps.sources.outputs.FFSS }}
+          path: .integration/FluidFullSpeedSimulation
+          sparse-checkout: fluidlib/coupled_modes_sim.py
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -234,17 +249,14 @@ jobs:
       - name: Run real offline C004 with the verified source set
         id: c004
         env:
-          AOI_C004_REAL_INTEGRATION: '1'
-          AOI_C004_SSIS_ROOT: ${{ github.workspace }}/.integration/SciSeqInfSuites
-          AOI_C004_ONTO_ROOT: ${{ github.workspace }}/.integration/OnTautoLogy
-          AOI_C004_TALK_ROOT: ${{ github.workspace }}/.integration/TalkCompress
-          AOI_C004_EVIDENCE_ROOT: ${{ github.workspace }}/build/test-results/c004
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
         run: >-
           uv run --locked --only-group dev --python ${{ matrix.python }}
           python -m pytest -c pyproject.toml -q --noconftest tests/test_ssis_vacuum_real_integration.py
           -o junit_logging=system-err -o junit_log_passing_tests=true
           --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml
+      - name: Match required C004 cases and original receipts to this checkout
+        run: python -S scripts/ci_checks.py verify-c004 --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml
       - name: Preserve raw C004 JUnit for failure identity
         if: ${{ !cancelled() && steps.c004.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

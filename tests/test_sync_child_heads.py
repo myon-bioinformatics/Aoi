@@ -423,7 +423,8 @@ def test_c004_sync_uses_verified_matrix_sources_and_separate_attempts(repositori
     workflow = (ROOT / ".github/workflows/ci.yml").read_text()
     lane = workflow.split("  vacuum-real-integration:", 1)[1].split("  lab-integration:", 1)[0]
     assert "run: python3 -S scripts/ci_checks.py c004-refs" in lane
-    assert set(ci_checks.C004_SOURCES) == {"SSIS", "ONTO", "TALK"}
+    assert "scripts/ci_checks.py verify-c004 --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml" in lane
+    assert set(ci_checks.C004_SOURCES) == {"SSIS", "FFSS", "ONTO", "TALK"}
     for key, (name, revision) in ci_checks.C004_SOURCES.items():
         assert ci_checks.SHA.fullmatch(revision)
         assert (f"repository: myon-bioinformatics/{name}\n"

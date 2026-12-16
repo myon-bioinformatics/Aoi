@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from scripts import workshop_buff as buff
 
@@ -34,3 +35,32 @@ class WorkshopBuffTest(unittest.TestCase):
                            (foreign, 100), ("x" * 4097, 100)]:
             with self.assertRaises(ValueError):
                 buff.inspect_case({}, bad, level)
+
+    def test_zero_budget_or_settled_skips_codec_and_model(self):
+        with patch.object(buff, "issue", side_effect=AssertionError):
+            for facts, pairs in [({}, 0), ({"repair": True, "sent": False}, 7)]:
+                row = buff.budgeted_case(facts, max_pairs=pairs, max_bytes=4096, score=self.fail)
+                self.assertEqual(row["cost"]["spell_bytes"], 0)
+                self.assertIsNone(row["cost"]["inference_ns"])
+
+    def test_budget_boundaries_and_advisory_scores(self):
+        args = dict(max_pairs=7, max_bytes=4096)
+        auto = buff.budgeted_case({"repair": True}, **args)
+        self.assertEqual(auto["cost"]["selected"], 20)
+        token = buff.issue()
+        for level, count, lower in [(5, 1, 0), (20, 3, 5), (50, 5, 20), (100, 7, 50)]:
+            local = buff.budgeted_case({}, detail=level, **args)
+            cost = local.pop("cost")
+            self.assertEqual(local, buff.inspect_case({}, token, level))
+            n = cost["hypothesis_bytes"]
+            for pairs, size, expected in [(count, n, level), (count - 1, n, lower),
+                                          (count, n - 1, lower)]:
+                row = buff.budgeted_case({}, detail=100, max_pairs=pairs, max_bytes=size,
+                                         score=lambda h: {k: 1.0 for k in h})
+                self.assertEqual(row["cost"]["selected"], expected)
+                self.assertEqual(row["state"], "verify")
+                self.assertEqual("scores" in row, bool(expected))
+                self.assertIsNone(row["cost"]["joules"])
+        for invalid in (-1, True, 1.5):
+            with self.assertRaises(ValueError):
+                buff.budgeted_case({}, max_pairs=invalid)

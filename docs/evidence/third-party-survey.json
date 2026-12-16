@@ -61,26 +61,28 @@
       "import_sites": 1
     },
     "btk": {
-      "attribute_uses": 2,
+      "attribute_uses": 3,
       "attributes": {
-        "find_browser": 2
+        "find_browser": 2,
+        "serve_static": 1
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 2,
+          "attribute_uses": 3,
           "attributes": {
-            "find_browser": 2
+            "find_browser": 2,
+            "serve_static": 1
           },
           "dynamic_import_sites": 0,
           "files": 2,
-          "import_sites": 2
+          "import_sites": 3
         }
       },
       "declared": [],
-      "distinct_attributes": 1,
+      "distinct_attributes": 2,
       "dynamic_import_sites": 0,
       "files": 2,
-      "import_sites": 2
+      "import_sites": 3
     },
     "btklib": {
       "attribute_uses": 55,
@@ -941,7 +943,7 @@
       "import_sites": 2
     },
     "pysaiyanweboo": {
-      "attribute_uses": 25,
+      "attribute_uses": 26,
       "attributes": {
         "add_back_nav": 1,
         "bundle_css": 1,
@@ -955,11 +957,12 @@
         "scroll_html": 1,
         "stat_tiles": 1,
         "table": 1,
-        "theme_switch_html": 1
+        "theme_switch_html": 1,
+        "views_html": 1
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 25,
+          "attribute_uses": 26,
           "attributes": {
             "add_back_nav": 1,
             "bundle_css": 1,
@@ -973,11 +976,12 @@
             "scroll_html": 1,
             "stat_tiles": 1,
             "table": 1,
-            "theme_switch_html": 1
+            "theme_switch_html": 1,
+            "views_html": 1
           },
           "dynamic_import_sites": 0,
           "files": 3,
-          "import_sites": 4
+          "import_sites": 5
         }
       },
       "declared": [
@@ -987,13 +991,13 @@
           "name": "pysaiyanweboo"
         }
       ],
-      "distinct_attributes": 13,
+      "distinct_attributes": 14,
       "dynamic_import_sites": 0,
       "files": 3,
-      "import_sites": 4
+      "import_sites": 5
     },
     "pytest": {
-      "attribute_uses": 1651,
+      "attribute_uses": 1652,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1005,7 +1009,7 @@
         "hookimpl": 1,
         "importorskip": 9,
         "mark.parametrize": 382,
-        "mark.skipif": 15,
+        "mark.skipif": 16,
         "mark.usefixtures": 3,
         "param": 1,
         "raises": 664,
@@ -1040,14 +1044,14 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 102,
+          "attribute_uses": 103,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
             "fixture": 7,
             "importorskip": 1,
             "mark.parametrize": 25,
-            "mark.skipif": 5,
+            "mark.skipif": 6,
             "raises": 60
           },
           "dynamic_import_sites": 0,
@@ -1615,11 +1619,12 @@
     },
     {
       "attributes": {
-        "find_browser": 1
+        "find_browser": 1,
+        "serve_static": 1
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/check_heatmap_png.py",
-      "import_sites": 1,
+      "import_sites": 2,
       "package": "btk",
       "tree": "dragowing"
     },
@@ -1779,11 +1784,12 @@
     },
     {
       "attributes": {
-        "add_back_nav": 1
+        "add_back_nav": 1,
+        "views_html": 1
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_heatmap_page.py",
-      "import_sites": 1,
+      "import_sites": 2,
       "package": "pysaiyanweboo",
       "tree": "dragowing"
     },
@@ -1791,7 +1797,7 @@
       "attributes": {
         "fixture": 1,
         "mark.parametrize": 2,
-        "mark.skipif": 3
+        "mark.skipif": 4
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_heatmap_page.py",

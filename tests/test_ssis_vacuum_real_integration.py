@@ -201,14 +201,17 @@ class C004RealVacuumPipeline(unittest.TestCase):
                 self.assertEqual(result[field], rows[-1][field])
         series = [{"name": key, "x": facts["time_s"], "y": [r[key] for r in rows]}
                   for key in ("x1_m", "x2_m")]
-        spec = dragowing.gif_series_figure(series, frames=len(grid), x_title="time (s)", y_title="x (m)")
+        # Progressive series start with a segment. Each frame adds exactly
+        # one interval, including the initial point in the first segment.
+        intervals = len(grid) - 1
+        spec = dragowing.gif_series_figure(series, frames=intervals, x_title="time (s)", y_title="x (m)")
         self.assertEqual([{k: t[k] for k in ("name", "x", "y")} for t in spec["data"]], series)
         self.assertEqual(spec["layout"]["xaxis"]["title"]["text"], "time (s)")
         self.assertEqual(spec["layout"]["yaxis"]["title"]["text"], "x (m)")
         gif = dragowing.figure_gif(spec)
         (self.outdir / "displacement.gif").write_bytes(gif)
         self.assertTrue(gif.startswith(b"GIF89a") and gif.endswith(b";"))
-        self.assertEqual(gif.count(bytes.fromhex("21 f9 04")), len(grid))
+        self.assertEqual(gif.count(bytes.fromhex("21 f9 04")), intervals)
 
         with self.assertRaises(ValueError):
             compare(rows[:-1])

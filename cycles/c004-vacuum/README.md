@@ -64,7 +64,9 @@ to SSIS `coupled_modes_state`. SSIS `compare_waveforms` and PythDRagoras
 check both positions, both velocities, energy and the ordered time grid.
 The all-step energy bound uses the FFSS diagnostic across 4,096 integration
 steps. The simulation file and comparison are linked by OnTautoLogy digest.
-DRAgoWing renders the sampled displacements as a 33-frame GIF.
+DRAgoWing renders the 32 intervals between the 33 displacement samples.
+The first GIF frame joins 0 and 0.125 s. Each following frame adds one
+interval up to 4 s. The playback delay is independent of simulation time.
 Provider suites retain the independent physics and convergence checks.
 
 After pytest succeeds, both CI routes verify real case names in JUnit

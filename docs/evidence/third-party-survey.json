@@ -18,11 +18,11 @@
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 1236
+      "line": 1235
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 1226
+      "line": 1225
     },
     {
       "file": "nagoyaction/vendor/aoi/scripts/shrink_polars.py",
@@ -61,28 +61,28 @@
       "import_sites": 1
     },
     "btk": {
-      "attribute_uses": 3,
+      "attribute_uses": 4,
       "attributes": {
         "find_browser": 2,
-        "serve_static": 1
+        "serve_static": 2
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 3,
+          "attribute_uses": 4,
           "attributes": {
             "find_browser": 2,
-            "serve_static": 1
+            "serve_static": 2
           },
           "dynamic_import_sites": 0,
           "files": 2,
-          "import_sites": 3
+          "import_sites": 4
         }
       },
       "declared": [],
       "distinct_attributes": 2,
       "dynamic_import_sites": 0,
       "files": 2,
-      "import_sites": 3
+      "import_sites": 4
     },
     "btklib": {
       "attribute_uses": 55,
@@ -997,7 +997,7 @@
       "import_sites": 5
     },
     "pytest": {
-      "attribute_uses": 1655,
+      "attribute_uses": 1660,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1008,11 +1008,11 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 382,
+        "mark.parametrize": 383,
         "mark.skipif": 16,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 667,
+        "raises": 671,
         "skip": 6
       },
       "by_tree": {
@@ -1044,15 +1044,15 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 103,
+          "attribute_uses": 108,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
             "fixture": 7,
             "importorskip": 1,
-            "mark.parametrize": 25,
+            "mark.parametrize": 26,
             "mark.skipif": 6,
-            "raises": 60
+            "raises": 64
           },
           "dynamic_import_sites": 0,
           "files": 14,
@@ -1624,11 +1624,11 @@
     {
       "attributes": {
         "find_browser": 1,
-        "serve_static": 1
+        "serve_static": 2
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/check_heatmap_png.py",
-      "import_sites": 2,
+      "import_sites": 3,
       "package": "btk",
       "tree": "dragowing"
     },
@@ -1742,9 +1742,9 @@
     {
       "attributes": {
         "importorskip": 1,
-        "mark.parametrize": 2,
+        "mark.parametrize": 3,
         "mark.skipif": 1,
-        "raises": 6
+        "raises": 7
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_ffss.py",
@@ -1757,7 +1757,7 @@
         "approx": 1,
         "fixture": 1,
         "mark.parametrize": 1,
-        "raises": 18
+        "raises": 20
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_figures.py",
@@ -1812,7 +1812,7 @@
     {
       "attributes": {
         "mark.parametrize": 8,
-        "raises": 9
+        "raises": 10
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_overlap_stdlib.py",

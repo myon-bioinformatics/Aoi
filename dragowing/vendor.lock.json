@@ -40,7 +40,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "52e87aa2de9d0f0ce9e43b0538ae74cbe0f29950",
+      "commit": "03a0282748561a9b0fe26403eb2479d5b7a7af2b",
       "source": "tools/fleet_check.py",
       "destination": "vendor/fleet_check.py",
       "blob_sha": "56fca8e7c0b4b6f865c6c000a7e39254528938b5",
@@ -58,11 +58,11 @@
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "c9fd0cd3fae8c52c53257abe9cef96fe2f9fbff0",
+      "commit": "111caa1f3f500ce202a045bcad9f8ed1a01eaeef",
       "source": "markdown.py",
       "destination": "vendor/markdown/markdown.py",
-      "blob_sha": "12b6bd2ef0e0932f1c2804e3c96a6c66e7655db2",
-      "sha256": "3aa4e34b74545e7fe3317d8624c41f4e4ed841c8145031f47bb79674546d4d94"
+      "blob_sha": "b2dbaa32b2f97afb1d3d1ebd4443a54d32a54681",
+      "sha256": "85a66816a0c8d5b756792161ebd7175ef7e01251ff647015ea4b0120f9126d5f"
     },
     {
       "repository": "myon-bioinformatics/PythDRagoras",
@@ -76,7 +76,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "52e87aa2de9d0f0ce9e43b0538ae74cbe0f29950",
+      "commit": "03a0282748561a9b0fe26403eb2479d5b7a7af2b",
       "source": "tools/stdlib_min/plotly_min.py",
       "destination": "vendor/tools/stdlib_min/plotly_min.py",
       "blob_sha": "dad65f674893d268b2bd494932c4460e0472e876",
@@ -85,11 +85,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "52e87aa2de9d0f0ce9e43b0538ae74cbe0f29950",
+      "commit": "03a0282748561a9b0fe26403eb2479d5b7a7af2b",
       "source": "templates/agents/DRAgoWing.md",
       "destination": "AGENTS.md",
-      "blob_sha": "11dee6db8e6e566b8099d73117b6f558ac4a598d",
-      "sha256": "1c1abf7d7c2a58a91e81463416ef86e207401427fafcadbaa2a37e2d2c3ec093"
+      "blob_sha": "8b2efc91cd1e384bfe17d250a921f462518ebce7",
+      "sha256": "2f0a2547da69e24e75f63865a555dafb8a5a0d1fda003691b760ef031b20bfbc"
     },
     {
       "repository": "myon-bioinformatics/yourself",

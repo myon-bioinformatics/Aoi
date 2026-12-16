@@ -660,16 +660,29 @@ def test_child_heads_report_keeps_original_command_status_and_json(tmp_path):
         assert ("## Child heads" in summary.read_text(encoding="utf-8")) == (status == 0)
 
 
+def test_registry_git_environment_does_not_bootstrap_cli_args():
+    import runpy
+
+    with patch.object(aoi_paths, "load_cli_args", wraps=aoi_paths.load_cli_args) as load:
+        checks = runpy.run_path(repo_checks.__file__)
+        assert checks["_git_env"]()["GIT_TERMINAL_PROMPT"] == "0"
+        load.assert_not_called()
+        identity = checks["github_identity"]()
+        load.assert_called_once_with()
+    assert identity is repo_checks.github_identity()
+
+
 def test_ci_node_floor_delegates_to_the_locked_resolver():
     import ci_checks
 
-    with patch.object(ci_checks.repo_checks.cli, "resolve_node", return_value="node") as resolve:
+    cli = aoi_paths.load_cli_args()
+    with patch.object(cli, "resolve_node", return_value="node") as resolve:
         assert ci_checks.main(["node-floor"]) == 0
         resolve.assert_called_once_with("node")
     for version in (b"v25.9.0", b"invalid"):
         outcome = SimpleNamespace(returncode=0, stdout=version, stderr=b"")
         with patch.object(ci_checks.subprocess, "run", return_value=outcome):
-            with unittest.TestCase().assertRaises(ci_checks.repo_checks.cli.NodeNotFoundError):
+            with unittest.TestCase().assertRaises(cli.NodeNotFoundError):
                 ci_checks.main(["node-floor"])
 
 

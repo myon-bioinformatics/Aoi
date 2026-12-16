@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from check_child_heads import URL_TEMPLATE, _git, _git_bytes, _reject_legacy_vendor_consumers, validate_heads
-from repo_checks import resolve_main, cli
+from repo_checks import load_cli_args, resolve_main
 
 
 SCHEMA = "aoi-subtree-sync/1"
@@ -121,6 +121,7 @@ def resolve_snapshot_conflict(root: Path, before: str, tip: str, prefix: str,
 def provider_gate():
     """Use the same trusted parent snapshot as the scheduled vendor gate."""
     tools = Path(os.environ["RUNNER_TEMP"]) / "follow-main-tools" / "tools"
+    cli = load_cli_args()
     cli.load_vendored("repo_cli", tools / "repo_cli.py")
     status = cli.load_vendored("aoi_parent_ci_status", tools / "ci_status.py")
     vendor = cli.load_vendored("aoi_parent_vendor_sync", tools / "vendor_sync.py")

@@ -33,7 +33,7 @@ DRAgoWing は、渡された数値・節点・辺を図にする標準ライブ�
 | 行列・共通の色範囲による比較 | `matrix_figure`、`matrix_colors`（色のみ） | `matrix` |
 | 関係・対応・中心と周辺・列配置 | `graph_figure`、座標用の `graph_spine_positions` / `graph_lane_positions` | `graph` |
 | 行列の値を高さとして表示 | `grid_height_figure` | `grid-height` |
-| 基準点と図形要素による 2D/3D 空間描写 | `spatial_figure` | `spatial` |
+| 基準点と図形要素による 2D/3D 空間描写（座標計算は SSIS） | `spatial_figure` | `spatial` |
 
 単一・複数の系列は同じ系列構築処理、単独・積み上げ棒は同じ棒の構築処理を使います。
 中心付きの図や前後の対応図も `graph` の配置・表示設定です。
@@ -253,6 +253,16 @@ Excel (`.xlsx`) は数式・行列ラベルを保持する編集用の入出力�
 
 数値行列から同じシーンを CLI で生成するには `python -S dragowing.py --heatmap matrix.json > scene.json`。
 `heatmap_scene(source)` が数値行列・Plotly heatmap から編集用シーンへの正規変換口。原本を保持し、編集用の値と軸ラベルは独立したコピーにする。軸ラベルが未指定または null の場合は位置番号を使用する。
+
+### 3D 空間図で複数の軌跡を同時に追う
+
+`spatial_figure(dims=3, elements=..., timeline=...)` の各観測は
+`{"label":"1 s・流速 1 m/s・流量 2 L/s","paths":{"水":[[1,0,1.5],[2,0,1]],"麺":[[0,0,2],[1,0,1.5]]}}`
+の形でリストに並べる。各キーは一意な名前を付けた polyline とし、先頭の座標は初期図に合わせる。
+全観測で同じ系列を指定する。樋など paths に入れない要素と軸の範囲は固定される。
+流速と流量は呼出元の観測値を使う。表示順は入力順で、秒以外にターンも使える。
+Plotly ホスト（figure_block）では標準スライダーで観測を選び、端末では全観測を表で読む。
+自動再生や静的 HTML フェンスの 3D 投影は行わない。
 
 ## 🕸️ 節点と辺（2D / 3D）
 
@@ -475,6 +485,8 @@ SVG/GIFの文書への埋め込みは同じHTML入口が担当し、Markdown側�
 （`markdown_to_terminal(source, fence_renderers={"dragowing-figure": figure_fence_text})`）。
 入口は同じ `figure_fence_spec` で、棒は █、系列は ▁▂▃▄▅▆▇█、行列と高さは濃淡、
 メーターは目盛りの ●、関係図は辺の一覧です。色は付けません。
+空間図（`spatial`）では、SSIS が解決・標本化した描画座標を図形ごとに全点表示し、
+2D/3D の軸名・単位、点順、重複点を保持します。端末用に再計算は行いません。
 
 🎚️ `series` と `multi-series` の線グラフは、x をボタンで選ぶのではなく、図の下の読み値の帯を
 横にスクロールしてなめらかに動かします（スクロールの位置がそのまま x。`scroll-snap` で各点に止まる）。
@@ -693,6 +705,8 @@ displaying host time. The clock figure, SVG, TOON/Markdown and terminal
 text share that observation; the caller supplies subsequent samples.
 
 ### 軸と行列の対応
+
+`multi-series` の各系列には `series` と同じ `point_labels`（点数と同じ長さの文字列配列）を指定できる。端末の観測表では対象系列の隣に点ラベルを表示する。
 
 `series`・`multi-series`・`matrix` の args に共通の `axes` を指定できる。
 横軸 x と縦軸 y にそれぞれ label と type を指定し、単位がある場合だけ unit を添える。

@@ -35,6 +35,7 @@ SOURCES["vendor/yourself/yourself.py"] = ("myon-bioinformatics/yourself", "yours
 SOURCES["vendor/yourself/LICENSE"] = ("myon-bioinformatics/yourself", "LICENSE")
 SOURCES["vendor/sakanalytics/metrics.py"] = ("myon-bioinformatics/SakAnalytics", "sakalib/metrics.py")
 SOURCES["vendor/sakanalytics/LICENSE"] = ("myon-bioinformatics/SakAnalytics", "LICENSE")
+SOURCES["vendor/ssislib/spatial_paths.py"] = ("myon-bioinformatics/SciSeqInfSuites", "ssislib/spatial_paths.py")
 for path in ("LICENSE", "ironlib/__init__.py", "ironlib/xlsx_spec.py", "ironlib/xlsx_ooxml.py",
              "ironlib/xml_structure.py", "ironlib/delimited.mjs", "ironlib/json_structure.py"):
     SOURCES[f"vendor/ironmate/{path}"] = ("myon-bioinformatics/Ironmate", path)

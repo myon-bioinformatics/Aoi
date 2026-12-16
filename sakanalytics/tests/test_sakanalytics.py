@@ -530,6 +530,37 @@ def test_paired_sample_summary_equal_means_hide_tail_regression():
     assert report["directions"]["equal"]["numerator"] == 0
 
 
+def test_observation_conditions_handoff_keeps_incomparable_and_unknown_pairs():
+    # The caller declares matching observation conditions. PythDRagoras
+    # evaluates them; this module aggregates only eligible measured pairs.
+    provider = _cli_args.load_vendored("saka_test_conditions", ROOT / "vendor/conditions.py")
+    baseline = {"unit": "ns", "python": "3.12", "workload": "diagnose", "runner": "linux"}
+    declared = {key: {"col": key, "op": "==", "value": value}
+                for key, value in baseline.items()}
+    observations = [
+        ("same", baseline, 10, 8),
+        ("different_unit", {**baseline, "unit": "ms"}, 10, 1),
+        ("unknown_runtime", {**baseline, "python": None}, 10, 1),
+        ("different_workload", {**baseline, "workload": "fingerprint"}, 10, 1),
+    ]
+    pairs, statuses = [], []
+    for identifier, facts, before, after in observations:
+        verdicts = provider.compare_conditions(facts, declared).values()
+        comparable = False if False in verdicts else None if None in verdicts else True
+        pairs.append((identifier, before, after) if comparable is True
+                     else (identifier, None, None))
+        statuses.append((identifier, comparable, after < before if comparable is True else None))
+    summary = ep.paired_sample_summary(pairs)
+    assert summary["total_pairs"] == 4
+    assert summary["matched_pairs"] == 1
+    assert summary["difference"]["median"] == -2
+    assert summary["missing"]["both"] == ["different_unit", "unknown_runtime", "different_workload"]
+    stratified = ep.conditional_observed_proportion(statuses)
+    assert stratified["cells"]["true"]["true"] == 1
+    assert stratified["cells"]["false"]["unknown"] == 2
+    assert stratified["cells"]["unknown"]["unknown"] == 1
+
+
 def test_paired_sample_summary_missing_pairs_are_not_zero_or_failure():
     report = ep.paired_sample_summary([
         ("a", 1, 1), ("b", None, 2), ("c", 3, None), ("d", None, None),

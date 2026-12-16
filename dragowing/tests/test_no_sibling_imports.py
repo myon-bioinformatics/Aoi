@@ -24,6 +24,10 @@ KNOWN_EXCEPTIONS = {
     ("tests/test_fleet.py", "path:scripts/ci_checks.py"),
     # Explicit cross-repository replay of Aoi’s one recorded consumer, in a disposable checkout.
     ("tests/test_overlap_stdlib.py", "path:scripts/stdlib_min.py"),
+    # Ironmate is an immutable reviewed source bundle in the browser room;
+    # only its own modules can import the vendored package name.
+    ("vendor/ironmate/ironlib/xlsx_ooxml.py", "import:ironlib"),
+    ("vendor/ironmate/ironlib/xml_structure.py", "import:ironlib"),
     # The locked pages dependency is used only by the heatmap builder and its direct regression.
     ("scripts/build_heatmap_page.py", "import:pysaiyanweboo"),
     ("tests/test_heatmap_page.py", "import:pysaiyanweboo"),

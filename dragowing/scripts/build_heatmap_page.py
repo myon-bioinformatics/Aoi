@@ -2,7 +2,7 @@
 scripts/build_heatmap_page.py`` writes it to stdout).
 
 Its parts are PySaiyanWeBoo's, the pinned ``pysaiyanweboo`` (📦 the ``pages`` group in pyproject.toml): the stylesheet (``bundle_css``), the theme switch, the stat tiles and the browser modules (ui.js,
-scroll.js, records.js for the drafts, imagestudio.js for PNG Base64 and heatmap colors). Only the heatmap controls,
+scroll.js, records.js for the drafts, imagestudio.js for PNG Base64 and heatmap colors). The lazy Excel path uses the same PSWB/MAKIMONO Python room and pinned Ironmate sources. Only the heatmap controls,
 axes, and other page-specific behavior live here; the browser matrix parser is the existing PSWB imagestudio module.
 """
 import json
@@ -57,7 +57,7 @@ a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizi
 
 # 🧩 Named PSWB exports used by this page; scroll.js also binds [data-ui-scroll] on load.
 MODULES = (("ui.js", ("copyText", "bindTheme")), ("scroll.js", ("refreshScroll",)), ("records.js", ("bindDrafts", "downloadText")),
-           ("theme.js", ("contrast",)),
+           ("theme.js", ("contrast",)), ("async-task.js", ("pythonRoom",)),
            ("imagestudio.js", ("heatmapColor", "pngPayload", "matrix", "textLayout", "textFont")))
 
 PAGE = r"""<!doctype html>
@@ -101,7 +101,7 @@ PAGE = r"""<!doctype html>
       </div>
       <div>
         <label for="file">ファイルを開く（2 MB 以下）</label>
-        <input class="ui-input" id="file" data-chrome-io="🌡️ 行列・CSV・Plotly JSON" type="file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/tab-separated-values">
+        <input class="ui-input" id="file" data-chrome-io="🌡️ 行列・CSV・Plotly JSON・Excel" type="file" accept=".json,.csv,.tsv,.txt,.xlsx,application/json,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
       </div>
       <div id="trace-wrap" hidden>
         <label for="trace-index">Plotly トレース</label>
@@ -181,8 +181,9 @@ PAGE = r"""<!doctype html>
 
 <section class="ui-panel" aria-labelledby="export-heading">
   <h2 id="export-heading">エクスポート・Image Studio 連携</h2>
-  <p class="ui-muted">matrix.json は元の順序と数式を保ち、再編集できます。CSV は表示順の計算結果です。</p>
   <p id="downloads" class="hm-actions"></p>
+  <p class="ui-muted">CSV は表示順の計算値。Excel・行列 JSON は元の行列順で式とラベルを保存します（A1 は Excel の B2）。Excel は初回のみ既存の Python 実行環境を読み込みます。</p>
+  <button type="button" class="ui-button" id="xlsx-save" data-chrome-io="📊 Excel" disabled>Excel を保存</button>
   <div class="hm-actions" id="copy-actions" hidden>
     <button type="button" class="ui-button" id="copy-svg" data-chrome-io="📋 SVG">SVG をコピー</button>
     <button type="button" class="ui-button" id="copy-scene" data-chrome-io="📋 シーン JSON">シーン JSON をコピー</button>
@@ -216,6 +217,7 @@ PAGE = r"""<!doctype html>
 </section>
 </main>
 
+<script type="application/json" id="xlsx-sources">__XLSX_SOURCES__</script>
 __SCRIPTS__
 </body>
 </html>"""
@@ -258,6 +260,7 @@ SCRIPT = r"""(() => {
   const urls = [];
   let lastState = null;
   let lastPngPayload = null;
+  let excelRoom = null, excelBusy = false;
 
   function setStatus(text, isError = false) {
     const node = el("status");
@@ -281,6 +284,7 @@ SCRIPT = r"""(() => {
     el("downloads").replaceChildren();
     el("data-table").replaceChildren();
     lastState = null;
+    el("xlsx-save").disabled = true;
     lastPngPayload = null;
     for (const url of urls.splice(0)) URL.revokeObjectURL(url);
   }
@@ -426,9 +430,26 @@ SCRIPT = r"""(() => {
     AVERAGE: v => v.length ? v.reduce((a, b) => a + b, 0) / v.length : null,
     MIN: v => v.length ? Math.min(...v) : null, MAX: v => v.length ? Math.max(...v) : null,
   };
-  const SCALARS = { ABS: ([x]) => Math.abs(x), SQRT: ([x]) => Math.sqrt(x), ROUND: ([x, n = 0]) => Math.round(x * 10 ** n) / 10 ** n };
+  function excelRound(x, n = 0) {
+    const shift = (v, places) => {
+      const [digits, exponent = "0"] = String(v).split("e");
+      return Number(digits + "e" + (Number(exponent) + places));
+    };
+    if (!Number.isFinite(x) || !Number.isFinite(n)) fail("ROUND の引数は有限の数値にしてください");
+    n = Math.trunc(n);
+    if (n > 324) return x;
+    if (n < -324) return 0;
+    const scaled = shift(Math.abs(x), n);
+    if (!Number.isFinite(scaled)) return x;
+    if (scaled === 0) return 0;
+    return Math.sign(x) * shift(Math.round(scaled), -n);
+  }
+  const SCALARS = { ABS: ([x]) => Math.abs(x), SQRT: ([x]) => Math.sqrt(x), ROUND: ([x, n = 0]) => excelRound(x, n) };
 
   function evaluateSheet(raw) {
+    if (!Array.isArray(raw) || !raw.length || !Array.isArray(raw[0]) || !raw[0].length ||
+        raw.length * raw[0].length > 4096 || raw.some(row => !Array.isArray(row) || row.length !== raw[0].length))
+      fail("1〜4096セルの長方形の数値行列が必要です");
     const values = raw.map(row => row.map(() => undefined)), busy = new Set();
     let formulas = 0;
     function cell(r, c, at) {
@@ -497,7 +518,7 @@ SCRIPT = r"""(() => {
       function primary() {
         const t = tokens[at++];
         if (!t) fail(`${name}: 式が途中で終わっています`);
-        if ("num" in t) return t.num;
+        if ("num" in t) { if (!Number.isFinite(t.num)) fail(`${name}: 値が有限ではありません`); return t.num; }
         if (t.ref) return cell(t.ref[0], t.ref[1], name);
         if (t.fn in AGGREGATES) return AGGREGATES[t.fn](args().flat().filter(v => v !== null));
         if (t.fn in SCALARS) { const v = args().map(a => a[0]); return v.includes(null) ? null : SCALARS[t.fn](v); }
@@ -1003,7 +1024,8 @@ SCRIPT = r"""(() => {
       const evaluated = evaluateSheet(raw);
       sheet = { parsed, raw };
       let data = ui.matrix(withMatrix(matrixSource, evaluated.values));
-      const matrix = { z: raw, x: data.xlabels, y: data.ylabels };
+      // A view transform never changes the authored formula coordinate system.
+      const rawMatrix = { z: clone(raw), x: clone(data.xlabels), y: clone(data.ylabels) };
       data = transformData(data, el("transpose").checked, el("flip-y").checked);
 
       const zminRaw = el("zmin").value.trim(), zmaxRaw = el("zmax").value.trim();
@@ -1034,12 +1056,13 @@ SCRIPT = r"""(() => {
       const sceneText = JSON.stringify(scene, null, 2);
       const svgText = serializeSVGForExport(svg);
       const csvText = toCSV(data);
-      lastState = { sceneText, svgText, csvText, mdText: toMarkdown(data) };
+      lastState = { sceneText, svgText, csvText, mdText: toMarkdown(data), rawMatrix };
+      el("xlsx-save").disabled = excelBusy;
 
       download("scene.json", new Blob([sceneText], { type: "application/json" }), "🧩 シーン JSON");
       download("heatmap.svg", new Blob([svgText], { type: "image/svg+xml" }), "🖼 SVG");
-      download("matrix.json", new Blob([JSON.stringify(matrix)], { type: "application/json" }), "行列 JSON（元の順序・数式付き）");
       download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));
+      download("matrix.json", new Blob([JSON.stringify(rawMatrix)], { type: "application/json" }), "行列 JSON（元の順序・数式付き）");
 
       renderStatsAndLegend(data, paletteLabel);
       renderTable(data, el("transpose").checked, el("flip-y").checked);
@@ -1092,12 +1115,77 @@ SCRIPT = r"""(() => {
     draw();
   };
 
+  // Existing shared worker; no Python runtime load on ordinary CSV/SVG use.
+  async function excelCall(name, arg) {
+    if (location.protocol === "file:") fail("Excel の入出力は HTTP(S) で開いてください");
+    if (!excelRoom?.ready) {
+      const sources = URL.createObjectURL(new Blob([el("xlsx-sources").textContent], {type: "application/json"}));
+      try {
+        excelRoom = ui.pythonRoom({runtime: "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/", sources, module: "ironlib.xlsx_ooxml"});
+        await excelRoom.boot();
+      } finally { URL.revokeObjectURL(sources); }
+    }
+    return excelRoom.call(name, [arg]);
+  }
+
+  async function excelOperation(work) {
+    if (excelBusy) return;
+    excelBusy = true;
+    el("file").disabled = el("xlsx-save").disabled = true;
+    setStatus("Excel を処理しています…");
+    try { await work(); }
+    catch (error) { setStatus(error.message, true); }
+    finally {
+      excelBusy = false;
+      el("file").disabled = false;
+      el("xlsx-save").disabled = !lastState;
+    }
+  }
+
+  el("xlsx-save").onclick = () => lastState && excelOperation(async () => {
+    const snapshot = lastState;
+    const b64 = await excelCall("matrix_to_base64", JSON.stringify(snapshot.rawMatrix));
+    if (snapshot !== lastState) fail("行列が変更されました。もう一度保存してください");
+    const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
+    const link = document.createElement("a");
+    link.download = "heatmap.xlsx";
+    link.href = URL.createObjectURL(new Blob([bytes], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+    try { link.click(); } finally { setTimeout(() => URL.revokeObjectURL(link.href), 1000); }
+    setStatus("Excel を保存しました（元の行列順・数式付き）");
+  });
+
+  async function openExcel(file) {
+    const before = el("source").value, format = el("format").value;
+    const b64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(",")[1]);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    const source = JSON.parse(await excelCall("matrix_from_base64", b64));
+    // Validate before replacing the input/draft. A circular or otherwise
+    // unsupported formula keeps the previous source and its output intact.
+    ui.matrix(withMatrix(source, evaluateSheet(source.z).values));
+    if (el("source").value !== before || el("format").value !== format)
+      fail("入力が変更されました。もう一度開いてください");
+    el("source").value = JSON.stringify(source, null, 2);
+    el("format").value = "json";
+    draw();
+  }
+
   el("file").onchange = async event => {
     const file = event.target.files[0];
     if (!file) return;
     try {
-      if (file.size > 2000000) fail("ファイルは2MB以下にしてください");
       const name = file.name.toLowerCase();
+      if (name.endsWith(".xlsx")) {
+        await excelOperation(() => {
+          if (file.size > 2000000) fail("ファイルは2MB以下にしてください");
+          return openExcel(file);
+        });
+        return;
+      }
+      if (file.size > 2000000) fail("ファイルは2MB以下にしてください");
       if (name.endsWith(".csv")) el("format").value = "csv";
       else if (name.endsWith(".tsv")) el("format").value = "tsv";
       else if (name.endsWith(".json")) el("format").value = "json";
@@ -1124,10 +1212,16 @@ def page() -> str:
                            ("欠測 (null)", "—", "透明セル")))
     modules = "".join(ui.module_script(ui.js_source(name) + (
         f"\nObject.assign(globalThis.PySaiyanWeBoo ??= {{}}, {{ {', '.join(names)} }});\n" if names else "")) for name, names in MODULES)
+    ironmate = ROOT / "vendor" / "ironmate" / "ironlib"
+    sources = {f"ironlib/{file}": (ironmate / file).read_text(encoding="utf-8")
+               for file in ("__init__.py", "xlsx_spec.py", "xlsx_ooxml.py", "xml_structure.py")}
+    # A standalone page (including Portfolio embedding) carries only reviewed
+    # provider source, not an additional document, API endpoint or Python engine.
     script = SCRIPT.replace("__PALETTE__", json.dumps(PALETTE))
     return (PAGE.replace("__STYLE_CSS__", css)
             .replace("__THEME_SWITCH__", ui.theme_switch_html(control="select", legend="テーマ"))
             .replace("__STATS__", f'<div id="stats" hidden>{stats}</div>')
+            .replace("__XLSX_SOURCES__", json.dumps(sources).replace("<", r"\u003c"))
             .replace("__SCRIPTS__", modules + ui.module_script(script)))
 
 

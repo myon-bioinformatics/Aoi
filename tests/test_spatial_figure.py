@@ -16,6 +16,48 @@ from dragowing import (
 
 
 class SpatialFigureTests(unittest.TestCase):
+    def test_fixed_channel_and_synchronized_paths(self):
+        channel = [[0, 0, 2], [4, 0, 0]]
+        a, b = [[0, 0, 2], [1, 0, 1.5]], [[1, 0, 1.5], [2, 0, 1]]
+        elements = [dict(type="polyline", name=n, points=p)
+                    for n, p in [("樋", channel), ("水", a), ("麺", b)]]
+        timeline = [dict(label="0 s", paths={"水": a, "麺": b}),
+                    dict(label="1 s・流速 1 m/s・流量 2 L/s", paths={"麺": a, "水": b})]
+        args = dict(dims=3, elements=elements, timeline=timeline)
+        spec = spatial_figure(**args)
+        step = spec["layout"]["sliders"][0]["steps"][1]
+        self.assertEqual(step["args"][1], [1, 2])
+        self.assertEqual(step["args"][0]["x"], [[1, 2], [0, 1]])
+        self.assertEqual(spec["data"][0]["z"], [2, 0])
+        self.assertLess(spec["layout"]["scene"]["zaxis"]["range"][0], 0)
+        source = json.dumps(dict(kind="spatial", args=args))
+        self.assertEqual(figure_fence_spec(source), spec)
+        self.assertIn("流量 2 L/s", figure_fence_text(source))
+        for paths in ({"水": a}, {"水": a, "麺": [[0, 0], [1, 1]]}, {"水": a, "樋": b}):
+            timeline[1]["paths"] = paths
+            with self.assertRaises(ValueError):
+                spatial_figure(**args)
+
+    def test_timeline_terminal_uses_resolved_coordinates_not_raw_anchors(self):
+        anchors = {"入口": [0, 0, 2], "出口": [4, 0, 0]}
+        initial = ["入口", {"anchor": "入口", "offset": [1, 0, -0.5]}]
+        moved = [{"anchor": "出口", "offset": [-1, 0, 0.5]}, "出口"]
+        args = dict(dims=3, anchors=anchors, elements=[
+            dict(type="polyline", name="樋", points=["入口", "出口"]),
+            dict(type="polyline", name="水", points=initial)],
+            x_title="距離 (m)", y_title="幅 (m)", z_title="高さ (m)",
+            timeline=[dict(label="0 turn", paths={"水": initial}),
+                      dict(label="1 turn", paths={"水": moved})])
+        source = json.dumps(dict(kind="spatial", args=args))
+        spec = figure_fence_spec(source)
+        text = figure_fence_text(source)
+        self.assertIn("観測 | 系列 | # | 距離 (m) | 幅 (m) | 高さ (m)", text)
+        self.assertIn("1 turn | 水 | 0 | 3.0 | 0.0 | 0.5", text)
+        self.assertIn("1 turn | 水 | 1 | 4.0 | 0.0 | 0.0", text)
+        self.assertEqual(spec["layout"]["sliders"][0]["steps"][1]["args"][1], [1])
+        self.assertEqual(spec["data"][0]["x"], [0.0, 4.0])
+        self.assertNotIn("offset", text)
+
     def test_2d_anchors_offsets_bezier_polygon_and_circle_svg(self):
         anchors = {"O": [0, 0], "A": [4, 0], "B": [4, 3]}
         elements = [

@@ -254,6 +254,16 @@ Excel (`.xlsx`) は数式・行列ラベルを保持する編集用の入出力�
 数値行列から同じシーンを CLI で生成するには `python -S dragowing.py --heatmap matrix.json > scene.json`。
 `heatmap_scene(source)` が数値行列・Plotly heatmap から編集用シーンへの正規変換口。原本を保持し、編集用の値と軸ラベルは独立したコピーにする。軸ラベルが未指定または null の場合は位置番号を使用する。
 
+### 3D 空間図で複数の軌跡を同時に追う
+
+`spatial_figure(dims=3, elements=..., timeline=...)` の各観測は
+`{"label":"1 s・流速 1 m/s・流量 2 L/s","paths":{"水":[[1,0,1.5],[2,0,1]],"麺":[[0,0,2],[1,0,1.5]]}}`
+の形でリストに並べる。各キーは一意な名前を付けた polyline とし、先頭の座標は初期図に合わせる。
+全観測で同じ系列を指定する。樋など paths に入れない要素と軸の範囲は固定される。
+流速と流量は呼出元の観測値を使う。表示順は入力順で、秒以外にターンも使える。
+Plotly ホスト（figure_block）では標準スライダーで観測を選び、端末では全観測を表で読む。
+自動再生や静的 HTML フェンスの 3D 投影は行わない。
+
 ## 🕸️ 節点と辺（2D / 3D）
 
 `graph_figure(nodes, edges, values, dims=2|3)` は分野を問わない節点と辺の図（Plotly の `scatter` / `scatter3d`）。FFSS の槽と管、ONTO の概念と関係を同じ形で描きます。量は色（`heat_color`）とホバー、位置は省くと 2D は円周・3D は球面。2D は `figure_svg` で SVG にもなります。

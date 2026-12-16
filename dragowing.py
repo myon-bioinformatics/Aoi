@@ -3052,7 +3052,7 @@ def _spatial_geometry():
 
 
 def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y_title="",
-                   z_title="", show_anchors=True, anchor_labels=True, margin=None):
+                   z_title="", show_anchors=True, anchor_labels=True, margin=None, timeline=None):
     """📐 基準点（anchors）と図形要素（elements）から 2D / 3D の空間図を描く。
 
     基準点・制御点・半径から SSIS の spatial_paths が生成した座標を、
@@ -3158,6 +3158,43 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
             "aspectmode": "data",
         }
         layout = {"scene": scene, "height": 570}
+
+    if timeline is not None:
+        if dims != 3 or not elements or not isinstance(timeline, list) or not timeline:
+            raise ValueError("timeline requires nonempty 3D observations")
+        steps = []
+        bounds = {a: [min(min(t[a]) for t in traces), max(max(t[a]) for t in traces)] for a in axes}
+        for frame in timeline:
+            if not isinstance(frame, dict) or set(frame) != {"label", "paths"}:
+                raise ValueError("each observation needs label and paths")
+            label, paths = frame["label"], frame["paths"]
+            if not isinstance(label, str) or not label.strip() or not isinstance(paths, dict) or not paths:
+                raise ValueError("expected a label and named paths")
+            if not steps:
+                names = [el.get("name") for el in elements]
+                if any(names.count(key) != 1 or not isinstance(key, str) for key in paths):
+                    raise ValueError("each moving path needs a unique element name")
+                moving = list(paths)
+                indices = [names.index(key) for key in moving]
+                if any(elements[j]["type"] != "polyline" for j in indices):
+                    raise ValueError("only polylines can move")
+            if paths.keys() != set(moving):
+                raise ValueError("moving paths must match across observations")
+            points = _spatial_geometry().spatial_paths(
+                anchors, [{"type": "polyline", "points": paths[key]} for key in moving], dims=3)["paths"]
+            update = {}
+            for k, axis in enumerate(axes):
+                update[axis] = [[p[k] for p in path] for path in points]
+                for j, values in zip(indices, update[axis], strict=True):
+                    if not steps and traces[j][axis] != values:
+                        raise ValueError("first observation must match the initial polylines")
+                    bounds[axis][0] = min(bounds[axis][0], min(values))
+                    bounds[axis][1] = max(bounds[axis][1], max(values))
+            steps.append(dict(method="restyle", label=escape(label), args=[update, indices]))
+        for axis, (low, high) in bounds.items():
+            pad = (high - low) * 0.05 or 0.5
+            scene[axis + "axis"]["range"] = [low - pad, high + pad]
+        layout["sliders"] = [dict(active=0, steps=steps, transition=dict(duration=0))]
 
     if title:
         layout["title"] = {"text": escape(title), **TITLE_LEFT}
@@ -3793,6 +3830,17 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
                 lines.append(f"- {ename} ({el['type']})")
                 table(headers, ((i, *point) for i, point in enumerate(
                     zip(*(trace[axis] for axis in axes), strict=True))))
+        if args.get("timeline"):
+            # Use the same resolved coordinates and trace indices as Plotly.
+            headers = ["観測", "系列", "#", *(args.get(axis + "_title") or axis for axis in axes)]
+            rows = []
+            for frame, step in zip(args["timeline"], spec["layout"]["sliders"][0]["steps"], strict=True):
+                update, indices = step["args"]
+                for offset, trace_index in enumerate(indices):
+                    name = elements[trace_index]["name"]
+                    rows.extend((frame["label"], name, i, *point) for i, point in enumerate(
+                        zip(*(update[axis][offset] for axis in axes), strict=True)))
+            table(headers, rows)
     if kind in ("bar", "stacked-bar"):
         for axis in ("x", "y"):
             if args.get(axis + "_title"):

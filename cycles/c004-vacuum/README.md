@@ -9,8 +9,8 @@ recorded initial and final frame energies.
 
 Requirements: Python >=3.12 and local checkouts of Aoi, SciSeqInfSuites
 and OnTautoLogy that contain the C004 implementation. The real integration lane
-and the full synchronization check use the same SciSeqInfSuites, OnTautoLogy
-and TalkCompress revisions in `scripts/ci_checks.py` (C004_SOURCES).
+and the full synchronization check use the same SciSeqInfSuites,
+FluidFullSpeedSimulation, OnTautoLogy and TalkCompress revisions in `scripts/ci_checks.py` (C004_SOURCES).
 The dedicated matrix owns real cases in primary CI. The synchronization
 gate executes those cases in the full suite on the candidate itself.
 Its receipts travel in follow-main-attempts, separately from matrix artifacts.
@@ -49,6 +49,32 @@ state to the independent SSIS energy and gradient, links each observation to
 its OnTautoLogy frame and checks the corresponding HTML frame input. The
 pair midpoint and monotone optimization energy are checked; this is not a
 physical-time energy-conservation test. The default sample remains stride 10.
+
+## Simulation integration checks
+
+The vacuum pipeline and the physical-time simulation exercise different
+contracts. With a seven-step limit and stride three, the optimizer must
+export steps 0, 3, 6 and 7. The last recorded energy is lower even though
+the optimization has not converged. The graph, proposition, DRAgoWing
+energy trace and 3Dmol positions must refer to those same steps.
+
+The coupled-oscillator case calls FFSS `simulate_coupled_modes` with
+asymmetric initial conditions and compares 33 points over four seconds
+to SSIS `coupled_modes_state`. SSIS `compare_waveforms` and PythDRagoras
+check both positions, both velocities, energy and the ordered time grid.
+The all-step energy bound uses the FFSS diagnostic across 4,096 integration
+steps. The simulation file and comparison are linked by OnTautoLogy digest.
+DRAgoWing renders the 32 intervals between the 33 displacement samples.
+The first GIF frame joins 0 and 0.125 s. Each following frame adds one
+interval up to 4 s. The playback delay is independent of simulation time.
+Provider suites retain the independent physics and convergence checks.
+
+After pytest succeeds, both CI routes verify real case names in JUnit
+against the required receipts. A skipped, missing or duplicate real case,
+missing required output, changed file, wrong checkout or stale attempt
+fails the check. Aggregate JUnit counts can include subtests. The gate
+checks individual cases and ignores unrelated suites. An unchanged
+scheduled checkout does not produce a fresh integration result.
 
 The existing C004 CI artifact retains original receipts, analysis and failure
 cases for up to 90 days (subject to repository retention policy). The run and
@@ -105,7 +131,10 @@ disables NagoyAction steps declared network=true (none here).
 - **NagoyAction** executes the TOML sequence, stops on a failing step and
   records its own JSONL receipt.
 - **OnTautoLogy** checks the saved model and source/parameter evidence.
-- **DRAgoWing** renders the final coordinates as Plotly.js 3D HTML.
+- **DRAgoWing** renders the energy trace and coupled displacement GIF.
+  The vacuum viewer uses 3Dmol through MAKIMONO.
+- **FFSS** supplies time integration for the coupled oscillators.
+  SSIS supplies the independent reference and waveform errors.
 
 This is not a molecular dynamics simulation, a validated force field
 or a sequence-to-3D protein prediction.

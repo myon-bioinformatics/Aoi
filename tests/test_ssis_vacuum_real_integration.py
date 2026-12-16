@@ -1,4 +1,4 @@
-"""Real cross-repository C004 regression against SSIS / OnTautoLogy; no mock runner or new dependencies.
+"""Real cross-repository C004 regression against SSIS / FFSS / OnTautoLogy; no mock runner or new dependencies.
 
 The ordinary Aoi pytest suite keeps its mock-runner contract. This suite is
 activated by the dedicated matrix and the synchronization gate, so lack of external
@@ -16,41 +16,12 @@ import tempfile
 import unittest
 
 from aoi_paths import load_cli_args
+from scripts import c004_evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 CYCLE = ROOT / "cycles" / "c004-vacuum"
 PDB = CYCLE / "fixtures" / "two-points.pdb"
 FORCEFIELD = CYCLE / "fixtures" / "two-points-forcefield.json"
-
-
-def _c004_identity_provider():
-    return load_cli_args().load_vendored(
-        "aoi_c004_gh_identity", ROOT / "nagoyaction/vendor/gh_identity.py")
-
-
-def _c004_source_identity(ssis_root, onto_root, talk_root):
-    """Observe committed sources once, via the existing Git identity provider.
-
-    A subtree tree OID is the exact committed content in Aoi, not a guessed
-    upstream commit. The existing child-heads audit resolves its upstream
-    commit. External checkouts have their own actual commit and root tree.
-    Committed identities alone do not prove runtime closure or clean files.
-    """
-    ghi = _c004_identity_provider()
-    scope = ghi.git_scope_identity(ROOT, paths=[
-        "pythdragoras", "nagoyaction", "dragowing",
-        "cycles/c004-vacuum/fixtures", "cycles/c004-vacuum/pipeline.toml",
-        "scripts/ssis_vacuum_relax.py", "scripts/ssis_vacuum_proposition.py", "scripts/ci_checks.py",
-        "tests/test_ssis_vacuum_real_integration.py", ".github/workflows/ci.yml",
-    ])
-    return {
-        "aoi_scope": scope,
-        "external_checkouts": {
-            "ssis": ghi.checkout_tree_identity(ssis_root),
-            "ontautology": ghi.checkout_tree_identity(onto_root),
-            "talkcompress": ghi.checkout_tree_identity(talk_root),
-        },
-    }
 
 
 def _c004_directory(test_name):
@@ -66,41 +37,22 @@ def _c004_directory(test_name):
     return Path(scratch.name), scratch
 
 
-def _c004_index(directory, test_name, source_identity):
-    """Hash original receipts in place, including failed cases; do not copy them."""
-    files = sorted(path for path in directory.rglob("*") if path.is_file())
-    identity = _c004_identity_provider().actions_environment_identity()
-    index = {
-        "schema": "c004-evidence-index/2",
-        "test": test_name,
-        "run_id": identity["run_id"],
-        "run_attempt": identity["run_attempt"],
-        "source_identity": source_identity,
-        "files": [{"path": path.relative_to(directory).as_posix(),
-                   "size": path.stat().st_size,
-                   "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-                  for path in files],
-    }
-    with (directory / "evidence-index.json").open("x", encoding="utf-8") as stream:
-        json.dump(index, stream, sort_keys=True, allow_nan=False)
-        stream.write("\n")
-
-
 if os.environ.get("AOI_C004_EVIDENCE_ROOT") and os.environ.get("AOI_C004_REAL_INTEGRATION") != "1":
     raise RuntimeError("C004 evidence requested without real integration")
 
 
 @unittest.skipUnless(os.environ.get("AOI_C004_REAL_INTEGRATION") == "1",
-                     "real SSIS/OnTautoLogy checkouts are supplied by the CI lane")
+                     "real C004 providers are supplied by the CI lane")
 class C004RealVacuumPipeline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.nagoya = load_cli_args().load_vendored("aoi_c004_nagoyaction", ROOT / "nagoyaction/nagoyaction.py")
         cls.ssis_root = Path(os.environ["AOI_C004_SSIS_ROOT"]).resolve(strict=True)
+        cls.ffss_root = Path(os.environ["AOI_C004_FFSS_ROOT"]).resolve(strict=True)
         cls.onto_root = Path(os.environ["AOI_C004_ONTO_ROOT"]).resolve(strict=True)
         cls.talk_root = Path(os.environ["AOI_C004_TALK_ROOT"]).resolve(strict=True)
         cls.source_identity = (
-            _c004_source_identity(cls.ssis_root, cls.onto_root, cls.talk_root)
+            c004_evidence.source_identity(os.environ)
             if os.environ.get("AOI_C004_EVIDENCE_ROOT") else None)
         # Physics and numerical-gradient verification live in SSIS's own CI.
         # Aoi reads only the fixed experiment parameters to build bad-input cases.
@@ -111,7 +63,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
         if scratch is not None:
             self.addCleanup(scratch.cleanup)
         else:
-            self.addCleanup(_c004_index, self.outdir, self.id(),
+            self.addCleanup(c004_evidence.write_index, self.outdir, self.id(),
                             self.source_identity)
         self.recipe = self.nagoya.load(CYCLE / "pipeline.toml")
 
@@ -142,7 +94,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
             scope = self.source_identity["aoi_scope"]
             self.assertEqual(scope["schema"], "git-scope/1")
             entries = {entry["path"]: entry for entry in scope["entries"]}
-            for prefix in ("pythdragoras", "nagoyaction", "dragowing"):
+            for prefix in ("pythdragoras", "nagoyaction", "dragowing", "blueprobe"):
                 self.assertEqual(entries[prefix]["kind"], "tree")
                 self.assertRegex(entries[prefix]["oid"], r"^[0-9a-f]{40}$")
             for provider, checkout in self.source_identity["external_checkouts"].items():
@@ -193,6 +145,126 @@ class C004RealVacuumPipeline(unittest.TestCase):
                             "final_energy_kj_mol": report["trajectory"][-1]["energy_kj_mol"]},
         })
 
+    def test_coupled_modes_simulation_handoff(self):
+        """Physical time in seconds is independent of the optimizer's step numbers."""
+        import aoi  # noqa: F401 - configure the tested subtrees
+        import dragowing
+        from pythlib.conditions import compare_conditions
+
+        load = load_cli_args().load_vendored
+        ffss = load("aoi_c004_modes", self.ffss_root / "fluidlib/coupled_modes_sim.py")
+        onto = load("aoi_c004_provenance", self.onto_root / "ontautology.py")
+        if str(self.ssis_root) not in sys.path:
+            sys.path.insert(0, str(self.ssis_root))
+            self.addCleanup(sys.path.remove, str(self.ssis_root))
+        from ssislib.coupled_modes_reference import coupled_modes_state
+        from ssislib.waveform_compare import compare_waveforms
+
+        for provider, root in ((coupled_modes_state, self.ssis_root), (compare_waveforms, self.ssis_root),
+                               (dragowing.figure_gif, ROOT / "dragowing"),
+                               (compare_conditions, ROOT / "pythdragoras")):
+            self.assertTrue(Path(provider.__code__.co_filename).resolve().is_relative_to(root))
+        # Binary-exact time grid and asymmetric inputs expose channel swaps.
+        initial = dict(x1_0_m=.25, x2_0_m=-.125, v1_0_mps=.125, v2_0_mps=-.25)
+        inputs = dict(initial, duration_s=4, steps=4096, sample_count=33)
+        simulation = self.outdir / "simulation.json"
+        simulation.write_text(json.dumps({"inputs": inputs, "result": ffss.simulate_coupled_modes(**inputs)},
+                                         sort_keys=True, allow_nan=False), encoding="utf-8")
+        saved = onto.parse_evidence_json(simulation.read_text(encoding="utf-8"))
+        result = saved["result"]
+        rows = result["samples"]
+        self.assertEqual(saved["inputs"], inputs)
+        self.assertEqual(result["steps"], inputs["steps"])
+        grid = [i / 8 for i in range(33)]
+        reference = [coupled_modes_state(t, **initial) for t in grid]
+        limits = {"x1_m": 5e-6, "x2_m": 5e-6, "v1_mps": 2e-5, "v2_mps": 2e-5,
+                  "total_energy_j": 5e-6, "max_energy_error_j": 5e-6}
+        conditions = {key: {"col": key, "op": "<=", "value": limit} for key, limit in limits.items()}
+        conditions["time_s"] = {"col": "time_s", "op": "sequence_equals", "value": grid}
+
+        def compare(samples):
+            errors = {key: compare_waveforms([r[key] for r in reference],
+                                             [r[key] for r in samples])["max_abs_diff"]
+                      for key in limits if key != "max_energy_error_j"}
+            facts = dict(errors, time_s=[r["time_s"] for r in samples],
+                         max_energy_error_j=result["max_energy_error_j"])
+            return facts, compare_conditions(facts, conditions)
+
+        facts, verdicts = compare(rows)
+        self.assertEqual(onto.digest(saved), hashlib.sha256(simulation.read_bytes()).hexdigest())
+        comparison = {"source_sha256": onto.digest(saved), "observed": facts,
+                      "conditions": conditions, "verdicts": verdicts}
+        (self.outdir / "comparison.json").write_text(json.dumps(comparison, allow_nan=False), encoding="utf-8")
+        self.assertEqual(verdicts, dict.fromkeys(conditions, True))
+        for field in limits:
+            if field != "max_energy_error_j":
+                self.assertEqual(result[field], rows[-1][field])
+        series = [{"name": key, "x": facts["time_s"], "y": [r[key] for r in rows]}
+                  for key in ("x1_m", "x2_m")]
+        # Progressive series start with a segment. Each frame adds exactly
+        # one interval, including the initial point in the first segment.
+        intervals = len(grid) - 1
+        spec = dragowing.gif_series_figure(series, frames=intervals, x_title="time (s)", y_title="x (m)")
+        self.assertEqual([{k: t[k] for k in ("name", "x", "y")} for t in spec["data"]], series)
+        self.assertEqual(spec["layout"]["xaxis"]["title"]["text"], "time (s)")
+        self.assertEqual(spec["layout"]["yaxis"]["title"]["text"], "x (m)")
+        gif = dragowing.figure_gif(spec)
+        (self.outdir / "displacement.gif").write_bytes(gif)
+        self.assertTrue(gif.startswith(b"GIF89a") and gif.endswith(b";"))
+        self.assertEqual(gif.count(bytes.fromhex("21 f9 04")), intervals)
+
+        with self.assertRaises(ValueError):
+            compare(rows[:-1])
+        shifted = copy.deepcopy(rows)
+        shifted[8]["time_s"] = shifted[7]["time_s"]
+        self.assertIs(compare(shifted)[1]["time_s"], False)
+        shifted[8]["time_s"] = grid[8]
+        shifted[8]["x1_m"] = rows[8]["x2_m"]
+        self.assertIs(compare(shifted)[1]["x1_m"], False)
+
+    def test_sampling_preserves_unconverged_final_step_across_pipeline(self):
+        """Sampling changes the observation grid, never the underlying optimization."""
+        status, records = self.run_steps(
+            only=["relax"], receipt_name="dense.jsonl", max_steps="7", frame_stride="1",
+            report=self.outdir / "dense.json", html=self.outdir / "dense.html")
+        self.assertEqual(status, 0, records)
+        dense = json.loads((self.outdir / "dense.json").read_bytes())
+        self.assertEqual([f["step"] for f in dense["trajectory"]], list(range(8)))
+
+        status, records = self.run_steps(max_steps="7", frame_stride="3")
+        self.assertEqual(status, 0, records)
+        self.assertEqual([r["step"] for r in records], ["relax", "evidence", "proposition"])
+        report = json.loads((self.outdir / "relax.json").read_bytes())
+        evidence = json.loads((self.outdir / "evidence.json").read_bytes())
+        proposition = json.loads((self.outdir / "proposition.json").read_bytes())
+        html = (self.outdir / "relax.html").read_text(encoding="utf-8")
+        self.assertNotEqual(report["execution_id"], dense["execution_id"])
+        self.assertEqual(report["status"], "max-steps")
+        self.assertIs(report["converged"], False)
+        self.assertEqual(report["accepted_steps"], 7)
+        frames = report["trajectory"]
+        self.assertEqual(frames, [dense["trajectory"][i] for i in (0, 3, 6, 7)])
+        self.check_evidence_graph(report, evidence)
+        self.assertIs(proposition["verdict"], True)  # Energy fell despite the step limit.
+        self.assertEqual(proposition["execution_id"], report["execution_id"])
+        self.assertEqual(proposition["observation"]["final_frame"],
+                         f"run:{evidence['source_report_sha256']}:frame:7")
+        view = report["final"]["visualization"]
+        self.check_rendered_atoms(html, view, frames)
+        # A sampled frame index is not an accepted step. A position-only
+        # mismatch must also fail when the entire energy trace still agrees.
+        wrong_step = copy.deepcopy(frames)
+        wrong_step[-1]["step"] = len(frames) - 1
+        with self.assertRaisesRegex(AssertionError, "energy steps"):
+            self.check_rendered_atoms(html, view, wrong_step)
+        wrong_energy = copy.deepcopy(frames)
+        wrong_energy[1]["energy_kj_mol"] += 1
+        with self.assertRaisesRegex(AssertionError, "energy observations"):
+            self.check_rendered_atoms(html, view, wrong_energy)
+        wrong_position = copy.deepcopy(frames)
+        wrong_position[1]["positions_angstrom"]["a0"][0] += 1
+        with self.assertRaisesRegex(AssertionError, "3Dmol frames"):
+            self.check_rendered_atoms(html, view, wrong_position)
 
     def test_recorded_pair_frames_match_ssis_independent_reference(self):
         """Use the real pipeline at stride one; no accepted state may be missing."""
@@ -459,8 +531,21 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.check_evidence_graph(report, evidence)
 
     def check_rendered_atoms(self, html, view, trajectory):
-        """Check all recorded 3Dmol frames without adding a browser run."""
-        self.assertIn("plotly.js", html)                                   # 📉 the energy stays DRAgoWing / Plotly
+        """Compare both the DRAgoWing series and 3Dmol frames with the recorded trajectory."""
+        self.assertIn("plotly.js", html)
+        probe = load_cli_args().load_vendored("aoi_c004_blueprobe", ROOT / "blueprobe/blueprobe.py")
+        charts = probe.HtmlTree(html).css("#vacuum-energy-data")
+        self.assertEqual(len(charts), 1)
+        self.assertEqual((charts[0].tag, charts[0].attributes.get("type")), ("script", "application/json"))
+        chart = json.loads(charts[0].text())
+        self.assertEqual(len(chart["data"]), 1)
+        trace = chart["data"][0]
+        self.assertTrue(all(type(step) is int for step in trace["x"]))
+        self.assertTrue(all(type(value) in (int, float) for value in trace["y"]))
+        self.assertEqual(trace["x"], [f["step"] for f in trajectory], "energy steps")
+        self.assertEqual(trace["y"], [f["energy_kj_mol"] for f in trajectory], "energy observations")
+        self.assertEqual(chart["layout"]["xaxis"]["title"]["text"], "ステップ")
+        self.assertEqual(chart["layout"]["yaxis"]["title"]["text"], "kJ/mol")
         match = re.search(r'const input = JSON\.parse\((".*?")\);\n', html)
         self.assertIsNotNone(match, "missing MAKIMONO entry data")
         data = json.loads(json.loads(match[1]))
@@ -470,7 +555,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.assertEqual(data["frames"], [
             {"step": frame["step"], "energy": frame["energy_kj_mol"],
              "xyz": [frame["positions_angstrom"][n] for n in nodes]}
-            for frame in trajectory])
+            for frame in trajectory], "3Dmol frames")
         self.assertEqual(data["frames"][-1]["xyz"], [view["positions"][n] for n in nodes])
 
     def check_evidence_graph(self, report, evidence):
@@ -575,6 +660,43 @@ class C004RealVacuumPipeline(unittest.TestCase):
 class C004RetentionContracts(unittest.TestCase):
     """Direct stdlib-only tests; no scientific checkout or mock runner needed."""
 
+    def test_junit_and_receipts_require_the_same_successful_case_and_bytes(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {
+                "GITHUB_RUN_ID": "42", "GITHUB_RUN_ATTEMPT": "3"}):
+            root = Path(tmp)
+            path = root / "test_sample"
+            path.mkdir()
+            report = root / "junit.xml"
+            payload = path / "receipt.jsonl"
+            payload.write_bytes(b"{}\n")
+            source = {"aoi_scope": {"commit_sha": "a"*40, "root_tree_sha": "b"*40}}
+            c004_evidence.write_index(path, c004_evidence.SUITE + ".test_sample", source)
+            case = f'<testcase classname="tests.{c004_evidence.SUITE}" name="test_sample"></testcase>'
+
+            def verify(body, identity=source):
+                report.write_text('<testsuite><testcase classname="other"><skipped/></testcase>'
+                                  + body + '</testsuite>', encoding="utf-8")
+                c004_evidence.verify_cases(report, root, identity, required={"test_sample": {payload.name}})
+
+            verify(case)
+            for changed in ("", case * 2, case.replace("test_sample", "test_other"),
+                            *(case.replace("</testcase>", f"<{tag}/></testcase>")
+                              for tag in ("skipped", "failure", "error"))):
+                with self.subTest(body=changed), self.assertRaises(ValueError):
+                    verify(changed)
+            with self.assertRaisesRegex(ValueError, "mismatch"):
+                verify(case, {"aoi_scope": dict(source["aoi_scope"], root_tree_sha="c"*40)})
+            for change in ({"GITHUB_RUN_ID": "43"}, {"GITHUB_RUN_ATTEMPT": "4"}):
+                with patch.dict(os.environ, change), self.assertRaisesRegex(ValueError, "mismatch"):
+                    verify(case)
+            payload.write_bytes(b"[]\n")
+            with self.assertRaisesRegex(ValueError, "mismatch"):
+                verify(case)
+            payload.unlink()
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                verify(case)
+
     def test_capture_original_file_and_run_attempt(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as temporary:
@@ -595,7 +717,7 @@ class C004RetentionContracts(unittest.TestCase):
                         "talkcompress": {"commit_sha": "e"*40},
                     },
                 }
-                _c004_index(path, "fixture", source_identity)
+                c004_evidence.write_index(path, "fixture", source_identity)
                 index = json.loads((path / "evidence-index.json").read_text(encoding="utf-8"))
                 self.assertEqual(index["schema"], "c004-evidence-index/2")
                 self.assertEqual((index["run_id"], index["run_attempt"]), ("42", "3"))
@@ -614,7 +736,7 @@ class C004RetentionContracts(unittest.TestCase):
                     "AOI_C004_EVIDENCE_ROOT": temporary, "GITHUB_RUN_ID": "not-a-run",
                     "GITHUB_RUN_ATTEMPT": "0"}):
                 path, _ = _c004_directory("invalid-identity")
-                _c004_index(path, "invalid-identity", None)
+                c004_evidence.write_index(path, "invalid-identity", None)
                 index = json.loads((path / "evidence-index.json").read_text(encoding="utf-8"))
                 self.assertIsNone(index["run_id"])
                 self.assertIsNone(index["run_attempt"])

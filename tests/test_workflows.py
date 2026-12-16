@@ -544,6 +544,7 @@ def _assert_c004_junit_handoff(workflow):
     assert '-o junit_logging=system-err' in lane
     assert '-o junit_log_passing_tests=true' in lane
     assert '--junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml' in lane
+    assert 'run: python -S scripts/ci_checks.py verify-c004 --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml' in lane
     upload = lane.split('      - name: Preserve raw C004 JUnit for failure identity', 1)[1].split('      - name:', 1)[0]
     assert "if: ${{ !cancelled() && steps.c004.outcome != 'skipped' }}" in upload
     assert 'name: junit-c004-py${{ matrix.python }}' in upload
@@ -564,6 +565,7 @@ def test_c004_real_junit_handoff_keeps_both_matrix_reports_and_failure_evidence(
     _assert_c004_junit_handoff(workflow)
     for before, after in (
         ("python: ['3.12', '3.15']", "python: ['3.15']"),
+        ('ci_checks.py verify-c004', 'ci_checks.py c004-refs'),
         ("--junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml", ""),
         ("-o junit_logging=system-err", "-o junit_logging=no"),
         ("-o junit_log_passing_tests=true", "-o junit_log_passing_tests=false"),

@@ -26,7 +26,8 @@ HEAVY_MODULES = ("tests/test_child_registry.py", "tests/test_epsilon_generality.
 
 # Shared by the two dedicated CI legs and the candidate's full pytest run.
 C004_SOURCES = {
-    "SSIS": ("SciSeqInfSuites", "b82f0269b7c59a8abd4d4f8acf3c5402f3f70191"),
+    "SSIS": ("SciSeqInfSuites", "e7c3d9dbb92908c898341eb9fa1bfe850beaa101"),
+    "FFSS": ("FluidFullSpeedSimulation", "e0ac9507e7361c14ea21f051accf7ff138222796"),
     "ONTO": ("OnTautoLogy", "683ba2ab6a30fd78f3989b46fdb41a88ac43c8f2"),
     "TALK": ("TalkCompress", "14b2b9cb012662781d6cf440662797f06846e6e9"),
 }
@@ -218,12 +219,18 @@ def follow_main_check():
     temp = Path(os.environ["RUNNER_TEMP"])
     checked([sys.executable, "-S", "scripts/sync_child_heads.py", "--verify", str(temp / "follow-main-before.json")])
     checked([sys.executable, "-S", "scripts/research_inputs.py", "provenance"])
-    return subprocess.run(
+    from scripts import c004_evidence
+    env = {**os.environ, **c004_environment(temp)}
+    status = subprocess.run(
         ["uv", "run", "--locked", "python", "-m", "pytest", "-c", "pyproject.toml", "-q",
          "--deselect", "tests/test_child_registry.py::test_mutations_all_killed",
+         "-o", "junit_logging=system-err", "-o", "junit_log_passing_tests=true",
          "--junitxml=" + str(temp / "follow-main-junit.xml")], cwd=ROOT, check=False,
-        env={**os.environ, **c004_environment(temp)},
+        env=env,
     ).returncode
+    if not status:
+        c004_evidence.verify(temp / "follow-main-junit.xml", env, C004_SOURCES)
+    return status
 
 
 def main(argv=None):
@@ -239,6 +246,7 @@ def main(argv=None):
     checkout = sub.add_parser("verify-checkout")
     checkout.add_argument("--checkout", type=Path, required=True)
     checkout.add_argument("--sha", required=True)
+    sub.add_parser("verify-c004").add_argument("--junitxml", type=Path, required=True)
     tests = sub.add_parser("pytest")
     tests.add_argument("--junitxml", type=Path, required=True)
     tests.add_argument("--lane", choices=("main", "heavy"))
@@ -251,6 +259,9 @@ def main(argv=None):
     elif args.command == "c004-refs":
         for key, (_, sha) in C004_SOURCES.items():
             append(os.environ["GITHUB_OUTPUT"], f"{key}={sha}\n")
+    elif args.command == "verify-c004":
+        from scripts import c004_evidence
+        c004_evidence.verify(args.junitxml, os.environ, C004_SOURCES)
     elif args.command == "node-floor":
         print(repo_checks.load_cli_args().resolve_node("node"))
     elif args.command == "child-heads-report":

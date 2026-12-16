@@ -694,6 +694,8 @@ text share that observation; the caller supplies subsequent samples.
 
 ### 軸と行列の対応
 
+`multi-series` の各系列には `series` と同じ `point_labels`（点数と同じ長さの文字列配列）を指定できる。端末の観測表では対象系列の隣に点ラベルを表示する。
+
 `series`・`multi-series`・`matrix` の args に共通の `axes` を指定できる。
 横軸 x と縦軸 y にそれぞれ label と type を指定し、単位がある場合だけ unit を添える。
 従来の x_title / y_title と併用しない。再生速度は軸から推定しない。

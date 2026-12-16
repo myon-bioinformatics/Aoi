@@ -62,6 +62,21 @@ class FigureFenceTests(unittest.TestCase):
                 self.assertIn(f'alt="{html.escape(title or "DRAgoWing figure", quote=True)}"', rendered)
                 self.assertNotIn("<script", rendered)
 
+    def test_multi_series_point_labels_use_the_single_series_contract(self):
+        series = [dict(name="A", x=[0, 1], y=[1, 2], point_labels=["開始", "終了"]),
+                  dict(name="B", x=[0, 0], y=[None, 3], point_labels=["欠損", "再測"])]
+        source = self.body("multi-series", dict(series=series))
+        spec = figure_fence_spec(source)
+        self.assertIn("開始", figure_svg(spec).decode())
+        self.assertEqual(spec["data"][1]["text"], ["欠損", "再測"])
+        from dragowing import figure_fence_text
+        text = figure_fence_text(source)
+        self.assertIn("x | A | A 点ラベル | B | B 点ラベル", text)
+        self.assertIn("0 | 1 | 開始 | 欠測, 3 | 欠損, 再測", text)
+        series[1]["point_labels"] = ["不足"]
+        with self.assertRaises(ValueError):
+            multi_series_figure(series)
+
     def test_multi_series_keeps_gaps_order_styles_and_detached_inputs(self):
         series = [{"name": "観測", "x": [2, 0, 1], "y": [0, None, 2],
                    "color": "#16a34a", "dash": "dot"},

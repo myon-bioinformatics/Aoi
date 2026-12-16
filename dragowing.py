@@ -1386,7 +1386,7 @@ def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None
         if not isinstance(entry, dict) or "x" not in entry or "y" not in entry:
             raise ValueError("each series entry must be a mapping with x and y")
         spec = series_figure(entry["x"], entry["y"], name=entry.get("name", ""),
-                             mode=entry.get("mode", "lines"), title=title,
+                             mode=entry.get("mode", "lines"), title=title, point_labels=entry.get("point_labels"),
                              x_title=x_title, y_title=y_title)
         trace = spec["data"][0]
         line = {}
@@ -3664,21 +3664,21 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         xs = list(dict.fromkeys(v for t in traces for v in t["x"]))
         if spec["layout"]["xaxis"].get("type") != "category" and all(type(v) in (int, float) for v in xs):
             xs.sort()
-        point_labels = args.get("point_labels") if kind == "series" else None
-        columns = []
-        for trace in traces:
-            at = {}
-            for x, y in zip(trace["x"], trace["y"]):
-                at.setdefault(x, []).append(num(y))
-            columns.append(at)
-        if point_labels is not None:
-            at = {}
-            for x, label in zip(traces[0]["x"], point_labels):
-                at.setdefault(x, []).append(str(label))
-            columns.append(at)
-        names = ([args.get("y_title") or traces[0].get("name") or "y"] if len(traces) == 1 else
+        series_names = ([args.get("y_title") or traces[0].get("name") or "y"] if len(traces) == 1 else
                  [t.get("name") or f"系列{i + 1}" for i, t in enumerate(traces)])
-        names += ["点ラベル"] if point_labels is not None else []
+        names, columns = [], []
+        for i, trace in enumerate(traces):
+            names.append(series_names[i])
+            entry = args["series"][i] if kind == "multi-series" else args
+            fields = [trace["y"]]
+            if kind != "gif-series" and entry.get("point_labels") is not None:
+                fields.append(entry["point_labels"])
+                names.append("点ラベル" if len(traces) == 1 else series_names[i] + " 点ラベル")
+            for field in fields:
+                at = {}
+                for x, value in zip(trace["x"], field):
+                    at.setdefault(x, []).append(num(value))
+                columns.append(at)
         x_title = args.get("x_title") or "x"
         if cells(" | ".join([x_title, *names])) > width:
             marks = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
@@ -3783,10 +3783,16 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             table(["ID", "座標"], [(name, ", ".join(map(num, coords))) for name, coords in anchors.items()])
         elements = args.get("elements") or ()
         if elements:
-            lines.append("要素")
-            for idx, el in enumerate(elements, 1):
+            lines.append("要素（描画座標・入力順）")
+            axes = "xyz"[:args.get("dims", 2)]
+            headers = ["#", *(args.get(axis + "_title") or axis for axis in axes)]
+            # The figure already contains the provider's resolved/sampled paths.
+            # Do not recalculate the geometry for the terminal projection.
+            for idx, (el, trace) in enumerate(zip(elements, data), 1):
                 ename = el.get("name") or f"{el['type']} {idx}"
                 lines.append(f"- {ename} ({el['type']})")
+                table(headers, ((i, *point) for i, point in enumerate(
+                    zip(*(trace[axis] for axis in axes), strict=True))))
     if kind in ("bar", "stacked-bar"):
         for axis in ("x", "y"):
             if args.get(axis + "_title"):

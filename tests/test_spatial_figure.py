@@ -70,6 +70,32 @@ class SpatialFigureTests(unittest.TestCase):
         self.assertIn("P | 0, 0", text)
         self.assertIn("- 線分 (line)", text)
 
+    def test_terminal_paths_keep_provider_coordinates_and_axes_in_order(self):
+        anchors = {"入口": [4, 0, 2], "出口": [-1, 0, -1]}
+        elements = [
+            {"type": "polyline", "points": ["入口", "入口", "出口"], "name": "流路"},
+            {"type": "bezier", "points": ["入口", {"anchor": "入口", "offset": [-2, 1, -1]},
+                                           "出口"], "steps": 4, "name": "軌道"},
+        ]
+        args = dict(anchors=anchors, elements=elements, dims=3, show_anchors=False,
+                    x_title="距離 (m)", y_title="幅 (m)", z_title="高さ (m)")
+        source = "\n".join(figure_markdown("spatial", **args).splitlines()[1:-1])
+        spec = figure_fence_spec(source)
+        owner = dw._spatial_geometry()
+        expected = owner.spatial_paths(anchors, [
+            {k: v for k, v in el.items() if k != "name"} for el in elements], dims=3)["paths"]
+        with patch.object(owner, "spatial_paths", wraps=owner.spatial_paths) as provider:
+            lines = figure_fence_text(source).splitlines()
+        self.assertEqual(provider.call_count, 1)
+        for el, trace, points in zip(elements, spec["data"], expected, strict=True):
+            self.assertEqual(list(zip(trace["x"], trace["y"], trace["z"])), points)
+            start = lines.index(f"- {el['name']} ({el['type']})")
+            self.assertEqual(lines[start + 1], "# | 距離 (m) | 幅 (m) | 高さ (m)")
+            self.assertEqual(lines[start + 2:start + 2 + len(points)], [
+                " | ".join(map(str, (i, *point))) for i, point in enumerate(points)])
+        with self.assertRaisesRegex(ValueError, "3D"):
+            figure_fence_html(source)
+
     def test_spatial_figure_delegates_compact_geometry_and_owns_only_render_style(self):
         anchors = {"O": [0, 0], "A": [4, 0], "B": [4, 3]}
         geometry = [

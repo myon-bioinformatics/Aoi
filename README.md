@@ -475,6 +475,8 @@ SVG/GIFの文書への埋め込みは同じHTML入口が担当し、Markdown側�
 （`markdown_to_terminal(source, fence_renderers={"dragowing-figure": figure_fence_text})`）。
 入口は同じ `figure_fence_spec` で、棒は █、系列は ▁▂▃▄▅▆▇█、行列と高さは濃淡、
 メーターは目盛りの ●、関係図は辺の一覧です。色は付けません。
+空間図（`spatial`）では、SSIS が解決・標本化した描画座標を図形ごとに全点表示し、
+2D/3D の軸名・単位、点順、重複点を保持します。端末用に再計算は行いません。
 
 🎚️ `series` と `multi-series` の線グラフは、x をボタンで選ぶのではなく、図の下の読み値の帯を
 横にスクロールしてなめらかに動かします（スクロールの位置がそのまま x。`scroll-snap` で各点に止まる）。
@@ -693,6 +695,8 @@ displaying host time. The clock figure, SVG, TOON/Markdown and terminal
 text share that observation; the caller supplies subsequent samples.
 
 ### 軸と行列の対応
+
+`multi-series` の各系列には `series` と同じ `point_labels`（点数と同じ長さの文字列配列）を指定できる。端末の観測表では対象系列の隣に点ラベルを表示する。
 
 `series`・`multi-series`・`matrix` の args に共通の `axes` を指定できる。
 横軸 x と縦軸 y にそれぞれ label と type を指定し、単位がある場合だけ unit を添える。

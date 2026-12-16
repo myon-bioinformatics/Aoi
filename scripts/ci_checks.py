@@ -26,10 +26,10 @@ HEAVY_MODULES = ("tests/test_child_registry.py", "tests/test_epsilon_generality.
 
 # Shared by the two dedicated CI legs and the candidate's full pytest run.
 C004_SOURCES = {
-    "SSIS": ("SciSeqInfSuites", "f14b74a96c334e3822e34a247ee01b6952aa9e08"),
-    "FFSS": ("FluidFullSpeedSimulation", "092ba22427079ef85b63661acd40541b813a6dd9"),
+    "SSIS": ("SciSeqInfSuites", "141fb9ffb5bd547d8ed68579579e7af876ec1585"),
+    "FFSS": ("FluidFullSpeedSimulation", "dc6e98e2560ae5f15768ce90be9ffef749e5fca9"),
     "ONTO": ("OnTautoLogy", "683ba2ab6a30fd78f3989b46fdb41a88ac43c8f2"),
-    "TALK": ("TalkCompress", "14b2b9cb012662781d6cf440662797f06846e6e9"),
+    "TALK": ("TalkCompress", "6e692be91c4cc5afc4408249d0356c5e19ccc456"),
 }
 
 

@@ -59,14 +59,30 @@ def count_elements(html: str, tag_names: tuple[str, ...] | None = None) -> dict[
 # ====================================================================================================
 
 def read_jsonl(path: Path) -> list[dict]:
+    """単独配布の --forms でも使える標準ライブラリの読み込み。"""
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"結果が読めない: {path.name}")
-    rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            rows.append(json.loads(line))
-    return rows
+    with path.open(encoding="utf-8") as lines:
+        return [json.loads(line) for line in lines if line.strip()]
+
+
+@lru_cache(maxsize=1)
+def _json_structure():
+    return _draglib().load_vendored("dragowing_json_structure", _distribution_source(
+        "vendor/ironmate/ironlib/json_structure.py", "draglib/_iron_backend/ironlib/json_structure.py"))
+
+
+def read_rows(path: Path, *, context: str = "stdlib overlap") -> list[dict]:
+    """重なりと FFSS の記録は Ironmate で物理行ごとに検証する。"""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"結果が読めない: {path.name}")
+    with path.open("rb") as lines:
+        try:
+            return list(_json_structure().iter_jsonl(lines, skip_blank=True))
+        except ValueError as exc:
+            raise ValueError(f"{context} ({path.name}): {exc}") from exc
 
 
 def select_items(items: list[dict], present: dict[str, bool], ids: list[str] | None) -> list[dict]:
@@ -95,7 +111,7 @@ def select_items(items: list[dict], present: dict[str, bool], ids: list[str] | N
 def read_ffss(path) -> dict[tuple[str, str], list[dict]]:
     """FFSS の ``run`` / ``verify --jsonl`` の記録を (実験 ID, run) ごとの行に（記録の順のまま）。"""
     out: dict[tuple[str, str], list[dict]] = {}
-    for index, row in enumerate(read_jsonl(path), 1):
+    for index, row in enumerate(read_rows(path, context="FFSS"), 1):
         if not isinstance(row, dict) or any(not isinstance(row.get(k), str) for k in ("id", "run")):
             raise ValueError(f"FFSS record {index}: id and run must be strings")
         out.setdefault((row["id"], row["run"]), []).append(row)
@@ -463,23 +479,6 @@ def forms_text(results: Path, ident: str | None = None) -> str:
 #
 # 検証済みの同型スカラー列の契約を維持する。未対応の入力は拒否する。
 # ====================================================================================================
-
-def read_rows(path: Path) -> list[dict]:
-    """重複キーは標準 JSON decoder と NDJSON parser で解釈が違いうるので拒否。"""
-    if not path.is_file():
-        raise FileNotFoundError(f"結果が読めない: {path.name}")
-
-    def unique(pairs):
-        obj = {}
-        for key, value in pairs:
-            if key in obj:
-                raise ValueError(f"stdlib overlap は重複キーを扱わない: {key}")
-            obj[key] = value
-        return obj
-
-    return [json.loads(line, object_pairs_hook=unique)
-            for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
 
 def _kind(value):
     if value is None:
@@ -2227,15 +2226,8 @@ def _markdown_library():
 
     名前は子どうしでぶつからないように dragowing_markdown。Python-Markdown（PyPI）は使わない。
     """
-    path = _distribution_source("vendor/markdown/markdown.py",
-                                "draglib/_markdown_backend/markdown.py")
-    if not path.is_file():
-        raise FileNotFoundError(f"locked markdown.py is missing: {path}")
-    spec = importlib.util.spec_from_file_location("dragowing_markdown", path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # dataclass が自分のモジュールを引く
-    spec.loader.exec_module(module)
-    return module
+    return _draglib().load_vendored("dragowing_markdown", _distribution_source(
+        "vendor/markdown/markdown.py", "draglib/_markdown_backend/markdown.py"))
 
 
 def render_md(source: str) -> str:
@@ -2278,13 +2270,9 @@ def exact_json(value) -> str:
 
 
 def md_inline(value) -> str:
-    """表の外。Markdown に渡す前に HTML の区切りだけを逃がす。"""
+    """Markdown に渡す前に HTML の区切りだけを逃がす。"""
     text = value if isinstance(value, str) else exact_json(value)
     return html.escape(text, quote=False)
-
-
-def md_cell(value) -> str:
-    return md_inline(value).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
 
 
 def spec_from(page: str, div_id: str) -> dict:
@@ -2945,18 +2933,11 @@ def grid_height_figure(matrix, *, title="", connect=False):
     """
     if type(connect) is not bool:
         raise ValueError("connect must be boolean")
-    if (type(matrix) is not list or not 1 <= len(matrix) <= 64
-            or type(matrix[0]) is not list or not 1 <= len(matrix[0]) <= 64):
-        raise ValueError("grid needs 1..64 rows and columns")
-    h, w = len(matrix), len(matrix[0])
+    rows = _matrix_statistics().validate_numeric_matrix(matrix, max_rows=64, max_columns=64)
     nodes, edges, values, positions = [], [], [], {}
-    for y, row in enumerate(matrix):
-        if type(row) is not list or len(row) != w:
-            raise ValueError("grid must be rectangular")
+    for y, row in enumerate(rows):
         for x, value in enumerate(row):
-            if (type(value) not in (int, float)
-                    or type(value) is int and abs(value) > 2**53 - 1
-                    or not math.isfinite(value)):
+            if type(value) is int and abs(value) > 2**53 - 1:
                 raise ValueError("grid needs finite portable numeric values")
             node = f"{y}:{x}"
             nodes.append(node)
@@ -3890,21 +3871,20 @@ def _summary_table(items: list[dict], anchors: list[str]) -> str:
     rows = []
     for item, anchor in zip(items, anchors):
         ident = str(item.get("id") or "")
-        label = html.escape(ident, quote=False).replace("|", "\\|")
-        cells = [f"[{label}](#{anchor})", md_cell(item["statement"]) if isinstance(item.get("statement"), str) else ""]
+        cells = [_markdown_library().make_link(ident, f"#{anchor}"),
+                 item["statement"] if isinstance(item.get("statement"), str) else ""]
         forms = _forms(item)
         for name, _short in _SUMMARY_FORMS:
-            hold, against, rate = _hold_against_rate(forms.get(name))
-            cells.extend((md_cell(hold), md_cell(against), md_cell(rate)))
+            cells.extend(_hold_against_rate(forms.get(name)))
         rows.append(cells)
     return _table(headers, rows)
 
 
-def _table(headers, row_cells) -> str:
-    head = "| " + " | ".join(md_cell(header) for header in headers) + " |"
-    sep = "| " + " | ".join("---" for _ in headers) + " |"
-    body = ["| " + " | ".join(cells) + " |" for cells in row_cells]
-    return "\n".join([head, sep, *body])
+def _table(headers, rows) -> str:
+    """報告値は1行のまま渡し、表の区切りとエスケープは markdown に任せる。"""
+    def cells(row):
+        return [md_inline(v).replace("\r", " ").replace("\n", " ") for v in row]
+    return _markdown_library().table(cells(headers), map(cells, rows)).removesuffix("\n")
 
 
 def _card_columns(cards: list[dict]) -> list[str]:
@@ -3913,7 +3893,7 @@ def _card_columns(cards: list[dict]) -> list[str]:
 
 def _example_table(cards: list[dict]) -> str:
     columns = _card_columns(cards)
-    rows = [[md_cell(card[key]) if key in card else "" for key in columns] for card in cards]
+    rows = [[card.get(key, "") for key in columns] for card in cards]
     return _table(columns, rows)
 
 
@@ -4032,7 +4012,7 @@ def overlap_md(overlap: dict) -> str:
     """領域の件数と単位。円は描かない。"""
     regions = _table(
         ["領域", "count"],
-        [[md_cell(region["name"]), md_cell(region["count"])] for region in overlap["regions"]],
+        [[region["name"], region["count"]] for region in overlap["regions"]],
     )
     conds = overlap["conditions"]
     columns = overlap["columns"]
@@ -4044,7 +4024,7 @@ def overlap_md(overlap: dict) -> str:
         values = [unit["unit"], unit["team_name"], unit["league"], unit["season"], unit["upper_half"]]
         values.extend(unit["in_set"])
         values.extend(unit["values"][col] for col in columns)
-        rows.append([md_cell(value) for value in values])
+        rows.append(values)
     note = "件数は領域の整数である。円は描かない。単位は `team-season`。値は記録のまま。"
     return note + "\n\n" + regions + "\n\n" + _table(headers, rows)
 
@@ -4358,7 +4338,7 @@ def main(argv=None) -> int:
     if args.heatmap is not None:
         try:
             source = sys.stdin.read() if args.heatmap == "-" else Path(args.heatmap).read_text(encoding="utf-8")
-            print(json.dumps(heatmap_scene(json.loads(source)), ensure_ascii=False, allow_nan=False))
+            print(json.dumps(heatmap_scene(_json_structure().parse_json(source)), ensure_ascii=False, allow_nan=False))
         except (ValueError, OSError) as exc:
             parser.exit(1, f"{exc}\n")
         return 0

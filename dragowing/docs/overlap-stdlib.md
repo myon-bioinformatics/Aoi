@@ -1,6 +1,6 @@
 # Standard-library load_overlap
 
-`dragowing.load_overlap(path, conds)` uses validated scalar rows and delegates partitioning to the exact vendored PythDRagoras `finite_partition.py`. The low-level API accepts 0–8 conditions, the figure contract 2–8. Empty regions and original row indices are preserved. The native engine and its selection option are retired; unsupported input fails.
+`dragowing.load_overlap(path, conds)` reads UTF-8 records through Ironmate’s locked `ironlib/json_structure.py` (`iter_jsonl`), validates the scalar columns, and delegates partitioning to the exact vendored PythDRagoras `finite_partition.py`. The low-level API accepts 0–8 conditions, the figure contract 2–8. Empty regions and original row indices are preserved. The native engine and its selection option are retired; unsupported input fails.
 
 ```python
 from pathlib import Path
@@ -20,7 +20,7 @@ The public path imports neither NumPy nor Polars, and does not change `sys.path`
 
 ## Supported scope
 
-- JSONL of non-empty JSON objects. Row order, condition order, column order, region order, and unit_index are kept.
+- JSONL of non-empty JSON objects. Blank lines are skipped but count in parse diagnostics. Unicode line separators inside strings are retained. Row order, condition order, column order, region order, and unit_index are kept.
 - Column values are bool / Int64 integers / finite floats / valid Unicode strings / null.
   A column has one type; only mixing int and float is allowed. A missing cell is the same as null.
 - `< <= > >= == !=`. Only number-to-number, bool-to-bool, and string-to-string comparisons.

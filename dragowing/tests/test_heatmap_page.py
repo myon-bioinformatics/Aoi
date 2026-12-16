@@ -24,6 +24,13 @@ def page_html() -> str:
     return page.stdout
 
 
+def test_heatmap_cli_rejects_duplicate_json_before_scene_export():
+    result = run_cli(ROOT / "dragowing.py", "--heatmap", "-", python_options=("-I", "-S"),
+                     stdin='{"z":[[1]],"z":[[2]]}')
+    assert result.returncode == 1 and not result.stdout
+    assert "duplicate JSON key" in result.stderr
+
+
 def test_page_uses_pswb_parts(page_html):
     html = page_html
     assert html.startswith("<!doctype html>")
@@ -82,7 +89,7 @@ def test_way_in_and_out_moves_into_a_pswb_header(page_html):
 CELLS = r"""
 const [script, cases] = [process.argv[1], JSON.parse(process.argv[2])];
 const source = { value: "" };
-const code = script.slice(script.indexOf("  function fmtNum("), script.indexOf("  function transformData("))
+const code = script.slice(0, script.indexOf("(() => {")).replaceAll("export function ", "function ") + script.slice(script.indexOf("  function fmtNum("), script.indexOf("  function transformData("))
   .replace(/  function parseInputSource[\s\S]*?\n  }\n/, "");
 const api = new Function("fail", "el", "draw", "setStatus",
   code + "; return { evaluateSheet, parseTableText, editCell, growSheet, toMarkdown, set: s => { sheet = s; } };")(
@@ -91,12 +98,13 @@ const out = cases.map(([raw, ...edits]) => {
   try {
     if (typeof raw !== "string") return api.evaluateSheet(raw).values;
     source.value = raw;
-    const parsed = { source: api.parseTableText(raw, "auto") };
+    const mode = typeof edits[0] === "string" ? edits.shift() : "auto";
+    const parsed = { source: api.parseTableText(raw, mode) };
     for (const [r, c, written] of edits) {
       parsed.matrixSource = parsed.source;
       api.set({ parsed, raw: parsed.source.z });
       if (r < 0) api.growSheet(1, 0); else api.editCell(r, c, written);
-      parsed.source = api.parseTableText(source.value, "auto");
+      parsed.source = api.parseTableText(source.value, mode);
     }
     return source.value;
   } catch (error) { return "ERR " + error.message; }
@@ -156,6 +164,12 @@ def test_add_row_keeps_delimited_row_labels(page_html, src, expected):
         ("1", [[0, 0, ""]], "null"),
         ("朝\n1\n2", [[0, 0, ""]], "朝\nnull\n2"),
         ("1,2", [[0, 0, ""], [0, 1, ""]], ","),
+        ('曜日\t朝\n"月\t祝"\t1', ["tsv-quoted", [0, 0, "2"]], '曜日\t朝\n"月\t祝"\t2'),
+        ('曜日\t朝\n"月"\t1', ["tsv-literal", [0, 0, "2"]], '曜日\t朝\n"月"\t2'),
+        ('曜日\t朝\n"月支店\t1', ["tsv-literal", [0, 0, "2"]], '曜日\t朝\n"月支店\t2'),
+        ('曜日\t朝\n"月"\t1', ["tsv"], "ERR TSVの引用符の扱いを入力形式で選んでください（原文は変更していません）"),
+        ('曜日\t朝\n"月支店\t1', [], "ERR TSVの引用符の扱いを入力形式で選んでください（原文は変更していません）"),
+        ('曜日,朝\n"月"x,1', [], "ERR 引用符の後に不正な文字があります"),
         ("1,2\n3,\"4", [], "ERR CSV の引用符が閉じられていません（複数行セルは未対応）"),
         ("1,2\n\"3,4", [], "ERR CSV の引用符が閉じられていません（複数行セルは未対応）"),
         ("曜日,朝\n\"月,祝\",1", [[0,0,"2"]], "曜日,朝\n\"月,祝\",2"),
@@ -177,7 +191,7 @@ MATRIX_VIEWS = r"""
 const [script, matrix] = [process.argv[1], JSON.parse(process.argv[2])];
 const cells = script.slice(script.indexOf("  const colName"), script.indexOf("  const matrixOf"));
 const transform = script.slice(script.indexOf("  function transformData("), script.indexOf("  function applyPalette("));
-const csv = script.slice(script.indexOf("  function toCSV("), script.indexOf("  // 📝 PySaiyanWeBoo"));
+const csv = script.slice(0, script.indexOf("(() => {")).replaceAll("export function ", "function ") + script.slice(script.indexOf("  function toCSV("), script.indexOf("  // 📝 PySaiyanWeBoo"));
 const api = new Function("fail", "clone", cells + transform + csv + "; return {evaluateSheet, transformData, toCSV};")(
   m => { throw Error(m); }, x => JSON.parse(JSON.stringify(x)));
 try {
@@ -227,15 +241,33 @@ print(json.dumps({"roundtrip": json.loads(matrix_from_base64(exported)),
                   "x":[0,1,2],"y":[0]})[0] == ",0,1,2\n0,-3,-1.01,-30\n"
 
 
-def test_excel_embeds_only_pinned_ironmate_sources(page_html):
+def test_excel_embeds_only_pinned_ironmate_sources(page_html, tmp_path):
     # The source bundle is reproducible and goes into the existing Python room
     # only on Excel operations, with the same files verified by vendor.lock.
     editor = page_html.rsplit('<script type="module">', 1)[-1]
     assert 'el("xlsx-sources").textContent' in editor
     supplied = json.loads(page_html.split('<script type="application/json" id="xlsx-sources">', 1)[1].split("</script>", 1)[0])
-    assert set(supplied) == {"ironlib/" + name for name in ("__init__.py", "xlsx_spec.py", "xlsx_ooxml.py", "xml_structure.py")}
+    assert set(supplied) == {"ironlib/" + name for name in (
+        "__init__.py", "xlsx_spec.py", "xlsx_ooxml.py", "xml_structure.py", "json_structure.py")}
+    (tmp_path / "ironlib").mkdir()
     for filename, source in supplied.items():
         assert source == (ROOT / "vendor/ironmate" / filename).read_text(encoding="utf-8")
+        (tmp_path / filename).write_text(source, encoding="utf-8")
+    # The room must work with only the embedded Python files. Neither a
+    # second z key nor a missing JSON reader may silently change the workbook.
+    code = """
+import sys
+sys.path.insert(0, sys.argv[1])
+from ironlib.xlsx_ooxml import matrix_to_base64
+assert matrix_to_base64('{"z":[[1]],"x":["x"],"y":["y"]}')
+try:
+    matrix_to_base64('{"z":[[1]],"z":[[2]],"x":["x"],"y":["y"]}')
+except ValueError as exc:
+    assert "duplicate" in str(exc)
+else:
+    raise AssertionError("duplicate matrix accepted")
+"""
+    subprocess.run([sys.executable, "-I", "-S", "-c", code, str(tmp_path)], check=True, cwd=tmp_path)
     # The actual Portfolio joins this page into its existing PSWB views host.
     import pysaiyanweboo as ui
     joined = ui.views_html([{"source": "tools/heatmap/index.html", "document": page_html,

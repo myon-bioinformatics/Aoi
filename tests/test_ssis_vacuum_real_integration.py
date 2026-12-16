@@ -251,10 +251,41 @@ class C004RealVacuumPipeline(unittest.TestCase):
             "test_exam_science_cross_repo.ExamScienceCrossRepo.test_domain_and_sampling_boundaries",
             "test_exam_science_cross_repo.EvidenceTests.test_exam_checkout_rejects_wrong_revision_missing_and_modified_source",
             "test_exam_science_cross_repo.EvidenceTests.test_missing_and_old_current_fail_even_if_energy_passes",
+            "test_exam_science_cross_five_waves.FiveWaves.test_normalized_roundoff_boundary",
+            "test_exam_science_cross_five_waves.FiveWaves.test_pointwise_laws_and_integrated_trajectories",
+            "test_exam_science_cross_five_waves.FiveWaves.test_equilibrium_between_samples",
+            "test_exam_science_cross_five_waves.FiveWaves.test_threshold_and_charge",
+            "test_exam_science_cross_five_waves.FiveWaves.test_radiative_energy_and_decay",
+            "test_exam_science_cross_five_waves.FiveWaves.test_steady_state_only",
+            "test_exam_science_cross_five_waves.FiveWaves.test_rare_allele_approximation",
+            "test_exam_science_cross_five_waves.FiveWaves.test_drag_refinement_and_corrupt_observations",
+            "test_exam_science_wave_cross_repo.WaveRegistrationTests.test_ssis_registration_and_duplicate_rejection",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_invalid_inputs_rejected_by_both_dispatchers",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_dispatch_rejects_unknown_id_and_invalid_sampling",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_ffss_discovery_and_duplicate_rejection",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_pointwise_sweeps",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_eddington_and_davenport_equilibrium",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_rk4_closed_form_and_balances",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_gauss_radial_integration",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_coriolis_first_order_not_exact",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_luria_expected_events_not_mutant_count",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_bergman_steady_state_not_transient",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_seir_linearized_growth_and_population",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_coupled_pendulum_linear_modes_and_verlet_energy",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_renal_clearance_to_washout_balance",
+            "test_exam_science_wave_cross_repo.WaveCrossRepo.test_crossed_eb_cycloid_and_work",
+            "test_exam_science_cross_wave_helmholtz_lithosphere.HelmholtzLithosphereCrossRepo.test_pointwise_sweeps_and_empirical_laws",
+            "test_exam_science_cross_wave_helmholtz_lithosphere.HelmholtzLithosphereCrossRepo.test_gauss_numeric_potential_including_surface",
+            "test_exam_science_cross_wave_helmholtz_lithosphere.HelmholtzLithosphereCrossRepo.test_eddington_force_and_davenport_equilibrium",
+            "test_exam_science_cross_wave_helmholtz_lithosphere.HelmholtzLithosphereCrossRepo.test_exact_rk4_trajectories_and_conservation",
+            "test_exam_science_cross_wave_helmholtz_lithosphere.HelmholtzLithosphereCrossRepo.test_beer_lambert_and_windkessel_restricted_exact_solutions",
+            "test_exam_science_cross_wave_helmholtz_lithosphere.HelmholtzLithosphereCrossRepo.test_coupled_pendulum_linear_model",
+            "test_exam_science_cross_wave_helmholtz_lithosphere.HelmholtzLithosphereCrossRepo.test_approximate_coriolis_and_steady_bergman",
+            "test_exam_science_cross_wave_helmholtz_lithosphere.HelmholtzLithosphereCrossRepo.test_luria_renal_and_seir_distinct_contracts",
         }
         script = """
 import json, sys, unittest
-suite = unittest.defaultTestLoader.discover("tests", pattern="test_exam_science_cross_repo.py")
+suite = unittest.defaultTestLoader.discover("tests", pattern="test_exam_science*cross*.py")
 ids = [case.id() for module in suite for group in module for case in group]
 result = unittest.TextTestRunner(verbosity=2).run(suite)
 with open(sys.argv[1], "x", encoding="utf-8") as stream:

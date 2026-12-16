@@ -848,6 +848,13 @@ def check_spatial(browser, directory):
                 const chart = document.querySelector('#spatial');
                 return chart._fullLayout?.sliders?.length && chart.querySelector('.slider-rail-rect');
             }""")
+            # Slider steps use method=restyle; wait for that event so a later click
+            # does not start before the previous restyle/redraw has finished.
+            page.evaluate("""() => {
+                const chart = document.querySelector('#spatial');
+                chart.__dwRestyleGen = 0;
+                chart.on('plotly_restyle', () => { chart.__dwRestyleGen += 1; });
+            }""")
             report["plotly_version"] = page.evaluate("window.Plotly.version")
             report["webgl"] = page.evaluate("""() => {
                 const canvas = document.createElement('canvas');
@@ -860,27 +867,53 @@ def check_spatial(browser, directory):
             assert not page.locator("#spatial .no-webgl").count(), "Plotly WebGL fallback"
             ticks = page.locator("#spatial .slider-tick-rect")
             assert ticks.count() == len(pairs)
+            paths_js = "chart.data.map(t => t.x.map((x,i) => [x,t.y[i],t.z[i]]))"
+            read_js = f"""chart => ({{
+                active:chart._fullLayout.sliders[0].active,
+                paths:{paths_js},
+                axes:Object.fromEntries(['x','y','z'].map(a=>[a, chart._fullLayout.scene[a+'axis'].title.text])),
+                ranges:Object.fromEntries(['x','y','z'].map(a=>[a, chart._fullLayout.scene[a+'axis'].range])),
+                label:chart._fullLayout.sliders[0].steps[chart._fullLayout.sliders[0].active].label,
+                scroll_width:document.documentElement.scrollWidth,
+                canvas_count:chart.querySelectorAll('canvas').length,
+                restyle_gen:chart.__dwRestyleGen
+            }})"""
             # All frames, repeated positions (pause), then backwards to the initial state.
             for index in (0, 1, 2, 3, 2, 1, 0):
-                tick = ticks.nth(index).bounding_box()
-                rail = page.locator("#spatial .slider-rail-touch-rect").bounding_box()
-                assert tick and rail
-                page.mouse.click(tick["x"] + tick["width"] / 2, rail["y"] + rail["height"] / 2)
                 expected = [fixed, *pairs[index]]
-                page.wait_for_function("""([index, expected]) => {
-                    const chart = document.querySelector('#spatial');
-                    return chart._fullLayout.sliders[0].active === index &&
-                        JSON.stringify(chart.data.map(t => t.x.map((x,i) => [x,t.y[i],t.z[i]]))) === JSON.stringify(expected);
-                }""", arg=[index, expected])
-                observed = page.locator("#spatial").evaluate("""chart => ({
-                    active:chart._fullLayout.sliders[0].active,
-                    paths:chart.data.map(t => t.x.map((x,i) => [x,t.y[i],t.z[i]])),
-                    axes:Object.fromEntries(['x','y','z'].map(a=>[a, chart._fullLayout.scene[a+'axis'].title.text])),
-                    ranges:Object.fromEntries(['x','y','z'].map(a=>[a, chart._fullLayout.scene[a+'axis'].range])),
-                    label:chart._fullLayout.sliders[0].steps[chart._fullLayout.sliders[0].active].label,
-                    scroll_width:document.documentElement.scrollWidth,
-                    canvas_count:chart.querySelectorAll('canvas').length
-                })""")
+                before = page.evaluate("document.querySelector('#spatial').__dwRestyleGen")
+                current = page.locator("#spatial").evaluate(read_js)
+                if current["active"] == index and current["paths"] == expected:
+                    # Already on the target (initial load at step 0): do not click.
+                    observed = current
+                else:
+                    tick = ticks.nth(index).bounding_box()
+                    rail = page.locator("#spatial .slider-rail-touch-rect").bounding_box()
+                    assert tick and rail
+                    page.mouse.click(tick["x"] + tick["width"] / 2, rail["y"] + rail["height"] / 2)
+                    try:
+                        page.wait_for_function("""([index, expected, before]) => {
+                            const chart = document.querySelector('#spatial');
+                            return chart.__dwRestyleGen > before &&
+                                chart._fullLayout.sliders[0].active === index &&
+                                JSON.stringify(chart.data.map(t => t.x.map((x,i) => [x,t.y[i],t.z[i]])))
+                                    === JSON.stringify(expected);
+                        }""", arg=[index, expected, before])
+                    except Exception:
+                        actual = page.locator("#spatial").evaluate(read_js)
+                        fail = directory / f"{stem}-fail-index-{index}.png"
+                        page.screenshot(path=str(fail))
+                        report["failure"] = {
+                            "expected_index": index,
+                            "expected_paths": expected,
+                            "actual_index": actual.get("active"),
+                            "actual_paths": actual.get("paths"),
+                            "restyle_gen_before": before,
+                            "restyle_gen_after": actual.get("restyle_gen"),
+                            "screenshot": fail.name,
+                        }
+                        raise
+                    observed = page.locator("#spatial").evaluate(read_js)
                 assert observed["paths"] == expected and observed["active"] == index
                 assert observed["axes"] == {a: axes[a + "_title"] for a in "xyz"}
                 assert observed["ranges"] == {a: spec["layout"]["scene"][a + "axis"]["range"] for a in "xyz"}
@@ -905,6 +938,7 @@ def capture(directory):
         browser = pw.chromium.launch(timeout=20000, args=["--enable-unsafe-swiftshader"],
                                      **({"executable_path": found["path"]} if found["path"] else {}))
         try:
+            fixture_sources = {}
             for dark in (False, True):
                 suffix = "-dark" if dark else ""
                 for profile, width, height in (("desktop", 1280, 720), ("mobile", 320, 848)):
@@ -913,9 +947,15 @@ def capture(directory):
                     render_width = max(MIN_RENDER_WIDTH,
                         (width - 2 * BODY_MARGIN - (columns - 1) * COLUMN_GAP) // columns)
                     assert all(n > 0 and n % GRID == 0 for n in (width, height, render_width, RENDER_HEIGHT))
-                    html = directory / (f"fixture{suffix}.html" if profile == "desktop"
-                                        else f"fixture-mobile{suffix}.html")
-                    html.write_text(fixture(dark, render_width), encoding="utf-8")
+                    # Same theme and native render width define the same source.
+                    # Keep separate browser pages and observations per viewport.
+                    fixture_key = dark, render_width
+                    if fixture_key not in fixture_sources:
+                        html = directory / (f"fixture{suffix}.html" if profile == "desktop"
+                                            else f"fixture-mobile{suffix}.html")
+                        html.write_text(fixture(dark, render_width), encoding="utf-8")
+                        fixture_sources[fixture_key] = html
+                    html = fixture_sources[fixture_key]
                     page = browser.new_page(viewport={"width": width, "height": height},
                                             color_scheme="dark" if dark else "light")
                     page.set_default_timeout(10000)
@@ -923,6 +963,7 @@ def capture(directory):
                               "design_grid": GRID, "render_height": RENDER_HEIGHT,
                               "label_size": LABEL_SIZE, "title_size": TITLE_SIZE,
                               "dark": dark, "browser": browser.version,
+                              "fixture_source": html.name,
                               "browser_source": found["source"]}
                     try:
                         page.goto(html.resolve().as_uri(), wait_until="load")

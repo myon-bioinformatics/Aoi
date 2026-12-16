@@ -101,13 +101,22 @@ uv sync
 1枚にまとめます。系列ごとに `name`、`mode`、`color`、`dash` を指定できます。
 単一系列の既定は `lines+markers`、複数系列の既定は `lines` です。
 
+軸名・凡例・注記など、観測そのものではない表示用の要素も同じ構築関数に渡せます。
+`x_title` / `y_title`（または `axes` の `label` / `unit`）が軸名、系列の `name` が凡例、
+`annotations=[{"x": 0.1, "y": 0.9, "text": "step 0"}]` が紙面座標（0..1）の注記です。
+行列では `colorbar_title` が色凡例の題です。値や欠測は変えません。端末テキストでも
+`x軸` / `y軸` / `凡例` / `色凡例` / `注記` として残ります。
+
 ```python
-from dragowing import multi_series_figure, figure_svg
+from dragowing import multi_series_figure, matrix_figure, figure_svg
 
 spec = multi_series_figure([
     {"name": "A", "x": [0, 1, 2], "y": [2, None, 4]},
     {"name": "B", "x": [0, 1, 2], "y": [1, 3, 2], "dash": "dash"},
-], x_title="時点", y_title="観測値")
+], x_title="時点", y_title="観測値",
+   annotations=[{"x": 0.08, "y": 0.92, "text": "memory c_t"}])
+heat = matrix_figure(["a", "b"], ["x"], [[1, 2]], x_title="列", y_title="行",
+                     color_range=[0, 3], colorbar_title="件数")
 svg = figure_svg(spec)
 ```
 

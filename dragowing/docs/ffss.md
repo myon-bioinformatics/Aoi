@@ -81,3 +81,22 @@ FFSSのF08は明示的な色配列を使い、全9図の比較は成功してい
 
 🖼️ SVG は野球の図も FFSS の図も `figures.figure_svg`（plotly_min）の 1 本の道で描く。PNG は書かない（スクショは browser-test-kit の持ち物）。
 既存図全体を plotly_min へ移行するか、未対応図を自動振分けするかは別の判断とし、この変更では固定SHAを #308 等へ進めない。
+
+## 時系列・状態遷移を描く前に
+
+リッチMarkdownの原稿には、条件、観測点、図の読み方、元の記録と固定版を添える。図と端末用の表は、同じ順序・同じ単位の記録から作る。DRAgoWingは図を描く側であり、見た目から現象を判定し直さない。
+
+| 表示したいもの | 残す情報と描き方 |
+|---|---|
+| 連続曲線・線分 | SSISに解析式があるなら、区間・刻み・単位を明示して式を評価した点を渡す。FFSSの計算点しかない場合は観測系列として描き、線で結んでも点の間を観測したとは書かない。点が離れていて誤読しやすいときはマーカーだけを使う。 |
+| 欠測・同じ横軸の値 | 欠測は `null`（Pythonでは `None`）のまま残し、0で埋めたり線でまたいだりしない。同一時刻・同一ターンに前後の点があるなら、重複扱いで落とさず、観測順と前後の区別を残す。 |
+| 段差・離散的な状態遷移 | 状態、遷移元・先、観測順、根拠となる条件を提供元で記録する。値を次の更新まで保持するモデルなら段差、保持も分からないなら点かコマで示す。枝分かれは経路を分け、観測していない中間状態を補間しない。 |
+| 境界・極値 | 区間端や閾値は定義を添え、境界を含むかも明示する。標本の最小・最大と解析式の真の極値を分け、同値の候補は全部残す。閾値を挟む2点だけでは交差時刻は確定しない。DRAgoWingには判定済みの目印を渡す。 |
+| コマ・GIF | 計算ステップやターンと、GIFの1コマの表示間隔は別に記す。変わった箇所だけを強調しても、正本の順序・値・間隔は変更しない。 |
+| 散布図・関係図 | 散布図は順序や因果を暗示する線を足さない。関係図は辺の方向と意味を明記し、配置や距離を強さと読ませない。 |
+
+たとえば、観測が `(0, 2) → (1, 2) → (1, 5) → (2, 欠測) → (3, 5)` なら、ターン1の2点を両方残す。標本の最大は5で、候補はターン1の後の点とターン3。ターン2を0にしたり、そこを線でつないだりしない。状態が「閉→開」だったことは値から推測せず、遷移記録があるときにだけ添える。
+
+- [SSISの波形標本化](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/0dbd744724946ee87500a92bde87b8d8afdeb8e8/ssislib/wave.py#L23)は正弦波の合成を扱う。任意のモデルの式を代わりに計算する機能ではない。既存の[軌跡・比較図の指針](figures.md)と、DRAgoWingの `series_figure` / `multi_series_figure` を使う。`series_figure` の `x_guides` / `y_guides` には提供元が決めた値を渡す。
+- [SakAnalyticsの `describe`](https://github.com/myon-bioinformatics/SakAnalytics/blob/4786b4efff7028333395db629575900500a95104/sakalib/metrics.py) は有限な標本の最小・最大を返す。位置や同値候補は元の観測順に結び付けて残す。[QueRyuの履歴投影](https://github.com/myon-bioinformatics/QueRyu/blob/e4897f716d140dd63d632368305532d0ef1fd128/queryulib/diagram_records.py) は実行キューの状態と試行履歴に使い、FFSS内の物理的な状態遷移と取り違えない。
+- Markdown＋TOONから組むHTMLと端末では、値・単位・観測順・欠測表示が揃うかを検証する。画面では[BrowserTestKit](https://github.com/myon-bioinformatics/BrowserTestKit)で境界の目印・文字・操作後の表示を確認し、[BlueProbe](https://github.com/myon-bioinformatics/BlueProbe/blob/944bd33ae7906fe52f8c82f80eb9ba3eebd3872f/docs/boundaries.md)では保存済みHTMLの見出し・参照などを確認する。描画の境界とデータが意味する境界、静的な合格と実ブラウザの観測は別に扱う。

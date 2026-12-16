@@ -380,6 +380,56 @@ def test_ci_checkout_uses_provider_checked_execution(monkeypatch, tmp_path):
     assert summary.read_text(encoding="utf-8") == f"Aoi {expected}\n"
 
 
+def test_follow_main_check_stages_the_ci_onto_pin_and_cccc_distribution(monkeypatch, tmp_path):
+    # The automatic push is gated on the same ONTO graph and CCCC distribution tests as the test job;
+    # the ONTO SHA is read from ci.yml, never restated in scripts/ci_checks.py.
+    import re
+    from runpy import run_path
+    from types import SimpleNamespace
+
+    module = run_path(str(ROOT / "scripts/ci_checks.py"))
+    shared, ghi, check = module["cli_args"], module["ghi"], module["cmd_follow_main_check"]
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    job = fleet.workflow_job(ROOT, "test")
+    pin, = re.findall(r"repository: myon-bioinformatics/ONTO\n\s+ref: ([0-9a-f]{40})\b", job)
+    assert pin not in (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
+    assert "      check: python3 scripts/ci_checks.py follow-main-check" in fleet.workflow_job(ROOT, "follow-main")
+    target = tmp_path / ".github/workflows/ci.yml"
+    target.parent.mkdir(parents=True)
+    target.write_text(workflow, encoding="utf-8")
+    monkeypatch.setitem(check.__globals__, "ROOT", tmp_path)
+    calls, head = [], [pin]
+    def observe(command, **kwargs):
+        calls.append((list(command.argv), kwargs))
+        return SimpleNamespace(stdout="", returncode=0)
+    monkeypatch.setattr(shared, "run_command", observe)
+    monkeypatch.setattr(ghi, "checkout_sha", lambda root: head[0])
+    assert check() == 0
+    argv = [call[0] for call in calls]
+    deps = tmp_path / ".test-deps"
+    assert ["git", "fetch", "-q", "--depth", "1", "--filter=blob:none", "https://github.com/myon-bioinformatics/ONTO", pin] in argv
+    for sparse in (["ontolib/knowledgegraph.py", "ontolib/graph_algorithms.py"], ["cccclib/distribution.py"]):
+        assert ["git", "sparse-checkout", "set", "--no-cone", *sparse] in argv  # the files the test job stages
+        assert all(f"            {path}" in job or f"sparse-checkout: {path}" in job for path in sparse)
+    pytest_argv, kwargs = calls[-1]
+    assert pytest_argv == ["uv", "run", "--locked", "pytest", "-q"] and kwargs["check"] is True
+    env = kwargs["env"]
+    assert env["AOI_ROOT"] == str(deps / "aoi")
+    assert env["DRAGOWING_ONTO_ROOT"] == str(deps / "onto-graph/ontolib")
+    assert env["DRAGOWING_DISTRIBUTION_AUDIT"] == str(deps / "cccc/cccclib/distribution.py")
+    for name in ("DRAGOWING_ONTO_ROOT", "DRAGOWING_DISTRIBUTION_AUDIT"):
+        assert f"          {name}: " in job
+    head[0] = "0" * 40  # a staged checkout that is not the pinned commit never reaches pytest
+    calls.clear()
+    with pytest.raises(SystemExit, match="ONTO pin"):
+        check()
+    assert not any(call[0][:2] == ["uv", "run"] for call in calls)
+    for broken in (workflow.replace(pin, "main"), workflow.replace(pin, pin[:12]), workflow + job):
+        target.write_text(broken, encoding="utf-8")
+        with pytest.raises(SystemExit, match="exactly one full ONTO SHA"):
+            check()
+
+
 def test_sparse_resolve_bootstrap_needs_no_drawing_module(tmp_path):
     """Stage the exact sparse checkout paths, without any drawing module."""
     import shutil

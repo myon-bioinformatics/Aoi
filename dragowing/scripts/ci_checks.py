@@ -46,11 +46,41 @@ def cmd_verify_queryu_source(*, queryu_dir: Path) -> int:
     return 0
 
 
+def _onto_graph_ref() -> str:
+    # The pinned ONTO SHA lives only in ci.yml (the test job's checkout); read it, never restate it.
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    refs = re.findall(r"repository: myon-bioinformatics/ONTO\n\s+ref: (\S+)", workflow)
+    if len(refs) != 1 or not re.fullmatch(r"[0-9a-f]{40}", refs[0]):
+        raise SystemExit(f"ci.yml must pin exactly one full ONTO SHA, found {refs}")
+    return refs[0]
+
+
 def cmd_follow_main_check() -> int:
-    aoi_dir = ROOT / ".test-deps" / "aoi"
+    # Stage the same sparse files the ci.yml test job stages, so the ONTO graph and CCCC distribution tests run before the push.
+    deps = ROOT / ".test-deps"
+    def git(*args: str, cwd: Path = ROOT) -> None:
+        cli_args.run_command(cli_args.Command(["git", *args]), check=True, capture=False, cwd=cwd)
+    aoi_dir, onto_dir, cccc_dir = deps / "aoi", deps / "onto-graph", deps / "cccc"
     if not aoi_dir.exists():
-        cli_args.run_command(cli_args.Command(["git", "clone", "-q", "--depth", "1", f"https://github.com/{AOI_REPO}", str(aoi_dir)]), check=True, capture=False, cwd=ROOT)
-    cli_args.run_command(cli_args.Command(["uv", "run", "--locked", "pytest", "-q"]), check=True, capture=False, cwd=ROOT, env=cli_args.build_env({"AOI_ROOT": str(aoi_dir)}))
+        git("clone", "-q", "--depth", "1", f"https://github.com/{AOI_REPO}", str(aoi_dir))
+    onto_sha = _onto_graph_ref()
+    if not onto_dir.exists():
+        git("init", "-q", str(onto_dir))
+        git("sparse-checkout", "set", "--no-cone", "ontolib/knowledgegraph.py", "ontolib/graph_algorithms.py", cwd=onto_dir)
+        git("fetch", "-q", "--depth", "1", "--filter=blob:none", "https://github.com/myon-bioinformatics/ONTO", onto_sha, cwd=onto_dir)
+        git("checkout", "-q", "--detach", "FETCH_HEAD", cwd=onto_dir)
+    got = ghi.checkout_sha(onto_dir)
+    if got != onto_sha:
+        raise SystemExit(f"{onto_dir} HEAD {got} != ci.yml ONTO pin {onto_sha}")
+    if not cccc_dir.exists():
+        git("clone", "-q", "--depth", "1", "--filter=blob:none", "--sparse", "https://github.com/myon-bioinformatics/CaChereCyCle", str(cccc_dir))
+        git("sparse-checkout", "set", "--no-cone", "cccclib/distribution.py", cwd=cccc_dir)
+    env = cli_args.build_env({
+        "AOI_ROOT": str(aoi_dir),
+        "DRAGOWING_ONTO_ROOT": str(onto_dir / "ontolib"),
+        "DRAGOWING_DISTRIBUTION_AUDIT": str(cccc_dir / "cccclib" / "distribution.py"),
+    })
+    cli_args.run_command(cli_args.Command(["uv", "run", "--locked", "pytest", "-q"]), check=True, capture=False, cwd=ROOT, env=env)
     return 0
 
 
@@ -149,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
     vq.add_argument("--dir", type=Path, default=Path(".test-deps/queryu"), help="QueRyu checkout directory.")
 
 
-    sub.add_parser("follow-main-check", help="Clone Aoi main and run full pytest suite for follow-main.")
+    sub.add_parser("follow-main-check", help="Stage Aoi main, the ONTO pin from ci.yml and CCCC distribution, then run the full pytest suite for follow-main.")
     sub.add_parser("build-heatmap", help="Build heatmap HTML and check scene export.")
     ff = sub.add_parser("build-ffss-gallery", help="Publish SVGs from the frozen FFSS records.")
     ff.add_argument("--out", type=Path, required=True)

@@ -64,6 +64,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "vendor/QueRyu-LICENSE": ("myon-bioinformatics/QueRyu", "LICENSE"),
         "vendor/cacherecycle.py": ("myon-bioinformatics/CaChereCyCle", "cccc.py"),
         "vendor/CaChereCyCle-LICENSE": ("myon-bioinformatics/CaChereCyCle", "LICENSE"),
+        "vendor/model_runtime.py": ("myon-bioinformatics/MAKIMONO", "makimonolib/model_runtime.py"),
         "vendor/model_prepare.py": ("myon-bioinformatics/MAKIMONO", "makimonolib/model_prepare.py"),
         "vendor/MAKIMONO-LICENSE": ("myon-bioinformatics/MAKIMONO", "LICENSE"),
         "vendor/yourself.py": ("myon-bioinformatics/yourself", "yourself.py"),
@@ -75,6 +76,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         ("vendor/gh_identity.py", "vendor/gh_identity-LICENSE"),
         ("vendor/queryu.py", "vendor/QueRyu-LICENSE"),
         ("vendor/cacherecycle.py", "vendor/CaChereCyCle-LICENSE"),
+        ("vendor/model_runtime.py", "vendor/MAKIMONO-LICENSE"),
         ("vendor/model_prepare.py", "vendor/MAKIMONO-LICENSE"),
         ("vendor/yourself.py", "vendor/yourself-LICENSE"),
     ):

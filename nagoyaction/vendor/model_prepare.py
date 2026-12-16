@@ -1,6 +1,7 @@
 """Prepare selected model bytes; CCCC owns stream integrity."""
 from __future__ import annotations
 
+import math
 import re
 import tempfile
 import urllib.error
@@ -36,7 +37,8 @@ def prepare_model_file(url: str, dest: Path, *, sha256: str | None,
             raise ValueError(f"{name} must be a nonnegative integer")
     if size is not None and max_bytes is not None and size > max_bytes:
         raise ValueError("size exceeds max_bytes")
-    if type(retries) is not int or retries < 1 or timeout <= 0:
+    if type(retries) is not int or retries < 1 or not (
+            type(timeout) in (int, float) and math.isfinite(timeout) and timeout > 0):
         raise ValueError("positive retries and timeout required")
     dest = Path(dest)
     if dest.is_symlink() or (dest.exists() and not dest.is_file()):
@@ -44,6 +46,8 @@ def prepare_model_file(url: str, dest: Path, *, sha256: str | None,
     if sha256 is not None and dest.is_file():
         with dest.open("rb") as stream:
             receipt = verify_stream(stream, sha256=sha256, size=size, max_bytes=max_bytes)
+        if not receipt["bytes"]:
+            raise IntegrityError("empty cached model")
         return {**receipt, "cache_hit": True, "sha256_verified_against_pin": True}
     dest.parent.mkdir(parents=True, exist_ok=True)
     last_error = None
@@ -54,8 +58,18 @@ def prepare_model_file(url: str, dest: Path, *, sha256: str | None,
                                              suffix=".part", delete=False) as stage:
                 part = Path(stage.name)
                 with urllib.request.urlopen(urllib.request.Request(url), timeout=timeout) as response:
-                    receipt = verify_stream(response, sha256=sha256, size=size,
+                    # Bounded HTTP reads may return EOF on a truncated body.
+                    # Preserve the original length before HTTPResponse consumes it.
+                    length = getattr(response, "length", None)
+                    if type(length) is not int:
+                        length = None
+                    if length is not None and size is not None and length != size:
+                        raise IntegrityError("response length differs from pinned size")
+                    expected = size if size is not None else length
+                    receipt = verify_stream(response, sha256=sha256, size=expected,
                                             destination=stage, max_bytes=max_bytes)
+            if not receipt["bytes"]:
+                raise IntegrityError("empty model download")
             part.replace(dest)
             return {**receipt, "cache_hit": False,
                     "sha256_verified_against_pin": sha256 is not None}

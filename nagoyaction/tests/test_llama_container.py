@@ -38,7 +38,7 @@ def test_download_is_verified_before_it_replaces_the_model(tmp_path, monkeypatch
     monkeypatch.setenv("AOI_LLAMA_IMAGE", IMAGE)
     monkeypatch.setenv("AOI_LLAMA_MODEL_URL", "https://example.invalid/m.gguf")
     monkeypatch.setenv("AOI_LLAMA_MODEL_SHA256", hashlib.sha256(b"other").hexdigest())
-    provider = llama.load_model_prepare()
+    provider, _ = llama.load_model_provider()
     monkeypatch.setattr(provider.urllib.request, "urlopen",
                         lambda request, timeout: io.BytesIO(body))
     with pytest.raises(ValueError, match="sha256 mismatch"):
@@ -54,3 +54,13 @@ def test_download_is_verified_before_it_replaces_the_model(tmp_path, monkeypatch
     llama.MODEL.write_bytes(b"corrupt")
     with pytest.raises(ValueError, match="sha256 mismatch"):
         llama.prepare()
+
+def test_compose_uses_provider_health_without_launching(monkeypatch):
+    _, runtime = llama.load_model_provider()
+    calls = []
+    def probe(client, path, *, timeout):
+        calls.append((client.base_url, path, timeout))
+        return {"status": "ok"}
+    monkeypatch.setattr(runtime.LocalModelClient, "request", probe)
+    llama.wait_ready()
+    assert calls == [("http://127.0.0.1:8080", "/health", 3)]

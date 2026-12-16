@@ -10,38 +10,19 @@ def load_cli_args():
     return load("nagoyaction_cli_args", source)
 
 
-def load_model_prepare():
-    """vendor/model_prepare.py (MAKIMONO, fixed SHA in vendor.lock.json).
-
-    MAKIMONO's canonical model preparation (#300) imports CCCC
-    ``verify_stream`` as ``._cacherecycle``; inject the already vendored
-    vendor/cacherecycle.py (byte-identical) instead of vendoring a second
-    copy, then load model_prepare under a package name so the relative
-    import resolves to that injected module.
-    """
-    import importlib.util
+def load_model_provider():
+    """Load the pinned MAKIMONO modules against the existing CCCC copy."""
     import sys
     import types
+    from importlib import import_module
     from pathlib import Path
 
-    name = "nagoyaction_makimonolib.model_prepare"
-    if name in sys.modules:
-        return sys.modules[name]
-    root = Path(__file__).resolve().parents[1]
-    cli_args = load_cli_args()
-    cacherecycle = cli_args.load_vendored(
-        "nagoyaction_cacherecycle", root / "vendor/cacherecycle.py")
-    package = types.ModuleType("nagoyaction_makimonolib")
-    package.__path__ = []
-    sys.modules.setdefault("nagoyaction_makimonolib", package)
-    sys.modules["nagoyaction_makimonolib._cacherecycle"] = cacherecycle
-    source = root / "vendor/model_prepare.py"
-    spec = importlib.util.spec_from_file_location(name, source)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    try:
-        spec.loader.exec_module(module)
-    except BaseException:
-        sys.modules.pop(name, None)
-        raise
-    return module
+    root = Path(__file__).resolve().parents[1] / "vendor"
+    name = "nagoyaction_makimonolib"
+    package = types.ModuleType(name)
+    package.__path__ = [str(root)]
+    if sys.modules.setdefault(name, package).__path__ != package.__path__:
+        raise ImportError("unexpected model provider path")
+    sys.modules[name + "._cacherecycle"] = load_cli_args().load_vendored(
+        "nagoyaction_cacherecycle", root / "cacherecycle.py")
+    return import_module(name + ".model_prepare"), import_module(name + ".model_runtime")

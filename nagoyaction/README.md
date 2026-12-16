@@ -278,7 +278,7 @@ Files you forgot to `git add` exist locally but not on GitHub, so they fail too.
 ## Local LLM container (not connected)
 
 `nagoyalib/llama.py` and `containers/llama.compose.yml` restore the local LLM helper and compose definition (originally `NagoyAction/containers/`, removed in #48).
-They use the official llama.cpp server image (digest-pinned) and a model verified by SHA-256, listening only on 127.0.0.1. Model acquisition/verification is delegated to MAKIMONO's canonical `prepare_model_file` (`vendor/model_prepare.py`, fixed SHA in `vendor.lock.json`, CCCC `verify_stream`); `nagoyalib/llama.py` keeps only the consumer pins and the compose readiness wait (#138).
+They use the official llama.cpp server image (digest-pinned) and a model verified by SHA-256, listening only on 127.0.0.1. Model acquisition/verification is delegated to MAKIMONO's canonical `prepare_model_file` (`vendor/model_prepare.py`, fixed SHA in `vendor.lock.json`, CCCC `verify_stream`); `nagoyalib/llama.py` keeps the consumer pins and delegates loopback readiness to MAKIMONO’s `LocalModelClient.wait_ready` (#138).
 They are not called from the current `pipelines/inbox.toml` or `nagoyalib/inbox.py` (local LLM integration was left out of the first rollout to main).
 Tests are in `tests/test_llama_container.py` (no network).
 

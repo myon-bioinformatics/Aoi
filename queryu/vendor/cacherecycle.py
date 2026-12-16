@@ -10,9 +10,9 @@
 📜 spell(data)  bytes as text in a chosen alphabet (ふっかつのじゅもん: 64 hiragana, 128 kana + A–Z, 4096 with kanji, or your
                 own) with a check; unspell(text) reads it back. To paste a file or an asset where only text goes.
 
-Python: put / get / entry / ls / drop / derive / resize / ico / sync / spell / unspell / spell_alphabet, callable by name
+Python: put / get / entry / ls / drop / derive / png_decode / png_encode / resize / resize_pixels / ico / sync / spell / unspell / spell_alphabet, callable by name
         (Node: py_launch.cjs ``call()``).
-CLI:    python cacherecycle.py {put,get,ls,drop,sync,spell,unspell} ...    Standard library only, Python 3.12+ (built and tested on
+CLI:    python cccc.py {put,get,ls,drop,sync,spell,unspell} ...    Standard library only, Python 3.12+ (built and tested on
         the newest 3.x).
 """
 from __future__ import annotations
@@ -40,7 +40,8 @@ from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Iterable, Iterator
 
-__all__ = ["put", "get", "entry", "ls", "drop", "derive", "resize", "ico", "sync", "temporary_cache", "spell", "unspell",
+__all__ = ["put", "get", "entry", "ls", "drop", "derive", "png_decode", "png_encode", "UnsupportedPNG",
+           "resize", "resize_pixels", "ico", "sync", "temporary_cache", "spell", "unspell",
            "spell_alphabet", "IntegrityError", "DigestReader", "verify_stream", "DeflateWriter", "inflate_verified", "BinaryCache", "measure_binary_cache",
            "archive_write", "archive_pack", "archive_list", "archive_get", "archive_read_many", "verify_zip_archive", "main"]
 __version__ = "0.2.0"
@@ -163,36 +164,62 @@ def drop(id: str, *, store: str | os.PathLike[str] = STORE) -> dict[str, object]
 
 # --- 📐 sizes: an 8-bit PNG in, square PNGs (or one .ico) out ----------------------------------------------------
 
-def _png_decode(data: bytes) -> tuple[int, int, bytes]:
-    """Width, height and RGBA bytes of a PNG with 8 bits a sample, not interlaced; anything else is refused."""
+class UnsupportedPNG(ValueError):
+    """The PNG format or dimensions exceed the requested decoding profile."""
+
+
+def png_decode(data: bytes, *, max_pixels: int = 1 << 24) -> tuple[int, int, bytes]:
+    """Read an 8-bit non-interlaced PNG as (width, height, RGBA bytes). Callers can lower the 16 MP ceiling."""
+    if type(max_pixels) is not int or not 1 <= max_pixels <= 1 << 24:
+        raise ValueError("max_pixels must be an integer from 1 to 16777216")
     if data[:8] != _PNG:
         raise ValueError("sizes need a PNG source")
     pos, header, palette, trns, idat = 8, None, b"", b"", []
-    while pos + 12 <= len(data):
+    # A complete image stream may end at IDAT. Never silently accept a partial next chunk.
+    while pos < len(data):
+        if pos + 12 > len(data):
+            raise ValueError("the PNG is damaged")
         length, kind = struct.unpack(">I4s", data[pos:pos + 8])
         chunk, crc = data[pos + 8:pos + 8 + length], data[pos + 8 + length:pos + 12 + length]
         if len(chunk) != length or len(crc) != 4 or zlib.crc32(kind + chunk) != struct.unpack(">I", crc)[0]:
             raise ValueError("the PNG is damaged")
         pos += 12 + length
+        if header is None and kind != b"IHDR":
+            raise ValueError("the PNG is damaged")
         if kind == b"IHDR":
+            if header is not None or length != 13:
+                raise ValueError("the PNG is damaged")
             header = struct.unpack(">IIBBBBB", chunk)
         elif kind == b"PLTE":
+            if palette or idat or not 0 < length <= 768 or length % 3:
+                raise ValueError("the PNG is damaged")
             palette = chunk
         elif kind == b"tRNS":
+            if trns or idat or not length or (header[3] == 3 and length > len(palette) // 3):
+                raise ValueError("the PNG is damaged")
             trns = chunk
         elif kind == b"IDAT":
             idat.append(chunk)
         elif kind == b"IEND":
+            if length:
+                raise ValueError("the PNG is damaged")
             break
     if header is None or not idat:
         raise ValueError("the PNG is damaged")
-    width, height, depth, color, _, _, interlace = header
+    width, height, depth, color, compression, filtering, interlace = header
     channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
-    if channels is None or depth != 8 or interlace or not 1 <= width * height <= 1 << 24:
-        raise ValueError("sizes need an 8-bit, non-interlaced PNG of at most 16 MP")
-    raw = zlib.decompress(b"".join(idat))
+    if channels is None or depth != 8 or interlace or not 1 <= width * height <= max_pixels:
+        raise UnsupportedPNG(f"expected an 8-bit, non-interlaced PNG of at most {max_pixels} pixels")
+    if compression or filtering or (color == 3 and not palette):
+        raise ValueError("the PNG is damaged")
     stride = width * channels
-    if len(raw) != height * (stride + 1):
+    expected = height * (stride + 1)
+    decoder = zlib.decompressobj()
+    try:
+        raw = decoder.decompress(b"".join(idat), expected + 1)
+    except zlib.error as exc:
+        raise ValueError("the PNG is damaged") from exc
+    if len(raw) != expected or not decoder.eof or decoder.unused_data:
         raise ValueError("the PNG is damaged")
     out, previous = bytearray(), bytearray(stride)
     for y in range(height):
@@ -213,10 +240,11 @@ def _png_decode(data: bytes) -> tuple[int, int, bytes]:
             else:
                 raise ValueError("the PNG is damaged")
         previous = line
+        if color == 6:
+            out += line
+            continue
         for x in range(width):
-            if color == 6:
-                out += line[x * 4:x * 4 + 4]
-            elif color == 2:
+            if color == 2:
                 out += line[x * 3:x * 3 + 3] + b"\xff"
             elif color == 0:
                 out += bytes((line[x],) * 3) + b"\xff"
@@ -224,18 +252,30 @@ def _png_decode(data: bytes) -> tuple[int, int, bytes]:
                 out += bytes((line[x * 2],) * 3) + line[x * 2 + 1:x * 2 + 2]
             else:
                 index = line[x]
+                if index >= len(palette) // 3:
+                    raise ValueError("the PNG is damaged")
                 out += palette[index * 3:index * 3 + 3] + bytes((trns[index] if index < len(trns) else 255,))
     return width, height, bytes(out)
 
 
-def _png_encode(width: int, height: int, rgba: bytes) -> bytes:
+def _check_rgba(width: int, height: int, rgba: bytes) -> None:
+    if (any(type(n) is not int or not 1 <= n < 1 << 31 for n in (width, height)) or
+            not isinstance(rgba, (bytes, bytearray)) or len(rgba) != width * height * 4):
+        raise ValueError("expected positive dimensions and four bytes per pixel")
+
+
+def png_encode(width: int, height: int, rgba: bytes, *, compression: int = 9) -> bytes:
+    """Write packed RGBA bytes as a filter-0 PNG with the specified zlib compression level."""
+    _check_rgba(width, height, rgba)
+    if type(compression) is not int or not -1 <= compression <= 9:
+        raise ValueError("compression must be an integer from -1 to 9")
     rows = b"".join(b"\0" + rgba[y * width * 4:(y + 1) * width * 4] for y in range(height))
 
     def chunk(kind: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
     return _PNG + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)) + \
-        chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b"")
+        chunk(b"IDAT", zlib.compress(rows, compression)) + chunk(b"IEND", b"")
 
 
 def resize(png: bytes, size: int, *, opaque: bool = False) -> bytes:
@@ -250,18 +290,25 @@ def resize(png: bytes, size: int, *, opaque: bool = False) -> bytes:
 def _resize_many(png: bytes, sizes: Iterable[int], *, opaque: bool) -> Iterator[bytes]:
     decoded = None
     for size in sizes:
-        if not isinstance(size, int) or not 1 <= size <= 4096:
-            raise ValueError(f"size must be 1-4096 px: {size!r}")
         if decoded is None:
-            decoded = _png_decode(png)
-        yield _resize_pixels(*decoded, size, opaque=opaque)
+            decoded = png_decode(png)
+        yield resize_pixels(*decoded, size, opaque=opaque)
 
 
-def _resize_pixels(width: int, height: int, rgba: bytes, size: int, *, opaque: bool) -> bytes:
+def resize_pixels(width: int, height: int, rgba: bytes, size: int, *, opaque: bool = False, nearest: bool = False) -> bytes:
+    """Make a square PNG from decoded pixels. Nearest sampling takes the top-left pixel of each block."""
+    if type(size) is not int or not 1 <= size <= 4096:
+        raise ValueError(f"size must be 1-4096 px: {size!r}")
+    if type(opaque) is not bool or type(nearest) is not bool:
+        raise ValueError("opaque and nearest must be booleans")
+    _check_rgba(width, height, rgba)
     side = max(width, height)
     ox, oy = (side - width) // 2, (side - height) // 2
     bg = rgba[0:3] if rgba[3] == 255 else b"\xff\xff\xff"
-    spans = [(i * side // size, max((i + 1) * side // size, i * side // size + 1)) for i in range(size)]
+    spans = []
+    for i in range(size):
+        start = i * side // size
+        spans.append((start, start + 1 if nearest else max((i + 1) * side // size, start + 1)))
     out = bytearray()
     for y0, y1 in spans:
         for x0, x1 in spans:
@@ -279,7 +326,7 @@ def _resize_pixels(width: int, height: int, rgba: bytes, size: int, *, opaque: b
                               (b + bg[2] * (255 * count - a)) // (255 * count), 255))
             else:
                 out += bytes((r // a, g // a, b // a, (a + count // 2) // count)) if a else b"\0\0\0\0"
-    return _png_encode(size, size, bytes(out))
+    return png_encode(size, size, bytes(out))
 
 
 def ico(pngs: Iterable[bytes]) -> bytes:

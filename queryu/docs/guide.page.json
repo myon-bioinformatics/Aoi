@@ -117,7 +117,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "from cacherecycle import temporary_compressed\nwith temporary_compressed(max_bytes=1 << 30) as cache:\n    for _ in range(1000):\n        cache.write(b'ACGT\\n')\n    print(cache.size, cache.compressed_size, cache.sha256)\n    with cache.restore() as raw:\n        assert raw.read() == b'ACGT\\n' * 1000"
+                      "text": "from cccc import temporary_compressed\nwith temporary_compressed(max_bytes=1 << 30) as cache:\n    for _ in range(1000):\n        cache.write(b'ACGT\\n')\n    print(cache.size, cache.compressed_size, cache.sha256)\n    with cache.restore() as raw:\n        assert raw.read() == b'ACGT\\n' * 1000"
                     }
                   ]
                 },
@@ -127,7 +127,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "from cacherecycle import temporary_tar\nimport tarfile\nwith temporary_tar('data/') as cache:\n    with cache.restore() as raw, tarfile.open(fileobj=raw, mode='r:') as tar:\n        print(tar.getnames())"
+                      "text": "from cccc import temporary_tar\nimport tarfile\nwith temporary_tar('data/') as cache:\n    with cache.restore() as raw, tarfile.open(fileobj=raw, mode='r:') as tar:\n        print(tar.getnames())"
                     }
                   ]
                 },
@@ -137,7 +137,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "python cacherecycle.py archive pack data/ --out data.tar\npython cacherecycle.py archive list data.tar\npython cacherecycle.py archive get data.tar genome.fasta --out genome.fasta\npython queryu.py share --cache cache export --key '*' --out share.spell --spell 4096"
+                      "text": "python cccc.py archive pack data/ --out data.tar\npython cccc.py archive list data.tar\npython cccc.py archive get data.tar genome.fasta --out genome.fasta\npython queryu.py share --cache cache export --key '*' --out share.spell --spell 4096"
                     }
                   ]
                 }

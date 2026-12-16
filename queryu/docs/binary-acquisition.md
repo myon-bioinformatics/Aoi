@@ -56,7 +56,7 @@ small, deliberately selected shared assets as Base64 in its public
 conditions are satisfied. Example, **after** obtaining a small approved file:
 
 ~~~sh
-python ../CaChereCyCle/cacherecycle.py put .cache/inputs/1CRN.cif \
+python ../CaChereCyCle/cccc.py put .cache/inputs/1CRN.cif \
   --id QueRyu.example_cif --mime chemical/x-cif
 ~~~
 

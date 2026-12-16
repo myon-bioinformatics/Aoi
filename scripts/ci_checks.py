@@ -26,7 +26,7 @@ HEAVY_MODULES = ("tests/test_child_registry.py", "tests/test_epsilon_generality.
 
 # Shared by the two dedicated CI legs and the candidate's full pytest run.
 C004_SOURCES = {
-    "SSIS": ("SciSeqInfSuites", "b82f0269b7c59a8abd4d4f8acf3c5402f3f70191"),
+    "SSIS": ("SciSeqInfSuites", "e7c3d9dbb92908c898341eb9fa1bfe850beaa101"),
     "ONTO": ("OnTautoLogy", "683ba2ab6a30fd78f3989b46fdb41a88ac43c8f2"),
     "TALK": ("TalkCompress", "14b2b9cb012662781d6cf440662797f06846e6e9"),
 }
@@ -218,12 +218,17 @@ def follow_main_check():
     temp = Path(os.environ["RUNNER_TEMP"])
     checked([sys.executable, "-S", "scripts/sync_child_heads.py", "--verify", str(temp / "follow-main-before.json")])
     checked([sys.executable, "-S", "scripts/research_inputs.py", "provenance"])
-    return subprocess.run(
+    env = c004_environment(temp)
+    junit = temp / "follow-main-junit.xml"
+    status = subprocess.run(
         ["uv", "run", "--locked", "python", "-m", "pytest", "-c", "pyproject.toml", "-q",
          "--deselect", "tests/test_child_registry.py::test_mutations_all_killed",
-         "--junitxml=" + str(temp / "follow-main-junit.xml")], cwd=ROOT, check=False,
-        env={**os.environ, **c004_environment(temp)},
+         "--junitxml=" + str(junit)], cwd=ROOT, check=False,
+        env={**os.environ, **env},
     ).returncode
+    if status == 0:
+        verify_c004(junit, Path(env["AOI_C004_EVIDENCE_ROOT"]), env)
+    return status
 
 
 def main(argv=None):
@@ -242,6 +247,7 @@ def main(argv=None):
     tests = sub.add_parser("pytest")
     tests.add_argument("--junitxml", type=Path, required=True)
     tests.add_argument("--lane", choices=("main", "heavy"))
+    sub.add_parser("c004-verify").add_argument("junit", type=Path)
     args = parser.parse_args(argv)
     if args.command == "resolve-parent":
         expected_id = int(os.environ["PARENT_REPOSITORY_ID"])
@@ -281,9 +287,73 @@ def main(argv=None):
         follow_main_after()
     elif args.command == "follow-main-check":
         return follow_main_check()
+    elif args.command == "c004-verify":
+        verify_c004(args.junit, args.junit.parent)
     elif args.command == "audit-loader-references":
         audit_loader_references()
     return 0
+
+
+# Independent of pytest discovery: a removed test cannot shrink the required set.
+C004_CASES = {
+    "test_actual_nagoyaction_ssis_pythdragoras_dragowing_onto": ("receipt.jsonl", "proposition.json"),
+    "test_bad_pdb_or_forcefield_stops_before_evidence": ("invalid-input-0.jsonl", "invalid-input-1.jsonl"),
+    "test_equal_energies_are_false_and_unverifiable_provenance_stays_unknown": ("bad-graph.jsonl",),
+    "test_proposition_reuses_a_saved_run_and_leaves_an_identical_rerun_unknown": ("mixed.json", "replay.json"),
+    "test_real_angular_pipeline_uses_ssis_and_checks_evidence": ("relax.html", "evidence.json"),
+    "test_recorded_pair_frames_match_ssis_independent_reference": (
+        "analytic-comparison.jsonl", "minimum-comparison.jsonl", "relax.html"),
+    "test_talkcompress_roundtrip_preserves_existing_proposition": (
+        "compression-measurements.json", "restored-verdict.json", "relax.json.tcpacket", "evidence.json.tcpacket"),
+    "test_tampered_receipts_are_rejected_by_real_ontautology": tuple(f"rejected-evidence-{i}.jsonl" for i in range(9)),
+}
+
+
+def verify_c004(junit, evidence, env=None):
+    """Require the same real cases and original bytes in the matrix and full candidate run."""
+    load = repo_checks.load_cli_args().load_vendored
+    xml = load("aoi_c004_xml", ROOT / "dragowing/vendor/ironmate/ironlib/xml_structure.py")
+    coordinator = load("aoi_c004_nagoyaction", ROOT / "nagoyaction/nagoyaction.py")
+    with junit.open("rb") as stream:
+        report = xml.parse_xml_element(stream.read(xml.MAX_XML_BYTES + 1))
+    suite = "test_ssis_vacuum_real_integration.C004RealVacuumPipeline"
+    cases = [row for row in report.iter("testcase") if row.get("classname", "").removeprefix("tests.") == suite]
+    inventory = coordinator.reconcile_evidence_ids(list(C004_CASES), [row.get("name") for row in cases])
+    if not inventory["complete"] or any(row.find(tag) is not None for row in cases
+                                        for tag in ("skipped", "error", "failure")):
+        raise ValueError(f"incomplete or unsuccessful C004 JUnit: {inventory}")
+    ghi = repo_checks.github_identity()
+    run = ghi.actions_environment_identity()
+    head = ghi.checkout_tree_identity(ROOT)
+    external = {}
+    for key, role in (("SSIS", "ssis"), ("ONTO", "ontautology"), ("TALK", "talkcompress")):
+        name, revision = C004_SOURCES[key]
+        path = Path(env[f"AOI_C004_{key}_ROOT"]) if env is not None else ROOT / ".integration" / name
+        checkout = ghi.checkout_tree_identity(path)
+        if checkout["commit_sha"] != revision:
+            raise ValueError(f"unexpected C004 revision: {name}")
+        external[role] = checkout
+    for case, required in C004_CASES.items():
+        directory = evidence / case
+        index = json.loads((directory / "evidence-index.json").read_bytes())
+        source = index["source_identity"]
+        if (index["schema"] != "c004-evidence-index/2" or index["test"].removeprefix("tests.") != f"{suite}.{case}"
+                or any(not run[k] or index[k] != run[k] for k in ("run_id", "run_attempt"))
+                or any(source["aoi_scope"][k] != head[k] for k in ("commit_sha", "root_tree_sha"))
+                or source["external_checkouts"] != external):
+            raise ValueError(f"mismatched C004 identity: {case}")
+        files = {p.relative_to(directory).as_posix(): p for p in directory.rglob("*")
+                 if p.is_file() and p != directory / "evidence-index.json"}
+        if not set(required) <= files.keys() or not coordinator.reconcile_evidence_ids(
+                list(files), [row["path"] for row in index["files"]])["complete"]:
+            raise ValueError(f"incomplete C004 receipts: {case}")
+        for row in index["files"]:
+            path = files[row["path"]]
+            size = path.stat().st_size
+            if (path.is_symlink() or not size or size != row["size"]
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != row["sha256"]):
+                raise ValueError(f"altered C004 receipt: {path}")
+    print(f"C004 verified {len(cases)} real cases for {head['commit_sha']} tree {head['root_tree_sha']}")
 
 
 def loader_audit_evaluation(plan, cases, mutations, manual, *, probe, coordinator, statistics):

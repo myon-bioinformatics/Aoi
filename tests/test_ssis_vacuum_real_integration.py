@@ -38,7 +38,7 @@ def _c004_source_identity(ssis_root, onto_root, talk_root):
     """
     ghi = _c004_identity_provider()
     scope = ghi.git_scope_identity(ROOT, paths=[
-        "pythdragoras", "nagoyaction", "dragowing",
+        "pythdragoras", "nagoyaction", "dragowing", "blueprobe",
         "cycles/c004-vacuum/fixtures", "cycles/c004-vacuum/pipeline.toml",
         "scripts/ssis_vacuum_relax.py", "scripts/ssis_vacuum_proposition.py", "scripts/ci_checks.py",
         "tests/test_ssis_vacuum_real_integration.py", ".github/workflows/ci.yml",
@@ -142,7 +142,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
             scope = self.source_identity["aoi_scope"]
             self.assertEqual(scope["schema"], "git-scope/1")
             entries = {entry["path"]: entry for entry in scope["entries"]}
-            for prefix in ("pythdragoras", "nagoyaction", "dragowing"):
+            for prefix in ("pythdragoras", "nagoyaction", "dragowing", "blueprobe"):
                 self.assertEqual(entries[prefix]["kind"], "tree")
                 self.assertRegex(entries[prefix]["oid"], r"^[0-9a-f]{40}$")
             for provider, checkout in self.source_identity["external_checkouts"].items():
@@ -459,8 +459,21 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.check_evidence_graph(report, evidence)
 
     def check_rendered_atoms(self, html, view, trajectory):
-        """Check all recorded 3Dmol frames without adding a browser run."""
-        self.assertIn("plotly.js", html)                                   # 📉 the energy stays DRAgoWing / Plotly
+        """Compare both the DRAgoWing series and 3Dmol frames with the recorded trajectory."""
+        self.assertIn("plotly.js", html)
+        probe = load_cli_args().load_vendored("aoi_c004_blueprobe", ROOT / "blueprobe/blueprobe.py")
+        charts = probe.HtmlTree(html).css("#vacuum-energy-data")
+        self.assertEqual(len(charts), 1)
+        self.assertEqual((charts[0].tag, charts[0].attributes.get("type")), ("script", "application/json"))
+        chart = json.loads(charts[0].text())
+        self.assertEqual(len(chart["data"]), 1)
+        trace = chart["data"][0]
+        self.assertTrue(all(type(step) is int for step in trace["x"]))
+        self.assertTrue(all(type(value) in (int, float) for value in trace["y"]))
+        self.assertEqual(trace["x"], [frame["step"] for frame in trajectory])
+        self.assertEqual(trace["y"], [frame["energy_kj_mol"] for frame in trajectory])
+        self.assertEqual(chart["layout"]["yaxis"]["title"]["text"], "kJ/mol")
+
         match = re.search(r'const input = JSON\.parse\((".*?")\);\n', html)
         self.assertIsNotNone(match, "missing MAKIMONO entry data")
         data = json.loads(json.loads(match[1]))

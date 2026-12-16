@@ -245,6 +245,8 @@ jobs:
           python -m pytest -c pyproject.toml -q --noconftest tests/test_ssis_vacuum_real_integration.py
           -o junit_logging=system-err -o junit_log_passing_tests=true
           --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml
+      - name: Require all real C004 cases and their original receipts
+        run: python -S scripts/ci_checks.py c004-verify build/test-results/c004/c004-${{ matrix.python }}.xml
       - name: Preserve raw C004 JUnit for failure identity
         if: ${{ !cancelled() && steps.c004.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

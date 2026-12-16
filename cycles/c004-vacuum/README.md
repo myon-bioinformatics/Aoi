@@ -14,6 +14,10 @@ and TalkCompress revisions in `scripts/ci_checks.py` (C004_SOURCES).
 The dedicated matrix owns real cases in primary CI. The synchronization
 gate executes those cases in the full suite on the candidate itself.
 Its receipts travel in follow-main-attempts, separately from matrix artifacts.
+Both paths require each of the eight real cases exactly once in the native
+JUnit report. The check matches the evidence indexes to the run, attempt,
+actual checkout and source revisions, then verifies original files by size
+and SHA-256. An unchanged sync with no candidate has no test result.
 After successful compression replay only identical restored inputs are removed.
 **No package installation, network fetch
 or new runtime dependency is performed by this experiment.**
@@ -46,7 +50,8 @@ Run outputs are ignored by Git.
 The real two-site analytic regression explicitly uses `frame_stride=1` and
 requires steps `0..accepted_steps` without gaps. It compares every accepted
 state to the independent SSIS energy and gradient, links each observation to
-its OnTautoLogy frame and checks the corresponding HTML frame input. The
+its OnTautoLogy frame and checks both the 3Dmol frame input and the
+DRAgoWing energy series (step order, values and kJ/mol) in the HTML. The
 pair midpoint and monotone optimization energy are checked; this is not a
 physical-time energy-conservation test. The default sample remains stride 10.
 

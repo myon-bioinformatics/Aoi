@@ -2,6 +2,7 @@
 """
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -544,6 +545,7 @@ def _assert_c004_junit_handoff(workflow):
     assert '-o junit_logging=system-err' in lane
     assert '-o junit_log_passing_tests=true' in lane
     assert '--junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml' in lane
+    assert 'run: python -S scripts/ci_checks.py c004-verify build/test-results/c004/c004-${{ matrix.python }}.xml' in lane
     upload = lane.split('      - name: Preserve raw C004 JUnit for failure identity', 1)[1].split('      - name:', 1)[0]
     assert "if: ${{ !cancelled() && steps.c004.outcome != 'skipped' }}" in upload
     assert 'name: junit-c004-py${{ matrix.python }}' in upload
@@ -564,6 +566,7 @@ def test_c004_real_junit_handoff_keeps_both_matrix_reports_and_failure_evidence(
     _assert_c004_junit_handoff(workflow)
     for before, after in (
         ("python: ['3.12', '3.15']", "python: ['3.15']"),
+        ('ci_checks.py c004-verify', 'ci_checks.py c004-refs'),
         ("--junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml", ""),
         ("-o junit_logging=system-err", "-o junit_logging=no"),
         ("-o junit_log_passing_tests=true", "-o junit_log_passing_tests=false"),
@@ -577,6 +580,61 @@ def test_c004_real_junit_handoff_keeps_both_matrix_reports_and_failure_evidence(
         assert broken != workflow
         with unittest.TestCase().assertRaises(AssertionError):
             _assert_c004_junit_handoff(broken)
+
+
+def test_c004_requires_passing_cases_and_intact_same_attempt_evidence(tmp_path):
+    import ci_checks
+
+    case = next(iter(ci_checks.C004_CASES))
+    suite = "test_ssis_vacuum_real_integration.C004RealVacuumPipeline"
+    directory = tmp_path / case
+    directory.mkdir()
+    receipt = directory / "receipt.jsonl"
+    receipt.write_bytes(b"{}\n")
+    head = {"commit_sha": "a"*40, "root_tree_sha": "b"*40}
+    external = {role: {"commit_sha": ci_checks.C004_SOURCES[key][1], "root_tree_sha": "c"*40}
+                for key, role in (("SSIS", "ssis"), ("ONTO", "ontautology"), ("TALK", "talkcompress"))}
+    trees = dict(zip(("SciSeqInfSuites", "OnTautoLogy", "TalkCompress"), external.values(), strict=True))
+    index = {"test": f"{suite}.{case}", "schema": "c004-evidence-index/2",
+             "run_id": "123", "run_attempt": "2",
+             "source_identity": {"aoi_scope": head, "external_checkouts": external},
+             "files": [{"path": receipt.name, "size": 3,
+                        "sha256": hashlib.sha256(receipt.read_bytes()).hexdigest()}]}
+    ghi = SimpleNamespace(actions_environment_identity=lambda: {"run_id": "123", "run_attempt": "2"},
+                          checkout_tree_identity=lambda path: head if path == ci_checks.ROOT else trees[path.name])
+    metadata = directory / "evidence-index.json"
+    metadata.write_text(json.dumps(index))
+    report = tmp_path / "follow-main-junit.xml"
+    row = f'<testcase classname="tests.{suite}" name="{case}"/>'
+    with (patch.object(ci_checks, "C004_CASES", {case: (receipt.name,)}),
+          patch.object(repo_checks, "github_identity", return_value=ghi)):
+        for rows in ("", row * 2, row.replace("/>", "><skipped/></testcase>"),
+                     row.replace("/>", "><error/></testcase>"), row.replace(case, "another_test")):
+            report.write_text(f"<testsuite>{rows}</testsuite>")
+            with unittest.TestCase().assertRaisesRegex(ValueError, "C004 JUnit"):
+                ci_checks.verify_c004(report, tmp_path)
+        report.write_text(f"<testsuite>{row}<testcase name='unrelated'><skipped/></testcase></testsuite>")
+        ci_checks.verify_c004(report, tmp_path)
+        env = {f"AOI_C004_{key}_ROOT": str(tmp_path / name)
+               for key, (name, _) in ci_checks.C004_SOURCES.items()}
+        env["AOI_C004_EVIDENCE_ROOT"] = str(tmp_path)
+        with (patch.dict(os.environ, RUNNER_TEMP=str(tmp_path)),
+              patch.object(ci_checks, "checked"), patch.object(ci_checks, "c004_environment", return_value=env),
+              patch.object(ci_checks.subprocess, "run", return_value=SimpleNamespace(returncode=0))):
+            assert ci_checks.follow_main_check() == 0
+            for change in ({"run_attempt": "1"}, {"run_id": "456"},
+                           {"source_identity": {"aoi_scope": dict(head, root_tree_sha="d"*40),
+                                                "external_checkouts": external}}):
+                metadata.write_text(json.dumps(dict(index, **change)))
+                with unittest.TestCase().assertRaisesRegex(ValueError, "identity"):
+                    ci_checks.follow_main_check()
+        metadata.write_text(json.dumps(index))
+        receipt.write_bytes(b"[]\n")
+        with unittest.TestCase().assertRaisesRegex(ValueError, "altered"):
+            ci_checks.verify_c004(report, tmp_path)
+        receipt.unlink()
+        with unittest.TestCase().assertRaisesRegex(ValueError, "incomplete"):
+            ci_checks.verify_c004(report, tmp_path)
 
 
 def test_declarative_primary_ci_keeps_resolver_and_selected_suite_contract(tmp_path):

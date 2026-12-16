@@ -27,7 +27,7 @@ SOURCES = {  # destination -> (repository, source)
     "vendor/cli_args-LICENSE": ("myon-bioinformatics/cli_args", "LICENSE"),
     "vendor/gh_identity.py": ("myon-bioinformatics/gh_identity", "gh_identity.py"),
     "vendor/gh_identity-LICENSE": ("myon-bioinformatics/gh_identity", "LICENSE"),
-    "vendor/cacherecycle.py": ("myon-bioinformatics/CaChereCyCle", "cacherecycle.py"),
+    "vendor/cacherecycle.py": ("myon-bioinformatics/CaChereCyCle", "cccc.py"),
     "vendor/CaChereCyCle-LICENSE": ("myon-bioinformatics/CaChereCyCle", "LICENSE"),
 }
 

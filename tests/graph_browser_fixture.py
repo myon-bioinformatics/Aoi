@@ -809,11 +809,101 @@ def check_steps(browser, directory):
     (directory / "steps-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
 
 
+def check_spatial(browser, directory):
+    """Observe native Plotly slider movement, not a synthetic DOM or JSON-only verdict."""
+    from hashlib import sha256
+    from dragowing import fetch_plotly_js, figure_block, spatial_figure, standalone
+
+    fixed = [[0, 0, 2], [4, 0, 0]]
+    a, b, c = [[0, 0, 2], [1, 0, 1.5]], [[1, 0, 1.5], [2, 0, 1]], [[2, 0, 1], [3, 0, .5]]
+    pairs = [(a, b), (b, c), (b, c), (a, b)]
+    labels = ["0 turn", "1 turn", "3 turn", "4 turn"]
+    timeline = [dict(label=label, paths={"水": w, "麺": n})
+                for label, (w, n) in zip(labels, pairs, strict=True)]
+    elements = [dict(type="polyline", name=name, points=points)
+                for name, points in (("樋", fixed), ("水", a), ("麺", b))]
+    axes = dict(x_title="距離 (m)", y_title="幅 (m)", z_title="高さ (m)")
+    bundle = fetch_plotly_js().encode("utf-8")
+    bundle_digest = sha256(bundle).hexdigest()
+    (directory / "spatial-plotly.js").write_bytes(bundle)
+    for width, dark in product((320, 1280), (False, True)):
+        spec = spatial_figure(dims=3, elements=elements, timeline=timeline, **axes)
+        if dark:
+            spec["layout"].update(paper_bgcolor="#101820", font=dict(color="#f6f8fa"))
+        stem = f"spatial-{width}-{'dark' if dark else 'light'}"
+        (directory / (stem + "-spec.json")).write_text(
+            json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        source = directory / (stem + ".html")
+        source.write_text(standalone("空間図", figure_block(spec, "spatial"), plotly=True, embed=True),
+                          encoding="utf-8")
+        page = browser.new_page(viewport={"width": width, "height": 848},
+                                color_scheme="dark" if dark else "light")
+        report = {"width": width, "dark": dark, "browser": browser.version,
+                  "plotly_sha256": bundle_digest, "frames": [], "status": "unverified"}
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        try:
+            page.goto(source.resolve().as_uri(), wait_until="load")
+            page.wait_for_function("""() => {
+                const chart = document.querySelector('#spatial');
+                return chart._fullLayout?.sliders?.length && chart.querySelector('.slider-rail-rect');
+            }""")
+            report["plotly_version"] = page.evaluate("window.Plotly.version")
+            report["webgl"] = page.evaluate("""() => {
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('webgl2') || canvas.getContext('webgl');
+                if (!context) return false;
+                context.getExtension('WEBGL_lose_context')?.loseContext();
+                return true;
+            }""")
+            assert report["webgl"], "WebGL unavailable: cannot certify real 3D operations"
+            assert not page.locator("#spatial .no-webgl").count(), "Plotly WebGL fallback"
+            ticks = page.locator("#spatial .slider-tick-rect")
+            assert ticks.count() == len(pairs)
+            # All frames, repeated positions (pause), then backwards to the initial state.
+            for index in (0, 1, 2, 3, 2, 1, 0):
+                tick = ticks.nth(index).bounding_box()
+                rail = page.locator("#spatial .slider-rail-touch-rect").bounding_box()
+                assert tick and rail
+                page.mouse.click(tick["x"] + tick["width"] / 2, rail["y"] + rail["height"] / 2)
+                expected = [fixed, *pairs[index]]
+                page.wait_for_function("""([index, expected]) => {
+                    const chart = document.querySelector('#spatial');
+                    return chart._fullLayout.sliders[0].active === index &&
+                        JSON.stringify(chart.data.map(t => t.x.map((x,i) => [x,t.y[i],t.z[i]]))) === JSON.stringify(expected);
+                }""", arg=[index, expected])
+                observed = page.locator("#spatial").evaluate("""chart => ({
+                    active:chart._fullLayout.sliders[0].active,
+                    paths:chart.data.map(t => t.x.map((x,i) => [x,t.y[i],t.z[i]])),
+                    axes:Object.fromEntries(['x','y','z'].map(a=>[a, chart._fullLayout.scene[a+'axis'].title.text])),
+                    ranges:Object.fromEntries(['x','y','z'].map(a=>[a, chart._fullLayout.scene[a+'axis'].range])),
+                    label:chart._fullLayout.sliders[0].steps[chart._fullLayout.sliders[0].active].label,
+                    scroll_width:document.documentElement.scrollWidth,
+                    canvas_count:chart.querySelectorAll('canvas').length
+                })""")
+                assert observed["paths"] == expected and observed["active"] == index
+                assert observed["axes"] == {a: axes[a + "_title"] for a in "xyz"}
+                assert observed["ranges"] == {a: spec["layout"]["scene"][a + "axis"]["range"] for a in "xyz"}
+                assert observed["label"] == labels[index]
+                assert observed["scroll_width"] <= width and observed["canvas_count"] > 0
+                report["frames"].append(observed)
+            assert not errors, errors
+            page.screenshot(path=str(directory / (stem + ".png")))
+            report["status"] = "pass"
+        finally:
+            report["page_errors"] = errors
+            (directory / (stem + "-observations.json")).write_text(
+                json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            page.close()
+            source.unlink(missing_ok=True)
+
+
 def capture(directory):
     with sync_playwright() as pw:
         found = find_browser("chromium", pw.chromium.executable_path)
         assert found["source"] != "missing", found
-        browser = pw.chromium.launch(timeout=20000, **({"executable_path": found["path"]} if found["path"] else {}))
+        browser = pw.chromium.launch(timeout=20000, args=["--enable-unsafe-swiftshader"],
+                                     **({"executable_path": found["path"]} if found["path"] else {}))
         try:
             for dark in (False, True):
                 suffix = "-dark" if dark else ""
@@ -847,6 +937,7 @@ def capture(directory):
             check_review(browser, directory)
             check_scrub(browser, directory)
             check_steps(browser, directory)
+            check_spatial(browser, directory)
         finally:
             browser.close()
 

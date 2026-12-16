@@ -31,6 +31,26 @@ _FORMULA_TOKEN = re.compile(
 _CONSTANTS = frozenset({'TRUE', 'FALSE'})
 
 
+def parse_delimited_rows(source, *, delimiter=','):
+    """Read CSV/TSV text or a text stream, retaining fields and record order."""
+    if delimiter not in (',', '\t'):
+        raise ValueError('delimiter must be comma or tab')
+    stream = io.StringIO(source, newline='') if isinstance(source, str) else source
+    try:
+        return list(csv.reader(stream, delimiter=delimiter, strict=True))
+    except csv.Error as exc:
+        raise ValueError(f'invalid delimited text: {exc}') from exc
+
+
+def format_delimited_rows(rows, *, delimiter=','):
+    """Write CSV/TSV with LF record endings and the standard CSV quoting rules."""
+    if delimiter not in (',', '\t'):
+        raise ValueError('delimiter must be comma or tab')
+    buffer = io.StringIO(newline='')
+    csv.writer(buffer, delimiter=delimiter, lineterminator='\n').writerows(rows)
+    return buffer.getvalue()
+
+
 def decode_csv_bytes(data, encoding='auto'):
     """Return ``(text, encoding)``.
 
@@ -305,7 +325,7 @@ def sheet_from_csv(name, data, *, borders=False, autofilter=False, columns=None,
         text, detected = data, 'utf-8'
     else:
         text, detected = decode_csv_bytes(data, encoding)
-    table = _rectangular(list(csv.reader(io.StringIO(text, newline=''))))
+    table = _rectangular(parse_delimited_rows(text))
     styles = list(columns or [])
     for column in styles:
         if not isinstance(column, dict):
@@ -398,9 +418,7 @@ def workbook_from_spec(spec, base):
             path = base / entry['csv']
             data = path.read_bytes()
         elif 'rows' in entry:
-            buffer = io.StringIO(newline='')
-            csv.writer(buffer, lineterminator='\n').writerows(entry['rows'])
-            data = buffer.getvalue()
+            data = format_delimited_rows(entry['rows'])
         else:
             raise ValueError(f'sheet {entry["name"]!r} needs csv or rows')
         built.append(sheet_from_csv(

@@ -8,8 +8,8 @@ class GaitComparisonTests(unittest.TestCase):
         first = [{"phase": 0}]
         for last in ([], [{"phase": .5}], first * 2):
             with self.assertRaises(ValueError):
-                gait_comparison_gif({"a": first, "b": first, "c": last}, "")
+                gait_comparison_gif({"a": first, "b": first, "c": last}, "", image_modules=())
         with self.assertRaises(ValueError):
-            gait_comparison_gif({"a": first}, "")
+            gait_comparison_gif({"a": first}, "", image_modules=())
         with self.assertRaises(ValueError):
-            gait_comparison_gif(dict.fromkeys("abc", first), "", duration_ms=95)
+            gait_comparison_gif(dict.fromkeys("abc", first), "", image_modules=(), duration_ms=95)

@@ -3,7 +3,7 @@ from functools import cache
 from io import BytesIO
 
 
-def gait_comparison_gif(data, font_path, *, duration_ms=90):
+def gait_comparison_gif(data, font_path, *, image_modules, duration_ms=90):
     """Render three synchronized pose tracks supplied by the caller, without solving geometry."""
     if len(data) != 3 or not all(data.values()):
         raise ValueError("expected three nonempty tracks")
@@ -13,7 +13,7 @@ def gait_comparison_gif(data, font_path, *, duration_ms=90):
         if len({pose["phase"] for pose in poses}) != 1:
             raise ValueError("tracks must share a phase grid")
 
-    from PIL import Image, ImageDraw, ImageFont
+    Image, ImageDraw, ImageFont = image_modules
 
     @cache
     def font(size):

@@ -848,6 +848,13 @@ def check_spatial(browser, directory):
                 const chart = document.querySelector('#spatial');
                 return chart._fullLayout?.sliders?.length && chart.querySelector('.slider-rail-rect');
             }""")
+            # Slider steps use method=restyle; wait for that event so a later click
+            # does not start before the previous restyle/redraw has finished.
+            page.evaluate("""() => {
+                const chart = document.querySelector('#spatial');
+                chart.__dwRestyleGen = 0;
+                chart.on('plotly_restyle', () => { chart.__dwRestyleGen += 1; });
+            }""")
             report["plotly_version"] = page.evaluate("window.Plotly.version")
             report["webgl"] = page.evaluate("""() => {
                 const canvas = document.createElement('canvas');
@@ -860,27 +867,53 @@ def check_spatial(browser, directory):
             assert not page.locator("#spatial .no-webgl").count(), "Plotly WebGL fallback"
             ticks = page.locator("#spatial .slider-tick-rect")
             assert ticks.count() == len(pairs)
+            paths_js = "chart.data.map(t => t.x.map((x,i) => [x,t.y[i],t.z[i]]))"
+            read_js = f"""chart => ({{
+                active:chart._fullLayout.sliders[0].active,
+                paths:{paths_js},
+                axes:Object.fromEntries(['x','y','z'].map(a=>[a, chart._fullLayout.scene[a+'axis'].title.text])),
+                ranges:Object.fromEntries(['x','y','z'].map(a=>[a, chart._fullLayout.scene[a+'axis'].range])),
+                label:chart._fullLayout.sliders[0].steps[chart._fullLayout.sliders[0].active].label,
+                scroll_width:document.documentElement.scrollWidth,
+                canvas_count:chart.querySelectorAll('canvas').length,
+                restyle_gen:chart.__dwRestyleGen
+            }})"""
             # All frames, repeated positions (pause), then backwards to the initial state.
             for index in (0, 1, 2, 3, 2, 1, 0):
-                tick = ticks.nth(index).bounding_box()
-                rail = page.locator("#spatial .slider-rail-touch-rect").bounding_box()
-                assert tick and rail
-                page.mouse.click(tick["x"] + tick["width"] / 2, rail["y"] + rail["height"] / 2)
                 expected = [fixed, *pairs[index]]
-                page.wait_for_function("""([index, expected]) => {
-                    const chart = document.querySelector('#spatial');
-                    return chart._fullLayout.sliders[0].active === index &&
-                        JSON.stringify(chart.data.map(t => t.x.map((x,i) => [x,t.y[i],t.z[i]]))) === JSON.stringify(expected);
-                }""", arg=[index, expected])
-                observed = page.locator("#spatial").evaluate("""chart => ({
-                    active:chart._fullLayout.sliders[0].active,
-                    paths:chart.data.map(t => t.x.map((x,i) => [x,t.y[i],t.z[i]])),
-                    axes:Object.fromEntries(['x','y','z'].map(a=>[a, chart._fullLayout.scene[a+'axis'].title.text])),
-                    ranges:Object.fromEntries(['x','y','z'].map(a=>[a, chart._fullLayout.scene[a+'axis'].range])),
-                    label:chart._fullLayout.sliders[0].steps[chart._fullLayout.sliders[0].active].label,
-                    scroll_width:document.documentElement.scrollWidth,
-                    canvas_count:chart.querySelectorAll('canvas').length
-                })""")
+                before = page.evaluate("document.querySelector('#spatial').__dwRestyleGen")
+                current = page.locator("#spatial").evaluate(read_js)
+                if current["active"] == index and current["paths"] == expected:
+                    # Already on the target (initial load at step 0): do not click.
+                    observed = current
+                else:
+                    tick = ticks.nth(index).bounding_box()
+                    rail = page.locator("#spatial .slider-rail-touch-rect").bounding_box()
+                    assert tick and rail
+                    page.mouse.click(tick["x"] + tick["width"] / 2, rail["y"] + rail["height"] / 2)
+                    try:
+                        page.wait_for_function("""([index, expected, before]) => {
+                            const chart = document.querySelector('#spatial');
+                            return chart.__dwRestyleGen > before &&
+                                chart._fullLayout.sliders[0].active === index &&
+                                JSON.stringify(chart.data.map(t => t.x.map((x,i) => [x,t.y[i],t.z[i]])))
+                                    === JSON.stringify(expected);
+                        }""", arg=[index, expected, before])
+                    except Exception:
+                        actual = page.locator("#spatial").evaluate(read_js)
+                        fail = directory / f"{stem}-fail-index-{index}.png"
+                        page.screenshot(path=str(fail))
+                        report["failure"] = {
+                            "expected_index": index,
+                            "expected_paths": expected,
+                            "actual_index": actual.get("active"),
+                            "actual_paths": actual.get("paths"),
+                            "restyle_gen_before": before,
+                            "restyle_gen_after": actual.get("restyle_gen"),
+                            "screenshot": fail.name,
+                        }
+                        raise
+                    observed = page.locator("#spatial").evaluate(read_js)
                 assert observed["paths"] == expected and observed["active"] == index
                 assert observed["axes"] == {a: axes[a + "_title"] for a in "xyz"}
                 assert observed["ranges"] == {a: spec["layout"]["scene"][a + "axis"]["range"] for a in "xyz"}

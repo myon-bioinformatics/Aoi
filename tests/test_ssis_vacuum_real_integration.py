@@ -94,7 +94,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
             scope = self.source_identity["aoi_scope"]
             self.assertEqual(scope["schema"], "git-scope/1")
             entries = {entry["path"]: entry for entry in scope["entries"]}
-            for prefix in ("pythdragoras", "nagoyaction", "dragowing"):
+            for prefix in ("pythdragoras", "nagoyaction", "dragowing", "blueprobe"):
                 self.assertEqual(entries[prefix]["kind"], "tree")
                 self.assertRegex(entries[prefix]["oid"], r"^[0-9a-f]{40}$")
             for provider, checkout in self.source_identity["external_checkouts"].items():
@@ -528,16 +528,21 @@ class C004RealVacuumPipeline(unittest.TestCase):
         self.check_evidence_graph(report, evidence)
 
     def check_rendered_atoms(self, html, view, trajectory):
-        """Check both DRAgoWing and 3Dmol against the same recorded frames."""
-        self.assertIn("plotly.js", html)                                   # 📉 the energy stays DRAgoWing / Plotly
-        plot = re.search(r'<script type="application/json" id="vacuum-energy-data">(.*?)</script>', html, re.S)
-        self.assertIsNotNone(plot, "missing DRAgoWing energy data")
-        figure = json.loads(plot[1])
-        trace, = figure["data"]
+        """Compare both the DRAgoWing series and 3Dmol frames with the recorded trajectory."""
+        self.assertIn("plotly.js", html)
+        probe = load_cli_args().load_vendored("aoi_c004_blueprobe", ROOT / "blueprobe/blueprobe.py")
+        charts = probe.HtmlTree(html).css("#vacuum-energy-data")
+        self.assertEqual(len(charts), 1)
+        self.assertEqual((charts[0].tag, charts[0].attributes.get("type")), ("script", "application/json"))
+        chart = json.loads(charts[0].text())
+        self.assertEqual(len(chart["data"]), 1)
+        trace = chart["data"][0]
+        self.assertTrue(all(type(step) is int for step in trace["x"]))
+        self.assertTrue(all(type(value) in (int, float) for value in trace["y"]))
         self.assertEqual(trace["x"], [f["step"] for f in trajectory], "energy steps")
         self.assertEqual(trace["y"], [f["energy_kj_mol"] for f in trajectory], "energy observations")
-        self.assertEqual(figure["layout"]["xaxis"]["title"]["text"], "ステップ")
-        self.assertEqual(figure["layout"]["yaxis"]["title"]["text"], "kJ/mol")
+        self.assertEqual(chart["layout"]["xaxis"]["title"]["text"], "ステップ")
+        self.assertEqual(chart["layout"]["yaxis"]["title"]["text"], "kJ/mol")
         match = re.search(r'const input = JSON\.parse\((".*?")\);\n', html)
         self.assertIsNotNone(match, "missing MAKIMONO entry data")
         data = json.loads(json.loads(match[1]))
@@ -679,8 +684,9 @@ class C004RetentionContracts(unittest.TestCase):
                     verify(changed)
             with self.assertRaisesRegex(ValueError, "mismatch"):
                 verify(case, {"aoi_scope": dict(source["aoi_scope"], root_tree_sha="c"*40)})
-            with patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": "4"}), self.assertRaisesRegex(ValueError, "mismatch"):
-                verify(case)
+            for change in ({"GITHUB_RUN_ID": "43"}, {"GITHUB_RUN_ATTEMPT": "4"}):
+                with patch.dict(os.environ, change), self.assertRaisesRegex(ValueError, "mismatch"):
+                    verify(case)
             payload.write_bytes(b"[]\n")
             with self.assertRaisesRegex(ValueError, "mismatch"):
                 verify(case)

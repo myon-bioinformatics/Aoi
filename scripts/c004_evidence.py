@@ -18,7 +18,8 @@ REQUIRED = {
     "test_recorded_pair_frames_match_ssis_independent_reference":
         _PIPELINE | {"analytic-comparison.jsonl", "minimum-comparison.jsonl"},
     "test_talkcompress_roundtrip_preserves_existing_proposition":
-        _PIPELINE | {"compression-measurements.json", "compression-replay.jsonl", "restored-verdict.json"},
+        _PIPELINE | {"compression-measurements.json", "compression-replay.jsonl", "restored-verdict.json",
+                     "relax.json.tcpacket", "evidence.json.tcpacket"},
     "test_proposition_reuses_a_saved_run_and_leaves_an_identical_rerun_unknown":
         _PIPELINE | {"other-relax.json", "other-evidence.json", "mixed.json", "mixed.jsonl", "replay.json"},
     "test_equal_energies_are_false_and_unverifiable_provenance_stays_unknown":
@@ -46,7 +47,7 @@ def source_identity(env):
     """
     ghi = _c004_identity_provider()
     scope = ghi.git_scope_identity(ROOT, paths=[
-        "pythdragoras", "nagoyaction", "dragowing",
+        "pythdragoras", "nagoyaction", "dragowing", "blueprobe",
         "cycles/c004-vacuum/fixtures", "cycles/c004-vacuum/pipeline.toml",
         "scripts/ssis_vacuum_relax.py", "scripts/ssis_vacuum_proposition.py", "scripts/ci_checks.py",
         "scripts/c004_evidence.py", "tests/test_ssis_vacuum_real_integration.py", ".github/workflows/ci.yml",
@@ -115,12 +116,13 @@ def verify_cases(junit, directory, source, *, required=REQUIRED):
             raise ValueError(f"unexpected C004 directory link: {name}")
         actual = _index(path, f"{SUITE}.{name}", source)
         rows = actual["files"]
-        if not required[name] <= {row["path"] for row in rows if row["size"]}:
+        if any(not row["size"] for row in rows) or not required[name] <= {row["path"] for row in rows}:
             raise ValueError(f"incomplete C004 outputs: {name}")
         saved = (path / "evidence-index.json").read_text(encoding="utf-8")
         if saved != _index_text(actual):
             raise ValueError(f"C004 evidence mismatch: {name}")
-    print(f"C004 verified {len(cases)} cases on {source['aoi_scope']['commit_sha']}")
+    scope = source["aoi_scope"]
+    print(f"C004 verified {len(cases)} cases on {scope['commit_sha']} tree {scope['root_tree_sha']}")
 
 
 def verify(junit, env, sources):

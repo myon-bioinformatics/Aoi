@@ -403,7 +403,6 @@ def test_schedule_uses_one_existing_follow_main_and_handoff():
     helper = (ROOT / "scripts/ci_checks.py").read_text()
     assert '"--verify", str(temp / "follow-main-before.json")' in helper
     assert '"scripts/research_inputs.py", "provenance"' in helper
-    assert '"--junitxml=" + str(temp / "follow-main-junit.xml")' in helper
     assert "needs: [follow-main]" in workflow
     assert "producer-failed:" in workflow
     assert "workflow_dispatch:" not in workflow
@@ -423,7 +422,6 @@ def test_c004_sync_uses_verified_matrix_sources_and_separate_attempts(repositori
     workflow = (ROOT / ".github/workflows/ci.yml").read_text()
     lane = workflow.split("  vacuum-real-integration:", 1)[1].split("  lab-integration:", 1)[0]
     assert "run: python3 -S scripts/ci_checks.py c004-refs" in lane
-    assert "scripts/ci_checks.py verify-c004 --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml" in lane
     assert set(ci_checks.C004_SOURCES) == {"SSIS", "FFSS", "ONTO", "TALK"}
     for key, (name, revision) in ci_checks.C004_SOURCES.items():
         assert ci_checks.SHA.fullmatch(revision)
@@ -466,3 +464,11 @@ def test_full_sync_enables_real_cases_in_the_reporting_process(tmp_path, monkeyp
             return ci_checks.subprocess.CompletedProcess(argv, 7)
         patch.setattr(ci_checks.subprocess, "run", inspect)
         assert ci_checks.follow_main_check() == 7
+
+    from scripts import c004_evidence
+    from unittest.mock import patch
+    with (patch.object(ci_checks.subprocess, "run", return_value=ci_checks.subprocess.CompletedProcess([], 0)),
+          patch.object(c004_evidence, "verify", side_effect=ValueError("missing receipts")) as gate,
+          pytest.raises(ValueError, match="missing receipts")):
+        ci_checks.follow_main_check()
+    assert gate.call_args.args[0] == tmp_path / "follow-main-junit.xml"

@@ -276,6 +276,22 @@ def test_counterexample_table_copies_values_context_and_question():
     assert "Plotly.newPlot" not in page
 
 
+def test_report_tables_keep_backslash_before_pipe_in_one_cell():
+    md = load_vendored("dragowing_markdown", "vendor/markdown/markdown.py")
+    assert research_report._markdown_library() is md
+    label = "東\\|西\n<観測>&"
+    item = proposition(statement=label)
+    item["forms"][0]["counterexamples"][0]["question"] = label
+    source = research_report.propositions_md([item])
+    expected = shown(label.replace("\n", " "))
+    row, = md.markdown_table_to_records(source)
+    assert (row["ID"], row["statement"], row["元 hold"], row["元 rate"]) == (
+        "[P9](#P9)", expected, "3", "0.6")
+    page = render_md(source)
+    assert page.count(f"<td>{expected}</td>") == 2
+    assert "<観測>" not in page
+
+
 def test_cli_writes_standalone_html_and_svg_without_chrome(tmp_path, monkeypatch, sibling_env, module_cwd):
     results = tmp_path / "results"
     results.mkdir()
@@ -747,8 +763,10 @@ def test_shared_matrix_color_range_and_cell_projection():
 
 
 def test_numeric_matrix_provider_preserves_missing_and_rejects_invalid_without_color_range():
-    from dragowing import matrix_figure, matrix_colors, heatmap_scene
+    from dragowing import grid_height_figure, heatmap_scene, matrix_colors, matrix_figure
     for value in (True, "1", float("nan"), float("inf"), 10**1000):
+        with pytest.raises(ValueError):
+            grid_height_figure([[value]])
         with pytest.raises(ValueError):
             matrix_figure(["x"], ["y"], [[value]])
         with pytest.raises(ValueError):
@@ -757,6 +775,17 @@ def test_numeric_matrix_provider_preserves_missing_and_rejects_invalid_without_c
             heatmap_scene([[value]])
     assert matrix_figure(["x"], ["y"], [[None]])["data"][0]["z"] == [[None]]
     assert matrix_figure([], [], [])["data"][0]["z"] == []
+
+
+def test_grid_delegates_to_the_same_matrix_provider_with_stricter_display_limits():
+    provider = load_vendored("dragowing_saka_metrics", "vendor/sakanalytics/metrics.py")
+    rows = [[-(2**53 - 1), 2**53 - 1]]
+    with patch.object(provider, "validate_numeric_matrix", wraps=provider.validate_numeric_matrix) as validate:
+        assert research_report.grid_height_figure(rows)["data"][-1]["z"] == rows[0]
+        validate.assert_called_once_with(rows, max_rows=64, max_columns=64)
+    assert provider.validate_numeric_matrix([[2**53]]) == [[2**53]]
+    with pytest.raises(ValueError, match="portable"):
+        research_report.grid_height_figure([[2**53]])
 
 
 def test_editable_heatmap_scene_preserves_source_and_detaches_layer():

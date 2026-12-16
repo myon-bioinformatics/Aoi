@@ -627,6 +627,37 @@ def check_keyboard(page, expected):
             'outline_free_background': outline_free}
 
 
+def check_tsv_drafts(browser, origin, html):
+    """Restore ambiguous /2 drafts without changing their text before selection."""
+    for width in (320, 1280):
+        with browser.new_context(viewport={"width": width, "height": 900}) as context:
+            page = context.new_page()
+            url = origin + "/" + html.name
+            page.goto(url)
+            status = page.locator("#status")
+            source, mode = page.locator("#source"), page.locator("#format")
+            matrix = page.locator('a[download="matrix.json"]')
+            for label in ('"月"', '"月支店'):
+                mode.select_option("tsv")
+                raw = f"曜日\t朝\n{label}\t1"
+                source.fill(raw)
+                page.reload()
+                assert source.input_value() == raw and mode.input_value() == "tsv"
+                assert "引用符の扱い" in status.inner_text()
+                assert not matrix.count() and page.locator("#xlsx-save").is_disabled()
+                mode.select_option("tsv-literal")
+                cell = page.locator("#data-table td[contenteditable]").first
+                cell.fill("2")
+                cell.press("Enter")
+                page.reload()
+                assert mode.input_value() == "tsv-literal" and source.input_value() == raw[:-1] + "2"
+                assert matrix.evaluate("async a => (await fetch(a.href)).json()") == {"x": ["朝"], "y": [label], "z": [[2]]}
+            source.fill('曜日\t朝\n"月\t祝"\t2')
+            mode.select_option("tsv-quoted")
+            assert matrix.evaluate("async a => (await fetch(a.href)).json()")["y"] == ["月\t祝"]
+    return {"status": "pass", "widths": [320, 1280], "literal_drafts": 2, "quoted_tab": True}
+
+
 def check_excel(browser, html, output):
     """One real PSWB Python room and XLSX edit/import cycle; no mocked writer."""
     from btk import serve_static
@@ -795,6 +826,9 @@ def main():
                         page.wait_for_function("document.querySelectorAll('#view rect[data-cell]').length === 1")
                         report['trace_selection'] = check_semantics(page, source, {'z': [[999]], 'xlabels': [0], 'ylabels': [0]})
                     context.close()
+            from btk import serve_static
+            with serve_static(args.html.resolve().parent) as origin:
+                report["tsv_drafts"] = check_tsv_drafts(browser, origin, args.html)
             report["excel"] = check_excel(browser, args.html, args.out)
             browser.close()
             assert sum('layout_receipt_policy' in case for case in report['cases']) == 4

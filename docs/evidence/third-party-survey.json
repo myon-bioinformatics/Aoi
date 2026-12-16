@@ -997,7 +997,7 @@
       "import_sites": 5
     },
     "pytest": {
-      "attribute_uses": 1660,
+      "attribute_uses": 1662,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1012,7 +1012,7 @@
         "mark.skipif": 16,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 671,
+        "raises": 673,
         "skip": 6
       },
       "by_tree": {
@@ -1044,7 +1044,7 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 108,
+          "attribute_uses": 110,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -1052,7 +1052,7 @@
             "importorskip": 1,
             "mark.parametrize": 26,
             "mark.skipif": 6,
-            "raises": 64
+            "raises": 66
           },
           "dynamic_import_sites": 0,
           "files": 14,
@@ -1768,7 +1768,7 @@
     {
       "attributes": {
         "mark.parametrize": 1,
-        "raises": 8
+        "raises": 10
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_fleet.py",

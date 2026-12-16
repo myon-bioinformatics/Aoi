@@ -208,14 +208,20 @@ jobs:
           repository: myon-bioinformatics/SciSeqInfSuites
           ref: ${{ steps.sources.outputs.SSIS }}
           path: .integration/SciSeqInfSuites
-          sparse-checkout: ssislib
+          sparse-checkout: |
+            ssislib/
+            vendor/
+            tests/test_exam_science_cross_repo.py
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
           ref: ${{ steps.sources.outputs.FFSS }}
           path: .integration/FluidFullSpeedSimulation
-          sparse-checkout: fluidlib/coupled_modes_sim.py
+          sparse-checkout: |
+            fluidlib/
+            vendor/
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

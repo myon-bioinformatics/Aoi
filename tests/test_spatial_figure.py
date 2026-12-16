@@ -38,6 +38,26 @@ class SpatialFigureTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 spatial_figure(**args)
 
+    def test_timeline_terminal_uses_resolved_coordinates_not_raw_anchors(self):
+        anchors = {"入口": [0, 0, 2], "出口": [4, 0, 0]}
+        initial = ["入口", {"anchor": "入口", "offset": [1, 0, -0.5]}]
+        moved = [{"anchor": "出口", "offset": [-1, 0, 0.5]}, "出口"]
+        args = dict(dims=3, anchors=anchors, elements=[
+            dict(type="polyline", name="樋", points=["入口", "出口"]),
+            dict(type="polyline", name="水", points=initial)],
+            x_title="距離 (m)", y_title="幅 (m)", z_title="高さ (m)",
+            timeline=[dict(label="0 turn", paths={"水": initial}),
+                      dict(label="1 turn", paths={"水": moved})])
+        source = json.dumps(dict(kind="spatial", args=args))
+        spec = figure_fence_spec(source)
+        text = figure_fence_text(source)
+        self.assertIn("観測 | 系列 | # | 距離 (m) | 幅 (m) | 高さ (m)", text)
+        self.assertIn("1 turn | 水 | 0 | 3.0 | 0.0 | 0.5", text)
+        self.assertIn("1 turn | 水 | 1 | 4.0 | 0.0 | 0.0", text)
+        self.assertEqual(spec["layout"]["sliders"][0]["steps"][1]["args"][1], [1])
+        self.assertEqual(spec["data"][0]["x"], [0.0, 4.0])
+        self.assertNotIn("offset", text)
+
     def test_2d_anchors_offsets_bezier_polygon_and_circle_svg(self):
         anchors = {"O": [0, 0], "A": [4, 0], "B": [4, 3]}
         elements = [
@@ -91,6 +111,32 @@ class SpatialFigureTests(unittest.TestCase):
         text = figure_fence_text(body_2d)
         self.assertIn("P | 0, 0", text)
         self.assertIn("- 線分 (line)", text)
+
+    def test_terminal_paths_keep_provider_coordinates_and_axes_in_order(self):
+        anchors = {"入口": [4, 0, 2], "出口": [-1, 0, -1]}
+        elements = [
+            {"type": "polyline", "points": ["入口", "入口", "出口"], "name": "流路"},
+            {"type": "bezier", "points": ["入口", {"anchor": "入口", "offset": [-2, 1, -1]},
+                                           "出口"], "steps": 4, "name": "軌道"},
+        ]
+        args = dict(anchors=anchors, elements=elements, dims=3, show_anchors=False,
+                    x_title="距離 (m)", y_title="幅 (m)", z_title="高さ (m)")
+        source = "\n".join(figure_markdown("spatial", **args).splitlines()[1:-1])
+        spec = figure_fence_spec(source)
+        owner = dw._spatial_geometry()
+        expected = owner.spatial_paths(anchors, [
+            {k: v for k, v in el.items() if k != "name"} for el in elements], dims=3)["paths"]
+        with patch.object(owner, "spatial_paths", wraps=owner.spatial_paths) as provider:
+            lines = figure_fence_text(source).splitlines()
+        self.assertEqual(provider.call_count, 1)
+        for el, trace, points in zip(elements, spec["data"], expected, strict=True):
+            self.assertEqual(list(zip(trace["x"], trace["y"], trace["z"])), points)
+            start = lines.index(f"- {el['name']} ({el['type']})")
+            self.assertEqual(lines[start + 1], "# | 距離 (m) | 幅 (m) | 高さ (m)")
+            self.assertEqual(lines[start + 2:start + 2 + len(points)], [
+                " | ".join(map(str, (i, *point))) for i, point in enumerate(points)])
+        with self.assertRaisesRegex(ValueError, "3D"):
+            figure_fence_html(source)
 
     def test_spatial_figure_delegates_compact_geometry_and_owns_only_render_style(self):
         anchors = {"O": [0, 0], "A": [4, 0], "B": [4, 3]}

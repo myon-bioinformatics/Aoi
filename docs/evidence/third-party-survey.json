@@ -997,7 +997,7 @@
       "import_sites": 5
     },
     "pytest": {
-      "attribute_uses": 1662,
+      "attribute_uses": 1663,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1008,7 +1008,7 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 383,
+        "mark.parametrize": 384,
         "mark.skipif": 16,
         "mark.usefixtures": 3,
         "param": 1,
@@ -1090,14 +1090,14 @@
           "import_sites": 21
         },
         "queryu": {
-          "attribute_uses": 129,
+          "attribute_uses": 130,
           "attributes": {
             "ExitCode.OK": 5,
             "ExitCode.TESTS_FAILED": 2,
             "UsageError": 6,
             "fail": 9,
             "fixture": 4,
-            "mark.parametrize": 28,
+            "mark.parametrize": 29,
             "raises": 75
           },
           "dynamic_import_sites": 1,
@@ -2826,7 +2826,7 @@
     {
       "attributes": {
         "fail": 4,
-        "mark.parametrize": 6,
+        "mark.parametrize": 7,
         "raises": 9
       },
       "dynamic_lines": [],

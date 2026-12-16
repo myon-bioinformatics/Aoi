@@ -2648,17 +2648,64 @@ def graph_lane_positions(lanes, *, x_coordinates=None):
     return positions
 
 
+def _brain_surface_point(index, total, *, dims):
+    """Map a Fibonacci index onto a static two-lobe brain hull (display only)."""
+    golden = math.pi * (3 - math.sqrt(5))
+    z = 1 - (2 * index + 1) / total
+    radius = math.sqrt(max(0., 1 - z * z))
+    theta = golden * index
+    x0, y0 = radius * math.cos(theta), radius * math.sin(theta)
+    lobe = 1. if x0 >= 0 else -1.
+    # Medial cleft + lateral bulge, slight A-P stretch, mild inferior taper.
+    x = lobe * (.28 + .55 * abs(x0))
+    y = 1.15 * y0
+    height = .9 * z - .05 * y0 * y0
+    if dims == 2:
+        return (x, y)
+    return (x, y, height)
+
+
+def graph_brain_positions(nodes, *, dims=3):
+    """Place nodes on a static brain-shaped hull without inventing edges.
+
+    Geometry only: a deterministic two-lobe silhouette (2D) or volume (3D).
+    Input order is preserved. Not a neuroanatomy atlas, voxel model, or
+    animation. Returned positions are ordinary graph_figure input; ontology
+    membership and relation strength stay with the caller (e.g. ONTO).
+    """
+    nodes = [str(n) for n in nodes]
+    if not nodes or len(set(nodes)) != len(nodes) or dims not in (2, 3):
+        raise ValueError("unique nodes and dims 2 or 3 required")
+    total = len(nodes)
+    return {node: _brain_surface_point(i, total, dims=dims)
+            for i, node in enumerate(nodes)}
+
+
+def graph_brain_shell(*, count=128, dims=3):
+    """Return decorative hull points for a static neuron-style brain cloud.
+
+    Points are display-only coordinates. They are not graph nodes and never
+    become edges. count is a portable positive integer up to 2048.
+    """
+    if dims not in (2, 3) or type(count) is not int or not 1 <= count <= 2048:
+        raise ValueError("shell needs dims 2 or 3 and count 1..2048")
+    return [_brain_surface_point(i, count, dims=dims) for i in range(count)]
+
+
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None, margin=None,
-                 edge_dashes=None, annotations=None, center=None, steps=None):
+                 edge_dashes=None, annotations=None, center=None, steps=None,
+                 layout=None, shell=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
     positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。
+    layout="brain" は円周/球面の代わりに静止した左右半球シルエットへ置く（概念マップ用）。
     spine は明示した枢軸の順序。labels="spine" は軸以外の常時ラベルを省略するが、ホバーには全節点名を残す。
     center は2D円周配置で原点に置く既存節点ID。残りは入力順で円周上に置き、
-    labels="center" で中心だけを表示する。positions/spine と併用不可。辺は推論しない。
+    labels="center" で中心だけを表示する。positions/spine/layout と併用不可。辺は推論しない。
+    shell はニューロン風の点群殻（整数なら自動生成、座標列なら明示）。節点IDにも辺にもならない。
     node_labels は ID から表示名への対応、edge_labels は入力辺と同順の関係名。表示だけを変え、関係・方向は推論しない。
     Optional node_colors and edge_colors are explicit #RRGGBB lists in input order;
     colored edge traces retain original indices and the existing sampled routes.
@@ -2724,19 +2771,44 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     values = [1.0] * len(nodes) if values is None else [float(v) for v in values]
     if len(values) != len(nodes) or not all(math.isfinite(v) for v in values):
         raise ValueError("one finite value per node")
+    if layout is not None and layout != "brain":
+        raise ValueError('layout must be omitted or "brain"')
     if center is not None and (
             not isinstance(center, str) or center not in index or dims != 2
-            or positions is not None or spine is not None):
-        raise ValueError("center requires an existing 2D node ID and no positions or spine")
+            or positions is not None or spine is not None or layout is not None):
+        raise ValueError("center requires an existing 2D node ID and no positions, spine or layout")
     if (labels not in ("all", "spine", "center", "none")
             or labels == "spine" and spine is None
             or labels == "center" and center is None):
         raise ValueError("labels must be all, none, spine with a spine, or center with a center")
     if spine is not None:
-        if positions is not None:
-            raise ValueError("positions and spine are mutually exclusive")
+        if positions is not None or layout is not None:
+            raise ValueError("positions, spine and layout are mutually exclusive")
         spine = [str(n) for n in spine]
         positions = graph_spine_positions(nodes, edges, spine, dims=dims)
+    elif layout == "brain":
+        if positions is not None:
+            raise ValueError("positions, spine and layout are mutually exclusive")
+        positions = graph_brain_positions(nodes, dims=dims)
+    shell_points = None
+    if shell is not None:
+        if type(shell) is int:
+            shell_points = graph_brain_shell(count=shell, dims=dims)
+        elif isinstance(shell, (list, tuple)) and shell:
+            shell_points = []
+            for point in shell:
+                if (not isinstance(point, (list, tuple)) or len(point) != dims
+                        or any(type(c) not in (int, float) for c in point)):
+                    raise ValueError(f"shell needs {dims} finite coordinates per point")
+                try:
+                    coords = tuple(float(c) for c in point)
+                except OverflowError as exc:
+                    raise ValueError("shell coordinate must be finite") from exc
+                if not all(math.isfinite(c) for c in coords):
+                    raise ValueError("shell coordinate must be finite")
+                shell_points.append(coords)
+        else:
+            raise ValueError("shell needs count 1..2048 or a nonempty coordinate list")
     if positions is None:
         n, golden = len(nodes), math.pi * (3 - math.sqrt(5))
         if dims == 2:
@@ -2843,6 +2915,12 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         low, high = min(values), max(values)
         colors = [heat_color(v, low, high) for v in values]
     traces = []
+    if shell_points is not None:
+        # Decorative hull first so concept markers and edges stay on top.
+        traces.append(dict(
+            type=kind, mode="markers", name="殻", hoverinfo="skip",
+            marker=dict(color="#94a3b8", size=3 if dims == 3 else 4, opacity=.45),
+            **{axis: [p[k] for p in shell_points] for k, axis in enumerate(axes)}))
     for (color, dash), lines in line_groups.items():
         indices = line_indices[color, dash]
         meta = {"edges": [list(edges[i]) for i in indices]}
@@ -2868,13 +2946,21 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                            hovertext=relation_hover, hovertemplate="%{hovertext}<extra></extra>",
                            **{axis: [p[k] for p in relation_points] for k, axis in enumerate(axes)}))
     hidden = {"visible": False}
-    layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
+    brain_layout = layout == "brain"
+    figure_layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
     if notes:
-        layout["annotations"] = notes
+        figure_layout["annotations"] = notes
+    meta = {}
     if steps is not None:
-        layout["meta"] = {"steps": _graph_steps(steps, edges, routes, dims)}
+        meta["steps"] = _graph_steps(steps, edges, routes, dims)
+    if shell_points is not None:
+        meta["shell"] = len(shell_points)
+    if brain_layout:
+        meta["layout"] = "brain"
+    if meta:
+        figure_layout["meta"] = meta
     if margin is not None:
-        layout["margin"] = dict(margin)
+        figure_layout["margin"] = dict(margin)
     if dims == 2:
         # Graph labels may extend into caller-supplied margins. Axis clipping
         # remains on the edge traces; the SVG viewport still bounds the graph.
@@ -2883,11 +2969,11 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                 trace["cliponaxis"] = False
         # No coordinate tick labels on a topology graph. Explicit tickvals
         # are also honored by the shared static renderer.
-        layout.update(xaxis={**hidden, "tickvals": []},
-                      yaxis={**hidden, "tickvals": [], "scaleanchor": "x"})
+        figure_layout.update(xaxis={**hidden, "tickvals": []},
+                             yaxis={**hidden, "tickvals": [], "scaleanchor": "x"})
     else:
-        layout["scene"] = {"xaxis": hidden, "yaxis": hidden, "zaxis": hidden, "aspectmode": "data"}
-    spec = {"data": traces, "layout": layout}
+        figure_layout["scene"] = {"xaxis": hidden, "yaxis": hidden, "zaxis": hidden, "aspectmode": "data"}
+    spec = {"data": traces, "layout": figure_layout}
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -3750,6 +3836,12 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         arrow = "→" if args.get("directed") else "─"
         relation = args.get("edge_labels") or [None] * len(args["edges"])
         label = lambda node: names.get(str(node), str(node))
+        if args.get("layout") == "brain":
+            lines.append("配置: 脳シルエット（静止）")
+        if args.get("shell") is not None:
+            shell = args["shell"]
+            count = shell if type(shell) is int else len(shell)
+            lines.append(f"殻: {count} 点（表示のみ）")
         lines.append("節点: " + ", ".join(label(n) for n in args["nodes"]))
         for (a, b, *_), name in zip(args["edges"], relation):
             lines.append(f"{label(a)} {arrow} {label(b)}" + (f" ({name})" if name else ""))

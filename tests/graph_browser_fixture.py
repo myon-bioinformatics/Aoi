@@ -815,6 +815,7 @@ def capture(directory):
         assert found["source"] != "missing", found
         browser = pw.chromium.launch(timeout=20000, **({"executable_path": found["path"]} if found["path"] else {}))
         try:
+            fixture_sources = {}
             for dark in (False, True):
                 suffix = "-dark" if dark else ""
                 for profile, width, height in (("desktop", 1280, 720), ("mobile", 320, 848)):
@@ -823,9 +824,15 @@ def capture(directory):
                     render_width = max(MIN_RENDER_WIDTH,
                         (width - 2 * BODY_MARGIN - (columns - 1) * COLUMN_GAP) // columns)
                     assert all(n > 0 and n % GRID == 0 for n in (width, height, render_width, RENDER_HEIGHT))
-                    html = directory / (f"fixture{suffix}.html" if profile == "desktop"
-                                        else f"fixture-mobile{suffix}.html")
-                    html.write_text(fixture(dark, render_width), encoding="utf-8")
+                    # Same theme and native render width define the same source.
+                    # Keep separate browser pages and observations per viewport.
+                    fixture_key = dark, render_width
+                    if fixture_key not in fixture_sources:
+                        html = directory / (f"fixture{suffix}.html" if profile == "desktop"
+                                            else f"fixture-mobile{suffix}.html")
+                        html.write_text(fixture(dark, render_width), encoding="utf-8")
+                        fixture_sources[fixture_key] = html
+                    html = fixture_sources[fixture_key]
                     page = browser.new_page(viewport={"width": width, "height": height},
                                             color_scheme="dark" if dark else "light")
                     page.set_default_timeout(10000)
@@ -833,6 +840,7 @@ def capture(directory):
                               "design_grid": GRID, "render_height": RENDER_HEIGHT,
                               "label_size": LABEL_SIZE, "title_size": TITLE_SIZE,
                               "dark": dark, "browser": browser.version,
+                              "fixture_source": html.name,
                               "browser_source": found["source"]}
                     try:
                         page.goto(html.resolve().as_uri(), wait_until="load")

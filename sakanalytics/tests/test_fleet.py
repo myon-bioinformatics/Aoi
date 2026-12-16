@@ -67,7 +67,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "vendor/pythdragoras.py": ("myon-bioinformatics/PythDRagoras", "pythdragoras.py"),
         "vendor/conditions.py": ("myon-bioinformatics/PythDRagoras", "pythlib/conditions.py"),
         "vendor/PythDRagoras-LICENSE": ("myon-bioinformatics/PythDRagoras", "LICENSE"),
-        "vendor/cacherecycle.py": ("myon-bioinformatics/CaChereCyCle", "cacherecycle.py"),
+        "vendor/cacherecycle.py": ("myon-bioinformatics/CaChereCyCle", "cccc.py"),
         "vendor/CaChereCyCle-LICENSE": ("myon-bioinformatics/CaChereCyCle", "LICENSE"),
     })
     assert set(rows) == ACCEPTED

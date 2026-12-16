@@ -1,6 +1,9 @@
 """Anchor-based 2D and 3D spatial figures through existing Plotly/SVG/Markdown paths."""
 import json
 import unittest
+from unittest.mock import patch
+
+import dragowing as dw
 
 from dragowing import (
     figure_fence_html,
@@ -66,6 +69,26 @@ class SpatialFigureTests(unittest.TestCase):
         text = figure_fence_text(body_2d)
         self.assertIn("P | 0, 0", text)
         self.assertIn("- 線分 (line)", text)
+
+    def test_spatial_figure_delegates_compact_geometry_and_owns_only_render_style(self):
+        anchors = {"O": [0, 0], "A": [4, 0], "B": [4, 3]}
+        geometry = [
+            {"type": "line", "points": ["O", "A"]},
+            {"type": "bezier", "points": ["O", [1, 3], "B"], "steps": 16},
+            {"type": "ellipse", "center": "A", "rx": 1, "ry": 2, "steps": 24},
+        ]
+        elements = [{**el, "name": "描画", "color": "#2f81f7", "width": 3} for el in geometry]
+        owner = dw._spatial_geometry()
+        self.assertTrue(owner.__file__.endswith("spatial_paths.py"))
+        expected = owner.spatial_paths(anchors, geometry)["paths"]
+        with patch.object(owner, "spatial_paths", wraps=owner.spatial_paths) as provider:
+            figure = spatial_figure(anchors, elements, show_anchors=False)
+        provider.assert_called_once_with(anchors, geometry, dims=2)
+        for trace, path in zip(figure["data"], expected, strict=True):
+            self.assertEqual(list(zip(trace["x"], trace["y"])), path)
+            self.assertEqual(trace["line"]["width"], 3)
+            self.assertEqual(trace["line"]["color"], "#2f81f7")
+        self.assertEqual(expected[-1][0], expected[-1][-1])
 
     def test_invalid_inputs_are_rejected(self):
         with self.assertRaises(ValueError):

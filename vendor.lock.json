@@ -189,6 +189,15 @@
       "destination": "vendor/ironmate/ironlib/delimited.mjs",
       "blob_sha": "0d85b49c916e7d9c08be3645cc63a77d43f6747d",
       "sha256": "e5a8e64a3d47b7f2f283e67e7b2933b43256d56949a3268e46cbd79b5ee74850"
+    },
+    {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "main",
+      "commit": "87ab4551479ed50b09cf37846490482306f8562a",
+      "source": "ssislib/spatial_paths.py",
+      "destination": "vendor/ssislib/spatial_paths.py",
+      "blob_sha": "b137e8f9e9e53e45082c941de7da12ae49c877e9",
+      "sha256": "153c2a6dd9d7cad4433c8c0c1436e77fe39b6633977e83f5bc0372511cff8b40"
     }
   ]
 }

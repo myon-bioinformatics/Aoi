@@ -40,6 +40,7 @@ def test_built_distribution_outside_checkout(tmp_path):
         "vendor/sakanalytics/LICENSE": "draglib/_saka_backend/LICENSE",
         "vendor/ironmate/ironlib/json_structure.py": "draglib/_iron_backend/ironlib/json_structure.py",
         "vendor/ironmate/LICENSE": "draglib/_iron_backend/LICENSE",
+        "vendor/ssislib/spatial_paths.py": "draglib/_ssis_backend/spatial_paths.py",
     }
     required = ["dragowing.py", "draglib/__init__.py"]
     for artifact, paths in (
@@ -70,6 +71,10 @@ assert b"<svg" in svg and "Distribution" in html
 assert dw.matrix_colors([[0,1]], color_range=[0,1]) == [[dw.heat_color(v,0,1) for v in (0,1)]]
 assert dw.matrix_figure(["x"],["y"],[[None]])["data"][0]["z"] == [[None]]
 assert Path(sys.modules["dragowing_saka_metrics"].__file__).resolve().is_relative_to(target)
+spatial = dw.spatial_figure({"A": [0, 0], "B": [2, 1]},
+                            [{"type": "line", "points": ["A", "B"]}], show_anchors=False)
+assert spatial["data"][0]["x"] == [0., 2.] and spatial["data"][0]["y"] == [0., 1.]
+assert Path(sys.modules["dragowing_ssis_spatial_paths"].__file__).resolve().is_relative_to(target)
 with tempfile.TemporaryDirectory() as directory:
     source = Path(directory) / "rows.jsonl"
     source.write_text(json.dumps(dict(team="A", team_name="A", season=2000,

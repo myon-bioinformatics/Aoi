@@ -148,7 +148,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: e46c0841c2c29e5ad01eb69503aaa208c9ef53e4 # ONTO #98 graph API before provider rollout
+          ref: 0ce9346e7d3f40ece793a12d5853c9f989e00e3d # ONTO #109, verified main run 49971229423
           path: .test-deps/onto-graph
           sparse-checkout: |
             ontolib/knowledgegraph.py

@@ -235,13 +235,14 @@ class LabEnvironmentTests(unittest.TestCase):
         self.assertLess(lane.index('uv sync'), lane.index('repo_checks.py lab_nano_environment'))
         self.assertLess(lane.index('repo_checks.py lab_nano_environment'), lane.index('uv run'))
         self.assertIn('timeout-minutes: 10', lane)
-        pin = '1b0687778467147615eb5e2558cd032167d3728d'
-        self.assertIn('repository: myon-bioinformatics/MAKIMONO\n          ref: ' + pin, lane)
+        self.assertEqual(lane.count('AOI_LAB_SHA:'), 1)
+        self.assertRegex(lane, r'(?m)^      AOI_LAB_SHA: [0-9a-f]{40}(?: +#.*)?$')
+        self.assertIn('repository: myon-bioinformatics/MAKIMONO\n          ref: ${{ env.AOI_LAB_SHA }}\n', lane)
         self.assertIn('AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab\n', lane)
         self.assertIn('PYTHONPATH: ${{ github.workspace }}/queryu:${{ github.workspace }}/.test-deps/lab\n', lane)
         self.assertNotIn('.test-deps/lab/src', lane)
         self.assertNotIn('verify-lab', lane)
-        verify = 'scripts/ci_checks.py verify-checkout --checkout .test-deps/lab --sha ' + pin
+        verify = 'scripts/ci_checks.py verify-checkout --checkout .test-deps/lab --sha "$AOI_LAB_SHA"\n'
         self.assertLess(lane.index(verify), lane.index('uv sync'))
         self.assertIn('if-no-files-found: error', lane)
 

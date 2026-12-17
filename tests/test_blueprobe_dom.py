@@ -219,17 +219,21 @@ def test_isolated_generic_cli_has_no_npb(tmp_path):
 
 
 @pytest.mark.parametrize("args", [[], ["--classify", "page.html"], ["names", "page.html", "--json"], ["headings", "page.html", "--json"], ["emoji", "page.html", "--json"]])
-@pytest.mark.parametrize("entry_name", ["probe.py", "nested/probe.py"])
-def test_isolated_stdlib_default_and_local_html(args, entry_name):
+def test_isolated_stdlib_default_and_local_html(args):
     import os
     import sys
 
     root = Path(blueprobe.__file__).resolve().parent
     cli = load_cli_args()
     xp = blueprobe._xprobe()
-    vendor_name = (Path(entry_name).parent / "vendor/xprobe.py").as_posix()
-    files = {"blueprobe.py": entry_name, "vendor/xprobe.py": vendor_name}
-    before = {name: (root / name).read_bytes() for name in files}
+    entry_names = ("probe.py", "nested/probe.py")
+    trials = [
+        {"files": {"blueprobe.py": entry_name,
+                   "vendor/xprobe.py": (Path(entry_name).parent / "vendor/xprobe.py").as_posix()}}
+        for entry_name in entry_names
+    ]
+    before = {name: (root / name).read_bytes() for name in trials[0]["files"]}
+    observations = []
 
     def observe(workspace, placements):
         entry = placements["blueprobe.py"]
@@ -247,6 +251,7 @@ def test_isolated_stdlib_default_and_local_html(args, entry_name):
             cli.Command((sys.executable, "-I", "-S", "-B", "-X", "utf8", str(entry), *args)),
             cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
             timeout=15, max_output_bytes=128 * 1024, allowed_codes=(0,) if args else (2,))
+        observations.append(entry.relative_to(workspace).as_posix())
         if not args:
             assert b"--source and --cache are required" in result.stderr
             assert b"Traceback" not in result.stderr
@@ -259,12 +264,15 @@ def test_isolated_stdlib_default_and_local_html(args, entry_name):
             assert data["records"] and data["summary"], data
         return result.stdout
 
-    report = xp.relocation_probe(root, files, observe=observe)
-    assert report["status"] == "pass", report
-    assert report["candidate_attempted"] is True, report
-    assert report["baseline_sha256"] == report["relocated_sha256"], report
-    assert report["mutation_plan"]["relative_paths_changed"] == (2 if "/" in entry_name else 1), report
-    assert before == {name: (root / name).read_bytes() for name in files}
+    reports = xp.relocation_probe_batch(root, trials, observe=observe)
+    assert [report["baseline_reused"] for report in reports] == [False, True]
+    assert observations == ["blueprobe.py", *entry_names]
+    for entry_name, report in zip(entry_names, reports, strict=True):
+        assert report["status"] == "pass", report
+        assert report["candidate_attempted"] is True, report
+        assert report["baseline_sha256"] == report["relocated_sha256"], report
+        assert report["mutation_plan"]["relative_paths_changed"] == (2 if "/" in entry_name else 1), report
+    assert before == {name: (root / name).read_bytes() for name in before}
 
 
 def test_research_lookup_does_not_mutate_generic_registry():

@@ -1,6 +1,6 @@
 """Baikiruto: select a bounded math capability pack and lazily invoke existing providers.
 
-JSONL stdin actions: catalog, prepare, run, answer. Model output is a request, never
+JSONL stdin actions: catalog, prepare, run, answer, compile_help. Model output is a request, never
 Python code or evidence. Local configured provider checkouts must be trusted.
 """
 from __future__ import annotations
@@ -605,6 +605,9 @@ def main():
                 value = run(**record)
             elif action == "answer":
                 value = answer(**record)
+            elif action == "compile_help":
+                from scripts.help_propositions import compile_help
+                value = compile_help(**record)
             else:
                 raise ValueError("unknown action")
             print(_bytes(value).decode())

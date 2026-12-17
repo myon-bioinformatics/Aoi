@@ -250,3 +250,70 @@ minimum_cover_size（collection.coverの完全・厳密解）のみ。
 
 既存GGUF結合試験のcombined_directはこの同じAPIを利用する。
 自由文から能力・引数・表示契約を選ぶ精度、モデルの学習効果は未検証。
+
+## OLNMのhelp観測から命題を組み立てる試行（2026-12-17）
+
+OLNMは提供元を起動するだけ。Aoiの `scripts.help_propositions.compile_help`
+（JSONL `action: "compile_help"`）で、正常終了した既知のargparse形式の
+help観測に対して必要な長いoption名の集合包含命題を生成する。
+PythDRagorasの `collection.condition / contains_all` に委譲し、
+新しい論理エンジンや任意のコマンド実行を追加しない。
+呼出元が明示した用途・必要option、argv、期待するusage、出力、終了コード、
+完全取得フラグ、観測スコープを入力とする。usage、option宣言行（短い
+aliasの長いoptionを含む）を確認し、説明文の単なる言及は含めない。
+未知形式、取得失敗・切断、空の必要集合は拒否する。生成したrequestは
+既存prepare/runにそのまま渡せる。helpのハッシュとargv/usageをscopeに
+結び付ける。これはcaller-reported captureであり、取得の真正性を
+認証しない（scope_verified=false）。Falseは「取得helpに宣言なし」であり、
+機能そのものの非対応や無効性を証明しない。実行権限・引数値・副作用・
+数学的妥当性・説明文の意味はhelpだけから推論しない。
+
+### 実例：OLNMのCI部分再試行
+
+[OLNM #115](https://github.com/myon-bioinformatics/OneLaunchNumerousModules/pull/115)
+のPR head `2c49bfbc9d3f2b079cec341049ac5c8af36df0ef` と、同PRのCIが固定した
+NagoyAction `1a0ea07820890a2c0d22f549ca3b4cb39760bde4` の実ファイルを取得し、
+Git blob SHAを照合した（完全checkoutではない）。offline dialでOLNMから
+以下のhelpを実行し、終了0・stdoutを保存した。
+
+```sh
+olnm nagoyaction show --help
+olnm nagoyaction run --help
+```
+
+過去の実ワークフローの用途を明示した必要option集合は
+`--retry-ledger`, `--diagnose-with`, `--json`。
+実行成功をhelpから推論するのではなく、まず以下の命題を生成・計算した。
+
+| 命題（観測したhelpの宣言内） | show | run |
+| --- | --- | --- |
+| 必要option3件がすべて存在する | true | true |
+| `--only` が存在する | false | true |
+
+テンション0/5は実関数呼出0、20/50/100では各コマンド2命題の実関数呼出2、
+呪文は既存prepare/runで発行・復元照合。モデル呼出0。
+自由文から必要optionを選ぶ精度・説明文の意味解釈・実行可能性の判定は未検証。
+
+別スコープの過去の [OLNM CI run 50042086448](https://github.com/myon-bioinformatics/OneLaunchNumerousModules/actions/runs/50042086448)
+から、JUnit ZIPのSHA256を確認し、成功した
+`test_real_erroroadrunner_retry_via_olnm_with_warm_tool_cache` の
+`OLNM_FIRST_RESPONSE_EVIDENCE` を取得した。そこから数値事実を
+`scalar.condition` の命題へ変換した。
+
+| 過去の実処理の観測 | 結果 |
+| --- | ---: |
+| 宣言ステップ → 解決後リトライ実行ステップ | 4 → 3 |
+| 未解決時の終了コード → 解決後の終了コード | 7 → 0 |
+| 展開履歴 → 圧縮履歴 | 14,467 → 8,377 bytes |
+| 永続JSONL / 追加JSON | 1 / 0 |
+
+6個の数値命題はテンション5以上で全件true。テンション0は呼出0。
+これは保存済みの実CI記録に対する再計算で、今回そのワークフロー自体を
+再実行したのではない。help観測のscopeと過去実行のscopeを混同しない。
+モデル呼出0、実LLMトークン数・モデルによる選択精度・Jは未計測。
+
+[JSONL証跡](../evidence/olnm-help-propositions-20261217.jsonl) に
+観測、生成した要求、各テンションの結果、提供元・成果物ハッシュを保存した。
+Aoiの通常回帰は同梱NagoyActionの実help取得、誤ったusage、説明文のみの言及、
+不成功・不完全観測、空集合、JSONL入口、過去証跡の別スコープ再計算を確認する。
+新規依存・workflow・OLNMの実行経路変更なし。

@@ -35,6 +35,10 @@
     {
       "file": "scripts/fetch_module.py",
       "line": 390
+    },
+    {
+      "file": "scripts/math_buff.py",
+      "line": 225
     }
   ],
   "packages": {

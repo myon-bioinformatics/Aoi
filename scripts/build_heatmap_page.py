@@ -22,11 +22,10 @@ HEATMAP_CSS = """@layer components{
 .hm-head .ui-layout-switch{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0;border:0;padding:0}
 .hm-source{width:100%;box-sizing:border-box;font-family:var(--ui-font-mono);min-height:7.5rem;resize:vertical}
 .hm-mono{width:100%;box-sizing:border-box;font-family:var(--ui-font-mono)}
-.hm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.75rem;margin:.75rem 0}
+[data-heatmap-workspace]{align-items:start}[data-heatmap-workspace]>*{min-width:0}
+.hm-grid{margin:.75rem 0}
 .hm-grid label{display:block}
 .hm-grid .ui-input,.hm-grid select{width:100%;box-sizing:border-box;margin-top:.25rem}
-.hm-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.75rem 0}
-.hm-checks{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.25rem;margin:.75rem 0}
 .hm-checks label{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;color:var(--ui-fg)}
 .hm-range-row{display:grid;grid-template-columns:1fr auto;gap:.5rem;align-items:center;margin-top:.25rem}
 .hm-range-row input[type=range]{width:100%;margin:0}
@@ -79,6 +78,7 @@ PAGE = r"""<!doctype html>
   __THEME_SWITCH__
 </header>
 
+<div class="ui-grid" data-heatmap-workspace>
 <section class="ui-panel" aria-labelledby="input-heading">
   <h2 id="input-heading">データ入力</h2>
   <div class="ui-shell-scroll" data-ui-scroll="row" data-scroll-label="サンプルデータ">
@@ -90,7 +90,7 @@ PAGE = r"""<!doctype html>
   <form id="heatmap-form">
     <label for="source">数値行列 / CSV / TSV / Plotly JSON</label>
     <textarea class="ui-input hm-source" id="source" data-ui-draft="source" rows="5" spellcheck="false">[[0,1,2],[3,null,4]]</textarea>
-    <div class="hm-grid">
+    <div class="ui-grid hm-grid">
       <div>
         <label for="format">入力形式</label>
         <select class="ui-input" id="format" data-ui-draft="format">
@@ -111,7 +111,7 @@ PAGE = r"""<!doctype html>
         <select class="ui-input" id="trace-index"></select>
       </div>
     </div>
-    <div class="hm-grid">
+    <div class="ui-grid hm-grid">
       <div>
         <label for="palette">配色パレット</label>
         <select class="ui-input" id="palette" data-ui-draft="palette">
@@ -138,14 +138,14 @@ PAGE = r"""<!doctype html>
         <input class="ui-input" id="zmax" data-ui-draft="zmax" type="number" step="any" placeholder="自動">
       </div>
     </div>
-    <div class="hm-checks">
+    <div class="ui-studio-row hm-checks">
       <label><input type="checkbox" id="labels" data-ui-draft="labels" checked> 値を表示</label>
       <label><input type="checkbox" id="reverse-palette" data-ui-draft="reverse"> 配色を反転</label>
       <label><input type="checkbox" id="transpose" data-ui-draft="transpose"> 転置（行⇄列）</label>
       <label><input type="checkbox" id="flip-y" data-ui-draft="flip-y"> 上下反転</label>
       <label><input type="checkbox" id="export-axes" data-ui-draft="export-axes" checked> SVG/PNG に軸ラベル・凡例を含める</label>
     </div>
-    <div class="hm-actions">
+    <div class="ui-studio-row hm-actions">
       <button class="ui-button hm-primary" type="submit" id="draw-btn">描画</button>
       <button class="ui-button" type="button" id="continuous">連続色に戻す</button>
       <button class="ui-button" type="button" id="auto-range">範囲を自動に戻す</button>
@@ -155,6 +155,7 @@ PAGE = r"""<!doctype html>
   </form>
 </section>
 
+<section data-heatmap-result aria-label="結果">
 <section class="ui-panel" aria-labelledby="preview-heading">
   <h2 id="preview-heading">プレビューと統計</h2>
   <p role="status" id="status" class="hm-status" aria-live="polite"></p>
@@ -175,7 +176,7 @@ PAGE = r"""<!doctype html>
     <div class="ui-shell-scroll" data-ui-scroll="table" data-scroll-label="セル" id="table-scroll">
       <table class="ui-table hm-cells" id="data-table"></table>
     </div>
-    <div class="hm-actions">
+    <div class="ui-studio-row hm-actions">
       <button type="button" class="ui-button" id="add-row">➕ 行</button>
       <button type="button" class="ui-button" id="add-col">➕ 列</button>
       <span class="ui-muted">例: <code>=A1+B1</code>・<code>=SUM(A1:C2)</code>・<code>=AVERAGE(A1:A3)*2</code>。式は上の入力欄にそのまま残ります。</span>
@@ -185,10 +186,10 @@ PAGE = r"""<!doctype html>
 
 <section class="ui-panel" aria-labelledby="export-heading">
   <h2 id="export-heading">エクスポート・Image Studio 連携</h2>
-  <p id="downloads" class="hm-actions"></p>
+  <p id="downloads" class="ui-studio-row hm-actions"></p>
   <p class="ui-muted">CSV は表示順の計算値。Excel・行列 JSON は元の行列順で式とラベルを保存します（A1 は Excel の B2）。Excel は初回のみ既存の Python 実行環境を読み込みます。</p>
   <button type="button" class="ui-button" id="xlsx-save" data-chrome-io="📊 Excel" disabled>Excel を保存</button>
-  <div class="hm-actions" id="copy-actions" hidden>
+  <div class="ui-studio-row hm-actions" id="copy-actions" hidden>
     <button type="button" class="ui-button" id="copy-svg" data-chrome-io="📋 SVG">SVG をコピー</button>
     <button type="button" class="ui-button" id="copy-scene" data-chrome-io="📋 シーン JSON">シーン JSON をコピー</button>
     <button type="button" class="ui-button" id="copy-csv" data-chrome-io="📋 CSV">CSV をコピー</button>
@@ -196,14 +197,14 @@ PAGE = r"""<!doctype html>
     <span class="ui-muted" id="copy-status" role="status" aria-live="polite"></span>
   </div>
   <div id="raster" hidden>
-    <div class="hm-actions">
+    <div class="ui-studio-row hm-actions">
       <label>PNG の長辺 <select class="ui-input" id="size" data-ui-draft="size"><option>512</option><option selected>1024</option><option>2048</option></select> px</label>
       <button type="button" class="ui-button hm-primary" id="png" data-chrome-io="🖼 PNG">PNG を保存</button>
       <button type="button" class="ui-button" id="base64">PNG を Base64 表示</button>
     </div>
     <details class="hm-details" id="b64panel">
       <summary>Base64（Image Studio や資料への貼り付け用）</summary>
-      <div class="hm-actions">
+      <div class="ui-studio-row hm-actions">
         <label>形式 <select class="ui-input" id="b64mode"><option value="dataUri">PNG data URI</option><option value="base64">Base64 のみ</option></select></label>
         <button type="button" class="ui-button" id="b64copy">Base64 をコピー</button>
         <button type="button" class="ui-button" id="b64save">テキストで保存</button>
@@ -213,12 +214,14 @@ PAGE = r"""<!doctype html>
     </details>
   </div>
   <div class="ui-card">
-    <div class="hm-actions">
+    <div class="ui-studio-row hm-actions">
       <a class="ui-button" href="https://myon-bioinformatics.github.io/tools/#image-studio">🖼️ シーン JSON を Image Studio で開く ↗</a>
     </div>
     <p class="ui-muted">ダウンロードした <code>scene.json</code>（<code>ironmate-image-studio/1</code>）を Image Studio の「開く」で読み込み、図形や注釈を重ねられます。配色はシーンに保存され、配色対応の Image Studio で再現できます。CLI 生成: <code>python -S dragowing.py --heatmap matrix.json &gt; scene.json</code></p>
   </div>
 </section>
+</section>
+</div>
 </main>
 
 <script type="application/json" id="xlsx-sources">__XLSX_SOURCES__</script>
@@ -1223,7 +1226,7 @@ SCRIPT = r"""(() => {
 def page() -> str:
     """The whole page: PySaiyanWeBoo's sheet, theme switch, stat tiles and modules around the heatmap's own markup and script."""
     css = ui.bundle_css(theme="modern", extra_css="".join(ui.css_source(name) for name in (
-        "themes/github-like.css", "themes/terminal.css", "scroll.css", "records.css")) + HEATMAP_CSS)
+        "themes/github-like.css", "themes/terminal.css", "scroll.css", "records.css", "studio.css")) + HEATMAP_CSS)
     stats = ui.stat_tiles((("サイズ", "—", "行 × 列"), ("色範囲", "—", "zmin – zmax"), ("平均 / 中央値", "—", "有限値のみ"),
                            ("欠測 (null)", "—", "透明セル")))
     modules = "".join(ui.module_script(ui.js_source(name) + (

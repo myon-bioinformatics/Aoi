@@ -85,6 +85,25 @@ class MathModelMatrixTest(unittest.TestCase):
             self.assertEqual(summary['direct_samples'], direct)
             self.assertEqual(summary['model_calls'], 5-direct)
 
+    def test_answer_evidence_distinguishes_format_value_and_missing_content(self):
+        for content, finish, exact, expected, kind in [
+            ("FALSE", "stop", True, "FALSE", "exact"),
+            ("Answer: **FALSE**.", "stop", False, "FALSE", "format_only"),
+            ("0.750", "stop", False, "0.75", "format_only"),
+            ("TRUE", "stop", False, "FALSE", "wrong_value"),
+            ("17", "stop", False, "16", "wrong_value"),
+            ("It could be 16 or 17.", "stop", False, "16", "unclassified"),
+            ("", "length", False, "16", "length_limit"),
+            (None, "stop", False, "16", "no_final_answer"),
+        ]:
+            with self.subTest(kind=kind, content=content):
+                response = {"choices": [{"message": {"content": content,
+                            "reasoning_content": "16"}, "finish_reason": finish}]}
+                result = benchmark.answer_evidence(response, expected, exact)
+                self.assertEqual(result["answer_assessment"], kind)
+                self.assertEqual(result["final_answer_preview"], content or "")
+                self.assertEqual(result["finish_reason"], finish)
+
     def test_direct_projection_is_typed_and_uses_no_oracle(self):
         for case in benchmark.cases():
             with self.subTest(case=case["id"]):

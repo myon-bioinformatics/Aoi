@@ -1017,6 +1017,47 @@ class RfpContract(unittest.TestCase):
                 na._append_ledger_bytes(sample, b"{}\n", prefix_sha256="0" * 64)
             self.assertEqual(sample.read_bytes(), original)
 
+    def test_retry_help_matches_preflight_option_restrictions(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        def help_text(command):
+            output = StringIO()
+            with redirect_stdout(output), self.assertRaises(SystemExit) as caught:
+                na._parser().parse_args([command, "--help"])
+            self.assertEqual(caught.exception.code, 0)
+            return " ".join(output.getvalue().split())
+
+        show = help_text("show")
+        run = help_text("run")
+        self.assertIn("does not execute pipeline steps", show)
+        self.assertIn("execute and append", run)
+        for command, text in (("show", show), ("run", run)):
+            self.assertIn("--diagnose-with requires --retry-ledger", text)
+            with self.assertRaisesRegex(na.PipelineError, "requires --retry-ledger"):
+                na._retry_projection({}, na._parser().parse_args(
+                    [command, "unused.toml", "--diagnose-with", "diagnostic"]), {})
+        cases = (
+            ("--offline",), ("--only", "step"), ("--from", "step"),
+            ("--until", "step"), ("--json",), ("--format", "json"),
+            ("--dry-run",), ("--receipt", "receipt.jsonl"), ("--ledger", "new.jsonl"),
+        )
+        for flags in cases:
+            with self.subTest(flags=flags):
+                self.assertIn(" ".join(flags) if flags[0] == "--format" else flags[0],
+                              run.split("cannot combine with", 1)[1])
+                args = na._parser().parse_args(["run", "unused.toml", "--retry-ledger",
+                                               "missing.jsonl", *flags])
+                with self.assertRaisesRegex(na.PipelineError, "collect text-mode|sole receipt destination"):
+                    na._retry_projection({}, args, {})
+        # JSON is permitted for preview, and explicit text is permitted for run.
+        # Reaching the missing-file check proves options cleared preflight, not execution.
+        for command, flags in (("show", ["--json"]), ("run", ["--format", "text"])):
+            args = na._parser().parse_args([command, "unused.toml", "--retry-ledger",
+                                           "missing.jsonl", *flags])
+            with self.assertRaisesRegex(na.PipelineError, "ledger must be a regular local file"):
+                na._retry_projection({}, args, {})
+
     def test_retry_from_erroroadrunner_observation_runs_dependency_closed_subset(self):
         # The RFP lane supplies the real, pinned diagnostic CLI. No persisted
         # plan/report files are needed; the original ledger remains a prefix.

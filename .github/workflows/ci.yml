@@ -33,6 +33,7 @@ jobs:
     name: Vendor lock and dispatch
     outputs:
       model: ${{ steps.scope.outputs.model }}
+      models: ${{ steps.scope.outputs.models }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -295,7 +296,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: [gguf, mdeberta-xnli-onnx, mdeberta-xnli-onnx-int8, minilm-l6-xnli-onnx]
+        model: ${{ fromJSON(needs.vendor-dispatch.outputs.models) }}
     needs: vendor-dispatch
     if: needs.vendor-dispatch.outputs.model == 'true'
     runs-on: ubuntu-24.04

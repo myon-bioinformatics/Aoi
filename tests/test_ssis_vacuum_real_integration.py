@@ -15,6 +15,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from aoi_paths import load_cli_args
 from scripts import c004_evidence
@@ -489,8 +490,21 @@ with open(sys.argv[1], "x", encoding="utf-8") as stream:
                                                root / "talkcompress.py")
         self.assertEqual(Path(codec.pack_json.__code__.co_filename).resolve(),
                          (root / "talkcompress.py").resolve())
+        # A facade can return the right bytes without reaching its provider.
+        # Wrap the real pinned functions, retaining their results and exceptions.
+        packet_module = import_module("RulePeerCodec.json_packet")
+        for function in (packet_module.pack_json, packet_module.unpack_json):
+            self.assertEqual(Path(function.__code__.co_filename).resolve(),
+                             root / "RulePeerCodec/json_packet.py")
+        real_pack = patch.object(packet_module, "pack_json", wraps=packet_module.pack_json)
+        real_unpack = patch.object(packet_module, "unpack_json", wraps=packet_module.unpack_json)
+        pack_calls = real_pack.start()
+        self.addCleanup(real_pack.stop)
+        unpack_calls = real_unpack.start()
+        self.addCleanup(real_unpack.stop)
         restored = {}
         measurements = {}
+        compressed_count = 0
         for filename in ("relax.json", "evidence.json", "proposition.json"):
             raw = (self.outdir / filename).read_bytes()
             measurement, packet = codec.pack_json(raw)
@@ -499,14 +513,23 @@ with open(sys.argv[1], "x", encoding="utf-8") as stream:
                 self.assertIn(measurement["status"], ("no_saving", "over_limit"))
                 decoded = raw  # No compression: keep the original, never claim a roundtrip.
             else:
+                compressed_count += 1
                 self.assertIs(measurement["roundtrip_verified"], True)
+                before_unpack = unpack_calls.call_count
                 decoded = codec.unpack_json(packet)
+                self.assertEqual(unpack_calls.call_count, before_unpack + 1)
                 (self.outdir / (filename + ".tcpacket")).write_bytes(packet)
                 with self.assertRaises(ValueError):
                     codec.unpack_json(packet[:-1] + b"!")
+                self.assertEqual(unpack_calls.call_count, before_unpack + 2)
             self.assertEqual(decoded, raw)
             restored[filename] = self.outdir / ("restored-" + filename)
             restored[filename].write_bytes(decoded)
+        self.assertEqual(pack_calls.call_count, 3)
+        # The two explicit calls are valid and tampered packets. pack_json may
+        # also invoke unpack_json internally for its own verification.
+        self.assertGreaterEqual(unpack_calls.call_count, 2 * compressed_count)
+        self.assertGreaterEqual(compressed_count, 2)
         with (self.outdir / "compression-measurements.json").open("x", encoding="utf-8") as stream:
             json.dump(measurements, stream, sort_keys=True, allow_nan=False)
             stream.write("\n")

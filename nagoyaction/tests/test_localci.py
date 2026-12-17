@@ -2328,3 +2328,72 @@ def test_uses_tag_resolution_goes_through_gh_identity(monkeypatch):
     monkeypatch.setattr(na, "_link_provider", lambda name: None)
     with pytest.raises(na.UsesHashError):
         na._uses_tag_commit("actions/cache", "v6.1.0")
+
+
+def test_pytest_lane_selection_and_fallback(tmp_path):
+    a, b = "tests/test_a.py", "tests/test_b.py"
+    (tmp_path / "tests").mkdir()
+    for path in (a, b):
+        (tmp_path / path).touch()
+    config = {"heavy": [b], "suites": {"ci": [a], "svg": [a, b]}}
+    for full, selected, lane, expected in (
+        ("true", "[]", "main", ["--ignore=" + b]), ("", "", "heavy", [b]),
+        ("false", '["ci"]', "main", [a]), ("false", '["svg", "ci"]', "main", [a, b]),
+        ("false", '["ci","unknown"]', "main", []), ("false", "oops", "main", []),
+        ("false", "[{}]", "main", []), ("false", "[]", "main", []),
+    ):
+        assert na.lane_targets(tmp_path, config, full, selected, lane) == expected
+    with pytest.raises(na.LocalCIError):
+        na.lane_targets(tmp_path, config, "false", "[]", "heavy")
+    (tmp_path / b).unlink()
+    with pytest.raises(na.LocalCIError):
+        na.lane_targets(tmp_path, config, "true", "[]", "main")
+
+
+def test_pytest_lane_interpreter_and_native_failure(tmp_path, monkeypatch):
+    (tmp_path / "pyproject.toml").write_text("[tool.nagoyaction.pytest.suites]\nci=[]\n")
+    args = ["localci", "pytest", "--root", str(tmp_path), "--lane", "main", "--junitxml", "out/result.xml"]
+    monkeypatch.setenv("UV_PYTHON", "0.0")
+    assert na.main(args) == 1
+    assert not (tmp_path / "out").exists()
+    monkeypatch.setenv("UV_PYTHON", f"{sys.version_info.major}.{sys.version_info.minor}")
+    monkeypatch.setenv("RUN_ALL", "true")
+    import nagoyalib
+    cli = nagoyalib.load_cli_args()
+    def run(command, **kwargs):
+        assert list(command.argv) == [sys.executable, "-m", "pytest", "-q", f"--junitxml={tmp_path / 'out/result.xml'}"]
+        assert kwargs == {"cwd": tmp_path, "capture": False}
+        return na.SimpleNamespace(returncode=5)
+    monkeypatch.setattr(cli, "run_command", run)
+    assert na.main(args) == 5
+
+
+def test_pattern_lane_uses_checked_suite_paths_and_pytest_options(tmp_path, monkeypatch):
+    import nagoyalib
+
+    cli = nagoyalib.load_cli_args()
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests/test_a.py").touch()
+    config = {"pattern": "tests/test_{}.py"}
+    for selected, expected in (('["a","a"]', ["tests/test_a.py"]), ('["a","missing"]', []),
+                               ('["../a"]', []), ("bad", []), (None, [])):
+        assert na.lane_targets(tmp_path, config, "false", selected, "main") == expected
+    for invalid in ({"pattern": "../{}.py"}, {"pattern": "tests/{}.py", "suites": {}}, {"pattern": "tests/{}.py.py"}):
+        with pytest.raises(na.LocalCIError):
+            na.lane_targets(tmp_path, invalid, "true", None, "main")
+
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.nagoyaction.pytest]\npattern="tests/{}.py"\nmarker="not network"\nsummary=true\ntb="short"\n'
+    )
+    monkeypatch.setenv("UV_PYTHON", f"{sys.version_info.major}.{sys.version_info.minor}")
+    monkeypatch.setenv("RUN_ALL", "false")
+    monkeypatch.setenv("SELECTED_SUITES", '["test_a"]')
+    def run(command, **kwargs):
+        assert list(command.argv)[3:] == ["-q", "--tb", "short", "-ra", "-m", "not network",
+                                         "tests/test_a.py", f"--junitxml={tmp_path / 'result.xml'}"]
+        return na.SimpleNamespace(returncode=5)
+    monkeypatch.setattr(cli, "run_command", run)
+    assert na.run_pytest_lane(tmp_path, "main", "result.xml") == 5
+    monkeypatch.setattr(cli, "run_command", lambda *a, **kw: na.SimpleNamespace(returncode=None))
+    with pytest.raises(na.LocalCIError, match="no observed exit status"):
+        na.run_pytest_lane(tmp_path, "main", "result.xml")

@@ -4469,10 +4469,72 @@ def run_resolve(root: Path, *, aoi_ref: str, env_file: Path | None, github_outpu
     return 0
 
 
+def lane_targets(root, config, run_all, selected, lane):
+    """Map change detection to files. Unknown selections run every test on the sole runner."""
+    heavy = config.get("heavy", [])
+    if lane not in ("main", "heavy") or (lane == "heavy" and (not heavy or run_all == "false")):
+        raise LocalCIError("invalid pytest lane")
+    if "pattern" in config:
+        from nagoyalib import load_cli_args
+
+        pattern = config["pattern"]
+        if "suites" in config or not isinstance(pattern, str) or not re.fullmatch(
+                r"tests/[a-zA-Z0-9_]*\{\}[a-zA-Z0-9_]*\.py", pattern):
+            raise LocalCIError("expected one test filename pattern or explicit suites")
+    if run_all != "false":
+        if len(set(heavy)) != len(heavy):
+            raise LocalCIError("duplicate heavy test")
+        paths = heavy
+    elif "pattern" in config:
+        paths = load_cli_args().suite_paths(root, run_all, selected, pattern)
+    else:
+        try:
+            names = json.loads(selected)
+        except ValueError:
+            return []
+        suites = config["suites"]
+        if not isinstance(names, list) or not names or not all(
+                isinstance(name, str) and name in suites for name in names):
+            return []
+        paths = list(dict.fromkeys(path for name, files in suites.items() if name in names for path in files))
+    for path in paths:
+        if (not path.startswith("tests/") or not path.endswith(".py")
+                or not (root / path).resolve().is_relative_to(root / "tests") or not (root / path).is_file()):
+            raise LocalCIError(f"invalid pytest file: {path}")
+    if run_all != "false" and lane == "main":
+        return [f"--ignore={path}" for path in paths]
+    return paths
+
+
+def run_pytest_lane(root, lane, junitxml):
+    from nagoyalib import load_cli_args
+
+    config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["nagoyaction"]["pytest"]
+    print("pytest interpreter:", sys.executable, sys.version, flush=True)
+    if os.environ.get("UV_PYTHON") != f"{sys.version_info.major}.{sys.version_info.minor}":
+        raise LocalCIError("UV_PYTHON does not match the running interpreter")
+    targets = lane_targets(root, config, os.environ.get("RUN_ALL"), os.environ.get("SELECTED_SUITES", ""), lane)
+    report = root / junitxml
+    report.parent.mkdir(parents=True, exist_ok=True)
+    cli = load_cli_args()
+    marker = config.get("marker")
+    selection = ["-m", marker] if marker else []
+    command = cli.pytest_command(quiet=True, tb=config.get("tb"), summary=config.get("summary", False),
+                                 extra=[*selection, *targets, f"--junitxml={report}"])
+    status = cli.run_command(command, cwd=root, capture=False).returncode
+    if status is None:
+        raise LocalCIError("pytest has no observed exit status")
+    return status
+
+
 def _localci_parser(prog: str | None = None) -> argparse.ArgumentParser:
     """Explicit localci commands; actionlint uses the lint parser."""
     parser = argparse.ArgumentParser(prog=prog, description="ワークフローとテストを手元で検査する（GitHub Actions と同じ解決）")
     sub = parser.add_subparsers(dest="cmd", required=True)
+    tests = sub.add_parser("pytest", help="Run a declared pytest lane from [tool.nagoyaction.pytest]")
+    tests.add_argument("--root", type=Path, default=Path.cwd())
+    tests.add_argument("--lane", choices=("main", "heavy"), required=True)
+    tests.add_argument("--junitxml", type=Path, required=True)
     lint = sub.add_parser("lint", prog=prog, help="🔍 actionlint と uses: のピン検査だけ（SHA 解決・pytest・Aoi checkout なし）")
     lint.add_argument("--strict", action="store_true",
                       help="古い SHA ピンと、検査できなかったもの（actionlint を取得できない、GitHub に届かない）を失敗にする。setup 以外の actions/* の vN は許す")
@@ -4520,6 +4582,8 @@ def localci_main(argv: list[str] | None = None, prog: str | None = None) -> int:
     args = _localci_parser(prog).parse_args(argv)
     root = (args.root or (Path.cwd() if args.cmd == "lint" else Path(__file__).resolve().parent)).resolve()
     try:
+        if args.cmd == "pytest":
+            return run_pytest_lane(root, args.lane, args.junitxml)
         if args.cmd == "resolve":
             return run_resolve(root, aoi_ref=args.aoi_ref, env_file=args.env_file, github_output=args.github_output)
         if args.cmd == "lint":

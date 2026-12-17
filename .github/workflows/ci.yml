@@ -83,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A full run puts the two longest modules on a second runner; a diff-selected run stays in main.
+        # A full run puts the longest modules on a second runner; a diff-selected run stays in main.
         include:
           - lane: main
             suffix: ''

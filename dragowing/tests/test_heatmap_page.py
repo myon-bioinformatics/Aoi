@@ -35,6 +35,9 @@ def test_page_uses_pswb_parts(page_html):
     html = page_html
     assert html.startswith("<!doctype html>")
     assert '<body class="ui-elements" data-ui-theme="modern">' in html and '<main class="ui-page">' in html
+    assert 'class="ui-grid" data-heatmap-workspace' in html
+    assert 'class="ui-grid hm-grid"' in html and 'class="ui-studio-row hm-actions"' in html
+    assert html.index('aria-labelledby="input-heading"') < html.index("data-heatmap-result") < html.index('aria-labelledby="preview-heading"') < html.index('aria-labelledby="export-heading"')
     assert "data-ui-theme-switch" in html and 'data-ui-scroll="table"' in html
     assert '<div id="stats" hidden><div class="ui-grid ui-stats">' in html          # 📊 stat_tiles()
     assert html.count('<script type="module">') == 7                              # plus shared pythonRoom

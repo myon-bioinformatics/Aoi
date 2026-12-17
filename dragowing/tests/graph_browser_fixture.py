@@ -177,27 +177,21 @@ def observe(page, report):
     assert json.dumps(checkpoint, sort_keys=True) == original_receipt
 
     report["faults"] = {}
-    # Reproduce the original whole-image scaling failure without editing text,
-    # coordinates or the canonical rendering. Restore the exact DOM afterward.
-    # The fault changes its own selector; restore the original DOM node, not a re-query.
+    # Declare paint faults once; the canonical BTK context restores the same
+    # node even when a fault changes its selector. Each case has one receipt.
     shrink_target = page.locator('#svg svg:not([style*="width: 50%"])')
-    with temporary_style(shrink_target, {"width": "50%"}):
-        assert shrink_target.count() == 0
-        scaled = paint(title, PAPER)
-        report["faults"]["whole_svg_shrink"] = scaled
-        assert scaled["status"] == "fail" and "font_css_px" in scaled["items"][0]["failed"], scaled
-        assert scaled["items"][0]["label"] == item["label"]
-    assert svg.evaluate("e => e.outerHTML") == original
-    for attr, value, reason in (("font-size", "1", "font_css_px"),
-                                ("fill", item["background"], "contrast_ratio")):
-        previous = title.get_attribute(attr)
-        title.evaluate("(e, a) => e.setAttribute(a[0], a[1])", [attr, value])
-        try:
+    for name, target, properties, reason in (
+        ("whole_svg_shrink", shrink_target, {"width": "50%"}, "font_css_px"),
+        ("font-size", title, {"font-size": "1px"}, "font_css_px"),
+        ("fill", title, {"fill": item["background"]}, "contrast_ratio"),
+    ):
+        with temporary_style(target, properties):
+            if name == "whole_svg_shrink":
+                assert shrink_target.count() == 0
             fault = paint(title, PAPER)
-            report["faults"][attr] = fault
+            report["faults"][name] = fault
             assert fault["status"] == "fail" and reason in fault["items"][0]["failed"], fault
-        finally:
-            title.evaluate("(e, a) => e.setAttribute(a[0], a[1])", [attr, previous])
+            assert fault["items"][0]["label"] == item["label"], fault
         assert svg.evaluate("e => e.outerHTML") == original
 
     # Blank labels still have advance; require the canonical content witness.
@@ -282,26 +276,20 @@ def observe(page, report):
     baseline_port = horizontal_scroll_checkpoint(scroller)
     assert baseline_port["ok"] and baseline_port["height"] > 0, baseline_port
     try:
-        scroller.evaluate("""e => {
-            e.style.setProperty("box-sizing", "border-box", "important");
-            e.style.setProperty("height", "0px", "important");
-            e.style.setProperty("min-height", "0px", "important");
-            e.style.setProperty("padding", "0px", "important");
-            e.style.setProperty("border", "1px solid", "important");
-            e.style.setProperty("overflow", "auto", "important");
-        }""")
-        port = horizontal_scroll_checkpoint(scroller)
-        assert port["visible"] and port["restored"], port
-        assert port["height"] == 0 and port["width"] > 0, port
-        assert port["extent"] >= port["width"] and port["overflow_y"] == "auto", port
-        assert "vertical_clipping" not in port["failed"], port
-        assert not port["ok"] and "empty_scrollport" in port["failed"], port
-        assert svg.evaluate("e => e.outerHTML") == original
-        report["faults"]["empty_scrollport"] = port
+        with temporary_style(scroller, {
+            "box-sizing": "border-box", "height": "0px", "min-height": "0px",
+            "padding": "0px", "border": "1px solid", "overflow": "auto",
+        }, priority="important"):
+            port = horizontal_scroll_checkpoint(scroller)
+            assert port["visible"] and port["restored"], port
+            assert port["height"] == 0 and port["width"] > 0, port
+            assert port["extent"] >= port["width"] and port["overflow_y"] == "auto", port
+            assert "vertical_clipping" not in port["failed"], port
+            assert not port["ok"] and "empty_scrollport" in port["failed"], port
+            assert svg.evaluate("e => e.outerHTML") == original
+            report["faults"]["empty_scrollport"] = port
     finally:
         scroller.evaluate("""(e, state) => {
-            if (state[1] === null) e.removeAttribute("style");
-            else e.setAttribute("style", state[1]);
             e.scrollTo({left:state[2],top:state[3],behavior:"instant"});
         }""", before_scroll)
     assert scroller.evaluate("e => [e.outerHTML, e.getAttribute(\"style\"), e.scrollLeft, e.scrollTop]") == before_scroll

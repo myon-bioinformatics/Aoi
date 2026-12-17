@@ -800,6 +800,14 @@ def main():
                     page.wait_for_function("document.querySelector('#view svg')")
                     page.locator('[data-ui-theme-switch]').select_option(theme)
                     page.evaluate('document.fonts.ready')
+                    inputs = page.locator('[aria-labelledby="input-heading"]').bounding_box()
+                    result = page.locator('[data-heatmap-result]').bounding_box()
+                    assert inputs and result
+                    if width == 1280:
+                        assert result["x"] >= inputs["x"] + inputs["width"] - 1, (inputs, result)
+                    else:
+                        assert result["y"] >= inputs["y"] + inputs["height"] - 1, (inputs, result)
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     exported = page.evaluate(CHECK)
                     check_cell_editing(page)
                     pure_grid = f'grid-{width}-{theme}.png'

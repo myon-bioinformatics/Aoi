@@ -49,10 +49,15 @@ class MathModelMatrixTest(unittest.TestCase):
             self.assertFalse(payload["cache_prompt"])
             if "response_format" in payload:
                 self.assertEqual(payload["seed"], 2048)
-                self.assertEqual(payload["response_format"], benchmark.HELP_RESPONSE)
+                ids = payload["response_format"]["json_schema"]["schema"]["properties"]["options"]["items"].get("enum")
                 goal = payload["messages"][-1]["content"]
                 fixture = next(c for c in benchmark.help_cases() if goal.startswith("Goal: " + c[1]))
-                proposal = {"command": fixture[2], "options": fixture[3]}
+                options = fixture[3]
+                if ids is not None:
+                    mapping = {name: code for code, name in benchmark.help_ids(benchmark.help_surfaces()).items()}
+                    self.assertEqual(ids, list(benchmark.help_ids(benchmark.help_surfaces())))
+                    options = [mapping[name] for name in options]
+                proposal = {"command": fixture[2], "options": options}
                 help_calls.append(payload)
                 return {"tokens": len(json.dumps(payload["messages"])), "choices": [
                     {"message": {"content": json.dumps(proposal)}, "finish_reason": "stop"}]}
@@ -66,17 +71,27 @@ class MathModelMatrixTest(unittest.TestCase):
                                       lambda *args, **kwargs: {"estimated": True},
                                       context_window=8192, repeats=1)
         self.assertEqual(len(calls), 111)
-        self.assertEqual(len(help_calls), 15)
+        self.assertEqual(len(help_calls), 36)
         selection = report["help_selection"]
-        self.assertEqual(len(selection["samples"]), 15)
-        self.assertEqual(len(selection["summaries"]), 3)
+        self.assertEqual(len(selection["samples"]), 36)
+        self.assertEqual(len(selection["summaries"]), 6)
         for summary in selection["summaries"]:
-            self.assertEqual(summary["selection_exact"], 5)
-            self.assertEqual(summary["model_calls"], 5)
-            self.assertEqual([c["actual_math_calls"] for c in summary["checks"]], [0, 0, 4, 4, 4])
+            self.assertEqual(summary["selection_exact"], 6)
+            self.assertEqual(summary["model_calls"], 6)
+            self.assertEqual([c["actual_math_calls"] for c in summary["checks"]], [0, 0, 7, 7, 7])
             self.assertEqual([c["declared"] for c in summary["checks"]], [0, 0, 4, 4, 4])
             self.assertTrue(all(c["model_calls"] == 0 for c in summary["checks"]))
         self.assertTrue(all(r["executed_commands"] == 0 for r in selection["samples"]))
+        cover = {r["case_id"]: r for r in selection["structured_cover"]}
+        self.assertEqual(cover["preview"]["checks"][-1]["value"]["size"], 3)
+        self.assertIn("--json", cover["preview_dedicated"]["checks"][-1]["selected"])
+        self.assertIsNone(cover["conflict"]["checks"][-1]["selected"])
+        self.assertIsNone(cover["missing"]["checks"][-1]["selected"])
+        self.assertEqual(cover["execute_text"]["checks"][-1]["selected"], ["--diagnose-with", "--retry-ledger"])
+        self.assertEqual(cover["offline"]["checks"][-1]["selected"], ["--json", "--offline", "--only"])
+        self.assertTrue(all(r["model_calls"] == 0 and
+                            [c["actual_math_calls"] for c in r["checks"]] == [0, 0, 0, 0, 1]
+                            for r in cover.values()))
         self.assertEqual(len(histories), len(calls))  # bypass never even constructs a chat
         self.assertEqual(len(report["summaries"]), 25)
         self.assertEqual(len(report["samples"]), 125)
@@ -187,23 +202,51 @@ class MathModelMatrixTest(unittest.TestCase):
         calls = []
         def post(path, payload):
             calls.append(payload)
-            return {"choices": [{"message": {"content": '{"command":"run","options":["--offline"]}'},
+            enum = payload["response_format"]["json_schema"]["schema"]["properties"]["options"]["items"].get("enum")
+            option = "--offline"
+            if enum is not None:
+                option = next(key for key, name in benchmark.help_ids(benchmark.help_surfaces()).items() if name == option)
+            return {"choices": [{"message": {"content": json.dumps({"command": "run", "options": [option]})},
                                  "finish_reason": "stop"}]}
         report = benchmark.run_help_selection(post, lambda *args: {"prompt_tokens": 10, "completion_tokens": 5},
                                              lambda *args, **kwargs: {"estimated": True},
                                              context_window=8192, repeats=1)
-        self.assertEqual(len(calls), 15)
+        self.assertEqual(len(calls), 36)
         for summary in report["summaries"]:
             self.assertEqual(summary["selection_exact"], 0)
-            self.assertEqual(summary["checks"][2]["declared"], 5)
-            self.assertEqual(summary["checks"][2]["declared_but_wrong_goal"], 5)
+            self.assertEqual(summary["checks"][2]["declared"], 6)
+            self.assertEqual(summary["checks"][2]["declared_but_wrong_goal"], 6)
         raw = [p for p in calls if "Captured help data:" in p["messages"][-1]["content"]]
         names = [p for p in calls if "Observed declaration names" in p["messages"][-1]["content"]]
-        baseline = [p for p in calls if p not in raw + names]
-        self.assertEqual((len(raw), len(names), len(baseline)), (5, 5, 5))
+        semantic = [p for p in calls if "Observed option cards" in p["messages"][-1]["content"]]
+        baseline = [p for p in calls if p not in raw + names + semantic]
+        self.assertEqual((len(raw), len(names), len(semantic), len(baseline)), (6, 12, 12, 6))
         self.assertTrue(all("--retry-ledger" not in p["messages"][-1]["content"] for p in baseline))
-        self.assertTrue(all("--retry-ledger" in p["messages"][-1]["content"] for p in raw + names))
-        self.assertTrue(all(p["response_format"] == benchmark.HELP_RESPONSE for p in calls))
+        self.assertTrue(all("--retry-ledger" in p["messages"][-1]["content"] for p in raw + names + semantic))
+        self.assertTrue(all("cannot combine" in p["messages"][-1]["content"] for p in semantic))
+        self.assertEqual(sum(p["response_format"] != benchmark.HELP_RESPONSE for p in calls), 12)
+
+    def test_help_constraints_and_id_decoding_never_repair_model_output(self):
+        surfaces = benchmark.help_surfaces()
+        cases = (("run", ["--retry-ledger", "--json"], "contradiction"),
+                 ("show", ["--diagnose-with"], "contradiction"),
+                 ("show", ["--retry-ledger", "--diagnose-with", "--json"], "declared"),
+                 ("run", ["--retry-ledger", "--format"], "needs_value"),
+                 ("run", ["--retry-ledger", "--diagnose-with"], "declared"))
+        ids = benchmark.help_ids(surfaces)
+        inverse = {name: code for code, name in ids.items()}
+        for command, options, status in cases:
+            response = {"choices": [{"message": {"content": json.dumps(
+                {"command": command, "options": [inverse[name] for name in options]})},
+                "finish_reason": "stop"}]}
+            proposal, parse = benchmark.help_proposal(response, ids)
+            self.assertEqual(parse, "proposal")
+            self.assertEqual(proposal["options"], sorted(options))
+            checks = benchmark.verify_help_proposal(proposal, surfaces)["checks"]
+            self.assertEqual([r["status"] for r in checks], ["blocked_tension"] * 2 + [status] * 3)
+            self.assertTrue(checks[-1]["declaration_matches"])
+        response["choices"][0]["message"]["content"] = '{"command":"run","options":["999"]}'
+        self.assertEqual(benchmark.help_proposal(response, ids), (None, "invalid_shape"))
 
     def test_model_scope_preserves_full_suite_and_limits_math_only_changes(self):
         from scripts.model_integration import selected_models

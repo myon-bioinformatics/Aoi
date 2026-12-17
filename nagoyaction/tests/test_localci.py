@@ -4,6 +4,7 @@
 """
 
 import hashlib, io, json, os, random, subprocess, sys, tarfile, tomllib, urllib.error, zipfile
+from http.client import RemoteDisconnected
 from pathlib import Path
 
 import pytest
@@ -470,6 +471,65 @@ def test_checksum_and_actionlint_cache(tmp_path, monkeypatch):
     assert argv[3:6] == ["--profile", "correctness", "--color"]
     assert not any("ignore" in arg for arg in argv)
     assert na.actionlint_argv(record.binary, ["ci.yml"], "/usr/bin/shellcheck")[-3:] == ["--shellcheck", "/usr/bin/shellcheck", "ci.yml"]
+
+
+@pytest.mark.parametrize("asset", ["https://example.test/a.tar.gz", "https://example.test/checksums.txt"])
+@pytest.mark.parametrize("persistent", [False, True])
+def test_actionlint_download_retries_only_disconnection(tmp_path, monkeypatch, capsys, asset, persistent):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    payload, digest, routes = _actionlint_blob()
+    opener = Opener(routes)
+    attempts = []
+
+    def disconnect(req, timeout=60):
+        attempts.append(req.full_url)
+        if req.full_url == asset and (persistent or attempts.count(asset) == 1):
+            raise RemoteDisconnected("Remote end closed connection without response")
+        return opener(req, timeout=timeout)
+
+    if persistent:
+        with pytest.raises(na.LocalCIError, match="Remote end closed connection"):
+            na.ensure_actionlint(tmp_path, opener=disconnect, system="Linux", machine="x86_64")
+        assert not list(tmp_path.rglob("jactionlint.record.json"))
+    else:
+        record = na.ensure_actionlint(tmp_path, opener=disconnect, system="Linux", machine="x86_64")
+        assert record.binary.read_bytes() == payload
+        assert record.sha256 == digest
+    assert attempts.count(asset) == 2
+    assert attempts.count(_LATEST) == 1
+    assert capsys.readouterr().err.count("retrying once") == 1
+
+
+def test_actionlint_http_error_is_not_retried(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    _, _, routes = _actionlint_blob()
+    asset = "https://example.test/a.tar.gz"
+    routes[asset] = http_error(asset, 403)
+    opener = Opener(routes)
+    with pytest.raises(na.LocalCIError, match="download 403"):
+        na.ensure_actionlint(tmp_path, opener=opener, system="Linux", machine="x86_64")
+    assert opener.urls == [_LATEST, asset]
+    assert not list(tmp_path.rglob("jactionlint.record.json"))
+
+
+def test_actionlint_retry_preserves_checksum_gate(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    _, _, routes = _actionlint_blob()
+    asset = "https://example.test/a.tar.gz"
+    routes[asset] = b"tampered"
+    opener = Opener(routes)
+    attempts = []
+
+    def disconnect(req, timeout=60):
+        attempts.append(req.full_url)
+        if req.full_url == asset and attempts.count(asset) == 1:
+            raise RemoteDisconnected("Remote end closed connection without response")
+        return opener(req, timeout=timeout)
+
+    with pytest.raises(na.LocalCIError, match="checksum mismatch"):
+        na.ensure_actionlint(tmp_path, opener=disconnect, system="Linux", machine="x86_64")
+    assert attempts.count(asset) == 2
+    assert not list(tmp_path.rglob("jactionlint.record.json"))
 
 
 def test_jactionlint_windows_archive_and_retired_binary_name():

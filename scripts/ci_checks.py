@@ -28,7 +28,7 @@ HEAVY_MODULES = ("tests/test_child_registry.py", "tests/test_epsilon_generality.
 C004_SOURCES = {
     "SSIS": ("SciSeqInfSuites", "087c53717662342a56f6064a0ff1f9c899e68b6b"),
     "FFSS": ("FluidFullSpeedSimulation", "08932579c77ebdef59824d6016dc00bc28b2fc3e"),
-    "ONTO": ("OnTautoLogy", "ab27c3eb343a5a861601f1b1b6ea9d3f52ca0572"),
+    "ONTO": ("OnTautoLogy", "3a05bbbba21b13f872557a2257d9db701a5af26c"),
     "TALK": ("TalkCompress", "33a874df716c545288cd6170942c488a6fbec46d"),
 }
 

@@ -140,7 +140,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/OneLaunchNumerousModules
-          ref: 66b6c4f9ef74630290dcd4e727b3206fff9932c3 # verified main CI 48921874975
+          ref: 7286d4b29d11a13a759972e37d715e3de703a40e # verified main CI 49971236472
           path: .test-deps/olnm
           sparse-checkout: /olnm.py
           sparse-checkout-cone-mode: false

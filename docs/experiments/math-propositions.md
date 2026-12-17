@@ -317,3 +317,47 @@ olnm nagoyaction run --help
 Aoiの通常回帰は同梱NagoyActionの実help取得、誤ったusage、説明文のみの言及、
 不成功・不完全観測、空集合、JSONL入口、過去証跡の別スコープ再計算を確認する。
 新規依存・workflow・OLNMの実行経路変更なし。
+
+### 自然文から命題候補を選ぶ実GGUFの比較
+
+従来の250観測（4条件＋直接経路、5テンション）は変更しない。同じ
+固定GGUF・既存MAKIMONOのchat transport/usage scoreと同じCI実行中に、
+別の `help_selection` を `math-buff-factorial.json` 内へ追加する。
+固定されたOLNMの2つのhelp観測を再コンパイルし、実データのハッシュと
+生成済みrequestの一致を確認してから使う。
+
+| 条件 | モデルへ渡す情報 |
+| --- | --- |
+| no_help | ゴールと共通の出力契約のみ |
+| raw_help | no_helpにshow/runの観測済みhelp全文を追加 |
+| declared_help | no_helpに既存compile_helpが抽出した長いoption名の集合を追加 |
+
+同じJSON Schema（既存MAKIMONOのreal GGUFで使用している
+response_format方式）で `command` と `options` を生成する。候補は
+show/run/noneの3種に限定し、option名はschemaで列挙しない。noneは
+空optionでの棄権。モデルが出力したoptionをそのまま捕捉・検査し、
+期待ラベルで修復しない。値やシェルコマンドを組み立てず、実行もしない。
+処理内容は部分再試行のプレビュー、実再試行、単一ステップ選択、
+日本語のオフライン実行依頼、観測helpにないSVG出力の5ケース。
+2反復、3条件で30回だけ実際にモデルを呼ぶ。各候補を再推論せず5段階
+（150検査の観測）で同じmath_buffに渡す。
+
+評価の厳密一致は独立した固定ゴールラベルとの「コマンド＋順序を無視した
+option集合」の一致であり、JSONの空白やoption順に依存しない。
+option宣言の集合包含がtrueでも、ゴールに不要なoptionを選んだことや、
+必要optionの不足・意味の誤解による誤選択はあり得る。
+`declared_but_wrong_goal` を独立して集計し、helpに載ることを
+実行権限・意味的正しさの証拠と見なさない。テンション0/5では数学
+関数呼出0・blocked_tension、20/50/100では有効候補の正規関数を
+各1回実行して呪文を照合する。棄権・不正shape・出力長制限・不正JSON
+は呼出なし。実コマンド実行数は常に0。古い実処理の証跡と選択結果の
+スコープは別。
+
+モデル入力/出力トークン実数、選択の厳密一致・コマンド単独一致、
+出力失敗分類、集合照合結果とテンション別呼出、推定Jを記録する。
+推定Jは各条件のprompt準備・モデル往復・parse/compile・5段階の
+math検査時間を既存NagoyActionで換算し、共有help読み込みは別記する。
+実測電力ではない。宣言だけの条件は説明文を落とした射影であり、
+完全復元可能な圧縮と混同しない。固定help・限定候補・固定ゴールの
+実験であって、未知ツールの探索、自然言語全般の自動実行、
+実行引数値や副作用の妥当性は未検証。

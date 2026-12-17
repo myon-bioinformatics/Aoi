@@ -256,6 +256,103 @@ EXTENDED = [
 
 
 class PropositionBuffTest(unittest.TestCase):
+    def test_tension_prefix_preserved_with_full_catalog_and_reversed_input(self):
+        for requests in (CASES + EXTENDED, list(reversed(CASES + EXTENDED))):
+            for calls, budget in ((64, 16384), (9, 16384), (64, 4096), (0, 0)):
+                previous = set()
+                for level in buff.LEVELS:
+                    with self.subTest(calls=calls, budget=budget, level=level):
+                        plan = buff.prepare(requests, tension=level, max_calls=calls,
+                                            max_pack_bytes=budget)
+                        selected = set(plan["capabilities"])
+                        self.assertLessEqual(previous, selected)
+                        self.assertLessEqual(plan["cost"]["planned_calls"], calls)
+                        self.assertLessEqual(plan["cost"]["manifest_bytes"], budget)
+                        self.assertEqual([row["id"] for row in plan["rows"]],
+                                         [req["id"] for req in requests])
+                        previous = selected
+        plan = buff.prepare(CASES + EXTENDED, tension=100, max_calls=64, max_pack_bytes=16384)
+        self.assertEqual(len(plan["capabilities"]), 27)
+        self.assertIn("ontology.property_violations", plan["capabilities"])
+        self.assertEqual([r["capability"] for r in plan["rows"] if r["status"] == "blocked_bytes"],
+                         ["graph.maximum_flow"])
+
+    def test_priority_budget_tension_and_spell_verification(self):
+        requests = CASES + EXTENDED
+        priority = ["graph.maximum_flow", "ontology.property_violations"]
+        low = buff.prepare(requests, tension=50, max_calls=1, priority=priority)
+        self.assertEqual(low["capabilities"], ["ontology.property_violations"])
+        full = buff.prepare(requests, tension=100, max_calls=64, max_pack_bytes=16384,
+                            portable=True, priority=priority)
+        self.assertEqual(full["priority"], priority)
+        self.assertEqual(len(full["capabilities"]), 27)
+        self.assertTrue(set(priority) <= set(full["capabilities"]))
+        self.assertEqual([r["capability"] for r in full["rows"] if r["status"] == "blocked_bytes"],
+                         ["graph.minimum_forest"])
+        self.assertEqual(buff_spell.verify(full["spell"], buff._manifest(full["capabilities"]),
+                                          max_chars=buff.MAX_SPELL_CHARS),
+                         buff._manifest(full["capabilities"]))
+        with patch.object(buff, "_load", side_effect=AssertionError("unexpected dispatch")):
+            with self.assertRaises(ValueError):
+                buff.run(requests, tension=100, max_calls=64, max_pack_bytes=16384, spell=full["spell"])
+        # A priority cannot insert an unrequested capability or bypass an exact byte limit.
+        size = buff.prepare(CASES[:1], tension=5)["cost"]["manifest_bytes"]
+        for budget, count in ((size - 1, 0), (size, 1)):
+            plan = buff.prepare(CASES[:1], tension=100, max_pack_bytes=budget, priority=priority)
+            self.assertEqual(plan["cost"]["planned_calls"], count)
+            self.assertTrue(set(plan["capabilities"]) <= {"scalar.condition"})
+
+    def test_priority_reuse_and_input_order(self):
+        requests = [CASES[0], CASES[1], dict(CASES[1], id="duplicate"),
+                    dict(CASES[1], id="different_scope", scope="run/two")]
+        priority = ["collection.condition"]
+        plan = buff.prepare(requests, tension=100, max_calls=1, priority=priority, portable=True)
+        result = buff.run(requests, tension=100, max_calls=1, priority=priority, spell=plan["spell"])
+        self.assertEqual(result["cost"]["actual_calls"], 1)
+        self.assertEqual([row["id"] for row in result["rows"]], [req["id"] for req in requests])
+        self.assertEqual([row["status"] for row in result["rows"]],
+                         ["blocked_calls", "computed", "computed", "blocked_calls"])
+        self.assertEqual(result["rows"][2]["reused_from"], CASES[1]["id"])
+        self.assertTrue(result["rows"][2]["reused"])
+        self.assertEqual(result["rows"][1]["request_sha256"], result["rows"][2]["request_sha256"])
+        self.assertNotEqual(result["rows"][1]["request_sha256"], result["rows"][3]["request_sha256"])
+        self.assertEqual(result["rows"][1]["value"], result["rows"][2]["value"])
+        self.assertEqual(result["rows"][1]["request_sha256"],
+                         buff.prepare(CASES[1:2], tension=20)["rows"][0]["request_sha256"])
+
+    def test_invalid_priorities_fail_closed(self):
+        with patch.object(buff, "_load", side_effect=AssertionError("unexpected dispatch")), \
+             patch.object(buff_spell, "codec", side_effect=AssertionError("unexpected codec")):
+            for priority in (True, "scalar.condition", {}, [["scalar.condition"]], [False],
+                             ["os.system"], ["scalar.condition", "scalar.condition"]):
+                with self.subTest(priority=priority), self.assertRaises(ValueError):
+                    buff.run(CASES, tension=100, priority=priority)
+                with self.subTest(priority=priority), self.assertRaises(ValueError):
+                    buff.prepare(CASES, tension=100, priority=priority, portable=True)
+
+    @unittest.skipUnless(os.environ.get("AOI_MATH_BUFF_EXTERNAL") == "1",
+                         "optional external provider checkouts not enabled")
+    def test_full_catalog_runtime_protected_lower_tier(self):
+        requests = CASES + EXTENDED
+        options = {"max_calls": 64, "max_pack_bytes": 16384}
+        lower = buff.run(requests, tension=50, **options)
+        higher = buff.run(requests, tension=100, **options)
+        preferred = buff.run(requests, tension=100,
+                             priority=["graph.maximum_flow", "ontology.property_violations"],
+                             **options)
+        self.assertEqual([r["cost"]["actual_calls"] for r in (lower, higher, preferred)],
+                         [22, 27, 27])
+        for result in (higher, preferred):
+            values = {row["id"]: (row["status"], row["value"], row["request_sha256"])
+                      for row in result["rows"] if "value" in row}
+            for row in lower["rows"]:
+                if "value" in row:
+                    self.assertEqual(values[row["id"]],
+                                     (row["status"], row["value"], row["request_sha256"]))
+        self.assertEqual(next(r for r in preferred["rows"] if r["id"] == "flow")["value"]["value"], 5)
+        self.assertEqual(next(r for r in higher["rows"] if r["id"] == "ontology")["value"][0][0]["property"],
+                         "domain")
+
     def test_catalog_all_have_precise_contracts_and_only_requested_are_packed(self):
         catalog = buff.catalog()
         self.assertEqual({r["capability"] for r in CASES + EXTENDED}, {c["id"] for c in catalog})

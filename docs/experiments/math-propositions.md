@@ -94,6 +94,23 @@ None は「分割なし」の計算結果であり、ハッシュが一致する
 
 max_callsの既定値8（上限64）、非圧縮マニフェストの既定4096B（上限16384B）は
 従来のまま。古い/1呪文は/2の期待マニフェストと一致しないので拒否する。
+容量・呼出枠の選択は最低必要テンションの昇順を既定とする。
+必要ならprepare/runに共通の `priority`（登録能力IDの配列、先頭が最優先）を指定する。
+列挙された能力を先に、残りを最低必要テンション順に選び、同順位・同テンションは
+入力順を保つ。未要求の能力を追加せず、テンション・入力条件・容量・呼出枠を
+迂回できない。未知・重複の能力IDは拒否する。出力行と実行順は入力順のまま。
+同一スコープ・引数・契約の再利用と呪文の完全復元検証は変えない。
+固定要求・固定予算・優先指定なしでは低テンション時に選んだ能力を
+高テンションにしても失わない。高テンション能力への明示優先指定は
+この保証より優先される（高テンション能力に枠を割り当てる意図的な選択）。
+呪文は従来通り選択済み契約の集合を保持し、優先順位自体は含めない。
+prepare/runで同じ優先指定と予算を使うこと。
+
+```json
+{"action":"prepare","tension":100,"max_calls":1,"priority":["ontology.property_violations"],"requests":[{"id":"dag","scope":"graph/1","capability":"graph.order","arguments":{"edges":[{"source":"a","target":"b"}]}},{"id":"property","scope":"graph/1","capability":"ontology.property_violations","arguments":{"table":{"properties":{"relations":{}}},"edges":[]}}]}
+```
+
+上例では入力の後方にあるpropertyを1呼出の枠に割り当てる。
 空のプランはCCCCもモデルも呼ばない。dispatch_attemptsは呼出準備数、
 actual_callsは正規対象関数の実呼出試行数（関数例外も含む）を記録し、
 アダプターで拒否された入力を実関数の呼出と数えない。
@@ -131,3 +148,82 @@ python -S -m unittest discover -s tests -p 'test_math_buff.py'
 # 信頼済み外部提供元のルートをPYTHONPATHへ追加した場合のみ
 AOI_MATH_BUFF_EXTERNAL=1 python -S -m unittest discover -s tests -p 'test_math_buff.py'
 ```
+
+## 選択順改善の追試（2026-12-17）
+
+上記履歴を上書きせず、[追試JSONL](../evidence/math-buff-priority-20261217.jsonl)に
+別記した。元の28要求・同じ64呼出/16,384B、元の入力順実装
+（main `de750b351299154c56418ca9a3d6b47a6252015e` のmath_buff.py、元の
+実測証跡のソースSHA256と一致）を比較対象とした。
+提供元は元証跡の固定SHAのファイル、同梱部品は同mainのGit blobで検証した。
+完全な外部checkoutではなく、必要ファイルの実関数の統合試験である。
+
+| テンション | 入力順 実呼出/Manifest B/呪文 B | 必要テンション順 | 明示優先順 |
+| --: | --: | --: | --: |
+| 0 | 0/0/0 | 0/0/0 | 0/0/0 |
+| 5 | 1/533/521 | 1/533/521 | 1/533/521 |
+| 20 | 9/5476/2703 | 9/5476/2703 | 9/5476/2703 |
+| 50 | 22/13457/5567 | 22/13457/5567 | 22/13457/5567 |
+| 100 | 27/16214/6548 | 27/16214/6569 | 27/16210/6596 |
+
+明示優先順は `["graph.maximum_flow","ontology.property_violations"]`。
+テンション100では次のとおり（全28契約の非圧縮容量は16,805B、上限を421B超過）。
+
+| 選択順 | 容量ブロック | 50の22能力の保持 | 100での計算済/不明 |
+| --- | --- | ---: | ---: |
+| 入力順 | ontology.property_violations | 21/22 | 26/1 |
+| 必要テンション順 | graph.maximum_flow | 22/22 | 26/1 |
+| 明示優先順 | graph.minimum_forest | 22/22 | 26/1 |
+
+圧縮には引き続きQueRyu/CCCCを使い、呪文を復元照合した。
+非圧縮容量と圧縮後容量は異なる指標であり、選択順を変更しても28能力全部が
+上限内に入るわけではない。新たな圧縮表現や数学ソルバーの追加はしない。
+各段階の実結果と要求ハッシュは、元証跡のいずれかの段階で実行済みの
+同一要求と一致した。既定順は50以下の能力を保持することを優先し、呪文の最小化や
+件数の最適化を解くものではない。
+
+元の28要求に同一スコープのontology、flow、scalarの重複3件と
+別スコープscalar 1件を追加し、100で再利用を比較した。
+
+| 選択順 | 32要求の実呼出 | 同一runの再利用 | 容量ブロック | 呪文 B |
+| --- | --: | --: | --: | --: |
+| 入力順 | 28 | 2 | 2 | 6548 |
+| 必要テンション順 | 28 | 2 | 2 | 6569 |
+| 明示優先順 | 28 | 3 | 1 | 6596 |
+
+元の28要求は重複がなく全方式で再利用0。温実行でも実関数を呼び、
+同一runの重複再利用と、別のrunでのモジュール読込済み状態を混同しない。
+実LLM入力/出力トークン数、判定精度、RAM、エネルギーJは未計測（JSONL null）。
+全方式でモデル呼出0。バイト数をトークン数や消費電力へ換算しない。
+時間は各条件の単回観測であり性能改善の主張ではない。
+
+再現には固定SHAの外部提供元をPYTHONPATHに準備し、Aoiルートで元実装を
+`git show de750b351299154c56418ca9a3d6b47a6252015e:scripts/math_buff.py > /tmp/math_buff_input.py`
+で取り出す。以下は3方式の100を同一要求で比較する最小手順である。
+
+```sh
+python -S - <<'PY'
+import json, runpy
+from pathlib import Path
+import aoi
+from scripts import math_buff
+requests = json.loads(Path("docs/evidence/math-proposition-runtime-20261217.jsonl")
+                      .read_text().splitlines()[0])["requests"]
+old = runpy.run_path("/tmp/math_buff_input.py")
+for prepare, run, priority in (
+    (old["prepare"], old["run"], {}),
+    (math_buff.prepare, math_buff.run, {}),
+    (math_buff.prepare, math_buff.run,
+     {"priority": ["graph.maximum_flow", "ontology.property_violations"]}),
+):
+    options = dict(tension=100, max_calls=64, max_pack_bytes=16384, **priority)
+    plan = prepare(requests, portable=True, **options)
+    result = run(requests, spell=plan["spell"], **options)
+    print(result["cost"], [r["capability"] for r in result["rows"]
+                           if r["status"] == "blocked_bytes"])
+PY
+```
+
+回帰: 固定提供元を含むmath-buff 19/19、同梱提供元のみ15成功/4条件付きskip、
+workshop-buff 4/4。全段階の包含関係、逆入力、呼出/容量上限、明示優先、
+重複/別スコープ、呪文の選択差分による拒否、実関数値の照合を追加した。

@@ -279,14 +279,22 @@ def _request(row):
     return spec, args, observation
 
 
-def _plan(requests, tension, max_calls, max_pack_bytes):
+def _plan(requests, tension, max_calls, max_pack_bytes, priority):
     _bounds(tension, max_calls, max_pack_bytes)
+    if priority is None:
+        priority = []
+    if (type(priority) is not list or len(priority) > len(_CATALOG)
+            or any(type(key) is not str or key not in _CATALOG for key in priority)
+            or len(set(priority)) != len(priority)):
+        raise ValueError("priority must be a unique list of registered capability IDs")
+    ranks = {key: rank for rank, key in enumerate(priority)}
     if type(requests) is not list or len(requests) > MAX_REQUESTS:
         raise ValueError("expected a bounded list of requests")
     _validate_json(requests)
     if len(_bytes(requests)) > MAX_INPUT_BYTES:
         raise ValueError("request byte budget exceeded")
     rows, selected, calls, seen, duplicates = [], set(), 0, set(), {}
+    eligible = []
     # Snapshot caller inputs once, preserving ordered requests and scopes.
     requests = json.loads(_bytes(requests))
     for req in requests:
@@ -315,22 +323,30 @@ def _plan(requests, tension, max_calls, max_pack_bytes):
         elif not set(spec["required"]) <= args.keys():
             row["status"] = "missing_input"
         else:
-            # Same scope and exact data within this batch only; no cross-run
-            # cache, inference, fabricated results, or implicit prerequisites.
-            candidate = selected | {req["capability"]}
-            if key in duplicates:
-                row.update(status="reuse", reused_from=duplicates[key])
-            elif calls >= max_calls:
-                row["status"] = "blocked_calls"
-            elif len(_manifest(candidate)) > max_pack_bytes:
-                row["status"] = "blocked_bytes"
-            else:
-                selected = candidate
-                calls += 1
-                duplicates[key] = req["id"]
+            eligible.append((row, key))
         rows.append(row)
+    # Select by declared priority, then lowest required tension; stable input
+    # order breaks ties. Equivalent requests have the same rank, so their
+    # representative always precedes its reuse in the original response order.
+    eligible.sort(key=lambda item: (ranks.get(item[0]["capability"], len(ranks)),
+                                    item[0]["required_tension"]))
+    for row, key in eligible:
+        # Same scope and exact data within this batch only; no cross-run
+        # cache, inference, fabricated results, or implicit prerequisites.
+        candidate = selected | {row["capability"]}
+        if key in duplicates:
+            row.update(status="reuse", reused_from=duplicates[key])
+        elif calls >= max_calls:
+            row["status"] = "blocked_calls"
+        elif len(_manifest(candidate)) > max_pack_bytes:
+            row["status"] = "blocked_bytes"
+        else:
+            selected = candidate
+            calls += 1
+            duplicates[key] = row["id"]
     payload = _manifest(selected) if selected else b""
     result = {"tension_ceiling": tension,
+              "priority": list(priority),
               "selected_tension": max((_CATALOG[key]["tension"] for key in selected), default=0),
               "capabilities": sorted(selected),
               "manifest": json.loads(payload) if payload else None, "rows": rows,
@@ -339,11 +355,12 @@ def _plan(requests, tension, max_calls, max_pack_bytes):
     return requests, result, payload
 
 
-def prepare(requests, *, tension=0, max_calls=8, max_pack_bytes=4096, portable=False):
+def prepare(requests, *, tension=0, max_calls=8, max_pack_bytes=4096, portable=False,
+            priority=None):
     """Plan only the requested operations; optionally issue their verified-scope spell."""
     if type(portable) is not bool:
         raise ValueError("portable must be Boolean")
-    _, plan, payload = _plan(requests, tension, max_calls, max_pack_bytes)
+    _, plan, payload = _plan(requests, tension, max_calls, max_pack_bytes, priority)
     token = buff_spell.issue(payload) if payload and portable else None
     plan["spell"] = token
     plan["cost"]["spell_bytes"] = len(token.encode()) if token is not None else 0
@@ -427,7 +444,8 @@ def _load(spec):
     return function, source, constructor
 
 
-def run(requests, *, tension=0, max_calls=8, max_pack_bytes=4096, spell=None):
+def run(requests, *, tension=0, max_calls=8, max_pack_bytes=4096, spell=None,
+        priority=None):
     """Evaluate selected capabilities, without importing blocked or provided ones.
 
     A supplied spell must match the exact selected manifest before any call.
@@ -436,7 +454,7 @@ def run(requests, *, tension=0, max_calls=8, max_pack_bytes=4096, spell=None):
     evidence authenticity, general theoremhood, or an LLM's confidence.
     """
     start = perf_counter_ns()
-    requests, result, payload = _plan(requests, tension, max_calls, max_pack_bytes)
+    requests, result, payload = _plan(requests, tension, max_calls, max_pack_bytes, priority)
     if payload and spell is not None:
         buff_spell.verify(spell, payload, max_chars=MAX_SPELL_CHARS)
     result["spell_verified"] = True if payload and spell is not None else None

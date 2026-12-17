@@ -1,18 +1,25 @@
 """Run the pinned MAKIMONO CPU benchmark only when its integration changes."""
-import argparse
-import json
-import math
-import os
-import time
+import argparse, json, math, os, subprocess, sys, time
 from pathlib import Path
-import subprocess
-import sys
 
 
 def model_scope(text):
     pin = [line for line in text.splitlines() if line.startswith("  AOI_LAB_SHA:")]
     job = text.partition("\n  model-integration:\n")[2].partition("\n  lab-integration:\n")[0]
     return pin, job
+
+
+MATH_PATHS = (
+    "scripts/math_model_benchmark.py", "scripts/math_buff.py", "scripts/buff_spell.py",
+    "pythdragoras/pythlib/conditions.py", "sakanalytics/sakalib/metrics.py",
+    "queryu/queryu.py", "queryu/vendor/cacherecycle.py",
+)
+
+
+def selected_models(common_changed, math_changed):
+    if common_changed:
+        return ["gguf", "mdeberta-xnli-onnx", "mdeberta-xnli-onnx-int8", "minilm-l6-xnli-onnx"]
+    return ["gguf"] if math_changed else []
 
 
 def scope():
@@ -23,8 +30,12 @@ def scope():
         ["git", "diff", "--name-only", "HEAD^", "HEAD", "--", "scripts/model_integration.py"]))
     changed |= bool(subprocess.check_output([
         "git", "diff", "-G", '"TALK": .*TalkCompress', "--name-only", "HEAD^", "HEAD", "--", "scripts/ci_checks.py"]))
+    math_changed = bool(subprocess.check_output(
+        ["git", "diff", "--name-only", "HEAD^", "HEAD", "--", *MATH_PATHS]))
+    models = selected_models(changed, math_changed)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-        print(f"model={str(changed).lower()}", file=output)
+        print(f"model={str(bool(models)).lower()}", file=output)
+        print("models=" + json.dumps(models), file=output)
 
 
 def check_scores(rows, expected):
@@ -72,7 +83,7 @@ def onnx():
 def measure():
     lab = Path(".test-deps/lab").resolve()
     sys.path.insert(0, str(lab))
-    from makimonolib.compaction_gguf_benchmark import EXPECTED_IMAGE, main
+    from makimonolib.compaction_gguf_benchmark import EXPECTED_IMAGE, _http_json, history, main, plan, score
     from scripts.fetch_tiny_cpu_gguf import DEFAULT_SHA256
 
     results = Path("results")
@@ -92,8 +103,25 @@ def measure():
         subprocess.run(["curl", "-fsS", "--retry", "30", "--retry-delay", "2",
                         "--retry-all-errors", "--max-time", "3", "http://127.0.0.1:8080/health"],
                        check=True)
-        return main(["--model-file", str(model), "--expected-sha256", DEFAULT_SHA256,
-                     "--trials", "2", "--out", str(results / "paired.json")])
+        status = main(["--model-file", str(model), "--expected-sha256", DEFAULT_SHA256,
+                       "--trials", "2", "--out", str(results / "paired.json")])
+        if status:
+            return status
+        # Share the verified model, model context metadata and live server with the existing benchmark.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        import aoi
+        from scripts.math_model_benchmark import run_matrix
+        from nagoyaction import ci_energy_estimate
+
+        paired = json.loads((results / "paired.json").read_text(encoding="utf-8"))
+        report = run_matrix(lambda path, payload: _http_json("http://127.0.0.1:8080" + path, payload),
+                            history, plan, score, ci_energy_estimate,
+                            context_window=paired["context_window_tokens"], repeats=2)
+        report.update(source=source, model=paired["model"], model_sha256=paired["model_sha256"],
+                      server_image_digest=paired["server_image_digest"], server_build=paired["server_build"])
+        (results / "math-buff-factorial.json").write_text(json.dumps(report, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(json.dumps(report["summaries"]), flush=True)
+        return 0
     finally:
         subprocess.run(["docker", "rm", "-f", container], check=True)
 

@@ -1567,17 +1567,28 @@ def _retry_pipeline_steps(plan, observation, *, run_id=None):
     return result
 
 
+# CLI help and validation share the retry restrictions. The format alternative
+# is value-sensitive: --format text remains valid.
+_RETRY_RUN_SELECTIONS = (
+    ("offline", "--offline"), ("only", "--only"), ("start", "--from"),
+    ("until", "--until"), ("json_output", "--json / --format json"),
+    ("dry_run", "--dry-run"),
+)
+_RETRY_RUN_DESTINATIONS = (("receipt", "--receipt"), ("ledger", "--ledger"))
+_RETRY_DIAGNOSTIC_REQUIREMENT = "--diagnose-with requires --retry-ledger"
+
+
 def _retry_projection(p, args, var_overrides):
     ledger = getattr(args, "retry_ledger", None)
     command = getattr(args, "diagnose_with", None)
     if ledger is None:
         if command is not None:
-            raise PipelineError("--diagnose-with requires --retry-ledger")
+            raise PipelineError(_RETRY_DIAGNOSTIC_REQUIREMENT)
         return p, None
     if args.cmd == "run":
-        if args.offline or args.only or args.start or args.until or args.json_output or args.dry_run:
+        if any(getattr(args, attr) for attr, _ in _RETRY_RUN_SELECTIONS):
             raise PipelineError("retry uses the collect text-mode runner, without other selections")
-        if args.receipt is not None or args.ledger is not None:
+        if any(getattr(args, attr) is not None for attr, _ in _RETRY_RUN_DESTINATIONS):
             raise PipelineError("--retry-ledger supplies the sole receipt destination")
     raw = _read_ledger(ledger)
     scan = _ledger_scan(raw)
@@ -1668,11 +1679,18 @@ def _parser() -> JsonArgumentParser:
                       " 手順が失敗したときは、その終了コードと stderr の nagoyaction-error/1（error.code=step）。")
     r.add_argument("--ledger", type=Path,
                    help="create one collect JSONL containing the declaration and execution receipts")
-    for parser in (s, r):
-        parser.add_argument("--retry-ledger", type=Path,
-                            help="diagnose the latest attempt; run appends a dependency-closed retry")
+    retry_help = {
+        s: "preview the dependency-closed retry plan after diagnosing the latest ledger attempt; "
+           "does not execute pipeline steps",
+        r: "execute and append a dependency-closed retry of the latest ledger attempt; "
+           "collect text mode only; cannot combine with "
+           + ", ".join(flag for _, flag in (*_RETRY_RUN_SELECTIONS, *_RETRY_RUN_DESTINATIONS)),
+    }
+    for parser, help_text in retry_help.items():
+        parser.add_argument("--retry-ledger", type=Path, help=help_text)
         parser.add_argument("--diagnose-with", nargs="+", metavar="ARG",
-                            help="explicit Err-o-RoadRunner command prefix (default: erroroadrunner on PATH)")
+                            help="explicit Err-o-RoadRunner command prefix (default: erroroadrunner on PATH); "
+                                 + _RETRY_DIAGNOSTIC_REQUIREMENT)
     for name, help_text in DELEGATES_HELP.items():  # main() hands these to their module before this parser runs
         sub.add_parser(name, help=help_text, add_help=False).add_argument("rest", nargs=argparse.REMAINDER, help="そのまま各節へ渡す引数")
     for each in (ap, *sub.choices.values()):

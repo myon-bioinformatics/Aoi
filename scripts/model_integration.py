@@ -1,7 +1,9 @@
 """Run the pinned MAKIMONO CPU benchmark only when its integration changes."""
 import argparse
 import json
+import math
 import os
+import time
 from pathlib import Path
 import subprocess
 import sys
@@ -19,8 +21,52 @@ def scope():
     after = Path(file).read_text(encoding="utf-8")
     changed = model_scope(before) != model_scope(after) or bool(subprocess.check_output(
         ["git", "diff", "--name-only", "HEAD^", "HEAD", "--", "scripts/model_integration.py"]))
+    changed |= bool(subprocess.check_output([
+        "git", "diff", "-G", '"TALK": .*TalkCompress', "--name-only", "HEAD^", "HEAD", "--", "scripts/ci_checks.py"]))
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         print(f"model={str(changed).lower()}", file=output)
+
+
+def check_scores(rows, expected):
+    if [row["id"] for row in rows] != expected:
+        raise ValueError("missing or reordered ONNX result")
+    for row in rows:
+        if type(row["input_tokens"]) is not int or row["input_tokens"] <= 0:
+            raise ValueError("missing tokenizer observation")
+        for key in ("score", "p_entail_fwd", "p_entail_bwd"):
+            value = row[key]
+            if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= 1:
+                raise ValueError("invalid NLI probability")
+        if row["score"] != min(row["p_entail_fwd"], row["p_entail_bwd"]):
+            raise ValueError("directional score mismatch")
+
+
+def onnx():
+    sys.path.insert(0, str(Path(".test-deps/talk").resolve()))
+    from talklib import ai_readability as air
+
+    key = os.environ["MODEL"]
+    if air.backend_of(key) != "nli-onnx":
+        raise ValueError("expected an ONNX judge")
+    directory = Path(os.environ["RUNNER_TEMP"]) / key
+    directory.mkdir(exist_ok=True)
+    start = time.monotonic()
+    receipt = air.fetch(key, directory)
+    ready = time.monotonic()
+    if not receipt["sha256_verified"] or air.fetch(key, directory) != receipt:
+        raise ValueError("model cache receipt mismatch")
+    verified = time.monotonic()
+    examples = {"same": "The train arrived.", "negated": "The train did not arrive."}
+    pairs = [{"id": name, "gold_index": 1, "got_index": 1, "gold": examples["same"],
+              "restored": text} for name, text in examples.items()]
+    merged = {"run": os.environ["GITHUB_RUN_ID"], "restore": {"model": "fixture"}, "pairs": pairs}
+    report = air.judge(merged, key, "", {}, model_dir=directory)
+    end = time.monotonic()
+    check_scores(report["scores"], list(examples))
+    report.update(receipt=receipt, fetch_seconds=ready-start, cache_verify_seconds=verified-ready,
+                  judge_wall_seconds=end-verified, talk_sha=os.environ["TALK_SHA"])
+    Path("results/onnx.json").write_text(json.dumps(report) + "\n", encoding="utf-8")
+    print(key, report["scores"], flush=True)
 
 
 def measure():
@@ -54,6 +100,22 @@ def measure():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    commands = {"scope": scope, "measure": measure}
+    commands = {"scope": scope, "measure": measure, "onnx": onnx}
     parser.add_argument("command", choices=commands)
-    raise SystemExit(commands[parser.parse_args().command]())
+    command = parser.parse_args().command
+    if command == "scope":
+        raise SystemExit(scope())
+    sys.path.insert(0, str(Path("nagoyaction").resolve()))
+    from nagoyaction import ci_energy_estimate
+
+    Path("results").mkdir(exist_ok=True)
+    started = time.monotonic()
+    status = commands[command]()
+    elapsed = time.monotonic() - started
+    energy = ci_energy_estimate("ubuntu-24.04", wall_seconds=elapsed)
+    energy.update(scope="model_command_including_preparation", wall_seconds=elapsed,
+                  measured_joules=None, run=os.environ["GITHUB_RUN_ID"],
+                  attempt=os.environ["GITHUB_RUN_ATTEMPT"], sha=os.environ["GITHUB_SHA"])
+    Path("results/energy.json").write_text(json.dumps(energy) + "\n", encoding="utf-8")
+    print(json.dumps(energy))
+    raise SystemExit(status)

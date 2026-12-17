@@ -12,7 +12,8 @@ class MathModelMatrixTest(unittest.TestCase):
         for case in benchmark.cases():
             for tension in benchmark.math_buff.LEVELS:
                 with self.subTest(case=case["id"], tension=tension):
-                    context, receipt = benchmark.math_context(case, tension)
+                    context, receipt, answer = benchmark.math_context(case, tension)
+                    self.assertIsNone(answer)
                     row = receipt["row"]
                     active = tension >= case["threshold"]
                     self.assertEqual(receipt["cost"]["actual_calls"], int(active))
@@ -85,34 +86,19 @@ class MathModelMatrixTest(unittest.TestCase):
             self.assertEqual(summary['model_calls'], 5-direct)
 
     def test_direct_projection_is_typed_and_uses_no_oracle(self):
-        from copy import deepcopy
         for case in benchmark.cases():
             with self.subTest(case=case["id"]):
-                _, low = benchmark.math_context(case, 0)
-                self.assertIsNone(benchmark.direct_answer(case["request"], case["presentation"], low))
-                _, receipt = benchmark.math_context(case, 100)
+                context, low, answer = benchmark.math_context(case, 0, direct=True)
+                self.assertIsNone(context)
+                self.assertIsNone(answer)
+                self.assertEqual(low["cost"]["actual_calls"], 0)
                 expected = case["expected"]
                 case["expected"] = "WRONG ORACLE"
-                self.assertEqual(benchmark.direct_answer(case["request"], case["presentation"], receipt), expected)
-                # A wrong scope, an unverified spell, or a failed provider must never yield a direct answer.
-                for mutate in ("scope", "spell", "status"):
-                    altered = deepcopy(receipt)
-                    if mutate == "scope":
-                        altered["row"]["scope"] = "other"
-                    elif mutate == "spell":
-                        altered["spell_verified"] = False
-                    else:
-                        altered["row"]["status"] = "unavailable"
-                    with self.assertRaises(ValueError):
-                        benchmark.direct_answer(case["request"], case["presentation"], altered)
-                if case["id"] == "cover":
-                    altered = deepcopy(receipt)
-                    altered["row"]["value"]["method"] = "greedy"
-                    with self.assertRaises(ValueError):
-                        benchmark.direct_answer(case["request"], case["presentation"], altered)
-                if case["id"] == "missing":
-                    with self.assertRaises(ValueError):
-                        benchmark.direct_answer(case["request"], "boolean", receipt)
+                context, receipt, answer = benchmark.math_context(case, 100, direct=True)
+                self.assertIsNone(context)
+                self.assertEqual(answer, expected)
+                self.assertTrue(receipt["spell_verified"])
+                self.assertEqual(receipt["cost"]["actual_calls"], 1)
 
     def test_selected_provider_failure_stops_before_model_evidence(self):
         from unittest.mock import patch

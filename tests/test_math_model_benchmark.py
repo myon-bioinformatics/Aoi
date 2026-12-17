@@ -35,7 +35,7 @@ class MathModelMatrixTest(unittest.TestCase):
                     self.assertRegex(row["source"]["module_file_sha256"], r"^[0-9a-f]{64}$")
 
     def test_complete_matrix_carries_only_verified_context(self):
-        calls, histories = [], []
+        calls, histories, help_calls = [], [], []
         def history(case):
             histories.append(case['id'])
             return [{"role": "system", "content": "system"},
@@ -47,6 +47,15 @@ class MathModelMatrixTest(unittest.TestCase):
         def post(path, payload):
             self.assertEqual(path, "/v1/chat/completions")
             self.assertFalse(payload["cache_prompt"])
+            if "response_format" in payload:
+                self.assertEqual(payload["seed"], 2048)
+                self.assertEqual(payload["response_format"], benchmark.HELP_RESPONSE)
+                goal = payload["messages"][-1]["content"]
+                fixture = next(c for c in benchmark.help_cases() if goal.startswith("Goal: " + c[1]))
+                proposal = {"command": fixture[2], "options": fixture[3]}
+                help_calls.append(payload)
+                return {"tokens": len(json.dumps(payload["messages"])), "choices": [
+                    {"message": {"content": json.dumps(proposal)}, "finish_reason": "stop"}]}
             self.assertEqual(payload["seed"], 1024)
             calls.append(payload)
             return {"tokens": len(json.dumps(payload["messages"]))}
@@ -57,6 +66,17 @@ class MathModelMatrixTest(unittest.TestCase):
                                       lambda *args, **kwargs: {"estimated": True},
                                       context_window=8192, repeats=1)
         self.assertEqual(len(calls), 111)
+        self.assertEqual(len(help_calls), 15)
+        selection = report["help_selection"]
+        self.assertEqual(len(selection["samples"]), 15)
+        self.assertEqual(len(selection["summaries"]), 3)
+        for summary in selection["summaries"]:
+            self.assertEqual(summary["selection_exact"], 5)
+            self.assertEqual(summary["model_calls"], 5)
+            self.assertEqual([c["actual_math_calls"] for c in summary["checks"]], [0, 0, 4, 4, 4])
+            self.assertEqual([c["declared"] for c in summary["checks"]], [0, 0, 4, 4, 4])
+            self.assertTrue(all(c["model_calls"] == 0 for c in summary["checks"]))
+        self.assertTrue(all(r["executed_commands"] == 0 for r in selection["samples"]))
         self.assertEqual(len(histories), len(calls))  # bypass never even constructs a chat
         self.assertEqual(len(report["summaries"]), 25)
         self.assertEqual(len(report["samples"]), 125)
@@ -125,6 +145,65 @@ class MathModelMatrixTest(unittest.TestCase):
         with patch.object(benchmark.math_buff, "_load", side_effect=ImportError("missing provider")):
             with self.assertRaisesRegex(ValueError, "did not execute"):
                 benchmark.math_context(case, 5)
+
+    def test_help_selection_rejects_malformed_unknown_and_wrong_surface(self):
+        surfaces = benchmark.help_surfaces()
+        def response(content, finish="stop", calls=None):
+            return {"choices": [{"message": {"content": content, "tool_calls": calls},
+                                 "finish_reason": finish}]}
+        for raw, finish, status in (
+            ('{"command":"show","options":["--json"]}', "length", "length_limit"),
+            (None, "stop", "no_final_answer"),
+            ("Here is JSON", "stop", "invalid_json"),
+            ('{"command":"show","command":"run","options":["--json"]}', "stop", "invalid_json"),
+            ('{"command":"show","options":["--json","--json"]}', "stop", "invalid_shape"),
+            ('{"command":"shell","options":["--json"]}', "stop", "invalid_shape"),
+            ('{"command":"show","options":["--json;evil"]}', "stop", "invalid_shape"),
+            ('{"command":"none","options":["--json"]}', "stop", "invalid_shape"),
+            ('{"command":"run","options":[]}', "stop", "invalid_shape"),
+        ):
+            with self.subTest(status=status, raw=raw):
+                proposal, got = benchmark.help_proposal(response(raw, finish))
+                self.assertEqual(got, status)
+                self.assertIsNone(proposal)
+                verification = benchmark.verify_help_proposal(proposal, surfaces)
+                self.assertIsNone(verification["request"])
+                self.assertTrue(all(c["actual_math_calls"] == 0 for c in verification["checks"]))
+        proposal, status = benchmark.help_proposal(response('{"command":"show","options":["--only"]}'))
+        self.assertEqual(status, "proposal")
+        result = benchmark.verify_help_proposal(proposal, surfaces)
+        self.assertEqual(result["request"]["arguments"]["condition"]["value"], ["--only"])
+        self.assertEqual([c["status"] for c in result["checks"]],
+                         ["blocked_tension", "blocked_tension", "not_declared", "not_declared", "not_declared"])
+        chosen, status = benchmark.help_proposal(response('{"command":"run","options":["--only"]}'))
+        self.assertEqual(status, "proposal")
+        self.assertEqual([c["status"] for c in benchmark.verify_help_proposal(chosen, surfaces)["checks"]],
+                         ["blocked_tension", "blocked_tension", "declared", "declared", "declared"])
+        self.assertEqual(benchmark.help_proposal(response('{}', calls=[{"function": {}}]))[1],
+                         "unsolicited_tool_call")
+
+    def test_help_selection_never_confuses_declared_options_with_goal_quality(self):
+        # Fake output is deliberately declared but semantically wrong for most goals.
+        calls = []
+        def post(path, payload):
+            calls.append(payload)
+            return {"choices": [{"message": {"content": '{"command":"run","options":["--offline"]}'},
+                                 "finish_reason": "stop"}]}
+        report = benchmark.run_help_selection(post, lambda *args: {"prompt_tokens": 10, "completion_tokens": 5},
+                                             lambda *args, **kwargs: {"estimated": True},
+                                             context_window=8192, repeats=1)
+        self.assertEqual(len(calls), 15)
+        for summary in report["summaries"]:
+            self.assertEqual(summary["selection_exact"], 0)
+            self.assertEqual(summary["checks"][2]["declared"], 5)
+            self.assertEqual(summary["checks"][2]["declared_but_wrong_goal"], 5)
+        raw = [p for p in calls if "Captured help data:" in p["messages"][-1]["content"]]
+        names = [p for p in calls if "Observed declaration names" in p["messages"][-1]["content"]]
+        baseline = [p for p in calls if p not in raw + names]
+        self.assertEqual((len(raw), len(names), len(baseline)), (5, 5, 5))
+        self.assertTrue(all("--retry-ledger" not in p["messages"][-1]["content"] for p in baseline))
+        self.assertTrue(all("--retry-ledger" in p["messages"][-1]["content"] for p in raw + names))
+        self.assertTrue(all(p["response_format"] == benchmark.HELP_RESPONSE for p in calls))
 
     def test_model_scope_preserves_full_suite_and_limits_math_only_changes(self):
         from scripts.model_integration import selected_models

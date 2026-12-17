@@ -786,3 +786,16 @@ def test_real_model_uses_one_pinned_provider_and_scoped_receipt():
     assert expected == model_scope(workflow + "\n# unrelated change")
     for needle in ("  AOI_LAB_SHA: ", "model_integration.py measure"):
         assert expected != model_scope(workflow.replace(needle, needle + "changed"))
+
+
+def test_onnx_observations_require_complete_bidirectional_scores():
+    from model_integration import check_scores
+
+    row = dict(id="same", input_tokens=12, score=0.4, p_entail_fwd=0.4, p_entail_bwd=0.7)
+    check_scores([row], ["same"])
+    for changes in ({"input_tokens": 0}, {"input_tokens": True}, {"score": 0.7},
+                    {"p_entail_bwd": float("nan")}, {"p_entail_fwd": -1}, {"id": "wrong"}):
+        with unittest.TestCase().assertRaises(ValueError):
+            check_scores([{**row, **changes}], ["same"])
+    with unittest.TestCase().assertRaises(ValueError):
+        check_scores([], ["same"])

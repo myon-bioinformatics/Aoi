@@ -1224,6 +1224,24 @@
       "dynamic_import_sites": 0,
       "files": 2,
       "import_sites": 2
+    },
+    "talklib": {
+      "attribute_uses": 0,
+      "attributes": {},
+      "by_tree": {
+        "scripts": {
+          "attribute_uses": 0,
+          "attributes": {},
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 0,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 1
     }
   },
   "schema": 1,
@@ -3312,6 +3330,14 @@
       "import_sites": 1,
       "package": "pytest",
       "tree": "sakanalytics"
+    },
+    {
+      "attributes": {},
+      "dynamic_lines": [],
+      "file": "scripts/model_integration.py",
+      "import_sites": 1,
+      "package": "talklib",
+      "tree": "scripts"
     },
     {
       "attributes": {

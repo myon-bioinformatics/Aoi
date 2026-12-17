@@ -291,7 +291,11 @@ jobs:
           retention-days: 90
 
   model-integration:
-    name: Real GGUF compaction (CPU)
+    name: Real model (${{ matrix.model }}, CPU)
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [gguf, mdeberta-xnli-onnx, mdeberta-xnli-onnx-int8, minilm-l6-xnli-onnx]
     needs: vendor-dispatch
     if: needs.vendor-dispatch.outputs.model == 'true'
     runs-on: ubuntu-24.04
@@ -301,17 +305,45 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.model == 'gguf'
         with:
           path: .test-deps/lab
           repository: myon-bioinformatics/MAKIMONO
           ref: ${{ env.AOI_LAB_SHA }}
           persist-credentials: false
-      - run: python3 scripts/ci_checks.py verify-checkout --checkout .test-deps/lab --sha "$AOI_LAB_SHA"
-      - run: python3 scripts/model_integration.py measure
+      - if: matrix.model == 'gguf'
+        run: python3 scripts/ci_checks.py verify-checkout --checkout .test-deps/lab --sha "$AOI_LAB_SHA"
+      - if: matrix.model == 'gguf'
+        run: python3 scripts/model_integration.py measure
+      - id: sources
+        if: matrix.model != 'gguf'
+        run: python3 -S scripts/ci_checks.py c004-refs
+      - if: matrix.model != 'gguf'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/TalkCompress
+          ref: ${{ steps.sources.outputs.TALK }}
+          path: .test-deps/talk
+          persist-credentials: false
+      - if: matrix.model != 'gguf'
+        env:
+          TALK_SHA: ${{ steps.sources.outputs.TALK }}
+        run: python3 scripts/ci_checks.py verify-checkout --checkout .test-deps/talk --sha "$TALK_SHA"
+      - if: matrix.model != 'gguf'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "latest"
+          python-version: "3.12"
+          enable-cache: false
+      - if: matrix.model != 'gguf'
+        env:
+          TALK_SHA: ${{ steps.sources.outputs.TALK }}
+          MODEL: ${{ matrix.model }}
+        run: uv run --project .test-deps/talk --locked --only-group judge python scripts/model_integration.py onnx
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: gguf-compaction
+          name: model-${{ matrix.model }}
           path: results/
           if-no-files-found: error
 

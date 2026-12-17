@@ -738,3 +738,22 @@ matrix_figure([0, 1, 5], ["上", "下"], [[1, 2, 3], [4, None, 6]], axes={
 - 行列の既定は `matrix_order="yx"` で z[行y][列x]。
   `"xy"` は z[列x][行y] を受け取り、描画前に転置する。正方行列でも自動推測しない。
   端末の表は表示方向にかかわらず元の座標順を保持する。
+
+### Archify の階層図
+
+明示した親子関係を `archify_tree(nodes, edges, title=..., node_labels=...)` に渡すと、
+同じ入力を `graph_figure` と共有できる。閉路、複数の親、重複辺、孤立した別の根は拒否する。
+Archify で使える ID は維持し、それ以外は表示名を保ったまま図内の ID を割り当てる。
+
+```python
+from dragowing import archify_tree
+from pswlib.browser import mount_html
+
+diagram = archify_tree(["tank", "level", "flow"], [("tank", "level"), ("tank", "flow")],
+                       title="水槽の観測", node_labels={"tank": "水槽", "level": "水位（m）", "flow": "流量（m³/s）"})
+chart = mount_html("div", diagram["meta"]["title"], id="tank", module="./archify-svg.mjs",
+                   entry="renderDiagram", args=[diagram, "light"])
+```
+
+[makimono の archify-svg](https://github.com/myon-bioinformatics/MAKIMONO/pull/376) を配置する。
+TOON 入力はホストで復号し、構造化した値を渡す。ブラウザは公式コンパイラで SVG を生成する。

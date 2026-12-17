@@ -946,19 +946,29 @@ def fetch_many(cache: _Cache, requests: list[tuple[str, str, str]], *, client, w
 def verify_cache(cache: _Cache, entries: list[dict] | None = None) -> dict:
     """Verify stored gzip bodies and recorded sha256/bytes for entries in cache.
 
-    Calls ``cache.body_bytes(entry)`` for every entry referencing a body blob.
-    Returns a dictionary summarizing total, verified, corrupted counts and error details.
+    Verify each distinct successful (file, sha256, bytes) receipt once within
+    this read-only scan of the immutable cache. All history rows still count
+    independently; invalid receipts and failed reads are never reused. A new
+    call reads the cache again. Concurrent external mutation is not isolated.
+    Returns total, verified, corrupted counts and error details.
     """
     if entries is None:
         entries = _share_query(cache, history=True)
     total = verified = corrupted = 0
     errors = []
+    checked = set()
     for entry in entries:
         if not entry.get("file"):
             continue
         total += 1
+        file, digest, size = entry.get("file"), entry.get("sha256"), entry.get("bytes")
+        # Exact types avoid e.g. True colliding with a previously verified size 1.
+        identity = (file, digest, size) if type(file) is str and type(digest) is str and type(size) is int else None
         try:
-            cache.body_bytes(entry)
+            if identity is None or identity not in checked:
+                cache.body_bytes(entry)
+                if identity is not None:
+                    checked.add(identity)
             verified += 1
         except (CacheIntegrityError, OSError) as error:
             corrupted += 1
@@ -1445,7 +1455,7 @@ def main(argv=None) -> int:
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="📥 取得元からページを集め、観測データセットを作る",
                                  epilog="🧰 tools: 🗃️ share · 📦 blob · 🧹 post · 😀 emoji · ask · suggest · graph-query (require queryulib)（python queryu.py <tool> --help）")
-    ap.add_argument("--source", required=True, help="取得元の名前。html_source は BlueProbe 組み込み、ほかは <name>.py のモジュール")
+    ap.add_argument("--source", required=True, help="取得元モジュール（例: probelib.npb_calendar）。pages(scope) と parse(html, url) が必要")
     ap.add_argument("--years", required=True, help="例: 2012-2025")
     ap.add_argument("--cache", type=Path, default=None,
                     help="生ページのキャッシュ。省略時は取ったページをこの実行の中だけで使い、何も書かない")
@@ -1472,7 +1482,14 @@ def main(argv=None) -> int:
             raise
         ap.exit(2, "BlueProbe が必要です。Aoi では python aoi.py queryu …（aoi.py が場所を入れる）、単独では BlueProbe の checkout を PYTHONPATH に渡してください。\n")
 
-    source = load_source(args.source)
+    try:
+        source = load_source(args.source)
+    except ModuleNotFoundError as exc:
+        if exc.name and (exc.name == args.source or args.source.startswith(exc.name + ".")):
+            ap.error(f"取得元モジュールが見つかりません: {args.source}（例: probelib.npb_calendar）")
+        raise
+    if not all(callable(getattr(source, name, None)) for name in ("pages", "parse")):
+        ap.error(f"取得元 {args.source} には pages(scope) と parse(html, url) が必要です")
     years = _years(args.years)
     if not years:
         ap.error("--years の終了年は開始年以上にする")

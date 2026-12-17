@@ -94,16 +94,16 @@
     {
       "repository": "myon-bioinformatics/QueRyu",
       "ref": "main",
-      "commit": "b829cb46309ffe7ad3a14dcab4627d15a188d2fe",
+      "commit": "bc4a31e0ac059dd98d0336ed9db866f8f261cec6",
       "source": "queryu.py",
       "destination": "vendor/queryu.py",
-      "blob_sha": "308fc0102d7dc3776e2d655fa2c97626bf172ffa",
-      "sha256": "6c01f48d10fed381cfcb801d1f7793c41cd03ae000ca29e5ca631bc9f53336da"
+      "blob_sha": "dd1de8d789a05bc5738a583ec3a69a3191f699a7",
+      "sha256": "bcf78eec19abc9da1c1d03bc8d61081273222a0d4ab19d4ca7bd9cc52a599dec"
     },
     {
       "repository": "myon-bioinformatics/QueRyu",
       "ref": "main",
-      "commit": "b829cb46309ffe7ad3a14dcab4627d15a188d2fe",
+      "commit": "bc4a31e0ac059dd98d0336ed9db866f8f261cec6",
       "source": "LICENSE",
       "destination": "vendor/QueRyu-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -157,7 +157,7 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "8e9c22b3fd62d218c26ac9f193f46ccb2b6951d4",
+      "commit": "c7fb30e3210b8c6cc227a38f5c44e05d13b4911b",
       "source": "makimonolib/model_prepare.py",
       "destination": "vendor/makimonolib/model_prepare.py",
       "blob_sha": "3534a1c66416cdc0b70fd1f8fc23a59354652a94",
@@ -166,7 +166,7 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "8e9c22b3fd62d218c26ac9f193f46ccb2b6951d4",
+      "commit": "c7fb30e3210b8c6cc227a38f5c44e05d13b4911b",
       "source": "LICENSE",
       "destination": "vendor/MAKIMONO-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -175,16 +175,16 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "8e9c22b3fd62d218c26ac9f193f46ccb2b6951d4",
+      "commit": "c7fb30e3210b8c6cc227a38f5c44e05d13b4911b",
       "source": "makimonolib/model_runtime.py",
       "destination": "vendor/makimonolib/model_runtime.py",
-      "blob_sha": "6208f8e6c82905847680bb3ffdbf3e5865607503",
-      "sha256": "802efae522aa9ce364f649f34d0b321d2ba629793024bb5c251e431083a4bd45"
+      "blob_sha": "85930d34bb0dffb3b5398e39234f76cecfa9c39f",
+      "sha256": "80758b14053b41e1f83e79306809643706fc11493b55f4b249cd4ef00ddd9a79"
     },
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "8e9c22b3fd62d218c26ac9f193f46ccb2b6951d4",
+      "commit": "c7fb30e3210b8c6cc227a38f5c44e05d13b4911b",
       "source": "makimonolib/__init__.py",
       "destination": "vendor/makimonolib/__init__.py",
       "blob_sha": "fdee0d0a8b9460180c45ad670299baa19da73d7e",

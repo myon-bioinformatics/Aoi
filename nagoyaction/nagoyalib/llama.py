@@ -1,7 +1,7 @@
 """NagoyAction hooks: model pins and loopback readiness.
 
 Model acquisition/verification is MAKIMONO's canonical prepare_model_file
-(vendor/model_prepare.py, CCCC verify_stream; NagoyAction #138 / MAKIMONO
+(vendor/makimonolib/model_prepare.py, CCCC verify_stream; NagoyAction #138 / MAKIMONO
 #300). This module keeps only the consumer pins (digest-pinned image,
 HTTPS URL, SHA-256, 4GiB cap) and the compose endpoint. MAKIMONO owns readiness polling.
 Only administrator configuration supplies image/model locations, never comments.

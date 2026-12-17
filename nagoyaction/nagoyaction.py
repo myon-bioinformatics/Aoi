@@ -1269,7 +1269,7 @@ def _ledger_scan(raw, *, closed=False):
 
 
 def _ledger_cccc():
-    provider = _link_provider("cacherecycle")
+    provider = _link_provider("makimonolib/_cacherecycle")
     if provider is None:
         raise PipelineError("ledger compression requires the enrolled CCCC provider")
     return provider
@@ -1851,7 +1851,7 @@ def _remote_tree_index(repo: str, ref: str, runner, cache_scope=None) -> tuple[s
             raise ValueError("remote tree cache requires one runner/authorization scope")
         cache_scope.runner = runner
     key = "NagoyAction.tree-" + hashlib.sha256(source.encode()).hexdigest()
-    cccc = _link_provider("cacherecycle") if cache_scope is not None else None
+    cccc = _link_provider("makimonolib/_cacherecycle") if cache_scope is not None else None
     store = cache_scope.directory / "store.jsonl" if cccc is not None else None
     receipt = cache_scope.receipts.get(key) if cccc is not None else None
 

@@ -227,3 +227,26 @@ PY
 回帰: 固定提供元を含むmath-buff 19/19、同梱提供元のみ15成功/4条件付きskip、
 workshop-buff 4/4。全段階の包含関係、逆入力、呼出/容量上限、明示優先、
 重複/別スコープ、呪文の選択差分による拒否、実関数値の照合を追加した。
+
+## 明示的な構造化要求の直接回答
+
+`answer(request, presentation, tension=...)` またはJSONLの `action: "answer"`
+を使用する。単一要求の可搬呪文を既存prepare/runで発行・照合し、同じ呼出で
+得た正規関数の結果だけを指定した表示に変換する。別経路で取得したreceiptや
+caller-reported observationは受理しない。モデルの推測を計算結果として扱わない。
+
+```json
+{"action":"answer","tension":5,"presentation":"boolean","request":{"id":"a","scope":"run/1","capability":"scalar.condition","arguments":{"facts":{"x":3},"condition":{"col":"x","op":">","value":7}}}}
+```
+
+戻り値はroute、answer（上例では文字列 "FALSE"）、row、cost、spell_verified。
+対応する表示契約は boolean / tri_state（scalar.condition）、rate
+（statistics.proportion）、integer（statistics.variance_bound）、
+minimum_cover_size（collection.coverの完全・厳密解）のみ。
+0やfalseも有効な値であり、UNKNOWNは明示的なtri_stateの場合の欠測のみ。
+テンション不足ならroute=fallback、answer=null、実関数・モデル呼出0。
+入力不足・不正、未取得、予算不足、非厳密解、表示契約不一致はエラーとし、
+成功扱いや推測による代替はしない。呼出元がfallback時のモデル利用を決定する。
+
+既存GGUF結合試験のcombined_directはこの同じAPIを利用する。
+自由文から能力・引数・表示契約を選ぶ精度、モデルの学習効果は未検証。

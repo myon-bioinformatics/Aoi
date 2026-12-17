@@ -29,7 +29,7 @@ C004_SOURCES = {
     "SSIS": ("SciSeqInfSuites", "087c53717662342a56f6064a0ff1f9c899e68b6b"),
     "FFSS": ("FluidFullSpeedSimulation", "08932579c77ebdef59824d6016dc00bc28b2fc3e"),
     "ONTO": ("OnTautoLogy", "3a05bbbba21b13f872557a2257d9db701a5af26c"),
-    "TALK": ("TalkCompress", "564bed70241e01a984f4a0cfac031aa687efd550"),
+    "TALK": ("TalkCompress", "527f69321c966b27138aa84b33122c8177dae631"),
 }
 
 

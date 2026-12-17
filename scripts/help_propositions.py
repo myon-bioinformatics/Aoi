@@ -15,7 +15,7 @@ _MAX_OPTIONS = 128
 _LONG_OPTION = re.compile(r"--[A-Za-z0-9][A-Za-z0-9_-]*\Z")
 
 
-def _options(stdout, usage):
+def _option_rows(stdout, usage):
     lines = stdout.splitlines()
     if not lines or not (lines[0] == "usage: " + usage
                          or lines[0].startswith("usage: " + usage + " ")):
@@ -23,20 +23,40 @@ def _options(stdout, usage):
     headings = [i for i, line in enumerate(lines) if line in ("options:", "optional arguments:")]
     if len(headings) != 1:
         raise ValueError("expected one recognized argparse options section")
-    options = set()
+    rows = {}
+    active = []
     for line in lines[headings[0] + 1:]:
         if line and not line[0].isspace():
             break
         if not line.startswith("  -"):
+            if line.startswith("    ") and active:
+                for name in active:
+                    rows[name]["description"] += " " + line.strip()
             continue  # wrapped prose, positional arguments and epilog are not declarations
-        declaration = re.split(r"\s{2,}", line[2:], maxsplit=1)[0]
+        parts = re.split(r"\s{2,}", line[2:], maxsplit=1)
+        declaration = parts[0]
+        active = []
         for part in declaration.split(", "):
             tokens = part.split()
             if tokens and _LONG_OPTION.fullmatch(tokens[0]):
-                options.add(tokens[0])
-    if "--help" not in options or len(options) > _MAX_OPTIONS:
+                name = tokens[0]
+                active.append(name)
+                rows[name] = {"syntax": part, "description": parts[1] if len(parts) > 1 else ""}
+    if "--help" not in rows or len(rows) > _MAX_OPTIONS:
         raise ValueError("unsupported or incomplete argparse option surface")
-    return sorted(options)
+    return {name: {**rows[name], "description": rows[name]["description"].strip()}
+            for name in sorted(rows)}
+
+
+def _options(stdout, usage):
+    return list(_option_rows(stdout, usage))
+
+
+def option_cards(**observation):
+    """Project actual declaration syntax and positional prose; no semantic inference."""
+    compiled = compile_help(**observation)
+    return {"scope": compiled["request"]["scope"], "help_sha256": compiled["help_sha256"],
+            "options": _option_rows(observation["stdout"], observation["usage"])}
 
 
 def compile_help(*, id, scope, argv, usage, stdout, exit_code, complete, required_options):

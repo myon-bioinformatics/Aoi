@@ -14,6 +14,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  AOI_LAB_SHA: c7fb30e3210b8c6cc227a38f5c44e05d13b4911b
+
 jobs:
   changes:
     name: Change detection
@@ -28,6 +31,8 @@ jobs:
 
   vendor-dispatch:
     name: Vendor lock and dispatch
+    outputs:
+      model: ${{ steps.scope.outputs.model }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -36,6 +41,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - id: scope
+        name: Detect changes to the pinned model integration
+        run: python3 scripts/model_integration.py scope
       - name: Resolve parent main
         id: parent
         env:
@@ -281,6 +290,31 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  model-integration:
+    name: Real GGUF compaction (CPU)
+    needs: vendor-dispatch
+    if: needs.vendor-dispatch.outputs.model == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .test-deps/lab
+          repository: myon-bioinformatics/MAKIMONO
+          ref: ${{ env.AOI_LAB_SHA }}
+          persist-credentials: false
+      - run: python3 scripts/ci_checks.py verify-checkout --checkout .test-deps/lab --sha "$AOI_LAB_SHA"
+      - run: python3 scripts/model_integration.py measure
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gguf-compaction
+          path: results/
+          if-no-files-found: error
+
   lab-integration:
     name: Offline lab integration (Python 3.15)
     needs: changes
@@ -288,7 +322,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      AOI_LAB_SHA: c7fb30e3210b8c6cc227a38f5c44e05d13b4911b # verified MAKIMONO main CI 49972786344
       AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab
       PYTHONPATH: ${{ github.workspace }}/queryu:${{ github.workspace }}/.test-deps/lab
     steps:
@@ -356,7 +389,7 @@ jobs:
   # Preserve raw reports at each producer; import/diagnose only observed failures.
   # Forward setup-only failures even when no producer JUnit could be uploaded.
   failure-identity:
-    needs: [changes, vendor-dispatch, test, vacuum-real-integration, lab-integration, actionlint, research-digest, child-heads]
+    needs: [changes, vendor-dispatch, model-integration, test, vacuum-real-integration, lab-integration, actionlint, research-digest, child-heads]
     if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}
     permissions:
       contents: read

@@ -26,3 +26,15 @@ class EmojiLimit(unittest.TestCase):
         restored, = provider.corpus_from_json(wire, jsonl=True)
         self.assertEqual(restored, case)
         self.assertTrue(truncated(restored["value"]))
+
+
+    def test_saved_observation_distinguishes_wire_and_decoded_text(self):
+        # The static observer sees HTML entity decoding, while the saved source
+        # still needs byte-exact transport from its owner.
+        literal = "<p>が か\u3099 👩‍💻</p>"
+        escaped = "<p>が か&#x3099; 👩&#8205;💻</p>"
+        self.assertNotEqual(literal.encode(), escaped.encode())
+        self.assertEqual(blueprobe.emoji.observe(literal), blueprobe.emoji.observe(escaped))
+        row, = blueprobe.emoji.observe(literal)["records"]
+        self.assertEqual(row["emoji"], "👩‍💻")
+        self.assertIn("が か\u3099", row["raw_text"])

@@ -1001,7 +1001,7 @@
       "import_sites": 5
     },
     "pytest": {
-      "attribute_uses": 1668,
+      "attribute_uses": 1671,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1012,11 +1012,11 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 386,
+        "mark.parametrize": 385,
         "mark.skipif": 16,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 676,
+        "raises": 680,
         "skip": 6
       },
       "by_tree": {
@@ -1030,7 +1030,7 @@
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 108,
+          "attribute_uses": 107,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -1039,7 +1039,7 @@
             "fixture": 4,
             "hookimpl": 1,
             "importorskip": 6,
-            "mark.parametrize": 47,
+            "mark.parametrize": 46,
             "mark.usefixtures": 3,
             "raises": 39
           },
@@ -1063,13 +1063,13 @@
           "import_sites": 18
         },
         "nagoyaction": {
-          "attribute_uses": 193,
+          "attribute_uses": 197,
           "attributes": {
             "fail": 21,
             "fixture": 8,
             "mark.parametrize": 63,
             "mark.skipif": 4,
-            "raises": 96,
+            "raises": 100,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1311,7 +1311,7 @@
         "fail": 1,
         "fixture": 1,
         "importorskip": 1,
-        "mark.parametrize": 17,
+        "mark.parametrize": 16,
         "raises": 13
       },
       "dynamic_lines": [],
@@ -1941,7 +1941,7 @@
         "fixture": 1,
         "mark.parametrize": 20,
         "mark.skipif": 3,
-        "raises": 27
+        "raises": 31
       },
       "dynamic_lines": [],
       "file": "nagoyaction/tests/test_localci.py",

@@ -42,6 +42,66 @@ CASES = [
 
 
 class MathBuffTest(unittest.TestCase):
+    def test_answer_public_contract_and_fail_closed(self):
+        from copy import deepcopy
+        cases = [
+            (CASES[0], "boolean", "TRUE", 5),
+            (request("false", "scalar.condition", {"facts": {"x": 2},
+                     "condition": {"col": "x", "op": "==", "value": 3}}), "boolean", "FALSE", 5),
+            (request("unknown", "scalar.condition", {"facts": {},
+                     "condition": {"col": "x", "op": "==", "value": 3}}), "tri_state", "UNKNOWN", 5),
+            (request("zero", "statistics.proportion", {"numerator": 0, "denominator": 3,
+                     "total": 5}), "rate", "0.0", 20),
+            (request("variance", "statistics.variance_bound", {"lo": -2, "hi": 6}), "integer", "16", 50),
+            (CASES[-1], "minimum_cover_size", "2", 100),
+        ]
+        with patch.object(buff, "_load", side_effect=AssertionError("provider loaded")), \
+             patch.object(buff_spell, "codec", side_effect=AssertionError("codec loaded")):
+            for req, presentation, _, _ in cases:
+                result = buff.answer(req, presentation, tension=0)
+                self.assertEqual((result["route"], result["answer"]), ("fallback", None))
+                self.assertEqual(result["cost"]["actual_calls"], 0)
+            with self.assertRaises(ValueError):
+                buff.answer(CASES[0], "rate", tension=0)
+            with self.assertRaises(ValueError):
+                buff.answer({**CASES[0], "observation": None}, "boolean", tension=0)
+            with self.assertRaises(ValueError):
+                buff.answer(request("missing", "scalar.condition"), "boolean", tension=0)
+            with self.assertRaises(ValueError):
+                buff.answer(CASES[0], "boolean", tension=5, max_calls=0)
+            with self.assertRaises(ValueError):
+                buff.answer(CASES[0], "boolean", tension=5, max_pack_bytes=0)
+        for req, presentation, expected, level in cases:
+            with self.subTest(req=req["id"]):
+                result = buff.answer(req, presentation, tension=level)
+                self.assertEqual((result["route"], result["answer"]), ("direct", expected))
+                self.assertTrue(result["spell_verified"])
+                self.assertEqual(result["cost"]["actual_calls"], 1)
+                self.assertEqual(result["cost"]["model_calls"], 0)
+                for mutate in ("scope", "spell", "status"):
+                    altered = deepcopy(result)
+                    if mutate == "scope":
+                        altered["row"]["scope"] = "other"
+                    elif mutate == "spell":
+                        altered["spell_verified"] = False
+                    else:
+                        altered["row"]["status"] = "unavailable"
+                    with self.assertRaises(ValueError):
+                        buff._direct_projection(req, presentation, altered)
+        with self.assertRaises(ValueError):
+            buff.answer(cases[2][0], "boolean", tension=5)
+        with patch.object(buff, "_load", side_effect=ImportError("missing provider")):
+            with self.assertRaises(ValueError):
+                buff.answer(CASES[0], "boolean", tension=5)
+        with patch.object(buff, "_load", return_value=(
+                lambda **kwargs: {"complete": True, "method": "greedy", "size": 2}, {}, None)):
+            with self.assertRaises(ValueError):
+                buff.answer(CASES[-1], "minimum_cover_size", tension=100)
+        with patch.object(buff_spell, "issue", return_value="tampered"), \
+             patch.object(buff, "_load", side_effect=AssertionError("provider loaded")):
+            with self.assertRaises(ValueError):
+                buff.answer(CASES[0], "boolean", tension=5)
+
     def test_tier_planning_only_selects_requested_functions(self):
         with patch.object(buff, "_load", side_effect=AssertionError("provider loaded")), \
              patch.object(buff_spell, "codec", side_effect=AssertionError("codec loaded")):
@@ -171,15 +231,22 @@ class MathBuffTest(unittest.TestCase):
         records = [
             {"action": "run", "requests": [CASES[0]], "tension": 5},
             {"action": "run", "requests": [CASES[0]], "tension": 0},
+            {"action": "answer", "request": CASES[0], "presentation": "boolean", "tension": 5},
+            {"action": "answer", "request": CASES[0], "presentation": "boolean", "tension": 0},
+            {"action": "answer", "request": CASES[0], "presentation": "boolean", "receipt": {"spell_verified": True}},
         ]
-        payload = "\n".join([json.dumps(records[0]), '{"action":"catalog","action":"run"}', json.dumps(records[1])])+"\n"
+        payload = "\n".join([json.dumps(records[0]), '{"action":"catalog","action":"run"}',
+                             *(json.dumps(record) for record in records[1:])])+"\n"
         process = runner.run_command(runner.Command((sys.executable, "-S", "-m", "scripts.math_buff")),
                                      cwd=root, env=env, stdin=payload, timeout=30)
         self.assertEqual(process.returncode, 1, process.stderr)
-        first, invalid, zero = map(json.loads, process.stdout.splitlines())
+        first, invalid, zero, direct, fallback, forged = map(json.loads, process.stdout.splitlines())
         self.assertIs(first["rows"][0]["value"], True)
         self.assertIn("error", invalid)
         self.assertEqual(zero["cost"]["actual_calls"], 0)
+        self.assertEqual((direct["route"], direct["answer"]), ("direct", "TRUE"))
+        self.assertEqual((fallback["route"], fallback["answer"]), ("fallback", None))
+        self.assertIn("error", forged)
         code = """
 import sys
 import aoi

@@ -235,8 +235,8 @@ class LabEnvironmentTests(unittest.TestCase):
         self.assertLess(lane.index('uv sync'), lane.index('repo_checks.py lab_nano_environment'))
         self.assertLess(lane.index('repo_checks.py lab_nano_environment'), lane.index('uv run'))
         self.assertIn('timeout-minutes: 10', lane)
-        self.assertEqual(lane.count('AOI_LAB_SHA:'), 1)
-        self.assertRegex(lane, r'(?m)^      AOI_LAB_SHA: [0-9a-f]{40}(?: +#.*)?$')
+        self.assertEqual(len(re.findall(r'(?m)^ +AOI_LAB_SHA:', text)), 1)
+        self.assertRegex(text, r'(?m)^  AOI_LAB_SHA: [0-9a-f]{40}(?: +#.*)?$')
         self.assertIn('repository: myon-bioinformatics/MAKIMONO\n          ref: ${{ env.AOI_LAB_SHA }}\n', lane)
         self.assertIn('AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab\n', lane)
         self.assertIn('PYTHONPATH: ${{ github.workspace }}/queryu:${{ github.workspace }}/.test-deps/lab\n', lane)
@@ -496,7 +496,7 @@ def test_parent_reusable_workflow_uses_are_one_full_sha():
 
 def _assert_aoi_repair_handoff(collector):
     """Check setup-only and JUnit-producing jobs reach the existing parent."""
-    expected = ('changes', 'vendor-dispatch', 'test',
+    expected = ('changes', 'vendor-dispatch', 'model-integration', 'test',
                 'vacuum-real-integration', 'lab-integration', 'actionlint', 'research-digest', 'child-heads')
     assert 'needs: [' + ', '.join(expected) + ']' in collector
     assert "if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}" in collector
@@ -512,7 +512,7 @@ def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
     workflow = (WORKFLOWS_ROOT / '.github/workflows/ci.yml').read_text()
     collector = workflow.split('  failure-identity:', 1)[1].split('  actionlint:', 1)[0]
     _assert_aoi_repair_handoff(collector)
-    names = ('changes', 'vendor-dispatch', 'test',
+    names = ('changes', 'vendor-dispatch', 'model-integration', 'test',
              'vacuum-real-integration', 'lab-integration', 'actionlint', 'research-digest', 'child-heads')
     original = 'needs: [' + ', '.join(names) + ']'
     mutated = [collector.replace(original, 'needs: [' +
@@ -534,7 +534,7 @@ def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
 
 
 def _assert_c004_junit_handoff(workflow):
-    lane = workflow.split('  vacuum-real-integration:', 1)[1].split('  lab-integration:', 1)[0]
+    lane = _job('vacuum-real-integration')
     collector = workflow.split('  failure-identity:', 1)[1].split('  actionlint:', 1)[0]
     assert "python: ['3.12', '3.15']" in lane
     assert 'fail-fast: false' in lane
@@ -771,3 +771,18 @@ def test_statistics_provider_uses_registered_public_api_and_real_source():
                               cwd=WORKFLOWS_ROOT, capture_output=True, text=True, timeout=30)
     assert rejected.returncode != 0
     assert "statistics API is not from the registered subtree" in rejected.stderr
+
+
+def test_real_model_uses_one_pinned_provider_and_scoped_receipt():
+    model = _job('model-integration')
+    assert "needs.vendor-dispatch.outputs.model == 'true'" in model
+    assert 'ref: ${{ env.AOI_LAB_SHA }}' in model
+    assert 'test "$(git rev-parse HEAD)" = "$AOI_LAB_SHA"' in model
+    assert model.count('docker run ') == 1
+    assert 'docker rm -f "$id"' in model
+    assert '127.0.0.1:8080:8080' in model
+    assert 'scripts/fetch_tiny_cpu_gguf.py' in model
+    assert 'makimonolib.compaction_gguf_benchmark' in model
+    assert '--expected-sha256 "$digest" --trials 2' in model
+    assert '$GITHUB_SHA $GITHUB_RUN_ID $GITHUB_RUN_ATTEMPT $AOI_LAB_SHA' in model
+    assert 'path: results/' in model

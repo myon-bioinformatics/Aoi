@@ -1001,7 +1001,7 @@
       "import_sites": 5
     },
     "pytest": {
-      "attribute_uses": 1671,
+      "attribute_uses": 1672,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1016,7 +1016,7 @@
         "mark.skipif": 16,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 680,
+        "raises": 681,
         "skip": 6
       },
       "by_tree": {
@@ -1048,7 +1048,7 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 110,
+          "attribute_uses": 111,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -1056,7 +1056,7 @@
             "importorskip": 1,
             "mark.parametrize": 26,
             "mark.skipif": 6,
-            "raises": 66
+            "raises": 67
           },
           "dynamic_import_sites": 0,
           "files": 14,
@@ -1737,7 +1737,7 @@
         "approx": 1,
         "fixture": 1,
         "mark.parametrize": 1,
-        "raises": 20
+        "raises": 21
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_figures.py",

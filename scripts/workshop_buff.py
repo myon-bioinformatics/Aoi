@@ -4,16 +4,13 @@ Run with Aoi's normal provider paths. issue() carries only public hypotheses;
 inspect_case(facts, issue(), 20) returns a hypothesis map for createNliJudge.
 Facts are scoped observations supplied separately, never inferred from scores.
 """
-import hashlib
-import io
 import json
 from time import perf_counter_ns
 
 from pythlib.conditions import compare_conditions
-from queryu import load_vendored
+from scripts import buff_spell
 
-ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
-LEVELS = (0, 5, 20, 50, 100)
+LEVELS = buff_spell.LEVELS
 # A higher budget adds questions to ask, never new observations.
 _TIERS = {
     5: {"repair": "窓口は申込者に書類の修正を求めている。"},
@@ -27,15 +24,9 @@ _RAW = json.dumps({"scope": "workshop/1", "tiers": _TIERS}, ensure_ascii=False,
                   separators=(",", ":")).encode()
 
 
-def _codec():
-    return load_vendored("queryu_cacherecycle", "vendor/cacherecycle.py")
-
-
 def issue():
     """Return a portable prompt pack, without any case, answer or personal data."""
-    with _codec().temporary_compressed() as buf:
-        buf.write(_RAW)
-        return buf.spell(ALPHABET)
+    return buff_spell.issue(_RAW)
 
 
 def _questions(token, level):
@@ -43,13 +34,7 @@ def _questions(token, level):
         raise ValueError("unsupported tension")
     if level == 0:
         return {}
-    if not isinstance(token, str) or not 0 < len(token) <= 4096:
-        raise ValueError("missing or oversized spell")
-    codec = _codec()
-    out = io.BytesIO()
-    codec.inflate_verified(io.BytesIO(codec.unspell(token, ALPHABET)), out,
-                           size=len(_RAW), sha256=hashlib.sha256(_RAW).hexdigest())
-    tiers = json.loads(out.getvalue())["tiers"]
+    tiers = json.loads(buff_spell.verify(token, _RAW))["tiers"]
     return {key: text for tier, rows in tiers.items() if int(tier) <= level
             for key, text in rows.items()}
 

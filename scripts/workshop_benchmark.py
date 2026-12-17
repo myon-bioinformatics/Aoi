@@ -102,9 +102,10 @@ def prepare(buff):
                 if restored['hypotheses']!=row['hypotheses']: raise AssertionError('spell differs')
             plans[str(level)]={'hypotheses':row['hypotheses'],'state':row['state'],'cost':row['cost']}
         cases.append(dict(id=cid,premise=premise,gold=dict(zip(KEYS,gold)),expected_state=state,plans=plans))
+    from scripts import buff_spell
     return cases, {'bytes':len(spell.encode()), 'sha256':sha(spell.encode()),'issue_ns':issue_ns,
                    'uncompressed_payload_bytes':len(buff._RAW),
-                   'packed_bytes':len(buff._codec().unspell(spell,buff.ALPHABET))}
+                   'packed_bytes':len(buff_spell.codec().unspell(spell,buff_spell.ALPHABET))}
 
 def summarize(rows, metrics):
     result={}
@@ -290,7 +291,8 @@ def main():
         result['model_asset_bytes']=None; result['network_transfer_bytes']=None
         if a.verified_model_manifest:
             # Delegate exact byte verification to the existing locked CCCC codec.
-            codec=buff._codec(); manifest=a.verified_model_manifest.resolve(); seen=set(); files=[]
+            from scripts import buff_spell
+            codec=buff_spell.codec(); manifest=a.verified_model_manifest.resolve(); seen=set(); files=[]
             for line in manifest.read_text(encoding='utf-8').splitlines():
                 entry=json.loads(line); path=(manifest.parent/entry['path']).resolve()
                 if not path.is_relative_to(manifest.parent) or path in seen: raise ValueError('invalid or duplicate asset path')

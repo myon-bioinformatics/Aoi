@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from scripts import workshop_buff as buff
+from scripts import workshop_buff as buff, buff_spell
 
 
 class WorkshopBuffTest(unittest.TestCase):
@@ -28,9 +28,9 @@ class WorkshopBuffTest(unittest.TestCase):
 
     def test_invalid_or_unrelated_spells(self):
         token = buff.issue()
-        with buff._codec().temporary_compressed() as other:
+        with buff_spell.codec().temporary_compressed() as other:
             other.write(b"Z" * len(buff._RAW))
-            foreign = other.spell(buff.ALPHABET)
+            foreign = other.spell(buff_spell.ALPHABET)
         for bad, level in [(None, 5), (token, 99), (token, False), (token[:-4], 20),
                            (foreign, 100), ("x" * 4097, 100)]:
             with self.assertRaises(ValueError):

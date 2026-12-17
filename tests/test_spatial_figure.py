@@ -1,6 +1,7 @@
 """Anchor-based 2D and 3D spatial figures through existing Plotly/SVG/Markdown paths."""
 import json
 import unittest
+from itertools import product
 from unittest.mock import patch
 
 import dragowing as dw
@@ -18,25 +19,44 @@ from dragowing import (
 class SpatialFigureTests(unittest.TestCase):
     def test_fixed_channel_and_synchronized_paths(self):
         channel = [[0, 0, 2], [4, 0, 0]]
-        a, b = [[0, 0, 2], [1, 0, 1.5]], [[1, 0, 1.5], [2, 0, 1]]
+        a, b = [[0, 0, 2], [1, 0, 1.5]], [[1, 0, 1.5], [2, 0.25, 1]]
         elements = [dict(type="polyline", name=n, points=p)
                     for n, p in [("樋", channel), ("水", a), ("麺", b)]]
-        timeline = [dict(label="0 s", paths={"水": a, "麺": b}),
-                    dict(label="1 s・流速 1 m/s・流量 2 L/s", paths={"麺": a, "水": b})]
-        args = dict(dims=3, elements=elements, timeline=timeline)
-        spec = spatial_figure(**args)
-        step = spec["layout"]["sliders"][0]["steps"][1]
-        self.assertEqual(step["args"][1], [1, 2])
-        self.assertEqual(step["args"][0]["x"], [[1, 2], [0, 1]])
-        self.assertEqual(spec["data"][0]["z"], [2, 0])
-        self.assertLess(spec["layout"]["scene"]["zaxis"]["range"][0], 0)
-        source = json.dumps(dict(kind="spatial", args=args))
-        self.assertEqual(figure_fence_spec(source), spec)
-        self.assertIn("流量 2 L/s", figure_fence_text(source))
-        for paths in ({"水": a}, {"水": a, "麺": [[0, 0], [1, 1]]}, {"水": a, "樋": b}):
-            timeline[1]["paths"] = paths
-            with self.assertRaises(ValueError):
-                spatial_figure(**args)
+        for unit, reverse_first, reverse_last in product(("s", "turn"), (False, True), (False, True)):
+            with self.subTest(unit=unit, reverse_first=reverse_first, reverse_last=reverse_last):
+                timeline = [
+                    dict(label=f"0 {unit}", paths={"麺": b, "水": a} if reverse_first else {"水": a, "麺": b}),
+                    dict(label=f"1 {unit}・流速 1 m/s・流量 2 L/s",
+                         paths={"麺": a, "水": b} if reverse_last else {"水": b, "麺": a}),
+                ]
+                args = dict(dims=3, elements=elements, timeline=timeline)
+                spec = spatial_figure(**args)
+                steps = spec["layout"]["sliders"][0]["steps"]
+                for step, frame in zip(steps, timeline, strict=True):
+                    update, indices = step["args"]
+                    self.assertEqual(indices, [2, 1] if reverse_first else [1, 2])
+                    self.assertEqual(step["label"], frame["label"])
+                    for k, axis in enumerate("xyz"):
+                        expected = [[point[k] for point in frame["paths"][elements[j]["name"]]]
+                                    for j in indices]
+                        self.assertEqual(update[axis], expected)
+                        self.assertEqual(spec["data"][0][axis], [point[k] for point in channel])
+                self.assertLess(spec["layout"]["scene"]["zaxis"]["range"][0], 0)
+                source = json.dumps(dict(kind="spatial", args=args))
+                self.assertEqual(figure_fence_spec(source), spec)
+                self.assertIn(timeline[1]["label"], figure_fence_text(source))
+
+        initial = dict(label="0 s", paths={"水": a, "麺": b})
+        for case, paths in (
+            ("missing", {"水": a}),
+            ("dimension", {"水": a, "麺": [[0, 0], [1, 1]]}),
+            ("substitution", {"水": a, "樋": b}),
+            ("extra", {"水": a, "麺": b, "樋": channel}),
+            ("empty", {}),
+        ):
+            frames = [initial, dict(label="1 s", paths=paths)]
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                spatial_figure(dims=3, elements=elements, timeline=frames)
 
     def test_timeline_terminal_uses_resolved_coordinates_not_raw_anchors(self):
         anchors = {"入口": [0, 0, 2], "出口": [4, 0, 0]}
@@ -158,27 +178,36 @@ class SpatialFigureTests(unittest.TestCase):
             self.assertEqual(trace["line"]["color"], "#2f81f7")
         self.assertEqual(expected[-1][0], expected[-1][-1])
 
+    def test_polygon_style_boundaries(self):
+        for opacity, width in product((0, 1), (0.25, 2)):
+            with self.subTest(opacity=opacity, width=width):
+                polygon = dict(type="polygon", points=[[0, 0], [1, 0], [0, 1]],
+                               opacity=opacity, width=width)
+                trace = spatial_figure(elements=[polygon])["data"][0]
+                self.assertEqual(trace["opacity"], opacity)
+                self.assertEqual(trace["line"]["width"], width)
+
     def test_invalid_inputs_are_rejected(self):
-        with self.assertRaises(ValueError):
-            spatial_figure({}, ())
-        with self.assertRaises(ValueError):
-            spatial_figure({"A": [0, 0]}, [], dims=4)
-        with self.assertRaises(ValueError):
-            spatial_figure({"A": [0, float("nan")]}, [])
-        with self.assertRaises(ValueError):
-            spatial_figure({"A": [True, 0]}, [])
-        with self.assertRaises(ValueError):
-            spatial_figure({"A": [0, 0]}, [{"type": "polyline", "points": ["A", "MISSING"]}])
-        with self.assertRaises(ValueError):
-            spatial_figure({"A": [0, 0, 0]}, [{"type": "circle", "center": "A", "rx": 1}], dims=3)
-        with self.assertRaises(ValueError):
-            spatial_figure({"A": [0, 0, 0]}, [{"type": "polygon", "points": ["A", [1, 0, 0], [0, 1, 0]], "fill": True}], dims=3)
-        with self.assertRaises(ValueError):
-            spatial_figure({"A": [0, 0]}, [{"type": "line", "points": ["A", [1, 0]], "unknown": 1}])
-        with self.assertRaises(ValueError):
-            spatial_figure({"A": [0, 0]}, [{"type": "bezier", "points": ["A", [1, 0]], "steps": 1}])
-        with self.assertRaises(ValueError):
-            spatial_figure({"A": [0, 0]}, [{"type": "ellipse", "center": "A", "rx": -1}])
+        origin = {"A": [0, 0]}
+        origin3 = {"A": [0, 0, 0]}
+        line = dict(type="line", points=["A", [1, 0]])
+        for case, anchors, elements, dims in (
+            ("empty", {}, (), 2),
+            ("dimension", origin, [], 4),
+            ("nan", {"A": [0, float("nan")]}, [], 2),
+            ("boolean", {"A": [True, 0]}, [], 2),
+            ("unknown-anchor", origin, [dict(type="polyline", points=["A", "MISSING"])], 2),
+            ("3d-circle", origin3, [dict(type="circle", center="A", rx=1)], 3),
+            ("3d-fill", origin3, [dict(type="polygon", points=["A", [1, 0, 0], [0, 1, 0]], fill=True)], 3),
+            ("unknown-key", origin, [dict(line, unknown=1)], 2),
+            ("few-steps", origin, [dict(line, type="bezier", steps=1)], 2),
+            ("negative-radius", origin, [dict(type="ellipse", center="A", rx=-1)], 2),
+            ("zero-width", origin, [dict(line, width=0)], 2),
+            ("negative-opacity", origin, [dict(line, opacity=-0.01)], 2),
+            ("excess-opacity", origin, [dict(line, opacity=1.01)], 2),
+        ):
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                spatial_figure(anchors, elements, dims=dims)
 
 
 if __name__ == "__main__":

@@ -124,18 +124,21 @@ def build(root, upstream, output, previous_ref=None):
         home = os.path.relpath(output / 'index.html', dest.parent).replace(os.sep, '/')
         diff_name = target.stem + '.diff.html'
         body = '<nav><a href="' + html.escape(home) + '">一覧</a> · <a href="' + html.escape(diff_name) + '">変更比較</a></nav>'
-        body += '<article>' + render(md, new, path, current) + '</article>'
+        # Both views use the same source text, path and revision. Keep the
+        # fragment scoped to this document; old revisions still render separately.
+        rendered_current = render(md, new, path, current)
+        body += '<article>' + rendered_current + '</article>'
         body += '<footer>source: ' + current + ' · markdown: ' + upstream_sha + '</footer>'
         dest.write_text(page(path, body, md), encoding='utf-8')
         compared = '<nav><a href="' + html.escape(home) + '">一覧</a> · <a href="' + target.name + '">現版</a></nav><h1>' + html.escape(path) + '</h1>'
         if previous:
             compared += '<p>状態: ' + status + '。同じMarkdown実装で両版を描画。色は旧版・新版の区別で、良否を示しません。</p><div class="pair">'
             compared += '<article class="old"><h2>旧版</h2>' + render(md, old, path, previous) + '</article>'
-            compared += '<article class="new"><h2>新版</h2>' + render(md, new, path, current) + '</article></div>'
+            compared += '<article class="new"><h2>新版</h2>' + rendered_current + '</article></div>'
             compared += '<h2>Markdownソースの行差分</h2><p>追加・削除・変更を色と記号で表示。描画後の単語単位の差分は未実装。</p><div class="scroll">'
             compared += difflib.HtmlDiff(wrapcolumn=80).make_table(old.splitlines(), new.splitlines(), fromdesc='旧版', todesc='新版', context=True, numlines=3) + '</div>'
         else:
-            compared += '<p>比較元: ' + previous_status + '。変更なしとは判定しません。</p><article>' + render(md, new, path, current) + '</article>'
+            compared += '<p>比較元: ' + previous_status + '。変更なしとは判定しません。</p><article>' + rendered_current + '</article>'
         compared += '<footer>source: ' + current + ' · previous: ' + str(previous) + ' · markdown: ' + upstream_sha + '</footer>'
         dest.with_name(diff_name).write_text(page('変更比較 ' + path, compared, md), encoding='utf-8')
         listings.append('<li><a href="' + target.as_posix() + '">' + html.escape(path) + '</a> [' + status + '] <a href="' + target.with_name(diff_name).as_posix() + '">差分</a></li>')

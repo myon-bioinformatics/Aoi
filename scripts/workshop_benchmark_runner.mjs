@@ -1,3 +1,4 @@
+// Browser-side runner for measured workshop buff tiers and instrumentation checks.
 import {createNliJudge} from './js/nli-judge.js';
 export async function run(plans=null) {
     plans ??= await (await fetch('./input.json',{cache:'no-store'})).json();

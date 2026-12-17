@@ -7,6 +7,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
+import aoi  # activate existing Aoi checkout environment for standalone unittest
 from scripts import buff_spell, math_buff as buff, workshop_buff
 
 
@@ -51,7 +52,7 @@ class MathBuffTest(unittest.TestCase):
                 self.assertIsNone(plan["spell"])
             self.assertEqual(buff.prepare(CASES[:1], tension=100)["capabilities"], ["scalar.condition"])
             theorem = next(x for x in buff.catalog(50) if x["id"] == "logic.entailment")
-            self.assertEqual(theorem["proposition"]["theorem"], "entailed_iff")
+            self.assertEqual(theorem["proposition"]["formal"][0]["theorems"][0], "entailed_iff")
             self.assertEqual(buff.prepare([], tension=100, portable=True)["cost"]["spell_bytes"], 0)
 
     def test_known_false_and_zero_skip_codec_and_provider(self):
@@ -222,3 +223,148 @@ assert not set(names).intersection(sys.modules)
         self.assertEqual(r["filled"]["value"]["betti"], [1, 0, 0])
         self.assertEqual(result["cost"]["actual_calls"], len(rows))
         self.assertEqual(result["cost"]["model_calls"], 0)
+
+
+GRAPH = {"nodes": ["a", "b", "c", "d"], "edges": [
+    ["a", "r", "b"], ["b", "r", "c"], ["a", "r", "c"]]}
+WEIGHTS = [["a", "r", "b", 1], ["b", "r", "c", 2], ["a", "r", "c", 7]]
+RULE_A = {"m_and_bits": [0], "or_clauses": [], "m_not_bits": []}
+RULE_B = {"m_and_bits": [], "or_clauses": [[0, 1]], "m_not_bits": []}
+EXTENDED = [
+    request("chord", "graph.chord_witness", {"edges": GRAPH["edges"][:2]}),
+    request("dom", "graph.dominators", {"edges": GRAPH["edges"], "roots": ["a"], "nodes": ["d"]}),
+    request("shortest", "graph.shortest_path", {"graph": GRAPH, "start": "a", "weights": WEIGHTS}),
+    request("components", "graph.strong_components", {"graph": {"nodes": GRAPH["nodes"],
+        "edges": [["a", "r", "b"], ["b", "r", "a"], ["b", "r", "c"]]}}),
+    request("bipartite", "graph.bipartite", {"graph": GRAPH}),
+    request("forest", "graph.minimum_forest", {"graph": GRAPH, "weights": WEIGHTS}),
+    request("flow", "graph.maximum_flow", {"graph": GRAPH, "source": "a", "sink": "c",
+        "capacities": [["a", "r", "b", 3], ["b", "r", "c", 4], ["a", "r", "c", 2]]}),
+    request("weighted", "statistics.weighted", {"weights": {"a": 2, "b": 3, "c": 5},
+        "observations": {"a": True, "b": False, "c": None}}),
+    request("density", "statistics.density", {"count": 3, "exposure": 2}),
+    request("affine", "statistics.affine_moments", {"mean": 2, "variance": 4, "scale": -3, "offset": 1}),
+    request("variance", "statistics.variance_bound", {"lo": -2, "hi": 6}),
+    request("implies", "logic.mask_implication", {"a": RULE_A, "b": RULE_B}),
+    request("split", "physics.quantity_split", {"amount": 11, "share": 2**47}),
+    request("integral", "calculus.cumulative_integral", {"xs": [0, 1, 2], "ys": [0, 2, 4]}),
+    request("ontology", "ontology.property_violations", {
+        "table": {"properties": {"relations": {"r": {"domain": {"types": ["A"]}}}}},
+        "edges": [{"kind": "r", "source": "a", "target": "b"}],
+        "node_types": {"a": "B", "b": "B"}}),
+]
+
+
+class PropositionBuffTest(unittest.TestCase):
+    def test_catalog_all_have_precise_contracts_and_only_requested_are_packed(self):
+        catalog = buff.catalog()
+        self.assertEqual({r["capability"] for r in CASES + EXTENDED}, {c["id"] for c in catalog})
+        self.assertEqual(len(catalog), 28)
+        for capability in catalog:
+            proposition = capability["proposition"]
+            self.assertTrue(proposition["statement"] and proposition["premises"] and proposition["witness"])
+            self.assertEqual(bool(proposition["formal"]), proposition["proof_status"] == "formal_model_reference")
+            for ref in proposition["formal"]:
+                self.assertRegex(ref["revision"], r"^[0-9a-f]{40}$")
+                self.assertTrue(ref["theorems"])
+        with patch.object(buff, "_load", side_effect=AssertionError("unexpected dispatch")):
+            plan = buff.prepare([EXTENDED[2]], tension=100, portable=True)
+            self.assertEqual(plan["capabilities"], ["graph.shortest_path"])
+            self.assertEqual(plan["manifest"]["scope"], "math-buff/2")
+            self.assertNotIn("weights", plan["rows"][0])
+            self.assertNotIn("graph.maximum_flow", buff_spell.verify(plan["spell"],
+                             buff._manifest(plan["capabilities"]), max_chars=buff.MAX_SPELL_CHARS).decode())
+
+    def test_exact_input_binding_of_reusable_observations(self):
+        req = CASES[0]
+        row = buff.run([req], tension=5)["rows"][0]
+        observation = {"scope": req["scope"], "source": "caller-run/one",
+                        "value": row["value"], "request_sha256": row["request_sha256"]}
+        same = dict(req, id="reused", observation=observation)
+        changed = dict(same, id="changed", arguments={"facts": {"x": 4}, "condition": SCALAR["condition"]})
+        stale = dict(same, id="stale", scope="run/two")
+        unbound = dict(same, id="unbound", observation={k: v for k, v in observation.items() if k != "request_sha256"})
+        with patch.object(buff, "_load", side_effect=AssertionError("unexpected dispatch")):
+            result = buff.run([same, changed, stale, unbound], tension=0)
+        self.assertEqual([r["status"] for r in result["rows"]],
+                         ["provided", "blocked_tension", "blocked_tension", "blocked_tension"])
+        self.assertEqual([r.get("observation_status") for r in result["rows"]],
+                         [None, "request_mismatch", "scope_mismatch", "request_mismatch"])
+        self.assertEqual(result["cost"]["actual_calls"], 0)
+        self.assertIs(buff.run([changed], tension=5)["rows"][0]["value"], False)
+
+    def test_bundled_statistics_and_symbolic_rules(self):
+        rows = EXTENDED[7:12] + [
+            request("reverse", "logic.mask_implication", {"a": RULE_B, "b": RULE_A}),
+            request("oversize", "logic.mask_implication", {"a": dict(RULE_A, m_and_bits=[4096]), "b": RULE_B}),
+            request("overwide", "partition.signatures", {"signatures": [], "width": 13}),
+        ]
+        result = buff.run(rows, tension=100, max_calls=16, max_pack_bytes=16384)
+        actual = {r["id"]: r for r in result["rows"]}
+        self.assertEqual(actual["weighted"]["value"]["weighted"]["rate"], .4)
+        self.assertEqual(actual["density"]["value"]["rate"], 1.5)
+        self.assertEqual(actual["affine"]["value"]["mean"], -5)
+        self.assertEqual(actual["affine"]["value"]["variance"], 36)
+        self.assertEqual(actual["variance"]["value"], 16)
+        self.assertIs(actual["implies"]["value"], True)
+        self.assertIs(actual["reverse"]["value"], False)
+        self.assertEqual(actual["oversize"]["status"], "invalid")
+        self.assertEqual(actual["overwide"]["status"], "invalid")
+        self.assertEqual(result["cost"]["dispatch_attempts"]-result["cost"]["actual_calls"], 2)
+        self.assertEqual(result["cost"]["model_calls"], 0)
+
+    @unittest.skipUnless(os.environ.get("AOI_MATH_BUFF_EXTERNAL") == "1",
+                         "optional external provider checkouts not enabled")
+    def test_graph_algorithms_and_bound_no_witness(self):
+        rows = EXTENDED[:7] + [
+            request("closed", "graph.chord_witness", {"edges": GRAPH["edges"]}),
+            request("two_colors", "graph.bipartite", {"graph": {"nodes": GRAPH["nodes"], "edges": GRAPH["edges"][:2]}}),
+            request("negative", "graph.shortest_path", {"graph": GRAPH, "start": "a",
+                "weights": WEIGHTS[:2]+[["a","r","c",-1]]}),
+            request("dangling", "graph.shortest_path", {"graph": {"nodes": ["a"], "edges": GRAPH["edges"]}, "start": "a"}),
+            request("duplicate_weights", "graph.shortest_path", {"graph": GRAPH, "start": "a",
+                "weights": WEIGHTS + [WEIGHTS[0]]}),
+            request("capacity", "graph.maximum_flow", {"graph": GRAPH,"source":"a","sink":"c",
+                "capacities":[["a","r","b",-1],["b","r","c",4],["a","r","c",2]]}),
+        ]
+        result = buff.run(rows, tension=100, max_calls=32, max_pack_bytes=16384)
+        actual = {r["id"]: r for r in result["rows"]}
+        self.assertEqual(actual["chord"]["value"], [0,1])
+        self.assertEqual(actual["dom"]["value"]["unreachable"], ["d"])
+        self.assertEqual(actual["shortest"]["value"]["distance"], {"a":0,"b":1,"c":3,"d":None})
+        self.assertEqual(actual["components"]["value"], [["a","b"],["c"],["d"]])
+        self.assertEqual(actual["bipartite"]["status"], "computed")
+        self.assertIsNone(actual["bipartite"]["value"])
+        self.assertEqual(actual["forest"]["value"]["weight"], 3)
+        self.assertEqual(actual["forest"]["value"]["components"], 2)
+        self.assertEqual(actual["flow"]["value"]["value"], 5)
+        self.assertEqual(actual["flow"]["value"]["source_side"], ["a"])
+        self.assertEqual(actual["closed"]["status"], "computed")
+        self.assertIsNone(actual["closed"]["value"])
+        self.assertEqual(set(actual["two_colors"]["value"]["left"]), {"a","c","d"})
+        for key in ("negative", "dangling", "duplicate_weights", "capacity"):
+            self.assertEqual(actual[key]["status"], "invalid", actual[key])
+        # A conclusive no-witness result can be reused, but only for this exact snapshot.
+        closed = rows[7]
+        obs = dict(scope=closed["scope"], source="caller", value=None,
+                   request_sha256=actual["closed"]["request_sha256"])
+        cached = buff.run([dict(closed, observation=obs)], tension=0)
+        self.assertEqual(cached["rows"][0]["status"], "provided")
+        self.assertEqual(cached["cost"]["actual_calls"], 0)
+        self.assertEqual(actual["shortest"]["source"]["constructor"]["function"], "Graph")
+
+    @unittest.skipUnless(os.environ.get("AOI_MATH_BUFF_EXTERNAL") == "1",
+                         "optional external provider checkouts not enabled")
+    def test_scientific_and_ontology_examples(self):
+        rows = EXTENDED[12:] + [
+            request("bad_share", "physics.quantity_split", {"amount": 11, "share": 2**48+1}),
+            request("bad_amount", "physics.quantity_split", {"amount": -1, "share": 1}),
+            request("short_samples", "calculus.cumulative_integral", {"xs": [0,1], "ys":[0]}),
+        ]
+        result = buff.run(rows, tension=100, max_calls=16, max_pack_bytes=16384)
+        actual = {r["id"]: r for r in result["rows"]}
+        self.assertEqual(sum(actual["split"]["value"]), 11)
+        self.assertEqual(actual["integral"]["value"], [0,1,4])
+        self.assertEqual(actual["ontology"]["value"][0][0]["property"], "domain")
+        for key in ("bad_share", "bad_amount", "short_samples"):
+            self.assertEqual(actual[key]["status"], "invalid", actual[key])

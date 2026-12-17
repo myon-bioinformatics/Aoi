@@ -4474,10 +4474,19 @@ def lane_targets(root, config, run_all, selected, lane):
     heavy = config.get("heavy", [])
     if lane not in ("main", "heavy") or (lane == "heavy" and (not heavy or run_all == "false")):
         raise LocalCIError("invalid pytest lane")
+    if "pattern" in config:
+        from nagoyalib import load_cli_args
+
+        pattern = config["pattern"]
+        if "suites" in config or not isinstance(pattern, str) or not re.fullmatch(
+                r"tests/[a-zA-Z0-9_]*\{\}[a-zA-Z0-9_]*\.py", pattern):
+            raise LocalCIError("expected one test filename pattern or explicit suites")
     if run_all != "false":
         if len(set(heavy)) != len(heavy):
             raise LocalCIError("duplicate heavy test")
         paths = heavy
+    elif "pattern" in config:
+        paths = load_cli_args().suite_paths(root, run_all, selected, pattern)
     else:
         try:
             names = json.loads(selected)
@@ -4508,8 +4517,14 @@ def run_pytest_lane(root, lane, junitxml):
     report = root / junitxml
     report.parent.mkdir(parents=True, exist_ok=True)
     cli = load_cli_args()
-    command = cli.pytest_command(quiet=True, extra=[*targets, f"--junitxml={report}"])
-    return cli.run_command(command, cwd=root, capture=False).returncode
+    marker = config.get("marker")
+    selection = ["-m", marker] if marker else []
+    command = cli.pytest_command(quiet=True, tb=config.get("tb"), summary=config.get("summary", False),
+                                 extra=[*selection, *targets, f"--junitxml={report}"])
+    status = cli.run_command(command, cwd=root, capture=False).returncode
+    if status is None:
+        raise LocalCIError("pytest has no observed exit status")
+    return status
 
 
 def _localci_parser(prog: str | None = None) -> argparse.ArgumentParser:

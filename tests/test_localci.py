@@ -2366,3 +2366,34 @@ def test_pytest_lane_interpreter_and_native_failure(tmp_path, monkeypatch):
         return na.SimpleNamespace(returncode=5)
     monkeypatch.setattr(cli, "run_command", run)
     assert na.main(args) == 5
+
+
+def test_pattern_lane_uses_checked_suite_paths_and_pytest_options(tmp_path, monkeypatch):
+    import nagoyalib
+
+    cli = nagoyalib.load_cli_args()
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests/test_a.py").touch()
+    config = {"pattern": "tests/test_{}.py"}
+    for selected, expected in (('["a","a"]', ["tests/test_a.py"]), ('["a","missing"]', []),
+                               ('["../a"]', []), ("bad", []), (None, [])):
+        assert na.lane_targets(tmp_path, config, "false", selected, "main") == expected
+    for invalid in ({"pattern": "../{}.py"}, {"pattern": "tests/{}.py", "suites": {}}, {"pattern": "tests/{}.py.py"}):
+        with pytest.raises(na.LocalCIError):
+            na.lane_targets(tmp_path, invalid, "true", None, "main")
+
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.nagoyaction.pytest]\npattern="tests/{}.py"\nmarker="not network"\nsummary=true\ntb="short"\n'
+    )
+    monkeypatch.setenv("UV_PYTHON", f"{sys.version_info.major}.{sys.version_info.minor}")
+    monkeypatch.setenv("RUN_ALL", "false")
+    monkeypatch.setenv("SELECTED_SUITES", '["test_a"]')
+    def run(command, **kwargs):
+        assert list(command.argv)[3:] == ["-q", "--tb", "short", "-ra", "-m", "not network",
+                                         "tests/test_a.py", f"--junitxml={tmp_path / 'result.xml'}"]
+        return na.SimpleNamespace(returncode=5)
+    monkeypatch.setattr(cli, "run_command", run)
+    assert na.run_pytest_lane(tmp_path, "main", "result.xml") == 5
+    monkeypatch.setattr(cli, "run_command", lambda *a, **kw: na.SimpleNamespace(returncode=None))
+    with pytest.raises(na.LocalCIError, match="no observed exit status"):
+        na.run_pytest_lane(tmp_path, "main", "result.xml")

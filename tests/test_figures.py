@@ -846,3 +846,19 @@ def test_multi_series_figure_renders_svg_and_rejects_bad_inputs():
     for bad in ([], [{"x": [1, 2], "y": [1]}], [{"x": [1], "y": [1], "mode": "bad"}], [{"x": [float("nan")], "y": [1]}]):
         with pytest.raises(ValueError):
             multi_series_figure(bad)
+
+
+def test_archify_tree_preserves_parentage_and_labels():
+    tree = research_report.archify_tree
+    result = tree(["n1", "水", "case"], [("n1", "水"), ("水", "case")], title="条件")
+    assert result == {"schema_version": 1, "diagram_type": "tree", "meta": {"title": "条件"},
+                      "nodes": [{"id": "n1", "label": "n1"},
+                                {"id": "n1_", "label": "水", "parent": "n1"},
+                                {"id": "case", "label": "case", "parent": "n1_"}]}
+    for edges in ([], [("a", "b"), ("b", "c"), ("a", "c")], [("a", "b"), ("a", "b")],
+                  [("a", "b"), ("b", "a")], [("a", "b"), ("b", "missing")]):
+        with pytest.raises(ValueError):
+            tree(["a", "b", "c"], edges, title="bad")
+    graph = dict(nodes=["a", "b"], edges=[("a", "b")], node_labels={"a": "入口", "b": "出口"}, title="経路")
+    assert tree(**graph)["nodes"][1]["label"] == "出口"
+    assert research_report.graph_figure(**graph)["data"]

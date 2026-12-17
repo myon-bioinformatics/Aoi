@@ -282,26 +282,20 @@ def observe(page, report):
     baseline_port = horizontal_scroll_checkpoint(scroller)
     assert baseline_port["ok"] and baseline_port["height"] > 0, baseline_port
     try:
-        scroller.evaluate("""e => {
-            e.style.setProperty("box-sizing", "border-box", "important");
-            e.style.setProperty("height", "0px", "important");
-            e.style.setProperty("min-height", "0px", "important");
-            e.style.setProperty("padding", "0px", "important");
-            e.style.setProperty("border", "1px solid", "important");
-            e.style.setProperty("overflow", "auto", "important");
-        }""")
-        port = horizontal_scroll_checkpoint(scroller)
-        assert port["visible"] and port["restored"], port
-        assert port["height"] == 0 and port["width"] > 0, port
-        assert port["extent"] >= port["width"] and port["overflow_y"] == "auto", port
-        assert "vertical_clipping" not in port["failed"], port
-        assert not port["ok"] and "empty_scrollport" in port["failed"], port
-        assert svg.evaluate("e => e.outerHTML") == original
-        report["faults"]["empty_scrollport"] = port
+        with temporary_style(scroller, {
+            "box-sizing": "border-box", "height": "0px", "min-height": "0px",
+            "padding": "0px", "border": "1px solid", "overflow": "auto",
+        }, priority="important"):
+            port = horizontal_scroll_checkpoint(scroller)
+            assert port["visible"] and port["restored"], port
+            assert port["height"] == 0 and port["width"] > 0, port
+            assert port["extent"] >= port["width"] and port["overflow_y"] == "auto", port
+            assert "vertical_clipping" not in port["failed"], port
+            assert not port["ok"] and "empty_scrollport" in port["failed"], port
+            assert svg.evaluate("e => e.outerHTML") == original
+            report["faults"]["empty_scrollport"] = port
     finally:
         scroller.evaluate("""(e, state) => {
-            if (state[1] === null) e.removeAttribute("style");
-            else e.setAttribute("style", state[1]);
             e.scrollTo({left:state[2],top:state[3],behavior:"instant"});
         }""", before_scroll)
     assert scroller.evaluate("e => [e.outerHTML, e.getAttribute(\"style\"), e.scrollLeft, e.scrollTop]") == before_scroll

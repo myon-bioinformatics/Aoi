@@ -361,3 +361,51 @@ math検査時間を既存NagoyActionで換算し、共有help読み込みは別�
 完全復元可能な圧縮と混同しない。固定help・限定候補・固定ゴールの
 実験であって、未知ツールの探索、自然言語全般の自動実行、
 実行引数値や副作用の妥当性は未検証。
+
+
+### 双方向のoption改善（help-selection/2）
+
+上記の旧版v1の観測は変更しない。固定NagoyAction
+[`1a0ea078`](https://github.com/myon-bioinformatics/NagoyAction/blob/1a0ea07820890a2c0d22f549ca3b4cb39760bde4/nagoyaction.py)
+のソースblob `70730541800d9c5f8e1fe0b92341f06e4e826525` の
+`_retry_projection` を再確認した。旧版のexecute_retryの正解ラベルは
+**runtime制約に反していた**：runのretryはtextモード専用で、
+`--json` や `--format json` を併用できない。
+v2は当該ゴールをnoneに訂正し、正常なtext retryを別ケースとして追加する。
+古いv1の精度値とv2の精度値は同一母集団として比較しない。
+
+提供元の[NagoyAction #202](https://github.com/myon-bioinformatics/NagoyAction/pull/202)
+は実行時とhelpのretry排他条件を同一宣言から生成し、show/runの意味と
+診断コマンドの依存条件をhelpで明記する。旧版の固定helpを上書きせず、
+今回の試験ではその旧版に対するソースレビュー済みの制約だけを追加データとして扱う。
+新しいhelpのOLNM取得・vendor追従は別観測であり、ここでは未実施。
+
+既存の3条件に、名前/説明付きの提示と自由名/短いID選択を直交させた
+3条件を追加する。説明付きは実helpからoption構文・折り返された説明文を
+抽出し、固定ソースのretry preflightを併記する。短いIDはすべての
+観測option名の和集合から決定的に生成し、JSON Schemaのenumにする。
+正解集合で選択範囲を絞らない。IDを元の名前に復号して採点し、
+未知・重複IDを修復しない。6ケース×6条件×2反復 = 72推論、
+同じ候補で5テンション = 360観測（旧250観測は別途維持）。
+
+| 提示 | 自由な長いoption名 | 既知の短いID |
+| --- | --- | --- |
+| 名前のみ | declared_help | declared_ids |
+| 説明・レビュー済み制約 | semantic_help | semantic_ids |
+
+全条件に共通の検証として、宣言集合への包含に加え、必要なときだけ
+`contains_all`（診断はretryを必要とする）と `disjoint`（runのretryの
+排他条件）を既存math_buff/PythDRagorasで検査する。既知の名前でも
+contradictionになり得る。値がない `--format` はrunのretryとの併用を
+needs_valueとする。残る制約・引数値・実行可能性・権限は未証明である。
+低テンションの呼出はゼロ、20以上の呼出数は必要命題の数に依存する。
+
+別の `structured_cover` は自由文からの推論ではない。明示された要求6件と
+レビュー済みの小さなoption能力集合から、依存条件を要求に加え、retryが必須の
+runでは排他候補を除外して、正規提供元の `collection.cover` で完全・厳密な
+最小個数の被覆だけを採用する。JSON出力の `--format json` と `--json`
+は代替候補だが、専用スイッチの要求は後者のみを満たす。100でのみ被覆を計算し、
+不完全被覆は選択結果nullとする。0/5/20/50は関数呼出0。全件モデル0、
+トークン0、実コマンド実行0。最小性の範囲は明示的にレビューした候補集合であり、
+任意CLIの自由文解釈や実行安全性を保証しない。別途の実測GGUF結果および
+電力実測値をここから推定しない。

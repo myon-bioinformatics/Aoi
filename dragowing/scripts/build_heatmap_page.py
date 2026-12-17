@@ -2,7 +2,7 @@
 scripts/build_heatmap_page.py`` writes it to stdout).
 
 Its parts are PySaiyanWeBoo's, the pinned ``pysaiyanweboo`` (📦 the ``pages`` group in pyproject.toml): the stylesheet (``bundle_css``), the theme switch, the stat tiles and the browser modules (ui.js,
-scroll.js, records.js for the drafts, imagestudio.js for PNG Base64 and heatmap colors). The lazy Excel path uses the same PSWB/MAKIMONO Python room and pinned Ironmate sources. Only the heatmap controls,
+scroll.js, records.js for the drafts, imagestudio.js for heatmap colors). The lazy Excel path uses the same PSWB/MAKIMONO Python room and pinned Ironmate sources. Only the heatmap controls,
 axes, and other page-specific behavior live here; the browser matrix parser is the existing PSWB imagestudio module.
 """
 import json
@@ -21,7 +21,6 @@ HEATMAP_CSS = """@layer components{
 .hm-head .ui-muted{margin:0}
 .hm-head .ui-layout-switch{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0;border:0;padding:0}
 .hm-source{width:100%;box-sizing:border-box;font-family:var(--ui-font-mono);min-height:7.5rem;resize:vertical}
-.hm-mono{width:100%;box-sizing:border-box;font-family:var(--ui-font-mono)}
 [data-heatmap-workspace]{align-items:start}[data-heatmap-workspace]>*{min-width:0}
 .hm-grid{margin:.75rem 0}
 .hm-grid label{display:block}
@@ -56,9 +55,9 @@ a.ui-button{display:inline-flex;align-items:center;text-decoration:none;box-sizi
 
 
 # 🧩 Named PSWB exports used by this page; scroll.js also binds [data-ui-scroll] on load.
-MODULES = (("ui.js", ("copyText", "bindTheme")), ("scroll.js", ("refreshScroll",)), ("records.js", ("bindDrafts", "downloadText")),
+MODULES = (("ui.js", ("copyText", "bindTheme")), ("scroll.js", ("refreshScroll",)), ("records.js", ("bindDrafts",)),
            ("theme.js", ("contrast",)), ("async-task.js", ("pythonRoom",)),
-           ("imagestudio.js", ("heatmapColor", "pngPayload", "matrix", "textLayout", "textFont")))
+           ("imagestudio.js", ("heatmapColor", "matrix", "textLayout", "textFont")))
 
 PAGE = r"""<!doctype html>
 <html lang="ja">
@@ -73,7 +72,7 @@ PAGE = r"""<!doctype html>
 <header class="hm-head">
   <div>
     <h1 class="ui-title">🌡️ ヒートマップ</h1>
-    <p class="ui-muted">数値行列・CSV/TSV・Plotly heatmap JSON から、端末内で SVG / PNG / Base64 / Image Studio のシーン JSON を作成します。</p>
+    <p class="ui-muted">セルの数値・数式から表を作成しヒートマップをプレビュー。</p>
   </div>
   __THEME_SWITCH__
 </header>
@@ -143,7 +142,7 @@ PAGE = r"""<!doctype html>
       <label><input type="checkbox" id="reverse-palette" data-ui-draft="reverse"> 配色を反転</label>
       <label><input type="checkbox" id="transpose" data-ui-draft="transpose"> 転置（行⇄列）</label>
       <label><input type="checkbox" id="flip-y" data-ui-draft="flip-y"> 上下反転</label>
-      <label><input type="checkbox" id="export-axes" data-ui-draft="export-axes" checked> SVG/PNG に軸ラベル・凡例を含める</label>
+      <label><input type="checkbox" id="export-axes" data-ui-draft="export-axes" checked> 軸ラベル・凡例を表示</label>
     </div>
     <div class="ui-studio-row hm-actions">
       <button class="ui-button hm-primary" type="submit" id="draw-btn">描画</button>
@@ -184,42 +183,15 @@ PAGE = r"""<!doctype html>
   </details>
 </section>
 
-<section class="ui-panel" aria-labelledby="export-heading">
-  <h2 id="export-heading">エクスポート・Image Studio 連携</h2>
+<div>
   <p id="downloads" class="ui-studio-row hm-actions"></p>
-  <p class="ui-muted">CSV は表示順の計算値。Excel・行列 JSON は元の行列順で式とラベルを保存します（A1 は Excel の B2）。Excel は初回のみ既存の Python 実行環境を読み込みます。</p>
   <button type="button" class="ui-button" id="xlsx-save" data-chrome-io="📊 Excel" disabled>Excel を保存</button>
   <div class="ui-studio-row hm-actions" id="copy-actions" hidden>
-    <button type="button" class="ui-button" id="copy-svg" data-chrome-io="📋 SVG">SVG をコピー</button>
-    <button type="button" class="ui-button" id="copy-scene" data-chrome-io="📋 シーン JSON">シーン JSON をコピー</button>
     <button type="button" class="ui-button" id="copy-csv" data-chrome-io="📋 CSV">CSV をコピー</button>
     <button type="button" class="ui-button" id="copy-md" data-chrome-io="📋 Markdown 表">Markdown 表をコピー</button>
     <span class="ui-muted" id="copy-status" role="status" aria-live="polite"></span>
   </div>
-  <div id="raster" hidden>
-    <div class="ui-studio-row hm-actions">
-      <label>PNG の長辺 <select class="ui-input" id="size" data-ui-draft="size"><option>512</option><option selected>1024</option><option>2048</option></select> px</label>
-      <button type="button" class="ui-button hm-primary" id="png" data-chrome-io="🖼 PNG">PNG を保存</button>
-      <button type="button" class="ui-button" id="base64">PNG を Base64 表示</button>
-    </div>
-    <details class="hm-details" id="b64panel">
-      <summary>Base64（Image Studio や資料への貼り付け用）</summary>
-      <div class="ui-studio-row hm-actions">
-        <label>形式 <select class="ui-input" id="b64mode"><option value="dataUri">PNG data URI</option><option value="base64">Base64 のみ</option></select></label>
-        <button type="button" class="ui-button" id="b64copy">Base64 をコピー</button>
-        <button type="button" class="ui-button" id="b64save">テキストで保存</button>
-      </div>
-      <textarea class="ui-input hm-mono" id="b64text" rows="4" readonly aria-label="PNG Base64"></textarea>
-      <p class="ui-muted" id="b64status" role="status"></p>
-    </details>
-  </div>
-  <div class="ui-card">
-    <div class="ui-studio-row hm-actions">
-      <a class="ui-button" href="https://myon-bioinformatics.github.io/tools/#image-studio">🖼️ シーン JSON を Image Studio で開く ↗</a>
-    </div>
-    <p class="ui-muted">ダウンロードした <code>scene.json</code>（<code>ironmate-image-studio/1</code>）を Image Studio の「開く」で読み込み、図形や注釈を重ねられます。配色はシーンに保存され、配色対応の Image Studio で再現できます。CLI 生成: <code>python -S dragowing.py --heatmap matrix.json &gt; scene.json</code></p>
-  </div>
-</section>
+</div>
 </section>
 </div>
 </main>
@@ -266,7 +238,6 @@ SCRIPT = r"""(() => {
 
   const urls = [];
   let lastState = null;
-  let lastPngPayload = null;
   let excelRoom = null, excelBusy = false;
 
   function setStatus(text, isError = false) {
@@ -277,22 +248,17 @@ SCRIPT = r"""(() => {
   }
 
   function clearOutput() {
-    el("raster").hidden = true;
     el("stats").hidden = true;
     el("legend").hidden = true;
     el("cell-info").hidden = true;
     el("table-details").hidden = true;
     el("copy-actions").hidden = true;
-    el("b64panel").open = false;
-    el("b64text").value = "";
-    el("b64status").textContent = "";
     el("copy-status").textContent = "";
     el("view").replaceChildren();
     el("downloads").replaceChildren();
     el("data-table").replaceChildren();
     lastState = null;
     el("xlsx-save").disabled = true;
-    lastPngPayload = null;
     for (const url of urls.splice(0)) URL.revokeObjectURL(url);
   }
 
@@ -637,7 +603,7 @@ SCRIPT = r"""(() => {
     }
 
     // PSWB owns word/grapheme wrapping; the attached SVG supplies real font metrics.
-    // No canvas is allocated until the user requests a PNG.
+    // The preview uses SVG text metrics without allocating a canvas.
     svg.setAttribute("xmlns", svgNS);
     el("view").append(svg);
     // Keep whitespace identical in SVG measurement, preview, and standalone XML export.
@@ -790,26 +756,6 @@ SCRIPT = r"""(() => {
     return svg;
   }
 
-  function serializeSVGForExport(svg, { widthPx, heightPx } = {}) {
-    const copy = svg.cloneNode(true);
-    const vb = svg.viewBox.baseVal;
-    copy.style.maxWidth = "";
-    copy.setAttribute("width", String(widthPx ?? vb.width));
-    copy.setAttribute("height", String(heightPx ?? vb.height));
-    for (const node of copy.querySelectorAll("rect[data-selected]")) node.removeAttribute("data-selected");
-    for (const node of copy.querySelectorAll("rect[tabindex]")) node.removeAttribute("tabindex");
-    for (const node of copy.querySelectorAll("[data-axis-text]")) {
-      node.setAttribute("fill", "#111827");
-      node.setAttribute("stroke", "#FFFFFF");
-      node.setAttribute("stroke-width", "2.5");
-      node.setAttribute("paint-order", "stroke");
-      node.removeAttribute("data-axis-text");
-    }
-    for (const node of copy.querySelectorAll("rect[stroke='currentColor']")) {
-      node.setAttribute("stroke", "#4B5563");
-    }
-    return new XMLSerializer().serializeToString(copy);
-  }
 
   function renderStatsAndLegend(data, paletteLabel) {
     const values = data.z.flat().filter(v => v !== null);
@@ -931,72 +877,6 @@ SCRIPT = r"""(() => {
     for (const field of drafts) field.dispatchEvent(new Event("input"));
   }
 
-  async function renderPNGBlob(svg) {
-    const { width, height } = svg.viewBox.baseVal;
-    const scale = Number(el("size").value) / Math.max(width, height);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const source = serializeSVGForExport(svg, { widthPx: canvas.width, heightPx: canvas.height });
-    const sourceURL = URL.createObjectURL(new Blob([source], { type: "image/svg+xml" }));
-    try {
-      const image = new Image();
-      image.src = sourceURL;
-      await image.decode();
-      canvas.getContext("2d").drawImage(image, 0, 0);
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-      if (!blob) fail("PNGを生成できませんでした");
-      return blob;
-    } finally {
-      URL.revokeObjectURL(sourceURL);
-    }
-  }
-
-  el("png").onclick = async () => {
-    const button = el("png");
-    const svg = el("view").querySelector("svg");
-    if (!svg || button.disabled) return;
-    button.disabled = true;
-    try {
-      const blob = await renderPNGBlob(svg);
-      if (!svg.isConnected) return;
-      const link = document.createElement("a");
-      link.download = "heatmap.png";
-      link.href = URL.createObjectURL(blob);
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    } catch (error) {
-      if (svg.isConnected) setStatus(error.message, true);
-    } finally {
-      button.disabled = false;
-    }
-  };
-
-  function updateBase64Text() {
-    if (!lastPngPayload) return;
-    el("b64text").value = el("b64mode").value === "base64" ? lastPngPayload.base64 : lastPngPayload.dataUri;
-  }
-
-  el("base64").onclick = async () => {
-    const button = el("base64");
-    const svg = el("view").querySelector("svg");
-    if (!svg || button.disabled) return;
-    button.disabled = true;
-    try {
-      const blob = await renderPNGBlob(svg);
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      lastPngPayload = ui.pngPayload(bytes);   // 🔡 PySaiyanWeBoo
-      updateBase64Text();
-      el("b64status").textContent = `PNG ${bytes.length.toLocaleString("en-US")} bytes`;
-      el("b64panel").open = true;
-    } catch (error) {
-      el("b64status").textContent = error.message;
-    } finally {
-      button.disabled = false;
-    }
-  };
-  el("b64mode").onchange = updateBase64Text;
-
   async function doCopy(text, label) {
     if (!text) return;
     try {
@@ -1006,30 +886,10 @@ SCRIPT = r"""(() => {
       el("copy-status").textContent = `${label}をコピーできませんでした。`;
     }
   }
-  el("copy-svg").onclick = () => lastState && doCopy(lastState.svgText, "SVG");
-  el("copy-scene").onclick = () => lastState && doCopy(lastState.sceneText, "シーンJSON");
   el("copy-csv").onclick = () => lastState && doCopy(lastState.csvText, "CSV");
   el("copy-md").onclick = () => lastState && doCopy(lastState.mdText, "Markdown 表");
   el("add-row").onclick = () => sheet && growSheet(1, 0);
   el("add-col").onclick = () => sheet && growSheet(0, 1);
-  el("b64copy").onclick = async () => {
-    const text = el("b64text").value;
-    if (!text) return;
-    try {
-      await ui.copyText(text);
-      el("b64status").textContent = "コピーしました。";
-    } catch {
-      el("b64text").focus();
-      el("b64text").select();
-      el("b64status").textContent = "自動コピーできないため選択しました。手動でコピーしてください。";
-    }
-  };
-  el("b64save").onclick = () => {
-    const text = el("b64text").value;
-    if (!text) return;
-    ui.downloadText("heatmap.base64.txt", text, "text/plain");
-  };
-
   function draw() {
     clearOutput();
     try {
@@ -1067,26 +927,18 @@ SCRIPT = r"""(() => {
 
       const includeAxes = el("export-axes").checked;
       const colors = cellColors(data);
-      const svg = buildSVG(data, includeAxes, colors);
+      buildSVG(data, includeAxes, colors);
 
       const rows = data.z.length, cols = data.xlabels.length;
-      const layer = { id: "heatmap", kind: "heatmap", name: "Heatmap", x: 80, y: 90, w: 1120, h: 520, rotation: 0, opacity: 1, ...data, palette: [...PALETTE] };
-      const scene = { schema: "ironmate-image-studio/1", width: 1280, height: 720, background: "#FFFFFF", layers: [layer], source };
-      const sceneText = JSON.stringify(scene, null, 2);
-      const svgText = serializeSVGForExport(svg);
       const csvText = toCSV(data);
-      lastState = { sceneText, svgText, csvText, mdText: toMarkdown(data), rawMatrix };
+      lastState = { csvText, mdText: toMarkdown(data), rawMatrix };
       el("xlsx-save").disabled = excelBusy;
-
-      download("scene.json", new Blob([sceneText], { type: "application/json" }), "🧩 シーン JSON");
-      download("heatmap.svg", new Blob([svgText], { type: "image/svg+xml" }), "🖼 SVG");
       download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));
       download("matrix.json", new Blob([JSON.stringify(rawMatrix)], { type: "application/json" }), "行列 JSON（元の順序・数式付き）");
 
       renderStatsAndLegend(data, paletteLabel);
       renderTable(data, colors, el("transpose").checked, el("flip-y").checked);
       el("copy-actions").hidden = false;
-      el("raster").hidden = false;
       setStatus(`${rows}行 × ${cols}列 · ${paletteLabel} · ${data.levels ? data.levels + "段階" : "連続色"}`
         + (evaluated.formulas ? ` · 🧮 式 ${evaluated.formulas}` : ""));
       saveDraft();
@@ -1130,11 +982,10 @@ SCRIPT = r"""(() => {
     el("transpose").checked = false;
     el("flip-y").checked = false;
     el("export-axes").checked = true;
-    el("size").value = "1024";
     draw();
   };
 
-  // Existing shared worker; no Python runtime load on ordinary CSV/SVG use.
+  // Existing shared worker; no Python runtime load on ordinary table editing.
   async function excelCall(name, arg) {
     if (location.protocol === "file:") fail("Excel の入出力は HTTP(S) で開いてください");
     if (!excelRoom?.ready) {

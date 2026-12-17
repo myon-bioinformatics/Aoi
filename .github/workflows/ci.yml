@@ -44,14 +44,7 @@ jobs:
           fetch-depth: 2
       - id: scope
         name: Detect changes to the pinned model integration
-        shell: bash
-        run: |
-          file=.github/workflows/ci.yml
-          if ! git rev-parse --verify HEAD^ >/dev/null || ! diff -q \
-            <(git show "HEAD^:$file" | sed -n '/^  model-integration:/,/^  lab-integration:/p; /AOI_LAB_SHA: /p') \
-            <(sed -n '/^  model-integration:/,/^  lab-integration:/p; /AOI_LAB_SHA: /p' "$file"); then
-            echo "model=true" >> "$GITHUB_OUTPUT"
-          fi
+        run: python3 scripts/model_integration.py scope
       - name: Resolve parent main
         id: parent
         env:
@@ -306,26 +299,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: .test-deps/lab
           repository: myon-bioinformatics/MAKIMONO
           ref: ${{ env.AOI_LAB_SHA }}
           persist-credentials: false
-      - name: Run paired measurements on one pinned server
-        shell: bash
-        run: |
-          test "$(git rev-parse HEAD)" = "$AOI_LAB_SHA"
-          mkdir -p results
-          echo "$GITHUB_SHA $GITHUB_RUN_ID $GITHUB_RUN_ATTEMPT $AOI_LAB_SHA" > results/source.txt
-          model="$RUNNER_TEMP/model.gguf"
-          python3 scripts/fetch_tiny_cpu_gguf.py "$model"
-          cp "$model.provenance.json" results/
-          digest=$(python3 -c 'from scripts.fetch_tiny_cpu_gguf import DEFAULT_SHA256; print(DEFAULT_SHA256)')
-          image=$(python3 -c 'from makimonolib.compaction_gguf_benchmark import EXPECTED_IMAGE; print(EXPECTED_IMAGE)')
-          id=$(docker run -d -p 127.0.0.1:8080:8080 -v "$model:/model.gguf:ro" "$image" \
-            -m /model.gguf --host 0.0.0.0 --port 8080 -c 8192 -np 1 -t 2)
-          trap 'docker rm -f "$id" >/dev/null' EXIT
-          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors --max-time 3 http://127.0.0.1:8080/health
-          python3 -m makimonolib.compaction_gguf_benchmark --model-file "$model" \
-            --expected-sha256 "$digest" --trials 2 --out results/paired.json
+      - run: python3 scripts/ci_checks.py verify-checkout --checkout .test-deps/lab --sha "$AOI_LAB_SHA"
+      - run: python3 scripts/model_integration.py measure
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

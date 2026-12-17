@@ -777,12 +777,12 @@ def test_real_model_uses_one_pinned_provider_and_scoped_receipt():
     model = _job('model-integration')
     assert "needs.vendor-dispatch.outputs.model == 'true'" in model
     assert 'ref: ${{ env.AOI_LAB_SHA }}' in model
-    assert 'test "$(git rev-parse HEAD)" = "$AOI_LAB_SHA"' in model
-    assert model.count('docker run ') == 1
-    assert 'docker rm -f "$id"' in model
-    assert '127.0.0.1:8080:8080' in model
-    assert 'scripts/fetch_tiny_cpu_gguf.py' in model
-    assert 'makimonolib.compaction_gguf_benchmark' in model
-    assert '--expected-sha256 "$digest" --trials 2' in model
-    assert '$GITHUB_SHA $GITHUB_RUN_ID $GITHUB_RUN_ATTEMPT $AOI_LAB_SHA' in model
+    assert 'verify-checkout --checkout .test-deps/lab --sha "$AOI_LAB_SHA"' in model
+    assert 'python3 scripts/model_integration.py measure' in model
     assert 'path: results/' in model
+    from model_integration import model_scope
+    workflow = CI.read_text(encoding="utf-8")
+    expected = model_scope(workflow)
+    assert expected == model_scope(workflow + "\n# unrelated change")
+    for needle in ("  AOI_LAB_SHA: ", "model_integration.py measure"):
+        assert expected != model_scope(workflow.replace(needle, needle + "changed"))

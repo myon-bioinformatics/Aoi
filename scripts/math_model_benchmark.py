@@ -1,7 +1,7 @@
 """Aoi-specific factorial experiment; math dispatch and GGUF transport stay with their owners."""
 from __future__ import annotations
 
-import hashlib, json, math, statistics, time
+import hashlib, json, statistics, time
 
 from scripts import math_buff
 
@@ -40,63 +40,31 @@ def cases():
     ]
 
 
-def math_context(case, tension):
+def math_context(case, tension, *, direct=False):
     request = case["request"]
-    plan = math_buff.prepare([request], tension=tension, portable=True)
-    result = math_buff.run([request], tension=tension, spell=plan["spell"])
-    row = result["rows"][0]
+    if direct:
+        result = math_buff.answer(request, case["presentation"], tension=tension)
+        row = result["row"]
+        answer = result["answer"]
+    else:
+        plan = math_buff.prepare([request], tension=tension, portable=True)
+        result = math_buff.run([request], tension=tension, spell=plan["spell"])
+        row = result["rows"][0]
+        answer = None
     if tension < case["threshold"]:
-        if row["status"] != "blocked_tension" or result["cost"]["actual_calls"] != 0:
+        if row["status"] != "blocked_tension" or result["cost"]["actual_calls"] != 0 or answer is not None:
             raise ValueError("blocked capability reached a provider")
         context = None
     else:
         expected_status = "unknown" if case["id"] == "missing" else "computed"
         if (row["status"] != expected_status or result["cost"]["actual_calls"] != 1
-                or result["spell_verified"] is not True):
+                or result["spell_verified"] is not True or (direct and answer is None)):
             raise ValueError("selected math capability did not execute and verify")
         # Only actual provider observations, never the model's oracle, enter the prompt.
-        context = json.dumps({"capability": row["capability"], "status": row["status"],
-                              "value": row["value"]}, ensure_ascii=False, sort_keys=True)
+        context = None if direct else json.dumps({"capability": row["capability"], "status": row["status"],
+                                                 "value": row["value"]}, ensure_ascii=False, sort_keys=True)
     return context, {"row": row, "cost": result["cost"],
-                     "spell_verified": result["spell_verified"]}
-
-
-def direct_answer(request, presentation, receipt):
-    """Project a same-call verified provider result, not a model or oracle answer.
-
-    This is a narrow structured-result contract, not free-text intent detection.
-    Return None for insufficient tension; invalid/unavailable/ambiguous results fail closed.
-    """
-    row = receipt["row"]
-    if any(row.get(key) != request[key] for key in ("id", "scope", "capability")):
-        raise ValueError("math receipt identity mismatch")
-    if row["status"] == "blocked_tension":
-        if receipt["cost"]["actual_calls"] != 0:
-            raise ValueError("blocked receipt has provider calls")
-        return None
-    if receipt["spell_verified"] is not True or receipt["cost"]["actual_calls"] != 1:
-        raise ValueError("unverified math receipt")
-    if row.get("status") == "unknown":
-        if presentation == "tri_state" and request["capability"] == "scalar.condition" and row.get("value") is None:
-            return "UNKNOWN"
-        raise ValueError("unknown result cannot be projected")
-    if row.get("status") != "computed":
-        raise ValueError("non-conclusive math receipt")
-    value = row["value"]
-    if presentation in ("boolean", "tri_state") and request["capability"] == "scalar.condition" and type(value) is bool:
-        return "TRUE" if value else "FALSE"
-    if presentation == "rate" and request["capability"] == "statistics.proportion" and type(value) is dict:
-        rate = value.get("rate")
-        if type(rate) in (int, float) and math.isfinite(rate) and 0 <= rate <= 1:
-            return json.dumps(rate)
-    if (presentation == "integer" and request["capability"] == "statistics.variance_bound"
-            and type(value) in (int, float) and math.isfinite(value) and value >= 0 and value == int(value)):
-        return str(int(value))
-    if presentation == "minimum_cover_size" and request["capability"] == "collection.cover" and type(value) is dict:
-        size = value.get("size")
-        if value.get("complete") is True and value.get("method") == "exact" and type(size) is int and size >= 0:
-            return str(size)
-    raise ValueError("result does not satisfy presentation contract")
+                     "spell_verified": result["spell_verified"]}, answer
 
 
 def run_matrix(post, history, plan, score, energy, *, context_window, repeats=2):
@@ -122,9 +90,7 @@ def run_matrix(post, history, plan, score, energy, *, context_window, repeats=2)
                     context = None
                     if buff:
                         math_start = time.perf_counter_ns()
-                        context, math_receipt = math_context(case, tension)
-                        if direct_mode:
-                            answer = direct_answer(case["request"], case["presentation"], math_receipt)
+                        context, math_receipt, answer = math_context(case, tension, direct=direct_mode)
                         math_ns = time.perf_counter_ns() - math_start
                     if answer is not None:
                         # No chat construction, compaction, tokenizer, or model request is needed.

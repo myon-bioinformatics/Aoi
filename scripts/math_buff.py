@@ -1,6 +1,6 @@
 """Baikiruto: select a bounded math capability pack and lazily invoke existing providers.
 
-JSONL stdin actions: catalog, prepare, run. Model output is a request, never
+JSONL stdin actions: catalog, prepare, run, answer. Model output is a request, never
 Python code or evidence. Local configured provider checkouts must be trusted.
 """
 from __future__ import annotations
@@ -505,6 +505,74 @@ def run(requests, *, tension=0, max_calls=8, max_pack_bytes=4096, spell=None,
     return result
 
 
+_PRESENTATIONS = {
+    "boolean": "scalar.condition",
+    "tri_state": "scalar.condition",
+    "rate": "statistics.proportion",
+    "integer": "statistics.variance_bound",
+    "minimum_cover_size": "collection.cover",
+}
+
+
+def _direct_projection(request, presentation, receipt):
+    """Project only a receipt obtained by answer in this call."""
+    row = receipt["row"]
+    if any(row.get(key) != request[key] for key in ("id", "scope", "capability")):
+        raise ValueError("math receipt identity mismatch")
+    if row["status"] == "blocked_tension":
+        if receipt["cost"]["actual_calls"] != 0:
+            raise ValueError("blocked receipt has provider calls")
+        return None
+    if receipt["spell_verified"] is not True or receipt["cost"]["actual_calls"] != 1:
+        raise ValueError("unverified math receipt")
+    if row.get("status") == "unknown":
+        if presentation == "tri_state" and request["capability"] == "scalar.condition" and row.get("value") is None:
+            return "UNKNOWN"
+        raise ValueError("unknown result cannot be projected")
+    if row.get("status") != "computed":
+        raise ValueError("non-conclusive math receipt")
+    value = row["value"]
+    if presentation in ("boolean", "tri_state") and request["capability"] == "scalar.condition" and type(value) is bool:
+        return "TRUE" if value else "FALSE"
+    if presentation == "rate" and request["capability"] == "statistics.proportion" and type(value) is dict:
+        rate = value.get("rate")
+        if type(rate) in (int, float) and math.isfinite(rate) and 0 <= rate <= 1:
+            return json.dumps(rate)
+    if (presentation == "integer" and request["capability"] == "statistics.variance_bound"
+            and type(value) in (int, float) and math.isfinite(value) and value >= 0 and value == int(value)):
+        return str(int(value))
+    if presentation == "minimum_cover_size" and request["capability"] == "collection.cover" and type(value) is dict:
+        size = value.get("size")
+        if value.get("complete") is True and value.get("method") == "exact" and type(size) is int and size >= 0:
+            return str(size)
+    raise ValueError("result does not satisfy presentation contract")
+
+
+def answer(request, presentation, *, tension=0, max_calls=8, max_pack_bytes=4096,
+           priority=None):
+    """Return a direct typed answer or a tension-only fallback with its receipt.
+
+    Accept a structured request, never a caller-supplied observation or receipt.
+    Issue and verify the selected portable spell before the provider call.
+    No model, free-text intent inference, or external observation is authoritative.
+    """
+    if type(request) is not dict or "observation" in request:
+        raise ValueError("answer requires a request without caller observation")
+    spec, arguments, _ = _request(request)
+    if type(presentation) is not str or _PRESENTATIONS.get(presentation) != request["capability"]:
+        raise ValueError("presentation does not match registered capability")
+    if not set(spec["required"]) <= arguments.keys():
+        raise ValueError("answer requires all input arguments")
+    options = dict(tension=tension, max_calls=max_calls, max_pack_bytes=max_pack_bytes,
+                   priority=priority)
+    plan = prepare([request], portable=True, **options)
+    result = run([request], spell=plan["spell"], **options)
+    receipt = {"row": result["rows"][0], "cost": result["cost"],
+               "spell_verified": result["spell_verified"]}
+    value = _direct_projection(request, presentation, receipt)
+    return dict(route="fallback" if value is None else "direct", answer=value, **receipt)
+
+
 def _unique_object(pairs):
     value = {}
     for key, item in pairs:
@@ -535,6 +603,8 @@ def main():
                 value = prepare(**record)
             elif action == "run":
                 value = run(**record)
+            elif action == "answer":
+                value = answer(**record)
             else:
                 raise ValueError("unknown action")
             print(_bytes(value).decode())

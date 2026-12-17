@@ -11,18 +11,10 @@ def load_cli_args():
 
 
 def load_model_provider():
-    """Load the pinned MAKIMONO modules against the existing CCCC copy."""
-    import sys
-    import types
+    """Load the pinned MAKIMONO package via the shared source-checked loader."""
     from importlib import import_module
     from pathlib import Path
 
-    root = Path(__file__).resolve().parents[1] / "vendor"
-    name = "nagoyaction_makimonolib"
-    package = types.ModuleType(name)
-    package.__path__ = [str(root)]
-    if sys.modules.setdefault(name, package).__path__ != package.__path__:
-        raise ImportError("unexpected model provider path")
-    sys.modules[name + "._cacherecycle"] = load_cli_args().load_vendored(
-        "nagoyaction_cacherecycle", root / "cacherecycle.py")
-    return import_module(name + ".model_prepare"), import_module(name + ".model_runtime")
+    source = Path(__file__).resolve().parents[1] / "vendor/makimonolib/__init__.py"
+    package = load_cli_args().load_vendored("nagoyaction_makimonolib", source)
+    return import_module(".model_prepare", package.__name__), import_module(".model_runtime", package.__name__)

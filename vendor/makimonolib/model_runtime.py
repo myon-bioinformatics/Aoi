@@ -7,6 +7,11 @@ pinned model/runtime/settings as arguments and keep model selection,
 prompts and quality metrics on their side; they do not reimplement
 startup, health checks or process cleanup.
 
+LocalModelClient can also be vendored as model_runtime.py alone.
+For owned_model_server, distribute the real makimonolib package initializer
+and the same-named model_runtime.py, model_prepare.py and _cacherecycle.py
+siblings. Import the modules as package members; do not rename the runtime
+to __init__.py or construct a synthetic package. CCCC remains the verifier.
 Stdlib only. The server is bound to 127.0.0.1, only the owned process is
 terminated, and server bodies/logs are never persisted in errors.
 """
@@ -25,8 +30,6 @@ import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
-
-from .model_prepare import IntegrityError, verify_model_file
 
 MAX_RESPONSE_BYTES = 256 * 1024
 _ENDPOINTS = {"/health", "/props", "/v1/chat/completions"}
@@ -134,6 +137,8 @@ class LocalModelClient:
             except self.error_type:
                 healthy = False
             if healthy and time.monotonic() < deadline:
+                if process is not None and process.poll() is not None:
+                    raise self.error_type("Owned llama-server exited before it became ready.")
                 return
             time.sleep(max(0, min(0.25, deadline - time.monotonic())))
         raise self.error_type(f"Local llama-server exceeded the {timeout:g}-second startup deadline.")
@@ -175,6 +180,8 @@ def owned_model_server(binary: Path, model_path: Path, *, model_sha256: str,
     The model bytes are rechecked against the pin before launch; only the
     process started here is terminated, and its exit is awaited.
     """
+    from .model_prepare import IntegrityError, verify_model_file
+
     binary, model_path = binary.resolve(), model_path.resolve()
     if not model_path.is_file():
         raise ModelRuntimeError("Model size does not match the pinned model file.")

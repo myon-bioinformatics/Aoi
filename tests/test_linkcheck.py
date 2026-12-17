@@ -188,7 +188,7 @@ def test_remote_cache_corruption_requires_new_observation():
     runner, calls = _tree_runner()
     with lc.remote_tree_cache() as scope:
         _check_with_tree(_remote_rows("docs", "b.md", "missing.md"), runner, cache_scope=scope)
-        cccc = _link_provider("cacherecycle")
+        cccc = _link_provider("makimonolib/_cacherecycle")
         key = next(iter(scope.receipts))
         bad = scope.directory / "bad.json"
         bad.write_text("{}", encoding="utf-8")

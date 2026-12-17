@@ -820,7 +820,7 @@ class RfpContract(unittest.TestCase):
         if not source:
             self.skipTest("real ONTO is exercised by the RFP CI lane")
         onto = runpy.run_path(source)
-        cccc = na._link_provider("cacherecycle")
+        cccc = na._link_provider("makimonolib/_cacherecycle")
         self.assertIsNotNone(cccc)
         command = "import sys; sys.stdout.buffer.write(sys.argv[1].encode() + b':' + sys.stdin.buffer.read())"
         runtime = sha256(Path(sys.executable).read_bytes()).hexdigest()
@@ -1152,7 +1152,7 @@ class RfpContract(unittest.TestCase):
             self.assertFalse(json.loads(cli("ledger", "compact", ledger).stdout)["compacted"])
             self.assertEqual(ledger.read_bytes(), compacted)
             # The hot path checks the envelope without calling the inflater.
-            provider = na._link_provider("cacherecycle")
+            provider = na._link_provider("makimonolib/_cacherecycle")
             with patch.object(provider, "inflate_verified", side_effect=AssertionError("unexpected inflation")):
                 scan = na._ledger_scan(compacted)
                 self.assertEqual(len(scan["attempts"]), 1)
@@ -1258,7 +1258,7 @@ class RfpContract(unittest.TestCase):
         self.assertTrue(onto_source, "missing pinned ONTO source")
         onto = runpy.run_path(onto_source)
         cli = runpy.run_path(str(Path(source).resolve().parent / "vendor/cli_args.py"))
-        cccc = na._link_provider("cacherecycle")
+        cccc = na._link_provider("makimonolib/_cacherecycle")
         ghi = na._link_provider("gh_identity")
         self.assertIsNotNone(cccc)
         self.assertIsNotNone(ghi)

@@ -1,5 +1,5 @@
 """nagoyaction/nagoyalib/llama.py: consumer pins only; acquisition/verification
-is MAKIMONO prepare_model_file (vendor/model_prepare.py, #138). No network."""
+is MAKIMONO prepare_model_file (vendor/makimonolib/model_prepare.py, #138). No network."""
 import hashlib, io
 
 import pytest

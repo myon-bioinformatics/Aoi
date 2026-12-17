@@ -11,10 +11,14 @@ from pathlib import Path
 from ._cacherecycle import IntegrityError, verify_stream
 
 
-def verify_model_file(path: Path, *, sha256: str, size: int | None = None) -> dict:
-    """Recheck local bytes using the canonical CCCC streaming verifier."""
+def verify_model_file(path: Path, *, sha256: str, size: int | None = None,
+                      max_bytes: int | None = None) -> dict:
+    """Recheck nonempty local model bytes using the canonical CCCC verifier."""
     with Path(path).open("rb") as stream:
-        return verify_stream(stream, sha256=sha256, size=size)
+        receipt = verify_stream(stream, sha256=sha256, size=size, max_bytes=max_bytes)
+    if not receipt["bytes"]:
+        raise IntegrityError("empty model size")
+    return receipt
 
 
 def prepare_model_file(url: str, dest: Path, *, sha256: str | None,
@@ -44,10 +48,7 @@ def prepare_model_file(url: str, dest: Path, *, sha256: str | None,
     if dest.is_symlink() or (dest.exists() and not dest.is_file()):
         raise ValueError("model destination must be a regular file")
     if sha256 is not None and dest.is_file():
-        with dest.open("rb") as stream:
-            receipt = verify_stream(stream, sha256=sha256, size=size, max_bytes=max_bytes)
-        if not receipt["bytes"]:
-            raise IntegrityError("empty cached model")
+        receipt = verify_model_file(dest, sha256=sha256, size=size, max_bytes=max_bytes)
         return {**receipt, "cache_hit": True, "sha256_verified_against_pin": True}
     dest.parent.mkdir(parents=True, exist_ok=True)
     last_error = None

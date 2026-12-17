@@ -8,7 +8,7 @@ from unittest.mock import patch
 import aoi
 from aoi_paths import load_cli_args
 from scripts import buff_spell, math_buff
-from scripts.help_propositions import compile_help
+from scripts.help_propositions import compile_help, option_cards
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = ["--retry-ledger", "--diagnose-with", "--json"]
@@ -48,6 +48,17 @@ class HelpPropositionsTest(unittest.TestCase):
                         self.assertIs(row["value"], True)
                     else:
                         self.assertEqual(row["status"], "blocked_tension")
+
+    def test_option_cards_preserve_real_wrapped_descriptions(self):
+        capture = self.capture("run")
+        cards = option_cards(**capture)
+        self.assertEqual(list(cards["options"]), compile_help(**capture)["declared_options"])
+        self.assertEqual(cards["help_sha256"], compile_help(**capture)["help_sha256"])
+        self.assertEqual(cards["options"]["--only"]["syntax"], "--only STEP [STEP ...]")
+        self.assertIn("定義の順", cards["options"]["--only"]["description"])
+        self.assertIn("nagoyaction-error/1", cards["options"]["--json"]["description"])
+        # Epilog mentions options but is never returned as a declaration or description.
+        self.assertNotIn("終了コード:", cards["options"]["--diagnose-with"]["description"])
 
     def test_only_declarations_not_prose_and_exact_scope(self):
         observation = self.capture("show", ["--only"])

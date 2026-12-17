@@ -50,6 +50,7 @@ from __future__ import annotations
 import argparse, base64, contextlib, copy, datetime as dt, hashlib, importlib.util, io, json, os, posixpath, random, re, secrets
 import shutil, signal, stat, subprocess, sys, tarfile, tempfile, time, tomllib, urllib.error, urllib.request, zipfile
 from dataclasses import dataclass
+from http.client import RemoteDisconnected
 from threading import Lock
 from types import SimpleNamespace
 
@@ -2988,13 +2989,20 @@ def fetch_bytes(url: str, token: str, opener=urllib.request.urlopen, timeout: fl
     if token:
         headers["Authorization"] = "Bearer " + token
     req = urllib.request.Request(url, headers=headers)
-    try:
-        with opener(req, timeout=timeout) as resp:
-            return resp.read()
-    except urllib.error.HTTPError as exc:
-        raise LocalCIError(f"download {exc.code} for {url}") from exc
-    except (urllib.error.URLError, TimeoutError) as exc:
-        raise LocalCIError(f"download failed for {url}: {exc}") from exc
+    retried = False
+    while True:
+        try:
+            with opener(req, timeout=timeout) as resp:
+                return resp.read()
+        except RemoteDisconnected as exc:
+            if retried:
+                raise LocalCIError(f"download failed for {url}: {exc}") from exc
+            retried = True
+            print("actionlint download disconnected; retrying once", file=sys.stderr)
+        except urllib.error.HTTPError as exc:
+            raise LocalCIError(f"download {exc.code} for {url}") from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise LocalCIError(f"download failed for {url}: {exc}") from exc
 
 
 def git_env(base: dict | None = None) -> dict:

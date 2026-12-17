@@ -11,15 +11,8 @@ from pathlib import Path
 CHECK = r"""
 async () => {
   if (!document.querySelector('#status').textContent.includes('2行 × 3列') ||
-      !document.querySelector('a[download="scene.json"]') ||
+      !document.querySelector('a[download="matrix.json"]') ||
       document.querySelectorAll('#view rect[data-cell]').length !== 6) throw Error('initial 2x3 editor is missing');
-  const within = promise => {
-    let timer;
-    return Promise.race([promise, new Promise((_, reject) => {
-      timer = setTimeout(() => reject(Error("export did not finish within 10s")), 10000);
-    })]).finally(() => clearTimeout(timer));
-  };
-  const originalClick = HTMLAnchorElement.prototype.click;
   let canvases = 0;
   const create = document.createElement.bind(document);
   document.createElement = (tag, ...args) => {
@@ -27,29 +20,9 @@ async () => {
     return create(tag, ...args);
   };
 
-  // 1. Pure grid PNG export (axes unchecked): exact 512x128 and transparent null cell
-  document.querySelector("#export-axes").checked = false;
-  document.querySelector("#source").value = "[[1,null]]";
-  document.querySelector("form").requestSubmit();
-  if (canvases || !document.querySelector("#view svg")) throw Error("expected SVG-only redraw");
-  if (document.querySelector("#raster").hidden) throw Error("PNG action is hidden");
-  let downloadPromise = new Promise(resolve => {
-    HTMLAnchorElement.prototype.click = function () { resolve([this.download, this.href]); };
-  });
-  document.querySelector("#size").value = "512";
-  document.querySelector("#png").click();
-  let [name, url] = await within(downloadPromise);
-  let blob = await (await fetch(url)).blob();
-  let image = await createImageBitmap(blob);
-  if (canvases !== 1 || name !== "heatmap.png" || blob.type !== "image/png" ||
-      image.width !== 512 || image.height !== 128) throw Error("PNG download or dimensions: " + image.width + "x" + image.height);
-  let ctx = new OffscreenCanvas(512, 128).getContext("2d");
-  ctx.drawImage(image, 0, 0);
-  if (ctx.getImageData(10, 10, 1, 1).data[3] !== 255 ||
-      ctx.getImageData(500, 10, 1, 1).data[3] !== 0) throw Error("missing cell transparency");
-  const pngBase64 = PySaiyanWeBoo.pngPayload(new Uint8Array(await blob.arrayBuffer())).base64;
-
-  // 2. Labeled SVG/PNG export (axes checked) + CSV sample + transpose + zmin/zmax + cell click + Base64
+  // 1. Labeled preview + CSV sample + transpose + zmin/zmax + cell click
+  if (document.querySelector("#raster,#b64panel,#copy-scene,#copy-svg,#export-heading") ||
+      document.querySelector('a[download="scene.json"],a[download="heatmap.svg"]')) throw Error("legacy image controls or downloads remain");
   document.querySelector("#export-axes").checked = true;
   document.querySelector("[data-sample='csv']").click();
   if (!document.querySelector("#status").textContent.includes("3行 × 3列")) throw Error("CSV parse failed");
@@ -69,34 +42,17 @@ async () => {
   firstCell.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   if (!document.querySelector("#cell-info").textContent.includes("選択セル")) throw Error("cell inspector failed");
 
+  const colors = () => [...document.querySelectorAll("#view rect[data-cell]")].map(rect => rect.getAttribute("fill"));
+  const forward = colors();
   document.querySelector("#reverse-palette").click();
-  const scene = await (await fetch(document.querySelector('a[download="scene.json"]').href)).json();
-  const layer = scene.layers[0];
-  const stops = ["#FEE838", "#BBAE6F", "#7C7B78", "#414D6B", "#00224E"];
-  if (JSON.stringify(layer.palette) !== JSON.stringify(stops)) throw Error("scene lost the reversed palette");
-  const preview = [...document.querySelectorAll("#view rect[data-cell]")].map(rect => rect.getAttribute("fill"));
-  const restored = [...pswbImageStudio.svg(scene).matchAll(/fill="([^"]+)"><title>/g)].map(match => match[1]);
-  if (JSON.stringify(preview) !== JSON.stringify(restored)) throw Error("Image Studio colors differ from preview");
-
-  const base64Done = new Promise(resolve => {
-    const observer = new MutationObserver(() => {
-      if (document.querySelector("#b64status").textContent) { observer.disconnect(); resolve(); }
-    });
-    observer.observe(document.querySelector("#b64status"), {childList:true, subtree:true});
-  });
-  document.querySelector("#base64").click();
-  await within(base64Done);
-  if (!document.querySelector("#b64text").value.startsWith("data:image/png;base64,")) {
-    throw Error("Base64 PNG export failed");
-  }
-
-  // 3. PSWB theme switch
+  if (JSON.stringify(forward) === JSON.stringify(colors())) throw Error("reverse palette did not change the preview");
+  // 2. PSWB theme switch
   const themeSel = document.querySelector("[data-ui-theme-switch]");
   themeSel.value = "github-like";
   themeSel.dispatchEvent(new Event("change"));
   if (document.body.dataset.uiTheme !== "github-like") throw Error("PSWB theme switch failed");
 
-  // 4. Wide matrix stays inside mobile viewport (no document-level horizontal overflow)
+  // 3. Wide matrix stays inside mobile viewport (no document-level horizontal overflow)
   const wideRow = Array.from({ length: 24 }, (_, i) => i);
   document.querySelector('#transpose').checked = false;
   document.querySelector("#source").value = JSON.stringify([wideRow, wideRow]);
@@ -107,7 +63,7 @@ async () => {
     throw Error("horizontal overflow on mobile: " + document.documentElement.scrollWidth + " > " + window.innerWidth);
   }
 
-  // 5. The shared parser sees the selected trace; the scene retains original source.
+  // 4. The shared parser sees the selected trace and retains its original matrix.
   document.querySelector("#transpose").checked = false;
   document.querySelector("#flip-y").checked = false;
   document.querySelector("#zmin").value = "";
@@ -115,14 +71,13 @@ async () => {
   const original = {data:[null,{type:"scatter",x:[0]}, {type:"heatmap",z:[[1,null,3]],x:["a","b","c"],y:["row"]}]};
   document.querySelector("#source").value = JSON.stringify(original);
   document.querySelector("form").requestSubmit();
-  const shared = await (await fetch(document.querySelector('a[download="scene.json"]').href)).json();
-  if (JSON.stringify(shared.source) !== JSON.stringify(original) ||
-      JSON.stringify(shared.layers[0].z) !== "[[1,null,3]]" ||
-      JSON.stringify(shared.layers[0].xlabels) !== '["a","b","c"]') throw Error("shared matrix parser lost data or original source");
+  const shared = await (await fetch(document.querySelector('a[download="matrix.json"]').href)).json();
+  if (JSON.stringify(shared) !== JSON.stringify({z:[[1,null,3]],x:["a","b","c"],y:["row"]}) ||
+      JSON.stringify(JSON.parse(document.querySelector("#source").value)) !== JSON.stringify(original)) throw Error("shared matrix parser lost data or original source");
   document.querySelector("#source").value = "[[1,2],[3]]";
   document.querySelector("form").requestSubmit();
   if (!document.querySelector("#status").hasAttribute("data-error") ||
-      document.querySelector('a[download="scene.json"]')) throw Error("ragged matrix was accepted");
+      document.querySelector('a[download="matrix.json"]')) throw Error("ragged matrix was accepted");
 
   // 6. 🧮 Cells: a formula draws its value, an edited cell goes back into the text, ➕ adds a row.
   document.querySelector("#format").value = "auto";
@@ -153,9 +108,8 @@ async () => {
   }
   if (await exported("heatmap.csv") !== ",火,月\n朝,4,1\n昼,5,\n夜,6,3\n") throw Error("changed display CSV");
   document.createElement = create;
-  HTMLAnchorElement.prototype.click = originalClick;
-  return {status:"pass", png_base64:pngBase64, png:{width:512,height:128,missing_alpha:0},
-    contracts:["initial 2x3","SVG-only redraw","PNG download","null transparency","CSV","palette", "Base64", "theme", "wide scroll and all 24 labels", "source", "ragged input", "cells and formulas"]};
+  if (canvases) throw Error("table preview allocated a canvas");
+  return {status:"pass", contracts:["initial 2x3","SVG-only redraw","CSV","matrix JSON","palette","theme","wide scroll and all 24 labels","source","ragged input","cells and formulas","no image exports"]};
 }
 """
 
@@ -237,8 +191,6 @@ def check_semantics(page, source, expected):
       z:data.z.map(row=>row.map(value=>value===null ? null : String(value)))})""", expected)
     actual = page.evaluate("""async () => {
       const svg = document.querySelector('#view svg');
-      const exported = new DOMParser().parseFromString(await (await fetch(
-        document.querySelector('a[download="heatmap.svg"]').href)).text(), 'image/svg+xml');
       const cells = root => [...root.querySelectorAll('rect[data-cell]')].map(e => ({
         id:e.dataset.cell, title:e.querySelector('title').textContent, fill:e.getAttribute('fill')}));
       const values = root => [...root.querySelectorAll('text[data-value-cell]')].map(e=>({
@@ -251,32 +203,21 @@ def check_semantics(page, source, expected):
         positions:[...e.querySelectorAll('tspan')].map(s=>[s.getAttribute('x'),s.getAttribute('y')])}));
       const geometry = root => [...root.querySelectorAll('text[data-axis] > tspan')].map(e=>{
         const b=e.getBBox();return {x:b.x,y:b.y,width:b.width,height:b.height,length:e.getComputedTextLength()};});
-      // Reparse as XML and attach: namespace/white-space changes can otherwise
-      // preserve all text/attributes yet clip the actual downloaded SVG/PNG.
-      const exportSvg = document.importNode(exported.documentElement, true);
-      exportSvg.style.cssText += ';position:fixed;left:0;top:0;visibility:hidden;pointer-events:none';
-      document.body.append(exportSvg);
-      try {
-      const vb=exportSvg.viewBox.baseVal;
-      return {scene:await (await fetch(document.querySelector('a[download="scene.json"]').href)).json(),
-        cells:cells(svg), exported:cells(exported), invalid:!!exported.querySelector('parsererror'),
-        values:values(svg), export_values:values(exported),
-        export_axes:axes(exported), axes:axes(svg),
-        axis_geometry:geometry(svg), export_axis_geometry:geometry(exportSvg),
-        export_viewbox:{x:vb.x,y:vb.y,width:vb.width,height:vb.height},
+      const vb=svg.viewBox.baseVal;
+      const matrix=await (await fetch(document.querySelector('a[download="matrix.json"]').href)).json();
+      return {matrix, source:JSON.parse(document.querySelector('#source').value),
+        cells:cells(svg), values:values(svg), axes:axes(svg),
+        axis_geometry:geometry(svg), viewbox:{x:vb.x,y:vb.y,width:vb.width,height:vb.height},
         missing_table:document.querySelectorAll('#data-table td[data-missing]').length,
         table_columns:[...document.querySelectorAll('#data-table thead tr:last-child th')].slice(2).map(e=>e.textContent),
-        table_rows:[...document.querySelectorAll('#data-table tbody tr')].map(e=>[...e.children].slice(1).map(c=>c.textContent)),   // after the row number
-        export_interaction:exported.querySelectorAll('[tabindex],[data-selected]').length};
-      } finally { exportSvg.remove(); }
+        table_rows:[...document.querySelectorAll('#data-table tbody tr')].map(e=>[...e.children].slice(1).map(c=>c.textContent))};
     }""")
-    assert actual["scene"]["schema"] == "ironmate-image-studio/1"
-    assert actual["scene"]["source"] == source, "scene lost original multi-trace source"
-    assert {key: actual["scene"]["layers"][0][key] for key in expected} == expected
+    assert actual["source"] == source, "editor lost original multi-trace source"
+    traces = [trace for trace in source["data"] if trace and trace["type"] == "heatmap"]
+    trace = traces[int(page.locator("#trace-index").input_value() or 0)]
+    assert actual["matrix"] == {"z": trace["z"], "x": trace.get("x", [0]), "y": trace.get("y", [0])}
     expected_ids = [f"{r},{c}" for r, row in enumerate(expected["z"]) for c in range(len(row))]
     assert [cell["id"] for cell in actual["cells"]] == expected_ids, "cell identifiers changed"
-    assert actual["cells"] == actual["exported"] and not actual["invalid"]
-    assert not actual["export_interaction"], "SVG export retained preview interaction state"
     missing = 0
     for cell, (r, c) in zip(actual["cells"], ((r, c) for r, row in enumerate(expected["z"]) for c in range(len(row)))):
         value = expected["z"][r][c]
@@ -287,13 +228,10 @@ def check_semantics(page, source, expected):
     assert actual["table_columns"] == strings["x"]
     assert actual["table_rows"] == [[strings["y"][r], *("欠測" if v is None else v for v in row)]
                                     for r, row in enumerate(strings["z"])]
-    assert actual['values'] == actual['export_values'], 'export changed cell text or paint'
     assert [(item['id'], item['label'], item['text']) for item in actual['values']] == [
         (f'{r},{c}', value, value) for r, row in enumerate(strings['z']) for c, value in enumerate(row) if value is not None]
     labels = [axis["label"] for axis in actual["axes"]]
-    assert actual["export_axes"] == actual["axes"], "export changed label text, font or line positions"
-    assert actual['export_axis_geometry'] == actual['axis_geometry'], 'XML export changed measured label geometry'
-    assert all(contains_box(actual['export_viewbox'], box, tolerance=0) for box in actual['export_axis_geometry']), 'exported label exceeds its viewBox'
+    assert all(contains_box(actual['viewbox'], box, tolerance=0) for box in actual['axis_geometry']), 'label exceeds its viewBox'
     for axis in actual["axes"]:
         if axis['label'].strip():
             assert axis["lines"] and all(line.strip() for line in axis["lines"]), "empty or missing painted lines"
@@ -308,37 +246,17 @@ def check_semantics(page, source, expected):
         assert [(item["index"], item["label"]) for item in selected] == [(str(i), str(label)) for i, label in enumerate(expected[key])]
     assert sum(axis["axis"] == "legend" for axis in actual["axes"]) == 1
     return {"status": "pass", "cells": len(actual["cells"]), "missing": missing,
-            "original_source": True, "svg_export": True, "labels": labels,
-            "export_axis_geometry": actual['export_axis_geometry'], "export_viewbox": actual['export_viewbox']}
+            "original_source": True, "matrix_export": True, "labels": labels,
+            "axis_geometry": actual["axis_geometry"], "viewbox": actual["viewbox"]}
 
 
 def save_exports(page, output, stem):
     texts = page.evaluate("""async () => Object.fromEntries(await Promise.all(
-      ['heatmap.svg','scene.json'].map(async name => [name, await (await fetch(
+      ['heatmap.csv','matrix.json'].map(async name => [name, await (await fetch(
         document.querySelector(`a[download="${name}"]`).href)).text()])) )""")
     for name, text in texts.items():
         (output / f'{stem}-{name}').write_text(text, encoding='utf-8')
-    page.locator('#size').select_option('512')
-    page.locator('#base64').click()
-    page.wait_for_function("!document.querySelector('#base64').disabled && document.querySelector('#b64text').value.startsWith('data:image/png;base64,')")
-    measured = page.evaluate("""async () => {
-      const uri=document.querySelector('#b64text').value, svg=document.querySelector('#view svg'), vb=svg.viewBox.baseVal;
-      const image=await createImageBitmap(await (await fetch(uri)).blob());
-      const context=new OffscreenCanvas(image.width,image.height).getContext('2d');
-      context.drawImage(image,0,0);
-      const alpha = selector => {const r=svg.querySelector(selector);return context.getImageData(
-        Math.floor((+r.getAttribute('x') + +r.getAttribute('width')/2)*image.width/vb.width),
-        Math.floor((+r.getAttribute('y') + +r.getAttribute('height')/2)*image.height/vb.height),1,1).data[3];};
-      const scale=512/Math.max(vb.width,vb.height);
-      return {width:image.width,height:image.height,expected_width:Math.round(vb.width*scale),
-        expected_height:Math.round(vb.height*scale), missing_alpha:alpha('rect[data-cell][fill="none"]'),
-        painted_alpha:alpha('rect[data-cell]:not([fill="none"])'),base64:uri.split(',')[1]};
-    }""")
-    (output / f'{stem}-heatmap.png').write_bytes(base64.b64decode(measured.pop('base64'), validate=True))
-    assert (measured['width'], measured['height']) == (measured['expected_width'], measured['expected_height']), measured
-    assert measured['missing_alpha'] == 0 and measured['painted_alpha'] == 255, measured
-    return {'status': 'pass', 'svg': f'{stem}-heatmap.svg', 'scene': f'{stem}-scene.json',
-            'png': f'{stem}-heatmap.png', **measured}
+    return {'status': 'pass', 'csv': f'{stem}-heatmap.csv', 'matrix': f'{stem}-matrix.json'}
 
 
 def selectors_for(expected):
@@ -810,9 +728,6 @@ def main():
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     exported = page.evaluate(CHECK)
                     check_cell_editing(page)
-                    pure_grid = f'grid-{width}-{theme}.png'
-                    (args.out / pure_grid).write_bytes(base64.b64decode(exported.pop('png_base64'), validate=True))
-                    exported['png']['file'] = pure_grid
                     report['exports'].append({'width': width, 'theme': theme, **exported})
                     for kind, data in FIXTURES.items():
                         source = draw(page, data, theme)

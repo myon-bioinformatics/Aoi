@@ -1,11 +1,12 @@
 """レポート: 📄 reports/build_reports.py（Markdown の版比較）、📊 research_report.py（集計図の HTML）。"""
 import hashlib, json, subprocess
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
 from dragowing import render_report
-from reports.build_reports import build, revision
+from reports.build_reports import build, render, revision
 
 
 # ==== 📄 reports/build_reports.py
@@ -37,7 +38,15 @@ def repos(tmp_path):
 
 def test_previous_comparison_and_provenance(repos):
     root,upstream,out,old=repos
-    manifest=build(root,upstream,out,old)
+    with patch("reports.build_reports.render", wraps=render) as observed:
+        manifest=build(root,upstream,out,old)
+    # Current and diff pages share the same rendered fragment; the old SHA
+    # still receives its own rendering, even when the document is unchanged.
+    current=revision(root,'HEAD')
+    expected={(v['path'],sha) for v in manifest['documents'] for sha in (old,current)}
+    calls=[(call.args[2],call.args[3]) for call in observed.call_args_list]
+    assert len(calls)==len(expected)
+    assert set(calls)==expected
     status={v['path']:v['status'] for v in manifest['documents']}
     assert status['research/added.md']=='added' # empty creation still a change
     assert status['research/report.md']=='modified'
@@ -55,7 +64,9 @@ def test_previous_comparison_and_provenance(repos):
 
 def test_unavailable_previous_is_not_unchanged(repos):
     root,upstream,out,_=repos
-    manifest=build(root,upstream,out,'f'*40)
+    with patch("reports.build_reports.render", wraps=render) as observed:
+        manifest=build(root,upstream,out,'f'*40)
+    assert observed.call_count==len(manifest['documents'])
     assert manifest['previous_status']=='unavailable'
     assert all(v['status']=='current_only' for v in manifest['documents'])
     assert '変更なしとは判定しません' in (out/'research/report.diff.html').read_text()

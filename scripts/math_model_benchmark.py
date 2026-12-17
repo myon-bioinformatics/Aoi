@@ -1,7 +1,8 @@
 """Aoi-specific factorial experiment; math dispatch and GGUF transport stay with their owners."""
 from __future__ import annotations
 
-import hashlib, json, statistics, time
+import hashlib, json, re, statistics, time
+from decimal import Decimal
 
 from scripts import math_buff
 
@@ -67,6 +68,36 @@ def math_context(case, tension, *, direct=False):
                      "spell_verified": result["spell_verified"]}, answer
 
 
+def answer_evidence(response, expected, exact):
+    """Distinguish format, wrong typed values and absent/truncated final answers."""
+    choices = response.get("choices") or []
+    choice = choices[0] if choices else {}
+    message = choice.get("message") or {}
+    content = message.get("content")
+    final = content.strip() if isinstance(content, str) else ""
+    finish = choice.get("finish_reason")
+    if exact:
+        assessment = "exact"
+    elif finish == "length":
+        assessment = "length_limit"
+    elif not final:
+        assessment = "no_final_answer"
+    else:
+        match = re.fullmatch(
+            r"(?:answer:\s*|final answer:\s*)?(?:\*\*([^*]+)\*\*|`([^`]+)`|([^\r\n]+?))[.!]?",
+            final, re.IGNORECASE,
+        )
+        token = next((value.strip() for value in match.groups() if value is not None), "") if match else ""
+        if expected in {"TRUE", "FALSE", "UNKNOWN"} and token.upper() in {"TRUE", "FALSE", "UNKNOWN"}:
+            assessment = "format_only" if token.upper() == expected else "wrong_value"
+        elif expected not in {"TRUE", "FALSE", "UNKNOWN"} and re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)", token):
+            assessment = "format_only" if Decimal(token) == Decimal(expected) else "wrong_value"
+        else:
+            assessment = "unclassified"
+    return {"answer_assessment": assessment, "finish_reason": finish,
+            "final_answer_preview": final[:160]}
+
+
 def run_matrix(post, history, plan, score, energy, *, context_window, repeats=2):
     """Measure all four original arms and the direct combined arm at each tension; callbacks reuse the pinned specialist APIs."""
     if type(repeats) is not int or not 1 <= repeats <= 10:
@@ -101,6 +132,8 @@ def run_matrix(post, history, plan, score, energy, *, context_window, repeats=2)
                         measured = dict(prompt_tokens=0, completion_tokens=0,
                                         quality_exact=answer == case["expected"])
                         model_calls = 0
+                        evidence = {"answer_assessment": "exact" if measured["quality_exact"] else "wrong_value",
+                                    "finish_reason": None, "final_answer_preview": answer}
                     else:
                         if compact:
                             _, messages, did_compact = plan(case)
@@ -117,6 +150,7 @@ def run_matrix(post, history, plan, score, energy, *, context_window, repeats=2)
                         response = post("/v1/chat/completions", payload)
                         model_ns = time.perf_counter_ns() - start
                         measured = score(response, case["expected"], model_ns / 1e6, context_window)
+                        evidence = answer_evidence(response, case["expected"], measured["quality_exact"])
                         digest = hashlib.sha256(json.dumps(messages, sort_keys=True).encode()).hexdigest()
                         model_calls = 1
                     rows.append(dict(case_id=case["id"], required_tension=case["threshold"],
@@ -125,7 +159,7 @@ def run_matrix(post, history, plan, score, energy, *, context_window, repeats=2)
                                      prompt_sha256=digest, model_calls=model_calls,
                                      route="model" if model_calls else "direct",
                                      prep_ns=prep_ns, math_ns=math_ns, model_ns=model_ns,
-                                     math=math_receipt, **measured))
+                                     math=math_receipt, **measured, **evidence))
     # No-op arms must retain the exact same prompt and real token count.
     paired = {(r['case_id'], r['trial'], r['tension'], r['mode']): r for r in rows}
     for r in rows:
@@ -146,6 +180,9 @@ def run_matrix(post, history, plan, score, energy, *, context_window, repeats=2)
             total_ns = sum(r["prep_ns"] + r["model_ns"] for r in group)
             summaries.append(dict(tension=tension, mode=mode, samples=len(group),
                                   quality_exact=sum(r["quality_exact"] for r in group),
+                                  answer_assessments={kind: sum(r["answer_assessment"] == kind for r in group)
+                                                      for kind in ("exact", "format_only", "wrong_value",
+                                                                   "length_limit", "no_final_answer", "unclassified")},
                                   prompt_tokens=sum(r["prompt_tokens"] for r in group),
                                   completion_tokens=sum(r["completion_tokens"] for r in group),
                                   actual_math_calls=sum(r["math"]["cost"]["actual_calls"] for r in group if r["math"]),

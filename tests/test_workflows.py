@@ -534,7 +534,7 @@ def test_aoi_repair_handoff_rejects_missing_upstream_job_and_masked_failures():
 
 
 def _assert_c004_junit_handoff(workflow):
-    lane = _job('vacuum-real-integration')
+    lane = workflow.split('  vacuum-real-integration:', 1)[1].split('  model-integration:', 1)[0]
     collector = workflow.split('  failure-identity:', 1)[1].split('  actionlint:', 1)[0]
     assert "python: ['3.12', '3.15']" in lane
     assert 'fail-fast: false' in lane

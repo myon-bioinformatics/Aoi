@@ -1,4 +1,5 @@
 """Run the pinned MAKIMONO CPU benchmark only when its integration changes."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -52,4 +53,7 @@ def measure():
 
 
 if __name__ == "__main__":
-    raise SystemExit({"scope": scope, "measure": measure}[sys.argv[1]]())
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = {"scope": scope, "measure": measure}
+    parser.add_argument("command", choices=commands)
+    raise SystemExit(commands[parser.parse_args().command]())

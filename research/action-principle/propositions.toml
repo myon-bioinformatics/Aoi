@@ -1,0 +1,37 @@
+# Stationary-action (Lagrangian) math propositions (pre-registered).
+# Calculus of variations only. No disk/bowl closed-form (SSIS). No Verlet (FFSS).
+
+[[proposition]]
+id = "A1"
+statement = "停留：EL 軌道で一次変分 δS ≈ 0"
+strength = "always"
+then = [{ col = "first_var_error", op = "<", value = 5e-3 }]
+falsifier = "一次変分が残れば境界条件か数値積分を見直す"
+
+[[proposition]]
+id = "A2"
+statement = "曲げた経路 q+εη（η端点=0）は二次で作用が増える"
+strength = "always"
+then = [{ col = "second_order_ok", op = "==", value = 1 }]
+falsifier = "曲率が正でなければテスト経路か L の符号を見直す"
+
+[[proposition]]
+id = "A3"
+statement = "EL 軌道上でエネルギー T+V が保存（ドリフト小）"
+strength = "always"
+then = [{ col = "energy_drift", op = "<", value = 1e-10 }]
+falsifier = "ドリフトが出れば閉形式の q(t) を見直す"
+
+[[proposition]]
+id = "A4"
+statement = "調和振動子のエネルギー準位は 1/2（振幅 1, ω=1）"
+strength = "always"
+then = [{ col = "energy_level_error", op = "<", value = 1e-10 }]
+falsifier = "エネルギー定数がずれれば初期条件を見直す"
+
+[[proposition]]
+id = "A5"
+statement = "曲げた経路のエネルギー変動は EL 軌道より大きい"
+strength = "always"
+then = [{ col = "energy_contrast", op = ">", value = 0 }]
+falsifier = "対比が崩れれば変分の振幅を見直す"

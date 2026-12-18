@@ -1,0 +1,76 @@
+# Neural architecture formula propositions (pre-registered).
+# Stdlib only. Architecture formulas — no training loops, no posters.
+# σ / ReLU / Adam: see research/sigmoid-neuron and research/deep-learning-formulas.
+
+[[proposition]]
+id = "N1"
+statement = "MLP の積み上げアフィン z=Wx+b（2 層；σ は置かない）"
+strength = "always"
+then = [{ col = "mlp_affine_error", op = "<", value = 1e-12 }]
+falsifier = "層の線形和がずれれば重み・バイアスを見直す"
+
+[[proposition]]
+id = "N2"
+statement = "離散 1D 畳み込み y[i]=Σ_k κ[k] x[i+k] の固定トイ"
+strength = "always"
+then = [{ col = "cnn_conv_error", op = "<", value = 1e-12 }]
+falsifier = "畳み込み和がずれればカーネル配置を見直す"
+
+[[proposition]]
+id = "N3"
+statement = "LSTM セル更新 c_t=f⊙c+i⊙g、h_t=o⊙tanh(c) とゲート範囲"
+strength = "always"
+then = [
+  { col = "lstm_cell_error", op = "<", value = 1e-12 },
+  { col = "lstm_hidden_error", op = "<", value = 1e-12 },
+  { col = "lstm_gate_range_error", op = "<", value = 1e-12 },
+]
+falsifier = "ゲート結合や範囲が外れれば定義を見直す"
+
+[[proposition]]
+id = "N4"
+statement = "Attention softmax(QKᵀ/√d) の各行和=1・非負"
+strength = "always"
+then = [
+  { col = "attn_row_sum_error", op = "<", value = 1e-12 },
+  { col = "attn_nonneg_error", op = "<", value = 1e-12 },
+]
+falsifier = "行確率が崩れれば Softmax / スケールを見直す"
+
+[[proposition]]
+id = "N5"
+statement = "オートエンコーダ再構成 MSE（固定線形トイ）"
+strength = "always"
+then = [
+  { col = "ae_mse_error", op = "<", value = 1e-12 },
+  { col = "ae_latent_error", op = "<", value = 1e-12 },
+]
+falsifier = "潜在や MSE がずれれば W_e / W_d を見直す"
+
+[[proposition]]
+id = "N6"
+statement = "GAN 価値トイ V=log D(x)+log(1−D(G(z))) 固定数値"
+strength = "always"
+then = [{ col = "gan_value_error", op = "<", value = 1e-12 }]
+falsifier = "対数和がずれれば D の固定値を見直す"
+
+[[proposition]]
+id = "N7"
+statement = "拡散 ᾱ_t=Π α_s（α=1−β）の積恒等・単調・固定値"
+strength = "always"
+then = [
+  { col = "diffusion_abar_error", op = "<", value = 1e-12 },
+  { col = "diffusion_mono_error", op = "<", value = 1e-12 },
+  { col = "diffusion_value_error", op = "<", value = 1e-12 },
+]
+falsifier = "積や単調性が外れれば β スケジュールを見直す"
+
+[[proposition]]
+id = "N8"
+statement = "GNN 平均プール h'=mean_{u∈N} h_u 恒等"
+strength = "always"
+then = [
+  { col = "gnn_mean_error", op = "<", value = 1e-12 },
+  { col = "gnn_sum_div_error", op = "<", value = 1e-12 },
+]
+falsifier = "近傍平均がずれれば集約定義を見直す"

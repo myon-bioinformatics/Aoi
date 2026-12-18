@@ -130,7 +130,7 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "0802279b09fde22ef584895f16b8316d8c886d4c",
+      "commit": "e1c22c1ee5a56b0e5a55dc8e7df4650510f3e15b",
       "source": "LICENSE",
       "destination": "vendor/ironmate/LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -139,7 +139,7 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "0802279b09fde22ef584895f16b8316d8c886d4c",
+      "commit": "e1c22c1ee5a56b0e5a55dc8e7df4650510f3e15b",
       "source": "ironlib/__init__.py",
       "destination": "vendor/ironmate/ironlib/__init__.py",
       "blob_sha": "4ca5279fa583f6380f0b9eaf549b6724f9a9bf5e",
@@ -148,7 +148,7 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "0802279b09fde22ef584895f16b8316d8c886d4c",
+      "commit": "e1c22c1ee5a56b0e5a55dc8e7df4650510f3e15b",
       "source": "ironlib/xlsx_ooxml.py",
       "destination": "vendor/ironmate/ironlib/xlsx_ooxml.py",
       "blob_sha": "017a6904741e32b147e1e710d9051fcfd9f75501",
@@ -157,7 +157,7 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "0802279b09fde22ef584895f16b8316d8c886d4c",
+      "commit": "e1c22c1ee5a56b0e5a55dc8e7df4650510f3e15b",
       "source": "ironlib/xlsx_spec.py",
       "destination": "vendor/ironmate/ironlib/xlsx_spec.py",
       "blob_sha": "c4dd9670effe162484b47194a7e0fb181bfe05d1",
@@ -166,7 +166,7 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "0802279b09fde22ef584895f16b8316d8c886d4c",
+      "commit": "e1c22c1ee5a56b0e5a55dc8e7df4650510f3e15b",
       "source": "ironlib/json_structure.py",
       "destination": "vendor/ironmate/ironlib/json_structure.py",
       "blob_sha": "6abbe1ad66696ab24b822cde561f59ccc969217d",
@@ -175,16 +175,16 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "0802279b09fde22ef584895f16b8316d8c886d4c",
+      "commit": "e1c22c1ee5a56b0e5a55dc8e7df4650510f3e15b",
       "source": "ironlib/xml_structure.py",
       "destination": "vendor/ironmate/ironlib/xml_structure.py",
-      "blob_sha": "1b8511212fe70cd3f0e2e637c2da8d6da290838b",
-      "sha256": "d4b1652eea6a9abb0343077f5915d552cba7e038574198ea9f89ea1953b61141"
+      "blob_sha": "e7804313905488cf3a8c227ebd36fb12381eccc1",
+      "sha256": "d2324ef4e0215732d38ab322760006f4ce0c50f57e6843fdf42ada186e2b58c1"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "0802279b09fde22ef584895f16b8316d8c886d4c",
+      "commit": "e1c22c1ee5a56b0e5a55dc8e7df4650510f3e15b",
       "source": "ironlib/delimited.mjs",
       "destination": "vendor/ironmate/ironlib/delimited.mjs",
       "blob_sha": "0d85b49c916e7d9c08be3645cc63a77d43f6747d",

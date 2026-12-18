@@ -1,0 +1,49 @@
+# Klein–Gordon dispersion mathematical propositions (pre-registered).
+# Stdlib math only. SSIS owns physics reference; FFSS owns packet still/sim.
+
+[[proposition]]
+id = "K1"
+statement = "ω(k)=√(c²k²+μ²)、μ=mc²/ℏ（自然単位では μ=m）"
+strength = "always"
+then = [{ col = "omega_def_error", op = "<", value = 1e-12 }]
+falsifier = "定義 √(c²k²+μ²) から外れれば c・μ・k の単位を見直す"
+
+[[proposition]]
+id = "K2"
+statement = "vg=dω/dk は閉形式 c²k/ω と中心差分で一致する"
+strength = "always"
+then = [{ col = "vg_deriv_error", op = "<", value = 1e-6 }]
+falsifier = "差分と閉形式がずれれば刻み幅か ω 定義を見直す"
+
+[[proposition]]
+id = "K3"
+statement = "質量ありで vp·vg=c²（表示 ≈1.41c と ≈0.71c の積）"
+strength = "always"
+then = [
+  { col = "product_error", op = "<", value = 1e-12 },
+  { col = "vp_display_error", op = "<", value = 1e-12 },
+  { col = "vg_display_error", op = "<", value = 1e-12 },
+  { col = "vp_approx_error", op = "<", value = 5e-3 },
+  { col = "vg_approx_error", op = "<", value = 5e-3 },
+]
+falsifier = "積が c² から外れれば位相・群速度の定義を見直す"
+
+[[proposition]]
+id = "K4"
+statement = "m=0（μ=0）なら vp=vg=c（非分散）"
+strength = "always"
+then = [
+  { col = "massless_vp_error", op = "<", value = 1e-12 },
+  { col = "massless_vg_error", op = "<", value = 1e-12 },
+]
+falsifier = "質量零で c から外れれば μ=0 分岐を見直す"
+
+[[proposition]]
+id = "K5"
+statement = "E=ℏω・p=ℏk のもと E²−p²c²−m²c⁴=0"
+strength = "always"
+then = [
+  { col = "energy_mom_error", op = "<", value = 1e-40 },
+  { col = "energy_mom_nat_error", op = "<", value = 1e-12 },
+]
+falsifier = "相対論的エネルギー・運動量から外れれば ℏ・単位系を見直す"

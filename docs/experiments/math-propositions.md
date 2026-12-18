@@ -11,7 +11,7 @@ Aoi は数学的命題の実行契約とテンション・容量・呼出予算�
 命題ソースのblob SHAを保存した。formal以外のディレクトリまでの全ファイル
 探索や全Lean証明の再実行ではない。
 
-全30を無条件にimportするのではなく、実行済みの8数学提供元、33能力を
+全30を無条件にimportするのではなく、実行済みの数学提供元と39能力を
 選択肢とする。QueRyuの既存CCCCで必要な命題マニフェストを完全復元検証し、
 yourselfで環境を記録する。MAKIMONOは外部ツール呼出やNLIルーティングの
 責務であり、その形式モデルは一般数学アルゴリズムの証明ではない。
@@ -19,13 +19,16 @@ OLNM/NagoyActionは取得・起動・実行順の既存経路を提供するが�
 ローカルPythonの純粋数学関数を重ねて別プロセスで起動する必要はない。
 新規依存、新規workflow、独自solverは追加しない。物理閉形式でも微分積分が
 要るときは入試範囲に縛らず、SSIS `calculus` / `math_primitives` をそのまま載せる。
+三角関数の角↔成分往復・n倍角・位相子・既知周波数の波可逆変換は Aoi
+`triglib`（研究命題 `research/trig-core`）が担い、SSIS `wave.sample_wave`
+の物理標本化契約は複製しない。
 
-| 最低テンション | 能力（計33） | 提供元 |
+| 最低テンション | 能力（計39） | 提供元 |
 | --- | --- | --- |
 | 0 | 同一スコープ・命題・引数の既知結果のみ | 呼出なし |
 | 5 | scalar.condition | PythDRagoras |
-| 20 | collection.condition, logic.facts, statistics.proportion, graph.chord_witness, statistics.weighted, statistics.density, statistics.affine_moments, physics.quantity_split | PythDRagoras / OnTautoLogy / SakAnalytics / ONTO / FFSS |
-| 50 | logic.entailment, graph.order, graph.dominators, graph.shortest_path, graph.strong_components, graph.bipartite, ontology.property_violations, statistics.conditional, statistics.variance_bound, geometry.coordinate_error, partition.signatures, logic.mask_implication, calculus.cumulative_integral, calculus.derivative, calculus.integrate_simpson, physics.relaxation | OnTautoLogy / ONTO / TaxOntOy / SakAnalytics / PythDRagoras / SSIS |
+| 20 | collection.condition, logic.facts, statistics.proportion, graph.chord_witness, statistics.weighted, statistics.density, statistics.affine_moments, physics.quantity_split, trig.angle_to_trig, trig.trig_to_angle, trig.angle_roundtrip | PythDRagoras / OnTautoLogy / SakAnalytics / ONTO / FFSS / Aoi |
+| 50 | logic.entailment, graph.order, graph.dominators, graph.shortest_path, graph.strong_components, graph.bipartite, ontology.property_violations, statistics.conditional, statistics.variance_bound, geometry.coordinate_error, partition.signatures, logic.mask_implication, calculus.cumulative_integral, calculus.derivative, calculus.integrate_simpson, physics.relaxation, trig.nfold, trig.phasor_roundtrip, trig.wave_roundtrip | OnTautoLogy / ONTO / TaxOntOy / SakAnalytics / PythDRagoras / SSIS / Aoi |
 | 100 | graph.minimum_forest, graph.maximum_flow, matrix.approximation, physics.harmonic_state, physics.damped_oscillator, physics.elliptic_k, topology.homology, collection.cover | ONTO / PythDRagoras / SSIS / TopOntoLogy |
 
 ## 一つの能力に含める命題

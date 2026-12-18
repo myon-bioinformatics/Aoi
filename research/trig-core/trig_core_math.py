@@ -7,6 +7,7 @@ unity (±ω), and a minimal spherical triangle pack (sine/cosine/Napier).
 
 Does not re-check euler-formula E1–E5 or hamilton-algebra H1–H4.
 No SSIS closed forms. No FFSS discrete sims.
+Wave round-trip G9 uses Aoi triglib (math-buff provider).
 """
 
 from __future__ import annotations
@@ -15,8 +16,16 @@ import argparse
 import cmath
 import math
 import sys
+from pathlib import Path
 
 TAU = 2.0 * math.pi
+
+# research scripts may run with cwd=Aoi root or via -S without site; ensure root import.
+_ROOT = Path(__file__).resolve().parents[2]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from triglib import wave_roundtrip as _wave_roundtrip  # noqa: E402
 
 
 def _de_moivre_n(theta: float, n: int) -> complex:
@@ -268,6 +277,18 @@ def unit_row(*, samples: int = 32) -> dict[str, float]:
     ]
     sph_err = max(sph_err, max(napier))
 
+    # G9: reversible wave transform via triglib (synthesize → least-squares recover)
+    wave = _wave_roundtrip(
+        components=[
+            {"frequency_hz": 3.0, "amplitude": 1.2, "phase_rad": 0.4},
+            {"frequency_hz": 7.0, "amplitude": 0.6, "phase_rad": -1.1},
+        ],
+        sample_rate_hz=64.0,
+        samples=128,
+        offset=-0.15,
+    )
+    wave_err = wave["roundtrip_error"]
+
     return {
         "multi_angle_error": multi_angle_error,
         "nfold_error": nfold_err,
@@ -277,6 +298,7 @@ def unit_row(*, samples: int = 32) -> dict[str, float]:
         "complex_error": cplx_err,
         "omega_error": omega_err,
         "spherical_error": sph_err,
+        "wave_roundtrip_error": wave_err,
     }
 
 
@@ -298,6 +320,7 @@ CHECKS = (
     ("G6", "complex_error", 1e-12),
     ("G7", "omega_error", 1e-12),
     ("G8", "spherical_error", 1e-10),
+    ("G9", "wave_roundtrip_error", 1e-9),
 )
 
 

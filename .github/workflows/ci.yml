@@ -290,6 +290,10 @@ jobs:
           path: build/test-results/c004/
           if-no-files-found: error
           retention-days: 90
+      - name: Check near-contour residue quadrature with pinned SSIS
+        run: >-
+          python -B -S research/residue-theorem/residue_math.py
+          --check --ssis "$AOI_C004_SSIS_ROOT"
 
   model-integration:
     name: Real model (${{ matrix.model }}, CPU)

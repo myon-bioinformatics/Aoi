@@ -1,0 +1,58 @@
+# Topics of Calculus map propositions (pre-registered).
+# Stdlib only. No SSIS. No FFSS.
+
+[[proposition]]
+id = "T1"
+statement = "極限と連続：lim_{x→0} sin x / x = 1、および x² の 0 での連続"
+strength = "always"
+then = [{ col = "limit_cont_error", op = "<", value = 1e-8 }]
+falsifier = "極限標本か ε-δ 証人の構成がずれれば見直す"
+
+[[proposition]]
+id = "T2"
+statement = "導関数：(x³)' = 3x² を中心差分で確認"
+strength = "always"
+then = [{ col = "deriv_error", op = "<", value = 1e-6 }]
+falsifier = "差分幅か閉形式がずれれば見直す"
+
+[[proposition]]
+id = "T3"
+statement = "導関数の応用：極値（x³−3x）と関連変化率"
+strength = "always"
+then = [{ col = "apps_deriv_error", op = "<", value = 1e-12 }]
+falsifier = "臨界点や dA/dt の連鎖律がずれれば見直す"
+
+[[proposition]]
+id = "T4"
+statement = "積分：∫_0^π sin x dx = 2"
+strength = "always"
+then = [{ col = "integral_error", op = "<", value = 1e-4 }]
+falsifier = "台形則の格子が粗ければ panels を増やす"
+
+[[proposition]]
+id = "T5"
+statement = "積分の応用：面積と累積（FTC）"
+strength = "always"
+then = [{ col = "apps_integral_error", op = "<", value = 1e-3 }]
+falsifier = "面積・累積の数値積分がずれれば見直す"
+
+[[proposition]]
+id = "T6"
+statement = "数列と級数：幾何級数 Σ(1/2)^k = 2、a_n=1/n→0"
+strength = "always"
+then = [{ col = "series_error", op = "<", value = 1e-10 }]
+falsifier = "部分和の打ち切りか数列定義がずれれば見直す"
+
+[[proposition]]
+id = "T7"
+statement = "多変数の偏微分：u=x²y の u_x, u_y と混合偏導の一致"
+strength = "always"
+then = [{ col = "partial_error", op = "<", value = 1e-12 }]
+falsifier = "偏導の代数がずれれば見直す"
+
+[[proposition]]
+id = "T8"
+statement = "ベクトル解析：div と単位円上の線積分 ∮ F·dr = 2π"
+strength = "always"
+then = [{ col = "vector_calc_error", op = "<", value = 1e-10 }]
+falsifier = "Green の被積分かパラメータがずれれば見直す"

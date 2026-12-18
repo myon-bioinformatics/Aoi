@@ -1,0 +1,81 @@
+"""Aoi triglib primitives and math-buff trig capabilities."""
+
+from __future__ import annotations
+
+import math
+import unittest
+
+import aoi  # noqa: F401 — activate sibling path layout
+from scripts import math_buff as buff
+from triglib import (
+    angle_roundtrip,
+    angle_to_trig,
+    nfold,
+    phasor_roundtrip,
+    trig_to_angle,
+    wave_roundtrip,
+)
+
+
+class TriglibTests(unittest.TestCase):
+    def test_angle_roundtrip_and_nfold(self):
+        row = angle_roundtrip(theta=math.pi / 7)
+        self.assertLess(row["roundtrip_error"], 1e-12)
+        forward = angle_to_trig(theta=-2.5)
+        back = trig_to_angle(cos=forward["cos"], sin=forward["sin"])
+        self.assertAlmostEqual(back["theta"], math.atan2(math.sin(-2.5), math.cos(-2.5)))
+        folded = nfold(theta=0.4, n=4)
+        self.assertLess(folded["error"], 1e-12)
+        phasor = phasor_roundtrip(theta=2.2)
+        self.assertLess(phasor["roundtrip_error"], 1e-12)
+        self.assertLess(phasor["modulus_error"], 1e-12)
+
+    def test_wave_roundtrip_accepted(self):
+        row = wave_roundtrip(
+            components=[
+                {"frequency_hz": 2.0, "amplitude": 1.0, "phase_rad": 0.2},
+                {"frequency_hz": 5.0, "amplitude": 0.4, "phase_rad": -0.5},
+            ],
+            sample_rate_hz=40.0,
+            samples=80,
+            offset=0.1,
+            max_error=1e-9,
+        )
+        self.assertTrue(row["accepted"])
+        self.assertLess(row["roundtrip_error"], 1e-9)
+
+    def test_rejects_nyquist_and_zero_vector(self):
+        with self.assertRaises(ValueError):
+            wave_roundtrip(
+                components=[{"frequency_hz": 20.0, "amplitude": 1.0}],
+                sample_rate_hz=40.0,
+                samples=40,
+            )
+        with self.assertRaises(ValueError):
+            trig_to_angle(cos=0.0, sin=0.0)
+
+
+class TrigMathBuffTests(unittest.TestCase):
+    def test_trig_capabilities_compute(self):
+        rows = [
+            {"id": "a", "scope": "trig/1", "capability": "trig.angle_roundtrip",
+             "arguments": {"theta": 1.0}},
+            {"id": "b", "scope": "trig/1", "capability": "trig.wave_roundtrip",
+             "arguments": {
+                 "components": [{"frequency_hz": 1.0, "amplitude": 2.0, "phase_rad": 0.0}],
+                 "sample_rate_hz": 32.0,
+                 "samples": 32,
+                 "max_error": 1e-9,
+             }},
+        ]
+        result = buff.run(rows, tension=50, max_calls=8, max_pack_bytes=16384)
+        by_id = {row["id"]: row for row in result["rows"]}
+        self.assertEqual(by_id["a"]["status"], "computed")
+        self.assertLess(by_id["a"]["value"]["roundtrip_error"], 1e-12)
+        self.assertEqual(by_id["b"]["status"], "computed")
+        self.assertTrue(by_id["b"]["value"]["accepted"])
+        self.assertEqual(by_id["b"]["source"]["provider"], "Aoi")
+
+
+if __name__ == "__main__":
+    unittest.main()

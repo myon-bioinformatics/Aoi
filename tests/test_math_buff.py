@@ -325,6 +325,21 @@ EXTENDED = [
         "table": {"properties": {"relations": {"r": {"domain": {"types": ["A"]}}}}},
         "edges": [{"kind": "r", "source": "a", "target": "b"}],
         "node_types": {"a": "B", "b": "B"}}),
+    request("trig_forward", "trig.angle_to_trig", {"theta": 0.0}),
+    request("trig_back", "trig.trig_to_angle", {"cos": 0.0, "sin": 1.0}),
+    request("trig_round", "trig.angle_roundtrip", {"theta": math.pi / 3}),
+    request("trig_nfold", "trig.nfold", {"theta": math.pi / 5, "n": 3}),
+    request("trig_phasor", "trig.phasor_roundtrip", {"theta": -math.pi / 4}),
+    request("trig_wave", "trig.wave_roundtrip", {
+        "components": [
+            {"frequency_hz": 2.0, "amplitude": 1.5, "phase_rad": 0.3},
+            {"frequency_hz": 5.0, "amplitude": 0.5, "phase_rad": -0.7},
+        ],
+        "sample_rate_hz": 64.0,
+        "samples": 64,
+        "offset": 0.25,
+        "max_error": 1e-9,
+    }),
 ]
 
 
@@ -345,11 +360,13 @@ class PropositionBuffTest(unittest.TestCase):
                                          [req["id"] for req in requests])
                         previous = selected
         plan = buff.prepare(CASES + EXTENDED, tension=100, max_calls=64, max_pack_bytes=16384)
-        self.assertEqual(len(plan["capabilities"]), 27)
+        self.assertEqual(len(plan["capabilities"]), 28)
         self.assertIn("ontology.property_violations", plan["capabilities"])
         self.assertEqual([r["capability"] for r in plan["rows"] if r["status"] == "blocked_bytes"],
-                         ["topology.homology", "collection.cover", "graph.minimum_forest",
-                          "graph.maximum_flow", "physics.damped_oscillator", "physics.elliptic_k"])
+                         ["matrix.approximation", "physics.harmonic_state", "topology.homology",
+                          "collection.cover", "graph.minimum_forest", "graph.maximum_flow",
+                          "physics.damped_oscillator", "physics.elliptic_k", "trig.nfold",
+                          "trig.phasor_roundtrip", "trig.wave_roundtrip"])
 
     def test_priority_budget_tension_and_spell_verification(self):
         requests = CASES + EXTENDED
@@ -359,11 +376,13 @@ class PropositionBuffTest(unittest.TestCase):
         full = buff.prepare(requests, tension=100, max_calls=64, max_pack_bytes=16384,
                             portable=True, priority=priority)
         self.assertEqual(full["priority"], priority)
-        self.assertEqual(len(full["capabilities"]), 27)
+        self.assertEqual(len(full["capabilities"]), 28)
         self.assertTrue(set(priority) <= set(full["capabilities"]))
         self.assertEqual([r["capability"] for r in full["rows"] if r["status"] == "blocked_bytes"],
-                         ["physics.harmonic_state", "topology.homology", "collection.cover",
-                          "graph.minimum_forest", "physics.damped_oscillator", "physics.elliptic_k"])
+                         ["matrix.approximation", "physics.harmonic_state", "topology.homology",
+                          "collection.cover", "graph.minimum_forest", "calculus.integrate_simpson",
+                          "physics.damped_oscillator", "physics.elliptic_k", "physics.relaxation",
+                          "trig.phasor_roundtrip", "trig.wave_roundtrip"])
         self.assertEqual(buff_spell.verify(full["spell"], buff._manifest(full["capabilities"]),
                                           max_chars=buff.MAX_SPELL_CHARS),
                          buff._manifest(full["capabilities"]))
@@ -431,7 +450,7 @@ class PropositionBuffTest(unittest.TestCase):
     def test_catalog_all_have_precise_contracts_and_only_requested_are_packed(self):
         catalog = buff.catalog()
         self.assertEqual({r["capability"] for r in CASES + EXTENDED}, {c["id"] for c in catalog})
-        self.assertEqual(len(catalog), 33)
+        self.assertEqual(len(catalog), 39)
         for capability in catalog:
             proposition = capability["proposition"]
             self.assertTrue(proposition["statement"] and proposition["premises"] and proposition["witness"])

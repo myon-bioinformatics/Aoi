@@ -57,3 +57,10 @@ statement = "球面三角：正弦・辺余弦・角余弦・Napier（正八分�
 strength = "always"
 then = [{ col = "spherical_error", op = "<", value = 1e-10 }]
 falsifier = "球面余弦の解角か Napier 半角比がずれれば見直す"
+
+[[proposition]]
+id = "G9"
+statement = "既知周波数の正弦和の合成→最小二乗復元の可逆往復"
+strength = "always"
+then = [{ col = "wave_roundtrip_error", op = "<", value = 1e-9 }]
+falsifier = "設計行列の階数か合成モデルがずれれば見直す"

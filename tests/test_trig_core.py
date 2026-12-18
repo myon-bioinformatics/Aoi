@@ -24,6 +24,7 @@ class TrigCoreTests(unittest.TestCase):
         self.assertIn("OK G1", proc.stdout)
         self.assertIn("OK G4", proc.stdout)
         self.assertIn("OK G8", proc.stdout)
+        self.assertIn("OK G9", proc.stdout)
 
 
 if __name__ == "__main__":

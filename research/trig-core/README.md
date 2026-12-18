@@ -22,6 +22,11 @@ stdlib だけで固定する。テーマ固有の物理閉形式や離散シミ�
 | G6 | ±複素（虚引数 ↔ 双曲、一般 z） |
 | G7 | ±ω（根の和・共役、SO(2)≅U(1)） |
 | G8 | 球面三角（正弦・余弦・Napier） |
+| G9 | 既知周波数の波の可逆往復（`triglib.wave_roundtrip`） |
+
+math-buff 能力: `trig.angle_to_trig` / `trig.trig_to_angle` /
+`trig.angle_roundtrip` / `trig.nfold` / `trig.phasor_roundtrip` /
+`trig.wave_roundtrip`（提供元 Aoi / `triglib`）。
 
 ## 再現
 

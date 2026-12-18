@@ -44,6 +44,29 @@ class TriglibTests(unittest.TestCase):
         self.assertTrue(row["accepted"])
         self.assertLess(row["roundtrip_error"], 1e-9)
 
+    def test_signed_amplitude_and_dc_offset(self):
+        row = wave_roundtrip(
+            components=[{"frequency_hz": 1, "amplitude": -2, "phase_rad": 0.25}],
+            sample_rate_hz=32, samples=64, offset=0.5, max_error=1e-9,
+        )
+        self.assertTrue(row["accepted"])
+        self.assertAlmostEqual(row["recovered_offset"], 0.5)
+        self.assertAlmostEqual(row["components"][0]["amplitude"], 2)
+        self.assertAlmostEqual(row["components"][0]["phase_rad"], 0.25 - math.pi)
+
+    def test_rejects_nonidentifiable_waves(self):
+        for frequencies, samples, message in (
+            ([0], 64, "use offset for DC"),
+            ([1, 1], 64, "distinct frequencies"),
+            ([1, 2], 4, "too few samples"),
+        ):
+            with self.subTest(frequencies=frequencies, samples=samples):
+                with self.assertRaisesRegex(ValueError, message):
+                    wave_roundtrip(
+                        components=[{"frequency_hz": f, "amplitude": 1} for f in frequencies],
+                        sample_rate_hz=32, samples=samples,
+                    )
+
     def test_rejects_nyquist_and_zero_vector(self):
         with self.assertRaises(ValueError):
             wave_roundtrip(
@@ -62,12 +85,14 @@ class TrigMathBuffTests(unittest.TestCase):
              "arguments": {"theta": 1.0}},
             {"id": "b", "scope": "trig/1", "capability": "trig.wave_roundtrip",
              "arguments": {
-                 "components": [{"frequency_hz": 1.0, "amplitude": 2.0, "phase_rad": 0.0}],
+                 "components": [{"frequency_hz": 1.0, "amplitude": -2.0, "phase_rad": 0.0}],
                  "sample_rate_hz": 32.0,
                  "samples": 32,
                  "max_error": 1e-9,
              }},
         ]
+        rows.append(dict(rows[1], id="dc", arguments=dict(rows[1]["arguments"],
+                         components=[{"frequency_hz": 0, "amplitude": 1}])))
         result = buff.run(rows, tension=50, max_calls=8, max_pack_bytes=16384)
         by_id = {row["id"]: row for row in result["rows"]}
         self.assertEqual(by_id["a"]["status"], "computed")
@@ -75,6 +100,8 @@ class TrigMathBuffTests(unittest.TestCase):
         self.assertEqual(by_id["b"]["status"], "computed")
         self.assertTrue(by_id["b"]["value"]["accepted"])
         self.assertEqual(by_id["b"]["source"]["provider"], "Aoi")
+        self.assertNotEqual(by_id["dc"]["status"], "computed")
+        self.assertIn("use offset for DC", str(by_id["dc"]))
 
 
 if __name__ == "__main__":

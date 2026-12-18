@@ -23,6 +23,26 @@ class EtchSketchFigureTests(unittest.TestCase):
         self.assertEqual(paths[1].attrib["stroke-opacity"], "0.5000")
         self.assertIn("Sample &amp; Trace", svg)
 
+    def test_ffss_events_erase_prior_strokes_only(self) -> None:
+        def frame(x, y, visibility=1.0, erase=0.0):
+            return {"x": x, "y": y, "trace_visibility": visibility, "erase_amount": erase}
+
+        samples = [
+            frame(10, 10), frame(20, 10), frame(20, 10, .88, .12),
+            frame(20, 20), frame(20, 20, .75, .25), frame(30, 20),
+        ]
+        root = ET.fromstring(etch_sketch_svg(samples))
+        paths = root.findall("{http://www.w3.org/2000/svg}path")
+        self.assertEqual([p.attrib["stroke-opacity"] for p in paths],
+                         ["0.6600", "0.7500", "1.0000"])
+        self.assertEqual(paths[0].attrib["d"], "M 10.000 10.000 L 20.000 10.000")
+        self.assertEqual(paths[-1].attrib["d"], "M 20.000 20.000 L 30.000 20.000")
+        wiped = samples[:2] + [frame(20, 10, 0, 1)]
+        self.assertFalse(ET.fromstring(etch_sketch_svg(wiped)).findall(
+            "{http://www.w3.org/2000/svg}path"))
+        with self.assertRaises(ValueError):
+            etch_sketch_svg([frame(20, 10, 1, 1.1)])
+
     def test_empty_samples_renders_clean_powder_background(self) -> None:
         svg = etch_sketch_svg([], width=120, height=90)
         root = ET.fromstring(svg)

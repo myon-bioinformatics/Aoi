@@ -43,6 +43,8 @@ def _build_segment_paths(
         return []
 
     parsed: list[tuple[float, float, float]] = []
+    erases: list[float] = []
+    canonical = any(isinstance(item, dict) and "erase_amount" in item for item in samples)
     for item in samples:
         if not isinstance(item, dict):
             raise ValueError(f"each sample must be a dict, got {type(item).__name__}")
@@ -54,6 +56,32 @@ def _build_segment_paths(
         cx = min(width, max(0.0, px))
         cy = min(height, max(0.0, py))
         parsed.append((cx, cy, vis))
+        if canonical:
+            erase = _validate_finite("erase_amount", item.get("erase_amount", 0.0))
+            if not 0.0 <= erase <= 1.0:
+                raise ValueError(f"erase_amount must be in [0.0, 1.0], got {erase!r}")
+            erases.append(erase)
+
+    if canonical:
+        # FFSS reports a shake as a stationary event after drawing. Apply it
+        # to prior strokes, not future strokes. Traverse backward once.
+        survival = 1.0
+        strokes: list[tuple[tuple[float, float], tuple[float, float], float]] = []
+        for index in range(len(parsed) - 1, 0, -1):
+            x, y, vis = parsed[index]
+            start = parsed[index - 1][:2]
+            end = (x, y)
+            if start != end and vis * survival > 0.0:
+                strokes.append((start, end, vis * survival))
+            survival *= 1.0 - erases[index]
+        runs: list[tuple[list[tuple[float, float]], float]] = []
+        for start, end, opacity in reversed(strokes):
+            if runs and runs[-1][0][-1] == start and runs[-1][1] == opacity:
+                runs[-1][0].append(end)
+            else:
+                runs.append(([start, end], opacity))
+        return [("M " + " L ".join(f"{x:.3f} {y:.3f}" for x, y in points), opacity)
+                for points, opacity in runs]
 
     segments: list[tuple[str, float]] = []
     if len(parsed) == 1:

@@ -16,6 +16,10 @@ X の Einstein 一般相対論予測まとめから取り出した**数学的恒
 | E2 | $r_s=2GM/c^2$ |
 | E3 | 影／地平線比 $=\sqrt{27}/2$ |
 | E4 | 白ホール・ワームホールは unconfirmed が 2 件 |
+| E5 | 一定 $\beta$ で $\tau=\int\sqrt{1-\beta^2}\,dt$（SSIS Simpson） |
+| E6 | $d/d\beta\,\sqrt{1-\beta^2}=-\beta/\sqrt{1-\beta^2}$（SSIS 中心差分） |
+
+物理の閉形式でも微分・積分が要るときは入試範囲に縛らず、SSIS `calculus` をそのまま使う。
 
 ## 再現
 

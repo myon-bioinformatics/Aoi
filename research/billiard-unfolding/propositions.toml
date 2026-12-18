@@ -1,0 +1,47 @@
+# Rectangular billiard unfolding propositions (pre-registered).
+# Combinatorial N→X lattice ways; no incidence/reflection-angle legends.
+
+[[proposition]]
+id = "B1"
+statement = "正方形・右上穴・N=10 反射はちょうど 4 通り {(1,11),(5,7),(7,5),(11,1)}"
+strength = "always"
+then = [
+  { col = "showcase_count_error", op = "<", value = 1e-12 },
+  { col = "showcase_pair_error", op = "<", value = 1e-12 },
+]
+falsifier = "N=10 の NE 組合せがずれれば m+n=N+2 と奇偶・gcd 条件を見直す"
+
+[[proposition]]
+id = "B2"
+statement = "列挙された (m,n) はすべて反射回数 N かつポケット NE"
+strength = "always"
+then = [{ col = "filter_error", op = "<", value = 1e-12 }]
+falsifier = "フィルタ漏れがあれば reflections / pocket_of を見直す"
+
+[[proposition]]
+id = "B3"
+statement = "奇数回反射では NE（両奇数格子）に届かない"
+strength = "always"
+then = [{ col = "odd_ne_error", op = "<", value = 1e-12 }]
+falsifier = "奇数 N で NE が出ればパリティ条件を見直す"
+
+[[proposition]]
+id = "B4"
+statement = "格子線横断数は m+n−gcd、原始経路の反射回数は横断−1"
+strength = "always"
+then = [{ col = "identity_error", op = "<", value = 1e-12 }]
+falsifier = "横断と反射の関係が崩れれば展開の数え方を見直す"
+
+[[proposition]]
+id = "B5"
+statement = "(m,n)↔(n,m) で NE は保ち、SE↔NW を入れ替える"
+strength = "always"
+then = [{ col = "swap_error", op = "<", value = 1e-12 }]
+falsifier = "対称が崩れればポケット奇偶の定義を見直す"
+
+[[proposition]]
+id = "B6"
+statement = "展開端点 (m,n) を折り畳むと主張ポケットの角に着く"
+strength = "always"
+then = [{ col = "fold_error", op = "<", value = 1e-12 }]
+falsifier = "折り畳み先がずれれば偶奇タイル反射を見直す"

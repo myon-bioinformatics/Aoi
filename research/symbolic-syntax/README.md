@@ -1,0 +1,48 @@
+# Symbolic Syntax（カタログ恒等式）の命題（事前登録）
+
+X [@matheorems](https://x.com/matheorems/status/2133667046760349793) の The Symbolic Syntax から取り出した**カタログ恒等式**だけを命題として固定する。
+
+## RFP / responsibility placement
+
+| Capability | Canonical owner | Notes |
+|---|---|---|
+| Math proposition / identity checks | **Aoi** `research/symbolic-syntax/` | This package |
+| Physics closed forms (L/H, λ↔k, quarks, Higgs V, Maxwell c) | [SciSeqInfSuites `symbolic_syntax_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites) | May land in parallel; optional `--ssis` cross-check |
+| Discrete still sims | FluidFullSpeedSimulation | Not here |
+| Stationary-action path variation δS | Aoi `research/action-principle/` | **Not duplicated** (variational, not L/H algebra) |
+| Quaternion / Cayley–Hamilton | Aoi `research/hamilton-algebra/` | **Not duplicated** (algebra, not H=T+V) |
+
+- ここ（Aoi research）は stdlib による恒等式判定 + 任意の SSIS 交差検証
+- CODATA μ₀/ε₀ は再所有しない；光子速度は SSIS 閉形式があるときだけ相対誤差を見る
+- 結果を見て基準を動かさない。アニメーション再生は書かない。
+
+## 命題
+
+| id | 主張 |
+|---|---|
+| S1 | 陽子 uud 電荷 = +1（厳密有理数） |
+| S2 | 中性子 udd 電荷 = 0（厳密有理数） |
+| S3 | $H-L=2V$ |
+| S4 | $H+L=2T$ |
+| S5 | $\lambda=2\pi/k$ 往復で $\lambda k-2\pi\approx 0$ |
+| S6 | Higgs $V'(\pm v)\approx 0$ |
+| S7 | Higgs $V''(\pm v)>0$ |
+| S8 | Higgs $V''(\pm v)\approx 2\lambda v^2$ |
+| S9 | Higgs $V''(0)<0$ |
+
+`--ssis` で `ssislib/symbolic_syntax_reference.py` があるときだけ SX1–SX6 交差検証（光子 $c$ 相対誤差を含む）。モジュールが無ければスキップして局所命題のみ判定する。
+
+## 再現
+
+```sh
+python3 -S research/symbolic-syntax/symbolic_syntax_math.py --check
+```
+
+Sibling SciSeqInfSuites があるとき:
+
+```sh
+python3 -S research/symbolic-syntax/symbolic_syntax_math.py \
+  --ssis ../SciSeqInfSuites --check
+```
+
+終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

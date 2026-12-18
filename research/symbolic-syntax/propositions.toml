@@ -1,0 +1,69 @@
+# Symbolic Syntax catalog identities (pre-registered).
+# L/H algebra, λ↔k, quark charges, Higgs Mexican-hat calculus.
+# Not stationary-action path variation (→ action-principle).
+# Not quaternion / Cayley–Hamilton (→ hamilton-algebra).
+# Physics closed forms → SSIS symbolic_syntax_reference when present.
+# Discrete stills → FFSS.
+
+[[proposition]]
+id = "S1"
+statement = "陽子 uud の電荷は厳密に +1（有理数和）"
+strength = "always"
+then = [{ col = "proton_charge_error", op = "<", value = 1e-15 }]
+falsifier = "u=+2/3, d=−1/3 の有理数和がずれればクォーク電荷の定義を見直す"
+
+[[proposition]]
+id = "S2"
+statement = "中性子 udd の電荷は厳密に 0（有理数和）"
+strength = "always"
+then = [{ col = "neutron_charge_error", op = "<", value = 1e-15 }]
+falsifier = "u=+2/3, d=−1/3 の有理数和がずれればクォーク電荷の定義を見直す"
+
+[[proposition]]
+id = "S3"
+statement = "H−L=2V（L=T−V, H=T+V の代数恒等式）"
+strength = "always"
+then = [{ col = "hl_minus_2v_error", op = "<", value = 1e-12 }]
+falsifier = "L/H の定義がずれれば T,V の符号を見直す"
+
+[[proposition]]
+id = "S4"
+statement = "H+L=2T（L=T−V, H=T+V の代数恒等式）"
+strength = "always"
+then = [{ col = "hl_plus_2t_error", op = "<", value = 1e-12 }]
+falsifier = "L/H の定義がずれれば T,V の符号を見直す"
+
+[[proposition]]
+id = "S5"
+statement = "λ=2π/k の往復で λk−2π≈0"
+strength = "always"
+then = [{ col = "wavelength_roundtrip_error", op = "<", value = 1e-12 }]
+falsifier = "波数・波長の定義に 2π が欠けていれば見直す"
+
+[[proposition]]
+id = "S6"
+statement = "Higgs メキシカンハットで V'(±v)≈0（中心差分）"
+strength = "always"
+then = [{ col = "higgs_first_deriv_error", op = "<", value = 1e-6 }]
+falsifier = "臨界点が VEV でなければポテンシャル形か v の定義を見直す"
+
+[[proposition]]
+id = "S7"
+statement = "Higgs で V''(±v)>0（安定な極小）"
+strength = "always"
+then = [{ col = "higgs_second_deriv_min", op = ">", value = 0 }]
+falsifier = "曲率が正でなければ λ の符号か二次微分の刻みを見直す"
+
+[[proposition]]
+id = "S8"
+statement = "Higgs で V''(±v)≈2λv²（解析曲率との一致）"
+strength = "always"
+then = [{ col = "higgs_curvature_error", op = "<", value = 1e-4 }]
+falsifier = "数値二次微分が解析式から外れれば刻み幅を見直す"
+
+[[proposition]]
+id = "S9"
+statement = "Higgs 原点 φ=0 は V''(0)<0（不安定な極大）"
+strength = "always"
+then = [{ col = "higgs_origin_curvature", op = "<", value = 0 }]
+falsifier = "原点が極大でなければポテンシャル形を見直す"

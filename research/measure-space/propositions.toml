@@ -14,3 +14,17 @@ statement = "外測度ステップは『下から』を評価方向に使わな�
 strength = "always"
 then = [{ col = "from_below_absent", op = "==", value = 1 }]
 falsifier = "『下から』が評価方向に出ていれば訂正する"
+
+[[proposition]]
+id = "M3"
+statement = "有限個の区間の外測度は重なりを潰した被覆長（例: [0,2]∪[1,3] → 3）"
+strength = "always"
+then = [{ col = "overlapping_cover_error", op = "<", value = 1e-15 }]
+falsifier = "重なり処理や長さ計算がずれていれば merge_intervals を見直す"
+
+[[proposition]]
+id = "M4"
+statement = "外測度は劣加法的: μ*(A∪B) ≤ μ*(A)+μ*(B)"
+strength = "always"
+then = [{ col = "subadditive_slack", op = ">=", value = 0 }]
+falsifier = "劣加法性が破れれば被覆の合併定義を見直す"

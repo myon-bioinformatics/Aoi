@@ -1,0 +1,16 @@
+# Measure-space pedagogy propositions (transferred from FFSS).
+# Outer measure is evaluated from above (上から), never from below (下から).
+
+[[proposition]]
+id = "M1"
+statement = "外測度は被覆和の inf で上から評価する"
+strength = "always"
+then = [{ col = "from_above_ok", op = "==", value = 1 }]
+falsifier = "「上から」が無ければレッスン文を見直す"
+
+[[proposition]]
+id = "M2"
+statement = "外測度ステップは『下から』を評価方向に使わない"
+strength = "always"
+then = [{ col = "from_below_absent", op = "==", value = 1 }]
+falsifier = "『下から』が評価方向に出ていれば訂正する"

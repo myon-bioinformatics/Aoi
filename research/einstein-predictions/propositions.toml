@@ -1,0 +1,30 @@
+# Einstein prediction mathematical propositions (pre-registered).
+# Physics numbers come from SciSeqInfSuites; FFSS owns discrete acceptance.
+
+[[proposition]]
+id = "E1"
+statement = "特殊相対論の固有時間因子は √(1−β²)（|β|<1）"
+strength = "always"
+then = [{ col = "lorentz_factor_error", op = "<", value = 1e-12 }]
+falsifier = "√(1−β²) から外れれば β の定義か単位を見直す"
+
+[[proposition]]
+id = "E2"
+statement = "Schwarzschild 地平線半径は r_s = 2GM/c²"
+strength = "always"
+then = [{ col = "horizon_identity_error", op = "<", value = 1e-12 }]
+falsifier = "定義式から外れれば G・M・c の入力を見直す"
+
+[[proposition]]
+id = "E3"
+statement = "Schwarzschild の影半径と地平線の比は √27/2"
+strength = "always"
+then = [{ col = "shadow_ratio_error", op = "<", value = 1e-12 }]
+falsifier = "√27/2 から外れれば影半径の定義を見直す"
+
+[[proposition]]
+id = "E4"
+statement = "白ホールとワームホールはカタログ上 unconfirmed（数値ソルバは持たない）"
+strength = "always"
+then = [{ col = "unconfirmed_count", op = "==", value = 2 }]
+falsifier = "未確認が 2 件でなければカタログを見直す"

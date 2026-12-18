@@ -11,7 +11,6 @@ Mexican-hat calculus. Does not duplicate stationary-action path variation
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import math
 import sys
 from fractions import Fraction
@@ -27,6 +26,9 @@ QUARK_CHARGE = {"u": QUARK_U, "d": QUARK_D}
 # SI defining speed of light (exact by definition); used only for optional
 # SSIS photon-speed relative error — do not re-own CODATA μ₀/ε₀ here.
 C_SI_EXACT_MPS = 299792458.0
+
+# Preferred SSIS checkout for optional --ssis cross-check (PR #310 head).
+SSIS_SYMBOLIC_SYNTAX_SHA = "d07b55b637762c73a42a8e0d2be9ae64aa39449d"
 
 
 def nucleon_charge(quarks: str) -> Fraction:
@@ -65,21 +67,20 @@ def wavenumber_per_m(wavelength_m_value: float) -> float:
     return (2.0 * math.pi) / lam
 
 
-def higgs_vev(*, mu2: float = 1.0, lam: float = 1.0) -> float:
-    """VEV v = √(μ²/λ) for V = −(μ²/2)φ² + (λ/4)φ⁴."""
+def higgs_vev(mu2: float = 1.0, lam: float = 1.0) -> float:
+    """VEV |φ| = √(μ²/λ) for V = −(1/2)μ²φ² + (1/4)λφ⁴ (SSIS broken-phase form)."""
     if not math.isfinite(mu2) or not math.isfinite(lam) or mu2 <= 0.0 or lam <= 0.0:
         raise ValueError("mu2 and lam must be finite and positive")
     return math.sqrt(mu2 / lam)
 
 
-def higgs_potential(phi: float, *, vev: float = 1.0, lam: float = 1.0) -> float:
-    """Mexican-hat: V(φ) = (λ/4)(φ² − v²)² (minima at ±v)."""
+def higgs_potential(phi: float, *, mu2: float = 1.0, lam: float = 1.0) -> float:
+    """Mexican-hat: V(φ) = −(1/2)μ²φ² + (1/4)λφ⁴ (minima at ±√(μ²/λ))."""
+    if not math.isfinite(mu2) or mu2 <= 0.0:
+        raise ValueError("mu2 must be finite and positive")
     if not math.isfinite(lam) or lam <= 0.0:
         raise ValueError("lam must be finite and positive")
-    if not math.isfinite(vev) or vev <= 0.0:
-        raise ValueError("vev must be finite and positive")
-    diff = phi * phi - vev * vev
-    return 0.25 * lam * diff * diff
+    return -0.5 * mu2 * phi * phi + 0.25 * lam * phi**4
 
 
 def central_difference(fn: Callable[[float], float], x: float, h: float = 1e-7) -> float:
@@ -126,17 +127,17 @@ def unit_row(
         wave_error = max(wave_error, abs(lam * k - 2.0 * math.pi))
         wave_error = max(wave_error, abs(wavenumber_per_m(lam) - k))
 
-    # S6 / S7: Higgs Mexican-hat critical points via calculus.
-    vev = higgs_vev(mu2=4.0, lam=1.0)  # v = 2
+    # S6 / S7 / S8 / S9: Higgs Mexican-hat critical points via calculus.
+    mu2 = 4.0
     lam = 1.0
+    vev = higgs_vev(mu2, lam)  # v = 2
 
-    def pot(phi: float, _v: float = vev, _lam: float = lam) -> float:
-        return higgs_potential(phi, vev=_v, lam=_lam)
+    def pot(phi: float, _mu2: float = mu2, _lam: float = lam) -> float:
+        return higgs_potential(phi, mu2=_mu2, lam=_lam)
 
     first_fn = derivative_fn or central_difference
     second_fn = second_derivative_fn or central_second_difference
 
-    # Prefer SSIS-style keyword h when available; local helpers use positional.
     def first_deriv(phi: float) -> float:
         try:
             return float(first_fn(pot, phi, h=1e-7))
@@ -153,14 +154,13 @@ def unit_row(
     d1_m = first_deriv(-vev)
     d2_p = second_deriv(vev)
     d2_m = second_deriv(-vev)
-    # Analytic: V'(φ)=λφ(φ²−v²)=0 at ±v; V''(±v)=2λv²>0.
-    analytic_curv = 2.0 * lam * vev * vev
+    # Analytic: V'(φ)=−μ²φ+λφ³; at ±v: 0. V''(φ)=−μ²+3λφ²; at ±v: 2μ²=2λv².
+    analytic_curv = 2.0 * mu2
     higgs_first_deriv_error = max(abs(d1_p), abs(d1_m))
     higgs_second_deriv_min = min(d2_p, d2_m)
     higgs_curvature_error = max(abs(d2_p - analytic_curv), abs(d2_m - analytic_curv))
-    # Unstable maximum at φ=0 should have V''(0)<0.
-    d2_0 = second_deriv(0.0)
-    higgs_origin_curvature = d2_0  # expect negative
+    # Unstable maximum at φ=0 should have V''(0)=−μ²<0.
+    higgs_origin_curvature = second_deriv(0.0)
 
     return {
         "proton_charge_error": proton_charge_error,
@@ -188,16 +188,6 @@ CHECKS = (
 )
 
 
-def _load_module(path: Path, name: str):
-    if not path.is_file():
-        raise FileNotFoundError(path)
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    return module
-
-
 def try_load_ssis(ssis_root: Path) -> tuple[Any | None, Any | None, str | None]:
     """Load SSIS symbolic_syntax_reference + calculus, or explain why not."""
     root = ssis_root.resolve()
@@ -208,7 +198,7 @@ def try_load_ssis(ssis_root: Path) -> tuple[Any | None, Any | None, str | None]:
     if parent not in sys.path:
         sys.path.insert(0, parent)
     try:
-        ref = _load_module(ref_path, "aoi_ssis_symbolic_syntax")
+        import ssislib.symbolic_syntax_reference as ref  # noqa: WPS433 — sibling provider
     except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
         return None, None, f"failed to load SSIS symbolic_syntax_reference: {exc}"
     calculus = None
@@ -227,8 +217,13 @@ def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
         try:
             p = ref.nucleon_charge("uud")
             n = ref.nucleon_charge("udd")
-            errors["ssis_proton_charge_error"] = abs(float(p) - 1.0)
-            errors["ssis_neutron_charge_error"] = abs(float(n) - 0.0)
+            # Exact local Fraction vs SSIS float: residual to integers only.
+            errors["ssis_proton_charge_error"] = abs(float(p) - 1.0) + abs(
+                float(p) - float(nucleon_charge("uud"))
+            )
+            errors["ssis_neutron_charge_error"] = abs(float(n) - 0.0) + abs(
+                float(n) - float(nucleon_charge("udd"))
+            )
         except Exception as exc:  # noqa: BLE001
             errors["ssis_proton_charge_error"] = float("nan")
             errors["ssis_neutron_charge_error"] = float("nan")
@@ -257,6 +252,7 @@ def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
             errors["ssis_wavelength_roundtrip_error"] = max(
                 abs(lam * k - 2.0 * math.pi),
                 abs(k2 - k),
+                abs(lam - wavelength_m(k)),
             )
         except Exception as exc:  # noqa: BLE001
             errors["ssis_wavelength_roundtrip_error"] = float("nan")
@@ -264,38 +260,34 @@ def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
 
     if hasattr(ref, "higgs_potential") and hasattr(ref, "higgs_vev"):
         try:
-            vev = float(ref.higgs_vev(mu2=4.0, lam=1.0))
-            local_v = higgs_vev(mu2=4.0, lam=1.0)
-            pot_err = abs(
-                float(ref.higgs_potential(vev, vev=vev, lam=1.0))
-                - higgs_potential(local_v, vev=local_v, lam=1.0)
-            )
+            mu2, lam = 4.0, 1.0
+            vev = float(ref.higgs_vev(mu2, lam))
+            local_v = higgs_vev(mu2, lam)
+            pot_pts = (0.0, local_v, -local_v, 0.5 * local_v)
+            pot_err = 0.0
+            for phi in pot_pts:
+                pot_err = max(
+                    pot_err,
+                    abs(
+                        float(ref.higgs_potential(phi, mu2=mu2, lam=lam))
+                        - higgs_potential(phi, mu2=mu2, lam=lam)
+                    ),
+                )
             errors["ssis_higgs_vev_error"] = abs(vev - local_v) + pot_err
         except Exception as exc:  # noqa: BLE001
             errors["ssis_higgs_vev_error"] = float("nan")
             print(f"warn SSIS higgs: {exc}", file=sys.stderr)
 
-    # Optional photon speed: consume SSIS Maxwell vacuum constants / closed form.
-    c_ssis = None
+    # Photon speed: consume SSIS Maxwell vacuum closed form (no local CODATA).
     if hasattr(ref, "photon_speed_mps"):
         try:
             c_ssis = float(ref.photon_speed_mps())
-        except TypeError:
-            try:
-                c_ssis = float(ref.photon_speed_mps)
-            except Exception as exc:  # noqa: BLE001
-                print(f"warn SSIS photon_speed_mps: {exc}", file=sys.stderr)
+            if math.isfinite(c_ssis) and c_ssis > 0.0:
+                errors["ssis_photon_c_rel_error"] = (
+                    abs(c_ssis - C_SI_EXACT_MPS) / C_SI_EXACT_MPS
+                )
         except Exception as exc:  # noqa: BLE001
             print(f"warn SSIS photon_speed_mps: {exc}", file=sys.stderr)
-    if c_ssis is None and hasattr(ref, "MU_0") and hasattr(ref, "EPSILON_0"):
-        try:
-            mu0 = float(ref.MU_0)
-            eps0 = float(ref.EPSILON_0)
-            c_ssis = 1.0 / math.sqrt(mu0 * eps0)
-        except Exception as exc:  # noqa: BLE001
-            print(f"warn SSIS Maxwell vacuum: {exc}", file=sys.stderr)
-    if c_ssis is not None and math.isfinite(c_ssis) and c_ssis > 0.0:
-        errors["ssis_photon_c_rel_error"] = abs(c_ssis - C_SI_EXACT_MPS) / C_SI_EXACT_MPS
 
     return errors
 
@@ -329,7 +321,10 @@ def main(argv: list[str] | None = None) -> int:
         "--ssis",
         type=Path,
         default=None,
-        help="SciSeqInfSuites root with ssislib/symbolic_syntax_reference.py (optional)",
+        help=(
+            "SciSeqInfSuites root with ssislib/symbolic_syntax_reference.py "
+            f"(optional; preferred SHA {SSIS_SYMBOLIC_SYNTAX_SHA[:8]})"
+        ),
     )
     args = parser.parse_args(argv)
 
@@ -357,7 +352,7 @@ def main(argv: list[str] | None = None) -> int:
             if item[1] in cross:
                 checks.append(item)
         if "ssis_photon_c_rel_error" not in cross:
-            print("skip SX6: SSIS photon_speed / Maxwell vacuum constants not available")
+            print("skip SX6: SSIS photon_speed_mps not available")
         catalog = getattr(ref, "SYMBOL_CATALOG", None)
         if catalog is not None:
             try:

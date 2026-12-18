@@ -1,0 +1,45 @@
+# Six-DOF rigid-body kinematics — math side only (pre-registered).
+# Physics closed forms → SSIS rigid_body_6dof_reference.
+# Discrete stills → FFSS. Quaternions → hamilton-algebra (not duplicated).
+
+[[proposition]]
+id = "D1"
+statement = "姿勢は位置 3 + 向き 3 = 6 自由度"
+strength = "always"
+then = [{ col = "dof_count_error", op = "<", value = 1e-12 }]
+falsifier = "位置・向きの成分数がずれれば 6DOF の数え方を見直す"
+
+[[proposition]]
+id = "D2"
+statement = "機体軸（surge, sway, heave）は右手正規直交"
+strength = "always"
+then = [{ col = "body_axes_ortho_error", op = "<", value = 1e-12 }]
+falsifier = "軸の直交・右手性が崩れれば回転行列の列定義を見直す"
+
+[[proposition]]
+id = "D3"
+statement = "機体角速度 ω=(p,q,r) で |ω|² = p²+q²+r²"
+strength = "always"
+then = [{ col = "omega_norm_error", op = "<", value = 1e-12 }]
+falsifier = "roll/pitch/yaw レートの成分対応がずれれば見直す"
+
+[[proposition]]
+id = "D4"
+statement = "機体→慣性の線速度 v_I = R v_B、逆写像 v_B = Rᵀ v_I"
+strength = "always"
+then = [{ col = "body_inertial_velocity_error", op = "<", value = 1e-12 }]
+falsifier = "R の向き（機体→慣性）が逆なら写像を入れ替える"
+
+[[proposition]]
+id = "D5"
+statement = "ZYX オイラー合成 R=Rz(ψ)Ry(θ)Rx(φ) は RᵀR=I、det R=1"
+strength = "always"
+then = [{ col = "euler_zyx_ortho_error", op = "<", value = 1e-12 }]
+falsifier = "回転の合成順か行列積がずれれば見直す"
+
+[[proposition]]
+id = "D6"
+statement = "ねじれ ξ=(v_B,ω_B) は 6 成分；純並進は ω=0、純回転は v=0"
+strength = "always"
+then = [{ col = "twist_mode_error", op = "<", value = 1e-12 }]
+falsifier = "並進のみ／回転のみのパネル分割がねじれ成分と一致しなければ見直す"

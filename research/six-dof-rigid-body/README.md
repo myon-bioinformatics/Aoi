@@ -3,7 +3,7 @@
 X [@mathemetica](https://x.com/mathemetica/status/2133888977421910273) の Six Degrees of Freedom 解説から取り出した**数学的恒等式**を、物理エンジンや離散シミュレーションの前に命題として固定する。
 
 - ここ（Aoi research）は命題の事前登録と、stdlib `math` による判定だけ
-- 物理の閉じた式（運動エネルギー・オイラー方程式・機体角速度写像）は [SciSeqInfSuites `rigid_body_6dof_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/main/ssislib/rigid_body_6dof_reference.py)
+- 物理の閉じた式（運動エネルギー・オイラー方程式・機体角速度写像）は [SciSeqInfSuites `rigid_body_6dof_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/02767c043a2b0417d37e4933b3cd0ebb0bdb7fd9/ssislib/rigid_body_6dof_reference.py)（main `02767c04`）
 - 離散受入と静止投影（Translation / Rotation / Combined パネル）は [FluidFullSpeedSimulation `rigid_body_6dof_guide`](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/214)
 - 四元数の乗法表は複製しない（`hamilton-algebra` H1–H4）
 

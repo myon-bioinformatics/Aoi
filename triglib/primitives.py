@@ -103,6 +103,9 @@ def _parse_components(components):
         phase = _finite(item.get("phase_rad", 0.0), "phase_rad")
         if frequency < 0:
             raise ValueError("frequency_hz must be nonnegative")
+        if amplitude < 0.0:
+            amplitude = -amplitude
+            phase = math.remainder(phase, TAU) + math.pi
         parsed.append({
             "frequency_hz": frequency,
             "amplitude": amplitude,
@@ -201,8 +204,9 @@ def wave_roundtrip(*, components, sample_rate_hz, samples, offset=0.0, max_error
     """Synthesize a sinusoidal sum, recover components, report round-trip errors.
 
     Inverse uses least squares on the known-frequency sin/cos basis (not a
-    blind spectrum). Frequencies must be nonnegative and strictly below
-    Nyquist; components must yield a full-rank design on the sample grid.
+    blind spectrum). Frequencies must be positive, distinct, and below Nyquist. Use offset
+    for DC. Signed amplitudes are compared in their nonnegative-amplitude
+    form, with negative amplitudes shifting phase by pi.
     """
     rate = _finite(sample_rate_hz, "sample_rate_hz")
     offset = _finite(offset, "offset")
@@ -211,8 +215,15 @@ def wave_roundtrip(*, components, sample_rate_hz, samples, offset=0.0, max_error
     if rate <= 0:
         raise ValueError("sample_rate_hz must be positive")
     parsed = _parse_components(components)
-    for c in parsed:
-        if c["frequency_hz"] != 0.0 and c["frequency_hz"] / rate >= 0.5:
+    frequencies = [c["frequency_hz"] for c in parsed]
+    if 0.0 in frequencies:
+        raise ValueError("zero-frequency components are not identifiable; use offset for DC")
+    if len(set(frequencies)) != len(frequencies):
+        raise ValueError("wave components must have distinct frequencies for unique recovery")
+    if samples < 1 + 2 * len(parsed):
+        raise ValueError("too few samples for unique recovery of offset and wave components")
+    for frequency in frequencies:
+        if frequency / rate >= 0.5:
             raise ValueError("frequency must be strictly below Nyquist")
     if samples * len(parsed) > 1_000_000:
         raise ValueError("wave exceeds evaluation limit")

@@ -415,8 +415,8 @@ def test_env_file_github_output_and_provenance(tmp_path, monkeypatch):
     assert f"AOI_SHA={SHA_A}" in (tmp_path / "refs.env").read_text(encoding="utf-8")
 
 
-_LATEST = "https://api.github.com/repos/jdx/jactionlint/releases/latest"
-_ASSET = "jactionlint_9.9.9_linux_amd64.tar.gz"
+_ACTIONLINT_RELEASE = "https://api.github.com/repos/jdx/arbitre/releases/tags/v2.7.1"
+_ASSET = "jactionlint_2.7.1_linux_amd64.tar.gz"
 
 
 def _actionlint_blob():
@@ -431,16 +431,24 @@ def _actionlint_blob():
     digest = hashlib.sha256(blob).hexdigest()
     checksums = f"{digest}  {_ASSET}\n".encode()
     checksum_digest = hashlib.sha256(checksums).hexdigest()
-    release = {"tag_name": "v9.9.9", "assets": [
+    release = {"tag_name": "v2.7.1", "assets": [
         {"name": _ASSET, "browser_download_url": "https://example.test/a.tar.gz", "digest": "sha256:" + digest},
-        {"name": "jactionlint_9.9.9_checksums.txt", "browser_download_url": "https://example.test/checksums.txt", "digest": "sha256:" + checksum_digest},
+        {"name": "jactionlint_2.7.1_checksums.txt", "browser_download_url": "https://example.test/checksums.txt", "digest": "sha256:" + checksum_digest},
     ]}
     routes = {
-        _LATEST: release,
+        _ACTIONLINT_RELEASE: release,
         "https://example.test/a.tar.gz": blob,
         "https://example.test/checksums.txt": checksums,
     }
     return payload, digest, routes
+
+
+def test_actionlint_rejects_an_incompatible_release(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    opener = Opener({_ACTIONLINT_RELEASE: {"tag_name": "v3.0.0", "assets": []}})
+    with pytest.raises(na.LocalCIError, match="expected jactionlint v2.7.1"):
+        na.ensure_actionlint(tmp_path, opener=opener, system="Linux", machine="x86_64")
+    assert opener.urls == [_ACTIONLINT_RELEASE]
 
 
 def test_checksum_and_actionlint_cache(tmp_path, monkeypatch):
@@ -449,7 +457,7 @@ def test_checksum_and_actionlint_cache(tmp_path, monkeypatch):
     opener = Opener(routes)
     record = na.ensure_actionlint(tmp_path, opener=opener, system="Linux", machine="x86_64")
     assert record.binary.read_bytes() == payload
-    assert record.tag == "v9.9.9"
+    assert record.tag == "v2.7.1"
     assert record.asset == _ASSET
     assert record.sha256 == digest
     assert record.via == "release"
@@ -457,15 +465,15 @@ def test_checksum_and_actionlint_cache(tmp_path, monkeypatch):
     again = na.ensure_actionlint(tmp_path, opener=opener, system="Linux", machine="x86_64")
     assert again.binary == record.binary
     assert again.sha256 == digest
-    assert opener.urls[before:] == [_LATEST]
+    assert opener.urls[before:] == [_ACTIONLINT_RELEASE]
     routes["https://example.test/a.tar.gz"] = b"tampered"
     with pytest.raises(na.LocalCIError, match="checksum mismatch"):
         na.ensure_actionlint(tmp_path / "other", opener=Opener(routes), system="Linux", machine="x86_64")
     assert na.checksum_for(digest + " *" + _ASSET + "\n", _ASSET) == digest
     with pytest.raises(na.LocalCIError, match="tag was not resolved"):
         na.actionlint_argv(None, ["ci.yml"], None)
-    argv = na.actionlint_argv(None, ["ci.yml"], None, go_ref="v9.9.9")
-    assert argv[:3] == ["go", "run", "github.com/jdx/jactionlint/v2/cmd/jactionlint@v9.9.9"]
+    argv = na.actionlint_argv(None, ["ci.yml"], None, go_ref="v2.7.1")
+    assert argv[:3] == ["go", "run", "github.com/jdx/jactionlint/v2/cmd/jactionlint@v2.7.1"]
     assert "@latest" not in " ".join(argv)
     assert "--shellcheck=" in argv
     assert argv[3:6] == ["--profile", "correctness", "--color"]
@@ -496,7 +504,7 @@ def test_actionlint_download_retries_only_disconnection(tmp_path, monkeypatch, c
         assert record.binary.read_bytes() == payload
         assert record.sha256 == digest
     assert attempts.count(asset) == 2
-    assert attempts.count(_LATEST) == 1
+    assert attempts.count(_ACTIONLINT_RELEASE) == 1
     assert capsys.readouterr().err.count("retrying once") == 1
 
 
@@ -508,7 +516,7 @@ def test_actionlint_http_error_is_not_retried(tmp_path, monkeypatch):
     opener = Opener(routes)
     with pytest.raises(na.LocalCIError, match="download 403"):
         na.ensure_actionlint(tmp_path, opener=opener, system="Linux", machine="x86_64")
-    assert opener.urls == [_LATEST, asset]
+    assert opener.urls == [_ACTIONLINT_RELEASE, asset]
     assert not list(tmp_path.rglob("jactionlint.record.json"))
 
 
@@ -566,7 +574,7 @@ def test_github_actions_fails_closed_without_go(tmp_path, monkeypatch):
     download["https://example.test/a.tar.gz"] = http_error("https://example.test/a.tar.gz", 500)
     with pytest.raises(na.LocalCIError, match="download 500"):
         na.ensure_actionlint(tmp_path / "download", opener=Opener(download), system="Linux", machine="x86_64")
-    missing = {_LATEST: http_error(_LATEST, 404)}
+    missing = {_ACTIONLINT_RELEASE: http_error(_ACTIONLINT_RELEASE, 404)}
     with pytest.raises(na.LocalCIError, match="GitHub API 404"):
         na.ensure_actionlint(tmp_path / "lookup", opener=Opener(missing), system="Linux", machine="x86_64")
 
@@ -585,21 +593,21 @@ def test_local_go_fallback_uses_the_resolved_tag(tmp_path, monkeypatch):
     session = na.Session(tmp_path, opener=Opener(routes), runner=runner)
     record = session.prepare_actionlint()
     assert record.via == "go"
-    assert record.tag == "v9.9.9"
+    assert record.tag == "v2.7.1"
     assert record.asset == _ASSET
     assert record.sha256 == ""
     assert record.binary is None
     outcome = session._actionlint(na.Check("actionlint:ci.yml", "actionlint", "ci.yml"))
     assert outcome.ok
-    assert calls and calls[0][2] == "github.com/jdx/jactionlint/v2/cmd/jactionlint@v9.9.9"
+    assert calls and calls[0][2] == "github.com/jdx/jactionlint/v2/cmd/jactionlint@v2.7.1"
     assert all("@latest" not in part for part in calls[0])
-    broken = {_LATEST: http_error(_LATEST, 404)}
+    broken = {_ACTIONLINT_RELEASE: http_error(_ACTIONLINT_RELEASE, 404)}
     with pytest.raises(na.LocalCIError, match="GitHub API 404"):
         na.ensure_actionlint(tmp_path / "lookup", opener=Opener(broken), system="Linux", machine="x86_64")
 
 
 def test_run_records_actionlint_next_to_resolved_shas(tmp_path, monkeypatch):
-    record = na.ActionlintRecord("v9.9.9", _ASSET, "ab" * 32, None, "release")
+    record = na.ActionlintRecord("v2.7.1", _ASSET, "ab" * 32, None, "release")
     checks = [
         na.Check("resolve:myon-bioinformatics/Aoi", "resolve", "myon-bioinformatics/Aoi", repo="myon-bioinformatics/Aoi"),
         na.Check("actionlint:.github/workflows/ci.yml", "actionlint", ".github/workflows/ci.yml"),
@@ -633,16 +641,16 @@ def test_run_records_actionlint_next_to_resolved_shas(tmp_path, monkeypatch):
     )
     text = "\n".join(lines)
     assert rc == 0
-    assert f"actionlint tag=v9.9.9 asset={_ASSET} sha256={'ab' * 32} via=release" in text
+    assert f"actionlint tag=v2.7.1 asset={_ASSET} sha256={'ab' * 32} via=release" in text
     assert f"AOI_SHA={SHA_A}" in text
     body = summary.read_text(encoding="utf-8")
     assert f"`{SHA_A}`" in body
-    assert f"Tag: `v9.9.9`" in body
+    assert f"Tag: `v2.7.1`" in body
     assert f"Asset: `{_ASSET}`" in body
     assert f"sha256: `{'ab' * 32}`" in body
     saved = env_file.read_text(encoding="utf-8")
     assert f"AOI_SHA={SHA_A}" in saved
-    assert "ACTIONLINT_TAG=v9.9.9" in saved
+    assert "ACTIONLINT_TAG=v2.7.1" in saved
     assert f"ACTIONLINT_ASSET={_ASSET}" in saved
     assert f"ACTIONLINT_SHA256={'ab' * 32}" in saved
 
@@ -672,7 +680,7 @@ def _collapsed_refs() -> str:
     return "\n".join([
         "# localci resolved refs. source: gh_identity verified_repo_ref",
         f"AOI_SHA={SHA_A}",
-        "ACTIONLINT_TAG=v9.9.9",
+        "ACTIONLINT_TAG=v2.7.1",
         f"MYON_BIOINFORMATICS_SHA={SHA_B}",
         f"ACTIONLINT_SHA256={'ab' * 32}",
         "AOI_REPOSITORY_ID=1402862784",
@@ -684,7 +692,7 @@ def test_refs_env_collapses_an_existing_file_of_duplicates(tmp_path):
     path = tmp_path / ".localci" / "refs.env"
     _write_duplicate_refs(path)
     resolved = [na.Resolved(na.SOURCES[0], SHA_A, "refs/heads/main", 1402862784)]
-    record = na.ActionlintRecord("v9.9.9", _ASSET, "ab" * 32, None, "release")
+    record = na.ActionlintRecord("v2.7.1", _ASSET, "ab" * 32, None, "release")
     na.write_env_file(path, resolved)
     na.write_actionlint_env(path, record)
     once = path.read_text(encoding="utf-8")
@@ -705,7 +713,7 @@ def test_refs_env_collapses_an_existing_file_of_duplicates(tmp_path):
         header=na._ENV_HEADER,
     )
     assert fresh.read_text(encoding="utf-8") == na.format_env(resolved) + na.format_actionlint_env(record)
-    na.write_actionlint_env(path, na.ActionlintRecord("v9.9.9", _ASSET, "", None, "go"))
+    na.write_actionlint_env(path, na.ActionlintRecord("v2.7.1", _ASSET, "", None, "go"))
     dropped = path.read_text(encoding="utf-8")
     assert "ACTIONLINT_SHA256" not in dropped
     assert [line.split("=", 1)[0] for line in dropped.splitlines() if "=" in line] == [
@@ -737,7 +745,7 @@ def test_refs_env_rewrite_is_atomic(tmp_path, monkeypatch):
 
 
 def test_run_local_refs_env_stays_one_line_per_key(tmp_path, monkeypatch):
-    record = na.ActionlintRecord("v9.9.9", _ASSET, "ab" * 32, None, "release")
+    record = na.ActionlintRecord("v2.7.1", _ASSET, "ab" * 32, None, "release")
     checks = [
         na.Check("resolve:myon-bioinformatics/Aoi", "resolve", "myon-bioinformatics/Aoi", repo="myon-bioinformatics/Aoi"),
         na.Check("actionlint:.github/workflows/ci.yml", "actionlint", ".github/workflows/ci.yml"),
@@ -1518,7 +1526,7 @@ def test_nagoyaction_actionlint_and_localci_require_explicit_execution(monkeypat
 
 
 # ── best effort（nagoyaction actionlint）: 取得できない・届かない環境では fail でなく skip ──
-ACTIONLINT_API = "https://api.github.com/repos/jdx/jactionlint/releases/latest"
+ACTIONLINT_API = "https://api.github.com/repos/jdx/arbitre/releases/tags/v2.7.1"
 
 
 def _cached_actionlint(cache, version):

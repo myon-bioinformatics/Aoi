@@ -31,6 +31,28 @@ class EinsteinPredictionsResearchTests(unittest.TestCase):
         result = _run(ROOT / "research/residue-theorem/residue_math.py")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_near_contour_residue_against_sibling_ssis(self):
+        if not (SSIS / "ssislib" / "calculus.py").is_file():
+            self.skipTest("sibling SciSeqInfSuites calculus missing")
+        result = _run(
+            ROOT / "research/residue-theorem/residue_math.py",
+            "--ssis", str(SSIS),
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("boundary_rotated:", result.stdout)
+        self.assertIn("signed_pair:", result.stdout)
+        self.assertIn("calls=1539", result.stdout)
+
+    def test_residue_rejects_on_and_outside_contour(self):
+        import runpy
+
+        integrate = runpy.run_path(str(ROOT / "research/residue-theorem/residue_math.py"))[
+            "pole_integral"
+        ]
+        for invalid in (1, 1.2, complex(float("nan"), 0)):
+            with self.subTest(pole=invalid), self.assertRaises(ValueError):
+                integrate([invalid], [1], integrate_simpson=self.fail)
+
     def test_measure_space_math(self):
         result = _run(ROOT / "research/measure-space/measure_space_math.py")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

@@ -50,6 +50,22 @@ def unit_row(ref) -> dict[str, float]:
     lift = ref.kutta_joukowski_lift(
         freestream_mps=u, circulation_m2_s=gamma, density_kg_m3=rho
     )
+    q = 0.02
+    r0 = 0.01
+    r1 = 0.05
+    gap = 0.001
+    v_gap = ref.radial_gap_speed(q, r0, gap)
+    drop = ref.bernoulli_gripper_pressure_drop(q, r0, gap, density_kg_m3=rho)
+    grip = ref.bernoulli_gripper_lift(
+        q,
+        outer_radius_m=r1,
+        inner_radius_m=r0,
+        gap_m=gap,
+        density_kg_m3=rho,
+    )
+    v_exact = q / (2.0 * math.pi * r0 * gap)
+    drop_exact = 0.5 * rho * v_exact * v_exact
+    grip_exact = (rho * q * q / (4.0 * math.pi * gap * gap)) * math.log(r1 / r0)
     return {
         "head_residual_pa": head_residual,
         "cp_identity_error": cp_identity_error,
@@ -57,6 +73,9 @@ def unit_row(ref) -> dict[str, float]:
         "equator_cp_error": abs(equ + 3.0),
         "drag_abs": abs(forces["drag_coefficient"]),
         "kj_lift_error": abs(lift - rho * u * gamma),
+        "gripper_speed_error": abs(v_gap - v_exact),
+        "gripper_drop_error": abs(drop - drop_exact),
+        "gripper_lift_error": abs(grip - grip_exact),
     }
 
 
@@ -67,6 +86,9 @@ CHECKS = (
     ("B3b", "equator_cp_error", 1e-12),
     ("B4", "drag_abs", 1e-9),
     ("B5", "kj_lift_error", 1e-12),
+    ("B6a", "gripper_speed_error", 1e-12),
+    ("B6b", "gripper_drop_error", 1e-12),
+    ("B7", "gripper_lift_error", 1e-12),
 )
 
 

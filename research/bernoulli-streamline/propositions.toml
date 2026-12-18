@@ -35,3 +35,17 @@ statement = "循環があるとき単位スパンの揚力は ρ U Γ"
 strength = "always"
 then = [{ col = "kj_lift_error", op = "<", value = 1e-12 }]
 falsifier = "Kutta–Joukowski から外れれば Γ の符号・単位を見直す"
+
+[[proposition]]
+id = "B6"
+statement = "Bernoulli グリッパ隙間で v_r = Q/(2π r h)、Δp = ½ρ v_r²"
+strength = "always"
+then = [{ col = "gripper_speed_error", op = "<", value = 1e-12 }, { col = "gripper_drop_error", op = "<", value = 1e-12 }]
+falsifier = "連続の式か動圧の定義から外れれば放射流モデルを見直す"
+
+[[proposition]]
+id = "B7"
+statement = "パッド吸引力は (ρ Q²/(4π h²)) ln(R/r₀)"
+strength = "always"
+then = [{ col = "gripper_lift_error", op = "<", value = 1e-12 }]
+falsifier = "積分が外れれば内外半径の向きか隙間高さを見直す。粘性・コアンダは範囲外"

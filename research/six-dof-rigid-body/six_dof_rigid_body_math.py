@@ -199,85 +199,88 @@ def ssis_physics_row(ssis_root: Path) -> dict[str, float]:
         "aoi_ssis_rigid_body_6dof",
     )
 
-    # Prefer documented helpers; fail closed if API names drift.
     needed = (
-        "rigid_body_kinetic_energy",
+        "rigid_body_kinetic_energy_j",
         "euler_rigid_body_residual",
-        "body_rates_from_euler_rates",
+        "euler_rigid_body_omega_dot_rhs",
+        "body_rates_from_zyx_euler_rates",
     )
     missing = [name for name in needed if not hasattr(ref, name)]
     if missing:
         raise SystemExit(f"SSIS rigid_body_6dof_reference missing: {', '.join(missing)}")
 
     mass = 2.0
-    inertia = (3.0, 4.0, 5.0)
-    v_body = (1.0, 0.5, -0.25)
-    omega = (0.2, -0.1, 0.05)
-    ke = ref.rigid_body_kinetic_energy(
+    ix, iy, iz = 3.0, 4.0, 5.0
+    u, v, w = 1.0, 0.5, -0.25
+    p, q, r = 0.2, -0.1, 0.05
+    ke = ref.rigid_body_kinetic_energy_j(
+        u,
+        v,
+        w,
+        p,
+        q,
+        r,
         mass_kg=mass,
-        velocity_body_mps=v_body,
-        omega_body_rad_s=omega,
-        inertia_diag_kg_m2=inertia,
+        ix_kg_m2=ix,
+        iy_kg_m2=iy,
+        iz_kg_m2=iz,
     )
-    t_expected = 0.5 * mass * _dot(v_body, v_body) + 0.5 * (
-        inertia[0] * omega[0] ** 2
-        + inertia[1] * omega[1] ** 2
-        + inertia[2] * omega[2] ** 2
+    t_expected = 0.5 * mass * (u * u + v * v + w * w) + 0.5 * (
+        ix * p * p + iy * q * q + iz * r * r
     )
-    if isinstance(ke, dict):
-        ke_j = float(ke.get("kinetic_j", ke.get("kinetic_energy_j", t_expected)))
-    else:
-        ke_j = float(ke)
+    ke_j = float(ke["kinetic_energy_j"])
 
-    tau = (0.0, 0.0, 0.0)
-    omega_dot = (
-        (tau[0] - (inertia[2] - inertia[1]) * omega[1] * omega[2]) / inertia[0],
-        (tau[1] - (inertia[0] - inertia[2]) * omega[2] * omega[0]) / inertia[1],
-        (tau[2] - (inertia[1] - inertia[0]) * omega[0] * omega[1]) / inertia[2],
+    rhs = ref.euler_rigid_body_omega_dot_rhs(
+        p,
+        q,
+        r,
+        0.0,
+        0.0,
+        0.0,
+        ix_kg_m2=ix,
+        iy_kg_m2=iy,
+        iz_kg_m2=iz,
     )
     residual = ref.euler_rigid_body_residual(
-        omega_body_rad_s=omega,
-        omega_dot_rad_s2=omega_dot,
-        torque_nm=tau,
-        inertia_diag_kg_m2=inertia,
+        p,
+        q,
+        r,
+        rhs["p_dot_rad_s2"],
+        rhs["q_dot_rad_s2"],
+        rhs["r_dot_rad_s2"],
+        0.0,
+        0.0,
+        0.0,
+        ix_kg_m2=ix,
+        iy_kg_m2=iy,
+        iz_kg_m2=iz,
     )
-    if isinstance(residual, dict):
-        res_norm = float(
-            residual.get(
-                "residual_norm",
-                residual.get("euler_residual_norm", _norm(tuple(residual.get("residual", (0, 0, 0))))),
-            )
-        )
-    else:
-        res_norm = _norm(tuple(residual))
+    res_norm = float(residual["residual_norm_nm"])
 
-    euler_rates = (0.05, -0.02, 0.03)  # φ̇, θ̇, ψ̇
-    angles = (0.1, -0.2, 0.3)  # φ, θ, ψ
-    mapped = ref.body_rates_from_euler_rates(
-        euler_rates_rad_s=euler_rates,
-        euler_angles_rad=angles,
-    )
-    # Standard ZYX aircraft map:
+    # Standard ZYX aircraft map at (φ, θ):
     # p = φ̇ − ψ̇ sin θ
     # q = θ̇ cos φ + ψ̇ cos θ sin φ
     # r = −θ̇ sin φ + ψ̇ cos θ cos φ
-    phi, theta, _psi = angles
-    phi_dot, theta_dot, psi_dot = euler_rates
+    phi, theta = 0.1, -0.2
+    phi_dot, theta_dot, psi_dot = 0.05, -0.02, 0.03
+    mapped = ref.body_rates_from_zyx_euler_rates(
+        phi_dot,
+        theta_dot,
+        psi_dot,
+        phi_rad=phi,
+        theta_rad=theta,
+    )
     p_exp = phi_dot - psi_dot * math.sin(theta)
     q_exp = theta_dot * math.cos(phi) + psi_dot * math.cos(theta) * math.sin(phi)
     r_exp = -theta_dot * math.sin(phi) + psi_dot * math.cos(theta) * math.cos(phi)
-    if isinstance(mapped, dict):
-        p_got = float(mapped.get("p", mapped.get("roll_rate_rad_s", p_exp)))
-        q_got = float(mapped.get("q", mapped.get("pitch_rate_rad_s", q_exp)))
-        r_got = float(mapped.get("r", mapped.get("yaw_rate_rad_s", r_exp)))
-    else:
-        p_got, q_got, r_got = (float(x) for x in mapped)
 
     return {
         "kinetic_energy_error": abs(ke_j - t_expected),
         "euler_equation_residual": res_norm,
         "euler_rate_map_error": max(
-            abs(p_got - p_exp), abs(q_got - q_exp), abs(r_got - r_exp)
+            abs(mapped["p_rad_s"] - p_exp),
+            abs(mapped["q_rad_s"] - q_exp),
+            abs(mapped["r_rad_s"] - r_exp),
         ),
     }
 

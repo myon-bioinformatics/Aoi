@@ -315,6 +315,12 @@ EXTENDED = [
     request("implies", "logic.mask_implication", {"a": RULE_A, "b": RULE_B}),
     request("split", "physics.quantity_split", {"amount": 11, "share": 2**47}),
     request("integral", "calculus.cumulative_integral", {"xs": [0, 1, 2], "ys": [0, 2, 4]}),
+    request("derivative", "calculus.derivative", {"coeffs": [0, 0, 1], "x": 3}),
+    request("simpson", "calculus.integrate_simpson", {"coeffs": [0, 2], "a": 0, "b": 1, "steps": 4}),
+    request("damped", "physics.damped_oscillator",
+            {"x0": 1, "v0": 0, "damping": 0, "omega0": 1, "t": 0}),
+    request("elliptic", "physics.elliptic_k", {"k": 0}),
+    request("relax", "physics.relaxation", {"y0": 1, "y_eq": 0, "rate": 1, "t": 0}),
     request("ontology", "ontology.property_violations", {
         "table": {"properties": {"relations": {"r": {"domain": {"types": ["A"]}}}}},
         "edges": [{"kind": "r", "source": "a", "target": "b"}],
@@ -342,7 +348,8 @@ class PropositionBuffTest(unittest.TestCase):
         self.assertEqual(len(plan["capabilities"]), 27)
         self.assertIn("ontology.property_violations", plan["capabilities"])
         self.assertEqual([r["capability"] for r in plan["rows"] if r["status"] == "blocked_bytes"],
-                         ["graph.maximum_flow"])
+                         ["topology.homology", "collection.cover", "graph.minimum_forest",
+                          "graph.maximum_flow", "physics.damped_oscillator", "physics.elliptic_k"])
 
     def test_priority_budget_tension_and_spell_verification(self):
         requests = CASES + EXTENDED
@@ -355,7 +362,8 @@ class PropositionBuffTest(unittest.TestCase):
         self.assertEqual(len(full["capabilities"]), 27)
         self.assertTrue(set(priority) <= set(full["capabilities"]))
         self.assertEqual([r["capability"] for r in full["rows"] if r["status"] == "blocked_bytes"],
-                         ["graph.minimum_forest"])
+                         ["physics.harmonic_state", "topology.homology", "collection.cover",
+                          "graph.minimum_forest", "physics.damped_oscillator", "physics.elliptic_k"])
         self.assertEqual(buff_spell.verify(full["spell"], buff._manifest(full["capabilities"]),
                                           max_chars=buff.MAX_SPELL_CHARS),
                          buff._manifest(full["capabilities"]))
@@ -423,7 +431,7 @@ class PropositionBuffTest(unittest.TestCase):
     def test_catalog_all_have_precise_contracts_and_only_requested_are_packed(self):
         catalog = buff.catalog()
         self.assertEqual({r["capability"] for r in CASES + EXTENDED}, {c["id"] for c in catalog})
-        self.assertEqual(len(catalog), 28)
+        self.assertEqual(len(catalog), 33)
         for capability in catalog:
             proposition = capability["proposition"]
             self.assertTrue(proposition["statement"] and proposition["premises"] and proposition["witness"])
@@ -524,11 +532,17 @@ class PropositionBuffTest(unittest.TestCase):
             request("bad_share", "physics.quantity_split", {"amount": 11, "share": 2**48+1}),
             request("bad_amount", "physics.quantity_split", {"amount": -1, "share": 1}),
             request("short_samples", "calculus.cumulative_integral", {"xs": [0,1], "ys":[0]}),
+            request("bad_poly", "calculus.derivative", {"coeffs": [], "x": 0}),
         ]
-        result = buff.run(rows, tension=100, max_calls=16, max_pack_bytes=16384)
+        result = buff.run(rows, tension=100, max_calls=32, max_pack_bytes=16384)
         actual = {r["id"]: r for r in result["rows"]}
         self.assertEqual(sum(actual["split"]["value"]), 11)
         self.assertEqual(actual["integral"]["value"], [0,1,4])
+        self.assertAlmostEqual(actual["derivative"]["value"], 6.0, places=6)
+        self.assertAlmostEqual(actual["simpson"]["value"], 1.0, places=12)
+        self.assertEqual(actual["damped"]["value"][0], 1.0)
+        self.assertAlmostEqual(actual["elliptic"]["value"], math.pi / 2.0, places=12)
+        self.assertEqual(actual["relax"]["value"], 1.0)
         self.assertEqual(actual["ontology"]["value"][0][0]["property"], "domain")
-        for key in ("bad_share", "bad_amount", "short_samples"):
+        for key in ("bad_share", "bad_amount", "short_samples", "bad_poly"):
             self.assertEqual(actual[key]["status"], "invalid", actual[key])

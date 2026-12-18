@@ -181,6 +181,21 @@ _CATALOG = {
         "Analytic state for the undamped harmonic oscillator.",
         "Finite consistent units; undamped, constant angular frequency.",
         "Position and velocity at supplied time; not numerical simulation evidence."),
+    "physics.damped_oscillator": _entry(100, "SciSeqInfSuites", "ssislib.math_primitives",
+        "damped_second_order_state", ("x0", "v0", "damping", "omega0", "t"),
+        "Exact state for x'' + 2ζx' + ω₀²x = 0 at t ≥ 0.",
+        "Finite consistent units; nonnegative damping and positive natural frequency.",
+        "Position, velocity and regime label; not a numerical ODE step."),
+    "physics.elliptic_k": _entry(100, "SciSeqInfSuites", "ssislib.math_primitives",
+        "complete_elliptic_k", ("k",),
+        "Complete elliptic integral of the first kind K(k) via AGM.",
+        "k in [0, 1); finite nonnegative modulus.",
+        "Scalar K(k); not a field solver or period search."),
+    "physics.relaxation": _entry(50, "SciSeqInfSuites", "ssislib.math_primitives",
+        "first_order_relaxation", ("y0", "y_eq", "rate", "t"),
+        "Exact first-order relaxation y(t) = y_eq + (y0−y_eq)e^(−rate·t).",
+        "Finite states; nonnegative rate and time.",
+        "Scalar state at t; not a fitted kinetic model."),
     "physics.quantity_split": _entry(20, "FluidFullSpeedSimulation", "fluidlib.fixedq",
         "take", ("amount", "share"),
         "Integer split preserves quantity: part + rest = amount.",
@@ -192,6 +207,18 @@ _CATALOG = {
         "Cumulative trapezoidal integral equals sum of signed interval trapezoids.",
         "Finite paired nonempty samples; order and units supplied; exact for piecewise-linear interpolation.",
         "Integral at each sample, starting at zero; not a general analytic integral."),
+    "calculus.derivative": _entry(50, "SciSeqInfSuites", "ssislib.calculus",
+        "derivative", ("coeffs", "x"),
+        "Central-difference derivative of a real polynomial at x.",
+        "Finite coefficient list (lowest power first) and evaluation point; optional positive step h.",
+        "Scalar derivative estimate; not a symbolic differentiator.",
+        optional=("h",), adapter="poly"),
+    "calculus.integrate_simpson": _entry(50, "SciSeqInfSuites", "ssislib.calculus",
+        "integrate_simpson", ("coeffs", "a", "b"),
+        "Composite Simpson integral of a real polynomial on [a, b].",
+        "Finite coefficient list; finite endpoints; positive even step count when supplied.",
+        "Definite integral estimate; exact for cubics under even steps.",
+        optional=("steps",), adapter="poly"),
     "topology.homology": _entry(100, "TopOntoLogy", "topolib.topology",
         "homology", ("generators",),
         "Betti numbers describe ranks of simplicial homology over F2.",
@@ -408,6 +435,28 @@ def _graph_arguments(Graph, *, graph, **arguments):
     return dict(graph=projected, **arguments)
 
 
+def _poly_from_coeffs(coeffs):
+    """Build a real polynomial callable from lowest-power-first coefficients."""
+    if type(coeffs) is not list or not coeffs:
+        raise ValueError("coeffs must be a nonempty list of finite numbers")
+    terms = []
+    for value in coeffs:
+        if type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError("coeffs must be a nonempty list of finite numbers")
+        terms.append(float(value))
+    frozen = tuple(terms)
+
+    def fn(x, c=frozen):
+        total = 0.0
+        power = 1.0
+        for coef in c:
+            total += coef * power
+            power *= x
+        return total
+
+    return fn
+
+
 def _adapt_arguments(adapter, constructor, **arguments):
     if adapter == "graph":
         arguments = _graph_arguments(constructor, **arguments)
@@ -428,6 +477,9 @@ def _adapt_arguments(adapter, constructor, **arguments):
         if (any(type(arguments[k]) is not int for k in ("amount", "share"))
                 or arguments["amount"] < 0):
             raise ValueError("expected nonnegative integer amount and Q48 share")
+    elif adapter == "poly":
+        coeffs = arguments.pop("coeffs", None)
+        arguments = dict(fn=_poly_from_coeffs(coeffs), **arguments)
     return arguments
 
 

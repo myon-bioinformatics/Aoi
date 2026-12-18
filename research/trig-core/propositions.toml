@@ -1,0 +1,59 @@
+# Generic trigonometry identity families (pre-registered).
+# Stdlib only. No SSIS. No FFSS. Does not duplicate euler-formula E1–E5
+# or hamilton-algebra H1–H4.
+
+[[proposition]]
+id = "G1"
+statement = "平面の半角・二倍角・三倍角恒等式（sin/cos）"
+strength = "always"
+then = [{ col = "multi_angle_error", op = "<", value = 1e-12 }]
+falsifier = "半角の二乗形か倍角の多項式がずれれば見直す"
+
+[[proposition]]
+id = "G2"
+statement = "n倍角：de Moivre・Chebyshev T_n・1τ の n 乗根"
+strength = "always"
+then = [{ col = "nfold_error", op = "<", value = 1e-12 }]
+falsifier = "指数の偏角スケールか根の和・相異がずれれば見直す"
+
+[[proposition]]
+id = "G3"
+statement = "加法定理（sin/cos の和差）"
+strength = "always"
+then = [{ col = "addition_error", op = "<", value = 1e-12 }]
+falsifier = "角の和差の展開がずれれば見直す"
+
+[[proposition]]
+id = "G4"
+statement = "角↔三角関数の往復（asin/acos/atan と atan2）"
+strength = "always"
+then = [{ col = "conversion_error", op = "<", value = 1e-10 }]
+falsifier = "主値範囲か象限復元がずれれば見直す（大 |atan| は float 余差を許容）"
+
+[[proposition]]
+id = "G5"
+statement = "sin/cos の n 階導関数サイクルと定積分の閉形式"
+strength = "always"
+then = [{ col = "calculus_error", op = "<", value = 1e-12 }]
+falsifier = "位相シフト nπ/2 か FTC の定数がずれれば見直す"
+
+[[proposition]]
+id = "G6"
+statement = "±複素：実角の Euler 射影、sin(iy)=i sinh y、一般 z の指数定義"
+strength = "always"
+then = [{ col = "complex_error", op = "<", value = 1e-12 }]
+falsifier = "虚引数の双曲対応か指数定義がずれれば見直す"
+
+[[proposition]]
+id = "G7"
+statement = "±ω：1 の n 乗根の和・共役、SO(2) 回転と複素乗法の一致"
+strength = "always"
+then = [{ col = "omega_error", op = "<", value = 1e-12 }]
+falsifier = "根の位数か回転行列の対応がずれれば見直す"
+
+[[proposition]]
+id = "G8"
+statement = "球面三角：正弦・辺余弦・角余弦・Napier（正八分円＋不等辺）"
+strength = "always"
+then = [{ col = "spherical_error", op = "<", value = 1e-10 }]
+falsifier = "球面余弦の解角か Napier 半角比がずれれば見直す"

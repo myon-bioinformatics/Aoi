@@ -3718,7 +3718,7 @@ def _install_actionlint(cache: Path, release: dict, tag: str, version: str, file
 
 def ensure_actionlint(cache: Path, *, token: str = "", opener=urllib.request.urlopen,
                       system: str | None = None, machine: str | None = None) -> ActionlintRecord:
-    """jdx/jactionlint の最新リリースを解決する。版はソースに固定しない。
+    """ネイティブ CI と同じ jactionlint v2.7.1 を解決する。
 
     取得と checksum/digest の検証に成功した sha256 だけを記録する。
     GitHub Actions では失敗したらそこで止まる。手元では、タグを解決できたときだけ
@@ -3736,11 +3736,13 @@ def ensure_actionlint(cache: Path, *, token: str = "", opener=urllib.request.url
             machine = os.environ.get("PROCESSOR_ARCHITECTURE", "amd64")
         else:
             machine = os.uname().machine
-    release = github_json("https://api.github.com/repos/jdx/jactionlint/releases/latest", token, opener)
+    release = github_json("https://api.github.com/repos/jdx/arbitre/releases/tags/v2.7.1", token, opener)
     tag = str(release.get("tag_name", ""))
     version = tag[1:] if tag.startswith("v") else tag
     if not version:
         raise LocalCIError("jactionlint release has no tag")
+    if tag != "v2.7.1":
+        raise LocalCIError(f"expected jactionlint v2.7.1, got {tag}")
     try:
         filename = actionlint_archive(version, system, machine)
         return _install_actionlint(cache, release, tag, version, filename, token=token, opener=opener)

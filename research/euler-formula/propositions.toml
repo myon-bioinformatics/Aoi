@@ -1,0 +1,37 @@
+# Euler formula mathematical propositions (pre-registered).
+# Stdlib cmath only. No physics engine. No FFSS conservation run.
+
+[[proposition]]
+id = "E1"
+statement = "e^{iθ} の実部は cos θ、虚部は sin θ"
+strength = "always"
+then = [{ col = "projection_error", op = "<", value = 1e-12 }]
+falsifier = "投影が外れれば角度標本か cmath の使い方を見直す"
+
+[[proposition]]
+id = "E2"
+statement = "|e^{iθ}| = 1（単位円）"
+strength = "always"
+then = [{ col = "modulus_error", op = "<", value = 1e-12 }]
+falsifier = "半径が 1 からずれれば指数の虚部スケールを見直す"
+
+[[proposition]]
+id = "E3"
+statement = "e^{iπ} = −1"
+strength = "always"
+then = [{ col = "half_turn_error", op = "<", value = 1e-12 }]
+falsifier = "半回転が −1 でなければ π の定義を見直す"
+
+[[proposition]]
+id = "E4"
+statement = "e^{i 2π} = 1（一周期）"
+strength = "always"
+then = [{ col = "full_turn_error", op = "<", value = 1e-12 }]
+falsifier = "一周期で 1 に戻らなければ角度の周期を見直す"
+
+[[proposition]]
+id = "E5"
+statement = "螺旋を θ 軸に伸ばしたとき Re/Im の影は cos/sin"
+strength = "always"
+then = [{ col = "helix_shadow_error", op = "<", value = 1e-12 }]
+falsifier = "影の座標が外れれば螺旋の埋め込みを見直す"

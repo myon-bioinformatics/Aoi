@@ -840,7 +840,10 @@ def check_spatial(browser, directory):
             page.evaluate("""() => {
                 const chart = document.querySelector('#spatial');
                 chart.__dwRestyleGen = 0;
+                chart.__dwSliderEvents = [];
                 chart.on('plotly_restyle', () => { chart.__dwRestyleGen += 1; });
+                for (const event of ['plotly_sliderstart', 'plotly_sliderchange', 'plotly_sliderend'])
+                    chart.on(event, ({slider}) => chart.__dwSliderEvents.push([event, slider.active]));
             }""")
             report["plotly_version"] = page.evaluate("window.Plotly.version")
             report["webgl"] = page.evaluate("""() => {
@@ -874,11 +877,17 @@ def check_spatial(browser, directory):
                     # Already on the target (initial load at step 0): do not click.
                     observed = current
                 else:
+                    target = page.locator("#spatial .slider-rail-touch-rect")
                     tick = ticks.nth(index).bounding_box()
-                    rail = page.locator("#spatial .slider-rail-touch-rect").bounding_box()
+                    rail = target.bounding_box()
                     assert tick and rail
-                    page.mouse.click(tick["x"] + tick["width"] / 2, rail["y"] + rail["height"] / 2)
+                    position = {"x": tick["x"] + tick["width"] / 2 - rail["x"],
+                                "y": rail["height"] / 2}
                     try:
+                        # Use a real pointer action. Plotly can move the rail vertically during
+                        # redraw; a locator waits for the rail to settle and resolves viewport
+                        # coordinates at the time of the click rather than using an old y.
+                        target.click(position=position)
                         page.wait_for_function("""([index, expected, before]) => {
                             const chart = document.querySelector('#spatial');
                             return chart.__dwRestyleGen > before &&
@@ -897,6 +906,10 @@ def check_spatial(browser, directory):
                             "actual_paths": actual.get("paths"),
                             "restyle_gen_before": before,
                             "restyle_gen_after": actual.get("restyle_gen"),
+                            "rail_before": rail,
+                            "rail_after": target.bounding_box(),
+                            "rail_click_position": position,
+                            "slider_events": page.evaluate("document.querySelector('#spatial').__dwSliderEvents"),
                             "screenshot": fail.name,
                         }
                         raise

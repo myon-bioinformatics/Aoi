@@ -1,5 +1,6 @@
 """Heatmap page and back navigation from the locked PySaiyanWeBoo pages dependency."""
 import json
+import random
 import re
 import shutil
 import subprocess
@@ -69,7 +70,7 @@ def test_every_draft_field_has_a_records_key(page_html):
     html = page_html
     keys = re.findall(r'data-ui-draft="([^"]+)"', html[:html.index('<script type="module">')])   # the markup, not the modules
     assert sorted(keys) == sorted({"source", "format", "palette", "steps", "zmin", "zmax", "labels", "reverse", "transpose",
-                                   "flip-y", "export-axes", "table-appearance"})
+                                   "flip-y", "export-axes", "table-appearance", "cell-paint"})
 
 
 def test_pswb_is_pinned_by_commit_and_not_vendored():
@@ -295,3 +296,70 @@ else:
     joined = ui.views_html([{"source": "tools/heatmap/index.html", "document": page_html,
                              "repository": "myon-bioinformatics/DRAgoWing"}])
     assert json.loads(joined.split('<script type="application/json" id="xlsx-sources">', 1)[1].split("</script>", 1)[0]) == supplied
+
+
+# 🎨 The page's own cellPaint (Ironmate's matrix `colors`): exact shape for a saved file, fitted for a draft or a resized sheet.
+PAINT = r"""
+const [script, cases] = [process.argv[1], JSON.parse(process.argv[2])];
+const code = script.slice(script.indexOf("  function cellPaint("), script.indexOf("  function transformData("));
+const cellPaint = new Function("fail", code + "; return cellPaint;")(m => { throw Error(m); });
+console.log(JSON.stringify(cases.map(args => { try { return cellPaint(...args); } catch (error) { return "ERR " + error.message; } })));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_cell_paint_is_ironmates_colors_kept_apart_from_values(page_html):
+    script = page_html.rsplit('<script type="module">', 1)[-1]
+    bad = "ERR 🎨 colors は z と同じ形で、#RRGGBB か null にしてください"
+    cases = [[None, 2, 2], [[[None, "#ffcc00"], [None, ""]], 2, 2], [[[None, None], [None, None]], 2, 2],
+             [[["#FFCC00"]], 2, 2], [[["red", None]], 1, 2], [[["#FFCC00", None, "#00aa88"]], 2, 2, False],
+             [[["red", "#00AA88"]], 1, 2, False], ["#FFCC00", 1, 1, False]]
+    run = subprocess.run(["node", "-e", PAINT, script, json.dumps(cases)], capture_output=True, text=True, check=True)
+    assert json.loads(run.stdout) == [None, [[None, "#FFCC00"], [None, None]], None, bad, bad,
+                                      [["#FFCC00", None], [None, None]], [[None, "#00AA88"]], None]
+    editor = script
+    # 🌈 the value palette and 🎨 the paint are two operations: the SVG cell keeps its value colour and gets a frame,
+    # the workbook gets the paint as `colors`, CSV and Markdown stay values only.
+    assert 'rect.setAttribute("data-paint", painted);' in editor and '"data-paint-cell"' in editor
+    assert 'excelCall("matrix_to_base64", JSON.stringify(snapshot.workbook))' in editor
+    assert "function toCSV(data)" in editor and "paint" not in editor[editor.index("function toCSV(data)"):editor.index("// 📝 PySaiyanWeBoo")]
+    assert all(f'id="{name}"' in page_html for name in ("paint-color", "paint-cell", "unpaint-cell", "unpaint-all", "paint-target"))
+
+
+def tiny(rng: random.Random) -> float:
+    """A×10^-N with A and N drawn at random, not a hand-picked 1e-3 / 1e-6 ladder."""
+    return round(rng.uniform(1, 10), rng.randint(0, 6)) * 10 ** -rng.randint(0, 12)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+@pytest.mark.parametrize("seed", range(5))
+def test_repainting_keeps_values_and_formulas(page_html, seed):
+    """🎨 → 🌈: whatever colors the cells carry, the Excel workbook keeps the same z (numbers and formulas), x and y, and the page's
+    own evaluator draws the same CSV in every transpose / flip. Only `colors` changes."""
+    rng = random.Random(seed)
+    rows, cols = rng.randint(1, 4), rng.randint(2, 4)
+    z = [[tiny(rng) * rng.choice((1, -1)) if rng.random() > .15 else None for _ in range(cols)] for _ in range(rows)]
+    z[-1][-1] = f"=SUM(A1:A{rows})*2"                                    # column A never holds the formula (cols >= 2)
+    matrix = {"z": z, "x": [f"列{c}" for c in range(cols)], "y": [f"行{r}" for r in range(rows)]}
+    paints = [None] + [[[rng.choice((None, "#%06X" % rng.randrange(1 << 24))) for _ in range(cols)] for _ in range(rows)]
+                       for _ in range(3)]
+    code = """
+import json, sys
+from ironlib.xlsx_ooxml import matrix_from_base64, matrix_to_base64
+out = []
+for source in json.load(sys.stdin):
+    out.append(json.loads(matrix_from_base64(matrix_to_base64(json.dumps(source)))))
+print(json.dumps(out))
+"""
+    painted = [matrix | ({"colors": colors} if colors else {}) for colors in paints]
+    bridge = subprocess.run([sys.executable, "-S", "-c", code], cwd=ROOT / "vendor" / "ironmate", input=json.dumps(painted),
+                            capture_output=True, text=True, check=True)
+    script = page_html.rsplit('<script type="module">', 1)[-1]
+    views = lambda source: subprocess.run(["node", "-e", MATRIX_VIEWS, script, json.dumps(source)],
+                                          capture_output=True, text=True, check=True).stdout
+    plain = views(matrix)
+    assert not plain.startswith('"ERR')
+    for sent, kept in zip(painted, json.loads(bridge.stdout)):          # (TOON is Ironmate's own round trip, tested there)
+        assert {key: kept[key] for key in ("z", "x", "y")} == matrix          # 🧮 values and formulas untouched
+        assert kept.get("colors") == sent.get("colors")                        # 🎨 the paint is exactly what was set
+        assert views(kept) == plain                                            # 🌈 the drawn values are the same

@@ -29,6 +29,8 @@ REQUIRED = {
     "test_tampered_receipts_are_rejected_by_real_ontautology":
         {"relax.json", "receipt.jsonl"} | {f"rejected-evidence-{i}.jsonl" for i in range(9)},
     "test_coupled_modes_simulation_handoff": {"simulation.json", "comparison.json", "displacement.gif"},
+    "test_etch_sketch_cross_provider_handoff":
+        {"etch-simulation.json", "etch-reference.json", "etch.svg"},
     "test_exam_science_provider_grid": {"exam-cases.json", "exam-run.json"},
 }
 

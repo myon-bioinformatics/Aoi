@@ -107,6 +107,44 @@ async () => {
     if (JSON.stringify(matrix[key]) !== JSON.stringify(originalMatrix[key])) throw Error("changed matrix " + key);
   }
   if (await exported("heatmap.csv") !== ",火,月\n朝,4,1\n昼,5,\n夜,6,3\n") throw Error("changed display CSV");
+  const inspector = document.querySelector('[data-studio-inspector="table-studio"]');
+  if (!inspector || inspector.open) throw Error("table inspector must start collapsed");
+  inspector.querySelector("summary").click();
+  const update = (selector, value, event = "change") => {
+    const field = inspector.querySelector(selector);
+    field.value = value;
+    field.dispatchEvent(new Event(event));
+  };
+  const readView = mode => {
+    update("#table-intermediate", mode);
+    return JSON.parse(inspector.querySelector("#table-intermediate-view").textContent);
+  };
+  if (JSON.stringify(readView("source").z) !== JSON.stringify(originalMatrix.z) ||
+      JSON.stringify(readView("visible").z) !== JSON.stringify([[4,1],[5,null],[6,3]]))
+    throw Error("inspector conflates original and evaluated display order");
+  const paintBefore = colors();
+  update("#table-studio-appearance-color", "#6a297d", "input");
+  update("#table-studio-appearance-font", "Yu Mincho");
+  update("#table-studio-appearance-size", "22");
+  const styled = JSON.parse(await exported("matrix.json"));
+  if (styled.appearance.color !== "#6a297d" || styled.appearance.font !== "Yu Mincho" || styled.appearance.size !== 22 ||
+      getComputedStyle(document.querySelector("#data-table")).fontSize !== "22px" ||
+      JSON.stringify(styled.z) !== JSON.stringify(originalMatrix.z) ||
+      JSON.stringify(colors()) !== JSON.stringify(paintBefore))
+    throw Error("table typography or appearance data changed the heatmap or formula input");
+  const fileInput = document.querySelector("#file");
+  const files = new DataTransfer();
+  files.items.add(new File([JSON.stringify(styled)], "styled.json", {type: "application/json"}));
+  fileInput.files = files.files;
+  await fileInput.onchange({target: fileInput});
+  if (JSON.parse(await exported("matrix.json")).appearance.font !== "Yu Mincho" ||
+      JSON.stringify(readView("source").z) !== JSON.stringify(originalMatrix.z))
+    throw Error("opening the saved matrix lost formula or typography");
+  inspector.querySelector("#table-studio-reset-appearance").click();
+  if (Object.hasOwn(JSON.parse(await exported("matrix.json")), "appearance") ||
+      document.querySelector("#data-table").hasAttribute("data-table-appearance"))
+    throw Error("reset failed to restore the original table styling");
+
   document.createElement = create;
   if (canvases) throw Error("table preview allocated a canvas");
   return {status:"pass", contracts:["initial 2x3","SVG-only redraw","CSV","matrix JSON","palette","theme","wide scroll and all 24 labels","source","ragged input","cells and formulas","no image exports"]};
@@ -604,6 +642,40 @@ def check_tsv_drafts(browser, origin, html):
     return {"status": "pass", "widths": [320, 1280], "literal_drafts": 2, "quoted_tab": True}
 
 
+def check_table_appearance_drafts(browser, origin, html):
+    """One validated appearance record restores next to the existing formula draft."""
+    for width in (320, 1280):
+        with browser.new_context(viewport={"width": width, "height": 900}) as context:
+            page = context.new_page()
+            page.goto(origin + "/" + html.name)
+            source = page.locator("#source")
+            raw = json.dumps({"z": [[2, "=A1*3", None]], "x": ["A", "B", "C"], "y": ["row"]})
+            source.fill(raw)
+            page.locator("#format").select_option("json")
+            page.locator("#palette").select_option("plasma")
+            inspector = page.locator('[data-studio-inspector="table-studio"]')
+            inspector.locator("summary").click()
+            inspector.locator("input[type=color]").fill("#6a297d")
+            inspector.locator("#table-studio-appearance-font").select_option("Yu Mincho")
+            size = inspector.locator("#table-studio-appearance-size")
+            size.fill("22")
+            size.press("Tab")
+            matrix = page.locator('a[download="matrix.json"]')
+            read = lambda: matrix.evaluate("async a => (await fetch(a.href)).json()")
+            assert read()["appearance"] == {"color": "#6a297d", "font": "Yu Mincho", "size": 22}
+            page.reload()
+            assert inspector.get_attribute("open") is None
+            assert source.input_value() == raw and page.locator("#palette").input_value() == "plasma"
+            assert read() == json.loads(raw) | {"appearance": {"color": "#6a297d", "font": "Yu Mincho", "size": 22}}
+            assert page.locator("#data-table td").nth(1).inner_text() == "6"
+            inspector.locator("summary").click()
+            inspector.locator("#table-studio-reset-appearance").click()
+            page.reload()
+            assert read() == json.loads(raw) and source.input_value() == raw
+            assert page.locator("#palette").input_value() == "plasma"
+    return {"status": "pass", "widths": [320, 1280]}
+
+
 def check_excel(browser, html, output):
     """One real PSWB Python room and XLSX edit/import cycle; no mocked writer."""
     from btk import serve_static
@@ -781,6 +853,7 @@ def main():
             from btk import serve_static
             with serve_static(args.html.resolve().parent) as origin:
                 report["tsv_drafts"] = check_tsv_drafts(browser, origin, args.html)
+                report["table_appearance_drafts"] = check_table_appearance_drafts(browser, origin, args.html)
             report["excel"] = check_excel(browser, args.html, args.out)
             browser.close()
             assert sum('layout_receipt_policy' in case for case in report['cases']) == 4

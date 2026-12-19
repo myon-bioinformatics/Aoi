@@ -1,0 +1,66 @@
+# Taut-string impulse propositions (pre-registered).
+# 2016 Todai physics Q1 II: masses m and 3m, just before taut v1 and 0.
+# Schematic elastic collision with restitution 1.
+# Not belt-launcher counting (→ belt-launcher).
+# Not geared five-bar phase geometry (→ geared-five-bar).
+# Not catalog L/H identities (→ symbolic-syntax).
+# Physics closed forms → SSIS taut_string_reference @ 4cad021c (PR #312 merge) when present.
+# Discrete stills → FFSS.
+
+[[proposition]]
+id = "T1"
+statement = "糸が張った前後で運動量保存 v1 = u1 + 3 u2（質量 m を約した形）"
+strength = "always"
+then = [{ col = "momentum_error", op = "<", value = 1e-12 }]
+falsifier = "運動量残差が残れば衝撃が内力対になっていない"
+
+[[proposition]]
+id = "T2"
+statement = "力学的エネルギー保存 v1² = u1² + 3 u2²（問題の仮定）"
+strength = "always"
+then = [{ col = "energy_error", op = "<", value = 1e-12 }]
+falsifier = "エネルギー残差が残れば非弾性の散逸か符号を見直す"
+
+[[proposition]]
+id = "T3"
+statement = "重心速度 V = v1/4 は衝撃の前後で変わらない。V = d y_G/dt"
+strength = "always"
+then = [
+  { col = "com_error", op = "<", value = 1e-9 },
+  { col = "com_derivative_error", op = "<", value = 1e-9 },
+]
+falsifier = "重心速度が跳べば外力積分か質量比を見直す"
+
+[[proposition]]
+id = "T4"
+statement = "保存則の解は u1 = −v1/2, u2 = v1/2。もう一つの根は衝撃前の状態"
+strength = "always"
+then = [
+  { col = "solution_error", op = "<", value = 1e-12 },
+  { col = "quadratic_error", op = "<", value = 1e-12 },
+]
+falsifier = "符号か 1/2 がずれれば運動量・エネルギーの連立を見直す"
+
+[[proposition]]
+id = "T5"
+statement = "相対速度は反転し、反発係数 e=1 の弾性衝突恒等式になる"
+strength = "always"
+then = [
+  { col = "restitution_error", op = "<", value = 1e-12 },
+  { col = "reverse_error", op = "<", value = 1e-12 },
+]
+falsifier = "相対速度が反転しなければ e か糸方向の定義を見直す"
+
+[[proposition]]
+id = "T6"
+statement = "衝撃後は相対速度の符号が変わり、糸はたるむ（分離距離が減る）"
+strength = "always"
+then = [{ col = "slack_error", op = "<", value = 1e-9 }]
+falsifier = "衝撃後も分離速度が正なら、たるみ判定か相対速度の向きを見直す"
+
+[[proposition]]
+id = "T7"
+statement = "張力の力積は等大逆向きで J1+J2=0（内力）"
+strength = "always"
+then = [{ col = "impulse_error", op = "<", value = 1e-12 }]
+falsifier = "力積の和が残れば作用反作用を見直す"

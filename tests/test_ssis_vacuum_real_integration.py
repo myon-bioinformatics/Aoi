@@ -226,6 +226,109 @@ class C004RealVacuumPipeline(unittest.TestCase):
         shifted[8]["x1_m"] = rows[8]["x2_m"]
         self.assertIs(compare(shifted)[1]["x1_m"], False)
 
+    def test_etch_sketch_cross_provider_handoff(self):
+        """FFSS dial/shake state, SSIS powder decay and DRAgoWing SVG agree.
+
+        Parent #685: Aoi only orchestrates the provider contracts. The
+        kinematics and shake-erase transition stay in FFSS, the closed-form
+        decay reference stays in SSIS, and the trajectory composition stays
+        in the DRAgoWing subtree; no provider algorithm is copied here.
+        """
+        import xml.etree.ElementTree as ET
+
+        import aoi  # noqa: F401 - configure the tested subtrees
+        from draglib.etch_sketch_figure import etch_sketch_svg
+
+        load = load_cli_args().load_vendored
+        ffss_package = load("aoi_c004_etch", self.ffss_root / "fluidlib/__init__.py")
+        ffss = import_module(f"{ffss_package.__name__}.etch_sketch_sim")
+        if str(self.ssis_root) not in sys.path:
+            sys.path.insert(0, str(self.ssis_root))
+            self.addCleanup(sys.path.remove, str(self.ssis_root))
+        from ssislib.etch_sketch_powder_reference import etch_powder_decay_state
+
+        for provider, root in ((ffss.simulate_etch_sketch, self.ffss_root),
+                               (etch_powder_decay_state, self.ssis_root),
+                               (etch_sketch_svg, ROOT / "dragowing")):
+            self.assertTrue(Path(provider.__code__.co_filename).resolve().is_relative_to(root))
+
+        # Two dial strokes, two identical shakes, then a fresh stroke.
+        # (20 - 10) * 0.02 = 0.2 erase per shake, matching the SSIS
+        # reference fraction below without a fitted conversion factor.
+        inputs = {
+            "commands": [
+                {"dtheta_x": 1.0},
+                {"dtheta_y": 1.0},
+                {"shake_delta": 20.0},
+                {"shake_delta": 20.0},
+                {"dtheta_x": 1.0},
+            ],
+            "width": 400.0,
+            "height": 300.0,
+            "px_per_rad": 50.0,
+            "shake_threshold": 10.0,
+            "shake_gain": 0.02,
+        }
+        result = ffss.simulate_etch_sketch(**inputs)
+        (self.outdir / "etch-simulation.json").write_text(
+            json.dumps({"inputs": inputs, "result": result}, sort_keys=True,
+                       allow_nan=False), encoding="utf-8")
+        self.assertEqual((result["final_x"], result["final_y"]), (300.0, 200.0))
+        self.assertEqual(result["shake_erase_events"], 2)
+        self.assertEqual(result["final_trace_visibility"], 1.0)
+        self.assertIs(result["samples_truncated"], False)
+        self.assertEqual(result["initial_sample"]["step"], -1.0)
+        shakes = [s for s in result["samples"] if s["erase_amount"] > 0.0]
+        self.assertEqual([s["erase_amount"] for s in shakes], [0.2, 0.2])
+        self.assertEqual([s["trace_visibility"] for s in shakes], [0.8, 0.64])
+
+        # The independent SSIS closed form predicts the same visibility
+        # after each shake; Aoi does not recompute the decay itself.
+        states = [etch_powder_decay_state(steps, erase_fraction=0.2)
+                  for steps in (1, 2)]
+        for state, sample in zip(states, shakes):
+            self.assertAlmostEqual(state["trace_visibility"],
+                                   sample["trace_visibility"], delta=1e-9)
+            self.assertAlmostEqual(state["conservation_sum"], 1.0, delta=1e-12)
+
+        # Replay starts at the initial sample. The shakes fade only the
+        # strokes drawn before them, so the first polyline renders at the
+        # SSIS-predicted 0.64 opacity and the post-shake stroke at 1.0.
+        svg = etch_sketch_svg([result["initial_sample"], *result["samples"]],
+                              width=result["width"], height=result["height"])
+        (self.outdir / "etch.svg").write_text(svg, encoding="utf-8")
+        paths = ET.fromstring(svg).findall("{http://www.w3.org/2000/svg}path")
+        self.assertEqual([p.attrib["stroke-opacity"] for p in paths],
+                         ["0.6400", "1.0000"])
+        self.assertEqual(paths[0].attrib["d"],
+                         "M 200.000 150.000 L 250.000 150.000 L 250.000 200.000")
+        self.assertEqual(paths[1].attrib["d"], "M 250.000 200.000 L 300.000 200.000")
+        (self.outdir / "etch-reference.json").write_text(json.dumps({
+            "schema": "etch-cross-provider/1",
+            "erase_fraction": 0.2,
+            "ssis_states": states,
+            "svg_opacities": [p.attrib["stroke-opacity"] for p in paths],
+        }, sort_keys=True, allow_nan=False), encoding="utf-8")
+
+        # Wall clamp and backlash deadzone stay FFSS-owned boundary cases:
+        # a reversal inside the 0.06 rad slack does not move the stylus,
+        # and the next reversal only travels past the remaining slack.
+        clamped = ffss.simulate_etch_sketch(
+            [{"dtheta_x": 100.0}, {"dtheta_x": -0.03}, {"dtheta_x": -1.0}],
+            width=400.0, height=300.0, px_per_rad=50.0)
+        self.assertEqual(clamped["clamped_steps"], 1)
+        self.assertEqual(clamped["backlash_events"], 1)
+        self.assertEqual(clamped["final_x"], 351.5)
+
+        # Provider input contracts reject out-of-range visibility/floor
+        # instead of silently rendering or decaying past the bounds.
+        with self.assertRaises(ValueError):
+            etch_sketch_svg([{"x": 0.0, "y": 0.0, "trace_visibility": 1.5,
+                              "erase_amount": 0.0}])
+        with self.assertRaises(ValueError):
+            etch_powder_decay_state(1, erase_fraction=0.2,
+                                   initial_visibility=0.5, residual_floor=0.75)
+
     def test_exam_science_provider_grid(self):
         """Run the canonical SSIS/FFSS cross-check once per C004 Python lane."""
         # Keep the existing provider test source and its independent assertions.

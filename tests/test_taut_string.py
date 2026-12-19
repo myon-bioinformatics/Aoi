@@ -15,26 +15,41 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/taut-string/taut_string_math.py"
 MATH = runpy.run_path(str(SCRIPT))
-# Optional sibling / env checkout. SSIS taut_string_reference may be absent.
+# Optional sibling / env checkout pinned in README (SSIS PR #312 head).
 SSIS_ROOT = Path(os.environ.get("AOI_SSIS_ROOT", "/tmp/ssis-taut"))
 
 _STUB_SSIS = textwrap.dedent(
     """\
-    def com_velocity(v1, v2=0.0, *, mass1=1.0, mass2=3.0):
+    def center_of_mass_velocity(v1, v2, *, mass1, mass2):
         return (mass1 * v1 + mass2 * v2) / (mass1 + mass2)
 
-    def post_taut_velocities(v1, v2=0.0, *, mass1=1.0, mass2=3.0):
-        v_com = com_velocity(v1, v2, mass1=mass1, mass2=mass2)
+    def _state(v1, v2, *, mass1, mass2):
+        v_com = center_of_mass_velocity(v1, v2, mass1=mass1, mass2=mass2)
         rel_after = -(v1 - v2)
         u1 = v_com + (mass2 / (mass1 + mass2)) * rel_after
         u2 = v_com - (mass1 / (mass1 + mass2)) * rel_after
-        return u1, u2
+        ke_before = 0.5 * mass1 * v1 * v1 + 0.5 * mass2 * v2 * v2
+        ke_after = 0.5 * mass1 * u1 * u1 + 0.5 * mass2 * u2 * u2
+        return {
+            "u1": u1,
+            "u2": u2,
+            "impulse": mass1 * (u1 - v1),
+            "kinetic_energy_before": ke_before,
+            "kinetic_energy_after": ke_after,
+            "center_of_mass_velocity_before": v_com,
+            "center_of_mass_velocity_after": center_of_mass_velocity(
+                u1, u2, mass1=mass1, mass2=mass2
+            ),
+        }
 
-    def restitution(v1, v2, u1, u2):
-        return -(u1 - u2) / (v1 - v2)
+    def taut_impulse_elastic(v1, v2=0.0, *, mass1=1.0, mass2=3.0):
+        return _state(v1, v2, mass1=mass1, mass2=mass2)
 
-    def string_slacks(*, length, rate_after, dt):
-        return (length + rate_after * dt) < length
+    def taut_impulse_via_collision(v1, v2=0.0, *, mass1=1.0, mass2=3.0):
+        return _state(v1, v2, mass1=mass1, mass2=mass2)
+
+    def string_slacks_after(u1, u2):
+        return u1 < u2
     """
 )
 
@@ -86,8 +101,8 @@ class TautStringTests(unittest.TestCase):
             )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("OK TX1", proc.stdout)
-        self.assertIn("OK TX6", proc.stdout)
         self.assertIn("OK TX9", proc.stdout)
+        self.assertIn("OK TX11", proc.stdout)
 
     @unittest.skipUnless(
         (SSIS_ROOT / "ssislib" / "taut_string_reference.py").is_file(),
@@ -103,6 +118,9 @@ class TautStringTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("OK T1", proc.stdout)
+        self.assertIn("OK TX1", proc.stdout)
+        self.assertIn("OK TX9", proc.stdout)
+        self.assertIn("OK TX11", proc.stdout)
 
     def test_exam_solution_and_slack(self):
         u1, u2 = MATH["elastic_post_velocities"](

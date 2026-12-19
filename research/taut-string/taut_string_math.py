@@ -29,10 +29,10 @@ SHOWCASE_V1 = 2.0
 SHOWCASE_V2 = 0.0
 SHOWCASE_LENGTH = 1.0
 
-# SSIS taut_string_reference is optional. Pin the SciSeqInfSuites main SHA
-# inspected while this package was written; the module was not yet on that
-# tree. --ssis still loads whatever checkout is given.
-SSIS_TAUT_STRING_SHA = "c35caf35e0daaa08ee5ac5460b88596e021ce6ee"
+# Optional --ssis pin: SciSeqInfSuites PR #312 head (not yet on main).
+# After #312 lands, the merge SHA is equivalent if taut_string_reference.py
+# is unchanged. --ssis still loads whatever checkout is given.
+SSIS_TAUT_STRING_SHA = "fe098bd4845e419a2ccf3f1e601d03ff82522d22"
 
 
 def _require_finite(name: str, value: float) -> float:
@@ -396,45 +396,19 @@ def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
     return ref, None
 
 
-def _as_velocity_pair(value: Any) -> tuple[float, float]:
-    if isinstance(value, dict):
-        for key_a, key_b in (
-            ("u1", "u2"),
-            ("v1_after", "v2_after"),
-            ("vel1_after", "vel2_after"),
-            ("velocity1", "velocity2"),
-        ):
-            if key_a in value and key_b in value:
-                return float(value[key_a]), float(value[key_b])
-        if "velocities" in value:
-            return _as_velocity_pair(value["velocities"])
-    if isinstance(value, (tuple, list)) and len(value) >= 2:
-        return float(value[0]), float(value[1])
-    raise TypeError(f"cannot read a velocity pair from {type(value)!r}")
-
-
-def _call_flexible(fn: Callable[..., Any], attempts: tuple[tuple[tuple[Any, ...], dict[str, Any]], ...]) -> Any:
-    last: Exception | None = None
-    for args, kwargs in attempts:
-        try:
-            return fn(*args, **kwargs)
-        except TypeError as exc:
-            last = exc
-    if last is not None:
-        raise last
-    raise TypeError("no call attempts")
-
-
-def _first_callable(ref: Any, names: tuple[str, ...]) -> Callable[..., Any] | None:
-    for name in names:
-        fn = getattr(ref, name, None)
-        if callable(fn):
-            return fn
-    return None
+def _impulse_pair(state: Any) -> tuple[float, float]:
+    if not isinstance(state, dict) or "u1" not in state or "u2" not in state:
+        raise TypeError("SSIS impulse state must contain u1 and u2")
+    return float(state["u1"]), float(state["u2"])
 
 
 def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
-    """Cross-check local identities against SSIS taut_string_reference."""
+    """Cross-check local identities against SSIS taut_string_reference.
+
+    Consumes the PR #312 API: center_of_mass_velocity, taut_impulse_elastic,
+    taut_impulse_via_collision, string_slacks_after. Local judging does not
+    call these names.
+    """
     errors: dict[str, float] = {}
     m1 = SHOWCASE_MASS
     m2 = SHOWCASE_MASS * SHOWCASE_MASS_RATIO
@@ -444,163 +418,146 @@ def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
         v1, v2, mass1=m1, mass2=m2, restitution=1.0
     )
     local_com = com_velocity(v1, v2, mass1=m1, mass2=m2)
+    local_ke = kinetic_energy(v1, v2, mass1=m1, mass2=m2)
 
-    post_fn = _first_callable(
-        ref,
-        (
-            "post_taut_velocities",
-            "taut_post_velocities",
-            "velocities_after_taut",
-            "taut_impulse_velocities",
-            "after_taut_velocities",
-            "elastic_post_velocities",
-        ),
-    )
-    state_fn = _first_callable(
-        ref,
-        ("taut_string_state", "taut_impulse", "string_impulse_state"),
-    )
-    pair: tuple[float, float] | None = None
-    if post_fn is not None:
+    elastic_fn = getattr(ref, "taut_impulse_elastic", None)
+    elastic_state: dict[str, Any] | None = None
+    if callable(elastic_fn):
         try:
-            raw = _call_flexible(
-                post_fn,
-                (
-                    ((v1,), {"v2": v2, "mass1": m1, "mass2": m2}),
-                    ((v1, v2), {"mass1": m1, "mass2": m2}),
-                    ((v1, v2, m1, m2), {}),
-                    ((v1,), {"mass_ratio": SHOWCASE_MASS_RATIO}),
-                    ((v1, v2), {}),
-                    ((v1,), {}),
-                ),
+            elastic_state = elastic_fn(v1, v2, mass1=m1, mass2=m2)
+            ssis_u1, ssis_u2 = _impulse_pair(elastic_state)
+            errors["ssis_elastic_velocity_error"] = max(
+                abs(ssis_u1 - local_u1),
+                abs(ssis_u2 - local_u2),
+                abs(ssis_u1 - (-0.5 * v1)),
+                abs(ssis_u2 - (0.5 * v1)),
             )
-            pair = _as_velocity_pair(raw)
-        except Exception as exc:  # noqa: BLE001
-            errors["ssis_velocity_error"] = float("nan")
-            print(f"warn SSIS post velocities: {exc}", file=sys.stderr)
-    elif state_fn is not None:
-        try:
-            raw = _call_flexible(
-                state_fn,
-                (
-                    ((v1,), {"v2": v2, "mass1": m1, "mass2": m2}),
-                    ((v1, v2), {"mass1": m1, "mass2": m2}),
-                    ((v1,), {}),
-                ),
+            errors["ssis_momentum_error"] = abs(
+                momentum(v1, v2, mass1=m1, mass2=m2)
+                - momentum(ssis_u1, ssis_u2, mass1=m1, mass2=m2)
             )
-            pair = _as_velocity_pair(raw)
-        except Exception as exc:  # noqa: BLE001
-            errors["ssis_velocity_error"] = float("nan")
-            print(f"warn SSIS taut state: {exc}", file=sys.stderr)
-
-    if pair is not None:
-        ssis_u1, ssis_u2 = pair
-        errors["ssis_velocity_error"] = max(
-            abs(ssis_u1 - local_u1),
-            abs(ssis_u2 - local_u2),
-            abs(ssis_u1 - (-0.5 * v1)),
-            abs(ssis_u2 - (0.5 * v1)),
-        )
-        errors["ssis_momentum_error"] = abs(
-            momentum(v1, v2, mass1=m1, mass2=m2)
-            - momentum(ssis_u1, ssis_u2, mass1=m1, mass2=m2)
-        )
-        errors["ssis_energy_error"] = abs(
-            kinetic_energy(v1, v2, mass1=m1, mass2=m2)
-            - kinetic_energy(ssis_u1, ssis_u2, mass1=m1, mass2=m2)
-        )
-        errors["ssis_com_error"] = abs(
-            com_velocity(ssis_u1, ssis_u2, mass1=m1, mass2=m2) - local_com
-        )
-        try:
+            errors["ssis_energy_error"] = abs(
+                local_ke - kinetic_energy(ssis_u1, ssis_u2, mass1=m1, mass2=m2)
+            )
+            errors["ssis_com_error"] = abs(
+                com_velocity(ssis_u1, ssis_u2, mass1=m1, mass2=m2) - local_com
+            )
             errors["ssis_restitution_error"] = abs(
                 restitution(v1, v2, ssis_u1, ssis_u2) - 1.0
             )
-        except ValueError:
-            errors["ssis_restitution_error"] = float("nan")
-        slack_ok = string_slacks(
-            length=SHOWCASE_LENGTH,
-            rate_after=separation_rate(ssis_u1, ssis_u2),
-            dt=1.0e-3,
-        )
-        errors["ssis_slack_error"] = 0.0 if slack_ok else 1.0
+            if "impulse" in elastic_state:
+                local_j1, _local_j2 = impulse_on_masses(
+                    v1, v2, ssis_u1, ssis_u2, mass1=m1, mass2=m2
+                )
+                errors["ssis_impulse_error"] = abs(
+                    float(elastic_state["impulse"]) - local_j1
+                )
+            ke_err = 0.0
+            if "kinetic_energy_before" in elastic_state:
+                ke_err = max(
+                    ke_err,
+                    abs(float(elastic_state["kinetic_energy_before"]) - local_ke),
+                )
+            if "kinetic_energy_after" in elastic_state:
+                ke_err = max(
+                    ke_err,
+                    abs(
+                        float(elastic_state["kinetic_energy_after"])
+                        - kinetic_energy(ssis_u1, ssis_u2, mass1=m1, mass2=m2)
+                    ),
+                )
+            if "kinetic_energy_before" in elastic_state or "kinetic_energy_after" in elastic_state:
+                errors["ssis_ke_field_error"] = ke_err
+            com_field_err = 0.0
+            saw_com_field = False
+            if "center_of_mass_velocity_before" in elastic_state:
+                saw_com_field = True
+                com_field_err = max(
+                    com_field_err,
+                    abs(
+                        float(elastic_state["center_of_mass_velocity_before"])
+                        - local_com
+                    ),
+                )
+            if "center_of_mass_velocity_after" in elastic_state:
+                saw_com_field = True
+                com_field_err = max(
+                    com_field_err,
+                    abs(
+                        float(elastic_state["center_of_mass_velocity_after"])
+                        - local_com
+                    ),
+                )
+            if saw_com_field:
+                errors["ssis_com_field_error"] = com_field_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_elastic_velocity_error"] = float("nan")
+            print(f"warn SSIS taut_impulse_elastic: {exc}", file=sys.stderr)
 
-    com_fn = _first_callable(
-        ref,
-        ("com_velocity", "center_of_mass_velocity", "com_speed"),
-    )
-    if com_fn is not None:
+    collision_fn = getattr(ref, "taut_impulse_via_collision", None)
+    if callable(collision_fn):
         try:
-            raw_com = _call_flexible(
-                com_fn,
-                (
-                    ((v1, v2), {"mass1": m1, "mass2": m2}),
-                    ((v1,), {"v2": v2, "mass1": m1, "mass2": m2}),
-                    ((v1, v2, m1, m2), {}),
-                    ((v1,), {}),
-                ),
-            )
-            errors["ssis_com_closed_error"] = abs(float(raw_com) - local_com)
+            collision_state = collision_fn(v1, v2, mass1=m1, mass2=m2)
+            c_u1, c_u2 = _impulse_pair(collision_state)
+            coll_err = max(abs(c_u1 - local_u1), abs(c_u2 - local_u2))
+            if elastic_state is not None:
+                e_u1, e_u2 = _impulse_pair(elastic_state)
+                coll_err = max(coll_err, abs(c_u1 - e_u1), abs(c_u2 - e_u2))
+            errors["ssis_collision_velocity_error"] = coll_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_collision_velocity_error"] = float("nan")
+            print(f"warn SSIS taut_impulse_via_collision: {exc}", file=sys.stderr)
+
+    com_fn = getattr(ref, "center_of_mass_velocity", None)
+    if callable(com_fn):
+        try:
+            raw_com = float(com_fn(v1, v2, mass1=m1, mass2=m2))
+            errors["ssis_com_closed_error"] = abs(raw_com - local_com)
         except Exception as exc:  # noqa: BLE001
             errors["ssis_com_closed_error"] = float("nan")
-            print(f"warn SSIS com_velocity: {exc}", file=sys.stderr)
+            print(f"warn SSIS center_of_mass_velocity: {exc}", file=sys.stderr)
 
-    rest_fn = _first_callable(
-        ref,
-        ("restitution", "coefficient_of_restitution", "taut_restitution"),
-    )
-    if rest_fn is not None and pair is not None:
+    slack_fn = getattr(ref, "string_slacks_after", None)
+    pair_for_slack: tuple[float, float] | None = None
+    if elastic_state is not None:
         try:
-            raw_e = _call_flexible(
-                rest_fn,
-                (
-                    ((v1, v2, pair[0], pair[1]), {}),
-                    ((v1, v2), {"u1": pair[0], "u2": pair[1]}),
-                    ((), {}),
-                ),
-            )
-            errors["ssis_restitution_closed_error"] = abs(float(raw_e) - 1.0)
-        except Exception as exc:  # noqa: BLE001
-            errors["ssis_restitution_closed_error"] = float("nan")
-            print(f"warn SSIS restitution: {exc}", file=sys.stderr)
-
-    slack_fn = _first_callable(ref, ("string_slacks", "slacks_after_impulse"))
-    if slack_fn is not None and pair is not None:
+            pair_for_slack = _impulse_pair(elastic_state)
+        except TypeError:
+            pair_for_slack = None
+    if callable(slack_fn) and pair_for_slack is not None:
         try:
-            raw_slack = _call_flexible(
-                slack_fn,
-                (
-                    ((), {"length": SHOWCASE_LENGTH, "rate_after": pair[0] - pair[1], "dt": 1.0e-3}),
-                    ((SHOWCASE_LENGTH, pair[0] - pair[1]), {}),
-                    ((pair[0], pair[1]), {}),
-                    ((), {}),
-                ),
-            )
-            local_slack = string_slacks(
+            after = bool(slack_fn(pair_for_slack[0], pair_for_slack[1]))
+            before = bool(slack_fn(v1, v2))
+            local_after = string_slacks(
                 length=SHOWCASE_LENGTH,
-                rate_after=separation_rate(pair[0], pair[1]),
+                rate_after=separation_rate(pair_for_slack[0], pair_for_slack[1]),
                 dt=1.0e-3,
             )
-            errors["ssis_slack_closed_error"] = (
-                0.0 if bool(raw_slack) is True and local_slack is True else 1.0
-            )
+            slack_err = 0.0
+            if after is not True or local_after is not True:
+                slack_err = 1.0
+            if before is not False:
+                slack_err = 1.0
+            errors["ssis_slack_error"] = slack_err
         except Exception as exc:  # noqa: BLE001
-            errors["ssis_slack_closed_error"] = float("nan")
-            print(f"warn SSIS string_slacks: {exc}", file=sys.stderr)
+            errors["ssis_slack_error"] = float("nan")
+            print(f"warn SSIS string_slacks_after: {exc}", file=sys.stderr)
 
     return errors
 
 
 SSIS_CHECKS = (
-    ("TX1", "ssis_velocity_error", 1e-12, "<"),
+    ("TX1", "ssis_elastic_velocity_error", 1e-12, "<"),
     ("TX2", "ssis_momentum_error", 1e-12, "<"),
     ("TX3", "ssis_energy_error", 1e-12, "<"),
     ("TX4", "ssis_com_error", 1e-12, "<"),
     ("TX5", "ssis_restitution_error", 1e-12, "<"),
-    ("TX6", "ssis_slack_error", 1e-12, "<"),
-    ("TX7", "ssis_com_closed_error", 1e-12, "<"),
-    ("TX8", "ssis_restitution_closed_error", 1e-12, "<"),
-    ("TX9", "ssis_slack_closed_error", 1e-12, "<"),
+    ("TX6", "ssis_impulse_error", 1e-12, "<"),
+    ("TX7", "ssis_ke_field_error", 1e-12, "<"),
+    ("TX8", "ssis_com_field_error", 1e-12, "<"),
+    ("TX9", "ssis_collision_velocity_error", 1e-12, "<"),
+    ("TX10", "ssis_com_closed_error", 1e-12, "<"),
+    ("TX11", "ssis_slack_error", 1e-12, "<"),
 )
 
 
@@ -625,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help=(
             "SciSeqInfSuites root with ssislib/taut_string_reference.py "
-            f"(optional; inspected SHA {SSIS_TAUT_STRING_SHA[:8]})"
+            f"(optional; preferred SHA {SSIS_TAUT_STRING_SHA[:8]}, PR #312)"
         ),
     )
     parser.add_argument("--mass", type=float, default=SHOWCASE_MASS)

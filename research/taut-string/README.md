@@ -17,14 +17,14 @@ v_1 = u_1 + 3 u_2, \qquad v_1^2 = u_1^2 + 3 u_2^2.
 | Capability | Canonical owner | Notes |
 |---|---|---|
 | Math proposition / identity checks | **Aoi** `research/taut-string/` | This package (always-runnable stdlib) |
-| Physics closed forms (taut-string impulse) | SciSeqInfSuites `ssislib/taut_string_reference.py` | Optional `--ssis` cross-check. Inspected SSIS main `c35caf35`; the module was not on that tree. |
+| Physics closed forms (taut-string impulse) | [SciSeqInfSuites `taut_string_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/fe098bd4845e419a2ccf3f1e601d03ff82522d22/ssislib/taut_string_reference.py) | Pin `fe098bd4` ([PR #312](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/312)); optional `--ssis` cross-check. After #312 lands, use the merge SHA if the module is unchanged. |
 | Discrete still sims | FluidFullSpeedSimulation | Not here |
 | Belt-launcher counting / rate integral | Aoi `research/belt-launcher/` | **Not duplicated** |
 | Geared five-bar phase / gear geometry | Aoi `research/geared-five-bar/` | **Not duplicated** |
 | Catalog L/H identities | Aoi `research/symbolic-syntax/` | **Not duplicated** |
 
 - ここ（Aoi research）は stdlib による保存則・相対速度・たるみ判定 + 任意の SSIS 交差検証
-- 一般の球衝突プリミティブは SSIS `collision_primitives` にあるが、糸の片側拘束の閉形式は `taut_string_reference` が持つときにだけ読む
+- 一般の球衝突プリミティブは SSIS `collision_primitives` にある。糸の閉形式は `center_of_mass_velocity` / `taut_impulse_elastic` / `taut_impulse_via_collision` / `string_slacks_after` を `--ssis` のときだけ読む
 - 結果を見て基準を動かさない。アニメーション再生は書かない。
 
 ## 命題
@@ -39,7 +39,7 @@ v_1 = u_1 + 3 u_2, \qquad v_1^2 = u_1^2 + 3 u_2^2.
 | T6 | 衝撃後に相対速度の符号が変わり糸がたるむ |
 | T7 | 力積は等大逆向き \(J_1+J_2=0\) |
 
-`--ssis` で `ssislib/taut_string_reference.py` があるときだけ TX1–TX9 交差検証。モジュールが無ければスキップして局所命題のみ判定する。
+`--ssis` で `ssislib/taut_string_reference.py` があるときだけ TX1–TX11 交差検証（`taut_impulse_elastic` / `taut_impulse_via_collision` / `center_of_mass_velocity` / `string_slacks_after`）。モジュールが無ければスキップして局所命題のみ判定する。
 
 ## 再現
 
@@ -47,7 +47,7 @@ v_1 = u_1 + 3 u_2, \qquad v_1^2 = u_1^2 + 3 u_2^2.
 python3 -S research/taut-string/taut_string_math.py --check
 ```
 
-Sibling SciSeqInfSuites (optional; module name `taut_string_reference`):
+Sibling SciSeqInfSuites at preferred SHA `fe098bd4845e419a2ccf3f1e601d03ff82522d22` (PR #312 head; merge SHA after landing if the module is unchanged):
 
 ```sh
 python3 -S research/taut-string/taut_string_math.py \

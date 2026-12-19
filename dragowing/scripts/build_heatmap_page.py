@@ -12,6 +12,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT)]
 import pysaiyanweboo as ui  # noqa: E402  (📦 the pinned PySaiyanWeBoo)
+from pswlib.element_appearance import (  # noqa: E402
+    element_appearance_client_js, element_appearance_controls_css,
+    element_appearance_controls_html, studio_inspector_html,
+)
 from dragowing import PALETTE  # noqa: E402
 
 # 🎨 The heatmap's own rules, after PySaiyanWeBoo's sheet (every theme of the switch, scroll, records).
@@ -44,6 +48,9 @@ HEATMAP_CSS = """@layer components{
 .hm-view-scroll rect[data-selected]{outline:3px solid var(--hm-cell-ink,currentColor);outline-offset:-3px}
 .hm-details{margin:.75rem 0 0}
 .hm-details summary{cursor:pointer;font-weight:600}
+.hm-cells[data-table-appearance]{font-family:var(--hm-table-font);font-size:var(--hm-table-size)}
+.hm-cells[data-table-appearance] th{color:var(--hm-table-ink)}
+#table-intermediate-view{max-block-size:18rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 .hm-cells th[data-ref]{color:var(--ui-muted);font-weight:400;text-align:center}
 .hm-cells td[contenteditable]{cursor:text;min-width:4ch}
 .hm-cells td[contenteditable]:focus{outline:2px solid currentColor;outline-offset:-3px}
@@ -157,6 +164,8 @@ PAGE = r"""<!doctype html>
 <section data-heatmap-result aria-label="結果">
 <section class="ui-panel" aria-labelledby="preview-heading">
   <h2 id="preview-heading">プレビューと統計</h2>
+  <input type="hidden" id="table-appearance-draft" data-ui-draft="table-appearance" value="{}">
+  __TABLE_INSPECTOR__
   <p role="status" id="status" class="hm-status" aria-live="polite"></p>
   __STATS__
   <div class="hm-legend" id="legend" hidden>
@@ -239,6 +248,56 @@ SCRIPT = r"""(() => {
   const urls = [];
   let lastState = null;
   let excelRoom = null, excelBusy = false;
+  const tableTarget = { id: "table" };
+  let tableAppearance = {};
+  let syncTableAppearance = () => {};
+  const tableDefaults = { color: "#2563eb", font: "Meiryo", size: 16 };
+  const tableFonts = {
+    Meiryo: "Meiryo, メイリオ, sans-serif",
+    "Yu Mincho": '"Yu Mincho", 游明朝, serif',
+    "Yu Gothic": '"Yu Gothic", 游ゴシック, sans-serif',
+    mono: "var(--ui-font-mono)",
+  };
+
+  function tableAppearancePatch(value) {
+    const patch = {};
+    if (!value || typeof value !== "object" || Array.isArray(value)) return patch;
+    if (typeof value.color === "string" && /^#[0-9a-f]{6}$/i.test(value.color)) patch.color = value.color.toLowerCase();
+    if (Object.hasOwn(tableFonts, value.font)) patch.font = value.font;
+    if (Number.isInteger(value.size) && value.size >= 1 && value.size <= 512) patch.size = value.size;
+    return patch;
+  }
+
+  function paintTableAppearance() {
+    const table = el("data-table");
+    table.toggleAttribute("data-table-appearance", Object.keys(tableAppearance).length > 0);
+    const { color, font, size } = { ...tableDefaults, ...tableAppearance };
+    table.style.setProperty("--hm-table-ink", color);
+    table.style.setProperty("--hm-table-font", tableFonts[font]);
+    table.style.setProperty("--hm-table-size", size + "px");
+  }
+
+  function refreshIntermediate() {
+    const mode = el("table-intermediate").value;
+    const view = el("table-intermediate-view");
+    view.hidden = !(mode && lastState);
+    view.textContent = view.hidden ? "" : JSON.stringify(mode === "source" ? lastState.original : lastState.visible, null, 2);
+  }
+
+  el("table-intermediate").addEventListener("change", refreshIntermediate);
+  bindObjectElementAppearance("table-studio", {
+    defaults: tableDefaults,
+    elementById: id => id === tableTarget.id ? tableTarget : null,
+    read: () => tableAppearance,
+    showFont: () => true,
+    showSize: () => true,
+    onReady: sync => { syncTableAppearance = sync; },
+    apply: (_, patch) => {
+      tableAppearance = { ...tableAppearance, ...tableAppearancePatch(patch) };
+      draw();
+    },
+    resetOne: () => { tableAppearance = {}; draw(); },
+  });
 
   function setStatus(text, isError = false) {
     const node = el("status");
@@ -258,6 +317,7 @@ SCRIPT = r"""(() => {
     el("downloads").replaceChildren();
     el("data-table").replaceChildren();
     lastState = null;
+    refreshIntermediate();
     el("xlsx-save").disabled = true;
     for (const url of urls.splice(0)) URL.revokeObjectURL(url);
   }
@@ -900,8 +960,12 @@ SCRIPT = r"""(() => {
   // 📝 PySaiyanWeBoo's records.js keeps every [data-ui-draft] field under SCOPE (restored now, saved on input);
   // a draw also saves what the page itself changed (a sample, the defaults).
   const drafts = ui.bindDrafts(document, { scope: "dragowing-heatmap/2" });
+  const appearanceDraft = el("table-appearance-draft");
+  try { tableAppearance = tableAppearancePatch(JSON.parse(appearanceDraft.value)); }
+  catch { tableAppearance = {}; }
   el("steps-range").value = el("steps").value;
   function saveDraft() {
+    appearanceDraft.value = JSON.stringify(tableAppearance);
     for (const field of drafts) field.dispatchEvent(new Event("input"));
   }
 
@@ -959,13 +1023,20 @@ SCRIPT = r"""(() => {
 
       const rows = data.z.length, cols = data.xlabels.length;
       const csvText = toCSV(data);
-      lastState = { csvText, mdText: toMarkdown(data), rawMatrix };
+      // Render and persist only established matrix fields in XLSX. The editable
+      // original retains its optional presentation metadata in TOON/JSON.
+      const original = Object.keys(tableAppearance).length ? { ...rawMatrix, appearance: { ...tableAppearance } } : rawMatrix;
+      const visible = { z: data.z, x: data.xlabels, y: data.ylabels };
+      lastState = { csvText, mdText: toMarkdown(data), rawMatrix, original, visible };
+      refreshIntermediate();
       el("xlsx-save").disabled = excelBusy;
       download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));
-      matrixSave(rawMatrix);
+      matrixSave(original);
 
       renderStatsAndLegend(data, paletteLabel);
       renderTable(data, colors, el("transpose").checked, el("flip-y").checked);
+      paintTableAppearance();
+      syncTableAppearance();
       el("copy-actions").hidden = false;
       setStatus(`${rows}行 × ${cols}列 · ${paletteLabel} · ${data.levels ? data.levels + "段階" : "連続色"}`
         + (evaluated.formulas ? ` · 🧮 式 ${evaluated.formulas}` : ""));
@@ -989,6 +1060,7 @@ SCRIPT = r"""(() => {
     button.onclick = () => {
       const sample = SAMPLES[button.dataset.sample];
       if (!sample) return;
+      tableAppearance = {};
       el("source").value = sample.source;
       el("format").value = sample.format;
       el("zmin").value = "";
@@ -998,6 +1070,7 @@ SCRIPT = r"""(() => {
   }
 
   el("reset-draft").onclick = () => {
+    tableAppearance = {};
     el("source").value = DEFAULT_SOURCE;
     el("format").value = "auto";
     el("palette").value = "viridis";
@@ -1066,6 +1139,7 @@ SCRIPT = r"""(() => {
     ui.matrix(withMatrix(source, evaluateSheet(source.z).values));
     if (el("source").value !== before || el("format").value !== format)
       fail("入力が変更されました。もう一度開いてください");
+    tableAppearance = {};
     el("source").value = JSON.stringify(source, null, 2);
     el("format").value = "json";
     draw();
@@ -1086,7 +1160,11 @@ SCRIPT = r"""(() => {
       if (file.size > 2000000) fail("ファイルは2MB以下にしてください");
       if (name.endsWith(".toon")) {                    // 📜 a TOON original is read by the host and shown as its JSON
         const value = await toonAsk("parse", await file.text()).catch(() => fail("TOON を読めませんでした（JSON・CSV・Excel は開けます）"));
-        el("source").value = JSON.stringify(value, null, 2);
+        tableAppearance = tableAppearancePatch(value?.appearance);
+        if (Object.keys(tableAppearance).length) {
+          const { appearance, ...matrix } = value;
+          el("source").value = JSON.stringify(matrix, null, 2);
+        } else el("source").value = JSON.stringify(value, null, 2);
         el("format").value = "json";
         draw();
         return;
@@ -1095,7 +1173,16 @@ SCRIPT = r"""(() => {
       else if (name.endsWith(".tsv")) el("format").value = "tsv";
       else if (name.endsWith(".json")) el("format").value = "json";
       else el("format").value = "auto";
-      el("source").value = await file.text();
+      const contents = await file.text();
+      let opened;
+      if (name.endsWith(".json")) {
+        try { opened = JSON.parse(contents); } catch { /* draw reports invalid JSON */ }
+      }
+      tableAppearance = tableAppearancePatch(opened?.appearance);
+      if (Object.keys(tableAppearance).length) {
+        const { appearance, ...matrix } = opened;
+        el("source").value = JSON.stringify(matrix, null, 2);
+      } else el("source").value = contents;
       draw();
     } catch (error) {
       clearOutput();
@@ -1112,7 +1199,21 @@ SCRIPT = r"""(() => {
 def page() -> str:
     """The whole page: PySaiyanWeBoo's sheet, theme switch, stat tiles and modules around the heatmap's own markup and script."""
     css = ui.bundle_css(theme="modern", extra_css="".join(ui.css_source(name) for name in (
-        "themes/github-like.css", "themes/terminal.css", "scroll.css", "records.css", "studio.css")) + HEATMAP_CSS)
+        "themes/github-like.css", "themes/terminal.css", "scroll.css", "records.css", "studio.css")) + HEATMAP_CSS
+        + element_appearance_controls_css(host_selector='[data-studio-inspector="table-studio"]'))
+    appearance = element_appearance_controls_html(
+        scope="table-studio", object_label="表", elements=({"id": "table", "label": "表"},),
+        font_options=(("Meiryo", "Meiryo"), ("Yu Mincho", "游明朝"), ("Yu Gothic", "游ゴシック"), ("mono", "等幅")),
+        reset_all=False,
+    )
+    intermediate = """<label for="table-intermediate">🔍 中間データ</label>
+<select id="table-intermediate" class="ui-input">
+  <option value="">📄 仕上がり（プレビュー）</option>
+  <option value="source">元の行列（数式付き）</option>
+  <option value="visible">表示順の計算値</option>
+</select>
+<pre id="table-intermediate-view" tabindex="0" data-chrome-copy="表の中間データ" hidden></pre>"""
+    inspector = studio_inspector_html(scope="table-studio", appearance_html=appearance, intermediate_html=intermediate)
     stats = ui.stat_tiles((("サイズ", "—", "行 × 列"), ("色範囲", "—", "zmin – zmax"), ("平均 / 中央値", "—", "有限値のみ"),
                            ("欠測 (null)", "—", "透明セル")))
     modules = "".join(ui.module_script(ui.js_source(name) + (
@@ -1126,9 +1227,10 @@ def page() -> str:
     script = records + "\n" + SCRIPT.replace("__PALETTE__", json.dumps(PALETTE))
     return (PAGE.replace("__STYLE_CSS__", css)
             .replace("__THEME_SWITCH__", ui.theme_switch_html(control="select", legend="テーマ"))
+            .replace("__TABLE_INSPECTOR__", inspector)
             .replace("__STATS__", f'<div id="stats" hidden>{stats}</div>')
             .replace("__XLSX_SOURCES__", json.dumps(sources).replace("<", r"\u003c"))
-            .replace("__SCRIPTS__", modules + ui.module_script(script)))
+            .replace("__SCRIPTS__", modules + ui.module_script(element_appearance_client_js() + "\n" + script)))
 
 
 if __name__ == "__main__":

@@ -61,7 +61,7 @@ def test_every_draft_field_has_a_records_key(page_html):
     html = page_html
     keys = re.findall(r'data-ui-draft="([^"]+)"', html[:html.index('<script type="module">')])   # the markup, not the modules
     assert sorted(keys) == sorted({"source", "format", "palette", "steps", "zmin", "zmax", "labels", "reverse", "transpose",
-                                   "flip-y", "export-axes"})
+                                   "flip-y", "export-axes", "table-appearance"})
 
 
 def test_pswb_is_pinned_by_commit_and_not_vendored():

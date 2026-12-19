@@ -45,6 +45,7 @@ BlueProbe is an observation and extraction tool that reads fetched web pages (HT
 | 🔗 | `references PAGE [--format json] [--strict]` | `blueprobe.references.observe()` |
 | 🔍 | `structure BEFORE AFTER [--format json] [--strict]` | `blueprobe.structure.compare()` |
 | 🔗 | `assets PAGE --url URL [--manifest FILE] [--strict]` | `blueprobe.assets.observe()` |
+| 📜 | `scripts PAGE [--format json]` | `blueprobe.scripts.observe()` |
 | 📖 | `content PAGE [--selector CSS] [--format json] [--strict]` | `blueprobe.content.observe()` |
 | 😀 | `emoji PAGE [--url URL] [--format json]` | `blueprobe.emoji.observe()` |
 | 🌐 | `web DIR [--source-root DIR]` | `blueprobe.web.observe()` |

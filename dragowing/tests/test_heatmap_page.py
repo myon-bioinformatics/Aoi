@@ -57,6 +57,14 @@ def test_page_uses_pswb_parts(page_html):
     assert "https://myon-bioinformatics.github.io/tools/#image-studio" not in html and "/tools/ironmate/" not in html
 
 
+def test_sample_buttons_wrap_instead_of_clipping(page_html):
+    """🏷 The four samples sit in a wrapping PSWB row, not a one-line scroll strip whose edge cut 「サンプル: 欠測入り 4×6」."""
+    row = re.search(r'<div class="([^"]+)" role="group" aria-label="サンプルデータ">(.*?)</div>', page_html, re.S)
+    assert row and row[1] == "ui-studio-row" and row[2].count("data-sample=") == 4
+    assert ".ui-studio-row{display:flex;flex-wrap:wrap;" in page_html          # 📦 PSWB's own wrapping row
+    assert 'data-scroll-label="サンプルデータ"' not in page_html
+
+
 def test_every_draft_field_has_a_records_key(page_html):
     html = page_html
     keys = re.findall(r'data-ui-draft="([^"]+)"', html[:html.index('<script type="module">')])   # the markup, not the modules

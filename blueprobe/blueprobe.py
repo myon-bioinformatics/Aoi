@@ -17,6 +17,7 @@
   python blueprobe.py references PAGE   明示的な DOM ID 参照の観測
   python blueprobe.py structure BEFORE AFTER   保存済み DOM の構造差分
   python blueprobe.py assets PAGE --url URL   明示的な資産 URL の観測
+  python blueprobe.py scripts PAGE   script 要素の本数・inline バイト・同じ src の重複
   python blueprobe.py content PAGE   保存済み本文・代替テキスト・メディア宣言の観測
   \U0001f600 python blueprobe.py emoji PAGE      絵文字の位置と表記
   \U0001f310 python blueprobe.py web DIR         保存済み Web 観測とソース一覧
@@ -3140,8 +3141,100 @@ def _locale_main(argv=None) -> int:
     return int(bool(args.strict and report["count"] > 0))
 
 
+def _scripts_observe(html: str, *, max_records: int = 5000) -> dict:
+    """Record script elements in saved HTML. Counts and bytes only; no verdict.
+
+    Each script keeps its source order, ``src`` when the attribute is present,
+    inline UTF-8 bytes when it is not, and whether ``defer``, ``async`` or
+    ``nomodule`` is present. A repeated non-empty ``src`` is listed with the
+    extra copies. Missing input stays an error. This does not fetch, execute,
+    or decide that a script is unused.
+    """
+    if type(max_records) is not int or max_records < 1:
+        raise ValueError("max_records must be a positive integer")
+    if not isinstance(html, str) or len(html.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
+        raise ValueError("saved HTML exceeds byte limit")
+    tree = HtmlTree(html)
+    bounded = _BoundedObservationRecords(max_records)
+    src_nodes: dict[str, list[int]] = {}
+    scripts = inline = external = inline_bytes = 0
+    for node_index, node in enumerate(_walk_elements(tree.root)):
+        if node.tag != "script":
+            continue
+        scripts += 1
+        attrs = node.attributes
+        has_src = "src" in attrs
+        src = attrs.get("src") if has_src else None
+        text = "" if has_src else node.text()
+        nbytes = len(text.encode("utf-8"))
+        if has_src:
+            external += 1
+            if isinstance(src, str) and src:
+                src_nodes.setdefault(src, []).append(scripts - 1)
+        else:
+            inline += 1
+            inline_bytes += nbytes
+        bounded.add({
+            "index": scripts - 1,
+            "node": node_index,
+            "src": src,
+            "inline": not has_src,
+            "inline_bytes": nbytes,
+            "type": attrs.get("type"),
+            "defer": "defer" in attrs,
+            "async": "async" in attrs,
+            "nomodule": "nomodule" in attrs,
+        })
+    duplicates = [{"src": src, "count": len(indexes), "extra": len(indexes) - 1, "indexes": indexes}
+                  for src, indexes in src_nodes.items() if len(indexes) > 1]
+    duplicates.sort(key=lambda row: row["src"])
+    extra = sum(row["extra"] for row in duplicates)
+    omitted = scripts - len(bounded.records)
+    return {
+        "schema": "blueprobe-dom-scripts/1",
+        "scope": "static-script-elements",
+        "source_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
+        "status": "truncated" if omitted else "observed" if scripts else "empty",
+        "complete": omitted == 0,
+        "omitted_records": omitted,
+        "scripts": scripts,
+        "inline": inline,
+        "external": external,
+        "inline_bytes": inline_bytes,
+        "duplicate_src_groups": len(duplicates),
+        "duplicate_src_extra": extra,
+        "duplicates": duplicates,
+        "records": bounded.records,
+    }
+
+
+def _scripts_main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="blueprobe.py scripts",
+                                 description="Observe script elements in saved HTML offline")
+    ap.add_argument("path", type=Path, help="HTML or btk-browser-dom/1 / html-snapshot/1 JSON")
+    ap.add_argument("--format", choices=("text", "json"), default="text")
+    ap.add_argument("--max-records", type=int, default=5000)
+    args = ap.parse_args(argv)
+    try:
+        html, _url = _read_saved_dom(args.path)
+        report = _scripts_observe(html, max_records=args.max_records)
+    except (OSError, ValueError, RecursionError) as error:
+        print(f"scripts: {error}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps(report, ensure_ascii=True, indent=1))
+    else:
+        print(f"{report['status']}: scripts={report['scripts']} inline={report['inline']} "
+              f"external={report['external']} inline_bytes={report['inline_bytes']} "
+              f"duplicate_src_extra={report['duplicate_src_extra']} omitted={report['omitted_records']}")
+        for row in report["duplicates"]:
+            print(f"  duplicate src {row['src']!r}: {row['count']}")
+    return 0
+
+
 content = SimpleNamespace(observe=_content_observe, main=_content_main)
 assets = SimpleNamespace(observe=_assets_observe, observe_capture=_assets_observe_capture, main=_assets_main)
+scripts = SimpleNamespace(observe=_scripts_observe, main=_scripts_main)
 structure = SimpleNamespace(compare=_structure_compare, main=_structure_main)
 references = SimpleNamespace(observe=_references_observe, observe_capture=_references_observe_capture, main=_references_main)
 emoji = SimpleNamespace(observe=_emoji_observe, observe_snapshot=_emoji_observe_snapshot, summarize=_emoji_summarize, emoji_sequences=emoji_sequences, main=_emoji_main)
@@ -3154,10 +3247,10 @@ web = SimpleNamespace(observe=_web_observe, source_inventory=source_inventory, m
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / content / emoji / locale / web
+    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / scripts / content / emoji / locale / web
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="\U0001f50e 取得済みページをオフラインで再解析する",
-                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · content · \U0001f600 emoji · \U0001f310 locale · web "
+                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · scripts · content · \U0001f600 emoji · \U0001f310 locale · web "
                                         "（python blueprobe.py <tool> --help）")
     ap.add_argument("url", nargs="?", help="HTTP(S) URL to fetch and classify with curl")
     ap.add_argument("--source", help="取得元モジュール名 (例: html_source)")

@@ -20,9 +20,11 @@ import argparse
 import itertools
 import math
 import sys
+from fractions import Fraction
 from typing import Iterable, Sequence
 
-Point = tuple[float, float]
+Point = tuple[int | float, int | float]
+GridPoint = tuple[int, int]
 Matching = tuple[int, ...]
 
 DEFAULT_N = 100
@@ -52,13 +54,16 @@ SHOWCASE_PERM: Matching = (0, 1, 2, 3, 5, 4)
 SHOWCASE_SWAP = (2, 4)
 
 
-def _finite_number(value: object, name: str) -> float:
+def _finite_number(value: object, name: str) -> int | float:
     if type(value) not in (int, float):
         raise ValueError(f"{name} must be a finite number")
-    result = float(value)
+    try:
+        result = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be a finite number") from None
     if not math.isfinite(result):
         raise ValueError(f"{name} must be a finite number")
-    return result
+    return value
 
 
 def _point(value: Sequence[object], name: str) -> Point:
@@ -80,9 +85,21 @@ def _positive_n(value: int, name: str = "n") -> int:
     return value
 
 
-def orientation(a: Point, b: Point, c: Point) -> float:
-    """Twice the signed area of triangle abc. Zero iff the three points are collinear."""
+def _integer_grid(points: Sequence[Point]) -> tuple[GridPoint, ...]:
+    """Scale binary coordinates by one positive power of two without rounding."""
+    ratios = [(x.as_integer_ratio(), y.as_integer_ratio()) for x, y in points]
+    common = max((max(xd, yd) for (_, xd), (_, yd) in ratios), default=1)
+    return tuple((xn * (common // xd), yn * (common // yd)) for (xn, xd), (yn, yd) in ratios)
+
+
+def _determinant(a: GridPoint, b: GridPoint, c: GridPoint) -> int:
     return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def orientation(a: Point, b: Point, c: Point) -> Fraction:
+    """Exact twice-signed area of the represented coordinates, not rounded decimal inputs."""
+    ax, ay, bx, by, cx, cy = (Fraction(v) for point in (a, b, c) for v in point)
+    return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
 
 
 def distance(a: Point, b: Point) -> float:
@@ -91,8 +108,9 @@ def distance(a: Point, b: Point) -> float:
 
 def collinear_triple(points: Sequence[Point]) -> tuple[int, int, int] | None:
     """Return the first collinear index triple, or None in general position."""
-    for i, j, k in itertools.combinations(range(len(points)), 3):
-        if orientation(points[i], points[j], points[k]) == 0.0:
+    grid = _integer_grid(points)
+    for i, j, k in itertools.combinations(range(len(grid)), 3):
+        if _determinant(grid[i], grid[j], grid[k]) == 0:
             return (i, j, k)
     return None
 
@@ -105,11 +123,17 @@ def require_general_position(red: Sequence[Point], blue: Sequence[Point]) -> Non
 
 def segments_properly_cross(p1: Point, p2: Point, q1: Point, q2: Point) -> bool:
     """True iff open segments p1p2 and q1q2 intersect at one interior point."""
-    o1 = orientation(p1, p2, q1)
-    o2 = orientation(p1, p2, q2)
-    o3 = orientation(q1, q2, p1)
-    o4 = orientation(q1, q2, p2)
-    return o1 * o2 < 0.0 and o3 * o4 < 0.0
+    return _grid_segments_cross(*_integer_grid((p1, p2, q1, q2)))
+
+
+def _grid_segments_cross(p1: GridPoint, p2: GridPoint, q1: GridPoint, q2: GridPoint) -> bool:
+    o1 = _determinant(p1, p2, q1)
+    o2 = _determinant(p1, p2, q2)
+    if not (o1 < 0 < o2 or o2 < 0 < o1):
+        return False
+    o3 = _determinant(q1, q2, p1)
+    o4 = _determinant(q1, q2, p2)
+    return o3 < 0 < o4 or o4 < 0 < o3
 
 
 def _as_matching(perm: Sequence[int], n: int) -> Matching:
@@ -129,10 +153,16 @@ def crossing_pairs(
     blue: Sequence[Point],
     perm: Sequence[int],
 ) -> tuple[tuple[int, int], ...]:
-    matching = _as_matching(perm, len(red))
+    grid = _integer_grid(tuple(red) + tuple(blue))
+    return _grid_crossings(grid[:len(red)], grid[len(red):], _as_matching(perm, len(red)))
+
+
+def _grid_crossings(
+    red: Sequence[GridPoint], blue: Sequence[GridPoint], matching: Matching,
+) -> tuple[tuple[int, int], ...]:
     pairs: list[tuple[int, int]] = []
     for i, j in itertools.combinations(range(len(red)), 2):
-        if segments_properly_cross(red[i], blue[matching[i]], red[j], blue[matching[j]]):
+        if _grid_segments_cross(red[i], blue[matching[i]], red[j], blue[matching[j]]):
             pairs.append((i, j))
     return tuple(pairs)
 
@@ -191,8 +221,10 @@ def resolve_crossings(
     seen: set[Matching] = set()
     min_drop = math.inf
     increases = 0
+    grid = _integer_grid(red_pts + blue_pts)
+    red_grid, blue_grid = grid[:n], grid[n:]
+    pairs = _grid_crossings(red_grid, blue_grid, matching)
     for step in range(limit + 1):
-        pairs = crossing_pairs(red_pts, blue_pts, matching)
         length = matching_length(red_pts, blue_pts, matching)
         if matching in seen:
             raise RuntimeError("matching repeated before termination")
@@ -215,7 +247,8 @@ def resolve_crossings(
         drop = length - next_length
         if not next_length < length:
             raise RuntimeError("uncrossing did not strictly decrease total length")
-        next_crossings = len(crossing_pairs(red_pts, blue_pts, nxt))
+        next_pairs = _grid_crossings(red_grid, blue_grid, nxt)
+        next_crossings = len(next_pairs)
         if next_crossings > len(pairs):
             increases += 1
         min_drop = min(min_drop, drop)
@@ -230,7 +263,7 @@ def resolve_crossings(
                 "drop": drop,
             }
         )
-        matching = nxt
+        matching, pairs = nxt, next_pairs
     raise RuntimeError("uncrossing failed to terminate")
 
 

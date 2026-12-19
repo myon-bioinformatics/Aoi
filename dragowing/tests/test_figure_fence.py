@@ -6,7 +6,7 @@ import re
 import unittest
 import xml.etree.ElementTree as ET
 
-from dragowing import (bar_figure, figure_fence_html, figure_fence_spec, figure_fence_text,
+from dragowing import (bar_figure, figure_css_once, figure_fence_html, figure_fence_spec, figure_fence_text,
                        figure_markdown, figure_svg, graph_figure, figure_fence_alt,
                        matrix_figure, multi_series_figure, series_figure,
                        stacked_bar_figure)
@@ -365,6 +365,31 @@ class FigureFenceTests(unittest.TestCase):
         self.assertIn("background-color:#16a34a", p0)
         text = figure_fence_text(self.body("graph", args))
         self.assertIn("2. SW → PC-B, PC-C: <全員へ>", text)
+
+    def test_figures_embedded_twice_keep_each_shared_style_once(self):
+        """🧹 #262: the strip's shared sheet and each chart's own frames appear once on a page; legend dots carry no style."""
+        series = self.body("multi-series", dict(x_title="t", series=[
+            {"name": n, "x": [0, 1, 2], "y": [k, k + 1, k]} for k, n in enumerate(("A", "B", "C"))]))
+        other = self.body("series", dict(x=[0, 1, 2, 3], y=[3, 1, 2, 0], name="D"))
+        graph = self.body("graph", dict(nodes=["a", "b"], edges=[["a", "b"]], positions={"a": [0, 0], "b": [1, 0]},
+                                        steps=[{"from": "a", "to": "b", "text": "go"}]))
+        page = "<style>p{margin:0}</style>" + "".join(figure_fence_html(b) for b in (series, other, graph)) * 2
+        styles = re.findall(r"<style>(.*?)</style>", page, re.S)
+        self.assertEqual(len(styles), 13)                                     # before: every figure repeats them
+        once = figure_css_once(page)
+        kept = re.findall(r"<style>(.*?)</style>", once, re.S)
+        self.assertEqual(len(kept), len(set(kept)))                           # each block once …
+        self.assertEqual(sorted(kept), sorted(set(styles)))                   # … and none lost
+        self.assertEqual(once.count(".dw-scrub{"), 1)
+        self.assertEqual(once.count("p{margin:0}"), 1)                        # another sheet is left as it is
+        self.assertEqual(once.count('<figure class="dragowing-figure">'), 6)  # every figure stays
+        self.assertEqual(figure_css_once(once), once)
+        self.assertNotIn('<i style=', page)
+        one = figure_fence_html(series)
+        self.assertRegex(one, r'<ol class="dw-read" tabindex="0" style="--dw-c0:#[0-9a-f]{6};--dw-c1:#[0-9a-f]{6};--dw-c2:#[0-9a-f]{6}"')
+        for n in range(3):
+            self.assertIn(f".dw-read>li>span:nth-of-type({n + 1})>i{{color:var(--dw-c{n})}}", one)
+        self.assertEqual(one.count("<i>●</i>"), 9)                            # 3 readings × 3 series
 
     def test_graph_steps_follow_only_input_edges_in_2d(self):
         base = dict(nodes=["a", "b", "c"], edges=[["a", "b"]])

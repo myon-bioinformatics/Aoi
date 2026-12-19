@@ -1,0 +1,64 @@
+# Belt-launcher counting and calculus propositions (pre-registered).
+# Constant belt speed v, pitch p, finite magazine M.
+# Not geared five-bar phase geometry (→ geared-five-bar).
+# Not stationary-action path variation (→ action-principle).
+# Not catalog L/H identities (→ symbolic-syntax).
+# Physics closed forms → SSIS belt_launcher_reference @ 84971f49 when present.
+# Discrete stills → FFSS.
+
+[[proposition]]
+id = "B1"
+statement = "一定速度ベルトで T·r=1（T=p/v, r=v/p）"
+strength = "always"
+then = [{ col = "period_rate_error", op = "<", value = 1e-12 }]
+falsifier = "周期と発射率の積が 1 でなければピッチか速度の定義を見直す"
+
+[[proposition]]
+id = "B2"
+statement = "発射時刻は等差数列 t_n = t0 + n T（n=0 が最初の一発）"
+strength = "always"
+then = [{ col = "shot_sequence_error", op = "<", value = 1e-12 }]
+falsifier = "隣り合う発射間隔が T でなければベルト速度かピッチを見直す"
+
+[[proposition]]
+id = "B3"
+statement = "残弾 + 発射数 = 弾倉容量（個数の保存）"
+strength = "always"
+then = [{ col = "conservation_error", op = "<", value = 1e-12 }]
+falsifier = "R+N が M から外れれば発射カウントか残弾の定義を見直す"
+
+[[proposition]]
+id = "B4"
+statement = "有限弾倉では t_empty=t0+(M−1)T 以降、残弾は 0 のまま N は増えない（無限連射は偽）"
+strength = "always"
+then = [
+  { col = "empty_time_error", op = "<", value = 1e-12 },
+  { col = "post_empty_error", op = "<", value = 1e-12 },
+  { col = "infinite_claim_error", op = "<", value = 1e-12 },
+]
+falsifier = "空になった後も N が増えるか残弾が戻れば有限性を見直す"
+
+[[proposition]]
+id = "B5"
+statement = "一定率 r の発射窓 [t0, t_empty] で ∫r dt = M−1、1+∫r dt = M。Simpson は定数なので厳密積分と一致"
+strength = "always"
+then = [
+  { col = "window_integral_error", op = "<", value = 1e-12 },
+  { col = "simpson_error", op = "<", value = 1e-12 },
+  { col = "fencepost_error", op = "<", value = 1e-12 },
+]
+falsifier = "窓積分が M−1 から外れるか Simpson が定数積分と違えば発射窓か求積を見直す"
+
+[[proposition]]
+id = "B6"
+statement = "送り角が閾値を超えるかは幾何の真偽ゲートであり、確率ではない"
+strength = "always"
+then = [{ col = "jam_gate_error", op = "<", value = 1e-12 }]
+falsifier = "同じ角で結果が揺れるか 0/1 以外を返せば幾何判定を見直す"
+
+[[proposition]]
+id = "B7"
+statement = "空倉後は発射率が 0 なので、無限時間の ∫r_eff dt は有限（= M−1）であり無限ではない"
+strength = "always"
+then = [{ col = "infinite_integral_error", op = "<", value = 1e-9 }]
+falsifier = "空倉後も率が残るか積分が発散すれば打ち切り条件を見直す"

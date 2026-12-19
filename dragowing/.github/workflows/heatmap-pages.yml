@@ -22,6 +22,11 @@ jobs:
   build:
     timeout-minutes: 30
     runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # ⏱ the two Chrome checks share nothing but the fonts, so each lane takes its own runner
+        lane: [heatmap, graph]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -32,6 +37,7 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
       - name: Build heatmap and check the scene export
+        if: matrix.lane == 'heatmap'
         # 📦 the pages group: the pinned PySaiyanWeBoo (pyproject.toml), like the other repositories.
         run: python -S scripts/ci_checks.py build-heatmap
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,6 +54,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: 🔤 The heatmap page asks for Meiryo first
+        if: matrix.lane == 'heatmap'
         run: python3 -S .test-deps/browser-test-kit/btklib/check_font_family.py site/heatmap
       - name: Check out the canonical apt package provisioner
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -69,17 +76,19 @@ jobs:
         timeout-minutes: 8
         run: python3 -S .test-deps/cacherecycle/ci/nano_apt.py --list .test-deps/browser-test-kit/ci/apt-fonts.txt --install --strict --receipt "${{ runner.temp }}/graph-fonts.json" --archives "$RUNNER_TEMP/apt-fonts" --github-output "$GITHUB_OUTPUT"
       - name: Save font downloads (main only, when they changed)
-        if: steps.fonts.outputs.archives_changed == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: matrix.lane == 'heatmap' && steps.fonts.outputs.archives_changed == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/apt-fonts
           key: apt-ubuntu-26.04-fonts-${{ github.run_id }}
       - name: Verify heatmap exports and SVG readability in Chrome
+        if: matrix.lane == 'heatmap'
         run: python -S scripts/ci_checks.py check-heatmap-chrome --btk-dir .test-deps/browser-test-kit
       - name: Verify graph SVG and Markdown fence in Chrome
+        if: matrix.lane == 'graph'
         run: python -S scripts/ci_checks.py check-graph-chrome --btk-dir .test-deps/browser-test-kit
       - name: Preserve graph browser evidence
-        if: always()
+        if: always() && matrix.lane == 'graph'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: graph-browser-evidence
@@ -89,7 +98,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Preserve heatmap browser evidence
-        if: always()
+        if: always() && matrix.lane == 'heatmap'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: heatmap-browser-evidence

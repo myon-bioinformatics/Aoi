@@ -87,7 +87,7 @@ PAGE = r"""<!doctype html>
 <div class="ui-grid" data-heatmap-workspace>
 <section class="ui-panel" aria-labelledby="input-heading">
   <h2 id="input-heading">データ入力</h2>
-  <div class="ui-shell-scroll" data-ui-scroll="row" data-scroll-label="サンプルデータ">
+  <div class="ui-studio-row" role="group" aria-label="サンプルデータ">
     <button type="button" class="ui-button" data-sample="basic">サンプル: 基本 2×3</button>
     <button type="button" class="ui-button" data-sample="missing">サンプル: 欠測入り 4×6</button>
     <button type="button" class="ui-button" data-sample="plotly">サンプル: Plotly JSON</button>

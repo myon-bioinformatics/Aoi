@@ -798,6 +798,11 @@ def main():
                     else:
                         assert result["y"] >= inputs["y"] + inputs["height"] - 1, (inputs, result)
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    # 🏷 Every sample label is fully inside its row (#simplex-cells clipped 「サンプル: 欠測入り 4×」).
+                    clipped = page.evaluate("""() => {const row=document.querySelector('[aria-label="サンプルデータ"]').getBoundingClientRect();
+                      return [...document.querySelectorAll('[data-sample]')].filter(b => {const r=b.getBoundingClientRect();
+                        return b.scrollWidth > b.clientWidth || r.left < row.left - .5 || r.right > row.right + .5}).map(b => b.textContent)}""")
+                    assert not clipped, (width, clipped)
                     exported = page.evaluate(CHECK)
                     check_cell_editing(page)
                     report['exports'].append({'width': width, 'theme': theme, **exported})

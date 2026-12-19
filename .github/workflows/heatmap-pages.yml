@@ -48,6 +48,7 @@ jobs:
           sparse-checkout: |
             /btk.py
             /btklib/
+            /vendor/cli_args.py
             /pyproject.toml
             /uv.lock
             /ci/apt-fonts.txt

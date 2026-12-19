@@ -103,7 +103,7 @@ PAGE = r"""<!doctype html>
       </div>
       <div>
         <label for="file">ファイルを開く（2 MB 以下）</label>
-        <input class="ui-input" id="file" data-chrome-io="🌡️ 行列・CSV・Plotly JSON・Excel" type="file" accept=".json,.csv,.tsv,.txt,.xlsx,application/json,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        <input class="ui-input" id="file" data-chrome-io="🌡️ 行列・CSV・Plotly JSON・Excel" type="file" accept=".toon,.json,.csv,.tsv,.txt,.xlsx,application/json,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
       </div>
       <div id="trace-wrap" hidden>
         <label for="trace-index">Plotly トレース</label>
@@ -271,6 +271,34 @@ SCRIPT = r"""(() => {
     link.href = URL.createObjectURL(blob);
     urls.push(link.href);
     el("downloads").append(link);
+    return link;
+  }
+
+  // 📜 PySaiyanWeBoo's ui-toon: a host holding Ironmate's TOON reader/writer (the portfolio's 💾 room: dump_toon / parse_toon)
+  // claims the ask and answers. With a host the matrix is kept as a TOON original; alone, this page keeps JSON.
+  const toonAsk = (op, input) => new Promise((resolve, reject) => {
+    if (document.dispatchEvent(new CustomEvent("ui-toon", { cancelable: true, detail: { op, input, resolve, reject } })))
+      reject(Error("no TOON host"));
+  });
+  const toonHost = () => !document.dispatchEvent(new CustomEvent("ui-toon", { cancelable: true, detail: { op: "probe", resolve() {}, reject() {} } }));
+  function matrixSave(rawMatrix) {
+    const json = new Blob([JSON.stringify(rawMatrix)], { type: "application/json" });
+    if (!toonHost()) return download("matrix.json", json, "行列 JSON（元の順序・数式付き）");
+    const link = download("matrix.toon", json, "行列 TOON（元の順序・数式付き）");
+    link.addEventListener("click", async event => {
+      event.preventDefault();
+      const keep = document.createElement("a");
+      try {
+        keep.href = URL.createObjectURL(new Blob([await toonAsk("dump", rawMatrix)], { type: "text/plain;charset=utf-8" }));
+        keep.download = "matrix.toon";
+      } catch {
+        keep.href = URL.createObjectURL(json);
+        keep.download = "matrix.json";   // the room could not start: the same matrix, as JSON
+      }
+      keep.click();
+      setTimeout(() => URL.revokeObjectURL(keep.href), 1000);
+    });
+    return link;
   }
 
   function fmtNum(n) {
@@ -934,7 +962,7 @@ SCRIPT = r"""(() => {
       lastState = { csvText, mdText: toMarkdown(data), rawMatrix };
       el("xlsx-save").disabled = excelBusy;
       download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));
-      download("matrix.json", new Blob([JSON.stringify(rawMatrix)], { type: "application/json" }), "行列 JSON（元の順序・数式付き）");
+      matrixSave(rawMatrix);
 
       renderStatsAndLegend(data, paletteLabel);
       renderTable(data, colors, el("transpose").checked, el("flip-y").checked);
@@ -1056,6 +1084,13 @@ SCRIPT = r"""(() => {
         return;
       }
       if (file.size > 2000000) fail("ファイルは2MB以下にしてください");
+      if (name.endsWith(".toon")) {                    // 📜 a TOON original is read by the host and shown as its JSON
+        const value = await toonAsk("parse", await file.text()).catch(() => fail("TOON を読めませんでした（JSON・CSV・Excel は開けます）"));
+        el("source").value = JSON.stringify(value, null, 2);
+        el("format").value = "json";
+        draw();
+        return;
+      }
       if (name.endsWith(".csv")) el("format").value = "csv";
       else if (name.endsWith(".tsv")) el("format").value = "tsv";
       else if (name.endsWith(".json")) el("format").value = "json";

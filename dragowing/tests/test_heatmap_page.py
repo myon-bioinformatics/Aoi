@@ -89,6 +89,16 @@ def test_way_in_and_out_moves_into_a_pswb_header(page_html):
     assert 'download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));' in page_html   # 🧮 CSV is the portfolio's own row
 
 
+def test_matrix_original_is_toon_under_a_host_and_json_alone(page_html):
+    """📜 Under a host that answers PySaiyanWeBoo's ui-toon (the portfolio's 💾 room runs Ironmate's dump_toon / parse_toon), 💾 keeps
+    matrix.toon and 📂 reads a .toon as its JSON; alone, the page keeps matrix.json as before. No TOON grammar lives here."""
+    assert 'new CustomEvent("ui-toon", { cancelable: true, detail: { op, input, resolve, reject } })' in page_html
+    assert 'if (!toonHost()) return download("matrix.json", json, "行列 JSON（元の順序・数式付き）");' in page_html
+    assert 'download("matrix.toon", json, "行列 TOON（元の順序・数式付き）")' in page_html and 'await toonAsk("dump", rawMatrix)' in page_html
+    assert 'if (name.endsWith(".toon"))' in page_html and 'await toonAsk("parse", await file.text())' in page_html
+    assert 'accept=".toon,.json,' in page_html
+
+
 # 🧮 The cells' own code, run in Node without a page: formulas, the text they go back into, and the Markdown table.
 CELLS = r"""
 const [script, cases] = [process.argv[1], JSON.parse(process.argv[2])];

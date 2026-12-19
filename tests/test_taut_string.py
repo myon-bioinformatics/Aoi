@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/taut-string/taut_string_math.py"
 MATH = runpy.run_path(str(SCRIPT))
-# Optional sibling / env checkout pinned in README (SSIS PR #312 head).
+# Optional sibling / env checkout pinned in README (SSIS PR #312 merge).
 SSIS_ROOT = Path(os.environ.get("AOI_SSIS_ROOT", "/tmp/ssis-taut"))
 
 _STUB_SSIS = textwrap.dedent(

@@ -29,10 +29,11 @@ SHOWCASE_V1 = 2.0
 SHOWCASE_V2 = 0.0
 SHOWCASE_LENGTH = 1.0
 
-# Optional --ssis pin: SciSeqInfSuites PR #312 head (not yet on main).
-# After #312 lands, the merge SHA is equivalent if taut_string_reference.py
-# is unchanged. --ssis still loads whatever checkout is given.
-SSIS_TAUT_STRING_SHA = "fe098bd4845e419a2ccf3f1e601d03ff82522d22"
+# Optional --ssis pin: SciSeqInfSuites PR #312 merge on main.
+# The taut_string_reference.py blob is unchanged from PR head
+# fe098bd4845e419a2ccf3f1e601d03ff82522d22. --ssis still loads whatever
+# checkout is given.
+SSIS_TAUT_STRING_SHA = "4cad021cb24d41b78afb25aa5a812c3994c6620b"
 
 
 def _require_finite(name: str, value: float) -> float:
@@ -582,7 +583,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help=(
             "SciSeqInfSuites root with ssislib/taut_string_reference.py "
-            f"(optional; preferred SHA {SSIS_TAUT_STRING_SHA[:8]}, PR #312)"
+            f"(optional; preferred SHA {SSIS_TAUT_STRING_SHA[:8]}, PR #312 merge)"
         ),
     )
     parser.add_argument("--mass", type=float, default=SHOWCASE_MASS)

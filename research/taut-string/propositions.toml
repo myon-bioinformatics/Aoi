@@ -4,7 +4,7 @@
 # Not belt-launcher counting (→ belt-launcher).
 # Not geared five-bar phase geometry (→ geared-five-bar).
 # Not catalog L/H identities (→ symbolic-syntax).
-# Physics closed forms → SSIS taut_string_reference @ fe098bd4 (PR #312) when present.
+# Physics closed forms → SSIS taut_string_reference @ 4cad021c (PR #312 merge) when present.
 # Discrete stills → FFSS.
 
 [[proposition]]

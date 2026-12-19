@@ -17,7 +17,7 @@ v_1 = u_1 + 3 u_2, \qquad v_1^2 = u_1^2 + 3 u_2^2.
 | Capability | Canonical owner | Notes |
 |---|---|---|
 | Math proposition / identity checks | **Aoi** `research/taut-string/` | This package (always-runnable stdlib) |
-| Physics closed forms (taut-string impulse) | [SciSeqInfSuites `taut_string_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/fe098bd4845e419a2ccf3f1e601d03ff82522d22/ssislib/taut_string_reference.py) | Pin `fe098bd4` ([PR #312](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/312)); optional `--ssis` cross-check. After #312 lands, use the merge SHA if the module is unchanged. |
+| Physics closed forms (taut-string impulse) | [SciSeqInfSuites `taut_string_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/4cad021cb24d41b78afb25aa5a812c3994c6620b/ssislib/taut_string_reference.py) | Pin `4cad021c` ([PR #312](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/312) merge); optional `--ssis` cross-check. Module blob matches PR head `fe098bd4`. |
 | Discrete still sims | FluidFullSpeedSimulation | Not here |
 | Belt-launcher counting / rate integral | Aoi `research/belt-launcher/` | **Not duplicated** |
 | Geared five-bar phase / gear geometry | Aoi `research/geared-five-bar/` | **Not duplicated** |
@@ -47,7 +47,7 @@ v_1 = u_1 + 3 u_2, \qquad v_1^2 = u_1^2 + 3 u_2^2.
 python3 -S research/taut-string/taut_string_math.py --check
 ```
 
-Sibling SciSeqInfSuites at preferred SHA `fe098bd4845e419a2ccf3f1e601d03ff82522d22` (PR #312 head; merge SHA after landing if the module is unchanged):
+Sibling SciSeqInfSuites at preferred SHA `4cad021cb24d41b78afb25aa5a812c3994c6620b` (PR #312 merge; module blob unchanged from head `fe098bd4`):
 
 ```sh
 python3 -S research/taut-string/taut_string_math.py \

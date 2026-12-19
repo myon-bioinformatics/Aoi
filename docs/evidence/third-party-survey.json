@@ -907,22 +907,32 @@
       "import_sites": 51
     },
     "pswlib": {
-      "attribute_uses": 0,
-      "attributes": {},
+      "attribute_uses": 4,
+      "attributes": {
+        "element_appearance.element_appearance_client_js": 1,
+        "element_appearance.element_appearance_controls_css": 1,
+        "element_appearance.element_appearance_controls_html": 1,
+        "element_appearance.studio_inspector_html": 1
+      },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 0,
-          "attributes": {},
+          "attribute_uses": 4,
+          "attributes": {
+            "element_appearance.element_appearance_client_js": 1,
+            "element_appearance.element_appearance_controls_css": 1,
+            "element_appearance.element_appearance_controls_html": 1,
+            "element_appearance.studio_inspector_html": 1
+          },
           "dynamic_import_sites": 0,
-          "files": 1,
-          "import_sites": 2
+          "files": 2,
+          "import_sites": 3
         }
       },
       "declared": [],
-      "distinct_attributes": 0,
+      "distinct_attributes": 4,
       "dynamic_import_sites": 0,
-      "files": 1,
-      "import_sites": 2
+      "files": 2,
+      "import_sites": 3
     },
     "pycountry": {
       "attribute_uses": 1,
@@ -1584,6 +1594,19 @@
       "file": "dragowing/conftest.py",
       "import_sites": 1,
       "package": "pytest",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "element_appearance.element_appearance_client_js": 1,
+        "element_appearance.element_appearance_controls_css": 1,
+        "element_appearance.element_appearance_controls_html": 1,
+        "element_appearance.studio_inspector_html": 1
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/scripts/build_heatmap_page.py",
+      "import_sites": 1,
+      "package": "pswlib",
       "tree": "dragowing"
     },
     {

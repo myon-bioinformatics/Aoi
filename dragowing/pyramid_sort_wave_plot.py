@@ -24,7 +24,7 @@ def render_ops_bar_svg(traces: list[dict[str, object]], width: int = 760) -> str
     height = pad_top + row_h * len(traces) + pad_bottom
     bar_max_w = max(120, width - pad_left - pad_right)
 
-    max_ops = max(int(t["operations"]) for t in traces) or 1
+    max_ops = max((int(t["operations"]) for t in traces), default=0) or 1
 
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '

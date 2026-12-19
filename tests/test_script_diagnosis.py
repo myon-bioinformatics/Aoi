@@ -9,7 +9,7 @@ SPEC = importlib.util.spec_from_file_location("script_diagnosis", ROOT / "script
 diagnosis = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(diagnosis)
 
-BLUEPROBE = Path(os.environ.get("AOI_BLUEPROBE", ROOT.parent / "BlueProbe" / "blueprobe.py"))
+BLUEPROBE = Path(os.environ.get("AOI_BLUEPROBE", ROOT / "blueprobe" / "blueprobe.py"))
 HTML = '<script src="a.js"></script><script src="a.js"></script><script>x=1</script>'
 
 

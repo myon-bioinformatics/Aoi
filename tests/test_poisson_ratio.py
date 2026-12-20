@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/poisson-ratio/poisson_ratio_math.py"
-SSIS_ROOT = Path(os.environ.get("AOI_SSIS_ROOT", "/tmp/ssis-1052/SciSeqInfSuites"))
+SSIS_ROOT = Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))))
 
 _STUB_SSIS = textwrap.dedent(
     """\
@@ -100,10 +100,12 @@ class PoissonRatioTests(unittest.TestCase):
         self.assertIn("OK PRX3", proc.stdout)
 
     @unittest.skipUnless(
-        (SSIS_ROOT / "ssislib" / "poisson_ratio_reference.py").is_file(),
+        os.environ.get("AOI_C004_REAL_INTEGRATION") == "1"
+        or (SSIS_ROOT / "ssislib" / "poisson_ratio_reference.py").is_file(),
         "SSIS poisson_ratio_reference not checked out",
     )
     def test_ssis_crosscheck_passes(self):
+        self.assertTrue((SSIS_ROOT / "ssislib" / "poisson_ratio_reference.py").is_file(), "required SSIS checkout missing")
         proc = subprocess.run(
             [sys.executable, "-S", str(SCRIPT), "--ssis", str(SSIS_ROOT), "--check"],
             cwd=ROOT,
@@ -113,8 +115,9 @@ class PoissonRatioTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("OK PR1", proc.stdout)
-        self.assertIn("OK PRX1", proc.stdout)
-        self.assertIn("OK PRX3", proc.stdout)
+        for number in range(1, 4):
+            self.assertIn(f"OK PRX{number} ", proc.stdout)
+        self.assertNotIn("skip/partial SSIS", proc.stdout)
 
 
 if __name__ == "__main__":

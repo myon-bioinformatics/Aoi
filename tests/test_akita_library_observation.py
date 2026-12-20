@@ -77,6 +77,8 @@ class ObservationTests(unittest.TestCase):
         wrong = save(m, self.root / "wrong", fixture_html(m), url="https://example.org/")
         with self.assertRaisesRegex(ValueError, "different source"):
             m.observe(wrong)
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            m.observe(wrong, expected_sha256=wrong.latest()[m.KEY]["sha256"])
         missing = save(m, self.root / "missing", "<article><h2>別のページ</h2></article>")
         with self.assertRaisesRegex(ValueError, "missing expected"):
             m.observe(missing)
@@ -113,6 +115,58 @@ class ObservationTests(unittest.TestCase):
         result["records"].append(result["records"][0])
         with self.assertRaisesRegex(ValueError, "duplicate observation key"):
             m.dataset_rows(result)
+
+    def test_explicit_sha_replays_verified_history(self):
+        m = self.m
+        html_a = fixture_html(m)
+        html_b = html_a.replace("目的", "別版の目的")
+        cache = save(m, self.root, html_a)
+        a = cache.latest()[m.KEY]
+        # Equal digest, distinguishable receipts; last manifest position wins.
+        second_a = cache.put(m.KEY, m.URL, m.GROUP, 200, html_a.encode(), {"etag": "second-a"})
+        b = cache.put(m.KEY, m.URL, m.GROUP, 200, html_b.encode(), {})
+        self.assertEqual(m.observe(cache)["source"], b)
+        self.assertEqual(m.observe(cache, expected_sha256=a["sha256"])["source"], second_a)
+        cache.put(m.KEY, m.URL, m.GROUP, 404, b"", {})
+        with self.assertRaisesRegex(ValueError, "HTTP 200"):
+            m.observe(cache)
+        self.assertEqual(m.observe(cache, expected_sha256=a["sha256"])["source"], second_a)
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            m.observe(cache, expected_sha256="0" * 64)
+        # A bad newest matching receipt must not be bypassed by an earlier one.
+        cache.record({**second_a, "bytes": second_a["bytes"] + 1})
+        with self.assertRaises(m.queryu.CacheIntegrityError):
+            m.observe(cache, expected_sha256=a["sha256"])
+        cache.record(second_a)
+        (cache.root / a["file"]).write_bytes(b"corrupt")
+        with self.assertRaises(m.queryu.CacheIntegrityError):
+            m.observe(cache, expected_sha256=a["sha256"])
+        self.assertEqual(m.observe(cache, expected_sha256=b["sha256"])["source"], b)
+
+    def test_refresh_requires_new_successful_body_not_historical_sha(self):
+        m = self.m
+        html_a = fixture_html(m)
+        html_b = html_a.replace("目的", "別版の目的")
+        cache = save(m, self.root, html_a)
+        a = cache.latest()[m.KEY]
+        b_sha = m.hashlib.sha256(html_b.encode()).hexdigest()
+        fetch = m.queryu.PoliteFetcher
+        responses = iter([
+            m.queryu.Response(200, text=html_b, headers={"etag": "b"}),
+            m.queryu.Response(200, text=html_b, headers={"etag": "b"}),
+            m.queryu.Response(304),
+            m.queryu.Response(404),
+        ])
+        client = m.queryu.HandlerClient(lambda request: next(responses))
+        with patch.object(m.queryu, "PoliteFetcher", side_effect=lambda c: fetch(c, client=client)):
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                m.observe(cache, refresh=True, expected_sha256=a["sha256"])
+            self.assertEqual(m.observe(cache, refresh=True, expected_sha256=b_sha)["source"]["sha256"], b_sha)
+            with self.assertRaisesRegex(ValueError, "HTTP 200"):
+                m.observe(cache, refresh=True, expected_sha256=b_sha)
+            with self.assertRaisesRegex(ValueError, "HTTP 200"):
+                m.observe(cache, refresh=True, expected_sha256=a["sha256"])
+        self.assertEqual(m.observe(cache, expected_sha256=a["sha256"])["source"], a)
 
     def test_sha_scoped_jsonl_and_rebuild(self):
         m = self.m

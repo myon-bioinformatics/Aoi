@@ -114,7 +114,10 @@ class FiveMagicExperimentsTests(unittest.TestCase):
         self.assertIn("OK FM1", proc.stdout)
         self.assertIn("OK FMX1 ", proc.stdout)
         self.assertIn("OK FMX2 ", proc.stdout)
-        if (SSIS_ROOT / "ssislib" / "illustrative_experiments_reference.py").is_file():
+        illustrative = (SSIS_ROOT / "ssislib" / "illustrative_experiments_reference.py").is_file()
+        if os.environ.get("AOI_C004_REAL_INTEGRATION") == "1":
+            self.assertTrue(illustrative, "required SSIS illustrative-experiments checkout missing")
+        if illustrative:
             self.assertIn("OK FMX3 ", proc.stdout)
             self.assertIn("OK FMX4 ", proc.stdout)
         self.assertNotIn("skip/partial SSIS", proc.stdout)

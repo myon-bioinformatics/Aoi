@@ -67,16 +67,31 @@ def project(report):
 
 
 def observe(cache, *, refresh=False, expected_sha256=None):
-    prior = cache.latest().get(KEY)
-    if prior and (prior["url"] != URL or prior["group"] != GROUP):
-        raise ValueError("cache key has a different source URL or group")
-    if refresh:
-        html = queryu.PoliteFetcher(cache).get(KEY, URL, GROUP, live=True)
-        entry = cache.latest()[KEY]
+    if not refresh and expected_sha256 is not None:
+        # share.query returns manifest order. Last matching receipt wins (not
+        # latest timestamp), and its body must pass snapshot verification.
+        matches = queryu.share.query(cache, key=KEY, url=URL, group=GROUP,
+                                     status=200, history=True)
+        entry = next((row for row in reversed(matches)
+                      if row["key"] == KEY and row["url"] == URL and row["group"] == GROUP
+                      and row["sha256"] == expected_sha256), None)
+        if entry is None:
+            raise ValueError("source SHA-256 has no matching HTTP 200 cache receipt")
     else:
-        if prior is None:
-            raise queryu.OfflineMiss("Akita source is not cached")
-        entry = prior
+        prior = cache.latest().get(KEY)
+        if prior and (prior["url"] != URL or prior["group"] != GROUP):
+            raise ValueError("cache key has a different source URL or group")
+        if refresh:
+            html = queryu.PoliteFetcher(cache).get(KEY, URL, GROUP, live=True)
+            # Include non-body receipts so a 304 cannot be mistaken for a
+            # newly acquired 200. Never search history for the requested SHA.
+            receipts = queryu.share.query(cache, key=KEY, url=URL, group=GROUP,
+                                          history=True, with_body=False)
+            entry = receipts[-1]
+        else:
+            if prior is None:
+                raise queryu.OfflineMiss("Akita source is not cached")
+            entry = prior
     if entry["status"] != 200:
         raise ValueError("source did not return HTTP 200")
     digest = entry["sha256"]
@@ -177,7 +192,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", required=True, type=Path)
     parser.add_argument("--refresh", action="store_true", help="allow source HTTP acquisition")
-    parser.add_argument("--sha256", help="require this original-body SHA-256")
+    parser.add_argument("--sha256", help="select this cached original SHA-256, or require it on refresh")
     parser.add_argument("--dataset-dir", type=Path, help="write SHA-scoped JSONL and manifest instead of JSON")
     args = parser.parse_args()
     result = observe(queryu.Cache(args.cache), refresh=args.refresh, expected_sha256=args.sha256)

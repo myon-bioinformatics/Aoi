@@ -580,6 +580,8 @@ def _assert_c004_junit_handoff(workflow):
     assert '-c pyproject.toml --noconftest tests/test_ssis_vacuum_real_integration.py' in lane
     assert 'tests/test_physics_root_identities_2.py::PhysicsRootIdentities2Tests::test_ssis_crosscheck_passes' in lane
     assert 'tests/test_physics_root_identities_3.py::PhysicsRootIdentities3Tests::test_ssis_crosscheck_passes' in lane
+    assert 'tests/test_wave_interface.py::WaveInterfaceTests::test_ssis_crosscheck_passes' in lane
+    assert 'tests/test_physics_root_identities_4.py::PhysicsRootIdentities4Tests::test_ssis_crosscheck_passes' in lane
     # A passing rejection test still needs its real child-process diagnostic.
     assert '-o junit_logging=system-err' in lane
     assert '-o junit_log_passing_tests=true' in lane
@@ -608,6 +610,8 @@ def test_c004_real_junit_handoff_keeps_both_matrix_reports_and_failure_evidence(
         ('ci_checks.py verify-c004', 'ci_checks.py c004-refs'),
         ('tests/test_physics_root_identities_2.py::PhysicsRootIdentities2Tests::test_ssis_crosscheck_passes', ''),
         ('tests/test_physics_root_identities_3.py::PhysicsRootIdentities3Tests::test_ssis_crosscheck_passes', ''),
+        ('tests/test_wave_interface.py::WaveInterfaceTests::test_ssis_crosscheck_passes', ''),
+        ('tests/test_physics_root_identities_4.py::PhysicsRootIdentities4Tests::test_ssis_crosscheck_passes', ''),
         ("--junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml", ""),
         ("-o junit_logging=system-err", "-o junit_logging=no"),
         ("-o junit_log_passing_tests=true", "-o junit_log_passing_tests=false"),

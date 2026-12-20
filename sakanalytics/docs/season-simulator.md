@@ -148,3 +148,11 @@ These are recorded separately from operational verification of the shared engine
 ## Wilson interval ownership
 
 The Monte Carlo confidence bounds use the locked, standard-library-only [PythDRagoras `wilson_interval`](https://github.com/myon-bioinformatics/PythDRagoras/blob/7b79e84672bf9898f8ca22351abdbef064b889ff/pythdragoras.py). SakAnalytics retains the unrounded interval and its JSON list representation; the seasonal simulation and uncertainty interpretation remain here. No second statistical calculator or compatibility alias is maintained.
+
+When no games remain, or the supplied H/A/D distributions have exactly one
+outcome of probability 1 for **every** remaining game, the forecast ranks the
+single possible final table once. The reported counts equal the requested
+number of identical trials; the output schema is unchanged. This is certainty
+only conditional on the recorded schedule and the supplied distributions.
+Any mixed distribution, however close to certainty, retains the ordinary
+seeded sampling path.

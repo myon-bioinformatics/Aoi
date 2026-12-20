@@ -217,24 +217,30 @@ def forecast(s, rules, *, trials=10000, seed=0, probabilities=None, prior_games=
     if set(probs) != {g.id for g in s.remaining}:
         raise ValueError('probabilities must cover exactly the remaining schedule')
     prepared = []
+    deterministic = True
     for g in s.remaining:
         p = probs[g.id]
         if (len(p) != 3 or any(not math.isfinite(x) or not 0 <= x <= 1 for x in p)
                 or not math.isclose(sum(p), 1.0, abs_tol=1e-12, rel_tol=0)):
             raise ValueError('H/A/D probabilities must be finite, nonnegative and sum to one')
+        deterministic = deterministic and tuple(p) in ((1, 0, 0), (0, 1, 0), (0, 0, 1))
         prepared.append((s.teams.index(g.home), s.teams.index(g.away), p[0], p[0] + p[1]))
     counts = {t: [0] * len(rules.members) for t in rules.members}
     rng = random.Random(seed)
-    for _ in range(trials):
+    # With no uncertain outcome, every legal draw gives this same ranking.
+    # Do not round near-certain probabilities or alter the seeded mixed path.
+    draw = (lambda: 0.5) if deterministic else rng.random
+    weight = trials if deterministic else 1
+    for _ in range(1 if deterministic else trials):
         wins = [row[:] for row in s.wins]
         for h, a, ph, pha in prepared:
-            u = rng.random()
+            u = draw()
             if u < ph:
                 wins[h][a] += 1
             elif u < pha:
                 wins[a][h] += 1
         for r, t in enumerate(ranking(s.teams, wins, rules)):
-            counts[t][r] += 1
+            counts[t][r] += weight
     output = {}
     for t, c in counts.items():
         k = sum(c[:rules.cs_slots])

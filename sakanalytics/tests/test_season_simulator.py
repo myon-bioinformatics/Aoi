@@ -333,3 +333,47 @@ def test_forecast_intervals_use_the_locked_pythdragoras_provider(monkeypatch):
         row = result["teams"][t]
         assert row["title_mc95"] == list(interval(row["rank_counts"][0], 10))
         assert row["cs_mc95"] == list(interval(sum(row["rank_counts"][:rules.cs_slots]), 10))
+
+@pytest.mark.parametrize("finished", [False, True])
+def test_forecast_ranks_a_determined_schedule_once(monkeypatch, finished):
+    from sakalib import season_simulator as sim
+    games, rules = blink_fixture()
+    s = snapshot(games, ("A", "B", "X"), "2022-01-04" if finished else "2022-01-01",
+                 schedule_basis="synthetic")
+    cases = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 0, 0)]
+    probs = {game.id: p for game, p in zip(s.remaining, cases)}
+    wins = [row[:] for row in s.wins]
+    for game, p in zip(s.remaining, cases):
+        home, away = s.teams.index(game.home), s.teams.index(game.away)
+        if p[0]:
+            wins[home][away] += 1
+        if p[1]:
+            wins[away][home] += 1
+    expected = ranking(s.teams, wins, rules)
+    calls = []
+    def count(*args):
+        calls.append(1)
+        return ranking(*args)
+    monkeypatch.setattr(sim, "ranking", count)
+    trials = 10_000
+    result = forecast(s, rules, trials=trials, probabilities=probs)
+    assert calls == [1]
+    assert result["trials"] == trials
+    for rank, team in enumerate(expected):
+        assert result["teams"][team]["rank_counts"] == [
+            trials if i == rank else 0 for i in range(len(expected))]
+
+
+def test_forecast_does_not_treat_near_certainty_as_certainty(monkeypatch):
+    from sakalib import season_simulator as sim
+    games, rules = blink_fixture()
+    s = snapshot(games, ("A", "B", "X"), "2022-01-01", schedule_basis="synthetic")
+    probs = {game.id: (1, 0, 0) for game in s.remaining}
+    probs[s.remaining[0].id] = (0.999999999999, 0.0, 0.000000000001)
+    calls = []
+    def count(*args):
+        calls.append(1)
+        return ranking(*args)
+    monkeypatch.setattr(sim, "ranking", count)
+    forecast(s, rules, trials=11, probabilities=probs)
+    assert len(calls) == 11

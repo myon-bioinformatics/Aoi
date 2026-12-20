@@ -586,10 +586,10 @@
       "import_sites": 2
     },
     "ontolib": {
-      "attribute_uses": 7,
+      "attribute_uses": 8,
       "attributes": {
         "graph_algorithms.critical_path": 2,
-        "knowledgegraph": 2,
+        "knowledgegraph": 3,
         "knowledgegraph.search": 1,
         "knowledgegraph.vector_index": 1,
         "ontology": 1
@@ -616,21 +616,21 @@
           "import_sites": 2
         },
         "research": {
-          "attribute_uses": 2,
+          "attribute_uses": 3,
           "attributes": {
-            "knowledgegraph": 1,
+            "knowledgegraph": 2,
             "ontology": 1
           },
           "dynamic_import_sites": 0,
-          "files": 1,
-          "import_sites": 1
+          "files": 2,
+          "import_sites": 2
         }
       },
       "declared": [],
       "distinct_attributes": 5,
       "dynamic_import_sites": 0,
-      "files": 5,
-      "import_sites": 5
+      "files": 6,
+      "import_sites": 6
     },
     "ortools": {
       "attribute_uses": 2,
@@ -2961,6 +2961,16 @@
       "import_sites": 1,
       "package": "pytest",
       "tree": "queryu"
+    },
+    {
+      "attributes": {
+        "knowledgegraph": 1
+      },
+      "dynamic_lines": [],
+      "file": "research/akita-library-ontology/evaluate.py",
+      "import_sites": 1,
+      "package": "ontolib",
+      "tree": "research"
     },
     {
       "attributes": {

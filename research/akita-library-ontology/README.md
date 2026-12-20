@@ -202,3 +202,71 @@ P0の原本キャッシュを再解析し、観測JSONLを前回とバイト比�
 Python 3.12.16の新旧13回帰成功。CIおよびP2の命題・QueRyu query・実DB・描画は
 この記録時点では未検証。グラフの妥当性は形式検証でも意味候補への独立専門家確認でも
 全業務の網羅を保証するものではない。
+
+## P2 — 結合検証・問い合わせ
+
+固定観測を正規グラフへ再投影した結果と、問い合わせ対象のグラフの全レコード
+（出典・解釈区分も含む）を照合する。欠落はこの研究用対応表に対する欠測で、
+司書の業務が実際に存在しないという否定ではない。ONTOの型検査、関係別
+`topological_order`、`perturb_graph`、`slice_graph` を利用する。
+循環禁止を指定するのは hasPart、dependsOn、precedes の各独立射影のみである。
+購入承認は「必要性検討後に発注」という記載から研究上導入した候補判定条件であり、
+実際の承認手順や現行規程ではない。PythDRagorasの `compare_conditions` を使用し、
+所蔵不明・購入承認不明・絶版不明を否定と同一視しない。発注と相互貸借の候補は
+排他的とは仮定しない。
+
+| 確認対象 | 固定原本からの結果 |
+|---|---|
+| 所蔵調査の文脈 | 窓口、予約事務、移動図書館の3件 |
+| 所蔵データ整備からの逆引き | レファレンス（1件、依存関係） |
+| イソップ号の接点（設計解釈） | 対面候補6、裏方候補5、未特定3 |
+| 明徳館の分担例 | チーフ明示7、未記載11（否定ではない） |
+
+出力は正規JSONを正本とする。N3語彙はこの研究ケースに限定し、トポロジーと
+各ノード・辺の完全JSONレコード、辺の根拠・出典へのリンクを明示する。
+QueRyu `graph_query.cypher` でグラフSHAをスコープとするパラメータ付き
+read/writeを生成する（DB送信なし）。N3ステートメントとMarkdown Mermaidも
+ローカルで生成する。既存環境にrdflibがある場合だけ、ONTO `read_graph` /
+`statements` を使ってRDF字句往復とQueRyu `sparql_select` による所蔵調査3件の
+一致を実行する。DB実行・RDFライブラリ未導入時のSPARQLは未測定と明示する。
+
+固定版ONTOチェックアウトのルートを `ONTO_ROOT` として、Aoiルートから実行:
+
+```sh
+export PYTHONPATH="$ONTO_ROOT:$PWD/blueprobe:$PWD/queryu:$PWD/pythdragoras"
+python -S aoi.py nagoyaction run research/akita-library-ontology/pipeline.toml \
+  --offline -v cache=/private/cache -v out=build/akita-library-ontology \
+  --receipt build/akita-library-ontology.receipts.jsonl
+```
+
+固定取得SHAの履歴選択・原本照合から始まる3工程のTOMLであり、新規WFなし。
+通常は標準ライブラリだけの `-S` で動作する。
+既存のRDF環境があれば同じPYTHONPATHで `python`（-Sなし）を使って
+`evaluate.py <観測JSONL> <graph.json> --output-dir <出力先>` を実行する。
+DB接続はパイプラインの対象外。公開CIでは原本を使わず、別SHAの合成観測から
+同じ対応表全項目を投影し、実際の正規提供元を呼ぶ。
+
+### P2 ローカル証跡（2026-12-20）
+
+Python 3.12.16の実原本オフラインパイプライン3工程は各returncode 0。
+7命題シナリオ（正常、拒否、欠測、両候補、明示null）、3関係の循環負例、
+欠落／逆転／dangling／孤立の合成回帰と、逆引き・交換レコードを検証。
+新旧16テスト成功。正規JSON、Cypherプラン、N3は再実行でバイト一致。
+評価工程（正規グラフ再投影、照合、逆引き、書き出しを含む）0.23156秒の単回実測。
+取得・DB・ブラウザ描画・旧性能比較は含まない。
+
+| 生成物 | 件数・容量 | SHA-256 |
+|---|---:|---|
+| 正規 graph.json | 385ノード、921辺、310,979 B | 上記P1と同一 |
+| queries.json | 7,605ステートメント、2,039,177 B | `290bcc5ef462811cf234eed6290cf2a45407d8899b848ebc13780ea0046f3efa` |
+| statements.nt | 1,700,448 B | `f1bb6f1b77c682a8ad811c4b4f427119e9405563835ea0a3141e1f0c345e7936` |
+| impact.md | 140 B | `f1a3ab74204d13c4a277579eb7e4d62d00d2be88bd3ffb471dc89cc2e6c83f16` |
+
+提供元コードSHA-256（Aoi同期子ツリーまたは固定ONTO版の実ファイル）:
+graph_algorithms `b5c4d6cff8f56b24219b898c260ac93ee23835358b34138a42fa45e0a701453a`、
+conditions `ec934f82cd3d4c0de6e28f3c81afb0235201606cb3df809e11c6389dff448a0a`、
+graph_query `435e995a03058b467ceccaad44f8f20b8cb7a999b5d2833c4f0e535e824e7336`、
+NagoyAction `572277c468d7f1dda3945a777822d6e73f1ee754f89e14474d16a3bc0c57e7df`。
+評価器 `d0a51377814108501d2cbd4421821148ae20589bc911b36d7e39f96957f8d61d`。
+実行時刻・処理時間入りの受領記録SHAは別扱いとし、出力の決定性証明に使わない。
+この実行環境ではrdflibなし、DB接続なし。SPARQL・DB実行の成功は主張しない。

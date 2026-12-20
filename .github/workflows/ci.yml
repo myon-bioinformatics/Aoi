@@ -137,6 +137,7 @@ jobs:
           sparse-checkout: |
             ontolib/knowledgegraph.py
             ontolib/ontology.py
+            ontolib/graph_algorithms.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       # 🖼️ DRAgoWing の SVG は親の plotly_min が描く（Chrome なし）。ブラウザは入れない

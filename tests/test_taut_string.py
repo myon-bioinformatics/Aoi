@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/taut-string/taut_string_math.py"
 MATH = runpy.run_path(str(SCRIPT))
 # Optional sibling / env checkout pinned in README (SSIS PR #312 merge).
-SSIS_ROOT = Path(os.environ.get("AOI_SSIS_ROOT", "/tmp/ssis-taut"))
+SSIS_ROOT = Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))))
 
 _STUB_SSIS = textwrap.dedent(
     """\
@@ -105,10 +105,13 @@ class TautStringTests(unittest.TestCase):
         self.assertIn("OK TX11", proc.stdout)
 
     @unittest.skipUnless(
-        (SSIS_ROOT / "ssislib" / "taut_string_reference.py").is_file(),
-        "SSIS taut_string_reference not checked out",
+        os.environ.get("AOI_C004_REAL_INTEGRATION") == "1"
+        or ((SSIS_ROOT / "ssislib" / "taut_string_reference.py").is_file()),
+        "SSIS taut_string reference not checked out",
     )
     def test_ssis_crosscheck_passes(self):
+        for module in ("taut_string_reference.py",):
+            self.assertTrue((SSIS_ROOT / "ssislib" / module).is_file(), f"required SSIS module missing: {module}")
         proc = subprocess.run(
             [sys.executable, "-S", str(SCRIPT), "--ssis", str(SSIS_ROOT), "--check"],
             cwd=ROOT,
@@ -118,9 +121,10 @@ class TautStringTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("OK T1", proc.stdout)
-        self.assertIn("OK TX1", proc.stdout)
-        self.assertIn("OK TX9", proc.stdout)
-        self.assertIn("OK TX11", proc.stdout)
+        for number in range(1, 12):
+            self.assertIn(f"OK TX{number} ", proc.stdout)
+        self.assertNotIn("skip/partial SSIS", proc.stdout)
+
 
     def test_exam_solution_and_slack(self):
         u1, u2 = MATH["elastic_post_velocities"](

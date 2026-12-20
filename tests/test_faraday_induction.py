@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/faraday-induction/faraday_induction_math.py"
 # Optional sibling checkout pinned in README (SSIS PR #316 merge).
-SSIS_ROOT = Path(os.environ.get("AOI_SSIS_ROOT", "/tmp/ssis-faraday"))
+SSIS_ROOT = Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))))
 
 _STUB_SSIS = textwrap.dedent(
     """\
@@ -94,10 +94,13 @@ class FaradayInductionTests(unittest.TestCase):
         self.assertIn("OK FIX5", proc.stdout)
 
     @unittest.skipUnless(
-        (SSIS_ROOT / "ssislib" / "faraday_induction_reference.py").is_file(),
-        "SSIS faraday_induction_reference not checked out",
+        os.environ.get("AOI_C004_REAL_INTEGRATION") == "1"
+        or ((SSIS_ROOT / "ssislib" / "faraday_induction_reference.py").is_file()),
+        "SSIS faraday_induction reference not checked out",
     )
     def test_ssis_crosscheck_passes(self):
+        for module in ("faraday_induction_reference.py",):
+            self.assertTrue((SSIS_ROOT / "ssislib" / module).is_file(), f"required SSIS module missing: {module}")
         proc = subprocess.run(
             [sys.executable, "-S", str(SCRIPT), "--ssis", str(SSIS_ROOT), "--check"],
             cwd=ROOT,
@@ -107,8 +110,10 @@ class FaradayInductionTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("OK FI1", proc.stdout)
-        self.assertIn("OK FIX1", proc.stdout)
-        self.assertIn("OK FIX5", proc.stdout)
+        for number in range(1, 6):
+            self.assertIn(f"OK FIX{number} ", proc.stdout)
+        self.assertNotIn("skip/partial SSIS", proc.stdout)
+
 
 
 if __name__ == "__main__":

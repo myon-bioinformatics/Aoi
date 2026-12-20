@@ -56,6 +56,9 @@ class C004RealVacuumPipeline(unittest.TestCase):
         cls.source_identity = (
             c004_evidence.source_identity(os.environ)
             if os.environ.get("AOI_C004_EVIDENCE_ROOT") else None)
+        cls.producer = (c004_evidence.capture_producer(Path(os.environ["AOI_C004_EVIDENCE_ROOT"]),
+                                                       cls.source_identity)
+                        if cls.source_identity is not None else None)
         # Physics and numerical-gradient verification live in SSIS's own CI.
         # Aoi reads only the fixed experiment parameters to build bad-input cases.
         cls.params = json.loads(FORCEFIELD.read_text(encoding="utf-8"))
@@ -66,7 +69,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
             self.addCleanup(scratch.cleanup)
         else:
             self.addCleanup(c004_evidence.write_index, self.outdir, self.id(),
-                            self.source_identity)
+                            self.source_identity, self.producer)
         self.recipe = self.nagoya.load(CYCLE / "pipeline.toml")
 
     def overrides(self, **extra):
@@ -895,7 +898,8 @@ class C004RetentionContracts(unittest.TestCase):
             payload = path / "receipt.jsonl"
             payload.write_bytes(b"{}\n")
             source = {"aoi_scope": {"commit_sha": "a"*40, "root_tree_sha": "b"*40}}
-            c004_evidence.write_index(path, c004_evidence.SUITE + ".test_sample", source)
+            producer = c004_evidence.capture_producer(root, source)
+            c004_evidence.write_index(path, c004_evidence.SUITE + ".test_sample", source, producer)
             case = f'<testcase classname="tests.{c004_evidence.SUITE}" name="test_sample"></testcase>'
 
             def verify(body, identity=source):
@@ -941,9 +945,11 @@ class C004RetentionContracts(unittest.TestCase):
                         "talkcompress": {"commit_sha": "e"*40},
                     },
                 }
-                c004_evidence.write_index(path, "fixture", source_identity)
+                producer = c004_evidence.capture_producer(path.parent, source_identity)
+                c004_evidence.write_index(path, "fixture", source_identity, producer)
                 index = json.loads((path / "evidence-index.json").read_text(encoding="utf-8"))
-                self.assertEqual(index["schema"], "c004-evidence-index/2")
+                self.assertEqual(index["schema"], "c004-evidence-index/3")
+                self.assertEqual(index["producer"], producer[0])
                 self.assertEqual((index["run_id"], index["run_attempt"]), ("42", "3"))
                 self.assertEqual(index["source_identity"], source_identity)
                 self.assertEqual(index["files"], [{
@@ -960,10 +966,84 @@ class C004RetentionContracts(unittest.TestCase):
                     "AOI_C004_EVIDENCE_ROOT": temporary, "GITHUB_RUN_ID": "not-a-run",
                     "GITHUB_RUN_ATTEMPT": "0"}):
                 path, _ = _c004_directory("invalid-identity")
-                c004_evidence.write_index(path, "invalid-identity", None)
+                producer = c004_evidence.capture_producer(path.parent, None)
+                c004_evidence.write_index(path, "invalid-identity", None, producer)
                 index = json.loads((path / "evidence-index.json").read_text(encoding="utf-8"))
                 self.assertIsNone(index["run_id"])
                 self.assertIsNone(index["run_attempt"])
+
+    def test_producer_receipts_are_scoped_and_reused_without_reobservation(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {
+                "GITHUB_RUN_ID": "42", "GITHUB_RUN_ATTEMPT": "3", "GITHUB_JOB": "c004"}):
+            root = Path(tmp)
+            source = {"aoi_scope": {"commit_sha": "a"*40, "root_tree_sha": "b"*40}}
+            provider = c004_evidence._yourself_provider()
+            with patch.object(provider, "collect", wraps=provider.collect) as collect, \
+                    patch.object(provider, "resource_facts", return_value={
+                        "memory_available_bytes": None, "swap_total_bytes": 0}) as resources:
+                first = c004_evidence.capture_producer(root, source)
+                second = c004_evidence.capture_producer(root, source)
+                self.assertNotEqual(first[0]["path"], second[0]["path"])
+                for name, producer in (("test_first", first), ("test_second", first), ("test_third", second)):
+                    case = root / name
+                    case.mkdir()
+                    (case / "receipt.jsonl").write_bytes(b"{}\n")
+                    c004_evidence.write_index(case, c004_evidence.SUITE + "." + name, source, producer)
+                self.assertEqual((collect.call_count, resources.call_count), (2, 2))
+                report = root / "junit.xml"
+                required = {name: {"receipt.jsonl"} for name in ("test_first", "test_second", "test_third")}
+                report.write_text("<testsuite>" + "".join(
+                    f'<testcase classname="{c004_evidence.SUITE}" name="{name}"/>'
+                    for name in required) + "</testsuite>", encoding="utf-8")
+                c004_evidence.verify_cases(report, root, source, required=required)
+                self.assertEqual((collect.call_count, resources.call_count), (2, 2))
+            receipt = root / first[0]["path"]
+            original = receipt.read_bytes()
+            record = json.loads(original)
+            self.assertEqual(record["resources"], {"memory_available_bytes": None, "swap_total_bytes": 0})
+            self.assertNotIn("host", record["facts"])
+            self.assertNotIn("directory", record["facts"])
+            for change in ({"GITHUB_RUN_ID": "43"}, {"GITHUB_RUN_ATTEMPT": "4"}, {"GITHUB_JOB": "other"}):
+                with patch.dict(os.environ, change), self.assertRaisesRegex(ValueError, "scope mismatch"):
+                    c004_evidence.verify_cases(report, root, source, required=required)
+            wrong_lane = root / ("c004-3.15.xml" if sys.version_info[:2] == (3, 12) else "c004-3.12.xml")
+            wrong_lane.write_bytes(report.read_bytes())
+            with self.assertRaisesRegex(ValueError, "matrix mismatch"):
+                c004_evidence.verify_cases(wrong_lane, root, source, required=required)
+            receipt.write_bytes(original + b" ")
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                c004_evidence.verify_cases(report, root, source, required=required)
+            receipt.unlink()
+            with self.assertRaisesRegex(ValueError, "missing or linked"):
+                c004_evidence.verify_cases(report, root, source, required=required)
+            receipt.write_bytes(original)
+            index_path = root / "test_first/evidence-index.json"
+            index = json.loads(index_path.read_bytes())
+            index["producer"]["path"] = "../" + first[0]["path"]
+            index_path.write_text(c004_evidence._index_text(index), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid C004 producer path"):
+                c004_evidence.verify_cases(report, root, source, required=required)
+
+    def test_producer_provider_mismatch_does_not_load_untrusted_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = {"fixture": True}
+            missing = c004_evidence._provider_source(root / "absent.py")
+            self.assertEqual(missing, {"sha256": None, "status": "FileNotFoundError"})
+            for digest in (missing, {"sha256": "0"*64, "status": "observed"},
+                           {"sha256": None, "status": "PermissionError"}):
+                with patch.object(c004_evidence, "_provider_source", return_value=digest), \
+                        patch.object(c004_evidence, "_yourself_provider") as load:
+                    reference, identity = c004_evidence.capture_producer(root, source)
+                    load.assert_not_called()
+                record = json.loads((root / reference["path"]).read_bytes())
+                self.assertEqual(record["provider_source"], digest)
+                self.assertIsNone(record["facts"])
+                self.assertIsNone(record["resources"])
+                source_digest = hashlib.sha256(c004_evidence._index_text(source).encode("utf-8")).hexdigest()
+                with self.assertRaisesRegex(ValueError, "provider mismatch"):
+                    c004_evidence._verify_producer(root, reference, identity, source_digest,
+                                                  c004_evidence._expected_provider_digest(), None)
 
     def test_default_is_temporary_and_relative_root_rejected(self):
         from unittest.mock import patch

@@ -9,6 +9,10 @@ Matching paper: Nat Commun 2023 DOI 10.1038/s41467-023-42068-x.
 Caption 3D-print claim is not in the video. Video says fabrication was
 not measured in the paper. Registers display numbers; does not
 recompute a lattice or implement a generative model.
+Physics conventions and the recorded paper numbers live in
+SciSeqInfSuites poisson_ratio_reference at merge 1052e927; optional
+--ssis compares those values. Aoi still owns the registered
+propositions and the stdlib --check. Paper lattice geometry is not invented.
 """
 
 from __future__ import annotations
@@ -16,6 +20,8 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+from pathlib import Path
+from typing import Any
 
 
 PRINTED_DEFINITION = "ポアソン比 = 横の変化 ÷ 縦の変化"
@@ -33,6 +39,9 @@ VIDEO_NAMES_PAPER = False
 VIDEO_SAYS_FABRICATION_MEASURED = False
 CAPTION_3D_PRINT_IN_VIDEO = False
 VIDEO_FABRICATION_LINE = "実物を作って測った結果はこの論文に出てこない"
+
+# Optional --ssis pin: SciSeqInfSuites PR #318 merge on main.
+SSIS_POISSON_SHA = "1052e927e05673267926009ef0f9a5c4d8c62f3a"
 
 
 def printed_ratio(lateral_change: float, axial_change: float) -> float:
@@ -136,14 +145,131 @@ CHECKS = (
     ("PR4", "provenance_error", 1e-12),
 )
 
+SSIS_CHECKS = (
+    ("PRX1", "ssis_definition_error", 1e-12),
+    ("PRX2", "ssis_printed_error", 1e-12),
+    ("PRX3", "ssis_provenance_error", 1e-12),
+)
+
+
+def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
+    """Load SSIS poisson_ratio_reference, or explain why not."""
+    root = ssis_root.resolve()
+    ref_path = root / "ssislib" / "poisson_ratio_reference.py"
+    if not ref_path.is_file():
+        return None, f"missing SSIS module: {ref_path}"
+    parent = str(root)
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+    try:
+        import ssislib.poisson_ratio_reference as ref  # noqa: WPS433 — sibling provider
+    except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
+        return None, f"failed to load SSIS poisson_ratio_reference: {exc}"
+    return ref, None
+
+
+def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
+    """Compare Aoi printed Poisson claims with SSIS conventions.
+
+    Does not call a lattice homogenization and does not treat the labeled
+    re-entrant honeycomb as the paper geometry.
+    """
+    errors: dict[str, float] = {}
+    literal_fn = getattr(ref, "video_horizontal_over_vertical", None)
+    eng_fn = getattr(ref, "engineering_poisson_ratio", None)
+    if callable(literal_fn) and callable(eng_fn):
+        try:
+            axial = -0.01
+            lateral = 2.711 * axial
+            definition_err = abs(float(literal_fn(lateral, axial)) - printed_ratio(lateral, axial))
+            definition_err = max(
+                definition_err,
+                abs(float(eng_fn(lateral, axial)) - conventional_poisson(lateral, axial)),
+            )
+            definition_err = max(
+                definition_err,
+                abs(float(eng_fn(0.006, -0.02)) - conventional_poisson(0.006, -0.02)),
+            )
+            errors["ssis_definition_error"] = definition_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_definition_error"] = float("nan")
+            print(f"warn SSIS Poisson definition: {exc}", file=sys.stderr)
+
+    facts_fn = getattr(ref, "video_poisson_display_facts", None)
+    if callable(facts_fn):
+        try:
+            facts = facts_fn()
+            printed_err = abs(float(facts["matching_paper_dataset_size"]) - PRINTED_DATASET)
+            printed_err = max(
+                printed_err,
+                abs(float(facts["matching_paper_optimized_nu21"]) - PRINTED_DESIGNED),
+            )
+            printed_err = max(
+                printed_err,
+                abs(float(facts["matching_paper_training_minimum_nu21"]) - PRINTED_BEST),
+            )
+            if facts.get("paper_values_recomputed"):
+                printed_err = max(printed_err, 1.0)
+            if facts.get("optimized_truss_geometry_invented"):
+                printed_err = max(printed_err, 1.0)
+            errors["ssis_printed_error"] = printed_err
+
+            provenance_err = 0.0
+            if str(facts.get("matching_paper_doi")) != PAPER_DOI:
+                provenance_err = max(provenance_err, 1.0)
+            if facts.get("video_reports_fabricated_measurement"):
+                provenance_err = max(provenance_err, 1.0)
+            if facts.get("video_itself_says_3d_printed"):
+                provenance_err = max(provenance_err, 1.0)
+            if str(facts.get("video_wording")) != "横の変化 ÷ 縦の変化":
+                provenance_err = max(provenance_err, 1.0)
+            honeycomb = getattr(ref, "reentrant_honeycomb_poisson_ratio_model", None)
+            if callable(honeycomb):
+                model = honeycomb(2.0, -math.pi / 6.0)
+                if model.get("is_paper_lattice"):
+                    provenance_err = max(provenance_err, 1.0)
+            errors["ssis_provenance_error"] = provenance_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_printed_error"] = float("nan")
+            errors["ssis_provenance_error"] = float("nan")
+            print(f"warn SSIS Poisson display facts: {exc}", file=sys.stderr)
+
+    return errors
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="exit 1 if any proposition fails")
+    parser.add_argument(
+        "--ssis",
+        type=Path,
+        default=None,
+        help=(
+            "SciSeqInfSuites root with ssislib/poisson_ratio_reference.py "
+            f"(optional; preferred SHA {SSIS_POISSON_SHA[:8]}, PR #318 merge)"
+        ),
+    )
     args = parser.parse_args(argv)
     row = unit_row()
+    checks: list[tuple[str, str, float]] = list(CHECKS)
+
+    if args.ssis is not None:
+        ref, reason = try_load_ssis(args.ssis)
+        if reason:
+            print(f"skip/partial SSIS: {reason}")
+        elif ref is not None:
+            cross = ssis_crosscheck_row(ref)
+            row.update(cross)
+            matched = 0
+            for item in SSIS_CHECKS:
+                if item[1] in cross:
+                    checks.append(item)
+                    matched += 1
+            if matched == 0:
+                print("skip/partial SSIS: poisson_ratio_reference has no comparable names")
+
     failed = []
-    for pid, col, limit in CHECKS:
+    for pid, col, limit in checks:
         value = row[col]
         ok = math.isfinite(value) and value < limit
         mark = "OK" if ok else "FAIL"

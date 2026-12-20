@@ -26,6 +26,8 @@ I=\tfrac12\lvert\text{chord}\rvert^2.
 
 既存の [`research/euler-formula`](../euler-formula/README.md) は \(e^{i\theta}\) の単位円であり、この螺旋ではない。[`research/integral-types`](../integral-types/README.md) と [`research/gamma-function`](../gamma-function/README.md) は別の積分。書き換えない。
 
+閉形式の所有者は SSIS [`fresnel_diffraction_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/1052e927e05673267926009ef0f9a5c4d8c62f3a/ssislib/fresnel_diffraction_reference.py) @ [`1052e927`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/1052e927e05673267926009ef0f9a5c4d8c62f3a)（[PR #318](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/318) merge）。Aoi は命題と stdlib `--check` の所有者のまま。`--ssis` はその閉形式との交差検証であり、Aoi の恒等式判定を置き換えない。
+
 ## RFP / responsibility placement
 
 | Capability | Canonical owner | Notes |
@@ -35,10 +37,11 @@ I=\tfrac12\lvert\text{chord}\rvert^2.
 | 積分恒等式 I1–I6 | Aoi [`research/integral-types`](../integral-types/README.md) | **書き換えない** |
 | Gamma 積分 | Aoi [`research/gamma-function`](../gamma-function/README.md) | **書き換えない** |
 | 界面反射の Fresnel / Brewster | SSIS [`brewster_fresnel_optics`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/6c779478ede2e193354f17b6e0252b6fe9f60f27/ssislib/exam_science_catalog.py) @ [`6c779478`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/6c779478ede2e193354f17b6e0252b6fe9f60f27) | 界面の反射率。螺旋積分ではない |
-| 実数値の Simpson | SSIS [`calculus.integrate_simpson`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/6c779478ede2e193354f17b6e0252b6fe9f60f27/ssislib/calculus.py) @ [`6c779478`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/6c779478ede2e193354f17b6e0252b6fe9f60f27) | `_finite` は実数専用。複素被積分はここへ載せない |
-| 直線縁回折の閉形式 API | 調査した兄弟リポジトリに無し | SSIS `6c779478`、PythDRagoras `c3d7c879`、FFSS `ac35a4b3` を検索。未実装。`--ssis` は置かない |
+| 直線縁回折の閉形式 | SSIS [`fresnel_diffraction_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/1052e927e05673267926009ef0f9a5c4d8c62f3a/ssislib/fresnel_diffraction_reference.py) @ [`1052e927`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/1052e927e05673267926009ef0f9a5c4d8c62f3a) | `C`/`S` は `calculus.integrate_simpson`。任意の `--ssis` |
+| 実数値の Simpson | SSIS [`calculus.integrate_simpson`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/1052e927e05673267926009ef0f9a5c4d8c62f3a/ssislib/calculus.py) @ [`1052e927`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/1052e927e05673267926009ef0f9a5c4d8c62f3a) | SSIS 側の求積。Aoi の複素 Simpson は命題判定用に残す |
 
-- ここ（Aoi research）は命題の事前登録と、有界な stdlib 求積による判定だけ
+- ここ（Aoi research）は命題の事前登録と、有界な stdlib 求積による判定 + 任意の SSIS 交差検証
+- `--ssis` で `ssislib/fresnel_diffraction_reference.py` があるときだけ FSX1–FSX5 を判定する。モジュールが無ければスキップして局所命題のみ判定する
 - 第三者依存は足さない。結果を見て基準を動かさない。アニメーション再生は書かない
 
 求積は \([0,\lvert t\rvert]\) の合成 Simpson。格子は \(\lvert t\rvert\) の振動数に合わせて偶数歩。\(\int_0^\infty\sin(x^2)\,dx\) は \(x=u\sqrt{\pi/2}\) で正規化フレネル \(S\) に直し、有限区間の求積と漸近剰余でも見る。
@@ -54,10 +57,19 @@ I=\tfrac12\lvert\text{chord}\rvert^2.
 | FS5 | 最初の山は \(1.37\) 付近。キャプションの \(37\%\) は同じ重ね合わせ |
 | FS6 | \(\int_0^\infty\sin(x^2)\,dx=\sqrt{\pi/8}\approx 0.6267\) |
 
+`--ssis` で SSIS があるときだけ FSX1–FSX5 交差検証（積分、曲率、強度、最初の山、正弦積分の閉形式）。
+
 ## 再現
 
 ```sh
 python3 -S research/fresnel-spiral/fresnel_spiral_math.py --check
+```
+
+Sibling SciSeqInfSuites at preferred SHA `1052e927e05673267926009ef0f9a5c4d8c62f3a` (PR #318 merge):
+
+```sh
+python3 -S research/fresnel-spiral/fresnel_spiral_math.py \
+  --ssis ../SciSeqInfSuites --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

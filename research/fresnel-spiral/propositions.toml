@@ -5,7 +5,9 @@
 # first peak near the printed 1.37, and ∫ sin(x^2) dx = √(π/8).
 # Caption "37 percent brighter" matches the printed 1.37 overlay.
 # Not euler-formula E1–E5 (e^{iθ}). Not integral-types I1–I6.
-# Not gamma-function GM1–GM5. Stdlib only. No animation. No SSIS. No FFSS.
+# Not gamma-function GM1–GM5. Stdlib --check. Optional --ssis against
+# fresnel_diffraction_reference @ 1052e927e05673267926009ef0f9a5c4d8c62f3a.
+# No animation. No FFSS.
 
 [[proposition]]
 id = "FS1"

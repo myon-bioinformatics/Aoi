@@ -9,6 +9,9 @@ lower eye −(1+i)/2, edge intensity 1/4, open-light intensity 1,
 the first peak near the printed 1.37, and ∫_0^∞ sin(x²) dx=√(π/8).
 Bounded stdlib complex Simpson. Does not rewrite research/euler-formula
 (e^{iθ}), research/integral-types, or research/gamma-function.
+Physics closed forms live in SciSeqInfSuites fresnel_diffraction_reference
+at merge 1052e927; optional --ssis compares those values. Aoi still owns
+the registered propositions and the stdlib --check.
 """
 
 from __future__ import annotations
@@ -17,6 +20,8 @@ import argparse
 import cmath
 import math
 import sys
+from pathlib import Path
+from typing import Any
 
 
 EYE = 0.5 + 0.5j
@@ -25,6 +30,9 @@ PRINTED_PEAK = 1.37
 PRINTED_SINE = 0.6267
 LIMIT_T = 40.0
 FD_STEP = 2.0e-5
+
+# Optional --ssis pin: SciSeqInfSuites PR #318 merge on main.
+SSIS_FRESNEL_SHA = "1052e927e05673267926009ef0f9a5c4d8c62f3a"
 
 
 def _finite_real(value: float, name: str) -> float:
@@ -258,14 +266,157 @@ CHECKS = (
     ("FS6", "sine_error", 1e-6),
 )
 
+SSIS_CHECKS = (
+    ("FSX1", "ssis_integral_error", 1e-8),
+    ("FSX2", "ssis_curvature_error", 1e-12),
+    ("FSX3", "ssis_intensity_error", 1e-8),
+    ("FSX4", "ssis_peak_error", 5e-3),
+    ("FSX5", "ssis_sine_error", 1e-12),
+)
+
+
+def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
+    """Load SSIS fresnel_diffraction_reference, or explain why not."""
+    root = ssis_root.resolve()
+    ref_path = root / "ssislib" / "fresnel_diffraction_reference.py"
+    if not ref_path.is_file():
+        return None, f"missing SSIS module: {ref_path}"
+    parent = str(root)
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+    try:
+        import ssislib.fresnel_diffraction_reference as ref  # noqa: WPS433 — sibling provider
+    except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
+        return None, f"failed to load SSIS fresnel_diffraction_reference: {exc}"
+    return ref, None
+
+
+def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
+    """Compare Aoi Fresnel identities with SSIS closed forms.
+
+    Aoi keeps the registered propositions. This only checks that the sibling
+    values agree with those identities. It does not replace the stdlib --check.
+    """
+    errors: dict[str, float] = {}
+    cosine_fn = getattr(ref, "fresnel_cosine_integral", None)
+    sine_fn = getattr(ref, "fresnel_sine_integral", None)
+    if callable(cosine_fn) and callable(sine_fn):
+        integral_err = 0.0
+        try:
+            for t in (0.0, 0.5, 1.0, 2.0, -1.0):
+                z = fresnel(t)
+                integral_err = max(
+                    integral_err,
+                    abs(float(cosine_fn(t)) - z.real),
+                    abs(float(sine_fn(t)) - z.imag),
+                )
+            errors["ssis_integral_error"] = integral_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_integral_error"] = float("nan")
+            print(f"warn SSIS Fresnel integrals: {exc}", file=sys.stderr)
+
+    curv_fn = getattr(ref, "euler_spiral_curvature", None)
+    road_fn = getattr(ref, "road_clothoid_curvature", None)
+    if callable(curv_fn) or callable(road_fn):
+        curv_err = 0.0
+        try:
+            for t in (0.0, 1.0, 1.22, -0.5):
+                local = math.pi * abs(t)
+                if callable(curv_fn):
+                    # SSIS returns π t, signed. Compare magnitude to Aoi κ=π|t|.
+                    curv_err = max(curv_err, abs(abs(float(curv_fn(t))) - local))
+                    curv_err = max(curv_err, abs(abs(float(curv_fn(t))) - curvature(t)))
+                if callable(road_fn):
+                    curv_err = max(curv_err, abs(float(road_fn(abs(t))) - local))
+            errors["ssis_curvature_error"] = curv_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_curvature_error"] = float("nan")
+            print(f"warn SSIS Euler-spiral curvature: {exc}", file=sys.stderr)
+
+    intensity_fn = getattr(ref, "fresnel_knife_edge_intensity", None)
+    summary_fn = getattr(ref, "fresnel_shadow_edge_and_open_light", None)
+    if callable(intensity_fn) or callable(summary_fn):
+        inten_err = 0.0
+        try:
+            if callable(intensity_fn):
+                edge = intensity_fn(0.0)
+                inten_err = max(inten_err, abs(float(edge["intensity"]) - 0.25))
+                inten_err = max(inten_err, abs(float(edge["intensity"]) - chord_intensity(0.0)))
+                sample = intensity_fn(1.0)
+                inten_err = max(
+                    inten_err,
+                    abs(float(sample["intensity"]) - chord_intensity(1.0)),
+                )
+            if callable(summary_fn):
+                summary = summary_fn()
+                inten_err = max(inten_err, abs(float(summary["shadow_edge_intensity"]) - 0.25))
+                inten_err = max(inten_err, abs(float(summary["open_light_intensity_limit"]) - 1.0))
+            errors["ssis_intensity_error"] = inten_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_intensity_error"] = float("nan")
+            print(f"warn SSIS knife-edge intensity: {exc}", file=sys.stderr)
+
+    peak_fn = getattr(ref, "fresnel_first_intensity_peak", None)
+    if callable(peak_fn):
+        try:
+            peak = peak_fn()
+            peak_i = float(peak["peak_intensity"])
+            local_t, local_i = first_peak()
+            peak_err = abs(peak_i - PRINTED_PEAK)
+            peak_err = max(peak_err, abs(peak_i - local_i))
+            label = peak.get("video_first_peak_label", PRINTED_PEAK)
+            peak_err = max(peak_err, abs(float(label) - PRINTED_PEAK))
+            if abs(float(peak.get("peak_t", local_t)) - local_t) > 0.05:
+                peak_err = max(peak_err, 1.0)
+            errors["ssis_peak_error"] = peak_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_peak_error"] = float("nan")
+            print(f"warn SSIS first intensity peak: {exc}", file=sys.stderr)
+
+    sine_fn = getattr(ref, "fresnel_sine_square_infinite_integral", None)
+    if callable(sine_fn):
+        try:
+            errors["ssis_sine_error"] = abs(float(sine_fn()) - math.sqrt(math.pi / 8.0))
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_sine_error"] = float("nan")
+            print(f"warn SSIS sine-square integral: {exc}", file=sys.stderr)
+
+    return errors
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="exit 1 if any proposition fails")
+    parser.add_argument(
+        "--ssis",
+        type=Path,
+        default=None,
+        help=(
+            "SciSeqInfSuites root with ssislib/fresnel_diffraction_reference.py "
+            f"(optional; preferred SHA {SSIS_FRESNEL_SHA[:8]}, PR #318 merge)"
+        ),
+    )
     args = parser.parse_args(argv)
     row = unit_row()
+    checks: list[tuple[str, str, float]] = list(CHECKS)
+
+    if args.ssis is not None:
+        ref, reason = try_load_ssis(args.ssis)
+        if reason:
+            print(f"skip/partial SSIS: {reason}")
+        elif ref is not None:
+            cross = ssis_crosscheck_row(ref)
+            row.update(cross)
+            matched = 0
+            for item in SSIS_CHECKS:
+                if item[1] in cross:
+                    checks.append(item)
+                    matched += 1
+            if matched == 0:
+                print("skip/partial SSIS: fresnel_diffraction_reference has no comparable names")
+
     failed = []
-    for pid, col, limit in CHECKS:
+    for pid, col, limit in checks:
         value = row[col]
         ok = math.isfinite(value) and value < limit
         mark = "OK" if ok else "FAIL"

@@ -20,7 +20,7 @@ X [@gijutsu_himitsu](https://x.com/gijutsu_himitsu/status/2134487437699396013) �
 
 印刷 \(0/96\)、\(67/96\)、\(2.1\,\mathrm{eV}\)、\(1.2\,\mathrm{eV}\) は表示値として記録する。模型の高さ \(1\) とは別物。
 
-物理の閉形式は SciSeqInfSuites の役割。調査した兄弟リポジトリに AFIR モジュールは無い。`--ssis` は置かない。
+1 次元線形バイアス模型の閉形式は SSIS [`afir_linear_bias_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/1052e927e05673267926009ef0f9a5c4d8c62f3a/ssislib/afir_linear_bias_reference.py) @ [`1052e927`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/1052e927e05673267926009ef0f9a5c4d8c62f3a)（[PR #318](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/318) merge）。SSIS は \(F=E+\alpha x\) で \(+1\) から \(-1\) へ歩く。Aoi の \(F=V-\alpha x\) とは偶関数の井戸で \(x\to -x\) により同じ模型。Aoi は命題と stdlib `--check` の所有者のまま。DFT 再現ではない。
 
 ## RFP / responsibility placement
 
@@ -28,11 +28,12 @@ X [@gijutsu_himitsu](https://x.com/gijutsu_himitsu/status/2134487437699396013) �
 |---|---|---|
 | 人工バイアスが模型ポテンシャルを傾ける微積分 | **Aoi** `research/afir/` | このパッケージ（stdlib 微分 `--check`） |
 | 表示値 \(0/96\)、\(67/96\)、\(2.1\)、\(1.2\,\mathrm{eV}\) | 動画の印刷 | DFT 再現ではない |
+| 1 次元線形バイアス模型 | SSIS [`afir_linear_bias_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/1052e927e05673267926009ef0f9a5c4d8c62f3a/ssislib/afir_linear_bias_reference.py) @ [`1052e927`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/1052e927e05673267926009ef0f9a5c4d8c62f3a) | 任意の `--ssis`。動画 DFT ではない |
 | 勾配・ヘッセ | Aoi [`research/jacobian-hessian`](../jacobian-hessian/README.md)、[`research/vector-derivatives`](../vector-derivatives/README.md) | 一般のヤコビ・発散は **複製しない**。ここは 1 次元模型 |
-| AFIR / DFT / 反応経路の閉形式 | SciSeqInfSuites | 調査時点でモジュール無し。SSIS `6c779478`、PythDRagoras `c3d7c879`、FFSS `ac35a4b3` |
 | 離散の分子動力学 | ここでは触らない | FFSS も編集しない |
 
-- ここ（Aoi research）は命題の事前登録と、stdlib による判定だけ
+- ここ（Aoi research）は命題の事前登録と、stdlib による判定 + 任意の SSIS 交差検証
+- `--ssis` で `ssislib/afir_linear_bias_reference.py` があるときだけ AFX1–AFX3 を判定する。モジュールが無ければスキップして局所命題のみ判定する
 - 結果を見て基準を動かさない。アニメーション再生は書かない
 
 ## 命題
@@ -45,10 +46,19 @@ X [@gijutsu_himitsu](https://x.com/gijutsu_himitsu/status/2134487437699396013) �
 | AF4 | 力を外すと \(V\) の道と峠を求め直す。押しつけた道は真の停留路ではない |
 | AF5 | 表示値 \(0/96\)、\(2.1\,\mathrm{eV}\)、\(67/96\)、\(1.2\,\mathrm{eV}\)。水素のリレー。DFT 再現ではない |
 
+`--ssis` で SSIS があるときだけ AFX1–AFX3 交差検証（模型エネルギー、線形バイアス、表示値）。
+
 ## 再現
 
 ```sh
 python3 -S research/afir/afir_math.py --check
+```
+
+Sibling SciSeqInfSuites at preferred SHA `1052e927e05673267926009ef0f9a5c4d8c62f3a` (PR #318 merge):
+
+```sh
+python3 -S research/afir/afir_math.py \
+  --ssis ../SciSeqInfSuites --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

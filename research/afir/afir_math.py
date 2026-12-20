@@ -9,6 +9,10 @@ terrain, one-water 0/96 and pass 2.1 eV, two-water 67/96 and pass
 and pass are sought again. Registers the calculus of a linear bias on
 the documented model V(x)=(x^2−1)^2. Display numbers stay display
 values. Not a DFT reproduction.
+The 1D linear-bias model closed forms live in SciSeqInfSuites
+afir_linear_bias_reference at merge 1052e927; optional --ssis compares
+those values. Aoi still owns the registered propositions and the
+stdlib --check.
 """
 
 from __future__ import annotations
@@ -16,6 +20,8 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+from pathlib import Path
+from typing import Any
 
 
 DISPLAY_ONE_WATER_HITS = 0
@@ -30,6 +36,9 @@ FD_STEP = 1.0e-5
 # max V' on the left well: V'(−1/√3) = 8/(3√3).
 CRITICAL_ALPHA = 8.0 / (3.0 * math.sqrt(3.0))
 TILT_ALPHA = 2.0
+
+# Optional --ssis pin: SciSeqInfSuites PR #318 merge on main.
+SSIS_AFIR_SHA = "1052e927e05673267926009ef0f9a5c4d8c62f3a"
 
 
 def model_potential(x: float) -> float:
@@ -228,14 +237,163 @@ CHECKS = (
     ("AF5", "display_error", 1e-12),
 )
 
+SSIS_CHECKS = (
+    ("AFX1", "ssis_model_error", 1e-9),
+    ("AFX2", "ssis_bias_error", 1e-8),
+    ("AFX3", "ssis_display_error", 1e-12),
+)
+
+
+def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
+    """Load SSIS afir_linear_bias_reference, or explain why not."""
+    root = ssis_root.resolve()
+    ref_path = root / "ssislib" / "afir_linear_bias_reference.py"
+    if not ref_path.is_file():
+        return None, f"missing SSIS module: {ref_path}"
+    parent = str(root)
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+    try:
+        import ssislib.afir_linear_bias_reference as ref  # noqa: WPS433 — sibling provider
+    except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
+        return None, f"failed to load SSIS afir_linear_bias_reference: {exc}"
+    return ref, None
+
+
+def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
+    """Compare Aoi tilt calculus with the SSIS 1D linear-bias model.
+
+    SSIS writes F = E + α x and walks from +1 to −1. Aoi writes F = V − α x
+    and tilts toward +x. The even double well makes those the same model
+    after x → −x. Display values stay display values, not DFT.
+    """
+    errors: dict[str, float] = {}
+    energy_fn = getattr(ref, "double_well_model_energy", None)
+    barrier_fn = getattr(ref, "unbiased_model_barrier", None)
+    if callable(energy_fn):
+        try:
+            model_err = 0.0
+            for x in (-1.0, -0.4, 0.0, 0.7, 1.0):
+                model_err = max(model_err, abs(float(energy_fn(x)) - model_potential(x)))
+            if callable(barrier_fn):
+                model_err = max(model_err, abs(float(barrier_fn()) - model_potential(0.0)))
+            errors["ssis_model_error"] = model_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_model_error"] = float("nan")
+            print(f"warn SSIS AFIR model energy: {exc}", file=sys.stderr)
+
+    bias_fn = getattr(ref, "linear_bias_model_potential", None)
+    slope_fn = getattr(ref, "linear_bias_model_slope", None)
+    crit_fn = getattr(ref, "critical_linear_bias", None)
+    walk_fn = getattr(ref, "apply_then_remove_linear_bias", None)
+    if callable(bias_fn) or callable(crit_fn) or callable(walk_fn):
+        try:
+            bias_err = 0.0
+            alpha = TILT_ALPHA
+            if callable(bias_fn):
+                for x in (-1.0, -0.3, 0.0, 0.8, 1.0):
+                    # Aoi F = V − α x equals SSIS F(x, −α) = E + (−α) x.
+                    bias_err = max(
+                        bias_err,
+                        abs(float(bias_fn(x, -alpha)) - biased_potential(x, alpha)),
+                    )
+                    # Sign-flipped coordinate: SSIS +α walk matches Aoi −α tilt.
+                    bias_err = max(
+                        bias_err,
+                        abs(float(bias_fn(-x, alpha)) - biased_potential(x, alpha)),
+                    )
+            if callable(slope_fn):
+                bias_err = max(
+                    bias_err,
+                    abs(float(slope_fn(0.0, -alpha)) - biased_gradient(0.0, alpha)),
+                )
+            if callable(crit_fn):
+                bias_err = max(bias_err, abs(float(crit_fn()) - CRITICAL_ALPHA))
+            if callable(walk_fn) and callable(crit_fn):
+                row = walk_fn(float(crit_fn()) + 0.1)
+                if not row.get("bias_exceeds_critical"):
+                    bias_err = max(bias_err, 1.0)
+                if not row.get("crossed_to_product"):
+                    bias_err = max(bias_err, 1.0)
+                if not row.get("pushed_path_is_approximate"):
+                    bias_err = max(bias_err, 1.0)
+                if row.get("video_dft_reproduced"):
+                    bias_err = max(bias_err, 1.0)
+                bias_err = max(
+                    bias_err,
+                    abs(float(row["unbiased_barrier_on_approximate_path"]) - 1.0),
+                )
+            errors["ssis_bias_error"] = bias_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_bias_error"] = float("nan")
+            print(f"warn SSIS AFIR linear bias: {exc}", file=sys.stderr)
+
+    facts_fn = getattr(ref, "video_afir_display_facts", None)
+    if callable(facts_fn):
+        try:
+            facts = facts_fn()
+            display_err = abs(float(facts["one_water_orientations_reacted"]) - DISPLAY_ONE_WATER_HITS)
+            display_err = max(
+                display_err,
+                abs(float(facts["orientation_count"]) - DISPLAY_TRIALS),
+            )
+            display_err = max(
+                display_err,
+                abs(float(facts["two_water_orientations_reacted"]) - DISPLAY_TWO_WATER_HITS),
+            )
+            display_err = max(
+                display_err,
+                abs(float(facts["one_water_pass_height_ev"]) - DISPLAY_ONE_WATER_EV),
+            )
+            display_err = max(
+                display_err,
+                abs(float(facts["two_water_pass_height_ev"]) - DISPLAY_TWO_WATER_EV),
+            )
+            if facts.get("model_reproduces_video_dft"):
+                display_err = max(display_err, 1.0)
+            if facts.get("afir_formula_printed"):
+                display_err = max(display_err, 1.0)
+            errors["ssis_display_error"] = display_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_display_error"] = float("nan")
+            print(f"warn SSIS AFIR display facts: {exc}", file=sys.stderr)
+
+    return errors
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="exit 1 if any proposition fails")
+    parser.add_argument(
+        "--ssis",
+        type=Path,
+        default=None,
+        help=(
+            "SciSeqInfSuites root with ssislib/afir_linear_bias_reference.py "
+            f"(optional; preferred SHA {SSIS_AFIR_SHA[:8]}, PR #318 merge)"
+        ),
+    )
     args = parser.parse_args(argv)
     row = unit_row()
+    checks: list[tuple[str, str, float]] = list(CHECKS)
+
+    if args.ssis is not None:
+        ref, reason = try_load_ssis(args.ssis)
+        if reason:
+            print(f"skip/partial SSIS: {reason}")
+        elif ref is not None:
+            cross = ssis_crosscheck_row(ref)
+            row.update(cross)
+            matched = 0
+            for item in SSIS_CHECKS:
+                if item[1] in cross:
+                    checks.append(item)
+                    matched += 1
+            if matched == 0:
+                print("skip/partial SSIS: afir_linear_bias_reference has no comparable names")
+
     failed = []
-    for pid, col, limit in CHECKS:
+    for pid, col, limit in checks:
         value = row[col]
         ok = math.isfinite(value) and value < limit
         mark = "OK" if ok else "FAIL"

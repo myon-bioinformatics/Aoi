@@ -4,8 +4,9 @@
 # that tilts a documented model potential. Display values:
 # one water 0/96 and 2.1 eV; two waters 67/96 and 1.2 eV;
 # hydrogen relay; force removed, path and pass re-sought.
-# Not a DFT reproduction. No SSIS AFIR module, so no --ssis.
-# Stdlib only. No animation. No FFSS.
+# Not a DFT reproduction. Stdlib --check. Optional --ssis against
+# afir_linear_bias_reference @ 1052e927e05673267926009ef0f9a5c4d8c62f3a.
+# No animation. No FFSS.
 
 [[proposition]]
 id = "AF1"

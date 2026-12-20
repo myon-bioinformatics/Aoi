@@ -6,7 +6,9 @@
 # Printed definition, dataset 965736, designed -2.711, best example -1.897.
 # Paper/video numbers, not a recomputed lattice. No generative model.
 # Caption 3D-print claim is not in the video.
-# Stdlib only. No animation. No SSIS. No FFSS.
+# Stdlib --check. Optional --ssis against
+# poisson_ratio_reference @ 1052e927e05673267926009ef0f9a5c4d8c62f3a.
+# No paper lattice geometry. No animation. No FFSS.
 
 [[proposition]]
 id = "PR1"

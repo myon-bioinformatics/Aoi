@@ -8,8 +8,10 @@
 # Waves that return, lifting NaCl crystal, wavy tear, delayed rubber snap:
 # captions only; no formula and no measured rate.
 # Footer: Illustrative models · Time scales vary by experiment.
-# SSIS falling_chain_reference owns 3 M (y/L). Do not reimplement the integrator.
-# Stdlib --check. Optional --ssis. No animation. No FFSS.
+# SSIS falling_chain_reference owns 3 M (y/L). illustrative_experiments_reference
+# records the display facts. Both cited at 625c6a571906aee7a0db29b49afedb09fdc6d7cf.
+# Do not reimplement the integrator. Stdlib --check. Optional --ssis.
+# No animation. No FFSS.
 
 [[proposition]]
 id = "FM1"

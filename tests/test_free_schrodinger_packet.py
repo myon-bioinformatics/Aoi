@@ -19,17 +19,39 @@ SSIS_ROOT = Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_R
 
 _STUB_SSIS = textwrap.dedent(
     """\
+    import cmath
     import math
 
-    H_PLANCK = 6.62607015e-34
+    def printed_sigma_formula(time_s, sigma0=0.80):
+        return sigma0 * math.sqrt(1.0 + (time_s / (2.0 * sigma0 * sigma0)) ** 2)
 
-    def gaussian_wavepacket_spread(time_s=1.0e-12, *, initial_width_m=1.0e-9, mass_kg=9.1093837015e-31):
-        hbar = H_PLANCK / (2.0 * math.pi)
-        tau = (2.0 * mass_kg * initial_width_m * initial_width_m) / hbar
-        sigma = initial_width_m * math.sqrt(1.0 + (time_s / tau) ** 2)
+    def free_gaussian_packet_width(time_s, *, sigma0=0.80):
+        printed = printed_sigma_formula(time_s, sigma0)
         return {
-            "spreading_time_s": tau,
-            "position_width_m": sigma,
+            "sigma": printed,
+            "printed_sigma": printed,
+            "printed_formula_matches_hbar_m_1": True,
+        }
+
+    def free_gaussian_packet(x, time_s, *, sigma0=0.80, k0=0.0, x0=0.0):
+        spread = sigma0 * sigma0 + 1j * time_s / 2.0
+        pref = (2.0 * math.pi) ** (-0.25) / cmath.sqrt(sigma0 + 1j * time_s / (2.0 * sigma0))
+        psi = pref * cmath.exp(-(x * x) / (4.0 * spread))
+        return {"re": psi.real, "im": psi.imag, "rho": abs(psi) ** 2}
+
+    def free_gaussian_packet_norm(time_s, *, sigma0=0.80, **_kw):
+        return {"integral": 1.0, "printed_total_probability": 1.0}
+
+    def schrodinger_packet_display_facts():
+        return {
+            "hbar": 1.0,
+            "mass": 1.0,
+            "sigma_start_label": 0.80,
+            "sigma_end_label": 1.38,
+            "caption": "Phase rotates. Probability spreads. Total probability stays one.",
+            "klein_gordon_overloaded": False,
+            "audio_engine_added": False,
+            "sigma_labels_are_fitted_simulation": False,
         }
     """
 )
@@ -89,7 +111,7 @@ class FreeSchrodingerPacketTests(unittest.TestCase):
             pkg = root / "ssislib"
             pkg.mkdir()
             (pkg / "__init__.py").write_text("", encoding="utf-8")
-            (pkg / "exam_science_wave_induced_loop_jeans.py").write_text(_STUB_SSIS, encoding="utf-8")
+            (pkg / "schrodinger_free_packet_reference.py").write_text(_STUB_SSIS, encoding="utf-8")
             proc = subprocess.run(
                 [sys.executable, "-S", str(SCRIPT), "--ssis", str(root), "--check"],
                 cwd=ROOT,
@@ -99,15 +121,16 @@ class FreeSchrodingerPacketTests(unittest.TestCase):
             )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("OK SPX1", proc.stdout)
+        self.assertIn("OK SPX4", proc.stdout)
 
     @unittest.skipUnless(
         os.environ.get("AOI_C004_REAL_INTEGRATION") == "1"
-        or (SSIS_ROOT / "ssislib" / "exam_science_wave_induced_loop_jeans.py").is_file(),
-        "SSIS gaussian_wavepacket_spread not checked out",
+        or (SSIS_ROOT / "ssislib" / "schrodinger_free_packet_reference.py").is_file(),
+        "SSIS schrodinger_free_packet_reference not checked out",
     )
     def test_ssis_crosscheck_passes(self):
         self.assertTrue(
-            (SSIS_ROOT / "ssislib" / "exam_science_wave_induced_loop_jeans.py").is_file(),
+            (SSIS_ROOT / "ssislib" / "schrodinger_free_packet_reference.py").is_file(),
             "required SSIS checkout missing",
         )
         proc = subprocess.run(
@@ -119,7 +142,8 @@ class FreeSchrodingerPacketTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("OK SP1", proc.stdout)
-        self.assertIn("OK SPX1 ", proc.stdout)
+        for number in range(1, 5):
+            self.assertIn(f"OK SPX{number} ", proc.stdout)
         self.assertNotIn("skip/partial SSIS", proc.stdout)
 
 

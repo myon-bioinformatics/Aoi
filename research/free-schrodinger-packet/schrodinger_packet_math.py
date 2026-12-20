@@ -8,10 +8,11 @@ Registers the printed free-particle equation, ρ = |Ψ|² with ∫ρ dx = 1,
 widths 0.80 at the start and 1.38 near the end, and the caption that
 phase rotates, probability spreads, and total probability stays one.
 The 3:2 polyrhythm is a printed presentation ratio. No audio synthesis.
-Klein-Gordon is a different equation. The SI width helper
-gaussian_wavepacket_spread on current SSIS main uses Planck units;
-optional --ssis maps ħ = m = 1 onto that width only. A dedicated
-ħ = m = 1 packet module is not on current SSIS main.
+Klein-Gordon is a different equation. Dedicated ħ = m = 1 packet
+closed forms live in SciSeqInfSuites schrodinger_free_packet_reference
+at merge 625c6a57; optional --ssis compares those values. The SI
+width helper gaussian_wavepacket_spread remains a Planck-unit sibling.
+Aoi still owns the registered propositions and the stdlib --check.
 """
 
 from __future__ import annotations
@@ -192,54 +193,105 @@ CHECKS = (
 
 SSIS_CHECKS = (
     ("SPX1", "ssis_width_error", 1e-12),
+    ("SPX2", "ssis_packet_error", 1e-12),
+    ("SPX3", "ssis_norm_error", 1e-8),
+    ("SPX4", "ssis_display_error", 1e-12),
 )
 
-# Optional --ssis pin: current SciSeqInfSuites main.
-SSIS_PACKET_SHA = "1052e927e05673267926009ef0f9a5c4d8c62f3a"
+# Optional --ssis pin: SciSeqInfSuites PR #319 merge on main.
+SSIS_PACKET_SHA = "625c6a571906aee7a0db29b49afedb09fdc6d7cf"
 
 
 def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
-    """Load SSIS gaussian_wavepacket_spread, or explain why not."""
+    """Load SSIS schrodinger_free_packet_reference, or explain why not."""
     root = ssis_root.resolve()
-    ref_path = root / "ssislib" / "exam_science_wave_induced_loop_jeans.py"
+    ref_path = root / "ssislib" / "schrodinger_free_packet_reference.py"
     if not ref_path.is_file():
         return None, f"missing SSIS module: {ref_path}"
     parent = str(root)
     if parent not in sys.path:
         sys.path.insert(0, parent)
     try:
-        import ssislib.exam_science_wave_induced_loop_jeans as ref  # noqa: WPS433
+        import ssislib.schrodinger_free_packet_reference as ref  # noqa: WPS433
     except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
-        return None, f"failed to load SSIS gaussian_wavepacket_spread: {exc}"
+        return None, f"failed to load SSIS schrodinger_free_packet_reference: {exc}"
     return ref, None
 
 
 def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
-    """Compare the printed ħ=m=1 width with the SI free-packet width.
+    """Compare Aoi free-packet identities with the SSIS ħ=m=1 closed forms.
 
-    gaussian_wavepacket_spread uses Planck ħ and a mass in kilograms.
-    Setting mass_kg equal to that ħ makes the SI spreading time 2 σ0²,
-    which is the printed ħ=m=1 formula. This does not replace --check
-    and does not treat Klein-Gordon as this packet.
+    Aoi keeps the registered propositions. This only checks that the sibling
+    values agree. It does not replace the stdlib --check and does not treat
+    Klein-Gordon as this packet.
     """
     errors: dict[str, float] = {}
-    width_fn = getattr(ref, "gaussian_wavepacket_spread", None)
-    if not callable(width_fn):
-        return errors
-    try:
-        hbar_si = float(getattr(ref, "H_PLANCK")) / (2.0 * math.pi)
-        width_err = 0.0
-        for t in (0.0, 0.4, 1.1, 1.8):
-            row = width_fn(t, initial_width_m=SIGMA0, mass_kg=hbar_si)
-            width_err = max(width_err, abs(float(row["position_width_m"]) - printed_width(t)))
-            width_err = max(width_err, abs(float(row["spreading_time_s"]) - 2.0 * SIGMA0 * SIGMA0))
-        # Display labels remain labels; start width must still be 0.80.
-        start = width_fn(0.0, initial_width_m=DISPLAY_START, mass_kg=hbar_si)
-        width_err = max(width_err, abs(float(start["position_width_m"]) - DISPLAY_START))
-        errors["ssis_width_error"] = width_err
-    except Exception as exc:  # noqa: BLE001
-        errors["ssis_width_error"] = float("nan")
-        print(f"warn SSIS gaussian_wavepacket_spread: {exc}", file=sys.stderr)
+    width_fn = getattr(ref, "free_gaussian_packet_width", None)
+    printed_fn = getattr(ref, "printed_sigma_formula", None)
+    if callable(width_fn) or callable(printed_fn):
+        try:
+            width_err = 0.0
+            for t in (0.0, 0.4, 1.1, 1.8):
+                if callable(printed_fn):
+                    width_err = max(width_err, abs(float(printed_fn(t, SIGMA0)) - printed_width(t)))
+                if callable(width_fn):
+                    row = width_fn(t, sigma0=SIGMA0)
+                    width_err = max(width_err, abs(float(row["sigma"]) - printed_width(t)))
+                    width_err = max(width_err, abs(float(row["printed_sigma"]) - printed_width(t)))
+                    if not row.get("printed_formula_matches_hbar_m_1"):
+                        width_err = max(width_err, 1.0)
+            errors["ssis_width_error"] = width_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_width_error"] = float("nan")
+            print(f"warn SSIS free-packet width: {exc}", file=sys.stderr)
+
+    packet_fn = getattr(ref, "free_gaussian_packet", None)
+    if callable(packet_fn):
+        try:
+            packet_err = 0.0
+            for t in (0.0, 0.7, 1.5):
+                for x in (-1.2, 0.0, 0.8):
+                    row = packet_fn(x, t, sigma0=SIGMA0)
+                    local = packet(x, t)
+                    packet_err = max(packet_err, abs(float(row["re"]) - local.real))
+                    packet_err = max(packet_err, abs(float(row["im"]) - local.imag))
+                    packet_err = max(packet_err, abs(float(row["rho"]) - density(x, t)))
+            errors["ssis_packet_error"] = packet_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_packet_error"] = float("nan")
+            print(f"warn SSIS free Gaussian packet: {exc}", file=sys.stderr)
+
+    norm_fn = getattr(ref, "free_gaussian_packet_norm", None)
+    if callable(norm_fn):
+        try:
+            norm_err = 0.0
+            for t in (0.0, 1.2):
+                row = norm_fn(t, sigma0=SIGMA0)
+                norm_err = max(norm_err, abs(float(row["integral"]) - 1.0))
+                norm_err = max(norm_err, abs(float(row["printed_total_probability"]) - 1.0))
+            errors["ssis_norm_error"] = norm_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_norm_error"] = float("nan")
+            print(f"warn SSIS free-packet norm: {exc}", file=sys.stderr)
+
+    facts_fn = getattr(ref, "schrodinger_packet_display_facts", None)
+    if callable(facts_fn):
+        try:
+            facts = facts_fn()
+            display_err = abs(float(facts["hbar"]) - HBAR)
+            display_err = max(display_err, abs(float(facts["mass"]) - MASS))
+            display_err = max(display_err, abs(float(facts["sigma_start_label"]) - DISPLAY_START))
+            display_err = max(display_err, abs(float(facts["sigma_end_label"]) - DISPLAY_END))
+            display_err = max(display_err, 0.0 if facts.get("caption") == CAPTION else 1.0)
+            if facts.get("klein_gordon_overloaded") or facts.get("audio_engine_added"):
+                display_err = max(display_err, 1.0)
+            if facts.get("sigma_labels_are_fitted_simulation"):
+                display_err = max(display_err, 1.0)
+            errors["ssis_display_error"] = display_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_display_error"] = float("nan")
+            print(f"warn SSIS Schrödinger display facts: {exc}", file=sys.stderr)
+
     return errors
 
 
@@ -251,8 +303,8 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help=(
-            "SciSeqInfSuites root with gaussian_wavepacket_spread "
-            f"(optional; main SHA {SSIS_PACKET_SHA[:8]}; SI width only)"
+            "SciSeqInfSuites root with ssislib/schrodinger_free_packet_reference.py "
+            f"(optional; preferred SHA {SSIS_PACKET_SHA[:8]}, PR #319 merge)"
         ),
     )
     args = parser.parse_args(argv)
@@ -272,7 +324,7 @@ def main(argv: list[str] | None = None) -> int:
                     checks.append(item)
                     matched += 1
             if matched == 0:
-                print("skip/partial SSIS: gaussian_wavepacket_spread has no comparable names")
+                print("skip/partial SSIS: schrodinger_free_packet_reference has no comparable names")
 
     failed = []
     for pid, col, limit in checks:

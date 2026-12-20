@@ -5,8 +5,9 @@
 # ∬_S f(θ,φ) dA = ∫_0^{2π} ∫_0^π f(θ,φ) r² sin θ dθ dφ.
 # Check: f=1 gives area 4 π r².
 # Not integral-types I5 (unit-sphere flux 4π); I5 is reused, not rewritten.
-# Not vector-derivatives spherical operators. Stdlib --check. No SSIS module
-# on current SciSeqInfSuites main. No animation. No FFSS.
+# Not vector-derivatives spherical operators. Stdlib --check. Optional --ssis
+# against sphere_surface_element_reference @ 625c6a571906aee7a0db29b49afedb09fdc6d7cf.
+# No animation. No FFSS.
 
 [[proposition]]
 id = "SE1"

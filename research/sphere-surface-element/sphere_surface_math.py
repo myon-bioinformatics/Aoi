@@ -8,7 +8,10 @@ dA = (r dθ)(r sin θ dφ) = r² sin θ dθ dφ, the surface integral
 of f(θ,φ), and the f=1 check that recovers area 4 π r².
 Stdlib calculus. Does not rewrite research/integral-types I5
 (unit-sphere flux 4π) or research/vector-derivatives spherical
-operators. Current SSIS main has no matching closed-form module.
+operators. Physics closed forms live in SciSeqInfSuites
+sphere_surface_element_reference at merge 625c6a57; optional --ssis
+compares those values. Aoi still owns the registered propositions
+and the stdlib --check.
 """
 
 from __future__ import annotations
@@ -18,6 +21,11 @@ import math
 import runpy
 import sys
 from pathlib import Path
+from typing import Any
+
+
+# Optional --ssis pin: SciSeqInfSuites PR #319 merge on main.
+SSIS_SPHERE_SHA = "625c6a571906aee7a0db29b49afedb09fdc6d7cf"
 
 
 FD_STEP = 1.0e-6
@@ -178,14 +186,131 @@ CHECKS = (
     ("SE4", "check_error", 2e-3),
 )
 
+SSIS_CHECKS = (
+    ("SEX1", "ssis_sides_error", 1e-12),
+    ("SEX2", "ssis_area_error", 1e-12),
+    ("SEX3", "ssis_surface_error", 1e-12),
+)
+
+
+def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
+    """Load SSIS sphere_surface_element_reference, or explain why not."""
+    root = ssis_root.resolve()
+    ref_path = root / "ssislib" / "sphere_surface_element_reference.py"
+    if not ref_path.is_file():
+        return None, f"missing SSIS module: {ref_path}"
+    parent = str(root)
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+    try:
+        import ssislib.sphere_surface_element_reference as ref  # noqa: WPS433
+    except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
+        return None, f"failed to load SSIS sphere_surface_element_reference: {exc}"
+    return ref, None
+
+
+def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
+    """Compare Aoi spherical identities with SSIS closed forms.
+
+    Aoi keeps the registered propositions. This only checks that the sibling
+    values agree. It does not replace the stdlib --check.
+    """
+    errors: dict[str, float] = {}
+    sides_fn = getattr(ref, "spherical_patch_sides", None)
+    if callable(sides_fn):
+        try:
+            sides_err = 0.0
+            for radius in RADII:
+                for theta, _phi in SAMPLES:
+                    row = sides_fn(radius, theta)
+                    sides_err = max(sides_err, abs(float(row["meridian_side_per_dtheta"]) - radius))
+                    sides_err = max(
+                        sides_err,
+                        abs(float(row["parallel_side_per_dphi"]) - radius * math.sin(theta)),
+                    )
+            errors["ssis_sides_error"] = sides_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_sides_error"] = float("nan")
+            print(f"warn SSIS spherical patch sides: {exc}", file=sys.stderr)
+
+    area_fn = getattr(ref, "spherical_area_element", None)
+    if callable(area_fn):
+        try:
+            area_err = 0.0
+            d_theta = 1.0e-3
+            d_phi = 2.0e-3
+            for radius in RADII:
+                for theta, _phi in SAMPLES:
+                    row = area_fn(radius, theta, d_theta, d_phi)
+                    printed = printed_area_element(radius, theta) * d_theta * d_phi
+                    area_err = max(area_err, abs(float(row["area_element"]) - printed))
+            errors["ssis_area_error"] = area_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_area_error"] = float("nan")
+            print(f"warn SSIS spherical area element: {exc}", file=sys.stderr)
+
+    surface_fn = getattr(ref, "sphere_surface_area", None)
+    const_fn = getattr(ref, "sphere_constant_surface_integral", None)
+    polar_fn = getattr(ref, "sphere_area_from_polar_integral", None)
+    facts_fn = getattr(ref, "sphere_surface_element_display_facts", None)
+    if callable(surface_fn) or callable(const_fn) or callable(polar_fn):
+        try:
+            surface_err = 0.0
+            for radius in RADII:
+                closed = 4.0 * math.pi * radius * radius
+                if callable(surface_fn):
+                    surface_err = max(surface_err, abs(float(surface_fn(radius)) - closed))
+                if callable(const_fn):
+                    surface_err = max(surface_err, abs(float(const_fn(radius, 1.0)) - closed))
+                if callable(polar_fn):
+                    polar = polar_fn(radius)
+                    # Compare the closed form. Simpson reconstruction is SSIS-internal.
+                    surface_err = max(surface_err, abs(float(polar["closed_form_area"]) - closed))
+            if callable(facts_fn):
+                facts = facts_fn()
+                if facts.get("invents_second_integrator"):
+                    surface_err = max(surface_err, 1.0)
+            errors["ssis_surface_error"] = surface_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_surface_error"] = float("nan")
+            print(f"warn SSIS sphere surface area: {exc}", file=sys.stderr)
+
+    return errors
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="exit 1 if any proposition fails")
+    parser.add_argument(
+        "--ssis",
+        type=Path,
+        default=None,
+        help=(
+            "SciSeqInfSuites root with ssislib/sphere_surface_element_reference.py "
+            f"(optional; preferred SHA {SSIS_SPHERE_SHA[:8]}, PR #319 merge)"
+        ),
+    )
     args = parser.parse_args(argv)
     row = unit_row()
+    checks: list[tuple[str, str, float]] = list(CHECKS)
+
+    if args.ssis is not None:
+        ref, reason = try_load_ssis(args.ssis)
+        if reason:
+            print(f"skip/partial SSIS: {reason}")
+        elif ref is not None:
+            cross = ssis_crosscheck_row(ref)
+            row.update(cross)
+            matched = 0
+            for item in SSIS_CHECKS:
+                if item[1] in cross:
+                    checks.append(item)
+                    matched += 1
+            if matched == 0:
+                print("skip/partial SSIS: sphere_surface_element_reference has no comparable names")
+
     failed = []
-    for pid, col, limit in CHECKS:
+    for pid, col, limit in checks:
         value = row[col]
         ok = math.isfinite(value) and value < limit
         mark = "OK" if ok else "FAIL"

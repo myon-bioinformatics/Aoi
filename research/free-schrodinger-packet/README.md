@@ -22,21 +22,22 @@ i\hbar\frac{\partial\Psi}{\partial t}=-\frac{\hbar^2}{2m}\frac{\partial^2\Psi}{\
 
 \(\hbar=m=1\) の最小不確定ガウス波束で、印刷の幅公式を二次モーメントと照合する。Klein–Gordon は別の方程式であり、[`research/klein-gordon-dispersion`](../klein-gordon-dispersion/README.md) も SSIS `klein_gordon_reference` もこの波束ではない。熱拡散や弦の波束とも別物。
 
-SciSeqInfSuites の現行 main [`1052e927`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/1052e927e05673267926009ef0f9a5c4d8c62f3a) の `ssislib/` を検索した。同じ幅公式の SI 版は [`gaussian_wavepacket_spread`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/1052e927e05673267926009ef0f9a5c4d8c62f3a/ssislib/exam_science_wave_induced_loop_jeans.py) にある。Planck の \(\hbar\) と kg の質量を使う。`mass_kg` をその \(\hbar\) にすると広がり時間は \(2\sigma_0^2\) になり、印刷の \(\hbar=m=1\) 公式と一致する。\(\Psi\) や \(\rho\) の専用モジュールは現行 main に無い。未マージの名前や PR は可用性の証拠にしない。専用閉形式が main に載れば実 SHA を引用して交差検証を足し、Aoi の `--check` は置き換えない。
+閉形式の所有者は SSIS [`schrodinger_free_packet_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/625c6a571906aee7a0db29b49afedb09fdc6d7cf/ssislib/schrodinger_free_packet_reference.py) @ [`625c6a57`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/625c6a571906aee7a0db29b49afedb09fdc6d7cf)（[PR #319](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/319) merge）。同じ幅公式の SI 版は `gaussian_wavepacket_spread` にあり、Planck 単位の兄弟であってこの \(\hbar=m=1\) 波束そのものではない。Aoi は命題と stdlib `--check` の所有者のまま。`--ssis` は交差検証であり、`--check` を置き換えない。
 
 ## RFP / responsibility placement
 
 | Capability | Canonical owner | Notes |
 |---|---|---|
 | 印刷 Schrödinger 式・幅公式・表示幅・キャプション・\(3:2\) | **Aoi** `research/free-schrodinger-packet/` | このパッケージ（stdlib 閉形式と求積 `--check`） |
-| SI の自由ガウス幅 \(\sigma_x=\sigma_0\sqrt{1+(t/\tau)^2}\) | SSIS [`gaussian_wavepacket_spread`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/1052e927e05673267926009ef0f9a5c4d8c62f3a/ssislib/exam_science_wave_induced_loop_jeans.py) @ [`1052e927`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/1052e927e05673267926009ef0f9a5c4d8c62f3a) | 任意の `--ssis`。Planck 単位。\(\hbar=m=1\) へ写して幅だけ照合 |
+| \(\hbar=m=1\) の自由ガウス波束 \(\Psi,\rho,\sigma(t)\) | SSIS [`schrodinger_free_packet_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/625c6a571906aee7a0db29b49afedb09fdc6d7cf/ssislib/schrodinger_free_packet_reference.py) @ [`625c6a57`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/625c6a571906aee7a0db29b49afedb09fdc6d7cf) | 任意の `--ssis`。ノルムは `calculus.integrate_simpson` |
+| SI の自由ガウス幅 | SSIS `gaussian_wavepacket_spread` | Planck 単位。この波束の専用 API ではない |
 | Klein–Gordon 分散 | Aoi [`research/klein-gordon-dispersion`](../klein-gordon-dispersion/README.md)、SSIS `klein_gordon_reference` | **この波束ではない** |
-| 正弦重ね合わせの標本 | SSIS `wave.sample_wave` @ [`1052e927`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/1052e927e05673267926009ef0f9a5c4d8c62f3a) | 音声標本。Schrödinger ではない |
+| 正弦重ね合わせの標本 | SSIS `wave.sample_wave` | 音声標本。Schrödinger ではない |
 | 1 次元熱拡散 | SSIS `heat_diffusion_1d_reference` | 別方程式 |
 | 音声合成・再生 | しない | MAKIMONO 等の範囲。ここでは触らない |
 
-- ここ（Aoi research）は命題の事前登録と、stdlib による判定 + 任意の SI 幅の交差検証
-- `--ssis` で `gaussian_wavepacket_spread` があるときだけ SPX1 を判定する。モジュールが無ければスキップして局所命題のみ判定する
+- ここ（Aoi research）は命題の事前登録と、stdlib による判定 + 任意の SSIS 交差検証
+- `--ssis` で `ssislib/schrodinger_free_packet_reference.py` があるときだけ SPX1–SPX4 を判定する。モジュールが無ければスキップして局所命題のみ判定する
 - 結果を見て基準を動かさない。アニメーション再生は書かない
 
 初期波束は \(\langle x\rangle=0\)、\(\langle p\rangle=0\) のガウス。動画の波束は右へ動くが、群速度は画面に式が無いので登録しない。
@@ -53,7 +54,7 @@ SciSeqInfSuites の現行 main [`1052e927`](https://github.com/myon-bioinformati
 | SP6 | 位相が回り、確率が広がり、全確率は 1 |
 | SP7 | 印刷比 \(3:2\)。音声合成なし |
 
-`--ssis` で SSIS があるときだけ SPX1 交差検証（SI 幅を \(\hbar=m=1\) に写す）。Klein–Gordon は照合しない。
+`--ssis` で SSIS があるときだけ SPX1–SPX4 交差検証（幅、\(\Psi/\rho\)、ノルム、表示値）。Klein–Gordon は照合しない。
 
 ## 再現
 
@@ -61,7 +62,7 @@ SciSeqInfSuites の現行 main [`1052e927`](https://github.com/myon-bioinformati
 python3 -S research/free-schrodinger-packet/schrodinger_packet_math.py --check
 ```
 
-Sibling SciSeqInfSuites at current main `1052e927e05673267926009ef0f9a5c4d8c62f3a` (SI width only):
+Sibling SciSeqInfSuites at preferred SHA `625c6a571906aee7a0db29b49afedb09fdc6d7cf` (PR #319 merge):
 
 ```sh
 python3 -S research/free-schrodinger-packet/schrodinger_packet_math.py \

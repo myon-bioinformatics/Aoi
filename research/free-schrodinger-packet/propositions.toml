@@ -5,8 +5,8 @@
 # Caption: phase rotates, probability spreads, total probability stays one.
 # 3:2 polyrhythm is a printed presentation ratio. No audio synthesis.
 # Not klein-gordon-dispersion. Stdlib --check. Optional --ssis against
-# gaussian_wavepacket_spread @ 1052e927e05673267926009ef0f9a5c4d8c62f3a
-# after mapping ħ=m=1. Dedicated Ψ/ρ module is not on that main.
+# schrodinger_free_packet_reference @ 625c6a571906aee7a0db29b49afedb09fdc6d7cf.
+# SI gaussian_wavepacket_spread is a Planck-unit sibling, not this packet.
 # No animation. No FFSS.
 
 [[proposition]]

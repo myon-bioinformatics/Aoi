@@ -114,6 +114,9 @@ class FiveMagicExperimentsTests(unittest.TestCase):
         self.assertIn("OK FM1", proc.stdout)
         self.assertIn("OK FMX1 ", proc.stdout)
         self.assertIn("OK FMX2 ", proc.stdout)
+        if (SSIS_ROOT / "ssislib" / "illustrative_experiments_reference.py").is_file():
+            self.assertIn("OK FMX3 ", proc.stdout)
+            self.assertIn("OK FMX4 ", proc.stdout)
         self.assertNotIn("skip/partial SSIS", proc.stdout)
 
 

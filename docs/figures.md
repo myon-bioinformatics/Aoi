@@ -27,7 +27,7 @@ Page headings, the list, the 2×2, counterexample tables, and the logic-notation
 
 The text-only 2×2 is `--forms` in [forms.md](forms.md).
 
-Figures and pages use `FONT` (`Meiryo, メイリオ, sans-serif`). The standalone research-report and report-page templates repeat the same font string, checked by `tests/test_figures.py`; code remains monospace. No font files are distributed. Systems without Meiryo use their default sans-serif font.
+Figures and pages use `FONT` (`Meiryo, メイリオ, sans-serif`); the research-report template and the 🌡️ heatmap page take it from there. Only the standalone report-page template (`reports/build_reports.py`, run alone) repeats the string, checked by `tests/test_figures.py`; code remains monospace. No font files are distributed. Systems without Meiryo use their default sans-serif font.
 
 Add `--svg` only when SVG is needed. 🖼️ The parent's standard-library `plotly_min` draws it from the same figure JSON (`vendor/tools/stdlib_min/plotly_min.py`, locked in `vendor.lock.json`); no Chrome is used. PNG is not written; screenshots of the HTML belong to browser-test-kit.
 

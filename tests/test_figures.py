@@ -594,7 +594,7 @@ def test_team_order_option_rejects_duplicates():
 
 
 # ==== 文字: メイリオを先頭にして、図・ページ・研究用レポートで揃える
-# dragowing.py の FONT が基準。研究レポートのテンプレートと reports/build_reports.py（単独で配布・実行）は
+# dragowing.py の FONT が基準。研究レポートのテンプレートは FONT を差し込む。reports/build_reports.py（単独で配布・実行）は
 # 同じ文字列を書いているので、ここで一致を確かめる。
 
 TIGHT = FONT.replace(" ", "")  # CSS で詰めて書いている形: Meiryo,メイリオ,sans-serif
@@ -612,7 +612,7 @@ def test_page_and_figure_use_the_font():
 
 def test_research_report_template_uses_the_font_and_keeps_it_when_a_figure_sets_its_own_font():
     t = research_report.TEMPLATE
-    assert f"font:16px/1.65 {TIGHT}" in t and f"family:'{FONT}'" in t
+    assert f"font:16px/1.65 {FONT}" in t and f"family:'{FONT}'" in t and "@@FONT@@" not in t
     assert "system-ui" not in t
     # 図が layout.font（大きさだけなど）を持っても、既定の family と色を失わない
     assert "...p.layout,font:{family:" in t and "...(p.layout||{}).font}" in t

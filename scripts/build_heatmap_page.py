@@ -16,7 +16,7 @@ from pswlib.element_appearance import (  # noqa: E402
     element_appearance_client_js, element_appearance_controls_css,
     element_appearance_controls_html, studio_inspector_html,
 )
-from dragowing import PALETTE  # noqa: E402
+from dragowing import FONT, PALETTE  # noqa: E402
 
 # 🎨 The heatmap's own rules, after PySaiyanWeBoo's sheet (every theme of the switch, scroll, records).
 HEATMAP_CSS = """@layer components{
@@ -264,7 +264,7 @@ SCRIPT = r"""(() => {
   let view = { transpose: false, flipY: false };
   const tableDefaults = { color: "#2563eb", font: "Meiryo", size: 16 };
   const tableFonts = {
-    Meiryo: "Meiryo, メイリオ, sans-serif",
+    Meiryo: __FONT__,
     "Yu Mincho": '"Yu Mincho", 游明朝, serif',
     "Yu Gothic": '"Yu Gothic", 游ゴシック, sans-serif',
     mono: "var(--ui-font-mono)",
@@ -1324,7 +1324,7 @@ def page() -> str:
     # A standalone page (including Portfolio embedding) carries only reviewed
     # provider source, not an additional document, API endpoint or Python engine.
     records = (ironmate / "delimited.mjs").read_text(encoding="utf-8")
-    script = records + "\n" + SCRIPT.replace("__PALETTE__", json.dumps(PALETTE))
+    script = records + "\n" + SCRIPT.replace("__PALETTE__", json.dumps(PALETTE)).replace("__FONT__", json.dumps(FONT, ensure_ascii=False))
     return (PAGE.replace("__STYLE_CSS__", css)
             .replace("__THEME_SWITCH__", ui.theme_switch_html(control="select", legend="テーマ"))
             .replace("__TABLE_INSPECTOR__", inspector)

@@ -1,0 +1,72 @@
+# Physics-root identity propositions (pre-registered).
+# Nine closed-form groups. Aoi owns the identities and the stdlib --check.
+# SciSeqInfSuites owns the physics closed forms at
+# b8241f247752176a37dcbc6bebfc441a284a1845 (PR #322 merge).
+# Feature head e4b5cfb262ab3630564af3ff4622d08b592de034 is not the pin.
+# Optional --ssis cross-check. No animation. No FFSS.
+# Kirchhoff linear algebra stays in research/kirchhoff-linear K1–K4.
+# Faraday flux derivatives stay in research/faraday-induction.
+# Poisson-ratio printed claims stay in research/poisson-ratio.
+
+[[proposition]]
+id = "PRI1"
+statement = "クーロン F = k q1 q2 / r^2、k = 1/(4 π ε0)。異符号は引力。点電荷の E = k q / r^2 と V = k q / r は E = V/r。ε0 = 8.8541878128e-12"
+strength = "always"
+then = [{ col = "coulomb_error", op = "<", value = 1e-12 }]
+falsifier = "k の定義、符号、または E = V/r が外れれば見直す"
+
+[[proposition]]
+id = "PRI2"
+statement = "直線電流 B = μ0 I /(2 π r)。長いソレノイド B = μ0 n I。μ0 = 1.25663706212e-6"
+strength = "always"
+then = [{ col = "magnet_error", op = "<", value = 1e-18 }]
+falsifier = "静磁場の閉形式が外れれば μ0 か半径の取り方を見直す"
+
+[[proposition]]
+id = "PRI3"
+statement = "オーム V = I R とその逆。直列は和。並列は 1/R = Σ 1/Ri。平衡な三電流接点の KCL 残差は 0。閉じた三上昇ループの KVL 残差は 0。線形代数の恒等式は research/kirchhoff-linear"
+strength = "always"
+then = [{ col = "circuit_error", op = "<", value = 1e-12 }]
+falsifier = "オーム、直並列、または三点の残差が外れれば見直す。K1–K4 の回路網は複製しない"
+
+[[proposition]]
+id = "PRI4"
+statement = "理想気体 P V = n R T、R = 8.314462618。第一法則 ΔU = Q − W（W は系がする仕事）。可逆等温では ΔU = 0、Q = W = n R T ln(V2/V1)。可逆断熱では Q = 0、T V^(γ−1) 一定、W = −ΔU"
+strength = "always"
+then = [{ col = "gas_error", op = "<", value = 1e-10 }]
+falsifier = "状態方程式、第一法則の符号、または等温・断熱の恒等式が外れれば見直す"
+
+[[proposition]]
+id = "PRI5"
+statement = "sqrt(γ R T / M) は ρ = P M /(R T) のとき sqrt(γ P / ρ) に等しい"
+strength = "always"
+then = [{ col = "sound_error", op = "<", value = 1e-10 }]
+falsifier = "二つの音速表示が理想気体密度で一致しなければ見直す"
+
+[[proposition]]
+id = "PRI6"
+statement = "アルキメデス F_b = ρ V g。ρ_object < ρ_fluid の浮体は沈み込み率 ρ_object/ρ_fluid を持ち、その体積での浮力は重量に等しい"
+strength = "always"
+then = [{ col = "archimedes_error", op = "<", value = 1e-12 }]
+falsifier = "浮力か浮体のつり合いが外れれば見直す"
+
+[[proposition]]
+id = "PRI7"
+statement = "ヤング σ = F/A、ε = ΔL/L0、E = σ/ε、ΔL = F L /(A E)"
+strength = "always"
+then = [{ col = "young_error", op = "<", value = 1e-9 }]
+falsifier = "応力・ひずみ・弾性率・伸びの四つが閉じなければ見直す。ポアソン比の印刷命題は research/poisson-ratio"
+
+[[proposition]]
+id = "PRI8"
+statement = "球面鏡の実正符号で 1/f = 1/do + 1/di、m = −di/do。薄いレンズの試験規約は正の像距離の側が逆。レンズのパッケージは変えない"
+strength = "always"
+then = [{ col = "mirror_error", op = "<", value = 1e-12 }]
+falsifier = "鏡の式か倍率の符号が外れれば見直す。薄いレンズ規約をここに持ち込まない"
+
+[[proposition]]
+id = "PRI9"
+statement = "質量欠損 Δm = Z mp + N mn − M、E = Δm c^2、c = 299792458。核子あたり結合は E/A。検査は呼び出し側の標本質量だけを使い、核種表は置かない"
+strength = "always"
+then = [{ col = "nuclear_error", op = "<", value = 1e-12 }]
+falsifier = "質量欠損、c^2、または核子あたりが外れれば見直す"

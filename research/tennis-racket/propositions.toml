@@ -1,0 +1,57 @@
+# Tennis-racket / intermediate-axis propositions (pre-registered).
+# Source: https://x.com/matharium/status/2134322616655626269
+# Printed: I1=0.42, I2=0.75, I3=1.15; axis 2 intermediate and unstable;
+# axes 1 and 3 stable; Euler equations; λ=6.5 s^{-1} at 2 turns/s;
+# flips every 1.7 s. Caption "1% nudge" is not printed on the video.
+# |L| and rotational-energy conservation from torque-free Euler equations
+# is registered as a derivative identity. Closed forms stay in SSIS.
+# Not six-dof-rigid-body D1–D6. No animation. No FFSS.
+
+[[proposition]]
+id = "TR1"
+statement = "印刷値 I1=0.42, I2=0.75, I3=1.15。軸2が中間主慣性で不安定、軸1と軸3は安定"
+strength = "always"
+then = [{ col = "inertia_order_error", op = "<", value = 1e-12 }]
+falsifier = "慣性の大小が入れ替われば中間軸の指定を見直す"
+
+[[proposition]]
+id = "TR2"
+statement = "印刷されたオイラー方程式 I1 ω̇1=(I2−I3)ω2 ω3 とその巡回"
+strength = "always"
+then = [{ col = "euler_print_error", op = "<", value = 1e-12 }]
+falsifier = "右辺の慣性差か成分の巡回がずれれば印刷式を見直す"
+
+[[proposition]]
+id = "TR3"
+statement = "中間軸まわりの線形化は δ̈ = ((I2−I1)(I3−I2)/(I1 I3)) ω² δ。係数は正"
+strength = "always"
+then = [{ col = "linearization_error", op = "<", value = 1e-9 }]
+falsifier = "二次の係数か符号がオイラー方程式の線形化と食い違えば見直す"
+
+[[proposition]]
+id = "TR4"
+statement = "2 turns/s なら ω=4π。λ=√(係数)·ω ≈ 6.569 s⁻¹。投稿と画面の 6.5 は粗い丸め"
+strength = "always"
+then = [{ col = "growth_rate_error", op = "<", value = 1e-12 }]
+falsifier = "ω の換算か λ の値がずれれば印刷慣性か 2 回転毎秒を見直す"
+
+[[proposition]]
+id = "TR5"
+statement = "最大軸・最小軸では対応する二乗成長率が負なので、摂動は振動し増大しない"
+strength = "always"
+then = [{ col = "stable_axis_error", op = "<", value = 1e-12 }]
+falsifier = "軸1または軸3で二乗率が正になれば線形化の軸対応を見直す"
+
+[[proposition]]
+id = "TR6"
+statement = "画面に flips every 1.7 s と印刷されている。キャプションの 1% nudge は画面に無く、測定事実としては登録しない"
+strength = "always"
+then = [{ col = "flip_overlay_error", op = "<", value = 1e-12 }]
+falsifier = "1.7 s の印刷記録が外れるか、1% を画面事実として入れたら見直す"
+
+[[proposition]]
+id = "TR7"
+statement = "トルク無しオイラー方程式のもとで d|L|²/dt=0 かつ回転エネルギーの時間微分は 0（微積分恒等式）"
+strength = "always"
+then = [{ col = "conservation_error", op = "<", value = 1e-9 }]
+falsifier = "保存の微分が残ればオイラー右辺か L の定義を見直す。閉形式の所有者は SSIS"

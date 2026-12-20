@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/wave-interface/wave_interface_math.py"
 MATH = runpy.run_path(str(SCRIPT))
-SSIS_ROOT = Path(os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites")))
+SSIS_ROOT = Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))))
 
 _STUB_INTERFACE = textwrap.dedent(
     """\
@@ -107,11 +107,14 @@ class WaveInterfaceTests(unittest.TestCase):
         self.assertIn("OK WIX4", proc.stdout)
 
     @unittest.skipUnless(
-        (SSIS_ROOT / "ssislib" / "wave_interface_reference.py").is_file()
-        and (SSIS_ROOT / "ssislib" / "ideal_area_lever_reference.py").is_file(),
+        os.environ.get("AOI_C004_REAL_INTEGRATION") == "1"
+        or ((SSIS_ROOT / "ssislib" / "wave_interface_reference.py").is_file()
+            and (SSIS_ROOT / "ssislib" / "ideal_area_lever_reference.py").is_file()),
         "SSIS wave-interface modules not checked out",
     )
     def test_ssis_crosscheck_passes(self):
+        for module in ("wave_interface_reference.py", "ideal_area_lever_reference.py"):
+            self.assertTrue((SSIS_ROOT / "ssislib" / module).is_file(), f"required SSIS module missing: {module}")
         proc = subprocess.run(
             [sys.executable, "-S", str(SCRIPT), "--ssis", str(SSIS_ROOT), "--check"],
             cwd=ROOT,

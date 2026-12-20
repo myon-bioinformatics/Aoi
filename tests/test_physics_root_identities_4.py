@@ -11,8 +11,9 @@ SCRIPT = ROOT / "research/physics-root-identities-4/physics_root_identities_4_ma
 MATH = runpy.run_path(str(SCRIPT))
 SSIS_ROOT = Path(
     os.environ.get(
-        "AOI_PHYSICS_ROOT_4_SSIS_ROOT",
-        os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites")),
+        "AOI_C004_SSIS_ROOT",
+        os.environ.get("AOI_PHYSICS_ROOT_4_SSIS_ROOT",
+                       os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))),
     )
 )
 SSIS_MODULES = MATH["SSIS_MODULES"]
@@ -208,7 +209,9 @@ class PhysicsRootIdentities4Tests(unittest.TestCase):
         self.assertNotIn("skip/partial SSIS", proc.stdout)
 
     @unittest.skipUnless(
-        os.environ.get("AOI_PHYSICS_ROOT_4_REAL_INTEGRATION") == "1" or _real_ssis_ready(),
+        os.environ.get("AOI_C004_REAL_INTEGRATION") == "1"
+        or os.environ.get("AOI_PHYSICS_ROOT_4_REAL_INTEGRATION") == "1"
+        or _real_ssis_ready(),
         "SSIS physics-root-4 reference modules not checked out",
     )
     def test_ssis_crosscheck_passes(self):

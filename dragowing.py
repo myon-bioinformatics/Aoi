@@ -2409,8 +2409,9 @@ def range_screen_figure(report: dict) -> dict:
               "not_excluded": ("circle-open", "#2866a8"), "undetermined": ("square-open", "#666666"),
               "conflict": ("cross-open", "#883a91")}
     groups = {key: [] for key in states}
-    for candidate in candidates:
-        value = finite(candidate["value"])
+    intervals = []
+    for index, candidate in enumerate(candidates, 1):
+        value = candidate["value"]
         state = candidate["status"]
         if state not in groups:
             raise ValueError("unknown candidate status")
@@ -2419,8 +2420,21 @@ def range_screen_figure(report: dict) -> dict:
         if not isinstance(hard, list) or not isinstance(typical, list):
             raise ValueError("range candidate requires reason lists")
         text = ("hard: " + ", ".join(map(label, hard)) + "; typical: " + ", ".join(map(label, typical)))
-        groups[state].append((value, text))
-    rows.append("Candidates (recorded status)")
+        if not isinstance(value, dict):
+            groups[state].append((finite(value), text))
+            continue
+        if set(value) != {"lower", "upper", "lower_closed", "upper_closed"}:
+            raise ValueError("invalid recorded candidate interval")
+        lo, hi, lc, uc = (value[k] for k in ("lower", "upper", "lower_closed", "upper_closed"))
+        if type(lc) is not bool or type(uc) is not bool:
+            raise ValueError("invalid recorded candidate interval endpoints")
+        lo = None if lo is None else finite(lo)
+        hi = None if hi is None else finite(hi)
+        if lo is not None and hi is not None and (lo > hi or lo == hi and not (lc and uc)):
+            raise ValueError("empty recorded candidate interval")
+        intervals.append((index, state, text, lo, hi, lc, uc))
+    if any(groups.values()) or not intervals:
+        rows.append("Candidates (recorded status)")
     for state, points in groups.items():
         if not points:
             continue
@@ -2429,6 +2443,22 @@ def range_screen_figure(report: dict) -> dict:
                          x=[v for v, _ in points], y=[len(rules)]*len(points),
                          text=[t for _, t in points], marker=dict(symbol=symbol, color=color, size=12),
                          hovertemplate="%{x}<br>%{text}<extra></extra>"))
+    for index, state, text, lo, hi, lc, uc in intervals:
+        row = len(rows)
+        caption = f"Candidate {index} ({state})"
+        ends = [(v, closed, side) for v, closed, side in
+                ((lo, lc, "lower"), (hi, uc, "upper")) if v is not None]
+        if not ends:
+            rows.append(caption + ": no bounds")
+            continue
+        rows.append(caption + (" →" if hi is None else " ←" if lo is None else ""))
+        _, color = states[state]
+        data.append(dict(type="scatter", mode="lines+markers" if len(ends) == 2 else "markers",
+                         name=caption, x=[v for v, _, _ in ends], y=[row]*len(ends),
+                         marker=dict(color=color, size=10,
+                                     symbol=["circle" if closed else "circle-open" for _, closed, _ in ends]),
+                         line=dict(color=color), text=[f"{side}; {text}" for _, _, side in ends],
+                         hovertemplate="%{x}<br>%{text}<extra></extra>", showlegend=False))
     notes = [f"{label(s['id'])}: {label(s['reason'])}" for s in skipped]
     heading = "Recorded range screening" + (" — conflicting premises" if report["status"] == "conflict" else "")
     annotations = ([dict(text="Skipped: " + "; ".join(notes), x=0, y=1.03, xref="paper",

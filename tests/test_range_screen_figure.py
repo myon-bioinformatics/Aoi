@@ -72,3 +72,34 @@ def test_standalone_cli_reads_record_from_stdin(tmp_path):
     match = re.search(r'<script type="application/json" id="range-screen-data">(.*?)</script>', result.stdout, re.S)
     assert match
     assert json.loads(match[1]) == range_screen_figure(REPORT)
+
+def test_candidate_enclosures_keep_open_endpoints_order_and_missing_bounds():
+    report = copy.deepcopy(REPORT)
+    report["candidates"] += [
+        {"value": {"lower": 1, "upper": 2, "lower_closed": True, "upper_closed": False},
+         "status": "rejected", "violated_hard": ["anchor"], "outside_typical": []},
+        {"value": {"lower": None, "upper": None, "lower_closed": True, "upper_closed": True},
+         "status": "undetermined", "violated_hard": [], "outside_typical": []},
+        {"value": {"lower": 3, "upper": None, "lower_closed": False, "upper_closed": True},
+         "status": "not_excluded", "violated_hard": [], "outside_typical": []},
+    ]
+    original = copy.deepcopy(report)
+    fig = range_screen_figure(report)
+    assert report == original
+    assert fig["layout"]["yaxis"]["ticktext"][-4:] == [
+        "Candidates (recorded status)", "Candidate 4 (rejected)",
+        "Candidate 5 (undetermined): no bounds", "Candidate 6 (not_excluded) →"]
+    first, last = fig["data"][-2:]
+    assert first["x"] == [1, 2]
+    assert first["marker"]["symbol"] == ["circle", "circle-open"]
+    assert "anchor" in first["text"][0]
+    assert last["x"] == [3] and last["mode"] == "markers"
+    assert not any("Candidate 5" in trace["name"] for trace in fig["data"])
+    json.dumps(fig, allow_nan=False)
+
+
+def test_candidate_enclosure_does_not_guess_missing_endpoint_metadata():
+    report = copy.deepcopy(REPORT)
+    report["candidates"][0]["value"] = {"lower": 0, "upper": 1}
+    with pytest.raises(ValueError, match="recorded candidate interval"):
+        range_screen_figure(report)

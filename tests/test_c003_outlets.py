@@ -5,6 +5,7 @@
 import hashlib
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -221,11 +222,27 @@ def test_recurrence_check_counts_examined_rows_and_rejects_corruption(tmp_path, 
     assert "検算: 0 単位" in capsys.readouterr().out
 
 
-@pytest.fixture(scope="module")
+def _c003_fixture_scope(*, fixture_name, config):
+    # The opt-in four-condition experiment changes only the lifetime of the
+    # same fixture, never the assertion list or the production evaluator.
+    scope = os.environ.get("AOI_C003_BENCH_SCOPE", "module")
+    if scope not in ("function", "module"):
+        raise ValueError("invalid C003 benchmark fixture scope")
+    return scope
+
+
+@pytest.fixture(scope=_c003_fixture_scope)
 def c003_verdicts():
     # Same frozen inputs and evaluator; these three tests only read the result.
     # Output-producing CLI and changed-input tests must evaluate independently.
-    return tuple(judge_mod.evaluate_all(outdir=None))
+    result = tuple(judge_mod.evaluate_all(outdir=None))
+    evidence = os.environ.get("AOI_C003_BENCH_EVIDENCE")
+    if evidence:
+        # Exactly one receipt per real evaluation; workers never share a file.
+        digest = hashlib.sha256(json.dumps(result, sort_keys=True, default=str).encode()).hexdigest()
+        with (Path(evidence) / f"{os.getpid()}.jsonl").open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps({"digest": digest, "propositions": len(result)}) + "\n")
+    return result
 
 
 def test_no_unit_is_undetermined_inside_its_scope(c003_verdicts):
@@ -276,3 +293,14 @@ def test_judge_exit_codes(tmp_path, monkeypatch):
     assert {p.name for p in tmp_path.iterdir()} == {"propositions.jsonl", "objections.md", "index.md", "ledger.jsonl"}
     assert judge_mod.main([]) == 4  # 最初に 0 でない命題（O6 の対偶が 0 件で保留）
     assert reads == [units_path, units_path]
+
+
+def test_c003_benchmark_scope_is_explicit_and_defaults_to_reuse(monkeypatch):
+    monkeypatch.delenv("AOI_C003_BENCH_SCOPE", raising=False)
+    assert _c003_fixture_scope(fixture_name="c003_verdicts", config=None) == "module"
+    for scope in ("function", "module"):
+        monkeypatch.setenv("AOI_C003_BENCH_SCOPE", scope)
+        assert _c003_fixture_scope(fixture_name="c003_verdicts", config=None) == scope
+    monkeypatch.setenv("AOI_C003_BENCH_SCOPE", "session")
+    with pytest.raises(ValueError, match="invalid C003 benchmark fixture scope"):
+        _c003_fixture_scope(fixture_name="c003_verdicts", config=None)

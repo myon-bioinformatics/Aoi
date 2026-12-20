@@ -11,7 +11,9 @@ from triglib import (
     angle_roundtrip,
     angle_to_trig,
     nfold,
+    periodic_trace,
     phasor_roundtrip,
+    polar_trace,
     trig_to_angle,
     wave_roundtrip,
 )
@@ -76,6 +78,33 @@ class TriglibTests(unittest.TestCase):
             )
         with self.assertRaises(ValueError):
             trig_to_angle(cos=0.0, sin=0.0)
+
+    def test_periodic_trace_unrolls_the_circle_height(self):
+        row = polar_trace(radius=lambda theta: 1.0, samples=64, turns=3)
+        self.assertLess(row["closure_error"], 1e-12)
+        self.assertLess(row["period_error"], 1e-12)
+        self.assertEqual(row["wave"], "y")
+        for theta, height, wave in zip(row["theta"], row["y"], row["wave_values"], strict=True):
+            self.assertAlmostEqual(height, math.sin(theta), places=12)
+            self.assertAlmostEqual(wave, height, places=12)
+        parametric = periodic_trace(x=math.cos, y=math.sin, samples=64, turns=2)
+        self.assertLess(parametric["period_error"], 1e-12)
+        astroid = periodic_trace(
+            x=lambda theta: math.cos(theta) ** 3,
+            y=lambda theta: math.sin(theta) ** 3,
+            samples=32,
+            turns=2,
+        )
+        self.assertLess(astroid["closure_error"], 1e-12)
+        self.assertAlmostEqual(astroid["wave_values"][8], 1.0, places=12)
+
+    def test_periodic_trace_rejects_bad_wave_and_period(self):
+        with self.assertRaises(ValueError):
+            periodic_trace(x=math.cos, y=math.sin, period=0.0)
+        with self.assertRaises(ValueError):
+            periodic_trace(x=math.cos, y=math.sin, wave="z")
+        with self.assertRaises(ValueError):
+            polar_trace(radius=lambda theta: float("nan"))
 
 
 class TrigMathBuffTests(unittest.TestCase):

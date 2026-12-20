@@ -118,7 +118,52 @@ class TennisRacketTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("OK TRX1", proc.stdout)
         self.assertIn("OK TRX2", proc.stdout)
-        self.assertIn("growth-rate API is not on", proc.stdout)
+        self.assertIn("skip/partial SSIS growth-rate", proc.stdout)
+        self.assertNotIn("OK TRX3", proc.stdout)
+
+    def test_ssis_growth_stub_crosscheck_passes(self):
+        tennis_stub = textwrap.dedent(
+            """\
+            import math
+
+            def intermediate_axis_growth_rate(i1, i2, i3, omega):
+                return abs(omega) * math.sqrt((i2 - i1) * (i3 - i2) / (i1 * i3))
+
+            def principal_axis_spin_stability(i1, i2, i3, omega, *, spin_axis=2):
+                omega_sq = omega * omega
+                if spin_axis == 1:
+                    sigma_sq = omega_sq * (i3 - i1) * (i1 - i2) / (i2 * i3)
+                elif spin_axis == 2:
+                    sigma_sq = omega_sq * (i2 - i1) * (i3 - i2) / (i1 * i3)
+                else:
+                    sigma_sq = omega_sq * (i2 - i3) * (i3 - i1) / (i1 * i2)
+                growth = math.sqrt(sigma_sq) if sigma_sq > 0.0 else 0.0
+                return {
+                    "growth_rate_squared_s_inv2": sigma_sq,
+                    "growth_rate_s_inv": growth,
+                    "lambda_s_inv": growth,
+                    "unstable": 1.0 if sigma_sq > 0.0 else 0.0,
+                    "stable": 0.0 if sigma_sq > 0.0 else 1.0,
+                }
+            """
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pkg = root / "ssislib"
+            pkg.mkdir()
+            (pkg / "__init__.py").write_text("", encoding="utf-8")
+            (pkg / "rigid_body_6dof_reference.py").write_text(_STUB_SSIS, encoding="utf-8")
+            (pkg / "tennis_racket_reference.py").write_text(tennis_stub, encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, "-S", str(SCRIPT), "--ssis", str(root), "--check"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("OK TRX3", proc.stdout)
+        self.assertIn("OK TRX4", proc.stdout)
 
     @unittest.skipUnless(
         (SSIS_ROOT / "ssislib" / "rigid_body_6dof_reference.py").is_file(),
@@ -136,6 +181,9 @@ class TennisRacketTests(unittest.TestCase):
         self.assertIn("OK TR1", proc.stdout)
         self.assertIn("OK TRX1", proc.stdout)
         self.assertIn("OK TRX2", proc.stdout)
+        if (SSIS_ROOT / "ssislib" / "tennis_racket_reference.py").is_file():
+            self.assertIn("OK TRX3", proc.stdout)
+            self.assertIn("OK TRX4", proc.stdout)
 
     def test_derived_lambda_and_axis_signs(self):
         k2 = MATH["intermediate_growth_coeff"]()

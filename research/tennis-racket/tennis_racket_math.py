@@ -10,7 +10,10 @@ to δ̈ = ((I2−I1)(I3−I2)/(I1 I3)) ω² δ. At 2 turns/s, ω=4π and
 The caption's 1% nudge is not a video overlay and is not registered.
 Conservation of |L| and rotational energy is checked as a derivative
 identity of the torque-free Euler equations. Physics closed forms stay
-in SciSeqInfSuites rigid_body_6dof_reference. Does not duplicate
+in SciSeqInfSuites: Euler RHS / kinetic energy in
+rigid_body_6dof_reference, and intermediate-axis growth in
+tennis_racket_reference (PR #317 merge 6c779478; blob matches head 2b32adb6).
+Aoi does not own those closed forms. Does not duplicate
 research/six-dof-rigid-body D1–D6.
 """
 
@@ -32,8 +35,12 @@ PRINTED_LAMBDA = 6.5
 PRINTED_FLIP_S = 1.7
 DERIVED_LAMBDA = 6.569363062410023
 
-# Optional --ssis pin: current SciSeqInfSuites main at task start.
-SSIS_RIGID_BODY_SHA = "c85112f08787e801503bde4afd5485b506240596"
+# Optional --ssis pin: SciSeqInfSuites PR #317 merge on main.
+# tennis_racket_reference.py blob matches PR head
+# 2b32adb6fa77b4a42584640c74b330640bbe6099. --ssis still loads whatever
+# checkout is given.
+SSIS_RIGID_BODY_SHA = "6c779478ede2e193354f17b6e0252b6fe9f60f27"
+SSIS_TENNIS_SHA = "6c779478ede2e193354f17b6e0252b6fe9f60f27"
 
 # Generic body rates used for conservation and Euler-print checks.
 SAMPLE_OMEGA = (
@@ -334,12 +341,28 @@ def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
     return ref, None
 
 
+def try_load_tennis_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
+    """Load SSIS tennis_racket_reference, or explain why not."""
+    root = ssis_root.resolve()
+    ref_path = root / "ssislib" / "tennis_racket_reference.py"
+    if not ref_path.is_file():
+        return None, f"missing SSIS module: {ref_path}"
+    parent = str(root)
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+    try:
+        import ssislib.tennis_racket_reference as ref  # noqa: WPS433 — sibling provider
+    except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
+        return None, f"failed to load SSIS tennis_racket_reference: {exc}"
+    return ref, None
+
+
 def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
     """Cross-check printed Euler RHS and rotational energy against SSIS.
 
     Consumes euler_rigid_body_omega_dot_rhs and rigid_body_kinetic_energy_j.
-    A tennis-racket growth-rate API is used only if it is already present
-    under a discovered name on the given checkout; otherwise it is skipped.
+    Growth-rate closed forms are checked separately against
+    tennis_racket_reference when that module is present.
     """
     errors: dict[str, float] = {}
     rhs_fn = getattr(ref, "euler_rigid_body_omega_dot_rhs", None)
@@ -402,9 +425,61 @@ def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
     return errors
 
 
+def tennis_growth_crosscheck_row(ref: Any) -> dict[str, float]:
+    """Cross-check local λ and axis stability against SSIS closed forms.
+
+    Consumes intermediate_axis_growth_rate and
+    principal_axis_spin_stability from tennis_racket_reference.
+    Aoi still does not export those names as its owner API.
+    """
+    errors: dict[str, float] = {}
+    local_lambda = math.sqrt(intermediate_growth_coeff()) * abs(OMEGA)
+    growth_fn = getattr(ref, "intermediate_axis_growth_rate", None)
+    if callable(growth_fn):
+        try:
+            raw = float(growth_fn(I1, I2, I3, OMEGA))
+            errors["ssis_growth_rate_error"] = abs(raw - local_lambda)
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_growth_rate_error"] = float("nan")
+            print(f"warn SSIS intermediate_axis_growth_rate: {exc}", file=sys.stderr)
+
+    stab_fn = getattr(ref, "principal_axis_spin_stability", None)
+    if callable(stab_fn):
+        try:
+            stab_err = 0.0
+            for axis in (1, 2, 3):
+                raw = stab_fn(I1, I2, I3, OMEGA, spin_axis=axis)
+                local_sigma = axis_squared_rate_coeff(axis) * OMEGA * OMEGA
+                stab_err = max(
+                    stab_err,
+                    abs(float(raw["growth_rate_squared_s_inv2"]) - local_sigma),
+                )
+                if axis == 2:
+                    stab_err = max(
+                        stab_err,
+                        abs(float(raw["growth_rate_s_inv"]) - local_lambda),
+                        abs(float(raw["lambda_s_inv"]) - local_lambda),
+                    )
+                    if float(raw["unstable"]) != 1.0 or local_sigma <= 0.0:
+                        stab_err = max(stab_err, 1.0)
+                else:
+                    if float(raw["growth_rate_s_inv"]) != 0.0 or local_sigma >= 0.0:
+                        stab_err = max(stab_err, 1.0)
+                    if float(raw["stable"]) != 1.0:
+                        stab_err = max(stab_err, 1.0)
+            errors["ssis_stability_error"] = stab_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_stability_error"] = float("nan")
+            print(f"warn SSIS principal_axis_spin_stability: {exc}", file=sys.stderr)
+
+    return errors
+
+
 SSIS_CHECKS = (
     ("TRX1", "ssis_euler_rhs_error", 1e-12),
     ("TRX2", "ssis_energy_error", 1e-12),
+    ("TRX3", "ssis_growth_rate_error", 1e-12),
+    ("TRX4", "ssis_stability_error", 1e-12),
 )
 
 
@@ -417,7 +492,8 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help=(
             "SciSeqInfSuites root with ssislib/rigid_body_6dof_reference.py "
-            f"(optional; preferred SHA {SSIS_RIGID_BODY_SHA[:8]})"
+            f"(optional; Euler/KE pin {SSIS_RIGID_BODY_SHA[:8]}; "
+            f"growth-rate pin {SSIS_TENNIS_SHA[:8]}, PR #317)"
         ),
     )
     args = parser.parse_args(argv)
@@ -429,11 +505,12 @@ def main(argv: list[str] | None = None) -> int:
         if reason:
             print(f"skip/partial SSIS: {reason}")
         elif ref is not None:
-            print(
-                "skip/partial SSIS: tennis-racket growth-rate API is not on "
-                "SciSeqInfSuites main; not guessing an unmerged contract"
-            )
             cross = ssis_crosscheck_row(ref)
+            tennis, tennis_reason = try_load_tennis_ssis(args.ssis)
+            if tennis_reason:
+                print(f"skip/partial SSIS growth-rate: {tennis_reason}")
+            elif tennis is not None:
+                cross.update(tennis_growth_crosscheck_row(tennis))
             row.update(cross)
             matched = 0
             for item in SSIS_CHECKS:

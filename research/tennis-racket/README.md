@@ -32,8 +32,8 @@ X [@matharium](https://x.com/matharium/status/2134322616655626269) から取り�
 |---|---|---|
 | 中間軸不安定の命題・線形化・印刷値の判定 | **Aoi** `research/tennis-racket/` | このパッケージ |
 | 6DOF / SO(3) 恒等式 D1–D6 | Aoi [`research/six-dof-rigid-body`](../six-dof-rigid-body/README.md) | **複製しない** |
-| オイラー右辺・回転エネルギー | [SSIS `rigid_body_6dof_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/c85112f08787e801503bde4afd5485b506240596/ssislib/rigid_body_6dof_reference.py) @ [`c85112f0`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/c85112f08787e801503bde4afd5485b506240596) | `euler_rigid_body_omega_dot_rhs` / `rigid_body_kinetic_energy_j`。任意の `--ssis` |
-| テニスラケット成長率 API | SSIS 枝 `cursor/tennis-racket-reference` の可能性 | **main に無い**（枝も 404）。推測 API は呼ばない |
+| オイラー右辺・回転エネルギー | [SSIS `rigid_body_6dof_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/6c779478ede2e193354f17b6e0252b6fe9f60f27/ssislib/rigid_body_6dof_reference.py) @ [`6c779478`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/6c779478ede2e193354f17b6e0252b6fe9f60f27) | `euler_rigid_body_omega_dot_rhs` / `rigid_body_kinetic_energy_j`。任意の `--ssis` |
+| 中間軸成長率・主軸安定 | [SSIS `tennis_racket_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/6c779478ede2e193354f17b6e0252b6fe9f60f27/ssislib/tennis_racket_reference.py) @ [`6c779478`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/6c779478ede2e193354f17b6e0252b6fe9f60f27)（[PR #317](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/317) merge） | `intermediate_axis_growth_rate` / `principal_axis_spin_stability`。既存の `euler_rigid_body_omega_dot_rhs` を呼ぶ。blob は PR head `2b32adb6` と同じ。Aoi は所有者にしない |
 | 離散 still | FluidFullSpeedSimulation | ここでは触らない |
 
 - ここ（Aoi research）は命題の事前登録と、stdlib による判定 + 任意の SSIS 交差検証
@@ -51,7 +51,7 @@ X [@matharium](https://x.com/matharium/status/2134322616655626269) から取り�
 | TR6 | 画面印刷 flips every \(1.7\,\mathrm{s}\)。\(1\%\) は登録しない |
 | TR7 | トルク無しで \(\mathrm{d}\lvert L\rvert^2/\mathrm{d}t=0\)、回転エネルギーの微分も 0 |
 
-`--ssis` で `ssislib/rigid_body_6dof_reference.py` があるときだけ TRX1–TRX2（オイラー右辺と回転エネルギー）。成長率 API は main に無いので交差検証しない。モジュールが無ければスキップして局所命題のみ判定する。
+`--ssis` で `ssislib/rigid_body_6dof_reference.py` があるとき TRX1–TRX2（オイラー右辺と回転エネルギー）。同じ checkout に `ssislib/tennis_racket_reference.py` があるときだけ TRX3–TRX4（`intermediate_axis_growth_rate` / `principal_axis_spin_stability`）。モジュールが無ければその交差検証をスキップして局所命題のみ判定する。
 
 ## 再現
 
@@ -59,7 +59,7 @@ X [@matharium](https://x.com/matharium/status/2134322616655626269) から取り�
 python3 -S research/tennis-racket/tennis_racket_math.py --check
 ```
 
-Sibling SciSeqInfSuites at preferred SHA `c85112f08787e801503bde4afd5485b506240596`:
+Sibling SciSeqInfSuites at preferred SHA `6c779478ede2e193354f17b6e0252b6fe9f60f27` (PR #317 merge; `tennis_racket_reference.py` blob unchanged from head `2b32adb6`):
 
 ```sh
 python3 -S research/tennis-racket/tennis_racket_math.py \

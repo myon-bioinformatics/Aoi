@@ -193,7 +193,7 @@ def test_trajectory_and_heatmap_keep_source_values_including_a_gap():
     assert two["layout"]["xaxis2"]["domain"][0] > two["layout"]["xaxis"]["domain"][1]
     heat = spec_of(heatmap_figure(rows, "wins_vs_pythag", TEAM_ORDER))
     payload = heat["data"][0]
-    assert payload["zsmooth"] is False
+    assert payload["zsmooth"] is False and payload["colorscale"] == "Viridis"   # 🎨 the named scale, no 10-stop copy
     x, y, z = payload["x"], payload["y"], payload["z"]
     assert x == [2012, 2014]
     assert y[0] == "d"

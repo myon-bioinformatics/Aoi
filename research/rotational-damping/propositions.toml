@@ -6,7 +6,8 @@
 # b = 0 keeps ω and E constant. b > 0 implies both decay.
 # The golden-spiral shape does not appear in this ODE.
 # Self-similarity does not set b = 0.
-# Not kirchhoff-linear K4 (RC charging). Stdlib --check.
+# Not kirchhoff-linear K4 (RC charging). Stdlib --check. Optional --ssis
+# against rigid_rotor_linear_drag_reference @ 150f9a99b869350e08ce93e37301a242d812e8d4.
 # No animation. No FFSS.
 
 [[proposition]]

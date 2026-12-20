@@ -10,7 +10,9 @@ k = ln(φ)/(π/2) = 2 ln(φ)/π so the radius multiplies by φ every
 quarter turn, and the self-similarity r(θ+π/2) = φ r(θ).
 
 This curve is not the Euler spiral in research/fresnel-spiral, where
-κ = π t. That package is not rewritten. Aoi owns the registered
+κ = π t. That package is not rewritten. Closed forms live in
+SciSeqInfSuites golden_spiral_geometry_reference at merge 150f9a99;
+optional --ssis compares those values. Aoi still owns the registered
 propositions and the stdlib --check. No animation. No FFSS.
 """
 
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import argparse, math, runpy, sys
 from pathlib import Path
+from typing import Any
 
 
 PHI = (1.0 + math.sqrt(5.0)) / 2.0
@@ -28,6 +31,9 @@ FD_STEP = 1.0e-6
 FD_STEP_CURVATURE = 1.0e-4
 SAMPLES = (-1.2, -0.3, 0.0, 0.4, 1.0, 2.5)
 SCALES = (0.5, 1.0, 2.0)
+
+# Optional --ssis pin: SciSeqInfSuites PR #320 merge on main.
+SSIS_GOLDEN_SHA = "150f9a99b869350e08ce93e37301a242d812e8d4"
 
 
 def _finite_real(value: float, name: str) -> float:
@@ -181,14 +187,150 @@ CHECKS = (
     ("GS5", "euler_error", 5e-6),
 )
 
+SSIS_CHECKS = (
+    ("GSX1", "ssis_phi_error", 1e-15),
+    ("GSX2", "ssis_growth_error", 1e-15),
+    ("GSX3", "ssis_radius_error", 1e-12),
+    ("GSX4", "ssis_quarter_error", 1e-12),
+    ("GSX5", "ssis_facts_error", 1e-15),
+)
+
+
+def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
+    """Load SSIS golden_spiral_geometry_reference, or explain why not."""
+    root = ssis_root.resolve()
+    ref_path = root / "ssislib" / "golden_spiral_geometry_reference.py"
+    if not ref_path.is_file():
+        return None, f"missing SSIS module: {ref_path}"
+    parent = str(root)
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+    try:
+        import ssislib.golden_spiral_geometry_reference as ref  # noqa: WPS433
+    except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
+        return None, f"failed to load SSIS golden_spiral_geometry_reference: {exc}"
+    return ref, None
+
+
+def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
+    """Compare Aoi golden-spiral identities with SSIS closed forms.
+
+    Aoi keeps the registered propositions. This only checks that the sibling
+    values agree. It does not replace the stdlib --check.
+    """
+    errors: dict[str, float] = {}
+    phi_fn = getattr(ref, "golden_ratio", None)
+    if callable(phi_fn):
+        try:
+            errors["ssis_phi_error"] = abs(float(phi_fn()) - PHI)
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_phi_error"] = float("nan")
+            print(f"warn SSIS golden ratio: {exc}", file=sys.stderr)
+
+    growth_fn = getattr(ref, "golden_spiral_growth_rate", None)
+    if callable(growth_fn):
+        try:
+            errors["ssis_growth_error"] = abs(float(growth_fn()) - GOLDEN_K)
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_growth_error"] = float("nan")
+            print(f"warn SSIS golden-spiral growth rate: {exc}", file=sys.stderr)
+
+    radius_fn = getattr(ref, "golden_spiral_radius", None)
+    point_fn = getattr(ref, "golden_spiral_point", None)
+    if callable(radius_fn) or callable(point_fn):
+        try:
+            radius_err = 0.0
+            for a in SCALES:
+                for theta in SAMPLES:
+                    local = logarithmic_radius(theta, a=a)
+                    if callable(radius_fn):
+                        radius_err = max(radius_err, abs(float(radius_fn(theta, a=a)) - local))
+                    if callable(point_fn):
+                        point = point_fn(theta, a=a)
+                        radius_err = max(radius_err, abs(float(point["radius"]) - local))
+                        x, y = cartesian(theta, a=a)
+                        radius_err = max(radius_err, abs(float(point["x"]) - x), abs(float(point["y"]) - y))
+            errors["ssis_radius_error"] = radius_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_radius_error"] = float("nan")
+            print(f"warn SSIS golden-spiral radius: {exc}", file=sys.stderr)
+
+    state_fn = getattr(ref, "golden_spiral_state", None)
+    if callable(radius_fn) or callable(state_fn):
+        try:
+            quarter_err = 0.0
+            for a in SCALES:
+                for theta in (0.0, 0.4, 1.0):
+                    if callable(radius_fn):
+                        ratio = float(radius_fn(theta + QUARTER_TURN, a=a)) / float(radius_fn(theta, a=a))
+                        quarter_err = max(quarter_err, abs(ratio - PHI))
+                    if callable(state_fn):
+                        state = state_fn(theta, a=a)
+                        quarter_err = max(
+                            quarter_err,
+                            abs(float(state["quarter_turn_radius_ratio"]) - PHI),
+                        )
+                        if state.get("is_dissipation_law") or state.get("golden_spin_conserves_energy"):
+                            quarter_err = max(quarter_err, 1.0)
+            errors["ssis_quarter_error"] = quarter_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_quarter_error"] = float("nan")
+            print(f"warn SSIS quarter-turn multiplier: {exc}", file=sys.stderr)
+
+    facts_fn = getattr(ref, "golden_spiral_geometry_facts", None)
+    if callable(facts_fn):
+        try:
+            facts = facts_fn()
+            facts_err = abs(float(facts["golden_ratio"]) - PHI)
+            facts_err = max(facts_err, abs(float(facts["growth_rate"]) - GOLDEN_K))
+            facts_err = max(facts_err, abs(float(facts["quarter_turn_radius_multiplier"]) - PHI))
+            if not facts.get("is_geometry") or facts.get("is_dissipation_law"):
+                facts_err = max(facts_err, 1.0)
+            if facts.get("golden_ratio_self_similarity_is_dissipation"):
+                facts_err = max(facts_err, 1.0)
+            if not facts.get("aoi_owns_identity_checks"):
+                facts_err = max(facts_err, 1.0)
+            errors["ssis_facts_error"] = facts_err
+        except Exception as exc:  # noqa: BLE001
+            errors["ssis_facts_error"] = float("nan")
+            print(f"warn SSIS golden-spiral facts: {exc}", file=sys.stderr)
+
+    return errors
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="exit 1 if any proposition fails")
+    parser.add_argument(
+        "--ssis",
+        type=Path,
+        default=None,
+        help=(
+            "SciSeqInfSuites root with ssislib/golden_spiral_geometry_reference.py "
+            f"(optional; preferred SHA {SSIS_GOLDEN_SHA[:8]}, PR #320 merge)"
+        ),
+    )
     args = parser.parse_args(argv)
     row = unit_row()
+    checks: list[tuple[str, str, float]] = list(CHECKS)
+
+    if args.ssis is not None:
+        ref, reason = try_load_ssis(args.ssis)
+        if reason:
+            print(f"skip/partial SSIS: {reason}")
+        elif ref is not None:
+            cross = ssis_crosscheck_row(ref)
+            row.update(cross)
+            matched = 0
+            for item in SSIS_CHECKS:
+                if item[1] in cross:
+                    checks.append(item)
+                    matched += 1
+            if matched == 0:
+                print("skip/partial SSIS: golden_spiral_geometry_reference has no comparable names")
+
     failed = []
-    for pid, col, limit in CHECKS:
+    for pid, col, limit in checks:
         value = row[col]
         ok = math.isfinite(value) and value < limit
         mark = "OK" if ok else "FAIL"

@@ -4,7 +4,9 @@
 # motivation; fiction is not a measurement.
 # φ = (1+√5)/2, r(θ) = a exp(k θ), k = ln(φ)/(π/2) = 2 ln(φ)/π,
 # r(θ+π/2) = φ r(θ). Not the Euler spiral κ = π t in
-# research/fresnel-spiral. Stdlib --check. No animation. No FFSS.
+# research/fresnel-spiral. Stdlib --check. Optional --ssis against
+# golden_spiral_geometry_reference @ 150f9a99b869350e08ce93e37301a242d812e8d4.
+# No animation. No FFSS.
 
 [[proposition]]
 id = "GS1"

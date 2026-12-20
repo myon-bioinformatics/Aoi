@@ -16,7 +16,7 @@ k=\frac{\ln\varphi}{\pi/2}=\frac{2\ln\varphi}{\pi}.
 
 この曲線は既存の [`research/fresnel-spiral`](../fresnel-spiral/README.md) にあるオイラー螺旋（\(\kappa=\pi t\)）ではない。フレネル側は書き換えない。GS5 は FS3 の曲率判定を再利用し、対数螺旋の \(\kappa=1/(r\sqrt{1+k^2})\) と区別する。
 
-SciSeqInfSuites の現行 main には黄金螺旋の閉形式モジュールが無い。着地したら実マージ SHA を引用し、任意の `--ssis` を足す。Aoi の `--check` は置き換えない。
+閉形式の所有者は SSIS [`golden_spiral_geometry_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/150f9a99b869350e08ce93e37301a242d812e8d4/ssislib/golden_spiral_geometry_reference.py) @ [`150f9a99`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/150f9a99b869350e08ce93e37301a242d812e8d4)（[PR #320](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/320) merge）。Aoi は命題と stdlib `--check` の所有者のまま。`--ssis` はその閉形式との交差検証であり、Aoi の恒等式判定を置き換えない。機能ヘッド `d10db7f4` は引用しない。
 
 ## RFP / responsibility placement
 
@@ -25,10 +25,11 @@ SciSeqInfSuites の現行 main には黄金螺旋の閉形式モジュールが�
 | 黄金比・対数螺旋・四分の一回転の \(\varphi\) 倍・自己相似の判定 | **Aoi** `research/golden-spiral/` | このパッケージ（stdlib 微分 `--check`） |
 | オイラー螺旋 \(\kappa=\pi t\) | Aoi [`research/fresnel-spiral`](../fresnel-spiral/README.md) FS3 | **書き換えない**。GS5 が FS3 を再利用する |
 | \(e^{i\theta}\) の単位円 | Aoi [`research/euler-formula`](../euler-formula/README.md) | 対数螺旋ではない |
-| 黄金比の閉形式 | 未着地 | SSIS main `625c6a57` に専用モジュールなし。未マージ PR は能力の証明にしない |
+| 黄金螺旋の閉形式 | SSIS [`golden_spiral_geometry_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/150f9a99b869350e08ce93e37301a242d812e8d4/ssislib/golden_spiral_geometry_reference.py) @ [`150f9a99`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/150f9a99b869350e08ce93e37301a242d812e8d4) | 任意の `--ssis`。直交座標は `math_primitives.from_polar` |
 | 離散 still / アニメーション | 置かない | FFSS は触らない。再生は書かない |
 
-- ここ（Aoi research）は命題の事前登録と、有界な stdlib 微分による判定
+- ここ（Aoi research）は命題の事前登録と、有界な stdlib 微分による判定 + 任意の SSIS 交差検証
+- `--ssis` で `ssislib/golden_spiral_geometry_reference.py` があるときだけ GSX1–GSX5 を判定する。モジュールが無ければスキップして局所命題のみ判定する
 - 第三者依存は足さない。結果を見て基準を動かさない。アニメーション再生は書かない
 
 ## 命題
@@ -41,10 +42,19 @@ SciSeqInfSuites の現行 main には黄金螺旋の閉形式モジュールが�
 | GS4 | 半径を \(\varphi\) 倍することは \(\pi/2\) 回転と同じ形。\(r(\theta+\pi/2)=\varphi\,r(\theta)\) |
 | GS5 | オイラー螺旋 \(\kappa=\pi t\) ではない。対数螺旋の \(\kappa=1/(r\sqrt{1+k^2})\) |
 
+`--ssis` で SSIS があるときだけ GSX1–GSX5 交差検証（\(\varphi\)、成長率、半径、四分の一回転倍率、幾何ラベル）。
+
 ## 再現
 
 ```sh
 python3 -S research/golden-spiral/golden_spiral_math.py --check
+```
+
+Sibling SciSeqInfSuites at preferred SHA `150f9a99b869350e08ce93e37301a242d812e8d4` (PR #320 merge):
+
+```sh
+python3 -S research/golden-spiral/golden_spiral_math.py \
+  --ssis ../SciSeqInfSuites --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

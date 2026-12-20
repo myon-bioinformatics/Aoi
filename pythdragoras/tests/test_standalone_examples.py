@@ -118,6 +118,69 @@ class GenericLittleBitTest(unittest.TestCase):
             b = [rng.uniform(-1, 1) for _ in range(m)]
             self.assertTrue(np.allclose(generic.lstsq(M, b), np.linalg.lstsq(np.array(M), b, rcond=None)[0], atol=1e-9))
 
+    def test_regularized_projection_recovers_basis_coefficients(self):
+        import numpy as np
+        import pythdragoras as generic
+        mean = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+        basis = [[[1.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]]
+        vertices = generic.linear_basis_vertices(mean, basis, [0.5])
+        fit = generic.project_on_linear_vertex_basis(vertices, mean, basis)
+        self.assertAlmostEqual(fit["coefficients"][0], 0.5, places=9)
+        self.assertAlmostEqual(fit["reconstruction"][0][0], 0.5, places=9)
+        normals = generic.vertex_normals(mean, [(0, 1, 2)])
+        self.assertGreater(normals[0][2], 0.99)
+        A = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]
+        b = [1.0, 2.0, 2.5]
+        gamma = 0.25
+        scale = (gamma + 1e-16) ** 0.5
+        stacked = np.vstack([A, scale * np.eye(2)])
+        target = np.concatenate([b, [0.0, 0.0]])
+        expected = np.linalg.lstsq(stacked, target, rcond=None)[0]
+        self.assertTrue(np.allclose(generic.regularized_lstsq(A, b, gamma), expected, atol=1e-9))
+        with self.assertRaises(ValueError):
+            generic.regularized_lstsq(A, b, -1.0)
+        with self.assertRaises(ValueError):
+            generic.project_on_linear_vertex_basis([[0.0, 0.0, 0.0]], mean, basis)
+
+    def test_basis_conversion_landmarks_and_pinhole_match_closed_forms(self):
+        import math
+        import numpy as np
+        import pythdragoras as generic
+        source = np.array([[1.0, 0.2, 0.0], [0.0, 1.0, 0.3], [0.1, 0.0, 1.0]])
+        target = np.array([[1.0, 0.0], [0.0, 2.0], [0.4, 0.5]])
+        coefficients = np.array([0.4, -0.2, 0.5])
+        regularization = 1e-4
+        gram = target.T @ target + regularization * np.eye(target.shape[1])
+        expected = np.linalg.solve(gram, target.T @ source @ coefficients)
+        moved = generic.convert_basis_coefficients(
+            coefficients.tolist(), source.T.tolist(), target.T.tolist(), regularization)
+        self.assertTrue(np.allclose(moved, expected, atol=1e-9))
+        mean = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+        marks = generic.barycentric_landmarks(mean, [[0, 1]], [[0.25, 0.75]])
+        self.assertAlmostEqual(marks[0][0], 0.75, places=9)
+        with self.assertRaises(ValueError):
+            generic.barycentric_landmarks(mean, [[0]], [[1.0, 0.0]])
+        pixels = generic.pinhole_project(
+            [[0.2, -0.1, 2.0]], [0.0, 0.0, 0.0],
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            [100.0, 80.0], [50.0, 40.0], skew=4.0)
+        self.assertAlmostEqual(pixels[0][0], 100.0 * 0.1 + 4.0 * -0.05 + 50.0, places=9)
+        self.assertAlmostEqual(pixels[0][1], 80.0 * -0.05 + 40.0, places=9)
+        turned = generic.pinhole_project(
+            [[-2.0, 0.0, 0.0]], [0.0, 0.0, 0.0],
+            [[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]],
+            [100.0, 100.0], [10.0, 20.0])
+        self.assertAlmostEqual(turned[0][0], 10.0, places=9)
+        self.assertAlmostEqual(turned[0][1], 20.0, places=9)
+        intrinsics = generic.pinhole_intrinsics_from_image(640, 480)
+        diagonal = math.hypot(640.0, 480.0)
+        self.assertAlmostEqual(intrinsics["focal_length"][0], diagonal / (2.0 * math.tan(math.radians(30.0))), places=9)
+        self.assertEqual(intrinsics["principal_point"], [320.0, 240.0])
+        with self.assertRaises(ValueError):
+            generic.pinhole_project([[0.0, 0.0, 0.0]], [0.0, 0.0, 0.0],
+                                    [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+                                    [1.0, 1.0], [0.0, 0.0])
+
     def test_overlap_bounds_contain_the_true_inner_products(self):
         import random
         import pythdragoras as generic

@@ -1,0 +1,524 @@
+schema = "akita-library-mapping/1"
+source_sha256 = "8b048c9eb60054536d082ed0417805d1a1fbe237460b421932ea40c642387cec"
+observation_sha256 = "5e1cc9ada101dc6a293c77d91a2c0a637152977752c9757807e1b24d16088b4a"
+source_url = "https://www.city.akita.lg.jp/kurashi/shakai-shogai/1008469/1008569.html"
+published_update = "2018-06-30"
+source_scope = "秋田市公式ページの2018年掲載記述（現在の規程・秋田県全体ではない）"
+onto_commit = "627d6f9f179ba883467ca5f5c93d8490b7ac2804"
+onto_knowledgegraph_sha256 = "677470c28178306b30abb13ee9f4a8617e5210a98d4cbad6648b060db7445ef8"
+onto_ontology_sha256 = "30a31fb7e9a580603517fc705ae3443737f0482cd83d869b91c3ba4221282a23"
+
+# The heading and membership are tied to the exact observation bytes.
+[contexts]
+counter = {section = "direct", name = "カウンター業務", heading = 16, rows = [17,18,19,20,21,22,23,24]}
+events = {section = "partly_visible", name = "各種行事", heading = 26, rows = [27,28,29]}
+community = {section = "partly_visible", name = "団体貸出し", heading = 30, rows = [31,32]}
+pr = {section = "partly_visible", name = "PR", heading = 33, rows = [34,35,36,37,38]}
+new = {section = "indirect", name = "新刊図書受入", heading = 40, rows = [41,42,43,44,45,46,47,48]}
+existing = {section = "indirect", name = "既刊図書受入", heading = 49, rows = [50,51,52,53,54,55,56,57]}
+donation = {section = "indirect", name = "寄贈資料受入", heading = 58, rows = [59,60,61,62,63,64,65]}
+periodicals = {section = "indirect", name = "雑誌受入", heading = 66, rows = [67,68,69,70,71]}
+av = {section = "indirect", name = "視聴覚資料受入", heading = 72, rows = [73,74,75,76]}
+secondary = {section = "indirect", name = "二次資料作成", heading = 77, rows = [78,79,80]}
+request = {section = "indirect", name = "予約・リクエスト", heading = 81, rows = [82,83,84,85]}
+repair = {section = "indirect", name = "修理・買換", heading = 86, rows = [87,88]}
+computing = {section = "indirect", name = "コンピュータ", heading = 89, rows = [90,91,92,93]}
+mobile = {section = "indirect", name = "移動図書館イソップ号", heading = 94, rows = [95,96,97,98,99,100,101,102]}
+operations = {section = "indirect", name = "その他", heading = 103, rows = [104,105,106,107]}
+
+
+# Explicit research mapping (interpretation, not newly asserted city facts) of all 75 published work-list observations.
+# Shared concepts are not the activity occurrences; group context is retained.
+[activities]
+"17" = ["loan"]
+"18" = ["return_processing", "shelving"]
+"19" = ["reference", "guidance", "holdings_search", "fact_search", "reading_advice", "problem_support"]
+"20" = ["request_intake", "holdings_search", "reservation", "notify"]
+"21" = ["patron_registration", "patron_update", "lost_card"]
+"22" = ["av_viewing_intake"]
+"23" = ["copy_service"]
+"24" = ["patrol"]
+"27" = ["adult_event"]
+"28" = ["child_event"]
+"29" = ["accessible_reading", "telephone_service"]
+"31" = ["group_loan"]
+"32" = ["community_delivery"]
+"34" = ["library_news"]
+"35" = ["reading_guide"]
+"36" = ["publicity"]
+"37" = ["annual_overview"]
+"38" = ["work_experience", "study_visit", "library_tour"]
+"41" = ["information_gathering"]
+"42" = ["selection"]
+"43" = ["ordering"]
+"44" = ["classification"]
+"45" = ["equipment"]
+"46" = ["data_entry"]
+"47" = ["request_review"]
+"48" = ["budget", "publicity"]
+"50" = ["information_gathering"]
+"51" = ["selection"]
+"52" = ["ordering"]
+"53" = ["classification"]
+"54" = ["equipment"]
+"55" = ["data_entry"]
+"56" = ["request_review"]
+"57" = ["budget", "book_introduction"]
+"59" = ["information_gathering"]
+"60" = ["selection"]
+"61" = ["donation_request"]
+"62" = ["donation_thanks"]
+"63" = ["classification"]
+"64" = ["equipment"]
+"65" = ["data_entry"]
+"67" = ["accession"]
+"68" = ["equipment"]
+"69" = ["shelving"]
+"70" = ["data_entry"]
+"71" = ["pamphlet_accession"]
+"73" = ["information_gathering", "selection", "ordering"]
+"74" = ["classification", "equipment"]
+"75" = ["data_entry"]
+"76" = ["budget", "av_equipment_management"]
+"78" = ["catalog_maintenance"]
+"79" = ["bibliography_creation", "index_creation", "catalog_creation"]
+"80" = ["reference_record", "pathfinder_creation"]
+"82" = ["holdings_search"]
+"83" = ["reservation"]
+"84" = ["request_review", "ordering"]
+"85" = ["interlibrary_loan"]
+"87" = ["repair"]
+"88" = ["replacement", "withdrawal"]
+"90" = ["computing"]
+"91" = ["statistics"]
+"92" = ["website"]
+"93" = ["new_book_information", "data_entry"]
+"95" = ["loan"]
+"96" = ["return_processing"]
+"97" = ["request_intake"]
+"98" = ["holdings_search", "reservation", "ordering"]
+"99" = ["patron_registration", "patron_update", "lost_card"]
+"100" = ["batch_sync"]
+"101" = ["reserved_book_transfer"]
+"102" = ["stock_transfer", "vehicle_management", "cleaning"]
+"104" = ["staff_information", "shelf_organization", "opening_preparation", "facility_management", "cleaning", "snow_removal"]
+"105" = ["online_reservation_collection", "book_transport"]
+"106" = ["archive_management", "binding"]
+"107" = ["personnel", "facility_management", "accounting", "coordination"]
+
+[concepts]
+loan = "貸出"
+return_processing = "返却処理"
+shelving = "配架・書架返却"
+shelf_organization = "書架整理"
+reference = "レファレンス"
+guidance = "利用案内"
+holdings_search = "所蔵調査"
+fact_search = "事項調査"
+reading_advice = "読書相談"
+problem_support = "課題解決支援"
+request_intake = "予約・リクエスト受付"
+reservation = "予約処理"
+notify = "連絡"
+patron_registration = "利用者登録"
+patron_update = "利用者情報変更"
+lost_card = "カード紛失対応"
+av_viewing_intake = "視聴受付"
+copy_service = "複写サービス"
+patrol = "館内巡回"
+adult_event = "一般向け行事"
+child_event = "子ども向け行事"
+accessible_reading = "対面朗読"
+telephone_service = "テレフォンサービス"
+group_loan = "団体貸出"
+community_delivery = "地域配本"
+library_news = "図書館だより"
+reading_guide = "読書・新刊案内"
+publicity = "広報・PR"
+annual_overview = "要覧編集"
+work_experience = "職業体験"
+study_visit = "視察研修"
+library_tour = "館内見学"
+information_gathering = "情報収集"
+selection = "選書・資料選定"
+ordering = "発注処理"
+classification = "分類整理"
+equipment = "資料装備"
+data_entry = "データ入力"
+request_review = "リクエスト検討"
+budget = "予算管理"
+book_introduction = "図書紹介"
+donation_request = "寄贈依頼"
+donation_thanks = "寄贈礼状"
+accession = "受入処理"
+pamphlet_accession = "パンフレット受入"
+av_equipment_management = "視聴覚機器管理"
+catalog_maintenance = "所蔵データ整備"
+bibliography_creation = "書誌作成"
+index_creation = "索引作成"
+catalog_creation = "目録作成"
+reference_record = "レファレンス記録作成"
+pathfinder_creation = "パスファインダー作成"
+interlibrary_loan = "相互貸借"
+repair = "修理"
+replacement = "買換"
+withdrawal = "除籍"
+computing = "電算管理"
+statistics = "統計"
+website = "ホームページ管理"
+new_book_information = "新刊情報登録"
+batch_sync = "バッチ送受信"
+reserved_book_transfer = "予約本積替"
+stock_transfer = "積載図書積替"
+vehicle_management = "車両管理"
+cleaning = "清掃"
+staff_information = "職員情報共有"
+opening_preparation = "開館準備"
+facility_management = "施設管理"
+snow_removal = "除雪"
+online_reservation_collection = "ネット予約本取まとめ"
+book_transport = "図書配送"
+archive_management = "古文書の収集保存活用"
+binding = "製本"
+personnel = "人事管理"
+accounting = "出納管理"
+coordination = "機関連絡調整"
+
+# Published association only; not a current library rule.
+[policies.group_loan]
+evidence = [31]
+registration_required = true
+max_books = 50
+duration_value = 1
+duration_unit = "calendar_month"
+target = "秋田市内の学校等の登録団体"
+
+[policies.community_delivery]
+evidence = [32]
+interval_value = 2
+interval_unit = "calendar_month"
+target = "秋田市内の社会福祉施設等"
+
+[policies.copy_service]
+evidence = [23]
+condition = "著作権法の範囲内"
+
+[policies.reservation]
+evidence = [83]
+condition = "所蔵図書の場合"
+required_holdings = "held"
+
+[policies.ordering]
+evidence = [84]
+condition = "未所蔵、図書館に必要かを検討後"
+required_holdings = "not_held"
+purchase_review_required = true
+
+[policies.interlibrary_loan]
+evidence = [85]
+condition = "未所蔵かつ絶版"
+required_holdings = "not_held"
+required_out_of_print = true
+
+# Ordering only asserted from the two selection/ordering pairs; source gives
+# no donation ordering dependency. Row 73 combines activities, not sequence.
+[[dependencies]]
+activity = [43, "ordering"]
+requires = [42, "selection"]
+evidence = [43]
+basis = "source_interpretation"
+precedes = true
+
+[[dependencies]]
+activity = [52, "ordering"]
+requires = [51, "selection"]
+evidence = [52]
+basis = "source_interpretation"
+precedes = true
+
+[[dependencies]]
+activity = [19, "reference"]
+requires = [78, "catalog_maintenance"]
+evidence = [118, 122, 123]
+basis = "source_interpretation"
+
+[[dependencies]]
+activity = [19, "reference"]
+requires = [79, "index_creation"]
+evidence = [118, 122, 123]
+basis = "source_interpretation"
+
+[[dependencies]]
+activity = [19, "reference"]
+requires = [79, "bibliography_creation"]
+evidence = [122, 123]
+basis = "source_interpretation"
+
+[[dependencies]]
+activity = [19, "reference"]
+requires = [79, "catalog_creation"]
+evidence = [122, 123]
+basis = "source_interpretation"
+
+[[dependencies]]
+activity = [19, "reference"]
+requires = [80, "pathfinder_creation"]
+evidence = [122, 123]
+basis = "source_interpretation"
+
+# Meitokukan example; only the named chief annotations, not a general policy.
+[assignment]
+role = "主査（司書）"
+location = "明徳館"
+evidence = [108, 109, 110, 111]
+# Omitted chief annotation means unknown, not a negative assertion.
+[assignment.chief]
+local_selection = ["郷土資料選書", "selection"]
+computer = ["コンピュータ調整管理", "computing"]
+statistics = ["各種統計報告", "statistics"]
+website = ["ホームページ作成・調整管理", "website"]
+donations = ["寄贈資料（依頼・分類整理・受入）", ""]
+memorial_room = ["石川達三記念室維持管理", ""]
+archive = ["古文書史料（維持管理・解読本編集刊行・電算化事業）", "archive_management"]
+[assignment.unknown_chief]
+counter = ["カウンター業務", ""]
+reference_counter = ["参考資料調査室カウンター業務", ""]
+general_selection = ["一般図書選書", "selection"]
+reference_coordination = ["レファレンスとりまとめ", ""]
+overview = ["図書館要覧編集", "annual_overview"]
+news = ["図書館だより編集", "library_news"]
+new_book_guide = ["一般書新刊ガイド作成", "reading_guide"]
+events = ["講座・各種資料展示会", ""]
+inquiries = ["照会文書回答", ""]
+finance = ["財務会計業務", ""]
+contracts = ["委託・リース契約関係業務", ""]
+
+# Resource kinds, not real bibliographic records or actual holdings.
+[resources]
+work = {name = "著作", evidence = [125], basis = "design_interpretation"}
+edition = {name = "刊行版", evidence = [125], basis = "design_interpretation"}
+item = {name = "資料個体", evidence = [17,18,125,127], basis = "design_interpretation"}
+bibliography = {name = "書誌", evidence = [79,125], basis = "source_interpretation"}
+catalog = {name = "目録", evidence = [79,127], basis = "source_interpretation"}
+index = {name = "索引", evidence = [79,126], basis = "source_interpretation"}
+pathfinder = {name = "パスファインダー", evidence = [80,128], basis = "source_interpretation"}
+reference_record = {name = "レファレンス記録", evidence = [80], basis = "source_interpretation"}
+computer = {name = "コンピュータ", evidence = [43,83,90], basis = "source_interpretation"}
+mobile_terminal = {name = "移動端末", evidence = [100], basis = "source_interpretation"}
+server = {name = "サーバ", evidence = [100], basis = "source_interpretation"}
+
+[agents]
+library = {name = "図書館（秋田市の記述）", evidence = [32,78,84]}
+staff = {name = "図書館職員", evidence = [117,121,124]}
+citizens = {name = "市民・利用者", evidence = [116,117]}
+schools = {name = "秋田市内の学校などの団体", evidence = [31]}
+welfare = {name = "秋田市内の社会福祉施設など", evidence = [32]}
+volunteers = {name = "ボランティア", evidence = [29,115]}
+selection_committee = {name = "選書委員会", evidence = [43,52]}
+other_libraries = {name = "他自治体図書館", evidence = [85]}
+
+[objectives]
+problem_solving = {name = "市民の課題解決", evidence = [116,117]}
+connection = {name = "人と資料・情報の接続", evidence = [121,122]}
+preservation = {name = "知識の蓄積・保存・継承", evidence = [124]}
+community = {name = "地域とのつながり・発展", evidence = [115]}
+
+[locations]
+mobile = {name = "移動図書館イソップ号", evidence = [94,100]}
+
+# Interaction mode is an interpretation separate from the published section.
+[mobile_mode]
+public_facing = ["loan", "return_processing", "request_intake", "patron_registration", "patron_update", "lost_card"]
+back_office = ["batch_sync", "reserved_book_transfer", "stock_transfer", "vehicle_management", "cleaning"]
+unspecified = ["holdings_search", "reservation", "ordering"]
+
+# The subject/target references are explicit, not inferred by label matching.
+# Activity references use [observation ordinal, concept id]; named domain
+# resources/agents/objectives have stable prefixed ids.
+[[relations]]
+source = [19, "reference"]
+relation = "hasTarget"
+target = "agent:citizens"
+evidence = [117]
+[[relations]]
+source = "agent:staff"
+relation = "performs"
+target = [19, "reference"]
+evidence = [117]
+[[relations]]
+source = "agent:library"
+relation = "performs"
+target = [32, "community_delivery"]
+evidence = [32]
+[[relations]]
+source = [31, "group_loan"]
+relation = "hasTarget"
+target = "agent:schools"
+evidence = [31]
+[[relations]]
+source = [32, "community_delivery"]
+relation = "hasTarget"
+target = "agent:welfare"
+evidence = [32]
+[[relations]]
+source = "agent:volunteers"
+relation = "participatesIn"
+target = [29, "accessible_reading"]
+evidence = [29]
+[[relations]]
+source = "agent:volunteers"
+relation = "participatesIn"
+target = [29, "telephone_service"]
+evidence = [29]
+[[relations]]
+source = "agent:selection_committee"
+relation = "performs"
+target = [42, "selection"]
+evidence = [43]
+[[relations]]
+source = "agent:selection_committee"
+relation = "performs"
+target = [51, "selection"]
+evidence = [52]
+[[relations]]
+source = [85, "interlibrary_loan"]
+relation = "hasTarget"
+target = "agent:other_libraries"
+evidence = [85]
+[[relations]]
+source = "agent:library"
+relation = "holds"
+target = "resource:item"
+evidence = [78,127]
+[[relations]]
+source = [17, "loan"]
+relation = "uses"
+target = "resource:item"
+evidence = [17]
+[[relations]]
+source = [43, "ordering"]
+relation = "uses"
+target = "resource:computer"
+evidence = [43]
+[[relations]]
+source = [83, "reservation"]
+relation = "uses"
+target = "resource:computer"
+evidence = [83]
+[[relations]]
+source = [78, "catalog_maintenance"]
+relation = "uses"
+target = "resource:catalog"
+evidence = [78,123,127]
+[[relations]]
+source = [79, "bibliography_creation"]
+relation = "produces"
+target = "resource:bibliography"
+evidence = [79,125]
+[[relations]]
+source = [79, "catalog_creation"]
+relation = "produces"
+target = "resource:catalog"
+evidence = [79,127]
+[[relations]]
+source = [79, "index_creation"]
+relation = "produces"
+target = "resource:index"
+evidence = [79,126]
+[[relations]]
+source = [80, "pathfinder_creation"]
+relation = "produces"
+target = "resource:pathfinder"
+evidence = [80,128]
+[[relations]]
+source = [80, "reference_record"]
+relation = "produces"
+target = "resource:reference_record"
+evidence = [80]
+[[relations]]
+source = "resource:bibliography"
+relation = "describes"
+target = "resource:edition"
+basis = "design_interpretation"
+evidence = [125]
+[[relations]]
+source = "resource:catalog"
+relation = "describes"
+target = "resource:item"
+basis = "design_interpretation"
+evidence = [127]
+[[relations]]
+source = "resource:edition"
+relation = "editionOf"
+target = "resource:work"
+basis = "design_interpretation"
+evidence = [125]
+[[relations]]
+source = "resource:item"
+relation = "copyOf"
+target = "resource:edition"
+basis = "design_interpretation"
+evidence = [125,127]
+[[relations]]
+source = [100, "batch_sync"]
+relation = "uses"
+target = "resource:mobile_terminal"
+evidence = [100]
+[[relations]]
+source = [100, "batch_sync"]
+relation = "uses"
+target = "resource:server"
+evidence = [100]
+[[relations]]
+source = [19, "reference"]
+relation = "supports"
+target = "objective:problem_solving"
+evidence = [116,117]
+[[relations]]
+source = [19, "reference"]
+relation = "supports"
+target = "objective:connection"
+evidence = [121,122]
+[[relations]]
+source = [106, "archive_management"]
+relation = "supports"
+target = "objective:preservation"
+evidence = [106,124]
+[[relations]]
+source = [27, "adult_event"]
+relation = "supports"
+target = "objective:community"
+basis = "design_interpretation"
+evidence = [27,115]
+[[relations]]
+source = "context:mobile"
+relation = "atLocation"
+target = "location:mobile"
+evidence = [94,100]
+
+# The listed reference activities are components, not a time sequence.
+[[relations]]
+source = [19, "reference"]
+relation = "hasPart"
+target = [19, "guidance"]
+evidence = [19]
+[[relations]]
+source = [19, "reference"]
+relation = "hasPart"
+target = [19, "holdings_search"]
+evidence = [19]
+[[relations]]
+source = [19, "reference"]
+relation = "hasPart"
+target = [19, "fact_search"]
+evidence = [19]
+[[relations]]
+source = [19, "reference"]
+relation = "hasPart"
+target = [19, "reading_advice"]
+evidence = [19]
+[[relations]]
+source = [19, "reference"]
+relation = "hasPart"
+target = [19, "problem_support"]
+evidence = [19]

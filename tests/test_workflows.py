@@ -313,8 +313,17 @@ def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
             '          if-no-files-found: error\n') in job
     # Every other full-run check stays once, in the main lane.
     conditions = re.findall(r"^        if: (.+)$", job, re.MULTILINE)
-    assert len(conditions) == 11 and sum(ran in condition for condition in conditions) == 2
-    assert all(condition.startswith("matrix.lane == 'main' && ") for condition in conditions if ran not in condition)
+    provider_gate = "matrix.lane == 'main'"
+    assert len(conditions) == 12 and sum(ran in condition for condition in conditions) == 2
+    assert conditions.count(provider_gate) == 1
+    assert all(condition.startswith("matrix.lane == 'main' && ") for condition in conditions
+               if ran not in condition and condition != provider_gate)
+    # Aoi's Akita tests also run on selected main-lane changes; stage the
+    # pinned provider once before pytest, not on the heavy runner.
+    provider_step = "      - name: Check out the pinned ONTO graph provider for Akita integration"
+    assert provider_step + "\n        if: " + provider_gate + "\n" in job
+    assert job.index(provider_step) < job.index("      - name: Test with JUnit")
+    assert "AOI_AKITA_ONTO_ROOT: ${{ github.workspace }}/.test-deps/akita-onto" in job
     assert 'python-version: "3.15"' in job
     assert 'matrix.python' not in job
     assert 'needs.changes.outputs.run_all' in job

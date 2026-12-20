@@ -1021,7 +1021,7 @@
       "import_sites": 5
     },
     "pytest": {
-      "attribute_uses": 1677,
+      "attribute_uses": 1681,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1032,11 +1032,11 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 386,
+        "mark.parametrize": 388,
         "mark.skipif": 19,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 682,
+        "raises": 684,
         "skip": 6
       },
       "by_tree": {
@@ -1068,7 +1068,7 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 115,
+          "attribute_uses": 116,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -1076,7 +1076,7 @@
             "importorskip": 1,
             "mark.parametrize": 27,
             "mark.skipif": 9,
-            "raises": 67
+            "raises": 68
           },
           "dynamic_import_sites": 0,
           "files": 14,
@@ -1097,16 +1097,16 @@
           "import_sites": 11
         },
         "pythdragoras": {
-          "attribute_uses": 202,
+          "attribute_uses": 204,
           "attributes": {
             "UsageError": 2,
             "approx": 50,
             "fail": 3,
             "fixture": 6,
             "importorskip": 1,
-            "mark.parametrize": 45,
+            "mark.parametrize": 46,
             "mark.skipif": 2,
-            "raises": 91,
+            "raises": 92,
             "skip": 2
           },
           "dynamic_import_sites": 0,
@@ -1129,13 +1129,13 @@
           "import_sites": 10
         },
         "sakanalytics": {
-          "attribute_uses": 513,
+          "attribute_uses": 514,
           "attributes": {
             "UsageError": 2,
             "approx": 280,
             "fixture": 7,
             "importorskip": 1,
-            "mark.parametrize": 86,
+            "mark.parametrize": 87,
             "mark.skipif": 2,
             "param": 1,
             "raises": 133,
@@ -1848,7 +1848,7 @@
     {
       "attributes": {
         "mark.parametrize": 1,
-        "raises": 1
+        "raises": 2
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_range_screen_figure.py",
@@ -2644,8 +2644,8 @@
     },
     {
       "attributes": {
-        "mark.parametrize": 3,
-        "raises": 3
+        "mark.parametrize": 4,
+        "raises": 4
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_range_screen.py",
@@ -3271,7 +3271,7 @@
     {
       "attributes": {
         "approx": 2,
-        "mark.parametrize": 6,
+        "mark.parametrize": 7,
         "mark.skipif": 1,
         "param": 1,
         "raises": 14

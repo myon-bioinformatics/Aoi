@@ -1,0 +1,59 @@
+# Free Schrödinger packet mathematical propositions (pre-registered).
+# Source: https://x.com/anish2good/status/2134203152065081700
+# Printed: iħ ∂Ψ/∂t = −(ħ²/2m) ∂²Ψ/∂x², ρ=|Ψ|², ∫ρ dx=1, ħ=m=1,
+# σ(t)=σ0 √(1+(t/(2 σ0²))²), display σ=0.80 at the start and 1.38 near the end.
+# Caption: phase rotates, probability spreads, total probability stays one.
+# 3:2 polyrhythm is a printed presentation ratio. No audio synthesis.
+# Not klein-gordon-dispersion. Stdlib --check. Optional --ssis against
+# gaussian_wavepacket_spread @ 1052e927e05673267926009ef0f9a5c4d8c62f3a
+# after mapping ħ=m=1. Dedicated Ψ/ρ module is not on that main.
+# No animation. No FFSS.
+
+[[proposition]]
+id = "SP1"
+statement = "自由粒子の Schrödinger 方程式 iħ ∂Ψ/∂t = −(ħ²/2m) ∂²Ψ/∂x²"
+strength = "always"
+then = [{ col = "equation_error", op = "<", value = 5e-5 }]
+falsifier = "自由ガウス波束の残差が消えなければ方程式か差分を見直す"
+
+[[proposition]]
+id = "SP2"
+statement = "ρ=|Ψ|² かつ ∫ ρ dx = 1"
+strength = "always"
+then = [{ col = "norm_error", op = "<", value = 1e-8 }]
+falsifier = "密度が |Ψ|² から外れるか、積分が 1 から外れれば正規化を見直す"
+
+[[proposition]]
+id = "SP3"
+statement = "画面の単位は ħ=m=1。幅の公式は t/(2 σ0²) になる"
+strength = "always"
+then = [{ col = "units_error", op = "<", value = 1e-15 }]
+falsifier = "ħ か m が 1 でなければ印刷公式と一般形が食い違う"
+
+[[proposition]]
+id = "SP4"
+statement = "σ(t)=σ0 √(1+(t/(2 σ0²))²) は ħ=m=1 の自由波束の幅と一致する"
+strength = "always"
+then = [{ col = "width_error", op = "<", value = 5e-6 }]
+falsifier = "二次モーメントの平方根が印刷公式から外れれば波束か求積を見直す"
+
+[[proposition]]
+id = "SP5"
+statement = "表示幅は開始時 σ=0.80、終わり近く σ=1.38。1.38 は 0.80 から印刷公式で到達できる"
+strength = "always"
+then = [{ col = "display_error", op = "<", value = 5e-6 }]
+falsifier = "開始幅が 0.80 から外れるか、1.38 が公式で再現できなければ表示値を見直す"
+
+[[proposition]]
+id = "SP6"
+statement = "位相は回り、確率は広がり、全確率は 1 のまま"
+strength = "always"
+then = [{ col = "motion_error", op = "<", value = 1e-8 }]
+falsifier = "位相が動かないか、幅が減るか、ノルムが 1 から外れれば見直す"
+
+[[proposition]]
+id = "SP7"
+statement = "印刷された 3:2 はハープ 3 音対ピアノ 2 和音の提示比。音声合成はしない"
+strength = "always"
+then = [{ col = "ratio_error", op = "<", value = 1e-15 }]
+falsifier = "3:2 以外の比を登録したら見直す"

@@ -1,0 +1,33 @@
+# Five magic-looking experiments: printed mathematical claims (pre-registered).
+# Sources:
+# - https://x.com/rwphysics/status/2134352289829937424
+# - quoting https://x.com/PhilosophyOfPhy/status/2134144407477932335
+# Falling chain prints F = 3Mg·x/L while falling and F = Mg at rest.
+# Sampled frames: 1.59 Mg during fall, 1.00 Mg at rest.
+# Other scale readings are not registered.
+# Waves that return, lifting NaCl crystal, wavy tear, delayed rubber snap:
+# captions only; no formula and no measured rate.
+# Footer: Illustrative models · Time scales vary by experiment.
+# SSIS falling_chain_reference owns 3 M (y/L). Do not reimplement the integrator.
+# Stdlib --check. Optional --ssis. No animation. No FFSS.
+
+[[proposition]]
+id = "FM1"
+statement = "落下中は F=3Mg·x/L、静止後は F=Mg。最大は 3Mg"
+strength = "always"
+then = [{ col = "formula_error", op = "<", value = 1e-12 }]
+falsifier = "印刷式の算術が 3Mg·x/L または静止 Mg から外れれば式を見直す"
+
+[[proposition]]
+id = "FM2"
+statement = "抜き取りコマの秤は落下中 1.59 Mg、静止後 1.00 Mg。ほかの秤読みは登録しない"
+strength = "always"
+then = [{ col = "display_error", op = "<", value = 1e-12 }]
+falsifier = "表示 1.59 と 1.00 が印刷式の範囲と矛盾すれば表示値を見直す"
+
+[[proposition]]
+id = "FM3"
+statement = "戻る波・持ち上がる NaCl・波打つ裂け目・遅れて弾けるゴムはキャプションのみ。波長・成長速度・遅れ時間は置かない。脚注は Illustrative models"
+strength = "always"
+then = [{ col = "caption_error", op = "<", value = 1e-12 }]
+falsifier = "キャプション以外の数式や測定率を登録したら見直す"

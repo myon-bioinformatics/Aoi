@@ -1,0 +1,37 @@
+# Spherical surface-element mathematical propositions (pre-registered).
+# Source: https://x.com/mathemetica/status/2133830257669246995
+# Printed: meridian r dθ, latitude r sin θ dφ,
+# dA = (r dθ)(r sin θ dφ) = r² sin θ dθ dφ,
+# ∬_S f(θ,φ) dA = ∫_0^{2π} ∫_0^π f(θ,φ) r² sin θ dθ dφ.
+# Check: f=1 gives area 4 π r².
+# Not integral-types I5 (unit-sphere flux 4π); I5 is reused, not rewritten.
+# Not vector-derivatives spherical operators. Stdlib --check. No SSIS module
+# on current SciSeqInfSuites main. No animation. No FFSS.
+
+[[proposition]]
+id = "SE1"
+statement = "球面上の小区画の辺は子午線方向 r dθ、緯線方向 r sin θ dφ"
+strength = "always"
+then = [{ col = "side_error", op = "<", value = 5e-8 }]
+falsifier = "パラメータ微分の大きさが r または r sin θ から外れれば座標を見直す"
+
+[[proposition]]
+id = "SE2"
+statement = "dA = (r dθ)(r sin θ dφ) = r² sin θ dθ dφ"
+strength = "always"
+then = [{ col = "area_error", op = "<", value = 5e-8 }]
+falsifier = "辺の積か |r_θ × r_φ| が r² sin θ から外れれば面積素を見直す"
+
+[[proposition]]
+id = "SE3"
+statement = "∬_S f(θ,φ) dA = ∫_0^{2π} ∫_0^π f(θ,φ) r² sin θ dθ dφ"
+strength = "always"
+then = [{ col = "integral_error", op = "<", value = 2e-3 }]
+falsifier = "中点和が閉形式から外れれば角度格子か面積素を見直す"
+
+[[proposition]]
+id = "SE4"
+statement = "検査として f=1 なら面積は 4 π r²。単位球面の 4π は integral-types I5 を再利用する"
+strength = "always"
+then = [{ col = "check_error", op = "<", value = 2e-3 }]
+falsifier = "f=1 の求積が 4 π r² から外れるか、I5 の単位球面 4π が崩れたら見直す"

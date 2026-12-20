@@ -125,3 +125,80 @@ P1の意味対応・グラフ、P2の命題・検索、性能比較は未実施�
 `5e1cc9ada101dc6a293c77d91a2c0a637152977752c9757807e1b24d16088b4a` とバイト一致。
 この再実行のアダプタファイルSHA-256は `0032f83687b789b4e10fff35bde1d580bf60c1ef27b432dc974bf2aa5467d2b0`。
 提供元の2ファイルは前回と一致。実サイトの再取得・別版観測とCIは本追補時点で未実施。
+
+## Cycle 3: P1 — 出典固有対応表 → ONTO正規グラフ
+
+`mapping.toml` は上記原本SHAと観測JSONLのSHAの**両方**を固定する研究上の意味対応。
+原本が同じでも順序・内容・抽出器出力が変わったJSONLは拒否し、再照合が必要となる。
+全文を再収録せず、75件の業務箇条書きのordinal、区分見出し、概念、関連の出典ordinalを明示する。
+台帳の実際の所蔵・職員個人・利用者個人を生成しない。
+
+```sh
+# ONTOの既存の固定版を用意した後。取得と回帰実行は別ステップ。
+# https://github.com/myon-bioinformatics/ONTO/tree/627d6f9f179ba883467ca5f5c93d8490b7ac2804
+PYTHONPATH=/path/to/ONTO python -S research/akita-library-ontology/project.py \
+  /tmp/akita-dataset/8b048c9eb60054536d082ed0417805d1a1fbe237460b421932ea40c642387cec.jsonl \
+  --output /tmp/akita-graph.json
+AOI_AKITA_ONTO_ROOT=/path/to/ONTO python -S -m unittest discover -s tests -p 'test_akita_library_*.py' -v
+```
+
+### 設計と委譲
+
+- 概念（ActivityConcept）と文脈つき活動（Activity）を分離。15業務区分、76概念候補、
+  115文脈つき活動候補。前回の草案で一まとまりだった配架・書架整理を区別した。
+  これらは研究上の分類であって原典による業務数ではない。
+- 可視性は原典の区分への対応。移動図書館の窓口的活動・裏方・不確定の区別は
+  別途interaction_modeとして記録する設計解釈であり原典の「間接」分類を上書きしない。
+- 所蔵調査は窓口、予約事務、移動図書館の三活動。寄贈受入の選書に発注を
+  自動生成しない。依存と先行関係は異なる関係で、出典に根拠を持つ明示対応のみ。
+  目録整備からレファレンスへの依存は出典の説明に基づく研究上の解釈。
+- Agent、Role、ActivityAssignment、Location、Resource、Policy、Objectiveを分離。
+  明徳館の例は18割当（チーフ明記7、明記なし11）。明記なしはnullで否定ではない。
+  担当は人物情報ではなく役割への割当。著作・刊行版・個体は設計上区別した資料種別であり
+  実際の著作・刊行版・個体データではない。
+- 50冊・1か月・登録、2か月の配本、複写範囲、所蔵／未所蔵・絶版等の条件は
+  2018年掲載の記述に限定。月は暦月、現行の発効日はnull。予約事務の条件を
+  移動図書館などへ自動一般化しない。未記載を否定としない。
+- 各辺は根拠種別（observed, source_interpretation, design_interpretation,
+  将来のhypothesis）と原本SHA:ordinalの証拠参照を持つ。ObservationはDOM位置・
+  抽出テキストSHAを含み、Sourceから原本、観測JSONLへ遡れる。取得来歴はP0の
+  QueRyu manifestに保持する。未使用・UI観測はJSONLに残す（グラフには関連証拠106件）。
+- グラフ構築・検証・部分抽出は ONTO の
+  [knowledgegraph.build_graph / slice_graph](https://github.com/myon-bioinformatics/ONTO/blob/627d6f9f179ba883467ca5f5c93d8490b7ac2804/ontolib/knowledgegraph.py)
+  と [ontology.violations / identity](https://github.com/myon-bioinformatics/ONTO/blob/627d6f9f179ba883467ca5f5c93d8490b7ac2804/ontolib/ontology.py)。
+  Aoiは秋田市資料固有の対応表・関係語彙・結合回帰だけを持つ。
+  グラフエンジン・依存ライブラリ・ワークフローの新設なし。
+  既存CI main laneでONTOをsparse checkoutし、通常pytestの生JUnitに到達させる。
+  ローカルで明示された提供元が欠落または別バイトなら失敗する。
+  固定提供元未指定の通常ローカル試験では提供元依存の結合試験をskipとする。
+
+### 実資料オフライン試験（2026-12-20）
+
+P0の原本キャッシュを再解析し、観測JSONLを前回とバイト比較した後に2回投影。
+同一出力を得て、ONTOによる型・端点違反0、三文脈の逆引き、寄贈選書への発注依存なし、
+目録データ整備からレファレンスへの逆引きを実際のグラフで確認した。
+原典を外部へ再取得していない。CIには原本・JSONLを公開せず、対応表の全75項目を使う
+合成観測による正負回帰（元資料とは別SHA）を実行する。
+
+| 項目 | 実測 |
+|---|---:|
+| グラフノード | 385 |
+| グラフ辺 | 921 |
+| Activity（115活動＋18分担例） | 133 |
+| ActivityConcept | 76 |
+| 参照Observation | 106 |
+| 直列化バイト数 | 310,979 |
+| Python 3.12.16 同一プロセス9回投影＋直列化・中央値 | 28.622 ms |
+| 同最小／最大 | 17.529 / 32.851 ms |
+
+時間はローカル測定のみ、取得・描画・DB実行を含まない。旧グラフとの速度比較は未測定。
+原本SHA・JSONL SHAは上記P0の値。別々のSHA-256:
+
+- 対応表: `ff4067210fa72bef5c8edd3a1518d5cf443b5030bdf03bb7f43946476bafb9f8`
+- アダプタ: `eb7eebad9ce318230f0befc5cbb0714d9f7cf62b7c5c3547b5f7ff90a1bedb93`
+- ONTO提供元commit: `627d6f9f179ba883467ca5f5c93d8490b7ac2804`（二ファイルのSHA-256は対応表）
+- グラフ出力: `651fdc36b2b39ad7f36542bf2ba0c48547a0c5c4d2bb2d22b7f8c8a77d546dd4`
+
+Python 3.12.16の新旧13回帰成功。CIおよびP2の命題・QueRyu query・実DB・描画は
+この記録時点では未検証。グラフの妥当性は形式検証でも意味候補への独立専門家確認でも
+全業務の網羅を保証するものではない。

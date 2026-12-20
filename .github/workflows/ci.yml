@@ -127,12 +127,25 @@ jobs:
       - name: Measure compact bitmask payload and evaluation
         if: matrix.lane == 'main' && needs.changes.outputs.run_all != 'false'
         run: python -S research/compact-bitmask/compact_bitmask.py --benchmark
+      - name: Check out the pinned ONTO graph provider for Akita integration
+        if: matrix.lane == 'main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: 627d6f9f179ba883467ca5f5c93d8490b7ac2804
+          path: .test-deps/akita-onto
+          sparse-checkout: |
+            ontolib/knowledgegraph.py
+            ontolib/ontology.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       # 🖼️ DRAgoWing の SVG は親の plotly_min が描く（Chrome なし）。ブラウザは入れない
       - name: Test with JUnit
         if: matrix.lane == 'main' || needs.changes.outputs.run_all != 'false'
         env:
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
+          AOI_AKITA_ONTO_ROOT: ${{ github.workspace }}/.test-deps/akita-onto
         run: uv run --locked --python 3.15 python scripts/ci_checks.py pytest --lane ${{ matrix.lane }} --junitxml=build/test-results/pytest-3.15${{ matrix.suffix }}.xml
       - name: Preserve raw JUnit
         if: ${{ always() && (matrix.lane == 'main' || needs.changes.outputs.run_all != 'false') }}

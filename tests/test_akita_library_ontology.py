@@ -1,0 +1,172 @@
+"""Real ONTO integration with a synthetic observation; the private cache is not a CI fixture."""
+
+import copy, hashlib, importlib.util, json, os, sys, tomllib, unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+CASE = ROOT / "research/akita-library-ontology"
+PROVIDER = os.environ.get("AOI_AKITA_ONTO_ROOT")
+MAPPING = (CASE / "mapping.toml").read_bytes()
+DECLARED = tomllib.loads(MAPPING.decode("utf-8"))
+
+
+def fixture():
+    """Exercise every declared row without republishing the original extraction.
+
+    Only heading and pointer metadata come from the mapping; text is synthetic.
+    The source and observation digests/URL are different from the real ones.
+    """
+    source_sha = hashlib.sha256(b"synthetic source").hexdigest()
+    url = "https://example.invalid/synthetic"
+    size = max([i for v in DECLARED["contexts"].values() for i in v["rows"]] +
+               [i for v in DECLARED["resources"].values() for i in v["evidence"]])
+    rows = [{"kind": "text", "tag": "p", "node": i, "text": f"synthetic {i}", "ordinal": i,
+             "section": "outside", "subsection": None, "source_sha256": source_sha,
+             "source_url": url, "key": f"{source_sha}:{i:06d}"} for i in range(size + 1)]
+    for spec in DECLARED["contexts"].values():
+        rows[spec["heading"]].update(tag="h3", section=spec["section"], text=spec["name"])
+        for i in spec["rows"]:
+            rows[i].update(tag="li", section=spec["section"], subsection=spec["name"])
+    selected = MAPPING.replace(DECLARED["source_sha256"].encode(), source_sha.encode())
+    selected = selected.replace(DECLARED["source_url"].encode(), url.encode())
+    selected = selected.replace(DECLARED["source_scope"].encode(), b"synthetic CI observation")
+    return rows, selected
+
+
+def observation(rows, mapping):
+    payload = b"".join((json.dumps(row, ensure_ascii=False) + "\n").encode() for row in rows)
+    return payload, mapping.replace(DECLARED["observation_sha256"].encode(),
+                                    hashlib.sha256(payload).hexdigest().encode())
+
+
+class MappingDeclarationTests(unittest.TestCase):
+    def test_all_published_groups_and_work_rows_declared(self):
+        members = [i for spec in DECLARED["contexts"].values() for i in spec["rows"]]
+        self.assertEqual(len(DECLARED["contexts"]), 15)
+        self.assertEqual(len(members), 75)
+        self.assertEqual(len(set(members)), 75)
+        self.assertEqual(set(map(str, members)), set(DECLARED["activities"]))
+        self.assertEqual(set(DECLARED["concepts"]), {c for v in DECLARED["activities"].values() for c in v})
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("repository: myon-bioinformatics/ONTO\n          ref: " + DECLARED["onto_commit"], workflow)
+
+
+@unittest.skipUnless(PROVIDER, "set AOI_AKITA_ONTO_ROOT to pinned ONTO checkout for real integration")
+class OntologyTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # CI explicitly supplies this path; an absent or altered provider fails.
+        root = Path(PROVIDER).resolve()
+        spec = importlib.util.spec_from_file_location("akita_library_project", CASE / "project.py")
+        cls.mod = importlib.util.module_from_spec(spec)
+        with patch.object(sys, "path", [str(root), *sys.path]):
+            spec.loader.exec_module(cls.mod)
+        mod = cls.mod
+        mod.provider_receipt(DECLARED)
+        if Path(mod.knowledgegraph.__file__).resolve().parent != root / "ontolib":
+            raise RuntimeError("unexpected ONTO import location")
+        if Path(mod.ontology.__file__).resolve().parent != root / "ontolib":
+            raise RuntimeError("unexpected ontology import location")
+
+    def setUp(self):
+        self.rows, self.mapping = fixture()
+        self.payload, fixed = observation(self.rows, self.mapping)
+        self.fixed = fixed
+        self.graph = self.mod.project(self.payload, self.fixed)
+        self.nodes = {n["id"]: n for n in self.graph["nodes"]}
+        self.edges = {(e["source"], e["relation"], e["target"]) for e in self.graph["edges"]}
+
+    def test_canonical_provider_and_provenance(self):
+        self.assertEqual(self.mod.ontology.violations(self.graph, self.mod.RELATIONS), [])
+        self.assertEqual(len(self.edges), len(self.graph["edges"]))
+        self.assertEqual(self.graph["provenance"]["work_list_rows"], 75)
+        self.assertEqual(self.graph["provenance"]["observation_sha256"], self.mod.sha(self.payload))
+        self.assertEqual(self.graph["provenance"]["mapping_sha256"], self.mod.sha(self.fixed))
+        self.assertEqual(self.mod.graph_bytes(self.graph), self.mod.graph_bytes(self.mod.project(self.payload, self.fixed)))
+        for edge in self.graph["edges"]:
+            self.assertTrue(edge["evidence"])
+            self.assertTrue(all(self.nodes[key]["type"] == "Observation" for key in edge["evidence"]))
+            self.assertTrue(all((k, "fromSource", "source:" + self.graph["provenance"]["source_sha256"]) in self.edges
+                                for k in edge["evidence"]))
+        self.assertEqual({n["type"] for n in self.nodes.values()}, {*self.mod.SEMANTIC_TYPES, "Observation", "Source"})
+
+    def test_context_visibility_and_shared_concept(self):
+        kg = self.mod.knowledgegraph
+        subset = kg.slice_graph(self.graph, "concept:holdings_search", direction="in", relations="is-a")
+        self.assertEqual({n["id"] for n in subset["nodes"]}, {"concept:holdings_search",
+            "activity:counter:holdings_search", "activity:request:holdings_search", "activity:mobile:holdings_search"})
+        for context, visibility in (("counter", "direct"), ("request", "indirect"), ("mobile", "indirect")):
+            activity = f"activity:{context}:holdings_search"
+            self.assertIn((f"context:{context}", "hasPart", activity), self.edges)
+            self.assertIn((activity, "hasVisibility", f"visibility:{visibility}"), self.edges)
+        self.assertEqual(self.nodes["activity:mobile:loan"]["interaction_mode"], "public_facing")
+        self.assertEqual(self.nodes["activity:mobile:batch_sync"]["interaction_mode"], "back_office")
+        self.assertEqual(self.nodes["activity:mobile:holdings_search"]["interaction_mode"], "unspecified")
+        self.assertEqual(self.nodes["activity:mobile:loan"]["interaction_mode_basis"], "design_interpretation")
+
+    def test_donation_does_not_imply_order_and_inverse_dependency(self):
+        kg = self.mod.knowledgegraph
+        for context in ("new", "existing"):
+            self.assertIn((f"activity:{context}:ordering", "dependsOn", f"activity:{context}:selection"), self.edges)
+            self.assertIn((f"activity:{context}:selection", "precedes", f"activity:{context}:ordering"), self.edges)
+        self.assertNotIn("activity:donation:ordering", self.nodes)
+        view = kg.slice_graph(self.graph, "activity:donation:selection", direction="in", relations="dependsOn")
+        self.assertEqual({n["id"] for n in view["nodes"]}, {"activity:donation:selection"})
+        view = kg.slice_graph(self.graph, "activity:secondary:catalog_maintenance", direction="in", relations="dependsOn")
+        self.assertIn("activity:counter:reference", {n["id"] for n in view["nodes"]})
+
+    def test_policy_scope_roles_resources(self):
+        p = self.nodes["policy:community:group_loan"]
+        self.assertEqual((p["max_books"], p["duration_value"], p["duration_unit"]), (50, 1, "calendar_month"))
+        self.assertIsNone(p["effective_date"])
+        self.assertIs(p["registration_required"], True)
+        self.assertIn(("activity:community:group_loan", "governedBy", p["id"]), self.edges)
+        p = self.nodes["policy:community:community_delivery"]
+        self.assertEqual((p["interval_value"], p["interval_unit"]), (2, "calendar_month"))
+        self.assertIsNone(p["effective_date"])
+        self.assertIn(("activity:request:ordering", "governedBy", "policy:request:ordering"), self.edges)
+        self.assertIs(self.nodes["policy:request:ordering"]["purchase_review_required"], True)
+        self.assertEqual(self.nodes["policy:request:reservation"]["required_holdings"], "held")
+        self.assertIs(self.nodes["policy:request:interlibrary_loan"]["required_out_of_print"], True)
+        self.assertNotIn(("activity:mobile:ordering", "governedBy", "policy:request:ordering"), self.edges)
+        chief = [n for n in self.nodes.values() if n["type"] == "ActivityAssignment" and n["chief"] is True]
+        unknown = [n for n in self.nodes.values() if n["type"] == "ActivityAssignment" and n["chief"] is None]
+        self.assertEqual((len(chief), len(unknown)), (7, 11))
+        for a in chief + unknown:
+            self.assertIn((a["id"], "assignedRole", "role:meitokukan_supervisor"), self.edges)
+            self.assertIn((a["id"], "atLocation", "location:meitokukan"), self.edges)
+        for k in ("work", "edition", "item", "bibliography", "catalog", "index", "pathfinder"):
+            self.assertEqual(self.nodes["resource:" + k]["type"], "Resource")
+        self.assertNotIn(("resource:bibliography", "describes", "resource:item"), self.edges)
+        self.assertIn(("resource:catalog", "describes", "resource:item"), self.edges)
+
+    def test_mismatched_digest_source_ordinal_and_missing_mapping_fail(self):
+        with self.assertRaisesRegex(ValueError, "JSONL SHA mismatch"):
+            self.mod.project(b"\n".join(reversed(self.payload.splitlines())) + b"\n", self.fixed)
+        edits = [
+            (0, "ordinal", 1, "identity"),
+            (0, "source_url", "https://bad.invalid", "source/key"),
+            (19, "tag", "p", "coverage"),
+            (82, "subsection", "カウンター業務", "context membership"),
+        ]
+        for index, key, value, expected in edits:
+            with self.subTest(key=key):
+                rows = copy.deepcopy(self.rows)
+                rows[index][key] = value
+                with self.assertRaisesRegex(ValueError, expected):
+                    self.mod.project(*observation(rows, self.mapping))
+        with self.assertRaisesRegex(ValueError, "provider|ONTO"):
+            self.mod.project(self.payload, self.fixed.replace(DECLARED["onto_ontology_sha256"].encode(), b"0"*64))
+
+    def test_canonical_violations_on_bad_edge(self):
+        graph = copy.deepcopy(self.graph)
+        graph["edges"].append({"source": "activity:counter:loan", "relation": "governedBy",
+                               "target": "resource:item"})
+        self.assertIn("domain-range", {f["kind"] for f in self.mod.ontology.violations(graph, self.mod.RELATIONS)})
+        graph["edges"].append({"source": "missing", "relation": "uses", "target": "resource:item"})
+        self.assertIn("missing-reference", {f["kind"] for f in self.mod.ontology.violations(graph, self.mod.RELATIONS)})
+
+
+if __name__ == "__main__":
+    unittest.main()

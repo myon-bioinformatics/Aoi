@@ -142,6 +142,45 @@ class GenericLittleBitTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             generic.project_on_linear_vertex_basis([[0.0, 0.0, 0.0]], mean, basis)
 
+    def test_basis_conversion_landmarks_and_pinhole_match_closed_forms(self):
+        import math
+        import numpy as np
+        import pythdragoras as generic
+        source = np.array([[1.0, 0.2, 0.0], [0.0, 1.0, 0.3], [0.1, 0.0, 1.0]])
+        target = np.array([[1.0, 0.0], [0.0, 2.0], [0.4, 0.5]])
+        coefficients = np.array([0.4, -0.2, 0.5])
+        regularization = 1e-4
+        gram = target.T @ target + regularization * np.eye(target.shape[1])
+        expected = np.linalg.solve(gram, target.T @ source @ coefficients)
+        moved = generic.convert_basis_coefficients(
+            coefficients.tolist(), source.T.tolist(), target.T.tolist(), regularization)
+        self.assertTrue(np.allclose(moved, expected, atol=1e-9))
+        mean = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+        marks = generic.barycentric_landmarks(mean, [[0, 1]], [[0.25, 0.75]])
+        self.assertAlmostEqual(marks[0][0], 0.75, places=9)
+        with self.assertRaises(ValueError):
+            generic.barycentric_landmarks(mean, [[0]], [[1.0, 0.0]])
+        pixels = generic.pinhole_project(
+            [[0.2, -0.1, 2.0]], [0.0, 0.0, 0.0],
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            [100.0, 80.0], [50.0, 40.0], skew=4.0)
+        self.assertAlmostEqual(pixels[0][0], 100.0 * 0.1 + 4.0 * -0.05 + 50.0, places=9)
+        self.assertAlmostEqual(pixels[0][1], 80.0 * -0.05 + 40.0, places=9)
+        turned = generic.pinhole_project(
+            [[-2.0, 0.0, 0.0]], [0.0, 0.0, 0.0],
+            [[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]],
+            [100.0, 100.0], [10.0, 20.0])
+        self.assertAlmostEqual(turned[0][0], 10.0, places=9)
+        self.assertAlmostEqual(turned[0][1], 20.0, places=9)
+        intrinsics = generic.pinhole_intrinsics_from_image(640, 480)
+        diagonal = math.hypot(640.0, 480.0)
+        self.assertAlmostEqual(intrinsics["focal_length"][0], diagonal / (2.0 * math.tan(math.radians(30.0))), places=9)
+        self.assertEqual(intrinsics["principal_point"], [320.0, 240.0])
+        with self.assertRaises(ValueError):
+            generic.pinhole_project([[0.0, 0.0, 0.0]], [0.0, 0.0, 0.0],
+                                    [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+                                    [1.0, 1.0], [0.0, 0.0])
+
     def test_overlap_bounds_contain_the_true_inner_products(self):
         import random
         import pythdragoras as generic

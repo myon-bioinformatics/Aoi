@@ -80,6 +80,8 @@ This repository was split out from the [Aoi](https://github.com/myon-bioinformat
 | 🧱 `littlebit` / `reconstruct` | LittleBit: low rank × sign binarization × scales by alternating least squares |
 | 📐 `regularized_lstsq`, `project_on_linear_vertex_basis` | Regularized least squares on the existing `lstsq`, and projection of vertices onto a caller-supplied linear basis |
 | 📐 `linear_basis_vertices`, `vertex_normals` | Vertices from basis coefficients, and area-weighted unit normals. No model weights or renderer |
+| 📐 `convert_basis_coefficients`, `barycentric_landmarks` | Move coefficients between two caller-supplied linear bases, and evaluate landmarks as weighted vertex averages |
+| 📐 `pinhole_project`, `pinhole_intrinsics_from_image` | Project world points with a caller-supplied pinhole camera, and estimate focal length from image size |
 | 📏 `overlap_bounds`, 🔝 `mcc_upper`, 🔢 `to_bits` / `or_counts` | Approximate row overlaps with a Cauchy–Schwarz error width, an MCC upper bound for count intervals, popcount counting |
 
 ```bash

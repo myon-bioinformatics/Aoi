@@ -15,7 +15,7 @@ research/faraday-induction. No animation. No FFSS.
 
 from __future__ import annotations
 
-import argparse, importlib, math, sys
+import argparse, math, sys
 from pathlib import Path
 from typing import Any
 
@@ -613,13 +613,29 @@ def try_load_ssis(ssis_root: Path) -> tuple[dict[str, Any] | None, str | None]:
     parent = str(root)
     if parent not in sys.path:
         sys.path.insert(0, parent)
-    loaded: dict[str, Any] = {}
-    for name in SSIS_MODULES:
-        try:
-            loaded[name] = importlib.import_module(f"ssislib.{name}")
-        except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
-            return None, f"failed to load SSIS {name}: {exc}"
-    return loaded, None
+    try:
+        import ssislib.archimedes_buoyancy_reference as archimedes  # noqa: WPS433
+        import ssislib.circuit_law_reference as circuit  # noqa: WPS433
+        import ssislib.coulomb_point_charge_reference as coulomb  # noqa: WPS433
+        import ssislib.ideal_gas_thermo_reference as gas  # noqa: WPS433
+        import ssislib.magnetostatic_source_reference as magnet  # noqa: WPS433
+        import ssislib.nuclear_binding_reference as nuclear  # noqa: WPS433
+        import ssislib.sound_speed_reference as sound  # noqa: WPS433
+        import ssislib.spherical_mirror_reference as mirror  # noqa: WPS433
+        import ssislib.young_modulus_reference as young  # noqa: WPS433
+    except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
+        return None, f"failed to load SSIS physics-root modules: {exc}"
+    return {
+        "archimedes_buoyancy_reference": archimedes,
+        "circuit_law_reference": circuit,
+        "coulomb_point_charge_reference": coulomb,
+        "ideal_gas_thermo_reference": gas,
+        "magnetostatic_source_reference": magnet,
+        "nuclear_binding_reference": nuclear,
+        "sound_speed_reference": sound,
+        "spherical_mirror_reference": mirror,
+        "young_modulus_reference": young,
+    }, None
 
 
 def _require(module: Any, name: str) -> Any:

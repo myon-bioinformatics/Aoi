@@ -7,6 +7,9 @@
   📏 wilson_interval(k, n)                  二項比率の Wilson 信頼区間
   ✂️ apply_exclusions(rows, exclude, key)     理由つきの除外。何を・なぜ除いたかを返す
   🧱 littlebit(M, rank, stages)               低ランク × 符号の二値化 × スケール（交互最小二乗）
+  📐 regularized_lstsq / project_on_linear_vertex_basis
+                                          正則化最小二乗と、線形頂点基底への射影
+  📐 linear_basis_vertices / vertex_normals  係数から頂点を作り、面積重みの法線を返す
   📏 overlap_bounds(X, rank, stages)          行どうしの内積の近似と、Cauchy–Schwarz で示せる誤差幅
   🔝 mcc_upper(...)                           tp・fp が区間にあるときの MCC の上限
   🔢 to_bits / or_counts                      0/1 の列を整数のビット列にして、OR の tp・fp を popcount で数える
@@ -404,6 +407,108 @@ def lstsq(A, b) -> list[float]:
     cutoff = _EPS * max(len(U), len(Vt[0])) * (S[0] if S else 0.0)
     coef = [math.fsum(U[i][k] * b[i] for i in range(len(U))) / s if s > cutoff else 0.0 for k, s in enumerate(S)]
     return [math.fsum(Vt[k][j] * coef[k] for k in range(len(S))) for j in range(len(Vt[0]))]
+
+
+_REG_EPS = 1e-16
+
+
+def regularized_lstsq(A, b, regularization: float = 0.0) -> list[float]:
+    """min ||A x - b||^2 + gamma ||x||^2 を、[A; sqrt(gamma + 1e-16) I] の最小二乗に直して既存の lstsq で解く。"""
+    A = _matrix(A)
+    rhs = [float(v) for v in b]
+    if len(rhs) != len(A) or not all(math.isfinite(v) for v in rhs):
+        raise ValueError("右辺は行列の行数と同じ長さの有限な数にする")
+    gamma = float(regularization)
+    if not math.isfinite(gamma) or gamma < 0.0:
+        raise ValueError("regularization は 0 以上の有限な数にする")
+    cols = len(A[0])
+    scale = math.sqrt(gamma + _REG_EPS)
+    stacked = [row[:] for row in A]
+    target = rhs[:]
+    for i in range(cols):
+        stacked.append([scale if j == i else 0.0 for j in range(cols)])
+        target.append(0.0)
+    return lstsq(stacked, target)
+
+
+def _points(values, label: str) -> list[list[float]]:
+    points = [[float(c) for c in point] for point in values]
+    if not points or any(len(point) != 3 for point in points):
+        raise ValueError(f"{label} は空でない xyz の列にする")
+    if not all(math.isfinite(c) for point in points for c in point):
+        raise ValueError(f"{label} の値は有限の数にする")
+    return points
+
+
+def linear_basis_vertices(mean, basis, coefficients) -> list[list[float]]:
+    """mean + Σ c_i · basis_i。basis は成分ごとの頂点列。描画やモデルファイルは持たない。"""
+    origin = _points(mean, "mean")
+    modes = [_points(component, "basis") for component in basis]
+    coef = [float(v) for v in coefficients]
+    if len(modes) != len(coef) or not all(math.isfinite(v) for v in coef):
+        raise ValueError("係数の数は基底の成分数と同じにし、値は有限にする")
+    if any(len(component) != len(origin) for component in modes):
+        raise ValueError("各基底成分の頂点数は mean と同じにする")
+    out = []
+    for v, point in enumerate(origin):
+        out.append([
+            point[axis] + math.fsum(coef[i] * modes[i][v][axis] for i in range(len(coef)))
+            for axis in range(3)
+        ])
+    return out
+
+
+def project_on_linear_vertex_basis(vertices, mean, basis, *, indices=None, regularization: float = 0.0,
+                                   num_components: int | None = None) -> dict:
+    """頂点を線形基底へ射影する。選んだ頂点だけで ||mean + B c - vertices|| を正則化最小二乗する。"""
+    target = _points(vertices, "vertices")
+    origin = _points(mean, "mean")
+    modes = [_points(component, "basis") for component in basis]
+    if len(target) != len(origin) or any(len(component) != len(origin) for component in modes) or not modes:
+        raise ValueError("vertices・mean・各基底成分は同じ頂点数にする")
+    used = len(modes) if num_components is None else int(num_components)
+    if used < 1 or used > len(modes):
+        raise ValueError("num_components は基底の先頭から取る成分数にする")
+    if indices is None:
+        chosen = list(range(len(origin)))
+    else:
+        chosen = [int(i) for i in indices]
+        if not chosen or any(i < 0 or i >= len(origin) for i in chosen):
+            raise ValueError("indices は範囲内の頂点を 1 つ以上指す")
+    rows = []
+    rhs = []
+    for vertex in chosen:
+        for axis in range(3):
+            rows.append([modes[c][vertex][axis] for c in range(used)])
+            rhs.append(target[vertex][axis] - origin[vertex][axis])
+    coefficients = regularized_lstsq(rows, rhs, regularization)
+    reconstruction = linear_basis_vertices(origin, modes[:used], coefficients)
+    return {"coefficients": coefficients, "reconstruction": reconstruction}
+
+
+def vertex_normals(positions, triangles) -> list[list[float]]:
+    """三角形の外積を頂点へ足し、長さ 1 に揃えた法線。面積は外積の長さに含まれる。"""
+    points = _points(positions, "positions")
+    normals = [[0.0, 0.0, 0.0] for _ in points]
+    if not triangles:
+        raise ValueError("triangles は空にしない")
+    for tri in triangles:
+        if len(tri) != 3:
+            raise ValueError("三角形は頂点番号 3 つにする")
+        i, j, k = (int(tri[0]), int(tri[1]), int(tri[2]))
+        if min(i, j, k) < 0 or max(i, j, k) >= len(points):
+            raise ValueError("三角形の頂点番号が範囲外")
+        ax, ay, az = (points[j][t] - points[i][t] for t in range(3))
+        bx, by, bz = (points[k][t] - points[i][t] for t in range(3))
+        cross = (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
+        for vertex in (i, j, k):
+            for axis in range(3):
+                normals[vertex][axis] += cross[axis]
+    out = []
+    for normal in normals:
+        length = math.sqrt(math.fsum(c * c for c in normal))
+        out.append([c / length for c in normal] if length else [0.0, 0.0, 0.0])
+    return out
 
 
 def _sign(x: float) -> float:

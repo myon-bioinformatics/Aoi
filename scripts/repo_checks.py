@@ -56,7 +56,7 @@ source of versions; both unexpected additions and missing test plugins fail.
 
 EXPECTED = frozenset({
     'aoi', 'anyio', 'coverage', 'editables', 'idna', 'iniconfig', 'packaging', 'pluggy',
-    'pygments', 'pytest', 'selectolax',
+    'pygments', 'pytest', 'pytest-xdist', 'execnet', 'selectolax',
 })
 OMITTED = frozenset({
     'certifi', 'h11', 'httpcore', 'httpx', 'numpy', 'polars',

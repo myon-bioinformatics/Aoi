@@ -65,7 +65,7 @@ jobs:
       - name: Preserve original holdout provenance
         run: cp cycles/c001-chunichi/outputs/exploratory/littlebit-holdout/holdout.provenance.json build/littlebit-holdout-drift/
       - name: Verify frozen inputs, artifacts, and LittleBit regressions
-        run: uv run --locked --python 3.14.8 pytest -c pyproject.toml -q -s pythdragoras/tests -k littlebit --junitxml=build/littlebit-holdout-drift/pytest.xml
+        run: uv run --locked --python 3.14.8 python scripts/ci_checks.py pytest-junit --junitxml=build/littlebit-holdout-drift/pytest.xml -- -s pythdragoras/tests -k littlebit
 
       - name: Preserve audit results and any strict reconstruction diagnostics
         if: always()

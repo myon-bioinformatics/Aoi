@@ -133,17 +133,128 @@ def lane_targets(lane, run_all, selected):
     return list(HEAVY_MODULES)
 
 
+def load_parallel():
+    """Load NagoyAction's parallel specialist from the synced subtree."""
+    path = Path(__file__).resolve().parents[1] / "nagoyaction" / "nagoyalib" / "parallel.py"
+    spec = importlib.util.spec_from_file_location("aoi_ci_parallel", path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def junit_workers() -> int:
+    """Process count for one JUnit pytest run.
+
+    Python 3.15+ asks NagoyAction parallel.worker_budget. Older interpreters
+    cannot call that budget, so they use the usable CPU count directly.
+    """
+    cpus = os.process_cpu_count() or 1
+    if sys.version_info >= (3, 15):
+        return load_parallel().worker_budget(mode="process", workers=cpus)
+    return max(1, cpus)
+
+
+def xdist_args(workers: int | None = None) -> list[str]:
+    count = junit_workers() if workers is None else workers
+    if type(count) is not int or count < 1:
+        raise ValueError("xdist workers must be an integer >= 1")
+    # -p xdist still loads the plugin when PYTEST_DISABLE_PLUGIN_AUTOLOAD=1.
+    return ["-p", "xdist", "-n", str(count), "--dist", "load"]
+
+
+def pytest_command(junitxml, extra, *, workers=None):
+    junitxml = Path(junitxml)
+    junitxml.parent.mkdir(parents=True, exist_ok=True)
+    return [sys.executable, "-m", "pytest", "-c", "pyproject.toml", "-q",
+            *xdist_args(workers), "--junitxml=" + str(junitxml), *extra]
+
+
+def _run_heavy_module(item):
+    """Run one heavy module. Top-level so parallel_map can pickle it for spawn."""
+    module, junitxml, extra = item
+    command = [sys.executable, "-m", "pytest", "-c", "pyproject.toml", "-q",
+               "-p", "xdist", "-n", "1", "--dist", "load",
+               "--junitxml=" + junitxml, module, *extra]
+    completed = subprocess.run(command, cwd=ROOT, check=False)
+    return {"module": module, "returncode": completed.returncode, "junitxml": junitxml}
+
+
+def merge_junit(paths, destination):
+    """Write one pytest-style JUnit file from module reports, preserving testcases."""
+    import xml.etree.ElementTree as ET
+
+    cases = []
+    failures = errors = skipped = 0
+    for path in paths:
+        root = ET.parse(path).getroot()
+        suites = root.findall("testsuite") if root.tag == "testsuites" else [root]
+        for suite in suites:
+            for case in suite.findall("testcase"):
+                cases.append(case)
+                if case.find("failure") is not None:
+                    failures += 1
+                if case.find("error") is not None:
+                    errors += 1
+                if case.find("skipped") is not None:
+                    skipped += 1
+    suite = ET.Element("testsuite", {
+        "name": "pytest",
+        "tests": str(len(cases)),
+        "failures": str(failures),
+        "errors": str(errors),
+        "skipped": str(skipped),
+    })
+    suite.extend(cases)
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    ET.ElementTree(suite).write(destination, encoding="utf-8", xml_declaration=True)
+
+
+def run_heavy_pytest(junitxml, extra):
+    """Run the declared heavy modules as independent JUnit shards."""
+    junitxml = Path(junitxml)
+    junitxml.parent.mkdir(parents=True, exist_ok=True)
+    workers = junit_workers()
+    items = []
+    parts = []
+    for module in HEAVY_MODULES:
+        part = junitxml.with_name(f"{junitxml.stem}-{Path(module).stem}.xml")
+        parts.append(part)
+        items.append((module, str(part), tuple(extra)))
+    print(f"pytest heavy shards: {list(HEAVY_MODULES)} workers={workers}", flush=True)
+    if sys.version_info >= (3, 15):
+        results = load_parallel().parallel_map(
+            _run_heavy_module, items, mode="process",
+            workers=min(workers, len(items)),
+        )
+    else:
+        results = [_run_heavy_module(item) for item in items]
+    missing = [path for path in parts if not path.is_file()]
+    if missing:
+        raise RuntimeError("heavy JUnit shard missing: " + ", ".join(str(path) for path in missing))
+    merge_junit(parts, junitxml)
+    return 0 if all(row["returncode"] == 0 for row in results) else 1
+
+
 def run_pytest(junitxml, lane=None):
     run_all = os.environ.get("RUN_ALL")
     selected = lane_targets(lane, run_all, pytest_targets(ROOT, run_all, os.environ.get("SELECTED_SUITES")))
     # The dedicated matrix runs the real class. Keep the index unit tests here.
     if lane == "main" and (run_all != "false" or "tests" in selected):
         selected = [*selected, "--deselect", "tests/test_ssis_vacuum_real_integration.py::C004RealVacuumPipeline"]
-    junitxml.parent.mkdir(parents=True, exist_ok=True)
+    junitxml = Path(junitxml)
     print(f"pytest targets: {selected or 'full suite'}", flush=True)
+    if lane == "heavy":
+        return run_heavy_pytest(junitxml, selected[len(HEAVY_MODULES):])
     # A module entry (not Python stdin/pytest.main) permits multiprocessing spawn.
-    return subprocess.run([sys.executable, "-m", "pytest", "-c", "pyproject.toml", "-q",
-                           "--junitxml=" + str(junitxml), *selected], cwd=ROOT).returncode
+    return subprocess.run(pytest_command(junitxml, selected), cwd=ROOT).returncode
+
+
+def run_pytest_junit(junitxml, extra):
+    """Run one JUnit pytest command with the shared xdist worker budget."""
+    return subprocess.run(pytest_command(junitxml, extra), cwd=ROOT).returncode
 
 
 def require_absent(names):
@@ -223,6 +334,7 @@ def follow_main_check():
     env = {**os.environ, **c004_environment(temp)}
     status = subprocess.run(
         ["uv", "run", "--locked", "python", "-m", "pytest", "-c", "pyproject.toml", "-q",
+         *xdist_args(),
          "--deselect", "tests/test_child_registry.py::test_mutations_all_killed",
          "-o", "junit_logging=system-err", "-o", "junit_log_passing_tests=true",
          "--junitxml=" + str(temp / "follow-main-junit.xml")], cwd=ROOT, check=False,
@@ -250,6 +362,9 @@ def main(argv=None):
     tests = sub.add_parser("pytest")
     tests.add_argument("--junitxml", type=Path, required=True)
     tests.add_argument("--lane", choices=("main", "heavy"))
+    junit = sub.add_parser("pytest-junit")
+    junit.add_argument("--junitxml", type=Path, required=True)
+    junit.add_argument("pytest_args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     if args.command == "resolve-parent":
         expected_id = int(os.environ["PARENT_REPOSITORY_ID"])
@@ -274,6 +389,9 @@ def main(argv=None):
         print("python", ".".join(map(str, sys.version_info[:3])))
     elif args.command == "pytest":
         return run_pytest(args.junitxml, args.lane)
+    elif args.command == "pytest-junit":
+        extra = args.pytest_args[1:] if args.pytest_args[:1] == ["--"] else args.pytest_args
+        return run_pytest_junit(args.junitxml, extra)
     elif args.command == "cache-size":
         cache = subprocess.check_output(["uv", "cache", "dir"], text=True).strip()
         subprocess.run(["du", "-sk", ".venv", cache], cwd=ROOT, check=True)

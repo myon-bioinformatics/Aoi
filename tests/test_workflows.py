@@ -222,7 +222,9 @@ class LabEnvironmentTests(unittest.TestCase):
         self.assertEqual(set(omitted), repo_checks.OMITTED)
         self.assertEqual(len(omitted), len(repo_checks.OMITTED))
         self.assertEqual(lane.count('uv sync --locked --python 3.15'), 1)
-        self.assertEqual(lane.count('uv run --locked --no-sync --python 3.15 pytest'), 1)
+        self.assertEqual(lane.count('uv run --locked --no-sync --python 3.15'), 1)
+        self.assertIn('scripts/ci_checks.py pytest-junit', lane)
+        self.assertIn('-p xdist', (WORKFLOWS_ROOT / 'scripts/ci_checks.py').read_text())
         self.assertNotIn('uv run --locked --python', lane)
         self.assertIn('--require-blueprobe-lab-integration', lane)
         for node in ('test_optional_real_lab_extractor_reuses_all_calendar_rows',
@@ -313,7 +315,7 @@ def test_holdout_job_provisions_node_before_parity_tests():
     setup = job.index('uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce')
     version = job.index("node-version: '26.15.1'", setup)
     guard = job.index('run: python -S scripts/ci_checks.py node-floor', version)
-    suite = job.index('uv run --locked --python 3.14.8 pytest')
+    suite = job.index('uv run --locked --python 3.14.8 python scripts/ci_checks.py pytest-junit')
     assert job.count("uses: actions/setup-node@") == 1
     assert setup < version < guard < suite
     assert 'pythdragoras/tests -k littlebit' in job[suite:]
@@ -540,7 +542,8 @@ def _assert_c004_junit_handoff(workflow):
     assert 'fail-fast: false' in lane
     assert "AOI_C004_REAL_INTEGRATION: '1'" in lane
     assert 'uv run --locked --only-group dev' in lane
-    assert 'python -m pytest -c pyproject.toml -q --noconftest tests/test_ssis_vacuum_real_integration.py' in lane
+    assert 'python scripts/ci_checks.py pytest-junit' in lane
+    assert '--noconftest tests/test_ssis_vacuum_real_integration.py' in lane
     # A passing rejection test still needs its real child-process diagnostic.
     assert '-o junit_logging=system-err' in lane
     assert '-o junit_log_passing_tests=true' in lane
@@ -624,6 +627,7 @@ def test_declarative_primary_ci_keeps_resolver_and_selected_suite_contract(tmp_p
         with patch.object(ci_checks.subprocess, "run", return_value=SimpleNamespace(returncode=7)) as run:
             assert ci_checks.run_pytest(tmp_path / "reports/junit.xml") == 7
             assert run.call_args.args[0][:3] == [sys.executable, "-m", "pytest"]
+            assert "-p" in run.call_args.args[0] and "xdist" in run.call_args.args[0]
             assert run.call_args.args[0][-2:] == retained
             assert ci_checks.run_pytest(tmp_path / "reports/junit.xml", "main") == 7
             assert run.call_args.args[0][-2:] == retained

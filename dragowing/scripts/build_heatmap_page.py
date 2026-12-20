@@ -189,6 +189,14 @@ PAGE = r"""<!doctype html>
       <button type="button" class="ui-button" id="add-col">➕ 列</button>
       <span class="ui-muted">例: <code>=A1+B1</code>・<code>=SUM(A1:C2)</code>・<code>=AVERAGE(A1:A3)*2</code>。式は上の入力欄にそのまま残ります。</span>
     </div>
+    <div class="ui-studio-row hm-actions" role="group" aria-label="🎨 セルの塗り（値の配色とは別）">
+      <input type="hidden" id="cell-paint-draft" data-ui-draft="cell-paint" value="null">
+      <input class="ui-input" id="paint-color" type="color" value="#ffcc00" aria-label="🎨 塗る色">
+      <button type="button" class="ui-button" id="paint-cell" disabled>🎨 塗る</button>
+      <button type="button" class="ui-button" id="unpaint-cell" disabled>🧽 消す</button>
+      <button type="button" class="ui-button" id="unpaint-all" disabled>🧽 すべて</button>
+      <span class="ui-tag" id="paint-target" aria-live="polite">🎯 —</span>
+    </div>
   </details>
 </section>
 
@@ -251,6 +259,9 @@ SCRIPT = r"""(() => {
   const tableTarget = { id: "table" };
   let tableAppearance = {};
   let syncTableAppearance = () => {};
+  let paint = null;                 // 🎨 explicit cell paint (Ironmate's matrix `colors`), in the authored z's places
+  let pick = null;                  // [r, c] of the authored cell that 🎨 paints
+  let view = { transpose: false, flipY: false };
   const tableDefaults = { color: "#2563eb", font: "Meiryo", size: 16 };
   const tableFonts = {
     Meiryo: "Meiryo, メイリオ, sans-serif",
@@ -307,6 +318,7 @@ SCRIPT = r"""(() => {
   }
 
   function clearOutput() {
+    for (const id of ["paint-cell", "unpaint-cell", "unpaint-all"]) el(id).disabled = true;
     el("stats").hidden = true;
     el("legend").hidden = true;
     el("cell-info").hidden = true;
@@ -644,6 +656,23 @@ SCRIPT = r"""(() => {
     return lines.map(row => "| " + row.join(" | ") + " |").join("\n") + "\n";
   }
 
+  // 🎨 Explicit cell paint is Ironmate's matrix `colors`: one #RRGGBB or null per authored cell, kept apart from the values,
+  // the formulas and the value palette. Painting never touches z, and switching the palette never touches the paint.
+  // strict: a saved file must match z exactly; otherwise (a draft, a grown or shrunk sheet) it is fitted to rows × cols.
+  function cellPaint(colors, rows, cols, strict = true) {
+    if (colors === undefined || colors === null) return null;
+    const bad = () => fail("🎨 colors は z と同じ形で、#RRGGBB か null にしてください");
+    if (!Array.isArray(colors) || strict && (colors.length !== rows || colors.some(row => !Array.isArray(row) || row.length !== cols)))
+      return strict ? bad() : null;
+    const out = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
+      const value = Array.isArray(colors[r]) ? colors[r][c] : null;
+      if (value === null || value === undefined || value === "") return null;
+      if (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)) return value.toUpperCase();
+      return strict ? bad() : null;
+    }));
+    return out.some(row => row.some(Boolean)) ? out : null;
+  }
+
   function transformData(data, transpose, flipY) {
     let z = clone(data.z);
     let xlabels = clone(data.xlabels);
@@ -667,13 +696,36 @@ SCRIPT = r"""(() => {
     return entry.name + (el("reverse-palette").checked ? "（反転）" : "");
   }
 
-  function cellColors(data) {
+  const inkOn = fill => ui.contrast(fill, "#000000") >= ui.contrast(fill, "#FFFFFF") ? "#000000" : "#FFFFFF";
+  function cellColors(data) {                                // 🌈 the value palette only: what the paint never changes
     return data.z.map(row => row.map(value => {
       const fill = heatColor(value, data.low, data.high, data.levels);
-      const ink = value === null ? "currentColor"
-        : ui.contrast(fill, "#000000") >= ui.contrast(fill, "#FFFFFF") ? "#000000" : "#FFFFFF";
-      return { fill, ink };
+      return { fill, ink: value === null ? "currentColor" : inkOn(fill) };
     }));
+  }
+
+  function authored(y, x) {                                  // a shown cell's place in the authored z (A1 = [0, 0])
+    const [r, c] = view.transpose ? [x, y] : [y, x];
+    return [view.flipY ? sheet.raw.length - 1 - r : r, c];
+  }
+
+  const paintAt = (y, x) => { const [r, c] = authored(y, x); return paint?.[r]?.[c] ?? null; };
+
+  function pickCell(place) {                                 // 🎯 the cell 🎨 / 🧽 act on, named as in a formula
+    pick = place;
+    const color = pick && paint?.[pick[0]]?.[pick[1]];
+    el("paint-target").textContent = pick ? `🎯 ${colName(pick[1])}${pick[0] + 1}${color ? " 🎨 " + color : ""}` : "🎯 —";
+    el("paint-cell").disabled = el("unpaint-cell").disabled = !(sheet && pick);
+    el("unpaint-all").disabled = !paint;
+  }
+
+  function setPaint(color) {
+    if (!sheet || !pick) return;
+    const rows = sheet.raw.length, cols = sheet.raw[0].length;
+    const next = paint ? paint.map(row => [...row]) : Array.from({ length: rows }, () => Array(cols).fill(null));
+    next[pick[0]][pick[1]] = color;
+    paint = cellPaint(next, rows, cols);
+    draw();
   }
 
   function buildSVG(data, includeAxes, colors) {
@@ -772,13 +824,21 @@ SCRIPT = r"""(() => {
         tabindex: "0",
         "data-cell": `${y},${x}`,
       });
+      const painted = paintAt(y, x);
+      if (painted) {                                         // 🎨 a frame inside the cell: the value colour stays its fill
+        rect.setAttribute("data-paint", painted);
+        append("rect", { x: left + x * cellW + 2, y: top + rowTops[y] + 2, width: cellW - 4, height: rowHeights[y] - 4,
+          fill: "none", stroke: painted, "stroke-width": 4, "pointer-events": "none", "data-paint-cell": `${y},${x}` });
+      }
       const yName = data.ylabels[y], xName = data.xlabels[x];
-      const info = `${yName} / ${xName}: ${value === null ? "欠測 (null)" : value} (${fill === "none" ? "透明" : fill})`;
+      const paintNote = painted ? ` / 🎨 ${painted}` : "";
+      const info = `${yName} / ${xName}: ${value === null ? "欠測 (null)" : value} (${fill === "none" ? "透明" : fill})${paintNote}`;
       append("title", {}, rect).textContent = `${yName} / ${xName} / ${value ?? "欠測"}`;
       const showInfo = () => {
         for (const prev of svg.querySelectorAll("rect[data-selected]")) prev.removeAttribute("data-selected");
         rect.setAttribute("data-selected", "");
-        el("cell-info").textContent = `選択セル — 行: ${yName} / 列: ${xName} / 値: ${value === null ? "欠測 (null)" : value} / 色: ${fill === "none" ? "透明 (none)" : fill}`;
+        el("cell-info").textContent = `選択セル — 行: ${yName} / 列: ${xName} / 値: ${value === null ? "欠測 (null)" : value} / 色: ${fill === "none" ? "透明 (none)" : fill}${paintNote}`;
+        pickCell(authored(y, x));
       };
       rect.addEventListener("click", showInfo);
       rect.addEventListener("focus", showInfo);
@@ -886,9 +946,8 @@ SCRIPT = r"""(() => {
     el("cell-info").hidden = false;
   }
 
-  function renderTable(data, colors, transpose, flipY) {
-    const table = el("data-table"), rows = sheet.raw.length;
-    const original = (y, x) => { const [r, c] = transpose ? [x, y] : [y, x]; return [flipY ? rows - 1 - r : r, c]; };
+  function renderTable(data, colors) {
+    const table = el("data-table"), { transpose } = view, original = authored;
     const th = (text, attrs = {}) => { const cell = document.createElement("th"); cell.textContent = text; Object.assign(cell, attrs); return cell; };
     const letters = document.createElement("tr"), labels = document.createElement("tr");
     letters.append(th(""), th(""));
@@ -914,14 +973,18 @@ SCRIPT = r"""(() => {
         td.title = colName(c) + (r + 1) + (isFormula(written) ? " " + written : "");
         if (isFormula(written)) td.dataset.formula = written;
         if (val === null) td.setAttribute("data-missing", "");
-        else {
-          const { fill, ink } = colors[y][x];
+        const painted = paintAt(y, x), { fill, ink } = colors[y][x];
+        if (painted) {                                       // 🎨 the paint is the cell's own; the value colour is the figure's
+          td.dataset.paint = painted;
+          td.style.backgroundColor = painted;
+          td.style.color = inkOn(painted);
+        } else if (val !== null) {
           td.style.backgroundColor = fill;
           td.style.color = ink;
         }
         const raw = written === null ? "" : String(written);
         td.textContent = shown;
-        td.onfocus = () => { td.textContent = raw; };
+        td.onfocus = () => { td.textContent = raw; pickCell([r, c]); };
         td.onkeydown = event => {
           if (event.isComposing) return;
           if (event.key === "Escape") {
@@ -960,12 +1023,15 @@ SCRIPT = r"""(() => {
   // 📝 PySaiyanWeBoo's records.js keeps every [data-ui-draft] field under SCOPE (restored now, saved on input);
   // a draw also saves what the page itself changed (a sample, the defaults).
   const drafts = ui.bindDrafts(document, { scope: "dragowing-heatmap/2" });
-  const appearanceDraft = el("table-appearance-draft");
+  const appearanceDraft = el("table-appearance-draft"), paintDraft = el("cell-paint-draft");
   try { tableAppearance = tableAppearancePatch(JSON.parse(appearanceDraft.value)); }
   catch { tableAppearance = {}; }
+  try { paint = JSON.parse(paintDraft.value); }             // fitted to the sheet on the first draw
+  catch { paint = null; }
   el("steps-range").value = el("steps").value;
   function saveDraft() {
     appearanceDraft.value = JSON.stringify(tableAppearance);
+    paintDraft.value = JSON.stringify(paint);
     for (const field of drafts) field.dispatchEvent(new Event("input"));
   }
 
@@ -982,7 +1048,27 @@ SCRIPT = r"""(() => {
   el("copy-md").onclick = () => lastState && doCopy(lastState.mdText, "Markdown 表");
   el("add-row").onclick = () => sheet && growSheet(1, 0);
   el("add-col").onclick = () => sheet && growSheet(0, 1);
+  el("paint-cell").onclick = () => setPaint(el("paint-color").value.toUpperCase());
+  el("unpaint-cell").onclick = () => setPaint(null);
+  el("unpaint-all").onclick = () => { paint = null; draw(); };
+
+  // 📂 A saved original carries its appearance and 🎨 colors beside the matrix: they go back into their own state, and
+  // only the matrix into the input text. Checked before anything changes. null: nothing to take apart (the text stays as written).
+  function takeSaved(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value) || !("appearance" in value || "colors" in value)) {
+      tableAppearance = {};
+      paint = null;
+      return null;
+    }
+    const { appearance, colors, ...matrix } = value, z = matrix.z;
+    const nextPaint = cellPaint(colors, Array.isArray(z) ? z.length : 0, Array.isArray(z?.[0]) ? z[0].length : 0);
+    tableAppearance = tableAppearancePatch(appearance);
+    paint = nextPaint;
+    return matrix;
+  }
+  let draftRevision = 0, importSequence = 0;
   function draw() {
+    draftRevision++;
     clearOutput();
     try {
       const paletteLabel = applyPalette();
@@ -993,6 +1079,9 @@ SCRIPT = r"""(() => {
       if (!Array.isArray(raw) || !raw.every(Array.isArray)) fail("行列は行の配列にしてください");
       const evaluated = evaluateSheet(raw);
       sheet = { parsed, raw };
+      paint = cellPaint(paint, raw.length, raw[0].length, false);
+      if (pick && (pick[0] >= raw.length || pick[1] >= raw[0].length)) pick = null;
+      view = { transpose: el("transpose").checked, flipY: el("flip-y").checked };
       let data = ui.matrix(withMatrix(matrixSource, evaluated.values));
       // A view transform never changes the authored formula coordinate system.
       const rawMatrix = { z: clone(raw), x: clone(data.xlabels), y: clone(data.ylabels) };
@@ -1025,21 +1114,25 @@ SCRIPT = r"""(() => {
       const csvText = toCSV(data);
       // Render and persist only established matrix fields in XLSX. The editable
       // original retains its optional presentation metadata in TOON/JSON.
-      const original = Object.keys(tableAppearance).length ? { ...rawMatrix, appearance: { ...tableAppearance } } : rawMatrix;
+      // 🎨 colors is the workbook's own cell fill too (Ironmate's matrix_workbook); the appearance stays in TOON/JSON.
+      const workbook = paint ? { ...rawMatrix, colors: clone(paint) } : rawMatrix;
+      const original = Object.keys(tableAppearance).length ? { ...workbook, appearance: { ...tableAppearance } } : workbook;
       const visible = { z: data.z, x: data.xlabels, y: data.ylabels };
-      lastState = { csvText, mdText: toMarkdown(data), rawMatrix, original, visible };
+      lastState = { csvText, mdText: toMarkdown(data), rawMatrix, workbook, original, visible };
       refreshIntermediate();
       el("xlsx-save").disabled = excelBusy;
       download("heatmap.csv", new Blob([csvText], { type: "text/csv;charset=utf-8" }));
       matrixSave(original);
 
       renderStatsAndLegend(data, paletteLabel);
-      renderTable(data, colors, el("transpose").checked, el("flip-y").checked);
+      renderTable(data, colors);
+      pickCell(pick);
       paintTableAppearance();
       syncTableAppearance();
       el("copy-actions").hidden = false;
       setStatus(`${rows}行 × ${cols}列 · ${paletteLabel} · ${data.levels ? data.levels + "段階" : "連続色"}`
-        + (evaluated.formulas ? ` · 🧮 式 ${evaluated.formulas}` : ""));
+        + (evaluated.formulas ? ` · 🧮 式 ${evaluated.formulas}` : "")
+        + (paint ? ` · 🎨 ${paint.flat().filter(Boolean).length}` : ""));
       saveDraft();
       ui.refreshScroll();
     } catch (error) {
@@ -1061,6 +1154,7 @@ SCRIPT = r"""(() => {
       const sample = SAMPLES[button.dataset.sample];
       if (!sample) return;
       tableAppearance = {};
+      paint = pick = null;
       el("source").value = sample.source;
       el("format").value = sample.format;
       el("zmin").value = "";
@@ -1071,6 +1165,7 @@ SCRIPT = r"""(() => {
 
   el("reset-draft").onclick = () => {
     tableAppearance = {};
+    paint = pick = null;
     el("source").value = DEFAULT_SOURCE;
     el("format").value = "auto";
     el("palette").value = "viridis";
@@ -1115,31 +1210,31 @@ SCRIPT = r"""(() => {
 
   el("xlsx-save").onclick = () => lastState && excelOperation(async () => {
     const snapshot = lastState;
-    const b64 = await excelCall("matrix_to_base64", JSON.stringify(snapshot.rawMatrix));
+    const b64 = await excelCall("matrix_to_base64", JSON.stringify(snapshot.workbook));
     if (snapshot !== lastState) fail("行列が変更されました。もう一度保存してください");
     const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
     const link = document.createElement("a");
     link.download = "heatmap.xlsx";
     link.href = URL.createObjectURL(new Blob([bytes], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
     try { link.click(); } finally { setTimeout(() => URL.revokeObjectURL(link.href), 1000); }
-    setStatus("Excel を保存しました（元の行列順・数式付き）");
+    setStatus("Excel を保存しました（元の行列順・数式・🎨 塗り付き）");
   });
 
-  async function openExcel(file) {
-    const before = el("source").value, format = el("format").value;
+  async function openExcel(file, canApply) {
     const b64 = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result).split(",")[1]);
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(file);
     });
-    const source = JSON.parse(await excelCall("matrix_from_base64", b64));
+    const { colors, ...source } = JSON.parse(await excelCall("matrix_from_base64", b64));
     // Validate before replacing the input/draft. A circular or otherwise
     // unsupported formula keeps the previous source and its output intact.
     ui.matrix(withMatrix(source, evaluateSheet(source.z).values));
-    if (el("source").value !== before || el("format").value !== format)
-      fail("入力が変更されました。もう一度開いてください");
+    const nextPaint = cellPaint(colors, source.z.length, source.z[0].length);   // 🎨 the workbook's own cell fills
+    if (!canApply()) return;
     tableAppearance = {};
+    paint = nextPaint;
     el("source").value = JSON.stringify(source, null, 2);
     el("format").value = "json";
     draw();
@@ -1148,47 +1243,52 @@ SCRIPT = r"""(() => {
   el("file").onchange = async event => {
     const file = event.target.files[0];
     if (!file) return;
+    const sequence = ++importSequence, revision = draftRevision;
+    const source = el("source").value, format = el("format").value;
+    const canApply = () => {
+      if (sequence !== importSequence) return false;
+      if (revision === draftRevision && source === el("source").value && format === el("format").value) return true;
+      setStatus("入力が変更されました。もう一度開いてください", true);
+      return false;
+    };
     try {
       const name = file.name.toLowerCase();
       if (name.endsWith(".xlsx")) {
         await excelOperation(() => {
           if (file.size > 2000000) fail("ファイルは2MB以下にしてください");
-          return openExcel(file);
+          return openExcel(file, canApply);
         });
         return;
       }
       if (file.size > 2000000) fail("ファイルは2MB以下にしてください");
       if (name.endsWith(".toon")) {                    // 📜 a TOON original is read by the host and shown as its JSON
         const value = await toonAsk("parse", await file.text()).catch(() => fail("TOON を読めませんでした（JSON・CSV・Excel は開けます）"));
-        tableAppearance = tableAppearancePatch(value?.appearance);
-        if (Object.keys(tableAppearance).length) {
-          const { appearance, ...matrix } = value;
-          el("source").value = JSON.stringify(matrix, null, 2);
-        } else el("source").value = JSON.stringify(value, null, 2);
+        if (!canApply()) return;
+        el("source").value = JSON.stringify(takeSaved(value) ?? value, null, 2);
         el("format").value = "json";
         draw();
         return;
       }
+      const contents = await file.text();
+      if (!canApply()) return;
       if (name.endsWith(".csv")) el("format").value = "csv";
       else if (name.endsWith(".tsv")) el("format").value = "tsv";
       else if (name.endsWith(".json")) el("format").value = "json";
       else el("format").value = "auto";
-      const contents = await file.text();
       let opened;
       if (name.endsWith(".json")) {
         try { opened = JSON.parse(contents); } catch { /* draw reports invalid JSON */ }
       }
-      tableAppearance = tableAppearancePatch(opened?.appearance);
-      if (Object.keys(tableAppearance).length) {
-        const { appearance, ...matrix } = opened;
-        el("source").value = JSON.stringify(matrix, null, 2);
-      } else el("source").value = contents;
+      const matrix = takeSaved(opened);
+      el("source").value = matrix ? JSON.stringify(matrix, null, 2) : contents;
       draw();
     } catch (error) {
-      clearOutput();
-      setStatus(error.message, true);
+      if (canApply()) {
+        clearOutput();
+        setStatus(error.message, true);
+      }
     } finally {
-      event.target.value = "";
+      if (sequence === importSequence) event.target.value = "";
     }
   };
 

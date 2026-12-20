@@ -139,6 +139,58 @@
       ]
     },
     {
+      "label": "🎨 セルを塗る・🌈 配色を変える（値と式はそのまま）",
+      "url": "/heatmap/index.html",
+      "viewport": "1280x800",
+      "steps": [
+        {
+          "fill": [
+            "#source",
+            "{\"z\":[[2,\"=A1*3\",null],[4,5,\"=SUM(A1:B2)\"]],\"x\":[\"朝\",\"昼\",\"夜\"],\"y\":[\"月\",\"火\"]}"
+          ]
+        },
+        {
+          "click": "form button"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "eval": "document.querySelector('#table-details').scrollIntoView({block: 'center'})"
+        },
+        {
+          "click": "#data-table td[title^='B1']"
+        },
+        {
+          "fill": [
+            "#paint-color",
+            "#ffcc00"
+          ]
+        },
+        {
+          "click": "#paint-cell"
+        },
+        {
+          "frame": {
+            "selector": "#data-table td[data-paint]",
+            "label": "🎨 B1 だけ塗る（値 6・式 =A1*3 はそのまま）"
+          }
+        },
+        {
+          "select": [
+            "#palette",
+            "plasma"
+          ]
+        },
+        {
+          "frame": {
+            "selector": "#data-table td[data-paint]",
+            "label": "🌈 配色を変えても 🎨 と値・式は同じ"
+          }
+        }
+      ]
+    },
+    {
       "label": "📈 Plotly の heatmap を読む",
       "url": "/heatmap/index.html",
       "viewport": "1280x800",

@@ -676,6 +676,63 @@ def check_table_appearance_drafts(browser, origin, html):
     return {"status": "pass", "widths": [320, 1280]}
 
 
+def check_cell_paint(browser, origin, html):
+    """🎨 Painting cells and 🌈 switching the value palette are two operations: neither changes z (numbers and formulas),
+    x, y, the input text or the CSV, and neither changes the other's colours. The paint is Ironmate's matrix ``colors``,
+    in the authored cells' places (it follows a transpose), restored from the draft and from a saved original."""
+    raw = {"z": [[2, "=A1*3", None], [4, 5, "=SUM(A1:B2)"]], "x": ["朝", "昼", "夜"], "y": ["月", "火"]}
+    colors = [[None, "#FFCC00", "#00AA88"], [None, None, None]]
+    for width in (320, 1280):
+        with browser.new_context(viewport={"width": width, "height": 900}) as context:
+            page = context.new_page()
+            page.goto(origin + "/" + html.name)
+            page.locator("#format").select_option("json")
+            page.locator("#source").fill(json.dumps(raw, ensure_ascii=False))
+            page.locator("#draw-btn").click()
+            matrix = page.locator('a[download="matrix.json"]')
+            read = lambda: matrix.evaluate("async a => (await fetch(a.href)).json()")
+            csv = lambda: page.evaluate("""async () => (await fetch(document.querySelector('a[download="heatmap.csv"]').href)).text()""")
+            fills = lambda: page.locator("#view rect[data-cell]").evaluate_all("rs => rs.map(r => r.getAttribute('fill'))")
+            cells = page.locator("#data-table td")
+            text = page.locator("#source").input_value()
+            before = {"csv": csv(), "fills": fills(), "matrix": read()}
+            assert before["matrix"] == raw and page.locator("#paint-cell").is_disabled()
+            for index, color in ((1, "#ffcc00"), (2, "#00aa88")):              # B1 (a formula) and C1 (missing)
+                cells.nth(index).focus()
+                page.locator("#paint-color").fill(color)
+                page.locator("#paint-cell").click()
+            painted = raw | {"colors": colors}
+            assert read() == painted, read()
+            assert csv() == before["csv"] and fills() == before["fills"] and page.locator("#source").input_value() == text
+            assert cells.nth(1).inner_text() == "6" and cells.nth(1).get_attribute("data-formula") == "=A1*3"
+            assert [cells.nth(i).get_attribute("data-paint") for i in range(3)] == [None, "#FFCC00", "#00AA88"]
+            assert page.locator("#view rect[data-paint-cell]").count() == 2 and "🎨 2" in page.locator("#status").inner_text()
+            page.locator("#palette").select_option("plasma")                   # 🌈 values recoloured, paint kept
+            assert fills() != before["fills"] and read() == painted and csv() == before["csv"]
+            assert cells.nth(1).get_attribute("data-paint") == "#FFCC00"
+            page.reload()                                                       # 📝 the draft keeps the paint
+            assert read() == painted and page.locator("#source").input_value() == text
+            page.locator("#transpose").check()                                  # B1 is now the second row's first cell
+            assert read() == painted and cells.nth(2).get_attribute("data-paint") == "#FFCC00"
+            assert cells.nth(2).get_attribute("title").startswith("B1")
+            cells.nth(2).focus()
+            assert page.locator("#paint-target").inner_text() == "🎯 B1 🎨 #FFCC00"
+            page.locator("#unpaint-cell").click()
+            assert read() == raw | {"colors": [[None, None, "#00AA88"], [None, None, None]]}
+            page.locator("#unpaint-all").click()
+            assert read() == raw and page.locator("#view rect[data-paint-cell]").count() == 0
+            saved = page.locator("#file")                                       # 📂 a saved original brings its paint back
+            saved.set_input_files({"name": "painted.json", "mimeType": "application/json",
+                                   "buffer": json.dumps(painted, ensure_ascii=False).encode()})
+            page.wait_for_function("document.querySelector('#data-table td[data-paint]')")
+            assert read() == painted and "colors" not in json.loads(page.locator("#source").input_value())
+            saved.set_input_files({"name": "broken.json", "mimeType": "application/json",
+                                   "buffer": json.dumps(raw | {"colors": [["red"]]}).encode()})
+            page.wait_for_function("document.querySelector('#status').textContent.includes('🎨 colors')")
+            assert page.locator("#status").get_attribute("data-error") is not None
+    return {"status": "pass", "widths": [320, 1280], "colors": colors}
+
+
 def check_excel(browser, html, output):
     """One real PSWB Python room and XLSX edit/import cycle; no mocked writer."""
     from btk import serve_static
@@ -724,6 +781,11 @@ def check_excel(browser, html, output):
             page.locator("#flip-y").check()
             expected = ",火,月\n朝,-2.5,1\n昼,-3,\n夜,,-4.5\n"
             assert csv() == expected and not requests, "ordinary draw started Python"
+            page.locator("#data-table td").first.focus()                        # 🎨 shown top left = authored A2
+            page.locator("#paint-color").fill("#3366ff")
+            page.locator("#paint-cell").click()
+            matrix = matrix | {"colors": [[None, None, None], ["#3366FF", None, None]]}
+            assert csv() == expected and not requests, "painting a cell started Python or changed the values"
             with page.expect_download(timeout=200_000) as downloaded:
                 page.locator("#xlsx-save").click()
             workbook = output / "heatmap-formulas.xlsx"
@@ -734,7 +796,8 @@ def check_excel(browser, html, output):
             page.locator("#draw-btn").click()
             page.locator("#file").set_input_files(str(workbook))
             page.wait_for_function("!document.querySelector('#file').disabled", timeout=30_000)
-            assert json.loads(page.locator("#source").input_value()) == matrix
+            assert json.loads(page.locator("#source").input_value()) | {"colors": matrix["colors"]} == matrix
+            assert page.locator("#data-table td").first.get_attribute("data-paint") == "#3366FF"
             assert csv() == expected and page.locator("#status").get_attribute("data-error") is None
             original = page.locator("#source").input_value()
             cyclic = {"z": [["=B1", "=A1"]], "x": [0, 1], "y": [0]}
@@ -859,6 +922,7 @@ def main():
             with serve_static(args.html.resolve().parent) as origin:
                 report["tsv_drafts"] = check_tsv_drafts(browser, origin, args.html)
                 report["table_appearance_drafts"] = check_table_appearance_drafts(browser, origin, args.html)
+                report["cell_paint"] = check_cell_paint(browser, origin, args.html)
             report["excel"] = check_excel(browser, args.html, args.out)
             browser.close()
             assert sum('layout_receipt_policy' in case for case in report['cases']) == 4

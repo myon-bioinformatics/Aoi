@@ -670,3 +670,56 @@ def test_pythagorean_balance_boundaries_scale_and_symmetry():
                            (1, 2, float("inf"))]:
         with pytest.raises(ValueError):
             ep.pythagorean_balance(a, b, exponent=exponent)
+
+
+def test_nagoyaction_observed_budget_conditions_handoff():
+    # Observed values, not a new benchmark:
+    # NagoyAction run 50548792357, attempt 1, artifact 17333898231,
+    # localci-budget.json in ZIP sha256
+    # 5c325ac87cbf3b1a17297dafe73209e69a9c1922d4d53268aae1138b5317ca0c.
+    # The six runs share one producer context. They have no pair IDs;
+    # compare group summaries, not invented paired differences.
+    provider = _cli_args.load_vendored("saka_test_nagoya_conditions", ROOT / "vendor/conditions.py")
+    observed = {
+        "repository": "myon-bioinformatics/NagoyAction",
+        "run_id": "50548792357", "run_attempt": "1", "job": "local-ci",
+        "github_event_sha": "3cd2ae1aa2ecf75cf384f27114cde5160e8cc5ae",
+        "scope": "localci-budget/linkcheck-child-cpu/1",
+        "probe_sha256": "b72677945bc4a2a257c0ebaa9a83a71071f588f46695cbc387ec90d9a03a9859",
+        "test_source_sha256": "118e3e4029ea99d912cc14383ff6e29ba42c4afee325b07369e838ede247e8ef",
+        "dependency_lock_sha256": "a48805e38e200d97d6c315013483aed6a327b5b07489919cff61f5f2c3be3cd1",
+        "runner_provider_sha256": "bd1f71947927a8712b0c3bc5611e3825631cf185d9a37e9f7e9d934d55b447c9",
+        "runner_os": "Linux", "runner_arch": "X64",
+        "image_version": "20261214.36.1",
+        "python_version": "3.12.16 (main, Dec 15 2026, 20:41:48) [Clang 23.1.3 ]",
+        "unit": "s", "seed": 7, "rounds": 4, "baseline_check_count": 36,
+    }
+    declared = {key: {"col": key, "op": "==", "value": value}
+                for key, value in observed.items()}
+    runs = [
+        (1, 3.527307373999996), (2, 2.368214479999999),
+        (2, 2.2986129579999997), (1, 3.5651028879999984),
+        (1, 3.5806530129999956), (2, 2.3392219110000028),
+    ]
+    assert all(value is True for value in provider.compare_conditions(observed, declared).values())
+    serial = ep.describe([wall for workers, wall in runs if workers == 1])
+    parallel = ep.describe([wall for workers, wall in runs if workers == 2])
+    assert serial["count"] == parallel["count"] == 3
+    assert serial["median"] == pytest.approx(3.5651028879999984)
+    assert parallel["median"] == pytest.approx(2.3392219110000028)
+    # Explicit synthetic negative cases; neither represents a measured rerun.
+    contexts = [
+        ("observed", observed),
+        ("different_attempt", {**observed, "run_attempt": "2"}),
+        ("missing_provider", {k: v for k, v in observed.items() if k != "runner_provider_sha256"}),
+    ]
+    statuses = []
+    for identifier, facts in contexts:
+        verdicts = provider.compare_conditions(facts, declared).values()
+        comparable = False if False in verdicts else None if None in verdicts else True
+        outcome = parallel["median"] < serial["median"] if comparable is True else None
+        statuses.append((identifier, comparable, outcome))
+    summary = ep.conditional_observed_proportion(statuses)
+    assert summary["cells"]["true"]["true"] == 1
+    assert summary["cells"]["false"]["unknown"] == 1
+    assert summary["cells"]["unknown"]["unknown"] == 1

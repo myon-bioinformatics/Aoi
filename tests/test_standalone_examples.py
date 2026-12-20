@@ -118,6 +118,30 @@ class GenericLittleBitTest(unittest.TestCase):
             b = [rng.uniform(-1, 1) for _ in range(m)]
             self.assertTrue(np.allclose(generic.lstsq(M, b), np.linalg.lstsq(np.array(M), b, rcond=None)[0], atol=1e-9))
 
+    def test_regularized_projection_recovers_basis_coefficients(self):
+        import numpy as np
+        import pythdragoras as generic
+        mean = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+        basis = [[[1.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]]
+        vertices = generic.linear_basis_vertices(mean, basis, [0.5])
+        fit = generic.project_on_linear_vertex_basis(vertices, mean, basis)
+        self.assertAlmostEqual(fit["coefficients"][0], 0.5, places=9)
+        self.assertAlmostEqual(fit["reconstruction"][0][0], 0.5, places=9)
+        normals = generic.vertex_normals(mean, [(0, 1, 2)])
+        self.assertGreater(normals[0][2], 0.99)
+        A = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]
+        b = [1.0, 2.0, 2.5]
+        gamma = 0.25
+        scale = (gamma + 1e-16) ** 0.5
+        stacked = np.vstack([A, scale * np.eye(2)])
+        target = np.concatenate([b, [0.0, 0.0]])
+        expected = np.linalg.lstsq(stacked, target, rcond=None)[0]
+        self.assertTrue(np.allclose(generic.regularized_lstsq(A, b, gamma), expected, atol=1e-9))
+        with self.assertRaises(ValueError):
+            generic.regularized_lstsq(A, b, -1.0)
+        with self.assertRaises(ValueError):
+            generic.project_on_linear_vertex_basis([[0.0, 0.0, 0.0]], mean, basis)
+
     def test_overlap_bounds_contain_the_true_inner_products(self):
         import random
         import pythdragoras as generic

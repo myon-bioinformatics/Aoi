@@ -712,19 +712,6 @@ LINE_COLOR = "#9aa0a6"
 # メイリオは再配布できないので、フォントファイルは同梱しない。
 FONT = "Meiryo, メイリオ, sans-serif"
 
-# Plotly の Viridis を ``to_dict()`` したときと同じ段。
-_VIRIDIS_SCALE = [
-    [0.0, "#440154"],
-    [0.1111111111111111, "#482878"],
-    [0.2222222222222222, "#3e4989"],
-    [0.3333333333333333, "#31688e"],
-    [0.4444444444444444, "#26828e"],
-    [0.5555555555555556, "#1f9e89"],
-    [0.6666666666666666, "#35b779"],
-    [0.7777777777777778, "#6ece58"],
-    [0.8888888888888888, "#b5de2b"],
-    [1.0, "#fde725"],
-]
 
 
 def class_mark(upper) -> tuple[str, str]:
@@ -1011,7 +998,7 @@ def heatmap_figure(rows: list[dict], column: str = "wins_vs_pythag", team_order=
         texttemplate="%{text}",
         textfont=dict(family=FONT, size=14, color="#1a1a1a"),
         customdata=custom,
-        colorscale=_VIRIDIS_SCALE,
+        colorscale="Viridis",   # 🎨 Plotly・plotly_min の名前付きの Viridis（10 段の写しを持たない）
         zmin=zmin,
         zmax=zmax,
         zsmooth=False,

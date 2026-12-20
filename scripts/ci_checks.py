@@ -166,11 +166,14 @@ def xdist_args(workers: int | None = None) -> list[str]:
     return ["-p", "xdist", "-n", str(count), "--dist", "load"]
 
 
-def pytest_command(junitxml, extra, *, workers=None, serial=False):
+def pytest_command(junitxml, extra, *, workers=None, serial=False, config="pyproject.toml"):
     junitxml = Path(junitxml)
     junitxml.parent.mkdir(parents=True, exist_ok=True)
     parallel = [] if serial else xdist_args(workers)
-    return [sys.executable, "-m", "pytest", "-c", "pyproject.toml", "-q",
+    # The dedicated lab command omits -c so pytest keeps BlueProbe's rootdir.
+    # Its gate matches node IDs such as tests/test_....py, not blueprobe/tests/....
+    config_args = ["-c", config] if config else []
+    return [sys.executable, "-m", "pytest", *config_args, "-q",
             *parallel, "--junitxml=" + str(junitxml), *extra]
 
 
@@ -261,8 +264,14 @@ def run_pytest_junit(junitxml, extra, *, serial=False):
     serial keeps the tests in this process. The BlueProbe lab gate records
     required node IDs in pytest_runtest_makereport, which xdist workers do
     not share with the controller sessionfinish check.
+
+    This command does not inject Aoi's pyproject.toml. Callers that already
+    selected that config pass -c themselves. The lab gate needs the rootdir
+    pytest chooses from the BlueProbe test paths.
     """
-    return subprocess.run(pytest_command(junitxml, extra, serial=serial), cwd=ROOT).returncode
+    return subprocess.run(
+        pytest_command(junitxml, extra, serial=serial, config=None), cwd=ROOT,
+    ).returncode
 
 
 def require_absent(names):

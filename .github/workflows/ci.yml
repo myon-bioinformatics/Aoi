@@ -270,7 +270,7 @@ jobs:
           uv run --locked --only-group dev --python ${{ matrix.python }}
           python scripts/ci_checks.py pytest-junit
           --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml
-          -- --noconftest tests/test_ssis_vacuum_real_integration.py
+          -- -c pyproject.toml --noconftest tests/test_ssis_vacuum_real_integration.py
           -o junit_logging=system-err -o junit_log_passing_tests=true
       - name: Match required C004 cases and original receipts to this checkout
         run: python -S scripts/ci_checks.py verify-c004 --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml

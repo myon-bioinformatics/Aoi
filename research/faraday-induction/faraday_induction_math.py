@@ -30,9 +30,9 @@ BAR_L = 0.25
 SPEED = 1.5
 X0 = 0.80
 
-# Optional --ssis pin: SciSeqInfSuites PR #316 head. After #316 lands, the
-# merge SHA is also acceptable. --ssis still loads whatever checkout is given.
-SSIS_FARADAY_SHA = "d0a314508ac5340dbad01f4f4c957db2a131b373"
+# Optional --ssis pin: SciSeqInfSuites PR #316 merge on main.
+# --ssis still loads whatever checkout is given.
+SSIS_FARADAY_SHA = "c85112f08787e801503bde4afd5485b506240596"
 
 
 def flux_uniform(*, b_field: float, area: float, theta: float) -> float:
@@ -247,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help=(
             "SciSeqInfSuites root with ssislib/faraday_induction_reference.py "
-            f"(optional; preferred SHA {SSIS_FARADAY_SHA[:8]}, PR #316 head)"
+            f"(optional; preferred SHA {SSIS_FARADAY_SHA[:8]}, PR #316 merge)"
         ),
     )
     args = parser.parse_args(argv)

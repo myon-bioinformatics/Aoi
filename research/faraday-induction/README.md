@@ -14,7 +14,7 @@ X [@cosmosarcive](https://x.com/cosmosarcive/status/2134148468969025800) のフ�
 | Capability | Canonical owner | Notes |
 |---|---|---|
 | Flux and \(\mathrm{d}\Phi/\mathrm{d}t\) identities | **Aoi** `research/faraday-induction/` | This package |
-| Physics closed forms \(\varepsilon=-N\mathrm{d}\Phi/\mathrm{d}t\), \(BLv\), solenoid \(L\), generator emf | [SciSeqInfSuites `faraday_induction_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/d0a314508ac5340dbad01f4f4c957db2a131b373/ssislib/faraday_induction_reference.py) | Pin PR head [`d0a31450`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/d0a314508ac5340dbad01f4f4c957db2a131b373) ([PR #316](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/316)). After #316 lands, the merge SHA is also acceptable. Optional `--ssis` cross-check. |
+| Physics closed forms \(\varepsilon=-N\mathrm{d}\Phi/\mathrm{d}t\), \(BLv\), solenoid \(L\), generator emf | [SciSeqInfSuites `faraday_induction_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/c85112f08787e801503bde4afd5485b506240596/ssislib/faraday_induction_reference.py) | Pin merge SHA [`c85112f0`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/c85112f08787e801503bde4afd5485b506240596) ([PR #316](https://github.com/myon-bioinformatics/SciSeqInfSuites/pull/316)). Optional `--ssis` cross-check. |
 | Induced-loop entry braking (different model) | SSIS `induced_loop_entry` in `exam_science_wave_induced_loop_jeans.py` @ [`54c300e7`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/54c300e7282e02adf8fb5c93a94719b7ec34e91d) | **Not duplicated** |
 | Grad / curl / flux-as-surface-integral | Aoi [`research/vector-derivatives`](../vector-derivatives/README.md), [`research/integral-types`](../integral-types/README.md) | **Not duplicated** |
 
@@ -40,7 +40,7 @@ X [@cosmosarcive](https://x.com/cosmosarcive/status/2134148468969025800) のフ�
 python3 -S research/faraday-induction/faraday_induction_math.py --check
 ```
 
-Sibling SciSeqInfSuites at preferred SHA `d0a314508ac5340dbad01f4f4c957db2a131b373` (PR #316 head), or the merge SHA after #316 lands:
+Sibling SciSeqInfSuites at preferred SHA `c85112f08787e801503bde4afd5485b506240596` (PR #316 merge):
 
 ```sh
 python3 -S research/faraday-induction/faraday_induction_math.py \

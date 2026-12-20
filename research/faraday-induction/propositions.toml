@@ -1,8 +1,8 @@
 # Faraday induction calculus propositions (pre-registered).
 # Source: https://x.com/cosmosarcive/status/2134148468969025800
 # Derivative identities only. Physics closed forms → SciSeqInfSuites
-# faraday_induction_reference @ d0a31450 (PR #316 head), or the merge SHA
-# after #316 lands. Optional --ssis cross-check. Stdlib only. No animation. No FFSS.
+# faraday_induction_reference @ c85112f0 (PR #316 merge).
+# Optional --ssis cross-check. Stdlib only. No animation. No FFSS.
 
 [[proposition]]
 id = "FI1"

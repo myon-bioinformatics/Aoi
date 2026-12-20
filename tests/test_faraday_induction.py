@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/faraday-induction/faraday_induction_math.py"
-# Optional sibling checkout pinned in README (SSIS PR #316 head).
+# Optional sibling checkout pinned in README (SSIS PR #316 merge).
 SSIS_ROOT = Path(os.environ.get("AOI_SSIS_ROOT", "/tmp/ssis-faraday"))
 
 _STUB_SSIS = textwrap.dedent(

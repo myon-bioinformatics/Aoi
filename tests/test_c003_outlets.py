@@ -293,3 +293,14 @@ def test_judge_exit_codes(tmp_path, monkeypatch):
     assert {p.name for p in tmp_path.iterdir()} == {"propositions.jsonl", "objections.md", "index.md", "ledger.jsonl"}
     assert judge_mod.main([]) == 4  # 最初に 0 でない命題（O6 の対偶が 0 件で保留）
     assert reads == [units_path, units_path]
+
+
+def test_c003_benchmark_scope_is_explicit_and_defaults_to_reuse(monkeypatch):
+    monkeypatch.delenv("AOI_C003_BENCH_SCOPE", raising=False)
+    assert _c003_fixture_scope(fixture_name="c003_verdicts", config=None) == "module"
+    for scope in ("function", "module"):
+        monkeypatch.setenv("AOI_C003_BENCH_SCOPE", scope)
+        assert _c003_fixture_scope(fixture_name="c003_verdicts", config=None) == scope
+    monkeypatch.setenv("AOI_C003_BENCH_SCOPE", "session")
+    with pytest.raises(ValueError, match="invalid C003 benchmark fixture scope"):
+        _c003_fixture_scope(fixture_name="c003_verdicts", config=None)

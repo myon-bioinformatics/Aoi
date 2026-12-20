@@ -363,3 +363,70 @@ print(json.dumps(out))
         assert {key: kept[key] for key in ("z", "x", "y")} == matrix          # 🧮 values and formulas untouched
         assert kept.get("colors") == sent.get("colors")                        # 🎨 the paint is exactly what was set
         assert views(kept) == plain                                            # 🌈 the drawn values are the same
+
+IMPORTS = r"""
+const assert = require("node:assert/strict");
+const script = process.argv[1];
+const chunk = (start, end) => script.slice(script.indexOf(start), script.indexOf(end, script.indexOf(start)));
+const fields = { source: {value: '{"z":[[2,"=A1*3",null]]}'}, format: {value: "json"}, file: {} };
+const el = id => fields[id];
+let paint = null, tableAppearance = {}, drawCount = 0, cleared = 0, status = [];
+let draftRevision = 0, importSequence = 0;
+const draw = () => { drawCount++; draftRevision++; };
+const clearOutput = () => { cleared++; };
+const setStatus = (message, error) => status.push({message, error});
+const fail = text => { throw Error(text); };
+const tableAppearancePatch = value => value || {};
+const waiting = new Map();
+const toonAsk = (op, text) => new Promise((resolve, reject) => waiting.set(text, {resolve, reject}));
+const begin = text => {
+  const pending = fields.file.onchange({target: {files: [{name: "matrix.toon", size: 10, text: async () => text}]}});
+  return {pending};
+};
+eval(chunk("  function cellPaint(", "  function transformData(") +
+     chunk("  function takeSaved(", script.includes("  let draftRevision") ? "  let draftRevision" : "  function draw(") +
+     chunk('  el("file").onchange', "\n  draw();\n})();"));
+
+(async () => {
+  const parsed = {z:[[2, "=A1*3", null]], colors:[[null, "#008800", "#123456"]]};
+  const roundtrip = begin("initial");
+  await Promise.resolve();
+  waiting.get("initial").resolve(parsed);
+  await roundtrip.pending;
+  assert.deepEqual(JSON.parse(el("source").value).z, parsed.z);
+  assert.deepEqual(paint, parsed.colors);
+
+  const editing = begin("editing");
+  await Promise.resolve();
+  el("source").value = '{"z":[[2,"=A1*4",null]]}';
+  waiting.get("editing").resolve(parsed);
+  await editing.pending;
+  assert.equal(JSON.parse(el("source").value).z[0][1], "=A1*4");
+
+  const painting = begin("painting");
+  await Promise.resolve();
+  paint = [[null, "#AA7700", "#123456"]];
+  draw();
+  waiting.get("painting").resolve(parsed);
+  await painting.pending;
+  assert.equal(paint[0][1], "#AA7700");
+
+  const oldest = begin("oldest");
+  await Promise.resolve();
+  const newest = begin("newest");
+  await Promise.resolve();
+  waiting.get("newest").resolve(parsed);
+  await newest.pending;
+  waiting.get("oldest").reject(Error("old parse failed"));
+  await oldest.pending;
+  assert.deepEqual(paint, parsed.colors);
+  assert.equal(cleared, 0);
+  assert.equal(drawCount, 3);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_delayed_import_keeps_newer_formula_paint_and_file(page_html):
+    script = page_html.rsplit('<script type="module">', 1)[-1]
+    subprocess.run(["node", "-e", IMPORTS, script], capture_output=True, text=True, check=True)

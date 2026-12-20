@@ -1066,7 +1066,9 @@ SCRIPT = r"""(() => {
     paint = nextPaint;
     return matrix;
   }
+  let draftRevision = 0, importSequence = 0;
   function draw() {
+    draftRevision++;
     clearOutput();
     try {
       const paletteLabel = applyPalette();
@@ -1218,8 +1220,7 @@ SCRIPT = r"""(() => {
     setStatus("Excel を保存しました（元の行列順・数式・🎨 塗り付き）");
   });
 
-  async function openExcel(file) {
-    const before = el("source").value, format = el("format").value;
+  async function openExcel(file, canApply) {
     const b64 = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result).split(",")[1]);
@@ -1231,8 +1232,7 @@ SCRIPT = r"""(() => {
     // unsupported formula keeps the previous source and its output intact.
     ui.matrix(withMatrix(source, evaluateSheet(source.z).values));
     const nextPaint = cellPaint(colors, source.z.length, source.z[0].length);   // 🎨 the workbook's own cell fills
-    if (el("source").value !== before || el("format").value !== format)
-      fail("入力が変更されました。もう一度開いてください");
+    if (!canApply()) return;
     tableAppearance = {};
     paint = nextPaint;
     el("source").value = JSON.stringify(source, null, 2);
@@ -1243,28 +1243,38 @@ SCRIPT = r"""(() => {
   el("file").onchange = async event => {
     const file = event.target.files[0];
     if (!file) return;
+    const sequence = ++importSequence, revision = draftRevision;
+    const source = el("source").value, format = el("format").value;
+    const canApply = () => {
+      if (sequence !== importSequence) return false;
+      if (revision === draftRevision && source === el("source").value && format === el("format").value) return true;
+      setStatus("入力が変更されました。もう一度開いてください", true);
+      return false;
+    };
     try {
       const name = file.name.toLowerCase();
       if (name.endsWith(".xlsx")) {
         await excelOperation(() => {
           if (file.size > 2000000) fail("ファイルは2MB以下にしてください");
-          return openExcel(file);
+          return openExcel(file, canApply);
         });
         return;
       }
       if (file.size > 2000000) fail("ファイルは2MB以下にしてください");
       if (name.endsWith(".toon")) {                    // 📜 a TOON original is read by the host and shown as its JSON
         const value = await toonAsk("parse", await file.text()).catch(() => fail("TOON を読めませんでした（JSON・CSV・Excel は開けます）"));
+        if (!canApply()) return;
         el("source").value = JSON.stringify(takeSaved(value) ?? value, null, 2);
         el("format").value = "json";
         draw();
         return;
       }
+      const contents = await file.text();
+      if (!canApply()) return;
       if (name.endsWith(".csv")) el("format").value = "csv";
       else if (name.endsWith(".tsv")) el("format").value = "tsv";
       else if (name.endsWith(".json")) el("format").value = "json";
       else el("format").value = "auto";
-      const contents = await file.text();
       let opened;
       if (name.endsWith(".json")) {
         try { opened = JSON.parse(contents); } catch { /* draw reports invalid JSON */ }
@@ -1273,10 +1283,12 @@ SCRIPT = r"""(() => {
       el("source").value = matrix ? JSON.stringify(matrix, null, 2) : contents;
       draw();
     } catch (error) {
-      clearOutput();
-      setStatus(error.message, true);
+      if (canApply()) {
+        clearOutput();
+        setStatus(error.message, true);
+      }
     } finally {
-      event.target.value = "";
+      if (sequence === importSequence) event.target.value = "";
     }
   };
 

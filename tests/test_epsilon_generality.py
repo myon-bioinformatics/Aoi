@@ -1427,7 +1427,8 @@ def test_render_without_changes_says_none_in_both_sections(tmp_path, staple_cli_
 # SYNTHETIC: 合成の入力で、乱数の選び方（A×10^-N の形・範囲・種で決まること）、基準値のつなぎ方、乱数の ε を足したときの判定と書き出しを確かめる。
 # 結論には使わない。
 #
-# 乱数の種: 環境変数 EPS_COEF_SEED（省略すると実行ごとに変わる）。失敗したときは、メッセージの EPS_COEF_SEED=... を渡せば同じ値で再現する。
+# 乱数の種: 環境変数 EPS_COEF_SEED（省略すると実行ごとに変わる）。xdist では同一 run UID から全 worker の種を揃える。
+# 失敗したときは、メッセージの EPS_COEF_SEED=... を渡せば同じ値で再現する。
 # どの種でも成り立つ性質だけを確かめている（種によって通ったり落ちたりする確認は置かない）。
 
 
@@ -1437,12 +1438,34 @@ sys.modules["eps_generality"] = random_gen
 random_spec.loader.exec_module(random_gen)
 random_sa, random_trial = random_gen.load_modules(ROOT)
 
-COEF_SEED = os.environ.get("EPS_COEF_SEED") or str(secrets.randbelow(10**9))
+def _coefficient_seed(environ):
+    if seed := environ.get("EPS_COEF_SEED"):
+        return seed
+    if run_uid := environ.get("PYTEST_XDIST_TESTRUNUID"):
+        # xdist sets the same UID before collection in every worker. Derive a
+        # replayable seed from it, rather than sampling independently per worker.
+        return str(int.from_bytes(hashlib.sha256(run_uid.encode("utf-8")).digest(), "big") % 10**9)
+    return str(secrets.randbelow(10**9))
+
+
+COEF_SEED = _coefficient_seed(os.environ)
 WHY = f"EPS_COEF_SEED={COEF_SEED}"
 SEEDS = (COEF_SEED, "1", "2", "20261026")          # 乱数の種（先頭だけ実行ごとに変わる）
 
 
 # ---- 乱数の選び方 ----------------------------------------------------------------------------------------------------------
+def test_coefficient_seed_is_shared_within_xdist_run_and_replayable(monkeypatch):
+    monkeypatch.setattr(secrets, "randbelow", lambda limit: 73)
+    run = {"PYTEST_XDIST_TESTRUNUID": "run-1"}
+    seed = _coefficient_seed(dict(run, PYTEST_XDIST_WORKER="gw0"))
+    assert seed == _coefficient_seed(dict(run, PYTEST_XDIST_WORKER="gw3"))
+    assert seed != _coefficient_seed({"PYTEST_XDIST_TESTRUNUID": "run-2"})
+    assert 0 <= int(seed) < 10**9
+    assert _coefficient_seed(dict(run, EPS_COEF_SEED="20261026")) == "20261026"
+    assert _coefficient_seed(dict(run, EPS_COEF_SEED="")) == seed
+    assert _coefficient_seed({}) == "73"
+
+
 @pytest.mark.parametrize("seed", SEEDS)
 def test_random_eps_are_A_times_power_of_ten_with_three_digits_and_N_from_3(seed):
     d = random_gen.draw_coefficients(6, seed, "eps")

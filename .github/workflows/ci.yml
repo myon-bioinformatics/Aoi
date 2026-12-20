@@ -294,6 +294,8 @@ jobs:
           tests/test_golden_spiral.py::GoldenSpiralTests::test_ssis_crosscheck_passes
           tests/test_rotational_damping.py::RotationalDampingTests::test_ssis_crosscheck_passes
           tests/test_physics_root_identities.py::PhysicsRootIdentitiesTests::test_ssis_crosscheck_passes
+          tests/test_physics_root_identities_2.py::PhysicsRootIdentities2Tests::test_ssis_crosscheck_passes
+          tests/test_physics_root_identities_3.py::PhysicsRootIdentities3Tests::test_ssis_crosscheck_passes
           -o junit_logging=system-err -o junit_log_passing_tests=true
       - name: Match required C004 cases and original receipts to this checkout
         run: python -S scripts/ci_checks.py verify-c004 --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml

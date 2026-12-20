@@ -285,6 +285,9 @@ jobs:
           python scripts/ci_checks.py pytest-junit
           --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml
           -- -c pyproject.toml --noconftest tests/test_ssis_vacuum_real_integration.py
+          tests/test_afir.py::AfirTests::test_ssis_crosscheck_passes
+          tests/test_poisson_ratio.py::PoissonRatioTests::test_ssis_crosscheck_passes
+          tests/test_fresnel_spiral.py::FresnelSpiralTests::test_ssis_crosscheck_passes
           -o junit_logging=system-err -o junit_log_passing_tests=true
       - name: Match required C004 cases and original receipts to this checkout
         run: python -S scripts/ci_checks.py verify-c004 --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml

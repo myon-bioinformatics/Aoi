@@ -28,11 +28,11 @@
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 1235
+      "line": 1222
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 1225
+      "line": 1212
     },
     {
       "file": "nagoyaction/vendor/aoi/scripts/shrink_polars.py",
@@ -294,16 +294,16 @@
       "import_sites": 1
     },
     "numpy": {
-      "attribute_uses": 336,
+      "attribute_uses": 347,
       "attributes": {
         "__version__": 2,
         "abs": 9,
-        "allclose": 6,
+        "allclose": 8,
         "any": 2,
         "arange": 7,
         "argpartition": 1,
         "argsort": 2,
-        "array": 39,
+        "array": 42,
         "array_equal": 3,
         "asarray": 5,
         "ascontiguousarray": 1,
@@ -312,7 +312,7 @@
         "ceil": 1,
         "clip": 4,
         "column_stack": 7,
-        "concatenate": 8,
+        "concatenate": 9,
         "corrcoef": 3,
         "diag": 1,
         "divide": 1,
@@ -320,6 +320,7 @@
         "empty": 3,
         "errstate": 2,
         "exp": 2,
+        "eye": 2,
         "flatnonzero": 1,
         "float32": 4,
         "float64": 24,
@@ -334,9 +335,10 @@
         "integer": 1,
         "isfinite": 1,
         "linalg.LinAlgError": 3,
-        "linalg.lstsq": 8,
+        "linalg.lstsq": 9,
         "linalg.norm": 6,
         "linalg.pinv": 1,
+        "linalg.solve": 1,
         "linalg.svd": 3,
         "log": 13,
         "longdouble": 1,
@@ -364,6 +366,7 @@
         "triu_indices": 2,
         "uint8": 2,
         "unpackbits": 2,
+        "vstack": 1,
         "where": 13,
         "zeros": 15,
         "zeros_like": 1
@@ -387,16 +390,16 @@
           "import_sites": 3
         },
         "pythdragoras": {
-          "attribute_uses": 207,
+          "attribute_uses": 218,
           "attributes": {
             "__version__": 2,
             "abs": 8,
-            "allclose": 3,
+            "allclose": 5,
             "any": 1,
             "arange": 7,
             "argpartition": 1,
             "argsort": 1,
-            "array": 18,
+            "array": 21,
             "array_equal": 2,
             "asarray": 4,
             "ascontiguousarray": 1,
@@ -404,11 +407,12 @@
             "bool_": 1,
             "ceil": 1,
             "clip": 4,
-            "concatenate": 3,
+            "concatenate": 4,
             "diag": 1,
             "einsum": 1,
             "empty": 2,
             "errstate": 2,
+            "eye": 2,
             "flatnonzero": 1,
             "float64": 24,
             "floating": 1,
@@ -420,9 +424,10 @@
             "int64": 12,
             "integer": 1,
             "isfinite": 1,
-            "linalg.lstsq": 2,
+            "linalg.lstsq": 3,
             "linalg.norm": 2,
             "linalg.pinv": 1,
+            "linalg.solve": 1,
             "linalg.svd": 2,
             "maximum": 7,
             "meshgrid": 1,
@@ -444,12 +449,13 @@
             "triu_indices": 2,
             "uint8": 2,
             "unpackbits": 2,
+            "vstack": 1,
             "where": 9,
             "zeros": 11
           },
           "dynamic_import_sites": 0,
           "files": 10,
-          "import_sites": 16
+          "import_sites": 18
         },
         "queryu": {
           "attribute_uses": 33,
@@ -528,10 +534,10 @@
           "name": "numpy"
         }
       ],
-      "distinct_attributes": 71,
+      "distinct_attributes": 74,
       "dynamic_import_sites": 0,
       "files": 17,
-      "import_sites": 23
+      "import_sites": 25
     },
     "ontautology": {
       "attribute_uses": 5,
@@ -1032,13 +1038,13 @@
       "import_sites": 5
     },
     "pytest": {
-      "attribute_uses": 1682,
+      "attribute_uses": 1684,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
         "StashKey": 1,
         "UsageError": 13,
-        "approx": 444,
+        "approx": 446,
         "fail": 47,
         "fixture": 56,
         "hookimpl": 1,
@@ -1140,10 +1146,10 @@
           "import_sites": 10
         },
         "sakanalytics": {
-          "attribute_uses": 514,
+          "attribute_uses": 516,
           "attributes": {
             "UsageError": 2,
-            "approx": 280,
+            "approx": 282,
             "fixture": 7,
             "importorskip": 1,
             "mark.parametrize": 87,
@@ -2766,15 +2772,19 @@
     {
       "attributes": {
         "abs": 2,
-        "allclose": 3,
-        "array": 7,
+        "allclose": 5,
+        "array": 10,
+        "concatenate": 1,
         "diag": 1,
-        "linalg.lstsq": 1,
-        "linalg.svd": 1
+        "eye": 2,
+        "linalg.lstsq": 2,
+        "linalg.solve": 1,
+        "linalg.svd": 1,
+        "vstack": 1
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_standalone_examples.py",
-      "import_sites": 2,
+      "import_sites": 4,
       "package": "numpy",
       "tree": "pythdragoras"
     },
@@ -3290,7 +3300,7 @@
     },
     {
       "attributes": {
-        "approx": 18,
+        "approx": 20,
         "mark.parametrize": 13,
         "raises": 14
       },

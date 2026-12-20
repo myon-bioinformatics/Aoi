@@ -139,7 +139,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: junit-py3.15${{ matrix.suffix }}
-          path: build/test-results/pytest-3.15${{ matrix.suffix }}.xml
+          path: ${{ matrix.lane == 'heavy' && 'build/test-results/pytest-3.15-heavy-*.xml' || 'build/test-results/pytest-3.15.xml' }}
           if-no-files-found: error
           retention-days: 14
       - name: NagoyAction is stdlib-only and the cycle pipeline is runnable
@@ -440,10 +440,11 @@ jobs:
       commit-sha: ${{ github.sha }}
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       # Include both C004 matrix reports whenever that job was selected, even on failure.
-      # The heavy pytest lane reports only on a full run, the lab lane only when it ran.
+      # A full run contributes each original heavy shard, even if another shard fails.
+      # The lab lane contributes only when it ran.
       expected-reports: >-
         ${{ format('["junit-py3.15/pytest-3.15.xml"{0}{1}{2}]',
-        needs.changes.outputs.run_all != 'false' && ',"junit-py3.15-heavy/pytest-3.15-heavy.xml"' || '',
+        needs.changes.outputs.run_all != 'false' && ',"junit-py3.15-heavy/pytest-3.15-heavy-test_child_registry.xml","junit-py3.15-heavy/pytest-3.15-heavy-test_epsilon_generality.xml","junit-py3.15-heavy/pytest-3.15-heavy-test_recovered_inputs.xml","junit-py3.15-heavy/pytest-3.15-heavy-test_c003_outlets.xml"' || '',
         needs.lab-integration.result != 'skipped' && ',"junit-lab-integration-py3.15/lab-integration-3.15.xml"' || '',
         needs.vacuum-real-integration.result != 'skipped' && ',"junit-c004-py3.12/c004-3.12.xml","junit-c004-py3.15/c004-3.15.xml"' || '') }}
       artifact-pattern: "junit-*"

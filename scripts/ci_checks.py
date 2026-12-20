@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import xml.etree.ElementTree as ET
 
 import repo_checks
 
@@ -187,39 +188,8 @@ def _run_heavy_module(item):
     return {"module": module, "returncode": completed.returncode, "junitxml": junitxml}
 
 
-def merge_junit(paths, destination):
-    """Write one pytest-style JUnit file from module reports, preserving testcases."""
-    import xml.etree.ElementTree as ET
-
-    cases = []
-    failures = errors = skipped = 0
-    for path in paths:
-        root = ET.parse(path).getroot()
-        suites = root.findall("testsuite") if root.tag == "testsuites" else [root]
-        for suite in suites:
-            for case in suite.findall("testcase"):
-                cases.append(case)
-                if case.find("failure") is not None:
-                    failures += 1
-                if case.find("error") is not None:
-                    errors += 1
-                if case.find("skipped") is not None:
-                    skipped += 1
-    suite = ET.Element("testsuite", {
-        "name": "pytest",
-        "tests": str(len(cases)),
-        "failures": str(failures),
-        "errors": str(errors),
-        "skipped": str(skipped),
-    })
-    suite.extend(cases)
-    destination = Path(destination)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    ET.ElementTree(suite).write(destination, encoding="utf-8", xml_declaration=True)
-
-
 def run_heavy_pytest(junitxml, extra):
-    """Run the declared heavy modules as independent JUnit shards."""
+    """Run the declared heavy modules and keep their original JUnit reports."""
     junitxml = Path(junitxml)
     junitxml.parent.mkdir(parents=True, exist_ok=True)
     workers = junit_workers()
@@ -227,6 +197,8 @@ def run_heavy_pytest(junitxml, extra):
     parts = []
     for module in HEAVY_MODULES:
         part = junitxml.with_name(f"{junitxml.stem}-{Path(module).stem}.xml")
+        # A report must belong to this attempt, not an earlier invocation.
+        part.unlink(missing_ok=True)
         parts.append(part)
         items.append((module, str(part), tuple(extra)))
     print(f"pytest heavy shards: {list(HEAVY_MODULES)} workers={workers}", flush=True)
@@ -240,7 +212,9 @@ def run_heavy_pytest(junitxml, extra):
     missing = [path for path in parts if not path.is_file()]
     if missing:
         raise RuntimeError("heavy JUnit shard missing: " + ", ".join(str(path) for path in missing))
-    merge_junit(parts, junitxml)
+    # Preserve the existing XML validity gate without rewriting any report.
+    for part in parts:
+        ET.parse(part)
     return 0 if all(row["returncode"] == 0 for row in results) else 1
 
 

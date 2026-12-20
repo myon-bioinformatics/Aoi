@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -278,8 +279,11 @@ def test_junit_identity_labels_the_event_commit_checked_out_by_all_producers():
     assert re.findall(r'^      commit-sha: (.+)$', collector, re.MULTILINE) == ['${{ github.sha }}']
     assert '\'["junit-py3.15/pytest-3.15.xml"{0}{1}{2}]\'' in collector
     # Conditional producers contribute their exact report paths when selected.
-    assert ("needs.changes.outputs.run_all != 'false' && "
-            "',\"junit-py3.15-heavy/pytest-3.15-heavy.xml\"' || ''") in collector
+    import ci_checks
+    heavy_reports = ''.join(f',"junit-py3.15-heavy/pytest-3.15-heavy-{Path(module).stem}.xml"'
+                            for module in ci_checks.HEAVY_MODULES)
+    assert f"needs.changes.outputs.run_all != 'false' && '{heavy_reports}' || ''" in collector
+    assert 'junit-py3.15-heavy/pytest-3.15-heavy.xml' not in collector
     assert ("needs.lab-integration.result != 'skipped' && "
             "',\"junit-lab-integration-py3.15/lab-integration-3.15.xml\"' || ''") in collector
     assert not re.search(r'junit-py3\.1[1-4]/', collector)
@@ -304,7 +308,8 @@ def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
     assert f"      - name: Test with JUnit\n        if: {ran}\n" in job
     assert f"      - name: Preserve raw JUnit\n        if: ${{{{ always() && ({ran}) }}}}\n" in job
     assert ('          name: junit-py3.15${{ matrix.suffix }}\n'
-            '          path: build/test-results/pytest-3.15${{ matrix.suffix }}.xml\n'
+            "          path: ${{ matrix.lane == 'heavy' && 'build/test-results/pytest-3.15-heavy-*.xml' "
+            "|| 'build/test-results/pytest-3.15.xml' }}\n"
             '          if-no-files-found: error\n') in job
     # Every other full-run check stays once, in the main lane.
     conditions = re.findall(r"^        if: (.+)$", job, re.MULTILINE)
@@ -668,6 +673,65 @@ def test_declarative_primary_ci_keeps_resolver_and_selected_suite_contract(tmp_p
             argument for path in heavy for argument in ("--deselect", path)]
     # RUN_ALL=false with an unusable selection falls back to the whole suite in main, heavy modules included.
     assert ci_checks.lane_targets("main", "false", []) == []
+
+
+def test_heavy_junit_preserves_raw_reports_and_rejects_missing_shards(tmp_path):
+    import ci_checks
+
+    destination = tmp_path / "pytest-3.15-heavy.xml"
+    reports = [destination.with_name(f"{destination.stem}-{Path(module).stem}.xml")
+               for module in ci_checks.HEAVY_MODULES]
+    assert len(set(reports)) == len(ci_checks.HEAVY_MODULES) == 4
+    raw = [f'<testsuites><testsuite name="{i}" tests="1" time="0.123">'
+           f'<properties><property name="shard" value="{i}"/></properties>'
+           '<testcase name="case" time="0.123"/><system-err>suite diagnostic</system-err>'
+           '</testsuite></testsuites>' for i in range(len(reports))]
+    outcomes = [(0, None, None), (1, None, None), (1, 2, None), (0, None, 1)]
+    for status, missing, malformed in outcomes:
+        payload = raw.copy()
+        if status:
+            payload[0] = payload[0].replace('<testcase name="case" time="0.123"/>',
+                                            '<testcase name="case" time="0.123"><failure>failed</failure></testcase>')
+        if malformed is not None:
+            payload[malformed] = "<testsuites>"
+        # Simulate old files at each path; an unproduced shard must not reuse one.
+        for report in reports:
+            report.write_text("stale", encoding="utf-8")
+        calls = []
+
+        def run(item):
+            module, output, extra = item
+            index = ci_checks.HEAVY_MODULES.index(module)
+            calls.append((module, Path(output), extra))
+            assert not Path(output).exists()
+            if index != missing:
+                Path(output).write_text(payload[index], encoding="utf-8")
+            return {"module": module, "returncode": status if index == 0 else 0,
+                    "junitxml": output}
+
+        def parallel_map(fn, items, *, mode, workers):
+            assert mode == "process" and workers == 4
+            return [fn(item) for item in items]
+
+        with patch.object(ci_checks.sys, "version_info", (3, 15, 0)), \
+                patch.object(ci_checks, "junit_workers", return_value=4), \
+                patch.object(ci_checks, "load_parallel", return_value=SimpleNamespace(parallel_map=parallel_map)), \
+                patch.object(ci_checks, "_run_heavy_module", side_effect=run):
+            if missing is not None:
+                with unittest.TestCase().assertRaisesRegex(RuntimeError, reports[missing].name):
+                    ci_checks.run_heavy_pytest(destination, ["-x"])
+            elif malformed is not None:
+                with unittest.TestCase().assertRaises(ET.ParseError):
+                    ci_checks.run_heavy_pytest(destination, ["-x"])
+            else:
+                assert ci_checks.run_heavy_pytest(destination, ["-x"]) == status
+        assert calls == list(zip(ci_checks.HEAVY_MODULES, reports, [("-x",)] * len(reports)))
+        assert not destination.exists()
+        for index, report in enumerate(reports):
+            if index == missing:
+                assert not report.exists()
+            else:
+                assert report.read_bytes() == payload[index].encode("utf-8")
 
 
 def test_child_heads_report_keeps_original_command_status_and_json(tmp_path):

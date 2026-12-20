@@ -1,6 +1,6 @@
 """Real ONTO integration with a synthetic observation; the private cache is not a CI fixture."""
 
-import copy, hashlib, importlib.util, json, os, sys, tomllib, unittest
+import copy, hashlib, importlib.util, json, os, sys, tempfile, tomllib, unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -166,6 +166,89 @@ class OntologyTests(unittest.TestCase):
         self.assertIn("domain-range", {f["kind"] for f in self.mod.ontology.violations(graph, self.mod.RELATIONS)})
         graph["edges"].append({"source": "missing", "relation": "uses", "target": "resource:item"})
         self.assertIn("missing-reference", {f["kind"] for f in self.mod.ontology.violations(graph, self.mod.RELATIONS)})
+
+
+    def evaluation_module(self):
+        spec = importlib.util.spec_from_file_location("akita_library_evaluate", CASE / "evaluate.py")
+        mod = importlib.util.module_from_spec(spec)
+        with patch.object(sys, "path", [str(CASE), str(Path(PROVIDER).resolve()),
+                                      str(ROOT / "pythdragoras"), str(ROOT / "queryu"), *sys.path]), \
+                patch.dict(sys.modules, {"project": self.mod}):
+            spec.loader.exec_module(mod)
+        self.assertEqual(Path(mod.graph_algorithms.__file__).resolve().parent, Path(PROVIDER).resolve() / "ontolib")
+        self.assertEqual(Path(mod.graph_query.__file__).resolve().parent, ROOT / "queryu/queryulib")
+        self.assertEqual(Path(mod.compare_conditions.__code__.co_filename).resolve().parent, ROOT / "pythdragoras/pythlib")
+        return mod
+
+    def test_request_candidates_known_missing_and_invalid(self):
+        m = self.evaluation_module()
+        for name, facts, wanted in m.CASES:
+            with self.subTest(case=name):
+                result = m.candidates(self.graph, facts)
+                self.assertEqual(tuple(result["actions"][a]["candidate"] for a in m.ACTIONS), wanted)
+                self.assertIs(result["holdings_investigation"], facts.get("holdings") is None)
+        for bad in ({"holdings": "unknown"}, {"purchase_approved": 1}, {"out_of_print": "false"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                m.candidates(self.graph, bad)
+
+    def test_projection_graph_perturbations(self):
+        m = self.evaluation_module()
+        self.assertEqual(m.graph_findings(self.graph, self.graph), [])
+        index = next(i for i, e in enumerate(self.graph["edges"]) if e["relation"] == "dependsOn")
+        for mode, kind in (("remove-edge", "missing-edges"), ("reverse-edge", "unexpected-edges"),
+                           ("dangling-edge", "missing-reference")):
+            with self.subTest(mode=mode):
+                bad = m.knowledgegraph.perturb_graph(self.graph, mode=mode, edge_index=index)
+                self.assertIn(kind, {f["kind"] for f in m.graph_findings(bad, self.graph)})
+        bad = copy.deepcopy(self.graph)
+        bad["nodes"].append({"id": "synthetic:isolate", "type": "Activity", "name": "isolate"})
+        self.assertIn("isolated-node", {f["kind"] for f in m.graph_findings(bad, self.graph)})
+        for relation in m.ACYCLIC:
+            with self.subTest(relation=relation):
+                bad = copy.deepcopy(self.graph)
+                edge = next(e for e in bad["edges"] if e["relation"] == relation)
+                bad["edges"].append({**edge, "source": edge["target"], "target": edge["source"]})
+                self.assertIn(relation, {f["relation"] for f in m.graph_findings(bad, self.graph)
+                                         if f["kind"] == "cycle"})
+        # A reverse prerequisite may still satisfy the same domain/range; exact
+        # projection comparison must detect the change, not call it absent in reality.
+        self.assertFalse(m.graph_findings(self.graph, self.graph))
+
+    def test_inverse_queries_and_exchange_receipts(self):
+        m = self.evaluation_module()
+        v, diagram = m.inverse(self.graph)
+        self.assertEqual(v["catalogue_impact"], ["activity:counter:reference"])
+        self.assertEqual(set(v["holdings_contexts"]), {"activity:counter:holdings_search",
+                         "activity:request:holdings_search", "activity:mobile:holdings_search"})
+        self.assertEqual({k: len(v) for k, v in v["mobile_interaction"].items()},
+                         {"public_facing": 6, "back_office": 5, "unspecified": 3})
+        self.assertEqual({k: len(v) for k, v in v["chief"].items()}, {"explicit": 7, "unknown": 11})
+        self.assertIn("assignment:archive", v["chief"]["explicit"])
+        self.assertIn("assignment:counter", v["chief"]["unknown"])
+        self.assertTrue(diagram.startswith("```mermaid\nflowchart"))
+        plan = m.query_plan(self.graph)
+        scope = plan["write"]["params"]["scope"]
+        self.assertEqual(scope, "akita-library:" + m.sha(m.graph_bytes(self.graph)))
+        self.assertEqual(plan["read"]["params"], {"scope": scope})
+        self.assertNotIn(scope, plan["write"]["command"])
+        self.assertNotIn(scope, plan["read"]["command"])
+        rows = plan["write"]["params"]["rows"]
+        self.assertEqual(len(rows), len({tuple(row.values()) for row in rows}))
+        records = [json.loads(json.loads(row["object"])) for row in rows
+                   if row["predicate"] == m.iri("property", "record")]
+        self.assertCountEqual(records, self.graph["nodes"] + self.graph["edges"])
+        self.assertEqual(m.query_plan(self.graph), plan)
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            result = m.run(self.graph, self.graph, out)
+            self.assertEqual(result["cases"][0]["case"], "held")
+            self.assertEqual(result["cypher_db"]["state"], "unmeasured")
+            expected_rdf = "passed" if importlib.util.find_spec("rdflib") is not None else "unmeasured"
+            self.assertEqual(result["sparql"]["state"], expected_rdf)
+            self.assertEqual(result["statements"], len(rows))
+            for name, receipt in result["outputs"].items():
+                payload = (out / name).read_bytes()
+                self.assertEqual((len(payload), m.sha(payload)), (receipt["bytes"], receipt["sha256"]))
 
 
 if __name__ == "__main__":

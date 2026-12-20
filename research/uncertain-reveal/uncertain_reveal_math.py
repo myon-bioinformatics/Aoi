@@ -6,8 +6,14 @@ only a candidate answer while another token may still arrive. The unknown
 policy judges and re-infers after every token. The announced policy is told
 the token count, so it only checks the remaining count until the last token.
 
-Give-up stops after K contradicted candidates. ETA release switches to the
-announced schedule after the first contradiction.
+Give-up stops after N contradicted candidates. N is an argument, not a
+property of this cake. ETA release switches to the announced schedule after
+the first contradiction.
+
+A joule budget, divided by the joules of one work unit, is how many
+judgments and inferences still fit. The check uses 1 joule per work unit so
+the count stays deterministic. --measure prices one work unit from the same
+burn and NagoyAction's estimate.
 
 Work units are a deterministic cost. --measure spends real CPU in proportion
 to those units and prices the CPU seconds with NagoyAction's
@@ -31,7 +37,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OBSERVED = Path(__file__).resolve().parent / "observed.json"
 RUNNER_LABEL = "ubuntu-24.04"
-GIVE_UP_K = 3
+GIVE_UP_N = 3
+CHECK_JOULES_PER_WORK_UNIT = 1.0
 CHECK_UNIT_STEPS = 64
 MEASURE_UNIT_STEPS = 250_000
 
@@ -71,12 +78,12 @@ def _candidate(prefix: tuple[str, ...]) -> str | None:
     return CANDIDATE.get(prefix[-1])
 
 
-def watch(tokens: tuple[str, ...], policy: str, *, give_up_k: int = GIVE_UP_K) -> dict:
+def watch(tokens: tuple[str, ...], policy: str, *, give_up_n: int = GIVE_UP_N) -> dict:
     """Run one policy. policy is unknown, announced, give_up, or eta."""
     if policy not in {"unknown", "announced", "give_up", "eta"}:
         raise ValueError(f"unknown policy {policy!r}")
-    if type(give_up_k) is not int or give_up_k < 1:
-        raise ValueError("give_up_k must be an integer >= 1")
+    if type(give_up_n) is not int or give_up_n < 1:
+        raise ValueError("give_up_n must be an integer >= 1")
     if not tokens:
         raise ValueError("token stream is empty")
 
@@ -91,6 +98,7 @@ def watch(tokens: tuple[str, ...], policy: str, *, give_up_k: int = GIVE_UP_K) -
     stopped_at: int | None = None
     answer: str | None = None
     entropy_trace: list[float] = []
+    steps: list[dict] = []
     open_bits = entropy_bits((0.5, 0.5))
 
     for index, token in enumerate(tokens):
@@ -102,6 +110,7 @@ def watch(tokens: tuple[str, ...], policy: str, *, give_up_k: int = GIVE_UP_K) -
         if use_announced and not last:
             judgments += 1
             work += 1
+            steps.append({"judgment_work": 1, "inference_work": 0, "inferences": 0})
             entropy_trace.append(open_bits)
             pending = None
             continue
@@ -110,16 +119,22 @@ def watch(tokens: tuple[str, ...], policy: str, *, give_up_k: int = GIVE_UP_K) -
         judgments += 1
         inferences += 1
         if use_announced and last:
-            work += depth + 2
+            judgment_work, inference_work = depth, 2
         else:
-            work += depth + 2 * depth
+            judgment_work, inference_work = depth, 2 * depth
+        work += judgment_work + inference_work
+        steps.append({
+            "judgment_work": judgment_work,
+            "inference_work": inference_work,
+            "inferences": 1,
+        })
 
         candidate = _candidate(tuple(prefix))
         if pending is not None and candidate != pending:
             mismatches += 1
             if policy == "eta" and announced_from is None:
                 announced_from = index + 1
-            if policy == "give_up" and mismatches >= give_up_k:
+            if policy == "give_up" and mismatches >= give_up_n:
                 stopped_at = index
                 entropy_trace.append(open_bits)
                 break
@@ -153,7 +168,81 @@ def watch(tokens: tuple[str, ...], policy: str, *, give_up_k: int = GIVE_UP_K) -
         "entropy_after_or": _entropy_after(tokens, entropy_trace, "OR"),
         "entropy_final": entropy_trace[-1] if entropy_trace else None,
         "entropy_trace": entropy_trace,
+        "give_up_n": give_up_n if policy == "give_up" else None,
+        "steps": steps,
     }
+
+
+def capacity(
+    tokens: tuple[str, ...],
+    policy: str,
+    *,
+    joule_budget: float,
+    joules_per_work_unit: float,
+    give_up_n: int = GIVE_UP_N,
+) -> dict:
+    """Count judgments and inferences whose work still fits in joule_budget.
+
+    A step is taken only when its whole judgment-plus-inference cost fits.
+    joules_per_work_unit converts the deterministic work units into joules.
+    """
+    if type(joule_budget) not in (int, float) or not math.isfinite(joule_budget) or joule_budget < 0:
+        raise ValueError("joule_budget must be a finite number >= 0")
+    if (
+        type(joules_per_work_unit) not in (int, float)
+        or not math.isfinite(joules_per_work_unit)
+        or joules_per_work_unit <= 0
+    ):
+        raise ValueError("joules_per_work_unit must be a finite number > 0")
+
+    result = watch(tokens, policy, give_up_n=give_up_n)
+    spent = 0.0
+    judgments = 0
+    inferences = 0
+    judgment_work = 0
+    inference_work = 0
+    for step in result["steps"]:
+        step_work = step["judgment_work"] + step["inference_work"]
+        step_joules = step_work * joules_per_work_unit
+        if spent + step_joules > joule_budget:
+            break
+        spent += step_joules
+        judgments += 1
+        inferences += step["inferences"]
+        judgment_work += step["judgment_work"]
+        inference_work += step["inference_work"]
+    return {
+        "policy": policy,
+        "joule_budget": float(joule_budget),
+        "joules_per_work_unit": float(joules_per_work_unit),
+        "judgments": judgments,
+        "inferences": inferences,
+        "judgment_work": judgment_work,
+        "inference_work": inference_work,
+        "joules_spent": spent,
+        "full_judgments": result["judgments"],
+        "full_inferences": result["inferences"],
+        "exhausted": judgments < result["judgments"],
+    }
+
+
+def give_up_table(tokens: tuple[str, ...], limit: int | None = None) -> list[dict]:
+    """Outcome of give-up for each N from 1 through the stream's mismatch count plus one."""
+    mismatches = watch(tokens, "unknown")["mismatches"]
+    last = mismatches + 1 if limit is None else limit
+    if type(last) is not int or last < 1:
+        raise ValueError("give-up table limit must be an integer >= 1")
+    rows = []
+    for give_up_n in range(1, last + 1):
+        result = watch(tokens, "give_up", give_up_n=give_up_n)
+        rows.append({
+            "give_up_n": give_up_n,
+            "tokens_seen": result["tokens_seen"],
+            "mismatches": result["mismatches"],
+            "resolved": result["resolved"],
+            "answer": result["answer"],
+        })
+    return rows
 
 
 def _entropy_after(tokens: tuple[str, ...], trace: list[float], token: str) -> float | None:
@@ -245,7 +334,7 @@ def measure(tokens: tuple[str, ...], unit_steps: int) -> dict:
 def check_rows(tokens: tuple[str, ...]) -> list[tuple[str, bool, str]]:
     unknown = watch(tokens, "unknown")
     announced = watch(tokens, "announced")
-    give_up = watch(tokens, "give_up", give_up_k=GIVE_UP_K)
+    give_up = watch(tokens, "give_up", give_up_n=GIVE_UP_N)
     eta = watch(tokens, "eta")
     boy_at = tokens.index("IT'S A BOY")
     or_at = tokens.index("OR")
@@ -263,7 +352,9 @@ def check_rows(tokens: tuple[str, ...]) -> list[tuple[str, bool, str]]:
     for bad in (
         lambda: watch((), "unknown"),
         lambda: watch(tokens, "nope"),
-        lambda: watch(tokens, "give_up", give_up_k=0),
+        lambda: watch(tokens, "give_up", give_up_n=0),
+        lambda: capacity(tokens, "unknown", joule_budget=-1, joules_per_work_unit=1),
+        lambda: capacity(tokens, "unknown", joule_budget=1, joules_per_work_unit=0),
     ):
         try:
             bad()
@@ -284,10 +375,10 @@ def check_rows(tokens: tuple[str, ...]) -> list[tuple[str, bool, str]]:
          "unknown infers on every token; announced infers once"),
         ("U3", unknown["work_units"] > announced["work_units"],
          "unknown work units exceed announced work units"),
-        ("U4", give_up["mismatches"] >= GIVE_UP_K and give_up["stopped_at"] is not None
+        ("U4", give_up["mismatches"] >= GIVE_UP_N and give_up["stopped_at"] is not None
          and give_up["answer"] is None and not give_up["resolved"]
          and give_up["tokens_seen"] < len(tokens),
-         "give-up after 3 contradictions stops before GIRL"),
+         "give-up after N=3 contradictions stops before GIRL"),
         ("U5", eta["mismatches"] >= 1 and suffix_unknown["work_units"] > suffix_announced["work_units"]
          and eta["resolved"],
          "after the first contradiction, knowing the rest costs less than continued uncertainty"),
@@ -299,9 +390,53 @@ def check_rows(tokens: tuple[str, ...]) -> list[tuple[str, bool, str]]:
          and by_policy["unknown"]["work_units"] == unknown["work_units"],
          "joule estimate equals cpu seconds times the NagoyAction watt coefficient; a missing counter stays null"),
         ("U8", all(rejected),
-         "empty stream, unknown policy, and give-up K=0 are rejected"),
+         "empty stream, unknown policy, give-up N=0, and a nonpositive joule rate are rejected"),
+        ("U9", _give_up_is_generic(tokens),
+         "give-up N is generic: N at most the mismatch count misses GIRL, and N above it resolves"),
+        ("U10", _capacity_follows_budget(tokens, announced, unknown),
+         "at 1 joule per work unit, the announced budget buys fewer unknown inferences than the full unknown budget"),
     ]
     return rows
+
+
+def _give_up_is_generic(tokens: tuple[str, ...]) -> bool:
+    mismatches = watch(tokens, "unknown")["mismatches"]
+    if mismatches < 1:
+        return False
+    rows = give_up_table(tokens)
+    early = rows[:mismatches]
+    later = rows[mismatches:]
+    seen = [row["tokens_seen"] for row in rows]
+    return (
+        all(not row["resolved"] and row["answer"] is None for row in early)
+        and all(row["resolved"] and row["answer"] == "girl" for row in later)
+        and seen == sorted(seen)
+        and rows[0]["tokens_seen"] < rows[-1]["tokens_seen"]
+    )
+
+
+def _capacity_follows_budget(tokens: tuple[str, ...], announced: dict, unknown: dict) -> bool:
+    rate = CHECK_JOULES_PER_WORK_UNIT
+    tight = capacity(
+        tokens, "unknown",
+        joule_budget=announced["work_units"] * rate,
+        joules_per_work_unit=rate,
+    )
+    full = capacity(
+        tokens, "unknown",
+        joule_budget=unknown["work_units"] * rate,
+        joules_per_work_unit=rate,
+    )
+    zero = capacity(tokens, "unknown", joule_budget=0, joules_per_work_unit=rate)
+    return (
+        tight["inferences"] < unknown["inferences"]
+        and tight["judgments"] < unknown["judgments"]
+        and full["inferences"] == unknown["inferences"]
+        and full["judgments"] == unknown["judgments"]
+        and full["joules_spent"] == unknown["work_units"] * rate
+        and zero["judgments"] == 0
+        and zero["inferences"] == 0
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -309,19 +444,58 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="exit 1 if any proposition fails")
     parser.add_argument("--measure", action="store_true", help="burn CPU in proportion to work units and print estimated joules")
     parser.add_argument("--unit-steps", type=int, default=None, help="inner steps per work unit for --measure")
+    parser.add_argument("--give-up-n", type=int, default=GIVE_UP_N, help="stop after this many contradicted candidates")
+    parser.add_argument("--joules", type=float, default=None, help="joule budget for the judgment and inference count")
+    parser.add_argument(
+        "--joules-per-work-unit",
+        type=float,
+        default=None,
+        help="joules charged for one work unit; --check uses 1 when this is omitted",
+    )
     args = parser.parse_args(argv)
 
     tokens = load_tokens()
+    rate = CHECK_JOULES_PER_WORK_UNIT if args.joules_per_work_unit is None else args.joules_per_work_unit
     if args.measure:
         steps = MEASURE_UNIT_STEPS if args.unit_steps is None else args.unit_steps
         if steps < 1:
             raise SystemExit("unit steps must be >= 1")
         report = measure(tokens, steps)
+        if args.joules_per_work_unit is None:
+            unknown_row = next(row for row in report["rows"] if row["policy"] == "unknown")
+            if unknown_row["work_units"] and unknown_row["cpu_seconds"] > 0:
+                rate = unknown_row["estimated_joules"] / unknown_row["work_units"]
+        budget = args.joules
+        if budget is None:
+            announced_row = next(row for row in report["rows"] if row["policy"] == "announced")
+            budget = announced_row["estimated_joules"]
+        report["joules_per_work_unit"] = rate
+        report["joule_budget"] = budget
+        report["capacity"] = [
+            capacity(tokens, policy, joule_budget=budget, joules_per_work_unit=rate, give_up_n=args.give_up_n)
+            for policy in ("announced", "unknown", "eta", "give_up")
+        ]
+        report["give_up"] = give_up_table(tokens)
         print(json.dumps(report, ensure_ascii=False, indent=2))
+        if not args.check and args.joules is None:
+            return 0
+
+    if args.joules is not None and not args.measure:
+        budget = args.joules
+        print(json.dumps({
+            "joule_budget": budget,
+            "joules_per_work_unit": rate,
+            "give_up_n": args.give_up_n,
+            "capacity": [
+                capacity(tokens, policy, joule_budget=budget, joules_per_work_unit=rate, give_up_n=args.give_up_n)
+                for policy in ("announced", "unknown", "eta", "give_up")
+            ],
+            "give_up": give_up_table(tokens),
+        }, ensure_ascii=False, indent=2))
         if not args.check:
             return 0
 
-    if args.check or not args.measure:
+    if args.check or (not args.measure and args.joules is None):
         failed = []
         for pid, ok, detail in check_rows(tokens):
             print(f"{'OK' if ok else 'FAIL'} {pid} {detail}")
@@ -329,12 +503,26 @@ def main(argv: list[str] | None = None) -> int:
                 failed.append(pid)
         unknown = watch(tokens, "unknown")
         announced = watch(tokens, "announced")
-        give_up = watch(tokens, "give_up")
+        give_up = watch(tokens, "give_up", give_up_n=args.give_up_n)
+        budget = announced["work_units"] * CHECK_JOULES_PER_WORK_UNIT if args.joules is None else args.joules
+        fitted = capacity(
+            tokens, "unknown",
+            joule_budget=budget,
+            joules_per_work_unit=CHECK_JOULES_PER_WORK_UNIT if args.joules_per_work_unit is None else rate,
+            give_up_n=args.give_up_n,
+        )
         print(
             f"tokens={len(tokens)} unknown_work={unknown['work_units']} "
-            f"announced_work={announced['work_units']} give_up_seen={give_up['tokens_seen']} "
-            f"mismatches_unknown={unknown['mismatches']}"
+            f"announced_work={announced['work_units']} give_up_n={args.give_up_n} "
+            f"give_up_seen={give_up['tokens_seen']} mismatches_unknown={unknown['mismatches']} "
+            f"joule_budget={budget:g} unknown_judgments_within={fitted['judgments']} "
+            f"unknown_inferences_within={fitted['inferences']}"
         )
+        for row in give_up_table(tokens):
+            print(
+                f"give_up_n={row['give_up_n']} seen={row['tokens_seen']} "
+                f"mismatches={row['mismatches']} resolved={row['resolved']}"
+            )
         if args.check and failed:
             print("failed:", ", ".join(failed), file=sys.stderr)
             return 1

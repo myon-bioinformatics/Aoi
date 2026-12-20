@@ -199,7 +199,7 @@ jobs:
       contents: write
     with:
       agents-check-cron: "0 0-6,8-23 * * *"
-      node-version: "26.15.0"
+      node-version: "26.15.1"
       junit-report: true
       check: uv run --locked pytest -q --junitxml="$RUNNER_TEMP/follow-main-junit.xml"
 

@@ -1,0 +1,32 @@
+# Shape-to-wave propositions (pre-registered).
+# A periodic curve (x(theta), y(theta)) unrolls to a wave. The circle's
+# hidden wave is its height, not its constant radius. DragoWing draws the
+# samples and does not recompute the curve. No animation.
+
+[[proposition]]
+id = "SW1"
+statement = "単位円は閉じ、3周期で重なり、波は高さ sin(theta) である"
+strength = "always"
+then = [{ col = "circle_error", op = "<", value = 1e-12 }]
+falsifier = "円が閉じないか、ほどいた波が高さと違えば見直す"
+
+[[proposition]]
+id = "SW2"
+statement = "アステロイド x=cos^3, y=sin^3 の波は sin^3(theta) である"
+strength = "always"
+then = [{ col = "astroid_error", op = "<", value = 1e-12 }]
+falsifier = "アステロイドの周期か波が式と違えば見直す"
+
+[[proposition]]
+id = "SW3"
+statement = "単位円の半径を波にすると、その波は定数 1 である"
+strength = "always"
+then = [{ col = "radius_error", op = "<", value = 1e-12 }]
+falsifier = "半径の波が 1 から外れれば見直す"
+
+[[proposition]]
+id = "SW4"
+statement = "単位円の高さの波の幅は 2 である。半径の定数波とは別物である"
+strength = "always"
+then = [{ col = "height_span_error", op = "<", value = 1e-12 }]
+falsifier = "高さの波の幅が 2 でなければ見直す"

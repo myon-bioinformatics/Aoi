@@ -85,6 +85,80 @@ def phasor_roundtrip(*, theta):
     }
 
 
+def _sample_count(samples, turns):
+    if type(samples) is not int or not 2 <= samples <= 10_000:
+        raise ValueError("samples must be an integer in 2..10000")
+    if type(turns) is not int or not 1 <= turns <= 32:
+        raise ValueError("turns must be an integer in 1..32")
+    total = samples * turns
+    if total + 1 > MAX_SAMPLES:
+        raise ValueError("trace exceeds evaluation limit")
+    return total
+
+
+def _curve_value(function, theta, name):
+    if not callable(function):
+        raise ValueError(f"{name} must be a function of theta")
+    try:
+        value = function(theta)
+    except (TypeError, ValueError, ArithmeticError) as exc:
+        raise ValueError(f"{name} failed at theta={theta}") from exc
+    return _finite(value, name)
+
+
+def periodic_trace(*, x, y, period=TAU, samples=256, turns=1, wave="y"):
+    """Sample a parametric curve and unroll one coordinate as a wave.
+
+    theta runs from 0 through ``turns * period``, inclusive. The shape is
+    (x(theta), y(theta)). The wave is y, x, or the radius hypot(x, y).
+    A closed curve of that period returns to its start after each turn.
+    """
+    period = _finite(period, "period")
+    if period <= 0.0:
+        raise ValueError("period must be positive")
+    if wave not in ("x", "y", "radius"):
+        raise ValueError("wave must be x, y, or radius")
+    total = _sample_count(samples, turns)
+    theta = [period * index / samples for index in range(total + 1)]
+    xs = [_curve_value(x, angle, "x") for angle in theta]
+    ys = [_curve_value(y, angle, "y") for angle in theta]
+    radii = [math.hypot(px, py) for px, py in zip(xs, ys, strict=True)]
+    wave_values = {"x": xs, "y": ys, "radius": radii}[wave]
+    closure = math.hypot(xs[samples] - xs[0], ys[samples] - ys[0])
+    period_error = 0.0
+    for index in range(total + 1 - samples):
+        period_error = max(
+            period_error,
+            abs(xs[index + samples] - xs[index]),
+            abs(ys[index + samples] - ys[index]),
+        )
+    return {
+        "schema": "aoi-trig-periodic-trace/1",
+        "period": period,
+        "samples": samples,
+        "turns": turns,
+        "wave": wave,
+        "theta": theta,
+        "x": xs,
+        "y": ys,
+        "radius": radii,
+        "wave_values": wave_values,
+        "closure_error": closure,
+        "period_error": period_error,
+    }
+
+
+def polar_trace(*, radius, period=TAU, samples=256, turns=1, wave="y"):
+    """Trace r(theta) as x = r cos(theta), y = r sin(theta), then unroll the wave."""
+    def x_of(theta):
+        return _curve_value(radius, theta, "radius") * math.cos(theta)
+
+    def y_of(theta):
+        return _curve_value(radius, theta, "radius") * math.sin(theta)
+
+    return periodic_trace(x=x_of, y=y_of, period=period, samples=samples, turns=turns, wave=wave)
+
+
 def _parse_components(components):
     try:
         items = list(components)

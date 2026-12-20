@@ -8,7 +8,9 @@ from triglib.primitives import (
     angle_roundtrip,
     angle_to_trig,
     nfold,
+    periodic_trace,
     phasor_roundtrip,
+    polar_trace,
     trig_to_angle,
     wave_roundtrip,
 )
@@ -18,6 +20,8 @@ __all__ = (
     "trig_to_angle",
     "angle_roundtrip",
     "nfold",
+    "periodic_trace",
     "phasor_roundtrip",
+    "polar_trace",
     "wave_roundtrip",
 )

@@ -10,6 +10,10 @@
   📐 regularized_lstsq / project_on_linear_vertex_basis
                                           正則化最小二乗と、線形頂点基底への射影
   📐 linear_basis_vertices / vertex_normals  係数から頂点を作り、面積重みの法線を返す
+  📐 convert_basis_coefficients / barycentric_landmarks
+                                          別の線形基底への係数変換と、重心座標の標点
+  📐 pinhole_project / pinhole_intrinsics_from_image
+                                          ピンホール投影と、画像サイズからの焦点距離
   📏 overlap_bounds(X, rank, stages)          行どうしの内積の近似と、Cauchy–Schwarz で示せる誤差幅
   🔝 mcc_upper(...)                           tp・fp が区間にあるときの MCC の上限
   🔢 to_bits / or_counts                      0/1 の列を整数のビット列にして、OR の tp・fp を popcount で数える
@@ -484,6 +488,98 @@ def project_on_linear_vertex_basis(vertices, mean, basis, *, indices=None, regul
     coefficients = regularized_lstsq(rows, rhs, regularization)
     reconstruction = linear_basis_vertices(origin, modes[:used], coefficients)
     return {"coefficients": coefficients, "reconstruction": reconstruction}
+
+
+def _vector(values, label: str) -> list[float]:
+    out = [float(v) for v in values]
+    if not out or not all(math.isfinite(v) for v in out):
+        raise ValueError(f"{label} は空でない有限な数の列にする")
+    return out
+
+
+def convert_basis_coefficients(coefficients, source_basis, target_basis, regularization: float = 0.0) -> list[float]:
+    """source 基底の係数が作る変位を、target 基底へ正則化最小二乗で移す。
+
+    source_basis と target_basis は同じ長さのベクトル列。GNM の OpenXR 変換のうち、
+    学習済み TFLite を使わない線形部分だけを担う。
+    """
+    coef = [float(v) for v in coefficients]
+    source = [_vector(vector, "source_basis") for vector in source_basis]
+    target = [_vector(vector, "target_basis") for vector in target_basis]
+    if len(coef) != len(source) or not source or not target:
+        raise ValueError("係数の数は source 基底の本数と同じにし、target 基底は空にしない")
+    width = len(source[0])
+    if any(len(vector) != width for vector in source + target) or not all(math.isfinite(v) for v in coef):
+        raise ValueError("基底ベクトルは同じ長さにし、係数は有限にする")
+    displacement = [
+        math.fsum(coef[i] * source[i][k] for i in range(len(coef)))
+        for k in range(width)
+    ]
+    rows = [[target[c][k] for c in range(len(target))] for k in range(width)]
+    return regularized_lstsq(rows, displacement, regularization)
+
+
+def barycentric_landmarks(vertices, indices, weights) -> list[list[float]]:
+    """各標点を、頂点番号と重心重みの加重平均で返す。定義ファイルは読まない。"""
+    points = _points(vertices, "vertices")
+    index_rows = [list(row) for row in indices]
+    weight_rows = [list(row) for row in weights]
+    if not index_rows or len(index_rows) != len(weight_rows):
+        raise ValueError("indices と weights は同じ数の標点にする")
+    out = []
+    for ids, ws in zip(index_rows, weight_rows):
+        if not ids or len(ids) != len(ws):
+            raise ValueError("各標点の頂点番号と重みは同じ長さにする")
+        chosen = []
+        for index, weight in zip(ids, ws):
+            vertex = int(index)
+            mass = float(weight)
+            if vertex < 0 or vertex >= len(points) or not math.isfinite(mass):
+                raise ValueError("標点の頂点番号か重みが不正")
+            chosen.append((vertex, mass))
+        out.append([
+            math.fsum(mass * points[vertex][axis] for vertex, mass in chosen)
+            for axis in range(3)
+        ])
+    return out
+
+
+def pinhole_intrinsics_from_image(width, height, fov_degrees: float = 60.0) -> dict:
+    """画像の対角と対角画角から、正方形画素の焦点距離と主点を返す。"""
+    size = [float(width), float(height)]
+    fov = float(fov_degrees)
+    if not all(math.isfinite(v) and v > 0.0 for v in size) or not math.isfinite(fov) or not 0.0 < fov < 180.0:
+        raise ValueError("幅と高さは正の有限、画角は 0 度より大きく 180 度より小さくする")
+    focal = math.hypot(*size) / (2.0 * math.tan(0.5 * math.radians(fov)))
+    return {"focal_length": [focal, focal], "principal_point": [size[0] / 2.0, size[1] / 2.0], "skew": 0.0}
+
+
+def pinhole_project(points, camera_position, world_to_camera, focal_length, principal_point, skew: float = 0.0) -> list[list[float]]:
+    """世界座標の点を、カメラ中心・世界からカメラへの回転・焦点距離・主点で画素へ投影する。
+
+    画素は (fx x/z + skew y/z + cx, fy y/z + cy)。z が 0 の点は投影しない。
+    """
+    world = _points(points, "points")
+    center = _points([camera_position], "camera_position")[0]
+    rotation = _matrix(world_to_camera)
+    if len(rotation) != 3 or len(rotation[0]) != 3:
+        raise ValueError("world_to_camera は 3×3 の回転にする")
+    focal = [float(v) for v in focal_length]
+    principal = [float(v) for v in principal_point]
+    shear = float(skew)
+    if len(focal) != 2 or len(principal) != 2 or not all(math.isfinite(v) for v in focal + principal + [shear]):
+        raise ValueError("焦点距離と主点は有限な 2 要素、skew は有限にする")
+    if focal[0] == 0.0 or focal[1] == 0.0:
+        raise ValueError("焦点距離は 0 にしない")
+    pixels = []
+    for point in world:
+        translated = [point[axis] - center[axis] for axis in range(3)]
+        local = [math.fsum(rotation[row][axis] * translated[axis] for axis in range(3)) for row in range(3)]
+        if local[2] == 0.0:
+            raise ValueError("カメラ座標の z が 0 の点は投影できない")
+        norm_x, norm_y = local[0] / local[2], local[1] / local[2]
+        pixels.append([focal[0] * norm_x + shear * norm_y + principal[0], focal[1] * norm_y + principal[1]])
+    return pixels
 
 
 def vertex_normals(positions, triangles) -> list[list[float]]:

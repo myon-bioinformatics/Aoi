@@ -40,7 +40,7 @@
     },
     {
       "file": "scripts/ci_checks.py",
-      "line": 402
+      "line": 411
     },
     {
       "file": "scripts/fetch_module.py",

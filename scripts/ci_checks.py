@@ -150,7 +150,9 @@ def junit_workers() -> int:
     Python 3.15+ asks NagoyAction parallel.worker_budget. Older interpreters
     cannot call that budget, so they use the usable CPU count directly.
     """
-    cpus = os.process_cpu_count() or 1
+    # os.process_cpu_count exists from Python 3.13. The C004 lane still runs 3.12.
+    counter = getattr(os, "process_cpu_count", None) or os.cpu_count
+    cpus = counter() or 1
     if sys.version_info >= (3, 15):
         return load_parallel().worker_budget(mode="process", workers=cpus)
     return max(1, cpus)
@@ -164,11 +166,12 @@ def xdist_args(workers: int | None = None) -> list[str]:
     return ["-p", "xdist", "-n", str(count), "--dist", "load"]
 
 
-def pytest_command(junitxml, extra, *, workers=None):
+def pytest_command(junitxml, extra, *, workers=None, serial=False):
     junitxml = Path(junitxml)
     junitxml.parent.mkdir(parents=True, exist_ok=True)
+    parallel = [] if serial else xdist_args(workers)
     return [sys.executable, "-m", "pytest", "-c", "pyproject.toml", "-q",
-            *xdist_args(workers), "--junitxml=" + str(junitxml), *extra]
+            *parallel, "--junitxml=" + str(junitxml), *extra]
 
 
 def _run_heavy_module(item):
@@ -252,9 +255,14 @@ def run_pytest(junitxml, lane=None):
     return subprocess.run(pytest_command(junitxml, selected), cwd=ROOT).returncode
 
 
-def run_pytest_junit(junitxml, extra):
-    """Run one JUnit pytest command with the shared xdist worker budget."""
-    return subprocess.run(pytest_command(junitxml, extra), cwd=ROOT).returncode
+def run_pytest_junit(junitxml, extra, *, serial=False):
+    """Run one JUnit pytest command with the shared xdist worker budget.
+
+    serial keeps the tests in this process. The BlueProbe lab gate records
+    required node IDs in pytest_runtest_makereport, which xdist workers do
+    not share with the controller sessionfinish check.
+    """
+    return subprocess.run(pytest_command(junitxml, extra, serial=serial), cwd=ROOT).returncode
 
 
 def require_absent(names):
@@ -364,6 +372,7 @@ def main(argv=None):
     tests.add_argument("--lane", choices=("main", "heavy"))
     junit = sub.add_parser("pytest-junit")
     junit.add_argument("--junitxml", type=Path, required=True)
+    junit.add_argument("--serial", action="store_true")
     junit.add_argument("pytest_args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     if args.command == "resolve-parent":
@@ -391,7 +400,7 @@ def main(argv=None):
         return run_pytest(args.junitxml, args.lane)
     elif args.command == "pytest-junit":
         extra = args.pytest_args[1:] if args.pytest_args[:1] == ["--"] else args.pytest_args
-        return run_pytest_junit(args.junitxml, extra)
+        return run_pytest_junit(args.junitxml, extra, serial=args.serial)
     elif args.command == "cache-size":
         cache = subprocess.check_output(["uv", "cache", "dir"], text=True).strip()
         subprocess.run(["du", "-sk", ".venv", cache], cwd=ROOT, check=True)

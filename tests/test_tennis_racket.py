@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/tennis-racket/tennis_racket_math.py"
 MATH = runpy.run_path(str(SCRIPT))
-SSIS_ROOT = Path(os.environ.get("AOI_SSIS_ROOT", "/tmp/ssis-tennis-racket"))
+SSIS_ROOT = Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))))
 
 _STUB_SSIS = textwrap.dedent(
     """\
@@ -166,10 +166,13 @@ class TennisRacketTests(unittest.TestCase):
         self.assertIn("OK TRX4", proc.stdout)
 
     @unittest.skipUnless(
-        (SSIS_ROOT / "ssislib" / "rigid_body_6dof_reference.py").is_file(),
-        "SSIS rigid_body_6dof_reference not checked out",
+        os.environ.get("AOI_C004_REAL_INTEGRATION") == "1"
+        or ((SSIS_ROOT / "ssislib" / "rigid_body_6dof_reference.py").is_file() and (SSIS_ROOT / "ssislib" / "tennis_racket_reference.py").is_file()),
+        "SSIS tennis_racket reference not checked out",
     )
     def test_ssis_crosscheck_passes(self):
+        for module in ("rigid_body_6dof_reference.py", "tennis_racket_reference.py"):
+            self.assertTrue((SSIS_ROOT / "ssislib" / module).is_file(), f"required SSIS module missing: {module}")
         proc = subprocess.run(
             [sys.executable, "-S", str(SCRIPT), "--ssis", str(SSIS_ROOT), "--check"],
             cwd=ROOT,
@@ -179,11 +182,10 @@ class TennisRacketTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("OK TR1", proc.stdout)
-        self.assertIn("OK TRX1", proc.stdout)
-        self.assertIn("OK TRX2", proc.stdout)
-        if (SSIS_ROOT / "ssislib" / "tennis_racket_reference.py").is_file():
-            self.assertIn("OK TRX3", proc.stdout)
-            self.assertIn("OK TRX4", proc.stdout)
+        for number in range(1, 5):
+            self.assertIn(f"OK TRX{number} ", proc.stdout)
+        self.assertNotIn("skip/partial SSIS", proc.stdout)
+
 
     def test_derived_lambda_and_axis_signs(self):
         k2 = MATH["intermediate_growth_coeff"]()

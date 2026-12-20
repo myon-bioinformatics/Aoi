@@ -113,13 +113,16 @@
       "viewport": "1280x800",
       "steps": [
         {
+          "click": "[data-studio-inspector=\"table-studio\"] > summary"
+        },
+        {
           "fill": [
             "#source",
             "[[3,1,4,1,5,9],[2,6,5,3,5,8],[9,7,9,3,2,3],[8,4,6,null,6,4]]"
           ]
         },
         {
-          "click": "form button"
+          "click": "[data-table-source] button[type=submit]"
         },
         {
           "wait": 600
@@ -144,13 +147,16 @@
       "viewport": "1280x800",
       "steps": [
         {
+          "click": "[data-studio-inspector=\"table-studio\"] > summary"
+        },
+        {
           "fill": [
             "#source",
             "{\"z\":[[2,\"=A1*3\",null],[4,5,\"=SUM(A1:B2)\"]],\"x\":[\"朝\",\"昼\",\"夜\"],\"y\":[\"月\",\"火\"]}"
           ]
         },
         {
-          "click": "form button"
+          "click": "[data-table-source] button[type=submit]"
         },
         {
           "wait": 600
@@ -196,13 +202,16 @@
       "viewport": "1280x800",
       "steps": [
         {
+          "click": "[data-studio-inspector=\"table-studio\"] > summary"
+        },
+        {
           "fill": [
             "#source",
             "{\"data\":[{\"type\":\"heatmap\",\"x\":[\"月\",\"火\",\"水\",\"木\"],\"y\":[\"朝\",\"昼\",\"夜\"],\"z\":[[1,2,3,4],[2,4,6,8],[4,3,2,1]]}]}"
           ]
         },
         {
-          "click": "form button"
+          "click": "[data-table-source] button[type=submit]"
         },
         {
           "wait": 600
@@ -215,13 +224,16 @@
       "viewport": "392x848",
       "steps": [
         {
+          "click": "[data-studio-inspector=\"table-studio\"] > summary"
+        },
+        {
           "fill": [
             "#source",
             "[[3,1,4],[1,5,9],[2,6,5]]"
           ]
         },
         {
-          "click": "form button"
+          "click": "[data-table-source] button[type=submit]"
         },
         {
           "wait": 600

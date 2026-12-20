@@ -13,6 +13,26 @@ async () => {
   if (!document.querySelector('#status').textContent.includes('2行 × 3列') ||
       !document.querySelector('a[download="matrix.json"]') ||
       document.querySelectorAll('#view rect[data-cell]').length !== 6) throw Error('initial 2x3 editor is missing');
+  const cell = (id) => document.querySelector(`#view [data-cell="${id}"]`);
+  const draftInspector = document.querySelector('[data-studio-inspector="table-studio"]');
+  const sourceInput = document.querySelector("#source");
+  if (draftInspector.open || !draftInspector.contains(sourceInput) || document.querySelector("[data-sample]") ||
+      JSON.parse(sourceInput.value).flat().some(v => v !== null)) throw Error("draft is not blank or source is outside shared intermediate data");
+  sourceInput.value = "[[0,1,2],[3,null,4]]";
+  document.querySelector("#heatmap-form").requestSubmit();
+  const firstRowY = Number(cell("0,0").getAttribute("y"));
+  const heading = document.querySelector('#view [data-axis="column"] tspan');
+  if (!heading || Number(heading.getAttribute("y")) >= firstRowY ||
+      Number(cell("1,0").getAttribute("y")) <= firstRowY) throw Error('column labels or row order moved');
+  if (document.querySelector("#palette").value !== "white" ||
+      cell("0,0").getAttribute("fill").toUpperCase() !== "#FFFFFF" ||
+      cell("0,1").getAttribute("fill").toUpperCase() !== "#FFFFFF" ||
+      cell("1,1").getAttribute("fill") !== "none") throw Error('white mode lost colour or missing-value semantics');
+  const tableVal = [...document.querySelectorAll("#data-table td")].map(x => x.textContent);
+  for (const value of document.querySelectorAll("#view [data-value-cell]")) {
+    const [row, col] = value.dataset.valueCell.split(",").map(Number);
+    if (tableVal[row * 3 + col] !== value.textContent) throw Error("white SVG changed the numeric data");
+  }
   let canvases = 0;
   const create = document.createElement.bind(document);
   document.createElement = (tag, ...args) => {
@@ -24,7 +44,8 @@ async () => {
   if (document.querySelector("#raster,#b64panel,#copy-scene,#copy-svg,#export-heading") ||
       document.querySelector('a[download="scene.json"],a[download="heatmap.svg"]')) throw Error("legacy image controls or downloads remain");
   document.querySelector("#export-axes").checked = true;
-  document.querySelector("[data-sample='csv']").click();
+  sourceInput.value = "曜日,朝,昼,夜\n月,12,24,18\n火,15,,22\n水,9,30,14";
+  document.querySelector("#heatmap-form").requestSubmit();
   if (!document.querySelector("#status").textContent.includes("3行 × 3列")) throw Error("CSV parse failed");
   if (!document.querySelector("#view svg").textContent.includes("朝")) throw Error("missing axis labels in SVG");
 
@@ -83,6 +104,8 @@ async () => {
   document.querySelector("#format").value = "auto";
   document.querySelector("#source").value = "1,2\n3,=A1+B1*2";
   document.querySelector("form").requestSubmit();
+  cell("1,1").dispatchEvent(new MouseEvent("click", {bubbles:true}));
+  if (!document.querySelector("#cell-info").textContent.includes("式: =A1+B1*2")) throw Error("SVG lost authored formula");
   if (!document.querySelector("#status").textContent.includes("式 1")) throw Error("formula was not counted");
   let formulaCell = document.querySelector('#data-table td[data-formula]');
   if (!formulaCell || formulaCell.textContent !== "5") throw Error("formula value is not 5: " + formulaCell?.textContent);
@@ -611,6 +634,12 @@ def check_keyboard(page, expected):
             'outline_free_background': outline_free}
 
 
+def open_intermediate(page):
+    summary = page.locator('[data-studio-inspector="table-studio"] > summary')
+    if summary.locator("..").get_attribute("open") is None:
+        summary.click()
+
+
 def check_tsv_drafts(browser, origin, html):
     """Restore ambiguous /2 drafts without changing their text before selection."""
     for width in (320, 1280):
@@ -622,6 +651,7 @@ def check_tsv_drafts(browser, origin, html):
             source, mode = page.locator("#source"), page.locator("#format")
             matrix = page.locator('a[download="matrix.json"]')
             for label in ('"月"', '"月支店'):
+                open_intermediate(page)
                 mode.select_option("tsv")
                 raw = f"曜日\t朝\n{label}\t1"
                 source.fill(raw)
@@ -629,6 +659,7 @@ def check_tsv_drafts(browser, origin, html):
                 assert source.input_value() == raw and mode.input_value() == "tsv"
                 assert "引用符の扱い" in status.inner_text()
                 assert not matrix.count() and page.locator("#xlsx-save").is_disabled()
+                open_intermediate(page)
                 mode.select_option("tsv-literal")
                 cell = page.locator("#data-table td[contenteditable]").first
                 cell.fill("2")
@@ -636,6 +667,7 @@ def check_tsv_drafts(browser, origin, html):
                 page.reload()
                 assert mode.input_value() == "tsv-literal" and source.input_value() == raw[:-1] + "2"
                 assert matrix.evaluate("async a => (await fetch(a.href)).json()") == {"x": ["朝"], "y": [label], "z": [[2]]}
+            open_intermediate(page)
             source.fill('曜日\t朝\n"月\t祝"\t2')
             mode.select_option("tsv-quoted")
             assert matrix.evaluate("async a => (await fetch(a.href)).json()")["y"] == ["月\t祝"]
@@ -648,13 +680,13 @@ def check_table_appearance_drafts(browser, origin, html):
         with browser.new_context(viewport={"width": width, "height": 900}) as context:
             page = context.new_page()
             page.goto(origin + "/" + html.name)
+            open_intermediate(page)
             source = page.locator("#source")
             raw = json.dumps({"z": [[2, "=A1*3", None]], "x": ["A", "B", "C"], "y": ["row"]})
             source.fill(raw)
             page.locator("#format").select_option("json")
             page.locator("#palette").select_option("plasma")
             inspector = page.locator('[data-studio-inspector="table-studio"]')
-            inspector.locator("summary").click()
             inspector.locator("input[type=color]").fill("#6a297d")
             inspector.locator("#table-studio-appearance-font").select_option("Yu Mincho")
             size = inspector.locator("#table-studio-appearance-size")
@@ -686,6 +718,7 @@ def check_cell_paint(browser, origin, html):
         with browser.new_context(viewport={"width": width, "height": 900}) as context:
             page = context.new_page()
             page.goto(origin + "/" + html.name)
+            open_intermediate(page)
             page.locator("#format").select_option("json")
             page.locator("#source").fill(json.dumps(raw, ensure_ascii=False))
             page.locator("#draw-btn").click()
@@ -763,6 +796,7 @@ def check_excel(browser, html, output):
         page = context.new_page()
         try:
             page.goto(origin + "/" + html.name)
+            open_intermediate(page)
             csv = lambda: page.evaluate("""async () => (await fetch(document.querySelector('a[download="heatmap.csv"]').href)).text()""")
             large = [[1] * 64 for _ in range(64)]
             large[-1][-1] = "=A1+2"
@@ -861,11 +895,6 @@ def main():
                     else:
                         assert result["y"] >= inputs["y"] + inputs["height"] - 1, (inputs, result)
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-                    # 🏷 Every sample label is fully inside its row (#simplex-cells clipped 「サンプル: 欠測入り 4×」).
-                    clipped = page.evaluate("""() => {const row=document.querySelector('[aria-label="サンプルデータ"]').getBoundingClientRect();
-                      return [...document.querySelectorAll('[data-sample]')].filter(b => {const r=b.getBoundingClientRect();
-                        return b.scrollWidth > b.clientWidth || r.left < row.left - .5 || r.right > row.right + .5}).map(b => b.textContent)}""")
-                    assert not clipped, (width, clipped)
                     exported = page.evaluate(CHECK)
                     check_cell_editing(page)
                     report['exports'].append({'width': width, 'theme': theme, **exported})

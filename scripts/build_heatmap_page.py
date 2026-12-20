@@ -18,6 +18,8 @@ from pswlib.element_appearance import (  # noqa: E402
 )
 from dragowing import FONT, PALETTE  # noqa: E402
 
+EMPTY_MATRIX = "[[null,null,null],[null,null,null]]"
+
 # 🎨 The heatmap's own rules, after PySaiyanWeBoo's sheet (every theme of the switch, scroll, records).
 HEATMAP_CSS = """@layer components{
 .hm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:var(--ui-space)}
@@ -25,6 +27,8 @@ HEATMAP_CSS = """@layer components{
 .hm-head .ui-muted{margin:0}
 .hm-head .ui-layout-switch{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0;border:0;padding:0}
 .hm-source{width:100%;box-sizing:border-box;font-family:var(--ui-font-mono);min-height:7.5rem;resize:vertical}
+#heatmap-form #file{display:block;max-width:100%;box-sizing:border-box}
+[data-table-source] :is(select,textarea){max-width:100%;box-sizing:border-box}
 [data-heatmap-workspace]{align-items:start}[data-heatmap-workspace]>*{min-width:0}
 .hm-grid{margin:.75rem 0}
 .hm-grid label{display:block}
@@ -87,41 +91,17 @@ PAGE = r"""<!doctype html>
 <div class="ui-grid" data-heatmap-workspace>
 <section class="ui-panel" aria-labelledby="input-heading">
   <h2 id="input-heading">データ入力</h2>
-  <div class="ui-studio-row" role="group" aria-label="サンプルデータ">
-    <button type="button" class="ui-button" data-sample="basic">サンプル: 基本 2×3</button>
-    <button type="button" class="ui-button" data-sample="missing">サンプル: 欠測入り 4×6</button>
-    <button type="button" class="ui-button" data-sample="plotly">サンプル: Plotly JSON</button>
-    <button type="button" class="ui-button" data-sample="csv">サンプル: CSV（ラベル付き）</button>
-  </div>
   <form id="heatmap-form">
-    <label for="source">数値行列 / CSV / TSV / Plotly JSON</label>
-    <textarea class="ui-input hm-source" id="source" data-ui-draft="source" rows="5" spellcheck="false">[[0,1,2],[3,null,4]]</textarea>
-    <div class="ui-grid hm-grid">
-      <div>
-        <label for="format">入力形式</label>
-        <select class="ui-input" id="format" data-ui-draft="format">
-          <option value="auto" selected>自動判定</option>
-          <option value="json">JSON（行列 / Plotly）</option>
-          <option value="csv">CSV（カンマ区切り）</option>
-          <option value="tsv">TSV（引用符を確認）</option>
-          <option value="tsv-literal">TSV（引用符を文字として残す）</option>
-          <option value="tsv-quoted">TSV（引用符を区切りの記法として使う）</option>
-        </select>
-      </div>
       <div>
         <label for="file">ファイルを開く（2 MB 以下）</label>
         <input class="ui-input" id="file" data-chrome-io="🌡️ 行列・CSV・Plotly JSON・Excel" type="file" accept=".toon,.json,.csv,.tsv,.txt,.xlsx,application/json,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
       </div>
-      <div id="trace-wrap" hidden>
-        <label for="trace-index">Plotly トレース</label>
-        <select class="ui-input" id="trace-index"></select>
-      </div>
-    </div>
     <div class="ui-grid hm-grid">
       <div>
         <label for="palette">配色パレット</label>
         <select class="ui-input" id="palette" data-ui-draft="palette">
-          <option value="viridis" selected>Viridis 風（既定・Image Studio と同じ）</option>
+          <option value="white" selected>白（既定・値で色分けしない）</option>
+          <option value="viridis">Viridis 風（Image Studio と同じ）</option>
           <option value="cividis">Cividis 風（色覚多様性配慮）</option>
           <option value="plasma">Plasma 風</option>
           <option value="rdbu">青 – 白 – 赤（発散）</option>
@@ -221,13 +201,14 @@ __SCRIPTS__
 SCRIPT = r"""(() => {
   const DEFAULT_PALETTE = __PALETTE__;
   const PALETTES = {
+    white: { name: "白", stops: ["#FFFFFF", "#FFFFFF"] },
     viridis: { name: "Viridis 風", stops: DEFAULT_PALETTE },
     cividis: { name: "Cividis 風", stops: ["#00224E", "#414D6B", "#7C7B78", "#BBAE6F", "#FEE838"] },
     plasma: { name: "Plasma 風", stops: ["#0D0887", "#7E03A8", "#CC4778", "#F89540", "#F0F921"] },
     rdbu: { name: "青–白–赤", stops: ["#2166AC", "#92C5DE", "#F7F7F7", "#F4A582", "#B2182B"] },
     blues: { name: "青単色", stops: ["#F7FBFF", "#C6DBEF", "#6BAED6", "#2171B5", "#08306B"] },
   };
-  let PALETTE = [...DEFAULT_PALETTE];
+  let PALETTE = PALETTES.white.stops;
   const clone = structuredClone;
   function fail(message) { throw Error(message); }
   const ui = globalThis.PySaiyanWeBoo;
@@ -235,24 +216,7 @@ SCRIPT = r"""(() => {
   ui.bindTheme(document);
 
   const el = id => document.getElementById(id);
-  const DEFAULT_SOURCE = "[[0,1,2],[3,null,4]]";
-  const SAMPLES = {
-    basic: { format: "json", source: DEFAULT_SOURCE },
-    missing: { format: "json", source: "[[3,1,4,1,5,9],[2,6,5,3,5,8],[9,7,9,3,2,3],[8,4,6,null,6,4]]" },
-    plotly: {
-      format: "json",
-      source: JSON.stringify({
-        data: [{
-          type: "heatmap",
-          x: ["月", "火", "水", "木"],
-          y: ["朝", "昼", "夜"],
-          z: [[1, 2, 3, 4], [2, 4, 6, 8], [4, 3, 2, 1]],
-        }],
-      }),
-    },
-    csv: { format: "csv", source: "曜日,朝,昼,夜\n月,12,24,18\n火,15,,22\n水,9,30,14" },
-  };
-
+  const DEFAULT_SOURCE = "__EMPTY_MATRIX__";
   const urls = [];
   let lastState = null;
   let excelRoom = null, excelBusy = false;
@@ -691,10 +655,13 @@ SCRIPT = r"""(() => {
   }
 
   function applyPalette() {
-    const entry = PALETTES[el("palette").value] || PALETTES.viridis;
+    const entry = PALETTES[el("palette").value] || PALETTES.white;
     PALETTE = el("reverse-palette").checked ? [...entry.stops].reverse() : [...entry.stops];
     return entry.name + (el("reverse-palette").checked ? "（反転）" : "");
   }
+
+  const monochrome = () => PALETTE.every(stop => stop === "#FFFFFF");
+  const scaleLabel = levels => monochrome() ? "値で色分けしない" : levels ? levels + "段階" : "連続色";
 
   const inkOn = fill => ui.contrast(fill, "#000000") >= ui.contrast(fill, "#FFFFFF") ? "#000000" : "#FFFFFF";
   function cellColors(data) {                                // 🌈 the value palette only: what the paint never changes
@@ -733,6 +700,7 @@ SCRIPT = r"""(() => {
     const svg = document.createElementNS(svgNS, "svg");
     const rows = data.z.length, cols = data.xlabels.length;
     const cellH = 40, valueSize = 14, axisSize = 13;
+    const drawCellBorders = monochrome();
     const font = ui.textFont({ font: "sans" });
 
     function append(tag, attrs, parent = svg) {
@@ -770,20 +738,20 @@ SCRIPT = r"""(() => {
     }
     const yLabels = includeAxes ? data.ylabels.map(label => wrap(label, 160, axisSize)) : [];
     const xLabels = includeAxes ? data.xlabels.map(label => wrap(label, cellW - 12, axisSize)) : [];
-    const legend = includeAxes ? wrap(`${fmtNum(data.low)} → ${fmtNum(data.high)} ・ ${data.levels ? data.levels + "段階" : "連続色"} ・ 欠測は透明`, 200, 12) : null;
+    const legend = includeAxes ? wrap(`${fmtNum(data.low)} → ${fmtNum(data.high)} ・ ${scaleLabel(data.levels)} ・ 欠測は透明`, 200, 12) : null;
     const axisLine = Math.max(18, ...yLabels.map(label => label.lineHeight), ...xLabels.map(label => label.lineHeight));
     const legendLine = includeAxes ? Math.max(17, legend.lineHeight) : 17;
     probe.remove();
 
     const left = includeAxes ? Math.max(56, Math.ceil(Math.max(...yLabels.map(label => label.width))) + 20) : 0;
-    const top = includeAxes ? 20 : 0, right = includeAxes ? 24 : 0;
+    const columnHeight = includeAxes ? Math.max(...xLabels.map(label => label.lines.length)) * axisLine : 0;
+    const top = includeAxes ? 20 + columnHeight + 10 : 0, right = includeAxes ? 24 : 0;
     const rowHeights = data.z.map((_, y) => includeAxes ? Math.max(cellH, yLabels[y].lines.length * axisLine + 12) : cellH);
     let gridH = 0;
     const rowTops = rowHeights.map(height => { const start = gridH; gridH += height; return start; });
     const gridW = cols * cellW;
-    const columnHeight = includeAxes ? Math.max(...xLabels.map(label => label.lines.length)) * axisLine : 0;
     const barW = Math.min(240, Math.max(120, gridW));
-    const barY = top + gridH + 10 + columnHeight + 14;
+    const barY = top + gridH + 14;
     const vbW = left + Math.max(gridW, includeAxes ? Math.max(barW, legend.width) : 0) + right;
     const vbH = includeAxes ? barY + 14 + 10 + legend.lines.length * legendLine + 10 : gridH;
     svg.setAttribute("viewBox", `0 0 ${vbW} ${vbH}`);
@@ -808,7 +776,7 @@ SCRIPT = r"""(() => {
       const defs = append("defs", {});
       const grad = append("linearGradient", { id: "hm-grad", x1: "0%", y1: "0%", x2: "100%", y2: "0%" }, defs);
       PALETTE.forEach((c, idx) => {
-        append("stop", { offset: `${(idx / 4) * 100}%`, "stop-color": c }, grad);
+        append("stop", { offset: `${(idx / (PALETTE.length - 1)) * 100}%`, "stop-color": c }, grad);
       });
     }
 
@@ -832,13 +800,15 @@ SCRIPT = r"""(() => {
       }
       const yName = data.ylabels[y], xName = data.xlabels[x];
       const paintNote = painted ? ` / 🎨 ${painted}` : "";
-      const info = `${yName} / ${xName}: ${value === null ? "欠測 (null)" : value} (${fill === "none" ? "透明" : fill})${paintNote}`;
-      append("title", {}, rect).textContent = `${yName} / ${xName} / ${value ?? "欠測"}`;
+      const [rawRow, rawCol] = authored(y, x), written = sheet.raw[rawRow][rawCol];
+      const formula = isFormula(written) ? ` / 式: ${written}` : "";
+      const info = `${yName} / ${xName}: ${value === null ? "欠測 (null)" : value} (${fill === "none" ? "透明" : fill})${formula}${paintNote}`;
+      append("title", {}, rect).textContent = `${yName} / ${xName} / ${value ?? "欠測"}${formula}`;
       const showInfo = () => {
         for (const prev of svg.querySelectorAll("rect[data-selected]")) prev.removeAttribute("data-selected");
         rect.setAttribute("data-selected", "");
-        el("cell-info").textContent = `選択セル — 行: ${yName} / 列: ${xName} / 値: ${value === null ? "欠測 (null)" : value} / 色: ${fill === "none" ? "透明 (none)" : fill}${paintNote}`;
-        pickCell(authored(y, x));
+        el("cell-info").textContent = `選択セル — 行: ${yName} / 列: ${xName} / 値: ${value === null ? "欠測 (null)" : value} / 色: ${fill === "none" ? "透明 (none)" : fill}${formula}${paintNote}`;
+        pickCell([rawRow, rawCol]);
       };
       rect.addEventListener("click", showInfo);
       rect.addEventListener("focus", showInfo);
@@ -865,13 +835,24 @@ SCRIPT = r"""(() => {
       }
     }));
 
+    // The fill is the text's opaque background. Paint grid lines separately
+    // so neither contrast measurement nor cell hit targets include the stroke.
+    if (drawCellBorders) {
+      const edges = ["M" + left + "," + top + "h" + gridW];
+      for (let x = 0; x <= cols; x++) edges.push("M" + (left + x * cellW) + "," + top + "v" + gridH);
+      for (let y = 0; y < rows; y++)
+        edges.push("M" + left + "," + (top + rowTops[y] + rowHeights[y]) + "h" + gridW);
+      append("path", {d: edges.join(" "), fill: "none", stroke: "#c0c0c0",
+        "stroke-width": 1, "pointer-events": "none", "aria-hidden": "true"});
+    }
+
     if (includeAxes) {
       yLabels.forEach((label, y) => {
         axisText(label, "row", y, left - 10,
           top + rowTops[y] + (rowHeights[y] - label.lines.length * axisLine) / 2, "end");
       });
       xLabels.forEach((label, x) => {
-        axisText(label, "column", x, left + (x + 0.5) * cellW, top + gridH + 10, "middle");
+        axisText(label, "column", x, left + (x + 0.5) * cellW, 20 + (columnHeight - label.lines.length * axisLine), "middle");
       });
 
       if (data.levels) {
@@ -923,7 +904,7 @@ SCRIPT = r"""(() => {
 
     el("legend-low").textContent = `下限: ${fmtNum(data.low)}`;
     el("legend-high").textContent = `上限: ${fmtNum(data.high)}`;
-    el("legend-note").textContent = `${paletteLabel} ・ ${data.levels ? data.levels + "段階" : "連続色"} ・ 欠測は透明`;
+    el("legend-note").textContent = `${paletteLabel} ・ ${scaleLabel(data.levels)} ・ 欠測は透明`;
     const bar = el("legend-bar");
     bar.replaceChildren();
     if (data.levels) {
@@ -1021,7 +1002,7 @@ SCRIPT = r"""(() => {
   }
 
   // 📝 PySaiyanWeBoo's records.js keeps every [data-ui-draft] field under SCOPE (restored now, saved on input);
-  // a draw also saves what the page itself changed (a sample, the defaults).
+  // a draw also saves what the page itself changed (for example after resetting the draft).
   const drafts = ui.bindDrafts(document, { scope: "dragowing-heatmap/2" });
   const appearanceDraft = el("table-appearance-draft"), paintDraft = el("cell-paint-draft");
   try { tableAppearance = tableAppearancePatch(JSON.parse(appearanceDraft.value)); }
@@ -1130,7 +1111,7 @@ SCRIPT = r"""(() => {
       paintTableAppearance();
       syncTableAppearance();
       el("copy-actions").hidden = false;
-      setStatus(`${rows}行 × ${cols}列 · ${paletteLabel} · ${data.levels ? data.levels + "段階" : "連続色"}`
+      setStatus(`${rows}行 × ${cols}列 · ${paletteLabel} · ${scaleLabel(data.levels)}`
         + (evaluated.formulas ? ` · 🧮 式 ${evaluated.formulas}` : "")
         + (paint ? ` · 🎨 ${paint.flat().filter(Boolean).length}` : ""));
       saveDraft();
@@ -1149,26 +1130,12 @@ SCRIPT = r"""(() => {
     el(id).onchange = draw;
   }
 
-  for (const button of document.querySelectorAll("[data-sample]")) {
-    button.onclick = () => {
-      const sample = SAMPLES[button.dataset.sample];
-      if (!sample) return;
-      tableAppearance = {};
-      paint = pick = null;
-      el("source").value = sample.source;
-      el("format").value = sample.format;
-      el("zmin").value = "";
-      el("zmax").value = "";
-      draw();
-    };
-  }
-
   el("reset-draft").onclick = () => {
     tableAppearance = {};
     paint = pick = null;
     el("source").value = DEFAULT_SOURCE;
     el("format").value = "auto";
-    el("palette").value = "viridis";
+    el("palette").value = "white";
     el("reverse-palette").checked = false;
     el("steps").value = "0";
     el("steps-range").value = "0";
@@ -1306,6 +1273,28 @@ def page() -> str:
         font_options=(("Meiryo", "Meiryo"), ("Yu Mincho", "游明朝"), ("Yu Gothic", "游ゴシック"), ("mono", "等幅")),
         reset_all=False,
     )
+    matrix_input = """<div data-table-source>
+    <label for="source">数値行列 / CSV / TSV / Plotly JSON</label>
+    <textarea class="ui-input hm-source" id="source" form="heatmap-form" data-ui-draft="source" rows="5" spellcheck="false">__EMPTY_MATRIX__</textarea>
+    <div class="ui-grid hm-grid">
+      <div>
+        <label for="format">入力形式</label>
+        <select class="ui-input" id="format" form="heatmap-form" data-ui-draft="format">
+          <option value="auto" selected>自動判定</option>
+          <option value="json">JSON（行列 / Plotly）</option>
+          <option value="csv">CSV（カンマ区切り）</option>
+          <option value="tsv">TSV（引用符を確認）</option>
+          <option value="tsv-literal">TSV（引用符を文字として残す）</option>
+          <option value="tsv-quoted">TSV（引用符を区切りの記法として使う）</option>
+        </select>
+      </div>
+      <div id="trace-wrap" hidden>
+        <label for="trace-index">Plotly トレース</label>
+        <select class="ui-input" id="trace-index" form="heatmap-form"></select>
+      </div>
+    </div>
+    <button class="ui-button" type="submit" form="heatmap-form">中間データを反映</button>
+</div>"""
     intermediate = """<label for="table-intermediate">🔍 中間データ</label>
 <select id="table-intermediate" class="ui-input">
   <option value="">📄 仕上がり（プレビュー）</option>
@@ -1313,7 +1302,7 @@ def page() -> str:
   <option value="visible">表示順の計算値</option>
 </select>
 <pre id="table-intermediate-view" tabindex="0" data-chrome-copy="表の中間データ" hidden></pre>"""
-    inspector = studio_inspector_html(scope="table-studio", appearance_html=appearance, intermediate_html=intermediate)
+    inspector = studio_inspector_html(scope="table-studio", appearance_html=appearance, intermediate_html=matrix_input + intermediate)
     stats = ui.stat_tiles((("サイズ", "—", "行 × 列"), ("色範囲", "—", "zmin – zmax"), ("平均 / 中央値", "—", "有限値のみ"),
                            ("欠測 (null)", "—", "透明セル")))
     modules = "".join(ui.module_script(ui.js_source(name) + (
@@ -1330,7 +1319,8 @@ def page() -> str:
             .replace("__TABLE_INSPECTOR__", inspector)
             .replace("__STATS__", f'<div id="stats" hidden>{stats}</div>')
             .replace("__XLSX_SOURCES__", json.dumps(sources).replace("<", r"\u003c"))
-            .replace("__SCRIPTS__", modules + ui.module_script(element_appearance_client_js() + "\n" + script)))
+            .replace("__SCRIPTS__", modules + ui.module_script(element_appearance_client_js() + "\n" + script))
+            .replace("__EMPTY_MATRIX__", EMPTY_MATRIX))
 
 
 if __name__ == "__main__":

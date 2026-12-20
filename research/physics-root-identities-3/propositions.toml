@@ -1,0 +1,163 @@
+# Physics-root identity propositions, third group (pre-registered).
+# Twenty-two closed-form groups. Aoi owns the identities and the stdlib --check.
+# SciSeqInfSuites owns the physics closed forms at
+# 9f31a5cd85095412364dd42c1dd6de08043435bb (PR #324 merge).
+# Feature head 797b2ccc is not the pin.
+# Optional --ssis cross-check. No animation. No FFSS.
+# First-group Coulomb, wire/solenoid, Ohm networks, and binding defect stay in
+# research/physics-root-identities. Second group stays in physics-root-identities-2.
+# Kirchhoff linear algebra stays in research/kirchhoff-linear.
+
+[[proposition]]
+id = "PR3I1"
+statement = "熱容量 Q = m c ΔT。ΔT の往復、断熱混合物の平衡温度、二体の熱収支の和は 0"
+strength = "always"
+then = [{ col = "calorimetry_error", op = "<", value = 1e-12 }]
+falsifier = "熱容量、温度変化の往復、平衡温度、または熱収支の和が外れれば見直す"
+
+[[proposition]]
+id = "PR3I2"
+statement = "定常伝導 H = ΔT/R、平面壁 R = L/(k A)。H は T_hot − T_cold の符号を持つ"
+strength = "always"
+then = [{ col = "conduction_error", op = "<", value = 1e-12 }]
+falsifier = "熱流束か熱抵抗が外れれば見直す"
+
+[[proposition]]
+id = "PR3I3"
+statement = "ニュートン冷却 dT/dt = −k(T−T_env)、T(t) = T_env + (T_0−T_env)exp(−k t)。t = 0 で T = T_0"
+strength = "always"
+then = [{ col = "cooling_error", op = "<", value = 1e-12 }]
+falsifier = "冷却率、閉形式、または初期条件が外れれば見直す"
+
+[[proposition]]
+id = "PR3I4"
+statement = "抵抗率 R = ρ L/A と ρ = R A/L の往復。ρ, L, A は正"
+strength = "always"
+then = [{ col = "resistivity_error", op = "<", value = 1e-12 }]
+falsifier = "抵抗と抵抗率の往復が外れれば見直す"
+
+[[proposition]]
+id = "PR3I5"
+statement = "スネル n1 sin θ1 = n2 sin θ2。臨界角で屈折角は π/2。臨界角では全反射は偽、わずか上では真"
+strength = "always"
+then = [{ col = "refraction_error", op = "<", value = 1e-12 }]
+falsifier = "スネル、臨界屈折、または全反射の境界が外れれば見直す"
+
+[[proposition]]
+id = "PR3I6"
+statement = "光子 E = h f = h c/λ、p = h/λ = E/c。h = 6.62607015e-34、c = 299792458"
+strength = "always"
+then = [{ col = "photon_error", op = "<", value = 1e-12 }]
+falsifier = "エネルギーの二表示か運動量と E/c が一致しなければ見直す"
+
+[[proposition]]
+id = "PR3I7"
+statement = "動摩擦力 μ_k N、静止摩擦力の上限 μ_s N。係数と法線力は非負"
+strength = "always"
+then = [{ col = "friction_error", op = "<", value = 1e-12 }]
+falsifier = "動摩擦か静止上限が外れれば見直す"
+
+[[proposition]]
+id = "PR3I8"
+statement = "K = (1/2)m v²、U = m g h、W = F d cos θ、P = F v cos θ。標準重力 g = 9.80665"
+strength = "always"
+then = [{ col = "work_energy_error", op = "<", value = 1e-12 }]
+falsifier = "運動・位置・仕事・仕事率のいずれかが外れれば見直す"
+
+[[proposition]]
+id = "PR3I9"
+statement = "τ = r F sin θ、五つの典型慣性モーメント、α = τ/I、L = I ω、回転 K = (1/2)I ω²"
+strength = "always"
+then = [{ col = "rotational_error", op = "<", value = 1e-12 }]
+falsifier = "トルク、慣性モーメント、または回転運動量・エネルギーが外れれば見直す"
+
+[[proposition]]
+id = "PR3I10"
+statement = "等加速度三式と水平射出の飛距離・飛行時間・最大高度。R = v cos θ × 飛行時間"
+strength = "always"
+then = [{ col = "kinematics_error", op = "<", value = 1e-12 }]
+falsifier = "等加速度か射出の閉形式が一致しなければ見直す"
+
+[[proposition]]
+id = "PR3I11"
+statement = "波 v = f λ と λ, f の往復。v, f, λ は正"
+strength = "always"
+then = [{ col = "wave_error", op = "<", value = 1e-12 }]
+falsifier = "波速関係の往復が外れれば見直す"
+
+[[proposition]]
+id = "PR3I12"
+statement = "球面音 I = P/(4π r²) の逆二乗。I0 = 1e-12 W/m² で参照強度は 0 dB"
+strength = "always"
+then = [{ col = "sound_error", op = "<", value = 1e-12 }]
+falsifier = "逆二乗減衰か 0 dB 参照が外れれば見直す"
+
+[[proposition]]
+id = "PR3I13"
+statement = "無限直線 E = λ/(2π ε0 r)、非導体無限面 E = σ/(2 ε0)。ε0 = 8.8541878128e-12"
+strength = "always"
+then = [{ col = "gauss_error", op = "<", value = 1e-12 }]
+falsifier = "線電荷か面電荷の閉形式が外れれば見直す"
+
+[[proposition]]
+id = "PR3I14"
+statement = "理想 LC f = ω/(2π)、ω = 1/√(L C)。L, C は正"
+strength = "always"
+then = [{ col = "lc_error", op = "<", value = 1e-12 }]
+falsifier = "角周波数と周波数の関係が外れれば見直す"
+
+[[proposition]]
+id = "PR3I15"
+statement = "ħ = h/(2π)、Δx Δp の下限 ħ/2、最小 Δp = ħ/(2 Δx)"
+strength = "always"
+then = [{ col = "uncertainty_error", op = "<", value = 1e-12 }]
+falsifier = "ħ、積の下限、または最小運動量不定性が外れれば見直す"
+
+[[proposition]]
+id = "PR3I16"
+statement = "球 ΔP = 2σ/r、石鹸泡 2 倍 ΔP = 4σ/r。毛管上昇湿潤で正、θ = π で負"
+strength = "always"
+then = [{ col = "capillarity_error", op = "<", value = 1e-12 }]
+falsifier = "ヤング・ラプラス、泡、または Jurin の符号が外れれば見直す"
+
+[[proposition]]
+id = "PR3I17"
+statement = "ニュートン粘性 τ = η du/dy。η > 0"
+strength = "always"
+then = [{ col = "viscous_error", op = "<", value = 1e-12 }]
+falsifier = "せん断応力が外れれば見直す"
+
+[[proposition]]
+id = "PR3I18"
+statement = "可逆 ΔS = Q_rev/T。等温理想気体 ΔS = n R ln(V2/V1)"
+strength = "always"
+then = [{ col = "entropy_error", op = "<", value = 1e-12 }]
+falsifier = "可逆エントロピーか等温体積変化が外れれば見直す"
+
+[[proposition]]
+id = "PR3I19"
+statement = "メイヤー C_P − C_V = R。単原子 U = (3/2)n R T、γ = 5/3、f = 3"
+strength = "always"
+then = [{ col = "ideal_gas_error", op = "<", value = 1e-12 }]
+falsifier = "メイヤー差か単原子内部エネルギーが外れれば見直す"
+
+[[proposition]]
+id = "PR3I20"
+statement = "電力 P = V I = I² R = V²/R。オームの法則下で三形式一致"
+strength = "always"
+then = [{ col = "circuit_error", op = "<", value = 1e-12 }]
+falsifier = "三つの電力表示が一致しなければ見直す"
+
+[[proposition]]
+id = "PR3I21"
+statement = "円形電流ループ中心 B = μ₀ I/(2 R)。軸上 z = 0 は中心と一致。μ₀ = 1.25663706212e-6"
+strength = "always"
+then = [{ col = "magnetostatic_error", op = "<", value = 1e-12 }]
+falsifier = "中心磁場か軸 z = 0 の一致が外れれば見直す"
+
+[[proposition]]
+id = "PR3I22"
+statement = "静止エネルギー E = m c²。c = 299792458"
+strength = "always"
+then = [{ col = "nuclear_error", op = "<", value = 1e-12 }]
+falsifier = "質量エネルギーか c² が外れれば見直す。結合欠損は第一群のまま"

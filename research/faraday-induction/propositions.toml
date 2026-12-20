@@ -1,0 +1,40 @@
+# Faraday induction calculus propositions (pre-registered).
+# Source: https://x.com/cosmosarcive/status/2134148468969025800
+# Derivative identities only. Physics closed forms → SciSeqInfSuites
+# faraday_induction_reference @ c85112f0 (PR #316 merge).
+# Optional --ssis cross-check. Stdlib only. No animation. No FFSS.
+
+[[proposition]]
+id = "FI1"
+statement = "一様磁場の磁束 Φ = B A cos θ。正面で BA、真横で 0"
+strength = "always"
+then = [{ col = "flux_error", op = "<", value = 1e-12 }]
+falsifier = "角度の取り方か面積の定義がずれれば見直す"
+
+[[proposition]]
+id = "FI2"
+statement = "発電機磁束 Φ=B A cos(ω t) の時間微分は dΦ/dt = − B A ω sin(ω t)"
+strength = "always"
+then = [{ col = "generator_error", op = "<", value = 1e-8 }]
+falsifier = "合成関数の微分がずれれば ω の鎖を見直す"
+
+[[proposition]]
+id = "FI3"
+statement = "ファラデーの法則の負号のあと、−N dΦ/dt = N B A ω sin(ω t) は微分恒等式である"
+strength = "always"
+then = [{ col = "signed_error", op = "<", value = 1e-8 }]
+falsifier = "N 倍か符号がずれれば微分恒等式を見直す。物理の閉形式は SSIS"
+
+[[proposition]]
+id = "FI4"
+statement = "運動磁束 Φ=B L x で dx/dt=v なら dΦ/dt = B L v"
+strength = "always"
+then = [{ col = "motional_error", op = "<", value = 1e-8 }]
+falsifier = "鎖則か速度の定義がずれれば見直す。BLv 起電力の閉形式は SSIS"
+
+[[proposition]]
+id = "FI5"
+statement = "磁石もループも静止していれば磁束は一定で dΦ/dt = 0"
+strength = "always"
+then = [{ col = "still_error", op = "<", value = 1e-12 }]
+falsifier = "静止なのに磁束が変われば拘束を見直す"

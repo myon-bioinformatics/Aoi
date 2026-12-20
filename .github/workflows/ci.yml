@@ -268,9 +268,10 @@ jobs:
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
         run: >-
           uv run --locked --only-group dev --python ${{ matrix.python }}
-          python -m pytest -c pyproject.toml -q --noconftest tests/test_ssis_vacuum_real_integration.py
-          -o junit_logging=system-err -o junit_log_passing_tests=true
+          python scripts/ci_checks.py pytest-junit
           --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml
+          -- -c pyproject.toml --noconftest tests/test_ssis_vacuum_real_integration.py
+          -o junit_logging=system-err -o junit_log_passing_tests=true
       - name: Match required C004 cases and original receipts to this checkout
         run: python -S scripts/ci_checks.py verify-c004 --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml
       - name: Preserve raw C004 JUnit for failure identity
@@ -399,12 +400,14 @@ jobs:
         run: python -S scripts/ci_checks.py cache-size
       - name: Require real offline extractor tests with JUnit
         run: >-
-          uv run --locked --no-sync --python 3.15 pytest -q --require-blueprobe-lab-integration
+          uv run --locked --no-sync --python 3.15
+          python scripts/ci_checks.py pytest-junit --serial
+          --junitxml=build/test-results/lab-integration-3.15.xml
+          -- -q --require-blueprobe-lab-integration
           blueprobe/tests/test_blueprobe_html_source.py::test_optional_real_lab_extractor_reuses_all_calendar_rows
           blueprobe/tests/test_blueprobe_html_compare.py::test_real_saved_npb_fixture_coverage_and_css
           blueprobe/tests/test_blueprobe_html_compare.py::test_real_saved_stylesheet_relocation_and_stale_references
           blueprobe/tests/test_blueprobe_html_source.py::test_verified_cache_real_lab_snapshot_replay
-          --junitxml=build/test-results/lab-integration-3.15.xml
       - name: Preserve raw integration JUnit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

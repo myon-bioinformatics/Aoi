@@ -9,6 +9,16 @@
         }
       ],
       "name": "editables"
+    },
+    {
+      "declared": [
+        {
+          "file": "pyproject.toml",
+          "kind": "group:dev",
+          "name": "pytest-xdist"
+        }
+      ],
+      "name": "pytest_xdist"
     }
   ],
   "dynamic_nonliteral": [
@@ -30,7 +40,7 @@
     },
     {
       "file": "scripts/ci_checks.py",
-      "line": 284
+      "line": 420
     },
     {
       "file": "scripts/fetch_module.py",

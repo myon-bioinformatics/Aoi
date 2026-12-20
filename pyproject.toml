@@ -20,6 +20,7 @@ dev = [
     "coverage>=7",
     "selectolax>=1",
     "editables>=0.3",
+    "pytest-xdist>=3",
 ]
 runtime = [
     "polars>=2",

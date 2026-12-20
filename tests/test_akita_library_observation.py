@@ -1,5 +1,6 @@
 """Offline real-provider tests using synthetic HTML, not fabricated city evidence."""
 import importlib.util
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -82,3 +83,56 @@ class ObservationTests(unittest.TestCase):
         absent = save(m, self.root / "404", "", status=404)
         with self.assertRaisesRegex(ValueError, "HTTP 200"):
             m.observe(absent)
+
+    def test_lexical_candidates_keep_source_and_unknowns(self):
+        m = self.m
+        html = fixture_html(m).replace(
+            "<li>同名業務</li>",
+            "<li>ＡＢＣ：説明その１</li><li>ABC:説明その２</li><li>ラベルなし</li>",
+            1,
+        )
+        result = m.observe(save(m, self.root, html))
+        rows = m.dataset_rows(result)
+        self.assertEqual(len(rows), len(result["records"]))
+        self.assertEqual(len({row["key"] for row in rows}), len(rows))
+        matches = [r for r in rows if r["label_normalized"] == "ABC"]
+        self.assertEqual(len(matches), 2)
+        # BlueProbe may normalize display whitespace; retain its actual text.
+        self.assertEqual({r["label_raw"] for r in matches}, {"ＡＢＣ", "ABC"})
+        self.assertEqual({r["duplicate_candidate_count"] for r in matches}, {2})
+        self.assertEqual({r["mapping_status"] for r in matches}, {"unreviewed"})
+        self.assertEqual({r["source_sha256"] for r in rows}, {result["source"]["sha256"]})
+        unknown = next(r for r in rows if r["text"] == "ラベルなし")
+        self.assertEqual(unknown["mapping_status"], "unknown")
+        self.assertEqual(unknown["label_basis"], "whole_item")
+        site = next(r for r in rows if r["section"] == "site_ui")
+        self.assertIsNone(site["label_normalized"])
+        self.assertEqual(site["mapping_status"], "not_applicable")
+        for original, new in zip(result["records"], rows, strict=True):
+            self.assertEqual(original, {k: new[k] for k in original})
+        result["records"].append(result["records"][0])
+        with self.assertRaisesRegex(ValueError, "duplicate observation key"):
+            m.dataset_rows(result)
+
+    def test_sha_scoped_jsonl_and_rebuild(self):
+        m = self.m
+        html = fixture_html(m)
+        first = m.observe(save(m, self.root / "first", html))
+        second = m.observe(save(m, self.root / "second", html.replace("目的", "別の目的")))
+        out = self.root / "out"
+        path = m.write_observation_dataset(first, out)
+        payload = path.read_bytes()
+        second_path = m.write_observation_dataset(second, out)
+        self.assertNotEqual(path, second_path)
+        self.assertEqual(path.read_bytes(), payload)
+        # Stale rows in the same materialized scope must not survive rebuilding.
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"key": "stale"}) + "\n")
+        self.assertEqual(m.write_observation_dataset(first, out), path)
+        self.assertEqual(path.read_bytes(), payload)
+        manifest = json.loads(path.with_suffix(".manifest.json").read_text())
+        self.assertEqual(manifest["records"], len(first["records"]))
+        self.assertEqual(manifest["removed"], 1)
+        self.assertEqual(manifest["source"]["sha256"], first["source"]["sha256"])
+        self.assertEqual(manifest["sha256"], m.hashlib.sha256(payload).hexdigest())
+        self.assertEqual(set(manifest["code_sha256"]), {"adapter", "queryu", "blueprobe"})

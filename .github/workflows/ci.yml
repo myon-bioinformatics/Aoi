@@ -156,6 +156,21 @@ jobs:
           path: ${{ matrix.lane == 'heavy' && 'build/test-results/pytest-3.15-heavy-*.xml' || 'build/test-results/pytest-3.15.xml' }}
           if-no-files-found: error
           retention-days: 14
+      # One-off performance evidence for the owner-approved experiment; remove after acquisition.
+      - name: Measure C003 four factors and xdist comparator (3.15)
+        if: matrix.lane == 'heavy' && github.event_name == 'pull_request' && github.head_ref == 'perf/c003-four-factor-measurement'
+        run: uv run --locked --python 3.15 python scripts/c003_performance.py --runner-label ubuntu-26.04 --repetitions 3 --output build/c003-performance-3.15.jsonl
+      - name: Measure C003 four factors and xdist comparator (3.12)
+        if: matrix.lane == 'heavy' && github.event_name == 'pull_request' && github.head_ref == 'perf/c003-four-factor-measurement'
+        run: uv run --locked --python 3.12 python scripts/c003_performance.py --runner-label ubuntu-26.04 --repetitions 3 --output build/c003-performance-3.12.jsonl
+      - name: Preserve C003 performance observations
+        if: ${{ !cancelled() && matrix.lane == 'heavy' && github.event_name == 'pull_request' && github.head_ref == 'perf/c003-four-factor-measurement' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: c003-four-factor-performance
+          path: build/c003-performance-*.jsonl
+          if-no-files-found: error
+          retention-days: 90
       - name: NagoyAction is stdlib-only and the cycle pipeline is runnable
         if: matrix.lane == 'main' && needs.changes.outputs.run_all != 'false'
         run: python -S aoi.py nagoyaction doctor cycles/c001-chunichi/pipeline.toml

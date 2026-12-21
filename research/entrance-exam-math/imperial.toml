@@ -315,3 +315,57 @@ paper = "science"
 statement = "The difference of the two sequences is n(n-1)/2."
 known = "n(n-1)/2"
 source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r04-eq"
+
+[[problem]]
+id = "KU21Q1a"
+university = "kyoto"
+year = 2021
+paper = "science"
+statement = "The reflection of (1, 1, 1) across the plane through (1, 0, 0), (0, -1, 0) and (0, 0, 2) is (13/9, 5/9, 11/9)."
+known = "(13/9, 5/9, 11/9)"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r03-eq"
+
+[[problem]]
+id = "KU21Q1b"
+university = "kyoto"
+year = 2021
+paper = "science"
+statement = "Drawing with replacement from four colors, the first draw that completes the set is red with probability 3! S(n-1, 3) / 4^n."
+known = "checked against enumeration for n = 4"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r03-eq"
+
+[[problem]]
+id = "KU21Q2"
+university = "kyoto"
+year = 2021
+paper = "science"
+statement = "The tangent to y = (x^2 + 1)/2 meets the x-axis, and the distance from the tangency point to that intercept has minimum 3 sqrt(3)/4."
+known = "3 sqrt(3)/4"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r03-eq"
+
+[[problem]]
+id = "KU21Q3"
+university = "kyoto"
+year = 2021
+paper = "science"
+statement = "The sum of (1/2)^n cos(n pi/6) from n = 1 to infinity equals the real part of the corresponding geometric series."
+known = "geometric-series value, cross-checked by a partial sum"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r03-eq"
+
+[[problem]]
+id = "KU21Q4"
+university = "kyoto"
+year = 2021
+paper = "science"
+statement = "The arc length of log(1 + cos x) from 0 to pi/2 is 2 log(1 + sqrt(2))."
+known = "2 log(1 + sqrt(2))"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r03-eq"
+
+[[problem]]
+id = "UT21Q4d"
+university = "tokyo"
+year = 2021
+paper = "science"
+statement = "The binomial coefficient C(2021, 37) leaves remainder 3 on division by 4."
+known = "3"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_21.html"

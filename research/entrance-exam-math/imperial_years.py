@@ -94,6 +94,68 @@ def _surviving_sorts(n: int) -> int:
     return count
 
 
+def _reflection_ok() -> bool:
+    normal = (2.0, -2.0, 1.0)
+    point = (1.0, 1.0, 1.0)
+    scale = (sum(normal[i] * point[i] for i in range(3)) - 2.0) / 9.0
+    image = tuple(point[i] - 2.0 * scale * normal[i] for i in range(3))
+    known = (13.0 / 9.0, 5.0 / 9.0, 11.0 / 9.0)
+    return all(abs(image[i] - known[i]) < 1e-12 for i in range(3))
+
+
+def _stirling2(n: int, k: int) -> int:
+    total = 0
+    for j in range(k + 1):
+        total += (-1) ** (k - j) * comb(k, j) * j ** n
+    return total // math.factorial(k)
+
+
+def _coupon_error() -> float:
+    for n in range(4, 9):
+        known = Fraction(math.factorial(3) * _stirling2(n - 1, 3), 4 ** n)
+        if n == 4:
+            hits = 0
+            for mask in range(4 ** 4):
+                seen = set()
+                value = mask
+                draws = []
+                for _ in range(4):
+                    draws.append(value % 4)
+                    value //= 4
+                completed = False
+                for index, draw in enumerate(draws):
+                    seen.add(draw)
+                    if len(seen) == 4:
+                        completed = index == 3 and draw == 0
+                        break
+                if completed:
+                    hits += 1
+            if Fraction(hits, 4 ** 4) != known:
+                return 1.0
+        if known <= 0:
+            return 1.0
+    return 0.0
+
+
+def _tangent_min_length() -> float:
+    # y = (x^2 + 1) / 2, tangent at x = t meets the x-axis.
+    best = 1e9
+    for step in range(1, 4001):
+        t = step / 1000.0
+        length = (t * t + 1.0) ** 1.5 / (2.0 * t)
+        best = min(best, length)
+    return best
+
+
+def _geometric_series() -> float:
+    ratio = 0.5 * complex(math.cos(math.pi / 6.0), math.sin(math.pi / 6.0))
+    return (ratio / (1.0 - ratio)).real
+
+
+def _geometric_partial(terms: int) -> float:
+    return sum((0.5 ** n) * math.cos(n * math.pi / 6.0) for n in range(1, terms + 1))
+
+
 def local_row(identity_error, observed_proportion) -> dict[str, float]:
     tokyo_f = [1, 2, 5, 26, 677, 458330]
     for _ in range(6, 12):
@@ -305,6 +367,11 @@ def local_row(identity_error, observed_proportion) -> dict[str, float]:
         "kyoto_2022_sequence_error": sequence_error,
         "kyoto_2022_tetra_error": tetra_error,
         "kyoto_2026_radius_error": radius_error,
+        "kyoto_2021_reflect_error": 0.0 if _reflection_ok() else 1.0,
+        "kyoto_2021_coupon_error": _coupon_error(),
+        "kyoto_2021_length_error": identity_error(_tangent_min_length(), 3.0 * math.sqrt(3.0) / 4.0),
+        "kyoto_2021_series_error": identity_error(_geometric_series(), _geometric_partial(80)),
+        "tokyo_2021_binomial_error": 0.0 if comb(2021, 37) % 4 == 3 else 1.0,
     }
 
 
@@ -388,6 +455,12 @@ def ssis_row(calculus, identity_error) -> dict[str, float]:
     sampled = tokyo_2022(math.pi / 4.0)
 
     cosine_area = calculus.integrate_simpson(lambda x: math.cos(x) ** 3, 0.0, math.pi / 2.0, steps=2000)
+    # On [0, pi/2), the arc-length integrand of log(1 + cos x) simplifies to sec(x/2).
+    arc = calculus.integrate_simpson(lambda x: 1.0 / math.cos(x / 2.0), 0.0, math.pi / 2.0, steps=4000)
+    sample = 0.7
+    raw = math.sqrt(1.0 + (math.sin(sample) / (1.0 + math.cos(sample))) ** 2)
+    if identity_error(raw, 1.0 / math.cos(sample / 2.0)) > 1e-12:
+        arc = float("nan")
 
     return {
         "tokyo_2026_extremum_error": max(
@@ -409,6 +482,7 @@ def ssis_row(calculus, identity_error) -> dict[str, float]:
             (tokyo_2022(0.0), -1.0),
         ]),
         "kyoto_2022_area_error": identity_error(cosine_area, 2.0 / 3.0),
+        "kyoto_2021_arc_error": identity_error(arc, 2.0 * math.log(math.sqrt(2.0) + 1.0)),
     }
 
 
@@ -432,6 +506,11 @@ LOCAL_CHECKS = (
     ("KU22Q6", "kyoto_2022_sequence_error", 0.0),
     ("KU22Q4", "kyoto_2022_tetra_error", 1e-6),
     ("KU26Q2", "kyoto_2026_radius_error", 1e-3),
+    ("KU21Q1a", "kyoto_2021_reflect_error", 0.0),
+    ("KU21Q1b", "kyoto_2021_coupon_error", 0.0),
+    ("KU21Q2", "kyoto_2021_length_error", 1e-6),
+    ("KU21Q3", "kyoto_2021_series_error", 1e-12),
+    ("UT21Q4d", "tokyo_2021_binomial_error", 0.0),
 )
 SSIS_CHECKS = (
     ("UT26Q1a", "tokyo_2026_extremum_error", 0.0),
@@ -441,4 +520,5 @@ SSIS_CHECKS = (
     ("KU25Q1b", "kyoto_2025_integral_error", 1e-4),
     ("UT22Q1b", "tokyo_2022_minimum_error", 1e-6),
     ("KU22Q5a", "kyoto_2022_area_error", 1e-6),
+    ("KU21Q4", "kyoto_2021_arc_error", 1e-6),
 )

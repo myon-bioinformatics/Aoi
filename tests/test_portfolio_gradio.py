@@ -9,15 +9,28 @@ From their parent directory, with Playwright Chromium installed or AOI_CHROME se
     PYTHONPATH="$packages:$PWD/pswb" pswb/.venv/bin/python aoi/tests/test_portfolio_gradio.py
 
 The Gradio fragment uses the science note. The public editor opens its own
-default manuscript. This checks native disclosure and leaves the Worker offline.
+default manuscript. Set AOI_PORTFOLIO_LIVE=1 to edit the same manuscript through
+the real Worker, compare it with the native render and check malformed TOON
+recovery. The existing Portfolio appearance and chart-operation tests then
+run on the same stage; use STUDIO_CLIPBOARD_EVIDENCE to keep their evidence.
+For an offline runtime, set AOI_PYODIDE_MIRROR to the extracted pinned Pyodide
+npm package directory (including package.json); only a temporary stage is
+rewritten, following the Portfolio runtime version. The default leaves the
+Worker offline.
 After a Portfolio, PSWB or BTK update, rebuild the staged site and rerun with the
 actual updated checkouts. The boot test also checks delay, missing runtime and reload.
 """
+from contextlib import contextmanager
+import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import sys
+import tempfile
 import time
 import unittest
+from xml.etree import ElementTree
 
 
 def open_preview(page, url, *, mount_ms=8000, reload=False):
@@ -33,10 +46,44 @@ def open_preview(page, url, *, mount_ms=8000, reload=False):
         raise AssertionError(f"Gradio preview did not mount within {mount_ms} ms") from error
 
 
+def portfolio_python(root, code):
+    return subprocess.check_output([
+        str(root / ".venv/bin/python"), "-c", code,
+    ], cwd=root, encoding="utf-8", env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
+
+
+@contextmanager
+def served_portfolio(root, stage, *, live):
+    import btk
+
+    mirror = os.getenv("AOI_PYODIDE_MIRROR") if live else None
+    runtime = portfolio_python(root, 'from scripts.chat import RUNTIME; print(RUNTIME["pyodide"])').strip() if live else None
+    with tempfile.TemporaryDirectory(prefix="aoi-portfolio-") as temporary:
+        if mirror:
+            mirror = Path(mirror).resolve()
+            package = json.loads((mirror / "package.json").read_text(encoding="utf-8"))
+            if package["name"] != "pyodide" or not runtime.endswith("/pyodide@" + package["version"] + "/"):
+                raise ValueError("Pyodide mirror does not match Portfolio's runtime")
+            target = Path(temporary) / "stage"
+            shutil.copytree(stage, target)
+            assets = target / "assets/pyodide"
+            assets.parent.mkdir(parents=True, exist_ok=True)
+            assets.symlink_to(mirror, target_is_directory=True)
+            stage = target
+        with btk.serve_static(stage) as site:
+            if mirror:
+                shell = stage / "tools/index.html"
+                text = shell.read_text(encoding="utf-8")
+                if runtime not in text:
+                    raise ValueError("Runtime URL not present in staged Portfolio")
+                shell.write_text(text.replace(runtime, site + "/assets/pyodide/"), encoding="utf-8")
+                runtime = site + "/assets/pyodide/"
+            yield site, runtime
+
+
 @unittest.skipUnless(os.getenv("AOI_PORTFOLIO"), "requires the local Portfolio preview")
 class PortfolioGradio(unittest.TestCase):
     def test_manuscript_and_editor(self):
-        import btk
         from btklib.page_text import page_text
         from playwright.sync_api import expect, sync_playwright
         from tools.dom_lab import build_demo
@@ -44,18 +91,18 @@ class PortfolioGradio(unittest.TestCase):
         root = Path(os.environ["AOI_PORTFOLIO"])
         stage = Path(os.environ["AOI_STAGE"])
         self.assertTrue((stage / "tools/index.html").is_file(), f"Build the Portfolio stage first: {stage}")
-        fragment = subprocess.check_output([
-            str(root / ".venv/bin/python"), "-c",
-            "from tools import rich_markdown as r\n"
-            "print(r.render_fragment(r.read('docs/fluidized-filter.md'), "
-            "build_time={}, heading_ids=True), end='')",
-        ], cwd=root, encoding="utf-8", env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
+        manuscript = (root / "docs/fluidized-filter.md").read_text(encoding="utf-8")
+        fragment = portfolio_python(root,
+                                    "from tools import rich_markdown as r\n"
+                                    "print(r.render_fragment(r.read('docs/fluidized-filter.md'), "
+                                    "build_time={}, heading_ids=True), end='')")
+        live = os.getenv("AOI_PORTFOLIO_LIVE") == "1"
         self.assertNotIn("language-toon", fragment)
         demo = build_demo(fragment)
         self.addCleanup(demo.close)
         _, url, _ = demo.launch(server_name="127.0.0.1", share=False, inbrowser=False,
                                 prevent_thread_lock=True)
-        with btk.serve_static(stage) as site, sync_playwright() as pw:
+        with served_portfolio(root, stage, live=live) as (site, runtime), sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=os.getenv("AOI_CHROME"))
             for width in (320, 1280):
                 for theme in ("light", "dark"):
@@ -64,7 +111,7 @@ class PortfolioGradio(unittest.TestCase):
                                                 color_scheme=theme, service_workers="block")
                         try:
                             page.route("**/*", lambda route: route.continue_()
-                                       if route.request.url.startswith((url, site.rstrip("/") + "/"))
+                                       if route.request.url.startswith((url, site.rstrip("/") + "/") + ((runtime,) if runtime else ()))
                                        else route.abort())
                             open_preview(page, url)
                             host = page.locator("#dom-lab")
@@ -83,11 +130,55 @@ class PortfolioGradio(unittest.TestCase):
                             toggle.click(timeout=8000)
                             expect(source).to_be_visible()
                             self.assertTrue(source.input_value().strip())
+                            if live:
+                                source.fill(manuscript)
+                                preview = page.frame_locator("#rich-markdown-live")
+                                article = preview.locator("#rich-markdown-document")
+                                expect(article.locator("h1")).to_have_text(heading, timeout=90000)
+                                for selector in ("table", "math", ".dragowing-figure", ".ascii-artist-checklist"):
+                                    expect(article.locator(selector).first).to_be_visible()
+                                self.assertEqual(page_text(article.inner_html())["text"], page_text(fragment)["text"])
+                                # An incomplete fence must remain visible as source and be recoverable.
+                                malformed = manuscript + "\n```toon\nseries:\n  x[2]: 1\n```\n"
+                                source.fill(malformed)
+                                expect(article.locator(".rich-fence-error").last).to_be_visible(timeout=60000)
+                                source.fill(manuscript + "\n## Aoi recovery\n")
+                                expect(article.get_by_role("heading", name="Aoi recovery")).to_be_visible(timeout=60000)
+                                expect(article.locator(".rich-fence-error")).to_have_count(0)
+                                source.fill(manuscript)
+                                expect(article.get_by_role("heading", name="Aoi recovery")).to_have_count(0)
+                                self.assertEqual(page_text(article.inner_html())["text"], page_text(fragment)["text"])
                             toggle.press("Enter")
                             expect(source).to_be_hidden()
                         finally:
                             page.close()
             browser.close()
+
+
+    @unittest.skipUnless(os.getenv("AOI_PORTFOLIO_LIVE") == "1", "requires the real Portfolio Worker")
+    def test_provider_editor_and_chart_operations(self):
+        root = Path(os.environ["AOI_PORTFOLIO"])
+        stage = Path(os.environ["AOI_STAGE"])
+        # Portfolio owns these fine-grained checks, Aoi delegates to the exact checkout.
+        tests = (
+            "test_rich_markdown_live_esm_appearance",
+            "test_rich_markdown_line_chart_time_moves_by_scrolling_its_strip",
+            "test_spectral_readouts_are_local_and_independent",
+        )
+        with served_portfolio(root, stage, live=True) as (site, _), tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / "junit.xml"
+            env = {**os.environ, "STUDIO_ORIGIN": site}
+            env.setdefault("STUDIO_CLIPBOARD_EVIDENCE", temporary)
+            if os.getenv("AOI_CHROME"):
+                env["STUDIO_CHROME"] = os.environ["AOI_CHROME"]
+            subprocess.run([sys.executable, "-m", "pytest", "-q", "-rs",
+                            "--junitxml", str(report), *["tests/studio_routes_browser.py::" + test for test in tests]],
+                           cwd=root, env=env, timeout=480, check=True)
+            cases = ElementTree.parse(report).findall(".//testcase")
+            self.assertTrue(cases, "Portfolio reported no executed tests")
+            for test in tests:
+                self.assertTrue(any(case.attrib["name"].startswith(test) for case in cases), test)
+            self.assertFalse(any(case.find("skipped") is not None for case in cases), "Portfolio operation test was skipped")
 
 
     def test_preview_startup_under_script_delay_failure_and_reload(self):

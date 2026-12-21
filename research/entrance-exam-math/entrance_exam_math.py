@@ -530,6 +530,14 @@ def _registered_conditions() -> list[str]:
     print(("OK" if odd_sum["ok"] else "FAIL") + f" INDUCT-ODD-SUM assignments={odd_sum['checked']}")
     if not odd_sum["ok"]:
         failed.append("INDUCT-ODD-SUM")
+    sampled_ok = True
+    for a in (2, 3, 4):
+        value = (1 + a ** 30) ** (1 / 30)
+        if abs(value - a) > 1e-6:
+            sampled_ok = False
+    print(("OK" if sampled_ok else "FAIL") + " IFF-KYOTO-2012-LIMIT assignments=3")
+    if not sampled_ok:
+        failed.append("IFF-KYOTO-2012-LIMIT")
     # Consecutive Tokyo 2017 terms stay at gcd 2; check the recurrence values directly.
     sequence_ok = True
     previous, current = 4, 18

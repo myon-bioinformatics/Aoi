@@ -51,6 +51,7 @@ class EntranceExamMathTests(unittest.TestCase):
             "IF-EVEN", "IFF-PARITY", "IFF-ODD-SUM", "IF-INDUCTION-STEP",
             "INDUCT-ODD-SUM",
             "UT15Q5", "KU15Q4", "KU14Q1", "KU14Q2", "KU14Q3", "KU14Q5", "KU13Q1",
+            "KU12Q1a", "KU12Q3", "IFF-KYOTO-2012-LIMIT",
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertIn("skip SSIS problems:", proc.stdout)
@@ -113,7 +114,7 @@ class EntranceExamMathTests(unittest.TestCase):
             "UT23Q1a", "UT23Q1b", "UT24Q2c", "UT24Q5", "KU23Q1a",
             "UT26Q1a", "UT26Q1b", "KU26Q5", "UT25Q2", "KU25Q1b",
             "UT22Q1b", "KU22Q5a", "KU21Q4",
-            "UT19Q1", "KU19Q1b",
+            "UT19Q1", "KU19Q1b", "KU12Q1b",
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertNotIn("skip", proc.stdout)

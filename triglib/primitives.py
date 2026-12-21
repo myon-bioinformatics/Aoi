@@ -23,6 +23,56 @@ def _finite(value, name):
     return result
 
 
+def _tolerance(eps):
+    eps = _finite(eps, "eps")
+    if eps < 0.0:
+        raise ValueError("eps must be a finite number >= 0")
+    return eps
+
+
+def normalize_2d(*, x, y, eps):
+    """Unit vector of (x, y); a vector with length <= eps is degenerate and returns (0, 0), never x/0.
+
+    The guard is ``length <= eps`` (inclusive), so ``eps=0`` still guards the exact zero vector.
+    """
+    x, y, eps = _finite(x, "x"), _finite(y, "y"), _tolerance(eps)
+    length = math.hypot(x, y)
+    if length <= eps:
+        return {"x": 0.0, "y": 0.0, "length": length, "degenerate": True}
+    return {"x": x / length, "y": y / length, "length": length, "degenerate": False}
+
+
+def clamp(*, value, low, high):
+    """Clamp a finite value into [low, high]; low > high is an error, not a swap."""
+    value, low, high = _finite(value, "value"), _finite(low, "low"), _finite(high, "high")
+    if low > high:
+        raise ValueError("low must be <= high")
+    return min(max(value, low), high)
+
+
+def quantize(*, value, places):
+    """Round to ``places`` decimals, half away from zero on the shortest decimal repr; -0 becomes 0.
+
+    This is the convention for emitted CSS numbers (``--gaze-x`` etc.): decimal half-up on what the
+    number prints as, so 1.005 -> 1.01 (JS ``toFixed`` rounds the binary value and gives 1.00), and never ``-0``.
+    """
+    value = _finite(value, "value")
+    if type(places) is not int or not 0 <= places <= 12:
+        raise ValueError("places must be an integer in 0..12")
+    from decimal import ROUND_HALF_UP, Decimal
+    rounded = float(Decimal(repr(value)).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP))
+    return rounded + 0.0 if rounded else 0.0
+
+
+def degenerate_extent(*, width, height, eps):
+    """Report which sides of a box are degenerate (<= eps); negative sizes are errors, not degenerate."""
+    width, height, eps = _finite(width, "width"), _finite(height, "height"), _tolerance(eps)
+    if width < 0.0 or height < 0.0:
+        raise ValueError("width and height must be >= 0")
+    axes = [name for name, size in (("width", width), ("height", height)) if size <= eps]
+    return {"width": width, "height": height, "degenerate": bool(axes), "axes": axes}
+
+
 def angle_to_trig(*, theta):
     """Map a finite angle to cos/sin on the unit circle."""
     theta = _finite(theta, "theta")

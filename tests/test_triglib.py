@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import random
 import unittest
 
 import aoi  # noqa: F401 — activate sibling path layout
@@ -10,13 +11,77 @@ from scripts import math_buff as buff
 from triglib import (
     angle_roundtrip,
     angle_to_trig,
+    clamp,
+    degenerate_extent,
     nfold,
+    normalize_2d,
     periodic_trace,
     phasor_roundtrip,
     polar_trace,
+    quantize,
     trig_to_angle,
     wave_roundtrip,
 )
+
+
+class BoundaryNormalizationTests(unittest.TestCase):
+    """#737 §3: epsilon-guarded normalization, clamp, quantize and degenerate extents (gaze-style CSS numbers)."""
+
+    @staticmethod
+    def epsilons(count=6):
+        rng = random.Random()  # A x 10^-N with random A and N, reported on failure
+        return [rng.randint(1, 9) * 10.0 ** -rng.randint(1, 15) for _ in range(count)]
+
+    def test_normalize_guards_zero_and_epsilon_inclusively(self):
+        for eps in [0.0] + self.epsilons():
+            with self.subTest(eps=eps):
+                self.assertEqual(normalize_2d(x=0, y=0, eps=eps), {"x": 0.0, "y": 0.0, "length": 0.0, "degenerate": True})
+                edge = normalize_2d(x=eps, y=0.0, eps=eps)
+                self.assertEqual((edge["x"], edge["degenerate"]), (0.0, True))           # distance <= eps
+                far = normalize_2d(x=3 * eps + 3.0, y=4 * eps + 4.0, eps=eps)
+                self.assertFalse(far["degenerate"])
+                self.assertAlmostEqual(math.hypot(far["x"], far["y"]), 1.0, places=12)
+                self.assertAlmostEqual(far["x"], 0.6, places=12)
+        tiny = normalize_2d(x=5e-324, y=0.0, eps=0.0)
+        self.assertEqual((tiny["x"], tiny["degenerate"]), (1.0, False))
+        for bad in ({"x": math.nan, "y": 0, "eps": 0}, {"x": 0, "y": math.inf, "eps": 0},
+                    {"x": 1, "y": 1, "eps": -1e-9}, {"x": True, "y": 0, "eps": 0}, {"x": "1", "y": 0, "eps": 0}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                normalize_2d(**bad)
+
+    def test_gaze_offsets_compose_clamp_and_quantize_without_negative_zero(self):
+        def gaze(dx, dy, eps):
+            unit = normalize_2d(x=dx, y=dy, eps=eps)
+            return [quantize(value=clamp(value=scale * unit[axis], low=-scale, high=scale), places=2)
+                    for axis, scale in (("x", 8.0), ("y", 6.0))]
+        self.assertEqual(gaze(0, 0, 1e-9), [0.0, 0.0])
+        self.assertEqual(gaze(10, 0, 1e-9), [8.0, 0.0])
+        self.assertEqual(gaze(-3, 4, 1e-9), [-4.8, 4.8])
+        self.assertEqual(gaze(-1e-12, 0, 1e-9), [0.0, 0.0])
+        self.assertEqual(str(quantize(value=-0.004, places=2)), "0.0")
+        self.assertEqual(quantize(value=1.005, places=2), 1.01)
+        self.assertEqual(quantize(value=-2.5, places=0), -3.0)
+        self.assertEqual(clamp(value=9, low=-8, high=8), 8.0)
+        self.assertEqual(clamp(value=-9, low=-8, high=8), -8.0)
+        with self.assertRaises(ValueError):
+            clamp(value=0, low=1, high=0)
+        for places in (-1, 13, 1.0, True):
+            with self.subTest(places=places), self.assertRaises(ValueError):
+                quantize(value=1.0, places=places)
+
+    def test_degenerate_extent_names_zero_sides_and_rejects_negative(self):
+        self.assertEqual(degenerate_extent(width=0, height=0, eps=0),
+                         {"width": 0.0, "height": 0.0, "degenerate": True, "axes": ["width", "height"]})
+        self.assertEqual(degenerate_extent(width=8, height=0, eps=0)["axes"], ["height"])
+        self.assertFalse(degenerate_extent(width=8, height=8, eps=0)["degenerate"])
+        for eps in self.epsilons():
+            with self.subTest(eps=eps):
+                self.assertEqual(degenerate_extent(width=eps, height=1.0, eps=eps)["axes"], ["width"])
+                self.assertFalse(degenerate_extent(width=eps * 2, height=1.0, eps=eps)["degenerate"])
+        for bad in ({"width": -1, "height": 0, "eps": 0}, {"width": 1, "height": math.nan, "eps": 0},
+                    {"width": 1, "height": 1, "eps": -0.5}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                degenerate_extent(**bad)
 
 
 class TriglibTests(unittest.TestCase):

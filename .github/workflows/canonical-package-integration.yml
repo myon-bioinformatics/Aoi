@@ -18,6 +18,7 @@ on:
       - 'cycles/c001-chunichi/**/pipeline.toml'
       - 'cycles/c001-chunichi/pipeline.toml'
       - 'tests/test_canonical_package_integration.py'
+      - 'tests/test_portfolio_gradio.py'
       - 'tests/test_aoi_cli_args.py'
       - 'tests/test_workflows.py'
       - 'scripts/ci_checks.py'
@@ -39,7 +40,7 @@ concurrency:
 jobs:
   canonical:
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -93,3 +94,77 @@ jobs:
       - name: Verify canonical package integration
         run: python -S -m unittest discover -s tests -p test_canonical_package_integration.py -v
 
+      # One real browser run, not a second matrix or a PSWB-local Gradio lane.
+      - name: Check out the reviewed Portfolio source
+        if: matrix.python == '3.12'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/myon-bioinformatics.github.io
+          ref: 2bd4e601deac54caf0bc43055b6f43607aa01b2f
+          path: .integration/portfolio
+          persist-credentials: false
+      - name: Check out the reviewed PSWB Gradio host
+        if: matrix.python == '3.12'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/PySaiyanWeBoo
+          ref: a0fc7424594b2e9cdc4e5b0a2c4315779ddcef29
+          path: .integration/pswb
+          persist-credentials: false
+      - name: Check out the reviewed BTK and its canonical DOM fixtures
+        if: matrix.python == '3.12'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/BrowserTestKit
+          ref: 8768bd7aef9e75c246c6adba48659c499845e240
+          path: .integration/btk
+          persist-credentials: false
+      - name: Stage the native Portfolio renderer
+        if: matrix.python == '3.12'
+        working-directory: .integration/portfolio
+        run: uv run --locked --only-group preview --python 3.12 python scripts/project_pages.py --stage '${{ github.workspace }}/.integration/stage'
+      - name: Install the optional PSWB Gradio profile
+        if: matrix.python == '3.12'
+        working-directory: .integration/pswb
+        run: uv sync --locked --group gradio --python 3.12
+      - name: Install Chromium for the PSWB Playwright profile
+        if: matrix.python == '3.12'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
+        with:
+          cli: .integration/pswb/.venv/bin/python -m playwright
+          profile: shell
+          install-deps: 'false'
+          cache: 'true'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.python == '3.12'
+        with:
+          node-version: '26.15.1'
+      - name: Fetch the same Pyodide runtime as the staged Portfolio
+        if: matrix.python == '3.12'
+        working-directory: .integration
+        run: npm pack pyodide@314.0.8 --ignore-scripts
+      - name: Extract the runtime for the local-only Worker
+        if: matrix.python == '3.12'
+        working-directory: .integration
+        run: tar -xzf pyodide-314.0.8.tgz
+      - name: Run actual Gradio, Chromium and Portfolio operations
+        if: matrix.python == '3.12'
+        env:
+          GRADIO_ANALYTICS_ENABLED: 'False'
+          AOI_PORTFOLIO: ${{ github.workspace }}/.integration/portfolio
+          AOI_STAGE: ${{ github.workspace }}/.integration/stage
+          AOI_PORTFOLIO_LIVE: '1'
+          AOI_PYODIDE_MIRROR: ${{ github.workspace }}/.integration/package
+          AOI_GRADIO_EVIDENCE: ${{ github.workspace }}/build/test-results/portfolio-gradio/saved-code.json
+          STUDIO_CLIPBOARD_EVIDENCE: ${{ github.workspace }}/build/test-results/portfolio-gradio/operations
+          PYTHONPATH: ${{ github.workspace }}/.integration/btk:${{ github.workspace }}/.integration/portfolio/.venv/lib/python3.12/site-packages:${{ github.workspace }}/.integration/pswb
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+        run: .integration/pswb/.venv/bin/python -m pytest -v -c pyproject.toml --noconftest tests/test_portfolio_gradio.py --junitxml=build/test-results/portfolio-gradio/junit.xml
+      - name: Preserve actual Portfolio integration evidence
+        if: ${{ !cancelled() && matrix.python == '3.12' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portfolio-gradio-evidence
+          path: build/test-results/portfolio-gradio
+          if-no-files-found: error
+          retention-days: 14

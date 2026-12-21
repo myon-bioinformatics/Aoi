@@ -6,8 +6,12 @@ From their parent directory, with Playwright Chromium installed or AOI_CHROME se
     (cd portfolio && uv run --locked --only-group preview python scripts/project_pages.py --stage "$AOI_STAGE")
     (cd pswb && uv sync --locked --group gradio)
     packages=$(portfolio/.venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
-    PYTHONPATH="$packages:$PWD/pswb" pswb/.venv/bin/python aoi/tests/test_portfolio_gradio.py
+    # Use the reviewed BTK checkout (including its canonical saved DOM fixtures).
+    PYTHONPATH="$PWD/btk:$packages:$PWD/pswb" pswb/.venv/bin/python aoi/tests/test_portfolio_gradio.py
 
+The Gradio code-fragment check is migrated from PSWB and reads BTK’s canonical
+saved DOM fixtures directly, without copying the observations. Set AOI_GRADIO_EVIDENCE to record
+the actual DOM, visible text and BTK extraction, including failed comparisons.
 The Gradio fragment uses the science note. The public editor opens its own
 default manuscript. Set AOI_PORTFOLIO_LIVE=1 to edit the same manuscript through
 the real Worker, compare it with the native render and check malformed TOON
@@ -83,6 +87,65 @@ def served_portfolio(root, stage, *, live):
 
 @unittest.skipUnless(os.getenv("AOI_PORTFOLIO"), "requires the local Portfolio preview")
 class PortfolioGradio(unittest.TestCase):
+    def test_saved_code_fragments(self):
+        import btk
+        from btklib.page_text import page_text
+        from playwright.sync_api import expect, sync_playwright
+        from tools.dom_lab import build_demo
+
+        # The historical observations in PSWB are byte-identical to BTK's
+        # canonical fixtures. Keep the actual Gradio rendering comparison here.
+        fixtures = Path(btk.__file__).resolve().parent / "fixtures/page_text"
+        alpine = json.loads((fixtures / "alpine-code-dom.json").read_text(encoding="utf-8"))
+        deno = json.loads((fixtures / "deno-doc-dom.json").read_text(encoding="utf-8"))["samples"][0]
+        samples = [("alpine", alpine["html"], alpine["visible_text"], False),
+                   ("deno", deno["dom_html"], deno["inner_text"], False),
+                   ("whitespace", "<pre><code>日本語 &amp; text\n\n  x  \n</code></pre>", "日本語 & text\n\n  x  \n", False)]
+        media = json.loads((fixtures / "media-doc-dom-survey.json").read_text(encoding="utf-8"))
+        samples.extend((item["name"], item["fragment_html"], item["fragment_inner_text"], False)
+                       for item in media if item["name"] in ("ffmpeg", "pillow"))
+        codes = json.loads((fixtures / "media-code-dom.json").read_text(encoding="utf-8"))["samples"]
+        samples.extend((item["id"], item["pre_outer_html"], item["code_inner_text"], True) for item in codes)
+        self.assertEqual({item[0] for item in samples},
+                         {"alpine", "deno", "whitespace", "ffmpeg", "pillow", "tonejs", "remotion"})
+        fragment = "".join(f'<section id="sample-{i}">{html}</section>'
+                           for i, (_, html, _, _) in enumerate(samples))
+        demo = build_demo(fragment, css="pre { white-space: pre; }")
+        self.addCleanup(demo.close)
+        evidence = []
+        try:
+            _, url, _ = demo.launch(server_name="127.0.0.1", share=False, inbrowser=False,
+                                    prevent_thread_lock=True)
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=os.getenv("AOI_CHROME"))
+                try:
+                    page = browser.new_page(service_workers="block")
+                    page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url) else route.abort())
+                    open_preview(page, url)
+                    expect(page.locator("#dom-lab")).to_have_attribute("sandbox", "")
+                    frame = page.frame_locator("#dom-lab")
+                    for i, (name, _, expected, code_context) in enumerate(samples):
+                        with self.subTest(fixture=name):
+                            selector = "pre code" if code_context else "pre"
+                            pre = frame.locator(f"#sample-{i} {selector}")
+                            expect(pre).to_be_visible()
+                            visible = pre.inner_text()
+                            dom = pre.evaluate("el => el.outerHTML")
+                            # Restore the observed pre context for a selected code element.
+                            source = "<pre>" + dom + "</pre>" if code_context else dom
+                            extracted = page_text(source)["text"]
+                            evidence.append(dict(name=name, html=dom, expected=expected, visible=visible,
+                                                 extracted=extracted, modeled_pre_context=code_context))
+                            self.assertEqual(visible, expected)
+                            self.assertEqual(extracted, expected)
+                finally:
+                    browser.close()
+        finally:
+            if os.getenv("AOI_GRADIO_EVIDENCE"):
+                output = Path(os.environ["AOI_GRADIO_EVIDENCE"])
+                output.parent.mkdir(parents=True, exist_ok=True)
+                output.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
     def test_manuscript_and_editor(self):
         from btklib.page_text import page_text
         from playwright.sync_api import expect, sync_playwright

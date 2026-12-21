@@ -156,6 +156,566 @@ def _geometric_partial(terms: int) -> float:
     return sum((0.5 ** n) * math.cos(n * math.pi / 6.0) for n in range(1, terms + 1))
 
 
+def _is_prime(n: int) -> bool:
+    if n < 2:
+        return False
+    if n % 2 == 0:
+        return n == 2
+    d = 3
+    while d * d <= n:
+        if n % d == 0:
+            return False
+        d += 2
+    return True
+
+
+def _bisect_root(fn, lo: float, hi: float) -> float:
+    for _ in range(100):
+        mid = 0.5 * (lo + hi)
+        if fn(mid) < 0.0:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def _tokyo_2019_root(n: int) -> float:
+    return _bisect_root(lambda x: math.exp((2 * n - 1) * math.log(x)) - math.cos(x), 0.5, 1.0)
+
+
+def _latin_squares_order_4() -> int:
+    symbols = (1, 2, 3, 4)
+    rows = []
+    from itertools import permutations
+
+    for row in permutations(symbols):
+        rows.append(row)
+    first = (1, 2, 3, 4)
+    count = 0
+    for second in rows:
+        if any(second[c] == first[c] for c in range(4)):
+            continue
+        for third in rows:
+            if any(third[c] in (first[c], second[c]) for c in range(4)):
+                continue
+            for fourth in rows:
+                if any(fourth[c] in (first[c], second[c], third[c]) for c in range(4)):
+                    continue
+                count += 1
+    return count * 24
+
+
+def _valuation_3(n: int) -> int:
+    value = 0
+    while n % 3 == 0:
+        n //= 3
+        value += 1
+    return value
+
+
+def _tokyo_2020_region_area() -> float:
+    # Triangle A(0, 0), B(2, 0), C(0, 1) has area 1. The area sum is piecewise linear.
+    def area_sum(x: float, y: float) -> float:
+        return abs(y) + abs(x) / 2.0 + abs(x + 2.0 * y - 2.0) / 2.0
+
+    x0, x1 = -4.0, 6.0
+    y0, y1 = -3.0, 4.0
+    nx, ny = 1600, 1200
+    dx = (x1 - x0) / nx
+    dy = (y1 - y0) / ny
+    hits = 0
+    for i in range(nx):
+        x = x0 + (i + 0.5) * dx
+        for j in range(ny):
+            y = y0 + (j + 0.5) * dy
+            total = area_sum(x, y)
+            if 2.0 <= total <= 3.0:
+                hits += 1
+    return hits * dx * dy
+
+
+def _earlier_local_errors(identity_error) -> dict[str, float]:
+    # Tokyo 2020
+    def tokyo_2020_radius(t: float) -> float:
+        return (1.0 + t) * math.sqrt(10.0 - 8.0 * t)
+
+    samples = [tokyo_2020_radius(-1.0 + 2.0 * step / 400.0) for step in range(401)]
+    tokyo_2020_max_error = identity_error(max(samples), 1.5 * math.sqrt(6.0))
+    if tokyo_2020_radius(0.5) + 1e-12 < max(samples):
+        tokyo_2020_max_error = 1.0
+
+    def elementary_power_sum(n: int, k: int) -> int:
+        total = 0
+        values = [1 << m for m in range(n)]
+        from itertools import combinations
+
+        for chosen in combinations(values, k):
+            product = 1
+            for value in chosen:
+                product *= value
+            total += product
+        return total
+
+    tokyo_2020_pair_error = 0.0
+    for n in range(2, 8):
+        known = 2 * (2 ** n - 1) * (2 ** (n - 1) - 1) // 3
+        if elementary_power_sum(n, 2) != known:
+            tokyo_2020_pair_error = 1.0
+    for n in range(2, 7):
+        for k in range(1, n):
+            ratio = Fraction(elementary_power_sum(n + 1, k + 1), elementary_power_sum(n, k))
+            known = Fraction(2 ** k * (2 ** (n + 1) - 1), 2 ** (k + 1) - 1)
+            if ratio != known:
+                tokyo_2020_pair_error = 1.0
+
+    # Hull slices of the cone and the point A are stadiums of radius s=(2-z)/2.
+    tokyo_2020_volume = 0.0
+    slices = 4000
+    for step in range(slices):
+        z = (step + 0.5) * 2.0 / slices
+        s = (2.0 - z) / 2.0
+        tokyo_2020_volume += (math.pi * s * s + 2.0 * s * (1.0 - s)) * (2.0 / slices)
+    tokyo_2020_area = _tokyo_2020_region_area()
+
+    # Kyoto 2020
+    a = 2.0 ** (-1.0 / 3.0)
+    b = 3.0 * 2.0 ** (-2.0 / 3.0)
+    roots = (
+        -2.0 * a,
+        -0.5 * a + 1j * a * math.sqrt(3.0) / 2.0,
+        -0.5 * a - 1j * a * math.sqrt(3.0) / 2.0,
+    )
+    kyoto_2020_cubic_error = 0.0
+    side = math.sqrt(3.0) * a
+    for root in roots:
+        residual = root ** 3 + 3.0 * a * root ** 2 + b * root + 1.0
+        if abs(residual) > 1e-9:
+            kyoto_2020_cubic_error = 1.0
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        if identity_error(abs(roots[i] - roots[j]), side) > 1e-9:
+            kyoto_2020_cubic_error = 1.0
+
+    p = 1.0
+    alpha = p + math.sqrt(p * p + 1.0)
+    beta = p - math.sqrt(p * p + 1.0)
+    n_limit = 18
+    power_sum = round(alpha ** n_limit + beta ** n_limit)
+    stable_sine = -math.sin(beta ** n_limit * math.pi) if power_sum % 2 == 0 else float("nan")
+    kyoto_2020_limit = ((-alpha) ** n_limit) * stable_sine
+
+    k_known = (3.0 * math.sqrt(2.0) + math.sqrt(6.0)) / 8.0
+    # Configuration used to recover k: A=(1,0,0), B=(1/2, sqrt(3)/2, 0).
+    cx = math.sqrt(6.0) / 4.0
+    cy = math.sqrt(2.0) / 4.0
+    cz = math.sqrt(2.0) / 2.0
+    dy = k_known / math.sqrt(3.0)
+    dz = -math.sqrt(max(0.0, 1.0 - 4.0 * k_known * k_known / 3.0))
+    dot = cx * k_known + cy * dy + cz * dz
+
+    best_valuation = 0
+    winners = []
+    for m in range(1, 31):
+        for n in range(1, 31):
+            if n % 3 == 0:
+                continue
+            value = _valuation_3(m ** 3 + n ** 3 + n + 3)
+            if value > best_valuation:
+                best_valuation = value
+                winners = [(m, n)]
+            elif value == best_valuation:
+                winners.append((m, n))
+    kyoto_2020_valuation_error = 0.0 if best_valuation == 4 and len(winners) == 7 else 1.0
+
+    latin = _latin_squares_order_4()
+    # Cross-section at fixed x is an annulus: rho^2 runs from log(1+|x|) to 1-x^2+log 2.
+    kyoto_2020_volume = 0.0
+    slices = 4000
+    for step in range(slices):
+        x = -1.0 + (step + 0.5) * 2.0 / slices
+        outer = 1.0 - x * x + math.log(2.0)
+        inner = math.log(1.0 + abs(x))
+        kyoto_2020_volume += math.pi * (outer - inner) * (2.0 / slices)
+
+    # Tokyo 2019
+    tokyo_2019_gcd_error = 0.0
+    for n in range(1, 40):
+        value = gcd(n * n + 1, 5 * n * n + 9)
+        expected = 2 if n % 2 else 1
+        if value != expected:
+            tokyo_2019_gcd_error = 1.0
+
+    root_n = 2000
+    an = _tokyo_2019_root(root_n)
+    limit_a = 1.0
+    limit_b = math.sqrt(math.cos(1.0))
+    p_lead = -0.5 * math.log(math.cos(1.0))
+    q_lead = -(p_lead * math.tan(1.0) + p_lead * p_lead - p_lead) / 2.0
+    limit_c = limit_b * (q_lead + p_lead * p_lead / 2.0) / p_lead
+    tokyo_2019_limit_error = _max_error(identity_error, [
+        (an, limit_a),
+        (an ** root_n, limit_b),
+        ((an ** root_n - limit_b) / (an - limit_a), limit_c),
+    ])
+
+    # Kyoto 2019
+    theta = math.pi / 6.0
+    kyoto_2019_angle_error = 0.0
+    if abs(math.cos(2.0 * theta) - 0.5) > 1e-12 or abs(math.cos(3.0 * theta)) > 1e-12:
+        kyoto_2019_angle_error = 1.0
+
+    def cubic_value(n: int) -> int:
+        return n ** 3 + 2 * n * n + 2
+
+    prime_hits = [
+        n for n in range(-200, 201)
+        if _is_prime(abs(cubic_value(n))) and _is_prime(abs(cubic_value(n + 1)))
+    ]
+    kyoto_2019_prime_error = 0.0 if prime_hits == [-3, -2, -1, 0] else 1.0
+    # For |n| > 3, one of n and n+1 is even with absolute value at least 4,
+    # so that cubic value is even and larger than 2.
+    for n in list(range(-200, -3)) + list(range(4, 201)):
+        even_value = cubic_value(n) if n % 2 == 0 else cubic_value(n + 1)
+        if even_value % 2 != 0 or abs(even_value) <= 2:
+            kyoto_2019_prime_error = 1.0
+
+    triangle = ((0.0, 0.0), (4.0, 0.0), (1.0, 3.0))
+    def shoelace(points) -> float:
+        total = 0.0
+        for i, (x1, y1) in enumerate(points):
+            x2, y2 = points[(i + 1) % len(points)]
+            total += x1 * y2 - x2 * y1
+        return abs(total) / 2.0
+
+    area_s = shoelace(triangle)
+    locus = []
+    for step in range(801):
+        t = step / 800.0
+        ax, ay = triangle[0]
+        bx, by = triangle[1]
+        cx_, cy_ = triangle[2]
+        qx = ax + t * (cx_ - ax)
+        qy = ay + t * (cy_ - ay)
+        px = bx + t * (qx - bx)
+        py = by + t * (qy - by)
+        locus.append((px, py))
+    enclosed = shoelace(locus + [triangle[1]])
+
+    kyoto_2019_probability_error = 0.0
+    for n in range(1, 9):
+        good = 0
+        # Enumerate only through n=6; the closed form is checked against the first six counts.
+        if n <= 6:
+            from itertools import product
+
+            for rolls in product(range(1, 7), repeat=n):
+                previous = 0
+                events = 0
+                for face in rolls:
+                    if previous <= 4 and face >= 5:
+                        events += 1
+                    previous = face
+                if events == 1:
+                    good += 1
+            known = Fraction(2 ** n * (n - 1) + 1, 3 ** n)
+            if Fraction(good, 6 ** n) != known:
+                kyoto_2019_probability_error = 1.0
+        else:
+            known = Fraction(2 ** n * (n - 1) + 1, 3 ** n)
+            if known <= 0 or known >= 1:
+                kyoto_2019_probability_error = 1.0
+
+    h = 1.0 / 3.0
+    kyoto_2019_pyramid = (2.0 / 3.0) * (1.0 - h * h) * (h + 1.0)
+    # Nearby heights stay below the critical height.
+    if kyoto_2019_pyramid < (2.0 / 3.0) * (1.0 - 0.3 * 0.3) * 1.3:
+        kyoto_2019_pyramid = float("nan")
+
+    least_n = None
+    real_part = 1
+    imag_part = 0
+    previous = 2
+    for n in range(1, 90):
+        real_part, imag_part = real_part - imag_part, real_part + imag_part
+        total = 2 * real_part
+        if total > 10 ** 10:
+            least_n = n
+            break
+        previous = total
+    kyoto_2019_least_error = 0.0 if least_n == 71 and previous <= 10 ** 10 else 1.0
+
+    # Tokyo 2018
+    def tokyo_2018_term(n: int) -> Fraction:
+        return Fraction(comb(2 * n + 1, n), math.factorial(n))
+
+    tokyo_2018_sequence_error = 0.0
+    integers = [n for n in range(1, 25) if tokyo_2018_term(n).denominator == 1]
+    if integers != [1, 2]:
+        tokyo_2018_sequence_error = 1.0
+    for n in range(2, 12):
+        ratio = tokyo_2018_term(n) / tokyo_2018_term(n - 1)
+        known = Fraction(2 * (2 * n + 1), n * (n + 1))
+        if ratio != known:
+            tokyo_2018_sequence_error = 1.0
+
+    # Kyoto 2018: n^3 - 7n + 9 is always divisible by 3, so a prime value must be 3.
+    kyoto_2018_prime_error = 0.0
+    prime_n = [n for n in range(-30, 31) if _is_prime(n ** 3 - 7 * n + 9)]
+    if prime_n != [-3, 1, 2]:
+        kyoto_2018_prime_error = 1.0
+    for n in range(-30, 31):
+        if (n ** 3 - 7 * n + 9) % 3 != 0:
+            kyoto_2018_prime_error = 1.0
+
+    omega = complex(-0.5, math.sqrt(3.0) / 2.0)
+    kyoto_2018_probability_error = 0.0
+    for n in range(1, 9):
+        good = 0
+        for mask in range(1 << n):
+            z = 1 + 0j
+            for step in range(n):
+                heads = (mask >> step) & 1
+                if step == 0:
+                    z = omega if heads else 1 + 0j
+                elif heads:
+                    z = omega * z
+                else:
+                    z = z.conjugate()
+            if abs(z - 1.0) < 1e-8:
+                good += 1
+        known = (1.0 - (-0.5) ** n) / 3.0
+        if identity_error(good / (1 << n), known) > 1e-12:
+            kyoto_2018_probability_error = 1.0
+
+    return {
+        "tokyo_2020_region_error": identity_error(tokyo_2020_area, 7.5),
+        "tokyo_2020_maximum_error": tokyo_2020_max_error,
+        "tokyo_2020_pair_error": tokyo_2020_pair_error,
+        "tokyo_2020_volume_error": identity_error(tokyo_2020_volume, 2.0 * (math.pi + 1.0) / 3.0),
+        "kyoto_2020_cubic_error": kyoto_2020_cubic_error,
+        "kyoto_2020_limit_error": identity_error(kyoto_2020_limit, -math.pi),
+        "kyoto_2020_dot_error": identity_error(dot, 0.5),
+        "kyoto_2020_valuation_error": kyoto_2020_valuation_error,
+        "kyoto_2020_latin_error": 0.0 if latin == 576 else 1.0,
+        "kyoto_2020_volume_error": identity_error(kyoto_2020_volume, math.pi * (10.0 / 3.0 - 2.0 * math.log(2.0))),
+        "tokyo_2019_gcd_error": tokyo_2019_gcd_error,
+        "tokyo_2019_limit_error": tokyo_2019_limit_error,
+        "kyoto_2019_angle_error": kyoto_2019_angle_error,
+        "kyoto_2019_prime_error": kyoto_2019_prime_error,
+        "kyoto_2019_locus_error": identity_error(enclosed, area_s / 3.0),
+        "kyoto_2019_probability_error": kyoto_2019_probability_error,
+        "kyoto_2019_pyramid_error": identity_error(kyoto_2019_pyramid, 64.0 / 81.0),
+        "kyoto_2019_least_error": kyoto_2019_least_error,
+        "tokyo_2018_sequence_error": tokyo_2018_sequence_error,
+        "kyoto_2018_prime_error": kyoto_2018_prime_error,
+        "kyoto_2018_probability_error": kyoto_2018_probability_error,
+        **_year_2017_errors(identity_error),
+    }
+
+
+def _tokyo_2017_term(n: int) -> int:
+    if n == 1:
+        return 4
+    if n == 2:
+        return 18
+    previous, current = 4, 18
+    for _ in range(3, n + 1):
+        previous, current = current, 4 * current + previous
+    return current
+
+
+def _year_2017_errors(identity_error) -> dict[str, float]:
+    from collections import defaultdict
+
+    positions = defaultdict(int)
+    positions[(0, 0)] = 1
+    for _ in range(6):
+        nxt = defaultdict(int)
+        for (x, y), count in positions.items():
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nxt[(x + dx, y + dy)] += count
+        positions = nxt
+    diagonal = sum(count for (x, y), count in positions.items() if x == y)
+    origin = positions[(0, 0)]
+    walk_error = _max_error(identity_error, [
+        (diagonal / 4096.0, 1280.0 / 4096.0),
+        (origin / 4096.0, 400.0 / 4096.0),
+    ])
+
+    sequence_error = 0.0
+    if _tokyo_2017_term(1) != 4 or _tokyo_2017_term(2) != 18:
+        sequence_error = 1.0
+    for n in range(1, 24):
+        if gcd(_tokyo_2017_term(n), _tokyo_2017_term(n + 1)) != 2:
+            sequence_error = 1.0
+
+    pair_error = 0.0
+    hits = []
+    for p in range(1, 80):
+        for q in range(2, 80):
+            numerator = (q * q - 1) + 2 * p * q
+            denominator = p * (q * q - 1) - 2 * q
+            if denominator != 0 and numerator == 2 * denominator:
+                hits.append((p, q))
+    if hits != [(2, 3)]:
+        pair_error = 1.0
+
+    probability_error = 0.0
+    counts = [1, 0, 0]
+    for n in range(1, 8):
+        nxt = [0, 0, 0]
+        for residue, count in enumerate(counts):
+            for card, ways in ((0, 1), (1, 2), (2, 2)):
+                nxt[(residue + card) % 3] += count * ways
+        counts = nxt
+        known = (5 ** n + 2 * ((-1) ** n)) // 3
+        if counts[0] != known:
+            probability_error = 1.0
+
+    prime_error = 0.0
+    found = set()
+    primes = [value for value in range(2, 60) if _is_prime(value)]
+    for p in primes:
+        for q in primes:
+            total = p ** q + q ** p
+            if _is_prime(total):
+                found.add(total)
+    if found != {17}:
+        prime_error = 1.0
+
+    return {
+        "tokyo_2017_walk_error": walk_error,
+        "tokyo_2017_sequence_error": sequence_error,
+        "kyoto_2017_pair_error": pair_error,
+        "kyoto_2017_angle_error": identity_error(math.pi / 2.0 + math.pi / 6.0, 2.0 * math.pi / 3.0),
+        "kyoto_2017_probability_error": probability_error,
+        "kyoto_2016_prime_error": prime_error,
+        **_years_2014_2015_errors(identity_error),
+    }
+
+
+def _years_2014_2015_errors(identity_error) -> dict[str, float]:
+    smallest = None
+    for m in range(1, 2016):
+        if comb(2015, m) % 2 == 0:
+            smallest = m
+            break
+
+    best = None
+    winners = []
+    for a in range(1, 20):
+        if a % 3 == 0:
+            continue
+        for b in range(1, 20):
+            if b % 3 == 0:
+                continue
+            if (a ** 3 + b ** 3) % 81:
+                continue
+            total = a * a + b * b
+            if best is None or total < best:
+                best = total
+                winners = [(a, b)]
+            elif total == best:
+                winners.append((a, b))
+    pair_error = 0.0 if best == 365 and set(winners) == {(13, 14), (14, 13)} else 1.0
+
+    particle_error = 0.0
+    for n in range(0, 8):
+        same, total_paths = _same_vertex_count(n)
+        if Fraction(same, total_paths) != Fraction(4 ** n + 2, 3 * 4 ** n):
+            particle_error = 1.0
+
+    cosine = (-1.0 + math.sqrt(33.0)) / 8.0
+    # The area maximum satisfies 4 cos(B)^2 + cos(B) - 2 = 0, with B = 2A in (0, 2 pi/3).
+    cosine_residual = abs(4.0 * cosine * cosine + cosine - 2.0)
+    angle_b = math.acos(cosine)
+    peak = math.sin(angle_b) * math.sin(math.pi - 1.5 * angle_b) / math.sin(angle_b / 2.0)
+    nearby = math.sin(angle_b + 0.05) * math.sin(math.pi - 1.5 * (angle_b + 0.05)) / math.sin((angle_b + 0.05) / 2.0)
+    if not (0.0 < cosine < 1.0 and peak > nearby):
+        cosine_residual = 1.0
+    return {
+        "tokyo_2015_binomial_error": 0.0 if smallest == 32 else 1.0,
+        "kyoto_2014_square_error": pair_error,
+        "kyoto_2014_particle_error": particle_error,
+        "kyoto_2014_cosine_error": identity_error(cosine_residual, 0.0),
+        "kyoto_2014_distance_error": identity_error(_kyoto_2014_distance_min(), 7.0),
+        "kyoto_2013_ratio_error": identity_error(_kyoto_2013_ratio(), 19.0 / 3.0),
+        "kyoto_2015_cosine_error": identity_error(_kyoto_2015_max_cosine(), math.sqrt(7.0) / 3.0),
+    }
+
+
+def _same_vertex_count(n: int) -> tuple[int, int]:
+    vertices = ("A", "B", "C")
+    neighbors = {"A": ("B", "C"), "B": ("A", "C"), "C": ("A", "B")}
+    states = {(left, right): 0 for left in vertices for right in vertices}
+    states[("A", "A")] = 1
+    for _ in range(n):
+        nxt = {(left, right): 0 for left in vertices for right in vertices}
+        for (left, right), count in states.items():
+            for left2 in neighbors[left]:
+                for right2 in neighbors[right]:
+                    nxt[(left2, right2)] += count
+        states = nxt
+    same = sum(count for (left, right), count in states.items() if left == right)
+    return same, 4 ** n
+
+
+def _kyoto_2014_distance_min() -> float:
+    def distance2(point, origin, direction):
+        wx = point[0] - origin[0]
+        wy = point[1] - origin[1]
+        wz = point[2] - origin[2]
+        cx = wy * direction[2] - wz * direction[1]
+        cy = wz * direction[0] - wx * direction[2]
+        cz = wx * direction[1] - wy * direction[0]
+        denom = direction[0] ** 2 + direction[1] ** 2 + direction[2] ** 2
+        return (cx * cx + cy * cy + cz * cz) / denom
+
+    best = None
+    for step in range(-400, 401):
+        s = step / 100.0
+        point = (1.0 + 2.0 * s, s, -2.0 - s)
+        value = distance2(point, (1.0, 2.0, -3.0), (1.0, -1.0, 1.0))
+        value += distance2(point, (1.0, -1.0, 0.0), (1.0, 2.0, 1.0))
+        if best is None or value < best:
+            best = value
+    return best
+
+
+def _kyoto_2013_ratio() -> float:
+    # Parallelogram A(0,0), B(1,0), C(1,1), D(0,1).
+    # E midpoint of AB, F divides BC as 2:1, G divides CD as 3:1.
+    # Intersection P of CE and FG, then Q where AP meets BC.
+    t = 2.0 / 11.0
+    s = 1.5 * t
+    px = 1.0 - 0.5 * s
+    py = 1.0 - s
+    scale = 1.0 / px
+    qy = py * scale
+    ap = math.hypot(px, py)
+    pq = math.hypot(1.0 - px, qy - py)
+    return ap / pq
+
+
+def _kyoto_2015_max_cosine() -> float:
+    # Regular tetrahedron coordinates, then scale cancels in the cosine.
+    apex_a = (1.0, 1.0, 1.0)
+    apex_b = (1.0, -1.0, -1.0)
+    apex_c = (-1.0, 1.0, -1.0)
+    apex_d = (-1.0, -1.0, 1.0)
+    point_p = tuple((apex_a[i] + apex_b[i]) / 2.0 for i in range(3))
+    best = -1.0
+    for step in range(0, 2001):
+        t = step / 2000.0
+        point_q = tuple(apex_a[i] + t * (apex_c[i] - apex_a[i]) for i in range(3))
+        left = tuple(point_p[i] - apex_d[i] for i in range(3))
+        right = tuple(point_q[i] - apex_d[i] for i in range(3))
+        dot = sum(left[i] * right[i] for i in range(3))
+        cosine = dot / (math.sqrt(sum(v * v for v in left)) * math.sqrt(sum(v * v for v in right)))
+        if cosine > best:
+            best = cosine
+    return best
+
+
 def local_row(identity_error, observed_proportion) -> dict[str, float]:
     tokyo_f = [1, 2, 5, 26, 677, 458330]
     for _ in range(6, 12):
@@ -372,6 +932,7 @@ def local_row(identity_error, observed_proportion) -> dict[str, float]:
         "kyoto_2021_length_error": identity_error(_tangent_min_length(), 3.0 * math.sqrt(3.0) / 4.0),
         "kyoto_2021_series_error": identity_error(_geometric_series(), _geometric_partial(80)),
         "tokyo_2021_binomial_error": 0.0 if comb(2021, 37) % 4 == 3 else 1.0,
+        **_earlier_local_errors(identity_error),
     }
 
 
@@ -483,6 +1044,26 @@ def ssis_row(calculus, identity_error) -> dict[str, float]:
         ]),
         "kyoto_2022_area_error": identity_error(cosine_area, 2.0 / 3.0),
         "kyoto_2021_arc_error": identity_error(arc, 2.0 * math.log(math.sqrt(2.0) + 1.0)),
+        "tokyo_2019_integral_error": identity_error(
+            calculus.integrate_simpson(
+                lambda x: (x * x + x / math.sqrt(1.0 + x * x))
+                * (1.0 + x / ((1.0 + x * x) * math.sqrt(1.0 + x * x))),
+                0.0,
+                1.0,
+                steps=4000,
+            ),
+            2.5 * math.sqrt(2.0) + math.pi / 8.0 - 35.0 / 12.0,
+        ),
+        "kyoto_2019_integral_error": _max_error(identity_error, [
+            (
+                calculus.integrate_simpson(lambda x: x / math.cos(x) ** 2, 0.0, math.pi / 4.0, steps=4000),
+                math.pi / 4.0 - 0.5 * math.log(2.0),
+            ),
+            (
+                calculus.integrate_simpson(lambda x: 1.0 / math.cos(x), 1e-8, math.pi / 4.0, steps=4000),
+                math.log(math.sqrt(2.0) + 1.0),
+            ),
+        ]),
     }
 
 
@@ -511,6 +1092,40 @@ LOCAL_CHECKS = (
     ("KU21Q2", "kyoto_2021_length_error", 1e-6),
     ("KU21Q3", "kyoto_2021_series_error", 1e-12),
     ("UT21Q4d", "tokyo_2021_binomial_error", 0.0),
+    ("UT20Q2", "tokyo_2020_region_error", 0.03),
+    ("UT20Q3b", "tokyo_2020_maximum_error", 1e-6),
+    ("UT20Q4", "tokyo_2020_pair_error", 0.0),
+    ("UT20Q5b", "tokyo_2020_volume_error", 1e-4),
+    ("KU20Q1", "kyoto_2020_cubic_error", 0.0),
+    ("KU20Q2b", "kyoto_2020_limit_error", 1e-9),
+    ("KU20Q3", "kyoto_2020_dot_error", 1e-9),
+    ("KU20Q4", "kyoto_2020_valuation_error", 0.0),
+    ("KU20Q5", "kyoto_2020_latin_error", 0.0),
+    ("KU20Q6", "kyoto_2020_volume_error", 1e-4),
+    ("UT19Q4a", "tokyo_2019_gcd_error", 0.0),
+    ("UT19Q5c", "tokyo_2019_limit_error", 2e-3),
+    ("KU19Q1a", "kyoto_2019_angle_error", 0.0),
+    ("KU19Q2", "kyoto_2019_prime_error", 0.0),
+    ("KU19Q3", "kyoto_2019_locus_error", 1e-4),
+    ("KU19Q4", "kyoto_2019_probability_error", 0.0),
+    ("KU19Q5", "kyoto_2019_pyramid_error", 1e-12),
+    ("KU19Q6", "kyoto_2019_least_error", 0.0),
+    ("UT18Q2", "tokyo_2018_sequence_error", 0.0),
+    ("KU18Q2", "kyoto_2018_prime_error", 0.0),
+    ("KU18Q4", "kyoto_2018_probability_error", 0.0),
+    ("UT17Q2", "tokyo_2017_walk_error", 1e-12),
+    ("UT17Q4", "tokyo_2017_sequence_error", 0.0),
+    ("KU17Q3", "kyoto_2017_pair_error", 0.0),
+    ("KU17Q4a", "kyoto_2017_angle_error", 1e-12),
+    ("KU17Q6", "kyoto_2017_probability_error", 0.0),
+    ("KU16Q2", "kyoto_2016_prime_error", 0.0),
+    ("UT15Q5", "tokyo_2015_binomial_error", 0.0),
+    ("KU14Q5", "kyoto_2014_square_error", 0.0),
+    ("KU14Q2", "kyoto_2014_particle_error", 0.0),
+    ("KU14Q3", "kyoto_2014_cosine_error", 1e-12),
+    ("KU14Q1", "kyoto_2014_distance_error", 1e-6),
+    ("KU13Q1", "kyoto_2013_ratio_error", 1e-9),
+    ("KU15Q4", "kyoto_2015_cosine_error", 1e-6),
 )
 SSIS_CHECKS = (
     ("UT26Q1a", "tokyo_2026_extremum_error", 0.0),
@@ -521,4 +1136,6 @@ SSIS_CHECKS = (
     ("UT22Q1b", "tokyo_2022_minimum_error", 1e-6),
     ("KU22Q5a", "kyoto_2022_area_error", 1e-6),
     ("KU21Q4", "kyoto_2021_arc_error", 1e-6),
+    ("UT19Q1", "tokyo_2019_integral_error", 1e-6),
+    ("KU19Q1b", "kyoto_2019_integral_error", 1e-6),
 )

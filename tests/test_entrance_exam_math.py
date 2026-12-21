@@ -43,6 +43,14 @@ class EntranceExamMathTests(unittest.TestCase):
             "UT25Q1b", "UT25Q1c", "UT25Q4", "UT25Q5",
             "UT22Q2c", "UT22Q6a", "KU22Q1", "KU22Q2", "KU22Q3", "KU22Q4", "KU22Q6",
             "KU21Q1a", "KU21Q1b", "KU21Q2", "KU21Q3", "UT21Q4d",
+            "UT20Q2", "UT20Q3b", "UT20Q4", "UT20Q5b",
+            "KU20Q1", "KU20Q2b", "KU20Q3", "KU20Q4", "KU20Q5", "KU20Q6",
+            "UT19Q4a", "UT19Q5c", "KU19Q1a", "KU19Q2", "KU19Q3", "KU19Q4", "KU19Q5", "KU19Q6",
+            "UT18Q2", "KU18Q2", "KU18Q4",
+            "UT17Q2", "UT17Q4", "KU17Q3", "KU17Q4a", "KU17Q6", "KU16Q2",
+            "IF-EVEN", "IFF-PARITY", "IFF-ODD-SUM", "IF-INDUCTION-STEP",
+            "INDUCT-ODD-SUM",
+            "UT15Q5", "KU15Q4", "KU14Q1", "KU14Q2", "KU14Q3", "KU14Q5", "KU13Q1",
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertIn("skip SSIS problems:", proc.stdout)
@@ -105,9 +113,43 @@ class EntranceExamMathTests(unittest.TestCase):
             "UT23Q1a", "UT23Q1b", "UT24Q2c", "UT24Q5", "KU23Q1a",
             "UT26Q1a", "UT26Q1b", "KU26Q5", "UT25Q2", "KU25Q1b",
             "UT22Q1b", "KU22Q5a", "KU21Q4",
+            "UT19Q1", "KU19Q1b",
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertNotIn("skip", proc.stdout)
+
+    def test_if_and_iff_options(self):
+        ok = subprocess.run(
+            [sys.executable, "-S", str(SCRIPT), "-iff", "n % 2 == 0", "(n * n) % 2 == 0", "--for", "n=-6..6"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        self.assertIn("OK -iff ", ok.stdout)
+        bad = subprocess.run(
+            [sys.executable, "-S", str(SCRIPT), "-if", "n >= 1", "n % 2 == 0", "--for", "n=1..4"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+        self.assertIn("FAIL -if ", bad.stdout)
+        induct = subprocess.run(
+            [
+                sys.executable, "-S", str(SCRIPT),
+                "--induct", "n", "--from", "0", "--to", "20",
+                "--claim", "n * n + (2 * n + 1) == (n + 1) * (n + 1)",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(induct.returncode, 0, induct.stdout + induct.stderr)
+        self.assertIn("OK --induct ", induct.stdout)
 
 
 if __name__ == "__main__":

@@ -54,4 +54,6 @@ python3 -S research/physics-root-identities-5/physics_root_identities_5_math.py 
   --ssis ../SciSeqInfSuites --check
 ```
 
+誤差は非ゼロ同士なら相対誤差。両方 0 のときだけ 0。`1e-12` 未満の絶対差では、`1e-21` 級の値を判定しない。
+
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

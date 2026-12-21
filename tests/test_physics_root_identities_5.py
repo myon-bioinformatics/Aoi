@@ -222,6 +222,35 @@ class PhysicsRootIdentities5Tests(unittest.TestCase):
         row = MATH["unit_row"]()
         self.assertLess(row["ensemble_error"], 1e-12)
 
+    def test_small_joule_values_use_relative_error(self):
+        error = MATH["identity_error"]
+        self.assertEqual(error(0.0, 0.0), 0.0)
+        self.assertGreaterEqual(error(1.0e-21, 1.0e-13), 1e-12)
+        self.assertGreaterEqual(error(1.0e-31, 1.0e-13), 1e-12)
+        self.assertLess(abs(1.0e-21 - 1.0e-13), 1e-12)
+
+    def test_wrong_small_ssis_value_fails_crosscheck(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_stub_ssis(root)
+            path = root / "ssislib" / "harmonic_oscillator_reference.py"
+            path.write_text(
+                path.read_text(encoding="utf-8").replace(
+                    "return harmonic_oscillator_energy(0, frequency_hz)",
+                    "return 1.0e-13",
+                ),
+                encoding="utf-8",
+            )
+            proc = subprocess.run(
+                [sys.executable, "-S", str(SCRIPT), "--ssis", str(root), "--check"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("FAIL PR5X7 ", proc.stdout)
+
     def test_ssis_missing_skips_without_failing_local(self):
         missing = ROOT / "does-not-exist-ssis-5"
         proc = subprocess.run(

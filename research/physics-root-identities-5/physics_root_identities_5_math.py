@@ -60,13 +60,13 @@ def _finite_real(value: float, name: str) -> float:
 
 
 def identity_error(left: float, right: float) -> float:
-    """Relative disagreement, or the absolute gap when both values are near zero."""
+    """Relative disagreement. Both zeros agree. Nonzero pairs ignore magnitude."""
     first = float(left)
     second = float(right)
     delta = abs(first - second)
     scale = max(abs(first), abs(second))
-    if scale < 1e-12:
-        return delta
+    if scale == 0.0:
+        return 0.0
     return delta / scale
 
 

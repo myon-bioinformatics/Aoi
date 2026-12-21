@@ -1,4 +1,6 @@
 """Verify actual cross-repository package imports without site packages or aliases."""
+import json
+import os
 import sys
 import tempfile
 import tomllib
@@ -8,6 +10,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "vendor"))
 from cli_args import Command, build_env, run_command  # noqa: E402
+
+
+def _isolated_python(case, *args, cwd=ROOT, timeout=60):
+    # Only Aoi's isolation policy and assertion belong here; cli_args owns execution.
+    env = build_env()
+    for key in ("PYTHONPATH", "PYTHONHOME", "AOI_ROOT", "AOI_RESEARCH_CYCLE"):
+        env.pop(key, None)
+    command = Command((sys.executable, "-I", "-S", *args))
+    result = run_command(command, cwd=cwd, env=env, timeout=timeout,
+                         max_output_bytes=1_000_000)
+    case.assertTrue(result.executed)
+    case.assertFalse(result.timed_out, result.stdout + result.stderr)
+    case.assertFalse(result.output_limited, result.stdout + result.stderr)
+    case.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+    return result.stdout
 
 
 class CanonicalPackages(unittest.TestCase):
@@ -32,18 +49,7 @@ class CanonicalPackages(unittest.TestCase):
         self.assertNotIn("continue-on-error", step)
 
     def run_python(self, *args, cwd=ROOT):
-        # Only Aoi's isolation policy and assertion belong here; cli_args owns execution.
-        env = build_env()
-        for key in ("PYTHONPATH", "PYTHONHOME", "AOI_ROOT", "AOI_RESEARCH_CYCLE"):
-            env.pop(key, None)
-        command = Command((sys.executable, "-I", "-S", *args))
-        result = run_command(command, cwd=cwd, env=env, timeout=60,
-                             max_output_bytes=1_000_000)
-        self.assertTrue(result.executed)
-        self.assertFalse(result.timed_out, result.stdout + result.stderr)
-        self.assertFalse(result.output_limited, result.stdout + result.stderr)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        return result.stdout
+        return _isolated_python(self, *args, cwd=cwd)
 
     def test_real_modules_and_evidence(self):
         self.run_python("-c", r'''
@@ -145,3 +151,141 @@ with TemporaryDirectory() as directory:
                     self.assertEqual(by_name[name][3:6], ["aoi.py", "-m", module])
                 self.run_python(str(ROOT / "aoi.py"), "nagoyaction", "doctor", pipeline)
                 self.run_python(str(ROOT / "aoi.py"), "nagoyaction", "run", pipeline, "--dry-run")
+
+
+@unittest.skipUnless(os.environ.get("AOI_C004_REAL_INTEGRATION") == "1",
+                     "the C004 lane supplies the pinned TalkCompress checkout")
+class NumericCacheIntegration(unittest.TestCase):
+    """Display-independent numeric/cache handoff moved from PSWB (Aoi #535).
+
+    Providers own their algorithms and exhaustive formats: TalkCompress
+    numeric_rows, PythDRagoras matrix_factors, CaChereCyCle BinaryCache (QueRyu's
+    locked copy) and DRAgoWing's figure data. Aoi only checks that one source
+    array survives the real handoff between them, and that changes, budget
+    misses and corrupt entries are rejected rather than accepted.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from ci_checks import C004_SOURCES, verify_checkout
+        cls.talk_root = Path(os.environ["AOI_C004_TALK_ROOT"]).resolve(strict=True)
+        # The same fixed revision the C004 producer receipts are matched to.
+        verify_checkout(cls.talk_root, C004_SOURCES["TALK"][1])
+
+    def test_one_source_array_through_numeric_packet_factors_and_verified_cache(self):
+        lock = json.loads((ROOT / "queryu/vendor.lock.json").read_text(encoding="utf-8"))
+        cccc, = [row for row in lock["files"] if row["destination"] == "vendor/cacherecycle.py"]
+        report = json.loads(self.run_python("-c", r'''
+import copy, hashlib, json, random, subprocess, sys, tempfile
+from pathlib import Path
+root, talk, lock = Path(sys.argv[1]), Path(sys.argv[2]), json.loads(sys.argv[3])
+sys.path[:0] = [str(talk), str(root / "pythdragoras"), str(root / "dragowing"), str(root / "queryu")]
+from RulePeerCodec import numeric_rows
+from pythlib import matrix_factors
+import dragowing as dw
+import queryu
+cccc = queryu._cccc()  # QueRyu's own route to its locked CaChereCyCle copy
+for module, path in ((numeric_rows, talk / "RulePeerCodec/numeric_rows.py"),
+                     (matrix_factors, root / "pythdragoras/pythlib/matrix_factors.py"),
+                     (dw, root / "dragowing/dragowing.py"),
+                     (cccc, root / "queryu/vendor/cacherecycle.py")):
+    assert Path(module.__file__).resolve() == path, (module.__name__, module.__file__)
+data = (root / "queryu" / lock["destination"]).read_bytes()
+assert hashlib.sha256(data).hexdigest() == lock["sha256"]
+blob = subprocess.run(["git", "hash-object", "--stdin"], input=data, capture_output=True, check=True)
+assert blob.stdout.decode().strip() == lock["blob_sha"]
+
+def key(payload):
+    return hashlib.sha256(payload).hexdigest()
+
+def encoded(value):
+    return json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
+
+def expect(error, call):
+    try:
+        call()
+    except error:
+        return True
+    raise AssertionError(f"{error.__name__} not raised")
+
+# Error budgets are A x 10^-N with seeded A and N, not round human steps.
+seed = 535
+rng = random.Random(seed)
+tiny = [rng.randint(1, 9) * 10.0 ** -rng.randint(9, 12) for _ in range(3)]
+cases = [
+    # name, source, rank, budget, expected acceptance
+    ("rank1-exact", [[1.0, 2.0, 3.0], [2.0, 4.0, 6.0]], 1, tiny[0], True),
+    ("rank1-approximate", [[1, 2, 3], [2, 4, 6], [3, 6, 9.05]], 1, rng.randint(1, 9) * 10.0 ** -rng.randint(1, 2), None),
+    ("full-rank-signed", [[-1.5, 0.0, 2.25], [0.5, 8.0, -0.0]], 2, tiny[1], True),
+    ("over-budget-kept-apart", [[1, 2, 3], [2, 4, 6], [3, 6, 9.05]], 1, tiny[2], False),
+]
+rows = []
+with tempfile.TemporaryDirectory() as directory:
+    cache = cccc.BinaryCache(Path(directory))
+    for name, source, rank, budget, accepted in cases:
+        original = copy.deepcopy(source)
+        m, n = len(source), len(source[0])
+        figure = dw.matrix_figure(list(range(n)), list(range(m)), source)
+        exact = encoded(figure)
+        packet = numeric_rows.pack_numeric_rows(source, columns=n)
+        trial = matrix_factors.matrix_approximation(source, rank=rank, max_abs_error=budget)
+        if accepted is None:  # budget drawn above the observed error of this case
+            accepted = trial["max_abs_error"] <= budget
+            assert accepted, (name, trial["max_abs_error"], budget)
+        assert trial["accepted"] is accepted, (name, trial["max_abs_error"], budget)
+        factors = encoded(trial)
+        keys = {role: key(payload) for role, payload in
+                (("exact", exact), ("packet", packet), ("factors", factors))}
+        for role, payload in (("exact", exact), ("packet", packet), ("factors", factors)):
+            cache[keys[role]] = payload
+            assert cache[keys[role]] == payload, (name, role)
+        # Original values: exact structure and lossless binary64 rows.
+        restored = json.loads(cache[keys["exact"]])
+        assert restored["data"][0]["z"] == source, name
+        columns, unpacked = numeric_rows.unpack_numeric_rows(cache[keys["packet"]])
+        assert columns == n and unpacked == source, name
+        assert [[float(v) for v in row] for row in unpacked] == [[float(v) for v in row] for row in source]
+        # Approximation only from its own factor record, with its own error and verdict.
+        recovered = json.loads(cache[keys["factors"]])
+        view = matrix_factors.matrix_approximation_view(source, recovered)
+        approx = view["approximation"]
+        observed = max(abs(a - b) for row, other in zip(source, approx) for a, b in zip(row, other))
+        assert observed == view["max_abs_error"] == recovered["max_abs_error"], name
+        assert view["accepted"] is accepted and (observed <= budget) is accepted, name
+        assert dw.grid_height_figure(approx)["data"][-1]["z"] == [v for row in approx for v in row]
+        if accepted:
+            assert all(abs(a - b) <= budget for row, other in zip(source, approx) for a, b in zip(row, other))
+        # The source was not changed by any provider.
+        assert source == original, name
+        # Abnormal: a changed source is a different key and no longer matches the stored trial.
+        changed = copy.deepcopy(source)
+        changed[0][0] += 1
+        assert key(encoded(dw.matrix_figure(list(range(n)), list(range(m)), changed))) != keys["exact"]
+        expect(ValueError, lambda: matrix_factors.matrix_approximation_view(changed, recovered))
+        # Abnormal: well-formed JSON whose recorded error was edited is rejected.
+        edited = copy.deepcopy(recovered)
+        edited["max_abs_error"] = edited["max_abs_error"] + 1.0
+        expect(ValueError, lambda: matrix_factors.matrix_approximation_view(source, edited))
+        # Abnormal: a packet cut short is not restored as a smaller array.
+        expect(ValueError, lambda: numeric_rows.unpack_numeric_rows(cache[keys["packet"]][:-8]))
+        rows.append({"case": name, "shape": [m, n], "rank": view["rank"], "accepted": accepted,
+                     "max_abs_error": observed, "budget": budget, "keys": keys})
+    # Abnormal: corrupt and truncated entries are errors, never misses or stale bytes.
+    for row in rows:
+        for role, digest in row["keys"].items():
+            path = Path(directory) / (digest + ".ccz")
+            frame = path.read_bytes()
+            for label, broken in (("corrupt", b"corrupt"), ("truncated", frame[:-1])):
+                path.write_bytes(broken)
+                expect(cccc.IntegrityError, lambda: cache[digest])
+            path.write_bytes(frame)
+    expect(KeyError, lambda: cache[key(b"never stored")])
+print(json.dumps({"seed": seed, "cases": rows}, sort_keys=True))
+''', str(ROOT), str(self.talk_root), json.dumps(cccc)))
+        self.assertEqual([row["case"] for row in report["cases"]],
+                         ["rank1-exact", "rank1-approximate", "full-rank-signed", "over-budget-kept-apart"])
+        self.assertEqual([row["accepted"] for row in report["cases"]], [True, True, True, False])
+
+    def run_python(self, *args):
+        return _isolated_python(self, *args)

@@ -17,6 +17,7 @@ SSIS_ROOT = Path(
         os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites")),
     )
 )
+ONTO_ROOT = Path(os.environ.get("AOI_ONTO_ROOT", str(ROOT.parent / "ONTO")))
 
 
 def _real_ssis_ready() -> bool:
@@ -51,6 +52,21 @@ class EntranceExamMathTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         self.assertIn("skip/partial SSIS", proc.stdout)
+
+    @unittest.skipUnless(
+        (ONTO_ROOT / "ontolib" / "graph_algorithms.py").is_file(),
+        "ONTO graph algorithms checkout not available",
+    )
+    def test_onto_coloring_count_matches_cube(self):
+        proc = subprocess.run(
+            [sys.executable, "-S", str(SCRIPT), "--onto", str(ONTO_ROOT), "--check"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("OK KU24Q1a ", proc.stdout)
 
     def test_wrong_known_answer_fails(self):
         sys.path.insert(0, str(SCRIPT.parent))

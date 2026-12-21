@@ -126,12 +126,44 @@ def _falling(n: int, k: int) -> int:
     return value
 
 
-def imperial_local_row() -> dict[str, float]:
+def cube_face_graph(onto_root: Path):
+    text = str(onto_root)
+    if text not in sys.path:
+        sys.path.insert(0, text)
+    from onto import Graph
+
+    faces = ("U", "D", "N", "S", "E", "W")
+    opposite = {("U", "D"), ("N", "S"), ("E", "W")}
+    graph = Graph()
+    for face in faces:
+        graph.add(face, "Face")
+    for index, left in enumerate(faces):
+        for right in faces[index + 1:]:
+            if (left, right) not in opposite and (right, left) not in opposite:
+                graph.link(left, "share", right)
+    return graph
+
+
+def onto_coloring_count(onto_root: Path, colors: int) -> int:
+    text = str(onto_root)
+    if text not in sys.path:
+        sys.path.insert(0, text)
+    from ontolib.graph_algorithms import proper_coloring_count
+
+    return proper_coloring_count(cube_face_graph(onto_root), colors)
+
+
+def imperial_local_row(onto_root: Path | None = None) -> dict[str, float]:
     tan_eighth = math.tan(math.pi / 8.0)
     remainder = _poly_remainder([-1] + [0] * 2022 + [1], [1, 1, 1, 1, 1])
     colorings = _cube_colorings(4)
     if colorings != _cube_colorings_enumerated(4):
         raise ValueError("opposite-pair count disagrees with the four-color enumeration")
+    if onto_root is not None:
+        generic = onto_coloring_count(onto_root, 4)
+        if generic != colorings:
+            raise ValueError("ONTO proper coloring count disagrees with the cube count")
+        colorings = generic
     probability = Fraction(colorings, 4**6)
 
     def p_n(n: int) -> float:
@@ -380,10 +412,19 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help=f"SciSeqInfSuites root with calculus and math_primitives (optional; preferred SHA {SSIS_SHA[:8]})",
     )
+    parser.add_argument(
+        "--onto",
+        type=Path,
+        default=None,
+        help="ONTO root with proper_coloring_count (optional; used for the cube-face graph)",
+    )
     args = parser.parse_args(argv)
+    if args.onto is not None and not (args.onto / "ontolib" / "graph_algorithms.py").is_file():
+        print("failed: ONTO checkout incomplete", file=sys.stderr)
+        return 1
 
     row = local_row()
-    row.update(imperial_local_row())
+    row.update(imperial_local_row(args.onto))
     checks = list(LOCAL_CHECKS)
     if args.ssis is None:
         print("skip SSIS problems: pass --ssis to use the numerical calculus, ODE, and imperial integral set")

@@ -33,3 +33,14 @@ jobs:
       guide_page: docs/pages/guide.page.json
       guide_assets: docs/evidence/browser.gif=demos/browser.gif   # 🎞 the guide's GIF tab
       guide_brand: Aoi   # ♻️ icon and favicon from CaChereCyCle (Aoi.icon / Aoi.favicon)
+
+  evidence:
+    # 🎞️ A main push re-records the README's browser.gif from its receipt's plan and commits it (no manual runs).
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@main
+    with:
+      gif: docs/evidence/browser.gif
+      receipt: docs/evidence/browser.json
+      record: --serve .

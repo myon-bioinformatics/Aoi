@@ -23,7 +23,7 @@ __all__ = ["search_text", "search_files", "boundary_cases", "run_cases", "timed_
            "python_import_references", "discover_import_references", "duplicate_python_symbols",
            "python_call_references", "discover_call_references",
            "probe_reference_mutations", "verify_reference_mutation_receipt", "relocation_probe", "rename_python_names",
-           "python_scope_bindings", "relocation_factor_cases",
+           "python_scope_bindings", "relocation_factor_cases", "relocation_probe_batch",
            "python_ast_mutation_catalog", "identifier_collision_groups"]
 
 
@@ -314,6 +314,7 @@ def relocation_factor_cases(factor_ids, *, seed=0, combination_count=32, max_ord
     """
     from hashlib import sha256
     from itertools import combinations
+    from math import comb
 
     if (not isinstance(factor_ids, (list, tuple)) or not 1 <= len(factor_ids) <= 12
             or any(not isinstance(name, str)
@@ -328,20 +329,23 @@ def relocation_factor_cases(factor_ids, *, seed=0, combination_count=32, max_ord
     if type(max_order) is not int or not 1 <= max_order <= 12:
         raise ValueError("max_order must be an integer in 1..12")
     names = sorted(factor_ids)
-    combos = [group for size in range(2, min(max_order, len(names)) + 1)
-              for group in combinations(names, size)]
+    sizes = range(2, min(max_order, len(names)) + 1)
+    combo_total = sum(comb(len(names), size) for size in sizes)
     def order(group):
         # Rank a stable serialization, not an interpreter-specific shuffle.
         encoded = json.dumps([seed, *group], separators=(",", ":")).encode("ascii")
         return sha256(encoded).digest(), group
 
-    selected = sorted(combos, key=order)[:combination_count]
+    selected = []
+    if combination_count:
+        combos = (group for size in sizes for group in combinations(names, size))
+        selected = sorted(combos, key=order)[:combination_count]
     cases = [(name,) for name in names] + selected
     return {"schema": "xprobe-relocation-factors/1", "seed": seed,
             "max_order": max_order, "combination_count": combination_count,
-            "candidate_total": len(names) + len(combos),
+            "candidate_total": len(names) + combo_total,
             "selected_count": len(cases),
-            "all_candidates_selected": len(selected) == len(combos),
+            "all_candidates_selected": len(selected) == combo_total,
             "cases": [{"id": "+".join(group), "factors": list(group)} for group in cases]}
 
 
@@ -390,6 +394,55 @@ def relocation_probe(root, files, *, observe, max_bytes=32 * 1024 * 1024,
     from an attempted candidate observation after a successful baseline.
     This is not a sandbox. Only trusted source trees/callables are supported.
     """
+    return _relocation_probe(
+        root, files, observe=observe, max_bytes=max_bytes,
+        python_renames=python_renames, delete_files=delete_files,
+        python_deletions=python_deletions, python_rename_scopes=python_rename_scopes,
+        python_import_deletions=python_import_deletions)
+
+
+def relocation_probe_batch(root, trials, *, observe, max_bytes=32 * 1024 * 1024):
+    """Run declared trials with one observation per identical successful baseline.
+
+    Each trial is a mapping of relocation_probe options, including files.
+    The same deterministic baseline observer and unchanged baseline contract
+    must apply throughout this call. Each trial may explicitly supply
+    observe_candidate(workspace, placements) to exercise different declared
+    candidate conditions while returning bytes under the same comparison
+    contract. Otherwise observe is used for both stages. Observations must
+    not depend on temporary paths, execution count, prior candidates, external
+    mutable state or observation side effects. For independent baseline
+    observations or different baseline observers, use relocation_probe.
+    The cache is local to this invocation; no caller-supplied digest or previous
+    run can authorize reuse. Read and validate current source files and stage
+    both layouts for every trial, even on a reuse hit. Only successful baseline
+    observations are reused, keyed by prepared input identity and declaration
+    order. Candidate observers always execute separately in fresh workspaces.
+    Each receipt adds baseline_reused to distinguish actual observations.
+    Configuration/staging errors still propagate at the offending trial.
+    """
+    if not isinstance(trials, (list, tuple)) or not trials:
+        raise ValueError("trials must be a nonempty list or tuple")
+    if not callable(observe):
+        raise TypeError("observe must be callable")
+    _limit(max_bytes, "max_bytes")
+    allowed = {"files", "python_renames", "delete_files", "python_deletions",
+               "python_rename_scopes", "python_import_deletions", "observe_candidate"}
+    if any(not isinstance(trial, dict) or "files" not in trial
+           or trial.keys() - allowed for trial in trials):
+        raise ValueError("trials must declare files and supported mutation options")
+    if any("observe_candidate" in trial and not callable(trial["observe_candidate"])
+           for trial in trials):
+        raise TypeError("observe_candidate must be callable")
+    baselines = {}
+    return [_relocation_probe(root, observe=observe, max_bytes=max_bytes,
+                              baseline_cache=baselines, **trial) for trial in trials]
+
+
+def _relocation_probe(root, files, *, observe, max_bytes,
+                      python_renames=None, delete_files=None, python_deletions=None,
+                      python_rename_scopes=None, python_import_deletions=None,
+                      baseline_cache=None, observe_candidate=None):
     import hashlib
     import tempfile
 
@@ -521,9 +574,9 @@ def relocation_probe(root, files, *, observe, max_bytes=32 * 1024 * 1024,
             placements[name] = target
         return placements
 
-    def run(workspace, placements):
+    def run(workspace, placements, observer):
         try:
-            value = observe(workspace, placements)
+            value = observer(workspace, placements)
         except Exception as exc:
             return None, type(exc).__name__
         if not isinstance(value, bytes):
@@ -581,13 +634,24 @@ def relocation_probe(root, files, *, observe, max_bytes=32 * 1024 * 1024,
         with tempfile.TemporaryDirectory(prefix="xprobe-baseline-") as directory:
             baseline_root = Path(directory)
             baseline_paths = stage(baseline_root, {name: name for name in files}, snapshots)
-            baseline, error = run(baseline_root, baseline_paths)
+            if baseline_cache is None:
+                baseline, error = run(baseline_root, baseline_paths, observe)
+            else:
+                key = (result["baseline_snapshot_sha256"], tuple(baseline_paths))
+                result["baseline_reused"] = key in baseline_cache
+                if result["baseline_reused"]:
+                    baseline, error = baseline_cache[key], None
+                else:
+                    baseline, error = run(baseline_root, baseline_paths, observe)
+                    if error is None:
+                        baseline_cache[key] = baseline
             result.update(baseline_sha256=baseline, error_type=error)
             if error is not None:
                 return result
         # The baseline workspace has been cleaned before candidate observation.
         result["candidate_attempted"] = True
-        candidate, error = run(candidate_root, candidate_paths)
+        candidate, error = run(candidate_root, candidate_paths,
+                               observe if observe_candidate is None else observe_candidate)
     result["candidate_sha256" if deletion else "relocated_sha256"] = candidate
     result["error_type"] = error
     result["status"] = (("deletion_failed" if deletion else "relocated_failed") if error is not None else
@@ -2271,24 +2335,36 @@ def _reference_mutation_plan(source, *, replacements, seed, count,
     if not isinstance(replacements, (list, tuple)) or not replacements:
         raise ValueError("expected explicit nonempty replacement pairs")
     rules = []
+    seen = set()
     candidates = []
     missing = []
     for index, pair in enumerate(replacements):
         if (not isinstance(pair, (list, tuple)) or len(pair) != 2
                 or any(not isinstance(x, str) or not x for x in pair)
-                or pair[0] == pair[1] or tuple(pair) in rules):
+                or pair[0] == pair[1]):
             raise ValueError("invalid or duplicate replacement pair")
+        key = tuple(pair)
+        # Preserve equality semantics for accepted str subclasses.
+        if seen is not None and (type(key[0]) is not str or type(key[1]) is not str):
+            seen = None
+        if key in (rules if seen is None else seen):
+            raise ValueError("invalid or duplicate replacement pair")
+        rules.append(key)
+        if seen is not None:
+            seen.add(key)
         current, replacement = pair
-        rules.append(tuple(pair))
-        if max(len(current.encode("utf-8")), len(replacement.encode("utf-8"))) > max_bytes:
+        current_bytes = len(current.encode("utf-8"))
+        replacement_bytes = len(replacement.encode("utf-8"))
+        if max(current_bytes, replacement_bytes) > max_bytes:
             raise ValueError("replacement exceeds byte limit")
+        mutant_bytes = len(raw) - current_bytes + replacement_bytes
         pos = source.find(current)
         if pos < 0:
             missing.append(index)
         while pos >= 0:
             if len(candidates) >= max_candidates:
                 raise ValueError("mutation candidate limit exceeded")
-            if len(raw) - len(current.encode("utf-8")) + len(replacement.encode("utf-8")) > max_bytes:
+            if mutant_bytes > max_bytes:
                 raise ValueError("mutant exceeds byte limit")
             candidates.append((index, pos))
             # Each start offset is an independent single-site hypothesis, even

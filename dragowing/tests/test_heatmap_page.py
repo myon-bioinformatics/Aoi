@@ -59,9 +59,12 @@ def test_page_uses_pswb_parts(page_html):
 
 
 def test_cell_table_is_compact(page_html):
-    """The declared table widths are compact; actual layout needs a browser."""
+    """The declared table widths are compact; actual layout needs a browser (check_cell_paint). A cell keeps one line:
+    PSWB's tables wrap anywhere, so at 320px a focused =B1+C1 wrapped in its 80px column, and the blur on 🎨's press lifted
+    the paint row from under the pointer. 📏 The size is the サイズ tile's alone, not the status line's too."""
     css = page_html[page_html.index(".hm-cells{width:auto}"):]
-    assert ".hm-cells th[data-ref]{" in css and "width:48px" in css and ".hm-cells td{width:80px}" in css
+    assert ".hm-cells th[data-ref]{" in css and "width:48px" in css and ".hm-cells td{width:80px;white-space:nowrap}" in css
+    assert "setStatus(`${paletteLabel} · ${scaleLabel(data.levels)}`" in page_html and "行 × ${cols}列" not in page_html
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")

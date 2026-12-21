@@ -10,7 +10,7 @@ from pathlib import Path
 
 CHECK = r"""
 async () => {
-  if (!document.querySelector('#status').textContent.includes('2行 × 3列') ||
+  if (document.querySelector('#stats .ui-stat-value').textContent !== '2 × 3' ||
       !document.querySelector('a[download="matrix.json"]') ||
       document.querySelectorAll('#view rect[data-cell]').length !== 6) throw Error('initial 2x3 editor is missing');
   const cell = (id) => document.querySelector(`#view [data-cell="${id}"]`);
@@ -46,7 +46,7 @@ async () => {
   document.querySelector("#export-axes").checked = true;
   sourceInput.value = "曜日,朝,昼,夜\n月,12,24,18\n火,15,,22\n水,9,30,14";
   document.querySelector("#heatmap-form").requestSubmit();
-  if (!document.querySelector("#status").textContent.includes("3行 × 3列")) throw Error("CSV parse failed");
+  if (document.querySelector("#stats .ui-stat-value").textContent !== "3 × 3") throw Error("CSV parse failed");
   if (!document.querySelector("#view svg").textContent.includes("朝")) throw Error("missing axis labels in SVG");
 
   document.querySelector("#palette").value = "cividis";
@@ -117,7 +117,7 @@ async () => {
   formulaCell = document.querySelectorAll('#data-table td[data-formula]')[1];
   if (formulaCell.textContent !== "10") throw Error("dependent formula did not follow: " + formulaCell.textContent);
   document.querySelector("#add-row").click();
-  if (!document.querySelector("#status").textContent.includes("3行 × 2列") ||
+  if (document.querySelector("#stats .ui-stat-value").textContent !== "3 × 2" ||
       document.querySelector("#source").value !== "=B1*3,2\n3,=A1+B1*2\n,") throw Error("➕ row failed: " + document.querySelector("#source").value);
 
   const originalMatrix = {z: [[1, null, "=A1+2"], [4, 5, 6]], x: ["朝", "昼", "夜"], y: ["月", "火"]};
@@ -730,6 +730,17 @@ def check_cell_paint(browser, origin, html):
             text = page.locator("#source").input_value()
             before = {"csv": csv(), "fills": fills(), "matrix": read()}
             assert before["matrix"] == raw and page.locator("#paint-cell").is_disabled()
+            assert "行 ×" not in page.locator("#status").inner_text()           # 📏 the size is the サイズ tile's alone
+            # ✏️ C2 shows =SUM(A1:B2) while focused, wider than its 80px column: its row keeps one line, so 🎨 below stays put
+            # in the page (its place in the document: focusing a cell may scroll the window)
+            places = """() => [document.querySelector("#data-table tbody tr:nth-child(2)").getBoundingClientRect().height,
+                               document.querySelector("#paint-cell").getBoundingClientRect().top + scrollY]"""
+            resting = page.evaluate(places)
+            cells.nth(5).focus()
+            assert cells.nth(5).inner_text() == "=SUM(A1:B2)"
+            page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")   # scroll.js redraws
+            focused = page.evaluate(places)
+            assert focused == resting, (width, resting, focused)
             for index, color in ((1, "#ffcc00"), (2, "#00aa88")):              # B1 (a formula) and C1 (missing)
                 cells.nth(index).focus()
                 page.locator("#paint-color").fill(color)

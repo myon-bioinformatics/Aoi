@@ -53,6 +53,14 @@ class EntranceExamMathTests(unittest.TestCase):
             "IF-SQRT2-DESCENT", "CONTRA-SQRT2", "CONTRA-CBRT2", "CONTRA-TOKYO-2019-SQUARE",
             "UT15Q5", "KU15Q4", "KU14Q1", "KU14Q2", "KU14Q3", "KU14Q5", "KU13Q1",
             "KU12Q1a", "KU12Q3", "IFF-KYOTO-2012-LIMIT",
+            "KU11Q1a", "KU11Q2", "UT12Q3a", "UT12Q3b", "KU11Q5", "KU11Q4",
+            "CONTRA-TOKYO-2012-POWER",
+            "UT10Q1a", "UT10Q1b", "UT10Q2", "UT10Q3", "UT10Q4", "UT10Q5",
+            "KU10Q2", "KU10Q3", "KU10Q4", "KU10Q5", "KU10Q6",
+            "UT09Q1", "UT09Q3", "KU09Q3",
+            "UT08Q2a", "UT08Q2b", "UT08Q4", "UT08Q5",
+            "KU08Q1", "KU08Q2", "KU08Q4", "KU08Q6",
+            "UT07Q2", "KU07Q1b", "KU06Q2", "KU05Q2", "UT05Q4", "KU04Q1", "UT03Q4",
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertIn("skip SSIS problems:", proc.stdout)
@@ -115,7 +123,8 @@ class EntranceExamMathTests(unittest.TestCase):
             "UT23Q1a", "UT23Q1b", "UT24Q2c", "UT24Q5", "KU23Q1a",
             "UT26Q1a", "UT26Q1b", "KU26Q5", "UT25Q2", "KU25Q1b",
             "UT22Q1b", "KU22Q5a", "KU21Q4",
-            "UT19Q1", "KU19Q1b", "KU12Q1b",
+            "UT19Q1", "KU19Q1b", "KU12Q1b", "KU11Q1b",
+            "KU09Q5", "UT08Q3", "UT08Q6", "KU08Q5", "KU07Q1a",
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertNotIn("skip", proc.stdout)

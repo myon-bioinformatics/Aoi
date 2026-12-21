@@ -667,6 +667,556 @@ def _kyoto_2012_errors(identity_error) -> dict[str, float]:
     return {
         "kyoto_2012_limit_error": limit_error,
         "kyoto_2012_range_error": range_error,
+        **_years_2011_2012_errors(identity_error),
+    }
+
+
+def _years_2011_2012_errors(identity_error) -> dict[str, float]:
+    counts = [8, 7, 6, 5, 4, 3, 2, 1]
+    probability = sum(count * count for count in counts) / (36 * 36)
+
+    matrices = []
+    for c in (2.5, 1.5):
+        b = 2.0 - 2.0 * c
+        det = -1.0 * c - b
+        if abs(abs(det) - 0.5) < 1e-12:
+            matrices.append((-1.0, b, c))
+
+    def ymax(x: float) -> float:
+        return math.sqrt((1.0 - 2.0 * x * x) / 32.0)
+
+    def ymin(x: float) -> float:
+        return 0.5 * x * x
+
+    # Midpoint slices are enough here; the closed forms are compared below.
+    v1 = 0.0
+    steps = 4000
+    for step in range(steps):
+        x = -0.5 + (step + 0.5) / steps
+        v1 += math.pi * (ymax(x) ** 2 - ymin(x) ** 2) / steps
+    a = 0.125
+    b = math.sqrt(2.0) / 8.0
+    v2 = 0.0
+    ymax = math.sqrt(2.0) / 8.0
+    for step in range(steps):
+        y = (step + 0.5) * ymax / steps
+        outer = min(math.sqrt(max(0.0, (1.0 - 32.0 * y * y) / 2.0)), math.sqrt(max(0.0, 2.0 * y)))
+        v2 += math.pi * outer * outer * ymax / steps
+    v2_closed = math.pi / 64.0 + (math.pi / 2.0) * ((b - 32.0 / 3.0 * b ** 3) - (a - 32.0 / 3.0 * a ** 3))
+
+    center = 4.0 / 3.0
+    radius = math.sqrt(2.0 / 3.0)
+    u = (1.0 / math.sqrt(2.0), -1.0 / math.sqrt(2.0), 0.0)
+    v = (1.0 / math.sqrt(6.0), 1.0 / math.sqrt(6.0), -2.0 / math.sqrt(6.0))
+    products = []
+    for step in range(3600):
+        theta = 2.0 * math.pi * step / 3600.0
+        point = []
+        for axis in range(3):
+            point.append(center + radius * (math.cos(theta) * u[axis] + math.sin(theta) * v[axis]))
+        products.append(point[0] * point[1] * point[2])
+
+    inequality_error = 0.0
+    samples = (
+        (0.6, 0.7),
+        (0.51, 0.99, 0.75),
+        (0.8, 0.8, 0.8, 0.8),
+    )
+    for values in samples:
+        left = 1.0
+        right = 1.0
+        for index, value in enumerate(values):
+            left *= 1.0 - value
+            right -= value / (2 ** index)
+        if not left > right:
+            inequality_error = 1.0
+
+    return {
+        "kyoto_2011_probability_error": identity_error(probability, 17.0 / 108.0),
+        "kyoto_2011_matrix_error": 0.0 if matrices == [(-1.0, -3.0, 2.5), (-1.0, -1.0, 1.5)] else 1.0,
+        "tokyo_2012_volume_error": _max_error(identity_error, [
+            (v1, 11.0 * math.pi / 480.0),
+            (v2, v2_closed),
+        ]),
+        "tokyo_2012_ratio_error": 0.0 if v2 < v1 else 1.0,
+        "kyoto_2011_product_error": _max_error(identity_error, [
+            (min(products), 50.0 / 27.0),
+            (max(products), 2.0),
+        ]),
+        "kyoto_2011_inequality_error": inequality_error,
+        **_years_2008_2010_errors(identity_error),
+    }
+
+
+def _tokyo_2010_swept_area(a: float, c: float, grid: int = 160) -> float:
+    radius = math.hypot(a, c)
+    step = 2.0 * radius / grid
+    hits = 0
+    for i in range(grid):
+        x = -radius + (i + 0.5) * step
+        for j in range(grid):
+            y = -radius + (j + 0.5) * step
+            if x * x + y * y > radius * radius:
+                continue
+            for k in range(46):
+                angle = (math.pi / 2.0) * k / 45.0
+                xr = x * math.cos(angle) + y * math.sin(angle)
+                yr = -x * math.sin(angle) + y * math.cos(angle)
+                if 0.0 <= xr <= a and 0.0 <= yr <= c:
+                    hits += 1
+                    break
+    return hits * step * step
+
+
+def _tokyo_2010_ball_probability(steps: int, start: int) -> Fraction:
+    dist = [Fraction(0)] * 31
+    dist[start] = Fraction(1)
+    for _ in range(steps):
+        nxt = [Fraction(0)] * 31
+        for balls, probability in enumerate(dist):
+            if probability == 0:
+                continue
+            moved = min(balls, 30 - balls)
+            nxt[balls + moved] += probability / 2
+            nxt[balls - moved] += probability / 2
+        dist = nxt
+    return dist[30]
+
+
+def _tokyo_2010_curve_height(x: float) -> float:
+    return 0.5 * x + math.sqrt(0.25 * x * x + 2.0)
+
+
+def _tokyo_2010_sector_area(x1: float, x2: float, steps: int = 4000) -> float:
+    points = [(0.0, 0.0)]
+    for index in range(steps + 1):
+        x = x1 + (x2 - x1) * index / steps
+        points.append((x, _tokyo_2010_curve_height(x)))
+    points.append((0.0, 0.0))
+    total = 0.0
+    for index in range(len(points) - 1):
+        total += points[index][0] * points[index + 1][1] - points[index + 1][0] * points[index][1]
+    return abs(total) / 2.0
+
+
+def _right_isosceles_with_hypotenuse(m: int, t: float) -> bool:
+    px, py = math.cos(m * t), math.sin(m * t)
+    qx, qy = math.cos(t), math.sin(t)
+    rx, ry = math.cos(-2.0 * t), math.sin(-2.0 * t)
+    pq = (px - qx, py - qy)
+    rq = (rx - qx, ry - qy)
+    pr = (px - rx, py - ry)
+    leg_p = pq[0] * pq[0] + pq[1] * pq[1]
+    leg_r = rq[0] * rq[0] + rq[1] * rq[1]
+    hyp = pr[0] * pr[0] + pr[1] * pr[1]
+    if min(leg_p, leg_r, hyp) < 1e-8:
+        return False
+    dot = pq[0] * rq[0] + pq[1] * rq[1]
+    return abs(dot) < 1e-8 and abs(leg_p - leg_r) < 1e-8 and abs(leg_p + leg_r - hyp) < 1e-8
+
+
+def _kyoto_2009_card_probability(n: int) -> Fraction:
+    start = tuple(range(1, n + 1))
+    states = {start: Fraction(1)}
+    for _ in range(n):
+        nxt: dict[tuple[int, ...], Fraction] = {}
+        for deck, probability in states.items():
+            top = deck[0]
+            rest = deck[1:]
+            for position in range(n):
+                moved = rest[:position] + (top,) + rest[position:]
+                nxt[moved] = nxt.get(moved, Fraction(0)) + probability / n
+        states = nxt
+    return sum((probability for deck, probability in states.items() if deck[0] == n), Fraction(0))
+
+
+def _tokyo_2008_first_monochrome(cards: int, white: int, steps: int) -> Fraction:
+    current = [Fraction(0)] * (cards + 1)
+    current[white] = Fraction(1)
+    hit = Fraction(0)
+    for step in range(1, steps + 1):
+        nxt = [Fraction(0)] * (cards + 1)
+        hit = Fraction(0)
+        for count, probability in enumerate(current):
+            if probability == 0:
+                continue
+            for dest, weight in ((count - 1, Fraction(count, cards)), (count + 1, Fraction(cards - count, cards))):
+                if dest == 0 or dest == cards:
+                    hit += probability * weight
+                else:
+                    nxt[dest] += probability * weight
+        current = nxt
+        if step == steps:
+            return hit
+    return hit
+
+
+def _kyoto_2008_visit_probability(steps: int) -> Fraction:
+    states = {(0, 1): Fraction(1)}
+    for _ in range(steps):
+        nxt: dict[tuple[int, int], Fraction] = {}
+        for (position, mask), probability in states.items():
+            for dest in range(4):
+                if dest == position:
+                    continue
+                key = (dest, mask | (1 << dest))
+                nxt[key] = nxt.get(key, Fraction(0)) + probability / 3
+        states = nxt
+    return sum((probability for (_position, mask), probability in states.items() if mask == 15), Fraction(0))
+
+
+def _kyoto_2008_intersection_count(a: float) -> int:
+    roots = []
+    disc = a * a - 4.0
+    if disc > 1e-12:
+        root = math.sqrt(disc)
+        roots.extend(((-a + root) / 2.0, (-a - root) / 2.0))
+    elif abs(disc) <= 1e-12:
+        roots.append(-a / 2.0)
+    root = math.sqrt(a * a + 36.0)
+    roots.extend(((-a + root) / 6.0, (-a - root) / 6.0))
+    unique = []
+    for value in sorted(roots):
+        if not unique or abs(value - unique[-1]) > 1e-8:
+            unique.append(value)
+    return len(unique)
+
+
+def _years_2008_2010_errors(identity_error) -> dict[str, float]:
+    volume_error = 0.0
+    for a, c in ((1.0, 1.0), (2.0, 1.0), (1.5, 0.5)):
+        closed = (math.pi / 4.0) * (a * a + c * c) + a * c
+        if identity_error(_tokyo_2010_swept_area(a, c), closed) > 0.03:
+            volume_error = 1.0
+    range_error = 0.0
+    samples = []
+    for i in range(1, 24):
+        for j in range(1, 24 - i):
+            a = i / 24.0
+            b = j / 24.0
+            c = 1.0 - a - b
+            if c <= 0.0:
+                continue
+            samples.append(b * ((math.pi / 4.0) * (a * a + c * c) + a * c))
+    if not samples or min(samples) <= 0.0 or max(samples) >= math.pi / 27.0:
+        range_error = 1.0
+
+    inequality_error = 0.0
+    for k in (1, 2, 5, 9):
+        integral = (k + 1.0) * math.log((k + 1.0) / k) - 1.0
+        if not (1.0 / (2.0 * (k + 1.0)) < integral < 1.0 / (2.0 * k)):
+            inequality_error = 1.0
+
+    probability_error = 0.0
+    for n in range(1, 7):
+        even = _tokyo_2010_ball_probability(2 * n, 10)
+        four = _tokyo_2010_ball_probability(4 * n, 6)
+        if even != Fraction(4 ** n - 1, 3 * 4 ** n):
+            probability_error = 1.0
+        if four != Fraction(16 ** n - 1, 5 * 16 ** n):
+            probability_error = 1.0
+
+    area_error = 0.0
+    for x1, x2 in ((0.0, 2.0), (-1.0, 3.0), (1.0, 4.0)):
+        y1 = _tokyo_2010_curve_height(x1)
+        y2 = _tokyo_2010_curve_height(x2)
+        if identity_error(_tokyo_2010_sector_area(x1, x2), 2.0 * math.log(y2 / y1)) > 1e-6:
+            area_error = 1.0
+
+    expected_pairs = {(4, (2 * n - 1) * math.pi / 6.0) for n in range(1, 7)}
+    expected_pairs.update({(8, math.pi / 2.0), (8, 3.0 * math.pi / 2.0)})
+    pair_error = 0.0
+    found = set()
+    for m in range(1, 11):
+        for step in range(1, 720):
+            t = 2.0 * math.pi * step / 720.0
+            if _right_isosceles_with_hypotenuse(m, t):
+                found.add((m, round(t, 6)))
+    expected_rounded = {(m, round(t, 6)) for m, t in expected_pairs}
+    if found != expected_rounded:
+        pair_error = 1.0
+    for m, t in expected_pairs:
+        if not _right_isosceles_with_hypotenuse(m, t):
+            pair_error = 1.0
+
+    angle_error = 0.0
+    best = 0.0
+    for step in range(1, 400):
+        x = step / 80.0
+        tangent = 1.0 / (2.0 * (x + 1.0 / x) - 3.0)
+        best = max(best, math.atan(tangent))
+    if identity_error(best, math.pi / 4.0) > 1e-4:
+        angle_error = 1.0
+
+    ratio_error = 0.0
+    a = 4.0 / 3.0
+    theta = math.atan(a)
+    enclosed = 1.0 + a - math.sqrt(1.0 + a * a)
+    if identity_error(enclosed, 2.0 / 3.0) > 1e-12 or abs(theta - math.atan(4.0 / 3.0)) > 0.0:
+        ratio_error = 1.0
+
+    side_error = 0.0
+    for side in (1.1, 1.2, 1.3):
+        known = (math.sqrt(3.0 * (4.0 - side * side)) + side) / 2.0
+        cosine = math.sqrt(4.0 - side * side) / 2.0
+        recomputed = math.sqrt(3.0) * cosine + side * 0.5
+        if identity_error(recomputed, known) > 1e-12:
+            side_error = 1.0
+
+    valuation_error = 0.0
+    for n in range(1, 8):
+        if _v2(3 ** (2 ** n) - 1) != n + 2:
+            valuation_error = 1.0
+    hits = [m for m in range(2, 81, 2) if (3 ** m - 1) % (2 ** m) == 0]
+    if hits != [2, 4]:
+        valuation_error = 1.0
+
+    n = 800
+    log_probability = 0.0
+    for offset in range(n):
+        log_probability += math.log(2 * n - offset) - math.log(2 * n)
+    limit_error = identity_error(log_probability / n, math.log(2.0) - 1.0)
+
+    divisor_error = 0.0
+    for m in range(2, 41):
+        common = 0
+        for k in range(1, m):
+            common = gcd(common, comb(m, k))
+        prime = m > 1 and all(m % d for d in range(2, math.isqrt(m) + 1))
+        if prime and common != m:
+            divisor_error = 1.0
+        if m % 2 == 0 and common not in (1, 2):
+            divisor_error = 1.0
+
+    color_error = 0.0
+    cover = Fraction(0)
+    # Five draws cover four colors exactly when one color appears twice.
+    cover = Fraction(comb(5, 2) * 4 * 3 * 2 * 1, 4 ** 5)
+    if cover != Fraction(15, 64):
+        color_error = 1.0
+    both = cover * cover
+    if both != Fraction(225, 4096):
+        color_error = 1.0
+    repeats = 0
+    for first in range(0, 11):
+        for second in range(0, 11 - first):
+            for third in range(0, 11 - first - second):
+                fourth = 10 - first - second - third
+                counts = (first, second, third, fourth)
+                if min(counts) >= 2:
+                    repeats += (
+                        comb(10, first)
+                        * comb(10 - first, second)
+                        * comb(10 - first - second, third)
+                    )
+    late = Fraction(repeats, 4 ** 10)
+    if late / both != Fraction(63, 16):
+        color_error = 1.0
+
+    card_error = 0.0
+    for n in range(2, 7):
+        known = Fraction(math.factorial(n - 1), n ** n) * Fraction(n * n - n + 2, 2)
+        if _kyoto_2009_card_probability(n) != known:
+            card_error = 1.0
+
+    four_error = 0.0
+    six_error = 0.0
+    for n in range(1, 9):
+        four = _tokyo_2008_first_monochrome(4, 2, n)
+        six = _tokyo_2008_first_monochrome(6, 3, n)
+        if n % 2 == 1:
+            if four != 0:
+                four_error = 1.0
+        else:
+            known = Fraction(3 ** (n // 2 - 1), 4 ** (n // 2))
+            if four != known:
+                four_error = 1.0
+        if n == 1 or n % 2 == 0:
+            if six != 0:
+                six_error = 1.0
+        else:
+            known = Fraction(1, 18) * Fraction(17, 18) ** ((n - 3) // 2)
+            if six != known:
+                six_error = 1.0
+
+    chord_error = 0.0
+    for length in (0.5, 1.0, 2.0, 3.0):
+        known = length * length / 4.0 if length <= 1.0 else (2.0 * length - 1.0) / 4.0
+        best_h = None
+        for step in range(0, 2001):
+            slope = step / 200.0
+            height = (slope * slope + length * length / (1.0 + slope * slope)) / 4.0
+            best_h = height if best_h is None else min(best_h, height)
+        if identity_error(best_h, known) > 1e-4:
+            chord_error = 1.0
+
+    repunit_error = 0.0
+    for n in range(0, 6):
+        value = (10 ** (3 ** n) - 1) // 9
+        if value % (3 ** n) or value % (3 ** (n + 1)) == 0:
+            repunit_error = 1.0
+    for n in (1, 9, 27, 54):
+        value = (10 ** n - 1) // 9
+        if (value % 27 == 0) != (n % 27 == 0):
+            repunit_error = 1.0
+
+    miss_error = 0.0
+    for p_step in range(-8, 13):
+        p = p_step / 4.0
+        for q_step in range(-12, 13):
+            q = q_step / 4.0
+            misses = p > 0.0 and q > -1.0 - math.log(p)
+            meets = False
+            if p > 0.0:
+                peak = math.log(1.0 / p) - 1.0
+                meets = peak >= q
+            else:
+                meets = True
+            if misses == meets:
+                miss_error = 1.0
+
+    visit_error = 0.0
+    for n in range(1, 9):
+        known = 1 + 3 * Fraction(1, 3) ** n - 3 * Fraction(2, 3) ** n
+        if _kyoto_2008_visit_probability(n) != known:
+            visit_error = 1.0
+
+    count_error = 0.0
+    boundary = 3.0 * math.sqrt(2.0) / 2.0
+    cases = (
+        (0.0, 2),
+        (1.5, 2),
+        (2.0, 3),
+        (-2.0, 3),
+        (boundary, 3),
+        (-boundary, 3),
+        (2.05, 4),
+        (2.3, 4),
+        (3.0, 4),
+    )
+    for value, expected in cases:
+        if _kyoto_2008_intersection_count(value) != expected:
+            count_error = 1.0
+
+    route_error = 0.0
+    parallel = math.pi / 6.0
+    horizontal = math.cos(math.pi / 3.0)
+    vertical = math.sin(math.pi / 3.0)
+    polar = math.acos(horizontal * horizontal * math.cos(math.pi / 3.0) + vertical * vertical)
+    if not (parallel - polar) / parallel >= 0.03:
+        route_error = 1.0
+
+    return {
+        "tokyo_2010_volume_error": volume_error,
+        "tokyo_2010_range_error": range_error,
+        "tokyo_2010_integral_error": inequality_error,
+        "tokyo_2010_probability_error": probability_error,
+        "tokyo_2010_area_error": area_error,
+        "tokyo_2010_pair_error": pair_error,
+        "kyoto_2010_angle_error": angle_error,
+        "kyoto_2010_ratio_error": ratio_error,
+        "kyoto_2010_side_error": side_error,
+        "kyoto_2010_valuation_error": valuation_error,
+        "kyoto_2010_limit_error": limit_error,
+        "tokyo_2009_divisor_error": divisor_error,
+        "tokyo_2009_color_error": color_error,
+        "kyoto_2009_card_error": card_error,
+        "tokyo_2008_four_error": four_error,
+        "tokyo_2008_six_error": six_error,
+        "tokyo_2008_chord_error": chord_error,
+        "tokyo_2008_repunit_error": repunit_error,
+        "kyoto_2008_miss_error": miss_error,
+        "kyoto_2008_visit_error": visit_error,
+        "kyoto_2008_count_error": count_error,
+        "kyoto_2008_route_error": route_error,
+        **_years_2003_2007_errors(identity_error),
+    }
+
+
+def _tokyo_2007_length(n: int) -> float:
+    angle = math.pi / n
+    radius = 1.0 + 1.0 / n
+    p1 = (radius * math.cos(angle), radius * math.sin(angle))
+    to_origin = (-1.0, 0.0)
+    to_next = (p1[0] - 1.0, p1[1])
+    alpha = math.acos(
+        (to_origin[0] * to_next[0] + to_origin[1] * to_next[1])
+        / (math.hypot(*to_origin) * math.hypot(*to_next))
+    )
+    radii = [1.0, radius]
+    total = math.sqrt(1.0 + radius * radius - 2.0 * radius * math.cos(angle))
+    far = math.pi - angle - alpha
+    for _ in range(2, n + 1):
+        nxt = radii[-1] * math.sin(alpha) / math.sin(far)
+        total += math.sqrt(radii[-1] ** 2 + nxt * nxt - 2.0 * radii[-1] * nxt * math.cos(angle))
+        radii.append(nxt)
+    return total
+
+
+def _stair_ways(steps: int) -> int:
+    # ways[height][flag] counts climbs that end with a single step or a double step.
+    ways = [[0, 0] for _ in range(steps + 1)]
+    ways[0][0] = 1
+    for height in range(1, steps + 1):
+        ways[height][0] = ways[height - 1][0] + ways[height - 1][1]
+        if height >= 2:
+            ways[height][1] = ways[height - 2][0]
+    return ways[steps][0] + ways[steps][1]
+
+
+def _years_2003_2007_errors(identity_error) -> dict[str, float]:
+    length_error = identity_error(_tokyo_2007_length(320), (math.e - 1.0) * math.sqrt(1.0 + math.pi ** 2))
+    stair_error = 0.0 if _stair_ways(15) == 277 else 1.0
+
+    sequence = [0, 4, 18]
+    for _ in range(3, 2004):
+        sequence.append(4 * sequence[-1] + sequence[-2])
+    beta = 2.0 - math.sqrt(5.0)
+    tokyo_2003_error = 0.0
+    if sequence[1] != 4 or sequence[2] != 18 or sequence[3] != 76:
+        tokyo_2003_error = 1.0
+    if math.floor(beta ** 3) != -1 or sequence[2003] % 10 != 6:
+        tokyo_2003_error = 1.0
+
+    count = 0
+    value = 1.0
+    for n in range(1, 80):
+        value *= 5.0 / 4.0
+        if 2 ** 10 < value < 2 ** 20:
+            count += 1
+    kyoto_2005_error = 0.0 if count == 31 else 1.0
+
+    odds = [a for a in range(3, 10000, 2) if (a * a - a) % 10000 == 0]
+    tokyo_2005_error = 0.0 if odds == [625] else 1.0
+
+    point = (4.0 / 3.0, 7.0 / 3.0, 2.0 / 3.0)
+    moving = (4.0, 7.0, 2.0)
+    on_ray = all(abs(point[axis] - moving[axis] / 3.0) < 1e-12 for axis in range(3))
+    start = (0.0, 1.0, 2.0)
+    finish = (2.0, 3.0, 0.0)
+    on_chord = all(
+        abs(point[axis] - (start[axis] + (2.0 / 3.0) * (finish[axis] - start[axis]))) < 1e-12
+        for axis in range(3)
+    )
+    kyoto_2006_error = 0.0 if on_ray and on_chord else 1.0
+
+    maximum = None
+    minimum = None
+    for step in range(0, 1501):
+        theta = (3.0 * math.pi / 4.0) * step / 1500.0
+        value = math.cos(4.0 * theta) - 4.0 * math.sin(theta) ** 2
+        maximum = value if maximum is None else max(maximum, value)
+        minimum = value if minimum is None else min(minimum, value)
+    kyoto_2004_error = _max_error(identity_error, [(maximum, 1.0), (minimum, -3.5)])
+
+    return {
+        "tokyo_2007_length_error": length_error,
+        "kyoto_2007_stair_error": stair_error,
+        "tokyo_2003_sequence_error": tokyo_2003_error,
+        "kyoto_2005_count_error": kyoto_2005_error,
+        "tokyo_2005_odd_error": tokyo_2005_error,
+        "kyoto_2006_point_error": kyoto_2006_error,
+        "kyoto_2004_range_error": kyoto_2004_error,
     }
 
 
@@ -1104,6 +1654,62 @@ def ssis_row(calculus, identity_error) -> dict[str, float]:
                 - (-math.log(math.sqrt(2.0)) + math.atan(1.0))
             ),
         ),
+        "kyoto_2011_integral_error": identity_error(
+            calculus.integrate_simpson(
+                lambda x: (x + 1.0) * math.sqrt(max(0.0, 1.0 - 2.0 * x * x)),
+                0.0,
+                1.0 / math.sqrt(2.0),
+                steps=4000,
+            ),
+            1.0 / 6.0 + math.pi / (4.0 * math.sqrt(2.0)),
+        ),
+        "kyoto_2009_volume_error": identity_error(
+            calculus.integrate_simpson(
+                lambda theta: math.pi
+                * ((2.0 + math.cos(theta)) * math.sin(theta)) ** 2
+                * abs(-2.0 * math.sin(theta) * (1.0 + math.cos(theta))),
+                0.0,
+                math.pi,
+                steps=4000,
+            ),
+            40.0 * math.pi / 3.0,
+        ),
+        "tokyo_2008_octahedron_error": identity_error(
+            calculus.integrate_simpson(
+                lambda t: math.pi * (t * t + 0.5) / 2.0,
+                -1.0 / math.sqrt(6.0),
+                1.0 / math.sqrt(6.0),
+                steps=4000,
+            ),
+            5.0 * math.sqrt(6.0) * math.pi / 54.0,
+        ),
+        "tokyo_2008_curve_error": identity_error(
+            calculus.integrate_simpson(
+                lambda t: 2.0 * t * (math.cos(3.0 * t) - math.cos(t)),
+                0.0,
+                math.pi,
+                steps=4000,
+            ),
+            32.0 / 9.0,
+        ),
+        "kyoto_2008_cylinder_error": identity_error(
+            calculus.integrate_simpson(
+                lambda t: 2.0 * math.sqrt(max(0.0, 4.0 - t * t)) * (t - 1.0),
+                1.0,
+                2.0,
+                steps=4000,
+            ),
+            3.0 * math.sqrt(3.0) - 4.0 * math.pi / 3.0,
+        ),
+        "kyoto_2007_integral_error": identity_error(
+            calculus.integrate_simpson(
+                lambda x: (2.0 * x + 1.0) / math.sqrt(x * x + 4.0),
+                0.0,
+                2.0,
+                steps=4000,
+            ),
+            4.0 * (math.sqrt(2.0) - 1.0) + math.log(1.0 + math.sqrt(2.0)),
+        ),
     }
 
 
@@ -1168,6 +1774,41 @@ LOCAL_CHECKS = (
     ("KU15Q4", "kyoto_2015_cosine_error", 1e-6),
     ("KU12Q1a", "kyoto_2012_limit_error", 0.0),
     ("KU12Q3", "kyoto_2012_range_error", 1e-4),
+    ("KU11Q1a", "kyoto_2011_probability_error", 1e-12),
+    ("KU11Q2", "kyoto_2011_matrix_error", 0.0),
+    ("UT12Q3a", "tokyo_2012_volume_error", 1e-6),
+    ("UT12Q3b", "tokyo_2012_ratio_error", 0.0),
+    ("KU11Q5", "kyoto_2011_product_error", 1e-4),
+    ("KU11Q4", "kyoto_2011_inequality_error", 0.0),
+    ("UT10Q1a", "tokyo_2010_volume_error", 0.0),
+    ("UT10Q1b", "tokyo_2010_range_error", 0.0),
+    ("UT10Q2", "tokyo_2010_integral_error", 0.0),
+    ("UT10Q3", "tokyo_2010_probability_error", 0.0),
+    ("UT10Q4", "tokyo_2010_area_error", 1e-6),
+    ("UT10Q5", "tokyo_2010_pair_error", 0.0),
+    ("KU10Q2", "kyoto_2010_angle_error", 1e-4),
+    ("KU10Q3", "kyoto_2010_ratio_error", 0.0),
+    ("KU10Q4", "kyoto_2010_side_error", 1e-12),
+    ("KU10Q5", "kyoto_2010_valuation_error", 0.0),
+    ("KU10Q6", "kyoto_2010_limit_error", 2e-3),
+    ("UT09Q1", "tokyo_2009_divisor_error", 0.0),
+    ("UT09Q3", "tokyo_2009_color_error", 0.0),
+    ("KU09Q3", "kyoto_2009_card_error", 0.0),
+    ("UT08Q2a", "tokyo_2008_four_error", 0.0),
+    ("UT08Q2b", "tokyo_2008_six_error", 0.0),
+    ("UT08Q4", "tokyo_2008_chord_error", 1e-4),
+    ("UT08Q5", "tokyo_2008_repunit_error", 0.0),
+    ("KU08Q1", "kyoto_2008_miss_error", 0.0),
+    ("KU08Q2", "kyoto_2008_visit_error", 0.0),
+    ("KU08Q4", "kyoto_2008_count_error", 0.0),
+    ("KU08Q6", "kyoto_2008_route_error", 0.0),
+    ("UT07Q2", "tokyo_2007_length_error", 0.01),
+    ("KU07Q1b", "kyoto_2007_stair_error", 0.0),
+    ("UT03Q4", "tokyo_2003_sequence_error", 0.0),
+    ("KU05Q2", "kyoto_2005_count_error", 0.0),
+    ("UT05Q4", "tokyo_2005_odd_error", 0.0),
+    ("KU06Q2", "kyoto_2006_point_error", 0.0),
+    ("KU04Q1", "kyoto_2004_range_error", 1e-6),
 )
 SSIS_CHECKS = (
     ("UT26Q1a", "tokyo_2026_extremum_error", 0.0),
@@ -1181,4 +1822,10 @@ SSIS_CHECKS = (
     ("UT19Q1", "tokyo_2019_integral_error", 1e-6),
     ("KU19Q1b", "kyoto_2019_integral_error", 1e-6),
     ("KU12Q1b", "kyoto_2012_integral_error", 1e-6),
+    ("KU11Q1b", "kyoto_2011_integral_error", 1e-4),
+    ("KU09Q5", "kyoto_2009_volume_error", 1e-4),
+    ("UT08Q3", "tokyo_2008_octahedron_error", 1e-6),
+    ("UT08Q6", "tokyo_2008_curve_error", 1e-6),
+    ("KU08Q5", "kyoto_2008_cylinder_error", 1e-4),
+    ("KU07Q1a", "kyoto_2007_integral_error", 1e-6),
 )

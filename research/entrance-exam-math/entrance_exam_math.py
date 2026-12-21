@@ -70,6 +70,121 @@ def _max_error(pairs: list[tuple[float, float]]) -> float:
     return max(identity_error(left, right) for left, right in pairs)
 
 
+def _poly_remainder(dividend: list[int], divisor: list[int]) -> list[int]:
+    work = dividend[:]
+    while len(work) >= len(divisor) and any(work):
+        while work and work[-1] == 0:
+            work.pop()
+        if len(work) < len(divisor):
+            break
+        factor = work[-1] // divisor[-1]
+        shift = len(work) - len(divisor)
+        for index, coeff in enumerate(divisor):
+            work[shift + index] -= factor * coeff
+    while work and work[-1] == 0:
+        work.pop()
+    return work or [0]
+
+
+def _cube_colorings(colors: int) -> int:
+    opposite = {0: 1, 1: 0, 2: 3, 3: 2, 4: 5, 5: 4}
+    total = 0
+    for mask in range(colors**6):
+        faces = []
+        value = mask
+        for _ in range(6):
+            faces.append(value % colors)
+            value //= colors
+        shared = False
+        for left in range(6):
+            for right in range(left + 1, 6):
+                if opposite[left] != right and faces[left] == faces[right]:
+                    shared = True
+        if not shared:
+            total += 1
+    return total
+
+
+def _falling(n: int, k: int) -> int:
+    value = 1
+    for offset in range(k):
+        value *= n - offset
+    return value
+
+
+def imperial_local_row() -> dict[str, float]:
+    tan_eighth = math.tan(math.pi / 8.0)
+    remainder = _poly_remainder([-1] + [0] * 2022 + [1], [1, 1, 1, 1, 1])
+    colorings = _cube_colorings(4)
+    probability = Fraction(colorings, 4**6)
+
+    def p_n(n: int) -> float:
+        favorable = _falling(n, 3) + 3 * _falling(n, 4) + 3 * _falling(n, 5) + _falling(n, 6)
+        return favorable / n**6
+
+    return {
+        "tokyo_2024_tan_error": identity_error(tan_eighth, math.sqrt(2.0) - 1.0),
+        "kyoto_2023_remainder_error": 0.0 if remainder == [-1, 0, 0, 1] else 1.0,
+        "kyoto_2024_probability_error": identity_error(float(probability), 3.0 / 128.0),
+        "kyoto_2024_limit_error": abs(p_n(20000) - 1.0),
+    }
+
+
+def imperial_ssis_row(modules) -> dict[str, float]:
+    calculus = modules["calculus"]
+
+    def piece(k: int) -> float:
+        return calculus.integrate_simpson(
+            lambda t: abs(math.sin(t)) / (2.0 * math.sqrt(t)),
+            k * math.pi,
+            (k + 1) * math.pi,
+            steps=400,
+        )
+
+    inequality_error = 0.0
+    for k in (1, 2, 5, 10):
+        value = piece(k)
+        lower = 1.0 / math.sqrt((k + 1) * math.pi)
+        upper = 1.0 / math.sqrt(k * math.pi)
+        if not (lower <= value <= upper):
+            inequality_error = 1.0
+
+    n = 80
+    partial = sum(piece(k) for k in range(n, 2 * n)) / math.sqrt(n)
+    limit = 2.0 * (math.sqrt(2.0) - 1.0) / math.sqrt(math.pi)
+
+    def tokyo_f(x: float) -> float:
+        return calculus.integrate_simpson(lambda t: abs(t - x) / (1.0 + t * t), 0.0, 1.0, steps=2000)
+
+    minimum = tokyo_f(math.sqrt(2.0) - 1.0)
+    maximum = tokyo_f(1.0)
+
+    def section(x: float) -> float:
+        if x <= 1.0 / 3.0:
+            return math.pi * (2.0 * x - 4.0 * x * x)
+        return 0.5 * math.pi * (1.0 - x) ** 2
+
+    volume = calculus.integrate_simpson(section, 0.0, 1.0, steps=2000)
+    kyoto_integral = calculus.integrate_simpson(
+        lambda x: math.sqrt(x) * math.log(x * x),
+        1.0,
+        4.0,
+        steps=2000,
+    )
+    kyoto_known = 64.0 / 3.0 * math.log(2.0) - 56.0 / 9.0
+
+    return {
+        "tokyo_2023_bound_error": inequality_error,
+        "tokyo_2023_limit_error": identity_error(partial, limit),
+        "tokyo_2024_extremum_error": _max_error([
+            (minimum, math.log((1.0 + math.sqrt(2.0)) / 2.0)),
+            (maximum, math.pi / 4.0 - 0.5 * math.log(2.0)),
+        ]),
+        "tokyo_2024_volume_error": identity_error(volume, math.pi / 9.0),
+        "kyoto_2023_integral_error": identity_error(kyoto_integral, kyoto_known),
+    }
+
+
 def local_row() -> dict[str, float]:
     acute = trig_to_angle(cos=0.8, sin=0.6)
     recovered = angle_to_trig(theta=acute["theta"])
@@ -217,6 +332,10 @@ LOCAL_CHECKS = (
     ("EM17", "gamma_error", REL_LIMIT),
     ("EM18", "linear_error", REL_LIMIT),
     ("EM19", "residue_error", REL_LIMIT),
+    ("UT24Q2b", "tokyo_2024_tan_error", REL_LIMIT),
+    ("KU23Q1b", "kyoto_2023_remainder_error", 0.0),
+    ("KU24Q1a", "kyoto_2024_probability_error", REL_LIMIT),
+    ("KU24Q1b", "kyoto_2024_limit_error", 1e-3),
 )
 SSIS_CHECKS = (
     ("EM8", "quadratic_error", REL_LIMIT),
@@ -228,6 +347,11 @@ SSIS_CHECKS = (
     ("EM14", "arctan_error", REL_LIMIT),
     ("EM15", "cubic_error", REL_LIMIT),
     ("EM20", "ode_error", REL_LIMIT),
+    ("UT23Q1a", "tokyo_2023_bound_error", 0.0),
+    ("UT23Q1b", "tokyo_2023_limit_error", 1e-4),
+    ("UT24Q2c", "tokyo_2024_extremum_error", 1e-6),
+    ("UT24Q5", "tokyo_2024_volume_error", 1e-6),
+    ("KU23Q1a", "kyoto_2023_integral_error", 1e-6),
 )
 
 
@@ -243,9 +367,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     row = local_row()
+    row.update(imperial_local_row())
     checks = list(LOCAL_CHECKS)
     if args.ssis is None:
-        print("skip SSIS problems EM8-EM15 and EM20: pass --ssis to use the numerical calculus and ODE set")
+        print("skip SSIS problems: pass --ssis to use the numerical calculus, ODE, and imperial integral set")
     else:
         modules, reason = load_ssis(args.ssis)
         if reason:
@@ -255,6 +380,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
         else:
             row.update(ssis_row(modules))
+            row.update(imperial_ssis_row(modules))
             checks.extend(SSIS_CHECKS)
 
     failed = []

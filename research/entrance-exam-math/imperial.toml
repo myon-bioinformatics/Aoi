@@ -1,0 +1,83 @@
+# First Tokyo and Kyoto science-math batch. Paraphrases only; problem text is not copied.
+# Known answers were recomputed locally. Later years can append rows here.
+
+[[problem]]
+id = "UT23Q1a"
+university = "tokyo"
+year = 2023
+paper = "science"
+statement = "For positive integer k, the integral of |sin(x^2)| from sqrt(k pi) to sqrt((k+1) pi) lies between 1/sqrt((k+1) pi) and 1/sqrt(k pi)."
+known = "the inequality holds for k = 1, 2, 5, 10"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04.html"
+
+[[problem]]
+id = "UT23Q1b"
+university = "tokyo"
+year = 2023
+paper = "science"
+statement = "The scaled integral of |sin(x^2)| from sqrt(n pi) to sqrt(2 n pi) tends to 2(sqrt(2)-1)/sqrt(pi)."
+known = "2(sqrt(2)-1)/sqrt(pi)"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04.html"
+
+[[problem]]
+id = "UT24Q2b"
+university = "tokyo"
+year = 2024
+paper = "science"
+statement = "The critical angle of the absolute-value integral on [0, 1] has tangent sqrt(2)-1."
+known = "sqrt(2)-1"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_06_24.html"
+
+[[problem]]
+id = "UT24Q2c"
+university = "tokyo"
+year = 2024
+paper = "science"
+statement = "That integral function has minimum log((1+sqrt(2))/2) and maximum pi/4 - (1/2) log 2 on [0, 1]."
+known = "min log((1+sqrt(2))/2), max pi/4 - (1/2) log 2"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_06_24.html"
+
+[[problem]]
+id = "UT24Q5"
+university = "tokyo"
+year = 2024
+paper = "science"
+statement = "Rotating triangle ABD about the x-axis, with A(1,0,0), B(0,1,0), C(0,0,1) and D the midpoint of AC, gives volume pi/9."
+known = "pi/9"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_06_24.html"
+
+[[problem]]
+id = "KU23Q1a"
+university = "kyoto"
+year = 2023
+paper = "science"
+statement = "The integral of sqrt(x) log(x^2) from 1 to 4 equals (64/3) log 2 - 56/9."
+known = "(64/3) log 2 - 56/9"
+source = "Kyoto University 2023 science mathematics, problem 1"
+
+[[problem]]
+id = "KU23Q1b"
+university = "kyoto"
+year = 2023
+paper = "science"
+statement = "The remainder of x^2023 - 1 divided by x^4 + x^3 + x^2 + x + 1 is x^3 - 1."
+known = "x^3 - 1"
+source = "Kyoto University 2023 science mathematics, problem 1"
+
+[[problem]]
+id = "KU24Q1a"
+university = "kyoto"
+year = 2024
+paper = "science"
+statement = "With 4 colors, the probability that edge-sharing faces of a cube get different colors is 3/128."
+known = "3/128"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r6-eq"
+
+[[problem]]
+id = "KU24Q1b"
+university = "kyoto"
+year = 2024
+paper = "science"
+statement = "As the number of colors tends to infinity, that cube-coloring probability tends to 1."
+known = "1"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r6-eq"

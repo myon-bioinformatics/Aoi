@@ -88,19 +88,21 @@ sys.argv = [sys.argv[1], '--results', {tmp!r}, '--repeats', '2']
 
 
 def test_historical_record_selection_receipt_is_frozen():
-    """Historical peak/timing samples stay observable; only current behavior is tested."""
-    import json
+    """Keep the complete historical receipt immutable; functional tests exercise current code."""
+    import hashlib
 
-    data = json.loads((ROOT / "docs/record-selection-measurement.json").read_text(encoding="utf-8"))
-    assert data["baseline_sha"] == "7aade656bd427254ad4e567c04739cce1c9a3bc8"
-    assert data["rows"] == 10000
-    assert [item["ids"] for item in data["results"]] == [1, 2, 100]
-    for result in data["results"]:
-        for name in ("baseline", "indexed"):
-            assert len(result["samples_ns"][name]) == 7
-            assert all(type(value) is int and value >= 0 for value in result["samples_ns"][name])
-            assert result["median_ns"][name] > 0
-            assert result["one_run_peak_bytes"][name] >= 0
+    assert not list(ROOT.rglob("benchmark_record_selection.py"))
+    assert not (ROOT / "docs/record-selection.md").exists()
+    assert not (ROOT / "docs/record-selection-measurement.json").exists()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    _, heading, rest = readme.partition("#### Record selection measurement (TOON)\n")
+    assert heading
+    _, opening, rest = rest.partition("\n```toon\n")
+    evidence, closing, _ = rest.partition("\n```\n")
+    assert opening and closing
+    assert hashlib.sha256(evidence.encode("utf-8")).hexdigest() == (
+        "399871f4a5c5d06e9dcd468fcc0cd6cc5568df686d2112faea0710838f75c370"
+    )
 
 
 class BenchmarkValidationTests(unittest.TestCase):

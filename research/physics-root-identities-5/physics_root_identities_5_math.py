@@ -60,9 +60,9 @@ def _finite_real(value: float, name: str) -> float:
 
 
 def identity_error(left: float, right: float) -> float:
-    """Relative disagreement. Both zeros agree. Nonzero pairs ignore magnitude."""
-    first = float(left)
-    second = float(right)
+    """Relative disagreement for finite operands; both zeros agree."""
+    first = _finite_real(left, "left")
+    second = _finite_real(right, "right")
     delta = abs(first - second)
     scale = max(abs(first), abs(second))
     if scale == 0.0:

@@ -229,27 +229,34 @@ class PhysicsRootIdentities5Tests(unittest.TestCase):
         self.assertGreaterEqual(error(1.0e-31, 1.0e-13), 1e-12)
         self.assertLess(abs(1.0e-21 - 1.0e-13), 1e-12)
 
-    def test_wrong_small_ssis_value_fails_crosscheck(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            _write_stub_ssis(root)
-            path = root / "ssislib" / "harmonic_oscillator_reference.py"
-            path.write_text(
-                path.read_text(encoding="utf-8").replace(
-                    "return harmonic_oscillator_energy(0, frequency_hz)",
-                    "return 1.0e-13",
-                ),
-                encoding="utf-8",
-            )
-            proc = subprocess.run(
-                [sys.executable, "-S", str(SCRIPT), "--ssis", str(root), "--check"],
-                cwd=ROOT,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-        self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("FAIL PR5X7 ", proc.stdout)
+    def test_wrong_small_or_nonfinite_ssis_value_fails_crosscheck(self):
+        cases = [
+            ("harmonic_oscillator_reference.py",
+             "return harmonic_oscillator_energy(0, frequency_hz)", value, "PR5X7")
+            for value in ("1.0e-13", 'float("nan")', 'float("inf")', 'float("-inf")')
+        ]
+        cases.append((
+            "relativistic_energy_reference.py",
+            "return (momentum_kg_mps * C) ** 2 / (total + rest)",
+            "1.0e-13", "PR5X8",
+        ))
+        for module, original, value, proposition in cases:
+            with self.subTest(module=module, value=value), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                _write_stub_ssis(root)
+                path = root / "ssislib" / module
+                source = path.read_text(encoding="utf-8")
+                self.assertEqual(source.count(original), 1)
+                path.write_text(source.replace(original, "return " + value), encoding="utf-8")
+                proc = subprocess.run(
+                    [sys.executable, "-S", str(SCRIPT), "--ssis", str(root), "--check"],
+                    cwd=ROOT,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn(f"FAIL {proposition} ", proc.stdout)
 
     def test_ssis_missing_skips_without_failing_local(self):
         missing = ROOT / "does-not-exist-ssis-5"

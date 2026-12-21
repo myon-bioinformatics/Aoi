@@ -140,7 +140,7 @@ Only the public entry `sakanalytics.py` (and `conftest.py`) sits at the top; gen
 | `sakalib/proposition_seed_audit.py`, `sakalib/synthetic_rule_discovery.py` | Seed sensitivity of propositions, and tracking on synthetic data only (uses PythDRagoras) |
 | `sakalib/moshimo_box.py` | Moshimo Box (もしもボックス) for proposition generation: dials for a proposition's converse, inverse and contrapositive rates. The original's rate has no dial; it is read out (optional readout uses PythDRagoras) |
 | `sakalib/moshimo_pool.py` | Moshimo Pool (もしもプール; stdlib + locked PythDRagoras, no Polars): every formula a `rule_search` pool contains on its 2x2 table, a census by zero cells, and where the boundary formulas rank against the top-K cut. Stdlib + polars only (no numpy) |
-| `tests/` | pytest, one file per module or feature (`test_<module>.py`; `test_sakanalytics.py` is the generic file, `test_neighbor_retention.py` pairs with [docs/neighbor-retention.md](docs/neighbor-retention.md)). `test_fleet.py`: CI pins, vendor lock and dispatch, Node entries, the launcher and the benchmark `-O` guard, through the parent's shared checks (`vendor/fleet_check.py`, pinned in `vendor.lock.json`). `test_no_sibling_imports.py`: the Aoi boundary |
+| `tests/` | pytest, one file per module or feature (`test_<module>.py`; `test_sakanalytics.py` is the generic file, `test_neighbor_retention.py` pairs with [Nearest-candidate retention](#nearest-candidate-retention)). `test_fleet.py`: CI pins, vendor lock and dispatch, Node entries, the launcher and the benchmark `-O` guard, through the parent's shared checks (`vendor/fleet_check.py`, pinned in `vendor.lock.json`). `test_no_sibling_imports.py`: the Aoi boundary |
 
 ## Moshimo Box (もしもボックス)
 
@@ -201,6 +201,8 @@ Measured behaviour, so that the value can be decided later:
 
 ## Tests
 
+Historical measurements: [Nearest-candidate retention](#nearest-candidate-retention).
+
 Cycle data (`cycles/`) and [PythDRagoras](https://github.com/myon-bioinformatics/PythDRagoras) (`propositions`) stay in Aoi. They are not copied; Aoi's main is checked out and passed in. CI resolves that SHA at run time with `git ls-remote https://github.com/myon-bioinformatics/Aoi refs/heads/main`.
 
 ```bash
@@ -220,6 +222,56 @@ AOI_ROOT=$PWD/.test-deps/aoi uv run --locked pytest -q --junitxml=reports/junit.
 CI (`.github/workflows/ci.yml`) does the same on the newest Python 3.x (older versions get the 3.12 SHA comparison only). The default ref is `refs/heads/main`, overridable via `aoi_ref` in `workflow_dispatch`. The resolved SHA is left in the job summary. pytest is `uv run pytest`.
 
 In parallel, it resolves the parent [myon-bioinformatics](https://github.com/myon-bioinformatics/myon-bioinformatics)'s main with `git ls-remote` and the repository id, leaves that SHA in the summary, and then runs `pilot/vendor_dispatch.py` in verification mode against this repository's `vendor.lock.json` (without `--record`). Node is 24+, and that job's Python is 3.11+. Skipped rows are only reported; a mismatch with a recorded digest fails. This repository vendors no files from other repositories, so `files` in `vendor.lock.json` is empty.
+
+### Nearest-candidate retention
+
+`neighbors.discover` retains only the best opposite-group candidate for each row,
+using the same (distance, sorted unit IDs) ordering as the original `min` call.
+Equal keys keep the first encountered candidate. Candidate eligibility, distance
+formula, scales, output sorting and descriptive limitations are unchanged.
+This reduces temporary candidate retention, not O(N squared) distance computation.
+No dependencies or public API changes.
+
+```sh
+python -S -m unittest discover -s tests -p test_neighbor_retention.py
+python -m pytest -q tests/test_neighbor_retention.py tests/test_fleet.py -k neighbor_retention
+```
+
+The current regression tests exercise ties, exclusions, empty input, limit and
+unchanged input. The old `exec(git show ...)` benchmark and subprocess guard were removed. The [historical receipt](#neighbor-retention-measurement-toon) preserves the figures and claimed 30-subset parity; CI does not remeasure them.
+
+CPython 3.12.14/Linux, one warmup plus three alternating timing repetitions:
+median 25.401 ms baseline versus 25.819 ms current. Separate single-run traced
+peak: 216288 versus 191770 bytes (about 11% lower, including report allocations).
+Input construction excluded.
+The small timing regression and single memory sample do not establish a general
+speedup; this is a modest temporary-memory improvement. No build-time or CI
+improvement is claimed. Full integration tests remain in CI.
+
+#### Validation policy
+
+`test_neighbor_retention.py` checks the current `sakalib.neighbors.discover`; `test_fleet.py` freezes the receipt and checks the retired executable is absent. Historical parity is not a current gate, including under CPython `-O`.
+
+#### Neighbor retention measurement (TOON)
+
+Original [JSON receipt](https://github.com/myon-bioinformatics/SakAnalytics/blob/1566912f13a2d626ae4af86d10a39cff2689825f/docs/neighbor-retention-measurement.json); historical values, frozen by CI SHA-256.
+
+```toon
+baseline_sha: 95cfacd4f8aeb29eda0696a61f503e25a8789fce
+seed: 20261104
+python: "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]"
+rows: 200
+samples_ns:
+  baseline[3]: 25358391,26221972,25400885
+  current[3]: 25819405,26692180,25405283
+median_ns:
+  baseline: 25400885
+  current: 25819405
+one_run_peak_bytes:
+  baseline: 216288
+  current: 191770
+parity: complete report equality including 30 smaller subsets
+```
 
 ## Relationship with Aoi
 

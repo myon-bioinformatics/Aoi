@@ -273,3 +273,20 @@ def test_historical_polars_environment_receipt_is_frozen():
         "15e61747fd299890eca1f3be9d6e80548c3ca4f269a92ffdb1fff3ce7107c266"
     )
 
+
+def test_historical_nano_localci_receipt_is_frozen():
+    """Keep the measured inventories and all six ordered test runs together."""
+    import hashlib
+
+    assert not (ROOT / "docs/nano-localci-measurement.json").exists()
+    doc = (ROOT / "docs/nano-localci-tests.md").read_text(encoding="utf-8")
+    marker = "## Historical measurement receipt\n"
+    assert doc.count(marker) == 1
+    assert "[historical measurement receipt](#historical-measurement-receipt)" in doc
+    _, _, rest = doc.partition(marker)
+    _, opening, rest = rest.partition("\n~~~toon\n")
+    evidence, closing, _ = rest.partition("\n~~~\n")
+    assert opening and closing
+    assert hashlib.sha256(evidence.encode("utf-8")).hexdigest() == (
+        "4ce4bc3a26f8a0e92b9f70e08cb220431c2e804e6e7bac744bd6410e690a618f"
+    )

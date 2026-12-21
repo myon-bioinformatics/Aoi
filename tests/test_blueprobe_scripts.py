@@ -171,6 +171,23 @@ def test_css_hygiene_plain_stylesheet_and_unbalanced_input():
     assert broken["unbalanced"] == 1 and broken["complete"] is False
     assert blueprobe.observe_css_hygiene("<p>none</p>")["status"] == "empty"
 
+    for css in (
+        "@media (min-width:8px){.x{a:1}}",
+        "@layer a{@supports(display:grid){.x{display:grid}}}",
+        '.x{content:"}"}',
+    ):
+        assert blueprobe.observe_css_hygiene(css)["complete"] is True, css
+    for css in (
+        "@media (min-width:8px){.x{a:1}",
+        "@layer a{",
+        "@layer a{@supports(display:grid){.x{display:grid}}",
+        ".x{a:1}}",
+        "}",
+    ):
+        report = blueprobe.observe_css_hygiene(css)
+        assert report["unbalanced"] > 0 and report["complete"] is False, css
+
+
 
 def test_html_hygiene_titles_landmarks_buttons_images_and_head():
     report = blueprobe.observe_html_hygiene(HYGIENE)

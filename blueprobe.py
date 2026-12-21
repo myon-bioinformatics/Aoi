@@ -3292,9 +3292,11 @@ def _css_rules(css: str):
         elif ch == "}":
             if stack:
                 stack.pop()
+            else:
+                yield "unbalanced", "}", "", ()
             start = i + 1
         i += 1
-    if text[start:].strip():
+    if stack or text[start:].strip():
         yield "unbalanced", " ".join(text[start:].split())[:120], "", tuple(stack)
 
 

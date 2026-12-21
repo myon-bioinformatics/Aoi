@@ -434,6 +434,12 @@ def check_local_scroll(page, selectors, layout):
     scroller.focus()
     scroller.press("End")
     at_end = scroller.evaluate("e => Math.abs(e.scrollLeft-(e.scrollWidth-e.clientWidth))<=1")
+    # PSWB mirrors End into the top scrollbar one frame later. When that scroll event lands after
+    # Home it moves the graph back to the end for good, so let the mirror catch up first (bounded).
+    page.wait_for_function("""() => {const v=document.querySelector('#graph-scroll'),
+        t=document.querySelector('.ui-scroll-top[aria-controls="graph-scroll"]');
+        return Math.abs(t.scrollLeft-v.scrollLeft)<=1}""", timeout=5000)
+    page.evaluate("() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
     scroller.press("Home")
     at_start = scroller.evaluate("e => e.scrollLeft===0")
     keyboard_ok = all(item["in_view"] for item in reached) and at_end and at_start

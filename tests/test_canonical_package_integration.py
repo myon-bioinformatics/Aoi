@@ -17,6 +17,20 @@ class CanonicalPackages(unittest.TestCase):
         self.assertNotIn("ubuntu-24.04", workflow)
         self.assertIn("python: ['3.12', '3.15']", workflow)
 
+    def test_portfolio_browser_check_is_executed_in_existing_integration_lane(self):
+        workflow = (ROOT / ".github/workflows/canonical-package-integration.yml").read_text(encoding="utf-8")
+        self.assertIn("- 'tests/test_portfolio_gradio.py'", workflow)
+        for repo in ("myon-bioinformatics.github.io", "PySaiyanWeBoo", "BrowserTestKit"):
+            self.assertRegex(workflow, rf"repository: myon-bioinformatics/{repo}\n +ref: [0-9a-f]{{40}}\n")
+        start = workflow.index("- name: Run actual Gradio, Chromium and Portfolio operations")
+        end = workflow.index("- name: Preserve actual Portfolio integration evidence", start)
+        step = workflow[start:end]
+        for contract in ("if: matrix.python == '3.12'", "AOI_PORTFOLIO:", "AOI_STAGE:",
+                         "AOI_PORTFOLIO_LIVE: '1'", "AOI_PYODIDE_MIRROR:",
+                         "tests/test_portfolio_gradio.py --junitxml="):
+            self.assertIn(contract, step)
+        self.assertNotIn("continue-on-error", step)
+
     def run_python(self, *args, cwd=ROOT):
         # Only Aoi's isolation policy and assertion belong here; cli_args owns execution.
         env = build_env()

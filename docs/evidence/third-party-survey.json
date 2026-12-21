@@ -75,8 +75,9 @@
       "import_sites": 1
     },
     "btk": {
-      "attribute_uses": 5,
+      "attribute_uses": 6,
       "attributes": {
+        "__file__": 1,
         "find_browser": 2,
         "serve_static": 3
       },
@@ -92,26 +93,27 @@
           "import_sites": 4
         },
         "tests": {
-          "attribute_uses": 1,
+          "attribute_uses": 2,
           "attributes": {
+            "__file__": 1,
             "serve_static": 1
           },
           "dynamic_import_sites": 0,
           "files": 1,
-          "import_sites": 1
+          "import_sites": 2
         }
       },
       "declared": [],
-      "distinct_attributes": 2,
+      "distinct_attributes": 3,
       "dynamic_import_sites": 0,
       "files": 3,
-      "import_sites": 5
+      "import_sites": 6
     },
     "btklib": {
-      "attribute_uses": 62,
+      "attribute_uses": 63,
       "attributes": {
         "element_overlay.render_svg_overlay": 1,
-        "page_text.page_text": 5,
+        "page_text.page_text": 6,
         "platform_adapter.contains_box": 8,
         "platform_adapter.evaluate_layout_checkpoint": 22,
         "platform_adapter.horizontal_scroll_checkpoint": 9,
@@ -138,20 +140,20 @@
           "import_sites": 11
         },
         "tests": {
-          "attribute_uses": 5,
+          "attribute_uses": 6,
           "attributes": {
-            "page_text.page_text": 5
+            "page_text.page_text": 6
           },
           "dynamic_import_sites": 0,
           "files": 1,
-          "import_sites": 1
+          "import_sites": 2
         }
       },
       "declared": [],
       "distinct_attributes": 9,
       "dynamic_import_sites": 0,
       "files": 3,
-      "import_sites": 12
+      "import_sites": 13
     },
     "coverage": {
       "attribute_uses": 1,
@@ -754,11 +756,11 @@
       "import_sites": 1
     },
     "playwright": {
-      "attribute_uses": 18,
+      "attribute_uses": 21,
       "attributes": {
         "sync_api.TimeoutError": 1,
-        "sync_api.expect": 13,
-        "sync_api.sync_playwright": 4
+        "sync_api.expect": 15,
+        "sync_api.sync_playwright": 5
       },
       "by_tree": {
         "dragowing": {
@@ -771,22 +773,22 @@
           "import_sites": 2
         },
         "tests": {
-          "attribute_uses": 16,
+          "attribute_uses": 19,
           "attributes": {
             "sync_api.TimeoutError": 1,
-            "sync_api.expect": 13,
-            "sync_api.sync_playwright": 2
+            "sync_api.expect": 15,
+            "sync_api.sync_playwright": 3
           },
           "dynamic_import_sites": 0,
           "files": 1,
-          "import_sites": 3
+          "import_sites": 4
         }
       },
       "declared": [],
       "distinct_attributes": 3,
       "dynamic_import_sites": 0,
       "files": 3,
-      "import_sites": 5
+      "import_sites": 6
     },
     "polars": {
       "attribute_uses": 1052,
@@ -3716,33 +3718,34 @@
     },
     {
       "attributes": {
+        "__file__": 1,
         "serve_static": 1
       },
       "dynamic_lines": [],
       "file": "tests/test_portfolio_gradio.py",
-      "import_sites": 1,
+      "import_sites": 2,
       "package": "btk",
       "tree": "tests"
     },
     {
       "attributes": {
-        "page_text.page_text": 5
+        "page_text.page_text": 6
       },
       "dynamic_lines": [],
       "file": "tests/test_portfolio_gradio.py",
-      "import_sites": 1,
+      "import_sites": 2,
       "package": "btklib",
       "tree": "tests"
     },
     {
       "attributes": {
         "sync_api.TimeoutError": 1,
-        "sync_api.expect": 13,
-        "sync_api.sync_playwright": 2
+        "sync_api.expect": 15,
+        "sync_api.sync_playwright": 3
       },
       "dynamic_lines": [],
       "file": "tests/test_portfolio_gradio.py",
-      "import_sites": 3,
+      "import_sites": 4,
       "package": "playwright",
       "tree": "tests"
     },

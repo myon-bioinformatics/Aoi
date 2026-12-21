@@ -298,6 +298,7 @@ jobs:
           tests/test_physics_root_identities_3.py::PhysicsRootIdentities3Tests::test_ssis_crosscheck_passes
           tests/test_wave_interface.py::WaveInterfaceTests::test_ssis_crosscheck_passes
           tests/test_physics_root_identities_4.py::PhysicsRootIdentities4Tests::test_ssis_crosscheck_passes
+          tests/test_physics_root_identities_5.py::PhysicsRootIdentities5Tests::test_ssis_crosscheck_passes
           tests/test_faraday_induction.py::FaradayInductionTests::test_ssis_crosscheck_passes
           tests/test_symbolic_syntax.py::SymbolicSyntaxTests::test_ssis_crosscheck_passes
           tests/test_taut_string.py::TautStringTests::test_ssis_crosscheck_passes

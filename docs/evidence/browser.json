@@ -1,18 +1,58 @@
 {
-  "schema": "btk-evidence-gif/1",
+  "schema": "btk-evidence-gif/2",
   "gif": "browser.gif",
-  "bytes": 252351,
-  "sha256": "b89c8a5efb2bd9bcd555266172d9e53f6a93b709dcf08938d794359074f42b63",
-  "frames": 12,
+  "bytes": 312848,
+  "sha256": "71dc69ad0c9376854fa1e94e9c05a550e71fc14f433aeac7599d1358747dcd42",
+  "frames": 9,
   "canvas": "720x512",
-  "browser": "chromium 153.0.8010.12",
-  "recorded": "2026-11-07",
-  "commit": "0d7bfc6287186852cdff85d5d363cffff5aacde6",
-  "mapped": [
-    "https://cdn.plot.ly/"
-  ],
+  "browser": "chromium 159.0.8154.58",
+  "executable": {
+    "source": "system",
+    "path": "/usr/bin/google-chrome"
+  },
+  "recorded": "2026-12-21",
+  "commit": "79ecdcdc0072b797ab1915823429826c56775e70",
+  "stills": {
+    "dir": null,
+    "files": []
+  },
+  "encoder": {
+    "module": "PySaiyanWeBoo gif.js",
+    "web_ui": "5de1678610f550fc9befb9366333aa2ca0ad61f0",
+    "bytes": 312848,
+    "frames": 9,
+    "colors": 255,
+    "thin": 0,
+    "attempts": 1,
+    "stored": 9,
+    "merged": 0,
+    "buckets": 10533,
+    "overBudget": false,
+    "encodeMs": 139,
+    "images": 9,
+    "reused": 0,
+    "patches": 0,
+    "synthesized": 0,
+    "capture_s": 17.2
+  },
+  "limits": {
+    "colors": 255,
+    "max_bytes": null,
+    "max_frames": 300,
+    "last_hold_ms": 2000
+  },
+  "transfer": {
+    "screenshots": 9,
+    "png_bytes": 1170386,
+    "identical": 0,
+    "patches": 0,
+    "calls": 5,
+    "sent_bytes": 1560532,
+    "gif_bytes": 312848
+  },
+  "mapped": [],
   "summary": {
-    "pass": 8,
+    "pass": 5,
     "fail": 0
   },
   "shots": [
@@ -27,7 +67,11 @@
       "status": "pass",
       "errors": [],
       "allowed": [],
-      "external": []
+      "external": [
+        "https://cdn.plot.ly/plotly-3.6.0.min.js"
+      ],
+      "generator": null,
+      "overlay": null
     },
     {
       "label": "📊 得点のタイミング (score_timing)",
@@ -39,7 +83,11 @@
       "status": "pass",
       "errors": [],
       "allowed": [],
-      "external": []
+      "external": [
+        "https://cdn.plot.ly/plotly-3.6.0.min.js"
+      ],
+      "generator": null,
+      "overlay": null
     },
     {
       "label": "📊 確定までの流れ (preclinch_flow)",
@@ -51,7 +99,11 @@
       "status": "pass",
       "errors": [],
       "allowed": [],
-      "external": []
+      "external": [
+        "https://cdn.plot.ly/plotly-3.6.0.min.js"
+      ],
+      "generator": null,
+      "overlay": null
     },
     {
       "label": "📊 同点差からの終盤 (matched_comeback)",
@@ -61,7 +113,11 @@
       "status": "pass",
       "errors": [],
       "allowed": [],
-      "external": []
+      "external": [
+        "https://cdn.plot.ly/plotly-3.6.0.min.js"
+      ],
+      "generator": null,
+      "overlay": null
     },
     {
       "label": "📱 得点のタイミング",
@@ -71,37 +127,11 @@
       "status": "pass",
       "errors": [],
       "allowed": [],
-      "external": []
-    },
-    {
-      "label": "🐉 DRAgoWing figure-0",
-      "url": "/tests/fixtures/rendered_plotly/figure-0.svg",
-      "viewport": "1280x800",
-      "steps": [],
-      "status": "pass",
-      "errors": [],
-      "allowed": [],
-      "external": []
-    },
-    {
-      "label": "🐉 DRAgoWing figure-1",
-      "url": "/tests/fixtures/rendered_plotly/figure-1.svg",
-      "viewport": "1280x800",
-      "steps": [],
-      "status": "pass",
-      "errors": [],
-      "allowed": [],
-      "external": []
-    },
-    {
-      "label": "🐉 DRAgoWing figure-2",
-      "url": "/tests/fixtures/rendered_plotly/figure-2.svg",
-      "viewport": "1280x800",
-      "steps": [],
-      "status": "pass",
-      "errors": [],
-      "allowed": [],
-      "external": []
+      "external": [
+        "https://cdn.plot.ly/plotly-3.6.0.min.js"
+      ],
+      "generator": null,
+      "overlay": null
     }
   ],
   "plan": [

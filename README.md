@@ -621,6 +621,8 @@ distribution tests reject accidental scientific dependencies. This follows the p
 
 ## Tests
 
+Historical measurements: [Batched result selection](#batched-result-selection).
+
 [Formal overlap checks](docs/formal-verification.md) connect this consumer to
 PythDRagoras's finite partition model, which proves that every original row index
 belongs to exactly one signature region. DRAgoWing retains independent tests of
@@ -654,6 +656,78 @@ uv run --locked python -m dragowing "$AOI_ROOT/cycles/c001-chunichi/outputs"
 - 🖼️ The Python matrix installs no browser: SVG comes from `plotly_min`, and the tests check that the CI job has no Chrome / Chromium step.
 
 CI (`.github/workflows/ci.yml`) runs pytest on Python 3.12 and 3.15. Python is provisioned with `astral-sh/setup-uv`; the fixed `vendor-dispatch` lane runs on 3.15 and the matrix keeps the compatibility range. `vendor.lock.json` (`vendor-lock/1`) records repository, ref, commit, source, destination, blob_sha, and sha256, and `vendor_sync follow-main` keeps the copies on each owner's main. CI resolves Aoi's main with `gh_identity repo-identity` and checks repository id `1402862784` for the Aoi test checkout. It also resolves the main of the parent myon-bioinformatics/myon-bioinformatics with the same identity tool (repository id `638801160`) and verifies that SHA's `pilot/vendor_dispatch.py` against `vendor.lock.json`. `--record` is not passed. Skips are recorded, and it fails if the recorded commit's digest differs.
+
+### Batched result selection
+
+`dragowing.select_items` builds a temporary ID index for batches of eight or more
+lookups when record IDs are strings or absent/None. Smaller batches retain the
+original scan path. Unusual record IDs retain equality-based scanning.
+Duplicate records, duplicate requested IDs, input order within each ID, object
+identity and the sequential missing-file/missing-ID errors are preserved.
+No dependencies or public API changes.
+
+The threshold is a conservative heuristic, not a universal crossover. Indexing
+trades memory for fewer repeated scans: typical indexed work is O(rows + IDs +
+output) rather than O(rows times IDs), using O(rows) temporary references.
+
+```sh
+python -S -m unittest discover -s tests -p test_records.py -v
+```
+
+The existing `tests/test_records.py` covers fixed-seed records, duplicates,
+identity, empty selection, unusual IDs and error ordering. The retired
+`scripts/benchmark_record_selection.py` used `exec(git show ... records.py)`
+to re-run a superseded source. It is deleted; current tests do not depend on
+git history or the old implementation. The benchmark below is **historical**:
+CPython 3.12.14/Linux, 10000 synthetic records, seven alternating timing
+samples after warmup and one separate traced-memory run. Its raw measurements
+and baseline SHA remain unchanged in the [historical receipt](#record-selection-measurement-toon).
+
+100 requested IDs: median 27.292 → 1.831 ms; temporary peak 8576 → 214056 bytes.
+One/two-ID scans showed small timing variation (0.209/0.445 ms baseline versus
+0.244/0.479 ms current), without indexing. No memory reduction, build-time benefit,
+CI acceleration or general rendering speedup is claimed.
+
+#### Record selection measurement (TOON)
+
+Original [JSON receipt](https://github.com/myon-bioinformatics/DRAgoWing/blob/8bf822ccd15750a567badd390690e68353e37ab0/docs/record-selection-measurement.json); historical values, frozen by CI SHA-256.
+
+```toon
+python: "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]"
+baseline_sha: 7aade656bd427254ad4e567c04739cce1c9a3bc8
+rows: 10000
+results[3]:
+  - ids: 1
+    samples_ns:
+      baseline[7]: 207372,207723,209155,208775,320623,209385,233672
+      indexed[7]: 244178,209536,223406,294484,209416,330078,368085
+    median_ns:
+      baseline: 209155
+      indexed: 244178
+    one_run_peak_bytes:
+      baseline: 320
+      indexed: 256
+  - ids: 2
+    samples_ns:
+      baseline[7]: 427965,1864581,454806,414255,561596,413223,445412
+      indexed[7]: 1944841,425301,495557,478922,450930,467865,510700
+    median_ns:
+      baseline: 445412
+      indexed: 478922
+    one_run_peak_bytes:
+      baseline: 496
+      indexed: 432
+  - ids: 100
+    samples_ns:
+      baseline[7]: 27614220,26943511,25857173,26676858,27292216,42282048,28451523
+      indexed[7]: 1405999,1302683,1831340,1894826,1925292,1990851,1501654
+    median_ns:
+      baseline: 27292216
+      indexed: 1831340
+    one_run_peak_bytes:
+      baseline: 8576
+      indexed: 214056
+```
 
 ## Relationship with Aoi
 

@@ -121,18 +121,21 @@ def test_retired_benchmark_scan_excludes_dependency_checkouts_but_detects_moved_
 
 # Historical benchmark evidence is data, not an executable alternative walker.
 def test_accessible_walk_evidence_is_retained_without_old_benchmark():
+    """Keep the complete historical receipt immutable; functional tests exercise current code."""
+    import hashlib
+
     assert not _managed_retired_benchmarks(ROOT)
-    report = json.loads((ROOT / "docs/accessible-walk-measurement.json").read_text(encoding="utf-8"))
-    rows = report["records"]
-    assert [row["depth"] for row in rows] == [16, 512]
-    for row in rows:
-        assert set(row["samples_ns"]) == {"recursive", "iterative"}
-        assert all(len(samples) == 7 and all(type(value) is int and value >= 0 for value in samples)
-                   for samples in row["samples_ns"].values())
-        assert all(type(row["one_run_peak_bytes"][mode]) is int and
-                   row["one_run_peak_bytes"][mode] > 0 for mode in ("recursive", "iterative"))
-    assert rows[0]["median_ns"]["recursive"] == 3836
-    assert rows[1]["median_ns"]["iterative"] == 117437
+    assert not (ROOT / "docs/accessible-walk.md").exists()
+    assert not (ROOT / "docs/accessible-walk-measurement.json").exists()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    _, heading, rest = readme.partition("#### Accessible walk measurement (TOON)\n")
+    assert heading
+    _, opening, rest = rest.partition("\n```toon\n")
+    evidence, closing, _ = rest.partition("\n```\n")
+    assert opening and closing
+    assert hashlib.sha256(evidence.encode("utf-8")).hexdigest() == (
+        "fb99cd7dd04b556e10ef95247d8339f8758b7cdb15a1a408250a4fa3fce247bb"
+    )
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /

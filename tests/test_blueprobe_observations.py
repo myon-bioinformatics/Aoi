@@ -2,7 +2,7 @@
 
 pytest only: the uv group `observation-test` runs exactly this file (docs/nano-observation-tests.md, 49 tests).
 `python -S -m unittest discover -s tests -p test_blueprobe_observations.py` runs the stdlib walk tests
-(docs/accessible-walk.md).
+(README.md#iterative-accessible-name-dom-traversal).
 
 - names: approximate names of controls and images in saved HTML, checked against Chromium.
 - emoji: where and how emoji appear in saved HTML (offline, observation only).

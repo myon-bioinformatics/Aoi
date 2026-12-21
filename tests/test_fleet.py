@@ -147,15 +147,21 @@ def test_vendored_launcher_keeps_its_contract(tool):
 
 # Historical runtime comparisons are frozen evidence, never re-executed old code.
 def test_neighbor_retention_evidence_is_frozen_without_old_benchmark():
+    """Keep the complete historical receipt immutable; functional tests exercise current code."""
+    import hashlib
+
     assert not list(ROOT.rglob("benchmark_neighbor_retention.py"))
-    saved = json.loads((ROOT / "docs/neighbor-retention-measurement.json").read_text(encoding="utf-8"))
-    assert saved["baseline_sha"] == "95cfacd4f8aeb29eda0696a61f503e25a8789fce"
-    assert (saved["seed"], saved["rows"]) == (20261104, 200)
-    assert saved["parity"] == "complete report equality including 30 smaller subsets"
-    assert all(len(saved["samples_ns"][version]) == 3 for version in ("baseline", "current"))
-    assert all(type(value) is int and value > 0 for values in saved["samples_ns"].values()
-               for value in values)
-    assert all(saved["one_run_peak_bytes"][version] > 0 for version in ("baseline", "current"))
+    assert not (ROOT / "docs/neighbor-retention.md").exists()
+    assert not (ROOT / "docs/neighbor-retention-measurement.json").exists()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    _, heading, rest = readme.partition("#### Neighbor retention measurement (TOON)\n")
+    assert heading
+    _, opening, rest = rest.partition("\n```toon\n")
+    evidence, closing, _ = rest.partition("\n```\n")
+    assert opening and closing
+    assert hashlib.sha256(evidence.encode("utf-8")).hexdigest() == (
+        "b2713ff85caa219133e2a21b4d8d0729dd8c551aa5b9e7adce88d1e1c9585652"
+    )
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /

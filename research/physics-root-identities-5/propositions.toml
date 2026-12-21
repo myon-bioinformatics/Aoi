@@ -1,0 +1,91 @@
+# Physics-root identity propositions, fifth group (pre-registered).
+# Joule and energy-landscape closed forms. Aoi owns the identities and the stdlib --check.
+# SciSeqInfSuites owns the physics closed forms at
+# fb07af893dc9c10acc26ef1520672cf3c736e21b (PR #327 merge).
+# Feature head c7b2e817 is not the pin.
+# Optional --ssis cross-check. No animation. No FFSS.
+# First through fourth groups stay in physics-root-identities{,-2,-3,-4}.
+
+[[proposition]]
+id = "PR5I1"
+statement = "重力対エネルギー U = −G m1 m2 / r。円軌道の力学的エネルギーは U/2"
+strength = "always"
+then = [{ col = "gravity_error", op = "<", value = 1e-12 }]
+falsifier = "対エネルギー、束縛エネルギー、または円軌道エネルギーが外れれば見直す"
+
+[[proposition]]
+id = "PR5I2"
+statement = "静電対エネルギー k q1 q2 / r は q V に一致"
+strength = "always"
+then = [{ col = "coulomb_error", op = "<", value = 1e-12 }]
+falsifier = "対エネルギーと qV が外れれば見直す"
+
+[[proposition]]
+id = "PR5I3"
+statement = "コイルエネルギー (1/2) L I²。電場エネルギー密度 (1/2) ε0 E²。磁場エネルギー密度 B² / (2 μ0)"
+strength = "always"
+then = [{ col = "field_error", op = "<", value = 1e-12 }]
+falsifier = "コイルまたは場のエネルギー密度が外れれば見直す"
+
+[[proposition]]
+id = "PR5I4"
+statement = "軸ひずみエネルギー (1/2) F ΔL はひずみエネルギー密度と体積の積に一致"
+strength = "always"
+then = [{ col = "young_error", op = "<", value = 1e-12 }]
+falsifier = "ひずみエネルギーと密度の一致が外れれば見直す"
+
+[[proposition]]
+id = "PR5I5"
+statement = "定積熱 n Cv ΔT、定圧では ΔU = n Cv ΔT かつ Cp − Cv = R"
+strength = "always"
+then = [{ col = "gas_error", op = "<", value = 1e-12 }]
+falsifier = "定積・定圧の熱と第一法則が外れれば見直す"
+
+[[proposition]]
+id = "PR5I6"
+statement = "ジュール熱 I² R t = V² t / R"
+strength = "always"
+then = [{ col = "joule_error", op = "<", value = 1e-12 }]
+falsifier = "ジュール熱の二つの式が外れれば見直す"
+
+[[proposition]]
+id = "PR5I7"
+statement = "無限井戸 E_n は n² に比例。調和振動子 E_n = (n + 1/2) h f"
+strength = "always"
+then = [{ col = "quantum_error", op = "<", value = 1e-12 }]
+falsifier = "井戸または振動子の準位が外れれば見直す"
+
+[[proposition]]
+id = "PR5I8"
+statement = "遅い電子の運動エネルギーは (1/2) m v² に近づく。E² = (p c)² + (m c²)²"
+strength = "always"
+then = [{ col = "relativistic_error", op = "<", value = 1e-12 }]
+falsifier = "ニュートン極限またはエネルギー運動量関係が外れれば見直す"
+
+[[proposition]]
+id = "PR5I9"
+statement = "レナード・ジョーンズ極小は V = −ε。二重井戸の障壁は λ a^4"
+strength = "always"
+then = [{ col = "landscape_error", op = "<", value = 1e-12 }]
+falsifier = "極小または障壁が外れれば見直す"
+
+[[proposition]]
+id = "PR5I10"
+statement = "正準確率の和は 1。二準位平均エネルギーと G = H − T S"
+strength = "always"
+then = [{ col = "ensemble_error", op = "<", value = 1e-12 }]
+falsifier = "確率、二準位エネルギー、またはギブス自由エネルギーが外れれば見直す"
+
+[[proposition]]
+id = "PR5I11"
+statement = "低温デバイ熱エネルギーは Cv T / 4。高温アインシュタイン固体の熱容量比は 1 に近い"
+strength = "always"
+then = [{ col = "thermal_error", op = "<", value = 1e-12 }]
+falsifier = "デバイの積分関係または高温極限が外れれば見直す"
+
+[[proposition]]
+id = "PR5I12"
+statement = "一次元イジング自由エネルギーは J の符号によらない。J = 0 で −k T ln 2"
+strength = "always"
+then = [{ col = "ising_error", op = "<", value = 1e-12 }]
+falsifier = "自由エネルギーの偶関数性または零結合極限が外れれば見直す"

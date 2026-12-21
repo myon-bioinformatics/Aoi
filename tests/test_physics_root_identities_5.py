@@ -240,6 +240,14 @@ class PhysicsRootIdentities5Tests(unittest.TestCase):
             "return (momentum_kg_mps * C) ** 2 / (total + rest)",
             "1.0e-13", "PR5X8",
         ))
+        probability_return = "return tuple(weight / total for weight in weights)"
+        for value in ("(2, -1)", "(0.9, 0.1)", "(0.6, 0.3, 0.1)", "(True, False)"):
+            cases.append((
+                "canonical_ensemble_reference.py",
+                probability_return,
+                value,
+                "PR5X10",
+            ))
         for module, original, value, proposition in cases:
             with self.subTest(module=module, value=value), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)

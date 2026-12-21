@@ -59,6 +59,34 @@ def _finite_real(value: float, name: str) -> float:
     return number
 
 
+def expected_canonical_probabilities(
+    energies_j: tuple[float, float],
+    temperature_k: float,
+) -> tuple[float, float]:
+    """Independent Boltzmann probabilities for the registered two-level spectrum."""
+    shift = min(energies_j)
+    weights = tuple(
+        math.exp(-(energy - shift) / (K_BOLTZMANN * temperature_k)) for energy in energies_j
+    )
+    total = math.fsum(weights)
+    return (weights[0] / total, weights[1] / total)
+
+
+def probability_vector(values, expected: tuple[float, ...]) -> tuple[float, ...]:
+    """Require a probability vector: same length, finite non-bool reals in [0, 1]."""
+    if type(values) not in (list, tuple) or len(values) != len(expected):
+        raise ValueError("canonical probabilities must match the registered spectrum length")
+    checked = []
+    for index, value in enumerate(values):
+        if type(value) is bool or type(value) not in (int, float):
+            raise ValueError(f"canonical probabilities[{index}] must be a finite real number")
+        number = _finite_real(value, f"canonical probabilities[{index}]")
+        if number < 0.0 or number > 1.0:
+            raise ValueError(f"canonical probabilities[{index}] must be in [0, 1]")
+        checked.append(number)
+    return tuple(checked)
+
+
 def identity_error(left: float, right: float) -> float:
     """Relative disagreement for finite operands; both zeros agree."""
     first = _finite_real(left, "left")
@@ -167,10 +195,13 @@ def unit_row() -> dict[str, float]:
     weights = tuple(math.exp(-(energy - shift) / (K_BOLTZMANN * temperature)) for energy in energies)
     total_weight = math.fsum(weights)
     probabilities = tuple(weight / total_weight for weight in weights)
+    expected_probabilities = expected_canonical_probabilities(energies, temperature)
     gap = 2.0e-21
     two_level_z = 1.0 + math.exp(-gap / (K_BOLTZMANN * temperature))
     ensemble_error = max(
         identity_error(math.fsum(probabilities), 1.0),
+        identity_error(probabilities[0], expected_probabilities[0]),
+        identity_error(probabilities[1], expected_probabilities[1]),
         0.0 if probabilities[0] > probabilities[1] else 1.0,
         identity_error(gap * math.exp(-gap / (K_BOLTZMANN * temperature)) / two_level_z,
                        gap / (math.exp(gap / (K_BOLTZMANN * temperature)) + 1.0)),
@@ -435,8 +466,11 @@ def ssis_crosscheck_row(modules: dict[str, Any]) -> dict[str, float]:
         mean_fn = _require(canonical, "two_level_mean_energy")
         gibbs_fn = _require(canonical, "gibbs_free_energy")
         energies = (1.0e-17, 1.0e-17 + 1.0e-21)
-        probabilities = tuple(float(value) for value in prob_fn(energies, 300.0))
+        expected = expected_canonical_probabilities(energies, 300.0)
+        probabilities = probability_vector(prob_fn(energies, 300.0), expected)
         err = identity_error(math.fsum(probabilities), 1.0)
+        err = max(err, identity_error(probabilities[0], expected[0]))
+        err = max(err, identity_error(probabilities[1], expected[1]))
         err = max(err, 0.0 if probabilities[0] > probabilities[1] else 1.0)
         gap = 2.0e-21
         local_mean = gap / (math.exp(gap / (K_BOLTZMANN * 300.0)) + 1.0)

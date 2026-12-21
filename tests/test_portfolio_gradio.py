@@ -18,7 +18,9 @@ npm package directory (including package.json); only a temporary stage is
 rewritten, following the Portfolio runtime version. The default leaves the
 Worker offline.
 After a Portfolio, PSWB or BTK update, rebuild the staged site and rerun with the
-actual updated checkouts. The boot test also checks delay, missing runtime and reload.
+actual updated checkouts. The boot test also checks delay, missing runtime and reload. The document-library
+test delegates the browser/PDF checks to Portfolio on this same stage; existing
+pdfinfo and pdftotext executables are required for its text/page assertions.
 """
 from contextlib import contextmanager
 import json
@@ -154,6 +156,24 @@ class PortfolioGradio(unittest.TestCase):
                             page.close()
             browser.close()
 
+
+    def test_document_library_pdf(self):
+        """Delegate the casebook's variable/ontology, HTML and real PDF checks to Portfolio."""
+        root = Path(os.environ["AOI_PORTFOLIO"])
+        stage = Path(os.environ["AOI_STAGE"])
+        with served_portfolio(root, stage, live=False) as (site, _), tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / "document-library.xml"
+            env = {**os.environ, "STUDIO_ORIGIN": site}
+            if os.getenv("AOI_CHROME"):
+                env["PSWB_CHROME"] = os.environ["AOI_CHROME"]
+            subprocess.run([sys.executable, "-m", "pytest", "-q", "-rs",
+                            "--junitxml", str(report),
+                            "tests/test_front_page.py::test_document_library_values_to_pdf"],
+                           cwd=root, env=env, timeout=180, check=True)
+            cases = ElementTree.parse(report).findall(".//testcase")
+            self.assertEqual(len(cases), 4, "Portfolio must exercise both widths and both themes")
+            self.assertFalse(any(case.find("skipped") is not None for case in cases),
+                             "PDF page count/text or operation verification was skipped")
 
     @unittest.skipUnless(os.getenv("AOI_PORTFOLIO_LIVE") == "1", "requires the real Portfolio Worker")
     def test_provider_editor_and_chart_operations(self):

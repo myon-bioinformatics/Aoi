@@ -1083,7 +1083,7 @@
       "import_sites": 5
     },
     "pytest": {
-      "attribute_uses": 1685,
+      "attribute_uses": 1686,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1095,7 +1095,7 @@
         "hookimpl": 1,
         "importorskip": 9,
         "mark.parametrize": 388,
-        "mark.skipif": 19,
+        "mark.skipif": 20,
         "mark.usefixtures": 3,
         "param": 1,
         "raises": 686,
@@ -1130,14 +1130,14 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 116,
+          "attribute_uses": 117,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
             "fixture": 7,
             "importorskip": 1,
             "mark.parametrize": 27,
-            "mark.skipif": 9,
+            "mark.skipif": 10,
             "raises": 68
           },
           "dynamic_import_sites": 0,
@@ -1876,7 +1876,7 @@
       "attributes": {
         "fixture": 1,
         "mark.parametrize": 3,
-        "mark.skipif": 7
+        "mark.skipif": 8
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_heatmap_page.py",

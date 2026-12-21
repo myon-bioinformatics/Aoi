@@ -369,3 +369,210 @@ paper = "science"
 statement = "The binomial coefficient C(2021, 37) leaves remainder 3 on division by 4."
 known = "3"
 source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_21.html"
+
+[[problem]]
+id = "UT20Q2"
+university = "tokyo"
+year = 2020
+paper = "science"
+statement = "For a triangle of area 1, the set of points whose three triangle areas sum to between 2 and 3 has area 15/2."
+known = "15/2"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_20.html"
+
+[[problem]]
+id = "UT20Q3b"
+university = "tokyo"
+year = 2020
+paper = "science"
+statement = "The distance from the origin to the parametric point with x=(1+t)sqrt(1+t) and y=3(1+t)sqrt(1-t) has maximum (3/2)sqrt(6) on [-1, 1]."
+known = "(3/2) sqrt(6)"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_20.html"
+
+[[problem]]
+id = "UT20Q4"
+university = "tokyo"
+year = 2020
+paper = "science"
+statement = "The pair-product sum of distinct powers 1, 2, ..., 2^(n-1) is (2/3)(2^n-1)(2^(n-1)-1), and the consecutive ratio is 2^k (2^(n+1)-1)/(2^(k+1)-1)."
+known = "pair sum and ratio checked for small n and k"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_20.html"
+
+[[problem]]
+id = "UT20Q5b"
+university = "tokyo"
+year = 2020
+paper = "science"
+statement = "Segments from (1, 0, 2) to the solid cone with base the unit disk and apex (0, 0, 2) sweep volume (2/3)(pi+1)."
+known = "(2/3)(pi+1)"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_20.html"
+
+[[problem]]
+id = "KU20Q1"
+university = "kyoto"
+year = 2020
+paper = "science"
+statement = "The cubic z^3 + 3 a z^2 + b z + 1 has three roots forming an equilateral triangle of side sqrt(3) a when a = 2^(-1/3) and b = 3 * 2^(-2/3)."
+known = "a = 2^(-1/3), b = 3 * 2^(-2/3), roots -2a and -a/2 ± i a sqrt(3)/2"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r02-eq"
+
+[[problem]]
+id = "KU20Q2b"
+university = "kyoto"
+year = 2020
+paper = "science"
+statement = "If alpha is the root larger than 1 of x^2 - 2 p x - 1 = 0, then (-alpha)^n sin(alpha^n pi) tends to -pi."
+known = "-pi"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r02-eq"
+
+[[problem]]
+id = "KU20Q3"
+university = "kyoto"
+year = 2020
+paper = "science"
+statement = "Four unit vectors with the given equal dots determine the positive value k = (3 sqrt(2) + sqrt(6))/8."
+known = "(3 sqrt(2) + sqrt(6))/8"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r02-eq"
+
+[[problem]]
+id = "KU20Q4"
+university = "kyoto"
+year = 2020
+paper = "science"
+statement = "For m, n from 1 to 30 with n not divisible by 3, the 3-adic valuation of m^3 + n^3 + n + 3 has maximum 4, attained at seven pairs."
+known = "maximum 4 at seven pairs"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r02-eq"
+
+[[problem]]
+id = "KU20Q5"
+university = "kyoto"
+year = 2020
+paper = "science"
+statement = "There are 576 Latin squares of order 4 on the symbols 1, 2, 3, 4."
+known = "576"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r02-eq"
+
+[[problem]]
+id = "KU20Q6"
+university = "kyoto"
+year = 2020
+paper = "science"
+statement = "The curve z = sqrt(log(1+x)) for 0 <= x <= 1, revolved about the z-axis and then about the x-axis, sweeps volume pi (10/3 - 2 log 2)."
+known = "pi (10/3 - 2 log 2)"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r02-eq"
+
+[[problem]]
+id = "UT19Q1"
+university = "tokyo"
+year = 2019
+paper = "science"
+statement = "The integral from 0 to 1 of the given product equals (5/2) sqrt(2) + pi/8 - 35/12."
+known = "(5/2) sqrt(2) + pi/8 - 35/12"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_19.html"
+
+[[problem]]
+id = "UT19Q4a"
+university = "tokyo"
+year = 2019
+paper = "science"
+statement = "The greatest common divisor of n^2+1 and 5n^2+9 is 2 when n is odd and 1 when n is even."
+known = "2 for odd n, 1 for even n"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_19.html"
+
+[[problem]]
+id = "UT19Q5c"
+university = "tokyo"
+year = 2019
+paper = "science"
+statement = "The unique positive root of x^(2n-1) = cos x tends to 1, its nth power tends to sqrt(cos 1), and the scaled difference tends to the corresponding first-order coefficient."
+known = "a = 1, b = sqrt(cos 1), c from the 1/n expansion"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_19.html"
+
+[[problem]]
+id = "KU19Q1a"
+university = "kyoto"
+year = 2019
+paper = "science"
+statement = "The unique angle in (0, pi/2) whose cosine is irrational while the double- and triple-angle cosines are rational is pi/6."
+known = "pi/6"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h31-eq"
+
+[[problem]]
+id = "KU19Q1b"
+university = "kyoto"
+year = 2019
+paper = "science"
+statement = "The integrals of x / cos^2 x and of sec x from 0 to pi/4 equal pi/4 - (1/2) log 2 and log(1 + sqrt(2))."
+known = "pi/4 - (1/2) log 2 and log(1 + sqrt(2))"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h31-eq"
+
+[[problem]]
+id = "KU19Q2"
+university = "kyoto"
+year = 2019
+paper = "science"
+statement = "For f(x) = x^3 + 2 x^2 + 2, both |f(n)| and |f(n+1)| are prime exactly for n = -3, -2, -1, 0."
+known = "-3, -2, -1, 0"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h31-eq"
+
+[[problem]]
+id = "KU19Q3"
+university = "kyoto"
+year = 2019
+paper = "science"
+statement = "The locus cut off against side BC has area S/3."
+known = "S/3"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h31-eq"
+
+[[problem]]
+id = "KU19Q4"
+university = "kyoto"
+year = 2019
+paper = "science"
+statement = "The probability that exactly one index satisfies the stated die condition is (2^n (n-1) + 1) / 3^n."
+known = "(2^n (n-1) + 1) / 3^n"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h31-eq"
+
+[[problem]]
+id = "KU19Q5"
+university = "kyoto"
+year = 2019
+paper = "science"
+statement = "A square pyramid inscribed in the unit sphere has maximum volume 64/81."
+known = "64/81"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h31-eq"
+
+[[problem]]
+id = "KU19Q6"
+university = "kyoto"
+year = 2019
+paper = "science"
+statement = "The least positive integer n with (1+i)^n + (1-i)^n > 10^10 is 71."
+known = "71"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h31-eq"
+
+[[problem]]
+id = "UT18Q2"
+university = "tokyo"
+year = 2018
+paper = "science"
+statement = "The ratio of consecutive terms C(2n+1, n)/n! is 2(2n+1)/(n(n+1)), and the term is an integer only for n = 1 and n = 2."
+known = "integer terms only at n = 1, 2"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_18.html"
+
+[[problem]]
+id = "KU18Q2"
+university = "kyoto"
+year = 2018
+paper = "science"
+statement = "The integer n^3 - 7n + 9 is prime exactly for n = -3, 1, 2."
+known = "-3, 1, 2"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h30-eq"
+
+[[problem]]
+id = "KU18Q4"
+university = "kyoto"
+year = 2018
+paper = "science"
+statement = "The complex recurrence returns to 1 with probability (1 - (-1/2)^n) / 3."
+known = "(1 - (-1/2)^n) / 3"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h30-eq"

@@ -60,18 +60,24 @@ def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
 
 def ssis_error(kelvin: Any) -> float:
     error = 0.0
-    for speed in SPEEDS:
-        error = max(
-            error,
-            abs(
-                float(kelvin.deep_water_transverse_wavelength(speed, gravity_mps2=PRINTED_G))
-                - wavelength(speed)
-            ),
-        )
-    error = max(error, abs(float(kelvin.kelvin_wake_half_angle()) - math.asin(1.0 / 3.0)))
+    pairs = [
+        (kelvin.deep_water_transverse_wavelength(speed, gravity_mps2=PRINTED_G),
+         wavelength(speed))
+        for speed in SPEEDS
+    ]
+    pairs.append((kelvin.kelvin_wake_half_angle(), math.asin(1.0 / 3.0)))
+    for actual, expected in pairs:
+        try:
+            if type(actual) not in (int, float) or not math.isfinite(actual):
+                return math.inf
+            error = max(error, abs(actual - expected))
+        except OverflowError:
+            return math.inf
     facts = kelvin.kelvin_wake_facts()
-    if not facts.get("aoi_owns_identity_checks") or not facts.get("ssis_exposes_closed_form"):
-        error = max(error, 1.0)
+    if (not isinstance(facts, dict)
+            or facts.get("aoi_owns_identity_checks") is not True
+            or facts.get("ssis_exposes_closed_form") is not True):
+        return math.inf
     return error
 
 

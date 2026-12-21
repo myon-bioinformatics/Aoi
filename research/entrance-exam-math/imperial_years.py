@@ -508,6 +508,87 @@ def _earlier_local_errors(identity_error) -> dict[str, float]:
         "tokyo_2018_sequence_error": tokyo_2018_sequence_error,
         "kyoto_2018_prime_error": kyoto_2018_prime_error,
         "kyoto_2018_probability_error": kyoto_2018_probability_error,
+        **_year_2017_errors(identity_error),
+    }
+
+
+def _tokyo_2017_term(n: int) -> int:
+    if n == 1:
+        return 4
+    if n == 2:
+        return 18
+    previous, current = 4, 18
+    for _ in range(3, n + 1):
+        previous, current = current, 4 * current + previous
+    return current
+
+
+def _year_2017_errors(identity_error) -> dict[str, float]:
+    from collections import defaultdict
+
+    positions = defaultdict(int)
+    positions[(0, 0)] = 1
+    for _ in range(6):
+        nxt = defaultdict(int)
+        for (x, y), count in positions.items():
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nxt[(x + dx, y + dy)] += count
+        positions = nxt
+    diagonal = sum(count for (x, y), count in positions.items() if x == y)
+    origin = positions[(0, 0)]
+    walk_error = _max_error(identity_error, [
+        (diagonal / 4096.0, 1280.0 / 4096.0),
+        (origin / 4096.0, 400.0 / 4096.0),
+    ])
+
+    sequence_error = 0.0
+    if _tokyo_2017_term(1) != 4 or _tokyo_2017_term(2) != 18:
+        sequence_error = 1.0
+    for n in range(1, 24):
+        if gcd(_tokyo_2017_term(n), _tokyo_2017_term(n + 1)) != 2:
+            sequence_error = 1.0
+
+    pair_error = 0.0
+    hits = []
+    for p in range(1, 80):
+        for q in range(2, 80):
+            numerator = (q * q - 1) + 2 * p * q
+            denominator = p * (q * q - 1) - 2 * q
+            if denominator != 0 and numerator == 2 * denominator:
+                hits.append((p, q))
+    if hits != [(2, 3)]:
+        pair_error = 1.0
+
+    probability_error = 0.0
+    counts = [1, 0, 0]
+    for n in range(1, 8):
+        nxt = [0, 0, 0]
+        for residue, count in enumerate(counts):
+            for card, ways in ((0, 1), (1, 2), (2, 2)):
+                nxt[(residue + card) % 3] += count * ways
+        counts = nxt
+        known = (5 ** n + 2 * ((-1) ** n)) // 3
+        if counts[0] != known:
+            probability_error = 1.0
+
+    prime_error = 0.0
+    found = set()
+    primes = [value for value in range(2, 60) if _is_prime(value)]
+    for p in primes:
+        for q in primes:
+            total = p ** q + q ** p
+            if _is_prime(total):
+                found.add(total)
+    if found != {17}:
+        prime_error = 1.0
+
+    return {
+        "tokyo_2017_walk_error": walk_error,
+        "tokyo_2017_sequence_error": sequence_error,
+        "kyoto_2017_pair_error": pair_error,
+        "kyoto_2017_angle_error": identity_error(math.pi / 2.0 + math.pi / 6.0, 2.0 * math.pi / 3.0),
+        "kyoto_2017_probability_error": probability_error,
+        "kyoto_2016_prime_error": prime_error,
     }
 
 
@@ -908,6 +989,12 @@ LOCAL_CHECKS = (
     ("UT18Q2", "tokyo_2018_sequence_error", 0.0),
     ("KU18Q2", "kyoto_2018_prime_error", 0.0),
     ("KU18Q4", "kyoto_2018_probability_error", 0.0),
+    ("UT17Q2", "tokyo_2017_walk_error", 1e-12),
+    ("UT17Q4", "tokyo_2017_sequence_error", 0.0),
+    ("KU17Q3", "kyoto_2017_pair_error", 0.0),
+    ("KU17Q4a", "kyoto_2017_angle_error", 1e-12),
+    ("KU17Q6", "kyoto_2017_probability_error", 0.0),
+    ("KU16Q2", "kyoto_2016_prime_error", 0.0),
 )
 SSIS_CHECKS = (
     ("UT26Q1a", "tokyo_2026_extremum_error", 0.0),

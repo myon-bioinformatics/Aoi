@@ -34,6 +34,7 @@ from sakalib.metrics import observed_proportion  # noqa: E402
 from triglib import angle_to_trig, nfold, trig_to_angle  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import condition_check  # noqa: E402
 import imperial_years  # noqa: E402
 
 _RESIDUE = importlib.util.spec_from_file_location(
@@ -409,6 +410,12 @@ SSIS_CHECKS = (
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="exit 1 if any solved problem misses its known answer")
+    parser.add_argument("-if", "--if", dest="if_pair", nargs=2, metavar=("PREMISE", "CONCLUSION"),
+                        help="hold when PREMISE implies CONCLUSION on every --for assignment")
+    parser.add_argument("-iff", "--iff", dest="iff_pair", nargs=2, metavar=("LEFT", "RIGHT"),
+                        help="hold when LEFT equals RIGHT on every --for assignment")
+    parser.add_argument("--for", dest="ranges", action="append", default=[], metavar="NAME=START..STOP",
+                        help="integer range for -if or -iff; repeat for a product")
     parser.add_argument(
         "--ssis",
         type=Path,
@@ -422,6 +429,8 @@ def main(argv: list[str] | None = None) -> int:
         help="ONTO root with proper_coloring_count (optional; used for the cube-face graph)",
     )
     args = parser.parse_args(argv)
+    if args.if_pair or args.iff_pair:
+        return _condition_main(args)
     if args.onto is not None and not (args.onto / "ontolib" / "graph_algorithms.py").is_file():
         print("failed: ONTO checkout incomplete", file=sys.stderr)
         return 1
@@ -454,10 +463,66 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{mark} {pid} {column}={value:.3e} (limit {limit:g})")
         if not ok:
             failed.append(pid)
+    failed.extend(_registered_conditions())
     if args.check and failed:
         print("failed:", ", ".join(failed), file=sys.stderr)
         return 1
     return 0
+
+
+def _condition_main(args) -> int:
+    if args.if_pair and args.iff_pair:
+        print("failed: use one of -if or -iff", file=sys.stderr)
+        return 1
+    try:
+        if args.if_pair:
+            result = condition_check.check_if(args.if_pair[0], args.if_pair[1], args.ranges)
+            label = "-if"
+        else:
+            result = condition_check.check_iff(args.iff_pair[0], args.iff_pair[1], args.ranges)
+            label = "-iff"
+    except condition_check.ConditionError as exc:
+        print(f"failed: {exc}", file=sys.stderr)
+        return 1
+    mark = "OK" if result["ok"] else "FAIL"
+    print(f"{mark} {label} assignments={result['checked']}")
+    if not result["ok"]:
+        print(f"counterexample {result['counterexample']}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _registered_conditions() -> list[str]:
+    trials = (
+        ("IF-EVEN", "if", "n >= 1", "(n * (n + 1)) % 2 == 0", ["n=1..40"]),
+        ("IFF-PARITY", "iff", "n % 2 == 0", "(n * n) % 2 == 0", ["n=-12..12"]),
+        ("IFF-ODD-SUM", "iff", "n * n + (2 * n + 1)", "(n + 1) * (n + 1)", ["n=0..40"]),
+        ("IF-INDUCTION-STEP", "if", "s == n * n", "s + (2 * n + 1) == (n + 1) * (n + 1)", ["n=1..30", "s=0..900"]),
+        ("IFF-TOKYO-2017-GCD", "iff", "gcd(a, b)", "2", ["a=4..4", "b=18..18"]),
+    )
+    failed = []
+    for pid, kind, left, right, ranges in trials:
+        if kind == "if":
+            result = condition_check.check_if(left, right, ranges)
+        else:
+            result = condition_check.check_iff(left, right, ranges)
+        mark = "OK" if result["ok"] else "FAIL"
+        print(f"{mark} {pid} assignments={result['checked']}")
+        if not result["ok"]:
+            failed.append(pid)
+    # Consecutive Tokyo 2017 terms stay at gcd 2; check the recurrence values directly.
+    sequence_ok = True
+    previous, current = 4, 18
+    for _ in range(2, 20):
+        result = condition_check.check_iff("gcd(a, b)", "2", [f"a={previous}..{previous}", f"b={current}..{current}"])
+        if not result["ok"]:
+            sequence_ok = False
+            break
+        previous, current = current, 4 * current + previous
+    print(("OK" if sequence_ok else "FAIL") + " IFF-TOKYO-2017-GCD-STEP assignments=18")
+    if not sequence_ok:
+        failed.append("IFF-TOKYO-2017-GCD-STEP")
+    return failed
 
 
 if __name__ == "__main__":

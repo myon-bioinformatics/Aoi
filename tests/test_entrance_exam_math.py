@@ -47,6 +47,8 @@ class EntranceExamMathTests(unittest.TestCase):
             "KU20Q1", "KU20Q2b", "KU20Q3", "KU20Q4", "KU20Q5", "KU20Q6",
             "UT19Q4a", "UT19Q5c", "KU19Q1a", "KU19Q2", "KU19Q3", "KU19Q4", "KU19Q5", "KU19Q6",
             "UT18Q2", "KU18Q2", "KU18Q4",
+            "UT17Q2", "UT17Q4", "KU17Q3", "KU17Q4a", "KU17Q6", "KU16Q2",
+            "IF-EVEN", "IFF-PARITY", "IFF-ODD-SUM", "IF-INDUCTION-STEP",
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertIn("skip SSIS problems:", proc.stdout)
@@ -113,6 +115,26 @@ class EntranceExamMathTests(unittest.TestCase):
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertNotIn("skip", proc.stdout)
+
+    def test_if_and_iff_options(self):
+        ok = subprocess.run(
+            [sys.executable, "-S", str(SCRIPT), "-iff", "n % 2 == 0", "(n * n) % 2 == 0", "--for", "n=-6..6"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        self.assertIn("OK -iff ", ok.stdout)
+        bad = subprocess.run(
+            [sys.executable, "-S", str(SCRIPT), "-if", "n >= 1", "n % 2 == 0", "--for", "n=1..4"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+        self.assertIn("FAIL -if ", bad.stdout)
 
 
 if __name__ == "__main__":

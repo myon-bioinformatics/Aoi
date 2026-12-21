@@ -2,7 +2,7 @@
 
 正解が分かっている問題を、既存リポジトリの API で解けるかを見る。問題の出典が入試でも、解法は学校範囲に閉じない。極限、微分、積分、微分方程式、線形代数、留数、ガンマ関数は、既知解に届くならそのまま使う。
 
-旧帝大の確認は、東大と京大の理系数学について 2018 から 2026 までの既知解まで届く小問。問題文は写さず、要約と既知解だけを [`imperial.toml`](imperial.toml) に置く。図示や証明だけで値が一つに決まらない小問は、この表に入れていない。2018 から 2022 年の公式 PDF は大学サイトの掲載期間を過ぎているので、Internet Archive に残る当時の公式ページを出典にする。京大 2020 年の理系数学は、その保存 PDF を直接読んだ。公式 PDF が保存から取れなかった年度は、同じ問題文を載せた公開の問題集と照合してから既知解を置き直した。
+旧帝大の確認は、東大と京大の理系数学について 2016 から 2026 までの既知解まで届く小問。証明で使う含意と必要十分は、同じ入口の `-if` と `-iff` で見る。両辺が等しければ OK とする。問題文は写さず、要約と既知解だけを [`imperial.toml`](imperial.toml) に置く。図示や証明だけで値が一つに決まらない小問は、この表に入れていない。2018 から 2022 年の公式 PDF は大学サイトの掲載期間を過ぎているので、Internet Archive に残る当時の公式ページを出典にする。京大 2020 年の理系数学は、その保存 PDF を直接読んだ。公式 PDF が保存から取れなかった年度は、同じ問題文を載せた公開の問題集と照合してから既知解を置き直した。
 
 京大 2024 年第1問は、面を頂点、辺を共有する面どうしを辺とするグラフの真の塗り分けの個数として数える。汎用の個数は ONTO の `proper_coloring_count`。`--onto` があるとき、その個数が 96 であることを要求する。向かい合う面の場合分けと \(4^6\) の列挙は照合に使う。既存の `greedy_coloring` は塗り分けを一つ返すだけで、個数は返さない。
 
@@ -27,6 +27,10 @@
 
 ```sh
 python3 -S research/entrance-exam-math/entrance_exam_math.py --check
+python3 -S research/entrance-exam-math/entrance_exam_math.py \
+  -iff 'n % 2 == 0' '(n * n) % 2 == 0' --for n=-12..12
+python3 -S research/entrance-exam-math/entrance_exam_math.py \
+  -if 'n >= 1' '(n * (n + 1)) % 2 == 0' --for n=1..40
 python3 -S research/entrance-exam-math/entrance_exam_math.py \
   --ssis ../SciSeqInfSuites --check
 ```

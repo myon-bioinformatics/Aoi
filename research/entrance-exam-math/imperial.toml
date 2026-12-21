@@ -576,3 +576,57 @@ paper = "science"
 statement = "The complex recurrence returns to 1 with probability (1 - (-1/2)^n) / 3."
 known = "(1 - (-1/2)^n) / 3"
 source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h30-eq"
+
+[[problem]]
+id = "UT17Q2"
+university = "tokyo"
+year = 2017
+paper = "science"
+statement = "After six lattice steps, the walk is on y = x with probability 1280/4096 and back at the origin with probability 400/4096."
+known = "1280/4096 and 400/4096"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_17.html"
+
+[[problem]]
+id = "UT17Q4"
+university = "tokyo"
+year = 2017
+paper = "science"
+statement = "The sequence starting 4, 18 stays integral, and consecutive terms have gcd 2."
+known = "a1 = 4, a2 = 18, gcd = 2"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_17.html"
+
+[[problem]]
+id = "KU17Q3"
+university = "kyoto"
+year = 2017
+paper = "science"
+statement = "The only natural pair with tan(alpha) = 1/p, tan(beta) = 1/q and tan(alpha + 2 beta) = 2 is (2, 3)."
+known = "(2, 3)"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h29-eq"
+
+[[problem]]
+id = "KU17Q4a"
+university = "kyoto"
+year = 2017
+paper = "science"
+statement = "In an acute triangle with angle A = pi/3, the incenter angle BPC is 2 pi/3."
+known = "2 pi/3"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h29-eq"
+
+[[problem]]
+id = "KU17Q6"
+university = "kyoto"
+year = 2017
+paper = "science"
+statement = "The n-digit number formed from cards 1 through 5 is divisible by 3 with probability (5^n + 2 (-1)^n) / (3 * 5^n)."
+known = "(5^n + 2 (-1)^n) / (3 * 5^n)"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h29-eq"
+
+[[problem]]
+id = "KU16Q2"
+university = "kyoto"
+year = 2016
+paper = "science"
+statement = "The only prime of the form p^q + q^p for primes p and q is 17."
+known = "17"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h28-eq"

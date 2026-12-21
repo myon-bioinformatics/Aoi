@@ -40,6 +40,7 @@ class ClockFigureTests(unittest.TestCase):
         match = re.search(r'data:image/svg\+xml;base64,([^"]+)', html)
         svg = ElementTree.fromstring(base64.b64decode(match[1]))
         self.assertTrue(svg.tag.endswith("svg"))
+        self.assertIn(f'width="{svg.get("width")}" height="{svg.get("height")}" style=', html)   # 📐 intrinsic size on the <img>
         text = dw.figure_fence_text(source, width=24)
         self.assertIn("2026-12-16\n00:05:59+05:45", text)
         self.assertIn("Asia/Kathmandu", text)

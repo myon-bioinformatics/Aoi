@@ -3502,7 +3502,10 @@ def figure_fence_html(source: str) -> str:
     mime = "image/gif" if animated else "image/svg+xml"
     alt = html.escape(figure_fence_alt(spec, animated=animated), quote=True)
     data = base64.b64encode(raw).decode("ascii")
-    image = (f'<img alt="{alt}" style="max-width:100%;height:auto" src="data:{mime};base64,'
+    # 📐 the image's own size (GIF logical screen, or the SVG root's width/height), so the page reserves its box before decoding
+    width, height = ((int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")) if animated else
+                     map(int, re.match(rb'<svg[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"', raw).groups()))
+    image = (f'<img alt="{alt}" width="{width}" height="{height}" style="max-width:100%;height:auto" src="data:{mime};base64,'
              + data + '">')
     if not animated and json.loads(source)["kind"] in ("series", "multi-series"):
         scrub = _series_scrub(spec, raw, image, source)

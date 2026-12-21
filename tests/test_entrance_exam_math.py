@@ -36,7 +36,13 @@ class EntranceExamMathTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         for number in (1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19):
             self.assertIn(f"OK EM{number} ", proc.stdout)
-        for pid in ("UT24Q2b", "KU23Q1b", "KU24Q1a", "KU24Q1b"):
+        for pid in (
+            "UT24Q2b", "KU23Q1b", "KU24Q1a", "KU24Q1b",
+            "UT26Q2", "UT26Q6a", "KU26Q2", "KU26Q3", "KU26Q6",
+            "KU25Q1a", "KU25Q2", "KU25Q6",
+            "UT25Q1b", "UT25Q1c", "UT25Q4", "UT25Q5",
+            "UT22Q2c", "UT22Q6a", "KU22Q1", "KU22Q2", "KU22Q3", "KU22Q4", "KU22Q6",
+        ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertIn("skip SSIS problems:", proc.stdout)
         self.assertNotIn("OK EM8 ", proc.stdout)
@@ -96,6 +102,8 @@ class EntranceExamMathTests(unittest.TestCase):
         for pid in (
             "UT24Q2b", "KU23Q1b", "KU24Q1a", "KU24Q1b",
             "UT23Q1a", "UT23Q1b", "UT24Q2c", "UT24Q5", "KU23Q1a",
+            "UT26Q1a", "UT26Q1b", "KU26Q5", "UT25Q2", "KU25Q1b",
+            "UT22Q1b", "KU22Q5a",
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertNotIn("skip", proc.stdout)

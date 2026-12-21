@@ -33,6 +33,9 @@ from pythdragoras import lstsq  # noqa: E402
 from sakalib.metrics import observed_proportion  # noqa: E402
 from triglib import angle_to_trig, nfold, trig_to_angle  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import imperial_years  # noqa: E402
+
 _RESIDUE = importlib.util.spec_from_file_location(
     "residue_math",
     ROOT / "research/residue-theorem/residue_math.py",
@@ -425,7 +428,8 @@ def main(argv: list[str] | None = None) -> int:
 
     row = local_row()
     row.update(imperial_local_row(args.onto))
-    checks = list(LOCAL_CHECKS)
+    row.update(imperial_years.local_row(identity_error, observed_proportion))
+    checks = list(LOCAL_CHECKS) + list(imperial_years.LOCAL_CHECKS)
     if args.ssis is None:
         print("skip SSIS problems: pass --ssis to use the numerical calculus, ODE, and imperial integral set")
     else:
@@ -438,7 +442,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             row.update(ssis_row(modules))
             row.update(imperial_ssis_row(modules))
+            row.update(imperial_years.ssis_row(modules["calculus"], identity_error))
             checks.extend(SSIS_CHECKS)
+            checks.extend(imperial_years.SSIS_CHECKS)
 
     failed = []
     for pid, column, limit in checks:

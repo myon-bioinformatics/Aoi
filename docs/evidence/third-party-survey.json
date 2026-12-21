@@ -587,9 +587,9 @@
       "import_sites": 1
     },
     "onto": {
-      "attribute_uses": 4,
+      "attribute_uses": 5,
       "attributes": {
-        "Graph": 2,
+        "Graph": 3,
         "__file__": 2
       },
       "by_tree": {
@@ -602,18 +602,28 @@
           "dynamic_import_sites": 0,
           "files": 2,
           "import_sites": 2
+        },
+        "research": {
+          "attribute_uses": 1,
+          "attributes": {
+            "Graph": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
         }
       },
       "declared": [],
       "distinct_attributes": 2,
       "dynamic_import_sites": 0,
-      "files": 2,
-      "import_sites": 2
+      "files": 3,
+      "import_sites": 3
     },
     "ontolib": {
-      "attribute_uses": 8,
+      "attribute_uses": 9,
       "attributes": {
         "graph_algorithms.critical_path": 2,
+        "graph_algorithms.proper_coloring_count": 1,
         "knowledgegraph": 3,
         "knowledgegraph.search": 1,
         "knowledgegraph.vector_index": 1,
@@ -641,21 +651,22 @@
           "import_sites": 2
         },
         "research": {
-          "attribute_uses": 3,
+          "attribute_uses": 4,
           "attributes": {
+            "graph_algorithms.proper_coloring_count": 1,
             "knowledgegraph": 2,
             "ontology": 1
           },
           "dynamic_import_sites": 0,
-          "files": 2,
-          "import_sites": 2
+          "files": 3,
+          "import_sites": 3
         }
       },
       "declared": [],
-      "distinct_attributes": 5,
+      "distinct_attributes": 6,
       "dynamic_import_sites": 0,
-      "files": 6,
-      "import_sites": 6
+      "files": 7,
+      "import_sites": 7
     },
     "ortools": {
       "attribute_uses": 2,
@@ -3048,6 +3059,26 @@
       "file": "research/bigmac-ruler/staple_bigmac_check.py",
       "import_sites": 1,
       "package": "numpy",
+      "tree": "research"
+    },
+    {
+      "attributes": {
+        "Graph": 1
+      },
+      "dynamic_lines": [],
+      "file": "research/entrance-exam-math/entrance_exam_math.py",
+      "import_sites": 1,
+      "package": "onto",
+      "tree": "research"
+    },
+    {
+      "attributes": {
+        "graph_algorithms.proper_coloring_count": 1
+      },
+      "dynamic_lines": [],
+      "file": "research/entrance-exam-math/entrance_exam_math.py",
+      "import_sites": 1,
+      "package": "ontolib",
       "tree": "research"
     },
     {

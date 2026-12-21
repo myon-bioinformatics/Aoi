@@ -416,6 +416,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="hold when LEFT equals RIGHT on every --for assignment")
     parser.add_argument("--for", dest="ranges", action="append", default=[], metavar="NAME=START..STOP",
                         help="integer range for -if or -iff; repeat for a product")
+    parser.add_argument("--contra", metavar="PREMISE",
+                        help="hold when PREMISE has no witness on the --for ranges")
     parser.add_argument("--induct", metavar="NAME",
                         help="induction variable; needs --claim, --from, and --to")
     parser.add_argument("--claim", help="boolean claim checked at the base and at each induction step")
@@ -434,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
         help="ONTO root with proper_coloring_count (optional; used for the cube-face graph)",
     )
     args = parser.parse_args(argv)
-    if args.if_pair or args.iff_pair or args.induct:
+    if args.if_pair or args.iff_pair or args.induct or args.contra:
         return _condition_main(args)
     if args.onto is not None and not (args.onto / "ontolib" / "graph_algorithms.py").is_file():
         print("failed: ONTO checkout incomplete", file=sys.stderr)
@@ -476,12 +478,15 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _condition_main(args) -> int:
-    chosen = sum(bool(item) for item in (args.if_pair, args.iff_pair, args.induct))
+    chosen = sum(bool(item) for item in (args.if_pair, args.iff_pair, args.induct, args.contra))
     if chosen != 1:
-        print("failed: use one of -if, -iff, or --induct", file=sys.stderr)
+        print("failed: use one of -if, -iff, --induct, or --contra", file=sys.stderr)
         return 1
     try:
-        if args.induct:
+        if args.contra:
+            result = condition_check.check_contra(args.contra, args.ranges)
+            label = "--contra"
+        elif args.induct:
             if args.claim is None or args.induct_from is None or args.induct_to is None:
                 raise condition_check.ConditionError("--induct needs --claim, --from, and --to")
             result = condition_check.check_induct(args.claim, args.induct, args.induct_from, args.induct_to)
@@ -538,6 +543,38 @@ def _registered_conditions() -> list[str]:
     print(("OK" if sampled_ok else "FAIL") + " IFF-KYOTO-2012-LIMIT assignments=3")
     if not sampled_ok:
         failed.append("IFF-KYOTO-2012-LIMIT")
+    descent = condition_check.check_if(
+        "p * p == 2 * q * q",
+        "p % 2 == 0 and q % 2 == 0",
+        ["p=-40..40", "q=-40..40"],
+    )
+    print(("OK" if descent["ok"] else "FAIL") + f" IF-SQRT2-DESCENT assignments={descent['checked']}")
+    if not descent["ok"]:
+        failed.append("IF-SQRT2-DESCENT")
+    irrational = condition_check.check_contra(
+        "q >= 1 and gcd(abs(p), q) == 1 and p * p == 2 * q * q",
+        ["p=-60..60", "q=1..60"],
+    )
+    print(("OK" if irrational["ok"] else "FAIL") + f" CONTRA-SQRT2 assignments={irrational['checked']}")
+    if not irrational["ok"]:
+        failed.append("CONTRA-SQRT2")
+    cube = condition_check.check_contra(
+        "q >= 1 and gcd(abs(p), q) == 1 and p * p * p == 2 * q * q * q",
+        ["p=-40..40", "q=1..40"],
+    )
+    print(("OK" if cube["ok"] else "FAIL") + f" CONTRA-CBRT2 assignments={cube['checked']}")
+    if not cube["ok"]:
+        failed.append("CONTRA-CBRT2")
+    square_free = True
+    for n in range(1, 80):
+        value = (n * n + 1) * (5 * n * n + 9)
+        root = math.isqrt(value)
+        if root * root == value:
+            square_free = False
+            break
+    print(("OK" if square_free else "FAIL") + " CONTRA-TOKYO-2019-SQUARE assignments=79")
+    if not square_free:
+        failed.append("CONTRA-TOKYO-2019-SQUARE")
     # Consecutive Tokyo 2017 terms stay at gcd 2; check the recurrence values directly.
     sequence_ok = True
     previous, current = 4, 18

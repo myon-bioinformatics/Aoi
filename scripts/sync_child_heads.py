@@ -124,8 +124,8 @@ def provider_gate():
     cli = load_cli_args()
     cli.load_vendored("repo_cli", tools / "repo_cli.py")
     status = cli.load_vendored("aoi_parent_ci_status", tools / "ci_status.py")
-    vendor = cli.load_vendored("aoi_parent_vendor_sync", tools / "vendor_sync.py")
-    return status.verify_provider_main, vendor._provider_ci_admits, status.verify_provider_parent
+    vendor = cli.load_vendored("vendor_sync", tools / "vendor_sync.py")
+    return status.verify_provider_adoption, vendor._provider_ci_admits, status.verify_provider_parent
 
 
 def prepare(root: Path, heads: dict, report: dict, *,
@@ -292,8 +292,14 @@ def verify(root: Path, heads: dict, report: dict, *, admit=None) -> None:
         elif row.get("requested_head_sha") is not None or row.get("requested_tree_sha") is not None:
             raise ValueError("unexpected held provider evidence: " + prefix)
         if row["status"] == "merged":
-            if admit is not None and not admit(row.get("upstream_ci"), row["repository"], tip):
-                raise ValueError("unverified merged provider CI: " + prefix)
+            if admit is not None:
+                proof = row.get("upstream_ci")
+                if not admit(proof, row["repository"], tip):
+                    raise ValueError("unverified merged provider CI: " + prefix)
+                if proof.get("event") == "schedule" and (
+                        (proof.get("tree_sha"), proof.get("repository_id")) != (tree, row["repository_id"])
+                        or _git("show", "-s", "--format=%P", tip, cwd=root).split() != [proof.get("source_sha")]):
+                    raise ValueError("scheduled provider publication identity mismatch: " + prefix)
             merged = row["merge_sha"]
             if (not re.fullmatch(r"[0-9a-f]{40}", merged)
                     or _git("show", "-s", "--format=%P", merged, cwd=root).split() != [previous, tip]

@@ -241,7 +241,7 @@ def test_provider_gate_uses_only_staged_parent_tools(tmp_path, monkeypatch):
 
     def load(name, source):
         calls.append((name, source))
-        return SimpleNamespace(verify_provider_main=observe, _provider_ci_admits=admit,
+        return SimpleNamespace(verify_provider_adoption=observe, _provider_ci_admits=admit,
                                verify_provider_parent=select_parent)
 
     monkeypatch.setattr(sync, "load_cli_args", lambda: SimpleNamespace(load_vendored=load))
@@ -250,8 +250,27 @@ def test_provider_gate_uses_only_staged_parent_tools(tmp_path, monkeypatch):
     assert calls == [
         ("repo_cli", tools / "repo_cli.py"),
         ("aoi_parent_ci_status", tools / "ci_status.py"),
-        ("aoi_parent_vendor_sync", tools / "vendor_sync.py"),
+        ("vendor_sync", tools / "vendor_sync.py"),
     ]
+
+
+def test_scheduled_provider_proof_is_bound_to_git_objects(repositories):
+    parent, child, tip = repositories
+    tree = git(child, "rev-parse", "HEAD^{tree}")
+    source = git(child, "rev-parse", "HEAD^")
+    proof = dict(repository=NAME, head_sha=tip, event="schedule", state="success",
+                 repository_id=7, tree_sha=tree, source_sha=source)
+
+    def admit(receipt, repository, sha):
+        return receipt["repository"] == repository and receipt["head_sha"] == sha
+
+    report = prepare(parent, child, provider_ci=(lambda *_: proof.copy(), admit, no_parent))
+    sync.verify(parent, sync.registry(parent), report, admit=admit)
+    for key, value in (("source_sha", "a"*40), ("tree_sha", "b"*40), ("repository_id", 8)):
+        bad = copy.deepcopy(report)
+        bad["children"][0]["upstream_ci"][key] = value
+        with pytest.raises(ValueError, match="scheduled provider publication identity mismatch"):
+            sync.verify(parent, sync.registry(parent), bad, admit=admit)
 
 
 def test_exact_snapshot_conflict_finishes_native_merge(repositories):

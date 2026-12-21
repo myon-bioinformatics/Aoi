@@ -136,7 +136,7 @@ def cmd_check_heatmap_chrome(*, btk_dir: Path) -> int:
         "--btk-dir", str(btk_dir), "--out", str((runner_temp / "heatmap-evidence").resolve()),
     ]), check=True, capture=False, cwd=ROOT)
     # 🎞️ The README's GIF, re-recorded from its receipt's plan (docs/evidence/heatmap.json) by BTK's evidence_gif into the
-    # evidence: copy heatmap-evidence/heatmap.gif and .json to docs/evidence/ when the plan or the page changes.
+    # evidence; on a main push the workflow's evidence job commits heatmap-evidence/heatmap.gif and .json to docs/evidence/.
     cli_args.run_command(cli_args.Command([
         "uv", "run", "--project", str(btk_dir), "--locked", "--only-group", "browser", "--only-group", "pages",
         "python", "-m", "btklib.evidence_gif", str((runner_temp / "heatmap-evidence" / "heatmap.gif").resolve()),

@@ -1,0 +1,114 @@
+"""research/entrance-exam-math: known-answer checks against existing APIs."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "research/entrance-exam-math/entrance_exam_math.py"
+SSIS_ROOT = Path(
+    os.environ.get(
+        "AOI_C004_SSIS_ROOT",
+        os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites")),
+    )
+)
+ONTO_ROOT = Path(os.environ.get("AOI_ONTO_ROOT", str(ROOT.parent / "ONTO")))
+
+
+def _real_ssis_ready() -> bool:
+    return all((SSIS_ROOT / "ssislib" / f"{name}.py").is_file() for name in ("calculus", "math_primitives"))
+
+
+class EntranceExamMathTests(unittest.TestCase):
+    def test_local_check_passes(self):
+        proc = subprocess.run(
+            [sys.executable, "-S", str(SCRIPT), "--check"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        for number in (1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19):
+            self.assertIn(f"OK EM{number} ", proc.stdout)
+        for pid in (
+            "UT24Q2b", "KU23Q1b", "KU24Q1a", "KU24Q1b",
+            "UT26Q2", "UT26Q6a", "KU26Q2", "KU26Q3", "KU26Q6",
+            "KU25Q1a", "KU25Q2", "KU25Q6",
+            "UT25Q1b", "UT25Q1c", "UT25Q4", "UT25Q5",
+            "UT22Q2c", "UT22Q6a", "KU22Q1", "KU22Q2", "KU22Q3", "KU22Q4", "KU22Q6",
+            "KU21Q1a", "KU21Q1b", "KU21Q2", "KU21Q3", "UT21Q4d",
+        ):
+            self.assertIn(f"OK {pid} ", proc.stdout)
+        self.assertIn("skip SSIS problems:", proc.stdout)
+        self.assertNotIn("OK EM8 ", proc.stdout)
+        self.assertNotIn("OK UT23Q1a ", proc.stdout)
+
+    def test_missing_ssis_modules_fail_check(self):
+        proc = subprocess.run(
+            [sys.executable, "-S", str(SCRIPT), "--ssis", str(ROOT / "missing-ssis"), "--check"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("skip/partial SSIS", proc.stdout)
+
+    @unittest.skipUnless(
+        (ONTO_ROOT / "ontolib" / "graph_algorithms.py").is_file(),
+        "ONTO graph algorithms checkout not available",
+    )
+    def test_onto_coloring_count_matches_cube(self):
+        proc = subprocess.run(
+            [sys.executable, "-S", str(SCRIPT), "--onto", str(ONTO_ROOT), "--check"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("OK KU24Q1a ", proc.stdout)
+
+    def test_wrong_known_answer_fails(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import entrance_exam_math as exam
+
+        row = exam.local_row()
+        row["sequence_error"] = exam.identity_error(22.0, 21.0)
+        self.assertGreater(row["sequence_error"], 0.0)
+        self.assertFalse(row["sequence_error"] <= 0.0)
+
+    @unittest.skipUnless(
+        os.environ.get("AOI_C004_REAL_INTEGRATION") == "1" or _real_ssis_ready(),
+        "SSIS calculus checkout not available",
+    )
+    def test_ssis_problems_match_known_answers(self):
+        self.assertTrue(_real_ssis_ready(), "required SSIS checkout missing")
+        proc = subprocess.run(
+            [sys.executable, "-S", str(SCRIPT), "--ssis", str(SSIS_ROOT), "--check"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        for number in range(1, 21):
+            self.assertIn(f"OK EM{number} ", proc.stdout)
+        for pid in (
+            "UT24Q2b", "KU23Q1b", "KU24Q1a", "KU24Q1b",
+            "UT23Q1a", "UT23Q1b", "UT24Q2c", "UT24Q5", "KU23Q1a",
+            "UT26Q1a", "UT26Q1b", "KU26Q5", "UT25Q2", "KU25Q1b",
+            "UT22Q1b", "KU22Q5a", "KU21Q4",
+        ):
+            self.assertIn(f"OK {pid} ", proc.stdout)
+        self.assertNotIn("skip", proc.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

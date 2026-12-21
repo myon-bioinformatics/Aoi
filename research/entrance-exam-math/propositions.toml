@@ -1,0 +1,106 @@
+# Known-answer math problems (pre-registered).
+# Aoi owns the problem list and this check. The approach is not limited
+# to a school range. Numerical calculus, roots, and the ODE reuse
+# SciSeqInfSuites at 1714a408b9a6a99ac7d506a360f91cb7ba33f525.
+# Trig uses Aoi triglib. Linear systems use PythDRagoras lstsq.
+# Residues use the Aoi contour integral. No CAS.
+
+[[proposition]]
+id = "EM1"
+statement = "鋭角で sin θ = 3/5 のとき cos θ = 4/5、tan θ = 3/4"
+then = [{ col = "trig_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM2"
+statement = "初項 3、公差 2 の等差数列は第 10 項 21、初項から第 10 項までの和 120"
+then = [{ col = "sequence_error", op = "<=", value = 0 }]
+
+[[proposition]]
+id = "EM3"
+statement = "公正なサイコロ二つで和が 7 になる確率は 1/6"
+then = [{ col = "probability_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM4"
+statement = "1 + √3 i の絶対値は 2、偏角は π/3"
+then = [{ col = "complex_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM5"
+statement = "(3, 4) の長さは 5。(1, 2) と (3, -1) の内積は 1"
+then = [{ col = "vector_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM6"
+statement = "1 + 1/2 + … + 1/2^9 = 1023/512"
+then = [{ col = "series_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM7"
+statement = "sin(π/3) = √3/2、cos(π/3) = 1/2"
+then = [{ col = "double_angle_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM8"
+statement = "x^2 - 5x + 6 = 0 の解は 2 と 3"
+then = [{ col = "quadratic_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM9"
+statement = "∫_0^π sin x dx = 2"
+then = [{ col = "sine_integral_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM10"
+statement = "x^3 の x = 2 における一階微分は 12、二階微分も 12"
+then = [{ col = "derivative_error", op = "<=", value = 1e-7 }]
+
+[[proposition]]
+id = "EM11"
+statement = "x^3 - 3x の極大値は 2、極小値は -2"
+then = [{ col = "extremum_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM12"
+statement = "単位円の面積は π。x = cos θ と置換した被積分 sin^2 θ で見る"
+then = [{ col = "disk_error", op = "<=", value = 1e-12 }]
+
+[[proposition]]
+id = "EM13"
+statement = "2^x = 8 の解は 3"
+then = [{ col = "exponential_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM14"
+statement = "∫_0^1 dx / (1 + x^2) = π/4"
+then = [{ col = "arctan_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM15"
+statement = "(x - 1)(x - 2)(x - 3) = 0 の解は、各区間に一つずつ 1, 2, 3"
+then = [{ col = "cubic_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM16"
+statement = "lim_{x→0} sin x / x = 1"
+then = [{ col = "limit_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM17"
+statement = "Γ(1/2) = √π、Γ(5) = 24"
+then = [{ col = "gamma_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM18"
+statement = "x + y = 3、x − y = 1 の解は (2, 1)"
+then = [{ col = "linear_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM19"
+statement = "単位円上の (1/(2πi)) ∮ dz/z = 1"
+then = [{ col = "residue_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM20"
+statement = "y' = y、y(0) = 1 のとき y(1) = e"
+then = [{ col = "ode_error", op = "<=", value = 1e-9 }]

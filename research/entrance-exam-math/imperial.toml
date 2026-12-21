@@ -1,0 +1,371 @@
+# First Tokyo and Kyoto science-math batch. Paraphrases only; problem text is not copied.
+# Known answers were recomputed locally. Later years can append rows here.
+
+[[problem]]
+id = "UT23Q1a"
+university = "tokyo"
+year = 2023
+paper = "science"
+statement = "For positive integer k, the integral of |sin(x^2)| from sqrt(k pi) to sqrt((k+1) pi) lies between 1/sqrt((k+1) pi) and 1/sqrt(k pi)."
+known = "the inequality holds for k = 1, 2, 5, 10"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04.html"
+
+[[problem]]
+id = "UT23Q1b"
+university = "tokyo"
+year = 2023
+paper = "science"
+statement = "The scaled integral of |sin(x^2)| from sqrt(n pi) to sqrt(2 n pi) tends to 2(sqrt(2)-1)/sqrt(pi)."
+known = "2(sqrt(2)-1)/sqrt(pi)"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04.html"
+
+[[problem]]
+id = "UT24Q2b"
+university = "tokyo"
+year = 2024
+paper = "science"
+statement = "The critical angle of the absolute-value integral on [0, 1] has tangent sqrt(2)-1."
+known = "sqrt(2)-1"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_06_24.html"
+
+[[problem]]
+id = "UT24Q2c"
+university = "tokyo"
+year = 2024
+paper = "science"
+statement = "That integral function has minimum log((1+sqrt(2))/2) and maximum pi/4 - (1/2) log 2 on [0, 1]."
+known = "min log((1+sqrt(2))/2), max pi/4 - (1/2) log 2"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_06_24.html"
+
+[[problem]]
+id = "UT24Q5"
+university = "tokyo"
+year = 2024
+paper = "science"
+statement = "Rotating triangle ABD about the x-axis, with A(1,0,0), B(0,1,0), C(0,0,1) and D the midpoint of AC, gives volume pi/9."
+known = "pi/9"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_06_24.html"
+
+[[problem]]
+id = "KU23Q1a"
+university = "kyoto"
+year = 2023
+paper = "science"
+statement = "The integral of sqrt(x) log(x^2) from 1 to 4 equals (64/3) log 2 - 56/9."
+known = "(64/3) log 2 - 56/9"
+source = "Kyoto University 2023 science mathematics, problem 1"
+
+[[problem]]
+id = "KU23Q1b"
+university = "kyoto"
+year = 2023
+paper = "science"
+statement = "The remainder of x^2023 - 1 divided by x^4 + x^3 + x^2 + x + 1 is x^3 - 1."
+known = "x^3 - 1"
+source = "Kyoto University 2023 science mathematics, problem 1"
+
+[[problem]]
+id = "KU24Q1a"
+university = "kyoto"
+year = 2024
+paper = "science"
+statement = "With 4 colors, the probability that edge-sharing faces of a cube get different colors is 3/128."
+known = "3/128, counted by the three opposite face pairs; 4^6 enumeration is only a cross-check"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r6-eq"
+
+[[problem]]
+id = "KU24Q1b"
+university = "kyoto"
+year = 2024
+paper = "science"
+statement = "As the number of colors tends to infinity, that cube-coloring probability tends to 1."
+known = "1"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r6-eq"
+
+[[problem]]
+id = "UT26Q1a"
+university = "tokyo"
+year = 2026
+paper = "science"
+statement = "On [-1, 1], sin(theta) - theta + theta^3/6 has minimum at -1 and maximum at 1."
+known = "min and max are the endpoint values"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/r8_exam.html"
+
+[[problem]]
+id = "UT26Q1b"
+university = "tokyo"
+year = 2026
+paper = "science"
+statement = "The integral of sin(cos x - x) from 0 to 2 pi lies between 7 pi/8 and 7 pi/8 plus four times that maximum."
+known = "the inequality holds"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/r8_exam.html"
+
+[[problem]]
+id = "UT26Q2"
+university = "tokyo"
+year = 2026
+paper = "science"
+statement = "Three points chosen from the 3 by n lattice form a triangle with probability (total triples minus collinear triples) over C(3n, 3)."
+known = "checked for n = 5 and n = 8 against enumeration"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/r8_exam.html"
+
+[[problem]]
+id = "UT26Q6a"
+university = "tokyo"
+year = 2026
+paper = "science"
+statement = "Among the positive divisors of 2800, 16 are 1 modulo 3 and 14 are 2 modulo 3."
+known = "16 and 14"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/r8_exam.html"
+
+[[problem]]
+id = "KU26Q2"
+university = "kyoto"
+year = 2026
+paper = "science"
+statement = "For the unit regular tetrahedron, a sphere centered on one edge misses the opposite edge for every center exactly when the radius is below sqrt(2)/2 or above 1."
+known = "the forbidden radii run from sqrt(2)/2 to 1"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r8-eq"
+
+[[problem]]
+id = "KU26Q3"
+university = "kyoto"
+year = 2026
+paper = "science"
+statement = "Every coefficient of (x+1)^(2^(n+1)) - (x^2+1)^(2^n) is divisible by 2^(n+1), and n+1 is the largest such exponent."
+known = "valuation n+1 for n = 1 through 6"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r8-eq"
+
+[[problem]]
+id = "KU26Q5"
+university = "kyoto"
+year = 2026
+paper = "science"
+statement = "Rotating the region between sin(x+a) and sin(x-a) on [-pi/2, pi/2] about the x-axis gives volume 3 pi/2 + pi^2/4 at a = pi/4, and pi^2/2 at a = pi/2."
+known = "3 pi/2 + pi^2/4 and pi^2/2"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r8-eq"
+
+[[problem]]
+id = "KU26Q6"
+university = "kyoto"
+year = 2026
+paper = "science"
+statement = "The expected maximum of three distinct labels drawn from 1 through n is 3(n+1)/4."
+known = "3(n+1)/4"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r8-eq"
+
+[[problem]]
+id = "UT25Q1b"
+university = "tokyo"
+year = 2025
+paper = "science"
+statement = "The nested section curve from (0,0) to (1,0) cuts area 3/5 with the x-axis."
+known = "3/5"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_07_25.html"
+
+[[problem]]
+id = "UT25Q1c"
+university = "tokyo"
+year = 2025
+paper = "science"
+statement = "That curve has length 2 between its endpoints."
+known = "2"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_07_25.html"
+
+[[problem]]
+id = "UT25Q2"
+university = "tokyo"
+year = 2025
+paper = "science"
+statement = "n times the integral from 1 to 2 of log((1 + x^(pi/n))/2) tends to pi log 2 - pi/2."
+known = "pi log 2 - pi/2"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_07_25.html"
+
+[[problem]]
+id = "UT25Q4"
+university = "tokyo"
+year = 2025
+paper = "science"
+statement = "For a from 1 to 30, n^2 + n - a is a square for exactly one positive integer n precisely when 4a+1 is prime."
+known = "the two conditions agree on a = 1 through 30"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_07_25.html"
+
+[[problem]]
+id = "UT25Q5"
+university = "tokyo"
+year = 2025
+paper = "science"
+statement = "The permutations restored by the forward and reverse adjacent swaps satisfy c_n = 4 c_(n-1) - 2 c_(n-2), with c_2 = 2 and c_3 = 6."
+known = "checked by enumeration through n = 7"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_07_25.html"
+
+[[problem]]
+id = "KU25Q1a"
+university = "kyoto"
+year = 2025
+paper = "science"
+statement = "On |z| = 2, |z - i/z| ranges from 3/2 to 5/2."
+known = "3/2 and 5/2"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r7-eq"
+
+[[problem]]
+id = "KU25Q1b"
+university = "kyoto"
+year = 2025
+paper = "science"
+statement = "The two definite integrals equal the elementary closed forms recomputed from the integrands, including log(4/3) for the second."
+known = "closed forms of the two integrals"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r7-eq"
+
+[[problem]]
+id = "KU25Q2"
+university = "kyoto"
+year = 2025
+paper = "science"
+statement = "The smallest positive integer 9 z^2 = x^6 + y^4 is 2025."
+known = "2025"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r7-eq"
+
+[[problem]]
+id = "KU25Q6"
+university = "kyoto"
+year = 2025
+paper = "science"
+statement = "The adjacent-product sum of n fair coin tosses is even with probability (2^(floor(n/2)) + 1) / 2^(floor(n/2)+1)."
+known = "checked against enumeration for n = 2 through 12"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r7-eq"
+
+[[problem]]
+id = "UT22Q1b"
+university = "tokyo"
+year = 2022
+paper = "science"
+statement = "The integral function built from cos x log cos x has minimum at pi/4, equal to the elementary antiderivative value."
+known = "the minimum value at pi/4"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_22.html"
+
+[[problem]]
+id = "UT22Q2c"
+university = "tokyo"
+year = 2022
+paper = "science"
+statement = "For a_1 = 1 and a_(n+1) = a_n^2 + 1, the gcd of a_2022 and a_8091 squared is 5."
+known = "5"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_22.html"
+
+[[problem]]
+id = "UT22Q6a"
+university = "tokyo"
+year = 2022
+paper = "science"
+statement = "After 8 fair coin tosses, the walk that steps by a cube root of unity on heads returns to the origin with probability 5/128."
+known = "5/128"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_22.html"
+
+[[problem]]
+id = "KU22Q1"
+university = "kyoto"
+year = 2022
+paper = "science"
+statement = "log base 4 of 2022 lies strictly between 5.4 and 5.5."
+known = "the inequality holds"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r04-eq"
+
+[[problem]]
+id = "KU22Q2"
+university = "kyoto"
+year = 2022
+paper = "science"
+statement = "Three labels drawn from 1 through n are at least two apart with probability (n-3)(n-4)/(n(n-1))."
+known = "(n-3)(n-4)/(n(n-1))"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r04-eq"
+
+[[problem]]
+id = "KU22Q3"
+university = "kyoto"
+year = 2022
+paper = "science"
+statement = "The gcd of n^2+2, n^4+2 and n^6+2 is 2, 3, 6 or 1 according to n modulo 6."
+known = "checked for n = 1 through 24"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r04-eq"
+
+[[problem]]
+id = "KU22Q4"
+university = "kyoto"
+year = 2022
+paper = "science"
+statement = "In the given tetrahedron, the centroid segment to the opposite edge has minimum length 4/3."
+known = "4/3"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r04-eq"
+
+[[problem]]
+id = "KU22Q5a"
+university = "kyoto"
+year = 2022
+paper = "science"
+statement = "The area under cos^3 x from 0 to pi/2 is 2/3."
+known = "2/3"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r04-eq"
+
+[[problem]]
+id = "KU22Q6"
+university = "kyoto"
+year = 2022
+paper = "science"
+statement = "The difference of the two sequences is n(n-1)/2."
+known = "n(n-1)/2"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r04-eq"
+
+[[problem]]
+id = "KU21Q1a"
+university = "kyoto"
+year = 2021
+paper = "science"
+statement = "The reflection of (1, 1, 1) across the plane through (1, 0, 0), (0, -1, 0) and (0, 0, 2) is (13/9, 5/9, 11/9)."
+known = "(13/9, 5/9, 11/9)"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r03-eq"
+
+[[problem]]
+id = "KU21Q1b"
+university = "kyoto"
+year = 2021
+paper = "science"
+statement = "Drawing with replacement from four colors, the first draw that completes the set is red with probability 3! S(n-1, 3) / 4^n."
+known = "checked against enumeration for n = 4"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r03-eq"
+
+[[problem]]
+id = "KU21Q2"
+university = "kyoto"
+year = 2021
+paper = "science"
+statement = "The tangent to y = (x^2 + 1)/2 meets the x-axis, and the distance from the tangency point to that intercept has minimum 3 sqrt(3)/4."
+known = "3 sqrt(3)/4"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r03-eq"
+
+[[problem]]
+id = "KU21Q3"
+university = "kyoto"
+year = 2021
+paper = "science"
+statement = "The sum of (1/2)^n cos(n pi/6) from n = 1 to infinity equals the real part of the corresponding geometric series."
+known = "geometric-series value, cross-checked by a partial sum"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r03-eq"
+
+[[problem]]
+id = "KU21Q4"
+university = "kyoto"
+year = 2021
+paper = "science"
+statement = "The arc length of log(1 + cos x) from 0 to pi/2 is 2 log(1 + sqrt(2))."
+known = "2 log(1 + sqrt(2))"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r03-eq"
+
+[[problem]]
+id = "UT21Q4d"
+university = "tokyo"
+year = 2021
+paper = "science"
+statement = "The binomial coefficient C(2021, 37) leaves remainder 3 on division by 4."
+known = "3"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_21.html"

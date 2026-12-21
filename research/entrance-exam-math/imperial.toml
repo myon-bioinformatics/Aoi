@@ -70,7 +70,7 @@ university = "kyoto"
 year = 2024
 paper = "science"
 statement = "With 4 colors, the probability that edge-sharing faces of a cube get different colors is 3/128."
-known = "3/128"
+known = "3/128, counted by the three opposite face pairs; 4^6 enumeration is only a cross-check"
 source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/r6-eq"
 
 [[problem]]

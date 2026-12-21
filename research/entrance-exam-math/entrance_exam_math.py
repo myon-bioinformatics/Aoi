@@ -87,6 +87,21 @@ def _poly_remainder(dividend: list[int], divisor: list[int]) -> list[int]:
 
 
 def _cube_colorings(colors: int) -> int:
+    """Count valid cube colorings by opposite pairs.
+
+    Faces that share an edge must differ. Opposite faces share no edge, so
+    each opposite pair is one monochrome slot or two ordered colors. Branch
+    on how many of the three opposite pairs are dichromatic. The 4^6
+    enumeration is only a cross-check for four colors.
+    """
+    total = 0
+    for dichromatic in range(4):
+        slots = 3 + dichromatic
+        total += math.comb(3, dichromatic) * _falling(colors, slots)
+    return total
+
+
+def _cube_colorings_enumerated(colors: int) -> int:
     opposite = {0: 1, 1: 0, 2: 3, 3: 2, 4: 5, 5: 4}
     total = 0
     for mask in range(colors**6):
@@ -95,12 +110,11 @@ def _cube_colorings(colors: int) -> int:
         for _ in range(6):
             faces.append(value % colors)
             value //= colors
-        shared = False
-        for left in range(6):
-            for right in range(left + 1, 6):
-                if opposite[left] != right and faces[left] == faces[right]:
-                    shared = True
-        if not shared:
+        if all(
+            opposite[left] == right or faces[left] != faces[right]
+            for left in range(6)
+            for right in range(left + 1, 6)
+        ):
             total += 1
     return total
 
@@ -116,6 +130,8 @@ def imperial_local_row() -> dict[str, float]:
     tan_eighth = math.tan(math.pi / 8.0)
     remainder = _poly_remainder([-1] + [0] * 2022 + [1], [1, 1, 1, 1, 1])
     colorings = _cube_colorings(4)
+    if colorings != _cube_colorings_enumerated(4):
+        raise ValueError("opposite-pair count disagrees with the four-color enumeration")
     probability = Fraction(colorings, 4**6)
 
     def p_n(n: int) -> float:

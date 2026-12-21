@@ -10,8 +10,9 @@ matharium の Kelvin wake から取り出した恒等式。測定実験ではな
 | KW2 | 速さ 2 倍で波長 4 倍 |
 | KW3 | 半角 `arcsin(1/3)` |
 
-閉形式の所有者は SciSeqInfSuites。ここは恒等式の判定。自由表面は解かない。アニメーションは書かない。
+閉形式の所有者は SciSeqInfSuites `ssislib/kelvin_wake_reference.py`（`439131dbf29d87e750ada9cb76e51ba813c69ea8`）。ここは恒等式の判定。自由表面は解かない。アニメーションは書かない。
 
 ```sh
 python3 -S research/kelvin-wake/kelvin_wake_math.py --check
+python3 -S research/kelvin-wake/kelvin_wake_math.py --check --ssis /path/to/SciSeqInfSuites
 ```

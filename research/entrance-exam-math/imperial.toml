@@ -810,3 +810,237 @@ paper = "science"
 statement = "On the intersection of the sphere of radius sqrt(6) with the plane through (4,0,0), (0,4,0), and (0,0,4), the product xyz ranges from 50/27 to 2."
 known = "[50/27, 2]"
 source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h23-eq"
+
+[[problem]]
+id = "UT10Q1a"
+university = "tokyo"
+year = 2010
+paper = "science"
+statement = "Rotating a rectangular box of sides a, b, and c through 90 degrees about an edge of length b sweeps a solid of volume b (pi (a^2+c^2)/4 + a c)."
+known = "b (pi (a^2+c^2)/4 + a c)"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2010.pdf"
+
+[[problem]]
+id = "UT10Q1b"
+university = "tokyo"
+year = 2010
+paper = "science"
+statement = "When the three side lengths sum to 1, that swept volume stays strictly between 0 and pi/27."
+known = "0 < V < pi/27"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2010.pdf"
+
+[[problem]]
+id = "UT10Q2"
+university = "tokyo"
+year = 2010
+paper = "science"
+statement = "For positive integers k, the integral of (1-x)/(k+x) from 0 to 1 lies strictly between 1/(2(k+1)) and 1/(2k)."
+known = "the integral inequality holds for the checked k"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2010.pdf"
+
+[[problem]]
+id = "UT10Q3"
+university = "tokyo"
+year = 2010
+paper = "science"
+statement = "In the two-box ball process, the probability of filling the left box after 2n steps from 10 balls is (1/3)(1-4^(-n)), and after 4n steps from 6 balls is (1/5)(1-16^(-n))."
+known = "(1/3)(1-4^(-n)) and (1/5)(1-16^(-n))"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2010.pdf"
+
+[[problem]]
+id = "UT10Q4"
+university = "tokyo"
+year = 2010
+paper = "science"
+statement = "The region bounded by the given curve and the rays from the origin to two points of heights y1 and y2 has area 2 log(y2/y1)."
+known = "2 log(y2/y1)"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2010.pdf"
+
+[[problem]]
+id = "UT10Q5"
+university = "tokyo"
+year = 2010
+paper = "science"
+statement = "The moving triangle is right-isosceles with the stated hypotenuse exactly for speed 4 at the six odd multiples of pi/6, and for speed 8 at pi/2 and 3 pi/2."
+known = "m=4 at odd multiples of pi/6, and m=8 at pi/2 and 3 pi/2"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2010.pdf"
+
+[[problem]]
+id = "KU10Q2"
+university = "kyoto"
+year = 2010
+paper = "science"
+statement = "For the point moving on the line y=x, the angle subtended by the two fixed points on the y-axis has maximum pi/4."
+known = "pi/4"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2010.pdf"
+
+[[problem]]
+id = "KU10Q3"
+university = "kyoto"
+year = 2010
+paper = "science"
+statement = "The positive coefficient that makes the two enclosed areas stand in the ratio 3 to 1 is 4/3."
+known = "4/3"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2010.pdf"
+
+[[problem]]
+id = "KU10Q4"
+university = "kyoto"
+year = 2010
+paper = "science"
+statement = "In the acute triangle of circumradius 1, the remaining side is (sqrt(3(4-a^2)) + a)/2."
+known = "(sqrt(3(4-a^2)) + a)/2"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2010.pdf"
+
+[[problem]]
+id = "KU10Q5"
+university = "kyoto"
+year = 2010
+paper = "science"
+statement = "The power of 2 dividing 3^(2^n)-1 is exactly n+2, and among positive even m at most 80 the only cases where 2^m divides 3^m-1 are m=2 and m=4."
+known = "valuation n+2, and only m=2 and m=4 in the checked range"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2010.pdf"
+
+[[problem]]
+id = "KU10Q6"
+university = "kyoto"
+year = 2010
+paper = "science"
+statement = "If p_n is the probability that n balls occupy distinct boxes among 2n boxes, then log(p_n)/n tends to log(2)-1."
+known = "log(2)-1"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2010.pdf"
+
+[[problem]]
+id = "UT09Q1"
+university = "tokyo"
+year = 2009
+paper = "science"
+statement = "The greatest common divisor of the proper binomial coefficients of m equals m when m is prime, and equals 1 or 2 when m is even."
+known = "prime m gives m, and even m gives 1 or 2"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2009.pdf"
+
+[[problem]]
+id = "UT09Q3"
+university = "tokyo"
+year = 2009
+paper = "science"
+statement = "The four-color draw probabilities are 225/4096 and 15/64, and their later ratio is 63/16."
+known = "225/4096, 15/64, and 63/16"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2009.pdf"
+
+[[problem]]
+id = "KU09Q3"
+university = "kyoto"
+year = 2009
+paper = "science"
+statement = "After n moves of the top card, the original bottom card is on top with probability ((n-1)! / n^n) * (n^2-n+2)/2."
+known = "((n-1)! / n^n) * (n^2-n+2)/2"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2009.pdf"
+
+[[problem]]
+id = "KU09Q5"
+university = "kyoto"
+year = 2009
+paper = "science"
+statement = "Revolving the polar curve r=2+cos(theta) for theta from 0 to pi about the x-axis gives volume 40 pi/3."
+known = "40 pi/3"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2009.pdf"
+
+[[problem]]
+id = "UT08Q2a"
+university = "tokyo"
+year = 2008
+paper = "science"
+statement = "Starting from two white and two black cards, the first monochrome hand occurs on an odd step with probability 0, and on step 2k with probability 3^(k-1)/4^k."
+known = "0 on odd steps, and 3^(k-1)/4^k on step 2k"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2008.pdf"
+
+[[problem]]
+id = "UT08Q2b"
+university = "tokyo"
+year = 2008
+paper = "science"
+statement = "Starting from three white and three black cards, the first monochrome hand occurs only on odd steps n>=3, with probability (1/18)(17/18)^((n-3)/2)."
+known = "(1/18)(17/18)^((n-3)/2) on odd steps n>=3"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2008.pdf"
+
+[[problem]]
+id = "UT08Q3"
+university = "tokyo"
+year = 2008
+paper = "science"
+statement = "Rotating the regular octahedron of edge 1 about the axis through the centers of two opposite faces gives volume 5 sqrt(6) pi / 54."
+known = "5 sqrt(6) pi / 54"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2008.pdf"
+
+[[problem]]
+id = "UT08Q4"
+university = "tokyo"
+year = 2008
+paper = "science"
+statement = "For a chord of fixed length L on the parabola, the midpoint height has minimum L^2/4 when L<=1 and (2L-1)/4 when L>1."
+known = "L^2/4 for L<=1, and (2L-1)/4 for L>1"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2008.pdf"
+
+[[problem]]
+id = "UT08Q5"
+university = "tokyo"
+year = 2008
+paper = "science"
+statement = "The repunit of 3^n ones is divisible by 3^n but not by 3^(n+1), and the n-digit repunit is divisible by 27 exactly when n is divisible by 27."
+known = "the checked valuation and divisibility statements hold"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2008.pdf"
+
+[[problem]]
+id = "UT08Q6"
+university = "tokyo"
+year = 2008
+paper = "science"
+statement = "The parametric curve with x=cos(2t) and y=t sin(t) encloses total area 32/9."
+known = "32/9"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2008.pdf"
+
+[[problem]]
+id = "KU08Q1"
+university = "kyoto"
+year = 2008
+paper = "science"
+statement = "The line y=p x+q misses the graph of log x exactly when p>0 and q > -1-log p."
+known = "p>0 and q > -1-log p"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2008.pdf"
+
+[[problem]]
+id = "KU08Q2"
+university = "kyoto"
+year = 2008
+paper = "science"
+statement = "A walk on the tetrahedron has visited every vertex by time n with probability 1 + 3/3^n - 3 (2/3)^n."
+known = "1 + 3^(1-n) - 3 (2/3)^n"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2008.pdf"
+
+[[problem]]
+id = "KU08Q4"
+university = "kyoto"
+year = 2008
+paper = "science"
+statement = "The two absolute-value graphs meet twice when |a|<2, three times when |a| is 2 or 3 sqrt(2)/2, and four times otherwise."
+known = "2, 3, or 4 intersections according to |a|"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2008.pdf"
+
+[[problem]]
+id = "KU08Q5"
+university = "kyoto"
+year = 2008
+paper = "science"
+statement = "The indicated plane cuts from the cylinder a piece of volume 3 sqrt(3) - 4 pi/3."
+known = "3 sqrt(3) - 4 pi/3"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2008.pdf"
+
+[[problem]]
+id = "KU08Q6"
+university = "kyoto"
+year = 2008
+paper = "science"
+statement = "On the model sphere, the shorter great-circle route is more than 3 percent shorter than the parallel route."
+known = "the great-circle route is shorter by more than 3 percent"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2008.pdf"

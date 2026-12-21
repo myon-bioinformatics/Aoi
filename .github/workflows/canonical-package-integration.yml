@@ -108,7 +108,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/PySaiyanWeBoo
-          ref: 29b24a5444567e8e60c76109bb854b463b1c7a77
+          ref: a0fc7424594b2e9cdc4e5b0a2c4315779ddcef29
           path: .integration/pswb
           persist-credentials: false
       - name: Check out the reviewed BTK and its canonical DOM fixtures

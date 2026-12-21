@@ -38,6 +38,16 @@ def _texts(root: ET.Element) -> list[str]:
 
 
 class PyramidSortWavePlotTests(unittest.TestCase):
+    def test_text_takes_the_shared_font_tokens(self):
+        # 🔤 Meiryo via --ui-font, labels and counts via --ui-font-mono; no stack written on a text of its own
+        root = _parse(PSW.render_ops_bar_svg(TRACES))
+        style = root.find(f"{_NS}style").text
+        self.assertIn("var(--ui-font,Meiryo", style)
+        self.assertIn("var(--ui-font-mono,", style)
+        texts = list(root.iter(f"{_NS}text"))
+        self.assertFalse([t for t in texts if "font-family" in t.attrib])
+        self.assertEqual(sum(t.get("class") == "mono" for t in texts), 2 * len(TRACES))
+
     def test_one_bar_and_label_per_algorithm_in_input_order(self):
         root = _parse(PSW.render_ops_bar_svg(TRACES))
         self.assertEqual(len(_bars(root)), len(TRACES))

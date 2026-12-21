@@ -29,8 +29,10 @@ def render_ops_bar_svg(traces: list[dict[str, object]], width: int = 760) -> str
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" role="img" aria-label="Pyramid Sort Wave Operations">',
+        # 🔤 The shared tokens where the SVG sits in a page (--ui-font is Meiryo, --ui-font-mono the fleet's monospace); alone, the fallbacks.
+        '<style>text{font-family:var(--ui-font,Meiryo,メイリオ,sans-serif)}.mono{font-family:var(--ui-font-mono,ui-monospace,monospace)}</style>',
         f'<rect width="{width}" height="{height}" rx="12" fill="#0d1117"/>',
-        '<text x="20" y="32" fill="#f0f6fc" font-family="ui-sans-serif,system-ui,sans-serif" '
+        '<text x="20" y="32" fill="#f0f6fc" '
         'font-size="16" font-weight="600">Pyramid Sort Wave — Operations Comparison (pyramid-sort-wave/v1)</text>',
     ]
 
@@ -52,7 +54,7 @@ def render_ops_bar_svg(traces: list[dict[str, object]], width: int = 760) -> str
 
         parts.append(
             f'<text x="{pad_left - 12}" y="{y + 19}" text-anchor="end" fill="#c9d1d9" '
-            f'font-family="ui-monospace,monospace" font-size="12">{algo}</text>'
+            f'class="mono" font-size="12">{algo}</text>'
         )
         parts.append(
             f'<rect x="{pad_left}" y="{y + 5}" width="{bw:.1f}" height="20" rx="4" '
@@ -60,11 +62,11 @@ def render_ops_bar_svg(traces: list[dict[str, object]], width: int = 760) -> str
         )
         parts.append(
             f'<text x="{pad_left + bw + 8:.1f}" y="{y + 19}" fill="#e6edf3" '
-            f'font-family="ui-monospace,monospace" font-size="12">{label}</text>'
+            f'class="mono" font-size="12">{label}</text>'
         )
 
     parts.append(
-        f'<text x="20" y="{height - 14}" fill="#8b949e" font-family="ui-sans-serif,system-ui,sans-serif" '
+        f'<text x="20" y="{height - 14}" fill="#8b949e" '
         'font-size="11">Solid blue/indigo = sorted invariant verified · Dashed amber = step-capped (incomplete)</text>'
     )
     parts.append("</svg>")

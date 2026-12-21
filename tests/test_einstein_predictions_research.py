@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SSIS = ROOT.parent / "SciSeqInfSuites"
+SSIS = Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))))
 
 
 def _run(script: Path, *extra: str) -> subprocess.CompletedProcess:
@@ -19,6 +20,8 @@ def _run(script: Path, *extra: str) -> subprocess.CompletedProcess:
 class EinsteinPredictionsResearchTests(unittest.TestCase):
     def test_einstein_math_against_sibling_ssis(self):
         if not (SSIS / "ssislib" / "einstein_gr_reference.py").is_file():
+            if os.environ.get("AOI_C004_REAL_INTEGRATION") == "1":
+                self.fail("required SSIS module missing: einstein_gr_reference.py")
             self.skipTest("sibling SciSeqInfSuites einstein_gr_reference missing")
         result = _run(
             ROOT / "research/einstein-predictions/einstein_math.py",
@@ -33,6 +36,8 @@ class EinsteinPredictionsResearchTests(unittest.TestCase):
 
     def test_near_contour_residue_against_sibling_ssis(self):
         if not (SSIS / "ssislib" / "calculus.py").is_file():
+            if os.environ.get("AOI_C004_REAL_INTEGRATION") == "1":
+                self.fail("required SSIS module missing: calculus.py")
             self.skipTest("sibling SciSeqInfSuites calculus missing")
         result = _run(
             ROOT / "research/residue-theorem/residue_math.py",

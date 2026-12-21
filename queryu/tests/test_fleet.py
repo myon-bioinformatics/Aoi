@@ -61,14 +61,21 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
 # ==== 🧾 Frozen historical query-memory result; only current code is executed.
 
 def test_query_retention_keeps_evidence_without_obsolete_benchmark():
-    import json
+    """Keep the complete historical receipt immutable; functional tests exercise current code."""
+    import hashlib
 
-    receipt = json.loads((ROOT / "docs/query-retention-measurement.json").read_text(encoding="utf-8"))
-    assert receipt["baseline_sha"] == "4c59cb00ca2ba898573e4af95bc4a63492aa5eb9"
-    assert (receipt["rows"], receipt["keys"]) == (100000, 100)
-    assert set(receipt["peak_bytes"]) == {"baseline", "current"}
-    assert all(len(samples) == 3 and all(type(n) is int and n >= 0 for n in samples)
-               for samples in receipt["peak_bytes"].values())
+    assert not list(ROOT.rglob("benchmark_query_retention.py"))
+    assert not (ROOT / "docs/query-retention.md").exists()
+    assert not (ROOT / "docs/query-retention-measurement.json").exists()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    _, heading, rest = readme.partition("#### Query retention measurement (TOON)\n")
+    assert heading
+    _, opening, rest = rest.partition("\n```toon\n")
+    evidence, closing, _ = rest.partition("\n```\n")
+    assert opening and closing
+    assert hashlib.sha256(evidence.encode("utf-8")).hexdigest() == (
+        "a45e9ff1d07e1dfa27ff297d8f8f068945977ee046a8ebefab651b5bf45af80f"
+    )
 
 
 # ==== 🧾 CI receipts: select the pinned layout without relaxing byte identity

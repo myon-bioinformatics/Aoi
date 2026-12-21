@@ -255,3 +255,21 @@ def test_all_aoi_checkout_jobs_use_the_same_resolved_main_sha():
                   if "scripts/ci_checks.py overlay-aoi" in line]
         assert len(checks) == 1
         assert f'--expected-sha "{expected}"' in checks[0]
+
+
+def test_historical_polars_environment_receipt_is_frozen():
+    """Protect the original historical measurement after consolidating its JSON."""
+    import hashlib
+
+    assert not (ROOT / "docs/polars-min-ci-environment.json").exists()
+    doc = (ROOT / "docs/polars-min-ci-environment.md").read_text(encoding="utf-8")
+    marker = "## Historical measurement receipt\n"
+    assert doc.count(marker) == 1
+    _, _, rest = doc.partition(marker)
+    _, opening, rest = rest.partition("\n~~~toon\n")
+    evidence, closing, _ = rest.partition("\n~~~\n")
+    assert opening and closing
+    assert hashlib.sha256(evidence.encode("utf-8")).hexdigest() == (
+        "15e61747fd299890eca1f3be9d6e80548c3ca4f269a92ffdb1fff3ce7107c266"
+    )
+

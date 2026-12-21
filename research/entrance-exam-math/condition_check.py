@@ -153,3 +153,22 @@ def check_iff(left: str, right: str, ranges: list[str]) -> dict:
         if not same(evaluate(left, env), evaluate(right, env)):
             return {"ok": False, "checked": checked, "counterexample": env}
     return {"ok": True, "checked": checked, "counterexample": None}
+
+
+def check_induct(claim: str, var: str, start: int, stop: int) -> dict:
+    """Check the base case and the step claim(n) implies claim(n+1)."""
+    if not var.isidentifier():
+        raise ConditionError("induction variable must be a name")
+    if stop < start:
+        raise ConditionError("induction stop must be at least the start")
+    if not _truth(evaluate(claim, {var: start})):
+        return {"ok": False, "checked": 1, "counterexample": {var: start, "phase": "base"}}
+    checked = 1
+    for value in range(start, stop):
+        checked += 1
+        if _truth(evaluate(claim, {var: value})) and not _truth(evaluate(claim, {var: value + 1})):
+            return {"ok": False, "checked": checked, "counterexample": {var: value, "phase": "step"}}
+        # The claim itself must hold at the next index, which is the induction conclusion.
+        if not _truth(evaluate(claim, {var: value + 1})):
+            return {"ok": False, "checked": checked, "counterexample": {var: value + 1, "phase": "claim"}}
+    return {"ok": True, "checked": checked, "counterexample": None}

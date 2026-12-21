@@ -630,3 +630,66 @@ paper = "science"
 statement = "The only prime of the form p^q + q^p for primes p and q is 17."
 known = "17"
 source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h28-eq"
+
+[[problem]]
+id = "UT15Q5"
+university = "tokyo"
+year = 2015
+paper = "science"
+statement = "The least m with 1 <= m <= 2015 for which C(2015, m) is even is 32."
+known = "32"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_15.html"
+
+[[problem]]
+id = "KU15Q4"
+university = "kyoto"
+year = 2015
+paper = "science"
+statement = "On a regular tetrahedron of side 1, with P the midpoint of AB and Q on AC, the maximum of cos angle PDQ is sqrt(7)/3."
+known = "sqrt(7)/3"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h27-eq"
+
+[[problem]]
+id = "KU14Q1"
+university = "kyoto"
+year = 2014
+paper = "science"
+statement = "The minimum of PQ^2 + PR^2 from a point on the first line to the feet on the other two lines is 7."
+known = "7"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h26-eq"
+
+[[problem]]
+id = "KU14Q2"
+university = "kyoto"
+year = 2014
+paper = "science"
+statement = "Two particles starting at A occupy the same vertex after n steps with probability (4^n + 2) / (3 * 4^n)."
+known = "(4^n + 2) / (3 * 4^n)"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h26-eq"
+
+[[problem]]
+id = "KU14Q3"
+university = "kyoto"
+year = 2014
+paper = "science"
+statement = "The maximum-area triangle with BC = 1 and angle B = 2 angle A has cos B = (-1 + sqrt(33))/8."
+known = "(-1 + sqrt(33))/8"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h26-eq"
+
+[[problem]]
+id = "KU14Q5"
+university = "kyoto"
+year = 2014
+paper = "science"
+statement = "Natural numbers not divisible by 3 whose cubes sum to a multiple of 81 minimize a^2 + b^2 at 365, for the pairs (13, 14) and (14, 13)."
+known = "365"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h26-eq"
+
+[[problem]]
+id = "KU13Q1"
+university = "kyoto"
+year = 2013
+paper = "science"
+statement = "The constructed cevian ratio AP:PQ equals 19/3."
+known = "19/3"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h25-eq"

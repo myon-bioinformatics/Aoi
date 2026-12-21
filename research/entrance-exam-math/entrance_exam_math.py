@@ -416,6 +416,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="hold when LEFT equals RIGHT on every --for assignment")
     parser.add_argument("--for", dest="ranges", action="append", default=[], metavar="NAME=START..STOP",
                         help="integer range for -if or -iff; repeat for a product")
+    parser.add_argument("--induct", metavar="NAME",
+                        help="induction variable; needs --claim, --from, and --to")
+    parser.add_argument("--claim", help="boolean claim checked at the base and at each induction step")
+    parser.add_argument("--from", dest="induct_from", type=int, help="induction base index")
+    parser.add_argument("--to", dest="induct_to", type=int, help="last induction index")
     parser.add_argument(
         "--ssis",
         type=Path,
@@ -429,7 +434,7 @@ def main(argv: list[str] | None = None) -> int:
         help="ONTO root with proper_coloring_count (optional; used for the cube-face graph)",
     )
     args = parser.parse_args(argv)
-    if args.if_pair or args.iff_pair:
+    if args.if_pair or args.iff_pair or args.induct:
         return _condition_main(args)
     if args.onto is not None and not (args.onto / "ontolib" / "graph_algorithms.py").is_file():
         print("failed: ONTO checkout incomplete", file=sys.stderr)
@@ -471,11 +476,17 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _condition_main(args) -> int:
-    if args.if_pair and args.iff_pair:
-        print("failed: use one of -if or -iff", file=sys.stderr)
+    chosen = sum(bool(item) for item in (args.if_pair, args.iff_pair, args.induct))
+    if chosen != 1:
+        print("failed: use one of -if, -iff, or --induct", file=sys.stderr)
         return 1
     try:
-        if args.if_pair:
+        if args.induct:
+            if args.claim is None or args.induct_from is None or args.induct_to is None:
+                raise condition_check.ConditionError("--induct needs --claim, --from, and --to")
+            result = condition_check.check_induct(args.claim, args.induct, args.induct_from, args.induct_to)
+            label = "--induct"
+        elif args.if_pair:
             result = condition_check.check_if(args.if_pair[0], args.if_pair[1], args.ranges)
             label = "-if"
         else:
@@ -510,6 +521,15 @@ def _registered_conditions() -> list[str]:
         print(f"{mark} {pid} assignments={result['checked']}")
         if not result["ok"]:
             failed.append(pid)
+    odd_sum = condition_check.check_induct(
+        "n * n + (2 * n + 1) == (n + 1) * (n + 1)",
+        "n",
+        0,
+        40,
+    )
+    print(("OK" if odd_sum["ok"] else "FAIL") + f" INDUCT-ODD-SUM assignments={odd_sum['checked']}")
+    if not odd_sum["ok"]:
+        failed.append("INDUCT-ODD-SUM")
     # Consecutive Tokyo 2017 terms stay at gcd 2; check the recurrence values directly.
     sequence_ok = True
     previous, current = 4, 18

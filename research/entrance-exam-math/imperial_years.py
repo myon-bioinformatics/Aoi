@@ -589,7 +589,131 @@ def _year_2017_errors(identity_error) -> dict[str, float]:
         "kyoto_2017_angle_error": identity_error(math.pi / 2.0 + math.pi / 6.0, 2.0 * math.pi / 3.0),
         "kyoto_2017_probability_error": probability_error,
         "kyoto_2016_prime_error": prime_error,
+        **_years_2014_2015_errors(identity_error),
     }
+
+
+def _years_2014_2015_errors(identity_error) -> dict[str, float]:
+    smallest = None
+    for m in range(1, 2016):
+        if comb(2015, m) % 2 == 0:
+            smallest = m
+            break
+
+    best = None
+    winners = []
+    for a in range(1, 20):
+        if a % 3 == 0:
+            continue
+        for b in range(1, 20):
+            if b % 3 == 0:
+                continue
+            if (a ** 3 + b ** 3) % 81:
+                continue
+            total = a * a + b * b
+            if best is None or total < best:
+                best = total
+                winners = [(a, b)]
+            elif total == best:
+                winners.append((a, b))
+    pair_error = 0.0 if best == 365 and set(winners) == {(13, 14), (14, 13)} else 1.0
+
+    particle_error = 0.0
+    for n in range(0, 8):
+        same, total_paths = _same_vertex_count(n)
+        if Fraction(same, total_paths) != Fraction(4 ** n + 2, 3 * 4 ** n):
+            particle_error = 1.0
+
+    cosine = (-1.0 + math.sqrt(33.0)) / 8.0
+    # The area maximum satisfies 4 cos(B)^2 + cos(B) - 2 = 0, with B = 2A in (0, 2 pi/3).
+    cosine_residual = abs(4.0 * cosine * cosine + cosine - 2.0)
+    angle_b = math.acos(cosine)
+    peak = math.sin(angle_b) * math.sin(math.pi - 1.5 * angle_b) / math.sin(angle_b / 2.0)
+    nearby = math.sin(angle_b + 0.05) * math.sin(math.pi - 1.5 * (angle_b + 0.05)) / math.sin((angle_b + 0.05) / 2.0)
+    if not (0.0 < cosine < 1.0 and peak > nearby):
+        cosine_residual = 1.0
+    return {
+        "tokyo_2015_binomial_error": 0.0 if smallest == 32 else 1.0,
+        "kyoto_2014_square_error": pair_error,
+        "kyoto_2014_particle_error": particle_error,
+        "kyoto_2014_cosine_error": identity_error(cosine_residual, 0.0),
+        "kyoto_2014_distance_error": identity_error(_kyoto_2014_distance_min(), 7.0),
+        "kyoto_2013_ratio_error": identity_error(_kyoto_2013_ratio(), 19.0 / 3.0),
+        "kyoto_2015_cosine_error": identity_error(_kyoto_2015_max_cosine(), math.sqrt(7.0) / 3.0),
+    }
+
+
+def _same_vertex_count(n: int) -> tuple[int, int]:
+    vertices = ("A", "B", "C")
+    neighbors = {"A": ("B", "C"), "B": ("A", "C"), "C": ("A", "B")}
+    states = {(left, right): 0 for left in vertices for right in vertices}
+    states[("A", "A")] = 1
+    for _ in range(n):
+        nxt = {(left, right): 0 for left in vertices for right in vertices}
+        for (left, right), count in states.items():
+            for left2 in neighbors[left]:
+                for right2 in neighbors[right]:
+                    nxt[(left2, right2)] += count
+        states = nxt
+    same = sum(count for (left, right), count in states.items() if left == right)
+    return same, 4 ** n
+
+
+def _kyoto_2014_distance_min() -> float:
+    def distance2(point, origin, direction):
+        wx = point[0] - origin[0]
+        wy = point[1] - origin[1]
+        wz = point[2] - origin[2]
+        cx = wy * direction[2] - wz * direction[1]
+        cy = wz * direction[0] - wx * direction[2]
+        cz = wx * direction[1] - wy * direction[0]
+        denom = direction[0] ** 2 + direction[1] ** 2 + direction[2] ** 2
+        return (cx * cx + cy * cy + cz * cz) / denom
+
+    best = None
+    for step in range(-400, 401):
+        s = step / 100.0
+        point = (1.0 + 2.0 * s, s, -2.0 - s)
+        value = distance2(point, (1.0, 2.0, -3.0), (1.0, -1.0, 1.0))
+        value += distance2(point, (1.0, -1.0, 0.0), (1.0, 2.0, 1.0))
+        if best is None or value < best:
+            best = value
+    return best
+
+
+def _kyoto_2013_ratio() -> float:
+    # Parallelogram A(0,0), B(1,0), C(1,1), D(0,1).
+    # E midpoint of AB, F divides BC as 2:1, G divides CD as 3:1.
+    # Intersection P of CE and FG, then Q where AP meets BC.
+    t = 2.0 / 11.0
+    s = 1.5 * t
+    px = 1.0 - 0.5 * s
+    py = 1.0 - s
+    scale = 1.0 / px
+    qy = py * scale
+    ap = math.hypot(px, py)
+    pq = math.hypot(1.0 - px, qy - py)
+    return ap / pq
+
+
+def _kyoto_2015_max_cosine() -> float:
+    # Regular tetrahedron coordinates, then scale cancels in the cosine.
+    apex_a = (1.0, 1.0, 1.0)
+    apex_b = (1.0, -1.0, -1.0)
+    apex_c = (-1.0, 1.0, -1.0)
+    apex_d = (-1.0, -1.0, 1.0)
+    point_p = tuple((apex_a[i] + apex_b[i]) / 2.0 for i in range(3))
+    best = -1.0
+    for step in range(0, 2001):
+        t = step / 2000.0
+        point_q = tuple(apex_a[i] + t * (apex_c[i] - apex_a[i]) for i in range(3))
+        left = tuple(point_p[i] - apex_d[i] for i in range(3))
+        right = tuple(point_q[i] - apex_d[i] for i in range(3))
+        dot = sum(left[i] * right[i] for i in range(3))
+        cosine = dot / (math.sqrt(sum(v * v for v in left)) * math.sqrt(sum(v * v for v in right)))
+        if cosine > best:
+            best = cosine
+    return best
 
 
 def local_row(identity_error, observed_proportion) -> dict[str, float]:
@@ -995,6 +1119,13 @@ LOCAL_CHECKS = (
     ("KU17Q4a", "kyoto_2017_angle_error", 1e-12),
     ("KU17Q6", "kyoto_2017_probability_error", 0.0),
     ("KU16Q2", "kyoto_2016_prime_error", 0.0),
+    ("UT15Q5", "tokyo_2015_binomial_error", 0.0),
+    ("KU14Q5", "kyoto_2014_square_error", 0.0),
+    ("KU14Q2", "kyoto_2014_particle_error", 0.0),
+    ("KU14Q3", "kyoto_2014_cosine_error", 1e-12),
+    ("KU14Q1", "kyoto_2014_distance_error", 1e-6),
+    ("KU13Q1", "kyoto_2013_ratio_error", 1e-9),
+    ("KU15Q4", "kyoto_2015_cosine_error", 1e-6),
 )
 SSIS_CHECKS = (
     ("UT26Q1a", "tokyo_2026_extremum_error", 0.0),

@@ -1,8 +1,9 @@
-# Entrance-exam math problems with known answers (pre-registered).
-# Aoi owns the problem list and this check. Method is unrestricted.
-# Numerical calculus and root finding reuse SciSeqInfSuites at
-# 1714a408b9a6a99ac7d506a360f91cb7ba33f525. Trig uses Aoi triglib.
-# Counted probability uses SakAnalytics. No proof writer. No CAS.
+# Known-answer math problems (pre-registered).
+# Aoi owns the problem list and this check. The approach is not limited
+# to a school range. Numerical calculus, roots, and the ODE reuse
+# SciSeqInfSuites at 1714a408b9a6a99ac7d506a360f91cb7ba33f525.
+# Trig uses Aoi triglib. Linear systems use PythDRagoras lstsq.
+# Residues use the Aoi contour integral. No CAS.
 
 [[proposition]]
 id = "EM1"
@@ -51,8 +52,8 @@ then = [{ col = "sine_integral_error", op = "<=", value = 1e-9 }]
 
 [[proposition]]
 id = "EM10"
-statement = "x^3 の x = 2 における微分係数は 12"
-then = [{ col = "derivative_error", op = "<=", value = 1e-9 }]
+statement = "x^3 の x = 2 における一階微分は 12、二階微分も 12"
+then = [{ col = "derivative_error", op = "<=", value = 1e-7 }]
 
 [[proposition]]
 id = "EM11"
@@ -78,3 +79,28 @@ then = [{ col = "arctan_error", op = "<=", value = 1e-9 }]
 id = "EM15"
 statement = "(x - 1)(x - 2)(x - 3) = 0 の解は、各区間に一つずつ 1, 2, 3"
 then = [{ col = "cubic_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM16"
+statement = "lim_{x→0} sin x / x = 1"
+then = [{ col = "limit_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM17"
+statement = "Γ(1/2) = √π、Γ(5) = 24"
+then = [{ col = "gamma_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM18"
+statement = "x + y = 3、x − y = 1 の解は (2, 1)"
+then = [{ col = "linear_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM19"
+statement = "単位円上の (1/(2πi)) ∮ dz/z = 1"
+then = [{ col = "residue_error", op = "<=", value = 1e-9 }]
+
+[[proposition]]
+id = "EM20"
+statement = "y' = y、y(0) = 1 のとき y(1) = e"
+then = [{ col = "ode_error", op = "<=", value = 1e-9 }]

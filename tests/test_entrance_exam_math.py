@@ -33,10 +33,11 @@ class EntranceExamMathTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        for number in range(1, 8):
+        for number in (1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19):
             self.assertIn(f"OK EM{number} ", proc.stdout)
-        self.assertIn("skip SSIS problems EM8-EM15", proc.stdout)
+        self.assertIn("skip SSIS problems EM8-EM15 and EM20", proc.stdout)
         self.assertNotIn("OK EM8 ", proc.stdout)
+        self.assertNotIn("OK EM20 ", proc.stdout)
 
     def test_missing_ssis_modules_fail_check(self):
         proc = subprocess.run(
@@ -72,7 +73,7 @@ class EntranceExamMathTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        for number in range(1, 16):
+        for number in range(1, 21):
             self.assertIn(f"OK EM{number} ", proc.stdout)
         self.assertNotIn("skip", proc.stdout)
 

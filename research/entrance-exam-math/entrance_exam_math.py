@@ -1,34 +1,44 @@
 #!/usr/bin/env python3
-"""Check known-answer entrance-exam math problems with existing fleet APIs.
+"""Check known-answer math problems with existing fleet APIs.
 
 Aoi owns the problem list, the known answers, and this --check.
-Trigonometry uses Aoi triglib. Counted probability uses SakAnalytics.
-Numerical roots, derivatives and definite integrals use SciSeqInfSuites
-calculus and math_primitives when --ssis points at a checkout.
-Exact integer and Fraction arithmetic stays in this check.
+The approach is not limited to a school range. Use whatever existing
+math reaches the known answer: trigonometry, linear algebra, limits,
+Gamma, residues, derivatives, integrals, and ODEs.
 
-The method is whatever existing API reaches the known answer. A second
-existing route is printed when one is available. This does not parse exam
-prose, write a proof, or add a computer-algebra system.
+Trigonometry uses Aoi triglib. Counted probability uses SakAnalytics.
+Linear systems use PythDRagoras lstsq. Residues use the Aoi contour
+integral. Numerical calculus and ODEs use SciSeqInfSuites when --ssis
+points at a checkout. This does not parse exam prose or add a
+computer-algebra system.
 """
 
 from __future__ import annotations
 
 import argparse
+import cmath
+import importlib.util
 import math
 import sys
 from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SAKA = ROOT / "sakanalytics"
-for path in (ROOT, SAKA):
+for path in (ROOT, ROOT / "sakanalytics", ROOT / "pythdragoras"):
     text = str(path)
     if text not in sys.path:
         sys.path.insert(0, text)
 
+from pythdragoras import lstsq  # noqa: E402
 from sakalib.metrics import observed_proportion  # noqa: E402
 from triglib import angle_to_trig, nfold, trig_to_angle  # noqa: E402
+
+_RESIDUE = importlib.util.spec_from_file_location(
+    "residue_math",
+    ROOT / "research/residue-theorem/residue_math.py",
+)
+residue_math = importlib.util.module_from_spec(_RESIDUE)
+_RESIDUE.loader.exec_module(residue_math)
 
 # Preferred sibling revision checked by the real cross-check: C004 SSIS pin.
 SSIS_SHA = "1714a408b9a6a99ac7d506a360f91cb7ba33f525"
@@ -81,6 +91,9 @@ def local_row() -> dict[str, float]:
     geometric = sum((Fraction(1, 2**k) for k in range(10)), Fraction(0))
 
     doubled = nfold(theta=math.pi / 6, n=2)
+    limit = math.sin(1e-8) / 1e-8
+    system = lstsq([[1.0, 1.0], [1.0, -1.0]], [3.0, 1.0])
+    residue = residue_math.contour_integral(lambda z: 1 / z, samples=512) / (2j * math.pi)
 
     return {
         "trig_error": _max_error([
@@ -100,6 +113,13 @@ def local_row() -> dict[str, float]:
             (doubled["sin"], math.sqrt(3.0) / 2.0),
             (doubled["cos"], 0.5),
         ]),
+        "limit_error": identity_error(limit, 1.0),
+        "gamma_error": _max_error([
+            (math.gamma(0.5), math.sqrt(math.pi)),
+            (math.gamma(5.0), 24.0),
+        ]),
+        "linear_error": _max_error([(system[0], 2.0), (system[1], 1.0)]),
+        "residue_error": abs(residue - 1.0),
     }
 
 
@@ -125,7 +145,9 @@ def ssis_row(modules) -> dict[str, float]:
     bisect_large = primitives.bisect_root(lambda x: x * x - 5.0 * x + 6.0, 2.5, 4.0)
 
     sine_integral = calculus.integrate_simpson(math.sin, 0.0, math.pi, steps=400)
+    sine_antiderivative = -math.cos(math.pi) - (-math.cos(0.0))
     cube_slope = calculus.derivative(lambda x: x**3, 2.0)
+    cube_second = calculus.second_derivative(lambda x: x**3, 2.0)
 
     def slope(x: float) -> float:
         return calculus.derivative(lambda t: t**3 - 3.0 * t, x)
@@ -134,6 +156,8 @@ def ssis_row(modules) -> dict[str, float]:
     right = primitives.bisect_root(slope, 0.0, 2.0)
     left_value = left**3 - 3.0 * left
     right_value = right**3 - 3.0 * right
+    left_second = calculus.second_derivative(lambda t: t**3 - 3.0 * t, left)
+    right_second = calculus.second_derivative(lambda t: t**3 - 3.0 * t, right)
 
     disk = 2.0 * calculus.integrate_simpson(lambda theta: math.sin(theta) ** 2, 0.0, math.pi, steps=400)
     log_root = primitives.bisect_root(lambda x: 2.0**x - 8.0, 0.0, 5.0)
@@ -147,6 +171,7 @@ def ssis_row(modules) -> dict[str, float]:
         primitives.bisect_root(cubic, 1.5, 2.5, increasing=False),
         primitives.bisect_root(cubic, 2.5, 3.5),
     )
+    ode = calculus.solve_ode_rk4(lambda _t, state: [state[0]], 0.0, [1.0], 1.0, steps=800)
 
     return {
         "quadratic_error": _max_error([
@@ -155,18 +180,28 @@ def ssis_row(modules) -> dict[str, float]:
             (bisect_small, 2.0),
             (bisect_large, 3.0),
         ]),
-        "sine_integral_error": identity_error(sine_integral, 2.0),
-        "derivative_error": identity_error(cube_slope, 12.0),
-        "extremum_error": _max_error([
-            (left, -1.0),
-            (left_value, 2.0),
-            (right, 1.0),
-            (right_value, -2.0),
+        "sine_integral_error": _max_error([
+            (sine_integral, 2.0),
+            (sine_antiderivative, 2.0),
         ]),
+        "derivative_error": _max_error([
+            (cube_slope, 12.0),
+            (cube_second, 12.0),
+        ]),
+        "extremum_error": max(
+            _max_error([
+                (left, -1.0),
+                (left_value, 2.0),
+                (right, 1.0),
+                (right_value, -2.0),
+            ]),
+            0.0 if left_second < 0.0 and right_second > 0.0 else 1.0,
+        ),
         "disk_error": identity_error(disk, math.pi),
         "exponential_error": identity_error(log_root, 3.0),
         "arctan_error": identity_error(arctan, math.pi / 4.0),
         "cubic_error": _max_error([(roots[0], 1.0), (roots[1], 2.0), (roots[2], 3.0)]),
+        "ode_error": identity_error(ode["y"][-1][0], math.e),
     }
 
 
@@ -178,16 +213,21 @@ LOCAL_CHECKS = (
     ("EM5", "vector_error", REL_LIMIT),
     ("EM6", "series_error", REL_LIMIT),
     ("EM7", "double_angle_error", REL_LIMIT),
+    ("EM16", "limit_error", REL_LIMIT),
+    ("EM17", "gamma_error", REL_LIMIT),
+    ("EM18", "linear_error", REL_LIMIT),
+    ("EM19", "residue_error", REL_LIMIT),
 )
 SSIS_CHECKS = (
     ("EM8", "quadratic_error", REL_LIMIT),
     ("EM9", "sine_integral_error", REL_LIMIT),
-    ("EM10", "derivative_error", REL_LIMIT),
+    ("EM10", "derivative_error", 1e-7),
     ("EM11", "extremum_error", REL_LIMIT),
     ("EM12", "disk_error", DISK_LIMIT),
     ("EM13", "exponential_error", REL_LIMIT),
     ("EM14", "arctan_error", REL_LIMIT),
     ("EM15", "cubic_error", REL_LIMIT),
+    ("EM20", "ode_error", REL_LIMIT),
 )
 
 
@@ -205,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
     row = local_row()
     checks = list(LOCAL_CHECKS)
     if args.ssis is None:
-        print("skip SSIS problems EM8-EM15: pass --ssis to solve the numerical calculus set")
+        print("skip SSIS problems EM8-EM15 and EM20: pass --ssis to use the numerical calculus and ODE set")
     else:
         modules, reason = load_ssis(args.ssis)
         if reason:

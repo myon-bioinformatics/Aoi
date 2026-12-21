@@ -586,6 +586,9 @@ def _assert_c004_junit_handoff(workflow):
     assert 'tests/test_symbolic_syntax.py::SymbolicSyntaxTests::test_ssis_crosscheck_passes' in lane
     assert 'tests/test_taut_string.py::TautStringTests::test_ssis_crosscheck_passes' in lane
     assert 'tests/test_tennis_racket.py::TennisRacketTests::test_ssis_crosscheck_passes' in lane
+    assert 'tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_einstein_math_against_sibling_ssis' in lane
+    assert 'tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_near_contour_residue_against_sibling_ssis' in lane
+    assert 'research/residue-theorem/residue_math.py' not in lane
     # A passing rejection test still needs its real child-process diagnostic.
     assert '-o junit_logging=system-err' in lane
     assert '-o junit_log_passing_tests=true' in lane
@@ -620,6 +623,9 @@ def test_c004_real_junit_handoff_keeps_both_matrix_reports_and_failure_evidence(
         ('tests/test_symbolic_syntax.py::SymbolicSyntaxTests::test_ssis_crosscheck_passes', ''),
         ('tests/test_taut_string.py::TautStringTests::test_ssis_crosscheck_passes', ''),
         ('tests/test_tennis_racket.py::TennisRacketTests::test_ssis_crosscheck_passes', ''),
+        ('tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_einstein_math_against_sibling_ssis', ''),
+        ('tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_near_contour_residue_against_sibling_ssis', ''),
+        ('tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_near_contour_residue_against_sibling_ssis', 'tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_near_contour_residue_against_sibling_ssis research/residue-theorem/residue_math.py'),
         ("--junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml", ""),
         ("-o junit_logging=system-err", "-o junit_logging=no"),
         ("-o junit_log_passing_tests=true", "-o junit_log_passing_tests=false"),

@@ -1044,3 +1044,75 @@ paper = "science"
 statement = "On the model sphere, the shorter great-circle route is more than 3 percent shorter than the parallel route."
 known = "the great-circle route is shorter by more than 3 percent"
 source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2008.pdf"
+
+[[problem]]
+id = "UT07Q2"
+university = "tokyo"
+year = 2007
+paper = "science"
+statement = "The polygonal length built from the stated similar triangles tends to (e-1) sqrt(1+pi^2)."
+known = "(e-1) sqrt(1+pi^2)"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2007.pdf"
+
+[[problem]]
+id = "KU07Q1a"
+university = "kyoto"
+year = 2007
+paper = "science"
+statement = "The integral of (2x+1)/sqrt(x^2+4) from 0 to 2 equals 4(sqrt(2)-1) + log(1+sqrt(2))."
+known = "4(sqrt(2)-1) + log(1+sqrt(2))"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2007.pdf"
+
+[[problem]]
+id = "KU07Q1b"
+university = "kyoto"
+year = 2007
+paper = "science"
+statement = "A climb of 15 steps by single or double steps, with no two double steps in a row, can be done in 277 ways."
+known = "277"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2007.pdf"
+
+[[problem]]
+id = "KU06Q2"
+university = "kyoto"
+year = 2006
+paper = "science"
+statement = "The moving segment meets the fixed segment at (4/3, 7/3, 2/3)."
+known = "(4/3, 7/3, 2/3)"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2006.pdf"
+
+[[problem]]
+id = "KU05Q2"
+university = "kyoto"
+year = 2005
+paper = "science"
+statement = "Exactly 31 positive integers n satisfy 2^10 < (5/4)^n < 2^20."
+known = "31"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2005.pdf"
+
+[[problem]]
+id = "UT05Q4"
+university = "tokyo"
+year = 2005
+paper = "science"
+statement = "The only odd integer from 3 through 9999 whose square minus itself is divisible by 10000 is 625."
+known = "625"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2005.pdf"
+
+[[problem]]
+id = "KU04Q1"
+university = "kyoto"
+year = 2004
+paper = "science"
+statement = "On the closed interval from 0 to 3 pi/4, the trigonometric function has maximum 1 and minimum -7/2."
+known = "maximum 1 and minimum -7/2"
+source = "http://kumamoto.s12.xrea.com/nyusi/Qdai_ri_2004.pdf"
+
+[[problem]]
+id = "UT03Q4"
+university = "tokyo"
+year = 2003
+paper = "science"
+statement = "The quadratic root sums start at 4, 18, and 76; the floor of the smaller root cubed is -1; and the floor of the larger root to the 2003rd power ends in the digit 6."
+known = "4, 18, 76, floor -1, and units digit 6"
+source = "http://kumamoto.s12.xrea.com/N/Tdai/Tdai_ri_2003.pdf"

@@ -60,6 +60,7 @@ class EntranceExamMathTests(unittest.TestCase):
             "UT09Q1", "UT09Q3", "KU09Q3",
             "UT08Q2a", "UT08Q2b", "UT08Q4", "UT08Q5",
             "KU08Q1", "KU08Q2", "KU08Q4", "KU08Q6",
+            "UT07Q2", "KU07Q1b", "KU06Q2", "KU05Q2", "UT05Q4", "KU04Q1", "UT03Q4",
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertIn("skip SSIS problems:", proc.stdout)
@@ -123,7 +124,7 @@ class EntranceExamMathTests(unittest.TestCase):
             "UT26Q1a", "UT26Q1b", "KU26Q5", "UT25Q2", "KU25Q1b",
             "UT22Q1b", "KU22Q5a", "KU21Q4",
             "UT19Q1", "KU19Q1b", "KU12Q1b", "KU11Q1b",
-            "KU09Q5", "UT08Q3", "UT08Q6", "KU08Q5",
+            "KU09Q5", "UT08Q3", "UT08Q6", "KU08Q5", "KU07Q1a",
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertNotIn("skip", proc.stdout)

@@ -1129,6 +1129,94 @@ def _years_2008_2010_errors(identity_error) -> dict[str, float]:
         "kyoto_2008_visit_error": visit_error,
         "kyoto_2008_count_error": count_error,
         "kyoto_2008_route_error": route_error,
+        **_years_2003_2007_errors(identity_error),
+    }
+
+
+def _tokyo_2007_length(n: int) -> float:
+    angle = math.pi / n
+    radius = 1.0 + 1.0 / n
+    p1 = (radius * math.cos(angle), radius * math.sin(angle))
+    to_origin = (-1.0, 0.0)
+    to_next = (p1[0] - 1.0, p1[1])
+    alpha = math.acos(
+        (to_origin[0] * to_next[0] + to_origin[1] * to_next[1])
+        / (math.hypot(*to_origin) * math.hypot(*to_next))
+    )
+    radii = [1.0, radius]
+    total = math.sqrt(1.0 + radius * radius - 2.0 * radius * math.cos(angle))
+    far = math.pi - angle - alpha
+    for _ in range(2, n + 1):
+        nxt = radii[-1] * math.sin(alpha) / math.sin(far)
+        total += math.sqrt(radii[-1] ** 2 + nxt * nxt - 2.0 * radii[-1] * nxt * math.cos(angle))
+        radii.append(nxt)
+    return total
+
+
+def _stair_ways(steps: int) -> int:
+    # ways[height][flag] counts climbs that end with a single step or a double step.
+    ways = [[0, 0] for _ in range(steps + 1)]
+    ways[0][0] = 1
+    for height in range(1, steps + 1):
+        ways[height][0] = ways[height - 1][0] + ways[height - 1][1]
+        if height >= 2:
+            ways[height][1] = ways[height - 2][0]
+    return ways[steps][0] + ways[steps][1]
+
+
+def _years_2003_2007_errors(identity_error) -> dict[str, float]:
+    length_error = identity_error(_tokyo_2007_length(320), (math.e - 1.0) * math.sqrt(1.0 + math.pi ** 2))
+    stair_error = 0.0 if _stair_ways(15) == 277 else 1.0
+
+    sequence = [0, 4, 18]
+    for _ in range(3, 2004):
+        sequence.append(4 * sequence[-1] + sequence[-2])
+    beta = 2.0 - math.sqrt(5.0)
+    tokyo_2003_error = 0.0
+    if sequence[1] != 4 or sequence[2] != 18 or sequence[3] != 76:
+        tokyo_2003_error = 1.0
+    if math.floor(beta ** 3) != -1 or sequence[2003] % 10 != 6:
+        tokyo_2003_error = 1.0
+
+    count = 0
+    value = 1.0
+    for n in range(1, 80):
+        value *= 5.0 / 4.0
+        if 2 ** 10 < value < 2 ** 20:
+            count += 1
+    kyoto_2005_error = 0.0 if count == 31 else 1.0
+
+    odds = [a for a in range(3, 10000, 2) if (a * a - a) % 10000 == 0]
+    tokyo_2005_error = 0.0 if odds == [625] else 1.0
+
+    point = (4.0 / 3.0, 7.0 / 3.0, 2.0 / 3.0)
+    moving = (4.0, 7.0, 2.0)
+    on_ray = all(abs(point[axis] - moving[axis] / 3.0) < 1e-12 for axis in range(3))
+    start = (0.0, 1.0, 2.0)
+    finish = (2.0, 3.0, 0.0)
+    on_chord = all(
+        abs(point[axis] - (start[axis] + (2.0 / 3.0) * (finish[axis] - start[axis]))) < 1e-12
+        for axis in range(3)
+    )
+    kyoto_2006_error = 0.0 if on_ray and on_chord else 1.0
+
+    maximum = None
+    minimum = None
+    for step in range(0, 1501):
+        theta = (3.0 * math.pi / 4.0) * step / 1500.0
+        value = math.cos(4.0 * theta) - 4.0 * math.sin(theta) ** 2
+        maximum = value if maximum is None else max(maximum, value)
+        minimum = value if minimum is None else min(minimum, value)
+    kyoto_2004_error = _max_error(identity_error, [(maximum, 1.0), (minimum, -3.5)])
+
+    return {
+        "tokyo_2007_length_error": length_error,
+        "kyoto_2007_stair_error": stair_error,
+        "tokyo_2003_sequence_error": tokyo_2003_error,
+        "kyoto_2005_count_error": kyoto_2005_error,
+        "tokyo_2005_odd_error": tokyo_2005_error,
+        "kyoto_2006_point_error": kyoto_2006_error,
+        "kyoto_2004_range_error": kyoto_2004_error,
     }
 
 
@@ -1613,6 +1701,15 @@ def ssis_row(calculus, identity_error) -> dict[str, float]:
             ),
             3.0 * math.sqrt(3.0) - 4.0 * math.pi / 3.0,
         ),
+        "kyoto_2007_integral_error": identity_error(
+            calculus.integrate_simpson(
+                lambda x: (2.0 * x + 1.0) / math.sqrt(x * x + 4.0),
+                0.0,
+                2.0,
+                steps=4000,
+            ),
+            4.0 * (math.sqrt(2.0) - 1.0) + math.log(1.0 + math.sqrt(2.0)),
+        ),
     }
 
 
@@ -1705,6 +1802,13 @@ LOCAL_CHECKS = (
     ("KU08Q2", "kyoto_2008_visit_error", 0.0),
     ("KU08Q4", "kyoto_2008_count_error", 0.0),
     ("KU08Q6", "kyoto_2008_route_error", 0.0),
+    ("UT07Q2", "tokyo_2007_length_error", 0.01),
+    ("KU07Q1b", "kyoto_2007_stair_error", 0.0),
+    ("UT03Q4", "tokyo_2003_sequence_error", 0.0),
+    ("KU05Q2", "kyoto_2005_count_error", 0.0),
+    ("UT05Q4", "tokyo_2005_odd_error", 0.0),
+    ("KU06Q2", "kyoto_2006_point_error", 0.0),
+    ("KU04Q1", "kyoto_2004_range_error", 1e-6),
 )
 SSIS_CHECKS = (
     ("UT26Q1a", "tokyo_2026_extremum_error", 0.0),
@@ -1723,4 +1827,5 @@ SSIS_CHECKS = (
     ("UT08Q3", "tokyo_2008_octahedron_error", 1e-6),
     ("UT08Q6", "tokyo_2008_curve_error", 1e-6),
     ("KU08Q5", "kyoto_2008_cylinder_error", 1e-4),
+    ("KU07Q1a", "kyoto_2007_integral_error", 1e-6),
 )

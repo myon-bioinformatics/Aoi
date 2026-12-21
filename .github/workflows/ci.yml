@@ -306,6 +306,7 @@ jobs:
           tests/test_tennis_racket.py::TennisRacketTests::test_ssis_crosscheck_passes
           tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_einstein_math_against_sibling_ssis
           tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_near_contour_residue_against_sibling_ssis
+          tests/test_kelvin_wake.py::KelvinWakeTests::test_local_ssis_crosscheck_when_the_sibling_checkout_is_present
           -o junit_logging=system-err -o junit_log_passing_tests=true
       - name: Match required C004 cases and original receipts to this checkout
         run: python -S scripts/ci_checks.py verify-c004 --junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml

@@ -108,6 +108,16 @@ jobs:
             ${{ runner.temp }}/graph-fonts.json
           if-no-files-found: warn
           retention-days: 14
+  evidence:
+    # 🎞️ A main push renews the README's heatmap.gif and its receipt from this run's recording (no manual runs).
+    needs: build
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@main
+    with:
+      artifact: heatmap-browser-evidence
+      files: docs/evidence/heatmap.gif=heatmap-evidence/heatmap.gif docs/evidence/heatmap.json=heatmap-evidence/heatmap.json
   guide:
     permissions:
       contents: read

@@ -743,10 +743,11 @@
       "import_sites": 1
     },
     "playwright": {
-      "attribute_uses": 8,
+      "attribute_uses": 12,
       "attributes": {
-        "sync_api.expect": 5,
-        "sync_api.sync_playwright": 3
+        "sync_api.TimeoutError": 1,
+        "sync_api.expect": 7,
+        "sync_api.sync_playwright": 4
       },
       "by_tree": {
         "dragowing": {
@@ -759,21 +760,22 @@
           "import_sites": 2
         },
         "tests": {
-          "attribute_uses": 6,
+          "attribute_uses": 10,
           "attributes": {
-            "sync_api.expect": 5,
-            "sync_api.sync_playwright": 1
+            "sync_api.TimeoutError": 1,
+            "sync_api.expect": 7,
+            "sync_api.sync_playwright": 2
           },
           "dynamic_import_sites": 0,
           "files": 1,
-          "import_sites": 1
+          "import_sites": 3
         }
       },
       "declared": [],
-      "distinct_attributes": 2,
+      "distinct_attributes": 3,
       "dynamic_import_sites": 0,
       "files": 3,
-      "import_sites": 3
+      "import_sites": 5
     },
     "polars": {
       "attribute_uses": 1052,
@@ -3703,12 +3705,13 @@
     },
     {
       "attributes": {
-        "sync_api.expect": 5,
-        "sync_api.sync_playwright": 1
+        "sync_api.TimeoutError": 1,
+        "sync_api.expect": 7,
+        "sync_api.sync_playwright": 2
       },
       "dynamic_lines": [],
       "file": "tests/test_portfolio_gradio.py",
-      "import_sites": 1,
+      "import_sites": 3,
       "package": "playwright",
       "tree": "tests"
     },

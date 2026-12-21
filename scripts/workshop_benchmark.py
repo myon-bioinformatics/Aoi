@@ -6,6 +6,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import random
 import subprocess
@@ -64,7 +65,7 @@ def replace_once(s, old, new):
 def instrument(s):
     # Only generated scratch module changes. Model, tokenizer, logits, and
     # worker lifecycle are the actual PSWB implementation, not a second judge.
-    s=replace_once(s,'async function loadJudge() {','async function loadJudge() {\n    const loadStart = performance.now();\n    performance.setResourceTimingBufferSize?.(2048);')
+    s=replace_once(s,'async function loadJudge(dtype, source) {','async function loadJudge(dtype, source) {\n    const loadStart = performance.now();\n    performance.setResourceTimingBufferSize?.(2048);')
     s=replace_once(s,'const index = Number(entailment[0]);','const index = Number(entailment[0]);\n    const loadMs = performance.now() - loadStart;\n    let first = true;')
     s=replace_once(s,'const input = tokenizer(pairs.map(() => question), {','const tokenizeStart = performance.now();\n        const input = tokenizer(pairs.map(() => question), {')
     s=replace_once(s,'const rows = (await model(input)).logits.tolist();','''const tokenizeMs = performance.now() - tokenizeStart;
@@ -256,6 +257,145 @@ def verify_browser(root, btk, cases, executable, no_sandbox, original):
     result['status']='matched' if result['max_absolute_score_delta']==0 else 'different'
     return result
 
+def precision_conditions(runtime=None, all_precisions=False):
+    """Separate cold profiles; context comparisons never use forced memory estimates."""
+    baseline = [("fp32", "original"), ("fp32", "community"), ("q8", "community")]
+    # int8 is byte-identical to q8 at the fixed community revision; do not reload it.
+    extras = [(d, "community") for d in ("uint8", "fp16", "q4", "bnb4", "q4f16")] if all_precisions else []
+    conditions = [dict(dtype=d, source=s, runtime=None, nCtx=None) for d, s in baseline + extras]
+    if runtime:
+        conditions.extend(dict(dtype=d, source=s, runtime=runtime, nCtx=ctx)
+                          for ctx in (1024, 2048) for d, s in baseline)
+    return conditions
+
+
+def precision_summary(rows, cases, metrics):
+    """Pair identical case/hypothesis IDs; never convert absent scores to zero."""
+    expected = {c["id"]: c["gold"] for c in cases}
+    indexed = {}
+    for row in rows:
+        key = (row["rep"], row["dtype"], row["source"], row["nCtx"])
+        if key in indexed:
+            raise ValueError("duplicate precision condition")
+        scores = {}
+        if row["status"] == "measured":
+            for case in row["rows"]:
+                cid = case["id"]
+                if cid in scores or cid not in expected or set(case["scores"]) != set(expected[cid]):
+                    raise ValueError("invalid precision score identity")
+                if any(type(v) not in (float, int) or not 0 <= v <= 1 for v in case["scores"].values()):
+                    raise ValueError("invalid precision score")
+                scores[cid] = case["scores"]
+            if set(scores) != set(expected):
+                raise ValueError("missing precision case")
+        indexed[key] = scores
+    result = {}
+    for ctx in dict.fromkeys(r["nCtx"] for r in rows):
+        for dtype, source in dict.fromkeys((r["dtype"], r["source"]) for r in rows if r["nCtx"] == ctx):
+            if (dtype, source) == ("fp32", "original"):
+                continue
+            for ref_source in ("original", "community"):
+                if (dtype, source) == ("fp32", ref_source):
+                    continue
+                paired, deltas = [], []
+                for rep in sorted({r["rep"] for r in rows}):
+                    a = indexed.get((rep, "fp32", ref_source, ctx), {})
+                    b = indexed.get((rep, dtype, source, ctx), {})
+                    for cid, gold in expected.items():
+                        for h, label in gold.items():
+                            x, y = a.get(cid, {}).get(h), b.get(cid, {}).get(h)
+                            paired.append((f"{rep}/{cid}/{h}", None if x is None else int((x >= .5) == bool(label)),
+                                           None if y is None else int((y >= .5) == bool(label))))
+                            if x is not None and y is not None:
+                                deltas.append(abs(x-y))
+                result[f"{ctx}/{ref_source}:fp32/{source}:{dtype}"] = {
+                    "paired_accuracy": metrics.paired_sample_summary(paired),
+                    "paired_scores": len(deltas), "max_absolute_score_delta": max(deltas, default=None)}
+    return result
+
+
+def descendant_rss(snapshot, root_pid):
+    """Sum visible descendants, excluding the benchmark Python process itself."""
+    if not snapshot["complete"]:
+        return None
+    by_parent = {}
+    for row in snapshot["rows"]:
+        by_parent.setdefault(row["ppid"], []).append(row)
+    seen = {root_pid}
+    pending = [root_pid]
+    total = 0
+    while pending:
+        for row in by_parent.get(pending.pop(), ()):
+            if row["pid"] not in seen:
+                seen.add(row["pid"])
+                pending.append(row["pid"])
+                total += row["resident_rss_bytes"]
+    return total if len(seen) > 1 else None
+
+
+def observed_chromium_call(call, snapshot, interval_s=.25):
+    """Use yourself's real proc observations; sampled RSS includes shared pages."""
+    root_pid = os.getpid()
+    peak = None
+    samples = skipped = 0
+    stopped = threading.Event()
+    # No attribution if the benchmark already shares its child process tree.
+    before = snapshot()
+    if not before["complete"] or descendant_rss(before, root_pid) is not None:
+        return call(), {"sampled_descendant_peak_rss_bytes": None, "samples": 0,
+                        "reason": "unobserved_or_nonisolated_baseline"}
+    def sample():
+        nonlocal peak, samples, skipped
+        while not stopped.is_set():
+            n = descendant_rss(snapshot(), root_pid)
+            if n is None:
+                skipped += 1
+            else:
+                samples += 1
+                peak = n if peak is None else max(peak, n)
+            stopped.wait(interval_s)
+    thread = threading.Thread(target=sample, daemon=True)
+    thread.start()
+    try:
+        value = call()
+    finally:
+        stopped.set()
+        thread.join()
+    return value, {"sampled_descendant_peak_rss_bytes": peak, "samples": samples,
+                   "skipped_samples": skipped, "interval_s": interval_s,
+                   "scope": "visible benchmark descendants; sum RSS (shared pages counted repeatedly); sampled, not exact peak"}
+
+
+def compare_precisions(root, btk, cases, conditions, repeat, executable, no_sandbox, yourself):
+    """Run the real uninstrumented modules via existing BTK CDP, one profile per sample."""
+    inputs = [{"id": c["id"], "premise": c["premise"], "hypotheses": c["plans"]["100"]["hypotheses"]}
+              for c in cases]
+    (root / "blank.html").write_text('<!doctype html><meta charset="utf-8">', encoding="utf-8")
+    (root / "runner.mjs").write_bytes(Path(__file__).with_name("workshop_benchmark_runner.mjs").read_bytes())
+    rows = []
+    with btk.serve_static(root) as url:
+        for rep in range(repeat):
+            ordered = list(conditions)
+            random.Random(rep).shuffle(ordered)
+            for condition in ordered:
+                try:
+                    code = ("import('./runner.mjs').then(m=>m.comparePrecision("
+                            + json.dumps(condition, allow_nan=False) + "," + json.dumps(inputs, ensure_ascii=False) + "))")
+                    value, rss = observed_chromium_call(
+                        lambda: btk.chrome_eval(url + "/blank.html", code, timeout_s=900,
+                                               executable=executable, no_sandbox=no_sandbox)["value"],
+                        yourself.process_rss_snapshot)
+                    value["rss_observation"] = rss
+                    if any(value[k] != condition[k] for k in ("dtype", "source", "nCtx")):
+                        raise ValueError("precision condition mismatch")
+                except Exception as exc:
+                    value = {**condition, "status": "failed", "rows": [], "error": str(exc),
+                             "judge_startup_ms": None, "llm_warm_ms": None, "combined_warm_ms": None,
+                             "total_process_peak_ram_bytes": None}
+                rows.append({**value, "rep": rep, "profile": "independent"})
+    return rows
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ('aoi','pswb','btk'): p.add_argument('--'+k,type=Path,required=True)
@@ -264,6 +404,9 @@ def main():
     p.add_argument('--verify-instrumentation',action='store_true',help='additional untimed original/observed score comparison and cache byte inventory')
     p.add_argument('--shared-browser',action='store_true',help='reuse browser asset cache, not workers, across levels')
     p.add_argument('--run-model',action='store_true',help='opt in to real model download and browser inference')
+    p.add_argument('--compare-precision',action='store_true',help='compare fp32/q8 on the same existing labeled pairs')
+    p.add_argument('--all-precisions',action='store_true',help='also try fixed community fp16/uint8/q4/bnb4/q4f16, NLI only')
+    p.add_argument('--runtime-json',type=Path,help='explicit PSWB runtime JSON (wllama, model, optional lite); joint contexts 1024/2048')
     p.add_argument('--makimono',type=Path,help='existing MAKIMONO checkout (read-only plan)')
     p.add_argument('--makimono-assets',type=Path,help='existing MAKIMONO receipt directory, no fetch')
     p.add_argument('--verified-model-manifest',type=Path,help='optional JSONL inventory of locally retained model files (path, bytes, sha256)')
@@ -271,6 +414,9 @@ def main():
     p.add_argument('--reference-runner-label',help='hypothetical runner wall-time estimate, NOT measured on that runner')
     a=p.parse_args()
     if a.repeat<=0: p.error('--repeat must be positive')
+    if (a.runtime_json or a.all_precisions) and not a.compare_precision: p.error('--runtime-json requires --compare-precision')
+    if a.compare_precision and (a.verify_instrumentation or a.shared_browser):
+        p.error('precision comparison uses original modules and independent browser profiles')
     if a.verify_instrumentation and not a.run_model: p.error('--verify-instrumentation requires --run-model')
     if a.runner_label and a.reference_runner_label: p.error('choose one energy estimate scope')
     if bool(a.makimono)!=bool(a.makimono_assets): p.error('provide both MAKIMONO arguments')
@@ -285,6 +431,27 @@ def main():
     result={'schema':'workshop-benchmark/1','sources':{k:git_id(v) for k,v in roots.items()},'environment':yourself.collect(),'spell':spell,'model_status':'not_measured','threshold':.5,'rows':[],'sessions':[]}
     with tempfile.TemporaryDirectory(prefix='buff-bench-') as tmp:
         root=Path(tmp); pswb.write_js(root)
+        if a.compare_precision:
+            runtime = json.loads(a.runtime_json.read_text()) if a.runtime_json else None
+            if a.runtime_json and (not isinstance(runtime, dict) or not all(
+                isinstance(runtime.get(k), str) and runtime[k] for k in ('wllama','model'))):
+                p.error('runtime JSON needs wllama and model')
+            conditions = precision_conditions(runtime, a.all_precisions)
+            result.update(schema='workshop-precision/1', source_modules={
+                name: sha((root/'js'/name).read_bytes()) for name in ('nli-judge.js','local-model.js','async-task.js')},
+                runtime=runtime, runtime_sha256=sha(a.runtime_json.read_bytes()) if a.runtime_json else None,
+                accuracy_scope='existing fictional workshop gold labels; threshold 0.5',
+                memory_scope='page JS heap plus sampled sum RSS of isolated benchmark descendants; exact total physical peak not measured',
+                runner_sha256=sha(Path(__file__).with_name('workshop_benchmark_runner.mjs').read_bytes()))
+            result['rows'] = compare_precisions(root,btk,cases,conditions,a.repeat,a.chromium,a.no_sandbox,yourself) if a.run_model else [
+                {**c,'rep':rep,'status':'not_measured','rows':[],'judge_startup_ms':None,'llm_warm_ms':None,
+                 'combined_warm_ms':None,'selective_release':None,'total_process_peak_ram_bytes':None}
+                for rep in range(a.repeat) for c in conditions]
+            statuses=[r['status'] for r in result['rows']]
+            result['model_status']='measured' if all(s=='measured' for s in statuses) else 'partial' if 'measured' in statuses else 'not_measured'
+            result['summary']=precision_summary(result['rows'],cases,metrics)
+            a.out.write_text(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False)+'\n',encoding='utf-8')
+            return
         judge=root/'js/nli-judge.js'; original=judge.read_text(); modified=instrument(original)
         judge.write_text(modified,encoding='utf-8')
         result['source_modules']={'judge_original_sha256':sha(original.encode()),'judge_instrumented_sha256':sha(modified.encode()),'judge_original_bytes':len(original.encode()),'async_task_bytes':(root/'js/async-task.js').stat().st_size}

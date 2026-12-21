@@ -68,3 +68,30 @@ CCCC実測: 元の仮説パック537 B、圧縮コンテナ379 B、可搬呪文5
 実電力量、ネットワーク完全な冷キャッシュの反復比較、標本外精度、Aoi/PSWBの統合後CIは未検証。新規モデル・依存・ワークフローはない。計装アンカーが変わった場合は停止する。
 
 参照: https://github.com/myon-bioinformatics/Aoi/pull/445 / https://github.com/myon-bioinformatics/PySaiyanWeBoo/pull/310 / https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/browser-modules.md / https://github.com/myon-bioinformatics/yourself / https://github.com/myon-bioinformatics/SakAnalytics / https://github.com/myon-bioinformatics/CaChereCyCle
+
+
+## #586: NLI・LLMの同時起動と量子化比較（2026-12-21）
+
+既存の架空10件・7仮説・正解ラベルを再利用し、PSWBの生成済み未計装モジュールをBTKの独立プロファイルで実行する。
+PSWBの#586差分適用済みチェックアウト、Aoi、BTKを用いる。明示の `--run-model` がない限りモデル・Workerを起動しない。
+
+```bash
+python -S scripts/workshop_benchmark.py --aoi . --pswb ../PySaiyanWeBoo --btk ../BrowserTestKit \
+  --out precision.json --compare-precision --runtime-json /path/to/approved-runtime.json --all-precisions --repeat 3 --run-model
+```
+
+`--runtime-json` は利用者が既存のPSWB設定から用意した `{"wllama":"…/","model":"…gguf","lite":"…gguf"}`（lite任意）である。
+指定しなければNLIのみ。実環境のメモリガードを迂回せず、fullが許可される場合だけ共同起動を測る。
+各NLI形式単独と、共同起動（q8、元fp32、同一community版fp32 × nCtx 1024/2048）でケースID・仮説IDを照合。
+同一community版fp32との対応比較により、配布元変更と量子化の影響を分離する。
+fp16/uint8/q4/bnb4/q4f16は明示指定の単独条件。int8はq8と同一LFS SHA-256のため重複計測しない。
+閾値0.5の対応正誤・最大絶対スコア差、NLI起動、LLM初回1トークンを含むwarm、両方のwarm、
+NLIのみ停止後のLLM応答、LLMのみ停止後のNLI Worker再利用を別記する。
+Page JS heapは参考値。yourself.process_rss_snapshot() を0.25秒間隔で用い、隔離されたBTK子孫の可視RSS総和のサンプル最大値・観測件数・欠測を別記する。共有ページを重複計上し、厳密な全物理RAMピークではない（未測定はnull）。
+CacheStorageは保存された応答本文のみで通信量やRAMと区別する。物理iOS/Safari動作は未測定。
+実測時は固定されたモデルURLを使い、ブラウザキャッシュや実行環境が違う観測を同一条件に混ぜない。
+
+固定版の配布ファイル一覧は確認済み:
+[community ca5daf3](https://huggingface.co/onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX/tree/ca5daf3d11b6c4b3143b1f4602a2edfb64c3ad7e/onnx);
+[original 0a71e92](https://huggingface.co/MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli/tree/0a71e92a985b6e1ad1828cf67ce9c459639c1dca/onnx)。
+モデルファイルの存在とWASMでの動作は別。2026-12-21の環境ではBTKのChromiumランチャーに実行本体がなく、q8/fp32の実モデル測定は未実施。上記12月17日の歴史的観測は今回の値ではない。

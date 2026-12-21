@@ -8,7 +8,7 @@ import unittest
 from scripts.workshop_benchmark import instrument, replace_once, CASES, KEYS, prepare, apply_energy_estimates
 
 # A syntax fixture for the exact insertion anchors, not a model implementation.
-ANCHORS='''async function loadJudge() {
+ANCHORS='''async function loadJudge(dtype, source) {
     const entailment = [0];
     const index = Number(entailment[0]);
     return async (question, hypotheses) => {
@@ -98,6 +98,80 @@ assert.equal(await runGroups(),true);
 assert.equal(checkpoints.length,2);
 assert.deepEqual(checkpoints.map(x=>x.rows.map(r=>r.worker_starts)),[[0,1],[1]]);
 assert.equal(globalThis.Worker,original);''')
+            subprocess.run(['node',str(root/'test.mjs')],check=True)
+
+
+
+class TestPrecisionComparison(unittest.TestCase):
+    def test_descendant_rss_scope(self):
+        from scripts.workshop_benchmark import descendant_rss
+        snapshot={"complete":True,"rows":[
+            {"pid":1,"ppid":0,"resident_rss_bytes":10},
+            {"pid":2,"ppid":1,"resident_rss_bytes":20},
+            {"pid":3,"ppid":2,"resident_rss_bytes":30},
+            {"pid":4,"ppid":3,"resident_rss_bytes":40},
+            {"pid":5,"ppid":1,"resident_rss_bytes":1000}]}
+        self.assertEqual(descendant_rss(snapshot,2),70)
+        self.assertIsNone(descendant_rss(snapshot,4))
+        self.assertIsNone(descendant_rss({**snapshot,"complete":False},2))
+
+    def test_conditions_and_missing_observations(self):
+        from scripts.workshop_benchmark import precision_conditions, precision_summary
+        from sakalib import metrics
+        cases=[{"id":"case","gold":{"a":1,"b":0}}]
+        conditions=precision_conditions({"wllama":"runtime","model":"model"}, True)
+        self.assertEqual(len(conditions),14)
+        self.assertNotIn("int8",{c["dtype"] for c in conditions})
+        self.assertEqual({c["nCtx"] for c in conditions},{None,1024,2048})
+        rows=[dict(c,rep=0,status="not_measured",rows=[]) for c in conditions]
+        summary=precision_summary(rows,cases,metrics)
+        self.assertTrue(all(v["paired_scores"]==0 and v["max_absolute_score_delta"] is None
+                            for v in summary.values()))
+        for r in rows:
+            if r["nCtx"] is None and r["source"]=="community" and r["dtype"] in ("fp32","q8"):
+                r.update(status="measured",rows=[{"id":"case","scores":{"a":.9 if r["dtype"]=="fp32" else .4,"b":.1}}])
+        comparison=precision_summary(rows,cases,metrics)["None/community:fp32/community:q8"]
+        self.assertEqual(comparison["paired_scores"],2)
+        self.assertAlmostEqual(comparison["max_absolute_score_delta"],.5)
+        rows[1]["rows"][0]["scores"]["a"]=float("nan")
+        with self.assertRaises(ValueError):
+            precision_summary(rows,cases,metrics)
+
+    @unittest.skipUnless(shutil.which('node'),'Node not available')
+    def test_precision_runner_mock_only(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);(root/'js').mkdir();(root/'package.json').write_text('{"type":"module"}')
+            shutil.copy(Path(__file__).resolve().parents[1]/'scripts'/'workshop_benchmark_runner.mjs',root/'runner.mjs')
+            (root/'js/nli-judge.js').write_text('export function createNliJudge(){throw Error("must inject mock")}')
+            (root/'test.mjs').write_text("""
+import assert from 'node:assert/strict';
+import {comparePrecision} from './runner.mjs';
+const events=[],cases=[{id:"one",premise:"q",hypotheses:{a:"h"}}];
+let level="full";
+const mock={
+ makeJudge({dtype,source}){events.push([dtype,source]);return {
+  warm:async()=>{events.push("judge warm")},close(){events.push("judge close")},
+  async score(){events.push("score");return {a:.9}}
+ }},
+ makeLocal(runtime,{nCtx,judge}){events.push(["context",nCtx]);
+  const gen=async()=>({output:"ok"});
+  gen.plan=()=>({level,n_ctx:nCtx});
+  gen.warm=async()=>{events.push("llm warm");await judge.warm()};
+  gen.unload=async(target="all")=>{events.push(target);if(target!=="llm")judge.close()};
+  return gen;
+ }
+};
+const row=await comparePrecision({dtype:"q8",source:"community",runtime:{},nCtx:1024},cases,mock);
+assert.equal(row.status,"measured");
+assert.equal(row.selective_release.llm_still_answers,true);
+assert.deepEqual(row.selective_release.nli_scores,{a:.9});
+assert.equal(row.total_process_peak_ram_bytes,null);
+assert.deepEqual(events,[["q8","community"],["context",1024],"llm warm","judge warm","score","nli","judge close","judge warm","llm","score","all","judge close"]);
+level="none";events.length=0;
+const blocked=await comparePrecision({dtype:"fp32",source:"original",runtime:{},nCtx:2048},cases,mock);
+assert.equal(blocked.status,"blocked");
+assert.deepEqual(events,[["fp32","original"],["context",2048]]);
+""")
             subprocess.run(['node',str(root/'test.mjs')],check=True)
 
 if __name__=='__main__':unittest.main()

@@ -67,3 +67,100 @@ export async function runGroups() {
     }
     return true;
 }
+
+// Opt-in precision comparison uses the unmodified generated PSWB modules.
+// The browser observes its own guard; never simulate extra memory for real weights.
+export async function comparePrecision(condition, cases, {makeJudge=createNliJudge, makeLocal=null}={}) {
+    const {dtype, source=dtype==="fp32"?"original":"community", runtime, nCtx}=condition;
+    if(runtime && !makeLocal) makeLocal=(await import('./js/local-model.js')).createLocalModel;
+    const judge=makeJudge({dtype,source});
+    let waking, judgeStartupMs=null, llmWarmMs=null;
+    const coordinated={
+        warm(){return waking??=(async()=>{
+            const begin=performance.now();await judge.warm();judgeStartupMs=performance.now()-begin;
+        })()},
+        close(){judge.close();waking=null}
+    };
+    const generate=runtime?makeLocal(runtime,{nCtx,judge:coordinated}):null;
+    const plan=generate?.plan()??null;
+    const out={dtype,source,nCtx:nCtx??null,plan,status:'not_measured',rows:[],judge_startup_ms:null,
+        llm_warm_ms:null,combined_warm_ms:null,selective_release:null,cache_files:null,
+        // JS heap does not include all native/WASM/worker allocations.
+        page_js_heap_bytes:{before:null,resident:null,after_llm:null,after_all:null},
+        total_process_peak_ram_bytes:null};
+    const heap=()=>{const n=globalThis.performance?.memory?.usedJSHeapSize;return Number.isFinite(n)&&n>0?n:null};
+    if(generate && plan.level!=='full'){out.status='blocked';out.error='actual browser guard did not admit full model';return out}
+    const messages=[{role:'user',content:'Reply with OK.'}], show=()=>{};
+    const originalWorker=globalThis.Worker;
+    let nliStarts=0, nliStops=0;
+    if(typeof originalWorker==="function"){
+        globalThis.Worker=new Proxy(originalWorker,{construct(target,args){
+            const worker=Reflect.construct(target,args);
+            if(String(args[0]).endsWith('/nli-judge.js')){
+                nliStarts++;
+                const terminate=worker.terminate.bind(worker);
+                worker.terminate=()=>{nliStops++;return terminate()};
+            }
+            return worker;
+        }});
+    }
+    try {
+        out.page_js_heap_bytes.before=heap();
+        const begin=performance.now();
+        if(generate){
+            await generate.warm(messages,show);llmWarmMs=performance.now()-begin;
+            if(!waking)throw Error('coordinated judge did not start');
+            await waking;
+            out.combined_warm_ms=performance.now()-begin;
+        } else await coordinated.warm();
+        out.judge_startup_ms=judgeStartupMs;out.llm_warm_ms=llmWarmMs;
+        out.page_js_heap_bytes.resident=heap();
+        for(const c of cases){
+            const start=performance.now(), scores=await judge.score(c.premise,c.hypotheses);
+            out.rows.push({id:c.id,scores,score_ms:performance.now()-start});
+        }
+        if(generate){
+            // Release NLI only first; LLM can still answer. Explicitly warm NLI again,
+            // then release only the LLM and check the same judge still answers.
+            const startCount=nliStarts, stopCount=nliStops;
+            await generate.unload('nli');
+            const {output}=await generate(messages,show,8);
+            const llmStillAnswers=typeof output==='string' && output.length>0;
+            const nliStopped=typeof originalWorker==="function"?nliStops===stopCount+1&&nliStarts===startCount:null;
+            await coordinated.warm();
+            const reopened=nliStarts;
+            await generate.unload('llm');
+            out.page_js_heap_bytes.after_llm=heap();
+            const c=cases[0], after=await judge.score(c.premise,c.hypotheses);
+            out.selective_release={llm_still_answers:llmStillAnswers,nli_stopped:nliStopped,
+                nli_worker_reused:typeof originalWorker==="function"?reopened===startCount+1&&nliStarts===reopened:null,
+                nli_scores:after,case_id:c.id};
+        }
+        out.status='measured';
+    } catch(e){out.error=String(e);out.status='failed'}
+    finally{
+        try {if(generate)await generate.unload();else coordinated.close()}
+        catch(e){out.cleanup_error=String(e);out.status='failed'}
+        out.page_js_heap_bytes.after_all=heap();
+        out.nli_worker_starts=typeof originalWorker==="function"?nliStarts:null;
+        out.nli_worker_stops=typeof originalWorker==="function"?nliStops:null;
+        if(typeof originalWorker==="function")globalThis.Worker=originalWorker;
+    }
+    // Model payload sizes are not memory or network transfer: decoded CacheStorage inventory only.
+    try{
+        const files=[];
+        for(const name of await caches.keys()){
+            const cache=await caches.open(name);
+            for(const req of await cache.keys()){
+                const response=await cache.match(req);
+                if(!response?.body){files.push({url:req.url.split('?')[0],bytes:null});continue}
+                const reader=response.body.getReader();let bytes=0;
+                try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength}}
+                finally{reader.releaseLock()}
+                files.push({url:req.url.split('?')[0],bytes});
+            }
+        }
+        out.cache_files=files;
+    }catch(e){out.cache_error=String(e)}
+    return out;
+}

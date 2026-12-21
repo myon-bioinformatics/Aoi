@@ -1,6 +1,6 @@
 """🧭 近い候補の保持（sakalib/neighbors.py）。旧比較コードを実行しない現行回帰。
 
-標準ライブラリだけ（docs/neighbor-retention.md）:
+標準ライブラリだけ（README.md#nearest-candidate-retention）:
 
     python -S -m unittest discover -s tests -p test_neighbor_retention.py -v
 """

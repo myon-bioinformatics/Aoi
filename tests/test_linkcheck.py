@@ -416,7 +416,7 @@ def test_cli_remote_404_stays_broken_under_strict(tmp_path):
     assert err["error"]["code"] == "broken" and err["exit"] == 1
 
 
-# ──── case-mismatch index (docs/link-case-index.md) ─────────────────────────────
+# ──── case-mismatch index (README.md#case-mismatch-link-lookup) ─────────────────────────────
 
 
 class LinkCaseIndexTests(unittest.TestCase):

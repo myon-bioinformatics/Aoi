@@ -284,6 +284,8 @@ Tests are in `tests/test_llama_container.py` (no network).
 
 ## Tests
 
+[Historical performance evidence: Case-mismatch link lookup](#case-mismatch-link-lookup).
+
 For the independent localci self-tests only, an [optional locked pytest-only environment](docs/nano-localci-tests.md) avoids installing Aoi research dependencies. It does not replace the complete Aoi-integrated suite below.
 
 Steps and tests use Aoi's top level (`cycles/`, `queryu/`, `sakanalytics/`, `blueprobe/`, `vendor/`, `scripts/`, `docs/`) by relative path. They are not tested standalone. On every run CI resolves main's SHA with `git ls-remote https://github.com/myon-bioinformatics/Aoi refs/heads/main`, checks it out, replaces its `nagoyaction/` with this repository's tree, and runs `nagoyaction/tests` with Aoi's settings. The resolved SHA is left in the job summary. With the same SHA, the bytes of `vendor/aoi/` are checked against Aoi's originals. A mismatch is a warning on pull requests and a failure on push to main and on schedule.
@@ -939,3 +941,35 @@ parallel/role contracts still run after another RFP check fails; the original
 failure is retained. Fixtures are synthetic and do not measure real CI speedup, browser
 appearance or tokenizer savings. No additional workflow, public page, runtime
 dependency or compatibility import is introduced.
+
+## Case-mismatch link lookup
+
+Local link checking lazily builds a lowercase-path index after the first missing
+exact path. Subsequent mismatches reuse it, including directory references.
+Exact-path checks, missing-path errors and output order remain unchanged. The
+first candidate encountered in the same tracked-path union remains the diagnostic
+for case-colliding names. No dependency/API changes or network requests added.
+
+```sh
+python -m pytest -q tests/test_linkcheck.py -k LinkCaseIndexTests
+python -S -m scripts.benchmark_link_case_index
+```
+
+The regression covers exact, case-mismatched, directory, absent and repeated links.
+The pinned-baseline benchmark verifies complete result equality on 2001 synthetic
+tracked files / 500 mismatched links. CPython 3.12.14/Linux, one warmup plus three
+alternating samples: median 90.235 → 2.709 ms. The original raw samples are in the TOON block below. This stresses repeated mismatches, not ordinary
+all-valid documents. The lazy index costs O(files) additional references/strings
+when needed; memory and full CI/build improvements are not measured or claimed.
+
+~~~toon performance-evidence
+baseline_sha: da68f374ad1ae7c786f926190b98c94920d91420
+files: 2001
+links: 500
+samples_ns:
+  baseline[3]: 84410095,91390762,90235110
+  indexed[3]: 2708871,3465240,2648411
+median_ns:
+  baseline: 90235110
+  indexed: 2708871
+~~~

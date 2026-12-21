@@ -667,6 +667,83 @@ def _kyoto_2012_errors(identity_error) -> dict[str, float]:
     return {
         "kyoto_2012_limit_error": limit_error,
         "kyoto_2012_range_error": range_error,
+        **_years_2011_2012_errors(identity_error),
+    }
+
+
+def _years_2011_2012_errors(identity_error) -> dict[str, float]:
+    counts = [8, 7, 6, 5, 4, 3, 2, 1]
+    probability = sum(count * count for count in counts) / (36 * 36)
+
+    matrices = []
+    for c in (2.5, 1.5):
+        b = 2.0 - 2.0 * c
+        det = -1.0 * c - b
+        if abs(abs(det) - 0.5) < 1e-12:
+            matrices.append((-1.0, b, c))
+
+    def ymax(x: float) -> float:
+        return math.sqrt((1.0 - 2.0 * x * x) / 32.0)
+
+    def ymin(x: float) -> float:
+        return 0.5 * x * x
+
+    # Midpoint slices are enough here; the closed forms are compared below.
+    v1 = 0.0
+    steps = 4000
+    for step in range(steps):
+        x = -0.5 + (step + 0.5) / steps
+        v1 += math.pi * (ymax(x) ** 2 - ymin(x) ** 2) / steps
+    a = 0.125
+    b = math.sqrt(2.0) / 8.0
+    v2 = 0.0
+    ymax = math.sqrt(2.0) / 8.0
+    for step in range(steps):
+        y = (step + 0.5) * ymax / steps
+        outer = min(math.sqrt(max(0.0, (1.0 - 32.0 * y * y) / 2.0)), math.sqrt(max(0.0, 2.0 * y)))
+        v2 += math.pi * outer * outer * ymax / steps
+    v2_closed = math.pi / 64.0 + (math.pi / 2.0) * ((b - 32.0 / 3.0 * b ** 3) - (a - 32.0 / 3.0 * a ** 3))
+
+    center = 4.0 / 3.0
+    radius = math.sqrt(2.0 / 3.0)
+    u = (1.0 / math.sqrt(2.0), -1.0 / math.sqrt(2.0), 0.0)
+    v = (1.0 / math.sqrt(6.0), 1.0 / math.sqrt(6.0), -2.0 / math.sqrt(6.0))
+    products = []
+    for step in range(3600):
+        theta = 2.0 * math.pi * step / 3600.0
+        point = []
+        for axis in range(3):
+            point.append(center + radius * (math.cos(theta) * u[axis] + math.sin(theta) * v[axis]))
+        products.append(point[0] * point[1] * point[2])
+
+    inequality_error = 0.0
+    samples = (
+        (0.6, 0.7),
+        (0.51, 0.99, 0.75),
+        (0.8, 0.8, 0.8, 0.8),
+    )
+    for values in samples:
+        left = 1.0
+        right = 1.0
+        for index, value in enumerate(values):
+            left *= 1.0 - value
+            right -= value / (2 ** index)
+        if not left > right:
+            inequality_error = 1.0
+
+    return {
+        "kyoto_2011_probability_error": identity_error(probability, 17.0 / 108.0),
+        "kyoto_2011_matrix_error": 0.0 if matrices == [(-1.0, -3.0, 2.5), (-1.0, -1.0, 1.5)] else 1.0,
+        "tokyo_2012_volume_error": _max_error(identity_error, [
+            (v1, 11.0 * math.pi / 480.0),
+            (v2, v2_closed),
+        ]),
+        "tokyo_2012_ratio_error": 0.0 if v2 < v1 else 1.0,
+        "kyoto_2011_product_error": _max_error(identity_error, [
+            (min(products), 50.0 / 27.0),
+            (max(products), 2.0),
+        ]),
+        "kyoto_2011_inequality_error": inequality_error,
     }
 
 
@@ -1104,6 +1181,15 @@ def ssis_row(calculus, identity_error) -> dict[str, float]:
                 - (-math.log(math.sqrt(2.0)) + math.atan(1.0))
             ),
         ),
+        "kyoto_2011_integral_error": identity_error(
+            calculus.integrate_simpson(
+                lambda x: (x + 1.0) * math.sqrt(max(0.0, 1.0 - 2.0 * x * x)),
+                0.0,
+                1.0 / math.sqrt(2.0),
+                steps=4000,
+            ),
+            1.0 / 6.0 + math.pi / (4.0 * math.sqrt(2.0)),
+        ),
     }
 
 
@@ -1168,6 +1254,12 @@ LOCAL_CHECKS = (
     ("KU15Q4", "kyoto_2015_cosine_error", 1e-6),
     ("KU12Q1a", "kyoto_2012_limit_error", 0.0),
     ("KU12Q3", "kyoto_2012_range_error", 1e-4),
+    ("KU11Q1a", "kyoto_2011_probability_error", 1e-12),
+    ("KU11Q2", "kyoto_2011_matrix_error", 0.0),
+    ("UT12Q3a", "tokyo_2012_volume_error", 1e-6),
+    ("UT12Q3b", "tokyo_2012_ratio_error", 0.0),
+    ("KU11Q5", "kyoto_2011_product_error", 1e-4),
+    ("KU11Q4", "kyoto_2011_inequality_error", 0.0),
 )
 SSIS_CHECKS = (
     ("UT26Q1a", "tokyo_2026_extremum_error", 0.0),
@@ -1181,4 +1273,5 @@ SSIS_CHECKS = (
     ("UT19Q1", "tokyo_2019_integral_error", 1e-6),
     ("KU19Q1b", "kyoto_2019_integral_error", 1e-6),
     ("KU12Q1b", "kyoto_2012_integral_error", 1e-6),
+    ("KU11Q1b", "kyoto_2011_integral_error", 1e-4),
 )

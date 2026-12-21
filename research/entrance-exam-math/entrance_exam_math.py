@@ -575,6 +575,13 @@ def _registered_conditions() -> list[str]:
     print(("OK" if square_free else "FAIL") + " CONTRA-TOKYO-2019-SQUARE assignments=79")
     if not square_free:
         failed.append("CONTRA-TOKYO-2019-SQUARE")
+    power_hits = condition_check.check_contra(
+        "m >= 1 and n >= 2 and m * (m + 1) == k ** n",
+        ["m=1..30", "n=2..5", "k=1..40"],
+    )
+    print(("OK" if power_hits["ok"] else "FAIL") + f" CONTRA-TOKYO-2012-POWER assignments={power_hits['checked']}")
+    if not power_hits["ok"]:
+        failed.append("CONTRA-TOKYO-2012-POWER")
     # Consecutive Tokyo 2017 terms stay at gcd 2; check the recurrence values directly.
     sequence_ok = True
     previous, current = 4, 18

@@ -738,3 +738,75 @@ paper = "science"
 statement = "For n from 1 to 79, (n^2 + 1)(5 n^2 + 9) is not a square."
 known = "not a square on the checked range"
 source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_19.html"
+
+[[problem]]
+id = "UT12Q3a"
+university = "tokyo"
+year = 2012
+paper = "science"
+statement = "The solid from rotating the region y >= x^2/2 and x^2/4 + 4 y^2 <= 1/8 about the x-axis has volume 11 pi / 480."
+known = "11 pi / 480"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_12.html"
+
+[[problem]]
+id = "UT12Q3b"
+university = "tokyo"
+year = 2012
+paper = "science"
+statement = "The y-axis volume of that solid is smaller than the x-axis volume."
+known = "V2 < V1"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_12.html"
+
+[[problem]]
+id = "UT12Q4"
+university = "tokyo"
+year = 2012
+paper = "science"
+statement = "In the checked range, no product of two consecutive positive integers is a perfect power with exponent from 2 to 5."
+known = "no such power in the checked range"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_12.html"
+
+[[problem]]
+id = "KU11Q1a"
+university = "kyoto"
+year = 2011
+paper = "science"
+statement = "Two independent draws of the smaller of two cards from 1 through 9 agree with probability 17/108."
+known = "17/108"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h23-eq"
+
+[[problem]]
+id = "KU11Q1b"
+university = "kyoto"
+year = 2011
+paper = "science"
+statement = "The integral of (x+1) sqrt(1-2 x^2) from 0 to 1/sqrt(2) equals 1/6 + pi/(4 sqrt(2))."
+known = "1/6 + pi/(4 sqrt(2))"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h23-eq"
+
+[[problem]]
+id = "KU11Q2"
+university = "kyoto"
+year = 2011
+paper = "science"
+statement = "The linear maps with matrix [[a, 1], [b, c]] that fix (1, 2) and send the axes to a triangle of area 1/2 are (a, b, c) = (-1, -3, 5/2) and (-1, -1, 3/2)."
+known = "(-1, -3, 5/2) and (-1, -1, 3/2)"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h23-eq"
+
+[[problem]]
+id = "KU11Q4"
+university = "kyoto"
+year = 2011
+paper = "science"
+statement = "For sample tuples with each entry strictly between 1/2 and 1, the product inequality in the problem holds."
+known = "the inequality holds on the checked samples"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h23-eq"
+
+[[problem]]
+id = "KU11Q5"
+university = "kyoto"
+year = 2011
+paper = "science"
+statement = "On the intersection of the sphere of radius sqrt(6) with the plane through (4,0,0), (0,4,0), and (0,0,4), the product xyz ranges from 50/27 to 2."
+known = "[50/27, 2]"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h23-eq"

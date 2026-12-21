@@ -358,6 +358,8 @@ with temporary_compressed(max_bytes=1 << 30) as data:
 
 ## Tests
 
+Historical measurements: [Latest-only query retention](#latest-only-query-retention).
+
 Cycle data (`cycles/`), blueprobe fixtures, and `nagoyaction/inbox` stay in Aoi. Tests check out the latest main of Aoi and BlueProbe and pass them in. CI resolves main's SHA with `git ls-remote` at run time and writes the resolved SHA to the job summary. To reproduce an old run, specify the ref in workflow_dispatch.
 
 ```sh
@@ -376,6 +378,41 @@ suite follow the newest Python 3.x, which is also the recommended version.
 For only the existing offline cache and local HTTP tests, the optional
 [`cache-test` profile](docs/nano-cache-tests.md) avoids installing NumPy.
 It is not a replacement for the full suite or the NumPy comparison tests.
+
+### Latest-only query retention
+
+Latest-only cache queries retain the last matching row and its manifest position
+per key rather than every matching history row. Sorting final positions preserves
+manifest order after filtering. `history=True` keeps the original full-history
+behavior. No dependencies or API changes. Source manifests are still fully parsed
+by `_rows`; this is not a streaming parser or a bound on total process memory.
+
+Run `python -m pytest -q tests/test_queryu_cache.py tests/test_fleet.py`.
+The current cache-query regression checks latest order, glob/status filtering,
+body-only behavior and full history. Full pytest runs in CI.
+
+The retired `scripts/benchmark_query_retention.py` re-executed old code via `exec(git show <old SHA>)`. It and its synthetic baseline fixture are no longer dependencies.
+[Historical receipt](#query-retention-measurement-toon):
+CPython 3.12.14/Linux, 100000 synthetic parsed rows / 100 keys, three traced runs:
+query-only temporary peak baseline 806776/806688/806688 bytes, current
+14040/8608/8608 bytes. Input rows and parsing allocations excluded. Unique-key workloads can pay for tuples
+and sorting; no general speedup, build-time improvement or total-RSS reduction
+is claimed.
+
+#### Query retention measurement (TOON)
+
+Original [JSON receipt](https://github.com/myon-bioinformatics/QueRyu/blob/0e6dbba24d0c53fcdc17d39f03c8751c5b27da6d/docs/query-retention-measurement.json); historical values, frozen by CI SHA-256.
+
+```toon
+baseline_sha: 4c59cb00ca2ba898573e4af95bc4a63492aa5eb9
+python: "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]"
+rows: 100000
+keys: 100
+peak_bytes:
+  baseline[3]: 806776,806688,806688
+  current[3]: 14040,8608,8608
+scope: query temporary allocations; manifest parsing and source rows excluded
+```
 
 ## Relationship with Aoi
 

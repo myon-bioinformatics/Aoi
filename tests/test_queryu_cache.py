@@ -683,7 +683,7 @@ def test_verify_cache_clean_and_corrupted(tmp_path, capsys):
     assert "selected no cached bodies" in captured.err
 
 
-# ──── query retention: latest-only query (docs/query-retention.md) ────────────────────────────────────────
+# ──── query retention: latest-only query (README.md#latest-only-query-retention) ────────────────────────────────────────
 
 class QueryRetentionTests(unittest.TestCase):
     def test_latest_order_filters_and_history(self):

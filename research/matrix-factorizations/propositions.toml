@@ -1,0 +1,31 @@
+# Four dense factorizations (pre-registered).
+# LU, QR least squares, SVD ellipse and best rank-1 copy, Cholesky.
+# No animation.
+
+[[proposition]]
+id = "MF1"
+statement = "部分ピボット付き LU は P A = L U を満たす"
+strength = "always"
+then = [{ col = "lu_error", op = "<", value = 1e-12 }]
+falsifier = "P A と L U が食い違えば見直す"
+
+[[proposition]]
+id = "MF2"
+statement = "QR は A = Q R で、Q の列は正規直交。最小二乗の残差は列空間に直交する"
+strength = "always"
+then = [{ col = "qr_error", op = "<", value = 1e-12 }]
+falsifier = "再構成、直交性、残差のどれかが外れれば見直す"
+
+[[proposition]]
+id = "MF3"
+statement = "SVD は単位円を特異値の楕円へ写し、ランク1の打ち切り誤差は捨てた特異値である"
+strength = "always"
+then = [{ col = "svd_error", op = "<", value = 1e-9 }]
+falsifier = "特異値、再構成、ランク1誤差のどれかが式と違えば見直す"
+
+[[proposition]]
+id = "MF4"
+statement = "対称正定値行列は A = L L^T と書ける"
+strength = "always"
+then = [{ col = "cholesky_error", op = "<", value = 1e-12 }]
+falsifier = "L L^T が A と違えば見直す"

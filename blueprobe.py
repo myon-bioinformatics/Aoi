@@ -21,6 +21,7 @@
   python blueprobe.py content PAGE   保存済み本文・代替テキスト・メディア宣言の観測
   \U0001f600 python blueprobe.py emoji PAGE      絵文字の位置と表記
   \U0001f310 python blueprobe.py web DIR         保存済み Web 観測とソース一覧
+  \U0001f9fc python blueprobe.py hygiene PAGE   CSS 重複・@layer 競合・title/landmark/img/head・inline module の重複と丸め
 
 DOM パターン表と、その判定に使う HTML 木もここにある。木は html.parser で組み立てる。
 
@@ -3232,6 +3233,346 @@ def _scripts_main(argv=None) -> int:
     return 0
 
 
+# --- hygiene: CSS / HTML / inline-script facts for audit-time regressions (#737). Facts only; no verdict. ---
+_CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+_CSS_IMPORTANT = re.compile(r"!\s*important\b", re.IGNORECASE)
+_CSS_BLOCK_AT = ("@media", "@supports", "@container", "@layer", "@scope", "@document", "@starting-style")
+
+
+def _css_rules(css: str):
+    """Yield (kind, prelude, body, context) for one stylesheet. ``context`` is the enclosing at-rule chain.
+
+    A small brace walker over comment-stripped text; strings are honoured so ``content:"{"`` does not
+    open a block. Declarations-only blocks are style rules; ``@keyframes``/``@font-face`` etc. keep their body
+    whole. Unbalanced input ends at the last complete rule and is reported by the caller as ``unbalanced``.
+    """
+    text = _CSS_COMMENT.sub("", css)
+    stack: list[str] = []
+    start = i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch in "\"'":
+            end = i + 1
+            while end < n and text[end] != ch:
+                end += 2 if text[end] == "\\" else 1
+            i = end + 1
+            continue
+        if ch == ";" and text[start:i].lstrip().startswith("@"):
+            statement = " ".join(text[start:i].split())
+            if statement.lower().startswith("@layer"):
+                yield "layer-statement", statement, "", tuple(stack)
+            start = i + 1
+        elif ch == "{":
+            prelude = " ".join(text[start:i].split())
+            low = prelude.lower()
+            if low.startswith(_CSS_BLOCK_AT) or (low.startswith("@") and not low.startswith(("@keyframes", "@-webkit-keyframes", "@font-face", "@page", "@property", "@counter-style", "@font-feature-values"))):
+                stack.append(prelude)
+                start = i + 1
+            else:
+                depth, j = 1, i + 1
+                while j < n and depth:
+                    c = text[j]
+                    if c in "\"'":
+                        k = j + 1
+                        while k < n and text[k] != c:
+                            k += 2 if text[k] == "\\" else 1
+                        j = k + 1
+                        continue
+                    depth += (c == "{") - (c == "}")
+                    j += 1
+                if depth:
+                    yield "unbalanced", prelude, text[i + 1:], tuple(stack)
+                    return
+                body = " ".join(text[i + 1:j - 1].split())
+                kind = "keyframes" if "keyframes" in low.split(" ", 1)[0] else "at-rule" if low.startswith("@") else "style"
+                yield kind, prelude, body, tuple(stack)
+                i = start = j
+                continue
+        elif ch == "}":
+            if stack:
+                stack.pop()
+            start = i + 1
+        i += 1
+    if text[start:].strip():
+        yield "unbalanced", " ".join(text[start:].split())[:120], "", tuple(stack)
+
+
+def _selector_list(prelude: str) -> list[str]:
+    """Split a selector list at top-level commas (``:is(a, b)`` stays one selector)."""
+    parts, depth, start = [], 0, 0
+    for i, ch in enumerate(prelude):
+        depth += (ch in "([") - (ch in ")]")
+        if ch == "," and depth == 0:
+            parts.append(prelude[start:i].strip())
+            start = i + 1
+    parts.append(prelude[start:].strip())
+    return [part for part in parts if part]
+
+
+def _css_layer(context) -> str | None:
+    for prelude in reversed(context):
+        if prelude.lower().startswith("@layer"):
+            return prelude[6:].strip() or "<anonymous>"
+    return None
+
+
+def observe_css_hygiene(html_or_css: str, *, max_records: int = 5000) -> dict:
+    """Record duplicate selectors, keyframes and layered/unlayered overlap in inline CSS. Facts only.
+
+    Input starting with ``<`` is HTML: every ``<style>`` element (outside ``template``) is one sheet in
+    source order; otherwise the text is one sheet. ``<link rel=stylesheet>`` is not fetched. For each
+    sheet: characters, style rules and ``!important`` count. Across sheets: the same selector repeated
+    under the same at-rule chain (``duplicate_selectors``), ``@keyframes`` repeated by name and identical
+    bodies under different names (content SHA-256, ``duplicate_keyframes``), and selectors present both
+    unlayered and inside ``@layer`` (``layer_overlaps``; unlayered rules win the cascade). Nothing is
+    judged an error, and comments are ignored.
+    """
+    if type(max_records) is not int or max_records < 1:
+        raise ValueError("max_records must be a positive integer")
+    if not isinstance(html_or_css, str) or len(html_or_css.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
+        raise ValueError("saved HTML/CSS exceeds byte limit")
+    is_html = html_or_css.lstrip().startswith("<")
+    if is_html:
+        tree = HtmlTree(html_or_css)
+        sheets = [node.text() for node in _walk_elements(tree.root)
+                  if node.tag == "style" and not any(a.tag == "template" for a in _ancestors(node))]
+    else:
+        sheets = [html_or_css]
+    bounded = _BoundedObservationRecords(max_records)
+    seen: dict[tuple, list[int]] = {}
+    layered: dict[str, set] = {}
+    unlayered: dict[str, list[int]] = {}
+    frames_by_name: dict[str, list[dict]] = {}
+    frames_by_hash: dict[str, list[dict]] = {}
+    unbalanced = 0
+    for index, css in enumerate(sheets):
+        rules = important = 0
+        for kind, prelude, body, context in _css_rules(css):
+            if kind == "unbalanced":
+                unbalanced += 1
+                continue
+            if kind == "keyframes":
+                name = prelude.split(None, 1)[1] if " " in prelude else ""
+                digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+                row = {"name": name, "sheet": index, "sha256": digest}
+                frames_by_name.setdefault(name, []).append(row)
+                frames_by_hash.setdefault(digest, []).append(row)
+                continue
+            if kind != "style":
+                continue
+            rules += 1
+            important += len(_CSS_IMPORTANT.findall(body))
+            layer = _css_layer(context)
+            for selector in _selector_list(prelude):
+                if not selector:
+                    continue
+                seen.setdefault((selector, context), []).append(index)
+                if layer is None:
+                    unlayered.setdefault(selector, []).append(index)
+                else:
+                    layered.setdefault(selector, set()).add(layer)
+        bounded.add({"index": index, "chars": len(css), "rules": rules, "important": important})
+    duplicates = [{"selector": sel, "context": list(ctx), "count": len(where), "sheets": where}
+                  for (sel, ctx), where in seen.items() if len(where) > 1]
+    duplicates.sort(key=lambda row: (row["selector"], row["context"]))
+    frame_rows = [{"by": "name", "key": name, "count": len(rows), "sheets": [r["sheet"] for r in rows],
+                   "distinct_bodies": len({r["sha256"] for r in rows})}
+                  for name, rows in frames_by_name.items() if len(rows) > 1]
+    frame_rows += [{"by": "content", "key": digest, "count": len(rows), "names": sorted({r["name"] for r in rows}),
+                    "sheets": [r["sheet"] for r in rows]}
+                   for digest, rows in frames_by_hash.items() if len({r["name"] for r in rows}) > 1]
+    overlaps = [{"selector": sel, "unlayered_sheets": unlayered[sel], "layers": sorted(layered[sel])}
+                for sel in sorted(set(unlayered) & set(layered))]
+    omitted = len(sheets) - len(bounded.records)
+    return {
+        "schema": "blueprobe-css-hygiene/1",
+        "scope": "inline-style-elements" if is_html else "stylesheet-text",
+        "source_sha256": hashlib.sha256(html_or_css.encode("utf-8")).hexdigest(),
+        "status": "truncated" if omitted else "observed" if sheets else "empty",
+        "complete": omitted == 0 and not unbalanced,
+        "omitted_records": omitted,
+        "sheets": len(sheets),
+        "unbalanced": unbalanced,
+        "duplicate_selectors": duplicates,
+        "duplicate_selector_extra": sum(row["count"] - 1 for row in duplicates),
+        "duplicate_keyframes": frame_rows,
+        "layer_overlaps": overlaps,
+        "records": bounded.records,
+    }
+
+
+def _ancestors(node):
+    parent = node.parent
+    while parent is not None:
+        yield parent
+        parent = parent.parent
+
+
+_TITLE_URL = re.compile(r"^(?:#\S*|[a-z][a-z0-9+.-]*:\S+|/\S*|\.\.?/\S*)$", re.IGNORECASE)
+_HYGIENE_LANDMARKS = ("header", "nav", "main", "footer")
+_HYGIENE_META_NAMES = ("description", "theme-color", "twitter:card")
+
+
+def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
+    """Record title, landmark, button, title-attribute, image and head-metadata facts. Facts only.
+
+    ``title``: each ``<title>`` text with characters, whitespace-only and emoji-only (xprobe's UTS #51
+    grammar via ``emoji_sequences``). ``landmarks``: element counts of header/nav/main/footer.
+    ``buttons_without_type``: ``<button>`` elements with no ``type`` attribute (they submit inside a form).
+    ``url_titles``: ``title`` attributes whose whole value is a fragment or URL (``#``, ``#x``, ``https:…``,
+    ``/x``). ``images``: counts of missing ``width``/``height``, ``loading=lazy``, ``decoding=async``,
+    ``alt=""`` and missing ``alt``. ``head``: description, ``og:*``, ``twitter:card``, canonical and
+    theme-color as name→count, values not kept. Template content is skipped.
+    """
+    if type(max_records) is not int or max_records < 1:
+        raise ValueError("max_records must be a positive integer")
+    if not isinstance(html, str) or len(html.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
+        raise ValueError("saved HTML exceeds byte limit")
+    tree = HtmlTree(html)
+    bounded = _BoundedObservationRecords(max_records)
+    titles, landmarks, head = [], Counter(), Counter()
+    buttons = untyped = 0
+    images = Counter()
+    url_titles = 0
+    for node_index, node in enumerate(_walk_elements(tree.root)):
+        if any(a.tag == "template" for a in _ancestors(node)):
+            continue
+        tag, attrs = node.tag, node.attributes
+        if tag == "title" and not any(a.tag == "svg" for a in _ancestors(node)):
+            text = node.text()
+            titles.append({"chars": len(text.strip()), "whitespace_only": not text.strip(),
+                           "emoji_only": _emoji_only(text.strip())})
+        if tag in _HYGIENE_LANDMARKS:
+            landmarks[tag] += 1
+        if tag == "button":
+            buttons += 1
+            if "type" not in attrs:
+                untyped += 1
+                bounded.add({"kind": "button-without-type", "node": node_index})
+        value = attrs.get("title")
+        if isinstance(value, str) and _TITLE_URL.match(value.strip()):
+            url_titles += 1
+            bounded.add({"kind": "url-title", "node": node_index, "tag": tag, "title": value.strip()[:200]})
+        if tag == "img":
+            images["total"] += 1
+            images["missing_width"] += "width" not in attrs
+            images["missing_height"] += "height" not in attrs
+            images["loading_lazy"] += (attrs.get("loading") or "").strip().lower() == "lazy"
+            images["decoding_async"] += (attrs.get("decoding") or "").strip().lower() == "async"
+            images["alt_empty"] += attrs.get("alt") == "" or ("alt" in attrs and attrs.get("alt") is None)
+            images["alt_missing"] += "alt" not in attrs
+        if tag == "meta":
+            key = (attrs.get("property") or attrs.get("name") or "").strip().lower()
+            if key in _HYGIENE_META_NAMES or key.startswith("og:"):
+                head[key] += 1
+        if tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
+            head["canonical"] += 1
+    omitted = untyped + url_titles - len(bounded.records)
+    return {
+        "schema": "blueprobe-html-hygiene/1",
+        "scope": "static-html",
+        "source_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
+        "status": "truncated" if omitted else "observed",
+        "complete": omitted == 0,
+        "omitted_records": omitted,
+        "titles": titles,
+        "landmarks": {tag: landmarks[tag] for tag in _HYGIENE_LANDMARKS},
+        "buttons": buttons,
+        "buttons_without_type": untyped,
+        "url_titles": url_titles,
+        "images": {key: images[key] for key in ("total", "missing_width", "missing_height", "loading_lazy",
+                                                 "decoding_async", "alt_empty", "alt_missing")},
+        "head": dict(sorted(head.items())),
+        "records": bounded.records,
+    }
+
+
+_JS_COMMENT = re.compile(r"/\*.*?\*/|(?<![:\\\"'])//[^\n]*", re.DOTALL)
+_JS_HELPER = re.compile(
+    r"(?m)^[ \t]*(?:export[ \t]+)?(?:(?:async[ \t]+)?function\*?[ \t]+([A-Za-z_$][\w$]*)[ \t]*\("
+    r"|(?:const|let|var)[ \t]+([A-Za-z_$][\w$]*)[ \t]*=[ \t]*(?:async[ \t]+)?(?:function\b|\([^()]*\)[ \t]*=>|[A-Za-z_$][\w$]*[ \t]*=>))")
+_JS_SET_PROPERTY = re.compile(r"\.setProperty\(\s*(['\"`])(--[^'\"`]+)\1\s*,")
+
+
+def _call_argument(text: str, start: int) -> str:
+    depth, i = 1, start
+    while i < len(text) and depth:
+        depth += (text[i] in "([{") - (text[i] in ")]}")
+        i += 1
+    return text[start:i - 1] if depth == 0 else text[start:]
+
+
+def observe_inline_scripts(html: str, *, max_records: int = 5000) -> dict:
+    """Record helpers defined in more than one inline module script and unrounded custom-property writes.
+
+    ``duplicate_helpers``: names declared at line start by ``function``, or ``const/let/var`` bound to a
+    function or arrow, in two or more inline ``<script type="module">`` elements (source order indexes).
+    ``set_property``: each ``.setProperty('--name', value)`` call in any inline script, with
+    ``rounded`` true when its value expression contains ``.toFixed(`` or ``Math.round(``. Regex reading of
+    comment-stripped source, so string contents can match; the code is not executed or parsed as JS.
+    """
+    if type(max_records) is not int or max_records < 1:
+        raise ValueError("max_records must be a positive integer")
+    if not isinstance(html, str) or len(html.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
+        raise ValueError("saved HTML exceeds byte limit")
+    tree = HtmlTree(html)
+    bounded = _BoundedObservationRecords(max_records)
+    helpers: dict[str, list[int]] = {}
+    modules = writes = unrounded = 0
+    for index, node in enumerate(n for n in _walk_elements(tree.root) if n.tag == "script" and "src" not in n.attributes):
+        kind = (node.attributes.get("type") or "").strip().lower()
+        if kind not in ("", "module", "text/javascript", "application/javascript"):
+            continue
+        source = _JS_COMMENT.sub("", node.text())
+        if kind == "module":
+            modules += 1
+            for name in {a or b for a, b in _JS_HELPER.findall(source)}:
+                helpers.setdefault(name, []).append(index)
+        for match in _JS_SET_PROPERTY.finditer(source):
+            value = " ".join(_call_argument(source, match.end()).split())
+            rounded = ".toFixed(" in value or "Math.round(" in value
+            writes += 1
+            unrounded += not rounded
+            bounded.add({"kind": "set-property", "script": index, "property": match.group(2),
+                         "rounded": rounded, "value": value[:200]})
+    duplicates = [{"name": name, "count": len(where), "scripts": where}
+                  for name, where in sorted(helpers.items()) if len(where) > 1]
+    omitted = writes - len(bounded.records)
+    return {
+        "schema": "blueprobe-inline-scripts/1",
+        "scope": "static-inline-scripts",
+        "source_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
+        "status": "truncated" if omitted else "observed",
+        "complete": omitted == 0,
+        "omitted_records": omitted,
+        "module_scripts": modules,
+        "duplicate_helpers": duplicates,
+        "set_property_calls": writes,
+        "set_property_unrounded": unrounded,
+        "records": bounded.records,
+    }
+
+
+def _hygiene_main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="blueprobe.py hygiene",
+                                 description="🧼 CSS / HTML / inline-script hygiene facts in saved HTML, offline")
+    ap.add_argument("path", type=Path, help="HTML, CSS or btk-browser-dom/1 / html-snapshot/1 JSON")
+    ap.add_argument("--part", choices=("css", "html", "scripts"), action="append",
+                    help="observe only this part (repeatable; default all three)")
+    ap.add_argument("--max-records", type=int, default=5000)
+    args = ap.parse_args(argv)
+    observers = {"css": observe_css_hygiene, "html": observe_html_hygiene, "scripts": observe_inline_scripts}
+    try:
+        text, _url = _read_saved_dom(args.path)
+        report = {part: observers[part](text, max_records=args.max_records) for part in args.part or observers}
+    except (OSError, ValueError, RecursionError, UnicodeDecodeError) as error:
+        print(f"hygiene: {error}", file=sys.stderr)
+        return 2
+    print(json.dumps(report, ensure_ascii=False, indent=1))
+    return 0
+
+
 content = SimpleNamespace(observe=_content_observe, main=_content_main)
 assets = SimpleNamespace(observe=_assets_observe, observe_capture=_assets_observe_capture, main=_assets_main)
 scripts = SimpleNamespace(observe=_scripts_observe, main=_scripts_main)
@@ -3242,15 +3583,16 @@ names = SimpleNamespace(observe=_names_observe, observe_capture=_names_observe_c
 headings = SimpleNamespace(observe=_headings_observe, observe_capture=_headings_observe_capture, summarize=_headings_summarize, main=_headings_main)
 locale = SimpleNamespace(observe=_locale_observe, find_non_english=find_non_english, filter_items=filter_locale_items, main=_locale_main)
 web = SimpleNamespace(observe=_web_observe, source_inventory=source_inventory, main=_web_main)
+hygiene = SimpleNamespace(observe_css=observe_css_hygiene, observe_html=observe_html_hygiene, observe_scripts=observe_inline_scripts, main=_hygiene_main)
 
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     tool = globals().get(argv[0]) if argv else None
-    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / scripts / content / emoji / locale / web
+    if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / scripts / content / emoji / locale / web / hygiene
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="\U0001f50e 取得済みページをオフラインで再解析する",
-                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · scripts · content · \U0001f600 emoji · \U0001f310 locale · web "
+                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · scripts · content · \U0001f600 emoji · \U0001f310 locale · web · \U0001f9fc hygiene "
                                         "（python blueprobe.py <tool> --help）")
     ap.add_argument("url", nargs="?", help="HTTP(S) URL to fetch and classify with curl")
     ap.add_argument("--source", help="取得元モジュール名 (例: html_source)")

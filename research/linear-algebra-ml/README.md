@@ -2,7 +2,7 @@
 
 X [@pythonpr](https://x.com/pythonpr) の Linear algebra for ML 図解から取り出した**数学的恒等式**を、物理エンジンや学習ランの前に命題として固定する。
 
-- ここ（Aoi research）は命題の事前登録と、stdlib のみによる判定（numpy なし）
+- ここ（Aoi research）は命題の事前登録と判定。SVD と最小二乗は PythDRagoras の `svd` / `lstsq` を呼び、同じ分解を手元に持たない
 - sigmoid / ReLU は再検査しない（`research/sigmoid-neuron`、`research/deep-learning-formulas`）
 - ネットワーク学習の離散ランは FFSS の役割ではない
 

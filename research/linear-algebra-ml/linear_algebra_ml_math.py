@@ -11,6 +11,13 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "pythdragoras"))
+
+from pythdragoras import lstsq, svd  # noqa: E402
 
 
 def mat_mul(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
@@ -45,74 +52,6 @@ def inv2(a: list[list[float]]) -> list[list[float]]:
     if abs(d) < 1e-15:
         raise ValueError("singular")
     return [[a[1][1] / d, -a[0][1] / d], [-a[1][0] / d, a[0][0] / d]]
-
-
-def svd2(a: list[list[float]]) -> tuple[list[list[float]], list[float], list[list[float]]]:
-    """Thin SVD for a real 2×2 matrix via AᵀA eigendecomposition.
-
-    Returns U (2×2), singular values (σ1≥σ2≥0), Vᵀ (2×2) with A = U Σ Vᵀ.
-    """
-    at = transpose(a)
-    ata = mat_mul(at, a)
-    # Eigenvalues of AᵀA: roots of λ² - tr λ + det = 0
-    tr = ata[0][0] + ata[1][1]
-    det = det2(ata)
-    disc = max(0.0, tr * tr - 4.0 * det)
-    root = math.sqrt(disc)
-    l1 = 0.5 * (tr + root)
-    l2 = 0.5 * (tr - root)
-    s1 = math.sqrt(max(0.0, l1))
-    s2 = math.sqrt(max(0.0, l2))
-
-    def eigvec(lam: float) -> list[float]:
-        # (AᵀA - λI) v = 0
-        m00 = ata[0][0] - lam
-        m01 = ata[0][1]
-        m10 = ata[1][0]
-        m11 = ata[1][1] - lam
-        # Prefer the row with larger norm
-        if abs(m00) + abs(m01) >= abs(m10) + abs(m11):
-            # m00 v0 + m01 v1 = 0
-            if abs(m01) >= abs(m00) and abs(m01) > 1e-15:
-                v = [1.0, -m00 / m01]
-            elif abs(m00) > 1e-15:
-                v = [-m01 / m00, 1.0]
-            else:
-                v = [1.0, 0.0]
-        else:
-            if abs(m11) >= abs(m10) and abs(m11) > 1e-15:
-                v = [1.0, -m10 / m11]
-            elif abs(m10) > 1e-15:
-                v = [-m11 / m10, 1.0]
-            else:
-                v = [0.0, 1.0]
-        nrm = math.hypot(v[0], v[1])
-        return [v[0] / nrm, v[1] / nrm]
-
-    v1 = eigvec(l1)
-    # Orthonormal partner for 2D
-    v2 = [-v1[1], v1[0]]
-    # Ensure v2 is eigenvector for l2 (flip if needed)
-    ata_v2 = mat_vec(ata, v2)
-    if sum(ata_v2[i] * v2[i] for i in range(2)) < 0 and l2 > 1e-15:
-        v2 = [-v2[0], -v2[1]]
-    vt = [v1, v2]  # rows of Vᵀ
-    # U columns: u_i = A v_i / σ_i (or orthonormal completion if σ≈0)
-    u_cols: list[list[float]] = []
-    for sigma, v in ((s1, v1), (s2, v2)):
-        av = mat_vec(a, v)
-        if sigma > 1e-12:
-            u_cols.append([av[0] / sigma, av[1] / sigma])
-        else:
-            # Any unit vector orthogonal to previous
-            if u_cols:
-                prev = u_cols[0]
-                u_cols.append([-prev[1], prev[0]])
-            else:
-                u_cols.append([1.0, 0.0])
-    # Fix orientation so det(U) and reconstruction stay consistent
-    u = [[u_cols[0][0], u_cols[1][0]], [u_cols[0][1], u_cols[1][1]]]
-    return u, [s1, s2], vt
 
 
 def frobenius(a: list[list[float]], b: list[list[float]]) -> float:
@@ -187,9 +126,9 @@ def unit_row() -> dict[str, float]:
         abs(av5[1] - 5.0 * v5[1]),
     )
 
-    # L7: SVD reconstruction A ≈ U Σ Vᵀ
+    # L7: SVD reconstruction A ≈ U Σ Vᵀ, from PythDRagoras
     a_svd = [[3.0, 1.0], [1.0, 2.0]]
-    u, sigmas, vt = svd2(a_svd)
+    u, sigmas, vt = svd(a_svd)
     sigma_mat = [[sigmas[0], 0.0], [0.0, sigmas[1]]]
     recon = mat_mul(mat_mul(u, sigma_mat), vt)
     svd_error = frobenius(recon, a_svd)
@@ -199,11 +138,9 @@ def unit_row() -> dict[str, float]:
     # A = [[1,0],[1,1],[1,2]], b=[1,2,2]
     a_ls = [[1.0, 0.0], [1.0, 1.0], [1.0, 2.0]]
     b_ls = [1.0, 2.0, 2.0]
+    x_hat = lstsq(a_ls, b_ls)
     ata = mat_mul(transpose(a_ls), a_ls)
     atb = mat_vec(transpose(a_ls), b_ls)
-    # Solve 2×2: ata x = atb
-    x_hat = mat_vec(inv2(ata), atb)
-    # Residual of normal equations
     lhs = mat_vec(ata, x_hat)
     normal_error = max(abs(lhs[0] - atb[0]), abs(lhs[1] - atb[1]))
     # Known closed form for this toy: x̂ = (7/6, 1/2)

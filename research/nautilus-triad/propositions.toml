@@ -1,0 +1,23 @@
+# Nautilus Triad identities printed by the animation (pre-registered).
+# The spiral growth rate is not printed. No audio. No animation.
+
+[[proposition]]
+id = "NT1"
+statement = "3、5、7 の声は、1小節をそれぞれの等分で割る"
+strength = "always"
+then = [{ col = "subdivision_error", op = "<", value = 1e-12 }]
+falsifier = "分割が等間隔でなければ見直す"
+
+[[proposition]]
+id = "NT2"
+statement = "3、5、7 の歩幅の最小公倍数は 105 で、3声は小節の終わりに揃う"
+strength = "always"
+then = [{ col = "meet_error", op = "<", value = 1e-12 }]
+falsifier = "最小公倍数か割り切れ方が違えば見直す"
+
+[[proposition]]
+id = "NT3"
+statement = "表示の中心距離 rA+rB = rB+rC = a(1+R) では、二つの間隔が等しい"
+strength = "always"
+then = [{ col = "distance_error", op = "<", value = 1e-12 }]
+falsifier = "二つの中心距離が一致しなければ見直す"

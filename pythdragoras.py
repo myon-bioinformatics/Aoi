@@ -14,6 +14,7 @@
                                           別の線形基底への係数変換と、重心座標の標点
   📐 pinhole_project / pinhole_intrinsics_from_image
                                           ピンホール投影と、画像サイズからの焦点距離
+  📐 lu / qr / cholesky                     部分ピボット付き LU、薄い QR、対称正定値のコレスキー
   📏 overlap_bounds(X, rank, stages)          行どうしの内積の近似と、Cauchy–Schwarz で示せる誤差幅
   🔝 mcc_upper(...)                           tp・fp が区間にあるときの MCC の上限
   🔢 to_bits / or_counts                      0/1 の列を整数のビット列にして、OR の tp・fp を popcount で数える
@@ -403,6 +404,104 @@ def svd(A) -> tuple[list[list[float]], list[float], list[list[float]]]:
     if transposed:
         return _t(Vt), S, _t(U)
     return U, S, Vt
+
+
+def lu(A) -> tuple[list[list[float]], list[list[float]], list[list[float]]]:
+    """Partial-pivot LU: returns P, L, U with P A = L U.
+
+    P is a permutation matrix, L is unit lower triangular, U is upper
+    triangular. A zero pivot after the row swap means the matrix is singular.
+    """
+    A = _matrix(A)
+    n = len(A)
+    if len(A[0]) != n:
+        raise ValueError("LU needs a square matrix")
+    U = [row[:] for row in A]
+    L = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
+    perm = list(range(n))
+    for k in range(n):
+        pivot = max(range(k, n), key=lambda i: abs(U[i][k]))
+        if abs(U[pivot][k]) <= 1e-15:
+            raise ValueError("matrix is singular for LU")
+        if pivot != k:
+            U[k], U[pivot] = U[pivot], U[k]
+            perm[k], perm[pivot] = perm[pivot], perm[k]
+            for j in range(k):
+                L[k][j], L[pivot][j] = L[pivot][j], L[k][j]
+        for i in range(k + 1, n):
+            L[i][k] = U[i][k] / U[k][k]
+            for j in range(k, n):
+                U[i][j] -= L[i][k] * U[k][j]
+            U[i][k] = 0.0
+    P = [[1.0 if perm[i] == j else 0.0 for j in range(n)] for i in range(n)]
+    return P, L, U
+
+
+def qr(A) -> tuple[list[list[float]], list[list[float]]]:
+    """Thin Householder QR for a matrix with at least as many rows as columns.
+
+    Returns Q (m×n) with orthonormal columns and R (n×n) upper triangular,
+    so A = Q R. A zero column, or a dependent column, is rejected.
+    """
+    A = _matrix(A)
+    m, n = len(A), len(A[0])
+    if m < n:
+        raise ValueError("QR needs at least as many rows as columns")
+    R = [row[:] for row in A]
+    reflectors = []
+    for k in range(n):
+        column = [R[i][k] for i in range(k, m)]
+        norm = math.sqrt(math.fsum(value * value for value in column))
+        if norm <= 1e-15:
+            raise ValueError("QR needs linearly independent columns")
+        sign = 1.0 if column[0] >= 0.0 else -1.0
+        column[0] += sign * norm
+        scale = math.sqrt(math.fsum(value * value for value in column))
+        vector = [value / scale for value in column]
+        reflectors.append(vector)
+        for j in range(k, n):
+            dot = math.fsum(vector[i - k] * R[i][j] for i in range(k, m))
+            for i in range(k, m):
+                R[i][j] -= 2.0 * dot * vector[i - k]
+        for i in range(k + 1, m):
+            R[i][k] = 0.0
+    Q = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(m)]
+    for k in range(n - 1, -1, -1):
+        vector = reflectors[k]
+        for j in range(n):
+            dot = math.fsum(vector[i - k] * Q[i][j] for i in range(k, m))
+            for i in range(k, m):
+                Q[i][j] -= 2.0 * dot * vector[i - k]
+    thin_R = [R[i][:n] for i in range(n)]
+    return Q, thin_R
+
+
+def cholesky(A) -> list[list[float]]:
+    """Lower-triangular Cholesky factor L with A = L L^T.
+
+    A must be square and symmetric positive definite. A non-positive pivot
+    raises ValueError.
+    """
+    A = _matrix(A)
+    n = len(A)
+    if len(A[0]) != n:
+        raise ValueError("Cholesky needs a square matrix")
+    for i in range(n):
+        for j in range(i):
+            if abs(A[i][j] - A[j][i]) > 1e-12:
+                raise ValueError("Cholesky needs a symmetric matrix")
+    L = [[0.0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(i + 1):
+            total = math.fsum(L[i][k] * L[j][k] for k in range(j))
+            if i == j:
+                pivot = A[i][i] - total
+                if pivot <= 1e-15:
+                    raise ValueError("matrix is not positive definite")
+                L[i][j] = math.sqrt(pivot)
+            else:
+                L[i][j] = (A[i][j] - total) / L[j][j]
+    return L
 
 
 def lstsq(A, b) -> list[float]:

@@ -14,7 +14,12 @@ SSIS = Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT",
 
 def _run(script: Path, *extra: str) -> subprocess.CompletedProcess:
     cmd = [sys.executable, "-S", str(script), "--check", *extra]
-    return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    if "--ssis" in extra:
+        # The existing JUnit lane retains stderr, including successful diagnostics.
+        sys.stderr.write(result.stdout)
+        sys.stderr.write(result.stderr)
+    return result
 
 
 class EinsteinPredictionsResearchTests(unittest.TestCase):

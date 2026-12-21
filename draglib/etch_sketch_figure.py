@@ -33,15 +33,12 @@ def _validate_color(name: str, value: str) -> str:
     return value
 
 
-def _build_segment_paths(
+def _parse_samples(
     samples: list[dict[str, float]],
     width: float,
     height: float,
-) -> list[tuple[str, float]]:
-    """Group consecutive sample coordinates into SVG polyline path strings by visibility."""
-    if not samples:
-        return []
-
+) -> tuple[list[tuple[float, float, float]], list[float] | None]:
+    """Validated (x, y, visibility) per sample, clamped to the glass, and FFSS erase amounts (None if absent)."""
     parsed: list[tuple[float, float, float]] = []
     erases: list[float] = []
     canonical = any(isinstance(item, dict) and "erase_amount" in item for item in samples)
@@ -61,21 +58,45 @@ def _build_segment_paths(
             if not 0.0 <= erase <= 1.0:
                 raise ValueError(f"erase_amount must be in [0.0, 1.0], got {erase!r}")
             erases.append(erase)
+    return parsed, erases if canonical else None
 
-    if canonical:
+
+def _strokes(parsed: list[tuple[float, float, float]]) -> list[tuple[tuple[float, float], tuple[float, float], int, float]]:
+    """✏️ (start, end, frame drawn, visibility when drawn) for each move, in draw order."""
+    return [(parsed[i - 1][:2], parsed[i][:2], i, parsed[i][2])
+            for i in range(1, len(parsed)) if parsed[i - 1][:2] != parsed[i][:2]]
+
+
+def _survival(erases: list[float], frame: int) -> list[float]:
+    """🫨 survival[k]: the share of a stroke drawn at frame k left at ``frame``; a shake erases strokes drawn
+    before it, not its own frame's or later ones. One backward pass."""
+    after = [0.0] * len(erases)
+    left = 1.0
+    for k in range(frame, -1, -1):
+        after[k] = left
+        left *= 1.0 - erases[k]
+    return after
+
+
+def _build_segment_paths(
+    samples: list[dict[str, float]],
+    width: float,
+    height: float,
+) -> list[tuple[str, float]]:
+    """Group consecutive sample coordinates into SVG polyline path strings by visibility."""
+    if not samples:
+        return []
+
+    parsed, erases = _parse_samples(samples, width, height)
+    if erases is not None:
         # FFSS reports a shake as a stationary event after drawing. Apply it
-        # to prior strokes, not future strokes. Traverse backward once.
-        survival = 1.0
-        strokes: list[tuple[tuple[float, float], tuple[float, float], float]] = []
-        for index in range(len(parsed) - 1, 0, -1):
-            x, y, vis = parsed[index]
-            start = parsed[index - 1][:2]
-            end = (x, y)
-            if start != end and vis * survival > 0.0:
-                strokes.append((start, end, vis * survival))
-            survival *= 1.0 - erases[index]
+        # to prior strokes, not future strokes.
+        after = _survival(erases, len(erases) - 1)
         runs: list[tuple[list[tuple[float, float]], float]] = []
-        for start, end, opacity in reversed(strokes):
+        for start, end, drawn, vis in _strokes(parsed):
+            opacity = vis * after[drawn]
+            if opacity <= 0.0:
+                continue
             if runs and runs[-1][0][-1] == start and runs[-1][1] == opacity:
                 runs[-1][0].append(end)
             else:
@@ -142,3 +163,69 @@ def etch_sketch_svg(
         f"{path_tags}"
         "</svg>"
     )
+
+
+def etch_sketch_layers(
+    samples: list[dict[str, float]],
+    *,
+    width: float = 400.0,
+    height: float = 300.0,
+    columns: int | None = None,
+    rows: int | None = None,
+    frame: int | None = None,
+) -> dict:
+    """🗂️ Composition contract of an FFSS trace: stroke layer + 2D powder density layer at one frame.
+
+    ✏️ ``strokes`` keep each move's geometry once, with the frame it was drawn at and its visibility then;
+    🫨 ``erase`` keeps each frame's shake. Together they are the progressive-erase frames: any frame's
+    ``opacity`` comes from one pass over ``erase``, so a replay stores O(strokes + frames), not an image per
+    frame. 🗺️ ``density`` is the powder coverage per glass cell (1 = powder, 0 = bare glass) at ``frame``
+    (the last by default): a cell takes its most visible stroke, ``column = floor(x / width * columns)``
+    and a stroke on the wall (x = width) lands in the last column, the same cells as SSIS's
+    ``etch_powder_field_state``. Strokes drawn after ``frame`` have opacity 0. 📏 Cells are about 8 px unless
+    ``columns`` / ``rows`` are given.
+    """
+    w = _validate_positive("width", width)
+    h = _validate_positive("height", height)
+    columns = max(1, round(w / 8)) if columns is None else columns
+    rows = max(1, round(h / 8)) if rows is None else rows
+    for name, value in (("columns", columns), ("rows", rows)):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{name} must be an int >= 1, got {value!r}")
+    parsed, erases = _parse_samples(samples, w, h)
+    erases = erases or [0.0] * len(parsed)
+    last = len(parsed) - 1
+    if frame is None:
+        frame = last
+    elif isinstance(frame, bool) or not isinstance(frame, int) or not 0 <= frame <= last:
+        raise ValueError(f"frame must be an int in [0, {last}], got {frame!r}")
+
+    strokes = _strokes(parsed)
+    after = _survival(erases, frame) if frame >= 0 else []
+    opacity = [vis * after[drawn] if drawn <= frame else 0.0 for _, _, drawn, vis in strokes]
+
+    visible = [[0.0] * columns for _ in range(rows)]
+    cell = min(w / columns, h / rows) / 2.0
+    for ((x0, y0), (x1, y1), _, _), op in zip(strokes, opacity):
+        if op <= 0.0:
+            continue
+        steps = max(1, math.ceil(math.hypot(x1 - x0, y1 - y0) / cell))
+        for i in range(steps + 1):
+            t = i / steps
+            col = min(columns - 1, int((x0 + (x1 - x0) * t) / w * columns))
+            row = min(rows - 1, int((y0 + (y1 - y0) * t) / h * rows))
+            visible[row][col] = max(visible[row][col], op)
+
+    return {
+        "schema": "etch-sketch-layers/1",
+        "width": w,
+        "height": h,
+        "columns": columns,
+        "rows": rows,
+        "frame": frame if frame >= 0 else None,
+        "strokes": [{"from": list(a), "to": list(b), "frame": drawn, "visibility": vis}
+                    for a, b, drawn, vis in strokes],
+        "erase": erases,
+        "opacity": opacity,
+        "density": [[1.0 - v for v in line] for line in visible],
+    }

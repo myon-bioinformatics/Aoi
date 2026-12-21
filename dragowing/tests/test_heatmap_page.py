@@ -58,17 +58,49 @@ def test_page_uses_pswb_parts(page_html):
     assert "https://myon-bioinformatics.github.io/tools/#image-studio" not in html and "/tools/ironmate/" not in html
 
 
-def test_cell_table_is_compact_and_stats_round_to_two_places(page_html):
-    """🧮 #746: the table keeps its own width (48px reference column, 80px data columns) instead of stretching uneven
-    columns across the panel, and 平均 / 中央値 reads 3.33 / 2.50 on one line like the other tiles."""
+def test_cell_table_is_compact(page_html):
+    """The declared table widths are compact; actual layout needs a browser."""
     css = page_html[page_html.index(".hm-cells{width:auto}"):]
     assert ".hm-cells th[data-ref]{" in css and "width:48px" in css and ".hm-cells td{width:80px}" in css
-    assert 'mean === null ? "—" : `${mean.toFixed(2)} / ${median.toFixed(2)}`' in page_html
-    node = shutil.which("node")
-    if node:
-        out = subprocess.run([node, "-e", "const mean=10/3, median=2.5; console.log(`${mean.toFixed(2)} / ${median.toFixed(2)}`)"],
-                             capture_output=True, text=True, check=True).stdout.strip()
-        assert out == "3.33 / 2.50"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_cell_table_is_compact_and_stats_round_to_two_places(page_html):
+    """Exercise the generated stats renderer, not an independent rounding expression."""
+    script = page_html.rsplit('<script type="module">', 1)[-1]
+    code = r"""
+const [script, cases] = [process.argv[1], JSON.parse(process.argv[2])];
+const chunk = (start, end) => {
+  const a = script.indexOf(start), b = script.indexOf(end, a);
+  if (a < 0 || b <= a) throw Error("missing generated function: " + start);
+  return script.slice(a, b);
+};
+const tiles = Array.from({length: 4}, () => ({}));
+const fields = {stats: {querySelectorAll: selector => {
+  if (selector !== ".ui-stat-value") throw Error(selector);
+  return tiles;
+}}, "legend-bar": {replaceChildren() {}, append() {}},
+  "legend-low": {}, "legend-high": {}, "legend-note": {}, legend: {}, "cell-info": {}};
+const render = new Function("el", "document", "scaleLabel", "PALETTE",
+  chunk("  function fmtNum(", "  function parseCellToken(") +
+  chunk("  function renderStatsAndLegend(", "  function renderTable(") +
+  "; return renderStatsAndLegend;")(
+    id => fields[id], {createElement: () => ({style: {}})}, () => "continuous", ["#000", "#fff"]);
+console.log(JSON.stringify(cases.map(z => {
+  render({z, xlabels: z[0].map((_, i) => i), low: -10, high: 10, levels: 0}, "test");
+  return tiles.map(t => t.textContent);
+})));
+"""
+    cases = [[[6.5, 1, 2.5]], [[1, None], [4, 5]], [[9, -3, 0, 2]], [[0]], [[None, None]]]
+    run = subprocess.run(["node", "-e", code, script, json.dumps(cases)],
+                         capture_output=True, text=True, check=True, timeout=10)
+    assert json.loads(run.stdout) == [
+        ["1 × 3", "-10 – 10", "3.33 / 2.50", "0"],
+        ["2 × 2", "-10 – 10", "3.33 / 4.00", "1"],
+        ["1 × 4", "-10 – 10", "2.00 / 1.00", "0"],
+        ["1 × 1", "-10 – 10", "0.00 / 0.00", "0"],
+        ["1 × 2", "-10 – 10", "—", "2"],
+    ]
 
 
 def test_matrix_input_uses_the_shared_disclosure_without_samples(page_html):

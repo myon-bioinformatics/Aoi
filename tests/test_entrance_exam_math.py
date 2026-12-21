@@ -50,7 +50,9 @@ class EntranceExamMathTests(unittest.TestCase):
             "UT17Q2", "UT17Q4", "KU17Q3", "KU17Q4a", "KU17Q6", "KU16Q2",
             "IF-EVEN", "IFF-PARITY", "IFF-ODD-SUM", "IF-INDUCTION-STEP",
             "INDUCT-ODD-SUM",
+            "IF-SQRT2-DESCENT", "CONTRA-SQRT2", "CONTRA-CBRT2", "CONTRA-TOKYO-2019-SQUARE",
             "UT15Q5", "KU15Q4", "KU14Q1", "KU14Q2", "KU14Q3", "KU14Q5", "KU13Q1",
+            "KU12Q1a", "KU12Q3", "IFF-KYOTO-2012-LIMIT",
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertIn("skip SSIS problems:", proc.stdout)
@@ -113,7 +115,7 @@ class EntranceExamMathTests(unittest.TestCase):
             "UT23Q1a", "UT23Q1b", "UT24Q2c", "UT24Q5", "KU23Q1a",
             "UT26Q1a", "UT26Q1b", "KU26Q5", "UT25Q2", "KU25Q1b",
             "UT22Q1b", "KU22Q5a", "KU21Q4",
-            "UT19Q1", "KU19Q1b",
+            "UT19Q1", "KU19Q1b", "KU12Q1b",
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertNotIn("skip", proc.stdout)
@@ -150,6 +152,19 @@ class EntranceExamMathTests(unittest.TestCase):
         )
         self.assertEqual(induct.returncode, 0, induct.stdout + induct.stderr)
         self.assertIn("OK --induct ", induct.stdout)
+        contra = subprocess.run(
+            [
+                sys.executable, "-S", str(SCRIPT),
+                "--contra", "q >= 1 and gcd(abs(p), q) == 1 and p * p == 2 * q * q",
+                "--for", "p=-20..20", "--for", "q=1..20",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(contra.returncode, 0, contra.stdout + contra.stderr)
+        self.assertIn("OK --contra ", contra.stdout)
 
 
 if __name__ == "__main__":

@@ -693,3 +693,48 @@ paper = "science"
 statement = "The constructed cevian ratio AP:PQ equals 19/3."
 known = "19/3"
 source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h25-eq"
+
+[[problem]]
+id = "KU12Q1a"
+university = "kyoto"
+year = 2012
+paper = "science"
+statement = "For positive a, the limit of (1 + a^n)^(1/n) is 1 when a < 1 and a when a >= 1."
+known = "1 for a < 1, and a for a >= 1"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h24-eq"
+
+[[problem]]
+id = "KU12Q1b"
+university = "kyoto"
+year = 2012
+paper = "science"
+statement = "The integral of log(sqrt(1+x^2))/x^2 from 1 to sqrt(3) equals the endpoint value of -log(sqrt(1+x^2))/x + arctan x."
+known = "endpoint difference of -log(sqrt(1+x^2))/x + arctan x"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h24-eq"
+
+[[problem]]
+id = "KU12Q3"
+university = "kyoto"
+year = 2012
+paper = "science"
+statement = "Under x^2 + xy + y^2 = 6, the given cubic expression ranges from -8 - 6 sqrt(2) to 3."
+known = "[-8 - 6 sqrt(2), 3]"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h24-eq"
+
+[[problem]]
+id = "KU12Q4"
+university = "kyoto"
+year = 2012
+paper = "science"
+statement = "No coprime integers p and q >= 1 satisfy p^3 = 2 q^3 in the checked range, which is the finite witness search behind the irrationality of the cube root of 2."
+known = "no coprime solution in the checked range"
+source = "https://www.kyoto-u.ac.jp/ja/admissions/undergrad/past-eq/h24-eq"
+
+[[problem]]
+id = "UT19Q4b"
+university = "tokyo"
+year = 2019
+paper = "science"
+statement = "For n from 1 to 79, (n^2 + 1)(5 n^2 + 9) is not a square."
+known = "not a square on the checked range"
+source = "https://www.u-tokyo.ac.jp/ja/admissions/undergraduate/e01_04_19.html"

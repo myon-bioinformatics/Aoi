@@ -155,6 +155,20 @@ def check_iff(left: str, right: str, ranges: list[str]) -> dict:
     return {"ok": True, "checked": checked, "counterexample": None}
 
 
+def check_contra(premise: str, ranges: list[str]) -> dict:
+    """Succeed when no assignment satisfies the premise.
+
+    This is the bounded form of a contradiction: the assumed condition
+    has no witness in the stated ranges.
+    """
+    checked = 0
+    for env in assignments(ranges):
+        checked += 1
+        if _truth(evaluate(premise, env)):
+            return {"ok": False, "checked": checked, "counterexample": env}
+    return {"ok": True, "checked": checked, "counterexample": None}
+
+
 def check_induct(claim: str, var: str, start: int, stop: int) -> dict:
     """Check the base case and the step claim(n) implies claim(n+1)."""
     if not var.isidentifier():

@@ -640,6 +640,33 @@ def _years_2014_2015_errors(identity_error) -> dict[str, float]:
         "kyoto_2014_distance_error": identity_error(_kyoto_2014_distance_min(), 7.0),
         "kyoto_2013_ratio_error": identity_error(_kyoto_2013_ratio(), 19.0 / 3.0),
         "kyoto_2015_cosine_error": identity_error(_kyoto_2015_max_cosine(), math.sqrt(7.0) / 3.0),
+        **_kyoto_2012_errors(identity_error),
+    }
+
+
+def _kyoto_2012_errors(identity_error) -> dict[str, float]:
+    limit_error = 0.0
+    for a, expected in ((0.5, 1.0), (1.0, 1.0), (2.0, 2.0), (3.0, 3.0)):
+        if a <= 1.0:
+            value = math.exp(math.log1p(a ** 800) / 800.0)
+        else:
+            value = a * math.exp(math.log1p(a ** -800) / 800.0)
+        if identity_error(value, expected) > 2e-3:
+            limit_error = 1.0
+
+    # On x^2 + xy + y^2 = 6, the expression equals s^3 - s^2 - 5s for s = x + y,
+    # and s ranges over [-2 sqrt(2), 2 sqrt(2)].
+    samples = []
+    for step in range(0, 801):
+        s = -2.0 * math.sqrt(2.0) + 4.0 * math.sqrt(2.0) * step / 800.0
+        samples.append(s ** 3 - s * s - 5.0 * s)
+    range_error = _max_error(identity_error, [
+        (min(samples), -8.0 - 6.0 * math.sqrt(2.0)),
+        (max(samples), 3.0),
+    ])
+    return {
+        "kyoto_2012_limit_error": limit_error,
+        "kyoto_2012_range_error": range_error,
     }
 
 
@@ -1064,6 +1091,19 @@ def ssis_row(calculus, identity_error) -> dict[str, float]:
                 math.log(math.sqrt(2.0) + 1.0),
             ),
         ]),
+        "kyoto_2012_integral_error": identity_error(
+            calculus.integrate_simpson(
+                lambda x: math.log(math.sqrt(1.0 + x * x)) / (x * x),
+                1.0,
+                math.sqrt(3.0),
+                steps=4000,
+            ),
+            (
+                -math.log(math.sqrt(1.0 + 3.0)) / math.sqrt(3.0)
+                + math.atan(math.sqrt(3.0))
+                - (-math.log(math.sqrt(2.0)) + math.atan(1.0))
+            ),
+        ),
     }
 
 
@@ -1126,6 +1166,8 @@ LOCAL_CHECKS = (
     ("KU14Q1", "kyoto_2014_distance_error", 1e-6),
     ("KU13Q1", "kyoto_2013_ratio_error", 1e-9),
     ("KU15Q4", "kyoto_2015_cosine_error", 1e-6),
+    ("KU12Q1a", "kyoto_2012_limit_error", 0.0),
+    ("KU12Q3", "kyoto_2012_range_error", 1e-4),
 )
 SSIS_CHECKS = (
     ("UT26Q1a", "tokyo_2026_extremum_error", 0.0),
@@ -1138,4 +1180,5 @@ SSIS_CHECKS = (
     ("KU21Q4", "kyoto_2021_arc_error", 1e-6),
     ("UT19Q1", "tokyo_2019_integral_error", 1e-6),
     ("KU19Q1b", "kyoto_2019_integral_error", 1e-6),
+    ("KU12Q1b", "kyoto_2012_integral_error", 1e-6),
 )

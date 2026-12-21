@@ -55,7 +55,9 @@ HEATMAP_CSS = """@layer components{
 .hm-cells[data-table-appearance]{font-family:var(--hm-table-font);font-size:var(--hm-table-size)}
 .hm-cells[data-table-appearance] th{color:var(--hm-table-ink)}
 #table-intermediate-view{max-block-size:18rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
-.hm-cells th[data-ref]{color:var(--ui-muted);font-weight:400;text-align:center}
+.hm-cells{width:auto}
+.hm-cells th[data-ref]{color:var(--ui-muted);font-weight:400;text-align:center;width:48px}
+.hm-cells td{width:80px}
 .hm-cells td[contenteditable]{cursor:text;min-width:4ch}
 .hm-cells td[contenteditable]:focus{outline:2px solid currentColor;outline-offset:-3px}
 .hm-cells td[data-formula]{font-style:italic}
@@ -898,7 +900,7 @@ SCRIPT = r"""(() => {
     const [size, range, average, gaps] = el("stats").querySelectorAll(".ui-stat-value");   // stat_tiles() order
     size.textContent = `${data.z.length} × ${data.xlabels.length}`;
     range.textContent = `${fmtNum(data.low)} – ${fmtNum(data.high)}`;
-    average.textContent = `${fmtNum(mean)} / ${fmtNum(median)}`;
+    average.textContent = mean === null ? "—" : `${mean.toFixed(2)} / ${median.toFixed(2)}`;   // 📊 two places: one line beside the other tiles
     gaps.textContent = String(missing);
     el("stats").hidden = false;
 

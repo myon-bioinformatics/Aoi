@@ -58,6 +58,19 @@ def test_page_uses_pswb_parts(page_html):
     assert "https://myon-bioinformatics.github.io/tools/#image-studio" not in html and "/tools/ironmate/" not in html
 
 
+def test_cell_table_is_compact_and_stats_round_to_two_places(page_html):
+    """🧮 #746: the table keeps its own width (48px reference column, 80px data columns) instead of stretching uneven
+    columns across the panel, and 平均 / 中央値 reads 3.33 / 2.50 on one line like the other tiles."""
+    css = page_html[page_html.index(".hm-cells{width:auto}"):]
+    assert ".hm-cells th[data-ref]{" in css and "width:48px" in css and ".hm-cells td{width:80px}" in css
+    assert 'mean === null ? "—" : `${mean.toFixed(2)} / ${median.toFixed(2)}`' in page_html
+    node = shutil.which("node")
+    if node:
+        out = subprocess.run([node, "-e", "const mean=10/3, median=2.5; console.log(`${mean.toFixed(2)} / ${median.toFixed(2)}`)"],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        assert out == "3.33 / 2.50"
+
+
 def test_matrix_input_uses_the_shared_disclosure_without_samples(page_html):
     assert "data-sample=" not in page_html
     disclosure = page_html.split('<details data-studio-inspector="table-studio">', 1)[1].split("</details>", 1)[0]

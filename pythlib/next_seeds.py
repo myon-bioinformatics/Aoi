@@ -5,9 +5,9 @@
 
 読みは命題の判定ではないため、表示・解釈の責務をここに分離する。判定処理と終了コードは変更しない。
 
-    python pythdragoras/next_seeds.py next cycles/c001-chunichi/outputs/propositions.jsonl [--id P1 ...] [--reading 1 2]
+    python pythdragoras/pythlib/next_seeds.py next cycles/c001-chunichi/outputs/propositions.jsonl [--id P1 ...] [--reading 1 2]
         [--markdown next_seeds.md] [--jsonl next_seeds.jsonl] [--limit 8]
-    python pythdragoras/next_seeds.py render-md cycles/c001-chunichi/outputs/propositions.jsonl [--out next_seeds.md] [--jsonl next_seeds.jsonl]
+    python pythdragoras/pythlib/next_seeds.py render-md cycles/c001-chunichi/outputs/propositions.jsonl [--out next_seeds.md] [--jsonl next_seeds.jsonl]
 """
 from __future__ import annotations
 
@@ -156,22 +156,22 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="元の命題と逆の判定を並べて読み、次の命題の種を表示する（判定ではない）")
     sub = ap.add_subparsers(dest="cmd", required=True)
     nx = sub.add_parser("next", help="元の命題と逆の判定を並べて読み、次の命題の種を表示する（判定ではない）")
-    nx.add_argument("results", type=Path, help="pythdragoras.py が書いた propositions.jsonl")
+    nx.add_argument("results", type=Path, help="pythlib/season.py が書いた propositions.jsonl")
     nx.add_argument("--id", nargs="+", dest="ids")
     nx.add_argument("--reading", type=int, nargs="+", choices=sorted(READING), help="この読みの番号だけを表示する")
     nx.add_argument("--markdown", "-m", type=Path, help="読みのMarkdownレポートを出力するファイルパス")
     nx.add_argument("--jsonl", type=Path, help="読みの結果をJSONLとして出力するファイルパス")
     nx.add_argument("--limit", type=_positive_int, default=8, help="Markdownで表示する判例単位の件数上限（既定: 8）")
     rmd = sub.add_parser("render-md", help="propositions.jsonl の読みをすべて Markdown（next_seeds.md）にする")
-    rmd.add_argument("results", type=Path, help="pythdragoras.py が書いた propositions.jsonl")
+    rmd.add_argument("results", type=Path, help="pythlib/season.py が書いた propositions.jsonl")
     rmd.add_argument("--out", type=Path, help="Markdown の出力先ファイルパス（未指定なら標準出力）")
     rmd.add_argument("--jsonl", type=Path, help="読みの結果をJSONLとして出力するファイルパス")
     rmd.add_argument("--limit", type=_positive_int, default=8, help="Markdownで表示する判例単位の件数上限（既定: 8）")
 
 
     rp = sub.add_parser("report", help="propositions.jsonl から next_seeds.md（および --claims があれば claims.md）を生成する")
-    rp.add_argument("results", type=Path, help="pythdragoras.py が書いた propositions.jsonl")
-    rp.add_argument("--claims", type=Path, help="pythdragoras.py が書いた claims.json")
+    rp.add_argument("results", type=Path, help="pythlib/season.py が書いた propositions.jsonl")
+    rp.add_argument("--claims", type=Path, help="pythlib/season.py が書いた claims.json")
     output = rp.add_mutually_exclusive_group()
     output.add_argument("--outdir", type=Path, help="出力ディレクトリ（next_seeds.md と claims.md を書き出す）")
     output.add_argument("--out", type=Path, help="出力ファイル（next_seeds.md の書き出し先）")

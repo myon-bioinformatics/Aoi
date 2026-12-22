@@ -25,6 +25,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import statistics
@@ -242,6 +243,49 @@ def producer_receipts(evidence):
     return {"cases": cases, "producers": len(producers)}
 
 
+def receipt_semantics(evidence, roots):
+    """Per C004 case: a digest of its receipts without run-local metadata.
+
+    Removed: run-local roots (evidence and provider checkouts), timestamps
+    (``started``/``ended``), compressed sizes of uuid-bearing text, unittest
+    timing, and the identity of random ids/digests (uuid4 execution ids, the
+    run/frame ids and file digests derived from them): each 32/64-hex token
+    becomes its first-seen ordinal, so which ids and digests are equal to which
+    is still compared. Everything else, numbers and verdicts included, must match.
+    """
+    ordinals = {}
+
+    def strip(value):
+        if isinstance(value, dict):
+            return {k: strip(v) for k, v in value.items()
+                    if k not in ("started", "ended") and not k.endswith("_zlib_bytes")}
+        return [strip(v) for v in value] if isinstance(value, list) else value
+
+    def text(raw):
+        try:
+            body = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return hashlib.sha256(raw).hexdigest()
+        try:
+            body = json.dumps(strip(json.loads(body)), sort_keys=True)
+        except ValueError:
+            try:
+                body = "\n".join(json.dumps(strip(json.loads(line)), sort_keys=True)
+                                 for line in body.splitlines() if line.strip())
+            except ValueError:
+                pass
+        for name, root in roots.items():
+            body = body.replace(root, f"<{name}>")
+        body = re.sub(r"\b\d+\.\d+s\b", "<seconds>", body)
+        return re.sub(r"\b[0-9a-f]{32}(?:[0-9a-f]{32})?\b",
+                      lambda m: f"<hex{ordinals.setdefault(m[0], len(ordinals))}>", body)
+
+    return {case.name: hashlib.sha256(json.dumps(
+                {path.name: text(path.read_bytes()) for path in sorted(case.iterdir())},
+                sort_keys=True).encode()).hexdigest()
+            for case in sorted(evidence.iterdir()) if case.is_dir()}
+
+
 def suite_trial(probe, parent, arm, repetition, facts, runner_label, modules, sources):
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
@@ -261,6 +305,7 @@ def suite_trial(probe, parent, arm, repetition, facts, runner_label, modules, so
         argv = [sys.executable, str(Path(__file__).resolve()), "--dispatch", str(plan)]
     else:
         argv = pytest_command(junit, [], backend=backend, workers=workers, extra=JUNIT_LOGGING)
+    # Exit 1 (failed tests) is recorded, never discarded, but such an arm has no parity.
     result = observe(probe, argv, env, directory, f"{backend}-{workers}", facts=facts,
                      runner_label=runner_label, scope="suite", accept=(0, 1))
     if backend == "nagoya":
@@ -276,16 +321,27 @@ def suite_trial(probe, parent, arm, repetition, facts, runner_label, modules, so
     except (ValueError, KeyError, OSError) as error:
         verified = f"{type(error).__name__}: {error}"
     receipts = producer_receipts(evidence)
+    roots = {key.lower(): value for key, value in env.items()
+             if key.startswith("AOI_C004_") and key != "AOI_C004_REAL_INTEGRATION"}
+    semantic = receipt_semantics(evidence, roots)
     kept = directory / "c004"
     shutil.copytree(evidence, kept)
+    # The suite's own replay seed, as JUnit shows it: the seeded epsilon cases carry it in their IDs.
+    seed = env["EPS_COEF_SEED"]
+    seeded = [name for classname, name, _ in cases
+              if classname.endswith("test_epsilon_generality") and name.endswith(f"[{seed}]")]
+    if not seeded:
+        raise RuntimeError(f"{backend}-{workers}: no JUnit case carries EPS_COEF_SEED={seed}")
     return {"backend": backend, "workers": workers, "repetition": repetition,
             "nagoya_shards": len(modules) if backend == "nagoya" else None, **result,
             "outcomes": dict(Counter(case[2] for case in cases)),
             "cases_sha256": hashlib.sha256(json.dumps(cases).encode()).hexdigest(),
+            "eps_coef_seed": seed, "eps_coef_seed_cases": seeded,
             "c004_verified": verified, "c004_producers": receipts["producers"],
             "c004_receipts_sha256": {name: hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
                                      for name, files in receipts["cases"].items()},
             "c004_receipt_paths": {name: sorted(files) for name, files in receipts["cases"].items()},
+            "c004_semantic_sha256": semantic,
             "_cases": cases}
 
 
@@ -341,7 +397,7 @@ def main():
                 "rss_scope": "sampled concurrent sum of visible command+worker descendant RSS; shared pages counted per process; observer excluded",
                 "sample_delay_seconds": SAMPLE_SECONDS[args.scope],
                 "energy_scope": "waited child CPU core-seconds; NagoyAction model, not measured power",
-                "thread_limits": 1, "pythonhashseed": "0", "eps_coef_seed": "524"}
+                "thread_limits": 1, "pythonhashseed": "0", "eps_coef_seed": bench_env()["EPS_COEF_SEED"]}
     if args.scope == "c003":
         metadata["cases"] = list(CASES)
         arms = [("serial", reuse, 1) for reuse in (False, True)]
@@ -392,8 +448,19 @@ def main():
                     row = suite_trial(probe, work, arm, repetition, facts, args.runner_label,
                                       modules, sources)
                     cases = row.pop("_cases")
-                    parity = (cases, row["c004_receipt_paths"])
-                    row["parity"] = reference is None or parity == reference
+                    # Same named outcomes and semantically equal receipts, from a passing arm only.
+                    parity = (cases, row["c004_semantic_sha256"])
+                    passed = (row["exit"] == 0 and row["c004_verified"] is True
+                              and set(row["outcomes"]) <= {"pass", "skipped"})
+                    row["parity"] = passed and (reference is None or parity == reference)
+                    if reference is not None and cases != reference[0]:
+                        names = Counter(map(tuple, cases)), Counter(map(tuple, reference[0]))
+                        row["cases_diff"] = {"missing": sorted(names[1] - names[0])[:20],
+                                             "extra": sorted(names[0] - names[1])[:20]}
+                    if reference is not None and parity[1] != reference[1]:
+                        row["c004_semantic_diff"] = sorted(
+                            name for name in set(parity[1]) | set(reference[1])
+                            if parity[1].get(name) != reference[1].get(name))
                     if args.keep:
                         name = f"{repetition}-{arm[0]}-{arm[1]}"
                         shutil.copytree(work / name, args.keep / name,

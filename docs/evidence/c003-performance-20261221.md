@@ -82,3 +82,47 @@ All 84 C003 trials per run passed the three named cases with the identical evalu
 ### Decision for #524: keep pytest-xdist and execnet
 
 The alternative is equivalent in coverage, outcomes and C004 receipts, but not equal-or-better in wall time under the budget the ordinary CI uses (Python 3.15, 4 workers): NagoyAction module sharding is 11% slower (137.4 vs 123.7 s; run 1: 7%). In exchange it uses 20% less waited CPU / estimated J and about half the sampled aggregate RSS at 4 workers, and on 3.12 it is faster at 2 and 4 workers. At 1 worker both parallel backends only add cost (NagoyAction +10% from 137 launches). So xdist stays for intra-pytest scheduling and NagoyAction stays for heavy module groups; no dependency is removed and no performance gate is added. Not claimed: whole-runner CPU, true physical RAM high-water mark (sampled RSS sum counts shared pages per process), billing, or other repositories.
+
+## #524 run 3: fixed seed and semantic C004 receipt parity (2026-12-22 JST)
+
+The #549 review found that run 1's suite parity differences were four `tests/test_epsilon_generality.py` case IDs drawn from a per-arm seed, and that `summary.parity` compared receipt **paths** and accepted exit 1. Run 2 already fixed the seed but kept that weaker parity. [PR #550](https://github.com/myon-bioinformatics/Aoi/pull/550) changes only the comparison in `scripts/c003_performance.py` and measures again:
+
+- 🎲 Seed: `bench_env()` gives every measured subprocess (warm-up, collection, serial, xdist, NagoyAction dispatch and its module shards) the same explicit `EPS_COEF_SEED=524`; the context records it and every suite row lists the JUnit cases that carry it (`…[524]`, 4 per arm). Research tests keep their own randomness; no test changed.
+- ✅ Parity per arm = exit 0, `c004_evidence.verify` passed, no failure/error outcome, the same sorted (classname, name, outcome) list as the first arm, **and** the same per-case semantic receipt digest. Failed arms would be recorded with `parity: false`, never dropped.
+- 🧾 Semantic receipt digest: every receipt file of a case, JSON/JSONL parsed and key-sorted, after removing run-local metadata only — evidence/provider roots, `started`/`ended`, `*_zlib_bytes`, unittest `N.NNNs` timing, and the identities of 32/64-hex tokens (uuid4 `execution_id` and the run/frame ids, file digests and packet digests derived from it), which become first-seen ordinals so that *which* ids and digests are equal is still compared. Energies, frames, verdicts and every other value must match. Producer receipts (environment facts) are counted, not compared. Locally (3.15.3) two independent C004 runs gave equal digests for all 12 cases, and a one-ulp energy edit or a moved frame id changed only the edited case.
+
+### Provenance (run 3)
+
+- [Run 50957364267](https://github.com/myon-bioinformatics/Aoi/actions/runs/50957364267), PR head `3f1fc4fe`, actual checkout (PR merge) `b34011f4`; jobs [3.15 heavy](https://github.com/myon-bioinformatics/Aoi/actions/runs/50957364267/job/157311399606), [3.12 main](https://github.com/myon-bioinformatics/Aoi/actions/runs/50957364267/job/157311399737); same temporary branch-gated steps as runs 1–2 (removed before merge), Ubuntu 26.04, 4 usable vCPUs, pytest 9.1.1, xdist 3.9.0, execnet 2.1.2. Artifacts `perf524-heavy` 17507994142 (`sha256:0ef27351…`) and `perf524-main` 17508127906 (`sha256:bf30f96a…`) hold every arm's raw JUnit and C004 receipts.
+- Raw records parsed from the job logs (artifact download is not reachable from the analysing session): [3.15](scheduler-524-20261222-fixed-seed-3.15.jsonl) (SHA-256 `ef358b894310a88f1470ac626f748628d36bb1041bb6d3ded02dee14943e6094`), [3.12](scheduler-524-20261222-fixed-seed-3.12.jsonl) (SHA-256 `98bdaa66399a6aff37cd71ff782ba33b52fa80282f34953f5556d7fb7c7adebf`). Runs 1–2 files above are unchanged.
+
+### Result: parity holds with the stricter definition
+
+`summary.parity=true` on both Pythons. All 28 suite arms exited 0 with 2,947 passed / 33 skipped of the same 2,980 node IDs in 137 modules, one identical case digest (`3e2637f4…`) — including both 3.12 `xdist -n 4` trials, so run 2's single differing xdist-4 digest did not recur (its raw JUnit remains uninspected) — `c004_evidence.verify` passed with one producer receipt each, and one identical semantic receipt digest set across all 28 arms (byte-identical only for the two simulation hand-off cases, as in run 2). All 84 C003 trials passed with the same evaluator digest.
+
+### Whole suite medians (n=2 per row, run 3)
+
+Same columns as run 2. The 3.15 heavy runner was slower than in run 2 (serial 305 vs 210 s) and the 3.12 runner faster (249 vs 292 s), so compare arms within a row group, not across runs. 4,333 of 34,483 (3.15) and 4,691 of 26,141 (3.12) RSS snapshots were partial and excluded.
+
+| CPython | backend | workers | wall s (range) | CPU s | RSS MiB | PIDs | estimated J |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 3.15.3 | serial | 1 | 304.6 (302.7–306.6) | 408.6 | 622 | 888 | 1741 |
+| 3.15.3 | xdist | 1 | 305.8 (305.5–306.0) | 411.9 | 699 | 876 | 1755 |
+| 3.15.3 | nagoya | 1 | 344.8 (343.6–346.1) | 450.2 | 567 | 1024 | 1918 |
+| 3.15.3 | xdist | 2 | 202.3 (201.7–202.9) | 465.7 | 1112 | 897 | 1984 |
+| 3.15.3 | nagoya | 2 | 247.0 (244.1–250.0) | 470.1 | 841 | 1030 | 2002 |
+| 3.15.3 | xdist | 4 | 195.1 (193.6–196.7) | 724.0 | 1729 | 929 | 3084 |
+| 3.15.3 | nagoya | 4 | 210.1 (208.5–211.6) | 562.4 | 887 | 1014 | 2396 |
+| 3.12.16 | serial | 1 | 249.3 (232.9–265.7) | 334.5 | 613 | 794 | 1425 |
+| 3.12.16 | xdist | 1 | 243.6 (239.8–247.5) | 325.8 | 675 | 792 | 1388 |
+| 3.12.16 | nagoya | 1 | 267.5 (264.7–270.3) | 342.0 | 538 | 945 | 1457 |
+| 3.12.16 | xdist | 2 | 176.4 (168.6–184.1) | 402.9 | 1065 | 826 | 1716 |
+| 3.12.16 | nagoya | 2 | 158.3 (143.7–172.9) | 389.4 | 703 | 947 | 1659 |
+| 3.12.16 | xdist | 4 | 156.7 (153.0–160.5) | 570.9 | 1662 | 857 | 2432 |
+| 3.12.16 | nagoya | 4 | 129.0 (123.7–134.3) | 473.0 | 1043 | 962 | 2015 |
+
+C003 (n=3, wall s median; serial / xdist 1 / nagoya 1 / xdist 2 / nagoya 2 / xdist 4 / nagoya 4): 3.15 every test 4.560 / 4.920 / 4.660 / 3.616 / 3.472 / 3.073 / 2.820, worker-local 1.803 / 2.051 / 1.941 / 2.244 / 2.138 / 3.042 / 2.788; 3.12 every test 3.327 / 3.458 / 3.384 / 2.734 / 2.543 / 2.239 / 1.974, worker-local 1.385 / 1.458 / 1.399 / 1.670 / 1.582 / 2.210 / 1.964. Serial reuse remains fastest.
+
+### Decision for #524 stands: keep pytest-xdist and execnet
+
+With a fixed seed and semantic receipt parity, NagoyAction module sharding is now *shown* equivalent in coverage, outcomes and C004 receipt content, and the timing pattern repeats run 2: at the ordinary CI budget (3.15, 4 workers) it is 7.7% slower than xdist (210.1 vs 195.1 s; run 2: 11%) for 22% less waited CPU / estimated J and about half the sampled RSS; on 3.12 it is faster at 2 and 4 workers; at 1 worker it only adds cost. No dependency removed, no performance gate added; same non-claims as above.

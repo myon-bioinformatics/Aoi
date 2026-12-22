@@ -199,6 +199,13 @@ def test_specialists_are_routed_from_single_public_entry():
                          cwd=ROOT, python_options=("-S",), timeout=15)
         assert result.returncode == 0, result.stderr
         assert "usage:" in result.stdout
+        collapsed = " ".join(result.stdout.split())
+        if command == "ask":
+            assert "名前 → コードの JSON。省略時は名前を読まない" in collapsed
+            assert "球団名" not in collapsed
+        if command == "graph-query":
+            assert "without contacting a database" in collapsed
+            assert "Build and execute graph query languages" not in collapsed
         old = ROOT / "queryulib" / (module + ".py")
         parsed = ast.parse(old.read_text(encoding="utf-8"))
         assert not any(isinstance(n, ast.If) and "__main__" in ast.unparse(n.test)

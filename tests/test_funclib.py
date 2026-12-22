@@ -100,6 +100,26 @@ class FunclibTests(unittest.TestCase):
                 "steps": 2,
             })
 
+    def test_formula_power_binds_before_unary_and_is_right_associative(self):
+        for formula, expected in (
+            ("-2^2", -4.0), ("(-2)^2", 4.0), ("2^-2", 0.25),
+            ("2^3^2", 512.0), ("-2^2 * 3", -12.0), ("2^-2^2", 0.0625),
+        ):
+            with self.subTest(formula=formula):
+                self.assertEqual(evaluate_expression(parse_formula(formula)), expected)
+        row = sample_plot({"formula": "-x^2", "from": -1, "to": 1,
+                           "steps": 2, "trace": "series"})
+        self.assertEqual(row["y"], [-1.0, 0.0, -1.0])
+
+    def test_overflowing_sum_stays_missing_at_only_undefined_points(self):
+        for spec in ({"+": ["x", "x"]}, {"sum": ["x", "x", 0]}):
+            with self.subTest(spec=spec):
+                row = sample_plot({"expression": spec, "from": 0, "to": 1e308,
+                                   "steps": 2, "trace": "series"})
+                self.assertEqual(row["y"], [0.0, 1e308, None])
+                with self.assertRaisesRegex(ValueError, "undefined"):
+                    evaluate_expression(spec, {"x": 1e308})
+
     def test_named_sine_matches_triglib(self):
         row = sample_named_function("sin", start=0.0, stop=math.pi, steps=4)
         self.assertEqual(row["x"][0], 0.0)

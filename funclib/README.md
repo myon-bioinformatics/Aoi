@@ -38,4 +38,4 @@ function-plot:
 python -m funclib request.toon --format html
 ```
 
-式は `sin`・`cos`・`tan`・`exp`・`log`・`sqrt`・`abs` と `+ - * / ^`、括弧まで。`2*θ` のように掛け算の記号を書く。物理の閉形式は `closed-form` と固定パラメータを書く。PySaiyanWeBoo の TOON `kinds` には `plot_html` / `plot_text` を渡せる。
+式は `sin`・`cos`・`tan`・`exp`・`log`・`sqrt`・`abs` と `+ - * / ^`、括弧まで。`2*θ` のように掛け算の記号を書く。べき乗は右結合で、単項符号より先に計算する（`-x^2` は `-(x^2)`、`2^-2` は `0.25`）。物理の閉形式は `closed-form` と固定パラメータを書く。PySaiyanWeBoo の TOON `kinds` には `plot_html` / `plot_text` を渡せる。

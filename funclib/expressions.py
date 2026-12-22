@@ -158,7 +158,10 @@ def _apply(name, values):
     if name == "neg":
         return -values[0]
     if name in ("+", "sum"):
-        return _number(math.fsum(values))
+        try:
+            return _number(math.fsum(values))
+        except OverflowError as exc:
+            raise _Undefined from exc
     if name == "*":
         product = 1.0
         for value in values:
@@ -308,22 +311,22 @@ class _Formula:
                 return node
 
     def term(self):
-        node = self.power()
+        node = self.unary()
         while True:
             self.skip()
             if self.index < len(self.text) and self.text[self.index] in "*/":
                 op = self.text[self.index]
                 self.index += 1
-                node = {op: [node, self.power()]}
+                node = {op: [node, self.unary()]}
             else:
                 return node
 
     def power(self):
-        node = self.unary()
+        node = self.primary()
         self.skip()
         if self.index < len(self.text) and self.text[self.index] == "^":
             self.index += 1
-            return {"^": [node, self.power()]}
+            return {"^": [node, self.unary()]}
         return node
 
     def unary(self):
@@ -334,7 +337,7 @@ class _Formula:
         if self.index < len(self.text) and self.text[self.index] == "+":
             self.index += 1
             return self.unary()
-        return self.primary()
+        return self.power()
 
     def primary(self):
         self.skip()

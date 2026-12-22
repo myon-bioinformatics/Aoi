@@ -1639,7 +1639,7 @@ def _parser() -> JsonArgumentParser:
     )
     d.add_argument("pipeline", type=Path, help="パイプライン TOML のパス")
     d.add_argument("--offline", action="store_true",
-                   help="network の手順は実行せず、outputs のファイルが root にあるかだけを見る。無ければ fail")
+                   help="network の手順について、outputs のファイルが root にあるかだけを見る。無ければ fail")
     _add_json_flag(d, "チェック結果を stdout の schema nagoyaction-doctor/1 で書く。"
                       " fail のときは終了コード 1 で、stderr に nagoyaction-error/1（error.code=doctor）。")
     s = sub.add_parser(
@@ -4564,13 +4564,13 @@ def _localci_parser(prog: str | None = None) -> argparse.ArgumentParser:
     lint.add_argument("--rfp-report", type=Path, default=None, help="save exact RFP JSON evidence to a new file (never overwrite)")
     lint.add_argument("--seed", type=int, default=None, help="入力の差し替えを再現する")
     lint.add_argument("--root", type=Path, default=None, help="検査するリポジトリ。既定は今いるディレクトリ")
-    lint.add_argument("--env-file", type=Path, default=None, help="actionlint の記録の書き先。既定はユーザーキャッシュ（~/.cache/nagoyaction/localci）")
+    lint.add_argument("--env-file", type=Path, default=None, help="actionlint の記録の書き先。既定は ~/.cache/nagoyaction/localci/refs.env")
     run = sub.add_parser("run", help="actionlint、ピン検査、SHA 解決、pytest をシャードして実行する")
     run.add_argument("--repeat", type=_positive, default=1, help="シャード数。各検査は全ラウンドで一度だけ走る")
     run.add_argument("--seed", type=int, default=None, help="シャッフルと入力の差し替えを再現する")
     run.add_argument("--keep-going", action="store_true", help="失敗したあとも残りのラウンドを実行する")
     run.add_argument("--strict", action="store_true", help="古い SHA ピンと pytest 対象の欠落・収集失敗を失敗にする。setup 以外の actions/* の vN は許す")
-    run.add_argument("--root", type=Path, default=None, help="検査するリポジトリ。既定は今いるディレクトリ")
+    run.add_argument("--root", type=Path, default=None, help="検査するリポジトリ。既定は nagoyaction.py のあるディレクトリ")
     run.add_argument("--pytest", dest="pytest_paths", action="append", default=None,
                      help="このリポジトリ内の pytest パス。指定すると Aoi は checkout しない")
     run.add_argument("--self-tests", action="store_true",
@@ -4579,7 +4579,7 @@ def _localci_parser(prog: str | None = None) -> argparse.ArgumentParser:
     run.add_argument("--aoi-ref", default="", help="Aoi の ref。空なら AOI_REF_INPUT、それも空なら main")
     run.add_argument("--env-file", type=Path, default=None, help="解決した SHA と actionlint の記録の書き先。既定は <root>/.localci/refs.env")
     resolve = sub.add_parser("resolve", help="参照先リポジトリの main SHA を解決する")
-    resolve.add_argument("--root", type=Path, default=None, help="参照を読むリポジトリ。既定は今いるディレクトリ")
+    resolve.add_argument("--root", type=Path, default=None, help="参照を読むリポジトリ。既定は nagoyaction.py のあるディレクトリ")
     resolve.add_argument("--env-file", type=Path, default=None, help="解決した SHA の書き先。既定は <root>/.localci/refs.env")
     resolve.add_argument("--github-output", action="store_true", help="$GITHUB_OUTPUT にも <key>_sha=… を書く（Aoi は sha=… も）")
     resolve.add_argument("--aoi-ref", default="", help="Aoi の ref。空なら AOI_REF_INPUT、それも空なら main")
@@ -5794,14 +5794,14 @@ DELEGATES = {"ledger": lambda *argv: _ledger_main(list(argv)), "actionlint": act
              "relocation": lambda *argv: relocation_main(list(argv)),
              "role-report": lambda *argv: role_report_main(list(argv))}
 DELEGATES_HELP = {
-    "ledger": "Compact, verify or estimate the energy of archived history in a single JSONL retry ledger",
+    "ledger": "Compact, verify, restore history, or estimate the energy of archived history in a single JSONL retry ledger",
     "relocation": "Check a declared Python entry after relocation or deletion (explicit xprobe and cli_args sources)",
     "role-report": "🎭 Evaluate received observation documents (status + facts) against a declared role-test plan; exit 0 only when the gate passed",
     "actionlint": "🔍 actionlint と uses: のピン検査（--strict / --rfp）",
     "uses": "🧷 uses: の書き方（40 桁 SHA と # vX.Y.Z、自作は @main）と --check-hashes でタグの commit 照合",
     "hub": "🏠 ローカル GitHub（Gitea / Forgejo）の操作（例: hub status / hub dial mirror）",
     "linkcheck": "🔗 Markdown のリンク・画像の参照先を確かめる（このファイルの中。--remote / --external / --json）",
-    "localci": "🧪 ワークフローとテストを手元で検査する（lint / run / resolve。CI の resolve・local-ci ジョブも使う）",
+    "localci": "🧪 ワークフローとテストを手元で検査する（pytest / lint / run / resolve。CI の resolve・local-ci ジョブも使う）",
     "publication-gate": "🚦 公開前の証拠の検査と記録（record --audit DIR --stage NAME --evidence … -- コマンド）",
     "ghi-execution": "🪪 GHI で Actions の実行と両方の checkout を結びつける（--ghi --research --audit）",
 }

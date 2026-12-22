@@ -550,7 +550,7 @@ suffix diagnostics remain unchanged. No dependency, public API or CI changes.
 Validation (in an Aoi checkout whose `pythdragoras/` is this tree; see the README): `uv run pytest -xq -c pyproject.toml pythdragoras/tests/test_sets.py pythdragoras/tests/test_set_token_boundary.py`
 passed 16 tests on Linux/CPython 3.14.9. Added cases cover Unicode/trailing
 whitespace, empty strings, 20,001 tokens and invalid suffix diagnostics.
-The token-boundary cases now live in `tests/test_sets.py` (`TokenBoundaryTests`); the file above was merged into it.
+The token-boundary cases now live in `tests/test_sets.py` (`TestTokenBoundary`); the file above was merged into it.
 To run the current regression, use `uv run pytest -xq -c pyproject.toml pythdragoras/tests/test_sets.py` from Aoi.
 
 `python -S -m scripts.benchmark_set_tokens` compares tokenizer functions extracted

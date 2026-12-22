@@ -973,7 +973,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="命題の判定結果を終了コードで返す（0 = 異議なし）")
     sub = ap.add_subparsers(dest="cmd", required=True)
     j = sub.add_parser("judge", help="propositions.jsonl を順に判定する")
-    j.add_argument("results", type=Path, help="pythdragoras.py が書いた propositions.jsonl")
+    j.add_argument("results", type=Path, help="pythlib/season.py が書いた propositions.jsonl")
     j.add_argument("--id", nargs="+", dest="ids")
     j.add_argument("--ledger", type=Path, help="台帳（既定: 同じディレクトリの ledger.jsonl）")
     j.add_argument("--keep-going", action="store_true", help="0 でない命題があっても最後まで表示する")

@@ -161,8 +161,11 @@ def observe(probe, argv, env, directory, label, *, facts, runner_label, scope, a
 
 
 def bench_env(**extra):
+    # EPS_COEF_SEED is the suite's own replay seed (tests/test_epsilon_generality.py); one
+    # value for every arm keeps collected node IDs and drawn coefficients identical.
     env = dict(os.environ, POLARS_MAX_THREADS="1", RAYON_NUM_THREADS="1",
-               OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", PYTHONHASHSEED="0", **extra)
+               OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", PYTHONHASHSEED="0",
+               EPS_COEF_SEED="524", **extra)
     env.pop("PYTEST_ADDOPTS", None)
     return env
 
@@ -338,7 +341,7 @@ def main():
                 "rss_scope": "sampled concurrent sum of visible command+worker descendant RSS; shared pages counted per process; observer excluded",
                 "sample_delay_seconds": SAMPLE_SECONDS[args.scope],
                 "energy_scope": "waited child CPU core-seconds; NagoyAction model, not measured power",
-                "thread_limits": 1, "pythonhashseed": "0"}
+                "thread_limits": 1, "pythonhashseed": "0", "eps_coef_seed": "524"}
     if args.scope == "c003":
         metadata["cases"] = list(CASES)
         arms = [("serial", reuse, 1) for reuse in (False, True)]

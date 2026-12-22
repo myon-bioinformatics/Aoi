@@ -1,6 +1,5 @@
 """命題の集合（R48）。式の読み（字句の境界）、¬ の展開、命題としての判定と覆い。"""
 
-import unittest
 
 import polars as pl
 import pytest
@@ -126,16 +125,14 @@ def test_stoppers_ledger_counts_expressions_per_unit():
 
 # ──── token boundary ─────────────────────────────────────────────────
 
-class TokenBoundaryTests(unittest.TestCase):
+class TestTokenBoundary:
     def test_whitespace_and_long_expression(self):
         for tail in ('', ' ', '\t\r\n', '\u3000'):
-            self.assertEqual(st_.tokens(' A & (~B | C_1)' + tail),
-                             ['A', '&', '(', '~', 'B', '|', 'C_1', ')'])
-            self.assertEqual(st_.tokens(tail), [])
-        self.assertEqual(st_.tokens('A &' * 10000 + ' B   '),
-                         ['A', '&'] * 10000 + ['B'])
+            assert st_.tokens(' A & (~B | C_1)' + tail) == ['A', '&', '(', '~', 'B', '|', 'C_1', ')']
+            assert st_.tokens(tail) == []
+        assert st_.tokens('A &' * 10000 + ' B   ') == (['A', '&'] * 10000 + ['B'])
 
     def test_invalid_suffix_is_reported_without_offset_change(self):
-        with self.assertRaisesRegex(st_.SetError, "式を読めない") as caught:
+        with pytest.raises(st_.SetError, match="式を読めない") as caught:
             st_.tokens('A & $bad  ')
-        self.assertIn("' $bad  '", str(caught.exception))
+        assert "' $bad  '" in str(caught.value)

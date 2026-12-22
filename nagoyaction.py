@@ -5733,12 +5733,18 @@ def role_report_main(argv=None):
 
     Every input is explicit: the plan, one document per observed test and the
     reviewed ONTO, PythDRagoras and SakAnalytics sources. No discovery, no fallback.
+    The plan and each document come from a file, from stdin (``-``, read once and
+    shared) or inline as JSON text, so a producer can hand them over without a file.
+    A document that is not a plan but carries a ``plan`` member supplies that plan:
+    one observation can bring its own declaration (``role-report - --observation run=-``).
     """
     parser = argparse.ArgumentParser(prog="nagoyaction role-report")
-    parser.add_argument("plan", type=Path, help="📋 nagoyaction-role-tests/1 declaration (JSON)")
+    parser.add_argument("plan", help="📋 nagoyaction-role-tests/1 declaration: a JSON file, - for stdin, or inline JSON; "
+                                     "a document carrying a `plan` member supplies that plan")
     parser.add_argument("--scope", required=True, help="🪪 the one attempt these observations belong to")
-    parser.add_argument("--observation", action="append", default=[], metavar="TEST=PATH",
-                        help="📇 a JSON document with status and facts for a declared test (repeatable)")
+    parser.add_argument("--observation", action="append", default=[], metavar="TEST=SOURCE",
+                        help="📇 a document with status and facts for a declared test (repeatable): "
+                             "a JSON file, - for the same stdin document, or inline JSON")
     for name, owner, part in (("onto", "ONTO", "graph and conformance"),
                               ("pyth", "PythDRagoras", "conditions"), ("saka", "SakAnalytics", "proportions")):
         parser.add_argument(f"--{name}-source", type=Path, required=True, help=f"🔗 reviewed {owner} source ({part})")
@@ -5753,10 +5759,21 @@ def role_report_main(argv=None):
                                                  ("saka", args.saka_source)))
         pairs = [item.partition("=") for item in args.observation]
         if any(not name or not path for name, _, path in pairs) or len({name for name, _, _ in pairs}) != len(pairs):
-            raise ValueError("each --observation is one TEST=PATH per test")
-        plan = json.loads(args.plan.read_text(encoding="utf-8"))
+            raise ValueError("each --observation is one TEST=SOURCE per test")
+        piped = []
+
+        def received(source):
+            if source == "-":
+                piped.append(json.load(sys.stdin)) if not piped else None
+                return piped[0]
+            return json.loads(source if source.lstrip().startswith("{") else Path(source).read_text(encoding="utf-8"))
+
+        plan = received(args.plan)
+        if (isinstance(plan, dict) and plan.get("schema") != "nagoyaction-role-tests/1"
+                and isinstance(plan.get("plan"), dict)):
+            plan = plan["plan"]  # an observation that brings its own declaration
         evidence = role_test_evidence(
-            plan, {name: json.loads(Path(path).read_text(encoding="utf-8")) for name, _, path in pairs},
+            plan, {name: received(path) for name, _, path in pairs},
             scope=args.scope, graph_factory=onto.Graph)
         report = role_test_report(
             plan, evidence, expected_scope=args.scope, graph_factory=onto.Graph,

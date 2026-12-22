@@ -947,7 +947,18 @@ python -S nagoyaction.py role-report plan.json --scope "$GITHUB_RUN_ID/attempt-$
   --onto-source /reviewed/onto.py --pyth-source /reviewed/pythlib/conditions.py --saka-source /reviewed/sakalib/metrics.py
 ```
 
-The report goes to stdout. The command reads only the named files; it runs no
+The plan and each observation come from a JSON file, from stdin (`-`, read once
+and shared) or inline as JSON text, so a producer can hand them over without a
+file. A document that carries a `plan` member next to its `status` and `facts`
+supplies that plan, so one piped observation can bring its own declaration:
+
+```bash
+erroroadrunner run --require 'not_hung=hung == false' --facts-json - -- pytest -q \
+  | python -S nagoyaction.py role-report - --observation run=- --scope "$SCOPE" \
+      --onto-source /reviewed/onto.py --pyth-source /reviewed/pythlib/conditions.py --saka-source /reviewed/sakalib/metrics.py
+```
+
+The report goes to stdout. The command reads only the named sources; it runs no
 test and does not establish where a document came from.
 
 The existing RFP CI matrix tests these contracts with pinned providers on

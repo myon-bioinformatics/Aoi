@@ -340,7 +340,7 @@ def main(argv=None) -> int:
     ap.add_argument("--season", type=Path, required=True)
     ap.add_argument("--config", type=Path, required=True)
     ap.add_argument("--hypotheses", type=Path, help="競合仮説の一覧（TOML）")
-    ap.add_argument("--propositions", type=Path, help="命題（TOML）。docs/propositions.md の形式")
+    ap.add_argument("--propositions", type=Path, help="命題（TOML）。Aoi の docs/propositions.md の形式")
     ap.add_argument("--seed-evaluation", type=Path, help="任意の合成seed診断JSON。未指定なら全命題でNone")
     ap.add_argument("--claims", type=Path, help="外部の主張（TOML）")
     ap.add_argument("--outdir", type=Path, required=True)

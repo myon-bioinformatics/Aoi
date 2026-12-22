@@ -12,7 +12,7 @@
 numpy のビット行列を既定にする。それ以外は Python 整数のビット集合を使う。\n入力・条件マスクは標準ライブラリと pythlib.conditions に統一し、Polars は必要ない。
 
 使い方:
-  python pythdragoras/rule_search.py --season season.jsonl --config analysis.toml --candidates rule_candidates.toml \\
+  python pythdragoras/pythlib/rule_search.py --season season.jsonl --config analysis.toml --candidates rule_candidates.toml \\
       --out outputs/rules.jsonl [--top 20] [--backend bitmatrix|bitset]
 
 潜在パターンから条件を足す経路は littlebit_approx（探索の記録。成否の判定はこのファイルのまま）。

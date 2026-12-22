@@ -8,80 +8,82 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import unittest
 from pathlib import Path
 
 
 from pythlib import load_cli_args
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
 _cli_args = load_cli_args()
 
 
-class StandaloneExamples(unittest.TestCase):
-    def setUp(self):
+class TestStandaloneExamples:
+    def setup_method(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
         target = Path(self.temp.name) / "tool"
         target.mkdir()
         shutil.copy2(ROOT / "pythdragoras.py", target / "pythdragoras.py")  # 汎用版はこの 1 ファイルだけで動く
         self.script = target / "pythdragoras.py"
+
+    def teardown_method(self):
+        self.temp.cleanup()
 
     def run_cli(self, *args):
         return _cli_args.run_cli(self.script, *args, python_options=("-I",), cwd=self.temp.name)
 
     def call(self, *args):
         result = self.run_cli(*args)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         return result.json()
 
     def test_examples(self):
 
         data = self.call("metrics", "--tp", "80", "--fp", "10", "--fn", "20", "--tn", "90")
-        self.assertEqual(data["accuracy"], .85)
-        self.assertAlmostEqual(data["f1"], 160 / 190)
-        self.assertEqual(self.call("metrics", "0", "0", "0", "0")["none_reasons"]["precision"], "no_positive_predictions")
-        self.assertAlmostEqual(self.call("bayes", "--prior", ".01", "--sensitivity", ".9", "--specificity", ".95")["posterior"], .153846153846)
-        self.assertEqual(self.call("expected", "10", ".25", "20", ".75")["expected_value"], 17.5)
-        self.assertEqual(self.run_cli("expected", "10", ".2").returncode, 2)
-        self.assertAlmostEqual(self.call("pythagorean", "--for", "80", "--against", "60")["expectation"], .64)
-        self.assertIsNone(self.call("pythagorean", "--for", "0", "--against", "0")["expectation"])
-        self.assertEqual(self.run_cli("bayes", "--prior", "nan", "--sensitivity", ".9", "--specificity", ".95").returncode, 2)
+        assert data["accuracy"] == .85
+        assert data["f1"] == pytest.approx(160 / 190, rel=0, abs=5e-08)
+        assert self.call("metrics", "0", "0", "0", "0")["none_reasons"]["precision"] == "no_positive_predictions"
+        assert self.call("bayes", "--prior", ".01", "--sensitivity", ".9", "--specificity", ".95")["posterior"] == pytest.approx(.153846153846, rel=0, abs=5e-08)
+        assert self.call("expected", "10", ".25", "20", ".75")["expected_value"] == 17.5
+        assert self.run_cli("expected", "10", ".2").returncode == 2
+        assert self.call("pythagorean", "--for", "80", "--against", "60")["expectation"] == pytest.approx(.64, rel=0, abs=5e-08)
+        assert self.call("pythagorean", "--for", "0", "--against", "0")["expectation"] is None
+        assert self.run_cli("bayes", "--prior", "nan", "--sensitivity", ".9", "--specificity", ".95").returncode == 2
 
-    def test_bayes_tiny_positive_probabilities_are_not_impossible(self):
+    def test_bayes_tiny_positive_probabilities_are_not_impossible(self, subtests):
         for prior, sensitivity in (("1e-200", "1e-200"), ("5e-324", ".5")):
-            with self.subTest(prior=prior, sensitivity=sensitivity):
+            with subtests.test(prior=prior, sensitivity=sensitivity):
                 result = self.call("bayes", "--prior", prior, "--sensitivity", sensitivity,
                                    "--specificity", "1")
-                self.assertEqual(result, {"posterior": 1.0, "none_reason": None})
+                assert result == {"posterior": 1.0, "none_reason": None}
         # Both causes are possible; avoid rounding the true-positive product
         # to zero before dividing by a small false-positive probability.
         result = self.call("bayes", "--prior", "5e-324", "--sensitivity", ".5",
                            "--specificity", "0.9999999999999999")
-        self.assertAlmostEqual(result["posterior"] / 2.2250738585072014e-308, 1.0)
-        self.assertIsNone(result["none_reason"])
+        assert (result["posterior"] / 2.2250738585072014e-308) == pytest.approx(1.0, rel=0, abs=5e-08)
+        assert result["none_reason"] is None
 
-    def test_bayes_boundary_probabilities_and_impossible_results(self):
+    def test_bayes_boundary_probabilities_and_impossible_results(self, subtests):
         for prior, sensitivity, specificity, posterior in (
             (0, 1, 0, 0.0), (1, 1, 0, 1.0), (.5, 0, 0, 0.0),
             (.5, 1, 1, 1.0), (0, 1, 1, None), (1, 0, 0, None), (.5, 0, 1, None),
         ):
-            with self.subTest(prior=prior, sensitivity=sensitivity, specificity=specificity):
+            with subtests.test(prior=prior, sensitivity=sensitivity, specificity=specificity):
                 result = self.call("bayes", "--prior", str(prior), "--sensitivity", str(sensitivity),
                                    "--specificity", str(specificity))
-                self.assertEqual(result, {"posterior": posterior, "none_reason":
-                    "positive_result_has_zero_probability" if posterior is None else None})
+                assert result == {"posterior": posterior, "none_reason":
+                    "positive_result_has_zero_probability" if posterior is None else None}
 
     def test_generated_script_metrics_and_input_errors(self):
         data = self.call("16", "0", "56", "72")
-        self.assertEqual(data["n"], 144)
-        self.assertEqual(data["precision"], 1)
-        self.assertAlmostEqual(data["recall"], 16 / 72)
-        self.assertIsNone(self.call("0", "0", "0", "0")["precision"])
+        assert data["n"] == 144
+        assert data["precision"] == 1
+        assert data["recall"] == pytest.approx(16 / 72, rel=0, abs=5e-08)
+        assert self.call("0", "0", "0", "0")["precision"] is None
         invalid = self.run_cli("-1", "0", "0", "0")
-        self.assertEqual(invalid.returncode, 2)
-        self.assertIn("nonnegative", invalid.stderr)
+        assert invalid.returncode == 2
+        assert "nonnegative" in invalid.stderr
 
 
 def _random_matrix(rng, m, n):
@@ -89,7 +91,7 @@ def _random_matrix(rng, m, n):
     return [[rng.uniform(-9.99, 9.99) * 10.0 ** -rng.randint(0, 4) for _ in range(n)] for _ in range(m)]
 
 
-class GenericLittleBitTest(unittest.TestCase):
+class TestGenericLittleBitTest:
     """汎用版（標準ライブラリだけ）の LittleBit。numpy 版（pythlib/littlebit_prune.py）と同じ近似になる。"""
 
     def test_reconstruction_matches_the_numpy_version(self):
@@ -103,7 +105,7 @@ class GenericLittleBitTest(unittest.TestCase):
             mine = np.array(generic.reconstruct(generic.littlebit(M, rank, stages), m, n))
             theirs = littlebit_prune._dense(littlebit_prune.littlebit(np.array(M), rank, stages))
             scale = max(1.0, float(np.abs(np.array(M)).max()))
-            self.assertLess(float(np.abs(mine - theirs).max()) / scale, 1e-6, (m, n, rank, stages))
+            assert (float(np.abs(mine - theirs).max()) / scale) < 1e-6, (m, n, rank, stages)
 
     def test_svd_and_lstsq_match_numpy(self):
         import random
@@ -113,10 +115,10 @@ class GenericLittleBitTest(unittest.TestCase):
         for m, n in ((6, 4), (3, 8), (5, 5)):
             M = _random_matrix(rng, m, n)
             U, S, Vt = generic.svd(M)
-            self.assertTrue(np.allclose(S, np.linalg.svd(np.array(M), compute_uv=False), rtol=1e-9, atol=1e-12))
-            self.assertTrue(np.allclose(np.array(U) @ np.diag(S) @ np.array(Vt), M, atol=1e-9))
+            assert np.allclose(S, np.linalg.svd(np.array(M), compute_uv=False), rtol=1e-9, atol=1e-12)
+            assert np.allclose(np.array(U) @ np.diag(S) @ np.array(Vt), M, atol=1e-9)
             b = [rng.uniform(-1, 1) for _ in range(m)]
-            self.assertTrue(np.allclose(generic.lstsq(M, b), np.linalg.lstsq(np.array(M), b, rcond=None)[0], atol=1e-9))
+            assert np.allclose(generic.lstsq(M, b), np.linalg.lstsq(np.array(M), b, rcond=None)[0], atol=1e-9)
 
     def test_regularized_projection_recovers_basis_coefficients(self):
         import numpy as np
@@ -125,10 +127,10 @@ class GenericLittleBitTest(unittest.TestCase):
         basis = [[[1.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]]
         vertices = generic.linear_basis_vertices(mean, basis, [0.5])
         fit = generic.project_on_linear_vertex_basis(vertices, mean, basis)
-        self.assertAlmostEqual(fit["coefficients"][0], 0.5, places=9)
-        self.assertAlmostEqual(fit["reconstruction"][0][0], 0.5, places=9)
+        assert fit["coefficients"][0] == pytest.approx(0.5, rel=0, abs=5e-10)
+        assert fit["reconstruction"][0][0] == pytest.approx(0.5, rel=0, abs=5e-10)
         normals = generic.vertex_normals(mean, [(0, 1, 2)])
-        self.assertGreater(normals[0][2], 0.99)
+        assert normals[0][2] > 0.99
         A = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]
         b = [1.0, 2.0, 2.5]
         gamma = 0.25
@@ -136,10 +138,10 @@ class GenericLittleBitTest(unittest.TestCase):
         stacked = np.vstack([A, scale * np.eye(2)])
         target = np.concatenate([b, [0.0, 0.0]])
         expected = np.linalg.lstsq(stacked, target, rcond=None)[0]
-        self.assertTrue(np.allclose(generic.regularized_lstsq(A, b, gamma), expected, atol=1e-9))
-        with self.assertRaises(ValueError):
+        assert np.allclose(generic.regularized_lstsq(A, b, gamma), expected, atol=1e-9)
+        with pytest.raises(ValueError):
             generic.regularized_lstsq(A, b, -1.0)
-        with self.assertRaises(ValueError):
+        with pytest.raises(ValueError):
             generic.project_on_linear_vertex_basis([[0.0, 0.0, 0.0]], mean, basis)
 
     def test_basis_conversion_landmarks_and_pinhole_match_closed_forms(self):
@@ -154,29 +156,29 @@ class GenericLittleBitTest(unittest.TestCase):
         expected = np.linalg.solve(gram, target.T @ source @ coefficients)
         moved = generic.convert_basis_coefficients(
             coefficients.tolist(), source.T.tolist(), target.T.tolist(), regularization)
-        self.assertTrue(np.allclose(moved, expected, atol=1e-9))
+        assert np.allclose(moved, expected, atol=1e-9)
         mean = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
         marks = generic.barycentric_landmarks(mean, [[0, 1]], [[0.25, 0.75]])
-        self.assertAlmostEqual(marks[0][0], 0.75, places=9)
-        with self.assertRaises(ValueError):
+        assert marks[0][0] == pytest.approx(0.75, rel=0, abs=5e-10)
+        with pytest.raises(ValueError):
             generic.barycentric_landmarks(mean, [[0]], [[1.0, 0.0]])
         pixels = generic.pinhole_project(
             [[0.2, -0.1, 2.0]], [0.0, 0.0, 0.0],
             [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             [100.0, 80.0], [50.0, 40.0], skew=4.0)
-        self.assertAlmostEqual(pixels[0][0], 100.0 * 0.1 + 4.0 * -0.05 + 50.0, places=9)
-        self.assertAlmostEqual(pixels[0][1], 80.0 * -0.05 + 40.0, places=9)
+        assert pixels[0][0] == pytest.approx(100.0 * 0.1 + 4.0 * -0.05 + 50.0, rel=0, abs=5e-10)
+        assert pixels[0][1] == pytest.approx(80.0 * -0.05 + 40.0, rel=0, abs=5e-10)
         turned = generic.pinhole_project(
             [[-2.0, 0.0, 0.0]], [0.0, 0.0, 0.0],
             [[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [-1.0, 0.0, 0.0]],
             [100.0, 100.0], [10.0, 20.0])
-        self.assertAlmostEqual(turned[0][0], 10.0, places=9)
-        self.assertAlmostEqual(turned[0][1], 20.0, places=9)
+        assert turned[0][0] == pytest.approx(10.0, rel=0, abs=5e-10)
+        assert turned[0][1] == pytest.approx(20.0, rel=0, abs=5e-10)
         intrinsics = generic.pinhole_intrinsics_from_image(640, 480)
         diagonal = math.hypot(640.0, 480.0)
-        self.assertAlmostEqual(intrinsics["focal_length"][0], diagonal / (2.0 * math.tan(math.radians(30.0))), places=9)
-        self.assertEqual(intrinsics["principal_point"], [320.0, 240.0])
-        with self.assertRaises(ValueError):
+        assert intrinsics["focal_length"][0] == pytest.approx(diagonal / (2.0 * math.tan(math.radians(30.0))), rel=0, abs=5e-10)
+        assert intrinsics["principal_point"] == [320.0, 240.0]
+        with pytest.raises(ValueError):
             generic.pinhole_project([[0.0, 0.0, 0.0]], [0.0, 0.0, 0.0],
                                     [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
                                     [1.0, 1.0], [0.0, 0.0])
@@ -190,7 +192,7 @@ class GenericLittleBitTest(unittest.TestCase):
         for a in range(9):
             for b in range(9):
                 true = sum(x and y for x, y in zip(X[a], X[b]))
-                self.assertLessEqual(abs(true - approx[a][b]), err[a][b] + 1e-9)
+                assert abs(true - approx[a][b]) <= (err[a][b] + 1e-9)
 
     def test_mcc_upper_bounds_every_point_in_the_box(self):
         import pythdragoras as generic
@@ -199,13 +201,13 @@ class GenericLittleBitTest(unittest.TestCase):
         for tp in range(10, 15):
             for fp in range(3, 7):
                 mcc = generic.classification_metrics(tp, fp, n_pos - tp, n_neg - fp)["mcc"]
-                self.assertLessEqual(mcc, ub + 1e-12)
-        self.assertEqual(generic.mcc_upper(0, 1, 20, 25, n_pos, n_neg), 0.0)
+                assert mcc <= (ub + 1e-12)
+        assert generic.mcc_upper(0, 1, 20, 25, n_pos, n_neg) == 0.0
 
     def test_bits_and_or_counts(self):
         import pythdragoras as generic
         a, b, y = generic.to_bits([1, 0, 0, 1, 0]), generic.to_bits([0, 1, 0, 1, 0]), generic.to_bits([1, 1, 1, 0, 0])
-        self.assertEqual(generic.or_counts(a, b, y, 5), (2, 1))
+        assert generic.or_counts(a, b, y, 5) == (2, 1)
 
     def test_cli_and_uv_tool_without_site_packages(self):
         import tomllib
@@ -214,20 +216,19 @@ class GenericLittleBitTest(unittest.TestCase):
             shutil.copy2(ROOT / "pythdragoras.py", script)
             run = subprocess.run([sys.executable, "-I", str(script), "littlebit", "--rank", "1"], input="[[1, 2], [2, 4.5]]",
                                  capture_output=True, text=True, cwd=temp)
-            self.assertEqual(run.returncode, 0, run.stderr)
+            assert run.returncode == 0, run.stderr
             data = json.loads(run.stdout)
-            self.assertEqual((data["shape"], len(data["parts"][0]["l"])), ([2, 2], 1))
+            assert (data["shape"], len(data["parts"][0]["l"])) == ([2, 2], 1)
             bad = subprocess.run([sys.executable, "-I", str(script), "littlebit"], input="[[1, 2], [3]]",
                                  capture_output=True, text=True, cwd=temp)
-            self.assertEqual(bad.returncode, 2)
+            assert bad.returncode == 2
             config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
             project = config["project"]
-            self.assertEqual((project["dependencies"], project["scripts"]), ([], {"pythdragoras": "pythdragoras:main"}))
-            self.assertEqual(project["requires-python"], ">=3.12")
-            self.assertEqual(config["tool"]["setuptools"]["py-modules"], ["pythdragoras"])
-            self.assertEqual(config["tool"]["setuptools"]["packages"], ["pythlib"])
-            self.assertIn("_sakanalytics_LICENSE.txt",
-                          config["tool"]["setuptools"]["package-data"]["pythlib"])
+            assert (project["dependencies"], project["scripts"]) == ([], {"pythdragoras": "pythdragoras:main"})
+            assert project["requires-python"] == ">=3.12"
+            assert config["tool"]["setuptools"]["py-modules"] == ["pythdragoras"]
+            assert config["tool"]["setuptools"]["packages"] == ["pythlib"]
+            assert "_sakanalytics_LICENSE.txt" in config["tool"]["setuptools"]["package-data"]["pythlib"]
             # Copy exactly the public entry and packaged matrix files: no
             # checkout vendor directory or installed third-party packages.
             package = Path(temp) / "pythlib"
@@ -241,7 +242,7 @@ class GenericLittleBitTest(unittest.TestCase):
                                   "assert matrix_approximation([[1,2],[2,4]], rank=1, "
                                   "max_abs_error=1e-10)['accepted']", temp],
                                  capture_output=True, text=True, cwd=temp)
-            self.assertEqual(run.returncode, 0, run.stderr)
+            assert run.returncode == 0, run.stderr
 
             optimizer = Path(temp) / "gradient_optimization.py"
             shutil.copy2(ROOT / "pythlib" / optimizer.name, optimizer)
@@ -254,7 +255,7 @@ class GenericLittleBitTest(unittest.TestCase):
                  str(optimizer)],
                 capture_output=True, text=True, cwd=temp,
             )
-            self.assertEqual(run.returncode, 0, run.stderr)
+            assert run.returncode == 0, run.stderr
 
 
 def test_generic_metrics_are_the_canonical_definitions():

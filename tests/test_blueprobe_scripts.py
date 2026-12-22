@@ -189,6 +189,28 @@ def test_css_hygiene_plain_stylesheet_and_unbalanced_input():
 
 
 
+def test_css_hygiene_keyframe_identity_preserves_source():
+    import hashlib
+
+    for first, second in (
+        ('from{content:"a  b"}', 'from{content:"a b"}'),
+        ('from{content:"a/*literal*/b"}', 'from{content:"ab"}'),
+        ('from{content:"a/*}*/b"}', 'from{content:"ab"}'),
+        ('from{width:1/**/px}', 'from{width:1px}'),
+        ('from{left:0% /* note */}', 'from{left:0% }'),
+        ('from{left:0%}', 'from{ left:0%}'),
+    ):
+        css = f"@keyframes a{{{first}}}@keyframes b{{{second}}}@keyframes a{{{second}}}"
+        report = blueprobe.observe_css_hygiene(css)
+        assert report["complete"] is True, css
+        by_name = [row for row in report["duplicate_keyframes"] if row["by"] == "name"]
+        by_content = [row for row in report["duplicate_keyframes"] if row["by"] == "content"]
+        assert by_name[0]["distinct_bodies"] == 2, css
+        assert len(by_content) == 1 and by_content[0]["count"] == 2, css
+        assert by_content[0]["names"] == ["a", "b"], css
+        assert by_content[0]["key"] == hashlib.sha256(second.encode("utf-8")).hexdigest()
+
+
 def test_html_hygiene_titles_landmarks_buttons_images_and_head():
     report = blueprobe.observe_html_hygiene(HYGIENE)
     assert report["schema"] == "blueprobe-html-hygiene/1"

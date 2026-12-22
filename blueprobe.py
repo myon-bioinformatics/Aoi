@@ -3234,7 +3234,8 @@ def _scripts_main(argv=None) -> int:
 
 
 # --- hygiene: CSS / HTML / inline-script facts for audit-time regressions (#737). Facts only; no verdict. ---
-_CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+# Match real comments without consuming comment-like text inside quoted literals.
+_CSS_COMMENT = re.compile(r"""(?P<comment>/\*.*?\*/)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\.""", re.DOTALL)
 _CSS_IMPORTANT = re.compile(r"!\s*important\b", re.IGNORECASE)
 _CSS_BLOCK_AT = ("@media", "@supports", "@container", "@layer", "@scope", "@document", "@starting-style")
 
@@ -3246,7 +3247,8 @@ def _css_rules(css: str):
     open a block. Declarations-only blocks are style rules; ``@keyframes``/``@font-face`` etc. keep their body
     whole. Unbalanced input ends at the last complete rule and is reported by the caller as ``unbalanced``.
     """
-    text = _CSS_COMMENT.sub("", css)
+    # Keep the offsets into the original source for exact keyframe body identity.
+    text = _CSS_COMMENT.sub(lambda match: " " * len(match[0]) if match["comment"] else match[0], css)
     stack: list[str] = []
     start = i = 0
     n = len(text)
@@ -3264,7 +3266,8 @@ def _css_rules(css: str):
                 yield "layer-statement", statement, "", tuple(stack)
             start = i + 1
         elif ch == "{":
-            prelude = " ".join(text[start:i].split())
+            prelude = " ".join(_CSS_COMMENT.sub(
+                lambda match: "" if match["comment"] else match[0], css[start:i]).split())
             low = prelude.lower()
             if low.startswith(_CSS_BLOCK_AT) or (low.startswith("@") and not low.startswith(("@keyframes", "@-webkit-keyframes", "@font-face", "@page", "@property", "@counter-style", "@font-feature-values"))):
                 stack.append(prelude)
@@ -3284,8 +3287,8 @@ def _css_rules(css: str):
                 if depth:
                     yield "unbalanced", prelude, text[i + 1:], tuple(stack)
                     return
-                body = " ".join(text[i + 1:j - 1].split())
                 kind = "keyframes" if "keyframes" in low.split(" ", 1)[0] else "at-rule" if low.startswith("@") else "style"
+                body = css[i + 1:j - 1] if kind == "keyframes" else text[i + 1:j - 1]
                 yield kind, prelude, body, tuple(stack)
                 i = start = j
                 continue
@@ -3326,9 +3329,10 @@ def observe_css_hygiene(html_or_css: str, *, max_records: int = 5000) -> dict:
     source order; otherwise the text is one sheet. ``<link rel=stylesheet>`` is not fetched. For each
     sheet: characters, style rules and ``!important`` count. Across sheets: the same selector repeated
     under the same at-rule chain (``duplicate_selectors``), ``@keyframes`` repeated by name and identical
-    bodies under different names (content SHA-256, ``duplicate_keyframes``), and selectors present both
+    exact source bodies under different names (content SHA-256, ``duplicate_keyframes``), and selectors present both
     unlayered and inside ``@layer`` (``layer_overlaps``; unlayered rules win the cascade). Nothing is
-    judged an error, and comments are ignored.
+    judged an error. Comments are ignored for structural scanning; keyframe identity retains every
+    source character, including comments and whitespace. Formatting-only differences are not grouped.
     """
     if type(max_records) is not int or max_records < 1:
         raise ValueError("max_records must be a positive integer")

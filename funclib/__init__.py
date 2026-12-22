@@ -2,6 +2,7 @@
 
 from funclib.expressions import (
     evaluate_expression,
+    parse_formula,
     sample_expression,
     sample_named_function,
 )
@@ -10,6 +11,7 @@ from funclib.plot import figure_request, plot_html, plot_text, read_plot_request
 __all__ = (
     "evaluate_expression",
     "figure_request",
+    "parse_formula",
     "plot_html",
     "plot_text",
     "read_plot_request",

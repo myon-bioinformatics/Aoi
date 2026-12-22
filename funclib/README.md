@@ -11,6 +11,19 @@
 
 変数名は英字、または `θ` や `α` のようなギリシャ文字で始められる。続きには数字も使える。`pi` は円周率の定数のままで、変数名の `π` とは別である。
 
+短い書き方は `formula` の1行。変数は式の中の1文字から決まる。
+
+```toon
+function-plot:
+  formula: sin(θ)
+  from: 0
+  to: 1.5707963267948966
+  steps: 8
+  trace: gif-series
+```
+
+名前だけの関数も、これまでどおり書ける。
+
 ```toon
 function-plot:
   function: sin
@@ -25,4 +38,4 @@ function-plot:
 python -m funclib request.toon --format html
 ```
 
-物理の閉形式は `closed-form` と固定パラメータを書く。PySaiyanWeBoo の TOON `kinds` には `plot_html` / `plot_text` を渡せる。
+式は `sin`・`cos`・`tan`・`exp`・`log`・`sqrt`・`abs` と `+ - * / ^`、括弧まで。`2*θ` のように掛け算の記号を書く。物理の閉形式は `closed-form` と固定パラメータを書く。PySaiyanWeBoo の TOON `kinds` には `plot_html` / `plot_text` を渡せる。

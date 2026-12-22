@@ -13,12 +13,12 @@ import os
 import sys
 from pathlib import Path
 
-from funclib.expressions import sample_expression, sample_named_function
+from funclib.expressions import formula_variable, parse_formula, sample_expression, sample_named_function
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_TOON_BYTES = 65536
 _PLOT_KEYS = frozenset((
-    "function", "expression", "closed-form", "variable", "along", "parameters",
+    "function", "formula", "expression", "closed-form", "variable", "along", "parameters",
     "from", "to", "steps", "trace", "title", "name", "x_title", "y_title",
 ))
 _TRACES = frozenset(("series", "gif-series"))
@@ -101,15 +101,15 @@ def sample_plot(request):
     """Sample the function named by one plot request.
 
     The request may be a decoded object or TOON text. Exactly one of
-    ``function``, ``expression`` or ``closed-form`` selects the owner.
+    ``function``, ``formula``, ``expression`` or ``closed-form`` selects the owner.
     """
     record = read_plot_request(request)
     unknown = set(record) - _PLOT_KEYS
     if unknown:
         raise ValueError("unknown plot field: " + ", ".join(sorted(unknown)))
-    chosen = [key for key in ("function", "expression", "closed-form") if key in record]
+    chosen = [key for key in ("function", "formula", "expression", "closed-form") if key in record]
     if len(chosen) != 1:
-        raise ValueError("plot request requires one of function, expression, or closed-form")
+        raise ValueError("plot request requires one of function, formula, expression, or closed-form")
     for key in ("from", "to", "steps"):
         if key not in record:
             raise ValueError(f"plot request requires {key}")
@@ -118,7 +118,7 @@ def sample_plot(request):
         raise ValueError("trace must be series or gif-series")
     start, stop, steps = record["from"], record["to"], record["steps"]
     if chosen[0] == "closed-form":
-        if "variable" in record or "expression" in record or "function" in record:
+        if "variable" in record or "expression" in record or "function" in record or "formula" in record:
             raise ValueError("closed-form request cannot also name a math function")
         sampled = _ssis_sampler()(
             record["closed-form"],
@@ -134,17 +134,29 @@ def sample_plot(request):
     else:
         if "parameters" in record or "along" in record:
             raise ValueError("math plot cannot carry closed-form parameters")
-        variable = record.get("variable", "x")
-        if chosen[0] == "function":
-            sampled = sample_named_function(
-                record["function"], variable=variable, start=start, stop=stop, steps=steps,
-            )
-            default_name = record["function"]
-        else:
+        if chosen[0] == "formula":
+            tree = parse_formula(record["formula"])
+            inferred = formula_variable(tree)
+            variable = record.get("variable", inferred or "x")
+            if inferred is not None and variable != inferred:
+                raise ValueError("formula variable does not match")
             sampled = sample_expression(
-                record["expression"], variable=variable, start=start, stop=stop, steps=steps,
+                tree, variable=variable, start=start, stop=stop, steps=steps,
             )
-            default_name = "expression"
+            stripped = record["formula"].strip()
+            default_name = stripped if len(stripped) <= 120 else "formula"
+        else:
+            variable = record.get("variable", "x")
+            if chosen[0] == "function":
+                sampled = sample_named_function(
+                    record["function"], variable=variable, start=start, stop=stop, steps=steps,
+                )
+                default_name = record["function"]
+            else:
+                sampled = sample_expression(
+                    record["expression"], variable=variable, start=start, stop=stop, steps=steps,
+                )
+                default_name = "expression"
         owner = "Aoi"
         default_x = variable
     return {

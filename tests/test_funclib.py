@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 import aoi  # noqa: F401 — activate sibling path layout
-from funclib import evaluate_expression, figure_request, sample_named_function, sample_plot
+from funclib import evaluate_expression, figure_request, parse_formula, sample_named_function, sample_plot
 from funclib.plot import plot_html, plot_markdown, read_plot_request
 from triglib import angle_to_trig
 
@@ -60,6 +60,45 @@ class FunclibTests(unittest.TestCase):
         self.assertEqual(figure["args"]["x_title"], "θ")
         with self.assertRaises(ValueError):
             sample_named_function("sin", variable="µ", start=0.0, stop=1.0, steps=2)
+
+    def test_short_formula_reads_greek_and_matches_the_tree(self):
+        tree = parse_formula("sin(θ)")
+        self.assertEqual(tree, {"sin": "θ"})
+        row = sample_plot({
+            "formula": "sin(θ)",
+            "from": 0.0,
+            "to": math.pi / 2,
+            "steps": 2,
+            "trace": "series",
+        })
+        self.assertEqual(row["x_title"], "θ")
+        self.assertEqual(row["name"], "sin(θ)")
+        self.assertEqual(row["y"][-1], angle_to_trig(theta=math.pi / 2)["sin"])
+        squared = sample_plot({
+            "formula": "2*x + 1",
+            "from": 0.0,
+            "to": 2.0,
+            "steps": 2,
+            "trace": "series",
+        })
+        self.assertEqual(squared["y"], [1.0, 3.0, 5.0])
+        with self.assertRaises(ValueError):
+            sample_plot({
+                "formula": "sin(x) + cos(θ)",
+                "from": 0.0,
+                "to": 1.0,
+                "steps": 2,
+            })
+        with self.assertRaises(ValueError):
+            parse_formula("__import__('os')")
+        with self.assertRaises(ValueError):
+            sample_plot({
+                "formula": "sin(θ)",
+                "variable": "x",
+                "from": 0.0,
+                "to": 1.0,
+                "steps": 2,
+            })
 
     def test_named_sine_matches_triglib(self):
         row = sample_named_function("sin", start=0.0, stop=math.pi, steps=4)

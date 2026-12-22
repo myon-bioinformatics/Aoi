@@ -20,9 +20,13 @@ _FUNCTIONS = frozenset(("sin", "cos", "tan", "exp", "log", "sqrt", "abs"))
 _BINARY = frozenset(("+", "-", "*", "/", "^", "frac"))
 _CONSTANTS = {"pi": math.pi, "e": math.e}
 
+MAX_FORMULA = 240
+
 __all__ = (
     "MAX_STEPS",
     "evaluate_expression",
+    "formula_variable",
+    "parse_formula",
     "sample_expression",
     "sample_named_function",
 )
@@ -237,6 +241,160 @@ def sample_named_function(name, *, variable="x", start, stop, steps):
         "x": abscissa,
         "y": ordinates,
     }
+
+
+def parse_formula(text):
+    """Read one short formula into the expression tree. Text is never executed."""
+    if type(text) is not str or not text.strip() or len(text) > MAX_FORMULA:
+        raise ValueError("formula must be short text")
+    if any(ord(char) < 32 for char in text):
+        raise ValueError("formula must be short text")
+    parser = _Formula(text)
+    tree = parser.expression()
+    parser.skip()
+    if parser.index != len(text):
+        raise ValueError("formula has trailing text")
+    _check(tree, 1, [MAX_NODES])
+    return tree
+
+
+def formula_variable(spec):
+    """Return the one free name in a formula, or ``None`` when it is constant."""
+    names = []
+
+    def walk(node):
+        if type(node) is str:
+            if node not in _CONSTANTS and node not in names:
+                names.append(node)
+            return
+        if type(node) in (int, float):
+            return
+        if type(node) is dict and len(node) == 1:
+            argument = next(iter(node.values()))
+            if type(argument) in (list, tuple):
+                for child in argument:
+                    walk(child)
+            else:
+                walk(argument)
+            return
+        raise ValueError("formula must be an expression")
+
+    walk(spec)
+    if len(names) > 1:
+        raise ValueError("formula must use one variable")
+    return names[0] if names else None
+
+
+class _Formula:
+    """Bounded reader for the same operations the expression tree already allows."""
+
+    def __init__(self, text):
+        self.text = text
+        self.index = 0
+
+    def skip(self):
+        while self.index < len(self.text) and self.text[self.index] == " ":
+            self.index += 1
+
+    def expression(self):
+        node = self.term()
+        while True:
+            self.skip()
+            if self.index < len(self.text) and self.text[self.index] in "+-":
+                op = self.text[self.index]
+                self.index += 1
+                node = {op: [node, self.term()]}
+            else:
+                return node
+
+    def term(self):
+        node = self.power()
+        while True:
+            self.skip()
+            if self.index < len(self.text) and self.text[self.index] in "*/":
+                op = self.text[self.index]
+                self.index += 1
+                node = {op: [node, self.power()]}
+            else:
+                return node
+
+    def power(self):
+        node = self.unary()
+        self.skip()
+        if self.index < len(self.text) and self.text[self.index] == "^":
+            self.index += 1
+            return {"^": [node, self.power()]}
+        return node
+
+    def unary(self):
+        self.skip()
+        if self.index < len(self.text) and self.text[self.index] == "-":
+            self.index += 1
+            return {"neg": self.unary()}
+        if self.index < len(self.text) and self.text[self.index] == "+":
+            self.index += 1
+            return self.unary()
+        return self.primary()
+
+    def primary(self):
+        self.skip()
+        if self.index >= len(self.text):
+            raise ValueError("formula ended early")
+        char = self.text[self.index]
+        if char == "(":
+            self.index += 1
+            node = self.expression()
+            self.skip()
+            if self.index >= len(self.text) or self.text[self.index] != ")":
+                raise ValueError("formula parenthesis is not closed")
+            self.index += 1
+            return node
+        if char.isdigit() or char == ".":
+            return self.number()
+        if _name_start(char):
+            name = self.name()
+            self.skip()
+            if self.index < len(self.text) and self.text[self.index] == "(":
+                if name not in _FUNCTIONS:
+                    raise ValueError("unknown function")
+                self.index += 1
+                argument = self.expression()
+                self.skip()
+                if self.index >= len(self.text) or self.text[self.index] != ")":
+                    raise ValueError("formula parenthesis is not closed")
+                self.index += 1
+                return {name: argument}
+            return name
+        raise ValueError("formula has an unsupported character")
+
+    def number(self):
+        start = self.index
+        seen_digit = False
+        seen_dot = False
+        while self.index < len(self.text):
+            char = self.text[self.index]
+            if char.isdigit():
+                seen_digit = True
+                self.index += 1
+            elif char == "." and not seen_dot:
+                seen_dot = True
+                self.index += 1
+            else:
+                break
+        if not seen_digit:
+            raise ValueError("formula number is incomplete")
+        return _finite(float(self.text[start:self.index]), "formula")
+
+    def name(self):
+        start = self.index
+        self.index += 1
+        while self.index < len(self.text):
+            char = self.text[self.index]
+            if _name_start(char) or "0" <= char <= "9":
+                self.index += 1
+            else:
+                break
+        return _identifier(self.text[start:self.index])
 
 
 def sample_expression(spec, *, variable="x", start, stop, steps):

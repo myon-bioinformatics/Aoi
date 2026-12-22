@@ -202,6 +202,71 @@ def test_shared_failure_handoff_declarations():
     assert "sudo apt-get" not in test_job and "nano_apt" not in test_job and "NUMPY_MIN" not in test_job
     assert not (ROOT / "ci/apt-lapack.txt").exists() and not (ROOT / "vendor/numpy_min.py").exists()
 
+
+def _assert_sentinel_gate(job):
+    # 🐺 Err-o-RoadRunner watches each suite run; 🎭 the resolved NagoyAction checkout gates the declared propositions on it.
+    deps, facts = ".test-deps/sentinel", "reports/sentinel/sentinel-facts.json"
+    suite = 'python -S scripts/ci_checks.py run-tests --python "${{ matrix.python }}" --junitxml reports/junit.xml'
+    observed = "        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}"
+    steps = job.split("\n      - ")
+    run = next(i for i, step in enumerate(steps) if "          " + suite in step.splitlines())
+    folded = lambda step: " ".join(line.strip() for line in step.split("        run: >-\n", 1)[1].splitlines() if line.startswith("          "))
+    env = steps[run].split("        env:\n", 1)[1]
+    assert folded(steps[run].split("        env:\n", 1)[0]) == (  # default --exit-mode child: the step's exit code is the suite's
+        f"python -S {deps}/erroroadrunner/erroroadrunner.py run --timeout 180 --summary"
+        f" --junit reports/junit.xml --report-json reports/sentinel/sentinel.json --facts-json {facts}"
+        ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
+        f' --expect "keeps_talking=longest_silence_seconds < 60" -- {suite}')
+    for expected in ("RUN_ALL: ${{ needs.changes.outputs.run_all }}", "SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}",
+                     "AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi", "NAGOYA_ROOT: ${{ github.workspace }}/.test-deps/nagoyaction",
+                     "PYTHONPATH: ${{ github.workspace }}/.test-deps/blueprobe"):
+        assert "          " + expected in env.splitlines()
+    gate, keep, junit = steps[run + 1], steps[run + 2], steps[run + 3]
+    assert observed in gate.splitlines() and "continue-on-error" not in gate
+    assert folded(gate) == (  # the gate is the NagoyAction commit the resolver named and verify-checkouts checked
+        f"python -S .test-deps/nagoyaction/nagoyaction.py role-report {facts} --observation run={facts}"
+        ' --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/py${{ matrix.python }}"'
+        f" --onto-source {deps}/onto/onto.py --pyth-source {deps}/pythdragoras/pythlib/conditions.py"
+        f" --saka-source {deps}/sakanalytics/sakalib/metrics.py --report reports/sentinel/role-report.json")
+    # Not junit-*: the collector's expected reports stay exact, and the JUnit is kept whatever the sentinel observed.
+    for expected in ("uses: actions/upload-artifact@", observed.strip(), "          name: sentinel-py${{ matrix.python }}",
+                     "          path: reports/sentinel/", "          if-no-files-found: error", "          retention-days: 14"):
+        assert expected in keep
+    for expected in ("name: Preserve JUnit report", "        if: always()", "          name: junit-py${{ matrix.python }}",
+                     "          path: reports/junit.xml", "          if-no-files-found: error"):
+        assert expected in junit
+    providers = {}
+    for step in steps[:run]:
+        if f"          path: {deps}/" in step:
+            providers[step.split("          repository: ", 1)[1].splitlines()[0]] = step
+    assert sorted(providers) == [f"myon-bioinformatics/{name}" for name in ("Err-o-RoadRunner", "ONTO", "PythDRagoras", "SakAnalytics")]
+    for step in providers.values():  # 🔁 own sources follow main; only the files the two commands load
+        for expected in ("          ref: main", "          sparse-checkout: |", "          sparse-checkout-cone-mode: false",
+                         "          persist-credentials: false"):
+            assert expected in step.splitlines()
+
+
+def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job():
+    job = fleet.workflow_job(ROOT, "test")
+    _assert_sentinel_gate(job)
+    assert ".test-deps/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    gate_if = "      - name: Gate the suite observation on its declared propositions\n        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}"
+    for old, new in (
+            (' --require "not_hung=hung == false"', ""),
+            ("run --timeout 180 --summary", "run --timeout 180 --summary --exit-mode signal"),
+            (gate_if, gate_if + "\n        continue-on-error: true"),
+            ("--observation run=reports/sentinel/sentinel-facts.json", "--observation run=reports/other.json"),
+            ("python -S .test-deps/nagoyaction/nagoyaction.py role-report", "python -S .test-deps/sentinel/nagoyaction/nagoyaction.py role-report"),
+            ("name: sentinel-py${{ matrix.python }}", "name: junit-sentinel-py${{ matrix.python }}"),
+            ("--junitxml reports/junit.xml\n        env:", "--junitxml reports/junit.xml || true\n        env:"),
+            ("          PYTHONPATH: ${{ github.workspace }}/.test-deps/blueprobe\n", ""),
+            ("repository: myon-bioinformatics/PythDRagoras\n          ref: main", "repository: myon-bioinformatics/PythDRagoras\n          ref: v1")):
+        mutated = job.replace(old, new)
+        assert job != mutated, old
+        with pytest.raises((AssertionError, StopIteration)):
+            _assert_sentinel_gate(mutated)
+
+
 def test_resolver_sparse_checkout_reads_only_gh_identity():
     job = fleet.workflow_job(ROOT, "resolve-vendor")
     assert "          sparse-checkout: |\n            /vendor/gh_identity.py\n" in job

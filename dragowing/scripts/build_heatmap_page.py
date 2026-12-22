@@ -57,7 +57,7 @@ HEATMAP_CSS = """@layer components{
 #table-intermediate-view{max-block-size:18rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 .hm-cells{width:auto}
 .hm-cells th[data-ref]{color:var(--ui-muted);font-weight:400;text-align:center;width:48px}
-.hm-cells td{width:80px}
+.hm-cells td{width:80px;white-space:nowrap}
 .hm-cells td[contenteditable]{cursor:text;min-width:4ch}
 .hm-cells td[contenteditable]:focus{outline:2px solid currentColor;outline-offset:-3px}
 .hm-cells td[data-formula]{font-style:italic}
@@ -1093,7 +1093,6 @@ SCRIPT = r"""(() => {
       const colors = cellColors(data);
       buildSVG(data, includeAxes, colors);
 
-      const rows = data.z.length, cols = data.xlabels.length;
       const csvText = toCSV(data);
       // Render and persist only established matrix fields in XLSX. The editable
       // original retains its optional presentation metadata in TOON/JSON.
@@ -1113,7 +1112,7 @@ SCRIPT = r"""(() => {
       paintTableAppearance();
       syncTableAppearance();
       el("copy-actions").hidden = false;
-      setStatus(`${rows}行 × ${cols}列 · ${paletteLabel} · ${scaleLabel(data.levels)}`
+      setStatus(`${paletteLabel} · ${scaleLabel(data.levels)}`   // 📏 the size is the サイズ tile's, not the line's too
         + (evaluated.formulas ? ` · 🧮 式 ${evaluated.formulas}` : "")
         + (paint ? ` · 🎨 ${paint.flat().filter(Boolean).length}` : ""));
       saveDraft();

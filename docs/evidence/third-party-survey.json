@@ -24,7 +24,7 @@
   "dynamic_nonliteral": [
     {
       "file": "blueprobe/blueprobe.py",
-      "line": 71
+      "line": 72
     },
     {
       "file": "dragowing/dragowing.py",
@@ -1083,14 +1083,14 @@
       "import_sites": 5
     },
     "pytest": {
-      "attribute_uses": 1686,
+      "attribute_uses": 1792,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
         "StashKey": 1,
         "UsageError": 13,
-        "approx": 446,
-        "fail": 47,
+        "approx": 480,
+        "fail": 52,
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
@@ -1098,8 +1098,8 @@
         "mark.skipif": 20,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 686,
-        "skip": 6
+        "raises": 752,
+        "skip": 7
       },
       "by_tree": {
         "aoi": {
@@ -1159,21 +1159,21 @@
           "import_sites": 11
         },
         "pythdragoras": {
-          "attribute_uses": 204,
+          "attribute_uses": 310,
           "attributes": {
             "UsageError": 2,
-            "approx": 50,
-            "fail": 3,
+            "approx": 84,
+            "fail": 8,
             "fixture": 6,
             "importorskip": 1,
             "mark.parametrize": 46,
             "mark.skipif": 2,
-            "raises": 92,
-            "skip": 2
+            "raises": 158,
+            "skip": 3
           },
           "dynamic_import_sites": 0,
-          "files": 21,
-          "import_sites": 21
+          "files": 32,
+          "import_sites": 32
         },
         "queryu": {
           "attribute_uses": 130,
@@ -1257,8 +1257,8 @@
       ],
       "distinct_attributes": 15,
       "dynamic_import_sites": 1,
-      "files": 108,
-      "import_sites": 114
+      "files": 119,
+      "import_sites": 125
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -2378,6 +2378,17 @@
     },
     {
       "attributes": {
+        "approx": 2,
+        "raises": 13
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_adverse_policy.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
         "DataFrame": 5,
         "Int64": 1,
         "col": 2
@@ -2406,6 +2417,38 @@
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_c001_exploratory_candidates.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "approx": 7,
+        "raises": 10
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_coordinate_approximation.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "approx": 2,
+        "raises": 2
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_coordinate_error.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "raises": 5
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_dense_factorizations.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "pythdragoras"
@@ -2442,6 +2485,18 @@
       "file": "pythdragoras/tests/test_fact_comparisons.py",
       "import_sites": 1,
       "package": "polars",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "fail": 1,
+        "raises": 11,
+        "skip": 1
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_fact_comparisons.py",
+      "import_sites": 1,
+      "package": "pytest",
       "tree": "pythdragoras"
     },
     {
@@ -2610,6 +2665,39 @@
     },
     {
       "attributes": {
+        "raises": 4
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_locale_propositions.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "approx": 2,
+        "raises": 8
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_matrix_factors.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "approx": 6,
+        "fail": 4,
+        "raises": 3
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_monotone_search.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
         "DataFrame": 1
       },
       "dynamic_lines": [],
@@ -2625,6 +2713,17 @@
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_next_seeds.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "approx": 2,
+        "raises": 1
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_optimization.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "pythdragoras"
@@ -2700,6 +2799,16 @@
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_pythdragoras.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "raises": 4
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_qr_code.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "pythdragoras"
@@ -2794,7 +2903,7 @@
     {
       "attributes": {
         "mark.parametrize": 1,
-        "raises": 6
+        "raises": 7
       },
       "dynamic_lines": [],
       "file": "pythdragoras/tests/test_sets.py",
@@ -2841,6 +2950,17 @@
       "file": "pythdragoras/tests/test_standalone_examples.py",
       "import_sites": 1,
       "package": "polars",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
+        "approx": 13,
+        "raises": 4
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/test_standalone_examples.py",
+      "import_sites": 1,
+      "package": "pytest",
       "tree": "pythdragoras"
     },
     {

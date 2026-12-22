@@ -1,5 +1,6 @@
 """Reuse the existing DRAgoWing constructors and SVG path for Markdown fences."""
 import base64
+import hashlib
 import html
 import json
 import re
@@ -390,6 +391,23 @@ class FigureFenceTests(unittest.TestCase):
         for n in range(3):
             self.assertIn(f".dw-read>li>span:nth-of-type({n + 1})>i{{color:var(--dw-c{n})}}", one)
         self.assertEqual(one.count("<i>●</i>"), 9)                            # 3 readings × 3 series
+
+    def test_same_animation_in_different_figures_is_named_by_content_and_kept_once(self):
+        """🎞️ #737/#689: keyframes are named by their content hash, so two figures with one cursor share it."""
+        first = self.body("series", dict(x=[0, 1, 2], y=[0, 1, 0], name="A"))
+        second = self.body("series", dict(x=[0, 1, 2], y=[1, 2, 3], name="B"))
+        a, b = figure_fence_html(first), figure_fence_html(second)
+        cursor = r"@keyframes (dw-[0-9a-f]{12}-x)\{((?:[^{}]|\{[^}]*\})*)\}"
+        [(name_a, body_a)], [(name_b, body_b)] = re.findall(cursor, a), re.findall(cursor, b)
+        self.assertEqual((name_a, body_a), (name_b, body_b))             # same movement, same name
+        self.assertEqual(name_a[3:15], hashlib.sha256(body_a.encode()).hexdigest()[:12])
+        self.assertIn(f"animation-name:{name_a};", b)
+        dots = r"@keyframes (dw-[0-9a-f]{12}-0)\{"
+        self.assertNotEqual(re.findall(dots, a), re.findall(dots, b))   # different dots stay distinct
+        once = figure_css_once(a + b)
+        self.assertEqual(once.count(f"@keyframes {name_a}{{"), 1)          # the shared cursor is written once
+        self.assertEqual(len(re.findall(dots, once)), 2)                  # each dot still has its frames
+        self.assertEqual(figure_css_once(once), once)
 
     def test_graph_steps_follow_only_input_edges_in_2d(self):
         base = dict(nodes=["a", "b", "c"], edges=[["a", "b"]])

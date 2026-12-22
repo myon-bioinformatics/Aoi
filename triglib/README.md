@@ -10,6 +10,11 @@ math-buff の提供元 `Aoi` として使う、stdlib のみの三角関数 API�
 | `phasor_roundtrip` | `e^{iθ}` 往復 |
 | `wave_roundtrip` | 既知周波数の正弦和の合成→最小二乗復元 |
 | `periodic_trace` / `polar_trace` | 周期曲線を標本し、形 `(x, y)` とほどいた波を返す |
+| `normalize_2d` | `length <= eps` をゼロ除算ガード（退化 → `(0, 0)`）にした 2 次元の単位ベクトル |
+| `clamp` / `quantize` | 区間への切り詰め／小数 `places` 桁への四捨五入（零から遠い側、`-0` を出さない） |
+| `degenerate_extent` | 幅・高さのうち `<= eps` の辺（`0×0` 等の退化寸法）を返す。負の寸法はエラー |
+
+視線などの CSS 変数は `normalize_2d` → 倍率 → `clamp` → `quantize` の順に組む（例: `--gaze-x`）。`eps` は呼び出し側が決め、ここでは定数を持たない。
 
 波の復元には異なる正の周波数と、成分数の2倍＋1以上の標本が必要。直流成分は `offset` に指定する。負の振幅は正の振幅と位相の π シフトに正規化して比較する。
 

@@ -9,7 +9,6 @@ Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- pythlib/<tool>
 from __future__ import annotations
 import subprocess
 import sys
-import unittest
 from types import SimpleNamespace
 
 import json
@@ -159,7 +158,7 @@ def test_explicit_tool_interpreter_does_not_fall_back(tool, error_format, monkey
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /
 # cli_args). Read with ast, never run; the portfolio's script catalog reads the same facts.
 
-class ScriptsDescribeThemselves(unittest.TestCase):
+class TestScriptsDescribeThemselves:
     def test_every_script_has_a_description_and_declared_arguments(self):
         fleet.check_scripts(fleet.repo_root(__file__))
 
@@ -177,41 +176,41 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         assert fleet.check_no_vendor_package_imports(ROOT) == []
 
 
-class SharedFailureHandoffTests(unittest.TestCase):
+class TestSharedFailureHandoff:
     def test_parity_has_only_the_automatic_ci_entry(self):
         parity = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
-        self.assertIn("github.event_name != 'schedule' || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')", parity)
-        self.assertIn('candidate-versions: "3.12"', parity)
-        self.assertIn("compare-python-results@main", parity)
+        assert "github.event_name != 'schedule' || (github.event.schedule == '30 7 * * *' && needs.follow-main.result == 'success')" in parity
+        assert 'candidate-versions: "3.12"' in parity
+        assert "compare-python-results@main" in parity
 
     def test_floor_regressions_run_under_pytest_and_reach_the_collector(self):
         parity = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
-        self.assertNotIn("unittest", (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+        assert "unittest" not in (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         for expected in ("--python 3.12 --with pytest==9.1.1 --", "python -B -m pytest -q --noconftest",
                          "tests/test_locale_propositions.py tests/test_fact_comparisons.py",
                          "--junitxml=reports/junit.xml", "name: junit-py3.12", "if-no-files-found: error"):
-            self.assertIn(expected, parity)
+            assert expected in parity
         collector = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
-        self.assertIn("expected-reports: ${{ github.event.schedule == '30 0-6,8-23 * * *' && '[]'"
-                      " || '[\"junit-py3.x/junit.xml\",\"junit-py3.12/junit.xml\"]' }}", collector)
+        assert ("expected-reports: ${{ github.event.schedule == '30 0-6,8-23 * * *' && '[]'"
+                      " || '[\"junit-py3.x/junit.xml\",\"junit-py3.12/junit.xml\"]' }}") in collector
 
     def test_all_ci_prerequisites_reach_parent_collector(self):
         job = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
-        self.assertIn("needs: [changes, test, vendor-dispatch, actionlint, python-result-parity, follow-main]", job)
-        self.assertIn("if: ${{ !cancelled() && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}", job)
-        self.assertIn("producer-failed: ${{ contains(needs.*.result, 'failure') }}", job)
-        self.assertIn("reusable-junit-identity.yml@main", job)
-        self.assertIn("contents: read", job)
-        self.assertIn("actions: read", job)
-        self.assertNotIn(": write", job)
+        assert "needs: [changes, test, vendor-dispatch, actionlint, python-result-parity, follow-main]" in job
+        assert "if: ${{ !cancelled() && ((needs.changes.outputs.product_changed == 'true' || github.event_name == 'schedule') && github.event.schedule != '30 0-6,8-23 * * *' || contains(needs.*.result, 'failure')) }}" in job
+        assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in job
+        assert "reusable-junit-identity.yml@main" in job
+        assert "contents: read" in job
+        assert "actions: read" in job
+        assert ": write" not in job
 
     def test_candidate_junit_uses_separate_scope_and_handoff(self):
         follow = fleet.workflow_job(ROOT, "follow-main", "ci.yml")
-        self.assertIn("junit-report: true", follow)
-        self.assertIn('follow-main-check --junitxml="$RUNNER_TEMP/follow-main-junit.xml"', follow)
+        assert "junit-report: true" in follow
+        assert 'follow-main-check --junitxml="$RUNNER_TEMP/follow-main-junit.xml"' in follow
         ordinary = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
-        self.assertIn('artifact-pattern: "junit-py*"', ordinary)
-        self.assertNotIn("follow-main-junit", ordinary)  # the producer is a need; its report scope stays separate
+        assert 'artifact-pattern: "junit-py*"' in ordinary
+        assert "follow-main-junit" not in ordinary  # the producer is a need; its report scope stays separate
         candidate = fleet.workflow_job(ROOT, "follow-main-failure-identity", "ci.yml")
         for expected in ("needs: [follow-main]", "if: ${{ !cancelled() && contains(needs.*.result, 'failure') }}",
                          "producer-failed: ${{ contains(needs.*.result, 'failure') }}",
@@ -219,9 +218,9 @@ class SharedFailureHandoffTests(unittest.TestCase):
                          "junit-follow-main-{0}/follow-main-junit.xml",
                          "follow-main-failure-identity-{0}", "github.run_attempt",
                          "reusable-junit-identity.yml@main", "contents: read", "actions: read"):
-            self.assertIn(expected, candidate)
-        self.assertNotIn("github.sha", candidate)
-        self.assertNotIn(": write", candidate)
+            assert expected in candidate
+        assert "github.sha" not in candidate
+        assert ": write" not in candidate
 
 def test_vendor_provider_is_shared_by_ci_and_tests():
     provider = load_cli_args()
@@ -352,3 +351,20 @@ def test_historical_set_token_measurement_receipt_is_frozen():
         "b68e6e77d5a0a8d2ef4dcc09d2a27b68a97cb430f16472b1c6dd8ea77d653e39"
     )
 
+
+def test_historical_nano_audit_receipt_is_frozen():
+    """Preserve the six historical test runs and their ordered phase evidence."""
+    import hashlib
+
+    assert not (ROOT / "docs/evidence/nano-audit-tests.json").exists()
+    doc = (ROOT / "docs/nano-audit-tests.md").read_text(encoding="utf-8")
+    marker = "## Historical measurement receipt\n"
+    assert doc.count(marker) == 1
+    assert "[Historical measurement receipt](#historical-measurement-receipt)" in doc
+    _, _, rest = doc.partition(marker)
+    _, opening, rest = rest.partition("\n~~~toon\n")
+    evidence, closing, _ = rest.partition("\n~~~\n")
+    assert opening and closing
+    assert hashlib.sha256(evidence.encode("utf-8")).hexdigest() == (
+        "c716b1059e030fb808be69a3b806977fe5f4eb643ab0a5a9f0024e0f61b33acc"
+    )

@@ -2,7 +2,7 @@
 
 Child projects (QueRyu, DRAgoWing, PythDRagoras, SakAnalytics) do not resolve the Aoi root,
 cycle names or results folders; Aoi resolves them here and passes explicit paths and NPB config
-(``aoi_npb.py``) to the children. ``python aoi_paths.py ask "問い" [ask.py の引数]`` runs QueRyu's
+(``aoi_npb.py``) to the children. ``python aoi_paths.py ask "問い" [queryu.py ask の引数]`` runs QueRyu's
 ask with the resolved ``--results`` / ``--cycle-dir`` and the NPB team table.
 """
 from __future__ import annotations
@@ -115,7 +115,7 @@ def ask_main(argv: list[str], *, root: Path | None = None) -> int:
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] != ["ask"]:
-        raise SystemExit("usage: python aoi_paths.py ask \"問い\" [ask.py の引数]")
+        raise SystemExit("usage: python aoi_paths.py ask \"問い\" [queryu.py ask の引数]")
     return ask_main(argv[1:])
 
 

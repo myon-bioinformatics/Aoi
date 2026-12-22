@@ -1,7 +1,7 @@
 """NPB-specific configuration that Aoi passes to its child projects (stdlib only).
 
 The children (QueRyu, DRAgoWing, SakAnalytics) hold no NPB tables or rules; Aoi hands them over:
-  TEAMS               -> QueRyu ask.set_teams / ask.py --teams
+  TEAMS               -> QueRyu ask.set_teams / queryu.py ask --teams
   CALENDAR_MONTH_KEY  -> QueRyu queryu.py --month-key (npb_calendar pages)
   TEAM_ORDER          -> DRAgoWing heatmap_figure(team_order=...) / --team-order
   ANNUAL_AUDIT_RULES  -> SakAnalytics annual_audit.audit(rules=...) / --rules
@@ -129,7 +129,7 @@ def main(argv=None) -> int:
                 "--rules", str(rules), *forwarded,
             ], check=False).returncode
 
-    parser = argparse.ArgumentParser(description="NPB の設定を子の CLI 用の JSON に書き出す")
+    parser = argparse.ArgumentParser(description="NPB の設定を子の CLI 用の JSON に書き出す。calendar / draw / annual-audit は子の CLI に NPB の既定を渡す")
     parser.add_argument("kind", choices=("teams", "annual-audit-rules"),help="書き出す設定（球団表か年間監査の規則）")
     parser.add_argument("--out", type=Path, required=True,help="JSON の書き出し先")
     args = parser.parse_args(argv)

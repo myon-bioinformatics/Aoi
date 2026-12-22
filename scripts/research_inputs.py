@@ -234,7 +234,7 @@ def saved_inputs(argv=None):
 
     No cache restoration, source HTML parsing, or research-model recomputation.
     """
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=saved_inputs.__doc__)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--summary", type=Path)
     args = parser.parse_args(argv or [])

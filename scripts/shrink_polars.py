@@ -15,7 +15,7 @@ polars は Rust 拡張なので wheel を削れない。scripts/shrink_module.py
     python scripts/shrink_polars.py generate --out shrink/polars_min.py [--check]
 
 analyze は import した関数をたどらない。``_mask`` は ``_cond`` を ``from propositions import`` しているので、
-入口に ``pythdragoras/propositions.py:_cond`` を別に渡す（入口と trace / absent の仕事は shrink/shrink_polars.json に書く）。c001 の load_overlap は条件を1個ずつ
+入口に ``pythdragoras/pythlib/propositions.py:_cond`` を別に渡す（入口は引数か --config / SHRINK_POLARS_CONFIG の JSON。既定パス shrink/shrink_polars.json のファイルは置いていない）。c001 の load_overlap は条件を1個ずつ
 ``_mask`` に渡すので ``&`` は実行されない。``_cond`` がつなぐ演算子としては実装し、同値テストで確かめる。
 """
 from __future__ import annotations
@@ -773,7 +773,7 @@ def main(argv=None) -> int:
     parser.add_argument("entries", nargs="*")
     parser.add_argument("--out")
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--config", help="入口と workload の JSON（既定 shrink/shrink_polars.json）")
+    parser.add_argument("--config", help="入口と workload の JSON。省略時は shrink/shrink_polars.json を読み、無ければ空の設定。SHRINK_POLARS_CONFIG でも指定できる")
     args = parser.parse_args(argv)
     load_config(args.config)
     if args.command == "survey":

@@ -40,11 +40,21 @@ def probability_row() -> dict[str, float]:
 
 
 def vision_row() -> dict[str, float]:
-    softmax = 0.61 + 0.05 + 0.23 + 0.11
-    attention = 0.02 + 0.04 + 0.03 + 0.55 + 0.12 + 0.02 + 0.15 + 0.04
+    softmax = 0.91 + 0.06 + 0.03
+    attention = (
+        0.02 + 0.04 + 0.03
+        + 0.05 + 0.55 + 0.12
+        + 0.03 + 0.12 + 0.04
+    )
+    rounded = (
+        0.09 + 0.19 + 0.08
+        + 0.06 + 0.33 + 0.08
+        + 0.03 + 0.07 + 0.05
+    )
     return {
         "softmax_error": abs(softmax - 1.0),
-        "attention_label_error": 0.0 if abs(attention - 0.97) < 1e-12 and attention != 1.0 else 1.0,
+        "attention_error": abs(attention - 1.0),
+        "rounded_attention_error": abs(rounded - 0.98),
         "patch_error": abs(14 * 14 - 196),
     }
 
@@ -71,8 +81,9 @@ CHECKS = (
     ("P1", "pmf_error", 1e-12),
     ("P2", "joint_error", 1e-12),
     ("V1", "softmax_error", 1e-12),
-    ("V2", "attention_label_error", 1e-12),
-    ("V3", "patch_error", 1e-12),
+    ("V2", "attention_error", 1e-12),
+    ("V3", "rounded_attention_error", 1e-12),
+    ("V4", "patch_error", 1e-12),
     ("F1", "flux_error", 1e-12),
     ("B1", "ray_error", 1e-12),
     ("B2", "weak_error", 1e-12),
@@ -81,29 +92,31 @@ CHECKS = (
 )
 
 
-def try_load(ssis_root: Path, name: str) -> tuple[Any | None, str | None]:
-    path = ssis_root.resolve() / "ssislib" / name
-    if not path.is_file():
-        return None, "missing SSIS module: " + str(path)
-    parent = str(ssis_root.resolve())
+def try_load_ssis(ssis_root: Path) -> tuple[Any | None, Any | None, Any | None, str | None]:
+    root = ssis_root.resolve()
+    for name in (
+        "flux_quantum_reference.py",
+        "schwarzschild_ray_reference.py",
+        "mechanism_train_reference.py",
+    ):
+        path = root / "ssislib" / name
+        if not path.is_file():
+            return None, None, None, "missing SSIS module: " + str(path)
+    parent = str(root)
     if parent not in sys.path:
         sys.path.insert(0, parent)
     try:
-        module = __import__("ssislib." + name[:-3], fromlist=["*"])
+        import ssislib.flux_quantum_reference as flux  # noqa: WPS433
+        import ssislib.schwarzschild_ray_reference as ray  # noqa: WPS433
+        import ssislib.mechanism_train_reference as mech  # noqa: WPS433
     except Exception as exc:  # noqa: BLE001
-        return None, f"failed to load {name}: {exc}"
-    return module, None
+        return None, None, None, f"failed to load SSIS seven-post modules: {exc}"
+    return flux, ray, mech, None
 
 
 def ssis_error(ssis_root: Path) -> float:
-    flux, reason = try_load(ssis_root, "flux_quantum_reference.py")
-    if flux is None:
-        return math.inf
-    ray, reason = try_load(ssis_root, "schwarzschild_ray_reference.py")
-    if ray is None:
-        return math.inf
-    mech, reason = try_load(ssis_root, "mechanism_train_reference.py")
-    if mech is None:
+    flux, ray, mech, reason = try_load_ssis(ssis_root)
+    if flux is None or ray is None or mech is None:
         return math.inf
     error = 0.0
     if not flux.flux_matches_printed_rounding():

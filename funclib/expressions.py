@@ -1,0 +1,236 @@
+"""Bounded real expressions and inclusive samples (stdlib only).
+
+An expression is a finite number, a name, or a one-key operation. Text is
+never executed. Sine and cosine come from ``triglib.angle_to_trig``.
+Undefined points stay missing; they are not replaced.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+
+from triglib import angle_to_trig
+
+MAX_STEPS = 240
+MAX_DEPTH = 16
+MAX_NODES = 128
+_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+_FUNCTIONS = frozenset(("sin", "cos", "tan", "exp", "log", "sqrt", "abs"))
+_BINARY = frozenset(("+", "-", "*", "/", "^", "frac"))
+_CONSTANTS = {"pi": math.pi, "e": math.e}
+
+__all__ = (
+    "MAX_STEPS",
+    "evaluate_expression",
+    "sample_expression",
+    "sample_named_function",
+)
+
+
+class _Undefined(Exception):
+    """The expression has no real value at this binding."""
+
+
+def _finite(value, name):
+    if type(value) not in (int, float):
+        raise ValueError(f"{name} must be a finite number")
+    try:
+        result = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
+    if not math.isfinite(result):
+        raise ValueError(f"{name} must be a finite number")
+    return result
+
+
+def _grid(start, stop, steps):
+    start = _finite(start, "start")
+    stop = _finite(stop, "stop")
+    if type(steps) is not int or not 1 <= steps <= MAX_STEPS:
+        raise ValueError(f"steps must be an integer in 1..{MAX_STEPS}")
+    if start == stop:
+        raise ValueError("start and stop must differ")
+    abscissa = [start + (stop - start) * index / steps for index in range(steps + 1)]
+    abscissa[0] = start
+    abscissa[-1] = stop
+    if not all(math.isfinite(value) for value in abscissa):
+        raise ValueError("sample grid must stay finite")
+    return abscissa
+
+
+def _identifier(value):
+    if type(value) is not str or _NAME.fullmatch(value) is None:
+        raise ValueError("expression name must be an identifier")
+    return value
+
+
+def _children(argument, count=None):
+    if type(argument) not in (list, tuple) or not argument:
+        raise ValueError("operation requires child expressions")
+    if count is not None and len(argument) != count:
+        raise ValueError("incorrect operation child count")
+    if count is None and len(argument) < 2:
+        raise ValueError("operation requires at least two children")
+    return argument
+
+
+def _check(spec, depth, budget):
+    if depth > MAX_DEPTH or budget[0] <= 0:
+        raise ValueError("expression structural limit exceeded")
+    budget[0] -= 1
+    if type(spec) in (int, float):
+        _finite(spec, "expression")
+        return
+    if type(spec) is str:
+        _identifier(spec)
+        return
+    if type(spec) is not dict or len(spec) != 1:
+        raise ValueError("expression requires a scalar or one operation")
+    name, argument = next(iter(spec.items()))
+    if type(name) is not str:
+        raise ValueError("expression operation must be a name")
+    if name in _FUNCTIONS or name == "neg":
+        _check(argument, depth + 1, budget)
+        return
+    if name in _BINARY:
+        for child in _children(argument, 2):
+            _check(child, depth + 1, budget)
+        return
+    if name in ("sum", "product"):
+        for child in _children(argument):
+            _check(child, depth + 1, budget)
+        return
+    raise ValueError("unsupported expression operation")
+
+
+def _number(value):
+    if not math.isfinite(value):
+        raise _Undefined
+    return float(value)
+
+
+def _apply(name, values):
+    if name == "sin":
+        return angle_to_trig(theta=values[0])["sin"]
+    if name == "cos":
+        return angle_to_trig(theta=values[0])["cos"]
+    if name == "tan":
+        pair = angle_to_trig(theta=values[0])
+        if pair["cos"] == 0.0:
+            raise _Undefined
+        return _number(pair["sin"] / pair["cos"])
+    if name == "exp":
+        try:
+            return _number(math.exp(values[0]))
+        except OverflowError as exc:
+            raise _Undefined from exc
+    if name == "log":
+        if values[0] <= 0.0:
+            raise _Undefined
+        return math.log(values[0])
+    if name == "sqrt":
+        if values[0] < 0.0:
+            raise _Undefined
+        return math.sqrt(values[0])
+    if name == "abs":
+        return abs(values[0])
+    if name == "neg":
+        return -values[0]
+    if name in ("+", "sum"):
+        return _number(math.fsum(values))
+    if name == "*":
+        product = 1.0
+        for value in values:
+            product *= value
+        return _number(product)
+    if name == "product":
+        return _apply("*", values)
+    left, right = values
+    if name == "-":
+        return _number(left - right)
+    if name in ("/", "frac"):
+        if right == 0.0:
+            raise _Undefined
+        return _number(left / right)
+    if name == "^":
+        if left < 0.0 and not float(right).is_integer():
+            raise _Undefined
+        try:
+            return _number(left ** right)
+        except (OverflowError, ValueError, ZeroDivisionError) as exc:
+            raise _Undefined from exc
+    raise ValueError("unsupported expression operation")
+
+
+def _evaluate(spec, bindings):
+    if type(spec) in (int, float):
+        return _finite(spec, "expression")
+    if type(spec) is str:
+        if spec in bindings:
+            return bindings[spec]
+        if spec in _CONSTANTS:
+            return _CONSTANTS[spec]
+        raise ValueError(f"unbound name: {spec}")
+    name, argument = next(iter(spec.items()))
+    if name in _FUNCTIONS or name == "neg":
+        return _apply(name, (_evaluate(argument, bindings),))
+    children = argument if name in ("sum", "product") or name in _BINARY else None
+    if children is None:
+        raise ValueError("unsupported expression operation")
+    return _apply(name, tuple(_evaluate(child, bindings) for child in children))
+
+
+def evaluate_expression(spec, bindings=None):
+    """Return the real value of one expression, or raise if it is undefined."""
+    if bindings is None:
+        bindings = {}
+    if type(bindings) is not dict:
+        raise ValueError("bindings must be an object")
+    bound = {_identifier(name): _finite(value, name) for name, value in bindings.items()}
+    _check(spec, 1, [MAX_NODES])
+    try:
+        return _evaluate(spec, bound)
+    except _Undefined as exc:
+        raise ValueError("expression is undefined") from exc
+
+
+def _sample(spec, variable, start, stop, steps):
+    variable = _identifier(variable)
+    _check(spec, 1, [MAX_NODES])
+    abscissa = _grid(start, stop, steps)
+    ordinates = []
+    for value in abscissa:
+        try:
+            ordinates.append(_evaluate(spec, {variable: value}))
+        except _Undefined:
+            ordinates.append(None)
+    return abscissa, ordinates
+
+
+def sample_named_function(name, *, variable="x", start, stop, steps):
+    """Sample one named real function of ``variable``."""
+    if name not in _FUNCTIONS:
+        raise ValueError("unknown function")
+    abscissa, ordinates = _sample({name: variable}, variable, start, stop, steps)
+    return {
+        "schema": "aoi-function-samples/1",
+        "function": name,
+        "variable": variable,
+        "steps": steps,
+        "x": abscissa,
+        "y": ordinates,
+    }
+
+
+def sample_expression(spec, *, variable="x", start, stop, steps):
+    """Sample one expression of ``variable`` on an inclusive grid."""
+    abscissa, ordinates = _sample(spec, variable, start, stop, steps)
+    return {
+        "schema": "aoi-function-samples/1",
+        "expression": spec,
+        "variable": variable,
+        "steps": steps,
+        "x": abscissa,
+        "y": ordinates,
+    }

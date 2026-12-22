@@ -401,6 +401,11 @@ def test_single_file_help_and_cache_in_isolation(tmp_path):
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert "--source" in result.stdout
+    collapsed = " ".join(result.stdout.split())
+    assert "package.module" in collapsed
+    assert "probelib.npb_calendar" not in collapsed
+    assert "queryu.py と同じ場所の frozen_seasons.json" in collapsed
+    assert "queryu/frozen_seasons.json" not in collapsed
     spec = importlib.util.spec_from_file_location("single_queryu", output)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

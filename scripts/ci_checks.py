@@ -243,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     rt.add_argument("--dependency-shas", nargs=3, metavar=("AOI", "BLUEPROBE", "NAGOYA"),
                     help="Exact sibling commits from the shared daily resolver.")
 
-    sub.add_parser("id-transfer-eval", help="Run the ID-transfer evaluation (Aoi / ONTO main) and publish summary.")
+    sub.add_parser("id-transfer-eval", help="Run the ID-transfer evaluation (Aoi main / pinned ONTO) and publish summary.")
     args = parser.parse_args(argv)
     if args.command == "verify-checkouts":
         return cmd_verify_checkouts(ROOT, event_name=args.event_name, ref=args.ref, aoi_sha=args.aoi_sha, blueprobe_sha=args.blueprobe_sha, nagoya_sha=args.nagoya_sha)

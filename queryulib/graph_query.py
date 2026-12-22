@@ -93,7 +93,9 @@ def sparql_select(graph, select):
 
 def main(argv=None):
     """Build a parameterized Cypher plan without contacting a database."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Build a parameterized Cypher plan without contacting a database. "
+                    "Graph transformations belong to ONTO.")
     parser.add_argument("action", choices=("read", "write"))
     parser.add_argument("scope")
     parser.add_argument("--rows", type=Path, help="JSON array for write; - for stdin")

@@ -25,6 +25,19 @@ RESULTS = Path(os.environ.get("AOI_ID_TRANSFER_RESULTS", "/__id_transfer_not_con
 
 
 class ReportContract(unittest.TestCase):
+    def test_help_names_the_pinned_onto_checkout(self):
+        evaluation = run_cli(ROOT / "scripts/evaluate_id_transfer.py", "--help",
+                             cwd=ROOT, python_options=("-S",), timeout=15)
+        self.assertEqual(evaluation.returncode, 0, evaluation.stderr)
+        self.assertIn("pinned ONTO checkout", evaluation.stdout)
+        self.assertNotIn("ONTO (main)", evaluation.stdout)
+        checks = run_cli(ROOT / "scripts/ci_checks.py", "--help",
+                         cwd=ROOT, python_options=("-S",), timeout=15)
+        self.assertEqual(checks.returncode, 0, checks.stderr)
+        collapsed = " ".join(checks.stdout.split())
+        self.assertIn("pinned ONTO", collapsed)
+        self.assertNotIn("ONTO main", collapsed)
+
     def test_json_bytes_include_unicode_without_ascii_expansion(self):
         self.assertEqual(evidence.json_bytes({"あ": "い"}), len('{"あ":"い"}'.encode("utf-8")))
 

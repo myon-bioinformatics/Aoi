@@ -1,7 +1,7 @@
-"""Compare the existing QueRyu ID suggestion with ONTO (main) on Aoi (main) evidence.
+"""Compare the existing QueRyu ID suggestion with the pinned ONTO checkout on Aoi (main) evidence.
 
 No production backend switch, no new dependencies and no learned threshold.
-Run from the QueRyu root with the sibling checkouts at main; see
+Run from the QueRyu root with Aoi at main and ONTO at the workflow pin; see
 .github/workflows/id-transfer-evaluation.yml.
 """
 from __future__ import annotations

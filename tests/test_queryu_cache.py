@@ -800,6 +800,14 @@ if __name__ == "__main__":
     unittest.main()
 
 
+def test_share_key_help_uses_a_generic_glob_example():
+    result = subprocess.run([sys.executable, "-S", str(ROOT / "queryu.py"), "share", "query", "--help"],
+                            capture_output=True, text=True, timeout=15, check=False)
+    assert result.returncode == 0, result.stderr
+    assert "source:2024_*" in result.stdout
+    assert "npb_calendar:2024_*" not in result.stdout
+
+
 def test_spell_bundle_uses_locked_cccc_source():
     files = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"]
     provider, = (row for row in files if row["repository"] == "myon-bioinformatics/CaChereCyCle"

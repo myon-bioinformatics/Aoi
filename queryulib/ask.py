@@ -510,7 +510,7 @@ def main(argv=None) -> int:
     ap.add_argument("--results", type=Path, default=None, help="判定済みの結果のフォルダ（--schema 以外では必須）")
     ap.add_argument("--cycle-dir", type=Path, default=None,
                     help="ask.toml を読むフォルダ。省略時は結果フォルダの親")
-    ap.add_argument("--teams", type=Path, default=None, help="球団名 → コードの JSON。省略時は球団名を読まない")
+    ap.add_argument("--teams", type=Path, default=None, help="名前 → コードの JSON。省略時は名前を読まない")
     ap.add_argument("--suggest-threshold", type=float, default=None,
                     help="候補の類似度。省略時は ask.toml。未設定なら候補は確定しない")
     ap.add_argument("--query", help="読み取りを飛ばし、Query を JSON で直接渡す（llama.cpp・MCP が選んだもの）。"

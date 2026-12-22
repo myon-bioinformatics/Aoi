@@ -194,6 +194,63 @@ class TestSharedFailureHandoff:
         assert ("expected-reports: ${{ github.event.schedule == '30 0-6,8-23 * * *' && '[]'"
                       " || '[\"junit-py3.x/junit.xml\",\"junit-py3.12/junit.xml\"]' }}") in collector
 
+    def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job(self):
+        # 🐺 Err-o-RoadRunner watches the one suite run; 🎭 NagoyAction gates the declared propositions on its observation,
+        # judged by this checkout's own pythlib/conditions.py.
+        job = fleet.workflow_job(ROOT, "test", "ci.yml")
+        deps, facts = ".test-deps/sentinel", "build/sentinel/sentinel-facts.json"
+        providers = {"Err-o-RoadRunner": "/erroroadrunner.py\n            /errlib/\n            /pyproject.toml\n",
+                     "NagoyAction": "/nagoyaction.py\n            /nagoyalib/__init__.py\n            /nagoyalib/role_tests.py\n"
+                                    "            /nagoyalib/parallel.py\n            /vendor/cli_args.py\n",
+                     "ONTO": "/onto.py\n", "SakAnalytics": "/sakalib/metrics.py\n"}
+        # each provider is fetched from main into a folder named after its repository (not Aoi's sibling subprojects)
+        fetched = {repository: f"{deps}/{repository.lower().replace('-', '')}" for repository in providers}
+        suite = ("uv run --locked --python \"${{ matrix.python == '3.x' && '3' || matrix.python }}\" pytest -q"
+                 " -c pyproject.toml pythdragoras/tests --junitxml=\"$GITHUB_WORKSPACE/reports/junit.xml\"\n")
+        wrapped = (
+            "      - name: Test with JUnit\n"
+            "        working-directory: .test-deps/aoi\n"
+            "        run: >-\n"
+            f"          python -S \"$GITHUB_WORKSPACE/{fetched['Err-o-RoadRunner']}/erroroadrunner.py\" run --timeout 300 --summary\n"
+            "          --junit \"$GITHUB_WORKSPACE/reports/junit.xml\"\n"
+            "          --report-json \"$GITHUB_WORKSPACE/build/sentinel/sentinel.json\"\n"
+            f"          --facts-json \"$GITHUB_WORKSPACE/{facts}\"\n"
+            "          --require \"finishes=timed_out == false\" --require \"not_hung=hung == false\"\n"
+            "          --expect \"keeps_talking=longest_silence_seconds < 120\" --\n"
+            f"          {suite}"
+        )  # default --exit-mode child: the step's exit code is pytest's
+        observed = f"        if: ${{{{ !cancelled() && hashFiles('{facts}') != '' }}}}\n"
+        gate = (
+            "      - name: Gate the suite observation on its declared propositions\n" + observed +
+            "        run: >-\n"
+            f"          python -S {fetched['NagoyAction']}/nagoyaction.py role-report {facts}\n"
+            f"          --observation run={facts}\n"
+            "          --scope \"${{ github.run_id }}/attempt-${{ github.run_attempt }}/py${{ matrix.python }}\"\n"
+            f"          --onto-source {fetched['ONTO']}/onto.py\n"
+            "          --pyth-source pythlib/conditions.py\n"
+            f"          --saka-source {fetched['SakAnalytics']}/sakalib/metrics.py\n"
+            "          --report build/sentinel/role-report.json\n"
+        )
+        keep = (
+            "      - name: Preserve sentinel observation\n" + observed +
+            "        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2\n"
+            "        with:\n"
+            "          name: sentinel-py${{ matrix.python }}\n"  # not junit-*: the collector's expected reports stay exact
+            "          path: build/sentinel/\n"
+            "          if-no-files-found: error\n"
+        )
+        assert job.count(wrapped) == 1 and job.count(gate) == 1 and job.count(keep) == 1
+        assert job.index(wrapped) < job.index(gate) < job.index(keep) < job.index("      - name: Preserve JUnit report\n")
+        assert job.count("pythdragoras/tests") == 1  # the suite runs once, inside the sentinel
+        for forbidden in ("--exit-mode", "--coyote", "continue-on-error", "|| true"):
+            assert forbidden not in job
+        assert "name: junit-py${{ matrix.python }}\n          path: reports/junit.xml\n          if-no-files-found: error" in job
+        for repository, files in providers.items():
+            assert (f"          repository: myon-bioinformatics/{repository}\n          ref: main\n"
+                    f"          path: {fetched[repository]}\n          sparse-checkout: |\n            {files}"
+                    "          sparse-checkout-cone-mode: false\n          persist-credentials: false\n") in job
+        assert "repository: myon-bioinformatics/PythDRagoras" not in job  # the judge is the checkout under test
+
     def test_all_ci_prerequisites_reach_parent_collector(self):
         job = fleet.workflow_job(ROOT, "failure-identity", "ci.yml")
         assert "needs: [changes, test, vendor-dispatch, actionlint, python-result-parity, follow-main]" in job

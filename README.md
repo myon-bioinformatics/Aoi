@@ -200,6 +200,8 @@ git -C .test-deps/aoi add -A pythdragoras
 
 The root `pyproject.toml` packages `pythdragoras.py` and `pythlib/` directly for `uv tool install .`; no builder copy is needed. Tests run in Aoi's environment (pytest, polars, numpy from Aoi's `uv.lock`) with this tree in place of Aoi's `pythdragoras/`. CI (`.github/workflows/ci.yml`) does the same on Python 3.12–3.15. An empty `AOI_REF` resolves `refs/heads/main`. The resolved SHA is left in the job summary.
 
+🐺🎭 In CI that suite runs once, inside Err-o-RoadRunner's sentinel (`erroroadrunner.py run --timeout 300`): a hang is stopped before the 10-minute job limit with its last words kept, and the exit code stays pytest's. The declared propositions (`finishes`, `not_hung` required; `keeps_talking` reported) are gated by NagoyAction's `role-report`, judged by this checkout's own `pythlib/conditions.py`; facts and the role report are kept as the `sentinel-py3.x` artifact. The providers follow main under `.test-deps/sentinel/`.
+
 The optional `audit-test` environment ([record](docs/nano-audit-tests.md)) ended when the root `pyproject.toml` became the tool project; the record stays as the 2026-11-04 measurement.
 
 - Tests receive Aoi only through `AOI_ROOT` (the one env var CI sets). `conftest.py` appends the import paths Aoi's `aoi.py` gives (`aoi.environment()`, Aoi's pytest `pythonpath`) after this repository, so SakAnalytics imports by name; PythDRagoras names no sibling directory and `PYTHONPATH` is not set. Tests ask Aoi's `aoi_paths.py` for data locations. No `aoi_paths.py` is kept in this repository.

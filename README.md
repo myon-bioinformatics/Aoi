@@ -213,7 +213,7 @@ AOI_ROOT=$PWD/.test-deps/aoi uv run --locked pytest -q --junitxml=reports/junit.
 
 - CLIs take paths such as `--cycle-dir` explicitly. Tests receive Aoi only through `AOI_ROOT` and ask Aoi's `aoi_paths.py` for data locations.
 - If `AOI_ROOT` doesn't point to Aoi (no `cycles/`), pytest stops at the start and gives the reason.
-- There are no runtime dependencies; polars (for `sakalib/`) is in the `dev` group. ortools is optional; exact solving runs only when `npb/season-requirements.txt` is installed, and otherwise those tests are skipped.
+- There are no runtime dependencies; polars (for `sakalib/`) is in the `dev` group. ortools is optional; exact solving runs only when `npb/season-requirements.txt` is installed, and otherwise those tests are skipped. CI installs it for the tests only (Python 3.14, ortools has no newer wheels yet).
 - In addition, tests use Aoi at `AOI_ROOT`.
   - Cycle data in `cycles/`.
   - PythDRagoras's `propositions`: `sakalib/proposition_seed_audit.py` and `sakalib/synthetic_rule_discovery.py` (its directory comes from Aoi's `aoi.py`: `conftest.py` appends `aoi.environment()`'s import paths after this repository; SakAnalytics names no sibling directory).

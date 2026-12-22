@@ -185,7 +185,8 @@ class SharedFailureHandoffTests(unittest.TestCase):
             self.assertIn("actions: read", job)
             self.assertNotIn(": write", job)
             for version in ("3.12", "3.15"):
-                self.assertIn(f"junit-role-py{version}/role-tests.xml", job)
+                for report in ("role-tests", "rfp-workflow", "parallel"):
+                    self.assertIn(f"junit-role-py{version}/{report}.xml", job)
 
     def test_daily_heartbeat_reuses_the_parent_in_plan_only_mode(self):
         job = fleet.workflow_job(ROOT, "heartbeat", "ci.yml")
@@ -214,7 +215,10 @@ class SharedFailureHandoffTests(unittest.TestCase):
         self.assertNotIn("-p test_role_tests.py", job)
         self.assertIn("id: rfp_python", job)
         self.assertIn("if: ${{ !cancelled() && steps.rfp_python.outcome == 'success' }}", job)
-        self.assertIn("path: reports/role-tests.xml", job)
+        for report in ("role-tests", "rfp-workflow", "parallel"):
+            self.assertEqual(job.count(f"--junitxml=reports/{report}.xml"), 1)
+            self.assertIn(f"reports/{report}.xml\n", job)
+        self.assertNotIn("python -S -m unittest", job)  # the tests start nagoyaction.py with -S themselves
         self.assertIn("name: junit-role-py${{ matrix.python }}", job)
         self.assertNotIn("continue-on-error: true", job)
 

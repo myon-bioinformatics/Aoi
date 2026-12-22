@@ -5737,6 +5737,8 @@ def role_report_main(argv=None):
     shared) or inline as JSON text, so a producer can hand them over without a file.
     A document that is not a plan but carries a ``plan`` member supplies that plan:
     one observation can bring its own declaration (``role-report - --observation run=-``).
+    With ``--report PATH`` the report goes to that file and stdout carries one 🎭 line a log reader can
+    judge without opening it: the gate, the observed statuses and each condition (✅ true, ❌ false, ❔ unknown).
     """
     parser = argparse.ArgumentParser(prog="nagoyaction role-report")
     parser.add_argument("plan", help="📋 nagoyaction-role-tests/1 declaration: a JSON file, - for stdin, or inline JSON; "
@@ -5748,6 +5750,9 @@ def role_report_main(argv=None):
     for name, owner, part in (("onto", "ONTO", "graph and conformance"),
                               ("pyth", "PythDRagoras", "conditions"), ("saka", "SakAnalytics", "proportions")):
         parser.add_argument(f"--{name}-source", type=Path, required=True, help=f"🔗 reviewed {owner} source ({part})")
+    parser.add_argument("--report", type=Path, metavar="PATH",
+                        help="📄 write the report to this file; stdout then carries one 🎭 line: the gate, the observed "
+                             "statuses and each condition (✅ true, ❌ false, ❔ unknown)")
     parser.suggest_on_error = True
     args = parser.parse_args(argv)
     try:
@@ -5779,11 +5784,22 @@ def role_report_main(argv=None):
             plan, evidence, expected_scope=args.scope, graph_factory=onto.Graph,
             execution_conformance=onto.execution_conformance, compare_condition=pyth.compare_condition,
             weighted_proportion=saka.weighted_observed_proportion, density=saka.observed_density)
+        text = json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)
+        if args.report is not None:  # the file holds the report; the log keeps one line
+            args.report.parent.mkdir(parents=True, exist_ok=True)
+            args.report.write_text(text + "\n", encoding="utf-8")
+            icons, several = {True: "✅", False: "❌", None: "❔"}, len({row["test"] for row in report["evaluations"]}) > 1
+            text = " · ".join([
+                f"🎭 {icons[{'passed': True, 'failed': False}.get(report['gate'])]} {report['gate']}",
+                "🏁 " + (", ".join(f"{status} {count}" for status, count in sorted(report["status_counts"].items()))
+                         or "nothing observed"),
+                *(f"{row['test'] + '/' if several else ''}{row['proposition']} {icons[row['condition_result']]}"
+                  for row in report["evaluations"])])
     except (OSError, ValueError, TypeError, KeyError, ImportError, AttributeError, RuntimeError) as exc:
         print(json.dumps({"schema": "nagoyaction-role-report-error/1",
                           "error_type": type(exc).__name__}), file=sys.stderr)
         return 2
-    print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
+    print(text)
     return 0 if report["gate"] == "passed" else 1
 
 

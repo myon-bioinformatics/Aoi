@@ -58,6 +58,8 @@ class GifFigureTests(unittest.TestCase):
         self.assertTrue(decoded.startswith(b"GIF89a"))
         self.assertIn(b"NETSCAPE2.0", decoded)
         self.assertTrue(decoded.endswith(b"\x3B"))
+        size = (int.from_bytes(decoded[6:8], "little"), int.from_bytes(decoded[8:10], "little"))
+        self.assertIn(f'width="{size[0]}" height="{size[1]}"', html)   # 📐 the box is reserved before decoding
         self.assertEqual(decoded, series_gif_bytes(
             args["series"], width=args["width"], height=args["height"],
             frames=args["frames"], delay_cs=args["delay_cs"],

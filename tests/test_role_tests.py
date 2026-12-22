@@ -367,6 +367,44 @@ class RoleTestsIntegration(unittest.TestCase):
         incomplete = self.role_report_cli(missing)
         self.assertEqual((incomplete.returncode, json.loads(incomplete.stdout)["gate"]), (1, "incomplete"))
 
+    def role_report_stream(self, plan, observations, stdin):
+        import subprocess
+        sources = [arg for flag, variable in (("--onto-source", "RFP_ONTO_SOURCE"),
+                                              ("--pyth-source", "RFP_PYTH_SOURCE"),
+                                              ("--saka-source", "RFP_SAKA_SOURCE"))
+                   for arg in (flag, os.environ[variable])]
+        return subprocess.run(
+            [sys.executable, "-S", str(Path(na.__file__).resolve()), "role-report", plan, "--scope", self.scope,
+             *(arg for item in observations for arg in ("--observation", item)), *sources],
+            input=stdin, capture_output=True, text=True, check=False, timeout=60)
+
+    def test_role_report_command_receives_without_files(self):
+        """Inline JSON, and one stdin document that brings its own plan (as a producer pipes it)."""
+        documents = self.documents()
+        inline = self.role_report_stream(
+            json.dumps(self.plan), [f"{name}={json.dumps(document, ensure_ascii=False)}"
+                                    for name, document in documents.items()], None)
+        self.assertEqual(inline.returncode, 0, inline.stderr)
+        self.assertEqual(json.loads(inline.stdout), self.report())
+        plan = {"schema": "nagoyaction-role-tests/1",
+                "roles": [{"id": "wrapped_command", "functions": ["erroroadrunner.py:run_command"]}],
+                "propositions": [{"id": "not_hung", "roles": ["wrapped_command"], "required": True, "weight": 1}],
+                "tests": [{"id": "run", "checks": [{"proposition": "not_hung", "condition":
+                           {"col": "hung", "op": "==", "value": False}}], "needs": [], "factors": {}}],
+                "priority_weights": {}}
+        for hung, code, gate in ((False, 0, "passed"), (True, 1, "failed"), (None, 1, "incomplete")):
+            carried = {"schema": "sentinel-facts/v1", "status": "passed", "facts": {"hung": hung}, "plan": plan}
+            with self.subTest(hung=hung):
+                piped = self.role_report_stream("-", ["run=-"], json.dumps(carried))
+                self.assertEqual((piped.returncode, json.loads(piped.stdout)["gate"]), (code, gate), piped.stderr)
+        mixed = self.role_report_stream(json.dumps(plan), ["run=-"], json.dumps(
+            {"status": "passed", "facts": {"hung": False}}))
+        self.assertEqual(mixed.returncode, 0, mixed.stderr)
+        for stdin in ("", "not json", json.dumps({"status": "passed", "facts": {}})):  # no plan arrives
+            with self.subTest(stdin=stdin):
+                broken = self.role_report_stream("-", ["run=-"], stdin)
+                self.assertEqual((broken.returncode, broken.stdout), (2, ""))
+
     def test_role_report_command_fails_closed_on_bad_input(self):
         for documents, extra in ((dict(self.documents(), undeclared={"status": "passed", "facts": {}}), ()),
                                  (self.documents(), ("--observation", "setup=/nonexistent.json")),

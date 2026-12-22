@@ -313,6 +313,11 @@ SVG全体の境界、文字の実効寸法、コントラスト、重なりは�
 余白プレビューは未計測であり、許容設定は保存済みBTK判定を切り替えるだけです。
 新規公開ページや描画/観測エンジンは追加しません。
 
+🐺🎭 graph の Chrome 検査は Err-o-RoadRunner の見張り（`erroroadrunner.py run`）の内側で走ります。
+300 秒で止まった・時間切れになったときは、待っていた相手（last words）と事実が同じ成果物の `graph-sentinel/` に残り、
+宣言した命題（`finishes`・`not_hung` は必須、`keeps_talking` は報告だけ）を NagoyAction の `role-report` が判定します。
+検査のコマンドと終了コードは変わりません。
+
 ### 枢軸・枝分かれ配置（spine）
 
 ```python

@@ -215,6 +215,31 @@ def test_python_matrix_installs_no_browser():
         assert word.lower() not in job.lower(), word
 
 
+def test_graph_chrome_check_is_watched_and_gated():
+    """🐺🎭 graph の Chrome 検査は EoRR の見張りの内側で走り、宣言した命題を直後の NagoyAction の関門が判定する。"""
+    steps = fleet.workflow_job(ROOT, "build", "heatmap-pages.yml").split("\n      - ")
+    watched = [i for i, step in enumerate(steps) if "check-graph-chrome" in step]
+    assert len(watched) == 1
+    check, gate = steps[watched[0]], steps[watched[0] + 1]
+    assert "id: graph_check\n" in check and "if: matrix.lane == 'graph'\n" in check and "continue-on-error" not in check
+    assert " ".join(check.split("run: >-\n")[1].split()) == (
+        "python -S .test-deps/sentinel/erroroadrunner/erroroadrunner.py run --timeout 300 --summary"
+        ' --report-json "$RUNNER_TEMP/graph-sentinel/sentinel.json" --facts-json "$RUNNER_TEMP/graph-sentinel/sentinel-facts.json"'
+        ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
+        ' --expect "keeps_talking=longest_silence_seconds < 120" --'
+        " python -S scripts/ci_checks.py check-graph-chrome --btk-dir .test-deps/browser-test-kit")
+    assert "if: ${{ !cancelled() && matrix.lane == 'graph' && steps.graph_check.conclusion != 'skipped' }}\n" in gate
+    assert "continue-on-error" not in gate and "||" not in gate
+    command = " ".join(gate.split("run: >-\n")[1].split())
+    assert command.startswith('python -S .test-deps/sentinel/nagoyaction/nagoyaction.py role-report "$RUNNER_TEMP/graph-sentinel/sentinel-facts.json"'
+                              ' --observation run="$RUNNER_TEMP/graph-sentinel/sentinel-facts.json" ')
+    for word in ("--onto-source .test-deps/sentinel/onto/onto.py", "--pyth-source .test-deps/sentinel/pythdragoras/pythlib/conditions.py",
+                 "--saka-source .test-deps/sentinel/sakanalytics/sakalib/metrics.py", '--report "$RUNNER_TEMP/graph-sentinel/role-report.json"'):
+        assert word in command, word
+    evidence = next(step for step in steps if "name: graph-browser-evidence" in step)
+    assert "if: always() && matrix.lane == 'graph'" in evidence and "${{ runner.temp }}/graph-sentinel\n" in evidence
+
+
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /
 # cli_args). Read with ast, never run; the portfolio's script catalog reads the same facts.
 

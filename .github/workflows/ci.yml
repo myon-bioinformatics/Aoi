@@ -89,7 +89,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.product_changed == 'true'
     runs-on: ubuntu-26.04
-    timeout-minutes: 180  # temporary for #524 measurement; restore 20
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -156,19 +156,6 @@ jobs:
           path: ${{ matrix.lane == 'heavy' && 'build/test-results/pytest-3.15-heavy-*.xml' || 'build/test-results/pytest-3.15.xml' }}
           if-no-files-found: error
           retention-days: 14
-      # One-off #524 evidence; remove after acquisition. 3.15 on the heavy runner, 3.12 on the main runner.
-      # Gated in the command (not a step condition) so the existing workflow contract stays unchanged.
-      - name: Measure C003 at 1/2/4 workers (#524, temporary)
-        run: test "$GITHUB_HEAD_REF" != claude/numeric-cache-xdist-20261221 || uv run --locked --python ${{ matrix.lane == 'heavy' && '3.15' || '3.12' }} python scripts/c003_performance.py --runner-label ubuntu-26.04 --workers 1 2 4 --repetitions 3 --output build/perf524/c003-${{ matrix.lane }}.jsonl
-      - name: Measure the whole suite with C004 at 1/2/4 workers (#524, temporary)
-        run: test "$GITHUB_HEAD_REF" != claude/numeric-cache-xdist-20261221 || uv run --locked --python ${{ matrix.lane == 'heavy' && '3.15' || '3.12' }} python scripts/c003_performance.py --scope suite --runner-label ubuntu-26.04 --workers 1 2 4 --repetitions 2 --output build/perf524/suite-${{ matrix.lane }}.jsonl --keep build/perf524/raw-${{ matrix.lane }}
-      - name: Preserve #524 observations, raw JUnit and C004 receipts (temporary)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: perf524-${{ matrix.lane }}
-          path: build/perf524/
-          if-no-files-found: ignore
-          retention-days: 90
       - name: NagoyAction is stdlib-only and the cycle pipeline is runnable
         if: matrix.lane == 'main' && needs.changes.outputs.run_all != 'false'
         run: python -S aoi.py nagoyaction doctor cycles/c001-chunichi/pipeline.toml

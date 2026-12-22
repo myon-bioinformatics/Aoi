@@ -1,6 +1,6 @@
 """Moshimo Pool (もしもプール): the whole pool of formulas a rule search looked at, and which of them the dials cannot take.
 
-pythdragoras/rule_search.py tries every formula the candidate file allows ((c1 and c2) or (c3 and c4) ...), puts each
+pythdragoras/pythlib/rule_search.py tries every formula the candidate file allows ((c1 and c2) or (c3 and c4) ...), puts each
 on the 2x2 table of the target, ranks them by the Matthews correlation (MCC) and keeps the top K. Only those can be
 registered as propositions. Everything else never gets that far, so it never meets the converse, inverse and
 contrapositive that a registered proposition is judged by, and that is where the zero cells are:
@@ -20,7 +20,7 @@ The enumeration and JSONL input use only the standard library and locked PythDRa
 (a term never uses a column twice) and the same ordering key. Ranks here are by MCC alone: 1 + the number of formulas
 with a strictly higher MCC, so tied formulas share a rank.
 
-    python moshimo_pool.py --season outputs/season.jsonl --config analysis.toml --candidates rule_candidates.toml \\
+    python sakalib/moshimo_pool.py --season outputs/season.jsonl --config analysis.toml --candidates rule_candidates.toml \\
         --top 20 --list 10 --json pool.json
 """
 from __future__ import annotations

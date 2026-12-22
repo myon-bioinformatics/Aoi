@@ -17,7 +17,7 @@ Its odds are exactly the product of the dials' odds:
 so, with the other two dials held, raising the converse or the contrapositive raises the original, and raising the
 inverse lowers it. "What does the proposition do when its other forms move?" is answered by turning one dial.
 
-Where it sits: proposition generation. pythdragoras/rule_search.py ranks a candidate rule by the Matthews correlation
+Where it sits: proposition generation. pythdragoras/pythlib/rule_search.py ranks a candidate rule by the Matthews correlation
 (MCC) of this same table. Ranking by the original's own accuracy invites tuning toward it, so the box does the
 opposite: it never touches the original, turns the other three forms, and reads out what happens to the original's
 rate and to the ranking score (``mcc``). The score splits over the four forms: with the same numerator ad - bc,
@@ -42,15 +42,15 @@ Three ways to use it besides turning the dials by hand:
   stays refused: 0/0 is undefined, not small. The numbers that depend on ε are the logit-based ones (the original's
   logit and the headroom move with log(1/ε)); the MCC is defined at a zero cell and moves only by about ε.
 
-Synthetic only: the units are model checks, never NPB observations. There is no randomness. A dial must be strictly
+Synthetic only: the units are model checks, never extra real observations. There is no randomness. A dial must be strictly
 between 0 and 1: at 0 or 1 a cell is empty and the table degenerates. How to treat that boundary (the ε question) is
 not decided, so the box stops with a message instead of substituting a number.
 
-    python moshimo_box.py --converse 0.6 --inverse 0.7 --contrapositive 0.8 --n 168
-    python moshimo_box.py --converse 0.6 --inverse 0.7 --contrapositive 0.8 --n 168 --sweep converse=0.3,0.5,0.7,0.9
-    python moshimo_box.py --ledger cycles/c001-chunichi/outputs/propositions.jsonl --id P1 --sweep inverse=0.6,0.8,0.9
+    python sakalib/moshimo_box.py --converse 0.6 --inverse 0.7 --contrapositive 0.8 --n 168
+    python sakalib/moshimo_box.py --converse 0.6 --inverse 0.7 --contrapositive 0.8 --n 168 --sweep converse=0.3,0.5,0.7,0.9
+    python sakalib/moshimo_box.py --ledger propositions.jsonl --id P1 --sweep inverse=0.6,0.8,0.9
     # read the table back through PythDRagoras' own evaluator (PYTHONPATH=<Aoi>/pythdragoras):
-    python moshimo_box.py --converse 0.6 --inverse 0.7 --contrapositive 0.8 --n 168 --readout usually
+    python sakalib/moshimo_box.py --converse 0.6 --inverse 0.7 --contrapositive 0.8 --n 168 --readout usually
 """
 from __future__ import annotations
 

@@ -958,8 +958,12 @@ erroroadrunner run --require 'not_hung=hung == false' --facts-json - -- pytest -
       --onto-source /reviewed/onto.py --pyth-source /reviewed/pythlib/conditions.py --saka-source /reviewed/sakalib/metrics.py
 ```
 
-The report goes to stdout. The command reads only the named sources; it runs no
-test and does not establish where a document came from.
+The report goes to stdout. With `--report PATH` it goes to that file (kept as
+evidence) and stdout carries one line a log reader can judge without opening it:
+the gate, the observed statuses and each condition, `✅` true, `❌` false, `❔`
+unknown (`🎭 ❌ failed · 🏁 timed_out 1 · not_hung ❌`). The exit code is the same.
+The command reads only the named sources; it runs no test and does not establish
+where a document came from.
 
 The existing RFP CI matrix tests these contracts with pinned providers on
 Python 3.12 and 3.15, including semantic graph rendering and byte-exact JSON

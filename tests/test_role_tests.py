@@ -367,7 +367,7 @@ class RoleTestsIntegration(unittest.TestCase):
         incomplete = self.role_report_cli(missing)
         self.assertEqual((incomplete.returncode, json.loads(incomplete.stdout)["gate"]), (1, "incomplete"))
 
-    def role_report_stream(self, plan, observations, stdin):
+    def role_report_stream(self, plan, observations, stdin, extra=()):
         import subprocess
         sources = [arg for flag, variable in (("--onto-source", "RFP_ONTO_SOURCE"),
                                               ("--pyth-source", "RFP_PYTH_SOURCE"),
@@ -375,7 +375,7 @@ class RoleTestsIntegration(unittest.TestCase):
                    for arg in (flag, os.environ[variable])]
         return subprocess.run(
             [sys.executable, "-S", str(Path(na.__file__).resolve()), "role-report", plan, "--scope", self.scope,
-             *(arg for item in observations for arg in ("--observation", item)), *sources],
+             *(arg for item in observations for arg in ("--observation", item)), *sources, *extra],
             input=stdin, capture_output=True, text=True, check=False, timeout=60)
 
     def test_role_report_command_receives_without_files(self):
@@ -404,6 +404,42 @@ class RoleTestsIntegration(unittest.TestCase):
             with self.subTest(stdin=stdin):
                 broken = self.role_report_stream("-", ["run=-"], stdin)
                 self.assertEqual((broken.returncode, broken.stdout), (2, ""))
+
+    def test_role_report_command_writes_the_report_and_keeps_one_line(self):
+        """--report PATH: the same report in the file, one 🎭 line in the log, the same exit code."""
+        plan = {"schema": "nagoyaction-role-tests/1",
+                "roles": [{"id": "wrapped_command", "functions": ["erroroadrunner.py:run_command"]}],
+                "propositions": [{"id": "not_hung", "roles": ["wrapped_command"], "required": True, "weight": 1}],
+                "tests": [{"id": "run", "checks": [{"proposition": "not_hung", "condition":
+                           {"col": "hung", "op": "==", "value": False}}], "needs": [], "factors": {}}],
+                "priority_weights": {}}
+        with tempfile.TemporaryDirectory() as directory:
+            for hung, code, line in ((False, 0, "🎭 ✅ passed · 🏁 passed 1 · not_hung ✅\n"),
+                                     (True, 1, "🎭 ❌ failed · 🏁 passed 1 · not_hung ❌\n"),
+                                     (None, 1, "🎭 ❔ incomplete · 🏁 passed 1 · not_hung ❔\n")):
+                carried = json.dumps({"schema": "sentinel-facts/v1", "status": "passed", "facts": {"hung": hung},
+                                      "plan": plan})
+                with self.subTest(hung=hung):
+                    path = Path(directory) / f"new-{hung}" / "role-report.json"  # the directory is made
+                    written = self.role_report_stream("-", ["run=-"], carried, ("--report", str(path)))
+                    self.assertEqual((written.returncode, written.stdout), (code, line), written.stderr)
+                    printed = self.role_report_stream("-", ["run=-"], carried)
+                    self.assertEqual((printed.returncode, path.read_text(encoding="utf-8")), (code, printed.stdout))
+            timed_out = json.dumps({"status": "timed_out", "facts": {"hung": True}, "plan": plan})
+            path = Path(directory) / "timed-out.json"
+            written = self.role_report_stream("-", ["run=-"], timed_out, ("--report", str(path)))
+            self.assertEqual((written.returncode, written.stdout),
+                             (1, "🎭 ❌ failed · 🏁 timed_out 1 · not_hung ❌\n"))
+            several = self.role_report_cli(self.documents(), extra=("--report", str(path)))  # tests are named
+            report = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual((several.returncode, report), (0, self.report()), several.stderr)
+            self.assertTrue(several.stdout.startswith("🎭 ✅ passed · 🏁 passed "), several.stdout)
+            self.assertEqual(several.stdout.rstrip("\n").split(" · ")[2:],
+                             [f"{row['test']}/{row['proposition']} ✅" for row in report["evaluations"]])
+            blocked = Path(directory) / "timed-out.json" / "role-report.json"  # a file is in the way
+            refused = self.role_report_stream("-", ["run=-"], timed_out, ("--report", str(blocked)))
+            self.assertEqual((refused.returncode, refused.stdout), (2, ""))
+            self.assertEqual(json.loads(refused.stderr)["schema"], "nagoyaction-role-report-error/1")
 
     def test_role_report_command_fails_closed_on_bad_input(self):
         for documents, extra in ((dict(self.documents(), undeclared={"status": "passed", "facts": {}}), ()),

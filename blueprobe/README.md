@@ -49,6 +49,7 @@ BlueProbe is an observation and extraction tool that reads fetched web pages (HT
 | 📖 | `content PAGE [--selector CSS] [--format json] [--strict]` | `blueprobe.content.observe()` |
 | 😀 | `emoji PAGE [--url URL] [--format json]` | `blueprobe.emoji.observe()` |
 | 🌐 | `web DIR [--source-root DIR]` | `blueprobe.web.observe()` |
+| 🧼 | `hygiene PAGE [--part css\|html\|scripts]` | `observe_css_hygiene()` · `observe_html_hygiene()` · `observe_inline_scripts()` |
 
 The entry point for organizing coordinates and interaction history of saved web screens without a browser is
 [`python blueprobe.py web`](docs/web-portability.md). It can also build a hash list of Dart/Kotlin/Swift sources and

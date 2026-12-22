@@ -1,4 +1,4 @@
-"""Static script-element observation. Counts only; no unused-script verdict."""
+"""Static script-element observation and 🧼 hygiene facts (CSS, HTML, inline modules). Counts only; no verdict."""
 import json
 import subprocess
 import sys
@@ -124,3 +124,133 @@ def test_scripts_truncated_records_keep_observation_distinct_from_verdict():
     for key in ("source_sha256", "scripts", "inline", "external",
                 "inline_bytes", "duplicates", "duplicate_src_extra"):
         assert partial[key] == complete[key]
+
+
+# 🧼 hygiene (#737): CSS duplicates / @layer overlap, HTML title-landmark-image-head facts, inline module helpers.
+HYGIENE = """<!doctype html><html><head><title> 🦊 </title>
+<meta name="description" content="d"><meta property="og:title" content="t"><meta name="twitter:card" content="s">
+<link rel="canonical" href="/"><meta name="theme-color" content="#000">
+<style>.a{color:red}.b,:is(.c,.d){x:1 !important}@keyframes dw-0-x{from{left:0%}to{left:8%}}@layer base{.a{color:blue}}</style>
+<style>/* .z{} */.a{color:green}@media (min-width:8px){.e{x:1}.e{y:2}}@keyframes dw-1-x{from{left:0%}to{left:8%}}
+@keyframes dw-0-x{from{left:1%}}@layer x, y;.s{content:"{"}</style>
+<template><style>.a{}</style><button>t</button></template></head>
+<body><header></header><main></main><footer></footer><footer></footer>
+<button>x</button><button type="button">y</button><a title="#">h</a><span title="https://x.test/a">u</span><b title="see #2">t</b>
+<img src="a.png" alt=""><img src="b.png" width="8" height="8" loading="lazy" decoding="async" alt="b"><img src="c.png">
+<script type="module">function fmt(x) { return x }
+const clamp = (a) => a; el.style.setProperty('--gaze-x', x / 2); // http://not-a-comment-start
+</script>
+<script type="module">export function fmt(y) {}
+el.style.setProperty("--gaze-y", (y).toFixed(3)); el.style.setProperty('--z', Math.round(z) + 'px');</script>
+<script>function fmt() {}</script></body></html>"""
+
+
+def test_css_hygiene_duplicates_keyframes_and_layer_overlap():
+    report = blueprobe.observe_css_hygiene(HYGIENE)
+    assert report["schema"] == "blueprobe-css-hygiene/1" and report["scope"] == "inline-style-elements"
+    assert report["sheets"] == 2 and report["complete"] is True  # template <style> skipped
+    assert report["duplicate_selectors"] == [
+        {"selector": ".a", "context": [], "count": 2, "sheets": [0, 1]},
+        {"selector": ".e", "context": ["@media (min-width:8px)"], "count": 2, "sheets": [1, 1]},
+    ]
+    assert report["duplicate_selector_extra"] == 2
+    by_name = [row for row in report["duplicate_keyframes"] if row["by"] == "name"]
+    by_content = [row for row in report["duplicate_keyframes"] if row["by"] == "content"]
+    assert by_name == [{"by": "name", "key": "dw-0-x", "count": 2, "sheets": [0, 1], "distinct_bodies": 2}]
+    assert by_content[0]["names"] == ["dw-0-x", "dw-1-x"] and len(by_content[0]["key"]) == 64
+    assert report["layer_overlaps"] == [{"selector": ".a", "unlayered_sheets": [0, 1], "layers": ["base"]}]
+    assert [row["important"] for row in report["records"]] == [1, 0]
+    assert [row["rules"] for row in report["records"]] == [3, 4]
+    assert "verdict" not in report and "ok" not in report
+
+
+def test_css_hygiene_plain_stylesheet_and_unbalanced_input():
+    sheet = blueprobe.observe_css_hygiene(".x{a:1}\n.x{b:2}")
+    assert sheet["scope"] == "stylesheet-text" and sheet["duplicate_selectors"][0]["sheets"] == [0, 0]
+    broken = blueprobe.observe_css_hygiene(".x{a:1")
+    assert broken["unbalanced"] == 1 and broken["complete"] is False
+    assert blueprobe.observe_css_hygiene("<p>none</p>")["status"] == "empty"
+
+    for css in (
+        "@media (min-width:8px){.x{a:1}}",
+        "@layer a{@supports(display:grid){.x{display:grid}}}",
+        '.x{content:"}"}',
+    ):
+        assert blueprobe.observe_css_hygiene(css)["complete"] is True, css
+    for css in (
+        "@media (min-width:8px){.x{a:1}",
+        "@layer a{",
+        "@layer a{@supports(display:grid){.x{display:grid}}",
+        ".x{a:1}}",
+        "}",
+    ):
+        report = blueprobe.observe_css_hygiene(css)
+        assert report["unbalanced"] > 0 and report["complete"] is False, css
+
+
+
+def test_css_hygiene_keyframe_identity_preserves_source():
+    import hashlib
+
+    for first, second in (
+        ('from{content:"a  b"}', 'from{content:"a b"}'),
+        ('from{content:"a/*literal*/b"}', 'from{content:"ab"}'),
+        ('from{content:"a/*}*/b"}', 'from{content:"ab"}'),
+        ('from{width:1/**/px}', 'from{width:1px}'),
+        ('from{left:0% /* note */}', 'from{left:0% }'),
+        ('from{left:0%}', 'from{ left:0%}'),
+    ):
+        css = f"@keyframes a{{{first}}}@keyframes b{{{second}}}@keyframes a{{{second}}}"
+        report = blueprobe.observe_css_hygiene(css)
+        assert report["complete"] is True, css
+        by_name = [row for row in report["duplicate_keyframes"] if row["by"] == "name"]
+        by_content = [row for row in report["duplicate_keyframes"] if row["by"] == "content"]
+        assert by_name[0]["distinct_bodies"] == 2, css
+        assert len(by_content) == 1 and by_content[0]["count"] == 2, css
+        assert by_content[0]["names"] == ["a", "b"], css
+        assert by_content[0]["key"] == hashlib.sha256(second.encode("utf-8")).hexdigest()
+
+
+def test_html_hygiene_titles_landmarks_buttons_images_and_head():
+    report = blueprobe.observe_html_hygiene(HYGIENE)
+    assert report["schema"] == "blueprobe-html-hygiene/1"
+    assert report["titles"] == [{"chars": 1, "whitespace_only": False, "emoji_only": True}]
+    assert report["landmarks"] == {"header": 1, "nav": 0, "main": 1, "footer": 2}
+    assert report["buttons"] == 2 and report["buttons_without_type"] == 1  # template button skipped
+    assert report["url_titles"] == 2  # "#" and the absolute URL; prose with "#2" is not a URL
+    assert [row["title"] for row in report["records"] if row["kind"] == "url-title"] == ["#", "https://x.test/a"]
+    assert report["images"] == {"total": 3, "missing_width": 2, "missing_height": 2, "loading_lazy": 1,
+                                "decoding_async": 1, "alt_empty": 1, "alt_missing": 1}
+    assert report["head"] == {"canonical": 1, "description": 1, "og:title": 1, "theme-color": 1, "twitter:card": 1}
+    blank = blueprobe.observe_html_hygiene("<title>  </title>")
+    assert blank["titles"] == [{"chars": 0, "whitespace_only": True, "emoji_only": False}]
+
+
+def test_inline_scripts_duplicate_module_helpers_and_unrounded_custom_properties():
+    report = blueprobe.observe_inline_scripts(HYGIENE)
+    assert report["module_scripts"] == 2
+    assert report["duplicate_helpers"] == [{"name": "fmt", "count": 2, "scripts": [0, 1]}]  # classic script not counted
+    assert report["set_property_calls"] == 3 and report["set_property_unrounded"] == 1
+    assert [(row["property"], row["rounded"]) for row in report["records"]] == [
+        ("--gaze-x", False), ("--gaze-y", True), ("--z", True)]
+    assert report["records"][0]["value"] == "x / 2"
+
+
+def test_hygiene_rejects_bad_limits_and_cli_reports_parts(tmp_path):
+    for observe in (blueprobe.observe_css_hygiene, blueprobe.observe_html_hygiene, blueprobe.observe_inline_scripts):
+        try:
+            observe(HYGIENE, max_records=0)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("max_records=0 accepted")
+    truncated = blueprobe.observe_inline_scripts(HYGIENE, max_records=1)
+    assert truncated["status"] == "truncated" and truncated["omitted_records"] == 2
+    page = tmp_path / "page.html"
+    page.write_text(HYGIENE, encoding="utf-8")
+    result = subprocess.run([sys.executable, str(ROOT / "blueprobe.py"), "hygiene", str(page), "--part", "css",
+                             "--part", "scripts"], capture_output=True, text=True, check=True)
+    report = json.loads(result.stdout)
+    assert sorted(report) == ["css", "scripts"]
+    assert report["css"]["duplicate_selector_extra"] == 2
+    assert blueprobe.hygiene.observe_html is blueprobe.observe_html_hygiene

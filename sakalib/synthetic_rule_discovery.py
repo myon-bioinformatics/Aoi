@@ -172,7 +172,7 @@ def main(argv=None):
     p.add_argument('mode',choices=['features','discover','evaluate'])
     p.add_argument('--input',type=Path,required=True)
     p.add_argument('--out',type=Path,required=True)
-    p.add_argument('--cycle-dir',type=Path,help='サイクルのフォルダ（呼び出し側が解決して渡す）。--propositions がなければ必須')
+    p.add_argument('--cycle-dir',type=Path,help='サイクルのフォルダ（呼び出し側が解決して渡す）。discover / evaluate で --propositions がなければ必須')
     p.add_argument('--registry',type=Path)
     p.add_argument('--propositions',type=Path,default=None)
     a=p.parse_args(argv)

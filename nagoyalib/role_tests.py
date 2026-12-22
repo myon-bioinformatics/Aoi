@@ -233,6 +233,31 @@ def checkout_scope_report(declared, observed, *, expected_scope, observed_scope)
             "all_matched": all_matched, "gate": gate}
 
 
+def role_test_evidence(plan, observations, *, scope, graph_factory):
+    """Bind received observation documents to one plan and attempt scope.
+
+    observations maps a declared test ID to a document its producer wrote with
+    a ``status`` and flat ``facts`` (for example Err-o-RoadRunner's
+    sentinel-facts/v1); other fields of the document stay with the producer.
+    A test without a document has no observation. Undeclared IDs, an unknown
+    status and non-object facts are rejected, not repaired. This only binds
+    what was handed over: it reads no file, runs nothing and evaluates nothing,
+    and the caller still establishes where each document came from.
+    """
+    projected = _compile(plan, graph_factory)[-1]
+    if not isinstance(observations, dict) or not set(observations) <= {
+            test["id"] for test in plan["tests"]}:
+        raise ValueError("observations must map declared test IDs to documents")
+    rows = []
+    for name, document in observations.items():
+        if (not isinstance(document, dict) or not isinstance(document.get("status"), str)
+                or not isinstance(document.get("facts"), dict)):
+            raise ValueError("an observation document needs a status and facts")
+        rows.append({"id": name, "status": document["status"], "facts": document["facts"]})
+    return {"schema": "nagoyaction-role-evidence/1", "scope": _identifier(scope),
+            "plan_sha256": projected["definition_sha256"], "observations": rows}
+
+
 def role_test_report(plan, evidence, *, expected_scope, graph_factory,
                      execution_conformance, compare_condition,
                      weighted_proportion, density, verified_restorations=()):

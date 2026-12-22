@@ -5728,14 +5728,58 @@ def relocation_main(argv=None):
     return 0 if report["status"] == "pass" else 1
 
 
+def role_report_main(argv=None):
+    """Evaluate received observation documents against one declared role-test plan.
+
+    Every input is explicit: the plan, one document per observed test and the
+    reviewed ONTO, PythDRagoras and SakAnalytics sources. No discovery, no fallback.
+    """
+    parser = argparse.ArgumentParser(prog="nagoyaction role-report")
+    parser.add_argument("plan", type=Path, help="📋 nagoyaction-role-tests/1 declaration (JSON)")
+    parser.add_argument("--scope", required=True, help="🪪 the one attempt these observations belong to")
+    parser.add_argument("--observation", action="append", default=[], metavar="TEST=PATH",
+                        help="📇 a JSON document with status and facts for a declared test (repeatable)")
+    for name, owner, part in (("onto", "ONTO", "graph and conformance"),
+                              ("pyth", "PythDRagoras", "conditions"), ("saka", "SakAnalytics", "proportions")):
+        parser.add_argument(f"--{name}-source", type=Path, required=True, help=f"🔗 reviewed {owner} source ({part})")
+    parser.suggest_on_error = True
+    args = parser.parse_args(argv)
+    try:
+        from nagoyalib import load_cli_args
+        from nagoyalib.role_tests import role_test_evidence, role_test_report
+
+        onto, pyth, saka = (load_cli_args().load_vendored(f"_nagoyaction_role_report_{name}", source.resolve(strict=True))
+                            for name, source in (("onto", args.onto_source), ("pyth", args.pyth_source),
+                                                 ("saka", args.saka_source)))
+        pairs = [item.partition("=") for item in args.observation]
+        if any(not name or not path for name, _, path in pairs) or len({name for name, _, _ in pairs}) != len(pairs):
+            raise ValueError("each --observation is one TEST=PATH per test")
+        plan = json.loads(args.plan.read_text(encoding="utf-8"))
+        evidence = role_test_evidence(
+            plan, {name: json.loads(Path(path).read_text(encoding="utf-8")) for name, _, path in pairs},
+            scope=args.scope, graph_factory=onto.Graph)
+        report = role_test_report(
+            plan, evidence, expected_scope=args.scope, graph_factory=onto.Graph,
+            execution_conformance=onto.execution_conformance, compare_condition=pyth.compare_condition,
+            weighted_proportion=saka.weighted_observed_proportion, density=saka.observed_density)
+    except (OSError, ValueError, TypeError, KeyError, ImportError, AttributeError, RuntimeError) as exc:
+        print(json.dumps({"schema": "nagoyaction-role-report-error/1",
+                          "error_type": type(exc).__name__}), file=sys.stderr)
+        return 2
+    print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
+    return 0 if report["gate"] == "passed" else 1
+
+
 DELEGATES = {"ledger": lambda *argv: _ledger_main(list(argv)), "actionlint": actionlint, "uses": uses, "hub": hub, "linkcheck": lambda *argv: _linkcheck_main(list(argv)),
              "localci": lambda *argv: localci_main(list(argv), prog="nagoyaction localci"),
              "publication-gate": lambda *argv: publication_gate_main(list(argv)),
              "ghi-execution": lambda *argv: ghi_execution_main(list(argv)),
-             "relocation": lambda *argv: relocation_main(list(argv))}
+             "relocation": lambda *argv: relocation_main(list(argv)),
+             "role-report": lambda *argv: role_report_main(list(argv))}
 DELEGATES_HELP = {
     "ledger": "Compact, verify or estimate the energy of archived history in a single JSONL retry ledger",
     "relocation": "Check a declared Python entry after relocation or deletion (explicit xprobe and cli_args sources)",
+    "role-report": "🎭 Evaluate received observation documents (status + facts) against a declared role-test plan; exit 0 only when the gate passed",
     "actionlint": "🔍 actionlint と uses: のピン検査（--strict / --rfp）",
     "uses": "🧷 uses: の書き方（40 桁 SHA と # vX.Y.Z、自作は @main）と --check-hashes でタグの commit 照合",
     "hub": "🏠 ローカル GitHub（Gitea / Forgejo）の操作（例: hub status / hub dial mirror）",

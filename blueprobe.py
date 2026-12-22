@@ -2749,7 +2749,7 @@ def _assets_main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="blueprobe.py assets",
                                  description="Compare explicit saved asset URLs against a declared inventory")
     ap.add_argument("path", type=Path)
-    ap.add_argument("--url", help="Absolute HTTP(S) document URL for a saved HTML/SVG file")
+    ap.add_argument("--url", help="Absolute HTTP(S) document URL; required for saved HTML/SVG, optional if a capture JSON already has a URL")
     ap.add_argument("--manifest", type=Path, help="JSON array of declared absolute asset URLs")
     ap.add_argument("--format", choices=("text", "json"), default="text")
     ap.add_argument("--max-records", type=int, default=5000)
@@ -3123,9 +3123,10 @@ def _locale_observe(
 
 
 def _locale_main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Find non-English text or attributes in static HTML")
+    ap = argparse.ArgumentParser(prog="blueprobe.py locale",
+                                 description="Check document language against --lang and find Japanese/CJK/fullwidth text or attributes in static HTML")
     ap.add_argument("path", help="HTML file path (or - for stdin)")
-    ap.add_argument("--lang", default="en", help="Expected target language (default: en)")
+    ap.add_argument("--lang", default="en", help="Expected document language (default: en)")
     ap.add_argument("--allow", action="append", default=[], help="Regex pattern to allow")
     ap.add_argument("--json", action="store_true", help="Print JSON report")
     ap.add_argument("--strict", action="store_true", help="Exit 1 for a document language mismatch or text findings")
@@ -3597,19 +3598,19 @@ def main(argv=None) -> int:
     tool = globals().get(argv[0]) if argv else None
     if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / scripts / content / emoji / locale / web / hygiene
         return tool.main(argv[1:])
-    ap = argparse.ArgumentParser(description="\U0001f50e 取得済みページをオフラインで再解析する",
+    ap = argparse.ArgumentParser(description="\U0001f50e URL を取得して分類する、保存済み HTML を分類する、DOM パターンを一覧する、または QueRyu キャッシュをオフラインで再解析する",
                                  epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · scripts · content · \U0001f600 emoji · \U0001f310 locale · web · \U0001f9fc hygiene "
                                         "（python blueprobe.py <tool> --help）")
     ap.add_argument("url", nargs="?", help="HTTP(S) URL to fetch and classify with curl")
-    ap.add_argument("--source", help="取得元モジュール名 (例: html_source)")
+    ap.add_argument("--source", help="取得元モジュール名（例: html_source、probelib.<name>）")
     patterns = ap.add_mutually_exclusive_group()
     patterns.add_argument("--pattern", help="html_source 専用の DOM パターンキー（一覧: --list-patterns）")
-    ap.add_argument("--cache", type=Path, help="QueRyu のキャッシュディレクトリ")
-    ap.add_argument("--out", type=Path, help="Markdown の出力先")
+    ap.add_argument("--cache", type=Path, help="QueRyu のキャッシュディレクトリ。--source 再解析では読み取り、URL 観測では任意の保存先")
+    ap.add_argument("--out", type=Path, help="出力先。URL 観測は JSON、--source と --cache の再解析は Markdown")
     ap.add_argument("--strict", action="store_true", help="未知の表記、または既知値と合わない group があれば終了コード1")
     patterns.add_argument("--list-patterns", action="store_true", help="利用可能な DOM パターンの一覧を表示する")
     patterns.add_argument("--classify", type=Path, metavar="HTML",
-                          help="保存済み HTML ファイル1つを分類し、derived を JSON で表示する（ネットワークなし）")
+                          help="保存済み HTML ファイル1つを分類し、blueprobe-dom-classification/1 の JSON を表示する（ネットワークなし）")
     args = ap.parse_args(argv)
 
     if args.url:

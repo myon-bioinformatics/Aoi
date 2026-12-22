@@ -32,6 +32,35 @@ def _ssis_ready():
 
 
 class FunclibTests(unittest.TestCase):
+    def test_greek_variable_names_are_accepted(self):
+        row = sample_plot({
+            "function": "sin",
+            "variable": "θ",
+            "from": 0.0,
+            "to": math.pi / 2,
+            "steps": 2,
+            "trace": "series",
+        })
+        self.assertEqual(row["x_title"], "θ")
+        self.assertEqual(row["y"][-1], angle_to_trig(theta=math.pi / 2)["sin"])
+        self.assertEqual(
+            evaluate_expression({"sin": "θ"}, {"θ": math.pi / 2}),
+            angle_to_trig(theta=math.pi / 2)["sin"],
+        )
+        mixed = sample_named_function("cos", variable="α1", start=0.0, stop=1.0, steps=2)
+        self.assertEqual(mixed["variable"], "α1")
+        figure = figure_request({
+            "function": "sin",
+            "variable": "θ",
+            "from": 0.0,
+            "to": 1.0,
+            "steps": 2,
+            "trace": "series",
+        })
+        self.assertEqual(figure["args"]["x_title"], "θ")
+        with self.assertRaises(ValueError):
+            sample_named_function("sin", variable="µ", start=0.0, stop=1.0, steps=2)
+
     def test_named_sine_matches_triglib(self):
         row = sample_named_function("sin", start=0.0, stop=math.pi, steps=4)
         self.assertEqual(row["x"][0], 0.0)
@@ -130,6 +159,17 @@ class FunclibTests(unittest.TestCase):
         text = dump_toon(document)
         self.assertEqual(read_plot_request(text)["function"], "sin")
         sampled = sample_plot(text)
+        greek = dump_toon({
+            "function-plot": {
+                "function": "sin",
+                "variable": "θ",
+                "from": 0.0,
+                "to": 1.0,
+                "steps": 2,
+                "trace": "series",
+            }
+        })
+        self.assertEqual(sample_plot(greek)["x_title"], "θ")
         self.assertEqual(sampled["y"][0], 0.0)
         request = ROOT / "funclib" / "_trial.toon"
         request.write_text(text, encoding="utf-8")

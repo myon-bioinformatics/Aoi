@@ -8,14 +8,14 @@ Undefined points stay missing; they are not replaced.
 from __future__ import annotations
 
 import math
-import re
+import unicodedata
 
 from triglib import angle_to_trig
 
 MAX_STEPS = 240
 MAX_DEPTH = 16
 MAX_NODES = 128
-_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+MAX_NAME = 32
 _FUNCTIONS = frozenset(("sin", "cos", "tan", "exp", "log", "sqrt", "abs"))
 _BINARY = frozenset(("+", "-", "*", "/", "^", "frac"))
 _CONSTANTS = {"pi": math.pi, "e": math.e}
@@ -59,8 +59,24 @@ def _grid(start, stop, steps):
     return abscissa
 
 
+def _greek_letter(char):
+    """Greek capital and small letters, including letter variants such as ϑ."""
+    if unicodedata.category(char) not in ("Lu", "Ll"):
+        return False
+    try:
+        return unicodedata.name(char).startswith("GREEK ")
+    except ValueError:
+        return False
+
+
+def _name_start(char):
+    return char == "_" or "A" <= char <= "Z" or "a" <= char <= "z" or _greek_letter(char)
+
+
 def _identifier(value):
-    if type(value) is not str or _NAME.fullmatch(value) is None:
+    if (type(value) is not str or not 1 <= len(value) <= MAX_NAME
+            or not _name_start(value[0])
+            or not all(_name_start(char) or "0" <= char <= "9" for char in value[1:])):
         raise ValueError("expression name must be an identifier")
     return value
 

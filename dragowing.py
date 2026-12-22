@@ -4443,33 +4443,38 @@ def heatmap_scene(source):
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="📈 記録された結果を HTML（と SVG）にする。判定はやり直さない。"
+                    " --csv / --heatmap / --range-screen / --structure-graph / --ffss / --forms も使える。"
                     " RESULTS がディレクトリでなければ 🔢 HTML の要素を数える（ブラウザなし）。",
     )
     parser.add_argument("--csv", metavar="FILE", help="任意のXYZ列を3D表示。- は標準入力")
-    parser.add_argument("--x", default="x")
-    parser.add_argument("--y", default="y")
-    parser.add_argument("--z", default="z")
-    parser.add_argument("--point-label")
+    parser.add_argument("--x", default="x", help="--csv の X 列名（既定 x）。--markdown では横軸の記録列")
+    parser.add_argument("--y", default="y", help="--csv の Y 列名（既定 y）。--markdown では縦軸の記録列")
+    parser.add_argument("--z", default="z", help="--csv の Z 列名（既定 z）")
+    parser.add_argument("--point-label", help="--csv の点ラベル列")
     parser.add_argument("--tsv", action="store_true", help="--csv の区切りをタブにする")
     parser.add_argument("--range-screen", metavar="JSON", help="記録済み値域・候補判定のHTML。- は標準入力")
     parser.add_argument("--structure-graph", metavar="JSON", help="SSIS原子座標の回転可能な3D HTMLを標準出力へ。- は標準入力")
     parser.add_argument("--heatmap", metavar="JSON", help="行列またはPlotly JSONを編集用シーンとして標準出力に書く。- は標準入力")
     parser.add_argument("results", nargs="?",
-                        help="📂 season.jsonl と propositions.jsonl があるディレクトリ。🔢 HTML ファイルか - なら要素を数える（省略は標準入力）")
+                        help="📂 結果ディレクトリ。HTML レポートは season.jsonl、命題と --forms は propositions.jsonl または sets.jsonl。"
+                             " 🔢 .html / .htm / .xhtml か - なら要素を数える。--tag だけで省略すると標準入力")
     parser.add_argument("--out", type=Path,
                         help="出力ディレクトリ。省略時は新しい一時ディレクトリ（--ffss は build/ffss）")
-    parser.add_argument("--id", action="append", dest="ids", help="この命題だけ。繰り返せる。省略すると全部")
-    parser.add_argument("--column", default="wins_vs_pythag", help="球団×年に置く数値列。既定は wins_vs_pythag")
+    parser.add_argument("--id", action="append", dest="ids",
+                        help="命題 ID、または --markdown の実験 ID。RESULTS では繰り返せる。--forms は 1 つまで。"
+                             " 省略すると全部。--markdown は 1 つ必須")
+    parser.add_argument("--column", default="wins_vs_pythag", help="team × season の行列に置く数値列。既定は wins_vs_pythag")
     parser.add_argument(
         "--team-order",
         default="",
-        help="球団×年で上から並べる球団の記号（カンマ区切り）。例: d,g,s 。省略すると記号順",
+        help="team × season の行列で上から並べる team の記号（カンマ区切り）。例: d,g,s 。省略すると記号順",
     )
     parser.add_argument(
         "--cond",
         action="append",
         dest="conds",
-        help="重なりの条件。col,op,値（JSON）。例: rd,>,0 。繰り返せる（B クラスを含めて 2〜8 個）。省略すると if の先頭2件と B クラス",
+        help="重なりの条件。col,op,値（JSON）。例: rd,>,0 。繰り返せる（upper_half==false を含めて 2〜8 個）。"
+             " 省略すると if の先頭2件と upper_half==false",
     )
     parser.add_argument(
         "--breakdown",
@@ -4482,17 +4487,23 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help="内訳で「その他」にまとめず別の色で残す値。繰り返せる。例: d（件数にかかわらず残す）",
     )
-    parser.add_argument("--svg", action="store_true", help="🖼️ SVG も書く（親の plotly_min、Chrome なし）。既定では HTML だけ")
+    parser.add_argument("--svg", action="store_true",
+                        help="🖼️ RESULTS の図の SVG も書く（親の plotly_min、Chrome なし）。既定では HTML だけ。"
+                             " --ffss は既定で SVG を書き、--no-svg で HTML だけ")
     parser.add_argument(
         "--embed",
         action="store_true",
-        help="index.html に Plotly.js を埋め込む。既定は CDN。propositions.html は Plotly を使わない",
+        help="Plotly.js を HTML に埋め込む（RESULTS の index.html、--csv、--range-screen、--structure-graph）。"
+             " 既定は CDN。propositions.html は Plotly を使わない",
     )
-    parser.add_argument("--forms", action="store_true", help="🧾 HTML の代わりに四つの形の 2×2 を文字で出す（--id は 1 つまで）")
+    parser.add_argument("--forms", action="store_true",
+                        help="🧾 HTML の代わりに四つの形の 2×2 を文字で出す（propositions.jsonl または sets.jsonl。--id は 1 つまで）")
     parser.add_argument("--tag", action="append", default=[], help="🔢 数えるタグを絞る。繰り返せる")
     parser.add_argument("--ffss", type=Path, metavar="RECORDS",
                         help="📊 FFSS の --jsonl の記録から ffss.html と svg/F<NN>_*.svg を書く（Chrome なし）")
-    parser.add_argument("--markdown", action="store_true", help="📜 --ffss と単一 --id、--x、--y: 記録の系列をリッチMarkdownとして標準出力へ")
+    parser.add_argument("--markdown", action="store_true",
+                        help="📜 --ffss と単一 --id、記録列 --x と --y: 記録の系列をリッチMarkdownとして標準出力へ。"
+                             " --out と --no-svg は使えない")
     parser.add_argument("--no-svg", action="store_true", help="📊 --ffss で HTML だけ")
     return parser
 

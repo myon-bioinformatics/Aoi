@@ -933,7 +933,8 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     uv = [item["ref"] for item in uses if item["repo"] == "astral-sh/setup-uv"]
     assert set(uv) == {"36300bab3f61b84e19f32b6bd26b7897f3c7e951"}
     upload = [item["ref"] for item in uses if item["repo"] == "actions/upload-artifact"]
-    assert upload == ["cf430e030ddbb5b0abf93d22962f4752f3646cd9"] * 2
+    # JUnit and sentinel observation in test, budget evidence in local-ci.
+    assert upload == ["cf430e030ddbb5b0abf93d22962f4752f3646cd9"] * 3
 
 
 
@@ -965,7 +966,17 @@ def test_long_test_files_run_once_beside_the_rest_and_both_reports_reach_the_col
     job = _workflow_job(text, "test")
     runs = [line.split("run: ", 1)[1].split() for line in job.splitlines() if "pytest -q -c pyproject.toml" in line]
     assert len(runs) == 2
-    long, rest = runs
+    long, suite = runs
+    # 🐺 Err-o-RoadRunner's sentinel wraps the rest of the suite and returns pytest's exit code; the propositions are declared on the command.
+    watch, rest = suite[:suite.index("--")], suite[suite.index("--") + 1:]
+    assert watch == [
+        "python", "-S", '"$GITHUB_WORKSPACE/.test-deps/erroroadrunner/erroroadrunner.py"', "run", "--timeout", "300", "--summary",
+        "--junit", '"$GITHUB_WORKSPACE/reports/junit.xml"',
+        "--report-json", '"$GITHUB_WORKSPACE/build/sentinel/sentinel.json"',
+        "--facts-json", '"$GITHUB_WORKSPACE/build/sentinel/sentinel-facts.json"',
+        "--require", '"finishes=timed_out', "==", 'false"', "--require", '"not_hung=hung', "==", 'false"',
+        "--expect", '"keeps_talking=longest_silence_seconds', "<", '120"']
+    assert "erroroadrunner.py" not in long
     head = ["uv", "run", "--locked", "--python", '"${{', "matrix.python", '}}"', "pytest", "-q", "-c", "pyproject.toml"]
     assert long[:len(head)] == rest[:len(head)] == head
     files = long[len(head):-1]
@@ -978,7 +989,34 @@ def test_long_test_files_run_once_beside_the_rest_and_both_reports_reach_the_col
     assert '--junitxml="$GITHUB_WORKSPACE/reports/junit.xml"' in rest
     steps = [line.strip() for line in job.splitlines() if line.startswith("      - ")]
     start = steps.index("- name: Run the long test files with JUnit")
-    assert steps[start + 1:start + 4] == ["- name: Test with JUnit", "- wait: pytest_long", "- name: Preserve JUnit report"]
+    assert steps[start + 1:start + 6] == [
+        "- name: Test with JUnit", "- wait: pytest_long", "- name: Preserve JUnit report",
+        "- name: Gate the suite observation on its declared propositions", "- name: Preserve sentinel observation"]
+    # 🎭 This checkout's own role-report gates the observation once the long files have joined (PythDRagoras judges each condition).
+    observed = "        if: ${{ !cancelled() && hashFiles('build/sentinel/sentinel-facts.json') != '' }}\n"
+    gate = job.split("      - name: Gate the suite observation on its declared propositions\n", 1)[1].split("      - ", 1)[0]
+    assert gate.startswith(observed) and gate.count("\n") == 3 and gate.splitlines()[1].split() == [
+        "run:", "python", "-S", "nagoyaction.py", "role-report", "build/sentinel/sentinel-facts.json",
+        "--observation", "run=build/sentinel/sentinel-facts.json",
+        "--scope", '"${{', "github.run_id", "}}/attempt-${{", "github.run_attempt", "}}/py${{", "matrix.python", '}}"',
+        "--onto-source", ".test-deps/onto/onto.py", "--pyth-source", ".test-deps/pyth/pythlib/conditions.py",
+        "--saka-source", ".test-deps/saka/sakalib/metrics.py", "--report", "build/sentinel/role-report.json"]
+    # Not junit-*: the collector's expected reports and the reports/ artifact stay as they are.
+    kept = job.split("      - name: Preserve sentinel observation\n", 1)[1].split("      - ", 1)[0]
+    assert kept.startswith(observed + "        uses: actions/upload-artifact@")
+    assert ("          name: sentinel-py${{ matrix.python }}\n          path: build/sentinel/\n"
+            "          if-no-files-found: error\n          retention-days: 14\n") in kept
+    fetched = job.split("      - name: Run the long test files with JUnit\n", 1)[0]
+    for name, repository, path, sparse in (
+            ("Fetch the sentinel (Err-o-RoadRunner)", "Err-o-RoadRunner", "erroroadrunner", "|\n            /erroroadrunner.py\n"),
+            ("Fetch the graph provider (ONTO)", "ONTO", "onto", "/onto.py\n"),
+            ("Fetch the condition judge (PythDRagoras)", "PythDRagoras", "pyth", "/pythlib/conditions.py\n"),
+            ("Fetch the proportion provider (SakAnalytics)", "SakAnalytics", "saka", "/sakalib/metrics.py\n")):
+        step = fetched.split(f"      - name: {name}\n", 1)[1].split("      - ", 1)[0]
+        assert step.startswith("        uses: actions/checkout@")
+        assert (f"          repository: myon-bioinformatics/{repository}\n          ref: main\n          path: .test-deps/{path}\n"
+                f"          persist-credentials: false\n          sparse-checkout: {sparse}") in step
+        assert "          sparse-checkout-cone-mode: false\n" in step
     background = job.split("      - name: Run the long test files with JUnit\n", 1)[1].split("      - ", 1)[0]
     assert "        id: pytest_long\n        background: true\n" in background and "if:" not in background
     assert job.count("background: true") == 1 and "continue-on-error" not in job

@@ -114,7 +114,7 @@ def test_forms_and_help_with_only_one_python_file(tmp_path):
     (records / "propositions.jsonl").write_text(
         "".join(json.dumps(item) + "\n" for item in items), encoding="utf-8")
     for args, expected in [
-        (["--help"], ["--forms", "--help"]),
+        (["--help"], ["--forms", "--help", "sets.jsonl", "team × season", "upper_half==false"]),
         ([str(records), "--forms"], ["事後構成", "事前登録", "不明"]),
     ]:
         result = subprocess.run(
@@ -123,3 +123,7 @@ def test_forms_and_help_with_only_one_python_file(tmp_path):
         )
         assert result.returncode == 0, result.stderr
         assert all(label in result.stdout for label in expected)
+        if args == ["--help"]:
+            assert "球団" not in result.stdout
+            assert "B クラス" not in result.stdout
+            assert "省略は標準入力" not in result.stdout

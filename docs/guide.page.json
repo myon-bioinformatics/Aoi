@@ -75,7 +75,7 @@
                 {
                   "type": "card",
                   "title": "🔍 actionlint",
-                  "text": "actionlint と uses: のピン検査をローカルで実行します。既定は localci lint と同じで、--all を付けると localci run 相当です。actionlint は実行時に取得します。",
+                  "text": "actionlint と uses: のピン検査をローカルで実行します。既定は localci lint と同じです。全検査は localci run です。actionlint は実行時に取得します。",
                   "blocks": [
                     {
                       "type": "output",
@@ -112,7 +112,7 @@
                 {
                   "type": "card",
                   "title": "🧪 localci",
-                  "text": "ワークフローの検査（lint）、ローカル CI（run）、参照先の解決（resolve）を実行します。",
+                  "text": "宣言した pytest レーン（pytest）、ワークフローの検査（lint）、ローカル CI（run）、参照先の解決（resolve）を実行します。",
                   "blocks": [
                     {
                       "type": "output",

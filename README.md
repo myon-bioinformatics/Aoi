@@ -932,6 +932,24 @@ scope, missing required checks and invalid IDs cannot certify success. The
 returned gate is an observation for the caller's existing final check, not an
 automatic change to repository protection or publication policy.
 
+`role_test_evidence(plan, observations, scope=..., graph_factory=Graph)` binds
+received observation documents to the plan and one attempt. `observations` maps
+a declared test ID to a document its producer wrote with a `status` and flat
+`facts`, such as Err-o-RoadRunner's `run --facts-json` (`sentinel-facts/v1`:
+`hung`, `verdict`, `waiting_on`, `longest_silence_seconds`, …). A test without a
+document stays missing; undeclared IDs and malformed documents are rejected.
+The command evaluates them with explicit reviewed sources and exits `0` only
+when the gate passed (`1` failed or incomplete, `2` invalid input):
+
+```bash
+python -S nagoyaction.py role-report plan.json --scope "$GITHUB_RUN_ID/attempt-$GITHUB_RUN_ATTEMPT" \
+  --observation suite=reports/sentinel-facts.json \
+  --onto-source /reviewed/onto.py --pyth-source /reviewed/pythlib/conditions.py --saka-source /reviewed/sakalib/metrics.py
+```
+
+The report goes to stdout. The command reads only the named files; it runs no
+test and does not establish where a document came from.
+
 The existing RFP CI matrix tests these contracts with pinned providers on
 Python 3.12 and 3.15, including semantic graph rendering and byte-exact JSON
 transport. The role suite runs once per version with pytest's native JUnit,

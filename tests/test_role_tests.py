@@ -18,7 +18,7 @@ import tempfile
 
 import nagoyaction as na
 from nagoyalib import load_cli_args
-from nagoyalib.role_tests import checkout_scope_report, role_test_plan, role_test_report
+from nagoyalib.role_tests import checkout_scope_report, role_test_evidence, role_test_plan, role_test_report
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "role_tests.json"
@@ -288,6 +288,94 @@ class RoleTestsIntegration(unittest.TestCase):
         for key in ("ready_layers", "required_tests", "priorities"):
             self.assertEqual(original[key], renamed[key])
         self.assertEqual(renamed["basis"], "declared_bindings_and_priority_factors")
+
+    def documents(self):
+        """Producer documents (status + facts and the producer's own schema field), keyed by test."""
+        return {row["id"]: {"schema": "sentinel-facts/v1", "status": row["status"], "facts": row["facts"]}
+                for row in deepcopy(self.fixture["observations"])}
+
+    def test_received_documents_bind_to_the_same_evidence(self):
+        documents = self.documents()
+        original = deepcopy(documents)
+        evidence = role_test_evidence(self.plan, documents, scope=self.scope,
+                                      graph_factory=self.providers["graph_factory"])
+        self.assertEqual(evidence, self.evidence())
+        self.assertEqual(documents, original)
+        self.assertEqual(self.report(evidence)["gate"], "passed")
+
+    def test_received_documents_keep_a_missing_test_missing(self):
+        documents = self.documents()
+        del documents["receipt"]
+        evidence = role_test_evidence(self.plan, documents, scope=self.scope,
+                                      graph_factory=self.providers["graph_factory"])
+        report = self.report(evidence)
+        self.assertEqual(report["gate"], "incomplete")
+        self.assertIn("receipt", report["inventory"]["missing"])
+
+    def test_received_documents_are_rejected_not_repaired(self):
+        for mutate in (lambda d: d.update(undeclared=d["setup"]),
+                       lambda d: d["setup"].pop("status"),
+                       lambda d: d["setup"].update(status=0),
+                       lambda d: d["setup"].update(facts=[]),
+                       lambda d: d.update(setup="passed")):
+            documents = self.documents()
+            mutate(documents)
+            with self.subTest(documents=sorted(documents)), self.assertRaises(ValueError):
+                role_test_evidence(self.plan, documents, scope=self.scope,
+                                   graph_factory=self.providers["graph_factory"])
+        with self.assertRaises(ValueError):
+            role_test_evidence(self.plan, list(self.documents().values()), scope=self.scope,
+                               graph_factory=self.providers["graph_factory"])
+        unknown = self.documents()
+        unknown["setup"]["status"] = "exploded"
+        with self.assertRaises(ValueError):  # the report owns the status vocabulary
+            self.report(role_test_evidence(self.plan, unknown, scope=self.scope,
+                                           graph_factory=self.providers["graph_factory"]))
+
+    def role_report_cli(self, documents, *, plan=None, extra=()):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "plan.json").write_text(json.dumps(self.plan if plan is None else plan), encoding="utf-8")
+            observed = []
+            for name, document in documents.items():
+                (root / f"{name}.json").write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+                observed += ["--observation", f"{name}={root / (name + '.json')}"]
+            sources = [arg for flag, variable in (("--onto-source", "RFP_ONTO_SOURCE"),
+                                                  ("--pyth-source", "RFP_PYTH_SOURCE"),
+                                                  ("--saka-source", "RFP_SAKA_SOURCE"))
+                       for arg in (flag, os.environ[variable])]
+            return subprocess.run(
+                [sys.executable, "-S", str(Path(na.__file__).resolve()), "role-report", str(root / "plan.json"),
+                 "--scope", self.scope, *observed, *sources, *extra],
+                capture_output=True, text=True, check=False, timeout=60)
+
+    def test_role_report_command_gates_on_received_documents(self):
+        passed = self.role_report_cli(self.documents())
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+        self.assertEqual(json.loads(passed.stdout), self.report())
+        hung = self.documents()  # what a 🧊 hang looks like in Err-o-RoadRunner's sentinel-facts/v1
+        hung["independent"] = {"schema": "sentinel-facts/v1", "status": "timed_out",
+                               "facts": {"independent_ok": False, "hung": True, "verdict": "🧊",
+                                         "waiting_on": ["futex_do_wait"], "again_failure_ratio": None}}
+        failed = self.role_report_cli(hung)
+        report = json.loads(failed.stdout)
+        self.assertEqual((failed.returncode, report["gate"]), (1, "failed"))
+        self.assertEqual(report["status_counts"]["timed_out"], 1)
+        missing = self.documents()
+        del missing["receipt"]
+        incomplete = self.role_report_cli(missing)
+        self.assertEqual((incomplete.returncode, json.loads(incomplete.stdout)["gate"]), (1, "incomplete"))
+
+    def test_role_report_command_fails_closed_on_bad_input(self):
+        for documents, extra in ((dict(self.documents(), undeclared={"status": "passed", "facts": {}}), ()),
+                                 (self.documents(), ("--observation", "setup=/nonexistent.json")),
+                                 (self.documents(), ("--observation", "setup")),
+                                 (self.documents(), ("--pyth-source", "/nonexistent/conditions.py"))):
+            with self.subTest(extra=extra):
+                result = self.role_report_cli(documents, extra=extra)
+                self.assertEqual((result.returncode, result.stdout), (2, ""))
+                self.assertEqual(json.loads(result.stderr)["schema"], "nagoyaction-role-report-error/1")
 
     def test_required_false_is_failure_even_when_every_process_passed(self):
         evidence = self.evidence()

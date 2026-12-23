@@ -260,15 +260,15 @@ if __name__ == "__main__":
 def test_figure_kinds_is_the_read_only_list_the_fence_accepts():
     import pytest
     from dragowing import FIGURE_KINDS
-    assert tuple(FIGURE_KINDS) == ("bar", "stacked-bar", "series", "multi-series", "gif-series", "gif-chain",
+    assert tuple(FIGURE_KINDS) == ("bar", "stacked-bar", "pie", "series", "multi-series", "gif-series", "gif-chain",
                                    "needle", "clock", "matrix", "graph", "grid-height", "spatial",
                                    "xyz", "structure", "contact-distance", "region-grid", "region-breakdown",
                                    "rank-trajectory", "team-heatmap", "range-screen")
     with pytest.raises(TypeError):
-        FIGURE_KINDS["pie"] = None
+        FIGURE_KINDS["sankey"] = None
     assert figure_fence_spec(json.dumps({"kind": "bar", "args": {"labels": ["a"], "values": [1]}}))["data"]
     with pytest.raises(ValueError):
-        figure_fence_spec(json.dumps({"kind": "pie", "args": {}}))
+        figure_fence_spec(json.dumps({"kind": "sankey", "args": {}}))
 
 
 def test_cli_finds_draglib_beside_it_when_run_isolated():

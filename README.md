@@ -27,7 +27,8 @@ DRAgoWing は、渡された数値・節点・辺を図にする標準ライブ�
 | 連結物体の節点を全コマ追う | `gif_chain_figure` | `gif-chain` |
 | 系列を順にたどるアニメーション | `gif_series_figure` | `gif-series` |
 | カテゴリごとの数値 | `bar_figure` | `bar` |
-| 内訳・正負の増減 | `stacked_bar_figure` | `stacked-bar` |
+| 内訳・正負の増減・横並びの比較（`barmode`: `stack` / `relative` / `group`） | `stacked_bar_figure` | `stacked-bar` |
+| 全体に占める割合（円・ドーナツ） | `pie_figure` | `pie` |
 | 範囲内の現在値 | `needle_figure` | `needle` |
 | 観測時刻のアナログ時計 | `clock_figure` | `clock` |
 | 行列・共通の色範囲による比較 | `matrix_figure`、`matrix_colors`（色のみ） | `matrix` |
@@ -449,6 +450,24 @@ DRAgoWingはONTOを実行時にimportせず、意味・推論・問い合わせ�
 `node_colors` / `edge_colors` は入力順の `#RRGGBB` で、辺の色は最大16色です。
 色・線種を指定した辺は表示設定ごとにまとめ、各線traceの `meta.edges` と
 `meta.edge_indices` に入力の対応を残します。色から追加・削除や重要度を推論しません。
+
+### 辺の太さ・透明な背景
+
+`graph` の任意引数 `edge_widths` は辺と同順の線の太さ（px、0.5〜16）。遷移確率などを呼び出し側が太さに直して渡す。
+矢じりも同じ太さで描き、太さから関係の強さは推論しない。2D の `graph` と `pie` は背景が透明で、
+ページの色（明・暗）が透けて見える（Plotly と plotly_min の SVG で同じ）。TOON で書くと次のとおり。
+
+```toon
+graph:
+  nodes[3]: a,b,c
+  edges[3]:
+    - [2]: a,a
+    - [2]: a,b
+    - [2]: b,c
+  directed: true
+  edge_labels[3]: 90%,10%,100%
+  edge_widths[3]: 7.2,0.8,8
+```
 
 ### 📨 手順ごとに点が辺を進む（steps）
 

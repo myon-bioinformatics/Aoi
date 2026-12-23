@@ -17,6 +17,7 @@ CASES = {
                 value_suffix=" 秒", title="処理時間"),
     "stacked-bar": dict(labels=["前回", "今回"], series=[
         {"name": "継承", "values": [100, 85]}, {"name": "直接", "values": [0, 5]}], value_suffix=" 件"),
+    "pie": dict(labels=["赤", "青"], values=[3, 1], title="割合"),
     "series": dict(x=[0, 1, 2], y=[0, None, 2]),
     "multi-series": dict(series=[{"name": "上側", "x": [0, 1], "y": [0, 1]},
                                  {"name": "下側", "x": [0, 1], "y": [0, -1]}], title="2 曲線"),

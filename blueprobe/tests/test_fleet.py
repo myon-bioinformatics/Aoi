@@ -92,6 +92,70 @@ def test_no_vendor_dispatch_job_remains():
     assert "commit-sha: ${{ needs.follow-main.outputs.tested-commit-sha }}" in candidate
 
 
+def _assert_sentinel_gate(job):
+    # 🐺 Err-o-RoadRunner watches each version's one suite run; 🎭 NagoyAction gates the declared propositions on its observation.
+    deps, facts = ".test-deps/sentinel", "reports/sentinel/sentinel-facts.json"
+    suite = 'uv run --locked --python "${{ matrix.python }}" pytest -q --require-blueprobe-lab-integration --junitxml=reports/junit.xml'
+    observed = "        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}"
+    steps = job.split("\n      - ")
+    run = next(i for i, step in enumerate(steps) if "          " + suite in step.splitlines())
+    def folded(step):  # the folded run block: its lines up to the first shallower one (env: follows the suite step)
+        lines = step.split("        run: >-\n", 1)[1].splitlines()
+        end = next((i for i, line in enumerate(lines) if not line.startswith("          ")), len(lines))
+        return " ".join(line.strip() for line in lines[:end])
+    assert folded(steps[run]) == (  # default --exit-mode child: the step's exit code is pytest's
+        f"python {deps}/erroroadrunner/erroroadrunner.py run --timeout 180 --summary"
+        f" --junit reports/junit.xml --report-json reports/sentinel/sentinel.json --facts-json {facts}"
+        ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
+        f' --expect "keeps_talking=longest_silence_seconds < 60" -- {suite}')
+    gate, keep, raw = steps[run + 1], steps[run + 2], steps[run + 3]
+    assert observed in gate.splitlines() and "continue-on-error" not in gate
+    assert folded(gate) == (
+        f"python {deps}/nagoyaction/nagoyaction.py role-report {facts} --observation run={facts}"
+        ' --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/py${{ matrix.python }}"'
+        f" --onto-source {deps}/onto/onto.py --pyth-source {deps}/pythdragoras/pythlib/conditions.py"
+        f" --saka-source {deps}/sakanalytics/sakalib/metrics.py --report reports/sentinel/role-report.json")
+    # junit-py* ではない: 収集側の expected-reports と artifact-pattern はそのまま。
+    for expected in ("uses: actions/upload-artifact@", observed.strip(), "          name: sentinel-py${{ matrix.python }}",
+                     "          path: reports/sentinel/", "          if-no-files-found: error", "          retention-days: 14"):
+        assert expected in keep
+    assert raw.startswith("name: Preserve JUnit report\n        if: always()\n") and "          path: reports/junit.xml\n" in raw
+    providers = {}
+    for step in steps[:run]:
+        if f"          path: {deps}/" in step:
+            providers[step.split("          repository: ", 1)[1].splitlines()[0]] = step
+    assert sorted(providers) == [f"myon-bioinformatics/{name}" for name in (
+        "Err-o-RoadRunner", "NagoyAction", "ONTO", "PythDRagoras", "SakAnalytics")]
+    for step in providers.values():  # 🔁 own sources follow main; only the files the two commands load
+        for expected in ("          ref: main", "          sparse-checkout: |", "          sparse-checkout-cone-mode: false",
+                         "          persist-credentials: false"):
+            assert expected in step.splitlines()
+
+
+def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job():
+    job = fleet.workflow_job(ROOT, "test")
+    _assert_sentinel_gate(job)
+    assert ".test-deps/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "timeout-minutes: 10" in job
+    gate_if = ("      - name: Gate the suite observation on its declared propositions\n"
+               "        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}")
+    for old, new in (
+            (' --require "not_hung=hung == false"', ""),
+            ("run --timeout 180 --summary", "run --timeout 180 --summary --exit-mode signal"),
+            (gate_if, gate_if + "\n        continue-on-error: true"),
+            ("--observation run=reports/sentinel/sentinel-facts.json", "--observation run=reports/other.json"),
+            ("name: sentinel-py${{ matrix.python }}", "name: junit-py-sentinel-${{ matrix.python }}"),
+            ("--junitxml=reports/junit.xml\n        env:", "--junitxml=reports/junit.xml || true\n        env:"),
+            ("repository: myon-bioinformatics/PythDRagoras\n          ref: main", "repository: myon-bioinformatics/PythDRagoras\n          ref: v1")):
+        mutated = job.replace(old, new)
+        assert mutated != job, old
+        try:
+            _assert_sentinel_gate(mutated)
+        except (AssertionError, StopIteration):
+            continue
+        raise AssertionError(f"contract did not notice: {new or old}")
+
+
 def test_actions_use_reviewed_full_shas_and_version_comments():
     assert fleet.check_actions(ROOT, ACTION_PINS)  # 全 uses: が 40 桁 SHA + 版コメント、かつレビュー済みの pin
 

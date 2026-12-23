@@ -283,6 +283,8 @@ Excel (`.xlsx`) は数式・行列ラベルを保持する編集用の入出力�
 Plotly ホスト（figure_block）では標準スライダーで観測を選び、端末では全観測を表で読む。
 自動再生や静的 HTML フェンスの 3D 投影は行わない。
 
+3D 箱の辺の比は既定でデータの実寸比（`aspectmode: "data"`）。半径 1 の円に θ 0..4π を重ねる螺旋のように軸の単位が違うときは `aspect={"x":1,"y":1,"z":1.6}`（dims=3 のみ、x/y/z すべて正の数）で `aspectmode: "manual"` の比を指定する。`legend_orientation="h"` は凡例を横並びにする（Plotly ホスト向け。端末表示と静的 SVG は凡例の並びを変えない）。
+
 ## 🕸️ 節点と辺（2D / 3D）
 
 `graph_figure(nodes, edges, values, dims=2|3)` は分野を問わない節点と辺の図（Plotly の `scatter` / `scatter3d`）。FFSS の槽と管、ONTO の概念と関係を同じ形で描きます。量は色（`heat_color`）とホバー、位置は省くと 2D は円周・3D は球面。2D は `figure_svg` で SVG にもなります。
@@ -454,8 +456,8 @@ DRAgoWingはONTOを実行時にimportせず、意味・推論・問い合わせ�
 ### 辺の太さ・透明な背景
 
 `graph` の任意引数 `edge_widths` は辺と同順の線の太さ（px、0.5〜16）。遷移確率などを呼び出し側が太さに直して渡す。
-矢じりも同じ太さで描き、太さから関係の強さは推論しない。2D の `graph` と `pie` は背景が透明で、
-ページの色（明・暗）が透けて見える（Plotly と plotly_min の SVG で同じ）。TOON で書くと次のとおり。
+矢じりも同じ太さで描き、太さから関係の強さは推論しない。`node_size` は節点の点の大きさ（px、2〜32、既定 16）。🪟 背景はすべての図で既定で透明（紙・描画域・3D の `scene`）で、
+ページの色（明・暗）が透けて見える（Plotly と plotly_min の SVG で同じ。呼び出し側が色を置けばそれが勝つ。GIF は暗い地のまま）。TOON で書くと次のとおり。
 
 ```toon
 graph:

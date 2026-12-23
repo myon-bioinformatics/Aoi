@@ -132,6 +132,52 @@ class SpatialFigureTests(unittest.TestCase):
         self.assertIn("P | 0, 0", text)
         self.assertIn("- 線分 (line)", text)
 
+    def test_3d_aspect_and_legend_orientation_flow_through_fence_and_terminal(self):
+        import math
+        turns = [i * 4 * math.pi / 8 for i in range(9)]
+        helix = [[math.cos(t), math.sin(t), t] for t in turns]
+        args = dict(dims=3, show_anchors=False, x_title="cos θ", y_title="sin θ", z_title="θ",
+                    elements=[dict(type="polyline", name="螺旋", points=helix, color="#2f81f7", width=5)],
+                    aspect={"x": 1, "y": 1, "z": 1.6}, legend_orientation="h")
+        spec = spatial_figure(**args)
+        scene = spec["layout"]["scene"]
+        self.assertEqual(scene["aspectmode"], "manual")
+        self.assertEqual(scene["aspectratio"], {"x": 1.0, "y": 1.0, "z": 1.6})
+        self.assertEqual(spec["layout"]["legend"], {"orientation": "h"})
+        self.assertEqual(spec["data"][0]["z"], [p[2] for p in helix])
+        default = spatial_figure(**{k: v for k, v in args.items() if k not in ("aspect", "legend_orientation")})
+        self.assertEqual(default["layout"]["scene"]["aspectmode"], "data")
+        self.assertNotIn("aspectratio", default["layout"]["scene"])
+        self.assertNotIn("legend", default["layout"])
+        source = "\n".join(figure_markdown("spatial", **args).splitlines()[1:-1])
+        self.assertEqual(figure_fence_spec(source), spec)
+        text = figure_fence_text(source)
+        self.assertIn("- 螺旋 (polyline)", text)
+        self.assertIn("# | cos θ | sin θ | θ", text)
+        with self.assertRaisesRegex(ValueError, "3D"):
+            figure_fence_html(source)
+        # 2D keeps its equal scale; a horizontal legend is a Plotly hint the static SVG may ignore
+        flat = spatial_figure(elements=[dict(type="line", points=[[0, 0], [1, 1]], name="a"),
+                                        dict(type="line", points=[[0, 1], [1, 0]], name="b")],
+                              legend_orientation="h")
+        self.assertIn("<svg", figure_svg(flat).decode("utf-8"))
+        line3 = [dict(type="polyline", points=[[0, 0, 0], [1, 1, 1]])]
+        for case, dims, extra in (
+            ("2d-aspect", 2, dict(aspect={"x": 1, "y": 1, "z": 1})),
+            ("missing-axis", 3, dict(aspect={"x": 1, "y": 1})),
+            ("extra-axis", 3, dict(aspect={"x": 1, "y": 1, "z": 1, "w": 1})),
+            ("zero", 3, dict(aspect={"x": 1, "y": 0, "z": 1})),
+            ("negative", 3, dict(aspect={"x": 1, "y": 1, "z": -1.6})),
+            ("nan", 3, dict(aspect={"x": 1, "y": 1, "z": float("nan")})),
+            ("boolean", 3, dict(aspect={"x": True, "y": 1, "z": 1})),
+            ("text", 3, dict(aspect={"x": "1", "y": 1, "z": 1})),
+            ("list", 3, dict(aspect=[1, 1, 1.6])),
+            ("legend", 3, dict(legend_orientation="horizontal")),
+        ):
+            elements = line3 if dims == 3 else [dict(type="line", points=[[0, 0], [1, 1]])]
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                spatial_figure(elements=elements, dims=dims, **extra)
+
     def test_terminal_paths_keep_provider_coordinates_and_axes_in_order(self):
         anchors = {"入口": [4, 0, 2], "出口": [-1, 0, -1]}
         elements = [

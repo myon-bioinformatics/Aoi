@@ -314,10 +314,12 @@ def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
     # Every other full-run check stays once, in the main lane.
     conditions = re.findall(r"^        if: (.+)$", job, re.MULTILINE)
     provider_gate = "matrix.lane == 'main'"
-    assert len(conditions) == 12 and sum(ran in condition for condition in conditions) == 2
-    assert conditions.count(provider_gate) == 1
+    # 🐺🎭 The gate and its evidence follow the sentinel's facts on either lane, not the lane or the diff.
+    observed = "${{ !cancelled() && hashFiles('build/sentinel/sentinel-facts.json') != '' }}"
+    assert len(conditions) == 14 and sum(ran in condition for condition in conditions) == 2
+    assert conditions.count(provider_gate) == 1 and conditions.count(observed) == 2
     assert all(condition.startswith("matrix.lane == 'main' && ") for condition in conditions
-               if ran not in condition and condition != provider_gate)
+               if ran not in condition and condition not in (provider_gate, observed))
     # Aoi's Akita tests also run on selected main-lane changes; stage the
     # pinned provider once before pytest, not on the heavy runner.
     provider_step = "      - name: Check out the pinned ONTO graph provider for Akita integration"
@@ -501,6 +503,76 @@ class ChildEntriesThroughAoiTest(unittest.TestCase):
 
 # ==== pins
 # Local rollout contract; adopted vendor locks are deliberately independent.
+
+
+def _assert_sentinel_gate(job):
+    # 🐺 Err-o-RoadRunner watches each lane's one suite run; 🎭 the NagoyAction subtree gates the declared propositions on it.
+    deps, facts = ".test-deps/sentinel", "build/sentinel/sentinel-facts.json"
+    suite = ("uv run --locked --python 3.15 python scripts/ci_checks.py pytest --lane ${{ matrix.lane }} "
+             "--junitxml=build/test-results/pytest-3.15${{ matrix.suffix }}.xml")
+    observed = "        if: ${{ !cancelled() && hashFiles('build/sentinel/sentinel-facts.json') != '' }}"
+    steps = job.split("\n      - ")
+    run = next(i for i, step in enumerate(steps) if "          " + suite in step.splitlines())
+    folded = lambda step: " ".join(line.strip() for line in step.split("        run: >-\n", 1)[1].splitlines()
+                                   if line.startswith("          "))
+    assert folded(steps[run]) == (  # default --exit-mode child: the step's exit code is the suite's
+        f"python -S {deps}/erroroadrunner/erroroadrunner.py run --timeout 720 --summary"
+        " ${{ matrix.lane == 'main' && '--junit build/test-results/pytest-3.15.xml' || '' }}"
+        f" --report-json build/sentinel/sentinel.json --facts-json {facts}"
+        ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
+        f' --expect "keeps_talking=longest_silence_seconds < 240" -- {suite}')
+    gate, keep, raw = steps[run + 1], steps[run + 2], steps[run + 3]
+    assert observed in gate.splitlines() and "continue-on-error" not in gate
+    assert folded(gate) == (  # the gate and its judges are this checkout's synced subtrees
+        f"python -S nagoyaction/nagoyaction.py role-report {facts} --observation run={facts}"
+        ' --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/py3.15-${{ matrix.lane }}"'
+        f" --onto-source {deps}/onto/onto.py --pyth-source pythdragoras/pythlib/conditions.py"
+        " --saka-source sakanalytics/sakalib/metrics.py --report build/sentinel/role-report.json")
+    # Not junit-*: the collector's expected reports and artifact pattern stay exact.
+    for expected in ("uses: actions/upload-artifact@", observed.strip(), "          name: sentinel-py3.15${{ matrix.suffix }}",
+                     "          path: build/sentinel/", "          if-no-files-found: error", "          retention-days: 14"):
+        assert expected in keep
+    assert raw.startswith("name: Preserve raw JUnit\n")
+    providers = {}
+    for step in steps[:run]:
+        if f"          path: {deps}/" in step:
+            providers[step.split("          repository: ", 1)[1].splitlines()[0]] = step
+    assert sorted(providers) == ["myon-bioinformatics/Err-o-RoadRunner", "myon-bioinformatics/ONTO"]
+    for step in providers.values():  # 🔁 own sources follow main; only the files the two commands load
+        for expected in ("          ref: main", "          sparse-checkout: |", "          sparse-checkout-cone-mode: false",
+                         "          persist-credentials: false"):
+            assert expected in step.splitlines()
+        assert "\n        if: " not in step
+
+
+def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job():
+    import pytest
+
+    job = _job('test')
+    _assert_sentinel_gate(job)
+    assert ".test-deps/" in (WORKFLOWS_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "build/" in (WORKFLOWS_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert 'artifact-pattern: "junit-*"' in _job('failure-identity') and "timeout-minutes: 20" in job
+    for path in ("nagoyaction/nagoyaction.py", "nagoyaction/nagoyalib/role_tests.py",
+                 "pythdragoras/pythlib/conditions.py", "sakanalytics/sakalib/metrics.py"):
+        assert (WORKFLOWS_ROOT / path).is_file()
+    gate_if = ("      - name: Gate the suite observation on its declared propositions\n"
+               "        if: ${{ !cancelled() && hashFiles('build/sentinel/sentinel-facts.json') != '' }}")
+    for old, new in (
+            (' --require "not_hung=hung == false"', ""),
+            ("run --timeout 720 --summary", "run --timeout 720 --summary --exit-mode signal"),
+            (gate_if, gate_if + "\n        continue-on-error: true"),
+            ("--observation run=build/sentinel/sentinel-facts.json", "--observation run=build/other.json"),
+            ("--pyth-source pythdragoras/pythlib/conditions.py", "--pyth-source .test-deps/other/conditions.py"),
+            ("name: sentinel-py3.15", "name: junit-py3.15-sentinel"),
+            ("--junitxml=build/test-results/pytest-3.15${{ matrix.suffix }}.xml\n",
+             "--junitxml=build/test-results/pytest-3.15${{ matrix.suffix }}.xml || true\n"),
+            ("repository: myon-bioinformatics/Err-o-RoadRunner\n          ref: main",
+             "repository: myon-bioinformatics/Err-o-RoadRunner\n          ref: v1")):
+        mutated = job.replace(old, new)
+        assert mutated != job, old
+        with pytest.raises((AssertionError, StopIteration)):
+            _assert_sentinel_gate(mutated)
 
 
 PARENT = "myon-bioinformatics/myon-bioinformatics"

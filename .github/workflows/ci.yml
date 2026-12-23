@@ -140,6 +140,30 @@ jobs:
             ontolib/graph_algorithms.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      # 🐺 Err-o-RoadRunner's sentinel watches the suite, 🎭 the synced NagoyAction subtree gates its observation and the
+      # PythDRagoras subtree judges each condition (ONTO: graph, SakAnalytics subtree: proportions). Own sources follow main.
+      - name: Fetch the sentinel (Err-o-RoadRunner)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/Err-o-RoadRunner
+          ref: main
+          path: .test-deps/sentinel/erroroadrunner
+          persist-credentials: false
+          sparse-checkout: |
+            /erroroadrunner.py
+            /errlib/
+            /pyproject.toml
+          sparse-checkout-cone-mode: false
+      - name: Fetch the graph provider (ONTO)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: main
+          path: .test-deps/sentinel/onto
+          persist-credentials: false
+          sparse-checkout: |
+            /onto.py
+          sparse-checkout-cone-mode: false
       # 🖼️ DRAgoWing の SVG は親の plotly_min が描く（Chrome なし）。ブラウザは入れない
       - name: Test with JUnit
         if: matrix.lane == 'main' || needs.changes.outputs.run_all != 'false'
@@ -147,7 +171,35 @@ jobs:
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
           AOI_AKITA_ONTO_ROOT: ${{ github.workspace }}/.test-deps/akita-onto
-        run: uv run --locked --python 3.15 python scripts/ci_checks.py pytest --lane ${{ matrix.lane }} --junitxml=build/test-results/pytest-3.15${{ matrix.suffix }}.xml
+        # 🐺 A hang is stopped at 720 s, before the 20-minute job limit, with its last words kept; the exit code is the suite's.
+        # The heavy lane writes one report per shard, so only the main lane hands its single report to the sentinel.
+        run: >-
+          python -S .test-deps/sentinel/erroroadrunner/erroroadrunner.py run --timeout 720 --summary
+          ${{ matrix.lane == 'main' && '--junit build/test-results/pytest-3.15.xml' || '' }}
+          --report-json build/sentinel/sentinel.json --facts-json build/sentinel/sentinel-facts.json
+          --require "finishes=timed_out == false" --require "not_hung=hung == false"
+          --expect "keeps_talking=longest_silence_seconds < 240" --
+          uv run --locked --python 3.15 python scripts/ci_checks.py pytest --lane ${{ matrix.lane }} --junitxml=build/test-results/pytest-3.15${{ matrix.suffix }}.xml
+      # 🎭 NagoyAction gates that observation on the propositions declared above; PythDRagoras judges each condition.
+      - name: Gate the suite observation on its declared propositions
+        if: ${{ !cancelled() && hashFiles('build/sentinel/sentinel-facts.json') != '' }}
+        run: >-
+          python -S nagoyaction/nagoyaction.py role-report build/sentinel/sentinel-facts.json
+          --observation run=build/sentinel/sentinel-facts.json
+          --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/py3.15-${{ matrix.lane }}"
+          --onto-source .test-deps/sentinel/onto/onto.py
+          --pyth-source pythdragoras/pythlib/conditions.py
+          --saka-source sakanalytics/sakalib/metrics.py
+          --report build/sentinel/role-report.json
+      # Not junit-*: the collector's expected reports and artifact pattern stay as they are.
+      - name: Preserve sentinel observation
+        if: ${{ !cancelled() && hashFiles('build/sentinel/sentinel-facts.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sentinel-py3.15${{ matrix.suffix }}
+          path: build/sentinel/
+          if-no-files-found: error
+          retention-days: 14
       - name: Preserve raw JUnit
         if: ${{ always() && (matrix.lane == 'main' || needs.changes.outputs.run_all != 'false') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

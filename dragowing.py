@@ -2878,7 +2878,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None, margin=None,
                  edge_dashes=None, annotations=None, center=None, steps=None,
-                 layout=None, shell=None, edge_widths=None):
+                 layout=None, shell=None, edge_widths=None, node_size=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -2894,6 +2894,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     edge_dashes is an optional solid/dash/dot/dashdot/longdash list in edge order.
     edge_widths is an optional line width (px, 0.5..16) per edge in edge order, e.g. a probability
     the caller has already scaled; arrowheads keep their edge's width. Nothing is inferred from it.
+    node_size is the marker size in px (2..32, default 16) for every node, e.g. smaller atoms in a dense 3D structure.
     2D graphs have a transparent background (no plot area, grid or zero line), so the page shows through.
     annotations are optional 2D display-only {x, y, text} labels in normalized
     plot-area coordinates (0..1); they never introduce nodes or edges.
@@ -2933,6 +2934,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             not isinstance(edge_widths, (list, tuple)) or len(edge_widths) != len(edges)
             or any(type(w) not in (int, float) or not .5 <= w <= 16 for w in edge_widths)):
         raise ValueError("edge_widths needs one width (0.5..16 px) per input edge")
+    if node_size is not None and (type(node_size) not in (int, float) or not 2 <= node_size <= 32):
+        raise ValueError("node_size must be 2..32 px")
     if annotations is not None and dims != 2:
         raise ValueError("annotations require a 2D graph and at most 64 labels")
     notes = _paper_annotations(annotations) or []
@@ -3103,7 +3106,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     marker_trace = dict(type=kind, mode="markers+text", name="節点", ids=nodes,
                         text=display_labels, textposition="top center", customdata=values,
                         hovertemplate="%{text}<br>%{customdata:.6g}<extra></extra>",
-                        marker=dict(color=colors, size=16, line=dict(color="#3c66ae", width=1)),
+                        marker=dict(color=colors, size=16 if node_size is None else node_size, line=dict(color="#3c66ae", width=1)),
                         **{axis: [p[k] for p in points] for k, axis in enumerate(axes)})
     traces.append(marker_trace)
     if labels != "all" or node_labels is not None:

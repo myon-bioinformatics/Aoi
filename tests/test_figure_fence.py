@@ -254,6 +254,11 @@ class FigureFenceTests(unittest.TestCase):
         self.assertNotIn("#E5ECF6", fills)
         self.assertNotIn("white", fills)
         self.assertIn("a → a (90%)", figure_fence_text(toon))
+        sized = graph_figure(["a", "b"], [["a", "b"]], node_size=4, dims=3)
+        self.assertEqual(sized["data"][-1]["marker"]["size"], 4)
+        for bad in (1, 33, True, "4"):
+            with self.subTest(node_size=bad), self.assertRaises(ValueError):
+                graph_figure(["a", "b"], [["a", "b"]], node_size=bad)
         for bad in ([], [0], [1, 2], [True, 1, 1], [1, 1, 17], ["2", 1, 1]):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 graph_figure(["a", "b"], [["a", "b"], ["b", "a"], ["a", "a"]], edge_widths=bad)

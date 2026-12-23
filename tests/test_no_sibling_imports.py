@@ -25,6 +25,9 @@ KNOWN_EXCEPTIONS = {
     # 兄弟の import 経路は AOI_ROOT の Aoi の aoi.py（environment()）に聞く
     ("conftest.py", "import:aoi"),
     ("tests/test_sakanalytics.py", "path:scripts"),
+    # CI の契約テストが固定している関門のコマンド（.test-deps/sentinel/ に取り寄せた NagoyAction の role-report）。
+    # テストは文字列を照合するだけで、Aoi の兄弟 nagoyaction/ は import も実行もしない
+    ("tests/test_fleet.py", "path:nagoyaction/nagoyaction.py role-report "),
     # このリポジトリ自身の scripts/ci_checks.py（CI ワークフロー契約テスト）。Aoi の scripts/ ではない
     ("sakalib/proposition_seed_audit.py", "import:pythlib"),
     ("sakalib/synthetic_rule_discovery.py", "import:pythlib"),

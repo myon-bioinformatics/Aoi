@@ -19,6 +19,7 @@
   python blueprobe.py assets PAGE --url URL   明示的な資産 URL の観測
   python blueprobe.py scripts PAGE   script 要素の本数・inline バイト・同じ src の重複
   python blueprobe.py content PAGE   保存済み本文・代替テキスト・メディア宣言の観測
+  python blueprobe.py marks PAGE     jsname・jscontroller・jsaction、section 内の svg、strong、data-aioc 付近の DOM
   \U0001f600 python blueprobe.py emoji PAGE      絵文字の位置と表記
   \U0001f310 python blueprobe.py web DIR         保存済み Web 観測とソース一覧
   \U0001f9fc python blueprobe.py hygiene PAGE   CSS 重複・@layer 競合・title/landmark/img/head・inline module の重複と丸め
@@ -2789,6 +2790,141 @@ def _assets_main(argv=None) -> int:
     return int(bool(args.strict and failed))
 
 
+# ──── saved DOM marks seen in a browser inspector ────
+
+_MARK_HOOKS = ("jsname", "jscontroller", "jsaction")
+_MARK_PATH_NUM = re.compile(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?")
+
+
+def _mark_path(node: _Element) -> str:
+    parts = []
+    while node is not None and node.tag != "#document" and len(parts) < 8:
+        ident = ("#" + node.attributes["id"]) if node.attributes.get("id") else (
+            "." + node.attributes["class"].split()[0] if node.attributes.get("class", "").split() else "")
+        parts.append(node.tag + ident)
+        node = node.parent
+    return " > ".join(reversed(parts))
+
+
+def _mark_text(node: _Element) -> str:
+    parts = []
+    stack = list(reversed(node.children))
+    while stack:
+        child = stack.pop()
+        if isinstance(child, _TextNode):
+            parts.append(child.data)
+        elif isinstance(child, _Element) and child.tag not in ("script", "style", "template", "noscript"):
+            stack.extend(reversed(child.children))
+    return _content_text(parts)
+
+
+def _mark_hooks(node: _Element) -> dict:
+    return {name: node.attributes[name] for name in _MARK_HOOKS if name in node.attributes}
+
+
+def _diamond_like(path: str) -> bool:
+    """Observe a path whose points reach the four side midpoints of its box. Not an identity claim."""
+    nums = [float(value) for value in _MARK_PATH_NUM.findall(path)]
+    if len(nums) < 8 or len(nums) % 2:
+        return False
+    points = list(zip(nums[0::2], nums[1::2]))
+    xs, ys = [point[0] for point in points], [point[1] for point in points]
+    minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
+    width, height = maxx - minx, maxy - miny
+    if width <= 0 or height <= 0:
+        return False
+    cx, cy, tol = (minx + maxx) / 2, (miny + maxy) / 2, 0.28 * min(width, height)
+    return (any(abs(x - cx) <= tol and abs(y - miny) <= tol for x, y in points)
+            and any(abs(x - cx) <= tol and abs(y - maxy) <= tol for x, y in points)
+            and any(abs(y - cy) <= tol and abs(x - minx) <= tol for x, y in points)
+            and any(abs(y - cy) <= tol and abs(x - maxx) <= tol for x, y in points))
+
+
+def _mark_neighbor(node: _Element | None) -> dict | None:
+    if node is None:
+        return None
+    return {"tag": node.tag, "text": _mark_text(node), "hooks": _mark_hooks(node)}
+
+
+def _marks_observe(html: str, *, url: str | None = None, max_records: int = 1000) -> dict:
+    """Record inspector-visible DOM marks from saved HTML. No browser and no interpretation of the page."""
+    source_sha256 = hashlib.sha256(_resource_input(html, max_records)).hexdigest()
+    if url is not None and (not isinstance(url, str) or len(url) > _ASSET_URL_LIMIT):
+        raise ValueError("url must be a string of at most 8192 characters or None")
+    tree = HtmlTree(html)
+    nodes = list(_walk_elements(tree.root))
+    indexes = {node: index for index, node in enumerate(nodes)}
+    counts = Counter()
+    bounded = _BoundedObservationRecords(max_records)
+
+    def emit(kind, node, **fields):
+        counts[kind] += 1
+        bounded.add({"kind": kind, "node": indexes[node], "tag": node.tag, "path": _mark_path(node), **fields})
+
+    for node in nodes:
+        hooks = _mark_hooks(node)
+        if hooks:
+            emit("hook", node, hooks=hooks)
+        if node.tag == "strong":
+            section = node.parent
+            while section is not None and section.tag != "section":
+                section = section.parent
+            emit("strong", node, text=_mark_text(node), class_name=node.attributes.get("class") or "",
+                 in_section=section is not None and section.tag == "section")
+        if node.tag == "svg":
+            section = node.parent
+            while section is not None and section.tag != "section":
+                section = section.parent
+            if section is not None and section.tag == "section":
+                paths = [child.attributes.get("d") or "" for child in _walk_elements(node) if child.tag == "path"]
+                emit("section_svg", node, width=node.attributes.get("width"), height=node.attributes.get("height"),
+                     view_box=node.attributes.get("viewbox"), role=node.attributes.get("role"),
+                     paths=paths, diamond_like=any(_diamond_like(path) for path in paths))
+        aioc = {name: value for name, value in node.attributes.items() if name == "data-aioc" or name.startswith("data-aioc-")}
+        if aioc:
+            siblings = [child for child in node.parent.children if isinstance(child, _Element)] if node.parent else []
+            at = siblings.index(node) if node in siblings else -1
+            parent = None if node.parent is None or node.parent.tag == "#document" else {
+                "tag": node.parent.tag, "hooks": _mark_hooks(node.parent),
+                "data": {name: value for name, value in node.parent.attributes.items() if name.startswith("data-")}}
+            emit("aioc", node, attributes=aioc, text=_mark_text(node), hooks=hooks, parent=parent,
+                 previous=_mark_neighbor(siblings[at - 1] if at > 0 else None),
+                 next=_mark_neighbor(siblings[at + 1] if 0 <= at < len(siblings) - 1 else None))
+
+    records = bounded.records
+    omitted = sum(counts.values()) - len(records)
+    return {"schema": "blueprobe-marks/1", "url": url, "source_sha256": source_sha256,
+            "status": "truncated" if omitted else "observed" if records else "empty",
+            "complete": bool(records) and not omitted, "omitted_records": omitted,
+            "counts": dict(counts), "records": records}
+
+
+def _marks_main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="blueprobe.py marks",
+                                 description="Record jsname, jscontroller, jsaction, section svg, strong and data-aioc DOM from saved HTML")
+    ap.add_argument("path", type=Path, help="HTML or btk-browser-dom/1 / html-snapshot/1 JSON")
+    ap.add_argument("--url", help="Source URL; must agree with a saved capture URL")
+    ap.add_argument("--max-records", type=int, default=1000)
+    ap.add_argument("--format", choices=("text", "json"), default="text")
+    args = ap.parse_args(argv)
+    try:
+        html, captured_url = _read_saved_dom(args.path)
+        if args.url is not None and captured_url is not None and args.url != captured_url:
+            raise ValueError("explicit URL conflicts with saved capture URL")
+        report = _marks_observe(html, url=args.url if args.url is not None else captured_url, max_records=args.max_records)
+    except (OSError, ValueError, RecursionError) as error:
+        print(f"marks: {error}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps(report, ensure_ascii=False, indent=1))
+    else:
+        print(f"{report['status']}: records={len(report['records'])} omitted={report['omitted_records']}")
+        for row in report["records"]:
+            detail = row.get("text") or row.get("hooks") or row.get("attributes") or row.get("role") or ""
+            print(f"[{row['kind']}] {row['path']} {detail}")
+    return 0
+
+
 # ──── readable saved content ────
 
 _CONTENT_INERT = frozenset(("script", "style", "template", "noscript"))
@@ -3580,6 +3716,7 @@ def _hygiene_main(argv=None) -> int:
     return 0
 
 
+marks = SimpleNamespace(observe=_marks_observe, main=_marks_main)
 content = SimpleNamespace(observe=_content_observe, main=_content_main)
 assets = SimpleNamespace(observe=_assets_observe, observe_capture=_assets_observe_capture, main=_assets_main)
 scripts = SimpleNamespace(observe=_scripts_observe, main=_scripts_main)
@@ -3599,7 +3736,7 @@ def main(argv=None) -> int:
     if isinstance(tool, SimpleNamespace):  # names / headings / references / structure / assets / scripts / content / emoji / locale / web / hygiene
         return tool.main(argv[1:])
     ap = argparse.ArgumentParser(description="\U0001f50e URL を取得して分類する、保存済み HTML を分類する、DOM パターンを一覧する、または QueRyu キャッシュをオフラインで再解析する",
-                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · scripts · content · \U0001f600 emoji · \U0001f310 locale · web · \U0001f9fc hygiene "
+                                 epilog="\U0001f9f0 tools: \U0001f3f7️ names · \U0001f9ed headings · references · structure · assets · scripts · content · marks · \U0001f600 emoji · \U0001f310 locale · web · \U0001f9fc hygiene "
                                         "（python blueprobe.py <tool> --help）")
     ap.add_argument("url", nargs="?", help="HTTP(S) URL to fetch and classify with curl")
     ap.add_argument("--source", help="取得元モジュール名（例: html_source、probelib.<name>）")

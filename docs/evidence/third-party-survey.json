@@ -1029,7 +1029,7 @@
       "import_sites": 2
     },
     "pysaiyanweboo": {
-      "attribute_uses": 26,
+      "attribute_uses": 27,
       "attributes": {
         "add_back_nav": 1,
         "bundle_css": 1,
@@ -1041,6 +1041,7 @@
         "module_script": 4,
         "render_document": 1,
         "scroll_html": 1,
+        "select": 1,
         "stat_tiles": 1,
         "table": 1,
         "theme_switch_html": 1,
@@ -1048,7 +1049,7 @@
       },
       "by_tree": {
         "dragowing": {
-          "attribute_uses": 26,
+          "attribute_uses": 27,
           "attributes": {
             "add_back_nav": 1,
             "bundle_css": 1,
@@ -1060,6 +1061,7 @@
             "module_script": 4,
             "render_document": 1,
             "scroll_html": 1,
+            "select": 1,
             "stat_tiles": 1,
             "table": 1,
             "theme_switch_html": 1,
@@ -1077,13 +1079,13 @@
           "name": "pysaiyanweboo"
         }
       ],
-      "distinct_attributes": 14,
+      "distinct_attributes": 15,
       "dynamic_import_sites": 0,
       "files": 3,
       "import_sites": 5
     },
     "pytest": {
-      "attribute_uses": 1793,
+      "attribute_uses": 1794,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1098,7 +1100,7 @@
         "mark.skipif": 20,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 753,
+        "raises": 754,
         "skip": 7
       },
       "by_tree": {
@@ -1191,7 +1193,7 @@
           "import_sites": 10
         },
         "sakanalytics": {
-          "attribute_uses": 516,
+          "attribute_uses": 517,
           "attributes": {
             "UsageError": 2,
             "approx": 282,
@@ -1200,7 +1202,7 @@
             "mark.parametrize": 87,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 133,
+            "raises": 134,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -1687,6 +1689,7 @@
         "css_source": 1,
         "js_source": 1,
         "module_script": 2,
+        "select": 1,
         "stat_tiles": 1,
         "theme_switch_html": 1
       },
@@ -3413,7 +3416,8 @@
     {
       "attributes": {
         "mark.parametrize": 4,
-        "mark.skipif": 1
+        "mark.skipif": 1,
+        "raises": 1
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_fleet.py",

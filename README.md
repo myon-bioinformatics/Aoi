@@ -283,6 +283,8 @@ Excel (`.xlsx`) は数式・行列ラベルを保持する編集用の入出力�
 Plotly ホスト（figure_block）では標準スライダーで観測を選び、端末では全観測を表で読む。
 自動再生や静的 HTML フェンスの 3D 投影は行わない。
 
+3D 箱の辺の比は既定でデータの実寸比（`aspectmode: "data"`）。半径 1 の円に θ 0..4π を重ねる螺旋のように軸の単位が違うときは `aspect={"x":1,"y":1,"z":1.6}`（dims=3 のみ、x/y/z すべて正の数）で `aspectmode: "manual"` の比を指定する。`legend_orientation="h"` は凡例を横並びにする（Plotly ホスト向け。端末表示と静的 SVG は凡例の並びを変えない）。
+
 ## 🕸️ 節点と辺（2D / 3D）
 
 `graph_figure(nodes, edges, values, dims=2|3)` は分野を問わない節点と辺の図（Plotly の `scatter` / `scatter3d`）。FFSS の槽と管、ONTO の概念と関係を同じ形で描きます。量は色（`heat_color`）とホバー、位置は省くと 2D は円周・3D は球面。2D は `figure_svg` で SVG にもなります。

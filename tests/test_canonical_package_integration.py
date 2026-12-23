@@ -38,7 +38,7 @@ class CanonicalPackages(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/canonical-package-integration.yml").read_text(encoding="utf-8")
         self.assertIn("- 'tests/test_portfolio_gradio.py'", workflow)
         for repo in ("myon-bioinformatics.github.io", "PySaiyanWeBoo", "BrowserTestKit"):
-            self.assertRegex(workflow, rf"repository: myon-bioinformatics/{repo}\n +ref: [0-9a-f]{{40}}\n")
+            self.assertRegex(workflow, rf"repository: myon-bioinformatics/{repo}\n +ref: [0-9a-f]{{40}}(?: +# 📌 reviewed fixture)?\n")
         start = workflow.index("- name: Run actual Gradio, Chromium and Portfolio operations")
         end = workflow.index("- name: Preserve actual Portfolio integration evidence", start)
         step = workflow[start:end]

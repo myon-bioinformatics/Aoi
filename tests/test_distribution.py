@@ -30,7 +30,6 @@ def test_built_distribution_outside_checkout(tmp_path):
     wheel, = dist.glob("*.whl")
     sdist, = dist.glob("*.tar.gz")
     backend_paths = {
-        "vendor/tools/stdlib_min/plotly_min.py": "draglib/_plotly_backend/plotly_min.py",
         "vendor/markdown/markdown.py": "draglib/_markdown_backend/markdown.py",
         "vendor/cli_args/cli_args.py": "draglib/_cli_backend/cli_args.py",
         "vendor/cli_args/LICENSE": "draglib/_cli_backend/LICENSE",
@@ -44,7 +43,7 @@ def test_built_distribution_outside_checkout(tmp_path):
            for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py", "LICENSE")},
         "vendor/ssislib/spatial_paths.py": "draglib/_ssis_backend/spatial_paths.py",
     }
-    required = ["dragowing.py", "draglib/__init__.py"]
+    required = ["dragowing.py", "draglib/__init__.py", "draglib/plotly_min.py"]
     for artifact, paths in (
         (wheel, required + list(backend_paths.values())),
         (sdist, required + list(backend_paths) + ["LICENSE", "pyproject.toml", "vendor.lock.json"]),

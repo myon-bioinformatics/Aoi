@@ -40,8 +40,7 @@ python3 -S scripts/ci_checks.py build-ffss-gallery --out build/ffss
 
 - FFSS #32: `a4e0c3f1a72746115a39d1c12ead98eef82d4049`
 - 親 #308（plotly_min v2）: `3dbb1c6b8a8b069c6955d0b09a5280ab6e92fb32`（main の first-parent にあるマージコミット）
-- `vendor/tools/stdlib_min/plotly_min.py` は親の `tools/stdlib_min/plotly_min.py` とバイト一致。
-  `vendor.lock.json` に ref=commit、Git blob SHA、SHA-256 を記録する。
+- 2026-12-23 から plotly_min の正本は DRAgoWing の `draglib/plotly_min.py`（親からの移管）。
 - fixture の生成コマンド、抽出する run、823行の SHA-256 は `tests/ffss_records.source.json` に記録する。
   FFSS の `run E30`, `run E31`, `run E32 --jsonl PATH` で出力した1,284行から、対象の8 runを順に抽出した。
 

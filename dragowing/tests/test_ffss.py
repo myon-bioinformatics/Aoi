@@ -32,11 +32,9 @@ def test_fixture_receipt_and_pinned_renderer():
     assert len(rows) == receipt["rows"]
     assert sorted([list(k) for k in read_ffss(RECORDS)]) == receipt["selected_runs"]
     lock = json.loads((ROOT / "vendor.lock.json").read_text())
-    entry = next(e for e in lock["files"] if e["source"] == "tools/stdlib_min/plotly_min.py")
-    assert entry["ref"] == "main"  # 🔁 own sources follow main
-    data = (ROOT / entry["destination"]).read_bytes()
-    assert hashlib.sha256(data).hexdigest() == entry["sha256"]
-    assert hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest() == entry["blob_sha"]
+    # 🖼️ the renderer is DRAgoWing's own draglib/plotly_min.py now, not a locked copy of the parent's
+    assert (ROOT / "draglib/plotly_min.py").is_file()
+    assert not any("plotly_min" in e["destination"] for e in lock["files"])
 
 
 def test_every_ffss_numeric_series_matches_records():

@@ -30,6 +30,8 @@ KNOWN_EXCEPTIONS = {
     ("vendor/ironmate/ironlib/xml_structure.py", "import:ironlib"),
     # 📜 json_structure's own CLI (ironmate.py toon); DRAgoWing calls only its readers and dump_toon.
     ("vendor/ironmate/ironlib/json_structure.py", "import:ironlib"),
+    # 🖼️ plotly.py is only a reference for plotly_min's figure JSON; the test skips when it is absent.
+    ("tests/test_plotly_min.py", "import:plotly"),
     # The locked pages dependency is used only by the heatmap builder and its direct regression.
     ("scripts/build_heatmap_page.py", "import:pysaiyanweboo"),
     # Shared inspector from the same locked pages package; not Aoi’s sibling checkout.

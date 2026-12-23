@@ -514,7 +514,7 @@ html = markdown_to_html(source, fence_renderers={"dragowing-figure": figure_fenc
 対応する `kind` は冒頭の用途表のとおりで、`FIGURE_KINDS`（kind から構築関数への読み取り専用の対応）が正本です。
 ホストは種類の一覧を自分で持たず、ここから読みます。図の配置・数値・単位・欠測の扱いは
 それぞれの構築関数が正本です。
-静止2Dは既存の固定済みplotly_minによるSVGを画像として埋め込むため、
+静止2Dは既存のplotly_minによるSVGを画像として埋め込むため、
 ブラウザJavaScriptや別ファイルは不要。3Dは静止2Dに偽装せず、
 `figure_fence_spec(body)` の結果をホストが既存のPlotly表示関数に渡します。
 Markdownは描画関数を明示登録するだけで、DRAgoWingを自動importしません。
@@ -557,8 +557,8 @@ Aoiの `season.jsonl` / `propositions.jsonl` を図・表へ移します。
 
 出力は `index.html` と `propositions.html` です。`index.html` の図はブラウザの
 plotly.js（jsDelivrのdist）を使い、`--embed` で取得したJSを埋め込めます。
-命題一覧はMarkdownの表です。`--svg` は固定済み
-[plotly_min](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/plotly-min.md)
+命題一覧はMarkdownの表です。`--svg` は
+[plotly_min](docs/plotly-min.md)
 からSVGを追加出力します。
 
 ```bash
@@ -647,9 +647,9 @@ distribution tests reject accidental scientific dependencies. This follows the p
 | File | Contents |
 |---|---|
 | `dragowing.py` | 🐉 The single file (standard library only). 📈 `RESULTS` → `index.html` / `propositions.html` (and `svg/` with `--svg`), 🧾 `--forms` (four-forms 2×2 as text), 📊 `--ffss RECORDS`, 🔢 `PAGE.html` (element counts). Sections: records, Plotly.js CDN, four forms, overlap (stdlib path), figures (trajectory, team × year, FFSS, SVG via `plotly_min`), Venn grid, HTML (`markdown.py`), research report, CLI. Every function is callable by name (`main`, `load_overlap`, `heatmap_figure`, `render_report`, `write_ffss`, …) |
-| `draglib/` | Canonical source loading, GIF encoding and packaged providers. |
+| `draglib/` | Canonical source loading, GIF encoding, packaged providers and 🖼️ `plotly_min.py`, the Chrome-free Plotly stand-in this repository owns ([docs/plotly-min.md](docs/plotly-min.md)). |
 | `conftest.py`, `tests/` | pytest with the checkout root on the import path |
-| `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's `plotly_min` and shared contract checks, and PythDRagoras's standalone `finite_partition.py`; locked in `vendor.lock.json` |
+| `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's shared contract checks, and PythDRagoras's standalone `finite_partition.py`; locked in `vendor.lock.json` |
 | `scripts/`, `reports/`, `docs/` | Vendor-lock check and benchmarks; Aoi-side report building; docs |
 
 ## Tests

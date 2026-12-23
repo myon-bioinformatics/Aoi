@@ -29,7 +29,7 @@ The text-only 2×2 is `--forms` in [forms.md](forms.md).
 
 Figures and pages use `FONT` (`Meiryo, メイリオ, sans-serif`); the research-report template and the 🌡️ heatmap page take it from there. Only the standalone report-page template (`reports/build_reports.py`, run alone) repeats the string, checked by `tests/test_figures.py`; code remains monospace. No font files are distributed. Systems without Meiryo use their default sans-serif font.
 
-Add `--svg` only when SVG is needed. 🖼️ The parent's standard-library `plotly_min` draws it from the same figure JSON (`vendor/tools/stdlib_min/plotly_min.py`, locked in `vendor.lock.json`); no Chrome is used. PNG is not written; screenshots of the HTML belong to browser-test-kit.
+Add `--svg` only when SVG is needed. 🖼️ DRAgoWing's own standard-library `plotly_min` draws it from the same figure JSON (`draglib/plotly_min.py`); no Chrome is used. PNG is not written; screenshots of the HTML belong to browser-test-kit.
 
 `sets.jsonl` is not in these results. The Hasse diagram of condition formulas (proposal C6) is not produced. Hold rates are not newly computed here for coloring.
 

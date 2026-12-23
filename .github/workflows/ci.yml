@@ -132,7 +132,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 627d6f9f179ba883467ca5f5c93d8490b7ac2804
+          ref: 627d6f9f179ba883467ca5f5c93d8490b7ac2804 # 📌 reviewed fixture
           path: .test-deps/akita-onto
           sparse-checkout: |
             ontolib/knowledgegraph.py
@@ -216,7 +216,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/OneLaunchNumerousModules
-          ref: 7286d4b29d11a13a759972e37d715e3de703a40e # verified main CI 49971236472
+          ref: 7286d4b29d11a13a759972e37d715e3de703a40e # verified main CI 49971236472 📌
           path: .test-deps/olnm
           sparse-checkout: /olnm.py
           sparse-checkout-cone-mode: false

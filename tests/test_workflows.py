@@ -578,6 +578,24 @@ PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main (2026-11-28)
 PINS_ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".github/workflows").is_dir())
 
 
+def test_reviewed_integration_checkouts_keep_their_intentional_pin_marker():
+    """📌 prevents follow-main from temporarily rewriting reviewed integration fixtures."""
+    reviewed = {
+        "canonical-package-integration.yml": (
+            ".integration/portfolio", ".integration/pswb", ".integration/btk",
+        ),
+        "ci.yml": (".test-deps/akita-onto", ".test-deps/olnm"),
+    }
+    for workflow, paths in reviewed.items():
+        text = (PINS_ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
+        for path in paths:
+            assert re.search(
+                r"^          ref: [0-9a-f]{40} #[^\n]*📌[^\n]*\n"
+                r"          path: " + re.escape(path) + r"$",
+                text, re.MULTILINE,
+            ), (workflow, path)
+
+
 def test_parent_reusable_workflow_uses_are_one_full_sha():
     """Parent reusable-workflow uses refs are the reviewed 40-character SHA.
 

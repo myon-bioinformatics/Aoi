@@ -100,7 +100,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics.github.io
-          ref: 2bd4e601deac54caf0bc43055b6f43607aa01b2f
+          ref: 2bd4e601deac54caf0bc43055b6f43607aa01b2f # 📌 reviewed fixture
           path: .integration/portfolio
           persist-credentials: false
       - name: Check out the reviewed PSWB Gradio host
@@ -108,7 +108,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/PySaiyanWeBoo
-          ref: a0fc7424594b2e9cdc4e5b0a2c4315779ddcef29
+          ref: a0fc7424594b2e9cdc4e5b0a2c4315779ddcef29 # 📌 reviewed fixture
           path: .integration/pswb
           persist-credentials: false
       - name: Check out the reviewed BTK and its canonical DOM fixtures
@@ -116,7 +116,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/BrowserTestKit
-          ref: 8768bd7aef9e75c246c6adba48659c499845e240
+          ref: 8768bd7aef9e75c246c6adba48659c499845e240 # 📌 reviewed fixture
           path: .integration/btk
           persist-credentials: false
       - name: Stage the native Portfolio renderer

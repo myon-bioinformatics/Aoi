@@ -214,6 +214,14 @@ class TestNagoyactionHub(unittest.TestCase):
         self.assertEqual(shown.returncode, 0)
         self.assertIn("🔁 mirror (2)", shown.stdout)
         self.assertIn("🔁 mirror (2) | ⚪ down", nagoyaction("hub", "status", home=self.home).stdout)
+        # 📤 --format json|toon: the data status / dial / repo ls return, without the 📋 lines
+        status = json.loads(nagoyaction("hub", "status", "--format", "json", home=self.home).stdout)
+        self.assertEqual((status["dial"], bool(status["pid"]), status["repos"]), (2, False, {}))
+        from nagoyalib import load_json_structure
+        toon = load_json_structure()
+        for argv, expected in ((("status",), status), (("dial",), 2), (("repo", "ls"), {})):
+            shown = nagoyaction("hub", *argv, "--format", "toon", home=self.home)
+            self.assertEqual((shown.returncode, toon.parse_toon(shown.stdout)), (0, expected), shown.stderr)
 
     def test_help_and_typos_reach_hub(self):
         helped = nagoyaction("hub", "dial", "--help", home=self.home)

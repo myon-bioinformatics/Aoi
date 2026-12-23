@@ -367,6 +367,31 @@ class RoleTestsIntegration(unittest.TestCase):
         incomplete = self.role_report_cli(missing)
         self.assertEqual((incomplete.returncode, json.loads(incomplete.stdout)["gate"]), (1, "incomplete"))
 
+    def test_role_report_command_reads_and_writes_toon(self):
+        """📜 TOON files in (plan and observations, read by Ironmate's parse_json_or_toon), --format toon out."""
+        import subprocess, tempfile
+        from nagoyalib import load_json_structure
+        toon = load_json_structure()
+        sources = [arg for flag, variable in (("--onto-source", "RFP_ONTO_SOURCE"),
+                                              ("--pyth-source", "RFP_PYTH_SOURCE"),
+                                              ("--saka-source", "RFP_SAKA_SOURCE"))
+                   for arg in (flag, os.environ[variable])]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "plan.toon").write_text(toon.dump_toon(self.plan), encoding="utf-8")
+            observed = []
+            for name, document in self.documents().items():
+                (root / f"{name}.toon").write_text(toon.dump_toon(document), encoding="utf-8")
+                observed += ["--observation", f"{name}={root / (name + '.toon')}"]
+            command = [sys.executable, "-S", str(Path(na.__file__).resolve()), "role-report", str(root / "plan.toon"),
+                       "--scope", self.scope, *observed, *sources]
+            as_json = subprocess.run(command, capture_output=True, text=True, check=False, timeout=60)
+            self.assertEqual(as_json.returncode, 0, as_json.stderr)
+            self.assertEqual(json.loads(as_json.stdout), self.report())
+            as_toon = subprocess.run([*command, "--format", "toon"], capture_output=True, text=True, check=False,
+                                     timeout=60)
+            self.assertEqual((as_toon.returncode, toon.parse_toon(as_toon.stdout)), (0, self.report()))
+
     def role_report_stream(self, plan, observations, stdin, extra=()):
         import subprocess
         sources = [arg for flag, variable in (("--onto-source", "RFP_ONTO_SOURCE"),

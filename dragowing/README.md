@@ -27,13 +27,22 @@ DRAgoWing は、渡された数値・節点・辺を図にする標準ライブ�
 | 連結物体の節点を全コマ追う | `gif_chain_figure` | `gif-chain` |
 | 系列を順にたどるアニメーション | `gif_series_figure` | `gif-series` |
 | カテゴリごとの数値 | `bar_figure` | `bar` |
-| 内訳・正負の増減 | `stacked_bar_figure` | `stacked-bar` |
+| 内訳・正負の増減・横並びの比較（`barmode`: `stack` / `relative` / `group`） | `stacked_bar_figure` | `stacked-bar` |
+| 全体に占める割合（円・ドーナツ） | `pie_figure` | `pie` |
 | 範囲内の現在値 | `needle_figure` | `needle` |
 | 観測時刻のアナログ時計 | `clock_figure` | `clock` |
 | 行列・共通の色範囲による比較 | `matrix_figure`、`matrix_colors`（色のみ） | `matrix` |
 | 関係・対応・中心と周辺・列配置 | `graph_figure`、座標用の `graph_spine_positions` / `graph_lane_positions` | `graph` |
 | 行列の値を高さとして表示 | `grid_height_figure` | `grid-height` |
 | 基準点と図形要素による 2D/3D 空間描写（座標計算は SSIS） | `spatial_figure` | `spatial` |
+| 表の行の XYZ 座標（3D） | `xyz_rows_figure`（区切り文字のテキストは `xyz_figure`） | `xyz` |
+| SSIS の構造グラフ（実測座標と渡された接触・主鎖、3D） | `structure_figure` | `structure` |
+| SSIS の接触距離の分布 | `contact_distance_figure` | `contact-distance` |
+| 条件の重なり（2^n 領域の格子） | `grid_figure` | `region-grid` |
+| 条件の重なりの内訳（積み上げ棒） | `breakdown_figure` | `region-breakdown` |
+| 得点順位 × 失点順位の軌跡 | `trajectory_figure` | `rank-trajectory` |
+| 球団 × 年の色分け | `heatmap_figure` | `team-heatmap` |
+| PythDRagoras の範囲スクリーニングの記録 | `range_screen_figure` | `range-screen` |
 
 単一・複数の系列は同じ系列構築処理、単独・積み上げ棒は同じ棒の構築処理を使います。
 中心付きの図や前後の対応図も `graph` の配置・表示設定です。
@@ -66,7 +75,7 @@ uv tool install .   # or: uv tool install git+https://github.com/myon-bioinforma
 dragowing page.html --tag p
 ```
 
-The wheel includes `dragowing.py`, `draglib` and locked standard-library providers under private package paths. Ironmate parses the JSON supplied to `--heatmap` and the JSONL records for FFSS and overlap reports. HTML and SVG work outside the checkout. Copying only `dragowing.py` supports element counting and `--forms`. Case-specific docs, reports and tests are not installed.
+The wheel includes `dragowing.py`, `draglib` and locked standard-library providers under private package paths. Ironmate parses the JSON or 📜 TOON supplied to `--heatmap` / `--range-screen` / `--structure-graph` (and `dragowing-figure` fences) and the JSONL records for FFSS and overlap reports. HTML and SVG work outside the checkout. Copying only `dragowing.py` supports element counting and `--forms`. Case-specific docs, reports and tests are not installed.
 
 For example, after installing the tool:
 
@@ -261,7 +270,7 @@ static HTML fence renderer continues to reject 3D instead of rasterizing it.
 🎨 セルの塗りは値の配色（🌈 パレット・段階・`zmin`/`zmax`）とは別の操作で、🧮 セルを選んで 🎨 塗る / 🧽 消す。塗りは Ironmate の行列 `colors`（`z` と同じ形の `#RRGGBB` か `null`）として `matrix.json`・`matrix.toon`・Excel のセル背景に入り、値・式・CSV・Markdown 表は変わらない。図では値の色の内側の枠、表ではセルの背景になり、転置・上下反転しても元のセルについて行く。
 Excel (`.xlsx`) は数式・行列ラベルを保持する編集用の入出力（1シート・最大4096データセル・2 MB）。既存のPSWB/MAKIMONO Python roomをHTTP(S)上でExcel操作時だけ起動し、固定SHAの[Ironmate](https://github.com/myon-bioinformatics/Ironmate/blob/main/docs/xlsx-exceljs.md#labelled-matrix-interchange)で読み書きする。CSV・Markdown表は従来どおり計算結果/表示順、Excel・`matrix.json` は転置や上下反転の前の編集原本 `{z,x,y}`（TOONにも変換できる通常の構造）である。ExcelのA1は空欄、行・列ラベルはA列と1行目、数値部分のA1はExcelのB2へ変換される。セルの式は範囲参照も相対座標で往復する。循環参照、表外参照・未対応式は拒否する。欠測セルを直接参照した場合のヒートマップのnull伝播はExcelの空白=0とは異なる。Excelで計算されたキャッシュ値は取り込まず、原本の式を評価し直す。絶対参照・他シート・共有/配列式は非対応。
 
-数値行列から同じシーンを CLI で生成するには `python -S dragowing.py --heatmap matrix.json > scene.json`。
+数値行列から同じシーンを CLI で生成するには `python -S dragowing.py --heatmap matrix.json > scene.json`。📜 `matrix.toon` も読め、`--to toon` で TOON を書く（🔢 要素数も同じ）。
 `heatmap_scene(source)` が数値行列・Plotly heatmap から編集用シーンへの正規変換口。原本を保持し、編集用の値と軸ラベルは独立したコピーにする。軸ラベルが未指定または null の場合は位置番号を使用する。
 
 ### 3D 空間図で複数の軌跡を同時に追う
@@ -314,8 +323,9 @@ SVG全体の境界、文字の実効寸法、コントラスト、重なりは�
 新規公開ページや描画/観測エンジンは追加しません。
 
 🐺🎭 graph の Chrome 検査は Err-o-RoadRunner の見張り（`erroroadrunner.py run`）の内側で走ります。
-300 秒で止まった・時間切れになったときは、待っていた相手（last words）と事実が同じ成果物の `graph-sentinel/` に残り、
+300 秒で止まった・時間切れになったときは、待っていた相手（last words）と事実が成果物 `graph-sentinel` に残り、
 宣言した命題（`finishes`・`not_hung` は必須、`keeps_talking` は報告だけ）を NagoyAction の `role-report` が判定します。
+見張りと関門の取り寄せ・判定・保存は親の共有アクション `.github/actions/sentinel`（fetch / gate）です。
 検査のコマンドと終了コードは変わりません。
 
 ### 枢軸・枝分かれ配置（spine）
@@ -440,6 +450,24 @@ DRAgoWingはONTOを実行時にimportせず、意味・推論・問い合わせ�
 `node_colors` / `edge_colors` は入力順の `#RRGGBB` で、辺の色は最大16色です。
 色・線種を指定した辺は表示設定ごとにまとめ、各線traceの `meta.edges` と
 `meta.edge_indices` に入力の対応を残します。色から追加・削除や重要度を推論しません。
+
+### 辺の太さ・透明な背景
+
+`graph` の任意引数 `edge_widths` は辺と同順の線の太さ（px、0.5〜16）。遷移確率などを呼び出し側が太さに直して渡す。
+矢じりも同じ太さで描き、太さから関係の強さは推論しない。2D の `graph` と `pie` は背景が透明で、
+ページの色（明・暗）が透けて見える（Plotly と plotly_min の SVG で同じ）。TOON で書くと次のとおり。
+
+```toon
+graph:
+  nodes[3]: a,b,c
+  edges[3]:
+    - [2]: a,a
+    - [2]: a,b
+    - [2]: b,c
+  directed: true
+  edge_labels[3]: 90%,10%,100%
+  edge_widths[3]: 7.2,0.8,8
+```
 
 ### 📨 手順ごとに点が辺を進む（steps）
 

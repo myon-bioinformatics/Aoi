@@ -39,6 +39,10 @@ SOURCES["vendor/ssislib/spatial_paths.py"] = ("myon-bioinformatics/SciSeqInfSuit
 for path in ("LICENSE", "ironlib/__init__.py", "ironlib/xlsx_spec.py", "ironlib/xlsx_ooxml.py",
              "ironlib/xml_structure.py", "ironlib/delimited.mjs", "ironlib/json_structure.py"):
     SOURCES[f"vendor/ironmate/{path}"] = ("myon-bioinformatics/Ironmate", path)
+# 📜 the TOON codec json_structure.py finds beside its ironlib (Ironmate's pin of toon-format/toon-python)
+for path in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py"):
+    SOURCES[f"vendor/ironmate/toon_format/{path}"] = ("toon-format/toon-python", f"src/toon_format/{path}")
+SOURCES["vendor/ironmate/toon_format/LICENSE"] = ("toon-format/toon-python", "LICENSE")
 # 🌡️ the heatmap page (scripts/build_heatmap_page.py) builds its sheet, controls and browser modules from it under python -S
 SETUP_NODE = "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0"
 SETUP_UV = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2"
@@ -216,7 +220,8 @@ def test_python_matrix_installs_no_browser():
 
 
 def test_graph_chrome_check_is_watched_and_gated():
-    """🐺🎭 graph の Chrome 検査は EoRR の見張りの内側で走り、宣言した命題を直後の NagoyAction の関門が判定する。"""
+    """🐺🎭 graph の Chrome 検査は EoRR の見張りの内側で走り、宣言した命題を直後の関門（親の共有アクション sentinel）が判定する。"""
+    action = "uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main"
     steps = fleet.workflow_job(ROOT, "build", "heatmap-pages.yml").split("\n      - ")
     watched = [i for i, step in enumerate(steps) if "check-graph-chrome" in step]
     assert len(watched) == 1
@@ -228,16 +233,18 @@ def test_graph_chrome_check_is_watched_and_gated():
         ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
         ' --expect "keeps_talking=longest_silence_seconds < 120" --'
         " python -S scripts/ci_checks.py check-graph-chrome --btk-dir .test-deps/browser-test-kit")
+    # 🎁 providers (own sources follow main) come from the shared action, on the graph lane only, before the check
+    fetch = [step for step in steps[:watched[0]] if action in (line.strip() for line in step.splitlines())]
+    assert len(fetch) == 1 and "if: matrix.lane == 'graph'\n" in fetch[0] and "continue-on-error" not in fetch[0]
+    assert [line.strip() for line in fetch[0].splitlines()[-3:]] == ["with:", "stage: fetch", "path: .test-deps/sentinel"]
     assert "if: ${{ !cancelled() && matrix.lane == 'graph' && steps.graph_check.conclusion != 'skipped' }}\n" in gate
     assert "continue-on-error" not in gate and "||" not in gate
-    command = " ".join(gate.split("run: >-\n")[1].split())
-    assert command.startswith('python -S .test-deps/sentinel/nagoyaction/nagoyaction.py role-report "$RUNNER_TEMP/graph-sentinel/sentinel-facts.json"'
-                              ' --observation run="$RUNNER_TEMP/graph-sentinel/sentinel-facts.json" ')
-    for word in ("--onto-source .test-deps/sentinel/onto/onto.py", "--pyth-source .test-deps/sentinel/pythdragoras/pythlib/conditions.py",
-                 "--saka-source .test-deps/sentinel/sakanalytics/sakalib/metrics.py", '--report "$RUNNER_TEMP/graph-sentinel/role-report.json"'):
-        assert word in command, word
+    for expected in (action, "stage: gate", "path: .test-deps/sentinel", "observation: ${{ runner.temp }}/graph-sentinel",
+                     "scope: ${{ github.run_id }}/attempt-${{ github.run_attempt }}/graph", "artifact: graph-sentinel"):
+        assert expected in (line.strip() for line in gate.splitlines()), expected
+    # 📦 the observation is kept once, by the gate (its own artifact), not a second time beside the browser evidence
     evidence = next(step for step in steps if "name: graph-browser-evidence" in step)
-    assert "if: always() && matrix.lane == 'graph'" in evidence and "${{ runner.temp }}/graph-sentinel\n" in evidence
+    assert "if: always() && matrix.lane == 'graph'" in evidence and "graph-sentinel" not in evidence
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /

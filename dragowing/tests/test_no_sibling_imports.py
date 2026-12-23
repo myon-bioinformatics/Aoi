@@ -28,6 +28,8 @@ KNOWN_EXCEPTIONS = {
     # only its own modules can import the vendored package name.
     ("vendor/ironmate/ironlib/xlsx_ooxml.py", "import:ironlib"),
     ("vendor/ironmate/ironlib/xml_structure.py", "import:ironlib"),
+    # 📜 json_structure's own CLI (ironmate.py toon); DRAgoWing calls only its readers and dump_toon.
+    ("vendor/ironmate/ironlib/json_structure.py", "import:ironlib"),
     # The locked pages dependency is used only by the heatmap builder and its direct regression.
     ("scripts/build_heatmap_page.py", "import:pysaiyanweboo"),
     # Shared inspector from the same locked pages package; not Aoi’s sibling checkout.

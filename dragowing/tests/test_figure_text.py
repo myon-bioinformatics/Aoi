@@ -1,7 +1,11 @@
 """🖥️ The same dragowing-figure fence drawn as plain terminal text."""
 import unittest
 
-from dragowing import FIGURE_KINDS, figure_fence_text, figure_markdown
+import json
+import tempfile
+from pathlib import Path
+
+from dragowing import B_COND, FIGURE_KINDS, figure_fence_html, figure_fence_text, figure_markdown, load_overlap
 
 
 def body(kind, **args):
@@ -13,6 +17,7 @@ CASES = {
                 value_suffix=" 秒", title="処理時間"),
     "stacked-bar": dict(labels=["前回", "今回"], series=[
         {"name": "継承", "values": [100, 85]}, {"name": "直接", "values": [0, 5]}], value_suffix=" 件"),
+    "pie": dict(labels=["赤", "青"], values=[3, 1], title="割合"),
     "series": dict(x=[0, 1, 2], y=[0, None, 2]),
     "multi-series": dict(series=[{"name": "上側", "x": [0, 1], "y": [0, 1]},
                                  {"name": "下側", "x": [0, 1], "y": [0, -1]}], title="2 曲線"),
@@ -29,6 +34,41 @@ CASES = {
 }
 
 
+def _recorded_cases():
+    """📋 The kinds that draw another repository's record: small records in the shapes their producers write."""
+    season = [dict(league="C", team=team, team_name=name, season=year, rank_rf=rf, rank_ra=ra, upper_half=upper,
+                   wins_vs_pythag=delta, rank=rf)
+              for team, name, year, rf, ra, upper, delta in (("d", "中日", 2023, 6, 2, False, -1.5), ("d", "中日", 2024, 5, 3, False, 0.5),
+                                                             ("t", "阪神", 2023, 1, 1, True, 2.0), ("t", "阪神", 2024, 2, 1, True, -0.5))]
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "season.jsonl"
+        path.write_text("".join(json.dumps(dict(row, x1=row["rank_rf"] - 3), ensure_ascii=False) + "\n" for row in season), encoding="utf-8")
+        overlap = load_overlap(path, [{"col": "x1", "op": ">", "value": 0}, dict(B_COND)])
+    atom = dict(type="Atom", chain="A", residue="CYS", element="S", name="SG", altloc="", x=1, y=2)
+    graph = dict(schema="structure-graph/1", unit="angstrom", model="1", contact_count=1,
+                 nodes=[dict(atom, id="a0", z=3, residue_id="3"), dict(atom, id="a1", z=5, residue_id="40")],
+                 edges=[dict(source="a0", target="a1", relation="nearAtom", labels=["disulfide-candidate"], distance_angstrom=2)])
+    report = {"unit": "degC", "status": "ok", "facts": {}, "skipped": [{"id": "phase", "reason": "missing_assumptions"}],
+              "active": [{"id": "lower", "kind": "hard", "unit": "degC", "source": "reference", "lower": -273.15, "upper": None,
+                          "lower_closed": True, "upper_closed": True}],
+              "hard_interval": {"lower": -273.15, "upper": None, "lower_closed": True, "upper_closed": True},
+              "candidates": [{"value": -300, "status": "rejected", "violated_hard": ["lower"], "outside_typical": []},
+                             {"value": 20, "status": "not_excluded", "violated_hard": [], "outside_typical": []}]}
+    return {
+        "xyz": dict(points=[{"x": 0, "y": 0, "z": 0, "name": "原点"}, {"x": 1, "y": 2, "z": 3, "name": "A"}], label="name"),
+        "structure": dict(graph=graph),
+        "contact-distance": dict(geometry={"schema": "structure-geometry/1", "contact_count": 3,
+                                           "distance_histogram": {"bin_angstrom": 0.5, "counts": [0, 2, 1]}}),
+        "region-grid": dict(overlap=overlap), "region-breakdown": dict(overlap=overlap, by="team", keep=["d"]),
+        "rank-trajectory": dict(rows=season), "team-heatmap": dict(rows=season, column="wins_vs_pythag"),
+        "range-screen": dict(report=report),
+    }
+
+
+RECORDED = _recorded_cases()
+CASES.update(RECORDED)
+
+
 class FigureTextTests(unittest.TestCase):
     def test_every_kind_has_a_text_form_within_the_width(self):
         self.assertEqual(set(CASES), set(FIGURE_KINDS))
@@ -40,6 +80,33 @@ class FigureTextTests(unittest.TestCase):
                 self.assertNotIn("<", text)
                 if kind in ("series", "multi-series", "gif-series", "gif-chain", "needle", "clock"):
                     self.assertTrue(all(len(line) <= 40 for line in text.splitlines()), text)
+
+    def test_recorded_kinds_keep_every_value_and_draw_without_a_browser(self):
+        """📋 A record another repository produced goes through the same fence: its values are listed exactly as the
+        constructor placed them (no sampling, a gap stays 欠測), the flat ones are an image, and the two 3D ones ask for
+        the Plotly host as every 3D figure does."""
+        text = {kind: figure_fence_text(body(kind, **args), width=60) for kind, args in RECORDED.items()}
+        self.assertIn("1.0 | 2.0 | 3.0 | A", text["xyz"])
+        self.assertIn("1 | 2 | 5 | disulfide-candidate · 2.000 Å", text["structure"])
+        self.assertIn("欠測 | 欠測 | 欠測", text["structure"])
+        self.assertIn("0.5 | 2", text["contact-distance"])
+        self.assertIn("d | 2023 | -1.5", text["team-heatmap"])
+        self.assertIn("C 中日 (d)", text["rank-trajectory"])
+        self.assertIn("-273.15 | 0 | lower; closed; reference", text["range-screen"])
+        self.assertIn("行 | 列 | 値", text["region-grid"])
+        for kind, args in RECORDED.items():
+            with self.subTest(kind=kind):
+                if kind in ("xyz", "structure"):
+                    with self.assertRaisesRegex(ValueError, "Plotly host"):
+                        figure_fence_html(body(kind, **args))
+                else:
+                    self.assertIn("data:image/svg+xml;base64,", figure_fence_html(body(kind, **args)))
+        for kind, bad in (("xyz", dict(points=[{"x": 0, "y": 0}])), ("xyz", dict(points="0,0,0")),
+                          ("structure", dict(graph=[])), ("contact-distance", dict(geometry={"schema": "structure-geometry/1"})),
+                          ("region-breakdown", dict(overlap=RECORDED["region-grid"]["overlap"], by="nobody")),
+                          ("range-screen", dict(report={"status": "maybe"}))):
+            with self.subTest(refused=kind), self.assertRaises(ValueError):
+                figure_fence_text(json.dumps({"kind": kind, "args": bad}))
 
     def test_constructor_formatting_and_relations_are_kept(self):
         bar = figure_fence_text(body("bar", **CASES["bar"]))

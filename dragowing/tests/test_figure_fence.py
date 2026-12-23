@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 
 from dragowing import (bar_figure, figure_css_once, figure_fence_html, figure_fence_spec, figure_fence_text,
                        figure_markdown, figure_svg, graph_figure, figure_fence_alt,
-                       matrix_figure, multi_series_figure, series_figure,
+                       matrix_figure, multi_series_figure, pie_figure, series_figure,
                        stacked_bar_figure)
 
 
@@ -235,6 +235,53 @@ class FigureFenceTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 figure_fence_spec(json.dumps({"kind": "graph", "args": args | bad}))
 
+    def test_graph_edge_widths_from_toon_and_transparent_background(self):
+        toon = ("kind: graph\nargs:\n  nodes[3]: a,b,c\n  edges[3]:\n    - [2]: a,a\n    - [2]: a,b\n"
+                "    - [2]: b,c\n  directed: true\n  edge_labels[3]: 90%,6%,100%\n  edge_widths[3]: 7.2,0.5,8\n")
+        spec = figure_fence_spec(toon)
+        lines = [t for t in spec["data"] if t["mode"] == "lines"]
+        self.assertEqual([t["line"]["width"] for t in lines], [7.2, .5, 8])
+        self.assertEqual([t["meta"]["edge_indices"] for t in lines], [[0], [1], [2]])
+        plain = graph_figure(["a", "b", "c"], [["a", "a"], ["a", "b"], ["b", "c"]], directed=True)
+        self.assertEqual(spec["data"][-2], plain["data"][-1])  # nodes unchanged by edge styling
+        layout = spec["layout"]
+        self.assertEqual((layout["paper_bgcolor"], layout["plot_bgcolor"]), ("rgba(0,0,0,0)",) * 2)
+        self.assertFalse(layout["xaxis"]["showgrid"] or layout["yaxis"]["zeroline"])
+        root = ET.fromstring(figure_svg(spec))
+        widths = {n.get("stroke-width") for n in root.iter() if n.get("stroke-width")}
+        self.assertTrue({"7.2", "0.5", "8"} <= widths)
+        fills = {n.get("fill") for n in root.iter("{http://www.w3.org/2000/svg}rect")}
+        self.assertNotIn("#E5ECF6", fills)
+        self.assertNotIn("white", fills)
+        self.assertIn("a → a (90%)", figure_fence_text(toon))
+        for bad in ([], [0], [1, 2], [True, 1, 1], [1, 1, 17], ["2", 1, 1]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                graph_figure(["a", "b"], [["a", "b"], ["b", "a"], ["a", "a"]], edge_widths=bad)
+
+    def test_pie_and_grouped_bars_cover_the_basic_traces(self):
+        toon = "kind: pie\nargs:\n  labels[3]: 赤,青,緑\n  values[3]: 5,3,2\n  hole: 0.4\n"
+        spec = figure_fence_spec(toon)
+        self.assertEqual(spec, pie_figure(["赤", "青", "緑"], [5, 3, 2], hole=.4))
+        self.assertEqual(spec["data"][0]["type"], "pie")
+        svg = figure_svg(spec)
+        self.assertEqual(svg.count(b"<path"), 3)
+        text = figure_fence_text(toon)
+        self.assertIn("赤", text)
+        self.assertIn("50.0%", text)
+        for bad in (dict(labels=[], values=[]), dict(labels=["a", "a"], values=[1, 1]),
+                    dict(labels=["a"], values=[0]), dict(labels=["a"], values=[-1]),
+                    dict(labels=["a"], values=[1], hole=.95), dict(labels=["a"], values=[1], textinfo="x"),
+                    dict(labels=["a"], values=[1], colors=["red"])):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                pie_figure(**bad)
+        args = dict(labels=["x", "y"], orientation="v", barmode="group",
+                    series=[{"name": "s1", "values": [3, -1]}, {"name": "s2", "values": [2, 4]}])
+        bars = figure_fence_spec(self.body("stacked-bar", args))
+        self.assertEqual(bars["layout"]["barmode"], "group")
+        lines = figure_fence_text(self.body("stacked-bar", args)).splitlines()
+        self.assertTrue(lines[1].startswith("x │█") and lines[2].startswith("  │▓"))
+        self.assertTrue(lines[3].startswith("y │-█"))
+
     def test_3d_requires_explicit_host(self):
         args = dict(nodes=["A", "B"], edges=[["A", "B"]], spine=["A"], dims=3)
         body = self.body("graph", args)
@@ -252,6 +299,33 @@ class FigureFenceTests(unittest.TestCase):
                        '{"kind":"bar","args":{"labels":["x"],"values":[1],"unexpected":true}}',
                        " " * (256 * 1024 + 1)):
             with self.subTest(source=source[:120]), self.assertRaises(ValueError):
+                figure_fence_spec(source)
+
+    def test_toon_fence_is_the_same_record(self):
+        """📜 a fence written as TOON (Ironmate's dump_toon) builds, draws and prints the same figure as its JSON."""
+        import random
+        import dragowing as dw
+        rng = random.Random()
+        value = lambda: rng.uniform(1, 10) * 10 ** -rng.randint(1, 12)
+        cases = [("series", dict(x=[0, 1, 2], y=[value(), None, value()], title="観測")),
+                 ("multi-series", dict(series=[{"name": "上", "x": [0, 1], "y": [value(), value()]},
+                                               {"name": "下", "x": [0, 1], "y": [None, value()]}])),
+                 ("matrix", dict(x=["A", "B"], y=["X"], z=[[value(), None]])),
+                 ("bar", dict(labels=["前", "後"], values=[value(), value()], value_suffix=" 秒"))]
+        for kind, args in cases:
+            with self.subTest(kind=kind):
+                body = self.body(kind, args)
+                toon = dw._json_structure().dump_toon({"kind": kind, "args": args})
+                self.assertFalse(toon.lstrip().startswith("{"))
+                self.assertEqual(figure_fence_spec(toon), figure_fence_spec(body))
+                self.assertEqual(figure_fence_html(toon), figure_fence_html(body))
+                self.assertEqual(figure_fence_text(toon), figure_fence_text(body))
+        for source in ("kind: bar\nkind: graph\nargs:\n  labels[1]: x\n  values[1]: 1\n",
+                       "kind: bar\nargs:\n  labels[2]: x\n  values[1]: 1\n",
+                       "kind: raw\nargs:\n  labels[1]: x\n",
+                       "kind: bar\nargs:\n  labels[1]: x\n  values[1]: NaN\n",
+                       '{"kind": "bar", "args": }'):
+            with self.subTest(source=source), self.assertRaises(ValueError):
                 figure_fence_spec(source)
 
     def test_line_charts_move_x_with_one_scroll_strip_and_no_script(self):

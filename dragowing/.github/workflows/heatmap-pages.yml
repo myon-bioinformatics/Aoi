@@ -86,68 +86,14 @@ jobs:
         if: matrix.lane == 'heatmap'
         run: python -S scripts/ci_checks.py check-heatmap-chrome --btk-dir .test-deps/browser-test-kit
       # 🐺 Err-o-RoadRunner's sentinel watches the graph check (the lane that once needed a re-run), 🎭 NagoyAction gates
-      # its observation and PythDRagoras judges each condition (ONTO: graph, SakAnalytics: proportions). Own sources follow main.
-      - name: Fetch the sentinel (Err-o-RoadRunner)
+      # its observation and PythDRagoras judges each condition (ONTO: graph, SakAnalytics: proportions). The parent's shared
+      # action fetches them from main and, after the check, gates and keeps the observation (artifact graph-sentinel).
+      - name: Fetch the sentinel and its gate providers
         if: matrix.lane == 'graph'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main
         with:
-          repository: myon-bioinformatics/Err-o-RoadRunner
-          ref: main
-          path: .test-deps/sentinel/erroroadrunner
-          sparse-checkout: |
-            /erroroadrunner.py
-            /errlib/
-            /pyproject.toml
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Fetch the gate (NagoyAction role-report)
-        if: matrix.lane == 'graph'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/NagoyAction
-          ref: main
-          path: .test-deps/sentinel/nagoyaction
-          sparse-checkout: |
-            /nagoyaction.py
-            /nagoyalib/__init__.py
-            /nagoyalib/role_tests.py
-            /nagoyalib/parallel.py
-            /vendor/cli_args.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Fetch the graph provider (ONTO)
-        if: matrix.lane == 'graph'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/ONTO
-          ref: main
-          path: .test-deps/sentinel/onto
-          sparse-checkout: |
-            /onto.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Fetch the condition judge (PythDRagoras)
-        if: matrix.lane == 'graph'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/PythDRagoras
-          ref: main
-          path: .test-deps/sentinel/pythdragoras
-          sparse-checkout: |
-            /pythlib/conditions.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Fetch the proportion provider (SakAnalytics)
-        if: matrix.lane == 'graph'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/SakAnalytics
-          ref: main
-          path: .test-deps/sentinel/sakanalytics
-          sparse-checkout: |
-            /sakalib/metrics.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
+          stage: fetch
+          path: .test-deps/sentinel
       - name: Verify graph SVG and Markdown fence in Chrome
         id: graph_check
         if: matrix.lane == 'graph'
@@ -158,16 +104,15 @@ jobs:
           --require "finishes=timed_out == false" --require "not_hung=hung == false"
           --expect "keeps_talking=longest_silence_seconds < 120" --
           python -S scripts/ci_checks.py check-graph-chrome --btk-dir .test-deps/browser-test-kit
-      - name: Gate the graph check observation on its declared propositions
+      - name: Gate and preserve the graph check observation
         if: ${{ !cancelled() && matrix.lane == 'graph' && steps.graph_check.conclusion != 'skipped' }}
-        run: >-
-          python -S .test-deps/sentinel/nagoyaction/nagoyaction.py role-report "$RUNNER_TEMP/graph-sentinel/sentinel-facts.json"
-          --observation run="$RUNNER_TEMP/graph-sentinel/sentinel-facts.json"
-          --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/graph"
-          --onto-source .test-deps/sentinel/onto/onto.py
-          --pyth-source .test-deps/sentinel/pythdragoras/pythlib/conditions.py
-          --saka-source .test-deps/sentinel/sakanalytics/sakalib/metrics.py
-          --report "$RUNNER_TEMP/graph-sentinel/role-report.json"
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main
+        with:
+          stage: gate
+          path: .test-deps/sentinel
+          observation: ${{ runner.temp }}/graph-sentinel
+          scope: ${{ github.run_id }}/attempt-${{ github.run_attempt }}/graph
+          artifact: graph-sentinel
       - name: Preserve graph browser evidence
         if: always() && matrix.lane == 'graph'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -176,7 +121,6 @@ jobs:
           path: |
             ${{ runner.temp }}/graph-evidence
             ${{ runner.temp }}/graph-fonts.json
-            ${{ runner.temp }}/graph-sentinel
           if-no-files-found: warn
           retention-days: 14
       - name: Preserve heatmap browser evidence

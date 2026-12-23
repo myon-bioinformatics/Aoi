@@ -32,6 +32,25 @@ def test_heatmap_cli_rejects_duplicate_json_before_scene_export():
     assert "duplicate JSON key" in result.stderr
 
 
+def test_heatmap_cli_reads_and_writes_toon():
+    """📜 the same matrix as TOON gives the same scene; --to toon writes it back as TOON (Ironmate's dump_toon)."""
+    import dragowing as dw
+    rng = random.Random()
+    z = [[rng.uniform(1, 10) * 10 ** -rng.randint(1, 12) for _ in range(3)] for _ in range(2)]
+    matrix = {"z": z, "x": ["朝", "昼", "夜"], "y": ["月", "火"]}
+    toon = dw._json_structure().dump_toon(matrix)
+    assert not toon.lstrip().startswith("{")
+    scenes = {}
+    for name, source, to in (("json", json.dumps(matrix), "json"), ("toon", toon, "json"), ("toon-out", toon, "toon")):
+        result = run_cli(ROOT / "dragowing.py", "--heatmap", "-", "--to", to, python_options=("-I", "-S"), stdin=source)
+        assert result.returncode == 0, result.stderr
+        scenes[name] = dw._json_structure().parse_json_or_toon(result.stdout)
+    assert scenes["json"] == scenes["toon"] == scenes["toon-out"] == dw.heatmap_scene(matrix)
+    assert scenes["json"]["layers"][0]["z"] == z
+    bad = run_cli(ROOT / "dragowing.py", "--heatmap", "-", python_options=("-I", "-S"), stdin="z[3]: 1,2\n")
+    assert bad.returncode == 1 and not bad.stdout
+
+
 def test_page_uses_pswb_parts(page_html):
     html = page_html
     assert html.startswith("<!doctype html>")

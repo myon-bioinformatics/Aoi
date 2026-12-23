@@ -13,6 +13,7 @@ GitHub Actions のワークフローは `python nagoyaction/nagoyaction.py run <
     -v KEY=VALUE     変数をコマンドラインから設定・上書きする
     --dry-run        何を実行するかだけ表示する
     --format json    成功は stdout の JSON。失敗は stderr の nagoyaction-error/1（--json は短い書き方）
+    --format toon    📜 同じ文書を TOON で（Ironmate の vendor/ironlib/json_structure.py を使うときだけ読む）
 
 終了コード（--help にも書く）:
   0      成功。doctor の warn は成功。run は選んだ手順がすべて成功
@@ -334,7 +335,7 @@ def show(p: dict, *, var_overrides=None, json_output: bool = False) -> str:
     if dependencies is not None:
         data["failure_policy"] = "collect"
     if json_output:
-        return json.dumps(data, ensure_ascii=False, indent=2)
+        return _doc_text(data, json_output, indent=2)
 
     lines = [
         f"Pipeline: {data['name']}",
@@ -1112,23 +1113,55 @@ def _arm_json(parser: JsonArgumentParser, enabled: bool) -> None:
 
 
 class _FormatAction(argparse.Action):
-    """--format text|json を、--json と同じ真偽値の宛先へ書く。"""
+    """--format text|json|toon を、--json と同じ宛先へ書く: text は False、ほかはその名前（"json" / "toon"）。"""
 
     def __call__(self, parser, namespace, value, option_string=None) -> None:
-        setattr(namespace, self.dest, value == "json")
+        setattr(namespace, self.dest, value != "text" and value)
 
 
-def _json_asked(argv: list[str]) -> bool:
-    # argparse が誤りを報告するより前に形式を知る必要があるので、生の argv を見る。
-    return "--json" in argv or "--format=json" in argv or ("--format", "json") in zip(argv, argv[1:])
+def _json_asked(argv: list[str]) -> str:
+    # argparse が誤りを報告するより前に形式を知る必要があるので、生の argv を見る。"toon" / "json" / ""（text）。
+    pairs = list(zip(argv, argv[1:]))
+    for fmt in ("toon", "json"):
+        if f"--format={fmt}" in argv or ("--format", fmt) in pairs:
+            return fmt
+    return "json" if "--json" in argv else ""
 
 
-def _add_json_flag(parser: argparse.ArgumentParser, help_text: str, *, dest: str = "json_output", default=argparse.SUPPRESS) -> None:
+def _add_json_flag(parser: argparse.ArgumentParser, help_text: str, *, dest: str = "json_output", default=argparse.SUPPRESS,
+                   formats=("text", "json", "toon")) -> None:
     # 親とサブコマンドの両方に置く。サブコマンド側は未指定のとき親の値を上書きしない。
-    parser.add_argument("--format", dest=dest, choices=("text", "json"), action=_FormatAction, default=default,
-                        help="📤 出力の形式（既定: text）。json の中身は --json の説明のとおり")
-    parser.add_argument("--json", dest=dest, action="store_true", default=default,
-                        help="--format json の短い書き方。" + help_text)
+    # JSON だけを書くコマンドは formats=("json", "toon") と default="json" で --format だけを置く。
+    parser.add_argument("--format", dest=dest, choices=formats, action=_FormatAction, default=default,
+                        help=f"📤 出力の形式（既定: {formats[0]}）。📜 toon は json と同じ文書を TOON で"
+                             + ("" if "text" in formats else "。" + help_text))
+    if "text" in formats:
+        parser.add_argument("--json", dest=dest, action="store_const", const="json", default=default,
+                            help="--format json の短い書き方。" + help_text)
+
+
+def _doc_text(doc, fmt, **json_style) -> str:
+    """📤 one report as JSON (default) or 📜 TOON. Ironmate's vendored json_structure loads only when TOON is asked,
+    so single-file use (python -S nagoyaction.py) keeps writing JSON without nagoyalib/ or vendor/."""
+    if fmt != "toon":
+        return json.dumps(doc, ensure_ascii=False, **json_style)
+    return _json_structure().dump_toon(doc).rstrip("\n")
+
+
+def _doc_value(text: str):
+    """📥 one received document: JSON, else 📜 TOON through Ironmate's parse_json_or_toon (loaded only then)."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        return _json_structure().parse_json_or_toon(text)
+
+
+def _json_structure():
+    try:
+        from nagoyalib import load_json_structure
+        return load_json_structure()
+    except (ImportError, OSError) as exc:
+        raise OSError("📜 TOON needs nagoyalib/ and vendor/ironlib + vendor/toon_format beside nagoyaction.py") from exc
 
 
 _LEDGER_SCHEMA = "nagoyaction-pipeline-ledger/1"
@@ -1402,6 +1435,8 @@ def _ledger_main(argv):
     parser.add_argument("path", type=Path)
     parser.add_argument("--runner-label", choices=sorted(CI_ENERGY_RUNNER_VCPUS),
                         help="energy only: runner label whose vCPU count prices the elapsed time")
+    _add_json_flag(parser, "compact / verify / energy report (history stays raw JSONL)", dest="fmt", default="json",
+                   formats=("json", "toon"))
     args = parser.parse_args(argv)
     if (args.action == "energy") != (args.runner_label is not None):
         parser.error("--runner-label is required by, and only accepted with, energy")
@@ -1421,7 +1456,7 @@ def _ledger_main(argv):
                       "stored_bytes": len(raw), "expanded_bytes": len(expanded),
                       "archives": len(scan["archives"]), "archive_integrity_verified": True,
                       "execution_verified": False}
-        print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
+        print(_doc_text(report, args.fmt, separators=(",", ":")))
         return 0
     except (ValueError, OSError) as error:
         print(f"ledger error: {error}", file=sys.stderr)
@@ -1698,8 +1733,8 @@ def _parser() -> JsonArgumentParser:
     return ap
 
 
-def _json_mode(args, argv: list[str]) -> bool:
-    return bool(getattr(args, "json_output", False)) or _json_asked(argv)
+def _json_mode(args, argv: list[str]) -> str:
+    return _json_asked(argv) or getattr(args, "json_output", False) or ""
 
 
 def _report(json_mode: bool, exit_code: int, code: str, message: str, *, human: str) -> None:
@@ -2071,14 +2106,18 @@ def _linkcheck_main(argv=None) -> int:
     code = _link_exit_code(results, strict=args.strict)
     counts = _link_summarize(results)
     if args.json:
-        print(json.dumps({
-            "schema": "nagoyaction-linkcheck/1",
-            "ok": code == 0,
-            "exit": code,
-            "strict": bool(args.strict),
-            "counts": counts,
-            "results": results,
-        }, ensure_ascii=False, indent=2))
+        try:
+            print(_doc_text({
+                "schema": "nagoyaction-linkcheck/1",
+                "ok": code == 0,
+                "exit": code,
+                "strict": bool(args.strict),
+                "counts": counts,
+                "results": results,
+            }, args.json, indent=2))
+        except (OSError, ValueError) as exc:
+            emit_error("linkcheck", 2, "io", str(exc))
+            return 2
         if code == 1:
             emit_error("linkcheck", 1, "broken", f"broken が {counts['broken']} 件")
         elif code == 3:
@@ -2652,6 +2691,8 @@ def build_parser(prog: str = "nagoyaction hub"):
     y = i.add_parser("new", help="➕ open"); y.add_argument("title", help="🏷️ title"); y.add_argument("--body", default="", help="📝 body"); y.add_argument("--label", action="append", default=[], help="🏷️ label name, repeatable (unknown names are skipped)")
     x = h.add_parser("pr", help="🔀 pull requests"); p = x.add_subparsers(dest="pr_cmd", required=True)
     p.add_parser("ls", help="📋 open ones"); y = p.add_parser("new", help="➕ open from a branch (pushed to `local` first)"); y.add_argument("title", help="🏷️ title"); y.add_argument("--head", help="🌿 source branch (default: current)"); y.add_argument("--base", default="main", help="🎯 target branch"); y.add_argument("--body", default="", help="📝 body")
+    for x in (h.choices["status"], h.choices["doctor"], h.choices["dial"], h.choices["api"], r.choices["ls"], i.choices["ls"], p.choices["ls"]):
+        _add_json_flag(x, "📋 the data it shows instead of the lines", default=False)
     _suggest(ap)
     return ap
 
@@ -2665,22 +2706,29 @@ def _suggest(parser: argparse.ArgumentParser) -> None:
                 _suggest(child)
 
 def _hub_main(a: argparse.Namespace) -> None:
-    match a.sub:
-        case "install": hub_install(a.version, a.src, a.sha, a.flavor)
-        case "bundle": hub_bundle(a.dir, a.version, flavor=a.flavor)
-        case "init": hub_init(a.port, a.user, a.password)
-        case "up": hub_up()
-        case "down": hub_down()
-        case "status": hub_status()
-        case "doctor": hub_doctor()
-        case "sync": hub_sync()
-        case "labels": hub_labels()
-        case "logs": hub_logs(a.n)
-        case "dial": dial(a.level)
-        case "repo": {"add": lambda: hub_repo_add(a.path, a.github, not a.public), "ls": hub_repo_ls, "rm": lambda: hub_repo_rm(a.path)}[a.repo_cmd]()
-        case "api": print(json.dumps(hub_api(a.method, a.path, json.loads(a.data) if a.data else None), indent=2, ensure_ascii=False))
-        case "issue": hub_issue_ls(state=a.state) if a.issue_cmd == "ls" else hub_issue_new(a.title, a.body, a.label)
-        case "pr": hub_pr_ls() if a.pr_cmd == "ls" else hub_pr_new(a.title, a.head, a.base, a.body)
+    fmt = getattr(a, "json_output", False)  # 📤 status / doctor / dial / api / ls: --format json|toon prints the data, not the 📋 lines
+    with contextlib.redirect_stdout(io.StringIO()) if fmt else contextlib.nullcontext():
+        match a.sub:
+            case "install": result = hub_install(a.version, a.src, a.sha, a.flavor)
+            case "bundle": result = hub_bundle(a.dir, a.version, flavor=a.flavor)
+            case "init": result = hub_init(a.port, a.user, a.password)
+            case "up": result = hub_up()
+            case "down": result = hub_down()
+            case "status": result = hub_status()
+            case "doctor": result = hub_doctor()
+            case "sync": result = hub_sync()
+            case "labels": result = hub_labels()
+            case "logs": result = hub_logs(a.n)
+            case "dial": result = dial(a.level)
+            case "repo": result = {"add": lambda: hub_repo_add(a.path, a.github, not a.public), "ls": hub_repo_ls, "rm": lambda: hub_repo_rm(a.path)}[a.repo_cmd]()
+            case "api": result = hub_api(a.method, a.path, json.loads(a.data) if a.data else None)
+            case "issue": result = hub_issue_ls(state=a.state) if a.issue_cmd == "ls" else hub_issue_new(a.title, a.body, a.label)
+            case "pr": result = hub_pr_ls() if a.pr_cmd == "ls" else hub_pr_new(a.title, a.head, a.base, a.body)
+    if fmt or a.sub == "api":
+        try:
+            print(_doc_text(result, fmt or "json", indent=2))
+        except (OSError, ValueError) as error:
+            raise SystemExit(f"❌ {error}") from None
 
 
 
@@ -3599,9 +3647,11 @@ def _rfp_cli(root, args):
         findings = rfp_workflow_check(root, load_yaml=loader, paths=files)
     except (OSError, ValueError, AttributeError, ImportError) as exc:
         raise LocalCIError("RFP inspection unavailable: " + type(exc).__name__) from exc
-    report = json.dumps({"schema": "nagoyaction-rfp-workflow/1",
-                         "checked": len(files), "ok": not findings,
-                         "findings": findings}, ensure_ascii=False, indent=2) + "\n"
+    try:
+        report = _doc_text({"schema": "nagoyaction-rfp-workflow/1", "checked": len(files), "ok": not findings,
+                            "findings": findings}, args.fmt, indent=2) + "\n"
+    except (OSError, ValueError) as exc:
+        raise LocalCIError("RFP report could not be written as " + args.fmt + ": " + type(exc).__name__) from exc
     # Emit exactly the same evidence to the original stdout and an optional
     # exclusive byte-preserving artifact; never rerun the inspection.
     sys.stdout.write(report)
@@ -4562,6 +4612,7 @@ def _localci_parser(prog: str | None = None) -> argparse.ArgumentParser:
     lint.add_argument("--xprobe-source", type=Path, default=None, help="reviewed xprobe.py for YAML loading")
     lint.add_argument("--paths-file", type=Path, default=None, help="newline-separated workflow paths for --rfp")
     lint.add_argument("--rfp-report", type=Path, default=None, help="save exact RFP JSON evidence to a new file (never overwrite)")
+    _add_json_flag(lint, "--rfp findings (stdout and --rfp-report)", dest="fmt", default="json", formats=("json", "toon"))
     lint.add_argument("--seed", type=int, default=None, help="入力の差し替えを再現する")
     lint.add_argument("--root", type=Path, default=None, help="検査するリポジトリ。既定は今いるディレクトリ")
     lint.add_argument("--env-file", type=Path, default=None, help="actionlint の記録の書き先。既定は ~/.cache/nagoyaction/localci/refs.env")
@@ -4609,8 +4660,8 @@ def localci_main(argv: list[str] | None = None, prog: str | None = None) -> int:
         if args.cmd == "lint":
             if args.rfp:
                 return _rfp_cli(root, args)
-            if args.xprobe_source is not None or args.paths_file is not None or args.rfp_report is not None:
-                raise LocalCIError("--xprobe-source/--paths-file/--rfp-report require --rfp")
+            if args.xprobe_source is not None or args.paths_file is not None or args.rfp_report is not None or args.fmt != "json":
+                raise LocalCIError("--xprobe-source/--paths-file/--rfp-report/--format require --rfp")
             cache = lint_cache()
             return run_local(root, repeat=1, seed=args.seed, keep_going=True, strict=args.strict, pytest_paths=None,
                              skip_pytest=True, env_file=args.env_file or cache / "refs.env", kinds=LINT_KINDS, cache=cache,
@@ -5703,6 +5754,7 @@ def relocation_main(argv=None):
     parser.add_argument("--cli-args-source", type=Path, required=True)
     parser.add_argument("--saka-source", type=Path,
                         help="reviewed SakAnalytics source; required for factor suites")
+    _add_json_flag(parser, "relocation report on stdout", dest="fmt", default="json", formats=("json", "toon"))
     args = parser.parse_args(argv)
     try:
         with args.manifest.open("rb") as stream:
@@ -5720,11 +5772,12 @@ def relocation_main(argv=None):
                                       count_candidates=statistics.combination_space_size, **providers)
         else:
             report = relocation_check(args.root, manifest, **providers)
+        text = _doc_text(report, args.fmt, indent=2)
     except (OSError, ValueError, TypeError, KeyError, ImportError, RuntimeError) as exc:
         print(json.dumps({"schema": "nagoyaction-relocation-error/1",
                           "error_type": type(exc).__name__}), file=sys.stderr)
         return 2
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    print(text)
     return 0 if report["status"] == "pass" else 1
 
 
@@ -5741,18 +5794,19 @@ def role_report_main(argv=None):
     judge without opening it: the gate, the observed statuses and each condition (✅ true, ❌ false, ❔ unknown).
     """
     parser = argparse.ArgumentParser(prog="nagoyaction role-report")
-    parser.add_argument("plan", help="📋 nagoyaction-role-tests/1 declaration: a JSON file, - for stdin, or inline JSON; "
+    parser.add_argument("plan", help="📋 nagoyaction-role-tests/1 declaration: a JSON or 📜 TOON file, - for stdin, or inline JSON; "
                                      "a document carrying a `plan` member supplies that plan")
     parser.add_argument("--scope", required=True, help="🪪 the one attempt these observations belong to")
     parser.add_argument("--observation", action="append", default=[], metavar="TEST=SOURCE",
                         help="📇 a document with status and facts for a declared test (repeatable): "
-                             "a JSON file, - for the same stdin document, or inline JSON")
+                             "a JSON or 📜 TOON file, - for the same stdin document, or inline JSON")
     for name, owner, part in (("onto", "ONTO", "graph and conformance"),
                               ("pyth", "PythDRagoras", "conditions"), ("saka", "SakAnalytics", "proportions")):
         parser.add_argument(f"--{name}-source", type=Path, required=True, help=f"🔗 reviewed {owner} source ({part})")
     parser.add_argument("--report", type=Path, metavar="PATH",
                         help="📄 write the report to this file; stdout then carries one 🎭 line: the gate, the observed "
                              "statuses and each condition (✅ true, ❌ false, ❔ unknown)")
+    _add_json_flag(parser, "the report (stdout, or --report)", dest="fmt", default="json", formats=("json", "toon"))
     parser.suggest_on_error = True
     args = parser.parse_args(argv)
     try:
@@ -5769,9 +5823,9 @@ def role_report_main(argv=None):
 
         def received(source):
             if source == "-":
-                piped.append(json.load(sys.stdin)) if not piped else None
+                piped.append(_doc_value(sys.stdin.read())) if not piped else None
                 return piped[0]
-            return json.loads(source if source.lstrip().startswith("{") else Path(source).read_text(encoding="utf-8"))
+            return _doc_value(source if source.lstrip().startswith("{") else Path(source).read_text(encoding="utf-8"))
 
         plan = received(args.plan)
         if (isinstance(plan, dict) and plan.get("schema") != "nagoyaction-role-tests/1"
@@ -5784,7 +5838,7 @@ def role_report_main(argv=None):
             plan, evidence, expected_scope=args.scope, graph_factory=onto.Graph,
             execution_conformance=onto.execution_conformance, compare_condition=pyth.compare_condition,
             weighted_proportion=saka.weighted_observed_proportion, density=saka.observed_density)
-        text = json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)
+        text = _doc_text(report, args.fmt, indent=2, sort_keys=True)
         if args.report is not None:  # the file holds the report; the log keeps one line
             args.report.parent.mkdir(parents=True, exist_ok=True)
             args.report.write_text(text + "\n", encoding="utf-8")
@@ -5857,7 +5911,7 @@ def main(argv=None) -> int:
         # run --json は doctor の結果を run の文書に含め、stdout は JSON 1つにする。
         # doctor が止めたときも、その理由は doctor の文書1つだけを出す。
         if json_mode and (args.cmd == "doctor" or failed):
-            print(json.dumps(doctor_doc, ensure_ascii=False, indent=2))
+            print(_doc_text(doctor_doc, json_mode, indent=2))
         elif not json_mode:
             _print_checks(checks)
         if failed:
@@ -5872,7 +5926,7 @@ def main(argv=None) -> int:
                  quiet=json_mode, records=records if json_mode else None,
                  ledger=args.retry_ledger or args.ledger, ledger_retry=ledger_retry)
         if json_mode:
-            print(json.dumps({
+            print(_doc_text({
                 "schema": "nagoyaction-run/1",
                 "ok": rc == 0,
                 "exit": rc,
@@ -5881,7 +5935,7 @@ def main(argv=None) -> int:
                 "dry_run": bool(args.dry_run),
                 "checks": checks,
                 "steps": records,
-            }, ensure_ascii=False, indent=2))
+            }, json_mode, indent=2))
             if rc != 0:
                 failed_step = next(s for s in reversed(records) if s.get("returncode") not in (None, 0))
                 emit_error("nagoyaction", rc, "step",

@@ -38,6 +38,8 @@ For projects whose data can't leave the machine, just run the same definition lo
 - `run`: runs the steps in order after doctor and leaves a receipt (JSONL) at `--receipt`. Returns the failing step's exit code as-is
 - Usage, TOML, pipeline definition, and file loading errors exit 2. With `--format json`, failures are `nagoyaction-error/1` on stderr. `error.code` is `doctor` / `step` / `pipeline` / `usage` / `toml` / `io`. A step that itself exits 2 is distinguished from a definition error by this `error.code`
 - Flag descriptions and exit codes are in `python nagoyaction.py --help` and each `--help` of `doctor` / `show` / `run`. `--format json` works before or after the subcommand
+- 📜 `--format toon`: the same documents as TOON — `doctor` / `show` / `run`, `linkcheck`, `ledger`, `relocation`, `role-report`, `actionlint --rfp`, `hub status|doctor|dial|api|… ls`. `role-report` also reads TOON plans and observations. Lazy: a lone `python -S nagoyaction.py` keeps JSON
+  `python nagoyaction.py show pipeline.toml --format toon`
 - `localci`: checks workflows and tests locally without waiting for GitHub Actions to finish ("Local CI" below)
 - Steps run as argument arrays, not through a shell
 - Standard library only (Python 3.12+). Copy this one file to use it in other repositories
@@ -152,6 +154,7 @@ To bring in shared modules from other repositories, use that repository's `vendo
 | `pipelines/` | Pipeline definitions (`research.toml`, `inbox.toml`) |
 | `nagoyalib/inbox.py`, `nagoyalib/worker.py`, `docs/inbox.md`, `docs/worker.md` | Question intake and opt-in offline research worker |
 | `nagoyalib/llama.py`, `containers/llama.compose.yml` | Local LLM container (not connected. "Local LLM container" below) |
+| `vendor/ironlib/json_structure.py`, `vendor/toon_format/` | 📜 Ironmate's TOON reader/writer and its pinned codec (`vendor.lock.json`), loaded only for `--format toon` / TOON input |
 | `scripts/` | CI and measurement helpers (`collect_with_polars_min.py`, `real_forge_smoke.py`, `benchmark_link_case_index.py`) |
 | `tests/` | pytest, one file per section or module (run inside Aoi. "Tests" below); stand-ins such as `fake_forgejo.py` in `tests/fixtures/` |
 

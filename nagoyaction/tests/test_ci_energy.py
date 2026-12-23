@@ -154,6 +154,11 @@ class LedgerEnergy(unittest.TestCase):
                 code, archived = self.run_cli("energy", path, "--runner-label", "ubuntu-latest")
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(archived), json.loads(plain))
+        with tempfile.TemporaryDirectory() as root:  # 📜 --format toon: the same report, floats included
+            from nagoyalib import load_json_structure
+            code, toon = self.run_cli("energy", self.write_ledger(root), "--runner-label", "ubuntu-latest",
+                                      "--format", "toon")
+        self.assertEqual((code, load_json_structure().parse_toon(toon)), (0, json.loads(plain)))
         self.assertEqual(len(json.loads(archived)["attempts"]), 2)
 
     def test_refuses_invalid_elapsed_and_label_misuse(self):

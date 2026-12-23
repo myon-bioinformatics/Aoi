@@ -243,6 +243,33 @@ def test_show_formatting_text_and_json(tmp_path, capsys):
         na.main(["--format", "json", "show"])
     assert usage.value.code == 2
     assert json.loads(capsys.readouterr().err)["error"]["code"] == "usage"
+    # 📜 --format toon: the same documents through Ironmate's vendored json_structure (show / doctor / run).
+    from nagoyalib import load_json_structure
+    toon = load_json_structure()
+    for argv in (["show", str(p["_path"])], ["doctor", str(p["_path"])], ["run", str(p["_path"]), "--dry-run"]):
+        assert na.main([*argv, "--json"]) in (0, 1)
+        as_json = json.loads(capsys.readouterr().out)
+        assert na.main(["--format=toon", *argv]) in (0, 1)
+        out = capsys.readouterr().out
+        assert not out.lstrip().startswith("{") and toon.parse_toon(out) == as_json
+    import random
+    rng = random.Random()
+    values = [rng.randint(1, 9) * 10 ** -rng.randint(1, 12) for _ in range(5)]  # 🎲 A×10^-N, not hand-picked steps
+    assert toon.parse_toon(na._doc_text({"values": values}, "toon")) == {"values": values}
+    assert na._doc_value(na._doc_text({"values": values}, "toon")) == na._doc_value(na._doc_text({"values": values}, "json"))
+
+
+def test_toon_loads_lazily_so_a_single_file_keeps_json(tmp_path):
+    """python -S nagoyaction.py alone (no nagoyalib/, no vendor/): JSON works, TOON is one structured io error."""
+    import subprocess
+    (tmp_path / "nagoyaction.py").write_bytes((Path(na.__file__).resolve()).read_bytes())
+    pipeline = write(tmp_path, BASIC)
+    run = lambda fmt: subprocess.run([sys.executable, "-S", str(tmp_path / "nagoyaction.py"), "show", str(pipeline),
+                                      "--format", fmt], capture_output=True, text=True, timeout=20, check=False)
+    assert json.loads(run("json").stdout)["schema"] == "nagoyaction-pipeline/1"
+    refused = run("toon")
+    assert (refused.returncode, refused.stdout) == (2, "")
+    assert json.loads(refused.stderr)["error"]["code"] == "io" and "TOON" in refused.stderr
 
 
 def test_cli_is_stdlib_only_and_runs_from_another_directory(tmp_path):

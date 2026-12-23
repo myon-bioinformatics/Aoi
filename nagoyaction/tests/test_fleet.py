@@ -70,6 +70,10 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "vendor/MAKIMONO-LICENSE": ("myon-bioinformatics/MAKIMONO", "LICENSE"),
         "vendor/yourself.py": ("myon-bioinformatics/yourself", "yourself.py"),
         "vendor/yourself-LICENSE": ("myon-bioinformatics/yourself", "LICENSE"),
+        "vendor/ironlib/json_structure.py": ("myon-bioinformatics/Ironmate", "ironlib/json_structure.py"),  # 📜 TOON
+        "vendor/Ironmate-LICENSE": ("myon-bioinformatics/Ironmate", "LICENSE"),
+        **{f"vendor/toon_format/{name}": ("toon-format/toon-python", ("" if name == "LICENSE" else "src/toon_format/") + name)
+           for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py", "LICENSE")},
     }
     rows = fleet.check_lock(ROOT, sources=sources)
     assert set(rows) == set(sources)  # no row from any other repository either
@@ -81,6 +85,8 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         ("vendor/makimonolib/model_runtime.py", "vendor/MAKIMONO-LICENSE"),
         ("vendor/makimonolib/model_prepare.py", "vendor/MAKIMONO-LICENSE"),
         ("vendor/yourself.py", "vendor/yourself-LICENSE"),
+        ("vendor/ironlib/json_structure.py", "vendor/Ironmate-LICENSE"),
+        ("vendor/toon_format/__init__.py", "vendor/toon_format/LICENSE"),
     ):
         assert rows[source]["commit"] == rows[license_path]["commit"]
     assert (ROOT / "vendor/aoi-LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()

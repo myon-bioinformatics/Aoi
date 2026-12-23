@@ -290,6 +290,9 @@ def test_cli_broken_link_exits_1_with_structured_json(tmp_path):
     doc = json.loads(proc.stdout)
     canonical = run_linkcheck(["--root", str(root), "--format", "json"], cwd=Path("/"))  # --json is shorthand for this
     assert (canonical.returncode, json.loads(canonical.stdout)) == (1, doc)
+    from nagoyalib import load_json_structure  # 📜 --format toon: the same document as TOON
+    toon = run_linkcheck(["--root", str(root), "--format", "toon"], cwd=Path("/"))
+    assert (toon.returncode, load_json_structure().parse_toon(toon.stdout)) == (1, doc)
     err = json.loads(proc.stderr)
     assert doc["schema"] == "nagoyaction-linkcheck/1"
     assert doc["ok"] is False and doc["exit"] == 1 and doc["strict"] is False

@@ -40,7 +40,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "03a0282748561a9b0fe26403eb2479d5b7a7af2b",
+      "commit": "883df6e0284c8d91a7db4f8d268700c7513ae398",
       "source": "tools/fleet_check.py",
       "destination": "vendor/fleet_check.py",
       "blob_sha": "56fca8e7c0b4b6f865c6c000a7e39254528938b5",
@@ -76,11 +76,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "03a0282748561a9b0fe26403eb2479d5b7a7af2b",
+      "commit": "883df6e0284c8d91a7db4f8d268700c7513ae398",
       "source": "templates/agents/DRAgoWing.md",
       "destination": "AGENTS.md",
-      "blob_sha": "8b2efc91cd1e384bfe17d250a921f462518ebce7",
-      "sha256": "2f0a2547da69e24e75f63865a555dafb8a5a0d1fda003691b760ef031b20bfbc"
+      "blob_sha": "95b1377f1b4843da06ba141a1a6aec2d71ad8167",
+      "sha256": "a7ddbdbdd99ef118dbd7ace3c48c4b1d658a7f7bee2d621d04d42f09a8fdbcdc"
     },
     {
       "repository": "myon-bioinformatics/yourself",

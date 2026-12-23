@@ -814,6 +814,38 @@
       "files": 3,
       "import_sites": 6
     },
+    "plotly": {
+      "attribute_uses": 6,
+      "attributes": {
+        "graph_objects.Bar": 1,
+        "graph_objects.Figure": 1,
+        "graph_objects.Heatmap": 1,
+        "graph_objects.Sankey": 1,
+        "graph_objects.Scatter": 1,
+        "graph_objects.Waterfall": 1
+      },
+      "by_tree": {
+        "dragowing": {
+          "attribute_uses": 6,
+          "attributes": {
+            "graph_objects.Bar": 1,
+            "graph_objects.Figure": 1,
+            "graph_objects.Heatmap": 1,
+            "graph_objects.Sankey": 1,
+            "graph_objects.Scatter": 1,
+            "graph_objects.Waterfall": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 6,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 1
+    },
     "polars": {
       "attribute_uses": 1052,
       "attributes": {
@@ -1118,7 +1150,7 @@
       "import_sites": 6
     },
     "pytest": {
-      "attribute_uses": 1796,
+      "attribute_uses": 1805,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1129,11 +1161,11 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 389,
-        "mark.skipif": 20,
+        "mark.parametrize": 392,
+        "mark.skipif": 21,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 755,
+        "raises": 760,
         "skip": 7
       },
       "by_tree": {
@@ -1165,19 +1197,19 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 117,
+          "attribute_uses": 126,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
             "fixture": 7,
             "importorskip": 1,
-            "mark.parametrize": 27,
-            "mark.skipif": 10,
-            "raises": 68
+            "mark.parametrize": 30,
+            "mark.skipif": 11,
+            "raises": 73
           },
           "dynamic_import_sites": 0,
-          "files": 14,
-          "import_sites": 18
+          "files": 15,
+          "import_sites": 19
         },
         "nagoyaction": {
           "attribute_uses": 198,
@@ -1292,8 +1324,8 @@
       ],
       "distinct_attributes": 15,
       "dynamic_import_sites": 1,
-      "files": 119,
-      "import_sites": 125
+      "files": 120,
+      "import_sites": 126
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -1939,6 +1971,33 @@
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_plotly_cdn.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "graph_objects.Bar": 1,
+        "graph_objects.Figure": 1,
+        "graph_objects.Heatmap": 1,
+        "graph_objects.Sankey": 1,
+        "graph_objects.Scatter": 1,
+        "graph_objects.Waterfall": 1
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/test_plotly_min.py",
+      "import_sites": 1,
+      "package": "plotly",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "mark.parametrize": 3,
+        "mark.skipif": 1,
+        "raises": 5
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/test_plotly_min.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "dragowing"

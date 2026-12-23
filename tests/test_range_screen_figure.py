@@ -128,3 +128,20 @@ def test_row_labels_fit_in_the_still_image():
     assert found, svg[:400]
     right, size, label = float(found[1]), float(found[2]), found[3]
     assert right - plotly_min()._text_width(label, size) >= 0
+
+
+def test_every_status_of_the_horizontal_legend_is_inside_the_still_image():
+    """The figure asks for a horizontal legend under the plot; the still SVG lays its entries side by side below the axis
+    title (wrapping at the plot's width) instead of stacking them off the bottom edge."""
+    from dragowing import figure_svg
+    report = copy.deepcopy(REPORT)
+    report["candidates"] = [{"value": -300, "status": "rejected", "violated_hard": ["lower"], "outside_typical": []},
+                            {"value": 50, "status": "outside_reference", "violated_hard": [], "outside_typical": ["reference"]},
+                            {"value": 20, "status": "not_excluded", "violated_hard": [], "outside_typical": []}]
+    svg = figure_svg(range_screen_figure(report)).decode("utf-8")
+    height = float(re.search(r'<svg[^>]* height="([0-9.]+)"', svg)[1])
+    at = {name: (float(x), float(y)) for x, y, name in
+          re.findall(r'<text x="([0-9.]+)" y="([0-9.]+)"[^>]*>(rejected|outside_reference|not_excluded|degC)</text>', svg)}
+    assert set(at) == {"rejected", "outside_reference", "not_excluded", "degC"}
+    assert all(at["degC"][1] < y < height for name, (_, y) in at.items() if name != "degC")
+    assert at["rejected"][1] == at["outside_reference"][1] and at["rejected"][0] < at["outside_reference"][0]

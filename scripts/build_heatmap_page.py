@@ -86,6 +86,7 @@ PAGE = r"""<!doctype html>
   <div>
     <h1 class="ui-title">🌡️ ヒートマップ</h1>
     <p class="ui-muted">セルの数値・数式から表を作成しヒートマップをプレビュー。</p>
+    __LIBRARY__
   </div>
   __THEME_SWITCH__
 </header>
@@ -1123,6 +1124,15 @@ SCRIPT = r"""(() => {
   }
 
   el("heatmap-form").onsubmit = event => { event.preventDefault(); draw(); };
+  // 📚 a table picked at the top of the page becomes the matrix's text, drawn at once (its 🎨 paint starts empty)
+  const library = JSON.parse(el("table-library-tables").textContent);
+  el("table-library").onchange = () => {
+    el("source").value = library[el("table-library").value];
+    el("format").value = "auto";
+    paint = pick = null;
+    el("source").dispatchEvent(new Event("input", { bubbles: true }));
+    draw();
+  };
   el("steps").onchange = () => { el("steps-range").value = el("steps").value; draw(); };
   el("steps-range").oninput = () => { el("steps").value = el("steps-range").value; draw(); };
   el("continuous").onclick = () => { el("steps").value = "0"; el("steps-range").value = "0"; draw(); };
@@ -1315,7 +1325,20 @@ def page() -> str:
     # provider source, not an additional document, API endpoint or Python engine.
     records = (ironmate / "delimited.mjs").read_text(encoding="utf-8")
     script = records + "\n" + SCRIPT.replace("__PALETTE__", json.dumps(PALETTE)).replace("__FONT__", json.dumps(FONT, ensure_ascii=False))
+    # 📚 the tables to try, in the pull-down at the top of the page that the Portfolio's studios share (📄 PDF工房's):
+    # PySaiyanWeBoo's labeled native select, opened on the empty table
+    kuku = {"z": [[row * col for col in range(1, 10)] for row in range(1, 10)], "x": [str(n) for n in range(1, 10)],
+            "y": [str(n) for n in range(1, 10)]}
+    tables = {"empty": EMPTY_MATRIX,
+              "formulas": json.dumps({"z": [[2, "=A1*3", None], [4, 5, "=SUM(A1:B2)"]], "x": ["朝", "昼", "夜"], "y": ["月", "火"]},
+                                     ensure_ascii=False, indent=2),
+              "kuku": json.dumps(kuku, ensure_ascii=False)}
+    library = ('<p class="library-picker">' + ui.select((("empty", "🧮 空の表（2×3）"), ("formulas", "🧮 数式の例（朝・昼・夜）"),
+                                                        ("kuku", "✖️ 九九（9×9）")), id="table-library", label="📚 ライブラリから選択")
+               + '</p><script type="application/json" id="table-library-tables">'
+               + json.dumps(tables, ensure_ascii=False).replace("<", r"\u003c") + "</script>")
     return (PAGE.replace("__STYLE_CSS__", css)
+            .replace("__LIBRARY__", library)
             .replace("__THEME_SWITCH__", ui.theme_switch_html(control="select", legend="テーマ"))
             .replace("__TABLE_INSPECTOR__", inspector)
             .replace("__STATS__", f'<div id="stats" hidden>{stats}</div>')

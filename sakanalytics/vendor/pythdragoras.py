@@ -1,8 +1,8 @@
 """PythDRagoras — 本当にその説明で十分か？ 汎用版（標準ライブラリだけ・この 1 ファイルで動く）
 
-題材を問わない計算だけを置く。シーズン表の検証（残差・順位の偏り・命題の実行）は npb/season.py。
+題材を問わない計算だけを置く。シーズン表の検証（残差・順位の偏り・命題の実行）は pythlib/season.py。
 
-  🧮 classification_metrics(tp, fp, fn, tn)  混同行列の指標（core/propositions.py と同じ定義）
+  🧮 classification_metrics(tp, fp, fn, tn)  混同行列の指標（pythlib/propositions.py と同じ定義）
   🎲 binom_tail / run_tail / markov_run_tail  回数・連続の珍しさ
   📏 wilson_interval(k, n)                  二項比率の Wilson 信頼区間
   ✂️ apply_exclusions(rows, exclude, key)     理由つきの除外。何を・なぜ除いたかを返す
@@ -23,7 +23,7 @@
   python pythdragoras.py littlebit matrix.json --rank 2
 
 LittleBit は発想と計算手法だけを借りる（公式実装の踏襲ではない）。行列は list の list、数百行・列までを想定
-（純 Python の片側 Jacobi SVD）。numpy 版は core/littlebit_prune.py で、近似の結果が一致することをテストで確かめる。
+（純 Python の片側 Jacobi SVD）。numpy 版は pythlib/littlebit_prune.py で、近似の結果が一致することをテストで確かめる。
 """
 from __future__ import annotations
 
@@ -814,7 +814,7 @@ def main(argv=None):
     if argv and argv[0] not in ("metrics", "bayes", "expected", "pythagorean", "littlebit",
                                 "conditions", "set-cover", "-h", "--help"):
         argv.insert(0, "metrics")
-    parser = argparse.ArgumentParser(description="Calculate classification metrics and expectations.")
+    parser = argparse.ArgumentParser(description="Calculate classification metrics, expectations, LittleBit factors, conditions, and set cover.")
     sub = parser.add_subparsers(dest="command", required=True)
     metrics = sub.add_parser("metrics", help="classification metrics from confusion counts")
     metrics.add_argument("counts", nargs="*", type=int, metavar="COUNT", help="🔢 TP FP FN TN, or use the four named counts")
@@ -826,8 +826,8 @@ def main(argv=None):
     expected = sub.add_parser("expected", help="expected value from value/probability pairs")
     expected.add_argument("pairs", type=float, nargs="+", metavar="NUMBER", help="🎲 value probability value probability …; probabilities sum to 1")
     pyth = sub.add_parser("pythagorean", help="Pythagorean expectation")
-    pyth.add_argument("--for", dest="scored", type=float, required=True, help="⚾ runs scored")
-    pyth.add_argument("--against", type=float, required=True, help="🧤 runs allowed")
+    pyth.add_argument("--for", dest="scored", type=float, required=True, help="📐 nonnegative amount for")
+    pyth.add_argument("--against", type=float, required=True, help="📐 nonnegative amount against")
     pyth.add_argument("--exponent", type=float, default=2.0, help="📐 positive exponent (default: %(default)s)")
     lb = sub.add_parser("littlebit", help="🧱 LittleBit factors of a JSON matrix (list of rows)")
     lb.add_argument("matrix", nargs="?", type=Path, help="JSON file; standard input when omitted")

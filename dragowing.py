@@ -2488,6 +2488,23 @@ def xyz_figure(text, columns=("x", "y", "z"), *, delimiter=",", label=None):
     return {"data": [trace], "layout": {"scene": {**scene, "aspectmode": "data"}, "height": 570}}
 
 
+def xyz_rows_figure(points, columns=("x", "y", "z"), *, label=None):
+    """xyz_figure for rows already parsed (a table in a document): the same checks, the same figure.
+
+    A fence cannot carry delimited text (no line breaks), so its rows are written back to that text here.
+    """
+    import csv
+    import io
+    if not isinstance(points, list) or not points or any(not isinstance(row, dict) for row in points):
+        raise ValueError("xyz needs a list of rows")
+    names = list(dict.fromkeys(str(key) for row in points for key in row))
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=names)
+    writer.writeheader()
+    writer.writerows({str(key): value for key, value in row.items()} for row in points)
+    return xyz_figure(out.getvalue(), tuple(columns), label=label)
+
+
 def contact_distance_figure(geometry):
     """📏 SSIS の distance_histogram（全接触の距離分布）を棒に。名前は各ビンの下端、目盛りは約 0.5 Å ごと。
 
@@ -3324,6 +3341,11 @@ FIGURE_KINDS = MappingProxyType({
     "needle": needle_figure, "clock": clock_figure,
     "matrix": matrix_figure, "graph": graph_figure,
     "grid-height": grid_height_figure, "spatial": spatial_figure,
+    # Records another repository produced (never rejudged here): XYZ rows, SSIS structures and contacts,
+    # PythDRagoras regions and range screens, season ranks.
+    "xyz": xyz_rows_figure, "structure": structure_figure, "contact-distance": contact_distance_figure,
+    "region-grid": grid_figure, "region-breakdown": breakdown_figure,
+    "rank-trajectory": trajectory_figure, "team-heatmap": heatmap_figure, "range-screen": range_screen_figure,
 })
 
 
@@ -3368,7 +3390,7 @@ def figure_fence_spec(source: str) -> dict:
     """Decode a bounded JSON or 📜 TOON record into an existing figure constructor, never raw Plotly JSON.
 
     The caller registers this adapter explicitly with Markdown. It accepts only
-    bar, stacked-bar, series, multi-series, gif-series, gif-chain, needle, clock, matrix, graph, spatial and grid-height constructor arguments; the normal constructors
+    the constructor arguments of the kinds in FIGURE_KINDS; the normal constructors
     still own their geometry and numeric/shape checks. No files, network, code
     evaluation, or arbitrary method names are accepted from the document.
     """
@@ -3411,7 +3433,7 @@ def figure_fence_spec(source: str) -> dict:
             raise ValueError(f"figure fence {key} supports grouping and precision 0..12 only")
     try:
         return builders[record["kind"]](**args)
-    except (TypeError, KeyError, OverflowError, IndexError) as exc:
+    except (TypeError, KeyError, OverflowError, IndexError, AttributeError) as exc:
         raise ValueError("invalid figure constructor arguments") from exc
 
 
@@ -4022,6 +4044,25 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
                     rows.extend((frame["label"], name, i, *point) for i, point in enumerate(
                         zip(*(update[axis][offset] for axis in axes), strict=True)))
             table(headers, rows)
+    elif kind not in ("bar", "stacked-bar"):
+        # 📋 Recorded figures (regions, ranks, ranges, structures): every trace's values as the constructor placed them,
+        # in its order. Nothing is sampled, rounded or rejudged; a break in a line (None) stays a 欠測 row.
+        def plain(value):
+            return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", str(value))).split())
+
+        for index, trace in enumerate(data, 1):
+            axes = [axis for axis in "xyz" if isinstance(trace.get(axis), list)]
+            if not axes:
+                continue
+            lines.append(plain(trace.get("name") or f"系列{index}"))
+            if trace.get("type") == "heatmap":
+                table(["行", "列", "値"], [(plain(row), plain(column), value)
+                                         for row, values in zip(trace["y"], trace["z"]) for column, value in zip(trace["x"], values)])
+                continue
+            notes = trace.get("text") if isinstance(trace.get("text"), list) and len(trace["text"]) == len(trace[axes[0]]) else None
+            columns = [trace[axis] for axis in axes] + ([[plain(note) for note in notes]] if notes else [])
+            table([*axes, *(["ラベル"] if notes else [])],
+                  [tuple(plain(v) if isinstance(v, str) else v for v in row) for row in zip(*columns)])
     if kind in ("bar", "stacked-bar"):
         for axis in ("x", "y"):
             if args.get(axis + "_title"):

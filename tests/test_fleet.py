@@ -117,6 +117,70 @@ def test_ci_requires_node_for_node_entry_parity():
     assert "enforce-rfp: true" in lint
 
 
+def _assert_sentinel_gate(lane):
+    # 🐺 Err-o-RoadRunner watches the full suite run; 🎭 NagoyAction gates the declared propositions on its observation.
+    deps, facts = ".test-deps/sentinel", "reports/sentinel/sentinel-facts.json"
+    suite = """uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest -q --junitxml=reports/junit.xml"""
+    observed = "        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}"
+    steps = lane.split("\n      - ")
+    run = next(i for i, step in enumerate(steps) if "          " + suite in step.splitlines())
+    folded = lambda step: " ".join(line.strip() for line in step.split("        run: >-\n", 1)[1].splitlines() if line.startswith("          "))
+    assert folded(steps[run]) == (  # default --exit-mode child: the step's exit code is the suite's
+        f"python -S {deps}/erroroadrunner/erroroadrunner.py run --timeout 300 --summary"
+        f" --junit reports/junit.xml --report-json reports/sentinel/sentinel.json --facts-json {facts}"
+        ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
+        f' --expect "keeps_talking=longest_silence_seconds < 60" -- {suite}')
+    assert "          AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi" in steps[run].splitlines()
+    gate, keep, season, raw = steps[run + 1 : run + 5]
+    assert observed in gate.splitlines() and "continue-on-error" not in gate
+    assert folded(gate) == (  # the condition judge is the locked vendor copy, the proportions are this repository's own
+        f"python -S {deps}/nagoyaction/nagoyaction.py role-report {facts} --observation run={facts}"
+        ' --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/py${{ matrix.python }}"'
+        f" --onto-source {deps}/onto/onto.py --pyth-source vendor/conditions.py"
+        " --saka-source sakalib/metrics.py --report reports/sentinel/role-report.json")
+    # Not junit-*: the collector's expected reports and artifact pattern stay exact.
+    for expected in ("uses: actions/upload-artifact@", observed.strip(), "          name: sentinel-py${{ matrix.python }}",
+                     "          path: reports/sentinel/", "          if-no-files-found: error", "          retention-days: 14"):
+        assert expected in keep
+    assert "--junitxml=reports/season-exact.xml" in season and "        if: ${{ !cancelled() }}" in season.splitlines()
+    for expected in ("        if: always()", "          name: junit-py${{ matrix.python }}", "            reports/junit.xml",
+                     "            reports/season-exact.xml"):
+        assert expected in raw.splitlines()
+    providers = {}
+    for step in steps[:run]:
+        if f"          path: {deps}/" in step:
+            providers[step.split("          repository: ", 1)[1].splitlines()[0]] = step
+    assert sorted(providers) == [f"myon-bioinformatics/{name}" for name in ("Err-o-RoadRunner", "NagoyAction", "ONTO")]
+    for step in providers.values():  # 🔁 own sources follow main; only the files the two commands load
+        for expected in ("          ref: main", "          sparse-checkout: |", "          sparse-checkout-cone-mode: false",
+                         "          persist-credentials: false"):
+            assert expected in step.splitlines()
+
+
+def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job():
+    lane = fleet.workflow_job(ROOT, "test")
+    _assert_sentinel_gate(lane)
+    ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert ".test-deps/" in ignored and "reports/" in ignored
+    assert "    timeout-minutes: 10" in lane.splitlines()
+    assert """expected-reports: '["junit-py3.x/junit.xml","junit-py3.x/season-exact.xml"]'""" in fleet.workflow_job(ROOT, "failure-identity")
+    gate_if = ("      - name: Gate the suite observation on its declared propositions\n"
+               "        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}")
+    for old, new in (
+            (' --require "not_hung=hung == false"', ""),
+            ("run --timeout 300 --summary", "run --timeout 300 --summary --exit-mode signal"),
+            (gate_if, gate_if + "\n        continue-on-error: true"),
+            ("--observation run=reports/sentinel/sentinel-facts.json", "--observation run=reports/other.json"),
+            ("--pyth-source vendor/conditions.py", "--pyth-source .test-deps/aoi/conditions.py"),
+            ("name: sentinel-py${{ matrix.python }}", "name: junit-sentinel-py${{ matrix.python }}"),
+            ("pytest -q --junitxml=reports/junit.xml\n      # 🎭", "pytest -q --junitxml=reports/junit.xml || true\n      # 🎭"),
+            ("repository: myon-bioinformatics/ONTO\n          ref: main", "repository: myon-bioinformatics/ONTO\n          ref: v1")):
+        mutated = lane.replace(old, new)
+        assert mutated != lane, old
+        with pytest.raises((AssertionError, StopIteration)):
+            _assert_sentinel_gate(mutated)
+
+
 # ==== Node entry: parity with sakalib/<tool>.py, and the vendored launcher's contract
 
 @pytest.mark.parametrize("tool", TOOLS)

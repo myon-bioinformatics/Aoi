@@ -225,7 +225,7 @@ def test_isolated_stdlib_default_and_local_html(args):
 
     root = Path(blueprobe.__file__).resolve().parent
     cli = load_cli_args()
-    xp = blueprobe._xprobe()
+    xp = blueprobe._vendored()
     entry_names = ("probe.py", "nested/probe.py")
     trials = [
         {"files": {"blueprobe.py": entry_name,
@@ -968,6 +968,59 @@ def test_asset_observation_capture_bounds_and_invalid_manifest(tmp_path, capsys,
     assert blueprobe.assets.observe("<p>No asset</p>", "https://example.test/")["status"] == "empty"
 
 
+# ──── 📜 TOON: every report printed as TOON reads back as its JSON; captures and manifests read as TOON too ────
+
+def _toon_inputs(tmp_path):
+    """The saved capture as JSON and as TOON (Ironmate's vendored json_structure), and its HTML as a page."""
+    js = blueprobe._vendored("ironlib/json_structure.py")
+    source = Path(__file__).resolve().parent / "cases/pages/github-io-html-import.json"
+    capture = js.parse_json(source.read_bytes())
+    toon, page = tmp_path / "capture.toon", tmp_path / "page.html"
+    toon.write_text(js.dump_toon(capture), encoding="utf-8")
+    page.write_text(capture["html"], encoding="utf-8")
+    (tmp_path / "observations").mkdir()
+    return js, source, toon, page
+
+
+@pytest.mark.parametrize("tool", ["names", "headings", "references", "structure", "assets", "marks", "content",
+                                  "scripts", "hygiene", "emoji", "locale", "web", "--classify"])
+def test_reports_print_as_toon_and_read_back_equal(tool, tmp_path, capsys, no_network):
+    js, source, toon, page = _toon_inputs(tmp_path)
+
+    def argv(capture):
+        if tool in ("emoji", "locale", "--classify"):
+            return [tool, str(page)]
+        if tool == "web":
+            return [tool, str(tmp_path / "observations")]
+        return [tool, str(capture)] + ([str(capture)] if tool == "structure" else [])
+
+    code = blueprobe.main(argv(source) + ["--format", "json"])
+    as_json = json.loads(capsys.readouterr().out)
+    assert blueprobe.main(argv(toon) + ["--format", "toon"]) == code  # 📥 TOON capture in, 📤 TOON report out
+    out = capsys.readouterr().out
+    assert out.endswith("\n") and not out.lstrip().startswith("{")
+    assert js.parse_toon(out) == js.parse_json_or_toon(out) == as_json
+
+
+def test_toon_manifest_and_malformed_toon_inputs(tmp_path, capsys, no_network):
+    js, source, toon, _page = _toon_inputs(tmp_path)
+    url = js.parse_json(source.read_bytes())["url"]
+    manifest = tmp_path / "assets.toon"
+    manifest.write_text(js.dump_toon([url.rsplit("/", 1)[0] + "/a.png", url.rsplit("/", 1)[0] + "/b.png"]), encoding="utf-8")
+    assert manifest.read_text(encoding="utf-8").startswith("[2]: ")
+    args = ["assets", str(toon), "--manifest", str(manifest), "--format", "json"]
+    assert blueprobe.main(args) in (0, 1)
+    assert json.loads(capsys.readouterr().out)["inventory_supplied"] is True
+    manifest.write_text("first: https://example.test/a\n", encoding="utf-8")  # an object, not an array
+    assert blueprobe.main(args) == 2
+    assert "JSON or TOON array" in capsys.readouterr().err
+    for broken in ("schema: html-snapshot/1\nschema: twice\n", "records[3]: a,b\n"):
+        toon.write_text(broken, encoding="utf-8")
+        for tool in ("names", "headings", "references", "hygiene"):
+            assert blueprobe.main([tool, str(toon)]) == 2
+            capsys.readouterr()
+
+
 def test_structure_record_byte_budget_repeated_parent_id(tmp_path, capsys, no_network):
     # A small saved page can amplify a long parent ID into every anchor row.
     parent = "p" * 10000
@@ -1199,7 +1252,7 @@ def test_dom_wire_text_mutations_and_entity_equivalence(no_network):
         report = blueprobe.structure.compare(html, candidate)
         return report["complete"] and report["structure_equal"]
 
-    xp = blueprobe._xprobe()
+    xp = blueprobe._vendored()
     report = xp.probe_reference_mutations(
         html, replacements=[
             ("が", "か\u3099"), ("カ", "ｶ"),

@@ -1,0 +1,46 @@
+# Cylindrical-coordinate propositions (pre-registered).
+# Scale factors stay in research/vector-derivatives V1.
+# The video curve is not a printed formula. Caption path 18.40 is not a checked length.
+# Stdlib only. No SSIS. No FFSS.
+
+[[proposition]]
+id = "C1"
+statement = "固定した dφ に対し、半径 1, 2, 3, 4 の弧長 ℓ = ρ dφ は ρ に比例する"
+strength = "always"
+then = [{ col = "arc_error", op = "<", value = 1e-12 }]
+falsifier = "弧長が半径に比例しなければヤコビアンの ρ を見直す"
+
+[[proposition]]
+id = "C2"
+statement = "模型円柱 R=3, h=2 で ∭ ρ dρ dφ dz = π R² h。R と h は動画の印刷ではない"
+strength = "always"
+then = [{ col = "volume_error", op = "<", value = 1e-9 }]
+falsifier = "ρ を掛けた三重積分が円柱体積とずれれば体積要素を見直す"
+
+[[proposition]]
+id = "C3"
+statement = "ρ を外した積分は 2 π R h であり、円柱体積 π R² h ではない"
+strength = "always"
+then = [{ col = "omit_error", op = "<", value = 1e-9 }]
+falsifier = "ρ なしの積分が体積と一致したら、省略の主張を見直す"
+
+[[proposition]]
+id = "C4"
+statement = "線素 ds² = dρ² + ρ² dφ² + dz² は同じ微小変位のデカルト距離と一致する"
+strength = "always"
+then = [{ col = "path_error", op = "<", value = 1e-12 }]
+falsifier = "円柱の線素がデカルト距離とずれれば計量を見直す"
+
+[[proposition]]
+id = "C5"
+statement = "印刷された ê_ρ = (cos φ, sin φ, 0) と ê_φ = (−sin φ, cos φ, 0) は正規直交"
+strength = "always"
+then = [{ col = "basis_error", op = "<", value = 1e-12 }]
+falsifier = "印刷基底が正規直交でなければ座標枠を見直す"
+
+[[proposition]]
+id = "C6"
+statement = "字幕の経路長 18.40 は、読めた遅いコマの印刷 s = 17.93 ではない。曲線の式は印刷されていない"
+strength = "always"
+then = [{ col = "caption_error", op = "<", value = 1e-12 }]
+falsifier = "字幕の 18.40 を印刷 s と同一視したら観測を見直す"

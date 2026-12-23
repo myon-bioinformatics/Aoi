@@ -107,12 +107,21 @@ console.log(JSON.stringify(cases.map(z => {
 
 
 def test_matrix_input_uses_the_shared_disclosure_without_samples(page_html):
-    assert "data-sample=" not in page_html
+    assert "data-sample=" not in page_html   # 📚 the tables to try are only the pull-down at the top of the page
     disclosure = page_html.split('<details data-studio-inspector="table-studio">', 1)[1].split("</details>", 1)[0]
     assert 'id="source" form="heatmap-form"' in disclosure
     assert 'id="table-intermediate-view"' in disclosure
     assert '<button class="ui-button" type="submit" form="heatmap-form">' in disclosure
     assert '[[null,null,null],[null,null,null]]</textarea>' in disclosure
+
+
+def test_tables_to_try_are_the_pull_down_at_the_top(page_html):
+    picker = page_html.index('<p class="library-picker"><label for="table-library">📚 ライブラリから選択</label>')
+    assert page_html.index('<h1 class="ui-title">') < picker < page_html.index('id="heatmap-form"')
+    assert re.findall(r'<option value="([a-z]+)">', page_html[picker:page_html.index("</select>", picker)]) == ["empty", "formulas", "kuku"]
+    tables = json.loads(re.search(r'<script type="application/json" id="table-library-tables">(.*?)</script>', page_html)[1])
+    assert tables["empty"] == "[[null,null,null],[null,null,null]]" and json.loads(tables["kuku"])["z"][8][8] == 81
+    assert json.loads(tables["formulas"])["z"][1][2] == "=SUM(A1:B2)"
 
 
 def test_every_draft_field_has_a_records_key(page_html):

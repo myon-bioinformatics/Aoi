@@ -2,10 +2,12 @@
 import unittest
 
 import json
+import re
 import tempfile
 from pathlib import Path
 
-from dragowing import B_COND, FIGURE_KINDS, figure_fence_html, figure_fence_text, figure_markdown, load_overlap
+from dragowing import (B_COND, FIGURE_KINDS, figure_fence_html, figure_fence_spec, figure_fence_text, figure_markdown,
+                       figure_svg, load_overlap)
 
 
 def body(kind, **args):
@@ -80,6 +82,26 @@ class FigureTextTests(unittest.TestCase):
                 self.assertNotIn("<", text)
                 if kind in ("series", "multi-series", "gif-series", "gif-chain", "needle", "clock"):
                     self.assertTrue(all(len(line) <= 40 for line in text.splitlines()), text)
+
+    def test_every_kind_has_a_transparent_background_by_default(self):
+        """🪟 Paper, plot area and 3D scene are clear in the spec, and the static SVG paints no opaque backdrop."""
+        clear = "rgba(0,0,0,0)"
+        for kind, args in CASES.items():
+            with self.subTest(kind=kind):
+                spec = figure_fence_spec(body(kind, **args))
+                layout = spec["layout"]
+                self.assertEqual((layout["paper_bgcolor"], layout["plot_bgcolor"]), (clear, clear))
+                scenes = [value for key, value in layout.items() if key.startswith("scene")]
+                self.assertEqual([scene["bgcolor"] for scene in scenes], [clear] * len(scenes))
+                if scenes:
+                    continue  # 3D needs the Plotly host; no static SVG
+                rects = re.findall(r'<rect [^>]*fill="([^"]*)"', figure_svg(spec).decode("utf-8"))
+                self.assertEqual(rects[0], clear)  # the paper
+                if kind != "pie":
+                    self.assertEqual(rects[1], clear)  # the plot area, drawn before any mark
+        spec = figure_fence_spec(body("bar", **CASES["bar"]))
+        spec["layout"]["paper_bgcolor"] = "#123456"  # a caller's own background still wins
+        self.assertIn('fill="#123456"', figure_svg(spec).decode("utf-8"))
 
     def test_recorded_kinds_keep_every_value_and_draw_without_a_browser(self):
         """📋 A record another repository produced goes through the same fence: its values are listed exactly as the

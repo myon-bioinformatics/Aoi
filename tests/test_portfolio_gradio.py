@@ -85,13 +85,29 @@ def served_portfolio(root, stage, *, live):
             yield site, runtime
 
 
+def _build_dom_lab_demo(fragment, *, css=""):
+    from html import escape
+    import gradio as gr
+    from pysaiyanweboo import render_document
+
+    document = render_document(trusted_html=fragment, css=css, title="Local DOM lab")
+    iframe = (
+        '<iframe id="dom-lab" title="Local DOM fixture" sandbox="" srcdoc="'
+        + escape(document, quote=True)
+        + '" style="width:100%;height:28rem"></iframe>'
+    )
+    with gr.Blocks(analytics_enabled=False) as demo:
+        gr.HTML(iframe)
+    return demo
+
+
 @unittest.skipUnless(os.getenv("AOI_PORTFOLIO"), "requires the local Portfolio preview")
 class PortfolioGradio(unittest.TestCase):
     def test_saved_code_fragments(self):
         import btk
         from btklib.page_text import page_text
         from playwright.sync_api import expect, sync_playwright
-        from tools.dom_lab import build_demo
+        build_demo = _build_dom_lab_demo
 
         # The historical observations in PSWB are byte-identical to BTK's
         # canonical fixtures. Keep the actual Gradio rendering comparison here.

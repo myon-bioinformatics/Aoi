@@ -66,7 +66,7 @@ uv tool install .   # or: uv tool install git+https://github.com/myon-bioinforma
 dragowing page.html --tag p
 ```
 
-The wheel includes `dragowing.py`, `draglib` and locked standard-library providers under private package paths. Ironmate parses the JSON supplied to `--heatmap` and the JSONL records for FFSS and overlap reports. HTML and SVG work outside the checkout. Copying only `dragowing.py` supports element counting and `--forms`. Case-specific docs, reports and tests are not installed.
+The wheel includes `dragowing.py`, `draglib` and locked standard-library providers under private package paths. Ironmate parses the JSON or 📜 TOON supplied to `--heatmap` / `--range-screen` / `--structure-graph` (and `dragowing-figure` fences) and the JSONL records for FFSS and overlap reports. HTML and SVG work outside the checkout. Copying only `dragowing.py` supports element counting and `--forms`. Case-specific docs, reports and tests are not installed.
 
 For example, after installing the tool:
 
@@ -261,7 +261,7 @@ static HTML fence renderer continues to reject 3D instead of rasterizing it.
 🎨 セルの塗りは値の配色（🌈 パレット・段階・`zmin`/`zmax`）とは別の操作で、🧮 セルを選んで 🎨 塗る / 🧽 消す。塗りは Ironmate の行列 `colors`（`z` と同じ形の `#RRGGBB` か `null`）として `matrix.json`・`matrix.toon`・Excel のセル背景に入り、値・式・CSV・Markdown 表は変わらない。図では値の色の内側の枠、表ではセルの背景になり、転置・上下反転しても元のセルについて行く。
 Excel (`.xlsx`) は数式・行列ラベルを保持する編集用の入出力（1シート・最大4096データセル・2 MB）。既存のPSWB/MAKIMONO Python roomをHTTP(S)上でExcel操作時だけ起動し、固定SHAの[Ironmate](https://github.com/myon-bioinformatics/Ironmate/blob/main/docs/xlsx-exceljs.md#labelled-matrix-interchange)で読み書きする。CSV・Markdown表は従来どおり計算結果/表示順、Excel・`matrix.json` は転置や上下反転の前の編集原本 `{z,x,y}`（TOONにも変換できる通常の構造）である。ExcelのA1は空欄、行・列ラベルはA列と1行目、数値部分のA1はExcelのB2へ変換される。セルの式は範囲参照も相対座標で往復する。循環参照、表外参照・未対応式は拒否する。欠測セルを直接参照した場合のヒートマップのnull伝播はExcelの空白=0とは異なる。Excelで計算されたキャッシュ値は取り込まず、原本の式を評価し直す。絶対参照・他シート・共有/配列式は非対応。
 
-数値行列から同じシーンを CLI で生成するには `python -S dragowing.py --heatmap matrix.json > scene.json`。
+数値行列から同じシーンを CLI で生成するには `python -S dragowing.py --heatmap matrix.json > scene.json`。📜 `matrix.toon` も読め、`--to toon` で TOON を書く（🔢 要素数も同じ）。
 `heatmap_scene(source)` が数値行列・Plotly heatmap から編集用シーンへの正規変換口。原本を保持し、編集用の値と軸ラベルは独立したコピーにする。軸ラベルが未指定または null の場合は位置番号を使用する。
 
 ### 3D 空間図で複数の軌跡を同時に追う

@@ -50,6 +50,19 @@ def test_count_elements_limits_tags():
     }
 
 
+def test_counts_as_toon_and_to_only_for_data():
+    """🔢 要素数を 📜 TOON で。--to toon は HTML を書くモードでは使えない。"""
+    import dragowing as dw
+    result = subprocess.run([sys.executable, "-I", "-S", str(ROOT / "dragowing.py"), "-", "--to", "toon"],
+                            input="<p>a</p><img><p>b</p>", text=True, capture_output=True, cwd=ROOT, timeout=20)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "img: 1\np: 2\n"
+    assert dw._json_structure().parse_json_or_toon(result.stdout) == {"img": 1, "p": 2}
+    refused = subprocess.run([sys.executable, "-I", "-S", str(ROOT / "dragowing.py"), "--range-screen", "-", "--to", "toon"],
+                             input="{}", text=True, capture_output=True, cwd=ROOT, timeout=20)
+    assert refused.returncode == 2 and "--to toon" in refused.stderr
+
+
 # ==== 📊 FFSS の記録 → 静止の図（tests/ffss_records.jsonl は FFSS main a4e0c3f の run E30・E31・E32 --jsonl から図に使う run だけ）
 
 FFSS_RECORDS = ROOT / "tests" / "ffss_records.jsonl"

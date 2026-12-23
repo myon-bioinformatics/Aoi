@@ -40,6 +40,8 @@ def test_built_distribution_outside_checkout(tmp_path):
         "vendor/sakanalytics/LICENSE": "draglib/_saka_backend/LICENSE",
         "vendor/ironmate/ironlib/json_structure.py": "draglib/_iron_backend/ironlib/json_structure.py",
         "vendor/ironmate/LICENSE": "draglib/_iron_backend/LICENSE",
+        **{f"vendor/ironmate/toon_format/{name}": f"draglib/_iron_backend/toon_format/{name}"
+           for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py", "LICENSE")},
         "vendor/ssislib/spatial_paths.py": "draglib/_ssis_backend/spatial_paths.py",
     }
     required = ["dragowing.py", "draglib/__init__.py"]
@@ -83,6 +85,10 @@ with tempfile.TemporaryDirectory() as directory:
     assert overlap_result["regions"] == [dict(name="外", bits=[], count=1, unit_index=[0])]
     assert Path(sys.modules["dragowing_finite_partition"].__file__).resolve().is_relative_to(target)
     assert Path(sys.modules["dragowing_json_structure"].__file__).resolve().is_relative_to(target)
+    scene = source.with_name("scene.toon")
+    scene.write_text(dw._json_structure().dump_toon({"z": [[1, None]]}), encoding="utf-8")
+    assert dw.read_json_or_toon(str(scene)) == {"z": [[1, None]]}
+    assert Path(sys.modules["toon_format"].__file__).resolve().is_relative_to(target)
     source.write_text(json.dumps(dict(id="E34", run="none", step=1)))
     assert dw.read_ffss(source)[("E34", "none")][0]["step"] == 1
 print(json.dumps([hashlib.sha256(svg).hexdigest(), html], ensure_ascii=False))

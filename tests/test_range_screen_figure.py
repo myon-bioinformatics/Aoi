@@ -73,6 +73,18 @@ def test_standalone_cli_reads_record_from_stdin(tmp_path):
     assert match
     assert json.loads(match[1]) == range_screen_figure(REPORT)
 
+def test_standalone_cli_reads_toon_record(tmp_path):
+    """📜 the same record written as TOON draws the same figure."""
+    import dragowing as dw
+    source = tmp_path / "report.toon"
+    source.write_text(dw._json_structure().dump_toon(REPORT), encoding="utf-8")
+    result = subprocess.run([sys.executable, "-I", "-S", str(ROOT / "dragowing.py"), "--range-screen", str(source)],
+                            text=True, encoding="utf-8", capture_output=True, cwd=tmp_path, timeout=20)
+    assert result.returncode == 0, result.stderr
+    match = re.search(r'<script type="application/json" id="range-screen-data">(.*?)</script>', result.stdout, re.S)
+    assert match and json.loads(match[1]) == range_screen_figure(REPORT)
+
+
 def test_candidate_enclosures_keep_open_endpoints_order_and_missing_bounds():
     report = copy.deepcopy(REPORT)
     report["candidates"] += [

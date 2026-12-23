@@ -39,6 +39,10 @@ SOURCES["vendor/ssislib/spatial_paths.py"] = ("myon-bioinformatics/SciSeqInfSuit
 for path in ("LICENSE", "ironlib/__init__.py", "ironlib/xlsx_spec.py", "ironlib/xlsx_ooxml.py",
              "ironlib/xml_structure.py", "ironlib/delimited.mjs", "ironlib/json_structure.py"):
     SOURCES[f"vendor/ironmate/{path}"] = ("myon-bioinformatics/Ironmate", path)
+# 📜 the TOON codec json_structure.py finds beside its ironlib (Ironmate's pin of toon-format/toon-python)
+for path in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py"):
+    SOURCES[f"vendor/ironmate/toon_format/{path}"] = ("toon-format/toon-python", f"src/toon_format/{path}")
+SOURCES["vendor/ironmate/toon_format/LICENSE"] = ("toon-format/toon-python", "LICENSE")
 # 🌡️ the heatmap page (scripts/build_heatmap_page.py) builds its sheet, controls and browser modules from it under python -S
 SETUP_NODE = "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0"
 SETUP_UV = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2"

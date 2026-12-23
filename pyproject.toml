@@ -46,7 +46,7 @@ include-package-data = false
 "draglib._cli_backend" = ["LICENSE"]
 "draglib._partition_backend" = ["LICENSE"]
 "draglib._saka_backend" = ["LICENSE"]
-"draglib._iron_backend" = ["LICENSE", "ironlib/json_structure.py"]
+"draglib._iron_backend" = ["LICENSE", "ironlib/json_structure.py", "toon_format/*.py", "toon_format/LICENSE"]
 
 [tool.uv]
 # uv run / uv sync uses the checkout; uv tool install builds the explicit distribution above.

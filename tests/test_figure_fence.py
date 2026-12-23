@@ -254,6 +254,33 @@ class FigureFenceTests(unittest.TestCase):
             with self.subTest(source=source[:120]), self.assertRaises(ValueError):
                 figure_fence_spec(source)
 
+    def test_toon_fence_is_the_same_record(self):
+        """📜 a fence written as TOON (Ironmate's dump_toon) builds, draws and prints the same figure as its JSON."""
+        import random
+        import dragowing as dw
+        rng = random.Random()
+        value = lambda: rng.uniform(1, 10) * 10 ** -rng.randint(1, 12)
+        cases = [("series", dict(x=[0, 1, 2], y=[value(), None, value()], title="観測")),
+                 ("multi-series", dict(series=[{"name": "上", "x": [0, 1], "y": [value(), value()]},
+                                               {"name": "下", "x": [0, 1], "y": [None, value()]}])),
+                 ("matrix", dict(x=["A", "B"], y=["X"], z=[[value(), None]])),
+                 ("bar", dict(labels=["前", "後"], values=[value(), value()], value_suffix=" 秒"))]
+        for kind, args in cases:
+            with self.subTest(kind=kind):
+                body = self.body(kind, args)
+                toon = dw._json_structure().dump_toon({"kind": kind, "args": args})
+                self.assertFalse(toon.lstrip().startswith("{"))
+                self.assertEqual(figure_fence_spec(toon), figure_fence_spec(body))
+                self.assertEqual(figure_fence_html(toon), figure_fence_html(body))
+                self.assertEqual(figure_fence_text(toon), figure_fence_text(body))
+        for source in ("kind: bar\nkind: graph\nargs:\n  labels[1]: x\n  values[1]: 1\n",
+                       "kind: bar\nargs:\n  labels[2]: x\n  values[1]: 1\n",
+                       "kind: raw\nargs:\n  labels[1]: x\n",
+                       "kind: bar\nargs:\n  labels[1]: x\n  values[1]: NaN\n",
+                       '{"kind": "bar", "args": }'):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                figure_fence_spec(source)
+
     def test_line_charts_move_x_with_one_scroll_strip_and_no_script(self):
         """🎚️ series / multi-series: x moves by native scrolling (scroll-snap), not by buttons."""
         ys = [[0, 28.347, 48.658, 63.212, 73.640, 81.112, 86.466, 90.303, 93.052, 95.021, 96.433],

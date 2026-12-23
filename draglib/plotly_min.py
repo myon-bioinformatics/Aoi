@@ -441,7 +441,8 @@ def _svg(fig: Figure, width=None, height=None, *, id_prefix='') -> str:
     for t in fig.data:  # automargin: long category labels on the left
         ref = _axis_key(t.get('yaxis', 'y'))
         if lay.get(ref, {}).get('automargin') and t['type'] != 'sankey':
-            labels = [v for v in t.get('y', []) if isinstance(v, str)] + list(lay[ref].get('categoryarray', []))
+            labels = ([v for v in t.get('y', []) if isinstance(v, str)] + list(lay[ref].get('categoryarray', []))
+                      + [str(v) for v in lay[ref].get('ticktext', [])])   # rows named by ticktext over numeric positions
             m['l'] = max(m['l'], max((_text_width(v, svg.size) for v in labels), default=0) + 40)
     box = (m['l'], m['t'], w - m['l'] - m['r'], h - m['t'] - m['b'])
     title = lay.get('title', {}) if isinstance(lay.get('title'), dict) else {'text': lay.get('title', '')}

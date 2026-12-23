@@ -546,8 +546,6 @@ def _assert_sentinel_gate(job):
 
 
 def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job():
-    import pytest
-
     job = _job('test')
     _assert_sentinel_gate(job)
     assert ".test-deps/" in (WORKFLOWS_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
@@ -571,7 +569,7 @@ def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job():
              "repository: myon-bioinformatics/Err-o-RoadRunner\n          ref: v1")):
         mutated = job.replace(old, new)
         assert mutated != job, old
-        with pytest.raises((AssertionError, StopIteration)):
+        with unittest.TestCase().assertRaises((AssertionError, StopIteration)):
             _assert_sentinel_gate(mutated)
 
 

@@ -1118,7 +1118,7 @@
       "import_sites": 6
     },
     "pytest": {
-      "attribute_uses": 1794,
+      "attribute_uses": 1796,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1129,11 +1129,11 @@
         "fixture": 56,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 388,
+        "mark.parametrize": 389,
         "mark.skipif": 20,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 754,
+        "raises": 755,
         "skip": 7
       },
       "by_tree": {
@@ -1147,7 +1147,7 @@
           "import_sites": 1
         },
         "blueprobe": {
-          "attribute_uses": 107,
+          "attribute_uses": 108,
           "attributes": {
             "ExitCode.OK": 1,
             "ExitCode.TESTS_FAILED": 1,
@@ -1156,7 +1156,7 @@
             "fixture": 4,
             "hookimpl": 1,
             "importorskip": 6,
-            "mark.parametrize": 46,
+            "mark.parametrize": 47,
             "mark.usefixtures": 3,
             "raises": 39
           },
@@ -1211,7 +1211,7 @@
           "import_sites": 32
         },
         "queryu": {
-          "attribute_uses": 131,
+          "attribute_uses": 132,
           "attributes": {
             "ExitCode.OK": 5,
             "ExitCode.TESTS_FAILED": 2,
@@ -1219,7 +1219,7 @@
             "fail": 9,
             "fixture": 4,
             "mark.parametrize": 29,
-            "raises": 76
+            "raises": 77
           },
           "dynamic_import_sites": 1,
           "files": 10,
@@ -1428,7 +1428,7 @@
         "fail": 1,
         "fixture": 1,
         "importorskip": 1,
-        "mark.parametrize": 16,
+        "mark.parametrize": 17,
         "raises": 13
       },
       "dynamic_lines": [],
@@ -3120,7 +3120,7 @@
         "raises": 1
       },
       "dynamic_lines": [
-        535
+        541
       ],
       "file": "queryu/tests/test_queryu_ask.py",
       "import_sites": 1,
@@ -3155,7 +3155,7 @@
     {
       "attributes": {
         "mark.parametrize": 3,
-        "raises": 21
+        "raises": 22
       },
       "dynamic_lines": [],
       "file": "queryu/tests/test_queryu_post.py",

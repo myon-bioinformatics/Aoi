@@ -668,343 +668,343 @@
           "qual": "numpy",
           "name": "zeros",
           "file": "queryu/queryulib/suggest.py",
-          "line": 97
+          "line": 99
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "float32",
           "file": "queryu/queryulib/suggest.py",
-          "line": 97
+          "line": 99
         },
         {
           "op": "call",
           "qual": "numpy.zeros",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 97
+          "line": 99
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "log",
           "file": "queryu/queryulib/suggest.py",
-          "line": 101
+          "line": 103
         },
         {
           "op": "call",
           "qual": "numpy.log",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 101
+          "line": 103
         },
         {
           "op": "dunder",
           "qual": "numpy.zeros()",
           "name": "__setitem__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 101
+          "line": 103
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "asarray",
           "file": "queryu/queryulib/suggest.py",
-          "line": 104
+          "line": 106
         },
         {
           "op": "call",
           "qual": "numpy.asarray",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 104
+          "line": 106
         },
         {
           "op": "dunder",
           "qual": "numpy.asarray()",
           "name": "__radd__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 105
+          "line": 107
         },
         {
           "op": "dunder",
           "qual": "numpy.asarray().__radd__",
           "name": "__rtruediv__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 105
+          "line": 107
         },
         {
           "op": "dunder",
           "qual": "numpy.log()",
           "name": "__add__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 105
+          "line": 107
         },
         {
           "op": "dunder",
           "qual": "numpy.zeros()",
           "name": "__mul__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 106
+          "line": 108
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "linalg",
           "file": "queryu/queryulib/suggest.py",
-          "line": 74
+          "line": 76
         },
         {
           "op": "getattr",
           "qual": "numpy.linalg",
           "name": "norm",
           "file": "queryu/queryulib/suggest.py",
-          "line": 74
+          "line": 76
         },
         {
           "op": "call",
           "qual": "numpy.linalg.norm",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 74
+          "line": 76
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "divide",
           "file": "queryu/queryulib/suggest.py",
-          "line": 75
+          "line": 77
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "zeros_like",
           "file": "queryu/queryulib/suggest.py",
-          "line": 75
+          "line": 77
         },
         {
           "op": "call",
           "qual": "numpy.zeros_like",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 75
+          "line": 77
         },
         {
           "op": "dunder",
           "qual": "numpy.linalg.norm()",
           "name": "__gt__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 75
+          "line": 77
         },
         {
           "op": "call",
           "qual": "numpy.divide",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 75
+          "line": 77
         },
         {
           "op": "getattr",
           "qual": "numpy.zeros_like()",
           "name": "mean",
           "file": "queryu/queryulib/suggest.py",
-          "line": 108
+          "line": 110
         },
         {
           "op": "call",
           "qual": "numpy.zeros_like().mean",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 108
+          "line": 110
         },
         {
           "op": "dunder",
           "qual": "numpy.zeros_like()",
           "name": "__sub__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 109
+          "line": 111
         },
         {
           "op": "getattr",
           "qual": "numpy.zeros_like().__sub__",
           "name": "shape",
           "file": "queryu/queryulib/suggest.py",
-          "line": 110
+          "line": 112
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "any",
           "file": "queryu/queryulib/suggest.py",
-          "line": 110
+          "line": 112
         },
         {
           "op": "call",
           "qual": "numpy.any",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 110
+          "line": 112
         },
         {
           "op": "getattr",
           "qual": "numpy.linalg",
           "name": "svd",
           "file": "queryu/queryulib/suggest.py",
-          "line": 111
+          "line": 113
         },
         {
           "op": "call",
           "qual": "numpy.linalg.svd",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 111
+          "line": 113
         },
         {
           "op": "dunder",
           "qual": "numpy.linalg.svd()",
           "name": "__iter__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 111
+          "line": 113
         },
         {
           "op": "getattr",
           "qual": "numpy.linalg.svd()[]",
           "name": "shape",
           "file": "queryu/queryulib/suggest.py",
-          "line": 112
+          "line": 114
         },
         {
           "op": "dunder",
           "qual": "numpy.linalg.svd()[]",
           "name": "__getitem__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 113
+          "line": 115
         },
         {
           "op": "getattr",
           "qual": "numpy.linalg.svd()[].__getitem__",
           "name": "T",
           "file": "queryu/queryulib/suggest.py",
-          "line": 113
+          "line": 115
         },
         {
           "op": "getattr",
           "qual": "numpy.linalg.svd()[].__getitem__.T",
           "name": "astype",
           "file": "queryu/queryulib/suggest.py",
-          "line": 113
+          "line": 115
         },
         {
           "op": "call",
           "qual": "numpy.linalg.svd()[].__getitem__.T.astype",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 113
+          "line": 115
         },
         {
           "op": "dunder",
           "qual": "numpy.zeros_like().__sub__",
           "name": "__matmul__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 143
+          "line": 145
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "sign",
           "file": "queryu/queryulib/suggest.py",
-          "line": 118
+          "line": 120
         },
         {
           "op": "call",
           "qual": "numpy.sign",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 118
+          "line": 120
         },
         {
           "op": "dunder",
           "qual": "numpy.sign()",
           "name": "__eq__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 119
+          "line": 121
         },
         {
           "op": "dunder",
           "qual": "numpy.sign()",
           "name": "__setitem__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 119
+          "line": 121
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "abs",
           "file": "queryu/queryulib/suggest.py",
-          "line": 120
+          "line": 122
         },
         {
           "op": "call",
           "qual": "numpy.abs",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 120
+          "line": 122
         },
         {
           "op": "getattr",
           "qual": "numpy.abs()",
           "name": "mean",
           "file": "queryu/queryulib/suggest.py",
-          "line": 120
+          "line": 122
         },
         {
           "op": "call",
           "qual": "numpy.abs().mean",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 120
+          "line": 122
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "packbits",
           "file": "queryu/queryulib/suggest.py",
-          "line": 121
+          "line": 123
         },
         {
           "op": "dunder",
           "qual": "numpy.sign()",
           "name": "__gt__",
           "file": "queryu/queryulib/suggest.py",
-          "line": 121
+          "line": 123
         },
         {
           "op": "call",
           "qual": "numpy.packbits",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 121
+          "line": 123
         },
         {
           "op": "getattr",
           "qual": "numpy.sign()",
           "name": "astype",
           "file": "queryu/queryulib/suggest.py",
-          "line": 122
+          "line": 124
         },
         {
           "op": "getattr",
           "qual": "numpy",
           "name": "int8",
           "file": "queryu/queryulib/suggest.py",
-          "line": 122
+          "line": 124
         },
         {
           "op": "call",
           "qual": "numpy.sign().astype",
           "name": "",
           "file": "queryu/queryulib/suggest.py",
-          "line": 122
+          "line": 124
         },
         {
           "op": "getattr",

@@ -213,6 +213,30 @@
       "files": 1,
       "import_sites": 1
     },
+    "gradio": {
+      "attribute_uses": 2,
+      "attributes": {
+        "Blocks": 1,
+        "HTML": 1
+      },
+      "by_tree": {
+        "tests": {
+          "attribute_uses": 2,
+          "attributes": {
+            "Blocks": 1,
+            "HTML": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 2,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 1
+    },
     "httpx": {
       "attribute_uses": 3,
       "attributes": {
@@ -1029,7 +1053,7 @@
       "import_sites": 2
     },
     "pysaiyanweboo": {
-      "attribute_uses": 27,
+      "attribute_uses": 28,
       "attributes": {
         "add_back_nav": 1,
         "bundle_css": 1,
@@ -1039,7 +1063,7 @@
         "css_source": 2,
         "js_source": 3,
         "module_script": 4,
-        "render_document": 1,
+        "render_document": 2,
         "scroll_html": 1,
         "select": 1,
         "stat_tiles": 1,
@@ -1070,6 +1094,15 @@
           "dynamic_import_sites": 0,
           "files": 3,
           "import_sites": 5
+        },
+        "tests": {
+          "attribute_uses": 1,
+          "attributes": {
+            "render_document": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
         }
       },
       "declared": [
@@ -1081,8 +1114,8 @@
       ],
       "distinct_attributes": 15,
       "dynamic_import_sites": 0,
-      "files": 3,
-      "import_sites": 5
+      "files": 4,
+      "import_sites": 6
     },
     "pytest": {
       "attribute_uses": 1794,
@@ -3863,6 +3896,17 @@
     },
     {
       "attributes": {
+        "Blocks": 1,
+        "HTML": 1
+      },
+      "dynamic_lines": [],
+      "file": "tests/test_portfolio_gradio.py",
+      "import_sites": 1,
+      "package": "gradio",
+      "tree": "tests"
+    },
+    {
+      "attributes": {
         "sync_api.TimeoutError": 1,
         "sync_api.expect": 15,
         "sync_api.sync_playwright": 3
@@ -3871,6 +3915,16 @@
       "file": "tests/test_portfolio_gradio.py",
       "import_sites": 4,
       "package": "playwright",
+      "tree": "tests"
+    },
+    {
+      "attributes": {
+        "render_document": 1
+      },
+      "dynamic_lines": [],
+      "file": "tests/test_portfolio_gradio.py",
+      "import_sites": 1,
+      "package": "pysaiyanweboo",
       "tree": "tests"
     },
     {

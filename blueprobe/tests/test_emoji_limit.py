@@ -18,7 +18,7 @@ class EmojiLimit(unittest.TestCase):
         self.assertTrue(truncated(text))
         for i in range(len(text)):
             self.assertFalse(truncated(text[:i] + text[i + 1:]))
-        provider = blueprobe._xprobe()
+        provider = blueprobe._vendored()
         case = dict(id="emoji-limit-1", category="html", value=text, reason="truncated after 1 emoji")
         wire = provider.corpus_to_json([case], jsonl=True)
         fixture = Path(__file__).with_name("emoji_limit.jsonl")

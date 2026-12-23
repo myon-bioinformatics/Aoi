@@ -22,6 +22,9 @@ ACCEPTED = {
     "AGENTS.md",  # 📜 the parent's canonical template
     "vendor/xprobe.py",
     "tests/cases/emoji_corpus.txt",  # xprobe's emoji corpus fixture
+    "vendor/ironlib/json_structure.py",  # 📜 Ironmate's JSON/TOON reader and writer
+    *(f"vendor/toon_format/{name}" for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py",
+                                                 "_text.py", "LICENSE")),  # 📜 its pinned codec
 }  # Locked destinations; own sources follow main.
 ACTION_PINS = {
     "actions/setup-node": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0",
@@ -45,6 +48,9 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     row = rows["vendor/xprobe.py"]
     assert (row["repository"], row["source"]) == ("myon-bioinformatics/xprobe", "xprobe.py")
     assert row["ref"] == "main"  # 🔁 own sources follow main
+    row = rows["vendor/ironlib/json_structure.py"]
+    assert (row["repository"], row["source"], row["ref"]) == ("myon-bioinformatics/Ironmate", "ironlib/json_structure.py", "main")
+    assert {rows[d]["commit"] for d in rows if d.startswith("vendor/toon_format/")} == {"536a508d486847cb01ec1869cf21d1f7556b0db0"}
 
 
 # ==== parent pins: local rollout contract; adopted vendor locks are deliberately independent

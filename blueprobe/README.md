@@ -39,22 +39,28 @@ BlueProbe is an observation and extraction tool that reads fetched web pages (HT
 
 | 🧰 | `python blueprobe.py …` | Python |
 |---|---|---|
-| 🔎 | `URL` · `--classify HTML` · `--source NAME --cache DIR` | `classify_document()`, `inspect()` |
-| 🏷️ | `names PAGE [--format json]` | `blueprobe.names.observe()` |
-| 🧭 | `headings PAGE [--format json]` | `blueprobe.headings.observe()` |
-| 🔗 | `references PAGE [--format json] [--strict]` | `blueprobe.references.observe()` |
-| 🔍 | `structure BEFORE AFTER [--format json] [--strict]` | `blueprobe.structure.compare()` |
-| 🔗 | `assets PAGE --url URL [--manifest FILE] [--strict]` | `blueprobe.assets.observe()` |
-| 📜 | `scripts PAGE [--format json]` | `blueprobe.scripts.observe()` |
-| 📖 | `content PAGE [--selector CSS] [--format json] [--strict]` | `blueprobe.content.observe()` |
-| 💠 | `marks PAGE [--format json]` | `blueprobe.marks.observe()` |
-| 😀 | `emoji PAGE [--url URL] [--format json]` | `blueprobe.emoji.observe()` |
-| 🌐 | `web DIR [--source-root DIR]` | `blueprobe.web.observe()` |
-| 🧼 | `hygiene PAGE [--part css\|html\|scripts]` | `observe_css_hygiene()` · `observe_html_hygiene()` · `observe_inline_scripts()` |
+| 🔎 | `URL` · `--classify HTML` [--format toon] · `--source NAME --cache DIR` | `classify_document()`, `inspect()` |
+| 🏷️ | `names PAGE [--format json|toon]` | `blueprobe.names.observe()` |
+| 🧭 | `headings PAGE [--format json|toon]` | `blueprobe.headings.observe()` |
+| 🔗 | `references PAGE [--format json|toon] [--strict]` | `blueprobe.references.observe()` |
+| 🔍 | `structure BEFORE AFTER [--format json|toon] [--strict]` | `blueprobe.structure.compare()` |
+| 🔗 | `assets PAGE --url URL [--manifest FILE] [--format json\|toon] [--strict]` | `blueprobe.assets.observe()` |
+| 📜 | `scripts PAGE [--format json|toon]` | `blueprobe.scripts.observe()` |
+| 📖 | `content PAGE [--selector CSS] [--format json|toon] [--strict]` | `blueprobe.content.observe()` |
+| 💠 | `marks PAGE [--format json|toon]` | `blueprobe.marks.observe()` |
+| 😀 | `emoji PAGE [--url URL] [--format json|toon]` | `blueprobe.emoji.observe()` |
+| 🌐 | `web DIR [--source-root DIR] [--format toon]` | `blueprobe.web.observe()` |
+| 🧼 | `hygiene PAGE [--part css\|html\|scripts] [--format toon]` | `observe_css_hygiene()` · `observe_html_hygiene()` · `observe_inline_scripts()` |
 
 The entry point for organizing coordinates and interaction history of saved web screens without a browser is
 [`python blueprobe.py web`](docs/web-portability.md). It can also build a hash list of Dart/Kotlin/Swift sources and
 build settings. Parsing saved observations is kept distinct from verifying execution of the current implementation.
+
+📜 TOON: every JSON report above also prints as TOON (`--format toon`), and a hand-fed capture (`PAGE.json` or `PAGE.toon`) or `--manifest` may be JSON or TOON. Ironmate's vendored `vendor/ironlib/json_structure.py` (`dump_toon`, `parse_json_or_toon`) is the only reader and writer.
+
+```sh
+python blueprobe.py headings capture.toon --format toon
+```
 
 This repository was split out from the [Aoi](https://github.com/myon-bioinformatics/Aoi) subproject [`blueprobe/`](https://github.com/myon-bioinformatics/Aoi/tree/main/blueprobe) (see "Relationship with Aoi" below).
 
@@ -165,6 +171,7 @@ consumers. This adds no SNS-specific parser or second HTML tree.
 | `docs/antipatterns.md` | Failures likely to recur, and the commitments against them |
 | `tests/cases/*.jsonl` | Corpus of notation variants (same id / category / value / reason format as xprobe) |
 | `tests/test_*.py` | One file per purpose: `test_blueprobe.py` (core, CLI), `_dom`, `_observations` (the `observation-test` group), `_npb_<source>` (one per `probelib/` source), `_html_source` / `_html_compare` / `_html_parity` (saved-HTML supplier, NPB comparison, Lexbor oracle). `test_fleet.py` (vendor lock, parent pins, benchmark `-O` guard) calls the parent's shared checks and keeps the name its sibling repositories use |
+| `vendor/ironlib/json_structure.py` · `vendor/toon_format/` | 📜 Ironmate's JSON/TOON reader and writer and its pinned codec (toon-format/toon-python), byte for byte at the commits in `vendor.lock.json`; loaded only for TOON |
 | `vendor/fleet_check.py` | The parent's shared contract checks, byte for byte at the commit in `vendor.lock.json` (test-only; `test_fleet.py` loads it by file path) |
 
 Sources for NPB (Nippon Professional Baseball) are collected in "NPB (professional baseball) sources" later on.

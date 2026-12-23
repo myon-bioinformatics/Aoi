@@ -34,6 +34,14 @@ DRAgoWing は、渡された数値・節点・辺を図にする標準ライブ�
 | 関係・対応・中心と周辺・列配置 | `graph_figure`、座標用の `graph_spine_positions` / `graph_lane_positions` | `graph` |
 | 行列の値を高さとして表示 | `grid_height_figure` | `grid-height` |
 | 基準点と図形要素による 2D/3D 空間描写（座標計算は SSIS） | `spatial_figure` | `spatial` |
+| 表の行の XYZ 座標（3D） | `xyz_rows_figure`（区切り文字のテキストは `xyz_figure`） | `xyz` |
+| SSIS の構造グラフ（実測座標と渡された接触・主鎖、3D） | `structure_figure` | `structure` |
+| SSIS の接触距離の分布 | `contact_distance_figure` | `contact-distance` |
+| 条件の重なり（2^n 領域の格子） | `grid_figure` | `region-grid` |
+| 条件の重なりの内訳（積み上げ棒） | `breakdown_figure` | `region-breakdown` |
+| 得点順位 × 失点順位の軌跡 | `trajectory_figure` | `rank-trajectory` |
+| 球団 × 年の色分け | `heatmap_figure` | `team-heatmap` |
+| PythDRagoras の範囲スクリーニングの記録 | `range_screen_figure` | `range-screen` |
 
 単一・複数の系列は同じ系列構築処理、単独・積み上げ棒は同じ棒の構築処理を使います。
 中心付きの図や前後の対応図も `graph` の配置・表示設定です。

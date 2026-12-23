@@ -2,7 +2,7 @@
   "schema": "btk-evidence-gif/2",
   "gif": "heatmap.gif",
   "bytes": 283850,
-  "sha256": "70684424103622cd5f87a756a752359c0640b264c7c96c864c9af4bbf36df36b",
+  "sha256": "f60cc92486c4e1d1fe5a209f0c21ead2e3cc23ef1fb5143de0aa44bb4450fa17",
   "frames": 31,
   "canvas": "720x512",
   "browser": "chromium 159.0.8154.58",
@@ -11,7 +11,7 @@
     "path": "/usr/bin/google-chrome"
   },
   "recorded": "2026-12-23",
-  "commit": "ac1ab64b90e8c09f3e5949730db9e7d8f5eded30",
+  "commit": "0995f3f086bf9867d7a2a27aa8a96eb3f21adaca",
   "stills": {
     "dir": null,
     "files": []
@@ -28,12 +28,12 @@
     "merged": 0,
     "buckets": 11263,
     "overBudget": false,
-    "encodeMs": 180,
+    "encodeMs": 256,
     "images": 25,
     "reused": 6,
     "patches": 0,
     "synthesized": 0,
-    "capture_s": 16.8
+    "capture_s": 17.6
   },
   "limits": {
     "colors": 255,

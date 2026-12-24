@@ -1,6 +1,6 @@
 """DRAgoWing 単独リポジトリ用。サイクルデータと QueRyu は Aoi に残す（AOI_ROOT）。
 
-単体・Aoi subtree ともに checkout root の dragowing.py と draglib を正規 import する。
+単体・Aoi subtree ともに checkout root の dragowing.py と dragolib を正規 import する。
 """
 import importlib.util, os, sys
 from pathlib import Path

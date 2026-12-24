@@ -115,3 +115,33 @@ def test_candidate_enclosure_does_not_guess_missing_endpoint_metadata():
     report["candidates"][0]["value"] = {"lower": 0, "upper": 1}
     with pytest.raises(ValueError, match="recorded candidate interval"):
         range_screen_figure(report)
+
+
+def test_row_labels_fit_in_the_still_image():
+    """The rows are named by ticktext over numeric positions; the still SVG widens its left margin for them as Plotly's
+    automargin does, so a long (or wide-character) row name is not cut off at the image's edge."""
+    from dragowing import figure_svg, static_svg
+    report = copy.deepcopy(REPORT)
+    report["active"][0]["id"] = "絶対零度の下限という長い名前"
+    svg = figure_svg(range_screen_figure(report)).decode("utf-8")
+    found = re.search(r'<text x="([0-9.]+)"[^>]*text-anchor="end"[^>]*font-size="([0-9.]+)"[^>]*>(絶対零度[^<]*)</text>', svg)
+    assert found, svg[:400]
+    right, size, label = float(found[1]), float(found[2]), found[3]
+    assert right - static_svg()._text_width(label, size) >= 0
+
+
+def test_every_status_of_the_horizontal_legend_is_inside_the_still_image():
+    """The figure asks for a horizontal legend under the plot; the still SVG lays its entries side by side below the axis
+    title (wrapping at the plot's width) instead of stacking them off the bottom edge."""
+    from dragowing import figure_svg
+    report = copy.deepcopy(REPORT)
+    report["candidates"] = [{"value": -300, "status": "rejected", "violated_hard": ["lower"], "outside_typical": []},
+                            {"value": 50, "status": "outside_reference", "violated_hard": [], "outside_typical": ["reference"]},
+                            {"value": 20, "status": "not_excluded", "violated_hard": [], "outside_typical": []}]
+    svg = figure_svg(range_screen_figure(report)).decode("utf-8")
+    height = float(re.search(r'<svg[^>]* height="([0-9.]+)"', svg)[1])
+    at = {name: (float(x), float(y)) for x, y, name in
+          re.findall(r'<text x="([0-9.]+)" y="([0-9.]+)"[^>]*>(rejected|outside_reference|not_excluded|degC)</text>', svg)}
+    assert set(at) == {"rejected", "outside_reference", "not_excluded", "degC"}
+    assert all(at["degC"][1] < y < height for name, (_, y) in at.items() if name != "degC")
+    assert at["rejected"][1] == at["outside_reference"][1] and at["rejected"][0] < at["outside_reference"][0]

@@ -1,14 +1,14 @@
 """DRAgoWing は Aoi の兄弟サブプロジェクト（pythdragoras など）と Aoi の scripts/ を import しない。
 
 使ってよいのは、標準ライブラリ、pytest、このリポジトリの
-モジュール（checkout root の dragowing.py と draglib）だけ。
+モジュール（checkout root の dragowing.py と dragolib）だけ。
 既知の例外は KNOWN_EXCEPTIONS に (ファイル, 対象) で書く。
 例外が使われなくなったら、このテストが落ちるので消す。Aoi の dragowing/ でも同じ結果になる。
 """
 import subprocess, sys
 from pathlib import Path
 
-from draglib import load_vendored
+from dragolib import load_vendored
 
 ROOT = Path(__file__).resolve().parents[1]
 fleet = load_vendored("dragowing_fleet_check", "vendor/fleet_check.py")
@@ -30,8 +30,8 @@ KNOWN_EXCEPTIONS = {
     ("vendor/ironmate/ironlib/xml_structure.py", "import:ironlib"),
     # 📜 json_structure's own CLI (ironmate.py toon); DRAgoWing calls only its readers and dump_toon.
     ("vendor/ironmate/ironlib/json_structure.py", "import:ironlib"),
-    # 🖼️ plotly.py is only a reference for plotly_min's figure JSON; the test skips when it is absent.
-    ("tests/test_plotly_min.py", "import:plotly"),
+    # 🖼️ plotly.py is only a reference for static_svg's figure JSON; the test skips when it is absent.
+    ("tests/test_static_svg.py", "import:plotly"),
     # The locked pages dependency is used only by the heatmap builder and its direct regression.
     ("scripts/build_heatmap_page.py", "import:pysaiyanweboo"),
     # Shared inspector from the same locked pages package; not Aoi’s sibling checkout.
@@ -65,10 +65,10 @@ KNOWN_EXCEPTIONS = {
 
 def _local_modules():
     names = {p.stem for p in ROOT.glob("*.py")} | {p.stem for p in (ROOT / "tests").glob("*.py")}
-    # dragowing.py と draglib/・reports/ は同梱。
+    # dragowing.py と dragolib/・reports/ は同梱。
     names.add("dragowing")
-    if (ROOT / "draglib").is_dir():
-        names.add("draglib")
+    if (ROOT / "dragolib").is_dir():
+        names.add("dragolib")
     if (ROOT / "reports").is_dir():
         names.add("reports")
     return names
@@ -114,7 +114,7 @@ def test_stdlib_entry_does_not_eagerly_import_optional_engines(tmp_path):
         f"sys.path.insert(0, {str(ROOT)!r})\n"
         "import dragowing\n"
         "assert callable(dragowing.render_report)\n"
-        "assert not any(name == 'draglib' or name.startswith('draglib.') for name in sys.modules)\n"
+        "assert not any(name == 'dragolib' or name.startswith('dragolib.') for name in sys.modules)\n"
         "assert 'polars' not in sys.modules and 'numpy' not in sys.modules\n"
         "print('scientific engines absent')\n"
     )
@@ -129,7 +129,7 @@ def test_canonical_dragowing_import_has_no_synthetic_package(tmp_path):
         "import sys, importlib.util; import dragowing; "
         "assert dragowing.__name__ == 'dragowing'; "
         "assert not hasattr(dragowing, '__path__'); "
-        "assert importlib.util.find_spec('draglib.overlap') is None; "
+        "assert importlib.util.find_spec('dragolib.overlap') is None; "
         "assert 'dragowing.dragowing' not in sys.modules; "
         "assert '_dragowing_alpha' not in sys.modules"
     )

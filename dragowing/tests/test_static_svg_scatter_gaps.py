@@ -5,8 +5,8 @@ import xml.etree.ElementTree as ET
 
 
 def test_scatter_disjoint_paths_and_explicit_connectgaps():
-    path = Path(__file__).resolve().parents[1] / "draglib/plotly_min.py"
-    spec = importlib.util.spec_from_file_location("plotly_min_scatter_gaps", path)
+    path = Path(__file__).resolve().parents[1] / "dragolib/static_svg.py"
+    spec = importlib.util.spec_from_file_location("static_svg_scatter_gaps", path)
     pm = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pm)
     trace = dict(type="scatter", mode="lines", x=[None, 0, 1, None, 2, 3, 4, 5, None],
@@ -28,8 +28,8 @@ def test_scatter_disjoint_paths_and_explicit_connectgaps():
 
 def test_scatter_cliponaxis_false_releases_only_markers_and_text():
     """Explicit opt-out does not remove clipping of lines, fills or other traces."""
-    path = Path(__file__).resolve().parents[1] / "draglib/plotly_min.py"
-    spec = importlib.util.spec_from_file_location("plotly_min_scatter_clip", path)
+    path = Path(__file__).resolve().parents[1] / "dragolib/static_svg.py"
+    spec = importlib.util.spec_from_file_location("static_svg_scatter_clip", path)
     pm = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pm)
     ns = "{http://www.w3.org/2000/svg}"
@@ -79,8 +79,8 @@ def test_scatter_cliponaxis_false_releases_only_markers_and_text():
 
 
 def test_scatter_text_only_opt_out_does_not_unclip_adjacent_traces():
-    path = Path(__file__).resolve().parents[1] / "draglib/plotly_min.py"
-    spec = importlib.util.spec_from_file_location("plotly_min_text_clip", path)
+    path = Path(__file__).resolve().parents[1] / "dragolib/static_svg.py"
+    spec = importlib.util.spec_from_file_location("static_svg_text_clip", path)
     pm = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pm)
     ns = "{http://www.w3.org/2000/svg}"

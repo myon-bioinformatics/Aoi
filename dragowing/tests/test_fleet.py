@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 
-from draglib import load_vendored
+from dragolib import load_vendored
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -212,7 +212,7 @@ def test_vendor_dispatch_verifies_the_lock_without_record():
 
 
 def test_python_matrix_installs_no_browser():
-    """🖼️ SVG は plotly_min が描くので、テストの行列に Chrome / Chromium を入れない。"""
+    """🖼️ SVG は static_svg が描くので、テストの行列に Chrome / Chromium を入れない。"""
     job = fleet.workflow_job(WORKFLOWS, "test")
     for word in ("chromium", "chrome", "DRAGOWING_PINNED_PLOTLY_JS", "install_ci_chromium"):
         assert word.lower() not in job.lower(), word
@@ -467,7 +467,7 @@ def test_follow_main_check_stages_the_ci_onto_pin_and_cccc_distribution(monkeypa
 def test_sparse_resolve_bootstrap_needs_no_drawing_module(tmp_path):
     """Stage the exact sparse checkout paths, without any drawing module."""
     import shutil
-    for name in ("scripts/ci_checks.py", "draglib/__init__.py",
+    for name in ("scripts/ci_checks.py", "dragolib/__init__.py",
                  "vendor/cli_args/cli_args.py", "vendor/gh_identity/gh_identity.py"):
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)

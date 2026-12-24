@@ -1,4 +1,4 @@
-"""Tests for stdlib GIF89a rendering in draglib.gif and dragowing."""
+"""Tests for stdlib GIF89a rendering in dragolib.gif and dragowing."""
 
 import base64
 import json
@@ -6,7 +6,7 @@ import re
 import unittest
 from unittest.mock import patch
 
-from draglib.gif import _draw_dot, encode_gif, series_gif_bytes
+from dragolib.gif import _draw_dot, encode_gif, series_gif_bytes
 from dragowing import figure_fence_html, figure_fence_spec, figure_fence_text, figure_gif, figure_svg, gif_series_figure
 
 
@@ -39,13 +39,13 @@ class GifFigureTests(unittest.TestCase):
             "delay_cs": 8,
         }
         body = json.dumps({"kind": "gif-series", "args": args}, ensure_ascii=False)
-        with patch("draglib.gif._draw_line", side_effect=AssertionError("unexpected rasterization")), \
-             patch("draglib.gif.encode_gif", side_effect=AssertionError("unexpected encoding")):
+        with patch("dragolib.gif._draw_line", side_effect=AssertionError("unexpected rasterization")), \
+             patch("dragolib.gif.encode_gif", side_effect=AssertionError("unexpected encoding")):
             spec = figure_fence_spec(body)
             self.assertEqual(spec, gif_series_figure(**args))
             self.assertTrue(figure_svg(spec).startswith(b"<svg"))
 
-        with patch("draglib.gif.encode_gif", wraps=encode_gif) as encoder:
+        with patch("dragolib.gif.encode_gif", wraps=encode_gif) as encoder:
             html = figure_fence_html(body)
             encoder.assert_called_once()
         self.assertIn('class="dragowing-figure"', html)
@@ -78,8 +78,8 @@ class GifFigureTests(unittest.TestCase):
             (series, {"delay_cs": 0}),
             (series, {"delay_cs": True}),
         ]
-        with patch("draglib.gif._draw_line", side_effect=AssertionError("unexpected rasterization")), \
-             patch("draglib.gif.encode_gif", side_effect=AssertionError("unexpected encoding")):
+        with patch("dragolib.gif._draw_line", side_effect=AssertionError("unexpected rasterization")), \
+             patch("dragolib.gif.encode_gif", side_effect=AssertionError("unexpected encoding")):
             for data, options in cases:
                 with self.subTest(data=data, options=options):
                     with self.assertRaises(ValueError):
@@ -112,7 +112,7 @@ class GifFigureTests(unittest.TestCase):
         for xs, ys, trail, head in cases:
             with self.subTest(xs=xs, ys=ys):
                 data = [{"x": xs, "y": ys, "color": "cyan"}]
-                with patch("draglib.gif._draw_dot", wraps=_draw_dot) as dots:
+                with patch("dragolib.gif._draw_dot", wraps=_draw_dot) as dots:
                     series_gif_bytes(data, width=160, height=120, frames=2, smear=True)
                 self.assertEqual([call.args[3:] for call in dots.call_args_list],
                                  [*trail, (*head, 4, 4), (*head, 2, 10), (*head, 4, 4)])
@@ -120,7 +120,7 @@ class GifFigureTests(unittest.TestCase):
     def test_smear_uses_previous_rendered_limit_and_stationary_frames(self) -> None:
         options = {"width": 160, "height": 120, "frames": 8, "delay_cs": 8}
         data = [{"x": [0, 1], "y": [0, 1], "color": "cyan"}]
-        with patch("draglib.gif._draw_dot", wraps=_draw_dot) as dots:
+        with patch("dragolib.gif._draw_dot", wraps=_draw_dot) as dots:
             series_gif_bytes(data, **options, smear=True)
         calls = [call.args[3:] for call in dots.call_args_list]
         self.assertEqual(calls[:5], [(48, 82, 2, 9), (80, 60, 3, 4), (112, 38, 3, 4),
@@ -136,8 +136,8 @@ class GifFigureTests(unittest.TestCase):
             {"x": [0, 1, 2, 2, 2], "y": [0, 1, 0, 0, 0], "color": "cyan"},
             {"x": [0, 1, 2, 2, 2], "y": [1, 0, 1, 1, 1], "color": "green"},
         ]
-        with patch("draglib.gif._draw_dot", wraps=_draw_dot) as dots, \
-             patch("draglib.gif.encode_gif", wraps=encode_gif) as encoder:
+        with patch("dragolib.gif._draw_dot", wraps=_draw_dot) as dots, \
+             patch("dragolib.gif.encode_gif", wraps=encode_gif) as encoder:
             smeared = series_gif_bytes(data, **options, smear=True)
         calls = [call.args[3:] for call in dots.call_args_list]
         self.assertEqual(calls[:10], [
@@ -154,7 +154,7 @@ class GifFigureTests(unittest.TestCase):
         self.assertEqual(frames[0][104 * 160 + 144], 10)
         self.assertEqual(frames[0][16 * 160 + 144], 10)
         # A stationary interval is rendered exactly as the plain frame.
-        with patch("draglib.gif.encode_gif", wraps=encode_gif) as plain_encoder:
+        with patch("dragolib.gif.encode_gif", wraps=encode_gif) as plain_encoder:
             plain = series_gif_bytes(data, **options)
         self.assertEqual(frames[1], plain_encoder.call_args.args[0][1])
         self.assertEqual(len(plain_encoder.call_args.args[0]), len(frames))
@@ -171,10 +171,10 @@ class GifFigureTests(unittest.TestCase):
             {"series": 0, "point": 2, "style": "ring", "label": "頂点"},
             {"series": 0, "point": 3, "style": "box", "label": "戻り"},
         ]
-        with patch("draglib.gif.encode_gif", wraps=encode_gif) as encoder:
+        with patch("dragolib.gif.encode_gif", wraps=encode_gif) as encoder:
             marked = series_gif_bytes(data, highlights=marks, **options)
         frames = encoder.call_args.args[0]
-        with patch("draglib.gif.encode_gif", wraps=encode_gif) as plain_encoder:
+        with patch("dragolib.gif.encode_gif", wraps=encode_gif) as plain_encoder:
             plain = series_gif_bytes(data, **options)
         original = plain_encoder.call_args.args[0]
         self.assertEqual(len(frames), 4)
@@ -221,7 +221,7 @@ class GifFigureTests(unittest.TestCase):
             [dict(mark, label="\x1b[31m")], [dict(mark, label="x" * 121)],
             [mark, mark], [dict(mark, extra=1)], [mark] * 65,
         ]
-        with patch("draglib.gif._draw_line", side_effect=AssertionError("unexpected rasterization")):
+        with patch("dragolib.gif._draw_line", side_effect=AssertionError("unexpected rasterization")):
             for marks in bad:
                 with self.subTest(marks=marks):
                     with self.assertRaises(ValueError):
@@ -271,7 +271,7 @@ def test_figure_kinds_is_the_read_only_list_the_fence_accepts():
         figure_fence_spec(json.dumps({"kind": "sankey", "args": {}}))
 
 
-def test_cli_finds_draglib_beside_it_when_run_isolated():
+def test_cli_finds_dragolib_beside_it_when_run_isolated():
     import subprocess
     import sys
     from pathlib import Path
@@ -291,7 +291,7 @@ def test_cli_finds_draglib_beside_it_when_run_isolated():
 
 
 def test_gif_chain_figure_renders_animated_gif_and_rejects_bad_inputs():
-    from draglib.gif import chain_gif_bytes
+    from dragolib.gif import chain_gif_bytes
 
     frames = [
         {"nodes": [[0.0, 0.0], [-1.0, 0.0], [-2.0, 0.0]]},
@@ -313,7 +313,7 @@ def test_gif_chain_figure_renders_animated_gif_and_rejects_bad_inputs():
 
 
 def test_chain_gif_fits_small_horizontal_and_vertical_motion() -> None:
-    from draglib.gif import chain_gif_bytes
+    from dragolib.gif import chain_gif_bytes
 
     for axis in (0, 1):
         def render(scale: float) -> bytes:

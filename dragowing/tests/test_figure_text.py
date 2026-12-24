@@ -103,6 +103,59 @@ class FigureTextTests(unittest.TestCase):
         spec["layout"]["paper_bgcolor"] = "#123456"  # a caller's own background still wins
         self.assertIn('fill="#123456"', figure_svg(spec).decode("utf-8"))
 
+    def test_every_kind_takes_one_ink_for_its_text(self):
+        """🖋️ ``ink`` in any kind's args: unset, the fence adds nothing to what the constructor built; set, every font colour
+        in the spec and every SVG word outside a heatmap cell or a pie slice is that colour, and no annotation keeps a box."""
+        ink = "#e6edf3"
+        for kind, args in CASES.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(figure_fence_spec(body(kind, **args)), FIGURE_KINDS[kind](**args))
+                spec = figure_fence_spec(body(kind, **args, ink=ink))
+                if spec["layout"].get("meta", {}).get("gif"):
+                    self.assertEqual(spec, FIGURE_KINDS[kind](**args))  # 🎞️ a GIF keeps its own dark canvas
+                    continue
+                layout = json.dumps(spec["layout"])
+                self.assertEqual(spec["layout"]["font"]["color"], ink)
+                self.assertEqual(set(re.findall(r'"font": \{[^{}]*"color": "([^"]*)"', layout)), {ink})
+                self.assertNotIn("#ffffff", layout)
+                if any(key.startswith("scene") for key in spec["layout"]):
+                    continue
+                svg = figure_svg(spec).decode("utf-8")
+                fills = set(re.findall(r'<text [^>]*fill="([^"]*)"', svg))
+                if kind in ("region-grid", "team-heatmap"):
+                    fills -= {"white", "#2a3f5f", "#1a1a1a"}  # a cell's own contrast on its colour
+                self.assertEqual(fills, {ink})
+        with self.assertRaisesRegex(ValueError, "#RRGGBB"):
+            figure_fence_spec(body("bar", **CASES["bar"], ink="white"))
+
+    def test_dark_ink_adds_a_dark_drawing_to_the_same_image(self):
+        """🌗 ``figure_fence_html(..., dark_ink=...)``: one <img> whose SVG holds the plain drawing (byte for byte, shown
+        where the image's colour-scheme is light) and the inked one (shown where it is dark). Unset, the HTML is unchanged."""
+        import base64
+        ink = "#e6edf3"
+        for kind, args in CASES.items():
+            with self.subTest(kind=kind):
+                source = body(kind, **args)
+                spec = figure_fence_spec(source)
+                if any(key.startswith("scene") for key in spec["layout"]):
+                    continue
+                plain = figure_fence_html(source)
+                both = figure_fence_html(source, dark_ink=ink)
+                if spec["layout"].get("meta", {}).get("gif"):
+                    self.assertEqual(both, plain)  # 🎞️ a GIF keeps its canvas
+                    continue
+                self.assertEqual(both.count("<img "), 1)
+                image = base64.b64decode(re.search(r'src="data:image/svg\+xml;base64,([^"]+)"', both).group(1)).decode()
+                light = figure_svg(spec).decode()
+                self.assertTrue(image.startswith(light[:light.rindex("</svg>")]))  # the plain drawing, element for element
+                self.assertIn("@media (prefers-color-scheme:dark){:root>:not(.dw-dark){display:none}}", image)
+                dark = base64.b64decode(re.search(r'<image class="dw-dark" [^>]*href="data:image/svg\+xml;base64,([^"]+)"/></svg>$',
+                                                  image).group(1)).decode()
+                self.assertEqual(dark, figure_svg(figure_fence_spec(body(kind, **args, ink=ink))).decode())
+                self.assertEqual(re.sub(r'src="[^"]*"', "", both), re.sub(r'src="[^"]*"', "", plain))
+        with self.assertRaisesRegex(ValueError, "#RRGGBB"):
+            figure_fence_html(body("bar", **CASES["bar"]), dark_ink="white")
+
     def test_recorded_kinds_keep_every_value_and_draw_without_a_browser(self):
         """📋 A record another repository produced goes through the same fence: its values are listed exactly as the
         constructor placed them (no sampling, a gap stays 欠測), the flat ones are an image, and the two 3D ones ask for

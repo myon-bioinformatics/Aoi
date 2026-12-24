@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 import dragowing as dw
-from draglib import load_vendored
+from dragolib import load_vendored
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT = os.environ.get("DRAGOWING_DISTRIBUTION_AUDIT")
@@ -30,26 +30,26 @@ def test_built_distribution_outside_checkout(tmp_path):
     wheel, = dist.glob("*.whl")
     sdist, = dist.glob("*.tar.gz")
     backend_paths = {
-        "vendor/markdown/markdown.py": "draglib/_markdown_backend/markdown.py",
-        "vendor/cli_args/cli_args.py": "draglib/_cli_backend/cli_args.py",
-        "vendor/cli_args/LICENSE": "draglib/_cli_backend/LICENSE",
-        "vendor/pythdragoras/pythlib/finite_partition.py": "draglib/_partition_backend/pythlib/finite_partition.py",
-        "vendor/pythdragoras/LICENSE": "draglib/_partition_backend/LICENSE",
-        "vendor/sakanalytics/metrics.py": "draglib/_saka_backend/metrics.py",
-        "vendor/sakanalytics/LICENSE": "draglib/_saka_backend/LICENSE",
-        "vendor/ironmate/ironlib/json_structure.py": "draglib/_iron_backend/ironlib/json_structure.py",
-        "vendor/ironmate/LICENSE": "draglib/_iron_backend/LICENSE",
-        **{f"vendor/ironmate/toon_format/{name}": f"draglib/_iron_backend/toon_format/{name}"
+        "vendor/markdown/markdown.py": "dragolib/_markdown_backend/markdown.py",
+        "vendor/cli_args/cli_args.py": "dragolib/_cli_backend/cli_args.py",
+        "vendor/cli_args/LICENSE": "dragolib/_cli_backend/LICENSE",
+        "vendor/pythdragoras/pythlib/finite_partition.py": "dragolib/_partition_backend/pythlib/finite_partition.py",
+        "vendor/pythdragoras/LICENSE": "dragolib/_partition_backend/LICENSE",
+        "vendor/sakanalytics/metrics.py": "dragolib/_saka_backend/metrics.py",
+        "vendor/sakanalytics/LICENSE": "dragolib/_saka_backend/LICENSE",
+        "vendor/ironmate/ironlib/json_structure.py": "dragolib/_iron_backend/ironlib/json_structure.py",
+        "vendor/ironmate/LICENSE": "dragolib/_iron_backend/LICENSE",
+        **{f"vendor/ironmate/toon_format/{name}": f"dragolib/_iron_backend/toon_format/{name}"
            for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py", "LICENSE")},
-        "vendor/ssislib/spatial_paths.py": "draglib/_ssis_backend/spatial_paths.py",
+        "vendor/ssislib/spatial_paths.py": "dragolib/_ssis_backend/spatial_paths.py",
     }
-    required = ["dragowing.py", "draglib/__init__.py", "draglib/plotly_min.py"]
+    required = ["dragowing.py", "dragolib/__init__.py", "dragolib/static_svg.py"]
     for artifact, paths in (
         (wheel, required + list(backend_paths.values())),
         (sdist, required + list(backend_paths) + ["LICENSE", "pyproject.toml", "vendor.lock.json"]),
     ):
         report = audit(artifact, required=paths,
-                       forbidden=["docs/*", "tests/*", "reports/*", "examples/*", "*/README.md", "draglib/overlap.py"])
+                       forbidden=["docs/*", "tests/*", "reports/*", "examples/*", "*/README.md", "dragolib/overlap.py"])
         assert report["passed"], report
     with zipfile.ZipFile(wheel) as archive:
         for source, packaged in backend_paths.items():
@@ -64,7 +64,7 @@ from pathlib import Path
 target = Path(sys.argv[1])
 sys.path.insert(0, str(target))
 import dragowing as dw
-for module in (dw, dw.plotly_min(), dw._markdown_library()):
+for module in (dw, dw.static_svg(), dw._markdown_library()):
     assert Path(module.__file__).resolve().is_relative_to(target)
 svg = dw.figure_svg(dw.bar_figure(["A"], [2]))
 html = dw.render_md("# Distribution")

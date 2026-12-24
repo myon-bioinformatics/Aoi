@@ -1,6 +1,6 @@
 import unittest
 
-from draglib.gait import gait_comparison_gif
+from dragolib.gait import gait_comparison_gif
 
 
 class GaitComparisonTests(unittest.TestCase):

@@ -13,6 +13,18 @@ from dragowing import (bar_figure, figure_css_once, figure_fence_html, figure_fe
                        stacked_bar_figure, _mix, _rgba)
 
 
+# Shared by the deterministic constructor checks and the existing BTK Chromium fixture.
+# The old late-resize auto-outline view puts 必要条件 over the long Japanese node label.
+GRAPH_RENDER_ARGS = dict(
+    nodes=list("abcd"), edges=[["a", "b"], ["b", "a"], ["a", "a"], ["b", "c"], ["c", "d"], ["d", "b"]],
+    directed=True, positions={"a": [0, 0], "b": [5.1, -.7], "c": [4.6, 2.3], "d": [.1, 3.0]},
+    node_labels={"a": "申請状態ABC123長い日本語ラベル", "b": "審査結果", "c": "根拠", "d": "承認"},
+    edge_labels=["必要条件", "反対関係", "再検査", "通知", "監査", "出典"],
+    edge_widths=[6, 8, 5, 7, 3, 4], edge_colors=["#cc1111", "#11aacc"] * 3,
+    legend=[{"color": "#cc1111", "label": "長い日本語の条件"}, {"color": "#11aacc", "label": "比較・通知"}],
+    legend_orientation="h", margin=dict(l=128, r=48, t=96, b=80), title="申請状態")
+
+
 class FigureFenceTests(unittest.TestCase):
     def body(self, kind, args):
         return "\n".join(figure_markdown(kind, **args).splitlines()[1:-1])
@@ -515,6 +527,71 @@ class FigureFenceTests(unittest.TestCase):
         self.assertEqual((clear["data"][-1]["x"], clear["data"][-1]["y"]), ([3.5], [0.0]))
         plain = graph_figure(["a", "b", "c"], [["a", "b"], ["b", "c"]], directed=True)
         self.assertEqual(plain, graph_figure(["a", "b", "c"], [["a", "b"], ["b", "c"]], directed=True, edge_labels=None))
+
+    def test_graph_declared_size_controls_scale_label_nudges_and_legend(self):
+        from dragowing import _json_structure, static_svg
+        sv = static_svg()
+        ns = {"s": "http://www.w3.org/2000/svg"}
+        opts = GRAPH_RENDER_ARGS
+        for orientation in ("h", "v"):
+            for width, height in ((624, 512), (1024, 640)):
+                for outline in ("auto", "#ffffff"):
+                    with self.subTest(orientation=orientation, width=width, height=height, outline=outline):
+                        args = dict(opts, legend_orientation=orientation, edge_outline=outline, width=width,
+                                    height=height, font_size=16)
+                        spec = graph_figure(**args)
+                        self.assertEqual(spec, graph_figure(**args))
+                        self.assertEqual(spec, figure_fence_spec(_json_structure().dump_toon({"kind": "graph", "args": args})))
+                        lay = spec["layout"]
+                        self.assertEqual((lay["width"], lay["height"], lay["font"]["size"]), (width, height, 16))
+                        root = ET.fromstring(figure_svg(spec))
+                        self.assertEqual((int(root.get("width")), int(root.get("height"))), (width, height))
+                        # Read the existing SVG plot box and the exact ranges in the Plotly-format spec:
+                        # both axes have one common scale, unchanged by the decorated ribbons and moved labels.
+                        plot = root.findall("s:rect", ns)[1]
+                        pw, ph = (float(plot.get(key)) for key in ("width", "height"))
+                        x, y = (lay[key]["range"] for key in ("xaxis", "yaxis"))
+                        self.assertAlmostEqual(pw / (x[1] - x[0]), ph / (y[1] - y[0]), delta=.01)
+                        legend = [{"name": row["label"]} for row in opts["legend"]]
+                        m = opts["margin"]
+                        if orientation == "h":
+                            self.assertAlmostEqual(ph, height - m["t"] - m["b"] -
+                                                   sv._legend_bottom_margin(legend, width - m["l"] - m["r"], 16), delta=.01)
+                        else:
+                            self.assertAlmostEqual(pw, width - m["l"] - m["r"] -
+                                                   sv._legend_right_margin(legend, 16), delta=.01)
+                        self.assertEqual({row.text for row in root.iter("{http://www.w3.org/2000/svg}text")
+                                          if not row.get("stroke") and row.get("font-size") == "16"},
+                                         set(opts["node_labels"].values()) | set(opts["edge_labels"]) |
+                                         {row["label"] for row in opts["legend"]})
+                        nodes = next(t for t in spec["data"] if t["name"] == "節点")
+                        edges = [t for t in spec["data"] if t["name"] == "辺"]
+                        self.assertEqual(list(zip(nodes["x"], nodes["y"])), [tuple(opts["positions"][n]) for n in opts["nodes"]])
+                        self.assertEqual(sorted((i, e) for t in edges for i, e in zip(t["meta"]["edge_indices"], t["meta"]["edges"])),
+                                         list(enumerate(opts["edges"])))
+        # Width actually binds in a wide graph: a different native width changes the px-to-data scale.
+        wide = dict(nodes=["a", "b"], edges=[["a", "b"]], positions={"a": [0, 0], "b": [12, 1]},
+                    edge_labels=["関係"], edge_widths=[6], height=512, font_size=16)
+        narrow, large = [graph_figure(**wide, width=w) for w in (624, 1024)]
+        self.assertNotEqual(narrow["data"][0]["x"], large["data"][0]["x"])  # ribbon regenerated, not just layout resize
+        old = graph_figure(**opts)
+        old["layout"].update(width=624, height=512)
+        old["layout"]["font"]["size"] = 16
+        native = graph_figure(**opts, width=624, height=512, font_size=16)
+        relation = lambda spec: next(t for t in spec["data"] if t["name"] == "関係")
+        self.assertNotEqual((relation(old)["x"], relation(old)["y"]), (relation(native)["x"], relation(native)["y"]))
+        self.assertEqual(figure_fence_text(self.body("graph", opts)),
+                         figure_fence_text(self.body("graph", dict(opts, width=624, height=512, font_size=16))))
+
+    def test_graph_declared_render_dimensions_reject_invalid_geometry(self):
+        for bad in ({"width": True}, {"height": 0}, {"width": 1.5}, {"height": float("inf")},
+                    {"width": -1}, {"font_size": 0}, {"font_size": 129}, {"font_size": True},
+                    {"dims": 3, "width": 624}, {"width": 160}, {"height": 180},
+                    {"width": 624, "margin": {"l": 624}}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                graph_figure(["a", "b"], [["a", "b"]], edge_labels=["関係"], **bad)
+        with self.assertRaisesRegex(ValueError, "no plot area"):
+            graph_figure(**dict(GRAPH_RENDER_ARGS, width=320, height=512, font_size=16, legend_orientation="v"))
 
     def test_graph_legend_says_what_each_color_means_in_plotly_svg_and_text(self):
         toon = ("kind: graph\nargs:\n  nodes[2]: a,b\n  edges[2]:\n    - [2]: a,b\n    - [2]: b,b\n  directed: true\n"

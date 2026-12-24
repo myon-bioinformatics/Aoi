@@ -35,6 +35,8 @@ DRAgoWing は、渡された数値・節点・辺を図にする標準ライブ�
 | 関係・対応・中心と周辺・列配置 | `graph_figure`、座標用の `graph_spine_positions` / `graph_lane_positions` | `graph` |
 | 行列の値を高さとして表示 | `grid_height_figure` | `grid-height` |
 | 基準点と図形要素による 2D/3D 空間描写（座標計算は SSIS） | `spatial_figure` | `spatial` |
+| 名前つきの流れ（サンキー図。出てきた順、循環は拒否） | `sankey_figure` | `sankey` |
+| 合計から次の合計までの段（ウォーターフォール） | `waterfall_figure` | `waterfall` |
 | 表の行の XYZ 座標（3D） | `xyz_rows_figure`（区切り文字のテキストは `xyz_figure`） | `xyz` |
 | SSIS の構造グラフ（実測座標と渡された接触・主鎖、3D） | `structure_figure` | `structure` |
 | SSIS の接触距離の分布 | `contact_distance_figure` | `contact-distance` |

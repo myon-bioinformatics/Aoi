@@ -1196,7 +1196,7 @@
       "import_sites": 7
     },
     "pytest": {
-      "attribute_uses": 1810,
+      "attribute_uses": 1811,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1211,7 +1211,7 @@
         "mark.skipif": 21,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 763,
+        "raises": 764,
         "skip": 7
       },
       "by_tree": {
@@ -1243,7 +1243,7 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 126,
+          "attribute_uses": 127,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -1251,7 +1251,7 @@
             "importorskip": 1,
             "mark.parametrize": 30,
             "mark.skipif": 11,
-            "raises": 73
+            "raises": 74
           },
           "dynamic_import_sites": 0,
           "files": 15,
@@ -1933,7 +1933,7 @@
         "importorskip": 1,
         "mark.parametrize": 3,
         "mark.skipif": 1,
-        "raises": 7
+        "raises": 8
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_ffss.py",

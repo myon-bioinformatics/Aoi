@@ -200,13 +200,13 @@ spec = stacked_bar_figure(["11/27", "11/28", "11/29"], [
     {"name": "増加", "values": rows[0], "color": "#198fe0"},
     {"name": "減少", "values": rows[1], "color": "#fa1935"},
 ], title="増減の推移", orientation="v", barmode="relative")
-chart = mount_html("div", id="plot", module="./assets/plotly.min.mjs",
+chart = mount_html("div", id="plot", module="./assets/plotly.js",
                    entry="renderFigure", args=[spec, {"layout": {"height": 400}}],
                    attrs={"class": "ui-panel"})
 print(render_document(trusted_html=chart))
 ```
 
-`assets/plotly.min.mjs` は利用側が [MAKIMONO の既存 builder](https://github.com/myon-bioinformatics/MAKIMONO/blob/217aa93c024b94bdcb446226437a781dc423868b/docs/browser-modules.md)
+`assets/plotly.js`（公式の全部入り Plotly.js を圧縮したもの。上流 `dist/plotly.min.js` と同じバイト）は利用側が [MAKIMONO の既存 builder](https://github.com/myon-bioinformatics/MAKIMONO/blob/d0ace5857bce6063f90919588c86982ade3c865e/docs/browser-modules.md#plotly-plotlyjs-the-official-full-bundle-minified-as-esm)
 で検証・生成して配置し、HTML とともに HTTP(S) で配信する。
 図のフォントは DRAgoWing の figure JSON、400 px の高さは呼び出し側の options が指定する。
 PySaiyanWeBoo は HTML とモジュール呼び出しを組み立て、ブラウザでの描画は MAKIMONO の `renderFigure` が担う。

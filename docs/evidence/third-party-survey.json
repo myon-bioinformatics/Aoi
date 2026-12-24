@@ -1196,7 +1196,7 @@
       "import_sites": 7
     },
     "pytest": {
-      "attribute_uses": 1806,
+      "attribute_uses": 1810,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1207,11 +1207,11 @@
         "fixture": 57,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 392,
+        "mark.parametrize": 393,
         "mark.skipif": 21,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 760,
+        "raises": 763,
         "skip": 7
       },
       "by_tree": {
@@ -1272,16 +1272,16 @@
           "import_sites": 11
         },
         "pythdragoras": {
-          "attribute_uses": 310,
+          "attribute_uses": 314,
           "attributes": {
             "UsageError": 2,
             "approx": 84,
             "fail": 8,
             "fixture": 6,
             "importorskip": 1,
-            "mark.parametrize": 46,
+            "mark.parametrize": 47,
             "mark.skipif": 2,
-            "raises": 158,
+            "raises": 161,
             "skip": 3
           },
           "dynamic_import_sites": 0,
@@ -2908,8 +2908,8 @@
     {
       "attributes": {
         "approx": 8,
-        "mark.parametrize": 7,
-        "raises": 17,
+        "mark.parametrize": 8,
+        "raises": 20,
         "skip": 1
       },
       "dynamic_lines": [],

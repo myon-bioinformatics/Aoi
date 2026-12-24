@@ -189,6 +189,7 @@ def test_implementation_ownership_scan_uses_verified_parent_checkout():
     assert "ref: ${{ steps.parent.outputs.sha }}\n          path: .test-deps/parent" in job
     assert "--checkout myon-bioinformatics/DRAgoWing=." in job
     assert "python -S .test-deps/parent/scripts/implementation_scan.py" in job
+    assert "--contract" not in job  # the parent's scanner reads its own ownership record, in whatever format the parent keeps it
 
 
 def test_vendor_dispatch_verifies_the_lock_without_record():

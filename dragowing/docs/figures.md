@@ -36,9 +36,9 @@ Add `--svg` only when SVG is needed. 🖼️ DRAgoWing's own standard-library `s
 DRAgoWing's standalone and `--embed` pages use its own Plotly loader and
 `application/json` figure blocks. A consumer composing a page with PySaiyanWeBoo
 can pass the same figure JSON to the existing `pswlib.browser.mount_html()` and
-[MAKIMONO's `renderFigure(root, figure, options)` export](https://github.com/myon-bioinformatics/MAKIMONO/blob/217aa93c024b94bdcb446226437a781dc423868b/docs/browser-modules.md),
+[MAKIMONO's `renderFigure(root, figure, options)` export](https://github.com/myon-bioinformatics/MAKIMONO/blob/d0ace5857bce6063f90919588c86982ade3c865e/docs/browser-modules.md#plotly-plotlyjs-the-official-full-bundle-minified-as-esm),
 as shown in the [README example](../README.md). The consumer serves the verified
-`plotly.min.mjs` and its document over HTTP(S), and supplies the figure's layout
+`plotly.js` (the official full Plotly.js bundle, minified, built by MAKIMONO) and its document over HTTP(S), and supplies the figure's layout
 and renderer options. PySaiyanWeBoo composes the HTML and module call; MAKIMONO
 owns the browser renderer.
 

@@ -200,13 +200,13 @@ spec = stacked_bar_figure(["11/27", "11/28", "11/29"], [
     {"name": "増加", "values": rows[0], "color": "#198fe0"},
     {"name": "減少", "values": rows[1], "color": "#fa1935"},
 ], title="増減の推移", orientation="v", barmode="relative")
-chart = mount_html("div", id="plot", module="./assets/plotly.min.mjs",
+chart = mount_html("div", id="plot", module="./assets/plotly.js",
                    entry="renderFigure", args=[spec, {"layout": {"height": 400}}],
                    attrs={"class": "ui-panel"})
 print(render_document(trusted_html=chart))
 ```
 
-`assets/plotly.min.mjs` は利用側が [MAKIMONO の既存 builder](https://github.com/myon-bioinformatics/MAKIMONO/blob/217aa93c024b94bdcb446226437a781dc423868b/docs/browser-modules.md)
+`assets/plotly.js`（公式の全部入り Plotly.js を圧縮したもの。上流 `dist/plotly.min.js` と同じバイト）は利用側が [MAKIMONO の既存 builder](https://github.com/myon-bioinformatics/MAKIMONO/blob/d0ace5857bce6063f90919588c86982ade3c865e/docs/browser-modules.md#plotly-plotlyjs-the-official-full-bundle-minified-as-esm)
 で検証・生成して配置し、HTML とともに HTTP(S) で配信する。
 図のフォントは DRAgoWing の figure JSON、400 px の高さは呼び出し側の options が指定する。
 PySaiyanWeBoo は HTML とモジュール呼び出しを組み立て、ブラウザでの描画は MAKIMONO の `renderFigure` が担う。
@@ -471,6 +471,28 @@ graph:
   directed: true
   edge_labels[3]: 90%,10%,100%
   edge_widths[3]: 7.2,0.8,8
+  edge_opacity: 0.6
+```
+
+🫥 `edge_opacity`（0〜1）は辺の線・矢じり・自己ループを透かし、上に描く数字（`edge_labels`）と節点名を読みやすくする（線 trace ごとの `opacity` なので線と矢じりの重なりは濃くならない。Plotly と static_svg の SVG の `<g opacity>` で同じ。節点・文字は不透明、端末は変わらない）。省くと `edge_labels` があるとき 0.6、ないとき 1（構造図は今までどおり）。2 px 未満の細い線は 0.8 未満に下げない。
+
+🏷️ 色に意味があるときは `legend` に `{color, label}` を表示順で並べる（`color` は `node_colors` / `edge_colors` のどれか）。
+Plotly のふつうの凡例に、節点の色は点・辺の色は線（両方なら両方）で 1 行ずつ出る（描画域には何も足さない。static_svg の SVG も同じ凡例、
+`ink` が文字色、背景は透明のまま）。`legend_orientation: h` で横並び。端末（`figure_fence_text`）は `凡例: #d62728 mainのCIが赤` の行。置かなければ今までと同じ出力。
+
+```toon
+graph:
+  nodes[2]: a,d
+  edges[3]:
+    - [2]: a,d
+    - [2]: d,d
+    - [2]: d,a
+  directed: true
+  node_colors[2]: "#d62728","#1f77b4"
+  edge_colors[3]: "#d62728","#1f77b4","#1f77b4"
+  legend[2]{color,label}:
+    "#d62728",mainのCIが赤
+    "#1f77b4",EoRR強化が未済
 ```
 
 ### 📨 手順ごとに点が辺を進む（steps）

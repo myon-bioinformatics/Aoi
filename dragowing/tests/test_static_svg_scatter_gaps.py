@@ -93,3 +93,48 @@ def test_scatter_text_only_opt_out_does_not_unclip_adjacent_traces():
     assert [n.text for n in labels] == ["before", "関係ABC", "after"]
     assert [parent[n].get("clip-path") for n in labels] == [
         "url(#plot-area-0)", None, "url(#plot-area-0)"]
+
+
+def _static():
+    path = Path(__file__).resolve().parents[1] / "dragolib/static_svg.py"
+    spec = importlib.util.spec_from_file_location("static_svg_scatter_text", path)
+    pm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pm)
+    return pm
+
+
+def test_toself_fills_each_gap_separated_ring_in_one_path():
+    """🎀 plotly closes each segment of a ``toself`` trace on its own; one path, so overlaps are filled once."""
+    pm = _static()
+    trace = dict(type="scatter", mode="lines", fill="toself", fillcolor="rgba(214,39,40,0.25)",
+                 x=[0, 1, 1, 0, None, 2, 3, 3, None], y=[0, 0, 1, 0, None, 0, 0, 1, None], line=dict(color="#ab1f20"))
+    root = ET.fromstring(pm.Figure(dict(data=[trace], layout=dict(showlegend=False))).to_image("svg"))
+    fills = [p.get("d") for p in root.iter("{http://www.w3.org/2000/svg}path") if p.get("stroke") == "none"]
+    assert len(fills) == 1 and fills[0].count("M") == 2 and fills[0].count("Z") == 2
+    single = dict(trace, x=[0, 1, 1], y=[0, 0, 1])   # one ring: the same bytes as before rings were split
+    root = ET.fromstring(pm.Figure(dict(data=[single], layout=dict(showlegend=False))).to_image("svg"))
+    assert [p.get("d").count("M") for p in root.iter("{http://www.w3.org/2000/svg}path") if p.get("stroke") == "none"] == [1]
+
+
+def test_scatter_text_reads_textfont_halo_and_clears_a_large_marker():
+    """🔤 textfont colour/size/bold and a text-shadow's colour as a halo beneath; above a large marker as plotly."""
+    pm = _static()
+    ns = "{http://www.w3.org/2000/svg}"
+    base = dict(type="scatter", mode="markers+text", x=[0], y=[0], text=["a"], textposition="top center")
+
+    def texts(**kw):
+        root = ET.fromstring(pm.Figure(dict(data=[{**base, **kw}], layout=dict(showlegend=False))).to_image("svg"))
+        circle = next(root.iter(ns + "circle"))
+        return float(circle.get("cy")), [t for t in root.iter(ns + "text") if t.text == "a"]
+
+    cy, (plain,) = texts()   # default marker (6 px): 12 px above, as before
+    assert cy - float(plain.get("y")) == 12
+    cy, (big,) = texts(marker=dict(size=16))   # 16 px: radius / .8 + 1 + .6 em = 18.2
+    assert round(cy - float(big.get("y")), 2) == 18.2
+    halo = "1px 1px 1px #ffffff, -1px -1px 1px #ffffff"
+    _, (under, over) = texts(textfont=dict(color="#1a1a1a", size=14, weight="bold", shadow=halo))
+    assert (under.get("fill"), under.get("stroke"), under.get("stroke-width")) == ("#ffffff", "#ffffff", "3")
+    assert (over.get("fill"), over.get("font-size"), over.get("font-weight"), over.get("stroke")) == (
+        "#1a1a1a", "14", "bold", None)
+    _, shadowless = texts(textfont=dict(shadow="none"))
+    assert len(shadowless) == 1

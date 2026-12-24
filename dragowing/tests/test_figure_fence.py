@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 from dragowing import (bar_figure, figure_css_once, figure_fence_html, figure_fence_spec, figure_fence_text,
                        figure_markdown, figure_svg, graph_figure, figure_fence_alt,
                        matrix_figure, multi_series_figure, pie_figure, series_figure,
-                       stacked_bar_figure, _mix)
+                       stacked_bar_figure, _mix, _rgba)
 
 
 class FigureFenceTests(unittest.TestCase):
@@ -239,17 +239,20 @@ class FigureFenceTests(unittest.TestCase):
         toon = ("kind: graph\nargs:\n  nodes[3]: a,b,c\n  edges[3]:\n    - [2]: a,a\n    - [2]: a,b\n"
                 "    - [2]: b,c\n  directed: true\n  edge_labels[3]: 90%,6%,100%\n  edge_widths[3]: 7.2,0.5,8\n")
         spec = figure_fence_spec(toon)
-        lines = [t for t in spec["data"] if t["name"] == "辺"]   # the drawn edges, outline underlays aside
-        self.assertEqual([t["line"]["width"] for t in lines], [7.2, .5, 8])
+        lines = [t for t in spec["data"] if t["name"] == "辺"]   # the drawn edges
+        # 🎀 a ribbon is a closed shape its width wide (+ 1 px for its 1 px border): the loop's ring spans 2 × its radius
+        # plus that; a thin line keeps its width
+        self.assertEqual([t["line"]["width"] for t in lines], [1, .5, 1])
         self.assertEqual([t["meta"]["edge_indices"] for t in lines], [[0], [1], [2]])
         plain = graph_figure(["a", "b", "c"], [["a", "a"], ["a", "b"], ["b", "c"]], directed=True)
-        self.assertEqual(spec["data"][-2], plain["data"][-1])  # nodes unchanged by edge styling
+        self.assertEqual({k: v for k, v in spec["data"][-2].items() if k not in ("meta", "textfont")},
+                         plain["data"][-1])  # nodes unchanged by edge styling (their text's legibility aside)
         layout = spec["layout"]
         self.assertEqual((layout["paper_bgcolor"], layout["plot_bgcolor"]), ("rgba(0,0,0,0)",) * 2)
         self.assertFalse(layout["xaxis"]["showgrid"] or layout["yaxis"]["zeroline"])
         root = ET.fromstring(figure_svg(spec))
         widths = {n.get("stroke-width") for n in root.iter() if n.get("stroke-width")}
-        self.assertTrue({"7.2", "0.5", "8"} <= widths)
+        self.assertTrue({"1", "0.5"} <= widths)
         fills = {n.get("fill") for n in root.iter("{http://www.w3.org/2000/svg}rect")}
         self.assertNotIn("#E5ECF6", fills)
         self.assertNotIn("white", fills)
@@ -342,58 +345,107 @@ class FigureFenceTests(unittest.TestCase):
         self.assertEqual(spec, graph_figure(**args, edge_outline="auto"))   # 📜 TOON round trip
         self.assertEqual(spec, graph_figure(**args))   # 2D with labels: auto by default
         lines = [t for t in spec["data"] if t["mode"] == "lines"]
-        # 🖍️ each ribbon (solid, ≥ 4 px): its underlay (the hue 20 % darker, 1 px each side) right before its line (the
-        # hue kept at .3, mixed toward white); a narrower line no underlay, as pale as unframed (under 2 px ≥ .8) but
-        # opaque; a dashed one no underlay, the hue itself
-        self.assertEqual([t["name"] for t in lines], ["辺の縁", "辺", "辺", "辺の縁", "辺", "辺"])
-        self.assertTrue(all("opacity" not in t for t in spec["data"]))
-        self.assertEqual((lines[2]["meta"]["pale"], lines[2]["line"]["color"]), (.8, _mix("#d62728", "#ffffff", .8)))
-        for under, line, (hue, pale) in zip(lines[0::3], lines[1::3], (("#d62728", .3), ("#1f77b4", .3))):
-            self.assertEqual((under["x"], under["y"]), (line["x"], line["y"]))   # same path, heads and loops included
-            self.assertEqual(under["meta"], {"role": "outline", "hue": hue})
-            self.assertEqual(under["line"], {"color": _mix(hue, "#000000", .8), "width": line["line"]["width"] + 2})
-            self.assertEqual((line["meta"]["hue"], line["meta"]["pale"], line["line"]["color"]),
-                             (hue, pale, _mix(hue, "#ffffff", pale)))
+        # 🎀 each ribbon (solid, ≥ 4 px) one closed shape: a real alpha .25 of the hue inside, its border the hue 20 %
+        # darker, 1 px; a narrower line keeps its own trace opacity (under 2 px ≥ .8); a dashed one the hue itself
+        self.assertEqual([t["name"] for t in lines], ["辺"] * 4)
+        ribbons = [t for t in lines if "fill" in t]
+        for t, hue in zip(ribbons, ("#d62728", "#1f77b4")):
+            self.assertEqual((t["fill"], t["fillcolor"], t["line"], t["meta"]["pale"], t["meta"]["framed"]),
+                             ("toself", _rgba(hue, .25), {"color": _mix(hue, "#000000", .8), "width": 1}, .25, True))
+            self.assertNotIn("opacity", t)
+            rings = "".join("|" if x is None else "." for x in t["x"]).split("|")[:-1]
+            self.assertEqual(len(rings), len(t["meta"]["edges"]))   # one closed ring per edge, its arrowhead in it
+        self.assertEqual((lines[1]["line"]["color"], lines[1]["opacity"], lines[1]["meta"]["pale"]), ("#d62728", .8, .8))
         self.assertEqual((lines[-1]["line"]["color"], lines[-1]["line"]["dash"], lines[-1]["meta"]["pale"]),
                          ("#7f7f7f", "dash", 1))
+        self.assertNotIn("opacity", lines[-1])
         # 🏷️ the legend keeps the hue itself, as the nodes do: a swatch names the colour, the outline draws it
         keys = [t for t in spec["data"] if t.get("meta", {}).get("role") == "legend"]
         self.assertEqual([(t["line"]["color"], t["marker"]["color"]) for t in keys], [("#d62728",) * 2, ("#1f77b4",) * 2])
-        # no seam: in the SVG every underlay piece of a group (the loop and its head) comes before any of its line
+        # 🪟 the SVG fills each ribbon's rings as one path (no seam, no doubled alpha where a head or loop overlaps)
         root = ET.fromstring(figure_svg(spec))
-        self.assertFalse([e for e in root.iter() if e.get("opacity") or e.get("stroke-opacity")])
-        strokes = [p.get("stroke") for p in root.iter("{http://www.w3.org/2000/svg}path") if p.get("fill") == "none"]
-        self.assertEqual(strokes[:4], [_mix("#d62728", "#000000", .8)] * 2 + [_mix("#d62728", "#ffffff", .3)] * 2)
-        # 🌗 a light ink (a dark page) turns both the other way: the line toward black, the outline 20 % lighter
+        fills = [p for p in root.iter("{http://www.w3.org/2000/svg}path") if p.get("fill", "").startswith("rgba")]
+        self.assertEqual([p.get("fill") for p in fills], [_rgba("#d62728", .25), _rgba("#1f77b4", .25)])
+        self.assertEqual(fills[0].get("d").count("M"), 1)
+        self.assertEqual([g.get("opacity") for g in root.iter("{http://www.w3.org/2000/svg}g") if g.get("opacity")], ["0.8"])
+        # 🌗 a light ink (a dark page): the outline 20 % lighter, the inside keeps its alpha (the page shows through)
         dark = figure_fence_spec(toon + "  ink: \"#e6edf3\"\n")
-        under, line = [t for t in dark["data"] if t["mode"] == "lines"][:2]
-        self.assertEqual((under["line"]["color"], line["line"]["color"]),
-                         (_mix("#d62728", "#ffffff", .8), _mix("#d62728", "#000000", .3)))
+        ribbon = [t for t in dark["data"] if "fill" in t][0]
+        self.assertEqual((ribbon["line"]["color"], ribbon["fillcolor"]), (_mix("#d62728", "#ffffff", .8), _rgba("#d62728", .25)))
         self.assertEqual([t for t in dark["data"] if t["mode"] == "lines"][-1]["line"]["color"], "#7f7f7f")
-        narrow = figure_fence_spec(toon.replace("1.5,12", "3,12") + "  ink: \"#e6edf3\"\n")   # unframed: ≥ .8 of its hue
-        self.assertEqual([t["line"]["color"] for t in narrow["data"] if t["name"] == "辺"][1], _mix("#d62728", "#000000", .8))
+        narrow = figure_fence_spec(toon.replace("1.5,12", "3,12") + "  ink: \"#e6edf3\"\n")   # unframed: ≥ .8
+        self.assertEqual([t.get("opacity") for t in narrow["data"] if t["name"] == "辺"][1], .8)
         inked = figure_fence_spec(toon + "  ink: \"#1a1a1a\"\n")   # a dark ink: lines as built
         self.assertEqual([t["line"] for t in inked["data"] if t["mode"] == "lines"], [t["line"] for t in lines])
         self.assertEqual(figure_fence_text(toon), figure_fence_text(toon.replace("  edge_outline: auto\n", "")))
-        # an explicit edge_opacity is the paleness under auto, and without edge_outline keeps the old translucent lines
-        self.assertEqual([t["meta"]["pale"] for t in graph_figure(**args, edge_outline="auto", edge_opacity=.25)["data"]
-                          if t["name"] == "辺"], [.25, .8, .25, 1])
+        # an explicit edge_opacity is the alpha under auto, and without edge_outline keeps the old translucent lines
+        self.assertEqual([t["meta"]["pale"] for t in graph_figure(**args, edge_outline="auto", edge_opacity=.4)["data"]
+                          if t["name"] == "辺"], [.4, .8, .4, 1])
         self.assertEqual([t["meta"]["pale"] for t in graph_figure(**{**args, "edge_widths": [3.9, 4, 1, 6]})["data"]
-                          if t["name"] == "辺"], [.45, .3, .8, 1])   # 4 px is a ribbon
+                          if t["name"] == "辺"], [.45, .25, .8, 1])   # 4 px is a ribbon
         faded = graph_figure(**args, edge_opacity=.45)["data"]
         self.assertEqual([t.get("opacity") for t in faded if t["name"] == "辺"], [.45, .8, .45, .45])
-        self.assertFalse([t for t in faded if t["name"] == "辺の縁"])
-        # unlabelled and 3D graphs keep their lines; auto on them is asked for, the hue kept at .3
+        self.assertFalse([t for t in faded if t["name"] == "辺の縁" or "fill" in t])
+        # unlabelled graphs keep their lines; auto on them is asked for; 3D keeps the opaque underlay and tint
         nodes, edges = ["a", "b"], [["a", "b"], ["b", "a"]]
         plain = graph_figure(nodes, edges, directed=True)
         self.assertFalse([t for t in plain["data"] if t["name"] == "辺の縁" or "hue" in t.get("meta", {})])
         self.assertEqual(graph_figure(nodes, edges, directed=True, edge_outline=None), plain)
         self.assertEqual(graph_figure(nodes, edges, dims=3, edge_labels=["x", "y"])["data"][0]["opacity"], .45)
-        self.assertEqual(graph_figure(nodes, edges, edge_outline="auto", edge_widths=[4, 2])["data"][1]["line"]["color"],
-                         _mix("#7794a0", "#ffffff", .3))
+        asked = graph_figure(nodes, edges, edge_outline="auto", edge_widths=[4, 2])["data"]
+        self.assertEqual((asked[0]["fillcolor"], "opacity" in asked[1]), (_rgba("#7794a0", .25), False))
+        solid = graph_figure(nodes, edges, dims=3, edge_outline="auto", edge_widths=[4, 2])["data"]
+        self.assertEqual([t["name"] for t in solid[:3]], ["辺の縁", "辺", "辺"])
+        self.assertEqual(solid[1]["line"]["color"], _mix("#7794a0", "#ffffff", .25))
         for bad in ("Auto", "none", "AUTO"):
             with self.subTest(edge_outline=bad), self.assertRaises(ValueError):
                 graph_figure(nodes, edges, edge_outline=bad)
+
+    def test_graph_ribbons_are_closed_shapes_and_text_kinds_escalate_to_legible(self):
+        from dragowing import _contrast, _ribbon
+
+        def area(ring):
+            return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:])) / 2
+        # 🎀 a ribbon: centreline ± half, closed (first point repeated), every ring turning the same way
+        ring = _ribbon([(0, 0), (5, 0), (10, 0)], None, 1, .5, .3)
+        self.assertEqual((ring[0], {round(abs(y), 9) for _, y in ring}), (ring[-1], {.5}))
+        back = _ribbon([(10, 0), (5, 0), (0, 0)], None, 1, .5, .3)
+        self.assertTrue(area(ring) < 0 and area(back) < 0)
+        # its arrowhead in the same ring: half + barb at the base (2 before the tip), narrowing to half at the tip
+        head = _ribbon([(float(x), 0.) for x in range(11)], 8, 2, .5, 1)
+        top = dict(sorted((x, y) for x, y in head if y > 0))
+        self.assertEqual((max(top.values()), top[8.0], top[10.0]), (1.5, .5, .5))
+        self.assertEqual([x for x, y in head if y == 1.5], [6.0])
+        self.assertEqual((_contrast("#000000", "#ffffff"), round(_contrast("#767676", "#ffffff"), 2)), (21, 4.54))
+        # 🔤 the CIRF transition graph: edge numbers and node names each have an item over a ribbon's border, so the
+        # whole kind turns #1a1a1a with a white halo; every item alike
+        args = dict(nodes=list("abcde"), directed=True,
+                    positions={"a": [0, 0], "b": [.7, 1.3], "c": [1.6, 1.1], "e": [1.6, 0], "d": [1.6, -1.5]},
+                    edges=[list(e) for e in ("ab", "ad", "ac", "bc", "ca", "cc", "dd", "de", "da", "ea", "ee")],
+                    edge_labels=["40% (2)", "40% (2)", "20% (1)", "100% (1)", "50% (2)", "50% (2)", "90% (28)",
+                                 "6% (2)", "3% (1)", "67% (2)", "33% (1)"],
+                    edge_widths=[6.6, 6.6, 4.8, 12, 7.5, 7.5, 11.1, 3.58, 3.29, 9, 6],
+                    edge_colors=["#d62728"] * 3 + ["#ff7f0e"] + ["#7f7f7f"] * 2 + ["#1f77b4"] * 3 + ["#9467bd"] * 2,
+                    node_colors=["#d62728", "#ff7f0e", "#7f7f7f", "#1f77b4", "#9467bd"])
+        spec = graph_figure(**args)
+        nodes, numbers = spec["data"][-2:]
+        halo = "1px 1px 1px #ffffff, -1px -1px 1px #ffffff, 1px -1px 1px #ffffff, -1px 1px 1px #ffffff"
+        for kind in (nodes, numbers):
+            self.assertEqual(kind["textfont"], {"color": "#1a1a1a", "shadow": halo})
+        first = numbers["meta"]["under"][0]   # the top-left "40% (2)", on the red a→b / a→c ribbons
+        self.assertTrue(all([j, "line"] in first for j in (0, 1)), first)
+        self.assertFalse([u for n, under in enumerate(nodes["meta"]["under"]) for u in under
+                          if u == [len(spec["data"]) - 2, n]])   # node names clear their own markers now
+        root = ET.fromstring(figure_svg(spec))
+        drawn = [e for e in root.iter("{http://www.w3.org/2000/svg}text") if e.text == "40% (2)"]
+        self.assertEqual([(e.get("fill"), e.get("stroke")) for e in drawn], [("#ffffff", "#ffffff"), ("#1a1a1a", None)] * 2)
+        # 🌗 a light ink: judged again on a dark page: its own colour (the ink stays), the halo black
+        dark = figure_fence_spec(json.dumps({"kind": "graph", "args": {**args, "ink": "#e6edf3"}}))
+        self.assertEqual(dark["data"][-1]["textfont"], {"shadow": halo.replace("#ffffff", "#000000")})
+        # a graph whose text lands on nothing keeps its text as it was
+        clear = graph_figure(["a", "b"], [["a", "b"]], positions={"a": [0, 0], "b": [10, 0]}, edge_labels=["x"])
+        self.assertFalse([t for t in clear["data"] if "textfont" in t])
+        self.assertEqual([t["meta"]["under"] for t in clear["data"][-2:]], [[[], []], [[]]])
 
     def test_graph_nudges_only_labels_that_land_on_something(self):
         from dragowing import static_svg
@@ -410,7 +462,8 @@ class FigureFenceTests(unittest.TestCase):
             root = ET.fromstring(figure_svg(spec))
             return [(float(e.get("x")) - w / 2, float(e.get("y")) - 6, float(e.get("x")) + w / 2, float(e.get("y")) + 6)
                     for e in root.iter("{http://www.w3.org/2000/svg}text")
-                    if e.get("text-anchor") == "middle" for w in [static_svg()._text_width(e.text, 12)]]
+                    if e.get("text-anchor") == "middle" and not e.get("stroke")   # 🔤 a halo aside
+                    for w in [static_svg()._text_width(e.text, 12)]]
 
         for outline in (None, "#ffffff"):
             with self.subTest(edge_outline=outline):

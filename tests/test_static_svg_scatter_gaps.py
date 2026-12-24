@@ -117,7 +117,7 @@ def test_toself_fills_each_gap_separated_ring_in_one_path():
 
 
 def test_scatter_text_reads_textfont_halo_and_clears_a_large_marker():
-    """🔤 textfont colour/size/bold and a text-shadow's colour as a halo beneath; above a large marker as plotly."""
+    """🔤 textfont colour/size/bold and a text-shadow as a halo beneath (its colour, its reach); above a large marker as plotly."""
     pm = _static()
     ns = "{http://www.w3.org/2000/svg}"
     base = dict(type="scatter", mode="markers+text", x=[0], y=[0], text=["a"], textposition="top center")
@@ -133,7 +133,10 @@ def test_scatter_text_reads_textfont_halo_and_clears_a_large_marker():
     assert round(cy - float(big.get("y")), 2) == 18.2
     halo = "1px 1px 1px #ffffff, -1px -1px 1px #ffffff"
     _, (under, over) = texts(textfont=dict(color="#1a1a1a", size=14, weight="bold", shadow=halo))
-    assert (under.get("fill"), under.get("stroke"), under.get("stroke-width")) == ("#ffffff", "#ffffff", "3")
+    # 🔤 as wide as twice the farthest reach: an offset's length (here √2 px) or half a blur
+    assert (under.get("fill"), under.get("stroke"), under.get("stroke-width")) == ("#ffffff", "#ffffff", "2.83")
+    _, (glow, _) = texts(textfont=dict(shadow="0px 0px 3px #000000, 0.75px 0px 0.5px #000000"))
+    assert (glow.get("stroke"), glow.get("stroke-width")) == ("#000000", "3")
     assert (over.get("fill"), over.get("font-size"), over.get("font-weight"), over.get("stroke")) == (
         "#1a1a1a", "14", "bold", None)
     _, shadowless = texts(textfont=dict(shadow="none"))

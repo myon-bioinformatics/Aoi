@@ -1,0 +1,85 @@
+schema: pswb-page/1
+title: BlueProbe 利用ガイド
+theme: modern
+description: 取得済みのウェブページ（HTML / CSS / DOM）を読み、そこに何があるかを記録する観測・抽出ツール。勝敗や原因は判定しません。
+icon: ./icon.png
+favicon: ./favicon.png
+blocks[3]:
+  - type: badges
+    items[3]: 🔭 観測と抽出,🧰 blueprobe.py は標準ライブラリのみ,🐍 Python 3.12+
+  - type: tabs
+    id: guide
+    tabs[2]:
+      - label: 🧩 機能一覧
+        blocks[2]:
+          - type: section
+            title: 📥 取得
+            blocks[2]{type,text}:
+              text,Python 3.12+ と git が必要です。以下の例はリポジトリ全体を取得して実行します。
+              output,"git clone https://github.com/myon-bioinformatics/BlueProbe.git\ncd BlueProbe"
+          - type: section
+            title: ▶️ 実行
+            blocks[3]:
+              - type: card
+                title: 🔭 ページを観測
+                text: 受け入れた件数だけでなく、受け入れなかった件数と、どの分類にも当たらなかった原文も返します。 observation.json を開いて、調べた URL と記録内容を照合します。ここで分かるのは取得したページに何が見えたかまでです。後で比較するなら、この回のファイルを別名で残してください。
+                blocks[1]{type,text}:
+                  output,"$ python blueprobe.py https://openai.com --out observation.json"
+              - type: card
+                title: 📋 パターン一覧
+                text: 使える DOM パターンの一覧を表示します。
+                blocks[1]{type,text}:
+                  output,$ python blueprobe.py --list-patterns
+              - type: card
+                title: ❓ ヘルプ
+                text: 引数の一覧です。
+                blocks[1]{type,text}:
+                  output,$ python blueprobe.py --help
+      - label: 🔬 検証ガイド
+        blocks[1]:
+          - type: runbook
+            id: verify
+            books[2]:
+              - label: 🐍 python
+                intro: 🤖 のついた手順は CI で実際に動かし、出た結果をそのまま載せています。
+                runbook:
+                  key: blueprobe/python
+                  steps[4]:
+                    - id: get
+                      title: 📥 ファイルを置く
+                      command: "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/BlueProbe/main/blueprobe.py"
+                      needs: 🌐 ネットワーク
+                    - id: help
+                      title: ❓ ヘルプ
+                      command: python blueprobe.py --help
+                      run: true
+                    - id: patterns
+                      title: 📋 パターン一覧
+                      command: python blueprobe.py --list-patterns
+                      run: true
+                    - id: observe
+                      title: 🔭 ページを観測
+                      command: "python blueprobe.py https://example.com --out observation.json"
+                      needs: 🌐 ネットワーク
+              - label: ⚡ uv
+                intro: uv があれば Python の版を気にせず動きます。
+                runbook:
+                  key: blueprobe/uv
+                  steps[2]:
+                    - id: get
+                      title: 📥 ファイルを置く
+                      command: "curl -fsSLO https://raw.githubusercontent.com/myon-bioinformatics/BlueProbe/main/blueprobe.py"
+                      needs: 🌐 ネットワーク
+                    - id: help
+                      title: ❓ ヘルプ
+                      command: uv run --no-project python blueprobe.py --help
+                      run: true
+  - type: section
+    title: 🔗 リンク
+    blocks[1]:
+      - type: links
+        items[4]{label,href}:
+          📖 README,"https://github.com/myon-bioinformatics/BlueProbe#readme"
+          📄 blueprobe.py,"https://github.com/myon-bioinformatics/BlueProbe/blob/main/blueprobe.py"
+          🌊 QueRyu（取得）,"https://github.com/myon-bioinformatics/QueRyu"
+          🔵 Aoi,"https://github.com/myon-bioinformatics/Aoi"

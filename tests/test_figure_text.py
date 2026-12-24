@@ -147,11 +147,11 @@ class FigureTextTests(unittest.TestCase):
                 self.assertEqual(both.count("<img "), 1)
                 image = base64.b64decode(re.search(r'src="data:image/svg\+xml;base64,([^"]+)"', both).group(1)).decode()
                 light = figure_svg(spec).decode()
-                self.assertIn(light.replace("<svg ", '<svg class="dw-light" ', 1), image)
-                self.assertTrue(image.startswith(re.match(r"<svg[^>]*>", light).group()))
-                self.assertIn("@media (prefers-color-scheme:dark){.dw-light{display:none}}", image)
-                dark = image.split('<svg class="dw-dark" ', 1)[1]
-                self.assertIn(f'fill="{ink}"', dark)
+                self.assertTrue(image.startswith(light[:light.rindex("</svg>")]))  # the plain drawing, element for element
+                self.assertIn("@media (prefers-color-scheme:dark){:root>:not(.dw-dark){display:none}}", image)
+                dark = base64.b64decode(re.search(r'<image class="dw-dark" [^>]*href="data:image/svg\+xml;base64,([^"]+)"/></svg>$',
+                                                  image).group(1)).decode()
+                self.assertEqual(dark, figure_svg(figure_fence_spec(body(kind, **args, ink=ink))).decode())
                 self.assertEqual(re.sub(r'src="[^"]*"', "", both), re.sub(r'src="[^"]*"', "", plain))
         with self.assertRaisesRegex(ValueError, "#RRGGBB"):
             figure_fence_html(body("bar", **CASES["bar"]), dark_ink="white")

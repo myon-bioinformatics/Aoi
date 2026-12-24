@@ -652,10 +652,10 @@ python -S dragowing/reports/build_reports.py --markdown-root .deps/markdown --ou
 FFSS の `run --jsonl` / `verify --jsonl` が出す記録のうち、実験 ID と描く数値列を指定する。既存の `dragowing-figure` の系列記法を出力し、描画は Markdown / PSWB RenderMarket に委譲できる。実験の再実行、HTML や SVG の別ファイル生成は行わない。
 
 ```sh
-python -S dragowing.py --ffss daniell.jsonl --markdown --id E34 --x step --y external_electrons > daniell.md
+python -S dragowing.py --ffss daniell.jsonl --markdown --to toon --id E34 --x step --y external_electrons > daniell.md
 ```
 
-各 run の観測順と数値は変更しない。存在しない列や非有限値はエラーとし、欠測を 0 に置き換えない。
+各 run の観測順と数値は変更しない。存在しない列や非有限値はエラーとし、欠測を 0 に置き換えない。📜 `--to toon`（Python は `ffss_series_markdown(..., to="toon")`・`figure_markdown(kind, to="toon", ...)`）でフェンスの中身を TOON で書く。JSON と同じ図にならないもの（TOON は 2.0 を 2 と書く）はエラー。
 
 ### 核酸・タンパク質の原子座標
 

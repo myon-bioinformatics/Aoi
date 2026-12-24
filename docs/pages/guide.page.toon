@@ -1,0 +1,94 @@
+schema: pswb-page/1
+title: Aoi 利用ガイド
+theme: modern
+description: 観測・計測・問い直しのための仮説駆動の研究フレームワーク。野球は実験室で、主題は「説明」そのもの。
+icon: ./icon.png
+favicon: ./favicon.png
+blocks[3]:
+  - type: badges
+    items[3]: 🐍 Python 3.12+,📦 uv,🧩 子プロジェクト 6
+  - type: tabs
+    id: guide
+    tabs[2]:
+      - label: 🧩 機能一覧
+        blocks[3]:
+          - type: section
+            title: 📥 取得
+            blocks[1]{type,text}:
+              output,"git clone https://github.com/myon-bioinformatics/Aoi.git\ncd Aoi\nuv sync --locked\nuv run --locked pytest -q"
+          - type: section
+            title: ▶️ 実行
+            blocks[2]{type,text}:
+              text,🔁 研究サイクルを回します。
+              output,"$ uv run --locked python nagoyaction/nagoyaction.py doctor cycles/c001-chunichi/pipeline.toml\n$ uv run --locked python nagoyaction/nagoyaction.py run    cycles/c001-chunichi/pipeline.toml --dry-run"
+          - type: section
+            title: 🧩 子プロジェクト
+            blocks[7]:
+              - type: text
+                text: "Aoi のチェックアウトから、名前つきの入口ファイルで各子プロジェクトを呼べます（引数はそのまま渡します）。Supported: Ubuntu/POSIX. Windows: not supported yet / untested."
+              - type: card
+                title: 🔭 BlueProbe
+                text: 観測と抽出
+                blocks[2]:
+                  - type: output
+                    text: $ uv run --locked python aoi.py blueprobe --help
+                  - type: links
+                    items[1]{label,href}:
+                      📦 BlueProbe,"https://github.com/myon-bioinformatics/BlueProbe"
+              - type: card
+                title: 📥 QueRyu
+                text: 取得と観測データセット
+                blocks[2]:
+                  - type: output
+                    text: $ uv run --locked python aoi.py queryu --help
+                  - type: links
+                    items[1]{label,href}:
+                      📦 QueRyu,"https://github.com/myon-bioinformatics/QueRyu"
+              - type: card
+                title: 📊 SakAnalytics
+                text: チームとシーズンの分析
+                blocks[2]:
+                  - type: output
+                    text: $ uv run --locked python aoi.py sakanalytics --help
+                  - type: links
+                    items[1]{label,href}:
+                      📦 SakAnalytics,"https://github.com/myon-bioinformatics/SakAnalytics"
+              - type: card
+                title: 📐 PythDRagoras
+                text: 命題・証明・座標分解
+                blocks[2]:
+                  - type: output
+                    text: $ uv run --locked python aoi.py pythdragoras --help
+                  - type: links
+                    items[1]{label,href}:
+                      📦 PythDRagoras,"https://github.com/myon-bioinformatics/PythDRagoras"
+              - type: card
+                title: 🪽 DRAgoWing
+                text: 可視化とレポート
+                blocks[2]:
+                  - type: output
+                    text: $ uv run --locked python aoi.py dragowing/dragowing.py --help
+                  - type: links
+                    items[1]{label,href}:
+                      📦 DRAgoWing,"https://github.com/myon-bioinformatics/DRAgoWing"
+              - type: card
+                title: ⚙️ NagoyAction
+                text: 自動化とオーケストレーション
+                blocks[2]:
+                  - type: output
+                    text: $ uv run --locked python aoi.py nagoyaction --help
+                  - type: links
+                    items[1]{label,href}:
+                      📦 NagoyAction,"https://github.com/myon-bioinformatics/NagoyAction"
+      - label: 🎞 GIF デモ
+        blocks[1]:
+          - type: card
+            title: 🧪 ブラウザテスト
+            blocks[1]{type,src,alt}:
+              image,./demos/browser.gif,ブラウザテストを実際の Chromium で動かした様子
+  - type: section
+    title: 🔗 リンク
+    blocks[1]:
+      - type: links
+        items[1]{label,href}:
+          📖 README,"https://github.com/myon-bioinformatics/Aoi#readme"

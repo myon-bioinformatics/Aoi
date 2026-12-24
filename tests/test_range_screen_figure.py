@@ -120,14 +120,14 @@ def test_candidate_enclosure_does_not_guess_missing_endpoint_metadata():
 def test_row_labels_fit_in_the_still_image():
     """The rows are named by ticktext over numeric positions; the still SVG widens its left margin for them as Plotly's
     automargin does, so a long (or wide-character) row name is not cut off at the image's edge."""
-    from dragowing import figure_svg, plotly_min
+    from dragowing import figure_svg, static_svg
     report = copy.deepcopy(REPORT)
     report["active"][0]["id"] = "絶対零度の下限という長い名前"
     svg = figure_svg(range_screen_figure(report)).decode("utf-8")
     found = re.search(r'<text x="([0-9.]+)"[^>]*text-anchor="end"[^>]*font-size="([0-9.]+)"[^>]*>(絶対零度[^<]*)</text>', svg)
     assert found, svg[:400]
     right, size, label = float(found[1]), float(found[2]), found[3]
-    assert right - plotly_min()._text_width(label, size) >= 0
+    assert right - static_svg()._text_width(label, size) >= 0
 
 
 def test_every_status_of_the_horizontal_legend_is_inside_the_still_image():

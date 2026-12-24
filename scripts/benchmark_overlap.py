@@ -36,7 +36,7 @@ def worker(args):
             raise SystemExit('benchmark_overlap: result mismatch')
     text = json.dumps(cold, ensure_ascii=False, sort_keys=True, allow_nan=False)
     # Observe after timing: provider import is not part of the timed overlap calls.
-    from draglib import load_vendored
+    from dragolib import load_vendored
     rss = load_vendored('dragowing_yourself', 'vendor/yourself/yourself.py').process_peak_rss()
     print(json.dumps(dict(
         canonical_sha256=hashlib.sha256(text.encode()).hexdigest(),

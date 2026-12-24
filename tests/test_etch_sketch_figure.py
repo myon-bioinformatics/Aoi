@@ -1,9 +1,9 @@
-"""Unit tests for draglib.etch_sketch_figure."""
+"""Unit tests for dragolib.etch_sketch_figure."""
 
 import unittest
 import xml.etree.ElementTree as ET
 
-from draglib.etch_sketch_figure import etch_sketch_layers, etch_sketch_svg
+from dragolib.etch_sketch_figure import etch_sketch_layers, etch_sketch_svg
 
 
 class EtchSketchFigureTests(unittest.TestCase):

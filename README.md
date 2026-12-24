@@ -75,7 +75,7 @@ uv tool install .   # or: uv tool install git+https://github.com/myon-bioinforma
 dragowing page.html --tag p
 ```
 
-The wheel includes `dragowing.py`, `draglib` and locked standard-library providers under private package paths. Ironmate parses the JSON or 📜 TOON supplied to `--heatmap` / `--range-screen` / `--structure-graph` (and `dragowing-figure` fences) and the JSONL records for FFSS and overlap reports. HTML and SVG work outside the checkout. Copying only `dragowing.py` supports element counting and `--forms`. Case-specific docs, reports and tests are not installed.
+The wheel includes `dragowing.py`, `dragolib` and locked standard-library providers under private package paths. Ironmate parses the JSON or 📜 TOON supplied to `--heatmap` / `--range-screen` / `--structure-graph` (and `dragowing-figure` fences) and the JSONL records for FFSS and overlap reports. HTML and SVG work outside the checkout. Copying only `dragowing.py` supports element counting and `--forms`. Case-specific docs, reports and tests are not installed.
 
 For example, after installing the tool:
 
@@ -89,7 +89,7 @@ dragowing missing.html  # reports a read error; exit 1
 
 Without installation, replace `dragowing` with `python dragowing.py`. A path ending in `.html` / `.htm` (or `-` for stdin, or `--tag` alone) counts opening tags; a directory is `RESULTS` for the reports below.
 
-Requires Python 3.12+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). 📦 There are no runtime dependencies: page text goes through our own [`markdown.py`](https://github.com/myon-bioinformatics/markdown) (`vendor/markdown/markdown.py`, locked in `vendor.lock.json`) and SVG through the parent's `plotly_min`. Figures use the browser's plotly.js; neither matplotlib nor Python plotly is installed. HTTP uses only the standard library's urllib (no httpx).
+Requires Python 3.12+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). 📦 There are no runtime dependencies: page text goes through our own [`markdown.py`](https://github.com/myon-bioinformatics/markdown) (`vendor/markdown/markdown.py`, locked in `vendor.lock.json`) and SVG through the parent's `static_svg`. Figures use the browser's plotly.js; neither matplotlib nor Python plotly is installed. HTTP uses only the standard library's urllib (no httpx).
 
 ```bash
 git clone https://github.com/myon-bioinformatics/DRAgoWing.git
@@ -156,19 +156,19 @@ spec = bar_figure(["UTF-8", "o200k", "cl100k", "Qwen3"],
 svg = figure_svg(spec)
 ```
 
-`value_prefix="¥"`、`value_suffix=" MiB"`、`value_format=",.2f"`、`orientation="h"` も指定できます。文字列は棒のラベルと Plotly の hover に使い、数値軸・元データは変換しません。既存の Plotly.js と固定済み plotly_min SVG が同じ trace.text を利用します。
+`value_prefix="¥"`、`value_suffix=" MiB"`、`value_format=",.2f"`、`orientation="h"` も指定できます。文字列は棒のラベルと Plotly の hover に使い、数値軸・元データは変換しません。既存の Plotly.js と固定済み static_svg SVG が同じ trace.text を利用します。
 
 ### 差分・内訳を比較する静的な図
 
 `stacked_bar_figure(labels, series)` は明示された非負の値を、同じ軸の
 積み上げ棒にする。値を100%へ正規化せず、元の数値を残す。100カテゴリ・16系列
 まで、系列名は一意、色は任意の `#RRGGBB`。0は0のまま。数値カード・凡例の
-詳細な説明はホストが組み合わせる。SVGの積み上げは既存plotly_minを使う。
+詳細な説明はホストが組み合わせる。SVGの積み上げは既存static_svgを使う。
 図中の重複ラベルを避け、書式化した値はPlotlyのホバーに残す。
 
 `barmode="relative"` を明示すると、正と負の値をそれぞれゼロから別々に
 積み上げる（縦・横の両方）。値の符号を反転・相殺・正規化せず、ゼロは
-ゼロのまま。既存の Plotly と plotly_min、および `stacked-bar` フェンスを
+ゼロのまま。既存の Plotly と static_svg、および `stacked-bar` フェンスを
 そのまま利用できる。正負を別々に合計して有限性を確認する。
 
 ```python
@@ -218,7 +218,7 @@ PySaiyanWeBoo は HTML とモジュール呼び出しを組み立て、ブラウ
 
 ### 🧭 静止した針メーター
 
-`needle_figure(value, lo, hi)` は半円の目盛り・目盛りの数字・針 1 本・数値の表示だけを描く、動きのないメーターです。左端が `lo`、右端が `hi`。Plotly の figure JSON を返し、HTML は plotly.js、SVG は `figure_svg`（固定済み plotly_min、Chrome なし）が同じ JSON から描きます。
+`needle_figure(value, lo, hi)` は半円の目盛り・目盛りの数字・針 1 本・数値の表示だけを描く、動きのないメーターです。左端が `lo`、右端が `hi`。Plotly の figure JSON を返し、HTML は plotly.js、SVG は `figure_svg`（固定済み static_svg、Chrome なし）が同じ JSON から描きます。
 
 ```python
 from dragowing import needle_figure, figure_svg
@@ -235,7 +235,7 @@ svg = figure_svg(spec)
 
 ### Shared color range for matrix comparisons
 
-Use `matrix_figure(x, y, rows, color_range=[low, high])` on each array with the same finite increasing interval. Existing Plotly/plotly_min render the common five-stop palette. `matrix_colors(rows, color_range=[low, high])` returns same-shaped literal #RRGGBB colors using existing `heat_color`; pass these to ascii_artist's explicit cell-color rows rather than recomputing the scale. Out-of-range or nonfinite values are rejected; matrix_figure retains existing `None` gaps. Row values are not quantized. Browser and SVG interpolation may differ in channel rounding; no pixel parity claim. The default matrix figure without color_range is unchanged.
+Use `matrix_figure(x, y, rows, color_range=[low, high])` on each array with the same finite increasing interval. Existing Plotly/static_svg render the common five-stop palette. `matrix_colors(rows, color_range=[low, high])` returns same-shaped literal #RRGGBB colors using existing `heat_color`; pass these to ascii_artist's explicit cell-color rows rather than recomputing the scale. Out-of-range or nonfinite values are rejected; matrix_figure retains existing `None` gaps. Row values are not quantized. Browser and SVG interpolation may differ in channel rounding; no pixel parity claim. The default matrix figure without color_range is unchanged.
 
 ### Numeric grids as 3D heights
 
@@ -433,7 +433,7 @@ spec = graph_figure(nodes, edges, node_labels=names, edge_labels=relations, dire
 ```
 
 同じ表示名でもIDは別のまま。循環をDAGに変換せず、関係名から実行条件や意味を推論しません。
-並列辺は別々の曲線、逆方向の辺は反対側の曲線、自己辺は閉じたループとして描画します。複数の自己辺は半径を変え、`directed=True` の矢印は経路の接線に沿います。明示した節点位置は変更せず、単一の非自己辺は従来の直線です。2D/3Dとも辺のtraceの `meta.edges` に元の辺を、節点のtraceの `ids` に節点IDを残します。関係名を省略しても辺の分離は有効です。SVGでは共通の `plotly_min` が欠損座標で線分を分けます。全グラフの交差・ラベル衝突の回避や、3Dの静的SVG投影はこの機能の対象外です。
+並列辺は別々の曲線、逆方向の辺は反対側の曲線、自己辺は閉じたループとして描画します。複数の自己辺は半径を変え、`directed=True` の矢印は経路の接線に沿います。明示した節点位置は変更せず、単一の非自己辺は従来の直線です。2D/3Dとも辺のtraceの `meta.edges` に元の辺を、節点のtraceの `ids` に節点IDを残します。関係名を省略しても辺の分離は有効です。SVGでは共通の `static_svg` が欠損座標で線分を分けます。全グラフの交差・ラベル衝突の回避や、3Dの静的SVG投影はこの機能の対象外です。
 
 Portfolioの [N対N概念地図（#349）](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/349) のように提供側・概念・利用側の表示IDと座標を指定する場合も、全ての描画対象の辺を一度に渡せば同じ描画機構を使えます。表示用の別名を元のIDへ置き換えたり、同一概念を共有する提供元と利用先を直接結んだりしません。現行地図は役割ごとの色と観測のstatement IDを持つ個別の `series_figure` を使うため、描画機構の切り替えにはそのメタデータを保持したアダプタの更新と固定SHAの更新が必要です。
 ONTOの実装を固定SHA/BlobでCIに用意して、実際の切り出しと循環検査後のグラフをSVGで検証します。
@@ -445,7 +445,7 @@ DRAgoWingはONTOを実行時にimportせず、意味・推論・問い合わせ�
 `solid` / `dash` / `dot` / `dashdot` / `longdash` を受け取る。
 `annotations` は2Dの描画領域内の相対座標（0〜1）と短い文字列であり、
 節点や辺を追加しない。区間名、比較図の見出し、説明用の矢印文字などに使える。
-既存の Plotly JSON と plotly_min の SVG を再利用する。
+既存の Plotly JSON と static_svg の SVG を再利用する。
 
 中心付きの関係図と対応関係の節に、`edge_dashes` と `annotations` の組合せ例があります。
 図の下の説明文は通常のMarkdownに書きます。
@@ -457,7 +457,7 @@ DRAgoWingはONTOを実行時にimportせず、意味・推論・問い合わせ�
 
 `graph` の任意引数 `edge_widths` は辺と同順の線の太さ（px、0.5〜16）。遷移確率などを呼び出し側が太さに直して渡す。
 矢じりも同じ太さで描き、太さから関係の強さは推論しない。`node_size` は節点の点の大きさ（px、2〜32、既定 16）。🪟 背景はすべての図で既定で透明（紙・描画域・3D の `scene`）で、
-ページの色（明・暗）が透けて見える（Plotly と plotly_min の SVG で同じ。呼び出し側が色を置けばそれが勝つ。GIF は暗い地のまま）。🖋️ どの種類も `args` に `ink: "#e6edf3"`（#RRGGBB）を足すと、文字（題・軸・目盛・凡例・注記・3D）と格子・ゼロ線・基準点などの濃い線がその色になり、注記の白い箱は透ける（暗いページ向け。置かなければ今までと同じ出力）。明暗を切り替えるページは `figure_fence_html(source, dark_ink="#e6edf3")` で、1 枚の画像に暗い地用の描画も入れる（`<img>` の color-scheme が dark のときだけそちらが見え、明るいときは今までと同じ描画）。TOON で書くと次のとおり。
+ページの色（明・暗）が透けて見える（Plotly と static_svg の SVG で同じ。呼び出し側が色を置けばそれが勝つ。GIF は暗い地のまま）。🖋️ どの種類も `args` に `ink: "#e6edf3"`（#RRGGBB）を足すと、文字（題・軸・目盛・凡例・注記・3D）と格子・ゼロ線・基準点などの濃い線がその色になり、注記の白い箱は透ける（暗いページ向け。置かなければ今までと同じ出力）。明暗を切り替えるページは `figure_fence_html(source, dark_ink="#e6edf3")` で、1 枚の画像に暗い地用の描画も入れる（`<img>` の color-scheme が dark のときだけそちらが見え、明るいときは今までと同じ描画）。TOON で書くと次のとおり。
 
 ```toon
 graph:
@@ -516,7 +516,7 @@ html = markdown_to_html(source, fence_renderers={"dragowing-figure": figure_fenc
 対応する `kind` は冒頭の用途表のとおりで、`FIGURE_KINDS`（kind から構築関数への読み取り専用の対応）が正本です。
 ホストは種類の一覧を自分で持たず、ここから読みます。図の配置・数値・単位・欠測の扱いは
 それぞれの構築関数が正本です。
-静止2Dは既存のplotly_minによるSVGを画像として埋め込むため、
+静止2Dは既存のstatic_svgによるSVGを画像として埋め込むため、
 ブラウザJavaScriptや別ファイルは不要。3Dは静止2Dに偽装せず、
 `figure_fence_spec(body)` の結果をホストが既存のPlotly表示関数に渡します。
 Markdownは描画関数を明示登録するだけで、DRAgoWingを自動importしません。
@@ -560,7 +560,7 @@ Aoiの `season.jsonl` / `propositions.jsonl` を図・表へ移します。
 出力は `index.html` と `propositions.html` です。`index.html` の図はブラウザの
 plotly.js（jsDelivrのdist）を使い、`--embed` で取得したJSを埋め込めます。
 命題一覧はMarkdownの表です。`--svg` は
-[plotly_min](docs/plotly-min.md)
+[static_svg](docs/static-svg.md)
 からSVGを追加出力します。
 
 ```bash
@@ -596,7 +596,7 @@ python -S dragowing/reports/build_reports.py --markdown-root .deps/markdown --ou
 
 ### 📊 FluidFullSpeedSimulation's still figures
 
-[FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) draws flows that change over time as GIFs, and leaves its still figures to this repository as records (`run E30` / `E31` / `E32 --jsonl`). `python dragowing.py --ffss RECORDS.jsonl --out DIR` writes `ffss.html` (plotly.js from the CDN) and `svg/F01_energy-coal.svg` … `F09_blood-flow.svg` without Chrome: the SVG is drawn by the parent's standard-library [`plotly_min`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/plotly-min.md), locked at `vendor/tools/stdlib_min/plotly_min.py`. The figures lay down the record values as they are (fuel 100 Sankey diagrams, losses waterfall, HRSG T–Q, heat-pump balance point, start-up Gantt, sensitivity tornado, warm-up window heatmap, cardiac output Sankey); a record that is missing just leaves its figure out. `--no-svg` writes the HTML only. This uses the locked renderer from either the installed distribution or the checkout. See [FFSS input contract and verification](docs/ffss.md).
+[FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) draws flows that change over time as GIFs, and leaves its still figures to this repository as records (`run E30` / `E31` / `E32 --jsonl`). `python dragowing.py --ffss RECORDS.jsonl --out DIR` writes `ffss.html` (plotly.js from the CDN) and `svg/F01_energy-coal.svg` … `F09_blood-flow.svg` without Chrome: the SVG is drawn by the parent's standard-library [`static_svg`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/static-svg.md), locked at `vendor/tools/stdlib_min/static_svg.py`. The figures lay down the record values as they are (fuel 100 Sankey diagrams, losses waterfall, HRSG T–Q, heat-pump balance point, start-up Gantt, sensitivity tornado, warm-up window heatmap, cardiac output Sankey); a record that is missing just leaves its figure out. `--no-svg` writes the HTML only. This uses the locked renderer from either the installed distribution or the checkout. See [FFSS input contract and verification](docs/ffss.md).
 
 ### 📜 FFSS の計算記録をリッチMarkdownにする
 
@@ -625,11 +625,11 @@ SSIS structure-graph/1 と SSIS が選んだ順序付き原子 ID のガイド�
 全ての点は元の Å 座標で、チェーンごとに色と凡例を分けます。
 不連続区間は Plotly の null 区切りのまま保持し、結合・二次構造・塩基対を推論しません。
 `group_by="element"` は従来の元素別表示です。3D は既存の Plotly HTML を使用し、
-plotly_min の静的2D SVGに投影しません。SSIS の PDB 3KMD を使った例を参照してください。
+static_svg の静的2D SVGに投影しません。SSIS の PDB 3KMD を使った例を参照してください。
 
 `contact_distance_figure(geometry)` は、SSIS structure-geometry/1（または 1 モデルの structure-graph/1）の
 `distance_histogram`（`distance_bin=0.1`：上位に絞る前の全接触）を棒にします。棒の名前は各ビンの下端、
-目盛りは約 0.5 Å ごと、件数が `contact_count` と合わない入力は拒みます。Plotly HTML と plotly_min の SVG の
+目盛りは約 0.5 Å ごと、件数が `contact_count` と合わない入力は拒みます。Plotly HTML と static_svg の SVG の
 どちらでも描け、SSIS の構造レポートとポートフォリオの ⚛️ 分子ビューアが使います。
 
 ### Standard-library overlap
@@ -648,8 +648,8 @@ distribution tests reject accidental scientific dependencies. This follows the p
 
 | File | Contents |
 |---|---|
-| `dragowing.py` | 🐉 The single file (standard library only). 📈 `RESULTS` → `index.html` / `propositions.html` (and `svg/` with `--svg`), 🧾 `--forms` (four-forms 2×2 as text), 📊 `--ffss RECORDS`, 🔢 `PAGE.html` (element counts). Sections: records, Plotly.js CDN, four forms, overlap (stdlib path), figures (trajectory, team × year, FFSS, SVG via `plotly_min`), Venn grid, HTML (`markdown.py`), research report, CLI. Every function is callable by name (`main`, `load_overlap`, `heatmap_figure`, `render_report`, `write_ffss`, …) |
-| `draglib/` | Canonical source loading, GIF encoding, packaged providers and 🖼️ `plotly_min.py`, the Chrome-free Plotly stand-in this repository owns ([docs/plotly-min.md](docs/plotly-min.md)). |
+| `dragowing.py` | 🐉 The single file (standard library only). 📈 `RESULTS` → `index.html` / `propositions.html` (and `svg/` with `--svg`), 🧾 `--forms` (four-forms 2×2 as text), 📊 `--ffss RECORDS`, 🔢 `PAGE.html` (element counts). Sections: records, Plotly.js CDN, four forms, overlap (stdlib path), figures (trajectory, team × year, FFSS, SVG via `static_svg`), Venn grid, HTML (`markdown.py`), research report, CLI. Every function is callable by name (`main`, `load_overlap`, `heatmap_figure`, `render_report`, `write_ffss`, …) |
+| `dragolib/` | Canonical source loading, GIF encoding, packaged providers and 🖼️ `static_svg.py`, the Chrome-free static SVG renderer for Plotly-format figure JSON this repository owns ([docs/static-svg.md](docs/static-svg.md)). |
 | `conftest.py`, `tests/` | pytest with the checkout root on the import path |
 | `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's shared contract checks, and PythDRagoras's standalone `finite_partition.py`; locked in `vendor.lock.json` |
 | `scripts/`, `reports/`, `docs/` | Vendor-lock check and benchmarks; Aoi-side report building; docs |
@@ -674,7 +674,7 @@ AOI_ROOT=$PWD/.test-deps/aoi uv run --locked pytest -q --junitxml=reports/junit.
 
 - DRAgoWing does not know Aoi's layout. It takes the results directory and (if needed) `--team-order` explicitly. Tests use `aoi_paths.py` from the Aoi at `AOI_ROOT` to locate data.
 - If `AOI_ROOT` does not point to Aoi (no `cycles/`), pytest stops first and prints the reason.
-- Tests import the single-file `dragowing` module and `draglib` directly from this checkout root. No dynamic package registration.
+- Tests import the single-file `dragowing` module and `dragolib` directly from this checkout root. No dynamic package registration.
 - To run the CLI outside pytest, run Aoi's `aoi.py` first to configure the sibling paths and then run `python -m dragowing` from this checkout.
 
 ```bash
@@ -688,7 +688,7 @@ uv run --locked python -m dragowing "$AOI_ROOT/cycles/c001-chunichi/outputs"
   - `tests/test_no_sibling_imports.py` checks that no other Aoi sibling subprojects or `scripts/` are used (imports of `queryulib.ask` in the tests are known exceptions).
 - Test files are named by purpose (`tests/test_<topic>.py`, e.g. `test_figures.py`, `test_venn.py`, `test_forms.py` for those sections of `dragowing.py`; `test_dragowing.py` for the standalone file and FFSS), `tests/test_fleet.py` for the contracts shared across repositories (vendor lock, parent pins, benchmark guards, CI jobs) through `vendor/fleet_check.py`.
 - `reports/build_reports.py` is an Aoi-side tool (Aoi's DRAgoWing reports workflow checks out `myon-bioinformatics/markdown` and calls it). This repository's CI does not run that workflow.
-- 🖼️ The Python matrix installs no browser: SVG comes from `plotly_min`, and the tests check that the CI job has no Chrome / Chromium step.
+- 🖼️ The Python matrix installs no browser: SVG comes from `static_svg`, and the tests check that the CI job has no Chrome / Chromium step.
 
 CI (`.github/workflows/ci.yml`) runs pytest on Python 3.12 and 3.15. Python is provisioned with `astral-sh/setup-uv`; the fixed `vendor-dispatch` lane runs on 3.15 and the matrix keeps the compatibility range. `vendor.lock.json` (`vendor-lock/1`) records repository, ref, commit, source, destination, blob_sha, and sha256, and `vendor_sync follow-main` keeps the copies on each owner's main. CI resolves Aoi's main with `gh_identity repo-identity` and checks repository id `1402862784` for the Aoi test checkout. It also resolves the main of the parent myon-bioinformatics/myon-bioinformatics with the same identity tool (repository id `638801160`) and verifies that SHA's `pilot/vendor_dispatch.py` against `vendor.lock.json`. `--record` is not passed. Skips are recorded, and it fails if the recorded commit's digest differs.
 

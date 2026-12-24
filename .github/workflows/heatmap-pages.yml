@@ -5,10 +5,10 @@ name: Pages
 # docs/guide.page.json (🎞 GIF demo / 🧩 features) with the parent's reusable workflow.
 on:
   pull_request:
-    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'scripts/ci_checks.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'tests/test_ffss.py', 'tests/ffss_records.jsonl', 'tests/ffss_records.source.json', 'docs/ffss.md', 'draglib/plotly_min.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', 'docs/evidence/heatmap.json', '.github/workflows/heatmap-pages.yml']
+    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'scripts/ci_checks.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'tests/test_ffss.py', 'tests/ffss_records.jsonl', 'tests/ffss_records.source.json', 'docs/ffss.md', 'dragolib/static_svg.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', 'docs/evidence/heatmap.json', '.github/workflows/heatmap-pages.yml']
   push:
     branches: [main]
-    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'scripts/ci_checks.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'tests/test_ffss.py', 'tests/ffss_records.jsonl', 'tests/ffss_records.source.json', 'docs/ffss.md', 'draglib/plotly_min.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', 'docs/evidence/heatmap.json', '.github/workflows/heatmap-pages.yml']
+    paths: ['dragowing.py', 'scripts/build_heatmap_page.py', 'scripts/ci_checks.py', 'pyproject.toml', 'uv.lock', 'tests/check_heatmap_png.py', 'tests/test_heatmap_page.py', 'tests/test_graph_spine.py', 'tests/test_figure_fence.py', 'tests/graph_browser_fixture.py', 'tests/test_ffss.py', 'tests/ffss_records.jsonl', 'tests/ffss_records.source.json', 'docs/ffss.md', 'dragolib/static_svg.py', 'docs/guide.page.json', 'docs/evidence/heatmap.gif', 'docs/evidence/heatmap.json', '.github/workflows/heatmap-pages.yml']
   schedule:
     - cron: "1 18 * * *"   # 🔁 daily: the guide follows PySaiyanWeBoo@main (the shared header) and the code its 🧩 機能一覧 reads
 

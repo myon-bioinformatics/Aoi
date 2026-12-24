@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from dragowing import xyz_figure
-from draglib import load_vendored
+from dragolib import load_vendored
 
 
 REPO = Path(__file__).resolve().parents[1]

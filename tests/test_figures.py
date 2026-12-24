@@ -15,7 +15,7 @@ from dragowing import read_jsonl
 from queryulib.ask import registration_status
 
 
-from draglib import load_vendored
+from dragolib import load_vendored
 
 
 _cli_args = load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")
@@ -345,7 +345,7 @@ def test_cli_writes_standalone_html_and_svg_without_chrome(tmp_path, monkeypatch
     assert proc.returncode == 0, proc.stderr
     assert (tmp_path / "mod" / "index.html").is_file()
     assert (tmp_path / "mod" / "index.html").resolve().as_uri() in proc.stdout
-    # 🖼️ SVG は plotly_min が描く。Chrome の場所を壊しても、PATH を空にしても書ける
+    # 🖼️ SVG は static_svg が描く。Chrome の場所を壊しても、PATH を空にしても書ける
     monkeypatch.setenv("CHROME", str(tmp_path / "missing-chrome"))
     write_svg(heatmap_figure([season_row()], "wins_vs_pythag"), tmp_path / "x.svg")
     assert (tmp_path / "x.svg").read_text(encoding="utf-8").startswith("<svg")
@@ -568,7 +568,7 @@ def test_figure_script_keeps_ids_inside_a_javascript_string():
     assert "\\u003c/script" in block
 
 
-def test_svg_is_drawn_by_plotly_min_and_png_is_gone(tmp_path):
+def test_svg_is_drawn_by_static_svg_and_png_is_gone(tmp_path):
     import dragowing as cli
     spec = heatmap_figure([season_row()], "wins_vs_pythag")
     cli.write_svg(spec, tmp_path / "deep" / "x.svg")

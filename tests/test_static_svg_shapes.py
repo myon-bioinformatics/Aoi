@@ -5,8 +5,8 @@ import xml.etree.ElementTree as ET
 
 
 def _provider():
-    path = Path(__file__).resolve().parents[1] / "draglib/plotly_min.py"
-    spec = importlib.util.spec_from_file_location("plotly_min_shapes", path)
+    path = Path(__file__).resolve().parents[1] / "dragolib/static_svg.py"
+    spec = importlib.util.spec_from_file_location("static_svg_shapes", path)
     pm = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pm)
     return pm

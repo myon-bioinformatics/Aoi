@@ -34,7 +34,7 @@ class StandaloneTest(unittest.TestCase):
         self.assertEqual(data["project"]["scripts"], {"dragowing": "dragowing:main"})
         self.assertEqual((data["project"]["dependencies"], data["project"]["requires-python"]), ([], ">=3.12"))
         self.assertEqual(data["tool"]["setuptools"]["py-modules"], ["dragowing"])
-        self.assertIn("draglib", data["tool"]["setuptools"]["packages"])
+        self.assertIn("dragolib", data["tool"]["setuptools"]["packages"])
         self.assertFalse(data["tool"]["setuptools"]["include-package-data"])
 
 
@@ -92,8 +92,8 @@ def test_ffss_figures_lay_down_the_records():
 
 def test_ffss_svg_without_chrome_and_html():
     import xml.etree.ElementTree as ET
-    from dragowing import main, plotly_min, write_ffss
-    pm = plotly_min()
+    from dragowing import main, static_svg, write_ffss
+    pm = static_svg()
     with tempfile.TemporaryDirectory() as tmp:
         written = write_ffss(FFSS_RECORDS, Path(tmp) / "a")
         again = write_ffss(FFSS_RECORDS, Path(tmp) / "b")

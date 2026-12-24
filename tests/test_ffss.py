@@ -1,4 +1,4 @@
-"""FFSS #32 records, numeric preservation, and SVG through the parent's plotly_min (#308)."""
+"""FFSS #32 records, numeric preservation, and SVG through DRAgoWing's static_svg (parent #308 lineage)."""
 import hashlib
 import json
 import math
@@ -10,10 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from dragowing import ffss_figures, ffss_series_markdown, figure_fence_html, figure_fence_spec, figure_svg, plotly_min, read_ffss, read_jsonl
+from dragowing import ffss_figures, ffss_series_markdown, figure_fence_html, figure_fence_spec, figure_svg, static_svg, read_ffss, read_jsonl
 
 
-from draglib import load_vendored
+from dragolib import load_vendored
 
 
 _cli_args = load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")
@@ -32,9 +32,9 @@ def test_fixture_receipt_and_pinned_renderer():
     assert len(rows) == receipt["rows"]
     assert sorted([list(k) for k in read_ffss(RECORDS)]) == receipt["selected_runs"]
     lock = json.loads((ROOT / "vendor.lock.json").read_text())
-    # 🖼️ the renderer is DRAgoWing's own draglib/plotly_min.py now, not a locked copy of the parent's
-    assert (ROOT / "draglib/plotly_min.py").is_file()
-    assert not any("plotly_min" in e["destination"] for e in lock["files"])
+    # 🖼️ the renderer is DRAgoWing's own dragolib/static_svg.py now, not a locked copy of the parent's
+    assert (ROOT / "dragolib/static_svg.py").is_file()
+    assert not any("static_svg" in e["destination"] for e in lock["files"])
 
 
 def test_every_ffss_numeric_series_matches_records():
@@ -190,13 +190,13 @@ def test_ffss_entry_uses_only_stdlib(tmp_path):
     {"data": [{"type": "heatmap", "z": [[1.5]], "text": [["1.5"]], "texttemplate": "%{text}"}], "layout": {}},
 ])
 def test_parent308_draws_subplots_stacks_and_cell_text(spec):
-    """🖼️ #308 の plotly_min v2 は、野球の図に要る形（2 つ目の軸・積み上げ・マスの文字）も描く。"""
+    """🖼️ #308 由来の static_svg は、野球の図に要る形（2 つ目の軸・積み上げ・マスの文字）も描く。"""
     assert figure_svg(spec).startswith(b"<svg")
 
 
 def test_ffss_json_with_real_plotly():
     real = pytest.importorskip("plotly.graph_objects", reason="reference only: install plotly to validate JSON")
-    pm = plotly_min()
+    pm = static_svg()
     for spec in ffss_figures(read_ffss(RECORDS)).values():
         # Plotly adds its default template. Compare the explicit layout and
         # complete traces after removing only that unspecified default.

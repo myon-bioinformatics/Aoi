@@ -141,9 +141,9 @@ class SpineLayoutTests(unittest.TestCase):
         ns = {"s": "http://www.w3.org/2000/svg"}
         root = ET.fromstring(figure_svg(spec))
         self.assertEqual([t.text for t in root.findall("s:text", ns)], ["申請ABC123", "根拠", "関係"])
-        # 🖍️ 2D labelled edges (edge_outline "auto"): a 3 px line is its own contour, opaque and pale, clipped to the plot
-        strokes = [p.get("stroke") for p in root.findall("s:g[@clip-path]/s:path", ns)]
-        self.assertEqual(strokes, [_mix("#7794a0", "#ffffff", .45)])
+        # 🪟 2D labelled edges (edge_outline "auto"): a 3 px line is its own contour, translucent, clipped to the plot
+        strokes = [p.get("stroke") for p in root.findall("s:g[@clip-path]/s:g[@opacity]/s:path", ns)]
+        self.assertEqual(strokes, ["#7794a0"])   # its hue, inside the trace's one <g opacity>
         self.assertFalse(root.findall("s:g[@clip-path]/s:text", ns))
         self.assertTrue(all("cliponaxis" not in t for t in graph_figure(**args, dims=3)["data"]))
 
@@ -205,11 +205,10 @@ class SpineLayoutTests(unittest.TestCase):
                 drawn = [t for t in spec["data"] if t.get("meta", {}).get("role") != "outline"]
                 if dims == 3:
                     self.assertEqual(drawn[0].pop("opacity"), .45)  # 🫥 labelled edges: thick and light by default
-                else:   # 🖍️ 2D: edge_outline "auto"; a 3 px line takes no underlay, opaque and .45 of its hue
+                else:   # 🪟 2D: edge_outline "auto"; a 3 px line is no ribbon: its hue at a real alpha .45
                     self.assertEqual(len(drawn), len(spec["data"]))
                     self.assertEqual([drawn[0]["meta"].pop(k) for k in ("hue", "pale", "framed")], ["#7794a0", .45, False])
-                    self.assertEqual((drawn[0]["line"].pop("color"), plain["data"][0]["line"].pop("color")),
-                                     (_mix("#7794a0", "#ffffff", .45), "#7794a0"))
+                    self.assertEqual(drawn[0].pop("opacity"), .45)
                 self.assertEqual((drawn[0]["line"].pop("width"), plain["data"][0]["line"].pop("width")), (3, 2))
                 self.assertEqual(plain["data"][0], drawn[0])
                 self.assertEqual(drawn[1]["text"], ["同じ表示名", "同じ表示名", "根拠"])
@@ -262,11 +261,10 @@ class SpineLayoutTests(unittest.TestCase):
         spec = graph_figure(nodes, edges, node_labels=names, edge_labels=relations,
                             directed=True, spine=["a"])
         self.assertEqual(spec["data"][2]["text"], relations)
-        # 🫥 labelled edges: thick and light by default (2D: opaque .45 of the hue, edge_outline "auto")
+        # 🫥 labelled edges: thick and light by default (2D: the hue at a real alpha .45, edge_outline "auto")
         self.assertEqual([spec["data"][0]["meta"].pop(k) for k in ("hue", "pale", "framed")], ["#7794a0", .45, False])
         plain = graph_figure(nodes, edges, directed=True, spine=["a"])["data"][0]
-        self.assertEqual((spec["data"][0]["line"].pop("color"), plain["line"].pop("color")),
-                         (_mix("#7794a0", "#ffffff", .45), "#7794a0"))
+        self.assertEqual(spec["data"][0].pop("opacity"), .45)
         self.assertEqual((spec["data"][0]["line"].pop("width"), plain["line"].pop("width")), (3, 2))
         self.assertEqual(spec["data"][0], plain)
         svg = ET.fromstring(figure_svg(spec))
@@ -348,7 +346,7 @@ class SpineLayoutTests(unittest.TestCase):
                     if dims == 2:
                         svg = ET.fromstring(figure_svg(spec))
                         drawn = [p.get("d") for p in svg.iter("{http://www.w3.org/2000/svg}path")
-                                 if p.get("stroke") == _mix("#7794a0", "#ffffff", .45)]   # 🖍️ opaque and pale
+                                 if p.get("stroke") == "#7794a0"]   # 🪟 the hue, under the trace's opacity
                         self.assertEqual(len(drawn), len(paths))
                         self.assertEqual([p.count(" L") for p in drawn],
                                          [len(p)-1 for p in paths])
@@ -386,11 +384,13 @@ class SpineLayoutTests(unittest.TestCase):
                 self.assertEqual(drawn[2]["customdata"], plain[1]["customdata"])
                 self.assertEqual(drawn[3], plain[2])
                 if dims == 2:
-                    # 🖍️ each colour group opaque and pale (edge_outline "auto"; 3 px lines take no underlay)
+                    # 🪟 each colour group its hue at a real alpha (edge_outline "auto"; 3 px lines are no ribbons)
                     svg = ET.fromstring(figure_svg(spec))
                     strokes = [p.get("stroke") for p in svg.iter("{http://www.w3.org/2000/svg}path")]
+                    self.assertEqual([g.get("opacity") for g in svg.iter("{http://www.w3.org/2000/svg}g")
+                                      if g.get("opacity")], ["0.45"] * 2)
                     for color, count in (("#64748b", 2), ("#16a34a", 3)):
-                        self.assertEqual(strokes.count(_mix(color, "#ffffff", .45)), count * n)
+                        self.assertEqual(strokes.count(color), count * n)
                         self.assertEqual(strokes.count(_mix(color, "#000000", .8)), 0)
         for kwargs in ({"node_colors": ["#64748b"]},
                        {"edge_colors": ["#64748b"] * 4},

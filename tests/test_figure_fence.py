@@ -275,7 +275,8 @@ class FigureFenceTests(unittest.TestCase):
         nodes, edges = ["a", "b"], [["a", "b"], ["b", "a"]]
         self.assertTrue(all("opacity" not in t for t in graph_figure(nodes, edges, directed=True)["data"]))
         labelled = graph_figure(nodes, edges, directed=True, edge_labels=["3%", "97%"])
-        self.assertEqual(labelled["data"][0]["opacity"], .6)  # 🫥 the default when there are labels to read
+        # 🫥 the default when there are labels to read: thick (3 px without edge_widths) and light (.45)
+        self.assertEqual((labelled["data"][0]["opacity"], labelled["data"][0]["line"]["width"]), (.45, 3))
         self.assertNotIn("opacity", graph_figure(nodes, edges, edge_labels=["3%", "97%"], edge_opacity=1)["data"][0])
         self.assertEqual(graph_figure(nodes, edges, dims=3, edge_opacity=.3)["data"][0]["opacity"], .3)
         ns = {"s": "http://www.w3.org/2000/svg"}
@@ -291,6 +292,38 @@ class FigureFenceTests(unittest.TestCase):
         for bad in (-.1, 1.5, True, "0.5"):
             with self.subTest(edge_opacity=bad), self.assertRaises(ValueError):
                 graph_figure(nodes, edges, edge_opacity=bad)
+
+    def test_graph_edge_outline_frames_lines_and_heads_without_show_through_or_seams(self):
+        toon = ("kind: graph\nargs:\n  nodes[3]: a,b,c\n  edges[3]:\n    - [2]: a,a\n    - [2]: a,b\n"
+                "    - [2]: b,c\n  directed: true\n  edge_labels[3]: 90%,6%,100%\n  edge_widths[3]: 11.1,1.5,12\n"
+                "  edge_colors[3]: \"#1f77b4\",\"#1f77b4\",\"#d62728\"\n  edge_dashes[3]: solid,solid,dash\n"
+                "  edge_opacity: 0.5\n  edge_outline: \"#FFFFFF\"\n")
+        spec = figure_fence_spec(toon)
+        lines = [t for t in spec["data"] if t["mode"] == "lines"]
+        # 🖍️ each line trace right after its own opaque underlay: same path (heads and loops included), 2 px each side,
+        # solid under a dash; the line itself opaque and pre-lightened by its fade, so nothing shows through
+        self.assertEqual([t["name"] for t in lines], ["辺の縁", "辺"] * 3)
+        self.assertTrue(all("opacity" not in t for t in spec["data"]))
+        for under, line, (color, fade) in zip(lines[::2], lines[1::2], (("#1f77b4", .5), ("#1f77b4", .8), ("#d62728", .5))):
+            self.assertEqual((under["x"], under["y"], under["meta"]), (line["x"], line["y"], {"role": "outline"}))
+            self.assertEqual(under["line"], {"color": "#ffffff", "width": line["line"]["width"] + 4})
+            mixed = "#" + "".join(f"{round(int(color[k:k + 2], 16) * fade + 255 * (1 - fade)):02x}" for k in (1, 3, 5))
+            self.assertEqual(line["line"]["color"], mixed)
+        self.assertEqual(lines[-1]["line"]["dash"], "dash")
+        self.assertEqual([t["mode"] for t in spec["data"]][-2:], ["markers+text", "text"])  # labels above edges
+        ns = {"s": "http://www.w3.org/2000/svg"}
+        root = ET.fromstring(figure_svg(spec))
+        self.assertFalse([e for e in root.iter() if e.get("opacity") or e.get("stroke-opacity")])
+        strokes = [p.get("stroke") for p in root.iter("{http://www.w3.org/2000/svg}path") if p.get("fill") == "none"]
+        self.assertEqual(strokes[:2], ["#ffffff", "#ffffff"])  # the loop and its head, underlay first
+        self.assertEqual(strokes[2:4], [lines[1]["line"]["color"]] * 2)
+        plain = toon.replace("  edge_outline: \"#FFFFFF\"\n", "")
+        self.assertEqual(figure_fence_text(toon), figure_fence_text(plain))
+        nodes, edges = ["a", "b"], [["a", "b"], ["b", "a"]]
+        self.assertEqual(graph_figure(nodes, edges, directed=True, edge_outline=None), graph_figure(nodes, edges, directed=True))
+        for bad in ("white", "#fff", 1, True, ["#ffffff"]):
+            with self.subTest(edge_outline=bad), self.assertRaises(ValueError):
+                graph_figure(nodes, edges, edge_outline=bad)
 
     def test_graph_legend_says_what_each_color_means_in_plotly_svg_and_text(self):
         toon = ("kind: graph\nargs:\n  nodes[2]: a,b\n  edges[2]:\n    - [2]: a,b\n    - [2]: b,b\n  directed: true\n"

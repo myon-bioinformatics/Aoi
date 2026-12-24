@@ -141,7 +141,7 @@ class SpineLayoutTests(unittest.TestCase):
         ns = {"s": "http://www.w3.org/2000/svg"}
         root = ET.fromstring(figure_svg(spec))
         self.assertEqual([t.text for t in root.findall("s:text", ns)], ["申請ABC123", "根拠", "関係"])
-        self.assertTrue(root.findall("s:g[@clip-path]/s:g[@opacity='0.6']/s:path", ns))
+        self.assertTrue(root.findall("s:g[@clip-path]/s:g[@opacity='0.45']/s:path", ns))
         self.assertFalse(root.findall("s:g[@clip-path]/s:text", ns))
         self.assertTrue(all("cliponaxis" not in t for t in graph_figure(**args, dims=3)["data"]))
 
@@ -200,7 +200,8 @@ class SpineLayoutTests(unittest.TestCase):
                 plain = graph_figure(nodes, edges, dims=dims, directed=True)
                 spec = graph_figure(nodes, iter(edges), dims=dims, directed=True,
                                     node_labels=names, edge_labels=relations)
-                self.assertEqual(spec["data"][0].pop("opacity"), .6)  # 🫥 labelled edges fade by default
+                self.assertEqual(spec["data"][0].pop("opacity"), .45)  # 🫥 labelled edges: thick and light by default
+                self.assertEqual((spec["data"][0]["line"].pop("width"), plain["data"][0]["line"].pop("width")), (3, 2))
                 self.assertEqual(plain["data"][0], spec["data"][0])
                 self.assertEqual(spec["data"][1]["text"], ["同じ表示名", "同じ表示名", "根拠"])
                 self.assertEqual(spec["data"][1]["hovertext"], ["同じ表示名 (a)", "同じ表示名 (b)", "根拠 (c)"])
@@ -252,8 +253,10 @@ class SpineLayoutTests(unittest.TestCase):
         spec = graph_figure(nodes, edges, node_labels=names, edge_labels=relations,
                             directed=True, spine=["a"])
         self.assertEqual(spec["data"][2]["text"], relations)
-        self.assertEqual(spec["data"][0].pop("opacity"), .6)  # 🫥 labelled edges fade by default
-        self.assertEqual(spec["data"][0], graph_figure(nodes, edges, directed=True, spine=["a"])["data"][0])
+        self.assertEqual(spec["data"][0].pop("opacity"), .45)  # 🫥 labelled edges: thick and light by default
+        plain = graph_figure(nodes, edges, directed=True, spine=["a"])["data"][0]
+        self.assertEqual((spec["data"][0]["line"].pop("width"), plain["line"].pop("width")), (3, 2))
+        self.assertEqual(spec["data"][0], plain)
         svg = ET.fromstring(figure_svg(spec))
         labels = {node.text for node in svg.iter("{http://www.w3.org/2000/svg}text")}
         self.assertTrue(set(relations) <= labels)

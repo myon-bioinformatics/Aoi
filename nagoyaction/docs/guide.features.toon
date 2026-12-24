@@ -1,0 +1,10 @@
+[1]:
+  - source: nagoyaction.py
+    cli[6]:
+      - [0]:
+      - [1]: hub
+      - [1]: linkcheck
+      - [1]: localci
+      - [1]: publication-gate
+      - [1]: ghi-execution
+    namespaces: true

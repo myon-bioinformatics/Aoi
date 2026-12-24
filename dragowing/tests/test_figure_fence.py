@@ -418,7 +418,8 @@ class FigureFenceTests(unittest.TestCase):
         self.assertEqual([x for x, y in head if y == 1.5], [6.0])
         self.assertEqual((_contrast("#000000", "#ffffff"), round(_contrast("#767676", "#ffffff"), 2)), (21, 4.54))
         # 🔤 the CIRF transition graph: edge numbers and node names each have an item over a ribbon's border, so the
-        # whole kind turns #1a1a1a with a white halo; every item alike
+        # whole kind turns #1a1a1a with the weakest halo that passes (weak: one ring of 8 shadows .75 px out), white
+        # as the farther of white/black from that text; every item alike
         args = dict(nodes=list("abcde"), directed=True,
                     positions={"a": [0, 0], "b": [.7, 1.3], "c": [1.6, 1.1], "e": [1.6, 0], "d": [1.6, -1.5]},
                     edges=[list(e) for e in ("ab", "ad", "ac", "bc", "ca", "cc", "dd", "de", "da", "ea", "ee")],
@@ -429,7 +430,9 @@ class FigureFenceTests(unittest.TestCase):
                     node_colors=["#d62728", "#ff7f0e", "#7f7f7f", "#1f77b4", "#9467bd"])
         spec = graph_figure(**args)
         nodes, numbers = spec["data"][-2:]
-        halo = "1px 1px 1px #ffffff, -1px -1px 1px #ffffff, 1px -1px 1px #ffffff, -1px 1px 1px #ffffff"
+        halo = ("0.75px 0px 0.5px #ffffff, 0px 0.75px 0.5px #ffffff, -0.75px 0px 0.5px #ffffff, 0px -0.75px 0.5px #ffffff, "
+                "0.53px 0.53px 0.5px #ffffff, -0.53px 0.53px 0.5px #ffffff, -0.53px -0.53px 0.5px #ffffff, "
+                "0.53px -0.53px 0.5px #ffffff")
         for kind in (nodes, numbers):
             self.assertEqual(kind["textfont"], {"color": "#1a1a1a", "shadow": halo})
         first = numbers["meta"]["under"][0]   # the top-left "40% (2)", on the red a→b / a→c ribbons
@@ -438,13 +441,38 @@ class FigureFenceTests(unittest.TestCase):
                           if u == [len(spec["data"]) - 2, n]])   # node names clear their own markers now
         root = ET.fromstring(figure_svg(spec))
         drawn = [e for e in root.iter("{http://www.w3.org/2000/svg}text") if e.text == "40% (2)"]
-        self.assertEqual([(e.get("fill"), e.get("stroke")) for e in drawn], [("#ffffff", "#ffffff"), ("#1a1a1a", None)] * 2)
-        # 🌗 a light ink: judged again on a dark page: its own colour (the ink stays), the halo black
+        self.assertEqual([(e.get("fill"), e.get("stroke"), e.get("stroke-width")) for e in drawn],
+                         [("#ffffff", "#ffffff", "1.5"), ("#1a1a1a", None, None)] * 2)
+        # 🌗 a light ink: judged again on a dark page: its own colour (the ink stays), the halo black (from the ink)
         dark = figure_fence_spec(json.dumps({"kind": "graph", "args": {**args, "ink": "#e6edf3"}}))
         self.assertEqual(dark["data"][-1]["textfont"], {"shadow": halo.replace("#ffffff", "#000000")})
+        # ✍️ text_halo fixes the level (k rings, .75 px apart, blur .5 px per ring) on every page; static_svg strokes
+        # 1.5 px per ring beneath; "none" leaves the colour step alone
+        for level, rings in (("none", 0), ("weak", 1), ("medium", 2), ("strong", 3)):
+            with self.subTest(text_halo=level):
+                fixed = graph_figure(**args, text_halo=level)
+                font = fixed["data"][-1]["textfont"]
+                self.assertEqual((font["color"], font.get("shadow", "").count("#ffffff")), ("#1a1a1a", 8 * rings))
+                self.assertEqual(fixed["data"][-1]["meta"]["halo"], level)
+                widths = {e.get("stroke-width") for e in ET.fromstring(figure_svg(fixed)).iter(
+                    "{http://www.w3.org/2000/svg}text") if e.text == "40% (2)"}
+                self.assertEqual(widths, {None, *([str(1.5 * rings).rstrip("0").rstrip(".")] if rings else [])})
+                dark = figure_fence_spec(json.dumps({"kind": "graph", "args": {**args, "ink": "#e6edf3",
+                                                                                "text_halo": level}}))
+                self.assertEqual(dark["data"][-1].get("textfont", {}).get("shadow", "").count("#000000"), 8 * rings)
+        self.assertIn("2.25px 0px 1.5px #ffffff", graph_figure(**args, text_halo="strong")["data"][-1]["textfont"]["shadow"])
+        self.assertEqual(graph_figure(**args, text_halo="auto"), spec)
+        for bad in (dict(text_halo="Weak"), dict(text_halo=True), dict(text_halo="weak", edge_labels=None),
+                    dict(text_halo="weak", dims=3, positions=None)):
+            with self.subTest(**{k: v for k, v in bad.items() if k == "text_halo"}), self.assertRaises(ValueError):
+                graph_figure(**{**args, **bad})
         # a graph whose text lands on nothing keeps its text as it was
         clear = graph_figure(["a", "b"], [["a", "b"]], positions={"a": [0, 0], "b": [10, 0]}, edge_labels=["x"])
         self.assertFalse([t for t in clear["data"] if "textfont" in t])
+        # … unless a halo is asked for: then both kinds get it, the colour as it was
+        asked = graph_figure(["a", "b"], [["a", "b"]], positions={"a": [0, 0], "b": [10, 0]}, edge_labels=["x"],
+                             text_halo="medium")
+        self.assertEqual([set(t["textfont"]) for t in asked["data"] if "textfont" in t], [{"shadow"}] * 2)
         self.assertEqual([t["meta"]["under"] for t in clear["data"][-2:]], [[[], []], [[]]])
 
     def test_graph_nudges_only_labels_that_land_on_something(self):

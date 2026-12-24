@@ -768,6 +768,15 @@ def _ink(spec, ink):
     layout["font"] = {**layout.get("font", {}), "color": ink}
     walk(layout)
     walk(spec["data"])
+    if sum(int(ink[k:k + 2], 16) for k in (1, 3, 5)) > 382:
+        # 🌗 a light ink means a dark page: graph_figure's edge_outline "auto" lines turn the other way, the fill
+        # toward black (toward the page) and the outline 20 % lighter (away from it); a line with no outline keeps
+        # ≥ .8 of its hue, as a thin one does, or a dark hue would vanish into the page
+        for trace in spec["data"]:
+            meta = trace.get("meta")
+            if isinstance(meta, dict) and "hue" in meta:
+                trace["line"]["color"] = (_mix(meta["hue"], "#ffffff", .8) if meta.get("role") == "outline" else
+                                          _mix(meta["hue"], "#000000", meta["pale"] if meta["framed"] else max(meta["pale"], .8)))
     return spec
 
 
@@ -1077,6 +1086,12 @@ _PLANT = {"coal": "🪨", "lng": "🌀"}
 def _rgba(color: str, alpha: float) -> str:
     h = color.lstrip("#")
     return f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{alpha:g})"
+
+
+def _mix(color: str, toward: str, keep: float) -> str:
+    """#RRGGBB keeping ``keep`` (0..1) of ``color`` and the rest of ``toward``: an opaque tint or shade."""
+    return "#" + "".join(f"{round(int(color[k:k + 2], 16) * keep + int(toward[k:k + 2], 16) * (1 - keep)):02x}"
+                         for k in (1, 3, 5))
 
 
 def _fig(title: str, data: list, **layout) -> dict:
@@ -3033,11 +3048,18 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     stay readable. It is each line trace's own ``opacity`` (composited once, so a line, its head and crossings within
     the trace do not darken); nodes and labels stay opaque. A line under 2 px keeps at least .8 so it does not vanish.
     Omitted with edge_labels (the labels are what fading is for): 0.45, and an edge without edge_widths is 3 px, so the
-    lines are thick and light; else 1 and 2 px (structure diagrams unchanged).
+    lines are thick and light (2D: drawn opaque by edge_outline "auto", below); else 1 and 2 px (structure diagrams unchanged).
     🖍️ edge_outline (#RRGGBB) frames every edge line, arrowhead and loop: one opaque underlay trace (2 px each side,
     solid even under dashes) is drawn just before its line trace, and that line is then drawn opaque in its colour
     already lightened by the fade (mixed toward white), so the outline never shows through it, no head/line joint has a
-    seam, and Plotly and static_svg agree without grouping. Omitted: no outline, the figure unchanged.
+    seam, and Plotly and static_svg agree without grouping. "auto" frames each ribbon (a solid line ≥ 4 px) in its own
+    hue instead: the underlay 1 px each side, the hue 20 % darker, and the line opaque keeping edge_opacity (default
+    .3) of the hue mixed toward white, so wide lines are pale and their shape is the thin outline. A narrower line is
+    its own contour (framed, it would read as two hairlines): no underlay, as pale as unframed but opaque; a dashed
+    line has no underlay and keeps its hue (the gaps pale it). The default for 2D edge_labels when neither edge_opacity
+    nor edge_outline is given; an ink lighter than mid grey (a dark page) mixes every line toward black and the outline
+    20 % toward white instead. Explicit node/edge colours keep their hue; the legend shows the hue itself.
+    Omitted otherwise: no outline.
     🏷️ legend says what a colour means: [{color, label}] in display order, each color one of node_colors/edge_colors.
     Each entry is a legend-only trace ([None] coordinates, as grid_figure's set swatches) in Plotly's own legend: a dot
     for a node colour, a line for an edge colour, both when shared. legend_orientation "h"/"v" (needs legend) as in
@@ -3085,7 +3107,10 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         raise ValueError("node_size must be 2..32 px")
     if edge_opacity is not None and (type(edge_opacity) not in (int, float) or not 0 <= edge_opacity <= 1):
         raise ValueError("edge_opacity must be 0..1")
-    edge_outline = None if edge_outline is None else _figure_color(edge_outline)
+    if edge_outline is None and edge_labels is not None and edge_opacity is None and dims == 2:
+        edge_outline = "auto"   # 🖍️ labels to read: pale lines, their shape kept by a thin outline in their own hue
+    elif edge_outline not in (None, "auto"):
+        edge_outline = _figure_color(edge_outline)
     if legend is not None:
         used = set(node_colors or ()) | set(edge_colors or ())
         if (not isinstance(legend, (list, tuple)) or not 1 <= len(legend) <= 16
@@ -3160,7 +3185,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     styled = edge_colors is not None or edge_dashes is not None or edge_widths is not None
     line_groups = ({(None, None, None): {axis: [] for axis in axes}} if not styled or not edges else {})
     line_indices = {style: [] for style in line_groups}
-    relation_points, relation_hover = [], []
+    relation_points, relation_hover, slots = [], [], []
     routes = []
     counts = Counter(edges)
     seen, coincident = Counter(), Counter()
@@ -3208,7 +3233,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             arrow_scale = 2 * radius
             # Keep loop labels away from the node-label baseline. Nested loops
             # retain their separate coordinates and paths; only text moves.
-            label = point(.25)
+            at = .25
         else:
             reverse = counts[b, a]
             lane = seen[key] if reverse else seen[key] - (counts[key] + 1) / 2
@@ -3221,7 +3246,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             tangent = tuple(d + .88 * lane * (1 - 2 * .78) * n
                             for d, n in zip(delta, side))
             arrow_scale = math.hypot(*delta)
-            label = point(.5 if lane else .25 + .2 * seen[key] / (counts[key] + 1))
+            at = .5 if lane else .25 + .2 * seen[key] / (counts[key] + 1)
+        label = point(at)
         append_path(path, lines)
         routes.append(path)
         if directed:
@@ -3236,6 +3262,9 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         if edge_labels is not None:
             relation_points.append(label)
             relation_hover.append(escape(f"{a} → {b}: {edge_labels[i]}"))
+            # 🏷️ Other spots on this edge's own curve (with its direction there), for a label that lands on something.
+            slots.append([(point(t), tuple(q - p for p, q in zip(point(t - .01), point(t + .01))))
+                          for t in (at + d for d in (0, -.05, .05, -.1, .1, -.15, .15, -.2, .2)) if .08 <= t <= .72])
     kind = "scatter" if dims == 2 else "scatter3d"
     node_names = [escape(n if node_labels is None else node_labels[n]) for n in nodes]
     shown = set(nodes if labels == "all" else spine if labels == "spine"
@@ -3267,12 +3296,26 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                     meta=meta, line=line, **lines)
         # A line under 2 px hides little of a label but would nearly vanish faded (on a dark page above all): ≥ .8.
         opacity = fade if width >= 2 else max(fade, .8)
-        if edge_outline is not None:
+        if edge_outline == "auto":
+            # 🖍️ A ribbon (solid, ≥ 4 px) in its own hue: an opaque underlay 1 px each side, 20 % darker (away from a
+            # light page), then the line opaque, keeping .3 (or edge_opacity) of the hue mixed toward white (toward the
+            # page). A narrower line is its own contour (framed, it would read as two hairlines): no underlay, as pale
+            # as it is unframed, only opaque. A dashed line takes none either (a solid one would fill its gaps): its
+            # dashes in the hue itself, the gaps doing the paling. meta.hue/pale let _ink redraw them for a dark page.
+            hue = line["color"]
+            ribbon = dash in (None, "solid") and width >= 4
+            meta.update(hue=hue, pale=(.3 if ribbon and edge_opacity is None else opacity)
+                        if dash in (None, "solid") else 1, framed=ribbon)
+            if ribbon:
+                traces.append(dict(type=kind, mode="lines", name="辺の縁", hoverinfo="skip", connectgaps=False,
+                                   meta={"role": "outline", "hue": hue}, line=dict(color=_mix(hue, "#000000", .8),
+                                                                                  width=width + 2), **lines))
+            line["color"] = _mix(hue, "#ffffff", meta["pale"])
+        elif edge_outline is not None:
             # 🖍️ Opaque underlay, then the line opaque and pre-lightened: nothing composites through anything.
             traces.append(dict(type=kind, mode="lines", name="辺の縁", hoverinfo="skip", connectgaps=False,
                                meta={"role": "outline"}, line=dict(color=edge_outline, width=width + 4), **lines))
-            line["color"] = "#" + "".join(f"{round(int(line['color'][k:k + 2], 16) * opacity + 255 * (1 - opacity)):02x}"
-                                          for k in (1, 3, 5))
+            line["color"] = _mix(line["color"], "#ffffff", opacity)
         elif opacity < 1:
             edge["opacity"] = opacity
         traces.append(edge)
@@ -3285,6 +3328,100 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     if labels != "all" or node_labels is not None:
         hover = node_names if node_labels is None else [escape(f"{node_labels[n]} ({n})") for n in nodes]
         marker_trace.update(hovertext=hover, hovertemplate="%{hovertext}<br>%{customdata:.6g}<extra></extra>")
+    if edge_labels is not None and dims == 2:
+        # 🏷️ Nudge only a label whose text box lands on a node, a node name, a line or arrowhead (its own included) or
+        # another label: to the nearest clear spot along its own edge (t ± .05….2) and/or 8…40 px to either side,
+        # where its own curve stays within 16 px and every other curve is ≥ 8 px farther; no clear spot, the least
+        # covered one; none better, it stays. Boxes are px on the static renderer's default 700×500 canvas from this
+        # figure's margins, legend and autorange (5 % pad, equal x/y units); text 12 px above its point (static_svg's
+        # metrics). The moved point is plain data, so Plotly and static_svg draw it at the same place.
+        sv, size = static_svg(), 12
+        side = {"l": 80, "r": 80, "t": 100, "b": 80, **(margin or {})}
+        if legend is not None and legend_orientation == "h":
+            side["b"] += 20 * len(sv._legend_rows([{"name": escape(e["label"])} for e in legend],
+                                                  700 - side["l"] - side["r"], size)) + 8
+        elif legend is not None:
+            side["r"] += max(sv._text_width(escape(e["label"]), size) for e in legend) + 40
+        spans = [(max(v) - min(v) or 2) * 1.1 for v in zip(*(p for t in traces for p in zip(t["x"], t["y"])
+                                                              if None not in p), *relation_points)]
+        k = min((700 - side["l"] - side["r"]) / spans[0], (500 - side["t"] - side["b"]) / spans[1])
+
+        def box(point, text):
+            half = sv._text_width(text, size) / 2 + 1
+            return point[0] * k - half, -point[1] * k - 17, point[0] * k + half, -point[1] * k - 7
+
+        def crosses(a, b, edge):
+            # Liang–Barsky: px of segment a→b inside the box (already grown by the line's half width)
+            lo, hi = 0., 1.
+            for p, q in ((a[0] - b[0], a[0] - edge[0]), (b[0] - a[0], edge[2] - a[0]),
+                         (a[1] - b[1], a[1] - edge[1]), (b[1] - a[1], edge[3] - a[1])):
+                if p == 0 and q < 0:
+                    return 0
+                if p:
+                    lo, hi = (max(lo, q / p), hi) if p < 0 else (lo, min(hi, q / p))
+            return max(hi - lo, 0) * math.hypot(b[0] - a[0], b[1] - a[1])
+
+        def reach(point, path):
+            # px from a box centre to the nearest point of an edge's own curve
+            x, y = point
+            return min(math.hypot(x - a[0] - u * (b[0] - a[0]), y - a[1] - u * (b[1] - a[1]))
+                       for a, b in zip(path, path[1:])
+                       for u in [min(max(((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1]))
+                                         / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 or 1), 0), 1)])
+
+        segments = [(t["line"]["width"] / 2, (x0 * k, -y0 * k), (x1 * k, -y1 * k)) for t in traces if "lines" in t["mode"]
+                    for x0, y0, x1, y1 in zip(t["x"], t["y"], t["x"][1:], t["y"][1:]) if None not in (x0, y0, x1, y1)]
+        curves = [[(p[0] * k, -p[1] * k) for p in route] for route in routes]
+        dots = [(p[0] * k, -p[1] * k) for p in points]
+        radius = (16 if node_size is None else node_size) / 2 + 1
+        # node names keep twice the room above and below (16 px), so a page drawing larger text still has them clear
+        taken = [(x0, y0 - 8, x1, y1 + 8) for p, name in zip(points, display_labels) if name
+                 for x0, y0, x1, y1 in [box(p, name)]]
+
+        def hits(edge):
+            # px of line (grown by its half width, outline underlay included) under the text, and 64 for each node or
+            # label it touches (labels keep an 8 px gap from one another)
+            x0, y0, x1, y1 = edge
+            return (64 * sum((max(x0 - x, 0, x - x1) ** 2 + max(y0 - y, 0, y - y1) ** 2) < radius ** 2 for x, y in dots)
+                    + 64 * sum(x0 < o[2] + 8 and o[0] < x1 + 8 and y0 < o[3] + 8 and o[1] < y1 + 8 for o in taken)
+                    + sum(crosses(a, b, (x0 - w, y0 - w, x1 + w, y1 + w)) for w, a, b in segments))
+
+        texts = [escape(v) for v in edge_labels]
+        fixed = [hits(box(home, text)) for home, text in zip(relation_points, texts)]
+        crowded = []
+        for i, home in enumerate(relation_points):
+            # a graze of a few px (a curve across a box corner) is no collision; a label that clears everything stays
+            if hits(box(home, texts[i])) <= 8:
+                taken.append(box(home, texts[i]))
+            else:
+                crowded.append(i)
+        # The most covered label picks its spot first, so one that barely touches something cannot take it away.
+        for i in sorted(crowded, key=lambda i: -fixed[i]):
+            home, text = relation_points[i], texts[i]
+            best, worst = home, hits(box(home, text))
+            spots = []
+            for (x, y), (dx, dy) in slots[i]:
+                norm = math.hypot(dx, dy) or 1
+                for shift in (0, 8, -8, 16, -16, 24, -24, 32, -32, 40, -40):
+                    spot = (x - dy / norm * shift / k, y + dx / norm * shift / k)
+                    spots.append((math.hypot(spot[0] - home[0], spot[1] - home[1]), spot))
+            for _far, spot in sorted(spots, key=lambda s: s[0]):
+                edge = box(spot, text)
+                centre = ((edge[0] + edge[2]) / 2, (edge[1] + edge[3]) / 2)
+                own = reach(centre, curves[i])
+                # still read as this edge's label: its own curve within 16 px of the text, every other curve
+                # at least 8 px farther from the text's centre than its own
+                if (not any(crosses(a, b, (edge[0] - 16, edge[1] - 16, edge[2] + 16, edge[3] + 16))
+                            for a, b in zip(curves[i], curves[i][1:]))
+                        or any(reach(centre, curve) < own + 8 for j, curve in enumerate(curves) if j != i)):
+                    continue
+                score = hits(edge)
+                if score < worst:
+                    best, worst = spot, score
+                if score <= 8:
+                    break
+            relation_points[i] = best
+            taken.append(box(best, text))
     if edge_labels is not None:
         traces.append(dict(type=kind, mode="text", name="関係",
                            text=[escape(v) for v in edge_labels], textposition="top center",

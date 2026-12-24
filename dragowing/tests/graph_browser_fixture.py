@@ -23,6 +23,7 @@ body = "\n".join(figure_markdown("graph", **args).splitlines()[1:-1])
 fenced = figure_fence_html(body)
 
 TITLE = args["title"]
+EDGE = graph_figure(**args)["data"][0]["line"]["color"]   # 🖍️ 3 px labelled lines: opaque, pale (edge_outline auto)
 LABELS = list(args["node_labels"].values()) + args["edge_labels"]
 TITLE_SELECTOR = "#svg svg > text:first-of-type"
 LABEL_SELECTOR = "#svg svg > text:not(:first-of-type)"
@@ -74,7 +75,7 @@ def fixture(dark, render_width):
     <body><main><section id="svg">""" + graph + """</section><section id="fence">""" + fenced + """</section></main>
     <script>
     window.addEventListener('load', () => {
-      const paths = [...document.querySelectorAll('#svg path[stroke="#7794a0"]')];
+      const paths = [...document.querySelectorAll('#svg path[stroke=""" + json.dumps(EDGE) + """]')];
       const labels = [...document.querySelectorAll('#svg text')].map(e => e.textContent);
       // The canonical PSWB focus handler reveals complete SVG client bounds.
       document.querySelectorAll('#svg text').forEach(e => e.setAttribute('tabindex', '0'));

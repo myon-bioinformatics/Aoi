@@ -1,4 +1,5 @@
 """Verify actual cross-repository package imports without site packages or aliases."""
+import itertools
 import json
 import os
 import sys
@@ -113,6 +114,45 @@ with TemporaryDirectory() as directory:
     else:
         raise AssertionError("missing result accepted")
 ''', str(ROOT))
+
+    def test_pinned_toon_wrappers_share_one_live_codec_in_every_order(self):
+        # The root pytest fixture isolates child tests. Fresh interpreters prove
+        # that the actual synced wrappers can instead share one codec without
+        # clearing sys.modules mid-process.
+        paths = (
+            "dragowing/vendor/ironmate/ironlib/json_structure.py",
+            "nagoyaction/vendor/ironlib/json_structure.py",
+            "blueprobe/vendor/ironlib/json_structure.py",
+            "queryu/vendor/json_structure.py",
+        )
+        for order in itertools.permutations(paths):
+            with self.subTest(order=order):
+                self.run_python("-c", r'''
+import importlib.util, json, sys
+from pathlib import Path
+root = Path(sys.argv[1]).resolve()
+value = {"label": "同じ値", "rows": [{"x": 1, "ok": True, "note": "a,b"},
+                                      {"x": -2.5, "ok": False, "note": None}],
+         "nested": {"empty": [], "items": [1, "2", None, False]}}
+assert "toon_format" not in sys.modules
+first_codec = first_text = None
+for i, relative in enumerate(sys.argv[2:]):
+    spec = importlib.util.spec_from_file_location(f"actual_wrapper_{i}", root / relative)
+    wrapper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(wrapper)
+    text = wrapper.dump_toon(value)
+    decoded = wrapper.parse_toon(text)
+    assert json.dumps(decoded, ensure_ascii=False, sort_keys=True) == json.dumps(
+        value, ensure_ascii=False, sort_keys=True), relative
+    codec = sys.modules["toon_format"]
+    if first_codec is None:
+        first_codec, first_text = codec, text
+    else:
+        assert codec is first_codec and text == first_text, relative
+    for name, child in tuple(sys.modules.items()):
+        if name.startswith("toon_format."):
+            assert Path(child.__file__).resolve().parent == Path(codec.__file__).resolve().parent, name
+''', str(ROOT), *order)
 
     def test_launcher_from_clean_directory(self):
         for owner, old in (("queryu", "ask"), ("queryu", "core"), ("blueprobe", "npb"),

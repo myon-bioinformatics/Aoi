@@ -263,6 +263,45 @@ class FigureFenceTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 graph_figure(["a", "b"], [["a", "b"], ["b", "a"], ["a", "a"]], edge_widths=bad)
 
+    def test_graph_legend_says_what_each_color_means_in_plotly_svg_and_text(self):
+        toon = ("kind: graph\nargs:\n  nodes[2]: a,b\n  edges[2]:\n    - [2]: a,b\n    - [2]: b,b\n  directed: true\n"
+                "  node_colors[2]: \"#d62728\",\"#1f77b4\"\n  edge_colors[2]: \"#d62728\",\"#9467bd\"\n"
+                "  legend[3]{color,label}:\n    \"#d62728\",mainのCIが赤\n    \"#1f77b4\",EoRR強化が未済\n"
+                "    \"#9467bd\",自己遷移\n  legend_orientation: h\n  ink: \"#e6edf3\"\n")
+        spec = figure_fence_spec(toon)
+        plain = graph_figure(["a", "b"], [["a", "b"], ["b", "b"]], directed=True,
+                             node_colors=["#d62728", "#1f77b4"], edge_colors=["#d62728", "#9467bd"])
+        keys = [t for t in spec["data"] if t.get("meta", {}).get("role") == "legend"]
+        self.assertEqual([(t["name"], t["mode"]) for t in keys],
+                         [("mainのCIが赤", "lines+markers"), ("EoRR強化が未済", "markers"), ("自己遷移", "lines")])
+        self.assertTrue(all(t["x"] == [None] and t["y"] == [None] for t in keys))  # nothing drawn in the plot
+        drawn = spec["data"][:-3]
+        self.assertTrue(all(t["showlegend"] is False for t in drawn))
+        self.assertEqual([{k: v for k, v in t.items() if k != "showlegend"} for t in drawn], plain["data"])
+        layout = spec["layout"]
+        self.assertEqual((layout["showlegend"], layout["legend"], layout["font"]["color"]),
+                         (True, {"orientation": "h"}, "#e6edf3"))
+        self.assertEqual(layout["paper_bgcolor"], "rgba(0,0,0,0)")
+        root = ET.fromstring(figure_svg(spec))
+        texts = {n.text: n.get("fill") for n in root.iter("{http://www.w3.org/2000/svg}text")}
+        self.assertEqual({texts[k] for k in ("mainのCIが赤", "EoRR強化が未済", "自己遷移")}, {"#e6edf3"})
+        self.assertNotIn("white", {n.get("fill") for n in root.iter("{http://www.w3.org/2000/svg}rect")})
+        text = figure_fence_text(toon)
+        self.assertIn("凡例: #d62728 mainのCIが赤", text)
+        self.assertIn("凡例: #9467bd 自己遷移", text)
+        self.assertFalse(plain["layout"]["showlegend"])
+        self.assertNotIn("legend", plain["layout"])
+        ok = dict(nodes=["a", "b"], edges=[["a", "b"]], edge_colors=["#d62728"])
+        for bad in ({"legend": []}, {"legend": [{"color": "#000000", "label": "x"}]},
+                    {"legend": [{"color": "#d62728", "label": " "}]},
+                    {"legend": [{"color": "#d62728", "label": "x", "extra": 1}]},
+                    {"legend": [{"color": "#d62728", "label": "x"}, {"color": "#D62728", "label": "y"}]},
+                    {"legend": [{"color": "red", "label": "x"}]},
+                    {"legend_orientation": "h"},
+                    {"legend": [{"color": "#d62728", "label": "x"}], "legend_orientation": "diag"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                graph_figure(**ok, **bad)
+
     def test_pie_and_grouped_bars_cover_the_basic_traces(self):
         toon = "kind: pie\nargs:\n  labels[3]: 赤,青,緑\n  values[3]: 5,3,2\n  hole: 0.4\n"
         spec = figure_fence_spec(toon)

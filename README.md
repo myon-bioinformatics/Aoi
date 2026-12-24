@@ -473,6 +473,25 @@ graph:
   edge_widths[3]: 7.2,0.8,8
 ```
 
+🏷️ 色に意味があるときは `legend` に `{color, label}` を表示順で並べる（`color` は `node_colors` / `edge_colors` のどれか）。
+Plotly のふつうの凡例に、節点の色は点・辺の色は線（両方なら両方）で 1 行ずつ出る（描画域には何も足さない。static_svg の SVG も同じ凡例、
+`ink` が文字色、背景は透明のまま）。`legend_orientation: h` で横並び。端末（`figure_fence_text`）は `凡例: #d62728 mainのCIが赤` の行。置かなければ今までと同じ出力。
+
+```toon
+graph:
+  nodes[2]: a,d
+  edges[3]:
+    - [2]: a,d
+    - [2]: d,d
+    - [2]: d,a
+  directed: true
+  node_colors[2]: "#d62728","#1f77b4"
+  edge_colors[3]: "#d62728","#1f77b4","#1f77b4"
+  legend[2]{color,label}:
+    "#d62728",mainのCIが赤
+    "#1f77b4",EoRR強化が未済
+```
+
 ### 📨 手順ごとに点が辺を進む（steps）
 
 `graph` の任意引数 `steps` は `{from, to, text[, color]}` の列で、パケット・受け渡し・信号などの順番を表す。

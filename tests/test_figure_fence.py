@@ -325,6 +325,46 @@ class FigureFenceTests(unittest.TestCase):
             with self.subTest(edge_outline=bad), self.assertRaises(ValueError):
                 graph_figure(nodes, edges, edge_outline=bad)
 
+    def test_graph_nudges_only_labels_that_land_on_something(self):
+        from dragowing import static_svg
+        args = dict(nodes=list("abcde"), directed=True,
+                    positions={"a": [0, 0], "b": [.7, 1.3], "c": [1.6, 1.1], "e": [1.6, 0], "d": [1.6, -1.5]},
+                    edges=[list(e) for e in ("ab", "ad", "ac", "bc", "ca", "cc", "dd", "de", "da", "ea", "ee")],
+                    edge_labels=["40% (2)", "40% (2)", "20% (1)", "100% (1)", "50% (2)", "50% (2)", "90% (28)",
+                                 "6% (2)", "3% (1)", "67% (2)", "33% (1)"],
+                    edge_widths=[6.6, 6.6, 4.8, 12, 7.5, 7.5, 11.1, 3.58, 3.29, 9, 6],
+                    margin=dict(l=32, r=32, t=64, b=32))
+
+        def texts(spec):
+            # 🏷️ every drawn label's box in SVG px (static_svg's own text metrics), titles and legend aside
+            root = ET.fromstring(figure_svg(spec))
+            return [(float(e.get("x")) - w / 2, float(e.get("y")) - 6, float(e.get("x")) + w / 2, float(e.get("y")) + 6)
+                    for e in root.iter("{http://www.w3.org/2000/svg}text")
+                    if e.get("text-anchor") == "middle" for w in [static_svg()._text_width(e.text, 12)]]
+
+        for outline in (None, "#ffffff"):
+            with self.subTest(edge_outline=outline):
+                spec = graph_figure(**args, edge_outline=outline)
+                self.assertEqual(spec, graph_figure(**args, edge_outline=outline))   # deterministic
+                labels = spec["data"][-1]
+                plain = graph_figure(**{**args, "edge_labels": None})
+                self.assertEqual(spec["data"][-2]["x"], plain["data"][-1]["x"])   # nodes stay where they are
+                at = dict(zip(labels["text"], zip(labels["x"], labels["y"])))
+                # homes: t = .35 of the straight b→c and d→e, the middle of the curved a→c, the top of the e loop
+                for text, home in (("100% (1)", (1.015, 1.23)), ("6% (2)", (1.6, -.975)), ("20% (1)", (.558, .902))):
+                    self.assertGreater(max(abs(u - v) for u, v in zip(at[text], home)), .01, text)
+                self.assertEqual([round(v, 6) for v in at["33% (1)"]], [1.992, .392])   # it touched nothing
+                boxes = texts(spec)
+                self.assertEqual(len(boxes), 16)
+                # no two labels (edge or node names) overlap once nudged; before, "b" and "100% (1)" did
+                self.assertFalse([(i, j) for i, p in enumerate(boxes) for j, q in enumerate(boxes[:i])
+                                  if p[0] < q[2] and q[0] < p[2] and p[1] < q[3] and q[1] < p[3]])
+        # a label that touches nothing keeps its exact spot on its edge (t = .35 of a straight edge)
+        clear = graph_figure(["a", "b"], [["a", "b"]], positions={"a": [0, 0], "b": [10, 0]}, edge_labels=["x"])
+        self.assertEqual((clear["data"][-1]["x"], clear["data"][-1]["y"]), ([3.5], [0.0]))
+        plain = graph_figure(["a", "b", "c"], [["a", "b"], ["b", "c"]], directed=True)
+        self.assertEqual(plain, graph_figure(["a", "b", "c"], [["a", "b"], ["b", "c"]], directed=True, edge_labels=None))
+
     def test_graph_legend_says_what_each_color_means_in_plotly_svg_and_text(self):
         toon = ("kind: graph\nargs:\n  nodes[2]: a,b\n  edges[2]:\n    - [2]: a,b\n    - [2]: b,b\n  directed: true\n"
                 "  node_colors[2]: \"#d62728\",\"#1f77b4\"\n  edge_colors[2]: \"#d62728\",\"#9467bd\"\n"

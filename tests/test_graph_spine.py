@@ -307,9 +307,13 @@ class SpineLayoutTests(unittest.TestCase):
                         if a == b:
                             self.assertGreater(len(set(path)), 3)
                             label = tuple(labels[k][edge_index] for k in "xyz"[:dims])
-                            self.assertIn(label, path)
-                            self.assertGreater(abs(label[1] - positions[a][1]),
-                                               (max(p[1] for p in path) - min(p[1] for p in path)) / 4)
+                            # 🏷️ on its loop, or (2D, nudged off something it covered) nearest its own loop
+                            self.assertTrue(label in path or dims == 2 and min(
+                                range(len(routes)), key=lambda j: min(math.dist(label, q) for q in routes[j]))
+                                == edge_index, (label, edge_index))
+                            if label in path:   # a nudged label keeps clear of the node names by itself
+                                self.assertGreater(abs(label[1] - positions[a][1]),
+                                                   (max(p[1] for p in path) - min(p[1] for p in path)) / 4)
                     self.assertNotEqual(routes[0], routes[1])
                     self.assertNotEqual(routes[0], list(reversed(routes[2])))
                     self.assertNotEqual(routes[1], list(reversed(routes[2])))

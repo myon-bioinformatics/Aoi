@@ -262,8 +262,11 @@ class SpineLayoutTests(unittest.TestCase):
         spec = graph_figure(nodes, edges, node_labels=names, edge_labels=relations,
                             directed=True, spine=["a"])
         self.assertEqual(spec["data"][2]["text"], relations)
-        self.assertEqual(spec["data"][0].pop("opacity"), .45)  # 🫥 labelled edges: thick and light by default
+        # 🫥 labelled edges: thick and light by default (2D: opaque .45 of the hue, edge_outline "auto")
+        self.assertEqual([spec["data"][0]["meta"].pop(k) for k in ("hue", "pale", "framed")], ["#7794a0", .45, False])
         plain = graph_figure(nodes, edges, directed=True, spine=["a"])["data"][0]
+        self.assertEqual((spec["data"][0]["line"].pop("color"), plain["line"].pop("color")),
+                         (_mix("#7794a0", "#ffffff", .45), "#7794a0"))
         self.assertEqual((spec["data"][0]["line"].pop("width"), plain["line"].pop("width")), (3, 2))
         self.assertEqual(spec["data"][0], plain)
         svg = ET.fromstring(figure_svg(spec))

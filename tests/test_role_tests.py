@@ -723,16 +723,21 @@ class RoleTestsIntegration(unittest.TestCase):
         triples = projected["graph"]["edges"]
         edges = [(source, target) for source, _, target in triples]
         relations = [relation for _, relation, _ in triples]
-        spec = dra.graph_figure(nodes, edges, directed=True, edge_labels=relations,
-                                title="Synthetic role plan: declared relations")
-        marker = next(trace for trace in spec["data"] if "ids" in trace)
-        self.assertEqual(marker["ids"], nodes)
-        actual_edges = [tuple(edge) for trace in spec["data"] if "meta" in trace
-                        for edge in trace["meta"]["edges"]]
-        self.assertEqual(actual_edges, edges)
-        labels = next(trace for trace in spec["data"] if trace["name"] == "関係")
-        self.assertEqual(labels["text"], relations)
-        self.assertEqual(json.loads(json.dumps(spec, allow_nan=False)), spec)
+        for options in ({}, {"edge_outline": "#ffffff", "edge_widths": [6] * len(edges)},
+                        {"edge_outline": "auto", "edge_widths": [6] * len(edges)}):
+            with self.subTest(options=options):
+                spec = dra.graph_figure(nodes, edges, directed=True, edge_labels=relations,
+                                        title="Synthetic role plan: declared relations", **options)
+                marker = next(trace for trace in spec["data"] if "ids" in trace)
+                self.assertEqual(marker["ids"], nodes)
+                # DRAW uses meta for presentation as well (label underlays, outline roles).
+                # The actual edge traces still must carry every declared edge, exactly once.
+                actual_edges = [tuple(edge) for trace in spec["data"] if trace["name"] == "辺"
+                                for edge in trace["meta"]["edges"]]
+                self.assertEqual(actual_edges, edges)
+                labels = next(trace for trace in spec["data"] if trace["name"] == "関係")
+                self.assertEqual(labels["text"], relations)
+                self.assertEqual(json.loads(json.dumps(spec, allow_nan=False)), spec)
 
     def test_real_talkcompress_roundtrips_the_complete_report(self):
         if "RFP_TC_SOURCE" not in os.environ:

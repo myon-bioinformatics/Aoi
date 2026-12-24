@@ -86,7 +86,9 @@ jobs:
           ref: main
           path: .test-deps/dra
           persist-credentials: false
-          sparse-checkout: /dragowing.py
+          sparse-checkout: |
+            /dragowing.py
+            /dragolib/static_svg.py
           sparse-checkout-cone-mode: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

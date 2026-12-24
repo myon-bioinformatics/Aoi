@@ -260,12 +260,16 @@ def test_show_formatting_text_and_json(tmp_path, capsys):
 
 
 def test_toon_loads_lazily_so_a_single_file_keeps_json(tmp_path):
-    """python -S nagoyaction.py alone (no nagoyalib/, no vendor/): JSON works, TOON is one structured io error."""
+    """Isolated single file (no nagoyalib/, no vendor/): JSON works, TOON is one structured io error."""
     import subprocess
     (tmp_path / "nagoyaction.py").write_bytes((Path(na.__file__).resolve()).read_bytes())
     pipeline = write(tmp_path, BASIC)
-    run = lambda fmt: subprocess.run([sys.executable, "-S", str(tmp_path / "nagoyaction.py"), "show", str(pipeline),
-                                      "--format", fmt], capture_output=True, text=True, timeout=20, check=False)
+    env = dict(os.environ, PYTHONPATH=str(Path(na.__file__).resolve().parent))
+    # Local CI exposes the Aoi checkout through PYTHONPATH. That must not supply
+    # the optional package to this single-file negative case.
+    run = lambda fmt: subprocess.run([sys.executable, "-I", "-S", str(tmp_path / "nagoyaction.py"), "show", str(pipeline),
+                                      "--format", fmt], cwd=tmp_path, env=env,
+                                     capture_output=True, text=True, timeout=20, check=False)
     assert json.loads(run("json").stdout)["schema"] == "nagoyaction-pipeline/1"
     refused = run("toon")
     assert (refused.returncode, refused.stdout) == (2, "")

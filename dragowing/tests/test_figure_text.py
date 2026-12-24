@@ -69,6 +69,13 @@ def _recorded_cases():
 
 RECORDED = _recorded_cases()
 CASES.update(RECORDED)
+FLOWS = {
+    "sankey": dict(flows=[{"source": "燃料", "target": "ボイラ", "value": 100}, {"source": "ボイラ", "target": "蒸気", "value": 88},
+                          {"source": "ボイラ", "target": "煙突", "value": 12}], title="燃料 100 の行き先（%）"),
+    "waterfall": dict(labels=["売上", "原価", "販管費", "営業利益"], values=[100, -62, -23, 0],
+                      measures=["absolute", "relative", "relative", "total"], title="売上から営業利益まで", y_title="億円"),
+}
+CASES.update(FLOWS)
 
 
 class FigureTextTests(unittest.TestCase):
@@ -97,7 +104,7 @@ class FigureTextTests(unittest.TestCase):
                     continue  # 3D needs the Plotly host; no static SVG
                 rects = re.findall(r'<rect [^>]*fill="([^"]*)"', figure_svg(spec).decode("utf-8"))
                 self.assertEqual(rects[0], clear)  # the paper
-                if kind != "pie":
+                if kind not in ("pie", "sankey"):  # neither has a plot area
                     self.assertEqual(rects[1], clear)  # the plot area, drawn before any mark
         spec = figure_fence_spec(body("bar", **CASES["bar"]))
         spec["layout"]["paper_bgcolor"] = "#123456"  # a caller's own background still wins
@@ -182,6 +189,33 @@ class FigureTextTests(unittest.TestCase):
                           ("range-screen", dict(report={"status": "maybe"}))):
             with self.subTest(refused=kind), self.assertRaises(ValueError):
                 figure_fence_text(json.dumps({"kind": kind, "args": bad}))
+
+    def test_sankey_and_waterfall_keep_each_flow_and_step(self):
+        """🔀🪜 A Sankey lists every flow by the names it was written with and a waterfall every step with its measure and
+        the running total after it; both are an image without a browser, and a cycle or a mismatched step is refused."""
+        from dragowing import figure_fence_spec, sankey_figure, waterfall_figure
+        sankey = figure_fence_text(body("sankey", **FLOWS["sankey"]), width=60)
+        self.assertIn("から | へ | 値", sankey)
+        self.assertIn("ボイラ | 煙突 | 12", sankey)
+        waterfall = figure_fence_text(body("waterfall", **FLOWS["waterfall"]), width=60)
+        self.assertIn("原価 | relative | -62 | 38", waterfall)
+        self.assertIn("営業利益 | total |  | 15", waterfall)
+        for kind in FLOWS:
+            self.assertIn("data:image/svg+xml;base64,", figure_fence_html(body(kind, **FLOWS[kind])))
+        node = figure_fence_spec(body("sankey", **FLOWS["sankey"]))["data"][0]["node"]
+        self.assertEqual(node["label"], ["燃料 100.0", "ボイラ 100.0", "蒸気 88.0", "煙突 12.0"])
+        self.assertEqual(figure_fence_spec(body("waterfall", **FLOWS["waterfall"]))["data"][0]["text"], ["100", "-62", "-23", "15"])
+        flow = {"source": "a", "target": "b", "value": 1}
+        for bad in ([], [flow, {"source": "b", "target": "a", "value": 1}], [dict(flow, target="a")], [dict(flow, value=0)],
+                    [dict(flow, note="x")]):
+            with self.subTest(sankey=bad), self.assertRaises(ValueError):
+                sankey_figure(bad)
+        with self.assertRaises(ValueError):
+            sankey_figure([flow], colors={"z": "#000000"})
+        for bad in (dict(labels=["a"], values=[1, 2]), dict(labels=["a", "a"], values=[1, 2]),
+                    dict(labels=["a"], values=[1], measures=["sum"]), dict(labels=["a"], values=[float("nan")])):
+            with self.subTest(waterfall=bad), self.assertRaises(ValueError):
+                waterfall_figure(**bad)
 
     def test_constructor_formatting_and_relations_are_kept(self):
         bar = figure_fence_text(body("bar", **CASES["bar"]))

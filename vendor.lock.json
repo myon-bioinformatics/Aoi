@@ -4,7 +4,7 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "6b84f2274a813f825948e969188cfa0bdfbde69c",
+      "commit": "4b3d0d00cbcec995b7fec45a85b0513810d0fb25",
       "source": "LICENSE",
       "destination": "vendor/aoi-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -13,7 +13,7 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "6b84f2274a813f825948e969188cfa0bdfbde69c",
+      "commit": "4b3d0d00cbcec995b7fec45a85b0513810d0fb25",
       "source": "scripts/shrink_module.py",
       "destination": "vendor/aoi/scripts/shrink_module.py",
       "blob_sha": "a6adf1fa0fbbed232854fb5aa1889885e8daaef2",
@@ -22,11 +22,11 @@
     {
       "repository": "myon-bioinformatics/Aoi",
       "ref": "main",
-      "commit": "6b84f2274a813f825948e969188cfa0bdfbde69c",
+      "commit": "4b3d0d00cbcec995b7fec45a85b0513810d0fb25",
       "source": "scripts/shrink_polars.py",
       "destination": "vendor/aoi/scripts/shrink_polars.py",
-      "blob_sha": "834ea1de9877da6a2cbcc975f4909c0f8ac8af7f",
-      "sha256": "f2bc5fb606a1d4239e68dfe0abd296e5bbbd56a3b5f8883a958afb23265c71af"
+      "blob_sha": "437b22b3ac4d9f18a6f32f27b7b96ca815e7bbdb",
+      "sha256": "3959180998ad69bff760cd7372aee3d5b5c987addbc4d7b0805c25f8afbd54dc"
     },
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
@@ -94,16 +94,16 @@
     {
       "repository": "myon-bioinformatics/QueRyu",
       "ref": "main",
-      "commit": "6b0b2b66b743db20903726f2599920c4b083e9d1",
+      "commit": "bd357e5480e334cfb283660bc789eaf7360b34bb",
       "source": "queryu.py",
       "destination": "vendor/queryu.py",
-      "blob_sha": "348ac8d6f30fea8f09984089449a8454450c014c",
-      "sha256": "51ddd6e3430cf73a0ccb9a6e144514fbb5a97f6fa3ef4b31b9de25a227f41dad"
+      "blob_sha": "f2d14cf0237e1ee85a762fddef5dec10b705f3ad",
+      "sha256": "71c835bac6e8f5fbc1767c59cdcd9e0b36a384de837d0ddeba4615ae327f1a8a"
     },
     {
       "repository": "myon-bioinformatics/QueRyu",
       "ref": "main",
-      "commit": "6b0b2b66b743db20903726f2599920c4b083e9d1",
+      "commit": "bd357e5480e334cfb283660bc789eaf7360b34bb",
       "source": "LICENSE",
       "destination": "vendor/QueRyu-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",

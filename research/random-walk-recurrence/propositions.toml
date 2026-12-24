@@ -1,0 +1,80 @@
+# Simple random-walk recurrence on Z^d (pre-registered).
+# Closed forms live in SciSeqInfSuites. Ensemble walks live in FluidFullSpeedSimulation.
+# No animation.
+
+[[proposition]]
+id = "RW1"
+statement = "Z^d の各点から出る一歩は 2d 通りで、長さは 1"
+strength = "always"
+then = [{ col = "neighbour_error", op = "<", value = 1e-12 }]
+falsifier = "隣接の個数か歩幅がずれれば格子の定義を見直す"
+
+[[proposition]]
+id = "RW2"
+statement = "2 歩で原点に戻る確率は 1/(2d)。一歩目を打ち消す向きが 2d 通りのうち 1 つ"
+strength = "always"
+then = [{ col = "two_step_error", op = "<", value = 1e-12 }]
+falsifier = "2 歩の回帰確率が 1/2, 1/4, 1/6 から外れれば数え上げを見直す"
+
+[[proposition]]
+id = "RW3"
+statement = "奇数歩では原点に戻れない"
+strength = "always"
+then = [{ col = "odd_error", op = "<", value = 1e-12 }]
+falsifier = "奇数歩の全列挙で原点が出れば偶奇の判定を見直す"
+
+[[proposition]]
+id = "RW4"
+statement = "偶数歩の原点確率は 1 次元と 2 次元では二項係数、3 次元では多項の和と、短い全列挙が一致する"
+strength = "always"
+then = [{ col = "binomial_error", op = "<", value = 1e-12 }]
+falsifier = "閉じた数え上げと全列挙が食い違えば式を見直す"
+
+[[proposition]]
+id = "RW5"
+statement = "歩幅 1 の単純ランダムウォークでは、n 歩後の原点からの距離の二乗平均は n"
+strength = "always"
+then = [{ col = "msd_error", op = "<", value = 1e-12 }]
+falsifier = "短い全列挙の二乗平均が歩数から外れれば変位の足し方を見直す"
+
+[[proposition]]
+id = "RW6"
+statement = "2n = 80 歩の原点確率は局所中心極限 2 (d / (4 π n))^(d/2) に、次元ごとの相対誤差内で近い"
+strength = "always"
+then = [{ col = "stirling_error", op = "<", value = 1e-12 }]
+falsifier = "相対誤差が事前の上限を超えれば漸近式か数え上げを見直す"
+
+[[proposition]]
+id = "RW7"
+statement = "初回帰確率は更新関係で訪問確率を戻し、12 半歩までどれも正"
+strength = "always"
+then = [{ col = "renewal_error", op = "<", value = 1e-12 }]
+falsifier = "更新で訪問確率が戻らなければ初回帰の漸化を見直す"
+
+[[proposition]]
+id = "RW8"
+statement = "20 歩までに一度でも原点へ戻る確率は、2 次元の方が 3 次元より 0.15 以上大きい"
+strength = "always"
+then = [{ col = "gap_error", op = "<", value = 1e-12 }]
+falsifier = "差が 0.15 を下回れば初回帰の和を見直す"
+
+[[proposition]]
+id = "RW9"
+statement = "2 次元の訪問確率の和は、半歩 101 から 200 までの増分が (1/π) log 2 に 0.002 以内で近い"
+strength = "always"
+then = [{ col = "harmonic_error", op = "<", value = 0.002 }]
+falsifier = "対数の増分から外れれば 2 次元の調和級数との対応を見直す"
+
+[[proposition]]
+id = "RW10"
+statement = "同じ半歩 41 から 80 までの訪問確率の和は、3 次元の方が 2 次元より小さい"
+strength = "always"
+then = [{ col = "tail_error", op = "<", value = 1e-12 }]
+falsifier = "3 次元の尾が 2 次元以上なら次元による収束の差を見直す"
+
+[[proposition]]
+id = "RW11"
+statement = "3 次元でいつか原点へ戻る確率の Watson 積分は、格子 64 の中点則で公表値 0.340537 に 0.008 以内で近づき、格子 32 より近い"
+strength = "always"
+then = [{ col = "watson_error", op = "<", value = 0.008 }]
+falsifier = "細かい格子が公表値から遠ざかれば求積を見直す"

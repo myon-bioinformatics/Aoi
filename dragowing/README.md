@@ -470,11 +470,14 @@ graph:
     - [2]: b,c
   directed: true
   edge_labels[3]: 90%,10%,100%
-  edge_widths[3]: 7.2,0.8,8
-  edge_opacity: 0.6
+  edge_widths[3]: 11.1,3.9,12
+  edge_opacity: 0.45
+  edge_outline: "#ffffff"
 ```
 
-🫥 `edge_opacity`（0〜1）は辺の線・矢じり・自己ループを透かし、上に描く数字（`edge_labels`）と節点名を読みやすくする（線 trace ごとの `opacity` なので線と矢じりの重なりは濃くならない。Plotly と static_svg の SVG の `<g opacity>` で同じ。節点・文字は不透明、端末は変わらない）。省くと `edge_labels` があるとき 0.6、ないとき 1（構造図は今までどおり）。2 px 未満の細い線は 0.8 未満に下げない。
+🫥 `edge_opacity`（0〜1）は辺の線・矢じり・自己ループを透かし、上に描く数字（`edge_labels`）と節点名を読みやすくする（線 trace ごとの `opacity` なので線と矢じりの重なりは濃くならない。Plotly と static_svg の SVG の `<g opacity>` で同じ。節点・文字は不透明、端末は変わらない）。省くと `edge_labels` があるとき 0.45 で、`edge_widths` のない辺は 3 px（太く薄く）、ないとき 1 と 2 px（構造図は今までどおり）。2 px 未満の細い線は 0.8 未満に下げない。確率を太さにするなら `3 + 9p`（3% でも 3.3 px、100% で 12 px）がおすすめ。
+
+🖍️ `edge_outline`（#RRGGBB）は辺の線・矢じり・自己ループに枠線を付ける（同じ道の不透明な下敷きを線の直前に片側 2 px 太く、破線の下も実線。線は透明度のぶん白へ寄せた不透明な色で上に描くので、枠の色が透けて濁らず、矢じりとの継ぎ目も出ない。Plotly と static_svg の SVG で同じ、端末は変わらない）。明るいページは `#ffffff`（線どうし・数字との間に白い縁）、色付きの枠もそのまま。省くと枠なしで今までと同じ出力。
 
 🏷️ 色に意味があるときは `legend` に `{color, label}` を表示順で並べる（`color` は `node_colors` / `edge_colors` のどれか）。
 Plotly のふつうの凡例に、節点の色は点・辺の色は線（両方なら両方）で 1 行ずつ出る（描画域には何も足さない。static_svg の SVG も同じ凡例、

@@ -19,6 +19,7 @@ on:
       - 'cycles/c001-chunichi/pipeline.toml'
       - 'tests/test_canonical_package_integration.py'
       - 'tests/test_portfolio_gradio.py'
+      - 'tests/test_quarter_turn_tile.py'
       - 'tests/test_aoi_cli_args.py'
       - 'tests/test_workflows.py'
       - 'scripts/ci_checks.py'
@@ -160,6 +161,42 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}/.integration/btk:${{ github.workspace }}/.integration/portfolio/.venv/lib/python3.12/site-packages:${{ github.workspace }}/.integration/pswb
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
         run: .integration/pswb/.venv/bin/python -m pytest -v -c pyproject.toml --noconftest tests/test_portfolio_gradio.py --junitxml=build/test-results/portfolio-gradio/junit.xml
+      # Reuse the same already-installed browser and rich-Markdown providers.
+      - name: Check out the typewriter feed owner
+        if: matrix.python == '3.12'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/FluidFullSpeedSimulation
+          ref: 3b4383374eea24b2276058751f0d5d74ae106e70 # 📌 reviewed feed
+          path: .integration/typewriter-ffss
+          sparse-checkout: |
+            fluidlib/
+            vendor/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check out the typewriter closed-form owner
+        if: matrix.python == '3.12'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/SciSeqInfSuites
+          ref: 88dc93c503093bdf4bdf2feaff714e69b02f4ff5 # 📌 reviewed closed forms
+          path: .integration/typewriter-ssis
+          sparse-checkout: |
+            ssislib/
+            vendor/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check the real typewriter observations and rich projections
+        if: matrix.python == '3.12'
+        env:
+          AOI_TYPEWRITER_REAL: '1'
+          AOI_TYPEWRITER_BROWSER: '1'
+          AOI_TYPEWRITER_NO_SANDBOX: '1'
+          AOI_TYPEWRITER_FFSS_ROOT: ${{ github.workspace }}/.integration/typewriter-ffss
+          AOI_TYPEWRITER_SSIS_ROOT: ${{ github.workspace }}/.integration/typewriter-ssis
+          PYTHONPATH: ${{ github.workspace }}/.integration/typewriter-ffss:${{ github.workspace }}/.integration/typewriter-ssis:${{ github.workspace }}/dragowing:${{ github.workspace }}/.integration/btk:${{ github.workspace }}/.integration/portfolio/vendor:${{ github.workspace }}/.integration/portfolio/.venv/lib/python3.12/site-packages:${{ github.workspace }}/.integration/pswb
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+        run: .integration/pswb/.venv/bin/python -m pytest -v -c pyproject.toml --noconftest tests/test_quarter_turn_tile.py --junitxml=build/test-results/portfolio-gradio/typewriter-junit.xml
       - name: Preserve actual Portfolio integration evidence
         if: ${{ !cancelled() && matrix.python == '3.12' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

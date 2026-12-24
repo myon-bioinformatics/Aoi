@@ -7,7 +7,7 @@ Aoi がサブプロジェクトの小さな再利用APIを管理する。どれ�
 | 🔵 BlueProbe | `blueprobe/blueprobe.py` | 観測・正規化・検証済みsnapshotの解析、ほか BlueProbe の全部 |
 | 🔎 QueRyu | `queryu/queryu.py`（1ファイル） | Cache・本文検証・html-snapshot/1。取得・問いの索引は含めない |
 | 🐟 SakAnalytics | `distributions/entries/sakanalytics_api.py`・`period_comparison.py`・`neighbor_comparison.py` | 列を明示した年次・期間比較、記述的な近傍比較 |
-| 🐉 DRAgoWing | `dragowing/` の `dragowing.py`・`draglib/`・`vendor/` を相対配置のまま | 汎用系列・行列の図仕様、HTMLレポート・JSONL。行列は同梱の正規数値処理を使用。描画時のPlotly.jsはブラウザ側の依存 |
+| 🐉 DRAgoWing | `dragowing/` の `dragowing.py`・`dragolib/`・`vendor/` を相対配置のまま | 汎用系列・行列の図仕様、HTMLレポート・JSONL。行列は同梱の正規数値処理を使用。描画時のPlotly.jsはブラウザ側の依存 |
 | 📐 PythDRagoras | `distributions/entries/pythdragoras_api.py`・`score_math.py`・`period_comparison.py` と `pythdragoras/pythlib/__init__.py`・`pythdragoras/pythlib/registration_audit.py` | 汎用数値スコアの閾値走査、標本曲線、来歴ラベルの検証 |
 
 どれも Python 3.12 以降で標準ライブラリだけで import できる。QueRyu の Cache は `queryu.py` 1ファイルに入っており、`import queryu` の `queryu.Cache` で読む。他の独立ファイルは同じディレクトリに並べる。公開APIは1つのプロセスでも併用できる。DRAgoWingのように配布元が複数ファイルを指定する場合は、その相対配置を保つ。ライセンスはリポジトリの `LICENSE`（MIT）で、写す側がファイルと一緒に通知を持つ。Polars/NumPyを使う分析本体は元のAPIとして維持する。全機能の置き換えとは扱わない。QueRyuの取得は現在も同期式である。

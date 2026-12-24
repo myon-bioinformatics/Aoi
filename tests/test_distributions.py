@@ -16,7 +16,7 @@ def test_reusable_files_are_isolated_and_interoperate(tmp_path):
     # 📄 Keep source files byte-for-byte and preserve the provider's relative layout.
     draw_root = ROOT / 'dragowing'
     shutil.copyfile(draw_root / 'dragowing.py', tmp_path / 'dragowing.py')
-    for part in ('draglib', 'vendor'):
+    for part in ('dragolib', 'vendor'):
         shutil.copytree(draw_root / part, tmp_path / part, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     for rel in ('blueprobe/blueprobe.py',
                 *(f'distributions/entries/{n}.py' for n in (

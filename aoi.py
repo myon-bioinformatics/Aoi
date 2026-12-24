@@ -14,7 +14,7 @@ supplied BlueProbe stays ahead of Aoi's). Aoi's root and ``.`` are not put on ``
 NagoyAction names ``.`` because ``nagoyalib/annual_history_report.py`` imports ``annual_scope`` and
 ``nagoyalib/inbox.py`` imports ``aoi_npb`` (single files at Aoi's root). Its other entries are
 the sibling directories those modules and its tests import.
-The DRAgoWing checkout root provides the canonical ``dragowing`` single-file module and ``draglib``.
+The DRAgoWing checkout root provides the canonical ``dragowing`` single-file module and ``dragolib``.
 
 ``-I`` and ``-E`` do not apply ``PYTHONPATH`` (``-I`` also implies ``-P``, so the script
 directory is omitted). The child is started through a one-shot bootstrap
@@ -199,7 +199,7 @@ def command(argv: list[str]) -> list[str]:
 def _child_key(cmd: list[str]) -> str | None:
     if cmd[1] == "-m":
         name = cmd[2].split(".")[0].lower() if len(cmd) > 2 else ""
-        name = {"queryulib": "queryu", "probelib": "blueprobe", "nagoyalib": "nagoyaction", "draglib": "dragowing", "sakalib": "sakanalytics", "pythlib": "pythdragoras"}.get(name, name)
+        name = {"queryulib": "queryu", "probelib": "blueprobe", "nagoyalib": "nagoyaction", "dragolib": "dragowing", "sakalib": "sakanalytics", "pythlib": "pythdragoras"}.get(name, name)
         return name if name in SIBLINGS else None
     try:
         rel = Path(cmd[1]).resolve().relative_to(ROOT)

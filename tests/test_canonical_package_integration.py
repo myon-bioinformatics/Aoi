@@ -83,8 +83,8 @@ for name in ("ask", "bank", "suggest", "cache_core", "npb_calendar", "inbox"):
 assert not hasattr(dragowing, "__path__")
 assert dragowing.load_overlap.__module__ == "dragowing"
 assert Path(dragowing.load_overlap.__code__.co_filename).resolve() == root / "dragowing/dragowing.py"
-assert "draglib.overlap" not in sys.modules
-for name in ("dragowing.overlap", "dragowing.draglib", "dragowing.dragowing", "_dragowing_alpha"):
+assert "dragolib.overlap" not in sys.modules
+for name in ("dragowing.overlap", "dragowing.dragolib", "dragowing.dragowing", "_dragowing_alpha"):
     assert name not in sys.modules, name
 for paths in aoi.SIBLINGS.values():
     assert not set(paths) & {"queryu/ask", "queryu/core", "blueprobe/npb", "nagoyaction/inbox", "nagoyaction/npb"}

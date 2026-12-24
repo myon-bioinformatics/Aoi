@@ -26,7 +26,7 @@ runtime = [
     "polars>=2",
     "httpx>=0.28",
     "numpy>=2.5.2",
-    # 図はブラウザの plotly.js と、SVG は親の plotly_min（dragowing/vendor）。Python plotly は置かない。
+    # 図はブラウザの plotly.js と、SVG は DRAgoWing の static_svg（dragowing/dragolib）。Python plotly は置かない。
     # matplotlib / seaborn / statsmodels も置かない。ページの文章は自作の markdown.py（dragowing/vendor/markdown）。
 ]
 

@@ -274,8 +274,58 @@ Counterexamples found among excluded units are always listed separately as **exc
 
 Criteria are written before the results are seen.
 
-- Propositions live in a file under version control. Every evaluation records the SHA-256 of that file and the code version.
+- Propositions live in a file under version control (TOON for new files, see below; registered TOML files stay as written). Every evaluation records the SHA-256 of that file and the code version.
 - Changing a threshold, scope or condition after seeing results creates a new proposition ID. The old proposition and its verdict stay in the record (archived), as required by [hypothesis.md](hypothesis.md): rejected hypotheses are valuable.
+
+
+---
+
+# Writing Propositions In TOON
+
+📜 New proposition files are written in [TOON](https://github.com/toon-format/toon): `propositions.toon` (or `<topic>_propositions.toon`, `propositions_r<N>.toon`, named as the TOML files were). `pythlib/propositions.py` `load()` reads a `*.toon` file with Ironmate's `parse_toon` and applies exactly the same fields and checks as for TOML (unique `id`, `parent` before its child, the same-question stop, `validate`). The SHA-256 recorded for pre-registration is the SHA-256 of the TOON file's own bytes.
+
+Files already registered in TOML stay TOML, byte for byte: their SHA-256 is recorded in results and prelock stamps. The research files that nothing reads any more are archived unchanged in [research/archives](../research/archives/README.md).
+
+```toon
+registration:
+  round: 1
+  written_at: "2026-12-24T14:30+09:00"
+  seen_before: 単位も列もまだ作っていない。見ていたのは第1弾の式だけ
+  notes[1]: 境の値 1e-9 は人が決めた仮置きで、結果に合わせて動かさない
+proposition[2]:
+  - id: X1
+    statement: 開き具合が 1 の弁 1 本の槽は、残りが厳密である
+    strength: always
+    scope:
+      where[1]{col,op,value}:
+        oval,==,true
+    if[1]{col,op,value}:
+      full_open,==,true
+    then[1]{col,op,value}:
+      err_abs,<,1e-9
+    surprise: err
+    context[2]: h,opening
+    falsifier: 1e-9 以上ずれる単位があれば、開き具合と刻みを書く
+    note: 開き具合が 1 なら 2 つの方式は同じ計算になる
+  - id: X2
+    statement: X1 を刻みの条件つきで、ずれ 10 % 以内に弱めた
+    strength: usually
+    parent: X1
+    change: "厳密さでなく、ずれの比で問う"
+    if[2]{col,op,value}:
+      full_open,==,false
+      h,<=,0.03125
+    then[1]{col,op,value}:
+      oval_fit,<=,0.10
+    falsifier: 外れる単位があれば、開き具合と刻みを書く
+```
+
+- 💬 **No comments.** TOON has no `#` lines, so what a TOML file kept in comments is written as fields: a top-level `registration` object (when it was written, what had been seen, declarations; free keys) and `note` on each proposition. Like comments, these fields are not part of the key, signature or definition fingerprint, and are kept with the file's SHA-256.
+- 🔢 **Numbers as meant.** `1.0` is a float and `1` an integer, and the key (`ceil_ratio<=1.0`) and the definition fingerprint show which. Write the number as the claim means it. Do not generate a TOON file from a registered TOML file by machine: a JSON/TOON writer prints `1.0` as `1`, which changes the key of 12 of the 97 TOML files.
+- 📏 **Declared lengths.** `proposition[2]`, `if[1]{col,op,value}` and `context[2]` declare how many items follow; a wrong count is a file error (exit 64), not a silent drop. Ironmate's `toon check --fix` repairs slips that have only one meaning and names the line.
+- ✍️ **Quoting.** Quote a string that contains an ASCII `,` or `:` or looks like a number, `true`, `false` or `null` (as `change` above). Japanese punctuation (`、` `：`) needs no quotes.
+- 🧩 **`if_any`.** A list of condition groups cannot use the `{col,op,value}` table inside a list item, so each condition is written out (`- [1]:` then `- col: …`, `op: …`, `value: …`). Prefer `where` and plain `if` when they say the same thing.
+- 🔗 **Joined rounds.** The cycle scripts that join rounds by concatenating TOML text (c001 `kind_reask.py`, c002 `monthly_run.py`, c003 `outlet_judge.py`) take TOML only. A new round there in TOON first needs that script to join parsed lists.
 
 ---
 

@@ -4060,22 +4060,34 @@ def figure_fence_spec(source: str) -> dict:
     return _ink(spec, ink)
 
 
-def figure_markdown(kind: str, **args) -> str:
-    """Portable dragowing-figure fence using the same constructor arguments."""
+def figure_markdown(kind: str, *, to: str = "json", **args) -> str:
+    """Portable dragowing-figure fence using the same constructor arguments, as JSON or 📜 TOON (``to="toon"``).
+
+    A TOON fence draws exactly what the JSON one draws: one whose numbers would not read back with the same text
+    (TOON writes 2.0 as 2) or that holds a line separator is refused.
+    """
     source = json.dumps({"kind": kind, "args": args}, ensure_ascii=False,
                         indent=2, allow_nan=False)
+    if to == "toon":   # 📜 Ironmate's dump_toon
+        json_structure, record = _json_structure(), json.loads(source)
+        source = json_structure.dump_toon(record).removesuffix("\n")
+        if (json.dumps(json_structure.parse_toon(source)) != json.dumps(record)
+                or any(char in source for char in ("\u0085", "\u2028", "\u2029"))):
+            raise ValueError("this figure does not read back the same from a TOON fence; write it as JSON")
+    elif to != "json":
+        raise ValueError("figure fence format is json or toon")
     figure_fence_spec(source)
     for char in ("\u0085", "\u2028", "\u2029"):
         source = source.replace(char, "\\u%04x" % ord(char))
     return "\x60\x60\x60dragowing-figure\n" + source + "\n\x60\x60\x60\n"
 
 
-def ffss_series_markdown(records, experiment, *, x, y) -> str:
+def ffss_series_markdown(records, experiment, *, x, y, to="json") -> str:
     """Convert recorded numeric FFSS columns to existing rich Markdown fences.
 
     One series per selected run, in observed order. No simulation, sorting,
     interpolation, missing-value imputation, new fence type or HTML generation.
-    The caller selects the experiment and the recorded axes explicitly.
+    The caller selects the experiment and the recorded axes explicitly; ``to`` is the fences' json or 📜 toon.
     """
     if any(type(name) is not str or not name.strip() for name in (experiment, x, y)):
         raise ValueError("experiment and both column names are required")
@@ -4098,7 +4110,7 @@ def ffss_series_markdown(records, experiment, *, x, y) -> str:
                     raise ValueError(f"nonfinite or nonnumeric FFSS column: {eid}/{run}/{column}")
                 values[column].append(value)
         documents.append(figure_markdown("series", x=values[x], y=values[y],
-                                         name=run, title=f"{eid} / {run}", x_title=x, y_title=y))
+                                         name=run, title=f"{eid} / {run}", x_title=x, y_title=y, to=to))
     if not documents:
         raise ValueError(f"no FFSS runs for {experiment}")
     return "\n".join(documents)
@@ -5173,7 +5185,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--structure-graph", metavar="JSON", help="SSIS原子座標の回転可能な3D HTMLを標準出力へ。- は標準入力")
     parser.add_argument("--heatmap", metavar="JSON", help="行列またはPlotly JSONを編集用シーンとして標準出力に書く。- は標準入力")
     parser.add_argument("--to", choices=("json", "toon"), default="json",
-                        help="🧾 標準出力のデータ（--heatmap のシーン・🔢 要素数）: json か 📜 toon。入力の JSON は 📜 TOON でもよい")
+                        help="🧾 標準出力のデータ（--heatmap のシーン・🔢 要素数・--markdown の図）: json か 📜 toon。入力の JSON は 📜 TOON でもよい")
     parser.add_argument("results", nargs="?",
                         help="📂 結果ディレクトリ。HTML レポートは season.jsonl、命題と --forms は propositions.jsonl または sets.jsonl。"
                              " 🔢 .html / .htm / .xhtml か - なら要素を数える。--tag だけで省略すると標準入力")
@@ -5274,16 +5286,16 @@ def main(argv=None) -> int:
     counting = args.results == "-" or (
         args.results is not None and Path(args.results).suffix.lower() in (".html", ".htm", ".xhtml")
     ) or (args.results is None and bool(args.tag))
-    if args.to != "json" and (args.heatmap is None and not counting or any((args.markdown, args.csv, args.range_screen,
-                                                                              args.structure_graph, args.ffss))):
-        parser.error("--to toon は --heatmap と 🔢 要素数だけ")
+    if args.to != "json" and not args.markdown and (args.heatmap is None and not counting or any((
+            args.csv, args.range_screen, args.structure_graph, args.ffss))):
+        parser.error("--to toon は --heatmap・🔢 要素数・--markdown だけ")
     if args.markdown:
         if args.ffss is None or not args.ids or len(args.ids) != 1 or args.out is not None or args.no_svg:
             parser.error("--markdown requires --ffss, exactly one --id, and no --out or --no-svg")
         if any((args.csv, args.range_screen, args.structure_graph, args.heatmap, args.results)):
             parser.error("--markdown accepts only FFSS records")
         try:
-            sys.stdout.write(ffss_series_markdown(read_ffss(args.ffss), args.ids[0], x=args.x, y=args.y))
+            sys.stdout.write(ffss_series_markdown(read_ffss(args.ffss), args.ids[0], x=args.x, y=args.y, to=args.to))
         except (OSError, ValueError, KeyError) as exc:
             parser.exit(1, f"Cannot render FFSS Markdown: {exc}\n")
         return 0

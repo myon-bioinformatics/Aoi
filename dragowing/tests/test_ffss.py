@@ -165,6 +165,19 @@ def test_rich_markdown_series_uses_existing_recorded_values_and_renderer(tmp_pat
                      "--id", "E34", "--x", "step", "--y", "external_electrons", python_options=("-S",))
     assert result.returncode == 0, result.stderr
     assert result.stdout == source
+    # 📜 --to toon: the same fences as TOON, which read back as the JSON records and draw the same images
+    toon = run_cli(ROOT / "dragowing.py", "--ffss", str(path), "--markdown", "--to", "toon",
+                   "--id", "E34", "--x", "step", "--y", "external_electrons", python_options=("-S",))
+    assert toon.returncode == 0, toon.stderr
+    assert toon.stdout == ffss_series_markdown(recorded, "E34", x="step", y="external_electrons", to="toon")
+    toon_bodies = re.findall(r"^\x60\x60\x60dragowing-figure\n(.*?)^\x60\x60\x60$", toon.stdout, re.M | re.S)
+    assert toon_bodies[0].startswith("kind: series\nargs:\n  x[3]: 1,2,3\n")
+    for body, json_body in zip(toon_bodies, bodies, strict=True):
+        assert load_vendored("ffss_markdown_toon", "vendor/ironmate/ironlib/json_structure.py").parse_toon(body) == \
+            json.loads(json_body)
+        assert figure_fence_html(body) == figure_fence_html(json_body)
+    with pytest.raises(ValueError, match="TOON"):   # 2.0 would read back as 2
+        ffss_series_markdown({("E34", "porous"): [{"step": 1, "value": 2.0}]}, "E34", x="step", y="value", to="toon")
     assert list(tmp_path.iterdir()) == [path]
 
 

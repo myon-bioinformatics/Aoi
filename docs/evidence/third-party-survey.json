@@ -66,18 +66,26 @@
           "dynamic_import_sites": 0,
           "files": 1,
           "import_sites": 1
+        },
+        "tests": {
+          "attribute_uses": 0,
+          "attributes": {},
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 2
         }
       },
       "declared": [],
       "distinct_attributes": 1,
       "dynamic_import_sites": 0,
-      "files": 1,
-      "import_sites": 1
+      "files": 2,
+      "import_sites": 3
     },
     "btk": {
-      "attribute_uses": 6,
+      "attribute_uses": 7,
       "attributes": {
         "__file__": 1,
+        "chrome_act": 1,
         "find_browser": 2,
         "serve_static": 3
       },
@@ -93,21 +101,22 @@
           "import_sites": 4
         },
         "tests": {
-          "attribute_uses": 2,
+          "attribute_uses": 3,
           "attributes": {
             "__file__": 1,
+            "chrome_act": 1,
             "serve_static": 1
           },
           "dynamic_import_sites": 0,
-          "files": 1,
-          "import_sites": 2
+          "files": 2,
+          "import_sites": 3
         }
       },
       "declared": [],
-      "distinct_attributes": 3,
+      "distinct_attributes": 4,
       "dynamic_import_sites": 0,
-      "files": 3,
-      "import_sites": 6
+      "files": 4,
+      "import_sites": 7
     },
     "btklib": {
       "attribute_uses": 63,
@@ -212,6 +221,36 @@
       "dynamic_import_sites": 0,
       "files": 1,
       "import_sites": 1
+    },
+    "fluidlib": {
+      "attribute_uses": 9,
+      "attributes": {
+        "typewriter_guide.numeric_frames": 3,
+        "typewriter_guide.numeric_timeline": 3,
+        "typewriter_sim": 1,
+        "typewriter_sim.type_text": 1,
+        "typewriter_sim.validate_typewriter_result": 1
+      },
+      "by_tree": {
+        "tests": {
+          "attribute_uses": 9,
+          "attributes": {
+            "typewriter_guide.numeric_frames": 3,
+            "typewriter_guide.numeric_timeline": 3,
+            "typewriter_sim": 1,
+            "typewriter_sim.type_text": 1,
+            "typewriter_sim.validate_typewriter_result": 1
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 4
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 5,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 4
     },
     "gradio": {
       "attribute_uses": 2,
@@ -1054,13 +1093,20 @@
           "dynamic_import_sites": 0,
           "files": 2,
           "import_sites": 3
+        },
+        "tests": {
+          "attribute_uses": 0,
+          "attributes": {},
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 2
         }
       },
       "declared": [],
       "distinct_attributes": 4,
       "dynamic_import_sites": 0,
-      "files": 2,
-      "import_sites": 3
+      "files": 3,
+      "import_sites": 5
     },
     "pycountry": {
       "attribute_uses": 1,
@@ -3984,6 +4030,46 @@
       "file": "tests/test_portfolio_gradio.py",
       "import_sites": 1,
       "package": "pysaiyanweboo",
+      "tree": "tests"
+    },
+    {
+      "attributes": {},
+      "dynamic_lines": [],
+      "file": "tests/test_quarter_turn_tile.py",
+      "import_sites": 2,
+      "package": "ascii_artist",
+      "tree": "tests"
+    },
+    {
+      "attributes": {
+        "chrome_act": 1
+      },
+      "dynamic_lines": [],
+      "file": "tests/test_quarter_turn_tile.py",
+      "import_sites": 1,
+      "package": "btk",
+      "tree": "tests"
+    },
+    {
+      "attributes": {
+        "typewriter_guide.numeric_frames": 3,
+        "typewriter_guide.numeric_timeline": 3,
+        "typewriter_sim": 1,
+        "typewriter_sim.type_text": 1,
+        "typewriter_sim.validate_typewriter_result": 1
+      },
+      "dynamic_lines": [],
+      "file": "tests/test_quarter_turn_tile.py",
+      "import_sites": 4,
+      "package": "fluidlib",
+      "tree": "tests"
+    },
+    {
+      "attributes": {},
+      "dynamic_lines": [],
+      "file": "tests/test_quarter_turn_tile.py",
+      "import_sites": 2,
+      "package": "pswlib",
       "tree": "tests"
     },
     {

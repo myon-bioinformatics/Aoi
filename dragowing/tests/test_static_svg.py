@@ -1,4 +1,4 @@
-"""🖼️ plotly_min（draglib/plotly_min.py）: DRAgoWing's standard-library Plotly stand-in (figure JSON and Chrome-free SVG).
+"""🖼️ static_svg（dragolib/static_svg.py）: DRAgoWing's standard-library static SVG renderer for Plotly-format figure JSON (Chrome-free).
 
 Moved here with the provider from the parent's tests/test_tools.py when DRAgoWing became its owner."""
 import importlib.util
@@ -11,8 +11,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _plotly_min():
-    spec = importlib.util.spec_from_file_location("plotly_min", ROOT / "draglib" / "plotly_min.py")
+def _static_svg():
+    spec = importlib.util.spec_from_file_location("static_svg", ROOT / "dragolib" / "static_svg.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -33,8 +33,8 @@ def _svg_tree(fig):
 _SVG = "{http://www.w3.org/2000/svg}"
 
 
-def test_plotly_min_figure_json_is_plotly_shaped():
-    pm = _plotly_min()
+def test_static_svg_figure_json_is_plotly_shaped():
+    pm = _static_svg()
     go = pm.graph_objects
     fig = go.Figure(go.Scatter(x=[1, 2], y=[3, 4], line_color="red", line_dash="dash", name="a"))
     fig.update_layout(title="題", xaxis_title="x [s]", paper_bgcolor="white", font_size=14)
@@ -54,8 +54,8 @@ def test_plotly_min_figure_json_is_plotly_shaped():
         fig.to_image("png")  # SVG only: plotly needs Kaleido + Chrome for raster formats
 
 
-def test_plotly_min_svg_is_deterministic_and_meiryo(tmp_path):
-    pm = _plotly_min()
+def test_static_svg_svg_is_deterministic_and_meiryo(tmp_path):
+    pm = _static_svg()
     go = pm.graph_objects
     fig = go.Figure([go.Bar(x=["燃料", "電気"], y=[100, 41], text=["100", "41"]),
                      go.Scatter(x=["燃料", "電気"], y=[90, 40], name="線")])
@@ -73,10 +73,10 @@ def test_plotly_min_svg_is_deterministic_and_meiryo(tmp_path):
     assert {t.get("font-family") for t in _svg_tree(fig).iter(_SVG + "text")} == {"serif"}
 
 
-def test_plotly_min_inline_svg_clip_ids_are_scoped_to_each_figure(tmp_path):
+def test_static_svg_inline_svg_clip_ids_are_scoped_to_each_figure(tmp_path):
     import xml.etree.ElementTree as ET
 
-    pm = _plotly_min()
+    pm = _static_svg()
     # Two inline plots of different heights: a duplicate clip ID can clip the
     # lower bars of the taller plot to the first plot's shorter rectangle.
     first = pm.Figure(pm.Bar(x=["A", "B"], y=[1, 2]), {"width": 480, "height": 320})
@@ -103,8 +103,8 @@ def test_plotly_min_inline_svg_clip_ids_are_scoped_to_each_figure(tmp_path):
     assert (tmp_path / "scoped.svg").read_bytes() == images[1]
 
 
-def test_plotly_min_pie_and_donut_geometry():
-    pm = _plotly_min()
+def test_static_svg_pie_and_donut_geometry():
+    pm = _static_svg()
     layout = {"width": 400, "height": 400, "margin": {"l": 0, "r": 0, "t": 0, "b": 0},
               "showlegend": False}
     trace = pm.Pie(labels=["A<&>", "B", "zero"], values=[1, 3, 0], sort=False,
@@ -153,20 +153,20 @@ def test_plotly_min_pie_and_donut_geometry():
     {"labels": ["a"], "values": [1], "rotation": float("inf")},
     {"labels": ["a"], "values": [1], "direction": "other"},
 ])
-def test_plotly_min_pie_rejects_invalid_geometry(args):
-    pm = _plotly_min()
+def test_static_svg_pie_rejects_invalid_geometry(args):
+    pm = _static_svg()
     with pytest.raises(ValueError):
         pm.Figure(pm.Pie(**args)).to_image()
 
 
-def test_plotly_min_pie_rejects_mixed_traces():
-    pm = _plotly_min()
+def test_static_svg_pie_rejects_mixed_traces():
+    pm = _static_svg()
     with pytest.raises(ValueError, match="one pie"):
         pm.Figure([pm.Pie(labels=["a"], values=[1]), pm.Bar(x=[1], y=[2])]).to_image()
 
 
-def test_plotly_min_scatter_is_linear_in_the_data():
-    pm = _plotly_min()
+def test_static_svg_scatter_is_linear_in_the_data():
+    pm = _static_svg()
     go = pm.graph_objects
     xs, ys = [0.0, 1.0, 2.5, 4.0], [1.0, -2.0, 0.5, 3.0]
 
@@ -183,8 +183,8 @@ def test_plotly_min_scatter_is_linear_in_the_data():
         assert path(scale) == base, scale
 
 
-def test_plotly_min_bars_and_waterfall():
-    pm = _plotly_min()
+def test_static_svg_bars_and_waterfall():
+    pm = _static_svg()
     go = pm.graph_objects
     fig = go.Figure(go.Bar(y=["a", "b"], x=[3.0, 2.0], base=[-1.0, 0.5], orientation="h", marker_color="#123456"))
     fig.update_layout(xaxis_range=[-1, 3], width=500, height=300, margin=dict(l=50, r=50, t=50, b=50))
@@ -203,8 +203,8 @@ def test_plotly_min_bars_and_waterfall():
     assert marks == [("point", "0", "0"), ("point", "0", "2"), ("point", "1", "0"), ("point", "1", "1")]   # zero bars: none
 
 
-def test_plotly_min_sankey_keeps_flows_and_ignores_units():
-    pm = _plotly_min()
+def test_static_svg_sankey_keeps_flows_and_ignores_units():
+    pm = _static_svg()
     go = pm.graph_objects
     src, dst, val = [0, 1, 1, 2, 2], [1, 3, 2, 4, 5], [100.0, 6.0, 94.0, 45.0, 49.0]
 
@@ -230,8 +230,8 @@ def test_plotly_min_sankey_keeps_flows_and_ignores_units():
         assert abs((nums[15] - nums[1]) - v * ky) < 0.02 and abs((nums[9] - nums[7]) - v * ky) < 0.02
 
 
-def test_plotly_min_heatmap_and_html():
-    pm = _plotly_min()
+def test_static_svg_heatmap_and_html():
+    pm = _static_svg()
     go = pm.graph_objects
     fig = go.Figure(go.Heatmap(z=[[0.0, 1.0], [2.0, 3.0]], colorscale="viridis", showscale=False))
     fills = [r.get("fill") for r in _svg_tree(fig).iter(_SVG + "rect")]
@@ -245,10 +245,10 @@ def test_plotly_min_heatmap_and_html():
 
 @pytest.mark.parametrize("text", ["water < steam", "water & steam", 'say "hello"', "single 'quote'"])
 @pytest.mark.parametrize("target", ["figure", "div_id"])
-def test_plotly_min_html_json_preserves_text_without_html_metacharacters(text, target):
+def test_static_svg_html_json_preserves_text_without_html_metacharacters(text, target):
     from html.parser import HTMLParser
 
-    pm = _plotly_min()
+    pm = _static_svg()
     name = text if target == "figure" else "water"
     div_id = text if target == "div_id" else "figure"
     fig = pm.Figure(pm.Scatter(y=[1, 2], name=name))
@@ -282,8 +282,8 @@ def test_plotly_min_html_json_preserves_text_without_html_metacharacters(text, t
     assert identifier == div_id
 
 
-def test_plotly_min_subplots_and_scaleanchor():
-    pm = _plotly_min()
+def test_static_svg_subplots_and_scaleanchor():
+    pm = _static_svg()
     go = pm.graph_objects
     fig = go.Figure([go.Scatter(x=[1, 6], y=[1, 6], mode="markers", marker_color="#111111"),
                      go.Scatter(x=[1, 6], y=[1, 6], mode="markers", xaxis="x2", yaxis="y2", marker_color="#222222")])
@@ -306,8 +306,8 @@ def test_plotly_min_subplots_and_scaleanchor():
     assert abs((xs[1] - xs[0]) / 10 - (ys[0] - ys[1]) / 1) < 1e-6  # one unit is the same length on both axes
 
 
-def test_plotly_min_stacks_heatmap_text_and_markup():
-    pm = _plotly_min()
+def test_static_svg_stacks_heatmap_text_and_markup():
+    pm = _static_svg()
     go = pm.graph_objects
     fig = go.Figure([go.Bar(y=["a", "b"], x=[2, 1], orientation="h", marker=dict(color="#000001", line=dict(color="#fff", width=2))),
                      go.Bar(y=["a", "b"], x=[3, 1], orientation="h", marker_color="#000002")])
@@ -339,9 +339,9 @@ def test_plotly_min_stacks_heatmap_text_and_markup():
 
 
 @pytest.mark.skipif(importlib.util.find_spec("plotly") is None, reason="plotly is a reference only, not installed")
-def test_plotly_min_matches_plotly_figure_json():
+def test_static_svg_matches_plotly_figure_json():
     import plotly.graph_objects as real
-    pm = _plotly_min()
+    pm = _static_svg()
     go = pm.graph_objects
     cases = [(go.Scatter, real.Scatter, dict(x=[1, 2], y=[3, 4], line_color="red", mode="lines")),
              (go.Bar, real.Bar, dict(y=["a"], x=[2], base=[1], orientation="h", marker_color="#123456")),

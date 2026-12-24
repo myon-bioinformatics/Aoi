@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from draglib import load_vendored
+from dragolib import load_vendored
 
 
 ROOT = Path(__file__).resolve().parents[1]

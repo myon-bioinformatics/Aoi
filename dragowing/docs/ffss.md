@@ -39,8 +39,8 @@ python3 -S scripts/ci_checks.py build-ffss-gallery --out build/ffss
 ## 固定したソース
 
 - FFSS #32: `a4e0c3f1a72746115a39d1c12ead98eef82d4049`
-- 親 #308（plotly_min v2）: `3dbb1c6b8a8b069c6955d0b09a5280ab6e92fb32`（main の first-parent にあるマージコミット）
-- 2026-12-23 から plotly_min の正本は DRAgoWing の `draglib/plotly_min.py`（親からの移管）。
+- 親 #308（静的 SVG 描画 v2）: `3dbb1c6b8a8b069c6955d0b09a5280ab6e92fb32`（main の first-parent にあるマージコミット）
+- 2026-12-23 から静的 SVG 描画の正本は DRAgoWing の `dragolib/static_svg.py`（親からの移管）。
 - fixture の生成コマンド、抽出する run、823行の SHA-256 は `tests/ffss_records.source.json` に記録する。
   FFSS の `run E30`, `run E31`, `run E32 --jsonl PATH` で出力した1,284行から、対象の8 runを順に抽出した。
 
@@ -60,7 +60,7 @@ pytest の既存設定は Aoi を必要とする。通常の全テストはリ�
 | Python 間の差 | 再生成比較は相対・絶対誤差ともに1e-12。3.11と3.12で差があったのは metric 5値、最大絶対差7.55e-15。記録から図JSONへの転記は完全一致で検証 |
 | 本家 Plotly | `plotly` 導入時に全9図の data と明示した layout を `plotly.graph_objects.Figure` と比較。指定していない既定 template だけを比較から除外。未導入時は理由付き skip |
 | SVG | Python `-S` で9枚を生成。XML、寸法、同一入力からのバイト再現性を確認 |
-| 既存図 | 野球の 4 枚（軌跡・球団×年・重なりの格子・内訳）も `--svg` で plotly_min が描く。Chrome は使わない |
+| 既存図 | 野球の 4 枚（軌跡・球団×年・重なりの格子・内訳）も `--svg` で static_svg が描く。Chrome は使わない |
 
 2026-11-16 のローカル検証では Python 3.11.18 / 3.12.14、pytest 9.2.0、Plotly 7.1.0 を使用した。
 全テストは各324件成功、11件skip、subtest 27件成功。Aoi は `c992ddb27c04de79d7d8d45d56fa0e597ff3972e`。
@@ -71,15 +71,15 @@ Chromiumはソケット作成が `Operation not permitted` で起動できなか
 
 ## 描画の境界
 
-plotly_min v2（親 #308）はサブプロット・積み上げ棒・ヒートマップのマスの文字まで描く。配置、文字幅、サンキーのノード位置は本家 Plotly と同一ではない。
+静的 SVG 描画 v2（親 #308）はサブプロット・積み上げ棒・ヒートマップのマスの文字まで描く。配置、文字幅、サンキーのノード位置は本家 Plotly と同一ではない。
 JSON互換性の成功は、SVGの画素・配置の一致やKaleidoとの一致を意味しない。これらの一致は未検証。
 
 親 #307 の汎用比較テストもPlotly 7.1.0で実行したところ、名前付き `colorscale="viridis"` の辞書比較が失敗した。
-本家は配色名を色配列へ展開し、plotly_minは名前のまま保持するためである。
+本家は配色名を色配列へ展開し、static_svgは名前のまま保持するためである。
 FFSSのF08は明示的な色配列を使い、全9図の比較は成功している。固定したvendorのバイトは変更していない。
 
-🖼️ SVG は野球の図も FFSS の図も `figures.figure_svg`（plotly_min）の 1 本の道で描く。PNG は書かない（スクショは browser-test-kit の持ち物）。
-既存図全体を plotly_min へ移行するか、未対応図を自動振分けするかは別の判断とし、この変更では固定SHAを #308 等へ進めない。
+🖼️ SVG は野球の図も FFSS の図も `figures.figure_svg`（static_svg）の 1 本の道で描く。PNG は書かない（スクショは browser-test-kit の持ち物）。
+既存図全体を static_svg へ移行するか、未対応図を自動振分けするかは別の判断とし、この変更では固定SHAを #308 等へ進めない。
 
 ## 時系列・状態遷移を描く前に
 

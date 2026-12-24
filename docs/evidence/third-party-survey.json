@@ -28,11 +28,11 @@
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 1234
+      "line": 1268
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 1224
+      "line": 1258
     },
     {
       "file": "nagoyaction/vendor/aoi/scripts/shrink_polars.py",
@@ -1150,7 +1150,7 @@
       "import_sites": 6
     },
     "pytest": {
-      "attribute_uses": 1805,
+      "attribute_uses": 1806,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1158,7 +1158,7 @@
         "UsageError": 13,
         "approx": 480,
         "fail": 52,
-        "fixture": 56,
+        "fixture": 57,
         "hookimpl": 1,
         "importorskip": 9,
         "mark.parametrize": 392,
@@ -1170,9 +1170,9 @@
       },
       "by_tree": {
         "aoi": {
-          "attribute_uses": 1,
+          "attribute_uses": 2,
           "attributes": {
-            "fixture": 1
+            "fixture": 2
           },
           "dynamic_import_sites": 0,
           "files": 1,
@@ -1556,7 +1556,7 @@
     },
     {
       "attributes": {
-        "fixture": 1
+        "fixture": 2
       },
       "dynamic_lines": [],
       "file": "conftest.py",
@@ -1977,33 +1977,6 @@
     },
     {
       "attributes": {
-        "graph_objects.Bar": 1,
-        "graph_objects.Figure": 1,
-        "graph_objects.Heatmap": 1,
-        "graph_objects.Sankey": 1,
-        "graph_objects.Scatter": 1,
-        "graph_objects.Waterfall": 1
-      },
-      "dynamic_lines": [],
-      "file": "dragowing/tests/test_plotly_min.py",
-      "import_sites": 1,
-      "package": "plotly",
-      "tree": "dragowing"
-    },
-    {
-      "attributes": {
-        "mark.parametrize": 3,
-        "mark.skipif": 1,
-        "raises": 5
-      },
-      "dynamic_lines": [],
-      "file": "dragowing/tests/test_plotly_min.py",
-      "import_sites": 1,
-      "package": "pytest",
-      "tree": "dragowing"
-    },
-    {
-      "attributes": {
         "mark.parametrize": 1,
         "raises": 2
       },
@@ -2020,6 +1993,33 @@
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_reports.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "graph_objects.Bar": 1,
+        "graph_objects.Figure": 1,
+        "graph_objects.Heatmap": 1,
+        "graph_objects.Sankey": 1,
+        "graph_objects.Scatter": 1,
+        "graph_objects.Waterfall": 1
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/test_static_svg.py",
+      "import_sites": 1,
+      "package": "plotly",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "mark.parametrize": 3,
+        "mark.skipif": 1,
+        "raises": 5
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/test_static_svg.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "dragowing"

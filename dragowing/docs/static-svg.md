@@ -1,6 +1,6 @@
-# plotly_min.py
+# static_svg.py
 
-`plotly_min.py` is a stand-in for the plotly `graph_objects` calls our consumers make. It is a single file using only standard modules and runs on Python 3.9+. The source of truth is DRAgoWing's `draglib/plotly_min.py` (moved from the parent's `tools/stdlib_min/` on 2026-12-23, when drawing was handed to DRAgoWing). Consumers (the parent, Ironmate, SciSeqInfSuites, MAKIMONO, the portfolio) lock the exact bytes from here. DRAgoWing draws the static figures (Sankey, T–Q, tornado, heatmap and so on) with it and needs no Chrome or Kaleido for SVG export. FluidFullSpeedSimulation keeps to animated GIFs of flows and does not lock this file.
+`static_svg.py` is DRAgoWing's own static SVG renderer for Plotly-format figure JSON, behind the plotly `graph_objects` calls our consumers make. It is not a minified Plotly. It is a single file using only standard modules and runs on Python 3.9+. The source of truth is DRAgoWing's `dragolib/static_svg.py` (moved from the parent's `tools/stdlib_min/` on 2026-12-23, when drawing was handed to DRAgoWing). Consumers (the parent, Ironmate, SciSeqInfSuites, MAKIMONO, the portfolio) lock the exact bytes from here. DRAgoWing draws the static figures (Sankey, T–Q, tornado, heatmap and so on) with it and needs no Chrome or Kaleido for SVG export. FluidFullSpeedSimulation keeps to animated GIFs of flows and does not lock this file.
 
 The figure is plotly's own JSON, so `to_dict` / `to_json` / `write_html` feed plotly.js unchanged. Static export is the difference. In plotly.py, `write_image` needs Kaleido 1.x, which drives a Chrome install. Here `to_image` / `write_image` draw SVG with the standard library, in plotly's default look (colorway, `#E5ECF6` plot area, white grid, U+2212 minus on tick labels).
 
@@ -16,7 +16,7 @@ When inserting multiple SVGs inline into one HTML document, give each figure a d
 | Layout | Subplots: every (`xaxis`, `yaxis`) pair the traces name (`xaxis="x2"` → `layout.xaxis2`, as plotly.js; `x2axis` is not read) is a plot area placed by the axes' `domain`; `scaleanchor` / `scaleratio`; `barmode` group / overlay / stack / relative, `bargap`; `legend` `x` / `y` / `xanchor` / `yanchor` / `font`; `template={}` or `"none"` gives plotly.js's own look (white, `#eee` grid, d3 colours), otherwise plotly.py's default |
 | Text | plotly's markup in titles, names, ticks and annotations: `<br>` lines, `<b>` bold, the other markup tags (`<i>`, `<sup>`, `<span>`, …) keep their text, HTML entities decode |
 | Output | `to_image` / `write_image` (SVG only), `to_html` / `write_html` (plotly.js from `cdn.plot.ly`, version `PLOTLY_JS`; `include_plotlyjs=False` leaves the script tag out) |
-| Namespace | `graph_objects` (`go = plotly_min.graph_objects`) |
+| Namespace | `graph_objects` (`go = static_svg.graph_objects`) |
 
 Text uses `FONT` (`Meiryo, メイリオ, sans-serif`, the same stack as DRAgoWing) unless `layout.font.family` is set. `write_html` also puts `FONT` into the layout when the figure sets no font, so the browser view matches the SVG. Meiryo cannot be bundled; other systems fall back to their sans-serif.
 
@@ -30,7 +30,7 @@ By default all Cartesian scatter geometry stays clipped to its own plot area. An
 
 ## Intentional differences from plotly
 
-| Item | plotly | plotly_min |
+| Item | plotly | static_svg |
 |---|---|---|
 | Static export | Kaleido 1.x + Chrome; PNG / JPEG / WebP / SVG / PDF | SVG only, drawn in Python; other formats raise `ValueError` |
 | Layout engine | plotly.js (auto margins, text measurement in the browser) | Fixed margins (`l` 80, `r` 80, `t` 100, `b` 80, overridable); the right margin grows for the legend; text width is estimated (CJK = 1 em, others 0.58 em) |
@@ -41,9 +41,9 @@ By default all Cartesian scatter geometry stays clipped to its own plot area. An
 
 ## Verification
 
-- `test_plotly_min_pie_*`: exact arc geometry for quarter/full slices, donut holes, direction/rotation, zero weights, large finite weights, deterministic SVG, unchanged JSON, escaping, legend labels and invalid inputs.
+- `test_static_svg_pie_*`: exact arc geometry for quarter/full slices, donut holes, direction/rotation, zero weights, large finite weights, deterministic SVG, unchanged JSON, escaping, legend labels and invalid inputs.
 
-- `tests/test_plotly_min.py` (`test_plotly_min_*`): figure JSON (magic underscores, titles, shapes, `Figure(dict)` round trip); SVG is byte-stable, escaped, and every text node carries the font; scatter paths are linear in the data and unchanged when the data and ranges are scaled by random A×10^-N factors; bar `base` and waterfall running totals map to the expected rectangles and colours; Sankey node heights are max(in, out), each band keeps its width end to end, and the picture is unchanged when all values are scaled by A×10^-N; heatmap colours reach both ends of the colour scale; HTML loads the pinned CDN build and cannot be closed by a `</script>` in the data.
-- `test_plotly_min_matches_plotly_figure_json` compares `to_dict()["data"]` with plotly.py for each trace type when plotly is installed. plotly is a reference only and is not installed by default, so the test is skipped there.
-- `test_plotly_min_subplots_and_scaleanchor` / `test_plotly_min_stacks_heatmap_text_and_markup`: two plot areas side by side by `domain`, one unit equal on both axes with `scaleanchor`, `template={}` look, stacked bars on top of each other with `categoryarray` and reversed order, `marker.line`, heatmap cell text in a contrasting colour and `xgap`, `tickvals` / `ticktext`, `<br>` / `<b>` / entities, an annotation box. DRAgoWing's four NPB figures (trajectory subplots, team × year heatmap, condition overlap grid, stacked breakdown) were drawn with it before switching DRAgoWing's SVG export from Chrome.
+- `tests/test_static_svg.py` (`test_static_svg_*`): figure JSON (magic underscores, titles, shapes, `Figure(dict)` round trip); SVG is byte-stable, escaped, and every text node carries the font; scatter paths are linear in the data and unchanged when the data and ranges are scaled by random A×10^-N factors; bar `base` and waterfall running totals map to the expected rectangles and colours; Sankey node heights are max(in, out), each band keeps its width end to end, and the picture is unchanged when all values are scaled by A×10^-N; heatmap colours reach both ends of the colour scale; HTML loads the pinned CDN build and cannot be closed by a `</script>` in the data.
+- `test_static_svg_matches_plotly_figure_json` compares `to_dict()["data"]` with plotly.py for each trace type when plotly is installed. plotly is a reference only and is not installed by default, so the test is skipped there.
+- `test_static_svg_subplots_and_scaleanchor` / `test_static_svg_stacks_heatmap_text_and_markup`: two plot areas side by side by `domain`, one unit equal on both axes with `scaleanchor`, `template={}` look, stacked bars on top of each other with `categoryarray` and reversed order, `marker.line`, heatmap cell text in a contrasting colour and `xgap`, `tickvals` / `ticktext`, `<br>` / `<b>` / entities, an annotation box. DRAgoWing's four NPB figures (trajectory subplots, team × year heatmap, condition overlap grid, stacked breakdown) were drawn with it before switching DRAgoWing's SVG export from Chrome.
 - `test_stdlib_min_stand_ins_import_only_the_standard_library` runs the file with nothing installed.

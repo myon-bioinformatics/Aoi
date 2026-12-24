@@ -127,7 +127,7 @@ def test_vendor_dispatch_verifies_lock_without_recording():
 
 
 def test_no_workflow_installs_a_browser_for_dragowing():
-    """🖼️ DRAgoWing の SVG は親の plotly_min が描く。Chromium の取得・起動の検査はどのワークフローにも無い。"""
+    """🖼️ DRAgoWing の SVG は DRAgoWing の static_svg が描く。Chromium の取得・起動の検査はどのワークフローにも無い。"""
     for path in sorted((WORKFLOWS_ROOT / ".github/workflows").glob("*.yml")):
         text = path.read_text(encoding="utf-8")
         for word in ("install_ci_chromium", "DRAGOWING_REQUIRE_CHROME", "DRAGOWING_PINNED_PLOTLY_JS",
@@ -400,7 +400,7 @@ class ChildEntriesThroughAoiTest(unittest.TestCase):
                     self.assertEqual(str(root.resolve()) in got, name == "nagoyaction")
                     dragowing_root = root / "dragowing"
                     self.assertEqual(str(dragowing_root.resolve()) in got, name == "dragowing")
-                    self.assertNotIn(str((dragowing_root / "draglib").resolve()), got)
+                    self.assertNotIn(str((dragowing_root / "dragolib").resolve()), got)
                     self.assertEqual(seen["path0"], str((root / name).resolve()))
 
     def test_missing_child_has_actionable_error(self):

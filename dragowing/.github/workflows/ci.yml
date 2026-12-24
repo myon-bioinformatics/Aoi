@@ -39,7 +39,7 @@ jobs:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
     with:
-      suite_paths: '{"ordinary":["tests/","docs/","scripts/","vendor/","reports/","README.md","LICENSE","conftest.py","draglib/","dragowing.py","pyproject.toml","uv.lock","vendor.lock.json",".github/"]}'
+      suite_paths: '{"ordinary":["tests/","docs/","scripts/","vendor/","reports/","README.md","LICENSE","conftest.py","dragolib/","dragowing.py","pyproject.toml","uv.lock","vendor.lock.json",".github/"]}'
 
   resolve-vendor:
     if: github.event.schedule != '17 0-6,8-23 * * *'

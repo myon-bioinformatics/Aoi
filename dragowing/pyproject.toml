@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "記録を、判定をやり直さずに置く（Aoi の dragowing/ から独立）"
 requires-python = ">=3.12"
 # 📦 実行時の依存は無い（標準ライブラリだけ）。ページの文章は自作の markdown.py（vendor/markdown）、
-# SVG は DRAgoWing の plotly_min（draglib/plotly_min.py）。matplotlib・Python-Markdown は入れない。
+# SVG は DRAgoWing の static_svg（dragolib/static_svg.py）。matplotlib・Python-Markdown は入れない。
 dependencies = []
 
 # 🧰 uv tool: install the entry, specialists and locked stdlib rendering sources; no builder copy.
@@ -30,22 +30,22 @@ dev = [
 
 [tool.setuptools]
 py-modules = ["dragowing"]
-packages = ["draglib", "draglib._markdown_backend", "draglib._cli_backend", "draglib._partition_backend", "draglib._partition_backend.pythlib", "draglib._saka_backend", "draglib._iron_backend", "draglib._ssis_backend"]
+packages = ["dragolib", "dragolib._markdown_backend", "dragolib._cli_backend", "dragolib._partition_backend", "dragolib._partition_backend.pythlib", "dragolib._saka_backend", "dragolib._iron_backend", "dragolib._ssis_backend"]
 include-package-data = false
 
 [tool.setuptools.package-dir]
-"draglib._markdown_backend" = "vendor/markdown"
-"draglib._cli_backend" = "vendor/cli_args"
-"draglib._partition_backend" = "vendor/pythdragoras"
-"draglib._saka_backend" = "vendor/sakanalytics"
-"draglib._iron_backend" = "vendor/ironmate"
-"draglib._ssis_backend" = "vendor/ssislib"
+"dragolib._markdown_backend" = "vendor/markdown"
+"dragolib._cli_backend" = "vendor/cli_args"
+"dragolib._partition_backend" = "vendor/pythdragoras"
+"dragolib._saka_backend" = "vendor/sakanalytics"
+"dragolib._iron_backend" = "vendor/ironmate"
+"dragolib._ssis_backend" = "vendor/ssislib"
 
 [tool.setuptools.package-data]
-"draglib._cli_backend" = ["LICENSE"]
-"draglib._partition_backend" = ["LICENSE"]
-"draglib._saka_backend" = ["LICENSE"]
-"draglib._iron_backend" = ["LICENSE", "ironlib/json_structure.py", "toon_format/*.py", "toon_format/LICENSE"]
+"dragolib._cli_backend" = ["LICENSE"]
+"dragolib._partition_backend" = ["LICENSE"]
+"dragolib._saka_backend" = ["LICENSE"]
+"dragolib._iron_backend" = ["LICENSE", "ironlib/json_structure.py", "toon_format/*.py", "toon_format/LICENSE"]
 
 [tool.uv]
 # uv run / uv sync uses the checkout; uv tool install builds the explicit distribution above.

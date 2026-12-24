@@ -164,7 +164,7 @@ jobs:
           sparse-checkout: |
             /onto.py
           sparse-checkout-cone-mode: false
-      # 🖼️ DRAgoWing の SVG は親の plotly_min が描く（Chrome なし）。ブラウザは入れない
+      # 🖼️ DRAgoWing の SVG は DRAgoWing の static_svg が描く（Chrome なし）。ブラウザは入れない
       - name: Test with JUnit
         if: matrix.lane == 'main' || needs.changes.outputs.run_all != 'false'
         env:

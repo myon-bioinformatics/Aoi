@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from draglib import load_vendored
+from dragolib import load_vendored
 
 cli_args = load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")
 ghi = load_vendored("dragowing_ci_gh_identity", "vendor/gh_identity/gh_identity.py")

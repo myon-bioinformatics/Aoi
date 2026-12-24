@@ -240,7 +240,7 @@ class C004RealVacuumPipeline(unittest.TestCase):
         import xml.etree.ElementTree as ET
 
         import aoi  # noqa: F401 - configure the tested subtrees
-        from draglib.etch_sketch_figure import etch_sketch_svg
+        from dragolib.etch_sketch_figure import etch_sketch_svg
 
         load = load_cli_args().load_vendored
         ffss_package = load("aoi_c004_etch", self.ffss_root / "fluidlib/__init__.py")

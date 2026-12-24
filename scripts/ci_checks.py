@@ -266,7 +266,7 @@ def audit_imports():
     entry = [sys.executable, "-S", tool]
     names = ("ask", "bank", "suggest", "inbox", "cache_core", "npb_calendar", "npb_team_annual",
              "npb_team_batting", "npb_team_fielding", "npb_game_linescore", "npb_schedule_current",
-             "npb_patterns", "dragowing.overlap", "dragowing.dragowing", "dragowing.draglib")
+             "npb_patterns", "dragowing.overlap", "dragowing.dragowing", "dragowing.dragolib")
     sources = ("aoi.py", "aoi_paths.py", "aoi_npb.py", "annual_scope.py", "conftest.py", "research_loop/feedback.py")
     history_tree("7169b6241af38f5994077ff415ddea4fd093257b",
                  (*sources, "pyproject.toml", "cycles/c001-chunichi/pipeline.toml"), ROOT / baseline)

@@ -13,7 +13,7 @@ from btklib.element_overlay import render_svg_overlay
 from btklib.platform_adapter import evaluate_layout_checkpoint, horizontal_scroll_checkpoint, layout_checkpoint, temporary_style
 from btklib.svg_text import evaluate_svg_text, observe_svg_text
 from playwright.sync_api import sync_playwright
-from dragowing import figure_markdown, figure_fence_html, figure_svg, graph_figure, multi_series_figure
+from dragowing import figure_markdown, figure_fence_html, figure_svg, graph_figure, multi_series_figure, _ink
 
 args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["a", "b"], ["b", "a"],
             ["a", "a"], ["a", "a"], ["b", "c"]], positions={"a": [0, 0], "b": [3, 0], "c": [3, 2]},
@@ -26,7 +26,7 @@ TITLE = args["title"]
 EDGE = graph_figure(**args)["data"][0]["line"]["color"]   # 🖍️ 3 px labelled lines: opaque, pale (edge_outline auto)
 LABELS = list(args["node_labels"].values()) + args["edge_labels"]
 TITLE_SELECTOR = "#svg svg > text:first-of-type"
-LABEL_SELECTOR = "#svg svg > text:not(:first-of-type)"
+LABEL_SELECTOR = "#svg svg > text:not(:first-of-type):not([stroke])"
 PAPER = ":scope > rect:first-of-type"
 
 # Align this consumer's declared dimensions with PSWB's default 8px grid.
@@ -43,19 +43,17 @@ MARGIN = dict(l=128, r=48, t=96, b=80)
 
 
 def graph_svg(dark, render_width, margin, *, clipped=False):
-    spec = graph_figure(**args, margin=margin)
+    spec = graph_figure(**args, margin=margin, width=render_width, height=RENDER_HEIGHT, font_size=LABEL_SIZE)
     # Use the canonical renderer's layout width, rather than shrinking a desktop
     # image to fit a narrow panel. Text retains its native CSS pixel size.
     assert render_width > 0 and render_width % GRID == 0
-    spec["layout"].update(width=render_width, height=RENDER_HEIGHT)
-    spec["layout"]["font"]["size"] = LABEL_SIZE
     spec["layout"]["title"]["font"] = dict(size=TITLE_SIZE)
     # A uniform opaque canvas makes one declared background valid even when
     # text crosses the axis boundary into the configured margin.
     background = "#101820" if dark else "#ffffff"
     spec["layout"].update(paper_bgcolor=background, plot_bgcolor=background)
     if dark:
-        spec["layout"]["font"]["color"] = "#f6f8fa"
+        spec = _ink(spec, "#f6f8fa")
     if clipped:
         for trace in spec["data"]:
             if trace.get("cliponaxis") is False:
@@ -128,7 +126,7 @@ def observe(page, report):
     assert report["title_stricter"]["status"] == "fail"
     assert report["title_stricter"]["label"] == item["label"]
 
-    selectors = [TITLE_SELECTOR] + [f"{LABEL_SELECTOR}:nth-of-type({n + 1})"
+    selectors = [TITLE_SELECTOR] + [f"{LABEL_SELECTOR}:nth-child({n + 1} of text:not([stroke]))"
                                     for n in range(1, len(LABELS) + 1)]
     report["layout"] = layout_checkpoint(page, selectors, duration_ms=100, targets=[])
     assert report["layout"]["complete"] and not report["layout"]["unmatched"], report
@@ -299,6 +297,11 @@ def observe(page, report):
     # Two actual node labels, moved to the same coordinates without changing their text.
     first, third = labels.nth(0), labels.nth(2)
     pair = [selectors[1], selectors[3]]
+    # A 16px long label may start partly off-screen on mobile. Bring it into the
+    # local viewport first so the injected fault isolates overlap, not clipping/outside.
+    first.focus()
+    page.wait_for_function("""selector => {const r = document.querySelector(selector).getBoundingClientRect();
+        return r.left >= -.5 && r.right <= innerWidth + .5}""", arg=pair[0])
     before = layout_checkpoint(page, pair, duration_ms=100, targets=[])
     assert before["complete"] and not before["overlaps"], before
     report["separate_nodes"] = before
@@ -803,6 +806,90 @@ def check_steps(browser, directory):
     (directory / "steps-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
 
 
+
+def check_native_graph(browser, directory):
+    """Check the constructor's actual declared geometry, on both existing rendering paths."""
+    import pysaiyanweboo as ui
+    from hashlib import sha256
+    from dragowing import fetch_plotly_js, figure_block, figure_fence_spec, standalone, _json_structure
+    from test_figure_fence import GRAPH_RENDER_ARGS
+
+    labels = sorted([*GRAPH_RENDER_ARGS["node_labels"].values(), *GRAPH_RENDER_ARGS["edge_labels"],
+                     *(row["label"] for row in GRAPH_RENDER_ARGS["legend"])])
+    bundle_digest = sha256(fetch_plotly_js().encode("utf-8")).hexdigest()
+    for (profile, viewport, width, height), dark, outline in product(
+            (("mobile", 320, 624, 512), ("desktop", 1280, 1024, 640)), (False, True), ("auto", "#ffffff")):
+        stem = f"native-{profile}-{'dark' if dark else 'light'}-{'auto' if outline == 'auto' else 'underlay'}"
+        ink = "#f6f8fa" if dark else "#1a1a1a"
+        bg = "#101820" if dark else "#ffffff"
+        payload = dict(GRAPH_RENDER_ARGS, width=width, height=height, font_size=LABEL_SIZE, ink=ink, edge_outline=outline)
+        spec = figure_fence_spec(_json_structure().dump_toon({"kind": "graph", "args": payload}))
+        # Theme changes only colours; no resizing or font mutation after construction.
+        spec["layout"].update(paper_bgcolor=bg, plot_bgcolor=bg)
+        markup = (f"<style>{ui.core_css('modern' if dark else 'github-like')}{ui.css_source('scroll.css')}"
+                  f"body{{margin:8px;max-width:none}}#collision-svg,#collision-plotly{{width:{width}px;max-width:none}}"
+                  ".ui-shell-scroll{max-height:none!important;overflow-y:hidden;scrollbar-gutter:auto}"
+                  "#collision-svg svg{display:block;max-width:none!important}</style>" +
+                  ui.scroll_html('<div id="collision-svg">' + figure_svg(spec).decode() + '</div>',
+                                 label="静止 SVG", kind="table", id="native-svg-scroll") +
+                  ui.scroll_html(figure_block(spec, "collision-plotly"),
+                                 label="Plotly", kind="table", id="native-plotly-scroll") +
+                  ui.module_script(ui.js_source("scroll.js")))
+        source = directory / f"{stem}.html"
+        source.write_text(standalone("native graph", markup, plotly=True, embed=True), encoding="utf-8")
+        report = {"viewport": viewport, "native_size": [width, height], "font_size": LABEL_SIZE,
+                  "outline": outline, "dark": dark, "plotly_sha256": bundle_digest, "checks": {}}
+        page = browser.new_page(viewport={"width": viewport, "height": 848},
+                                color_scheme="dark" if dark else "light")
+        try:
+            page.goto(source.resolve().as_uri(), wait_until="load")
+            page.wait_for_function("window.Plotly && document.querySelector('#collision-plotly')._fullLayout"
+                                   " && document.querySelector('#collision-plotly .textpoint text')")
+            report["plotly_version"] = page.evaluate("window.Plotly.version")
+            actual = page.locator("#collision-plotly").evaluate(
+                "e => [e._fullLayout.width,e._fullLayout.height,e._fullLayout.font.size,"
+                "Math.abs(e._fullLayout.xaxis._m),Math.abs(e._fullLayout.yaxis._m)]")
+            assert actual[:3] == [width, height, LABEL_SIZE] and abs(actual[3] - actual[4]) < 1e-6, actual
+            report["plotly_layout"] = actual
+            for mode, selector, canvas, scroll in (
+                    ("svg", '#collision-svg text[font-size="16"]:not([stroke])',
+                     "#collision-svg svg", "#native-svg-scroll"),
+                    ("plotly", "#collision-plotly .textpoint text,#collision-plotly .legendtext",
+                     "#collision-plotly svg.main-svg", "#native-plotly-scroll")):
+                # Both diagrams scroll inside the existing local container; no document x overflow.
+                page.locator(scroll).scroll_into_view_if_needed()
+                drawn = page.locator(selector)
+                observed = drawn.evaluate_all("""(elements,kind) => elements.map((e,i) => {
+                    e.dataset.nativeLabel = kind + '-' + i; // test-only identity, no layout impact
+                    return [e.textContent,parseFloat(getComputedStyle(e).fontSize)];
+                })""", mode)
+                assert sorted(text for text, size in observed) == labels, observed
+                assert all(size == LABEL_SIZE for text, size in observed), observed
+                selectors = [f'[data-native-label="{mode}-{i}"]' for i in range(len(observed))]
+                layout = layout_checkpoint(page, selectors, duration_ms=100, targets=[])
+                local = horizontal_scroll_checkpoint(page.locator(scroll), selectors=selectors)
+                rect = page.locator(canvas).first.bounding_box()
+                result = evaluate_layout_checkpoint(layout, within={"figure": rect}, local_scroll=local)
+                report["checks"][mode] = {"labels": observed, "layout": layout, "local_scroll": local, "policy": result}
+                assert local["ok"] and result["ok"] and not layout["overlaps"], report["checks"][mode]
+                assert abs(rect["width"] - width) < .02 and abs(rect["height"] - height) < .02, rect
+                # Test the overlap gate itself on a real DOM mutation, rather than a synthetic pass/fail bit.
+                if profile == "desktop" and not dark and outline == "auto" and mode == "svg":
+                    first, second = page.locator(selectors[0]), page.locator(selectors[1])
+                    a, b = first.bounding_box(), second.bounding_box()
+                    with temporary_style(second, {"transform": f"translate({a['x']-b['x']}px,{a['y']-b['y']}px)"}):
+                        fault = layout_checkpoint(page, selectors, duration_ms=100, targets=[])
+                        assert fault["complete"] and fault["overlaps"] and not evaluate_layout_checkpoint(fault)["ok"], fault
+                        report["negative_overlap"] = fault
+                page.screenshot(path=str(directory / f"{stem}-{mode}.png"))
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            report["status"] = "pass"
+        finally:
+            (directory / f"{stem}-observations.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+                                                                encoding="utf-8")
+            page.close()
+            source.unlink(missing_ok=True)
+
 def check_spatial(browser, directory):
     """Observe native Plotly slider movement, not a synthetic DOM or JSON-only verdict."""
     from hashlib import sha256
@@ -985,6 +1072,7 @@ def capture(directory):
             check_review(browser, directory)
             check_scrub(browser, directory)
             check_steps(browser, directory)
+            check_native_graph(browser, directory)
             check_spatial(browser, directory)
         finally:
             browser.close()

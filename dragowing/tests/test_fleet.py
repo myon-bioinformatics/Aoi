@@ -503,7 +503,7 @@ def test_published_ffss_gallery_reuses_frozen_records(tmp_path):
     for name, spec in expected.items():
         assert actual[name].read_bytes() == figure_svg(spec)
         assert ElementTree.parse(actual[name]).getroot().tag == "{http://www.w3.org/2000/svg}svg"
-    guide = json.loads((ROOT / "docs" / "guide.page.json").read_text(encoding="utf-8"))
+    guide = load_vendored("dragowing_json_structure", "vendor/ironmate/ironlib/json_structure.py").parse_toon((ROOT / "docs" / "guide.page.toon").read_text(encoding="utf-8"))
     demos = guide["blocks"][1]["tabs"][2]["blocks"]
     section = next(block for block in demos if block["type"] == "section")
     assert [block["src"] for block in section["blocks"] if block["type"] == "image"] == [

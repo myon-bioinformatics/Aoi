@@ -1,0 +1,85 @@
+schema: pswb-page/1
+title: SakAnalytics 利用ガイド
+theme: modern
+description: 観測データセット（1行1試合）から、チーム × シーズンの指標を作るツール。測るだけで、除外や良し悪しの判定はしません。
+icon: ./icon.png
+favicon: ./favicon.png
+blocks[3]:
+  - type: badges
+    items[2]: 📊 測るだけ,🐍 Python 3.12+
+  - type: tabs
+    id: guide
+    tabs[2]:
+      - label: 🧩 機能一覧
+        blocks[2]:
+          - type: section
+            title: 📥 取得
+            blocks[2]{type,text}:
+              text,Python 3.12+ と git が必要です。以下の例はリポジトリ全体を取得して実行します。
+              output,"git clone https://github.com/myon-bioinformatics/SakAnalytics.git\ncd SakAnalytics"
+          - type: section
+            title: ▶️ 実行
+            blocks[3]:
+              - type: card
+                title: 🧱 境界の値をずらす
+                text: 下限に当たる値を ε だけ内側へ動かします（既定のコマンド）。
+                blocks[1]{type,text}:
+                  output,"$ python sakanalytics.py 0 --lo 0 --eps 0.1\n{\"original\": 0.0, \"value\": 0.1, \"boundary\": true}"
+              - type: card
+                title: 📈 要約統計
+                text: 数値の列を要約します。 1、2、3 は練習用の値です。count が 3、sum が 6 なら、3件を読んで合計できたと確認できます。そのあとで mean を 6 ÷ 3 と照合します。
+                blocks[1]{type,text}:
+                  output,"$ python sakanalytics.py describe 1 2 3\n{\"count\": 3, \"sum\": 6.0, \"mean\": 2.0, \"median\": 2.0, \"min\": 1.0, \"max\": 3.0, \"population_stddev\": 0.816496580927726}"
+              - type: card
+                title: 📦 コマンドとして導入
+                text: uv があれば、クローンせずに導入できます。
+                blocks[1]{type,text}:
+                  output,"$ uv tool install git+https://github.com/myon-bioinformatics/SakAnalytics.git\n$ sakanalytics 0 --lo 0"
+      - label: 🔬 検証ガイド
+        blocks[1]:
+          - type: runbook
+            id: verify
+            books[2]:
+              - label: 🐍 python
+                intro: 🤖 のついた手順は CI で実際に動かし、出た結果をそのまま載せています。
+                runbook:
+                  key: sakanalytics/python
+                  steps[4]:
+                    - id: get
+                      title: 📥 リポジトリを取得
+                      command: "git clone https://github.com/myon-bioinformatics/SakAnalytics.git && cd SakAnalytics"
+                      needs: 🌐 ネットワーク
+                    - id: edge
+                      title: 🧱 境界の値をずらす
+                      command: python sakanalytics.py 0 --lo 0 --eps 0.1
+                      run: true
+                    - id: describe
+                      title: 📈 要約統計
+                      command: python sakanalytics.py describe 1 2 3
+                      run: true
+                    - id: tool
+                      title: 📦 コマンドとして導入
+                      command: "uv tool install git+https://github.com/myon-bioinformatics/SakAnalytics.git"
+                      needs: 🌐 ネットワーク
+              - label: ⚡ uv
+                intro: uv があれば Python の版を気にせず動きます。
+                runbook:
+                  key: sakanalytics/uv
+                  steps[2]:
+                    - id: get
+                      title: 📥 リポジトリを取得
+                      command: "git clone https://github.com/myon-bioinformatics/SakAnalytics.git && cd SakAnalytics"
+                      needs: 🌐 ネットワーク
+                    - id: edge
+                      title: 🧱 境界の値をずらす
+                      command: uv run --no-project python sakanalytics.py 0 --lo 0 --eps 0.1
+                      run: true
+  - type: section
+    title: 🔗 リンク
+    blocks[1]:
+      - type: links
+        items[4]{label,href}:
+          📖 README,"https://github.com/myon-bioinformatics/SakAnalytics#readme"
+          📄 sakanalytics.py,"https://github.com/myon-bioinformatics/SakAnalytics/blob/main/sakanalytics.py"
+          🗓️ シーズンの見通し,"https://github.com/myon-bioinformatics/SakAnalytics/blob/main/docs/season-simulator.md"
+          🔵 Aoi,"https://github.com/myon-bioinformatics/Aoi"

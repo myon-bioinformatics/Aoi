@@ -1,6 +1,6 @@
 """Axis/branch geometry without changing graph topology or source semantics."""
 import unittest
-from dragowing import graph_figure, graph_spine_positions, graph_lane_positions, figure_svg
+from dragowing import graph_figure, graph_spine_positions, graph_lane_positions, figure_svg, _mix
 
 
 class SpineLayoutTests(unittest.TestCase):
@@ -141,7 +141,9 @@ class SpineLayoutTests(unittest.TestCase):
         ns = {"s": "http://www.w3.org/2000/svg"}
         root = ET.fromstring(figure_svg(spec))
         self.assertEqual([t.text for t in root.findall("s:text", ns)], ["申請ABC123", "根拠", "関係"])
-        self.assertTrue(root.findall("s:g[@clip-path]/s:g[@opacity='0.45']/s:path", ns))
+        # 🖍️ 2D labelled edges (edge_outline "auto"): a 3 px line is its own contour, opaque and pale, clipped to the plot
+        strokes = [p.get("stroke") for p in root.findall("s:g[@clip-path]/s:path", ns)]
+        self.assertEqual(strokes, [_mix("#7794a0", "#ffffff", .45)])
         self.assertFalse(root.findall("s:g[@clip-path]/s:text", ns))
         self.assertTrue(all("cliponaxis" not in t for t in graph_figure(**args, dims=3)["data"]))
 
@@ -200,12 +202,19 @@ class SpineLayoutTests(unittest.TestCase):
                 plain = graph_figure(nodes, edges, dims=dims, directed=True)
                 spec = graph_figure(nodes, iter(edges), dims=dims, directed=True,
                                     node_labels=names, edge_labels=relations)
-                self.assertEqual(spec["data"][0].pop("opacity"), .45)  # 🫥 labelled edges: thick and light by default
-                self.assertEqual((spec["data"][0]["line"].pop("width"), plain["data"][0]["line"].pop("width")), (3, 2))
-                self.assertEqual(plain["data"][0], spec["data"][0])
-                self.assertEqual(spec["data"][1]["text"], ["同じ表示名", "同じ表示名", "根拠"])
-                self.assertEqual(spec["data"][1]["hovertext"], ["同じ表示名 (a)", "同じ表示名 (b)", "根拠 (c)"])
-                labels = spec["data"][2]
+                drawn = [t for t in spec["data"] if t.get("meta", {}).get("role") != "outline"]
+                if dims == 3:
+                    self.assertEqual(drawn[0].pop("opacity"), .45)  # 🫥 labelled edges: thick and light by default
+                else:   # 🖍️ 2D: edge_outline "auto"; a 3 px line takes no underlay, opaque and .45 of its hue
+                    self.assertEqual(len(drawn), len(spec["data"]))
+                    self.assertEqual([drawn[0]["meta"].pop(k) for k in ("hue", "pale", "framed")], ["#7794a0", .45, False])
+                    self.assertEqual((drawn[0]["line"].pop("color"), plain["data"][0]["line"].pop("color")),
+                                     (_mix("#7794a0", "#ffffff", .45), "#7794a0"))
+                self.assertEqual((drawn[0]["line"].pop("width"), plain["data"][0]["line"].pop("width")), (3, 2))
+                self.assertEqual(plain["data"][0], drawn[0])
+                self.assertEqual(drawn[1]["text"], ["同じ表示名", "同じ表示名", "根拠"])
+                self.assertEqual(drawn[1]["hovertext"], ["同じ表示名 (a)", "同じ表示名 (b)", "根拠 (c)"])
+                labels = drawn[2]
                 self.assertEqual(labels["text"], relations[:-1] + ["&lt;script&gt;"])
                 self.assertEqual(len(set(zip(*(labels[k] for k in "xyz"[:dims])))), len(edges))
                 self.assertIn("b → a: refutes", labels["hovertext"])
@@ -253,8 +262,11 @@ class SpineLayoutTests(unittest.TestCase):
         spec = graph_figure(nodes, edges, node_labels=names, edge_labels=relations,
                             directed=True, spine=["a"])
         self.assertEqual(spec["data"][2]["text"], relations)
-        self.assertEqual(spec["data"][0].pop("opacity"), .45)  # 🫥 labelled edges: thick and light by default
+        # 🫥 labelled edges: thick and light by default (2D: opaque .45 of the hue, edge_outline "auto")
+        self.assertEqual([spec["data"][0]["meta"].pop(k) for k in ("hue", "pale", "framed")], ["#7794a0", .45, False])
         plain = graph_figure(nodes, edges, directed=True, spine=["a"])["data"][0]
+        self.assertEqual((spec["data"][0]["line"].pop("color"), plain["line"].pop("color")),
+                         (_mix("#7794a0", "#ffffff", .45), "#7794a0"))
         self.assertEqual((spec["data"][0]["line"].pop("width"), plain["line"].pop("width")), (3, 2))
         self.assertEqual(spec["data"][0], plain)
         svg = ET.fromstring(figure_svg(spec))
@@ -293,7 +305,7 @@ class SpineLayoutTests(unittest.TestCase):
                     spec = graph_figure(nodes, iter(edges), **kwargs)
                     self.assertEqual(spec, graph_figure(nodes, edges, **kwargs))
                     self.assertEqual(json.loads(json.dumps(spec, allow_nan=False)), spec)
-                    lines, marks, labels = spec["data"]
+                    *_outline, lines, marks, labels = spec["data"]
                     self.assertEqual(lines["meta"]["edges"], [list(e) for e in edges])
                     self.assertEqual(marks["ids"], nodes)
                     self.assertEqual(list(zip(*(marks[k] for k in "xyz"[:dims]))),
@@ -336,7 +348,7 @@ class SpineLayoutTests(unittest.TestCase):
                     if dims == 2:
                         svg = ET.fromstring(figure_svg(spec))
                         drawn = [p.get("d") for p in svg.iter("{http://www.w3.org/2000/svg}path")
-                                 if p.get("stroke") == "#7794a0"]
+                                 if p.get("stroke") == _mix("#7794a0", "#ffffff", .45)]   # 🖍️ opaque and pale
                         self.assertEqual(len(drawn), len(paths))
                         self.assertEqual([p.count(" L") for p in drawn],
                                          [len(p)-1 for p in paths])
@@ -358,23 +370,28 @@ class SpineLayoutTests(unittest.TestCase):
                 routes = self.paths(plain["data"][0], dims)
                 n = 2 if directed else 1
                 seen = []
-                for trace in spec["data"][:2]:
+                drawn = [t for t in spec["data"] if t.get("meta", {}).get("role") != "outline"]
+                plain = [t for t in plain["data"] if t.get("meta", {}).get("role") != "outline"]
+                for trace in drawn[:2]:
                     indices = trace["meta"]["edge_indices"]
                     self.assertEqual(trace["meta"]["edges"], [list(edges[i]) for i in indices])
                     self.assertEqual(self.paths(trace, dims),
                                      [path for i in indices for path in routes[n*i:n*i+n]])
-                    self.assertTrue(all(edge_colors[i] == trace["line"]["color"] for i in indices))
+                    self.assertTrue(all(edge_colors[i] == trace["meta"].get("hue", trace["line"]["color"])
+                                        for i in indices))
                     seen.extend(indices)
                 self.assertCountEqual(seen, range(len(edges)))
-                self.assertEqual(spec["data"][2]["ids"], nodes)
-                self.assertEqual(spec["data"][2]["marker"]["color"], node_colors)
-                self.assertEqual(spec["data"][2]["customdata"], plain["data"][1]["customdata"])
-                self.assertEqual(spec["data"][3], plain["data"][2])
+                self.assertEqual(drawn[2]["ids"], nodes)
+                self.assertEqual(drawn[2]["marker"]["color"], node_colors)
+                self.assertEqual(drawn[2]["customdata"], plain[1]["customdata"])
+                self.assertEqual(drawn[3], plain[2])
                 if dims == 2:
+                    # 🖍️ each colour group opaque and pale (edge_outline "auto"; 3 px lines take no underlay)
                     svg = ET.fromstring(figure_svg(spec))
                     strokes = [p.get("stroke") for p in svg.iter("{http://www.w3.org/2000/svg}path")]
-                    self.assertEqual(strokes.count("#64748b"), 2*n)
-                    self.assertEqual(strokes.count("#16a34a"), 3*n)
+                    for color, count in (("#64748b", 2), ("#16a34a", 3)):
+                        self.assertEqual(strokes.count(_mix(color, "#ffffff", .45)), count * n)
+                        self.assertEqual(strokes.count(_mix(color, "#000000", .8)), 0)
         for kwargs in ({"node_colors": ["#64748b"]},
                        {"edge_colors": ["#64748b"] * 4},
                        {"edge_colors": ["url(evil)"] * len(edges)},
@@ -390,12 +407,13 @@ class SpineLayoutTests(unittest.TestCase):
                     edges = [("a", "b")] * count
                     spec = graph_figure(positions, edges, dims=dims, positions=positions,
                                         edge_labels=["same relation"] * count)
-                    routes = self.paths(spec["data"][0], dims)
+                    edge = [t for t in spec["data"] if t["name"] == "辺"][0]
+                    routes = self.paths(edge, dims)
                     self.assertEqual(len(routes), count)
                     self.assertEqual(len({tuple(path) for path in routes}), count)
                     self.assertTrue(all((p[0], p[-1]) == (positions["a"], positions["b"])
                                         for p in routes))
-                    self.assertEqual(spec["data"][0]["meta"]["edges"], [["a", "b"]] * count)
+                    self.assertEqual(edge["meta"]["edges"], [["a", "b"]] * count)
 
     def test_single_node_loop_and_coincident_positions(self):
         for dims in (2, 3):

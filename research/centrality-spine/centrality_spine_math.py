@@ -78,6 +78,11 @@ def kirchhoff_wheatstone_graph():
     return ("vs", "va", "vb", "gnd"), (("vs", "va"), ("va", "gnd"), ("vs", "vb"), ("vb", "gnd"))
 
 
+def kirchhoff_opamp_graph():
+    # Names from the same package: Vin, the divider node Vn, and Vout.
+    return ("vin", "vn", "vout"), (("vin", "vn"), ("vn", "vout"))
+
+
 def _link_edges(network):
     edges = []
     for link in network.links:
@@ -185,6 +190,7 @@ def ffss_graphs(ffss_root: Path):
         _network_graph("ffss-clock", ffss.water_clock()),
         _network_graph("ffss-rain", ffss.rain_plane(ffss.RAIN["manning"], 20)[0]),
         _network_graph("ffss-csf-blocked", ffss.csf_network((0.0,))),
+        _network_graph("ffss-csf-paired", ffss.csf_network((1.0, 0.0))),
         _network_graph(
             "ffss-cask-soak",
             ffss.angel_cask(
@@ -204,6 +210,7 @@ def catalog(ffss_root: Path | None):
         ("aoi-music", *music_graph()),
         ("aoi-kirchhoff-ladder", *kirchhoff_ladder_graph()),
         ("aoi-kirchhoff-wheatstone", *kirchhoff_wheatstone_graph()),
+        ("aoi-kirchhoff-opamp", *kirchhoff_opamp_graph()),
     ]
     if ffss_root is not None:
         rows.extend(ffss_graphs(ffss_root))
@@ -292,6 +299,7 @@ def main(argv: list[str] | None = None) -> int:
         "aoi-music": (["hw", "pad", "part", "tone", "track"], ["hw", "pad"]),
         "aoi-kirchhoff-ladder": (["n1", "gnd", "vs"], ["gnd", "n1", "vs"]),
         "aoi-kirchhoff-wheatstone": (["gnd", "va", "vb", "vs"], ["gnd", "va", "vs"]),
+        "aoi-kirchhoff-opamp": (["vn", "vin", "vout"], ["vin", "vn", "vout"]),
         "ffss-money": (
             ["town", "central-bank", "bank-a", "bank-b", "bank-c"],
             ["bank-a", "central-bank", "bank-b"],
@@ -397,6 +405,10 @@ def main(argv: list[str] | None = None) -> int:
         "ffss-csf-blocked": (
             ["ventricles-1", "blood", "subarachnoid-1"],
             ["blood", "ventricles-1", "subarachnoid-1"],
+        ),
+        "ffss-csf-paired": (
+            ["blood", "ventricles-2", "subarachnoid-1", "subarachnoid-2", "ventricles-1"],
+            ["subarachnoid-1", "blood", "ventricles-2", "subarachnoid-2"],
         ),
         "ffss-cask-soak": (
             ["scotland", "air", "scotland:wood"],

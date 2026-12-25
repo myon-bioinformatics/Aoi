@@ -193,7 +193,7 @@
       "import_sites": 1
     },
     "ffss": {
-      "attribute_uses": 43,
+      "attribute_uses": 44,
       "attributes": {
         "BOTTLE": 1,
         "CLIMATES.items": 1,
@@ -207,7 +207,7 @@
         "bamboo_layout": 1,
         "bottle_layout": 1,
         "circulation_network": 1,
-        "csf_network": 2,
+        "csf_network": 3,
         "cup_layout": 1,
         "drape_flume": 1,
         "fit_temperature": 1,
@@ -229,7 +229,7 @@
       },
       "by_tree": {
         "research": {
-          "attribute_uses": 43,
+          "attribute_uses": 44,
           "attributes": {
             "BOTTLE": 1,
             "CLIMATES.items": 1,
@@ -243,7 +243,7 @@
             "bamboo_layout": 1,
             "bottle_layout": 1,
             "circulation_network": 1,
-            "csf_network": 2,
+            "csf_network": 3,
             "cup_layout": 1,
             "drape_flume": 1,
             "fit_temperature": 1,
@@ -3434,7 +3434,7 @@
         "bamboo_layout": 1,
         "bottle_layout": 1,
         "circulation_network": 1,
-        "csf_network": 2,
+        "csf_network": 3,
         "cup_layout": 1,
         "drape_flume": 1,
         "fit_temperature": 1,

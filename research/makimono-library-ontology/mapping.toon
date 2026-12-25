@@ -1,0 +1,338 @@
+schema: makimono-library-mapping/1
+note: "Capability, runtime, companion and fallback are this research cycle's reading of the pinned recipe and browser-module notes. License, upstream and delivery stay on the MAKIMONO recipe."
+library[67]:
+  - id: tone
+    capability[1]: audio
+    runtime[1]: webaudio
+    companion[16]: guitar-acoustic,piano,harmonium,organ,harp,violin,contrabass,flute,bassoon,trumpet,french-horn,trombone,tuba,xylophone,sonic-pi,esc-10
+    fallback: []
+  - id: shiki
+    capability[1]: highlight
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: webgpu
+    capability[1]: webgpu
+    runtime[1]: webgpu
+    companion: []
+    fallback[3]: webgl,canvas,text
+  - id: cinetic
+    capability[1]: motion
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: canvas-confetti
+    capability[1]: motion
+    runtime[1]: canvas
+    companion: []
+    fallback: []
+  - id: animate-css
+    capability[1]: motion
+    runtime[1]: css
+    companion: []
+    fallback: []
+  - id: curtainsjs
+    capability[2]: webgl,motion
+    runtime[1]: webgl
+    companion: []
+    fallback: []
+  - id: auto-animate
+    capability[1]: motion
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: mediabunny
+    capability[1]: media
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: tone-midi
+    capability[1]: audio
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: osmd
+    capability[1]: notation
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: qoi
+    capability[1]: image
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: gifenc
+    capability[1]: image
+    runtime[1]: canvas
+    companion: []
+    fallback: []
+  - id: crunch-glass
+    capability[1]: audio
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: threadfit-patterns
+    capability[1]: geometry
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: threadfit-cut
+    capability[1]: geometry
+    runtime[1]: wasm
+    companion: []
+    fallback: []
+  - id: humanoit-mesh
+    capability[1]: geometry
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: press-codecs
+    capability[1]: geometry
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: gnm-sec5
+    capability[1]: 3d
+    runtime[1]: webgl
+    companion: []
+    fallback: []
+  - id: gnm-sec3
+    capability[1]: 3d
+    runtime[1]: webgl
+    companion: []
+    fallback: []
+  - id: sculta
+    capability[1]: inference
+    runtime[1]: wasm
+    companion: []
+    fallback: []
+  - id: recast
+    capability[2]: 3d,navigation
+    runtime[1]: wasm
+    companion: []
+    fallback: []
+  - id: rapier
+    capability[2]: 3d,physics
+    runtime[1]: wasm
+    companion: []
+    fallback: []
+  - id: archify
+    capability[1]: diagram
+    runtime[1]: external
+    companion: []
+    fallback: []
+  - id: formframe
+    capability[1]: document
+    runtime[1]: external
+    companion: []
+    fallback: []
+  - id: three
+    capability[2]: 3d,webgl
+    runtime[1]: webgl
+    companion: []
+    fallback: []
+  - id: three-webgpu
+    capability[2]: 3d,webgpu
+    runtime[1]: webgpu
+    companion[1]: webgpu
+    fallback[1]: webgl
+  - id: anime
+    capability[1]: motion
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: lottie
+    capability[1]: motion
+    runtime[1]: svg
+    companion: []
+    fallback: []
+  - id: roughjs
+    capability[1]: sketch
+    runtime[1]: svg
+    companion: []
+    fallback: []
+  - id: motion
+    capability[1]: motion
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: pixelsprite
+    capability[2]: image,inference
+    runtime[1]: wasm
+    companion: []
+    fallback: []
+  - id: aseprite
+    capability[1]: image
+    runtime[1]: canvas
+    companion: []
+    fallback: []
+  - id: paperkit-2d
+    capability[1]: sketch
+    runtime[1]: canvas
+    companion: []
+    fallback: []
+  - id: paper-motion
+    capability[2]: motion,sketch
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: exceljs
+    capability[1]: document
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: plotly
+    capability[1]: chart
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: mermaid
+    capability[1]: diagram
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: p2l
+    capability[1]: live2d
+    runtime[2]: wasm,webgl
+    companion: []
+    fallback: []
+  - id: 3dmol
+    capability[2]: 3d,molecule
+    runtime[1]: webgl
+    companion: []
+    fallback: []
+  - id: fflate
+    capability[1]: archive
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: wavesurfer
+    capability[1]: audio
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: temml
+    capability[1]: math
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: flechette
+    capability[1]: data
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: numpy-ts
+    capability[1]: data
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: transformers
+    capability[1]: inference
+    runtime[1]: wasm
+    companion[1]: onnxruntime-web
+    fallback[1]: llama-cpp
+  - id: onnxruntime-web
+    capability[1]: inference
+    runtime[1]: wasm
+    companion: []
+    fallback: []
+  - id: duckdb
+    capability[2]: data,sql
+    runtime[1]: wasm
+    companion[2]: duckdb-eh,flechette
+    fallback: []
+  - id: duckdb-eh
+    capability[2]: data,sql
+    runtime[1]: wasm
+    companion: []
+    fallback: []
+  - id: archify-svg
+    capability[1]: diagram
+    runtime[1]: svg
+    companion: []
+    fallback: []
+  - id: archify-viewer
+    capability[1]: diagram
+    runtime[1]: javascript
+    companion: []
+    fallback: []
+  - id: guitar-acoustic
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: piano
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: harmonium
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: organ
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: harp
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: violin
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: contrabass
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: flute
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: bassoon
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: trumpet
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: french-horn
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: trombone
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: tuba
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: xylophone
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: sonic-pi
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []
+  - id: esc-10
+    capability[2]: audio,sample
+    runtime[1]: webaudio
+    companion: []
+    fallback: []

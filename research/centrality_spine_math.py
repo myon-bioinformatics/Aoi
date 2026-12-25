@@ -685,15 +685,7 @@ def catalog(ffss_root: Path | None):
 
 
 def choose_path(algorithms, graph, top):
-    chosen = None
-    for index, left in enumerate(top):
-        for right in top[index + 1:]:
-            path = algorithms.shortest_path(graph, left, right, direction="both")
-            if path is None:
-                continue
-            if chosen is None or len(path) > len(chosen):
-                chosen = path
-    return chosen
+    return algorithms.longest_selected_shortest_path(graph, top, direction="both")
 
 
 def observe(onto_root: Path, ffss_root: Path | None) -> list[dict]:

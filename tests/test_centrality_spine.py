@@ -13,6 +13,21 @@ FFSS_ROOT = Path(os.environ.get("AOI_FFSS_ROOT", str(ROOT.parent / "FluidFullSpe
 
 
 class CentralitySpineTests(unittest.TestCase):
+    def test_choose_path_delegates_to_onto_selected_path(self):
+        import runpy
+        from types import SimpleNamespace
+
+        choose = runpy.run_path(str(SCRIPT))["choose_path"]
+        graph, top = object(), ["b", "a", "c"]
+        calls = []
+        result = ["b", "x", "c"]
+        def selected_path(g, nodes, **options):
+            calls.append((g, nodes, options))
+            return result
+        algorithms = SimpleNamespace(longest_selected_shortest_path=selected_path)
+        self.assertIs(choose(algorithms, graph, top), result)
+        self.assertEqual(calls, [(graph, top, {"direction": "both"})])
+
     def test_missing_onto_fails_check(self):
         proc = subprocess.run(
             [sys.executable, "-S", str(SCRIPT), "--onto", str(ROOT / "missing-onto"), "--check"],

@@ -441,6 +441,18 @@ Portfolioの [N対N概念地図（#349）](https://github.com/myon-bioinformatic
 ONTOの実装を固定SHA/BlobでCIに用意して、実際の切り出しと循環検査後のグラフをSVGで検証します。
 DRAgoWingはONTOを実行時にimportせず、意味・推論・問い合わせは元の担当に残します。
 
+### 🕸️ Mermaid の関係図（`dragolib/relation_mermaid.py`）
+
+ONTO の型付きグラフ（`nodes` / `edges`、OTL の `rels`）や読み込み済みの RDF グラフを、Mermaid の `flowchart TD` フェンスにする。
+節点は ID 順、辺は（始点・関係・終点）順。`focus` はその節点と隣だけを残す。関係名に `basis` があれば括弧で添える。
+ページで描くときは `mermaid_renderer_js()` を一度 ES モジュールとして書き出し、`renderDiagram(id, source)` を import する（固定版の Mermaid を最初の描画で CDN から読む）。
+標準ライブラリだけで import もないので、使う側はこの 1 ファイルを vendor.lock.json で固定する（ONTO・OnTautoLogy・Err-o-RoadRunner・TopOntoLogy）。グラフの検査・切り出しは ONTO に残る。
+
+```python
+from dragolib.relation_mermaid import graph_mermaid
+graph_mermaid({"nodes": [{"id": "A"}, {"id": "B"}], "edges": [{"source": "B", "target": "A", "relation": "is-a"}]}, focus="A")
+```
+
 ### 図中の注釈・辺の線種
 
 既存の `graph` フェンスの任意引数 `edge_dashes` は辺と同順の
@@ -698,7 +710,7 @@ distribution tests reject accidental scientific dependencies. This follows the p
 | File | Contents |
 |---|---|
 | `dragowing.py` | 🐉 The single file (standard library only). 📈 `RESULTS` → `index.html` / `propositions.html` (and `svg/` with `--svg`), 🧾 `--forms` (four-forms 2×2 as text), 📊 `--ffss RECORDS`, 🔢 `PAGE.html` (element counts). Sections: records, Plotly.js CDN, four forms, overlap (stdlib path), figures (trajectory, team × year, FFSS, SVG via `static_svg`), Venn grid, HTML (`markdown.py`), research report, CLI. Every function is callable by name (`main`, `load_overlap`, `heatmap_figure`, `render_report`, `write_ffss`, …) |
-| `dragolib/` | Canonical source loading, GIF encoding, packaged providers and 🖼️ `static_svg.py`, the Chrome-free static SVG renderer for Plotly-format figure JSON this repository owns ([docs/static-svg.md](docs/static-svg.md)). |
+| `dragolib/` | Canonical source loading, GIF encoding, 🕸️ Mermaid relation diagrams (`relation_mermaid.py`), packaged providers and 🖼️ `static_svg.py`, the Chrome-free static SVG renderer for Plotly-format figure JSON this repository owns ([docs/static-svg.md](docs/static-svg.md)). |
 | `conftest.py`, `tests/` | pytest with the checkout root on the import path |
 | `vendor/` | Our `markdown.py` (`vendor/markdown/`), the parent's shared contract checks, and PythDRagoras's standalone `finite_partition.py`; locked in `vendor.lock.json` |
 | `scripts/`, `reports/`, `docs/` | Vendor-lock check and benchmarks; Aoi-side report building; docs |

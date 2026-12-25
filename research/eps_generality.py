@@ -6,7 +6,7 @@ README.md に事前に書いた基準（C1〜C5）を、(1) リポジトリに�
 （減衰 0 の格子を ε に差し替える）をそのまま使う。野球の列（順位・試合・季節）には触れない。ε の値は暫定の置き場所で、結論には使わない。
 
 使い方（リポジトリの直下から。polars が入った環境で）:
-  uv run --locked python research/epsilon-generality/eps_generality.py \\
+  uv run --locked python research/eps_generality.py \\
       --csv research/staple-price-survey/staple_survey_vertical.csv --outdir /tmp/eps-generality --repo .
 
 物理量の回（README.md の「物理量の確認」）は --profile physical-monthly / physical-daily（入力は fetch_physical.py の出力）。

@@ -15,7 +15,7 @@ import aoi_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/fresnel-spiral/fresnel_spiral_math.py"
+SCRIPT = ROOT / "research/fresnel_spiral_math.py"
 MATH = runpy.run_path(str(SCRIPT))
 SSIS_ROOT = aoi_paths.ssis_root()
 

@@ -11,6 +11,6 @@ YouTube の解説「この長い回路、何に使う？」から取り出した
 閉形式の所有者は SciSeqInfSuites `ssislib/cockcroft_walton_reference.py`。
 
 ```sh
-python3 -S research/cockcroft-walton/cockcroft_walton_math.py --check
-python3 -S research/cockcroft-walton/cockcroft_walton_math.py --check --ssis /path/to/SciSeqInfSuites
+python3 -S research/cockcroft_walton_math.py --check
+python3 -S research/cockcroft_walton_math.py --check --ssis /path/to/SciSeqInfSuites
 ```

@@ -15,7 +15,7 @@ from pathlib import Path
 import sys
 import unicodedata
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent / "food-nutrition-graph"
 DEFAULT_DATA = ROOT / "snapshot.json.gz"
 NUTRIENTS = ("ENERC_KCAL", "PROT-", "FAT-", "CHOCDF-")
 SCALES = (100.0, 10.0, 10.0, 25.0)

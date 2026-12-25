@@ -14,7 +14,7 @@ import argparse, hashlib, json, math, runpy, sys
 from pathlib import Path
 
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / "makimono-library-ontology"
 ROOT = HERE.parents[1]
 SCHEMA = "makimono-library-ontology/1"
 MAKIMONO_COMMIT = "f305779e602a5d0abc633c24a8de308ec3afb685"

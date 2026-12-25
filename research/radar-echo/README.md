@@ -16,6 +16,6 @@ matheorems の radar から取り出した恒等式。測定実験ではない�
 閉形式の所有者は SciSeqInfSuites `ssislib/radar_echo_reference.py`。ここは恒等式の判定。受信機は解かない。アニメーションは書かない。
 
 ```sh
-python3 -S research/radar-echo/radar_echo_math.py --check
-python3 -S research/radar-echo/radar_echo_math.py --check --ssis /path/to/SciSeqInfSuites
+python3 -S research/radar_echo_math.py --check
+python3 -S research/radar_echo_math.py --check --ssis /path/to/SciSeqInfSuites
 ```

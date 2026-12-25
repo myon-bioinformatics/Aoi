@@ -20,7 +20,7 @@ X [@axonosensei](https://x.com/axonosensei) の「純回転から直線」解説
 ## 再現
 
 ```sh
-python3 -S research/cardan-hypocycloid/cardan_math.py --check
+python3 -S research/cardan_math.py --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

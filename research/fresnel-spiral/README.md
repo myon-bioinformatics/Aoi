@@ -62,13 +62,13 @@ I=\tfrac12\lvert\text{chord}\rvert^2.
 ## 再現
 
 ```sh
-python3 -S research/fresnel-spiral/fresnel_spiral_math.py --check
+python3 -S research/fresnel_spiral_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `1052e927e05673267926009ef0f9a5c4d8c62f3a` (PR #318 merge):
 
 ```sh
-python3 -S research/fresnel-spiral/fresnel_spiral_math.py \
+python3 -S research/fresnel_spiral_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

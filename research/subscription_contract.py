@@ -53,4 +53,4 @@ def audit(root):
 
 
 if __name__ == '__main__':
-    print(json.dumps(audit(Path(__file__).parent), indent=2, sort_keys=True))
+    print(json.dumps(audit(Path(__file__).resolve().parent / "staple-price-survey"), indent=2, sort_keys=True))

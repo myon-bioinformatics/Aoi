@@ -13,7 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "research" / "shrink-index"
-sys.path.insert(0, str(DIR))
+sys.path.insert(0, str(ROOT / "research"))
 import shrink_index as si  # noqa: E402
 
 OBS = DIR / "countrymaam_observed_vertical.csv"

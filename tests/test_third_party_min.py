@@ -27,8 +27,8 @@ def test_ast_surface_is_the_calls_the_mins_implement():
     assert not any("markdown" in item for item in found["dynamic"])
     absent = sm.absent_traces()
     # fetch.py は collect・observe・verify・inning_pilot をまとめたもの。冒頭で selectolax と httpx の両方を読む
-    assert "selectolax" in absent["selectolax:research/gpt-r001-score-allocation/fetch.py"]
-    assert "httpx" in absent["httpx:research/gpt-r001-score-allocation/fetch.py"]
+    assert "selectolax" in absent["selectolax:research/fetch.py"]
+    assert "httpx" in absent["httpx:research/fetch.py"]
 
 
 def test_selectolax_min_matches_real_research_functions():
@@ -119,7 +119,7 @@ def test_min_cli_refuses_when_the_real_package_is_installed(tmp_path):
 def test_client_call_shape_is_shared_by_the_research_scripts():
     """実行している Client(...) が、研究スクリプト（fetch.py の collect・verify・inning_pilot）の 3 つの呼び出しと同じである。"""
     expected = {"headers", "timeout", "follow_redirects"}
-    tree = ast.parse((ROOT / "research/gpt-r001-score-allocation/fetch.py").read_text(encoding="utf-8"))
+    tree = ast.parse((ROOT / "research/fetch.py").read_text(encoding="utf-8"))
     calls = {}
     for fn in tree.body:
         if not isinstance(fn, ast.FunctionDef):

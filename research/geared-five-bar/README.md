@@ -20,7 +20,7 @@ X [@anish2good](https://x.com/anish2good/status/2133596834085917002) の geared 
 ## 再現
 
 ```sh
-python3 -S research/geared-five-bar/geared_five_bar_math.py --check
+python3 -S research/geared_five_bar_math.py --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

@@ -23,7 +23,7 @@ import sys
 from fractions import Fraction
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 for path in (ROOT, ROOT / "sakanalytics", ROOT / "pythdragoras"):
     text = str(path)
     if text not in sys.path:
@@ -39,7 +39,7 @@ import imperial_years  # noqa: E402
 
 _RESIDUE = importlib.util.spec_from_file_location(
     "residue_math",
-    ROOT / "research/residue-theorem/residue_math.py",
+    ROOT / "research/residue_math.py",
 )
 residue_math = importlib.util.module_from_spec(_RESIDUE)
 _RESIDUE.loader.exec_module(residue_math)

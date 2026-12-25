@@ -11,7 +11,7 @@ from aoi_paths import parse_toon
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/music-network/music_network_math.py"
+SCRIPT = ROOT / "research/music_network_math.py"
 
 
 class MusicNetworkTests(unittest.TestCase):

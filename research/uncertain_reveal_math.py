@@ -34,8 +34,8 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-OBSERVED = Path(__file__).resolve().parent / "observed.toon"  # 📜 TOON original
+ROOT = Path(__file__).resolve().parents[1]
+OBSERVED = Path(__file__).resolve().parent / "uncertain-reveal" / "observed.toon"  # 📜 TOON original
 RUNNER_LABEL = "ubuntu-24.04"
 GIVE_UP_N = 3
 CHECK_JOULES_PER_WORK_UNIT = 1.0

@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/calculus-topics/calculus_topics_math.py"
+SCRIPT = ROOT / "research/calculus_topics_math.py"
 
 
 class CalculusTopicsTests(unittest.TestCase):

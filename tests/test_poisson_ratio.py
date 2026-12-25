@@ -14,7 +14,7 @@ import aoi_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/poisson-ratio/poisson_ratio_math.py"
+SCRIPT = ROOT / "research/poisson_ratio_math.py"
 SSIS_ROOT = aoi_paths.ssis_root()
 
 _STUB_SSIS = textwrap.dedent(

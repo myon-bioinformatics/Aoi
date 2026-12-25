@@ -57,10 +57,10 @@ X の動画 [Best gender reveal ever](https://x.com/Ade_no7/status/2133784605727
 ## 再現
 
 ```sh
-python3 -S research/uncertain-reveal/uncertain_reveal_math.py --check
-python3 -S research/uncertain-reveal/uncertain_reveal_math.py --give-up-n 2 --joules 49
-python3 -S research/uncertain-reveal/uncertain_reveal_math.py --measure
-python3 -S research/uncertain-reveal/uncertain_reveal_math.py --measure --joules 10
+python3 -S research/uncertain_reveal_math.py --check
+python3 -S research/uncertain_reveal_math.py --give-up-n 2 --joules 49
+python3 -S research/uncertain_reveal_math.py --measure
+python3 -S research/uncertain_reveal_math.py --measure --joules 10
 python3 -S -m unittest tests.test_uncertain_reveal -q
 ```
 

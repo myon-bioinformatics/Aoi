@@ -7,7 +7,7 @@
 - 能力、実行面、同伴、退避は `mapping.toon` の読み。ライセンス、上流、配送形態はレシピから取る。語彙は `ontology.toon`。格納したグラフは `graph.toon`、評価は `evaluation.toon`。
 
 ```sh
-python3 -S research/makimono-library-ontology/evaluate.py \
+python3 -S research/makimono_library_ontology_evaluate.py \
   --makimono /path/to/MAKIMONO --onto /path/to/ONTO --check
 ```
 

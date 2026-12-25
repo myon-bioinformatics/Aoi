@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/integral-types/integral_types_math.py"
+SCRIPT = ROOT / "research/integral_types_math.py"
 
 
 class IntegralTypesTests(unittest.TestCase):

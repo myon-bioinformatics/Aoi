@@ -24,7 +24,7 @@ X [@pythonpr](https://x.com/pythonpr) の Linear algebra for ML 図解から取�
 ## 再現
 
 ```sh
-python3 -S research/linear-algebra-ml/linear_algebra_ml_math.py --check
+python3 -S research/linear_algebra_ml_math.py --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

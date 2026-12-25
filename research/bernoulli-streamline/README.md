@@ -28,7 +28,7 @@ Sibling checkout of SciSeqInfSuites on a revision that contains
 `ssislib/bernoulli_potential_flow_reference.py`（PR #296 以降の main）。
 
 ```sh
-python3 -S research/bernoulli-streamline/bernoulli_math.py \
+python3 -S research/bernoulli_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

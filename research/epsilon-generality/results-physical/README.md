@@ -47,7 +47,7 @@
 
 ## 事後の確認: 動きの理由（登録した基準の外）
 
-走らせる前に書いた予想（[eps_posthoc.py の scale_tolerance](../eps_posthoc.py) の冒頭）は、(a) 許容をそのままにして倍率を細かく動かすと、動き始める倍率が見つかる、(b) 許容に倍率の2乗をかけると、どの倍率でも式は変わらない、でした。結果は [posthoc_scale_tolerance.md](posthoc_scale_tolerance.md)。**(a)(b) とも予想のとおりでした。**
+走らせる前に書いた予想（[eps_posthoc.py の scale_tolerance](../../eps_posthoc.py) の冒頭）は、(a) 許容をそのままにして倍率を細かく動かすと、動き始める倍率が見つかる、(b) 許容に倍率の2乗をかけると、どの倍率でも式は変わらない、でした。結果は [posthoc_scale_tolerance.md](posthoc_scale_tolerance.md)。**(a)(b) とも予想のとおりでした。**
 
 式が変わった単位の数（24 点の窓。許容 `EPS_WAVE_TIE` = 1e-12 のまま / 許容に倍率の2乗をかけたとき）:
 
@@ -89,8 +89,8 @@
 ## 再現
 
 ```sh
-uv run --locked python research/epsilon-generality/fetch_physical.py --raw-dir out/physraw --outdir out/physical --download
-uv run --locked python research/epsilon-generality/eps_generality.py --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly --outdir out/monthly --repo .   # 約 3 秒
-uv run --locked python research/epsilon-generality/eps_generality.py --csv out/physical/physical_daily_vertical.csv --profile physical-daily --outdir out/daily --repo .       # 約 6 秒
-uv run --locked python research/epsilon-generality/eps_posthoc.py scale_tolerance --monthly-csv out/physical/physical_monthly_vertical.csv --daily-csv out/physical/physical_daily_vertical.csv --outdir out/posthoc --repo .   # 約 6 秒
+uv run --locked python research/fetch_physical.py --raw-dir out/physraw --outdir out/physical --download
+uv run --locked python research/eps_generality.py --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly --outdir out/monthly --repo .   # 約 3 秒
+uv run --locked python research/eps_generality.py --csv out/physical/physical_daily_vertical.csv --profile physical-daily --outdir out/daily --repo .       # 約 6 秒
+uv run --locked python research/eps_posthoc.py scale_tolerance --monthly-csv out/physical/physical_monthly_vertical.csv --daily-csv out/physical/physical_daily_vertical.csv --outdir out/posthoc --repo .   # 約 6 秒
 ```

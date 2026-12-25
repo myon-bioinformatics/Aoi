@@ -13,7 +13,7 @@ from pythlib.conditions import compare_conditions
 from queryulib import graph_query
 from project import RELATIONS, graph_bytes, project, sha
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / "akita-library-ontology"
 ACYCLIC = ("hasPart", "dependsOn", "precedes")
 ALGORITHMS_SHA = "b5c4d6cff8f56b24219b898c260ac93ee23835358b34138a42fa45e0a701453a"
 ACTIONS = ("reservation", "ordering", "interlibrary_loan")

@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/uncertain-reveal/uncertain_reveal_math.py"
+SCRIPT = ROOT / "research/uncertain_reveal_math.py"
 MATH = runpy.run_path(str(SCRIPT))
 
 

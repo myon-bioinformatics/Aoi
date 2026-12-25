@@ -22,7 +22,7 @@ the selected URL, dates, units and missing-country coverage alongside results.
 Compare prices only within matching currencies/units; no FX or pooled currency
 aggregation is provided. Row order cannot decide which price survives.
 
-Run `python research/staple-price-survey/subscription_contract.py` for the full
+Run `python research/subscription_contract.py` for the full
 reproducible audit. `subscription_source_audit.json` records its current output.
 Original raw data is retained. YouTube's five quarantined observations are
 excluded from the analysis CSV/gzip; see its missing note for evidence and gaps.

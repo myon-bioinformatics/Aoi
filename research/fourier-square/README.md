@@ -14,6 +14,6 @@ Rainmaker のフーリエ記念の投稿から取り出した恒等式。動画�
 熱の閉形式は SciSeqInfSuites `ssislib/heat_diffusion_1d_reference.py`。方形波の係数判定はここ。アニメーションは書かない。
 
 ```sh
-python3 -S research/fourier-square/fourier_square_math.py --check
-python3 -S research/fourier-square/fourier_square_math.py --check --ssis /path/to/SciSeqInfSuites
+python3 -S research/fourier_square_math.py --check
+python3 -S research/fourier_square_math.py --check --ssis /path/to/SciSeqInfSuites
 ```

@@ -20,7 +20,7 @@ X [@mathemetica](https://x.com/mathemetica) の Hamilton 解説から取り出�
 ## 再現
 
 ```sh
-python3 -S research/hamilton-algebra/hamilton_algebra_math.py --check
+python3 -S research/hamilton_algebra_math.py --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/random-walk-recurrence/random_walk_recurrence_math.py"
+SCRIPT = ROOT / "research/random_walk_recurrence_math.py"
 
 
 class RandomWalkRecurrenceTests(unittest.TestCase):

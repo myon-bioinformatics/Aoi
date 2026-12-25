@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/makimono-library-ontology/evaluate.py"
+SCRIPT = ROOT / "research/makimono_library_ontology_evaluate.py"
 ONTO_ROOT = os.environ.get("AOI_MAKIMONO_ONTO_ROOT")
 MAKIMONO_ROOT = os.environ.get("AOI_MAKIMONO_ROOT")
 

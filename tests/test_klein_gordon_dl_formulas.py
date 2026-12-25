@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-KG = ROOT / "research/klein-gordon-dispersion/klein_gordon_math.py"
-DL = ROOT / "research/deep-learning-formulas/dl_math.py"
+KG = ROOT / "research/klein_gordon_math.py"
+DL = ROOT / "research/dl_math.py"
 
 
 def _run(script: Path) -> subprocess.CompletedProcess:

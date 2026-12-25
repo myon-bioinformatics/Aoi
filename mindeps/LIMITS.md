@@ -70,11 +70,11 @@ A stdlib `selectolax_min` cannot be the oracle in `blueprobe/tests/test_blueprob
 
 ### pandas
 
-`research/gpt-r001-score-allocation/recheck.py prediction_independent` imports pandas and calls `numpy.linalg.lstsq` on grouped columns (`read_json`, `groupby`, `transform`, `to_numpy`). pandas 3.0.6 has no usable `fetch_module` result: it requires `numpy` and `python-dateutil`. The script is the linear-algebra verification, which is out of this change.
+`research/recheck.py prediction_independent` imports pandas and calls `numpy.linalg.lstsq` on grouped columns (`read_json`, `groupby`, `transform`, `to_numpy`). pandas 3.0.6 has no usable `fetch_module` result: it requires `numpy` and `python-dateutil`. The script is the linear-algebra verification, which is out of this change.
 
 ### ortools
 
-`sakanalytics/season_exact.py` and `research/gpt-r001-score-allocation/analyses.py preclinch_dates` build a CP-SAT model (`CpModel`, `CpSolver`, `OPTIMAL` / `FEASIBLE` / `INFEASIBLE`). ortools 9.15.6755 publishes no pure wheel (platform wheels only) and depends on `absl-py`, `numpy`, `pandas`, `protobuf`, and others. A stdlib subset cannot stand in for the native solver. It is also not declared in `sakanalytics/pyproject.toml`; the import is inside the function that solves.
+`sakanalytics/season_exact.py` and `research/analyses.py preclinch_dates` build a CP-SAT model (`CpModel`, `CpSolver`, `OPTIMAL` / `FEASIBLE` / `INFEASIBLE`). ortools 9.15.6755 publishes no pure wheel (platform wheels only) and depends on `absl-py`, `numpy`, `pandas`, `protobuf`, and others. A stdlib subset cannot stand in for the native solver. It is also not declared in `sakanalytics/pyproject.toml`; the import is inside the function that solves.
 
 ### polars and numpy
 
@@ -90,4 +90,4 @@ BlueProbe's optional default extractor imports the lab package `makimono` (MAKIM
 
 ### DRAgoWing
 
-`research/gpt-r001-score-allocation/render_score_report.py matched_comeback` imports `DRAgoWing.dragowing`, the old capitalized path. That is a local import path, not a third-party package.
+`research/render_score_report.py matched_comeback` imports `DRAgoWing.dragowing`, the old capitalized path. That is a local import path, not a third-party package.

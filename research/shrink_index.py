@@ -24,7 +24,7 @@ q_d（人が食べられない大きさ）はデータから決めない。--dan
   SKIPPED: ゼロのため出さなかった（水準・単価）
 
 usage:
-  python research/shrink-index/shrink_index.py [CSV] --product shrink:countrymaam_family_vanilla_cocoa
+  python research/shrink_index.py [CSV] --product shrink:countrymaam_family_vanilla_cocoa
       [--danger-total G] [--assume-weight YEAR:G,YEAR:G] [--whatif]
 
 終了コード: 0 = 実行できた / 65 = 同じ年に値が食い違う / 66 = その商品の行がない
@@ -54,7 +54,7 @@ def kind_of(x):
 
 class ZeroNaNLog:
     """ゼロ・NaN・無限大・空欄・ゼロでのスキップが出たことを数え、必ず出力する。値は変えない。
-    （research/bigmac-ruler/staple_bigmac_check.py もここから読む。ε の置き方を変えるときは、ここ 1 か所で変える）
+    （research/staple_bigmac_check.py もここから読む。ε の置き方を変えるときは、ここ 1 か所で変える）
 
     ε の決め方（2026-11-14）: 0 < ε < 1 の小さな値で、0 の代わりに置く。
       - 置き換えるのは 0 だけ。NaN・無限大・空欄は「欠けている」ので置き換えない
@@ -245,7 +245,7 @@ def report(product, m, assume=None, danger_total=None, whatif=False, log=None):
 # 規則を直したくなったら、直さずに新しい ID で足す。詳細は SHRINK.md。
 #
 # usage:
-#   python research/shrink-index/shrink_index.py --synthetic [OUT] [--check]
+#   python research/shrink_index.py --synthetic [OUT] [--check]
 #     --check   各パターンの指標（総量・水準・危険への近さ・単価・判断材料）を表示する
 
 

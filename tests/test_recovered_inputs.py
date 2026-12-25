@@ -297,7 +297,7 @@ def test_recovered_next_cli_reads_frozen_results_from_another_directory(tmp_path
 
 @pytest.mark.parametrize('command', ['score_report', 'game_state', 'preclinch_flow'])   # 旧 render_<command>.py
 def test_recovered_renderers_import_without_pytest_paths(tmp_path, command):
-    result = run([ROOT/'research/gpt-r001-score-allocation/render_score_report.py', command, '--help'], tmp_path)
+    result = run([ROOT/'research/render_score_report.py', command, '--help'], tmp_path)
     assert result.returncode == 0, result.stderr
     assert '--output' in result.stdout
 
@@ -584,9 +584,9 @@ def test_real_aggregate_mapping():
     """Aoi owns the R001 fixture and mapping; DRAgoWing owns generic rendering."""
     import runpy
     from dragowing import render_report
-    path=ROOT/'research/gpt-r001-score-allocation/render_score_report.py'
+    path=ROOT/'research/render_score_report.py'
     build_spec = runpy.run_path(str(path))['build_spec']
-    outputs=path.parent/'outputs'
+    outputs=ROOT/'research/gpt-r001-score-allocation/outputs'
     early=json.loads((outputs/'early_scoring.json').read_text())
     late=json.loads((outputs/'late_reaction.json').read_text())
     spec=build_spec(early,late)

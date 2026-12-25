@@ -56,15 +56,15 @@ Fictional products with a known truth, 1992-2024, written to a separate file. `c
 ## Commands
 
 ```bash
-python research/shrink-index/shrink_index.py --product shrink:countrymaam_family_vanilla_cocoa
-python research/shrink-index/shrink_index.py --product shrink:countrymaam_family_vanilla_cocoa --assume-weight 2005:10.5,2007:10.5
-python research/shrink-index/shrink_index.py --product shrink:countrymaam_family_vanilla_cocoa --danger-total 60 --whatif
-python research/shrink-index/shrink_index.py --synthetic --check
+python research/shrink_index.py --product shrink:countrymaam_family_vanilla_cocoa
+python research/shrink_index.py --product shrink:countrymaam_family_vanilla_cocoa --assume-weight 2005:10.5,2007:10.5
+python research/shrink_index.py --product shrink:countrymaam_family_vanilla_cocoa --danger-total 60 --whatif
+python research/shrink_index.py --synthetic --check
 ```
 
 ## Zero / NaN log
 
-`shrink_index.py` always prints `[zero/NaN log]` lines, once for loading (`load`, printed right after the file is read) and once for the computed results (`compute`), and prints `none` when nothing happened. Values are never changed and nothing is replaced by an epsilon. Where a 0 shows up, a `[ε]` line says how an epsilon would be placed there, without placing it: epsilon is a small value with 0 < ε < 1 that stands in for 0 only (never for NaN, inf or a blank); it is used as is for quantities near 1 (probabilities, 0–1 ratios, levels), as typical value × ε for quantities with units or scale (g, yen, pieces, %), or after log(1+x); quantities with a sign (rates, coefficients, correlations) are not replaced; its value is not fixed but drawn as A×10^-N with random A and N, checking that the conclusion does not move (`research/epsilon-generality`). `research/bigmac-ruler/staple_bigmac_check.py` reads this logger, so the rule lives in one place.
+`shrink_index.py` always prints `[zero/NaN log]` lines, once for loading (`load`, printed right after the file is read) and once for the computed results (`compute`), and prints `none` when nothing happened. Values are never changed and nothing is replaced by an epsilon. Where a 0 shows up, a `[ε]` line says how an epsilon would be placed there, without placing it: epsilon is a small value with 0 < ε < 1 that stands in for 0 only (never for NaN, inf or a blank); it is used as is for quantities near 1 (probabilities, 0–1 ratios, levels), as typical value × ε for quantities with units or scale (g, yen, pieces, %), or after log(1+x); quantities with a sign (rates, coefficients, correlations) are not replaced; its value is not fixed but drawn as A×10^-N with random A and N, checking that the conclusion does not move (`research/epsilon-generality`). `research/staple_bigmac_check.py` reads this logger, so the rule lives in one place.
 
 | Kind | Meaning |
 |---|---|

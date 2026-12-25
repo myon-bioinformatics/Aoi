@@ -21,7 +21,7 @@ X の Euler / 複素螺旋の解説動画から取り出した**数学的恒等�
 ## 再現
 
 ```sh
-python3 -S research/euler-formula/euler_math.py --check
+python3 -S research/euler_math.py --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

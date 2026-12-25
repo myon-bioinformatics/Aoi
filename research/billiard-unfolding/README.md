@@ -18,7 +18,7 @@ lattice_ways(N, pocket="NE") → [(m, n), ...]
 ## 再現
 
 ```sh
-python3 -S research/billiard-unfolding/billiard_unfolding_math.py --check
-python3 -S research/billiard-unfolding/billiard_unfolding_math.py --n 10
-python3 -S research/billiard-unfolding/billiard_unfolding_math.py --table
+python3 -S research/billiard_unfolding_math.py --check
+python3 -S research/billiard_unfolding_math.py --n 10
+python3 -S research/billiard_unfolding_math.py --table
 ```

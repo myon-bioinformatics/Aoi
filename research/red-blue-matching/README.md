@@ -27,8 +27,8 @@ YouTube Short [赤と青の点を100組、交差なしで結べる？](https://w
 ## 再現
 
 ```sh
-python3 -S research/red-blue-matching/red_blue_matching_math.py --check
-python3 -S research/red-blue-matching/red_blue_matching_math.py --n 100
+python3 -S research/red_blue_matching_math.py --check
+python3 -S research/red_blue_matching_math.py --n 100
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

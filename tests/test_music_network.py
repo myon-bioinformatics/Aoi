@@ -7,6 +7,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from aoi_paths import parse_toon
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/music-network/music_network_math.py"
@@ -54,6 +56,13 @@ class MusicNetworkTests(unittest.TestCase):
         )
         row = mod.validate_graph(graph)
         self.assertGreaterEqual(row["lease_exclusive_error"], 1.0)
+
+    def test_ontology_toon_declares_the_printed_kinds(self):
+        # 📜 ontology.toon is the TOON original of the vocabulary; --ontology prints the same kind ids in order
+        proc = subprocess.run([sys.executable, "-S", str(SCRIPT), "--ontology"], cwd=ROOT,
+                              capture_output=True, text=True, check=True)
+        vocabulary = parse_toon((ROOT / "research/music-network/ontology.toon").read_bytes())
+        self.assertEqual([kind["id"] for kind in vocabulary["kind"]], proc.stdout.split())
 
 
 if __name__ == "__main__":

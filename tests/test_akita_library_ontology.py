@@ -1,14 +1,16 @@
 """Real ONTO integration with a synthetic observation; the private cache is not a CI fixture."""
 
-import copy, hashlib, importlib.util, json, os, sys, tempfile, tomllib, unittest
+import copy, hashlib, importlib.util, json, os, sys, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
+
+from aoi_paths import parse_toon
 
 ROOT = Path(__file__).resolve().parents[1]
 CASE = ROOT / "research/akita-library-ontology"
 PROVIDER = os.environ.get("AOI_AKITA_ONTO_ROOT")
-MAPPING = (CASE / "mapping.toml").read_bytes()
-DECLARED = tomllib.loads(MAPPING.decode("utf-8"))
+MAPPING = (CASE / "mapping.toon").read_bytes()
+DECLARED = parse_toon(MAPPING)
 
 
 def fixture():

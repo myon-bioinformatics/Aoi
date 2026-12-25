@@ -201,7 +201,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("observation", type=Path)
     parser.add_argument("graph", type=Path)
-    parser.add_argument("--mapping", type=Path, default=HERE / "mapping.toml")
+    parser.add_argument("--mapping", type=Path, default=HERE / "mapping.toon")
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
     start = time.perf_counter()

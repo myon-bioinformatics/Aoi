@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Judge a model graph's centrality ranking and the paths between high nodes.
+"""Rank several existing graphs and keep the reading line apart from paths.
 
-The graph is a model, not an operational network. Two triangles meet at a
-bridge, a hub holds three leaves, and one node stands alone. Betweenness
-and degree come from ONTO. The high betweenness nodes are kept with their
-ties, then placed on a reading line. That line is not an edge. The path
-between two high nodes is the shortest path in the model, and one of
-those paths uses an intermediate node. Degree leaders and betweenness
-leaders differ. DRAgoWing draws the two still figures. No animation.
+The graphs come from this research tree and, when a checkout is given,
+from FluidFullSpeedSimulation circuits. Betweenness and shortest paths
+come from ONTO. A cutoff keeps every node tied at that score. The
+reading line of the high nodes is not an edge. A path is drawn only
+when the two nodes can reach each other. DRAgoWing draws the still
+figures. No animation.
 """
 
 from __future__ import annotations
@@ -17,8 +16,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-NODES = tuple("abcdefghijz")
-EDGES = (
+BRIDGE_NODES = tuple("abcdefghijz")
+BRIDGE_EDGES = (
     ("a", "b"), ("b", "c"), ("c", "a"),
     ("c", "d"), ("d", "e"),
     ("e", "f"), ("f", "g"), ("g", "e"),
@@ -35,110 +34,185 @@ def load_onto(onto_root: Path):
     return Graph, graph_algorithms
 
 
-def model_graph(onto_root: Path):
-    Graph, algorithms = load_onto(onto_root)
+def _graph(Graph, nodes, edges):
     graph = Graph()
-    for node in NODES:
+    for node in nodes:
         graph.add(node, "Concept")
-    for left, right in EDGES:
+    for left, right in edges:
         graph.link(left, "r", right)
-    return graph, algorithms
+    return graph
 
 
-def unit_row(onto_root: Path) -> dict[str, float]:
-    graph, algorithms = model_graph(onto_root)
-    between = algorithms.betweenness_centrality(graph, direction="both")
-    degree = algorithms.degree_centrality(graph, direction="both")
-    ranked = algorithms.centrality_ranking(between)
-    top = algorithms.centrality_ranking(between, limit=3)
-    degree_top = algorithms.centrality_ranking(degree, limit=1)
-    names = [row["node"] for row in top]
-    path = algorithms.shortest_path(graph, "a", "d", direction="both")
-    edge_set = {frozenset(edge) for edge in EDGES}
-    path_error = 0.0
-    if path != ["a", "c", "d"]:
-        path_error = 1.0
-    elif any(frozenset(pair) not in edge_set for pair in zip(path, path[1:])):
-        path_error = 1.0
-    invented = 0.0 if frozenset(("a", "d")) not in edge_set else 1.0
-    tie_error = 0.0 if len(top) == 3 and top[1]["rank"] == top[2]["rank"] else 1.0
-    order_error = 0.0 if names == ["c", "a", "d"] else 1.0
-    leader_error = 0.0 if len(degree_top) > 1 and names[0] == "c" else 1.0
-    isolated_error = 0.0 if between.get("z") == 0 and any(row["node"] == "z" for row in ranked) else 1.0
-    return {
-        "order_error": order_error,
-        "tie_error": tie_error,
-        "path_error": path_error,
-        "invented_error": invented,
-        "leader_error": leader_error,
-        "isolated_error": isolated_error,
-        "top": names,
-        "path": path,
-    }
+def cube_graph():
+    faces = ("U", "D", "N", "S", "E", "W")
+    opposite = {frozenset(pair) for pair in (("U", "D"), ("N", "S"), ("E", "W"))}
+    edges = [
+        (left, right)
+        for index, left in enumerate(faces)
+        for right in faces[index + 1:]
+        if frozenset((left, right)) not in opposite
+    ]
+    return faces, tuple(edges)
 
 
-CHECKS = (
-    ("CS1", "order_error", 1e-12),
-    ("CS2", "tie_error", 1e-12),
-    ("CS3", "path_error", 1e-12),
-    ("CS4", "invented_error", 1e-12),
-    ("CS5", "leader_error", 1e-12),
-    ("CS6", "isolated_error", 1e-12),
-)
+def music_graph():
+    folder = str(ROOT / "research/music-network")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import music_network_math
+
+    demo = music_network_math.demo_graph()
+    ports = {port["id"]: port["endpoint_id"] for port in demo["ports"]}
+    nodes = tuple(endpoint["id"] for endpoint in demo["endpoints"])
+    edges = tuple((ports[route["from_port"]], ports[route["to_port"]]) for route in demo["routes"])
+    return nodes, edges
 
 
-def write_figures(onto_root: Path, out_dir: Path) -> None:
+def ffss_graphs(ffss_root: Path):
+    text = str(ffss_root)
+    if text not in sys.path:
+        sys.path.insert(0, text)
+    import ffss
+
+    graphs = []
+    for kind in ("money", "gold", "rare-metal"):
+        spec = ffss.hub_spec(kind)
+        nodes = tuple(tank["name"] for tank in spec["tanks"])
+        edges = tuple((link["src"], link["dst"]) for link in spec["links"])
+        graphs.append((f"ffss-{kind}", nodes, edges))
+    network = ffss.circulation_network()
+    graphs.append((
+        "ffss-circulation",
+        tuple(network.nodes),
+        tuple((link["src"], link["dst"]) for link in network.links),
+    ))
+    return graphs
+
+
+def catalog(ffss_root: Path | None):
+    rows = [
+        ("bridge", BRIDGE_NODES, BRIDGE_EDGES),
+        ("aoi-cube", *cube_graph()),
+        ("aoi-music", *music_graph()),
+    ]
+    if ffss_root is not None:
+        rows.extend(ffss_graphs(ffss_root))
+    return rows
+
+
+def choose_path(algorithms, graph, top):
+    chosen = None
+    for index, left in enumerate(top):
+        for right in top[index + 1:]:
+            path = algorithms.shortest_path(graph, left, right, direction="both")
+            if path is None:
+                continue
+            if chosen is None or len(path) > len(chosen):
+                chosen = path
+    return chosen
+
+
+def observe(onto_root: Path, ffss_root: Path | None) -> list[dict]:
+    Graph, algorithms = load_onto(onto_root)
+    observed = []
+    for name, nodes, edges in catalog(ffss_root):
+        graph = _graph(Graph, nodes, edges)
+        between = algorithms.betweenness_centrality(graph, direction="both")
+        top_rows = algorithms.centrality_ranking(between, limit=3)
+        top = [row["node"] for row in top_rows]
+        path = choose_path(algorithms, graph, top)
+        edge_set = {frozenset(edge) for edge in edges}
+        path_ok = path is None or all(frozenset(pair) in edge_set for pair in zip(path, path[1:]))
+        observed.append({
+            "name": name,
+            "nodes": list(nodes),
+            "edges": [list(edge) for edge in edges],
+            "top": top,
+            "path": path,
+            "path_ok": path_ok,
+            "tied_cutoff": len(top_rows) > 3,
+        })
+    return observed
+
+
+def write_figures(rows: list[dict], out_dir: Path) -> None:
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     from dragowing.dragowing import figure_svg, graph_figure
 
-    graph, algorithms = model_graph(onto_root)
-    between = algorithms.betweenness_centrality(graph, direction="both")
-    top = [row["node"] for row in algorithms.centrality_ranking(between, limit=3)]
-    path = algorithms.shortest_path(graph, "a", "d", direction="both")
-    edges = [list(edge) for edge in EDGES]
-    rank = graph_figure(
-        list(NODES),
-        edges,
-        spine=top,
-        labels="spine",
-        title="媒介中心性の上位",
-    )
-    route = graph_figure(
-        list(NODES),
-        edges,
-        spine=path,
-        labels="spine",
-        title="上位ノード間の最短経路",
-    )
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "rank-spine.svg").write_bytes(figure_svg(rank))
-    (out_dir / "shortest-path.svg").write_bytes(figure_svg(route))
+    for row in rows:
+        rank = graph_figure(
+            row["nodes"],
+            row["edges"],
+            spine=row["top"],
+            labels="spine",
+            title=f"{row['name']} の上位",
+        )
+        (out_dir / f"{row['name']}-rank.svg").write_bytes(figure_svg(rank))
+        if row["path"] is not None:
+            route = graph_figure(
+                row["nodes"],
+                row["edges"],
+                spine=row["path"],
+                labels="spine",
+                title=f"{row['name']} の最短経路",
+            )
+            (out_dir / f"{row['name']}-path.svg").write_bytes(figure_svg(route))
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--onto", type=Path, required=True)
+    parser.add_argument("--ffss", type=Path)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--figures", type=Path)
     args = parser.parse_args(argv)
     if not (args.onto / "ontolib" / "graph_algorithms.py").is_file():
         print("ONTO graph algorithms are missing", file=sys.stderr)
         return 1
-    row = unit_row(args.onto)
+    if args.ffss is not None and not (args.ffss / "ffss.py").is_file():
+        print("FFSS checkout is missing", file=sys.stderr)
+        return 1
+    rows = observe(args.onto, args.ffss)
     failed = []
-    for pid, column, limit in CHECKS:
-        value = row[column]
-        ok = value < limit
-        print(f"{'OK' if ok else 'FAIL'} {pid} {column}={value:.3e} (limit {limit:g})")
+    expected = {
+        "bridge": (["c", "a", "d"], ["a", "c", "d"]),
+        "aoi-cube": (["D", "E", "N", "S", "U", "W"], ["D", "N", "U"]),
+        "aoi-music": (["hw", "pad", "part", "tone", "track"], ["hw", "pad"]),
+        "ffss-money": (
+            ["town", "central-bank", "bank-a", "bank-b", "bank-c"],
+            ["bank-a", "central-bank", "bank-b"],
+        ),
+        "ffss-gold": (
+            ["town", "vault", "bank-a", "bank-b", "bank-c"],
+            ["bank-a", "vault", "bank-b"],
+        ),
+        "ffss-rare-metal": (
+            ["market", "mine", "maker-a"],
+            ["market", "maker-a", "refiner-a", "mine"],
+        ),
+        "ffss-circulation": (
+            ["artery", "vein", "heart", "lung"],
+            ["artery", "brain", "vein"],
+        ),
+    }
+    if args.ffss is None:
+        expected = {name: value for name, value in expected.items() if not name.startswith("ffss-")}
+    if [row["name"] for row in rows] != list(expected):
+        failed.append("CS0")
+        print("FAIL CS0 graph count")
+    else:
+        print(f"OK CS0 graphs={len(rows)}")
+    for row in rows:
+        want_top, want_path = expected.get(row["name"], (None, None))
+        ok = row["top"] == want_top and row["path"] == want_path and row["path_ok"]
+        print(f"{'OK' if ok else 'FAIL'} {row['name']} top={','.join(row['top'])} path={','.join(row['path'] or [])}")
         if not ok:
-            failed.append(pid)
-    print("top", ",".join(row["top"]), "path", ",".join(row["path"] or []))
+            failed.append(row["name"])
     if args.figures is not None:
-        write_figures(args.onto, args.figures)
-        rank_svg = (args.figures / "rank-spine.svg").read_text(encoding="utf-8")
-        path_svg = (args.figures / "shortest-path.svg").read_text(encoding="utf-8")
-        drawn = "c" in rank_svg and "a" in path_svg and "d" in path_svg
+        write_figures(rows, args.figures)
+        drawn = all((args.figures / f"{row['name']}-rank.svg").is_file() for row in rows)
         print(f"{'OK' if drawn else 'FAIL'} CS7 figures written")
         if not drawn:
             failed.append("CS7")

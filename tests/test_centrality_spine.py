@@ -1,4 +1,4 @@
-"""research/centrality-spine: model centrality ranking and path checks."""
+"""research/centrality-spine: centrality checks on existing graphs."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/centrality-spine/centrality_spine_math.py"
 ONTO_ROOT = Path(os.environ.get("AOI_ONTO_ROOT", str(ROOT.parent / "ONTO")))
+FFSS_ROOT = Path(os.environ.get("AOI_FFSS_ROOT", str(ROOT.parent / "FluidFullSpeedSimulation")))
 
 
 class CentralitySpineTests(unittest.TestCase):
@@ -23,8 +24,9 @@ class CentralitySpineTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
 
     @unittest.skipUnless(
-        (ONTO_ROOT / "ontolib" / "graph_algorithms.py").is_file(),
-        "ONTO graph algorithms checkout not available",
+        (ONTO_ROOT / "ontolib" / "graph_algorithms.py").is_file()
+        and (FFSS_ROOT / "ffss.py").is_file(),
+        "ONTO or FFSS checkout not available",
     )
     def test_check_passes(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -32,6 +34,7 @@ class CentralitySpineTests(unittest.TestCase):
                 [
                     sys.executable, "-S", str(SCRIPT),
                     "--onto", str(ONTO_ROOT),
+                    "--ffss", str(FFSS_ROOT),
                     "--check",
                     "--figures", folder,
                 ],
@@ -41,8 +44,8 @@ class CentralitySpineTests(unittest.TestCase):
                 check=False,
             )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("OK CS1", proc.stdout)
-        self.assertIn("OK CS3", proc.stdout)
+        self.assertIn("OK CS0 graphs=7", proc.stdout)
+        self.assertIn("OK ffss-circulation", proc.stdout)
         self.assertIn("OK CS7", proc.stdout)
 
 

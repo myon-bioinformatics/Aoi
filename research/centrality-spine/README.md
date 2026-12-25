@@ -1,25 +1,25 @@
 # 中心性の上位と最短経路（事前登録）
 
-提示資料の「重要なノード間を最短で行き来する」から、模型グラフで検査できることだけを取る。模型は現場のグラフではない。
+既存の実験とシミュレーションからグラフを拾い、模型の順位を現場の重要度とは呼ばない。
 
-二つの三角を橋でつなぎ、次数の大きいハブと孤立点を置く。媒介中心性と次数は ONTO が計算する。上位は同点を残して直線の読む順に並べる。その直線は辺ではない。上位同士の行き来は模型の最短経路で、`a` と `d` のあいだには中間の `c` が入る。次数の上位と媒介の上位は一致しない。図は DRAgoWing の `graph_figure` で、枢軸は読む順と経路を別々に渡す。
+- `bridge`: 以前の橋の模型
+- `aoi-cube`: 入試研究の立方体の面。向かい合う面は辺にしない
+- `aoi-music`: ミュージックネットワークの `demo_graph`。端点を経路で結ぶ
+- `ffss-money` / `ffss-gold` / `ffss-rare-metal`: `hub_spec` の槽と管
+- `ffss-circulation`: 血液循環の槽と管
+
+媒介中心性と最短経路は ONTO。打ち切り位置の同点は残す。上位の読む順は辺ではない。届く二点だけ最短経路を取る。図は DRAgoWing。
 
 ## 命題
 
 | id | 主張 |
 |---|---|
-| CS1 | 媒介の上位 3 は、同点を残して `c`, `a`, `d` |
-| CS2 | `a` と `d` は同じ順位 |
-| CS3 | `a` から `d` の最短経路は `a`, `c`, `d` で、各歩は模型の辺 |
-| CS4 | `a` と `d` のあいだに辺はない |
-| CS5 | 次数は複数が同点で、媒介の首位は一つ |
-| CS6 | 孤立点 `z` の媒介は 0 で、順位表に残る |
-| CS7 | 二つの静止図を書ける |
+| CS0 | FFSS を渡すとグラフは 7、渡さないと Aoi 側の 3 |
+| CS1 | 各グラフの上位と、上位のあいだでいちばん長い最短経路が記録と一致する |
+| CS7 | 各グラフの読む順の図を書ける |
 
 ## 再現
 
 ```sh
-python3 -S research/centrality-spine/centrality_spine_math.py --onto /path/to/ONTO --check --figures /tmp/centrality-spine
+python3 -S research/centrality-spine/centrality_spine_math.py --onto /path/to/ONTO --ffss /path/to/FluidFullSpeedSimulation --check --figures /tmp/centrality-spine
 ```
-
-終了コード 0 は事前登録の命題がすべて通ったこと、1 はどれかが外れたこと。

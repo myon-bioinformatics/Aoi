@@ -14,6 +14,11 @@ import argparse, math, sys
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import load_ssis  # noqa: E402
+
 
 def square_partial(theta: float, terms: int) -> float:
     total = 0.0
@@ -57,19 +62,10 @@ CHECKS = (
 
 
 def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
-    path = ssis_root.resolve() / "ssislib" / "heat_diffusion_1d_reference.py"
-    if not path.is_file():
-        return None, "missing SSIS module: " + str(path)
-    parent = str(ssis_root.resolve())
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        import ssislib.heat_diffusion_1d_reference as heat  # noqa: WPS433
-    except Exception as exc:  # noqa: BLE001
-        return None, f"failed to load SSIS heat diffusion module: {exc}"
-    if not hasattr(heat, "heat_diffusion_1d_series"):
+    heat, reason = load_ssis(ssis_root, "heat_diffusion_1d_reference", label="heat diffusion module")
+    if heat is not None and not hasattr(heat, "heat_diffusion_1d_series"):
         return None, "SSIS heat module has no sine series"
-    return heat, None
+    return heat, reason
 
 
 def ssis_error(heat: Any) -> float:

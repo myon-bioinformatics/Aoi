@@ -19,6 +19,11 @@ import argparse, math, sys
 from pathlib import Path
 from typing import Any, Iterable
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import load_ssis, report_checks  # noqa: E402
+
 
 # Documented SI constants matching the SSIS values at the pin below.
 G_GRAV = 6.67430e-11
@@ -839,56 +844,6 @@ SSIS_CHECKS = (
 )
 
 
-def try_load_ssis(ssis_root: Path) -> tuple[dict[str, Any] | None, str | None]:
-    """Load the fifteen SSIS physics-root-2 modules, or explain why not."""
-    root = ssis_root.resolve()
-    missing = []
-    for name in SSIS_MODULES:
-        ref_path = root / "ssislib" / f"{name}.py"
-        if not ref_path.is_file():
-            missing.append(str(ref_path))
-    if missing:
-        return None, "missing SSIS module: " + "; ".join(missing)
-    parent = str(root)
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        import ssislib.centripetal_reference as centripetal  # noqa: WPS433
-        import ssislib.continuity_flow_reference as continuity  # noqa: WPS433
-        import ssislib.de_broglie_reference as broglie  # noqa: WPS433
-        import ssislib.elastic_moduli_reference as elastic  # noqa: WPS433
-        import ssislib.hooke_law_reference as hooke  # noqa: WPS433
-        import ssislib.hydrostatic_pressure_reference as hydro  # noqa: WPS433
-        import ssislib.kinetic_theory_reference as kinetic  # noqa: WPS433
-        import ssislib.latent_heat_reference as latent  # noqa: WPS433
-        import ssislib.lensmaker_reference as lens  # noqa: WPS433
-        import ssislib.lorentz_force_reference as lorentz  # noqa: WPS433
-        import ssislib.newton_gravitation_reference as gravity  # noqa: WPS433
-        import ssislib.nuclear_reaction_reference as nuclear  # noqa: WPS433
-        import ssislib.parallel_plate_capacitor_reference as capacitor  # noqa: WPS433
-        import ssislib.radioactive_half_life_reference as half  # noqa: WPS433
-        import ssislib.thermal_expansion_reference as thermal  # noqa: WPS433
-    except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
-        return None, f"failed to load SSIS physics-root-2 modules: {exc}"
-    return {
-        "centripetal_reference": centripetal,
-        "continuity_flow_reference": continuity,
-        "de_broglie_reference": broglie,
-        "elastic_moduli_reference": elastic,
-        "hooke_law_reference": hooke,
-        "hydrostatic_pressure_reference": hydro,
-        "kinetic_theory_reference": kinetic,
-        "latent_heat_reference": latent,
-        "lensmaker_reference": lens,
-        "lorentz_force_reference": lorentz,
-        "newton_gravitation_reference": gravity,
-        "nuclear_reaction_reference": nuclear,
-        "parallel_plate_capacitor_reference": capacitor,
-        "radioactive_half_life_reference": half,
-        "thermal_expansion_reference": thermal,
-    }, None
-
-
 def _require(module: Any, name: str) -> Any:
     fn = getattr(module, name, None)
     if not callable(fn):
@@ -1338,7 +1293,7 @@ def main(argv: list[str] | None = None) -> int:
     checks: list[tuple[str, str, float]] = list(CHECKS)
 
     if args.ssis is not None:
-        modules, reason = try_load_ssis(args.ssis)
+        modules, reason = load_ssis(args.ssis, *SSIS_MODULES, label="physics-root-2 modules")
         if reason:
             print(f"skip/partial SSIS: {reason}")
         elif modules is not None:
@@ -1352,18 +1307,7 @@ def main(argv: list[str] | None = None) -> int:
             if matched == 0:
                 print("skip/partial SSIS: physics-root-2 modules have no comparable names")
 
-    failed = []
-    for pid, col, limit in checks:
-        value = row[col]
-        ok = math.isfinite(value) and value < limit
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, checks, check=args.check)
 
 
 if __name__ == "__main__":

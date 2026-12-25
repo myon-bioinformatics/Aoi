@@ -15,6 +15,11 @@ import argparse, math, sys
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import load_ssis  # noqa: E402
+
 
 PRINTED_C = 2.998e8
 SI_C = 299792458.0
@@ -56,20 +61,6 @@ CHECKS = (
 )
 
 
-def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
-    path = ssis_root.resolve() / "ssislib" / "radar_echo_reference.py"
-    if not path.is_file():
-        return None, "missing SSIS module: " + str(path)
-    parent = str(ssis_root.resolve())
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        import ssislib.radar_echo_reference as radar  # noqa: WPS433
-    except Exception as exc:  # noqa: BLE001
-        return None, f"failed to load SSIS radar echo module: {exc}"
-    return radar, None
-
-
 def ssis_error(radar: Any) -> float:
     error = 0.0
     for delay, shown in zip(DELAYS_US, RANGES_KM, strict=True):
@@ -102,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         if not ok:
             failed.append(pid)
     if args.ssis is not None:
-        radar, reason = try_load_ssis(args.ssis)
+        radar, reason = load_ssis(args.ssis, "radar_echo_reference", label="radar echo module")
         if radar is None:
             print("FAIL REX " + (reason or "SSIS unavailable"), file=sys.stderr)
             failed.append("REX")

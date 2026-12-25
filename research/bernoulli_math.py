@@ -12,6 +12,11 @@ import math
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import report_checks  # noqa: E402
+
 
 def load_ssis(ssis_root: Path):
     path = ssis_root / "ssislib" / "bernoulli_potential_flow_reference.py"
@@ -99,18 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     ref = load_ssis(args.ssis.resolve())
     row = unit_row(ref)
-    failed = []
-    for pid, col, limit in CHECKS:
-        value = row[col]
-        ok = value < limit
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, CHECKS, check=args.check)
 
 
 if __name__ == "__main__":

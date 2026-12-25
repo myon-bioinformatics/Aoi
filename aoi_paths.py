@@ -2,7 +2,9 @@
 
 Child projects (QueRyu, DRAgoWing, PythDRagoras, SakAnalytics) do not resolve the Aoi root,
 cycle names or results folders; Aoi resolves them here and passes explicit paths and NPB config
-(``aoi_npb.py``) to the children. ``python aoi_paths.py ask "問い" [queryu.py ask の引数]`` runs QueRyu's
+(``aoi_npb.py``) to the children. The research checks share two helpers here: ``load_ssis`` (an SSIS
+checkout's ``ssislib`` modules) and ``report_checks`` (the OK/FAIL lines and exit code of ``--check``).
+``python aoi_paths.py ask "問い" [queryu.py ask の引数]`` runs QueRyu's
 ask with the resolved ``--results`` / ``--cycle-dir`` and the NPB team table.
 """
 from __future__ import annotations
@@ -61,6 +63,49 @@ def ssis_root() -> Path:
     """The SciSeqInfSuites checkout: AOI_C004_SSIS_ROOT, else AOI_SSIS_ROOT, else Aoi's sibling directory."""
     sibling = Path(__file__).resolve().parent.parent / "SciSeqInfSuites"
     return Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(sibling))))
+
+
+def load_ssis(ssis_root: Path, *names: str, label: str | None = None):
+    """🔬 ``ssislib.<name>`` from an SSIS checkout: ``(module, None)``, or ``(None, why not)``.
+
+    Several names load together and come back as ``{name: module}``; a missing file names every path
+    it looked for. ``label`` (default: the one name) names what failed to import in the reason.
+    """
+    root = Path(ssis_root).resolve()
+    missing = [str(root / "ssislib" / f"{name}.py") for name in names if not (root / "ssislib" / f"{name}.py").is_file()]
+    if missing:
+        return None, "missing SSIS module: " + "; ".join(missing)
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    import importlib
+
+    try:
+        modules = {name: importlib.import_module(f"ssislib.{name}") for name in names}
+    except Exception as exc:  # noqa: BLE001 — the reason is printed as a skip
+        return None, f"failed to load SSIS {label or names[0]}: {exc}"
+    return (modules if len(names) > 1 else modules[names[0]]), None
+
+
+def report_checks(row: dict, checks, *, check: bool = False) -> int:
+    """🧪 One ``OK``/``FAIL`` line per pre-registered ``(id, column, limit[, op])``; 1 when ``check`` and one failed.
+
+    ``op`` is ``<`` (the default), ``==`` or ``>``; a value that is not finite fails. The line names the op
+    only when the check gives one. The failed ids go to stderr.
+    """
+    import math
+
+    failed = []
+    for pid, col, limit, *op in checks:
+        value = row[col]
+        compare = op[0] if op else "<"
+        ok = math.isfinite(value) and (value < limit if compare == "<" else value == limit if compare == "==" else value > limit)
+        print(f"{'OK' if ok else 'FAIL'} {pid} {col}={value:.3e} (limit {limit:g}" + (f", op {compare})" if op else ")"))
+        if not ok:
+            failed.append(pid)
+    if check and failed:
+        print("failed:", ", ".join(failed), file=sys.stderr)
+        return 1
+    return 0
 
 
 def cycle_name(explicit: str | None = None) -> str:

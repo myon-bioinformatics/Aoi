@@ -1,0 +1,54 @@
+registration:
+  round: 1
+  written_at: "2026-12-25T20:10+09:00"
+  seen_before: 三本のショートの題名、説明、字幕だけを見た。動画のコマと、模型の判定結果はまだ見ていない
+  notes[2]: 光ファイバーの長さ 8000 m と屈折率 1.468 は動画の印刷ではなく、模型の数, 模型封印は Letter Sealing ではない
+proposition[8]:
+  - id: T1
+    statement: 起動、LINE、ICカードの宣言順は、後継を辿った歩行と一致する
+    strength: always
+    then[1]{col,op,value}:
+      order_error,<,1e-12
+    falsifier: 宣言順と後継歩行がずれれば順序の定義を見直す
+  - id: T2
+    statement: ロゴの次は SSD 読み込みであり、デスクトップではない。給電の次は精算ではない
+    strength: always
+    then[1]{col,op,value}:
+      skip_error,<,1e-12
+    falsifier: 飛ばした状態が後継として通れば遷移を見直す
+  - id: T3
+    statement: 各ホップの到着時刻はそれまでの遅れの和であり、後の到着は前より早くない
+    strength: always
+    then[1]{col,op,value}:
+      sum_error,<,1e-12
+    falsifier: 到着時刻が遅れの和とずれれば加算を見直す
+  - id: T4
+    statement: v = c / n のとき L / v は n L / c と一致する。L と n は動画の印刷ではない
+    strength: always
+    then[1]{col,op,value}:
+      delay_error,<,1e-12
+    falsifier: 二つの遅れがずれれば媒質の速さの恒等式を見直す
+  - id: T5
+    statement: 速さが同じなら、量が 2 倍になると転送時間も 2 倍になる
+    strength: always
+    then[1]{col,op,value}:
+      rate_error,<,1e-12
+    falsifier: 転送時間が量に比例しなければ量と速さの比を見直す
+  - id: T6
+    statement: 「おはよう」の UTF-8 は 12 バイトで、復号すると同じ文字列に戻る
+    strength: always
+    then[1]{col,op,value}:
+      text_error,<,1e-12
+    falsifier: 往復が同じ文字列に戻らなければ符号化を見直す
+  - id: T7
+    statement: 模型の可逆封印は平文と異なるバイト列を作り、同じ操作で戻る。Letter Sealing ではない
+    strength: always
+    then[1]{col,op,value}:
+      seal_error,<,1e-12
+    falsifier: 封印が平文のままか、戻らなければ可逆操作を見直す
+  - id: T8
+    statement: 字幕の 1000 − 220 は 780 で、780 + 220 は 1000 に戻る
+    strength: always
+    then[1]{col,op,value}:
+      fare_error,<,1e-12
+    falsifier: 残高と運賃の和が元の残高に戻らなければ精算を見直す

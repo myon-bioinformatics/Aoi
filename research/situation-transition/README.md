@@ -37,6 +37,7 @@
 
 ```sh
 python3 -S research/situation-transition/situation_transition_math.py --check
+# 命題ファイル: research/situation-transition/propositions.toon
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

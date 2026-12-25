@@ -6,7 +6,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from dragowing import (B_COND, FIGURE_KINDS, figure_fence_html, figure_fence_spec, figure_fence_text, figure_markdown,
+from dragowing import (B_COND, FIGURE_KINDS, svg_from_data_uri, figure_fence_html, figure_fence_spec, figure_fence_text, figure_markdown,
                        figure_svg, load_overlap)
 
 
@@ -138,7 +138,6 @@ class FigureTextTests(unittest.TestCase):
     def test_dark_ink_adds_a_dark_drawing_to_the_same_image(self):
         """🌗 ``figure_fence_html(..., dark_ink=...)``: one <img> whose SVG holds the plain drawing (byte for byte, shown
         where the image's colour-scheme is light) and the inked one (shown where it is dark). Unset, the HTML is unchanged."""
-        import base64
         ink = "#e6edf3"
         for kind, args in CASES.items():
             with self.subTest(kind=kind):
@@ -152,12 +151,12 @@ class FigureTextTests(unittest.TestCase):
                     self.assertEqual(both, plain)  # 🎞️ a GIF keeps its canvas
                     continue
                 self.assertEqual(both.count("<img "), 1)
-                image = base64.b64decode(re.search(r'src="data:image/svg\+xml;base64,([^"]+)"', both).group(1)).decode()
+                image = svg_from_data_uri(re.search(r'src="(data:image/svg\+xml,[^"]+)"', both).group(1)).decode()
                 light = figure_svg(spec).decode()
                 self.assertTrue(image.startswith(light[:light.rindex("</svg>")]))  # the plain drawing, element for element
                 self.assertIn("@media (prefers-color-scheme:dark){:root>:not(.dw-dark){display:none}}", image)
-                dark = base64.b64decode(re.search(r'<image class="dw-dark" [^>]*href="data:image/svg\+xml;base64,([^"]+)"/></svg>$',
-                                                  image).group(1)).decode()
+                dark = svg_from_data_uri(re.search(r'<image class="dw-dark" [^>]*href="(data:image/svg\+xml,[^"]+)"/></svg>$',
+                                                   image).group(1)).decode()
                 self.assertEqual(dark, figure_svg(figure_fence_spec(body(kind, **args, ink=ink))).decode())
                 self.assertEqual(re.sub(r'src="[^"]*"', "", both), re.sub(r'src="[^"]*"', "", plain))
         with self.assertRaisesRegex(ValueError, "#RRGGBB"):
@@ -182,7 +181,7 @@ class FigureTextTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "Plotly host"):
                         figure_fence_html(body(kind, **args))
                 else:
-                    self.assertIn("data:image/svg+xml;base64,", figure_fence_html(body(kind, **args)))
+                    self.assertIn('src="data:image/svg+xml,%3Csvg ', figure_fence_html(body(kind, **args)))
         for kind, bad in (("xyz", dict(points=[{"x": 0, "y": 0}])), ("xyz", dict(points="0,0,0")),
                           ("structure", dict(graph=[])), ("contact-distance", dict(geometry={"schema": "structure-geometry/1"})),
                           ("region-breakdown", dict(overlap=RECORDED["region-grid"]["overlap"], by="nobody")),
@@ -201,7 +200,7 @@ class FigureTextTests(unittest.TestCase):
         self.assertIn("原価 | relative | -62 | 38", waterfall)
         self.assertIn("営業利益 | total |  | 15", waterfall)
         for kind in FLOWS:
-            self.assertIn("data:image/svg+xml;base64,", figure_fence_html(body(kind, **FLOWS[kind])))
+            self.assertIn('src="data:image/svg+xml,%3Csvg ', figure_fence_html(body(kind, **FLOWS[kind])))
         node = figure_fence_spec(body("sankey", **FLOWS["sankey"]))["data"][0]["node"]
         self.assertEqual(node["label"], ["燃料 100.0", "ボイラ 100.0", "蒸気 88.0", "煙突 12.0"])
         self.assertEqual(figure_fence_spec(body("waterfall", **FLOWS["waterfall"]))["data"][0]["text"], ["100", "-62", "-23", "15"])

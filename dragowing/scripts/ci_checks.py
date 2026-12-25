@@ -86,10 +86,10 @@ def cmd_follow_main_check() -> int:
 
 def cmd_build_ffss_gallery(*, output: Path) -> int:
     """Publish static figures from the existing frozen, verified FFSS records."""
-    from dragowing import FFSS_FIGURES, ffss_figures, read_ffss, write_svg
+    from dragowing import FFSS_FIGURES, _json_structure, ffss_figures, read_ffss, write_svg
 
     source = ROOT / "tests" / "ffss_records.jsonl"
-    receipt = json.loads(source.with_suffix(".source.json").read_text(encoding="utf-8"))
+    receipt = _json_structure().parse_toon(source.with_suffix(".source.toon").read_text(encoding="utf-8"))  # 📜 TOON receipt
     data = source.read_bytes()
     if hashlib.sha256(data).hexdigest() != receipt["sha256"]:
         raise ValueError("FFSS record digest differs from the frozen receipt")

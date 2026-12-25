@@ -259,14 +259,11 @@ class TestGenericLittleBitTest:
 
 
 def test_generic_metrics_are_the_canonical_definitions():
-    import ast
-    names = ("PropositionError", "DataError", "classification_metrics")
+    import pythdragoras
+    from pythlib import propositions
 
-    def defs(path):
-        source = path.read_text(encoding="utf-8")
-        return {n.name: ast.get_source_segment(source, n) for n in ast.parse(source).body if getattr(n, "name", None) in names}
-
-    assert defs(ROOT / "pythdragoras.py") == defs(ROOT / "pythlib" / "propositions.py")
+    for name in ("PropositionError", "DataError", "classification_metrics"):
+        assert getattr(propositions, name) is getattr(pythdragoras, name)
 
 
 def test_apply_exclusions_on_plain_rows_and_on_a_polars_frame():

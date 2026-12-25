@@ -449,13 +449,36 @@ jobs:
             ${{ runner.temp }}/localci-budget.json
             ${{ runner.temp }}/localci-budget-faults.xml
           if-no-files-found: warn
+      # 🐺🎭 The parent's shared action fetches the sentinel and its gate providers from main, then gates and keeps the observation.
+      - name: Fetch the sentinel and its gate providers
+        if: github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true'
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main
+        with:
+          stage: fetch
+          path: .test-deps/sentinel
       - name: Run full local CI
+        id: full_localci
         # Matrix already runs the complete suite on product changes; retain the seeded
         # integration lane on schedule or when the product matrix is not selected.
         if: github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python nagoyaction.py localci run --repeat 10 --seed "${{ github.run_id }}" --strict
+        # 🐺 A hang is stopped at 900 s, before the 40-minute job limit, with its last words kept; the exit code is localci's.
+        run: >-
+          python -S .test-deps/sentinel/erroroadrunner/erroroadrunner.py run --timeout 900 --summary
+          --report-json "$RUNNER_TEMP/localci-sentinel/sentinel.json" --facts-json "$RUNNER_TEMP/localci-sentinel/sentinel-facts.json"
+          --require "finishes=timed_out == false" --require "not_hung=hung == false"
+          --expect "keeps_talking=longest_silence_seconds < 120" --
+          python nagoyaction.py localci run --repeat 10 --seed "${{ github.run_id }}" --strict
+      - name: Gate and preserve the full local CI observation
+        if: ${{ !cancelled() && steps.full_localci.conclusion != 'skipped' }}
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main
+        with:
+          stage: gate
+          path: .test-deps/sentinel
+          observation: ${{ runner.temp }}/localci-sentinel
+          scope: ${{ github.run_id }}/attempt-${{ github.run_attempt }}/full-localci
+          artifact: localci-sentinel
       - name: Run local CI (skip pytest)
         if: github.event_name != 'schedule' && needs.changes.outputs.product_changed == 'true'
         env:

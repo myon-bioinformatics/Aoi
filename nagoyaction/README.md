@@ -253,7 +253,7 @@ python nagoyaction.py localci run --pytest tests/test_localci.py
 
 ## Link checking (`nagoyaction.py linkcheck`)
 
-Pinned tree observations reuse gh_identity, QueRyu, and optional private run-scoped CCCC caching. See [same-input timing](docs/remote-link-timing.md).
+Pinned tree observations reuse gh_identity, QueRyu, and optional private run-scoped CCCC caching.
 
 ```bash
 python nagoyaction/nagoyaction.py linkcheck --help                                 # all flags and exit codes

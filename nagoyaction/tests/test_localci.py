@@ -904,6 +904,24 @@ def test_workflow_delegates_resolution_and_follows_parent_uses_style():
     local_job = _workflow_job(text, "local-ci")
     assert "if: github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true'" in local_job
     assert 'python nagoyaction.py localci run --skip-pytest --seed "${{ github.run_id }}" --strict' in local_job
+    # 🐺🎭 The sentinel wraps the seeded full local CI and returns its exit code; the parent's shared action fetches the
+    # providers, gates the declared propositions and keeps the observation. The skip-pytest lane stays unwrapped.
+    assert local_job.count("uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main") == 2
+    full_if = "        if: github.event_name == 'schedule' || needs.changes.outputs.product_changed != 'true'\n"
+    fetch, full, gate = (local_job.split(f"      - name: {name}\n", 1)[1].split("      - name: ", 1)[0] for name in (
+        "Fetch the sentinel and its gate providers", "Run full local CI", "Gate and preserve the full local CI observation"))
+    assert fetch.startswith(full_if) and "          stage: fetch\n          path: .test-deps/sentinel\n" in fetch
+    assert full.startswith("        id: full_localci\n") and full_if in full and "GITHUB_TOKEN: ${{ github.token }}" in full
+    assert " ".join(full.split("        run: >-\n", 1)[1].split()) == (
+        'python -S .test-deps/sentinel/erroroadrunner/erroroadrunner.py run --timeout 900 --summary'
+        ' --report-json "$RUNNER_TEMP/localci-sentinel/sentinel.json" --facts-json "$RUNNER_TEMP/localci-sentinel/sentinel-facts.json"'
+        ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
+        ' --expect "keeps_talking=longest_silence_seconds < 120" --'
+        ' python nagoyaction.py localci run --repeat 10 --seed "${{ github.run_id }}" --strict')
+    assert gate.startswith("        if: ${{ !cancelled() && steps.full_localci.conclusion != 'skipped' }}\n")
+    assert ("          stage: gate\n          path: .test-deps/sentinel\n          observation: ${{ runner.temp }}/localci-sentinel\n"
+            "          scope: ${{ github.run_id }}/attempt-${{ github.run_attempt }}/full-localci\n          artifact: localci-sentinel\n") in gate
+    assert "erroroadrunner" not in local_job.split("      - name: Run local CI (skip pytest)\n", 1)[1]
     assert "AOI_REF_INPUT:" not in text
     parity = _workflow_job(text, "python-result-parity")
     assert "github.event_name == 'pull_request' || github.event_name == 'push'" in parity

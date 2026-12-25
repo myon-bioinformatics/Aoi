@@ -13,7 +13,7 @@
 | 業務と概念・関係の研究用対応表（TOON） | [mapping.toon](mapping.toon) |
 | 原典の取得・位置付き観測 | [research/observe.py](../observe.py) |
 | ONTOグラフ投影 | [research/project.py](../project.py) |
-| 逆引き・命題・交換形式の検査 | [evaluate.py](evaluate.py)、[pipeline.toml](pipeline.toml) |
+| 逆引き・命題・交換形式の検査 | [research/akita_library_ontology_evaluate.py](../akita_library_ontology_evaluate.py)、[pipeline.toml](pipeline.toml) |
 
 グラフ設計の対象は、次のように整理できる。
 
@@ -283,7 +283,7 @@ python -S aoi.py nagoyaction run research/akita-library-ontology/pipeline.toml \
 固定取得SHAの履歴選択・原本照合から始まる3工程のTOMLであり、新規WFなし。
 通常は標準ライブラリだけの `-S` で動作する。
 既存のRDF環境があれば同じPYTHONPATHで `python`（-Sなし）を使って
-`evaluate.py <観測JSONL> <graph.json> --output-dir <出力先>` を実行する。
+`research/akita_library_ontology_evaluate.py <観測JSONL> <graph.json> --output-dir <出力先>` を実行する。
 DB接続はパイプラインの対象外。公開CIでは原本を使わず、別SHAの合成観測から
 同じ対応表全項目を投影し、実際の正規提供元を呼ぶ。
 

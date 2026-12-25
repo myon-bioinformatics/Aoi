@@ -14,6 +14,12 @@
   python research/unitcalc/unitcalc.py --steps "2 m^2 ^ (1/2)" # 近似の途中式も出す
   printf '1 kWh -> J\n7 h // 2 h\n' | python research/unitcalc/unitcalc.py   # 式が無ければ 1 行 1 式で標準入力
 
+単位付き算出工房の入口（SSIS・FFSS の関数を単位つきで呼ぶ。名前の末尾 length_m, speed_mps を単位として読む）:
+  python research/unitcalc/unitcalc.py --names heat_capacity_j_per_kg_k         # 🏷 名前 → 単位と SI 基本単位の次元
+  python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'
+  python research/unitcalc/unitcalc.py --survey SSIS=../SciSeqInfSuites FFSS=../FluidFullSpeedSimulation   # 🔎 使われている単位
+  python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites --sweep ssislib  # 🧹 全関数を既定値と SI 基本単位で呼び比べる
+
 終了コード（docs/propositions.md の 64 以上＝システム側の失敗に合わせる）:
   0 = 計算できた（近似の δ は出力に出る。終了コードでは区別しない）
   65 = 入力の誤り（構文・未知の単位・次元違反・0 での割り算など）  66 = 式がない  70 = 内部の不変条件が破れた
@@ -281,6 +287,25 @@ def _root(x, q):
     return Q(-m if neg else m, r, d, _nn(x.n, (note,)))
 
 
+def _pi():
+    """π の誤差球。Machin の式 16·atan(1/5) − 4·atan(1/239) を整数の割り算だけで足し、切り捨てた分を半径に数える。"""
+    sh = PREC + 16
+
+    def atan_inv(x):
+        t = total = (1 << sh) // x
+        k = 0
+        while t:
+            t //= x * x
+            k += 1
+            total += -(t // (2 * k + 1)) if k & 1 else t // (2 * k + 1)
+        return total, 2 * k + 1                    # 各項の切り捨ては 2 未満、打ち切った残りは 1 未満
+
+    (a, ea), (b, eb) = atan_inv(5), atan_inv(239)
+    note = 'π: 16·atan(1/5) − 4·atan(1/239)（Machin）を 2^-%d 刻みで足した → 真の値 ∈ [%d, %d]/2^%d' % (
+        sh, 16 * a - 4 * b - 16 * ea - 4 * eb, 16 * a - 4 * b + 16 * ea + 4 * eb, sh)
+    return Q(F(16 * a - 4 * b, 1 << sh), F(16 * ea + 4 * eb, 1 << sh), DIM0, (note,))
+
+
 class Eq:
     """左辺 = 右辺（式の形だけ。次元と値の確認は run が行う）。"""
     __slots__ = ('l', 'r')
@@ -312,6 +337,9 @@ TABLE = [
     ('min', 60, dict(s=1), 0), ('h', 3600, dict(s=1), 0), ('d', 86400, dict(s=1), 0),
     ('in', F('0.0254'), dict(m=1), 0), ('ft', F('0.3048'), dict(m=1), 0), ('yd', F('0.9144'), dict(m=1), 0),
     ('mi', F('1609.344'), dict(m=1), 0), ('lb', F('0.45359237'), dict(kg=1), 0),
+    # SSIS・FFSS の名前に出る単位（--survey で数えた）。yr はユリウス年（両方とも 365.25 d で計算している）
+    ('angstrom', F(1, 10 ** 10), dict(m=1), 0), ('M', 1000, dict(mol=1, m=-3), 1), ('Eq', 1, dict(mol=1), 1),
+    ('yr', 31557600, dict(s=1), 0),
 ]
 # SI 2019 の定義値（厳密）。名前は単位と衝突しないよう添字つき。R_gas と F_Far は定義値の積で、これも厳密
 CONSTS = [
@@ -320,7 +348,7 @@ CONSTS = [
     ('q_e', F('1.602176634e-19'), dict(A=1, s=1)), ('g_n', F('9.80665'), dict(m=1, s=-2)),
     ('T_0', F('273.15'), dict(K=1)),                              # 0 °C の定義（温度の値。差ではない）
 ]
-SYN = {'\u03a9': 'ohm', '\u2126': 'ohm', 'l': 'L'}
+SYN = {'\u03a9': 'ohm', '\u2126': 'ohm', 'l': 'L', '\u00c5': 'angstrom', '\u212b': 'angstrom', '\u03c0': 'pi'}
 AFFINE = ('degC', '°C', '℃', 'degF', '°F', '℉')
 ALIAS_ORDER = ('J', 'N', 'Pa', 'W', 'C', 'V', 'F', 'ohm', 'S', 'Wb', 'T', 'H', 'Hz')   # 次元の呼び名（同じ次元は先勝ち）
 SUP = str.maketrans('0123456789-', '⁰¹²³⁴⁵⁶⁷⁸⁹⁻')
@@ -342,6 +370,8 @@ class Reg:
             s.t[sym] = (Q(k, Z, s.dim(**ex)), False)
         s.t['R_gas'] = (s.t['N_A'][0] * s.t['k_B'][0], False)
         s.t['F_Far'] = (s.t['N_A'][0] * s.t['q_e'][0], False)
+        s.t['pi'] = (_pi(), False)                          # 無理数なので誤差球。deg = π/180 rad も同じ球に載る
+        s.t['deg'] = (s.t['pi'][0] / 180, False)
         s.alias = {}
         for sym in ALIAS_ORDER:
             s.alias.setdefault(s.t[sym][0].d, sym)
@@ -720,6 +750,413 @@ def run(text, reg, sig=15, steps=False):
     return lines, rec
 
 
+# ---- 名前の単位 ------------------------------------------------------------------------------------------
+# SSIS・FFSS は引数名と戻り値のキーの末尾に単位を書く（length_m, speed_mps, heat_capacity_j_per_kg_k）。
+# name_unit はその並びを単位の式に読む。per の前が分子・後ろが分母。per がなければ先頭が分子・残りが分母
+# （j_mol_k = J/(mol·K)）で、積など別の読みになる並びは _PRODUCT に置く。1 文字の単位（k, a, n …）は係数や個数の名前でも
+# あるので、語幹に合う語があるときだけ単位として読む（spring_k は K ではない）。読めない名前は None。
+_STRONG = dict(
+    kg='kg', mol='mol', mm='mm', cm='cm', km='km', nm='nm', um='um', pm='pm', fm='fm', mg='mg', ug='ug', ng='ng', kt='kt',
+    ms='ms', us='us', ns='ns', sec='s', mmol='mmol', umol='umol', nmol='nmol', pmol='pmol', fmol='fmol',
+    hz='Hz', khz='kHz', mhz='MHz', ghz='GHz', pa='Pa', kpa='kPa', mpa='MPa', gpa='GPa', hpa='hPa', atm='atm', torr='Torr',
+    mmhg='mmHg', ohm='ohm', wb='Wb', ev='eV', kev='keV', mev='MeV', gev='GeV', kj='kJ', kw='kW', mw='MW', gw='GW',
+    mv='mV', kv='kV', ma='mA', ml='mL', dl='dL', ul='uL', deg='deg', rad='rad', sr='sr', angstrom='angstrom',
+    cal='cal', kcal='kcal', wh='Wh', kwh='kWh', pct='pct', percent='pct', ppm='ppm', meq='mEq', amu='u',
+    mps='m/s', mps2='m/s^2', bpm='1/min', yr='yr', years='yr', min='min', day='d', days='d')
+_SINGLE = dict(                                   # 1 文字: (単位, 並びの先頭に立つとき語幹に要る語)
+    m=('m', r'.'), s=('s', r'.'), j=('J', r'.'),
+    g=('g', r'^(mass|removed|capacity|solids|glycogen|glucose|intake|nitrified|unconverted|amount|basis|in|load|biomass'
+            r'|substrate|productivity|flow)$'),
+    k=('K', r'^(temp\w*|t\d*|dt|cold|hot|env|environment|depression|elevation|change|wall|ambient|crit|lapse|grad|kb|kf)$'),
+    a=('A', r'^(current\w*|i\d*|ext|motor|density|exchange)$'), c=('C', r'^(charge\d*|q\d*|density|coefficient|specific)$'),
+    v=('V', r'^(voltage|emf|potential|overpotential|v\d*|cathode|anode|hysteresis|thevenin|source|supply|bridge|ground'
+            r'|field|e|ey|amplitude|eps)$'),
+    n=('N', r'^(force|load|drag|lift|tension|weight|thrust|stiffness|spring|moment|torque|motor|viscous|damping|gas|k'
+            r'|coupling)$'),
+    w=('W', r'^(power|delivered|loss|luminosity|dissipation|prefactor|cold|hot|work|rate|flux|solar|flow|exitance|radiance'
+            r'|heat|conductance|conductivity|ua|olr|absorbed|emitted|radiogenic|specific|in|error)$'),
+    f=('F', r'^(capacitance\w*|c\d*|permittivity)$'), t=('T', r'^(field|b|magneton|moment|rate)$'),
+    h=('h', r'^(time|life|interval|period|duration|residence|tau|target)$'),
+    l=('L', r'^(volume|vol|water|blood|plasma|output|mol|mmol|meq|mg|g|ml|conc\w*|molarity|co2|o2|ks|in|biomass|substrate'
+            r'|ventilation|return|clearance|gfr|flow|aeration|gap|capacity|solubility|urea|strength|beta|c|acid|base|h|ion'
+            r'|excess|slope|absorptivity)$'))
+_CONC = (r'^(conc|concentration|denaturant|bicarbonate|co2|ligand|receptor|complex|inhibitor|substrate|binding|ic50|k[dim]|c0'
+         r'|cl|na|plus|minus|ha|anode|cathode|synthesis|solubility)$')            # この語幹なら m は M（mol/L）
+_LENGTH = r'^(pupil|length|radius|diameter|width|height|depth|thickness|distance|gap|size|step)$'
+_CELSIUS = r'^(temp\w*|cold|hot|outdoor|indoor|room|evap|cond|comp|warming|metal|maximum|minimum|lapse|gas|stages)$'
+_NOT_UNIT = dict(m=r'^(alpha|gamma|omega|order|magnitude|ratio|e|corr)$', s=r'^(reflectance|transmittance|mu|inn|pos|prefactor)$',
+                 j=r'^(det|dt)$', ml=r'^(quantum|mu)$', deg=r'^receptor$')
+_LEAD = dict.fromkeys(('yr', 'years', 'day', 'days'), r'^(age|time|tau|t|synodic|interval|life|error|per)$')
+_LEAD['min'] = r'^(duration|lap|time|residence|transit)$'                          # それ以外の _min は最小値
+# 1 文字だけの並びは、この表にあって語幹が合うときだけ「分子/分母」と読む（tau_m_s は τ_m [s]）
+_PAIRS = {'m_s': r'^(speed|velocity|v|before|after|rate)$', 'j_k': r'.', 'j_t': r'.', 'w_k': r'.', 'v_m': r'field',
+          'n_m': r'.', 'j_s': r'.', 'c_m': r'dipole', 's_m': r'conductivity', 'v_k': r'seebeck', 'k_m': r'lapse|grad',
+          'a_s': r'dt', 't_s': r'rate', 'g_s': r'flow', 't_h': r'steam', 'g_l': r'biomass|substrate|ks|in', 'w_m_k': r'.',
+          'n_m_a': r'.', 'n_m_s': r'.', 'n_s_m': r'.', 'g_l_h': r'.'}
+_PRODUCT = {'kg_m2': 'kg*m^2', 'kg_m2_s': 'kg*m^2/s', 'kg_mps': 'kg*m/s', 'pa_s': 'Pa*s', 'j_s': 'J*s', 'ohm_m': 'ohm*m',
+            'ohm_cm': 'ohm*cm', 'ohm_cm2': 'ohm*cm^2', 'c_m': 'C*m', 'n_m_a': 'N*m/A', 'n_m_s': 'N*m*s', 'n_s_m': 'N*s/m',
+            'mg_h': 'mg*h', 'mmhg_s_ml': 'mmHg*s/mL', 'mmhg_min_l': 'mmHg*min/L', 'kg2_m4_s2': 'kg^2*m^4/s^2',
+            'k_kg_mol': 'K*kg/mol', 's_m': 'S/m', 't_h': 't/h'}
+_POW = re.compile(r'^(m|s|k|cm|mm|nm|um|km|mol|kg|rad|pa)([2-6])$')
+
+
+def _name_tok(t, stem, lead, run=()):
+    """名前の 1 トークンを単位に読む。読めなければ None。lead は並びの先頭、run は 2 トークン以上の並び。"""
+    m = _POW.match(t)
+    if m:
+        if t == 'm3' and lead and stem[-1] == 'density':
+            return '1/m^3'                                     # 個数密度（electron_density_m3）
+        base = _name_tok(m.group(1), stem, lead)
+        return base and '%s^%s' % (base, m.group(2))
+    last = stem[-1]
+    hit = lambda rx: any(re.search(rx, x) for x in stem)       # noqa: E731
+    if t == 'mm' and not hit(_LENGTH) or t == 'nm' and hit(_CONC):
+        return t[0] + 'M'                                      # 濃度（km_mm は Km [mM]、ic50_nm は nM）
+    if t == 'nm' and lead and hit(r'^(moment|torque|torsion|rigidity)$'):
+        return 'N*m'
+    if t == 'pa' and last == 'current':
+        return 'pA'
+    if t in ('ms', 'ns') and hit(r'conductance|^g$'):
+        return t[0] + 'S'
+    if t == 'km' and lead and run or t in _LEAD and lead and not re.search(_LEAD[t], last):
+        return None
+    if lead and t in _NOT_UNIT and (re.search(_NOT_UNIT[t], last) or t == 's' and 'yield' in stem):
+        return None
+    if t in _STRONG:
+        return _STRONG[t]
+    if t not in _SINGLE:
+        return None
+    unit, noun = _SINGLE[t]
+    if t == 'h' and hit(r'^(inductance\d*|mutual)$'):
+        return 'H'
+    if not lead:
+        return unit
+    if run and t == 'm':                                       # tau_m_s は τ_m [s]、g_m_s2 は g [m/s²]
+        return 'm' if hit(_PAIRS['m_s']) or run[1] == 's2' else None
+    if run and t == 's':
+        return 'S' if hit(r'conductiv|conductance') else None
+    if t == 'c' and hit(_CELSIUS) and not hit(r'^(charge\d*|q\d*|density)$'):
+        return 'degC'
+    if t == 'm' and (re.search(_CONC, last) or stem[0] == 'c' and len(stem) == 2):
+        return 'M'
+    if t == 's' and (last == 'conductance' or stem[0] == 'g' and len(stem) <= 2):
+        return 'S'
+    return unit if hit(noun) else None
+
+
+def name_unit(name):
+    """名前の末尾を単位の式に読む。戻り値は (単位の式, 語幹) か None。式は unitcalc の構文（degC と u は表にない）。"""
+    t = name.lower().split('_')
+    k = t.index('per') if 'per' in t[1:-1] else 0              # 名前まるごとが単位（fmol_per_ml, mmol_per_l）
+    whole = k and all(x in _STRONG for x in t[:k]) and all(x in _STRONG or x in _SINGLE or _POW.match(x) for x in t[k + 1:])
+    for i in range(0 if whole else 1, len(t)):                 # 語幹を 1 語以上残し、長い並びから試す
+        stem, run = t[:i] or [''], t[i:]
+        k = run.index('per') if 'per' in run else len(run)
+        num, den, bare = run[:k], run[k + 1:], k == len(run)
+        if (not stem[-1] and i) or (not bare and not den) or 'per' in den:
+            continue
+        key = '_'.join(run)
+        if len(run) == 1 and run[0] in _SINGLE and not any(len(x) > 1 or x in 'tivqcebglxyzr' for x in stem):
+            continue                                           # n_k, m_a のような 1 文字どうしは単位と読まない
+        if bare and len(run) > 1 and all(x in _SINGLE for x in run) and not (
+                key in _PAIRS and any(re.search(_PAIRS[key], x) for x in stem)):
+            continue
+        if bare and key not in _PRODUCT and (any(x in ('mps', 'mps2') for x in run[1:])
+                                             or any('_'.join(run[j:]) in _PRODUCT for j in range(1, len(run)))):
+            continue                                           # v_cm_mps は v_cm [m/s]、i_cm_kg_m2 は I_cm [kg·m²]
+        us = [_name_tok(x, stem, j == 0 and not (bare and key in _PAIRS), run[1:] and run) for j, x in enumerate(num)]
+        ds = [_name_tok(x, stem + ['per'], False) for x in den]
+        if None in us or None in ds:
+            continue
+        if bare and key in _PRODUCT:
+            return _PRODUCT[key], '_'.join(stem)
+        if bare and key == 'n_m':
+            us = ['N*m'] if re.search(r'moment|torque', stem[-1]) else ['N/m']
+        elif bare:
+            us, ds = us[:1], us[1:]
+        if stem[-1] == '1' and len(run) == 1:
+            us, ds = [], us                                    # wavenumber_1_m は 1/m
+        expr = '*'.join(us) or '1'
+        if ds:
+            expr += '/' + (ds[0] if len(ds) == 1 else '(%s)' % '*'.join(ds))
+        return expr, '_'.join(stem)
+    return None
+
+
+def unit_of(expr, reg):
+    """名前から読んだ単位の式を量にする。degC は差としては K と同じなので K で読む（原点のずれは call が引く）。"""
+    return evaluate(expr.replace('degC', 'K'), reg)[0]
+
+
+def _names_in(path):
+    """Python ソース 1 つを AST で読み（import しない）、関数ごとの (関数名, 引数名と戻り値の辞書のキー) を返す。"""
+    import ast
+    with open(path, encoding='utf-8') as f:
+        tree = ast.parse(f.read())
+    for fn in ast.walk(tree):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        names = {x.arg for x in fn.args.posonlyargs + fn.args.args + fn.args.kwonlyargs}
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Dict):
+                names.update(k.value for k in node.keys if isinstance(k, ast.Constant) and isinstance(k.value, str))
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'dict':
+                names.update(kw.arg for kw in node.keywords if kw.arg)
+        yield fn.name, names
+
+
+def _head(root):
+    """フォルダの git の HEAD（40 桁）。git の管理下でなければ None。どの時点を数えたかを残すために読む。"""
+    import os
+    try:
+        with open(os.path.join(root, '.git', 'HEAD'), encoding='ascii') as f:
+            head = f.read().strip()
+        if not head.startswith('ref: '):
+            return head
+        ref = head[5:]
+        if os.path.exists(os.path.join(root, '.git', ref)):
+            with open(os.path.join(root, '.git', ref), encoding='ascii') as f:
+                return f.read().strip()
+        with open(os.path.join(root, '.git', 'packed-refs'), encoding='ascii') as f:
+            return next((ln.split()[0] for ln in f if ln.strip().endswith(' ' + ref)), None)
+    except OSError:
+        return None
+
+
+def survey(sources, reg):
+    """使われている単位を数える。sources は {ラベル: フォルダ}。vendor・tests は読まない（他所の写しと検査のため）。
+
+    単位ごとに、名前の数（ラベル別・重複なし）、SI 基本単位での次元、SI に対する倍率（1 なら SI 基本単位の組み合わせ
+    そのもの）を返す。並びは SI 基本単位 → すべてのラベルで使われている単位 → 名前の数の多い順。"""
+    import os
+    seen, info = {}, {}
+    for label, root in sources.items():
+        files = funcs = 0
+        names = set()
+        for folder, dirs, fs in os.walk(root):
+            dirs[:] = sorted(d for d in dirs if d not in ('vendor', 'tests', 'node_modules') and not d.startswith('.'))
+            for f in sorted(fs):
+                if not f.endswith('.py') or f.startswith('test_'):
+                    continue
+                try:
+                    found = list(_names_in(os.path.join(folder, f)))
+                except (SyntaxError, UnicodeDecodeError, RecursionError):
+                    continue
+                files += 1
+                funcs += len(found)
+                for _fn, ns in found:
+                    names |= ns
+        hit = {n: name_unit(n) for n in names}
+        for n, h in hit.items():
+            if h:
+                seen.setdefault(h[0], {}).setdefault(label, set()).add(n)
+        info[label] = {'commit': _head(root), 'files': files, 'functions': funcs, 'names': len(names),
+                       'with_unit': sum(1 for h in hit.values() if h)}
+    rows = []
+    for unit, by in seen.items():
+        row = {'unit': unit, 'dim': None, 'factor': None, 'names': sum(len(v) for v in by.values())}
+        try:
+            q = unit_of(unit, reg)
+            row['dim'], row['factor'] = reg.dim_str(q.d), _fs(q.m) if not q.r else '≈' + _bound(q.m, True)
+        except CalcError:
+            pass                                               # 表にない単位（u など）。dim が None のまま残る
+        row.update({label: len(by.get(label, ())) for label in sources})
+        row['examples'] = ' '.join(sorted(set().union(*by.values()))[:3])
+        rows.append(row)
+    base = {b: i for i, b in enumerate(('m', 'kg', 's', 'A', 'K', 'mol', 'cd'))}
+    rows.sort(key=lambda r: (base.get(r['unit'], 9), -sum(1 for label in sources if r[label]), r['factor'] != '1',
+                             -r['names'], r['unit']))
+    return {'sources': info, 'units': rows}
+
+
+# ---- 関数を単位つきで呼ぶ ----------------------------------------------------------------------------------
+def _argument(name, text, reg, like=None):
+    """引数 1 つ。名前に単位があれば、式をその単位へ厳密に換算してから float にする（次元が違えば止まる）。
+
+    like は関数側の既定値。既定値が整数で換算後も整数なら int のまま渡す（整数で数えるモデルを float にしない）。"""
+    def number(v):
+        return int(v) if isinstance(like, int) and not isinstance(like, bool) and v.denominator == 1 else float(v)
+
+    hit = name_unit(name)
+    if text in ('true', 'false'):
+        return text == 'true'
+    try:
+        x, tgt, _ = evaluate(text, reg)
+    except CalcError:
+        if hit:
+            raise
+        return text                                            # 単位のない引数の文字（mode=open など）はそのまま渡す
+    if isinstance(x, Eq) or tgt is not None:
+        raise CalcError('%s: 引数は量で書く（= や -> は使えない）' % name)
+    if not hit:
+        if x.d != DIM0:
+            raise CalcError('🧭 %s は単位のない引数（%s が付いている）' % (name, reg.dim_str(x.d)))
+        return int(x.m) if x.m.denominator == 1 and not x.r and re.fullmatch(r'\s*-?\d+\s*', text) else number(x.m)
+    unit = unit_of(hit[0], reg)
+    if re.fullmatch(r'[\d\s.eE+*/()^-]+', text):
+        return number(x.m)                                     # 数だけなら、名前の単位での値として読む（angle_deg=30）
+    if x.d != unit.d:
+        raise CalcError('🧭 %s: %s ≠ %s（%s）' % (name, reg.dim_str(x.d), reg.dim_str(unit.d), hit[0]))
+    if hit[0] == 'degC':
+        x = x - reg.t['T_0'][0]                                # K で書いた温度から 0 °C の定義値を引く
+    return number((x / unit).m)
+
+
+def call(fn, args, reg):
+    """関数を単位つきで呼ぶ。args は {引数名: 式の文字列}。戻り値は (行, 辞書)。
+
+    引数は名前の単位（length_m なら m）へ厳密に換算して float で渡す。戻り値（辞書か数）には名前の単位を付け、
+    SI 基本単位での次元と、SI での値を添える。関数の中は float の計算なので、結果は ≈ で出す（δ は出せない）。"""
+    import inspect
+    like = {k: p.default for k, p in inspect.signature(fn).parameters.items()}
+    kw = {k: _argument(k, v, reg, like.get(k)) for k, v in args.items()}
+    try:
+        out = fn(**kw)
+    except Exception as e:                                     # noqa: BLE001  呼んだ先の失敗は入力の誤りとして返す
+        raise CalcError('%s: %s: %s' % (fn.__name__, type(e).__name__, e)) from None
+
+    def flat(key, val):                                        # 入れ子の辞書は 親.子 の名前で 1 行ずつ
+        if isinstance(val, dict) and val and all(isinstance(k, str) for k in val):
+            for k, v in val.items():
+                yield from flat('%s.%s' % (key, k) if key else k, v)
+        else:
+            yield key, val
+    lines = ['▸ %s(%s)' % (fn.__name__, ', '.join('%s=%s' % (k, v) for k, v in kw.items()))]
+    rows = []
+    doc = re.search(r'\[([^\]\n]{1,24})\]', (fn.__doc__ or '').split('\n')[0])   # 数を返す関数は docstring の [J/mol]
+    for key, val in (flat('', out) if isinstance(out, dict) and out else [(fn.__name__, out)]):
+        hit = next((h for h in map(name_unit, reversed(key.split('.'))) if h), None)   # 子に単位がなければ親の名前（stages_c.out）
+        hit = hit or (doc and not isinstance(out, dict) and (doc.group(1), key))
+        row = {'name': key, 'value': val, 'unit': None, 'dim': None, 'si': None}
+        nums = val if isinstance(val, (list, tuple)) else [val]
+        real = bool(nums) and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in nums)
+        if hit and real:
+            try:
+                unit = unit_of(hit[0], reg)
+                row.update(unit=hit[0], dim=reg.dim_str(unit.d))
+                if hit[0] == 'degC':
+                    row['si'] = [v + 273.15 for v in nums]
+                elif unit.m != 1:
+                    row['si'] = [v * float(unit.m) for v in nums]
+            except CalcError:
+                row['unit'] = hit[0]                           # 表にない単位は名前だけ添える
+        shown = ', '.join('%.12g' % v for v in nums[:6]) + (' …（%d 個）' % len(nums) if len(nums) > 6 else '') if real else repr(val)[:60]
+        text = '  %s %s %s' % (key, '≈' if real and any(isinstance(v, float) for v in nums) else '=', shown)
+        if row['unit']:
+            text += ' ' + row['unit']
+        if row['si']:
+            text += '  = %s SI' % ', '.join('%.12g' % v for v in row['si'][:6])
+            row['si'] = row['si'] if isinstance(val, (list, tuple)) else row['si'][0]
+        if row['dim']:
+            text += '  🧭 %s' % row['dim']
+        lines.append(text)
+        rows.append(row)
+    return lines, {'ok': True, 'call': fn.__name__, 'args': kw, 'results': rows}
+
+
+def _load(spec, paths):
+    """'モジュール:関数'（関数を省けばモジュール）を読み込む。paths（兄弟リポジトリの checkout など）を探索先の先頭に足す。"""
+    import importlib
+    mod, _, name = spec.partition(':')
+    sys.path[:0] = [p for p in paths if p not in sys.path]
+    try:
+        m = importlib.import_module(mod)
+        return getattr(m, name) if name else m
+    except (ImportError, AttributeError) as e:
+        raise CalcError('読み込めない: %s（%s）' % (spec, e)) from None
+
+
+def sweep(pkg, reg, limit=10.0):
+    """パッケージの公開関数のうち、全引数に既定値があるものを総当たりで呼ぶ（工房がどこまで届くかの実測）。
+
+    関数ごとに 2 回呼ぶ。1 回目は既定値のまま。2 回目は、名前に単位のある数の引数をすべて SI 基本単位の式
+    （既定値 × 倍率の厳密な分数）に書き直し、call と同じ換算を通す。戻り値が 1 回目と違えば different に残す。
+    1 回の呼び出しは limit 秒まで（時間切れと例外は failed に残し、合格には数えない）。標準入力は空にして呼ぶ
+    （入力を待つ関数で止まらないように）。"""
+    import importlib
+    import inspect
+    import os
+    import pkgutil
+    import signal
+
+    def timed(f):
+        if not hasattr(signal, 'setitimer'):
+            return f()
+        old = signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError('%g 秒を超えた' % limit)))
+        signal.setitimer(signal.ITIMER_REAL, limit)
+        try:
+            return f()
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, old)
+
+    stat = dict(modules=0, functions=0, called=0, with_unit=0, si_functions=0, si_args=0, same=0)
+    failed, different, units = [], [], set()
+    stdin, sys.stdin = sys.stdin, open(os.devnull, encoding='utf-8')
+    try:
+        _sweep(pkg, reg, timed, stat, failed, different, units)
+    finally:
+        sys.stdin.close()
+        sys.stdin = stdin
+    stat.update(units=len(units), failed=failed, different=different)
+    return stat
+
+
+def _sweep(pkg, reg, timed, stat, failed, different, units):
+    import importlib
+    import inspect
+    import pkgutil
+    for info in sorted(pkgutil.iter_modules(pkg.__path__), key=lambda m: m.name):
+        if info.name.startswith('_'):
+            continue
+        try:
+            mod = importlib.import_module(pkg.__name__ + '.' + info.name)
+        except Exception as e:                                 # noqa: BLE001  他所のコードの失敗は記録して次へ
+            failed.append([info.name, 'import: %r' % e])
+            continue
+        stat['modules'] += 1
+        for name, fn in sorted(vars(mod).items()):
+            if name.startswith('_') or name == 'main' or not inspect.isfunction(fn) or fn.__module__ != mod.__name__:
+                continue
+            ps = list(inspect.signature(fn).parameters.values())
+            if not ps or any(p.default is p.empty or p.kind not in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY) for p in ps):
+                continue
+            stat['functions'] += 1
+            where, args = '%s:%s' % (info.name, name), {}
+            for p in ps:
+                hit = name_unit(p.name)
+                if not hit or isinstance(p.default, bool) or not isinstance(p.default, (int, float)) or p.default != p.default \
+                        or p.default in (float('inf'), float('-inf')):
+                    continue
+                try:
+                    unit = unit_of(hit[0], reg)
+                except CalcError:
+                    continue
+                if unit.r or unit.d == DIM0:
+                    continue                                   # deg・rad・pct は次元がないので書き直さない
+                v = F(p.default) * unit.m + (reg.t['T_0'][0].m if hit[0] == 'degC' else 0)
+                args[p.name] = '(%d/%d) %s' % (v.numerator, v.denominator, reg.dim_str(unit.d))
+                units.add(hit[0])
+            try:
+                rec = timed(lambda: call(fn, {}, reg))[1]
+                stat['called'] += 1
+                got = [r['unit'] for r in rec['results'] if r['dim']]
+                stat['with_unit'] += bool(got)
+                units.update(got)
+                if args:
+                    base = timed(fn)
+                    like = {p.name: p.default for p in ps}
+                    out = timed(lambda: fn(**{k: _argument(k, v, reg, like[k]) for k, v in args.items()}))
+                    stat['si_functions'] += 1
+                    stat['si_args'] += len(args)
+                    if repr(out) == repr(base):
+                        stat['same'] += 1
+                    else:
+                        different.append(where)
+            except (Exception, SystemExit) as e:               # noqa: BLE001
+                failed.append([where, '%s: %s' % (type(e).__name__, str(e)[:80])])
+
+
 # ==== 速さの目安（--benchmark）
 # unitcalc の速さの目安。標準ライブラリのみ。時間の閾値は置かない（機械の負荷で変わる小規模測定）。
 #
@@ -763,6 +1200,35 @@ def benchmark():
         print('%-52s %10.0f ns/op' % (r['name'], r['ns_median']), file=sys.stderr)
 
 
+def _name_line(name, reg):
+    hit = name_unit(name)
+    if not hit:
+        raise CalcError('🏷 %s: 末尾に単位がない' % name)
+    try:
+        dim = reg.dim_str(unit_of(hit[0], reg).d)
+    except CalcError:
+        dim = None                                             # 読めたが表にない単位（u など）
+    rec = {'ok': True, 'name': name, 'stem': hit[1], 'unit': hit[0], 'dim': dim}
+    return ['🏷 %s → %s  🧭 %s' % (name, hit[0], dim or '表にない単位')], rec
+
+
+def _main_survey(args):
+    sources = {}
+    for x in args:
+        label, _, root = x.rpartition('=')
+        sources[label or root.rstrip('/').rsplit('/', 1)[-1]] = root
+    if not sources:
+        print('❌ フォルダがない')
+        return 66
+    res = survey(sources, Reg())
+    print(json.dumps(res, ensure_ascii=False))
+    labels = list(sources)
+    print('%-22s %-24s %s' % ('単位', '🧭 SI 基本単位', ' '.join('%6s' % x[:6] for x in labels)), file=sys.stderr)
+    for r in res['units']:
+        print('%-22s %-24s %s' % (r['unit'], r['dim'] or '（表にない）', ' '.join('%6d' % r[x] for x in labels)), file=sys.stderr)
+    return 0
+
+
 def main(argv=None, stdin=None):
     ap = argparse.ArgumentParser(description='単位付きの厳密計算（式は引用符で囲む）')
     ap.add_argument('expr', nargs='*')
@@ -773,10 +1239,17 @@ def main(argv=None, stdin=None):
     ap.add_argument('--steps', action='store_true', help='近似の途中式を出す')
     ap.add_argument('--json', action='store_true', help='1 式 1 行の JSON')
     ap.add_argument('--benchmark', action='store_true', help='⏱ 速さの目安（JSON、表は stderr）')
+    ap.add_argument('--names', action='store_true', help='🏷 引数を名前として読み、末尾の単位と次元を出す 例: --names length_m')
+    ap.add_argument('--call', metavar='MODULE:FUNC', help="🧪 関数を単位つきで呼ぶ。引数は 名前=式 例: --call m:f 'length_m=50 cm'")
+    ap.add_argument('--sweep', metavar='PACKAGE', help='🧹 パッケージの関数を総当たりで、既定値と SI 基本単位の引数で呼び比べる（JSON）')
+    ap.add_argument('--path', action='append', default=[], metavar='DIR', help='--call・--sweep の import の探索先（複数可）')
+    ap.add_argument('--survey', action='store_true', help='🔎 引数を [ラベル=]フォルダ として読み、使われている単位を数える（JSON、表は stderr）')
     a = ap.parse_args(argv)
     if a.benchmark:
         benchmark()
         return 0
+    if a.survey:
+        return _main_survey(a.expr)
     global PREC
     PREC = a.bits
     reg, code = Reg(), 0
@@ -796,14 +1269,35 @@ def main(argv=None, stdin=None):
     except CalcError as e:
         print(json.dumps({'ok': False, 'error': str(e)}, ensure_ascii=False) if a.json else '❌ %s' % e)
         return 65
-    exprs = [' '.join(a.expr).strip()] if a.expr else [ln.strip() for ln in (stdin or sys.stdin) if ln.strip() and not ln.lstrip().startswith('#')]
+    if a.sweep:
+        try:
+            res = sweep(_load(a.sweep, a.path), reg)
+        except CalcError as e:
+            print('❌ %s' % e)
+            return 65
+        print(json.dumps(res, ensure_ascii=False))
+        return 70 if res['different'] else 0
+    if a.call:
+        exprs = ['%s %s' % (a.call, ' '.join(a.expr))]
+    elif a.names:
+        exprs = list(a.expr)
+    else:
+        exprs = [' '.join(a.expr).strip()] if a.expr else [ln.strip() for ln in (stdin or sys.stdin) if ln.strip() and not ln.lstrip().startswith('#')]
     exprs = [e for e in exprs if e]
     if not exprs:
         print('❌ 式がない')
         return 66
     for text in exprs:
         try:
-            lines, rec = run(text, reg, a.digits, a.steps)
+            if a.call:
+                bad = [x for x in a.expr if '=' not in x]
+                if bad:
+                    raise CalcError('引数は 名前=式 で書く: %s' % bad[0])
+                lines, rec = call(_load(a.call, a.path), dict(x.split('=', 1) for x in a.expr), reg)
+            elif a.names:
+                lines, rec = _name_line(text, reg)
+            else:
+                lines, rec = run(text, reg, a.digits, a.steps)
         except CalcError as e:
             lines, rec, code = ['❌ %s' % e], {'ok': False, 'expr': text, 'error': str(e)}, 65
         except AssertionError as e:
@@ -811,7 +1305,7 @@ def main(argv=None, stdin=None):
         if a.json:
             print(json.dumps(rec, ensure_ascii=False))
         else:
-            if not a.expr:
+            if not a.expr and not a.call:
                 print('▸ %s' % text)
             print('\n'.join(lines))
     return code

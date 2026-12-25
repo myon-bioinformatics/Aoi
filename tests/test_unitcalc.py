@@ -625,3 +625,260 @@ def test_large_display_remainder_does_not_change_global_limit(capsys):
 def test_definition_rejects_equation_without_exception(capsys):
     code, out = cli(['--json', '-D', 'foo=1 m = 1 m', '1 foo'], capsys)
     assert code == 65 and not json.loads(out)['ok']
+
+
+# ---- π・deg と、SSIS・FFSS が使う単位 ------------------------------------------------------------------------
+PI_100 = F("3.1415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679")
+PI_END = PI_100 + F(10) ** -100                                # 真の π は [PI_100, PI_END) の中（100 桁で切り捨て）
+
+
+@pytest.mark.parametrize("bits", [8, 64, 200])
+def test_pi_ball_contains_pi(bits, monkeypatch):
+    monkeypatch.setattr(u, "PREC", bits)
+    pi = u._pi()
+    assert pi.m - pi.r <= PI_100 and PI_END <= pi.m + pi.r                     # 誤差球が真の π を含む
+    assert pi.r < F(1, 2 ** bits) and pi.n                                     # 半径は bits より細かく、途中式が残る
+
+
+def test_degree_is_an_enclosure_and_never_exact(reg):
+    half_turn = ev("180 deg", reg)
+    assert half_turn.r > 0 and abs(half_turn.m - PI_100) <= half_turn.r         # 180° = π rad（誤差球に入る）
+    back = ev("90 deg", reg) / ev("deg", reg)
+    assert back.r > 0 and abs(back.m - 90) <= back.r                           # deg へ戻しても「厳密」とは言わない
+    _lines, rec = u.run("2 * pi * 50 Hz -> rad/s", reg)
+    assert not rec["exact"] and rec["dim"] == "s⁻¹"
+
+
+@pytest.mark.parametrize("lhs, rhs", [
+    ("1 angstrom", "(1/10) nm"), ("1 Å", "100 pm"), ("1 M", "1000 mol/m^3"), ("5 mM", "5 mol/m^3"),
+    ("24 mEq/L", "24 mmol/L"), ("1 yr", "(36525/100) d"), ("1 uL", "1 mm^3"),
+])
+def test_units_used_by_siblings_are_exact(lhs, rhs, reg):
+    assert same(ev(lhs, reg), ev(rhs, reg))
+
+
+def test_constants_with_pi_enclose_the_published_values(reg):
+    """係数探し: π が入る定数（σ, ħ）は定義値と π の誤差球から作り、公表値がその近くにあることを数で見る。"""
+    sigma = ev("2 * pi^5 * k_B^4 / (15 * h_P^3 * c_0^2)", reg)
+    assert sigma.d == ev("W/(m^2*K^4)", reg).d and abs(sigma.m - F("5.670374419e-8")) < F("1e-17")
+    hbar = ev("h_P / (2 * pi)", reg)
+    assert hbar.d == ev("J*s", reg).d and abs(hbar.m - F("1.054571817e-34")) < F("1e-43")
+
+
+# ---- 名前の単位（length_m, speed_mps, heat_capacity_j_per_kg_k） -----------------------------------------------
+@pytest.mark.parametrize("name, unit", [
+    ("length_m", "m"), ("bob_mass_kg", "kg"), ("period_s", "s"), ("current_a", "A"), ("temperature_k", "K"),
+    ("amount_mol", "mol"), ("speed_mps", "m/s"), ("gravity_mps2", "m/s^2"), ("g_m_s2", "m/s^2"), ("speed_m_s", "m/s"),
+    ("energy_j", "J"), ("power_w", "W"), ("force_n", "N"), ("emf_v", "V"), ("charge_c", "C"), ("capacitance_f", "F"),
+    ("inductance_h", "H"), ("mutual_m_h", "H"), ("b_field_t", "T"), ("flux_wb", "Wb"), ("impedance_ohm", "ohm"),
+    ("activation_energy_j_per_mol", "J/mol"), ("cv_j_mol_k", "J/(mol*K)"), ("specific_heat_j_per_kg_k", "J/(kg*K)"),
+    ("conductivity_w_m_k", "W/(m*K)"), ("density_kg_m3", "kg/m^3"), ("inertia_kg_m2", "kg*m^2"),
+    ("angular_momentum_z_kg_m2_s", "kg*m^2/s"), ("momentum_kg_mps", "kg*m/s"), ("viscosity_pa_s", "Pa*s"),
+    ("uncertainty_product_j_s", "J*s"), ("torque_n_m", "N*m"), ("surface_tension_n_m", "N/m"),
+    ("spring_k_n_per_m", "N/m"), ("bending_moment_nm", "N*m"), ("wavelength_nm", "nm"), ("ic50_nm", "nM"),
+    ("km_mm", "mM"), ("pupil_mm", "mm"), ("acid_conc_m", "M"), ("c_anode_m", "M"), ("temp_c", "degC"),
+    ("dry_lapse_c_per_m", "degC/m"), ("linear_density_c_per_m", "C/m"), ("tau_m_s", "s"), ("g_m_s", "S"),
+    ("conductivity_s_m", "S/m"), ("conductance_ns", "nS"), ("after_ns", "ns"), ("channel_current_pa", "pA"),
+    ("pressure_a_pa", "Pa"), ("mass_a_kg", "kg"), ("delta_s_j_per_mol_k", "J/(mol*K)"), ("c_m_f_per_cm2", "F/cm^2"),
+    ("r_m_ohm_cm2", "ohm*cm^2"), ("i_cm_kg_m2", "kg*m^2"), ("v_cm_mps", "m/s"), ("electron_density_m3", "1/m^3"),
+    ("wavenumber_1_m", "1/m"), ("decay_constant_per_s", "1/s"), ("cardiac_output_l_min", "L/min"),
+    ("hco3_meq_l", "mEq/L"), ("arterial_po2_mmhg", "mmHg"), ("peripheral_resistance_mmhg_s_ml", "mmHg*s/mL"),
+    ("a_pa_m6_per_mol2", "Pa*m^6/mol^2"), ("kb_k_kg_mol", "K*kg/mol"), ("angle_deg", "deg"), ("omega_rad_s", "rad/s"),
+    ("duration_min", "min"), ("age_years", "yr"), ("steam_t_h", "t/h"), ("mass1_amu", "u"), ("fmol_per_ml", "fmol/mL"),
+])
+def test_name_suffix_is_read_as_unit(name, unit):
+    assert u.name_unit(name)[0] == unit
+
+
+@pytest.mark.parametrize("name", [
+    "spring_k", "carrying_capacity_k", "sigma_k", "n_k", "k_a", "mode_n", "order_n", "alpha_m", "magnitude_m",
+    "reflectance_s", "yield_x_s", "mu_s", "n_min", "x_axis_min", "by_year", "team_years", "resource_value_v",
+    "relative_delta_cd", "immediate_negative_v2", "n_a0", "det_j", "magnetic_quantum_ml", "m", "_m", "length", "",
+])
+def test_names_without_a_unit_stay_unread(name):
+    assert u.name_unit(name) is None                               # 係数・個数・添字の 1 文字は単位と読まない
+
+
+def units_in_use():
+    sys.path.insert(0, str(ROOT))
+    from aoi_paths import parse_toon
+    return parse_toon((ROOT / "research" / "unitcalc" / "units-in-use.toon").read_bytes())
+
+
+def test_recorded_units_still_read_and_keep_their_dimension(reg):
+    """--survey の記録（SSIS・FFSS・Aoi を数えた時点の一覧）: 例の名前が同じ単位に読め、次元と倍率が変わらない。"""
+    doc = units_in_use()
+    rows = doc["units"]
+    assert [r["unit"] for r in rows[:6]] == ["m", "kg", "s", "A", "K", "mol"]      # SI 基本単位が先頭（cd は使われていない）
+    assert all(r["unit"] != "cd" for r in rows) and len({r["unit"] for r in rows}) == len(rows)
+    unknown = [r["unit"] for r in rows if r["dim"] is None]
+    assert unknown == ["u"]                                        # 統一原子質量単位は測定値なので表に入れていない
+    for r in rows:
+        for name in r["examples"].split():
+            assert u.name_unit(name)[0] == r["unit"], name
+        if r["dim"] is None:
+            with pytest.raises(u.UnitError):
+                u.unit_of(r["unit"], reg)
+            continue
+        q = u.unit_of(r["unit"], reg)
+        assert reg.dim_str(q.d) == r["dim"], r["unit"]
+        assert (u._fs(q.m) == r["factor"]) if not q.r else r["factor"].startswith("≈"), r["unit"]
+    labels = [s["label"] for s in doc["sources"]]
+    assert all(r["names"] == sum(r[x] for x in labels) for r in rows)
+    assert all(len(s["commit"]) == 40 for s in doc["sources"])     # どの時点を数えたか
+
+
+def test_survey_counts_names_per_source_without_importing(tmp_path, reg):
+    a, b = tmp_path / "alpha", tmp_path / "beta"
+    (a / "lib").mkdir(parents=True)
+    (a / "vendor").mkdir()
+    (a / "tests").mkdir()
+    (a / ".git" / "refs" / "heads").mkdir(parents=True)
+    (a / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="ascii")
+    (a / ".git" / "refs" / "heads" / "main").write_text("a" * 40 + "\n", encoding="ascii")
+    (a / "lib" / "pipe.py").write_text(
+        "raise SystemExit('import されたら止まる')\n"
+        "def pipe(length_m, speed_mps=340.0, spring_k=1.0):\n"
+        "    return {'fundamental_hz': 0.0, 'angle_deg': 0.0, 'mass1_amu': 1.0}\n", encoding="utf-8")
+    (a / "vendor" / "copy.py").write_text("def f(charge_c):\n    return dict(emf_v=0)\n", encoding="utf-8")
+    (a / "tests" / "test_x.py").write_text("def f(power_w):\n    pass\n", encoding="utf-8")
+    (a / "broken.py").write_text("def (:\n", encoding="utf-8")
+    b.mkdir()
+    (b / "sim.py").write_text("def sim(*, length_m=1.0, dt_s=0.1):\n    return dict(final_speed_mps=0.0)\n", encoding="utf-8")
+    res = u.survey({"A": str(a), "B": str(b)}, reg)
+    assert res["sources"]["A"] == {"commit": "a" * 40, "files": 1, "functions": 1, "names": 6, "with_unit": 5}
+    assert res["sources"]["B"]["commit"] is None and res["sources"]["B"]["with_unit"] == 3
+    rows = {r["unit"]: r for r in res["units"]}
+    assert set(rows) == {"m", "m/s", "Hz", "deg", "u", "s"}        # vendor・tests・壊れたファイルは数えない
+    assert [r["unit"] for r in res["units"]][:3] == ["m", "s", "m/s"]             # SI 基本単位 → 両方で使う単位 → 残り
+    assert (rows["m"]["A"], rows["m"]["B"], rows["m/s"]["names"]) == (1, 1, 2)
+    assert rows["u"]["dim"] is None and rows["Hz"]["dim"] == "s⁻¹" and rows["deg"]["factor"].startswith("≈")
+
+
+# ---- 関数を単位つきで呼ぶ（工房の入口） ------------------------------------------------------------------------
+def pipe(*, length_m=0.5, radius_m=0.02, sound_speed_mps=340.0, open_ends=2, temp_c=20.0, angle_deg=0.0, label="a"):
+    """管の基本振動数と、渡された値の写し。"""
+    return {"fundamental_hz": sound_speed_mps / (2 * (length_m + open_ends * 0.6 * radius_m)), "temp_c": temp_c,
+            "pressure_mmhg": 760.0, "angle_deg": angle_deg, "modes_hz": [1.0, 2.0], "label": label, "open_ends": open_ends}
+
+
+def stored_energy(capacitance_f=1e-6, voltage_v=5.0):
+    """Return the capacitor energy [J] from ½CV²."""
+    return 0.5 * capacitance_f * voltage_v ** 2
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_call_converts_arguments_exactly_before_the_float_call(seed, reg):
+    rng = random.Random(seed)
+    for _ in range(40):
+        a, n = rng.randint(100, 999), rng.randint(0, 6)            # A x 10^-N km を m に（厳密な換算のあとで float）
+        length, speed = F(a, 100) * F(10) ** -n, F(rng.randint(1000, 9999), 10)
+        _lines, rec = u.call(pipe, {"length_m": "%de-%d km" % (a, n + 2), "sound_speed_mps": "(%s) km/h" % speed}, reg)
+        assert rec["args"] == {"length_m": float(length * 1000), "sound_speed_mps": float(speed * 1000 / 3600)}
+        got = {r["name"]: r for r in rec["results"]}
+        assert got["fundamental_hz"]["value"] == pipe(**rec["args"])["fundamental_hz"]
+        assert (got["fundamental_hz"]["unit"], got["fundamental_hz"]["dim"]) == ("Hz", "s⁻¹")
+
+
+def test_call_reads_plain_numbers_in_the_named_unit_and_keeps_integers(reg):
+    _lines, rec = u.call(pipe, {"length_m": "0.25", "angle_deg": "30", "open_ends": "1", "label": "open", "temp_c": "300 K"}, reg)
+    assert rec["args"]["length_m"] == 0.25 and rec["args"]["angle_deg"] == 30.0   # 数だけ = 名前の単位での値
+    assert rec["args"]["open_ends"] == 1 and type(rec["args"]["open_ends"]) is int
+    assert rec["args"]["label"] == "open"                          # 単位のない文字はそのまま
+    assert rec["args"]["temp_c"] == float(F(300) - F("273.15"))     # K で書いた温度から 273.15 を引く（厳密に）
+    _lines, rec = u.call(pipe, {"angle_deg": "(1/2) rad"}, reg)
+    assert abs(rec["args"]["angle_deg"] - 28.64788975654116) < 1e-12              # rad → deg は π の誤差球の中心
+    assert type(u._argument("water_filtered_l", "(9/50) m^3", reg, like=180)) is int   # 既定値が整数なら 180 のまま
+
+
+def test_call_labels_results_with_units_and_si_values(reg):
+    lines, rec = u.call(pipe, {}, reg)
+    got = {r["name"]: r for r in rec["results"]}
+    assert (got["pressure_mmhg"]["unit"], got["pressure_mmhg"]["dim"]) == ("mmHg", "kg·m⁻¹·s⁻²")
+    assert got["pressure_mmhg"]["si"] == 760.0 * float(F("133.322387415"))     # SI 以外の単位は SI での値も添える（mmHg ≠ Torr）
+    assert got["temp_c"]["si"] == pytest.approx(293.15) and got["fundamental_hz"]["si"] is None   # 倍率 1 なら同じ値
+    assert got["modes_hz"]["unit"] == "Hz" and got["modes_hz"]["value"] == [1.0, 2.0]
+    assert got["label"]["unit"] is None and got["open_ends"]["unit"] is None
+    assert len(lines) == 1 + len(rec["results"])
+    nested = lambda: {"arm": {"peak_deg": 90.0, "settle_s": 1.5}, "stages_c": {"inlet": 5.0}, "note": {}}   # noqa: E731
+    nested.__name__ = "nested"
+    got = {r["name"]: r for r in u.call(nested, {}, reg)[1]["results"]}
+    assert (got["arm.peak_deg"]["unit"], got["arm.settle_s"]["unit"]) == ("deg", "s")      # 入れ子は 親.子
+    assert got["stages_c.inlet"]["unit"] == "degC" and got["stages_c.inlet"]["si"] == 278.15   # 子に単位がなければ親の単位
+    assert got["note"]["unit"] is None
+    _lines, rec = u.call(stored_energy, {"voltage_v": "12 V"}, reg)             # 数を返す関数は docstring の [J]
+    assert rec["results"] == [{"name": "stored_energy", "value": 0.5 * 1e-6 * 144.0, "unit": "J", "dim": "kg·m²·s⁻²", "si": None}]
+
+
+@pytest.mark.parametrize("args", [
+    {"length_m": "3 s"}, {"sound_speed_mps": "1 m"}, {"open_ends": "2 m"}, {"temp_c": "5 m"}, {"length_m": "1 m = 1 m"},
+    {"length_m": "1 m -> cm"}, {"length_m": "1 furlong"}, {"nope_m": "1 m"},
+])
+def test_call_rejects_wrong_dimensions_and_unknown_arguments(args, reg):
+    with pytest.raises(u.CalcError):
+        u.call(pipe, args, reg)
+
+
+def test_sweep_compares_default_and_si_arguments(tmp_path, reg, monkeypatch):
+    pkg = tmp_path / "demo_pkg"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "ok.py").write_text(
+        "def tank(*, volume_l=180, pressure_mmhg=760.0, temp_c=20.0, angle_deg=30.0, n=3):\n"
+        "    return {'volume_l': volume_l, 'pressure_pa': pressure_mmhg * 133.322387415, 'kelvin': temp_c + 273.15}\n"
+        "def needs_argument(length_m):\n    return length_m\n"
+        "def fails(length_m=1.0):\n    raise ValueError('no')\n"
+        "def _private(length_m=1.0):\n    return length_m\n", encoding="utf-8")
+    (pkg / "drifts.py").write_text(
+        "CALLS = []\n"
+        "def unstable(length_m=1.0):\n    CALLS.append(1)\n    return {'length_m': length_m + len(CALLS)}\n", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    res = u.sweep(u._load("demo_pkg", []), reg)
+    assert (res["modules"], res["functions"], res["called"], res["with_unit"]) == (2, 3, 2, 2)
+    assert (res["si_functions"], res["si_args"], res["same"]) == (2, 4, 1)      # tank は 3 引数とも SI で同じ結果
+    assert res["different"] == ["drifts:unstable"] and [f[0] for f in res["failed"]] == ["ok:fails"]
+
+
+def test_cli_names_call_survey_and_sweep(tmp_path, capsys, monkeypatch):
+    code, out = cli(["--json", "--names", "length_m", "heat_capacity_j_per_kg_k", "spring_k", "mass1_amu"], capsys)
+    recs = [json.loads(ln) for ln in out.splitlines()]
+    assert code == 65 and [r["ok"] for r in recs] == [True, True, False, True]
+    assert recs[1]["unit"] == "J/(kg*K)" and recs[1]["dim"] == "m²·s⁻²·K⁻¹" and recs[3]["dim"] is None
+    pkg = tmp_path / "demo_cli"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "tube.py").write_text("def tube(length_m=0.5, speed_mps=340.0):\n    return {'f_hz': speed_mps / (2 * length_m)}\n",
+                                 encoding="utf-8")
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    base = ["--json", "--path", str(tmp_path)]
+    code, out = cli(base + ["--call", "demo_cli.tube:tube", "length_m=25 cm"], capsys)
+    rec = json.loads(out)
+    assert code == 0 and rec["args"] == {"length_m": 0.25} and rec["results"][0]["value"] == 680.0
+    assert cli(base + ["--call", "demo_cli.tube:tube", "length_m=25 s"], capsys)[0] == 65     # 次元違反
+    assert cli(base + ["--call", "demo_cli.tube:tube", "25 cm"], capsys)[0] == 65             # 名前=式 でない
+    assert cli(base + ["--call", "demo_cli.tube:nope"], capsys)[0] == 65                      # 関数がない
+    code, out = cli(["--path", str(tmp_path), "--sweep", "demo_cli"], capsys)
+    assert code == 0 and json.loads(out)["same"] == 1
+    assert cli(["--sweep", "no_such_package_here"], capsys)[0] == 65
+    code, out = cli(["--survey", "demo=" + str(pkg)], capsys)
+    assert code == 0 and [r["unit"] for r in json.loads(out)["units"]] == ["m", "Hz", "m/s"]
+    assert cli(["--survey"], capsys)[0] == 66
+
+
+SIBLINGS = {"ssislib": "SciSeqInfSuites", "fluidlib": "FluidFullSpeedSimulation"}
+
+
+@pytest.mark.parametrize("package", SIBLINGS)
+def test_sweep_of_checked_out_siblings_finds_no_difference(package):
+    """兄弟リポジトリが手元にあるときだけ: 既定値で呼べる全関数を、SI 基本単位の引数でも同じ結果になるか総当たりで確かめる。"""
+    import os
+    import subprocess
+    env = {"ssislib": "AOI_SSIS_ROOT", "fluidlib": "AOI_FFSS_ROOT"}[package]
+    root = Path(os.environ.get(env, str(ROOT.parent / SIBLINGS[package])))
+    if not (root / package).is_dir():
+        pytest.skip("%s is not checked out (%s)" % (SIBLINGS[package], env))
+    proc = subprocess.run([sys.executable, str(ROOT / "research" / "unitcalc" / "unitcalc.py"), "--path", str(root),
+                           "--sweep", package], capture_output=True, text=True, timeout=1800)
+    res = json.loads(proc.stdout)
+    assert proc.returncode == 0 and res["different"] == []
+    assert res["same"] == res["si_functions"] > 100 and res["si_args"] > res["si_functions"]

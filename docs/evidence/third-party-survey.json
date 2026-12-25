@@ -1322,7 +1322,7 @@
       "import_sites": 7
     },
     "pytest": {
-      "attribute_uses": 1827,
+      "attribute_uses": 1829,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1334,10 +1334,10 @@
         "hookimpl": 1,
         "importorskip": 9,
         "mark.parametrize": 401,
-        "mark.skipif": 21,
+        "mark.skipif": 22,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 770,
+        "raises": 771,
         "skip": 8
       },
       "by_tree": {
@@ -1369,19 +1369,19 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 127,
+          "attribute_uses": 129,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
             "fixture": 7,
             "importorskip": 1,
             "mark.parametrize": 30,
-            "mark.skipif": 11,
-            "raises": 74
+            "mark.skipif": 12,
+            "raises": 75
           },
           "dynamic_import_sites": 0,
-          "files": 15,
-          "import_sites": 19
+          "files": 16,
+          "import_sites": 20
         },
         "nagoyaction": {
           "attribute_uses": 198,
@@ -1496,8 +1496,8 @@
       ],
       "distinct_attributes": 15,
       "dynamic_import_sites": 1,
-      "files": 120,
-      "import_sites": 126
+      "files": 121,
+      "import_sites": 127
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -2154,6 +2154,17 @@
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_range_screen_figure.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "mark.skipif": 1,
+        "raises": 1
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/test_relation_mermaid.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "dragowing"

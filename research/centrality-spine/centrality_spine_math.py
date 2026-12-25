@@ -171,6 +171,35 @@ def akita_fixture_graph():
     return nodes, edges
 
 
+def walk_graph(span=1):
+    # Bounded window of the integer lattice used by random-walk-recurrence.
+    nodes = tuple(f"{x},{y}" for y in range(-span, span + 1) for x in range(-span, span + 1))
+    edges = []
+    for x in range(-span, span + 1):
+        for y in range(-span, span + 1):
+            if x < span:
+                edges.extend(((f"{x},{y}", f"{x + 1},{y}"), (f"{x + 1},{y}", f"{x},{y}")))
+            if y < span:
+                edges.extend(((f"{x},{y}", f"{x},{y + 1}"), (f"{x},{y + 1}", f"{x},{y}")))
+    return nodes, tuple(edges)
+
+
+def mlp_graph():
+    # Layer sizes from research/neural-architectures unit_row: 3 inputs, 2 hidden, 1 output.
+    inputs = ("x0", "x1", "x2")
+    hidden = ("h0", "h1")
+    edges = tuple((src, dst) for src in inputs for dst in hidden) + tuple((src, "z") for src in hidden)
+    return inputs + hidden + ("z",), edges
+
+
+def red_blue_graph():
+    # Showcase size from research/red-blue-matching: every red point may pair with every blue point.
+    red = tuple(f"red:{i}" for i in range(6))
+    blue = tuple(f"blue:{i}" for i in range(6))
+    edges = tuple((left, right) for left in red for right in blue)
+    return red + blue, edges
+
+
 def tetromino_graph(name):
     folder = str(ROOT / "research/tetromino-group")
     if folder not in sys.path:
@@ -440,8 +469,41 @@ def remaining_ffss_graphs(ffss):
             ("acid", "base", "vessel"),
             (("acid", "vessel"), ("base", "vessel")),
         ),
+        *more_sim_ffss_graphs(),
     ]
     return graphs
+
+
+def _both(pairs):
+    edges = []
+    for left, right in pairs:
+        edges.extend(((left, right), (right, left)))
+    return tuple(edges)
+
+
+def more_sim_ffss_graphs():
+    lattice_nodes, lattice_edges = walk_graph()
+    return [
+        _packet_graph("ffss-oldham", ("input", "mid", "output"), _both((("input", "mid"), ("mid", "output")))),
+        _packet_graph(
+            "ffss-hoeken",
+            ("A", "B", "P", "C", "D"),
+            _both((("A", "B"), ("B", "P"), ("P", "C"), ("C", "D"), ("D", "A"))),
+        ),
+        _packet_graph("ffss-cardan", ("ring", "pinion", "rim"), _both((("ring", "pinion"), ("pinion", "rim")))),
+        _packet_graph(
+            "ffss-scissor",
+            ("base", "stage:0", "stage:1", "platform"),
+            _both((("base", "stage:0"), ("stage:0", "stage:1"), ("stage:1", "platform"))),
+        ),
+        _packet_graph("ffss-allele", ("AA", "AB", "BB"), _both((("AA", "AB"), ("AB", "BB")))),
+        _packet_graph("ffss-belt", ("magazine", "belt", "shot"), (("magazine", "belt"), ("belt", "shot"))),
+        _packet_graph("ffss-typewriter", ("magazine", "tile", "board"), (("magazine", "tile"), ("tile", "board"))),
+        _packet_graph("ffss-lif", ("input", "membrane", "spike"), (("input", "membrane"), ("membrane", "spike"))),
+        _packet_graph("ffss-chain", ("air", "links", "scale"), (("air", "links"), ("links", "scale"))),
+        _packet_graph("ffss-rectifier", ("vin", "diodes", "vout"), (("vin", "diodes"), ("diodes", "vout"))),
+        _packet_graph("ffss-lattice", lattice_nodes, lattice_edges),
+    ]
 
 
 def _link_edges(network):
@@ -678,6 +740,9 @@ def catalog(ffss_root: Path | None):
         ("aoi-music-ontology", *music_ontology_graph()),
         ("aoi-akita-fixture", *akita_fixture_graph()),
         *( (f"aoi-tetromino-{name}", *tetromino_graph(name)) for name in ("O", "I", "T", "S", "Z", "J", "L") ),
+        ("aoi-walk", *walk_graph()),
+        ("aoi-mlp", *mlp_graph()),
+        ("aoi-red-blue", *red_blue_graph()),
     ]
     if ffss_root is not None:
         rows.extend(ffss_graphs(ffss_root))
@@ -822,6 +887,12 @@ def main(argv: list[str] | None = None) -> int:
         "aoi-tetromino-Z": (["1,0", "1,1", "0,0", "2,1"], ["0,0", "1,0", "1,1", "2,1"]),
         "aoi-tetromino-J": (["0,1", "1,1", "0,0", "2,1"], ["0,0", "0,1", "1,1", "2,1"]),
         "aoi-tetromino-L": (["1,1", "2,1", "0,1", "2,0"], ["0,1", "1,1", "2,1", "2,0"]),
+        "aoi-walk": (["0,0", "0,-1", "0,1", "1,0"], ["0,-1", "0,0", "0,1"]),
+        "aoi-mlp": (["h0", "h1", "x0", "x1", "x2", "z"], ["h0", "x0", "h1"]),
+        "aoi-red-blue": (
+            ["blue:0", "blue:1", "blue:2", "blue:3", "blue:4", "blue:5", "red:0", "red:1", "red:2", "red:3", "red:4", "red:5"],
+            ["blue:0", "red:0", "blue:1"],
+        ),
         "ffss-money": (
             ["town", "central-bank", "bank-a", "bank-b", "bank-c"],
             ["bank-a", "central-bank", "bank-b"],
@@ -1093,6 +1164,17 @@ def main(argv: list[str] | None = None) -> int:
         "ffss-planet": (["surface", "space", "sun"], ["space", "surface", "sun"]),
         "ffss-runaway": (["ambient", "vessel"], ["ambient", "vessel"]),
         "ffss-titration": (["vessel", "acid", "base"], ["acid", "vessel", "base"]),
+        "ffss-oldham": (["mid", "input", "output"], ["input", "mid", "output"]),
+        "ffss-hoeken": (["A", "B", "C", "D", "P"], ["A", "D", "C"]),
+        "ffss-cardan": (["pinion", "rim", "ring"], ["rim", "pinion", "ring"]),
+        "ffss-scissor": (["stage:0", "stage:1", "base", "platform"], ["base", "stage:0", "stage:1", "platform"]),
+        "ffss-allele": (["AB", "AA", "BB"], ["AA", "AB", "BB"]),
+        "ffss-belt": (["belt", "magazine", "shot"], ["magazine", "belt", "shot"]),
+        "ffss-typewriter": (["tile", "board", "magazine"], ["board", "tile", "magazine"]),
+        "ffss-lif": (["membrane", "input", "spike"], ["input", "membrane", "spike"]),
+        "ffss-chain": (["links", "air", "scale"], ["air", "links", "scale"]),
+        "ffss-rectifier": (["diodes", "vin", "vout"], ["vin", "diodes", "vout"]),
+        "ffss-lattice": (["0,0", "0,-1", "0,1", "1,0"], ["0,-1", "0,0", "0,1"]),
     }
     if args.ffss is None:
         expected = {name: value for name, value in expected.items() if not name.startswith("ffss-")}

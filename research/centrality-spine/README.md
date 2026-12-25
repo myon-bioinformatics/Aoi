@@ -11,6 +11,9 @@
 - `aoi-music-ontology`: ミュージックネットワークの種類と関係
 - `aoi-akita-fixture`: 秋田図書館の試験用の合成観測。実資料の観測キャッシュは使わない
 - `aoi-tetromino-O` から `aoi-tetromino-L`: テトロミノ実験の 7 形。辺を共有するセル同士を結ぶ
+- `aoi-walk`: ランダムウォークの整数格子。原点のまわり半径 1
+- `aoi-mlp`: 神経回路の判定と同じ層の大きさ。入力 3、隠れ 2、出力 1
+- `aoi-red-blue`: 赤青マッチングのショーケースと同じ 6 対。赤はどの青とも結べる
 - `ffss-money` / `ffss-gold` / `ffss-rare-metal`: `hub_spec` の槽と管
 - `ffss-circulation`: 血液循環の槽と管
 - `ffss-still`: 蒸留の釜と受け器
@@ -61,6 +64,8 @@
 - `ffss-nernst` / `ffss-cytokine` / `ffss-nephron-urea` / `ffss-langmuir` / `ffss-harvest`: 濃淡電池、サイトカイン、尿素の再循環、吸着、収穫
 - `ffss-mutual` / `ffss-coupled` / `ffss-spring2` / `ffss-rlc` / `ffss-rl` / `ffss-lorenz` / `ffss-fitzhugh`: 相互誘導、連成振動、二体ばね、RLC、RL、ローレンツ、フィッツヒュー・南雲
 - `ffss-hemoglobin` / `ffss-rabi` / `ffss-vacuum` / `ffss-joule` / `ffss-radiative` / `ffss-planet` / `ffss-runaway` / `ffss-titration`: ヘモグロビン、ラビ、真空充填、ジュール発熱、放射冷却、惑星の収支、熱暴走、滴定
+- `ffss-oldham` / `ffss-hoeken` / `ffss-cardan` / `ffss-scissor`: オルダム継手、ホーケンの四節、カルダン、二段のシザーリフト
+- `ffss-allele` / `ffss-belt` / `ffss-typewriter` / `ffss-lif` / `ffss-chain` / `ffss-rectifier` / `ffss-lattice`: 対立遺伝子、ベルト射出、タイプライタの送り、LIF、落下鎖、全波整流、格子歩行の窓
 
 媒介中心性と最短経路は ONTO。打ち切り位置の同点は残す。上位の読む順は辺ではない。届く二点だけ最短経路を取る。図は DRAgoWing。
 
@@ -68,7 +73,7 @@
 
 | id | 主張 |
 |---|---|
-| CS0 | FFSS を渡すとグラフは 147、渡さないと Aoi 側の 19 |
+| CS0 | FFSS を渡すとグラフは 161、渡さないと Aoi 側の 22 |
 | CS1 | 各グラフの上位と、上位のあいだでいちばん長い最短経路が記録と一致する |
 | CS7 | 各グラフの読む順の図を書ける |
 

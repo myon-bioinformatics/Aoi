@@ -6,6 +6,8 @@
 - `aoi-cube`: 入試研究の立方体の面。向かい合う面は辺にしない
 - `aoi-music`: ミュージックネットワークの `demo_graph`。端点を経路で結ぶ
 - `aoi-kirchhoff-ladder` / `aoi-kirchhoff-wheatstone` / `aoi-kirchhoff-opamp`: Kirchhoff 実験の梯子、Wheatstone、反転増幅。節点名は実験の注記どおり
+- `aoi-food-11288`: 食品栄養グラフの近傍。README の鶏むね 11288 と上位 5
+- `aoi-tetromino-O` から `aoi-tetromino-L`: テトロミノ実験の 7 形。辺を共有するセル同士を結ぶ
 - `ffss-money` / `ffss-gold` / `ffss-rare-metal`: `hub_spec` の槽と管
 - `ffss-circulation`: 血液循環の槽と管
 - `ffss-still`: 蒸留の釜と受け器
@@ -27,6 +29,15 @@
 - `ffss-csf-blocked`: 吸収が止まった脳脊髄液。血液へ戻る辺がない
 - `ffss-csf-paired`: 脳脊髄液の実験と同じ、開いた経路と止まった経路の対。同点の上位は残す
 - `ffss-cask-soak`: 木が中身を吸うスコットランドの樽
+- `ffss-dam`: ダム決壊の樋。セルも節点
+- `ffss-rna-turnover` / `ffss-rna-competition`: RNA の合成と、共有・非共有の分解
+- `ffss-coupling-filled` / `ffss-coupling-locked` / `ffss-coupling-empty`: 流体継手。磁気みなしはロックと同じ drive→load なのでロックだけ取る
+- `ffss-daniell-none` / `ffss-daniell-porous` / `ffss-daniell-wall`: ダニエル電池。辺はイオンの移動だけ
+- `ffss-atom`: 自由電子と K・L・M 殻
+- `ffss-sir`: S→I→R
+- `ffss-rc2`: 二段 RC
+- `ffss-traffic` / `ffss-packet` / `ffss-supply`: 待ち行列の三領域
+- `ffss-settlement`: 銀行 a と b の決済
 
 媒介中心性と最短経路は ONTO。打ち切り位置の同点は残す。上位の読む順は辺ではない。届く二点だけ最短経路を取る。図は DRAgoWing。
 
@@ -34,7 +45,7 @@
 
 | id | 主張 |
 |---|---|
-| CS0 | FFSS を渡すとグラフは 38、渡さないと Aoi 側の 6 |
+| CS0 | FFSS を渡すとグラフは 62、渡さないと Aoi 側の 14 |
 | CS1 | 各グラフの上位と、上位のあいだでいちばん長い最短経路が記録と一致する |
 | CS7 | 各グラフの読む順の図を書ける |
 

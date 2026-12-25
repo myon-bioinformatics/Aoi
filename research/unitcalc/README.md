@@ -9,7 +9,8 @@
 | ファイル | 役割 |
 |---|---|
 | [`unitcalc.py`](unitcalc.py) | 実装（次元・量・単位表・構文・表示・CLI）。⏱ `--benchmark` で速さの目安（生サンプルの JSON）。標準ライブラリのみ |
-| `tests/test_unitcalc.py` | 契約と反例（185 件） |
+| [`units-in-use.toon`](units-in-use.toon) | 🔎 SSIS・FFSS・Aoi の名前から数えた、使われている単位の一覧（192 種。数えた commit つき） |
+| `tests/test_unitcalc.py` | 契約と反例（317 件。うち 2 件は兄弟リポジトリが手元にあるときだけ走る） |
 
 ```bash
 python research/unitcalc/unitcalc.py "3 kW * 2 h -> kWh"      # 式は引用符で囲む
@@ -20,6 +21,80 @@ python research/unitcalc/unitcalc.py "1 kWh = 3.6e6 J"           # 左辺 = 右�
 python research/unitcalc/unitcalc.py --dim JPY --dim item -D 'pack=12 item' '2 pack -> item'
 python -m pytest tests/test_unitcalc.py -q
 ```
+
+## 🧰 単位付き算出工房の入口（SSIS・FFSS の関数を単位つきで呼ぶ）
+
+SciSeqInfSuites（SSIS）と FluidFullSpeedSimulation（FFSS）は、引数名と戻り値のキーの末尾に単位を書く（`length_m`、`sound_speed_mps`、`heat_capacity_j_per_kg_k`）。unitcalc はこの末尾を単位として読み、好きな単位で書いた引数を**その単位へ厳密に換算してから**関数に渡し、戻り値に単位と SI 基本単位での次元を付ける。式の計算（上の規則）と同じ単位表を使い、別の表は持たない。
+
+```bash
+python research/unitcalc/unitcalc.py --names length_m heat_capacity_j_per_kg_k spring_k      # 🏷 名前 → 単位
+python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites \
+  --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm' 'radius_m=20 mm' 'sound_speed_mps=1224 km/h'
+python research/unitcalc/unitcalc.py --survey SSIS=../SciSeqInfSuites FFSS=../FluidFullSpeedSimulation Aoi=.   # 🔎 JSON（表は stderr）
+python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites --sweep ssislib                 # 🧹 総当たりの実測（JSON）
+```
+
+```text
+$ unitcalc --names length_m heat_capacity_j_per_kg_k spring_k
+🏷 length_m → m  🧭 m
+🏷 heat_capacity_j_per_kg_k → J/(kg*K)  🧭 m²·s⁻²·K⁻¹
+❌ 🏷 spring_k: 末尾に単位がない                              （ばね定数の k は K ではない。終了コード 65）
+$ unitcalc --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm' 'radius_m=20 mm' 'sound_speed_mps=1224 km/h'
+▸ acoustic_pipe_harmonics(length_m=0.5, radius_m=0.02, sound_speed_mps=340.0)
+  effective_length_m ≈ 0.524 m  🧭 m
+  fundamental_hz ≈ 324.427480916 Hz  🧭 s⁻¹
+  frequencies_hz ≈ 324.427480916, 648.854961832, 973.282442748 Hz  🧭 s⁻¹
+$ unitcalc --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=3 s'
+❌ 🧭 length_m: s ≠ m（m）                                     （終了コード 65）
+```
+
+| 引数の書き方 | 読み方 |
+|---|---|
+| `length_m=50 cm` | 単位つきの式。名前の単位（m）と次元が合えば厳密に換算して 0.5 を渡す。合わなければ 65 |
+| `length_m=0.5` | 数だけなら、名前の単位での値（`angle_deg=30` は 30°） |
+| `temp_c=300 K` | `_c` の温度は K で書いた値から 273.15（`T_0`）を引く。数だけなら °C の値 |
+| `open_ends=2` `mode=open` `flag=true` | 単位のない引数。整数・小数・真偽・文字をそのまま渡す |
+| 既定値が整数の引数 | 換算後も整数なら int のまま渡す（整数で数えるモデルを float にしない） |
+
+戻り値は辞書のキー（入れ子は `親.子`。子に単位がなければ親の名前の単位）ごとに 1 行。SI 以外の単位は SI での値も添える（`pressure_mmhg ≈ 760 mmHg  = 101325.014435 SI  🧭 kg·m⁻¹·s⁻²`）。数を返す関数は docstring 1 行目の `[J/mol]` を単位として読む。**関数の中は float の計算なので、結果は `≈` で出し、δ は出さない**（引数の換算までが厳密）。
+
+### 名前の読み方
+
+| 並び | 読み方 | 例 |
+|---|---|---|
+| `per` あり | 前が分子、後ろが分母（複数なら積） | `j_per_kg_k` → J/(kg·K) |
+| `per` なし | 先頭が分子、残りが分母 | `j_mol_k` → J/(mol·K)、`kg_m3` → kg/m³、`l_min` → L/min |
+| 積など別の読み（表 `_PRODUCT`） | 表のとおり | `kg_m2` → kg·m²、`pa_s` → Pa·s、`j_s` → J·s、`ohm_m` → Ω·m |
+| 数字つき | 冪 | `m2` `m3` `s2` `cm2` `m6` |
+| 1 文字（`k` `a` `c` `v` `n` `t` `h` `l` `g` `w` `f`） | 語幹に合う語があるときだけ単位 | `temperature_k` → K、`spring_k` → 読まない、`current_a` → A、`k_a` → 読まない |
+| 語幹で読み替える | 濃度・モーメント・コンダクタンス・摂氏 | `acid_conc_m` → M、`ic50_nm` → nM、`bending_moment_nm` → N·m、`g_m_s` → S、`temp_c` → °C |
+
+読めない名前は単位なしとして扱う（黙って当てはめない）。読み違いに気づいたら `tests/test_unitcalc.py` の表（読む名前 / 読まない名前）に 1 行足して直す。
+
+### 🔎 使われている単位（2026-12-25 に数えた）
+
+`--survey` は Python ソースを AST で読み（import しない。`vendor`・`tests` は数えない）、関数の引数名と戻り値の辞書のキーから単位を数える。結果は [`units-in-use.toon`](units-in-use.toon)（並びは SI 基本単位 → 数えた全部で使われている単位 → 名前の数の多い順）。
+
+| | ファイル | 関数 | 名前 | 単位つきの名前 |
+|---|---:|---:|---:|---:|
+| SSIS `a48f8ce6` | 301 | 1499 | 3837 | 1491 |
+| FFSS `cf20465a` | 284 | 1770 | 3794 | 959 |
+| Aoi `3f558064` | 282 | 4567 | 5843 | 202 |
+
+SI 基本単位そのものが付いた名前の数（SSIS / FFSS / Aoi）: m 232 / 156 / 25、kg 32 / 29 / 10、s 91 / 62 / 17、A 18 / 12 / 1、K 47 / 25 / 8、mol 9 / 3 / 1。**cd（カンデラ）は 0**（`Cd`・`cd` の名前は流量係数）。3 つとも使う単位は 40 種（SSIS と FFSS の両方が使う単位は 92 種）で、基本単位の次は m/s、J、rad/s、V、rad、Pa、Hz、1/s、W、N、Ω の順。SI に対する倍率が 1（SI 基本単位の組み合わせそのもの）の単位は 110 種。
+
+192 種のうち unitcalc の表で次元まで読めないのは `u`（統一原子質量単位。`mass1_amu` `mass2_amu` の 2 つ）だけ。測定値の定数なので入れていない（下の「定数と係数探し」の方針）。`deg` は π の誤差球、`degC` は差としては K で、原点のずれは `--call` の換算が引く。
+
+### 🧹 総当たりの実測（2026-12-25）
+
+`--sweep` は、パッケージの公開関数のうち全引数に既定値があるものを 2 回ずつ呼ぶ。1 回目は既定値のまま。2 回目は単位つきの数の引数をすべて **SI 基本単位の式**（既定値 × 倍率の厳密な分数。`100 mmHg` なら `(…) kg·m⁻¹·s⁻²`）に書き直して `--call` と同じ換算を通す。戻り値の `repr` が 1 回目と違えば `different` に残し、終了コード 70。
+
+| | 関数 | 呼べた | 単位つきの戻り値 | SI で呼び比べた関数 | 書き直した引数 | 同じ結果 | 違い |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SSIS `ssislib` | 273 | 272 | 216 | 216 | 742 | 216 | 0 |
+| FFSS `fluidlib` | 320 | 319 | 121 | 123 | 456 | 123 | 0 |
+
+呼べなかった 2 つ: `spatial_paths.spatial_paths`（既定値のままでは入力不足で ValueError）と、`joint_step_sim.simulate_joint_step`（`vendor/saka_metrics.py` を実行時のフォルダから探すので、FFSS の外から呼ぶと FileNotFoundError。FFSS のフォルダで呼べば通る）。Linux x86_64・CPython 3.13.18。1 回の呼び出しは 10 秒まで、標準入力は空。必須の引数がある関数は総当たりの対象外で、`--call` で引数を書いて呼ぶ。
 
 ```text
 $ unitcalc "R_gas -> L*atm/(mol*K)"
@@ -77,14 +152,20 @@ SI 2019 の**定義値**から厳密に決まる定数を単位表に持つ（�
 | `R_gas` `F_Far` | `N_A·k_B` = 8.31446261815324 J/(mol·K)、`N_A·q_e` = 96485.3321233100184 C/mol（定義値の積なので厳密） |
 | `g_n` `T_0` | 9.80665 m/s²、273.15 K（0 °C の定義。温度の値で、差ではない） |
 
-SI 以外の単位は表に厳密な定義値があるものを入れた（`L` `atm` `bar` `Torr` `mmHg` `cal` `eV` `Wh` `min` `h` `d` `t` `in` `ft` `yd` `mi` `lb` `pct` `ppm`）。足りなければ `-D 'furlong=201.168 m'` で足す。例:
+SI 以外の単位は表に厳密な定義値があるものを入れた（`L` `atm` `bar` `Torr` `mmHg` `cal` `eV` `Wh` `min` `h` `d` `t` `in` `ft` `yd` `mi` `lb` `pct` `ppm`、SSIS・FFSS が使う `angstrom`（`Å`）`M`（mol/L）`Eq`（電荷の当量 = mol。価数は式で掛ける）`yr`（ユリウス年 365.25 d。SSIS・FFSS と同じ））。
+
+**π と `deg`**: `pi`（`π`）は Machin の式を整数の割り算だけで足した誤差球（既定 80 ビット刻み、`--bits` に従う）。`deg` = π/180 rad も同じ球に載るので、`180 deg -> rad` は `≈ 3.14159265358979` と `δ ∈ […]` で出る。`90 deg -> deg` も「厳密に 90」とは言わない（`≈ 90.0000000000000`、δ は 10⁻²⁰ の桁）。π が入る係数は定義値から作れる: `2 * pi^5 * k_B^4 / (15 * h_P^3 * c_0^2) -> W/(m^2*K^4)` → 5.67037441918442×10⁻⁸（σ）、`h_P / (2 * pi) -> J*s` → 1.05457181764615×10⁻³⁴（ħ）。足りなければ `-D 'furlong=201.168 m'` で足す。例:
 
 ```bash
 unitcalc "R_gas -> cal/(mol*K)"                       # 1.98720425864083 cal/(mol*K)
 unitcalc "R_gas * T_0 / 1 atm -> L/mol"               # 標準モル体積 22.4139695450141 L/mol（δ つき）
 unitcalc "(101325 Pa * 22.414 L) / (1 mol * 273.15 K) / R_gas"   # 測定値の係数 ÷ R。🧭 無次元 なら噛み合っている（≈1.0000014）
 unitcalc "(101325 Pa * 22.414 L) / R_gas"             # 無次元にならない（🧭 K·mol が残る）= 係数として合っていない
+unitcalc "R_gas = 8.314462618 J/(mol*K)"                # SSIS・FFSS が持つ R の値との差: Δ +1.5324×10⁻¹⁰（10 桁で切った分）
+unitcalc "F_Far = 96485.33212 C/mol"                    # 同じく F: Δ +3.3100184×10⁻⁶
 ```
+
+兄弟リポジトリの float の経路と比べると、この切った分が結果に出る: `--call ssislib.ideal_gas_thermo_reference:ideal_gas_pressure 'n_mol=1 mol' 'temperature_k=T_0' 'volume_m3=22.414 L'` は 101324.862323 Pa、`unitcalc "R_gas * 1 mol * T_0 / 22.414 L -> Pa"` は 101324.862324821 Pa（δ つき）。
 
 係数 `k`（`PV = k·nT` の `k` など）は `k = 左辺 / 右辺` で作る。次元は自動で出るので、既知の定数と同じ次元か、比が無次元かで見分けられる。値の比較は厳密な分数で行い、測定値の丸めは差として残る。
 
@@ -138,10 +219,12 @@ unitcalc --dim JPY --dim item "1000 JPY % 300 JPY/item"    # 100 JPY（あまり
 - 厳密なのは + − × ÷ // % と整数・有理数の冪まで。√ などは誤差球（`--bits` で精度を変える）。`exp`・`log`・三角関数は未実装（無次元の引数が前提になる）。
 - `Hz` と `s⁻¹`、`rad`・`sr` と無次元は同じ次元（区別しない）。`J` と `N·m` も同じ。
 - 原点がずれる単位（`degC` `degF`）は拒否する（倍率だけでは換算できない）。差は `K` で書く。
-- 単位の倍率は定義値が厳密なものだけ（SI 接頭辞と上の一覧。`cal` は熱化学カロリー、`mmHg` は 13595.1 kg/m³ × g_n × 1 mm の慣習値）。年・月・ガロンなど定義が複数あるものは入れていない（`-D` で足せる）。
+- 単位の倍率は定義値が厳密なものだけ（SI 接頭辞と上の一覧。`cal` は熱化学カロリー、`mmHg` は 13595.1 kg/m³ × g_n × 1 mm の慣習値、`yr` はユリウス年）。月・ガロンなど定義が複数あるものは入れていない（`-D` で足せる）。π を含む `deg` だけは誤差球で、`-D` の定義には使えない。
+- 名前の単位は SSIS・FFSS の命名を数えて決めた読み方で、ほかのコードの名前まで保証しない。`m_f_j_mol_m`（変性剤の m 値、J/(mol·M)）は J/(mol·m) と読み、`t_h_per_mw` は 1/MW と読む（どちらも名前だけでは決まらない）。`_c` の温度の差（`delta_temp_c`）を K で書くと 273.15 を引いてしまうので、差は数だけで書く。
+- `--call`・`--sweep` は指定した関数を実行する（`--path` のコードがそのまま動く）。信頼できる checkout にだけ使う。
 - 比較演算子（`<` `>`）は未実装。誤差球どうしの比較は、重なるときに「判定できない」を返す設計が必要で、別の変更にする。
 - 次元スロットは 32（SI 7 + 追加 25）。指数は −32..31。超えると 65。
-- 検証した環境: Linux・CPython 3.11 と 3.13（`tests/test_unitcalc.py` 164 件）。他の版・OS は未確認。
+- 検証した環境: Linux・CPython 3.11 と 3.13（`tests/test_unitcalc.py` 164 件）。他の版・OS は未確認。2026-12-25 の追加分（名前の単位・`--call`・`--survey`・`--sweep`・π）は Linux・CPython 3.13.18 で 317 件（兄弟リポジトリの 2 件も実行）。
 
 ## 終了コード
 

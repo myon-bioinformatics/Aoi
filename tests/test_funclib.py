@@ -17,14 +17,7 @@ from triglib import angle_to_trig
 
 
 ROOT = Path(__file__).resolve().parents[1]
-IRONMATE = Path(os.environ.get("AOI_IRONMATE_ROOT", str(ROOT.parent / "Ironmate")))
 SSIS = Path(os.environ.get("AOI_SSIS_ROOT", os.environ.get("AOI_C004_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))))
-
-
-def _ironmate_ready():
-    return (IRONMATE / "ironlib" / "json_structure.py").is_file() and (
-        IRONMATE / "vendor" / "toon_format" / "__init__.py"
-    ).is_file()
 
 
 def _ssis_ready():
@@ -201,11 +194,10 @@ class FunclibTests(unittest.TestCase):
         from ssislib.math_primitives import first_order_relaxation
         self.assertEqual(row["y"][1], first_order_relaxation(1.0, 0.0, 1.0, row["x"][1]))
 
-    @unittest.skipUnless(_ironmate_ready(), "Ironmate TOON codec is not checked out")
     def test_toon_request_round_trips_and_cli_samples(self):
-        os.environ["AOI_IRONMATE_ROOT"] = str(IRONMATE)
-        sys.path.insert(0, str(IRONMATE))
-        from ironlib.json_structure import dump_toon
+        from aoi_paths import load_cli_args
+
+        dump_toon = load_cli_args().load_vendored("aoi_json_structure", ROOT / "vendor/json_structure.py").dump_toon
         document = {
             "function-plot": {
                 "function": "sin",
@@ -239,7 +231,7 @@ class FunclibTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
                 check=False,
-                env={**os.environ, "AOI_IRONMATE_ROOT": str(IRONMATE), "PYTHONPATH": str(ROOT)},
+                env={**os.environ, "PYTHONPATH": str(ROOT)},
             )
         finally:
             request.unlink(missing_ok=True)

@@ -29,6 +29,18 @@ jobs:
         "queryu":["queryu/tests/"],"sakanalytics":["sakanalytics/tests/"],
         "distributions":["distributions/entries/"],"unitcalc":["research/unitcalc/unitcalc.py"]}
 
+  # Keep the old season workflow's event-path gate using the shared classifier.
+  # ci.yml itself now owns this job, so changes to its replacement are tested too.
+  season-changes:
+    name: Season simulator change detection
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
+    with:
+      product_paths: >-
+        sakanalytics/sakalib/season*.py sakanalytics/npb/season*
+        sakanalytics/tests/test_season_simulator.py scripts/ci_checks.py
+        .github/workflows/season-simulator.yml .github/workflows/ci.yml
+        pyproject.toml uv.lock
+
   vendor-dispatch:
     name: Vendor lock and dispatch
     outputs:
@@ -254,6 +266,50 @@ jobs:
           candidate-versions: '3.12 3.13 3.14'
           case: >-
             {"script":"research/unitcalc/unitcalc.py","args":["3 kW * 2 h -> kWh"]}
+
+  # Preserve all six synced-consumer cases of the retired workflow. The
+  # main lane also collects the stdlib season tests on its current Python.
+  # Consolidation candidate: CI's workflow-level cancellation is latest-only
+  # for main, unlike the old season workflow. Do not treat this as equivalent
+  # until that distinct acceptance policy is explicitly resolved.
+  season-test:
+    name: Season simulator (Python ${{ matrix.python }}, ${{ matrix.solver }})
+    needs: season-changes
+    if: needs.season-changes.outputs.product_changed == 'true'
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.13', '3.14']
+        solver: [stdlib, exact]
+    env:
+      PYTHONPATH: sakanalytics
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "latest"
+          python-version: "${{ matrix.python }}"
+          enable-cache: true
+          # Pull requests restore the cache and never write it; only main saves it.
+          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          prune-cache: true
+      - name: Verify optional solver is absent
+        if: matrix.solver == 'stdlib'
+        run: uv run --locked --python "${{ matrix.python }}" python scripts/ci_checks.py require-absent ortools
+      - name: Test without optional solver
+        if: matrix.solver == 'stdlib'
+        run: uv run --locked --python "${{ matrix.python }}" pytest -c pyproject.toml sakanalytics/tests/test_season_simulator.py -q
+      - name: Test with locked optional solver
+        if: matrix.solver == 'exact'
+        run: uv run --locked --python "${{ matrix.python }}" --with-requirements sakanalytics/npb/season-requirements.txt pytest -c pyproject.toml sakanalytics/tests/test_season_simulator.py -q
+      - run: uv run --locked --python "${{ matrix.python }}" python -m compileall -q sakanalytics/sakalib/season_simulator.py sakanalytics/sakalib/season_exact.py
+      - name: Exercise result-free synthetic CLI
+        if: matrix.solver == 'exact'
+        run: uv run --locked --python "${{ matrix.python }}" --with-requirements sakanalytics/npb/season-requirements.txt python sakanalytics/sakalib/season_simulator.py sakanalytics/npb/season-example.toon --as-of 2022-01-01 --through 2022-01-04 --trials 100 --exact --output /tmp/season-example-output.json
 
   vacuum-real-integration:
     name: C004 vacuum real integration (Python ${{ matrix.python }})

@@ -86,6 +86,42 @@ def _job(name: str, workflow: Path = CI) -> str:
     return "".join(lines[start:end])
 
 
+def test_retired_season_workflow_keeps_consumer_collection_and_six_matrix_contexts():
+    """The shared CI must replace, not merely delete, the unique season gate."""
+    import ci_checks
+    import tomllib
+
+    config = tomllib.loads((WORKFLOWS_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    season = "sakanalytics/tests/test_season_simulator.py"
+    assert season in config["tool"]["pytest"]["ini_options"]["testpaths"]
+    assert season in ci_checks.pytest_targets(WORKFLOWS_ROOT, "false", '["sakanalytics"]')
+    assert season not in ci_checks.HEAVY_MODULES
+    assert not CI.with_name("season-simulator.yml").exists()
+
+    scope = _job("season-changes")
+    assert "reusable-change-detection.yml@main" in scope
+    assert "product_paths:" in scope
+    for path in ("sakanalytics/sakalib/season*.py", "sakanalytics/npb/season*", season,
+                 "scripts/ci_checks.py", ".github/workflows/season-simulator.yml",
+                 ".github/workflows/ci.yml", "pyproject.toml", "uv.lock"):
+        assert path in scope
+
+    job = _job("season-test")
+    assert "needs: season-changes" in job
+    assert "needs.season-changes.outputs.product_changed == 'true'" in job
+    assert "python: ['3.12', '3.13', '3.14']" in job and "solver: [stdlib, exact]" in job
+    assert "fail-fast: false" in job
+    assert "PYTHONPATH: sakanalytics" in job
+    assert job.count("if: matrix.solver == 'stdlib'") == 2
+    assert job.count("if: matrix.solver == 'exact'") == 2
+    assert "scripts/ci_checks.py require-absent ortools" in job
+    assert job.count(f"pytest -c pyproject.toml {season} -q") == 2
+    assert job.count("--with-requirements sakanalytics/npb/season-requirements.txt") == 2
+    assert "-m compileall -q sakanalytics/sakalib/season_simulator.py sakanalytics/sakalib/season_exact.py" in job
+    assert "sakanalytics/sakalib/season_simulator.py sakanalytics/npb/season-example.toon" in job
+    assert "--as-of 2022-01-01 --through 2022-01-04 --trials 100 --exact --output /tmp/season-example-output.json" in job
+
+
 def test_stdlib_overlap_replay_does_not_cache_unused_packages():
     workflow = CI.with_name("stdlib-min.yml")
     lane = _job("without-polars", workflow)

@@ -60,6 +60,8 @@ testpaths = [
     "sakanalytics/tests/test_moshimo_box.py",
     "sakanalytics/tests/test_moshimo_pool.py",
     "sakanalytics/tests/test_proposition_seed_audit.py",
+    # Consumer-side season acceptance; exact solver remains the optional CI matrix.
+    "sakanalytics/tests/test_season_simulator.py",
     "pythdragoras/tests/test_bitwise_surrogate.py",
     "pythdragoras/tests/test_c001_exploratory_candidates.py",
     "pythdragoras/tests/test_c001_replay_compare.py",

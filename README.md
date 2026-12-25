@@ -16,7 +16,7 @@
 
 ## Overview
 
-DRAgoWing は、渡された数値・節点・辺を図にする標準ライブラリの描画担当です。PNG と APNG の読み書きは [`dragolib/png.py`](docs/png.md) が持ち、図の描画経路は引き続き PNG を書きません。
+DRAgoWing は、渡された数値・節点・辺を図にする標準ライブラリの描画担当です。PNG と APNG の読み書きは [`dragolib/png.py`](docs/png.md) が持ち、`dragowing.png()` から同じ正規モジュールを利用できます。図の SVG 描画経路は引き続き PNG へ変換しません。
 まず表示したい情報を選び、下表の既存APIへ渡します。図は Plotly の
 `data` / `layout` を持つ辞書となり、同じ構築関数を Python とリッチMarkdownから使えます。
 
@@ -90,6 +90,40 @@ dragowing missing.html  # reports a read error; exit 1
 ```
 
 Without installation, replace `dragowing` with `python dragowing.py`. A path ending in `.html` / `.htm` (or `-` for stdin, or `--tag` alone) counts opening tags; a directory is `RESULTS` for the reports below.
+
+### PNG / SVG の共通入口
+
+Python では `dragowing.py` から正規の PNG/APNG コーデックと SVG 描画器を呼べます。
+
+```python
+import dragowing
+
+png = dragowing.png()  # dragolib.png と同じモジュール。画素数制限、Image、例外も共有する
+image = png.Image.new("RGBA", (2, 2), (10, 20, 30, 255))
+encoded = png.encode_png(image)
+assert png.open_bytes(encoded).size == (2, 2)
+
+figure = dragowing.series_figure([0, 1], [1, 2])
+svg = dragowing.figure_svg(figure)  # bytes
+# dragowing.static_svg() でも既存の Figure API をそのまま使用可能
+```
+
+CLI も同じ実装に委譲します（バイナリ出力はリダイレクト先に保存）。
+
+```bash
+dragowing --png-info image.png
+dragowing --png-diff before.png after.png
+dragowing --png-reencode image.png > reencoded.png
+dragowing --figure-svg figure.toon > figure.svg
+```
+
+`--png-info` は先頭画像の寸法・元の mode・コマ数を JSON で返します。`--png-diff` は
+同寸法の先頭画像を RGB 比較します（alpha は無視）。`--png-reencode` は静止 PNG の
+RGBA 画素のみを再符号化し、メタデータは保存しません（APNG は拒否）。元ファイルへの
+書き込みは行いません。API `png().iter_apng_frames()` は全コマを取得できます。
+`--figure-svg` の入力は Plotly 形式の figure JSON/TOON (`data`/`layout`) です。任意の SVG を
+PNG へ変換する機能ではありません。`-` は標準入力（比較時は片方だけ）。既存の
+`RESULTS --svg` は従来のレポート SVG 出力のままです。
 
 Requires Python 3.12+ (✅ 3.12 confirmed by SHA comparison / 🧪 built and tested on the newest 3.x / ⭐ recommended: the newest 3.x) and [uv](https://docs.astral.sh/uv/). 📦 There are no runtime dependencies: page text goes through our own [`markdown.py`](https://github.com/myon-bioinformatics/markdown) (`vendor/markdown/markdown.py`, locked in `vendor.lock.json`) and SVG through the parent's `static_svg`. Figures use the browser's plotly.js; neither matplotlib nor Python plotly is installed. HTTP uses only the standard library's urllib (no httpx).
 

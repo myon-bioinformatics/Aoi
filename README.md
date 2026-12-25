@@ -883,7 +883,7 @@ many-to-many bindings; a filename is not the identity or importance of a role.
 The existing verified source mechanism resolves each function binding. A
 declared binding alone does not establish an observed runtime call.
 
-The [synthetic fixture](tests/fixtures/role_tests.json) is the complete input
+The [synthetic fixture](tests/fixtures/role_tests.toon) (📜 TOON) is the complete input
 contract. `priority_weights` are explicit policy coefficients; `factors` are
 caller-normalized values in `[0, 1]` or `null`. Impact, coupling, detection gaps,
 change exposure and measured critical-path contribution can be separate axes.

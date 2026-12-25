@@ -1,0 +1,87 @@
+kind: synthetic
+scope: synthetic/role-tests/run-1/attempt-1
+seed: 41
+plan:
+  schema: nagoyaction-role-tests/1
+  roles[2]:
+    - id: observe
+      functions[2]: "observer.py:read","fixtures.py:source"
+    - id: judge
+      functions[1]: "judge.py:verify"
+  propositions[3]:
+    - id: receipt_complete
+      roles[2]: observe,judge
+      required: true
+      weight: 2
+    - id: contract_holds
+      roles[1]: judge
+      required: true
+      weight: 3
+    - id: optional_visual
+      roles[1]: judge
+      required: false
+      weight: 1
+  tests[5]:
+    - id: setup
+      checks: []
+      needs: []
+      factors:
+        impact: 0.1
+        critical_path: 1
+        evidence_gap: 0
+    - id: independent
+      needs: []
+      checks[1]{proposition,condition{col,op,value}}:
+        receipt_complete,independent_ok,==,true
+      factors:
+        impact: 0.6
+        critical_path: 0
+        evidence_gap: 0
+    - id: receipt
+      needs[1]: setup
+      checks[1]{proposition,condition{col,op,value}}:
+        receipt_complete,complete,==,true
+      factors:
+        impact: 1
+        critical_path: 0.5
+        evidence_gap: null
+    - id: optional
+      needs[1]: setup
+      checks[1]{proposition,condition{col,op,value}}:
+        optional_visual,visible,==,true
+      factors:
+        impact: 1
+        critical_path: 1
+        evidence_gap: 1
+    - id: join
+      needs[2]: receipt,independent
+      checks[1]{proposition,condition{col,op,value}}:
+        contract_holds,accepted,==,true
+      factors:
+        impact: 1
+        critical_path: 1
+        evidence_gap: 0
+  priority_weights:
+    impact: 3
+    critical_path: 2
+    evidence_gap: 1
+observations[5]:
+  - id: setup
+    status: passed
+    facts:
+  - id: independent
+    status: passed
+    facts:
+      independent_ok: true
+  - id: receipt
+    status: passed
+    facts:
+      complete: true
+  - id: optional
+    status: passed
+    facts:
+      visible: true
+  - id: join
+    status: passed
+    facts:
+      accepted: true

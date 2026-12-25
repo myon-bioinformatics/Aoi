@@ -57,6 +57,12 @@ def resolve_aoi_root(explicit: Path | str | None = None, *, anchor: Path | None 
     return infer_aoi_root(anchor)
 
 
+def ssis_root() -> Path:
+    """The SciSeqInfSuites checkout: AOI_C004_SSIS_ROOT, else AOI_SSIS_ROOT, else Aoi's sibling directory."""
+    sibling = Path(__file__).resolve().parent.parent / "SciSeqInfSuites"
+    return Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(sibling))))
+
+
 def cycle_name(explicit: str | None = None) -> str:
     return explicit or os.environ.get("AOI_RESEARCH_CYCLE") or DEFAULT_CYCLE
 

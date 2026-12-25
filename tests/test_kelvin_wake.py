@@ -6,10 +6,12 @@ import math, os, runpy, subprocess, sys, unittest
 from types import SimpleNamespace
 from pathlib import Path
 
+import aoi_paths
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/kelvin-wake/kelvin_wake_math.py"
-SSIS = Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))))
+SSIS = aoi_paths.ssis_root()
 
 
 class KelvinWakeTests(unittest.TestCase):

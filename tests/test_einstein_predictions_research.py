@@ -8,8 +8,10 @@ import sys
 import unittest
 from pathlib import Path
 
+import aoi_paths
+
 ROOT = Path(__file__).resolve().parents[1]
-SSIS = Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))))
+SSIS = aoi_paths.ssis_root()
 
 
 def _run(script: Path, *extra: str) -> subprocess.CompletedProcess:

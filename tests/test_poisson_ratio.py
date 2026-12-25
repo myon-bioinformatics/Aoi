@@ -10,10 +10,12 @@ import textwrap
 import unittest
 from pathlib import Path
 
+import aoi_paths
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/poisson-ratio/poisson_ratio_math.py"
-SSIS_ROOT = Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))))
+SSIS_ROOT = aoi_paths.ssis_root()
 
 _STUB_SSIS = textwrap.dedent(
     """\

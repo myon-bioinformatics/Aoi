@@ -1157,8 +1157,9 @@ def test_asset_observation_inventory_after_cutoff(cutoff, monkeypatch, no_networ
 def test_asset_record_limit_xprobe_boundaries(no_network):
     from pathlib import Path
 
-    # Generated from xprobe.boundary_cases("number"), pinned source in JSON.
-    fixture = json.loads((Path(__file__).parent / "cases" / "asset_record_limits.json").read_text(encoding="utf-8"))
+    # Generated from xprobe.boundary_cases("number"), pinned source in 📜 TOON.
+    fixture = blueprobe._vendored("ironlib/json_structure.py").parse_toon(
+        (Path(__file__).parent / "cases" / "asset_record_limits.toon").read_text(encoding="utf-8"))
     cases = fixture["cases"] + [{"name": "upper", "value": 100_000},
                                {"name": "above_upper", "value": 100_001},
                                {"name": "bool", "value": True}]

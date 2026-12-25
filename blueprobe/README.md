@@ -540,7 +540,7 @@ Anything over the limit is kept in `unknown` (not silently discarded). No judgem
 
 Detection uses UTS #51 forms and Extended_Pictographic (Unicode 16.0), the same contract as xprobe's `emoji_sequences`.
 No code from other repositories is imported; alignment is via `tests/cases/emoji_corpus.txt` and expected values built with xprobe
-(`emoji_corpus.expected.json`, recording the xprobe commit). Naming is on QueRyu's `emoji_names.json` side.
+(📜 `emoji_corpus.expected.toon`, recording the xprobe commit). Naming is on QueRyu's `emoji_names.json` side.
 
 ## Observing names of controls and images (`blueprobe.py names`)
 

@@ -10,7 +10,7 @@
 |---|---|
 | [`unitcalc.py`](unitcalc.py) | 実装（次元・量・単位表・構文・表示・CLI）。⏱ `--benchmark` で速さの目安（生サンプルの JSON）。標準ライブラリのみ |
 | [`units-in-use.toon`](units-in-use.toon) | 🔎 SSIS・FFSS・Aoi の名前から数えた、使われている単位の一覧（192 種。数えた commit つき） |
-| `tests/test_unitcalc.py` | 契約と反例（318 件。うち 2 件は兄弟リポジトリが手元にあるときだけ走る） |
+| `tests/test_unitcalc.py` | 契約と反例（319 件。うち 2 件は兄弟リポジトリが手元にあるときだけ走る） |
 
 ```bash
 python research/unitcalc/unitcalc.py "3 kW * 2 h -> kWh"      # 式は引用符で囲む
@@ -49,6 +49,16 @@ $ unitcalc --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acou
 ```
 
 Python や Pyodide からは `unitcalc.answer("3 kW * 2 h -> kWh")` の 1 回で、名前なら単位、式なら計算結果が JSON にできる辞書で返る（`lines` が表示の行。誤りは例外でなく `ok: false`）。 引数は `text`（文字列）、`digits`（1..1000 の整数）、`steps`（真偽値）で、型違いも `ok: false`。
+
+**OLNM から**: `OLNM_CHECKOUTS` に Aoi・SciSeqInfSuites・FluidFullSpeedSimulation の checkout が並んでいれば、`--path` なしで呼べる（そのパッケージを持つ checkout を探す）。
+
+```bash
+export OLNM_CHECKOUTS=/work/repos
+olnm aoi research/unitcalc/unitcalc.py "3 kW * 2 h -> kWh"
+olnm aoi research/unitcalc/unitcalc.py --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'
+olnm aoi research/unitcalc/unitcalc.py --call fluidlib.heat_pump:simulate_heat_pump
+olnm aoi research/unitcalc/unitcalc.py --sweep ssislib
+```
 
 | 引数の書き方 | 読み方 |
 |---|---|
@@ -226,7 +236,7 @@ unitcalc --dim JPY --dim item "1000 JPY % 300 JPY/item"    # 100 JPY（あまり
 - `--call`・`--sweep` は指定した関数を実行する（`--path` のコードがそのまま動く）。信頼できる checkout にだけ使う。
 - 比較演算子（`<` `>`）は未実装。誤差球どうしの比較は、重なるときに「判定できない」を返す設計が必要で、別の変更にする。
 - 次元スロットは 32（SI 7 + 追加 25）。指数は −32..31。超えると 65。
-- 検証した環境: Linux・CPython 3.11 と 3.13（`tests/test_unitcalc.py` 164 件）。他の版・OS は未確認。2026-12-25 の追加分（名前の単位・`--call`・`--survey`・`--sweep`・π）は Linux・CPython 3.13.18 で 318 件（兄弟リポジトリの 2 件も実行）。
+- 検証した環境: Linux・CPython 3.11 と 3.13（`tests/test_unitcalc.py` 164 件）。他の版・OS は未確認。2026-12-25 の追加分（名前の単位・`--call`・`--survey`・`--sweep`・π）は Linux・CPython 3.13.18 で 319 件（兄弟リポジトリの 2 件も実行）。
 
 ## 終了コード
 

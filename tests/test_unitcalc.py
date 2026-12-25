@@ -865,6 +865,23 @@ def test_cli_names_call_survey_and_sweep(tmp_path, capsys, monkeypatch):
     assert cli(["--survey"], capsys)[0] == 66
 
 
+def test_call_finds_the_owner_under_olnm_checkouts_without_a_path(tmp_path, capsys, monkeypatch):
+    """olnm aoi research/unitcalc/unitcalc.py --call …: OLNM_CHECKOUTS に並んだ checkout から、そのパッケージを持つ所を探す。"""
+    pkg = tmp_path / "SomeProvider" / "demo_olnm"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "tube.py").write_text("def tube(length_m=0.5):\n    return {'half_m': length_m / 2}\n", encoding="utf-8")
+    (tmp_path / "Unrelated").mkdir()
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.delenv("OLNM_CHECKOUTS", raising=False)
+    assert cli(["--call", "demo_olnm.tube:tube"], capsys)[0] == 65              # 探す先がなければ読み込めない
+    monkeypatch.setenv("OLNM_CHECKOUTS", str(tmp_path))
+    code, out = cli(["--json", "--call", "demo_olnm.tube:tube", "length_m=30 cm"], capsys)
+    assert code == 0 and json.loads(out)["results"][0]["value"] == 0.15
+    code, out = cli(["--sweep", "demo_olnm"], capsys)
+    assert code == 0 and json.loads(out)["same"] == 1
+
+
 def test_answer_is_one_json_ready_call_for_names_expressions_and_errors():
     got = u.answer("3 kW * 2 h -> kWh")
     assert got["ok"] and got["exact"] and got["shown"] == "6" and got["lines"][0] == "= 6 kWh"

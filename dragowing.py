@@ -3980,26 +3980,10 @@ def _figure_record(source: str) -> dict:
     except UnicodeError as exc:
         raise ValueError("invalid UTF-8 figure fence") from exc
 
-    def pairs(items):
-        result = {}
-        for key, value in items:
-            if key in result:
-                raise ValueError(f"duplicate figure JSON key: {key}")
-            result[key] = value
-        return result
-
-    def invalid_number(value):
-        raise ValueError(f"invalid figure number: {value}")
-
-    try:
-        record = json.loads(source, object_pairs_hook=pairs, parse_constant=invalid_number)
-    except (RecursionError, json.JSONDecodeError) as exc:
-        if source.lstrip().startswith(("{", "[")):
-            raise ValueError("invalid figure JSON") from exc
-        try:  # 📜 the same record written as TOON; the codec is DRAgoWing's locked Ironmate copy
-            record = _json_structure().parse_toon(source)
-        except (ValueError, OSError, RuntimeError) as toon_exc:
-            raise ValueError("invalid figure JSON or TOON") from toon_exc
+    try:  # 📜 JSON or the same record written as TOON: DRAgoWing's locked copy of Ironmate's strict readers
+        record = _json_structure().parse_json_or_toon(source)
+    except (ValueError, OSError, RuntimeError) as exc:
+        raise ValueError("invalid figure JSON or TOON") from exc
     if (not isinstance(record, dict) or set(record) != {"kind", "args"}
             or not isinstance(record["kind"], str) or record["kind"] not in FIGURE_KINDS
             or not isinstance(record["args"], dict)):
@@ -4079,7 +4063,7 @@ def figure_markdown(kind: str, *, to: str = "json", **args) -> str:
     figure_fence_spec(source)
     for char in ("\u0085", "\u2028", "\u2029"):
         source = source.replace(char, "\\u%04x" % ord(char))
-    return "\x60\x60\x60dragowing-figure\n" + source + "\n\x60\x60\x60\n"
+    return _markdown_library().code_block(source, "dragowing-figure")
 
 
 def ffss_series_markdown(records, experiment, *, x, y, to="json") -> str:

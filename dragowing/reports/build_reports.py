@@ -1,6 +1,6 @@
 """Build Markdown reports and rendered/source comparisons using upstream markdown.py."""
 import argparse, difflib, hashlib, html, importlib.util, json, os, re, shutil, subprocess, sys
-from html.parser import HTMLParser; from pathlib import Path, PurePosixPath; from urllib.parse import urljoin
+from html.parser import HTMLParser; from pathlib import Path; from urllib.parse import urljoin
 
 REPOSITORY = 'myon-bioinformatics/Aoi'
 

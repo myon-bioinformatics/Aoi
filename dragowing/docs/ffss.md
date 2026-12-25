@@ -41,7 +41,7 @@ python3 -S scripts/ci_checks.py build-ffss-gallery --out build/ffss
 - FFSS #32: `a4e0c3f1a72746115a39d1c12ead98eef82d4049`
 - 親 #308（静的 SVG 描画 v2）: `3dbb1c6b8a8b069c6955d0b09a5280ab6e92fb32`（main の first-parent にあるマージコミット）
 - 2026-12-23 から静的 SVG 描画の正本は DRAgoWing の `dragolib/static_svg.py`（親からの移管）。
-- fixture の生成コマンド、抽出する run、823行の SHA-256 は `tests/ffss_records.source.json` に記録する。
+- fixture の生成コマンド、抽出する run、823行の SHA-256 は `tests/ffss_records.source.toon` に記録する。
   FFSS の `run E30`, `run E31`, `run E32 --jsonl PATH` で出力した1,284行から、対象の8 runを順に抽出した。
 
 ## 検証の実行条件

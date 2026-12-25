@@ -2,7 +2,7 @@
 
 題材を問わない計算だけを置く。シーズン表の検証（残差・順位の偏り・命題の実行）は pythlib/season.py。
 
-  🧮 classification_metrics(tp, fp, fn, tn)  混同行列の指標（pythlib/propositions.py と同じ定義）
+  🧮 classification_metrics(tp, fp, fn, tn)  混同行列の指標（pythlib/propositions.py もこれを使う）
   🎲 binom_tail / run_tail / markov_run_tail  回数・連続の珍しさ
   📏 wilson_interval(k, n)                  二項比率の Wilson 信頼区間
   ✂️ apply_exclusions(rows, exclude, key)     理由つきの除外。何を・なぜ除いたかを返す

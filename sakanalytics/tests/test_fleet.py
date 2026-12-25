@@ -125,7 +125,9 @@ def test_ci_requires_node_for_node_entry_parity():
 
 
 def _assert_sentinel_gate(lane):
-    # 🐺 Err-o-RoadRunner watches the full suite run; 🎭 NagoyAction gates the declared propositions on its observation.
+    # 🐺 Err-o-RoadRunner watches the full suite run; 🎭 the parent's shared sentinel action fetches the providers (own
+    # sources follow main) and gates the declared propositions on its observation, then keeps it (not junit-*).
+    action = "uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main"
     deps, facts = ".test-deps/sentinel", "reports/sentinel/sentinel-facts.json"
     suite = """uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest -q --junitxml=reports/junit.xml"""
     observed = "        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}"
@@ -138,30 +140,20 @@ def _assert_sentinel_gate(lane):
         ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
         f' --expect "keeps_talking=longest_silence_seconds < 60" -- {suite}')
     assert "          AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi" in steps[run].splitlines()
-    gate, keep, season, raw = steps[run + 1 : run + 5]
+    gate, season, raw = steps[run + 1 : run + 4]
     assert observed in gate.splitlines() and "continue-on-error" not in gate
-    assert folded(gate) == (  # the condition judge is the locked vendor copy, the proportions are this repository's own
-        f"python -S {deps}/nagoyaction/nagoyaction.py role-report {facts} --observation run={facts}"
-        ' --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/py${{ matrix.python }}"'
-        f" --onto-source {deps}/onto/onto.py --pyth-source vendor/conditions.py"
-        " --saka-source sakalib/metrics.py --report reports/sentinel/role-report.json")
     # Not junit-*: the collector's expected reports and artifact pattern stay exact.
-    for expected in ("uses: actions/upload-artifact@", observed.strip(), "          name: sentinel-py${{ matrix.python }}",
-                     "          path: reports/sentinel/", "          if-no-files-found: error", "          retention-days: 14"):
-        assert expected in keep
+    for expected in (action, "stage: gate", f"path: {deps}", "observation: reports/sentinel",
+                     "scope: ${{ github.run_id }}/attempt-${{ github.run_attempt }}/py${{ matrix.python }}",
+                     "artifact: sentinel-py${{ matrix.python }}"):
+        assert expected in (line.strip() for line in gate.splitlines()), expected
     assert "--junitxml=reports/season-exact.xml" in season and "        if: ${{ !cancelled() }}" in season.splitlines()
     for expected in ("        if: always()", "          name: junit-py${{ matrix.python }}", "            reports/junit.xml",
                      "            reports/season-exact.xml"):
         assert expected in raw.splitlines()
-    providers = {}
-    for step in steps[:run]:
-        if f"          path: {deps}/" in step:
-            providers[step.split("          repository: ", 1)[1].splitlines()[0]] = step
-    assert sorted(providers) == [f"myon-bioinformatics/{name}" for name in ("Err-o-RoadRunner", "NagoyAction", "ONTO")]
-    for step in providers.values():  # 🔁 own sources follow main; only the files the two commands load
-        for expected in ("          ref: main", "          sparse-checkout: |", "          sparse-checkout-cone-mode: false",
-                         "          persist-credentials: false"):
-            assert expected in step.splitlines()
+    fetch = [step for step in steps[:run] if action in (line.strip() for line in step.splitlines())]
+    assert len(fetch) == 1 and "if:" not in fetch[0] and "continue-on-error" not in fetch[0]
+    assert [line.strip() for line in fetch[0].splitlines()[1:5]] == [action, "with:", "stage: fetch", f"path: {deps}"]
 
 
 def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job():
@@ -171,17 +163,17 @@ def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job():
     assert ".test-deps/" in ignored and "reports/" in ignored
     assert "    timeout-minutes: 10" in lane.splitlines()
     assert """expected-reports: '["junit-py3.x/junit.xml","junit-py3.x/season-exact.xml"]'""" in fleet.workflow_job(ROOT, "failure-identity")
-    gate_if = ("      - name: Gate the suite observation on its declared propositions\n"
+    gate_if = ("      - name: Gate and preserve the suite observation\n"
                "        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}")
     for old, new in (
             (' --require "not_hung=hung == false"', ""),
             ("run --timeout 300 --summary", "run --timeout 300 --summary --exit-mode signal"),
             (gate_if, gate_if + "\n        continue-on-error: true"),
-            ("--observation run=reports/sentinel/sentinel-facts.json", "--observation run=reports/other.json"),
-            ("--pyth-source vendor/conditions.py", "--pyth-source .test-deps/aoi/conditions.py"),
-            ("name: sentinel-py${{ matrix.python }}", "name: junit-sentinel-py${{ matrix.python }}"),
+            ("observation: reports/sentinel\n", "observation: reports/other\n"),
+            ("          stage: gate\n", "          stage: fetch\n"),
+            ("artifact: sentinel-py${{ matrix.python }}", "artifact: junit-sentinel-py${{ matrix.python }}"),
             ("pytest -q --junitxml=reports/junit.xml\n      # 🎭", "pytest -q --junitxml=reports/junit.xml || true\n      # 🎭"),
-            ("repository: myon-bioinformatics/ONTO\n          ref: main", "repository: myon-bioinformatics/ONTO\n          ref: v1")):
+            ("actions/sentinel@main\n        with:\n          stage: fetch", "actions/sentinel@v1\n        with:\n          stage: fetch")):
         mutated = lane.replace(old, new)
         assert mutated != lane, old
         with pytest.raises((AssertionError, StopIteration)):
@@ -270,8 +262,7 @@ def test_vendor_provider_is_shared_by_ci_and_tests():
     assert provider.load_vendored("sakanalytics_fleet_check", ROOT / "vendor/fleet_check.py") is fleet
     helper = provider.load_vendored("sakanalytics_ci_helper_test", ROOT / "scripts/ci_checks.py")
     assert helper.load_cli_args() is provider
-    assert helper._identity() is provider.load_vendored("sakanalytics_ci_gh_identity", ROOT / "vendor/gh_identity.py")
-    assert helper._identity() is helper._identity()
+    assert "_identity" not in vars(helper)  # gh_identity runs as its own CLI in ci.yml (repo-identity)
     assert "_git_env" not in vars(helper)
     assert "run_path" not in vars(helper)
 

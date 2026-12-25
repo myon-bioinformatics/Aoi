@@ -119,54 +119,14 @@ jobs:
       - name: Replace Aoi pythdragoras/ with this repository's tree
         run: python -S scripts/ci_checks.py overlay-aoi --aoi .test-deps/aoi
       - run: python -m compileall -q -x '\.test-deps' .
-      # 🐺 Err-o-RoadRunner's sentinel watches the suite, 🎭 NagoyAction gates its observation and this checkout's own
-      # pythlib/conditions.py judges each condition (ONTO: graph, SakAnalytics: proportions). Own sources follow main.
-      - name: Fetch the sentinel (Err-o-RoadRunner)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 🐺 Err-o-RoadRunner's sentinel watches the suite, 🎭 NagoyAction gates its observation and PythDRagoras judges each
+      # condition (ONTO: graph, SakAnalytics: proportions). The parent's shared action fetches them from main and, after the
+      # suite, gates and keeps the observation (not junit-*); this checkout's own pythlib/conditions.py is what the suite tests.
+      - name: Fetch the sentinel and its gate providers
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main
         with:
-          repository: myon-bioinformatics/Err-o-RoadRunner
-          ref: main
-          path: .test-deps/sentinel/erroroadrunner
-          sparse-checkout: |
-            /erroroadrunner.py
-            /errlib/
-            /pyproject.toml
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Fetch the gate (NagoyAction role-report)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/NagoyAction
-          ref: main
-          path: .test-deps/sentinel/nagoyaction
-          sparse-checkout: |
-            /nagoyaction.py
-            /nagoyalib/__init__.py
-            /nagoyalib/role_tests.py
-            /nagoyalib/parallel.py
-            /vendor/cli_args.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Fetch the graph provider (ONTO)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/ONTO
-          ref: main
-          path: .test-deps/sentinel/onto
-          sparse-checkout: |
-            /onto.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Fetch the proportion provider (SakAnalytics)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/SakAnalytics
-          ref: main
-          path: .test-deps/sentinel/sakanalytics
-          sparse-checkout: |
-            /sakalib/metrics.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
+          stage: fetch
+          path: .test-deps/sentinel
       # 依存は Aoi の lock（pytest・polars・numpy）を使う。このリポジトリのルートは uv tool の pyproject だけで、依存グループも uv.lock も持たない
       # 🐺 A hang is stopped at 300 s, before the 10-minute job limit, with its last words kept; the exit code is pytest's.
       - name: Test with JUnit
@@ -179,26 +139,16 @@ jobs:
           --require "finishes=timed_out == false" --require "not_hung=hung == false"
           --expect "keeps_talking=longest_silence_seconds < 120" --
           uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest -q -c pyproject.toml pythdragoras/tests --junitxml="$GITHUB_WORKSPACE/reports/junit.xml"
-      # 🎭 NagoyAction gates that observation on the propositions declared above; the checkout under test judges each condition.
-      - name: Gate the suite observation on its declared propositions
+      # 🎭 NagoyAction gates that observation on the propositions declared above; PythDRagoras judges each condition.
+      - name: Gate and preserve the suite observation
         if: ${{ !cancelled() && hashFiles('build/sentinel/sentinel-facts.json') != '' }}
-        run: >-
-          python -S .test-deps/sentinel/nagoyaction/nagoyaction.py role-report build/sentinel/sentinel-facts.json
-          --observation run=build/sentinel/sentinel-facts.json
-          --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/py${{ matrix.python }}"
-          --onto-source .test-deps/sentinel/onto/onto.py
-          --pyth-source pythlib/conditions.py
-          --saka-source .test-deps/sentinel/sakanalytics/sakalib/metrics.py
-          --report build/sentinel/role-report.json
-      # Not junit-*: the collector's expected reports stay as they are.
-      - name: Preserve sentinel observation
-        if: ${{ !cancelled() && hashFiles('build/sentinel/sentinel-facts.json') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main
         with:
-          name: sentinel-py${{ matrix.python }}
-          path: build/sentinel/
-          if-no-files-found: error
-          retention-days: 14
+          stage: gate
+          path: .test-deps/sentinel
+          observation: build/sentinel
+          scope: ${{ github.run_id }}/attempt-${{ github.run_attempt }}/py${{ matrix.python }}
+          artifact: sentinel-py${{ matrix.python }}
       - name: Preserve JUnit report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

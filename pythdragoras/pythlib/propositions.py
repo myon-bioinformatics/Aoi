@@ -26,6 +26,7 @@ if __name__ == "__main__":
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pythdragoras
+from pythdragoras import DataError, PropositionError, classification_metrics  # 🧮 one definition, in the stdlib file
 
 STRENGTH = {  # 言葉と基準の対応は固定。データに合わせて調整しない
     "always": ("universal", None),
@@ -38,14 +39,6 @@ OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge,
 VERDICT_JA = {"Supported": "支持", "Rejected": "棄却", "Refined": "修正", "Inconclusive": "判断保留"}
 FORM_JA = {"original": "元の命題", "contrapositive": "対偶", "converse": "逆", "inverse": "裏", "held_out": "きっかけ以外"}
 UNIT_COLS = ("season", "team", "team_name")
-
-
-class PropositionError(ValueError):
-    """命題ファイルの誤り（終了コード 64）。"""
-
-
-class DataError(PropositionError):
-    """データの誤り。命題が参照する列がない、など（終了コード 65）。"""
 
 
 # 判定の終了コード。論理上の異議は 1〜6、仕組みの不具合は 64 以上（sysexits の慣習）。
@@ -65,25 +58,6 @@ EXIT = {
 }
 STAGE_ORDER = ("original", "held_out", "contrapositive", "converse", "inverse")
 EVALUATION_METRICS = ("precision", "recall", "f1", "accuracy", "balanced_accuracy", "mcc")
-
-
-def classification_metrics(tp: int, fp: int, fn: int, tn: int) -> dict:
-    """Diagnostic classification axes; never change a proposition's verdict."""
-    if any(type(v) is not int or v < 0 for v in (tp, fp, fn, tn)):
-        raise DataError("confusion counts must be nonnegative integers")
-    n = tp + fp + fn + tn
-    divide = lambda a, b: a / b if b else None
-    recall, specificity = divide(tp, tp + fn), divide(tn, tn + fp)
-    denominator = math.sqrt((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn))
-    values = dict(precision=divide(tp, tp + fp), recall=recall,
-                  f1=divide(2 * tp, 2 * tp + fp + fn), accuracy=divide(tp + tn, n),
-                  balanced_accuracy=(recall + specificity) / 2 if recall is not None and specificity is not None else None,
-                  mcc=divide(tp * tn - fp * fn, denominator))
-    reasons = dict(precision="no_positive_predictions", recall="no_positive_targets",
-                   f1="no_positive_predictions_or_targets", accuracy="no_determined_units",
-                   balanced_accuracy="missing_target_class", mcc="constant_prediction_or_target")
-    return dict(n=n, tp=tp, fp=fp, fn=fn, tn=tn, **values,
-                none_reasons={key: reasons[key] if value is None else None for key, value in values.items()})
 
 
 def empty_seed_axes(reason: str = "not_evaluated") -> dict:

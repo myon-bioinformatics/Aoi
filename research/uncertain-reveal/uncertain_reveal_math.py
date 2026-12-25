@@ -35,7 +35,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OBSERVED = Path(__file__).resolve().parent / "observed.json"
+OBSERVED = Path(__file__).resolve().parent / "observed.toon"  # 📜 TOON original
 RUNNER_LABEL = "ubuntu-24.04"
 GIVE_UP_N = 3
 CHECK_JOULES_PER_WORK_UNIT = 1.0
@@ -52,7 +52,11 @@ CANDIDATE = {
 
 
 def load_tokens(path: Path = OBSERVED) -> tuple[str, ...]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from aoi_paths import parse_toon
+
+    payload = parse_toon(path.read_bytes())
     tokens = payload.get("tokens")
     if not isinstance(tokens, list) or not tokens or not all(isinstance(item, str) and item for item in tokens):
         raise ValueError("observed tokens must be a non-empty list of strings")

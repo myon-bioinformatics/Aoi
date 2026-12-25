@@ -1,6 +1,6 @@
 """Project the fixed Akita observation into ONTO's graph contract, not an inference engine."""
 
-import argparse, hashlib, json, tomllib
+import argparse, hashlib, json, sys
 from pathlib import Path
 
 from ontolib import knowledgegraph, ontology
@@ -58,7 +58,11 @@ def provider_receipt(mapping):
 
 def project(payload, mapping_bytes):
     """Accept only the exact reviewed observation bytes and require complete mappings."""
-    mapping = tomllib.loads(mapping_bytes.decode("utf-8"))
+    if str(HERE.parents[1]) not in sys.path:  # 📜 mapping.toon is read with Ironmate's parse_toon (Aoi's vendor copy)
+        sys.path.insert(0, str(HERE.parents[1]))
+    from aoi_paths import parse_toon
+
+    mapping = parse_toon(mapping_bytes)
     require(mapping["schema"] == "akita-library-mapping/1", "unknown mapping schema")
     require(sha(payload) == mapping["observation_sha256"], "observation JSONL SHA mismatch; re-align mapping")
     provider = provider_receipt(mapping)
@@ -240,7 +244,7 @@ def graph_bytes(graph):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("observation", type=Path)
-    parser.add_argument("--mapping", type=Path, default=HERE / "mapping.toml")
+    parser.add_argument("--mapping", type=Path, default=HERE / "mapping.toon")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     graph = project(args.observation.read_bytes(), args.mapping.read_bytes())

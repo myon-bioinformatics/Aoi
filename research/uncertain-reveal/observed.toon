@@ -1,0 +1,40 @@
+schema: aoi-uncertain-reveal-observation/1
+source:
+  url: "https://x.com/Ade_no7/status/2133784605727572480"
+  caption: Best gender reveal ever😂😂
+  posted_utc: "2026-12-18T04:41:08Z"
+  video_duration_s: 172.849
+  download_variant: 480x776 mp4
+  download_sha256: e7b3ccab239ce2ed669b27849cacadaa8e276d82dcfbcbb337c8dadaf66e75f3
+  video_not_stored: true
+frame_checks[17]{t_s,seen}:
+  16,"countdown digits 9, 8, 7 on a white strip"
+  32,IT'S on the strip
+  54,"Y, the end of BOY"
+  58,pull paused while the strip is held
+  64,"O, continuation after BOY"
+  72,OR A GIRL?
+  82,?
+  94,YOU
+  104,5 of a second countdown
+  114,"solid blue, pink emerging under it"
+  118,pink leading
+  120,blue above pink
+  126,pink above blue
+  136,IT'S A on pink
+  150,GIRL readable; IT'S A still on the strip
+  152,the couple embraces
+  168,"strip held up: IT'S A GIRL, with earlier blue and pink still above"
+color_sequence_status: lower_bound
+color_sequence_note: "BLUE, PINK, BLUE, PINK are leading colors read from stills. They are a lower bound of the alternation, not a count of every block."
+tokens[24]: "10","9","8","7","6","5","4","3","2","1",IT'S A BOY,OR,A GIRL?,ARE YOU READY?,"5","4","3","2","1",BLUE,PINK,BLUE,PINK,IT'S A GIRL
+token_notes:
+  countdown_digits: "9, 8, 7 and the later 5 were read from frames. The full 10..1 and 5..1 runs are the video review of the same file, consistent with those frames."
+  phrases: "IT'S A BOY, OR, A GIRL?, ARE YOU READY?, and IT'S A GIRL are the readable phrases. Letter-by-letter timing is not frozen."
+  end: The stream is treated as ended only after IT'S A GIRL and the strip stops. The watcher model is not told this in advance except in the announced policy.
+comments_observed[1]{where,url,text}:
+  X reply to the status,"https://x.com/fren_melissa/status/2133939312735789293",Is there even any cake in there?
+comments_not_retrieved: The X reply list was behind a login wall. A 'too long' comment on this status was reported by the request and was not independently copied here.
+similar_upload_comments_not_this_thread:
+  note: "A May 2026 Reddit upload of a long cake-pull gender reveal drew comments that the joke went on too long, that viewers skipped or gave up, and that nobody knew when to cheer. That upload is 160 s; this file is 172.849 s. Those comments are not treated as replies to this status."
+  examples[3]: So... there's a point where the joke goes on too long. They went way beyond that.,Too long. I moved on without finding out.,the reveal was ruined because no one knew when to get hype

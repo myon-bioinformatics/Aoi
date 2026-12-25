@@ -2,7 +2,7 @@
 
 DAW の接続切替を、実機 MIDI／既存楽器の出番を奪わずに **宣言的な配線グラフ** として扱うための事前登録です。感覚器（カーソル当て頻度・時間・回数）やパッド割当は Endpoint／Assignment に載り、活性化関数は **表現域への伝達**（velocity／gate／clamp）として命題化します。
 
-- ここ（Aoi research）：オントロジー語彙（`ontology.toml`）と stdlib 判定
+- ここ（Aoi research）：オントロジー語彙（📜 `ontology.toon`、事前登録。抽象グラフだけで Tone の音源・Web MIDI のドライバ・DAW の画面は持たない）と stdlib 判定
 - 活性化の点目録そのもの：[`sigmoid-neuron`](../sigmoid-neuron/)、[`deep-learning-formulas`](../deep-learning-formulas/)（重複しない）
 - 時刻付き Plan：SSIS `note_plan`（ここは解決関係だけ）
 - MusicXML バイト：Ironmate（Score は Plan の投影であり配線図ではない）

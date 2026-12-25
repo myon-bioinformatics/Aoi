@@ -8,6 +8,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from aoi_paths import parse_toon
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/entrance-exam-math/entrance_exam_math.py"
@@ -128,6 +130,13 @@ class EntranceExamMathTests(unittest.TestCase):
         ):
             self.assertIn(f"OK {pid} ", proc.stdout)
         self.assertNotIn("skip", proc.stdout)
+
+    def test_imperial_table_is_one_toon_list_with_unique_ids(self):
+        # 📜 imperial.toon: summaries and known answers only (no problem text), one row per subproblem
+        rows = parse_toon((ROOT / "research/entrance-exam-math/imperial.toon").read_bytes())["problem"]
+        self.assertEqual(len({row["id"] for row in rows}), len(rows))
+        self.assertTrue(all(set(row) == {"id", "university", "year", "paper", "statement", "known", "source"}
+                            and row["university"] in ("tokyo", "kyoto") for row in rows))
 
     def test_if_and_iff_options(self):
         ok = subprocess.run(

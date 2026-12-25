@@ -27,6 +27,12 @@ def load_cli_args():
         return load("aoi_cli_args", source)
 
 
+def parse_toon(source):
+    """📜 One TOON document read with Ironmate's parse_toon (vendor/json_structure.py and its pinned codec)."""
+    path = Path(__file__).resolve().parent / "vendor/json_structure.py"
+    return load_cli_args().load_vendored("aoi_json_structure", path).parse_toon(source)
+
+
 def infer_aoi_root(anchor: Path) -> Path:
     """Walk upward from a file or directory to the Aoi repository root."""
     here = anchor.resolve()

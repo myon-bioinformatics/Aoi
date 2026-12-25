@@ -9,13 +9,13 @@ X の動画 [Best gender reveal ever](https://x.com/Ade_no7/status/2133784605727
 - 命題の判定とこの模型は Aoi
 - ジュールの見積もりは NagoyAction の `ci_energy_estimate`。式はここに複製しない
 - 物理の閉形式でも、流体の離散保存でもない
-- 動画ファイルは置かない。取得した 480x776 の SHA-256 は `observed.json`
+- 動画ファイルは置かない。取得した 480x776 の SHA-256 は `observed.toon`
 
 結果を見て基準は動かさない。アニメーションは書かない。
 
 ## 観測と解釈を分ける
 
-フレームで読めたこと、取得できた返信、取れなかった返信は [`observed.json`](observed.json) に分けて書いた。
+フレームで読めたこと、取得できた返信、取れなかった返信は 📜 [`observed.toon`](observed.toon) に分けて書いた。
 
 - 読めた: カウントダウンの数字、`IT'S`、`BOY` の `Y`、そのあとの `OR A GIRL?`、`YOU`、二つ目のカウントの `5`、青とピンクの入れ替わり、ピンク地の `IT'S A`、`GIRL`、そのあとの抱擁
 - 色の列 `BLUE, PINK, BLUE, PINK` は静止画で先頭色が入れ替わったことの下限であり、ブロックの総数ではない
@@ -26,7 +26,7 @@ X の動画 [Best gender reveal ever](https://x.com/Ade_no7/status/2133784605727
 
 ## 模型
 
-トークンは `observed.json` の 24 個。候補の答えは、帯の末尾が `IT'S A BOY` / `BLUE` / `PINK` / `IT'S A GIRL` のときだけ立つ。ストリームの終わりを知らないあいだ、その候補は仮の判定である。次のトークンが候補を崩すと、不一致が 1 増える。
+トークンは `observed.toon` の 24 個。候補の答えは、帯の末尾が `IT'S A BOY` / `BLUE` / `PINK` / `IT'S A GIRL` のときだけ立つ。ストリームの終わりを知らないあいだ、その候補は仮の判定である。次のトークンが候補を崩すと、不一致が 1 増える。
 
 | 方針 | 規則 |
 |---|---|

@@ -1,0 +1,40 @@
+meta:
+  id: music-network/1
+  role: Aoi owns concepts and identities; consumers bind concrete endpoints
+kind[9]:
+  - id: Endpoint
+    fields[3]: id,kind,label
+    kinds[5]: midi_device,tone_voice,musicxml_part,sensory_pad,plan_track
+    note: Existing instruments keep their own endpoints; this graph does not replace them
+  - id: Port
+    fields[3]: id,endpoint_id,direction
+    directions[3]: in,out,bidirectional
+  - id: Route
+    fields[4]: id,from_port,to_port,active
+    note: "Declarative wiring; switching is route.active, not device theft"
+  - id: Lease
+    fields[3]: port_id,holder,expires_step
+    note: Temporary exclusive claim (DHCP-like). Backup = secondary lease ready to activate
+  - id: Probe
+    fields[2]: port_id,wave
+    note: "Connectivity test: send a known wave sample; match ⇒ linked"
+  - id: Assignment
+    fields[4]: button,midi,channel,voice
+    note: Pad / virtual-button map; compresses up to 1024 buttons into sparse MIDI
+  - id: Plan
+    fields[1]: events
+    event_fields[4]: ref,start_us,duration_us,velocity
+    note: Sparse timed score; SSIS note_plan is the timed arithmetic owner
+  - id: Score
+    fields[3]: key,bpm,parts
+    note: "MusicXML projection of a Plan, not a routing diagram (Ironmate owns bytes)"
+  - id: Transfer
+    fields[3]: name,domain,codomain
+    note: Activation / curve mapping sensory features → MIDI expression (CC/velocity)
+relation[6]{id,from,to}:
+  port_of,Port,Endpoint
+  routes,Route,Port
+  leases,Lease,Port
+  probes,Probe,Port
+  resolves,Assignment,Plan
+  projects_to,Plan,Score

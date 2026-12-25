@@ -16,7 +16,7 @@
 
 ## Overview
 
-DRAgoWing は、渡された数値・節点・辺を図にする標準ライブラリの描画担当です。
+DRAgoWing は、渡された数値・節点・辺を図にする標準ライブラリの描画担当です。PNG と APNG の読み書きは [`dragolib/pillow_min.py`](docs/pillow-min.md) が持ち、図の描画経路は引き続き PNG を書きません。
 まず表示したい情報を選び、下表の既存APIへ渡します。図は Plotly の
 `data` / `layout` を持つ辞書となり、同じ構築関数を Python とリッチMarkdownから使えます。
 

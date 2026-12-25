@@ -262,8 +262,7 @@ def test_vendor_provider_is_shared_by_ci_and_tests():
     assert provider.load_vendored("sakanalytics_fleet_check", ROOT / "vendor/fleet_check.py") is fleet
     helper = provider.load_vendored("sakanalytics_ci_helper_test", ROOT / "scripts/ci_checks.py")
     assert helper.load_cli_args() is provider
-    assert helper._identity() is provider.load_vendored("sakanalytics_ci_gh_identity", ROOT / "vendor/gh_identity.py")
-    assert helper._identity() is helper._identity()
+    assert "_identity" not in vars(helper)  # gh_identity runs as its own CLI in ci.yml (repo-identity)
     assert "_git_env" not in vars(helper)
     assert "run_path" not in vars(helper)
 

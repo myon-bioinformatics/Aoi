@@ -68,12 +68,73 @@ def music_graph():
     return nodes, edges
 
 
+def kirchhoff_ladder_graph():
+    # Names from research/kirchhoff-linear: Vs -- R1 -- n1 -- R2 -- gnd, load R3 at n1.
+    return ("vs", "n1", "gnd"), (("vs", "n1"), ("n1", "gnd"))
+
+
+def kirchhoff_wheatstone_graph():
+    # Names from the same package: va and vb are the two divider midpoints.
+    return ("vs", "va", "vb", "gnd"), (("vs", "va"), ("va", "gnd"), ("vs", "vb"), ("vb", "gnd"))
+
+
+def _link_edges(network):
+    edges = []
+    for link in network.links:
+        cuts = link.get("cuts")
+        if cuts:
+            edges.extend((link["src"], cut["to"]) for cut in cuts)
+        else:
+            edges.append((link["src"], link["dst"]))
+    return tuple(edges)
+
+
 def _network_graph(name, network):
-    return (
-        name,
-        tuple(network.nodes),
-        tuple((link["src"], link["dst"]) for link in network.links),
+    return (name, tuple(network.nodes), _link_edges(network))
+
+
+def _cask_network(ffss):
+    rates = ffss.angel_rates()
+    climates = {
+        key: {**climate, "f": 1.0 if key == "scotland" else ffss.fit_temperature(rates, climate["rh"], climate["loss"])}
+        for key, climate in ffss.CLIMATES.items()
+    }
+    return ffss.angel_cask(rates, climates)
+
+
+def _still_cuts(ffss):
+    ethanol, water = ffss.moles_for_abv(ffss.STILL["wine_abv"], ffss.STILL["wine_volume"])
+    return ffss.still_network(
+        ethanol,
+        water,
+        receivers=("brouillis", "tails1"),
+        cuts=[{"to": "brouillis", "abv_below": ffss.STILL["brouillis_cut"]}, {"to": "tails1"}],
     )
+
+
+def _still_bonne(ffss):
+    return ffss.still_network(
+        1.0,
+        1.0,
+        receivers=("heads", "heart", "secondes", "tails"),
+        cuts=[
+            {"to": "heads", "volume": 0.01},
+            {"to": "heart", "abv_below": ffss.STILL["heart_cut"]},
+            {"to": "secondes", "abv_below": ffss.STILL["secondes_cut"]},
+            {"to": "tails"},
+        ],
+    )
+
+
+def _organ_graph():
+    from fluidlib.organ_system_network import default_human_organ_network
+
+    organs = tuple(sorted(default_human_organ_network()))
+    nodes = ("plasma", *organs, "cleared")
+    edges = []
+    for name in organs:
+        edges.extend((("plasma", name), (name, "plasma"), (name, "cleared")))
+    return nodes, tuple(edges)
 
 
 def ffss_graphs(ffss_root: Path):
@@ -108,6 +169,18 @@ def ffss_graphs(ffss_root: Path):
                 dt=outlets["dt"],
             ),
         ),
+        _network_graph("ffss-moniac", ffss.moniac_rig()),
+        _network_graph("ffss-cask", _cask_network(ffss)),
+        _network_graph("ffss-still-cuts", _still_cuts(ffss)),
+        _network_graph("ffss-still-bonne", _still_bonne(ffss)),
+        _network_graph("ffss-shishi", ffss.shishi_layout(2e-6)),
+        _network_graph("ffss-cup", ffss.cup_layout(5e-6)),
+        _network_graph("ffss-utube", ffss.utube(0.01, 0.75e-3, 0.5, 0.1, 0.05, 20.0)[0]),
+        _network_graph("ffss-bottle", ffss.bottle_layout(ffss.BOTTLE["h_air"])),
+        ("ffss-organ", *_organ_graph()),
+        _network_graph("ffss-somen", ffss.somen_layout(5e-5)),
+        _network_graph("ffss-bamboo", ffss.bamboo_layout(5e-5)),
+        _network_graph("ffss-drape", ffss.drape_flume()),
     ))
     return graphs
 
@@ -117,6 +190,8 @@ def catalog(ffss_root: Path | None):
         ("bridge", BRIDGE_NODES, BRIDGE_EDGES),
         ("aoi-cube", *cube_graph()),
         ("aoi-music", *music_graph()),
+        ("aoi-kirchhoff-ladder", *kirchhoff_ladder_graph()),
+        ("aoi-kirchhoff-wheatstone", *kirchhoff_wheatstone_graph()),
     ]
     if ffss_root is not None:
         rows.extend(ffss_graphs(ffss_root))
@@ -203,6 +278,8 @@ def main(argv: list[str] | None = None) -> int:
         "bridge": (["c", "a", "d"], ["a", "c", "d"]),
         "aoi-cube": (["D", "E", "N", "S", "U", "W"], ["D", "N", "U"]),
         "aoi-music": (["hw", "pad", "part", "tone", "track"], ["hw", "pad"]),
+        "aoi-kirchhoff-ladder": (["n1", "gnd", "vs"], ["gnd", "n1", "vs"]),
+        "aoi-kirchhoff-wheatstone": (["gnd", "va", "vb", "vs"], ["gnd", "va", "vs"]),
         "ffss-money": (
             ["town", "central-bank", "bank-a", "bank-b", "bank-c"],
             ["bank-a", "central-bank", "bank-b"],
@@ -247,6 +324,61 @@ def main(argv: list[str] | None = None) -> int:
             ["blood", "subarachnoid-1"],
         ),
         "ffss-outlets": (["pool-5", "pool-4", "pool-3"], None),
+        "ffss-moniac": (
+            ["header", "sump", "side", "store"],
+            ["side", "header", "store"],
+        ),
+        "ffss-cask": (
+            ["air", "kentucky-ground", "kentucky-top", "scotland", "taiwan"],
+            ["kentucky-ground", "air", "kentucky-top"],
+        ),
+        "ffss-still-cuts": (["pot", "brouillis", "tails1"], ["brouillis", "pot", "tails1"]),
+        "ffss-still-bonne": (
+            ["pot", "heads", "heart", "secondes", "tails"],
+            ["heads", "pot", "heart"],
+        ),
+        "ffss-shishi": (["tube", "basin", "bucket"], ["basin", "tube", "bucket"]),
+        "ffss-cup": (["cup", "bowl", "bucket"], ["bowl", "cup", "bucket"]),
+        "ffss-utube": (["left", "right"], ["left", "right"]),
+        "ffss-bottle": (["basin", "bottle"], ["basin", "bottle"]),
+        "ffss-organ": (
+            ["cleared", "plasma", "kidney", "liver", "lung", "skin"],
+            ["cleared", "kidney", "plasma"],
+        ),
+        "ffss-somen": (
+            ["floor", "take/1:0", "take/1:9"],
+            ["take/1:0", "floor", "take/1:9"],
+        ),
+        "ffss-bamboo": (
+            ["take/0:9", "take/0:8", "take/0:7"],
+            ["take/0:9", "take/0:8", "take/0:7"],
+        ),
+        "ffss-drape": (
+            [
+                "basin", "bucket", "take/0:0", "take/0:1", "take/0:10", "take/0:11",
+                "take/0:12", "take/0:13", "take/0:14", "take/0:15", "take/0:16",
+                "take/0:17", "take/0:18", "take/0:19", "take/0:2", "take/0:20",
+                "take/0:21", "take/0:22", "take/0:23", "take/0:24", "take/0:25",
+                "take/0:26", "take/0:27", "take/0:28", "take/0:29", "take/0:3",
+                "take/0:30", "take/0:31", "take/0:32", "take/0:33", "take/0:34",
+                "take/0:35", "take/0:36", "take/0:37", "take/0:38", "take/0:39",
+                "take/0:4", "take/0:5", "take/0:6", "take/0:7", "take/0:8",
+                "take/0:9", "take/1:0", "take/1:1", "take/1:10", "take/1:11",
+                "take/1:12", "take/1:13", "take/1:14", "take/1:15", "take/1:16",
+                "take/1:17", "take/1:18", "take/1:19", "take/1:2", "take/1:3",
+                "take/1:4", "take/1:5", "take/1:6", "take/1:7", "take/1:8",
+                "take/1:9",
+            ],
+            [
+                "basin", "take/1:19", "take/1:18", "take/1:17", "take/1:16",
+                "take/1:15", "take/1:14", "take/1:13", "take/1:12", "take/1:11",
+                "take/1:10", "take/1:9", "take/1:8", "take/1:7", "take/1:6",
+                "take/1:5", "take/1:4", "take/1:3", "take/1:2", "take/1:1",
+                "take/1:0", "take/0:39", "take/0:38", "take/0:37", "take/0:36",
+                "take/0:35", "take/0:34", "take/0:33", "take/0:32", "take/0:31",
+                "take/0:30", "take/0:29",
+            ],
+        ),
     }
     if args.ffss is None:
         expected = {name: value for name, value in expected.items() if not name.startswith("ffss-")}

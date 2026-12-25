@@ -187,6 +187,35 @@ def tetromino_graph(name):
     return nodes, tuple(edges)
 
 
+def walk_graph(span=1):
+    # Bounded window of the integer lattice used by random-walk-recurrence.
+    nodes = tuple(f"{x},{y}" for y in range(-span, span + 1) for x in range(-span, span + 1))
+    edges = []
+    for x in range(-span, span + 1):
+        for y in range(-span, span + 1):
+            if x < span:
+                edges.extend(((f"{x},{y}", f"{x + 1},{y}"), (f"{x + 1},{y}", f"{x},{y}")))
+            if y < span:
+                edges.extend(((f"{x},{y}", f"{x},{y + 1}"), (f"{x},{y + 1}", f"{x},{y}")))
+    return nodes, tuple(edges)
+
+
+def mlp_graph():
+    # Layer sizes from research/neural-architectures unit_row: 3 inputs, 2 hidden, 1 output.
+    inputs = ("x0", "x1", "x2")
+    hidden = ("h0", "h1")
+    edges = tuple((src, dst) for src in inputs for dst in hidden) + tuple((src, "z") for src in hidden)
+    return inputs + hidden + ("z",), edges
+
+
+def red_blue_graph():
+    # Showcase size from research/red-blue-matching: every red point may pair with every blue point.
+    red = tuple(f"red:{i}" for i in range(6))
+    blue = tuple(f"blue:{i}" for i in range(6))
+    edges = tuple((left, right) for left in red for right in blue)
+    return red + blue, edges
+
+
 def _packet_graph(name, nodes, edges):
     return (name, tuple(nodes), tuple(edges))
 
@@ -282,6 +311,68 @@ def offline_ffss_graphs(ffss):
         _packet_graph('ffss-afir', ('x',), (('x', 'x'),)),
         _packet_graph('ffss-disk-bowl', ('x', 'phi', 'xd', 'pd'), (('xd', 'x'), ('pd', 'phi'), ('x', 'xd'), ('phi', 'xd'), ('pd', 'xd'), ('phi', 'pd'), ('xd', 'pd'))),
         _packet_graph('ffss-adiabatic-piston', ('x', 'v'), (('x', 'v'), ('v', 'x'))),
+        _packet_graph('ffss-apollonius', ('focus-a', 'focus-b', 'circle'), (('focus-a', 'circle'), ('circle', 'focus-a'), ('focus-b', 'circle'), ('circle', 'focus-b'), ('focus-a', 'focus-b'), ('focus-b', 'focus-a'))),
+        _packet_graph('ffss-bragg', ('source', 'planes', 'detector'), (('source', 'planes'), ('planes', 'detector'))),
+        _packet_graph('ffss-concentration', ('solute', 'solvent', 'solution'), (('solute', 'solution'), ('solvent', 'solution'))),
+        _packet_graph('ffss-breakdown', ('anode', 'gap', 'cathode'), (('anode', 'gap'), ('gap', 'cathode'))),
+        _packet_graph('ffss-doppler', ('source', 'wavefront', 'observer'), (('source', 'wavefront'), ('wavefront', 'observer'))),
+        _packet_graph('ffss-double-slit', ('source', 'slit-a', 'slit-b', 'screen'), (('source', 'slit-a'), ('source', 'slit-b'), ('slit-a', 'screen'), ('slit-b', 'screen'))),
+        _packet_graph('ffss-einstein', ('clock', 'observer', 'horizon', 'shadow'), (('clock', 'observer'), ('horizon', 'shadow'))),
+        _packet_graph('ffss-epicycle', ('deferent', 'epicycle', 'mars'), (('deferent', 'epicycle'), ('epicycle', 'mars'))),
+        _packet_graph('ffss-etch', ('dial-x', 'stylus', 'dial-y'), (('dial-x', 'stylus'), ('stylus', 'dial-x'), ('dial-y', 'stylus'), ('stylus', 'dial-y'))),
+        _packet_graph('ffss-faraday', ('magnet', 'coil', 'current'), (('magnet', 'coil'), ('coil', 'current'))),
+        _packet_graph('ffss-fermat', ('source', 'interface', 'observer'), (('source', 'interface'), ('interface', 'observer'))),
+        _packet_graph('ffss-wave-return', ('outward', 'jolt', 'refocus'), (('outward', 'jolt'), ('jolt', 'refocus'))),
+        _packet_graph('ffss-salt-crystal', ('brine', 'crystal', 'cube'), (('brine', 'crystal'), ('crystal', 'cube'))),
+        _packet_graph('ffss-tear', ('tool', 'crack'), (('tool', 'crack'),)),
+        _packet_graph('ffss-snap', ('relaxing', 'released'), (('relaxing', 'released'),)),
+        _packet_graph('ffss-fourier-square', ('mode-1', 'mode-3', 'square'), (('mode-1', 'square'), ('mode-3', 'square'))),
+        _packet_graph('ffss-fresnel', ('source', 'edge', 'screen'), (('source', 'edge'), ('edge', 'screen'))),
+        _packet_graph('ffss-gamma', ('integrand', 'panels', 'value'), (('integrand', 'panels'), ('panels', 'value'))),
+        _packet_graph('ffss-golden-spiral', ('seed', 'turn', 'radius'), (('seed', 'turn'), ('turn', 'radius'))),
+        _packet_graph('ffss-gorkov', ('wave', 'trap', 'particle'), (('wave', 'trap'), ('trap', 'particle'))),
+        _packet_graph('ffss-harmonic', ('tone-a', 'tone-b', 'sum'), (('tone-a', 'sum'), ('tone-b', 'sum'))),
+        _packet_graph('ffss-hydrogen', ('nucleus', 'orbital'), (('nucleus', 'orbital'),)),
+        _packet_graph('ffss-jacobian', ('start', 'iterate', 'minimum'), (('start', 'iterate'), ('iterate', 'minimum'))),
+        _packet_graph('ffss-klein-gordon', ('packet', 'medium'), (('packet', 'medium'), ('medium', 'packet'))),
+        _packet_graph('ffss-maxwell', ('source', 'e-field', 'b-field', 'observer'), (('source', 'e-field'), ('source', 'b-field'), ('e-field', 'b-field'), ('e-field', 'observer'), ('b-field', 'observer'))),
+        _packet_graph('ffss-auxetic', ('lattice', 'load'), (('lattice', 'load'), ('load', 'lattice'))),
+        _packet_graph('ffss-pickup', ('bed', 'wake', 'tailgate'), (('bed', 'wake'), ('wake', 'tailgate'))),
+        _packet_graph('ffss-radar', ('transmitter', 'target', 'echo'), (('transmitter', 'target'), ('target', 'echo'))),
+        _packet_graph('ffss-residue', ('contour', 'pole'), (('contour', 'pole'),)),
+        _packet_graph('ffss-rigid-body', ('body', 'force', 'torque'), (('force', 'body'), ('torque', 'body'))),
+        _packet_graph('ffss-schrodinger', ('psi:0', 'psi:1', 'psi:2', 'psi:3', 'psi:4'), (('psi:0', 'psi:1'), ('psi:1', 'psi:0'), ('psi:1', 'psi:2'), ('psi:2', 'psi:1'), ('psi:2', 'psi:3'), ('psi:3', 'psi:2'), ('psi:3', 'psi:4'), ('psi:4', 'psi:3'))),
+        _packet_graph('ffss-single-slit', ('source', 'slit', 'screen'), (('source', 'slit'), ('slit', 'screen'))),
+        _packet_graph('ffss-sphere-area', ('pole', 'patch', 'sphere'), (('pole', 'patch'), ('patch', 'sphere'))),
+        _packet_graph('ffss-swing-pump', ('handle', 'pump', 'tank'), (('handle', 'pump'), ('pump', 'tank'))),
+        _packet_graph('ffss-symbolic-wave', ('wavelength', 'wave-number', 'phase'), (('wavelength', 'wave-number'), ('wave-number', 'phase'))),
+        _packet_graph('ffss-higgs', ('minus-vev', 'origin', 'plus-vev'), (('minus-vev', 'origin'), ('origin', 'plus-vev'))),
+        _packet_graph('ffss-taut-string', ('left', 'ball', 'right'), (('left', 'ball'), ('ball', 'left'), ('ball', 'right'), ('right', 'ball'))),
+        _packet_graph('ffss-tetris', ('board', 'piece'), (('piece', 'board'),)),
+        _packet_graph('ffss-ultracentrifuge', ('axis', 'particle', 'wall'), (('axis', 'particle'), ('particle', 'wall'))),
+        _packet_graph('ffss-unit-circle', ('angle', 'cosine', 'sine'), (('angle', 'cosine'), ('angle', 'sine'))),
+        _packet_graph('ffss-van-der-waals', ('piston', 'gas'), (('piston', 'gas'), ('gas', 'piston'))),
+        _packet_graph('ffss-vicsek', ('particle', 'neighbors'), (('particle', 'neighbors'), ('neighbors', 'particle'))),
+        _packet_graph('ffss-watt', ('coil', 'weight', 'current'), (('current', 'coil'), ('coil', 'weight'))),
+        _packet_graph('ffss-stokes-rim', ('rim', 'field'), (('rim', 'field'),)),
+        _packet_graph('ffss-gauss', ('volume', 'boundary'), (('volume', 'boundary'),)),
+        _packet_graph('ffss-laplace', ('line', 'integral'), (('line', 'integral'),)),
+        _packet_graph('ffss-triangle-wave', ('harmonic', 'triangle'), (('harmonic', 'triangle'),)),
+        _packet_graph('ffss-guide-vanes', ('vanes', 'runner'), (('vanes', 'runner'),)),
+        _packet_graph('ffss-root-chamber', ('root', 'chamber'), (('root', 'chamber'),)),
+        _packet_graph('ffss-flux', ('loop', 'flux'), (('loop', 'flux'),)),
+        _packet_graph('ffss-light-bend', ('mass', 'ray'), (('mass', 'ray'),)),
+        _packet_graph('ffss-cam-train', ('ring', 'cam'), (('ring', 'cam'),)),
+        _packet_graph('ffss-quintic', ('start', 'mid', 'end'), (('start', 'mid'), ('mid', 'end'))),
+        _packet_graph('ffss-softmax', ('logit', 'probability'), (('logit', 'probability'),)),
+        _packet_graph('ffss-attention', ('query', 'key', 'value'), (('query', 'key'), ('key', 'value'))),
+        _packet_graph('ffss-synapse', ('pre', 'synapse', 'post'), (('pre', 'synapse'), ('synapse', 'post'))),
+        _packet_graph('ffss-boot', ('power', 'cpu', 'memory', 'desktop'), (('power', 'cpu'), ('cpu', 'memory'), ('memory', 'desktop'))),
+        _packet_graph('ffss-line-hop', ('phone', 'wifi', 'fiber', 'server', 'screen'), (('phone', 'wifi'), ('wifi', 'fiber'), ('fiber', 'server'), ('server', 'screen'))),
+        _packet_graph('ffss-ic-card', ('approach', 'flux', 'gate', 'fare'), (('approach', 'flux'), ('flux', 'gate'), ('gate', 'fare'))),
+        _packet_graph('ffss-stave-frame', ('stone', 'beam', 'post'), (('stone', 'beam'), ('beam', 'post'))),
+        _packet_graph('ffss-stave-wall', ('board', 'seam', 'scale'), (('board', 'seam'), ('scale', 'seam'))),
+        _packet_graph('ffss-stave-roof', ('snow', 'pitch', 'friction'), (('snow', 'pitch'), ('pitch', 'friction'))),
     ]
 
 
@@ -726,6 +817,9 @@ def catalog(ffss_root: Path | None):
         ("aoi-music-ontology", *music_ontology_graph()),
         ("aoi-akita-fixture", *akita_fixture_graph()),
         *( (f"aoi-tetromino-{name}", *tetromino_graph(name)) for name in ("O", "I", "T", "S", "Z", "J", "L") ),
+        ("aoi-walk", *walk_graph()),
+        ("aoi-mlp", *mlp_graph()),
+        ("aoi-red-blue", *red_blue_graph()),
     ]
     if ffss_root is not None:
         rows.extend(ffss_graphs(ffss_root))
@@ -870,6 +964,12 @@ def main(argv: list[str] | None = None) -> int:
         "aoi-tetromino-Z": (["1,0", "1,1", "0,0", "2,1"], ["0,0", "1,0", "1,1", "2,1"]),
         "aoi-tetromino-J": (["0,1", "1,1", "0,0", "2,1"], ["0,0", "0,1", "1,1", "2,1"]),
         "aoi-tetromino-L": (["1,1", "2,1", "0,1", "2,0"], ["0,1", "1,1", "2,1", "2,0"]),
+        "aoi-walk": (["0,0", "0,-1", "0,1", "1,0"], ["0,-1", "0,0", "0,1"]),
+        "aoi-mlp": (["h0", "h1", "x0", "x1", "x2", "z"], ["h0", "x0", "h1"]),
+        "aoi-red-blue": (
+            ["blue:0", "blue:1", "blue:2", "blue:3", "blue:4", "blue:5", "red:0", "red:1", "red:2", "red:3", "red:4", "red:5"],
+            ["blue:0", "red:0", "blue:1"],
+        ),
         "ffss-money": (
             ["town", "central-bank", "bank-a", "bank-b", "bank-c"],
             ["bank-a", "central-bank", "bank-b"],
@@ -1189,6 +1289,68 @@ def main(argv: list[str] | None = None) -> int:
         'ffss-afir': (['x'], None),
         'ffss-disk-bowl': (['xd', 'pd', 'phi', 'x'], ['pd', 'xd', 'x']),
         'ffss-adiabatic-piston': (['v', 'x'], ['v', 'x']),
+        'ffss-apollonius': (['circle', 'focus-a', 'focus-b'], ['circle', 'focus-a']),
+        'ffss-bragg': (['planes', 'detector', 'source'], ['detector', 'planes', 'source']),
+        'ffss-concentration': (['solution', 'solute', 'solvent'], ['solute', 'solution', 'solvent']),
+        'ffss-breakdown': (['gap', 'anode', 'cathode'], ['anode', 'gap', 'cathode']),
+        'ffss-doppler': (['wavefront', 'observer', 'source'], ['observer', 'wavefront', 'source']),
+        'ffss-double-slit': (['screen', 'slit-a', 'slit-b', 'source'], ['screen', 'slit-a', 'source']),
+        'ffss-einstein': (['clock', 'horizon', 'observer', 'shadow'], ['clock', 'observer']),
+        'ffss-epicycle': (['epicycle', 'deferent', 'mars'], ['deferent', 'epicycle', 'mars']),
+        'ffss-etch': (['stylus', 'dial-x', 'dial-y'], ['dial-x', 'stylus', 'dial-y']),
+        'ffss-faraday': (['coil', 'current', 'magnet'], ['current', 'coil', 'magnet']),
+        'ffss-fermat': (['interface', 'observer', 'source'], ['observer', 'interface', 'source']),
+        'ffss-wave-return': (['jolt', 'outward', 'refocus'], ['outward', 'jolt', 'refocus']),
+        'ffss-salt-crystal': (['crystal', 'brine', 'cube'], ['brine', 'crystal', 'cube']),
+        'ffss-tear': (['crack', 'tool'], ['crack', 'tool']),
+        'ffss-snap': (['relaxing', 'released'], ['relaxing', 'released']),
+        'ffss-fourier-square': (['square', 'mode-1', 'mode-3'], ['mode-1', 'square', 'mode-3']),
+        'ffss-fresnel': (['edge', 'screen', 'source'], ['screen', 'edge', 'source']),
+        'ffss-gamma': (['panels', 'integrand', 'value'], ['integrand', 'panels', 'value']),
+        'ffss-golden-spiral': (['turn', 'radius', 'seed'], ['radius', 'turn', 'seed']),
+        'ffss-gorkov': (['trap', 'particle', 'wave'], ['particle', 'trap', 'wave']),
+        'ffss-harmonic': (['sum', 'tone-a', 'tone-b'], ['tone-a', 'sum', 'tone-b']),
+        'ffss-hydrogen': (['nucleus', 'orbital'], ['nucleus', 'orbital']),
+        'ffss-jacobian': (['iterate', 'minimum', 'start'], ['minimum', 'iterate', 'start']),
+        'ffss-klein-gordon': (['medium', 'packet'], ['medium', 'packet']),
+        'ffss-maxwell': (['b-field', 'e-field', 'observer', 'source'], ['observer', 'e-field', 'source']),
+        'ffss-auxetic': (['lattice', 'load'], ['lattice', 'load']),
+        'ffss-pickup': (['wake', 'bed', 'tailgate'], ['bed', 'wake', 'tailgate']),
+        'ffss-radar': (['target', 'echo', 'transmitter'], ['echo', 'target', 'transmitter']),
+        'ffss-residue': (['contour', 'pole'], ['contour', 'pole']),
+        'ffss-rigid-body': (['body', 'force', 'torque'], ['force', 'body', 'torque']),
+        'ffss-schrodinger': (['psi:2', 'psi:1', 'psi:3'], ['psi:1', 'psi:2', 'psi:3']),
+        'ffss-single-slit': (['slit', 'screen', 'source'], ['screen', 'slit', 'source']),
+        'ffss-sphere-area': (['patch', 'pole', 'sphere'], ['pole', 'patch', 'sphere']),
+        'ffss-swing-pump': (['pump', 'handle', 'tank'], ['handle', 'pump', 'tank']),
+        'ffss-symbolic-wave': (['wave-number', 'phase', 'wavelength'], ['phase', 'wave-number', 'wavelength']),
+        'ffss-higgs': (['origin', 'minus-vev', 'plus-vev'], ['minus-vev', 'origin', 'plus-vev']),
+        'ffss-taut-string': (['ball', 'left', 'right'], ['left', 'ball', 'right']),
+        'ffss-tetris': (['board', 'piece'], ['board', 'piece']),
+        'ffss-ultracentrifuge': (['particle', 'axis', 'wall'], ['axis', 'particle', 'wall']),
+        'ffss-unit-circle': (['angle', 'cosine', 'sine'], ['cosine', 'angle', 'sine']),
+        'ffss-van-der-waals': (['gas', 'piston'], ['gas', 'piston']),
+        'ffss-vicsek': (['neighbors', 'particle'], ['neighbors', 'particle']),
+        'ffss-watt': (['coil', 'current', 'weight'], ['current', 'coil', 'weight']),
+        'ffss-stokes-rim': (['field', 'rim'], ['field', 'rim']),
+        'ffss-gauss': (['boundary', 'volume'], ['boundary', 'volume']),
+        'ffss-laplace': (['integral', 'line'], ['integral', 'line']),
+        'ffss-triangle-wave': (['harmonic', 'triangle'], ['harmonic', 'triangle']),
+        'ffss-guide-vanes': (['runner', 'vanes'], ['runner', 'vanes']),
+        'ffss-root-chamber': (['chamber', 'root'], ['chamber', 'root']),
+        'ffss-flux': (['flux', 'loop'], ['flux', 'loop']),
+        'ffss-light-bend': (['mass', 'ray'], ['mass', 'ray']),
+        'ffss-cam-train': (['cam', 'ring'], ['cam', 'ring']),
+        'ffss-quintic': (['mid', 'end', 'start'], ['end', 'mid', 'start']),
+        'ffss-softmax': (['logit', 'probability'], ['logit', 'probability']),
+        'ffss-attention': (['key', 'query', 'value'], ['query', 'key', 'value']),
+        'ffss-synapse': (['synapse', 'post', 'pre'], ['post', 'synapse', 'pre']),
+        'ffss-boot': (['cpu', 'memory', 'desktop', 'power'], ['desktop', 'memory', 'cpu', 'power']),
+        'ffss-line-hop': (['fiber', 'server', 'wifi'], ['server', 'fiber', 'wifi']),
+        'ffss-ic-card': (['flux', 'gate', 'approach', 'fare'], ['approach', 'flux', 'gate', 'fare']),
+        'ffss-stave-frame': (['beam', 'post', 'stone'], ['post', 'beam', 'stone']),
+        'ffss-stave-wall': (['seam', 'board', 'scale'], ['board', 'seam', 'scale']),
+        'ffss-stave-roof': (['pitch', 'friction', 'snow'], ['friction', 'pitch', 'snow']),
     }
     if args.ffss is None:
         expected = {name: value for name, value in expected.items() if not name.startswith("ffss-")}

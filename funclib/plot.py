@@ -2,12 +2,11 @@
 
 Math expressions are evaluated here. Physics closed forms are sampled by
 SciSeqInfSuites. DRAgoWing receives the resulting points and draws them.
-TOON text is read with Ironmate ``parse_toon``.
+TOON text is read with Ironmate ``parse_toon`` (Aoi's vendored copy, aoi_paths.parse_toon).
 """
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import sys
@@ -32,28 +31,6 @@ __all__ = (
 )
 
 
-def _load_module(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def _ironmate():
-    candidates = []
-    configured = os.environ.get("AOI_IRONMATE_ROOT")
-    if configured:
-        candidates.append(Path(configured))
-    candidates.append(ROOT.parent / "Ironmate")
-    for root in candidates:
-        source = root / "ironlib" / "json_structure.py"
-        codec = root / "vendor" / "toon_format" / "__init__.py"
-        if source.is_file() and codec.is_file():
-            return _load_module("aoi_ironmate_json_structure", source)
-    raise ValueError("TOON reading requires Ironmate parse_toon")
-
-
 def read_plot_request(source):
     """Read one TOON plot request, or accept an already decoded object."""
     if type(source) is dict:
@@ -62,7 +39,9 @@ def read_plot_request(source):
         raw = source.encode("utf-8") if isinstance(source, str) else source
         if len(raw) > MAX_TOON_BYTES:
             raise ValueError("TOON plot request exceeds 64 KiB")
-        record = _ironmate().parse_toon(source)
+        from aoi_paths import parse_toon  # 📜 Aoi's vendored Ironmate json_structure
+
+        record = parse_toon(source)
     else:
         raise ValueError("plot request must be TOON text or an object")
     if type(record) is dict and set(record) == {"function-plot"}:

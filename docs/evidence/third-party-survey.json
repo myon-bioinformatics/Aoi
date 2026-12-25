@@ -39,12 +39,12 @@
       "line": 515
     },
     {
-      "file": "research/unitcalc/unitcalc.py",
-      "line": 1071
+      "file": "research/unitcalc.py",
+      "line": 1107
     },
     {
-      "file": "research/unitcalc/unitcalc.py",
-      "line": 1121
+      "file": "research/unitcalc.py",
+      "line": 1160
     },
     {
       "file": "scripts/fetch_module.py",
@@ -772,9 +772,9 @@
       "import_sites": 1
     },
     "onto": {
-      "attribute_uses": 9,
+      "attribute_uses": 15,
       "attributes": {
-        "Graph": 7,
+        "Graph": 13,
         "__file__": 2
       },
       "by_tree": {
@@ -789,31 +789,31 @@
           "import_sites": 2
         },
         "research": {
-          "attribute_uses": 5,
+          "attribute_uses": 11,
           "attributes": {
-            "Graph": 5
+            "Graph": 11
           },
           "dynamic_import_sites": 0,
-          "files": 2,
-          "import_sites": 2
+          "files": 3,
+          "import_sites": 3
         }
       },
       "declared": [],
       "distinct_attributes": 2,
       "dynamic_import_sites": 0,
-      "files": 4,
-      "import_sites": 4
+      "files": 5,
+      "import_sites": 5
     },
     "ontolib": {
-      "attribute_uses": 10,
+      "attribute_uses": 15,
       "attributes": {
-        "graph_algorithms": 1,
+        "graph_algorithms": 2,
         "graph_algorithms.critical_path": 2,
         "graph_algorithms.proper_coloring_count": 1,
-        "knowledgegraph": 3,
+        "knowledgegraph": 5,
         "knowledgegraph.search": 1,
         "knowledgegraph.vector_index": 1,
-        "ontology": 1
+        "ontology": 3
       },
       "by_tree": {
         "nagoyaction": {
@@ -837,23 +837,23 @@
           "import_sites": 2
         },
         "research": {
-          "attribute_uses": 5,
+          "attribute_uses": 10,
           "attributes": {
-            "graph_algorithms": 1,
+            "graph_algorithms": 2,
             "graph_algorithms.proper_coloring_count": 1,
-            "knowledgegraph": 2,
-            "ontology": 1
+            "knowledgegraph": 4,
+            "ontology": 3
           },
           "dynamic_import_sites": 0,
-          "files": 4,
-          "import_sites": 4
+          "files": 5,
+          "import_sites": 5
         }
       },
       "declared": [],
       "distinct_attributes": 7,
       "dynamic_import_sites": 0,
-      "files": 8,
-      "import_sites": 8
+      "files": 9,
+      "import_sites": 9
     },
     "ortools": {
       "attribute_uses": 2,
@@ -1318,7 +1318,7 @@
       "import_sites": 7
     },
     "pytest": {
-      "attribute_uses": 1824,
+      "attribute_uses": 1827,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1333,7 +1333,7 @@
         "mark.skipif": 21,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 767,
+        "raises": 770,
         "skip": 8
       },
       "by_tree": {
@@ -1443,14 +1443,14 @@
           "import_sites": 16
         },
         "tests": {
-          "attribute_uses": 426,
+          "attribute_uses": 429,
           "attributes": {
             "approx": 114,
             "fail": 9,
             "fixture": 19,
             "mark.parametrize": 98,
             "mark.skipif": 2,
-            "raises": 181,
+            "raises": 184,
             "skip": 3
           },
           "dynamic_import_sites": 0,
@@ -3623,6 +3623,28 @@
     },
     {
       "attributes": {
+        "Graph": 6
+      },
+      "dynamic_lines": [],
+      "file": "research/makimono-library-ontology/evaluate.py",
+      "import_sites": 1,
+      "package": "onto",
+      "tree": "research"
+    },
+    {
+      "attributes": {
+        "graph_algorithms": 1,
+        "knowledgegraph": 2,
+        "ontology": 2
+      },
+      "dynamic_lines": [],
+      "file": "research/makimono-library-ontology/evaluate.py",
+      "import_sites": 1,
+      "package": "ontolib",
+      "tree": "research"
+    },
+    {
+      "attributes": {
         "countries.get": 1
       },
       "dynamic_lines": [],
@@ -4391,7 +4413,7 @@
         "approx": 1,
         "fixture": 1,
         "mark.parametrize": 23,
-        "raises": 30,
+        "raises": 33,
         "skip": 1
       },
       "dynamic_lines": [],

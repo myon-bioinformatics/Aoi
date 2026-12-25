@@ -15,17 +15,16 @@ def root(tmp_path, monkeypatch):
 def test_inside_targets_preserve_args(root, target):
     assert aoi.command([target, '--help', 'with spaces']) == [sys.executable, str(root / 'queryu/queryu.py'), '--help', 'with spaces']
 
-@pytest.mark.parametrize('target', ['unitcalc', 'UnitCalc'])
-def test_research_tool_is_named_directly_and_a_child_of_the_same_name_wins(root, target):
-    tool = root / 'research/unitcalc/unitcalc.py'
+@pytest.mark.parametrize('target', ['research.unitcalc', 'Research.UnitCalc'])
+def test_dotted_name_is_the_path_as_in_an_import(root, target):
+    tool = root / 'research/unitcalc.py'
     tool.parent.mkdir(parents=True)
     tool.write_text('')
     assert aoi.command([target, '3 kW * 2 h -> kWh']) == [sys.executable, str(tool), '3 kW * 2 h -> kWh']
-    (root / 'research/queryu').mkdir()
-    (root / 'research/queryu/queryu.py').write_text('')
-    assert aoi.command(['queryu']) == [sys.executable, str(root / 'queryu/queryu.py')]
-    with pytest.raises(SystemExit):
-        aoi.command(['no-such-tool'])
+    assert aoi.command(['queryu.queryu']) == [sys.executable, str(root / 'queryu/queryu.py')]
+    for missing in ('unitcalc', 'research.nothing', 'research..unitcalc', '..research.unitcalc'):
+        with pytest.raises(SystemExit):                    # 名前だけでは research を探さない。空の区切りは受けない
+            aoi.command([missing])
 
 def test_inside_absolute_target(root):
     target = root / 'queryu/queryu.py'

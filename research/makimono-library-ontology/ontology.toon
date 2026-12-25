@@ -1,0 +1,12 @@
+schema: makimono-library-ontology/1
+note: Aoi records this vocabulary for one MAKIMONO recipe reading. ONTO checks class, domain and range. MAKIMONO keeps the recipe catalog.
+kind[7]: Scroll,Library,Capability,Runtime,License,Delivery,Upstream
+relation[8]{id,from,to}:
+  summons,Scroll,Library
+  hasCapability,Library,Capability
+  runsOn,Library,Runtime
+  licensedAs,Library,License
+  deliveredAs,Library,Delivery
+  fromUpstream,Library,Upstream
+  dependsOn,Library,Library
+  fallsBackTo,Library,Runtime

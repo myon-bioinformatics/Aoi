@@ -1,0 +1,40 @@
+"""research/makimono-library-ontology: recipe graph, centrality and vectors."""
+
+from __future__ import annotations
+
+import os, subprocess, sys, unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "research/makimono-library-ontology/evaluate.py"
+ONTO_ROOT = os.environ.get("AOI_MAKIMONO_ONTO_ROOT")
+MAKIMONO_ROOT = os.environ.get("AOI_MAKIMONO_ROOT")
+
+
+class MakimonoLibraryOntologyTests(unittest.TestCase):
+    def test_missing_provider_fails_check(self):
+        proc = subprocess.run(
+            [sys.executable, "-S", str(SCRIPT), "--makimono", str(ROOT / "missing-makimono"),
+             "--onto", str(ROOT / "missing-onto"), "--check"],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+
+    @unittest.skipUnless(
+        ONTO_ROOT and MAKIMONO_ROOT,
+        "set AOI_MAKIMONO_ONTO_ROOT and AOI_MAKIMONO_ROOT to the pinned checkouts",
+    )
+    def test_check_passes(self):
+        proc = subprocess.run(
+            [sys.executable, "-S", str(SCRIPT), "--makimono", MAKIMONO_ROOT, "--onto", ONTO_ROOT, "--check"],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("OK libraries=67", proc.stdout)
+        self.assertIn("OK pagerank", proc.stdout)
+        self.assertIn("three-webgpu", proc.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

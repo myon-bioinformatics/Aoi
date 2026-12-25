@@ -1,0 +1,640 @@
+schema: makimono-library-ontology/1
+makimono_commit: f305779e602a5d0abc633c24a8de308ec3afb685
+makimono_build_sha256: 1094874985d8e28d8e10a78e11552efa982198afa9150a8db37cbd467645924f
+onto_commit: 8a7a2877305d2c0d288da0030e6361c275044459
+library_count: 67
+node_count: 161
+edge_count: 454
+ontology_violations: []
+pagerank_sum: 1
+attribute_axes[48]: "capability:3d","capability:archive","capability:audio","capability:chart","capability:data","capability:diagram","capability:document","capability:geometry","capability:highlight","capability:image","capability:inference","capability:live2d","capability:math","capability:media","capability:molecule","capability:motion","capability:navigation","capability:notation","capability:physics","capability:sample","capability:sketch","capability:sql","capability:webgl","capability:webgpu","runtime:canvas","runtime:css","runtime:external","runtime:javascript","runtime:llama-cpp","runtime:svg","runtime:text","runtime:wasm","runtime:webaudio","runtime:webgl","runtime:webgpu","license:AGPL-3.0-or-later","license:Apache-2.0","license:BSD-3-Clause","license:CC-BY-3.0","license:CC0-1.0","license:GPL-3.0-or-later","license:ISC","license:MIT","license:MPL-2.0","delivery:bundle","delivery:folder","delivery:local","delivery:native"
+full_pagerank[8]{node,score,rank}:
+  makimono,0.06376173163587094,1
+  "license:MIT",0.03588568305899469,2
+  "delivery:bundle",0.028550658033836936,3
+  "runtime:javascript",0.022709752665146826,4
+  "delivery:native",0.02091752706263438,5
+  tone,0.016617620344677307,6
+  "capability:audio",0.015061263574192862,7
+  "runtime:webaudio",0.014117098486903809,8
+projection_pagerank[5]{node,score,rank}:
+  pixelsprite,0.02722911813820905,1
+  paper-motion,0.024083715880355315,2
+  three-webgpu,0.020845541977413905,3
+  curtainsjs,0.019871193253146326,4
+  three,0.018738153179913633,5
+projection_betweenness[5]{node,score,rank}:
+  curtainsjs,80,1
+  three,77,2
+  paper-motion,32,3
+  three-webgpu,17,4
+  pixelsprite,9,5
+projection_degree[20]{node,score,rank}:
+  bassoon,38,1
+  contrabass,38,1
+  crunch-glass,38,1
+  esc-10,38,1
+  flute,38,1
+  french-horn,38,1
+  guitar-acoustic,38,1
+  harmonium,38,1
+  harp,38,1
+  organ,38,1
+  piano,38,1
+  sonic-pi,38,1
+  tone,38,1
+  tone-midi,38,1
+  trombone,38,1
+  trumpet,38,1
+  tuba,38,1
+  violin,38,1
+  wavesurfer,38,1
+  xylophone,38,1
+projection_eigenvector[20]{node,score,rank}:
+  bassoon,0.22360679774997896,1
+  contrabass,0.22360679774997896,1
+  crunch-glass,0.22360679774997896,1
+  esc-10,0.22360679774997896,1
+  flute,0.22360679774997896,1
+  french-horn,0.22360679774997896,1
+  guitar-acoustic,0.22360679774997896,1
+  harmonium,0.22360679774997896,1
+  harp,0.22360679774997896,1
+  organ,0.22360679774997896,1
+  piano,0.22360679774997896,1
+  sonic-pi,0.22360679774997896,1
+  tone,0.22360679774997896,1
+  tone-midi,0.22360679774997896,1
+  trombone,0.22360679774997896,1
+  trumpet,0.22360679774997896,1
+  tuba,0.22360679774997896,1
+  violin,0.22360679774997896,1
+  wavesurfer,0.22360679774997896,1
+  xylophone,0.22360679774997896,1
+attribute_neighbors:
+  "3dmol"[3]:
+    - [2]: flechette,0.4472
+    - [2]: gnm-sec3,0.4472
+    - [2]: gnm-sec5,0.4472
+  "animate-css"[3]:
+    - [2]: auto-animate,0.75
+    - [2]: cinetic,0.75
+    - [2]: motion,0.75
+  anime[3]:
+    - [2]: paper-motion,0.8944
+    - [2]: auto-animate,0.75
+    - [2]: cinetic,0.75
+  archify[3]:
+    - [2]: archify-svg,0.75
+    - [2]: archify-viewer,0.75
+    - [2]: formframe,0.5
+  "archify-svg"[3]:
+    - [2]: archify,0.75
+    - [2]: archify-viewer,0.75
+    - [2]: gnm-sec3,0.5
+  "archify-viewer"[3]:
+    - [2]: archify,0.75
+    - [2]: archify-svg,0.75
+    - [2]: mermaid,0.75
+  aseprite[3]:
+    - [2]: gifenc,0.75
+    - [2]: qoi,0.75
+    - [2]: animate-css,0.5
+  "auto-animate"[3]:
+    - [2]: cinetic,1
+    - [2]: motion,1
+    - [2]: animate-css,0.75
+  bassoon[3]:
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+    - [2]: flute,1
+  "canvas-confetti"[3]:
+    - [2]: animate-css,0.5
+    - [2]: aseprite,0.5
+    - [2]: auto-animate,0.5
+  cinetic[3]:
+    - [2]: auto-animate,1
+    - [2]: motion,1
+    - [2]: animate-css,0.75
+  contrabass[3]:
+    - [2]: bassoon,1
+    - [2]: esc-10,1
+    - [2]: flute,1
+  "crunch-glass"[3]:
+    - [2]: tone,0.75
+    - [2]: wavesurfer,0.75
+    - [2]: anime,0.5
+  curtainsjs[3]:
+    - [2]: three,0.8
+    - [2]: animate-css,0.6708
+    - [2]: auto-animate,0.6708
+  duckdb[3]:
+    - [2]: duckdb-eh,0.8
+    - [2]: threadfit-cut,0.6708
+    - [2]: recast,0.6
+  "duckdb-eh"[3]:
+    - [2]: duckdb,0.8
+    - [2]: onnxruntime-web,0.6708
+    - [2]: numpy-ts,0.4472
+  "esc-10"[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: flute,1
+  exceljs[3]:
+    - [2]: auto-animate,0.75
+    - [2]: cinetic,0.75
+    - [2]: mermaid,0.75
+  fflate[3]:
+    - [2]: anime,0.75
+    - [2]: humanoit-mesh,0.75
+    - [2]: numpy-ts,0.75
+  flechette[3]:
+    - [2]: numpy-ts,0.75
+    - [2]: anime,0.5
+    - [2]: fflate,0.5
+  flute[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+  formframe[3]:
+    - [2]: archify,0.5
+    - [2]: exceljs,0.5
+    - [2]: animate-css,0.25
+  "french-horn"[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+  gifenc[3]:
+    - [2]: aseprite,0.75
+    - [2]: paperkit-2d,0.75
+    - [2]: anime,0.5
+  "gnm-sec3"[3]:
+    - [2]: gnm-sec5,1
+    - [2]: three,0.6708
+    - [2]: three-webgpu,0.6124
+  "gnm-sec5"[3]:
+    - [2]: gnm-sec3,1
+    - [2]: three,0.6708
+    - [2]: three-webgpu,0.6124
+  "guitar-acoustic"[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+  harmonium[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+  harp[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+  "humanoit-mesh"[3]:
+    - [2]: press-codecs,1
+    - [2]: anime,0.75
+    - [2]: fflate,0.75
+  lottie[3]:
+    - [2]: anime,0.75
+    - [2]: paper-motion,0.6708
+    - [2]: animate-css,0.5
+  mediabunny[3]:
+    - [2]: anime,0.5
+    - [2]: fflate,0.5
+    - [2]: flechette,0.5
+  mermaid[3]:
+    - [2]: archify-viewer,0.75
+    - [2]: auto-animate,0.75
+    - [2]: cinetic,0.75
+  motion[3]:
+    - [2]: auto-animate,1
+    - [2]: cinetic,1
+    - [2]: animate-css,0.75
+  "numpy-ts"[3]:
+    - [2]: anime,0.75
+    - [2]: fflate,0.75
+    - [2]: flechette,0.75
+  "onnxruntime-web"[3]:
+    - [2]: duckdb-eh,0.6708
+    - [2]: sculta,0.5
+    - [2]: threadfit-cut,0.5
+  organ[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+  osmd[3]:
+    - [2]: archify-viewer,0.5
+    - [2]: auto-animate,0.5
+    - [2]: cinetic,0.5
+  p2l[3]:
+    - [2]: anime,0.4472
+    - [2]: crunch-glass,0.4472
+    - [2]: fflate,0.4472
+  "paper-motion"[3]:
+    - [2]: anime,0.8944
+    - [2]: auto-animate,0.6708
+    - [2]: cinetic,0.6708
+  "paperkit-2d"[3]:
+    - [2]: gifenc,0.75
+    - [2]: paper-motion,0.6708
+    - [2]: anime,0.5
+  piano[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+  pixelsprite[3]:
+    - [2]: transformers,0.6
+    - [2]: archify,0.4472
+    - [2]: archify-svg,0.4472
+  plotly[3]:
+    - [2]: auto-animate,0.75
+    - [2]: cinetic,0.75
+    - [2]: exceljs,0.75
+  "press-codecs"[3]:
+    - [2]: humanoit-mesh,1
+    - [2]: anime,0.75
+    - [2]: fflate,0.75
+  qoi[3]:
+    - [2]: aseprite,0.75
+    - [2]: auto-animate,0.75
+    - [2]: cinetic,0.75
+  rapier[3]:
+    - [2]: transformers,0.6
+    - [2]: gnm-sec3,0.4472
+    - [2]: gnm-sec5,0.4472
+  recast[3]:
+    - [2]: threadfit-cut,0.6708
+    - [2]: duckdb,0.6
+    - [2]: three,0.6
+  roughjs[3]:
+    - [2]: animate-css,0.5
+    - [2]: archify-svg,0.5
+    - [2]: aseprite,0.5
+  sculta[3]:
+    - [2]: transformers,0.6708
+    - [2]: onnxruntime-web,0.5
+    - [2]: p2l,0.4472
+  shiki[3]:
+    - [2]: anime,0.5
+    - [2]: auto-animate,0.5
+    - [2]: cinetic,0.5
+  "sonic-pi"[3]:
+    - [2]: bassoon,0.8
+    - [2]: contrabass,0.8
+    - [2]: esc-10,0.8
+  temml[3]:
+    - [2]: anime,0.75
+    - [2]: fflate,0.75
+    - [2]: humanoit-mesh,0.75
+  "threadfit-cut"[3]:
+    - [2]: threadfit-patterns,0.75
+    - [2]: duckdb,0.6708
+    - [2]: recast,0.6708
+  "threadfit-patterns"[3]:
+    - [2]: auto-animate,0.75
+    - [2]: cinetic,0.75
+    - [2]: exceljs,0.75
+  three[3]:
+    - [2]: curtainsjs,0.8
+    - [2]: three-webgpu,0.7303
+    - [2]: gnm-sec3,0.6708
+  "three-webgpu"[3]:
+    - [2]: three,0.7303
+    - [2]: webgpu,0.6172
+    - [2]: gnm-sec3,0.6124
+  tone[3]:
+    - [2]: crunch-glass,0.75
+    - [2]: shiki,0.5
+    - [2]: tone-midi,0.5
+  "tone-midi"[3]:
+    - [2]: auto-animate,0.75
+    - [2]: cinetic,0.75
+    - [2]: exceljs,0.75
+  transformers[3]:
+    - [2]: sculta,0.6708
+    - [2]: pixelsprite,0.6
+    - [2]: rapier,0.6
+  trombone[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+  trumpet[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+  tuba[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+  violin[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+  wavesurfer[3]:
+    - [2]: crunch-glass,0.75
+    - [2]: flechette,0.5
+    - [2]: tone,0.5
+  webgpu[3]:
+    - [2]: three-webgpu,0.6172
+    - [2]: aseprite,0.378
+    - [2]: gifenc,0.378
+  xylophone[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+embedding_neighbors:
+  "3dmol"[3]:
+    - [2]: recast,0.9999
+    - [2]: rapier,0.9997
+    - [2]: gnm-sec3,0.9996
+  "animate-css"[3]:
+    - [2]: auto-animate,0.9998
+    - [2]: motion,0.9998
+    - [2]: anime,0.9997
+  anime[3]:
+    - [2]: cinetic,0.9998
+    - [2]: lottie,0.9998
+    - [2]: motion,0.9998
+  archify[3]:
+    - [2]: mermaid,0.9985
+    - [2]: archify-svg,0.9954
+    - [2]: archify-viewer,0.9915
+  "archify-svg"[3]:
+    - [2]: mermaid,0.997
+    - [2]: archify,0.9954
+    - [2]: archify-viewer,0.9889
+  "archify-viewer"[3]:
+    - [2]: mermaid,0.9964
+    - [2]: archify,0.9915
+    - [2]: archify-svg,0.9889
+  aseprite[3]:
+    - [2]: qoi,0.9969
+    - [2]: gifenc,0.9956
+    - [2]: pixelsprite,0.8813
+  "auto-animate"[3]:
+    - [2]: animate-css,0.9998
+    - [2]: cinetic,0.9997
+    - [2]: motion,0.9997
+  bassoon[3]:
+    - [2]: crunch-glass,1
+    - [2]: guitar-acoustic,1
+    - [2]: tone-midi,1
+  "canvas-confetti"[3]:
+    - [2]: cinetic,0.9998
+    - [2]: animate-css,0.9997
+    - [2]: lottie,0.9997
+  cinetic[3]:
+    - [2]: lottie,0.9999
+    - [2]: motion,0.9999
+    - [2]: anime,0.9998
+  contrabass[3]:
+    - [2]: esc-10,1
+    - [2]: harp,1
+    - [2]: piano,1
+  "crunch-glass"[3]:
+    - [2]: bassoon,1
+    - [2]: guitar-acoustic,1
+    - [2]: harmonium,1
+  curtainsjs[3]:
+    - [2]: lottie,0.9936
+    - [2]: motion,0.9932
+    - [2]: anime,0.9931
+  duckdb[3]:
+    - [2]: duckdb-eh,0.9993
+    - [2]: numpy-ts,0.9989
+    - [2]: flechette,0.9964
+  "duckdb-eh"[3]:
+    - [2]: numpy-ts,0.9994
+    - [2]: duckdb,0.9993
+    - [2]: flechette,0.9985
+  "esc-10"[3]:
+    - [2]: contrabass,1
+    - [2]: harp,1
+    - [2]: organ,1
+  exceljs[3]:
+    - [2]: formframe,1
+    - [2]: three-webgpu,0.5475
+    - [2]: rapier,0.4907
+  fflate[3]:
+    - [2]: 3dmol,0
+    - [2]: animate-css,0
+    - [2]: anime,0
+  flechette[3]:
+    - [2]: duckdb-eh,0.9985
+    - [2]: numpy-ts,0.9965
+    - [2]: duckdb,0.9964
+  flute[3]:
+    - [2]: guitar-acoustic,1
+    - [2]: tone-midi,1
+    - [2]: wavesurfer,1
+  formframe[3]:
+    - [2]: exceljs,1
+    - [2]: three-webgpu,0.5475
+    - [2]: rapier,0.4907
+  "french-horn"[3]:
+    - [2]: trombone,1
+    - [2]: bassoon,0.9999
+    - [2]: contrabass,0.9999
+  gifenc[3]:
+    - [2]: aseprite,0.9956
+    - [2]: qoi,0.9926
+    - [2]: pixelsprite,0.885
+  "gnm-sec3"[3]:
+    - [2]: 3dmol,0.9996
+    - [2]: recast,0.9996
+    - [2]: rapier,0.9993
+  "gnm-sec5"[3]:
+    - [2]: rapier,0.9997
+    - [2]: recast,0.9997
+    - [2]: 3dmol,0.9994
+  "guitar-acoustic"[3]:
+    - [2]: bassoon,1
+    - [2]: crunch-glass,1
+    - [2]: flute,1
+  harmonium[3]:
+    - [2]: crunch-glass,1
+    - [2]: sonic-pi,1
+    - [2]: tone-midi,1
+  harp[3]:
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+    - [2]: sonic-pi,1
+  "humanoit-mesh"[3]:
+    - [2]: threadfit-cut,0.999
+    - [2]: threadfit-patterns,0.999
+    - [2]: press-codecs,0.998
+  lottie[3]:
+    - [2]: cinetic,0.9999
+    - [2]: anime,0.9998
+    - [2]: motion,0.9998
+  mediabunny[3]:
+    - [2]: 3dmol,0
+    - [2]: animate-css,0
+    - [2]: anime,0
+  mermaid[3]:
+    - [2]: archify,0.9985
+    - [2]: archify-svg,0.997
+    - [2]: archify-viewer,0.9964
+  motion[3]:
+    - [2]: cinetic,0.9999
+    - [2]: animate-css,0.9998
+    - [2]: anime,0.9998
+  "numpy-ts"[3]:
+    - [2]: duckdb-eh,0.9994
+    - [2]: duckdb,0.9989
+    - [2]: flechette,0.9965
+  "onnxruntime-web"[3]:
+    - [2]: transformers,0.997
+    - [2]: sculta,0.995
+    - [2]: pixelsprite,0.7052
+  organ[3]:
+    - [2]: esc-10,1
+    - [2]: sonic-pi,1
+    - [2]: tone-midi,1
+  osmd[3]:
+    - [2]: 3dmol,0
+    - [2]: animate-css,0
+    - [2]: anime,0
+  p2l[3]:
+    - [2]: 3dmol,0
+    - [2]: animate-css,0
+    - [2]: anime,0
+  "paper-motion"[3]:
+    - [2]: canvas-confetti,0.9779
+    - [2]: animate-css,0.9751
+    - [2]: cinetic,0.9748
+  "paperkit-2d"[3]:
+    - [2]: roughjs,0.9869
+    - [2]: paper-motion,0.9378
+    - [2]: canvas-confetti,0.8469
+  piano[3]:
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+    - [2]: sonic-pi,1
+  pixelsprite[3]:
+    - [2]: gifenc,0.885
+    - [2]: aseprite,0.8813
+    - [2]: qoi,0.8723
+  plotly[3]:
+    - [2]: 3dmol,0
+    - [2]: animate-css,0
+    - [2]: anime,0
+  "press-codecs"[3]:
+    - [2]: humanoit-mesh,0.998
+    - [2]: threadfit-cut,0.9952
+    - [2]: threadfit-patterns,0.9952
+  qoi[3]:
+    - [2]: aseprite,0.9969
+    - [2]: gifenc,0.9926
+    - [2]: pixelsprite,0.8723
+  rapier[3]:
+    - [2]: recast,0.9999
+    - [2]: 3dmol,0.9997
+    - [2]: gnm-sec5,0.9997
+  recast[3]:
+    - [2]: 3dmol,0.9999
+    - [2]: rapier,0.9999
+    - [2]: gnm-sec5,0.9997
+  roughjs[3]:
+    - [2]: paperkit-2d,0.9869
+    - [2]: paper-motion,0.9461
+    - [2]: canvas-confetti,0.861
+  sculta[3]:
+    - [2]: onnxruntime-web,0.995
+    - [2]: transformers,0.9888
+    - [2]: pixelsprite,0.7
+  shiki[3]:
+    - [2]: 3dmol,0
+    - [2]: animate-css,0
+    - [2]: anime,0
+  "sonic-pi"[3]:
+    - [2]: esc-10,1
+    - [2]: harmonium,1
+    - [2]: harp,1
+  temml[3]:
+    - [2]: 3dmol,0
+    - [2]: animate-css,0
+    - [2]: anime,0
+  "threadfit-cut"[3]:
+    - [2]: humanoit-mesh,0.999
+    - [2]: threadfit-patterns,0.9978
+    - [2]: press-codecs,0.9952
+  "threadfit-patterns"[3]:
+    - [2]: humanoit-mesh,0.999
+    - [2]: threadfit-cut,0.9978
+    - [2]: press-codecs,0.9952
+  three[3]:
+    - [2]: gnm-sec3,0.9949
+    - [2]: recast,0.9944
+    - [2]: 3dmol,0.9941
+  "three-webgpu"[3]:
+    - [2]: rapier,0.9881
+    - [2]: recast,0.9872
+    - [2]: 3dmol,0.9868
+  tone[3]:
+    - [2]: esc-10,1
+    - [2]: sonic-pi,1
+    - [2]: tone-midi,1
+  "tone-midi"[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: crunch-glass,1
+  transformers[3]:
+    - [2]: onnxruntime-web,0.997
+    - [2]: sculta,0.9888
+    - [2]: pixelsprite,0.7211
+  trombone[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: crunch-glass,1
+  trumpet[3]:
+    - [2]: contrabass,1
+    - [2]: esc-10,1
+    - [2]: guitar-acoustic,1
+  tuba[3]:
+    - [2]: esc-10,1
+    - [2]: guitar-acoustic,1
+    - [2]: tone,1
+  violin[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: tone-midi,1
+  wavesurfer[3]:
+    - [2]: bassoon,1
+    - [2]: contrabass,1
+    - [2]: crunch-glass,1
+  webgpu[3]:
+    - [2]: gnm-sec3,0.9949
+    - [2]: 3dmol,0.9942
+    - [2]: recast,0.9932
+  xylophone[3]:
+    - [2]: esc-10,1
+    - [2]: guitar-acoustic,1
+    - [2]: harp,1
+text_search:
+  "webgpu 3d"[5]:
+    - [2]: three-webgpu,0.6848
+    - [2]: webgpu,0.6525
+    - [2]: three,0.2418
+    - [2]: 3dmol,0.2188
+    - [2]: gnm-sec3,0.1407
+  "audio sample"[5]:
+    - [2]: trumpet,0.351
+    - [2]: piano,0.3368
+    - [2]: harp,0.3283
+    - [2]: organ,0.3258
+    - [2]: tuba,0.3221
+  "wasm inference"[5]:
+    - [2]: onnxruntime-web,0.3298
+    - [2]: pixelsprite,0.2215
+    - [2]: duckdb,0.1888
+    - [2]: duckdb-eh,0.1837
+    - [2]: wavesurfer,0.1381
+  document[5]:
+    - [2]: exceljs,0.426
+    - [2]: formframe,0.2296
+    - [2]: numpy-ts,0.048
+    - [2]: mermaid,0.0442
+    - [2]: humanoit-mesh,0.0426
+scores[3:]{"3dmol","animate-css",anime,archify,"archify-svg","archify-viewer",aseprite,"auto-animate",bassoon,"canvas-confetti",cinetic,contrabass,"crunch-glass",curtainsjs,duckdb,"duckdb-eh","esc-10",exceljs,fflate,flechette,flute,formframe,"french-horn",gifenc,"gnm-sec3","gnm-sec5","guitar-acoustic",harmonium,harp,"humanoit-mesh",lottie,mediabunny,mermaid,motion,"numpy-ts","onnxruntime-web",organ,osmd,p2l,"paper-motion","paperkit-2d",piano,pixelsprite,plotly,"press-codecs",qoi,rapier,recast,roughjs,sculta,shiki,"sonic-pi",temml,"threadfit-cut","threadfit-patterns",three,"three-webgpu",tone,"tone-midi",transformers,trombone,trumpet,tuba,violin,wavesurfer,webgpu,xylophone}:
+  projection_pagerank: 0.016762,0.017602,0.017602,0.01638,0.01638,0.01638,0.014572,0.017602,0.01638,0.017602,0.017602,0.01638,0.01638,0.019871,0.01638,0.01638,0.01638,0.01638,0.002457,0.01638,0.01638,0.01638,0.01638,0.014572,0.016762,0.016762,0.01638,0.01638,0.01638,0.01638,0.017602,0.002457,0.01638,0.017602,0.01638,0.014572,0.01638,0.002457,0.002457,0.024084,0.007833,0.01638,0.027229,0.002457,0.01638,0.014572,0.016762,0.016762,0.007833,0.014572,0.002457,0.01638,0.002457,0.01638,0.01638,0.018738,0.020846,0.01638,0.01638,0.014572,0.01638,0.01638,0.01638,0.01638,0.01638,0.004988,0.01638
+  projection_betweenness: 0,0,0,0,0,0,0,0,0,0,0,0,0,80,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,32,0,0,9,0,0,0,0,0,0,0,0,0,0,0,0,77,17,0,0,0,0,0,0,0,0,0,0
+  full_pagerank_library: 0.009171,0.00798,0.007074,0.007084,0.006836,0.006625,0.007294,0.007032,0.006131,0.008206,0.007032,0.006131,0.00638,0.008303,0.00971,0.008463,0.00694,0.007535,0.007971,0.008264,0.006131,0.00923,0.006131,0.007336,0.006714,0.006714,0.006131,0.006131,0.006131,0.00715,0.007314,0.009349,0.007109,0.007032,0.007129,0.007975,0.006131,0.008216,0.008858,0.007749,0.006909,0.006131,0.008355,0.007922,0.00715,0.007153,0.008985,0.008843,0.007435,0.008305,0.007228,0.007925,0.007971,0.00669,0.00666,0.007871,0.010076,0.016618,0.006665,0.010033,0.006131,0.006131,0.006131,0.006131,0.006634,0.011669,0.006131

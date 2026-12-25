@@ -27,7 +27,7 @@ jobs:
         {"aoi":["tests/"],"blueprobe":["blueprobe/tests/"],"dragowing":["dragowing/tests/"],
         "nagoyaction":["nagoyaction/tests/"],"pythdragoras":["pythdragoras/tests/"],
         "queryu":["queryu/tests/"],"sakanalytics":["sakanalytics/tests/"],
-        "distributions":["distributions/entries/"],"unitcalc":["research/unitcalc/unitcalc.py"]}
+        "distributions":["distributions/entries/"],"unitcalc":["research/unitcalc.py"]}
 
   vendor-dispatch:
     name: Vendor lock and dispatch
@@ -140,6 +140,29 @@ jobs:
             ontolib/graph_algorithms.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Check out the pinned ONTO graph provider for the MAKIMONO library ontology
+        if: matrix.lane == 'main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: 8a7a2877305d2c0d288da0030e6361c275044459 # 📌 reviewed graph, centrality and vectors
+          path: .test-deps/makimono-onto
+          sparse-checkout: |
+            onto.py
+            ontolib/__init__.py
+            ontolib/knowledgegraph.py
+            ontolib/ontology.py
+            ontolib/graph_algorithms.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check out the pinned MAKIMONO recipe catalog
+        if: matrix.lane == 'main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/MAKIMONO
+          ref: f305779e602a5d0abc633c24a8de308ec3afb685 # 📌 optional WebGPU recipes included
+          path: .test-deps/makimono
+          persist-credentials: false
       # 🐺 Err-o-RoadRunner's sentinel watches the suite, 🎭 the synced NagoyAction subtree gates its observation and the
       # PythDRagoras subtree judges each condition (ONTO: graph, SakAnalytics subtree: proportions). Own sources follow main.
       - name: Fetch the sentinel (Err-o-RoadRunner)
@@ -171,6 +194,8 @@ jobs:
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
           AOI_AKITA_ONTO_ROOT: ${{ github.workspace }}/.test-deps/akita-onto
+          AOI_MAKIMONO_ONTO_ROOT: ${{ github.workspace }}/.test-deps/makimono-onto
+          AOI_MAKIMONO_ROOT: ${{ github.workspace }}/.test-deps/makimono
         # 🐺 A hang is stopped at 720 s, before the 20-minute job limit, with its last words kept; the exit code is the suite's.
         # The heavy lane writes one report per shard, so only the main lane hands its single report to the sentinel.
         run: >-
@@ -253,7 +278,7 @@ jobs:
         with:
           candidate-versions: '3.12 3.13 3.14'
           case: >-
-            {"script":"research/unitcalc/unitcalc.py","args":["3 kW * 2 h -> kWh"]}
+            {"script":"research/unitcalc.py","args":["3 kW * 2 h -> kWh"]}
 
   vacuum-real-integration:
     name: C004 vacuum real integration (Python ${{ matrix.python }})

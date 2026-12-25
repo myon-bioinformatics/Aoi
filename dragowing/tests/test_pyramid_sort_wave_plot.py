@@ -1,4 +1,4 @@
-"""pyramid_sort_wave_plot.py: the pyramid-sort-wave/v1 operation-count bar SVG (#256, parent #684)."""
+"""dragolib/pyramid_sort_wave_plot.py: the pyramid-sort-wave/v1 operation-count bar SVG (#256, parent #684)."""
 import json
 import sys
 import tempfile
@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
-import pyramid_sort_wave_plot as PSW
+from dragolib import pyramid_sort_wave_plot as PSW
 
 _NS = "{http://www.w3.org/2000/svg}"
 # FFSS の pyramid-sort-wave/v1 を模した 9 アルゴリズム（Bogo だけ step_cap で capped）

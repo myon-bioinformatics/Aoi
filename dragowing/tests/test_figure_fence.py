@@ -1,5 +1,4 @@
 """Reuse the existing DRAgoWing constructors and SVG path for Markdown fences."""
-import base64
 import hashlib
 import html
 import json
@@ -7,7 +6,7 @@ import re
 import unittest
 import xml.etree.ElementTree as ET
 
-from dragowing import (bar_figure, figure_css_once, figure_fence_html, figure_fence_spec, figure_fence_text,
+from dragowing import (bar_figure, svg_data_uri, svg_from_data_uri, figure_css_once, figure_fence_html, figure_fence_spec, figure_fence_text,
                        figure_markdown, figure_svg, graph_figure, figure_fence_alt,
                        matrix_figure, multi_series_figure, pie_figure, series_figure,
                        stacked_bar_figure, _mix, _rgba)
@@ -26,6 +25,21 @@ GRAPH_RENDER_ARGS = dict(
 
 
 class FigureFenceTests(unittest.TestCase):
+    def test_svg_data_uri_is_readable_text_that_ends_nothing_around_it(self):
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" id="a"><text fill="#111">50% & \'月\'\n<b></text></svg>'.encode()
+        address = svg_data_uri(svg)
+        self.assertTrue(address.startswith("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22a%22%3E"))
+        for mark in ('"', "'", "<", ">", "&", "#", "\n"):                       # nothing that ends an attribute, a tag or the address
+            self.assertNotIn(mark, address)
+        self.assertNotIn('id="', address)                                       # a page read as text finds no id of the drawing
+        self.assertIn("50%25", address)
+        self.assertIn("月", address)                                             # text stays text
+        self.assertEqual(svg_from_data_uri(address), svg)
+        self.assertEqual(svg_from_data_uri(svg_data_uri(svg_data_uri(svg).encode())), svg_data_uri(svg).encode())   # a drawing inside a drawing
+        for other in ("data:image/svg+xml;base64,PHN2Zz4=", "data:image/png,x", "data:image/svg+xml"):
+            with self.assertRaises(ValueError):
+                svg_from_data_uri(other)
+
     def body(self, kind, args):
         return "\n".join(figure_markdown(kind, **args).splitlines()[1:-1])
 
@@ -66,8 +80,8 @@ class FigureFenceTests(unittest.TestCase):
                 spec = figure_fence_spec(body)
                 self.assertEqual(spec, build(**args))
                 rendered = figure_fence_html(body)
-                data = re.search(r'data:image/svg\+xml;base64,([^"]+)"', rendered).group(1)
-                svg = base64.b64decode(data, validate=True)
+                data = re.search(r'src="(data:image/svg\+xml,[^"]+)"', rendered).group(1)
+                svg = svg_from_data_uri(data)
                 self.assertEqual(svg, figure_svg(spec))
                 self.assertTrue(ET.fromstring(svg).tag.endswith("svg"))
                 self.assertIn('class="dragowing-figure"', rendered)
@@ -161,8 +175,8 @@ class FigureFenceTests(unittest.TestCase):
                 body = self.body("stacked-bar", args)
                 self.assertEqual(figure_fence_spec(body), spec)
                 rendered = figure_fence_html(body)
-                data = re.search(r'data:image/svg\+xml;base64,([^"]+)"', rendered).group(1)
-                self.assertEqual(base64.b64decode(data, validate=True), figure_svg(spec))
+                data = re.search(r'src="(data:image/svg\+xml,[^"]+)"', rendered).group(1)
+                self.assertEqual(svg_from_data_uri(data), figure_svg(spec))
                 # Exclude legend swatches to check the actual bar geometry.
                 spec["layout"]["showlegend"] = False
                 svg = ET.fromstring(figure_svg(spec))
@@ -227,8 +241,8 @@ class FigureFenceTests(unittest.TestCase):
                 self.assertEqual(trace[axis], expected)
         self.assertTrue(all(not note["showarrow"] for note in spec["layout"]["annotations"]))
         svg = figure_svg(spec)
-        data = re.search(r'data:image/svg\+xml;base64,([^"]+)"', figure_fence_html(body)).group(1)
-        self.assertEqual(svg, base64.b64decode(data, validate=True))
+        data = re.search(r'src="(data:image/svg\+xml,[^"]+)"', figure_fence_html(body)).group(1)
+        self.assertEqual(svg, svg_from_data_uri(data))
         root = ET.fromstring(svg)
         self.assertTrue(any(node.get("stroke-dasharray") for node in root.iter()))
         labels = {node.text for node in root.iter("{http://www.w3.org/2000/svg}text")}
@@ -723,7 +737,7 @@ class FigureFenceTests(unittest.TestCase):
         self.assertEqual(len(cards), 11)
         self.assertIn("<b>モデル時刻 6</b>", cards[6])
         self.assertEqual(re.findall(r"</i>[^<]* ([0-9.]+)</span>", cards[6]), ["86.466", "74.839", "63.212"])
-        svg = base64.b64decode(re.search(r'base64,([^"]+)"', rendered).group(1))
+        svg = svg_from_data_uri(re.search(r'src="(data:image/svg\+xml,[^"]+)"', rendered).group(1))
         self.assertEqual(svg, figure_svg(multi_series_figure(**args)))  # the image itself is unchanged
         root = ET.fromstring(svg)
         width, height = float(root.get("width")), float(root.get("height"))
@@ -771,8 +785,8 @@ class FigureFenceTests(unittest.TestCase):
         self.assertEqual(spec["data"][0]["y"], [0, 1, 2, 3])
         rendered = figure_fence_html(source)
         self.assertNotIn("dw-read", rendered)
-        data = re.search(r'base64,([^"]+)"', rendered).group(1)
-        self.assertEqual(base64.b64decode(data), figure_svg(spec))
+        data = re.search(r'src="(data:image/svg\+xml,[^"]+)"', rendered).group(1)
+        self.assertEqual(svg_from_data_uri(data), figure_svg(spec))
 
     def test_graph_steps_move_packets_along_input_edges_with_one_scroll_strip(self):
         """📨 graph steps: one scroll strip, a start card then one card per step; packets ride the edge curves."""
@@ -793,7 +807,7 @@ class FigureFenceTests(unittest.TestCase):
         self.assertIn("出発前", cards[0])
         self.assertIn("<b>②</b><span>&lt;全員へ&gt;</span>", cards[2])
         self.assertEqual(rendered.count('class="dw-dot dw-packet"'), 2)   # the broadcast needs two points
-        svg = base64.b64decode(re.search(r'base64,([^"]+)"', rendered).group(1))
+        svg = svg_from_data_uri(re.search(r'src="(data:image/svg\+xml,[^"]+)"', rendered).group(1))
         plain = dict(args)
         plain.pop("steps")
         self.assertEqual(svg, figure_svg(graph_figure(**plain)))   # the image itself is unchanged

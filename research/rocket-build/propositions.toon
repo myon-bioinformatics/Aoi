@@ -1,0 +1,48 @@
+registration:
+  round: 1
+  written_at: "2026-12-26T01:05+09:00"
+  seen_before: ショートの題名、説明、字幕だけを見た。動画のコマと、模型の判定結果はまだ見ていない
+  notes[2]: 軌道半径と地球の質量は動画の印刷ではない, 時速 10000 km と時速 28000 km と 9 割とマイナス 183 度は字幕の印刷
+proposition[7]:
+  - id: R1
+    statement: 宣言順は後継歩行と一致する
+    strength: always
+    then[1]{col,op,value}:
+      order_error,<,1e-12
+    falsifier: 宣言順と後継歩行がずれれば順序の定義を見直す
+  - id: R2
+    statement: 包んだマッチの次は二つのタンクではない
+    strength: always
+    then[1]{col,op,value}:
+      skip_error,<,1e-12
+    falsifier: 飛ばした状態が後継として通れば遷移を見直す
+  - id: R3
+    statement: ステップの進捗は 0 から 1 まで狭義に増える
+    strength: always
+    then[1]{col,op,value}:
+      step_error,<,1e-12
+    falsifier: 進捗が戻るか最後が 1 でなければステップ軸を見直す
+  - id: R4
+    statement: 燃料と酸素の 9 割と残りの和は 1
+    strength: always
+    then[1]{col,op,value}:
+      share_error,<,1e-12
+    falsifier: 残りの割合との和が 1 でなければ割合の読みを見直す
+  - id: R5
+    statement: 時速 28000 km は時速 10000 km より大きい
+    strength: always
+    then[1]{col,op,value}:
+      speed_error,<,1e-12
+    falsifier: 印刷された二つの速さが逆なら字幕の読みを見直す
+  - id: R6
+    statement: 二つの段から一つを切り離すと残りは一つ
+    strength: always
+    then[1]{col,op,value}:
+      stage_error,<,1e-12
+    falsifier: 切り離しの後の段数が 1 でなければ段の定義を見直す
+  - id: R7
+    statement: 液体酸素の印刷はマイナス 183 度
+    strength: always
+    then[1]{col,op,value}:
+      oxygen_error,<,1e-12
+    falsifier: 印刷温度がマイナス 183 度でなければ字幕の読みを見直す

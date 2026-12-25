@@ -27,7 +27,7 @@ jobs:
         {"aoi":["tests/"],"blueprobe":["blueprobe/tests/"],"dragowing":["dragowing/tests/"],
         "nagoyaction":["nagoyaction/tests/"],"pythdragoras":["pythdragoras/tests/"],
         "queryu":["queryu/tests/"],"sakanalytics":["sakanalytics/tests/"],
-        "distributions":["distributions/entries/"],"unitcalc":["research/unitcalc/unitcalc.py"]}
+        "distributions":["distributions/entries/"],"unitcalc":["research/unitcalc.py"]}
 
   vendor-dispatch:
     name: Vendor lock and dispatch
@@ -278,7 +278,7 @@ jobs:
         with:
           candidate-versions: '3.12 3.13 3.14'
           case: >-
-            {"script":"research/unitcalc/unitcalc.py","args":["3 kW * 2 h -> kWh"]}
+            {"script":"research/unitcalc.py","args":["3 kW * 2 h -> kWh"]}
 
   vacuum-real-integration:
     name: C004 vacuum real integration (Python ${{ matrix.python }})

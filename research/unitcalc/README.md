@@ -8,17 +8,17 @@
 
 | ファイル | 役割 |
 |---|---|
-| [`unitcalc.py`](unitcalc.py) | 実装（次元・量・単位表・構文・表示・CLI）。⏱ `--benchmark` で速さの目安（生サンプルの JSON）。標準ライブラリのみ |
+| [`../unitcalc.py`](../unitcalc.py) | 実装（次元・量・単位表・構文・表示・CLI）。⏱ `--benchmark` で速さの目安（生サンプルの JSON）。標準ライブラリのみ |
 | [`units-in-use.toon`](units-in-use.toon) | 🔎 SSIS・FFSS・Aoi の名前から数えた、使われている単位の一覧（192 種。数えた commit つき） |
 | `tests/test_unitcalc.py` | 契約と反例（321 件。うち 2 件は兄弟リポジトリが手元にあるときだけ走る） |
 
 ```bash
-python research/unitcalc/unitcalc.py "3 kW * 2 h -> kWh"      # 式は引用符で囲む
-python research/unitcalc/unitcalc.py --steps "sqrt(2 m^2) -> m"  # 近似の途中式つき
-printf '1 kWh -> J\n7 h // 2 h\n' | python research/unitcalc/unitcalc.py   # 式が無ければ 1 行 1 式
-python research/unitcalc/unitcalc.py "R_gas -> L*atm/(mol*K)"   # 気体定数を別の単位系で
-python research/unitcalc/unitcalc.py "1 kWh = 3.6e6 J"           # 左辺 = 右辺: 両辺の次元と値の確認
-python research/unitcalc/unitcalc.py --dim JPY --dim item -D 'pack=12 item' '2 pack -> item'
+python research/unitcalc.py "3 kW * 2 h -> kWh"      # 式は引用符で囲む
+python research/unitcalc.py --steps "sqrt(2 m^2) -> m"  # 近似の途中式つき
+printf '1 kWh -> J\n7 h // 2 h\n' | python research/unitcalc.py   # 式が無ければ 1 行 1 式
+python research/unitcalc.py "R_gas -> L*atm/(mol*K)"   # 気体定数を別の単位系で
+python research/unitcalc.py "1 kWh = 3.6e6 J"           # 左辺 = 右辺: 両辺の次元と値の確認
+python research/unitcalc.py --dim JPY --dim item -D 'pack=12 item' '2 pack -> item'
 python -m pytest tests/test_unitcalc.py -q
 ```
 
@@ -27,11 +27,11 @@ python -m pytest tests/test_unitcalc.py -q
 SciSeqInfSuites（SSIS）と FluidFullSpeedSimulation（FFSS）は、引数名と戻り値のキーの末尾に単位を書く（`length_m`、`sound_speed_mps`、`heat_capacity_j_per_kg_k`）。unitcalc はこの末尾を単位として読み、好きな単位で書いた引数を**その単位へ厳密に換算してから**関数に渡し、戻り値に単位と SI 基本単位での次元を付ける。式の計算（上の規則）と同じ単位表を使い、別の表は持たない。
 
 ```bash
-python research/unitcalc/unitcalc.py --names length_m heat_capacity_j_per_kg_k spring_k      # 🏷 名前 → 単位
-python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites \
+python research/unitcalc.py --names length_m heat_capacity_j_per_kg_k spring_k      # 🏷 名前 → 単位
+python research/unitcalc.py --path ../SciSeqInfSuites \
   --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm' 'radius_m=20 mm' 'sound_speed_mps=1224 km/h'
-python research/unitcalc/unitcalc.py --survey SSIS=../SciSeqInfSuites FFSS=../FluidFullSpeedSimulation Aoi=.   # 🔎 JSON（表は stderr）
-python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites --sweep ssislib                 # 🧹 総当たりの実測（JSON）
+python research/unitcalc.py --survey SSIS=../SciSeqInfSuites FFSS=../FluidFullSpeedSimulation Aoi=.   # 🔎 JSON（表は stderr）
+python research/unitcalc.py --path ../SciSeqInfSuites --sweep ssislib                 # 🧹 総当たりの実測（JSON）
 ```
 
 ```text
@@ -50,14 +50,14 @@ $ unitcalc --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acou
 
 Python や Pyodide からは `unitcalc.answer("3 kW * 2 h -> kWh")` の 1 回で、名前なら単位、式なら計算結果が JSON にできる辞書で返る（`lines` が表示の行。誤りは例外でなく `ok: false`）。 引数は `text`（文字列）、`digits`（1..1000 の整数）、`steps`（真偽値）で、型違いも `ok: false`。
 
-**OLNM から**（`olnm aoi unitcalc …`、Aoi の中なら `python aoi.py unitcalc …`）: `OLNM_CHECKOUTS` に Aoi・SciSeqInfSuites・FluidFullSpeedSimulation の checkout が並んでいれば、`--path` なしで呼べる（そのパッケージを持つ checkout を探す）。
+**OLNM から**（`olnm aoi research.unitcalc …`、Aoi の中なら `python aoi.py research.unitcalc …`）: `OLNM_CHECKOUTS` に Aoi・SciSeqInfSuites・FluidFullSpeedSimulation の checkout が並んでいれば、`--path` なしで呼べる（そのパッケージを持つ checkout を探す）。
 
 ```bash
 export OLNM_CHECKOUTS=/work/repos
-olnm aoi unitcalc "3 kW * 2 h -> kWh"
-olnm aoi unitcalc --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'
-olnm aoi unitcalc --call fluidlib.heat_pump:simulate_heat_pump
-olnm aoi unitcalc --sweep ssislib
+olnm aoi research.unitcalc "3 kW * 2 h -> kWh"
+olnm aoi research.unitcalc --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'
+olnm aoi research.unitcalc --call fluidlib.heat_pump:simulate_heat_pump
+olnm aoi research.unitcalc --sweep ssislib
 ```
 
 | 引数の書き方 | 読み方 |
@@ -213,7 +213,7 @@ unitcalc --dim JPY --dim item "1000 JPY % 300 JPY/item"    # 100 JPY（あまり
 
 ## 実測
 
-2026-11-07、Linux x86_64・CPython 3.13.18。各時間はウォームアップ後 7 回の中央値（1 回あたり）。生サンプルは `python research/unitcalc/unitcalc.py --benchmark` が JSON で出す。
+2026-11-07、Linux x86_64・CPython 3.13.18。各時間はウォームアップ後 7 回の中央値（1 回あたり）。生サンプルは `python research/unitcalc.py --benchmark` が JSON で出す。
 
 | 項目 | 中央値 |
 |---|---:|

@@ -1,7 +1,6 @@
 """Declarative CI helper commands for SakAnalytics workflows.
 
-Uses gh_identity for verified external repository refs,
-and executes the follow-main test check with a fresh Aoi checkout.
+Executes the follow-main test check with a fresh Aoi checkout.
 """
 from __future__ import annotations
 
@@ -16,10 +15,6 @@ ROOT = Path(__file__).resolve().parents[1]
 if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(ROOT))
 from sakalib import load_cli_args
-
-
-def _identity():
-    return load_cli_args().load_vendored("sakanalytics_ci_gh_identity", ROOT / "vendor/gh_identity.py")
 
 
 def _cmd_follow_main_check(args: argparse.Namespace) -> int:
@@ -49,7 +44,6 @@ def _cmd_follow_main_check(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Declarative CI helpers for SakAnalytics")
     sub = parser.add_subparsers(dest="command", required=True)
-
 
     p_follow = sub.add_parser("follow-main-check", help="Clone Aoi shallow and run locked pytest")
     p_follow.add_argument("--aoi-dir", default=".test-deps/aoi", help="Destination path for Aoi clone")

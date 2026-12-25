@@ -11,7 +11,7 @@ figures. No animation.
 
 from __future__ import annotations
 
-import argparse, sys
+import argparse, math, sys
 from pathlib import Path
 
 
@@ -83,6 +83,43 @@ def kirchhoff_opamp_graph():
     return ("vin", "vn", "vout"), (("vin", "vn"), ("vn", "vout"))
 
 
+def food_graph():
+    folder = str(ROOT / "research/food-nutrition-graph")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import nutrition_graph
+    from graph_export import make_graph
+
+    dataset = nutrition_graph.load_dataset()
+    comparison = nutrition_graph.closest(dataset, "11288")
+    ids = {row["id"] for row in [comparison["target"], *comparison["results"]]}
+    neighborhood = dict(dataset, foods=[food for food in dataset["foods"] if food["id"] in ids])
+    graph = make_graph(neighborhood, comparisons=[comparison])
+    nodes = tuple(node["id"] for node in graph["nodes"])
+    edges = tuple((edge["source"], edge["target"]) for edge in graph["edges"])
+    return nodes, edges
+
+
+def tetromino_graph(name):
+    folder = str(ROOT / "research/tetromino-group")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import tetromino_group_math
+
+    cells = tetromino_group_math.SHAPES[name]
+    nodes = tuple(f"{x},{y}" for x, y in sorted(cells))
+    edges = []
+    for x, y in sorted(cells):
+        for dx, dy in ((1, 0), (0, 1)):
+            if (x + dx, y + dy) in cells:
+                edges.append((f"{x},{y}", f"{x + dx},{y + dy}"))
+    return nodes, tuple(edges)
+
+
+def _packet_graph(name, nodes, edges):
+    return (name, tuple(nodes), tuple(edges))
+
+
 def _link_edges(network):
     edges = []
     for link in network.links:
@@ -142,6 +179,50 @@ def _organ_graph():
     return nodes, tuple(edges)
 
 
+def _speed_network(ffss):
+    net = ffss._sea(ffss.Network(0.5)).tank("t1", 0.01).tank("t2", 0.01)
+    net.pump("sea", "t1", rate=2e-6)
+    net.pipe("t1", "t2", radius=1.2e-3, length=0.5)
+    net.pipe("t2", "sea", radius=1.2e-3, length=0.5)
+    return net
+
+
+def _flume_network(ffss):
+    net = ffss._sea(ffss.Network(0.05))
+    net.channel(
+        "flume", "sea", length=2.0, cells=20, slope=0.05,
+        section={"shape": "rect", "size": 0.05}, law="laminar",
+        n_manning=0.010, max_depth=0.005,
+    )
+    net.pump("sea", "flume:0", rate=2e-6)
+    return net
+
+
+def _flume_hopper_network(ffss):
+    net = ffss.Network(0.05).tank("sea", 1.0, volume=1.0)
+    net.channel(
+        "flume", "sea", length=2.0, cells=20, slope=0.05,
+        section={"shape": "rect", "size": 0.05}, law="laminar", max_depth=0.005,
+    )
+    net.tank("hopper", 1e-4)
+    net.pump("sea", "hopper", rate=2e-6)
+    net.pipe("hopper", "flume:0", radius=1e-3, length=0.5, delay=3.0)
+    return net
+
+
+def _clock_shapes_network(ffss):
+    h0, r_top = ffss.CLOCK["h0"], ffss.CLOCK["r_top"]
+    area = math.pi * (ffss.CLOCK["orifice_d"] / 2) ** 2
+    rate = ffss.clock_rate(h0, r_top, ffss.CLOCK["orifice_d"], ffss.CLOCK["cd"])
+    net = ffss.Network((h0 / rate) / 400.0).tank("sea", 1.0)
+    net.tank("clepsydra", h0, head=h0, profile=ffss.clepsydra_area(h0, r_top))
+    net.tank("cylinder", math.pi * r_top * r_top, head=h0)
+    net.tank("cone", h0, head=h0, profile=ffss.cone_area(h0, r_top, 0.5 * r_top))
+    for name in ("clepsydra", "cylinder", "cone"):
+        net.orifice(name, "sea", area=area, cd=ffss.CLOCK["cd"])
+    return net
+
+
 def ffss_graphs(ffss_root: Path):
     text = str(ffss_root)
     if text not in sys.path:
@@ -199,6 +280,60 @@ def ffss_graphs(ffss_root: Path):
                 soak={"capacity": 1.0, "tau_years": ffss.SOAK["tau_years"]},
             ),
         ),
+        _network_graph("ffss-dam", ffss.dam_break()[0]),
+        _network_graph("ffss-rna-turnover", ffss.rna_turnover_network()[0]),
+        _network_graph("ffss-rna-competition", ffss.rna_competition_network()[0]),
+        _packet_graph(
+            "ffss-coupling-filled",
+            ("drive", "chamber", "turbine", "load"),
+            (("drive", "chamber"), ("chamber", "turbine"), ("turbine", "load")),
+        ),
+        _packet_graph("ffss-coupling-locked", ("drive", "chamber", "turbine", "load"), (("drive", "load"),)),
+        _packet_graph("ffss-coupling-empty", ("drive", "chamber", "turbine", "load"), ()),
+        _packet_graph(
+            "ffss-daniell-none",
+            ("zn_metal", "cu_metal", "cu_on_zn", "zn2_anode", "so4_anode", "cu2_anode", "cu2_cathode", "so4_cathode", "zn2_cathode"),
+            (("cu2_cathode", "cu2_anode"), ("so4_cathode", "so4_anode")),
+        ),
+        _packet_graph(
+            "ffss-daniell-porous",
+            ("zn_metal", "cu_metal", "cu_on_zn", "zn2_anode", "so4_anode", "cu2_anode", "cu2_cathode", "so4_cathode", "zn2_cathode"),
+            (("so4_cathode", "so4_anode"), ("zn2_anode", "zn2_cathode")),
+        ),
+        _packet_graph(
+            "ffss-daniell-wall",
+            ("zn_metal", "cu_metal", "cu_on_zn", "zn2_anode", "so4_anode", "cu2_anode", "cu2_cathode", "so4_cathode", "zn2_cathode"),
+            (),
+        ),
+        _packet_graph(
+            "ffss-atom",
+            ("free", "K", "L", "M"),
+            (("M", "L"), ("L", "K"), ("free", "K"), ("free", "L"), ("free", "M")),
+        ),
+        _packet_graph("ffss-sir", ("S", "I", "R"), (("S", "I"), ("I", "R"))),
+        _packet_graph(
+            "ffss-rc2",
+            ("vin", "v1", "v2", "gnd"),
+            (("vin", "v1"), ("v1", "v2"), ("v1", "gnd"), ("v2", "gnd")),
+        ),
+        _packet_graph("ffss-traffic", ("in", "queue", "out"), (("in", "queue"), ("queue", "out"))),
+        _packet_graph(
+            "ffss-packet",
+            ("in", "buffer", "out", "drop"),
+            (("in", "buffer"), ("buffer", "out"), ("buffer", "drop")),
+        ),
+        _packet_graph("ffss-supply", ("factory", "store"), (("factory", "store"),)),
+        _packet_graph("ffss-settlement", ("bank-a", "bank-b"), (("bank-a", "bank-b"), ("bank-b", "bank-a"))),
+        _network_graph("ffss-speed", _speed_network(ffss)),
+        _network_graph("ffss-flume", _flume_network(ffss)),
+        _network_graph("ffss-flume-hopper", _flume_hopper_network(ffss)),
+        _network_graph("ffss-clock-shapes", _clock_shapes_network(ffss)),
+        _packet_graph(
+            "ffss-bernoulli",
+            ("upstream", "upper", "lower", "downstream"),
+            (("upstream", "upper"), ("upstream", "lower"), ("upper", "downstream"), ("lower", "downstream")),
+        ),
+        _packet_graph("ffss-gripper", ("supply", "gap", "ambient"), (("supply", "gap"), ("gap", "ambient"))),
     ))
     return graphs
 
@@ -211,6 +346,8 @@ def catalog(ffss_root: Path | None):
         ("aoi-kirchhoff-ladder", *kirchhoff_ladder_graph()),
         ("aoi-kirchhoff-wheatstone", *kirchhoff_wheatstone_graph()),
         ("aoi-kirchhoff-opamp", *kirchhoff_opamp_graph()),
+        ("aoi-food-11288", *food_graph()),
+        *( (f"aoi-tetromino-{name}", *tetromino_graph(name)) for name in ("O", "I", "T", "S", "Z", "J", "L") ),
     ]
     if ffss_root is not None:
         rows.extend(ffss_graphs(ffss_root))
@@ -300,6 +437,17 @@ def main(argv: list[str] | None = None) -> int:
         "aoi-kirchhoff-ladder": (["n1", "gnd", "vs"], ["gnd", "n1", "vs"]),
         "aoi-kirchhoff-wheatstone": (["gnd", "va", "vb", "vs"], ["gnd", "va", "vs"]),
         "aoi-kirchhoff-opamp": (["vn", "vin", "vout"], ["vin", "vn", "vout"]),
+        "aoi-food-11288": (
+            ["profile:mext:11288:0d5a77077dd6", "profile:mext:10056:0d5a77077dd6", "profile:mext:10090:0d5a77077dd6"],
+            ["profile:mext:10056:0d5a77077dd6", "nutrient:VITB6A", "profile:mext:10090:0d5a77077dd6"],
+        ),
+        "aoi-tetromino-O": (["0,0", "0,1", "1,0", "1,1"], ["0,0", "1,0", "1,1"]),
+        "aoi-tetromino-I": (["1,0", "2,0", "0,0", "3,0"], ["0,0", "1,0", "2,0", "3,0"]),
+        "aoi-tetromino-T": (["1,0", "0,0", "1,1", "2,0"], ["0,0", "1,0", "1,1"]),
+        "aoi-tetromino-S": (["1,0", "1,1", "0,1", "2,0"], ["0,1", "1,1", "1,0", "2,0"]),
+        "aoi-tetromino-Z": (["1,0", "1,1", "0,0", "2,1"], ["0,0", "1,0", "1,1", "2,1"]),
+        "aoi-tetromino-J": (["0,1", "1,1", "0,0", "2,1"], ["0,0", "0,1", "1,1", "2,1"]),
+        "aoi-tetromino-L": (["1,1", "2,1", "0,1", "2,0"], ["0,1", "1,1", "2,1", "2,0"]),
         "ffss-money": (
             ["town", "central-bank", "bank-a", "bank-b", "bank-c"],
             ["bank-a", "central-bank", "bank-b"],
@@ -414,6 +562,77 @@ def main(argv: list[str] | None = None) -> int:
             ["scotland", "air", "scotland:wood"],
             ["air", "scotland", "scotland:wood"],
         ),
+        "ffss-dam": (["bed:15", "bed:14", "bed:16"], ["bed:14", "bed:15", "bed:16"]),
+        "ffss-rna-turnover": (
+            ["degraded", "supply", "baseline", "double-half-life", "double-synthesis"],
+            ["degraded", "baseline", "supply"],
+        ),
+        "ffss-rna-competition": (
+            ["shared-B", "shared-A", "unshared-A", "unshared-B"],
+            None,
+        ),
+        "ffss-coupling-filled": (
+            ["chamber", "turbine", "drive", "load"],
+            ["drive", "chamber", "turbine", "load"],
+        ),
+        "ffss-coupling-locked": (
+            ["chamber", "drive", "load", "turbine"],
+            ["drive", "load"],
+        ),
+        "ffss-coupling-empty": (["chamber", "drive", "load", "turbine"], None),
+        "ffss-daniell-none": (
+            ["cu2_anode", "cu2_cathode", "cu_metal", "cu_on_zn", "so4_anode", "so4_cathode", "zn2_anode", "zn2_cathode", "zn_metal"],
+            ["cu2_anode", "cu2_cathode"],
+        ),
+        "ffss-daniell-porous": (
+            ["cu2_anode", "cu2_cathode", "cu_metal", "cu_on_zn", "so4_anode", "so4_cathode", "zn2_anode", "zn2_cathode", "zn_metal"],
+            ["so4_anode", "so4_cathode"],
+        ),
+        "ffss-daniell-wall": (
+            ["cu2_anode", "cu2_cathode", "cu_metal", "cu_on_zn", "so4_anode", "so4_cathode", "zn2_anode", "zn2_cathode", "zn_metal"],
+            None,
+        ),
+        "ffss-atom": (["L", "free", "K", "M"], ["K", "L", "M"]),
+        "ffss-sir": (["I", "R", "S"], ["R", "I", "S"]),
+        "ffss-rc2": (["v1", "gnd", "v2", "vin"], ["gnd", "v1", "vin"]),
+        "ffss-traffic": (["queue", "in", "out"], ["in", "queue", "out"]),
+        "ffss-packet": (["buffer", "drop", "in", "out"], ["drop", "buffer", "in"]),
+        "ffss-supply": (["factory", "store"], ["factory", "store"]),
+        "ffss-settlement": (["bank-a", "bank-b"], ["bank-a", "bank-b"]),
+        "ffss-speed": (["sea", "t1", "t2"], ["sea", "t1"]),
+        "ffss-flume": (
+            [
+                "flume:0", "flume:1", "flume:10", "flume:11", "flume:12", "flume:13",
+                "flume:14", "flume:15", "flume:16", "flume:17", "flume:18", "flume:19",
+                "flume:2", "flume:3", "flume:4", "flume:5", "flume:6", "flume:7",
+                "flume:8", "flume:9", "sea",
+            ],
+            [
+                "flume:0", "flume:1", "flume:2", "flume:3", "flume:4", "flume:5",
+                "flume:6", "flume:7", "flume:8", "flume:9", "flume:10",
+            ],
+        ),
+        "ffss-flume-hopper": (
+            [
+                "flume:0", "flume:1", "flume:10", "flume:11", "flume:12", "flume:13",
+                "flume:14", "flume:15", "flume:16", "flume:17", "flume:18", "flume:19",
+                "flume:2", "flume:3", "flume:4", "flume:5", "flume:6", "flume:7",
+                "flume:8", "flume:9", "hopper", "sea",
+            ],
+            [
+                "flume:0", "flume:1", "flume:2", "flume:3", "flume:4", "flume:5",
+                "flume:6", "flume:7", "flume:8", "flume:9", "flume:10", "flume:11",
+            ],
+        ),
+        "ffss-clock-shapes": (
+            ["sea", "clepsydra", "cone", "cylinder"],
+            ["clepsydra", "sea", "cone"],
+        ),
+        "ffss-bernoulli": (
+            ["downstream", "lower", "upper", "upstream"],
+            ["downstream", "upper", "upstream"],
+        ),
+        "ffss-gripper": (["gap", "ambient", "supply"], ["ambient", "gap", "supply"]),
     }
     if args.ffss is None:
         expected = {name: value for name, value in expected.items() if not name.startswith("ffss-")}

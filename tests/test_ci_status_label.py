@@ -174,7 +174,6 @@ on:
       - 'LittleBit holdout drift'
       - 'Nano research environment comparison'
       - 'Pages'
-      - 'Season simulator'
       - 'Shared tool lock'
       - 'stdlib_min experiments'
     types: [completed]

@@ -192,6 +192,48 @@
       "files": 1,
       "import_sites": 1
     },
+    "ffss": {
+      "attribute_uses": 13,
+      "attributes": {
+        "OUTLETS": 1,
+        "circulation_network": 1,
+        "csf_network": 1,
+        "heat_pump_network": 1,
+        "house_network": 1,
+        "hub_spec": 1,
+        "metal_network": 1,
+        "outlet_network": 1,
+        "steam_loop_network": 2,
+        "still_network": 1,
+        "thermal_network": 2
+      },
+      "by_tree": {
+        "research": {
+          "attribute_uses": 13,
+          "attributes": {
+            "OUTLETS": 1,
+            "circulation_network": 1,
+            "csf_network": 1,
+            "heat_pump_network": 1,
+            "house_network": 1,
+            "hub_spec": 1,
+            "metal_network": 1,
+            "outlet_network": 1,
+            "steam_loop_network": 2,
+            "still_network": 1,
+            "thermal_network": 2
+          },
+          "dynamic_import_sites": 0,
+          "files": 1,
+          "import_sites": 1
+        }
+      },
+      "declared": [],
+      "distinct_attributes": 11,
+      "dynamic_import_sites": 0,
+      "files": 1,
+      "import_sites": 1
+    },
     "fixedq": {
       "attribute_uses": 9,
       "attributes": {
@@ -654,9 +696,9 @@
       "import_sites": 1
     },
     "onto": {
-      "attribute_uses": 5,
+      "attribute_uses": 9,
       "attributes": {
-        "Graph": 3,
+        "Graph": 7,
         "__file__": 2
       },
       "by_tree": {
@@ -671,24 +713,25 @@
           "import_sites": 2
         },
         "research": {
-          "attribute_uses": 1,
+          "attribute_uses": 5,
           "attributes": {
-            "Graph": 1
+            "Graph": 5
           },
           "dynamic_import_sites": 0,
-          "files": 1,
-          "import_sites": 1
+          "files": 2,
+          "import_sites": 2
         }
       },
       "declared": [],
       "distinct_attributes": 2,
       "dynamic_import_sites": 0,
-      "files": 3,
-      "import_sites": 3
+      "files": 4,
+      "import_sites": 4
     },
     "ontolib": {
-      "attribute_uses": 9,
+      "attribute_uses": 10,
       "attributes": {
+        "graph_algorithms": 1,
         "graph_algorithms.critical_path": 2,
         "graph_algorithms.proper_coloring_count": 1,
         "knowledgegraph": 3,
@@ -718,22 +761,23 @@
           "import_sites": 2
         },
         "research": {
-          "attribute_uses": 4,
+          "attribute_uses": 5,
           "attributes": {
+            "graph_algorithms": 1,
             "graph_algorithms.proper_coloring_count": 1,
             "knowledgegraph": 2,
             "ontology": 1
           },
           "dynamic_import_sites": 0,
-          "files": 3,
-          "import_sites": 3
+          "files": 4,
+          "import_sites": 4
         }
       },
       "declared": [],
-      "distinct_attributes": 6,
+      "distinct_attributes": 7,
       "dynamic_import_sites": 0,
-      "files": 7,
-      "import_sites": 7
+      "files": 8,
+      "import_sites": 8
     },
     "ortools": {
       "attribute_uses": 2,
@@ -3324,6 +3368,46 @@
       "file": "research/bigmac-ruler/staple_bigmac_check.py",
       "import_sites": 1,
       "package": "numpy",
+      "tree": "research"
+    },
+    {
+      "attributes": {
+        "OUTLETS": 1,
+        "circulation_network": 1,
+        "csf_network": 1,
+        "heat_pump_network": 1,
+        "house_network": 1,
+        "hub_spec": 1,
+        "metal_network": 1,
+        "outlet_network": 1,
+        "steam_loop_network": 2,
+        "still_network": 1,
+        "thermal_network": 2
+      },
+      "dynamic_lines": [],
+      "file": "research/centrality-spine/centrality_spine_math.py",
+      "import_sites": 1,
+      "package": "ffss",
+      "tree": "research"
+    },
+    {
+      "attributes": {
+        "Graph": 4
+      },
+      "dynamic_lines": [],
+      "file": "research/centrality-spine/centrality_spine_math.py",
+      "import_sites": 1,
+      "package": "onto",
+      "tree": "research"
+    },
+    {
+      "attributes": {
+        "graph_algorithms": 1
+      },
+      "dynamic_lines": [],
+      "file": "research/centrality-spine/centrality_spine_math.py",
+      "import_sites": 1,
+      "package": "ontolib",
       "tree": "research"
     },
     {

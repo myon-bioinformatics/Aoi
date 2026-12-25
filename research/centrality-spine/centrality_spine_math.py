@@ -68,6 +68,14 @@ def music_graph():
     return nodes, edges
 
 
+def _network_graph(name, network):
+    return (
+        name,
+        tuple(network.nodes),
+        tuple((link["src"], link["dst"]) for link in network.links),
+    )
+
+
 def ffss_graphs(ffss_root: Path):
     text = str(ffss_root)
     if text not in sys.path:
@@ -80,11 +88,26 @@ def ffss_graphs(ffss_root: Path):
         nodes = tuple(tank["name"] for tank in spec["tanks"])
         edges = tuple((link["src"], link["dst"]) for link in spec["links"])
         graphs.append((f"ffss-{kind}", nodes, edges))
-    network = ffss.circulation_network()
-    graphs.append((
-        "ffss-circulation",
-        tuple(network.nodes),
-        tuple((link["src"], link["dst"]) for link in network.links),
+    outlets = ffss.OUTLETS
+    graphs.extend((
+        _network_graph("ffss-circulation", ffss.circulation_network()),
+        _network_graph("ffss-still", ffss.still_network(1.0, 1.0)),
+        _network_graph("ffss-thermal-coal", ffss.thermal_network("coal")),
+        _network_graph("ffss-thermal-lng", ffss.thermal_network("lng")),
+        _network_graph("ffss-metal", ffss.metal_network("coal")),
+        _network_graph("ffss-steam", ffss.steam_loop_network("coal")),
+        _network_graph("ffss-r32", ffss.steam_loop_network("r32")),
+        _network_graph("ffss-house", ffss.house_network()),
+        _network_graph("ffss-heat-pump", ffss.heat_pump_network()),
+        _network_graph("ffss-csf", ffss.csf_network()),
+        _network_graph(
+            "ffss-outlets",
+            ffss.outlet_network(
+                [[1.0 / n] * n for n in outlets["counts"]],
+                tau=outlets["tau"],
+                dt=outlets["dt"],
+            ),
+        ),
     ))
     return graphs
 
@@ -196,6 +219,34 @@ def main(argv: list[str] | None = None) -> int:
             ["artery", "vein", "heart", "lung"],
             ["artery", "brain", "vein"],
         ),
+        "ffss-still": (["pot", "receiver"], ["pot", "receiver"]),
+        "ffss-thermal-coal": (
+            ["steam", "boiler", "aux", "fuel", "grid", "sea", "stack"],
+            ["aux", "steam", "boiler", "fuel"],
+        ),
+        "ffss-thermal-lng": (["steam", "gt", "hrsg"], ["steam", "hrsg", "gt"]),
+        "ffss-metal": (
+            ["air", "burner", "off-48h", "off-8h"],
+            ["air", "off-8h", "burner"],
+        ),
+        "ffss-steam": (["feed", "furnace", "boiler"], ["feed", "boiler", "furnace"]),
+        "ffss-r32": (
+            ["compressor", "condenser", "evaporator"],
+            ["compressor", "condenser"],
+        ),
+        "ffss-house": (
+            ["heat", "outdoor", "room+2", "room-15"],
+            ["heat", "room+2", "outdoor"],
+        ),
+        "ffss-heat-pump": (
+            ["compressor", "condenser", "evaporator"],
+            ["condenser", "compressor", "evaporator"],
+        ),
+        "ffss-csf": (
+            ["blood", "subarachnoid-1", "ventricles-1"],
+            ["blood", "subarachnoid-1"],
+        ),
+        "ffss-outlets": (["pool-5", "pool-4", "pool-3"], None),
     }
     if args.ffss is None:
         expected = {name: value for name, value in expected.items() if not name.startswith("ffss-")}

@@ -44,8 +44,9 @@ class CentralitySpineTests(unittest.TestCase):
                 check=False,
             )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("OK CS0 graphs=7", proc.stdout)
+        self.assertIn("OK CS0 graphs=17", proc.stdout)
         self.assertIn("OK ffss-circulation", proc.stdout)
+        self.assertIn("OK ffss-outlets", proc.stdout)
         self.assertIn("OK CS7", proc.stdout)
 
 

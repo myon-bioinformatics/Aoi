@@ -9,7 +9,7 @@ import unittest
 
 SPEC = importlib.util.spec_from_file_location(
     "food_nutrition_graph_export",
-    Path(__file__).resolve().parents[1] / "research" / "food-nutrition-graph" / "graph_export.py",
+    Path(__file__).resolve().parents[1] / "research" / "graph_export.py",
 )
 export = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(export)

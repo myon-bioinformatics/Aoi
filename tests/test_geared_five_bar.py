@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/geared-five-bar/geared_five_bar_math.py"
+SCRIPT = ROOT / "research/geared_five_bar_math.py"
 
 
 class GearedFiveBarTests(unittest.TestCase):

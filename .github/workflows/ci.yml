@@ -126,7 +126,7 @@ jobs:
         run: python -S -m unittest discover -s research/compact-bitmask/tests -v
       - name: Measure compact bitmask payload and evaluation
         if: matrix.lane == 'main' && needs.changes.outputs.run_all != 'false'
-        run: python -S research/compact-bitmask/compact_bitmask.py --benchmark
+        run: python -S research/compact_bitmask.py --benchmark
       - name: Check out the pinned ONTO graph provider for Akita integration
         if: matrix.lane == 'main'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -14,5 +14,5 @@ Abhijit Brahme のスポーツの重力の定義から取り出した恒等式�
 試合のシミュレーションでも、学習した井戸の深さでもない。アニメーションは書かない。
 
 ```sh
-python3 -S research/sports-gravity/sports_gravity_math.py --check
+python3 -S research/sports_gravity_math.py --check
 ```

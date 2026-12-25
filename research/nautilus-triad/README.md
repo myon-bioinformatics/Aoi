@@ -11,5 +11,5 @@ Anish の Nautilus Triad から、画面に出ている関係だけを取り出�
 | NT3 | 二つの中心距離が等しい |
 
 ```sh
-python3 -S research/nautilus-triad/nautilus_triad_math.py --check
+python3 -S research/nautilus_triad_math.py --check
 ```

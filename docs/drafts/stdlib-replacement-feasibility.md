@@ -131,11 +131,11 @@ Wrap of `PoliteFetcher.get` against a local server, with a real httpx client, lo
 
 ## pandas — (c)
 
-One script, `research/gpt-r001-score-allocation/recheck.py prediction_independent`, and it is not a locked dependency. AST sees `pd.read_json` only. The rest is method syntax (`groupby`, `transform`, boolean indexing, `.iloc`, `.to_numpy`). Pandas is not installed here, so there is no wrap. Absent mode raises `ModuleNotFoundError` at `import pandas`. The stub, driven through the same operations on a three-row frame, logged `DataFrame`, `groupby`, `transform`, `__getitem__`, `__setitem__`, `__ge__`, `__sub__`, `__truediv__`, `copy`, and the column names, then `StubGap` on item assignment. That is a dataframe engine plus the numpy `lstsq` the same script calls. `fetch_module` rejects pandas for its numpy and python-dateutil dependencies. Not a shrink candidate.
+One script, `research/recheck.py prediction_independent`, and it is not a locked dependency. AST sees `pd.read_json` only. The rest is method syntax (`groupby`, `transform`, boolean indexing, `.iloc`, `.to_numpy`). Pandas is not installed here, so there is no wrap. Absent mode raises `ModuleNotFoundError` at `import pandas`. The stub, driven through the same operations on a three-row frame, logged `DataFrame`, `groupby`, `transform`, `__getitem__`, `__setitem__`, `__ge__`, `__sub__`, `__truediv__`, `copy`, and the column names, then `StubGap` on item assignment. That is a dataframe engine plus the numpy `lstsq` the same script calls. `fetch_module` rejects pandas for its numpy and python-dateutil dependencies. Not a shrink candidate.
 
 ## ortools — (c)
 
-Optional. `sakanalytics/season_exact.py` and `research/gpt-r001-score-allocation/analyses.py preclinch_dates` import `ortools.sat.python.cp_model` inside the solver function. Forecasts in `season_simulator.py` are stdlib; the requirements file says the exact solver is optional. ortools is not installed in the lock. Absent mode fails at `import ortools`. The stub walks `ortools.sat.python.cp_model.CpModel` and `__version__` without ever building a model, which is as far as a stub can go: the next real step is CP-SAT. `fetch_module` rejects the distribution (absl, numpy, pandas, protobuf, …). A pure-Python CP-SAT is not a min module.
+Optional. `sakanalytics/season_exact.py` and `research/analyses.py preclinch_dates` import `ortools.sat.python.cp_model` inside the solver function. Forecasts in `season_simulator.py` are stdlib; the requirements file says the exact solver is optional. ortools is not installed in the lock. Absent mode fails at `import ortools`. The stub walks `ortools.sat.python.cp_model.CpModel` and `__version__` without ever building a model, which is as far as a stub can go: the next real step is CP-SAT. `fetch_module` rejects the distribution (absl, numpy, pandas, protobuf, …). A pure-Python CP-SAT is not a min module.
 
 ## pytest and coverage
 
@@ -143,7 +143,7 @@ pytest is the test runner (83 files). coverage is imported once, in `tests/test_
 
 ## Not distributions
 
-`research/gpt-r001-score-allocation/render_score_report.py matched_comeback` does `from DRAgoWing.dragowing import render_report`. That is the package name from before the subtree move. The module is `dragowing.research_report`. It is not on PyPI.
+`research/render_score_report.py matched_comeback` does `from DRAgoWing.dragowing import render_report`. That is the package name from before the subtree move. The module is `dragowing.research_report`. It is not on PyPI.
 
 `blueprobe/html_source.py` imports `makimono` inside a function, gated by an environment variable and a checkout path. It is an optional lab, not a dependency of the runtime parser.
 

@@ -38,13 +38,13 @@ YouTube Short [発射機を繋げて夢の無限連射マシンを作ってみ�
 ## 再現
 
 ```sh
-python3 -S research/belt-launcher/belt_launcher_math.py --check
+python3 -S research/belt_launcher_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `84971f497ffcc17c95dc4a72c5346911ea6c41f8` (PR #311 head; merge SHA after landing if the module is unchanged):
 
 ```sh
-python3 -S research/belt-launcher/belt_launcher_math.py \
+python3 -S research/belt_launcher_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

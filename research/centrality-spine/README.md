@@ -77,5 +77,5 @@
 ## 再現
 
 ```sh
-python3 -S research/centrality-spine/centrality_spine_math.py --onto /path/to/ONTO --ffss /path/to/FluidFullSpeedSimulation --check --figures /tmp/centrality-spine
+python3 -S research/centrality_spine_math.py --onto /path/to/ONTO --ffss /path/to/FluidFullSpeedSimulation --check --figures /tmp/centrality-spine
 ```

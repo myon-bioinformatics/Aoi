@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/shape-wave/shape_wave_math.py"
+SCRIPT = ROOT / "research/shape_wave_math.py"
 
 
 class ShapeWaveTests(unittest.TestCase):

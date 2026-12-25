@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/jacobian-hessian/jacobian_hessian_math.py"
+SCRIPT = ROOT / "research/jacobian_hessian_math.py"
 
 
 class JacobianHessianTests(unittest.TestCase):

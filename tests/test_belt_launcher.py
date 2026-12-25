@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/belt-launcher/belt_launcher_math.py"
+SCRIPT = ROOT / "research/belt_launcher_math.py"
 MATH = runpy.run_path(str(SCRIPT))
 # Optional sibling / env checkout pinned in README (SSIS PR #311 head).
 SSIS_ROOT = Path(os.environ.get("AOI_SSIS_ROOT", "/tmp/ssis-belt"))

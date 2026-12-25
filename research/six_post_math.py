@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 TWO_PI = 2.0 * math.pi
 
 
@@ -300,8 +300,8 @@ def anatomy_row() -> dict[str, float]:
 
 
 def unit_row() -> dict[str, float]:
-    residue = load_sibling("residue_math", "research/residue-theorem/residue_math.py")
-    fourier = load_sibling("fourier_square_math", "research/fourier-square/fourier_square_math.py")
+    residue = load_sibling("residue_math", "research/residue_math.py")
+    fourier = load_sibling("fourier_square_math", "research/fourier_square_math.py")
     exact_stokes = 7.0 * math.pi / 4.0
     curl_error = 0.0
     for point in ((0.2, -0.4, 0.3), (1.0, 0.5, -0.2)):

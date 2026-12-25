@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/quarter-turn-tile/quarter_turn_tile_math.py"
+SCRIPT = ROOT / "research/quarter_turn_tile_math.py"
 
 
 class QuarterTurnTileTests(unittest.TestCase):

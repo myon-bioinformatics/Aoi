@@ -1,6 +1,6 @@
 """R001 の結果を DRAgoWing の研究レポート（dragowing.render_report）で 1 枚のページにする（4 種類）。
 
-    python research/gpt-r001-score-allocation/render_score_report.py <処理> [その処理の引数]
+    python research/render_score_report.py <処理> [その処理の引数]
 
 処理: game_state, matched_comeback, preclinch_flow, score_report
 
@@ -16,7 +16,7 @@ import json
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / "gpt-r001-score-allocation"
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(ROOT)]
 import aoi  # use the declared sibling roots
@@ -243,8 +243,8 @@ def build_spec(early, late):
 
 def score_report_main(argv=None):
     parser=argparse.ArgumentParser(description=SCORE_REPORT_DOC)
-    parser.add_argument('--inputs',type=Path,default=Path(__file__).parent/'outputs')
-    parser.add_argument('--output',type=Path,default=Path(__file__).parent/'outputs'/'score_timing.html')
+    parser.add_argument('--inputs',type=Path,default=HERE / 'outputs')
+    parser.add_argument('--output',type=Path,default=HERE / 'outputs'/'score_timing.html')
     args=parser.parse_args(argv)
     paths=[args.inputs/f'{name}.json' for name in ['early_scoring','late_reaction']]
     spec=build_spec(*(json.loads(p.read_text()) for p in paths))

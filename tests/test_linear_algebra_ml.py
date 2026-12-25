@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/linear-algebra-ml/linear_algebra_ml_math.py"
+SCRIPT = ROOT / "research/linear_algebra_ml_math.py"
 
 
 class LinearAlgebraMlTests(unittest.TestCase):

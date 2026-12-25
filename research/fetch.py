@@ -1,6 +1,6 @@
 """R001 の取得と公式ページでの照合（npb.jp の日程・試合のページ。キャッシュを先に見る）。
 
-    python research/gpt-r001-score-allocation/fetch.py <処理> [その処理の引数]
+    python research/fetch.py <処理> [その処理の引数]
 
 処理: collect, observe, verify, inning_pilot
 
@@ -19,7 +19,7 @@ import unicodedata
 from collections import Counter
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / "gpt-r001-score-allocation"
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(ROOT / "blueprobe"), str(ROOT / "queryu")]
 
@@ -110,7 +110,7 @@ def observe_main():
                   "cache_manifest": str(cache.manifest)})
     (out.parent / "excluded.json").write_text(json.dumps(excluded, ensure_ascii=False, indent=2))
     (out.parent / "unknown.json").write_text(json.dumps(total["unknown"], ensure_ascii=False, indent=2))
-    output = Path(__file__).parent / "outputs"
+    output = HERE / "outputs"
     output.mkdir(exist_ok=True)
     (output / "source_receipts.json").write_text(json.dumps(receipts, ensure_ascii=False, indent=2) + "\n")
     checks = npb_calendar.check(total["records"])
@@ -181,7 +181,7 @@ def verify_main():
                 e = cache.latest()[key]
                 receipts.append({k: e[k] for k in ("key", "url", "status", "sha256", "bytes", "fetched_at", "code_version")})
                 print(key, "all six teams match G/W/L/D/R/RA", flush=True)
-    output = Path(__file__).parent / "outputs"
+    output = HERE / "outputs"
     output.mkdir(exist_ok=True)
     (output / "official_verification.json").write_text(json.dumps({"games_sha256": sha(path), "checks": checks, "sources": receipts}, ensure_ascii=False, indent=2) + "\n")
 

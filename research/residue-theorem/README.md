@@ -9,13 +9,13 @@
 ## 再現
 
 ```sh
-python3 -S research/residue-theorem/residue_math.py --check
+python3 -S research/residue_math.py --check
 ```
 
 回帰比較（SSIS calculus を正本として使い、FFSS の静止図は変更しない）:
 
 ```sh
-python3 -S research/residue-theorem/residue_math.py --check --ssis ../SciSeqInfSuites
+python3 -S research/residue_math.py --check --ssis ../SciSeqInfSuites
 ```
 
 近接極の角度付近へ標本を寄せる。二つの Simpson 格子で同じ標本を再利用し、

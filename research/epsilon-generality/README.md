@@ -74,7 +74,7 @@
 ## 再現
 
 ```sh
-uv run --locked python research/epsilon-generality/eps_generality.py \
+uv run --locked python research/eps_generality.py \
     --csv research/staple-price-survey/staple_survey_vertical.csv --outdir out --repo .
 ```
 
@@ -178,7 +178,7 @@ uv run --locked python research/epsilon-generality/eps_generality.py \
 上の確認を主食価格の月次（N = 24 の窓）にも当てる。物理量では「許容に倍率の2乗をかけると式が動かなくなる」まで確かめたが、主食価格では第 3 回の乱数の倍率（3.83e-22 / 1e-6 / 8.52e-4 以上。許容はそのまま）の結果を見ただけで、細かい格子と、許容に倍率の2乗をかけた場合は見ていない。予想は `eps_posthoc.py scale_tolerance` の冒頭に書いた（(a') 許容をそのままにすると倍率が小さいほど式が変わった単位は多いか同じで、1e-3 以上では 0。1e-6 は第 3 回と同じ 1056。(b') 許容に倍率の2乗をかけると、どの倍率でも式は変わらない）。登録した基準の外で、`sakanalytics` は変更しない（PR #24 は触らない）。実行は次のとおりで、結果は `results-random/staple/posthoc_scale_tolerance.json`・`.md` に置く。
 
 ```sh
-uv run --locked python research/epsilon-generality/eps_posthoc.py scale_tolerance --staple-csv research/staple-price-survey/staple_survey_vertical.csv --outdir out/posthoc-staple --repo .
+uv run --locked python research/eps_posthoc.py scale_tolerance --staple-csv research/staple-price-survey/staple_survey_vertical.csv --outdir out/posthoc-staple --repo .
 ```
 
 **結果（走らせたあとに書く）**: (a')(b') とも予想どおり。許容そのままだと、式が変わった単位は倍率 1e-8 → 1 で 2104 → 2103 → 1056（1e-6。第 3 回と同じ）→ 16（1e-5）→ 0、許容に倍率の2乗をかけると全倍率で 0。表と読み方は [results-random/README.md](results-random/README.md) の「主食価格で、倍率の境目を細かく見た確認」。この入力では、倍率で式が動いたことの原因は絶対値の許容で全部説明できる、までで、他の入力・窓の長さには言えない。
@@ -188,7 +188,7 @@ uv run --locked python research/epsilon-generality/eps_posthoc.py scale_toleranc
 梯子で式が変わった 3 窓（MDA の小麦粉、NIC の米、Mauna Loa の CO2）について、式が変わる ε を二分で 0.1% の幅に挟み、許容を ×10^±3 にしても動かないか、戻って変わらないか、挟む 2 点の誤差の2乗和の差が小さいかを見る。予想 (a)〜(e) は `eps_posthoc.py window_crossing` の冒頭に書いた。登録した基準の外で、`sakanalytics` は変更しない（PR #24 は触らない）。テストは `tests/test_epsilon_generality.py` の window の節。
 
 ```sh
-uv run --locked python research/epsilon-generality/eps_posthoc.py window_crossing --staple-csv research/staple-price-survey/staple_survey_vertical.csv --physical-monthly-csv out/physical/physical_monthly_vertical.csv --outdir out/crossing --repo .
+uv run --locked python research/eps_posthoc.py window_crossing --staple-csv research/staple-price-survey/staple_survey_vertical.csv --physical-monthly-csv out/physical/physical_monthly_vertical.csv --outdir out/crossing --repo .
 ```
 
 **結果（走らせたあとに書く）**: 予想 (a)〜(e) はすべて当たり。式が変わる ε は MDA 7.43×10^-4、NIC 5.98×10^-3、Mauna Loa 9.50×10^-3 で、許容を ×10^±3 にしても 0.1% の幅の中で動かず、60 点の並びで戻って変わることもない。登録した ε（最大 1e-3）で式が変わるのは MDA だけで、NIC と Mauna Loa は登録した基準では見えない。表と読み方は [results-random/README.md](results-random/README.md) の「式が変わる ε を窓ごとに探した確認（表 5）」、数は `results-random/window-crossing/`。この 3 窓についてだけで、ε の値の扱いは決めない。
@@ -196,10 +196,10 @@ uv run --locked python research/epsilon-generality/eps_posthoc.py window_crossin
 ### 再現と置き場所
 
 ```sh
-uv run --locked python research/epsilon-generality/fetch_physical.py --raw-dir out/physraw --outdir out/physical --download
-uv run --locked python research/epsilon-generality/eps_generality.py --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly --outdir out/monthly --repo .
-uv run --locked python research/epsilon-generality/eps_generality.py --csv out/physical/physical_daily_vertical.csv --profile physical-daily --outdir out/daily --repo .
-uv run --locked python research/epsilon-generality/eps_posthoc.py scale_tolerance --monthly-csv out/physical/physical_monthly_vertical.csv --daily-csv out/physical/physical_daily_vertical.csv --outdir out/posthoc --repo .
+uv run --locked python research/fetch_physical.py --raw-dir out/physraw --outdir out/physical --download
+uv run --locked python research/eps_generality.py --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly --outdir out/monthly --repo .
+uv run --locked python research/eps_generality.py --csv out/physical/physical_daily_vertical.csv --profile physical-daily --outdir out/daily --repo .
+uv run --locked python research/eps_posthoc.py scale_tolerance --monthly-csv out/physical/physical_monthly_vertical.csv --daily-csv out/physical/physical_daily_vertical.csv --outdir out/posthoc --repo .
 ```
 
 結果は `results-physical/`（`monthly/`、`daily/`、`posthoc_scale_tolerance.json`・`.md`、`README.md`）。取り込んだ CSV の sha256 は `results-physical/physical_manifest.json`。
@@ -262,11 +262,11 @@ C1〜C4 は第 1・2 回と同じ判定（窓の集合ごと、判定不能の�
 - ソースとテストを先に push し、そのあとで 3 つの入力を走らせて `results-random/` に置く
 
 ```sh
-uv run --locked python research/epsilon-generality/eps_generality.py --csv research/staple-price-survey/staple_survey_vertical.csv \
+uv run --locked python research/eps_generality.py --csv research/staple-price-survey/staple_survey_vertical.csv \
     --random-eps 10 --random-scales 10 --coef-seed 18750922 --outdir out/random/staple --repo .
-uv run --locked python research/epsilon-generality/eps_generality.py --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly \
+uv run --locked python research/eps_generality.py --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly \
     --random-eps 10 --random-scales 10 --coef-seed 18750922 --outdir out/random/monthly --repo .
-uv run --locked python research/epsilon-generality/eps_generality.py --csv out/physical/physical_daily_vertical.csv --profile physical-daily \
+uv run --locked python research/eps_generality.py --csv out/physical/physical_daily_vertical.csv --profile physical-daily \
     --random-eps 10 --random-scales 10 --coef-seed 18750922 --outdir out/random/daily --repo .
 ```
 
@@ -284,7 +284,7 @@ uv run --locked python research/epsilon-generality/eps_generality.py --csv out/p
 - 選び方: 範囲に入る (A, 指数) の組だけから、上の「選び方」で各指数が選ばれる確率を、範囲の中で比べ直して選ぶ（範囲を決めずに選んで、外れたものを捨てるのと同じ分布。範囲が狭くても選べる）。A は 100〜999 から一様。範囲の端が A の刻み（3 桁）に合っていなくてもよい。決め打ちの値と同じ値と重複は選ばない。範囲に入る値が K 個に足りなければ止まる
 - ε は N = 3〜307 の範囲でしか選べないので、above は N = 3 の側（HI より大きく 9.99×10^-3 まで）、below は N = 307（1.00×10^-307）までで、それより外に出る範囲は空になって止まる。例として LO = 8.14×10^-13、HI = 2.22×10^-3 のとき、規則で選ぶと内側 70.0%、上 14.4%、下 15.6%（データによらない）
 - 指定しなければ出力は足す前とバイト単位で同じで、登録した値（種 `18750922`）も変わらない。指定したときは、結果の `random_coefficients.regions` と md に使った範囲を書く。基準（C1〜C3）は ε の値から決まるので、どの範囲から選んでも同じ規則で当てる
-- 例: `uv run --locked python research/epsilon-generality/eps_generality.py --csv ... --outdir ... --repo . --random-eps 10 --eps-range below 8.14e-13 2.22e-3 --coef-seed 18750922`
+- 例: `uv run --locked python research/eps_generality.py --csv ... --outdir ... --repo . --random-eps 10 --eps-range below 8.14e-13 2.22e-3 --coef-seed 18750922`
 - この機能は第 3 回の結果には使っていない。範囲を選んで走らせる回は、範囲・個数・種を走らせる前に書く。テストは `tests/test_epsilon_generality.py` の region の節
 
 ### 限界
@@ -317,7 +317,7 @@ uv run --locked python research/epsilon-generality/eps_generality.py --csv out/p
 第 3 回と同じ。基準 C1〜C5、決め打ちの ε（1e-3, 1e-6, 1e-9）の基準値、乱数の ε の基準値（1e-3 と 1e-6 の登録値を log10(ε) でつなぎ、1e-3 より大きい側は 1/100 まで延長、1e-6 以下は 1e-6 の値）、窓の長さ 12 / 24 / 48、τ、判定の言葉も同じで、結果を見て変えない。各範囲で、乱数の ε に当てる基準は第 3 回と同じ形で、3 入力の合計 280 件（主食価格 100、物理量の月次 90、日次 90）。実行:
 
 ```sh
-uv run --locked python research/epsilon-generality/eps_generality.py --csv <入力> [--profile ...] --outdir <出力> --repo . \
+uv run --locked python research/eps_generality.py --csv <入力> [--profile ...] --outdir <出力> --repo . \
     --random-eps 10 --eps-range <inside|above|below> 8.14e-13 2.22e-3 --coef-seed 20261026
 ```
 
@@ -359,7 +359,7 @@ uv run --locked python research/epsilon-generality/eps_generality.py --csv <入�
 基準はない。入力、窓の長さ（倍率の表は 24 点の窓）、τ、判定の言葉は第 3 回と同じで、結果を見て変えない。倍率の表の「式が変わった単位」は、選ばれる（減衰, 周期）が倍率 1 と違う単位の数（第 3 回の表 3 と同じ定義）。C1〜C5 は決め打ちの ε だけで評価され、今回は変わらない（対照 C4 と繰り返しの一致は確かめる）。実行:
 
 ```sh
-uv run --locked python research/epsilon-generality/eps_generality.py --csv <入力> [--profile ...] --outdir <出力> --repo . \
+uv run --locked python research/eps_generality.py --csv <入力> [--profile ...] --outdir <出力> --repo . \
     --random-scales 10 --scale-range inside 1e-7 1e-4 --coef-seed 20261027
 ```
 

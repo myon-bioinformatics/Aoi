@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/tetromino-group/tetromino_group_math.py"
+SCRIPT = ROOT / "research/tetromino_group_math.py"
 
 
 class TetrominoGroupTests(unittest.TestCase):

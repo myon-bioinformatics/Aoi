@@ -102,11 +102,11 @@ NPB公式の月別試合日程から2013〜2025年の12球団・11,028公式戦�
 ```sh
 python -m venv /tmp/aoi-r001-venv
 /tmp/aoi-r001-venv/bin/pip install -r research/gpt-r001-score-allocation/requirements.txt
-/tmp/aoi-r001-venv/bin/python research/gpt-r001-score-allocation/fetch.py collect
-/tmp/aoi-r001-venv/bin/python research/gpt-r001-score-allocation/fetch.py observe
-/tmp/aoi-r001-venv/bin/python research/gpt-r001-score-allocation/fetch.py verify
-/tmp/aoi-r001-venv/bin/python research/gpt-r001-score-allocation/analyses.py analyze --games data/observations/r001/games.jsonl --out research/gpt-r001-score-allocation/outputs
-/tmp/aoi-r001-venv/bin/python -m unittest discover -s research/gpt-r001-score-allocation -p 'test_*.py'
+/tmp/aoi-r001-venv/bin/python research/fetch.py collect
+/tmp/aoi-r001-venv/bin/python research/fetch.py observe
+/tmp/aoi-r001-venv/bin/python research/fetch.py verify
+/tmp/aoi-r001-venv/bin/python research/analyses.py analyze --games data/observations/r001/games.jsonl --out research/gpt-r001-score-allocation/outputs
+/tmp/aoi-r001-venv/bin/python -m unittest discover -s research -p 'test_*.py'
 ```
 
 取得はキャッシュ利用・待機3秒。未知レコード、試合数不一致、公式年計との不一致、ハッシュ不一致では停止する。元データが変化した場合は既存観測を明示的に退避し、変更を調べてから再構築する。
@@ -177,7 +177,7 @@ ISOと出塁率を併用してRPSを推定する固定モデル評価は [BATTIN
 
 ## DRAgoWing による得点時期の可視化
 
-[Plotly HTML レポート](outputs/score_timing.html) をダウンロードしてブラウザーで開くと、2013〜2025年と6回・7回の切点を選べます。2020年は参考表示、2026年は対象外です。既存の early_scoring.json / late_reaction.json を [アダプター](render_score_report.py) で読み、[DRAgoWing](../../dragowing/README.md) で描画します。グラフにはインターネット接続が必要です。各図に分母付き数値表を併設し、終盤得点の図は延長を分離、反撃の経過分類は延長を含みます。生データを追加配布せず、新たな因果判定も行いません。
+[Plotly HTML レポート](outputs/score_timing.html) をダウンロードしてブラウザーで開くと、2013〜2025年と6回・7回の切点を選べます。2020年は参考表示、2026年は対象外です。既存の early_scoring.json / late_reaction.json を [アダプター](../render_score_report.py) で読み、[DRAgoWing](../../dragowing/README.md) で描画します。グラフにはインターネット接続が必要です。各図に分母付き数値表を併設し、終盤得点の図は延長を分離、反撃の経過分類は延長を含みます。生データを追加配布せず、新たな因果判定も行いません。
 
 ## Bクラス確定前後・区間感度（2022年入口）
 

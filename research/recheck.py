@@ -1,6 +1,6 @@
 """R001 の結果の独立した検算（集計とは別の書き方で数え直し、保存された結果と合うかを確かめる）。
 
-    python research/gpt-r001-score-allocation/recheck.py <処理> [その処理の引数]
+    python research/recheck.py <処理> [その処理の引数]
 
 処理: clinch_interval, cutoff_independent, early_scoring, game_state, late_reaction, matched_comeback, part5, part6, part7_v2, part7_v2_1, preclinch_flow, prediction_independent, supplement
 
@@ -24,7 +24,7 @@ from itertools import permutations
 from pathlib import Path
 from statistics import mean, NormalDist
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / "gpt-r001-score-allocation"
 ROOT = HERE.parents[1]
 
 from analyses import EX_DATAERR, EX_NOINPUT, digest, HERE, INNING_FEATURES_CL as CL, INNING_FEATURES_TEAMS as TEAMS, inning_features_write_csv as write_csv, read_input, require as part5_require, require as supplement_require, ROOT  # noqa: E402
@@ -656,7 +656,7 @@ def part6_main(argv=None):
     ap.add_argument('--part5', type=Path, required=True, help='extracted Part5 directory')
     ap.add_argument('--part6', type=Path, required=True, help='original extracted Part6 directory')
     ap.add_argument('--replay', type=Path, required=True, help='Part6 directory after replay of p6/p6b/p6c')
-    ap.add_argument('--out', type=Path, default=Path(__file__).parent/'outputs/part6_verification.json')
+    ap.add_argument('--out', type=Path, default=HERE / 'outputs/part6_verification.json')
     args = ap.parse_args(argv)
     matched = {p.name:compare_csv(p, args.replay/p.name) for p in sorted(args.part6.glob('*.csv'))}
     require(len(matched) == 10, 'expected 10 CSVs')

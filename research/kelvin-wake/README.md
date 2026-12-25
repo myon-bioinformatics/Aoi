@@ -13,6 +13,6 @@ matharium の Kelvin wake から取り出した恒等式。測定実験ではな
 閉形式の所有者は SciSeqInfSuites `ssislib/kelvin_wake_reference.py`（`439131dbf29d87e750ada9cb76e51ba813c69ea8`）。ここは恒等式の判定。自由表面は解かない。アニメーションは書かない。
 
 ```sh
-python3 -S research/kelvin-wake/kelvin_wake_math.py --check
-python3 -S research/kelvin-wake/kelvin_wake_math.py --check --ssis /path/to/SciSeqInfSuites
+python3 -S research/kelvin_wake_math.py --check
+python3 -S research/kelvin_wake_math.py --check --ssis /path/to/SciSeqInfSuites
 ```

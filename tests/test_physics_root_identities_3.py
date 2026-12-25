@@ -10,7 +10,7 @@ import aoi_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/physics-root-identities-3/physics_root_identities_3_math.py"
+SCRIPT = ROOT / "research/physics_root_identities_3_math.py"
 MATH = runpy.run_path(str(SCRIPT))
 SSIS_ROOT = aoi_paths.ssis_root()
 SSIS_MODULES = MATH["SSIS_MODULES"]

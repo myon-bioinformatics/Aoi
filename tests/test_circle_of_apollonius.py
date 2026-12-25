@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/circle-of-apollonius/circle_of_apollonius_math.py"
+SCRIPT = ROOT / "research/circle_of_apollonius_math.py"
 
 
 class CircleOfApolloniusTests(unittest.TestCase):

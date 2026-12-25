@@ -12,7 +12,7 @@ import aoi_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/symbolic-syntax/symbolic_syntax_math.py"
+SCRIPT = ROOT / "research/symbolic_syntax_math.py"
 # Optional sibling / env checkout pinned in README (SSIS PR #310 head).
 SSIS_ROOT = aoi_paths.ssis_root()
 

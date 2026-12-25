@@ -15,7 +15,7 @@ import argparse, math, sys
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 BRIDGE_NODES = tuple("abcdefghijz")
 BRIDGE_EDGES = (
     ("a", "b"), ("b", "c"), ("c", "a"),
@@ -56,7 +56,7 @@ def cube_graph():
 
 
 def music_graph():
-    folder = str(ROOT / "research/music-network")
+    folder = str(ROOT / "research")
     if folder not in sys.path:
         sys.path.insert(0, folder)
     import music_network_math
@@ -84,7 +84,7 @@ def kirchhoff_opamp_graph():
 
 
 def food_graph_all():
-    folder = str(ROOT / "research/food-nutrition-graph")
+    folder = str(ROOT / "research")
     if folder not in sys.path:
         sys.path.insert(0, folder)
     import nutrition_graph
@@ -97,7 +97,7 @@ def food_graph_all():
 
 
 def food_graph(code="11288"):
-    folder = str(ROOT / "research/food-nutrition-graph")
+    folder = str(ROOT / "research")
     if folder not in sys.path:
         sys.path.insert(0, folder)
     import nutrition_graph
@@ -162,7 +162,7 @@ def akita_fixture_graph():
         declared["observation_sha256"].encode(),
         hashlib.sha256(payload).hexdigest().encode(),
     )
-    spec = importlib.util.spec_from_file_location("akita_library_project", case / "project.py")
+    spec = importlib.util.spec_from_file_location("akita_library_project", ROOT / "research/project.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     graph = module.project(payload, mapping)
@@ -172,7 +172,7 @@ def akita_fixture_graph():
 
 
 def tetromino_graph(name):
-    folder = str(ROOT / "research/tetromino-group")
+    folder = str(ROOT / "research")
     if folder not in sys.path:
         sys.path.insert(0, folder)
     import tetromino_group_math

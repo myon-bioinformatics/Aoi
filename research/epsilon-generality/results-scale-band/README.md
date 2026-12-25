@@ -77,7 +77,7 @@
 ## 再現
 
 ```sh
-uv run --locked python research/epsilon-generality/eps_generality.py --csv <入力> [--profile physical-monthly|physical-daily] --outdir <出力> --repo . \
+uv run --locked python research/eps_generality.py --csv <入力> [--profile physical-monthly|physical-daily] --outdir <出力> --repo . \
     --random-scales 10 --scale-range inside 1e-7 1e-4 --coef-seed 20261027
 ```
 

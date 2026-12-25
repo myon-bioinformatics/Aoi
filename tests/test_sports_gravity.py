@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/sports-gravity/sports_gravity_math.py"
+SCRIPT = ROOT / "research/sports_gravity_math.py"
 
 
 class SportsGravityTests(unittest.TestCase):

@@ -19,16 +19,16 @@
 
 ゼロ・NaN・無限大・空欄は、読み込み時（load）と計算結果（compute）で、出なかったときも含めて必ず
 '[zero/NaN log]' として出力する。値は変えず、ε への置き換えもしない（0 が出た所には、置くならどうするかを
-'[ε]' の行で知らせる。ε の決め方は research/shrink-index/shrink_index.py の ZeroNaNLog の説明）。
+'[ε]' の行で知らせる。ε の決め方は research/shrink_index.py の ZeroNaNLog の説明）。
   ZERO / NaN / INF: 記録して値はそのまま持つ / BLANK: 数として読めない行は使わず記録する
   SKIPPED: 割り算・対数・回帰に渡す前の検査で、0 以下・NaN・inf のため使わなかった入力（どれかを必ず出す）
            ／ゼロのため比を出さなかった / DROPPED: 失敗して捨てた（ブートストラップ）
 検査（precheck）は派生計算の前に行う。使えない入力を持ち込んだまま割り算や回帰で止まることはない。
 
 usage:
-  python research/bigmac-ruler/staple_bigmac_check.py [SURVEY_CSV] --prefix staple_price:rice
+  python research/staple_bigmac_check.py [SURVEY_CSV] --prefix staple_price:rice
       [--exclude-inflation 2.0] [--panel-out PATH]
-  python research/bigmac-ruler/staple_bigmac_check.py [SURVEY_CSV] --synthetic [OUT] [--check] [--calibrate]
+  python research/staple_bigmac_check.py [SURVEY_CSV] --synthetic [OUT] [--check] [--calibrate]
       合成データ（既知の真値）を書き、回収できるか確かめる。下の「合成データ」節と SYNTHETIC.md
 
 終了コード: 0 = 実行できた / 65 = 検査後のパネルでも計算できなかった（docs/propositions.md の 65「データの誤り」。
@@ -44,7 +44,7 @@ from pathlib import Path
 import numpy as np
 
 # ゼロ・NaN・無限大の記録（kind_of・ZeroNaNLog）は shrink_index.py と同じものを使う（ε の置き方が決まったら、そこ 1 か所で変える）
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'shrink-index'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shrink_index import ZeroNaNLog, kind_of  # noqa: E402
 
 DEFAULT_CSV = 'research/staple-price-survey/staple_survey_vertical.csv'
@@ -349,7 +349,7 @@ def report(prefix, panel, dropped, excluded, res):
 #   主食の価格(現地通貨) = b * ビッグマック価格
 #
 # usage:
-#   python research/bigmac-ruler/staple_bigmac_check.py [SURVEY_CSV] --synthetic [OUT] [--check] [--calibrate]
+#   python research/staple_bigmac_check.py [SURVEY_CSV] --synthetic [OUT] [--check] [--calibrate]
 #     --check      各パターンで gamma・beta・ばらつき(b と k)が真値どおりに出るか確認する
 #     --calibrate  国単位ブートストラップ95%CIが真値を含む割合を、国数を変えて確認する（数分かかる）
 

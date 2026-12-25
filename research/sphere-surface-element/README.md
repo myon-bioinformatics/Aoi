@@ -44,13 +44,13 @@ X [@mathemetica](https://x.com/mathemetica/status/2133830257669246995) の図か
 ## 再現
 
 ```sh
-python3 -S research/sphere-surface-element/sphere_surface_math.py --check
+python3 -S research/sphere_surface_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `625c6a571906aee7a0db29b49afedb09fdc6d7cf` (PR #319 merge):
 
 ```sh
-python3 -S research/sphere-surface-element/sphere_surface_math.py \
+python3 -S research/sphere_surface_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

@@ -9,7 +9,7 @@ import aoi_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/radar-echo/radar_echo_math.py"
+SCRIPT = ROOT / "research/radar_echo_math.py"
 SSIS = aoi_paths.ssis_root()
 
 

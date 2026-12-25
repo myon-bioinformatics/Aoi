@@ -13,6 +13,6 @@ ahm3dhub の関節の図から取り出した恒等式。測定実験ではな�
 閉形式の所有者は SciSeqInfSuites `ssislib/joint_step_reference.py`。腕の動画は書かない。
 
 ```sh
-python3 -S research/joint-step/joint_step_math.py --check
-python3 -S research/joint-step/joint_step_math.py --check --ssis /path/to/SciSeqInfSuites
+python3 -S research/joint_step_math.py --check
+python3 -S research/joint_step_math.py --check --ssis /path/to/SciSeqInfSuites
 ```

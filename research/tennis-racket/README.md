@@ -56,13 +56,13 @@ X [@matharium](https://x.com/matharium/status/2134322616655626269) から取り�
 ## 再現
 
 ```sh
-python3 -S research/tennis-racket/tennis_racket_math.py --check
+python3 -S research/tennis_racket_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `6c779478ede2e193354f17b6e0252b6fe9f60f27` (PR #317 merge; `tennis_racket_reference.py` blob unchanged from head `2b32adb6`):
 
 ```sh
-python3 -S research/tennis-racket/tennis_racket_math.py \
+python3 -S research/tennis_racket_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

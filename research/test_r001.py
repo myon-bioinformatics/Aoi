@@ -1,6 +1,6 @@
 """R001 の集計・取得の検査。
 
-    python -m unittest research/gpt-r001-score-allocation/test_r001.py
+    python -m unittest research/test_r001.py
 
 CI の pytest の対象（tests/）には入れていない。
 """
@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / "gpt-r001-score-allocation"
 ROOT = HERE.parents[1]
 
 import analyses as a  # noqa: E402
@@ -207,12 +207,12 @@ class LossTailTests(unittest.TestCase):
         self.assertEqual(split([0,2],[2,10],6),(5,3,2))
 
     def test_invalid_stage_exit_64(self):
-        p=run_cli(HERE/"analyses.py","loss_tail","invalid-stage")
+        p=run_cli(Path(__file__).resolve().parent / "analyses.py","loss_tail","invalid-stage")
         self.assertEqual(p.returncode,64)
 
     def test_missing_input_exit_66(self):
         with tempfile.TemporaryDirectory() as d:
-            p=run_cli(HERE/'analyses.py','loss_tail','analyze','--games',Path(d)/'absent.jsonl')
+            p=run_cli(Path(__file__).resolve().parent / "analyses.py",'loss_tail','analyze','--games',Path(d)/'absent.jsonl')
             self.assertEqual(p.returncode,66)
             self.assertEqual(p.error()['exit_code'],66)
 
@@ -222,7 +222,7 @@ class LossTailTests(unittest.TestCase):
             path.write_text('')
             path.with_suffix('.manifest.json').write_text('{}')
             verify=Path(d)/'verification.json';verify.write_text('{}')
-            p=run_cli(HERE/'analyses.py','loss_tail','analyze','--games',path,'--verification',verify)
+            p=run_cli(Path(__file__).resolve().parent / "analyses.py",'loss_tail','analyze','--games',path,'--verification',verify)
             self.assertEqual(p.returncode,65)
 
     def test_existing_engine_returns_objection_not_success(self):

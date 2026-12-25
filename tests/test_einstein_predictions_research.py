@@ -31,14 +31,14 @@ class EinsteinPredictionsResearchTests(unittest.TestCase):
                 self.fail("required SSIS module missing: einstein_gr_reference.py")
             self.skipTest("sibling SciSeqInfSuites einstein_gr_reference missing")
         result = _run(
-            ROOT / "research/einstein-predictions/einstein_math.py",
+            ROOT / "research/einstein_math.py",
             "--ssis",
             str(SSIS),
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_residue_math(self):
-        result = _run(ROOT / "research/residue-theorem/residue_math.py")
+        result = _run(ROOT / "research/residue_math.py")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_near_contour_residue_against_sibling_ssis(self):
@@ -47,7 +47,7 @@ class EinsteinPredictionsResearchTests(unittest.TestCase):
                 self.fail("required SSIS module missing: calculus.py")
             self.skipTest("sibling SciSeqInfSuites calculus missing")
         result = _run(
-            ROOT / "research/residue-theorem/residue_math.py",
+            ROOT / "research/residue_math.py",
             "--ssis", str(SSIS),
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -58,7 +58,7 @@ class EinsteinPredictionsResearchTests(unittest.TestCase):
     def test_residue_rejects_on_and_outside_contour(self):
         import runpy
 
-        integrate = runpy.run_path(str(ROOT / "research/residue-theorem/residue_math.py"))[
+        integrate = runpy.run_path(str(ROOT / "research/residue_math.py"))[
             "pole_integral"
         ]
         for invalid in (1, 1.2, complex(float("nan"), 0)):
@@ -66,7 +66,7 @@ class EinsteinPredictionsResearchTests(unittest.TestCase):
                 integrate([invalid], [1], integrate_simpson=self.fail)
 
     def test_measure_space_math(self):
-        result = _run(ROOT / "research/measure-space/measure_space_math.py")
+        result = _run(ROOT / "research/measure_space_math.py")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 

@@ -59,13 +59,13 @@ i\hbar\frac{\partial\Psi}{\partial t}=-\frac{\hbar^2}{2m}\frac{\partial^2\Psi}{\
 ## 再現
 
 ```sh
-python3 -S research/free-schrodinger-packet/schrodinger_packet_math.py --check
+python3 -S research/schrodinger_packet_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `625c6a571906aee7a0db29b49afedb09fdc6d7cf` (PR #319 merge):
 
 ```sh
-python3 -S research/free-schrodinger-packet/schrodinger_packet_math.py \
+python3 -S research/schrodinger_packet_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

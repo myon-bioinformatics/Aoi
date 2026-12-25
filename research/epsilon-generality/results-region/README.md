@@ -106,11 +106,11 @@ N = 24 の窓での C2 の最大ずれ（基準の ε=1e-9 との相対）。C1 
 
 ```sh
 for MODE in inside above below; do
-  uv run --locked python research/epsilon-generality/eps_generality.py --csv research/staple-price-survey/staple_survey_vertical.csv \
+  uv run --locked python research/eps_generality.py --csv research/staple-price-survey/staple_survey_vertical.csv \
       --random-eps 10 --eps-range $MODE 8.14e-13 2.22e-3 --coef-seed 20261026 --outdir out/region/$MODE/staple --repo .
-  uv run --locked python research/epsilon-generality/eps_generality.py --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly \
+  uv run --locked python research/eps_generality.py --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly \
       --random-eps 10 --eps-range $MODE 8.14e-13 2.22e-3 --coef-seed 20261026 --outdir out/region/$MODE/monthly --repo .
-  uv run --locked python research/epsilon-generality/eps_generality.py --csv out/physical/physical_daily_vertical.csv --profile physical-daily \
+  uv run --locked python research/eps_generality.py --csv out/physical/physical_daily_vertical.csv --profile physical-daily \
       --random-eps 10 --eps-range $MODE 8.14e-13 2.22e-3 --coef-seed 20261026 --outdir out/region/$MODE/daily --repo .
 done
 ```

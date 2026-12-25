@@ -877,6 +877,34 @@ def test_answer_is_one_json_ready_call_for_names_expressions_and_errors():
     json.dumps(u.answer("180 deg -> rad"))                                      # そのまま JSON にできる
 
 
+def test_answer_rejects_invalid_json_argument_types_and_bounds():
+    for digits in (None, "2", True, False, 1.0, 1.5, 0, -1, 1001, [], {}, float("nan")):
+        for text in ("1 m", "sqrt(2 m^2)", "length_m"):
+            got = u.answer(text, digits=digits)
+            assert got["ok"] is False and "digits" in got["error"], (text, digits)
+            assert got["expr"] == text and got["lines"][0].startswith("❌")
+            assert json.loads(json.dumps(got)) == got
+    for text in (None, 0, 1, 1.5, True, False, [], {"expr": "1 m"}):
+        got = u.answer(text)
+        assert got["ok"] is False and "text" in got["error"], text
+        assert got["expr"] == "" and got["lines"][0].startswith("❌")
+        assert json.loads(json.dumps(got)) == got
+    for steps in (None, "false", 0, 1, [], {}):
+        got = u.answer("1 m", steps=steps)
+        assert got["ok"] is False and "steps" in got["error"], steps
+        assert got["lines"][0].startswith("❌")
+        assert json.loads(json.dumps(got)) == got
+
+
+def test_answer_accepts_valid_json_boundary_options():
+    for digits in (1, 1000):
+        for steps in (False, True):
+            for text in ("1/3", "  length_m  "):
+                got = u.answer(text, digits=digits, steps=steps)
+                assert got["ok"] is True, (text, digits, steps)
+                assert json.loads(json.dumps(got)) == got
+
+
 SIBLINGS = {"ssislib": "SciSeqInfSuites", "fluidlib": "FluidFullSpeedSimulation"}
 
 

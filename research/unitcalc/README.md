@@ -48,7 +48,7 @@ $ unitcalc --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acou
 ❌ 🧭 length_m: s ≠ m（m）                                     （終了コード 65）
 ```
 
-Python や Pyodide からは `unitcalc.answer("3 kW * 2 h -> kWh")` の 1 回で、名前なら単位、式なら計算結果が JSON にできる辞書で返る（`lines` が表示の行。誤りは例外でなく `ok: false`）。
+Python や Pyodide からは `unitcalc.answer("3 kW * 2 h -> kWh")` の 1 回で、名前なら単位、式なら計算結果が JSON にできる辞書で返る（`lines` が表示の行。誤りは例外でなく `ok: false`）。 引数は `text`（文字列）、`digits`（1..1000 の整数）、`steps`（真偽値）で、型違いも `ok: false`。
 
 | 引数の書き方 | 読み方 |
 |---|---|

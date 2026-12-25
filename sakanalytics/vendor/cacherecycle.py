@@ -1232,7 +1232,7 @@ def _line(meta: dict[str, object], icon: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """⌨️ The CLI: put / get / ls / drop / sync / spell / unspell. Returns the exit code (0 ok, 1 error)."""
-    parser = argparse.ArgumentParser(prog="cacherecycle", description="♻️ one JSONL store for small assets (Base64)")
+    parser = argparse.ArgumentParser(prog="cacherecycle", description="♻️ JSONL asset store, spell/unspell, standard tar archives, and a verified byte cache")
     parser.suggest_on_error = True
     parser.add_argument("--store", default=STORE, help="🏛 store file (default: store.jsonl next to this script)")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1241,7 +1241,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--id", required=True, help="🏷 id: the repository name as written, a dot and what it is, e.g. OnTautoLogy.favicon")
     p.add_argument("--mime", help="default: guessed from the file name")
     p.add_argument("--max-bytes", type=int, default=1 << 20, help="📏 size limit in bytes; 0 = no limit (default 1048576)")
-    p = sub.add_parser("get", help="📤 write the bytes of a spec (ID, ID@192, ID@180:opaque, ID@16,32,48) to a file")
+    p = sub.add_parser("get", help="📤 write the bytes of a spec (ID, ID@192, ID@180:opaque, ID@16,32,48) to a file or stdout")
     p.add_argument("spec")
     p.add_argument("--out", required=True, help="output file, or - for stdout")
     p = sub.add_parser("ls", help="📋 list entries")

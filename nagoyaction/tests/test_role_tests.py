@@ -17,11 +17,11 @@ import unittest
 import tempfile
 
 import nagoyaction as na
-from nagoyalib import load_cli_args
+from nagoyalib import load_cli_args, load_json_structure
 from nagoyalib.role_tests import checkout_scope_report, role_test_evidence, role_test_plan, role_test_report
 
 
-FIXTURE = Path(__file__).parent / "fixtures" / "role_tests.json"
+FIXTURE = Path(__file__).parent / "fixtures" / "role_tests.toon"  # 📜 TOON original
 
 
 class CheckoutScopeTests(unittest.TestCase):
@@ -179,7 +179,7 @@ class RoleTestsIntegration(unittest.TestCase):
                          "density": saka.observed_density}
 
     def setUp(self):
-        self.fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        self.fixture = load_json_structure().parse_toon(FIXTURE.read_text(encoding="utf-8"))
         self.assertEqual(self.fixture["kind"], "synthetic")
         self.plan = deepcopy(self.fixture["plan"])
         self.scope = self.fixture["scope"]

@@ -252,7 +252,8 @@ def test_summary_forms_places_and_unlabelled_controls():
 
 
 def test_contract_with_xprobe_sequences():
-    expected = json.loads((CASES / "emoji_corpus.expected.json").read_text(encoding="utf-8"))
+    expected = blueprobe._vendored("ironlib/json_structure.py").parse_toon(
+        (CASES / "emoji_corpus.expected.toon").read_text(encoding="utf-8"))
     assert expected["source"]["repository"] == "myon-bioinformatics/xprobe"
     assert eo.emoji_sequences((CASES / "emoji_corpus.txt").read_text(encoding="utf-8")) == expected["sequences"]
 

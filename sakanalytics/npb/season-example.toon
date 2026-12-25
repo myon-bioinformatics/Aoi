@@ -1,0 +1,35 @@
+teams[3]: A,B,X
+rules:
+  members[2]: A,B
+  previous_order[2]: B,A
+  wins_before_h2h: true
+  cs_slots: 1
+  label: synthetic-2-team
+  source: synthetic
+  league_pct_tiebreak: true
+schedule_basis: "synthetic fixed schedule, X is an interleague opponent"
+games[24]{id,date,home,away,result}:
+  A0,2022-01-01,A,X,H
+  A1,2022-01-01,A,X,H
+  A2,2022-01-01,A,X,H
+  A3,2022-01-01,A,X,H
+  A4,2022-01-01,A,X,H
+  A5,2022-01-01,A,X,H
+  A6,2022-01-01,A,X,A
+  A7,2022-01-01,A,X,A
+  A8,2022-01-01,A,X,A
+  A9,2022-01-01,A,X,A
+  B0,2022-01-01,B,X,H
+  B1,2022-01-01,B,X,H
+  B2,2022-01-01,B,X,H
+  B3,2022-01-01,B,X,H
+  B4,2022-01-01,B,X,H
+  B5,2022-01-01,B,X,A
+  B6,2022-01-01,B,X,A
+  B7,2022-01-01,B,X,A
+  B8,2022-01-01,B,X,A
+  B9,2022-01-01,B,X,A
+  a1,2022-01-02,A,X,A
+  b1,2022-01-02,B,X,H
+  b2,2022-01-03,B,X,A
+  a2,2022-01-04,A,X,H

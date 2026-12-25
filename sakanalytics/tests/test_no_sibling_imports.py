@@ -35,6 +35,8 @@ KNOWN_EXCEPTIONS = {
     ("sakalib/moshimo_box.py", "import:pythlib"),
     # 上流の pythdragoras.py の CLI（conditions / set-cover）だけが遅延 import する。無ければ CLI がエラーで知らせる
     ("vendor/pythdragoras.py", "import:pythlib"),
+    # 📜 Ironmate の json_structure をそのまま置いた写し（TOON の入力）。ironlib を読むのは Ironmate 自身の CLI の経路だけ
+    ("vendor/json_structure.py", "import:ironlib"),
 }
 
 

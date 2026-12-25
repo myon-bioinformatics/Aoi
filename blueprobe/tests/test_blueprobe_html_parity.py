@@ -5,6 +5,7 @@ from pathlib import Path
 
 from selectolax.lexbor import LexborHTMLParser
 
+import blueprobe
 from blueprobe import DOM_PATTERNS, HtmlTree, detect_pattern
 from probelib import (
     npb_calendar,
@@ -119,7 +120,8 @@ def test_npb_reports_match_lexbor_on_saved_and_representative_pages():
          "<tr><td>中日</td><td>.250</td><td>143</td></tr></table>",
          BATTING_URL),
     ]
-    provenance = json.loads((ROOT / "tests" / "fixtures" / "npb_annual" / "provenance.json").read_text(encoding="utf-8"))
+    provenance = blueprobe._vendored("ironlib/json_structure.py").parse_toon(
+        (ROOT / "tests" / "fixtures" / "npb_annual" / "provenance.toon").read_text(encoding="utf-8"))
     for row in provenance:
         html = (ROOT / "tests" / "fixtures" / "npb_annual" / row["file"]).read_text(encoding="utf-8")
         cases.append((npb_team_annual, html, row["source_url"]))

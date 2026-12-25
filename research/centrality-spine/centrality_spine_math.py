@@ -83,7 +83,7 @@ def kirchhoff_opamp_graph():
     return ("vin", "vn", "vout"), (("vin", "vn"), ("vn", "vout"))
 
 
-def food_graph():
+def food_graph(code="11288"):
     folder = str(ROOT / "research/food-nutrition-graph")
     if folder not in sys.path:
         sys.path.insert(0, folder)
@@ -91,10 +91,68 @@ def food_graph():
     from graph_export import make_graph
 
     dataset = nutrition_graph.load_dataset()
-    comparison = nutrition_graph.closest(dataset, "11288")
+    comparison = nutrition_graph.closest(dataset, code)
     ids = {row["id"] for row in [comparison["target"], *comparison["results"]]}
     neighborhood = dict(dataset, foods=[food for food in dataset["foods"] if food["id"] in ids])
     graph = make_graph(neighborhood, comparisons=[comparison])
+    nodes = tuple(node["id"] for node in graph["nodes"])
+    edges = tuple((edge["source"], edge["target"]) for edge in graph["edges"])
+    return nodes, edges
+
+
+def music_ontology_graph():
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from aoi_paths import parse_toon
+
+    document = parse_toon((ROOT / "research/music-network/ontology.toon").read_text(encoding="utf-8"))
+    nodes = tuple(kind["id"] for kind in document["kind"])
+    edges = tuple((row["from"], row["to"]) for row in document["relation"])
+    return nodes, edges
+
+
+def akita_fixture_graph():
+    import hashlib
+    import importlib.util
+    import json
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from aoi_paths import parse_toon
+
+    case = ROOT / "research/akita-library-ontology"
+    mapping_bytes = (case / "mapping.toon").read_bytes()
+    declared = parse_toon(mapping_bytes)
+    source_sha = hashlib.sha256(b"synthetic source").hexdigest()
+    url = "https://example.invalid/synthetic"
+    size = max(
+        [i for spec in declared["contexts"].values() for i in spec["rows"]]
+        + [i for spec in declared["resources"].values() for i in spec["evidence"]]
+    )
+    rows = [
+        {
+            "kind": "text", "tag": "p", "node": i, "text": f"synthetic {i}", "ordinal": i,
+            "section": "outside", "subsection": None, "source_sha256": source_sha,
+            "source_url": url, "key": f"{source_sha}:{i:06d}",
+        }
+        for i in range(size + 1)
+    ]
+    for spec in declared["contexts"].values():
+        rows[spec["heading"]].update(tag="h3", section=spec["section"], text=spec["name"])
+        for i in spec["rows"]:
+            rows[i].update(tag="li", section=spec["section"], subsection=spec["name"])
+    selected = mapping_bytes.replace(declared["source_sha256"].encode(), source_sha.encode())
+    selected = selected.replace(declared["source_url"].encode(), url.encode())
+    selected = selected.replace(declared["source_scope"].encode(), b"synthetic CI observation")
+    payload = b"".join((json.dumps(row, ensure_ascii=False) + "\n").encode() for row in rows)
+    mapping = selected.replace(
+        declared["observation_sha256"].encode(),
+        hashlib.sha256(payload).hexdigest().encode(),
+    )
+    spec = importlib.util.spec_from_file_location("akita_library_project", case / "project.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    graph = module.project(payload, mapping)
     nodes = tuple(node["id"] for node in graph["nodes"])
     edges = tuple((edge["source"], edge["target"]) for edge in graph["edges"])
     return nodes, edges
@@ -118,6 +176,51 @@ def tetromino_graph(name):
 
 def _packet_graph(name, nodes, edges):
     return (name, tuple(nodes), tuple(edges))
+
+
+def offline_ffss_graphs(ffss):
+    def net(network):
+        return tuple(network.nodes), tuple((link["src"], link["dst"]) for link in network.links)
+
+    coal = net(ffss.thermal_network("coal", willans=True))
+    lng = net(ffss.thermal_network("lng", willans=True))
+    return [
+        ("ffss-willans-coal", *coal),
+        ("ffss-willans-lng", *lng),
+        _packet_graph("ffss-predator", ("prey", "predator"), (("prey", "predator"), ("predator", "prey"))),
+        _packet_graph("ffss-compete", ("n1", "n2"), (("n1", "n2"), ("n2", "n1"))),
+        _packet_graph("ffss-toggle", ("u", "v"), (("u", "v"), ("v", "u"))),
+        _packet_graph(
+            "ffss-pk",
+            ("central", "peripheral", "eliminated"),
+            (("central", "peripheral"), ("peripheral", "central"), ("central", "eliminated")),
+        ),
+        _packet_graph("ffss-bateman", ("A", "B", "C"), (("A", "B"), ("B", "C"))),
+        _packet_graph("ffss-consecutive", ("A", "B", "C"), (("A", "B"), ("B", "C"))),
+        _packet_graph("ffss-reversible", ("A", "B"), (("A", "B"), ("B", "A"))),
+        _packet_graph("ffss-thermal2", ("body1", "body2"), (("body1", "body2"), ("body2", "body1"))),
+        _packet_graph("ffss-gene", ("mrna", "protein"), (("mrna", "protein"),)),
+        _packet_graph(
+            "ffss-nephron",
+            ("plasma", "medulla", "urine"),
+            (("plasma", "medulla"), ("medulla", "plasma"), ("plasma", "urine")),
+        ),
+        _packet_graph("ffss-chemostat", ("feed", "substrate", "biomass"), (("feed", "substrate"), ("substrate", "biomass"))),
+        _packet_graph(
+            "ffss-brusselator",
+            ("A", "B", "X", "Y"),
+            (("A", "X"), ("B", "Y"), ("X", "Y"), ("Y", "X")),
+        ),
+        _packet_graph("ffss-facilitated", ("outside", "inside"), (("outside", "inside"), ("inside", "outside"))),
+        _packet_graph("ffss-henry", ("gas", "liquid"), (("gas", "liquid"), ("liquid", "gas"))),
+        _packet_graph("ffss-donnan", ("outside", "inside"), (("outside", "inside"), ("inside", "outside"))),
+        _packet_graph("ffss-immune", ("effector", "cytokine"), (("effector", "cytokine"), ("cytokine", "effector"))),
+        _packet_graph(
+            "ffss-wheatstone-bridge",
+            ("vs", "va", "vb", "gnd"),
+            (("vs", "va"), ("va", "gnd"), ("vs", "vb"), ("vb", "gnd"), ("va", "vb")),
+        ),
+    ]
 
 
 def _link_edges(network):
@@ -334,6 +437,7 @@ def ffss_graphs(ffss_root: Path):
             (("upstream", "upper"), ("upstream", "lower"), ("upper", "downstream"), ("lower", "downstream")),
         ),
         _packet_graph("ffss-gripper", ("supply", "gap", "ambient"), (("supply", "gap"), ("gap", "ambient"))),
+        *offline_ffss_graphs(ffss),
     ))
     return graphs
 
@@ -347,6 +451,10 @@ def catalog(ffss_root: Path | None):
         ("aoi-kirchhoff-wheatstone", *kirchhoff_wheatstone_graph()),
         ("aoi-kirchhoff-opamp", *kirchhoff_opamp_graph()),
         ("aoi-food-11288", *food_graph()),
+        ("aoi-food-01088", *food_graph("01088")),
+        ("aoi-food-18050", *food_graph("18050")),
+        ("aoi-music-ontology", *music_ontology_graph()),
+        ("aoi-akita-fixture", *akita_fixture_graph()),
         *( (f"aoi-tetromino-{name}", *tetromino_graph(name)) for name in ("O", "I", "T", "S", "Z", "J", "L") ),
     ]
     if ffss_root is not None:
@@ -440,6 +548,35 @@ def main(argv: list[str] | None = None) -> int:
         "aoi-food-11288": (
             ["profile:mext:11288:0d5a77077dd6", "profile:mext:10056:0d5a77077dd6", "profile:mext:10090:0d5a77077dd6"],
             ["profile:mext:10056:0d5a77077dd6", "nutrient:VITB6A", "profile:mext:10090:0d5a77077dd6"],
+        ),
+        "aoi-food-01088": (
+            ["profile:mext:05010:0d5a77077dd6", "profile:mext:01088:0d5a77077dd6", "profile:mext:01085:0d5a77077dd6", "profile:mext:01089:0d5a77077dd6"],
+            ["profile:mext:05010:0d5a77077dd6", "nutrient:FIB-", "profile:mext:01085:0d5a77077dd6"],
+        ),
+        "aoi-food-18050": (
+            ["profile:mext:10165:0d5a77077dd6", "profile:mext:11191:0d5a77077dd6", "profile:mext:18050:0d5a77077dd6"],
+            ["profile:mext:10165:0d5a77077dd6", "nutrient:ENERC", "profile:mext:11191:0d5a77077dd6"],
+        ),
+        "aoi-music-ontology": (
+            ["Port", "Plan", "Assignment", "Endpoint", "Lease", "Probe", "Route", "Score", "Transfer"],
+            ["Assignment", "Plan", "Score"],
+        ),
+        "aoi-akita-fixture": (
+            [
+                "source:39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133",
+                "visibility:indirect",
+                "39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133:000108",
+                "39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133:000109",
+                "39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133:000110",
+                "39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133:000111",
+            ],
+            [
+                "visibility:indirect",
+                "activity:av:av_equipment_management",
+                "39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133:000076",
+                "source:39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133",
+                "39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133:000108",
+            ],
         ),
         "aoi-tetromino-O": (["0,0", "0,1", "1,0", "1,1"], ["0,0", "1,0", "1,1"]),
         "aoi-tetromino-I": (["1,0", "2,0", "0,0", "3,0"], ["0,0", "1,0", "2,0", "3,0"]),
@@ -633,6 +770,25 @@ def main(argv: list[str] | None = None) -> int:
             ["downstream", "upper", "upstream"],
         ),
         "ffss-gripper": (["gap", "ambient", "supply"], ["ambient", "gap", "supply"]),
+        "ffss-willans-coal": (["steam", "boiler", "fuel", "sea"], ["steam", "boiler", "fuel"]),
+        "ffss-willans-lng": (["gt", "steam", "fuel"], ["gt", "grid", "steam"]),
+        "ffss-predator": (["predator", "prey"], ["predator", "prey"]),
+        "ffss-compete": (["n1", "n2"], ["n1", "n2"]),
+        "ffss-toggle": (["u", "v"], ["u", "v"]),
+        "ffss-pk": (["central", "eliminated", "peripheral"], ["eliminated", "central", "peripheral"]),
+        "ffss-bateman": (["B", "A", "C"], ["A", "B", "C"]),
+        "ffss-consecutive": (["B", "A", "C"], ["A", "B", "C"]),
+        "ffss-reversible": (["A", "B"], ["A", "B"]),
+        "ffss-thermal2": (["body1", "body2"], ["body1", "body2"]),
+        "ffss-gene": (["mrna", "protein"], ["mrna", "protein"]),
+        "ffss-nephron": (["plasma", "medulla", "urine"], ["medulla", "plasma", "urine"]),
+        "ffss-chemostat": (["substrate", "biomass", "feed"], ["biomass", "substrate", "feed"]),
+        "ffss-brusselator": (["X", "Y", "A", "B"], ["A", "X", "Y", "B"]),
+        "ffss-facilitated": (["inside", "outside"], ["inside", "outside"]),
+        "ffss-henry": (["gas", "liquid"], ["gas", "liquid"]),
+        "ffss-donnan": (["inside", "outside"], ["inside", "outside"]),
+        "ffss-immune": (["cytokine", "effector"], ["cytokine", "effector"]),
+        "ffss-wheatstone-bridge": (["va", "vb", "gnd", "vs"], ["gnd", "va", "vs"]),
     }
     if args.ffss is None:
         expected = {name: value for name, value in expected.items() if not name.startswith("ffss-")}

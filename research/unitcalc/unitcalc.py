@@ -19,6 +19,7 @@
   python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'
   python research/unitcalc/unitcalc.py --survey SSIS=../SciSeqInfSuites FFSS=../FluidFullSpeedSimulation   # 🔎 使われている単位
   python research/unitcalc/unitcalc.py --path ../SciSeqInfSuites --sweep ssislib  # 🧹 全関数を既定値と SI 基本単位で呼び比べる
+  olnm aoi unitcalc --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'   # OLNM_CHECKOUTS から探す
 
 終了コード（docs/propositions.md の 64 以上＝システム側の失敗に合わせる）:
   0 = 計算できた（近似の δ は出力に出る。終了コードでは区別しない）
@@ -1055,9 +1056,16 @@ def call(fn, args, reg):
 
 
 def _load(spec, paths):
-    """'モジュール:関数'（関数を省けばモジュール）を読み込む。paths（兄弟リポジトリの checkout など）を探索先の先頭に足す。"""
+    """'モジュール:関数'（関数を省けばモジュール）を読み込む。paths（兄弟リポジトリの checkout など）を探索先の先頭に足す。
+
+    OLNM_CHECKOUTS（olnm が使う、checkout を並べたフォルダ）があれば、そのモジュールを持つ checkout も paths の後ろに足す。"""
     import importlib
+    import os
     mod, _, name = spec.partition(':')
+    top, home = mod.split('.')[0], os.environ.get('OLNM_CHECKOUTS')
+    if home and os.path.isdir(home):                           # olnm から呼ばれたら、並んだ checkout から持ち主を探す
+        paths = [*paths, *(os.path.join(home, d) for d in sorted(os.listdir(home))
+                           if os.path.isfile(os.path.join(home, d, top, '__init__.py')) or os.path.isfile(os.path.join(home, d, top + '.py')))]
     sys.path[:0] = [p for p in paths if p not in sys.path]
     try:
         m = importlib.import_module(mod)
@@ -1210,6 +1218,34 @@ def _name_line(name, reg):
         dim = None                                             # 読めたが表にない単位（u など）
     rec = {'ok': True, 'name': name, 'stem': hit[1], 'unit': hit[0], 'dim': dim}
     return ['🏷 %s → %s  🧭 %s' % (name, hit[0], dim or '表にない単位')], rec
+
+
+def answer(text, digits=15, steps=False):
+    """1 つの入力に答える。ブラウザ（Pyodide）や Node から、main を通さず関数名で呼ぶための入口。
+
+    末尾に単位のある名前（length_m）なら 🏷 単位と次元、それ以外は式として計算する（R_gas のような表の名前は式）。
+    例外は出さず、誤りは {'ok': False, 'error': …} で返す。戻り値は JSON にできる辞書で、'lines' が表示の行。"""
+    expr = text.strip() if isinstance(text, str) else ''
+    try:
+        if not isinstance(text, str):
+            raise CalcError('text は文字列が必要')
+        if type(digits) is not int or not 1 <= digits <= 1000:
+            raise CalcError('digits は 1..1000 の整数が必要')
+        if type(steps) is not bool:
+            raise CalcError('steps は真偽値が必要')
+        text = expr
+        if not text:
+            raise CalcError('式がない')
+        reg = Reg()
+        named = re.fullmatch(r'[^\W\d]\w*', text) and name_unit(text)
+        try:
+            named = named and not reg.unit(text)
+        except UnitError:
+            pass
+        lines, rec = _name_line(text, reg) if named else run(text, reg, digits, steps)
+    except CalcError as e:
+        lines, rec = ['❌ %s' % e], {'ok': False, 'expr': expr, 'error': str(e)}
+    return {**rec, 'lines': lines}
 
 
 def _main_survey(args):

@@ -865,6 +865,63 @@ def test_cli_names_call_survey_and_sweep(tmp_path, capsys, monkeypatch):
     assert cli(["--survey"], capsys)[0] == 66
 
 
+def test_call_finds_the_owner_under_olnm_checkouts_without_a_path(tmp_path, capsys, monkeypatch):
+    """olnm aoi research/unitcalc/unitcalc.py --call …: OLNM_CHECKOUTS に並んだ checkout から、そのパッケージを持つ所を探す。"""
+    pkg = tmp_path / "SomeProvider" / "demo_olnm"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "tube.py").write_text("def tube(length_m=0.5):\n    return {'half_m': length_m / 2}\n", encoding="utf-8")
+    (tmp_path / "Unrelated").mkdir()
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.delenv("OLNM_CHECKOUTS", raising=False)
+    assert cli(["--call", "demo_olnm.tube:tube"], capsys)[0] == 65              # 探す先がなければ読み込めない
+    monkeypatch.setenv("OLNM_CHECKOUTS", str(tmp_path))
+    code, out = cli(["--json", "--call", "demo_olnm.tube:tube", "length_m=30 cm"], capsys)
+    assert code == 0 and json.loads(out)["results"][0]["value"] == 0.15
+    code, out = cli(["--sweep", "demo_olnm"], capsys)
+    assert code == 0 and json.loads(out)["same"] == 1
+
+
+def test_answer_is_one_json_ready_call_for_names_expressions_and_errors():
+    got = u.answer("3 kW * 2 h -> kWh")
+    assert got["ok"] and got["exact"] and got["shown"] == "6" and got["lines"][0] == "= 6 kWh"
+    assert u.answer(" heat_capacity_j_per_kg_k ")["unit"] == "J/(kg*K)"          # 名前なら単位と次元
+    assert u.answer("R_gas")["dim"] == "kg·m²·s⁻²·K⁻¹·mol⁻¹"                    # 表にある名前は式として計算
+    assert u.answer("sqrt(2 m^2)", steps=True)["notes"]
+    for bad in ("3 m + 2 s", "", "spring_k", "1 m", "1 foo"):
+        got = u.answer(bad, digits=0 if bad == "1 m" else 15)
+        assert (got["ok"], bool(got["error"]), got["lines"][0][0]) == (False, True, "❌"), bad
+    json.dumps(u.answer("180 deg -> rad"))                                      # そのまま JSON にできる
+
+
+def test_answer_rejects_invalid_json_argument_types_and_bounds():
+    for digits in (None, "2", True, False, 1.0, 1.5, 0, -1, 1001, [], {}, float("nan")):
+        for text in ("1 m", "sqrt(2 m^2)", "length_m"):
+            got = u.answer(text, digits=digits)
+            assert got["ok"] is False and "digits" in got["error"], (text, digits)
+            assert got["expr"] == text and got["lines"][0].startswith("❌")
+            assert json.loads(json.dumps(got)) == got
+    for text in (None, 0, 1, 1.5, True, False, [], {"expr": "1 m"}):
+        got = u.answer(text)
+        assert got["ok"] is False and "text" in got["error"], text
+        assert got["expr"] == "" and got["lines"][0].startswith("❌")
+        assert json.loads(json.dumps(got)) == got
+    for steps in (None, "false", 0, 1, [], {}):
+        got = u.answer("1 m", steps=steps)
+        assert got["ok"] is False and "steps" in got["error"], steps
+        assert got["lines"][0].startswith("❌")
+        assert json.loads(json.dumps(got)) == got
+
+
+def test_answer_accepts_valid_json_boundary_options():
+    for digits in (1, 1000):
+        for steps in (False, True):
+            for text in ("1/3", "  length_m  "):
+                got = u.answer(text, digits=digits, steps=steps)
+                assert got["ok"] is True, (text, digits, steps)
+                assert json.loads(json.dumps(got)) == got
+
+
 SIBLINGS = {"ssislib": "SciSeqInfSuites", "fluidlib": "FluidFullSpeedSimulation"}
 
 

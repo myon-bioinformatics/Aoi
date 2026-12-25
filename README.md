@@ -31,6 +31,7 @@ python aoi.py nagoyaction --help
 python aoi.py sakanalytics --help
 python aoi.py pythdragoras --help
 python aoi.py dragowing --help
+python aoi.py unitcalc "3 kW * 2 h -> kWh"   # a research tool by its name (research/unitcalc/unitcalc.py)
 ```
 
 Nothing is saved. `eval "$(python aoi.py)"` prints POSIX `export` lines for the current shell only. Supported: Ubuntu/POSIX. Windows: not supported yet / untested. `import aoi` applies the same settings to the current Python process, appending the sibling directories after whatever is already first. `-I` and `-E` do not apply `PYTHONPATH`, so the child is started through a small bootstrap that inserts those directories into `sys.path` and sets `AOI_ROOT` from its arguments. Aoi also forwards the parent interpreter's startup bytecode-write suppression (`-B` or an effective `PYTHONDONTWRITEBYTECODE`); it does not force suppression for ordinary or deliberate cache tests. This does not prohibit reading existing `.pyc` files.

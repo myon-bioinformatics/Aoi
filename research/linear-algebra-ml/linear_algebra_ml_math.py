@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "pythdragoras"))
 
 from pythdragoras import lstsq, svd  # noqa: E402
+sys.path.append(str(ROOT))
+from aoi_paths import report_checks  # noqa: E402
 
 
 def mat_mul(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
@@ -176,18 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="exit 1 if any proposition fails")
     args = parser.parse_args(argv)
     row = unit_row()
-    failed = []
-    for pid, col, limit in CHECKS:
-        value = row[col]
-        ok = value < limit
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, CHECKS, check=args.check)
 
 
 if __name__ == "__main__":

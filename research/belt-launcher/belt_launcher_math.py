@@ -19,6 +19,11 @@ import argparse, math, sys
 from pathlib import Path
 from typing import Any, Callable
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import load_ssis  # noqa: E402
+
 
 # Showcase belt: binary-friendly pitch/speed. M=9 is the short's 9-level slope.
 SHOWCASE_SPEED = 2.0
@@ -301,22 +306,6 @@ CHECKS = (
 )
 
 
-def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
-    """Load SSIS belt_launcher_reference, or explain why not."""
-    root = ssis_root.resolve()
-    ref_path = root / "ssislib" / "belt_launcher_reference.py"
-    if not ref_path.is_file():
-        return None, f"missing SSIS module: {ref_path}"
-    parent = str(root)
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        import ssislib.belt_launcher_reference as ref  # noqa: WPS433 — sibling provider
-    except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
-        return None, f"failed to load SSIS belt_launcher_reference: {exc}"
-    return ref, None
-
-
 def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
     """Cross-check local identities against SSIS belt_launcher_reference."""
     errors: dict[str, float] = {}
@@ -493,7 +482,7 @@ def main(argv: list[str] | None = None) -> int:
     checks: list[tuple[str, str, float, str]] = list(CHECKS)
 
     if args.ssis is not None:
-        ref, reason = try_load_ssis(args.ssis)
+        ref, reason = load_ssis(args.ssis, "belt_launcher_reference")
         if reason:
             print(f"skip/partial SSIS: {reason}")
         elif ref is not None:

@@ -150,7 +150,7 @@ def lag_summary(rows, exclude_2020=False):
     return {"n": len(pairs), "pearson_r": r}
 
 
-def analyze_main(argv=None):
+def analyze(argv=None):
     ap = argparse.ArgumentParser(description=ANALYZE_DOC)
     ap.add_argument("--games", type=Path, required=True)
     ap.add_argument("--replicates", type=int, default=4000)
@@ -204,12 +204,6 @@ def analyze_main(argv=None):
               "lag_correlations_descriptive_only": lag,
               "note": "Exploratory reference distributions; no causal or significance claim."}
     (args.out / "summary.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
-
-
-def analyze(argv=None):
-    """analyze.py の入口（説明は ANALYZE_DOC）。
-    """
-    analyze_main(argv)
 
 
 # ==== batting_prediction
@@ -284,7 +278,7 @@ def evaluate(rows, mode):
         predictions=predictions)
 
 
-def batting_prediction_main(argv=None):
+def batting_prediction(argv=None):
     ap=argparse.ArgumentParser(description=BATTING_PREDICTION_DOC)
     ap.add_argument('--season',type=Path,required=True)
     ap.add_argument('--part5',type=Path,required=True)
@@ -327,12 +321,6 @@ def batting_prediction_main(argv=None):
     print(json.dumps({scope:{mode:r['metrics'] for mode,r in v.items()} for scope,v in results.items()},indent=2))
 
 
-def batting_prediction(argv=None):
-    """batting_prediction.py の入口（説明は BATTING_PREDICTION_DOC）。
-    """
-    batting_prediction_main(argv)
-
-
 # ==== batting_size
 
 BATTING_SIZE_DOC = """Descriptive batting/RPS association; no causal or significance verdict (stdlib)."""
@@ -358,7 +346,7 @@ def center(rows, field):
     return [r[field]-mean(groups[r['team']]) for r in rows]
 
 
-def batting_size_main(argv=None):
+def batting_size(argv=None):
     ap = argparse.ArgumentParser(description=BATTING_SIZE_DOC)
     ap.add_argument('--season', type=Path, required=True)
     ap.add_argument('--part5', type=Path, required=True, help='team_season_relative.csv')
@@ -423,12 +411,6 @@ def batting_size_main(argv=None):
     args.out.write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(dict(correlations=results[:6],changes=changes[:6],tables=tables[:6],
         chunichi_iso_below=sum(r['iso']<0 for r in d),chunichi_obp_below=sum(r['obp']<0 for r in d),counterexamples=len(failures)),indent=2))
-
-
-def batting_size(argv=None):
-    """batting_size.py の入口（説明は BATTING_SIZE_DOC）。
-    """
-    batting_size_main(argv)
 
 
 # ==== inning_features
@@ -815,7 +797,7 @@ def scoring(path):
     return rows,input_rows
 
 
-def clinch_interval_main(argv=None):
+def clinch_interval(argv=None):
     p=argparse.ArgumentParser(description=CLINCH_INTERVAL_DOC)
     p.add_argument('--inning',type=Path,required=True);p.add_argument('--objections',type=Path,required=True)
     p.add_argument('--plan-commit',required=True);p.add_argument('--output',type=Path,required=True)
@@ -824,12 +806,6 @@ def clinch_interval_main(argv=None):
              input_rows=raw,scoring_rows=rows,interval_rows=intervals(a.objections.read_text(encoding='utf-8')))
     a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_text(json.dumps(out,ensure_ascii=False,sort_keys=True,indent=2)+'\n',encoding='utf-8')
     print(json.dumps({'scoring_rows':len(rows),'interval_rows':len(out['interval_rows'])}))
-
-
-def clinch_interval(argv=None):
-    """clinch_interval.py の入口（説明は CLINCH_INTERVAL_DOC）。
-    """
-    clinch_interval_main(argv)
 
 
 # ==== compare_external
@@ -932,7 +908,7 @@ def paired_seventh(games):
         newly_reached_three=sum(sum(g['ours'][:6])<3<=sum(g['ours'][:7]) for g in gs))
 
 
-def early_scoring_main(argv=None):
+def early_scoring(argv=None):
     p=argparse.ArgumentParser(description=EARLY_SCORING_DOC)
     for k in ['innings','season','out']:p.add_argument('--'+k,type=Path,required=True)
     p.add_argument('--csv',type=Path)
@@ -1001,12 +977,6 @@ def early_scoring_main(argv=None):
     for r in rows:
         if r['year']==2022 and r['league']=='C':
             print(r['team'],json.dumps({k:r[k] for k in ['windows','comparison','paired7']},ensure_ascii=False))
-
-
-def early_scoring(argv=None):
-    """early_scoring.py の入口（説明は EARLY_SCORING_DOC）。
-    """
-    early_scoring_main(argv)
 
 
 # ==== late_reaction
@@ -1087,7 +1057,7 @@ def late_reaction_window(gs,c):
     return result
 
 
-def late_reaction_main(argv=None):
+def late_reaction(argv=None):
     p=argparse.ArgumentParser(description=LATE_REACTION_DOC)
     for k in ['innings','season','out']:p.add_argument('--'+k,type=Path,required=True)
     p.add_argument('--plan-commit',required=True)
@@ -1143,12 +1113,6 @@ def late_reaction_main(argv=None):
             for c in ['6','7']:
                 v=r['cutoffs'][c]['by_venue']['all']
                 print(r['team'],c,'outcomes',v['by_outcome'],'comeback',v['losing_comeback'])
-
-
-def late_reaction(argv=None):
-    """late_reaction.py の入口（説明は LATE_REACTION_DOC）。
-    """
-    late_reaction_main(argv)
 
 
 # ==== matched_comeback
@@ -1282,7 +1246,7 @@ def matched_comeback_analyze(rows):
     return yearly,pooled,cases
 
 
-def matched_comeback_main(argv=None):
+def matched_comeback(argv=None):
     p=argparse.ArgumentParser(description=MATCHED_COMEBACK_DOC)
     for name in ('innings','season','out','csv'):p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--plan-commit',required=True)
@@ -1299,12 +1263,6 @@ def matched_comeback_main(argv=None):
     with a.csv.open('w',newline='') as f:
         w=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator='\n');w.writeheader();w.writerows(rows)
     print(json.dumps([r for r in pooled if r['team']=='d' and r['cutoff']==7 and r['venue']=='all' and r['margin']=='exact'],ensure_ascii=False))
-
-
-def matched_comeback(argv=None):
-    """matched_comeback.py の入口（説明は MATCHED_COMEBACK_DOC）。
-    """
-    matched_comeback_main(argv)
 
 
 # ==== game_state
@@ -1395,7 +1353,7 @@ def game_state_analyze(rows):
     return comparisons,cases
 
 
-def game_state_main(argv=None):
+def game_state(argv=None):
     p=argparse.ArgumentParser(description=GAME_STATE_DOC)
     for k in ('innings','season','out','csv'):p.add_argument('--'+k,type=Path,required=True)
     p.add_argument('--plan-commit',required=True)
@@ -1410,12 +1368,6 @@ def game_state_main(argv=None):
     for r in comparisons:
         if r['team']=='d' and r['venue']=='all' and r['cutoff']==7:
             print(r['period'],r['propositions'])
-
-
-def game_state(argv=None):
-    """game_state.py の入口（説明は GAME_STATE_DOC）。
-    """
-    game_state_main(argv)
 
 
 # ==== home_away
@@ -1510,7 +1462,7 @@ def classify(rows, predicate):
                 cases=cells)
 
 
-def hypothesis_followup_main(argv=None):
+def hypothesis_followup(argv=None):
     ap = argparse.ArgumentParser(description=HYPOTHESIS_FOLLOWUP_DOC)
     ap.add_argument('--season', type=Path, required=True)
     ap.add_argument('--out', type=Path, required=True)
@@ -1587,12 +1539,6 @@ def hypothesis_followup_main(argv=None):
     print(json.dumps(dict(persistence={k:v for k,v in persistence.items() if k in scopes},close=comparisons),ensure_ascii=False))
 
 
-def hypothesis_followup(argv=None):
-    """hypothesis_followup.py の入口（説明は HYPOTHESIS_FOLLOWUP_DOC）。
-    """
-    hypothesis_followup_main(argv)
-
-
 # ==== inning_cutoff
 
 INNING_CUTOFF_DOC = """End-of-inning conditional outcomes; scoreline walkoff opportunity diagnostics."""
@@ -1661,7 +1607,7 @@ def walkoffs(games):
     return result
 
 
-def inning_cutoff_main(argv=None):
+def inning_cutoff(argv=None):
     p=argparse.ArgumentParser(description=INNING_CUTOFF_DOC)
     for name in ['innings','season','out']:p.add_argument('--'+name,type=Path,required=True)
     a=p.parse_args(argv)
@@ -1717,12 +1663,6 @@ def inning_cutoff_main(argv=None):
     print('156 annual rows / 936 annual checks; partitions and walkoff mirror verified')
 
 
-def inning_cutoff(argv=None):
-    """inning_cutoff.py の入口（説明は INNING_CUTOFF_DOC）。
-    """
-    inning_cutoff_main(argv)
-
-
 # ==== inning_placement
 
 INNING_PLACEMENT_DOC = """Scoring-inning placement diagnostics; no baserunner-event inference."""
@@ -1771,7 +1711,7 @@ def inning_placement_summary(games):
     return result
 
 
-def inning_placement_main(argv=None):
+def inning_placement(argv=None):
     ap=argparse.ArgumentParser(description=INNING_PLACEMENT_DOC)
     ap.add_argument('--innings',type=Path,required=True)
     ap.add_argument('--season',type=Path,required=True)
@@ -1825,12 +1765,6 @@ def inning_placement_main(argv=None):
     args.out.parent.mkdir(parents=True,exist_ok=True)
     args.out.write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf-8')
     print(json.dumps(dict(diagnostic=result['diagnostic'],focus=[r for r in rows if r['year']==2022 and r['league']=='C']),ensure_ascii=False,indent=2))
-
-
-def inning_placement(argv=None):
-    """inning_placement.py の入口（説明は INNING_PLACEMENT_DOC）。
-    """
-    inning_placement_main(argv)
 
 
 # ==== iso_counterexamples
@@ -2168,7 +2102,7 @@ def small_check():
     return checks
 
 
-def preclinch_dates_main(argv=None):
+def preclinch_dates(argv=None):
     p=argparse.ArgumentParser(description=PRECLINCH_DATES_DOC)
     for k in ('innings','season','out'):p.add_argument('--'+k,type=Path,required=True)
     p.add_argument('--plan-commit',required=True);a=p.parse_args(argv)
@@ -2197,12 +2131,6 @@ def preclinch_dates_main(argv=None):
                 year2026=dict(status='not_evaluable_incomplete_schedule',games=len(g26),last_observed_date=max((date(g['url']) for g in g26),default=None)),
                 scope='end-of-day first clinch conditional on complete realized schedule; ties bounded, not assumed')
     a.out.write_text(json.dumps(result,ensure_ascii=False,indent=2,sort_keys=True)+'\n')
-
-
-def preclinch_dates(argv=None):
-    """preclinch_dates.py の入口（説明は PRECLINCH_DATES_DOC）。
-    """
-    preclinch_dates_main(argv)
 
 
 # ==== preclinch_flow
@@ -2254,7 +2182,7 @@ def preclinch_flow_analyze(rows):
             for p,ys in periods for c in (6,7)]
 
 
-def preclinch_flow_main(argv=None):
+def preclinch_flow(argv=None):
     p=argparse.ArgumentParser(description=PRECLINCH_FLOW_DOC)
     for k in ('innings','season','dates','out','csv'):p.add_argument('--'+k,type=Path,required=True)
     a=p.parse_args(argv);game_state_build(a.innings,a.season)
@@ -2267,12 +2195,6 @@ def preclinch_flow_main(argv=None):
     with a.csv.open('w',newline='') as f:
         w=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator='\n');w.writeheader();w.writerows(rows)
     print(json.dumps(result['comparisons'][1],ensure_ascii=False))
-
-
-def preclinch_flow(argv=None):
-    """preclinch_flow.py の入口（説明は PRECLINCH_FLOW_DOC）。
-    """
-    preclinch_flow_main(argv)
 
 
 # ==== run_loss_tail

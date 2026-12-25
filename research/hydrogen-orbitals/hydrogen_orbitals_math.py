@@ -12,6 +12,11 @@ import argparse, math, sys
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import load_ssis  # noqa: E402
+
 
 FIGURE_STATES = (
     (1, 0, 0),
@@ -56,20 +61,6 @@ CHECKS = (
 )
 
 
-def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
-    path = ssis_root.resolve() / "ssislib" / "hydrogen_orbital_reference.py"
-    if not path.is_file():
-        return None, "missing SSIS module: " + str(path)
-    parent = str(ssis_root.resolve())
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        import ssislib.hydrogen_orbital_reference as hydrogen  # noqa: WPS433
-    except Exception as exc:  # noqa: BLE001
-        return None, f"failed to load SSIS hydrogen orbital module: {exc}"
-    return hydrogen, None
-
-
 def ssis_error(hydrogen: Any) -> float:
     error = 0.0
     if tuple(hydrogen.FIGURE_STATES) != FIGURE_STATES:
@@ -107,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
         if not ok:
             failed.append(pid)
     if args.ssis is not None:
-        hydrogen, reason = try_load_ssis(args.ssis)
+        hydrogen, reason = load_ssis(args.ssis, "hydrogen_orbital_reference", label="hydrogen orbital module")
         if hydrogen is None:
             print("FAIL HOX " + (reason or "SSIS unavailable"), file=sys.stderr)
             failed.append("HOX")

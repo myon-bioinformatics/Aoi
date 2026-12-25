@@ -19,6 +19,11 @@ import argparse, math, sys
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import load_ssis, report_checks  # noqa: E402
+
 
 EPSILON_0 = 8.8541878128e-12
 H_PLANCK = 6.62607015e-34
@@ -1101,70 +1106,6 @@ SSIS_CHECKS = tuple(
 )
 
 
-def try_load_ssis(ssis_root: Path) -> tuple[dict[str, Any] | None, str | None]:
-    """Load the twenty-two SSIS physics-root-3 modules, or explain why not."""
-    root = ssis_root.resolve()
-    missing = []
-    for name in SSIS_MODULES:
-        ref_path = root / "ssislib" / f"{name}.py"
-        if not ref_path.is_file():
-            missing.append(str(ref_path))
-    if missing:
-        return None, "missing SSIS module: " + "; ".join(missing)
-    parent = str(root)
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        import ssislib.calorimetry_reference as calorimetry  # noqa: WPS433
-        import ssislib.capillarity_reference as capillarity  # noqa: WPS433
-        import ssislib.circuit_law_reference as circuit  # noqa: WPS433
-        import ssislib.entropy_reference as entropy  # noqa: WPS433
-        import ssislib.friction_reference as friction  # noqa: WPS433
-        import ssislib.gauss_symmetry_reference as gauss  # noqa: WPS433
-        import ssislib.ideal_gas_thermo_reference as ideal_gas  # noqa: WPS433
-        import ssislib.kinematics_reference as kinematics  # noqa: WPS433
-        import ssislib.lc_resonance_reference as lc  # noqa: WPS433
-        import ssislib.magnetostatic_source_reference as magnetostatic  # noqa: WPS433
-        import ssislib.newton_cooling_reference as cooling  # noqa: WPS433
-        import ssislib.nuclear_binding_reference as nuclear  # noqa: WPS433
-        import ssislib.photon_reference as photon  # noqa: WPS433
-        import ssislib.refraction_reference as refraction  # noqa: WPS433
-        import ssislib.resistivity_reference as resistivity  # noqa: WPS433
-        import ssislib.rotational_dynamics_reference as rotational  # noqa: WPS433
-        import ssislib.sound_intensity_reference as sound  # noqa: WPS433
-        import ssislib.thermal_conduction_reference as conduction  # noqa: WPS433
-        import ssislib.uncertainty_reference as uncertainty  # noqa: WPS433
-        import ssislib.viscous_shear_reference as viscous  # noqa: WPS433
-        import ssislib.wave_relation_reference as wave  # noqa: WPS433
-        import ssislib.work_energy_reference as work_energy  # noqa: WPS433
-    except Exception as exc:  # noqa: BLE001
-        return None, f"failed to load SSIS physics-root-3 modules: {exc}"
-    return {
-        "calorimetry_reference": calorimetry,
-        "thermal_conduction_reference": conduction,
-        "newton_cooling_reference": cooling,
-        "resistivity_reference": resistivity,
-        "refraction_reference": refraction,
-        "photon_reference": photon,
-        "friction_reference": friction,
-        "work_energy_reference": work_energy,
-        "rotational_dynamics_reference": rotational,
-        "kinematics_reference": kinematics,
-        "wave_relation_reference": wave,
-        "sound_intensity_reference": sound,
-        "gauss_symmetry_reference": gauss,
-        "lc_resonance_reference": lc,
-        "uncertainty_reference": uncertainty,
-        "capillarity_reference": capillarity,
-        "viscous_shear_reference": viscous,
-        "entropy_reference": entropy,
-        "ideal_gas_thermo_reference": ideal_gas,
-        "circuit_law_reference": circuit,
-        "magnetostatic_source_reference": magnetostatic,
-        "nuclear_binding_reference": nuclear,
-    }, None
-
-
 def _require(module: Any, name: str) -> Any:
     fn = getattr(module, name, None)
     if not callable(fn):
@@ -1736,7 +1677,7 @@ def main(argv: list[str] | None = None) -> int:
     checks: list[tuple[str, str, float]] = list(CHECKS)
 
     if args.ssis is not None:
-        modules, reason = try_load_ssis(args.ssis)
+        modules, reason = load_ssis(args.ssis, *SSIS_MODULES, label="physics-root-3 modules")
         if reason:
             print(f"skip/partial SSIS: {reason}")
         elif modules is not None:
@@ -1750,18 +1691,7 @@ def main(argv: list[str] | None = None) -> int:
             if matched == 0:
                 print("skip/partial SSIS: physics-root-3 modules have no comparable names")
 
-    failed = []
-    for pid, col, limit in checks:
-        value = row[col]
-        ok = math.isfinite(value) and value < limit
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, checks, check=args.check)
 
 
 if __name__ == "__main__":

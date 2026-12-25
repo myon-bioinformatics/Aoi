@@ -17,6 +17,11 @@ import argparse, math, sys
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import load_ssis, report_checks  # noqa: E402
+
 
 G_GRAV = 6.67430e-11
 EPSILON_0 = 8.8541878128e-12
@@ -431,40 +436,6 @@ SSIS_CHECKS = tuple(
 )
 
 
-def try_load_ssis(ssis_root: Path) -> tuple[dict[str, Any] | None, str | None]:
-    """Load the seven SSIS physics-root-4 modules, or explain why not."""
-    root = ssis_root.resolve()
-    missing = []
-    for name in SSIS_MODULES:
-        ref_path = root / "ssislib" / f"{name}.py"
-        if not ref_path.is_file():
-            missing.append(str(ref_path))
-    if missing:
-        return None, "missing SSIS module: " + "; ".join(missing)
-    parent = str(root)
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        import ssislib.blackbody_reference as blackbody  # noqa: WPS433
-        import ssislib.bohr_hydrogen_reference as bohr  # noqa: WPS433
-        import ssislib.charged_sphere_reference as charged_sphere  # noqa: WPS433
-        import ssislib.compton_scattering_reference as compton  # noqa: WPS433
-        import ssislib.nonlinear_pendulum_reference as pendulum  # noqa: WPS433
-        import ssislib.orbital_speed_reference as orbital  # noqa: WPS433
-        import ssislib.thin_lens_reference as thin_lens  # noqa: WPS433
-    except Exception as exc:  # noqa: BLE001
-        return None, f"failed to load SSIS physics-root-4 modules: {exc}"
-    return {
-        "blackbody_reference": blackbody,
-        "bohr_hydrogen_reference": bohr,
-        "charged_sphere_reference": charged_sphere,
-        "compton_scattering_reference": compton,
-        "nonlinear_pendulum_reference": pendulum,
-        "orbital_speed_reference": orbital,
-        "thin_lens_reference": thin_lens,
-    }, None
-
-
 def _require(module: Any, name: str) -> Any:
     fn = getattr(module, name, None)
     if not callable(fn):
@@ -683,7 +654,7 @@ def main(argv: list[str] | None = None) -> int:
     checks: list[tuple[str, str, float]] = list(CHECKS)
 
     if args.ssis is not None:
-        modules, reason = try_load_ssis(args.ssis)
+        modules, reason = load_ssis(args.ssis, *SSIS_MODULES, label="physics-root-4 modules")
         if reason:
             print(f"skip/partial SSIS: {reason}")
         elif modules is not None:
@@ -697,18 +668,7 @@ def main(argv: list[str] | None = None) -> int:
             if matched == 0:
                 print("skip/partial SSIS: physics-root-4 modules have no comparable names")
 
-    failed = []
-    for pid, col, limit in checks:
-        value = row[col]
-        ok = math.isfinite(value) and value < limit
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, checks, check=args.check)
 
 
 if __name__ == "__main__":

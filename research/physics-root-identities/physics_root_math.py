@@ -19,6 +19,11 @@ import argparse, math, sys
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import load_ssis, report_checks  # noqa: E402
+
 
 # Documented SI constants matching the SSIS values at the pin below.
 EPSILON_0 = 8.8541878128e-12
@@ -600,44 +605,6 @@ SSIS_CHECKS = (
 )
 
 
-def try_load_ssis(ssis_root: Path) -> tuple[dict[str, Any] | None, str | None]:
-    """Load the nine SSIS physics-root modules, or explain why not."""
-    root = ssis_root.resolve()
-    missing = []
-    for name in SSIS_MODULES:
-        ref_path = root / "ssislib" / f"{name}.py"
-        if not ref_path.is_file():
-            missing.append(str(ref_path))
-    if missing:
-        return None, "missing SSIS module: " + "; ".join(missing)
-    parent = str(root)
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        import ssislib.archimedes_buoyancy_reference as archimedes  # noqa: WPS433
-        import ssislib.circuit_law_reference as circuit  # noqa: WPS433
-        import ssislib.coulomb_point_charge_reference as coulomb  # noqa: WPS433
-        import ssislib.ideal_gas_thermo_reference as gas  # noqa: WPS433
-        import ssislib.magnetostatic_source_reference as magnet  # noqa: WPS433
-        import ssislib.nuclear_binding_reference as nuclear  # noqa: WPS433
-        import ssislib.sound_speed_reference as sound  # noqa: WPS433
-        import ssislib.spherical_mirror_reference as mirror  # noqa: WPS433
-        import ssislib.young_modulus_reference as young  # noqa: WPS433
-    except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
-        return None, f"failed to load SSIS physics-root modules: {exc}"
-    return {
-        "archimedes_buoyancy_reference": archimedes,
-        "circuit_law_reference": circuit,
-        "coulomb_point_charge_reference": coulomb,
-        "ideal_gas_thermo_reference": gas,
-        "magnetostatic_source_reference": magnet,
-        "nuclear_binding_reference": nuclear,
-        "sound_speed_reference": sound,
-        "spherical_mirror_reference": mirror,
-        "young_modulus_reference": young,
-    }, None
-
-
 def _require(module: Any, name: str) -> Any:
     fn = getattr(module, name, None)
     if not callable(fn):
@@ -902,7 +869,7 @@ def main(argv: list[str] | None = None) -> int:
     checks: list[tuple[str, str, float]] = list(CHECKS)
 
     if args.ssis is not None:
-        modules, reason = try_load_ssis(args.ssis)
+        modules, reason = load_ssis(args.ssis, *SSIS_MODULES, label="physics-root modules")
         if reason:
             print(f"skip/partial SSIS: {reason}")
         elif modules is not None:
@@ -916,18 +883,7 @@ def main(argv: list[str] | None = None) -> int:
             if matched == 0:
                 print("skip/partial SSIS: physics-root modules have no comparable names")
 
-    failed = []
-    for pid, col, limit in checks:
-        value = row[col]
-        ok = math.isfinite(value) and value < limit
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, checks, check=args.check)
 
 
 if __name__ == "__main__":

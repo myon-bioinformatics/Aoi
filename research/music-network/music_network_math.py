@@ -18,6 +18,12 @@ import argparse
 import math
 import sys
 from typing import Any
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import report_checks  # noqa: E402
 
 
 ENDPOINT_KINDS = frozenset(
@@ -396,18 +402,7 @@ def main(argv: list[str] | None = None) -> int:
             print(name)
         return 0
     row = unit_row()
-    failed = []
-    for pid, col, limit in CHECKS:
-        value = row[col]
-        ok = value < limit
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, CHECKS, check=args.check)
 
 
 if __name__ == "__main__":

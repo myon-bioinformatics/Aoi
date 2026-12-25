@@ -19,6 +19,9 @@ from typing import Any, Callable
 
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import report_checks  # noqa: E402
 TWO_PI = 2.0 * math.pi
 
 
@@ -390,17 +393,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     row = unit_row()
-    failed = []
-    for pid, column, limit in CHECKS:
-        value = row[column]
-        ok = math.isfinite(value) and value < limit
-        print(f"{'OK' if ok else 'FAIL'} {pid} {column}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, CHECKS, check=args.check)
 
 
 if __name__ == "__main__":

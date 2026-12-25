@@ -13,6 +13,11 @@ import argparse, math, sys
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import load_ssis  # noqa: E402
+
 
 ZETA = 0.3
 TARGET = 90.0
@@ -42,20 +47,6 @@ CHECKS = (
     ("JS2", "order_error", 1e-12),
     ("JS3", "critical_error", 1e-12),
 )
-
-
-def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
-    path = ssis_root.resolve() / "ssislib" / "joint_step_reference.py"
-    if not path.is_file():
-        return None, "missing SSIS module: " + str(path)
-    parent = str(ssis_root.resolve())
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        import ssislib.joint_step_reference as joint  # noqa: WPS433
-    except Exception as exc:  # noqa: BLE001
-        return None, f"failed to load SSIS joint step module: {exc}"
-    return joint, None
 
 
 def ssis_error(joint: Any) -> float:
@@ -98,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         if not ok:
             failed.append(pid)
     if args.ssis is not None:
-        joint, reason = try_load_ssis(args.ssis)
+        joint, reason = load_ssis(args.ssis, "joint_step_reference", label="joint step module")
         if joint is None:
             print("FAIL JSX " + (reason or "SSIS unavailable"), file=sys.stderr)
             failed.append("JSX")

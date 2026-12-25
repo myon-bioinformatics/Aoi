@@ -73,7 +73,7 @@ class TestHubInit(HubBase):
         side.write_text("deadbeef  x\n")
         with self.assertRaises(SystemExit):
             olnm.hub_install(src=str(src))
-        side.write_text(olnm._sha256(src) + "  x\n")
+        side.write_text(olnm.digest(src) + "  x\n")
         olnm.hub_install(src=str(src)); self.assertEqual(olnm.BIN.read_bytes(), b"binary")
 
 

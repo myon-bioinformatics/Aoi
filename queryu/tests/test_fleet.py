@@ -324,9 +324,9 @@ def test_scheduled_suite_checks_the_published_commit_and_tree():
         job = fleet.workflow_job(ROOT, name, "ci.yml")
         assert "follow-main]" in job and "needs.follow-main.result == 'success'" in job
         assert "ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}" in job
-        assert "steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha" in job
-        assert "needs.follow-main.outputs.result-tree-sha == ''" in job
-        assert 'git diff --exit-code "$EXPECTED_TREE"' in job
+        # 🕒 The parent's shared action refuses a missing or other commit/tree (one step, the name ci_status proves).
+        assert "uses: myon-bioinformatics/myon-bioinformatics/.github/actions/scheduled-checkout@main" in job
+        assert "commit-sha: ${{ needs.follow-main.outputs.result-commit-sha }}" in job and "tree-sha: ${{ needs.follow-main.outputs.result-tree-sha }}" in job
     resolver = fleet.workflow_job(ROOT, "resolve-vendor", "ci.yml")
     assert "needs: [follow-main]" not in resolver
     assert "ref: ${{ github.sha }}" in resolver

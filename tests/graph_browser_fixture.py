@@ -1,5 +1,4 @@
 """Temporary graph browser fixture: both existing SVG and Markdown-fence paths."""
-import base64
 from itertools import product
 import json
 from math import isfinite
@@ -13,7 +12,7 @@ from btklib.element_overlay import render_svg_overlay
 from btklib.platform_adapter import evaluate_layout_checkpoint, horizontal_scroll_checkpoint, layout_checkpoint, temporary_style
 from btklib.svg_text import evaluate_svg_text, observe_svg_text
 from playwright.sync_api import sync_playwright
-from dragowing import figure_markdown, figure_fence_html, figure_svg, graph_figure, multi_series_figure, _ink
+from dragowing import figure_markdown, figure_fence_html, figure_svg, graph_figure, multi_series_figure, svg_data_uri, _ink
 
 args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["a", "b"], ["b", "a"],
             ["a", "a"], ["a", "a"], ["b", "c"]], positions={"a": [0, 0], "b": [3, 0], "c": [3, 2]},
@@ -461,7 +460,7 @@ def review_html(reports):
     import pysaiyanweboo as ui
 
     def image(svg):
-        return "data:image/svg+xml;base64," + base64.b64encode(svg).decode("ascii")
+        return svg_data_uri(svg)
 
     # A bounded preview: each side has two adjacent 8px settings. Python renders
     # all 16 combinations through the same graph_figure/figure_svg, not JS geometry.

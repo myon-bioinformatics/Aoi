@@ -123,9 +123,9 @@ class NeedleFigureTests(unittest.TestCase):
         source = "\n".join(figure_markdown("needle", **args).splitlines()[1:-1])
         self.assertEqual(figure_fence_spec(source), needle_figure(**args))
         html = figure_fence_html(source)
-        data = re.search(r'data:image/svg\+xml;base64,([^"]+)"', html).group(1)
-        import base64
-        self.assertEqual(base64.b64decode(data, validate=True), figure_svg(needle_figure(**args)))
+        from dragowing import svg_from_data_uri
+        data = re.search(r'src="(data:image/svg\+xml,[^"]+)"', html).group(1)
+        self.assertEqual(svg_from_data_uri(data), figure_svg(needle_figure(**args)))
         self.assertNotIn("<script", html)
 
     def test_fence_rejects_unbounded_tick_format_and_bad_values(self):

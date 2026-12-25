@@ -1,5 +1,4 @@
 """Clock geometry and projections consume a supplied offset-aware timestamp."""
-import base64
 import json
 import math
 import re
@@ -37,8 +36,7 @@ class ClockFigureTests(unittest.TestCase):
         html = dw.figure_fence_html(source)
         self.assertIn(stamp + " Asia/Kathmandu", html)
         self.assertNotIn("<script", html)
-        match = re.search(r'data:image/svg\+xml;base64,([^"]+)', html)
-        svg = ElementTree.fromstring(base64.b64decode(match[1]))
+        svg = ElementTree.fromstring(dw.svg_from_data_uri(re.search(r'src="(data:image/svg\+xml,[^"]+)"', html)[1]))
         self.assertTrue(svg.tag.endswith("svg"))
         self.assertIn(f'width="{svg.get("width")}" height="{svg.get("height")}" style=', html)   # 📐 intrinsic size on the <img>
         text = dw.figure_fence_text(source, width=24)

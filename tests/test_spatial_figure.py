@@ -127,7 +127,7 @@ class SpatialFigureTests(unittest.TestCase):
         ).splitlines()[1:-1])
         html = figure_fence_html(body_2d)
         self.assertIn("<figure class=\"dragowing-figure\">", html)
-        self.assertIn("image/svg+xml;base64,", html)
+        self.assertIn('src="data:image/svg+xml,%3Csvg ', html)
         text = figure_fence_text(body_2d)
         self.assertIn("P | 0, 0", text)
         self.assertIn("- 線分 (line)", text)

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-import os, subprocess, sys, unittest
+import subprocess, sys, unittest
 from pathlib import Path
+
+import aoi_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/radar-echo/radar_echo_math.py"
-SSIS = Path(os.environ.get("AOI_C004_SSIS_ROOT", os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites"))))
+SSIS = aoi_paths.ssis_root()
 
 
 class RadarEchoIdentityTests(unittest.TestCase):

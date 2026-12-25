@@ -343,9 +343,7 @@ def main(argv=None):
                  "audit-imports", "inbox-stage", "follow-main-after", "follow-main-check",
                  "node-floor", "child-heads-report", "audit-loader-references"):
         sub.add_parser(name)
-    for name in ("require-absent", "require-importable"):
-        modules = sub.add_parser(name)
-        modules.add_argument("names", nargs="+")
+    sub.add_parser("require-absent").add_argument("names", nargs="+")
     checkout = sub.add_parser("verify-checkout")
     checkout.add_argument("--checkout", type=Path, required=True)
     checkout.add_argument("--sha", required=True)
@@ -389,9 +387,6 @@ def main(argv=None):
         subprocess.run(["du", "-sk", ".venv", cache], cwd=ROOT, check=True)
     elif args.command == "require-absent":
         require_absent(args.names)
-    elif args.command == "require-importable":
-        for name in args.names:
-            importlib.import_module(name)
     elif args.command == "audit-imports":
         audit_imports()
     elif args.command == "inbox-stage":

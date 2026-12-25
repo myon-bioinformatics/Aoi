@@ -5,16 +5,13 @@ from __future__ import annotations
 import math, os, runpy, subprocess, sys, tempfile, textwrap, unittest
 from pathlib import Path
 
+import aoi_paths
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/physics-root-identities-2/physics_root_identities_2_math.py"
 MATH = runpy.run_path(str(SCRIPT))
-SSIS_ROOT = Path(
-    os.environ.get(
-        "AOI_C004_SSIS_ROOT",
-        os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites")),
-    )
-)
+SSIS_ROOT = aoi_paths.ssis_root()
 SSIS_MODULES = MATH["SSIS_MODULES"]
 
 _STUB_MODULES = {

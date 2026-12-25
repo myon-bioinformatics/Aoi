@@ -8,17 +8,12 @@ import sys
 import unittest
 from pathlib import Path
 
-from aoi_paths import parse_toon
+from aoi_paths import parse_toon, ssis_root
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "research/entrance-exam-math/entrance_exam_math.py"
-SSIS_ROOT = Path(
-    os.environ.get(
-        "AOI_C004_SSIS_ROOT",
-        os.environ.get("AOI_SSIS_ROOT", str(ROOT.parent / "SciSeqInfSuites")),
-    )
-)
+SSIS_ROOT = ssis_root()
 ONTO_ROOT = Path(os.environ.get("AOI_ONTO_ROOT", str(ROOT.parent / "ONTO")))
 
 

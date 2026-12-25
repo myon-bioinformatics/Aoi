@@ -11,7 +11,7 @@ figures. No animation.
 
 from __future__ import annotations
 
-import argparse, sys
+import argparse, math, sys
 from pathlib import Path
 
 
@@ -179,6 +179,50 @@ def _organ_graph():
     return nodes, tuple(edges)
 
 
+def _speed_network(ffss):
+    net = ffss._sea(ffss.Network(0.5)).tank("t1", 0.01).tank("t2", 0.01)
+    net.pump("sea", "t1", rate=2e-6)
+    net.pipe("t1", "t2", radius=1.2e-3, length=0.5)
+    net.pipe("t2", "sea", radius=1.2e-3, length=0.5)
+    return net
+
+
+def _flume_network(ffss):
+    net = ffss._sea(ffss.Network(0.05))
+    net.channel(
+        "flume", "sea", length=2.0, cells=20, slope=0.05,
+        section={"shape": "rect", "size": 0.05}, law="laminar",
+        n_manning=0.010, max_depth=0.005,
+    )
+    net.pump("sea", "flume:0", rate=2e-6)
+    return net
+
+
+def _flume_hopper_network(ffss):
+    net = ffss.Network(0.05).tank("sea", 1.0, volume=1.0)
+    net.channel(
+        "flume", "sea", length=2.0, cells=20, slope=0.05,
+        section={"shape": "rect", "size": 0.05}, law="laminar", max_depth=0.005,
+    )
+    net.tank("hopper", 1e-4)
+    net.pump("sea", "hopper", rate=2e-6)
+    net.pipe("hopper", "flume:0", radius=1e-3, length=0.5, delay=3.0)
+    return net
+
+
+def _clock_shapes_network(ffss):
+    h0, r_top = ffss.CLOCK["h0"], ffss.CLOCK["r_top"]
+    area = math.pi * (ffss.CLOCK["orifice_d"] / 2) ** 2
+    rate = ffss.clock_rate(h0, r_top, ffss.CLOCK["orifice_d"], ffss.CLOCK["cd"])
+    net = ffss.Network((h0 / rate) / 400.0).tank("sea", 1.0)
+    net.tank("clepsydra", h0, head=h0, profile=ffss.clepsydra_area(h0, r_top))
+    net.tank("cylinder", math.pi * r_top * r_top, head=h0)
+    net.tank("cone", h0, head=h0, profile=ffss.cone_area(h0, r_top, 0.5 * r_top))
+    for name in ("clepsydra", "cylinder", "cone"):
+        net.orifice(name, "sea", area=area, cd=ffss.CLOCK["cd"])
+    return net
+
+
 def ffss_graphs(ffss_root: Path):
     text = str(ffss_root)
     if text not in sys.path:
@@ -280,6 +324,16 @@ def ffss_graphs(ffss_root: Path):
         ),
         _packet_graph("ffss-supply", ("factory", "store"), (("factory", "store"),)),
         _packet_graph("ffss-settlement", ("bank-a", "bank-b"), (("bank-a", "bank-b"), ("bank-b", "bank-a"))),
+        _network_graph("ffss-speed", _speed_network(ffss)),
+        _network_graph("ffss-flume", _flume_network(ffss)),
+        _network_graph("ffss-flume-hopper", _flume_hopper_network(ffss)),
+        _network_graph("ffss-clock-shapes", _clock_shapes_network(ffss)),
+        _packet_graph(
+            "ffss-bernoulli",
+            ("upstream", "upper", "lower", "downstream"),
+            (("upstream", "upper"), ("upstream", "lower"), ("upper", "downstream"), ("lower", "downstream")),
+        ),
+        _packet_graph("ffss-gripper", ("supply", "gap", "ambient"), (("supply", "gap"), ("gap", "ambient"))),
     ))
     return graphs
 
@@ -545,6 +599,40 @@ def main(argv: list[str] | None = None) -> int:
         "ffss-packet": (["buffer", "drop", "in", "out"], ["drop", "buffer", "in"]),
         "ffss-supply": (["factory", "store"], ["factory", "store"]),
         "ffss-settlement": (["bank-a", "bank-b"], ["bank-a", "bank-b"]),
+        "ffss-speed": (["sea", "t1", "t2"], ["sea", "t1"]),
+        "ffss-flume": (
+            [
+                "flume:0", "flume:1", "flume:10", "flume:11", "flume:12", "flume:13",
+                "flume:14", "flume:15", "flume:16", "flume:17", "flume:18", "flume:19",
+                "flume:2", "flume:3", "flume:4", "flume:5", "flume:6", "flume:7",
+                "flume:8", "flume:9", "sea",
+            ],
+            [
+                "flume:0", "flume:1", "flume:2", "flume:3", "flume:4", "flume:5",
+                "flume:6", "flume:7", "flume:8", "flume:9", "flume:10",
+            ],
+        ),
+        "ffss-flume-hopper": (
+            [
+                "flume:0", "flume:1", "flume:10", "flume:11", "flume:12", "flume:13",
+                "flume:14", "flume:15", "flume:16", "flume:17", "flume:18", "flume:19",
+                "flume:2", "flume:3", "flume:4", "flume:5", "flume:6", "flume:7",
+                "flume:8", "flume:9", "hopper", "sea",
+            ],
+            [
+                "flume:0", "flume:1", "flume:2", "flume:3", "flume:4", "flume:5",
+                "flume:6", "flume:7", "flume:8", "flume:9", "flume:10", "flume:11",
+            ],
+        ),
+        "ffss-clock-shapes": (
+            ["sea", "clepsydra", "cone", "cylinder"],
+            ["clepsydra", "sea", "cone"],
+        ),
+        "ffss-bernoulli": (
+            ["downstream", "lower", "upper", "upstream"],
+            ["downstream", "upper", "upstream"],
+        ),
+        "ffss-gripper": (["gap", "ambient", "supply"], ["ambient", "gap", "supply"]),
     }
     if args.ffss is None:
         expected = {name: value for name, value in expected.items() if not name.startswith("ffss-")}

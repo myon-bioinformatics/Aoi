@@ -27,7 +27,7 @@ F1/F2 の完了は、訂正版の識別情報、変更箇所、再生成・テ�
 
 ## 段階別遷移の取り込み
 
-- [x] F4: [段階別遷移実装](stage_transitions.py)・[26テスト](test_stage_transitions.py)・下記の集約検証記録を取り込んだ。入力・生成物本体は追加していない。
+- [x] F4: [段階別遷移実装](../stage_transitions.py)・[26テスト](../test_stage_transitions.py)・下記の集約検証記録を取り込んだ。入力・生成物本体は追加していない。
 
 計算前計画は [STAGE_TRANSITIONS_PLAN.md](STAGE_TRANSITIONS_PLAN.md)、計画コミットは `7297ef7ef660ecd65152b784d9eb03955be183a7`。結果と未反映範囲は [初回報告](https://github.com/myon-bioinformatics/Aoi/pull/3#pullrequestreview-5405642680) と [再検証報告](https://github.com/myon-bioinformatics/Aoi/pull/3#pullrequestreview-5405658038) に残っている。
 

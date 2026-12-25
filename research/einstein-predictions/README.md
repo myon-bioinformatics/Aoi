@@ -26,7 +26,7 @@ X の Einstein 一般相対論予測まとめから取り出した**数学的恒
 Sibling checkout of SciSeqInfSuites that contains `ssislib/einstein_gr_reference.py`.
 
 ```sh
-python3 -S research/einstein-predictions/einstein_math.py \
+python3 -S research/einstein_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

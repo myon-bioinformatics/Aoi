@@ -35,13 +35,13 @@ X [@matheorems](https://x.com/matheorems/status/2133667046760349793) の The Sym
 ## 再現
 
 ```sh
-python3 -S research/symbolic-syntax/symbolic_syntax_math.py --check
+python3 -S research/symbolic_syntax_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `d07b55b637762c73a42a8e0d2be9ae64aa39449d`:
 
 ```sh
-python3 -S research/symbolic-syntax/symbolic_syntax_math.py \
+python3 -S research/symbolic_syntax_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

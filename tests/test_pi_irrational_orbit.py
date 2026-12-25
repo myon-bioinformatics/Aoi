@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/pi-irrational-orbit/pi_irrational_orbit_math.py"
+SCRIPT = ROOT / "research/pi_irrational_orbit_math.py"
 
 
 class PiIrrationalOrbitTests(unittest.TestCase):

@@ -17,7 +17,7 @@
 ## 再現
 
 ```sh
-python3 -S research/quarter-turn-tile/quarter_turn_tile_math.py --check
+python3 -S research/quarter_turn_tile_math.py --check
 ```
 
 

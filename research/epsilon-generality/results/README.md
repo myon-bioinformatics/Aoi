@@ -100,6 +100,6 @@
 ## 再現
 
 ```sh
-uv run --locked python research/epsilon-generality/eps_generality.py --csv research/staple-price-survey/staple_survey_vertical.csv --outdir out --repo .      # 約 20 秒
-uv run --locked python research/epsilon-generality/eps_posthoc.py boundary_forms --csv research/staple-price-survey/staple_survey_vertical.csv --outdir out --repo .   # 約 10 秒
+uv run --locked python research/eps_generality.py --csv research/staple-price-survey/staple_survey_vertical.csv --outdir out --repo .      # 約 20 秒
+uv run --locked python research/eps_posthoc.py boundary_forms --csv research/staple-price-survey/staple_survey_vertical.csv --outdir out --repo .   # 約 10 秒
 ```

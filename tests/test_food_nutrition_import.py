@@ -13,7 +13,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1] / "research" / "food-nutrition-graph"
-SPEC = importlib.util.spec_from_file_location("food_nutrition_import", ROOT / "import_mext.py")
+SPEC = importlib.util.spec_from_file_location("food_nutrition_import", Path(__file__).resolve().parents[1] / "research" / "import_mext.py")
 importer = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(importer)
 

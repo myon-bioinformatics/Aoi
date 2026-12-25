@@ -19,8 +19,8 @@ on:
       - scripts/ci_checks.py
       - mindeps/**
       - tests/test_third_party_min.py
-      - research/gpt-r001-score-allocation/fetch.py
-      - research/gpt-r001-score-allocation/analyses.py
+      - research/fetch.py
+      - research/analyses.py
       - queryu/queryu.py
       - scripts/check_child_heads.py
       - scripts/fetch_module.py

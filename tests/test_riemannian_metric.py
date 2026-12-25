@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/riemannian-metric/riemannian_metric_math.py"
+SCRIPT = ROOT / "research/riemannian_metric_math.py"
 
 
 class RiemannianMetricTests(unittest.TestCase):

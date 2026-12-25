@@ -14,5 +14,5 @@
 ラプラスの周回積分は `research/residue-theorem`。物理の閉形式は、この六つには置かない。
 
 ```sh
-python3 -S research/six-post-identities/six_post_math.py --check
+python3 -S research/six_post_math.py --check
 ```

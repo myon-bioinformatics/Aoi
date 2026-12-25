@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/epicycle-fourier/epicycle_fourier_math.py"
+SCRIPT = ROOT / "research/epicycle_fourier_math.py"
 
 
 class EpicycleFourierTests(unittest.TestCase):

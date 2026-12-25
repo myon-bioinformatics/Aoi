@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/hamilton-algebra/hamilton_algebra_math.py"
+SCRIPT = ROOT / "research/hamilton_algebra_math.py"
 
 
 class HamiltonAlgebraTests(unittest.TestCase):

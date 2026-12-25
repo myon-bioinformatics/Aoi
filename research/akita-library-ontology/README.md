@@ -11,8 +11,8 @@ Aoiのルートから実行する。標準ライブラリのみ。取得は明�
 
 ```sh
 eval "$(python -S aoi.py)"
-python -S research/akita-library-ontology/observe.py --cache /tmp/akita-cache --refresh > /tmp/akita-observation.json
-python -S research/akita-library-ontology/observe.py --cache /tmp/akita-cache --sha256 8b048c9eb60054536d082ed0417805d1a1fbe237460b421932ea40c642387cec > /tmp/akita-replay.json
+python -S research/observe.py --cache /tmp/akita-cache --refresh > /tmp/akita-observation.json
+python -S research/observe.py --cache /tmp/akita-cache --sha256 8b048c9eb60054536d082ed0417805d1a1fbe237460b421932ea40c642387cec > /tmp/akita-replay.json
 python -S -m unittest discover -s tests -p test_akita_library_observation.py -v
 ```
 
@@ -70,7 +70,7 @@ CI、別版比較、速度比較、グラフ生成／問い合わせは未検証
 
 ```sh
 eval "$(python -S aoi.py)"
-python -S research/akita-library-ontology/observe.py --cache /tmp/akita-cache --sha256 8b048c9eb60054536d082ed0417805d1a1fbe237460b421932ea40c642387cec --dataset-dir /tmp/akita-dataset
+python -S research/observe.py --cache /tmp/akita-cache --sha256 8b048c9eb60054536d082ed0417805d1a1fbe237460b421932ea40c642387cec --dataset-dir /tmp/akita-dataset
 ```
 
 - 全観測を1行1レコードで保存し、原本SHA・ordinalをキーに位置を保持する。
@@ -148,7 +148,7 @@ P1の意味対応・グラフ、P2の命題・検索、性能比較は未実施�
 ```sh
 # ONTOの既存の固定版を用意した後。取得と回帰実行は別ステップ。
 # https://github.com/myon-bioinformatics/ONTO/tree/627d6f9f179ba883467ca5f5c93d8490b7ac2804
-PYTHONPATH=/path/to/ONTO python -S research/akita-library-ontology/project.py \
+PYTHONPATH=/path/to/ONTO python -S research/project.py \
   /tmp/akita-dataset/8b048c9eb60054536d082ed0417805d1a1fbe237460b421932ea40c642387cec.jsonl \
   --output /tmp/akita-graph.json
 AOI_AKITA_ONTO_ROOT=/path/to/ONTO python -S -m unittest discover -s tests -p 'test_akita_library_*.py' -v

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from ontolib import knowledgegraph, ontology
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / "akita-library-ontology"
 SCHEMA = "akita-library-ontology/1"
 VISIBILITY = {"direct": "直接サービス", "partly_visible": "部分的に見える", "indirect": "間接サービス"}
 BASIS = {"source_interpretation", "design_interpretation", "hypothesis"}

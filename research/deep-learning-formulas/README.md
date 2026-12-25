@@ -26,7 +26,7 @@ X [@gudanglifehack](https://x.com/gudanglifehack/status/2133374011082166705) の
 ## 再現
 
 ```sh
-python3 -S research/deep-learning-formulas/dl_math.py --check
+python3 -S research/dl_math.py --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

@@ -41,8 +41,8 @@ staple price (local currency) = b * Big Mac price,   B0 = 0.5,   seed = 20261024
 ## Commands
 
 ```bash
-python research/bigmac-ruler/staple_bigmac_check.py --synthetic --check       # does the fit recover the known truth?
-python research/bigmac-ruler/staple_bigmac_check.py --synthetic --calibrate   # how often does the 95% CI contain the truth?
+python research/staple_bigmac_check.py --synthetic --check       # does the fit recover the known truth?
+python research/staple_bigmac_check.py --synthetic --calibrate   # how often does the 95% CI contain the truth?
 ```
 
 ## Candidates not made yet

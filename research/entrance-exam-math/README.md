@@ -26,18 +26,18 @@
 ## 再現
 
 ```sh
-python3 -S research/entrance-exam-math/entrance_exam_math.py --check
-python3 -S research/entrance-exam-math/entrance_exam_math.py \
+python3 -S research/entrance_exam_math.py --check
+python3 -S research/entrance_exam_math.py \
   -iff 'n % 2 == 0' '(n * n) % 2 == 0' --for n=-12..12
-python3 -S research/entrance-exam-math/entrance_exam_math.py \
+python3 -S research/entrance_exam_math.py \
   -if 'n >= 1' '(n * (n + 1)) % 2 == 0' --for n=1..40
-python3 -S research/entrance-exam-math/entrance_exam_math.py \
+python3 -S research/entrance_exam_math.py \
   --induct n --from 0 --to 40 \
   --claim 'n * n + (2 * n + 1) == (n + 1) * (n + 1)'
-python3 -S research/entrance-exam-math/entrance_exam_math.py \
+python3 -S research/entrance_exam_math.py \
   --contra 'q >= 1 and gcd(abs(p), q) == 1 and p * p == 2 * q * q' \
   --for p=-60..60 --for q=1..60
-python3 -S research/entrance-exam-math/entrance_exam_math.py \
+python3 -S research/entrance_exam_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

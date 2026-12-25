@@ -18,7 +18,7 @@ import pytest
 
 
 # ==== base
-# research/epsilon-generality/eps_generality.py の確認。
+# research/eps_generality.py の確認。
 #
 # SYNTHETIC: 小さな合成の入力（実データではない）で、窓の作り方・正規化・基準の判定（境界の値ちょうどを含む）・
 # 合成の系列・対照・書き出しを確かめる。結論には使わない。
@@ -26,7 +26,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 DIR = ROOT / "research" / "epsilon-generality"
-base_spec = importlib.util.spec_from_file_location("eps_generality", DIR / "eps_generality.py")
+SCRIPTS = ROOT / "research"
+base_spec = importlib.util.spec_from_file_location("eps_generality", SCRIPTS / "eps_generality.py")
 base_gen = importlib.util.module_from_spec(base_spec)
 sys.modules["eps_generality"] = base_gen
 base_spec.loader.exec_module(base_gen)
@@ -552,13 +553,13 @@ def test_compute_counts_five_field_identities_not_reporting_groups(tmp_path, mon
 
 
 # ==== ladder
-# research/epsilon-generality/eps_posthoc.pyの確認。
+# research/eps_posthoc.pyの確認。
 #
 # SYNTHETIC: 組み立てた行で、基準を超えた単位・ε の波が消えた単位の数え方、動いた単位の書き出し、梯子が定義域（0 < ε ≤ 1/100）に収まること、
 # 小さな合成の入力での書き出し（同じ入力なら同じバイト）を確かめる。結論には使わない。
 
 
-spec = importlib.util.spec_from_file_location("eps_posthoc", DIR / "eps_posthoc.py")
+spec = importlib.util.spec_from_file_location("eps_posthoc", SCRIPTS / "eps_posthoc.py")
 lad = importlib.util.module_from_spec(spec)
 sys.modules["eps_posthoc"] = lad
 spec.loader.exec_module(lad)
@@ -647,7 +648,7 @@ def test_ladder_readme_points_to_the_script():
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, DIR / f"{name}.py")
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[name] = mod
     spec.loader.exec_module(mod)
@@ -1167,7 +1168,7 @@ def test_staple_scale_result_follows_the_written_predictions_and_the_md_is_what_
     for k, v in sc.items():                                                             # (b') 許容に倍率の2乗をかけると、どの倍率でも動かない
         assert v["forms_changed"] == 0 and v["boundary_flag_changed"] == 0 and v["coefficient_max_dev"] < 1e-9, k
     md = (DIR / "results-random" / "staple" / "posthoc_scale_tolerance.md").read_text(encoding="utf-8")
-    assert md == physical_ph.scale_tolerance_render(res).replace("](../eps_posthoc.py)", "](../../eps_posthoc.py)")      # 置き場所が 1 階層深いリンクの 1 か所だけ違う
+    assert md == physical_ph.scale_tolerance_render(res).replace("](../../eps_posthoc.py)", "](../../../eps_posthoc.py)")      # 置き場所が 1 階層深いリンクの 1 か所だけ違う
 
 
 def test_staple_scale_result_tables_in_the_readmes_are_the_json_numbers():
@@ -1211,7 +1212,7 @@ def test_readme_physical_section_states_the_pinned_inputs_the_scales_and_the_pro
 
 
 # ==== posthoc
-# research/epsilon-generality/eps_posthoc.pyの確認。
+# research/eps_posthoc.pyの確認。
 #
 # SYNTHETIC: 小さな合成の入力で、周期が変わった単位の数え方・単式の誤差の2乗和・除いたときの係数のずれ・書き出しを確かめる。
 # 野球の周期の数だけ、リポジトリに保存済みの行（wave_eps_rows_1e-06.jsonl）と照らす。結論には使わない。
@@ -1422,7 +1423,7 @@ def test_render_without_changes_says_none_in_both_sections(tmp_path, staple_cli_
 
 
 # ==== random
-# research/epsilon-generality/eps_generality.py の「乱数の ε と倍率」の確認。
+# research/eps_generality.py の「乱数の ε と倍率」の確認。
 #
 # SYNTHETIC: 合成の入力で、乱数の選び方（A×10^-N の形・範囲・種で決まること）、基準値のつなぎ方、乱数の ε を足したときの判定と書き出しを確かめる。
 # 結論には使わない。
@@ -1432,7 +1433,7 @@ def test_render_without_changes_says_none_in_both_sections(tmp_path, staple_cli_
 # どの種でも成り立つ性質だけを確かめている（種によって通ったり落ちたりする確認は置かない）。
 
 
-random_spec = importlib.util.spec_from_file_location("eps_generality", DIR / "eps_generality.py")
+random_spec = importlib.util.spec_from_file_location("eps_generality", SCRIPTS / "eps_generality.py")
 random_gen = importlib.util.module_from_spec(random_spec)
 sys.modules["eps_generality"] = random_gen
 random_spec.loader.exec_module(random_gen)
@@ -1761,7 +1762,7 @@ def test_readme_states_the_random_ranges_and_the_threshold_rule():
 
 
 # ==== range
-# research/epsilon-generality/eps_posthoc.pyの確認。
+# research/eps_posthoc.pyの確認。
 #
 # SYNTHETIC: 組み立てた行で、収まった単位・消えた単位・始まりで落ち着く単位の数え方、足し合わせ、すべてが収まる最大の ε、乱数の選び方の重み、
 # 小さな合成の入力での書き出し（同じ入力なら同じバイト）を確かめる。結論には使わない。
@@ -2076,7 +2077,7 @@ def test_main_refuses_a_bad_range_before_doing_anything(tmp_path, flags):
 
 
 def _load(name, file):
-    spec = importlib.util.spec_from_file_location(name, DIR / file)
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / file)
     mod = importlib.util.module_from_spec(spec)
     sys.modules[name] = mod
     spec.loader.exec_module(mod)
@@ -2507,7 +2508,7 @@ def test_the_only_criterion_not_met_is_the_known_hand_set_epsilon_c2_in_the_stap
 
 
 # ==== window
-# research/epsilon-generality/eps_posthoc.py の window_crossingの確認。
+# research/eps_posthoc.py の window_crossingの確認。
 #
 # SYNTHETIC: 組み立てた関数・小さな合成の系列で、二分・60 点の並び・許容の差し替えと戻し・窓の取り出し・誤差の2乗和・書き出しが
 # 約束どおりに動くことを確かめる。実データの結果（予想に当たったか）はここでは確かめない（結論には使わない）。

@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/situation-transition/situation_transition_math.py"
+SCRIPT = ROOT / "research/situation_transition_math.py"
 
 
 class SituationTransitionTests(unittest.TestCase):

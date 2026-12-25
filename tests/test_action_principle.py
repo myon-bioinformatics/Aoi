@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/action-principle/action_principle_math.py"
+SCRIPT = ROOT / "research/action_principle_math.py"
 
 
 class ActionPrincipleTests(unittest.TestCase):

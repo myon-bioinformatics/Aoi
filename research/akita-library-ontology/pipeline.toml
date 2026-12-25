@@ -11,15 +11,15 @@ sha = "8b048c9eb60054536d082ed0417805d1a1fbe237460b421932ea40c642387cec"
 
 [[step]]
 name = "observe"
-run = ["python", "-S", "research/akita-library-ontology/observe.py", "--cache", "{cache}", "--sha256", "{sha}", "--dataset-dir", "{out}"]
+run = ["python", "-S", "research/observe.py", "--cache", "{cache}", "--sha256", "{sha}", "--dataset-dir", "{out}"]
 outputs = ["{out}/{sha}.jsonl", "{out}/{sha}.manifest.json"]
 
 [[step]]
 name = "project"
-run = ["python", "-S", "research/akita-library-ontology/project.py", "{out}/{sha}.jsonl", "--output", "{out}/graph.json"]
+run = ["python", "-S", "research/project.py", "{out}/{sha}.jsonl", "--output", "{out}/graph.json"]
 outputs = ["{out}/graph.json"]
 
 [[step]]
 name = "evaluate"
-run = ["python", "-S", "research/akita-library-ontology/evaluate.py", "{out}/{sha}.jsonl", "{out}/graph.json", "--output-dir", "{out}"]
+run = ["python", "-S", "research/akita_library_ontology_evaluate.py", "{out}/{sha}.jsonl", "{out}/graph.json", "--output-dir", "{out}"]
 outputs = ["{out}/evaluation.json", "{out}/queries.json", "{out}/statements.nt", "{out}/impact.md"]

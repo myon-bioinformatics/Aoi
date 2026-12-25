@@ -1,6 +1,6 @@
 """ε の一般性の、事後の確かめ（eps_generality.py の判定の後に、結果を見てから足した問い。判定は変えない）。
 
-    uv run --locked python research/epsilon-generality/eps_posthoc.py <処理> [その処理の引数]
+    uv run --locked python research/eps_posthoc.py <処理> [その処理の引数]
 
 処理:
   boundary_forms   境の上の単位の式の形
@@ -38,12 +38,12 @@ eps_generality.py を走らせたあと、基準 C2（窓 12 か月・ε=1e-3）
   5. 境界でない単位のうち ε=1e-3 / 1e-6 で選ばれる式が変わった単位について、今のコードで選ばれた式・ε の式・減衰しない式の誤差の2乗和を並べる
 
 使い方（リポジトリの直下から）:
-  uv run --locked python research/epsilon-generality/eps_posthoc.py boundary_forms \\
+  uv run --locked python research/eps_posthoc.py boundary_forms \\
       --csv research/staple-price-survey/staple_survey_vertical.csv --outdir out --repo .
 """
 
-HERE = Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("eps_generality", HERE / "eps_generality.py")
+HERE = Path(__file__).resolve().parent / "epsilon-generality"
+_spec = importlib.util.spec_from_file_location("eps_generality", Path(__file__).resolve().parent / "eps_generality.py")
 gen = importlib.util.module_from_spec(_spec)
 sys.modules["eps_generality"] = gen
 _spec.loader.exec_module(gen)
@@ -182,7 +182,7 @@ def boundary_forms_analyse(sa, mod, series: dict, repo: Path) -> dict:
 
 def boundary_forms_render(res: dict) -> str:
     L = ["# 事後の確認: 境界の単位で、ε の大きさによって周期が変わるか", "",
-         "**登録した基準の外**。[eps_generality.py](../eps_generality.py) の結果で C2（窓 12 か月、ε=1e-3）を満たさなかった 1 窓の原因を、結果を見たあとに調べたもの。", "",
+         "**登録した基準の外**。[eps_generality.py](../../eps_generality.py) の結果で C2（窓 12 か月、ε=1e-3）を満たさなかった 1 窓の原因を、結果を見たあとに調べたもの。", "",
          "## 境界の単位の周期", "", "| 窓の長さ | 境界の単位 | 周期ごとの数 | 周期が ε=1e-9 と違う（ε=1e-3 / 1e-6） | その単位を除いた係数のずれの最大（ε=1e-3 / 1e-6） |", "|---|---|---|---|---|"]
     for n, d in res["by_n"].items():
         per = "、".join(f"{p:g}: {c}" for p, c in d["periods"].items())
@@ -270,7 +270,7 @@ NIC の窓は他の窓と分けられない（MDA の窓が 8×10^-4 から動�
 結論の範囲: この 3 窓（主食価格 2 つ、物理量 1 つ）についてだけ。ε の上限や EPS_WAVE_TIE の値は決めない。
 
 使い方（リポジトリの直下から。入力が無い窓は飛ばす）:
-  uv run --locked python research/epsilon-generality/eps_posthoc.py window_crossing \\
+  uv run --locked python research/eps_posthoc.py window_crossing \\
       --staple-csv research/staple-price-survey/staple_survey_vertical.csv [--physical-monthly-csv physical_monthly_vertical.csv] \\
       --outdir out/crossing --repo .
 """
@@ -391,7 +391,7 @@ def fmt_form(f) -> str:
 
 def window_crossing_render(res: dict) -> str:
     L = ["# 式が変わる ε を窓ごとに細かく探す（事後。登録した基準の外）", "",
-         "予想は [eps_posthoc.py の window_crossing](../../eps_posthoc.py) の冒頭に、走らせる前に書いたもの。"
+         "予想は [eps_posthoc.py の window_crossing](../../../eps_posthoc.py) の冒頭に、走らせる前に書いたもの。"
          "二分は ε の対数で、0.1% の幅で挟む。許容は EPS_WAVE_TIE（今は 1e-12）を ×10^±3 に変えて繰り返したもの。", ""]
     if res["skipped"]:
         L += [f"入力が無くて飛ばした窓: {'、'.join(res['skipped'])}", ""]
@@ -446,7 +446,7 @@ EPS_LADDER_DOC = """ε を 1e-4〜1/100 の梯子で動かし、C2 の基準を�
 「超える」の基準は、登録した値と README の延長（eps_generality.threshold）。梯子は種に依らない固定の並び。
 
 使い方（リポジトリの直下から）:
-  uv run --locked python research/epsilon-generality/eps_posthoc.py eps_ladder \\
+  uv run --locked python research/eps_posthoc.py eps_ladder \\
       --csv research/staple-price-survey/staple_survey_vertical.csv --outdir out/ladder/staple --repo .
   （物理量は --profile physical-monthly / physical-daily）
 """
@@ -455,7 +455,7 @@ MAX_LISTED = 20                                                                 
 
 
 def load_gen():
-    spec = importlib.util.spec_from_file_location("eps_generality", HERE / "eps_generality.py")
+    spec = importlib.util.spec_from_file_location("eps_generality", Path(__file__).resolve().parent / "eps_generality.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules["eps_generality"] = mod
     spec.loader.exec_module(mod)
@@ -558,7 +558,7 @@ EPS_WAVE_SOLVE は基準の格子だけで決まり y によらないので、�
   どちらも基準ではない。(b') が通っても言えるのは「この許容が、この入力で動きの原因の全部だった」までで、直し方は決めない。
 
 使い方（リポジトリの直下から。3 つのうち 1 つ以上を指定する）:
-  uv run --locked python research/epsilon-generality/eps_posthoc.py scale_tolerance \\
+  uv run --locked python research/eps_posthoc.py scale_tolerance \\
       --monthly-csv out/physical/physical_monthly_vertical.csv --daily-csv out/physical/physical_daily_vertical.csv \\
       --staple-csv research/staple-price-survey/staple_survey_vertical.csv \\
       --outdir out/posthoc --repo .
@@ -603,7 +603,7 @@ def fmt(v) -> str:
 
 def scale_tolerance_render(res: dict) -> str:
     L = ["# 値の単位を変えたときの許容の確認（事後。登録した基準の外）", "",
-         "予想は [eps_posthoc.py の scale_tolerance](../eps_posthoc.py) の冒頭に、走らせる前に書いたもの。"
+         "予想は [eps_posthoc.py の scale_tolerance](../../eps_posthoc.py) の冒頭に、走らせる前に書いたもの。"
          "倍率 1 が基準。「式が変わった」は選ばれる（減衰, 周期）が倍率 1 と違う単位の数。", ""]
     for kind, label, _ in KINDS:
         if kind not in res:
@@ -664,7 +664,7 @@ MODE（inside = LO 以上 HI 以下、above = HI より大きい、below = LO �
 --random-eps K を付けると、その側から ε を乱数で K 個選んで格子に足す（--coef-seed で種）。付けなければ出力は今までと同じ。
 
 使い方（リポジトリの直下から）:
-  uv run --locked python research/epsilon-generality/eps_posthoc.py range_profile \\
+  uv run --locked python research/eps_posthoc.py range_profile \\
       --csv research/staple-price-survey/staple_survey_vertical.csv --outdir out/range/staple --repo .
   別のデータは --csv に縦持ちの CSV、--prefix に変数名の頭、--cadence に month か day（--profile の代わり）。
 """

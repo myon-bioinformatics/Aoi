@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/nautilus-triad/nautilus_triad_math.py"
+SCRIPT = ROOT / "research/nautilus_triad_math.py"
 
 
 class NautilusTriadTests(unittest.TestCase):

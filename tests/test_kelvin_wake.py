@@ -10,7 +10,7 @@ import aoi_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/kelvin-wake/kelvin_wake_math.py"
+SCRIPT = ROOT / "research/kelvin_wake_math.py"
 SSIS = aoi_paths.ssis_root()
 
 

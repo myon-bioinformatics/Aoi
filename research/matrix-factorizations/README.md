@@ -12,5 +12,5 @@ Matheorems の「Four ways to split a matrix」から取り出した恒等式。
 分解は PythDRagoras の `lu` / `qr` / `cholesky` / `svd` を呼ぶ。この周期は恒等式の判定だけを置き、同じ分解を手元に持たない。アニメーションは書かない。
 
 ```sh
-python3 -S research/matrix-factorizations/matrix_factorizations_math.py --check
+python3 -S research/matrix_factorizations_math.py --check
 ```

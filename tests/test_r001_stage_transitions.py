@@ -5,7 +5,7 @@ import sys
 
 
 def test_stage_transition_research_suite():
-    research = Path(__file__).resolve().parents[1] / "research/gpt-r001-score-allocation"
+    research = Path(__file__).resolve().parents[1] / "research"
     result = subprocess.run(
         [sys.executable, "-E", "-BS", "-m", "unittest", "-q", "test_stage_transitions"],
         cwd=research,

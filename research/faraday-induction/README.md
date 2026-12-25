@@ -37,13 +37,13 @@ X [@cosmosarcive](https://x.com/cosmosarcive/status/2134148468969025800) のフ�
 ## 再現
 
 ```sh
-python3 -S research/faraday-induction/faraday_induction_math.py --check
+python3 -S research/faraday_induction_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `c85112f08787e801503bde4afd5485b506240596` (PR #316 merge):
 
 ```sh
-python3 -S research/faraday-induction/faraday_induction_math.py \
+python3 -S research/faraday_induction_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

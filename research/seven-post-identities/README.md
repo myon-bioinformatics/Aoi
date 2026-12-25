@@ -13,6 +13,6 @@
 閉形式は SciSeqInfSuites。確率・視覚・シナプスの順序に、新しい物理閉形式は置かない。
 
 ```sh
-python3 -S research/seven-post-identities/seven_post_math.py --check
-python3 -S research/seven-post-identities/seven_post_math.py --check --ssis /path/to/SciSeqInfSuites
+python3 -S research/seven_post_math.py --check
+python3 -S research/seven_post_math.py --check --ssis /path/to/SciSeqInfSuites
 ```

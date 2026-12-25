@@ -85,7 +85,7 @@ N = 24 の窓での C2 の最大ずれ（基準の ε=1e-9 との相対）。C1 
 
 ## 式が変わる ε を窓ごとに探した確認（表 5。事後。登録した基準の外）
 
-事後の梯子（表 4）で、ε を上げると選ばれる式が変わった単位は 3 つだけでした（主食価格の MDA の小麦粉と NIC の米、物理量の月次の Mauna Loa）。この 3 窓について、梯子の隣り合う 2 点の間を ε の対数で二分し、式が変わる ε（ε\*）を 0.1% の幅で挟みました。許容 `EPS_WAVE_TIE` を ×10^±3 にして繰り返し、梯子の下の点から 1/100 までを ε の対数で 60 点に分けた並びで式が戻って変わらないかと、ε\* を挟む 2 点で 2 つの式の誤差の2乗和がどれだけ違うかも見ています。予想 (a)〜(e) は [eps_posthoc.py の window_crossing](../eps_posthoc.py) の冒頭に、**走らせる前に**書いて push してから走らせました（commit 65f8ce8）。窓は梯子の結果を見て選んだもので、無作為ではありません。基準はなく、ε の値や `EPS_WAVE_TIE` をどうするかは決めません。
+事後の梯子（表 4）で、ε を上げると選ばれる式が変わった単位は 3 つだけでした（主食価格の MDA の小麦粉と NIC の米、物理量の月次の Mauna Loa）。この 3 窓について、梯子の隣り合う 2 点の間を ε の対数で二分し、式が変わる ε（ε\*）を 0.1% の幅で挟みました。許容 `EPS_WAVE_TIE` を ×10^±3 にして繰り返し、梯子の下の点から 1/100 までを ε の対数で 60 点に分けた並びで式が戻って変わらないかと、ε\* を挟む 2 点で 2 つの式の誤差の2乗和がどれだけ違うかも見ています。予想 (a)〜(e) は [eps_posthoc.py の window_crossing](../../eps_posthoc.py) の冒頭に、**走らせる前に**書いて push してから走らせました（commit 65f8ce8）。窓は梯子の結果を見て選んだもので、無作為ではありません。基準はなく、ε の値や `EPS_WAVE_TIE` をどうするかは決めません。
 
 入力は主食価格の `staple_survey_vertical.csv`（SHA-256 `7ef5a8374f237609395b890b5b3fa4bae28e8509fb4ba9ca0ee5e0a884c70d22`）と物理量の月次 `physical_monthly_vertical.csv`（`4f18c60d52e26f1ec84496619ee2aa656ae0e3994373064c8be78fd150ceefc9`。[results-physical/physical_manifest.json](../results-physical/physical_manifest.json) と一致）。
 
@@ -114,7 +114,7 @@ N = 24 の窓での C2 の最大ずれ（基準の ε=1e-9 との相対）。C1 
 限界: 窓は梯子で動いた 3 つだけで、ε\* はこの窓のこの値の数字です（定数ではありません）。主食価格 2 窓（12 点）と物理量 1 窓（48 点）で、日次や 24 点の窓は動いた単位がなく、見ていません。再現:
 
 ```sh
-uv run --locked python research/epsilon-generality/eps_posthoc.py window_crossing --staple-csv research/staple-price-survey/staple_survey_vertical.csv --physical-monthly-csv out/physical/physical_monthly_vertical.csv --outdir out/crossing --repo .
+uv run --locked python research/eps_posthoc.py window_crossing --staple-csv research/staple-price-survey/staple_survey_vertical.csv --physical-monthly-csv out/physical/physical_monthly_vertical.csv --outdir out/crossing --repo .
 ```
 
 ## 値の単位を変えたとき（表 3。報告だけで基準はない）
@@ -229,24 +229,24 @@ uv run --locked python research/epsilon-generality/eps_posthoc.py window_crossin
 ## 再現
 
 ```sh
-uv run --locked python research/epsilon-generality/eps_generality.py --csv research/staple-price-survey/staple_survey_vertical.csv \
+uv run --locked python research/eps_generality.py --csv research/staple-price-survey/staple_survey_vertical.csv \
     --random-eps 10 --random-scales 10 --coef-seed 18750922 --outdir out/random/staple --repo .
-uv run --locked python research/epsilon-generality/eps_generality.py --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly \
+uv run --locked python research/eps_generality.py --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly \
     --random-eps 10 --random-scales 10 --coef-seed 18750922 --outdir out/random/monthly --repo .
-uv run --locked python research/epsilon-generality/eps_generality.py --csv out/physical/physical_daily_vertical.csv --profile physical-daily \
+uv run --locked python research/eps_generality.py --csv out/physical/physical_daily_vertical.csv --profile physical-daily \
     --random-eps 10 --random-scales 10 --coef-seed 18750922 --outdir out/random/daily --repo .
-uv run --locked python research/epsilon-generality/eps_posthoc.py eps_ladder --csv research/staple-price-survey/staple_survey_vertical.csv --outdir out/random/staple --repo .
-uv run --locked python research/epsilon-generality/eps_posthoc.py eps_ladder --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly --outdir out/random/monthly --repo .
-uv run --locked python research/epsilon-generality/eps_posthoc.py eps_ladder --csv out/physical/physical_daily_vertical.csv --profile physical-daily --outdir out/random/daily --repo .
+uv run --locked python research/eps_posthoc.py eps_ladder --csv research/staple-price-survey/staple_survey_vertical.csv --outdir out/random/staple --repo .
+uv run --locked python research/eps_posthoc.py eps_ladder --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly --outdir out/random/monthly --repo .
+uv run --locked python research/eps_posthoc.py eps_ladder --csv out/physical/physical_daily_vertical.csv --profile physical-daily --outdir out/random/daily --repo .
 ```
 
 ε が動いた範囲の記録（別のデータにも使える。`--prefix` と `--cadence` で変数と刻みを指定する）:
 
 ```sh
-uv run --locked python research/epsilon-generality/eps_posthoc.py range_profile --csv research/staple-price-survey/staple_survey_vertical.csv --outdir out/random/staple --repo .
-uv run --locked python research/epsilon-generality/eps_posthoc.py range_profile --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly --outdir out/random/monthly --repo .
-uv run --locked python research/epsilon-generality/eps_posthoc.py range_profile --csv out/physical/physical_daily_vertical.csv --profile physical-daily --outdir out/random/daily --repo .
-uv run --locked python research/epsilon-generality/eps_posthoc.py range_profile --csv <縦持ちの CSV> --prefix <変数名の頭> --cadence month --outdir out/range/<名前> --repo .
+uv run --locked python research/eps_posthoc.py range_profile --csv research/staple-price-survey/staple_survey_vertical.csv --outdir out/random/staple --repo .
+uv run --locked python research/eps_posthoc.py range_profile --csv out/physical/physical_monthly_vertical.csv --profile physical-monthly --outdir out/random/monthly --repo .
+uv run --locked python research/eps_posthoc.py range_profile --csv out/physical/physical_daily_vertical.csv --profile physical-daily --outdir out/random/daily --repo .
+uv run --locked python research/eps_posthoc.py range_profile --csv <縦持ちの CSV> --prefix <変数名の頭> --cadence month --outdir out/range/<名前> --repo .
 ```
 
 

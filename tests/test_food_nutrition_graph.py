@@ -9,12 +9,7 @@ from pathlib import Path
 import pytest
 
 
-MODULE_PATH = (
-    Path(__file__).resolve().parents[1]
-    / "research"
-    / "food-nutrition-graph"
-    / "nutrition_graph.py"
-)
+MODULE_PATH = Path(__file__).resolve().parents[1] / "research" / "nutrition_graph.py"
 SPEC = importlib.util.spec_from_file_location("food_nutrition_graph", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 graph = importlib.util.module_from_spec(SPEC)

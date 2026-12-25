@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/six-dof-rigid-body/six_dof_rigid_body_math.py"
+SCRIPT = ROOT / "research/six_dof_rigid_body_math.py"
 
 
 class SixDofRigidBodyTests(unittest.TestCase):

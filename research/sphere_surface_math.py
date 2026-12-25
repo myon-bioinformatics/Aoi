@@ -114,7 +114,7 @@ def midpoint_surface_integral(fn, radius: float, *, panels: int = PANELS) -> flo
 
 
 def integral_types_i5_flux_error() -> float:
-    path = Path(__file__).resolve().parents[1] / "integral-types" / "integral_types_math.py"
+    path = Path(__file__).resolve().parent / "integral_types_math.py"
     loaded = runpy.run_path(str(path))
     return float(loaded["unit_row"]()["flux_error"])
 

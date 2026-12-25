@@ -26,7 +26,7 @@ X [@bamitav](https://x.com/bamitav/status/2133819792561971488) の 8 アーキ�
 ## 再現
 
 ```sh
-python3 -S research/neural-architectures/neural_architectures_math.py --check
+python3 -S research/neural_architectures_math.py --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

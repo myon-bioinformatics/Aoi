@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/vector-derivatives/vector_derivatives_math.py"
+SCRIPT = ROOT / "research/vector_derivatives_math.py"
 
 
 class VectorDerivativesTests(unittest.TestCase):

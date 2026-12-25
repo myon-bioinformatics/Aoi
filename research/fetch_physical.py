@@ -5,7 +5,7 @@ README.md の「物理量の確認」に書いた 3 つのファイルだけを�
 結果（走らせたあとの数）は見ずに、走らせる前に決めた入力。ε の値には関わらない。
 
 使い方（リポジトリの直下から）:
-  uv run --locked python research/epsilon-generality/fetch_physical.py --raw-dir /tmp/physraw --outdir /tmp/physical --download
+  uv run --locked python research/fetch_physical.py --raw-dir /tmp/physraw --outdir /tmp/physical --download
 書き出すもの: physical_monthly_vertical.csv（CO2・全球気温偏差の月次）、physical_daily_vertical.csv（シアトル・ニューヨークの日次気象）、
 physical_manifest.json（入力の URL・sha256、出力の行数・sha256）。--download を付けなければ、--raw-dir にあるファイルを読む。
 """
@@ -20,7 +20,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from aoi_paths import load_cli_args

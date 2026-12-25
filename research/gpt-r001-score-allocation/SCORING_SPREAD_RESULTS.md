@@ -55,9 +55,9 @@
 ## 再実行
 
 ```sh
-python research/gpt-r001-score-allocation/analyses.py scoring_spread
-python research/gpt-r001-score-allocation/fetch.py inning_pilot --fetch
-python -m unittest discover -s research/gpt-r001-score-allocation -p 'test_*.py'
+python research/analyses.py scoring_spread
+python research/fetch.py inning_pilot --fetch
+python -m unittest discover -s research -p 'test_*.py'
 ```
 
 イニング試行はキャッシュがあれば `--fetch` なしで再解析できる。出力は `outputs/scoring_spread.json` と `outputs/inning_pilot_receipt.json`。

@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/billiard-unfolding/billiard_unfolding_math.py"
+SCRIPT = ROOT / "research/billiard_unfolding_math.py"
 
 
 class BilliardUnfoldingTests(unittest.TestCase):

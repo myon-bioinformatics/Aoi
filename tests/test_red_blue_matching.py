@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/red-blue-matching/red_blue_matching_math.py"
+SCRIPT = ROOT / "research/red_blue_matching_math.py"
 MATH = runpy.run_path(str(SCRIPT))
 
 

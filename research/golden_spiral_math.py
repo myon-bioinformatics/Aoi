@@ -78,7 +78,7 @@ def logarithmic_curvature(theta: float, *, a: float = 1.0, k: float = GOLDEN_K) 
 
 def fresnel_fs3_curvature_error() -> float:
     """Reuse research/fresnel-spiral FS3; do not rewrite that package."""
-    path = Path(__file__).resolve().parents[1] / "fresnel-spiral" / "fresnel_spiral_math.py"
+    path = Path(__file__).resolve().parent / "fresnel_spiral_math.py"
     loaded = runpy.run_path(str(path))
     return float(loaded["unit_row"]()["curvature_error"])
 

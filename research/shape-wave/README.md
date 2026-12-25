@@ -14,6 +14,6 @@ Math Pulse の「Every Shape Hides A Wave」から取り出した変換。測定
 計算の所有者は Aoi `triglib.periodic_trace` / `polar_trace`。形は DragoWing の `spatial_figure` が等尺で描き、波は `series_figure` が描く。どちらも渡された標本を描くだけで、曲線を計算し直さない。`series_figure` だけで形を描くと、軸の比が揃わず円が楕円になる。
 
 ```sh
-python3 -S research/shape-wave/shape_wave_math.py --check
-python3 -S research/shape-wave/shape_wave_math.py --check --draw /tmp/shape-wave
+python3 -S research/shape_wave_math.py --check
+python3 -S research/shape_wave_math.py --check --draw /tmp/shape-wave
 ```

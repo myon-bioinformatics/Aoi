@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/matrix-factorizations/matrix_factorizations_math.py"
+SCRIPT = ROOT / "research/matrix_factorizations_math.py"
 
 
 class MatrixFactorizationTests(unittest.TestCase):

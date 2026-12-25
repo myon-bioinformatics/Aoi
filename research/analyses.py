@@ -1,6 +1,6 @@
 """R001 の集計（試合の観測から、得点の配分・回ごとの特徴・優勝の決まる時期などを数える。記述）。
 
-    python research/gpt-r001-score-allocation/analyses.py <処理> [その処理の引数]
+    python research/analyses.py <処理> [その処理の引数]
 
 処理: analyze, batting_prediction, batting_size, clinch_interval, compare_external, early_scoring, game_state, home_away, hypothesis_followup, inning_cutoff, inning_features, inning_placement, iso_counterexamples, late_reaction, loss_tail, matched_comeback, preclinch_dates, preclinch_flow, run_loss_tail, same_score, scoring, scoring_spread
 
@@ -29,7 +29,7 @@ from itertools import product
 from pathlib import Path
 from statistics import mean, median, pvariance
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent / "gpt-r001-score-allocation"
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(ROOT / "sakanalytics"), str(ROOT / "pythdragoras")]
 
@@ -156,7 +156,7 @@ def analyze_main(argv=None):
     ap.add_argument("--replicates", type=int, default=4000)
     ap.add_argument("--seed", type=int, default=20261003)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--verification", type=Path, default=Path(__file__).parent / "outputs/official_verification.json")
+    ap.add_argument("--verification", type=Path, default=HERE / "outputs/official_verification.json")
     args = ap.parse_args(argv)
     if args.replicates < 2:
         ap.error("at least two replicates required")
@@ -200,7 +200,7 @@ def analyze_main(argv=None):
               "team_seasons": len(grouped), "games_sha256": analyze_sha(args.games),
               "dataset_manifest_sha256": analyze_sha(meta_path), "script_sha256": analyze_sha(__file__),
               "verification_sha256": analyze_sha(args.verification),
-              "protocol_sha256": analyze_sha(Path(__file__).with_name("PROTOCOL.md")),
+              "protocol_sha256": analyze_sha(HERE / "PROTOCOL.md"),
               "lag_correlations_descriptive_only": lag,
               "note": "Exploratory reference distributions; no causal or significance claim."}
     (args.out / "summary.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
@@ -881,7 +881,7 @@ def compare_external_main():
               'checks': checks,
               'negative_pythagorean_residual_years': [y for y, v in values.items() if v['pythW_diff'] < 0],
               'not_checked': ['inning trajectories', '2026', 'all-team ranks', 'standardized differences', 'official rank tie-breaks']}
-    target = Path(__file__).parent / 'outputs/external_comparison.json'
+    target = HERE / 'outputs/external_comparison.json'
     target.write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
     print(json.dumps(result, ensure_ascii=False, indent=2))
 

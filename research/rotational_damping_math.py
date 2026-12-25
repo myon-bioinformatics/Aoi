@@ -83,14 +83,14 @@ def omega_dot_closed(t: float, *, omega0: float, b: float, inertia: float) -> fl
 
 def kirchhoff_k4_ode_error() -> float:
     """Reuse research/kirchhoff-linear K4; do not duplicate the RC identity."""
-    path = Path(__file__).resolve().parents[1] / "kirchhoff-linear" / "kirchhoff_math.py"
+    path = Path(__file__).resolve().parent / "kirchhoff_math.py"
     loaded = runpy.run_path(str(path))
     return float(loaded["unit_row"]()["rc_ode_error"])
 
 
 def golden_self_similarity_error() -> float:
     """Reuse research/golden-spiral GS4. Self-similarity is independent of b."""
-    path = Path(__file__).resolve().parents[1] / "golden-spiral" / "golden_spiral_math.py"
+    path = Path(__file__).resolve().parent / "golden_spiral_math.py"
     loaded = runpy.run_path(str(path))
     return float(loaded["unit_row"]()["similarity_error"])
 

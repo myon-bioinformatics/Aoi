@@ -23,13 +23,13 @@ X [@mathemetica](https://x.com/mathemetica/status/2133888977421910273) の Six D
 ## 再現
 
 ```sh
-python3 -S research/six-dof-rigid-body/six_dof_rigid_body_math.py --check
+python3 -S research/six_dof_rigid_body_math.py --check
 ```
 
 Sibling SciSeqInfSuites に `ssislib/rigid_body_6dof_reference.py` があるときだけ物理残差も見る:
 
 ```sh
-python3 -S research/six-dof-rigid-body/six_dof_rigid_body_math.py \
+python3 -S research/six_dof_rigid_body_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

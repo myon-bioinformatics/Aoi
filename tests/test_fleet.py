@@ -292,9 +292,9 @@ def test_full_schedule_lanes_use_one_synchronized_checkout_and_dependency_resolu
         assert "needs.follow-main.result == 'success'" in job
         assert "github.event.schedule == '0 7 * * *'" in job
         assert "ref: ${{ github.event_name != 'schedule' && github.sha || needs.follow-main.outputs.result-commit-sha }}" in job
-        assert "steps.checkout.outputs.commit != needs.follow-main.outputs.result-commit-sha" in job
-        assert "EXPECTED_TREE: ${{ needs.follow-main.outputs.result-tree-sha }}" in job
-        assert "git diff --exit-code" in job
+        # 🕒 The parent's shared action refuses a missing or other commit/tree (one step, the name ci_status proves).
+        assert "uses: myon-bioinformatics/myon-bioinformatics/.github/actions/scheduled-checkout@main" in job
+        assert "commit-sha: ${{ needs.follow-main.outputs.result-commit-sha }}" in job and "tree-sha: ${{ needs.follow-main.outputs.result-tree-sha }}" in job
     resolve = fleet.workflow_job(ROOT, "resolve-vendor")
     assert "queryu_sha: ${{ steps.queryu.outputs.sha }}" in resolve
     assert "repo-identity myon-bioinformatics/QueRyu --expected-id 1423051557" in resolve

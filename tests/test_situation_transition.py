@@ -25,6 +25,8 @@ class SituationTransitionTests(unittest.TestCase):
         self.assertIn("OK T1", proc.stdout)
         self.assertIn("OK T4", proc.stdout)
         self.assertIn("OK T8", proc.stdout)
+        self.assertIn("OK T9", proc.stdout)
+        self.assertIn("OK T10", proc.stdout)
 
 
 if __name__ == "__main__":

@@ -123,6 +123,22 @@ def transfer_time(nbytes: float, rate: float) -> float:
     return nbytes / rate
 
 
+def step_progress(step: int, last_step: int) -> float:
+    """Dimensionless progress ``step / last_step``. The axis is the step count."""
+    if not isinstance(step, int) or not isinstance(last_step, int) or isinstance(step, bool) or isinstance(last_step, bool):
+        raise ValueError("step and last_step must be integers")
+    if last_step <= 0 or step < 0 or step > last_step:
+        raise ValueError("step must lie on 0..last_step")
+    return step / last_step
+
+
+def inverse_duration(duration: float) -> float:
+    """Return ``1 / t`` for a positive duration. A zero duration has no rate."""
+    if duration <= 0.0:
+        raise ValueError("duration must be positive for 1/t")
+    return 1.0 / duration
+
+
 def model_seal(payload: bytes, key: bytes = MODEL_KEY) -> bytes:
     """Reversible model seal. This is not Letter Sealing and not a cipher product."""
     if not key:
@@ -179,6 +195,29 @@ def unit_row() -> dict[str, float]:
     remaining = PRINTED_BALANCE - PRINTED_FARE
     fare_error = abs(remaining - PRINTED_REMAINING) + abs(remaining + PRINTED_FARE - PRINTED_BALANCE)
 
+    # T9: with no printed timeline, the step index is the dimensionless axis.
+    step_error = 0.0
+    for order in (BOOT_ORDER, LINE_ORDER, CARD_ORDER):
+        last = len(order) - 1
+        progress = [step_progress(step, last) for step in range(last + 1)]
+        if progress[0] != 0.0 or progress[-1] != 1.0:
+            step_error = 1.0
+        if any(later <= earlier for earlier, later in zip(progress, progress[1:])):
+            step_error = 1.0
+        if walk(order)[3] != order[3] or step_progress(3, last) != 3 / last:
+            step_error = 1.0
+
+    # T10: a positive duration has rate 1/t, and doubling t halves the rate.
+    duration = transfer_time(MODEL_BYTES, MODEL_RATE_BPS)
+    rate = inverse_duration(duration)
+    inverse_error = abs(rate * duration - 1.0) + abs(inverse_duration(2.0 * duration) - 0.5 * rate)
+    try:
+        inverse_duration(0.0)
+    except ValueError:
+        pass
+    else:
+        inverse_error = 1.0
+
     return {
         "order_error": order_error,
         "skip_error": skip_error,
@@ -188,6 +227,8 @@ def unit_row() -> dict[str, float]:
         "text_error": text_error,
         "seal_error": seal_error,
         "fare_error": float(fare_error),
+        "step_error": step_error,
+        "inverse_error": inverse_error,
     }
 
 
@@ -200,6 +241,8 @@ CHECKS = (
     ("T6", "text_error", 1e-12),
     ("T7", "seal_error", 1e-12),
     ("T8", "fare_error", 1e-12),
+    ("T9", "step_error", 1e-12),
+    ("T10", "inverse_error", 1e-12),
 )
 
 

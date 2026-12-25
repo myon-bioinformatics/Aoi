@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "research" / "unitcalc"))
+sys.path.insert(0, str(ROOT / "research"))
 import unitcalc as u  # noqa: E402
 
 SEEDS = range(5)
@@ -866,7 +866,7 @@ def test_cli_names_call_survey_and_sweep(tmp_path, capsys, monkeypatch):
 
 
 def test_call_finds_the_owner_under_olnm_checkouts_without_a_path(tmp_path, capsys, monkeypatch):
-    """olnm aoi research/unitcalc/unitcalc.py --call …: OLNM_CHECKOUTS に並んだ checkout から、そのパッケージを持つ所を探す。"""
+    """olnm aoi research/unitcalc.py --call …: OLNM_CHECKOUTS に並んだ checkout から、そのパッケージを持つ所を探す。"""
     pkg = tmp_path / "SomeProvider" / "demo_olnm"
     pkg.mkdir(parents=True)
     (pkg / "__init__.py").write_text("", encoding="utf-8")
@@ -934,7 +934,7 @@ def test_sweep_of_checked_out_siblings_finds_no_difference(package):
     root = Path(os.environ.get(env, str(ROOT.parent / SIBLINGS[package])))
     if not (root / package).is_dir():
         pytest.skip("%s is not checked out (%s)" % (SIBLINGS[package], env))
-    proc = subprocess.run([sys.executable, str(ROOT / "research" / "unitcalc" / "unitcalc.py"), "--path", str(root),
+    proc = subprocess.run([sys.executable, str(ROOT / "research" / "unitcalc.py"), "--path", str(root),
                            "--sweep", package], capture_output=True, text=True, timeout=1800)
     res = json.loads(proc.stdout)
     assert proc.returncode == 0 and res["different"] == []

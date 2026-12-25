@@ -251,7 +251,10 @@ def test_show_formatting_text_and_json(tmp_path, capsys):
         as_json = json.loads(capsys.readouterr().out)
         assert na.main(["--format=toon", *argv]) in (0, 1)
         out = capsys.readouterr().out
-        assert not out.lstrip().startswith("{") and toon.parse_toon(out) == as_json
+        # The two runs read the clock separately, so "started" may fall on either side of a second boundary.
+        timeless = lambda doc: {**doc, "steps": [{k: v for k, v in step.items() if k != "started"}  # noqa: E731
+                                                 for step in doc.get("steps", [])]} if "steps" in doc else doc
+        assert not out.lstrip().startswith("{") and timeless(toon.parse_toon(out)) == timeless(as_json)
     import random
     rng = random.Random()
     values = [rng.randint(1, 9) * 10 ** -rng.randint(1, 12) for _ in range(5)]  # 🎲 A×10^-N, not hand-picked steps

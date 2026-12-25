@@ -193,7 +193,7 @@
       "import_sites": 1
     },
     "ffss": {
-      "attribute_uses": 62,
+      "attribute_uses": 64,
       "attributes": {
         "BOTTLE": 1,
         "CLIMATES.items": 1,
@@ -232,13 +232,13 @@
         "somen_layout": 1,
         "steam_loop_network": 3,
         "still_network": 3,
-        "thermal_network": 2,
+        "thermal_network": 4,
         "utube": 1,
         "water_clock": 1
       },
       "by_tree": {
         "research": {
-          "attribute_uses": 62,
+          "attribute_uses": 64,
           "attributes": {
             "BOTTLE": 1,
             "CLIMATES.items": 1,
@@ -277,7 +277,7 @@
             "somen_layout": 1,
             "steam_loop_network": 3,
             "still_network": 3,
-            "thermal_network": 2,
+            "thermal_network": 4,
             "utube": 1,
             "water_clock": 1
           },
@@ -3477,7 +3477,7 @@
         "somen_layout": 1,
         "steam_loop_network": 3,
         "still_network": 3,
-        "thermal_network": 2,
+        "thermal_network": 4,
         "utube": 1,
         "water_clock": 1
       },

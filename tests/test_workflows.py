@@ -316,8 +316,8 @@ def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
     provider_gate = "matrix.lane == 'main'"
     # 🐺🎭 The gate and its evidence follow the sentinel's facts on either lane, not the lane or the diff.
     observed = "${{ !cancelled() && hashFiles('build/sentinel/sentinel-facts.json') != '' }}"
-    assert len(conditions) == 14 and sum(ran in condition for condition in conditions) == 2
-    assert conditions.count(provider_gate) == 1 and conditions.count(observed) == 2
+    assert len(conditions) == 16 and sum(ran in condition for condition in conditions) == 2
+    assert conditions.count(provider_gate) == 3 and conditions.count(observed) == 2
     assert all(condition.startswith("matrix.lane == 'main' && ") for condition in conditions
                if ran not in condition and condition not in (provider_gate, observed))
     # Aoi's Akita tests also run on selected main-lane changes; stage the
@@ -326,6 +326,14 @@ def test_main_python_lane_selects_diff_suites_and_compares_older_commands():
     assert provider_step + "\n        if: " + provider_gate + "\n" in job
     assert job.index(provider_step) < job.index("      - name: Test with JUnit")
     assert "AOI_AKITA_ONTO_ROOT: ${{ github.workspace }}/.test-deps/akita-onto" in job
+    onto_step = "      - name: Check out the pinned ONTO graph provider for the MAKIMONO library ontology"
+    catalog_step = "      - name: Check out the pinned MAKIMONO recipe catalog"
+    assert onto_step + "\n        if: " + provider_gate + "\n" in job
+    assert catalog_step + "\n        if: " + provider_gate + "\n" in job
+    assert job.index(onto_step) < job.index("      - name: Test with JUnit")
+    assert job.index(catalog_step) < job.index("      - name: Test with JUnit")
+    assert "AOI_MAKIMONO_ONTO_ROOT: ${{ github.workspace }}/.test-deps/makimono-onto" in job
+    assert "AOI_MAKIMONO_ROOT: ${{ github.workspace }}/.test-deps/makimono" in job
     assert 'python-version: "3.15"' in job
     assert 'matrix.python' not in job
     assert 'needs.changes.outputs.run_all' in job

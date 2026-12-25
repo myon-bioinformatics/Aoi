@@ -772,9 +772,9 @@
       "import_sites": 1
     },
     "onto": {
-      "attribute_uses": 9,
+      "attribute_uses": 15,
       "attributes": {
-        "Graph": 7,
+        "Graph": 13,
         "__file__": 2
       },
       "by_tree": {
@@ -789,31 +789,31 @@
           "import_sites": 2
         },
         "research": {
-          "attribute_uses": 5,
+          "attribute_uses": 11,
           "attributes": {
-            "Graph": 5
+            "Graph": 11
           },
           "dynamic_import_sites": 0,
-          "files": 2,
-          "import_sites": 2
+          "files": 3,
+          "import_sites": 3
         }
       },
       "declared": [],
       "distinct_attributes": 2,
       "dynamic_import_sites": 0,
-      "files": 4,
-      "import_sites": 4
+      "files": 5,
+      "import_sites": 5
     },
     "ontolib": {
-      "attribute_uses": 10,
+      "attribute_uses": 15,
       "attributes": {
-        "graph_algorithms": 1,
+        "graph_algorithms": 2,
         "graph_algorithms.critical_path": 2,
         "graph_algorithms.proper_coloring_count": 1,
-        "knowledgegraph": 3,
+        "knowledgegraph": 5,
         "knowledgegraph.search": 1,
         "knowledgegraph.vector_index": 1,
-        "ontology": 1
+        "ontology": 3
       },
       "by_tree": {
         "nagoyaction": {
@@ -837,23 +837,23 @@
           "import_sites": 2
         },
         "research": {
-          "attribute_uses": 5,
+          "attribute_uses": 10,
           "attributes": {
-            "graph_algorithms": 1,
+            "graph_algorithms": 2,
             "graph_algorithms.proper_coloring_count": 1,
-            "knowledgegraph": 2,
-            "ontology": 1
+            "knowledgegraph": 4,
+            "ontology": 3
           },
           "dynamic_import_sites": 0,
-          "files": 4,
-          "import_sites": 4
+          "files": 5,
+          "import_sites": 5
         }
       },
       "declared": [],
       "distinct_attributes": 7,
       "dynamic_import_sites": 0,
-      "files": 8,
-      "import_sites": 8
+      "files": 9,
+      "import_sites": 9
     },
     "ortools": {
       "attribute_uses": 2,
@@ -3619,6 +3619,28 @@
       "file": "research/gpt-r001-score-allocation/test_r001.py",
       "import_sites": 1,
       "package": "polars",
+      "tree": "research"
+    },
+    {
+      "attributes": {
+        "Graph": 6
+      },
+      "dynamic_lines": [],
+      "file": "research/makimono-library-ontology/evaluate.py",
+      "import_sites": 1,
+      "package": "onto",
+      "tree": "research"
+    },
+    {
+      "attributes": {
+        "graph_algorithms": 1,
+        "knowledgegraph": 2,
+        "ontology": 2
+      },
+      "dynamic_lines": [],
+      "file": "research/makimono-library-ontology/evaluate.py",
+      "import_sites": 1,
+      "package": "ontolib",
       "tree": "research"
     },
     {

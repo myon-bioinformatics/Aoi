@@ -1284,12 +1284,7 @@ class _EmojiObserver(HTMLParser):
         self.stack, self.rows, self.limit, self.truncated, self.skip = [], [], limit, False, 0
 
     def _path(self):
-        parts = []
-        for tag, attrs in self.stack[-4:]:
-            ident = ("#" + attrs["id"]) if attrs.get("id") else (
-                "." + attrs["class"].split()[0] if attrs.get("class", "").split() else "")
-            parts.append(tag + ident)
-        return " > ".join(parts)
+        return " > ".join(_css_step(tag, attrs) for tag, attrs in self.stack[-4:])
 
     def _context(self):
         control = next(((t, a) for t, a in reversed(self.stack)
@@ -1559,12 +1554,19 @@ def _name(node, role, ids, labels):
     return "", None
 
 
-def _path(node):
+def _css_step(tag, attrs):
+    """One path step: ``tag#id``, else ``tag.first-class``, else ``tag``."""
+    if attrs.get("id"):
+        return tag + "#" + attrs["id"]
+    classes = attrs.get("class", "").split()
+    return tag + ("." + classes[0] if classes else "")
+
+
+def _path(node, depth=4):
+    """``a > b#id > c.cls``: the node and its nearest ancestors, ``depth`` steps at most."""
     parts = []
-    while node is not None and node.tag != "#document" and len(parts) < 4:
-        ident = ("#" + node.attributes["id"]) if node.attributes.get("id") else (
-            "." + node.attributes["class"].split()[0] if node.attributes.get("class", "").split() else "")
-        parts.append(node.tag + ident)
+    while node is not None and node.tag != "#document" and len(parts) < depth:
+        parts.append(_css_step(node.tag, node.attributes))
         node = node.parent
     return " > ".join(reversed(parts))
 
@@ -2827,16 +2829,6 @@ _MARK_HOOKS = ("jsname", "jscontroller", "jsaction")
 _MARK_PATH_NUM = re.compile(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?")
 
 
-def _mark_path(node: _Element) -> str:
-    parts = []
-    while node is not None and node.tag != "#document" and len(parts) < 8:
-        ident = ("#" + node.attributes["id"]) if node.attributes.get("id") else (
-            "." + node.attributes["class"].split()[0] if node.attributes.get("class", "").split() else "")
-        parts.append(node.tag + ident)
-        node = node.parent
-    return " > ".join(reversed(parts))
-
-
 def _mark_text(node: _Element) -> str:
     parts = []
     stack = list(reversed(node.children))
@@ -2890,7 +2882,7 @@ def _marks_observe(html: str, *, url: str | None = None, max_records: int = 1000
 
     def emit(kind, node, **fields):
         counts[kind] += 1
-        bounded.add({"kind": kind, "node": indexes[node], "tag": node.tag, "path": _mark_path(node), **fields})
+        bounded.add({"kind": kind, "node": indexes[node], "tag": node.tag, "path": _path(node, 8), **fields})
 
     for node in nodes:
         hooks = _mark_hooks(node)

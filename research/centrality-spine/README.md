@@ -66,6 +66,7 @@
 - `ffss-hemoglobin` / `ffss-rabi` / `ffss-vacuum` / `ffss-joule` / `ffss-radiative` / `ffss-planet` / `ffss-runaway` / `ffss-titration`: ヘモグロビン、ラビ、真空充填、ジュール発熱、放射冷却、惑星の収支、熱暴走、滴定
 - `ffss-oldham` / `ffss-hoeken` / `ffss-cardan` / `ffss-scissor`: オルダム継手、ホーケンの四節、カルダン、二段のシザーリフト
 - `ffss-allele` / `ffss-belt` / `ffss-typewriter` / `ffss-lif` / `ffss-chain` / `ffss-rectifier` / `ffss-lattice`: 対立遺伝子、ベルト射出、タイプライタの送り、LIF、落下鎖、全波整流、格子歩行の窓
+- 残りのシミュレーション模型: 断熱ピストン、大気、回折、振り子、波動、軌道、神経、機構など、各 `*_sim` の名前付きの部分と結合
 
 媒介中心性と最短経路は ONTO。打ち切り位置の同点は残す。上位の読む順は辺ではない。届く二点だけ最短経路を取る。図は DRAgoWing。
 
@@ -73,7 +74,7 @@
 
 | id | 主張 |
 |---|---|
-| CS0 | FFSS を渡すとグラフは 161、渡さないと Aoi 側の 22 |
+| CS0 | FFSS を渡すとグラフは 252、渡さないと Aoi 側の 22 |
 | CS1 | 各グラフの上位と、上位のあいだでいちばん長い最短経路が記録と一致する |
 | CS7 | 各グラフの読む順の図を書ける |
 

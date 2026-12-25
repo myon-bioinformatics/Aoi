@@ -14,6 +14,11 @@ import argparse, math, sys
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import load_ssis  # noqa: E402
+
 
 PRINTED_G = 9.81
 SPEEDS = (6.0, 8.0, 10.0)
@@ -42,20 +47,6 @@ CHECKS = (
     ("KW2", "double_error", 1e-12),
     ("KW3", "angle_error", 1e-12),
 )
-
-
-def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
-    path = ssis_root.resolve() / "ssislib" / "kelvin_wake_reference.py"
-    if not path.is_file():
-        return None, "missing SSIS module: " + str(path)
-    parent = str(ssis_root.resolve())
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        import ssislib.kelvin_wake_reference as kelvin  # noqa: WPS433
-    except Exception as exc:  # noqa: BLE001
-        return None, f"failed to load SSIS Kelvin wake module: {exc}"
-    return kelvin, None
 
 
 def ssis_error(kelvin: Any) -> float:
@@ -95,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
         if not ok:
             failed.append(pid)
     if args.ssis is not None:
-        kelvin, reason = try_load_ssis(args.ssis)
+        kelvin, reason = load_ssis(args.ssis, "kelvin_wake_reference", label="Kelvin wake module")
         if kelvin is None:
             print("FAIL KWX " + (reason or "SSIS unavailable"), file=sys.stderr)
             failed.append("KWX")

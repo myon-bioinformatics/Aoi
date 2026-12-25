@@ -13,6 +13,11 @@ import argparse, math, sys
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import load_ssis  # noqa: E402
+
 
 def unit_row() -> dict[str, float]:
     daughter_mass = 241 - 4
@@ -41,20 +46,6 @@ CHECKS = (
     ("RS3", "label_error", 1e-12),
     ("RS4", "neutron_error", 1e-12),
 )
-
-
-def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
-    path = ssis_root.resolve() / "ssislib" / "radiation_shield_reference.py"
-    if not path.is_file():
-        return None, "missing SSIS module: " + str(path)
-    parent = str(ssis_root.resolve())
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        import ssislib.radiation_shield_reference as shield  # noqa: WPS433
-    except Exception as exc:  # noqa: BLE001
-        return None, f"failed to load SSIS radiation shield module: {exc}"
-    return shield, None
 
 
 def ssis_error(shield: Any) -> float:
@@ -98,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
         if not ok:
             failed.append(pid)
     if args.ssis is not None:
-        shield, reason = try_load_ssis(args.ssis)
+        shield, reason = load_ssis(args.ssis, "radiation_shield_reference", label="radiation shield module")
         if shield is None:
             print("FAIL RSX " + (reason or "SSIS unavailable"), file=sys.stderr)
             failed.append("RSX")

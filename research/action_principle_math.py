@@ -11,6 +11,12 @@ from __future__ import annotations
 import argparse
 import math
 import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import report_checks  # noqa: E402
 
 
 def trapz(ys: list[float], h: float) -> float:
@@ -142,23 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--panels", type=int, default=512)
     args = parser.parse_args(argv)
     row = unit_row(panels=args.panels)
-    failed = []
-    for pid, col, limit, op in CHECKS:
-        value = row[col]
-        if op == "<":
-            ok = value < limit
-        elif op == "==":
-            ok = value == limit
-        else:
-            ok = value > limit
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g}, op {op})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, CHECKS, check=args.check)
 
 
 if __name__ == "__main__":

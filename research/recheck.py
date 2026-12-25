@@ -35,7 +35,7 @@ from analyses import EX_DATAERR, EX_NOINPUT, digest, HERE, INNING_FEATURES_CL as
 CLINCH_INTERVAL_DOC = """Cross-check the new split against previously verified full-season aggregates."""
 
 
-def clinch_interval_main(argv=None):
+def clinch_interval(argv=None):
     p=argparse.ArgumentParser(description=CLINCH_INTERVAL_DOC)
     p.add_argument('--result',type=Path,required=True);p.add_argument('--prior-dir',type=Path,required=True)
     a=p.parse_args(argv);d=json.loads(a.result.read_text());early=json.loads((a.prior_dir/'early_scoring.json').read_text());late=json.loads((a.prior_dir/'late_reaction.json').read_text())
@@ -71,18 +71,12 @@ def clinch_interval_main(argv=None):
     print(json.dumps({'checks':checks,'all_match':True}))
 
 
-def clinch_interval(argv=None):
-    """verify_clinch_interval.py の入口（説明は CLINCH_INTERVAL_DOC）。
-    """
-    clinch_interval_main(argv)
-
-
 # ==== cutoff_independent
 
 CUTOFF_INDEPENDENT_DOC = """Independent CSV-off-row replay of cutoff counts (does not import main/helper)."""
 
 
-def cutoff_independent_main(argv=None):
+def cutoff_independent(argv=None):
     ap=argparse.ArgumentParser(description=CUTOFF_INDEPENDENT_DOC)
     ap.add_argument('--innings',type=Path,required=True)
     ap.add_argument('--result',type=Path,required=True)
@@ -148,18 +142,12 @@ def cutoff_independent_main(argv=None):
     print(f'Independent replay: {checked} cells / {checked*13} integer values and 312 walkoff venue aggregates match')
 
 
-def cutoff_independent(argv=None):
-    """verify_cutoff_independent.py の入口（説明は CUTOFF_INDEPENDENT_DOC）。
-    """
-    cutoff_independent_main(argv)
-
-
 # ==== early_scoring
 
 EARLY_SCORING_DOC = """Independent offense-only CSV histogram replay and preceding cutoff cross-check."""
 
 
-def early_scoring_main(argv=None):
+def early_scoring(argv=None):
     p=argparse.ArgumentParser(description=EARLY_SCORING_DOC)
     for k in ['innings','result','cutoff']:p.add_argument('--'+k,type=Path,required=True)
     a=p.parse_args(argv)
@@ -211,12 +199,6 @@ def early_scoring_main(argv=None):
                 assert abs(actual['gaps'][k]-(ours[k]-expected_rate))<1e-12
             assert actual['mean_runs_rank']==1+sum(p['RF']/p['G']>ours['RF']/ours['G'] for p in pv)
     print(f'Independent direct CSV replay: {n} histograms, preceding cutoff buckets/early totals, 156 paired-seventh groups, 312 peer comparisons match')
-
-
-def early_scoring(argv=None):
-    """verify_early_scoring.py の入口（説明は EARLY_SCORING_DOC）。
-    """
-    early_scoring_main(argv)
 
 
 # ==== game_state
@@ -282,16 +264,10 @@ def game_state_verify(innings,csv_path,result_path,previous):
                 scope='independent accumulation of same shared CSV; no separate raw HTML retrieval')
 
 
-def game_state_main(argv=None):
+def game_state(argv=None):
     p=argparse.ArgumentParser(description=GAME_STATE_DOC)
     for name in ('innings','csv','result','previous','out'):p.add_argument('--'+name,type=Path,required=True)
     a=p.parse_args(argv);r=game_state_verify(a.innings,a.csv,a.result,a.previous);a.out.write_text(json.dumps(r,ensure_ascii=False,indent=2,sort_keys=True)+'\n');print(r)
-
-
-def game_state(argv=None):
-    """verify_game_state.py の入口（説明は GAME_STATE_DOC）。
-    """
-    game_state_main(argv)
 
 
 # ==== late_reaction
@@ -299,7 +275,7 @@ def game_state(argv=None):
 LATE_REACTION_DOC = """Cross-check all cutoff totals and independently replay comeback paths from CSV."""
 
 
-def late_reaction_main(argv=None):
+def late_reaction(argv=None):
     ap=argparse.ArgumentParser(description=LATE_REACTION_DOC)
     for k in ['innings','result','cutoff']:ap.add_argument('--'+k,type=Path,required=True)
     a=ap.parse_args(argv);x=json.loads(a.result.read_text());old=json.loads(a.cutoff.read_text())
@@ -386,12 +362,6 @@ def late_reaction_main(argv=None):
     print(f'Prior cutoff cross-check: {cells} cells match; independent top/bottom chronology: {len(targeted)} team-years / {checked} classification cells and {outcome_checked} outcome totals match')
 
 
-def late_reaction(argv=None):
-    """verify_late_reaction.py の入口（説明は LATE_REACTION_DOC）。
-    """
-    late_reaction_main(argv)
-
-
 # ==== matched_comeback
 
 MATCHED_COMEBACK_DOC = """Independent off-row chronological replay and direct-weight comparison check."""
@@ -458,18 +428,12 @@ def matched_comeback_verify(innings, output):
                 scope='separate CSV off-row replay and rational weighting; same source, not independent HTML acquisition')
 
 
-def matched_comeback_main(argv=None):
+def matched_comeback(argv=None):
     p=argparse.ArgumentParser(description=MATCHED_COMEBACK_DOC)
     for k in ('innings','result','out'):p.add_argument('--'+k,type=Path,required=True)
     a=p.parse_args(argv);report=matched_comeback_verify(a.innings,a.result)
     a.out.write_text(json.dumps(report,ensure_ascii=False,sort_keys=True,indent=2)+'\n')
     print(json.dumps(report,ensure_ascii=False))
-
-
-def matched_comeback(argv=None):
-    """verify_matched_comeback.py の入口（説明は MATCHED_COMEBACK_DOC）。
-    """
-    matched_comeback_main(argv)
 
 
 # ==== part5
@@ -651,7 +615,7 @@ def regression(rows):
     return out
 
 
-def part6_main(argv=None):
+def part6(argv=None):
     ap = argparse.ArgumentParser(description=PART6_DOC)
     ap.add_argument('--part5', type=Path, required=True, help='extracted Part5 directory')
     ap.add_argument('--part6', type=Path, required=True, help='original extracted Part6 directory')
@@ -683,12 +647,6 @@ def part6_main(argv=None):
     args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     print(json.dumps(dict(matched_csvs=len(matched), correlations=correlations,
                           regression_sensitivity=result['regression_sensitivity']), indent=2))
-
-
-def part6(argv=None):
-    """verify_part6.py の入口（説明は PART6_DOC）。
-    """
-    part6_main(argv)
 
 
 # ==== part7_v2
@@ -876,7 +834,7 @@ def part7_v2_verify(source, previous=None):
     return dict(schema='aoi-part7-v2-reception/1',status='aggregate_checks_passed',scope='provided half CSV; raw HTML parser not independently rerun',inputs={p:sha(source/p) for p in files},diagnostics=diagnostics,incomplete_reasons=reasons,ranges=bounds,previous=old_check,official_validation=validation,propositions=checks,counterexample_rows=counterexample_total,offense_decomposition=decomp,limitations=['min allocation is not event identification','trajectory permutation assumes within-league exchangeability','algebraic components are not causal contributions','2026 provisional; source event audit not included'])
 
 
-def part7_v2_main(argv=None):
+def part7_v2(argv=None):
     p=argparse.ArgumentParser(description=PART7_V2_DOC)
     p.add_argument('source',type=Path,help='extracted part7 directory')
     p.add_argument('--previous',type=Path,help='v1 part7 directory, optional')
@@ -886,12 +844,6 @@ def part7_v2_main(argv=None):
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(result,ensure_ascii=False,indent=2,sort_keys=True)+'\n',encoding='utf-8')
     print(json.dumps({'status':result['status'],'diagnostics':result['diagnostics']},ensure_ascii=False))
-
-
-def part7_v2(argv=None):
-    """verify_part7_v2.py の入口（説明は PART7_V2_DOC）。
-    """
-    part7_v2_main(argv)
 
 
 # ==== part7_v2_1
@@ -958,7 +910,7 @@ def part7_v2_1_verify(source, previous):
                              'original v2 report and finite z at p=1 unchanged; errata takes precedence'])
 
 
-def part7_v2_1_main(argv=None):
+def part7_v2_1(argv=None):
     p = argparse.ArgumentParser(description=PART7_V2_1_DOC)
     p.add_argument('source', type=Path)
     p.add_argument('--previous', required=True, type=Path)
@@ -968,12 +920,6 @@ def part7_v2_1_main(argv=None):
     a.output.parent.mkdir(parents=True, exist_ok=True)
     a.output.write_text(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True)+'\n')
     print(json.dumps({k:v for k,v in result.items() if k not in ('input_sha256','limitations')},ensure_ascii=False))
-
-
-def part7_v2_1(argv=None):
-    """verify_part7_v2_1.py の入口（説明は PART7_V2_1_DOC）。
-    """
-    part7_v2_1_main(argv)
 
 
 # ==== preclinch_flow
@@ -1035,16 +981,10 @@ def preclinch_flow_verify(innings, result, cells):
                 independence='same source CSV, independent aggregation; not independent raw acquisition')
 
 
-def preclinch_flow_main(argv=None):
+def preclinch_flow(argv=None):
     p=argparse.ArgumentParser(description=PRECLINCH_FLOW_DOC)
     for k in ('innings','result','cells','out'):p.add_argument('--'+k,type=Path,required=True)
     a=p.parse_args(argv);v=preclinch_flow_verify(a.innings,a.result,a.cells);a.out.write_text(json.dumps(v,indent=2)+'\n');print(v)
-
-
-def preclinch_flow(argv=None):
-    """verify_preclinch_flow.py の入口（説明は PRECLINCH_FLOW_DOC）。
-    """
-    preclinch_flow_main(argv)
 
 
 # ==== prediction_independent

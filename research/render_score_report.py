@@ -59,15 +59,14 @@ def game_state_build(x):
                   dict(id='cutoff',label='切点',options=[dict(value=str(c),label=str(c)+'回') for c in (6,7)])],default='2019|7',frames=frames)
 
 
-def game_state_main(argv=None):
-    p=argparse.ArgumentParser(description=GAME_STATE_DOC);p.add_argument('--input',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
-    a=p.parse_args(argv);a.output.write_text(render_report(game_state_build(json.loads(a.input.read_text()))))
+def render_saved(build, doc, argv=None):
+    """--input の保存集計を build で DRAgoWing のレポート仕様にし、--output へ 1 枚の HTML を書く（3 つの処理で共通）。"""
+    p=argparse.ArgumentParser(description=doc);p.add_argument('--input',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
+    a=p.parse_args(argv);a.output.write_text(render_report(build(json.loads(a.input.read_text()))))
 
 
 def game_state(argv=None):
-    """render_game_state.py の入口（説明は GAME_STATE_DOC）。
-    """
-    game_state_main(argv)
+    render_saved(game_state_build, GAME_STATE_DOC, argv)
 
 
 # ==== matched_comeback
@@ -105,16 +104,8 @@ def matched_comeback_build(result):
                 dict(id='metric',label='経過',options=[dict(value=k,label=v) for k,v in labels.items()])],frames=frames)
 
 
-def matched_comeback_main(argv=None):
-    p=argparse.ArgumentParser(description=MATCHED_COMEBACK_DOC)
-    p.add_argument('--input',required=True,type=Path);p.add_argument('--output',required=True,type=Path)
-    a=p.parse_args(argv);a.output.write_text(render_report(matched_comeback_build(json.loads(a.input.read_text()))))
-
-
 def matched_comeback(argv=None):
-    """render_matched_comeback.py の入口（説明は MATCHED_COMEBACK_DOC）。
-    """
-    matched_comeback_main(argv)
+    render_saved(matched_comeback_build, MATCHED_COMEBACK_DOC, argv)
 
 
 # ==== preclinch_flow
@@ -156,15 +147,8 @@ def preclinch_flow_build(x):
         default='no2020|7|own',frames=frames)
 
 
-def preclinch_flow_main(argv=None):
-    p=argparse.ArgumentParser(description=PRECLINCH_FLOW_DOC);p.add_argument('--input',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
-    a=p.parse_args(argv);a.output.write_text(render_report(preclinch_flow_build(json.loads(a.input.read_text()))))
-
-
 def preclinch_flow(argv=None):
-    """render_preclinch_flow.py の入口（説明は PRECLINCH_FLOW_DOC）。
-    """
-    preclinch_flow_main(argv)
+    render_saved(preclinch_flow_build, PRECLINCH_FLOW_DOC, argv)
 
 
 # ==== score_report
@@ -241,7 +225,7 @@ def build_spec(early, late):
     return dict(title='中日の得点は、いつ生まれるか',intro='序盤から6・7回までの得点と、その後の反撃を、同年の他セ5球団と比べる。初期表示は2022年・7回終了。',notes='既存の検証済み集計を可視化。2020年は参考、2026年は対象外。他5球団は分子・分母を合算。先発交代は観測していないため、回の区切りを先発・救援の効果とは解釈しない。',controls=[dict(id='year',label='年',options=[dict(value=str(y),label=str(y)+('（参考）' if y==2020 else '')) for y in range(2013,2026)]),dict(id='cutoff',label='切点',options=[dict(value=str(c),label=f'{c}回終了') for c in [6,7]])],default='2022|7',frames=frames,provenance='')
 
 
-def score_report_main(argv=None):
+def score_report(argv=None):
     parser=argparse.ArgumentParser(description=SCORE_REPORT_DOC)
     parser.add_argument('--inputs',type=Path,default=HERE / 'outputs')
     parser.add_argument('--output',type=Path,default=HERE / 'outputs'/'score_timing.html')
@@ -252,12 +236,6 @@ def score_report_main(argv=None):
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(render_report(spec),encoding='utf-8')
     print(args.output)
-
-
-def score_report(argv=None):
-    """render_score_report.py の入口（説明は SCORE_REPORT_DOC）。
-    """
-    score_report_main(argv)
 
 
 # ==== 入口

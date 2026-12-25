@@ -23,6 +23,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import load_ssis, report_checks  # noqa: E402
+
 
 DISPLAY_ONE_WATER_HITS = 0
 DISPLAY_TWO_WATER_HITS = 67
@@ -244,22 +249,6 @@ SSIS_CHECKS = (
 )
 
 
-def try_load_ssis(ssis_root: Path) -> tuple[Any | None, str | None]:
-    """Load SSIS afir_linear_bias_reference, or explain why not."""
-    root = ssis_root.resolve()
-    ref_path = root / "ssislib" / "afir_linear_bias_reference.py"
-    if not ref_path.is_file():
-        return None, f"missing SSIS module: {ref_path}"
-    parent = str(root)
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    try:
-        import ssislib.afir_linear_bias_reference as ref  # noqa: WPS433 — sibling provider
-    except Exception as exc:  # noqa: BLE001 — surface load failure as skip reason
-        return None, f"failed to load SSIS afir_linear_bias_reference: {exc}"
-    return ref, None
-
-
 def ssis_crosscheck_row(ref: Any) -> dict[str, float]:
     """Compare Aoi tilt calculus with the SSIS 1D linear-bias model.
 
@@ -378,7 +367,7 @@ def main(argv: list[str] | None = None) -> int:
     checks: list[tuple[str, str, float]] = list(CHECKS)
 
     if args.ssis is not None:
-        ref, reason = try_load_ssis(args.ssis)
+        ref, reason = load_ssis(args.ssis, "afir_linear_bias_reference")
         if reason:
             print(f"skip/partial SSIS: {reason}")
         elif ref is not None:
@@ -392,18 +381,7 @@ def main(argv: list[str] | None = None) -> int:
             if matched == 0:
                 print("skip/partial SSIS: afir_linear_bias_reference has no comparable names")
 
-    failed = []
-    for pid, col, limit in checks:
-        value = row[col]
-        ok = math.isfinite(value) and value < limit
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, checks, check=args.check)
 
 
 if __name__ == "__main__":

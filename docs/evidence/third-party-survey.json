@@ -223,8 +223,9 @@
       "import_sites": 1
     },
     "fluidlib": {
-      "attribute_uses": 9,
+      "attribute_uses": 10,
       "attributes": {
+        "epicycle_fourier_sim": 1,
         "typewriter_guide.numeric_frames": 3,
         "typewriter_guide.numeric_timeline": 3,
         "typewriter_sim": 1,
@@ -233,8 +234,9 @@
       },
       "by_tree": {
         "tests": {
-          "attribute_uses": 9,
+          "attribute_uses": 10,
           "attributes": {
+            "epicycle_fourier_sim": 1,
             "typewriter_guide.numeric_frames": 3,
             "typewriter_guide.numeric_timeline": 3,
             "typewriter_sim": 1,
@@ -242,15 +244,15 @@
             "typewriter_sim.validate_typewriter_result": 1
           },
           "dynamic_import_sites": 0,
-          "files": 1,
-          "import_sites": 4
+          "files": 2,
+          "import_sites": 5
         }
       },
       "declared": [],
-      "distinct_attributes": 5,
+      "distinct_attributes": 6,
       "dynamic_import_sites": 0,
-      "files": 1,
-      "import_sites": 4
+      "files": 2,
+      "import_sites": 5
     },
     "gradio": {
       "attribute_uses": 2,
@@ -3951,6 +3953,16 @@
       "file": "tests/test_distributions.py",
       "import_sites": 1,
       "package": "pytest",
+      "tree": "tests"
+    },
+    {
+      "attributes": {
+        "epicycle_fourier_sim": 1
+      },
+      "dynamic_lines": [],
+      "file": "tests/test_epicycle_fourier.py",
+      "import_sites": 1,
+      "package": "fluidlib",
       "tree": "tests"
     },
     {

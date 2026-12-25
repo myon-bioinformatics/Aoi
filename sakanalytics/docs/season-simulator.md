@@ -9,7 +9,7 @@ Python 3.12–3.14. Probability calculation alone runs on the standard library.
 Mathematical clinch determination uses OR-Tools.
 
 ```sh
-uv run --with-requirements npb/season-requirements.txt python sakalib/season_simulator.py npb/season-example.json \
+uv run --with-requirements npb/season-requirements.txt python sakalib/season_simulator.py npb/season-example.toon \
   --as-of 2022-01-01 --through 2022-01-04 --trials 10000 --seed 42 \
   --exact --output /tmp/season-forecast.json
 AOI_ROOT=/path/to/Aoi uv run --with-requirements npb/season-requirements.txt pytest tests/test_season_simulator.py -q
@@ -22,7 +22,7 @@ With 6 teams and a CS, there are 24 solves per day. If each uses the default 10 
 
 ## Input and connection
 
-The input JSON has the following 4 items. See [npb/season-example.json](../npb/season-example.json) for an example.
+📜 The input is a [TOON](https://github.com/toon-format/toon) document with the following 4 items, read with Ironmate's `parse_toon` (`vendor/json_structure.py`). See [npb/season-example.toon](../npb/season-example.toon) for an example; the games are one table, `games[N]{id,date,home,away,result}:`.
 
 | Item | Contents |
 |---|---|
@@ -37,10 +37,10 @@ Undecided games on past dates are an error. The caller updates postponed games.
 The engine does not check schedule completeness externally, but specifying `expected_total_games` (`--expected-total-games` in the CLI) checks that every team's games played plus remaining games equals the scheduled total.
 
 It can also read Aoi's existing `data/observations/npb_calendar/games.jsonl`.
-Prepare a settings JSON without `games` and pass it as follows.
+Prepare a settings TOON without `games` and pass it as follows.
 
 ```sh
-python sakanalytics/sakalib/season_simulator.py /tmp/season-config.json \
+python sakanalytics/sakalib/season_simulator.py /tmp/season-config.toon \
   --calendar-jsonl data/observations/npb_calendar/games.jsonl --season 2022 \
   --as-of 2022-09-01 --through 2022-09-30 --trials 10000 --seed 42 \
   --output /tmp/september.json

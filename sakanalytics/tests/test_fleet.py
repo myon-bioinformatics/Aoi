@@ -38,6 +38,9 @@ ACCEPTED = {
     "vendor/PythDRagoras-LICENSE",
     "vendor/cacherecycle.py",
     "vendor/CaChereCyCle-LICENSE",
+    "vendor/json_structure.py",  # 📜 TOON simulator input (Ironmate parse_toon)
+    "vendor/Ironmate-LICENSE",
+    *(f"vendor/toon_format/{name}" for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py", "LICENSE")),
     "AGENTS.md",  # 📜 written for this repository in the parent
 }  # 🔁 locked destinations; they follow main
 ACTION_PINS = {
@@ -69,6 +72,10 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "vendor/PythDRagoras-LICENSE": ("myon-bioinformatics/PythDRagoras", "LICENSE"),
         "vendor/cacherecycle.py": ("myon-bioinformatics/CaChereCyCle", "cccc.py"),
         "vendor/CaChereCyCle-LICENSE": ("myon-bioinformatics/CaChereCyCle", "LICENSE"),
+        "vendor/json_structure.py": ("myon-bioinformatics/Ironmate", "ironlib/json_structure.py"),
+        "vendor/Ironmate-LICENSE": ("myon-bioinformatics/Ironmate", "LICENSE"),
+        **{f"vendor/toon_format/{name}": ("toon-format/toon-python", "LICENSE" if name == "LICENSE" else f"src/toon_format/{name}")
+           for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py", "LICENSE")},
     })
     assert set(rows) == ACCEPTED
     launcher = rows["vendor/py_launch.cjs"]

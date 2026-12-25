@@ -295,7 +295,7 @@ def magic_events(rows):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('input', type=Path)
+    parser.add_argument('input', type=Path, help='TOON: teams, rules, schedule_basis and games (or no games with --calendar-jsonl)')
     parser.add_argument('--calendar-jsonl', type=Path, help='regular-season calendar rows as JSONL (key, date, home, away, hs, as; local only)')
     parser.add_argument('--season', type=int, help='calendar year; required with --calendar-jsonl')
     parser.add_argument('--as-of', required=True)
@@ -307,7 +307,11 @@ def main(argv=None):
     parser.add_argument('--expected-total-games', type=int, help='verify each team total scheduled games match this integer')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args(argv)
-    data = json.loads(args.input.read_text())
+    # 📜 The input is a TOON document, read by Ironmate's parse_toon (vendor/json_structure.py and its pinned codec)
+    try:
+        data = run_path(str(Path(__file__).resolve().parents[1] / 'vendor/json_structure.py'))['parse_toon'](args.input.read_bytes())
+    except ValueError as exc:
+        parser.exit(2, f'error: {args.input}: {exc}\n')
     if args.calendar_jsonl:
         if args.season is None or 'games' in data:
             parser.error('calendar mode requires --season and a config without games')

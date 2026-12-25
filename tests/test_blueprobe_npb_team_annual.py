@@ -1,14 +1,15 @@
 """Real team-table fixtures plus adversarial layouts; no live HTTP in tests."""
-import hashlib, json
+import hashlib
 from pathlib import Path
 import pytest
+import blueprobe
 from probelib.npb_team_annual import parse, pages
 
 ROOT=Path(__file__).parent/'fixtures/npb_annual'
 
 
 def fixture(name):
-    provenance=json.loads((ROOT/'provenance.json').read_text())
+    provenance=blueprobe._vendored('ironlib/json_structure.py').parse_toon((ROOT/'provenance.toon').read_text(encoding='utf-8'))
     meta=next(r for r in provenance if r['file']==name+'.html')
     p=ROOT/meta['file']
     assert hashlib.sha256(p.read_bytes()).hexdigest()==meta['fixture_sha256']

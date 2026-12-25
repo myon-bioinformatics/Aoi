@@ -11,6 +11,9 @@
 - `aoi-music-ontology`: ミュージックネットワークの種類と関係
 - `aoi-akita-fixture`: 秋田図書館の試験用の合成観測。実資料の観測キャッシュは使わない
 - `aoi-tetromino-O` から `aoi-tetromino-L`: テトロミノ実験の 7 形。辺を共有するセル同士を結ぶ
+- `aoi-walk`: ランダムウォーク再帰の整数格子。幅 1 の窓
+- `aoi-mlp`: ニューラルアーキテクチャの 3 入力、2 隠れ、1 出力
+- `aoi-red-blue`: 赤青マッチングのショーケース。赤 6 点と青 6 点の完全二部
 - `ffss-money` / `ffss-gold` / `ffss-rare-metal`: `hub_spec` の槽と管
 - `ffss-circulation`: 血液循環の槽と管
 - `ffss-still`: 蒸留の釜と受け器
@@ -63,6 +66,7 @@
 - `ffss-hemoglobin` / `ffss-rabi` / `ffss-vacuum` / `ffss-joule` / `ffss-radiative` / `ffss-planet` / `ffss-runaway` / `ffss-titration`: ヘモグロビン、ラビ、真空充填、ジュール発熱、放射冷却、惑星の収支、熱暴走、滴定
 - `ffss-oldham` から `ffss-lattice`: FFSS がすでに受け入れているオルダム継手から格子歩行まで
 - 状態方程式: パラメータを固定し、積分が変える状態変数を節点にする。辺は、その変数が相手の変化率に現れる向き
+- `ffss-apollonius` から `ffss-stave-roof`: FFSS の模型グラフのうち、順位の記録にまだ無かったもの。枠・壁・屋根の stave church を含む
 
 媒介中心性と最短経路は ONTO。打ち切り位置の同点は残す。上位の読む順は辺ではない。届く二点だけ最短経路を取る。図は DRAgoWing。
 
@@ -70,7 +74,7 @@
 
 | id | 主張 |
 |---|---|
-| CS0 | FFSS を渡すとグラフは 195、渡さないと Aoi 側の 19 |
+| CS0 | FFSS を渡すとグラフは 260、渡さないと Aoi 側の 22 |
 | CS1 | 各グラフの上位と、上位のあいだでいちばん長い最短経路が記録と一致する |
 | CS7 | 各グラフの読む順の図を書ける |
 

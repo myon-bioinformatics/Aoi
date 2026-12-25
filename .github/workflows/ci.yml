@@ -334,6 +334,9 @@ jobs:
             ontautology.py
             examples/ssis_vacuum_evidence.py
             ontautology_shared/
+            tautolib/__init__.py
+            vendor/cli_args.py
+            vendor/json_structure.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -671,6 +671,15 @@ def _assert_c004_junit_handoff(workflow):
     assert "python: ['3.12', '3.15']" in lane
     assert 'fail-fast: false' in lane
     assert "AOI_C004_REAL_INTEGRATION: '1'" in lane
+    # Keep the selected exact provider revision, including its strict receipt
+    # reader and canonical loader when that revision uses them.
+    onto = lane.split('repository: myon-bioinformatics/OnTautoLogy', 1)[1].split('sparse-checkout-cone-mode:', 1)[0]
+    assert 'ref: ${{ steps.sources.outputs.ONTO }}' in onto
+    sparse = onto.split('sparse-checkout: |', 1)[1]
+    assert {
+        'ontautology.py', 'examples/ssis_vacuum_evidence.py', 'ontautology_shared/',
+        'tautolib/__init__.py', 'vendor/cli_args.py', 'vendor/json_structure.py',
+    } <= set(sparse.split())
     assert 'uv run --locked --only-group dev' in lane
     assert 'python scripts/ci_checks.py pytest-junit' in lane
     assert '-c pyproject.toml --noconftest tests/test_ssis_vacuum_real_integration.py' in lane
@@ -715,6 +724,9 @@ def test_c004_real_junit_handoff_keeps_both_matrix_reports_and_failure_evidence(
     for before, after in (
         ("python: ['3.12', '3.15']", "python: ['3.15']"),
         ('ci_checks.py verify-c004', 'ci_checks.py c004-refs'),
+        ('            tautolib/__init__.py', ''),
+        ('            vendor/cli_args.py', ''),
+        ('            vendor/json_structure.py', ''),
         ('tests/test_physics_root_identities_2.py::PhysicsRootIdentities2Tests::test_ssis_crosscheck_passes', ''),
         ('tests/test_physics_root_identities_3.py::PhysicsRootIdentities3Tests::test_ssis_crosscheck_passes', ''),
         ('tests/test_wave_interface.py::WaveInterfaceTests::test_ssis_crosscheck_passes', ''),

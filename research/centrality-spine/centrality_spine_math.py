@@ -181,6 +181,18 @@ def ffss_graphs(ffss_root: Path):
         _network_graph("ffss-somen", ffss.somen_layout(5e-5)),
         _network_graph("ffss-bamboo", ffss.bamboo_layout(5e-5)),
         _network_graph("ffss-drape", ffss.drape_flume()),
+        _network_graph("ffss-steam-lng", ffss.steam_loop_network("lng")),
+        _network_graph("ffss-clock", ffss.water_clock()),
+        _network_graph("ffss-rain", ffss.rain_plane(ffss.RAIN["manning"], 20)[0]),
+        _network_graph("ffss-csf-blocked", ffss.csf_network((0.0,))),
+        _network_graph(
+            "ffss-cask-soak",
+            ffss.angel_cask(
+                ffss.angel_rates(),
+                {"scotland": {"rh": ffss.SCOTLAND["rh"], "f": 1.0}},
+                soak={"capacity": 1.0, "tau_years": ffss.SOAK["tau_years"]},
+            ),
+        ),
     ))
     return graphs
 
@@ -378,6 +390,17 @@ def main(argv: list[str] | None = None) -> int:
                 "take/0:35", "take/0:34", "take/0:33", "take/0:32", "take/0:31",
                 "take/0:30", "take/0:29",
             ],
+        ),
+        "ffss-steam-lng": (["exhaust", "gt", "grid"], ["exhaust", "gt", "grid"]),
+        "ffss-clock": (["clock", "sea"], ["clock", "sea"]),
+        "ffss-rain": (["sky", "plane:19", "plane:18"], ["sky", "plane:19"]),
+        "ffss-csf-blocked": (
+            ["ventricles-1", "blood", "subarachnoid-1"],
+            ["blood", "ventricles-1", "subarachnoid-1"],
+        ),
+        "ffss-cask-soak": (
+            ["scotland", "air", "scotland:wood"],
+            ["air", "scotland", "scotland:wood"],
         ),
     }
     if args.ffss is None:

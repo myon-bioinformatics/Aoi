@@ -952,7 +952,7 @@ def test_auxiliary_declarative_ci_preserves_absence_and_research_target_guards()
             assert ci_checks.inbox_stage("c001") == "a" * 40
         assert (root / ".aoi-results/c001/outputs/sets.jsonl").read_text(encoding="utf-8") == "{}\n"
 
-    for name in ("stdlib-min.yml", "canonical-package-integration.yml", "c001-saved-inputs.yml", "littlebit-holdout-drift.yml", "nano-benchmark.yml", "research-inbox.yml", "shared-tools-lock.yml"):
+    for name in ("stdlib-min.yml", "canonical-package-integration.yml", "c001-saved-inputs.yml", "littlebit-holdout-drift.yml", "nano-benchmark.yml", "season-simulator.yml", "research-inbox.yml", "shared-tools-lock.yml"):
         workflow = (WORKFLOWS_ROOT / ".github/workflows" / name).read_text()
         assert not re.search(r"^\s+(?:run|check|after):\s*\|", workflow, re.MULTILINE), name
 

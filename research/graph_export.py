@@ -1,6 +1,6 @@
 """Build provenance-preserving food graphs and standalone Neo4j 5+ imports.
 
-The JSON graph is accepted by ONTO's ``knowledgegraph.graph_mermaid``. Cypher
+The JSON graph is accepted by DRAgoWing's ``dragolib.relation_mermaid.graph_mermaid``. Cypher
 uses only standard constraints, UNWIND, MERGE and SET; it does not need APOC.
 https://neo4j.com/docs/cypher-manual/5/clauses/merge/
 https://neo4j.com/docs/cypher-manual/5/constraints/syntax/

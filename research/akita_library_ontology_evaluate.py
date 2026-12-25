@@ -8,6 +8,7 @@ from pathlib import Path
 import time
 from urllib.parse import quote
 
+from dragolib.relation_mermaid import graph_mermaid
 from ontolib import graph_algorithms, knowledgegraph, ontology
 from pythlib.conditions import compare_conditions
 from queryulib import graph_query
@@ -101,7 +102,7 @@ def inverse(graph):
         "chief": {m: [n["id"] for n in roles["nodes"] if n["type"] == "ActivityAssignment" and n["chief"] is v]
                   for m, v in (("explicit", True), ("unknown", None))},
     }
-    return result, kg.graph_mermaid(impact)
+    return result, graph_mermaid(impact)
 
 
 def iri(kind, key):

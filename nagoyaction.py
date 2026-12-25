@@ -2272,14 +2272,6 @@ def _fetch(url: str, dest: Path | None = None, timeout: int = 120) -> bytes:
     return data
 
 
-def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with Path(path).open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def _fstate() -> dict:
     return json.loads(FSTATE.read_text()) if FSTATE.exists() else {"port": 3000, "user": "admin", "repos": {}}
 
@@ -2361,7 +2353,7 @@ def hub_install(version: str = "latest", src: str | None = None, sha: str | None
             raise SystemExit(f"❌ no such file: {src}")
         side = path.with_name(path.name + ".sha256")
         want = sha or (side.read_text().split()[0] if side.exists() else None)
-        if want and _sha256(path) != want:
+        if want and digest(path) != want:
             raise SystemExit("❌ sha256 mismatch for carried binary")
     else:
         path = hub_bundle(str(FORGE / "bundle"), version, flavor=flavor)
@@ -4854,7 +4846,12 @@ def safe_path(root, name):
 
 
 def digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    """SHA-256 hex of a file, read in 1 MiB chunks (hub downloads and evidence files)."""
+    h = hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def _actions_scope(env):

@@ -7,6 +7,7 @@
 - `aoi-music`: ミュージックネットワークの `demo_graph`。端点を経路で結ぶ
 - `aoi-kirchhoff-ladder` / `aoi-kirchhoff-wheatstone` / `aoi-kirchhoff-opamp`: Kirchhoff 実験の梯子、Wheatstone、反転増幅。節点名は実験の注記どおり
 - `aoi-food-11288` / `aoi-food-01088` / `aoi-food-18050`: 食品栄養グラフの近傍。examples の鶏むね、米、ハンバーグ
+- `aoi-food`: 食品栄養グラフの全件。観測キャッシュは使わない
 - `aoi-music-ontology`: ミュージックネットワークの種類と関係
 - `aoi-akita-fixture`: 秋田図書館の試験用の合成観測。実資料の観測キャッシュは使わない
 - `aoi-tetromino-O` から `aoi-tetromino-L`: テトロミノ実験の 7 形。辺を共有するセル同士を結ぶ
@@ -51,6 +52,15 @@
 - `ffss-thermal2` / `ffss-gene` / `ffss-nephron` / `ffss-chemostat` / `ffss-brusselator`: 二物体の熱、遺伝子発現、ネフロン、ケモスタット、ブリュッセル振動子
 - `ffss-facilitated` / `ffss-henry` / `ffss-donnan` / `ffss-immune`: 促進拡散、ヘンリー分配、ドナン、免疫
 - `ffss-wheatstone-bridge`: Famous Circuits の橋。中点同士も結ぶ
+- `ffss-fill` / `ffss-drain` / `ffss-orifice` / `ffss-delay` / `ffss-weir` / `ffss-valve` / `ffss-loop` / `ffss-hammer`: 水槽の積分、排水、オリフィス、輸送遅れ、堰、浮き弁、連結の環、水撃
+- `ffss-energy-coal` / `ffss-energy-lng` / `ffss-blood-links`: 燃料の行き先と心拍出量の行き先
+- `ffss-heat` / `ffss-acoustic` / `ffss-shallow` / `ffss-poiseuille` / `ffss-string`: 熱拡散、音響管、浅水、ポアズイユの殻、弦の質点
+- `ffss-link-chain` / `ffss-cockcroft` / `ffss-lead` / `ffss-neutron` / `ffss-gait`: リンク鎖、コッククロフト・ウォルトン、鉛の層、中性子の散乱、歩行の骨格
+- `ffss-governor` / `ffss-rack` / `ffss-treadle` / `ffss-balance` / `ffss-five-bar` / `ffss-pendulum2` / `ffss-rail`: 調速機、ラック、踏み板、天秤、五節、二重振り子、導体レール
+- `ffss-mm` / `ffss-hill` / `ffss-substrate-inhibition` / `ffss-competitive` / `ffss-second-order` / `ffss-autocatalytic` / `ffss-weak-acid`: 酵素反応と弱酸の電離
+- `ffss-nernst` / `ffss-cytokine` / `ffss-nephron-urea` / `ffss-langmuir` / `ffss-harvest`: 濃淡電池、サイトカイン、尿素の再循環、吸着、収穫
+- `ffss-mutual` / `ffss-coupled` / `ffss-spring2` / `ffss-rlc` / `ffss-rl` / `ffss-lorenz` / `ffss-fitzhugh`: 相互誘導、連成振動、二体ばね、RLC、RL、ローレンツ、フィッツヒュー・南雲
+- `ffss-hemoglobin` / `ffss-rabi` / `ffss-vacuum` / `ffss-joule` / `ffss-radiative` / `ffss-planet` / `ffss-runaway` / `ffss-titration`: ヘモグロビン、ラビ、真空充填、ジュール発熱、放射冷却、惑星の収支、熱暴走、滴定
 
 媒介中心性と最短経路は ONTO。打ち切り位置の同点は残す。上位の読む順は辺ではない。届く二点だけ最短経路を取る。図は DRAgoWing。
 
@@ -58,7 +68,7 @@
 
 | id | 主張 |
 |---|---|
-| CS0 | FFSS を渡すとグラフは 91、渡さないと Aoi 側の 18 |
+| CS0 | FFSS を渡すとグラフは 147、渡さないと Aoi 側の 19 |
 | CS1 | 各グラフの上位と、上位のあいだでいちばん長い最短経路が記録と一致する |
 | CS7 | 各グラフの読む順の図を書ける |
 

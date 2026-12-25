@@ -193,7 +193,7 @@
       "import_sites": 1
     },
     "ffss": {
-      "attribute_uses": 64,
+      "attribute_uses": 67,
       "attributes": {
         "BOTTLE": 1,
         "CLIMATES.items": 1,
@@ -208,6 +208,7 @@
         "angel_cask": 2,
         "angel_rates": 2,
         "bamboo_layout": 1,
+        "blood_links": 1,
         "bottle_layout": 1,
         "circulation_network": 1,
         "clepsydra_area": 1,
@@ -217,6 +218,7 @@
         "cup_layout": 1,
         "dam_break": 1,
         "drape_flume": 1,
+        "energy_links": 2,
         "fit_temperature": 1,
         "heat_pump_network": 1,
         "house_network": 1,
@@ -238,7 +240,7 @@
       },
       "by_tree": {
         "research": {
-          "attribute_uses": 64,
+          "attribute_uses": 67,
           "attributes": {
             "BOTTLE": 1,
             "CLIMATES.items": 1,
@@ -253,6 +255,7 @@
             "angel_cask": 2,
             "angel_rates": 2,
             "bamboo_layout": 1,
+            "blood_links": 1,
             "bottle_layout": 1,
             "circulation_network": 1,
             "clepsydra_area": 1,
@@ -262,6 +265,7 @@
             "cup_layout": 1,
             "dam_break": 1,
             "drape_flume": 1,
+            "energy_links": 2,
             "fit_temperature": 1,
             "heat_pump_network": 1,
             "house_network": 1,
@@ -287,7 +291,7 @@
         }
       },
       "declared": [],
-      "distinct_attributes": 40,
+      "distinct_attributes": 42,
       "dynamic_import_sites": 0,
       "files": 1,
       "import_sites": 1
@@ -3453,6 +3457,7 @@
         "angel_cask": 2,
         "angel_rates": 2,
         "bamboo_layout": 1,
+        "blood_links": 1,
         "bottle_layout": 1,
         "circulation_network": 1,
         "clepsydra_area": 1,
@@ -3462,6 +3467,7 @@
         "cup_layout": 1,
         "dam_break": 1,
         "drape_flume": 1,
+        "energy_links": 2,
         "fit_temperature": 1,
         "heat_pump_network": 1,
         "house_network": 1,

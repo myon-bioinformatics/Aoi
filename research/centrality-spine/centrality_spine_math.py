@@ -83,6 +83,19 @@ def kirchhoff_opamp_graph():
     return ("vin", "vn", "vout"), (("vin", "vn"), ("vn", "vout"))
 
 
+def food_graph_all():
+    folder = str(ROOT / "research/food-nutrition-graph")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import nutrition_graph
+    from graph_export import make_graph
+
+    graph = make_graph(nutrition_graph.load_dataset())
+    nodes = tuple(node["id"] for node in graph["nodes"])
+    edges = tuple((edge["source"], edge["target"]) for edge in graph["edges"])
+    return nodes, edges
+
+
 def food_graph(code="11288"):
     folder = str(ROOT / "research/food-nutrition-graph")
     if folder not in sys.path:
@@ -220,7 +233,215 @@ def offline_ffss_graphs(ffss):
             ("vs", "va", "vb", "gnd"),
             (("vs", "va"), ("va", "gnd"), ("vs", "vb"), ("vb", "gnd"), ("va", "vb")),
         ),
+        *remaining_ffss_graphs(ffss),
     ]
+
+
+def _chain(prefix, count):
+    nodes = tuple(f"{prefix}{i}" for i in range(count))
+    edges = []
+    for left, right in zip(nodes, nodes[1:]):
+        edges.extend(((left, right), (right, left)))
+    return nodes, tuple(edges)
+
+
+def _named_flow(nodes, links):
+    names = tuple(node[0] for node in nodes)
+    edges = tuple((names[src], names[dst]) for src, dst, _amount in links)
+    return names, edges
+
+
+def _experiment_network(ffss, build):
+    net = build(ffss)
+    return tuple(net.nodes), tuple((link["src"], link["dst"]) for link in net.links)
+
+
+def remaining_ffss_graphs(ffss):
+    def fill(mod):
+        net = mod._sea(mod.Network(0.5)).tank("tank", 0.01)
+        net.pump("sea", "tank", rate=1e-4)
+        return net
+
+    def drain(mod):
+        net = mod._sea(mod.Network(2.0)).tank("tank", 0.01, head=0.30)
+        net.pipe("tank", "sea", radius=0.75e-3, length=0.50)
+        return net
+
+    def orifice(mod):
+        net = mod._sea(mod.Network(0.1)).tank("tank", 0.01, head=0.30)
+        net.orifice("tank", "sea", area=math.pi * (4e-3 / 2) ** 2, cd=0.61)
+        return net
+
+    def delay(mod):
+        net = mod.Network(0.01).tank("A", 0.01, head=0.30).tank("B", 0.01)
+        net.pipe("A", "B", radius=0.75e-3, length=0.50, delay=1.0)
+        return net
+
+    def weir(mod):
+        net = mod._sea(mod.Network(0.01)).tank("tank", 0.05)
+        net.pump("sea", "tank", rate=2e-4)
+        net.weir("tank", "sea", shape="rect", width=0.02)
+        return net
+
+    def valve(mod):
+        net = mod._sea(mod.Network(0.02)).tank("tank", 0.01)
+        net.float_valve("sea", "tank", sensor="tank", setpoint=0.20, gain=2e-3, qmax=5e-3, stages=1, tau=2.0)
+        net.pipe("tank", "sea", radius=1e-3, length=0.5)
+        return net
+
+    def loop(mod):
+        net = mod.Network(0.1).tank("A", 0.01, head=0.05).tank("B", 0.01)
+        net.pipe("A", "B", radius=2e-3, length=0.5, delay=5.0)
+        net.pipe("B", "A", radius=2e-3, length=1.0, delay=10.0)
+        return net
+
+    def hammer(mod):
+        net = mod.Network(0.01).tank("up", 0.05, head=0.5).tank("down", 0.05)
+        net.pump("up", "down", rate=1e-4, until=1.0)
+        return net
+
+    heat = _chain("heat:", 31)
+    acoustic = _chain("pipe:", 41)
+    shallow = _chain("eta:", 81)
+    shells = _chain("shell:", 80)
+    string_nodes = ("end-left", *(f"bead:{i}" for i in range(16)), "end-right")
+    string_edges = []
+    for left, right in zip(string_nodes, string_nodes[1:]):
+        string_edges.extend(((left, right), (right, left)))
+    ladder = _chain("cw:", 7)
+    lead = _chain("lead:", 6)
+    neutron = _chain("scatter:", 5)
+    links = _chain("link:", 6)
+    graphs = [
+        ("ffss-fill", *_experiment_network(ffss, fill)),
+        ("ffss-drain", *_experiment_network(ffss, drain)),
+        ("ffss-orifice", *_experiment_network(ffss, orifice)),
+        ("ffss-delay", *_experiment_network(ffss, delay)),
+        ("ffss-weir", *_experiment_network(ffss, weir)),
+        ("ffss-valve", *_experiment_network(ffss, valve)),
+        ("ffss-loop", *_experiment_network(ffss, loop)),
+        ("ffss-hammer", *_experiment_network(ffss, hammer)),
+        ("ffss-energy-coal", *_named_flow(*ffss.energy_links("coal"))),
+        ("ffss-energy-lng", *_named_flow(*ffss.energy_links("lng"))),
+        ("ffss-blood-links", *_named_flow(*ffss.blood_links())),
+        _packet_graph("ffss-heat", *heat),
+        _packet_graph("ffss-acoustic", *acoustic),
+        _packet_graph("ffss-shallow", *shallow),
+        _packet_graph("ffss-poiseuille", *shells),
+        _packet_graph("ffss-string", string_nodes, tuple(string_edges)),
+        _packet_graph("ffss-link-chain", *links),
+        _packet_graph("ffss-cockcroft", *ladder),
+        _packet_graph("ffss-lead", *lead),
+        _packet_graph("ffss-neutron", *neutron),
+        _packet_graph(
+            "ffss-gait",
+            ("stance_foot", "stance_knee", "hip", "swing_knee", "swing_foot", "trunk_tip"),
+            (
+                ("stance_foot", "stance_knee"), ("stance_knee", "hip"),
+                ("hip", "swing_knee"), ("swing_knee", "swing_foot"), ("hip", "trunk_tip"),
+            ),
+        ),
+        _packet_graph(
+            "ffss-governor",
+            ("pivot", "left-ball", "right-ball", "sleeve"),
+            (("pivot", "left-ball"), ("pivot", "right-ball"), ("left-ball", "sleeve"), ("right-ball", "sleeve")),
+        ),
+        _packet_graph(
+            "ffss-rack",
+            ("crank", "arm", "sector", "rack"),
+            (("crank", "arm"), ("arm", "sector"), ("sector", "rack")),
+        ),
+        _packet_graph(
+            "ffss-treadle",
+            ("treadle", "rod", "crank", "flywheel"),
+            (("treadle", "rod"), ("rod", "crank"), ("crank", "flywheel")),
+        ),
+        _packet_graph("ffss-balance", ("load", "beam", "rider"), (("load", "beam"), ("beam", "rider"))),
+        _packet_graph(
+            "ffss-five-bar",
+            ("left-pivot", "right-pivot", "left-crank", "right-crank", "left-coupler", "right-coupler", "pen"),
+            (
+                ("left-pivot", "right-pivot"),
+                ("left-pivot", "left-crank"), ("right-pivot", "right-crank"),
+                ("left-crank", "left-coupler"), ("right-crank", "right-coupler"),
+                ("left-coupler", "pen"), ("right-coupler", "pen"),
+            ),
+        ),
+        _packet_graph("ffss-pendulum2", ("pivot", "bob1", "bob2"), (("pivot", "bob1"), ("bob1", "bob2"))),
+        _packet_graph(
+            "ffss-rail",
+            ("rod", "rail", "resistor", "capacitor"),
+            (("rod", "rail"), ("rail", "resistor"), ("resistor", "capacitor"), ("capacitor", "rod")),
+        ),
+        _packet_graph("ffss-mm", ("substrate", "product"), (("substrate", "product"),)),
+        _packet_graph("ffss-hill", ("substrate", "product"), (("substrate", "product"),)),
+        _packet_graph("ffss-substrate-inhibition", ("substrate", "product"), (("substrate", "product"),)),
+        _packet_graph(
+            "ffss-competitive",
+            ("substrate", "inhibitor", "product"),
+            (("substrate", "product"), ("inhibitor", "substrate")),
+        ),
+        _packet_graph("ffss-second-order", ("A", "B", "C"), (("A", "C"), ("B", "C"))),
+        _packet_graph("ffss-autocatalytic", ("A", "B"), (("A", "B"), ("B", "A"))),
+        _packet_graph(
+            "ffss-weak-acid",
+            ("HA", "H+", "A-"),
+            (("HA", "H+"), ("HA", "A-"), ("H+", "HA"), ("A-", "HA")),
+        ),
+        _packet_graph("ffss-nernst", ("cathode", "anode"), (("cathode", "anode"),)),
+        _packet_graph(
+            "ffss-cytokine",
+            ("cytokine", "complex", "internalized"),
+            (("cytokine", "complex"), ("complex", "cytokine"), ("complex", "internalized")),
+        ),
+        _packet_graph(
+            "ffss-nephron-urea",
+            ("plasma", "medulla", "excreted"),
+            (("plasma", "medulla"), ("medulla", "plasma"), ("plasma", "excreted")),
+        ),
+        _packet_graph("ffss-langmuir", ("vacant", "adsorbed"), (("vacant", "adsorbed"), ("adsorbed", "vacant"))),
+        _packet_graph("ffss-harvest", ("population", "harvested"), (("population", "harvested"),)),
+        _packet_graph("ffss-mutual", ("loop1", "loop2"), (("loop1", "loop2"), ("loop2", "loop1"))),
+        _packet_graph(
+            "ffss-coupled",
+            ("left", "mass1", "mass2", "right"),
+            (("left", "mass1"), ("mass1", "mass2"), ("mass2", "right")),
+        ),
+        _packet_graph("ffss-spring2", ("mass1", "mass2"), (("mass1", "mass2"),)),
+        _packet_graph(
+            "ffss-rlc",
+            ("emf", "resistor", "inductor", "capacitor"),
+            (("emf", "resistor"), ("resistor", "inductor"), ("inductor", "capacitor"), ("capacitor", "emf")),
+        ),
+        _packet_graph(
+            "ffss-rl",
+            ("emf", "resistor", "inductor"),
+            (("emf", "resistor"), ("resistor", "inductor"), ("inductor", "emf")),
+        ),
+        _packet_graph(
+            "ffss-lorenz",
+            ("x", "y", "z"),
+            (("x", "y"), ("y", "x"), ("y", "z"), ("z", "y"), ("x", "z"), ("z", "x")),
+        ),
+        _packet_graph("ffss-fitzhugh", ("v", "w"), (("v", "w"), ("w", "v"))),
+        _packet_graph("ffss-hemoglobin", ("arterial", "tissue"), (("arterial", "tissue"),)),
+        _packet_graph("ffss-rabi", ("u", "v", "w"), (("u", "v"), ("v", "u"), ("v", "w"), ("w", "v"))),
+        _packet_graph("ffss-vacuum", ("ambient", "tank"), (("ambient", "tank"),)),
+        _packet_graph("ffss-joule", ("filament", "ambient"), (("filament", "ambient"), ("ambient", "filament"))),
+        _packet_graph("ffss-radiative", ("body", "environment"), (("body", "environment"),)),
+        _packet_graph(
+            "ffss-planet",
+            ("sun", "surface", "space"),
+            (("sun", "surface"), ("surface", "space")),
+        ),
+        _packet_graph("ffss-runaway", ("vessel", "ambient"), (("vessel", "ambient"), ("ambient", "vessel"))),
+        _packet_graph(
+            "ffss-titration",
+            ("acid", "base", "vessel"),
+            (("acid", "vessel"), ("base", "vessel")),
+        ),
+    ]
+    return graphs
 
 
 def _link_edges(network):
@@ -453,6 +674,7 @@ def catalog(ffss_root: Path | None):
         ("aoi-food-11288", *food_graph()),
         ("aoi-food-01088", *food_graph("01088")),
         ("aoi-food-18050", *food_graph("18050")),
+        ("aoi-food", *food_graph_all()),
         ("aoi-music-ontology", *music_ontology_graph()),
         ("aoi-akita-fixture", *akita_fixture_graph()),
         *( (f"aoi-tetromino-{name}", *tetromino_graph(name)) for name in ("O", "I", "T", "S", "Z", "J", "L") ),
@@ -556,6 +778,21 @@ def main(argv: list[str] | None = None) -> int:
         "aoi-food-18050": (
             ["profile:mext:10165:0d5a77077dd6", "profile:mext:11191:0d5a77077dd6", "profile:mext:18050:0d5a77077dd6"],
             ["profile:mext:10165:0d5a77077dd6", "nutrient:ENERC", "profile:mext:11191:0d5a77077dd6"],
+        ),
+        "aoi-food": (
+            [
+                "nutrient:ALC", "nutrient:ASH", "nutrient:BIOT", "nutrient:CA", "nutrient:CARTA", "nutrient:CARTB",
+                "nutrient:CARTBEQ", "nutrient:CHOAVL", "nutrient:CHOAVLDF-", "nutrient:CHOAVLM", "nutrient:CHOCDF-",
+                "nutrient:CHOLE", "nutrient:CR", "nutrient:CRYPXB", "nutrient:CU", "nutrient:ENERC", "nutrient:ENERC_KCAL",
+                "nutrient:FAT-", "nutrient:FATNLEA", "nutrient:FE", "nutrient:FIB-", "nutrient:FOL", "nutrient:ID",
+                "nutrient:K", "nutrient:MG", "nutrient:MN", "nutrient:MO", "nutrient:NA", "nutrient:NACL_EQ", "nutrient:NE",
+                "nutrient:NIA", "nutrient:OA", "nutrient:P", "nutrient:PANTAC", "nutrient:POLYL", "nutrient:PROT-",
+                "nutrient:PROTCAA", "nutrient:REFUSE", "nutrient:RETOL", "nutrient:RIBF", "nutrient:SE", "nutrient:THIA",
+                "nutrient:TOCPHA", "nutrient:TOCPHB", "nutrient:TOCPHD", "nutrient:TOCPHG", "nutrient:VITA_RAE",
+                "nutrient:VITB12", "nutrient:VITB6A", "nutrient:VITC", "nutrient:VITD", "nutrient:VITK", "nutrient:WATER",
+                "nutrient:ZN", "source:mext-2023-20260327:0d5a77077dd6",
+            ],
+            ["nutrient:ALC", "profile:mext:11097:0d5a77077dd6", "nutrient:ASH"],
         ),
         "aoi-music-ontology": (
             ["Port", "Plan", "Assignment", "Endpoint", "Lease", "Probe", "Route", "Score", "Transfer"],
@@ -789,6 +1026,73 @@ def main(argv: list[str] | None = None) -> int:
         "ffss-donnan": (["inside", "outside"], ["inside", "outside"]),
         "ffss-immune": (["cytokine", "effector"], ["cytokine", "effector"]),
         "ffss-wheatstone-bridge": (["va", "vb", "gnd", "vs"], ["gnd", "va", "vs"]),
+        "ffss-fill": (["sea", "tank"], ["sea", "tank"]),
+        "ffss-drain": (["sea", "tank"], ["sea", "tank"]),
+        "ffss-orifice": (["sea", "tank"], ["sea", "tank"]),
+        "ffss-delay": (["A", "B"], ["A", "B"]),
+        "ffss-weir": (["sea", "tank"], ["sea", "tank"]),
+        "ffss-valve": (["sea", "tank"], ["sea", "tank"]),
+        "ffss-loop": (["A", "B"], ["A", "B"]),
+        "ffss-hammer": (["down", "up"], ["down", "up"]),
+        "ffss-energy-coal": (["蒸気", "ボイラ", "発電端"], ["ボイラ", "蒸気", "発電端"]),
+        "ffss-energy-lng": (["発電端", "ガスタービン", "蒸気"], ["ガスタービン", "発電端", "蒸気"]),
+        "ffss-blood-links": (
+            ["静脈", "心臓（左）", "その他", "冠動脈", "消化管・肝臓", "皮膚", "筋肉", "脳", "腎臓"],
+            ["静脈", "脳", "心臓（左）"],
+        ),
+        "ffss-heat": (["heat:15", "heat:14", "heat:16"], ["heat:14", "heat:15", "heat:16"]),
+        "ffss-acoustic": (["pipe:20", "pipe:19", "pipe:21"], ["pipe:19", "pipe:20", "pipe:21"]),
+        "ffss-shallow": (["eta:40", "eta:39", "eta:41"], ["eta:39", "eta:40", "eta:41"]),
+        "ffss-poiseuille": (
+            ["shell:39", "shell:40", "shell:38", "shell:41"],
+            ["shell:38", "shell:39", "shell:40", "shell:41"],
+        ),
+        "ffss-string": (["bead:7", "bead:8", "bead:6", "bead:9"], ["bead:6", "bead:7", "bead:8", "bead:9"]),
+        "ffss-link-chain": (["link:2", "link:3", "link:1", "link:4"], ["link:1", "link:2", "link:3", "link:4"]),
+        "ffss-cockcroft": (["cw:3", "cw:2", "cw:4"], ["cw:2", "cw:3", "cw:4"]),
+        "ffss-lead": (["lead:2", "lead:3", "lead:1", "lead:4"], ["lead:1", "lead:2", "lead:3", "lead:4"]),
+        "ffss-neutron": (["scatter:2", "scatter:1", "scatter:3"], ["scatter:1", "scatter:2", "scatter:3"]),
+        "ffss-gait": (["hip", "stance_knee", "swing_knee"], ["stance_knee", "hip", "swing_knee"]),
+        "ffss-governor": (
+            ["left-ball", "pivot", "right-ball", "sleeve"],
+            ["left-ball", "pivot", "right-ball"],
+        ),
+        "ffss-rack": (["arm", "sector", "crank", "rack"], ["crank", "arm", "sector", "rack"]),
+        "ffss-treadle": (["crank", "rod", "flywheel", "treadle"], ["flywheel", "crank", "rod", "treadle"]),
+        "ffss-balance": (["beam", "load", "rider"], ["load", "beam", "rider"]),
+        "ffss-five-bar": (
+            ["left-coupler", "left-crank", "left-pivot", "pen", "right-coupler", "right-crank", "right-pivot"],
+            ["left-coupler", "pen", "right-coupler", "right-crank"],
+        ),
+        "ffss-pendulum2": (["bob1", "bob2", "pivot"], ["bob2", "bob1", "pivot"]),
+        "ffss-rail": (["capacitor", "rail", "resistor", "rod"], ["capacitor", "resistor", "rail"]),
+        "ffss-mm": (["product", "substrate"], ["product", "substrate"]),
+        "ffss-hill": (["product", "substrate"], ["product", "substrate"]),
+        "ffss-substrate-inhibition": (["product", "substrate"], ["product", "substrate"]),
+        "ffss-competitive": (["substrate", "inhibitor", "product"], ["inhibitor", "substrate", "product"]),
+        "ffss-second-order": (["C", "A", "B"], ["A", "C", "B"]),
+        "ffss-autocatalytic": (["A", "B"], ["A", "B"]),
+        "ffss-weak-acid": (["HA", "A-", "H+"], ["A-", "HA", "H+"]),
+        "ffss-nernst": (["anode", "cathode"], ["anode", "cathode"]),
+        "ffss-cytokine": (["complex", "cytokine", "internalized"], ["cytokine", "complex", "internalized"]),
+        "ffss-nephron-urea": (["plasma", "excreted", "medulla"], ["excreted", "plasma", "medulla"]),
+        "ffss-langmuir": (["adsorbed", "vacant"], ["adsorbed", "vacant"]),
+        "ffss-harvest": (["harvested", "population"], ["harvested", "population"]),
+        "ffss-mutual": (["loop1", "loop2"], ["loop1", "loop2"]),
+        "ffss-coupled": (["mass1", "mass2", "left", "right"], ["left", "mass1", "mass2", "right"]),
+        "ffss-spring2": (["mass1", "mass2"], ["mass1", "mass2"]),
+        "ffss-rlc": (["capacitor", "emf", "inductor", "resistor"], ["capacitor", "inductor", "resistor"]),
+        "ffss-rl": (["emf", "inductor", "resistor"], ["emf", "inductor"]),
+        "ffss-lorenz": (["x", "y", "z"], ["x", "y"]),
+        "ffss-fitzhugh": (["v", "w"], ["v", "w"]),
+        "ffss-hemoglobin": (["arterial", "tissue"], ["arterial", "tissue"]),
+        "ffss-rabi": (["v", "u", "w"], ["u", "v", "w"]),
+        "ffss-vacuum": (["ambient", "tank"], ["ambient", "tank"]),
+        "ffss-joule": (["ambient", "filament"], ["ambient", "filament"]),
+        "ffss-radiative": (["body", "environment"], ["body", "environment"]),
+        "ffss-planet": (["surface", "space", "sun"], ["space", "surface", "sun"]),
+        "ffss-runaway": (["ambient", "vessel"], ["ambient", "vessel"]),
+        "ffss-titration": (["vessel", "acid", "base"], ["acid", "vessel", "base"]),
     }
     if args.ffss is None:
         expected = {name: value for name, value in expected.items() if not name.startswith("ffss-")}

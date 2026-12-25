@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+import dragowing as dw
 from dragowing import ffss_figures, ffss_series_markdown, figure_fence_html, figure_fence_spec, figure_svg, static_svg, read_ffss, read_jsonl
 
 
@@ -20,12 +21,12 @@ _cli_args = load_vendored("dragowing_cli_args", "vendor/cli_args/cli_args.py")
 run_cli = _cli_args.run_cli
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "tests" / "ffss_records.source.json"
+SOURCE = ROOT / "tests" / "ffss_records.source.toon"
 RECORDS = ROOT / "tests" / "ffss_records.jsonl"
 
 
 def test_fixture_receipt_and_pinned_renderer():
-    receipt = json.loads(SOURCE.read_text())
+    receipt = dw._json_structure().parse_toon(SOURCE.read_text(encoding="utf-8"))  # 📜 TOON receipt
     rows = read_jsonl(RECORDS)
     with RECORDS.open("rb") as source:
         assert hashlib.file_digest(source, "sha256").hexdigest() == receipt["sha256"]
@@ -220,7 +221,7 @@ def test_ffss_json_with_real_plotly():
 
 @pytest.mark.skipif(not os.environ.get("FFSS_ROOT"), reason="set FFSS_ROOT to the pinned FFSS #32 checkout")
 def test_fixture_matches_ffss_actual_cli_output(tmp_path):
-    receipt = json.loads(SOURCE.read_text())
+    receipt = dw._json_structure().parse_toon(SOURCE.read_text(encoding="utf-8"))  # 📜 TOON receipt
     ffss = Path(os.environ["FFSS_ROOT"]).resolve()
     commit = subprocess.check_output(["git", "-C", str(ffss), "rev-parse", "HEAD"], text=True).strip()
     assert commit == receipt["commit"]

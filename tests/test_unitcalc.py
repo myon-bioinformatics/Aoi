@@ -865,6 +865,18 @@ def test_cli_names_call_survey_and_sweep(tmp_path, capsys, monkeypatch):
     assert cli(["--survey"], capsys)[0] == 66
 
 
+def test_answer_is_one_json_ready_call_for_names_expressions_and_errors():
+    got = u.answer("3 kW * 2 h -> kWh")
+    assert got["ok"] and got["exact"] and got["shown"] == "6" and got["lines"][0] == "= 6 kWh"
+    assert u.answer(" heat_capacity_j_per_kg_k ")["unit"] == "J/(kg*K)"          # 名前なら単位と次元
+    assert u.answer("R_gas")["dim"] == "kg·m²·s⁻²·K⁻¹·mol⁻¹"                    # 表にある名前は式として計算
+    assert u.answer("sqrt(2 m^2)", steps=True)["notes"]
+    for bad in ("3 m + 2 s", "", "spring_k", "1 m", "1 foo"):
+        got = u.answer(bad, digits=0 if bad == "1 m" else 15)
+        assert (got["ok"], bool(got["error"]), got["lines"][0][0]) == (False, True, "❌"), bad
+    json.dumps(u.answer("180 deg -> rad"))                                      # そのまま JSON にできる
+
+
 SIBLINGS = {"ssislib": "SciSeqInfSuites", "fluidlib": "FluidFullSpeedSimulation"}
 
 

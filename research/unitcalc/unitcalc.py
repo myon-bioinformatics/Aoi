@@ -1212,6 +1212,28 @@ def _name_line(name, reg):
     return ['🏷 %s → %s  🧭 %s' % (name, hit[0], dim or '表にない単位')], rec
 
 
+def answer(text, digits=15, steps=False):
+    """1 つの入力に答える。ブラウザ（Pyodide）や Node から、main を通さず関数名で呼ぶための入口。
+
+    末尾に単位のある名前（length_m）なら 🏷 単位と次元、それ以外は式として計算する（R_gas のような表の名前は式）。
+    例外は出さず、誤りは {'ok': False, 'error': …} で返す。戻り値は JSON にできる辞書で、'lines' が表示の行。"""
+    reg, text = Reg(), str(text).strip()
+    try:
+        if not 1 <= digits <= 1000:
+            raise CalcError('digits は 1..1000 が必要')
+        if not text:
+            raise CalcError('式がない')
+        named = re.fullmatch(r'[^\W\d]\w*', text) and name_unit(text)
+        try:
+            named = named and not reg.unit(text)
+        except UnitError:
+            pass
+        lines, rec = _name_line(text, reg) if named else run(text, reg, digits, steps)
+    except CalcError as e:
+        lines, rec = ['❌ %s' % e], {'ok': False, 'expr': text, 'error': str(e)}
+    return {**rec, 'lines': lines}
+
+
 def _main_survey(args):
     sources = {}
     for x in args:

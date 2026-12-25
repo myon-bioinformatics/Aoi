@@ -15,6 +15,18 @@ def root(tmp_path, monkeypatch):
 def test_inside_targets_preserve_args(root, target):
     assert aoi.command([target, '--help', 'with spaces']) == [sys.executable, str(root / 'queryu/queryu.py'), '--help', 'with spaces']
 
+@pytest.mark.parametrize('target', ['unitcalc', 'UnitCalc'])
+def test_research_tool_is_named_directly_and_a_child_of_the_same_name_wins(root, target):
+    tool = root / 'research/unitcalc/unitcalc.py'
+    tool.parent.mkdir(parents=True)
+    tool.write_text('')
+    assert aoi.command([target, '3 kW * 2 h -> kWh']) == [sys.executable, str(tool), '3 kW * 2 h -> kWh']
+    (root / 'research/queryu').mkdir()
+    (root / 'research/queryu/queryu.py').write_text('')
+    assert aoi.command(['queryu']) == [sys.executable, str(root / 'queryu/queryu.py')]
+    with pytest.raises(SystemExit):
+        aoi.command(['no-such-tool'])
+
 def test_inside_absolute_target(root):
     target = root / 'queryu/queryu.py'
     assert aoi.command([str(target)]) == [sys.executable, str(target)]

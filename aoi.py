@@ -183,16 +183,20 @@ def interpreter_flags() -> list[str]:
 
 
 def command(argv: list[str]) -> list[str]:
-    """``queryu`` -> queryu/queryu.py; a path under Aoi -> that file; ``-m name`` -> the module."""
+    """``queryu`` -> queryu/queryu.py, else a research tool of that name (``unitcalc`` -> research/unitcalc/unitcalc.py);
+    a path under Aoi -> that file; ``-m name`` -> the module."""
     target, *rest = argv
     if target == "-m":
         return [sys.executable, *argv]
-    path = ROOT / target if target.endswith(".py") else ROOT / target.lower() / f"{target.lower()}.py"
+    name = target.lower()
+    path = ROOT / target if target.endswith(".py") else ROOT / name / f"{name}.py"
+    if not target.endswith(".py") and not path.is_file() and (ROOT / "research" / name / f"{name}.py").is_file():
+        path = ROOT / "research" / name / f"{name}.py"       # a child of the same name wins
     path = path.resolve()
     if not path.is_relative_to(ROOT):
         raise SystemExit("aoi.py: target must be a Python file under Aoi")
     if not path.is_file():
-        raise SystemExit(f"aoi.py: {path} がない。子の名前（queryu など）か Aoi の中の .py を渡す")
+        raise SystemExit(f"aoi.py: {path} がない。子の名前（queryu など）・research の道具の名前（unitcalc など）か Aoi の中の .py を渡す")
     return [sys.executable, str(path), *rest]
 
 

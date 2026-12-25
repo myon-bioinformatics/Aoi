@@ -50,14 +50,14 @@ $ unitcalc --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acou
 
 Python や Pyodide からは `unitcalc.answer("3 kW * 2 h -> kWh")` の 1 回で、名前なら単位、式なら計算結果が JSON にできる辞書で返る（`lines` が表示の行。誤りは例外でなく `ok: false`）。 引数は `text`（文字列）、`digits`（1..1000 の整数）、`steps`（真偽値）で、型違いも `ok: false`。
 
-**OLNM から**: `OLNM_CHECKOUTS` に Aoi・SciSeqInfSuites・FluidFullSpeedSimulation の checkout が並んでいれば、`--path` なしで呼べる（そのパッケージを持つ checkout を探す）。
+**OLNM から**（`olnm aoi unitcalc …`、Aoi の中なら `python aoi.py unitcalc …`）: `OLNM_CHECKOUTS` に Aoi・SciSeqInfSuites・FluidFullSpeedSimulation の checkout が並んでいれば、`--path` なしで呼べる（そのパッケージを持つ checkout を探す）。
 
 ```bash
 export OLNM_CHECKOUTS=/work/repos
-olnm aoi research/unitcalc/unitcalc.py "3 kW * 2 h -> kWh"
-olnm aoi research/unitcalc/unitcalc.py --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'
-olnm aoi research/unitcalc/unitcalc.py --call fluidlib.heat_pump:simulate_heat_pump
-olnm aoi research/unitcalc/unitcalc.py --sweep ssislib
+olnm aoi unitcalc "3 kW * 2 h -> kWh"
+olnm aoi unitcalc --call ssislib.acoustic_pipe_reference:acoustic_pipe_harmonics 'length_m=50 cm'
+olnm aoi unitcalc --call fluidlib.heat_pump:simulate_heat_pump
+olnm aoi unitcalc --sweep ssislib
 ```
 
 | 引数の書き方 | 読み方 |

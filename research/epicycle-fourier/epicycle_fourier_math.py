@@ -146,7 +146,6 @@ def unit_row() -> dict[str, float]:
     decrease_error = 0.0
     if not star_two > star_eight > star_thirty_two:
         decrease_error = 1.0
-    fine_error = max(star_thirty_two - 0.002, 0.0)
 
     period = 2.0 * math.pi
     first = uniform_circle(1.0, 1.0, 0.0) + uniform_circle(0.4, 3.0, 0.0)
@@ -161,7 +160,6 @@ def unit_row() -> dict[str, float]:
         "circle_rms": circle_rms,
         "smooth_rms": smooth_rms,
         "decrease_error": decrease_error,
-        "fine_error": fine_error,
         "close_error": close_error,
         "star_two": star_two,
         "star_eight": star_eight,
@@ -177,7 +175,7 @@ CHECKS = (
     ("EF5", "circle_rms", 1e-12),
     ("EF6", "smooth_rms", SMOOTH_LIMIT),
     ("EF7", "decrease_error", 1e-12),
-    ("EF8", "fine_error", 1e-12),
+    ("EF8", "star_thirty_two", 0.002),
     ("EF9", "close_error", 1e-12),
 )
 

@@ -23,6 +23,8 @@ import aoi  # use the declared sibling roots
 
 from dragowing import render_report  # noqa: E402
 
+COLORS = ['#1265a8', '#d58a2b']  # 中日・他セ5: R001 の全レポートで共通の色
+
 
 # ==== game_state
 
@@ -43,7 +45,7 @@ def game_state_build(x):
             traces.append(dict(type='bar',name=label,x=names,y=[v['share']*100 for v in vals],marker=dict(color=color)))
             rows.extend([name,label,v['G'],r[s]['all']['G'],f"{v['share']*100:.2f}",v['W'],v['L'],v['T']] for name,s,v in zip(names,sides,vals))
         wins=[];winrows=[]
-        for name,s,color in zip(names,sides,['#176197','#b75a2c']):
+        for name,s,color in zip(names,sides,COLORS):
             vals=[r[s]['bins'][b] for b in bins]
             wins.append(dict(type='scatter',mode='markers',name=name,x=labels,y=[v['win_fraction']*100 if v['G'] else None for v in vals],marker=dict(size=10,color=color)))
             winrows.extend([name,label,v['W'],v['L'],v['T'],v['G'],f"{v['win_fraction']*100:.2f}" if v['G'] else '—'] for label,v in zip(labels,vals))
@@ -89,8 +91,8 @@ def matched_comeback_build(result):
             frames[f'{cutoff}|{metric}']=dict(caption=f'{cutoff}回終了時ビハインドからの{label}。2020年は参考表示。',panels=[
                 dict(title=label+'の年別比較',note='同年度・同じ点差・同じ会場区分の他5球団の率を、中日の試合構成で重み付け。',
                      headers=['年','共通条件の試合数','中日該当数','中日 %','他5標準化 %','差 pt','比較不能数'],rows=table,
-                     data=[dict(type='scatter',mode='markers',name='中日',x=years,y=own,marker=dict(size=10,color='#176197')),
-                           dict(type='scatter',mode='markers',name='他セ5球団（標準化）',x=years,y=peer,marker=dict(size=10,symbol='diamond',color='#b75a2c'))],
+                     data=[dict(type='scatter',mode='markers',name='中日',x=years,y=own,marker=dict(size=10,color=COLORS[0])),
+                           dict(type='scatter',mode='markers',name='他セ5球団（標準化）',x=years,y=peer,marker=dict(size=10,symbol='diamond',color=COLORS[1]))],
                      layout=dict(yaxis=dict(title=dict(text='割合 (%)'),rangemode='tozero'),xaxis=dict(type='category'))),
                 dict(title='中日 − 比較先：反例を探す',note='0以上の年は「中日の到達率が低い」という年別の表現への反例。差の符号は有意差の判定ではありません。',
                      headers=['年','差 (ポイント)'],rows=[[y,f'{d:+.2f}'] for y,d in zip(years,delta)],
@@ -155,7 +157,6 @@ def preclinch_flow(argv=None):
 
 SCORE_REPORT_DOC = """Map verified aggregate outputs to DRAgoWing; no raw observations included."""
 
-COLORS = ['#1265a8', '#d58a2b']
 NAMES = ['中日', '他セ5球団（合算）']
 CATEGORIES = ['no_late_runs', 'scored_never_tied', 'tied_never_led', 'led_then_lost']
 SCORE_REPORT_LABELS = ['以後無得点', '得点したが同点なし', '同点・リードなし', 'リード後に敗戦']

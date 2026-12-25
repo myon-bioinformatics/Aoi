@@ -59,9 +59,11 @@ class CentralitySpineTests(unittest.TestCase):
                 check=False,
             )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("OK CS0 graphs=147", proc.stdout)
+        self.assertIn("OK CS0 graphs=195", proc.stdout)
         self.assertIn("OK aoi-food ", proc.stdout)
         self.assertIn("OK ffss-titration", proc.stdout)
+        self.assertIn("OK ffss-lattice", proc.stdout)
+        self.assertIn("OK ffss-adiabatic-piston", proc.stdout)
         self.assertIn("OK aoi-kirchhoff-wheatstone", proc.stdout)
         self.assertIn("OK aoi-kirchhoff-opamp", proc.stdout)
         self.assertIn("OK aoi-food-11288", proc.stdout)

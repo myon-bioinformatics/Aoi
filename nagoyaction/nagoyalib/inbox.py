@@ -33,6 +33,7 @@ from queryulib.bank import cache_key, lookup, prepare
 from queryulib.ask import set_teams
 from aoi_npb import TEAMS as _NPB_TEAMS
 from nagoyalib import load_cli_args
+from nagoyaction import write_json
 
 _ghi = load_cli_args().load_vendored(
     "nagoyaction_inbox_gh_identity",
@@ -55,16 +56,6 @@ def digest(value) -> str:
     return hashlib.sha256(
         json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
-
-
-def atomic_json(path: Path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(path.suffix + ".tmp")
-    temp.write_text(
-        json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
-    temp.replace(path)
 
 
 def snapshot(root: Path, cycle: Path) -> dict:
@@ -287,7 +278,7 @@ def ask_question(
     else:
         result = answer_results(q, results)
         if cached:
-            atomic_json(cached, result)
+            write_json(cached, result)
     hinted = suggestion_for(text, results, unread, result, suggest_threshold, query=q)
     return {
         "question": text,
@@ -313,7 +304,7 @@ def reply_saved(api, state, key, body, comments):
         failure = {"key": key, "error": f"{type(exc).__name__}: {exc}"}
         if isinstance(exc, _ghi.Error):
             failure["uncertain"] = exc.uncertain
-        atomic_json(pending, failure)
+        write_json(pending, failure)
         state.save()
         print(f"返信を次回へ保留: {key}: {type(exc).__name__}", file=sys.stderr)
         return False
@@ -415,7 +406,7 @@ def intake(
             f" / 元コメント: {cid}"
         )
         record["reply_body"] = body
-        atomic_json(receipt, record)
+        write_json(receipt, record)
         state.save()
         reply_saved(api, state, "reply-" + cid, body, comments)
 

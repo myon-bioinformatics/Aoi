@@ -13,12 +13,12 @@ from queryulib import bank
 from nagoyalib import inbox
 from queryulib.ask import Query, answer, answer_results, main, parse_input, registration_status, validate_query
 from queryulib.bank import cache_key, key_material, lookup, prepare, snapshot_id
+from nagoyaction import write_json
 from nagoyalib.inbox import (
     GitHub,
     State,
     allowed_actor,
     ask_question,
-    atomic_json,
     command,
     git,
     intake,
@@ -177,9 +177,9 @@ def test_git_state_concurrent_writers_keep_receipts(tmp_path):
     git(source, "remote", "add", "origin", str(remote))
     first = State(source, tmp_path / "first", create=True)
     second = State(source, tmp_path / "second")
-    atomic_json(first.path / "receipts/1.json", {"kind": "ask"})
+    write_json(first.path / "receipts/1.json", {"kind": "ask"})
     first.save()
-    atomic_json(second.path / "receipts/2.json", {"kind": "status"})
+    write_json(second.path / "receipts/2.json", {"kind": "status"})
     second.save()
     first.sync()
     assert (first.path / "receipts/2.json").exists()
@@ -481,7 +481,7 @@ def test_explore_and_stop_are_explicitly_deferred(cycle, tmp_path):
 
 
 def test_status_is_question_only(tmp_path):
-    atomic_json(tmp_path / "receipts/1.json", {"kind": "ask"})
+    write_json(tmp_path / "receipts/1.json", {"kind": "ask"})
     text = status_report(tmp_path)
     assert "コマンド累積受付: 1件" in text
     assert "探索ワーカー: 未導入" in text

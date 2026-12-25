@@ -1,0 +1,54 @@
+registration:
+  round: 1
+  written_at: "2026-12-25T21:55+09:00"
+  seen_before: ショートの題名、説明、字幕だけを見た。動画のコマと、模型の判定結果はまだ見ていない
+  notes[2]: 板 8 枚と屋根 3 段は動画の印刷ではなく模型の数, 800 年は字幕の言いで測定ではない
+proposition[8]:
+  - id: C1
+    statement: 宣言順は後継歩行と一致する
+    strength: always
+    then[1]{col,op,value}:
+      order_error,<,1e-12
+    falsifier: 宣言順と後継歩行がずれれば順序の定義を見直す
+  - id: C2
+    statement: 石の次は壁板ではなく、楔の次は完成ではない
+    strength: always
+    then[1]{col,op,value}:
+      skip_error,<,1e-12
+    falsifier: 飛ばした状態が後継として通れば遷移を見直す
+  - id: C3
+    statement: ステップの進捗は 0 から 1 まで狭義に増える
+    strength: always
+    then[1]{col,op,value}:
+      step_error,<,1e-12
+    falsifier: 進捗が戻るか最後が 1 でなければステップ軸を見直す
+  - id: C4
+    statement: 梁 4 本の閉じた枠の隅は 4
+    strength: always
+    then[1]{col,op,value}:
+      frame_error,<,1e-12
+    falsifier: 辺の数と隅の数がずれれば枠の数え方を見直す
+  - id: C5
+    statement: 板 8 枚の継ぎ目は 7
+    strength: always
+    then[1]{col,op,value}:
+      seam_error,<,1e-12
+    falsifier: 継ぎ目が板の数より 1 少なくなければ数え方を見直す
+  - id: C6
+    statement: 継ぎ目と同じ数の覆いなら隙間は 0、1 枚足りなければ 1
+    strength: always
+    then[1]{col,op,value}:
+      cover_error,<,1e-12
+    falsifier: 覆いと隙間の差がずれれば被覆を見直す
+  - id: C7
+    statement: 屋根を 3 段足すと段数は 3
+    strength: always
+    then[1]{col,op,value}:
+      tier_error,<,1e-12
+    falsifier: 段を足しても数が 1 増えなければ加算を見直す
+  - id: C8
+    statement: 材料は石、木、タール
+    strength: always
+    then[1]{col,op,value}:
+      material_error,<,1e-12
+    falsifier: 字幕の材料と宣言がずれれば材料の列を見直す

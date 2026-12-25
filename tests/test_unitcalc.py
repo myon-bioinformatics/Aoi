@@ -882,6 +882,47 @@ def test_call_finds_the_owner_under_olnm_checkouts_without_a_path(tmp_path, caps
     assert code == 0 and json.loads(out)["same"] == 1
 
 
+def test_olnm_checkout_ambiguity_and_cached_provenance(tmp_path, monkeypatch, capsys):
+    # Deliberately identical names in two harmless synthetic provider checkouts.
+    name = "demo_olnm_ambiguous"
+    for owner in ("Alpha", "Zulu"):
+        pkg = tmp_path / owner / name
+        pkg.mkdir(parents=True)
+        (pkg / "__init__.py").write_text("", encoding="utf-8")
+        (pkg / "sample.py").write_text("def sample(length_m=1):\n    return {'owner': %r, 'length_m': length_m}\n" % owner,
+                                       encoding="utf-8")
+    monkeypatch.setenv("OLNM_CHECKOUTS", str(tmp_path))
+    monkeypatch.setattr(sys, "path", [str(tmp_path / "Alpha"), *sys.path])
+    spec = name + ".sample:sample"
+    try:
+        code, out = cli(["--json", "--call", spec], capsys)
+        assert code == 65 and "複数" in json.loads(out)["error"]
+        assert name not in sys.modules
+        code, out = cli(["--json", "--path", str(tmp_path / "Zulu"), "--call", spec, "length_m=30 cm"], capsys)
+        rec = json.loads(out)
+        assert code == 0 and rec["args"] == {"length_m": 0.3}
+        assert rec["results"][0]["value"] == "Zulu"
+        # Cached Zulu must not silently answer a later explicit Alpha request.
+        code, out = cli(["--json", "--path", str(tmp_path / "Alpha"), "--call", spec], capsys)
+        assert code == 65 and "所有checkout" in json.loads(out)["error"]
+        assert sys.modules[name + ".sample"].sample()["owner"] == "Zulu"
+        # Repeat in the other direction using only our temporary test module.
+        for key in (name, name + ".sample"):
+            sys.modules.pop(key, None)
+        assert u._load(spec, [str(tmp_path / "Alpha")])()["owner"] == "Alpha"
+        with pytest.raises(u.CalcError, match="所有checkout"):
+            u._load(spec, [str(tmp_path / "Zulu")])
+        assert sys.modules[name + ".sample"].sample()["owner"] == "Alpha"
+        # With no explicit selection, distinct checkout owners remain ambiguous.
+        with pytest.raises(u.CalcError, match="複数"):
+            u._load(spec, [])
+        with pytest.raises(u.CalcError, match="読み込めない"):
+            u._load("demo_olnm_nonexistent_xyz", [])
+    finally:
+        for key in (name, name + ".sample"):
+            sys.modules.pop(key, None)
+
+
 def test_answer_is_one_json_ready_call_for_names_expressions_and_errors():
     got = u.answer("3 kW * 2 h -> kWh")
     assert got["ok"] and got["exact"] and got["shown"] == "6" and got["lines"][0] == "= 6 kWh"

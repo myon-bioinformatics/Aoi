@@ -12,10 +12,10 @@
         "-p",
         "test_*.py"
       ],
-      "exit_code": 1,
+      "exit_code": 5,
       "stdout": "",
-      "stderr": "E..........................\n======================================================================\nERROR: test_r001 (unittest.loader._FailedTest.test_r001)\n----------------------------------------------------------------------\nImportError: Failed to import test module: test_r001\nTraceback (most recent call last):\n  File \"/usr/lib/python3.13/unittest/loader.py\", line 403, in _find_test_path\n    module = self._get_module_from_name(name)\n  File \"/usr/lib/python3.13/unittest/loader.py\", line 346, in _get_module_from_name\n    __import__(name)\n    ~~~~~~~~~~^^^^^^\n  File \"/home/claude/w/r2G4-Aoi/research/gpt-r001-score-allocation/test_r001.py\", line 22, in <module>\n    from fetch import cell, inning_pilot_parse as test_inning_pilot_parse, observe_parse as test_observe_parse  # noqa: E402\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/claude/w/r2G4-Aoi/research/gpt-r001-score-allocation/fetch.py\", line 26, in <module>\n    import httpx  # noqa: E402\n    ^^^^^^^^^^^^\nModuleNotFoundError: No module named 'httpx'\n\n\n----------------------------------------------------------------------\nRan 27 tests in 0.274s\n\nFAILED (errors=1)\n"
+      "stderr": "\n----------------------------------------------------------------------\nRan 0 tests in 0.000s\n\nNO TESTS RAN\n"
     }
   ],
-  "exit_code": 1
+  "exit_code": 5
 }

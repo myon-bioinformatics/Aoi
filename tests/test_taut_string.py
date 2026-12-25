@@ -15,7 +15,7 @@ import aoi_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/taut-string/taut_string_math.py"
+SCRIPT = ROOT / "research/taut_string_math.py"
 MATH = runpy.run_path(str(SCRIPT))
 # Optional sibling / env checkout pinned in README (SSIS PR #312 merge).
 SSIS_ROOT = aoi_paths.ssis_root()

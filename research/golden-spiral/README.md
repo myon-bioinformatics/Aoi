@@ -47,13 +47,13 @@ k=\frac{\ln\varphi}{\pi/2}=\frac{2\ln\varphi}{\pi}.
 ## 再現
 
 ```sh
-python3 -S research/golden-spiral/golden_spiral_math.py --check
+python3 -S research/golden_spiral_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `150f9a99b869350e08ce93e37301a242d812e8d4` (PR #320 merge):
 
 ```sh
-python3 -S research/golden-spiral/golden_spiral_math.py \
+python3 -S research/golden_spiral_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

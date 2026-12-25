@@ -51,13 +51,13 @@ X [@gijutsu_himitsu](https://x.com/gijutsu_himitsu/status/2134487437699396013) �
 ## 再現
 
 ```sh
-python3 -S research/afir/afir_math.py --check
+python3 -S research/afir_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `1052e927e05673267926009ef0f9a5c4d8c62f3a` (PR #318 merge):
 
 ```sh
-python3 -S research/afir/afir_math.py \
+python3 -S research/afir_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

@@ -688,7 +688,7 @@ def _assert_c004_junit_handoff(workflow):
     assert 'tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_near_contour_residue_against_sibling_ssis' in lane
     assert 'tests/test_kelvin_wake.py::KelvinWakeTests::test_local_ssis_crosscheck_when_the_sibling_checkout_is_present' in lane
     assert 'tests/test_canonical_package_integration.py::NumericCacheIntegration' in lane
-    assert 'research/residue-theorem/residue_math.py' not in lane
+    assert 'research/residue_math.py' not in lane
     # A passing rejection test still needs its real child-process diagnostic.
     assert '-o junit_logging=system-err' in lane
     assert '-o junit_log_passing_tests=true' in lane
@@ -729,7 +729,7 @@ def test_c004_real_junit_handoff_keeps_both_matrix_reports_and_failure_evidence(
         ('tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_near_contour_residue_against_sibling_ssis', ''),
         ('tests/test_kelvin_wake.py::KelvinWakeTests::test_local_ssis_crosscheck_when_the_sibling_checkout_is_present', ''),
         ('tests/test_canonical_package_integration.py::NumericCacheIntegration', ''),
-        ('tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_near_contour_residue_against_sibling_ssis', 'tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_near_contour_residue_against_sibling_ssis research/residue-theorem/residue_math.py'),
+        ('tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_near_contour_residue_against_sibling_ssis', 'tests/test_einstein_predictions_research.py::EinsteinPredictionsResearchTests::test_near_contour_residue_against_sibling_ssis research/residue_math.py'),
         ("--junitxml=build/test-results/c004/c004-${{ matrix.python }}.xml", ""),
         ("-o junit_logging=system-err", "-o junit_logging=no"),
         ("-o junit_log_passing_tests=true", "-o junit_log_passing_tests=false"),

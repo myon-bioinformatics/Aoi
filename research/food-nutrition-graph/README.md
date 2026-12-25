@@ -16,23 +16,23 @@ Aoi のルートから実行する。保存済みの `snapshot.json.gz` を使�
 
 ```sh
 # 正式名を部分一致で検索。空白区切りの語は AND 条件。
-python -S research/food-nutrition-graph/nutrition_graph.py search 'むね 皮なし 焼き'
-python -S research/food-nutrition-graph/nutrition_graph.py search 'ハンバーグ'
+python -S research/nutrition_graph.py search 'むね 皮なし 焼き'
+python -S research/nutrition_graph.py search 'ハンバーグ'
 
 # 11288 = 若どり・むね・皮なし・焼き。食品番号の先頭ゼロを保つ。
-python -S research/food-nutrition-graph/nutrition_graph.py similar 11288
+python -S research/nutrition_graph.py similar 11288
 
 # 鶏むね肉150gと同じカロリーになる量にそろえて比較。
-python -S research/food-nutrition-graph/nutrition_graph.py similar 11288 --mode 100kcal --grams 150
+python -S research/nutrition_graph.py similar 11288 --mode 100kcal --grams 150
 
 # 調理済み流通食品類（18群）に候補を絞る。
-python -S research/food-nutrition-graph/nutrition_graph.py similar 18050 --group 18
+python -S research/nutrition_graph.py similar 18050 --group 18
 
 # P の重みを3倍にする。順序は E / P / F / C。
-python -S research/food-nutrition-graph/nutrition_graph.py similar 11288 --weights 1 3 1 1
+python -S research/nutrition_graph.py similar 11288 --weights 1 3 1 1
 
 # 数値表示がない微量値を含む食品も比較対象から外す。
-python -S research/food-nutrition-graph/nutrition_graph.py similar 11288 --trace exclude
+python -S research/nutrition_graph.py similar 11288 --trace exclude
 ```
 
 出力は JSON。各候補に `distance`、`rank`、比較する量 `amount_g`、その量の栄養値
@@ -51,7 +51,7 @@ python -S research/food-nutrition-graph/nutrition_graph.py similar 11288 --trace
 次の数値は操作説明用の仮入力であり、特定の商品や料理の実測値ではない。
 
 ```sh
-python -S research/food-nutrition-graph/nutrition_graph.py target \
+python -S research/nutrition_graph.py target \
   --name '入力した食事' --grams 400 \
   --energy 600 --protein 25 --fat 20 --carbs 80 --mode 100kcal
 ```
@@ -115,14 +115,14 @@ P/F/Cの `Tr` は0.01g以上0.05g未満の微量表示。
 
 ```sh
 # 2,538食品の公表値、食品群、出典を全てグラフ化。
-python -S research/food-nutrition-graph/nutrition_graph.py graph --output /tmp/food-graph.json
+python -S research/nutrition_graph.py graph --output /tmp/food-graph.json
 
 # 1食品とその上位5候補に絞った、実際に比較をたどれるグラフ。
-python -S research/food-nutrition-graph/nutrition_graph.py graph \
+python -S research/nutrition_graph.py graph \
   --code 11288 --top 5 --neighborhood --output /tmp/chicken-graph.json
 
 # Neo4j用。同じカロリーで近い関係を含める。
-python -S research/food-nutrition-graph/nutrition_graph.py graph \
+python -S research/nutrition_graph.py graph \
   --code 11288 --mode 100kcal --neighborhood --format cypher \
   --output /tmp/chicken-graph.cypher
 ```
@@ -179,11 +179,10 @@ RETURN path ORDER BY r.rank LIMIT 5;
 原本Excelと展開した巨大なグラフはGitに重複保存しない。
 
 ```sh
-cd research/food-nutrition-graph
 # 初回のみ取得。次回以降はSHAが一致するキャッシュを使用。
-python -S import_mext.py --download --source .cache/mext-20260327.xlsx --output /tmp/foods.json
+python -S research/import_mext.py --download --source research/food-nutrition-graph/.cache/mext-20260327.xlsx --output /tmp/foods.json
 # 別途作ったJSONを指定しても同じ検索ができる。
-python -S nutrition_graph.py --data /tmp/foods.json similar 11288
+python -S research/nutrition_graph.py --data /tmp/foods.json similar 11288
 ```
 
 取り込みは既知の原本SHAと形式を照合する。違う版を黙って同じ版として取り込まない。

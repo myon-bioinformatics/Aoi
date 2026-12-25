@@ -16,5 +16,5 @@ Cosmos Archive の積分変換の図から取り出した恒等式。測定実�
 | IT8 | 単位円板のアーベル投影 |
 
 ```sh
-python3 -S research/integral-transforms/integral_transforms_math.py --check
+python3 -S research/integral_transforms_math.py --check
 ```

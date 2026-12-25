@@ -9,7 +9,7 @@ import aoi_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/seven-post-identities/seven_post_math.py"
+SCRIPT = ROOT / "research/seven_post_math.py"
 SSIS = aoi_paths.ssis_root()
 
 

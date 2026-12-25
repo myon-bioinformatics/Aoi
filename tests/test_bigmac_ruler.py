@@ -18,7 +18,7 @@ DIR = ROOT / "research" / "bigmac-ruler"
 
 
 def _load(name):
-    spec = importlib.util.spec_from_file_location("bigmac_ruler_" + name, DIR / (name + ".py"))
+    spec = importlib.util.spec_from_file_location("bigmac_ruler_" + name, ROOT / "research" / (name + ".py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

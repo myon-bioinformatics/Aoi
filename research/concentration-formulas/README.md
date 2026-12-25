@@ -22,7 +22,7 @@ X [@DiogosDiarly90](https://x.com/DiogosDiarly90) の四濃度公式まとめか
 ## 再現
 
 ```sh
-python3 -S research/concentration-formulas/concentration_math.py --check
+python3 -S research/concentration_math.py --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

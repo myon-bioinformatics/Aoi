@@ -11,7 +11,7 @@ Aoiルートから:
 
 ```sh
 python -S -m unittest discover -s research/compact-bitmask/tests -v
-python -S research/compact-bitmask/compact_bitmask.py --benchmark
+python -S research/compact_bitmask.py --benchmark
 ```
 
 CIの既存Python 3.11〜3.15ジョブで、依存インストール前に `-S` の契約テストを実行する。

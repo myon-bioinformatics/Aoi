@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/six-post-identities/six_post_math.py"
+SCRIPT = ROOT / "research/six_post_math.py"
 
 
 class SixPostIdentityTests(unittest.TestCase):

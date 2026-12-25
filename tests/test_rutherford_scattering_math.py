@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/rutherford-scattering-math/rutherford_scattering_math.py"
+SCRIPT = ROOT / "research/rutherford_scattering_math.py"
 
 
 class RutherfordScatteringMathTests(unittest.TestCase):

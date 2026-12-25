@@ -14,6 +14,6 @@ Cosmos Archive の放射線の図から取り出した恒等式。測定実験�
 閉形式の所有者は SciSeqInfSuites `ssislib/radiation_shield_reference.py`。
 
 ```sh
-python3 -S research/radiation-shield/radiation_shield_math.py --check
-python3 -S research/radiation-shield/radiation_shield_math.py --check --ssis /path/to/SciSeqInfSuites
+python3 -S research/radiation_shield_math.py --check
+python3 -S research/radiation_shield_math.py --check --ssis /path/to/SciSeqInfSuites
 ```

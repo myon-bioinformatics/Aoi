@@ -60,7 +60,7 @@ class OntologyTests(unittest.TestCase):
     def setUpClass(cls):
         # CI explicitly supplies this path; an absent or altered provider fails.
         root = Path(PROVIDER).resolve()
-        spec = importlib.util.spec_from_file_location("akita_library_project", CASE / "project.py")
+        spec = importlib.util.spec_from_file_location("akita_library_project", ROOT / "research/project.py")
         cls.mod = importlib.util.module_from_spec(spec)
         with patch.object(sys, "path", [str(root), *sys.path]):
             spec.loader.exec_module(cls.mod)
@@ -171,9 +171,9 @@ class OntologyTests(unittest.TestCase):
 
 
     def evaluation_module(self):
-        spec = importlib.util.spec_from_file_location("akita_library_evaluate", CASE / "evaluate.py")
+        spec = importlib.util.spec_from_file_location("akita_library_evaluate", ROOT / "research/akita_library_ontology_evaluate.py")
         mod = importlib.util.module_from_spec(spec)
-        with patch.object(sys, "path", [str(CASE), str(Path(PROVIDER).resolve()),
+        with patch.object(sys, "path", [str(ROOT / "research"), str(Path(PROVIDER).resolve()),
                                       str(ROOT / "pythdragoras"), str(ROOT / "queryu"), *sys.path]), \
                 patch.dict(sys.modules, {"project": self.mod}):
             spec.loader.exec_module(mod)

@@ -24,7 +24,7 @@ on:
       - 'tests/test_workflows.py'
       - 'scripts/ci_checks.py'
       - 'scripts/repo_checks.py'
-      - 'research/epsilon-generality/fetch_physical.py'
+      - 'research/fetch_physical.py'
       - 'vendor/cli_args.py'
       - 'vendor.lock.json'
       - '.github/workflows/canonical-package-integration.yml'

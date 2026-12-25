@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/centrality-spine/centrality_spine_math.py"
+SCRIPT = ROOT / "research/centrality_spine_math.py"
 ONTO_ROOT = Path(os.environ.get("AOI_ONTO_ROOT", str(ROOT.parent / "ONTO")))
 FFSS_ROOT = Path(os.environ.get("AOI_FFSS_ROOT", str(ROOT.parent / "FluidFullSpeedSimulation")))
 

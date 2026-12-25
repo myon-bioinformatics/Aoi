@@ -30,7 +30,7 @@
 ## 再現
 
 ```sh
-python3 -S research/random-walk-recurrence/random_walk_recurrence_math.py --check
+python3 -S research/random_walk_recurrence_math.py --check
 ```
 
 終了コード 0 は事前登録の命題がすべて通ったこと、1 はどれかが外れたこと。

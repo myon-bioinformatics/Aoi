@@ -3,7 +3,7 @@
 Run against a reviewed checkout containing Ironmate's `scripts/instance_scene.py`:
 
 ```
-python -S research/instance-scene/verify_stream.py --ironmate-root ../Ironmate
+python -S research/verify_stream.py --ironmate-root ../Ironmate
 ```
 
 This invokes a local Python stdlib JSON bridge, without duplicating the engine,

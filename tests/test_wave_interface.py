@@ -9,7 +9,7 @@ import aoi_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/wave-interface/wave_interface_math.py"
+SCRIPT = ROOT / "research/wave_interface_math.py"
 MATH = runpy.run_path(str(SCRIPT))
 SSIS_ROOT = aoi_paths.ssis_root()
 

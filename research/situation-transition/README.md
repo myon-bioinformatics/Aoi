@@ -38,7 +38,7 @@
 ## 再現
 
 ```sh
-python3 -S research/situation-transition/situation_transition_math.py --check
+python3 -S research/situation_transition_math.py --check
 # 命題ファイル: research/situation-transition/propositions.toon
 ```
 

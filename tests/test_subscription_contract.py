@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1] / 'research/staple-price-survey'
-spec = importlib.util.spec_from_file_location('subscription_contract', ROOT / 'subscription_contract.py')
+spec = importlib.util.spec_from_file_location('subscription_contract', Path(__file__).resolve().parents[1] / 'research/subscription_contract.py')
 c = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(c)
 

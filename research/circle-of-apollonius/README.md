@@ -21,7 +21,7 @@
 ## 再現
 
 ```sh
-python3 -S research/circle-of-apollonius/circle_of_apollonius_math.py --check
+python3 -S research/circle_of_apollonius_math.py --check
 ```
 
 終了コード 0 は事前登録の命題がすべて通ったこと、1 はどれかが外れたこと。

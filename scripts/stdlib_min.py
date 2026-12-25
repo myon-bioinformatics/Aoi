@@ -1339,11 +1339,11 @@ def absent_traces() -> dict[str, str]:
     """パッケージを塞いで研究スクリプトを import し、出た例外の先頭を返す。"""
     targets = {
         "selectolax": [
-            "research/gpt-r001-score-allocation/fetch.py",   # observe・verify・inning_pilot
+            "research/fetch.py",   # observe・verify・inning_pilot
             "blueprobe/tests/test_blueprobe_html_parity.py",
         ],
         "httpx": [
-            "research/gpt-r001-score-allocation/fetch.py",   # collect・verify・inning_pilot
+            "research/fetch.py",   # collect・verify・inning_pilot
         ],
     }
     code = r"""
@@ -1351,7 +1351,7 @@ import builtins, sys
 from pathlib import Path
 root = Path(sys.argv[1])
 blocked, target = sys.argv[2], sys.argv[3]
-sys.path[:0] = [str(root), str(root / "blueprobe"), str(root / "queryu"), str(root / "research/gpt-r001-score-allocation")]
+sys.path[:0] = [str(root), str(root / "blueprobe"), str(root / "queryu"), str(root / "research")]
 real = builtins.__import__
 def hook(name, globals=None, locals=None, fromlist=(), level=0):
     if name.split(".", 1)[0] == blocked:
@@ -1434,7 +1434,7 @@ SELECTOLAX_DOC = """selectolax を使う研究コードを、本物か selectola
 --impl min では、本物の selectolax が import できる環境なら失敗する。
 fetch.py は import 時に httpx も読むので、httpx が無いときだけ httpx_min を先に置く。
 """
-RESEARCH = ROOT / "research" / "gpt-r001-score-allocation"
+RESEARCH = ROOT / "research"
 
 
 def _selectolax_paths() -> None:
@@ -1600,7 +1600,7 @@ def run_selectolax(argv=None) -> int:
 
 # ==== httpx
 
-HTTPX_DOC = """research/gpt-r001-score-allocation/fetch.py（collect・verify・inning_pilot）と同じ httpx.Client で PoliteFetcher を動かす（実験）。
+HTTPX_DOC = """research/fetch.py（collect・verify・inning_pilot）と同じ httpx.Client で PoliteFetcher を動かす（実験）。
 
     python scripts/stdlib_min.py httpx --impl real out.json
     python scripts/stdlib_min.py httpx --impl min  out.json   # httpx が入っていない環境
@@ -1610,7 +1610,7 @@ HTTPX_DOC = """research/gpt-r001-score-allocation/fetch.py（collect・verify・
 def _httpx_paths() -> None:
     """httpx 実験の sys.path。"""
     sys.path[:0] = [str(ROOT), str(ROOT / "mindeps"), str(ROOT / "blueprobe"), str(ROOT / "queryu"),
-                    str(ROOT / "research" / "gpt-r001-score-allocation")]
+                    str(ROOT / "research")]
 
 
 def httpx_install_httpx_min() -> None:

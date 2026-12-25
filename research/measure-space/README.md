@@ -9,5 +9,5 @@
 ## 再現
 
 ```sh
-python3 -S research/measure-space/measure_space_math.py --check
+python3 -S research/measure_space_math.py --check
 ```

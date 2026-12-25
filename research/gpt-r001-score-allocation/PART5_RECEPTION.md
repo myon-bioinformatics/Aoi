@@ -55,7 +55,7 @@
 初回は反例CSVに`team`列があると想定してexit=65で停止した。実際には`name`列だったため、球団年表の名前に結合して修正。入力データを変更せず、再実行はexit=0。これは計算・照合成功であって、上記必要条件の合格ではない。
 
 ```sh
-python research/gpt-r001-score-allocation/recheck.py part5 --share /path/to/extracted/part5
+python research/recheck.py part5 --share /path/to/extracted/part5
 ```
 
 次の説明では、得点順位という大まかな区分に加えて、リーグ平均との差の大きさ、得点回の頻度、得点回の点数、失点側、試合別配分を並べる。単一の原因に固定せず、2019阪神のような残る反例も比較対象に含める。

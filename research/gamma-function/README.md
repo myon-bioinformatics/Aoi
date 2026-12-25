@@ -44,7 +44,7 @@ X [@mathemetica](https://x.com/mathemetica/status/2134091357312709026) のガン
 ## 再現
 
 ```sh
-python3 -S research/gamma-function/gamma_function_math.py --check
+python3 -S research/gamma_function_math.py --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

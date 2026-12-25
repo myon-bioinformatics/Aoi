@@ -22,7 +22,7 @@ X [@solvingforz](https://x.com/solvingforz) の Types of Integrals 図解から�
 ## 再現
 
 ```sh
-python3 -S research/integral-types/integral_types_math.py --check
+python3 -S research/integral_types_math.py --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

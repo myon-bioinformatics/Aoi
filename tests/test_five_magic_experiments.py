@@ -15,7 +15,7 @@ import aoi_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/five-magic-experiments/five_magic_math.py"
+SCRIPT = ROOT / "research/five_magic_math.py"
 MATH = runpy.run_path(str(SCRIPT))
 SSIS_ROOT = aoi_paths.ssis_root()
 

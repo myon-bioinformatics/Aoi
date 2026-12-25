@@ -14,7 +14,7 @@ import aoi_paths
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/faraday-induction/faraday_induction_math.py"
+SCRIPT = ROOT / "research/faraday_induction_math.py"
 # Optional sibling checkout pinned in README (SSIS PR #316 merge).
 SSIS_ROOT = aoi_paths.ssis_root()
 

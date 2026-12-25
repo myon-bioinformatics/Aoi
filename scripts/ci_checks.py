@@ -530,8 +530,15 @@ def audit_loader_references():
                                     coordinator_root / "nagoyaction.py")
     statistics, statistics_source = statistics_provider()
     sources = ("aoi.py", "scripts/repo_checks.py",
-               "research/epsilon-generality/fetch_physical.py")
-    baseline = history_tree(baseline_commit, sources, ROOT / ".test-deps/aoi-loader-baseline")
+               "research/fetch_physical.py")
+    historical = {
+        "aoi.py": "aoi.py",
+        "scripts/repo_checks.py": "scripts/repo_checks.py",
+        "research/fetch_physical.py": "research/epsilon-generality/fetch_physical.py",
+    }
+    baseline_root = ROOT / ".test-deps/aoi-loader-baseline"
+    history_tree(baseline_commit, tuple(historical.values()), baseline_root)
+    baseline = baseline_root
     options = {"names": ("runpy.run_path",), "resolve_imports": True,
                "argument_patterns": ("cli_args.py", "*/cli_args.py")}
     imports = ("\nimport runpy\nfrom runpy import run_path\n"
@@ -560,7 +567,7 @@ def audit_loader_references():
 
     cases, manual, mutations, provenance = [], [], [], []
     for rel in sources:
-        before, after = (baseline / rel).read_bytes(), current[rel]
+        before, after = (baseline / historical[rel]).read_bytes(), current[rel]
         before_text, after_text = before.decode("utf-8"), after.decode("utf-8")
         known = probe.python_call_references(before, **options)
         live = probe.python_call_references(after, **options)

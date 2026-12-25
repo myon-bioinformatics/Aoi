@@ -51,13 +51,13 @@ SSIS `illustrative_experiments_reference` は同じキャプションを表示�
 ## 再現
 
 ```sh
-python3 -S research/five-magic-experiments/five_magic_math.py --check
+python3 -S research/five_magic_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `625c6a571906aee7a0db29b49afedb09fdc6d7cf` (PR #319 merge):
 
 ```sh
-python3 -S research/five-magic-experiments/five_magic_math.py \
+python3 -S research/five_magic_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

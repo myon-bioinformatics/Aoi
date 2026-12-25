@@ -44,13 +44,13 @@ Aoi は恒等式と stdlib `--check` の所有者。閉形式の所有者は SSI
 ## 再現
 
 ```sh
-python3 -S research/physics-root-identities-5/physics_root_identities_5_math.py --check
+python3 -S research/physics_root_identities_5_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `fb07af893dc9c10acc26ef1520672cf3c736e21b` (PR #327 merge):
 
 ```sh
-python3 -S research/physics-root-identities-5/physics_root_identities_5_math.py \
+python3 -S research/physics_root_identities_5_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

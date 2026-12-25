@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/euler-formula/euler_math.py"
+SCRIPT = ROOT / "research/euler_math.py"
 
 
 class EulerFormulaTests(unittest.TestCase):

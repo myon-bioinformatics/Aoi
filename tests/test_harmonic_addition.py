@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/harmonic-addition/harmonic_addition_math.py"
+SCRIPT = ROOT / "research/harmonic_addition_math.py"
 
 
 class HarmonicAdditionTests(unittest.TestCase):

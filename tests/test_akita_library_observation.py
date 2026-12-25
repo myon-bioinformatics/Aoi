@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def load_observation():
     spec = importlib.util.spec_from_file_location(
-        "akita_library_observe", ROOT / "research/akita-library-ontology/observe.py"
+        "akita_library_observe", ROOT / "research/observe.py"
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

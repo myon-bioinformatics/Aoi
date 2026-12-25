@@ -13,6 +13,6 @@ mathemetica の水素波動関数から取り出した恒等式。測定実験�
 閉形式の所有者は SciSeqInfSuites `ssislib/hydrogen_orbital_reference.py`。ここは恒等式の判定。体積レンダラも切断平面の動画も書かない。
 
 ```sh
-python3 -S research/hydrogen-orbitals/hydrogen_orbitals_math.py --check
-python3 -S research/hydrogen-orbitals/hydrogen_orbitals_math.py --check --ssis /path/to/SciSeqInfSuites
+python3 -S research/hydrogen_orbitals_math.py --check
+python3 -S research/hydrogen_orbitals_math.py --check --ssis /path/to/SciSeqInfSuites
 ```

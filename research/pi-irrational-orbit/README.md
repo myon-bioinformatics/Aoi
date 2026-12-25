@@ -20,7 +20,7 @@ X [@quarksquasarsx](https://x.com/quarksquasarsx) の π irrational visualizatio
 ## 再現
 
 ```sh
-python3 -S research/pi-irrational-orbit/pi_irrational_orbit_math.py --check
+python3 -S research/pi_irrational_orbit_math.py --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

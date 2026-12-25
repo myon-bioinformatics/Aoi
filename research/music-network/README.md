@@ -48,8 +48,8 @@ DHCP／ARP アナロジーは **Lease 排他** と **label 一意解決** の命
 ## 再現
 
 ```sh
-python3 -S research/music-network/music_network_math.py --check
-python3 -S research/music-network/music_network_math.py --ontology
+python3 -S research/music_network_math.py --check
+python3 -S research/music_network_math.py --ontology
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

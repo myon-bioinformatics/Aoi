@@ -50,13 +50,13 @@ E(t)=\tfrac12 I\omega(t)^2=E_0\exp\bigl(-2(b/I)t\bigr).
 ## 再現
 
 ```sh
-python3 -S research/rotational-damping/rotational_damping_math.py --check
+python3 -S research/rotational_damping_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `150f9a99b869350e08ce93e37301a242d812e8d4` (PR #320 merge):
 
 ```sh
-python3 -S research/rotational-damping/rotational_damping_math.py \
+python3 -S research/rotational_damping_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

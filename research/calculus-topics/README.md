@@ -24,7 +24,7 @@ X [@mathemetica](https://x.com/mathemetica) の Topics of Calculus 図から取�
 ## 再現
 
 ```sh
-python3 -S research/calculus-topics/calculus_topics_math.py --check
+python3 -S research/calculus_topics_math.py --check
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。

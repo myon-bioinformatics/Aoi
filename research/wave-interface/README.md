@@ -53,11 +53,11 @@ R^2+\tau=1.
 ## 再現
 
 ```sh
-python3 -S research/wave-interface/wave_interface_math.py --check
+python3 -S research/wave_interface_math.py --check
 ```
 
 ```sh
-python3 -S research/wave-interface/wave_interface_math.py \
+python3 -S research/wave_interface_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

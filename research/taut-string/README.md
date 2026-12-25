@@ -44,13 +44,13 @@ v_1 = u_1 + 3 u_2, \qquad v_1^2 = u_1^2 + 3 u_2^2.
 ## 再現
 
 ```sh
-python3 -S research/taut-string/taut_string_math.py --check
+python3 -S research/taut_string_math.py --check
 ```
 
 Sibling SciSeqInfSuites at preferred SHA `4cad021cb24d41b78afb25aa5a812c3994c6620b` (PR #312 merge; module blob unchanged from head `fe098bd4`):
 
 ```sh
-python3 -S research/taut-string/taut_string_math.py \
+python3 -S research/taut_string_math.py \
   --ssis ../SciSeqInfSuites --check
 ```
 

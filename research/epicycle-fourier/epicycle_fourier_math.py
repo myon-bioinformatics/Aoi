@@ -75,7 +75,8 @@ def fourier_coefficients(samples: list[complex]) -> list[tuple[int, complex]]:
         raise ValueError("count must be >= 8")
     coefficients = []
     half = count // 2
-    for harmonic in range(-half, half):
+    # Exactly count distinct residues, including +half for odd count.
+    for harmonic in range(-half, count - half):
         total = 0j
         for index, value in enumerate(samples):
             total += value * cmath.exp(-2j * math.pi * harmonic * index / count)

@@ -11,6 +11,8 @@ from sakalib import load_cli_args
 
 _cli_args = load_cli_args()
 Command, run_cli, run_command = _cli_args.Command, _cli_args.run_cli, _cli_args.run_command
+# 📜 CLI inputs are TOON documents (Ironmate's dump_toon / parse_toon, vendor/json_structure.py)
+_toon = _cli_args.load_vendored('sakanalytics_json_structure', Path(__file__).resolve().parents[1] / 'vendor/json_structure.py')
 
 # Only tests that actually invoke the solver require the optional dependency.
 requires_solver = pytest.mark.skipif(find_spec('ortools') is None,
@@ -177,8 +179,8 @@ def test_cli_daily_replay(tmp_path, exact):
     games, r = blink_fixture()
     data = {'teams': ['A', 'B', 'X'], 'games': [asdict(g) for g in games],
             'rules': asdict(r), 'schedule_basis': 'synthetic'}
-    src, dest = tmp_path / 'input.json', tmp_path / 'output.json'
-    src.write_text(json.dumps(data))
+    src, dest = tmp_path / 'input.toon', tmp_path / 'output.json'
+    src.write_text(_toon.dump_toon(json.loads(json.dumps(data))))  # tuples as lists
     script = Path(__file__).resolve().parents[1] / 'sakalib' / 'season_simulator.py'
     # The stdlib CLI also runs with all site-packages disabled.
     sim = run_command(Command([sys.executable, *([] if exact else ['-S']), str(script), str(src),
@@ -191,6 +193,20 @@ def test_cli_daily_replay(tmp_path, exact):
         assert out['daily'][-1]['magic']['A']['status'] == 'clinched'
     else:
         assert 'magic' not in out['daily'][-1]
+
+
+def test_cli_reads_the_bundled_toon_example_and_refuses_json(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    script, dest = root / 'sakalib' / 'season_simulator.py', tmp_path / 'output.json'
+    sim = run_command(Command([sys.executable, '-S', str(script), str(root / 'npb' / 'season-example.toon'),
+                               '--as-of', '2022-01-01', '--through', '2022-01-04', '--trials', '30',
+                               '--output', str(dest)]), cwd=tmp_path)
+    assert sim.returncode == 0, sim.stderr
+    assert len(json.loads(dest.read_text())['daily']) == 4
+    as_json = _toon.parse_toon((root / 'npb' / 'season-example.toon').read_bytes())
+    (tmp_path / 'input.json').write_text(json.dumps(as_json, indent=2))  # the retired JSON input
+    res = run_cli(script, str(tmp_path / 'input.json'), '--as-of', '2022-01-01', '--output', str(dest))
+    assert res.returncode == 2 and 'error: ' in res.stderr and 'Traceback' not in res.stderr
 
 
 def test_calendar_adapter_filters_year_and_drops_raw_text():
@@ -285,8 +301,8 @@ def test_expected_total_games_validation(tmp_path):
     from dataclasses import asdict
     data = {'teams': ['A', 'B', 'X'], 'games': [asdict(g) for g in games],
             'rules': asdict(r), 'schedule_basis': 'synthetic'}
-    src, dest = tmp_path / 'input.json', tmp_path / 'output.json'
-    src.write_text(json.dumps(data))
+    src, dest = tmp_path / 'input.toon', tmp_path / 'output.json'
+    src.write_text(_toon.dump_toon(json.loads(json.dumps(data))))  # tuples as lists
     script = Path(__file__).resolve().parents[1] / 'sakalib' / 'season_simulator.py'
 
     # Passing incorrect expected total games via CLI fails

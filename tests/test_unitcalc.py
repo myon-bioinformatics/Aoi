@@ -1061,3 +1061,14 @@ def test_review_calculation_examples_outcome_contract():
     ):
         with pytest.raises(ValueError):
             u.review_calculation_examples([altered])
+
+
+def test_the_answer_shows_whole_powers_raised_and_keeps_the_unit_as_written_for_machines():
+    """📐 People read ``kg/m³``; a caller still gets the unit it wrote, and the shown line reads back to the same value."""
+    for wrote, shown in (("kg/m^3", "kg/m³"), ("kg*m^2/s^2", "kg*m²/s²"), ("m/s^2", "m/s²"), ("s^-1", "s⁻¹")):
+        got = u.answer("7 %s -> %s" % (wrote, wrote))
+        assert got["lines"][0] == "= 7 " + shown and got["unit"] == wrote
+        assert u.answer(got["lines"][0][2:] + " -> " + wrote)["lines"][0] == got["lines"][0]
+    assert u.shown_unit("m^0.5") == "m^0.5" and u.shown_unit("m^12") == "m¹²"
+    steps = u.answer("R_gas * T_0 / 1 atm -> L/mol", steps=True)["lines"]
+    assert any("×10¹³ =" in line for line in steps) and not any("^" in line for line in steps)

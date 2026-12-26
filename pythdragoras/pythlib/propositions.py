@@ -16,7 +16,6 @@ import hashlib
 import json
 import math
 import re
-import operator
 import statistics
 import tomllib
 from pathlib import Path
@@ -27,6 +26,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pythdragoras
 from pythdragoras import DataError, PropositionError, classification_metrics  # 🧮 one definition, in the stdlib file
+from pythlib.conditions import COMPARISON_OPS as OPS  # 🎯 one comparison table, shared with compare_condition
 
 STRENGTH = {  # 言葉と基準の対応は固定。データに合わせて調整しない
     "always": ("universal", None),
@@ -35,7 +35,6 @@ STRENGTH = {  # 言葉と基準の対応は固定。データに合わせて調�
     "more_often_than_not": ("statistical", 0.50),
 }
 STRENGTH_JA = {"always": "必ず", "almost_always": "ほとんど", "usually": "概ね", "more_often_than_not": "多くの場合"}
-OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge, "==": operator.eq, "!=": operator.ne}
 VERDICT_JA = {"Supported": "支持", "Rejected": "棄却", "Refined": "修正", "Inconclusive": "判断保留"}
 FORM_JA = {"original": "元の命題", "contrapositive": "対偶", "converse": "逆", "inverse": "裏", "held_out": "きっかけ以外"}
 UNIT_COLS = ("season", "team", "team_name")

@@ -904,6 +904,134 @@ def _is_hashed_class(name: str) -> bool:
     return any(rx.match(name) for rx in _HASHED)
 
 
+# Remaining BlueProbe #175 checks on general-user visible prose (code/pre and hidden subtrees exempt).
+_INTERNAL_TERM_IN_TEXT = re.compile(
+    r"(?<![A-Za-z0-9_])(?:TOON|Pyodide|MCP|llama\.cpp|Jev|DRAgoWing|zmin|zmax)(?![A-Za-z0-9_])"
+    r"|シーン\s*JSON|(?<![A-Za-z0-9_])seed\s+42(?![0-9])")
+_REPEATED_WARNING = re.compile(r"⚠\ufe0f?(?:[\s\u3000]*⚠\ufe0f?)+")
+_JAPANESE_CHAR = re.compile(r"[\u3041-\u309f\u30a1-\u30fa\u30fc-\u30ff\u3400-\u4dbf\u4e00-\u9fff]")
+_LATIN_WORD = re.compile(r"[A-Za-z]{2,}")
+_SEPARATOR_CHARS = frozenset(" \t\r\n\u3000\u00a0·・:：/／|｜,，、;；()（）[]［］")
+_UI_CONTROL_TAGS = frozenset(("button", "summary", "a", "option", "label", "legend", "input", "select", "textarea"))
+_UI_CONTROL_ROLES = frozenset(("button", "link", "tab", "menuitem", "menuitemcheckbox", "menuitemradio", "option",
+                               "checkbox", "radio", "switch", "combobox", "treeitem"))
+_UI_REFERENCE = re.compile(
+    r"[「『\"“]([^」』\"”\n]{1,30})[」』\"”]\s*(?:ボタン|メニュー|タブ|リンク|欄)"
+    r"|(⚙\ufe0f?[\s\u3000]*[^\s\u3000。、，,「」『』（）()]{1,20})")
+_DESCRIPTION_BLOCKS = frozenset(("p", "li", "figcaption", "dd", "blockquote", "td", "div"))
+_PROSE_BLOCK_TAGS = frozenset(("address", "article", "aside", "blockquote", "dd", "dialog", "div", "dl", "dt",
+                               "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5",
+                               "h6", "header", "li", "main", "menu", "nav", "ol", "p", "section", "table", "tbody",
+                               "td", "th", "thead", "tr", "ul", "details", "summary", "label", "button"))
+_MIN_DUPLICATE_CHARS = 12
+_MAX_LABEL_CHARS = 60
+
+
+def _prose_exempt(node: _Element, closed_details: bool) -> tuple[bool, bool]:
+    hidden = (node.tag in _CONTENT_NONBODY or _is_hidden_element(node)
+              or (closed_details and node.tag != "summary"))
+    skipped = node.tag in _SKIP_TEXT and not (node.tag == "template" and _shadow_mode(node))
+    return hidden or skipped, node.tag in {"code", "pre"}
+
+
+def _prose_blocks(root: _Element) -> list[tuple[_Element, str]]:
+    """Visible prose of each leaf block (a block holding no nested block), exemptions as in #175."""
+    blocks: list[tuple[_Element, str]] = []
+
+    def walk(current: _Element) -> tuple[list[str], bool]:
+        parts: list[str] = []
+        nested = False
+        closed_details = current.tag == "details" and "open" not in current.attributes
+        for child in current.children:
+            if isinstance(child, _TextNode):
+                if not closed_details:
+                    parts.append(child.data)
+                continue
+            hidden, exempt = _prose_exempt(child, closed_details)
+            if hidden or exempt:
+                parts.append(" ")
+                continue
+            inner, inner_nested = walk(child)
+            is_block = child.tag in _PROSE_BLOCK_TAGS
+            if is_block:
+                if not inner_nested and normalize("".join(inner)):
+                    blocks.append((child, normalize("".join(inner))))
+                nested = True
+                parts.append(" ")
+            else:
+                nested = nested or inner_nested
+            parts.extend(inner)
+            if is_block:
+                parts.append(" ")
+        return parts, nested
+
+    parts, nested = walk(root)
+    if not nested and normalize("".join(parts)):
+        blocks.append((root, normalize("".join(parts))))
+    return blocks
+
+
+def _document_lang(elements: list[_Element]) -> str:
+    for node in elements:
+        if node.tag == "html":
+            return (node.attributes.get("lang") or "").strip().lower().split("-", 1)[0]
+    return ""
+
+
+def _mixed_language_label(text: str) -> bool:
+    """Short label mixing Japanese with a Latin word set off by a separator or the label edge."""
+    if len(text) > _MAX_LABEL_CHARS or not _JAPANESE_CHAR.search(text):
+        return False
+    for match in _LATIN_WORD.finditer(text):
+        before = text[match.start() - 1] if match.start() else ""
+        after = text[match.end()] if match.end() < len(text) else ""
+        if before in _SEPARATOR_CHARS or after in _SEPARATOR_CHARS:
+            return True
+    return False
+
+
+def _inside_control(node: _Element) -> bool:
+    current: _Element | None = node
+    while current is not None:
+        if current.tag in _UI_CONTROL_TAGS or (current.attributes.get("role") or "") in _UI_CONTROL_ROLES:
+            return True
+        current = current.parent
+    return False
+
+
+def _control_names(elements: list[_Element]) -> list[str]:
+    names: list[str] = []
+    for node in elements:
+        if node.tag in _UI_CONTROL_TAGS or (node.attributes.get("role") or "") in _UI_CONTROL_ROLES:
+            pieces = [_visible_text(node)]
+            pieces += [node.attributes.get(attr) or "" for attr in ("aria-label", "title", "value", "alt", "placeholder")]
+            names.extend(normalize(piece).replace("\ufe0f", "") for piece in pieces if piece.strip())
+    return names
+
+
+def _missing_ui_reference(blocks: list[tuple[_Element, str]], names: list[str]) -> bool:
+    for node, text in blocks:
+        if _inside_control(node):
+            continue
+        for match in _UI_REFERENCE.finditer(text):
+            label = normalize(match.group(1) or match.group(2) or "").replace("\ufe0f", "")
+            core = label.lstrip("⚙").strip()
+            if core and not any(core in name for name in names):
+                return True
+    return False
+
+
+def _duplicate_description(blocks: list[tuple[_Element, str]]) -> bool:
+    seen: set[str] = set()
+    for node, text in blocks:
+        if node.tag not in _DESCRIPTION_BLOCKS or len(text) < _MIN_DUPLICATE_CHARS:
+            continue
+        if text in seen:
+            return True
+        seen.add(text)
+    return False
+
+
 def classify_document(html: str) -> DocumentClassification:
     """Classify a saved HTML document without converting it.
 
@@ -930,6 +1058,23 @@ def classify_document(html: str) -> DocumentClassification:
         result["signals"].append("internal_urn_in_visible_text")
     if _FUNC_SIG_IN_TEXT.search("".join(prose_parts)):
         result["signals"].append("internal_function_in_visible_text")
+    prose = "".join(prose_parts)
+    if _INTERNAL_TERM_IN_TEXT.search(prose):
+        result["signals"].append("internal_term_in_visible_text")
+    if _REPEATED_WARNING.search(prose):
+        result["signals"].append("repeated_warning_symbol")
+    blocks = _prose_blocks(tree.root)
+    lang = _document_lang(elements)
+    if (lang == "en" and _JAPANESE_CHAR.search(prose)) or (lang == "ja" and prose.strip()
+                                                          and not _JAPANESE_CHAR.search(prose)
+                                                          and _LATIN_WORD.search(prose)):
+        result["signals"].append("document_language_mismatch")
+    if any(_mixed_language_label(text) for _, text in blocks):
+        result["signals"].append("mixed_language_label")
+    if _duplicate_description(blocks):
+        result["signals"].append("duplicate_visible_description")
+    if _missing_ui_reference(blocks, _control_names(elements)):
+        result["signals"].append("missing_ui_reference")
 
     classes = [name for node in elements for name in (node.attributes.get("class") or "").split()]
     hashed = sum(1 for name in classes if _is_hashed_class(name))

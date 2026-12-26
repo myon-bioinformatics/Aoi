@@ -101,6 +101,48 @@ def _build_dom_lab_demo(fragment, *, css=""):
     return demo
 
 
+def _audit_reviewed_equation_projection(probe, html, records):
+    """Observe the existing HTML tree; do not infer rendered visibility from markup."""
+    tree = probe.HtmlTree(html)
+    assert not tree.duplicate_attributes
+    sections = tree.css('section[data-equation-review=verified]')
+    assert len(sections) == len(records)
+    assert not tree.css('[data-equation-review=rejected]')
+    assert not tree.css('details[data-example=true][open]')
+    examples = tree.css('section.reviewed-equation > details[data-example=true]')
+    assert len(examples) == sum(len(row['examples']) for row in records)
+    for section, row in zip(sections, records):
+        children = list(section.iter())
+        assert children[0].tag == 'h4' and children[0].text() == row['title']
+        assert children[1].text() == '成立条件：' + row['condition']
+        assert children[2].tag == 'div' and list(children[2].iter())[0].tag == 'math'
+        assert list(children[5].iter())[0].attributes['href'] == row['source']
+        defs = list(children[3].iter())
+        assert len(defs) == len(row['symbols'])
+        math = children[2]
+        for i, (definition, symbol) in enumerate(zip(defs, row['symbols'])):
+            declared = list(definition.iter())[0]
+            assert declared.text() == symbol['symbol']
+            assert f'eq-symbol-{i}' in declared.attributes['class'].split()
+            # BlueProbe observes the MathML descendant using its existing tree.
+            terms = tree.css(f'section.reviewed-equation mi.eq-symbol-{i}')
+            def in_formula(term):
+                while term.parent is not None:
+                    term = term.parent
+                    if term is math:
+                        return True
+                return False
+            assert any(in_formula(term) and term.text() == symbol['symbol'] for term in terms)
+        cards = [child for child in children if child.tag == 'details']
+        assert len(cards) == len(row['examples'])
+        for card, example in zip(cards, row['examples']):
+            summary, premise, *_ = card.iter()
+            assert summary.tag == 'summary' and example['label'] in summary.text()
+            assert premise.tag == 'p' and premise.text() == '前提：' + example['premise']
+            assert card.attributes.get('data-example') == 'true' and 'open' not in card.attributes
+    return len(sections), len(examples)
+
+
 @unittest.skipUnless(os.getenv("AOI_PORTFOLIO"), "requires the local Portfolio preview")
 class PortfolioGradio(unittest.TestCase):
     def test_checked_formula_workshop_contracts(self):
@@ -158,14 +200,83 @@ shared = json.loads(made[unit_studio.SOURCES])["unitcalc.py"]
 assert shared == Path("vendor/unitcalc.py").read_text(encoding="utf-8")
 assert rich._equation_unitcalc().answer("6 kWh -> W")["ok"] is False
 assert rich._equation_unitcalc().answer("1 kWh = 3.6e6 J")["equal"] is True
+fences = lambda source: re.findall(r'^```toon\n(.*?)^```$', source, re.M | re.S)
+checked = lambda source: [(body, rich._toon_codec().decode(body)["checked-equation"])
+                          for body in fences(source) if body.startswith('"checked-equation":')]
+unit_source = rich.read("docs/site.md#unit-studio")
+unit_body = rich._app_fences(unit_source, "unit-studio")[0][2]
 print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equations":2,
                   "simulation_examples":4,"calculator_examples":10,
-                  "unitcalc_sha256":hashlib.sha256(shared.encode()).hexdigest()}))
+                  "unitcalc_sha256":hashlib.sha256(shared.encode()).hexdigest(),
+                  "projections": {"document": [document, checked(candidate)],
+                                  "simulation": [sim, checked(note)],
+                                  "calculator": [calculator, unit_body, rich.app_data(unit_source, "unit-studio")]}}))
 """
         result = json.loads(portfolio_python(root, code))
         self.assertEqual(result["document_equations"],21)
         self.assertEqual(result["simulation_equations"],2)
         self.assertEqual(result["calculator_examples"],10)
+        from aoi_paths import load_cli_args
+        import hashlib
+        owner = Path(__file__).resolve().parents[1]
+        load = load_cli_args().load_vendored
+        probe = load("aoi_formula_blueprobe", owner / "blueprobe/blueprobe.py")
+        codec = load("aoi_formula_toon", owner / "blueprobe/vendor/ironlib/json_structure.py")
+        projections = result.pop("projections")
+        observations = {}
+        for name in ("document", "simulation"):
+            html, fences = projections[name]
+            records = []
+            for raw, rendered_record in fences:
+                decoded = codec.parse_json_or_toon(raw)["checked-equation"]
+                self.assertEqual(decoded, rendered_record)
+                records.append(decoded)
+            self.assertEqual(_audit_reviewed_equation_projection(probe, html, records),
+                             (result[f"{name}_equations"], result[f"{name}_examples"]))
+            # The audit must fail for an accidentally expanded card or missing premise.
+            for broken in (html.replace('data-example="true"', 'data-example="true" open', 1),
+                           html.replace('前提：</strong>', '説明：</strong>', 1)):
+                with self.assertRaises(AssertionError):
+                    _audit_reviewed_equation_projection(probe, broken, records)
+            observations[name] = {"html_sha256": hashlib.sha256(html.encode()).hexdigest(),
+                                  "toon_records": len(records)}
+        html, raw, rendered_data = projections["calculator"]
+        decoded = codec.parse_json_or_toon(raw)
+        self.assertEqual(decoded, rendered_data)
+        tree = probe.HtmlTree(html)
+        self.assertFalse(tree.duplicate_attributes)
+        self.assertFalse(tree.css('details[data-example=true][open]'))
+        field = tree.css_first('#unit-studio-expr')
+        self.assertNotIn("value", field.attributes)
+        cards = tree.css('details[data-example=true] article[data-example-kind]')
+        self.assertEqual(len(cards), len(decoded['examples']))
+        for card, row in zip(cards, decoded['examples']):
+            label, premise, button = card.iter()
+            self.assertEqual(label.text(), row['label'])
+            self.assertEqual(premise.text(), row['premise'])
+            self.assertEqual(button.attributes['data-unit-studio-fill'], row['expression'])
+        observations['calculator'] = {"html_sha256": hashlib.sha256(html.encode()).hexdigest(),
+                                      "toon_records": len(cards)}
+        # The official BlueProbe capture CLI accepts a TOON original and emits a
+        # TOON report. Match the exact static source against its JSON counterpart.
+        with tempfile.TemporaryDirectory() as temp:
+            for name in observations:
+                html = projections[name][0]
+                capture = {"schema": "html-snapshot/1", "html": html}
+                capture_toon = Path(temp) / 'capture.toon'
+                capture_json = Path(temp) / 'capture.json'
+                capture_toon.write_text(codec.dump_toon(capture), encoding="utf-8")
+                capture_json.write_text(json.dumps(capture, ensure_ascii=False), encoding="utf-8")
+                command = [sys.executable, str(owner / 'blueprobe/blueprobe.py'), 'content']
+                observed_toon = subprocess.check_output(command + [str(capture_toon), '--format', 'toon'], encoding="utf-8")
+                observed_json = subprocess.check_output(command + [str(capture_json), '--format', 'json'], encoding="utf-8")
+                observed = codec.parse_json_or_toon(observed_toon)
+                self.assertEqual(observed, json.loads(observed_json))
+                self.assertEqual(observed['source_sha256'], observations[name]['html_sha256'])
+                self.assertTrue(observed['complete'])
+                self.assertEqual(observed['omitted_records'], 0)
+                observations[name]['blueprobe_records'] = len(observed['records'])
+        result["blueprobe"] = observations
         if required:
             import hashlib
             canonical = Path(__file__).resolve().parents[1] / "research/unitcalc.py"

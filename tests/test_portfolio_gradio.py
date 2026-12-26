@@ -56,6 +56,41 @@ def portfolio_python(root, code):
     ], cwd=root, encoding="utf-8", env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
 
 
+def _rewrite_staged_runtime(stage, runtime, replacement):
+    """Only the disposable HTML stage is rewritten, including lazy view pages."""
+    touched = []
+    for path in sorted((stage / "tools").rglob("*.html")):
+        text = path.read_text(encoding="utf-8")
+        if runtime in text:
+            path.write_text(text.replace(runtime, replacement), encoding="utf-8")
+            touched.append(path.relative_to(stage).as_posix())
+    if not touched:
+        raise ValueError("Runtime URL not present in staged Portfolio")
+    return touched
+
+
+class StagedRuntimeTests(unittest.TestCase):
+    def test_rewrites_shell_and_lazy_views_without_touching_other_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            stage = Path(temporary)
+            runtime = "https://cdn.example.invalid/pyodide/"
+            replacement = "http://127.0.0.1:1234/assets/pyodide/"
+            for name, text in (("tools/index.html", runtime),
+                               ("tools/views/better-than-word.html", runtime + "pyodide.mjs"),
+                               ("tools/views/unchanged.html", "no runtime"),
+                               ("tools/source.json", runtime)):
+                path = stage / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            self.assertEqual(_rewrite_staged_runtime(stage, runtime, replacement),
+                             ["tools/index.html", "tools/views/better-than-word.html"])
+            self.assertEqual((stage / "tools/views/better-than-word.html").read_text(), replacement + "pyodide.mjs")
+            self.assertEqual((stage / "tools/views/unchanged.html").read_text(), "no runtime")
+            self.assertEqual((stage / "tools/source.json").read_text(), runtime)
+            with self.assertRaises(ValueError):
+                _rewrite_staged_runtime(stage, runtime, replacement)
+
+
 @contextmanager
 def served_portfolio(root, stage, *, live):
     import btk
@@ -76,12 +111,9 @@ def served_portfolio(root, stage, *, live):
             stage = target
         with btk.serve_static(stage) as site:
             if mirror:
-                shell = stage / "tools/index.html"
-                text = shell.read_text(encoding="utf-8")
-                if runtime not in text:
-                    raise ValueError("Runtime URL not present in staged Portfolio")
-                shell.write_text(text.replace(runtime, site + "/assets/pyodide/"), encoding="utf-8")
-                runtime = site + "/assets/pyodide/"
+                replacement = site + "/assets/pyodide/"
+                _rewrite_staged_runtime(stage, runtime, replacement)
+                runtime = replacement
             yield site, runtime
 
 

@@ -117,7 +117,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/BrowserTestKit
-          ref: 8768bd7aef9e75c246c6adba48659c499845e240 # 📌 reviewed fixture
+          ref: ba8116626c26b3f2f257096dc1e96c9f4ed8e3c3 # 📌 reviewed fixture
           path: .integration/btk
           persist-credentials: false
       - name: Stage the native Portfolio renderer

@@ -466,6 +466,17 @@ def test_internal_urn_static_text_boundaries_and_hidden_subtrees():
     signal = "internal_urn_in_visible_text"
     urn = "urn:portfolio:document-field:applicantName"
     cases = (
+        # Only the identifier boundary is ASCII; Unicode whitespace still terminates a URN.
+        (f"<p>申請者{urn}を入力してください。</p>", True),
+        (f"<p>識別子{urn.upper()}です。</p>", True),
+        ("<p>申請者u<span>rn:</span>portfolio:document-field:applicantName</p>", True),
+        (f"<p>x{urn}</p>", False),
+        (f"<p>_{urn}</p>", False),
+        (f"<p>9{urn}</p>", False),
+        ("<p>burn:portfolio:field:abc</p>", False),
+        ("<p>urn:portfolio:</p>", False),
+        ("<p>urn:portfolio:\u3000</p>", False),
+        ("<p>urn:portfolio:\u00a0</p>", False),
         ("<p>u<span>rn:</span>portfolio:document-field:applicantName</p>", True),
         ("<p>urn:<strong>portfolio</strong>:document-field:applicantName</p>", True),
         (f"<div><template shadowrootmode='open'><p>{urn}</p></template></div>", True),

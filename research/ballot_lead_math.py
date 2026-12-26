@@ -30,7 +30,7 @@ from aoi_paths import check_exit, check_lines, load_ssis  # noqa: E402
 
 VIDEO_RED = 51
 VIDEO_BLUE = 49
-SSIS_LATTICE_SHA = "dee8eb3251e441cf585264a05f46c4f6058c7fec"
+SSIS_LATTICE_SHA = "11d1bfa151f3b537014eebed0308ca2bf95d41f1"
 
 
 def _votes(red_votes: int, blue_votes: int) -> tuple[int, int]:

@@ -5,7 +5,7 @@ YouTube Short [赤が最初から最後までリードする確率は？](https:
 赤が 51 票、青が 49 票。100 票を無作為な順で開票する。最初の一票から最後まで、一度も同点にならずに赤がリードし続ける確率を数える。最初が赤である確率は `51/100`。青が先ならリードは負から始まり、終わりは `+2` なので途中で同点になる。赤始まりで後から同点になる並びは、最初の同点までの赤と青を入れ替えると青始まりの並びに一対一で対応する。したがって常時リードの確率は `(51-49)/100 = 1/50` で、動画の 2% と一致する。
 
 - ここ（Aoi research）は命題の事前登録と stdlib 判定だけ
-- 吸収壁のブラウン生存確率と初到達密度の閉形式は SciSeqInfSuites [`lattice_brownian_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/dee8eb3251e441cf585264a05f46c4f6058c7fec/ssislib/lattice_brownian_reference.py) @ [`dee8eb32`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/dee8eb3251e441cf585264a05f46c4f6058c7fec)
+- 吸収壁のブラウン生存確率と初到達密度の閉形式は SciSeqInfSuites [`lattice_brownian_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/11d1bfa151f3b537014eebed0308ca2bf95d41f1/ssislib/lattice_brownian_reference.py) @ [`11d1bfa1`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/11d1bfa151f3b537014eebed0308ca2bf95d41f1)
 - 票を戻さずに数える離散受入と静止投影は FluidFullSpeedSimulation
 - 既存の格子回帰 `research/random-walk-recurrence/` は複製しない
 - アニメーション再生は書かない
@@ -37,7 +37,7 @@ YouTube Short [赤が最初から最後までリードする確率は？](https:
 python3 -S research/ballot_lead_math.py --check
 ```
 
-Sibling SciSeqInfSuites at preferred SHA `dee8eb3251e441cf585264a05f46c4f6058c7fec`:
+Sibling SciSeqInfSuites at preferred SHA `11d1bfa151f3b537014eebed0308ca2bf95d41f1`:
 
 ```sh
 python3 -S research/ballot_lead_math.py \
@@ -52,5 +52,5 @@ python3 -S research/ballot_lead_math.py \
 |---|---|---|
 | Ballot identities and reflection count | **Aoi** `research/ballot-lead/` | This package |
 | Lattice recurrence identities | Aoi `research/random-walk-recurrence/` | Not duplicated |
-| Brownian MSD, return asymptotic, barrier reflection | SciSeqInfSuites `ssislib/lattice_brownian_reference.py` @ `dee8eb32` | Optional `--ssis` |
+| Brownian MSD, return asymptotic, barrier reflection | SciSeqInfSuites `ssislib/lattice_brownian_reference.py` @ `11d1bfa1` | Optional `--ssis` |
 | Discrete vote shuffle and stills | FluidFullSpeedSimulation `fluidlib/ballot_lead_sim.py` @ `1ba9d4bf` | Not here |

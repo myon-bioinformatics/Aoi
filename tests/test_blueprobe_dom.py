@@ -443,6 +443,15 @@ def test_internal_urn_in_visible_text_is_signalled_but_code_is_exempt():
     assert "internal_urn_in_visible_text" not in in_code["signals"]
 
 
+def test_internal_function_signature_in_visible_text_is_signalled_but_code_is_exempt():
+    leaked = classify_document(
+        "<main><p>pswlib.pyramid_sort_wave.pyramid_sort_wave_html() で描画します。</p></main>")
+    assert "internal_function_in_visible_text" in leaked["signals"]
+    in_code = classify_document(
+        "<main><p>呼び出し例です。</p><code>tetris_board_ffss.record_playback()</code></main>")
+    assert "internal_function_in_visible_text" not in in_code["signals"]
+
+
 def test_internal_urn_static_text_boundaries_and_hidden_subtrees():
     signal = "internal_urn_in_visible_text"
     urn = "urn:portfolio:document-field:applicantName"

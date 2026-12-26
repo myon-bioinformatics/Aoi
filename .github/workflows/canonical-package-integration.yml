@@ -101,7 +101,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics.github.io
-          ref: 2bd4e601deac54caf0bc43055b6f43607aa01b2f # 📌 reviewed fixture
+          ref: 243b825da45418a7a76fd7af52391c7c6bc8de10 # 📌 reviewed fixture
           path: .integration/portfolio
           persist-credentials: false
       - name: Check out the reviewed PSWB Gradio host
@@ -117,7 +117,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/BrowserTestKit
-          ref: 8768bd7aef9e75c246c6adba48659c499845e240 # 📌 reviewed fixture
+          ref: ba8116626c26b3f2f257096dc1e96c9f4ed8e3c3 # 📌 reviewed fixture
           path: .integration/btk
           persist-credentials: false
       - name: Stage the native Portfolio renderer
@@ -155,6 +155,7 @@ jobs:
           AOI_PORTFOLIO: ${{ github.workspace }}/.integration/portfolio
           AOI_STAGE: ${{ github.workspace }}/.integration/stage
           AOI_PORTFOLIO_LIVE: '1'
+          AOI_CHECKED_EQUATION_FIXTURE: '1'
           AOI_PYODIDE_MIRROR: ${{ github.workspace }}/.integration/package
           AOI_GRADIO_EVIDENCE: ${{ github.workspace }}/build/test-results/portfolio-gradio/saved-code.json
           STUDIO_CLIPBOARD_EVIDENCE: ${{ github.workspace }}/build/test-results/portfolio-gradio/operations

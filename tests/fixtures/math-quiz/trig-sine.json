@@ -1,0 +1,18 @@
+{
+  "schema": "aoi-math-quiz-template/1",
+  "id": "unit-circle-sine",
+  "kind": "numeric",
+  "prompt": "θ = {theta} rad のとき sin θ は？",
+  "parameters": {
+    "theta": {"value": 0, "unit": "rad"}
+  },
+  "compute": {
+    "call": "trig.angle_to_trig",
+    "arguments": {"theta": {"param": "theta"}},
+    "select": "sin"
+  },
+  "tolerance": {"abs": 1e-12, "rel": 1e-12},
+  "response": "numeric",
+  "hints": ["単位円の y 成分"],
+  "explanation": "triglib.angle_to_trig が sin を返す。"
+}

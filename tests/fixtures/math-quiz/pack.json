@@ -1,0 +1,36 @@
+{
+  "schema": "aoi-math-quiz-pack/1",
+  "id": "workshop-sample",
+  "templates": [
+    {
+      "schema": "aoi-math-quiz-template/1",
+      "id": "wave-speed",
+      "kind": "numeric",
+      "prompt": "波長 {wavelength_m} m、振動数 {frequency_hz} Hz の波の速さは？",
+      "parameters": {
+        "wavelength_m": {"value": 2, "unit": "m"},
+        "frequency_hz": {"value": 3, "unit": "Hz"}
+      },
+      "compute": {"expression": "frequency_hz * wavelength_m"},
+      "tolerance": {"abs": 1e-12, "rel": 1e-12},
+      "unit": "m/s",
+      "response": "numeric",
+      "explanation": "v = f λ"
+    },
+    {
+      "schema": "aoi-math-quiz-template/1",
+      "id": "square-expand",
+      "kind": "symbolic",
+      "prompt": "(x + 1)^2 を展開せよ。",
+      "parameters": {"x": {"value": 2}},
+      "compute": {
+        "left": "(x + 1)**2",
+        "right": "x**2 + 2*x + 1",
+        "samples": [{"x": 0}, {"x": 2}]
+      },
+      "tolerance": {"abs": 1e-12, "rel": 1e-12},
+      "response": "expression",
+      "explanation": "展開すると x^2 + 2x + 1"
+    }
+  ]
+}

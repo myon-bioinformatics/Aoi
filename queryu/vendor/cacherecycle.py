@@ -1013,8 +1013,7 @@ def archive_pack(source: Path, out: Path) -> dict:
         with tarfile.open(partial, mode="x") as archive:
             created = True
             total, count = _add_tar_files(archive, source)
-        with partial.open("rb") as handle:
-            digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        digest = _sha256_file(partial)
         os.link(partial, out)
     finally:
         if created:
@@ -1061,22 +1060,17 @@ def _scan(path: Path | bytes, *, selected: str | None = None,
                 source = archive.extractfile(member)
                 if source is None:
                     raise IntegrityError(f"missing tar body: {name}")
-                digest, count = hashlib.sha256(), 0
                 buffer = io.BytesIO() if collect else None
                 with source, (buffer if buffer is not None else
                               open(partial, "wb") if partial is not None and name == selected
                               else nullcontext()) as dest:
-                    while block := source.read(_CHUNK):
-                        digest.update(block)
-                        count += len(block)
-                        if dest is not None:
-                            dest.write(block)
+                    receipt = verify_stream(source, destination=dest)
                     if buffer is not None:
                         captured[name] = buffer.getvalue()
-                        captured_bytes += count
-                if count != member.size:
+                        captured_bytes += receipt["bytes"]
+                if receipt["bytes"] != member.size:
                     raise IntegrityError(f"truncated tar member: {name}")
-                records.append({"name": name, "bytes": count, "sha256": digest.hexdigest()})
+                records.append({"name": name, **receipt})
             # tarfile can silently ignore missing terminators or appended garbage.
             # Require two zero end blocks and zero-only padding after the last body.
             handle.seek(archive.offset)
@@ -1135,12 +1129,9 @@ def archive_get(archive: Path, member: str, out: Path, *, max_bytes: int = 1 << 
     if out.exists() or out.is_symlink():
         raise FileExistsError(f"archive output already exists: {out}")
     for digest in (sha256, archive_sha256):
-        if digest is not None and (not isinstance(digest, str) or re.fullmatch("[0-9a-f]{64}", digest) is None):
-            raise ValueError("expected SHA-256 must be 64 lowercase hexadecimal characters")
+        _expected(digest, None)
     if archive_sha256 is not None:
-        with archive.open("rb") as handle:
-            actual = hashlib.file_digest(handle, "sha256").hexdigest()
-        if actual != archive_sha256:
+        if _sha256_file(archive) != archive_sha256:
             raise IntegrityError("tar archive sha256 mismatch")
     # Unique temporary name avoids touching another writer's .partial file.
     with tempfile.NamedTemporaryFile(dir=out.parent, prefix=f".{out.name}.",
@@ -1232,7 +1223,7 @@ def _line(meta: dict[str, object], icon: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """⌨️ The CLI: put / get / ls / drop / sync / spell / unspell. Returns the exit code (0 ok, 1 error)."""
-    parser = argparse.ArgumentParser(prog="cacherecycle", description="♻️ one JSONL store for small assets (Base64)")
+    parser = argparse.ArgumentParser(prog="cacherecycle", description="♻️ JSONL asset store, spell/unspell, standard tar archives, and a verified byte cache")
     parser.suggest_on_error = True
     parser.add_argument("--store", default=STORE, help="🏛 store file (default: store.jsonl next to this script)")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1241,7 +1232,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--id", required=True, help="🏷 id: the repository name as written, a dot and what it is, e.g. OnTautoLogy.favicon")
     p.add_argument("--mime", help="default: guessed from the file name")
     p.add_argument("--max-bytes", type=int, default=1 << 20, help="📏 size limit in bytes; 0 = no limit (default 1048576)")
-    p = sub.add_parser("get", help="📤 write the bytes of a spec (ID, ID@192, ID@180:opaque, ID@16,32,48) to a file")
+    p = sub.add_parser("get", help="📤 write the bytes of a spec (ID, ID@192, ID@180:opaque, ID@16,32,48) to a file or stdout")
     p.add_argument("spec")
     p.add_argument("--out", required=True, help="output file, or - for stdout")
     p = sub.add_parser("ls", help="📋 list entries")

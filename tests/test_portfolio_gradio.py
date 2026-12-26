@@ -421,6 +421,57 @@ print(json.dumps(results))
                     if "*3.6*" in line:
                         self.assertIs(compare(line.replace("*3.6*", "*4.6*"), speed), False)
 
+    def test_exam_concentration_percentage_values_round_trip(self):
+        """Displayed percent is a label; the bound numeric value uses exactly one factor of 100."""
+        import re
+        from aoi_paths import load_cli_args
+
+        root = Path(os.environ["AOI_PORTFOLIO"])
+        owner = Path(__file__).resolve().parents[1]
+        uc = load_cli_args().load_vendored("aoi_exam_percent_unitcalc", owner / "research/unitcalc.py")
+        source = (root / "docs/civil-service-exam-formulas.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\x60\x60\x60toon\n([^\n]+)\n\x60\x60\x60$", source, re.M)
+        reg = uc.Reg()
+
+        def row(prefix):
+            matches = [line for line in rows if line.startswith(prefix)]
+            self.assertEqual(len(matches), 1, prefix)
+            return matches[0]
+
+        def exact(formula, values):
+            expression = formula.replace("~~", "").replace('"g"', "(1*g)")
+            for key, value in values.items():
+                expression = expression.replace(f'"{key}"', f"({value})")
+            self.assertNotIn('"', expression, "unbound formula item or numerical percent inside the equation")
+            return uc.run(expression, reg)[1]["equal"]
+
+        forward = row('"濃度の百分率値" =')
+        inverse = row('"食塩"*"g" = "食塩水"')
+        total = row('"食塩水"*"g" = "食塩"')
+        self.assertIs(uc.run("5 pct = 5 g/(100 g)*100", reg)[1]["equal"], False)
+        for salt, mass, percent in ((5, 100, "5"), (3, 40, "15/2"), (0, 10, "0")):
+            values = {"食塩": salt, "食塩水": mass, "濃度の百分率値": percent}
+            with self.subTest(salt=salt, mass=mass):
+                self.assertIs(exact(forward, values), True)
+                self.assertIs(exact(inverse, values), True)
+                if salt:
+                    self.assertIs(exact(total, values), True)
+                    self.assertIs(exact(forward.replace("*100", "*100*100"), values), False)
+                    self.assertIs(exact(forward.replace("*100", ""), values), False)
+                    self.assertIs(exact(inverse.replace("/100", "/100/100"), values), False)
+                    self.assertIs(exact(inverse.replace("/100", ""), values), False)
+        for formula, values in (
+            (forward, {"食塩": 0, "食塩水": 0, "濃度の百分率値": 0}),
+            (total, {"食塩": 0, "食塩水": 10, "濃度の百分率値": 0}),
+        ):
+            with self.assertRaisesRegex(uc.CalcError, "0 で割る"):
+                exact(formula, values)
+        self.assertIs(exact(row('"混ぜた濃度の百分率値" ='),
+                            {"混ぜた濃度の百分率値": "40/7", "食塩の和": 8, "全体の和": 140}), True)
+        self.assertIs(exact(row('"前の食塩水"*'),
+                            {"前の食塩水": 100, "前の濃度の百分率値": 5,
+                             "あとの食塩水": 200, "あとの濃度の百分率値": "5/2"}), True)
+
     def test_saved_code_fragments(self):
         import btk
         from btklib.page_text import page_text

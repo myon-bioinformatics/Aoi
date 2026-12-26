@@ -1,6 +1,5 @@
 """レポート: 📄 reports/build_reports.py（Markdown の版比較）、📊 research_report.py（集計図の HTML）。"""
 import hashlib, json, subprocess
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest

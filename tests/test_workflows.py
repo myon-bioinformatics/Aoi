@@ -837,7 +837,7 @@ def test_heavy_junit_preserves_raw_reports_and_rejects_missing_shards(tmp_path):
     destination = tmp_path / "pytest-3.15-heavy.xml"
     reports = [destination.with_name(f"{destination.stem}-{Path(module).stem}.xml")
                for module in ci_checks.HEAVY_MODULES]
-    assert len(set(reports)) == len(ci_checks.HEAVY_MODULES) == 4
+    assert len(set(reports)) == len(ci_checks.HEAVY_MODULES) == 5
     raw = [f'<testsuites><testsuite name="{i}" tests="1" time="0.123">'
            f'<properties><property name="shard" value="{i}"/></properties>'
            '<testcase name="case" time="0.123"/><system-err>suite diagnostic</system-err>'

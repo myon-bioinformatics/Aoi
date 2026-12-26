@@ -112,7 +112,7 @@ class PortfolioGradio(unittest.TestCase):
         root = Path(os.environ["AOI_PORTFOLIO"])
         required = os.getenv("AOI_CHECKED_EQUATIONS") == "1"
         document = root / "docs/chemistry-physics-formulas.md"
-        if "checked-equation" not in document.read_text(encoding="utf-8"):
+        if not document.is_file() or "checked-equation" not in document.read_text(encoding="utf-8"):
             if required:
                 self.fail("checked-equation candidate is missing from the Portfolio checkout")
             self.skipTest("Portfolio has not integrated the reviewed-equation provider yet")
@@ -319,7 +319,8 @@ print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equ
         # Once a reviewed Portfolio revision includes the new contracts,
         # require its real Chromium operations in this same Aoi lane.
         # A pinned older fixture does not silently pretend to have them.
-        if "checked-equation" in (root / "docs/chemistry-physics-formulas.md").read_text(encoding="utf-8"):
+        document = root / "docs/chemistry-physics-formulas.md"
+        if document.is_file() and "checked-equation" in document.read_text(encoding="utf-8"):
             tests += ("test_reviewed_equations_across_three_workshops",)
         with served_portfolio(root, stage, live=True) as (site, _), tempfile.TemporaryDirectory() as temporary:
             report = Path(temporary) / "junit.xml"

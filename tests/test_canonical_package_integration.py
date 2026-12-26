@@ -327,5 +327,274 @@ print(json.dumps({"seed": seed, "cases": rows}, sort_keys=True))
                          ["rank1-exact", "rank1-approximate", "full-rank-signed", "over-budget-kept-apart"])
         self.assertEqual([row["accepted"] for row in report["cases"]], [True, True, True, False])
 
+
+    def test_pixel_art_material_recipe_fourier_and_lossless_storage(self):
+        """A derived spectrum/material view never replaces the editable grid."""
+        from ci_checks import C004_SOURCES, verify_checkout
+        ssis_root = Path(os.environ["AOI_C004_SSIS_ROOT"]).resolve(strict=True)
+        verify_checkout(ssis_root, C004_SOURCES["SSIS"][1])
+        report = json.loads(self.run_python("-c", r'''
+import copy, hashlib, json, math, sys, tempfile
+from pathlib import Path
+root, talk, ssis = map(Path, sys.argv[1:4])
+sys.path[:0] = [str(p) for p in (talk, ssis, root/"pythdragoras", root/"dragowing", root/"queryu")]
+from RulePeerCodec import numeric_rows
+from ssislib import signal, wave
+from pythlib.pixel_arcade_engine import ReversiblePixelGrid
+import dragowing, queryu
+cccc, toon, png = queryu._cccc(), queryu.json_structure(), dragowing.png()
+for module, expected in (
+    (signal, ssis/"ssislib/signal.py"), (wave, ssis/"ssislib/wave.py"),
+    (numeric_rows, talk/"RulePeerCodec/numeric_rows.py"),
+    (cccc, root/"queryu/vendor/cacherecycle.py"),
+    (toon, root/"queryu/vendor/json_structure.py"),
+):
+    assert Path(module.__file__).resolve() == expected, module.__file__
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def encode(value):
+    return toon.dump_toon(value).encode("utf-8")
+
+def expect(error, call):
+    try:
+        call()
+    except error:
+        return
+    raise AssertionError(f"{error.__name__} not raised")
+
+# Test-only separable spatial DFT: reuse SSIS's real single-channel FFT on
+# real and imaginary parts of each column; no duplicate FFT kernel.
+def spatial_fft(rows):
+    row_bins = [signal.fft(row) for row in rows]
+    columns = []
+    for column in zip(*row_bins):
+        real = signal.fft([p[0] for p in column])
+        imag = signal.fft([p[1] for p in column])
+        columns.append([[a[0]-b[1], a[1]+b[0]] for a,b in zip(real,imag)])
+    return [list(row) for row in zip(*columns)]
+
+def spatial_ifft(bins):
+    cols = [signal.ifft(col) for col in zip(*bins)]
+    return [signal.ifft(row) for row in zip(*cols)]
+
+def energy(rows):
+    return sum((a-b)**2 for row in rows for a,b in zip(row,row[1:])) + sum(
+        (a-b)**2 for above,below in zip(rows,rows[1:]) for a,b in zip(above,below))
+
+transforms = {
+    "haar": (signal.integer_haar, signal.inverse_integer_haar),
+    "cdf53": (signal.integer_cdf53, signal.inverse_integer_cdf53),
+}
+inverses = {"identity": tuple, **{name: pair[1] for name,pair in transforms.items()}}
+# A bounded synthetic pixel-art fixture, including an invisible nonzero RGB
+# color and repeated palette color. Palette IDs are categorical, not light.
+colors = ["#e8304000", "#b47b40ff", "#403020ff", "#b47b40ff"]
+cases = [("checker",16,16), ("stripes",32,16), ("odd",17,9)]
+reports = []
+with tempfile.TemporaryDirectory() as work:
+    cache = cccc.BinaryCache(Path(work))
+    def keep(payload):
+        key = digest(payload)
+        cache[key] = payload
+        return key
+
+    def restore(key, payload):
+        return cache.restore_verified(key, sha256=digest(payload), size=len(payload))
+
+    for name,w,h in cases:
+        rows = [[0 if x in (0,w-1) or y in (0,h-1)
+                 else 1+((x//2+y//2 if name=="checker" else x//4) % 3)
+                 for x in range(w)] for y in range(h)]
+        artifact = {"schema":"ironmate-pixel-grid/1","width":w,"height":h,
+                    "colors":colors,"pixels":rows}
+        editable = ReversiblePixelGrid.from_artifact(artifact)
+        assert editable.to_artifact() == artifact
+        vals = tuple(editable.pixels)
+        # Material/wave parameters are explicit metadata, not generated image.
+        recipe = {"grid":artifact, "material":{"provider":"xirtus/Matsynth",
+                   "revision":"43de6b6ff9ce85756360b4a750c2d28e41ec39f0",
+                   "name":"bark","seed":7,"size":256},
+                  "wave":{"frequency_hz":2,"amplitude":0.125,"phase_rad":0.3,
+                          "sample_rate_hz":32,"samples":32}}
+        original = encode(recipe)
+        source_key = keep(original)
+        assert toon.parse_toon(restore(source_key, original).decode()) == recipe
+        other = copy.deepcopy(recipe)
+        other["material"]["size"] = 1024
+        assert encode(other) != original and other["grid"] == artifact
+        source_packet = numeric_rows.pack_integer_rows(([x] for x in vals),columns=1)
+        def receipt_for(method, encoding, source, packet):
+            assert source == source_packet
+            return encode({"method":method, "encoding":encoding, "width":w,"height":h,
+                           "source_sha256":digest(source), "recipe_sha256":source_key,
+                           "packet_sha256":digest(packet)})
+        choice = numeric_rows.select_integer_transform(vals, transforms=transforms,
+                    measure=cccc.measure_binary_cache,receipt_for=receipt_for)
+        candidates, selected = choice["candidates"],choice["selected"]
+        assert len(candidates)==6 and all(r["status"]=="verified" for r in candidates)
+        assert selected["total_bytes"] == min(r["total_bytes"] for r in candidates)
+        packet, receipt = selected["packet"],selected["receipt"]
+        packet_key, receipt_key = keep(packet),keep(receipt)
+        meta = toon.parse_toon(restore(receipt_key,receipt).decode())
+        assert meta["recipe_sha256"] == source_key and meta["packet_sha256"] == packet_key
+        n, data = numeric_rows.unpack_integer_rows(restore(packet_key,packet))
+        restored = tuple(inverses[meta["method"]]([row[0] for row in data]))
+        assert n==1 and restored==vals
+        new_rows = [list(restored[i:i+w]) for i in range(0,len(restored),w)]
+        saved_grid = {**artifact,"pixels":new_rows}
+        assert ReversiblePixelGrid.from_artifact(saved_grid).to_artifact() == artifact
+        # Independently compare canonical PNG bytes and all RGBA channels,
+        # including invisible RGB at alpha=0.
+        rgba = bytes(b for i in vals for b in bytes.fromhex(colors[i][1:]))
+        rgba2 = bytes(b for i in restored for b in bytes.fromhex(colors[i][1:]))
+        image = png.encode_png(png.Image.frombytes("RGBA",(w,h),rgba))
+        image2 = png.encode_png(png.Image.frombytes("RGBA",(w,h),rgba2))
+        assert image==image2 and png.open_bytes(image).tobytes()==rgba
+        image_key = keep(image)
+        assert restore(image_key,image)==image
+        # A separate wave and image spectrum prove phase-preserving recovery
+        # and low-pass smoothness without touching the grid, palette or mask.
+        params = recipe["wave"]
+        samples = wave.sample_wave([{"frequency_hz":params["frequency_hz"],
+                    "amplitude":params["amplitude"],"phase_rad":params["phase_rad"]}],
+                    sample_rate_hz=params["sample_rate_hz"],samples=params["samples"])["values"]
+        recovered = signal.ifft(signal.fft(samples))
+        wave_error = max(abs(a-b[0]) for a,b in zip(samples,recovered))
+        assert wave_error < 1e-12 and max(abs(b[1]) for b in recovered)<1e-12
+        fft_error = smooth_ratio = None
+        if name != "odd":
+            # RGB and alpha are distinct numeric channels. Only use red for
+            # the illustrative low-pass comparison; no interpolated alpha.
+            channel_errors = []
+            for channel in range(4):
+                plane = [[rgba[(y*w+x)*4+channel] for x in range(w)] for y in range(h)]
+                bins = spatial_fft(plane)
+                full = spatial_ifft(bins)
+                err = max(abs(v-complex(*p)) for row,back in zip(plane,full) for v,p in zip(row,back))
+                assert err<1e-9
+                assert all(round(p[0])==v for row,back in zip(plane,full) for v,p in zip(row,back))
+                channel_errors.append(err)
+                if channel == 0:
+                    filtered = [[p if min(x,w-x)<=2 and min(y,h-y)<=2 else [0,0]
+                                 for x,p in enumerate(row)] for y,row in enumerate(bins)]
+                    low = spatial_ifft(filtered)
+                    assert max(abs(p[1]) for row in low for p in row)<1e-9
+                    smooth = [[p[0] for p in row] for row in low]
+                    smooth_ratio = energy(smooth)/energy(plane)
+                    assert 0 <= smooth_ratio < 1
+            fft_error=max(channel_errors)
+        else:
+            expect(ValueError,lambda: signal.fft(rows[0]))
+        assert encode(recipe)==original and editable.to_artifact()==artifact
+        expect(ValueError,lambda: numeric_rows.unpack_integer_rows(packet[:-1]))
+        expect(cccc.IntegrityError,lambda: cache.restore_verified(packet_key,sha256=digest(b"other"),size=len(packet)))
+        path = Path(work)/(packet_key+".ccz")
+        frame = path.read_bytes()
+        path.write_bytes(frame[:-1])
+        expect(cccc.IntegrityError,lambda: restore(packet_key,packet))
+        path.write_bytes(frame)
+        assert restore(source_key,original)==original
+        baseline = min(r["total_bytes"] for r in candidates if r["method"]=="identity")
+        reports.append({"case":name,"shape":[w,h],"pixels":w*h,"png_sha256":image_key,
+                        "method":selected["method"],"identity_bytes":baseline,
+                        "selected_bytes":selected["total_bytes"],"fft_error":fft_error,
+                        "smooth_energy_ratio":smooth_ratio,"wave_error":wave_error})
+print(json.dumps(reports,allow_nan=False))
+''', str(ROOT), str(self.talk_root), str(ssis_root)))
+        self.assertEqual([row["case"] for row in report], ["checker", "stripes", "odd"])
+        self.assertTrue(all(row["selected_bytes"] <= row["identity_bytes"] for row in report))
+        self.assertIsNone(report[-1]["fft_error"])  # no implicit padding
+        print("pixel material evidence:", json.dumps(report, ensure_ascii=False))
+
+
+    @unittest.skipUnless(os.environ.get("AOI_MATSYNTH_BINARY"),
+                         "optional separately built Matsynth binary not provisioned")
+    def test_native_matsynth_maps_and_masked_pixel_preview(self):
+        """Optional native witness; never downloads or builds a runtime in CI."""
+        from ci_checks import verify_checkout
+        native = Path(os.environ["AOI_MATSYNTH_ROOT"]).resolve(strict=True)
+        binary = Path(os.environ["AOI_MATSYNTH_BINARY"]).resolve(strict=True)
+        verify_checkout(native, "43de6b6ff9ce85756360b4a750c2d28e41ec39f0")
+        report = json.loads(self.run_python("-c", r'''
+import hashlib, json, resource, subprocess, sys, tempfile, time
+from pathlib import Path
+root, native, binary = map(Path,sys.argv[1:4])
+sys.path[:0] = [str(root/p) for p in ("pythdragoras","dragowing","queryu")]
+from pythlib.pixel_arcade_engine import ReversiblePixelGrid
+import dragowing, queryu
+png, cccc, toon = dragowing.png(), queryu._cccc(), queryu.json_structure()
+def sha(data): return hashlib.sha256(data).hexdigest()
+with tempfile.TemporaryDirectory() as work:
+    work = Path(work)
+    cache = cccc.BinaryCache(work/"cache")
+    maps, times = {}, {}
+    for name,size,seed in (("a",256,7),("repeat",256,7),("other",256,8),("large",1024,7)):
+        out = work/name
+        start = time.perf_counter()
+        subprocess.run([str(binary),"gen","--mats","bark","--size",str(size),"--seed",str(seed),
+                        "--out",str(out)],check=True,capture_output=True,timeout=30,cwd=native)
+        times[name] = time.perf_counter()-start
+        files = list(out.glob("*.png"))
+        assert len(files)==4
+        result = {}
+        for suffix,mode,depth in (("diff","RGB",8),("nor_gl","RGB",8),("rough","L",8),("disp","I;16",16)):
+            path, = [p for p in files if f"_{suffix}_" in p.name]
+            data = path.read_bytes()
+            # PNG's standard IHDR is checked independently from the decoder.
+            assert data[:8]==b"\x89PNG\r\n\x1a\n" and data[12:16]==b"IHDR" and data[24]==depth
+            decoded = png.Image.open(data)
+            assert decoded.mode==mode and decoded.size==(size,size)
+            raw = decoded.tobytes()
+            assert len(raw)==size*size*({"RGB":3,"L":1,"I;16":2}[mode])
+            key = sha(data)
+            cache[key] = data
+            assert cache.restore_verified(key,sha256=key,size=len(data))==data
+            result[suffix] = (data,decoded)
+        maps[name] = result
+    assert all(maps["a"][k][0]==maps["repeat"][k][0] for k in maps["a"])
+    assert any(maps["a"][k][0]!=maps["other"][k][0] for k in maps["a"])
+    # The same UV crop at two resolutions, without claiming exact features
+    # persist across sizes. Upscale the low-res crop only for comparison.
+    low = maps["a"]["diff"][1].crop((64,64,128,128)).resize((256,256),png.Image.NEAREST)
+    high = maps["large"]["diff"][1].crop((256,256,512,512))
+    lowrgb, highrgb = low.tobytes(),high.tobytes()
+    assert len(lowrgb)==len(highrgb)
+    mae = sum(abs(a-b) for a,b in zip(lowrgb,highrgb))/len(highrgb)
+    texture = maps["large"]["diff"][1]
+    # 2×2 tiling's joining edges, measured without silently correcting them.
+    n=texture.width
+    seams = {axis: sum(sum(abs(a-b) for a,b in zip(
+          texture.getpixel((0,j) if axis=="x" else (j,0)),
+          texture.getpixel((n-1,j) if axis=="x" else (j,n-1)))) for j in range(n))/(n*3)
+          for axis in ("x","y")}
+    # Derived albedo preview from a tiny original material-mask grid. This
+    # is an Aoi pixel handoff, not a shader, renderer, or new editor.
+    grid = {"schema":"ironmate-pixel-grid/1","width":8,"height":8,
+            "colors":["#00000000","#ffffffff"],
+            "pixels":[[int(0<x<7 and 0<y<7 and (x+y)%3!=0) for x in range(8)] for y in range(8)]}
+    editable = ReversiblePixelGrid.from_artifact(grid)
+    original = toon.dump_toon(grid).encode()
+    key = sha(original); cache[key] = original
+    preview = bytes(channel for i in range(256*256)
+                    for channel in (*lowrgb[i*3:i*3+3],255*grid["pixels"][(i//256)//32][(i%256)//32]))
+    derived = png.encode_png(png.Image.frombytes("RGBA",(256,256),preview))
+    assert png.open_bytes(derived).tobytes()==preview
+    assert all(preview[(y*256+x)*4+3]==255*grid["pixels"][y//32][x//32]
+               for y in range(256) for x in range(256))
+    assert toon.parse_toon(cache.restore_verified(key,sha256=key,size=len(original)).decode())==grid
+    assert editable.to_artifact()==grid
+    print(json.dumps({"maps":{name:{k:sha(v[0]) for k,v in r.items()} for name,r in maps.items()},
+       "bytes":{name:sum(len(v[0]) for v in r.values()) for name,r in maps.items()},
+       "seconds":times,"child_maxrss_kib":resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
+       "cargo_lock_sha256":sha((native/"Cargo.lock").read_bytes()),
+       "binary_sha256":sha(binary.read_bytes()),"crop_mae":mae,"seam_mean_absolute_rgb":seams,
+       "preview_sha256":sha(derived),"original_sha256":key},allow_nan=False))
+''', str(ROOT), str(native), str(binary)))
+        self.assertEqual(report["maps"]["a"], report["maps"]["repeat"])
+        self.assertNotEqual(report["maps"]["a"], report["maps"]["other"])
+        print("native Matsynth evidence:", json.dumps(report, ensure_ascii=False))
+
     def run_python(self, *args):
         return _isolated_python(self, *args)

@@ -51,6 +51,8 @@ class BallotLeadTests(unittest.TestCase):
         self.assertTrue(module.is_file(), "required SSIS module missing: lattice_brownian_reference.py")
         text = module.read_text(encoding="utf-8")
         if "brownian_barrier_reference" not in text:
+            if os.environ.get("AOI_C004_REAL_INTEGRATION") == "1":
+                self.fail("required SSIS barrier forms are not in this checkout")
             self.skipTest("SSIS barrier forms are not in this checkout")
         proc = subprocess.run(
             [sys.executable, "-S", str(SCRIPT), "--ssis", str(SSIS_ROOT), "--check"],

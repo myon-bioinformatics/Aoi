@@ -173,11 +173,11 @@ unitcalc "R_gas -> cal/(mol*K)"                       # 1.98720425864083 cal/(mo
 unitcalc "R_gas * T_0 / 1 atm -> L/mol"               # 標準モル体積 22.4139695450141 L/mol（δ つき）
 unitcalc "(101325 Pa * 22.414 L) / (1 mol * 273.15 K) / R_gas"   # 測定値の係数 ÷ R。🧭 無次元 なら噛み合っている（≈1.0000014）
 unitcalc "(101325 Pa * 22.414 L) / R_gas"             # 無次元にならない（🧭 K·mol が残る）= 係数として合っていない
-unitcalc "R_gas = 8.314462618 J/(mol*K)"                # SSIS・FFSS が持つ R の値との差: Δ +1.5324×10⁻¹⁰（10 桁で切った分）
+unitcalc "R_gas = 8.314462618 J/(mol*K)"                # 修正前の SSIS・FFSS の R との差: Δ +1.5324×10⁻¹⁰（10 桁で切った分）
 unitcalc "F_Far = 96485.33212 C/mol"                    # 同じく F: Δ +3.3100184×10⁻⁶
 ```
 
-兄弟リポジトリの float の経路と比べると、この切った分が結果に出る: `--call ssislib.ideal_gas_thermo_reference:ideal_gas_pressure 'n_mol=1 mol' 'temperature_k=T_0' 'volume_m3=22.414 L'` は 101324.862323 Pa、`unitcalc "R_gas * 1 mol * T_0 / 22.414 L -> Pa"` は 101324.862324821 Pa（δ つき）。
+SSIS #360・FFSS #287 より前の float の経路では、この切った分が結果に出ていた: `--call ssislib.ideal_gas_thermo_reference:ideal_gas_pressure 'n_mol=1 mol' 'temperature_k=T_0' 'volume_m3=22.414 L'` は 101324.862323 Pa、`unitcalc "R_gas * 1 mol * T_0 / 22.414 L -> Pa"` は 101324.862324821 Pa（δ つき）。現在の SSIS・FFSS は SI 定義値の積に揃っており、前者も約 101324.862324821 Pa となる。
 
 係数 `k`（`PV = k·nT` の `k` など）は `k = 左辺 / 右辺` で作る。次元は自動で出るので、既知の定数と同じ次元か、比が無次元かで見分けられる。値の比較は厳密な分数で行い、測定値の丸めは差として残る。
 

@@ -174,7 +174,7 @@ _STUB_MODULES = {
         """\
         import math
 
-        R_GAS = 8.314462618
+        R_GAS = 8.31446261815324
         K_BOLTZMANN = 1.380649e-23
 
         def avogadro_number():

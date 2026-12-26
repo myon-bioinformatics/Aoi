@@ -23,19 +23,20 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
 from aoi_paths import add_ssis_checks, report_checks  # noqa: E402
+from research.unitcalc import Reg, evaluate  # noqa: E402
 
 
 EPSILON_0 = 8.8541878128e-12
 H_PLANCK = 6.62607015e-34
 C_LIGHT = 299792458.0
-R_GAS = 8.314462618
+R_GAS = float(evaluate("R_gas", Reg())[0].m)  # exact SI definition, converted once
 STANDARD_GRAVITY_MPS2 = 9.80665
 MU_0 = 1.25663706212e-6
 REFERENCE_INTENSITY_W_M2 = 1.0e-12
 
-# Optional --ssis pin: SciSeqInfSuites PR #324 merge on main.
+# Optional --ssis verification pin: SSIS #376, shared C004 source (original model: PR #324).
 # Feature head 797b2ccc is not the pin. --ssis still loads whatever checkout is given.
-SSIS_PHYSICS_ROOT_3_SHA = "9f31a5cd85095412364dd42c1dd6de08043435bb"
+SSIS_PHYSICS_ROOT_3_SHA = "11d1bfa151f3b537014eebed0308ca2bf95d41f1"
 
 SSIS_MODULES = (
     "calorimetry_reference",
@@ -978,7 +979,7 @@ def unit_row() -> dict[str, float]:
     viscous_error = identity_error(stress, VISCOUS_ETA * VISCOUS_SHEAR)
 
     # PR3I18: entropy
-    entropy_error = identity_error(R_GAS, 8.314462618)
+    entropy_error = identity_error(R_GAS, 8.31446261815324)
     entropy_error = max(
         entropy_error,
         identity_error(reversible_entropy_change(ENTROPY_Q_J, ENTROPY_T_K), ENTROPY_Q_J / ENTROPY_T_K),
@@ -1669,7 +1670,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help=(
             "SciSeqInfSuites root with the twenty-two physics-root-3 reference modules "
-            f"(optional; preferred SHA {SSIS_PHYSICS_ROOT_3_SHA[:8]}, PR #324 merge)"
+            f"(optional; preferred SHA {SSIS_PHYSICS_ROOT_3_SHA[:8]}, C004 SSIS verification pin)"
         ),
     )
     args = parser.parse_args(argv)

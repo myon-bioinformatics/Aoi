@@ -17,6 +17,11 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any, Callable
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import report_checks  # noqa: E402
+
 
 # Exact rational quark charges (do not float-approximate the sum identity).
 QUARK_U = Fraction(2, 3)
@@ -302,18 +307,6 @@ SSIS_CHECKS = (
 )
 
 
-def _eval_check(value: float, limit: float, op: str) -> bool:
-    if not math.isfinite(value):
-        return False
-    if op == "<":
-        return value < limit
-    if op == ">":
-        return value > limit
-    if op == "==":
-        return value == limit
-    raise ValueError(f"unknown op {op!r}")
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="exit 1 if any proposition fails")
@@ -361,18 +354,7 @@ def main(argv: list[str] | None = None) -> int:
                 n = -1
             print(f"SSIS SYMBOL_CATALOG entries: {n}")
 
-    failed: list[str] = []
-    for pid, col, limit, op in checks:
-        value = row[col]
-        ok = _eval_check(value, limit, op)
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g}, op {op})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, checks, check=args.check)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,12 @@ import math
 import sys
 from fractions import Fraction
 from typing import Iterable, Sequence
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import check_lines  # noqa: E402
 
 Point = tuple[int | float, int | float]
 GridPoint = tuple[int, int]
@@ -422,14 +428,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check or args.n is None:
         row = unit_row()
-        failed = []
-        for pid, col, limit in CHECKS:
-            value = row[col]
-            ok = value < limit
-            mark = "OK" if ok else "FAIL"
-            print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-            if not ok:
-                failed.append(pid)
+        failed = check_lines(row, CHECKS)
         print(
             f"n={int(row['n'])} start_crossings={int(row['start_crossings'])} "
             f"steps={int(row['resolve_steps'])} final_crossings={int(row['final_crossings'])} "

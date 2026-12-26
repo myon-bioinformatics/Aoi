@@ -28,7 +28,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
-from aoi_paths import load_ssis  # noqa: E402
+from aoi_paths import load_ssis, report_checks  # noqa: E402
 
 
 I1 = 0.42
@@ -509,18 +509,7 @@ def main(argv: list[str] | None = None) -> int:
             if matched == 0:
                 print("skip/partial SSIS: rigid_body_6dof_reference has no comparable names")
 
-    failed: list[str] = []
-    for pid, col, limit in checks:
-        value = row[col]
-        ok = math.isfinite(value) and value < limit
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, checks, check=args.check)
 
 
 if __name__ == "__main__":

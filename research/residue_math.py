@@ -13,6 +13,11 @@ import sys
 from pathlib import Path
 from typing import Callable
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import check_exit, check_lines  # noqa: E402
+
 TWO_PI = 2.0 * math.pi
 DEFAULT_POLES = (0.25 + 0.0j, -0.3 + 0.2j, 0.1 - 0.35j)
 DEFAULT_RESIDUES = (1.0, 1.0, 2.0)
@@ -179,14 +184,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ssis", type=Path, help="SSIS checkout for near-contour comparison")
     args = parser.parse_args(argv)
     row = unit_row(samples=args.samples)
-    failed = []
-    for pid, col, limit in CHECKS:
-        value = row[col]
-        ok = value < limit
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
+    failed = check_lines(row, CHECKS)
     if args.ssis is not None:
         sys.path.insert(0, str(args.ssis.resolve(strict=True)))
         from ssislib.calculus import integrate_simpson
@@ -198,10 +196,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             if not error < 1e-8:
                 failed.append(label)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return check_exit(failed, check=args.check)
 
 
 if __name__ == "__main__":

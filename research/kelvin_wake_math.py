@@ -17,7 +17,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
-from aoi_paths import load_ssis  # noqa: E402
+from aoi_paths import check_exit, check_lines, load_ssis  # noqa: E402
 
 
 PRINTED_G = 9.81
@@ -78,28 +78,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ssis", type=Path, default=None)
     args = parser.parse_args(argv)
     row = unit_row()
-    failed = []
-    for pid, column, limit in CHECKS:
-        value = row[column]
-        ok = math.isfinite(value) and value < limit
-        print(f"{'OK' if ok else 'FAIL'} {pid} {column}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
+    failed = check_lines(row, CHECKS)
     if args.ssis is not None:
         kelvin, reason = load_ssis(args.ssis, "kelvin_wake_reference", label="Kelvin wake module")
         if kelvin is None:
             print("FAIL KWX " + (reason or "SSIS unavailable"), file=sys.stderr)
             failed.append("KWX")
         else:
-            value = ssis_error(kelvin)
-            ok = math.isfinite(value) and value < 1e-12
-            print(f"{'OK' if ok else 'FAIL'} KWX ssis_error={value:.3e} (limit 1e-12)")
-            if not ok:
-                failed.append("KWX")
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+            failed += check_lines({"ssis_error": ssis_error(kelvin)}, [("KWX", "ssis_error", 1e-12)])
+    return check_exit(failed, check=args.check)
 
 
 if __name__ == "__main__":

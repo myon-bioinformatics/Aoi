@@ -16,6 +16,11 @@ import math
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import report_checks  # noqa: E402
+
 
 Vec3 = tuple[float, float, float]
 Mat3 = tuple[Vec3, Vec3, Vec3]
@@ -309,18 +314,7 @@ def main(argv: list[str] | None = None) -> int:
         row.update(ssis_physics_row(args.ssis))
         checks.extend(SSIS_CHECKS)
 
-    failed: list[str] = []
-    for pid, col, limit in checks:
-        value = row[col]
-        ok = value < limit
-        mark = "OK" if ok else "FAIL"
-        print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return report_checks(row, checks, check=args.check)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,6 @@ Wave round-trip G9 uses Aoi triglib (math-buff provider).
 
 from __future__ import annotations
 
-import argparse
 import cmath
 import math
 import sys
@@ -24,7 +23,7 @@ TAU = 2.0 * math.pi
 _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
-from aoi_paths import report_checks  # noqa: E402
+from aoi_paths import check_main  # noqa: E402
 
 from triglib import wave_roundtrip as _wave_roundtrip  # noqa: E402
 
@@ -326,12 +325,7 @@ CHECKS = (
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="exit 1 if any proposition fails")
-    parser.add_argument("--samples", type=int, default=32)
-    args = parser.parse_args(argv)
-    row = unit_row(samples=args.samples)
-    return report_checks(row, CHECKS, check=args.check)
+    return check_main(__doc__, unit_row, CHECKS, argv, samples=32)
 
 
 if __name__ == "__main__":

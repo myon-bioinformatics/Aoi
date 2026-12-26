@@ -17,7 +17,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
-from aoi_paths import load_ssis  # noqa: E402
+from aoi_paths import check_exit, check_lines, load_ssis  # noqa: E402
 
 
 def square_partial(theta: float, terms: int) -> float:
@@ -93,13 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ssis", type=Path, default=None)
     args = parser.parse_args(argv)
     row = unit_row()
-    failed = []
-    for pid, column, limit in CHECKS:
-        value = row[column]
-        ok = math.isfinite(value) and value < limit
-        print(f"{'OK' if ok else 'FAIL'} {pid} {column}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
+    failed = check_lines(row, CHECKS)
     if args.ssis is not None:
         heat, reason = try_load_ssis(args.ssis)
         if heat is None:
@@ -111,10 +105,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{'OK' if ok else 'FAIL'} FSX ssis_error={value:.3e} (limit 1e-9)")
             if not ok:
                 failed.append("FSX")
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return check_exit(failed, check=args.check)
 
 
 if __name__ == "__main__":

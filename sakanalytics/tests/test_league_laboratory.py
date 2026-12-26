@@ -173,6 +173,30 @@ def test_references_keep_registered_targets_and_rank_ties(cfg, props):
     assert lab.antecedent({'x': 2}, {'if_any': [[dict(col='x', op='<', value=0)], [dict(col='x', op='>', value=1)]]})
 
 
+def test_reference_conditions_keep_unknown_and_the_exact_boundary():
+    import random
+    rng = random.Random(20261226)
+    for _ in range(64):  # A x 10^-N, both drawn: no convenient decade grid
+        t = rng.uniform(1, 10) * 10 ** -rng.randint(0, 9)
+        at, below = {'x': t}, {'x': math.nextafter(t, -math.inf)}
+        for op, on_edge, under in (('<', False, True), ('<=', True, True), ('>', False, False), ('>=', True, False)):
+            cond = [dict(col='x', op=op, value=t)]
+            assert lab._condition(at, cond) is on_edge and lab._condition(below, cond) is under
+    known, unknown = dict(col='x', op='>', value=1), dict(col='y', op='>', value=1)
+    assert lab._condition({'x': 2}, [known, unknown]) is None  # absent column: unknown, not False
+    assert lab._condition({'x': 2, 'y': None}, [known, unknown]) is None
+    assert lab._condition({'x': 0}, [known, unknown]) is False  # a known False decides the conjunction
+    assert lab._condition({}, []) is True
+    assert lab.antecedent({'x': 2}, {'if_any': [[unknown], [known]]}) is True
+    assert lab.antecedent({'x': 0}, {'if_any': [[unknown], [known]]}) is None
+    assert lab.antecedent({'x': 0, 'y': 0}, {'if': [known], 'if_any': [[unknown]]}) is False
+    prop = dict(id='U', **{'if': [known]}, then=[unknown])
+    with pytest.raises(ValueError, match='determined boolean labels required'):
+        lab.reference_metrics([{'unit_id': 'u', 'x': 2}], [prop])
+    with pytest.raises(ValueError):  # no Boolean/number coercion
+        lab._condition({'x': True}, [known])
+
+
 def test_real_bridge_demands_complete_scores_and_preserves_official_labels(tmp_path, cfg):
     # Fictional fixture shaped like real inputs, never a claim about real NPB data.
     p = sl.plan(seed=2013, leagues=1, within=3)

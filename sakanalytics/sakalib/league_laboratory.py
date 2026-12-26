@@ -10,7 +10,10 @@ from collections import Counter, defaultdict; from copy import deepcopy; from pa
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # sakanalytics.py はリポジトリ根
 from sakanalytics import linear_scale, log_scale  # noqa: E402
-from sakalib import synthetic_league as sl  # noqa: E402
+from sakalib import load_cli_args, synthetic_league as sl  # noqa: E402
+
+# 🎯 One canonical three-valued comparison (PythDRagoras), locked in vendor/.
+_conditions = load_cli_args().load_vendored("sakanalytics_conditions", Path(__file__).resolve().parents[1] / "vendor/conditions.py")
 
 VIEWS = ("raw", "linear_097", "log1p", "sqrt", "capped4", "relative")
 SCHEMA = "aoi-league-laboratory/1"
@@ -256,10 +259,13 @@ def confusion(rows, predictions, *, truth=None):
                 sets={key: sorted(ids) for key, ids in sets.items()})
 
 
+def _all(verdicts):
+    return False if False in verdicts else None if None in verdicts else True
+
+
 def _condition(row, conditions):
-    ops = {'<': lambda a, b: a < b, '<=': lambda a, b: a <= b, '>': lambda a, b: a > b,
-           '>=': lambda a, b: a >= b, '==': lambda a, b: a == b, '!=': lambda a, b: a != b}
-    return all(ops[c['op']](row[c['col']], c['value']) for c in conditions)
+    """Three-valued conjunction: a missing or null observation stays None (unknown), never False."""
+    return _all([_conditions.compare_condition(row, {k: c[k] for k in ('col', 'op', 'value')}) for c in conditions])
 
 
 def reference_metrics(rows, props):
@@ -270,8 +276,11 @@ def reference_metrics(rows, props):
 def antecedent(row, prop):
     if prop.get('scope'):
         raise ValueError('scoped reference propositions require an explicit cohort adapter')
-    return _condition(row, prop.get('if', [])) and (
-        'if_any' not in prop or any(_condition(row, group) for group in prop['if_any']))
+    base = _condition(row, prop.get('if', []))
+    if 'if_any' not in prop:
+        return base
+    groups = [_condition(row, group) for group in prop['if_any']]
+    return _all([base, True if True in groups else None if None in groups else False])
 
 
 def fit_threshold(rows, view):

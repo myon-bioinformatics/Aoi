@@ -178,6 +178,7 @@ class FigureTextTests(unittest.TestCase):
         spec = figure_fence_spec(body("bar", **CASES["bar"]))
         spec["layout"]["paper_bgcolor"] = "#123456"   # its own page: drawn as built
         self.assertNotIn("light-dark", figure_themed_svg(spec))
+        self.assertNotRegex(figure_themed_svg(spec), r' id="|url\(')
         self.assertIn('fill="#123456"', figure_themed_svg(spec))
         inked = figure_fence_html(body("clock", **CASES["clock"], ink="#194566"))   # the author's navy, lifted on a dark page only
         self.assertIn('fill="#194566"', inked)
@@ -208,7 +209,7 @@ class FigureTextTests(unittest.TestCase):
                         self.assertGreaterEqual(ratio, 4.5, (k, item.text, fill))
                     elif tag == "g":
                         walk(item, fade)
-                    elif tag != "clipPath":
+                    else:
                         solid = re.fullmatch("#[0-9a-fA-F]{6}", fill) and float(item.get("fill-opacity", 1)) == 1 and fade == 1
                         big = tag == "rect" or tag == "path" or tag == "circle" and float(item.get("r")) >= 6
                         if solid and big:

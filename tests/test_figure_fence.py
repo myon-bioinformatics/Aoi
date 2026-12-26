@@ -32,10 +32,12 @@ def inline_svg(rendered):
 
 
 def geometry(root):
-    """What a drawing draws and where, without its colours: the same for ``figure_svg`` and the themed inline SVG."""
+    """What a drawing draws and where, without its colours: the same for ``figure_svg`` and the themed inline SVG (which clips
+    the plot area without a ``clipPath``)."""
+    clips = {id(node) for clip in root.iter() if clip.tag.endswith("clipPath") for node in clip.iter()}
     placed = ("x", "y", "width", "height", "x1", "y1", "x2", "y2", "cx", "cy", "r", "d", "transform", "opacity", "stroke-dasharray")
     rows = [(node.tag.rpartition("}")[2], {k: node.get(k) for k in placed if node.get(k)}, node.text) for node in root.iter()
-            if not (node.get("fill") == "rgba(0,0,0,0)" and not node.get("stroke"))      # the transparent paper
+            if id(node) not in clips and not (node.get("fill") == "rgba(0,0,0,0)" and not node.get("stroke"))      # the transparent paper
             and not (node.tag.endswith("text") and node.get("fill") == node.get("stroke"))]    # a halo's own copy
     return rows
 

@@ -1,5 +1,5 @@
 """図のデータは season.jsonl / propositions.jsonl の値と一致する。丸めない。"""
-import ast, html, json, operator, os, subprocess, sys, tempfile
+import ast, html, json, operator, sys, tempfile
 from pathlib import Path; from unittest.mock import MagicMock, patch
 
 import pytest
@@ -7,8 +7,8 @@ import pytest
 from dragowing import main, write_svg
 import dragowing as research_report
 from dragowing import A_COLOR, B_COLOR, FONT, heatmap_figure, trajectory_figure
-from dragowing import FORM_LABEL, _cell, _form_cell, contingency, format_contingency_cell
-from dragowing import embed_json, figure_block, heatmap_note, overlap_md, proposition_section, propositions_body, render_md, spec_from, standalone
+from dragowing import _form_cell, contingency, format_contingency_cell
+from dragowing import embed_json, figure_block, overlap_md, proposition_section, propositions_body, render_md, spec_from, standalone
 from dragowing import PLOTLY_JS_URL, fetch_plotly_js, reset_plotly_js_cache
 from dragowing import default_conditions, load_overlap
 from dragowing import read_jsonl

@@ -43,7 +43,7 @@ def test_built_distribution_outside_checkout(tmp_path):
            for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py", "LICENSE")},
         "vendor/ssislib/spatial_paths.py": "dragolib/_ssis_backend/spatial_paths.py",
     }
-    required = ["dragowing.py", "dragolib/__init__.py", "dragolib/static_svg.py"]
+    required = ["dragowing.py", "dragolib/__init__.py", "dragolib/static_svg.py", "dragolib/png.py"]
     for artifact, paths in (
         (wheel, required + list(backend_paths.values())),
         (sdist, required + list(backend_paths) + ["LICENSE", "pyproject.toml", "vendor.lock.json"]),
@@ -59,14 +59,25 @@ def test_built_distribution_outside_checkout(tmp_path):
     target = tmp_path / "installed"
     run("uv", "pip", "install", "--python", sys.executable, "--target", target, "--no-deps", wheel)
     code = """
-import hashlib, json, sys, tempfile
+import hashlib, json, subprocess, sys, tempfile
 from pathlib import Path
 target = Path(sys.argv[1])
 sys.path.insert(0, str(target))
 import dragowing as dw
-for module in (dw, dw.static_svg(), dw._markdown_library()):
+for module in (dw, dw.static_svg(), dw.png(), dw._markdown_library()):
     assert Path(module.__file__).resolve().is_relative_to(target)
-svg = dw.figure_svg(dw.bar_figure(["A"], [2]))
+from dragolib import png as owner_png
+assert dw.png() is owner_png
+pixels = dw.png().encode_png(dw.png().Image.new("RGBA", (2,1), (1,2,3,4)))
+assert owner_png.decode_png_rgba(pixels) == (2, 1, [bytes((1,2,3,4))*2])
+figure = dw.bar_figure(["A"], [2])
+svg = dw.figure_svg(figure)
+entry = "import sys;sys.path.insert(0,sys.argv[1]);import dragowing;raise SystemExit(dragowing.main(sys.argv[2:]))"
+def installed_cli(*args, data):
+    return subprocess.run([sys.executable, "-I", "-S", "-c", entry, str(target), *args],
+                          input=data, capture_output=True, check=True).stdout
+assert installed_cli("--figure-svg", "-", data=json.dumps(figure).encode()) == svg
+assert owner_png.decode_png_rgba(installed_cli("--png-reencode", "-", data=pixels)) == owner_png.decode_png_rgba(pixels)
 html = dw.render_md("# Distribution")
 assert b"<svg" in svg and "Distribution" in html
 assert dw.matrix_colors([[0,1]], color_range=[0,1]) == [[dw.heat_color(v,0,1) for v in (0,1)]]

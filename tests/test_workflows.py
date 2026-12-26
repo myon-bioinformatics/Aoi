@@ -86,6 +86,15 @@ def _job(name: str, workflow: Path = CI) -> str:
     return "".join(lines[start:end])
 
 
+def test_survey_evidence_changes_cannot_skip_product_tests():
+    changes = _job("changes")
+    forced = re.search(r"(?m)^      force_heavy_paths: \|\n((?:        [^\n]+\n)+)", changes)
+    assert forced is not None
+    paths = set(forced[1].split())
+    assert paths == {"docs/evidence/third-party-survey.json", "docs/evidence/trace-surfaces.json"}
+    assert "needs.changes.outputs.product_changed == 'true'" in _job("test")
+
+
 def test_stdlib_overlap_replay_does_not_cache_unused_packages():
     workflow = CI.with_name("stdlib-min.yml")
     lane = _job("without-polars", workflow)

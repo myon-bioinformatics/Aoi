@@ -1,0 +1,78 @@
+registration:
+  round: 1
+  written_at: "2026-12-26T13:37+09:00"
+  seen_before: ショートの題名、説明、字幕だけを見た。模型の判定結果はまだ見ていない
+  notes[3]: 模型の話列は字幕の技法を載せた宣言列で、作品本文の写しではない, 21巻は字幕の観測であり模型の開示話ではない, 人間の読者も印税も測らない
+proposition[12]:
+  - id: P1
+    statement: 毎回勝つ列は、同じ勝利が3話続いたあと次話のエントロピーが 0 bit になり、4話目は読まない
+    strength: always
+    then[1]{col,op,value}:
+      always_win_error,<,1e-12
+    falsifier: 3話のあと次話エントロピーが残るか、4話目を読むなら打ち切りを見直す
+  - id: P2
+    statement: セントラルクエスチョンを開いた列は、3話のあと目標エントロピーが 1 bit のまま続き、終局で 0 bit になる
+    strength: always
+    then[1]{col,op,value}:
+      central_error,<,1e-12
+    falsifier: 3話で目標が潰れるか、終局で残れば目標の更新を見直す
+  - id: P3
+    statement: 秘密の存在だけを見せたあと、中身のエントロピーは log2 W のまま残り、開示話で 0 bit になる
+    strength: always
+    then[1]{col,op,value}:
+      secret_error,<,1e-12
+    falsifier: 開示前に中身が潰れるか、開示後に残れば情報ギャップの更新を見直す
+  - id: P4
+    statement: 決まりを開示した勝利は、隠したままの勝利より勝ち方のエントロピーもサプライズも小さい
+    strength: always
+    then[1]{col,op,value}:
+      rule_error,<,1e-12
+    falsifier: 開示後の勝ち方が隠したときより広がるか、サプライズが減らなければ決まりの観測を見直す
+  - id: P5
+    statement: 代償なしの勝利は代償ありよりエネルギーが高く、正準確率は代償ありが大きい
+    strength: always
+    then[1]{col,op,value}:
+      cost_error,<,1e-12
+    falsifier: 代償なしの確率が代償あり以上ならエネルギーの罰則を見直す
+  - id: P6
+    statement: 読者だけが強さを知るあいだ KL(読者||周囲) は正で、周囲が知ったあと 0 になる
+    strength: always
+    then[1]{col,op,value}:
+      irony_error,<,1e-12
+    falsifier: 気づく前の KL が 0 か、気づいたあと残れば二つの分布を見直す
+  - id: P7
+    statement: 宣言した出来事の順は後継歩行と一致し、飛ばした状態は後継ではない
+    strength: always
+    then[1]{col,op,value}:
+      macro_error,<,1e-12
+    falsifier: 宣言順と後継がずれるか、飛ばしが後継なら順序を見直す
+  - id: P8
+    statement: 観測が0話の事前だけの状態では、目標の事後は事前のままでエントロピーも変わらない
+    strength: always
+    then[1]{col,op,value}:
+      prior_error,<,1e-12
+    falsifier: 観測なしで事後が動くなら尤度の掛け方を見直す
+  - id: P9
+    statement: 二準位の正準確率は和が 1 で、ギャップ 0 なら各 1/2、ギャップが正なら低いエネルギーの側が大きい
+    strength: always
+    then[1]{col,op,value}:
+      canonical_error,<,1e-12
+    falsifier: 正準確率がこの三つを外れたら分配を見直す
+  - id: P10
+    statement: 空の秘密多重度、非正の逆温度、未知の方針は拒否する
+    strength: always
+    then[1]{col,op,value}:
+      reject_error,<,1e-12
+    falsifier: 不正入力が通れば検査を見直す
+  - id: P11
+    statement: ベイズ事後は、エネルギーを −ln 事前 −ln 尤度 とした正準確率と一致する
+    strength: always
+    then[1]{col,op,value}:
+      bayes_error,<,1e-12
+    falsifier: 二つの更新がずれたらエネルギーと尤度の対応を見直す
+  - id: P12
+    statement: 目標を明かす観測の情報利得は 1 bit で、すでに決まった次観測の情報利得は 0 bit
+    strength: always
+    then[1]{col,op,value}:
+      gain_error,<,1e-12
+    falsifier: 開示の利得が 1 bit でないか、確定観測の利得が残れば相互情報を見直す

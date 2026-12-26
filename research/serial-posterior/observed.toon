@@ -1,0 +1,35 @@
+schema: aoi-serial-posterior-observation/1
+source:
+  url: "https://youtube.com/shorts/Qo1vDoJbxxo"
+  title: ジャンプ作品の作り方
+  channel: なんでもハッキング
+  published_utc: "2026-12-25T04:34:45Z"
+  duration: "1:26"
+  video_not_stored: true
+  observation: YouTube が返した題名、説明、字幕。コマの切り出しと動画ファイルは置かない
+description: 構造が同じでも10年以上楽しめるジャンプストーリーってすごいな
+caption_claims[9]{id,caption}:
+  always_win_quit,毎回勝つだけの話だと読者は3話で読むのをやめます
+  central_question,1話目で絶対に無理な目標を宣言させ、叶うかどうかで次を読ませる。ワンピースなら海賊王
+  cost_and_rule,力を使うたびに代償を払わせ、術の中身を明かすと決まりが読者にも伝わり勝ったときに納得できる
+  sanderson,これを小説家サンダーソンの第1法則と言います
+  secret_gap,秘密があることだけを見せて答えは隠す。進撃の巨人では第1話で地下室、中身は21巻まで明かさない
+  information_gap,途中まで知ると足りない部分を埋めたくなる。その足りない部分を情報ギャップと言います
+  dramatic_irony,なろう系は主人公が最強だと読者に先に教え、周りの人物は気づいていない。読者だけが知っている状態を劇的アイロニーと言います
+  folktale_order,ロシアの昔話を100話調べた学者によると出来事は31種類しかなく出てくる順番はいつも同じ
+  blank_page,世界の歴史を1000年分作り込み、年経っても1ページ目は白紙。印税は0
+caption_repairs[6]{caption,reading}:
+  陰税,印税
+  呪術回線,呪術廻戦
+  人撃の巨人,進撃の巨人
+  界スマホ,異世界スマホ
+  のろ系,なろう系
+  拍紙,白紙
+not_printed[6]: 各話の本文,地下室の中身,31機能の名前,読者の実測離脱,作品の巻数進行,世界史1000年の中身
+model_numbers_not_in_short:
+  lock_chapters: 3
+  secret_microstates: 4
+  inverse_temperature: 1
+  unpaid_cost_penalty: 2
+  hidden_methods: 4
+  note: 3 は字幕の「3話」。4・1・2 は模型の数で、ショートの印刷ではない。21巻は字幕の巻数であり、模型の話数には使わない

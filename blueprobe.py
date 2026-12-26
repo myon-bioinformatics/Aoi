@@ -782,17 +782,32 @@ _URN_IN_TEXT = re.compile(r"\burn:[A-Za-z0-9][A-Za-z0-9-]*:[^\s<>\"']+", re.IGNO
 _LANDMARK_PARTS = {"main", "[role='main']", "#main", "#content"}
 
 
-def _visible_text(node: _Element) -> str:
+def _visible_text(node: _Element, *, prose_parts: list[str] | None = None) -> str:
     parts: list[str] = []
 
-    def walk(current: _Element) -> None:
+    def walk(current: _Element, prose: list[str] | None) -> None:
+        closed_details = current.tag == "details" and "open" not in current.attributes
         for child in current.children:
             if isinstance(child, _TextNode):
                 parts.append(child.data)
+                if prose is not None and not closed_details:
+                    prose.append(child.data)
             elif child.tag not in _SKIP_TEXT or (child.tag == "template" and _shadow_mode(child)):
-                walk(child)
+                if prose is None:
+                    walk(child, None)
+                    continue
+                hidden = (child.tag in _CONTENT_NONBODY or _is_hidden_element(child)
+                          or (closed_details and child.tag != "summary"))
+                exempt = child.tag in {"code", "pre"}
+                boundary = not hidden and (exempt or child.tag in _CONTENT_BLOCKS
+                                           or child.tag in {"br", "details", "summary"})
+                if boundary:
+                    prose.append(" ")
+                walk(child, None if hidden or exempt else prose)
+                if boundary:
+                    prose.append(" ")
 
-    walk(node)
+    walk(node, prose_parts)
     return normalize("".join(parts))
 
 
@@ -906,19 +921,10 @@ def classify_document(html: str) -> DocumentClassification:
         return result
     tree = HtmlTree(html)
     elements = list(_walk_elements(tree.root))
-    body_text = _visible_text(tree.root)
-    result["text_chars"] = len(body_text)
     prose_parts: list[str] = []
-
-    def prose_walk(current: _Element) -> None:
-        for child in current.children:
-            if isinstance(child, _TextNode):
-                prose_parts.append(child.data)
-            elif child.tag not in _SKIP_TEXT | {"code", "pre"}:
-                prose_walk(child)
-
-    prose_walk(tree.root)
-    if _URN_IN_TEXT.search(" ".join(prose_parts)):
+    body_text = _visible_text(tree.root, prose_parts=prose_parts)
+    result["text_chars"] = len(body_text)
+    if _URN_IN_TEXT.search("".join(prose_parts)):
         result["signals"].append("internal_urn_in_visible_text")
 
     classes = [name for node in elements for name in (node.attributes.get("class") or "").split()]

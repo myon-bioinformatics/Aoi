@@ -161,7 +161,7 @@ def test_rich_markdown_series_uses_existing_recorded_values_and_renderer(tmp_pat
         assert trace["x"] == [row["step"] for row in history]
         assert trace["y"] == [row["external_electrons"] for row in history]
         assert trace["name"] == run
-        assert 'src="data:image/svg+xml,%3Csvg ' in figure_fence_html(body)
+        assert '<svg style="max-width:100%;height:auto" role="img" ' in figure_fence_html(body)
     result = run_cli(ROOT / "dragowing.py", "--ffss", str(path), "--markdown",
                      "--id", "E34", "--x", "step", "--y", "external_electrons", python_options=("-S",))
     assert result.returncode == 0, result.stderr

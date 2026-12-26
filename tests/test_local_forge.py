@@ -3,7 +3,7 @@
 The forge binary is the stand-in tests/fixtures/fake_forgejo.py. FailurePaths (at the end) checks that
 failure paths never announce a completed startup or commit an unapplied dial.
 """
-import contextlib, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
+import contextlib, importlib.util, io, json, os, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 

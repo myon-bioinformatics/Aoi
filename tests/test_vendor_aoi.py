@@ -6,7 +6,7 @@ which shrink_polars expects); tests/test_fleet.py checks the rows and bytes.
 """
 from __future__ import annotations
 
-import ast, importlib.util, json, sys
+import importlib.util, json, sys
 from collections import Counter; from pathlib import Path
 
 import pytest

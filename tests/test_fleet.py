@@ -1,7 +1,6 @@
 """🌐 Fleet contracts through the parent's shared checks (vendor/fleet_check.py): locks, parent pins, action pins, Node entry, benchmark guard.
 検査の本体は親の fleet_check.py。ここに残すのは NagoyAction の期待値（pin・ケース・文言）だけ。
 """
-import sys
 import json, unittest
 from pathlib import Path
 

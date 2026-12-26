@@ -175,6 +175,7 @@ class RoleTestsIntegration(unittest.TestCase):
         cls.providers = {"graph_factory": onto.Graph,
                          "execution_conformance": onto.execution_conformance,
                          "compare_condition": pyth.compare_condition,
+                         "conjunction": pyth.conjunction,
                          "weighted_proportion": saka.weighted_observed_proportion,
                          "density": saka.observed_density}
 
@@ -475,6 +476,13 @@ class RoleTestsIntegration(unittest.TestCase):
                 result = self.role_report_cli(documents, extra=extra)
                 self.assertEqual((result.returncode, result.stdout), (2, ""))
                 self.assertEqual(json.loads(result.stderr)["schema"], "nagoyaction-role-report-error/1")
+        # A condition provider without the three-valued conjunction cannot gate: no local substitute.
+        with tempfile.TemporaryDirectory() as directory:
+            older = Path(directory) / "conditions.py"
+            older.write_text("def compare_condition(facts, condition):\n    return True\n", encoding="utf-8")
+            result = self.role_report_cli(self.documents(), extra=("--pyth-source", str(older)))
+            self.assertEqual((result.returncode, result.stdout), (2, ""))
+            self.assertEqual(json.loads(result.stderr)["schema"], "nagoyaction-role-report-error/1")
 
     def test_required_false_is_failure_even_when_every_process_passed(self):
         evidence = self.evidence()

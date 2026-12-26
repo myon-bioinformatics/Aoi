@@ -259,7 +259,7 @@ def role_test_evidence(plan, observations, *, scope, graph_factory):
 
 
 def role_test_report(plan, evidence, *, expected_scope, graph_factory,
-                     execution_conformance, compare_condition,
+                     execution_conformance, compare_condition, conjunction,
                      weighted_proportion, density, verified_restorations=()):
     """Evaluate one independently identified attempt, preserving every deficit.
 
@@ -319,15 +319,15 @@ def role_test_report(plan, evidence, *, expected_scope, graph_factory,
             evaluations.append({"test": name, "proposition": check["proposition"],
                                 "condition_result": raw, "verdict": verdict})
 
-    def conjunction(items):
-        return False if any(value is False for value in items) else (
-            True if items and all(value is True for value in items) else None)
+    def together(items):
+        # A proposition nothing evaluated is unknown, not vacuously true; the rest is the provider's Kleene AND.
+        return conjunction(items) if items else None
 
-    verdicts = {name: conjunction(items) for name, items in values.items()}
+    verdicts = {name: together(items) for name, items in values.items()}
     required = {name: prop["weight"] for name, prop in propositions.items() if prop["required"]}
     metrics = weighted_proportion({name: prop["weight"] for name, prop in propositions.items()}, verdicts)
     required_metrics = weighted_proportion(required, {name: verdicts[name] for name in required})
-    role_verdicts = {role: conjunction([verdicts[name] for name, prop in propositions.items()
+    role_verdicts = {role: together([verdicts[name] for name, prop in propositions.items()
                                      if role in prop["roles"]]) for role in roles}
     required_tests = set(projected["required_tests"])
     required_failure = any(row["id"] in required_tests and row["status"] in ("failed", "timed_out")

@@ -434,6 +434,15 @@ def test_csr_empty_shell_is_client_rendered_not_a_false_match(html):
     assert "empty_app_shell" in result["signals"]
 
 
+def test_internal_urn_in_visible_text_is_signalled_but_code_is_exempt():
+    leaked = classify_document(
+        "<main><p>申請者 urn:portfolio:document-field:applicantName を入力してください。</p></main>")
+    assert "internal_urn_in_visible_text" in leaked["signals"]
+    in_code = classify_document(
+        "<main><p>識別子の例です。</p><code>urn:portfolio:document-field:applicantName</code></main>")
+    assert "internal_urn_in_visible_text" not in in_code["signals"]
+
+
 def test_short_static_page_without_shell_is_insufficient_and_empty_is_empty():
     assert classify_document("<p>hi</p>")["status"] == "insufficient"
     assert classify_document("   ")["status"] == "empty"

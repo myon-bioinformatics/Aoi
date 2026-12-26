@@ -1,4 +1,4 @@
-"""scripts/shrink_polars.py と shrink/polars_min.py。本物の polars が無いテストは同値比較を飛ばす。"""
+"""scripts/shrink_polars.py と mindeps/polars_min.py。本物の polars が無いテストは同値比較を飛ばす。"""
 import importlib.util
 import json
 import operator
@@ -18,7 +18,7 @@ SEASON = ROOT / "cycles/c001-chunichi/outputs/season.jsonl"
 
 
 def _min():
-    spec = importlib.util.spec_from_file_location("polars_min_under_test", ROOT / "shrink" / "polars_min.py")
+    spec = importlib.util.spec_from_file_location("polars_min_under_test", ROOT / "mindeps" / "polars_min.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

@@ -7,7 +7,7 @@
 | 経路 | 用途と判断 |
 | --- | --- |
 | 本家 NumPy / Polars | native の解析。NumPy はどこでも本物を使う（ブラウザは Pyodide 公式の ESM）。Polars の汎用式・型・集計は限定的な min で置き換えない。 |
-| `shrink/polars_min.py` | 旧 c001 比較の限定実験。NagoyAction 向けの共通部品は維持する。対応機能と未対応例は [Polars feasibility](../shrink/polars_feasibility.md)。DRAgoWing の通常の単一ファイルや QueRyu の依存には加えない。 |
+| `mindeps/polars_min.py` | 旧 c001 比較の限定実験。NagoyAction 向けの共通部品は維持する。対応機能と未対応例は [Polars feasibility](../docs/polars-feasibility.md)。DRAgoWing の通常の単一ファイルや QueRyu の依存には加えない。 |
 | stdlib 直接実装 | [DRAgoWing の overlap](https://github.com/myon-bioinformatics/DRAgoWing/blob/a210f661a5e38a056f8178ccc98de20a97b96751/overlap.py) は対応範囲で `backend="stdlib"` を選べる。numpy/polars の API を模倣しない選択肢。native との適用範囲を分ける。 |
 
 親での配布元と Aoi の配置先は [親の登録](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/390717dbff9e05e66ddf38aab0e898f66e1516d8/vendor-consumers.json) を参照。対象を増やすときは生成・更新方法、受け取り側の pin、実際に通る単一ファイル経路を先に確かめる。

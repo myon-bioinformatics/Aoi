@@ -27,7 +27,6 @@ on:
       - queryu/queryulib/suggest.py
       - queryu/vendor.lock.json
       - scripts/shrink_module.py
-      - shrink/**
       - dragowing/dragowing.py
       - dragowing/docs/evidence/overlap-stdlib-benchmark.json
       - pythdragoras/pythlib/rule_search.py
@@ -35,8 +34,8 @@ on:
       - pythdragoras/pythlib/littlebit_approx.py
       - pythdragoras/pythlib/littlebit_holdout.py
       - scripts/shrink_polars.py
-      - shrink/polars_min.py
-      - shrink/polars_feasibility.md
+      - mindeps/polars_min.py
+      - docs/polars-feasibility.md
       - tests/test_shrink_polars.py
       - pythdragoras/pythlib/propositions.py
   pull_request:
@@ -48,7 +47,7 @@ on:
       - conftest.py
       - queryu/conftest.py
       - scripts/shrink_module.py
-      - shrink/**
+      - mindeps/**
       - queryu/queryulib/**
       - queryu/vendor/**
       - queryu/vendor.lock.json

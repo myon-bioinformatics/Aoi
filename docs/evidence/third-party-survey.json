@@ -1322,7 +1322,7 @@
       "import_sites": 7
     },
     "pytest": {
-      "attribute_uses": 1829,
+      "attribute_uses": 1831,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1337,7 +1337,7 @@
         "mark.skipif": 22,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 771,
+        "raises": 773,
         "skip": 8
       },
       "by_tree": {
@@ -1430,7 +1430,7 @@
           "import_sites": 10
         },
         "sakanalytics": {
-          "attribute_uses": 517,
+          "attribute_uses": 519,
           "attributes": {
             "UsageError": 2,
             "approx": 282,
@@ -1439,7 +1439,7 @@
             "mark.parametrize": 87,
             "mark.skipif": 2,
             "param": 1,
-            "raises": 134,
+            "raises": 136,
             "skip": 1
           },
           "dynamic_import_sites": 0,
@@ -3808,7 +3808,7 @@
         "approx": 3,
         "fixture": 3,
         "mark.parametrize": 3,
-        "raises": 9
+        "raises": 11
       },
       "dynamic_lines": [],
       "file": "sakanalytics/tests/test_league_laboratory.py",

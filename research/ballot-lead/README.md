@@ -53,4 +53,4 @@ python3 -S research/ballot_lead_math.py \
 | Ballot identities and reflection count | **Aoi** `research/ballot-lead/` | This package |
 | Lattice recurrence identities | Aoi `research/random-walk-recurrence/` | Not duplicated |
 | Brownian MSD, return asymptotic, barrier reflection | SciSeqInfSuites `ssislib/lattice_brownian_reference.py` @ `dee8eb32` | Optional `--ssis` |
-| Discrete vote shuffle and stills | FluidFullSpeedSimulation `fluidlib/ballot_lead_sim.py` @ `4ac67112` | Not here |
+| Discrete vote shuffle and stills | FluidFullSpeedSimulation `fluidlib/ballot_lead_sim.py` @ `1ba9d4bf` | Not here |

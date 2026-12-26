@@ -24,7 +24,7 @@ from typing import Any, Callable
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
-from aoi_paths import load_ssis, report_checks  # noqa: E402
+from aoi_paths import add_ssis_checks, report_checks  # noqa: E402
 
 
 # Showcase: binary-friendly speed; mass m=1 so 3m=3. Exam ratio is 1:3.
@@ -572,19 +572,7 @@ def main(argv: list[str] | None = None) -> int:
     checks: list[tuple[str, str, float, str]] = list(CHECKS)
 
     if args.ssis is not None:
-        ref, reason = load_ssis(args.ssis, "taut_string_reference")
-        if reason:
-            print(f"skip/partial SSIS: {reason}")
-        elif ref is not None:
-            cross = ssis_crosscheck_row(ref)
-            row.update(cross)
-            matched = 0
-            for item in SSIS_CHECKS:
-                if item[1] in cross:
-                    checks.append(item)
-                    matched += 1
-            if matched == 0:
-                print("skip/partial SSIS: taut_string_reference has no comparable names")
+        add_ssis_checks(row, checks, ssis_crosscheck_row, SSIS_CHECKS, args.ssis, "taut_string_reference")
 
     return report_checks(row, checks, check=args.check)
 

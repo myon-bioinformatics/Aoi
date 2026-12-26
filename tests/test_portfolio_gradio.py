@@ -234,12 +234,16 @@ assert 'heat-pump' in simulation
 made = unit_studio.unit_panel(ui)
 calculator = made['tools/#unit-studio']
 assert '<details data-example="true">' in calculator
-scroll_ids = ("thin-lens-imaging", "arrhenius-ramp")
+base_scroll_ids = ("thin-lens-imaging", "arrhenius-ramp")
+bernoulli_id = "bernoulli-streamline"
+scroll_ids = (*base_scroll_ids, bernoulli_id)
 scrolls = {key: source for key, _, source in rich.simulation_cases() if key in scroll_ids}
-assert not scrolls or set(scrolls) == set(scroll_ids)
+assert set(scrolls) in (set(), set(base_scroll_ids), set(scroll_ids))
 if os.environ.get("AOI_SCIENCE_SCROLLS") == "1":
-    assert set(scrolls) == set(scroll_ids), "science scroll candidate missing"
-calculator_count = 12 if scrolls else 10
+    assert set(base_scroll_ids) <= set(scrolls), "science scroll candidate missing"
+if os.environ.get("AOI_BERNOULLI_SCROLL") == "1":
+    assert set(scrolls) == set(scroll_ids), "Bernoulli candidate missing"
+calculator_count = 10 + len(scrolls)
 assert calculator.count('data-example-kind=') == calculator_count
 assert 'data-example-kind="rejected"' in calculator
 assert 'placeholder="単位つきの式・等式を入力"' in calculator
@@ -253,12 +257,14 @@ checked = lambda source: [(body, rich._toon_codec().decode(body)["checked-equati
 unit_source = rich.read("docs/site.md#unit-studio")
 unit_body = rich._app_fences(unit_source, "unit-studio")[0][2]
 extras = {}
-scroll_counts = {"thin-lens-imaging": 6, "arrhenius-ramp": 4}
+scroll_counts = {"thin-lens-imaging": (2, 6), "arrhenius-ramp": (2, 4),
+                 "bernoulli-streamline": (1, 3)}
 for key, text in scrolls.items():
     assert f'data-library-case="{key}" hidden' in simulation
     drawn = rich.render_fragment(text, build_time={})
-    assert drawn.count('data-equation-review="verified"') == 2
-    assert drawn.count('data-example="true"') == scroll_counts[key]
+    equations, examples = scroll_counts[key]
+    assert drawn.count('data-equation-review="verified"') == equations
+    assert drawn.count('data-example="true"') == examples
     extras[key] = [drawn, checked(text)]
 if scrolls:
     for label, expression, expected in (
@@ -269,6 +275,10 @@ if scrolls:
         answer = rich._equation_unitcalc().answer(expression)
         assert answer["ok"] and answer["exact"] and answer["mid"] == expected
     assert not rich._equation_unitcalc().answer("1/(1/(0.1 m)-1/(0.1 m)) -> m")["ok"]
+if bernoulli_id in scrolls:
+    assert "流線の静圧差" in calculator
+    answer = rich._equation_unitcalc().answer("(1000 kg/m^3)*((2 m/s)^2-(1 m/s)^2)/2 -> Pa")
+    assert answer["ok"] and answer["exact"] and answer["mid"] == "1500"
 print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equations":2,
                   "simulation_examples":4,"calculator_examples":calculator_count,
                   "scroll_counts": {key: scroll_counts[key] for key in scrolls},
@@ -280,7 +290,7 @@ print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equ
         result = json.loads(portfolio_python(root, code))
         self.assertEqual(result["document_equations"],21)
         self.assertEqual(result["simulation_equations"],2)
-        self.assertEqual(result["calculator_examples"], 12 if result["scroll_counts"] else 10)
+        self.assertEqual(result["calculator_examples"], 10 + len(result["scroll_counts"]))
         from aoi_paths import load_cli_args
         import hashlib
         owner = Path(__file__).resolve().parents[1]
@@ -298,8 +308,27 @@ print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equ
                 self.assertEqual(decoded, rendered_record)
                 records.append(decoded)
             self.assertEqual(_audit_reviewed_equation_projection(probe, unitcalc, html, records),
-                             ((2, result["scroll_counts"][name]) if name in result["scroll_counts"]
+                             (tuple(result["scroll_counts"][name]) if name in result["scroll_counts"]
                               else (result[f"{name}_equations"], result[f"{name}_examples"])))
+            if name == "bernoulli-streamline":
+                from copy import deepcopy
+                row, = records
+                expected = ("1500", "6000", "0")
+                for example, drop in zip(row["examples"], expected, strict=True):
+                    values = example["values"]
+                    pressure = unitcalc.answer(f'({values["p"]} Pa - {values["q"]} Pa) -> Pa')
+                    dynamic = unitcalc.answer(
+                        f'({values["r"]} kg/m^3)*(({values["v"]} m/s)^2-({values["u"]} m/s)^2)/2 -> Pa')
+                    self.assertTrue(pressure["exact"] and dynamic["exact"])
+                    self.assertEqual(pressure["mid"], drop)
+                    self.assertEqual(dynamic["mid"], drop)
+                bad_coefficient = deepcopy(row)
+                bad_coefficient["equation"] = row["equation"].replace("/2", "")
+                bad_density = deepcopy(row)
+                bad_density["examples"][-1]["values"]["r"] = "0"
+                for bad in (bad_coefficient, bad_density):
+                    with self.assertRaises(ValueError):
+                        unitcalc.review_equation(bad)
             # The audit must fail for an accidentally expanded card or missing premise.
             for broken in (html.replace('data-example="true"', 'data-example="true" open', 1),
                            html.replace('前提：</strong>', '説明：</strong>', 1)):

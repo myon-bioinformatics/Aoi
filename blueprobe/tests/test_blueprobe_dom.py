@@ -1327,3 +1327,68 @@ def test_dom_wire_text_mutations_and_entity_equivalence(no_network):
     )
     assert report["passed"] and report["all_candidates_selected"], report
     assert report["detected"] == 8 and report["errors"] == 0
+
+
+def _has(markup, signal):
+    return signal in classify_document(markup)["signals"]
+
+
+def test_internal_terms_and_repeated_warning_in_visible_text_are_signalled():
+    term = "internal_term_in_visible_text"
+    for markup, expected in (
+        ("<p>設定は TOON で書きます。</p>", True),
+        ("<p>ブラウザ内で Pyodide を動かします</p>", True),
+        ("<p>MCP 経由で呼びます</p>", True),
+        ("<p>llama.cpp で推論します</p>", True),
+        ("<p>Jev と DRAgoWing の図</p>", True),
+        ("<p>縦軸は zmin と zmax です</p>", True),
+        ("<p>シーン JSON を読み込みます</p>", True),
+        ("<p>seed 42 で実行します</p>", True),
+        ("<p>cartoon と MCPS と seeds 420</p>", False),
+        ("<p>例です。</p><pre>TOON MCP</pre>", False),
+        ("<p><span hidden>Pyodide</span>表示</p>", False),
+    ):
+        assert _has(markup, term) is expected, markup
+    warning = "repeated_warning_symbol"
+    for markup, expected in (
+        ("<p>⚠ ⚠ 保存されていません</p>", True),
+        ("<p>⚠️⚠️ 注意</p>", True),
+        ("<p>⚠ 注意</p><p>⚠ 別の注意</p>", False),
+        ("<p>⚠ 一度だけ</p>", False),
+    ):
+        assert _has(markup, warning) is expected, markup
+
+
+def test_document_language_mismatch_and_mixed_language_labels_are_signalled():
+    mismatch = "document_language_mismatch"
+    assert _has('<html lang="en"><body><h1>作品一覧</h1><p>GIF demos</p></body></html>', mismatch)
+    assert not _has('<html lang="en"><body><h1>Portfolio</h1></body></html>', mismatch)
+    assert not _has('<html lang="ja"><body><h1>作品一覧</h1></body></html>', mismatch)
+    assert _has('<html lang="ja"><body><h1>Portfolio</h1></body></html>', mismatch)
+    assert not _has('<html lang="en"><body><p><span hidden>日本語</span>English</p></body></html>', mismatch)
+    assert not _has('<body><h1>作品一覧</h1></body>', mismatch)
+    mixed = "mixed_language_label"
+    assert _has('<html lang="ja"><p>I · fall · 占有 0 · 消去 0</p></html>', mixed)
+    assert _has('<html lang="ja"><p>占有 fall</p></html>', mixed)
+    assert not _has('<html lang="ja"><p>PDF工房の様式</p></html>', mixed)
+    assert not _has('<html lang="ja"><p>GIF demos</p></html>', mixed)
+    long_text = "ブラウザテストを実際の Chromium で動かした様子を、いろいろな道具について順番に並べて紹介する長い説明の文章です。"
+    assert not _has(f'<html lang="ja"><p>{long_text}</p></html>', mixed)
+
+
+def test_duplicate_descriptions_and_missing_ui_references_are_signalled():
+    duplicate = "duplicate_visible_description"
+    same = "ブラウザテストを実際の Chromium で動かした様子"
+    assert _has(f'<ul><li><p>{same}</p></li><li><p>別の説明です、こちらは違います</p></li>'
+                f'<li><p>{same}</p></li></ul>', duplicate)
+    assert not _has(f'<ul><li><p>{same}</p></li><li><p>別の説明です、こちらは違います</p></li></ul>', duplicate)
+    assert not _has('<ul><li>保存する</li><li>保存する</li></ul>', duplicate)
+    assert not _has(f'<p>{same}</p><p hidden>{same}</p>', duplicate)
+    missing = "missing_ui_reference"
+    assert _has('<section id="unit-studio"><p>⚙ 画面デザイン で切り替えられます。</p><button>保存</button></section>', missing)
+    assert not _has('<section><p>⚙ 画面デザイン で切り替えられます。</p>'
+                    '<details><summary>⚙️ 画面デザイン</summary><p>標準</p></details></section>', missing)
+    assert _has('<p>「書き出す」ボタンを押してください。</p><button>保存</button>', missing)
+    assert not _has('<p>「書き出す」ボタンを押してください。</p><button>書き出す</button>', missing)
+    assert not _has('<p>「吾輩は猫である」という小説です。</p>', missing)
+    assert not _has('<p><button>⚙ 画面デザイン</button></p>', missing)

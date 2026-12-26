@@ -169,6 +169,146 @@ for i, relative in enumerate(sys.argv[2:]):
                                     "--years", "2024", "--cache", str(Path(work) / "cache"),
                                     "--offline", "--plan", cwd=work)
 
+    @unittest.skipUnless(os.environ.get("AOI_MIA_V2_ROOT") or os.environ.get("AOI_BLENDER_BINARY"),
+                         "optional separately provisioned Make-It-Animatable/Blender witness")
+    def test_native_mia_v2_blender_rig_and_glb_roundtrip(self):
+        """Use the original MIT Blender helpers; no model weights or training data."""
+        import hashlib
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from ci_checks import verify_checkout
+        source = Path(os.environ["AOI_MIA_V2_ROOT"]).resolve(strict=True)
+        binary = Path(os.environ["AOI_BLENDER_BINARY"]).resolve(strict=True)
+        verify_checkout(source, "10d2f2a05452f44c9e757745e4311090810d0d55")
+        helper = source / "util/blender_utils.py"
+        with tempfile.TemporaryDirectory(prefix="aoi-mia-blender-") as directory:
+            work = Path(directory)
+            script = work / "probe.py"
+            script.write_text(r'''
+import bpy, numpy as np, importlib.util, hashlib, json, math, pathlib, sys
+helper, path = map(pathlib.Path, sys.argv[sys.argv.index("--")+1:])
+spec = importlib.util.spec_from_file_location("mia_blender", helper)
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.reset()
+arm_data = bpy.data.armatures.new("RigData")
+arm = bpy.data.objects.new("Rig", arm_data)
+bpy.context.collection.objects.link(arm)
+bpy.context.view_layer.objects.active = arm
+arm.select_set(True)
+with m.Mode("EDIT", arm):
+    root_bone = arm_data.edit_bones.new("root")
+    root_bone.head, root_bone.tail = (0,0,0), (0,1,0)
+    tip = arm_data.edit_bones.new("tip")
+    tip.head, tip.tail, tip.parent = (0,1,0), (0,2,0), root_bone
+head, tail, ids = m.get_rest_bones(arm)
+assert ids == {"root":0, "tip":1}
+assert np.allclose(head, [[0,0,0],[0,1,0]]) and np.allclose(tail, [[0,1,0],[0,2,0]])
+assert m.get_bones_idx_dict(arm) == ids
+m.set_rest_bones(arm, head, tail, ids)
+assert np.allclose(m.get_rest_bones(arm)[0], head)
+vertices = [(-.2,.2,0),(.2,.2,0),(-.2,1.8,0),(.2,1.8,0)]
+mesh = bpy.data.meshes.new("Quad")
+mesh.from_pydata(vertices, [], [(0,1,2),(1,3,2)])
+mesh.update()
+obj = bpy.data.objects.new("Skin", mesh)
+bpy.context.collection.objects.link(obj)
+m.set_armature_parent([obj], arm)
+weights = np.array([[1,0],[1,0],[0,1],[.5,.5]], dtype=float)
+for invalid in (np.zeros((3,2)), np.zeros((5,2))):
+    try:
+        m.set_weights([obj], invalid, ids)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("wrong number of weight rows accepted")
+m.set_weights([obj], weights, ids)
+assert len(obj.vertex_groups) == 2
+for vertex,row in zip(obj.data.vertices, weights):
+    out = [0.,0.]
+    for group in vertex.groups:
+        out[group.group] = group.weight
+    assert np.allclose(out,row) and abs(sum(out)-1)<1e-7
+before = m.get_pose_vertices([obj])
+assert before.shape == (4,3)
+identity = np.array([[1,0,0,0],[1,0,0,0]],dtype=float)
+pose = identity.copy()
+pose[1] = [math.sqrt(.5),0,0,math.sqrt(.5)]
+m.set_bone_pose(arm, pose, ids, local=True)
+after = m.get_pose_vertices([obj])
+# Independent rotation about the tip origin (0,1,0), root-only vertices fixed.
+expected = before.copy()
+for i, v in enumerate(before):
+    x, y, z = v
+    rotated = np.array([1-y,1+x,z])
+    expected[i] = weights[i,0]*v + weights[i,1]*rotated
+assert np.max(np.abs(after-expected)) < 1e-6, (after,expected)
+m.set_bone_pose(arm, identity, ids, local=True)
+returned = m.get_pose_vertices([obj])
+assert np.max(np.abs(returned-before)) < 1e-6
+bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_animations=False,
+                          export_draco_mesh_compression_enable=False)
+assert path.stat().st_size > 0
+m.reset()
+imported = m.load_file(str(path))
+arm2 = m.get_armature_obj(imported)
+# Blender GLB import can create a custom bone shape; select the actual skin.
+meshes = [o for o in m.get_all_mesh_obj(imported) if o.name=="Skin"]
+assert arm2 is not None and len(meshes)==1
+bones = m.get_bones_idx_dict(arm2)
+assert set(bones)==set(ids) and arm2.data.bones["tip"].parent.name=="root"
+skin = meshes[0]
+assert len(skin.data.vertices)==4
+for v in skin.data.vertices:
+    coordinate = np.array(skin.matrix_world @ v.co)
+    distances = np.linalg.norm(np.array(vertices)-coordinate,axis=1)
+    i = int(distances.argmin())
+    assert distances[i]<1e-6
+    got = {skin.vertex_groups[g.group].name:g.weight for g in v.groups}
+    row = [got.get(bone,0.) for bone in ids]
+    assert abs(sum(row)-1)<1e-6 and np.allclose(row,weights[i],atol=1e-6)
+print("MIA_BLENDER_WITNESS", json.dumps({
+    "blender":bpy.app.version_string, "vertices":len(skin.data.vertices), "bones":bones,
+    "pose_displacement":np.linalg.norm(after-before,axis=1).tolist(),
+    "pose_max_error":float(np.max(np.abs(after-expected))),
+    "rest_max_error":float(np.max(np.abs(returned-before))),
+    "glb_bytes":path.stat().st_size, "glb_sha256":hashlib.sha256(path.read_bytes()).hexdigest()}))
+''', encoding="utf-8")
+            path = work / "fixture.glb"
+            env = build_env()
+            env["XDG_CONFIG_HOME"] = str(work / "config")
+            command = Command((str(binary), "-b", "-noaudio", "--factory-startup",
+                               "--python-exit-code", "1", "--python", str(script),
+                               "--", str(helper), str(path)))
+            result = run_command(command, cwd=work, env=env, timeout=120, max_output_bytes=1_000_000)
+            self.assertTrue(result.executed)
+            self.assertFalse(result.timed_out or result.output_limited)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            witness, = [line.removeprefix("MIA_BLENDER_WITNESS ") for line in result.stdout.splitlines()
+                        if line.startswith("MIA_BLENDER_WITNESS ")]
+            report = json.loads(witness)
+            self.assertEqual(report["vertices"], 4)
+            self.assertEqual(set(report["bones"]), {"root", "tip"})
+            self.assertLess(report["pose_max_error"], 1e-6)
+            self.assertLess(report["rest_max_error"], 1e-6)
+            data = path.read_bytes()
+            self.assertEqual(report["glb_sha256"], hashlib.sha256(data).hexdigest())
+            self.assertEqual(report["glb_bytes"], len(data))
+            self.run_python("-c", r'''
+import hashlib, sys, tempfile
+from pathlib import Path
+root, artifact = map(Path, sys.argv[1:3])
+sys.path.insert(0, str(root / "queryu"))
+import queryu
+cccc = queryu._cccc()
+payload = artifact.read_bytes()
+digest = hashlib.sha256(payload).hexdigest()
+with tempfile.TemporaryDirectory() as directory:
+    cache = cccc.BinaryCache(Path(directory))
+    cache[digest] = payload
+    assert cache.restore_verified(digest, sha256=digest, size=len(payload)) == payload
+''', str(ROOT), str(path))
+            report["source_sha256"] = hashlib.sha256(helper.read_bytes()).hexdigest()
+            print("native Blender evidence:", json.dumps(report, ensure_ascii=False))
+
     def test_pipeline(self):
         with (ROOT / "cycles/c001-chunichi/pipeline.toml").open("rb") as stream:
             steps = {step["name"]: step["run"] for step in tomllib.load(stream)["step"]}

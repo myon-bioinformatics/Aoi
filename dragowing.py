@@ -4475,9 +4475,10 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
     def table(headers, rows):
         headers = tuple(map(literal, headers))
         rows = [tuple(literal(num(v)) for v in row) for row in rows]
-        widths = [max(cells(row[i]) for row in [headers, *rows]) for i in range(len(headers))]
-        if ascii_artist is not None and sum(widths) + 3 * len(headers) + 1 <= width:
-            lines.extend(ascii_artist.render_table(rows, headers=headers, style="single").splitlines())
+        # 📏 fit is judged by the table ascii_artist draws: its top border is one cell per character
+        drawn = ascii_artist.render_table(rows, headers=headers, style="single").splitlines() if ascii_artist is not None else []
+        if drawn and len(drawn[0]) <= width:
+            lines.extend(drawn)
         else:
             lines.append(" | ".join(headers))
             lines.extend(" | ".join(row) for row in rows)

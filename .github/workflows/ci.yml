@@ -151,6 +151,11 @@ jobs:
         run: python scripts/ci_checks.py verify-checkouts --aoi-sha "${{ needs.resolve-vendor.outputs.sha }}" --lab-sha "8e929d953126378b6400f991f6281a03b1c4b7d6" --queryu-sha "${{ needs.resolve-vendor.outputs.queryu_sha }}"
       - run: python -m compileall -q -x '\.test-deps' .
       - name: Run test suite with JUnit XML
+        env:
+          AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
+          AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab
+          QUERYU_ROOT: ${{ github.workspace }}/.test-deps/queryu
+          PYTHONPATH: ${{ github.workspace }}/.test-deps/queryu:${{ github.workspace }}/.test-deps/lab
         # 🐺 A hang is stopped at 180 s, before the 10-minute job limit, with its last words kept; the exit code is pytest's.
         run: >-
           python .test-deps/sentinel/erroroadrunner/erroroadrunner.py run --timeout 180 --summary
@@ -159,11 +164,6 @@ jobs:
           --require "finishes=timed_out == false" --require "not_hung=hung == false"
           --expect "keeps_talking=longest_silence_seconds < 60" --
           uv run --locked --python "${{ matrix.python }}" pytest -q --require-blueprobe-lab-integration --junitxml=reports/junit.xml
-        env:
-          AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi
-          AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab
-          QUERYU_ROOT: ${{ github.workspace }}/.test-deps/queryu
-          PYTHONPATH: ${{ github.workspace }}/.test-deps/queryu:${{ github.workspace }}/.test-deps/lab
       # 🎭 NagoyAction gates that observation on the propositions declared above; PythDRagoras judges each condition.
       # Not junit-py*: the collector's expected reports and artifact pattern stay as they are.
       - name: Gate and preserve the suite observation

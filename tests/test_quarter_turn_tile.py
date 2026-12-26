@@ -120,7 +120,8 @@ class QuarterTurnRealIntegration(unittest.TestCase):
                                 expression="""(()=>({
                                     observed:[...document.querySelectorAll('.aa-guide > label:has(input:checked) + section li strong')].map(x=>x.textContent),
                                     visible:[...document.querySelectorAll('.aa-guide > section')].filter(x=>getComputedStyle(x).display!=='none').length,
-                                    chart:document.querySelector('figure.dragowing-figure :is(img,svg)')?.getBoundingClientRect().width > 0,
+                                    chart:(e=>{const r=e?.getBoundingClientRect();return r?.width>0&&r.height>0
+                                      &&(e.localName!=='img'||e.complete&&e.naturalWidth>0)})(document.querySelector('figure.dragowing-figure :is(img,svg)')),
                                     width:document.documentElement.scrollWidth,
                                     viewport:innerWidth
                                 }))()""",

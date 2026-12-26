@@ -443,6 +443,25 @@ def test_internal_urn_in_visible_text_is_signalled_but_code_is_exempt():
     assert "internal_urn_in_visible_text" not in in_code["signals"]
 
 
+def test_internal_function_signature_in_visible_text_is_signalled_but_code_is_exempt():
+    leaked = classify_document(
+        "<main><p>pswlib.pyramid_sort_wave.pyramid_sort_wave_html() で描画します。</p></main>")
+    assert "internal_function_in_visible_text" in leaked["signals"]
+    # ASCII identifier boundaries must not require spaces in Japanese prose.
+    for markup, expected in (
+        ("<p>実装はpyramid_sort_wave_ffss.run_experiment()である</p>", True),
+        ("<p>実装はtetris_board_ffss.record_playback()です</p>", True),
+        ("<p>実装はtetris_board_ffss.<strong>record_playback()</strong>です</p>", True),
+        ("<p>実装はrecord_playback()です</p>", False),
+        ("<p>実装はtetris_board_ffss.</p><p>record_playback()です</p>", False),
+        ("<p><span hidden>tetris_board_ffss.record_playback()</span>です</p>", False),
+    ):
+        assert ("internal_function_in_visible_text" in classify_document(markup)["signals"]) is expected, markup
+    in_code = classify_document(
+        "<main><p>呼び出し例です。</p><code>tetris_board_ffss.record_playback()</code></main>")
+    assert "internal_function_in_visible_text" not in in_code["signals"]
+
+
 def test_internal_urn_static_text_boundaries_and_hidden_subtrees():
     signal = "internal_urn_in_visible_text"
     urn = "urn:portfolio:document-field:applicantName"

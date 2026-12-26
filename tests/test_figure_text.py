@@ -1,13 +1,17 @@
 """🖥️ The same dragowing-figure fence drawn as plain terminal text."""
 import unittest
 
+import colorsys
 import json
+import random
 import re
 import tempfile
+import xml.etree.ElementTree as ET
+from collections import Counter
 from pathlib import Path
 
-from dragowing import (B_COND, FIGURE_KINDS, svg_from_data_uri, figure_fence_html, figure_fence_spec, figure_fence_text, figure_markdown,
-                       figure_svg, load_overlap)
+from dragowing import (B_COND, FIGURE_KINDS, _contrast, _mix, _themed_color, figure_fence_html, figure_fence_spec, figure_fence_text,
+                       figure_markdown, figure_svg, figure_themed_svg, load_overlap)
 
 
 def body(kind, **args):
@@ -135,32 +139,88 @@ class FigureTextTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "#RRGGBB"):
             figure_fence_spec(body("bar", **CASES["bar"], ink="white"))
 
-    def test_dark_ink_adds_a_dark_drawing_to_the_same_image(self):
-        """🌗 ``figure_fence_html(..., dark_ink=...)``: one <img> whose SVG holds the plain drawing (byte for byte, shown
-        where the image's colour-scheme is light) and the inked one (shown where it is dark). Unset, the HTML is unchanged."""
-        ink = "#e6edf3"
+    def test_every_kind_reads_on_a_light_and_on_a_dark_page(self):
+        """🌗 Each fence is one inline SVG for every theme: its words are the page's own text colour or reach 4.5:1 (on what lies
+        under them), its lines and small markers 3:1 (a graph's pale edges 2:1), and an area keeps its exact colour with an
+        edge where it is under 2:1. Hue never moves, and nothing in it reads the device's setting."""
         for kind, args in CASES.items():
             with self.subTest(kind=kind):
-                source = body(kind, **args)
-                spec = figure_fence_spec(source)
-                if any(key.startswith("scene") for key in spec["layout"]):
+                spec = figure_fence_spec(body(kind, **args))
+                if any(key.startswith("scene") for key in spec["layout"]) or spec["layout"].get("meta", {}).get("gif"):
                     continue
-                plain = figure_fence_html(source)
-                both = figure_fence_html(source, dark_ink=ink)
-                if spec["layout"].get("meta", {}).get("gif"):
-                    self.assertEqual(both, plain)  # 🎞️ a GIF keeps its canvas
-                    continue
-                self.assertEqual(both.count("<img "), 1)
-                image = svg_from_data_uri(re.search(r'src="(data:image/svg\+xml,[^"]+)"', both).group(1)).decode()
-                light = figure_svg(spec).decode()
-                self.assertTrue(image.startswith(light[:light.rindex("</svg>")]))  # the plain drawing, element for element
-                self.assertIn("@media (prefers-color-scheme:dark){:root>:not(.dw-dark){display:none}}", image)
-                dark = svg_from_data_uri(re.search(r'<image class="dw-dark" [^>]*href="(data:image/svg\+xml,[^"]+)"/></svg>$',
-                                                   image).group(1)).decode()
-                self.assertEqual(dark, figure_svg(figure_fence_spec(body(kind, **args, ink=ink))).decode())
-                self.assertEqual(re.sub(r'src="[^"]*"', "", both), re.sub(r'src="[^"]*"', "", plain))
-        with self.assertRaisesRegex(ValueError, "#RRGGBB"):
-            figure_fence_html(body("bar", **CASES["bar"]), dark_ink="white")
+                rendered = figure_fence_html(body(kind, **args))
+                self.assertNotIn("prefers-color-scheme", rendered)
+                self.assertNotIn("<img", rendered)
+                self.assert_reads(rendered)
+                areas = lambda svg: Counter(re.findall(r'<rect [^>]*fill="(#[0-9a-fA-F]{6})"', svg))
+                self.assertEqual(areas(rendered), areas(figure_svg(spec).decode()) - Counter({"#ffffff": 9}))   # annotation boxes
+
+    def test_random_colours_keep_their_hue_and_reach_the_contrast(self):
+        rng = random.Random(1226)
+        for _ in range(200):
+            color = "#" + "".join(f"{rng.randrange(256):02x}" for _ in range(3))
+            with self.subTest(color=color):
+                themed = _themed_color(color)
+                light, dark = re.findall(r"#[0-9a-f]{6}", themed) * (1 if themed.startswith("light") else 2)
+                self.assertGreaterEqual(_contrast(light, "#eeeeee"), 3)
+                self.assertGreaterEqual(_contrast(dark, "#1b1b1b"), 3)
+                self.assertIn(color, (light, dark))   # it moves on one page at most
+                hue = lambda c: colorsys.rgb_to_hls(*(int(c[k:k + 2], 16) / 255 for k in (1, 3, 5)))
+                if min(max(hue(c)[1], 1 - hue(c)[1]) for c in (light, dark)) < .8 and hue(color)[2] > .2:
+                    for moved in (light, dark):
+                        turn = abs(hue(moved)[0] - hue(color)[0])
+                        self.assertLess(min(turn, 1 - turn), .03)
+        args = dict(series=[dict(x=[0, 1], y=[k, k + 1], name=str(k), color="#" + "".join(f"{rng.randrange(256):02x}" for _ in range(3)))
+                            for k in range(8)])
+        self.assert_reads(figure_fence_html(body("multi-series", **args)))
+
+    def test_an_opaque_background_and_a_chosen_ink_keep_the_callers_choice(self):
+        spec = figure_fence_spec(body("bar", **CASES["bar"]))
+        spec["layout"]["paper_bgcolor"] = "#123456"   # its own page: drawn as built
+        self.assertNotIn("light-dark", figure_themed_svg(spec))
+        self.assertIn('fill="#123456"', figure_themed_svg(spec))
+        inked = figure_fence_html(body("clock", **CASES["clock"], ink="#194566"))   # the author's navy, lifted on a dark page only
+        self.assertIn('fill="#194566"', inked)
+        self.assertRegex(inked, r"fill:light-dark\(#194566,#[0-9a-f]{6}\)")
+        self.assertNotIn("currentColor", inked)
+        self.assert_reads(inked)
+
+    def assert_reads(self, rendered):
+        svg = ET.fromstring(re.search(r"<svg .*?</svg>", rendered, re.S)[0])
+        for k, (page, ink) in enumerate((("#ffffff", "#1f2328"), ("#0d1117", "#d1f7c4"))):
+            def color(node, key):
+                pair = re.search(key + r":light-dark\(((?:rgba\([^)]*\)|[^,()])+),((?:rgba\([^)]*\)|[^,()])+)\)", node.get("style", ""))
+                value = pair[k + 1] if pair else node.get(key, "none")
+                return {"currentColor": ink, "var(--ui-bg,Canvas)": page, "transparent": "none", "white": "#ffffff"}.get(value, value)
+
+            areas = []
+
+            def walk(node, fade):
+                fade *= float(node.get("opacity", 1))
+                if fade < 1 and any(item.get("fill", "none") != "none" for item in node):
+                    return   # 🪟 a see-through area with its own edge: as the author asked
+                for item in node:
+                    tag, fill, stroke = item.tag, color(item, "fill"), color(item, "stroke")
+                    if tag == "text":
+                        grounds = [area for area in areas if area == stroke] or [page]
+                        inside = item.get("fill").startswith("#") and not item.get("style")   # chosen for the area under it
+                        ratio = max(_contrast(fill, g) for g in ([page, *areas] if inside else grounds))
+                        self.assertGreaterEqual(ratio, 4.5, (k, item.text, fill))
+                    elif tag == "g":
+                        walk(item, fade)
+                    elif tag != "clipPath":
+                        solid = re.fullmatch("#[0-9a-fA-F]{6}", fill) and float(item.get("fill-opacity", 1)) == 1 and fade == 1
+                        big = tag == "rect" or tag == "path" or tag == "circle" and float(item.get("r")) >= 6
+                        if solid and big:
+                            areas.append(fill)
+                            if _contrast(fill, page) < 1.7 and item.get("width") != "14":
+                                self.assertNotIn(stroke, ("none", page), (k, tag, fill))
+                        elif solid:
+                            self.assertGreaterEqual(_contrast(fill, page), 3, (k, tag, fill))
+                        if fill == "none" and re.fullmatch("#[0-9a-fA-F]{6}", stroke) and not item.get("stroke-opacity"):
+                            left = _mix(stroke, page, fade)
+                            self.assertGreaterEqual(_contrast(left, page), 3 if fade == 1 else 1.9, (k, tag, stroke, fade))
+            walk(svg, 1)
 
     def test_recorded_kinds_keep_every_value_and_draw_without_a_browser(self):
         """📋 A record another repository produced goes through the same fence: its values are listed exactly as the
@@ -181,7 +241,7 @@ class FigureTextTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "Plotly host"):
                         figure_fence_html(body(kind, **args))
                 else:
-                    self.assertIn('src="data:image/svg+xml,%3Csvg ', figure_fence_html(body(kind, **args)))
+                    self.assertIn('<figure class="dragowing-figure"><svg style="max-width:100%;height:auto" role="img" ', figure_fence_html(body(kind, **args)))
         for kind, bad in (("xyz", dict(points=[{"x": 0, "y": 0}])), ("xyz", dict(points="0,0,0")),
                           ("structure", dict(graph=[])), ("contact-distance", dict(geometry={"schema": "structure-geometry/1"})),
                           ("region-breakdown", dict(overlap=RECORDED["region-grid"]["overlap"], by="nobody")),
@@ -200,7 +260,7 @@ class FigureTextTests(unittest.TestCase):
         self.assertIn("原価 | relative | -62 | 38", waterfall)
         self.assertIn("営業利益 | total |  | 15", waterfall)
         for kind in FLOWS:
-            self.assertIn('src="data:image/svg+xml,%3Csvg ', figure_fence_html(body(kind, **FLOWS[kind])))
+            self.assertIn('<figure class="dragowing-figure"><svg style="max-width:100%;height:auto" role="img" ', figure_fence_html(body(kind, **FLOWS[kind])))
         node = figure_fence_spec(body("sankey", **FLOWS["sankey"]))["data"][0]["node"]
         self.assertEqual(node["label"], ["燃料 100.0", "ボイラ 100.0", "蒸気 88.0", "煙突 12.0"])
         self.assertEqual(figure_fence_spec(body("waterfall", **FLOWS["waterfall"]))["data"][0]["text"], ["100", "-62", "-23", "15"])

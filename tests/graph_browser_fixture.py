@@ -65,10 +65,9 @@ def fixture(dark, render_width):
 
     svg = graph_svg(dark, render_width, MARGIN).decode("utf-8")
     graph = ui.scroll_html(svg, label="グラフ", kind="table", id="graph-scroll")
-    # The fence is an unchanged light-mode image; only inline SVG is theme-tested.
     return """<!doctype html><html lang="ja"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <style>""" + ui.core_css("modern" if dark else "github-like") + ui.css_source("scroll.css") + f"body{{margin:{BODY_MARGIN}px;font-family:sans-serif}}main{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,{PANEL_MIN_WIDTH}px),1fr));gap:{COLUMN_GAP}px}}#svg svg{{width:{render_width}px;max-width:none}}" + """section{min-width:0}svg,img{height:auto;display:block}#fence img{width:100%}svg{overflow:hidden}#graph-scroll{max-height:none;overflow-y:hidden;scrollbar-gutter:auto}</style>
+    <style>""" + ui.core_css("modern" if dark else "github-like") + ui.css_source("scroll.css") + f"body{{margin:{BODY_MARGIN}px;font-family:sans-serif}}main{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,{PANEL_MIN_WIDTH}px),1fr));gap:{COLUMN_GAP}px}}#svg svg{{width:{render_width}px;max-width:none}}" + """section{min-width:0}svg,img{height:auto;display:block}#fence svg{width:100%}svg{overflow:hidden}#graph-scroll{max-height:none;overflow-y:hidden;scrollbar-gutter:auto}</style>
     <body><main><section id="svg">""" + graph + """</section><section id="fence">""" + fenced + """</section></main>
     <script>
     window.addEventListener('load', () => {
@@ -76,10 +75,10 @@ def fixture(dark, render_width):
       const labels = [...document.querySelectorAll('#svg text')].map(e => e.textContent);
       // The canonical PSWB focus handler reveals complete SVG client bounds.
       document.querySelectorAll('#svg text').forEach(e => e.setAttribute('tabindex', '0'));
-      const img = document.querySelector('#fence img');
+      const fenced = document.querySelector('#fence svg[role=img]');
       const ok = paths.length === 12 && new Set(paths.map(p => p.getAttribute('d'))).size === 12
         && ['申請状態ABC123長い日本語ラベル','審査','根拠','requires','notifies','refutes','retry','audit','next'].every(l => labels.includes(l))
-        && img && img.complete && img.naturalWidth > 0
+        && fenced && fenced.getBoundingClientRect().width > 0
         && document.documentElement.scrollWidth <= innerWidth;
       document.body.dataset.graphResult = ok ? 'pass' : 'fail';
     });
@@ -655,7 +654,7 @@ def check_scrub(browser, directory):
         try:
             page.goto(page_html.resolve().as_uri(), wait_until="load")
             assert page.evaluate("CSS.supports('animation-timeline', 'scroll()')")
-            assert page.evaluate("document.querySelector('.dw-plot img').naturalWidth") == 700
+            assert page.evaluate("document.querySelector('.dw-plot svg').viewBox.baseVal.width") == 700
             for step in (0, 3, 6, 10):
                 page.evaluate("n => { const s = document.querySelector('.dw-read'); s.scrollLeft = n * s.clientWidth }", step)
                 page.wait_for_timeout(200)
@@ -804,6 +803,58 @@ def check_steps(browser, directory):
             page.close()
     (directory / "steps-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
 
+
+
+def check_themes(browser, directory):
+    """🌗 Every kind's fence on every theme's page, with the device set the other way: what Chrome resolved each word and line
+    to reads against that page (a figure in an <img> would take the device's side, as Safari does)."""
+    import pysaiyanweboo as ui
+    from dragowing import _contrast
+    from pswlib import render_market
+    from test_figure_text import CASES, body as fence_body
+
+    fences = []
+    for kind, given in CASES.items():
+        try:
+            fences.append(f'<section data-kind="{kind}">{figure_fence_html(fence_body(kind, **given))}</section>')
+        except ValueError:
+            continue   # 3D needs the Plotly host
+    markup = "".join(fences)
+    checks = []
+    for theme in ("modern", "github-like", *ui.CANDIDATE_THEMES):
+        source = directory / f"themes-{theme}.html"
+        source.write_text(f'<!doctype html><html lang="ja"><meta charset="utf-8"><style>{ui.core_css(theme)}'
+                          + render_market.fragment_css(markup) + f'</style><body data-ui-theme="{theme}">{markup}</body></html>',
+                          encoding="utf-8")
+        dark = theme in ("modern", "terminal")
+        page = browser.new_page(viewport={"width": 390, "height": 848}, color_scheme="light" if dark else "dark")
+        page.set_default_timeout(10000)
+        try:
+            page.goto(source.resolve().as_uri(), wait_until="load")
+            seen = page.evaluate("""() => {
+              // each painted colour as the sRGB bytes a canvas gives it, over the page's own background
+              const pen = Object.assign(document.createElement('canvas'), {width: 1, height: 1}).getContext('2d', {willReadFrequently: true});
+              const page = getComputedStyle(document.body).backgroundColor;
+              const over = (color, fade) => { pen.globalAlpha = 1; pen.fillStyle = page; pen.fillRect(0, 0, 1, 1);
+                pen.globalAlpha = fade; pen.fillStyle = color; pen.fillRect(0, 0, 1, 1);
+                return '#' + [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join(''); };
+              return {page: over(page, 1), marks: [...document.querySelectorAll('section[data-kind] svg')].flatMap(svg =>
+                [...svg.querySelectorAll('text,path,line,circle')].filter(e => !e.closest('g[opacity]')).map(e => {
+                  const css = getComputedStyle(e), word = e.localName === 'text', key = word ? 'fill' : 'stroke';
+                  return {kind: svg.closest('section').dataset.kind, tag: e.localName, text: e.textContent, color: over(css[key], 1),
+                          drawn: css[key] !== 'none', chosen: word && e.getAttribute('fill').startsWith('#') && !e.hasAttribute('style'),
+                          grid: !!e.getAttribute('stroke-opacity')}; }))}; }""")
+            marks = [m for m in seen["marks"] if m["drawn"] and not m["grid"] and not (m["tag"] == "text" and m["chosen"])]
+            low = [m for m in marks if _contrast(m["color"], seen["page"]) < (4.5 if m["tag"] == "text" else 2.9)]
+            assert len(marks) > 200 and {m["kind"] for m in marks} >= {"series", "graph", "clock", "matrix", "sankey"}, len(marks)
+            assert not low, (theme, seen["page"], low[:8])
+            page.screenshot(path=str(directory / f"themes-{theme}.png"), full_page=True)
+            checks.append({"theme": theme, "device": "light" if dark else "dark", "page": seen["page"], "marks": len(marks),
+                           "lowest": min(_contrast(m["color"], seen["page"]) for m in marks), "status": "pass"})
+        finally:
+            page.close()
+    print("🌗 themes", json.dumps(checks))
+    (directory / "themes-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
 
 
 def check_native_graph(browser, directory):
@@ -1071,6 +1122,7 @@ def capture(directory):
             check_review(browser, directory)
             check_scrub(browser, directory)
             check_steps(browser, directory)
+            check_themes(browser, directory)
             check_native_graph(browser, directory)
             check_spatial(browser, directory)
         finally:

@@ -1126,13 +1126,23 @@ SCRIPT = r"""(() => {
   el("heatmap-form").onsubmit = event => { event.preventDefault(); draw(); };
   // 📚 a table picked at the top of the page becomes the matrix's text, drawn at once (its 🎨 paint starts empty)
   const library = JSON.parse(el("table-library-tables").textContent);
+  // ✋ a table typed over is kept unless the visitor says to replace it; the pull-down shows the table in the box (none when typed)
+  const tableShown = () => Object.keys(library).find(key => library[key] === el("source").value) ?? "";
+  const syncTable = () => { el("table-library").value = tableShown(); };
+  el("source").addEventListener("input", syncTable);
   el("table-library").onchange = () => {
-    el("source").value = library[el("table-library").value];
+    const next = library[el("table-library").value];
+    if (next === undefined || (!tableShown() && !window.confirm("編集中の表を、選んだ表で置き換えますか？"))) {
+      syncTable();
+      return;
+    }
+    el("source").value = next;
     el("format").value = "auto";
     paint = pick = null;
     el("source").dispatchEvent(new Event("input", { bubbles: true }));
     draw();
   };
+  syncTable();                       // 📝 a restored draft is not one of the tables
   el("steps").onchange = () => { el("steps-range").value = el("steps").value; draw(); };
   el("steps-range").oninput = () => { el("steps").value = el("steps-range").value; draw(); };
   el("continuous").onclick = () => { el("steps").value = "0"; el("steps-range").value = "0"; draw(); };

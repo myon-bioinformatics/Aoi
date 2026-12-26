@@ -141,6 +141,9 @@ def test_tables_to_try_are_the_pull_down_at_the_top(page_html):
     tables = json.loads(re.search(r'<script type="application/json" id="table-library-tables">(.*?)</script>', page_html)[1])
     assert tables["empty"] == "[[null,null,null],[null,null,null]]" and json.loads(tables["kuku"])["z"][8][8] == 81
     assert json.loads(tables["formulas"])["z"][1][2] == "=SUM(A1:B2)"
+    # ✋ a table typed over asks before a picked one replaces it, and the pull-down follows the box
+    assert 'window.confirm("編集中の表を、選んだ表で置き換えますか？")' in page_html
+    assert 'el("source").addEventListener("input", syncTable)' in page_html
 
 
 def test_every_draft_field_has_a_records_key(page_html):

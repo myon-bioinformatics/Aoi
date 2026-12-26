@@ -101,7 +101,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics.github.io
-          ref: 6da3288a4780203a595b80b9801769d6a54f2e75 # 📌 reviewed fixture
+          ref: 6f02d5b6a517bbb091aa27b960dd34a9494f771b # 📌 reviewed fixture
           path: .integration/portfolio
           persist-credentials: false
       # The Gradio host retains its optional profile; Portfolio's renderer is separately pinned in uv.lock.
@@ -125,6 +125,39 @@ jobs:
         if: matrix.python == '3.12'
         working-directory: .integration/portfolio
         run: uv run --locked --only-group preview --python 3.12 python scripts/project_pages.py --stage '${{ github.workspace }}/.integration/stage'
+      # Same browser-module owner and reviewed adoption tool as the Portfolio release, not a second renderer.
+      - name: Check out the canonical 3Dmol builder
+        if: matrix.python == '3.12'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/MAKIMONO
+          ref: e345631a825e746925379465a3d49fc4bea14497 # 📌 reviewed fixture
+          path: .integration/makimono
+          persist-credentials: false
+          sparse-checkout: |
+            tools/build/browser-modules
+            makimonolib/__init__.py
+            makimonolib/esm.py
+            makimonolib/_cacherecycle.py
+            makimonolib/vendor_support.py
+            vendor/cli_args.py
+          sparse-checkout-cone-mode: false
+      - name: Check out the canonical JS adoption tool
+        if: matrix.python == '3.12'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/myon-bioinformatics
+          ref: 3387c52996e65bc8919a8f9015b790625b592f79 # 📌 reviewed fixture
+          path: .integration/js-adopt
+          persist-credentials: false
+          sparse-checkout: |
+            tools/js_adopt.py
+            tools/repo_cli.py
+            vendor/cli_args.py
+          sparse-checkout-cone-mode: false
+      - name: Deliver the reviewed native 3Dmol module to the Aoi stage
+        if: matrix.python == '3.12'
+        run: python -S .integration/makimono/tools/build/browser-modules/build.py 3dmol .integration/stage/tools/vendor --adopt-tool .integration/js-adopt/tools/js_adopt.py
       - name: Install the optional PSWB Gradio profile
         if: matrix.python == '3.12'
         working-directory: .integration/pswb

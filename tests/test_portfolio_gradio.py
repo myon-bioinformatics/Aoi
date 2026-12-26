@@ -612,6 +612,7 @@ print(json.dumps(results))
             "test_rich_markdown_live_esm_appearance",
             "test_rich_markdown_line_chart_time_moves_by_scrolling_its_strip",
             "test_spectral_readouts_are_local_and_independent",
+            "test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms",
         )
         # Once a reviewed Portfolio revision includes the new contracts,
         # require its real Chromium operations in this same Aoi lane.
@@ -619,6 +620,12 @@ print(json.dumps(results))
         document = root / "docs/chemistry-physics-formulas.md"
         if document.is_file() and "checked-equation" in document.read_text(encoding="utf-8"):
             tests += ("test_reviewed_equations_across_three_workshops",)
+        # MAKIMONO owns the pinned renderer. Check the real delivered bytes before handing it to the existing browser test.
+        import hashlib
+        module = stage / "tools/vendor/3dmol.mjs"
+        receipt = json.loads(module.with_name("3dmol.build.json").read_text(encoding="utf-8"))
+        self.assertEqual(hashlib.sha256(module.read_bytes()).hexdigest(), receipt["module"]["sha256"])
+        self.assertEqual(receipt["module"]["bytes"], module.stat().st_size)
         with served_portfolio(root, stage, live=True) as (site, _), tempfile.TemporaryDirectory() as temporary:
             report = Path(temporary) / "junit.xml"
             env = {**os.environ, "STUDIO_ORIGIN": site}
@@ -633,6 +640,9 @@ print(json.dumps(results))
             for test in tests:
                 self.assertTrue(any(case.attrib["name"].startswith(test) for case in cases), test)
             self.assertFalse(any(case.find("skipped") is not None for case in cases), "Portfolio operation test was skipped")
+            for width in (320, 1280):
+                self.assertTrue(any(case.attrib["name"] == f"test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms[{width}]"
+                                    for case in cases), f"missing molecule PNG case at {width}px")
 
 
     def test_preview_startup_under_script_delay_failure_and_reload(self):

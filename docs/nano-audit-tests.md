@@ -96,7 +96,7 @@ to the earlier source and were not rewritten as newer measurements.
 
 Raw samples, inventories, per-phase outcomes, node IDs and output hashes:
 [Historical measurement receipt](#historical-measurement-receipt).
-Reproducer: [`evidence/measure_audit_profile.py`](evidence/measure_audit_profile.py).
+Reproducer: [`scripts/measure_audit_profile.py`](../scripts/measure_audit_profile.py).
 It refuses an existing output directory, retains logs and an incomplete summary
 on failure, and uses explicitly supplied Python/Aoi paths. Subsequent hardening
 sets `UV_PYTHON_DOWNLOADS=never`; the measured runs already used an existing

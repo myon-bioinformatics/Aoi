@@ -10,7 +10,7 @@ from urllib.parse import quote
 
 from dragolib.relation_mermaid import graph_mermaid
 from ontolib import graph_algorithms, knowledgegraph, ontology
-from pythlib.conditions import compare_conditions
+from pythlib.conditions import compare_conditions, conjunction
 from queryulib import graph_query
 from project import RELATIONS, graph_bytes, project, sha
 
@@ -49,7 +49,7 @@ def candidates(graph, facts):
             expected["out_of_print"] = True
         conditions = {k: {"col": k, "op": "==", "value": v} for k, v in expected.items()}
         checks = compare_conditions(facts, conditions)
-        state = False if False in checks.values() else None if None in checks.values() else True
+        state = conjunction(checks.values())
         results[action] = {"candidate": state, "checks": checks, "policy": rule["id"]}
     return {"actions": results, "holdings_investigation": facts.get("holdings") is None}
 

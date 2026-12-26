@@ -104,12 +104,13 @@ jobs:
           ref: d1a904b7c68d10c2546ef9a5fe7a1129c2a58d0b # 📌 reviewed fixture
           path: .integration/portfolio
           persist-credentials: false
+      # The Gradio host retains its optional profile; Portfolio's renderer is separately pinned in uv.lock.
       - name: Check out the reviewed PSWB Gradio host
         if: matrix.python == '3.12'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/PySaiyanWeBoo
-          ref: a0fc7424594b2e9cdc4e5b0a2c4315779ddcef29 # 📌 reviewed Gradio host; newer Portfolio PSWB is renderer-only
+          ref: a0fc7424594b2e9cdc4e5b0a2c4315779ddcef29 # 📌 reviewed fixture
           path: .integration/pswb
           persist-credentials: false
       - name: Check out the reviewed BTK and its canonical DOM fixtures

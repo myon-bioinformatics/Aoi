@@ -133,7 +133,7 @@ def _build_dom_lab_demo(fragment, *, css=""):
     return demo
 
 
-def _audit_reviewed_equation_projection(probe, html, records):
+def _audit_reviewed_equation_projection(probe, unitcalc, html, records):
     """Observe the existing HTML tree; do not infer rendered visibility from markup."""
     tree = probe.HtmlTree(html)
     assert not tree.duplicate_attributes
@@ -152,22 +152,31 @@ def _audit_reviewed_equation_projection(probe, html, records):
         defs = list(children[3].iter())
         assert len(defs) == len(row['symbols'])
         math = children[2]
+        def inside(term, scope):
+            while term.parent is not None:
+                term = term.parent
+                if term is scope:
+                    return True
+            return False
+        def exact_numbers(scope, expression):
+            expected = [unitcalc.F(token) for kind, token in unitcalc.tokenize(expression) if kind == 'n']
+            drawn = [unitcalc.F(term.text()) for term in tree.css('section.reviewed-equation mn') if inside(term, scope)]
+            assert drawn == expected
+        # Independently compare the exact Aoi token values to the MathML
+        # number nodes of this formula, not to example or sibling numbers.
+        _, _, cases = unitcalc.review_equation(row)
+        exact_numbers(math, row['equation'])
         for i, (definition, symbol) in enumerate(zip(defs, row['symbols'])):
             declared = list(definition.iter())[0]
             assert declared.text() == symbol['symbol']
             assert f'eq-symbol-{i}' in declared.attributes['class'].split()
             # BlueProbe observes the MathML descendant using its existing tree.
             terms = tree.css(f'section.reviewed-equation mi.eq-symbol-{i}')
-            def in_formula(term):
-                while term.parent is not None:
-                    term = term.parent
-                    if term is math:
-                        return True
-                return False
-            assert any(in_formula(term) and term.text() == symbol['symbol'] for term in terms)
+            assert any(inside(term, math) and term.text() == symbol['symbol'] for term in terms)
         cards = [child for child in children if child.tag == 'details']
         assert len(cards) == len(row['examples'])
-        for card, example in zip(cards, row['examples']):
+        for card, (example, expression, _) in zip(cards, (case for case in cases if case[0] is not None)):
+            exact_numbers(card, expression)
             summary, premise, *_ = card.iter()
             assert summary.tag == 'summary' and example['label'] in summary.text()
             assert premise.tag == 'p' and premise.text() == '前提：' + example['premise']
@@ -254,6 +263,7 @@ print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equ
         load = load_cli_args().load_vendored
         probe = load("aoi_formula_blueprobe", owner / "blueprobe/blueprobe.py")
         codec = load("aoi_formula_toon", owner / "blueprobe/vendor/ironlib/json_structure.py")
+        unitcalc = load("aoi_formula_audit_unitcalc", owner / "research/unitcalc.py")
         projections = result.pop("projections")
         observations = {}
         for name in ("document", "simulation"):
@@ -263,13 +273,20 @@ print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equ
                 decoded = codec.parse_json_or_toon(raw)["checked-equation"]
                 self.assertEqual(decoded, rendered_record)
                 records.append(decoded)
-            self.assertEqual(_audit_reviewed_equation_projection(probe, html, records),
+            self.assertEqual(_audit_reviewed_equation_projection(probe, unitcalc, html, records),
                              (result[f"{name}_equations"], result[f"{name}_examples"]))
             # The audit must fail for an accidentally expanded card or missing premise.
             for broken in (html.replace('data-example="true"', 'data-example="true" open', 1),
                            html.replace('前提：</strong>', '説明：</strong>', 1)):
                 with self.assertRaises(AssertionError):
-                    _audit_reviewed_equation_projection(probe, broken, records)
+                    _audit_reviewed_equation_projection(probe, unitcalc, broken, records)
+            import re
+            start = html.index('class="reviewed-equation"')
+            altered, count = re.subn(r"<mn>([^<]+)</mn>", lambda match: f"<mn>{unitcalc.F(match[1]) + 1}</mn>", html[start:], count=1)
+            altered = html[:start] + altered
+            self.assertEqual(count, 1)
+            with self.assertRaises(AssertionError):
+                _audit_reviewed_equation_projection(probe, unitcalc, altered, records)
             observations[name] = {"html_sha256": hashlib.sha256(html.encode()).hexdigest(),
                                   "toon_records": len(records)}
         html, raw, rendered_data = projections["calculator"]
@@ -323,6 +340,52 @@ print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equ
             output = Path(os.environ["AOI_GRADIO_EVIDENCE"]).with_name("checked-equation-workshops.json")
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text(json.dumps(result, ensure_ascii=False, indent=2)+"\n",encoding="utf-8")
+
+    def test_checked_equation_authoring_preserves_operator_scope(self):
+        """Exact arithmetic is insufficient if a MathML operator changes scope."""
+        root = Path(os.environ["AOI_PORTFOLIO"])
+        document = root / "docs/chemistry-physics-formulas.md"
+        if not document.is_file() or "checked-equation" not in document.read_text(encoding="utf-8"):
+            if os.getenv("AOI_CHECKED_EQUATION_FIXTURE") == "1" or os.getenv("AOI_CHECKED_EQUATIONS") == "1":
+                self.fail("checked-equation candidate is missing from the Portfolio checkout")
+            self.skipTest("Portfolio has not integrated reviewed equations yet")
+        code = r"""
+import json
+from tools import rich_markdown as rich
+cases = ("2^-3=0.125", "2^+3=8", "2* (3+4)=14", "2^-(2+1)=0.125",
+         "(2+3)*4=20", "(-2)^2=4", "2^(-3)=0.125", "2*3+4=10")
+record = {"title":"検算", "condition":"無次元の厳密等式", "source":"https://www.bipm.org/en/publications/si-brochure",
+          "symbols":[], "examples":[]}
+results = {}
+for expression in cases:
+    value = dict(record, equation=expression)
+    rich._equation_review(value)  # exact arithmetic + dimensions must pass
+    original = rich.toon_fence("checked-equation", value)
+    results[expression] = rich.render_fragment(original, build_time={})
+print(json.dumps(results))
+"""
+        from aoi_paths import load_cli_args
+        owner = Path(__file__).resolve().parents[1]
+        probe = load_cli_args().load_vendored("aoi_formula_blueprobe", owner / "blueprobe/blueprobe.py")
+        results = json.loads(portfolio_python(root, code))
+        for expression, html in results.items():
+            with self.subTest(expression=expression):
+                tree = probe.HtmlTree(html)
+                # If the renderer cannot preserve scope, fail closed instead.
+                if tree.css('[data-equation-review=rejected]'):
+                    self.assertFalse(tree.css('math'))
+                    continue
+                self.assertEqual(len(tree.css('[data-equation-review=verified] math')), 1)
+                if expression in ("2^-3=0.125", "2^+3=8", "2^-(2+1)=0.125", "2^(-3)=0.125"):
+                    sup, = tree.css('msup')
+                    base, exponent = sup.iter()
+                    self.assertEqual(base.text(), "2")
+                    sign = "+" if "+3" in expression else "−"
+                    self.assertEqual(exponent.text()[0], sign)
+                    self.assertIn("3" if "2+1" not in expression else "(2+1)", exponent.text())
+                if expression in ("2* (3+4)=14", "(2+3)*4=20", "(-2)^2=4"):
+                    formula, = tree.css('math')
+                    self.assertIn({"2* (3+4)=14":"(3+4)","(2+3)*4=20":"(2+3)","(-2)^2=4":"(−2)"}[expression], formula.text())
 
     def test_saved_code_fragments(self):
         import btk

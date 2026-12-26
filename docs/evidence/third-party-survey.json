@@ -32,11 +32,11 @@
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 1382
+      "line": 1385
     },
     {
       "file": "dragowing/dragowing.py",
-      "line": 1372
+      "line": 1375
     },
     {
       "file": "nagoyaction/vendor/aoi/scripts/shrink_polars.py",
@@ -662,8 +662,8 @@
             "zeros": 11
           },
           "dynamic_import_sites": 0,
-          "files": 10,
-          "import_sites": 18
+          "files": 9,
+          "import_sites": 17
         },
         "queryu": {
           "attribute_uses": 33,
@@ -744,8 +744,8 @@
       ],
       "distinct_attributes": 74,
       "dynamic_import_sites": 0,
-      "files": 17,
-      "import_sites": 25
+      "files": 16,
+      "import_sites": 24
     },
     "ontautology": {
       "attribute_uses": 5,
@@ -1012,11 +1012,11 @@
       "import_sites": 1
     },
     "polars": {
-      "attribute_uses": 1052,
+      "attribute_uses": 1051,
       "attributes": {
         "Boolean": 19,
         "Config.set_tbl_rows": 1,
-        "DataFrame": 267,
+        "DataFrame": 266,
         "DataFrame.select": 1,
         "Expr": 7,
         "Float32": 1,
@@ -1078,10 +1078,10 @@
           "import_sites": 3
         },
         "pythdragoras": {
-          "attribute_uses": 218,
+          "attribute_uses": 217,
           "attributes": {
             "Boolean": 1,
-            "DataFrame": 86,
+            "DataFrame": 85,
             "DataFrame.select": 1,
             "Expr": 2,
             "Float64": 3,
@@ -1322,7 +1322,7 @@
       "import_sites": 7
     },
     "pytest": {
-      "attribute_uses": 1835,
+      "attribute_uses": 1837,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1337,7 +1337,7 @@
         "mark.skipif": 22,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 777,
+        "raises": 779,
         "skip": 8
       },
       "by_tree": {
@@ -1369,7 +1369,7 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 129,
+          "attribute_uses": 131,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
@@ -1377,11 +1377,11 @@
             "importorskip": 1,
             "mark.parametrize": 30,
             "mark.skipif": 12,
-            "raises": 75
+            "raises": 77
           },
           "dynamic_import_sites": 0,
-          "files": 16,
-          "import_sites": 20
+          "files": 17,
+          "import_sites": 21
         },
         "nagoyaction": {
           "attribute_uses": 198,
@@ -1496,8 +1496,8 @@
       ],
       "distinct_attributes": 15,
       "dynamic_import_sites": 1,
-      "files": 121,
-      "import_sites": 127
+      "files": 122,
+      "import_sites": 128
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -2126,6 +2126,16 @@
     },
     {
       "attributes": {
+        "raises": 2
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/test_image_entrypoints.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
         "mark.parametrize": 8,
         "raises": 10
       },
@@ -2656,6 +2666,16 @@
     },
     {
       "attributes": {
+        "DataFrame": 1
+      },
+      "dynamic_lines": [],
+      "file": "pythdragoras/tests/_proposition_helpers.py",
+      "import_sites": 1,
+      "package": "polars",
+      "tree": "pythdragoras"
+    },
+    {
+      "attributes": {
         "approx": 2,
         "raises": 13
       },
@@ -2827,14 +2847,6 @@
       "tree": "pythdragoras"
     },
     {
-      "attributes": {},
-      "dynamic_lines": [],
-      "file": "pythdragoras/tests/test_littlebit_holdout.py",
-      "import_sites": 1,
-      "package": "numpy",
-      "tree": "pythdragoras"
-    },
-    {
       "attributes": {
         "DataFrame": 1,
         "col": 10,
@@ -2976,16 +2988,6 @@
     },
     {
       "attributes": {
-        "DataFrame": 1
-      },
-      "dynamic_lines": [],
-      "file": "pythdragoras/tests/test_next_seeds.py",
-      "import_sites": 1,
-      "package": "polars",
-      "tree": "pythdragoras"
-    },
-    {
-      "attributes": {
         "mark.parametrize": 3,
         "raises": 2
       },
@@ -3028,7 +3030,7 @@
     },
     {
       "attributes": {
-        "DataFrame": 7,
+        "DataFrame": 6,
         "DataFrame.select": 1,
         "Int32": 1,
         "Series": 4,

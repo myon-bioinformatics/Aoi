@@ -443,6 +443,30 @@ def test_internal_urn_in_visible_text_is_signalled_but_code_is_exempt():
     assert "internal_urn_in_visible_text" not in in_code["signals"]
 
 
+def test_internal_urn_static_text_boundaries_and_hidden_subtrees():
+    signal = "internal_urn_in_visible_text"
+    urn = "urn:portfolio:document-field:applicantName"
+    cases = (
+        ("<p>u<span>rn:</span>portfolio:document-field:applicantName</p>", True),
+        ("<p>urn:<strong>portfolio</strong>:document-field:applicantName</p>", True),
+        (f"<div><template shadowrootmode='open'><p>{urn}</p></template></div>", True),
+        (f"<details open><summary>例</summary><p>{urn}</p></details>", True),
+        (f"<details><summary>{urn}</summary><p>例</p></details>", True),
+        (f"<p><span aria-hidden='true'>{urn}</span></p>", True),
+        (f"<p><span hidden>{urn}</span></p>", False),
+        (f"<p><span style='display: none'>{urn}</span></p>", False),
+        (f"<details><summary>例</summary><p>{urn}</p></details>", False),
+        (f"<details><summary>例</summary>{urn}</details>", False),
+        (f"<template><p>{urn}</p></template>", False),
+        (f"<head><title>{urn}</title></head><main>例</main>", False),
+        ("<p>urn:</p><p>portfolio:document-field:applicantName</p>", False),
+        ("<p>urn:<code>example</code>portfolio:document-field:applicantName</p>", False),
+    )
+    for markup, expected in cases:
+        result = classify_document(markup)
+        assert (signal in result["signals"]) is expected, markup
+
+
 def test_short_static_page_without_shell_is_insufficient_and_empty_is_empty():
     assert classify_document("<p>hi</p>")["status"] == "insufficient"
     assert classify_document("   ")["status"] == "empty"

@@ -705,7 +705,35 @@ def check_table_appearance_drafts(browser, origin, html):
             page.reload()
             assert read() == json.loads(raw) and source.input_value() == raw
             assert page.locator("#palette").input_value() == "plasma"
-    return {"status": "pass", "widths": [320, 1280]}
+            # Selecting a library example after restoring a custom draft
+            # must not destroy it on cancel. Exercise the native dialog,
+            # not a static source assertion, at both existing widths.
+            picker = page.locator("#table-library")
+            assert picker.input_value() == ""
+            dialogs = []
+            def decline(dialog):
+                dialogs.append(dialog.type)
+                dialog.dismiss()
+            page.once("dialog", decline)
+            picker.select_option("kuku")
+            assert dialogs == ["confirm"]
+            assert picker.input_value() == "" and source.input_value() == raw
+            assert read() == json.loads(raw)
+            assert page.locator("#format").input_value() == "json"
+            assert page.locator("#palette").input_value() == "plasma"
+            page.reload()
+            assert source.input_value() == raw and picker.input_value() == ""
+            def accept(dialog):
+                dialogs.append(dialog.type)
+                dialog.accept()
+            page.once("dialog", accept)
+            picker.select_option("kuku")
+            expected = json.loads(page.locator("#table-library-tables").text_content())["kuku"]
+            assert dialogs == ["confirm", "confirm"]
+            assert picker.input_value() == "kuku" and source.input_value() == expected
+            assert page.locator("#format").input_value() == "auto"
+            assert read()["z"][8][8] == 81
+    return {"status": "pass", "widths": [320, 1280], "library_cancel_accept": True}
 
 
 def check_cell_paint(browser, origin, html):

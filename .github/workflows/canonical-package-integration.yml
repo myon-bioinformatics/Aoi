@@ -101,7 +101,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics.github.io
-          ref: 243b825da45418a7a76fd7af52391c7c6bc8de10 # 📌 reviewed fixture (#870)
+          ref: 243b825da45418a7a76fd7af52391c7c6bc8de10 # 📌 reviewed fixture
           path: .integration/portfolio
           persist-credentials: false
       - name: Check out the reviewed PSWB Gradio host

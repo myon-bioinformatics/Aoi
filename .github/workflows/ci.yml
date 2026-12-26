@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  AOI_LAB_SHA: c7fb30e3210b8c6cc227a38f5c44e05d13b4911b
+  AOI_LAB_SHA: 8e929d953126378b6400f991f6281a03b1c4b7d6
 
 jobs:
   changes:

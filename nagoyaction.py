@@ -5830,6 +5830,7 @@ def role_report_main(argv=None):
         report = role_test_report(
             plan, evidence, expected_scope=args.scope, graph_factory=onto.Graph,
             execution_conformance=onto.execution_conformance, compare_condition=pyth.compare_condition,
+            conjunction=pyth.conjunction,
             weighted_proportion=saka.weighted_observed_proportion, density=saka.observed_density)
         text = _doc_text(report, args.fmt, indent=2, sort_keys=True)
         if args.report is not None:  # the file holds the report; the log keeps one line

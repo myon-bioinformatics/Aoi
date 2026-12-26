@@ -387,6 +387,40 @@ print(json.dumps(results))
                     formula, = tree.css('math')
                     self.assertIn({"2* (3+4)=14":"(3+4)","(2+3)*4=20":"(2+3)","(-2)^2=4":"(−2)"}[expression], formula.text())
 
+    def test_exam_speed_conversion_matches_exact_aoi_reference(self):
+        """A dimensional match alone cannot validate a numerical conversion coefficient."""
+        import re
+        from aoi_paths import load_cli_args
+
+        root = Path(os.environ["AOI_PORTFOLIO"])
+        owner = Path(__file__).resolve().parents[1]
+        uc = load_cli_args().load_vendored("aoi_exam_unitcalc", owner / "research/unitcalc.py")
+        document = root / "docs/civil-service-exam-formulas.md"
+        lines = re.findall(r"^\x60\x60\x60toon\n([^\n]+)\n\x60\x60\x60$", document.read_text(encoding="utf-8"), re.M)
+        rows = [line for line in lines if line.startswith('"時速"*')]
+        self.assertEqual(len(rows), 1, "the reviewed speed conversion must be present once")
+        line, = rows
+        reg = uc.Reg()
+
+        def compare(source, speed):
+            reference = uc.run(f"({speed}) m/s -> km/h", reg)[1]
+            self.assertTrue(reference["exact"])
+            expression = (source.replace('"時速"', f'({reference["mid"]})')
+                          .replace('"秒速"', f"({speed})").replace("~~", "")
+                          .replace('"km/h"', "(1*km/h)").replace('"m/s"', "(1*m/s)"))
+            self.assertNotIn('"', expression, "unbound formula item")
+            return uc.run(expression, reg)[1]["equal"]
+
+        left, right = line.split(" = ")
+        wrong = f"{left} = ({right})*2"
+        for speed in ("0", "1", "10", "25/9"):
+            with self.subTest(speed=speed):
+                self.assertIs(compare(line, speed), True)
+                if speed != "0":
+                    self.assertIs(compare(wrong, speed), False)
+                    if "*3.6*" in line:
+                        self.assertIs(compare(line.replace("*3.6*", "*4.6*"), speed), False)
+
     def test_saved_code_fragments(self):
         import btk
         from btklib.page_text import page_text

@@ -101,9 +101,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics.github.io
-          ref: 88e4a2de2940133125cf8990579c9c67bee13544 # 📌 reviewed fixture
+          ref: d1a904b7c68d10c2546ef9a5fe7a1129c2a58d0b # 📌 reviewed fixture
           path: .integration/portfolio
           persist-credentials: false
+      # The Gradio host retains its optional profile; Portfolio's renderer is separately pinned in uv.lock.
       - name: Check out the reviewed PSWB Gradio host
         if: matrix.python == '3.12'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -117,7 +118,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/BrowserTestKit
-          ref: ba8116626c26b3f2f257096dc1e96c9f4ed8e3c3 # 📌 reviewed fixture
+          ref: 6f690337eca5f34f648bc768ea2bf78cc5aeb72f # 📌 reviewed fixture
           path: .integration/btk
           persist-credentials: false
       - name: Stage the native Portfolio renderer

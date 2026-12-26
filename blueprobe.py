@@ -777,7 +777,7 @@ _TYPE_HINTS = {
 }
 _MIN_TEXT = 20
 # Internal URN leaked into visible text (BlueProbe #175); code/pre are exempt.
-_URN_IN_TEXT = re.compile(r"\burn:[A-Za-z0-9][A-Za-z0-9-]*:[^\s<>\"']+", re.IGNORECASE)
+_URN_IN_TEXT = re.compile(r"(?a:\b)urn:[A-Za-z0-9][A-Za-z0-9-]*:[^\s<>\"']+", re.IGNORECASE)
 # Internal dotted function signature leaked into visible text (#175 item 2).
 _FUNC_SIG_IN_TEXT = re.compile(r"\b[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){1,3}\(\)", re.ASCII)
 # Bare landmarks shared by several presets; a match through them alone is a fallback.

@@ -776,6 +776,8 @@ _TYPE_HINTS = {
     "profilepage": "portfolio_profile", "person": "portfolio_profile",
 }
 _MIN_TEXT = 20
+# Internal URN leaked into visible text (BlueProbe #175); code/pre are exempt.
+_URN_IN_TEXT = re.compile(r"\burn:[A-Za-z0-9][A-Za-z0-9-]*:[^\s<>\"']+", re.IGNORECASE)
 # Bare landmarks shared by several presets; a match through them alone is a fallback.
 _LANDMARK_PARTS = {"main", "[role='main']", "#main", "#content"}
 
@@ -906,6 +908,18 @@ def classify_document(html: str) -> DocumentClassification:
     elements = list(_walk_elements(tree.root))
     body_text = _visible_text(tree.root)
     result["text_chars"] = len(body_text)
+    prose_parts: list[str] = []
+
+    def prose_walk(current: _Element) -> None:
+        for child in current.children:
+            if isinstance(child, _TextNode):
+                prose_parts.append(child.data)
+            elif child.tag not in _SKIP_TEXT | {"code", "pre"}:
+                prose_walk(child)
+
+    prose_walk(tree.root)
+    if _URN_IN_TEXT.search(" ".join(prose_parts)):
+        result["signals"].append("internal_urn_in_visible_text")
 
     classes = [name for node in elements for name in (node.attributes.get("class") or "").split()]
     hashed = sum(1 for name in classes if _is_hashed_class(name))

@@ -22,6 +22,10 @@ jobs:
     name: Change detection
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
     with:
+      # These committed observations are direct test inputs, not prose-only docs.
+      force_heavy_paths: |
+        docs/evidence/third-party-survey.json
+        docs/evidence/trace-surfaces.json
       # Map test-owned paths and leaf tools. Shared code and unknown paths run the full suite.
       suite_paths: >-
         {"aoi":["tests/"],"blueprobe":["blueprobe/tests/"],"dragowing":["dragowing/tests/"],

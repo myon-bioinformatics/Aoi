@@ -5,17 +5,13 @@ a current cumulative exit code must not be described as a 2026 holdout result.
 """
 from __future__ import annotations
 
-import argparse, importlib.util, json, re, sys, tomllib
+import argparse, json, re, sys, tomllib
 from collections import Counter; from datetime import date; from pathlib import Path
 
+from nagoyalib import load_cli_args
+
 _ROOT = Path(__file__).resolve().parents[2]  # Aoi（nagoyaction/nagoyalib/ の 2 つ上）
-_MARKDOWN_PATH = _ROOT / "vendor" / "markdown.py"
-_spec = importlib.util.spec_from_file_location("aoi_vendored_markdown", _MARKDOWN_PATH)
-if _spec is None or _spec.loader is None:
-    raise ImportError(f"Cannot load pinned Markdown helper: {_MARKDOWN_PATH}")
-_md = importlib.util.module_from_spec(_spec)
-sys.modules[_spec.name] = _md  # dataclass decorators need the module registered
-_spec.loader.exec_module(_md)
+_md = load_cli_args().load_vendored("aoi_vendored_markdown", _ROOT / "vendor" / "markdown.py")  # Aoi's pinned Markdown helper
 
 RESEARCH_FILE = re.compile(r"^R([1-9]\d*)-[^/]+\.md$")
 HEADING = re.compile(r"^R([1-9]\d*):\s*(.+)$")

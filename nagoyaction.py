@@ -1182,18 +1182,8 @@ def _read_ledger(path):
 
 
 def _ledger_json(line):
-    def unique(pairs):
-        value = {}
-        for key, item in pairs:
-            if key in value:
-                raise ValueError("duplicate JSON key")
-            value[key] = item
-        return value
-    def nonfinite(value):
-        raise ValueError("nonfinite JSON number")
     try:
-        row = json.loads(line.decode("utf-8"), object_pairs_hook=unique,
-                         parse_constant=nonfinite)
+        row = loads(line.decode("utf-8"))  # strict: no repeated keys, no NaN/Infinity
     except (ValueError, UnicodeError) as error:
         raise PipelineError("invalid ledger JSON") from error
     if not isinstance(row, dict):
@@ -3094,26 +3084,37 @@ def sources_for(root: Path) -> list[Source]:
     return found
 
 
-def resolve_source(source: Source, ref_input: str = "") -> Resolved:
-    """Resolve canonical public repository identity and exact branch or commit."""
-    ghi = _link_provider("gh_identity")
-    if ghi is None:
-        raise LocalCIError("canonical gh_identity.py is not present")
-    ref = ref_input.strip() or "main"
+def _ghi(error=LocalCIError, message="canonical gh_identity.py is not present"):
+    """The vendored gh_identity, or ``error(message)`` when it is not enrolled."""
+    if (ghi := _link_provider("gh_identity")) is None:
+        raise error(message)
+    return ghi
+
+
+@contextlib.contextmanager
+def _ghi_errors(ghi, label):
+    """gh_identity failures as LocalCIError("LABEL: code"); transport, timeout and server errors as Unreachable."""
     try:
-        with ghi.operation(timeout=60):
-            repository_id = source.repository_id
-            if repository_id is None:
-                # A newly enrolled source has no recorded ID yet. Obtain it
-                # through GHI, then require the same ID in strict verification.
-                repository_id = ghi.repository(source.repo, timeout=60)["id"]
-            result = ghi.verified_repo_ref(source.repo, ref, expected_id=repository_id,
-                                           expected_branch="main", timeout=60)
+        yield
     except ghi.Error as exc:
         error = Unreachable if exc.code in ("transport_error", "operation_timeout", "server_error") else LocalCIError
-        raise error(f"{source.repo}: {exc.code}") from exc
+        raise error(f"{label}: {exc.code}") from exc
     except ValueError as exc:
-        raise LocalCIError(f"{source.repo}: {exc}") from exc
+        raise LocalCIError(f"{label}: {exc}") from exc
+
+
+def resolve_source(source: Source, ref_input: str = "") -> Resolved:
+    """Resolve canonical public repository identity and exact branch or commit."""
+    ghi = _ghi()
+    ref = ref_input.strip() or "main"
+    with _ghi_errors(ghi, source.repo), ghi.operation(timeout=60):
+        repository_id = source.repository_id
+        if repository_id is None:
+            # A newly enrolled source has no recorded ID yet. Obtain it
+            # through GHI, then require the same ID in strict verification.
+            repository_id = ghi.repository(source.repo, timeout=60)["id"]
+        result = ghi.verified_repo_ref(source.repo, ref, expected_id=repository_id,
+                                       expected_branch="main", timeout=60)
     how = "commit" if result["ref"] == result["sha"] else result["ref"]
     return Resolved(source, result["sha"], how, result["repository_id"])
 
@@ -3296,16 +3297,9 @@ def format_step_summary(resolved: list[Resolved], mode: str) -> str:
 
 def latest_release(repo: str) -> tuple[str, str] | None:
     """Adapt the canonical release commit evidence to the pin policy."""
-    ghi = _link_provider("gh_identity")
-    if ghi is None:
-        raise LocalCIError("canonical gh_identity.py is not present")
-    try:
+    ghi = _ghi()
+    with _ghi_errors(ghi, repo):
         release = ghi.latest_release_commit(repo, timeout=60)
-    except ghi.Error as exc:
-        error = Unreachable if exc.code in ("transport_error", "operation_timeout", "server_error") else LocalCIError
-        raise error(f"{repo}: {exc.code}") from exc
-    except ValueError as exc:
-        raise LocalCIError(f"{repo}: {exc}") from exc
     return None if release is None else (release["tag"], release["sha"])
 
 
@@ -4116,9 +4110,7 @@ def prepare_pytest(root: Path, *, pytest_paths: list[str] | None, skip_pytest: b
     resolved = resolve_source(source, ref)
     emit(f"Aoi {resolved.sha} from {resolved.how} (repository id {resolved.repository_id})")
     aoi = checkout_aoi(root, resolved, runner=runner)
-    ghi = _link_provider("gh_identity")
-    if ghi is None:
-        raise LocalCIError("canonical gh_identity.py is not present")
+    ghi = _ghi()
     try:
         ghi.overlay_checkout(root, aoi, "nagoyaction", write=True)
     except (ghi.GitInspectionError, OSError, ValueError, tarfile.TarError) as exc:
@@ -4855,10 +4847,7 @@ def digest(path):
 
 
 def _actions_scope(env):
-    provider = _link_provider("gh_identity")
-    if provider is None:
-        raise ValueError("missing gh_identity provider")
-    scope = provider.actions_environment_identity(env=env)
+    scope = _ghi(ValueError, "missing gh_identity provider").actions_environment_identity(env=env)
     if not all(scope[key] for key in ("repository", "run_id", "run_attempt", "event_sha", "job")):
         raise ValueError("invalid Actions execution scope")
     return {"repository": scope["repository"], "run_id": int(scope["run_id"]),
@@ -5209,9 +5198,7 @@ def _uses_style_problems(root, rows):
 
 
 def _uses_tag_commit(repository: str, tag: str) -> str:
-    ghi = _link_provider("gh_identity")
-    if ghi is None:
-        raise UsesHashError("canonical gh_identity.py is not present")
+    ghi = _ghi(UsesHashError)
     try:
         return ghi.tag_commit(repository, tag, timeout=60)
     except (ghi.Error, ValueError) as exc:

@@ -1,6 +1,5 @@
 """Stdlib parity for multi-ID indexing, duplicate rows and error ordering."""
-import random, sys, unittest
-from pathlib import Path
+import random, unittest
 from dragowing import select_items
 
 

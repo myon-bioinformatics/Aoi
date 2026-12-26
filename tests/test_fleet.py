@@ -221,30 +221,15 @@ def test_python_matrix_installs_no_browser():
 
 def test_graph_chrome_check_is_watched_and_gated():
     """🐺🎭 graph の Chrome 検査は EoRR の見張りの内側で走り、宣言した命題を直後の関門（親の共有アクション sentinel）が判定する。"""
-    action = "uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main"
-    steps = fleet.workflow_job(ROOT, "build", "heatmap-pages.yml").split("\n      - ")
-    watched = [i for i, step in enumerate(steps) if "check-graph-chrome" in step]
-    assert len(watched) == 1
-    check, gate = steps[watched[0]], steps[watched[0] + 1]
-    assert "id: graph_check\n" in check and "if: matrix.lane == 'graph'\n" in check and "continue-on-error" not in check
-    assert " ".join(check.split("run: >-\n")[1].split()) == (
-        "python -S .test-deps/sentinel/erroroadrunner/erroroadrunner.py run --timeout 300 --summary"
-        ' --report-json "$RUNNER_TEMP/graph-sentinel/sentinel.json" --facts-json "$RUNNER_TEMP/graph-sentinel/sentinel-facts.json"'
-        ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
-        ' --expect "keeps_talking=longest_silence_seconds < 120" --'
-        " python -S scripts/ci_checks.py check-graph-chrome --btk-dir .test-deps/browser-test-kit")
+    job = fleet.workflow_job(ROOT, "build", "heatmap-pages.yml")
+    wired = fleet.sentinel_gate(job, "python -S scripts/ci_checks.py check-graph-chrome --btk-dir .test-deps/browser-test-kit",
+                                timeout=300, silence=120, deps=".test-deps/sentinel", lane="graph", runner="python -S")
     # 🎁 providers (own sources follow main) come from the shared action, on the graph lane only, before the check
-    fetch = [step for step in steps[:watched[0]] if action in (line.strip() for line in step.splitlines())]
-    assert len(fetch) == 1 and "if: matrix.lane == 'graph'\n" in fetch[0] and "continue-on-error" not in fetch[0]
-    assert [line.strip() for line in fetch[0].splitlines()[-3:]] == ["with:", "stage: fetch", "path: .test-deps/sentinel"]
-    assert "if: ${{ !cancelled() && matrix.lane == 'graph' && steps.graph_check.conclusion != 'skipped' }}\n" in gate
-    assert "continue-on-error" not in gate and "||" not in gate
-    for expected in (action, "stage: gate", "path: .test-deps/sentinel", "observation: ${{ runner.temp }}/graph-sentinel",
-                     "scope: ${{ github.run_id }}/attempt-${{ github.run_attempt }}/graph", "artifact: graph-sentinel"):
-        assert expected in (line.strip() for line in gate.splitlines()), expected
+    for step in (wired["fetch"], wired["run"]):
+        assert "if: matrix.lane == 'graph'\n" in step and "continue-on-error" not in step
     # 📦 the observation is kept once, by the gate (its own artifact), not a second time beside the browser evidence
-    evidence = next(step for step in steps if "name: graph-browser-evidence" in step)
-    assert "if: always() && matrix.lane == 'graph'" in evidence and "graph-sentinel" not in evidence
+    evidence = next(step for step in job.split("\n      - ") if "name: graph-browser-evidence" in step)
+    assert "if: always() && matrix.lane == 'graph'" in evidence and "sentinel" not in evidence
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /
@@ -259,10 +244,7 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         fleet.check_ci(fleet.repo_root(__file__))
 
     def test_root_scripts_import_only_the_standard_library(self):
-        root = fleet.repo_root(__file__)
-        for path in sorted(root.glob("*.py")):
-            if path.name != "conftest.py":
-                fleet.check_imports(root, path.name)
+        fleet.check_imports(fleet.repo_root(__file__), "*.py")
 
     def test_no_top_level_vendor_package_imports(self):
         assert fleet.check_no_vendor_package_imports(ROOT) == []

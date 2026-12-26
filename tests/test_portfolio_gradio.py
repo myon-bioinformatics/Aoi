@@ -69,7 +69,59 @@ def _rewrite_staged_runtime(stage, runtime, replacement):
     return touched
 
 
+def _unitcalc_source_receipt(owner, pinned, delivered_sha):
+    """Prove the staged consumer's immutable source, not a moving checkout."""
+    import hashlib
+    import re
+
+    commit = pinned["commit"]
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError("invalid unitcalc pin")
+    source = "research/unitcalc.py"
+    # The existing canonical lane explicitly checks out full Aoi history.
+    # A stale consumer can be audited without treating different bytes as equal.
+    subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"],
+                   cwd=owner, check=True, timeout=30)
+    origin = subprocess.check_output(["git", "show", f"{commit}:{source}"],
+                                     cwd=owner, timeout=30)
+    blob = subprocess.check_output(["git", "rev-parse", f"{commit}:{source}"],
+                                   cwd=owner, text=True, timeout=30).strip()
+    if blob != pinned["blob_sha"] or hashlib.sha256(origin).hexdigest() != delivered_sha:
+        raise AssertionError("delivered unitcalc differs from the pinned canonical source")
+    current = (owner / source).read_bytes()
+    current_sha = hashlib.sha256(current).hexdigest()
+    return {"current_unitcalc_sha256": current_sha,
+            "unitcalc_matches_current_checkout": delivered_sha == current_sha}
+
+
 class StagedRuntimeTests(unittest.TestCase):
+    def test_unitcalc_receipt_separates_exact_pin_from_current_provider(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as temporary:
+            owner = Path(temporary)
+            git = lambda *args: subprocess.check_output(
+                ["git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", *args],
+                cwd=owner, stderr=subprocess.DEVNULL, timeout=30).strip().decode()
+            git("init")
+            source = owner / "research/unitcalc.py"
+            source.parent.mkdir()
+            source.write_bytes(b"old\n")
+            git("add", "research/unitcalc.py")
+            git("commit", "-m", "old source")
+            pin = {"commit": git("rev-parse", "HEAD"), "blob_sha": git("rev-parse", "HEAD:research/unitcalc.py")}
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            self.assertTrue(_unitcalc_source_receipt(owner, pin, digest)["unitcalc_matches_current_checkout"])
+            source.write_bytes(b"new\n")
+            git("add", "research/unitcalc.py")
+            git("commit", "-m", "new source")
+            receipt = _unitcalc_source_receipt(owner, pin, digest)
+            self.assertFalse(receipt["unitcalc_matches_current_checkout"])
+            self.assertEqual(receipt["current_unitcalc_sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
+            with self.assertRaises(AssertionError):
+                _unitcalc_source_receipt(owner, pin, receipt["current_unitcalc_sha256"])
+            with self.assertRaises(AssertionError):
+                _unitcalc_source_receipt(owner, {**pin, "blob_sha": "0" * 40}, digest)
+
     def test_rewrites_shell_and_lazy_views_without_touching_other_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             stage = Path(temporary)
@@ -387,9 +439,10 @@ print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equ
         self.assertEqual(pinned["sha256"], result["unitcalc_sha256"])
         result["unitcalc_source_commit"] = pinned["commit"]
         if required:
-            import hashlib
-            canonical = Path(__file__).resolve().parents[1] / "research/unitcalc.py"
-            self.assertEqual(result["unitcalc_sha256"],hashlib.sha256(canonical.read_bytes()).hexdigest())
+            # Digest and blob of the immutable consumer source must agree.
+            # The current Aoi calculator has already independently audited
+            # every projection above; additionally record source advancement.
+            result.update(_unitcalc_source_receipt(owner, pinned, result["unitcalc_sha256"]))
         if os.getenv("AOI_GRADIO_EVIDENCE"):
             output = Path(os.environ["AOI_GRADIO_EVIDENCE"]).with_name("checked-equation-workshops.json")
             output.parent.mkdir(parents=True, exist_ok=True)

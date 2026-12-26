@@ -55,7 +55,7 @@ def charge_potential_energy(charge_c, potential_v):
     "debye_solid_reference.py": textwrap.dedent(
         """\
 import math
-R = 8.314462618
+R = 8.31446261815324
 def debye_low_temperature_heat_capacity(moles, temperature_k, debye_temperature_k):
     return (12.0 / 5.0) * (math.pi ** 4) * moles * R * (temperature_k / debye_temperature_k) ** 3
 def debye_low_temperature_energy(moles, temperature_k, debye_temperature_k):
@@ -109,7 +109,7 @@ def harmonic_zero_point_energy(frequency_hz):
     ),
     "ideal_gas_thermo_reference.py": textwrap.dedent(
         """\
-R = 8.314462618
+R = 8.31446261815324
 def ideal_gas_molar_cv(gamma):
     return R / (gamma - 1.0)
 def mayer_cp_minus_cv(gamma):

@@ -8,7 +8,6 @@ Stdlib only. Does not run FFSS. Does not invent GR solvers beyond SSIS.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import math
 import sys
 from pathlib import Path
@@ -16,33 +15,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
-from aoi_paths import report_checks  # noqa: E402
-
-
-def _load_module(path: Path, name: str):
-    if not path.is_file():
-        raise SystemExit(f"missing SSIS module: {path}")
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    return module
+from aoi_paths import load_ssis as _load_ssis, report_checks  # noqa: E402
 
 
 def load_ssis(ssis_root: Path):
-    root = ssis_root.resolve()
-    ref = _load_module(root / "ssislib" / "einstein_gr_reference.py", "aoi_ssis_einstein")
-    # calculus imports vacuum_validation via package path; load it next to the package.
-    calc_path = root / "ssislib" / "calculus.py"
-    if not calc_path.is_file():
-        raise SystemExit(f"missing SSIS calculus: {calc_path}")
-    # Prefer package import when SciSeqInfSuites root is on sys.path.
-    parent = str(root)
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    import ssislib.calculus as calculus  # noqa: WPS433 — sibling provider
-
-    return ref, calculus
+    modules, reason = _load_ssis(ssis_root, "einstein_gr_reference", "calculus")
+    if reason:
+        raise SystemExit(reason)
+    return modules["einstein_gr_reference"], modules["calculus"]
 
 
 def unit_row(ref, calculus) -> dict[str, float]:

@@ -23,18 +23,19 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
 from aoi_paths import add_ssis_checks, report_checks  # noqa: E402
+from research.unitcalc import Reg, evaluate  # noqa: E402
 
 
 # Documented SI constants matching the SSIS values at the pin below.
 EPSILON_0 = 8.8541878128e-12
 MU_0 = 1.25663706212e-6
-R_GAS = 8.314462618
+R_GAS = float(evaluate("R_gas", Reg())[0].m)  # exact SI definition, converted once
 C_LIGHT = 299792458.0
 STANDARD_GRAVITY_MPS2 = 9.80665
 
-# Optional --ssis pin: SciSeqInfSuites PR #322 merge on main.
+# Optional --ssis verification pin: SSIS #376, shared C004 source (original model: PR #322).
 # Feature head e4b5cfb2 is not the pin. --ssis still loads whatever checkout is given.
-SSIS_PHYSICS_ROOT_SHA = "b8241f247752176a37dcbc6bebfc441a284a1845"
+SSIS_PHYSICS_ROOT_SHA = "11d1bfa151f3b537014eebed0308ca2bf95d41f1"
 
 SSIS_MODULES = (
     "coulomb_point_charge_reference",
@@ -861,7 +862,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help=(
             "SciSeqInfSuites root with the nine physics-root reference modules "
-            f"(optional; preferred SHA {SSIS_PHYSICS_ROOT_SHA[:8]}, PR #322 merge)"
+            f"(optional; preferred SHA {SSIS_PHYSICS_ROOT_SHA[:8]}, C004 SSIS verification pin)"
         ),
     )
     args = parser.parse_args(argv)

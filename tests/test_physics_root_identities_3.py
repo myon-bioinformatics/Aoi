@@ -52,7 +52,7 @@ def electric_power_from_voltage(voltage_v, resistance_ohm):
     "entropy_reference.py": textwrap.dedent(
         """\
 import math
-R_GAS = 8.314462618
+R_GAS = 8.31446261815324
 def reversible_entropy_change(heat_j, temperature_k):
     return heat_j / temperature_k
 def ideal_gas_entropy_change(n_mol, molar_cv_j_per_mol_k, temperature1_k, temperature2_k, volume1_m3, volume2_m3):
@@ -79,7 +79,7 @@ def infinite_sheet_electric_field(surface_density_c_per_m2, epsilon0=EPSILON_0):
     ),
     "ideal_gas_thermo_reference.py": textwrap.dedent(
         """\
-R_GAS = 8.314462618
+R_GAS = 8.31446261815324
 def ideal_gas_molar_cv(gamma):
     return R_GAS / (gamma - 1.0)
 def ideal_gas_molar_cp(gamma):

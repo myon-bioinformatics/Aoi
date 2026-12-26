@@ -75,7 +75,7 @@ _STUB_MODULES = {
         """\
         import math
 
-        R_GAS = 8.314462618
+        R_GAS = 8.31446261815324
 
         def ideal_gas_pressure(n_mol, temperature_k, volume_m3):
             return n_mol * R_GAS * temperature_k / volume_m3
@@ -106,7 +106,7 @@ _STUB_MODULES = {
         """\
         import math
 
-        R_GAS = 8.314462618
+        R_GAS = 8.31446261815324
 
         def sound_speed_from_molar_mass(gamma, temperature_k, molar_mass_kg_per_mol):
             return math.sqrt(gamma * R_GAS * temperature_k / molar_mass_kg_per_mol)

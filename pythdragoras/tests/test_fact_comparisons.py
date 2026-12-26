@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-from pythlib.conditions import COMPARISON_OPS, ConditionError, compare_condition, compare_conditions, set_cover_min
+from pythlib.conditions import (COMPARISON_OPS, ConditionError, compare_condition, compare_conditions, conjunction,
+                                disjunction, set_cover_min)
 import pytest
 
 
@@ -362,3 +363,27 @@ class TestFactComparisonCLI:
                 result = self.invoke(command, payload)
                 assert result.returncode == 2, result.stderr
                 assert result.stdout == b""
+
+
+def test_explicit_kleene_combination_keeps_unknown_and_rejects_lookalikes():
+    values = (True, False, None)
+    assert conjunction([]) is True and disjunction([]) is False
+    for size in range(1, 5):
+        for verdicts in itertools.product(values, repeat=size):
+            both = conjunction(verdicts)
+            either = disjunction(iter(verdicts))  # any iterable, consumed once
+            assert both is (False if False in verdicts else None if None in verdicts else True)
+            assert either is (True if True in verdicts else None if None in verdicts else False)
+            # De Morgan over the three values, with unknown as its own negation.
+            flipped = [None if verdict is None else not verdict for verdict in verdicts]
+            assert disjunction(flipped) is (None if both is None else not both)
+    # 0 == False and 1 == True in Python: a count or a flag must never pass as a verdict.
+    for lookalike in (0, 1, 0.0, "true", [], {}):
+        for combine in (conjunction, disjunction):
+            with pytest.raises(ConditionError, match="True, False or None"):
+                combine([True, lookalike])
+    facts = {"elapsed": 10}
+    verdicts = compare_conditions(facts, {"fast": {"col": "elapsed", "op": "<", "value": 60},
+                                          "quiet": {"col": "silence", "op": "<", "value": 5}})
+    assert verdicts == {"fast": True, "quiet": None}
+    assert conjunction(verdicts.values()) is None and disjunction(verdicts.values()) is True

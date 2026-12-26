@@ -127,33 +127,20 @@ def test_ci_requires_node_for_node_entry_parity():
 def _assert_sentinel_gate(lane):
     # 🐺 Err-o-RoadRunner watches the full suite run; 🎭 the parent's shared sentinel action fetches the providers (own
     # sources follow main) and gates the declared propositions on its observation, then keeps it (not junit-*).
-    action = "uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main"
-    deps, facts = ".test-deps/sentinel", "reports/sentinel/sentinel-facts.json"
+    # The wiring itself (fetch → exact command → gate) is the parent's fleet_check.sentinel_gate; here: this lane's values.
     suite = """uv run --locked --python "${{ matrix.python == '3.x' && '3' || matrix.python }}" pytest -q --junitxml=reports/junit.xml"""
-    observed = "        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}"
+    wired = fleet.sentinel_gate(lane, suite, timeout=300, silence=60, deps=".test-deps/sentinel", observation="reports/sentinel",
+                                junit="reports/junit.xml", runner="python -S")
+    assert "          AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi" in wired["run"].splitlines()
     steps = lane.split("\n      - ")
-    run = next(i for i, step in enumerate(steps) if "          " + suite in step.splitlines())
-    folded = lambda step: " ".join(line.strip() for line in step.split("        run: >-\n", 1)[1].splitlines() if line.startswith("          "))
-    assert folded(steps[run]) == (  # default --exit-mode child: the step's exit code is the suite's
-        f"python -S {deps}/erroroadrunner/erroroadrunner.py run --timeout 300 --summary"
-        f" --junit reports/junit.xml --report-json reports/sentinel/sentinel.json --facts-json {facts}"
-        ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
-        f' --expect "keeps_talking=longest_silence_seconds < 60" -- {suite}')
-    assert "          AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi" in steps[run].splitlines()
-    gate, season, raw = steps[run + 1 : run + 4]
-    assert observed in gate.splitlines() and "continue-on-error" not in gate
-    # Not junit-*: the collector's expected reports and artifact pattern stay exact.
-    for expected in (action, "stage: gate", f"path: {deps}", "observation: reports/sentinel",
-                     "scope: ${{ github.run_id }}/attempt-${{ github.run_attempt }}/py${{ matrix.python }}",
-                     "artifact: sentinel-py${{ matrix.python }}"):
-        assert expected in (line.strip() for line in gate.splitlines()), expected
+    run = steps.index(wired["run"])
+    assert steps[run + 1] == wired["gate"] and steps[:run].count(wired["fetch"]) == 1  # the gate right after the suite
+    assert "if:" not in wired["fetch"] and "continue-on-error" not in wired["fetch"]  # the fetch is unconditional
+    season, raw = steps[run + 2 : run + 4]
     assert "--junitxml=reports/season-exact.xml" in season and "        if: ${{ !cancelled() }}" in season.splitlines()
     for expected in ("        if: always()", "          name: junit-py${{ matrix.python }}", "            reports/junit.xml",
                      "            reports/season-exact.xml"):
         assert expected in raw.splitlines()
-    fetch = [step for step in steps[:run] if action in (line.strip() for line in step.splitlines())]
-    assert len(fetch) == 1 and "if:" not in fetch[0] and "continue-on-error" not in fetch[0]
-    assert [line.strip() for line in fetch[0].splitlines()[1:5]] == [action, "with:", "stage: fetch", f"path: {deps}"]
 
 
 def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job():
@@ -173,7 +160,10 @@ def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job():
             ("          stage: gate\n", "          stage: fetch\n"),
             ("artifact: sentinel-py${{ matrix.python }}", "artifact: junit-sentinel-py${{ matrix.python }}"),
             ("pytest -q --junitxml=reports/junit.xml\n      # 🎭", "pytest -q --junitxml=reports/junit.xml || true\n      # 🎭"),
-            ("actions/sentinel@main\n        with:\n          stage: fetch", "actions/sentinel@v1\n        with:\n          stage: fetch")):
+            ("actions/sentinel@main\n        with:\n          stage: fetch", "actions/sentinel@v1\n        with:\n          stage: fetch"),
+            ("          stage: fetch\n          path: .test-deps/sentinel\n", "          stage: fetch\n          path: .test-deps/other\n"),
+            ("      - name: Fetch the sentinel and its gate providers\n",
+             "      - name: Fetch the sentinel and its gate providers\n        if: runner.os == 'Linux'\n")):
         mutated = lane.replace(old, new)
         assert mutated != lane, old
         with pytest.raises((AssertionError, StopIteration)):

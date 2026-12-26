@@ -561,7 +561,7 @@ jobs:
       # The lab lane contributes only when it ran.
       expected-reports: >-
         ${{ format('["junit-py3.15/pytest-3.15.xml"{0}{1}{2}]',
-        needs.changes.outputs.run_all != 'false' && ',"junit-py3.15-heavy/pytest-3.15-heavy-test_child_registry.xml","junit-py3.15-heavy/pytest-3.15-heavy-test_epsilon_generality.xml","junit-py3.15-heavy/pytest-3.15-heavy-test_recovered_inputs.xml","junit-py3.15-heavy/pytest-3.15-heavy-test_c003_outlets.xml"' || '',
+        needs.changes.outputs.run_all != 'false' && ',"junit-py3.15-heavy/pytest-3.15-heavy-test_child_registry.xml","junit-py3.15-heavy/pytest-3.15-heavy-test_epsilon_generality.xml","junit-py3.15-heavy/pytest-3.15-heavy-test_recovered_inputs.xml","junit-py3.15-heavy/pytest-3.15-heavy-test_c003_outlets.xml","junit-py3.15-heavy/pytest-3.15-heavy-test_third_party_min.xml"' || '',
         needs.lab-integration.result != 'skipped' && ',"junit-lab-integration-py3.15/lab-integration-3.15.xml"' || '',
         needs.vacuum-real-integration.result != 'skipped' && ',"junit-c004-py3.12/c004-3.12.xml","junit-c004-py3.15/c004-3.15.xml"' || '') }}
       artifact-pattern: "junit-*"

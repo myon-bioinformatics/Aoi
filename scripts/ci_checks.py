@@ -22,7 +22,13 @@ ROOT = Path(__file__).resolve().parents[1]
 PARENT = "myon-bioinformatics/myon-bioinformatics"
 SHA = re.compile(r"[0-9a-f]{40}")
 # The modules with the longest measured case time; the full suite runs them on a second runner.
-HEAVY_MODULES = ("tests/test_child_registry.py", "tests/test_epsilon_generality.py", "tests/test_recovered_inputs.py", "tests/test_c003_outlets.py")
+HEAVY_MODULES = (
+    "tests/test_child_registry.py",
+    "tests/test_epsilon_generality.py",
+    "tests/test_recovered_inputs.py",
+    "tests/test_c003_outlets.py",
+    "tests/test_third_party_min.py",
+)
 
 
 # Shared by the two dedicated CI legs and the candidate's full pytest run.

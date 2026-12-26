@@ -316,6 +316,11 @@ print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equ
             "test_rich_markdown_line_chart_time_moves_by_scrolling_its_strip",
             "test_spectral_readouts_are_local_and_independent",
         )
+        # Once a reviewed Portfolio revision includes the new contracts,
+        # require its real Chromium operations in this same Aoi lane.
+        # A pinned older fixture does not silently pretend to have them.
+        if "checked-equation" in (root / "docs/chemistry-physics-formulas.md").read_text(encoding="utf-8"):
+            tests += ("test_reviewed_equations_across_three_workshops",)
         with served_portfolio(root, stage, live=True) as (site, _), tempfile.TemporaryDirectory() as temporary:
             report = Path(temporary) / "junit.xml"
             env = {**os.environ, "STUDIO_ORIGIN": site}

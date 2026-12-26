@@ -200,7 +200,7 @@ class PortfolioGradio(unittest.TestCase):
                 self.fail("checked-equation candidate is missing from the Portfolio checkout")
             self.skipTest("Portfolio has not integrated the reviewed-equation provider yet")
         code = r"""
-import json, re, hashlib
+import json, re, hashlib, os
 from pathlib import Path
 from scripts import unit_studio
 from tools import rich_markdown as rich
@@ -234,7 +234,13 @@ assert 'heat-pump' in simulation
 made = unit_studio.unit_panel(ui)
 calculator = made['tools/#unit-studio']
 assert '<details data-example="true">' in calculator
-assert calculator.count('data-example-kind=') == 10
+scroll_ids = ("thin-lens-imaging", "arrhenius-ramp")
+scrolls = {key: source for key, _, source in rich.simulation_cases() if key in scroll_ids}
+assert not scrolls or set(scrolls) == set(scroll_ids)
+if os.environ.get("AOI_SCIENCE_SCROLLS") == "1":
+    assert set(scrolls) == set(scroll_ids), "science scroll candidate missing"
+calculator_count = 12 if scrolls else 10
+assert calculator.count('data-example-kind=') == calculator_count
 assert 'data-example-kind="rejected"' in calculator
 assert 'placeholder="単位つきの式・等式を入力"' in calculator
 shared = json.loads(made[unit_studio.SOURCES])["unitcalc.py"]
@@ -246,17 +252,35 @@ checked = lambda source: [(body, rich._toon_codec().decode(body)["checked-equati
                           for body in fences(source) if body.startswith('"checked-equation":')]
 unit_source = rich.read("docs/site.md#unit-studio")
 unit_body = rich._app_fences(unit_source, "unit-studio")[0][2]
+extras = {}
+scroll_counts = {"thin-lens-imaging": 6, "arrhenius-ramp": 4}
+for key, text in scrolls.items():
+    assert f'data-library-case="{key}" hidden' in simulation
+    drawn = rich.render_fragment(text, build_time={})
+    assert drawn.count('data-equation-review="verified"') == 2
+    assert drawn.count('data-example="true"') == scroll_counts[key]
+    extras[key] = [drawn, checked(text)]
+if scrolls:
+    for label, expression, expected in (
+        ("薄レンズの像距離", "1/(1/(0.1 m)-1/(0.3 m)) -> m", "3/20"),
+        ("一次反応の外部温度", "290 K+0.8 K/s*10 s -> K", "298"),
+    ):
+        assert label in calculator
+        answer = rich._equation_unitcalc().answer(expression)
+        assert answer["ok"] and answer["exact"] and answer["mid"] == expected
+    assert not rich._equation_unitcalc().answer("1/(1/(0.1 m)-1/(0.1 m)) -> m")["ok"]
 print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equations":2,
-                  "simulation_examples":4,"calculator_examples":10,
+                  "simulation_examples":4,"calculator_examples":calculator_count,
+                  "scroll_counts": {key: scroll_counts[key] for key in scrolls},
                   "unitcalc_sha256":hashlib.sha256(shared.encode()).hexdigest(),
                   "projections": {"document": [document, checked(candidate)],
                                   "simulation": [sim, checked(note)],
-                                  "calculator": [calculator, unit_body, rich.app_data(unit_source, "unit-studio")]}}))
+                                  "calculator": [calculator, unit_body, rich.app_data(unit_source, "unit-studio")], **extras}}))
 """
         result = json.loads(portfolio_python(root, code))
         self.assertEqual(result["document_equations"],21)
         self.assertEqual(result["simulation_equations"],2)
-        self.assertEqual(result["calculator_examples"],10)
+        self.assertEqual(result["calculator_examples"], 12 if result["scroll_counts"] else 10)
         from aoi_paths import load_cli_args
         import hashlib
         owner = Path(__file__).resolve().parents[1]
@@ -266,7 +290,7 @@ print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equ
         unitcalc = load("aoi_formula_audit_unitcalc", owner / "research/unitcalc.py")
         projections = result.pop("projections")
         observations = {}
-        for name in ("document", "simulation"):
+        for name in ("document", "simulation", *result["scroll_counts"]):
             html, fences = projections[name]
             records = []
             for raw, rendered_record in fences:
@@ -274,7 +298,8 @@ print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equ
                 self.assertEqual(decoded, rendered_record)
                 records.append(decoded)
             self.assertEqual(_audit_reviewed_equation_projection(probe, unitcalc, html, records),
-                             (result[f"{name}_equations"], result[f"{name}_examples"]))
+                             ((2, result["scroll_counts"][name]) if name in result["scroll_counts"]
+                              else (result[f"{name}_equations"], result[f"{name}_examples"])))
             # The audit must fail for an accidentally expanded card or missing premise.
             for broken in (html.replace('data-example="true"', 'data-example="true" open', 1),
                            html.replace('前提：</strong>', '説明：</strong>', 1)):

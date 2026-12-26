@@ -69,7 +69,59 @@ def _rewrite_staged_runtime(stage, runtime, replacement):
     return touched
 
 
+def _unitcalc_source_receipt(owner, pinned, delivered_sha):
+    """Prove the staged consumer's immutable source, not a moving checkout."""
+    import hashlib
+    import re
+
+    commit = pinned["commit"]
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError("invalid unitcalc pin")
+    source = "research/unitcalc.py"
+    # The existing canonical lane explicitly checks out full Aoi history.
+    # A stale consumer can be audited without treating different bytes as equal.
+    subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"],
+                   cwd=owner, check=True, timeout=30)
+    origin = subprocess.check_output(["git", "show", f"{commit}:{source}"],
+                                     cwd=owner, timeout=30)
+    blob = subprocess.check_output(["git", "rev-parse", f"{commit}:{source}"],
+                                   cwd=owner, text=True, timeout=30).strip()
+    if blob != pinned["blob_sha"] or hashlib.sha256(origin).hexdigest() != delivered_sha:
+        raise AssertionError("delivered unitcalc differs from the pinned canonical source")
+    current = (owner / source).read_bytes()
+    current_sha = hashlib.sha256(current).hexdigest()
+    return {"current_unitcalc_sha256": current_sha,
+            "unitcalc_matches_current_checkout": delivered_sha == current_sha}
+
+
 class StagedRuntimeTests(unittest.TestCase):
+    def test_unitcalc_receipt_separates_exact_pin_from_current_provider(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as temporary:
+            owner = Path(temporary)
+            git = lambda *args: subprocess.check_output(
+                ["git", "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", *args],
+                cwd=owner, stderr=subprocess.DEVNULL, timeout=30).strip().decode()
+            git("init")
+            source = owner / "research/unitcalc.py"
+            source.parent.mkdir()
+            source.write_bytes(b"old\n")
+            git("add", "research/unitcalc.py")
+            git("commit", "-m", "old source")
+            pin = {"commit": git("rev-parse", "HEAD"), "blob_sha": git("rev-parse", "HEAD:research/unitcalc.py")}
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            self.assertTrue(_unitcalc_source_receipt(owner, pin, digest)["unitcalc_matches_current_checkout"])
+            source.write_bytes(b"new\n")
+            git("add", "research/unitcalc.py")
+            git("commit", "-m", "new source")
+            receipt = _unitcalc_source_receipt(owner, pin, digest)
+            self.assertFalse(receipt["unitcalc_matches_current_checkout"])
+            self.assertEqual(receipt["current_unitcalc_sha256"], hashlib.sha256(source.read_bytes()).hexdigest())
+            with self.assertRaises(AssertionError):
+                _unitcalc_source_receipt(owner, pin, receipt["current_unitcalc_sha256"])
+            with self.assertRaises(AssertionError):
+                _unitcalc_source_receipt(owner, {**pin, "blob_sha": "0" * 40}, digest)
+
     def test_rewrites_shell_and_lazy_views_without_touching_other_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             stage = Path(temporary)
@@ -387,9 +439,10 @@ print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equ
         self.assertEqual(pinned["sha256"], result["unitcalc_sha256"])
         result["unitcalc_source_commit"] = pinned["commit"]
         if required:
-            import hashlib
-            canonical = Path(__file__).resolve().parents[1] / "research/unitcalc.py"
-            self.assertEqual(result["unitcalc_sha256"],hashlib.sha256(canonical.read_bytes()).hexdigest())
+            # Digest and blob of the immutable consumer source must agree.
+            # The current Aoi calculator has already independently audited
+            # every projection above; additionally record source advancement.
+            result.update(_unitcalc_source_receipt(owner, pinned, result["unitcalc_sha256"]))
         if os.getenv("AOI_GRADIO_EVIDENCE"):
             output = Path(os.environ["AOI_GRADIO_EVIDENCE"]).with_name("checked-equation-workshops.json")
             output.parent.mkdir(parents=True, exist_ok=True)
@@ -584,6 +637,80 @@ print(json.dumps(results))
                 output = Path(os.environ["AOI_GRADIO_EVIDENCE"])
                 output.parent.mkdir(parents=True, exist_ok=True)
                 output.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    @unittest.skipUnless(os.getenv("AOI_FACE_PROVIDER"), "requires the reviewed shared header provider")
+    def test_shared_header_flat_solid_across_pages(self):
+        """Exercise the real provider before Portfolio adopts it; keep Gradio host unchanged."""
+        import btk
+        from playwright.sync_api import expect, sync_playwright
+
+        provider = Path(os.environ["AOI_FACE_PROVIDER"]).resolve()
+        self.assertTrue((provider / "pysaiyanweboo.py").is_file())
+        clean_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        code = (
+            "from pysaiyanweboo import add_back_nav, page_document\n"
+            "from pathlib import Path\n"
+            "import sys\n"
+            "out = Path(sys.argv[1])\n"
+            "for file, title in (('index.html', '一'), ('two.html', '二')):\n"
+            "    spec = {'schema': 'pswb-page/1', 'title': title, 'theme': 'auto', "
+            "'description': '共通ヘッダー検証', 'blocks': [{'type': 'heading', 'text': title}]}\n"
+            "    (out / file).write_text(add_back_nav(page_document(spec), "
+            "'myon-bioinformatics/Aoi', chrome=True), encoding='utf-8')\n"
+        )
+        with tempfile.TemporaryDirectory(prefix="aoi-shared-face-") as temporary:
+            subprocess.run([sys.executable, "-S", "-c", code, temporary], cwd=provider,
+                           env=clean_env, timeout=30, check=True)
+            with btk.serve_static(temporary) as origin, sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=os.getenv("AOI_CHROME"))
+                try:
+                    for width in (320, 1280):
+                        for theme in ("light", "dark"):
+                            with self.subTest(width=width, theme=theme):
+                                page = browser.new_page(viewport={"width": width, "height": 900},
+                                                        color_scheme=theme, service_workers="block")
+                                try:
+                                    page.goto(origin + "/index.html")
+                                    page.wait_for_selector(".ui-chrome[data-js]")
+                                    gaze = page.locator(".ui-chrome .ui-gaze")
+                                    expect(gaze).to_have_count(1)
+                                    expect(gaze).to_be_visible()
+                                    expect(gaze.locator(".ui-face-eyes")).to_have_count(1)
+                                    solid = gaze.locator(".ui-gaze-solid")
+                                    expect(solid).to_be_hidden()
+                                    page.click('.ui-chrome [data-menu="settings"] > summary')
+                                    row = page.locator(".ui-chrome [data-chrome-face]")
+                                    style = row.locator("[data-chrome-face-style]")
+                                    expect(style).to_be_visible()
+                                    expect(style).to_have_value("flat")
+                                    style.select_option("solid")
+                                    expect(solid).to_be_visible()
+                                    row.get_by_label("部位", exact=True).select_option("head")
+                                    row.get_by_label("部位の色").fill("#ffa500")
+                                    light = solid.locator(".ui-face-light > :first-child")
+                                    self.assertEqual(light.evaluate("e => getComputedStyle(e).fill"), "rgb(255, 165, 0)")
+                                    self.assertEqual(page.evaluate('localStorage.getItem("pswb-face-style")'), "solid")
+                                    page.goto(origin + "/two.html")
+                                    page.wait_for_selector(".ui-chrome[data-js]")
+                                    expect(solid).to_be_visible()
+                                    self.assertEqual(light.evaluate("e => getComputedStyle(e).fill"), "rgb(255, 165, 0)")
+                                    page.click('.ui-chrome [data-menu="settings"] > summary')
+                                    expect(style).to_have_value("solid")
+                                    style.select_option("flat")
+                                    expect(solid).to_be_hidden()
+                                    head = gaze.locator("svg > .ui-face-head")
+                                    self.assertEqual(head.evaluate("e => getComputedStyle(e).fill"), "rgb(255, 165, 0)")
+                                    self.assertIsNone(page.evaluate('localStorage.getItem("pswb-face-style")'))
+                                    row.get_by_role("button", name="すべて既定に").click()
+                                    self.assertEqual(head.evaluate("e => getComputedStyle(e).fill"), "rgb(253, 230, 138)")
+                                    page.reload()
+                                    page.wait_for_selector(".ui-chrome[data-js]")
+                                    expect(solid).to_be_hidden()
+                                    expect(gaze).to_be_visible()
+                                finally:
+                                    page.close()
+                finally:
+                    browser.close()
 
     def test_manuscript_and_editor(self):
         from btklib.page_text import page_text

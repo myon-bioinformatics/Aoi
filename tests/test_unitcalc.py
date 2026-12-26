@@ -22,7 +22,8 @@ SUPD = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
 
 
 @pytest.fixture
-def reg():
+def reg(monkeypatch):
+    monkeypatch.setattr(u, "PREC", 64)   # CLI の --bits がモジュールに書いた桁を、次のテストへ持ち越さない
     return u.Reg()
 
 
@@ -413,6 +414,21 @@ def test_cli_exit_codes(capsys):
     assert cli([], capsys, stdin="\n# コメント\n")[0] == 66
     assert cli(["--dim", "m", "1 m"], capsys)[0] == 65             # 重複する次元名
     assert cli(["-D", "x=sqrt(2 m^2)", "1 m"], capsys)[0] == 65      # 厳密でない定義
+
+
+def test_cli_precision_does_not_leak_to_api(capsys, monkeypatch):
+    monkeypatch.setattr(u, "PREC", 80)
+    before = ev("180 deg", u.Reg())
+    for args, expected_code in (
+        (["--bits", "200", "sqrt(2)"], 0),
+        (["--bits", "4096", "2^(1/64)"], 65),
+        (["--bits", "4097", "1 m"], 65),
+        (["--bits", "4096", ""], 66),
+    ):
+        assert cli(["--json", *args], capsys)[0] == expected_code
+        assert u.PREC == 80
+        assert same(ev("180 deg", u.Reg()), before)
+    assert ev("2 * pi^5 * k_B^4 / (15 * h_P^3 * c_0^2)", u.Reg()).r > 0
 
 
 def test_cli_json_and_batch(capsys):

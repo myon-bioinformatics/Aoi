@@ -46,8 +46,8 @@ def lab_html_snapshot(pytestconfig, no_network):
     try:
         import makimono
         origins = {
-            'extract': 'makimonolib/adapters/html_snapshot.py',
-            'inspect_css': 'makimonolib/adapters/css_inspect.py',
+            'extract': 'makimonolib/html_snapshot.py',
+            'inspect_css': 'makimonolib/css_inspect.py',
             'extract_snapshot': 'makimonolib/source_access.py',
         }
         if Path(makimono.__file__).resolve() != root / 'makimono.py':

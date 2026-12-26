@@ -101,7 +101,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics.github.io
-          ref: d1a904b7c68d10c2546ef9a5fe7a1129c2a58d0b # 📌 reviewed fixture
+          ref: 6da3288a4780203a595b80b9801769d6a54f2e75 # 📌 reviewed fixture
           path: .integration/portfolio
           persist-credentials: false
       # The Gradio host retains its optional profile; Portfolio's renderer is separately pinned in uv.lock.

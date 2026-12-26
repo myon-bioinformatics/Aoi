@@ -22,7 +22,8 @@ SUPD = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
 
 
 @pytest.fixture
-def reg():
+def reg(monkeypatch):
+    monkeypatch.setattr(u, "PREC", 64)   # CLI の --bits がモジュールに書いた桁を、次のテストへ持ち越さない
     return u.Reg()
 
 

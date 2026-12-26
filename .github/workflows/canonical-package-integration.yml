@@ -101,7 +101,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/myon-bioinformatics.github.io
-          ref: 4299368cbb1884e02bf526aac2469ab3be908df1 # 📌 reviewed fixture
+          ref: 2c6d8c8105fb0e0ef868bbb1a9dcf3a77b2703bb # 📌 reviewed fixture
           path: .integration/portfolio
           persist-credentials: false
       # The Gradio host retains its optional profile; Portfolio's renderer is separately pinned in uv.lock.
@@ -192,6 +192,7 @@ jobs:
           AOI_CHECKED_EQUATION_FIXTURE: '1'
           AOI_CHECKED_EQUATIONS: '1'
           AOI_SCIENCE_SCROLLS: '1'
+          AOI_BERNOULLI_SCROLL: '1'
           AOI_PYODIDE_MIRROR: ${{ github.workspace }}/.integration/package
           AOI_GRADIO_EVIDENCE: ${{ github.workspace }}/build/test-results/portfolio-gradio/saved-code.json
           STUDIO_CLIPBOARD_EVIDENCE: ${{ github.workspace }}/build/test-results/portfolio-gradio/operations

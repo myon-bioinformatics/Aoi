@@ -5674,6 +5674,25 @@ def _image_figure_html(para: list[str]) -> str | None:
         return None
     return f"<figure>{image}<figcaption>{_escape_html_text(match.group(3))}</figcaption></figure>"
 _RUBY: contextvars.ContextVar[bool] = contextvars.ContextVar("markdown_ruby", default=False)
+# ∑ inline_math: the caller's renderer for a formula inside a sentence, or None (the source stays as written).
+_INLINE_MATH: contextvars.ContextVar[Callable[[str], str | None] | None] = contextvars.ContextVar("markdown_inline_math", default=None)
+# $...$ on one line: nothing but the formula between the signs, no space just inside them, and no digit right after the
+# closing one ("$5 and $10" is two prices). \(...\) is the same formula with explicit ends.
+_INLINE_MATH_RE = re.compile(r"(?<![\\$\w])\$(?!\s)([^$\n]+?)(?<!\s)\$(?![\d$])|\\\((.+?)\\\)")
+
+
+def _inline_math(match: re.Match[str], renderer: Callable[[str], str | None]) -> str | None:
+    """The renderer's drawing of one formula, or None where it has none (it returned None or refused with ValueError)."""
+    body = match.group(1) if match.group(1) is not None else match.group(2)
+    if "\x00" in body:   # a code span or link inside the signs: not one formula
+        return None
+    try:
+        drawn = renderer(body)
+    except ValueError:
+        return None
+    if drawn is not None and not isinstance(drawn, str):
+        raise TypeError("inline_math must return text or None")
+    return drawn
 # {base|reading}: both non-empty, no space at either end; {: …}, {#…} and {.…} are attribute lists, never ruby.
 _RUBY_RE = re.compile(r"\{(?![:#.\s])([^{}|\n\x00]*[^{}|\s\x00])\|(?!\s)([^{}|\n\x00]*[^{}|\s\x00])\}")
 _DEFINITION_RE = re.compile(r"^:[ \t]+(\S.*)$")
@@ -5686,7 +5705,8 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
                      heading_ids: bool = False, reserved_ids: Iterable[str] = (),
                      definition_lists: bool = False, table_alignment: bool = False, bracketed_spans: bool = False, inline_marks: bool = False, abbreviations: bool = False, image_figures: bool = False, ruby: bool = False,
                      captions: bool = False, caption_labels: Mapping[str, str] | None = None,
-                     link_label_escapes: bool = False) -> str:
+                     link_label_escapes: bool = False,
+                     inline_math: Callable[[str], str | None] | None = None) -> str:
     """Conservatively convert a Markdown *subset* to HTML.
 
     Opt-in modes (all off by default; the default output is
@@ -5780,6 +5800,15 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
       written inside a table cell. Heading ids and ``table_of_contents()``
       still slug the raw heading text, so they agree. The option also applies
       inside alert bodies and to the Markdown runs of ``raw_html=True``.
+    - ``inline_math=renderer``: a formula written inside a sentence,
+      ``$...$`` on one line or ``\\(...\\)``, is handed to the caller's renderer
+      and its return value is inserted as trusted HTML (the same contract as
+      ``fence_renderers``: the owner of formulas draws them, not this module).
+      The signs hold nothing but the formula, with no space just inside them
+      and no digit right after the closing one, so ``$5 and $10`` are prices.
+      Where the renderer returns ``None`` or refuses with ``ValueError`` the
+      source stays as written. Code spans, links and images are untouched.
+      Without the option ``$`` is ordinary text, as before.
     - ``captions=True``: numbered captions. A ``Table: text`` line right after a
       pipe table (no blank line) becomes its ``<caption>表1　text</caption>``;
       a ``Figure: text`` line right after a block of exactly one inline image
@@ -5921,6 +5950,8 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
         raise ValueError("heading_ids cannot be combined with attr_list")
     if caption_labels is not None and not captions:
         raise ValueError("caption_labels requires captions=True")
+    if inline_math is not None and not callable(inline_math):
+        raise ValueError("inline_math requires a callable renderer")
     # One setting per option for the whole document: alert bodies and the Markdown runs between raw HTML blocks
     # render again under the same settings.
     settings: list[tuple[contextvars.ContextVar, Any]] = [
@@ -5928,6 +5959,8 @@ def markdown_to_html(content: str, *, raw_html: bool = False, attr_list: bool = 
                                     (_IMAGE_FIGURES, image_figures), (_INLINE_MARKS, inline_marks),
                                     (_BRACKETED_SPANS, bracketed_spans), (_TABLE_ALIGNMENT, table_alignment),
                                     (_DEFINITION_LISTS, definition_lists)) if on]
+    if inline_math is not None:
+        settings.append((_INLINE_MATH, inline_math))
     if captions:
         labels = dict(_CAPTION_LABELS)
         for kind, label in dict(caption_labels or {}).items():
@@ -6019,6 +6052,12 @@ def _markdown_to_html_run(content: str, renderers: Mapping[str, Callable[[str], 
             text,
         )
         text = _FOOTNOTE_REF_RE.sub(replace_footnote, text)
+        math = _INLINE_MATH.get()
+        if math is not None:   # ∑ after code spans, links and images are set aside: a $ inside them is theirs
+            def draw(match: re.Match[str]) -> str:
+                drawn = _inline_math(match, math)
+                return match.group(0) if drawn is None else stash(drawn)
+            text = _INLINE_MATH_RE.sub(draw, text)
         if _RUBY.get():
             text = _RUBY_RE.sub(lambda m: stash(f"<ruby>{_escape_html_text(m.group(1))}<rt>{_escape_html_text(m.group(2))}</rt></ruby>"),
                                 text)
@@ -7394,50 +7433,41 @@ def _terminal_sgr(text: str, code: str, color: bool) -> str:
 
 
 _TERMINAL_FOOTNOTE_REF_RE = re.compile(r"\[\^([^\]]+)\]")
-_TERMINAL_MATH_RE = re.compile(r"\$\$(.+?)\$\$|\$([^$\n]+)\$")
-_TERMINAL_TEX_SYMBOLS = {
-    "alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ε",
-    "theta": "θ", "lambda": "λ", "mu": "μ", "pi": "π", "sigma": "σ",
-    "tau": "τ", "phi": "φ", "omega": "ω", "infty": "∞", "pm": "±",
-    "mp": "∓", "times": "×", "cdot": "·", "div": "÷", "le": "≤",
-    "ge": "≥", "ne": "≠", "approx": "≈", "equiv": "≡", "to": "→",
-    "rightarrow": "→", "leftarrow": "←", "Rightarrow": "⇒", "in": "∈",
-    "subset": "⊂", "cup": "∪", "cap": "∩", "emptyset": "∅",
-    "sum": "∑", "prod": "∏", "int": "∫", "partial": "∂", "nabla": "∇",
-    "qquad": "  ", "quad": " ", "displaystyle": "",
-}
+_TERMINAL_MATH_RE = re.compile(r"\$\$(.+?)\$\$|\\[([](.+?)\\[)\]]")
 
 
-def _terminal_math_text(tex: str) -> str:
-    """Plain-text approximation of a TeX fragment (symbols, frac, sqrt)."""
-    text = tex.strip()
-    for _ in range(8):  # nested frac/sqrt settle in a few passes
-        new = re.sub(r"\\frac\{([^{}]*)\}\{([^{}]*)\}", r"(\1)/(\2)", text)
-        new = re.sub(r"\\sqrt\{([^{}]*)\}", r"√(\1)", new)
-        if new == text:
-            break
-        text = new
-    text = re.sub(
-        r"\\([A-Za-z]+)",
-        lambda m: _TERMINAL_TEX_SYMBOLS.get(m.group(1), m.group(1)),
-        text,
-    )
-    return text.replace("{", "").replace("}", "")
+def _terminal_formula(source: str) -> str:
+    """One formula as the caller's ``inline_math`` reads it in text, else as written.
+
+    This module finds where a formula starts and ends; what its symbols mean
+    (``\\alpha``, ``^2``) is the renderer's owner's table, so nothing is
+    approximated here.
+    """
+    renderer = _INLINE_MATH.get()
+    if renderer is not None:
+        try:
+            drawn = renderer(source)
+        except ValueError:
+            drawn = None
+        if drawn is not None and not isinstance(drawn, str):
+            raise TypeError("inline_math must return text or None")
+        if drawn is not None:
+            return drawn
+    return source
 
 
 def _terminal_text(text: str, footnotes: dict[str, Any] | None) -> str:
-    """Clean one text token; number footnote refs, approximate inline math."""
+    """Clean one text token; number footnote refs, hand formulas to the caller's renderer."""
     text = _terminal_clean(text)
-
-    def math_repl(match: re.Match[str]) -> str:
-        body = match.group(1) if match.group(1) is not None else match.group(2)
-        if match.group(1) is None and not re.search(r"[\\^_]", body):
-            return match.group(0)  # a price like $5 and $10 is not math
-        return _terminal_math_text(body)
-
-    text = _TERMINAL_MATH_RE.sub(math_repl, text)
-    text = re.sub(r"\\[([](.+?)\\[)\]]",
-                  lambda m: _terminal_math_text(m.group(1)), text)
+    math = _INLINE_MATH.get()
+    if math is not None:   # ∑ the caller's owner draws the formula; what it has no text for stays as written
+        def draw(match: re.Match[str]) -> str:
+            drawn = _inline_math(match, math)
+            return match.group(0) if drawn is None else _terminal_clean(drawn)
+        text = _INLINE_MATH_RE.sub(draw, text)
+        text = _TERMINAL_MATH_RE.sub(   # $$...$$ and \[...\] inside a line: the same renderer, the signs kept where it has none
+            lambda found: _terminal_clean(shown) if (shown := _terminal_formula(body := found.group(1) or found.group(2))) != body
+            else found.group(0), text)
     if footnotes is not None:
         defs, order = footnotes["defs"], footnotes["order"]
 
@@ -7521,7 +7551,8 @@ def _terminal_table(
 
 
 def markdown_to_terminal(content: str, *, color: bool = True, width: int = 80,
-                         fence_renderers: Mapping[str, Callable[[str], str]] | None = None) -> str:
+                         fence_renderers: Mapping[str, Callable[[str], str]] | None = None,
+                         inline_math: Callable[[str], str | None] | None = None) -> str:
     """Render the Markdown lite subset for a rich terminal (one-way).
 
     The terminal counterpart of ``markdown_to_html``: headings get ANSI
@@ -7544,6 +7575,11 @@ def markdown_to_terminal(content: str, *, color: bool = True, width: int = 80,
     fences get a plain-text approximation (TeX symbols, ``(a)/(b)``
     fractions, ``√(...)``).
 
+    ``inline_math`` is the same hook as in :func:`markdown_to_html`: the
+    caller's renderer returns the text of a formula written inside a sentence
+    (``$...$`` or ``\\(...\\)``); where it returns ``None`` or refuses with
+    ``ValueError``, the built-in approximation above applies.
+
     ``fence_renderers`` is the same hook as in :func:`markdown_to_html`:
     an exact fence language maps to a trusted caller-provided renderer
     that returns terminal text (it may carry its own SGR), for example
@@ -7562,20 +7598,26 @@ def markdown_to_terminal(content: str, *, color: bool = True, width: int = 80,
         if (not isinstance(language, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]*", language)
                 or not callable(renderer)):
             raise ValueError("fence_renderers requires language names and callable renderers")
+    if inline_math is not None and not callable(inline_math):
+        raise ValueError("inline_math requires a callable renderer")
     kept, defs = _collect_footnote_definitions(content.splitlines(), [])
     footnotes: dict[str, Any] = {"defs": defs, "order": []}
-    out = _terminal_render("\n".join(kept), color, width, renderers, footnotes)
-    order = footnotes["order"]
-    if order:
-        if out:
-            out.append("")
-        out.append(_terminal_sgr("─" * min(width, 40), "2", color))
-        index = 0
-        while index < len(order):  # a note may itself reference a note
-            ident = order[index]
-            note = _terminal_inline(_lite_inline(defs[ident]), color, footnotes)
-            out.append(f"[{index + 1}] {note}")
-            index += 1
+    token = _INLINE_MATH.set(inline_math)
+    try:
+        out = _terminal_render("\n".join(kept), color, width, renderers, footnotes)
+        order = footnotes["order"]
+        if order:
+            if out:
+                out.append("")
+            out.append(_terminal_sgr("─" * min(width, 40), "2", color))
+            index = 0
+            while index < len(order):  # a note may itself reference a note
+                ident = order[index]
+                note = _terminal_inline(_lite_inline(defs[ident]), color, footnotes)
+                out.append(f"[{index + 1}] {note}")
+                index += 1
+    finally:
+        _INLINE_MATH.reset(token)
     return "\n".join(out) + "\n"
 
 
@@ -7631,7 +7673,7 @@ def _terminal_render(
                 index += 1
                 continue
             if lang in {"latex", "tex", "math"}:
-                out.append("    " + _terminal_clean(_terminal_math_text(" ".join(body.split()))))
+                out.append("    " + _terminal_clean(_terminal_formula(" ".join(body.split()))))
                 index += 1
                 continue
             if lang in {"mathml", "mml"}:
@@ -7685,7 +7727,7 @@ def _terminal_render(
                 index += 1
             joined = "\n".join(lines).strip()
             if joined.startswith("$$") and joined.endswith("$$") and len(joined) > 4:
-                expr = _terminal_math_text(" ".join(joined[2:-2].split()))
+                expr = _terminal_formula(" ".join(joined[2:-2].split()))
                 out.append("    " + _terminal_clean(expr))
             elif len(lines) >= 2 and _is_table_start(lines, 0):
                 rows = [_split_table_row(lines[0])]
@@ -7804,27 +7846,86 @@ def _render_with(inline: Any, tokens: list[tuple[Any, ...]]) -> str:
     return "".join(inline(token) for token in tokens)
 
 
+def _dialect_token(*, code: Any, marks: dict[str, tuple[str, str]], link: Any, image: Any,
+                   escape: Any = str) -> Any:
+    """One inline-token renderer for a lite dialect writer: ``escape`` text and code text,
+    wrap code with ``code``, emphasis with ``marks``; ``link(url, label_tokens, render)``
+    and ``image(url, alt)`` write the rest."""
+    def render(token: tuple[Any, ...]) -> str:
+        kind = token[0]
+        if kind == "text":
+            return escape(token[1])
+        if kind == "code":
+            return code(escape(token[1]))
+        if kind in marks:
+            return marks[kind][0] + _render_with(render, token[1]) + marks[kind][1]
+        if kind == "link":
+            return link(token[2], token[1], render)
+        if kind == "image":
+            return image(token[2], token[1])
+        return ""
+    return render
+
+
+def _lite_dialect(content: str, render: Any, *, heading: Any, code: Any, list_prefix: Any,
+                  quote: Any, hr: str, reset_on_blank: bool = False,
+                  quote_run: tuple[str, str] | None = None) -> str:
+    """Write the Markdown lite blocks in one dialect: ``heading(level, tokens)``,
+    ``code(lang, lines)``, ``list_prefix(numberer, depth, ordered)`` and
+    ``quote(text)`` shape their blocks; ``quote_run`` wraps each run of quote lines."""
+    out: list[str] = []
+    in_quote = False
+    numberer = _MarkdownListNumberer()
+    for block in _lite_blocks(content):
+        kind = block[0]
+        if kind != "list" and (reset_on_blank or kind != "blank"):
+            numberer.reset()
+        if in_quote and kind != "quote":
+            out.append(quote_run[1])
+            in_quote = False
+        if kind == "blank":
+            out.append("")
+        elif kind == "heading":
+            out.append(heading(block[1], _lite_inline(block[2])))
+        elif kind == "code":
+            out.extend(code(block[1], block[2].split("\n") if block[2] else []))
+        elif kind == "list":
+            out.append(list_prefix(numberer, block[2], block[1]) + _render_with(render, _lite_inline(block[3])))
+        elif kind == "quote":
+            if quote_run and not in_quote:
+                out.append(quote_run[0])
+                in_quote = True
+            out.append(quote(_render_with(render, _lite_inline(block[1]))))
+        elif kind == "hr":
+            out.append(hr)
+        else:
+            out.append(_render_with(render, _lite_inline(block[1])))
+    if in_quote:
+        out.append(quote_run[1])
+    return "\n".join(out) + ("\n" if out else "")
+
+
 # --- Slack mrkdwn -----------------------------------------------------------
 
 def _slack_escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def _slack_token(token: tuple[Any, ...]) -> str:
-    kind = token[0]
-    if kind == "text":
-        return _slack_escape(token[1])
-    if kind == "code":
-        return f"`{_slack_escape(token[1])}`"
-    if kind in {"bold", "italic", "strike"}:
-        mark = {"bold": "*", "italic": "_", "strike": "~"}[kind]
-        return mark + _render_with(_slack_token, token[1]) + mark
-    if kind == "link":
-        label = _lite_plain(token[1]).replace("|", "¦")
-        return f"<{token[2]}>" if label == token[2] else f"<{token[2]}|{_slack_escape(label)}>"
-    if kind == "image":
-        return f"<{token[2]}|{_slack_escape(token[1] or token[2])}>"
-    return ""
+def _slack_link(url: str, label: list[tuple[Any, ...]], _render: Any) -> str:
+    text = _lite_plain(label).replace("|", "¦")
+    return f"<{url}>" if text == url else f"<{url}|{_slack_escape(text)}>"
+
+
+def _slack_list_prefix(numberer: _MarkdownListNumberer, depth: int, ordered: bool) -> str:
+    count = numberer.count(depth, ordered)
+    return "    " * depth + (f"{count}. " if ordered else "\u2022 ")
+
+
+_slack_token = _dialect_token(
+    escape=_slack_escape, code=lambda text: f"`{text}`",
+    marks={"bold": ("*", "*"), "italic": ("_", "_"), "strike": ("~", "~")},
+    link=_slack_link, image=lambda url, alt: f"<{url}|{_slack_escape(alt or url)}>",
+)
 
 
 def markdown_to_slack_mrkdwn(content: str) -> str:
@@ -7837,29 +7938,14 @@ def markdown_to_slack_mrkdwn(content: str) -> str:
     bold line, ordered items keep their literal ``N.`` text, and the fence
     language is dropped (all lossy by design).
     """
-    out: list[str] = []
-    numberer = _MarkdownListNumberer()
-    for block in _lite_blocks(content):
-        kind = block[0]
-        if kind not in {"list", "blank"}:
-            numberer.reset()
-        if kind == "blank":
-            out.append("")
-        elif kind == "heading":
-            out.append("*" + _slack_escape(_lite_plain(_lite_inline(block[2]))) + "*")
-        elif kind == "code":
-            out.extend(["```", *[_slack_escape(line) for line in block[2].split("\n")], "```"])
-        elif kind == "list":
-            count = numberer.count(block[2], block[1])
-            bullet = f"{count}. " if block[1] else "\u2022 "
-            out.append("    " * block[2] + bullet + _render_with(_slack_token, _lite_inline(block[3])))
-        elif kind == "quote":
-            out.append("> " + _render_with(_slack_token, _lite_inline(block[1])))
-        elif kind == "hr":
-            out.append("---")
-        else:
-            out.append(_render_with(_slack_token, _lite_inline(block[1])))
-    return "\n".join(out) + ("\n" if out else "")
+    return _lite_dialect(
+        content, _slack_token,
+        heading=lambda _level, tokens: "*" + _slack_escape(_lite_plain(tokens)) + "*",
+        code=lambda _lang, lines: ["```", *[_slack_escape(line) for line in lines or [""]], "```"],
+        list_prefix=_slack_list_prefix,
+        quote=lambda text: "> " + text,
+        hr="---",
+    )
 
 
 _SLACK_CODE_RE = re.compile(r"`([^`\n]+)`")
@@ -8007,21 +8093,18 @@ def markdown_to_chat_messages(content: str) -> list[dict[str, str]]:
 
 # --- Org-mode ---------------------------------------------------------------
 
-def _org_token(token: tuple[Any, ...]) -> str:
-    kind = token[0]
-    if kind == "text":
-        return token[1]
-    if kind == "code":
-        return f"~{token[1]}~"
-    if kind in {"bold", "italic", "strike"}:
-        mark = {"bold": "*", "italic": "/", "strike": "+"}[kind]
-        return mark + _render_with(_org_token, token[1]) + mark
-    if kind == "link":
-        label = _render_with(_org_token, token[1])
-        return f"[[{token[2]}]]" if _lite_plain(token[1]) == token[2] else f"[[{token[2]}][{label}]]"
-    if kind == "image":
-        return f"[[{token[2]}]]"
-    return ""
+_org_token = _dialect_token(
+    code=lambda text: f"~{text}~",
+    marks={"bold": ("*", "*"), "italic": ("/", "/"), "strike": ("+", "+")},
+    link=lambda url, label, render: (f"[[{url}]]" if _lite_plain(label) == url
+                                     else f"[[{url}][{_render_with(render, label)}]]"),
+    image=lambda url, _alt: f"[[{url}]]",
+)
+
+
+def _org_code(lang: str, lines: list[str]) -> list[str]:
+    escaped = ["," + line if line.startswith(("*", "#+", ",*", ",#+")) else line for line in lines]
+    return [("#+BEGIN_SRC " + lang).rstrip(), *escaped, "#+END_SRC"]
 
 
 def markdown_to_org(content: str) -> str:
@@ -8032,39 +8115,15 @@ def markdown_to_org(content: str) -> str:
     fences -> ``#+BEGIN_SRC lang`` (lines starting with ``*`` / ``#+``
     are comma-escaped per Org), ``>`` runs -> ``#+BEGIN_QUOTE``.
     """
-    out: list[str] = []
-    in_quote = False
-    numberer = _MarkdownListNumberer()
-    for block in _lite_blocks(content):
-        kind = block[0]
-        if kind not in {"list", "blank"}:
-            numberer.reset()
-        if in_quote and kind != "quote":
-            out.append("#+END_QUOTE")
-            in_quote = False
-        if kind == "blank":
-            out.append("")
-        elif kind == "heading":
-            out.append("*" * block[1] + " " + _render_with(_org_token, _lite_inline(block[2])))
-        elif kind == "code":
-            out.append(("#+BEGIN_SRC " + block[1]).rstrip())
-            for line in block[2].split("\n") if block[2] else []:
-                out.append("," + line if line.startswith(("*", "#+", ",*", ",#+")) else line)
-            out.append("#+END_SRC")
-        elif kind == "list":
-            out.append(numberer.prefix(block[2], block[1]) + _render_with(_org_token, _lite_inline(block[3])))
-        elif kind == "quote":
-            if not in_quote:
-                out.append("#+BEGIN_QUOTE")
-                in_quote = True
-            out.append(_render_with(_org_token, _lite_inline(block[1])))
-        elif kind == "hr":
-            out.append("-----")
-        else:
-            out.append(_render_with(_org_token, _lite_inline(block[1])))
-    if in_quote:
-        out.append("#+END_QUOTE")
-    return "\n".join(out) + ("\n" if out else "")
+    return _lite_dialect(
+        content, _org_token,
+        heading=lambda level, tokens: "*" * level + " " + _render_with(_org_token, tokens),
+        code=_org_code,
+        list_prefix=_MarkdownListNumberer.prefix,
+        quote=lambda text: text,
+        hr="-----",
+        quote_run=("#+BEGIN_QUOTE", "#+END_QUOTE"),
+    )
 
 
 _ORG_CODE_RE = re.compile(r"(?<![\w~=])[~=](?=\S)([^~=\n]+?)(?<=\S)[~=](?![\w~=])")
@@ -8158,37 +8217,10 @@ def org_to_markdown(content: str) -> str:
 
 # --- MediaWiki / Jira shared list prefixes -----------------------------------
 
-def _wiki_list_prefix(stack: list[str], depth: int, ordered: bool) -> str:
-    del stack[depth:]
-    while len(stack) < depth:
-        stack.append("*")
-    stack.append("#" if ordered else "*")
-    return "".join(stack)
-
-
-def _wiki_markup(content: str, token_fn: Any, rules: dict[str, Any]) -> str:
-    out: list[str] = []
-    stack: list[str] = []
-    for block in _lite_blocks(content):
-        kind = block[0]
-        if kind != "list":
-            stack = []
-        if kind == "blank":
-            out.append("")
-        elif kind == "heading":
-            out.append(rules["heading"](block[1], _render_with(token_fn, _lite_inline(block[2]))))
-        elif kind == "code":
-            out.extend(rules["code"](block[1], block[2].split("\n") if block[2] else []))
-        elif kind == "list":
-            prefix = _wiki_list_prefix(stack, block[2], block[1])
-            out.append(prefix + " " + _render_with(token_fn, _lite_inline(block[3])))
-        elif kind == "quote":
-            out.append(rules["quote"](_render_with(token_fn, _lite_inline(block[1]))))
-        elif kind == "hr":
-            out.append("----")
-        else:
-            out.append(_render_with(token_fn, _lite_inline(block[1])))
-    return "\n".join(out) + ("\n" if out else "")
+def _wiki_list_prefix(numberer: _MarkdownListNumberer, depth: int, ordered: bool) -> str:
+    """MediaWiki/Jira nesting prefix (``*#`` ...): each open level's last kind, ``*`` where none is open."""
+    numberer.count(depth, ordered)
+    return "".join("#" if numberer.counters.get(level, (False,))[0] else "*" for level in range(depth + 1)) + " "
 
 
 def _wiki_list_to_markdown(numberer: _MarkdownListNumberer, prefix: str, text: str) -> str:
@@ -8197,24 +8229,13 @@ def _wiki_list_to_markdown(numberer: _MarkdownListNumberer, prefix: str, text: s
 
 # --- MediaWiki --------------------------------------------------------------
 
-def _mediawiki_token(token: tuple[Any, ...]) -> str:
-    kind = token[0]
-    if kind == "text":
-        return token[1]
-    if kind == "code":
-        return f"<code>{token[1]}</code>"
-    if kind == "bold":
-        return "'''" + _render_with(_mediawiki_token, token[1]) + "'''"
-    if kind == "italic":
-        return "''" + _render_with(_mediawiki_token, token[1]) + "''"
-    if kind == "strike":
-        return "<s>" + _render_with(_mediawiki_token, token[1]) + "</s>"
-    if kind == "link":
-        label = _render_with(_mediawiki_token, token[1])
-        return f"[{token[2]}]" if _lite_plain(token[1]) == token[2] else f"[{token[2]} {label}]"
-    if kind == "image":
-        return f"[{token[2]} {token[1]}]" if token[1] else f"[{token[2]}]"
-    return ""
+_mediawiki_token = _dialect_token(
+    code=lambda text: f"<code>{text}</code>",
+    marks={"bold": ("'''", "'''"), "italic": ("''", "''"), "strike": ("<s>", "</s>")},
+    link=lambda url, label, render: (f"[{url}]" if _lite_plain(label) == url
+                                     else f"[{url} {_render_with(render, label)}]"),
+    image=lambda url, alt: f"[{url} {alt}]" if alt else f"[{url}]",
+)
 
 
 def _mediawiki_code(lang: str, body: list[str]) -> list[str]:
@@ -8234,14 +8255,14 @@ def markdown_to_mediawiki(content: str) -> str:
     Round-trips hold for absolute (http/https/mailto) link URLs; a relative
     link is written but reads back as plain text.
     """
-    return _wiki_markup(
-        content,
-        _mediawiki_token,
-        {
-            "heading": lambda level, text: f"{'=' * level} {text} {'=' * level}",
-            "code": _mediawiki_code,
-            "quote": lambda text: f"<blockquote>{text}</blockquote>",
-        },
+    return _lite_dialect(
+        content, _mediawiki_token,
+        heading=lambda level, tokens: f"{'=' * level} {_render_with(_mediawiki_token, tokens)} {'=' * level}",
+        code=_mediawiki_code,
+        list_prefix=_wiki_list_prefix,
+        quote=lambda text: f"<blockquote>{text}</blockquote>",
+        hr="----",
+        reset_on_blank=True,
     )
 
 
@@ -8324,21 +8345,13 @@ def mediawiki_to_markdown(content: str) -> str:
 
 # --- Jira wiki markup -------------------------------------------------------
 
-def _jira_token(token: tuple[Any, ...]) -> str:
-    kind = token[0]
-    if kind == "text":
-        return token[1]
-    if kind == "code":
-        return "{{" + token[1] + "}}"
-    if kind in {"bold", "italic", "strike"}:
-        mark = {"bold": "*", "italic": "_", "strike": "-"}[kind]
-        return mark + _render_with(_jira_token, token[1]) + mark
-    if kind == "link":
-        label = _render_with(_jira_token, token[1])
-        return f"[{token[2]}]" if _lite_plain(token[1]) == token[2] else f"[{label}|{token[2]}]"
-    if kind == "image":
-        return f"!{token[2]}!"
-    return ""
+_jira_token = _dialect_token(
+    code=lambda text: "{{" + text + "}}",
+    marks={"bold": ("*", "*"), "italic": ("_", "_"), "strike": ("-", "-")},
+    link=lambda url, label, render: (f"[{url}]" if _lite_plain(label) == url
+                                     else f"[{_render_with(render, label)}|{url}]"),
+    image=lambda url, _alt: f"!{url}!",
+)
 
 
 def _jira_code(lang: str, body: list[str]) -> list[str]:
@@ -8355,14 +8368,14 @@ def markdown_to_jira(content: str) -> str:
     Round-trips hold for absolute (http/https/mailto) link URLs; a relative
     link is written but reads back as plain text.
     """
-    return _wiki_markup(
-        content,
-        _jira_token,
-        {
-            "heading": lambda level, text: f"h{level}. {text}",
-            "code": _jira_code,
-            "quote": lambda text: f"bq. {text}",
-        },
+    return _lite_dialect(
+        content, _jira_token,
+        heading=lambda level, tokens: f"h{level}. {_render_with(_jira_token, tokens)}",
+        code=_jira_code,
+        list_prefix=_wiki_list_prefix,
+        quote=lambda text: f"bq. {text}",
+        hr="----",
+        reset_on_blank=True,
     )
 
 

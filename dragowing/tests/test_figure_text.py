@@ -299,6 +299,38 @@ class FigureTextTests(unittest.TestCase):
         box.assert_called()
         self.assertTrue(all(c.kwargs == {"width": 24, "padding": 0} for c in box.call_args_list))
 
+    def test_fitting_provider_table_is_not_rewrapped_with_box_width(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        # The provider's single-style table measures a joined emoji as two
+        # cells, while display_width counts its individual pictographs.
+        # Exercise the provider boundary, not a second terminal renderer.
+        for glyph, box_cells in (("👨‍👩‍👧", 54), ("👍🏽", 40), ("🇯🇵", 26)):
+            label = glyph * 7
+            row = f"│ {label} │ 1     │"
+            drawn = "\n".join(("┌────────────────┬───────┐",
+                               "│      項目      │ 系列1 │",
+                               "├────────────────┼───────┤",
+                               row, "└────────────────┴───────┘"))
+            self.assertEqual(len(drawn.splitlines()[0]), 26)
+            for width in (25, 26, 27):
+                with self.subTest(glyph=glyph, width=width):
+                    table = Mock(return_value=drawn)
+                    box = Mock(side_effect=lambda line, **kwargs: "wrapped: " + line)
+                    provider = SimpleNamespace(
+                        display_width=lambda line: box_cells if line == row else len(line),
+                        render_table=table, generate_box=box)
+                    text = figure_fence_text(body("bar", labels=[label], values=[1]),
+                                             width=width, ascii_artist=provider)
+                    table.assert_called_once_with([(label, "1")], headers=("項目", "系列1"), style="single")
+                    if width >= 26:
+                        self.assertIn(drawn, text)
+                        self.assertNotIn(row, [call.args[0] for call in box.call_args_list])
+                    else:
+                        self.assertNotIn(drawn, text)
+                        self.assertIn(f"{label} | 1", text)
+
     def test_empty_series_and_bar_and_graph_record(self):
         self.assertIn("実数値", figure_fence_text(body("bar", labels=[], values=[])))
         self.assertIn("数値観測なし", figure_fence_text(body("series", x=[], y=[])))

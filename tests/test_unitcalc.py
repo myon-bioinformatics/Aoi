@@ -415,6 +415,21 @@ def test_cli_exit_codes(capsys):
     assert cli(["-D", "x=sqrt(2 m^2)", "1 m"], capsys)[0] == 65      # 厳密でない定義
 
 
+def test_cli_precision_does_not_leak_to_api(capsys, monkeypatch):
+    monkeypatch.setattr(u, "PREC", 80)
+    before = ev("180 deg", u.Reg())
+    for args, expected_code in (
+        (["--bits", "200", "sqrt(2)"], 0),
+        (["--bits", "4096", "2^(1/64)"], 65),
+        (["--bits", "4097", "1 m"], 65),
+        (["--bits", "4096", ""], 66),
+    ):
+        assert cli(["--json", *args], capsys)[0] == expected_code
+        assert u.PREC == 80
+        assert same(ev("180 deg", u.Reg()), before)
+    assert ev("2 * pi^5 * k_B^4 / (15 * h_P^3 * c_0^2)", u.Reg()).r > 0
+
+
 def test_cli_json_and_batch(capsys):
     code, out = cli(["--json", "3 kW * 2 h -> kWh"], capsys)
     rec = json.loads(out)

@@ -980,3 +980,84 @@ def test_sweep_of_checked_out_siblings_finds_no_difference(package):
     res = json.loads(proc.stdout)
     assert proc.returncode == 0 and res["different"] == []
     assert res["same"] == res["si_functions"] > 100 and res["si_args"] > res["si_functions"]
+
+
+def test_review_equation_checks_all_substitutions_dimensions_and_domain():
+    import copy
+    from pathlib import Path
+    temp = {
+        "title": "温度の換算", "condition": "絶対零度以上で、摂氏温度は数値。",
+        "source": "https://www.bipm.org/en/publications/si-brochure",
+        "equation": "T/K=t+273.15",
+        "symbols": [{"symbol":"T","label":"熱力学温度","unit":"K","minimum":"0"},
+                    {"symbol":"t","label":"セルシウス温度の数値","unit":"1","minimum":"-273.15"}],
+        "examples": [{"label":"室温","premise":"25 ℃を仮定する。","values":{"T":"298.15","t":"25"}},
+                     {"label":"原点","premise":"絶対零度を換算する。","values":{"T":"0","t":"-273.15"}}],
+    }
+    _, specs, records = u.review_equation(temp)
+    assert list(specs) == ["T","t"] and len(records) == 2
+    assert all(u.answer(expression)["equal"] for _,expression,_ in records)
+    assert {dimension for _,_,dimension in records} == {"無次元"}
+    # Check a separate relation for a temperature difference, not an offset.
+    delta = copy.deepcopy(temp)
+    delta.update(equation="T/K=t", examples=[
+        {"label":"上昇","premise":"24 ℃から25 ℃へ変化。","values":{"T":"1","t":"1"}},
+        {"label":"低下","premise":"10 ℃から8 ℃へ変化。","values":{"T":"-2","t":"-2"}}])
+    for item in delta["symbols"]:
+        item.pop("minimum")
+    assert len(u.review_equation(delta)[2]) == 2
+    for change in (
+        lambda v:v.update(equation="T/K=t+273.14"),
+        lambda v:v["symbols"][0].update(unit="m"),
+        lambda v:v["examples"][0]["values"].update(T="-1",t="-274.15"),
+        lambda v:v["examples"][1].update(premise=""),
+        lambda v:v["examples"].__setitem__(1,copy.deepcopy(v["examples"][0])),
+        lambda v:v["examples"][0]["values"].pop("T"),
+        lambda v:v.update(equation="T/K=t+273.15=298.15"),
+        lambda v:v.update(source="javascript:alert(1)"),
+    ):
+        broken = copy.deepcopy(temp)
+        change(broken)
+        with pytest.raises((ValueError,u.CalcError)):
+            u.review_equation(broken)
+    # Existing exact and failed unit-studio entry points stay the same.
+    assert u.answer("1 kWh=3.6e6 J")["equal"] is True
+    assert u.answer("6 kWh -> W")["ok"] is False
+
+
+def test_review_equation_rejects_non_exact_equality_and_unbound_symbols():
+    base = dict(title="単位",condition="SIの単位の定義",source="https://www.bipm.org/en/publications/si-brochure",
+                equation="N=kg*m/s^2",symbols=[],examples=[])
+    assert len(u.review_equation(base)[2]) == 1
+    for expr in ("1=2","1*m=1*s","pi=pi","unknown=1","1=1=1"):
+        with pytest.raises((ValueError,u.CalcError)):
+            u.review_equation(dict(base,equation=expr))
+
+
+def test_review_calculation_examples_outcome_contract():
+    items = [
+        ("exact","3 kW * 2 h -> kWh"),
+        ("rounded","10 J / 3 s -> W"),
+        ("interval","sqrt(2 m^2)"),
+        ("equality","1 kWh = 3.6e6 J"),
+        ("name","heat_capacity_j_per_kg_k"),
+        ("rejected","6 kWh -> W"),
+    ]
+    rows = [dict(label=kind,premise="明示した仮定または単位の定義",expression=expr,expect=kind)
+            for kind,expr in items]
+    got = u.review_calculation_examples(rows)
+    assert [kind for _,kind,_ in got] == [kind for kind,_ in items]
+    assert got[0][2]["mid"] == "6"
+    assert got[1][2]["mid"] == "10/3"
+    assert got[2][2]["exact"] is False
+    assert got[3][2]["diff_mid"] == "0"
+    assert got[4][2]["unit"] == "J/(kg*K)"
+    assert "次元が合わない" in got[5][2]["error"]
+    for altered in (
+        dict(rows[0],expect="equality"),
+        dict(rows[0],premise=""),
+        dict(rows[3],expression="1=2"),
+        dict(rows[3],expression="pi=pi"),
+    ):
+        with pytest.raises(ValueError):
+            u.review_calculation_examples([altered])

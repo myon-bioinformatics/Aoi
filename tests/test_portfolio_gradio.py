@@ -103,6 +103,78 @@ def _build_dom_lab_demo(fragment, *, css=""):
 
 @unittest.skipUnless(os.getenv("AOI_PORTFOLIO"), "requires the local Portfolio preview")
 class PortfolioGradio(unittest.TestCase):
+    def test_checked_formula_workshop_contracts(self):
+        """Check the real three workshop projections before publishing.
+
+        The consumer may still be on the previous release; the explicit
+        AOI_CHECKED_EQUATIONS=1 staging gate makes absence a hard failure.
+        """
+        root = Path(os.environ["AOI_PORTFOLIO"])
+        required = os.getenv("AOI_CHECKED_EQUATIONS") == "1"
+        document = root / "docs/chemistry-physics-formulas.md"
+        if "checked-equation" not in document.read_text(encoding="utf-8"):
+            if required:
+                self.fail("checked-equation candidate is missing from the Portfolio checkout")
+            self.skipTest("Portfolio has not integrated the reviewed-equation provider yet")
+        code = r"""
+import json, re, hashlib
+from pathlib import Path
+from scripts import unit_studio
+from tools import rich_markdown as rich
+import pysaiyanweboo as ui
+
+# The real document library renders the preset and retains its original.
+candidate = rich.preset_documents()["docs/chemistry-physics-formulas.md"]
+document = rich.render_fragment(candidate, build_time={}, heading_ids=True)
+assert document.count('data-equation-review="verified"') == 21
+assert document.count('data-example="true"') == 31
+assert 'data-equation-review="rejected"' not in document
+assert "25 ℃" not in re.sub(r'<details[^>]*>.*?</details>', '', document, flags=re.S)
+assert "273.15" in document and "298.15" in document
+assert '<mi class="eq-symbol eq-symbol-0">T</mi>' in document
+
+# The actual simulation library renders its existing heat-pump note, with
+# the general heat balance/COP visible and illustrative values closed.
+simulation = rich.simulation_library_html()
+note = next(r for key,label,r in rich.simulation_cases() if key=="heat-pump")
+sim = rich.render_fragment(note, build_time={})
+assert 'data-library-case="heat-pump"' in simulation
+assert sim.count('data-equation-review="verified"') == 2
+assert sim.count('data-example="true"') == 4
+assert "5°C" not in sim and "65°C" not in sim
+assert "2000 W" not in re.sub(r'<details[^>]*>.*?</details>','',sim,flags=re.S)
+assert 'data-equation-review="rejected"' not in sim
+assert 'heat-pump' in simulation
+
+# Real calculator panel uses reviewed click-to-calculate examples and the
+# very same canonical unitcalc bytes, including a deliberate negative case.
+made = unit_studio.unit_panel(ui)
+calculator = made['tools/#unit-studio']
+assert '<details data-example="true">' in calculator
+assert calculator.count('data-example-kind=') == 10
+assert 'data-example-kind="rejected"' in calculator
+assert 'placeholder="単位つきの式・等式を入力"' in calculator
+shared = json.loads(made[unit_studio.SOURCES])["unitcalc.py"]
+assert shared == Path("vendor/unitcalc.py").read_text(encoding="utf-8")
+assert rich._equation_unitcalc().answer("6 kWh -> W")["ok"] is False
+assert rich._equation_unitcalc().answer("1 kWh = 3.6e6 J")["equal"] is True
+print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equations":2,
+                  "simulation_examples":4,"calculator_examples":10,
+                  "unitcalc_sha256":hashlib.sha256(shared.encode()).hexdigest()}))
+"""
+        result = json.loads(portfolio_python(root, code))
+        self.assertEqual(result["document_equations"],21)
+        self.assertEqual(result["simulation_equations"],2)
+        self.assertEqual(result["calculator_examples"],10)
+        if required:
+            import hashlib
+            canonical = Path(__file__).resolve().parents[1] / "research/unitcalc.py"
+            self.assertEqual(result["unitcalc_sha256"],hashlib.sha256(canonical.read_bytes()).hexdigest())
+        if os.getenv("AOI_GRADIO_EVIDENCE"):
+            output = Path(os.environ["AOI_GRADIO_EVIDENCE"]).with_name("checked-equation-workshops.json")
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(json.dumps(result, ensure_ascii=False, indent=2)+"\n",encoding="utf-8")
+
     def test_saved_code_fragments(self):
         import btk
         from btklib.page_text import page_text

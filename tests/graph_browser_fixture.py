@@ -12,7 +12,8 @@ from btklib.element_overlay import render_svg_overlay
 from btklib.platform_adapter import evaluate_layout_checkpoint, horizontal_scroll_checkpoint, layout_checkpoint, temporary_style
 from btklib.svg_text import evaluate_svg_text, observe_svg_text
 from playwright.sync_api import sync_playwright
-from dragowing import figure_markdown, figure_fence_html, figure_svg, graph_figure, multi_series_figure, svg_data_uri, _ink
+from dragowing import (figure_markdown, figure_fence_html, figure_svg, figure_themed_svg, graph_figure, multi_series_figure, series_figure,
+                       svg_data_uri, _ink)
 
 args = dict(nodes=["a", "b", "c"], edges=[["a", "b"], ["a", "b"], ["b", "a"],
             ["a", "a"], ["a", "a"], ["b", "c"]], positions={"a": [0, 0], "b": [3, 0], "c": [3, 2]},
@@ -853,6 +854,20 @@ def check_themes(browser, directory):
                            "lowest": min(_contrast(m["color"], seen["page"]) for m in marks), "status": "pass"})
         finally:
             page.close()
+    # ✂️ a line that leaves the declared range stops at the plot area's edge, though the drawing names no id
+    steep = series_figure([0, .5, .5, 1], [0, 0, 10, 10])
+    steep["layout"]["yaxis"]["range"] = [0, 1]
+    page = browser.new_page(viewport={"width": 800, "height": 600})
+    try:
+        page.set_content(f'<body style="margin:0">{figure_themed_svg(steep)}{figure_themed_svg(steep)}')
+        seen = page.evaluate("""() => {
+          const line = document.querySelector('path'), group = line.closest('g'), box = line.getBBox();
+          const at = y => document.elementFromPoint(box.x + box.width / 2, y)?.localName;
+          const top = Math.min(...getComputedStyle(group).clipPath.match(/[\\d.]+px/g).filter((_, n) => n % 2).map(parseFloat));
+          return {rule: getComputedStyle(group).clipPath, starts: box.y, top, inside: at(top + 8), outside: at(top - 8)}; }""")
+        assert seen["starts"] < seen["top"] - 8 and seen["inside"] == "path" and seen["outside"] != "path", seen
+    finally:
+        page.close()
     print("🌗 themes", json.dumps(checks))
     (directory / "themes-checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
 

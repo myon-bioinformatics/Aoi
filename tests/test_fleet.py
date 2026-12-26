@@ -9,7 +9,6 @@ Historical neighbor timings are stored as data, not re-executed from retired Git
 Node entry: `node vendor/py_launch.cjs --env-var <TOOL>_PYTHON -- sakalib/<tool>.py ARGS` (no per-tool wrapper).
 """
 from __future__ import annotations
-import sys
 import unittest
 from types import SimpleNamespace
 

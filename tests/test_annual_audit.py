@@ -1,4 +1,3 @@
-import sys
 from pathlib import Path
 from copy import deepcopy; from functools import partial
 import pytest
@@ -123,7 +122,7 @@ def test_cross_source_expanded_rate_is_compared_at_common_display_precision():
 
 @pytest.mark.parametrize('tampered',[False,True])
 def test_cli_checks_manifest_digest_as_well_as_arithmetic(tmp_path,tampered):
-    import hashlib,json,subprocess,sys
+    import hashlib,json
     from pathlib import Path
     source=tmp_path/'observations.jsonl'
     source.write_text(''.join(json.dumps(r)+'\n' for r in observations()))

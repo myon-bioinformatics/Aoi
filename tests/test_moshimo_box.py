@@ -491,7 +491,6 @@ def test_unrepresentable_exact_margins_have_reason():
 
 @pytest.mark.parametrize('exact', [True, False])
 def test_real_ledger_extreme_multiline_cli_sweep(tmp_path, exact, aoi_root):
-    import subprocess
     import sys
     from pathlib import Path
 
@@ -515,7 +514,6 @@ def test_real_ledger_extreme_multiline_cli_sweep(tmp_path, exact, aoi_root):
 
 
 def test_reported_integer_ledger_cli_sweep(tmp_path):
-    import subprocess
     import sys
     from pathlib import Path
 

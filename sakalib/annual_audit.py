@@ -6,7 +6,7 @@ A mismatch is evidence to inspect; never repaired to make totals pass.
 from __future__ import annotations
 
 import argparse, hashlib, json
-from collections import Counter, defaultdict; from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP; from pathlib import Path; from typing import TypedDict
+from collections import defaultdict; from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP; from pathlib import Path; from typing import TypedDict
 
 
 class AuditRules(TypedDict, total=False):

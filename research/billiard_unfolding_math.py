@@ -21,6 +21,12 @@ import math
 import sys
 from math import gcd
 from typing import Iterable
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import check_lines  # noqa: E402
 
 POCKETS = ("NE", "NW", "SE")
 DEFAULT_N = 10  # textbook short: square table, 10 reflections into NE → X = 4
@@ -270,14 +276,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check or (args.n is None and args.table is None):
         row = unit_row()
-        failed = []
-        for pid, col, limit in CHECKS:
-            value = row[col]
-            ok = value < limit
-            mark = "OK" if ok else "FAIL"
-            print(f"{mark} {pid} {col}={value:.3e} (limit {limit:g})")
-            if not ok:
-                failed.append(pid)
+        failed = check_lines(row, CHECKS)
         if args.check and failed:
             print("failed:", ", ".join(failed), file=sys.stderr)
             return 1

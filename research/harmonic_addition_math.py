@@ -26,6 +26,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from triglib import angle_to_trig, trig_to_angle  # noqa: E402
+from aoi_paths import check_exit, check_lines  # noqa: E402
 
 
 def trig(theta: float) -> tuple[float, float]:
@@ -138,13 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="exit 1 if any proposition fails")
     args = parser.parse_args(argv)
     row = unit_row()
-    failed = []
-    for pid, column, limit in CHECKS:
-        value = row[column]
-        ok = value < limit
-        print(f"{'OK' if ok else 'FAIL'} {pid} {column}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
+    failed = check_lines(row, CHECKS)
     print(f"mixed gap={row['mixed_gap']:.6g}")
     try:
         amplitude_and_phase(0.0, 0.0)
@@ -153,10 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("FAIL HA10 zero amplitudes accepted")
         failed.append("HA10")
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return check_exit(failed, check=args.check)
 
 
 if __name__ == "__main__":

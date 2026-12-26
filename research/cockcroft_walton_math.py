@@ -15,6 +15,11 @@ import math
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.append(str(ROOT))
+from aoi_paths import check_exit, check_lines  # noqa: E402
+
 
 def shared_potential(v0: float) -> float:
     """Charge sharing of the two equal capacitors after the switch to -V0."""
@@ -85,23 +90,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ssis", type=Path, default=None)
     args = parser.parse_args(argv)
     row = unit_row()
-    failed = []
-    for pid, column, limit in CHECKS:
-        value = row[column]
-        ok = math.isfinite(value) and value < limit
-        print(f"{'OK' if ok else 'FAIL'} {pid} {column}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
+    failed = check_lines(row, CHECKS)
     if args.ssis is not None:
-        value = ssis_error(args.ssis)
-        ok = math.isfinite(value) and value < 1e-12
-        print(f"{'OK' if ok else 'FAIL'} CX ssis_error={value:.3e} (limit 1e-12)")
-        if not ok:
-            failed.append("CX")
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+        failed += check_lines({"ssis_error": ssis_error(args.ssis)}, [("CX", "ssis_error", 1e-12)])
+    return check_exit(failed, check=args.check)
 
 
 if __name__ == "__main__":

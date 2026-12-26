@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from triglib import periodic_trace, polar_trace  # noqa: E402
+from aoi_paths import check_exit, check_lines  # noqa: E402
 
 
 def unit_row() -> dict[str, float]:
@@ -98,19 +99,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--draw", type=Path, default=None, help="write circle shape and wave SVGs")
     args = parser.parse_args(argv)
     row = unit_row()
-    failed = []
-    for pid, col, limit in CHECKS:
-        value = row[col]
-        ok = math.isfinite(value) and value < limit
-        print(f"{'OK' if ok else 'FAIL'} {pid} {col}={value:.3e} (limit {limit:g})")
-        if not ok:
-            failed.append(pid)
+    failed = check_lines(row, CHECKS)
     if args.draw is not None:
         draw(args.draw)
-    if args.check and failed:
-        print("failed:", ", ".join(failed), file=sys.stderr)
-        return 1
-    return 0
+    return check_exit(failed, check=args.check)
 
 
 if __name__ == "__main__":

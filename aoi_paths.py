@@ -3,7 +3,8 @@
 Child projects (QueRyu, DRAgoWing, PythDRagoras, SakAnalytics) do not resolve the Aoi root,
 cycle names or results folders; Aoi resolves them here and passes explicit paths and NPB config
 (``aoi_npb.py``) to the children. The research checks share two helpers here: ``load_ssis`` (an SSIS
-checkout's ``ssislib`` modules) and ``report_checks`` (the OK/FAIL lines and exit code of ``--check``).
+checkout's ``ssislib`` modules) and ``report_checks`` (the OK/FAIL lines of ``check_lines`` and the exit code of
+``check_exit``, also called apart when a check prints more lines between them).
 ``python aoi_paths.py ask "問い" [queryu.py ask の引数]`` runs QueRyu's
 ask with the resolved ``--results`` / ``--cycle-dir`` and the NPB team table.
 """
@@ -86,11 +87,11 @@ def load_ssis(ssis_root: Path, *names: str, label: str | None = None):
     return (modules if len(names) > 1 else modules[names[0]]), None
 
 
-def report_checks(row: dict, checks, *, check: bool = False) -> int:
-    """🧪 One ``OK``/``FAIL`` line per pre-registered ``(id, column, limit[, op])``; 1 when ``check`` and one failed.
+def check_lines(row: dict, checks) -> list[str]:
+    """🧪 One ``OK``/``FAIL`` line per pre-registered ``(id, column, limit[, op])``; the failed ids come back.
 
     ``op`` is ``<`` (the default), ``==`` or ``>``; a value that is not finite fails. The line names the op
-    only when the check gives one. The failed ids go to stderr.
+    only when the check gives one.
     """
     import math
 
@@ -102,10 +103,33 @@ def report_checks(row: dict, checks, *, check: bool = False) -> int:
         print(f"{'OK' if ok else 'FAIL'} {pid} {col}={value:.3e} (limit {limit:g}" + (f", op {compare})" if op else ")"))
         if not ok:
             failed.append(pid)
+    return failed
+
+
+def check_exit(failed, *, check: bool = False) -> int:
+    """🚦 The exit code of ``--check``: 1 (the failed ids to stderr) when ``check`` and one failed, else 0."""
     if check and failed:
         print("failed:", ", ".join(failed), file=sys.stderr)
         return 1
     return 0
+
+
+def report_checks(row: dict, checks, *, check: bool = False) -> int:
+    """🧪 ``check_lines`` then ``check_exit``: the OK/FAIL lines and the exit code of ``--check``."""
+    return check_exit(check_lines(row, checks), check=check)
+
+
+def check_main(doc: str, unit_row, checks, argv=None, **options: int) -> int:
+    """🧪 A research check's whole CLI: ``--check``, one integer option per ``options`` (``samples=64`` →
+    ``--samples``, default 64, passed on to ``unit_row``), then ``report_checks``."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description=doc)
+    parser.add_argument("--check", action="store_true", help="exit 1 if any proposition fails")
+    for name, default in options.items():
+        parser.add_argument(f"--{name}", type=int, default=default)
+    args = parser.parse_args(argv)
+    return report_checks(unit_row(**{name: getattr(args, name) for name in options}), checks, check=args.check)
 
 
 def cycle_name(explicit: str | None = None) -> str:

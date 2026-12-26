@@ -11,7 +11,6 @@ minimize_gradient; this checker implements Newton as x ← x − H_f^{-1} ∇f.
 
 from __future__ import annotations
 
-import argparse
 import math
 import sys
 from pathlib import Path
@@ -19,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
-from aoi_paths import report_checks  # noqa: E402
+from aoi_paths import check_main  # noqa: E402
 
 
 # Video A readable Jacobian frame. det of the printed entries is 1.2516;
@@ -433,11 +432,7 @@ CHECKS = (
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="exit 1 if any proposition fails")
-    args = parser.parse_args(argv)
-    row = unit_row()
-    return report_checks(row, CHECKS, check=args.check)
+    return check_main(__doc__, unit_row, CHECKS, argv)
 
 
 if __name__ == "__main__":

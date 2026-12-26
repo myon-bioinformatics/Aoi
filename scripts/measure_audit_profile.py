@@ -1,6 +1,6 @@
 """Opt-in, local six-environment comparison; never changes CI or downloads Python.
 
-Usage: python docs/evidence/measure_audit_profile.py --python /path/to/python --aoi /path/to/Aoi
+Usage: python scripts/measure_audit_profile.py --python /path/to/python --aoi /path/to/Aoi
 Requires uv and network access to the lock's registry. Writes raw logs under build/.
 """
 import argparse
@@ -49,7 +49,7 @@ def main():
     parser.add_argument('--python', required=True)
     parser.add_argument('--aoi', required=True)
     args = parser.parse_args()
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[1]
     os.chdir(root)
     base = root/'build/audit-comparison'
     base.mkdir(parents=True, exist_ok=False)

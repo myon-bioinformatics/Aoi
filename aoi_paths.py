@@ -2,9 +2,10 @@
 
 Child projects (QueRyu, DRAgoWing, PythDRagoras, SakAnalytics) do not resolve the Aoi root,
 cycle names or results folders; Aoi resolves them here and passes explicit paths and NPB config
-(``aoi_npb.py``) to the children. The research checks share two helpers here: ``load_ssis`` (an SSIS
-checkout's ``ssislib`` modules) and ``report_checks`` (the OK/FAIL lines of ``check_lines`` and the exit code of
-``check_exit``, also called apart when a check prints more lines between them).
+(``aoi_npb.py``) to the children. The research checks share helpers here: ``load_ssis`` (an SSIS
+checkout's ``ssislib`` modules), ``add_ssis_checks`` (an SSIS cross-check's rows and checks), ``report_checks``
+(the OK/FAIL lines of ``check_lines`` and the exit code of ``check_exit``, also called apart when a check prints
+more lines between them) and ``check_main`` (a whole ``--check`` CLI).
 ``python aoi_paths.py ask "問い" [queryu.py ask の引数]`` runs QueRyu's
 ask with the resolved ``--results`` / ``--cycle-dir`` and the NPB team table.
 """
@@ -85,6 +86,22 @@ def load_ssis(ssis_root: Path, *names: str, label: str | None = None):
     except Exception as exc:  # noqa: BLE001 — the reason is printed as a skip
         return None, f"failed to load SSIS {label or names[0]}: {exc}"
     return (modules if len(names) > 1 else modules[names[0]]), None
+
+
+def add_ssis_checks(row: dict, checks: list, crosscheck_row, ssis_checks, ssis_root: Path, *names: str,
+                    label: str | None = None) -> None:
+    """🔬 An SSIS cross-check: ``crosscheck_row`` of the ``load_ssis`` modules joins ``row``, and the ``ssis_checks``
+    whose column it gave join ``checks``. A missing module, or no comparable name, prints a ``skip/partial SSIS`` line."""
+    modules, reason = load_ssis(ssis_root, *names, label=label)
+    if reason:
+        print(f"skip/partial SSIS: {reason}")
+        return
+    cross = crosscheck_row(modules)
+    row.update(cross)
+    matched = [item for item in ssis_checks if item[1] in cross]
+    checks.extend(matched)
+    if not matched:
+        print("skip/partial SSIS: " + (f"{label} have" if label else f"{names[0]} has") + " no comparable names")
 
 
 def check_lines(row: dict, checks) -> list[str]:

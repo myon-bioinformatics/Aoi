@@ -22,7 +22,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
-from aoi_paths import load_ssis, report_checks  # noqa: E402
+from aoi_paths import add_ssis_checks, report_checks  # noqa: E402
 
 
 # Documented SI constants matching the SSIS values at the pin below.
@@ -869,19 +869,7 @@ def main(argv: list[str] | None = None) -> int:
     checks: list[tuple[str, str, float]] = list(CHECKS)
 
     if args.ssis is not None:
-        modules, reason = load_ssis(args.ssis, *SSIS_MODULES, label="physics-root modules")
-        if reason:
-            print(f"skip/partial SSIS: {reason}")
-        elif modules is not None:
-            cross = ssis_crosscheck_row(modules)
-            row.update(cross)
-            matched = 0
-            for item in SSIS_CHECKS:
-                if item[1] in cross:
-                    checks.append(item)
-                    matched += 1
-            if matched == 0:
-                print("skip/partial SSIS: physics-root modules have no comparable names")
+        add_ssis_checks(row, checks, ssis_crosscheck_row, SSIS_CHECKS, args.ssis, *SSIS_MODULES, label="physics-root modules")
 
     return report_checks(row, checks, check=args.check)
 

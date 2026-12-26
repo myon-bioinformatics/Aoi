@@ -80,7 +80,7 @@ def test_no_vendor_dispatch_job_remains():
     job = fleet.workflow_job(ROOT, "test")
     assert "--require-blueprobe-lab-integration" in job
     assert "AOI_LAB_SOURCE_ROOT: ${{ github.workspace }}/.test-deps/lab" in job
-    assert "repository: myon-bioinformatics/MAKIMONO\n          ref: 1b0687778467147615eb5e2558cd032167d3728d" in job
+    assert "repository: myon-bioinformatics/MAKIMONO\n          ref: 8e929d953126378b6400f991f6281a03b1c4b7d6" in job
     assert ".test-deps/lab/src" not in job
     assert "QUERYU_ROOT: ${{ github.workspace }}/.test-deps/queryu" in job
     assert "AOI_ROOT: ${{ github.workspace }}/.test-deps/aoi" in job

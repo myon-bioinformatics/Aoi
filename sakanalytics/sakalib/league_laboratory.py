@@ -259,13 +259,9 @@ def confusion(rows, predictions, *, truth=None):
                 sets={key: sorted(ids) for key, ids in sets.items()})
 
 
-def _all(verdicts):
-    return False if False in verdicts else None if None in verdicts else True
-
-
 def _condition(row, conditions):
     """Three-valued conjunction: a missing or null observation stays None (unknown), never False."""
-    return _all([_conditions.compare_condition(row, {k: c[k] for k in ('col', 'op', 'value')}) for c in conditions])
+    return _conditions.conjunction(_conditions.compare_condition(row, {k: c[k] for k in ('col', 'op', 'value')}) for c in conditions)
 
 
 def reference_metrics(rows, props):
@@ -279,8 +275,7 @@ def antecedent(row, prop):
     base = _condition(row, prop.get('if', []))
     if 'if_any' not in prop:
         return base
-    groups = [_condition(row, group) for group in prop['if_any']]
-    return _all([base, True if True in groups else None if None in groups else False])
+    return _conditions.conjunction([base, _conditions.disjunction(_condition(row, group) for group in prop['if_any'])])
 
 
 def fit_threshold(rows, view):

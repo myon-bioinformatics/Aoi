@@ -1,0 +1,17 @@
+{
+  "schema": "aoi-math-quiz-template/1",
+  "id": "wavelength-positive",
+  "kind": "boundary",
+  "prompt": "波長 λ = {wavelength_m} m は、進行波の波長として許されるか？",
+  "parameters": {
+    "wavelength_m": {"sample": {"values": [-1, 0, 2]}, "unit": "m"}
+  },
+  "compute": {
+    "ask": "all",
+    "conditions": [{"col": "wavelength_m", "op": ">", "value": 0}]
+  },
+  "response": "choice",
+  "hints": ["波長は正の長さ"],
+  "explanation": "λ > 0 のときだけ進行波の波長として使える。",
+  "bound": "境界 λ = 0 は不可"
+}

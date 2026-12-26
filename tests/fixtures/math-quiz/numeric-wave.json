@@ -1,0 +1,27 @@
+{
+  "schema": "aoi-math-quiz-template/1",
+  "id": "wave-speed",
+  "kind": "numeric",
+  "prompt": "波長 {wavelength_m} m、振動数 {frequency_hz} Hz の波の速さは？",
+  "formula": "v = f λ",
+  "example": "f = {frequency_hz} Hz, λ = {wavelength_m} m",
+  "parameters": {
+    "wavelength_m": {"value": 2, "unit": "m"},
+    "frequency_hz": {"sample": {"min": 2, "max": 5, "step": 1}, "unit": "Hz"}
+  },
+  "conditions": [
+    {"col": "wavelength_m", "op": ">", "value": 0},
+    {"col": "frequency_hz", "op": ">", "value": 0}
+  ],
+  "compute": {"expression": "frequency_hz * wavelength_m"},
+  "tolerance": {"abs": 1e-12, "rel": 1e-12},
+  "unit": "m/s",
+  "response": "numeric",
+  "hints": ["速さは振動数と波長の積"],
+  "explanation": "v = f λ なので、振動数 {frequency_hz} Hz と波長 {wavelength_m} m の積が速さになる。",
+  "bound": "速さは非負",
+  "model_ref": {
+    "repository": "myon-bioinformatics/FluidFullSpeedSimulation",
+    "id": "wave-speed"
+  }
+}

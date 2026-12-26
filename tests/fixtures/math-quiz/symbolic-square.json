@@ -1,0 +1,19 @@
+{
+  "schema": "aoi-math-quiz-template/1",
+  "id": "square-expand",
+  "kind": "symbolic",
+  "prompt": "(x + 1)^2 を展開した式を答えよ。x = {x} でも確かめよ。",
+  "formula": "(x+1)**2",
+  "parameters": {
+    "x": {"sample": {"values": [0, 1, 2]}}
+  },
+  "compute": {
+    "left": "(x + 1)**2",
+    "right": "x**2 + 2*x + 1",
+    "samples": [{"x": 0}, {"x": 1}, {"x": 2}, {"x": -1}]
+  },
+  "tolerance": {"abs": 1e-12, "rel": 1e-12},
+  "response": "expression",
+  "hints": ["(a+b)^2 = a^2 + 2ab + b^2"],
+  "explanation": "展開すると x^2 + 2x + 1。宣言した標本点で左辺と一致する。"
+}

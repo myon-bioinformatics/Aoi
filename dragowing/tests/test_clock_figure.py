@@ -36,9 +36,9 @@ class ClockFigureTests(unittest.TestCase):
         html = dw.figure_fence_html(source)
         self.assertIn(stamp + " Asia/Kathmandu", html)
         self.assertNotIn("<script", html)
-        svg = ElementTree.fromstring(dw.svg_from_data_uri(re.search(r'src="(data:image/svg\+xml,[^"]+)"', html)[1]))
+        svg = ElementTree.fromstring(re.search(r"<svg .*?</svg>", html, re.S)[0])
         self.assertTrue(svg.tag.endswith("svg"))
-        self.assertIn(f'width="{svg.get("width")}" height="{svg.get("height")}" style=', html)   # 📐 intrinsic size on the <img>
+        self.assertEqual((svg.get("viewBox"), svg.get("style")), (f'0 0 {svg.get("width")} {svg.get("height")}', "max-width:100%;height:auto"))
         text = dw.figure_fence_text(source, width=24)
         self.assertIn("2026-12-16\n00:05:59+05:45", text)
         self.assertIn("Asia/Kathmandu", text)

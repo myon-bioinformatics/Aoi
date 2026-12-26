@@ -155,7 +155,7 @@ class PortfolioGradio(unittest.TestCase):
         required = os.getenv("AOI_CHECKED_EQUATIONS") == "1"
         document = root / "docs/chemistry-physics-formulas.md"
         if not document.is_file() or "checked-equation" not in document.read_text(encoding="utf-8"):
-            if required:
+            if required or os.getenv("AOI_CHECKED_EQUATION_FIXTURE") == "1":
                 self.fail("checked-equation candidate is missing from the Portfolio checkout")
             self.skipTest("Portfolio has not integrated the reviewed-equation provider yet")
         code = r"""
@@ -277,6 +277,12 @@ print(json.dumps({"document_equations":21,"document_examples":31,"simulation_equ
                 self.assertEqual(observed['omitted_records'], 0)
                 observations[name]['blueprobe_records'] = len(observed['records'])
         result["blueprobe"] = observations
+        lock = json.loads((root / "vendor.lock.json").read_text(encoding="utf-8"))
+        pinned, = [row for row in lock["files"] if row["destination"] == "vendor/unitcalc.py"]
+        self.assertEqual((pinned["repository"], pinned["source"]),
+                         ("myon-bioinformatics/Aoi", "research/unitcalc.py"))
+        self.assertEqual(pinned["sha256"], result["unitcalc_sha256"])
+        result["unitcalc_source_commit"] = pinned["commit"]
         if required:
             import hashlib
             canonical = Path(__file__).resolve().parents[1] / "research/unitcalc.py"

@@ -35,7 +35,7 @@ on:
       - pythdragoras/pythlib/littlebit_holdout.py
       - scripts/shrink_polars.py
       - mindeps/polars_min.py
-      - docs/polars-feasibility.md
+      - docs/experiments/polars-feasibility.md
       - tests/test_shrink_polars.py
       - pythdragoras/pythlib/propositions.py
   pull_request:

@@ -134,7 +134,7 @@ OLNM forwards the pipeline arguments and exit status to that local source. Its s
 | [`research/`](research/) | Standalone research notes (for example [`research/gpt-r001-score-allocation/`](research/gpt-r001-score-allocation/README.md)) |
 | [`research_loop/`](research_loop/README.md) | Automated exploration and HTML observation that connect several subprojects |
 | [`scripts/`](scripts/) | Repository-level tools (child registry check, distribution build, c001 replay and publication) |
-| [`mindeps/`](mindeps/LIMITS.md) | Opt-in minimal httpx, selectolax and Polars stand-ins with runners; [what they can and cannot replace](mindeps/LIMITS.md), [the Polars record of the historical c001 `load_overlap` experiment](docs/polars-feasibility.md) |
+| [`mindeps/`](mindeps/LIMITS.md) | Opt-in minimal httpx, selectolax and Polars stand-ins with runners; [what they can and cannot replace](mindeps/LIMITS.md), [the Polars record of the historical c001 `load_overlap` experiment](docs/experiments/polars-feasibility.md) |
 | [Historical empty used-surface evidence](docs/evidence/pkgmin-used-surface.json) | requests/tqdm/Bio had no observed project use; [retired experiment](https://github.com/myon-bioinformatics/Aoi/blob/dd864d0b66a841c67f1665782ca033e0377e4b15/pkgmin/LIMITS.md). The general inventory retains the import/declaration regression. |
 | [`distributions/`](distributions/) | Small stdlib cores for the reusable min APIs, copied as files (no bundling); see [docs/distributions.md](docs/distributions.md) |
 | [`vendor/`](vendor/), [`vendor.lock.json`](vendor.lock.json) | Pinned single-file copies from other repositories, verified by hash. Child repositories pin shared tools directly from their original providers |

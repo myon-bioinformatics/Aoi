@@ -27,15 +27,14 @@ def enabled(monkeypatch):
 def research(tmp_path):
     root = tmp_path / "aoi"
     root.mkdir()
-    for folder in ("research_loop", "pythdragoras"):
+    for folder in ("research_loop", "pythdragoras", "pythdragoras/pythlib"):
         (root / folder).mkdir()
-        names = ["exploration.py"] if folder == "research_loop" else ["pythdragoras.py", "__init__.py", "sets.py", "propositions.py"]
-        for name in names:
-            package = folder == "pythdragoras" and name != "pythdragoras.py"
-            rel = Path(folder) / "pythlib" / name if package else Path(folder) / name
-            source, dest = AOI / rel, root / rel
-            dest.parent.mkdir(exist_ok=True)
-            shutil.copyfile(source, dest)
+    for rel in (Path("research_loop/exploration.py"), Path("pythdragoras/pythdragoras.py")):
+        shutil.copyfile(AOI / rel, root / rel)
+    package = Path("pythdragoras/pythlib")
+    # Use the same canonical package scope as the worker's source snapshot.
+    for source in sorted((AOI / package).glob("*.py")):
+        shutil.copyfile(source, root / package / source.name)
     for name in ("uv.lock", "pyproject.toml"):
         shutil.copyfile(AOI / name, root / name)
     cycle = root / "cycles/test"
@@ -65,6 +64,11 @@ def test_snapshot_includes_canonical_package_bytes(research):
     key = "pythdragoras/pythlib/propositions.py"
     before = w.snapshot(research, cycle, "all")["files"]
     assert key in before
+    package = Path("pythdragoras/pythlib")
+    expected = {source.relative_to(AOI).as_posix(): source.read_bytes()
+                for source in (AOI / package).glob("*.py")}
+    assert {name for name in before if name.startswith(package.as_posix() + "/")} == set(expected)
+    assert all((research / name).read_bytes() == data for name, data in expected.items())
     assert not any(name.startswith("pythdragoras/core/") for name in before)
     path = research / key
     path.write_bytes(path.read_bytes() + b"\n# source changed\n")

@@ -30,7 +30,7 @@ from aoi_paths import check_exit, check_lines, load_ssis  # noqa: E402
 
 VIDEO_RED = 51
 VIDEO_BLUE = 49
-SSIS_LATTICE_SHA = "9ddc3cac887bdf247ac2d7546717577e311f215e"
+SSIS_LATTICE_SHA = "195086230f2665e00606fa15400cad97a2bc78bb"
 
 
 def _votes(red_votes: int, blue_votes: int) -> tuple[int, int]:
@@ -254,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help=(
             "SciSeqInfSuites root with ssislib/lattice_brownian_reference.py "
-            f"(optional; barrier forms added after {SSIS_LATTICE_SHA[:8]})"
+            f"(optional; preferred SHA {SSIS_LATTICE_SHA[:8]})"
         ),
     )
     args = parser.parse_args(argv)

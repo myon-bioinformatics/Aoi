@@ -6,7 +6,7 @@ import sys
 import socket
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'research'))
 from compact_bitmask import BitwiseSymbolicSurrogate, CompactRule, FeatureLayout, Part, match_scene
 
 
@@ -95,7 +95,7 @@ class CompactBitmaskTests(unittest.TestCase):
             self.assertEqual([layout.decode(bytes([value])) for value in payload], rows)
 
     def test_no_multiply_or_float_in_core(self):
-        source = Path(__file__).resolve().parents[2] / 'compact_bitmask.py'
+        source = Path(__file__).resolve().parents[1] / 'research' / 'compact_bitmask.py'
         for node in ast.walk(ast.parse(source.read_text())):
             self.assertFalse(isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Mult, ast.Div)))
             self.assertFalse(isinstance(node, ast.Constant) and isinstance(node.value, float))

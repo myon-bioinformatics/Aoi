@@ -26,7 +26,7 @@
 ## 再現
 
 ```sh
-python3 -S research/stave-church/stave_church_math.py --check
+python3 -S research/stave_church_math.py --check
 ```
 
 終了コード 0 は事前登録の命題がすべて通ったこと、1 はどれかが外れたこと。

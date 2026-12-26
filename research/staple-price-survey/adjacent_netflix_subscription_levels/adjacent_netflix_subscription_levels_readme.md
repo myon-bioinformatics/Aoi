@@ -81,7 +81,7 @@ See `_crosscheck_burgerparity.json`.
 ## Files
 
 - `adjacent_netflix_subscription_levels_vertical.csv` (+ `.gz`)
-- `build_netflix_subscription_levels.py`
+- `research/build_netflix_subscription_levels.py`
 - `_build_stats.json` / `_crosscheck_burgerparity.json`
 - `raw/SOURCE.md`, `raw/fromabroad_2020-03-10_lcu_curated.csv`, `raw/apoorvgupta25_Netflix_Prices_Dec2021.csv`
 - `adjacent_netflix_subscription_levels_missing.md`

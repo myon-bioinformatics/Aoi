@@ -31,7 +31,7 @@ jobs:
         {"aoi":["tests/"],"blueprobe":["blueprobe/tests/"],"dragowing":["dragowing/tests/"],
         "nagoyaction":["nagoyaction/tests/"],"pythdragoras":["pythdragoras/tests/"],
         "queryu":["queryu/tests/"],"sakanalytics":["sakanalytics/tests/"],
-        "distributions":["distributions/entries/"],"unitcalc":["research/unitcalc.py"]}
+        "distributions":["distributions/"],"unitcalc":["research/unitcalc.py"]}
 
   vendor-dispatch:
     name: Vendor lock and dispatch
@@ -127,7 +127,7 @@ jobs:
       - run: python -VV
       - name: Compact bitmask contracts without site packages
         if: matrix.lane == 'main' && needs.changes.outputs.run_all != 'false'
-        run: python -S -m unittest discover -s research/compact-bitmask/tests -v
+        run: python -S -m unittest tests/test_compact_bitmask.py tests/test_compact_bitmask_benchmark.py -v
       - name: Measure compact bitmask payload and evaluation
         if: matrix.lane == 'main' && needs.changes.outputs.run_all != 'false'
         run: python -S research/compact_bitmask.py --benchmark

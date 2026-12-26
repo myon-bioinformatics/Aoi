@@ -6,7 +6,7 @@ Values are as published (local currency, PPS, or percent). No FX conversion.
 import csv, gzip, io, json, pathlib
 from collections import defaultdict
 
-HERE = pathlib.Path(__file__).resolve().parent
+HERE = pathlib.Path(__file__).resolve().parent / "staple-price-survey" / "adjacent_subscription_engel_shares"
 RAW = HERE / "raw"
 NAME = "adjacent_subscription_engel_shares"
 COLS = ["country", "date", "year", "variable", "value", "unit", "source", "note", "estimated_value"]

@@ -10,7 +10,7 @@ Layer 19/20案のうち、特徴位置の圧縮と共有ビットを破壊しな
 Aoiルートから:
 
 ```sh
-python -S -m unittest discover -s research/compact-bitmask/tests -v
+python -S -m unittest tests/test_compact_bitmask.py tests/test_compact_bitmask_benchmark.py -v
 python -S research/compact_bitmask.py --benchmark
 ```
 

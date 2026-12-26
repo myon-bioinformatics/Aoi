@@ -10,8 +10,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-HERE = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location('engel_builder', HERE / 'build_subscription_engel_shares.py')
+RESEARCH = Path(__file__).resolve().parents[1] / 'research'
+HERE = RESEARCH / 'staple-price-survey' / 'adjacent_subscription_engel_shares'
+spec = importlib.util.spec_from_file_location('engel_builder', RESEARCH / 'build_subscription_engel_shares.py')
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
 

@@ -25,7 +25,7 @@
 ## 再現
 
 ```sh
-python3 -S research/rocket-build/rocket_build_math.py --check
+python3 -S research/rocket_build_math.py --check
 ```
 
 終了コード 0 は事前登録の命題がすべて通ったこと、1 はどれかが外れたこと。

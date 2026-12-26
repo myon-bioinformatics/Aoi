@@ -4,7 +4,7 @@ import subprocess
 import sys
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1] / 'research'
 
 
 class BenchmarkOptimizationTests(unittest.TestCase):

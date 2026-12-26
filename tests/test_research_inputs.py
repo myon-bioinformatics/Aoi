@@ -1,4 +1,4 @@
-"""Research inputs: food-share classification snapshots, recovered input identity checks and the standalone subscription-pack regressions.
+"""Research inputs: food-share classification snapshots, recovered input identity checks. The subscription-pack regressions are tests/test_subscription_engel_shares.py.
 """
 
 import copy
@@ -8,7 +8,6 @@ import importlib.util
 import io
 import json
 import re
-import runpy
 import shutil
 import tempfile
 import unittest
@@ -244,10 +243,6 @@ def test_synthetic_archive_has_only_classified_preserved_synthetic_members():
         assert seen == set(archive.namelist()) - {"README.txt", "MANIFEST.json"}
         assert game_files == 162 and game_records == 110016
 
-
-_PACK = (Path(__file__).resolve().parents[1] / 'research' / 'staple-price-survey'
-         / 'adjacent_subscription_engel_shares')
-EvidenceTests = runpy.run_path(str(_PACK / 'test_subscription_engel_shares.py'))['EvidenceTests']
 
 
 # ==== saved

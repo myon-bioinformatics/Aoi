@@ -4472,12 +4472,17 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
                        if unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") and c != "\u200d"
                        else c for c in str(value))
 
+    table_lines: set[int] = set()
+
     def table(headers, rows):
         headers = tuple(map(literal, headers))
         rows = [tuple(literal(num(v)) for v in row) for row in rows]
         # 📏 fit is judged by the table ascii_artist draws: its top border is one cell per character
         drawn = ascii_artist.render_table(rows, headers=headers, style="single").splitlines() if ascii_artist is not None else []
         if drawn and len(drawn[0]) <= width:
+            # The table owner's emoji-aware widths differ from display_width.
+            # Do not rewrap its already-fitting rows with the box metric.
+            table_lines.update(range(len(lines), len(lines) + len(drawn)))
             lines.extend(drawn)
         else:
             lines.append(" | ".join(headers))
@@ -4777,8 +4782,9 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
     lines = [literal(line) for line in lines]
     if ascii_artist is not None:
         # A wide label or a wide matrix is wrapped by the existing owner, not truncated.
-        lines = [ascii_artist.generate_box(line, width=width, padding=0) if cells(line) > width else line
-                 for line in lines]
+        lines = [ascii_artist.generate_box(line, width=width, padding=0)
+                 if index not in table_lines and cells(line) > width else line
+                 for index, line in enumerate(lines)]
     return "\n".join(lines) + "\n"
 
 

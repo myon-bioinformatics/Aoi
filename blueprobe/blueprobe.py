@@ -776,21 +776,40 @@ _TYPE_HINTS = {
     "profilepage": "portfolio_profile", "person": "portfolio_profile",
 }
 _MIN_TEXT = 20
+# Internal URN leaked into visible text (BlueProbe #175); code/pre are exempt.
+_URN_IN_TEXT = re.compile(r"(?a:\b)urn:[A-Za-z0-9][A-Za-z0-9-]*:[^\s<>\"']+", re.IGNORECASE)
+# Internal dotted function signature leaked into visible text (#175 item 2).
+_FUNC_SIG_IN_TEXT = re.compile(r"\b[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){1,3}\(\)", re.ASCII)
 # Bare landmarks shared by several presets; a match through them alone is a fallback.
 _LANDMARK_PARTS = {"main", "[role='main']", "#main", "#content"}
 
 
-def _visible_text(node: _Element) -> str:
+def _visible_text(node: _Element, *, prose_parts: list[str] | None = None) -> str:
     parts: list[str] = []
 
-    def walk(current: _Element) -> None:
+    def walk(current: _Element, prose: list[str] | None) -> None:
+        closed_details = current.tag == "details" and "open" not in current.attributes
         for child in current.children:
             if isinstance(child, _TextNode):
                 parts.append(child.data)
+                if prose is not None and not closed_details:
+                    prose.append(child.data)
             elif child.tag not in _SKIP_TEXT or (child.tag == "template" and _shadow_mode(child)):
-                walk(child)
+                if prose is None:
+                    walk(child, None)
+                    continue
+                hidden = (child.tag in _CONTENT_NONBODY or _is_hidden_element(child)
+                          or (closed_details and child.tag != "summary"))
+                exempt = child.tag in {"code", "pre"}
+                boundary = not hidden and (exempt or child.tag in _CONTENT_BLOCKS
+                                           or child.tag in {"br", "details", "summary"})
+                if boundary:
+                    prose.append(" ")
+                walk(child, None if hidden or exempt else prose)
+                if boundary:
+                    prose.append(" ")
 
-    walk(node)
+    walk(node, prose_parts)
     return normalize("".join(parts))
 
 
@@ -904,8 +923,13 @@ def classify_document(html: str) -> DocumentClassification:
         return result
     tree = HtmlTree(html)
     elements = list(_walk_elements(tree.root))
-    body_text = _visible_text(tree.root)
+    prose_parts: list[str] = []
+    body_text = _visible_text(tree.root, prose_parts=prose_parts)
     result["text_chars"] = len(body_text)
+    if _URN_IN_TEXT.search("".join(prose_parts)):
+        result["signals"].append("internal_urn_in_visible_text")
+    if _FUNC_SIG_IN_TEXT.search("".join(prose_parts)):
+        result["signals"].append("internal_function_in_visible_text")
 
     classes = [name for node in elements for name in (node.attributes.get("class") or "").split()]
     hashed = sum(1 for name in classes if _is_hashed_class(name))
@@ -2204,6 +2228,15 @@ def _svg_reference(node, attr, raw, *, base_uncertain):
     return None, ident
 
 
+def _saved_records(text, max_records, label="HTML"):
+    """Check one saved document and its positive record cap; return its bounded record list."""
+    if type(max_records) is not int or max_records < 1:
+        raise ValueError("max_records must be a positive integer")
+    if not isinstance(text, str) or len(text.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
+        raise ValueError(f"saved {label} exceeds byte limit")
+    return _BoundedObservationRecords(max_records)
+
+
 def _resource_input(html, max_records):
     if not isinstance(html, str):
         raise ValueError("HTML must be a string of at most 2 MiB")
@@ -2365,6 +2398,27 @@ def _read_saved_dom(path: Path) -> tuple[str, str | None]:
     return _capture_html(snapshot), snapshot.get("url")
 
 
+def _saved_dom_report(name, args, observe, show_text, *, ensure_ascii):
+    """📥→📤 One saved-DOM subcommand: read ``args.path``, observe ``(html, url)``, print the report.
+
+    An explicit ``--url`` must agree with a capture's own URL. Returns the report, or None after
+    one ``<name>: <error>`` line on stderr (the caller exits 2)."""
+    try:
+        html, captured_url = _read_saved_dom(args.path)
+        url = getattr(args, "url", None)
+        if url is not None and captured_url is not None and url != captured_url:
+            raise ValueError("explicit URL conflicts with saved capture URL")
+        report = observe(html, captured_url if url is None else url)
+    except (OSError, ValueError, RecursionError) as error:
+        print(f"{name}: {error}", file=sys.stderr)
+        return None
+    if args.format != "text":
+        _print_report(report, args.format, ensure_ascii=ensure_ascii, indent=1)
+    else:
+        show_text(report)
+    return report
+
+
 def _references_main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="blueprobe.py references", description="Observe explicit saved DOM ID references offline")
     ap.add_argument("path", type=Path, help="HTML/SVG or btk-browser-dom/1 / html-snapshot/1 JSON")
@@ -2372,15 +2426,8 @@ def _references_main(argv=None) -> int:
     ap.add_argument("--max-records", type=int, default=5000)
     ap.add_argument("--strict", action="store_true", help="Require nonempty, complete and resolved static ID references with no ID anomalies")
     args = ap.parse_args(argv)
-    try:
-        html, url = _read_saved_dom(args.path)
-        report = _references_observe(html, url, max_records=args.max_records)
-    except (OSError, ValueError, RecursionError) as error:
-        print(f"references: {error}", file=sys.stderr)
-        return 2
-    if args.format != "text":
-        _print_report(report, args.format, ensure_ascii=True, indent=1)
-    else:
+
+    def show_text(report):
         print(f"{report['status']}: IDs {report['id_declarations']}, references {report['references']}, "
               f"omitted {report['omitted_records']}, skipped descendants {report['skipped_descendants']}")
         for status, count in sorted(report["counts"].items()):
@@ -2389,6 +2436,10 @@ def _references_main(argv=None) -> int:
             if row["status"] != "resolved":
                 print(f"  [{row['status']}] node {row['node']} {row['tag']} {row['attribute']} "
                       f"{ascii(row['target'])} ({row['target_count']} targets)")
+    report = _saved_dom_report("references", args, lambda html, url: _references_observe(
+        html, url, max_records=args.max_records), show_text, ensure_ascii=True)
+    if report is None:
+        return 2
     failed = (not report["complete"] or report["references"] == 0
               or any(status != "resolved" for status in report["counts"]))
     return int(args.strict and failed)
@@ -2789,10 +2840,8 @@ def _assets_main(argv=None) -> int:
     ap.add_argument("--max-records", type=int, default=5000)
     ap.add_argument("--strict", action="store_true", help="Require complete, nonempty and declared asset observations")
     args = ap.parse_args(argv)
-    try:
-        html, captured_url = _read_saved_dom(args.path)
-        if args.url is not None and captured_url is not None and args.url != captured_url:
-            raise ValueError("explicit URL conflicts with saved capture URL")
+
+    def observe(html, url):
         declared = None
         if args.manifest is not None:
             with args.manifest.open("rb") as stream:
@@ -2802,14 +2851,9 @@ def _assets_main(argv=None) -> int:
             declared = _read_data(data)
             if not isinstance(declared, list):
                 raise ValueError("asset inventory must be a JSON or TOON array")
-        report = _assets_observe(html, args.url if args.url is not None else captured_url,
-                                 declared_urls=declared, max_records=args.max_records)
-    except (OSError, ValueError, RecursionError) as error:
-        print(f"assets: {error}", file=sys.stderr)
-        return 2
-    if args.format != "text":
-        _print_report(report, args.format, ensure_ascii=True, indent=1)
-    else:
+        return _assets_observe(html, url, declared_urls=declared, max_records=args.max_records)
+
+    def show_text(report):
         print(f"{report['status']}: references={report['references']} "
               f"inventory={report['declared_count']} omitted={report['omitted_records']}")
         for status, count in sorted(report["counts"].items()):
@@ -2818,6 +2862,9 @@ def _assets_main(argv=None) -> int:
             if row["status"] != "declared":
                 print(f"  [{row['status']}] node {row['node']} {row['tag']} "
                       f"{row['attribute']} {ascii(row['raw'])}")
+    report = _saved_dom_report("assets", args, observe, show_text, ensure_ascii=True)
+    if report is None:
+        return 2
     failed = (not report["complete"] or not report["references"] or not report["inventory_supplied"]
               or any(status != "declared" for status in report["counts"]))
     return int(bool(args.strict and failed))
@@ -2930,22 +2977,15 @@ def _marks_main(argv=None) -> int:
     ap.add_argument("--max-records", type=int, default=1000)
     ap.add_argument("--format", choices=_FORMATS, default="text")
     args = ap.parse_args(argv)
-    try:
-        html, captured_url = _read_saved_dom(args.path)
-        if args.url is not None and captured_url is not None and args.url != captured_url:
-            raise ValueError("explicit URL conflicts with saved capture URL")
-        report = _marks_observe(html, url=args.url if args.url is not None else captured_url, max_records=args.max_records)
-    except (OSError, ValueError, RecursionError) as error:
-        print(f"marks: {error}", file=sys.stderr)
-        return 2
-    if args.format != "text":
-        _print_report(report, args.format, ensure_ascii=False, indent=1)
-    else:
+
+    def show_text(report):
         print(f"{report['status']}: records={len(report['records'])} omitted={report['omitted_records']}")
         for row in report["records"]:
             detail = row.get("text") or row.get("hooks") or row.get("attributes") or row.get("role") or ""
             print(f"[{row['kind']}] {row['path']} {detail}")
-    return 0
+    report = _saved_dom_report("marks", args, lambda html, url: _marks_observe(
+        html, url=url, max_records=args.max_records), show_text, ensure_ascii=False)
+    return 2 if report is None else 0
 
 
 # ──── readable saved content ────
@@ -3130,22 +3170,16 @@ def _content_main(argv=None) -> int:
     ap.add_argument("--format", choices=_FORMATS, default="text")
     ap.add_argument("--strict", action="store_true", help="Require nonempty selected body text and no omitted records")
     args = ap.parse_args(argv)
-    try:
-        html, captured_url = _read_saved_dom(args.path)
-        if args.url is not None and captured_url is not None and args.url != captured_url:
-            raise ValueError("explicit URL conflicts with saved capture URL")
-        report = _content_observe(html, url=args.url if args.url is not None else captured_url,
-                                  selector=args.selector, max_records=args.max_records)
-    except (OSError, ValueError, RecursionError) as error:
-        print(f"content: {error}", file=sys.stderr)
-        return 2
-    if args.format != "text":
-        _print_report(report, args.format, ensure_ascii=False, indent=1)
-    else:
+
+    def show_text(report):
         print(f"{report['status']}: scopes={report['scope_count']} records={len(report['records'])} "
               f"omitted={report['omitted_records']}")
         for row in report["records"]:
             print(f"[{row['kind']}] scope={row['scope']} node={row['node']} {row['text']}")
+    report = _saved_dom_report("content", args, lambda html, url: _content_observe(
+        html, url=url, selector=args.selector, max_records=args.max_records), show_text, ensure_ascii=False)
+    if report is None:
+        return 2
     return int(bool(args.strict and not report["complete"]))
 
 
@@ -3312,12 +3346,8 @@ def _scripts_observe(html: str, *, max_records: int = 5000) -> dict:
     extra copies. Missing input stays an error. This does not fetch, execute,
     or decide that a script is unused.
     """
-    if type(max_records) is not int or max_records < 1:
-        raise ValueError("max_records must be a positive integer")
-    if not isinstance(html, str) or len(html.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
-        raise ValueError("saved HTML exceeds byte limit")
+    bounded = _saved_records(html, max_records)
     tree = HtmlTree(html)
-    bounded = _BoundedObservationRecords(max_records)
     src_nodes: dict[str, list[int]] = {}
     scripts = inline = external = inline_bytes = 0
     for node_index, node in enumerate(_walk_elements(tree.root)):
@@ -3377,21 +3407,16 @@ def _scripts_main(argv=None) -> int:
     ap.add_argument("--format", choices=_FORMATS, default="text")
     ap.add_argument("--max-records", type=int, default=5000)
     args = ap.parse_args(argv)
-    try:
-        html, _url = _read_saved_dom(args.path)
-        report = _scripts_observe(html, max_records=args.max_records)
-    except (OSError, ValueError, RecursionError) as error:
-        print(f"scripts: {error}", file=sys.stderr)
-        return 2
-    if args.format != "text":
-        _print_report(report, args.format, ensure_ascii=True, indent=1)
-    else:
+
+    def show_text(report):
         print(f"{report['status']}: scripts={report['scripts']} inline={report['inline']} "
               f"external={report['external']} inline_bytes={report['inline_bytes']} "
               f"duplicate_src_extra={report['duplicate_src_extra']} omitted={report['omitted_records']}")
         for row in report["duplicates"]:
             print(f"  duplicate src {row['src']!r}: {row['count']}")
-    return 0
+    report = _saved_dom_report("scripts", args, lambda html, _url: _scripts_observe(
+        html, max_records=args.max_records), show_text, ensure_ascii=True)
+    return 2 if report is None else 0
 
 
 # --- hygiene: CSS / HTML / inline-script facts for audit-time regressions (#737). Facts only; no verdict. ---
@@ -3495,10 +3520,7 @@ def observe_css_hygiene(html_or_css: str, *, max_records: int = 5000) -> dict:
     judged an error. Comments are ignored for structural scanning; keyframe identity retains every
     source character, including comments and whitespace. Formatting-only differences are not grouped.
     """
-    if type(max_records) is not int or max_records < 1:
-        raise ValueError("max_records must be a positive integer")
-    if not isinstance(html_or_css, str) or len(html_or_css.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
-        raise ValueError("saved HTML/CSS exceeds byte limit")
+    bounded = _saved_records(html_or_css, max_records, "HTML/CSS")
     is_html = html_or_css.lstrip().startswith("<")
     if is_html:
         tree = HtmlTree(html_or_css)
@@ -3506,7 +3528,6 @@ def observe_css_hygiene(html_or_css: str, *, max_records: int = 5000) -> dict:
                   if node.tag == "style" and not any(a.tag == "template" for a in _ancestors(node))]
     else:
         sheets = [html_or_css]
-    bounded = _BoundedObservationRecords(max_records)
     seen: dict[tuple, list[int]] = {}
     layered: dict[str, set] = {}
     unlayered: dict[str, list[int]] = {}
@@ -3592,12 +3613,8 @@ def observe_html_hygiene(html: str, *, max_records: int = 5000) -> dict:
     ``alt=""`` and missing ``alt``. ``head``: description, ``og:*``, ``twitter:card``, canonical and
     theme-color as name→count, values not kept. Template content is skipped.
     """
-    if type(max_records) is not int or max_records < 1:
-        raise ValueError("max_records must be a positive integer")
-    if not isinstance(html, str) or len(html.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
-        raise ValueError("saved HTML exceeds byte limit")
+    bounded = _saved_records(html, max_records)
     tree = HtmlTree(html)
-    bounded = _BoundedObservationRecords(max_records)
     titles, landmarks, head = [], Counter(), Counter()
     buttons = untyped = 0
     images = Counter()
@@ -3679,12 +3696,8 @@ def observe_inline_scripts(html: str, *, max_records: int = 5000) -> dict:
     ``rounded`` true when its value expression contains ``.toFixed(`` or ``Math.round(``. Regex reading of
     comment-stripped source, so string contents can match; the code is not executed or parsed as JS.
     """
-    if type(max_records) is not int or max_records < 1:
-        raise ValueError("max_records must be a positive integer")
-    if not isinstance(html, str) or len(html.encode("utf-8")) > _REFERENCE_HTML_LIMIT:
-        raise ValueError("saved HTML exceeds byte limit")
+    bounded = _saved_records(html, max_records)
     tree = HtmlTree(html)
-    bounded = _BoundedObservationRecords(max_records)
     helpers: dict[str, list[int]] = {}
     modules = writes = unrounded = 0
     for index, node in enumerate(n for n in _walk_elements(tree.root) if n.tag == "script" and "src" not in n.attributes):

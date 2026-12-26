@@ -434,6 +434,69 @@ def test_csr_empty_shell_is_client_rendered_not_a_false_match(html):
     assert "empty_app_shell" in result["signals"]
 
 
+def test_internal_urn_in_visible_text_is_signalled_but_code_is_exempt():
+    leaked = classify_document(
+        "<main><p>申請者 urn:portfolio:document-field:applicantName を入力してください。</p></main>")
+    assert "internal_urn_in_visible_text" in leaked["signals"]
+    in_code = classify_document(
+        "<main><p>識別子の例です。</p><code>urn:portfolio:document-field:applicantName</code></main>")
+    assert "internal_urn_in_visible_text" not in in_code["signals"]
+
+
+def test_internal_function_signature_in_visible_text_is_signalled_but_code_is_exempt():
+    leaked = classify_document(
+        "<main><p>pswlib.pyramid_sort_wave.pyramid_sort_wave_html() で描画します。</p></main>")
+    assert "internal_function_in_visible_text" in leaked["signals"]
+    # ASCII identifier boundaries must not require spaces in Japanese prose.
+    for markup, expected in (
+        ("<p>実装はpyramid_sort_wave_ffss.run_experiment()である</p>", True),
+        ("<p>実装はtetris_board_ffss.record_playback()です</p>", True),
+        ("<p>実装はtetris_board_ffss.<strong>record_playback()</strong>です</p>", True),
+        ("<p>実装はrecord_playback()です</p>", False),
+        ("<p>実装はtetris_board_ffss.</p><p>record_playback()です</p>", False),
+        ("<p><span hidden>tetris_board_ffss.record_playback()</span>です</p>", False),
+    ):
+        assert ("internal_function_in_visible_text" in classify_document(markup)["signals"]) is expected, markup
+    in_code = classify_document(
+        "<main><p>呼び出し例です。</p><code>tetris_board_ffss.record_playback()</code></main>")
+    assert "internal_function_in_visible_text" not in in_code["signals"]
+
+
+def test_internal_urn_static_text_boundaries_and_hidden_subtrees():
+    signal = "internal_urn_in_visible_text"
+    urn = "urn:portfolio:document-field:applicantName"
+    cases = (
+        # Only the identifier boundary is ASCII; Unicode whitespace still terminates a URN.
+        (f"<p>申請者{urn}を入力してください。</p>", True),
+        (f"<p>識別子{urn.upper()}です。</p>", True),
+        ("<p>申請者u<span>rn:</span>portfolio:document-field:applicantName</p>", True),
+        (f"<p>x{urn}</p>", False),
+        (f"<p>_{urn}</p>", False),
+        (f"<p>9{urn}</p>", False),
+        ("<p>burn:portfolio:field:abc</p>", False),
+        ("<p>urn:portfolio:</p>", False),
+        ("<p>urn:portfolio:\u3000</p>", False),
+        ("<p>urn:portfolio:\u00a0</p>", False),
+        ("<p>u<span>rn:</span>portfolio:document-field:applicantName</p>", True),
+        ("<p>urn:<strong>portfolio</strong>:document-field:applicantName</p>", True),
+        (f"<div><template shadowrootmode='open'><p>{urn}</p></template></div>", True),
+        (f"<details open><summary>例</summary><p>{urn}</p></details>", True),
+        (f"<details><summary>{urn}</summary><p>例</p></details>", True),
+        (f"<p><span aria-hidden='true'>{urn}</span></p>", True),
+        (f"<p><span hidden>{urn}</span></p>", False),
+        (f"<p><span style='display: none'>{urn}</span></p>", False),
+        (f"<details><summary>例</summary><p>{urn}</p></details>", False),
+        (f"<details><summary>例</summary>{urn}</details>", False),
+        (f"<template><p>{urn}</p></template>", False),
+        (f"<head><title>{urn}</title></head><main>例</main>", False),
+        ("<p>urn:</p><p>portfolio:document-field:applicantName</p>", False),
+        ("<p>urn:<code>example</code>portfolio:document-field:applicantName</p>", False),
+    )
+    for markup, expected in cases:
+        result = classify_document(markup)
+        assert (signal in result["signals"]) is expected, markup
+
+
 def test_short_static_page_without_shell_is_insufficient_and_empty_is_empty():
     assert classify_document("<p>hi</p>")["status"] == "insufficient"
     assert classify_document("   ")["status"] == "empty"

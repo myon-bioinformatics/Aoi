@@ -100,33 +100,18 @@ def test_no_vendor_dispatch_job_remains():
 
 def _assert_sentinel_gate(job):
     # 🐺 Err-o-RoadRunner watches each version's one suite run; 🎭 NagoyAction gates the declared propositions on its observation.
-    deps, facts = ".test-deps/sentinel", "reports/sentinel/sentinel-facts.json"
+    # The wiring itself (fetch → exact command → gate) is the parent's fleet_check.sentinel_gate; here: this lane's values.
+    deps = ".test-deps/sentinel"
     suite = 'uv run --locked --python "${{ matrix.python }}" pytest -q --require-blueprobe-lab-integration --junitxml=reports/junit.xml'
-    observed = "        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}"
+    wired = fleet.sentinel_gate(job, suite, timeout=180, silence=60, deps=deps, observation="reports/sentinel",
+                                junit="reports/junit.xml", runner="python")  # default --exit-mode child: the exit code is pytest's
     steps = job.split("\n      - ")
-    run = next(i for i, step in enumerate(steps) if "          " + suite in step.splitlines())
-    def folded(step):  # the folded run block: its lines up to the first shallower one (env: follows the suite step)
-        lines = step.split("        run: >-\n", 1)[1].splitlines()
-        end = next((i for i, line in enumerate(lines) if not line.startswith("          ")), len(lines))
-        return " ".join(line.strip() for line in lines[:end])
-    assert folded(steps[run]) == (  # default --exit-mode child: the step's exit code is pytest's
-        f"python {deps}/erroroadrunner/erroroadrunner.py run --timeout 180 --summary"
-        f" --junit reports/junit.xml --report-json reports/sentinel/sentinel.json --facts-json {facts}"
-        ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
-        f' --expect "keeps_talking=longest_silence_seconds < 60" -- {suite}')
+    run = steps.index(wired["run"])
     # 🧩 The parent's shared action fetches the five providers from main, runs role-report and keeps the observation
-    # (its contents are pinned by the parent's tests); here: where it is called, with which inputs, under which condition.
+    # (its contents are pinned by the parent's tests); here: once, unconditional, before the suite, gated right after it.
     shared = "        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/sentinel@main"
-    declared = lambda step: [line for line in step.splitlines() if line.strip() and not line.startswith("      #")]
-    fetch = ["name: Fetch the sentinel and its gate providers", shared,
-             "        with:", "          stage: fetch", f"          path: {deps}"]
-    assert [declared(step) for step in steps[:run] if shared in step] == [fetch]  # once, unconditional, before the wrapped suite
-    assert declared(steps[run + 1]) == [  # no continue-on-error: a failed proposition fails the job
-        "name: Gate and preserve the suite observation", observed, shared,
-        "        with:", "          stage: gate", f"          path: {deps}", "          observation: reports/sentinel",
-        "          scope: ${{ github.run_id }}/attempt-${{ github.run_attempt }}/py${{ matrix.python }}",
-        # junit-py* ではない: 収集側の expected-reports と artifact-pattern はそのまま。
-        "          artifact: sentinel-py${{ matrix.python }}"]
+    assert [step for step in steps[:run] if shared in step] == [wired["fetch"]] and steps[run + 1] == wired["gate"]
+    assert "if:" not in wired["fetch"] and "continue-on-error" not in wired["fetch"]
     assert job.count(shared) == 2 and f"path: {deps}/" not in job  # no provider is fetched beside the shared action
     raw = steps[run + 2]
     assert raw.startswith("name: Preserve JUnit report\n        if: always()\n") and "          path: reports/junit.xml\n" in raw
@@ -151,7 +136,7 @@ def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job():
             (fetch, "          stage: fetch\n          path: .test-deps/other\n"),
             ("      - name: Fetch the sentinel and its gate providers\n", "      - name: Fetch the sentinel and its gate providers\n        if: runner.os == 'Linux'\n"),
             (fetch, fetch.replace("stage: fetch", "stage: gate")),
-            ("--junitxml=reports/junit.xml\n        env:", "--junitxml=reports/junit.xml || true\n        env:"),
+            ("--junitxml=reports/junit.xml\n      # 🎭", "--junitxml=reports/junit.xml || true\n      # 🎭"),
             ("actions/sentinel@main\n        with:\n          stage: gate", "actions/sentinel@v1\n        with:\n          stage: gate"),
             ("actions/sentinel@main\n        with:\n          stage: fetch", "actions/sentinel@v1\n        with:\n          stage: fetch")):
         mutated = job.replace(old, new)

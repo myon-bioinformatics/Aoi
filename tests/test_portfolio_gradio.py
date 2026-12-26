@@ -585,6 +585,80 @@ print(json.dumps(results))
                 output.parent.mkdir(parents=True, exist_ok=True)
                 output.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
+    @unittest.skipUnless(os.getenv("AOI_FACE_PROVIDER"), "requires the reviewed shared header provider")
+    def test_shared_header_flat_solid_across_pages(self):
+        """Exercise the real provider before Portfolio adopts it; keep Gradio host unchanged."""
+        import btk
+        from playwright.sync_api import expect, sync_playwright
+
+        provider = Path(os.environ["AOI_FACE_PROVIDER"]).resolve()
+        self.assertTrue((provider / "pysaiyanweboo.py").is_file())
+        clean_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        code = (
+            "from pysaiyanweboo import add_back_nav, page_document\n"
+            "from pathlib import Path\n"
+            "import sys\n"
+            "out = Path(sys.argv[1])\n"
+            "for file, title in (('index.html', '一'), ('two.html', '二')):\n"
+            "    spec = {'schema': 'pswb-page/1', 'title': title, 'theme': 'auto', "
+            "'description': '共通ヘッダー検証', 'blocks': [{'type': 'heading', 'text': title}]}\n"
+            "    (out / file).write_text(add_back_nav(page_document(spec), "
+            "'myon-bioinformatics/Aoi', chrome=True), encoding='utf-8')\n"
+        )
+        with tempfile.TemporaryDirectory(prefix="aoi-shared-face-") as temporary:
+            subprocess.run([sys.executable, "-S", "-c", code, temporary], cwd=provider,
+                           env=clean_env, timeout=30, check=True)
+            with btk.serve_static(temporary) as origin, sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=os.getenv("AOI_CHROME"))
+                try:
+                    for width in (320, 1280):
+                        for theme in ("light", "dark"):
+                            with self.subTest(width=width, theme=theme):
+                                page = browser.new_page(viewport={"width": width, "height": 900},
+                                                        color_scheme=theme, service_workers="block")
+                                try:
+                                    page.goto(origin + "/index.html")
+                                    page.wait_for_selector(".ui-chrome[data-js]")
+                                    gaze = page.locator(".ui-chrome .ui-gaze")
+                                    expect(gaze).to_have_count(1)
+                                    expect(gaze).to_be_visible()
+                                    expect(gaze.locator(".ui-face-eyes")).to_have_count(1)
+                                    solid = gaze.locator(".ui-gaze-solid")
+                                    expect(solid).to_be_hidden()
+                                    page.click('.ui-chrome [data-menu="settings"] > summary')
+                                    row = page.locator(".ui-chrome [data-chrome-face]")
+                                    style = row.locator("[data-chrome-face-style]")
+                                    expect(style).to_be_visible()
+                                    expect(style).to_have_value("flat")
+                                    style.select_option("solid")
+                                    expect(solid).to_be_visible()
+                                    row.get_by_label("部位", exact=True).select_option("head")
+                                    row.get_by_label("部位の色").fill("#ffa500")
+                                    light = solid.locator(".ui-face-light > :first-child")
+                                    self.assertEqual(light.evaluate("e => getComputedStyle(e).fill"), "rgb(255, 165, 0)")
+                                    self.assertEqual(page.evaluate('localStorage.getItem("pswb-face-style")'), "solid")
+                                    page.goto(origin + "/two.html")
+                                    page.wait_for_selector(".ui-chrome[data-js]")
+                                    expect(solid).to_be_visible()
+                                    self.assertEqual(light.evaluate("e => getComputedStyle(e).fill"), "rgb(255, 165, 0)")
+                                    page.click('.ui-chrome [data-menu="settings"] > summary')
+                                    expect(style).to_have_value("solid")
+                                    style.select_option("flat")
+                                    expect(solid).to_be_hidden()
+                                    head = gaze.locator("svg > .ui-face-head")
+                                    self.assertEqual(head.evaluate("e => getComputedStyle(e).fill"), "rgb(255, 165, 0)")
+                                    self.assertIsNone(page.evaluate('localStorage.getItem("pswb-face-style")'))
+                                    row.get_by_role("button", name="すべて既定に").click()
+                                    self.assertEqual(head.evaluate("e => getComputedStyle(e).fill"), "rgb(253, 230, 138)")
+                                    page.reload()
+                                    page.wait_for_selector(".ui-chrome[data-js]")
+                                    expect(solid).to_be_hidden()
+                                    expect(gaze).to_be_visible()
+                                finally:
+                                    page.close()
+                finally:
+                    browser.close()
+
     def test_manuscript_and_editor(self):
         from btklib.page_text import page_text
         from playwright.sync_api import expect, sync_playwright

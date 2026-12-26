@@ -131,7 +131,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: 1b0687778467147615eb5e2558cd032167d3728d
+          ref: 8e929d953126378b6400f991f6281a03b1c4b7d6
           path: .test-deps/lab
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -148,7 +148,7 @@ jobs:
           stage: fetch
           path: .test-deps/sentinel
       - name: Verify dependency checkouts and canonical QueRyu source
-        run: python scripts/ci_checks.py verify-checkouts --aoi-sha "${{ needs.resolve-vendor.outputs.sha }}" --lab-sha "1b0687778467147615eb5e2558cd032167d3728d" --queryu-sha "${{ needs.resolve-vendor.outputs.queryu_sha }}"
+        run: python scripts/ci_checks.py verify-checkouts --aoi-sha "${{ needs.resolve-vendor.outputs.sha }}" --lab-sha "8e929d953126378b6400f991f6281a03b1c4b7d6" --queryu-sha "${{ needs.resolve-vendor.outputs.queryu_sha }}"
       - run: python -m compileall -q -x '\.test-deps' .
       - name: Run test suite with JUnit XML
         # 🐺 A hang is stopped at 180 s, before the 10-minute job limit, with its last words kept; the exit code is pytest's.

@@ -440,7 +440,7 @@ Reparsing the same source text any number of times makes no new GETs. Normal NPB
 ### Reproducing offline integration with MAKIMONO
 
 CI's `test` job runs the full suite on Python 3.12 and 3.15 with
-`--require-blueprobe-lab-integration`. It checks out verified MAKIMONO commit `1b0687778467147615eb5e2558cd032167d3728d`
+`--require-blueprobe-lab-integration`. It checks out verified MAKIMONO commit `8e929d953126378b6400f991f6281a03b1c4b7d6`
 into `.test-deps/lab` and adds the checkout root to `PYTHONPATH`. The checkout
 check verifies the MAKIMONO commit; the fixtures check the public module and
 underlying function origins. All calls use the canonical `makimono.py` public API.
@@ -454,7 +454,7 @@ Run from this repository's root. Checkouts are prepared before the offline tests
 ```bash
 mkdir -p .test-deps
 git clone --branch main https://github.com/myon-bioinformatics/MAKIMONO.git .test-deps/lab
-git -C .test-deps/lab checkout 1b0687778467147615eb5e2558cd032167d3728d
+git -C .test-deps/lab checkout 8e929d953126378b6400f991f6281a03b1c4b7d6
 git clone --branch main https://github.com/myon-bioinformatics/QueRyu.git .test-deps/queryu
 export AOI_LAB_SOURCE_ROOT="$PWD/.test-deps/lab"
 export PYTHONPATH="$PWD/.test-deps/queryu:$AOI_LAB_SOURCE_ROOT"
@@ -466,8 +466,8 @@ import makimono
 root = Path(os.environ['AOI_LAB_SOURCE_ROOT']).resolve()
 assert Path(makimono.__file__).resolve() == root / 'makimono.py'
 for name, relative in {
-    'extract': 'makimonolib/adapters/html_snapshot.py',
-    'inspect_css': 'makimonolib/adapters/css_inspect.py',
+    'extract': 'makimonolib/html_snapshot.py',
+    'inspect_css': 'makimonolib/css_inspect.py',
     'extract_snapshot': 'makimonolib/source_access.py',
 }.items():
     assert Path(getattr(makimono, name).__code__.co_filename).resolve() == root / relative

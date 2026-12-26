@@ -1,6 +1,5 @@
 """Synthetic fixtures only. Exhaustion is independent of the constraint model."""
-import importlib.util
-import json, random, subprocess, sys
+import json, random, sys
 from dataclasses import replace; from importlib.util import find_spec; from itertools import product; from pathlib import Path
 
 import pytest
@@ -18,7 +17,7 @@ _toon = _cli_args.load_vendored('sakanalytics_json_structure', Path(__file__).re
 requires_solver = pytest.mark.skipif(find_spec('ortools') is None,
     reason='install npb/season-requirements.txt for exact simulator tests')
 
-from sakalib.season_simulator import (Game, Rules, Snapshot, baseline_probabilities,
+from sakalib.season_simulator import (Game, Rules, Snapshot,
     calendar_games, crossing_events, forecast, magic_events, ranking, snapshot)
 from sakalib.season_exact import qualification, solve, title_magic
 def rule(members=('A', 'B', 'C'), central=True, slots=2, previous=None):

@@ -5,8 +5,6 @@ import sys
 import unittest
 from pathlib import Path
 
-from sakanalytics import main
-
 
 class NumericCliAfterSignalTransfer(unittest.TestCase):
     def test_numeric_commands_still_work(self):

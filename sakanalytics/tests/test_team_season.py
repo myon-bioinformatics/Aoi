@@ -462,7 +462,6 @@ def test_streaks_ties_break_both():
 
 
 def test_boundary_features_by_hand():
-    from sakalib.team_season import boundary_features
     teams = {**TEAMS, "c": {"name": "広島", "league": "C"}}
     # 4球団（セ）+ 交流戦1試合。d は c に2勝、t に1敗、g に1勝。最終順位は勝率で決まる
     rows = [("2024-04-01", "d", "c", 3, 1), ("2024-04-02", "c", "d", 0, 2), ("2024-04-03", "t", "d", 5, 1),

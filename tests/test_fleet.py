@@ -489,5 +489,6 @@ def test_published_ffss_gallery_reuses_frozen_records(tmp_path):
     guide = load_vendored("dragowing_json_structure", "vendor/ironmate/ironlib/json_structure.py").parse_toon((ROOT / "docs" / "guide.page.toon").read_text(encoding="utf-8"))
     demos = guide["blocks"][1]["tabs"][2]["blocks"]
     section = next(block for block in demos if block["type"] == "section")
-    assert [block["src"] for block in section["blocks"] if block["type"] == "image"] == [
-        f"./demos/ffss/{name}.svg" for name in expected]
+    gallery, = [block for block in section["blocks"] if block["type"] == "gallery"]
+    assert [(item["title"], item["src"], item["href"]) for item in gallery["items"]] == [
+        (f"FFSS {name}", *[f"./demos/ffss/{name}.svg"] * 2) for name in expected]

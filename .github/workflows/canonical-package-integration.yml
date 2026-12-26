@@ -109,7 +109,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/PySaiyanWeBoo
-          ref: 46e5d5d8933b2e86885031c9728d65a2a5f7c1ed # 📌 reviewed fixture
+          ref: a0fc7424594b2e9cdc4e5b0a2c4315779ddcef29 # 📌 reviewed Gradio host; newer Portfolio PSWB is renderer-only
           path: .integration/pswb
           persist-credentials: false
       - name: Check out the reviewed BTK and its canonical DOM fixtures

@@ -24,7 +24,7 @@
       "ref": "main",
       "commit": "e785d9df372cb3a1f3763099eb391bdd3b56c7aa",
       "source": "tools/stdlib_min/polars_min.py",
-      "destination": "shrink/polars_min.py",
+      "destination": "mindeps/polars_min.py",
       "blob_sha": "a98e8641573f851920eccadc901178e9f17faac1",
       "sha256": "10e231c98ebe832b83670ca856e46337fca696f2a83424a238add7f843900fcc"
     },

@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/rocket-build/rocket_build_math.py"
+SCRIPT = ROOT / "research/rocket_build_math.py"
 
 
 class RocketBuildTests(unittest.TestCase):

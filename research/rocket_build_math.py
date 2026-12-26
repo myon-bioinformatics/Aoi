@@ -25,12 +25,12 @@ import importlib.util
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
 from aoi_paths import report_checks  # noqa: E402
 
-_TRANSITION = Path(__file__).resolve().parents[1] / "situation_transition_math.py"
+_TRANSITION = Path(__file__).with_name("situation_transition_math.py")
 _SPEC = importlib.util.spec_from_file_location("situation_transition_math", _TRANSITION)
 if _SPEC is None or _SPEC.loader is None:
     raise ImportError("situation-transition math is missing")

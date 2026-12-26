@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "research/observatory/observatory_math.py"
+SCRIPT = ROOT / "research/observatory_math.py"
 
 
 class ObservatoryTests(unittest.TestCase):

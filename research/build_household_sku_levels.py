@@ -9,7 +9,7 @@ import re
 from calendar import month_abbr
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent / "staple-price-survey" / "adjacent_household_sku_levels"
 RAW = ROOT / "raw"
 AOI = Path("/workspace/aoi-phase2")
 OUT_CSV = ROOT / "adjacent_household_sku_levels_vertical.csv"

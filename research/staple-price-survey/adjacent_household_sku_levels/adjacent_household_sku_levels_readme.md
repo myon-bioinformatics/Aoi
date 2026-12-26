@@ -45,7 +45,7 @@ Build stats: see `_build_stats.json` (**4362** rows; **11** ISO3: ARG, AUT, CZE,
 ## Files
 
 - `adjacent_household_sku_levels_vertical.csv` (+ `.gz`)
-- `build_household_sku_levels.py`
+- `research/build_household_sku_levels.py`
 - `_build_stats.json`
 - `raw/` — SingStat, DOSM, CSO, Qatar, StatFin 011, AUT Preisradar, CBS 80345eng, INSEE BDM, ARG datos.gob.ar, NZL figure.nz FPI extract
 - `adjacent_household_sku_levels_missing.md` — probes / dead-ends / deferred

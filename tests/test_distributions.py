@@ -19,7 +19,7 @@ def test_reusable_files_are_isolated_and_interoperate(tmp_path):
     for part in ('dragolib', 'vendor'):
         shutil.copytree(draw_root / part, tmp_path / part, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     for rel in ('blueprobe/blueprobe.py',
-                *(f'distributions/entries/{n}.py' for n in (
+                *(f'distributions/{n}.py' for n in (
                     'period_comparison', 'neighbor_comparison', 'score_math', 'sakanalytics_api', 'pythdragoras_api'))):
         shutil.copyfile(ROOT / rel, tmp_path / Path(rel).name)
     pyth_package = tmp_path / 'pythlib'
@@ -84,7 +84,7 @@ assert not any(name in sys.modules for name in ['numpy', 'polars', 'httpx', 'sel
 
 @pytest.fixture
 def api(monkeypatch):
-    monkeypatch.syspath_prepend(str(ROOT / 'distributions/entries'))
+    monkeypatch.syspath_prepend(str(ROOT / 'distributions'))
     import period_comparison, neighbor_comparison, score_math
     import dragowing as plot_specs  # series_figure・matrix_figure は dragowing.py
     return period_comparison, neighbor_comparison, score_math, plot_specs

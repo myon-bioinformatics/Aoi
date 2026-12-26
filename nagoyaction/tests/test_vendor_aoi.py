@@ -1,12 +1,12 @@
 """The vendored polars shrink tools still cover research_digest.collect.
 
 vendor.lock.json places Aoi's scripts/shrink_module.py and scripts/shrink_polars.py
-and the parent's tools/stdlib_min/polars_min.py under vendor/aoi/ (Aoi's layout,
+and the parent's tools/polars_min.py under vendor/aoi/ (Aoi's layout,
 which shrink_polars expects); tests/test_fleet.py checks the rows and bytes.
 """
 from __future__ import annotations
 
-import ast, importlib.util, json, sys
+import importlib.util, json, sys
 from collections import Counter; from pathlib import Path
 
 import pytest

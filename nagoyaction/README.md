@@ -895,12 +895,12 @@ concurrency safety, calculate a temporal critical path or change Actions
 `needs`. Only the explicit `needs` relation forms the execution DAG.
 
 `role_test_report(plan, evidence, expected_scope=..., graph_factory=Graph,
-execution_conformance=..., compare_condition=..., weighted_proportion=...,
+execution_conformance=..., compare_condition=..., conjunction=..., weighted_proportion=...,
 density=...)` composes the actual specialist APIs:
 
 - ONTO `Graph` and `execution_conformance` own typed relations, prerequisite
   traversal and completion order checks.
-- PythDRagoras `compare_condition` evaluates each declared scalar condition.
+- PythDRagoras `compare_condition` evaluates each declared scalar condition; its `conjunction` combines them (a proposition nothing evaluated stays unknown).
   All declared checks for one proposition must establish it; this aggregation
   is not an arbitrary logical formula evaluator or a formal proof.
 - SakAnalytics `weighted_observed_proportion` and `observed_density` own

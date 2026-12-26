@@ -1,7 +1,6 @@
 """🌐 Fleet contracts through the parent's shared checks (vendor/fleet_check.py): locks, parent pins, action pins, Node entry, benchmark guard.
 検査の本体は親の fleet_check.py。ここに残すのは NagoyAction の期待値（pin・ケース・文言）だけ。
 """
-import sys
 import json, unittest
 from pathlib import Path
 
@@ -52,7 +51,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
         "vendor/aoi-LICENSE": (AOI, "LICENSE"),
         "vendor/aoi/scripts/shrink_module.py": (AOI, "scripts/shrink_module.py"),
         "vendor/aoi/scripts/shrink_polars.py": (AOI, "scripts/shrink_polars.py"),
-        "vendor/aoi/shrink/polars_min.py": (fleet.PARENT, "tools/stdlib_min/polars_min.py"),
+        "vendor/aoi/shrink/polars_min.py": (fleet.PARENT, "tools/polars_min.py"),
         "vendor/py_launch.cjs": (fleet.PARENT, "tools/py_launch.cjs"),
         "vendor/fleet_check.py": (fleet.PARENT, "tools/fleet_check.py"),
         "AGENTS.md": (fleet.PARENT, "templates/agents/NagoyAction.md"),

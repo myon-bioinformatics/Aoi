@@ -1,4 +1,4 @@
-import json, os, subprocess, sys, tempfile, threading, unittest, urllib.error
+import json, os, subprocess, tempfile, threading, unittest, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer; from pathlib import Path
 
 import pytest

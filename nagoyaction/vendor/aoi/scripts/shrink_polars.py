@@ -12,10 +12,10 @@ polars は Rust 拡張なので wheel を削れない。scripts/shrink_module.py
     python scripts/shrink_polars.py analyze
     python scripts/shrink_polars.py trace
     python scripts/shrink_polars.py absent
-    python scripts/shrink_polars.py generate --out shrink/polars_min.py [--check]
+    python scripts/shrink_polars.py generate --out mindeps/polars_min.py [--check]
 
 analyze は import した関数をたどらない。``_mask`` は ``_cond`` を ``from propositions import`` しているので、
-入口に ``pythdragoras/pythlib/propositions.py:_cond`` を別に渡す（入口は引数か --config / SHRINK_POLARS_CONFIG の JSON。既定パス shrink/shrink_polars.json のファイルは置いていない）。c001 の load_overlap は条件を1個ずつ
+入口に ``pythdragoras/pythlib/propositions.py:_cond`` を別に渡す（入口は引数か --config / SHRINK_POLARS_CONFIG の JSON。既定パス mindeps/shrink_polars.json のファイルは置いていない）。c001 の load_overlap は条件を1個ずつ
 ``_mask`` に渡すので ``&`` は実行されない。``_cond`` がつなぐ演算子としては実装し、同値テストで確かめる。
 """
 from __future__ import annotations
@@ -36,12 +36,12 @@ if str(ROOT / "scripts") not in sys.path:
 import shrink_module as sm  # noqa: E402
 
 # 入口と実行する仕事はリポジトリごとの設定に置く（このスクリプトには特定のリポジトリの名前を書かない）。
-# 既定は <リポジトリ>/shrink/shrink_polars.json。--config か SHRINK_POLARS_CONFIG で差し替える。
+# 既定は <リポジトリ>/mindeps/shrink_polars.json。--config か SHRINK_POLARS_CONFIG で差し替える。
 #   {"entries": ["pkg/mod.py:func", ...],      analyze / generate / trace の入口
 #    "survey_prefix": "pkg/",                  survey で polars_min の対象として分ける接頭辞
 #    "sys_path": ["", "sub"],                 trace / absent で ROOT からの相対で sys.path に足す
 #    "workload": "shrink.polars_workload:run"}  trace / absent で動かす関数。run(root) -> {"regions", "units"}
-CONFIG_PATH = ROOT / "shrink" / "shrink_polars.json"
+CONFIG_PATH = ROOT / "mindeps" / "shrink_polars.json"
 CONFIG: dict = {}
 _LOADED: list[Path] = []  # いま CONFIG に入っている設定ファイル（同じファイルを読み直さない）
 
@@ -726,7 +726,7 @@ _IMPL = None
 def _impl():
     global _IMPL
     if _IMPL is None:
-        spec = importlib.util.spec_from_file_location("_polars_min_impl", ROOT / "shrink" / "polars_min.py")
+        spec = importlib.util.spec_from_file_location("_polars_min_impl", ROOT / "mindeps" / "polars_min.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         _IMPL = module
@@ -739,7 +739,7 @@ def cmd_absent() -> int:
         raise SystemExit("absent は polars を import する前のプロセスで動かす")
     _ALLOW.clear()
     module = _PolarsModule("polars")
-    module.__file__ = str(ROOT / "shrink" / "polars_min.py")
+    module.__file__ = str(ROOT / "mindeps" / "polars_min.py")
     sys.modules["polars"] = module
     for step in range(1, 40):
         try:
@@ -773,7 +773,7 @@ def main(argv=None) -> int:
     parser.add_argument("entries", nargs="*")
     parser.add_argument("--out")
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--config", help="入口と workload の JSON。省略時は shrink/shrink_polars.json を読み、無ければ空の設定。SHRINK_POLARS_CONFIG でも指定できる")
+    parser.add_argument("--config", help="入口と workload の JSON。省略時は mindeps/shrink_polars.json を読み、無ければ空の設定。SHRINK_POLARS_CONFIG でも指定できる")
     args = parser.parse_args(argv)
     load_config(args.config)
     if args.command == "survey":

@@ -154,7 +154,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/PySaiyanWeBoo
-          ref: 693dcb84c21c92f3f5e0ddca8ebb101b1edafc13 # 📌 reviewed header and coordinates candidate
+          ref: 94074422abd2ffe19cf76a7031b824a9e482b964 # 📌 reviewed header and coordinates provider
           path: .integration/face-provider
           persist-credentials: false
       - name: Check out the reviewed BTK and its canonical DOM fixtures

@@ -50,6 +50,8 @@ $ unitcalc --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acou
 
 Python や Pyodide からは `unitcalc.answer("3 kW * 2 h -> kWh")` の 1 回で、名前なら単位、式なら計算結果が JSON にできる辞書で返る（`lines` が表示の行。誤りは例外でなく `ok: false`）。 引数は `text`（文字列）、`digits`（1..1000 の整数）、`steps`（真偽値）で、型違いも `ok: false`。
 
+文や表で単位を見せる側には 2 つの入口があります。`unitcalc.is_unit("mL/kg")` は書かれた文字が単位かを答え、`unitcalc.si_base("km/h", "60")` は SI 基本単位で書いた文字（`≈ 16.667 m·s⁻¹`。数値がなければ `m·s⁻¹`）を返します。もう基本単位だけで書いてある単位（`kg`・`m/s²`）、数え方（`円`・`回/min`・`%`）、無次元には何も添えないので `None` です。
+
 **OLNM から**（`olnm aoi research.unitcalc …`、Aoi の中なら `python aoi.py research.unitcalc …`）: `OLNM_CHECKOUTS` に Aoi・SciSeqInfSuites・FluidFullSpeedSimulation の checkout が並んでいれば、`--path` なしで呼べる（そのパッケージを持つ checkout を探す）。
 
 ```bash

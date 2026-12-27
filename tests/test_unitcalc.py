@@ -1097,3 +1097,35 @@ def test_is_unit_tells_written_units_from_words_names_and_constants():
         assert u.is_unit(unit), unit
     for word in ("体重", "時間", "Na", "PaO", "in", "am", "pH", "pi", "N_A", "k_B", "R_gas", "F_Far", "log", "apples", "px", "", "1.5", "/", "kg/", "kg m", None, 5):
         assert not u.is_unit(word), word
+
+
+def test_si_base_writes_a_unit_and_its_number_in_si_base_units():
+    """🧭 si_base: 単位のあとに添える「SI 基本単位ではこう」。換算は厳密で、丸めたときだけ ≈ が付く。"""
+    for label, number, want in (
+            ("km/h", None, "m·s⁻¹"), ("km/h", "60", "≈ 16.667 m·s⁻¹"), ("km/h", "72", "20 m·s⁻¹"),
+            ("kWh", "3", "1.08×10⁷ kg·m²·s⁻²"), ("N", "5", "5 kg·m·s⁻²"), ("V", "100", "100 kg·m²·s⁻³·A⁻¹"),
+            ("mL", "500", "0.0005 m³"), ("mL", "1,500", "0.0015 m³"), ("mL/kg", "10", "1×10⁻⁵ kg⁻¹·m³"),
+            ("g/cm³", "1", "1000 kg·m⁻³"), ("nm", "550", "5.5×10⁻⁷ m"), ("cm", "170", "1.7 m"), ("mm", "0", "0 m"),
+            ("L", "1.2×10^3^", "1.2 m³"), ("L", "1.2×10⁻³", "1.2×10⁻⁶ m³"), ("km", "999", "999000 m"), ("km", "1000", "1×10⁶ m"),
+            ("℃", "25", "298.15 K"), ("degC", "-40", "233.15 K"), ("℉", "−40", "233.15 K"), ("℃", None, "K"),
+            ("cm", "99999.5", "≈ 1000 m"), ("km", "読めない", "m")):
+        assert u.si_base(label, number) == want, (label, number)
+    # 添えるものがない: もう基本単位だけ、数え方、無次元、単位でない文字
+    for label in ("kg", "m", "m/s^2", "m/s²", "m²", "kg/m³", "回/min", "%", "円", "rad", "bpm", "N_A", "体重", "", None):
+        assert u.si_base(label, "3") is None, label
+    assert u.si_base("eV", "1", sig=3) == "≈ 1.6×10⁻¹⁹ kg·m²·s⁻²" and u.si_base("eV", "1", sig=15).startswith("1.602176634×10⁻¹⁹ ")
+    for bad in (0, 16, 2.0, True, None):
+        with pytest.raises(u.CalcError):
+            u.si_base("km", "1", sig=bad)
+    # 🎲 A×10^-N の乱数の値でも、書いた値 × 倍率 と一致する（丸めのない桁数で確かめる）
+    rng = random.Random(20261227)
+    for _ in range(40):
+        a, n = rng.randint(1, 9999), rng.randint(0, 6)
+        text = "%d×10⁻%s" % (a, str(n).translate(u.SUP)) if n else str(a)
+        shown = u.si_base("km", text, sig=15)
+        assert "≈" not in shown and shown.endswith(" m")
+        got = shown.removesuffix(" m")
+        mantissa, _, power = got.partition("×10")
+        value = F(mantissa) * F(10) ** int(power.translate(u._SUPD).replace("⁻", "-") or 0)
+        assert value == F(a) * F(10) ** -n * 1000, (text, shown)
+

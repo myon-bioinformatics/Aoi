@@ -18,6 +18,7 @@ on:
       - 'cycles/c001-chunichi/**/pipeline.toml'
       - 'cycles/c001-chunichi/pipeline.toml'
       - 'tests/test_canonical_package_integration.py'
+      - 'research/graph_rag_evaluate.py'
       - 'research/unitcalc.py'
       - 'research/unitcalc/README.md'
       - 'research/math_replay.py'
@@ -139,7 +140,10 @@ jobs:
           repository: myon-bioinformatics/MAKIMONO
           ref: b586f3b9c1248b0223d778f88980199dab1c5364
           path: .test-deps/graph-makimono
-          sparse-checkout: makimonolib/render_sources.toon
+          sparse-checkout: |
+            makimonolib/render_sources.toon
+            makimonolib/__init__.py
+            makimonolib/mcp_inprocess.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Check out reviewed SSIS mathematical replay provider

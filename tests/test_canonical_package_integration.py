@@ -48,7 +48,7 @@ class CanonicalPackages(unittest.TestCase):
                          "tests/test_portfolio_gradio.py --junitxml="):
             self.assertIn(contract, step)
         self.assertNotIn("continue-on-error", step)
-        self.assertIn("repository: myon-bioinformatics/ONTO\n          ref: cde3c799e889fb04245cc7868356968f62723f6f", workflow)
+        self.assertIn("repository: myon-bioinformatics/ONTO\n          ref: 41d1400cb9a75762343408e4e7e5077f8abc2f67", workflow)
         self.assertIn("AOI_GRAPH_REPLAY_ONTO_ROOT: ${{ github.workspace }}/.test-deps/graph-replay-onto", workflow)
         self.assertIn("repository: myon-bioinformatics/SciSeqInfSuites\n          ref: 68c3aa5d1cd327a62955dae5432859454fff9fe8", workflow)
         self.assertIn("AOI_MATH_REPLAY_SSIS_ROOT: ${{ github.workspace }}/.test-deps/math-replay-ssis", workflow)
@@ -107,7 +107,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 root, provider = map(lambda value: Path(value).resolve(), sys.argv[1:])
 for relative, expected in (
-    ("onto.py", "2faddab12312273bb0c9c12166640f073cf90c1f3909f1f90aa73fddbf62befd"),
+    ("onto.py", "063d2472ffba2096e32df61154a5fddfb29de6e86d0ed4a430e578c711954cff"),
     ("ontolib/graph_algorithms.py", "687207de774a7857f6250f744bfbd64ad72c3dc2e18b4c05c36851796d29ca9a"),
     ("ontolib/__init__.py", "bac919d9cda3bcd68c9c72bf73ea37418d3f7cfac50af6afd351b1e4b6e4335b"),
 ):
@@ -168,6 +168,106 @@ assert dist == trace["result"]["distance"]
 assert trace["events"][7]["improved"] is False
 assert trace["events"][8]["node"] == "A" and trace["events"][8]["cost"] == 4
 ''', str(ROOT), provider)
+
+    def test_canonical_toon_definition_graph_reuses_implementations(self):
+        onto = os.environ.get("AOI_GRAPH_REPLAY_ONTO_ROOT")
+        otl = os.environ.get("AOI_KG_OTL_ROOT")
+        maki = os.environ.get("AOI_KG_MAKIMONO_ROOT")
+        if not all((onto, otl, maki)):
+            self.skipTest("requires reviewed ONTO, OnTautoLogy and MAKIMONO definition sources")
+        self.run_python("-c", r'''
+import hashlib, json, re, sys, zlib
+from pathlib import Path
+root, onto_root, otl_root, maki_root = map(lambda value: Path(value).resolve(), sys.argv[1:])
+sys.path[:0] = [str(onto_root), str(otl_root), str(root)]
+from ontolib import knowledgegraph as kg
+from ontolib import graph_algorithms as ga
+from onto import Graph
+import ontautology as otl
+from research import unitcalc
+from ontolib.ontology import turtle
+from aoi_paths import load_cli_args
+assert Path(kg.__file__).resolve() == onto_root / "ontolib/knowledgegraph.py"
+for name, expected in (("knowledgegraph.py", "9c1b3e4c689cec50fa7c8bac43164f81b7f246a2cd8b91d8736ba09d8aafe43b"), ("ontology.py", "420b6e0ddd32b691c1da0e572b49b66bd7972fd871ede81910ebac54d671fb4f")):
+    assert hashlib.sha256((onto_root / "ontolib" / name).read_bytes()).hexdigest() == expected
+assert Path(otl.__file__).resolve() == otl_root / "ontautology.py"
+codec = load_cli_args().load_vendored("aoi_kg_definition_toon", root / "vendor/json_structure.py")
+def digest(raw): return hashlib.sha256(raw).hexdigest()
+def source(identifier, raw, **extra): return {"id": identifier, "sha256": digest(raw), **extra}
+# One author-supplied TOON, both real calculation and graph projection.
+power = """calculation:
+  symbols[2]{symbol,label,value,unit}:
+    P,送る電力,1000,W
+    V,電圧,100,V
+  results[1]{symbol,label,expression,unit}:
+    I,電流,P / V,A
+"""
+# A different V (volume), a declared T that shadows a unit, and a result depending on the previous unrounded result.
+readme = (root / "research/unitcalc/README.md").read_bytes()
+gas, = re.findall(r"^```toon\n(calculation:\n.*?)^```[ \t]*$", readme.decode(), re.M | re.S)
+results = []
+for definition, origin in [(power, source("power-example", power.encode())),
+                           (gas, source("Aoi/research/unitcalc/README.md#calculation", readme,
+                                        block_sha256=digest(gas.encode())))]:
+    record = codec.parse_toon(definition)
+    structural = kg.record_graph(record, source=origin)
+    assert kg.record_from_graph(codec.parse_toon(codec.dump_toon(structural))) == record
+    checked = unitcalc.calculate(record["calculation"])
+    graph = kg.table_graph(checked, scope=origin["id"])
+    assert codec.parse_toon(codec.dump_toon(graph)) == graph
+    nodes = {n["id"]: n for n in graph["nodes"]}
+    for row in checked["results"]:
+        n = nodes[origin["id"] + "/" + row["symbol"]]
+        assert (n["shown"], n["kind"], n["ok"]) == (row["shown"], row["kind"], row["ok"])
+        assert {e["target"] for e in graph["edges"] if e["source"] == n["id"] and e["relation"] == "uses"} == {origin["id"] + "/" + x for x in row["uses"]} | {"Constant:" + x for x in row["constants"]}
+    assert 'urn:onto:' in turtle(graph)
+    results.append(graph)
+joined = kg.join_graphs(results)
+assert len({n["id"] for n in joined["nodes"]}) == len(joined["nodes"])
+assert any(n["id"] == "power-example/I" and n["shown"] == "= 10 A" for n in joined["nodes"])
+assert any(n["id"] == "power-example/V" and n["name"] == "電圧" for n in joined["nodes"])
+assert any(n["id"] == "Aoi/research/unitcalc/README.md#calculation/V" and n["name"] == "体積" for n in joined["nodes"])
+assert any(e["relation"] == "uses" and e["source"].endswith("#calculation/m") and e["target"].endswith("#calculation/V") for e in joined["edges"])
+# An expected rejection is a successful check, not an asserted numerical answer.
+bad = {"results": [{"symbol":"X", "expression": "1 m + 1 s", "expect": "rejected"}]}
+negative = kg.table_graph(unitcalc.calculate(bad), scope="negative")
+n = next(n for n in negative["nodes"] if n["id"] == "negative/X")
+assert n["kind"] == "rejected" and n["ok"] is True and "shown" not in n and "value" not in n
+assert not any(e["relation"] == "measuredIn" for e in negative["edges"])
+assert all(n["id"] != "power-example/V" for n in kg.slice_graph(joined, "Aoi/research/unitcalc/README.md#calculation/m", direction="out", depth=2)["nodes"])
+# Existing non-calculation implementation definition: no new ontology registry or exports table.
+raw = (maki_root / "makimonolib/render_sources.toon").read_bytes()
+assert digest(raw) == "bc8e7c1f5760b06e41042af8a8eac5825faae7860d47f91b8eb688c9c771937e"
+manifest = codec.parse_toon(raw)
+provider_graph = kg.record_graph(manifest, source=source("MAKIMONO/makimonolib/render_sources.toon", raw))
+assert kg.record_from_graph(codec.parse_toon(codec.dump_toon(provider_graph))) == manifest
+assert manifest["providers"]["markdown"]["repository"] == "myon-bioinformatics/markdown"
+assert "toon_fence_renderer" in manifest["providers"]["markdown"]["exports"]
+# Existing actual concept ledger: graph generation, source identity and binary roundtrip.
+raw = (otl_root / "examples/concepts.jsonl").read_bytes()
+assert digest(raw) == "ee0f616ddeb774ffea2e33379fca0891abfaec9fbd51a4007c69e1ff3f280071"
+corpus = otl.concept_view(otl.parse_concept_corpora(raw.decode()))
+concepts = otl.concept_edges(corpus)
+assert len(concepts["nodes"]) == 731 and len(concepts["edges"]) == 1469
+assert kg.build_graph(concepts["nodes"], concepts["edges"], schema=concepts["schema"]) == concepts
+serialized = codec.dump_toon(concepts).encode(); binary = zlib.compress(serialized, 9)
+assert codec.parse_toon(zlib.decompress(binary)) == concepts
+# Source-derived graph vectors compare neighbors, never promote hypothesis edges into facts.
+typed = Graph()
+for node in concepts["nodes"]:
+    typed.add(node["id"], node["type"])
+for edge in concepts["edges"]:
+    if edge.get("basis") == "observed" and edge["kind"] in {"hasName", "hasElement", "narrower", "similarTo"}:
+        typed.link(edge["source"], edge["kind"], edge["target"])
+vectors = ga.fast_random_projection(typed, 64, seed=42, self_influence=1, iteration_weights=(0,1,1))
+selected = {n["id"]: vectors[n["id"]] for n in concepts["nodes"] if n["type"] == "Concept"}
+packed = {key: kg.pack_vector(v) for key,v in selected.items()}
+normal, reduced = ga.neighbors(selected,k=5), ga.neighbors(packed,k=5)
+assert len(selected) == 85 and sum(normal[k][0][0] == reduced[k][0][0] for k in normal) == 85
+assert sum(len({x[0] for x in normal[k]} & {x[0] for x in reduced[k]}) for k in normal) >= 415
+# The ledger does not contain Joule. Similarity can only nominate candidates.
+assert "ジュール" not in corpus["concepts"]
+''', str(ROOT), onto, otl, maki)
 
     def test_math_replay_uses_actual_expression_matrix_ising_toon_and_draw(self):
         provider = os.environ.get("AOI_MATH_REPLAY_SSIS_ROOT")

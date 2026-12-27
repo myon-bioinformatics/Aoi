@@ -1113,6 +1113,11 @@ def test_si_base_writes_a_unit_and_its_number_in_si_base_units():
     # 添えるものがない: もう基本単位だけ、数え方、無次元、単位でない文字
     for label in ("kg", "m", "m/s^2", "m/s²", "m²", "kg/m³", "回/min", "%", "円", "rad", "bpm", "N_A", "体重", "", None):
         assert u.si_base(label, "3") is None, label
+    # 綴りが同じで意味が複数あるものには添えない（組み合わせの中でも）。意味が 1 つの書き方なら添える
+    for label in ("pt", "M", "C", "F", "mol/M", "pt/s"):
+        assert u.is_unit(label) and u.si_base(label, "12") is None, label
+    assert u.si_base("mol/L", "0.1") == "100 m⁻³·mol" and u.si_base("℃", "25") == "298.15 K" and u.si_base("mM", "5") == "5 m⁻³·mol"
+    assert u.si_base("yr", "1") == "≈ 3.1558×10⁷ s"                      # 定義に幅はあるが意味は 1 つ（ユリウス年）
     assert u.si_base("eV", "1", sig=3) == "≈ 1.6×10⁻¹⁹ kg·m²·s⁻²" and u.si_base("eV", "1", sig=15).startswith("1.602176634×10⁻¹⁹ ")
     for bad in (0, 16, 2.0, True, None):
         with pytest.raises(u.CalcError):

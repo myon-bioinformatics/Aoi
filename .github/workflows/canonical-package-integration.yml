@@ -18,6 +18,8 @@ on:
       - 'cycles/c001-chunichi/**/pipeline.toml'
       - 'cycles/c001-chunichi/pipeline.toml'
       - 'tests/test_canonical_package_integration.py'
+      - 'research/unitcalc.py'
+      - 'research/unitcalc/README.md'
       - 'research/math_replay.py'
       - 'research/math_replay.md'
       - 'research/rotor_replay.py'
@@ -107,12 +109,37 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: cde3c799e889fb04245cc7868356968f62723f6f # 📌 reviewed graph trace
+          ref: 41d1400cb9a75762343408e4e7e5077f8abc2f67 # 📌 reviewed graph trace
           path: .test-deps/graph-replay-onto
           sparse-checkout: |
             onto.py
             ontolib/__init__.py
             ontolib/graph_algorithms.py
+            ontolib/knowledgegraph.py
+            ontolib/ontology.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check out reviewed OnTautoLogy concept ledger
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/OnTautoLogy
+          ref: 572c005a68027b5fc9725b945f94d3f39f0b37ad # 📌 reviewed concept source
+          path: .test-deps/graph-otl
+          sparse-checkout: |
+            ontautology.py
+            tautolib/__init__.py
+            vendor/cli_args.py
+            vendor/json_structure.py
+            examples/concepts.jsonl
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check out reviewed MAKIMONO render definition
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/MAKIMONO
+          ref: b586f3b9c1248b0223d778f88980199dab1c5364
+          path: .test-deps/graph-makimono
+          sparse-checkout: makimonolib/render_sources.toon
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Check out reviewed SSIS mathematical replay provider
@@ -167,6 +194,8 @@ jobs:
       - name: Verify canonical package integration
         env:
           AOI_GRAPH_REPLAY_ONTO_ROOT: ${{ github.workspace }}/.test-deps/graph-replay-onto
+          AOI_KG_OTL_ROOT: ${{ github.workspace }}/.test-deps/graph-otl
+          AOI_KG_MAKIMONO_ROOT: ${{ github.workspace }}/.test-deps/graph-makimono
           AOI_MATH_REPLAY_SSIS_ROOT: ${{ github.workspace }}/.test-deps/math-replay-ssis
           AOI_ROTOR_REPLAY_SSIS_ROOT: ${{ github.workspace }}/.test-deps/rotor-replay-ssis
           AOI_RAM_TALKCOMPRESS_ROOT: ${{ github.workspace }}/.test-deps/ram-talkcompress

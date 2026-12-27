@@ -200,7 +200,7 @@ git -C .test-deps/aoi add -A pythdragoras
 
 The root `pyproject.toml` packages `pythdragoras.py` and `pythlib/` directly for `uv tool install .`; no builder copy is needed. Tests run in Aoi's environment (pytest, polars, numpy from Aoi's `uv.lock`) with this tree in place of Aoi's `pythdragoras/`. CI (`.github/workflows/ci.yml`) does the same on Python 3.12–3.15. An empty `AOI_REF` resolves `refs/heads/main`. The resolved SHA is left in the job summary.
 
-🐺🎭 In CI that suite runs once, inside Err-o-RoadRunner's sentinel (`erroroadrunner.py run --timeout 300`): a hang is stopped before the 10-minute job limit with its last words kept, and the exit code stays pytest's. The declared propositions (`finishes`, `not_hung` required; `keeps_talking` reported) are gated by NagoyAction's `role-report`, judged by this checkout's own `pythlib/conditions.py`; facts and the role report are kept as the `sentinel-py3.x` artifact. The providers follow main under `.test-deps/sentinel/`.
+🐺🎭 In CI that suite runs once, inside Err-o-RoadRunner's sentinel (`erroroadrunner.py run --timeout 300`, 300 s): a hang is stopped before the 10-minute job limit with its last words kept, and the exit code stays pytest's. The declared propositions (`finishes`, `not_hung` required; `keeps_talking` reported) are gated by NagoyAction's `role-report`, judged by this checkout's own `pythlib/conditions.py`; facts and the role report are kept as the `sentinel-py3.x` artifact. The providers follow main under `.test-deps/sentinel/`.
 
 The optional `audit-test` environment ([record](docs/nano-audit-tests.md)) ended when the root `pyproject.toml` became the tool project; the record stays as the 2026-11-04 measurement.
 
@@ -398,7 +398,7 @@ An experiment measuring how well image regions and centroids can be estimated wi
 
 **Grid-index ownership:** the same three survey engines now use `pythlib/bit_representation.py::row_offsets` for multiplication-free row origins and total cell count. The former local row-offset implementations are removed. The historical source SHA remains in Aoi's pinned Git history; the current numerical core is validated by replay and regression tests. This refactor changes neither synthetic fixtures nor saved experiment outcomes.
 
-- **Way1**: applies an 8-point FWHT (additions and subtractions only) to rows and columns of 8x8 patches (overlapping, shifted by 4 pixels). It measures the L1 energy of the AC components and turns the difference from the patch mean (DC >> 6) into ternary spins (+1 / 0 / -1, threshold 24). Patches with energy under 512, or with 0 valid spins, are skipped.
+- **Way1**: applies an 8-point FWHT (additions and subtractions only) to rows and columns of 8x8 px patches (overlapping, shifted by 4 pixels). It measures the L1 energy of the AC components and turns the difference from the patch mean (DC >> 6) into ternary spins (+1 / 0 / -1, threshold 24 gray levels). Patches with energy under 512, or with 0 valid spins, are skipped.
 - **Way2**: perturbs valid-spin pixels with 8-bit rotation and brightness inversion, and makes pixels whose patch energy change ΔE (sum of 2) is 64 or more into candidates. Links are made when a same-sign candidate is a right/down neighbor at step 1/2/4 pixels. Candidates with fewer than 2 links are dropped as isolated noise.
 - **Way3**: reconstructs regions from Way2's link history alone (without looking at the image). It scans rows and columns, entering the inside at + nodes and leaving at - nodes. Pixels inside on both row and column scans form the region, and the centroid is returned as an integer (numerator, denominator).
 - **Core promise**: Way1–3 core functions (`CORE_FUNCTIONS`) use no `*`, `/`, `**`, or floating point. Indices are built by adding row offsets. Tests check the AST of both the survey core and the shared integer kernels. Ratios become decimals only for display (`--report`). Random seeds are fixed.
@@ -409,7 +409,7 @@ python pythlib/littlebit_survey.py --report
 
 ### Pass lines and their basis
 
-Measured on 6 kinds of 64x64 synthetic images. Tests use fixed seeds (11–16), and pass lines were set with margin from the minimums measured over seeds 1–30.
+Measured on 6 kinds of 64x64 px synthetic images. Tests use fixed seeds (11–16), and pass lines were set with margin from the minimums measured over seeds 1–30.
 
 | Scenario | Contents | Min IoU over seeds 1–30 | Max centroid error (px) | Pass line (IoU / skip rate / centroid error in px) |
 |---|---|---:|---:|---|

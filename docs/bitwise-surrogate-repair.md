@@ -44,7 +44,7 @@ Host: Python 3.12.3, Linux 6.12.94+, x86_64. `time.perf_counter`. Seven repeats 
 | AND of the 139 terms from row masks that were already built | 0.186 ms |
 | `rule_search.search` (`top=20`) | 8.52 ms (min 8.30, max 16.8) |
 
-Rechecking the returned rules is about 3.3× the proposition antecedent (9.74 / 2.95). Rechecking the 139 conjunctions is about 12× (67.2 / 5.55). The search call itself is unchanged: `pythlib/rule_search.py` is covered by the LittleBit source hash, and once the row masks exist the integer AND of those 139 terms (0.186 ms) is cheaper than walking `evaluate_fast` (2.15 ms). The combination loop stays there.
+Rechecking the returned rules is about 3.3× the proposition antecedent (9.74 ms / 2.95 ms). Rechecking the 139 conjunctions is about 12× (67.2 ms / 5.55 ms). The search call itself is unchanged: `pythlib/rule_search.py` is covered by the LittleBit source hash, and once the row masks exist the integer AND of those 139 terms (0.186 ms) is cheaper than walking `evaluate_fast` (2.15 ms). The combination loop stays there.
 
 ```bash
 AOI_ROOT=/path/to/Aoi python pythlib/bitwise_surrogate.py --aoi-root /path/to/Aoi
@@ -105,7 +105,7 @@ Claimed illustrations that this repo did not reproduce: feature-shift 42.5% → 
 
 Nothing in this repository, in Aoi's LittleBit holdout (that "drift" is a SHA-256 change), or in Ironmate (pixel occupancy masks and frozen image surveys) was this repair. There was no canonical copy to vendor.
 
-Tests draw `secrets.randbits(63)` when they randomize and emit `bitwise_surrogate seed=...`. They assert exact agreement where the two evaluators, or the decoy predicate and the suggestion, are the same function. They do not assert 68.5, 99.6, 42.5, 99.2, 58, 3 queries, 2.2 ms, or 2–8 µs.
+Tests draw `secrets.randbits(63)` when they randomize and emit `bitwise_surrogate seed=...`. They assert exact agreement where the two evaluators, or the decoy predicate and the suggestion, are the same function. They do not assert 68.5%, 99.6%, 42.5%, 99.2%, 58%, 3 queries, 2.2 ms, or 2–8 µs.
 
 
 ## External "Layer 23–26" proposal: what was taken

@@ -183,7 +183,9 @@ def test_committed_table_is_valid_and_sourced():
 
 def test_collecting_more_names_keeps_what_the_columns_are(tmp_path):
     grown = tmp_path / "emoji_names.toon"
-    shutil.copyfile(ROOT / "emoji_names.toon", grown)
+    table = emoji_data.load_names(ROOT / "emoji_names.toon")
+    table["names"].pop("\U0001FAE0", None)   # the example is new to this copy, whatever the committed table has come to hold
+    grown.write_text(emoji_data.json_structure().dump_toon(table), encoding="utf-8")
     before = emoji_data.load_names(grown)
     records = {"\U0001FAE0": {"name": "melting face"}}
     assert emoji_data.accumulate(grown, list(records), records, {"package": "test"})["added"] == list(records)

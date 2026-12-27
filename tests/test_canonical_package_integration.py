@@ -617,6 +617,75 @@ for args in ((0, .1, 2), (1, -.1, 2), (1, 0, math.inf)):
         raise AssertionError("invalid rotor input accepted")
 ''', str(ROOT), ssis, ffss)
 
+    def test_stick_experience_uses_actual_ssis_sound_and_draw(self):
+        ssis = os.environ.get("AOI_ROTOR_REPLAY_SSIS_ROOT")
+        if not ssis:
+            self.skipTest("requires existing reviewed SSIS provider")
+        self.run_python("-c", r'''
+import copy, hashlib, math, sys
+from pathlib import Path
+from xml.etree import ElementTree as ET
+root, ssis = map(Path, sys.argv[1:])
+for path, expected in (
+    ("ssislib/sound_intensity_reference.py", "35dda02a6e2d01cc3f2f8985aaaa78c9a4a102055eec467125a5269ce3e4ce7c"),
+    ("ssislib/vacuum_validation.py", "a73f8471538f55ce219314da5f9da549027211a2ac9014867d8cf1ae4a81340a"),
+):
+    assert hashlib.sha256((ssis/path).read_bytes()).hexdigest() == expected, path
+sys.path[:0] = [str(ssis), str(root/"dragowing"), str(root)]
+from ssislib import sound_intensity_reference
+from research.stick_layout import project_experience, move_experience, apply_experience, render_experience
+from aoi_paths import load_cli_args
+import dragowing
+assert Path(sound_intensity_reference.__file__).resolve() == ssis.resolve()/"ssislib/sound_intensity_reference.py"
+codec = load_cli_args().load_vendored("aoi_stick_experience_toon",root/"vendor/json_structure.py")
+original = codec.parse_toon((root/"research/stick_experience.md").read_text(encoding="utf-8").split("```toon\n",1)[1].split("\n```",1)[0])["experience"]
+assert codec.parse_toon(codec.dump_toon(original)) == original
+before = copy.deepcopy(original)
+for i, step in enumerate(original["steps"]):
+    for actor in original["actors"]:
+        state = {**original,"selected":actor["id"],"step":i}
+        result = project_experience(state)
+        if step["speaker"] is None:
+            assert result["sound"]["level_db"] is None and result["sound"]["status"] == "no_source"
+            assert result["attention"]["focus"] == step["focus"]
+        else:
+            speaker = next(a for a in state["actors"] if a["id"] == step["speaker"])
+            distance = math.hypot(actor["x_m"]-speaker["x_m"],actor["y_m"]-speaker["y_m"])
+            if actor["id"] == speaker["id"]:
+                assert result["sound"]["level_db"] is None and result["sound"]["status"] == "self"
+            else:
+                expected = 10*math.log10(step["power_w"]/(4*math.pi*distance**2*1e-12))
+                assert math.isclose(result["sound"]["level_db"],expected,abs_tol=1e-12)
+        assert len(result["view"]) == 2
+        spec = dragowing.spatial_figure(**result["spatial"])
+        svg = ET.fromstring(dragowing.figure_svg(spec))
+        assert svg.tag.endswith("svg")
+        assert actor["role"] in "".join(svg.itertext())
+moved = move_experience(original,-1,.5,90)
+a,b = project_experience(original),project_experience(moved)
+assert a["view"][0]["in_view"] is True and b["view"][0]["in_view"] is False
+assert b["sound"]["level_db"] > a["sound"]["level_db"]
+visual = apply_experience(moved, {"kind":"step","index":1})
+assert project_experience(visual)["attention"]["in_view"] is False
+turned = render_experience(visual, {"kind":"focus"})
+assert turned["attention"]["in_view"] is True and turned["sound"]["level_db"] is None
+assert "スポットライト" in turned["svg"]
+assert original == before
+coincident = copy.deepcopy(original)
+speaker = coincident["actors"][2]
+coincident["actors"][1].update(x_m=speaker["x_m"],y_m=speaker["y_m"])
+check = project_experience(coincident)
+assert check["sound"]["status"] == "too_near" and check["sound"]["level_db"] is None
+assert check["view"][1]["in_view"] is None
+# In the same ideal free field, doubling distance subtracts 6.0206 dB.
+s = copy.deepcopy(original)
+s["actors"][1].update(x_m=2,y_m=1)
+near = project_experience(s)["sound"]["level_db"]
+s["actors"][1]["x_m"] = 3
+far = project_experience(s)["sound"]["level_db"]
+assert math.isclose(near-far,20*math.log10(2),abs_tol=1e-12)
+''', str(ROOT), ssis)
+
     def test_estimate_transition_scrolls_reuse_reviewed_ssis_ffss_and_draw(self):
         ssis = os.environ.get("AOI_ROTOR_REPLAY_SSIS_ROOT")
         ffss = os.environ.get("AOI_ROTOR_REPLAY_FFSS_ROOT")

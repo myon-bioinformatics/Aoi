@@ -1,6 +1,10 @@
 schema: queryu.emoji-names/1
-sources[1]{package,version,url,sha256,fetched_at}:
+sources[2]{package,version,url,sha256,fetched_at}:
   unicode-emoji-json,0.9.0,"https://registry.npmjs.org/unicode-emoji-json/-/unicode-emoji-json-0.9.0.tgz",ae7efacb55533385bf8767d613dbd36c71226669759d95919a6e9059f5e4c401,"2026-10-17T23:40:03+00:00"
+  unicode-emoji-json,0.9.0,"https://registry.npmjs.org/unicode-emoji-json/-/unicode-emoji-json-0.9.0.tgz",ae7efacb55533385bf8767d613dbd36c71226669759d95919a6e9059f5e4c401,"2026-12-27T15:54:30+00:00"
+graph:
+  nodes[1]{table,id,type,name,key}:
+    names,key,Emoji,value,true
 names:
   "#⃣": keycap #
   "*⃣": keycap *
@@ -17,6 +21,7 @@ names:
   "⏱": stopwatch
   "⏲": timer clock
   "⏳": hourglass not done
+  "⏹": stop button
   "▶": play button
   "☀": sun
   "☑": check box with check

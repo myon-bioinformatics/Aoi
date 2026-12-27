@@ -128,10 +128,16 @@ class EntranceExamMathTests(unittest.TestCase):
 
     def test_imperial_table_is_one_toon_list_with_unique_ids(self):
         # 📜 imperial.toon: summaries and known answers only (no problem text), one row per subproblem
-        rows = parse_toon((ROOT / "research/entrance-exam-math/imperial.toon").read_bytes())["problem"]
+        table = parse_toon((ROOT / "research/entrance-exam-math/imperial.toon").read_bytes())
+        rows, graph = table["problem"], table["graph"]
         self.assertEqual(len({row["id"] for row in rows}), len(rows))
         self.assertTrue(all(set(row) == {"id", "university", "year", "paper", "statement", "known", "source"}
                             and row["university"] in ("tokyo", "kyoto") for row in rows))
+        # 🕸️ what a column is to a knowledge graph is written once, on columns every row has (ONTO's table_graph reads it)
+        self.assertEqual(set(table), {"graph", "problem"})
+        columns = [cell for row in graph["nodes"] for cell in (row["id"], row["name"])] + [row["column"] for row in graph["edges"]]
+        self.assertTrue(all(row["table"] == "problem" for part in graph.values() for row in part))
+        self.assertTrue(all(row[column] for row in rows for column in columns))
 
     def test_if_and_iff_options(self):
         ok = subprocess.run(

@@ -6,6 +6,8 @@
 
 京大 2024 年第1問は、面を頂点、辺を共有する面どうしを辺とするグラフの真の塗り分けの個数として数える。汎用の個数は ONTO の `proper_coloring_count`。`--onto` があるとき、その個数が 96 であることを要求する。向かい合う面の場合分けと \(4^6\) の列挙は照合に使う。既存の `greedy_coloring` は塗り分けを一つ返すだけで、個数は返さない。
 
+📜 `imperial.toon` の問題は、同じ表のまま知識グラフにもなる。どの列が大学・年・出典かは、先頭の `graph:` に1回だけ書いてある。ONTO で `python onto.py build imperial.toon --format turtle` と打つと Turtle になる。
+
 ## RFP / responsibility placement
 
 | 能力 | 所有者 | この確認での使い方 |

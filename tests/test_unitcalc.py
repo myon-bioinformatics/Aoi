@@ -742,6 +742,7 @@ def test_recorded_units_still_read_and_keep_their_dimension(reg):
     labels = [s["label"] for s in doc["sources"]]
     assert all(r["names"] == sum(r[x] for x in labels) for r in rows)
     assert all(len(s["commit"]) == 40 for s in doc["sources"])     # どの時点を数えたか
+    assert doc["graph"] == u.survey({}, reg)["graph"]              # 🕸️ 列の意味は数える側に1回だけ書く
 
 
 def test_survey_counts_names_per_source_without_importing(tmp_path, reg):

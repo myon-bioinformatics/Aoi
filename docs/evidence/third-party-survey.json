@@ -90,12 +90,12 @@
       "import_sites": 3
     },
     "btk": {
-      "attribute_uses": 11,
+      "attribute_uses": 12,
       "attributes": {
         "__file__": 1,
         "chrome_act": 1,
         "find_browser": 2,
-        "serve_static": 7
+        "serve_static": 8
       },
       "by_tree": {
         "dragowing": {
@@ -109,22 +109,22 @@
           "import_sites": 4
         },
         "tests": {
-          "attribute_uses": 7,
+          "attribute_uses": 8,
           "attributes": {
             "__file__": 1,
             "chrome_act": 1,
-            "serve_static": 5
+            "serve_static": 6
           },
           "dynamic_import_sites": 0,
           "files": 2,
-          "import_sites": 7
+          "import_sites": 8
         }
       },
       "declared": [],
       "distinct_attributes": 4,
       "dynamic_import_sites": 0,
       "files": 4,
-      "import_sites": 11
+      "import_sites": 12
     },
     "btklib": {
       "attribute_uses": 69,
@@ -949,11 +949,11 @@
       "import_sites": 1
     },
     "playwright": {
-      "attribute_uses": 64,
+      "attribute_uses": 65,
       "attributes": {
         "sync_api.TimeoutError": 1,
         "sync_api.expect": 54,
-        "sync_api.sync_playwright": 9
+        "sync_api.sync_playwright": 10
       },
       "by_tree": {
         "dragowing": {
@@ -966,22 +966,22 @@
           "import_sites": 2
         },
         "tests": {
-          "attribute_uses": 62,
+          "attribute_uses": 63,
           "attributes": {
             "sync_api.TimeoutError": 1,
             "sync_api.expect": 54,
-            "sync_api.sync_playwright": 7
+            "sync_api.sync_playwright": 8
           },
           "dynamic_import_sites": 0,
           "files": 1,
-          "import_sites": 8
+          "import_sites": 9
         }
       },
       "declared": [],
       "distinct_attributes": 3,
       "dynamic_import_sites": 0,
       "files": 3,
-      "import_sites": 10
+      "import_sites": 11
     },
     "plotly": {
       "attribute_uses": 6,
@@ -4283,11 +4283,11 @@
     {
       "attributes": {
         "__file__": 1,
-        "serve_static": 5
+        "serve_static": 6
       },
       "dynamic_lines": [],
       "file": "tests/test_portfolio_gradio.py",
-      "import_sites": 6,
+      "import_sites": 7,
       "package": "btk",
       "tree": "tests"
     },
@@ -4316,11 +4316,11 @@
       "attributes": {
         "sync_api.TimeoutError": 1,
         "sync_api.expect": 54,
-        "sync_api.sync_playwright": 7
+        "sync_api.sync_playwright": 8
       },
       "dynamic_lines": [],
       "file": "tests/test_portfolio_gradio.py",
-      "import_sites": 8,
+      "import_sites": 9,
       "package": "playwright",
       "tree": "tests"
     },

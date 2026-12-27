@@ -27,9 +27,6 @@ KNOWN_EXCEPTIONS = {
     # Ironmate is an immutable reviewed source bundle in the browser room;
     # only its own modules can import the vendored package name.
     ("vendor/ironmate/ironlib/xlsx_ooxml.py", "import:ironlib"),
-    ("vendor/ironmate/ironlib/xml_structure.py", "import:ironlib"),
-    # 📜 json_structure's own CLI (ironmate.py toon); DRAgoWing calls only its readers and dump_toon.
-    ("vendor/ironmate/ironlib/json_structure.py", "import:ironlib"),
     # 🖼️ plotly.py is only a reference for static_svg's figure JSON; the test skips when it is absent.
     ("tests/test_static_svg.py", "import:plotly"),
     # The locked pages dependency is used only by the heatmap builder and its direct regression.

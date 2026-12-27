@@ -754,13 +754,19 @@ _MARKS = str.maketrans({**dict.fromkeys('−‐‑‒–—➖', '-'), **dict.fr
 _TIMES = '×✕✖⨯'
 _NUM = r'\d+(?:\.\d+)?(?:[eE][+-]?\d+)?'
 # ½ の 1 文字と、そのすぐ前に書いた整数（帯分数 2½）。名前（T½）・小数・上付きの続きと、すぐ後ろに数が続くもの（½2）は 1 つに決まらないので読まない
-_VULGAR = re.compile(r'(?<![\w.,)])(\d{1,3}(?:,\d{3})+|\d{1,999})?([¼-¾⅐-⅞↉])(?!\.|,?\d|[¼-¾⅐-⅞↉]|[eE][-+]?\d)(%(?=\s*(?:$|[-+*/),;=])))?')
+_VULGAR = re.compile(r'(?<![\w.,)])(\d{1,3}(?:,\d{3})+|\d{1,999})?([¼-¾⅐-⅞↉])(?!\.|,?\d|[¼-¾⅐-⅞↉]|[eE][-+]?\d)(?:(%%(?=\s*(?:$|[-+*/),;=])))'
+                     r'|(\s*[xX%s]\s*10(?:\s*(?:\^|\*\*)\s*(?:\([-+]?\d+\)|[-+]?\d+)|[⁻⁺]?[⁰¹²³⁴-⁹]+)(?![\d.⁰¹²³⁴-⁹]|\s*(?:\^|\*\*))))?' % _TIMES)
 
 
 def _one_number(m):
-    """2½ → 2.5、⅓ → (1/3)。割り切れない分数は括弧で 1 つの数にまとめる（⅓ m は 1 ÷ (3 m) ではない）。"""
-    whole, (above, below) = (m[1] or '0').replace(',', ''), map(int, unicodedata.normalize('NFKC', m[2]).split('⁄'))
-    number = '(%d/%d)' % (int(whole) * below + above, below) if 1000 % below else ('%s.%03d' % (whole, 1000 * above // below)).rstrip('0')
+    """2½ → 2.5、⅓ → (1/3)。割り切れない分数は括弧で 1 つの数にまとめる（⅓ m は 1 ÷ (3 m) ではなく、⅓×10³ も 1.5×10³ と同じく 1 つの数）。"""
+    whole, (above, below), ten = (m[1] or '0').replace(',', ''), map(int, unicodedata.normalize('NFKC', m[2]).split('⁄')), m[4] or ''
+    if not 1000 % below:
+        number = ('%s.%03d' % (whole, 1000 * above // below)).rstrip('0') + ten
+    else:
+        number = '(%d/%d)' % (int(whole) * below + above, below) + ten
+        if ten and not re.search(r'(?:\^|\*\*)[-+]?$', m.string[:m.start()]):
+            number = '(%s)' % number
     return number + (' pct' if m[3] else '')
 
 

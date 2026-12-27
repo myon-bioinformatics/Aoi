@@ -1115,13 +1115,15 @@ def test_a_fraction_character_is_one_number_and_a_whole_number_joins_it():
         above, below = unicodedata.normalize("NFKC", ch).split("⁄")
         whole = rnd.randint(1, 9999)
         for text, want in (("%s m", "(%s) m"), ("4 kg * %s", "4 kg * (%s)"), ("6 m / %s s", "6 m / ((%s) s)"), ("-%s^2", "-(%s)^2"), ("%s%%", "(%s) pct"), ("%s%% + 1", "(%s) pct + 1"),
-                           ("(%s + 1 m/m)²", "((%s) + 1)^2"), ("%s×10³ m", "(%s)*10^3 m")):
+                           ("(%s + 1 m/m)²", "((%s) + 1)^2"), ("%s×10³ m", "(%s)*10^3 m"),
+                           ("6 / %s×10^-3", "6 / ((%s)*10^-3)")):
             for wrote, plain in (*[(ch, "%s/%s" % (above, below))] * (ch != "↉" or "/" not in text), ("%d%s" % (whole, ch), "%d+%s/%s" % (whole, above, below)), (f"{whole:,}{ch}", "%d+%s/%s" % (whole, above, below))):
                 got, expected = u.answer(text % wrote), u.answer(want % plain)
                 assert got["ok"] and (got["si"]["mid"], got["dim"]) == (expected["si"]["mid"], expected["dim"]), (text % wrote, got["lines"])
                 assert u.answer(got["ask"].replace("percent", "pct"))["si"]["mid"] == got["si"]["mid"]
         table = {"symbols": [dict(symbol="q", value="-%d%s" % (whole, ch), unit="mg")], "results": [dict(expression="q * %s = -(%d+%s/%s)*(%s/%s) mg" % (ch, whole, above, below, above, below))]}
         assert u.calculate(table)["results"][0]["kind"] == "equality", ch
+    assert u.answer("8^⅓×10^3")["lines"][0] == "= 2000"                                # 指数の ⅓ は ×10³ をつかまない
     assert u.answer("4^½")["lines"][0] == "= 2" and u.answer("√2¼")["lines"][0] == "= 1.5" and u.answer("36½ °C")["lines"][0] == "= 36.5 °C"
     assert u.answer("T½ = 5 s; 1/T½")["lines"][0] == "= 0.2 Hz"                       # 半減期の T½ は 1 つの名前のまま
     for text in ("2 ½", "½2", "½½", "½.5", "½,000", "½e3", "2.5½", "(2)½", "10²½", "10^(2)½", "x2½", "⅟2"):

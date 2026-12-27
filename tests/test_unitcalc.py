@@ -1105,6 +1105,16 @@ def test_a_calculation_reads_fractions_and_negative_powers_exactly_as_the_calcul
         assert row["kind"] == "equality", (a, b, k, row)
 
 
+def test_a_power_reads_the_same_whether_raised_named_or_grouped():
+    for text, want in (("2¹⁻³", "2^(1-3)"), ("2⁺³", "8"), ("n = 3; 10^-n", "0.001"), ("n = 2; (3 m)^n", "9 m^2"), ("5 s⁻¹", "5 s^-1")):
+        assert u.answer(text)["mid"] == u.answer(want)["mid"] and u.answer(text)["dim"] == u.answer(want)["dim"], text
+    row, = u.calculate({"symbols": [dict(symbol="p", value="7.4")], "results": [dict(expression="10^-3 * 2^(1-3) * p^1")]})["results"]
+    assert row["shown"] == "= 0.00185"
+    for text in ("2^3^2", "2²^3", "(1 m)^2^3"):                                      # 左からと右からで値が変わる。描画側（Ironmate の formula_line）も断る
+        assert "括弧で書く" in u.answer(text)["error"], text
+    assert "無次元" in u.answer("2^m")["error"] and "数が必要" in u.answer("2^sin(1)")["error"]
+
+
 @pytest.mark.parametrize("text", ["0^-1", "1/0", "(0 m)^-1", "0^(-1/2)", "(1 m - 1 m)^-2", "x = 0; x^-1"])
 def test_a_negative_power_of_zero_is_a_division_by_zero(text):
     assert u.answer(text)["lines"] == ["❌ 0 で割る"]

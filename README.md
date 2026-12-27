@@ -442,7 +442,7 @@ one attempt, so it has no retry-waste column; the retry ledger has one.
 entry = "scripts/tool.py"
 args = ["@file:fixtures/input.txt"]
 cwd = "empty"
-timeout = 30
+timeout = 30  # seconds
 [files]
 "scripts/tool.py" = "talklib/tool.py"
 "fixtures/input.txt" = "assets/input.txt"
@@ -772,7 +772,7 @@ every vCPU of the label. Do not add totals of different bases together.
 `nagoyaction.ci_energy_rise_exceeds(previous_joules, current_joules, *, threshold_percent=CI_ENERGY_RISE_THRESHOLD_PERCENT)`
 compares two periods exactly and returns `exceeded` (rise strictly above the
 threshold), `rise_percent` (`None` for a rise from zero, which exceeds any
-threshold) and `threshold_percent`. The default 20 is a policy choice, not a
+threshold) and `threshold_percent`. The default 20% is a policy choice, not a
 published figure.
 
 The `localci-budget.json` artifact of the `local-ci` job adds these five
@@ -994,7 +994,7 @@ python -S -m scripts.benchmark_link_case_index
 The regression covers exact, case-mismatched, directory, absent and repeated links.
 The pinned-baseline benchmark verifies complete result equality on 2001 synthetic
 tracked files / 500 mismatched links. CPython 3.12.14/Linux, one warmup plus three
-alternating samples: median 90.235 → 2.709 ms. The original raw samples are in the TOON block below. This stresses repeated mismatches, not ordinary
+alternating samples: median 90.235 ms → 2.709 ms. The original raw samples are in the TOON block below. This stresses repeated mismatches, not ordinary
 all-valid documents. The lazy index costs O(files) additional references/strings
 when needed; memory and full CI/build improvements are not measured or claimed.
 

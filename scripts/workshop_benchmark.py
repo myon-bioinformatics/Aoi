@@ -314,6 +314,93 @@ def precision_summary(rows, cases, metrics):
     return result
 
 
+def _budget_count(value, name, *, positive=False):
+    """Integer bytes or tokens; reject booleans, floats and negative values."""
+    if type(value) is not int or value < int(positive):
+        raise ValueError(f"{name} must be a {'positive' if positive else 'nonnegative'} integer")
+    return value
+
+
+def attention_kv_bytes_per_token(attention_layers, kv_heads, head_dim, *, key_bytes=2, value_bytes=2):
+    """Dense full-attention KV payload, not the runtime's allocation or a hybrid's recurrent state."""
+    values = [attention_layers, kv_heads, head_dim, key_bytes, value_bytes]
+    for value, name in zip(values, ("attention_layers", "kv_heads", "head_dim", "key_bytes", "value_bytes")):
+        _budget_count(value, name, positive=True)
+    return attention_layers * kv_heads * head_dim * (key_bytes + value_bytes)
+
+
+def inference_ram_budget(*, prompt_tokens, token_source, template_tokens, output_tokens,
+                         context_tokens, weight_bytes, kv_bytes_per_token,
+                         runtime_overhead_bytes=None, safety_margin_bytes=0,
+                         available_bytes=None, available_source="unknown"):
+    """Model-specific planning arithmetic, never a blanket browser capability test.
+
+    weight_bytes is the caller's assumed resident weight bytes (a GGUF file size is
+    only a proxy). runtime_overhead_bytes includes the browser/Worker, scratch,
+    recurrent state, allocator padding and any simultaneous model. Use same-scope
+    observations to calibrate it. Allocation follows context_tokens, not the
+    input length. Only an independently measured allocatable budget can be compared.
+    """
+    pairs = dict(prompt_tokens=prompt_tokens, template_tokens=template_tokens, output_tokens=output_tokens,
+                 context_tokens=context_tokens, weight_bytes=weight_bytes, kv_bytes_per_token=kv_bytes_per_token,
+                 safety_margin_bytes=safety_margin_bytes)
+    for name, value in pairs.items():
+        _budget_count(value, name, positive=name in ("context_tokens", "weight_bytes"))
+    if token_source not in ("estimated", "actual"):
+        raise ValueError("token_source must be estimated or actual")
+    if available_source not in ("unknown", "device_spec", "browser_hint", "measured_allocatable"):
+        raise ValueError("invalid available_source")
+    for value, name in ((runtime_overhead_bytes, "runtime_overhead_bytes"), (available_bytes, "available_bytes")):
+        if value is not None:
+            _budget_count(value, name)
+    if available_source == "measured_allocatable" and available_bytes is None:
+        raise ValueError("measured allocatable budget requires bytes")
+    total_tokens = prompt_tokens + template_tokens + output_tokens
+    kv = context_tokens * kv_bytes_per_token
+    known = weight_bytes + kv
+    estimated = None if runtime_overhead_bytes is None else known + runtime_overhead_bytes + safety_margin_bytes
+    verdict = "unverified"
+    if estimated is not None and available_source == "measured_allocatable":
+        verdict = "estimated_within_budget" if estimated <= available_bytes else "estimated_over_budget"
+    return {"schema": "inference-ram-budget/1", "prompt_tokens": prompt_tokens, "token_source": token_source,
+            "required_context_tokens": total_tokens, "allocated_context_tokens": context_tokens,
+            "context_headroom_tokens": context_tokens - total_tokens,
+            "context_status": ("actual" if token_source == "actual" else "estimated") + ("_fits" if total_tokens <= context_tokens else "_overflow"),
+            "assumed_weight_bytes": weight_bytes, "kv_payload_bytes": kv,
+            "known_component_estimate_bytes": known, "runtime_overhead_bytes": runtime_overhead_bytes,
+            "safety_margin_bytes": safety_margin_bytes, "estimated_required_ram_bytes": estimated,
+            "estimated_required_ram_mb": None if estimated is None else estimated / 1_000_000,
+            "available_bytes": available_bytes, "available_source": available_source, "ram_status": verdict}
+
+
+def context_overhead_profile(observations, *, weight_bytes, kv_bytes_per_token):
+    """Calibrate the remainder at two or more distinct context lengths on one measured scope.
+
+    Peaks are observations (e.g. sampled sum RSS, not allocatable RAM). All observations
+    must share a model/runtime/device/sampling scope. Do not transfer this estimate to a different host.
+    The maximum residual is an observed envelope only, not a guaranteed upper bound.
+    """
+    _budget_count(weight_bytes, "weight_bytes", positive=True)
+    _budget_count(kv_bytes_per_token, "kv_bytes_per_token")
+    scopes, contexts, residuals = set(), set(), []
+    for row in observations:
+        if row.get("status") != "measured" or not isinstance(row.get("scope"), str) or not row["scope"]:
+            raise ValueError("calibration requires measured observations and a scope")
+        ctx = _budget_count(row.get("context_tokens"), "context_tokens", positive=True)
+        peak = _budget_count(row.get("peak_bytes"), "peak_bytes", positive=True)
+        residual = peak - weight_bytes - ctx * kv_bytes_per_token
+        if residual < 0:
+            raise ValueError("weight/KV assumption exceeds the observed peak")
+        scopes.add(row["scope"])
+        contexts.add(ctx)
+        residuals.append(residual)
+    if len(scopes) != 1 or len(contexts) < 2:
+        raise ValueError("calibration requires one scope and two distinct context lengths")
+    return {"scope": next(iter(scopes)), "contexts": sorted(contexts), "observations": len(residuals),
+            "observed_overhead_min_bytes": min(residuals), "observed_overhead_max_bytes": max(residuals),
+            "status": "observed_profile_not_guarantee"}
+
+
 def descendant_rss(snapshot, root_pid):
     """Sum visible descendants, excluding the benchmark Python process itself."""
     if not snapshot["complete"]:

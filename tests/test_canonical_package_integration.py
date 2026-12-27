@@ -56,6 +56,47 @@ class CanonicalPackages(unittest.TestCase):
     def run_python(self, *args, cwd=ROOT):
         return _isolated_python(self, *args, cwd=cwd)
 
+    def test_context_ram_budget_with_actual_talkcompress_and_ssis(self):
+        talk = os.environ.get("AOI_RAM_TALKCOMPRESS_ROOT")
+        ssis = os.environ.get("AOI_ROTOR_REPLAY_SSIS_ROOT")
+        if not talk or not ssis:
+            self.skipTest("requires reviewed TalkCompress and SSIS providers")
+        self.run_python("-c", r"""
+import hashlib, sys
+from pathlib import Path
+root, talk, ssis = map(Path, sys.argv[1:])
+for path, expected in (
+    (talk / "talkcompress.py", "7f76538fd9f92b05fa00c05ef60a036466565e6e613251129752c406dc5dc42e"),
+    (talk / "TokenCostHeuristic/token_cost_heuristic.py", "1e9ebcaecd9d04ea267b26af0a8df5a66ae4ec486e2727c0cdf995cf71c3b0b4"),
+    (talk / "TokenCostHeuristic/fixtures/o200k_calib.json", "e5e0add0aa3795ca7e4dfc49dbf3fa4fa7474d61486836367994fcd20964de22"),
+    (talk / "TokenCostHeuristic/fixtures/en_wordlist.txt", "15c9d8d29571d13f5e14cde864d3a8a7ccf36a2b78552358dd9f3d34a70f1387"),
+    (ssis / "ssislib/circuit_law_reference.py", "31fbdb0840e8b3548cd0b53ad5145790113f7cfc6d0533987fd2be7509a412a5"),
+):
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, path
+sys.path[:0] = [str(talk), str(ssis), str(root)]
+import talkcompress
+from ssislib.circuit_law_reference import electric_energy
+from scripts.workshop_benchmark import attention_kv_bytes_per_token, inference_ram_budget
+assert Path(talkcompress.__file__).resolve() == talk / "talkcompress.py"
+question = "ジュールのSI基本単位は？"
+short = "日本語で短く答える。確認できないことは不明とする。\n" + question
+full = short + "\n" + "資料: 関係するリポジトリと説明を参照する。 " * 20
+n_full, n_short = map(talkcompress.estimate_tokens, (full, short))
+assert n_full > n_short > 0
+# Qwen3.5-0.8B (six full-attention layers only), FP16 KV is assumed.
+per_token = attention_kv_bytes_per_token(6, 2, 256)
+args = dict(token_source="estimated", template_tokens=32, output_tokens=128,
+            context_tokens=2048, weight_bytes=563036064, kv_bytes_per_token=per_token,
+            available_bytes=8_000_000_000, available_source="device_spec")
+a = inference_ram_budget(prompt_tokens=n_full, **args)
+b = inference_ram_budget(prompt_tokens=n_short, **args)
+c = inference_ram_budget(prompt_tokens=n_short, **dict(args, context_tokens=1024))
+assert a["kv_payload_bytes"] == b["kv_payload_bytes"] == 24 * 2**20
+assert c["kv_payload_bytes"] == 12 * 2**20
+assert all(row["estimated_required_ram_bytes"] is None and row["ram_status"] == "unverified" for row in (a,b,c))
+assert electric_energy(5, .5, 4) == 10  # illustrative constant electrical power, not measured phone energy
+""", str(ROOT), talk, ssis)
+
     def test_reviewed_graph_replay_uses_actual_onto_toon_and_draw(self):
         provider = os.environ.get("AOI_GRAPH_REPLAY_ONTO_ROOT")
         if not provider:

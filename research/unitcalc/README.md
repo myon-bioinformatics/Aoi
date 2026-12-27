@@ -10,7 +10,7 @@
 |---|---|
 | [`../unitcalc.py`](../unitcalc.py) | 実装（次元・量・単位表・構文・表示・CLI）。⏱ `--benchmark` で速さの目安（生サンプルの JSON）。標準ライブラリのみ |
 | [`units-in-use.toon`](units-in-use.toon) | 🔎 SSIS・FFSS・Aoi の名前から数えた、使われている単位の一覧（192 種。数えた commit つき） |
-| `tests/test_unitcalc.py` | 契約と反例（444 件。うち 2 件は兄弟リポジトリが手元にあるときだけ走る） |
+| `tests/test_unitcalc.py` | 契約と反例（451 件。うち 2 件は兄弟リポジトリが手元にあるときだけ走る） |
 
 ```bash
 python research/unitcalc.py "3 kW * 2 h -> kWh"      # 式は引用符で囲む
@@ -163,7 +163,7 @@ calculation:
 | 項目 | 書くこと |
 |---|---|
 | `results`（必須、1〜32 行） | 上から順に計算する式。列は `expression`（必須）と、省ける `symbol`・`label`・`premise`・`unit`（見せる単位。`1` は無次元）・`expect` |
-| `symbols`（32 行まで） | 値の決まった記号。列は `symbol`・`value`（数だけ。16 桁以上は引用符で囲む）と、省ける `label`・`unit` |
+| `symbols`（32 行まで） | 値の決まった記号。列は `symbol`・`value`（数か `1/3` のような分数。16 桁以上は引用符で囲む）と、省ける `label`・`unit` |
 | `title` `condition` `digits` | 題、成り立つ条件、見せる有効桁（既定 15、100 まで） |
 | `counts` | 円・個のように、数えるだけの単位（`counts[2]: 円,個`） |
 

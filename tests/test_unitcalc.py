@@ -1088,6 +1088,29 @@ def test_a_calculation_keeps_the_exact_value_from_row_to_row_whatever_prefix_sho
         assert got[-1]["kind"] == "equality" and all(row["ok"] for row in got)        # 3 桁で見せても、次の行へは丸めずに渡る
 
 
+def test_a_calculation_reads_fractions_and_negative_powers_exactly_as_the_calculator_does():
+    said = {"(1/2)^-2": "= 4", "4^(-1/2)": "= 0.5", "4^-1/2": "= 0.125", "(-2)^-3": "= -0.125", "-2^2": "= -4", "(9/4)^(3/2)": "= 3.375", "(2/3)^-1 * 6 mg -> g": "= 0.009 g",
+            "5 mmol^-1 -> mol^-1": "= 5000 mol⁻¹", "(5 mmol)^-1 -> mol^-1": "= 200 mol⁻¹", "1.5×10⁻³ m": "= 0.0015 m", "(4 m²)^(-1/2)": "= 0.5 m⁻¹", "2 m^-2 -> cm^-2": "= 0.0002 cm⁻²",
+            "1/2 m": "= 0.5 m⁻¹", "(1/2) m": "= 0.5 m"}
+    got = u.calculate({"results": [dict(expression=text) for text in said]})["results"]
+    assert [row["shown"] for row in got] == list(said.values()) == [u.answer(text)["lines"][0] for text in said]
+    # 表の記号でも同じ: 分数の値はひとまとまり（1/3 m は 1 ÷ (3 m) と読まれない）
+    table = {"symbols": [dict(symbol="d", value="1/3", unit="m"), dict(symbol="n", value="-3/4"), dict(symbol="c", value="2e-3", unit="mol/L")],
+             "results": [dict(expression="d^-2", unit="m^-2"), dict(expression="3 * d", unit="m"), dict(expression="n^-1 * 3"), dict(expression="(d * d)^(-1/2)", unit="1/m"), dict(expression="c^-1", unit="L/mmol")]}
+    assert [row["shown"] for row in u.calculate(table)["results"]] == ["= 9 m⁻²", "= 1 m", "= -4", "= 3 1/m", "= 0.5 L/mmol"]
+    rnd = random.Random(1147)
+    for _ in range(60):
+        a, b, k = rnd.randint(1, 99), rnd.randint(1, 99), rnd.randint(1, 6)
+        row, = u.calculate({"symbols": [dict(symbol="q", value="%d/%d" % (a, b), unit="mg")], "results": [dict(expression="q^-%d = (%d/%d)^%d mg^-%d" % (k, b, a, k, k))]})["results"]
+        assert row["kind"] == "equality", (a, b, k, row)
+
+
+@pytest.mark.parametrize("text", ["0^-1", "1/0", "(0 m)^-1", "0^(-1/2)", "(1 m - 1 m)^-2", "x = 0; x^-1"])
+def test_a_negative_power_of_zero_is_a_division_by_zero(text):
+    assert u.answer(text)["lines"] == ["❌ 0 で割る"]
+    assert ";" in text or u.calculation_markdown({"results": [dict(expression=text)]}).endswith("| ❌ 0 で割る |\n")
+
+
 def test_a_calculation_counts_things_and_refuses_a_malformed_table():
     shop = u.calculate({"counts": ["円", "個"], "symbols": [dict(symbol="p", value=298, unit="円/個"), dict(symbol="n", value="3", unit="個")],
                         "results": [dict(symbol="s", expression="p * n", unit="円"), dict(expression="s * (1 - 10%)", unit="円"), dict(expression="s + n")]})["results"]
@@ -1095,7 +1118,7 @@ def test_a_calculation_counts_things_and_refuses_a_malformed_table():
     good = dict(expression="1 m")
     for bad in (None, {}, {"results": []}, {"results": [{}]}, {"results": [dict(good, note="x")]}, {"results": [good], "extra": 1}, {"results": [good] * 33}, {"results": [good], "digits": True},
                 {"results": [good], "title": 3}, {"results": [good], "counts": ["m"]}, {"results": [dict(expression=True)]}, {"results": [dict(expression="1 m\n2 m")]},
-                {"symbols": [dict(symbol="T", value="1+1")], "results": [good]}, {"symbols": [dict(symbol="T", value="1", unit="zz")], "results": [good]},
+                {"symbols": [dict(symbol="T", value="1+1")], "results": [good]}, {"symbols": [dict(symbol="T", value="1/0")], "results": [good]}, {"symbols": [dict(symbol="T", value="1", unit="zz")], "results": [good]},
                 {"symbols": [dict(symbol="T", value=True)], "results": [good]}, {"symbols": [dict(symbol="sin", value=1)], "results": [good]},
                 {"symbols": [dict(symbol="1T", value=1)], "results": [good]}, {"symbols": [dict(symbol="T", value=1)] * 2, "results": [good]}):
         with pytest.raises(ValueError):

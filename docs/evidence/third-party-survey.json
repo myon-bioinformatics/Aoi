@@ -44,11 +44,11 @@
     },
     {
       "file": "research/unitcalc.py",
-      "line": 1663
+      "line": 1665
     },
     {
       "file": "research/unitcalc.py",
-      "line": 1716
+      "line": 1718
     },
     {
       "file": "scripts/fetch_module.py",
@@ -1328,7 +1328,7 @@
       "import_sites": 8
     },
     "pytest": {
-      "attribute_uses": 1982,
+      "attribute_uses": 1983,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1339,7 +1339,7 @@
         "fixture": 57,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 416,
+        "mark.parametrize": 417,
         "mark.skipif": 22,
         "mark.usefixtures": 3,
         "param": 1,
@@ -1453,12 +1453,12 @@
           "import_sites": 16
         },
         "tests": {
-          "attribute_uses": 444,
+          "attribute_uses": 445,
           "attributes": {
             "approx": 114,
             "fail": 9,
             "fixture": 19,
-            "mark.parametrize": 106,
+            "mark.parametrize": 107,
             "mark.skipif": 2,
             "raises": 191,
             "skip": 3
@@ -4479,7 +4479,7 @@
       "attributes": {
         "approx": 1,
         "fixture": 1,
-        "mark.parametrize": 31,
+        "mark.parametrize": 32,
         "raises": 40,
         "skip": 1
       },

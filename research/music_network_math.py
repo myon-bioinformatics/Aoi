@@ -15,6 +15,7 @@ expression-domain identities (velocity / gate / clamp). Pointwise ReLU /
 from __future__ import annotations
 
 import argparse
+import functools
 import math
 import sys
 from typing import Any
@@ -23,13 +24,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.append(str(ROOT))
-from aoi_paths import report_checks  # noqa: E402
+from aoi_paths import parse_toon, report_checks  # noqa: E402
 
 
-ENDPOINT_KINDS = frozenset(
-    {"midi_device", "tone_voice", "musicxml_part", "sensory_pad", "plan_track"}
-)
-PORT_DIRS = frozenset({"in", "out", "bidirectional"})
+@functools.cache
+def vocabulary() -> dict[str, dict[str, Any]]:
+    """📜 Each kind of music-network/ontology.toon by its id: the only place the kinds, their fields and values are written."""
+    kinds = parse_toon((Path(__file__).parent / "music-network/ontology.toon").read_text(encoding="utf-8"))["kind"]
+    return {kind["id"]: kind for kind in kinds}
 
 
 # --- transfer / activation helpers (expression domain only) -----------------
@@ -98,7 +100,7 @@ def validate_graph(graph: dict[str, Any]) -> dict[str, float]:
     endpoint_unique_error = 0.0 if len(ep_ids) == len(set(ep_ids)) else 1.0
     kind_error = 0.0
     for e in endpoints:
-        if e.get("kind") not in ENDPOINT_KINDS:
+        if e.get("kind") not in vocabulary()["Endpoint"]["kinds"]:
             kind_error = 1.0
             break
 
@@ -110,7 +112,7 @@ def validate_graph(graph: dict[str, Any]) -> dict[str, float]:
     for p in ports:
         if p.get("endpoint_id") not in ep_set:
             port_ref_error = 1.0
-        if p.get("direction") not in PORT_DIRS:
+        if p.get("direction") not in vocabulary()["Port"]["directions"]:
             port_dir_error = 1.0
 
     port_set = set(port_ids)
@@ -395,11 +397,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ontology", action="store_true", help="print ontology kind ids")
     args = parser.parse_args(argv)
     if args.ontology:
-        for name in (
-            "Endpoint", "Port", "Route", "Lease", "Probe",
-            "Assignment", "Plan", "Score", "Transfer",
-        ):
-            print(name)
+        print(*vocabulary(), sep="\n")
         return 0
     row = unit_row()
     return report_checks(row, CHECKS, check=args.check)

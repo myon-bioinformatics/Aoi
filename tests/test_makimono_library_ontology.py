@@ -21,6 +21,16 @@ class MakimonoLibraryOntologyTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
 
+    def test_the_stored_graph_uses_the_vocabulary_that_ontology_toon_writes(self):
+        import runpy
+
+        module = runpy.run_path(str(SCRIPT))
+        relations, graph = module["load_relations"](), module["parse_toon"]((SCRIPT.with_name("makimono-library-ontology") / "graph.toon").read_text(encoding="utf-8"))
+        kinds = {node["id"]: node["type"] for node in graph["nodes"]}
+        self.assertEqual({edge["relation"] for edge in graph["edges"]}, set(relations))
+        for edge in graph["edges"]:
+            self.assertEqual(((kinds[edge["source"]],), kinds[edge["target"]]), relations[edge["relation"]], edge)
+
     @unittest.skipUnless(
         ONTO_ROOT and MAKIMONO_ROOT,
         "set AOI_MAKIMONO_ONTO_ROOT and AOI_MAKIMONO_ROOT to the pinned checkouts",

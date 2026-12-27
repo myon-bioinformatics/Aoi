@@ -58,7 +58,7 @@ class MusicNetworkTests(unittest.TestCase):
         self.assertGreaterEqual(row["lease_exclusive_error"], 1.0)
 
     def test_ontology_toon_declares_the_printed_kinds(self):
-        # 📜 ontology.toon is the TOON original of the vocabulary; --ontology prints the same kind ids in order
+        # 📜 ontology.toon is the only place the vocabulary is written: --ontology and validate_graph read it
         proc = subprocess.run([sys.executable, "-S", str(SCRIPT), "--ontology"], cwd=ROOT,
                               capture_output=True, text=True, check=True)
         vocabulary = parse_toon((ROOT / "research/music-network/ontology.toon").read_bytes())

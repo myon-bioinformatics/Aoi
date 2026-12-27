@@ -732,6 +732,10 @@ spec={"id":"reference","point":{"lat":0,"lon":0,"label":"始点"},"end":{"lat":0
       "places":points,"landmarks":["p","outside"],"radius":350}
 (out/"index.html").write_text(ui.render_document(trusted_html=ui.coordinate_route_html(spec),
     scripts=("./js/coordinate-route.js",),css=ui.bundled_css()+ui.coordinate_route_css()),encoding="utf-8")
+# The same catalogue, but the older coordinate selector uses the endpoint as its initial point.
+# Its exact HTML must select b before binding; no Portfolio string repair is needed.
+(out/"initial.html").write_text(ui.component_document("coordinates", {
+    "id":"initial", "point":spec["end"], "places":points}), encoding="utf-8")
 for name in ("coordinates.js","coordinate-route.js"):
     path=out/"js"/name
     path.parent.mkdir(exist_ok=True)
@@ -773,6 +777,14 @@ for name in ("coordinates.js","coordinate-route.js"):
                 try:
                     for width, theme in ((320,"dark"), (1280,"light")):
                         with self.subTest(width=width, theme=theme):
+                            without_script=browser.new_page(viewport={"width":width,"height":900},
+                                                             color_scheme=theme, java_script_enabled=False)
+                            try:
+                                without_script.goto(origin+"/initial.html")
+                                self.assertEqual(without_script.locator("[data-place]").input_value(), "b")
+                                self.assertEqual(without_script.locator("[data-place] option[selected]").count(), 1)
+                            finally:
+                                without_script.close()
                             page=browser.new_page(viewport={"width":width,"height":900},
                                                   color_scheme=theme, service_workers="block")
                             try:
@@ -782,6 +794,12 @@ for name in ("coordinates.js","coordinate-route.js"):
                                         if not request.url.startswith(origin) else None)
                                 page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin)
                                            else route.abort())
+                                page.goto(origin+"/initial.html")
+                                page.wait_for_selector("#initial[data-js]")
+                                self.assertEqual(page.locator("[data-place]").input_value(),"b")
+                                page.locator("[data-place]").select_option("p")
+                                self.assertEqual(page.locator("[data-lat]").input_value(),"0.001000")
+                                self.assertEqual(page.locator("[data-lon]").input_value(),"0.500000")
                                 page.goto(origin+"/index.html")
                                 expect(page.locator("[data-route-result]")).to_be_visible()
                                 observed=page.evaluate("""async cases=>{

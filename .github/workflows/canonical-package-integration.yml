@@ -175,12 +175,12 @@ jobs:
           ref: a0fc7424594b2e9cdc4e5b0a2c4315779ddcef29 # 📌 reviewed fixture
           path: .integration/pswb
           persist-credentials: false
-      - name: Check out the reviewed shared header face provider
+      - name: Check out the reviewed shared header and coordinate provider
         if: matrix.python == '3.12'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/PySaiyanWeBoo
-          ref: 6a1ca4e0655e3ef6ac173f5fd36827e1cbc953ea # 📌 reviewed shared header
+          ref: 1e0db44069d3891f3b776df6213f813db38e36af # 📌 reviewed header and coordinates provider
           path: .integration/face-provider
           persist-credentials: false
       - name: Check out the reviewed BTK and its canonical DOM fixtures

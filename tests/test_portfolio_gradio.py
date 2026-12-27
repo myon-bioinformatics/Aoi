@@ -712,6 +712,108 @@ print(json.dumps(results))
                 finally:
                     browser.close()
 
+    @unittest.skipUnless(os.getenv("AOI_FACE_PROVIDER"), "requires the reviewed PSWB provider")
+    def test_coordinate_reference_against_independent_spherical_geometry(self):
+        """Use the actual PSWB module in Chromium before adopting it in Portfolio."""
+        import math
+        import btk
+        from playwright.sync_api import expect, sync_playwright
+
+        provider = Path(os.environ["AOI_FACE_PROVIDER"]).resolve()
+        self.assertTrue((provider / "pswlib/coordinate_route.py").is_file())
+        clean_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        code = r"""
+import pathlib, sys
+import pysaiyanweboo as ui
+out=pathlib.Path(sys.argv[1])
+points=[{"id":"a","label":"始点","lat":0,"lon":0},{"id":"b","label":"終点","lat":0,"lon":1},
+        {"id":"p","label":"公開駅","lat":.001,"lon":.5},{"id":"outside","label":"範囲外","lat":.02,"lon":.5}]
+spec={"id":"reference","point":{"lat":0,"lon":0,"label":"始点"},"end":{"lat":0,"lon":1,"label":"終点"},
+      "places":points,"landmarks":["p","outside"],"radius":350}
+(out/"index.html").write_text(ui.render_document(trusted_html=ui.coordinate_route_html(spec),
+    scripts=("./js/coordinate-route.js",),css=ui.bundled_css()+ui.coordinate_route_css()),encoding="utf-8")
+for name in ("coordinates.js","coordinate-route.js"):
+    path=out/"js"/name
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(ui.js_source(name),encoding="utf-8")
+"""
+        radius = 6371008.8
+
+        def bearing(p, q):
+            lat1, lon1, lat2, lon2 = map(math.radians, [*p, *q])
+            return math.atan2(math.sin(lon2-lon1)*math.cos(lat2),
+                              math.cos(lat1)*math.sin(lat2)-math.sin(lat1)*math.cos(lat2)*math.cos(lon2-lon1))
+
+        def angular(p, q):
+            lat1, lon1, lat2, lon2 = map(math.radians, [*p, *q])
+            h = math.sin((lat2-lat1)/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin((lon2-lon1)/2)**2
+            return 2*math.asin(math.sqrt(max(0,min(1,h))))
+
+        cases = [
+            ((0,0),(0,1),(.01,.5)),
+            ((0,0),(0,1),(-.01,.5)),
+            ((35.681236,139.767125),(35.6663,139.7583),(35.6751,139.7631)),
+            ((0,179),(0,-179),(.01,180)),
+            ((51.5,-.12),(48.86,2.35),(50.1,1.1)),
+            ((-33.86,151.21),(-34.42,150.89),(-34.12,151.0)),
+        ]
+        expected = []
+        for a,b,p in cases:
+            ab, ap, delta = bearing(a,b), bearing(a,p), angular(a,p)
+            expected.append({"distance_m":radius*angular(a,b),
+                             "bearing":math.degrees(ab)%360,
+                             "reverse":math.degrees(bearing(b,a))%360,
+                             "cross_m":-radius*math.asin(math.sin(delta)*math.sin(ap-ab)),
+                             "along_m":radius*math.atan2(math.sin(delta)*math.cos(ap-ab),math.cos(delta))})
+        with tempfile.TemporaryDirectory(prefix="aoi-coordinate-reference-") as temporary:
+            subprocess.run([sys.executable, "-S", "-c", code, temporary], cwd=provider,
+                           env=clean_env, timeout=30, check=True)
+            with btk.serve_static(temporary) as origin, sync_playwright() as pw:
+                browser=pw.chromium.launch(executable_path=os.getenv("AOI_CHROME"))
+                try:
+                    for width, theme in ((320,"dark"), (1280,"light")):
+                        with self.subTest(width=width, theme=theme):
+                            page=browser.new_page(viewport={"width":width,"height":900},
+                                                  color_scheme=theme, service_workers="block")
+                            try:
+                                errors, external = [], []
+                                page.on("pageerror", lambda error: errors.append(str(error)))
+                                page.on("request", lambda request: external.append(request.url)
+                                        if not request.url.startswith(origin) else None)
+                                page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin)
+                                           else route.abort())
+                                page.goto(origin+"/index.html")
+                                expect(page.locator("[data-route-result]")).to_be_visible()
+                                observed=page.evaluate("""async cases=>{
+                                  const {referenceLine,referenceOffset}=await import('./js/coordinate-route.js');
+                                  const point=([lat,lon])=>({lat,lon});
+                                  return cases.map(([a,b,p])=>({...referenceLine(point(a),point(b)),...referenceOffset(point(a),point(b),point(p))}))
+                                }""", cases)
+                                for got,want in zip(observed,expected,strict=True):
+                                    for field,value in want.items():
+                                        self.assertTrue(math.isclose(got[field], value, rel_tol=1e-10, abs_tol=1e-6),
+                                                        (field,got[field],value))
+                                expect(page.locator("[data-route-marker]")).to_have_count(3)
+                                expect(page.locator("[data-route-landmarks] li")).to_contain_text("公開駅")
+                                page.locator("[data-route-pick]").select_option("p")
+                                expect(page.locator("[data-observation-line]")).to_have_count(1)
+                                expect(page.locator("[data-route-observation]")).to_contain_text("111.2 m / Left")
+                                page.locator("[data-route-swap]").click()
+                                page.locator("[data-route-pick]").select_option("p")
+                                expect(page.locator("[data-route-observation]")).to_contain_text("111.2 m / Right")
+                                page.locator("[data-route-start]").fill("0,180")
+                                page.locator("[data-route-end]").fill("0,0")
+                                page.locator("[data-route-show]").click()
+                                expect(page.locator("[data-route-result]")).to_be_hidden()
+                                expect(page.locator("[data-route-marker]")).to_have_count(0)
+                                self.assertTrue(page.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                                self.assertEqual(errors, [])
+                                self.assertEqual(external, [])
+                            finally:
+                                page.close()
+                finally:
+                    browser.close()
+
     def test_manuscript_and_editor(self):
         from btklib.page_text import page_text
         from playwright.sync_api import expect, sync_playwright

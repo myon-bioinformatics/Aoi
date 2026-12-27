@@ -399,7 +399,7 @@ An experiment measuring how well image regions and centroids can be estimated wi
 **Grid-index ownership:** the same three survey engines now use `pythlib/bit_representation.py::row_offsets` for multiplication-free row origins and total cell count. The former local row-offset implementations are removed. The historical source SHA remains in Aoi's pinned Git history; the current numerical core is validated by replay and regression tests. This refactor changes neither synthetic fixtures nor saved experiment outcomes.
 
 - **Way1**: applies an 8-point FWHT (additions and subtractions only) to rows and columns of 8x8 patches (overlapping, shifted by 4 pixels). It measures the L1 energy of the AC components and turns the difference from the patch mean (DC >> 6) into ternary spins (+1 / 0 / -1, threshold 24). Patches with energy under 512, or with 0 valid spins, are skipped.
-- **Way2**: perturbs valid-spin pixels with 8-bit rotation and brightness inversion, and makes pixels whose patch energy change ΔE (sum of 2) is 64 or more into candidates. Links are made when a same-sign candidate is a right/down neighbor at step 1/2/4. Candidates with fewer than 2 links are dropped as isolated noise.
+- **Way2**: perturbs valid-spin pixels with 8-bit rotation and brightness inversion, and makes pixels whose patch energy change ΔE (sum of 2) is 64 or more into candidates. Links are made when a same-sign candidate is a right/down neighbor at step 1/2/4 pixels. Candidates with fewer than 2 links are dropped as isolated noise.
 - **Way3**: reconstructs regions from Way2's link history alone (without looking at the image). It scans rows and columns, entering the inside at + nodes and leaving at - nodes. Pixels inside on both row and column scans form the region, and the centroid is returned as an integer (numerator, denominator).
 - **Core promise**: Way1–3 core functions (`CORE_FUNCTIONS`) use no `*`, `/`, `**`, or floating point. Indices are built by adding row offsets. Tests check the AST of both the survey core and the shared integer kernels. Ratios become decimals only for display (`--report`). Random seeds are fixed.
 
@@ -411,18 +411,18 @@ python pythlib/littlebit_survey.py --report
 
 Measured on 6 kinds of 64x64 synthetic images. Tests use fixed seeds (11–16), and pass lines were set with margin from the minimums measured over seeds 1–30.
 
-| Scenario | Contents | Min IoU over seeds 1–30 | Max centroid error (px) | Pass line (IoU / skip rate / centroid error) |
+| Scenario | Contents | Min IoU over seeds 1–30 | Max centroid error (px) | Pass line (IoU / skip rate / centroid error in px) |
 |---|---|---:|---:|---|
 | Dense Object | Filled ellipse | 0.986 | 0.18 | ≥ 0.95 / ≥ 0.70 / ≤ 0.5 |
 | Thin Skeleton | 3 lines, 2 px wide | 0.935 | 0.43 | ≥ 0.90 / ≥ 0.65 / ≤ 1.0 |
 | Hollow Ring | Hollow ring (hole left empty) | 0.996 | 0.03 | ≥ 0.95 / ≥ 0.35 / ≤ 0.5 |
-| High Noise Dark | Dark background, ±8 jitter, 3% white-dot noise | 0.961 | 0.60 | ≥ 0.90 / — / ≤ 1.0 |
-| Low Contrast | Ellipse with contrast 60 | 0.996 | 0.04 | ≥ 0.95 / ≥ 0.70 / ≤ 0.5 |
+| High Noise Dark | Dark background, ±8 gray-level jitter, 3% white-dot noise | 0.961 | 0.60 | ≥ 0.90 / — / ≤ 1.0 |
+| Low Contrast | Ellipse with contrast 60 gray levels (8-bit) | 0.996 | 0.04 | ≥ 0.95 / ≥ 0.70 / ≤ 0.5 |
 | Multi Blob | 2 separate ellipses | 0.986 | 0.36 | ≥ 0.95 / ≥ 0.65 / ≤ 1.0 |
 
 - The skip rate is higher the more uniform a patch's interior. Rings have long edges, so it is low (0.44), and noisy images can hardly skip because of the white dots (0.06–0.18). So High Noise Dark has no skip-rate pass line.
 - On High Noise Dark, removing the isolated-noise drop (2+ links) lowers IoU from 0.987 to 0.840. Tests also confirm that IoU is at least 0.05 higher with the drop.
-- Shifting the reconstructed region by (3, 2) lowers IoU in every scenario (lines drop to around 0.07, filled shapes to about 0.6–0.74).
+- Shifting the reconstructed region by (3, 2) pixels lowers IoU in every scenario (lines drop to around 0.07, filled shapes to about 0.6–0.74).
 - All 6 scenarios are measurements on fixed synthetic images; performance on real images is not guaranteed.
 
 ## Node entry (Node 26+)

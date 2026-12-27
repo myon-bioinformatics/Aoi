@@ -50,6 +50,8 @@ class CanonicalPackages(unittest.TestCase):
         self.assertNotIn("continue-on-error", step)
         self.assertIn("repository: myon-bioinformatics/ONTO\n          ref: cde3c799e889fb04245cc7868356968f62723f6f", workflow)
         self.assertIn("AOI_GRAPH_REPLAY_ONTO_ROOT: ${{ github.workspace }}/.test-deps/graph-replay-onto", workflow)
+        self.assertIn("repository: myon-bioinformatics/SciSeqInfSuites\n          ref: 68c3aa5d1cd327a62955dae5432859454fff9fe8", workflow)
+        self.assertIn("AOI_MATH_REPLAY_SSIS_ROOT: ${{ github.workspace }}/.test-deps/math-replay-ssis", workflow)
 
     def run_python(self, *args, cwd=ROOT):
         return _isolated_python(self, *args, cwd=cwd)
@@ -124,6 +126,154 @@ for event, (kind, distances, visits) in zip(trace["events"], expected, strict=Tr
 assert dist == trace["result"]["distance"]
 assert trace["events"][7]["improved"] is False
 assert trace["events"][8]["node"] == "A" and trace["events"][8]["cost"] == 4
+''', str(ROOT), provider)
+
+    def test_math_replay_uses_actual_expression_matrix_ising_toon_and_draw(self):
+        provider = os.environ.get("AOI_MATH_REPLAY_SSIS_ROOT")
+        if not provider:
+            self.skipTest("set AOI_MATH_REPLAY_SSIS_ROOT to reviewed SSIS checkout")
+        self.run_python("-c", r'''
+import collections, copy, hashlib, math, sys
+from pathlib import Path
+from xml.etree import ElementTree as ET
+root, provider = map(lambda value: Path(value).resolve(), sys.argv[1:])
+for relative, expected in (
+    ("__init__.py", "1fdcb60d0d896046dd754dad4a0156e522840523c06ad01fd2f0275eedffa945"),
+    ("ising_chain_reference.py", "9cb287bce07345a83545b8802c617d8d57a1f1a35eb3cc49d1bf1a63e31f110e"),
+    ("kinetic_theory_reference.py", "5d7f5c65d2b66b25b83df1fad4f878d0a5e6adbebd40243d790a470784274cde"),
+    ("vacuum_validation.py", "a73f8471538f55ce219314da5f9da549027211a2ac9014867d8cf1ae4a81340a"),
+    ("optimization_primitives.py", "eafe1e89f647640ba0801511aa4e5a1e6c6f1a4b8a3a0b5a76995e301c58883a"),
+    ("exam_science_common.py", "672f29f6bec867fdd14ed139ef1820a1166a599ed845f0d794754c8a0c81bc0f"),
+):
+    assert hashlib.sha256((provider / "ssislib" / relative).read_bytes()).hexdigest() == expected, relative
+sys.path[:0] = [str(root / "pythdragoras"), str(root / "dragowing"), str(provider), str(root)]
+from research.math_replay import build_cases, cumulative_case, limit_case, _chain_energy
+from funclib import expressions
+from pythlib import matrix_factors
+from ssislib import ising_chain_reference, optimization_primitives
+import dragowing
+from aoi_paths import load_cli_args
+assert Path(expressions.__file__).resolve() == root / "funclib/expressions.py"
+assert Path(matrix_factors.__file__).resolve() == root / "pythdragoras/pythlib/matrix_factors.py"
+assert Path(ising_chain_reference.__file__).resolve() == provider / "ssislib/ising_chain_reference.py"
+assert Path(optimization_primitives.__file__).resolve() == provider / "ssislib/optimization_primitives.py"
+assert Path(dragowing.__file__).resolve() == root / "dragowing/dragowing.py"
+codec = load_cli_args().load_vendored("aoi_math_replay_toon", root / "vendor/json_structure.py")
+original = build_cases()
+data = codec.parse_toon(codec.dump_toon(original))
+assert data == original
+# Stored Markdown+TOON is an observed example, not a second calculator. Keep
+# exact discrete structure and allow only tiny cross-platform float variation.
+stored = codec.parse_toon((root / "research/math_replay.md").read_text(encoding="utf-8").split("```toon\n", 1)[1].split("\n```", 1)[0])
+def same(observed, expected):
+    if type(expected) is float or type(observed) is float:
+        return type(observed) in (float, int) and type(expected) in (float, int) and math.isclose(
+            observed, expected, rel_tol=1e-12, abs_tol=1e-300)
+    if type(observed) is not type(expected):
+        return False
+    if type(expected) is dict:
+        return set(observed) == set(expected) and all(same(observed[k], expected[k]) for k in expected)
+    if type(expected) is list:
+        return len(observed) == len(expected) and all(same(a,b) for a,b in zip(observed,expected))
+    return observed == expected
+assert same(data, stored), "record differs from independently verified fixture"
+add, mul = data["cumulative"]
+assert [r["value"] for r in add["rows"]] == [0, 3, 1, 6, 10]
+assert [r["value"] for r in mul["rows"]] == [1, 2, -6, -24, 0]
+assert cumulative_case("sum", [1e16, 1, -1e16])["result"] == 1
+for operation, terms in (("sum", []), ("product", [1, float("inf")]), ("bad", [1, 2])):
+    try:
+        cumulative_case(operation, terms)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError((operation, terms))
+matrix = data["matrix"]
+assert [r["requested_rank"] for r in matrix["rows"]] == [1, 2, 3]
+assert [r["max_abs_error"] for r in matrix["rows"]] == [2, 1, 0]
+assert [r["accepted"] for r in matrix["rows"]] == [False, True, True]
+assert matrix["rows"][-1]["approximation"] == matrix["source"]
+bad = matrix_factors.matrix_approximation(matrix["source"], rank=1, max_abs_error=1)
+bad["accepted"] = True
+try:
+    matrix_factors.matrix_approximation_view(matrix["source"], bad)
+except ValueError:
+    pass
+else:
+    raise AssertionError("over-budget matrix was accepted")
+lim = data["limit"]["rows"]
+assert all(math.isclose(r["value"], math.exp(r["n"] * math.log1p(1/r["n"])), rel_tol=1e-13) for r in lim)
+assert all(a["absolute_error"] > b["absolute_error"] for a, b in zip(lim, lim[1:]))
+assert all(r["value"] < math.e for r in lim)
+for invalid in (0, -1, True):
+    try:
+        limit_case([invalid])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError(invalid)
+ising = data["ising"]
+premises = ising["premises"]
+j, t = premises["coupling_j"], premises["temperature_k"]
+assert (premises["spins"], t, premises["boundary"], premises["field"]) == (4, 300, "periodic", "zero")
+finite = ising["finite_partition"]
+rows = finite["rows"]
+assert len(rows) == 16 and len({tuple(r["spins"]) for r in rows}) == 16
+assert collections.Counter(round(r["energy_j"]/j) for r in rows) == {-4: 2, 0: 12, 4: 2}
+expected = 2*math.exp(4) + 12 + 2*math.exp(-4)
+assert math.isclose(expected, (2*math.cosh(1))**4 + (2*math.sinh(1))**4, rel_tol=1e-14)
+assert math.isclose(finite["partition"], expected, rel_tol=1e-14)
+assert all(math.isclose(r["product_weight"], r["weight"], rel_tol=1e-14) for r in rows)
+assert finite["bond_product_example"]["result"] == rows[0]["product_weight"]
+assert all(math.isclose(r["partition_partial"], math.fsum(x["weight"] for x in rows[:i]), rel_tol=1e-14)
+           for i, r in enumerate(rows, 1))
+# Independent negatives catch omitted closure and incorrect absolute coupling.
+open_z = math.fsum(math.exp(sum(a*b for a,b in zip(r["spins"], r["spins"][1:]))) for r in rows)
+assert not math.isclose(open_z, expected, rel_tol=1e-3)
+odd = list(__import__("itertools").product((-1, 1), repeat=3))
+for sign in (-1, 1):
+    z = math.fsum(math.exp(-_chain_energy(s, sign*j)/j) for s in odd)
+    assert math.isclose(z, (2*math.cosh(sign))**3 + (2*math.sinh(sign))**3, rel_tol=1e-14)
+assert _chain_energy((1, 1, 1, 1), 0.0) == 0
+phys = ising["physical_reference"]
+assert phys["scope"] == "thermodynamic_limit" and phys["energy_scale_j"] == 1e-21
+assert math.isclose(phys["rows"][1]["energy_per_spin_j"], -j*math.tanh(1), rel_tol=1e-14)
+assert all(a["energy_per_spin_j"] < b["energy_per_spin_j"] for a,b in zip(phys["rows"], phys["rows"][1:]))
+met = ising["metropolis"]
+assert met["scope"] == "fixed_temperature_short_trace_not_equilibrium_estimate"
+assert (met["accepted_count"], met["rejected_count"]) == (4, 28)
+assert len(met["rows"]) == premises["steps"]
+for index, row in enumerate(met["rows"]):
+    assert row["step"] == index + 1
+    before, candidate, after = map(tuple, (row["before"], row["candidate"], row["after"]))
+    assert sum(a != b for a,b in zip(before,candidate)) == 1
+    assert after == (candidate if row["accepted"] else before)
+    assert row["energy_j"] == _chain_energy(after, j)
+    if index:
+        assert row["before"] == met["rows"][index-1]["after"]
+    if row["delta_energy_j"] <= 0:
+        assert row["accepted"]
+assert any(r["accepted"] and r["delta_energy_j"] > 0 for r in met["rows"])
+assert any(not r["accepted"] for r in met["rows"])
+# Render the same numeric records through DRAW, never a second renderer.
+specs = [
+    (dragowing.series_figure([r["step"] for r in add["rows"]], [r["value"] for r in add["rows"]],
+                            title="Cumulative sum", x_title="term", y_title="sum"), "Cumulative sum"),
+    (dragowing.series_figure([r["step"] for r in mul["rows"]], [r["value"] for r in mul["rows"]],
+                            title="Cumulative product", x_title="term", y_title="product"), "Cumulative product"),
+    (dragowing.matrix_figure(["1","2","3"], ["1","2","3"], matrix["rows"][0]["approximation"],
+                            title="Rank 1", color_range=(0,4)), "Rank 1"),
+    (dragowing.series_figure([r["n"] for r in lim], [r["absolute_error"] for r in lim],
+                            title="Limit error", x_title="n", y_title="error"), "Limit error"),
+    (dragowing.series_figure([r["temperature_k"] for r in phys["rows"]],
+                            [r["energy_per_spin_j"]/phys["energy_scale_j"] for r in phys["rows"]],
+                            title="Ising energy", x_title="T [K]", y_title="U/N [10^-21 J]"), "U/N [10^-21 J]"),
+    (dragowing.series_figure([r["step"] for r in met["rows"]], [r["magnetization_per_spin"] for r in met["rows"]],
+                            title="Metropolis trace", x_title="attempt", y_title="m"), "Metropolis trace"),
+]
+for spec, label in specs:
+    svg = ET.fromstring(dragowing.figure_svg(spec))
+    assert svg.tag.endswith("svg") and label in " ".join(svg.itertext()), label
 ''', str(ROOT), provider)
 
     def test_real_modules_and_evidence(self):

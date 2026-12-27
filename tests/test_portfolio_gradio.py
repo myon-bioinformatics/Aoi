@@ -814,6 +814,87 @@ for name in ("coordinates.js","coordinate-route.js"):
                 finally:
                     browser.close()
 
+    @unittest.skipUnless(os.getenv("AOI_FACE_PROVIDER"), "requires the reviewed PSWB provider")
+    def test_rotor_replay_pauses_when_warm_joined_view_is_parked(self):
+        """Aoi's real TOON record and PSWB's own native player/router, not a second clock."""
+        import base64
+        import btk
+        from playwright.sync_api import expect, sync_playwright
+        from aoi_paths import load_cli_args
+
+        root = Path(__file__).resolve().parents[1]
+        provider = Path(os.environ["AOI_FACE_PROVIDER"]).resolve()
+        codec = load_cli_args().load_vendored("aoi_rotor_ui_toon", root / "vendor/json_structure.py")
+        record = codec.parse_toon((root / "research/rotor_replay.md").read_text(encoding="utf-8").split("```toon\n", 1)[1].split("\n```", 1)[0])
+        clean_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        code = r"""
+from pathlib import Path
+import json, sys
+import pysaiyanweboo as ui
+from pswlib.rotor_replay import rotor_replay_html
+out = Path(sys.argv[1])
+record = json.loads((out / "rotor.json").read_text())
+child = ui.render_document(trusted_html=rotor_replay_html(record=record))
+parts = ui.component_parts("views", [{"source":"tools/#rotation", "document":child, "framed":False}])
+(out/"index.html").write_text(ui.render_document(trusted_html=parts["html"],
+    css=ui.bundled_css()+parts["css"], scripts=("./views.js",)), encoding="utf-8")
+(out/"views.js").write_text(parts["js"], encoding="utf-8")
+"""
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNoaGgAAAMEAYFL09IQAAAAAElFTkSuQmCC")
+        with tempfile.TemporaryDirectory(prefix="aoi-rotor-joined-") as temporary:
+            (Path(temporary)/"rotor.json").write_text(json.dumps(record), encoding="utf-8")
+            subprocess.run([sys.executable, "-S", "-c", code, temporary], cwd=provider,
+                           env=clean_env, timeout=30, check=True)
+            with btk.serve_static(temporary) as origin, sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=os.getenv("AOI_CHROME"))
+                try:
+                    for width in (320, 1280):
+                        for theme in ("light", "dark"):
+                            with self.subTest(width=width, theme=theme):
+                                page = browser.new_page(viewport={"width":width,"height":900},
+                                                        color_scheme=theme, service_workers="block")
+                                try:
+                                    errors = []
+                                    page.on("pageerror", lambda error: errors.append(str(error)))
+                                    page.goto(origin+"/index.html#rotation")
+                                    demo = page.locator("#rotor-replay")
+                                    expect(demo).to_be_visible()
+                                    page.evaluate("location.hash='home'")
+                                    page.wait_for_function("uiViews.current==='home'")
+                                    page.evaluate("location.hash='rotation'")
+                                    expect(demo).to_be_visible()
+                                    demo.locator("[data-rotor-appearance]").evaluate("e=>e.open=true")
+                                    demo.locator("[data-rotor-file]").set_input_files(
+                                        {"name":"sample.png","mimeType":"image/png","buffer":png})
+                                    image=demo.locator("[data-rotor-image]")
+                                    expect(image).to_be_visible()
+                                    uri=image.get_attribute("src")
+                                    play=demo.locator("[data-rotor-play]")
+                                    play.click()
+                                    demo.locator("[data-rotor-art]").evaluate("""e=>{
+                                        const a=e.getAnimations()[0];window.rotorNative=a;
+                                        a.playbackRate=0.01;a.currentTime=1000;
+                                    }""")
+                                    self.assertEqual(page.evaluate("rotorNative.playState"), "running")
+                                    page.evaluate("location.hash='home'")
+                                    page.wait_for_function("uiViews.current==='home'")
+                                    page.wait_for_function("rotorNative.playState==='paused'",timeout=5000)
+                                    self.assertEqual(page.evaluate("rotorNative.currentTime"),1000)
+                                    page.evaluate("location.hash='rotation'")
+                                    expect(demo).to_be_visible()
+                                    expect(demo).to_have_attribute("data-rotor-sample","20")
+                                    expect(play).to_have_attribute("aria-pressed","false")
+                                    expect(image).to_have_attribute("src",uri)
+                                    self.assertTrue(demo.locator("[data-rotor-art]").evaluate("e=>e.getAnimations()[0]===rotorNative"))
+                                    play.click()
+                                    self.assertEqual(page.evaluate("rotorNative.playState"),"running")
+                                    play.click()
+                                    self.assertEqual(errors, [])
+                                finally:
+                                    page.close()
+                finally:
+                    browser.close()
+
     def test_manuscript_and_editor(self):
         from btklib.page_text import page_text
         from playwright.sync_api import expect, sync_playwright

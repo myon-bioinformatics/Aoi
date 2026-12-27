@@ -639,6 +639,82 @@ print(json.dumps(results))
                 output.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     @unittest.skipUnless(os.getenv("AOI_FACE_PROVIDER"), "requires the reviewed shared header provider")
+    def test_ascii_artist_cell_font_through_shared_markdown_and_css(self):
+        """The font option belongs to ASCII Artist and survives TOON and PSWB's normal renderer."""
+        import btk
+        from playwright.sync_api import sync_playwright
+
+        root = Path(__file__).resolve().parents[1]
+        provider = Path(os.environ["AOI_FACE_PROVIDER"]).resolve()
+        ascii_root = Path(os.environ["AOI_ASCII_FONT_PROVIDER"]).resolve()
+        clean_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        build = r"""
+import hashlib, sys
+from pathlib import Path
+root, provider, ascii_root, output = map(Path, sys.argv[1:])
+assert hashlib.sha256((ascii_root / "ascii_artist.py").read_bytes()).hexdigest() == "0dac10f6a28722e227d126f829ee4e93082315af635ec362a1c68c591fa83b3a"
+sys.path[:0] = [str(ascii_root), str(provider), str(root / "vendor")]
+import ascii_artist as aa, markdown, toon_format, pysaiyanweboo as ui
+from pswlib.render_market import fence_renderers
+assert Path(aa.__file__).resolve() == ascii_root / "ascii_artist.py"
+spec = aa.make_figure("text-art", art="table", style="single",
+                      headers=["長い日本語ヘッダー", "測定値（小）"],
+                      rows=[["A", "1"], ["日本語", "2"], ["🖼画像", "3"], ["é", "🇯🇵"]])
+fixed = aa.make_figure("text-art", **dict(spec["data"], font="cell-mono"))
+assert aa.figure_text(spec) == aa.figure_text(fixed)
+def fence(record):
+    value = {"text-art": record["data"]}
+    body = toon_format.dumps(value)
+    assert toon_format.loads(body, strict=True) == value
+    return "```toon\n" + body + "\n```\n"
+source = fence(spec) + "\n" + fence(fixed)
+fragment = markdown.markdown_to_html(source, fence_renderers=fence_renderers(
+    markdown=markdown, ascii_artist=aa, toon=toon_format, blocks=False))
+assert 'width:2ch' in fragment and fragment.count('aa-text-art') == 2
+(output / "index.html").write_text(ui.render_document(fragment, title="Font", theme="auto",
+    css=ui.core_css("auto"), trusted_html=fragment), encoding="utf-8")
+"""
+        with tempfile.TemporaryDirectory(prefix="aoi-cell-font-") as temporary:
+            subprocess.run([sys.executable, "-S", "-c", build, str(root), str(provider),
+                            str(ascii_root), temporary], env=clean_env, timeout=30, check=True)
+            with btk.serve_static(Path(temporary)) as origin, sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=os.getenv("AOI_CHROME"))
+                try:
+                    for width in (320, 1280):
+                        for theme in ("light", "dark"):
+                            with self.subTest(width=width, theme=theme):
+                                page = browser.new_page(viewport={"width": width, "height": 900},
+                                                        color_scheme=theme, service_workers="block")
+                                try:
+                                    page.goto(origin + "/index.html")
+                                    normal, fixed = page.locator(".aa-text-art pre").all()
+                                    self.assertEqual(normal.text_content(), fixed.text_content())
+                                    result = fixed.evaluate(r"""pre => {
+                                        const ends = [];
+                                        let end = null;
+                                        for (const node of pre.childNodes) {
+                                            if (node.nodeType === 3 && node.textContent.includes("\n")) {
+                                                if (end) ends.push(end.getBoundingClientRect().right);
+                                                end = null;
+                                            } else if (node.nodeType === 1) end = node;
+                                        }
+                                        if (end) ends.push(end.getBoundingClientRect().right);
+                                        const range = document.createRange();
+                                        range.selectNodeContents(pre);
+                                        getSelection().removeAllRanges();
+                                        getSelection().addRange(range);
+                                        return {ends, copy: getSelection().toString(),
+                                            text: pre.textContent, overflow: document.documentElement.scrollWidth > innerWidth};
+                                    }""")
+                                    self.assertEqual(len(result["ends"]), 8)
+                                    self.assertLessEqual(max(result["ends"]) - min(result["ends"]), 1)
+                                    self.assertEqual(result["copy"], result["text"])
+                                    self.assertFalse(result["overflow"])
+                                finally:
+                                    page.close()
+                finally:
+                    browser.close()
+
     def test_shared_header_flat_solid_across_pages(self):
         """Exercise the real provider before Portfolio adopts it; keep Gradio host unchanged."""
         import btk

@@ -152,11 +152,24 @@ jobs:
             vendor/
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Check out reviewed TalkCompress token estimation provider
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/TalkCompress
+          ref: 29a5ee67ac4c5ecbacaa9175c61e2ea5621ff1aa # 📌 reviewed token heuristic and calibration
+          path: .test-deps/ram-talkcompress
+          sparse-checkout: |
+            talkcompress.py
+            RulePeerCodec/snapshot_delta.py
+            TokenCostHeuristic/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Verify canonical package integration
         env:
           AOI_GRAPH_REPLAY_ONTO_ROOT: ${{ github.workspace }}/.test-deps/graph-replay-onto
           AOI_MATH_REPLAY_SSIS_ROOT: ${{ github.workspace }}/.test-deps/math-replay-ssis
           AOI_ROTOR_REPLAY_SSIS_ROOT: ${{ github.workspace }}/.test-deps/rotor-replay-ssis
+          AOI_RAM_TALKCOMPRESS_ROOT: ${{ github.workspace }}/.test-deps/ram-talkcompress
           AOI_ROTOR_REPLAY_FFSS_ROOT: ${{ github.workspace }}/.test-deps/rotor-replay-ffss
         run: python -S -m unittest discover -s tests -p test_canonical_package_integration.py -v
 
@@ -185,6 +198,16 @@ jobs:
           repository: myon-bioinformatics/PySaiyanWeBoo
           ref: a1d4d6cae1febefb1c6380c6bfd53f96d08b78c3 # 📌 reviewed header, coordinates and rotor replay provider
           path: .integration/face-provider
+          persist-credentials: false
+      - name: Check out the reviewed fixed-cell font provider
+        if: matrix.python == '3.12'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ascii_artist
+          ref: 402c62b82896fb501ee54b73d44024a8e4dd4140 # 📌 reviewed fixed-cell font
+          path: .integration/ascii-font
+          sparse-checkout: ascii_artist.py
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Check out the reviewed BTK and its canonical DOM fixtures
         if: matrix.python == '3.12'
@@ -262,6 +285,7 @@ jobs:
           AOI_PORTFOLIO: ${{ github.workspace }}/.integration/portfolio
           AOI_STAGE: ${{ github.workspace }}/.integration/stage
           AOI_FACE_PROVIDER: ${{ github.workspace }}/.integration/face-provider
+          AOI_ASCII_FONT_PROVIDER: ${{ github.workspace }}/.integration/ascii-font
           AOI_PORTFOLIO_LIVE: '1'
           AOI_CHECKED_EQUATION_FIXTURE: '1'
           AOI_CHECKED_EQUATIONS: '1'

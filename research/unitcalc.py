@@ -1215,13 +1215,14 @@ def _scientific(v):
 def prefix_choices(label, reg):
     """🔁 単位の表記を、そのままの文字と {name, choices} に分ける。choices は同じ単位に付けられる接頭語つきの綴り（大きい順）。
     表示の単位を替えるための一覧で、替えても値は内部の量から計算し直す（answer の unit に渡す）。"""
-    out, pos = [], 0
-    for m in re.finditer(r'[^\W\d⁰¹²³⁴-⁹]+', label):
+    label, out, pos = shown_unit(label), [], 0
+    for m in re.finditer(r'(?<!°)[^\W\d⁰¹²³⁴-⁹]+', label):      # °C の C はクーロンではない
         name, root = SYN.get(m[0], m[0]), None
         if name in reg.t:                                       # ft（フィート）を f+t と読まない
             root = name if reg.t[name][1] else None
         else:
-            root = next((name[i:] for i in (2, 1) if name[:i] in PREFIX and name[i:] in _prefixable(reg)), None)
+            tails = ((name[:i], SYN.get(name[i:], name[i:])) for i in (2, 1))
+            root, name = next(((tail, head + tail) for head, tail in tails if head in PREFIX and tail in _prefixable(reg)), (None, name))
         choices = []
         if root:
             for p, e in [('', 0), *PREFIX.items()]:
@@ -1236,7 +1237,7 @@ def prefix_choices(label, reg):
             name = '\u00b5' + root if name in ('u' + root, '\u03bc' + root) and name != root else name
         if m.start() > pos:
             out.append(label[pos:m.start()])
-        out.append({'name': name, 'choices': [c for _, c in sorted(choices, reverse=True)]} if len(choices) > 1 else m[0])
+        out.append({'name': shown_unit(name), 'choices': [shown_unit(c) for _, c in sorted(choices, reverse=True)]} if len(choices) > 1 else m[0])
         pos = m.end()
     return out + ([label[pos:]] if label[pos:] else [])
 
@@ -1259,6 +1260,7 @@ def run(text, reg, sig=15, steps=False, unit=None):
     inside = x + Q(_ZERO[label][1] * _ZERO[label][0], Z, x.d) if label in _ZERO else x        # °C の表示でも、内部は K
     asked = unit if unit is not None else _written_unit(text, reg) if tgt is None else None
     if asked:
+        asked = plain(asked).strip()
         size, zero = _ZERO.get(asked, (None, 0))
         tgt, label = Q(size, Z, reg.unit('K').d) if size else evaluate(asked, reg)[0], asked
         x = inside - Q(zero * size, Z, tgt.d) if size and inside.d == tgt.d else inside

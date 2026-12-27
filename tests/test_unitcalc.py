@@ -1269,7 +1269,9 @@ def test_the_shown_unit_offers_its_prefixes_and_kilogram_is_not_special():
     assert {"kg", "g", "mg", "µg"} <= set(parts[0]["choices"]) and "kkg" not in parts[0]["choices"] and "ug" not in parts[0]["choices"]
     assert parts[0]["choices"].index("kg") < parts[0]["choices"].index("g") < parts[0]["choices"].index("mg")
     assert "ft" not in u.answer("5 t")["parts"][0]["choices"] and u.answer("3 ft")["parts"] == ["ft"]      # フィートをフェムトトンと読まない
-    for text in ("5 mg/mL", "3 kW * 2 h", "R_gas -> L*atm/(mol*K)", "1 V -> kg*m^2*s^-3*A^-1", "2 m⁻¹"):
+    assert [p["name"] for p in u.answer("5 mg/ml")["parts"][::2]] == ["mg", "mL"] and u.answer("25 °C")["parts"] == ["°C"]
+    assert "kΩ" in u.answer("3 V / 2 mA")["parts"][0]["choices"]
+    for text in ("5 mg/mL", "3 kW * 2 h", "R_gas -> L*atm/(mol*K)", "1 V -> kg*m^2*s^-3*A^-1", "2 m⁻¹", "3 V / 2 mA", "5 µΩ*m", "25 °C -> °F", "50 %", "30°"):
         got = u.answer(text)
         label = "".join(p if isinstance(p, str) else p["name"] for p in got["parts"])
         assert u.answer(text, unit=label)["mid"] == got["mid"], text                    # つないだ文字は、そのまま unit に渡せる

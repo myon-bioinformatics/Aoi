@@ -26,6 +26,7 @@
   65 = 入力の誤り（構文・未知の単位・次元違反・0 での割り算など）  66 = 式がない  70 = 内部の不変条件が破れた
 """
 import argparse
+import functools
 import json
 import math
 import platform
@@ -428,6 +429,32 @@ class Reg:
     def dim_str(s, d):
         parts = [s.names[i] + (sup(e) if e != 1 else '') for i, e in enumerate(d_unpack(d)) if e and i < len(s.names)]
         return '·'.join(parts) or '無次元'
+
+
+# 換算の表には載せない（次元を決めない）が、数のあとに単位として書く語。病院・介護・算数の式に出る数え方と、割合・角度の記号
+COUNTED = frozenset(('円', '人', '回', '錠', '滴', '日', '月', '単位', '人時', '仕事', '%', '‰', '°', 'Bq', 'Osm', 'mOsm'))
+_WORDS = frozenset(('in', 'as', 'am', 'at', 'pm', 'pH', 'pi'))   # 単位としても読めるが、文ではまず英語の語・pH・円周率
+
+
+@functools.lru_cache(maxsize=None)
+def is_unit(label):
+    """🏷 書かれた文字が単位か（mL/kg, m², mL/min/1.73m², 回/min, ℃）。文や式の中で単位を見分けて強調する側が、語の一覧を
+    持たずに尋ねるための入口。計算には使わない: 数え方（円・人）や % もここでは単位、物理定数の名前（N_A）は単位ではない。"""
+    atoms = [re.fullmatch(r'(?:\d+(?:\.\d+)?)?([^\d⁰¹²³⁴-⁹⁻^]*)(?:\^[-−]?\d+|⁻?[⁰¹²³⁴-⁹]+)?', x) if x else None
+             for x in re.split(r'[/·⋅*]', re.sub(r'[()]', '', label))] if isinstance(label, str) else [None]
+    names = [x and x[1] for x in atoms]
+    if None in names or not any(names):
+        return False
+    reg, constants = Reg(), {name for name, *_ in CONSTS} | {'R_gas', 'F_Far'}
+
+    def known(name):
+        if not name or name in COUNTED or name in AFFINE:
+            return True
+        try:
+            return name not in _WORDS | constants and bool(reg.unit(name))
+        except UnitError:
+            return False
+    return all(map(known, names))
 
 
 # ---- 構文 ------------------------------------------------------------------------------------------------

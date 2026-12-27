@@ -1088,3 +1088,12 @@ def test_the_answer_shows_whole_powers_raised_and_keeps_the_unit_as_written_for_
     assert u.shown_unit("m^0.5") == "m^0.5" and u.shown_unit("m^12") == "m¹²"
     steps = u.answer("R_gas * T_0 / 1 atm -> L/mol", steps=True)["lines"]
     assert any("×10¹³ =" in line for line in steps) and not any("^" in line for line in steps)
+
+
+def test_is_unit_tells_written_units_from_words_names_and_constants():
+    """🏷 強調する側が尋ねる入口。計算表の単位・数え方・その組み合わせは単位、変数名・英語の語・物理定数の名前は単位ではない。"""
+    for unit in ("kg", "mL/kg", "m²", "m^2", "s⁻¹", "s^-1", "kg/m^3", "N*m", "L/(mol·cm)", "(mol/L)²", "mL/min/1.73m²", "g/100mL", "1/s",
+                 "℃", "°C", "%", "µF", "Ω", "円/日", "m²/人", "回/min", "滴/mL", "人時", "mOsm/L"):
+        assert u.is_unit(unit), unit
+    for word in ("体重", "時間", "Na", "PaO", "in", "am", "pH", "pi", "N_A", "k_B", "R_gas", "F_Far", "log", "apples", "px", "", "1.5", "/", "kg/", "kg m", None, 5):
+        assert not u.is_unit(word), word

@@ -1107,6 +1107,30 @@ def test_a_calculation_reads_fractions_and_negative_powers_exactly_as_the_calcul
         assert row["kind"] == "equality", (a, b, k, row)
 
 
+def test_a_fraction_character_is_one_number_and_a_whole_number_joins_it():
+    """½ m は 0.5 m（1/2 m は 1 ÷ (2 m)）、2½ は 2.5。計算・表・Wolfram へ渡す文字のどれでも、分けて書いた分数と同じ値。"""
+    import unicodedata
+    rnd, small = random.Random(1228), "¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞↉"
+    for ch in small:
+        above, below = unicodedata.normalize("NFKC", ch).split("⁄")
+        whole = rnd.randint(1, 9999)
+        for text, want in (("%s m", "(%s) m"), ("4 kg * %s", "4 kg * (%s)"), ("6 m / %s s", "6 m / ((%s) s)"), ("-%s^2", "-(%s)^2"), ("%s%%", "(%s) pct"), ("%s%% + 1", "(%s) pct + 1"),
+                           ("(%s + 1 m/m)²", "((%s) + 1)^2"), ("%s×10³ m", "(%s)*10^3 m"),
+                           ("6 / %s×10^-3", "6 / ((%s)*10^-3)")):
+            for wrote, plain in (*[(ch, "%s/%s" % (above, below))] * (ch != "↉" or "/" not in text), ("%d%s" % (whole, ch), "%d+%s/%s" % (whole, above, below)), (f"{whole:,}{ch}", "%d+%s/%s" % (whole, above, below))):
+                got, expected = u.answer(text % wrote), u.answer(want % plain)
+                assert got["ok"] and (got["si"]["mid"], got["dim"]) == (expected["si"]["mid"], expected["dim"]), (text % wrote, got["lines"])
+                assert u.answer(got["ask"].replace("percent", "pct"))["si"]["mid"] == got["si"]["mid"]
+        table = {"symbols": [dict(symbol="q", value="-%d%s" % (whole, ch), unit="mg")], "results": [dict(expression="q * %s = -(%d+%s/%s)*(%s/%s) mg" % (ch, whole, above, below, above, below))]}
+        assert u.calculate(table)["results"][0]["kind"] == "equality", ch
+    assert u.answer("8^⅓×10^3")["lines"][0] == "= 2000"                                # 指数の ⅓ は ×10³ をつかまない
+    assert u.answer("4^½")["lines"][0] == "= 2" and u.answer("√2¼")["lines"][0] == "= 1.5" and u.answer("36½ °C")["lines"][0] == "= 36.5 °C"
+    assert u.answer("T½ = 5 s; 1/T½")["lines"][0] == "= 0.2 Hz"                       # 半減期の T½ は 1 つの名前のまま
+    for text in ("2 ½", "½2", "½½", "½.5", "½,000", "½e3", "2.5½", "(2)½", "10²½", "10^(2)½", "x2½", "⅟2"):
+        assert not u.answer(text)["ok"], text
+    assert u.answer("2 ½ m")["try"] == ["2½ m"]
+
+
 def test_a_power_reads_the_same_whether_raised_named_or_grouped():
     for text, want in (("2¹⁻³", "2^(1-3)"), ("2⁺³", "8"), ("n = 3; 10^-n", "0.001"), ("n = 2; (3 m)^n", "9 m^2"), ("5 s⁻¹", "5 s^-1")):
         assert u.answer(text)["mid"] == u.answer(want)["mid"] and u.answer(text)["dim"] == u.answer(want)["dim"], text

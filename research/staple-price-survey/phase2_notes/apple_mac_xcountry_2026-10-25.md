@@ -10,8 +10,8 @@ User asked whether **iMac / Mac mini / MacBook** are similarly stable across cou
 
 | File | Rows | ISO3 | Products | Obs | USD |
 |---|---:|---:|---|---|---|
-| `mac_zenodo_aos_2022_panel.csv` | 216 | 36 | Air M1/M2, Pro 13/14/16, iMac 24 | 2022-11-20 | Zenodo bundled FX |
-| `mac_paulcollas_aos_panel.csv` | 48 | 24 | MacBook Air, iMac 24 | ~2021–2022 | repo bundled FX |
+| `mac_zenodo_aos_2022_panel.csv` | 216 | 36 | Air M1/M2, Pro 13/14/16-inch, iMac 24-inch | 2022-11-20 | Zenodo bundled FX |
+| `mac_paulcollas_aos_panel.csv` | 48 | 24 | MacBook Air, iMac 24-inch | ~2021–2022 | repo bundled FX |
 
 ## Dispersion (USD CV)
 

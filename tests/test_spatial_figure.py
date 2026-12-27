@@ -105,6 +105,24 @@ class SpatialFigureTests(unittest.TestCase):
         self.assertIn("空間配置", svg)
         json.dumps(spec, allow_nan=False)
 
+    def test_2d_anchor_names_are_not_cut_by_the_plot_area(self):
+        """🏷️ The topmost anchor's name stands above the plot area's edge: its marker and text are outside the clip
+        (plotly's cliponaxis false), the shapes stay clipped, and every name is inside the image."""
+        import re
+        spec = spatial_figure({"頂点A": [2, 3], "B": [0, 0], "C": [4, 0]},
+                              [{"type": "polygon", "points": ["頂点A", "B", "C"]}], title="三角形")
+        self.assertIs(spec["data"][-1]["cliponaxis"], False)
+        svg = figure_svg(spec).decode("utf-8")
+        top = float(re.search(r'<clipPath id="[^"]*"><rect x="[^"]*" y="([^"]*)"', svg)[1])
+        inside, _, outside = svg.partition("頂点A</text>")
+        self.assertTrue(outside)
+        self.assertEqual(len(re.findall("<g[ >]", inside)), inside.count("</g>"))   # the name is in no clipped group
+        y, size = map(float, re.findall(r'<text x="[^"]*" y="([^"]*)"[^>]*font-size="([^"]*)"[^>]*>$', inside)[0])
+        self.assertLess(y, top + size)          # it would have been cut
+        self.assertGreater(y - size / 2, 0)     # and it is whole inside the image
+        self.assertNotIn("cliponaxis", spatial_figure({"A": [0, 0, 0], "B": [1, 1, 1]},
+                                                      [{"type": "line", "points": ["A", "B"]}], dims=3)["data"][-1])
+
     def test_3d_spatial_figure_and_fence_round_trip(self):
         anchors = {"start": [0, 0, 0], "mid": [1, 2, 1], "end": [3, 1, 4]}
         elements = [

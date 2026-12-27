@@ -141,9 +141,85 @@ class FigureFenceTests(unittest.TestCase):
         for invalid in ([], [None], [{}], [{"x": [1]}], [{"y": [1]}],
                         [{"x": [0, 1], "y": [1]}],
                         [{"x": [0], "y": [1], "mode": "text"}],
+                        [{"x": [0], "y": [1], "dash": "dotted"}],
+                        [{"x": [0], "y": [1], "dash": ""}],
+                        [{"x": [0], "y": [1], "color": "red"}],
+                        [{"x": [0], "y": [1], "color": "#abc"}],
+                        [{"x": [0], "y": [1], "name": 3}],
+                        [{"x": [0], "y": [1], "width": 3}],
                         [{"x": [0], "y": [float("inf")]}]):
             with self.subTest(series=invalid), self.assertRaises(ValueError):
                 multi_series_figure(invalid)
+
+    def test_multi_series_shapes_are_the_three_drawn_marks_and_nothing_else(self):
+        """🧱 shapes: rect / circle / line with the fields the static SVG draws; an unknown type or field is refused."""
+        series = [{"x": [0, 1, 2], "y": [1, 3, 2]}]
+        good = [{"type": "rect", "xref": "x", "x0": 0.5, "x1": 1.5, "yref": "y domain", "y0": 0, "y1": 1,
+                 "fillcolor": "#DC2626", "opacity": 0.12, "layer": "below", "line": {"width": 0}},
+                {"type": "circle", "x0": 0.8, "x1": 1.2, "y0": 2.5, "y1": 3.5, "line": {"color": "#2563eb", "dash": "dot"}},
+                {"type": "line", "xref": "paper", "x0": 0, "x1": 1, "y0": 2, "y1": 2}]
+        spec = multi_series_figure(series, shapes=good)
+        drawn = spec["layout"]["shapes"]
+        self.assertEqual([s["type"] for s in drawn], ["rect", "circle", "line"])
+        self.assertEqual(drawn[0]["fillcolor"], "#dc2626")
+        self.assertEqual([(s["xref"], s["yref"]) for s in drawn], [("x", "y domain"), ("x", "y"), ("paper", "y")])
+        svg = figure_svg(spec).decode("utf-8")
+        self.assertIn("<ellipse", svg)
+        self.assertNotIn("shapes", multi_series_figure(series, shapes=[])["layout"])
+        named = multi_series_figure([{"x": ["春", "夏", "秋"], "y": [1, 3, 2]}], shapes=[
+            {"type": "rect", "x0": "春", "x1": "夏", "yref": "y domain", "y0": 0, "y1": 1, "fillcolor": "#dc2626"}])
+        self.assertEqual(named["layout"]["shapes"][0]["x0"], "春")
+        figure_svg(named)
+        base = good[0]
+        for bad in ({**base, "type": "path"}, {**base, "type": "triangle"}, {k: v for k, v in base.items() if k != "x1"},
+                    {**base, "xref": "x2"}, {**base, "yref": "x"}, {**base, "x0": "left"}, {**base, "x0": None},
+                    {**base, "y0": "top"},   # a name only where the series has it (a category), never on "y domain"
+                    {**base, "fillcolor": "red"}, {**base, "opacity": 2}, {**base, "layer": "between"},
+                    {**base, "line": {"dash": "wavy"}}, {**base, "line": {"color": "blue"}},
+                    {**base, "line": {"width": -1}}, {**base, "line": {"shape": "spline"}}, {**base, "label": "帯"},
+                    {**good[2], "fillcolor": "#000000"}, "rect"):
+            with self.subTest(shape=bad), self.assertRaises(ValueError):
+                multi_series_figure(series, shapes=[bad])
+        with self.assertRaises(ValueError):
+            multi_series_figure(series, shapes={"type": "rect"})
+        with self.assertRaisesRegex(ValueError, "at most 64"):
+            multi_series_figure(series, shapes=[good[2]] * 65)
+
+    def test_stacked_bar_draws_each_formatted_value_where_it_fits(self):
+        """🔢 value_prefix / value_suffix / value_format are drawn: inside a stacked part that holds the text (black or
+        white by the part's colour), none on a part too small; side by side (group) past each bar's end, as bar's."""
+        labels = ["前回", "今回"]
+        series = [{"name": "大", "values": [1200, 1800], "color": "#111827"},
+                  {"name": "小", "values": [900, 3], "color": "#fde68a"}]
+        args = dict(labels=labels, series=series, value_prefix="約", value_suffix="件", value_format=",.0f")
+        for orientation in ("h", "v"):
+            with self.subTest(orientation=orientation):
+                spec = stacked_bar_figure(**args, orientation=orientation)
+                self.assertEqual([t["text"] for t in spec["data"]], [["約1,200件", "約1,800件"], ["約900件", "約3件"]])
+                self.assertTrue(all(t["textposition"] == "inside" and "customdata" not in t for t in spec["data"]))
+                self.assertEqual(spec["layout"]["uniformtext"], {"minsize": 12, "mode": "hide"})
+                svg = ET.fromstring(figure_svg(spec))
+                ns = "{http://www.w3.org/2000/svg}"
+                rects = {r.get("fill"): r for r in svg.iter(ns + "rect") if r.get("class") == "point"}
+                words = {t.text: t for t in svg.iter(ns + "text")}
+                self.assertNotIn("約3件", words)   # a 3-of-1803 part cannot hold its label: left out, not overprinted
+                for text, fill in (("約1,200件", "#ffffff"), ("約1,800件", "#ffffff"), ("約900件", "#000000")):
+                    self.assertEqual(words[text].get("fill"), fill)
+                    self.assertIn("Meiryo", words[text].get("font-family"))
+                found = [r for r in svg.iter(ns + "rect") if r.get("class") == "point" and r.get("data-curve") == "1"
+                         and r.get("data-point") == "0"][0]
+                x, y = float(words["約900件"].get("x")), float(words["約900件"].get("y"))
+                self.assertTrue(0 <= x - float(found.get("x")) <= float(found.get("width")))
+                self.assertTrue(0 <= y - float(found.get("y")) <= float(found.get("height")))
+                self.assertTrue(rects)
+                text = figure_fence_text(self.body("stacked-bar", dict(args, orientation=orientation)))
+                self.assertIn("約1,200件, 約900件", text)
+        grouped = stacked_bar_figure(**args, barmode="group")
+        self.assertTrue(all(t["textposition"] == "outside" for t in grouped["data"]))
+        self.assertNotIn("uniformtext", grouped["layout"])
+        shown = [t.text for t in ET.fromstring(figure_svg(grouped)).iter("{http://www.w3.org/2000/svg}text")]
+        for text in ("約1,200件", "約1,800件", "約900件", "約3件"):
+            self.assertIn(text, shown)
 
     def test_stacked_bar_preserves_values_and_svg_colors(self):
         series = [{"name": "継承", "values": [100, 85], "color": "#27865e"},
@@ -936,7 +1012,7 @@ class FigureAltTests(unittest.TestCase):
 
 
 class AxisContractTests(unittest.TestCase):
-    axes = {"x": {"label": "ターン", "type": "ordinal"},
+    axes = {"x": {"label": "ターン", "type": "category"},
             "y": {"label": "HP", "type": "discrete", "min": 0, "max": 100, "step": 20}}
 
     def test_turn_order_and_gaps(self):
@@ -982,6 +1058,13 @@ class AxisContractTests(unittest.TestCase):
             series_figure([1], [1.5], axes=self.axes)
         with self.assertRaises(ValueError):
             series_figure([1], [2], axes=self.axes, x_title="time")
+
+    def test_axis_type_is_one_of_three_names(self):
+        """🧭 axes.type is exactly category / discrete / continuous: the old synonym and any other word are refused."""
+        for kind in ("ordinal", "linear", "", None):
+            axes = {"x": {"label": "ターン", "type": kind}, "y": {"label": "HP", "type": "continuous"}}
+            with self.subTest(type=kind), self.assertRaisesRegex(ValueError, "category, discrete or continuous"):
+                figure_fence_spec(json.dumps(dict(kind="series", args=dict(x=[1, 2], y=[3, 4], axes=axes))))
 
     def test_multiple_series_share_order(self):
         spec = multi_series_figure([dict(x=[2, 1], y=[4, 2]), dict(x=[1, 3], y=[3, 1])],

@@ -143,8 +143,14 @@ uv sync
 `(下限, 中心, 上限)` です。基準線から観測値を再計算しません。
 
 `multi_series_figure(series)` は `x` / `y` を持つ辞書を並べ、同じ系列構築処理で
-1枚にまとめます。系列ごとに `name`、`mode`、`color`、`dash` を指定できます。
+1枚にまとめます。系列ごとに `name`、`mode`、`color`、`dash`、`point_labels` を指定できます。
 単一系列の既定は `lines+markers`、複数系列の既定は `lines` です。
+`mode` は `lines`・`markers`・`lines+markers`、`color` は `#RRGGBB`、`dash` は
+`solid`・`dash`・`dot`・`dashdot`・`longdash` で、それ以外の値や知らない項目は拒否します。
+`shapes`（最大64）は `rect`・`circle`・`line` の3種で、`x0`・`x1`・`y0`・`y1` が必須、省けるのは
+`xref`（`x`・`x domain`・`paper`）、`yref`（`y`・`y domain`・`paper`）、`fillcolor`（`#RRGGBB`、`line` には無い）、
+`opacity`（0〜1）、`layer`（`above`・`below`）、`line`（`color`・`width` 0〜16・`dash`）です。
+座標は有限の数値、または軸の値で測るときに限り系列が持つ名前（カテゴリ）です。
 
 軸名・凡例・注記など、観測そのものではない表示用の要素も同じ構築関数に渡せます。
 `x_title` / `y_title`（または `axes` の `label` / `unit`）が軸名、系列の `name` が凡例、
@@ -169,6 +175,11 @@ svg = figure_svg(spec)
 `gif_series_figure(series)` は複数系列の図にGIFの幅・高さ・フレーム数・間隔を付け、
 `figure_gif(spec)` へ渡します。GIFは有限座標を持つ各2点以上の系列が対象です。
 静止図の `None` 欠測やPlotlyの全装飾をGIFへ変換する機能ではありません。
+🎨 GIF の系列は `x`・`y` と、省ける `name`・`color` だけを受け取ります。`color` は `#RGB`・`#RRGGBB`、または
+`cyan`・`amber`（`yellow`）・`emerald`（`green`）・`red`・`violet`（`purple`）の名前で、書いた色のまま描きます
+（基本16色に無い色は GIF の色表へ足す）。それ以外の色は拒否し、既定の色へ置き換えません。
+GIF は実線と動く点だけを描くので、系列の `mode`・`dash`・`point_labels` も拒否します。
+`gif_chain_figure` の `color` も同じ書き方です。
 
 ### 連結物体の座標と再生間隔
 
@@ -201,7 +212,10 @@ svg = figure_svg(spec)
 積み上げ棒にする。値を100%へ正規化せず、元の数値を残す。100カテゴリ・16系列
 まで、系列名は一意、色は任意の `#RRGGBB`。0は0のまま。数値カード・凡例の
 詳細な説明はホストが組み合わせる。SVGの積み上げは既存static_svgを使う。
-図中の重複ラベルを避け、書式化した値はPlotlyのホバーに残す。
+🔢 書式化した値（`value_prefix`・`value_format`・`value_suffix`）は図にも描く。`stack`・`relative` は
+各区画の中央に置き、文字が収まらない小さな区画では省く（隣の区画に重ねない。Plotly も
+`uniformtext` の `hide` で同じ）。文字は区画の色に対して黒か白の読める方。`group` は `bar` と同じく棒の先に置く。
+端末の表示とホバーには全部の値が出る。
 
 `barmode="relative"` を明示すると、正と負の値をそれぞれゼロから別々に
 積み上げる（縦・横の両方）。値の符号を反転・相殺・正規化せず、ゼロは
@@ -930,7 +944,7 @@ text share that observation; the caller supplies subsequent samples.
 
 ```python
 series_figure([1, 2, 3], [100, 80, 90], axes={
-    "x": {"label": "ターン", "type": "ordinal"},
+    "x": {"label": "ターン", "type": "category"},
     "y": {"label": "HP", "type": "discrete", "min": 0, "max": 100, "step": 20},
 })
 matrix_figure([0, 1, 5], ["上", "下"], [[1, 2, 3], [4, None, 6]], axes={
@@ -941,7 +955,8 @@ matrix_figure([0, 1, 5], ["上", "下"], [[1, 2, 3], [4, None, 6]], axes={
 
 - continuous は数値間隔、discrete は整数座標。行列の数値座標は昇順。
   範囲は min と max の組で指定し、必要なら step を加える（最大500区間）。
-- ordinal と category は初出順の等間隔。reverse は表示方向のみを反転する。
+- `type` は `category`・`discrete`・`continuous` の3つだけ（ほかの語は拒否する）。
+  category は初出順の等間隔。reverse は表示方向のみを反転する。
 - 行列の既定は `matrix_order="yx"` で z[行y][列x]。
   `"xy"` は z[列x][行y] を受け取り、描画前に転置する。正方行列でも自動推測しない。
   端末の表は表示方向にかかわらず元の座標順を保持する。

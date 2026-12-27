@@ -116,7 +116,7 @@ class FigureTextTests(unittest.TestCase):
 
     def test_every_kind_takes_one_ink_for_its_text(self):
         """🖋️ ``ink`` in any kind's args: unset, the fence adds nothing to what the constructor built; set, every font colour
-        in the spec and every SVG word outside a heatmap cell or a pie slice is that colour, and no annotation keeps a box."""
+        in the spec and every SVG word outside a heatmap cell, a pie slice or a stacked part is that colour, and no annotation keeps a box."""
         ink = "#e6edf3"
         for kind, args in CASES.items():
             with self.subTest(kind=kind):
@@ -135,6 +135,8 @@ class FigureTextTests(unittest.TestCase):
                 fills = set(re.findall(r'<text [^>]*fill="([^"]*)"', svg))
                 if kind in ("region-grid", "team-heatmap"):
                     fills -= {"white", "#2a3f5f", "#1a1a1a"}  # a cell's own contrast on its colour
+                if kind == "stacked-bar":
+                    fills -= {"#ffffff", "#000000"}  # 🔢 a value inside its part: black or white by that part's colour
                 self.assertEqual(fills, {ink})
         with self.assertRaisesRegex(ValueError, "#RRGGBB"):
             figure_fence_spec(body("bar", **CASES["bar"], ink="white"))

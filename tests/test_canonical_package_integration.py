@@ -322,6 +322,31 @@ response = session.request("tools/call", {"name":"rag_lookup", "arguments":{"que
 result = response["structuredContent"]
 assert result["status"] == "verified_source" and result["source"]["id"] == "gas"
 assert result["toon"].encode() == sources["gas"]
+assert not response["content"][0]["text"].splitlines()[0].endswith(":1")  # no invented source line
+natural = "理想気体の体積のTOON定義で、圧力 p の値と単位は何と書かれていますか？"
+answer = rag.lookup(natural, index, entries, read_source, read_graph, **kwargs)
+assert answer["status"] == "verified_source", answer
+assert answer["source"]["id"] == "gas" and "理想気体の体積" in answer["source"]["matched_anchors"]
+# Another definition has exactly the same title but a distinct pressure: the
+# graph's lexical score does not make one of those factual contexts canonical.
+raw = sources["gas"].replace(b"101325", b"202650")
+assert raw != sources["gas"]
+sources["other-gas"] = raw
+graphs["other-gas"] = codec.dump_toon(kg.record_graph(codec.parse_toon(raw), source={"id":"other-gas","sha256":sha(raw)})).encode()
+other = {**entries[0], "id":"other-gas", "content_sha256":sha(raw), "graph_sha256":sha(graphs["other-gas"]), "commit":"synthetic", "line":12}
+with_other = [*entries, other]
+other_index = rag.build_index(with_other, read_graph, **kwargs)
+ambiguous = rag.lookup(natural, other_index, with_other, read_source, read_graph, **kwargs)
+assert ambiguous["status"] == "ambiguous", ambiguous
+assert {r["id"] for r in ambiguous["matched_sources"]} == {"gas", "other-gas"}
+assert "toon" not in ambiguous
+# A short Latin label embedded inside an unrelated identifier must not count as evidence.
+axis = b"axis:\n  title: Arrow direction\n  rows[1]{label}:\n    none"
+sources["axis"] = axis
+graphs["axis"] = codec.dump_toon(kg.record_graph(codec.parse_toon(axis), source={"id":"axis","sha256":sha(axis)})).encode()
+axis_row = {**entries[0], "id":"axis", "content_sha256":sha(axis), "graph_sha256":sha(graphs["axis"]), "commit":"synthetic"}
+axis_index = rag.build_index([axis_row], read_graph, **kwargs)
+assert rag.lookup("QZX9_NONEXISTENT_12345", axis_index, [axis_row], read_source, read_graph, **kwargs)["status"] == "unverified"
 assert unitcalc.calculate(codec.parse_toon(result["toon"])["calculation"])["results"][0]["shown"] == "≈ 48.9308 L"
 assert session.call("rag_lookup", {"query":q})["ok"]
 assert session.call("rag_lookup", {"query":q})["ok"]

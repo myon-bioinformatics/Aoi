@@ -30,7 +30,7 @@ Whether CS and the Japan Series appear in the same link form is unconfirmed. `ch
 
 ### Notations seen on real pages (preview_2026, 2026-10-06)
 
-First preview: 9 pages, 854 games accepted, 41 cancelled, 20 unknown. The 12 teams' game counts were 140–143 (7 teams had finished 143). Chunichi was 60–81–2, matching the external report (C26).
+First preview: 9 pages, 854 games accepted, 41 cancelled, 20 unknown. The 12 teams' game counts were 140–143 (7 teams had finished 143). Chunichi was 60–81–2 (wins–losses–ties), matching the external report (C26).
 The 20 unknowns were of two forms (added as observed notations, then switched to `--strict`):
 
 - Games before results: link text of the form `- （ZOZOマリン）18:00` (with spaces and line breaks) → `scheduled:<month>`

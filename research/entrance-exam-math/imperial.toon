@@ -1,3 +1,11 @@
+graph:
+  nodes[1]{table,id,type,name}:
+    problem,id,Problem,statement
+  edges[4]{table,column,relation,type}:
+    problem,university,askedBy,University
+    problem,year,askedIn,Year
+    problem,paper,onPaper,Paper
+    problem,source,source,Source
 problem[124]:
   - id: UT23Q1a
     university: tokyo

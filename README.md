@@ -219,7 +219,7 @@ AOI_ROOT=$PWD/.test-deps/aoi uv run --locked pytest -q --junitxml=reports/junit.
   - PythDRagoras's `propositions`: `sakalib/proposition_seed_audit.py` and `sakalib/synthetic_rule_discovery.py` (its directory comes from Aoi's `aoi.py`: `conftest.py` appends `aoi.environment()`'s import paths after this repository; SakAnalytics names no sibling directory).
   - `tests/test_no_sibling_imports.py` confirms that no other Aoi sibling subprojects or `scripts/` are used (`propositions` is the known exception).
 
-CI (`.github/workflows/ci.yml`) does the same on the newest Python 3.x (older versions get the 3.12 SHA comparison only). The default ref is `refs/heads/main`, overridable via `aoi_ref` in `workflow_dispatch`. The resolved SHA is left in the job summary. pytest is `uv run pytest`. 🐺 That full run is wrapped by Err-o-RoadRunner's `erroroadrunner.py run --timeout 300` (exit code and `reports/junit.xml` unchanged): a hang is stopped before the 10-minute job limit with its last words kept. 🎭 The declared propositions `finishes` (`timed_out == false`), `not_hung` (`hung == false`) and, reported only, `keeps_talking` (`longest_silence_seconds < 60`) are then gated by NagoyAction's `role-report`, judged by the locked `vendor/conditions.py`; facts and the role report are kept as the `sentinel-py3.x` artifact.
+CI (`.github/workflows/ci.yml`) does the same on the newest Python 3.x (older versions get the 3.12 SHA comparison only). The default ref is `refs/heads/main`, overridable via `aoi_ref` in `workflow_dispatch`. The resolved SHA is left in the job summary. pytest is `uv run pytest`. 🐺 That full run is wrapped by Err-o-RoadRunner's `erroroadrunner.py run --timeout 300` (300 seconds; exit code and `reports/junit.xml` unchanged): a hang is stopped before the 10-minute job limit with its last words kept. 🎭 The declared propositions `finishes` (`timed_out == false`), `not_hung` (`hung == false`) and, reported only, `keeps_talking` (`longest_silence_seconds < 60`) are then gated by NagoyAction's `role-report`, judged by the locked `vendor/conditions.py`; facts and the role report are kept as the `sentinel-py3.x` artifact.
 
 In parallel, it resolves the parent [myon-bioinformatics](https://github.com/myon-bioinformatics/myon-bioinformatics)'s main with `git ls-remote` and the repository id, leaves that SHA in the summary, and then runs `pilot/vendor_dispatch.py` in verification mode against this repository's `vendor.lock.json` (without `--record`). Node is 24+, and that job's Python is 3.11+. Skipped rows are only reported; a mismatch with a recorded digest fails. This repository vendors no files from other repositories, so `files` in `vendor.lock.json` is empty.
 
@@ -403,8 +403,8 @@ Upper and lower opponents are decided by **final standings** (an argument made k
 |---|---|---|
 | `offense` scoring shortfall | `rf_zone_se = −1` (scoring advantage negative beyond the error) | R35, R40 |
 | `defense` worse runs allowed | `ra_zone_se = −1` | R40, R44 |
-| `convert` can't turn run differential into wins | `wins_vs_pythag < −2` or `alloc_z_strat < −1` | R38, R44 |
-| `collapse` second-half collapse | `course_fade ≥ 3` and `course_rf_d < 0` and `course_ra_d > 0` and `half2_vs_pythag < −2` | R43, R44 |
+| `convert` can't turn run differential into wins | `wins_vs_pythag < −2` (wins) or `alloc_z_strat < −1` | R38, R44 |
+| `collapse` second-half collapse | `course_fade ≥ 3` (rank places) and `course_rf_d < 0` and `course_ra_d > 0` and `half2_vs_pythag < −2` (wins) | R43, R44 |
 
 If the source column is empty, that path is empty. If no path can be determined, `b_paths` is empty.
 

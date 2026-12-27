@@ -443,7 +443,7 @@ def calibration_mean(rows):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--seeds',type=int,default=1,help='14-year batches per profile; default 1')
-    p.add_argument('--mean-runs',type=float,default=4.)
+    p.add_argument('--mean-runs',type=float,default=4.,help='mean runs per team per game; default 4')
     p.add_argument('--conversion',type=float,default=1.)
     p.add_argument('--leagues',type=int,choices=[1,2],default=2)
     p.add_argument('--calibrate-annual',type=Path)

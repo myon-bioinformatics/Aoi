@@ -913,6 +913,127 @@ parts = ui.component_parts("views", [{"source":"tools/#rotation", "document":chi
                 finally:
                     browser.close()
 
+    @unittest.skipUnless(os.getenv("AOI_FACE_PROVIDER"), "requires the reviewed PSWB provider")
+    def test_stick_scene_geometry_and_native_preview(self):
+        """Five schematic scenes, independent angle checks and native preview operations."""
+        import hashlib
+        import math
+        import btk
+        from playwright.sync_api import expect, sync_playwright
+        from aoi_paths import load_cli_args
+
+        root = Path(__file__).resolve().parents[1]
+        provider = Path(os.environ["AOI_FACE_PROVIDER"]).resolve()
+        owner = Path(os.environ["AOI_PORTFOLIO"]).resolve()
+        source = root / "research/stick_scene_replay.md"
+        codec = load_cli_args().load_vendored("aoi_stick_scene_toon", root / "vendor/json_structure.py")
+        record = codec.parse_toon(source.read_text(encoding="utf-8").split("```toon\n", 1)[1].split("\n```", 1)[0])
+        self.assertEqual(codec.parse_toon(codec.dump_toon(record)), record)
+        frames = record["preview"]["frames"]
+        self.assertEqual(len(frames), 5)
+        expected = [(-14.0, 166.0), (0.0, 166.0), (26.6, -153.4), (0.0, -26.6)]
+        starts = [((0, 3), (4, 2)), ((0, 3), (4, 2)),
+                  ((0, 2), (2, 3)), ((0, 2), (-2, 3))]
+        for frame, angles, origins in zip(frames[:4], expected, starts):
+            rays = [e for e in frame["screen"]["spatial"]["elements"] if "→" in e["name"]]
+            self.assertEqual(len(rays), 2)
+            for ray, degrees, origin in zip(rays, angles, origins):
+                a, b = ray["points"]
+                self.assertEqual(tuple(a), origin)
+                self.assertEqual(round(math.degrees(math.atan2(b[1]-a[1], b[0]-a[0])), 1), degrees)
+                self.assertTrue(ray["name"].endswith(f"{degrees:.1f}°"))
+        self.assertEqual([e["name"] for e in frames[4]["screen"]["spatial"]["elements"][-5:]],
+                         ["視覚：眼", "聴覚：耳", "嗅覚：鼻", "味覚：舌（口内）", "触覚：皮膚（手の例）"])
+        with tempfile.TemporaryDirectory(prefix="aoi-stick-scene-") as temporary:
+            path = Path(temporary) / "index.html"
+            code = rf"""
+from pathlib import Path
+import hashlib, html, json, re, sys
+from urllib.parse import unquote
+from xml.etree import ElementTree as ET
+sys.path.insert(0, {str(provider)!r})
+import pysaiyanweboo as ui
+import ascii_artist as aa
+from pswlib import interactive_preview, render_market as market
+from tools import rich_markdown as rich
+from pswlib.interactive_preview import preview_html
+assert hashlib.sha256(Path(interactive_preview.__file__).read_bytes()).hexdigest() == {hashlib.sha256((provider / 'pswlib/interactive_preview.py').read_bytes()).hexdigest()!r}
+frames = {frames!r}
+drawer = rich._dragowing()
+for f in frames:
+    spatial = f['screen']['spatial']
+    spec = drawer.spatial_figure(**spatial)
+    assert len(spec['data']) == len(spatial['elements'])
+    # Both reviewed Drawer projections are real SVG: the pinned fixture
+    # uses a percent-escaped data image, later releases use inline SVG.
+    figure = drawer.figure_fence_html(json.dumps({{'kind':'spatial','args':spatial}}))
+    inline = re.search(r'<svg\b.*?</svg>', figure, re.S)
+    encoded = re.search(r'src="data:image/svg\+xml,([^"]+)"', figure)
+    assert (inline is not None) != (encoded is not None)
+    svg = ET.fromstring(inline[0] if inline else unquote(html.unescape(encoded[1])))
+    assert svg.tag == '{{http://www.w3.org/2000/svg}}svg' and svg.get('viewBox')
+    assert len(list(svg.iter('{{http://www.w3.org/2000/svg}}path'))) + len(list(svg.iter('{{http://www.w3.org/2000/svg}}polyline'))) > 0
+try:
+    drawer.spatial_figure(elements=[{{'type':'line','points':[[0,0], 'missing-anchor']}}])
+except ValueError:
+    pass
+else:
+    raise AssertionError('missing anchor not rejected')
+h = rich.render_fragment(Path({str(source)!r}).read_text(encoding='utf-8'), build_time={{}})
+child = ui.render_document(trusted_html=h, css=ui.bundled_css()+market.fragment_css(h,ascii_artist=aa))
+parts=ui.component_parts('views',[{{'source':'tools/#pixel-toy','document':child,'framed':False}}])
+out=Path({str(path)!r})
+out.write_text(ui.render_document(trusted_html=parts['html'],css=ui.bundled_css()+parts['css'],scripts=('./views.js',)),encoding='utf-8')
+(out.parent/'views.js').write_text(parts['js'],encoding='utf-8')
+"""
+            portfolio_python(owner, code)
+            with btk.serve_static(temporary) as origin, sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=os.getenv("AOI_CHROME"))
+                try:
+                    for width in (320, 1280):
+                        for theme in ("light", "dark"):
+                            with self.subTest(width=width, theme=theme):
+                                page = browser.new_page(viewport={"width": width, "height": 900}, color_scheme=theme)
+                                errors = []
+                                page.on("pageerror", lambda e: errors.append(str(e)))
+                                try:
+                                    page.goto(origin + "/index.html#pixel-toy")
+                                    page.locator("html").evaluate("(e,t)=>e.dataset.theme=t", "github-like" if theme == "light" else "terminal")
+                                    demo = page.locator(".ui-preview")
+                                    expect(demo).to_be_visible()
+                                    expect(demo.locator("fieldset")).to_be_enabled()
+                                    choice = demo.locator("[data-choice]")
+                                    for i, frame in enumerate(frames):
+                                        choice.select_option(str(i))
+                                        expect(demo.locator("[data-status]")).to_have_text(frame["label"])
+                                        expect(demo.locator("[data-frame]:visible")).to_have_count(1)
+                                        svg = demo.locator("[data-frame]:visible :is(svg, img[src^='data:image/svg+xml,'])").first
+                                        expect(svg).to_be_visible()
+                                        self.assertGreater(svg.bounding_box()["width"], 100)
+                                        self.assertTrue(svg.evaluate("(e) => e.tagName.toLowerCase() === 'svg' || (e.complete && e.naturalWidth > 100)"))
+                                    demo.locator("[data-export]").click()
+                                    expect(demo.locator("[data-spell-status]")).to_have_text("保存済み")
+                                    demo.locator('[data-action="reset"]').click()
+                                    expect(choice).to_have_value("0")
+                                    demo.locator("[data-import]").click()
+                                    expect(choice).to_have_value("4")
+                                    page.evaluate("location.hash='home'")
+                                    page.wait_for_function("uiViews.current==='home'")
+                                    page.evaluate("location.hash='pixel-toy'")
+                                    expect(demo).to_be_visible()
+                                    expect(choice).to_have_value("4")
+                                    demo.locator("[data-spell]").fill("broken")
+                                    demo.locator("[data-import]").click()
+                                    expect(demo.locator("[data-spell-status]")).to_have_text("復活の呪文が違います")
+                                    expect(choice).to_have_value("4")
+                                    self.assertEqual(errors, [])
+                                    if os.getenv("AOI_STICK_EVIDENCE"):
+                                        demo.screenshot(path=str(Path(os.environ["AOI_STICK_EVIDENCE"]) / f"stick-{width}-{theme}.png"))
+                                finally:
+                                    page.close()
+                finally:
+                    browser.close()
+
     def test_manuscript_and_editor(self):
         from btklib.page_text import page_text
         from playwright.sync_api import expect, sync_playwright

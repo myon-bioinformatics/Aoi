@@ -386,6 +386,107 @@ for args in ((0, .1, 2), (1, -.1, 2), (1, 0, math.inf)):
         raise AssertionError("invalid rotor input accepted")
 ''', str(ROOT), ssis, ffss)
 
+    def test_estimate_transition_scrolls_reuse_reviewed_ssis_ffss_and_draw(self):
+        ssis = os.environ.get("AOI_ROTOR_REPLAY_SSIS_ROOT")
+        ffss = os.environ.get("AOI_ROTOR_REPLAY_FFSS_ROOT")
+        if not ssis and not ffss:
+            self.skipTest("set existing reviewed SSIS and FFSS checkouts")
+        self.assertTrue(ssis and ffss)
+        self.run_python("-c", r'''
+import copy, hashlib, math, re, sys
+from fractions import Fraction
+from pathlib import Path
+from xml.etree import ElementTree as ET
+root, ssis, ffss = map(lambda x: Path(x).resolve(), sys.argv[1:])
+for path, expected in (
+    (ssis/"ssislib/thin_lens_reference.py", "8ac3421c0da228f17d0aa3b0e6086078793c46da38ee7c9333a8d43c06e551df"),
+    (ssis/"ssislib/bernoulli_potential_flow_reference.py", "2608f894d26d4eb7c7a016b136b29f5b9cd7f6478660356119b7ff110920f711"),
+    (ssis/"ssislib/activation_reference.py", "7826124b2aac9a3142b3bf5ea648009ced159fd2a64c90b5f55c1048f1433613"),
+    (ssis/"ssislib/exam_science_common.py", "672f29f6bec867fdd14ed139ef1820a1166a599ed845f0d794754c8a0c81bc0f"),
+    (ssis/"ssislib/vacuum_validation.py", "a73f8471538f55ce219314da5f9da549027211a2ac9014867d8cf1ae4a81340a"),
+    (ffss/"fluidlib/generalized_exam_suite.py", "9c5ab116ef012e2f6db044752050cbe8f24acec815688a9750dfec5728744ae5"),
+    (ffss/"fluidlib/generalized_exam_engine.py", "715939417bf96bc88798ca2e927e7897fc67e463dce5f65c75e29125363b81b1"),
+    (ffss/"fluidlib/rk4.py", "0484a3b8d9d1b8440f936ce10c1ad9876188ea209323c5cc5e1733ec7845748d"),
+    (ffss/"fluidlib/__init__.py", "0023bfc8b428af15a2fe9103ff752c3c55f34eaaef89a57d44b3c8839147b8ea"),
+):
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, path
+sys.path[:0] = [str(ssis), str(ffss), str(root/"dragowing"), str(root)]
+from aoi_paths import load_cli_args
+from research.estimate_transition_scrolls import build_record, projection, manuscript
+from ssislib import thin_lens_reference, activation_reference, bernoulli_potential_flow_reference
+from fluidlib import generalized_exam_suite
+import dragowing
+assert Path(thin_lens_reference.__file__).resolve() == ssis/"ssislib/thin_lens_reference.py"
+assert Path(activation_reference.__file__).resolve() == ssis/"ssislib/activation_reference.py"
+assert Path(bernoulli_potential_flow_reference.__file__).resolve() == ssis/"ssislib/bernoulli_potential_flow_reference.py"
+assert Path(generalized_exam_suite.__file__).resolve() == ffss/"fluidlib/generalized_exam_suite.py"
+load = load_cli_args().load_vendored
+codec = load("estimate_scroll_toon", root/"vendor/json_structure.py")
+md = load("estimate_scroll_markdown", root/"vendor/markdown.py")
+written = (root/"research/estimate_transition_scrolls.md").read_text(encoding="utf-8")
+record = codec.parse_toon(written.split("```toon\n",1)[1].split("\n```",1)[0])
+assert record == codec.parse_toon(codec.dump_toon(record))
+def same(a,b):
+    if type(a) in (int,float) and type(b) in (int,float):
+        return math.isclose(a,b,rel_tol=1e-12,abs_tol=1e-14)
+    if type(a) is not type(b): return False
+    if isinstance(a,dict): return a.keys()==b.keys() and all(same(a[k],b[k]) for k in a)
+    if isinstance(a,list): return len(a)==len(b) and all(same(x,y) for x,y in zip(a,b))
+    return a==b
+assert same(record,build_record())
+assert manuscript(record,dump_toon=codec.dump_toon,table=md.table)==written
+def independent(data):
+    for row, expected in zip(data["thin_lens"], ((Fraction(3,20),Fraction(-1,2)),(Fraction(-1,5),2),(Fraction(-1,10),Fraction(1,2))), strict=True):
+        f,a = (Fraction(str(row[k])) for k in ("f","a"))
+        b = a*f/(a-f)
+        assert (b, -b/a)==expected
+        assert math.isclose(row["image_dist_m"],float(b),abs_tol=1e-14)
+        assert math.isclose(row["magnification"],float(-b/a),abs_tol=1e-14)
+        assert bool(row["is_real_image"]) == (b>0)
+    for row,drop in zip(data["bernoulli"], (1500,6000,0),strict=True):
+        assert row["pressure_drop"] == drop == row["p"]-row["q"] == row["rho"]*(row["v"]**2-row["u"]**2)/2
+        assert row["head"] == row["head_after"] == row["p"] + row["rho"]*row["u"]**2/2
+    arr = data["arrhenius"]
+    for case in arr["cases"]:
+        def rate(t):
+            # Independently integrate the scalar analytical identity with composite Simpson.
+            return 1e8*math.exp(-65000/(8.31446261815324*(290+case["ramp"]*t)))
+        for row in case["rows"]:
+            t=row["time_s"]
+            n=2000
+            h=t/n
+            integral=h/3*(rate(0)+rate(t)+sum((4 if j%2 else 2)*rate(j*h) for j in range(1,n)))
+            assert math.isclose(row["temperature_k"],290+case["ramp"]*t,abs_tol=1e-12)
+            assert math.isclose(row["rate_s_inv"],rate(t),rel_tol=1e-12)
+            assert math.isclose(row["reactant"],math.exp(-integral),rel_tol=2e-9,abs_tol=1e-12)
+            assert math.isclose(row["product"],1-row["reactant"],abs_tol=2e-12)
+            assert 0<=row["reactant"]<=1 and 0<=row["product"]<=1
+        assert case["max_invariant_error"]<2e-12
+independent(record)
+for bad in (("thin_lens","magnification"),("bernoulli","pressure_drop")):
+    changed=copy.deepcopy(record);changed[bad[0]][0][bad[1]]+=1
+    try: independent(changed)
+    except AssertionError: pass
+    else: raise AssertionError("corrupt projection accepted")
+changed=copy.deepcopy(record);changed["arrhenius"]["cases"][1]["rows"][-1]["reactant"]+=.01
+try: independent(changed)
+except AssertionError: pass
+else: raise AssertionError("corrupt reaction record accepted")
+try: thin_lens_reference.thin_lens_image(.1,.1)
+except ValueError: pass
+else: raise AssertionError("infinite image assigned a finite point")
+for key,item in projection(record).items():
+    for kind,spec in item["charts"]:
+        figure=dragowing.bar_figure(**spec) if kind=="bar" else dragowing.multi_series_figure(**spec)
+        if kind=="bar":
+            assert figure["data"][0]["x"]==spec["values"] and figure["data"][0]["y"]==spec["labels"]
+        else:
+            for trace,series in zip(figure["data"],spec["series"],strict=True):
+                assert trace["x"]==series["x"] and trace["y"]==series["y"] and trace["name"]==series["name"]
+        svg=ET.fromstring(dragowing.figure_svg(figure))
+        assert svg.tag.endswith("svg") and spec["title"] in " ".join(svg.itertext())
+''', str(ROOT), ssis, ffss)
+
     def test_real_modules_and_evidence(self):
         self.run_python("-c", r'''
 import hashlib, importlib.util, sys

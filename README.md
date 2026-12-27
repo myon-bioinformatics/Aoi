@@ -758,8 +758,8 @@ estimate. The constants and their published sources live only in
 - vCPUs per label: GitHub Docs "GitHub-hosted runners reference", standard
   runners for public repositories (Linux x64 labels only; others are refused).
 - Watts per vCPU at full load: Cloud Carbon Footprint methodology, Compute
-  "Max Watts" per provider (AWS 3.5, Azure 3.76, GCP 4.26). Linux runners use
-  a multi-cloud pool, so the largest figure, 4.26, is used: an upper bound.
+  "Max Watts" per provider (AWS 3.5 W, Azure 3.76 W, GCP 4.26 W). Linux runners use
+  a multi-cloud pool, so the largest figure, 4.26 W, is used: an upper bound.
 
 `nagoyaction.ci_energy_estimate(runner_label, *, cpu_seconds=None, wall_seconds=None, measured_vcpus=None)`
 returns `estimated_joules` (unrounded float), `energy_time_basis`,

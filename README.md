@@ -207,7 +207,7 @@ The freeze list starts empty (`queryu/frozen_seasons.toon`).
 
 The online estimate is interval × max(0, conditional GET + recheck (unconditional) + new − 1) seconds. This comes from the fetch procedure, which does not wait before the first request. What is counted is the waiting time from adding those intervals.
 
-`--offline --plan` uses saved pages even for years subject to rechecking, so the HTTP count and waiting time are 0. "New" is the number of missing pages, not a claim that they will be fetched offline. Since it counts only provenance without validating bodies, the plan does not guarantee the cached bodies are sound.
+`--offline --plan` uses saved pages even for years subject to rechecking, so the HTTP count is 0 and the waiting time is 0 seconds. "New" is the number of missing pages, not a claim that they will be fetched offline. Since it counts only provenance without validating bodies, the plan does not guarantee the cached bodies are sound.
 
 ## Provenance
 

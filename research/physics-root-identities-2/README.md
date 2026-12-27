@@ -6,13 +6,13 @@ Aoi は恒等式と stdlib `--check` の所有者。閉形式の所有者は SSI
 
 定数（SSIS と同じ SI 値）:
 
-- \(G = 6.67430\times 10^{-11}\)
-- \(\varepsilon_0 = 8.8541878128\times 10^{-12}\)
-- \(h = 6.62607015\times 10^{-34}\)
-- \(R = 8.31446261815324\)（SI 定義値 \(N_Ak_B\)。C004 の SSIS #376 固定版で照合）
-- \(k_B = 1.380649\times 10^{-23}\)
-- \(c = 299792458\)
-- 標準重力 \(g = 9.80665\)（静水圧）
+- \(G = 6.67430\times 10^{-11}\,\mathrm{m^3\,kg^{-1}\,s^{-2}}\)
+- \(\varepsilon_0 = 8.8541878128\times 10^{-12}\,\mathrm{F/m}\)
+- \(h = 6.62607015\times 10^{-34}\,\mathrm{J\,s}\)
+- \(R = 8.31446261815324\,\mathrm{J\,mol^{-1}\,K^{-1}}\)（SI 定義値 \(N_Ak_B\)。C004 の SSIS #376 固定版で照合）
+- \(k_B = 1.380649\times 10^{-23}\,\mathrm{J/K}\)
+- \(c = 299792458\,\mathrm{m/s}\)
+- 標準重力 \(g = 9.80665\,\mathrm{m/s^2}\)（静水圧）
 
 第一群のクーロン・回路・核結合などは [`research/physics-root-identities`](../physics-root-identities/README.md)（PR #517）のまま。ここは書き換えない。ポアソン比の印刷命題は [`research/poisson-ratio`](../poisson-ratio/README.md)、Bernoulli 流線は [`research/bernoulli-streamline`](../bernoulli-streamline/README.md)。回路の線形代数は [`research/kirchhoff-linear`](../kirchhoff-linear/README.md)。
 
@@ -55,13 +55,13 @@ Aoi は恒等式と stdlib `--check` の所有者。閉形式の所有者は SSI
 
 | id | 主張 |
 |---|---|
-| PR2I1 | \(F = G m_1 m_2 / r^2\)、\(g = G M / r^2\)、\(\Phi = -G M / r\)。\(G = 6.67430\times 10^{-11}\) |
+| PR2I1 | \(F = G m_1 m_2 / r^2\)、\(g = G M / r^2\)、\(\Phi = -G M / r\)。\(G = 6.67430\times 10^{-11}\,\mathrm{m^3\,kg^{-1}\,s^{-2}}\) |
 | PR2I2 | \(F = -k x\)、\(U = \tfrac12 k x^2\) |
 | PR2I3 | \(p = p_0 + \rho g h\) |
-| PR2I4 | \(C = \kappa \varepsilon_0 A / d\)、\(Q = C V\)、\(U = \tfrac12 C V^2 = Q^2/(2C)\)。直列・並列。\(\varepsilon_0 = 8.8541878128\times 10^{-12}\) |
+| PR2I4 | \(C = \kappa \varepsilon_0 A / d\)、\(Q = C V\)、\(U = \tfrac12 C V^2 = Q^2/(2C)\)。直列・並列。\(\varepsilon_0 = 8.8541878128\times 10^{-12}\,\mathrm{F/m}\) |
 | PR2I5 | \(F = q(E + v \times B)\)。磁気力は速度に垂直 |
 | PR2I6 | \(T_{1/2} = \ln 2 / \lambda\)、\(N(t) = N_0 e^{-\lambda t} = N_0 (1/2)^{t/T_{1/2}}\)、\(A = \lambda N\) |
-| PR2I7 | \(\lambda = h/p\)、非相対論 \(\lambda = h/\sqrt{2 m K}\)。\(h = 6.62607015\times 10^{-34}\) |
+| PR2I7 | \(\lambda = h/p\)、非相対論 \(\lambda = h/\sqrt{2 m K}\)。\(h = 6.62607015\times 10^{-34}\,\mathrm{J\,s}\) |
 | PR2I8 | \(A_1 v_1 = A_2 v_2\) |
 | PR2I9 | \(a = v^2/r = \omega^2 r\)、\(F = m v^2/r\) |
 | PR2I10 | \(\Delta L = \alpha L_0 \Delta T\)。等方 \(\beta = 3\alpha\) |
@@ -69,7 +69,7 @@ Aoi は恒等式と stdlib `--check` の所有者。閉形式の所有者は SSI
 | PR2I12 | \(v_{\mathrm{rms}} = \sqrt{3 R T / M}\)、\((3/2) k_B T\)、\((3/2) R T\)、\(N_A = R/k_B\) |
 | PR2I13 | \(G = \tau/\gamma\)、\(K = -\Delta P/(\Delta V/V)\)。任意の等方 \(E = 2G(1+\nu)\)、\(E = 3K(1-2\nu)\) |
 | PR2I14 | デカルト \(1/f = (n-1)(1/R_1 - 1/R_2)\)。両凸 \(R_1 > 0\)、\(R_2 < 0\) |
-| PR2I15 | \(Q = (m_{\mathrm{initial}} - m_{\mathrm{final}}) c^2\)。\(c = 299792458\) |
+| PR2I15 | \(Q = (m_{\mathrm{initial}} - m_{\mathrm{final}}) c^2\)。\(c = 299792458\,\mathrm{m/s}\) |
 
 `--ssis` で SSIS があるときだけ PR2X1–PR2X15 交差検証。
 
@@ -87,3 +87,5 @@ python3 -S research/physics_root_identities_2_math.py \
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。
+
+追記（2026-12-27）: 単位が抜けていた数字に、単位だけを足した（定数 7 つと判定表）。値・命題・判定の基準は変えていない。

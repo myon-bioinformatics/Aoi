@@ -180,7 +180,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/PySaiyanWeBoo
-          ref: c2d672c238c12d0e337ae7a5c6fd6c3149392556 # 📌 reviewed header, coordinates and rotor replay provider
+          ref: a1d4d6cae1febefb1c6380c6bfd53f96d08b78c3 # 📌 reviewed header, coordinates and rotor replay provider
           path: .integration/face-provider
           persist-credentials: false
       - name: Check out the reviewed BTK and its canonical DOM fixtures

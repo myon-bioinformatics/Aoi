@@ -4,11 +4,11 @@
     {
       "repository": "myon-bioinformatics/markdown",
       "ref": "main",
-      "commit": "0506c3e5a923ea35eb22d232200e2dbd736129c6",
+      "commit": "975bccf94630c8adc8f591809382a1c1f108d7d3",
       "source": "markdown.py",
       "destination": "vendor/markdown.py",
-      "blob_sha": "b0c716614192815f5d20045d0592fd1795d16c40",
-      "sha256": "d5ae297e4e1cc10229f4f9e4e386236d3ae20178cbc2295eea476e62ab22372f"
+      "blob_sha": "4463488dd927871947e5b5de985a2b4b17c3ddcd",
+      "sha256": "b9e65601f0cff18a9e82368aa967004badc85f0890b5cad091acae98f788a481"
     },
     {
       "repository": "myon-bioinformatics/markdown",
@@ -139,11 +139,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "4caaca43520c26e6155bfa6f1cf9a4132b770cad",
+      "commit": "f04eff2d4df65c4f331ce56313563fc145660305",
       "source": "ironlib/json_structure.py",
       "destination": "vendor/json_structure.py",
-      "blob_sha": "669dfc9d782fed2dbf0119c5bea3a762361200ac",
-      "sha256": "4beb494a9915c6514aa55bf02a636d57801e077b004e00e3a29d07f651b1efcf"
+      "blob_sha": "5a845938e125fd72cbfc07e629dd26bd7e6828ce",
+      "sha256": "5dff64e293751abfa9a05c2055a2d3e09c52d6b89afd0855bf6dc95f7e65b7f7"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",

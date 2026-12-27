@@ -7,7 +7,7 @@ original historical implementation, not the new JSON projection.
 `python -S -m pythlib.stream_phase_report --image input.pgm` runs the existing
 CalibratedTernaryPatch / FiveWaySurveyEngine on binary P5 (maxval 255).
 For RAW use `--image input.raw --width 64 --height 64 --channels 1` (or 3).
-Dimensions must be positive multiples of eight; truncated or trailing pixels
+Dimensions must be positive multiples of eight pixels; truncated or trailing pixels
 are errors. RGB uses the explicit approximation (R + 2G + B) / 4.
 The CLI reads the file once; the adapter borrows its pixel buffer via memoryview
 and yields descriptors. It is not an end-to-end zero-copy or constant-memory

@@ -173,6 +173,40 @@ class GifFigureTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         series_gif_bytes(data, **options)
 
+    def test_gif_colors_are_drawn_as_written_or_refused(self) -> None:
+        """🎨 #RGB, #RRGGBB and the palette names are the colours drawn (a new one joins the GIF's colour table);
+        anything else is refused, never replaced by a default. A field the GIF cannot draw is refused too."""
+        from dragolib.gif import chain_gif_bytes, color_hex
+        from dragowing import gif_chain_figure
+        self.assertEqual([color_hex(c) for c in ("#F97316", "#0f0", "Cyan", "yellow", "purple")],
+                         ["#f97316", "#00ff00", "#38bdf8", "#fbbf24", "#a78bfa"])
+        points = {"x": [0, 1, 2], "y": [0, 1, 0]}
+        series = [{**points, "color": "#f97316"}, {"x": [0, 1, 2], "y": [1, 0, 1], "color": "#0f0"},
+                  {"x": [0, 2], "y": [.5, .5], "color": "violet"}]
+        spec = gif_series_figure(series, width=96, height=64, frames=3)
+        self.assertEqual([t["line"]["color"] for t in spec["data"]], ["#f97316", "#00ff00", "#a78bfa"])
+        raw = figure_gif(spec)
+        self.assertEqual(raw, figure_gif(figure_fence_spec(json.dumps({"kind": "gif-series", "args": {
+            "series": series, "width": 96, "height": 64, "frames": 3}}))))
+        table = [tuple(raw[13 + 3 * k:16 + 3 * k]) for k in range(2 << (raw[10] & 7))]
+        self.assertEqual(table[16:18], [(0xF9, 0x73, 0x16), (0, 255, 0)])   # after the 16 base colours, in order
+        self.assertTrue({16, 17, 8} <= set(read_gif(raw)["frames"][-1]))
+        chain = gif_chain_figure([[[0, 0], [1, 0]], [[0, 0], [1, 1]]], width=96, height=64, color="#F97316")
+        self.assertEqual(chain["layout"]["meta"]["gif"]["color"], "#f97316")
+        self.assertEqual(max(read_gif(figure_gif(chain))["frames"][-1]), 16)
+        self.assertEqual(max(read_gif(chain_gif_bytes([[[0, 0], [1, 0]], [[0, 0], [1, 1]]], width=96, height=64))["frames"][-1]), 10)
+        for bad in ("orange", "#f9731", "#gggggg", "rgb(1,2,3)", "", None, 3):
+            with self.subTest(color=bad):
+                with self.assertRaisesRegex(ValueError, "GIF color must be #RGB, #RRGGBB or one of amber, cyan"):
+                    gif_series_figure([{**points, "color": bad}])
+                with self.assertRaisesRegex(ValueError, "GIF color must be"):
+                    series_gif_bytes([{**points, "color": bad}])
+                with self.assertRaisesRegex(ValueError, "GIF color must be"):
+                    gif_chain_figure([[[0, 0], [1, 0]], [[0, 0], [1, 1]]], color=bad)
+        for field, value in (("mode", "markers"), ("dash", "dot"), ("point_labels", ["a", "b", "c"])):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "no mode, dash or point_labels"):
+                gif_series_figure([{**points, field: value}])
+
     def test_series_gif_rejects_bad_inputs(self) -> None:
         with self.assertRaises(ValueError):
             series_gif_bytes([])

@@ -462,6 +462,11 @@ class SpineLayoutTests(unittest.TestCase):
                 graph_figure(self.nodes, self.edges, spine=spine)
         with self.assertRaises(ValueError):
             graph_figure(self.nodes, self.edges, labels="spine")
+        # 📣 a refusal names every accepted value
+        with self.assertRaisesRegex(ValueError, "all, none, spine .* center"):
+            graph_figure(self.nodes, self.edges, labels="some")
+        with self.assertRaisesRegex(ValueError, "auto, none, weak, medium or strong"):
+            graph_figure(self.nodes, self.edges, text_halo="heavy")
         with self.assertRaises(ValueError):
             graph_figure(self.nodes, self.edges, spine=self.spine, positions={})
         with self.assertRaises(ValueError):

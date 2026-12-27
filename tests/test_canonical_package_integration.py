@@ -487,6 +487,71 @@ for key,item in projection(record).items():
         assert svg.tag.endswith("svg") and spec["title"] in " ".join(svg.itertext())
 ''', str(ROOT), ssis, ffss)
 
+    def test_mermaid_full_registry_and_draw_toon_with_actual_ascii_artist(self):
+        """Optional real Node provider, independent of the browser's limited Mermaid bundle."""
+        ascii_root = os.environ.get("AOI_MERMAID_ASCII_ROOT")
+        makimono_root = os.environ.get("AOI_MERMAID_MAKIMONO_ROOT")
+        executable = os.environ.get("AOI_MERMAID_CLI")
+        if not all((ascii_root, makimono_root, executable)):
+            self.skipTest("set AOI_MERMAID_ASCII_ROOT, AOI_MERMAID_MAKIMONO_ROOT and AOI_MERMAID_CLI")
+        _isolated_python(self, "-c", r'''
+import ast, hashlib, runpy, sys
+from pathlib import Path
+from xml.etree import ElementTree as ET
+root, ascii_root, makimono_root, executable = map(lambda x: Path(x).resolve(), sys.argv[1:])
+for path, expected in (
+    (ascii_root / "ascii_artist.py", "4d0cb656241a77869eb19903a3eaac0120f8f29477e41db642b52383420c11b7"),
+    (ascii_root / "tests/test_mermaid_render.py", "5e0c2f60f8d5c982be52c8f371b56fe375d206ce72ac7d2c1a125f04a3ad45fa"),
+    (makimono_root / "makimonolib/mermaid.py", "2f273026bee26db494957b2c95dce983f967a1475e25fb22087b4d908d66a649"),
+    (root / "dragowing/dragolib/relation_mermaid.py", "fe1b7af1cfa9aadb8970eedd616ce061af4bfeccaa47f38b2c79b103548a6dff"),
+):
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, path
+sys.path[:0] = [str(ascii_root), str(root / "dragowing"), str(root)]
+import ascii_artist as aa
+from dragolib.relation_mermaid import graph_mermaid
+from aoi_paths import load_cli_args
+assert Path(aa.__file__).resolve() == ascii_root / "ascii_artist.py"
+registry = runpy.run_path(str(makimono_root / "makimonolib/mermaid.py"))["read"]
+full, limited = registry("full", {}), registry("portfolio-esm", {})
+assert full["version"] == aa.MERMAID_VERSION and full["license"] == "MIT"
+assert full["package"] == "mermaid@" + aa.MERMAID_VERSION
+# Read the exact declared test cases rather than duplicating them or importing pytest.
+tree = ast.parse((ascii_root / "tests/test_mermaid_render.py").read_text(encoding="utf-8"))
+sources, = [ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "SOURCES" for target in node.targets)]
+assert len(sources) == 34 and set(sources) == set(full["diagrams"])
+assert set(limited["diagrams"]) < set(full["diagrams"])
+assert set(limited["excluded_diagrams"]) == set(full["diagrams"]) - set(limited["diagrams"])
+for name, source in sources.items():
+    text = aa.render_mermaid(source, executable=str(executable))
+    assert text.text.strip(), name
+    assert text.version == full["version"], name
+codec = load_cli_args().load_vendored("aoi_mermaid_toon", root / "vendor/json_structure.py")
+graph = {
+    "nodes": [{"id": "a", "name": "発生"}, {"id": "b", "name": "変化"}, {"id": "c", "name": "観測"}],
+    "edges": [{"source": "a", "target": "b", "kind": "原因"}, {"source": "b", "target": "c", "kind": "結果"}],
+}
+original = codec.dump_toon(graph)
+assert codec.parse_toon(original) == graph
+fenced = graph_mermaid(codec.parse_toon(original))
+lines = fenced.strip().splitlines()
+assert lines[0] == "```mermaid" and lines[-1] == "```"
+source = "\n".join(lines[1:-1])
+assert source.count("-->") == 2
+text = aa.render_mermaid(source, executable=str(executable))
+svg = aa.render_mermaid(source, executable=str(executable), format="svg")
+assert all(label in text.text for label in ("発生", "変化", "観測", "原因", "結果"))
+assert ET.fromstring(svg.text).tag == "{http://www.w3.org/2000/svg}svg"
+assert graph_mermaid(codec.parse_toon(original), focus="b") == fenced
+assert codec.dump_toon(graph) == original  # presentation never changes source records
+try:
+    aa.render_mermaid("unsupported diagram", executable=str(executable))
+except RuntimeError:
+    pass
+else:
+    raise AssertionError("invalid input must be rejected")
+''', str(ROOT), ascii_root, makimono_root, executable, timeout=120)
+
     def test_real_modules_and_evidence(self):
         self.run_python("-c", r'''
 import hashlib, importlib.util, sys

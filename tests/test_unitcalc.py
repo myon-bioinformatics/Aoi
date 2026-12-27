@@ -130,8 +130,8 @@ def test_arithmetic_laws_hold_exactly(seed, reg):
 
 # ---- 次元違反は入力でも出力でも拒否する ------------------------------------------------------------------
 @pytest.mark.parametrize("text", [
-    "3 m + 2 s", "1 J - 1 W", "sqrt(1 m)", "2 m ^ (1/2)", "1 m ^ (2 s)", "5 degC", "1 foo", "5 / 0",
-    "1 m // 0 m", "(-4 m^2)^(1/2)", "1 m ^ 40", "3 m +", "3 m )", "m m", "2^100000", "1e5000 m",
+    "3 m + 2 s", "1 J - 1 W", "sqrt(1 m)", "2 m ^ (1/2)", "1 m ^ (2 s)", "5 degC * 2", "1 foo", "5 / 0",
+    "1 m // 0 m", "(-4 m^2)^(1/2)", "1 m ^ 40", "3 m +", "3 m )", "J/mol K", "2^100000", "1e5000 m",
     "1 m // sqrt(2 m^2)", "", "3 $ m",
 ])
 def test_bad_input_is_rejected(text, reg):
@@ -209,7 +209,7 @@ def test_irrational_root_is_enclosed_with_derivation(reg):
     assert len(x.n) == 1 and "√" in x.n[0]
     lines, rec = u.run("sqrt(2 m^2) -> m", reg)
     assert lines[0].startswith("≈") and lines[1].startswith("δ ∈ [") and not rec["exact"]
-    assert F(rec["delta_lo"]) < 0 < F(rec["delta_hi"]) or F(rec["delta_lo"]) >= 0
+    assert F(rec["delta_lo"]) < F(rec["delta_hi"])               # 表示は四捨五入なので、δ は負の側にもなる
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -448,7 +448,7 @@ def test_cli_dim_define_and_precision(capsys):
     code, out = cli(["--json", "--bits", "200", "--digits", "40", "sqrt(2)"], capsys)
     rec = json.loads(out)
     assert code == 0 and rec["notes"] and F(rec["rad"]) < F(1, 2 ** 198)
-    assert shown_value(rec["shown"]) ** 2 <= 2 <= (shown_value(rec["shown"]) + F(10) ** -39) ** 2   # 40 桁の切り捨て
+    assert abs(shown_value(rec["shown"]) ** 2 - 2) < F(10) ** -38                                          # 40 桁の四捨五入
 
 
 def test_cli_steps_lists_the_derivation(capsys):
@@ -1081,7 +1081,7 @@ def test_review_calculation_examples_outcome_contract():
 
 def test_the_answer_shows_whole_powers_raised_and_keeps_the_unit_as_written_for_machines():
     """📐 People read ``kg/m³``; a caller still gets the unit it wrote, and the shown line reads back to the same value."""
-    for wrote, shown in (("kg/m^3", "kg/m³"), ("kg*m^2/s^2", "kg*m²/s²"), ("m/s^2", "m/s²"), ("s^-1", "s⁻¹")):
+    for wrote, shown in (("kg/m^3", "kg/m³"), ("kg*m^2/s^2", "kg·m²/s²"), ("m/s^2", "m/s²"), ("s^-1", "s⁻¹")):
         got = u.answer("7 %s -> %s" % (wrote, wrote))
         assert got["lines"][0] == "= 7 " + shown and got["unit"] == wrote
         assert u.answer(got["lines"][0][2:] + " -> " + wrote)["lines"][0] == got["lines"][0]
@@ -1148,3 +1148,188 @@ def test_si_base_writes_a_unit_and_its_number_in_si_base_units():
         value = F(mantissa) * F(10) ** int(power.translate(u._SUPD).replace("⁻", "-") or 0)
         assert value == F(a) * F(10) ** -n * 1000, (text, shown)
 
+
+# ---- 書き方の揺れ・足りなかった単位（2026-12-27 の書き直し） ---------------------------------------------------
+SI_NAMED = ("rad", "sr", "Hz", "N", "Pa", "J", "W", "C", "V", "F", "ohm", "S", "Wb", "T", "H", "lm", "lx", "Bq", "Gy", "Sv", "kat")
+SI_BASE = ("m", "g", "s", "A", "K", "mol", "cd")
+PREFIXES = {"Q": 30, "R": 27, "Y": 24, "Z": 21, "E": 18, "P": 15, "T": 12, "G": 9, "M": 6, "k": 3, "h": 2, "da": 1, "": 0,
+            "d": -1, "c": -2, "m": -3, "µ": -6, "u": -6, "n": -9, "p": -12, "f": -15, "a": -18, "z": -21, "y": -24, "r": -27, "q": -30}
+
+
+def test_every_si_unit_and_prefix_is_read_as_a_power_of_ten(reg):
+    """SI の基本単位 7・固有名の組立単位 22（°C は温度の節）と、24 個の接頭語。接頭語は 10 の整数乗そのもの。"""
+    assert len(SI_NAMED) + 1 == 22 and len(set(PREFIXES) - {"", "u"}) == 24
+    for root in SI_BASE + SI_NAMED:
+        for prefix, power in PREFIXES.items():
+            if abs(power) >= 27 and root not in u._NEW_PREFIX_ON:
+                with pytest.raises(u.UnitError):              # RT・qt・RC のように、別の意味の 2 文字と紛れる綴りは読まない
+                    reg.unit(prefix + root)
+                continue
+            q = reg.unit(prefix + root)
+            assert (q.m, q.r, q.d) == (F(10) ** power * reg.unit(root).m, 0, reg.unit(root).d), prefix + root
+
+
+@pytest.mark.parametrize("a, b", [("L", "mol"), ("J", "K"), ("mg", "mL"), ("mmol", "min"), ("kΩ", "µs"), ("lm", "W"), ("A", "m")])
+def test_every_way_to_write_a_product_or_quotient_reads_the_same(a, b, reg):
+    """L/mol と L×mol^-1 の書き方を総当たりにする: 掛け算の記号 × 負の指数の書き方、割り算の記号。"""
+    times = ("*", "×", "✖", "✖️", "✕", "·", "⋅", "・", "･", "∙", "•", "＊", " ", " × ", " x ", ".")
+    minus = ("^-1", "^−1", "^–1", "⁻¹", "^(-1)", "^{-1}", "**-1", " ^ -1")
+    want = ev("22.4 (%s/%s)" % (a, b), reg)
+    assert want.d == u.d_div(reg.unit(a).d, reg.unit(b).d)
+    for t in times:
+        for m in minus:
+            assert same(ev("22.4 " + a + t + b + m, reg), want), (t, m)
+            assert same(ev("22.4 (" + a + t + b + m + ")", reg), want), (t, m)
+            assert u.answer("22.4 " + a + t + b + m)["ok"], (t, m)
+    for d in ("/", "÷", "➗", "／", "∕", " / "):
+        assert same(ev("22.4 " + a + d + b, reg), want), d
+        assert same(ev("22.4 %s%s(%s*s)" % (a, d, b), reg), ev("22.4 %s%s(%s s)" % (a, d, b), reg)), d
+
+
+@pytest.mark.parametrize("text, want", [
+    ("5 A", "5000 mA"), ("22.4 Ｌ／ｍｏｌ", "22.4 L/mol"), ("1 ㎎/㎖", "1 mg/mL"), ("1 ㎡", "1 m^2"), ("1 ㏖", "1 mol"), ("3 cm3", "3 cm^3"),
+    ("1.5×10⁻³ mol", "1.5 mmol"), ("6 m / 2×10^3 s", "0.003 m/s"), ("1.5*10^3 s", "1500 s"), ("10^3 m", "1 km"), ("1x10^3 m", "1 km"),
+    ("1,000,000 m", "1 Mm"), ("5 ml", "5 mL"), ("3 kΩ", "3000 ohm"), ("5 kg in g", "5 kg"), ("2 in in cm", "5.08 cm"), ("5 [m/s]", "5 m/s"),
+    ("50% * 20 kg", "10 kg"), ("5 ‰", "0.005"), ("5 %", "0.05"), ("7 % 3", "1"), ("7 h % 2 h", "1 h"), ("√(4 m^2)", "2 m"), ("√4 m", "2 m"),
+    ("1/mol*K", "1 K/mol"), ("6 J / s * 2 s", "12 J"), ("5 kilograms", "5000 g"), ("3 ミリリットル", "3 mL"), ("5 分", "300 s"),
+    ("1 ha", "10000 m^2"), ("1 kn", "(1852/3600) m/s"), ("1 mAh", "3.6 C"), ("1 kVA", "1 kW"), ("1 psi", "1 lbf/in^2"), ("36 mph", "57.936384 km/h"),
+])
+def test_common_spellings(text, want, reg):
+    assert same(ev(text, reg), ev(want, reg)), text
+
+
+@pytest.mark.parametrize("text, tries", [
+    ("5 I", "5 A"), ("22.4 L✖️kol^-1", "22.4 L✖️mol^-1"), ("22.4 L mol-1", "22.4 L mol^-1"), ("8.314 J mol-1 K-1", "8.314 J mol^-1 K^-1"),
+    ("22.4 Lmol^-1", "22.4 L*mol^-1"), ("8.314 J/mol K", "8.314 J/mol/K"), ("1 KG", "1 kg"), ("1 kkg", "1 Mg"), ("4.18 J/(g*°C)", "4.18 J/(g*K)"),
+    ("R_gas * 25 °C", "R_gas * (298.15 K)"), ("5 gal -> L", "5 *(3.785411784 L) -> L"), ("V = I*R", "I = 1 A; R = 1 ohm; V = I*R"),
+])
+def test_a_refused_spelling_is_not_guessed_but_offers_a_checked_rewrite(text, tries):
+    """次元は守る: 読み替えて計算はせず、計算できる書き直しだけを出す。選ぶのは人。"""
+    got = u.answer(text)
+    assert got["ok"] is False and tries in got["try"] and all(u.answer(x)["ok"] for x in got["try"]), got
+
+
+def test_named_values_make_symbols_such_as_current_usable(reg):
+    assert same(ev("I = 2 A; R = 3 kΩ; V = I*R", reg), ev("6 kV", reg)) and "I" not in reg.t      # 表は書き換えない
+    assert u.answer("I = 2 A; R = 3 ohm; I^2 R -> W")["shown"] == "12"
+    assert u.answer("x = 3 m; 2 x")["shown"] == "6"
+    for bad in ("m = 3 kg; 2*m", "c_0 = 1 m; c_0", "I = 2 A; I = 3 A; I", "2 A; 3 A", "I = 2 A; I + 1 V", "I = 2 A = 2 A; I"):
+        assert u.answer(bad)["ok"] is False, bad
+    for name in u._SYMBOLS:                                     # 記号の表は、単位と綴りが重ならず、添えた単位が読める
+        with pytest.raises(u.UnitError):
+            reg.unit(name)
+        assert ev("1 " + u._SYMBOLS[name][1], reg).m > 0
+
+
+@pytest.mark.parametrize("text, shown, inside", [
+    ("25 °C -> °F", "77", "5963/20"), ("-40 °F -> °C", "-40", "4663/20"), ("300 K -> ℃", "26.85", "300"), ("25 ℃", "25", None),
+    ("25 °C + 5 K -> °C", "30", "6063/20"), ("0 K -> °C", "-273.15", "0"),
+])
+def test_temperatures_convert_exactly_and_keep_kelvin_inside(text, shown, inside):
+    got = u.answer(text)
+    assert got["ok"] and got["exact"], got
+    if inside:
+        assert (got["shown"], got["si"]["mid"], got["si"]["unit"]) == (shown, inside, "K")
+    else:
+        assert got["si"]["mid"] == "5963/20"
+
+
+def test_temperatures_that_have_no_one_meaning_are_refused():
+    assert u.answer("30 °C - 20 °C")["shown"] == "10"
+    for bad in ("30 °C - 20 °C -> °C", "20 °C + 30 °C", "2 * 20 °C", "20 °C * 2", "-300 °C", "5 m -> °C", "R_gas * 25 °C"):
+        assert u.answer(bad)["ok"] is False, bad
+
+
+# ---- 内部の値と、見せる値（接頭語の付け替え） ------------------------------------------------------------------
+@pytest.mark.parametrize("seed", SEEDS)
+@pytest.mark.parametrize("units", [
+    ("kg", "g", "mg", "µg", "Mg", "Yg", "qg"), ("mg/mL", "kg/L", "g/dL", "µg/µL"), ("mol^-1", "mmol^-1", "kmol^-1", "µmol^-1"),
+    ("L*mol^-1", "mL*mmol^-1", "L/mol", "dL/kmol"), ("J/(mol*K)", "kJ/(mol*K)", "mJ/(µmol*mK)"), ("m^2", "mm^2", "km^2"), ("W/(m^2*K)", "mW/(cm^2*K)"),
+])
+def test_changing_the_shown_prefix_never_changes_the_value(seed, units):
+    """🔁 kg → g → mg → kg: 見せる単位を何度替えても、内部の値は 1 ビットも動かず、元の単位に戻せば元の数字に戻る。"""
+    rng = random.Random(seed)
+    value = rand_an(rng) * rng.choice((1, -1)) / rng.choice((1, 3, 7))                 # 割り切れない値も
+    text = "(%s) (%s)" % (value, units[0])
+    first = u.answer(text, unit=units[0])
+    path = [rng.choice(units) for _ in range(12)] + [units[0]]
+    for unit in path:
+        got = u.answer(text, unit=unit)
+        assert got["ok"] and got["si"] == first["si"] and got["dim"] == first["dim"], unit
+        reg = u.Reg()
+        assert F(got["mid"]) * ev(unit, reg).m == F(first["si"]["mid"])                  # 見せる値 × 単位 = 内部の値（厳密）
+        back = u.answer("(%s) (%s)" % (got["mid"], unit), unit=units[0])
+        assert back["mid"] == first["mid"] == u._fs(value)                              # 往復
+    assert got["lines"] == first["lines"]
+
+
+def test_the_shown_unit_offers_its_prefixes_and_kilogram_is_not_special():
+    parts = u.answer("5 mg/mL")["parts"]
+    assert [p if isinstance(p, str) else p["name"] for p in parts] == ["mg", "/", "mL"]
+    assert {"kg", "g", "mg", "µg"} <= set(parts[0]["choices"]) and "kkg" not in parts[0]["choices"] and "ug" not in parts[0]["choices"]
+    assert parts[0]["choices"].index("kg") < parts[0]["choices"].index("g") < parts[0]["choices"].index("mg")
+    assert "ft" not in u.answer("5 t")["parts"][0]["choices"] and u.answer("3 ft")["parts"] == ["ft"]      # フィートをフェムトトンと読まない
+    for text in ("5 mg/mL", "3 kW * 2 h", "R_gas -> L*atm/(mol*K)", "1 V -> kg*m^2*s^-3*A^-1", "2 m⁻¹"):
+        got = u.answer(text)
+        label = "".join(p if isinstance(p, str) else p["name"] for p in got["parts"])
+        assert u.answer(text, unit=label)["mid"] == got["mid"], text                    # つないだ文字は、そのまま unit に渡せる
+        for i, part in enumerate(got["parts"]):
+            for choice in part["choices"] if isinstance(part, dict) else ():
+                other = "".join(choice if i == j else p if isinstance(p, str) else p["name"] for j, p in enumerate(got["parts"]))
+                assert u.answer(text, unit=other)["si"] == got["si"], (text, other)
+    assert u.answer("5 kg", unit="m")["ok"] is False and u.answer("5 kg", unit="")["ok"] is False and u.answer("5 kg", unit=3)["ok"] is False
+
+
+def test_the_inside_value_is_written_as_a_coefficient_and_a_power_of_ten():
+    for text, inside in (("5 µg", "= 5×10⁻⁹ kg"), ("22.4 L/mol", "= 0.0224 m³·mol⁻¹"), ("1 au", "= 1.495978707×10¹¹ m"), ("10 J / 3 s", "≈ 3.33333333333333 kg·m²·s⁻³"),
+                         ("120 km", "= 120000 m")):
+        assert "🔒 " + inside in u.answer(text)["lines"], text
+    assert not any(line.startswith("🔒") for line in u.answer("5 kg")["lines"] + u.answer("5 m/s")["lines"] + u.answer("50 %")["lines"])
+
+
+# ---- 指数・対数・三角関数 ------------------------------------------------------------------------------------
+@pytest.mark.parametrize("seed", SEEDS)
+def test_exp_and_logs_enclose_the_value_computed_with_decimal(seed):
+    from decimal import Decimal, localcontext
+    rng = random.Random(seed)
+    with localcontext() as ctx:
+        ctx.prec = 60
+        for _ in range(12):
+            x = rand_an(rng) * rng.choice((1, -1)) if rng.random() < .3 else F(rng.randint(-10 ** 6, 10 ** 6), 10 ** 4)
+            d = Decimal(x.numerator) / Decimal(x.denominator)
+            for name, q, arg, true in (("exp", u._exp, x, d.exp()), ("ln", u._ln, abs(x), abs(d).ln() if d else None),
+                                       ("log10", u.FUNCS["log10"], abs(x), abs(d).log10() if d else None)):
+                if true is None:
+                    continue
+                y = q(u.Q(arg))
+                assert abs(y.m - F(true)) <= y.r + abs(F(true)) * F(10) ** -55, (name, x)
+                assert y.r <= max(abs(y.m), F(1, 10 ** 6)) * F(1, 10 ** 17), (name, x)     # 15 桁の表示に足りる狭さ
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_trigonometry_encloses_its_identities(seed):
+    import math
+    rng = random.Random(seed)
+    holds = lambda q, v: abs(q.m - v) <= q.r                                                  # noqa: E731
+    f = u.FUNCS
+    for _ in range(12):
+        x = u.Q(F(rng.randint(-10 ** 6, 10 ** 6), 10 ** rng.randint(0, 9)))
+        s, c = f["sin"](x), f["cos"](x)
+        assert holds(s * s + c * c, 1) and s.r < F(1, 10 ** 17) and c.r < F(1, 10 ** 17)
+        assert abs(float(s.m) - math.sin(x.m)) < 1e-9 and abs(float(c.m) - math.cos(x.m)) < 1e-9
+        t = u.Q(F(rng.randint(-10 ** 6, 10 ** 6), 10 ** 6))
+        assert holds(f["sin"](f["asin"](t)) - t, 0) and holds(f["cos"](f["acos"](t)) - t, 0)
+        assert holds(f["tan"](f["atan"](x)) - x, 0) if abs(x.m) < 1000 else True
+    for text, value in (("sin(30°)", F(1, 2)), ("cos(60°)", F(1, 2)), ("tan(45°)", 1), ("asin(1) -> deg", 90), ("atan(1) -> deg", 45),
+                        ("log10(1e-7)", -7), ("log2(1024)", 10), ("exp(0)", 1), ("ln(1)", 0), ("sin(180°)", 0), ("ln(exp(3))", 3)):
+        got = u.answer(text)
+        assert got["ok"] and abs(F(got["mid"]) - value) <= F(got["rad"]), text
+    assert u.answer("sin(30°)")["shown"] == "0.500000000000000"
+    for bad in ("exp(3 m)", "sin(1 s)", "ln(0)", "ln(-1)", "log(10)", "asin(2)", "exp(1e5)", "sin(1e9)", "tan(90°)"):
+        assert u.answer(bad)["ok"] is False, bad
+    assert u.answer("exp(-50 kJ/mol / (R_gas * 298.15 K))")["ok"]                             # 括弧の中が単位だけでない割り算
+
+
+def test_the_same_question_can_be_handed_to_a_service_that_does_not_know_these_symbols():
+    assert u.answer("R_gas * T_0 / 1 atm -> L/mol")["ask"] == "molar gas constant * 273.15 K / 1 atm to L / mol"
+    assert u.answer("5 gal → L")["ask"] == "5 gal to L" and u.answer("1 $ x")["ask"] == "1 $ x"

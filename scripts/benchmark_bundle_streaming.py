@@ -91,7 +91,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sizes", nargs="+", type=int, default=[16, 64],
                         help="total uncompressed MiB of cache bodies")
-    parser.add_argument("--blob-mib", type=int, default=2)
+    parser.add_argument("--blob-mib", type=int, default=2, help="uncompressed MiB per cache body (default: 2)")
     parser.add_argument("--spell", type=int, choices=[64, 128, 4096],
                         help="add opt-in spell comparison; large spells use full memory by design")
     args = parser.parse_args(argv)

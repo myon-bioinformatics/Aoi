@@ -303,7 +303,7 @@ def main(argv=None):
     parser.add_argument('--trials', type=int, default=10000)
     parser.add_argument('--seed', type=int, default=0)
     parser.add_argument('--exact', action='store_true', help='also calculate qualification and title magic')
-    parser.add_argument('--solver-seconds', type=float, default=10)
+    parser.add_argument('--solver-seconds', type=float, default=10, help='time limit per constraint solve in seconds (default: 10)')
     parser.add_argument('--expected-total-games', type=int, help='verify each team total scheduled games match this integer')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args(argv)

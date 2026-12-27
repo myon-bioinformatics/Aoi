@@ -117,6 +117,31 @@ def test_candidate_enclosure_does_not_guess_missing_endpoint_metadata():
         range_screen_figure(report)
 
 
+def test_still_image_tells_open_ends_and_statuses_apart():
+    """⭕ The still SVG draws an open end hollow and a closed one filled, as Plotly does, and each recorded status keeps
+    its own marker (x, open diamond, open circle, open square, cross) instead of one filled dot for all."""
+    from dragowing import figure_svg
+    report = copy.deepcopy(REPORT)
+    report["candidates"] += [
+        {"value": -100, "status": "undetermined", "violated_hard": [], "outside_typical": []},
+        {"value": -200, "status": "conflict", "violated_hard": [], "outside_typical": []},
+        {"value": {"lower": 0, "upper": 40, "lower_closed": True, "upper_closed": False}, "status": "not_excluded",
+         "violated_hard": [], "outside_typical": []}]
+    spec = range_screen_figure(report)
+    spec["layout"]["showlegend"] = False
+    svg = figure_svg(spec).decode("utf-8")
+    circles = re.findall(r'<circle cx="[^"]*" cy="[^"]*" r="([^"]*)" (fill="[^"]*")(?: stroke="([^"]*)")?', svg)
+    # rule ends: lower closed (hard); 10 open, 30 closed (typical); candidate interval 0 closed, 40 open
+    assert [(fill, stroke) for r, fill, stroke in circles if r == "5"] == [
+        ('fill="#2866a8"', ""), ('fill="none"', "#b07825"), ('fill="#b07825"', ""),
+        ('fill="#2866a8"', ""), ('fill="none"', "#2866a8")]
+    assert [(fill, stroke) for r, fill, stroke in circles if r == "6"] == [('fill="none"', "#2866a8")]   # not_excluded
+    paths = re.findall(r'<path d="(M[^"]*)" fill="none" stroke="(#[0-9a-f]{6})" stroke-width="[^"]*"/>', svg)
+    marks = {stroke: "outline" if d.endswith("Z") else d.count("M") for d, stroke in paths}
+    assert marks["#bc4444"] == 2 and marks["#883a91"] == 2            # rejected ×, conflict +: two bars each
+    assert marks["#666666"] == "outline"                                # undetermined: a hollow square
+
+
 def test_row_labels_fit_in_the_still_image():
     """The rows are named by ticktext over numeric positions; the still SVG widens its left margin for them as Plotly's
     automargin does, so a long (or wide-character) row name is not cut off at the image's edge."""

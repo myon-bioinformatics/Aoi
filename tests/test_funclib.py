@@ -154,6 +154,10 @@ class FunclibTests(unittest.TestCase):
         figure = figure_request(request)
         self.assertEqual(figure["kind"], "gif-series")
         self.assertEqual(figure["args"]["frames"], 4)
+        self.assertEqual(figure["args"]["series"], [{
+            "name": "cos", "x": figure["samples"]["x"], "y": figure["samples"]["y"],
+        }])
+        self.assertEqual(figure_request({**request, "trace": "series"})["args"]["mode"], "lines+markers")
         markdown = plot_markdown(request)
         self.assertIn("```dragowing-figure", markdown)
         self.assertIn('"kind": "gif-series"', markdown)

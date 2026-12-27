@@ -40,7 +40,7 @@ GitHub Actions のワークフローは `python nagoyaction/nagoyaction.py run <
   outputs = ["data/observations/x.jsonl"]
 
 failure_policy = "collect" は明示的な依存関係と工程別時間予算を要求する。
-全 step に needs（先行 step 名の配列）と timeout_seconds（1..3600）を宣言し、
+全 step に needs（先行 step 名の配列）と timeout_seconds（1..3600 秒）を宣言し、
 run --receipt PATH のテキストモードで全工程を実行する。非ゼロ終了でも
 独立工程は続行し、依存工程は保留する。タイムアウト・シグナルで子孫停止を
 証明できない場合は後続工程を保留する。失敗の終了コードは消さない。

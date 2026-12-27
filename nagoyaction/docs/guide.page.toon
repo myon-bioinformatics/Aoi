@@ -19,53 +19,55 @@ blocks[3]:
               output,"git clone https://github.com/myon-bioinformatics/NagoyAction.git\ncd NagoyAction"
           - type: section
             title: ▶️ 実行
-            blocks[9]:
-              - type: card
-                title: 🩺 doctor
-                text: 実行前の確認。fail があれば終了コード 1 で、run はしません。
-                blocks[1]{type,text}:
-                  output,python nagoyaction.py doctor pipelines/inbox.toml
-              - type: card
-                title: 👀 show
-                text: パイプラインの構造（変数・ステップ・コマンド・出力）を表示します。
-                blocks[1]{type,text}:
-                  output,$ python nagoyaction.py show pipelines/inbox.toml
-              - type: card
-                title: ▶️ run
-                text: まず --dry-run で実行内容を確認します。実際に処理して受領記録（JSONL）を残すには --dry-run を外します。 下の --dry-run は実行前の確認です。予定の手順と対象を読み、実行してよいかを判断します。この表示を実行済みの記録として扱わず、実際に動かした回の結果を残してください。
-                blocks[1]{type,text}:
-                  output,$ python nagoyaction.py run pipelines/inbox.toml --dry-run
-              - type: card
-                title: 🔍 actionlint
-                text: "actionlint と uses: のピン検査をローカルで実行します。既定は localci lint と同じです。全検査は localci run です。actionlint は実行時に取得します。"
-                blocks[1]{type,text}:
-                  output,$ python nagoyaction.py actionlint
-              - type: card
-                title: 🏠 hub
-                text: ローカル GitHub（Gitea / Forgejo）の操作。nagoyaction.py だけで動きます。dial mirror は設定を変更し、既存 forge があれば起動・remote の切替も行います。
-                blocks[2]{type,text}:
-                  output,"$ python nagoyaction.py hub status\n🎛️  ☁️ github (3) | ⚪ down | 📚 0 | http://localhost:3000"
-                  output,$ python nagoyaction.py hub dial mirror
-              - type: card
-                title: 🔗 linkcheck
-                text: Markdown のリンクと画像の参照先を検査します。既定ではローカルが対象です。
-                blocks[1]{type,text}:
-                  output,python nagoyaction.py linkcheck --help
-              - type: card
-                title: 🧪 localci
-                text: 宣言した pytest レーン（pytest）、ワークフローの検査（lint）、ローカル CI（run）、参照先の解決（resolve）を実行します。
-                blocks[1]{type,text}:
-                  output,python nagoyaction.py localci --help
-              - type: card
-                title: 🚦 publication-gate
-                text: 公開前の処理を実行し、同じ実行で得た証跡を記録します。
-                blocks[1]{type,text}:
-                  output,python nagoyaction.py publication-gate --help
-              - type: card
-                title: 🪪 ghi-execution
-                text: GitHub Actions の試行と、実際にチェックアウトした作業側・研究側のリポジトリを証跡に結び付けます。
-                blocks[1]{type,text}:
-                  output,python nagoyaction.py ghi-execution --help
+            blocks[1]:
+              - type: accordion
+                one: true
+                items[9]:
+                  - text: 🩺 doctor
+                    note: 実行前の確認。fail があれば終了コード 1 で、run はしません。
+                    open: true
+                    blocks[1]{type,text}:
+                      output,python nagoyaction.py doctor pipelines/inbox.toml
+                  - text: 👀 show
+                    note: パイプラインの構造（変数・ステップ・コマンド・出力）を表示します。
+                    blocks[1]{type,text}:
+                      output,$ python nagoyaction.py show pipelines/inbox.toml
+                  - text: ▶️ run
+                    note: まず --dry-run で実行内容を確認します。実際に処理して受領記録（JSONL）を残すには --dry-run を外します。
+                    blocks[2]:
+                      - type: output
+                        text: $ python nagoyaction.py run pipelines/inbox.toml --dry-run
+                      - type: checklist
+                        title: 🚦 --dry-run のあと
+                        items[3]{text,note}:
+                          予定の手順と対象を読む,上の --dry-run は実行前の確認です。
+                          実行してよいかを判断する,""
+                          実際に動かした回の結果を残す,"--dry-run の表示は、実行済みの記録として扱いません。"
+                  - text: 🔍 actionlint
+                    note: "actionlint と uses: のピン検査をローカルで実行します。既定は localci lint と同じです。全検査は localci run です。actionlint は実行時に取得します。"
+                    blocks[1]{type,text}:
+                      output,$ python nagoyaction.py actionlint
+                  - text: 🏠 hub
+                    note: ローカル GitHub（Gitea / Forgejo）の操作。nagoyaction.py だけで動きます。dial mirror は設定を変更し、既存 forge があれば起動・remote の切替も行います。
+                    blocks[2]{type,text}:
+                      output,"$ python nagoyaction.py hub status\n🎛️  ☁️ github (3) | ⚪ down | 📚 0 | http://localhost:3000"
+                      output,$ python nagoyaction.py hub dial mirror
+                  - text: 🔗 linkcheck
+                    note: Markdown のリンクと画像の参照先を検査します。既定ではローカルが対象です。
+                    blocks[1]{type,text}:
+                      output,python nagoyaction.py linkcheck --help
+                  - text: 🧪 localci
+                    note: 宣言した pytest レーン（pytest）、ワークフローの検査（lint）、ローカル CI（run）、参照先の解決（resolve）を実行します。
+                    blocks[1]{type,text}:
+                      output,python nagoyaction.py localci --help
+                  - text: 🚦 publication-gate
+                    note: 公開前の処理を実行し、同じ実行で得た証跡を記録します。
+                    blocks[1]{type,text}:
+                      output,python nagoyaction.py publication-gate --help
+                  - text: 🪪 ghi-execution
+                    note: GitHub Actions の試行と、実際にチェックアウトした作業側・研究側のリポジトリを証跡に結び付けます。
+                    blocks[1]{type,text}:
+                      output,python nagoyaction.py ghi-execution --help
           - type: section
             title: 📄 単一ファイルで始める
             blocks[2]{type,text}:

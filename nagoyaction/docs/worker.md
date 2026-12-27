@@ -32,8 +32,8 @@ workflow enforce the trust boundary. No live schedule is introduced here.
 ## Bounds and checkpoints
 
 The CLI watchdog places all work (including input hashing and checkpoint I/O) in
-a separate process group with a hard wall-clock timeout. `--seconds` is 1–300;
-the default is 60. At the deadline the group is killed, the CLI exits 124, and the
+a separate process group with a hard wall-clock timeout. `--seconds` is 1–300 s;
+the default is 60 s. At the deadline the group is killed, the CLI exits 124, and the
 last committed checkpoint remains resumable. Process launch/OS scheduling adds
 small overhead. Each disposable evaluator initializes a plan or advances exactly
 one candidate. `--max-steps` is 1–1000 (default 20, including initialization).

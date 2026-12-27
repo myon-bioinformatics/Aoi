@@ -469,6 +469,7 @@ def test_dimensionless_results_are_reported(reg):
 
 def test_equation_reports_dimensions_of_both_sides(reg):
     lines, rec = u.run("1 kWh = 3.6e6 J", reg)
+    assert lines[1] == "左辺 = 右辺（厳密） ✅"
     assert rec["equal"] is True and rec["dimensionless"] is False and rec["dim_left"] == rec["dim_right"]
     _, rec = u.run("7 h // 2 h = 3", reg)
     assert rec["equal"] is True and rec["dimensionless"] is True and rec["dim_left"] == rec["dim_right"] == "無次元"

@@ -1167,7 +1167,7 @@ def _run_eq(e, text, reg, sig, steps):
     order = None if equal is None else 0 if equal else 1 if diff.m > 0 else -1             # 1: 左辺 > 右辺、-1: 左辺 < 右辺
     lines = ['🧭 左辺 %s  右辺 %s  ✅' % (dl, dr) + ('（両辺とも単位なし）' if free else '')]
     if equal:
-        lines.append('✅ 左辺 = 右辺' + ('（厳密）' if not diff.r else ''))
+        lines.append('左辺 = 右辺' + ('（厳密）' if not diff.r else '') + ' ✅')
     else:
         lines.append('❓ 誤差の範囲が重なり、等しいか判定できない' if equal is None else '≠ 左辺 %s 右辺（Δ = 左辺 − 右辺）' % '><'[order < 0])
         label = '' if free else reg.alias.get(e.l.d) or dl

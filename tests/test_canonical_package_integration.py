@@ -269,6 +269,71 @@ assert sum(len({x[0] for x in normal[k]} & {x[0] for x in reduced[k]}) for k in 
 assert "ジュール" not in corpus["concepts"]
 ''', str(ROOT), onto, otl, maki)
 
+    def test_graph_rag_retrieves_source_through_canonical_mcp(self):
+        onto = os.environ.get("AOI_GRAPH_REPLAY_ONTO_ROOT")
+        maki = os.environ.get("AOI_KG_MAKIMONO_ROOT")
+        if not onto or not maki:
+            self.skipTest("requires reviewed ONTO and MAKIMONO")
+        self.run_python("-c", r'''
+import hashlib, re, sys
+from pathlib import Path
+root, onto, maki = map(Path, sys.argv[1:])
+sys.path[:0] = [str(onto), str(maki), str(root)]
+from ontolib import knowledgegraph as kg
+from research import graph_rag_evaluate as rag, unitcalc
+from makimonolib.mcp_inprocess import Session
+from aoi_paths import load_cli_args
+codec = load_cli_args().load_vendored("aoi_rag_toon", root / "vendor/json_structure.py")
+sha = lambda raw: hashlib.sha256(raw).hexdigest()
+assert sha((maki / "makimonolib/mcp_inprocess.py").read_bytes()) == "d48287919b3113225f9da9441cbbae05e61dd6acdd17e3abab8d9aecd40486da"
+readme = (root / "research/unitcalc/README.md").read_text()
+gas, = re.findall(r"^```toon\n(calculation:\n.*?)^```[ \t]*$", readme, re.M | re.S)
+sources = {"gas": gas.encode(), "maki": (maki / "makimonolib/render_sources.toon").read_bytes(),
+           "fixture": b"note: QZX9_NONEXISTENT_12345"}
+entries, graphs = [], {}
+for key, raw in sources.items():
+    g = kg.record_graph(codec.parse_toon(raw), source={"id": key, "sha256": sha(raw)})
+    graphs[key] = codec.dump_toon(g).encode()
+    entries.append({"id":key,"repository":"myon-bioinformatics/Aoi" if key=="gas" else "myon-bioinformatics/MAKIMONO",
+                    "commit":("ab632c7af9fe937187b1a7f2b257e400b70b4c55" if key=="gas" else "b586f3b9c1248b0223d778f88980199dab1c5364" if key=="maki" else "synthetic"),
+                    "path":"research/unitcalc/README.md" if key=="gas" else "makimonolib/render_sources.toon",
+                    "content_sha256":sha(raw),"graph_sha256":sha(graphs[key]),"status":"projected_structure",
+                    "scope":"fixture" if key=="fixture" else "source_or_data"})
+read_source = lambda row: sources[row["id"]]
+read_graph = lambda row: graphs[row["id"]]
+index = rag.build_index(entries, read_graph, codec=codec, kg=kg)
+assert set(index["docs"]) == {"gas", "maki"}
+packed = rag.pack_index(index)
+assert rag.unpack_index(packed, sha256=sha(packed)) == index
+try:
+    rag.unpack_index(packed+b"!", sha256=sha(packed))
+except ValueError:
+    pass
+else:
+    raise AssertionError("corrupt binary accepted")
+kwargs = dict(codec=codec, kg=kg)
+run = rag.mcp_runner(index, entries, read_source, read_graph, **kwargs)
+session = Session(rag.mcp_tools(), run, calls=2, clip=1200)
+assert session.request("tools/list")["result"]["tools"][0]["name"] == "rag_lookup"
+q = "理想気体の体積"
+assert session.ask(q)["offered"] == ["rag_lookup"]
+assert session.openai_tools()[0]["function"]["name"] == "rag_lookup"
+response = session.request("tools/call", {"name":"rag_lookup", "arguments":{"query":q}})["result"]
+result = response["structuredContent"]
+assert result["status"] == "verified_source" and result["source"]["id"] == "gas"
+assert result["toon"].encode() == sources["gas"]
+assert unitcalc.calculate(codec.parse_toon(result["toon"])["calculation"])["results"][0]["shown"] == "≈ 48.9308 L"
+assert session.call("rag_lookup", {"query":q})["ok"]
+assert session.call("rag_lookup", {"query":q})["ok"]
+assert not session.call("rag_lookup", {"query":q})["ok"]
+assert "error" in session.request("tools/call", {"name":"rag_lookup", "arguments":{"query":q,"path":"../private"}})
+assert "error" in session.request("tools/call", {"name":"rag_lookup", "arguments":{"query":"a"*201}})
+assert rag.lookup("QZX9_NONEXISTENT_12345", index, entries, read_source, read_graph, **kwargs)["status"] == "unverified"
+for bad_source, bad_graph in ((lambda r: b"changed", read_graph), (read_source, lambda r: b"changed")):
+    assert rag.lookup(q, index, entries, bad_source, bad_graph, **kwargs)["status"] == "unverified"
+assert rag.lookup(q, index, entries, read_source, read_graph, max_source_chars=1, **kwargs)["status"] == "unverified"
+''', str(ROOT), onto, maki)
+
     def test_math_replay_uses_actual_expression_matrix_ising_toon_and_draw(self):
         provider = os.environ.get("AOI_MATH_REPLAY_SSIS_ROOT")
         if not provider:

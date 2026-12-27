@@ -26,16 +26,6 @@ ONTO_FILES = {
     "ontolib/ontology.py": "30a31fb7e9a580603517fc705ae3443737f0482cd83d869b91c3ba4221282a23",
     "ontolib/knowledgegraph.py": "677470c28178306b30abb13ee9f4a8617e5210a98d4cbad6648b060db7445ef8",
 }
-RELATIONS = {
-    "summons": (("Scroll",), "Library"),
-    "hasCapability": (("Library",), "Capability"),
-    "runsOn": (("Library",), "Runtime"),
-    "licensedAs": (("Library",), "License"),
-    "deliveredAs": (("Library",), "Delivery"),
-    "fromUpstream": (("Library",), "Upstream"),
-    "dependsOn": (("Library",), "Library"),
-    "fallsBackTo": (("Library",), "Runtime"),
-}
 
 
 def sha(data):
@@ -113,6 +103,16 @@ def load_mapping():
     rows = {row["id"]: row for row in document["library"]}
     require(len(rows) == len(document["library"]), "repeated library id")
     return rows
+
+
+def load_relations():
+    """📜 The vocabulary as ONTO's ``violations`` takes it; ontology.toon is the only place it is written."""
+    document = parse_toon((HERE / "ontology.toon").read_text(encoding="utf-8"))
+    require(document["schema"] == SCHEMA, "unknown ontology schema")
+    relations = {row["id"]: ((row["from"],), row["to"]) for row in document["relation"]}
+    require({kind for (source,), target in relations.values() for kind in (source, target)} == set(document["kind"]),
+            "ontology.toon lists a kind no relation joins, or joins one it does not list")
+    return relations
 
 
 def build_graph(Graph, catalog, mapping):
@@ -206,7 +206,7 @@ def evaluate(makimono_root, onto_root):
     catalog = load_catalog(makimono_root)
     mapping = load_mapping()
     graph, payload = build_graph(Graph, catalog, mapping)
-    findings = ontology.violations(payload, RELATIONS)
+    findings = ontology.violations(payload, load_relations())
     require(findings == [], f"ontology violations: {findings}")
     projection = library_projection(Graph, mapping)
     axes, vectors = attribute_vectors(catalog, mapping)

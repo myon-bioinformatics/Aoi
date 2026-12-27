@@ -1135,6 +1135,29 @@ def test_a_calculation_counts_things_and_refuses_a_malformed_table():
             u.calculate(bad)
 
 
+def test_a_calculation_says_which_symbols_and_constants_each_row_used_so_its_answer_reads_as_a_graph():
+    """🕸️ 式の記号を拾うのは、式を計算した読み方そのもの。グラフを作る側（ONTO の table_graph）は graph に書いた列だけを見る。"""
+    value = {"title": "気体", "symbols": [dict(symbol="n", value=2, unit="mol"), dict(symbol="T", label="温度", value=25, unit="°C"), dict(symbol="k", value=3), dict(symbol="g_n", value=1, unit="m/s^2")],
+             "results": [dict(symbol="V", expression="n×R_gas * T/(1 atm) + 0 * n * T * R_gas/(1 atm)", unit="m^3"), dict(expression="V * k^2 * g_n"), dict(expression="V = V"),
+                         dict(expression="6 kWh", unit="W"), dict(expression="2 n"), dict(expression="sqrt(2 m^2)"), dict(expression="heat_capacity_j_per_kg_k"), dict(expression="k", unit="1")]}
+    got = u.calculate(value)
+    assert [(row["uses"], row["constants"], row["shown_unit"]) for row in got["results"]] == [
+        (["n", "T"], ["R_gas"], "m³"), (["V", "k", "g_n"], [], got["results"][1]["shown"].split()[-1]), (["V"], [], ""), ([], [], ""), ([], [], ""), ([], [], "m"), ([], [], ""), (["k"], [], "")]
+    assert [row["shown_unit"] for row in got["symbols"]] == ["mol", "°C", "", "m/s²"] and "graph" not in value and all("uses" not in row for row in value["results"])
+    named, = u.calculate({"results": [dict(expression="I = 2 A; R = 3 kΩ; I*R*q_e")]})["results"]
+    assert (named["ok"], named["uses"], named["constants"]) == (True, [], ["q_e"])
+    for part, columns in (("nodes", ("id", "name")), ("edges", ("column",))):              # graph が指す列は、本当にある列だけ
+        for row in got["graph"][part]:
+            assert row["table"] in ("symbols", "results") and {row[c] for c in columns} <= {key for line in got[row["table"]] for key in line} | {"label"}, row
+    rnd = random.Random(20261227)
+    for _ in range(40):                                                                   # 🎲 書いた記号と拾った記号が同じ
+        names = rnd.sample(["a", "b_1", "T", "速さ", "m", "V", "x2", "Δ"], 5)
+        used = [rnd.choice(names) for _ in range(rnd.randint(1, 6))]
+        row, = u.calculate({"symbols": [dict(symbol=s, value=rnd.randint(1, 9)) for s in names],
+                            "results": [dict(expression=" * ".join("%s^%d" % (s, rnd.randint(1, 3)) for s in used))]})["results"]
+        assert row["ok"] and row["uses"] == list(dict.fromkeys(used)), row
+
+
 def test_a_calculation_is_one_markdown_table_with_only_the_columns_it_uses():
     assert u.calculation_markdown({"results": [dict(label="1 日", expression="1 d", unit="s")]}) == (
         "| 内容 | 式 | 値 |\n| --- | --- | --- |\n| 1 日 | `1 d` | = 86400 s |\n")

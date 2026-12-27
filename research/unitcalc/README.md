@@ -178,6 +178,15 @@ render_market.fence_renderers(markdown=md, toon=toon, kinds={"calculation": lamb
 render_market.terminal_fence_renderers(markdown=md, toon=toon, kinds={"calculation": lambda v: md.markdown_to_terminal(unitcalc.calculation_markdown(v))})
 ```
 
+### 🕸️ 同じ原稿をグラフとして読む
+
+`calculate(value)` の答えには、どの列が何かを書いた `graph` と、行ごとの `uses`（式に出た表の記号）・`constants`（物理定数）・`shown_unit`（見せる単位）が付く。ONTO の [`knowledgegraph.table_graph`](https://github.com/myon-bioinformatics/ONTO/blob/main/ontolib/knowledgegraph.py) に渡すと、量・定数・単位がノード、「この量はこの量から求まる」（`uses`）と「この単位で見せる」（`measuredIn`）が辺になる。原稿に書き足すものはない。
+
+```python
+graph = knowledgegraph.table_graph(unitcalc.calculate(value), scope="ac-transmission")   # ac-transmission/V のように、原稿ごとに別のノード
+print(ontology.turtle(graph))
+```
+
 ## ✍️ 書き方
 
 同じ意味の書き方は `plain()` が 1 つにそろえてから読む。

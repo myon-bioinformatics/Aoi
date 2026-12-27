@@ -1050,33 +1050,66 @@ def test_review_equation_rejects_non_exact_equality_and_unbound_symbols():
             u.review_equation(dict(base,equation=expr))
 
 
-def test_review_calculation_examples_outcome_contract():
-    items = [
-        ("exact","3 kW * 2 h -> kWh"),
-        ("rounded","10 J / 3 s -> W"),
-        ("interval","sqrt(2 m^2)"),
-        ("equality","1 kWh = 3.6e6 J"),
-        ("name","heat_capacity_j_per_kg_k"),
-        ("rejected","6 kWh -> W"),
-    ]
-    rows = [dict(label=kind,premise="明示した仮定または単位の定義",expression=expr,expect=kind)
-            for kind,expr in items]
-    got = u.review_calculation_examples(rows)
-    assert [kind for _,kind,_ in got] == [kind for kind,_ in items]
-    assert got[0][2]["mid"] == "6"
-    assert got[1][2]["mid"] == "10/3"
-    assert got[2][2]["exact"] is False
-    assert got[3][2]["diff_mid"] == "0"
-    assert got[4][2]["unit"] == "J/(kg*K)"
-    assert "次元が合わない" in got[5][2]["error"]
-    for altered in (
-        dict(rows[0],expect="equality"),
-        dict(rows[0],premise=""),
-        dict(rows[3],expression="1=2"),
-        dict(rows[3],expression="pi=pi"),
-    ):
+def test_a_calculation_says_what_kind_of_answer_each_row_is_and_whether_the_writer_expected_it():
+    items = [("exact", "3 kW * 2 h", "kWh", "= 6 kWh"), ("rounded", "10 J / 3 s", "W", "≈ 3.33333333333333 W"), ("interval", "sqrt(2 m^2)", "", "≈ 1.41421356237310 m"),
+             ("equality", "1 kWh = 3.6e6 J", "", "左辺 = 右辺"), ("name", "heat_capacity_j_per_kg_k", "", "J/(kg·K)"), ("rejected", "6 kWh", "W", ""), ("unequal", "1 m = 2 m", "", "左辺 < 右辺")]
+    rows = [dict(label=kind, premise="", expression=text, unit=unit, expect=kind) for kind, text, unit, _ in items]
+    got = u.calculate({"results": rows})["results"]
+    assert [(row["kind"], row["ok"], row["shown"]) for row in got] == [(kind, True, shown) for kind, *_, shown in items]
+    assert "次元が合わない" in got[5]["error"] and got[1]["delta"].endswith(" W") and got[2]["delta"].startswith("[") and "premise" not in got[0]
+    alone = u.calculate({"results": [{k: v for k, v in row.items() if k != "expect"} for row in rows]})["results"]
+    assert [row["ok"] for row in alone] == [True] * 5 + [False] * 2                   # 見込みを書かなければ、計算できない行と等しくない行は ok でない
+    assert not any(row["ok"] for row in u.calculate({"results": [dict(row, expect="unequal" if row["expect"] == "exact" else "exact") for row in rows]})["results"])
+
+
+def test_a_calculation_reads_a_table_symbol_before_the_unit_of_the_same_spelling():
+    """T はテスラ、p・n・m・V も単位や接頭語の綴り。表に書いた記号が勝ち、単位の列はいつも単位。"""
+    gas = {"symbols": [dict(symbol="n", value=2, unit="mol"), dict(symbol="T", value=25, unit="°C"), dict(symbol="p", value=1, unit="atm")],
+           "results": [dict(symbol="V", expression="n * R_gas * T / p", unit="L"), dict(symbol="m", expression="V/n", unit="L/mol"), dict(expression="m / (22.4 L/mol)", unit="1"),
+                       dict(expression="T", unit="°C"), dict(expression="V = 2 * m"), dict(expression="p", unit="mT")]}
+    volume, molar, ratio, warm, _, tesla = u.calculate(gas)["results"]
+    assert volume["shown"] == u.answer("2 mol * R_gas * 298.15 K / 1 atm -> L")["lines"][0]
+    assert molar["shown"] == u.answer("R_gas * 298.15 K / 1 atm -> L/mol")["lines"][0] and ratio["shown"].startswith("≈ 1.092")
+    assert (warm["shown"], warm["si"]) == ("= 25 °C", "= 298.15 K") and "kg·s⁻²·A⁻¹" in tesla["error"]
+    for text, why in (("2 T", "記号"), ("T K", "記号"), ("(2) T", "記号"), ("T (2)", "記号"), ("x = 1; x*T", ";"), ("later*2", "未知")):
+        row, = u.calculate({"symbols": gas["symbols"], "results": [dict(expression=text)]})["results"]
+        assert not row["ok"] and why in row["error"], text
+    broken = u.calculate({"results": [dict(symbol="q", expression="1 m + 1 s"), dict(expression="q * 2")]})["results"]
+    assert broken[1]["error"] == "q は計算できていない"
+
+
+def test_a_calculation_keeps_the_exact_value_from_row_to_row_whatever_prefix_shows_it():
+    rnd = random.Random(20261227)
+    for _ in range(40):
+        a, power = rnd.randint(1, 10 ** 9), rnd.randint(-20, 20)
+        units = [rnd.choice(("kg", "g", "mg", "µg", "Mg")) for _ in range(6)]
+        rows = [dict(symbol="w0", expression="%de%d kg" % (a, power))] + [dict(symbol="w%d" % (i + 1), expression="w%d" % i, unit=x) for i, x in enumerate(units)]
+        got = u.calculate({"digits": 3, "results": [*rows, dict(expression="w6 = %de%d kg" % (a, power))]})["results"]
+        assert got[-1]["kind"] == "equality" and all(row["ok"] for row in got)        # 3 桁で見せても、次の行へは丸めずに渡る
+
+
+def test_a_calculation_counts_things_and_refuses_a_malformed_table():
+    shop = u.calculate({"counts": ["円", "個"], "symbols": [dict(symbol="p", value=298, unit="円/個"), dict(symbol="n", value="3", unit="個")],
+                        "results": [dict(symbol="s", expression="p * n", unit="円"), dict(expression="s * (1 - 10%)", unit="円"), dict(expression="s + n")]})["results"]
+    assert [row["shown"] for row in shop] == ["= 894 円", "= 804.6 円", ""] and shop[0]["si"] == ""
+    good = dict(expression="1 m")
+    for bad in (None, {}, {"results": []}, {"results": [{}]}, {"results": [dict(good, note="x")]}, {"results": [good], "extra": 1}, {"results": [good] * 33}, {"results": [good], "digits": True},
+                {"results": [good], "title": 3}, {"results": [good], "counts": ["m"]}, {"results": [dict(expression=True)]}, {"results": [dict(expression="1 m\n2 m")]},
+                {"symbols": [dict(symbol="T", value="1+1")], "results": [good]}, {"symbols": [dict(symbol="T", value="1", unit="zz")], "results": [good]},
+                {"symbols": [dict(symbol="T", value=True)], "results": [good]}, {"symbols": [dict(symbol="sin", value=1)], "results": [good]},
+                {"symbols": [dict(symbol="1T", value=1)], "results": [good]}, {"symbols": [dict(symbol="T", value=1)] * 2, "results": [good]}):
         with pytest.raises(ValueError):
-            u.review_calculation_examples([altered])
+            u.calculate(bad)
+
+
+def test_a_calculation_is_one_markdown_table_with_only_the_columns_it_uses():
+    assert u.calculation_markdown({"results": [dict(label="1 日", expression="1 d", unit="s")]}) == (
+        "| 内容 | 式 | 値 |\n| --- | --- | --- |\n| 1 日 | `1 d` | = 86400 s |\n")
+    text = u.calculation_markdown({"title": "体積", "condition": "理想気体。", "digits": 4, "symbols": [dict(symbol="T", label="温|度", value=273.15, unit="K")],
+                                   "results": [dict(symbol="v", expression="R_gas*T/(1 atm)", unit="L/mol"), dict(expression="T", unit="s"), dict(expression="T", unit="K", expect="exact")]})
+    assert text.startswith("**体積**\n\n理想気体。\n\n| 記号 | 内容 | 式 | 値 | δ | 🔒 SI 基本単位 |\n")
+    assert "| `T` | 温\\|度 |  | 273.15 K |  |  |" in text and "| ≈ 22.41 L/mol | ≈ 0.00397 L/mol | ≈ 0.02241 m³·mol⁻¹ |" in text
+    assert "❌ 🧭 出力の次元が合わない" in text and "⚠️ 見込み exact と違う: ≈ 273.1 K" in text
 
 
 def test_the_answer_shows_whole_powers_raised_and_keeps_the_unit_as_written_for_machines():

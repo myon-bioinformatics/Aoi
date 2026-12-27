@@ -10,7 +10,7 @@
 |---|---|
 | [`../unitcalc.py`](../unitcalc.py) | 実装（次元・量・単位表・構文・表示・CLI）。⏱ `--benchmark` で速さの目安（生サンプルの JSON）。標準ライブラリのみ |
 | [`units-in-use.toon`](units-in-use.toon) | 🔎 SSIS・FFSS・Aoi の名前から数えた、使われている単位の一覧（192 種。数えた commit つき） |
-| `tests/test_unitcalc.py` | 契約と反例（440 件。うち 2 件は兄弟リポジトリが手元にあるときだけ走る） |
+| `tests/test_unitcalc.py` | 契約と反例（444 件。うち 2 件は兄弟リポジトリが手元にあるときだけ走る） |
 
 ```bash
 python research/unitcalc.py "3 kW * 2 h -> kWh"      # 式は引用符で囲む
@@ -140,6 +140,42 @@ $ unitcalc "22.4 L×mol^-1"
 = 22.4 L·mol⁻¹
 🔒 = 0.0224 m³·mol⁻¹
 🧭 m³·mol⁻¹ ✅
+```
+
+## 🧮 原稿の部品 `calculation`（TOON）
+
+計算を画面の部品としてではなく、表として書く。単位付き算出工房の見本も、ほかの原稿の計算も、同じ書き方を使う。
+
+```toon
+calculation:
+  title: 理想気体の体積
+  condition: 理想気体とみなす。
+  digits: 6
+  symbols[3]{symbol,label,value,unit}:
+    n,物質量,2,mol
+    T,温度,25,°C
+    p,圧力,101325,Pa
+  results[2]{symbol,label,expression,unit}:
+    V,体積,n * R_gas * T / p,L
+    m,モル体積,V / n,L/mol
+```
+
+| 項目 | 書くこと |
+|---|---|
+| `results`（必須、1〜32 行） | 上から順に計算する式。列は `expression`（必須）と、省ける `symbol`・`label`・`premise`・`unit`（見せる単位。`1` は無次元）・`expect` |
+| `symbols`（32 行まで） | 値の決まった記号。列は `symbol`・`value`（数だけ。16 桁以上は引用符で囲む）と、省ける `label`・`unit` |
+| `title` `condition` `digits` | 題、成り立つ条件、見せる有効桁（既定 15、100 まで） |
+| `counts` | 円・個のように、数えるだけの単位（`counts[2]: 円,個`） |
+
+- 表に書いた記号は、同じ綴りの単位より優先する（`T` は温度で、テスラではない）。取り違えないよう、記号の前後の掛け算は `*` で書く。`unit` の列はいつも単位。
+- 前の行の `symbol` は、丸める前の厳密な値のまま次の行で使える。
+- 計算できない行は止めずに ❌ と理由を出す。`expect` に見込み（`exact` 厳密・`rounded` 表示で切った・`interval` 誤差の範囲つき・`equality` 等しい・`unequal`・`rejected` 計算できない・`name` 変数名の単位）を書くと、違ったときに ⚠️ が付き、`ok` が偽になる。
+
+`calculate(value)` は読んだ TOON（辞書）を計算した辞書を、`calculation_markdown(value)` は Markdown の表 1 つを返す。描画はしないので、使う側の Markdown がそのまま HTML にもターミナルにも出せる。PySaiyanWeBoo の RenderMarket なら `kinds` に 1 行足す。
+
+```python
+render_market.fence_renderers(markdown=md, toon=toon, kinds={"calculation": lambda v: md.markdown_to_html(unitcalc.calculation_markdown(v), table_alignment=True)})
+render_market.terminal_fence_renderers(markdown=md, toon=toon, kinds={"calculation": lambda v: md.markdown_to_terminal(unitcalc.calculation_markdown(v))})
 ```
 
 ## ✍️ 書き方
@@ -311,4 +347,3 @@ CLI の `--digits` は 1..1000 桁、`--bits` は 1..4096 ビット。式は 163
 
 `review_equation(record)` は、単一等式と記号の意味・単位・成立条件・HTTPS参照先を受け取る。記号付きの式の例は2件以上、全記号の厳密な数値リテラルを明示する。任意の下限・排他条件を検査し、すべての代入で左右の値・次元が厳密に一致する場合のみ記号と検算結果を返す。数値例の有限個の一致は一般証明ではない。HTMLやMathMLはここで生成しない。
 
-`review_calculation_examples(rows)` は、各見本のラベル・前提・式・期待区分（exact / rounded / interval / equality / rejected / name）を既存の `answer()` と照合する。拒否例は成功例と区別し、矛盾や判定不能を合格扱いしない。Portfolio側は実験条件・例題の開閉と描画を担当する。数式のビジュアル上の数字が丸められていないことは描画側でも検査する。

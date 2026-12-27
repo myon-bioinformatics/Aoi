@@ -6,12 +6,12 @@ Aoi は恒等式と stdlib `--check` の所有者。閉形式の所有者は SSI
 
 定数（SSIS と同じ SI 値）:
 
-- \(\varepsilon_0 = 8.8541878128\times 10^{-12}\)
-- \(h = 6.62607015\times 10^{-34}\)
-- \(c = 299792458\)
-- \(R = 8.31446261815324\)（SI 定義値 \(N_Ak_B\)。C004 の SSIS #376 固定版で照合）
-- 標準重力 \(g = 9.80665\)（仕事・毛管）
-- \(\mu_0 = 1.25663706212\times 10^{-6}\)
+- \(\varepsilon_0 = 8.8541878128\times 10^{-12}\,\mathrm{F/m}\)
+- \(h = 6.62607015\times 10^{-34}\,\mathrm{J\,s}\)
+- \(c = 299792458\,\mathrm{m/s}\)
+- \(R = 8.31446261815324\,\mathrm{J\,mol^{-1}\,K^{-1}}\)（SI 定義値 \(N_Ak_B\)。C004 の SSIS #376 固定版で照合）
+- 標準重力 \(g = 9.80665\,\mathrm{m/s^2}\)（仕事・毛管）
+- \(\mu_0 = 1.25663706212\times 10^{-6}\,\mathrm{N/A^2}\)
 - 音の参照強度 \(I_0 = 10^{-12}\,\mathrm{W/m^2}\)
 
 第一群のクーロン・直線/ソレノイド磁場・オームネットワーク・理想気体状態方程式・結合欠損は [`research/physics-root-identities`](../physics-root-identities/README.md) のまま。第二群は [`research/physics-root-identities-2`](../physics-root-identities-2/README.md)。回路の線形代数は [`research/kirchhoff-linear`](../kirchhoff-linear/README.md)。
@@ -66,7 +66,7 @@ Aoi は恒等式と stdlib `--check` の所有者。閉形式の所有者は SSI
 | PR3I5 | スネル、臨界屈折、全反射の境界 |
 | PR3I6 | \(E=hf=hc/\lambda\)、\(p=E/c\) |
 | PR3I7 | 動・静止摩擦 |
-| PR3I8 | 運動・位置・仕事・仕事率、\(g=9.80665\) |
+| PR3I8 | 運動・位置・仕事・仕事率、\(g=9.80665\,\mathrm{m/s^2}\) |
 | PR3I9 | トルク、慣性モーメント、\(\alpha\)、\(L\)、回転 \(K\) |
 | PR3I10 | 等加速度三式と射出 |
 | PR3I11 | \(v=f\lambda\) |
@@ -98,3 +98,5 @@ python3 -S research/physics_root_identities_3_math.py \
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。
+
+追記（2026-12-27）: 単位が抜けていた数字に、単位だけを足した（定数 6 つと判定表）。値・命題・判定の基準は変えていない。

@@ -276,6 +276,116 @@ for spec, label in specs:
     assert svg.tag.endswith("svg") and label in " ".join(svg.itertext()), label
 ''', str(ROOT), provider)
 
+    def test_rotor_replay_uses_actual_ffss_ssis_toon_and_draw(self):
+        ssis = os.environ.get("AOI_ROTOR_REPLAY_SSIS_ROOT")
+        ffss = os.environ.get("AOI_ROTOR_REPLAY_FFSS_ROOT")
+        if not ssis and not ffss:
+            self.skipTest("set both reviewed rotor provider checkouts")
+        self.assertTrue(ssis and ffss, "rotor integration needs both reviewed providers")
+        self.run_python("-c", r'''
+import copy, hashlib, math, sys
+from pathlib import Path
+from xml.etree import ElementTree as ET
+root, ssis, ffss = map(lambda value: Path(value).resolve(), sys.argv[1:])
+for provider, relative, expected in (
+    (ssis, "ssislib/rigid_rotor_linear_drag_reference.py", "c1356b838ac48d60783a43cdebb40bffc3d2b32a0d3e93c61ed9a501405554c6"),
+    (ssis, "ssislib/rotational_dynamics_reference.py", "052de43a326c0cb5f2a1bde1cdc442d05b49cdfe6ffc86779504a59a86ae5d0f"),
+    (ssis, "ssislib/math_primitives.py", "253a5eaa519f7881c9805b29dd6cef4b5794c3808ef4c152350b345c8bc9744e"),
+    (ffss, "fluidlib/rotational_drag_sim.py", "30bd1e21452a2dfe0e2b617cdbd3602e397d8ea02af7d069aab7f09ad6b131e5"),
+    (ffss, "fluidlib/rk4.py", "0484a3b8d9d1b8440f936ce10c1ad9876188ea209323c5cc5e1733ec7845748d"),
+    (ffss, "vendor/ssis_rigid_rotor_linear_drag_reference.py", "1bdff54b195fdb6e8bb38d96d6fdda0d044243672319855d6bf5c08bb59e4436"),
+):
+    assert hashlib.sha256((provider / relative).read_bytes()).hexdigest() == expected, relative
+sys.path[:0] = [str(ssis), str(ffss), str(root / "dragowing"), str(root)]
+from research.rotor_replay import build_cases, replay_case
+from ssislib import rigid_rotor_linear_drag_reference as ref
+from fluidlib import rotational_drag_sim as sim
+from aoi_paths import load_cli_args
+import dragowing
+assert Path(ref.__file__).resolve() == ssis / "ssislib/rigid_rotor_linear_drag_reference.py"
+assert Path(sim.__file__).resolve() == ffss / "fluidlib/rotational_drag_sim.py"
+assert Path(sim._ssis().__file__).resolve() == ffss / "vendor/ssis_rigid_rotor_linear_drag_reference.py"
+assert Path(dragowing.__file__).resolve() == root / "dragowing/dragowing.py"
+
+codec = load_cli_args().load_vendored("aoi_rotor_replay_toon", root / "vendor/json_structure.py")
+original = build_cases()
+data = codec.parse_toon(codec.dump_toon(original))
+assert original == data
+stored = codec.parse_toon((root / "research/rotor_replay.md").read_text(encoding="utf-8").split("```toon\n", 1)[1].split("\n```", 1)[0])
+def same(a, b):
+    if type(a) in (float, int) and type(b) in (float, int):
+        return math.isclose(a, b, rel_tol=1e-10, abs_tol=1e-14)
+    if type(a) is not type(b):
+        return False
+    if type(a) is dict:
+        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if type(a) is list:
+        return len(a) == len(b) and all(same(x,y) for x,y in zip(a,b))
+    return a == b
+assert same(original, stored), "record differs from provider observations"
+assert data["schema"] == "aoi-rotor-replay/1"
+assert [m["assumptions"]["id"] for m in data["models"]] == ["ball", "spinner", "custom"]
+
+def independent(case):
+    I, drag, w0 = (case[key] for key in ("inertia_kg_m2", "drag_b", "omega0_rad_s"))
+    E0 = I*w0*w0/2
+    rows = case["rows"]
+    assert len(rows) == 61 and rows[0]["time_s"] == 0 and rows[-1]["time_s"] == case["duration_s"]
+    assert all(a["time_s"] < b["time_s"] for a,b in zip(rows, rows[1:]))
+    assert math.isclose(E0, case["energy0_j"], rel_tol=1e-14, abs_tol=1e-15)
+    for row in rows:
+        t = row["time_s"]
+        x = drag*t/I
+        expected = (w0*math.exp(-x), E0*math.exp(-2*x),
+                    w0*t if drag == 0 else w0*(I/drag)*(-math.expm1(-x)),
+                    E0*(-math.expm1(-2*x)), drag*(w0*math.exp(-x))**2)
+        for field, value in zip(("omega_rad_s", "kinetic_energy_j", "angle_rad", "energy_lost_j", "loss_power_w"), expected):
+            assert math.isclose(row[field], value, rel_tol=1e-8, abs_tol=1e-13), (field, row, value)
+        assert math.isclose(row["kinetic_energy_j"] + row["energy_lost_j"], E0, rel_tol=1e-8, abs_tol=1e-13)
+    if drag == 0:
+        assert all(r["omega_rad_s"] == w0 and r["energy_lost_j"] == 0 for r in rows)
+    elif w0 != 0:
+        assert rows[-1]["energy_lost_j"] > 0
+        assert rows[-1]["kinetic_energy_j"] < E0 or drag < 1e-12
+    assert case["max_energy_rel_err"] < 1e-8
+
+for model, inertia in zip(data["models"], (0.4*0.10*0.025**2, 3*0.02*0.03**2, 5e-5), strict=True):
+    assert math.isclose(model["assumptions"]["inertia_kg_m2"], inertia, rel_tol=1e-14)
+    cases = model["cases"]
+    assert [c["id"] for c in cases] == ["ideal", "near", "damped", "fast"]
+    assert [c["drag_rate_s_inv"] for c in cases] == [0, 0.001, 0.4, 2]
+    assert all(a["rows"][-1]["energy_lost_j"] < b["rows"][-1]["energy_lost_j"] for a,b in zip(cases,cases[1:]))
+    for case in cases:
+        assert math.isclose(case["drag_b"]/case["inertia_kg_m2"], case["drag_rate_s_inv"], abs_tol=1e-14)
+        independent(case)
+    for field, label in (("kinetic_energy_j", "Kinetic energy [J]"), ("energy_lost_j", "Dissipated energy [J]")):
+        spec = dragowing.multi_series_figure(
+            [{"x":[r["time_s"] for r in c["rows"]], "y":[r[field] for r in c["rows"]], "name":c["id"]} for c in cases],
+            title=label, x_title="t [s]", y_title=label)
+        assert all(trace["y"] == [r[field] for r in c["rows"]] for trace,c in zip(spec["data"],cases,strict=True))
+        svg = ET.fromstring(dragowing.figure_svg(spec))
+        assert svg.tag.endswith("svg") and label in " ".join(svg.itertext())
+for w0 in (-10., 0., 10.):
+    for drag in (0., 1e-14, .2, 2.):
+        independent(replay_case(.4, drag, w0))
+for field in ("angle_rad", "energy_lost_j"):
+    bad = copy.deepcopy(data["models"][0]["cases"][-1])
+    bad["rows"][-1][field] += 1
+    try:
+        independent(bad)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("corrupted " + field + " accepted")
+for args in ((0, .1, 2), (1, -.1, 2), (1, 0, math.inf)):
+    try:
+        replay_case(*args)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("invalid rotor input accepted")
+''', str(ROOT), ssis, ffss)
+
     def test_real_modules_and_evidence(self):
         self.run_python("-c", r'''
 import hashlib, importlib.util, sys

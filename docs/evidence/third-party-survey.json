@@ -335,10 +335,11 @@
       "import_sites": 1
     },
     "fluidlib": {
-      "attribute_uses": 11,
+      "attribute_uses": 12,
       "attributes": {
         "epicycle_fourier_sim": 1,
         "organ_system_network.default_human_organ_network": 1,
+        "rotational_drag_sim.simulate_rotational_drag": 1,
         "typewriter_guide.numeric_frames": 3,
         "typewriter_guide.numeric_timeline": 3,
         "typewriter_sim": 1,
@@ -347,13 +348,14 @@
       },
       "by_tree": {
         "research": {
-          "attribute_uses": 1,
+          "attribute_uses": 2,
           "attributes": {
-            "organ_system_network.default_human_organ_network": 1
+            "organ_system_network.default_human_organ_network": 1,
+            "rotational_drag_sim.simulate_rotational_drag": 1
           },
           "dynamic_import_sites": 0,
-          "files": 1,
-          "import_sites": 1
+          "files": 2,
+          "import_sites": 2
         },
         "tests": {
           "attribute_uses": 10,
@@ -371,10 +373,10 @@
         }
       },
       "declared": [],
-      "distinct_attributes": 7,
+      "distinct_attributes": 8,
       "dynamic_import_sites": 0,
-      "files": 3,
-      "import_sites": 6
+      "files": 4,
+      "import_sites": 7
     },
     "gradio": {
       "attribute_uses": 2,
@@ -3659,6 +3661,16 @@
       "file": "research/recheck.py",
       "import_sites": 1,
       "package": "pandas",
+      "tree": "research"
+    },
+    {
+      "attributes": {
+        "rotational_drag_sim.simulate_rotational_drag": 1
+      },
+      "dynamic_lines": [],
+      "file": "research/rotor_replay.py",
+      "import_sites": 1,
+      "package": "fluidlib",
       "tree": "research"
     },
     {

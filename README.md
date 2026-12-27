@@ -151,6 +151,7 @@ uv sync
 `annotations=[{"x": 0.1, "y": 0.9, "text": "step 0"}]` が紙面座標（0..1）の注記です。
 行列では `colorbar_title` が色凡例の題です。値や欠測は変えません。端末テキストでも
 `x軸` / `y軸` / `凡例` / `色凡例` / `注記` として残ります。
+`axes` の `unit` は軸名のあとに `(単位)` と付き、図では太字で目立ちます（Plotly は `<b>`、静的 SVG は同じ部分だけ太字、端末テキストはそのままの文字）。
 
 ```python
 from dragowing import multi_series_figure, matrix_figure, figure_svg

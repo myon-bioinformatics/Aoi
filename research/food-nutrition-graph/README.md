@@ -56,7 +56,7 @@ python -S research/nutrition_graph.py target \
   --energy 600 --protein 25 --fat 20 --carbs 80 --mode 100kcal
 ```
 
-`--energy/--protein/--fat/--carbs` は食事全体の値、`--grams` はその全体の可食重量。
+`--energy/--protein/--fat/--carbs` は食事全体の値（順に kcal・g・g・g）、`--grams` はその全体の可食重量（g）。
 内部で100g当たりに換算する。結果の候補重量は、この食事全体と同じカロリーとなる量。
 ユーザー入力の値を公式成分値として登録することはない。
 

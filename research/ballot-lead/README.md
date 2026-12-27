@@ -2,7 +2,7 @@
 
 YouTube Short [赤が最初から最後までリードする確率は？](https://youtube.com/shorts/y_1YYhqWSi8) から取り出した**開票の組合せ**を、物理閉形式や離散シミュレーションの前に命題として固定する。動画は再生しない。
 
-赤が 51 票、青が 49 票。100 票を無作為な順で開票する。最初の一票から最後まで、一度も同点にならずに赤がリードし続ける確率を数える。最初が赤である確率は `51/100`。青が先ならリードは負から始まり、終わりは `+2` なので途中で同点になる。赤始まりで後から同点になる並びは、最初の同点までの赤と青を入れ替えると青始まりの並びに一対一で対応する。したがって常時リードの確率は `(51-49)/100 = 1/50` で、動画の 2% と一致する。
+赤が 51 票、青が 49 票。100 票を無作為な順で開票する。最初の一票から最後まで、一度も同点にならずに赤がリードし続ける確率を数える。最初が赤である確率は `51/100`。青が先ならリードは負から始まり、終わりは `+2` 票なので途中で同点になる。赤始まりで後から同点になる並びは、最初の同点までの赤と青を入れ替えると青始まりの並びに一対一で対応する。したがって常時リードの確率は `(51-49)/100 = 1/50` で、動画の 2% と一致する。
 
 - ここ（Aoi research）は命題の事前登録と stdlib 判定だけ
 - 吸収壁のブラウン生存確率と初到達密度の閉形式は SciSeqInfSuites [`lattice_brownian_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/11d1bfa151f3b537014eebed0308ca2bf95d41f1/ssislib/lattice_brownian_reference.py) @ [`11d1bfa1`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/11d1bfa151f3b537014eebed0308ca2bf95d41f1)
@@ -23,7 +23,7 @@ YouTube Short [赤が最初から最後までリードする確率は？](https:
 | BL5 | 青始まりの順序数は、赤始まりのあと同点になる順序数と一致する |
 | BL6 | 赤が青より多いとき、青始まりで同点にならない並びは無い |
 | BL7 | 最終リードは常に `赤-青` |
-| BL8 | 赤が青より 1 多いとき、確率は `1/(2 青 + 1)` |
+| BL8 | 赤が青より 1 票多いとき、確率は `1/(2 青 + 1)` |
 | BL9 | 赤が青以下なら常時リード確率は 0 |
 | BL10 | 最初の同点までの入れ替えは対合で、青始まりの並びを返す |
 | BL11 | `C(100, 51)` は `98913082887808032681188722800` |
@@ -54,3 +54,5 @@ python3 -S research/ballot_lead_math.py \
 | Lattice recurrence identities | Aoi `research/random-walk-recurrence/` | Not duplicated |
 | Brownian MSD, return asymptotic, barrier reflection | SciSeqInfSuites `ssislib/lattice_brownian_reference.py` @ `11d1bfa1` | Optional `--ssis` |
 | Discrete vote shuffle and stills | FluidFullSpeedSimulation `fluidlib/ballot_lead_sim.py` @ `1ba9d4bf` | Not here |
+
+追記（2026-12-27）: 単位が抜けていた数字に、単位だけを足した（リードの差 `+2` と 1 に票）。値・命題・判定の基準は変えていない。

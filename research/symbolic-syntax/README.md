@@ -20,8 +20,8 @@ X [@matheorems](https://x.com/matheorems/status/2133667046760349793) の The Sym
 
 | id | 主張 |
 |---|---|
-| S1 | 陽子 uud 電荷 = +1（厳密有理数） |
-| S2 | 中性子 udd 電荷 = 0（厳密有理数） |
+| S1 | 陽子 uud 電荷 = +1 e（厳密有理数、e は素電荷） |
+| S2 | 中性子 udd 電荷 = 0 e（厳密有理数） |
 | S3 | $H-L=2V$ |
 | S4 | $H+L=2T$ |
 | S5 | $\lambda=2\pi/k$ 往復で $\lambda k-2\pi\approx 0$ |
@@ -46,3 +46,5 @@ python3 -S research/symbolic_syntax_math.py \
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。
+
+追記（2026-12-27）: 単位が抜けていた数字に、単位だけを足した（S1 と S2 の電荷に素電荷 e）。値・命題・判定の基準は変えていない。

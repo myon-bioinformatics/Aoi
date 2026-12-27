@@ -50,7 +50,7 @@ python3 -S research/entrance_exam_math.py \
 | EM1 | cos = 4/5、tan = 3/4 | `trig_to_angle` のあと `angle_to_trig` |
 | EM2 | 21 と 120 | 整数の項と和 |
 | EM3 | 1/6 | 36 通りの数え上げと `observed_proportion` |
-| EM4 | 2 と π/3 | `hypot` と `trig_to_angle` |
+| EM4 | 2 と π/3 rad | `hypot` と `trig_to_angle` |
 | EM5 | 5 と 1 | `hypot` と内積 |
 | EM6 | 1023/512 | `Fraction` の和 |
 | EM7 | √3/2 と 1/2 | `nfold` |

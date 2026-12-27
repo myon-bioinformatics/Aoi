@@ -35,7 +35,7 @@ X の動画 [Best gender reveal ever](https://x.com/Ade_no7/status/2133784605727
 | eta | 最初の不一致までは unknown。その次のトークンから、残りの枚数を知らされた announced |
 | give_up | unknown と同じ。不一致が N 回に達したら止め、答えを出さない。N は `--give-up-n`。この列の事前登録の例は N=3 |
 
-エントロピーは、boy と girl が同じ重さで開いているとき 1 bit、一方に潰れたとき 0 bit。`H = -Σ p log2 p`。仮の判定で 0 に落ちても、終わりが未知なら次のトークンで 1 に戻りうる。
+エントロピーは、boy と girl が同じ重さで開いているとき 1 bit、一方に潰れたとき 0 bit。`H = -Σ p log2 p`。仮の判定で 0 bit に落ちても、終わりが未知なら次のトークンで 1 bit に戻りうる。
 
 `--measure` は作業単位に比例して整数の混合を回し、その CPU 秒を `ci_energy_estimate("ubuntu-24.04", cpu_seconds=...)` に渡す。`ubuntu-24.04` は係数表を選ぶラベルで、このプロセスがその GitHub ランナーだという意味ではない。CPU 基準の推定ジュールは `cpu_seconds × 4.26 W`。パッケージのエネルギーカウンタが読めなければ `measured_joules` は null のままにする。
 
@@ -107,4 +107,4 @@ python3 -S -m unittest tests.test_uncertain_reveal -q
 - 確かめたこと: `--check` と `tests/test_uncertain_reveal.py`
 - 未検証: 人のコメント全件、色ブロックの総数、壁コンセントの実測ジュール、人の脳の消費
 
-追記（2026-12-27）: 単位が抜けていた数字に、単位だけを足した（`4.26` に W と W/vCPU）。値・命題・判定の基準は変えていない。
+追記（2026-12-27）: 単位が抜けていた数字に、単位だけを足した（`4.26` に W と W/vCPU、エントロピーの 0 と 1 に bit）。値・命題・判定の基準は変えていない。

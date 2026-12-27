@@ -37,7 +37,7 @@ X の動画 [Best gender reveal ever](https://x.com/Ade_no7/status/2133784605727
 
 エントロピーは、boy と girl が同じ重さで開いているとき 1 bit、一方に潰れたとき 0 bit。`H = -Σ p log2 p`。仮の判定で 0 に落ちても、終わりが未知なら次のトークンで 1 に戻りうる。
 
-`--measure` は作業単位に比例して整数の混合を回し、その CPU 秒を `ci_energy_estimate("ubuntu-24.04", cpu_seconds=...)` に渡す。`ubuntu-24.04` は係数表を選ぶラベルで、このプロセスがその GitHub ランナーだという意味ではない。CPU 基準の推定ジュールは `cpu_seconds × 4.26`。パッケージのエネルギーカウンタが読めなければ `measured_joules` は null のままにする。
+`--measure` は作業単位に比例して整数の混合を回し、その CPU 秒を `ci_energy_estimate("ubuntu-24.04", cpu_seconds=...)` に渡す。`ubuntu-24.04` は係数表を選ぶラベルで、このプロセスがその GitHub ランナーだという意味ではない。CPU 基準の推定ジュールは `cpu_seconds × 4.26 W`。パッケージのエネルギーカウンタが読めなければ `measured_joules` は null のままにする。
 
 ## 命題
 
@@ -100,9 +100,11 @@ python3 -S -m unittest tests.test_uncertain_reveal -q
 ## RFP
 
 - 欲しい能力: 不確実な終わりのもとで判定と推論を繰り返し、打ち切り N とジュール基準値から、何回まで判定・推論できるかを出す
-- ジュール: [NagoyAction `ci_energy_estimate`](https://github.com/myon-bioinformatics/NagoyAction/blob/3cd2ae1aa2ecf75cf384f27114cde5160e8cc5ae/nagoyaction.py)。Aoi 内の subtree blob `8bd05aec019e548ffc7f6831491c4fc39d7a1174`。係数 `CI_ENERGY_WATTS_PER_VCPU` は 4.26
+- ジュール: [NagoyAction `ci_energy_estimate`](https://github.com/myon-bioinformatics/NagoyAction/blob/3cd2ae1aa2ecf75cf384f27114cde5160e8cc5ae/nagoyaction.py)。Aoi 内の subtree blob `8bd05aec019e548ffc7f6831491c4fc39d7a1174`。係数 `CI_ENERGY_WATTS_PER_VCPU` は 4.26 W/vCPU
 - 数学の判定とエントロピー: この観測専用の小さな模型。一般の含意判定は OnTautoLogy の担当だが、このチェックアウトには無く、24 トークンの候補判定のために依存は足していない
 - 統計の一般 API: SakAnalytics にエントロピー関数は見当たらなかった。2 状態の Shannon 和だけをここに置いた
 - 退役させた重複: なし
 - 確かめたこと: `--check` と `tests/test_uncertain_reveal.py`
 - 未検証: 人のコメント全件、色ブロックの総数、壁コンセントの実測ジュール、人の脳の消費
+
+追記（2026-12-27）: 単位が抜けていた数字に、単位だけを足した（`4.26` に W と W/vCPU）。値・命題・判定の基準は変えていない。

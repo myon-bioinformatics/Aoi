@@ -29,7 +29,7 @@ SSIS `illustrative_experiments_reference` は同じキャプションを表示�
 
 | Capability | Canonical owner | Notes |
 |---|---|---|
-| 印刷式 \(F=3Mg\cdot x/L\)、\(F=Mg\)、表示 \(1.59\) / \(1.00\)、キャプション | **Aoi** `research/five-magic-experiments/` | このパッケージ。積分器なし |
+| 印刷式 \(F=3Mg\cdot x/L\)、\(F=Mg\)、表示 \(1.59\,\mathrm{Mg}\) / \(1.00\,\mathrm{Mg}\)、キャプション | **Aoi** `research/five-magic-experiments/` | このパッケージ。積分器なし |
 | 閉形式 \(3M(y/L)\) と静止後の \(M\) | SSIS [`falling_chain_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/625c6a571906aee7a0db29b49afedb09fdc6d7cf/ssislib/falling_chain_reference.py) @ [`625c6a57`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/625c6a571906aee7a0db29b49afedb09fdc6d7cf) | 任意の `--ssis`。再実装しない |
 | 表示事実と \(x\equiv y\) | SSIS [`illustrative_experiments_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/625c6a571906aee7a0db29b49afedb09fdc6d7cf/ssislib/illustrative_experiments_reference.py) @ [`625c6a57`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/625c6a571906aee7a0db29b49afedb09fdc6d7cf) | 任意の `--ssis`。ラベル付き波・ snap 模型は測定にしない |
 | 戻る波・NaCl・裂け目・ゴム殻 | 動画のキャプション | 数式が無い。発明しない |
@@ -62,3 +62,5 @@ python3 -S research/five_magic_math.py \
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。
+
+追記（2026-12-27）: 単位が抜けていた数字に、単位だけを足した（表示 1.59 と 1.00 に Mg）。値・命題・判定の基準は変えていない。

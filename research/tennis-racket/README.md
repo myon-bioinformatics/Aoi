@@ -14,7 +14,7 @@ X [@matharium](https://x.com/matharium/status/2134322616655626269) から取り�
 
 キャプションにあって画面に無いもの: “Nudged 1% off axis”。\(1\%\) は動画の測定事実として登録しない。エネルギー保存はキャプションの物理主張。トルク無しオイラー方程式が \(\lvert L\rvert\) と回転エネルギーを保つことは微分恒等式として登録してよい。閉形式の所有者は SSIS のまま。
 
-自分で導いた値: 2 回転毎秒は \(\omega=4\pi\)。印刷慣性では
+自分で導いた値: 2 回転毎秒は \(\omega=4\pi\,\mathrm{rad/s}\)。印刷慣性では
 
 \[
 \frac{(I_2-I_1)(I_3-I_2)}{I_1 I_3}=\frac{0.33\cdot 0.40}{0.42\cdot 1.15}\approx 0.273291925,
@@ -22,7 +22,7 @@ X [@matharium](https://x.com/matharium/status/2134322616655626269) から取り�
 \lambda=\omega\sqrt{\cdots}\approx 6.569\,\mathrm{s}^{-1}.
 \]
 
-画面とキャプションの \(6.5\) は粗い丸め。\(1.7\,\mathrm{s}\) は線形化の \(1/\lambda\) でも \(\pi/\lambda\) でもない。
+画面とキャプションの \(6.5\,\mathrm{s^{-1}}\) は粗い丸め。\(1.7\,\mathrm{s}\) は線形化の \(1/\lambda\) でも \(\pi/\lambda\) でもない。
 
 軸 1（最小）と軸 3（最大）では対応する二乗係数が負なので、摂動は増大せず振動する。
 
@@ -46,7 +46,7 @@ X [@matharium](https://x.com/matharium/status/2134322616655626269) から取り�
 | TR1 | 印刷慣性。軸 2 が中間で不安定、軸 1 と 3 は安定 |
 | TR2 | 印刷されたオイラー方程式 |
 | TR3 | 中間軸の線形化 \(\ddot\delta=((I_2-I_1)(I_3-I_2)/(I_1 I_3))\omega^2\delta\) |
-| TR4 | \(\omega=4\pi\)、\(\lambda\approx 6.569\)。印刷 \(6.5\) は粗い丸め |
+| TR4 | \(\omega=4\pi\,\mathrm{rad/s}\)、\(\lambda\approx 6.569\,\mathrm{s^{-1}}\)。印刷 \(6.5\,\mathrm{s^{-1}}\) は粗い丸め |
 | TR5 | 最大軸・最小軸では二乗率が負で摂動は振動する |
 | TR6 | 画面印刷 flips every \(1.7\,\mathrm{s}\)。\(1\%\) は登録しない |
 | TR7 | トルク無しで \(\mathrm{d}\lvert L\rvert^2/\mathrm{d}t=0\)、回転エネルギーの微分も 0 |
@@ -67,3 +67,5 @@ python3 -S research/tennis_racket_math.py \
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。
+
+追記（2026-12-27）: 単位が抜けていた数字に、単位だけを足した（ω に rad/s、λ に s⁻¹）。値・命題・判定の基準は変えていない。

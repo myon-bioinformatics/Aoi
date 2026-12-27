@@ -27,7 +27,7 @@ X [@gijutsu_himitsu](https://x.com/gijutsu_himitsu/status/2134487437699396013) �
 | Capability | Canonical owner | Notes |
 |---|---|---|
 | 人工バイアスが模型ポテンシャルを傾ける微積分 | **Aoi** `research/afir/` | このパッケージ（stdlib 微分 `--check`） |
-| 表示値 \(0/96\)、\(67/96\)、\(2.1\)、\(1.2\,\mathrm{eV}\) | 動画の印刷 | DFT 再現ではない |
+| 表示値 \(0/96\)、\(67/96\)、\(2.1\,\mathrm{eV}\)、\(1.2\,\mathrm{eV}\) | 動画の印刷 | DFT 再現ではない |
 | 1 次元線形バイアス模型 | SSIS [`afir_linear_bias_reference`](https://github.com/myon-bioinformatics/SciSeqInfSuites/blob/1052e927e05673267926009ef0f9a5c4d8c62f3a/ssislib/afir_linear_bias_reference.py) @ [`1052e927`](https://github.com/myon-bioinformatics/SciSeqInfSuites/commit/1052e927e05673267926009ef0f9a5c4d8c62f3a) | 任意の `--ssis`。動画 DFT ではない |
 | 勾配・ヘッセ | Aoi [`research/jacobian-hessian`](../jacobian-hessian/README.md)、[`research/vector-derivatives`](../vector-derivatives/README.md) | 一般のヤコビ・発散は **複製しない**。ここは 1 次元模型 |
 | 離散の分子動力学 | ここでは触らない | FFSS も編集しない |
@@ -62,3 +62,5 @@ python3 -S research/afir_math.py \
 ```
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。
+
+追記（2026-12-27）: 単位が抜けていた数字に、単位だけを足した（表示値 2.1 に eV）。値・命題・判定の基準は変えていない。

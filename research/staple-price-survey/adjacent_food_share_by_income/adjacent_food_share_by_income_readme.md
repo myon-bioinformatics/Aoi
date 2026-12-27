@@ -27,7 +27,7 @@ Also skipped this pack (other Aoi / adjacent lanes): Orshansky memo, food CPI in
 
 ## Variables
 
-Examples: `engel_share:food_income_decile_1` and `engel_share:food_expenditure_decile_1` retain both ZAF 2023 series (30.5 and 32.1). HKG 2020 uses `engel_share:food_expenditure_quartile_1`…`4`; all four observations are retained, separately from quintiles. HKG 2024/25 has not been added.
+Examples: `engel_share:food_income_decile_1` and `engel_share:food_expenditure_decile_1` retain both ZAF 2023 series (30.5% and 32.1%). HKG 2020 uses `engel_share:food_expenditure_quartile_1`…`4`; all four observations are retained, separately from quintiles. HKG 2024/25 has not been added.
 
 Defra q1/q3/q5, THA q1/q5 and CAN 2021 q1/q5 are explicit partial series in the manifest, not complete quintiles. Historical q/d labels in the source descriptions below refer to `legacy_variable` only.
 
@@ -106,7 +106,7 @@ Eurostat preferred for GBR quintiles where both Eurostat and Defra overlap; ONS 
 
 ### Asia / MENA / other append
 
-- **LBN** 2012: CAS + World Bank *Measuring poverty in Lebanon using 2011 HBS* Table A5 — Food and beverages % of total expenditure by consumption per capita quintiles (35/31/30/25/22); alcohol/tobacco separate; year=2012 (HBS Sept 2011–Nov 2012); primary joint CAS+WB technical report PDF pinned under `raw/lbn/`.
+- **LBN** 2012: CAS + World Bank *Measuring poverty in Lebanon using 2011 HBS* Table A5 — Food and beverages % of total expenditure by consumption per capita quintiles (35/31/30/25/22%); alcohol/tobacco separate; year=2012 (HBS Sept 2011–Nov 2012); primary joint CAS+WB technical report PDF pinned under `raw/lbn/`.
 
 
 | ISO3 | rows | years | source | grain |

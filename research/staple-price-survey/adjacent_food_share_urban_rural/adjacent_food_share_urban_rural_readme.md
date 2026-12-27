@@ -10,7 +10,7 @@ Variables: `engel_share:food_urban`, `engel_share:food_rural`.
 ## Coverage (build 2026-10-25 Asia/Tokyo)
 - **531 rows / 109 ISO3**, years **1988–2025**
 
-- **JOR** 2017: DOS HEIS Table 5.1 Relative Importance Urban/Rural — food = Food Commodities − Alcohols − Tobacco − Restaurants and Cafes (25.91 / 31.46); matches 2013 Food Stuff definition; raw `raw/jor/`.
+- **JOR** 2017: DOS HEIS Table 5.1 Relative Importance Urban/Rural — food = Food Commodities − Alcohols − Tobacco − Restaurants and Cafes (25.91% / 31.46%); matches 2013 Food Stuff definition; raw `raw/jor/`.
 - ISO3: see the validated current CSV list below (includes XKX).
 - `estimated_value` empty on all rows
 
@@ -26,13 +26,13 @@ Variables: `engel_share:food_urban`, `engel_share:food_rural`.
 | BPS Susenas 2020–2023 (Kompas/CNBC→BPS) | 6 | IDN |
 | NSO Thailand SES 2021 Table 6 | 2 | THA municipal/non-municipal |
 | PSA FIES via Bairagi PLOS ONE 2022 | 10 | PHL |
-| DOSM HES Report 2024 | 2 | MYS F&B 14.4 / 23.0 |
+| DOSM HES Report 2024 | 2 | MYS F&B 14.4% / 23.0% |
 | PBS Pakistan HIES Table 3.7.A/B | 8 | PAK Food & Non-Alc urban/rural 2011-12…2018-19 |
 | DCS Sri Lanka HIES 2016 Table 8 + 2019 Table 10 | 4 | LKA Urban/Rural food ratio |
 | Rosstat HBS R_1-5 (via Roschart) | 4 | RUS Q3 2022–2023 |
-| CAPMAS HIECS 2019/2020 (ERF 3948) | 2 | EGY Urban 28.63 / Rural 36.39 |
+| CAPMAS HIECS 2019/2020 (ERF 3948) | 2 | EGY Urban 28.63% / Rural 36.39% |
 | HCP Morocco ENCDM/ENNVM | 6 | MAR Alimentation urban/rural 2001/2007/2014 |
-| DANE Colombia ENPH 2016-2017 | 2 | COL cabeceras 14.0 / rural disperso 31.2 |
+| DANE Colombia ENPH 2016-2017 | 2 | COL cabeceras 14.0% / rural disperso 31.2% |
 | INEGI ENIGH 2020/2022/2024 | 6 | MEX alimentos+bebidas+tabaco urban/rural |
 
 ## Deliberate misses / skips

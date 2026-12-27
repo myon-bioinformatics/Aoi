@@ -46,7 +46,7 @@ Retrieved: 2026-10-24 Asia/Tokyo
 
 ### E. PIP poverty reference (+ normative notes)
 
-- Source: PIP API headcount / poverty gap / mean welfare at $2.15 / $3.65 / $6.85 lines.
+- Source: PIP API headcount / poverty gap / mean welfare at $2.15 / $3.65 / $6.85 per person per day (PPP) lines.
 - Variables `pip_headcount_ratio_*`, `pip_poverty_gap_*`, `pip_mean_welfare_ppp_*`.
 - Normative poverty food-basket multipliers beyond USA: **not invented as data rows** — see `adjacent_missing.md`.
 

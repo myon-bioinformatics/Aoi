@@ -535,7 +535,7 @@ def sup(n):
 def shown_unit(label):
     """📐 A unit as people read it: ``kg/m^3`` → ``kg/m³``, ``s^-2`` → ``s⁻²``. Only whole-number powers change, and the
     result is still a unit this module reads back; the machine record keeps the unit as written."""
-    label = {'pct': '%', 'permil': '‰', 'deg': '°', 'angstrom': 'Å'}.get(label, label).replace('*', '·')
+    label = {'pct': '%', 'permil': '‰', 'deg': '°', 'angstrom': 'Å'}.get(label, label).replace('*', '·').replace('℃', '°C').replace('℉', '°F')
     label = re.sub(r'\bdeg([CF])\b', r'°\1', re.sub(r'(?<![^\W\d_])([a-zA-Zµμ]?)ohm\b', r'\1Ω', label))
     return re.sub(r'\^(-?\d+)(?!\.?\d)', lambda m: sup(m.group(1)), label)
 

@@ -1174,7 +1174,7 @@ def test_the_answer_shows_whole_powers_raised_and_keeps_the_unit_as_written_for_
         got = u.answer("7 %s -> %s" % (wrote, wrote))
         assert got["lines"][0] == "= 7 " + shown and got["unit"] == wrote
         assert u.answer(got["lines"][0][2:] + " -> " + wrote)["lines"][0] == got["lines"][0]
-    assert u.shown_unit("m^0.5") == "m^0.5" and u.shown_unit("m^12") == "m¹²"
+    assert u.shown_unit("m^0.5") == "m^0.5" and u.shown_unit("m^12") == "m¹²" and u.shown_unit("℃") == "°C"
     steps = u.answer("R_gas * T_0 / 1 atm -> L/mol", steps=True)["lines"]
     assert any("×10¹³ =" in line for line in steps) and not any("^" in line for line in steps)
 

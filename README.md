@@ -149,7 +149,7 @@ uv sync
 `solid`・`dash`・`dot`・`dashdot`・`longdash` で、それ以外の値や知らない項目は拒否します。
 `shapes`（最大64）は `rect`・`circle`・`line` の3種で、`x0`・`x1`・`y0`・`y1` が必須、省けるのは
 `xref`（`x`・`x domain`・`paper`）、`yref`（`y`・`y domain`・`paper`）、`fillcolor`（`#RRGGBB`、`line` には無い）、
-`opacity`（0〜1）、`layer`（`above`・`below`）、`line`（`color`・`width` 0〜16・`dash`）です。
+`opacity`（0〜1）、`layer`（`above`・`below`）、`line`（`color`・`width` 0〜16 px・`dash`）です。
 座標は有限の数値、または軸の値で測るときに限り系列が持つ名前（カテゴリ）です。
 
 軸名・凡例・注記など、観測そのものではない表示用の要素も同じ構築関数に渡せます。
@@ -183,7 +183,7 @@ GIF は実線と動く点だけを描くので、系列の `mode`・`dash`・`po
 
 ### 連結物体の座標と再生間隔
 
-FFSS の `simulate_link_chain(...)["frames"]` を `gif_chain_figure(frames, x_title="水平 (m)", y_title="高さ (m)", delay_cs=8)` に渡す。
+FFSS の `simulate_link_chain(...)["frames"]` を `gif_chain_figure(frames, x_title="水平 (m)", y_title="高さ (m)", delay_cs=8)` に渡す（`delay_cs` は 1/100 秒単位）。
 空間軸は `axes` の連続軸でも指定できる。座標の単位変換は行わない。
 `step` は昇順の非負整数で、省略時は入力位置（0 始まり）を使う。
 各コマの節点数は一定で、#0 が先頭。停止や往復も入力順に一コマずつ残す。
@@ -541,7 +541,7 @@ graph:
 🖍️ `edge_outline`（#RRGGBB）は辺の線・矢じり・自己ループに枠線を付ける（同じ道の不透明な下敷きを線の直前に片側 2 px 太く、破線の下も実線。線は透明度のぶん白へ寄せた不透明な色で上に描くので、枠の色が透けて濁らず、矢じりとの継ぎ目も出ない。Plotly と static_svg の SVG で同じ、端末は変わらない）。明るいページは `#ffffff`（線どうし・数字との間に白い縁）、色付きの枠もそのまま。
 🎀 `edge_outline: auto` は 4 px 以上の実線（帯）を 2D では閉じた 1 つの形（`fill: toself`）で描く: 中心線から両側へ太さの半分 + ½ px、矢じりは同じ輪の中のふくらみ、輪郭は色を 2 割暗くした 1 px、中は色相そのものを本物の透明度 `edge_opacity`（既定 0.25）で塗る。白・灰・黒・写真など、どんなページでも下が透けて見える（もう白へ寄せた不透明色ではない）。辺ごとに 1 つの輪で、輪はみな同じ向きに回るので、矢じりと線・自己ループの重なり・同じ色の帯どうしは 1 回しか塗られず濃くならない。塗りの下に輪郭がないので濁らない。太さは static_svg の描画画面での px（既定は 700×500、数字をずらす計算と同じ物差し）で、native サイズを指定すればそのサイズに合わせて帯と数字を計算する。CSS 拡大だけなら帯と矢じりが一緒に拡大する。4 px 未満の線はそれ自体が輪郭なので輪にせず、色相のまま線 trace の透明度（枠なしと同じ 0.45）。破線は色そのまま（隙間が淡さの代わり）。3D は今までどおり不透明な下敷きと白へ寄せた色。2D で `edge_labels` があり `edge_opacity`・`edge_outline` をどちらも置かないときの既定（`edge_opacity` だけ置けば今までの透かし）。`ink` が中間の灰より明るい（暗いページ）と、輪郭は 2 割明るくし、塗りの透明度はそのまま（4 px 未満の線は 0.8 以上）。`node_colors`・`edge_colors` の色相は変えず、凡例は色そのもの（節点と同じ）。それ以外で省くと枠なしで今までと同じ出力。
 
-🔤 2D の `edge_labels` があると、文字（節点名・辺の数字）を機械的に読みやすくする。各文字の箱が覆うもの（線が 4 px 以上横切る、帯の内側、節点）を`meta.under` に持ち、ページとそれぞれ・全部重ねた色に対する WCAG のコントラスト比が 4.5:1（AA、通常の文字）に届かない文字が 1 つでもあれば、その種類（節点名／辺の数字）を全部そろえて 1 段ずつ上げる: ① 文字色 `#1a1a1a`（`ink` を置いたときはその色のまま）② 縁取り（文字の輪郭）を弱 → 中 → 強のうち、届くいちばん弱いもの。届いている種類は縁取りなし。縁取りの色は図が透明なのでページからではなく文字色から決め、白と黒のうち文字色から遠いほう（濃い文字に白、`ink: "#e6edf3"` のような明るい文字に黒）。段 k（弱 1・中 2・強 3）は 0.75 px おきの輪 k 本（輪ごとに 8 方向の影、ぼかし 0.5 px × 輪の番号）で、Plotly は `textfont.shadow`、static_svg は文字の下に 1.5k px（1.5 / 3 / 4.5 px）の線で縁取った同じ文字（cairosvg などが `paint-order` を読まないため別の要素。影の幅は「いちばん遠い影のずれ、またはぼかしの半分」の 2 倍で読むので、ほかの `textfont.shadow` も同じ物差し）。判定は、段 k の縁取りが文字のすぐ周りの k/3 を覆うとみなし、下の色それぞれに縁取りの色を k/3 混ぜた色と文字色の比で見る（強は縁取りの色そのものとの比で、どの文字色でも 4.58 以上。白黒どちらからも遠い中間の灰が最小）。強で必ず届くので、太字・大きさ・フォントの段は使わない（12 px では比が変わらず、WCAG の大きい文字は 18.66 px 太字から。ずらし計算の箱もはみ出す）。フォントはメイリオのまま。`text_halo: none | weak | medium | strong`（既定 `auto`）で両方の種類の縁取りを固定でき、届いていても付け、`none` なら付けない（色の段は自動のまま。2D の `edge_labels` が必要）。`ink` が明るいと暗いページ（黒）で判定し直す。凡例はページの上だけなので変えない。節点名は static_svg でも Plotly と同じく点の半径 / 0.8 + 1 + 0.6 em 上に置き、自分の点に重ならない。
+🔤 2D の `edge_labels` があると、文字（節点名・辺の数字）を機械的に読みやすくする。各文字の箱が覆うもの（線が 4 px 以上横切る、帯の内側、節点）を`meta.under` に持ち、ページとそれぞれ・全部重ねた色に対する WCAG のコントラスト比が 4.5:1（AA、通常の文字）に届かない文字が 1 つでもあれば、その種類（節点名／辺の数字）を全部そろえて 1 段ずつ上げる: ① 文字色 `#1a1a1a`（`ink` を置いたときはその色のまま）② 縁取り（文字の輪郭）を弱 → 中 → 強のうち、届くいちばん弱いもの。届いている種類は縁取りなし。縁取りの色は図が透明なのでページからではなく文字色から決め、白と黒のうち文字色から遠いほう（濃い文字に白、`ink: "#e6edf3"` のような明るい文字に黒）。段 k（弱 1・中 2・強 3）は 0.75 px おきの輪 k 本（輪ごとに 8 方向の影、ぼかし 0.5 px × 輪の番号）で、Plotly は `textfont.shadow`、static_svg は文字の下に 1.5k px（1.5 / 3 / 4.5 px）の線で縁取った同じ文字（cairosvg などが `paint-order` を読まないため別の要素。影の幅は「いちばん遠い影のずれ、またはぼかしの半分」の 2 倍で読むので、ほかの `textfont.shadow` も同じ物差し）。判定は、段 k の縁取りが文字のすぐ周りの k/3 を覆うとみなし、下の色それぞれに縁取りの色を k/3 混ぜた色と文字色の比で見る（強は縁取りの色そのものとの比で、どの文字色でも 4.58 以上。白黒どちらからも遠い中間の灰が最小）。強で必ず届くので、太字・大きさ・フォントの段は使わない（12 px では比が変わらず、WCAG の大きい文字は 18.66 px 太字から。ずらし計算の箱もはみ出す）。フォントはメイリオのまま。`text_halo: none | weak | medium | strong`（既定 `auto`）で両方の種類の縁取りを固定でき、届いていても付け、`none` なら付けない（色の段は自動のまま。2D の `edge_labels` が必要）。`ink` が明るいと暗いページ（黒）で判定し直す。凡例はページの上だけなので変えない。節点名は static_svg でも Plotly と同じく点の半径 / 0.8 + 1 px + 0.6 em 上に置き、自分の点に重ならない。
 
 ```toon
 graph:
@@ -560,7 +560,7 @@ graph:
 
 🏷️ 2D の `edge_labels` は、節点・節点名・線や矢じり（自分の辺も）・ほかの数字に重なったものだけを自動でずらす（数字どうしは 8 px、節点名とは上下 16 px 空ける。自分の辺に沿って t ±0.05〜0.2、横へ 8〜40 px のうち、自分の線が 16 px 以内でほかの線より 8 px 以上近い、いちばん近い空き場所）。重ならない数字は動かず、ずらした先もデータ座標なので Plotly と static_svg の SVG で同じ位置、端末は変わらない。
 
-描画条件を変える場合は 2D の構築時に `width: 624`、`height: 512`、`font_size: 16` のように指定する（省略した各値は 700×500・12 px、既存の指定なしの図は従来どおり）。指定したサイズ・フォント・margin・凡例の行高から静止 SVG と同じ描画領域・等倍の軸範囲を決め、帯・文字のずらし・文字の下の描画物の判定に使う。図の端と凡例、文字縁取りの余裕も障害として扱う。描画領域がなくなる組み合わせは拒否する。指定後に layout や CSS だけを変更しても衝突計算は再実行されないため、異なる native サイズでは同じ入力から再構築する。Plotly も同じ範囲と文字の座標を読むが、実フォントや凡例の配置は描画器の差があり、衝突を完全に回避できる保証ではない。
+描画条件を変える場合は 2D の構築時に `width: 624`、`height: 512`、`font_size: 16`（どれも px）のように指定する（省略した各値は 700×500 px・12 px、既存の指定なしの図は従来どおり）。指定したサイズ・フォント・margin・凡例の行高から静止 SVG と同じ描画領域・等倍の軸範囲を決め、帯・文字のずらし・文字の下の描画物の判定に使う。図の端と凡例、文字縁取りの余裕も障害として扱う。描画領域がなくなる組み合わせは拒否する。指定後に layout や CSS だけを変更しても衝突計算は再実行されないため、異なる native サイズでは同じ入力から再構築する。Plotly も同じ範囲と文字の座標を読むが、実フォントや凡例の配置は描画器の差があり、衝突を完全に回避できる保証ではない。
 
 🏷️ 色に意味があるときは `legend` に `{color, label}` を表示順で並べる（`color` は `node_colors` / `edge_colors` のどれか）。
 Plotly のふつうの凡例に、節点の色は点・辺の色は線（両方なら両方）で 1 行ずつ出る（描画域には何も足さない。static_svg の SVG も同じ凡例、
@@ -706,7 +706,7 @@ python -S dragowing/reports/build_reports.py --markdown-root .deps/markdown --ou
 
 ### 📊 FluidFullSpeedSimulation's still figures
 
-[FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) draws flows that change over time as GIFs, and leaves its still figures to this repository as records (`run E30` / `E31` / `E32 --jsonl`). `python dragowing.py --ffss RECORDS.jsonl --out DIR` writes `ffss.html` (plotly.js from the CDN) and `svg/F01_energy-coal.svg` … `F09_blood-flow.svg` without Chrome: the SVG is drawn by the parent's standard-library [`static_svg`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/static-svg.md), locked at `vendor/tools/stdlib_min/static_svg.py`. The figures lay down the record values as they are (fuel 100 Sankey diagrams, losses waterfall, HRSG T–Q, heat-pump balance point, start-up Gantt, sensitivity tornado, warm-up window heatmap, cardiac output Sankey); a record that is missing just leaves its figure out. `--no-svg` writes the HTML only. This uses the locked renderer from either the installed distribution or the checkout. See [FFSS input contract and verification](docs/ffss.md).
+[FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) draws flows that change over time as GIFs, and leaves its still figures to this repository as records (`run E30` / `E31` / `E32 --jsonl`). `python dragowing.py --ffss RECORDS.jsonl --out DIR` writes `ffss.html` (plotly.js from the CDN) and `svg/F01_energy-coal.svg` … `F09_blood-flow.svg` without Chrome: the SVG is drawn by the parent's standard-library [`static_svg`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/static-svg.md), locked at `vendor/tools/stdlib_min/static_svg.py`. The figures lay down the record values as they are (fuel 100% Sankey diagrams, losses waterfall, HRSG T–Q, heat-pump balance point, start-up Gantt, sensitivity tornado, warm-up window heatmap, cardiac output Sankey); a record that is missing just leaves its figure out. `--no-svg` writes the HTML only. This uses the locked renderer from either the installed distribution or the checkout. See [FFSS input contract and verification](docs/ffss.md).
 
 ### 📜 FFSS の計算記録をリッチMarkdownにする
 
@@ -738,7 +738,7 @@ SSIS structure-graph/1 と SSIS が選んだ順序付き原子 ID のガイド�
 static_svg の静的2D SVGに投影しません。SSIS の PDB 3KMD を使った例を参照してください。
 
 `contact_distance_figure(geometry)` は、SSIS structure-geometry/1（または 1 モデルの structure-graph/1）の
-`distance_histogram`（`distance_bin=0.1`：上位に絞る前の全接触）を棒にします。棒の名前は各ビンの下端、
+`distance_histogram`（`distance_bin=0.1`（Å）：上位に絞る前の全接触）を棒にします。棒の名前は各ビンの下端、
 目盛りは約 0.5 Å ごと、件数が `contact_count` と合わない入力は拒みます。Plotly HTML と static_svg の SVG の
 どちらでも描け、SSIS の構造レポートとポートフォリオの ⚛️ 分子ビューアが使います。
 

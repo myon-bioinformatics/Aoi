@@ -33,7 +33,7 @@ By default all Cartesian scatter geometry stays clipped to its own plot area. An
 | Item | plotly | static_svg |
 |---|---|---|
 | Static export | Kaleido 1.x + Chrome; PNG / JPEG / WebP / SVG / PDF | SVG only, drawn in Python; other formats raise `ValueError` |
-| Layout engine | plotly.js (auto margins, text measurement in the browser) | Fixed margins (`l` 80, `r` 80, `t` 100, `b` 80, overridable); the right margin grows for the legend; text width is estimated (CJK = 1 em, others 0.58 em) |
+| Layout engine | plotly.js (auto margins, text measurement in the browser) | Fixed margins (`l` 80, `r` 80, `t` 100, `b` 80 px, overridable); the right margin grows for the legend; text width is estimated (CJK = 1 em, others 0.58 em) |
 | Axes | Many types and tick formats | `linear` or `category` (any string value makes a category axis; `categoryorder="array"` + `categoryarray`); `range`, `autorange="reversed"`, `rangemode="tozero"`, `nticks`, `dtick` / `tick0`, `tickvals` / `ticktext`, `tickformat="d"`, `tickangle`, `tickfont.size`, `ticks` / `ticklen`, `side="top"` (x), `showgrid`, `zeroline`, `gridcolor`; `automargin` widens only the left margin for long y labels; 1 / 2 / 2.5 / 5 steps |
 | Sankey placement | Iterative relaxation (d3-sankey) | Column = longest path from a source, sinks in the last column, nodes in input order, each column centred; `node.x` / `node.y` are not read |
 | Annotations | Full arrow styling | Text in data, axis-domain or paper coordinates with an optional straight pointer (`showarrow`, `ax`, `ay`), `xanchor` / `yanchor`, and a box (`bgcolor`, `bordercolor`, `borderwidth`, `borderpad`) |

@@ -48,9 +48,83 @@ class CanonicalPackages(unittest.TestCase):
                          "tests/test_portfolio_gradio.py --junitxml="):
             self.assertIn(contract, step)
         self.assertNotIn("continue-on-error", step)
+        self.assertIn("repository: myon-bioinformatics/ONTO\n          ref: cde3c799e889fb04245cc7868356968f62723f6f", workflow)
+        self.assertIn("AOI_GRAPH_REPLAY_ONTO_ROOT: ${{ github.workspace }}/.test-deps/graph-replay-onto", workflow)
 
     def run_python(self, *args, cwd=ROOT):
         return _isolated_python(self, *args, cwd=cwd)
+
+    def test_reviewed_graph_replay_uses_actual_onto_toon_and_draw(self):
+        provider = os.environ.get("AOI_GRAPH_REPLAY_ONTO_ROOT")
+        if not provider:
+            self.skipTest("set AOI_GRAPH_REPLAY_ONTO_ROOT to the reviewed ONTO checkout")
+        self.run_python("-c", r'''
+import hashlib, sys
+from pathlib import Path
+from xml.etree import ElementTree as ET
+root, provider = map(lambda value: Path(value).resolve(), sys.argv[1:])
+for relative, expected in (
+    ("onto.py", "2faddab12312273bb0c9c12166640f073cf90c1f3909f1f90aa73fddbf62befd"),
+    ("ontolib/graph_algorithms.py", "687207de774a7857f6250f744bfbd64ad72c3dc2e18b4c05c36851796d29ca9a"),
+    ("ontolib/__init__.py", "bac919d9cda3bcd68c9c72bf73ea37418d3f7cfac50af6afd351b1e4b6e4335b"),
+):
+    assert hashlib.sha256((provider / relative).read_bytes()).hexdigest() == expected, relative
+sys.path[:0] = [str(root / "dragowing"), str(provider), str(root)]
+from onto import Graph
+from ontolib import graph_algorithms as ga
+import dragowing
+from aoi_paths import load_cli_args
+assert Path(ga.__file__).resolve() == provider / "ontolib/graph_algorithms.py"
+assert Path(dragowing.__file__).resolve() == root / "dragowing/dragowing.py"
+codec = load_cli_args().load_vendored("aoi_graph_replay_toon", root / "vendor/json_structure.py")
+g = Graph()
+for node in "SABGZ":
+    g.add(node, "Concept")
+edges = [("S", "heavy", "A"), ("S", "light", "A"), ("S", "link", "B"),
+         ("B", "link", "A"), ("B", "link", "G"), ("A", "link", "G")]
+for edge in edges:
+    g.link(*edge)
+weights = dict(zip(edges, (9, 4, 1, 1, 3, 2)))
+original = ga.dijkstra_trace(g, "S", weights=weights)
+trace = codec.parse_toon(codec.dump_toon(original))
+assert trace == original
+assert trace["result"] == ga.dijkstra(g, "S", weights=weights)
+assert ga.shortest_path(g, "S", "G", weights=weights) == ["S", "B", "G"]
+assert trace["result"]["predecessor"] == dict(zip("SABGZ", (None, "B", "S", "B", None)))
+assert [(e["source"], e["target"], e["weight"]) for e in trace["edges"]] == [
+    ("S", "A", 4), ("S", "B", 1), ("A", "G", 2), ("B", "A", 1), ("B", "G", 3)]
+expected = [
+    ("settle", (0, None, None, None, None), "S"),
+    ("relax", (0, 4, None, None, None), "S"),
+    ("relax", (0, 4, 1, None, None), "S"),
+    ("settle", (0, 4, 1, None, None), "SB"),
+    ("relax", (0, 2, 1, None, None), "SB"),
+    ("relax", (0, 2, 1, 4, None), "SB"),
+    ("settle", (0, 2, 1, 4, None), "SBA"),
+    ("relax", (0, 2, 1, 4, None), "SBA"),
+    ("stale", (0, 2, 1, 4, None), "SBA"),
+    ("settle", (0, 2, 1, 4, None), "SBAG"),
+]
+dist, settled = dict.fromkeys(trace["nodes"]), []
+dist["S"] = 0
+for event, (kind, distances, visits) in zip(trace["events"], expected, strict=True):
+    assert event["kind"] == kind
+    if kind == "relax" and event["improved"]:
+        dist[event["target"]] = event["candidate"]
+    if kind == "settle":
+        settled.append(event["node"])
+    assert tuple(dist.values()) == distances and "".join(settled) == visits
+    labels = {n: f"{n}: {dist[n] if dist[n] is not None else '未到達'}" for n in trace["nodes"]}
+    spec = dragowing.graph_figure(
+        trace["nodes"], [(e["source"], e["target"]) for e in trace["edges"]],
+        directed=True, node_labels=labels, edge_labels=[str(e["weight"]) for e in trace["edges"]],
+        node_colors=["#26834A" if n in settled else "#A0A0A0" for n in trace["nodes"]])
+    texts = " ".join(ET.fromstring(dragowing.figure_svg(spec)).itertext())
+    assert all(label in texts for label in labels.values()), texts
+assert dist == trace["result"]["distance"]
+assert trace["events"][7]["improved"] is False
+assert trace["events"][8]["node"] == "A" and trace["events"][8]["cost"] == 4
+''', str(ROOT), provider)
 
     def test_real_modules_and_evidence(self):
         self.run_python("-c", r'''

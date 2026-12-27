@@ -92,7 +92,22 @@ jobs:
         run: python -S -m unittest discover -s tests -p test_aoi_cli_args.py -v
       - name: Verify the actual checked-out subtrees (no candidate overlays)
         run: python -S scripts/check_child_heads.py --offline --fail-on-diff
+      # The historical Akita/MAKIMONO research pins are not current graph replay contracts.
+      - name: Check out reviewed ONTO graph replay provider
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: cde3c799e889fb04245cc7868356968f62723f6f # 📌 reviewed graph trace
+          path: .test-deps/graph-replay-onto
+          sparse-checkout: |
+            onto.py
+            ontolib/__init__.py
+            ontolib/graph_algorithms.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Verify canonical package integration
+        env:
+          AOI_GRAPH_REPLAY_ONTO_ROOT: ${{ github.workspace }}/.test-deps/graph-replay-onto
         run: python -S -m unittest discover -s tests -p test_canonical_package_integration.py -v
 
       # One real browser run, not a second matrix or a PSWB-local Gradio lane.

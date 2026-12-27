@@ -175,7 +175,6 @@ def figure_request(request):
             "name": sampled["name"],
             "x": sampled["x"],
             "y": sampled["y"],
-            "mode": "lines+markers",
         }],
         "title": sampled["title"],
         "x_title": sampled["x_title"],

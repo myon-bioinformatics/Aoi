@@ -1117,6 +1117,20 @@ def test_si_base_writes_a_unit_and_its_number_in_si_base_units():
     for label in ("pt", "M", "C", "F", "mol/M", "pt/s"):
         assert u.is_unit(label) and u.si_base(label, "12") is None, label
     assert u.si_base("mol/L", "0.1") == "100 m⁻³·mol" and u.si_base("℃", "25") == "298.15 K" and u.si_base("mM", "5") == "5 m⁻³·mol"
+    # kind: 書き手が言う「何の量か」（分野・量の名前、または SI 基本単位での形）で、意味が複数ある綴りが 1 つに決まる
+    for label, number, kinds, want in (("pt", "12", ("長さ", "印刷", "m"), "≈ 0.0042333 m"), ("M", "0.1", ("濃度", "化学", "mol/m³"), "100 m⁻³·mol"),
+                                       ("a", "3", ("時間", "天文", "s"), "≈ 9.4673×10⁷ s"), ("a", "3", ("面積", "m²", "m^2"), "300 m²"),
+                                       ("C", "25", ("温度", "K"), "298.15 K"), ("C", "25", ("電気", "s·A"), "25 s·A"),
+                                       ("F", "100", ("温度",), "≈ 310.93 K"), ("F", "100", ("電気",), "100 kg⁻¹·m⁻²·s⁴·A²")):
+        for kind in kinds:
+            assert u.si_base(label, number, kind) == want, (label, kind)
+    assert u.si_base("pt", None, "長さ") == "m" and u.si_base("pt", "12", "体積") is None and u.si_base("pt", "12", "m³") is None
+    assert u.si_base("pt/s", "1", "長さ") is None                          # 組み合わせの中の綴りは決めない
+    assert u.si_base("km/h", "60", "m/s") == u.si_base("km/h", "60", "速さ") == "≈ 16.667 m·s⁻¹"   # ほかの単位: 名前は選ぶものがないので素通し
+    assert u.si_base("km/h", "60", "m") is None and u.si_base("円", "5", "m") is None               # SI 基本単位での形が次元と合わなければ添えない
+    for bad in ("", "  ", 3):
+        with pytest.raises(u.CalcError):
+            u.si_base("km", "1", bad)
     assert u.si_base("yr", "1") == "≈ 3.1558×10⁷ s"                      # 定義に幅はあるが意味は 1 つ（ユリウス年）
     assert u.si_base("eV", "1", sig=3) == "≈ 1.6×10⁻¹⁹ kg·m²·s⁻²" and u.si_base("eV", "1", sig=15).startswith("1.602176634×10⁻¹⁹ ")
     for bad in (0, 16, 2.0, True, None):

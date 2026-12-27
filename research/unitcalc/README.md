@@ -50,7 +50,7 @@ $ unitcalc --path ../SciSeqInfSuites --call ssislib.acoustic_pipe_reference:acou
 
 Python や Pyodide からは `unitcalc.answer("3 kW * 2 h -> kWh")` の 1 回で、名前なら単位、式なら計算結果が JSON にできる辞書で返る（`lines` が表示の行。誤りは例外でなく `ok: false`）。 引数は `text`（文字列）、`digits`（1..1000 の整数）、`steps`（真偽値）で、型違いも `ok: false`。
 
-文や表で単位を見せる側には 2 つの入口があります。`unitcalc.is_unit("mL/kg")` は書かれた文字が単位かを答え、`unitcalc.si_base("km/h", "60")` は SI 基本単位で書いた文字（`≈ 16.667 m·s⁻¹`。数値がなければ `m·s⁻¹`）を返します。もう基本単位だけで書いてある単位（`kg`・`m/s²`）、数え方（`円`・`回/min`・`%`）、無次元には何も添えないので `None` です。綴りが同じで意味が複数あるもの（`pt`・`M`・`a`・`C`・`F`）にも添えません（`mol/L`・`℃` と書けば添えます）。
+文や表で単位を見せる側には 2 つの入口があります。`unitcalc.is_unit("mL/kg")` は書かれた文字が単位かを答え、`unitcalc.si_base("km/h", "60")` は SI 基本単位で書いた文字（`≈ 16.667 m·s⁻¹`。数値がなければ `m·s⁻¹`）を返します。もう基本単位だけで書いてある単位（`kg`・`m/s²`）、数え方（`円`・`回/min`・`%`）、無次元には何も添えないので `None` です。綴りが同じで意味が複数あるもの（`pt`・`M`・`a`・`C`・`F`）にも添えません（`mol/L`・`℃` と書けば添えます）。書き手が何の量かを言えば添えます: 3 つ目の引数 `kind` に分野・量の名前（`長さ`・`印刷`・`濃度`・`時間`・`面積`・`温度`・`電気`）か、SI 基本単位での形（`m`・`s`・`K`・`mol/m³`）を渡すと、`unitcalc.si_base("pt", "12", "長さ")` は `≈ 0.0042333 m`、`unitcalc.si_base("a", "3", "m²")` は `300 m²` です。
 
 **OLNM から**（`olnm aoi research.unitcalc …`、Aoi の中なら `python aoi.py research.unitcalc …`）: `OLNM_CHECKOUTS` に Aoi・SciSeqInfSuites・FluidFullSpeedSimulation の checkout が並んでいれば、`--path` なしで呼べる（そのパッケージを持つ checkout を探す）。
 

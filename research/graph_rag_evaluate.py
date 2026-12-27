@@ -7,6 +7,7 @@ resolve only manifest records; none of the model's words are paths or URLs.
 from __future__ import annotations
 import hashlib
 import json
+import re
 import unicodedata
 import zlib
 
@@ -54,6 +55,27 @@ def _fold(text):
     return unicodedata.normalize("NFKC", text).casefold()
 
 
+def _anchors(graph, question):
+    """The author's title/label/name, not invented keyword-to-answer pairs."""
+    result = set()
+    for g in graph.get("graphs") or [graph]:
+        for node in g.get("nodes", []):
+            if node.get("type") == "String" and node.get("name") in ("title", "label", "name"):
+                anchor = node.get("value")
+            elif graph.get("schema") != "kg-record-graph/1":
+                anchor = node.get("name", node.get("label"))
+            else:
+                anchor = None
+            if isinstance(anchor, str):
+                folded = _fold(anchor).strip()
+                if len(folded) >= 3:
+                    found = (re.search(r"(?<![a-z0-9_])" + re.escape(folded) + r"(?![a-z0-9_])", question)
+                             if folded.isascii() else folded in question)
+                    if found:
+                        result.add(anchor)
+    return sorted(result, key=lambda value: (-len(_fold(value)), value))
+
+
 def lookup(query, index, entries, read_source, read_graph, *, codec, kg, k=3, max_source_chars=1000):
     """Search candidates, confirm the exact source bytes, and supply the original TOON.
 
@@ -68,8 +90,9 @@ def lookup(query, index, entries, read_source, read_graph, *, codec, kg, k=3, ma
             and r.get("scope") in ("source_or_data", "markdown_definition_or_example")}
     if set(index["docs"]) - rows.keys():
         raise ValueError("index has a source outside the manifest")
-    candidates = []
-    words = _fold(query).split()
+    candidates, matches = [], []
+    question = _fold(query)
+    words = question.split()
     for identity, score in kg.search(index, query, k=k):
         row = rows[identity]
         candidate = {key: row[key] for key in ("id", "repository", "commit", "path", "content_sha256", "scope")}
@@ -90,7 +113,9 @@ def lookup(query, index, entries, read_source, read_graph, *, codec, kg, k=3, ma
                     raise ValueError("source and structural graph differ")
             elif _json(graph) != _json(codec.parse_toon(raw)):
                 raise ValueError("existing source graph differs")
-            if not all(term in _fold(source) for term in words):
+            literal = all(term in _fold(source) for term in words)
+            anchors = _anchors(graph, question)
+            if not literal and not anchors:
                 continue
             if len(source) > max_source_chars:
                 candidate["status"] = "too_large"
@@ -99,8 +124,20 @@ def lookup(query, index, entries, read_source, read_graph, *, codec, kg, k=3, ma
             candidate["status"] = "unverified"
             candidate["error"] = type(exc).__name__
             continue
-        return {"status": "verified_source", "source": candidate, "toon": source, "candidates": candidates}
-    return {"status": "unverified", "candidates": candidates}
+        candidate["matched_anchors"] = anchors
+        # An exact short-term match, or a title/label embedded in the full question.
+        # Distinct equally supported originals remain ambiguous; cosine is only a shortlist.
+        strength = (literal, len(_fold(anchors[0])) if anchors else 0)
+        matches.append((strength, candidate, source))
+    if not matches:
+        return {"status": "unverified", "candidates": candidates}
+    highest = max(row[0] for row in matches)
+    best = [row for row in matches if row[0] == highest]
+    if len({row[1]["content_sha256"] for row in best}) != 1:
+        return {"status": "ambiguous", "candidates": candidates,
+                "matched_sources": [row[1] for row in best]}
+    _, candidate, source = best[0]
+    return {"status": "verified_source", "source": candidate, "toon": source, "candidates": candidates}
 
 
 def mcp_tools():
@@ -117,6 +154,9 @@ def mcp_runner(index, entries, read_source, read_graph, *, codec, kg, max_source
         result = lookup(args["query"], index, entries, read_source, read_graph, codec=codec, kg=kg, max_source_chars=max_source_chars)
         if result["status"] == "verified_source":
             src = result["source"]
-            return f"Verified source: {src['repository']}/{src['path']}:{src.get('line') or 1}\n" + result["toon"], result
+            at = f":{src['line']}" if src.get("line") is not None else ""
+            return f"Verified source: {src['repository']}/{src['path']}{at}\n" + result["toon"], result
+        if result["status"] == "ambiguous":
+            return "Several verified definitions match. Do not select an answer without distinguishing the sources.", result
         return "No verified matching source. Similarity alone is not evidence; use full-text search or state unknown.", result
     return run

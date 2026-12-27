@@ -95,3 +95,26 @@ CacheStorageは保存された応答本文のみで通信量やRAMと区別す�
 [community ca5daf3](https://huggingface.co/onnx-community/multilingual-MiniLMv2-L6-mnli-xnli-ONNX/tree/ca5daf3d11b6c4b3143b1f4602a2edfb64c3ad7e/onnx);
 [original 0a71e92](https://huggingface.co/MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli/tree/0a71e92a985b6e1ad1828cf67ce9c459639c1dca/onnx)。
 モデルファイルの存在とWASMでの動作は別。2026-12-21の環境ではBTKのChromiumランチャーに実行本体がなく、q8/fp32の実モデル測定は未実施。上記12月17日の歴史的観測は今回の値ではない。
+
+## 2026-12-27: 端末の推定RAMとコンテキスト予算
+
+Pixel 9a（Google公式仕様は8GB RAM）で通常の短い質問が拒否された。PSWB の端末ヒントは
+deviceMemory と JS heap 上限の小さい値であり、WASM を含む割当可能な空きRAMの実測ではない。
+Portfolio #950 は 1024 の計画でも短縮した通常プロンプトを使い、道具スキーマを送らない。
+
+Aoi の `inference_ram_budget()` は TalkCompress の推定トークン（o200k 校正、Qwen の実トークンとは別）、
+テンプレート、生成予約、確保コンテキストを分ける。KVデータのモデル別概算は次式で、固定長確保の場合は入力を短縮しても同じ確保長のRAMは減らない。
+
+`KV = attention_layers × kv_heads × head_dim × (key_bytes + value_bytes) × allocated_context_tokens`
+
+`estimated_ram = assumed_resident_weights + KV + runtime_overhead + safety_margin`
+
+- 通常の Qwen3.5-0.8B-Q4_0 GGUF: [固定版配布元](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/tree/1c0b5292de5ccd62235595d1557c0d70d46c3d9d)。配布メタデータの容量563,036,064B、LFS SHA-256 `57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf`。本文取得・実ロードではない。
+- [Qwen3.5固定設定](https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/2fc06364715b967f1860aea9cf38778875588b17/config.json) の SHA-256 `b90b86f35c8e6925ef74ee04d0e758f0a845c83a42089ad82bbaa948de9b4204`。24層中6全注意層、18線形注意層、KVヘッド2、head_dim=256。K/V 各FP16と仮定すると全注意KV 12,288B/token。1024と2048でそれぞれ12、24MiB。線形注意の循環状態、MTP、パディング、WASM、Pyodide、Worker、モデル同時常駐等は別。GGUFファイル容量は実常駐RAMとは異なる。
+- 軽量Qwen2.5-0.5Bは [MAKIMONO固定登録](https://github.com/myon-bioinformatics/MAKIMONO/blob/b586f3b9c1248b0223d778f88980199dab1c5364/fixtures/budget_compression/models.toon) の491,400,032B、[固定設定](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/2b01de6d1108f9b2b5e46a726aa678a359b6c03b/config.json) は24注意層・KVヘッド2・head_dim=64。FP16仮定では同じ12,288B/token。
+- `context_overhead_profile()` は同一モデル、実行器、ホスト、観測範囲の実測ピークから固定費の観測範囲を抽出する。異なるスコープや1点のみを拒否。観測最大値は将来の上限保証ではない。現状の計算器は固定費不明時に合計RAMを null とし、搭載メモリ・ブラウザヒントだけの場合も判定未確認とする。実測割当可能予算がある場合のみ推定比較を返す。
+- 質問「ジュールのSI基本単位は？」について、空の索引で Portfolio #950 候補の実際の `ask_messages()` を比較。ツールスキーマ・チャットテンプレートは未計数、本文連結のTalkCompress推定179→40トークン（UTF-8 648→162B）。モデル実トークン、回答精度、実機ピークRAM・消費電力は未測定。
+- SSIS の `electric_energy(5, .5, 4)` は仮定5V、0.5A、4sの10J。実電力を観測した結果ではない。既存 NagoyAction の runner 参照エネルギー推定と実機電力を混同しない。
+
+実験は既存 `comparePrecision()` と Yourself の隔離子孫RSS観測を再利用する。1024/2048と中間の
+未学習条件で校正を検証する。4GB搭載を通常動作、2GB相当を短縮動作の検証目標とし、iPhone 12以降は暫定の実機検証目安である。機種・ヒントだけで拒否せず、物理端末の動作確認とは区別する。

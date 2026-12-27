@@ -174,4 +174,57 @@ assert.deepEqual(events,[["fp32","original"],["context",2048]]);
 """)
             subprocess.run(['node',str(root/'test.mjs')],check=True)
 
+
+
+class InferenceRamBudget(unittest.TestCase):
+    def test_model_specific_context_allocation_and_unknown_runtime(self):
+        from scripts.workshop_benchmark import inference_ram_budget, attention_kv_bytes_per_token
+        # Qwen2.5-0.5B dense attention: 24 layers, 2 KV heads, 896/14=64,
+        # FP16 K and V are an assumption, not observed Wllama allocation.
+        per_token = attention_kv_bytes_per_token(24, 2, 64)
+        self.assertEqual(per_token, 12288)
+        params = dict(prompt_tokens=1349, token_source="estimated", template_tokens=32,
+                      output_tokens=128, context_tokens=2048, weight_bytes=491400032,
+                      kv_bytes_per_token=per_token, available_bytes=8_000_000_000,
+                      available_source="device_spec")
+        full = inference_ram_budget(**params)
+        self.assertEqual(full["kv_payload_bytes"], 24 * 2**20)
+        self.assertIsNone(full["estimated_required_ram_bytes"])
+        self.assertEqual(full["ram_status"], "unverified")
+        short = inference_ram_budget(**dict(params, prompt_tokens=100))
+        self.assertEqual(short["kv_payload_bytes"], full["kv_payload_bytes"])
+        half = inference_ram_budget(**dict(params, prompt_tokens=100, context_tokens=1024))
+        self.assertEqual(half["kv_payload_bytes"], 12 * 2**20)
+        self.assertEqual(half["context_status"], "estimated_fits")
+        self.assertEqual(inference_ram_budget(**dict(params, context_tokens=1024))["context_status"], "estimated_overflow")
+        # Hybrid Qwen3.5 has six full-attention layers with the remaining state
+        # deliberately counted separately in runtime overhead; it is not 24 dense layers.
+        self.assertEqual(attention_kv_bytes_per_token(6, 2, 256), 12288)
+
+    def test_calibrated_overhead_requires_scope_and_distinct_observations(self):
+        from scripts.workshop_benchmark import context_overhead_profile, inference_ram_budget
+        # Synthetic arithmetic checks: these are NOT measured Pixel or model data.
+        weight, slope = 500_000_000, 12_288
+        samples = [{"status": "measured", "scope": "synthetic-fixture",
+                    "context_tokens": ctx, "peak_bytes": weight + ctx * slope + overhead}
+                   for ctx, overhead in ((1024, 200_000_000), (2048, 210_000_000))]
+        profile = context_overhead_profile(samples, weight_bytes=weight, kv_bytes_per_token=slope)
+        self.assertEqual(profile["observed_overhead_max_bytes"], 210_000_000)
+        kwargs = dict(prompt_tokens=128, token_source="estimated", template_tokens=32, output_tokens=64,
+                      context_tokens=1536, weight_bytes=weight, kv_bytes_per_token=slope,
+                      runtime_overhead_bytes=profile["observed_overhead_max_bytes"], safety_margin_bytes=20_000_000)
+        bounded = inference_ram_budget(**kwargs, available_bytes=1_000_000_000, available_source="measured_allocatable")
+        self.assertEqual(bounded["estimated_required_ram_bytes"], 748874368)
+        self.assertEqual(bounded["ram_status"], "estimated_within_budget")
+        self.assertEqual(inference_ram_budget(**kwargs, available_bytes=700_000_000,
+                         available_source="browser_hint")["ram_status"], "unverified")
+        self.assertEqual(inference_ram_budget(**kwargs, available_bytes=700_000_000,
+                         available_source="measured_allocatable")["ram_status"], "estimated_over_budget")
+        for invalid in ([samples[0]], [samples[0], dict(samples[1], scope="different")],
+                        [samples[0], dict(samples[1], status="not_measured")]):
+            with self.assertRaises(ValueError):
+                context_overhead_profile(invalid, weight_bytes=weight, kv_bytes_per_token=slope)
+        with self.assertRaises(ValueError):
+            inference_ram_budget(**dict(kwargs, prompt_tokens=True))
+
 if __name__=='__main__':unittest.main()

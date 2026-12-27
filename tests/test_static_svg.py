@@ -336,6 +336,14 @@ def test_static_svg_stacks_heatmap_text_and_markup():
     lines = [(t.text, t.get("font-weight")) for t in root.iter(_SVG + "text")]
     assert ("一行目", None) in lines and ("二行目 > 0", "bold") in lines and ("S1", "bold") in lines
     assert any(r.get("stroke") == "#2a78d6" for r in root.iter(_SVG + "rect"))  # the annotation's box
+    # 🖍️ a part of a line in <b> is that run alone in bold (plotly's markup), the rest of the line as it was
+    part = go.Figure(go.Scatter(x=[0], y=[0]))
+    part.update_layout(title="速さ (<b>m/s</b>) &amp; 向き", xaxis_title="<b>全部</b>")
+    texts = {"".join(t.itertext()): t for t in _svg_tree(part).iter(_SVG + "text")}
+    run = texts["速さ (m/s) & 向き"]
+    assert run.get("font-weight") is None and run.text == "速さ (" and [(c.text, c.get("font-weight"), c.tail) for c in run] == [
+        ("m/s", "bold", ") & 向き")]
+    assert texts["全部"].get("font-weight") == "bold" and not list(texts["全部"])
 
 
 @pytest.mark.skipif(importlib.util.find_spec("plotly") is None, reason="plotly is a reference only, not installed")

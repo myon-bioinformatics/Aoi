@@ -965,8 +965,11 @@ class AxisContractTests(unittest.TestCase):
         self.assertEqual(spec["layout"]["yaxis"]["autorange"], "reversed")
         self.assertEqual(spec["layout"]["xaxis"]["type"], "linear")
         self.assertEqual(spec["layout"]["xaxis"]["range"], [-0.5, 7])
+        # 🖍️ the declared unit stands out in the drawing (plotly's <b>, the same run bold in the static SVG) and reads plain in the text
+        self.assertEqual(spec["layout"]["xaxis"]["title"]["text"], "位置 (<b>m</b>)")
         self.assertIn("位置 (m)", figure_fence_text(source))
-        self.assertIn("位置 (m)", figure_svg(spec).decode())
+        self.assertNotIn("<b>", figure_fence_text(source))
+        self.assertIn('位置 (<tspan font-weight="bold">m</tspan>)</text>', figure_svg(spec).decode())
         with self.assertRaises(ValueError):
             matrix_figure(**dict(args, matrix_order="yx"))
 

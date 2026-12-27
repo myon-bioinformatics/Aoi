@@ -1328,7 +1328,7 @@
       "import_sites": 8
     },
     "pytest": {
-      "attribute_uses": 1983,
+      "attribute_uses": 1987,
       "attributes": {
         "ExitCode.OK": 6,
         "ExitCode.TESTS_FAILED": 3,
@@ -1339,11 +1339,11 @@
         "fixture": 57,
         "hookimpl": 1,
         "importorskip": 9,
-        "mark.parametrize": 417,
+        "mark.parametrize": 419,
         "mark.skipif": 22,
         "mark.usefixtures": 3,
         "param": 1,
-        "raises": 862,
+        "raises": 864,
         "skip": 8
       },
       "by_tree": {
@@ -1375,19 +1375,19 @@
           "import_sites": 11
         },
         "dragowing": {
-          "attribute_uses": 131,
+          "attribute_uses": 135,
           "attributes": {
             "UsageError": 3,
             "approx": 1,
             "fixture": 7,
             "importorskip": 1,
-            "mark.parametrize": 30,
+            "mark.parametrize": 32,
             "mark.skipif": 12,
-            "raises": 77
+            "raises": 79
           },
           "dynamic_import_sites": 0,
-          "files": 17,
-          "import_sites": 21
+          "files": 18,
+          "import_sites": 22
         },
         "nagoyaction": {
           "attribute_uses": 198,
@@ -1502,8 +1502,8 @@
       ],
       "distinct_attributes": 15,
       "dynamic_import_sites": 1,
-      "files": 124,
-      "import_sites": 130
+      "files": 125,
+      "import_sites": 131
     },
     "selectolax": {
       "attribute_uses": 11,
@@ -2127,6 +2127,17 @@
       },
       "dynamic_lines": [],
       "file": "dragowing/tests/test_heatmap_page.py",
+      "import_sites": 1,
+      "package": "pytest",
+      "tree": "dragowing"
+    },
+    {
+      "attributes": {
+        "mark.parametrize": 2,
+        "raises": 2
+      },
+      "dynamic_lines": [],
+      "file": "dragowing/tests/test_icon_svg.py",
       "import_sites": 1,
       "package": "pytest",
       "tree": "dragowing"

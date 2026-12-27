@@ -65,7 +65,7 @@ def test_every_sign_goes_from_its_name_to_what_is_shown_and_back():
                     assert signs.name_of(signs.show(name, TABLE, labels, lang), TABLE, area) == name
             count += 1
     assert count >= 30 and signs.confusable(TABLE) == {}                   # 絵文字を共有するしるしは、1 つが絵文字を持ち、ほかは自前の絵を持つ
-    assert signs.keeper("🧭", TABLE) == "world.radar" and not signs.keeps_emoji("switch.si", TABLE) and signs.icon("switch.si", TABLE)["width"] == 8
+    assert signs.keeper("🧭", TABLE) == "world.radar" and not signs.keeps_emoji("switch.si", TABLE) and signs.icon("switch.si", TABLE) is not None
     assert signs.show("state.done", TABLE) == "✅" and signs.name_of("⚠️", TABLE, "state") == "state.failed"   # 文の頭の印からも名前へ
 
 

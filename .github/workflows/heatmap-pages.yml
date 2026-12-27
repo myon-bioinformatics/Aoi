@@ -49,6 +49,7 @@ jobs:
             /btk.py
             /btklib/
             /vendor/cli_args.py
+            /vendor/toon_format/
             /pyproject.toml
             /uv.lock
             /ci/apt-fonts.txt

@@ -46,9 +46,9 @@ Fictional products with a known truth, 1992-2024, written to a separate file. `c
 | M2 | stepwise_pieces | 30 - 2 * floor(t / 6) | 10 | steps in the piece count |
 | M3 | accelerating | 30 | 10 * exp(-0.002 t^2) | the slide speeds up and enters the zone |
 | M4 | pieces_nonmonotone | 30 + 3 * (floor(t / 8) mod 2) | 10 * exp(-0.015 t) | pieces alone say "no shrink"; the total says otherwise |
-| M5 | price_fixed_quantity_down | 30 | 10 * exp(-0.02 t) | price held at 300; the unit price rises |
+| M5 | price_fixed_quantity_down | 30 | 10 * exp(-0.02 t) | price held at 300 JPY per bag; the unit price rises |
 | M6 | growth_impossible | 30 | 10 * exp(0.01 t) | the content grows: not a shrinking product |
-| M7 | hits_zero_nonexistent | 30 | 10 * (1 - t / 32) | the weight reaches exactly 0 in the last year |
+| M7 | hits_zero_nonexistent | 30 | 10 * (1 - t / 32) | the weight reaches exactly 0 g in the last year |
 | M8 | rounded_noisy_sparse | 30 | M1 with noise 0.05 in log, rounded to 0.5 g | only 4 points (1992, 2002, 2012, 2024): insufficient |
 
 `t = year - 1992`. M8 is the only pattern with randomness (`random.Random(20261024 + 7)`).

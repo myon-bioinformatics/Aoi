@@ -32,10 +32,13 @@ names:
   "⚙": gear
   "⚠": warning
   "⚾": baseball
+  "⛔": no entry
   "✅": check mark button
   "✉": envelope
+  "✖": multiply
   "✨": sparkles
   "❌": cross mark
+  "❓": red question mark
   "❗": red exclamation mark
   "❤": red heart
   "❤‍🔥": heart on fire
@@ -73,6 +76,7 @@ names:
   "🎴": flower playing cards
   "🎸": guitar
   "🏃": person running
+  "🏆": trophy
   "🏗": building construction
   "🏘": houses
   "🏝": desert island
@@ -85,9 +89,12 @@ names:
   "🏴󠁧󠁢󠁳󠁣󠁴󠁿": flag Scotland
   "🏷": label
   "🏺": amphora
+  "🐉": dragon
   "🐍": snake
+  "🐙": octopus
   "🐛": bug
   "🐞": lady beetle
+  "👀": eyes
   "👆": backhand index pointing up
   "👋": waving hand
   "👍🏻": "thumbs up: light skin tone"
@@ -107,6 +114,7 @@ names:
   "💬": speech balloon
   "💻": laptop
   "💾": floppy disk
+  "📂": open file folder
   "📃": page with curl
   "📄": page facing up
   "📈": chart increasing
@@ -206,12 +214,43 @@ names:
   "🗺": world map
   "🗾": map of Japan
   "😀": grinning face
+  "😂": face with tears of joy
+  "😃": grinning face with big eyes
+  "😄": grinning face with smiling eyes
   "😅": grinning face with sweat
+  "😇": smiling face with halo
   "😈": smiling face with horns
+  "😉": winking face
   "😊": smiling face with smiling eyes
+  "😋": face savoring food
+  "😌": relieved face
+  "😍": smiling face with heart-eyes
   "😎": smiling face with sunglasses
   "😏": smirking face
+  "😐": neutral face
+  "😒": unamused face
+  "😔": pensive face
+  "😘": face blowing a kiss
+  "😜": winking face with tongue
+  "😟": worried face
+  "😢": crying face
+  "😤": face with steam from nose
+  "😩": weary face
+  "😬": grimacing face
+  "😭": loudly crying face
+  "😮‍💨": face exhaling
+  "😱": face screaming in fear
+  "😲": astonished face
+  "😳": flushed face
+  "😴": sleeping face
+  "😵": face with crossed-out eyes
+  "😶": face without mouth
+  "😷": face with medical mask
+  "😺": grinning cat
+  "🙁": slightly frowning face
   "🙂": slightly smiling face
+  "🙃": upside-down face
+  "🙄": face with rolling eyes
   "🙈": see-no-evil monkey
   "🚀": rocket
   "🚂": locomotive
@@ -221,8 +260,11 @@ names:
   "🚧": construction
   "🚨": police car light
   "🚩": triangular flag
+  "🚪": door
   "🚫": prohibited
   "🚶": person walking
+  "🛖": hut
+  "🛗": elevator
   "🛝": playground slide
   "🛠": hammer and wrench
   "🛡": shield
@@ -240,14 +282,36 @@ names:
   "🟩": green square
   "🟪": purple square
   "🟫": brown square
+  "🤐": zipper-mouth face
+  "🤒": face with thermometer
+  "🤓": nerd face
+  "🤔": thinking face
   "🤖": robot
+  "🤗": smiling face with open hands
   "🤝": handshake
+  "🤠": cowboy hat face
+  "🤥": lying face
+  "🤧": sneezing face
+  "🤩": star-struck
+  "🤪": zany face
+  "🤫": shushing face
+  "🤭": face with hand over mouth
+  "🤯": exploding head
   "🤲": palms up together
+  "🤴": prince
   "🥅": goal net
   "🥇": 1st place medal
   "🥋": martial arts uniform
   "🥐": croissant
   "🥧": pie
+  "🥰": smiling face with hearts
+  "🥱": yawning face
+  "🥲": smiling face with tear
+  "🥳": partying face
+  "🥵": hot face
+  "🥶": cold face
+  "🥸": disguised face
+  "🥺": pleading face
   "🥽": goggles
   "🦄": unicorn
   "🦻": ear with hearing aid
@@ -292,5 +356,7 @@ names:
   "🪪": identification card
   "🪯": khanda
   "🪵": wood
+  "🫠": melting face
   "🫡": saluting face
+  "🫣": face with peeking eye
   "🫨": shaking face

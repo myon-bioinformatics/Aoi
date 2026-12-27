@@ -18,6 +18,11 @@ on:
       - 'cycles/c001-chunichi/**/pipeline.toml'
       - 'cycles/c001-chunichi/pipeline.toml'
       - 'tests/test_canonical_package_integration.py'
+      - 'research/math_replay.py'
+      - 'research/math_replay.md'
+      - 'funclib/**'
+      - 'triglib/**'
+      - 'pythdragoras/**'
       - 'tests/test_portfolio_gradio.py'
       - 'tests/test_quarter_turn_tile.py'
       - 'tests/test_aoi_cli_args.py'
@@ -105,9 +110,25 @@ jobs:
             ontolib/graph_algorithms.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Check out reviewed SSIS mathematical replay provider
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/SciSeqInfSuites
+          ref: 68c3aa5d1cd327a62955dae5432859454fff9fe8 # 📌 reviewed Ising and Metropolis primitives
+          path: .test-deps/math-replay-ssis
+          sparse-checkout: |
+            ssislib/__init__.py
+            ssislib/ising_chain_reference.py
+            ssislib/kinetic_theory_reference.py
+            ssislib/vacuum_validation.py
+            ssislib/optimization_primitives.py
+            ssislib/exam_science_common.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Verify canonical package integration
         env:
           AOI_GRAPH_REPLAY_ONTO_ROOT: ${{ github.workspace }}/.test-deps/graph-replay-onto
+          AOI_MATH_REPLAY_SSIS_ROOT: ${{ github.workspace }}/.test-deps/math-replay-ssis
         run: python -S -m unittest discover -s tests -p test_canonical_package_integration.py -v
 
       # One real browser run, not a second matrix or a PSWB-local Gradio lane.

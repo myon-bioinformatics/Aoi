@@ -47,3 +47,21 @@ By default all Cartesian scatter geometry stays clipped to its own plot area. An
 - `test_static_svg_matches_plotly_figure_json` compares `to_dict()["data"]` with plotly.py for each trace type when plotly is installed. plotly is a reference only and is not installed by default, so the test is skipped there.
 - `test_static_svg_subplots_and_scaleanchor` / `test_static_svg_stacks_heatmap_text_and_markup`: two plot areas side by side by `domain`, one unit equal on both axes with `scaleanchor`, `template={}` look, stacked bars on top of each other with `categoryarray` and reversed order, `marker.line`, heatmap cell text in a contrasting colour and `xgap`, `tickvals` / `ticktext`, `<br>` / `<b>` / entities, an annotation box. DRAgoWing's four NPB figures (trajectory subplots, team × year heatmap, condition overlap grid, stacked breakdown) were drawn with it before switching DRAgoWing's SVG export from Chrome.
 - `test_stdlib_min_stand_ins_import_only_the_standard_library` runs the file with nothing installed.
+
+## Small pictures: pixel grids and icons
+
+Drawing an SVG is DRAgoWing's, also for a picture that is not a chart. Two functions take a shape its owner gives and write the SVG:
+
+| Function | Takes | Writes |
+|---|---|---|
+| `pixel_grid_svg(grid, scale=1)` | Ironmate's pixel grid (`ironmate-pixel-grid/1`: `width`, `height`, `colors` as `#RRGGBBAA`, `pixels`) | one 1 x 1 `<rect>` a cell, `viewBox` in cells, `scale` (1 to 16) times as large; what Ironmate's browser tools write for the same grid |
+| `icon_svg(icon, size=24)` | an outline (`taxontoy-icon-path/1`: `size` of its view box, `fill`, path data `d`) or a square pixel grid | the icon `size` px square (8 to 512) |
+
+```python
+import dragowing
+draw = dragowing.static_svg()
+draw.icon_svg(emoji_signs.icon("switch.warm", table))     # TaxOntOy's sign → <svg …><path …/></svg>
+draw.pixel_grid_svg(grid, 6)                               # dot art, 6 px a cell
+```
+
+The shapes stay their owners' (TaxOntOy says which sign has which icon; Ironmate and PySaiyanWeBoo own the grid's schema, its checks, resizing and PNG). The functions refuse what is not that shape with `ValueError`, and the markup holds only numbers, colours and path letters. `pixel_grid_svg` came from PySaiyanWeBoo (`pswlib.pixel_grid.pixel_grid_svg`, removed there); its output is unchanged byte for byte. Verified by `tests/test_icon_svg.py`.

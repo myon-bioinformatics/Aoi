@@ -51,7 +51,7 @@ Aoi は恒等式と stdlib `--check` の所有者。閉形式の所有者は SSI
 |---|---|
 | PRI1 | \(F = k q_1 q_2 / r^2\)、\(k = 1/(4\pi\varepsilon_0)\)。異符号は引力。\(E = V/r\) |
 | PRI2 | 直線電流 \(B = \mu_0 I /(2\pi r)\)。長いソレノイド \(B = \mu_0 n I\) |
-| PRI3 | オームとその逆。直列は和。並列は \(1/R = \sum 1/R_i\)。三点 KCL/KVL 残差 0。線形代数は kirchhoff-linear |
+| PRI3 | オームとその逆。直列は和。並列は \(1/R = \sum 1/R_i\)。三点 KCL/KVL 残差 0 A / 0 V。線形代数は kirchhoff-linear |
 | PRI4 | \(PV = nRT\)。\(\Delta U = Q - W\)。等温 \(\Delta U = 0\)、\(Q = W = nRT\ln(V_2/V_1)\)。断熱 \(Q = 0\)、\(TV^{\gamma-1}\) 一定、\(W = -\Delta U\) |
 | PRI5 | \(\sqrt{\gamma RT/M} = \sqrt{\gamma P/\rho}\)（\(\rho = PM/(RT)\)） |
 | PRI6 | \(F_b = \rho V g\)。浮体の沈み込み率 \(\rho_\text{object}/\rho_\text{fluid}\)。その体積で重量 = 浮力 |
@@ -76,4 +76,4 @@ python3 -S research/physics_root_math.py \
 
 終了コード 0 = 事前登録の命題がすべて通った。1 = どれかが外れた。
 
-追記（2026-12-27）: 単位が抜けていた数字に、単位だけを足した（定数 5 つ）。値・命題・判定の基準は変えていない。
+追記（2026-12-27）: 単位が抜けていた数字に、単位だけを足した（定数 5 つ、PRI3 の残差 0 に A と V）。値・命題・判定の基準は変えていない。

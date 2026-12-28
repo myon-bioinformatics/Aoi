@@ -1270,16 +1270,19 @@ print(json.dumps({"seed": seed, "cases": rows}, sort_keys=True))
 
     def test_modular_coefficient_replay_and_exact_numeric_cache(self):
         """A bounded synthetic gate; MNIST accuracy is a separate recorded observation."""
+        from ci_checks import C004_SOURCES
         report = json.loads(self.run_python("-c", r'''
 import hashlib, json, random, struct, sys, tempfile
 from pathlib import Path
-root, talk = map(Path, sys.argv[1:])
+root, talk = map(Path, sys.argv[1:3])
 sys.path[:0] = [str(talk), str(root/"queryu"), str(root/"sakanalytics")]
 from RulePeerCodec import numeric_rows
+import talkcompress
 from sakalib.league_laboratory import confusion
 import queryu
 cccc, toon = queryu._cccc(), queryu.json_structure()
 assert Path(numeric_rows.__file__).resolve() == talk/"RulePeerCodec/numeric_rows.py"
+assert Path(talkcompress.__file__).resolve() == talk/"talkcompress.py"
 assert Path(cccc.__file__).resolve() == root/"queryu/vendor/cacherecycle.py"
 assert Path(toon.__file__).resolve() == root/"queryu/vendor/json_structure.py"
 
@@ -1298,10 +1301,6 @@ assert obs["scope"] == "previous_cpu_replay_not_ci" and obs["production_approved
 start, count = config["exponent_first"], config["exponent_count"]
 mod = 1 << config["word_bits"]
 
-def expand(seed):
-    return [[(pow(b,e,mod)+mod//2)%mod-mod//2 for b in seed]
-            for e in range(start,start+count)]
-
 def raw(rows):
     return b"".join(struct.pack("<q", v) for row in rows for v in row)
 
@@ -1310,24 +1309,18 @@ def reference(seed):
     return b"".join(struct.pack("<Q", (b**e)&(mod-1))
                     for e in range(start,start+count) for b in seed)
 
-# Finite column recognition is a test-only candidate, not a new codec.
-lookup = {}
-for b in range(256):
-    lookup.setdefault(tuple(row[0] for row in expand([b])), b)
-
-def recognize(matrix):
-    columns = list(zip(*matrix, strict=True))
-    return [lookup[col] for col in columns] if all(col in lookup for col in columns) else None
+options = dict(exponent_first=start, exponent_count=count)
 
 reports = []
 for width in config["widths"]:
     pattern = config["seed_pattern"]
     seed = [pattern[i % len(pattern)] for i in range(width)]
-    matrix = expand(seed)
-    original = raw(matrix)
-    assert original == reference(seed)
-    reconstructed = recognize(matrix)
-    assert reconstructed is not None and raw(expand(reconstructed)) == original
+    original = reference(seed)
+    matrix = [list(row) for row in struct.iter_unpack("<"+"q"*width, original)]
+    assert raw(matrix) == original
+    reconstructed = talkcompress.pack_modular_power_rows(matrix, columns=width, **options)
+    cols, reconstructed_rows = talkcompress.unpack_modular_power_rows(reconstructed, **options)
+    assert cols == width and raw(reconstructed_rows) == original
     assert len(original) == 8*count*width
     changed = [row[:] for row in matrix]
     changed[0][0] ^= 1
@@ -1335,7 +1328,7 @@ for width in config["widths"]:
     arbitrary = [[rng.randrange(-mod//2,mod//2) for _ in seed] for _ in range(count)]
     for label, rows in (("structured", matrix), ("one_bit_changed", changed), ("arbitrary", arbitrary)):
         payload = raw(rows)
-        found = recognize(rows)
+        found = talkcompress.pack_modular_power_rows(rows, columns=width, **options)
         assert (found is not None) == (label == "structured")
         identity = numeric_rows.pack_integer_rows(rows, columns=width)
         columns, decoded = numeric_rows.unpack_integer_rows(identity)
@@ -1346,8 +1339,7 @@ for width in config["widths"]:
                 "source_sha256":sha(payload),"packet_sha256":sha(packet)}).encode()
         candidates = {"identity":identity}
         if found is not None:
-            candidates["modular_seed"] = numeric_rows.pack_integer_rows(
-                [found], columns=width, bits=8, signed=False)
+            candidates["modular_seed"] = found
         measurements = {}
         with tempfile.TemporaryDirectory() as directory:
             cache = cccc.BinaryCache(Path(directory))
@@ -1361,8 +1353,11 @@ for width in config["widths"]:
                 evidence = toon.parse_toon(meta.decode())
                 assert evidence["source_sha256"] == sha(payload)
                 assert evidence["packet_sha256"] == sha(packet)
-                cols, values = numeric_rows.unpack_integer_rows(cache[sha(packet)])
-                restored = raw(expand(values[0])) if method=="modular_seed" else raw(values)
+                if method == "modular_seed":
+                    cols, values = talkcompress.unpack_modular_power_rows(cache[sha(packet)], **options)
+                else:
+                    cols, values = numeric_rows.unpack_integer_rows(cache[sha(packet)])
+                restored = raw(values)
                 assert cols == width and restored == payload
                 try:
                     cache.restore_verified(sha(packet),sha256=sha(b"wrong"),size=len(packet))
@@ -1371,7 +1366,10 @@ for width in config["widths"]:
                 else:
                     raise AssertionError("wrong independent digest accepted")
                 try:
-                    numeric_rows.unpack_integer_rows(packet[:-1])
+                    if method == "modular_seed":
+                        talkcompress.unpack_modular_power_rows(packet[:-1], **options)
+                    else:
+                        numeric_rows.unpack_integer_rows(packet[:-1])
                 except ValueError:
                     pass
                 else:
@@ -1396,6 +1394,22 @@ assert a["correct"]==both+first and b["correct"]==both+second
 assert p["same_wrong"]+p["different_wrong"]==wrong
 assert all(m["matrix_bytes"]==m["columns"]*count*8 and m["seed_bytes"]==m["columns"]
            for m in obs["models"])
+# The second recorded independent CPU replay used the exact merged provider.
+# CI validates its bindings and paired arithmetic; images are not CI inputs.
+strict = record["fixed_provider_replay"]
+assert strict["scope"] == "fixed_provider_labelled_cpu_replay_not_ci"
+assert strict["samples"] == n
+assert sha(Path(numeric_rows.__file__).read_bytes()) == strict["numeric_rows_sha256"]
+assert sha(Path(talkcompress.__file__).read_bytes()) == strict["facade_sha256"]
+assert strict["revision"] == sys.argv[3]
+assert strict["packet_header_bytes"] == 14 and strict["raw_digest_receipt_bytes"] == 32
+for prior, observed in zip(obs["models"], strict["models"], strict=True):
+    assert all(prior[key] == observed[key] for key in
+               ("source_bytes","matrix_sha256","prediction_sha256","correct"))
+    assert observed["packet_bytes"] == prior["seed_bytes"] + strict["packet_header_bytes"]
+    assert strict["raw_digest_receipt_bytes"] < observed["ccz_raw_sha_receipt_bytes"] < prior["canonical_ccz_receipt_bytes"]
+assert strict["paired"] == {"both_correct":both,"agreement":both+p["same_wrong"],
+                             "same_wrong":p["same_wrong"]}
 # Actual provider's confusion metrics: agreeing wrong classifications are
 # false accepts; disagreement with a correct first/second label is not proof
 # of a bad input. Use a tiny labelled synthetic cohort, not the MNIST data.
@@ -1410,7 +1424,7 @@ assert result["precision"] == .5
 print(json.dumps({"cases":reports,"observed_only":{"agreement":both+p["same_wrong"],
     "false_accept":p["same_wrong"],"at_least_one_wrong":n-both},
     "production_approved":False},allow_nan=False))
-''', str(ROOT), str(self.talk_root)))
+''', str(ROOT), str(self.talk_root), C004_SOURCES["TALK"][1]))
         self.assertEqual(len(report["cases"]), 6)
         self.assertEqual(report["observed_only"], {
             "agreement": 9547, "false_accept": 223, "at_least_one_wrong": 676})

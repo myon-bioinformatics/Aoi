@@ -1221,8 +1221,8 @@
             "element_appearance.studio_inspector_html": 1
           },
           "dynamic_import_sites": 0,
-          "files": 2,
-          "import_sites": 4
+          "files": 3,
+          "import_sites": 11
         },
         "tests": {
           "attribute_uses": 0,
@@ -1235,8 +1235,8 @@
       "declared": [],
       "distinct_attributes": 4,
       "dynamic_import_sites": 0,
-      "files": 3,
-      "import_sites": 6
+      "files": 4,
+      "import_sites": 13
     },
     "pycountry": {
       "attribute_uses": 1,
@@ -1261,50 +1261,11 @@
       "import_sites": 2
     },
     "pysaiyanweboo": {
-      "attribute_uses": 36,
+      "attribute_uses": 1,
       "attributes": {
-        "CANDIDATE_THEMES": 1,
-        "add_back_nav": 1,
-        "bundle_css": 1,
-        "card": 6,
-        "checkbox": 1,
-        "core_css": 4,
-        "css_source": 3,
-        "js_source": 4,
-        "module_script": 5,
-        "render_document": 2,
-        "scroll_html": 3,
-        "select": 1,
-        "stat_tiles": 1,
-        "table": 1,
-        "theme_switch_html": 1,
-        "views_html": 1
+        "render_document": 1
       },
       "by_tree": {
-        "dragowing": {
-          "attribute_uses": 35,
-          "attributes": {
-            "CANDIDATE_THEMES": 1,
-            "add_back_nav": 1,
-            "bundle_css": 1,
-            "card": 6,
-            "checkbox": 1,
-            "core_css": 4,
-            "css_source": 3,
-            "js_source": 4,
-            "module_script": 5,
-            "render_document": 1,
-            "scroll_html": 3,
-            "select": 1,
-            "stat_tiles": 1,
-            "table": 1,
-            "theme_switch_html": 1,
-            "views_html": 1
-          },
-          "dynamic_import_sites": 0,
-          "files": 3,
-          "import_sites": 7
-        },
         "tests": {
           "attribute_uses": 1,
           "attributes": {
@@ -1322,10 +1283,10 @@
           "name": "pysaiyanweboo"
         }
       ],
-      "distinct_attributes": 16,
+      "distinct_attributes": 1,
       "dynamic_import_sites": 0,
-      "files": 4,
-      "import_sites": 8
+      "files": 1,
+      "import_sites": 1
     },
     "pytest": {
       "attribute_uses": 1987,
@@ -1922,24 +1883,8 @@
       },
       "dynamic_lines": [],
       "file": "dragowing/scripts/build_heatmap_page.py",
-      "import_sites": 1,
+      "import_sites": 2,
       "package": "pswlib",
-      "tree": "dragowing"
-    },
-    {
-      "attributes": {
-        "bundle_css": 1,
-        "css_source": 1,
-        "js_source": 1,
-        "module_script": 2,
-        "select": 1,
-        "stat_tiles": 1,
-        "theme_switch_html": 1
-      },
-      "dynamic_lines": [],
-      "file": "dragowing/scripts/build_heatmap_page.py",
-      "import_sites": 1,
-      "package": "pysaiyanweboo",
       "tree": "dragowing"
     },
     {
@@ -2017,27 +1962,8 @@
       "attributes": {},
       "dynamic_lines": [],
       "file": "dragowing/tests/graph_browser_fixture.py",
-      "import_sites": 3,
+      "import_sites": 7,
       "package": "pswlib",
-      "tree": "dragowing"
-    },
-    {
-      "attributes": {
-        "CANDIDATE_THEMES": 1,
-        "card": 6,
-        "checkbox": 1,
-        "core_css": 4,
-        "css_source": 2,
-        "js_source": 3,
-        "module_script": 3,
-        "render_document": 1,
-        "scroll_html": 3,
-        "table": 1
-      },
-      "dynamic_lines": [],
-      "file": "dragowing/tests/graph_browser_fixture.py",
-      "import_sites": 4,
-      "package": "pysaiyanweboo",
       "tree": "dragowing"
     },
     {
@@ -2109,14 +2035,11 @@
       "tree": "dragowing"
     },
     {
-      "attributes": {
-        "add_back_nav": 1,
-        "views_html": 1
-      },
+      "attributes": {},
       "dynamic_lines": [],
       "file": "dragowing/tests/test_heatmap_page.py",
       "import_sites": 2,
-      "package": "pysaiyanweboo",
+      "package": "pswlib",
       "tree": "dragowing"
     },
     {

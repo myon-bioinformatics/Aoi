@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT)]
-import pysaiyanweboo as ui  # noqa: E402  (📦 the pinned PySaiyanWeBoo)
+from pswlib import bundles as bundleslib, forms as formslib, shared as sharedlib, sources as sourceslib, theme as themelib  # noqa: E402  (📦 the pinned PySaiyanWeBoo)
 from pswlib.element_appearance import (  # noqa: E402
     element_appearance_client_js, element_appearance_controls_css,
     element_appearance_controls_html, studio_inspector_html,
@@ -1286,7 +1286,7 @@ SCRIPT = r"""(() => {
 
 def page() -> str:
     """The whole page: PySaiyanWeBoo's sheet, theme switch, stat tiles and modules around the heatmap's own markup and script."""
-    css = ui.bundle_css(theme="modern", extra_css="".join(ui.css_source(name) for name in (
+    css = bundleslib.bundle_css(theme="modern", extra_css="".join(sourceslib.css_source(name) for name in (
         "themes/github-like.css", "themes/terminal.css", "scroll.css", "records.css", "studio.css")) + HEATMAP_CSS
         + element_appearance_controls_css(host_selector='[data-studio-inspector="table-studio"]'))
     appearance = element_appearance_controls_html(
@@ -1324,9 +1324,9 @@ def page() -> str:
 </select>
 <pre id="table-intermediate-view" tabindex="0" data-chrome-copy="表の中間データ" hidden></pre>"""
     inspector = studio_inspector_html(scope="table-studio", appearance_html=appearance, intermediate_html=matrix_input + intermediate)
-    stats = ui.stat_tiles((("サイズ", "—", "行 × 列"), ("色範囲", "—", "zmin – zmax"), ("平均 / 中央値", "—", "有限値のみ"),
+    stats = formslib.stat_tiles((("サイズ", "—", "行 × 列"), ("色範囲", "—", "zmin – zmax"), ("平均 / 中央値", "—", "有限値のみ"),
                            ("欠測 (null)", "—", "透明セル")))
-    modules = "".join(ui.module_script(ui.js_source(name) + (
+    modules = "".join(sharedlib.module_script(sourceslib.js_source(name) + (
         f"\nObject.assign(globalThis.PySaiyanWeBoo ??= {{}}, {{ {', '.join(names)} }});\n" if names else "")) for name, names in MODULES)
     ironmate = ROOT / "vendor" / "ironmate" / "ironlib"
     sources = {f"ironlib/{file}": (ironmate / file).read_text(encoding="utf-8")
@@ -1343,17 +1343,17 @@ def page() -> str:
               "formulas": json.dumps({"z": [[2, "=A1*3", None], [4, 5, "=SUM(A1:B2)"]], "x": ["朝", "昼", "夜"], "y": ["月", "火"]},
                                      ensure_ascii=False, indent=2),
               "kuku": json.dumps(kuku, ensure_ascii=False)}
-    library = ('<p class="library-picker">' + ui.select((("empty", "🧮 空の表（2×3）"), ("formulas", "🧮 数式の例（朝・昼・夜）"),
+    library = ('<p class="library-picker">' + formslib.select((("empty", "🧮 空の表（2×3）"), ("formulas", "🧮 数式の例（朝・昼・夜）"),
                                                         ("kuku", "✖️ 九九（9×9）")), id="table-library", label="📚 ライブラリから選択")
                + '</p><script type="application/json" id="table-library-tables">'
                + json.dumps(tables, ensure_ascii=False).replace("<", r"\u003c") + "</script>")
     return (PAGE.replace("__STYLE_CSS__", css)
             .replace("__LIBRARY__", library)
-            .replace("__THEME_SWITCH__", ui.theme_switch_html(control="select", legend="テーマ"))
+            .replace("__THEME_SWITCH__", themelib.theme_switch_html(control="select", legend="テーマ"))
             .replace("__TABLE_INSPECTOR__", inspector)
             .replace("__STATS__", f'<div id="stats" hidden>{stats}</div>')
             .replace("__XLSX_SOURCES__", json.dumps(sources).replace("<", r"\u003c"))
-            .replace("__SCRIPTS__", modules + ui.module_script(element_appearance_client_js() + "\n" + script))
+            .replace("__SCRIPTS__", modules + sharedlib.module_script(element_appearance_client_js() + "\n" + script))
             .replace("__EMPTY_MATRIX__", EMPTY_MATRIX))
 
 

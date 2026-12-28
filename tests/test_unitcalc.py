@@ -1131,6 +1131,42 @@ def test_a_fraction_character_is_one_number_and_a_whole_number_joins_it():
     assert u.answer("2 ½ m")["try"] == ["2½ m"]
 
 
+def test_every_raised_and_lowered_fraction_up_to_two_digits_is_its_exact_value():
+    """¹/₇ から ⁹⁹/₉₉ までの 9,801 通りは、書いたとおりの厳密な分数。整数が前に付けば帯分数で、分子が分母より小さいものだけ。"""
+    raised, lowered = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹"), str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+    written = lambda a, b, slash="/": str(a).translate(raised) + slash + str(b).translate(lowered)
+    reg, metre, rnd = u.Reg(), u.Reg().unit("m").d, random.Random(1229)
+    for a in range(1, 100):
+        for b in range(1, 100):
+            q, _, _ = u.evaluate(written(a, b) + " m", reg)
+            assert (q.m, q.r, q.d) == (F(a, b), 0, metre), (a, b)
+    for _ in range(600):                                                              # 桁数は区切らない。/ の代わりに ⁄（分数の斜線）でも同じ
+        whole, b = rnd.randint(0, 10 ** rnd.randint(1, 6)), rnd.randint(2, 10 ** rnd.randint(1, 5))
+        a, power = rnd.randint(1, b - 1), rnd.randint(-4, 4)
+        text = rnd.choice((str(whole), f"{whole:,}")) + written(a, b, rnd.choice("/⁄∕／"))
+        for line, want in ((text, whole + F(a, b)), ("-%s" % text, -(whole + F(a, b))), ("6/%s" % text, 6 / (whole + F(a, b))), ("%s×10^%d" % (text, power), (whole + F(a, b)) * F(10) ** power)):
+            assert u.evaluate(line, reg)[0].m == want, line
+        improper = str(whole) + written(b + a, b)
+        assert "どこまでが分子か" in u.answer(improper)["error"], improper                # 10²¹/₇ は 10 + ²¹/₇ とも 10²¹ ÷ 7 とも読める
+    assert u.answer("2¹/₇")["mid"] == "15/7" and u.answer("⅟₇")["mid"] == "1/7" and u.answer("¹/₇²")["mid"] == "1/49" and u.answer("4^¹/₂")["mid"] == "2"
+    assert u.answer("10²¹/₇")["try"] == ["10+²¹/₇", "10²¹/7"] and u.answer("2 ¹/₇ m")["try"] == ["2¹/₇ m"]
+    for text in ("x²¹/₇", "(2)¹/₇", "2⁻¹/₇", "2.5¹/₇", "¹/₇2", "¹/₇.5", "¹/₇½", "½¹/₇", "½²/₇", "¹/₇e3", "₇", "m¹/₂"):
+        assert not u.answer(text)["ok"], text
+    for text in ("¹/₀", "⁰/₀", "2¹/₀"):
+        assert u.answer(text)["error"] == "0 で割る", text
+    table = {"symbols": [dict(symbol="q", value="2¹/₇", unit="mg")], "results": [dict(expression="q * ³/₅ = (15/7 * 3/5) mg")]}
+    assert u.calculate(table)["results"][0]["kind"] == "equality"
+
+
+def test_a_rounded_result_shows_its_short_fraction_too():
+    """割り切れない値は小数を丸めて見せるので、短い分数で書けるときは丸めない値も 1 行で出す。書いてあるとおりに打ち直せば同じ値。"""
+    for text, line in (("1/7", "🟰 1/7"), ("⅓ m -> cm", "🟰 (100/3) cm"), ("-²²/₇ kg", "🟰 (-22/7) kg")):
+        assert line in u.answer(text)["lines"], text
+        assert u.answer(line[2:])["si"]["mid"] == u.answer(text)["si"]["mid"]
+    for text in ("1/8", "sqrt(2)", "123456789/987654321"):
+        assert not any(line.startswith("🟰") for line in u.answer(text)["lines"]), text
+
+
 def test_a_power_reads_the_same_whether_raised_named_or_grouped():
     for text, want in (("2¹⁻³", "2^(1-3)"), ("2⁺³", "8"), ("n = 3; 10^-n", "0.001"), ("n = 2; (3 m)^n", "9 m^2"), ("5 s⁻¹", "5 s^-1")):
         assert u.answer(text)["mid"] == u.answer(want)["mid"] and u.answer(text)["dim"] == u.answer(want)["dim"], text

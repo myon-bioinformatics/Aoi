@@ -222,11 +222,12 @@ def test_cli_watchdog_also_bounds_snapshot(research, tmp_path, enabled):
 
 @pytest.mark.parametrize("sig", [15, 2])
 def test_cli_signals_do_not_orphan_worker(research, tmp_path, enabled, sig):
+    # Publish the PID only after the file is fully written.
     marker = tmp_path / "pid"
     engine = tmp_path / "slow-worker.py"
     text = (SOURCE / "nagoyalib/worker.py").read_text()
     engine.write_text(text.replace('def snapshot(root, cycle, seed):',
-        f'def snapshot(root, cycle, seed):\n    Path({str(marker)!r}).write_text(str(os.getpid()))\n    time.sleep(30)'))
+        f'def snapshot(root, cycle, seed):\n    Path({str(marker.with_suffix('.tmp'))!r}).write_text(str(os.getpid()))\n    Path({str(marker.with_suffix('.tmp'))!r}).replace(Path({str(marker)!r}))\n    time.sleep(30)'))
     with subprocess.Popen([sys.executable, str(engine), "worker", "--root", str(research),
                             "--cycle", "test", "--seconds", "2", "--state-dir", str(tmp_path / "state")],
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE) as cli:

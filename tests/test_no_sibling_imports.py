@@ -41,8 +41,6 @@ KNOWN_EXCEPTIONS = {
     ("tests/check_heatmap_png.py", "import:btk"),
     ("tests/check_heatmap_png.py", "import:btklib"),
     ("tests/check_heatmap_png.py", "import:playwright"),
-    # The CI-only evidence review uses the same provider's locked pages group.
-    ("tests/graph_browser_fixture.py", "import:pysaiyanweboo"),
     # The line chart's scroll strip is checked under the same host CSS that PySaiyanWeBoo gives a figure.
     ("tests/graph_browser_fixture.py", "import:pswlib"),
     # The declarative CI entry point (scripts/ci_checks.py) runs this repository's own scripts helpers.

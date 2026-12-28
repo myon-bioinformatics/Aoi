@@ -3,7 +3,8 @@
 ## Responsibility and scope
 
 Aoi evaluates a restricted, deterministic coefficient family, not a general
-compressor or an OCR model. For seed byte b and exponent e=11..20, compute
+compressor, OCR model, or physical controller. For seed byte b and the explicit
+consecutive exponents e=11..20 or e=15..17, compute
 b^e modulo 2^64 and interpret the residue as signed two's-complement int64.
 The original little-endian matrix is the integrity target. Distinct seeds
 may give identical columns; original seed/source text is not recovered.
@@ -59,6 +60,23 @@ header. In actual CI, complete synthetic measurements include TOON shape,
 exponent and digest metadata and therefore have separate sizes.
 The reported source lengths exclude final newline, the runtime and the data.
 
+An additional case tests a periodic numeric signal with a 3×21 coefficient
+matrix. The published 103-byte arithmetic source was matched to
+[Lixin Xu's MIT repository README](https://github.com/DavidLXu/revo3-heuristic-learning/blob/02a6f6889383f280f6ab8ff1b3fbbaef496f2983/README.md)
+and [minimal.py](https://github.com/DavidLXu/revo3-heuristic-learning/blob/02a6f6889383f280f6ab8ff1b3fbbaef496f2983/minimal.py).
+Its license identifies the source as MIT and attributes RevoSysID-derived
+assets; the author reports prior optimization (CMA-ES teacher, symbolic
+regression and discrete search), so a short evaluation expression does not
+establish a search-free process. Our local CPU observation executed only
+the numeric expression on a synthetic time namespace. It did not run the
+MuJoCo scene, actuators, physical simulation or real hardware. Neither the
+author's ball-rotation performance nor robustness claim was independently
+tested. Output range has no established device interpretation here.
+The numerical source is not reproduced in this repository. The CI test
+uses the same independently constructed seed pattern as the earlier case,
+not the author's seed. It tests finite, periodic arithmetic, packet recovery
+and strict fallback, not classification accuracy or physical movement.
+
 ```toon
 schema: aoi-modular-coefficient-replay/1
 synthetic:
@@ -68,6 +86,12 @@ synthetic:
   exponent_count: 10
   word_bits: 64
   random_seed: 20261228
+synthetic_periodic:
+  width: 21
+  exponent_first: 15
+  exponent_count: 3
+  omega: 8
+  time_samples: 257
 observation:
   scope: previous_cpu_replay_not_ci
   python: "3.12.16"
@@ -104,6 +128,39 @@ fixed_provider_replay:
     both_correct: 9324
     agreement: 9547
     same_wrong: 223
+periodic_numeric_observation:
+  scope: arithmetic_only_no_native_scene_or_hardware
+  source_repo: DavidLXu/revo3-heuristic-learning
+  source_commit: 02a6f6889383f280f6ab8ff1b3fbbaef496f2983
+  source_blob: 1f5f896f450d010e6d32a7083afa78a75bf30a51
+  source_bytes: 103
+  source_sha256: 74d5aefa45a1ea679c619912fee5794cbc357d137606042abe2f03586105378f
+  scene_blob: 4495856e2f9149b8eb09cffe6097482635a0948f
+  scene_executed: false
+  provider_commit: 1e4cb68238445f55908552771f009a19d69ebcfa
+  numpy: "2.3.5"
+  rows: 3
+  columns: 21
+  exponent_first: 15
+  word_bits: 64
+  matrix_sha256: 8a8d14620cae42f748505f3ac3935c7ae46938cac2da33dceb02a3d35c4a251e
+  matrix_bytes: 504
+  seed_bytes: 21
+  packet_header_bytes: 14
+  raw_zlib6_bytes: 469
+  raw_digest_receipt_bytes: 32
+  cases[2]{representation,packet_bytes,packet_sha256,ccz_digest_total,full_json_receipt_bytes,ccz_full_total}:
+    TNI1,517,98a2c4d6bee22612b955a52ba6a2f94cfcd3d17bbb08215823dbb75f46e792c7,590,294,852
+    TNB1_seed,35,ea27471d3f582fc39fe6967e7d5bbb9d289a4a7a8848daddce37536fff679292,149,300,417
+  observations: 86037
+  time_samples: 4097
+  period_time_units: 0.7853981633974483
+  independent_max_abs_error: 4.440892098500626e-16
+  periodic_max_abs_error: 6.661338147750939e-16
+  sampled_value_sha256: 3284fbfc36285a6404a976c5525327ac0792754763ea87150602e2e00d2d6347
+  packed_replay_bit_exact: true
+  one_bit_change_rejected: true
+  random_matrix_rejected: true
 ```
 
 From the paired counts, agreement accepts 9547/10000, including

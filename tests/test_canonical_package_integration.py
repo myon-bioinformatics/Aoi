@@ -1269,10 +1269,10 @@ print(json.dumps({"seed": seed, "cases": rows}, sort_keys=True))
 
 
     def test_modular_coefficient_replay_and_exact_numeric_cache(self):
-        """A bounded synthetic gate; MNIST accuracy is a separate recorded observation."""
+        """Bounded synthetic gate; source-specific CPU observations are separate."""
         from ci_checks import C004_SOURCES
         report = json.loads(self.run_python("-c", r'''
-import hashlib, json, random, struct, sys, tempfile
+import hashlib, json, math, random, struct, sys, tempfile
 from pathlib import Path
 root, talk = map(Path, sys.argv[1:3])
 sys.path[:0] = [str(talk), str(root/"queryu"), str(root/"sakanalytics")]
@@ -1298,30 +1298,56 @@ assert toon.parse_toon(toon.dump_toon(record)) == record
 config, obs = record["synthetic"], record["observation"]
 assert config["word_bits"] == 64
 assert obs["scope"] == "previous_cpu_replay_not_ci" and obs["production_approved"] is False
-start, count = config["exponent_first"], config["exponent_count"]
+periodic = record["synthetic_periodic"]
 mod = 1 << config["word_bits"]
 
 def raw(rows):
     return b"".join(struct.pack("<q", v) for row in rows for v in row)
 
 # Independent arbitrary-precision power and unsigned low-word packing.
-def reference(seed):
+def reference(seed, start, count):
     return b"".join(struct.pack("<Q", (b**e)&(mod-1))
                     for e in range(start,start+count) for b in seed)
 
-options = dict(exponent_first=start, exponent_count=count)
-
 reports = []
-for width in config["widths"]:
+periodic_error = None
+profiles = [(width, config) for width in config["widths"]] + [(periodic["width"], periodic)]
+for width, profile in profiles:
+    start, count = profile["exponent_first"], profile["exponent_count"]
+    options = dict(exponent_first=start, exponent_count=count)
     pattern = config["seed_pattern"]
     seed = [pattern[i % len(pattern)] for i in range(width)]
-    original = reference(seed)
+    original = reference(seed, start, count)
     matrix = [list(row) for row in struct.iter_unpack("<"+"q"*width, original)]
     assert raw(matrix) == original
     reconstructed = talkcompress.pack_modular_power_rows(matrix, columns=width, **options)
     cols, reconstructed_rows = talkcompress.unpack_modular_power_rows(reconstructed, **options)
     assert cols == width and raw(reconstructed_rows) == original
     assert len(original) == 8*count*width
+    if profile is periodic:
+        # Synthetic time-only signal, no simulator, device, or actuator semantics.
+        # Compare one cycle of restored coefficients with independent DC and
+        # sine/cosine evaluation of the original matrix.
+        omega, samples = periodic["omega"], periodic["time_samples"]
+        assert count == 3 and omega > 0 and samples > 1
+        period = math.tau/omega
+        error = shift_error = 0.0
+        def signal(time, values):
+            t = omega*time
+            return [math.fsum((3*values[0][k], math.sin(t)*values[1][k],
+                               math.cos(t)*values[2][k]))*3e-20 + .5 for k in range(width)]
+        for sample in range(samples):
+            time = period*sample/(samples-1)
+            got = signal(time, reconstructed_rows)
+            want = [.5+3*3e-20*matrix[0][k]+3e-20*matrix[1][k]*math.sin(omega*time)
+                    +3e-20*matrix[2][k]*math.cos(omega*time) for k in range(width)]
+            assert all(math.isfinite(v) for v in got)
+            error = max(error, max(abs(a-b) for a,b in zip(got,want,strict=True)))
+            shift_error = max(shift_error,max(abs(a-b) for a,b in
+                zip(got,signal(time+period,reconstructed_rows),strict=True)))
+        assert error < 2e-15 and shift_error < 2e-15
+        periodic_error = {"samples":samples,"columns":width,"formula_error":error,
+                          "periodic_error":shift_error}
     changed = [row[:] for row in matrix]
     changed[0][0] ^= 1
     rng = random.Random(config["random_seed"] + width)
@@ -1380,10 +1406,12 @@ for width in config["widths"]:
                 assert selected == "identity"
             else:
                 assert selected == "modular_seed" and measurements[selected] < measurements["identity"]
-        reports.append({"width":width,"case":label,"selected":selected,
+        reports.append({"width":width,"exponent_first":start,"exponent_count":count,
+                        "case":label,"selected":selected,
                         "measurements":measurements,"source_sha256":sha(payload)})
 
 # Recompute observed contingency arithmetic, but do NOT claim we reran images.
+count = config["exponent_count"]
 a,b = obs["models"]
 p = obs["paired"]
 n = obs["samples"]
@@ -1410,6 +1438,27 @@ for prior, observed in zip(obs["models"], strict["models"], strict=True):
     assert strict["raw_digest_receipt_bytes"] < observed["ccz_raw_sha_receipt_bytes"] < prior["canonical_ccz_receipt_bytes"]
 assert strict["paired"] == {"both_correct":both,"agreement":both+p["same_wrong"],
                              "same_wrong":p["same_wrong"]}
+# Source-specific periodic observation is distinct from the synthetic CI run.
+# No native scene or actuator test is claimed.
+observed = record["periodic_numeric_observation"]
+assert observed["scope"] == "arithmetic_only_no_native_scene_or_hardware"
+assert observed["scene_executed"] is False and observed["provider_commit"] == strict["revision"]
+assert observed["rows"] == periodic["exponent_count"] and observed["columns"] == periodic["width"]
+assert observed["exponent_first"] == periodic["exponent_first"]
+assert observed["matrix_bytes"] == 8*observed["rows"]*observed["columns"]
+assert observed["packet_header_bytes"] == strict["packet_header_bytes"]
+assert observed["seed_bytes"] == observed["columns"]
+old, candidate = observed["cases"]
+assert old["representation"] == "TNI1" and candidate["representation"] == "TNB1_seed"
+assert candidate["packet_bytes"] == observed["seed_bytes"] + observed["packet_header_bytes"]
+assert candidate["ccz_digest_total"] < old["ccz_digest_total"]
+assert candidate["ccz_full_total"] < old["ccz_full_total"]
+assert all(m["ccz_full_total"] - m["full_json_receipt_bytes"] ==
+           m["ccz_digest_total"] - observed["raw_digest_receipt_bytes"] for m in observed["cases"])
+assert observed["observations"] == observed["time_samples"]*observed["columns"]
+assert observed["packed_replay_bit_exact"] is True
+assert observed["one_bit_change_rejected"] is True and observed["random_matrix_rejected"] is True
+assert periodic_error is not None
 # Actual provider's confusion metrics: agreeing wrong classifications are
 # false accepts; disagreement with a correct first/second label is not proof
 # of a bad input. Use a tiny labelled synthetic cohort, not the MNIST data.
@@ -1421,11 +1470,13 @@ result = confusion(rows,[x==y for x,y in zip(pred1,pred2)],
                    truth=[x==t and y==t for x,y,t in zip(pred1,pred2,truth)])
 assert (result["tp"],result["fp"],result["fn"],result["tn"]) == (1,1,0,3)
 assert result["precision"] == .5
-print(json.dumps({"cases":reports,"observed_only":{"agreement":both+p["same_wrong"],
+print(json.dumps({"cases":reports,"synthetic_periodic":periodic_error,"observed_only":{"agreement":both+p["same_wrong"],
     "false_accept":p["same_wrong"],"at_least_one_wrong":n-both},
     "production_approved":False},allow_nan=False))
 ''', str(ROOT), str(self.talk_root), C004_SOURCES["TALK"][1]))
-        self.assertEqual(len(report["cases"]), 6)
+        self.assertEqual(len(report["cases"]), 9)
+        self.assertEqual(report["synthetic_periodic"]["samples"], 257)
+        self.assertEqual(report["synthetic_periodic"]["columns"], 21)
         self.assertEqual(report["observed_only"], {
             "agreement": 9547, "false_accept": 223, "at_least_one_wrong": 676})
         self.assertFalse(report["production_approved"])

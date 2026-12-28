@@ -22,20 +22,20 @@
     {
       "repository": "myon-bioinformatics/cli_args",
       "ref": "main",
-      "commit": "92e76c7882f021bc30d2e34eacd19b2daf35717d",
+      "commit": "06b78f9986896938339dccec3cc0ff3b4500d69e",
       "source": "cli_args.py",
       "destination": "vendor/cli_args.py",
-      "blob_sha": "f4709bd74940c04a8b73fa17fc5d449eb4b9d44e",
-      "sha256": "6ef3a110bfd688a2f8b167598e54732844f4c151830ddcc7cb98c27c3e2241be"
+      "blob_sha": "83d02330d452ac32b24ea079f69d6eb7dff3fa80",
+      "sha256": "33060cc21f4e9ab959da532ae6f5ad3c8c6d73fe95cecafbdc9ef6cdca9460cb"
     },
     {
       "repository": "myon-bioinformatics/gh_identity",
       "ref": "main",
-      "commit": "bb3a521a9cb51b7548ae94e12c60eaf8e95d9cca",
+      "commit": "2e7448d848154c14bf697029fd3e8b41c9014f72",
       "source": "gh_identity.py",
       "destination": "vendor/gh_identity.py",
-      "blob_sha": "df38d6635abdd38e446a0095d9766d20ba9f39d0",
-      "sha256": "099b50e55327387afb9e3bfbcc6209e8a95e85c0ca3f2c7e258e21435504df2f"
+      "blob_sha": "20b36e1206b26d339d5191fe5452a843263c7427",
+      "sha256": "68ac1d666d2f7bc4df6377df06ef147be8e6e316679485bfbbb677b8c4987166"
     },
     {
       "repository": "myon-bioinformatics/gh_identity",
@@ -76,11 +76,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "4de6956a08e8e37f2418dded56a0ada3b997597d",
+      "commit": "7700eb330fd162f16ccaba046fbc790d01cda97a",
       "source": "ironlib/json_structure.py",
       "destination": "vendor/json_structure.py",
-      "blob_sha": "669dfc9d782fed2dbf0119c5bea3a762361200ac",
-      "sha256": "4beb494a9915c6514aa55bf02a636d57801e077b004e00e3a29d07f651b1efcf"
+      "blob_sha": "5a845938e125fd72cbfc07e629dd26bd7e6828ce",
+      "sha256": "5dff64e293751abfa9a05c2055a2d3e09c52d6b89afd0855bf6dc95f7e65b7f7"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",

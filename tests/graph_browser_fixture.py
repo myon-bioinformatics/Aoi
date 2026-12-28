@@ -62,13 +62,13 @@ def graph_svg(dark, render_width, margin, *, clipped=False):
 
 
 def fixture(dark, render_width):
-    import pysaiyanweboo as ui
+    from pswlib import parts as partslib, shared as sharedlib, sources as sourceslib, theme as themelib
 
     svg = graph_svg(dark, render_width, MARGIN).decode("utf-8")
-    graph = ui.scroll_html(svg, label="グラフ", kind="table", id="graph-scroll")
+    graph = partslib.scroll_html(svg, label="グラフ", kind="table", id="graph-scroll")
     return """<!doctype html><html lang="ja"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <style>""" + ui.core_css("modern" if dark else "github-like") + ui.css_source("scroll.css") + f"body{{margin:{BODY_MARGIN}px;font-family:sans-serif}}main{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,{PANEL_MIN_WIDTH}px),1fr));gap:{COLUMN_GAP}px}}#svg svg{{width:{render_width}px;max-width:none}}" + """section{min-width:0}svg,img{height:auto;display:block}#fence svg{width:100%}svg{overflow:hidden}#graph-scroll{max-height:none;overflow-y:hidden;scrollbar-gutter:auto}</style>
+    <style>""" + themelib.core_css("modern" if dark else "github-like") + sourceslib.css_source("scroll.css") + f"body{{margin:{BODY_MARGIN}px;font-family:sans-serif}}main{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,{PANEL_MIN_WIDTH}px),1fr));gap:{COLUMN_GAP}px}}#svg svg{{width:{render_width}px;max-width:none}}" + """section{min-width:0}svg,img{height:auto;display:block}#fence svg{width:100%}svg{overflow:hidden}#graph-scroll{max-height:none;overflow-y:hidden;scrollbar-gutter:auto}</style>
     <body><main><section id="svg">""" + graph + """</section><section id="fence">""" + fenced + """</section></main>
     <script>
     window.addEventListener('load', () => {
@@ -83,7 +83,7 @@ def fixture(dark, render_width):
         && document.documentElement.scrollWidth <= innerWidth;
       document.body.dataset.graphResult = ok ? 'pass' : 'fail';
     });
-    </script>""" + ui.module_script(ui.js_source("scroll.js")) + "</body></html>"
+    </script>""" + sharedlib.module_script(sourceslib.js_source("scroll.js")) + "</body></html>"
 
 
 
@@ -457,7 +457,7 @@ def check_local_scroll(page, selectors, layout):
 
 def review_html(reports):
     """CI-only presentation; preview SVGs are not measured observations."""
-    import pysaiyanweboo as ui
+    from pswlib import forms as formslib, page as pagelib, parts as partslib, shared as sharedlib, sources as sourceslib, theme as themelib
 
     def image(svg):
         return svg_data_uri(svg)
@@ -476,17 +476,17 @@ def review_html(reports):
         f'step="{GRID}" value="{value}" data-margin="{key}">'
         for (key, value), label in zip(MARGIN.items(), ("左", "右", "上", "下")))
     payload = json.dumps(variants, separators=(",", ":")).replace("<", "\\u003c")
-    preview = ui.card(title="余白設定", trusted_html=(
+    preview = partslib.card(title="余白設定", trusted_html=(
         '<p>8px刻み・各辺2候補の生成プレビュー（未計測）。任意の余白はPython APIへ。</p>'
         f'<img id="margin-preview" src="{after}" alt="余白設定のグラフ">'
         f'<div class="review-ranges">{controls}</div>'
         '<pre id="margin-config"></pre><button class="ui-button" id="copy-config" type="button">設定をコピー</button>'
         '<span id="copy-status" role="status"></span>'
         f'<script id="margin-variants" type="application/json">{payload}</script>'))
-    comparison = ui.card(title="クリッピング比較（同一入力・生成SVG）", trusted_html=(
+    comparison = partslib.card(title="クリッピング比較（同一入力・生成SVG）", trusted_html=(
         '<div class="ui-grid">' +
-        ui.card(title="軸クリップあり", trusted_html=f'<img src="{before}" alt="ラベルの軸クリップあり">') +
-        ui.card(title="文字・マーカーのみ軸クリップなし", trusted_html=f'<img src="{after}" alt="ラベルを余白に描画">') +
+        partslib.card(title="軸クリップあり", trusted_html=f'<img src="{before}" alt="ラベルの軸クリップあり">') +
+        partslib.card(title="文字・マーカーのみ軸クリップなし", trusted_html=f'<img src="{after}" alt="ラベルを余白に描画">') +
         '</div><p>辺の軸クリップは両方とも維持。過去の実測画像ではありません。</p>'))
     cards, rows = [], []
     for name, report in reports.items():
@@ -500,7 +500,7 @@ def review_html(reports):
         overlays = [image(render_svg_overlay(marks, {
             "viewport": {"width": width, "height": height}, "color": color,
             "fill_opacity": .18}).encode("utf-8")) for color in ("#c43c36", "#267a55")]
-        cards.append(ui.card(title=heading, trusted_html=(
+        cards.append(partslib.card(title=heading, trusted_html=(
             f'<div class="review-shot"><img src="graph-{name}.png" alt="実ブラウザ撮影">'
             f'<img class="review-mark" data-strict-src="{overlays[0]}" data-allow-src="{overlays[1]}" '
             f'src="{overlays[0]}" alt="観測された重なり領域"></div>'
@@ -512,13 +512,13 @@ def review_html(reports):
                      min(row["font_css_px"] for row in report["labels"]["items"]),
                      min(row["contrast_ratio"] for row in report["labels"]["items"]),
                      len(overlaps), strict, allowed])
-    evidence = ui.card(title="実ブラウザの検査結果", trusted_html=(
-        ui.checkbox("ラベルの重なりを許容する", id="review-policy") +
+    evidence = partslib.card(title="実ブラウザの検査結果", trusted_html=(
+        formslib.checkbox("ラベルの重なりを許容する", id="review-policy") +
         '<p>設定切替は保存済み判定の表示だけを変更します。プレビューは別条件であり未計測です。</p>'
         '<div class="ui-grid">' + "".join(cards) + '</div>' +
-        ui.table(["画面・テーマ", "タイトルpx", "ラベル最小px", "最小コントラスト",
+        partslib.table(["画面・テーマ", "タイトルpx", "ラベル最小px", "最小コントラスト",
                   "重なり組数", "禁止", "許容"], rows)))
-    script = ui.js_source("ui.js") + r"""
+    script = sourceslib.js_source("ui.js") + r"""
 (() => {
   const byId = id => document.getElementById(id);
   const sliders = [...document.querySelectorAll("[data-margin]")];
@@ -550,7 +550,7 @@ def review_html(reports):
   update();
 })();
 """
-    css = ui.core_css("github-like") + """
+    css = themelib.core_css("github-like") + """
 .review img{display:block;max-width:100%;height:auto}
 .review .ui-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
 .review-ranges{display:grid;gap:8px}
@@ -561,9 +561,9 @@ def review_html(reports):
 .review pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .review .ui-table{font-size:14px}
 """
-    return ui.render_document(title="グラフ視認性の検証", theme="github-like", css=css,
+    return pagelib.render_document(title="グラフ視認性の検証", theme="github-like", css=css,
                               trusted_html='<main class="ui-page ui-elements review">' +
-                              comparison + preview + evidence + '</main>' + ui.module_script(script)), variants
+                              comparison + preview + evidence + '</main>' + sharedlib.module_script(script)), variants
 
 
 def check_review(browser, directory):
@@ -809,7 +809,7 @@ def check_steps(browser, directory):
 def check_themes(browser, directory):
     """🌗 Every kind's fence on every theme's page, with the device set the other way: what Chrome resolved each word and line
     to reads against that page (a figure in an <img> would take the device's side, as Safari does)."""
-    import pysaiyanweboo as ui
+    from pswlib import theme as themelib
     from dragowing import _contrast
     from pswlib import render_market
     from test_figure_text import CASES, body as fence_body
@@ -822,9 +822,9 @@ def check_themes(browser, directory):
             continue   # 3D needs the Plotly host
     markup = "".join(fences)
     checks = []
-    for theme in ("modern", "github-like", *ui.CANDIDATE_THEMES):
+    for theme in ("modern", "github-like", *themelib.CANDIDATE_THEMES):
         source = directory / f"themes-{theme}.html"
-        source.write_text(f'<!doctype html><html lang="ja"><meta charset="utf-8"><style>{ui.core_css(theme)}'
+        source.write_text(f'<!doctype html><html lang="ja"><meta charset="utf-8"><style>{themelib.core_css(theme)}'
                           + render_market.fragment_css(markup) + f'</style><body data-ui-theme="{theme}">{markup}</body></html>',
                           encoding="utf-8")
         dark = theme in ("modern", "terminal")
@@ -874,7 +874,7 @@ def check_themes(browser, directory):
 
 def check_native_graph(browser, directory):
     """Check the constructor's actual declared geometry, on both existing rendering paths."""
-    import pysaiyanweboo as ui
+    from pswlib import parts as partslib, shared as sharedlib, sources as sourceslib, theme as themelib
     from hashlib import sha256
     from dragowing import fetch_plotly_js, figure_block, figure_fence_spec, standalone, _json_structure
     from test_figure_fence import GRAPH_RENDER_ARGS
@@ -891,15 +891,15 @@ def check_native_graph(browser, directory):
         spec = figure_fence_spec(_json_structure().dump_toon({"kind": "graph", "args": payload}))
         # Theme changes only colours; no resizing or font mutation after construction.
         spec["layout"].update(paper_bgcolor=bg, plot_bgcolor=bg)
-        markup = (f"<style>{ui.core_css('modern' if dark else 'github-like')}{ui.css_source('scroll.css')}"
+        markup = (f"<style>{themelib.core_css('modern' if dark else 'github-like')}{sourceslib.css_source('scroll.css')}"
                   f"body{{margin:8px;max-width:none}}#collision-svg,#collision-plotly{{width:{width}px;max-width:none}}"
                   ".ui-shell-scroll{max-height:none!important;overflow-y:hidden;scrollbar-gutter:auto}"
                   "#collision-svg svg{display:block;max-width:none!important}</style>" +
-                  ui.scroll_html('<div id="collision-svg">' + figure_svg(spec).decode() + '</div>',
+                  partslib.scroll_html('<div id="collision-svg">' + figure_svg(spec).decode() + '</div>',
                                  label="静止 SVG", kind="table", id="native-svg-scroll") +
-                  ui.scroll_html(figure_block(spec, "collision-plotly"),
+                  partslib.scroll_html(figure_block(spec, "collision-plotly"),
                                  label="Plotly", kind="table", id="native-plotly-scroll") +
-                  ui.module_script(ui.js_source("scroll.js")))
+                  sharedlib.module_script(sourceslib.js_source("scroll.js")))
         source = directory / f"{stem}.html"
         source.write_text(standalone("native graph", markup, plotly=True, embed=True), encoding="utf-8")
         report = {"viewport": viewport, "native_size": [width, height], "font_size": LABEL_SIZE,

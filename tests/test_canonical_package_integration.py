@@ -1268,6 +1268,156 @@ print(json.dumps({"seed": seed, "cases": rows}, sort_keys=True))
         self.assertEqual([row["accepted"] for row in report["cases"]], [True, True, True, False])
 
 
+    def test_modular_coefficient_replay_and_exact_numeric_cache(self):
+        """A bounded synthetic gate; MNIST accuracy is a separate recorded observation."""
+        report = json.loads(self.run_python("-c", r'''
+import hashlib, json, random, struct, sys, tempfile
+from pathlib import Path
+root, talk = map(Path, sys.argv[1:])
+sys.path[:0] = [str(talk), str(root/"queryu"), str(root/"sakanalytics")]
+from RulePeerCodec import numeric_rows
+from sakalib.league_laboratory import confusion
+import queryu
+cccc, toon = queryu._cccc(), queryu.json_structure()
+assert Path(numeric_rows.__file__).resolve() == talk/"RulePeerCodec/numeric_rows.py"
+assert Path(cccc.__file__).resolve() == root/"queryu/vendor/cacherecycle.py"
+assert Path(toon.__file__).resolve() == root/"queryu/vendor/json_structure.py"
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+lock = json.loads((root/"queryu/vendor.lock.json").read_text())
+locked, = [r for r in lock["files"] if r["destination"] == "vendor/cacherecycle.py"]
+assert sha(Path(cccc.__file__).read_bytes()) == locked["sha256"]
+record = toon.parse_toon((root/"research/modular_coefficient_replay.md").read_text(
+    encoding="utf-8").split("```toon\n", 1)[1].split("\n```", 1)[0])
+assert toon.parse_toon(toon.dump_toon(record)) == record
+config, obs = record["synthetic"], record["observation"]
+assert config["word_bits"] == 64
+assert obs["scope"] == "previous_cpu_replay_not_ci" and obs["production_approved"] is False
+start, count = config["exponent_first"], config["exponent_count"]
+mod = 1 << config["word_bits"]
+
+def expand(seed):
+    return [[(pow(b,e,mod)+mod//2)%mod-mod//2 for b in seed]
+            for e in range(start,start+count)]
+
+def raw(rows):
+    return b"".join(struct.pack("<q", v) for row in rows for v in row)
+
+# Independent arbitrary-precision power and unsigned low-word packing.
+def reference(seed):
+    return b"".join(struct.pack("<Q", (b**e)&(mod-1))
+                    for e in range(start,start+count) for b in seed)
+
+# Finite column recognition is a test-only candidate, not a new codec.
+lookup = {}
+for b in range(256):
+    lookup.setdefault(tuple(row[0] for row in expand([b])), b)
+
+def recognize(matrix):
+    columns = list(zip(*matrix, strict=True))
+    return [lookup[col] for col in columns] if all(col in lookup for col in columns) else None
+
+reports = []
+for width in config["widths"]:
+    pattern = config["seed_pattern"]
+    seed = [pattern[i % len(pattern)] for i in range(width)]
+    matrix = expand(seed)
+    original = raw(matrix)
+    assert original == reference(seed)
+    reconstructed = recognize(matrix)
+    assert reconstructed is not None and raw(expand(reconstructed)) == original
+    assert len(original) == 8*count*width
+    changed = [row[:] for row in matrix]
+    changed[0][0] ^= 1
+    rng = random.Random(config["random_seed"] + width)
+    arbitrary = [[rng.randrange(-mod//2,mod//2) for _ in seed] for _ in range(count)]
+    for label, rows in (("structured", matrix), ("one_bit_changed", changed), ("arbitrary", arbitrary)):
+        payload = raw(rows)
+        found = recognize(rows)
+        assert (found is not None) == (label == "structured")
+        identity = numeric_rows.pack_integer_rows(rows, columns=width)
+        columns, decoded = numeric_rows.unpack_integer_rows(identity)
+        assert columns == width and raw(decoded) == payload
+        def receipt(method, packet):
+            return toon.dump_toon({"method":method,"rows":count,"columns":width,
+                "dtype":"int64le","exponent_first":start,"word_bits":64,
+                "source_sha256":sha(payload),"packet_sha256":sha(packet)}).encode()
+        candidates = {"identity":identity}
+        if found is not None:
+            candidates["modular_seed"] = numeric_rows.pack_integer_rows(
+                [found], columns=width, bits=8, signed=False)
+        measurements = {}
+        with tempfile.TemporaryDirectory() as directory:
+            cache = cccc.BinaryCache(Path(directory))
+            for method, packet in candidates.items():
+                meta = receipt(method,packet)
+                measurements[method] = cccc.measure_binary_cache(
+                    {"packet":packet}, receipt=meta)["total_bytes"]
+                for part in (packet,meta):
+                    key = sha(part); cache[key] = part
+                    assert cache.restore_verified(key,sha256=key,size=len(part)) == part
+                evidence = toon.parse_toon(meta.decode())
+                assert evidence["source_sha256"] == sha(payload)
+                assert evidence["packet_sha256"] == sha(packet)
+                cols, values = numeric_rows.unpack_integer_rows(cache[sha(packet)])
+                restored = raw(expand(values[0])) if method=="modular_seed" else raw(values)
+                assert cols == width and restored == payload
+                try:
+                    cache.restore_verified(sha(packet),sha256=sha(b"wrong"),size=len(packet))
+                except cccc.IntegrityError:
+                    pass
+                else:
+                    raise AssertionError("wrong independent digest accepted")
+                try:
+                    numeric_rows.unpack_integer_rows(packet[:-1])
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError("truncated packet accepted")
+            selected = min(measurements,key=measurements.get)
+            assert measurements[selected] <= measurements["identity"]
+            if label != "structured":
+                assert selected == "identity"
+            else:
+                assert selected == "modular_seed" and measurements[selected] < measurements["identity"]
+        reports.append({"width":width,"case":label,"selected":selected,
+                        "measurements":measurements,"source_sha256":sha(payload)})
+
+# Recompute observed contingency arithmetic, but do NOT claim we reran images.
+a,b = obs["models"]
+p = obs["paired"]
+n = obs["samples"]
+both, first, second, wrong = (p[k] for k in ("both_correct","first_only_correct",
+                                             "second_only_correct","both_wrong"))
+assert both+first+second+wrong==n
+assert a["correct"]==both+first and b["correct"]==both+second
+assert p["same_wrong"]+p["different_wrong"]==wrong
+assert all(m["matrix_bytes"]==m["columns"]*count*8 and m["seed_bytes"]==m["columns"]
+           for m in obs["models"])
+# Actual provider's confusion metrics: agreeing wrong classifications are
+# false accepts; disagreement with a correct first/second label is not proof
+# of a bad input. Use a tiny labelled synthetic cohort, not the MNIST data.
+truth = [1,1,1,1,1]
+pred1 = [1,1,2,2,2]
+pred2 = [1,2,1,2,3]
+rows = [{"unit_id":i} for i in range(len(truth))]
+result = confusion(rows,[x==y for x,y in zip(pred1,pred2)],
+                   truth=[x==t and y==t for x,y,t in zip(pred1,pred2,truth)])
+assert (result["tp"],result["fp"],result["fn"],result["tn"]) == (1,1,0,3)
+assert result["precision"] == .5
+print(json.dumps({"cases":reports,"observed_only":{"agreement":both+p["same_wrong"],
+    "false_accept":p["same_wrong"],"at_least_one_wrong":n-both},
+    "production_approved":False},allow_nan=False))
+''', str(ROOT), str(self.talk_root)))
+        self.assertEqual(len(report["cases"]), 6)
+        self.assertEqual(report["observed_only"], {
+            "agreement": 9547, "false_accept": 223, "at_least_one_wrong": 676})
+        self.assertFalse(report["production_approved"])
+        print("modular coefficient screening evidence:", json.dumps(report, ensure_ascii=False))
+
+
     def test_pixel_art_material_recipe_fourier_and_lossless_storage(self):
         """A derived spectrum/material view never replaces the editable grid."""
         from ci_checks import C004_SOURCES, verify_checkout

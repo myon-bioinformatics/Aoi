@@ -3,7 +3,8 @@
 
 Cartesian / cylindrical / spherical formulas for ∇, div, curl, Laplacian must
 agree numerically (finite differences) on smooth test fields. Scale-factor
-table identities are checked algebraically. Pure math — no EM, no SSIS, no FFSS.
+table identities are checked algebraically. The d'Alembertian sign convention
+is fixed as □ = (1/c²)∂²/∂t² − ∇². Pure math — no EM, no SSIS, no FFSS.
 """
 
 from __future__ import annotations
@@ -145,6 +146,22 @@ def unit_row() -> dict[str, float]:
     lap_sph = (flux_p - flux_m) / (2.0 * h_r) / (r_p * r_p)
     lap_sph_error = abs(lap_sph - 6.0)
 
+    # --- d'Alembertian □ = (1/c²)∂²/∂t² − ∇² (sign convention fixed) ---
+    # Plane wave F = cos(kx − ωt) with ω = ck satisfies □F = 0.
+    c_wave, k_wave = 2.0, 1.3
+    omega = c_wave * k_wave
+    x_w, t_w = 0.7, 0.4
+    wave = lambda x, t: math.cos(k_wave * x - omega * t)
+    d2t_fd = (wave(x_w, t_w + h2) - 2.0 * wave(x_w, t_w) + wave(x_w, t_w - h2)) / (h2 * h2)
+    d2x_fd = (wave(x_w + h2, t_w) - 2.0 * wave(x_w, t_w) + wave(x_w - h2, t_w)) / (h2 * h2)
+    box_wave_error = abs(d2t_fd / (c_wave * c_wave) - d2x_fd)
+    # Static field: □ψ = −∇²ψ = −6 (discriminates the sign convention).
+    box_static_error = abs(-lap_fd - (-6.0))
+    # Time-only field g = t²: □g = 2/c².
+    d2g_fd = ((t_w + h2) ** 2 - 2.0 * t_w**2 + (t_w - h2) ** 2) / (h2 * h2)
+    box_time_error = abs(d2g_fd / (c_wave * c_wave) - 2.0 / (c_wave * c_wave))
+    box_error = max(box_wave_error, box_static_error, box_time_error)
+
     # Aggregate cross-system agreement
     grad_cross_error = max(grad_cart_error, grad_cyl_error, grad_sph_error)
     div_cross_error = max(div_cart_error, div_cyl_error, div_sph_error)
@@ -157,6 +174,7 @@ def unit_row() -> dict[str, float]:
         "div_cross_error": div_cross_error,
         "curl_cross_error": curl_cross_error,
         "lap_cross_error": lap_cross_error,
+        "box_error": box_error,
     }
 
 
@@ -166,6 +184,7 @@ CHECKS = (
     ("V3", "div_cross_error", 1e-6),
     ("V4", "curl_cross_error", 1e-6),
     ("V5", "lap_cross_error", 1e-4),
+    ("V6", "box_error", 1e-4),
 )
 
 

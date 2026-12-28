@@ -30,10 +30,9 @@ KNOWN_EXCEPTIONS = {
     # 🖼️ plotly.py is only a reference for static_svg's figure JSON; the test skips when it is absent.
     ("tests/test_static_svg.py", "import:plotly"),
     # The locked pages dependency is used only by the heatmap builder and its direct regression.
-    ("scripts/build_heatmap_page.py", "import:pysaiyanweboo"),
-    # Shared inspector from the same locked pages package; not Aoi’s sibling checkout.
+    # (PySaiyanWeBoo's pswlib; not Aoi’s sibling checkout.)
     ("scripts/build_heatmap_page.py", "import:pswlib"),
-    ("tests/test_heatmap_page.py", "import:pysaiyanweboo"),
+    ("tests/test_heatmap_page.py", "import:pswlib"),
     ("tests/test_heatmap_page.py", "path:scripts/build_heatmap_page.py"),
     # This fixture is only run with BrowserTestKit’s locked browser test group.
     ("tests/graph_browser_fixture.py", "import:btk"),
@@ -42,8 +41,6 @@ KNOWN_EXCEPTIONS = {
     ("tests/check_heatmap_png.py", "import:btk"),
     ("tests/check_heatmap_png.py", "import:btklib"),
     ("tests/check_heatmap_png.py", "import:playwright"),
-    # The CI-only evidence review uses the same provider's locked pages group.
-    ("tests/graph_browser_fixture.py", "import:pysaiyanweboo"),
     # The line chart's scroll strip is checked under the same host CSS that PySaiyanWeBoo gives a figure.
     ("tests/graph_browser_fixture.py", "import:pswlib"),
     # The declarative CI entry point (scripts/ci_checks.py) runs this repository's own scripts helpers.

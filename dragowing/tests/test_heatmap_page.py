@@ -162,8 +162,8 @@ def test_pswb_is_pinned_by_commit_and_not_vendored():
 
 
 def test_built_page_accepts_portfolio_back_nav(page_html):
-    import pysaiyanweboo as ui
-    with_nav = ui.add_back_nav(page_html, [{"label": "← 🧰 Tools", "href": "../../index.html#tools"}], test_id="portfolio-back")
+    from pswlib import page as pagelib
+    with_nav = pagelib.add_back_nav(page_html, [{"label": "← 🧰 Tools", "href": "../../index.html#tools"}], test_id="portfolio-back")
     assert '<main class="ui-page"><nav class="ui-back"' in with_nav and 'data-testid="portfolio-back"' in with_nav
 
 
@@ -372,8 +372,8 @@ else:
 """
     subprocess.run([sys.executable, "-I", "-S", "-c", code, str(tmp_path)], check=True, cwd=tmp_path)
     # The actual Portfolio joins this page into its existing PSWB views host.
-    import pysaiyanweboo as ui
-    joined = ui.views_html([{"source": "tools/heatmap/index.html", "document": page_html,
+    from pswlib import views as viewslib
+    joined = viewslib.views_html([{"source": "tools/heatmap/index.html", "document": page_html,
                              "repository": "myon-bioinformatics/DRAgoWing"}])
     assert json.loads(joined.split('<script type="application/json" id="xlsx-sources">', 1)[1].split("</script>", 1)[0]) == supplied
 

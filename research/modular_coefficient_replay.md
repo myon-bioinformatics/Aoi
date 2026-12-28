@@ -11,7 +11,8 @@ An arbitrary or changed column outside this finite family is rejected by
 the candidate and kept in the existing exact integer representation.
 
 Use Python's integer `pow` and `struct` as independent arithmetic references;
-TalkCompress TNI1/TNB1 owns integer packet coding; CaChereCyCle BinaryCache
+TalkCompress TNI1/TNB1 owns integer packet coding and the canonical
+`pack_modular_power_rows` / `unpack_modular_power_rows` candidate; CaChereCyCle BinaryCache
 and measure_binary_cache via QueRyu's existing locked copy own exact storage
 and verified size measurement; Ironmate's existing TOON codec owns metadata.
 SSIS signal FFT already has independent spatial reconstruction coverage in
@@ -27,14 +28,17 @@ It is valid to reject the candidate or retain identity. Agreement of two
 classifiers can only screen; independently labelled truth is mandatory for
 accuracy or acceptance claims. No production approval follows from CI.
 
-The stricter production replay must be independently rerun using the exact
+The strict labelled regression was independently rerun using the exact
 local source and dataset SHA256 below, the 10,000 labelled raw uint8 28x28
-MNIST test images, compatible 64-bit NumPy, and exact prediction digests.
+MNIST test images, 64-bit NumPy, and exact prediction digests, now with the
+restored coefficients from the formally merged TalkCompress provider.
+Any future production candidate must repeat that verification with compatible
+NumPy and independent labels; agreement alone does not approve production.
 The test split is public; the search/training split, upstream search process,
-and generalization are not independently verified. A prior CPU observation
-is recorded below; PR CI does not download data, execute external model
-source, or repeat that benchmark. No screenshot, coefficients or source
-from social media are committed here. Source provenance of the shortened
+and generalization are not independently verified. The original and fixed-
+provider CPU observations are recorded below; PR CI does not download data,
+execute external model source, or repeat that benchmark. No screenshot,
+coefficients or source from social media are committed here. Source provenance of the shortened
 formula was visually disambiguated; an original machine-readable post was
 not available. Do not infer production accuracy on arbitrary images.
 
@@ -49,7 +53,10 @@ The synthetic seed pattern is independently constructed and not a trained
 weight string. The observed sizes use the verification-only eight-byte
 format header from the earlier experiment, not the canonical TNB1 packet
 used by this CI; compare the new measured packets on their own terms.
-The observed CCCC sizes include a 32-byte independent raw digest receipt.
+Both observed CCCC size comparisons include a 32-byte independent raw
+digest receipt; the new fixed provider uses the existing 14-byte TNB1
+header. In actual CI, complete synthetic measurements include TOON shape,
+exponent and digest metadata and therefore have separate sizes.
 The reported source lengths exclude final newline, the runtime and the data.
 
 ```toon
@@ -81,6 +88,22 @@ observation:
     same_wrong: 223
     different_wrong: 64
   production_approved: false
+fixed_provider_replay:
+  scope: fixed_provider_labelled_cpu_replay_not_ci
+  revision: 1e4cb68238445f55908552771f009a19d69ebcfa
+  numeric_rows_sha256: 54096425da7dc207c97df93e833b07d757ab853efe35357be1c177f3997ee7db
+  facade_sha256: b0f4c99e91355068feaf3f09dc8b2ad151100ba63923ead0d7a40a6e53b84f33
+  numpy: "2.3.5"
+  samples: 10000
+  packet_header_bytes: 14
+  raw_digest_receipt_bytes: 32
+  models[2]{source_bytes,packet_bytes,packet_sha256,matrix_sha256,prediction_sha256,correct,ccz_raw_sha_receipt_bytes}:
+    154,71,321e79e0feae9bc02f7e72f46a3d7e3cb11f0823fcd846a6a92e5fdadfafdf2d,9a49ceb0180fb98799aa19534b58ef740f90e39bc53dfabbd92bd93ae6acf4bb,acb4d3bee83103f9416531a1b8737912e84c85a869e3886db05356c930c6eae4,9511,185
+    147,68,5d3241aaea5da2a68349aacba841dde9517e0ee9dc7cc6fde889a89e8c85264a,8e429b3efcde8a93780c416d3a0903dc1f47a76323db5826e225e2df23390fdc,fc62bc2e3b838b7c9b22eb5fa34b3a8a2186e9efe0da434d97d7f94da109b7c1,9526,182
+  paired:
+    both_correct: 9324
+    agreement: 9547
+    same_wrong: 223
 ```
 
 From the paired counts, agreement accepts 9547/10000, including

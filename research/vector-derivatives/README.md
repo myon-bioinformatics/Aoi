@@ -17,6 +17,7 @@ X [@solvingforz](https://x.com/solvingforz) の Vector Derivatives 早見表か�
 | V3 | $\mathrm{div}\,F=3$ が三座標系で一致 |
 | V4 | $\mathrm{curl}\,G=(0,0,2)$ が一致 |
 | V5 | $\Delta\psi=6$ が Cartesian / spherical で一致 |
+| V6 | $\Box F=0$（平面波、$\omega=ck$）。符号規約は $\Box=(1/c^2)\partial^2/\partial t^2-\nabla^2$ に固定し、静的場で $\Box\psi=-6$、時間のみの場で $\Box t^2=2/c^2$ も判定 |
 
 ## 再現
 

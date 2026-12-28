@@ -25,6 +25,7 @@ class VectorDerivativesTests(unittest.TestCase):
         self.assertIn("OK V1", proc.stdout)
         self.assertIn("OK V3", proc.stdout)
         self.assertIn("OK V5", proc.stdout)
+        self.assertIn("OK V6", proc.stdout)
 
 
 if __name__ == "__main__":

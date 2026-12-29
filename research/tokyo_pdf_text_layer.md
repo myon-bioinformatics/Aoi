@@ -165,3 +165,29 @@ forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "tax-01-d3-b","使者差向書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/01-d3-b","8f46f0983d6372b1c408537b9e75773366bba9042a94a6e2b215a657885c6d24",394250,1,457,25,2,0,0,127276,10306,true,"reference-only; no full text or geometry distributed"
   "tax-08-a","固定資産税・都市計画税納税通知書送付先変更届","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/08-a","01c414143361058a273d835bf1cb13d95d79ec9c1b9024c1341cafadb8128898",93728,1,388,41,29,0,0,135728,12792,true,"reference-only; no full text or geometry distributed"
 ```
+
+## 追加観測：東京都環境局・自然公園事業（2026-12-30 03:15巡回）
+
+[東京都環境局公式サイト・自然公園事業の手続き](https://www.kankyo1.metro.tokyo.lg.jp/naturepark/tetuduki/koenjigyo.html)に掲載された執行・変更・承継申請、変更・休止・失効届、施設利用者数報告の未記入PDF8件（15頁）。国立・国定公園事業の様式として掲載されており、都知事権限の申請書だけを数えたものではない。既存45件と新規8件の原本SHA256・URLに重複なし。文字層9,904文字（rawdict文字）、836 spans、描画辞書618項目、画像ブロック0、U+FFFD 0。PDFフォームウィジェット0。頁数は様式数ではない。
+
+ページ境界、rawdict type=0、描画辞書の正規化から固定版Ironmate TOON 3,224,311 B→zlib level 9で248,540 B。8/8構造とTOONバイト完全復元。原PDF合計621,064 B。圧縮率は抽出構造の値で、OCR精度・描画一致・元PDFの完全再現ではない。
+
+[東京都環境局公式サイト・サイトポリシー](https://www.kankyo1.metro.tokyo.lg.jp/about/aboutweb/policy.html)では包括的な再配布許諾を確認できないため参照リンク・原本SHA256・計測値のみ公開。元PDF、フォント、全文座標、入力値を配布せず、提出用の編集テンプレートにはしない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T03:16:38+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.kankyo1.metro.tokyo.lg.jp/naturepark/tetuduki/koenjigyo.html"
+reuse_policy: "https://www.kankyo1.metro.tokyo.lg.jp/about/aboutweb/policy.html"
+forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "naturepark-01","国立公園事業執行同意（認可）申請書","https://www.kankyo1.metro.tokyo.lg.jp/naturepark/tetuduki/koenjigyo.files/01.pdf","c769e21bb8730499ccb3d2bdca06b7d189f4865bc5ab6392cad972fa05ac12cd",95966,2,2128,110,50,0,0,597506,46235,true,"reference-only; no full text or geometry distributed"
+  "naturepark-02","国立公園事業の内容の変更の同意（認可）申請書","https://www.kankyo1.metro.tokyo.lg.jp/naturepark/tetuduki/koenjigyo.files/02.pdf","ffacd436929f8539f1b89660e97781f19d78216d11946926168119b1055a65b2",121521,2,1413,127,161,0,0,506245,40582,true,"reference-only; no full text or geometry distributed"
+  "naturepark-03","国立公園事業の内容の軽微な変更届","https://www.kankyo1.metro.tokyo.lg.jp/naturepark/tetuduki/koenjigyo.files/03.pdf","a0ed40ae4b88583ec82cd1ba2745070e273bdf6bb0f0340c3e638d18333a5130",67903,2,1124,143,82,0,0,405294,30807,true,"reference-only; no full text or geometry distributed"
+  "naturepark-04","事業施設利用者数報告書","https://www.kankyo1.metro.tokyo.lg.jp/naturepark/tetuduki/koenjigyo.files/04.pdf","f857f04ecf8e7ae8e4da680ea76e52a4b067a356cc1b213e1db83d24d83b6b30",64697,3,1246,201,199,0,0,536345,36932,true,"reference-only; no full text or geometry distributed"
+  "naturepark-06","法人の合併（分割）による国立公園事業の承継同意（承認）申請書","https://www.kankyo1.metro.tokyo.lg.jp/naturepark/tetuduki/koenjigyo.files/06.pdf","2afa8ade9c2b8f44bff51c51819d7c618b841a76906139b23235d1c11febc321",69699,2,1138,69,32,0,0,330986,26844,true,"reference-only; no full text or geometry distributed"
+  "naturepark-07","相続による国立公園事業の承継申請書","https://www.kankyo1.metro.tokyo.lg.jp/naturepark/tetuduki/koenjigyo.files/07.pdf","f394148b5ca00a9862dd22f6e7daae8bcdc68b029ad462b687fdffa9eb81ef35",65725,1,1012,68,28,0,0,296650,22648,true,"reference-only; no full text or geometry distributed"
+  "naturepark-08","国立公園事業の休止（廃止）届","https://www.kankyo1.metro.tokyo.lg.jp/naturepark/tetuduki/koenjigyo.files/08.pdf","771b4b0f8fdd76bf28d424ca8bdb6a305aaa729b8d8c00d711362acc63f9c9ad",70448,2,1041,67,37,0,0,312231,25322,true,"reference-only; no full text or geometry distributed"
+  "naturepark-10","国立公園事業の執行同意（認可）失効届","https://www.kankyo1.metro.tokyo.lg.jp/naturepark/tetuduki/koenjigyo.files/10.pdf","de0f214938c37bb0f417ae1aec8605bb52bb930735dff171d66582353c1e7528",65105,1,802,51,29,0,0,239054,19170,true,"reference-only; no full text or geometry distributed"
+```

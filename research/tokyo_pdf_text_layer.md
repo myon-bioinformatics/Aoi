@@ -139,3 +139,29 @@ forms[6]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "health-02r81001chouriteisei","調理師名簿訂正・免許証書換え交付申請書","https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/02r81001chouriteisei","c1ddb2ae1c8d4152a6d28f4a3f00de20166041bd955465e0cf891867a80d888b",109506,1,1021,88,38,0,0,327917,30252,true,"reference-only; no full text or geometry distributed"
   "health-03r81001chourisaikoufu","調理師免許証再交付申請書","https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/03r81001chourisaikoufu","eb273870d48daa2d687cfe3b65b4f461b2cd0a6c660382c96ac2f6820ce0b4df",97730,1,720,70,26,0,0,236612,21067,true,"reference-only; no full text or geometry distributed"
 ```
+
+## 追加観測：東京都主税局（2026-12-30 02:15巡回）
+
+納税・固定資産証明、委任状、使者差向書、送付先変更届の公式PDF8件（13頁）。[公式ページ1](https://www.tax.metro.tokyo.lg.jp/scene/certification/tax_payment/shinsei)・[公式ページ2](https://www.tax.metro.tokyo.lg.jp/application/yuusou)・[公式ページ3](https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei)。既存37件と新規8件の原本SHA256に重複なし。13頁には郵送申請のチェックリストと文字層のない頁も含むため、13種類の申請様式とは数えない。文字層10,489文字（rawdict文字）、1,303 spans、描画辞書825項目、U+FFFD 0。郵送用の画像ブロック19件を抽出構造から除外。
+
+ページ境界、rawdict type=0、描画辞書の正規化から固定版Ironmate TOON 3,804,188 B→zlib level 9で305,632 B。8/8構造とTOONバイト完全復元。原PDF合計1,727,518 B。圧縮率は抽出構造の値で、OCR精度・描画一致・元PDFの完全再現ではない。
+
+[東京都主税局サイトポリシー](https://www.tax.metro.tokyo.lg.jp/policy)に包括的な再配布許諾を確認できないため参照リンク・原本SHA256・計測値のみを公開。元PDF、フォント、全文座標、入力値は配布せず、提出用の編集テンプレートにはしない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T02:13:08+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.tax.metro.tokyo.lg.jp/scene/certification/tax_payment/shinsei"
+reuse_policy: "https://www.tax.metro.tokyo.lg.jp/policy"
+forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "tax-02-a","納税（課税）証明申請書（窓口）","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/02-a","628839cfb1f3143005d57720cd2f927f2b61148fc1fbc289fc692fea8aa10684",200685,2,1262,177,72,0,0,454362,35471,true,"reference-only; no full text or geometry distributed"
+  "tax-01_02-a-2_01_0105","納税証明申請書（郵送センター）","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/01_02-a-2_01_0105","9173f31e12e01701176a448a208d0b21e2a0bcc2b9989df592b8b146f11131bc",403667,2,2286,245,116,19,0,776201,66172,true,"reference-only; no full text or geometry distributed"
+  "tax-70","滞納処分を受けたことのないことの証明申請書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/70","21430acc355773a9d802c90a231f37f88e71ea61fced9219fdc200d6d7ce32f0",107375,1,682,52,249,0,0,326521,21972,true,"reference-only; no full text or geometry distributed"
+  "tax-01-e","固定資産（証明・閲覧）申請書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/01-e","7eb05d9b5defb39da2485c70d74534dfcbd0e35647b131995c2d6c231528a2e9",330288,1,2462,505,248,0,0,1055764,80303,true,"reference-only; no full text or geometry distributed"
+  "tax-02-b1","納税証明関係委任状","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/02-b1","f7a0a5ba34c68d95b25f4f70fe2c41a804c30574108c7e5a1d4275d46c32fad1",89188,1,578,45,80,0,0,207046,17538,true,"reference-only; no full text or geometry distributed"
+  "tax-01-d2","固定資産関係委任状","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/01-d2","7fd122462e9d0b13db91afdd2a1427579f677946a52e61a7773b7b75220c20f7",108337,4,2374,213,29,0,0,721290,61078,true,"reference-only; no full text or geometry distributed"
+  "tax-01-d3-b","使者差向書","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/01-d3-b","8f46f0983d6372b1c408537b9e75773366bba9042a94a6e2b215a657885c6d24",394250,1,457,25,2,0,0,127276,10306,true,"reference-only; no full text or geometry distributed"
+  "tax-08-a","固定資産税・都市計画税納税通知書送付先変更届","https://www.tax.metro.tokyo.lg.jp/documents/d/tax/08-a","01c414143361058a273d835bf1cb13d95d79ec9c1b9024c1341cafadb8128898",93728,1,388,41,29,0,0,135728,12792,true,"reference-only; no full text or geometry distributed"
+```

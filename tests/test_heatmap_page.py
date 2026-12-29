@@ -221,7 +221,8 @@ console.log(JSON.stringify(out));
 def test_cells_evaluate_and_go_back_into_the_text(page_html):
     script = page_html.rsplit('<script type="module">', 1)[-1]
     sheets = [[[1, 2, "=A1+B1"], [3, None, "=SUM(A1:B2)"]], [["=AVERAGE(A2:A3)*2"], [2], [4]],
-              [[2, "=-A1^2+ROUND(10/3,2)", "=MAX(A1,B1)"]], [["=B1", "=A1"]], [[1, "=A1/0"]], [[1, "=FOO(A1)"]], [[1, "=C9"]]]
+              [[2, "=-A1^2+ROUND(10/3,2)", "=MAX(A1,B1)"]], [["=B1", "=A1"]], [[1, "=A1/0"]], [[1, "=FOO(A1)"]], [[1, "=C9"]],
+              [[2, "=A1^3^2", "=2^-A1^2", "=2*A1^2"]]]
     cases = [[sheet] for sheet in sheets] + [["曜日,朝,夜\n月,1,2\n火,3,", [1, 1, "=A1+B1"]],
                                              ["1,2\n3,4", [0, 1, "=SUM(A1,A2)"], [-1, 0, ""]]]
     run = subprocess.run(["node", "-e", CELLS, script, json.dumps(cases)], capture_output=True, text=True, check=True)
@@ -229,6 +230,7 @@ def test_cells_evaluate_and_go_back_into_the_text(page_html):
     assert got[:3] == [[[1, 2, 3], [3, None, 6]], [[6], [2], [4]], [[2, 7.33, 7.33]]]
     assert got[3:7] == ["ERR A1: 循環参照です", "ERR B1: 0 で割っています",
                         "ERR B1: FOO は使えない関数です（SUM・COUNT・AVERAGE・MIN・MAX・ABS・SQRT・ROUND）", "ERR B1: C9 は表の外です"]
+    assert got.pop(7) == [[2, 64, 0.0625, 8]]                              # ^ runs left to right and a sign binds first, as in Excel
     assert got[7] == "曜日,朝,夜\n月,1,2\n火,3,=A1+B1"                     # labels stay; A1 is the first number
     assert got[8] == '1,"=SUM(A1,A2)"\n3,4\n,'                             # a comma is quoted; ➕ adds an empty row
     assert got[9] == "|  | 朝 | a\\|b |\n| --- | --- | --- |\n| 月 | 1 |  |\n"

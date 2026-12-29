@@ -14,6 +14,12 @@ async () => {
       !document.querySelector('a[download="matrix.json"]') ||
       document.querySelectorAll('#view rect[data-cell]').length !== 6) throw Error('initial 2x3 editor is missing');
   const cell = (id) => document.querySelector(`#view [data-cell="${id}"]`);
+  const worked = async () => {                       // 🐍 the formulas' values come from the page's Python room
+    for (let i = 0; document.querySelector("[data-waiting]"); i++) {
+      if (i > 1800 || document.querySelector("#status").hasAttribute("data-error")) throw Error("no formula values: " + document.querySelector("#status").textContent);
+      await new Promise(done => setTimeout(done, 100));
+    }
+  };
   const draftInspector = document.querySelector('[data-studio-inspector="table-studio"]');
   const sourceInput = document.querySelector("#source");
   if (draftInspector.open || !draftInspector.contains(sourceInput) || document.querySelector("[data-sample]") ||
@@ -104,6 +110,9 @@ async () => {
   document.querySelector("#format").value = "auto";
   document.querySelector("#source").value = "1,2\n3,=A1+B1*2";
   document.querySelector("form").requestSubmit();
+  if (document.querySelector("#data-table td[data-formula]").textContent !== "⏳" || !document.querySelector("#status").textContent.includes("⏳") ||
+      document.querySelector("#downloads a")) throw Error("a formula without its value was shown or offered as a file");
+  await worked();
   cell("1,1").dispatchEvent(new MouseEvent("click", {bubbles:true}));
   if (!document.querySelector("#cell-info").textContent.includes("式: =A1+B1*2")) throw Error("SVG lost authored formula");
   if (!document.querySelector("#status").textContent.includes("式 1")) throw Error("formula was not counted");
@@ -113,10 +122,12 @@ async () => {
   firstTd.focus();
   firstTd.textContent = "=B1*3";
   firstTd.blur();
+  await worked();
   if (document.querySelector("#source").value !== "=B1*3,2\n3,=A1+B1*2") throw Error("cell edit was not written back: " + document.querySelector("#source").value);
   formulaCell = document.querySelectorAll('#data-table td[data-formula]')[1];
   if (formulaCell.textContent !== "10") throw Error("dependent formula did not follow: " + formulaCell.textContent);
   document.querySelector("#add-row").click();
+  await worked();
   if (document.querySelector("#stats .ui-stat-value").textContent !== "3 × 2" ||
       document.querySelector("#source").value !== "=B1*3,2\n3,=A1+B1*2\n,") throw Error("➕ row failed: " + document.querySelector("#source").value);
 
@@ -124,6 +135,7 @@ async () => {
   document.querySelector("#source").value = JSON.stringify(originalMatrix);
   document.querySelector("#transpose").checked = document.querySelector("#flip-y").checked = true;
   document.querySelector("form").requestSubmit();
+  await worked();
   const exported = async name => (await fetch(document.querySelector(`a[download="${name}"]`).href)).text();
   const matrix = JSON.parse(await exported("matrix.json"));
   for (const key of ["z", "x", "y"]) {
@@ -189,6 +201,7 @@ FIXTURES = {
 
 
 def check_cell_editing(page):
+    from playwright.sync_api import expect
     # CHECK leaves the labelled, transposed and flipped matrix on screen.
     cells = page.locator("#data-table td")
     def check_colors():
@@ -203,7 +216,8 @@ def check_cell_editing(page):
     cells.nth(1).fill("7")  # displayed top right is A1
     page.keyboard.press("Tab")
     assert page.locator("#data-table td:focus").get_attribute("title") == "B2"
-    assert cells.nth(5).inner_text() == "9"
+    expect(cells.nth(5)).to_have_text("9")
+    assert page.locator("#data-table td:focus").get_attribute("title") == "B2"   # ⌨️ the values came; the cell kept its focus
     check_colors()
     page.keyboard.press("Shift+Tab")
     page.keyboard.press("Enter")
@@ -682,7 +696,7 @@ def check_table_appearance_drafts(browser, origin, html):
             page.goto(origin + "/" + html.name)
             open_intermediate(page)
             source = page.locator("#source")
-            raw = json.dumps({"z": [[2, "=A1*3", None]], "x": ["A", "B", "C"], "y": ["row"]})
+            raw = json.dumps({"z": [[2, "=A1*3", None], [4, 5, "=SUM(A1:B2)"]], "x": ["A", "B", "C"], "y": ["row", "next"]})   # 📚 the sample's cells
             source.fill(raw)
             page.locator("#format").select_option("json")
             page.locator("#palette").select_option("plasma")
@@ -837,30 +851,36 @@ def check_excel(browser, html, output):
             page.goto(origin + "/" + html.name)
             open_intermediate(page)
             csv = lambda: page.evaluate("""async () => (await fetch(document.querySelector('a[download="heatmap.csv"]').href)).text()""")
+            def draw_formulas(source):
+                page.locator("#source").fill(json.dumps(source, ensure_ascii=False))
+                page.locator("#draw-btn").click()
+                page.locator('a[download="heatmap.csv"]').wait_for(state="attached", timeout=200_000)
             large = [[1] * 64 for _ in range(64)]
-            large[-1][-1] = "=A1+2"
             page.locator("#source").fill(json.dumps(large))
             page.locator("#draw-btn").click()
-            at_limit = csv().splitlines()
-            assert len(at_limit) == 65 and at_limit[-1].split(",")[-1] == "3"
+            assert len(csv().splitlines()) == 65
             page.locator("#source").fill(json.dumps([[1] * 65 for _ in range(65)]))
             page.locator("#draw-btn").click()
             assert "4096セル" in page.locator("#status").inner_text()
             assert page.locator('a[download="heatmap.csv"]').count() == 0
-            assert not requests, "ordinary CSV processing started Python"
-            page.locator("#source").fill(json.dumps(matrix, ensure_ascii=False))
-            page.locator("#draw-btn").click()
+            assert not requests, "a table of numbers started Python"
+            large[-1][-1] = "=A1+2"
+            draw_formulas(large)
+            assert requests and csv().splitlines()[-1].split(",")[-1] == "3"
+            draw_formulas(matrix)
+            started = len(requests)
             page.locator("#transpose").check()
             page.locator("#flip-y").check()
             expected = ",火,月\n朝,-2.5,1\n昼,-3,\n夜,,-4.5\n"
-            assert csv() == expected and not requests, "ordinary draw started Python"
+            assert csv() == expected
             page.locator("#data-table td").first.focus()                        # 🎨 shown top left = authored A2
             page.locator("#paint-color").fill("#3366ff")
             page.locator("#paint-cell").click()
             matrix = matrix | {"colors": [[None, None, None], ["#3366FF", None, None]]}
-            assert csv() == expected and not requests, "painting a cell started Python or changed the values"
+            assert csv() == expected and page.locator("[data-waiting]").count() == 0, "painting a cell changed the values or worked them out again"
             with page.expect_download(timeout=200_000) as downloaded:
                 page.locator("#xlsx-save").click()
+            assert len(requests) == started, "Excel started a second Python"
             workbook = output / "heatmap-formulas.xlsx"
             downloaded.value.save_as(workbook)
             raw = workbook.read_bytes()
@@ -896,7 +916,7 @@ def main():
     parser.add_argument('--out', type=Path, default=Path('heatmap-evidence'))
     args = parser.parse_args()
     sys.path.insert(0, str(args.btk_dir.resolve()))
-    from btk import find_browser
+    from btk import find_browser, serve_static
     from playwright.sync_api import sync_playwright
 
     args.out.mkdir(parents=True, exist_ok=True)
@@ -911,7 +931,7 @@ def main():
                             for name in ('btk.py', 'btklib/svg_text.py', 'btklib/platform_adapter.py', 'btklib/element_overlay.py')},
     }
     try:
-        with sync_playwright() as playwright:
+        with serve_static(args.html.resolve().parent) as origin, sync_playwright() as playwright:   # 🐍 a file:// page has no Python room
             selected = find_browser('chromium', playwright.chromium.executable_path)
             executable = str(args.browser.resolve()) if args.browser else selected.get('path')
             assert args.browser or selected['source'] != 'missing', selected
@@ -922,17 +942,17 @@ def main():
                     context = browser.new_context(viewport={'width': width, 'height': 960}, device_scale_factor=1)
                     page = context.new_page()
                     page.set_default_timeout(10000)
-                    page.goto(args.html.resolve().as_uri())
+                    page.goto(origin + "/" + args.html.name)
                     page.wait_for_function("document.querySelector('#view svg')")
                     page.locator('[data-ui-theme-switch]').select_option(theme)
                     page.evaluate('document.fonts.ready')
-                    inputs = page.locator('[aria-labelledby="input-heading"]').bounding_box()
-                    result = page.locator('[data-heatmap-result]').bounding_box()
-                    assert inputs and result
-                    if width == 1280:
-                        assert result["x"] >= inputs["x"] + inputs["width"] - 1, (inputs, result)
+                    cells, result, inputs = (page.locator(selector).bounding_box() for selector in (
+                        '#table-details', '[aria-labelledby="preview-heading"]', '[aria-labelledby="input-heading"]'))
+                    if width == 1280:                        # 🧮 | 🌡️ side by side, the settings under both
+                        assert result["x"] >= cells["x"] + cells["width"] - 1, (cells, result)
                     else:
-                        assert result["y"] >= inputs["y"] + inputs["height"] - 1, (inputs, result)
+                        assert result["y"] >= cells["y"] + cells["height"] - 1, (cells, result)
+                    assert inputs["y"] >= max(box["y"] + box["height"] for box in (cells, result)) - 1, (inputs, cells, result)
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     exported = page.evaluate(CHECK)
                     check_cell_editing(page)
@@ -986,11 +1006,9 @@ def main():
                         page.wait_for_function("document.querySelectorAll('#view rect[data-cell]').length === 1")
                         report['trace_selection'] = check_semantics(page, source, {'z': [[999]], 'xlabels': [0], 'ylabels': [0]})
                     context.close()
-            from btk import serve_static
-            with serve_static(args.html.resolve().parent) as origin:
-                report["tsv_drafts"] = check_tsv_drafts(browser, origin, args.html)
-                report["table_appearance_drafts"] = check_table_appearance_drafts(browser, origin, args.html)
-                report["cell_paint"] = check_cell_paint(browser, origin, args.html)
+            report["tsv_drafts"] = check_tsv_drafts(browser, origin, args.html)
+            report["table_appearance_drafts"] = check_table_appearance_drafts(browser, origin, args.html)
+            report["cell_paint"] = check_cell_paint(browser, origin, args.html)
             report["excel"] = check_excel(browser, args.html, args.out)
             browser.close()
             assert sum('layout_receipt_policy' in case for case in report['cases']) == 4

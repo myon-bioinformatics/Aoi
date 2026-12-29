@@ -134,7 +134,7 @@ class FigureTextTests(unittest.TestCase):
                 svg = figure_svg(spec).decode("utf-8")
                 fills = set(re.findall(r'<text [^>]*fill="([^"]*)"', svg))
                 if kind in ("region-grid", "team-heatmap"):
-                    fills -= {"white", "#2a3f5f", "#1a1a1a"}  # a cell's own contrast on its colour
+                    fills -= {"#ffffff", "#000000", "#1a1a1a"}  # a cell's own contrast on its colour
                 if kind == "stacked-bar":
                     fills -= {"#ffffff", "#000000"}  # 🔢 a value inside its part: black or white by that part's colour
                 self.assertEqual(fills, {ink})

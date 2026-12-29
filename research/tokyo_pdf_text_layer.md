@@ -45,3 +45,24 @@ compression[3]{kind,logical_bytes,unique_files,ccz_bytes,receipt_bytes,total_byt
   text_json_cache,1039076,10,156090,1177,157267
   text_packet_cache,996525,10,157939,1177,159116
 ```
+
+## 追加観測：建設局・道路占用（2026-12-29 22:15巡回）
+
+[東京都建設局の公式様式一覧](https://www.kensetsu.metro.tokyo.lg.jp/jimusho/ichiken/doro-kasen-kanri/senyo)から、申請・変更届・委任関係6件（7頁）を取得。各PDFの署名・実SHA256を照合し、文字層の2,887文字・324 spans・128描画項目を抽出した（U+FFFD 0、画像0）。元の座標・文字・描画辞書を含むIronmate TOON 659,385 Bから標準zlib level 9で68,761 Bへ圧縮し、全6件の構造およびTOONバイトを完全復元した。描画辞書は枠線だけではなく、前景再現やOCRの正解率は未測定。この6件は日次検証の別の資料群に用いる。
+
+[建設局サイトポリシー](https://www.kensetsu.metro.tokyo.lg.jp/policy)で包括的な複製・再配布許諾は確認できないため、ここでは出典・ハッシュ・計測値のみ登録する。原PDF・抽出全文・座標・フォントは配布しない。提出可能な様式の再現とはしない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-29T22:19:00+09:00"
+extractor: PyMuPDF 1.26.6
+source_index: "https://www.kensetsu.metro.tokyo.lg.jp/jimusho/ichiken/doro-kasen-kanri/senyo"
+reuse_policy: "https://www.kensetsu.metro.tokyo.lg.jp/policy"
+forms[6]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  road-000051007,道路占用権利譲渡許可申請書,"https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/000051007",bcec06b941b39416401049de7063c3143ebdb6063a9c661837b26a12e007c114,66232,1,538,61,0,0,0,110554,12751,true,reference-only; no full text or geometry distributed
+  road-000051009,道路占用 名義変更・住所変更・廃止届,"https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/000051009",8ffefc61ef5402b54df26fcc7bd1dfa95d6eb245065ee16afc368bc50efcdc0b,62598,1,333,34,28,0,0,83198,10702,true,reference-only; no full text or geometry distributed
+  road-000051011,道路占用料減免申請書,"https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/000051011",a27e0c63b5f94fb14e2e4978862952e89060a403b0f178a8ece91e1986e10b69,48050,1,403,84,100,0,0,145277,9796,true,reference-only; no full text or geometry distributed
+  road-000051013,委任状（申請時）,"https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/000051013",0471f28c0b60bb9387d4e65a998b6e3a6d9138d9e070d507df594cc1bc4bef25,60630,1,409,37,0,0,0,81253,8880,true,reference-only; no full text or geometry distributed
+  road-000051015,委任状（継続手続を含む）,"https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/000051015",9d7ee3f140d8acd5be7767966a1d814d1eea1f19247f2439610c8da73ad668ca,67628,1,435,39,0,0,0,86197,9635,true,reference-only; no full text or geometry distributed
+  road-000051016,委任状・誓約書（沿道掘削協議用）,"https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/000051016",4e473b02ac6287a1ee155b341d2de562978b71b3ad53904c60011b22f107707d,92570,2,769,69,0,0,0,152906,16997,true,reference-only; no full text or geometry distributed
+```

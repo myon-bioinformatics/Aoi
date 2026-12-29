@@ -1450,8 +1450,96 @@ def _spells_unit(t):
     return len(t) > 1 and (t in _STRONG or any(t == row[0].lower() for row in TABLE))
 
 
+# 新しい固定単位フィールドの語彙。値・次元・接頭語は既存 TABLE / SPOKEN から読み、ここに複製しない。
+# 分子の複数形 → 分母の単数形。hertz / siemens / percent は不変。
+_FULL_UNIT_WORDS = dict(meters='meter', metres='metre', grams='gram', seconds='second',
+    amperes='ampere', kelvins='kelvin', moles='mole', candelas='candela',
+    newtons='newton', pascals='pascal', joules='joule', watts='watt', coulombs='coulomb',
+    volts='volt', farads='farad', ohms='ohm', siemens='siemens', teslas='tesla',
+    webers='weber', henries='henry', hertz='hertz', liters='liter', litres='litre',
+    radians='radian', degrees='degree', hours='hour', minutes='minute', percent='percent')
+_NAME_WORDS = re.compile(r'[a-z][a-z0-9]*(?:_[a-z0-9]+)*')
+_UNIT_OPERATORS = frozenset(('times', 'per', 'squared', 'cubed'))
+
+
+def _long_words(denominator):
+    """既存単位の名前だけを索引化する。固定単位名から新しい換算係数を作らない。"""
+    prefixable = {sym for sym, _, _, pre in TABLE if pre}
+    words = {}
+    for plural, single in _FULL_UNIT_WORDS.items():
+        form = single if denominator else plural
+        symbol = _SPOKEN.get(single, single)  # ohm は単位自身の綴り
+        words[form] = symbol
+        if symbol in prefixable:
+            words.update((prefix + form, mark + symbol) for prefix, mark in _SPOKEN_PREFIX.items() if prefix.isascii())
+    return words
+
+
+_LONG_NUM, _LONG_DEN = _long_words(False), _long_words(True)
+_LONG_ATOMS = _LONG_NUM.keys() | _LONG_DEN.keys()
+
+
+def _spelled_name_unit(name):
+    """(この規則への該当, 読んだ単位と語幹)。不正な長い単位列を短い省略名へ読み替えない。
+
+    実量の名_joules_per_kilogram_per_kelvin。分子は複数形、分母は単数形。
+    times は分子の積、per は各分母を明示。squared/cubed は直前の単位の冪。
+    """
+    t = name.lower().split('_')
+
+    def parse(run):
+        num, den, i, divided = [], [], 0, False
+        if run[0] == 'per':
+            i, divided = 1, True
+        while i < len(run):
+            unit = (_LONG_DEN if divided else _LONG_NUM).get(run[i])
+            if unit is None:
+                return None
+            i += 1
+            if i < len(run) and run[i] in ('squared', 'cubed'):
+                unit += '^2' if run[i] == 'squared' else '^3'
+                i += 1
+            (den if divided else num).append(unit)
+            if i == len(run):
+                break
+            op = run[i]
+            i += 1
+            if i == len(run) or op not in ('times', 'per') or (divided and op == 'times'):
+                return None
+            divided = divided or op == 'per'
+        if not num and not den:
+            return None
+        expression = '*'.join(num) or '1'
+        return expression + ('/' + (den[0] if len(den) == 1 else '(' + '*'.join(den) + ')') if den else '')
+
+    # Recognize a long-word suffix or a long unit attached to an explicit operation.
+    # Even a malformed mixed unit suffix must not drop the numerator and return 1/kg.
+    short = lambda word: word in _STRONG or word in _SINGLE or _POW.fullmatch(word)
+    distinctive = lambda word: word in _LONG_ATOMS and not short(word)
+    intent = bool(t and (distinctive(t[-1]) or
+                        any((distinctive(a) and (b in _UNIT_OPERATORS or short(b))) or
+                            (a in ('times', 'per') and distinctive(b)) for a, b in zip(t, t[1:]))))
+    if not intent:
+        return False, None
+    if not _NAME_WORDS.fullmatch(name):
+        return True, None
+    for i in range(1, len(t)):
+        if not (t[i] in _LONG_ATOMS or t[i] == 'per'):
+            continue
+        stem = t[:i]
+        if stem[-1] in _LONG_ATOMS or short(stem[-1]) or _UNIT_OPERATORS.intersection(stem):
+            continue
+        unit = parse(t[i:])
+        if unit is not None:
+            return True, (unit, '_'.join(stem))
+    return True, None
+
+
 def name_unit(name):
     """名前の末尾を単位の式に読む。戻り値は (単位の式, 語幹) か None。式は unitcalc の構文（degC と u は表にない）。"""
+    explicit, result = _spelled_name_unit(name)
+    if explicit:
+        return result
     t = name.lower().split('_')
     k = t.index('per') if 'per' in t[1:-1] else 0              # 名前まるごとが単位（fmol_per_ml, mmol_per_l）
     whole = k and all(x in _STRONG for x in t[:k]) and all(x in _STRONG or x in _SINGLE or _POW.match(x) for x in t[k + 1:])
@@ -1890,7 +1978,10 @@ def answer(text, digits=15, steps=False, unit=None):
         if not text:
             raise CalcError('式がない')
         reg = Reg()
-        named = re.fullmatch(r'[^\W\d]\w*', text) and name_unit(text)
+        identifier = re.fullmatch(r'[^\W\d]\w*', text)
+        named = identifier and name_unit(text)
+        if identifier and '_' in text and not named and _spelled_name_unit(text)[0]:
+            raise CalcError('固定単位名は小文字の単語を単一の _ で区切り、単位を完全な英語名で書く。積は _times_、各分母は _per_（略さない）')
         try:
             named = named and not reg.unit(text)
         except UnitError:
@@ -2041,7 +2132,7 @@ def review_equation(value):
 _CALC_KEYS = ('title', 'condition', 'digits', 'counts', 'symbols', 'results')
 _ROW_KEYS = ('symbol', 'label', 'premise', 'expression', 'unit', 'expect', 'id')
 _SYMBOL_KEYS = ('symbol', 'label', 'value', 'unit', 'id', 'role', 'minimum', 'maximum')
-_CALC_ID = re.compile(r'[a-z][a-z0-9]*(?:_[a-z0-9]+)*')
+_CALC_ID = _NAME_WORDS
 _CALC_ROLES = {'variable': '入力変数', 'constant': '固定定数', 'result': '計算結果'}
 
 

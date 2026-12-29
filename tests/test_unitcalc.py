@@ -1586,3 +1586,48 @@ def test_contextual_calculation_checks_input_domain_in_the_declared_unit():
     temp = dict(id="time", symbol="t", role="variable", label="時間", unit="h", value=2, minimum=1, maximum=3)
     got, = u.calculate({"symbols": [temp], "results": [dict(id="seconds", label="秒", expression="t", unit="s")]})["results"]
     assert got["shown"] == "= 7200 s"
+
+
+def test_full_unit_words_and_underscore_syntax_are_unambiguous(reg):
+    # The human-facing unit symbol and the fixed-unit machine name are distinct.
+    # Existing abbreviations are read; new full words never depend on the quantity stem to infer units.
+    examples = {
+        "estimated_energy_joules": ("J", "estimated_energy"),
+        "measured_energy_joules": ("J", "measured_energy"),
+        "measured_joules": ("J", "measured"),
+        "power_watts": ("W", "power"),
+        "duration_seconds": ("s", "duration"),
+        "distance_kilometers": ("km", "distance"),
+        "power_milliwatts": ("mW", "power"),
+        "volume_millilitres": ("mL", "volume"),
+        "acceleration_meters_per_second_squared": ("m/s^2", "acceleration"),
+        "heat_capacity_joules_per_kilogram_per_kelvin": ("J/(kg*K)", "heat_capacity"),
+        "torque_newtons_times_meters": ("N*m", "torque"),
+        "inertia_kilograms_times_meters_squared": ("kg*m^2", "inertia"),
+        "decay_constant_per_second": ("1/s", "decay_constant"),
+        "frequency_hertz": ("Hz", "frequency"),
+        "energy_j": ("J", "energy"),
+        "heat_capacity_j_per_kg_k": ("J/(kg*K)", "heat_capacity"),
+        "duration_min": ("min", "duration"),
+    }
+    for key, expected in examples.items():
+        assert u.name_unit(key) == expected, key
+        got = u.answer(key)
+        assert got["ok"] and got["unit"] == expected[0] and got["stem"] == expected[1], got
+        assert got["dim"] == reg.dim_str(u.unit_of(expected[0], reg).d)
+    # Every spelled word is generated from the existing registry and produces the same scale/dimension.
+    for names, connector in ((u._LONG_NUM, "_"), (u._LONG_DEN, "_per_")):
+        for word, unit in names.items():
+            expr = unit if connector == "_" else "1/" + unit
+            assert u.name_unit("quantity" + connector + word) == (expr, "quantity")
+            assert same(u.unit_of(expr, reg), ev(expr, reg)), word
+    # Do not drop an unrecognized numerator, silently mix abbreviations, or infer a product from adjacency.
+    for key in ("energy_joules_seconds", "energy_joules_kg", "energy__joules", "_energy_joules", "energy_joules_",
+                "Energy_joules", "energy_JOULES_per_kg", "heat_capacity_joules_per_kg_k", "speed_meters_per_s",
+                "speed_m_per_second", "rate_k_per_second", "energy_joules_per_work_unit",
+                "energy_joules_per", "energy_joules_times", "energy_joules_per_second_times_meter",
+                "energy_joules_per_seconds", "energy_joule", "det_j", "team_years"):
+        assert u.name_unit(key) is None, key
+        assert not u.answer(key)["ok"], key
+    for key in ("energy_joules_per_kg", "heat_capacity_joules_per_kg_k", "energy__joules"):
+        assert "固定単位名" in u.answer(key)["error"]

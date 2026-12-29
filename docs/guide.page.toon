@@ -46,8 +46,8 @@ blocks[3]:
             blocks[1]:
               - type: links
                 items[2]{label,href}:
-                  🌡️ ヒートマップ,"https://myon-bioinformatics.github.io/tools/#heatmap"
-                  🖼 Image Studio（シーンを編集）,"https://myon-bioinformatics.github.io/tools/#image-studio"
+                  🌡️ ヒートマップ,"https://myon-bioinformatics.github.io/tools/#simplex-cells"
+                  📽️ 画像・スライド工房（シーンを編集）,"https://myon-bioinformatics.github.io/tools/#slide-studio"
           - type: section
             title: 🧩 Markdownへのグラフ出力
             blocks[2]{type,text}:
@@ -104,4 +104,4 @@ blocks[3]:
                   FFSS F09_blood-flow,./demos/ffss/F09_blood-flow.svg,./demos/ffss/F09_blood-flow.svg
   - type: links
     items[1]{label,href}:
-      🌡️ ヒートマップ（ポートフォリオの 🧰 Tools）,"https://myon-bioinformatics.github.io/tools/#heatmap"
+      🌡️ ヒートマップ（ポートフォリオの 🧰 Tools）,"https://myon-bioinformatics.github.io/tools/#simplex-cells"

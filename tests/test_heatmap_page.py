@@ -25,6 +25,18 @@ def page_html() -> str:
     return page.stdout
 
 
+@pytest.fixture(scope="module")
+def room(page_html, tmp_path_factory):
+    """🐍 The Python files the page hands its room, run in their own interpreter: ``room(function, text)``."""
+    home = tmp_path_factory.mktemp("room")
+    for name, source in json.loads(page_html.split('id="sheet-room-sources">', 1)[1].split("</script>", 1)[0]).items():
+        (home / name).parent.mkdir(exist_ok=True)
+        (home / name).write_text(source, encoding="utf-8")
+    code = "import sys; sys.path.insert(0, sys.argv[1]); import room; sys.stdout.write(getattr(room, sys.argv[2])(sys.stdin.read()))"
+    return lambda function, text: subprocess.run([sys.executable, "-I", "-S", "-c", code, str(home), function], input=text,
+                                                 capture_output=True, text=True, check=True).stdout
+
+
 def test_heatmap_cli_rejects_duplicate_json_before_scene_export():
     result = run_cli(ROOT / "dragowing.py", "--heatmap", "-", python_options=("-I", "-S"),
                      stdin='{"z":[[1]],"z":[[2]]}')
@@ -57,7 +69,7 @@ def test_page_uses_pswb_parts(page_html):
     assert '<body class="ui-elements" data-ui-theme="modern">' in html and '<main class="ui-page">' in html
     assert 'class="ui-grid" data-heatmap-workspace' in html
     assert 'class="ui-grid hm-grid"' in html and 'class="ui-studio-row hm-actions"' in html
-    assert html.index('aria-labelledby="input-heading"') < html.index("data-heatmap-result") < html.index('aria-labelledby="preview-heading"')
+    assert html.index('id="table-details"') < html.index('aria-labelledby="preview-heading"') < html.index('aria-labelledby="input-heading"') < html.index("data-heatmap-result")
     assert "data-ui-theme-switch" in html and 'data-ui-scroll="table"' in html
     assert '<div id="stats" hidden><div class="ui-grid ui-stats">' in html          # 📊 stat_tiles()
     assert html.count('<script type="module">') == 7                              # plus shared pythonRoom
@@ -67,12 +79,12 @@ def test_page_uses_pswb_parts(page_html):
     assert html.count("function matrix(source)") == 1  # PSWB is the only browser parser
     editor = html.rsplit('<script type="module">', 1)[-1]
     assert "ui.heatmapColor(value, low, high, levels, PALETTE)" in editor
-    assert "ui.matrix(withMatrix(matrixSource, evaluated.values))" in editor and "function matrix(" not in editor   # 🧮 cells first
+    assert "ui.matrix(withMatrix(matrixSource, valued(raw, answer)))" in editor and "function matrix(" not in editor   # 🧮 cells first
     assert "ui.textLayout(" in editor and "ui.textFont(" in editor
     assert "probe.getComputedTextLength()" in editor  # SVG metrics keep redraw canvas-free.
     assert "function textLayout(" not in editor  # PSWB owns wrapping, including Unicode graphemes.
     assert "function heatColor(" not in editor and "serializeSVGForExport" not in editor
-    assert "ui.pythonRoom(" in editor and 'module: "ironlib.xlsx_ooxml"' in editor
+    assert editor.count("ui.pythonRoom(") == 1 and 'module: "room"' in editor
     assert "bindDrafts(document" in html and "localStorage" not in html.split('<script type="module">')[-1]   # 📝 records.js
     assert "https://myon-bioinformatics.github.io/tools/#image-studio" not in html and "/tools/ironmate/" not in html
 
@@ -141,6 +153,9 @@ def test_tables_to_try_are_the_pull_down_at_the_top(page_html):
     tables = json.loads(re.search(r'<script type="application/json" id="table-library-tables">(.*?)</script>', page_html)[1])
     assert tables["empty"] == "[[null,null,null],[null,null,null]]" and json.loads(tables["kuku"])["z"][8][8] == 81
     assert json.loads(tables["formulas"])["z"][1][2] == "=SUM(A1:B2)"
+    # 🧮 the sample's formulas are worked out at build time: the page opens on their values, without Python
+    answers = json.loads(re.search(r"const answers = new Map\(Object\.entries\((.*?)\)\);", page_html)[1])
+    assert answers == {json.dumps(json.loads(tables["formulas"])["z"], separators=(",", ":")): {"B1": 6, "C2": 17}}
     # ✋ a table typed over asks before a picked one replaces it, and the pull-down follows the box
     assert 'window.confirm("編集中の表を、選んだ表で置き換えますか？")' in page_html
     assert 'el("source").addEventListener("input", syncTable)' in page_html
@@ -149,7 +164,7 @@ def test_tables_to_try_are_the_pull_down_at_the_top(page_html):
 def test_every_draft_field_has_a_records_key(page_html):
     html = page_html
     keys = re.findall(r'data-ui-draft="([^"]+)"', html[:html.index('<script type="module">')])   # the markup, not the modules
-    assert sorted(keys) == sorted({"source", "format", "palette", "steps", "zmin", "zmax", "labels", "reverse", "transpose",
+    assert sorted(keys) == sorted({"source", "format", "colours", "steps", "zmin", "zmax", "labels", "reverse", "transpose",
                                    "flip-y", "export-axes", "table-appearance", "cell-paint"})
 
 
@@ -188,18 +203,32 @@ def test_matrix_original_is_toon_under_a_host_and_json_alone(page_html):
     assert 'accept=".toon,.json,' in page_html
 
 
-# 🧮 The cells' own code, run in Node without a page: formulas, the text they go back into, and the Markdown table.
+def test_a_host_names_the_page_and_its_first_table():
+    host = {"title": "🧮 <表>", "cells": "🧮 欄", "data": "🌈 データ", "preview": "🌡️ 図", "palette": "cividis", "first": "formulas", "alone": False}
+    run = run_cli(ROOT / "scripts/build_heatmap_page.py", json.dumps(host), cwd=ROOT)
+    assert run.returncode == 0, run.stderr
+    html = run.stdout[:run.stdout.index('<script type="module">')]
+    assert "<title>🧮 &lt;表&gt; | DRAgoWing</title>" in html and '<h1 class="ui-title">🧮 &lt;表&gt;</h1>' in html
+    assert re.findall(r'<option value="(\w+)" selected>', html[html.index('id="palette"'):].partition("</select>")[0]) == ["cividis"]
+    assert 'spellcheck="false">{\n  &quot;z&quot;: [' in html and '=A1*3' in html.partition('id="source"')[2].partition("</textarea>")[0]
+    assert "data-ui-theme-switch" not in html and '<details id="heatmap-settings"><summary><h2 id="input-heading">🌈 データ</h2></summary>' in html
+    assert '<h2 id="preview-heading">🌡️ 図</h2>' in html and 'aria-label="🧮 欄">🧮 欄</summary>' in html
+    # 🎨 what a host's design may show as words alone
+    for name, label in (("add-row", "➕ 行"), ("add-col", "➕ 列"), ("paint-cell", "🎨 塗る")):
+        assert re.search(rf'<button type="button" class="ui-button" id="{name}"[^>]* data-ui-design-words="{label[2:]}"[^>]*>{label}</button>', html), name
+
+
+# 🧮 The cells' own code, run in Node without a page: the text they go back into, and the Markdown table.
 CELLS = r"""
 const [script, cases] = [process.argv[1], JSON.parse(process.argv[2])];
 const source = { value: "" };
 const code = script.slice(0, script.indexOf("(() => {")).replaceAll("export function ", "function ") + script.slice(script.indexOf("  function fmtNum("), script.indexOf("  function transformData("))
   .replace(/  function parseInputSource[\s\S]*?\n  }\n/, "");
 const api = new Function("fail", "el", "draw", "setStatus",
-  code + "; return { evaluateSheet, parseTableText, editCell, growSheet, toMarkdown, set: s => { sheet = s; } };")(
+  code + "; return { parseTableText, editCell, growSheet, toMarkdown, set: s => { sheet = s; } };")(
   m => { throw Error(m); }, () => source, () => {}, m => { throw Error(m); });
 const out = cases.map(([raw, ...edits]) => {
   try {
-    if (typeof raw !== "string") return api.evaluateSheet(raw).values;
     source.value = raw;
     const mode = typeof edits[0] === "string" ? edits.shift() : "auto";
     const parsed = { source: api.parseTableText(raw, mode) };
@@ -217,23 +246,35 @@ console.log(JSON.stringify(out));
 """
 
 
+def test_formulas_are_worked_out_as_a_spreadsheet_does(room):
+    work = lambda sheet: json.loads(room("sheet_values", json.dumps(sheet)))
+    assert work([[1, 2, "=A1+B1"], [3, None, "=SUM(A1:B2)"]]) == {"C1": 3, "C2": 6}
+    assert work([["=AVERAGE(A2:A3)*2"], [2], [4]]) == {"A1": 6}
+    assert work([[2, "=-A1^2+ROUND(10/3,2)", "=max(A1, b1)"]]) == {"B1": 7.33, "C1": 7.33}
+    assert work([[2, "=A1^3^2", "=2^-A1^2", "=2*A1^2"]]) == {"B1": 64, "C1": 0.0625, "D1": 8}   # ^ runs left to right and a sign binds first, as in Excel
+    assert work([["=0.1+0.2", "=1/3*3", "=ROUND(-2.5)", "=ROUND(-1.005,2)", "=ROUND(-25,-1)", "=.5*1.5e2"]]) == {
+        "A1": 0.3, "B1": 1, "C1": -3, "D1": -1.01, "E1": -30, "F1": 75}                          # half goes away from zero
+    assert work([[None, "", 4, "=A1+C1", "=SUM(A1:C1)", "=COUNT(C1:A1)", "=AVERAGE(A1:B1)", "=ROUND(D1,1)"]]) == {
+        "D1": None, "E1": 4, "F1": 1, "G1": None, "H1": None}                                    # 🕳️ a blank stays one, a range skips it
+    chain = [[1]] + [[f"=A{row}+1"] for row in range(1, 4096)]
+    assert work(chain)["A4096"] == 4096                                                          # ⛓️ no cell waits on the call stack
+    functions = "使えない関数です（SUM・COUNT・AVERAGE・MIN・MAX・ABS・SQRT・ROUND）"
+    for sheet, error in (([["=B1", "=A1"]], "A1: 循環参照です"), ([[1, "=A1/0"]], "B1: 0 で割っています"), ([[1, "=FOO(A1)"]], f"B1: FOO は{functions}"),
+                         ([[1, "=C9"]], "B1: C9 は表の外です"), ([["x", "=A1"]], "B1: A1 は数値ではありません"), ([["=9^9^9^9"]], "A1: 値が有限ではありません"),
+                         ([["=SQRT(-1)"]], "A1: 値が有限ではありません"), ([["=ABS(1,2)"]], "A1: 関数に渡す値の数が違います"), ([["=(1"]], "A1: 「)」がありません"),
+                         ([["=1+"]], "A1: 式が途中で終わっています"), ([["=$A$1"]], "A1: 「$」が読めません"), ([["=1%"]], "A1: 「%」から先が読めません")):
+        assert work(sheet) == {"error": error}
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
-def test_cells_evaluate_and_go_back_into_the_text(page_html):
+def test_cells_go_back_into_the_text(page_html):
     script = page_html.rsplit('<script type="module">', 1)[-1]
-    sheets = [[[1, 2, "=A1+B1"], [3, None, "=SUM(A1:B2)"]], [["=AVERAGE(A2:A3)*2"], [2], [4]],
-              [[2, "=-A1^2+ROUND(10/3,2)", "=MAX(A1,B1)"]], [["=B1", "=A1"]], [[1, "=A1/0"]], [[1, "=FOO(A1)"]], [[1, "=C9"]],
-              [[2, "=A1^3^2", "=2^-A1^2", "=2*A1^2"]]]
-    cases = [[sheet] for sheet in sheets] + [["曜日,朝,夜\n月,1,2\n火,3,", [1, 1, "=A1+B1"]],
-                                             ["1,2\n3,4", [0, 1, "=SUM(A1,A2)"], [-1, 0, ""]]]
+    cases = [["曜日,朝,夜\n月,1,2\n火,3,", [1, 1, "=A1+B1"]], ["1,2\n3,4", [0, 1, "=SUM(A1,A2)"], [-1, 0, ""]]]
     run = subprocess.run(["node", "-e", CELLS, script, json.dumps(cases)], capture_output=True, text=True, check=True)
     got = json.loads(run.stdout)
-    assert got[:3] == [[[1, 2, 3], [3, None, 6]], [[6], [2], [4]], [[2, 7.33, 7.33]]]
-    assert got[3:7] == ["ERR A1: 循環参照です", "ERR B1: 0 で割っています",
-                        "ERR B1: FOO は使えない関数です（SUM・COUNT・AVERAGE・MIN・MAX・ABS・SQRT・ROUND）", "ERR B1: C9 は表の外です"]
-    assert got.pop(7) == [[2, 64, 0.0625, 8]]                              # ^ runs left to right and a sign binds first, as in Excel
-    assert got[7] == "曜日,朝,夜\n月,1,2\n火,3,=A1+B1"                     # labels stay; A1 is the first number
-    assert got[8] == '1,"=SUM(A1,A2)"\n3,4\n,'                             # a comma is quoted; ➕ adds an empty row
-    assert got[9] == "|  | 朝 | a\\|b |\n| --- | --- | --- |\n| 月 | 1 |  |\n"
+    assert got[0] == "曜日,朝,夜\n月,1,2\n火,3,=A1+B1"                     # labels stay; A1 is the first number
+    assert got[1] == '1,"=SUM(A1,A2)"\n3,4\n,'                             # a comma is quoted; ➕ adds an empty row
+    assert got[2] == "|  | 朝 | a\\|b |\n| --- | --- | --- |\n| 月 | 1 |  |\n"
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
@@ -290,94 +331,75 @@ def test_delimited_missing_rows_keep_cell_coordinates(page_html, src, edits, exp
     assert json.loads(run.stdout)[0] == expected
 
 
-# The page's actual JS evaluator and transform exercise the real Ironmate
-# writer/reader in an isolated subprocess (the same pinned source as the room).
+# The room's own formulas, the page's transform and the real Ironmate writer/reader (the same pinned source as the room).
 MATRIX_VIEWS = r"""
-const [script, matrix] = [process.argv[1], JSON.parse(process.argv[2])];
-const cells = script.slice(script.indexOf("  const colName"), script.indexOf("  const matrixOf"));
+const [script, matrix, answer] = [process.argv[1], JSON.parse(process.argv[2]), JSON.parse(process.argv[3])];
+const cells = script.slice(script.indexOf("  const colName"), script.indexOf("  let sheet = null;"));
 const transform = script.slice(script.indexOf("  function transformData("), script.indexOf("  function applyPalette("));
 const csv = script.slice(0, script.indexOf("(() => {")).replaceAll("export function ", "function ") + script.slice(script.indexOf("  function toCSV("), script.indexOf("  // 📝 PySaiyanWeBoo"));
-const api = new Function("fail", "clone", cells + transform + csv + "; return {evaluateSheet, transformData, toCSV};")(
-  m => { throw Error(m); }, x => JSON.parse(JSON.stringify(x)));
-try {
-  const data = {z:api.evaluateSheet(matrix.z).values, xlabels:matrix.x, ylabels:matrix.y};
-  console.log(JSON.stringify([false,true].flatMap(f => [false,true].map(t => api.toCSV(api.transformData(data,t,f))))));
-} catch (error) { console.log(JSON.stringify("ERR " + error.message)); }
+const api = new Function("clone", cells + transform + csv + "; return {valued, transformData, toCSV};")(x => JSON.parse(JSON.stringify(x)));
+const data = {z:api.valued(matrix.z, answer), xlabels:matrix.x, ylabels:matrix.y};
+console.log(JSON.stringify([false,true].flatMap(f => [false,true].map(t => api.toCSV(api.transformData(data,t,f))))));
 """
+
+
+def drawn(script, room, matrix):
+    """The CSV of every transpose / flip, or the refusal the room answers."""
+    answer = room("sheet_values", json.dumps(matrix["z"]))
+    if "error" in json.loads(answer):
+        return json.loads(answer)["error"]
+    return json.loads(subprocess.run(["node", "-e", MATRIX_VIEWS, script, json.dumps(matrix), answer], capture_output=True, text=True, check=True).stdout)
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
-def test_ironmate_matrix_roundtrip_keeps_csv_view_and_raw_formulas(page_html):
+def test_ironmate_matrix_roundtrip_keeps_csv_view_and_raw_formulas(page_html, room):
     script = page_html.rsplit('<script type="module">', 1)[-1]
     matrix = {"z": [[1, None, "=SUM(A1:B2)"], [-2.5, "=ROUND(A2,0)", "=A1+B1"]],
               "x": ["朝", "昼", "夜"], "y": ["月", "火"]}
-    # Use the provider's real XLSX package, not a mock or JSON-only roundtrip.
     code = """
-import json, sys
-from ironlib.xlsx_ooxml import matrix_from_base64, matrix_to_base64, read_spec
-import base64
-source = sys.stdin.read()
-exported = matrix_to_base64(source)
-print(json.dumps({"roundtrip": json.loads(matrix_from_base64(exported)),
-                  "workbook": read_spec(base64.b64decode(exported))}, ensure_ascii=False))
+import base64, json, sys
+from ironlib.xlsx_ooxml import read_spec
+print(json.dumps(read_spec(base64.b64decode(sys.stdin.read()))))
 """
-    vendor = ROOT / "vendor" / "ironmate"
-    bridge = subprocess.run([sys.executable, "-S", "-c", code], cwd=vendor, input=json.dumps(matrix),
-                            capture_output=True, text=True, check=True)
-    result = json.loads(bridge.stdout)
+    exported = room("matrix_to_base64", json.dumps(matrix))
+    bridge = subprocess.run([sys.executable, "-S", "-c", code], cwd=ROOT / "vendor/ironmate", input=exported, capture_output=True, text=True, check=True)
+    result = {"roundtrip": json.loads(room("matrix_from_base64", exported)), "workbook": json.loads(bridge.stdout)}
     assert result["roundtrip"] == matrix
     rows = result["workbook"]["sheets"][0]["rows"]
     assert rows[1][3] == {"f": "SUM(B2:C3)"}
     assert rows[2][2] == {"f": "ROUND(B3,0)"}
     assert rows[2][3] == {"f": "B2+C2"}
-    def views(source):
-        run = subprocess.run(["node", "-e", MATRIX_VIEWS, script, json.dumps(source)],
-                             capture_output=True, text=True, check=True)
-        return json.loads(run.stdout)
+    views = lambda source: drawn(script, room, source)
     expected = [",朝,昼,夜\n月,1,,-4.5\n火,-2.5,-3,\n",
                 ",月,火\n朝,1,-2.5\n昼,,-3\n夜,-4.5,\n",
                 ",朝,昼,夜\n火,-2.5,-3,\n月,1,,-4.5\n",
                 ",火,月\n朝,-2.5,1\n昼,-3,\n夜,,-4.5\n"]
     assert views(matrix) == expected == views(result["roundtrip"])
     cyclic = {"z":[["=B1","=A1"]],"x":["a","b"],"y":["c"]}
-    assert "循環参照" in views(cyclic)
-    # Excel ROUND uses half away from zero, including negative digits.
-    assert views({"z":[["=ROUND(-2.5,0)","=ROUND(-1.005,2)","=ROUND(-25,-1)"]],
-                  "x":[0,1,2],"y":[0]})[0] == ",0,1,2\n0,-3,-1.01,-30\n"
+    assert views(cyclic) == "A1: 循環参照です"
 
 
-def test_excel_embeds_only_pinned_ironmate_sources(page_html, tmp_path):
-    # The source bundle is reproducible and goes into the existing Python room
-    # only on Excel operations, with the same files verified by vendor.lock.
+def test_the_room_holds_only_pinned_ironmate_sources_and_the_formulas(page_html, room):
+    # The source bundle is reproducible: the same files verified by vendor.lock and the build's own sheet_values().
     editor = page_html.rsplit('<script type="module">', 1)[-1]
-    assert 'el("xlsx-sources").textContent' in editor
-    supplied = json.loads(page_html.split('<script type="application/json" id="xlsx-sources">', 1)[1].split("</script>", 1)[0])
+    assert 'el("sheet-room-sources").textContent' in editor
+    supplied = json.loads(page_html.split('<script type="application/json" id="sheet-room-sources">', 1)[1].split("</script>", 1)[0])
+    formulas = supplied.pop("room.py")
+    assert formulas.startswith("from ironlib.xlsx_ooxml import ") and formulas.partition("def ")[2] in (ROOT / "scripts/build_heatmap_page.py").read_text(encoding="utf-8")
     assert set(supplied) == {"ironlib/" + name for name in (
         "__init__.py", "xlsx_spec.py", "xlsx_ooxml.py", "xml_structure.py", "json_structure.py")}
-    (tmp_path / "ironlib").mkdir()
     for filename, source in supplied.items():
         assert source == (ROOT / "vendor/ironmate" / filename).read_text(encoding="utf-8")
-        (tmp_path / filename).write_text(source, encoding="utf-8")
-    # The room must work with only the embedded Python files. Neither a
-    # second z key nor a missing JSON reader may silently change the workbook.
-    code = """
-import sys
-sys.path.insert(0, sys.argv[1])
-from ironlib.xlsx_ooxml import matrix_to_base64
-assert matrix_to_base64('{"z":[[1]],"x":["x"],"y":["y"]}')
-try:
-    matrix_to_base64('{"z":[[1]],"z":[[2]],"x":["x"],"y":["y"]}')
-except ValueError as exc:
-    assert "duplicate" in str(exc)
-else:
-    raise AssertionError("duplicate matrix accepted")
-"""
-    subprocess.run([sys.executable, "-I", "-S", "-c", code, str(tmp_path)], check=True, cwd=tmp_path)
+    # Neither a second z key nor a missing JSON reader may silently change the workbook.
+    assert room("matrix_to_base64", '{"z":[[1]],"x":["x"],"y":["y"]}')
+    with pytest.raises(subprocess.CalledProcessError) as refused:
+        room("matrix_to_base64", '{"z":[[1]],"z":[[2]],"x":["x"],"y":["y"]}')
+    assert "duplicate" in refused.value.stderr
     # The actual Portfolio joins this page into its existing PSWB views host.
     from pswlib import views as viewslib
     joined = viewslib.views_html([{"source": "tools/heatmap/index.html", "document": page_html,
                              "repository": "myon-bioinformatics/DRAgoWing"}])
-    assert json.loads(joined.split('<script type="application/json" id="xlsx-sources">', 1)[1].split("</script>", 1)[0]) == supplied
+    assert json.loads(joined.split('<script type="application/json" id="sheet-room-sources">', 1)[1].split("</script>", 1)[0]) == supplied | {"room.py": formulas}
 
 
 # 🎨 The page's own cellPaint (Ironmate's matrix `colors`): exact shape for a saved file, fitted for a draft or a resized sheet.
@@ -403,7 +425,7 @@ def test_cell_paint_is_ironmates_colors_kept_apart_from_values(page_html):
     # 🌈 the value palette and 🎨 the paint are two operations: the SVG cell keeps its value colour and gets a frame,
     # the workbook gets the paint as `colors`, CSV and Markdown stay values only.
     assert 'rect.setAttribute("data-paint", painted);' in editor and '"data-paint-cell"' in editor
-    assert 'excelCall("matrix_to_base64", JSON.stringify(snapshot.workbook))' in editor
+    assert 'python("matrix_to_base64", JSON.stringify(snapshot.workbook))' in editor
     assert "function toCSV(data)" in editor and "paint" not in editor[editor.index("function toCSV(data)"):editor.index("// 📝 PySaiyanWeBoo")]
     assert all(f'id="{name}"' in page_html for name in ("paint-color", "paint-cell", "unpaint-cell", "unpaint-all", "paint-target"))
 
@@ -415,9 +437,9 @@ def tiny(rng: random.Random) -> float:
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 @pytest.mark.parametrize("seed", range(5))
-def test_repainting_keeps_values_and_formulas(page_html, seed):
-    """🎨 → 🌈: whatever colors the cells carry, the Excel workbook keeps the same z (numbers and formulas), x and y, and the page's
-    own evaluator draws the same CSV in every transpose / flip. Only `colors` changes."""
+def test_repainting_keeps_values_and_formulas(page_html, room, seed):
+    """🎨 → 🌈: whatever colors the cells carry, the Excel workbook keeps the same z (numbers and formulas), x and y, and the page draws
+    the same CSV in every transpose / flip. Only `colors` changes."""
     rng = random.Random(seed)
     rows, cols = rng.randint(1, 4), rng.randint(2, 4)
     z = [[tiny(rng) * rng.choice((1, -1)) if rng.random() > .15 else None for _ in range(cols)] for _ in range(rows)]
@@ -425,23 +447,13 @@ def test_repainting_keeps_values_and_formulas(page_html, seed):
     matrix = {"z": z, "x": [f"列{c}" for c in range(cols)], "y": [f"行{r}" for r in range(rows)]}
     paints = [None] + [[[rng.choice((None, "#%06X" % rng.randrange(1 << 24))) for _ in range(cols)] for _ in range(rows)]
                        for _ in range(3)]
-    code = """
-import json, sys
-from ironlib.xlsx_ooxml import matrix_from_base64, matrix_to_base64
-out = []
-for source in json.load(sys.stdin):
-    out.append(json.loads(matrix_from_base64(matrix_to_base64(json.dumps(source)))))
-print(json.dumps(out))
-"""
     painted = [matrix | ({"colors": colors} if colors else {}) for colors in paints]
-    bridge = subprocess.run([sys.executable, "-S", "-c", code], cwd=ROOT / "vendor" / "ironmate", input=json.dumps(painted),
-                            capture_output=True, text=True, check=True)
     script = page_html.rsplit('<script type="module">', 1)[-1]
-    views = lambda source: subprocess.run(["node", "-e", MATRIX_VIEWS, script, json.dumps(source)],
-                                          capture_output=True, text=True, check=True).stdout
+    views = lambda source: drawn(script, room, source)
     plain = views(matrix)
-    assert not plain.startswith('"ERR')
-    for sent, kept in zip(painted, json.loads(bridge.stdout)):          # (TOON is Ironmate's own round trip, tested there)
+    assert len(plain) == 4
+    for sent in painted:
+        kept = json.loads(room("matrix_from_base64", room("matrix_to_base64", json.dumps(sent))))          # (TOON is Ironmate's own round trip, tested there)
         assert {key: kept[key] for key in ("z", "x", "y")} == matrix          # 🧮 values and formulas untouched
         assert kept.get("colors") == sent.get("colors")                        # 🎨 the paint is exactly what was set
         assert views(kept) == plain                                            # 🌈 the drawn values are the same

@@ -191,3 +191,30 @@ forms[8]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "naturepark-08","国立公園事業の休止（廃止）届","https://www.kankyo1.metro.tokyo.lg.jp/naturepark/tetuduki/koenjigyo.files/08.pdf","771b4b0f8fdd76bf28d424ca8bdb6a305aaa729b8d8c00d711362acc63f9c9ad",70448,2,1041,67,37,0,0,312231,25322,true,"reference-only; no full text or geometry distributed"
   "naturepark-10","国立公園事業の執行同意（認可）失効届","https://www.kankyo1.metro.tokyo.lg.jp/naturepark/tetuduki/koenjigyo.files/10.pdf","de0f214938c37bb0f417ae1aec8605bb52bb930735dff171d66582353c1e7528",65105,1,802,51,29,0,0,239054,19170,true,"reference-only; no full text or geometry distributed"
 ```
+
+## 追加観測：東京都港湾局・建設局の都立公園関連様式（2026-12-30 04:15巡回）
+
+[海上公園内の占用](https://www.kouwan.metro.tokyo.lg.jp/application/download/i)、[お台場海浜公園水域の船舶乗入れ](https://www.kouwan.metro.tokyo.lg.jp/application/download/kaijoukuen_shisetsu_setti_download)、[東部公園緑地事務所・都立公園の申請](https://www.kensetsu.metro.tokyo.lg.jp/jimusho/toubuk/yousiki)から、未記入の申請・同意・紛失届・試行版誓約書のPDF7件（9頁）を取得した。既存53件と原本SHA256・URLの重複なし。Word形式の3件と取得不可の2件、記入例は除外した。
+
+文字層6,238文字（rawdict文字）、523 spans、描画辞書4項目。画像ブロック1,743個は海上公園の旧様式2件に集中し、枠線を含む可能性があるため、文字・ベクトルだけで全様式を再描画できたとは扱わない。重複画像の種類数ではない。U+FFFDとPDFフォームウィジェットはいずれも0。
+
+原本合計2,684,484 B、抽出構造TOON 1,782,088 B→zlib level 9で171,005 B。7/7構造とTOONバイト完全復元。OCR精度・画像を含む原PDF再現・提出可否の検証ではない。
+
+[港湾局サイトポリシー](https://www.kouwan.metro.tokyo.lg.jp/policy)と[建設局サイトポリシー](https://www.kensetsu.metro.tokyo.lg.jp/policy)では個別様式の包括的な再配布許諾を確認できないため、出典・原本SHA256・実測値のみ公開。元PDF、フォント、全文座標、画像、入力値を配布しない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T04:21:28+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.kouwan.metro.tokyo.lg.jp/application/download/i"
+reuse_policy: "https://www.kouwan.metro.tokyo.lg.jp/policy"
+forms[7]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "publicpark-i071","海上公園占用許可申請書","https://www.kouwan.metro.tokyo.lg.jp/business/download/i/pdf/i071.pdf","4952731eb27151433830b00dd64e5bf9c2a80615037bcf25823586ce910399ec",774441,1,361,72,0,911,0,121440,9622,true,"reference-only; no full text or geometry distributed"
+  "publicpark-i081","海上公園占用許可の変更申請書","https://www.kouwan.metro.tokyo.lg.jp/business/download/i/pdf/i081.pdf","1705f722f3cc5ceb19203473051af24d87b4157279ba856ef059192eb4c01619",720070,1,242,59,0,832,0,78653,5844,true,"reference-only; no full text or geometry distributed"
+  "publicpark-5733_kaijoukouen_sisetsu_setti_shinseisyo-1_2610","お台場海浜公園水域の船舶乗入れ申請書","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5733_kaijoukouen_sisetsu_setti_shinseisyo-1_2610","1dd13d48c7b6d6146c3d59a7b7927ed2b2db6bf628684dc90db454a736e30c70",272817,1,443,50,1,0,0,139126,12890,true,"reference-only; no full text or geometry distributed"
+  "publicpark-5728_kaijoukouen_sisetsu_setti_douisyo-1_2610","お台場海浜公園水域の船舶乗入れ同意書","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5728_kaijoukouen_sisetsu_setti_douisyo-1_2610","f60789258d0b8eda6fd96aee7e5cb909a7c09da510ce64e1851bd8731a554b4f",412049,1,809,35,2,0,0,217795,21032,true,"reference-only; no full text or geometry distributed"
+  "publicpark-5729_kaijoukouen_sisetsu_setti_hatahunshitsu_2610","水域立入証紛失届","https://www.kouwan.metro.tokyo.lg.jp/documents/d/kouwan/5729_kaijoukouen_sisetsu_setti_hatahunshitsu_2610","ba8cad5752c4c841fe2889136a9faf73af8f47bb12a76fe8fe317fd42fcbcd99",265690,1,339,46,1,0,0,112767,9309,true,"reference-only; no full text or geometry distributed"
+  "publicpark-000070328-pdf","代々木公園イベント広場・ケヤキ並木誓約書（試行版）","https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/000070328-pdf","f6d8ac60034b7307bd60b9c3014fee5098c2b82964f542e0f71f3399dc5f89d0",116721,2,1865,120,0,0,0,514834,51846,true,"reference-only; no full text or geometry distributed"
+  "publicpark-000070329-pdf","代々木公園野外ステージ使用誓約書（試行版）","https://www.kensetsu.metro.tokyo.lg.jp/documents/d/kensetsu/000070329-pdf","475ed53d9f0197a12cb2b1655cd63b179620d2fa1365138df4bec5d135096aff",122696,2,2179,141,0,0,0,597473,60462,true,"reference-only; no full text or geometry distributed"
+```

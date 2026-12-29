@@ -190,7 +190,8 @@ jobs:
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       expected-reports: '["junit-py3.12/junit.xml","junit-py3.15/junit.xml"]'
-      artifact-pattern: junit-*
+      # Event checkout reports must not include the independently identified candidate.
+      artifact-pattern: junit-py*
       output-artifact: failure-identity
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
 
@@ -212,4 +213,5 @@ jobs:
     with:
       agents-check-cron: "17 0-6,8-23 * * *"
       node-version: "26.15.1"
-      check: python3 scripts/ci_checks.py follow-main-check
+      junit-report: true
+      check: python3 scripts/ci_checks.py follow-main-check --junitxml="$RUNNER_TEMP/follow-main-junit.xml"

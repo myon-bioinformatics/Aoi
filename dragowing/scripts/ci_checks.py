@@ -55,7 +55,7 @@ def _onto_graph_ref() -> str:
     return refs[0]
 
 
-def cmd_follow_main_check() -> int:
+def cmd_follow_main_check(*, junitxml: Path | None = None) -> int:
     # Stage the same sparse files the ci.yml test job stages, so the ONTO graph and CCCC distribution tests run before the push.
     deps = ROOT / ".test-deps"
     def git(*args: str, cwd: Path = ROOT) -> None:
@@ -80,7 +80,10 @@ def cmd_follow_main_check() -> int:
         "DRAGOWING_ONTO_ROOT": str(onto_dir / "ontolib"),
         "DRAGOWING_DISTRIBUTION_AUDIT": str(cccc_dir / "cccclib" / "distribution.py"),
     })
-    cli_args.run_command(cli_args.Command(["uv", "run", "--locked", "pytest", "-q"]), check=True, capture=False, cwd=ROOT, env=env)
+    command = ["uv", "run", "--locked", "pytest", "-q"]
+    if junitxml is not None:
+        command.append(f"--junitxml={(ROOT / junitxml).resolve()}")
+    cli_args.run_command(cli_args.Command(command), check=True, capture=False, cwd=ROOT, env=env)
     return 0
 
 
@@ -187,7 +190,8 @@ def main(argv: list[str] | None = None) -> int:
     vq.add_argument("--dir", type=Path, default=Path(".test-deps/queryu"), help="QueRyu checkout directory.")
 
 
-    sub.add_parser("follow-main-check", help="Stage Aoi main, the ONTO pin from ci.yml and CCCC distribution, then run the full pytest suite for follow-main.")
+    fm = sub.add_parser("follow-main-check", help="Stage Aoi main, the ONTO pin from ci.yml and CCCC distribution, then run the full pytest suite for follow-main.")
+    fm.add_argument("--junitxml", type=Path)
     sub.add_parser("build-heatmap", help="Build heatmap HTML and check scene export.")
     ff = sub.add_parser("build-ffss-gallery", help="Publish SVGs from the frozen FFSS records.")
     ff.add_argument("--out", type=Path, required=True)
@@ -203,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "verify-queryu-source":
         return cmd_verify_queryu_source(queryu_dir=args.dir)
     if args.command == "follow-main-check":
-        return cmd_follow_main_check()
+        return cmd_follow_main_check(junitxml=args.junitxml)
     if args.command == "build-ffss-gallery":
         return cmd_build_ffss_gallery(output=args.out)
     if args.command == "build-heatmap":

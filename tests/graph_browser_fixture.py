@@ -419,8 +419,14 @@ def check_local_scroll(page, selectors, layout):
                 {**e, "boxes": [box for box in e["boxes"] if box["selector"] != unrelated]}
                 if e is event else e for e in layout["events"]]}
             for policy in (False, True):
-                with TestCase().assertRaisesRegex(ValueError, "complete finite positive boxes in every event"):
-                    evaluate_layout_checkpoint(altered, allow_overlap=policy, within=within, local_scroll=scroll)
+                # BTK #511/#512 validates stationary geometry in every retained frame.
+                # A missing box now leaves the outside witness unverified, not a passing-layout exception.
+                rejected = evaluate_layout_checkpoint(
+                    altered, allow_overlap=policy, within=within, local_scroll=scroll)
+                assert not rejected["ok"], rejected
+                assert "local_scroll_unverified" in rejected["failed"], rejected
+                assert event["reason"] in rejected["failed"], rejected
+                assert event["reason"] not in rejected["accepted"], rejected
                 missing_rejected.append(policy)
             assert json.dumps([layout, scroll], sort_keys=True) == original
     # Programmatic reachability alone does not verify the PSWB focus handler.

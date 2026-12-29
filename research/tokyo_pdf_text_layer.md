@@ -90,3 +90,28 @@ forms[6]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawing
   "labor-futou-dairi","代理人申請書","https://www.toroui.metro.tokyo.lg.jp/documents/d/toroui/futou-dairi","ea14e3b1deddc37a39cac4006677f7f4d170b6bef5f898c1ba1da5c5efd1f3b2",58310,1,334,47,154,0,0,191547,12945,true,"reference-only; no full text or geometry distributed"
   "labor-futou-hosa","補佐人申請書","https://www.toroui.metro.tokyo.lg.jp/documents/d/toroui/futou-hosa","2345f51e02a6c25881c6529393a6035d03b0d6255792721e68a423be3ff10260",51067,1,270,45,168,0,0,183090,11540,true,"reference-only; no full text or geometry distributed"
 ```
+
+## 追加観測：東京都水道局（2026-12-30 00:15巡回）
+
+[公式の指定給水装置工事事業者申請書類一覧](https://www.waterworks.metro.tokyo.lg.jp/jigyosha/koji/yoshiki/shitei)から記入例を除いた新規・更新・変更・廃休止・技術者届出・再交付・修繕対応登録関係の9 PDF（32頁）を観測した。既存22件と今回の9件のSHA256に重複なし。文字層13,658文字（改行等を除くrawdict文字）、2,726 spans、描画辞書2,901項目、U+FFFD 0。修繕対応登録内容変更の画像ブロック228件は抽出構造から除外した。文字層のrawdict type=0・ページ境界・描画辞書を正規化し、Ironmate TOON 6,503,103 B→zlib level 9で465,003 B。9/9の構造とTOONバイトの完全復元を確認した。原PDFは1,390,467 B。圧縮率は抽出構造の値であり、元PDFや画面の完全再現、OCR精度を意味しない。
+
+[東京都水道局サイトポリシー](https://www.waterworks.metro.tokyo.lg.jp/policy)で包括的な再配布許諾は確認できないため、出典・ハッシュ・計測値のみの参照登録とする。原PDF・画像・フォント・抽出全文・座標は公開しない。提出用テンプレート化はしない。
+
+```toon
+schema: tokyo-pdf-source-intake-v1
+observed_at: "2026-12-30T00:20:32+09:00"
+extractor: PyMuPDF 1.26.6
+ironmate_sha: 72445302eb552cbce564cd6302ce4a4015987ba0
+source_index: "https://www.waterworks.metro.tokyo.lg.jp/jigyosha/koji/yoshiki/shitei"
+reuse_policy: "https://www.waterworks.metro.tokyo.lg.jp/policy"
+forms[9]{id,name,url,source_sha256,pdf_bytes,pages,characters,text_spans,drawings,images,replacement_characters,toon_bytes,compressed_bytes,roundtrip_exact,publication}:
+  "water-shinki-02","指定新規申請様式","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106023022033-shinki-02","a600a3aa6c13388bbe0f01f2fc1c9d801d499ba5f3a56bf4175a68d91880d7e1",161201,6,1670,367,390,0,0,825060,61606,true,"reference-only; no full text or geometry distributed"
+  "water-koushin-02","指定更新申請等様式","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106023022033-koushin-02","18720bc28eae17842974fb4f639a6ca4042ec674976ba8135138979097ac7a1f",557433,10,4983,725,887,0,0,2096699,155933,true,"reference-only; no full text or geometry distributed"
+  "water-sonota-02","指定事項の変更","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106023022033-sonota-02","31ad223f0acf42b86658c5b50800fbbc5c3dd223139c4434ded8254dcbf7829a",152171,4,1244,428,238,0,0,709303,50222,true,"reference-only; no full text or geometry distributed"
+  "water-sonota-03","指定の廃止・休止・再開","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106023022033-sonota-03","4ff3ebfe568f6f374d30c9f72955ecc4f4ee48fbd952937d138832ad233e2b3b",120018,2,731,253,189,0,0,424002,28752,true,"reference-only; no full text or geometry distributed"
+  "water-sonota-04","主任技術者の選任・解任","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106023022033-sonota-04","dc64592508ee7232530ae1d3d761cabe38a170946d290f508b8837d34f91340e",111958,2,790,219,158,0,0,404405,30355,true,"reference-only; no full text or geometry distributed"
+  "water-sonota-05","事業者証の再交付","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106023022033-sonota-05","37187ae0850f1f7d8abd19562b2fd0a2d7ffebc608356a36ea9f811d45bd864d",125390,2,1028,229,209,0,0,499339,38901,true,"reference-only; no full text or geometry distributed"
+  "water-sonota-06","修繕対応登録","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106023022033-sonota-06","190e2a31d1e8995561c0f090f41efcde19e537c7d8b8b27127d17e1a38f0ec3f",75957,4,2276,344,622,0,0,1101700,71224,true,"reference-only; no full text or geometry distributed"
+  "water-sonota-07","修繕対応登録内容変更","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106023022033-sonota-07","80e7ab971622293fda3ec6f4a0374f25493ebb164606f68ed4530b5905358359",58623,1,683,108,187,228,0,334308,20559,true,"reference-only; no full text or geometry distributed"
+  "water-sonota-08","修繕対応登録辞退","https://www.waterworks.metro.tokyo.lg.jp/documents/d/waterworks/106023022033-sonota-08","ae949be69710d5d0f17a557b1779ab78bd9c91a53571aa38fdb3c3e7f3931ba5",27716,1,253,53,21,0,0,108287,7451,true,"reference-only; no full text or geometry distributed"
+```

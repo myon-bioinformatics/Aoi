@@ -707,7 +707,7 @@ def test_constants_with_pi_enclose_the_published_values(reg):
     ("yield_g_per_l", "g/L"), ("wave_m_per_s", "m/s"), ("uptake_l_per_min", "L/min"),
 ])
 def test_name_suffix_is_read_as_unit(name, unit):
-    assert u.name_unit(name)[0] == unit
+    assert u._provider_name_unit(name)[0] == unit
 
 
 @pytest.mark.parametrize("name", [
@@ -717,7 +717,7 @@ def test_name_suffix_is_read_as_unit(name, unit):
     "speed_mi_per_h", "speed_ft_per_s",                                                            # 読めない分子を落とした 1/h は答えない
 ])
 def test_names_without_a_unit_stay_unread(name):
-    assert u.name_unit(name) is None                               # 係数・個数・添字の 1 文字は単位と読まない
+    assert u._provider_name_unit(name) is None                     # 係数・個数・添字の 1 文字は単位と読まない
 
 
 def units_in_use():
@@ -736,7 +736,7 @@ def test_recorded_units_still_read_and_keep_their_dimension(reg):
     assert unknown == ["u"]                                        # 統一原子質量単位は測定値なので表に入れていない
     for r in rows:
         for name in r["examples"].split():
-            assert u.name_unit(name)[0] == r["unit"], name
+            assert u._provider_name_unit(name)[0] == r["unit"], name
         if r["dim"] is None:
             with pytest.raises(u.UnitError):
                 u.unit_of(r["unit"], reg)
@@ -862,10 +862,10 @@ def test_sweep_compares_default_and_si_arguments(tmp_path, reg, monkeypatch):
 
 
 def test_cli_names_call_survey_and_sweep(tmp_path, capsys, monkeypatch):
-    code, out = cli(["--json", "--names", "length_m", "heat_capacity_j_per_kg_k", "spring_k", "mass1_amu"], capsys)
+    code, out = cli(["--json", "--names", "length_meters", "specific_heat_capacity_joules_per_kilogram_per_kelvin", "spring_k", "mass1_amu"], capsys)
     recs = [json.loads(ln) for ln in out.splitlines()]
-    assert code == 65 and [r["ok"] for r in recs] == [True, True, False, True]
-    assert recs[1]["unit"] == "J/(kg*K)" and recs[1]["dim"] == "m²·s⁻²·K⁻¹" and recs[3]["dim"] is None
+    assert code == 65 and [r["ok"] for r in recs] == [True, True, False, False]
+    assert recs[1]["unit"] == "J/(kg*K)" and recs[1]["dim"] == "m²·s⁻²·K⁻¹"
     pkg = tmp_path / "demo_cli"
     pkg.mkdir()
     (pkg / "__init__.py").write_text("", encoding="utf-8")
@@ -948,7 +948,7 @@ def test_olnm_checkout_ambiguity_and_cached_provenance(tmp_path, monkeypatch, ca
 def test_answer_is_one_json_ready_call_for_names_expressions_and_errors():
     got = u.answer("3 kW * 2 h -> kWh")
     assert got["ok"] and got["exact"] and got["shown"] == "6" and got["lines"][0] == "= 6 kWh"
-    assert u.answer(" heat_capacity_j_per_kg_k ")["unit"] == "J/(kg*K)"          # 名前なら単位と次元
+    assert u.answer(" specific_heat_capacity_joules_per_kilogram_per_kelvin ")["unit"] == "J/(kg*K)"          # 名前なら単位と次元
     assert u.answer("R_gas")["dim"] == "kg·m²·s⁻²·K⁻¹·mol⁻¹"                    # 表にある名前は式として計算
     assert u.answer("sqrt(2 m^2)", steps=True)["notes"]
     for bad in ("3 m + 2 s", "", "spring_k", "1 m", "1 foo"):
@@ -979,7 +979,7 @@ def test_answer_rejects_invalid_json_argument_types_and_bounds():
 def test_answer_accepts_valid_json_boundary_options():
     for digits in (1, 1000):
         for steps in (False, True):
-            for text in ("1/3", "  length_m  "):
+            for text in ("1/3", "  length_meters  "):
                 got = u.answer(text, digits=digits, steps=steps)
                 assert got["ok"] is True, (text, digits, steps)
                 assert json.loads(json.dumps(got)) == got
@@ -1058,7 +1058,7 @@ def test_review_equation_rejects_non_exact_equality_and_unbound_symbols():
 
 def test_a_calculation_says_what_kind_of_answer_each_row_is_and_whether_the_writer_expected_it():
     items = [("exact", "3 kW * 2 h", "kWh", "= 6 kWh"), ("rounded", "10 J / 3 s", "W", "≈ 3.33333333333333 W"), ("interval", "sqrt(2 m^2)", "", "≈ 1.41421356237310 m"),
-             ("equality", "1 kWh = 3.6e6 J", "", "左辺 = 右辺"), ("name", "heat_capacity_j_per_kg_k", "", "J/(kg·K)"), ("rejected", "6 kWh", "W", ""), ("unequal", "1 m = 2 m", "", "左辺 < 右辺")]
+             ("equality", "1 kWh = 3.6e6 J", "", "左辺 = 右辺"), ("name", "specific_heat_capacity_joules_per_kilogram_per_kelvin", "", "J/(kg·K)"), ("rejected", "6 kWh", "W", ""), ("unequal", "1 m = 2 m", "", "左辺 < 右辺")]
     rows = [dict(label=kind, premise="", expression=text, unit=unit, expect=kind) for kind, text, unit, _ in items]
     got = u.calculate({"results": rows})["results"]
     assert [(row["kind"], row["ok"], row["shown"]) for row in got] == [(kind, True, shown) for kind, *_, shown in items]
@@ -1205,7 +1205,7 @@ def test_a_calculation_says_which_symbols_and_constants_each_row_used_so_its_ans
     """🕸️ 式の記号を拾うのは、式を計算した読み方そのもの。グラフを作る側（ONTO の table_graph）は graph に書いた列だけを見る。"""
     value = {"title": "気体", "symbols": [dict(symbol="n", value=2, unit="mol"), dict(symbol="T", label="温度", value=25, unit="°C"), dict(symbol="k", value=3), dict(symbol="g_n", value=1, unit="m/s^2")],
              "results": [dict(symbol="V", expression="n×R_gas * T/(1 atm) + 0 * n * T * R_gas/(1 atm)", unit="m^3"), dict(expression="V * k^2 * g_n"), dict(expression="V = V"),
-                         dict(expression="6 kWh", unit="W"), dict(expression="2 n"), dict(expression="sqrt(2 m^2)"), dict(expression="heat_capacity_j_per_kg_k"), dict(expression="k", unit="1")]}
+                         dict(expression="6 kWh", unit="W"), dict(expression="2 n"), dict(expression="sqrt(2 m^2)"), dict(expression="specific_heat_capacity_joules_per_kilogram_per_kelvin"), dict(expression="k", unit="1")]}
     got = u.calculate(value)
     assert [(row["uses"], row["constants"], row["shown_unit"]) for row in got["results"]] == [
         (["n", "T"], ["R_gas"], "m³"), (["V", "k", "g_n"], [], got["results"][1]["shown"].split()[-1]), (["V"], [], ""), ([], [], ""), ([], [], ""), ([], [], "m"), ([], [], ""), (["k"], [], "")]
@@ -1586,3 +1586,45 @@ def test_contextual_calculation_checks_input_domain_in_the_declared_unit():
     temp = dict(id="time", symbol="t", role="variable", label="時間", unit="h", value=2, minimum=1, maximum=3)
     got, = u.calculate({"symbols": [temp], "results": [dict(id="seconds", label="秒", expression="t", unit="s")]})["results"]
     assert got["shown"] == "= 7200 s"
+
+
+def test_full_unit_words_and_underscore_syntax_are_unambiguous(reg):
+    # The human-facing unit symbol and the fixed-unit machine name are distinct.
+    # The general input has no abbreviated-name compatibility route.
+    examples = {
+        "estimated_energy_joules": ("J", "estimated_energy"),
+        "measured_energy_joules": ("J", "measured_energy"),
+        "measured_joules": ("J", "measured"),
+        "power_watts": ("W", "power"),
+        "duration_seconds": ("s", "duration"),
+        "distance_kilometers": ("km", "distance"),
+        "power_milliwatts": ("mW", "power"),
+        "volume_millilitres": ("mL", "volume"),
+        "acceleration_meters_per_second_squared": ("m/s^2", "acceleration"),
+        "heat_capacity_joules_per_kilogram_per_kelvin": ("J/(kg*K)", "heat_capacity"),
+        "torque_newtons_times_meters": ("N*m", "torque"),
+        "inertia_kilograms_times_meters_squared": ("kg*m^2", "inertia"),
+        "decay_constant_per_second": ("1/s", "decay_constant"),
+        "frequency_hertz": ("Hz", "frequency"),
+    }
+    for key, expected in examples.items():
+        assert u.name_unit(key) == expected, key
+        got = u.answer(key)
+        assert got["ok"] and got["unit"] == expected[0] and got["stem"] == expected[1], got
+        assert got["dim"] == reg.dim_str(u.unit_of(expected[0], reg).d)
+    # Every spelled word is generated from the existing registry and produces the same scale/dimension.
+    for names, connector in ((u._LONG_NUM, "_"), (u._LONG_DEN, "_per_")):
+        for word, unit in names.items():
+            expr = unit if connector == "_" else "1/" + unit
+            assert u.name_unit("quantity" + connector + word) == (expr, "quantity")
+            assert same(u.unit_of(expr, reg), ev(expr, reg)), word
+    # Do not drop an unrecognized numerator, silently mix abbreviations, or infer a product from adjacency.
+    for key in ("energy_joules_seconds", "energy_joules_kg", "energy__joules", "_energy_joules", "energy_joules_",
+                "Energy_joules", "energy_JOULES_per_kg", "heat_capacity_joules_per_kg_k", "speed_meters_per_s",
+                "speed_m_per_second", "rate_k_per_second", "energy_joules_per_work_unit",
+                "energy_joules_per", "energy_joules_times", "energy_joules_per_second_times_meter",
+                "energy_joules_per_seconds", "energy_joule", "det_j", "team_years"):
+        assert u.name_unit(key) is None, key
+        assert not u.answer(key)["ok"], key
+    for key in ("energy_joules_per_kg", "heat_capacity_joules_per_kg_k", "energy__joules", "energy_j", "power_w", "duration_s", "heat_capacity_j_per_kg_k"):
+        assert u.name_unit(key) is None and "固定単位名" in u.answer(key)["error"]

@@ -528,7 +528,7 @@ SCRIPT = r"""(() => {
         }
         return v;
       }
-      function power() { const v = unary(); if (peek("^")) { at++; return arith(v, power(), (a, b) => a ** b); } return v; }
+      function power() { let v = unary(); while (peek("^")) { at++; v = arith(v, unary(), (a, b) => a ** b); } return v; }   // left to right, as spreadsheets do
       function unary() { if (peek("-")) { at++; const v = unary(); return v === null ? null : -v; } if (peek("+")) { at++; return unary(); } return primary(); }
       function args() {                                     // each argument is a list: a range gives all its cells
         const out = [];

@@ -214,9 +214,10 @@ calculation:
 | 固定単位の新しいフィールド（別の unit 列がない場合） | 量の名前の末尾に、省略しない英語の単位名を単一アンダースコアで付ける。分子は複数形、分母は単数形（hertz・siemens・percent は同形）。 | `estimated_energy_joules`、`measured_energy_joules`、`power_watts`、`duration_seconds` |
 
 - 単位の積は `_times_`、分母の各因子は `_per_`、直前の単位の2乗・3乗は `_squared`・`_cubed`。語を並べるだけで積・商を推定しない。積は分子で、分母はそれぞれ `_per_` で示す。これらの語は固定単位フィールドの単位式で予約する。
-- `torque_newtons_times_meters` → N·m、`heat_capacity_joules_per_kilogram_per_kelvin` → J/(kg·K)、`acceleration_meters_per_second_squared` → m/s²。`energy_joules_per_kg` の混在や `energy_joules_seconds` の暗黙の積は拒否する。
+- `torque_newtons_times_meters` → N·m、`specific_heat_capacity_joules_per_kilogram_per_kelvin` → J/(kg·K)、`acceleration_meters_per_second_squared` → m/s²。`energy_joules_per_kg` の混在や `energy_joules_seconds` の暗黙の積は拒否する。
 - 推定と実測は別の意味で命名する。未観測を 0 にしない。単位の欄を持つ TOON では id に単位名を足さず、量の意味と単位を別に置く。
-- 既存の SSIS・FFSS の短縮フィールド（`energy_j` 等）と記録は従来通り読める。過去のログを改名しない。新しい名前と古い省略名を混在させて単位を推定しない。
+- 一般の電卓入力と `--names` では省略フィールド名（`energy_j` 等）を受理しない。過去のログ原本を改名することとは別である。新しい名前と古い省略名を混在させて単位を推定しない。
+- SSIS・FFSS 等の現役の関数の引数・戻り値を直接呼ぶ `--call`、実リポジトリを調査する `--survey`、検査する `--sweep` はまだ実際の提供元のフィールド名を参照している。この提供元境界は段階的に完全名へ移行する対象であり、一般の名前入力に旧略記を再公開しない。
 
 ### エネルギー・電力の換算で分けるべき定義
 

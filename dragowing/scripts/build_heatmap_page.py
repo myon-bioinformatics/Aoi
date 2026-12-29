@@ -104,7 +104,7 @@ PAGE = r"""<!doctype html>
         <label for="palette">配色パレット</label>
         <select class="ui-input" id="palette" data-ui-draft="palette">
           <option value="white" selected>白（既定・値で色分けしない）</option>
-          <option value="viridis">Viridis 風（Image Studio と同じ）</option>
+          <option value="viridis">Viridis 風</option>
           <option value="cividis">Cividis 風（色覚多様性配慮）</option>
           <option value="plasma">Plasma 風</option>
           <option value="rdbu">青 – 白 – 赤（発散）</option>
@@ -119,11 +119,11 @@ PAGE = r"""<!doctype html>
         </div>
       </div>
       <div>
-        <label for="zmin">色の下限 zmin（空欄は自動）</label>
+        <label for="zmin">色の下限（空欄は自動）</label>
         <input class="ui-input" id="zmin" data-ui-draft="zmin" type="number" step="any" placeholder="自動">
       </div>
       <div>
-        <label for="zmax">色の上限 zmax（空欄は自動）</label>
+        <label for="zmax">色の上限（空欄は自動）</label>
         <input class="ui-input" id="zmax" data-ui-draft="zmax" type="number" step="any" placeholder="自動">
       </div>
     </div>
@@ -1074,15 +1074,15 @@ SCRIPT = r"""(() => {
       const zminRaw = el("zmin").value.trim(), zmaxRaw = el("zmax").value.trim();
       if (zminRaw !== "") {
         const n = Number(zminRaw);
-        if (!Number.isFinite(n)) fail("色の下限 (zmin) には有限の数値を指定してください");
+        if (!Number.isFinite(n)) fail("色の下限には有限の数値を指定してください");
         data.low = n;
       }
       if (zmaxRaw !== "") {
         const n = Number(zmaxRaw);
-        if (!Number.isFinite(n)) fail("色の上限 (zmax) には有限の数値を指定してください");
+        if (!Number.isFinite(n)) fail("色の上限には有限の数値を指定してください");
         data.high = n;
       }
-      if (data.low > data.high) fail("色の下限 (zmin) は上限 (zmax) 以下にしてください");
+      if (data.low > data.high) fail("色の下限は上限以下にしてください");
 
       const stepsVal = el("steps").valueAsNumber;
       data.levels = Number.isInteger(stepsVal) ? stepsVal : Number(el("steps").value);
@@ -1324,7 +1324,7 @@ def page() -> str:
 </select>
 <pre id="table-intermediate-view" tabindex="0" data-chrome-copy="表の中間データ" hidden></pre>"""
     inspector = studio_inspector_html(scope="table-studio", appearance_html=appearance, intermediate_html=matrix_input + intermediate)
-    stats = formslib.stat_tiles((("サイズ", "—", "行 × 列"), ("色範囲", "—", "zmin – zmax"), ("平均 / 中央値", "—", "有限値のみ"),
+    stats = formslib.stat_tiles((("サイズ", "—", "行 × 列"), ("色範囲", "—", "下限 – 上限"), ("平均 / 中央値", "—", "有限値のみ"),
                            ("欠測 (null)", "—", "透明セル")))
     modules = "".join(sharedlib.module_script(sourceslib.js_source(name) + (
         f"\nObject.assign(globalThis.PySaiyanWeBoo ??= {{}}, {{ {', '.join(names)} }});\n" if names else "")) for name, names in MODULES)

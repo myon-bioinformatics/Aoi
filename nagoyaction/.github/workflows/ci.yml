@@ -403,7 +403,8 @@ jobs:
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       expected-reports: '["junit-py3.12/junit.xml","junit-py3.12/junit-long.xml","junit-py3.15/junit.xml","junit-py3.15/junit-long.xml","junit-role-py3.12/role-tests.xml","junit-role-py3.15/role-tests.xml","junit-role-py3.12/rfp-workflow.xml","junit-role-py3.15/rfp-workflow.xml","junit-role-py3.12/parallel.xml","junit-role-py3.15/parallel.xml"]'
-      artifact-pattern: junit-*
+      # Matrix reports belong to the event checkout, not the follow-main candidate.
+      artifact-pattern: "junit-[pr]*"
       transport-artifacts: ${{ needs.heartbeat.result != 'skipped' && (needs.local-ci.result != 'skipped' && '["localci-budget/localci-budget.json","repo-heartbeat/repo-heartbeat.json"]' || '["repo-heartbeat/repo-heartbeat.json"]') || (needs.local-ci.result != 'skipped' && '["localci-budget/localci-budget.json"]' || '[]') }}
       output-artifact: failure-identity
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -494,4 +495,5 @@ jobs:
     with:
       agents-check-cron: "30 0-6,8-23 * * *"
       node-version: "26.15.1"
-      check: python3 -S scripts/ci_checks.py follow-main-check
+      junit-report: true
+      check: python3 -S scripts/ci_checks.py follow-main-check --junitxml="$RUNNER_TEMP/follow-main-junit.xml"
